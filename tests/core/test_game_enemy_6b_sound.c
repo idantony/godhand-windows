@@ -2230,6 +2230,21 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   if(cue.program==4)C(submitted[before].channels==2&&submitted[before].frames==225044&&
     submitted[before].hash==wall_stereo_hash&&info.channel>=48&&info.channel<=50);
   else C(submitted[before].channels==1);
+  if(cue.program==0xcc||cue.program==0xcd||cue.program==0x29){
+   /* A subsequent idle C1 must leave the active player voice attached. */
+   const uint32_t original_gain=scene.ratios60[1];
+   work.room=0x200;
+   memcpy(player.bytes+0x2f4,&(uint32_t){0x10000},4);
+   memcpy((uint8_t *)&work+0x5e4,&(uint32_t){old_work_flags|0x08000000u},4);
+   scene.ratios60[1]=0x3f666666u;
+   const unsigned prior_gain=gain_updates,prior_pitch=pitch_updates;
+   C(!gh_se_voice_update(voices)&&gain_updates==prior_gain+1&&pitch_updates==prior_pitch&&
+     submissions==before+1&&!memcmp(&random,&expected,sizeof(random)));
+   gh_se_voice_info faded;
+   C(!gh_se_voice_query(voices,handle,&faded)&&faded.native_voice==info.native_voice&&
+     faded.level_q14<info.level_q14&&faded.pitch_q12==info.pitch_q12);
+   scene.ratios60[1]=original_gain;
+  }
   if(cue.program==0x29||cue.program==0x46){
    /* Only existing active voices follow the original global wheel mix bits. */
    control.flags_ac|=0x400000u;control.flags_b0|=0x400000u;
@@ -2622,6 +2637,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   check_registered_recoil_afd_voice(entry,disc,registry,&source,&binding,&rt);
   check_registered_long_grab_death_voice(entry,disc,registry,&binding,&rt);
   check_registered_long_grab_b4_voice(entry,disc,registry,&binding,&rt,&rr,&dvd);
+  check_r104_registered_pair_voice(entry,disc,registry,&binding,&rt,&dvd);
   {
    /* Actual registered MD0/MD1, original253DE8 rows5E0/5E8 and their
     * real13-frame CORE B4 records. Recording transport proves submission,

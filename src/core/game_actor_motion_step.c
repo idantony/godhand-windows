@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_arena_boss.h"
@@ -244,7 +245,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     ((p[0x2f6]==3||p[0x2f6]==5)&&(gh_actor_motion_bound_arena_wall(s)||gh_actor_motion_bound_md1_wall(s)||
       gh_actor_motion_bound_em27_wall(s)))||
     (p[0x2f5]==9&&p[0x2f6]<=2&&gh_actor_motion_bound_em00_air_recovery(s))||
-    ((p[0x2f6]==3||p[0x2f6]==5)&&gh_actor_motion_bound_em00_wall(s)))
+    ((p[0x2f6]==3||p[0x2f6]==5)&&(gh_actor_motion_bound_em00_wall(s)||gh_actor_motion_bound_r104_wall(s))))
   return admitted|8u;
  if(s->motion.bytes==s->b.resource&&s->sequence_valid&&
     gh_actor_motion_registered_em0a_wall_clip(&s->b,s->motion.offset,s->sequence_offset))

@@ -1169,6 +1169,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     w(source->bytes+0x214)==source->original_vtable214&&source->bytes[0x2f4]==2&&
     source->bytes[0x2f5]>=1&&source->bytes[0x2f5]<=3;
   const int thrown_om307=b->work->room==0x100&&gh_om307_breakup_source(source);
+  /* 1B88E4/1B88EC publish OM3BD's fixed Give52/raw20. 1B8E08
+   * activates its impact sphere before returning to committed substate3.
+   * The model has already returned home, so XYZ is not a Take identity. */
+  const int catapult_impact=source->size==0x640&&source->original_vtable214==0x428c20&&
+    w(source->bytes+0x214)==0x428c20&&half(source->bytes+0x2fe)==0x3bd&&
+    w(source->bytes+0x2f4)==0x00000300u;
   const int grenade=b->work->room==0x101&&source->size==0x680&&
     source->original_vtable214==0x4282f0&&w(source->bytes+0x214)==0x4282f0&&
     half(source->bytes+0x2fe)==0x364&&source->bytes[0x2f4]==3;
@@ -1176,6 +1182,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 1B1070 publishes Give48 50. 109928 applies 38 and queues the other 12. */
    if(s->pending_damage_kind!=0x48||s->pending_damage!=38||w(p+0x160c)!=12||
       w(take+0x4c)!=50||w(take+0x40)!=UINT32_MAX||half(take+0x44))
+    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
+  }else if(catapult_impact){
+   /* Reuse109928's already committed quarter split and the common
+    * 12C0F8 HP/score/sound path; no room or player-position predicate. */
+   if(s->pending_damage_kind!=0x52||s->pending_damage!=15||w(p+0x160c)!=5||
+      w(take+0x4c)!=20||w(take+0x40)!=UINT32_MAX||half(take+0x44)||w(take+0x60)!=3u)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
   }else if(falling_plank||thrown_om307){
    /* 189818 enables the OM307 A Give before writing substate1; it stays
@@ -1532,23 +1544,27 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int registered_r200=take_model&&take_model->work==b->work&&
      take_model->enemy_entry->b.init==b->init;
    const int r200_em0c=registered_r200&&
-     take_model->enemy_entry->request.dependency_kind==0x20c&&
-     ((s->pending_damage_kind==0x3d&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+     take_model->enemy_entry->request.dependency_kind==0x20c&&take_power>0&&take_power<=INT32_MAX&&
+     (w(take+0x60)&1u)&&half(take+0x46)==s->pending_damage_kind&&
+     ((s->pending_damage_kind==0x37&&!override_bank&&half(take+0x44)==0xf0&&
+       !residual&&take_power>0&&take_power<=INT32_MAX&&s->pending_damage==(int32_t)take_power)||
+      (s->pending_damage_kind==0x3d&&override_bank==UINT32_MAX&&!half(take+0x44)&&
        !residual&&s->pending_damage==(int32_t)w(take+0x4c))||
       (s->pending_damage_kind==0x3e&&!override_bank&&half(take+0x44)==0xf0&&
        (int32_t)residual==(int32_t)w(take+0x4c)/4&&
        s->pending_damage==(int32_t)w(take+0x4c)-(int32_t)residual));
-   /* 109928 uses the committed Take power and kind. For these two
-    * default-bank Give profiles the producer's current AI timer is unrelated
-    * to this hit. The EMS owner authenticates its resource and allocation. */
+   /* Original41B950/41B968 both pass37/3D intact through109A04.
+    * Default, EM1A and exchanged TXE producers share this published class;
+    * current AI/timer/parameters may already differ from the retained Give.
+    * The EMS owner authenticates the actual runtime/resource allocation. */
    int r200_default_take=0;
    if(registered_r200&&override_bank==UINT32_MAX&&!half(take+0x44)&&
       (w(take+0x60)&1u)&&half(take+0x46)==s->pending_damage_kind){
      const uint32_t producer=take_model->enemy_entry->request.dependency_kind;
      const uint32_t power=w(take+0x4c);
-     if(power>0&&power<=INT32_MAX&&producer==dependency){
-       const int light=(producer==0x21a||producer==0x202)&&s->pending_damage_kind==0x37;
-       const int heavy=producer==0x202&&s->pending_damage_kind==0x3e;
+     if(power>0&&power<=INT32_MAX){
+       const int light=s->pending_damage_kind==0x37||s->pending_damage_kind==0x3d;
+       const int heavy=producer==dependency&&producer==0x202&&s->pending_damage_kind==0x3e;
        const uint32_t retained=heavy?power/4u:0u;
        r200_default_take=(light||heavy)&&residual==retained&&
          s->pending_damage==(int32_t)(power-retained);
@@ -1961,17 +1977,18 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
  }
  if(s->damage_stage==13){
   const unsigned kind=s->pending_damage_kind;
-  if(s->pending_damage_kind==0x48){
-   /* Original 109DCC notifies the enemy director before the Take selector. */
-   b->init->enemies[0x53b]=60;
+  if(kind==0x48||kind==0x52){
+   /* The original tables share109E10/10A064 for grenade48 and
+    * catapult52. Only48 takes109DCC's enemy-director notification. */
+   if(kind==0x48)b->init->enemies[0x53b]=60;
    if((int16_t)half(p+0x54a)<=0){
     uint32_t target;
-    if(!elf_word(b,0x41bab4,&target)||target!=0x109e10)
+    if(!elf_word(b,0x41ba70+4*(kind-0x37),&target)||target!=0x109e10)
      return fail(s,0x109de8,GH_PLAYER_FRAME_UNSUPPORTED);
     p[0x2f4]=2;p[0x2f5]=1;p[0x2f6]=p[0x2f7]=0;
    }else if(!(w(p+0x15f4)&0x800u)){
     uint32_t target;
-    if(!elf_word(b,0x41bb34,&target)||target!=0x10a064)
+    if(!elf_word(b,0x41baf0+4*(kind-0x37),&target)||target!=0x10a064)
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);
     put(p+0x5f8,w(p+0x5f8)+150u);
     put(p+0x5f4,w(p+0x5f4)+100u);

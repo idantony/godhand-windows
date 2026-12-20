@@ -1,5 +1,6 @@
 #include "game_actor_motion_call.h"
 #include "game_actor_motion_ik.h"
+#include "game_actor_sequence.h"
 #include "game_effect_release.h"
 #include "game_effect_create.h"
 #include "game_enemy_factory.h"
@@ -107,6 +108,23 @@ static void em02_call(const gh_bundle *room,const uint8_t *data,size_t n,const u
  }
   puts("PASS real EM02 MD1 rows628/630/5C0/370/378/380/388 mirror0+1: old SEQ and4 real58:2D EST stop requests, unavailable C1 release retries once, C0 retainsEST control, zero-blend/recoil/landing3/death5 retainmirror2,18+20+4x22 rejects, unchanged HP/MT");
 }
+typedef struct {gh_actor_model *model;unsigned calls;} em03_66_sound_probe;
+/* Logical SEQ consumer only: real sequence/resource/cursor normalization,
+ * no PCM or physical audio equivalence is asserted by this component. */
+static gh_actor_motion_status em03_66_sound(void *opaque,const gh_motion_sound_request *q,
+ uint32_t *handle,uint32_t *frontier)
+{
+ em03_66_sound_probe *probe=opaque;gh_sequence_sound_proof proof;
+ C(q->model==probe->model&&gh_actor_motion_sequence_sound_proof(q,&proof)&&!proof.variations);
+ C(proof.source_program==0xaa||proof.source_program==0||proof.source_program==0x0d||
+   proof.source_program==0x11||proof.source_program==0xb4||proof.source_program==0x8d);
+ if(proof.source_program==0xaa)C(q->bank==1&&q->program==0x11);
+ else C(q->bank==proof.source_bank&&q->program==proof.source_program);
+ ++probe->calls;*handle=0;*frontier=0;return GH_ACTOR_MOTION_OK;
+}
+#include "game_ray_static.h"
+#include "r104_wall_fixture.inc"
+
 static void em03_approach_release(gh_disc *disc,const uint8_t *elf,size_t en,
  const uint8_t *core,size_t cn)
 {
@@ -198,6 +216,117 @@ static void em03_approach_release(gh_disc *disc,const uint8_t *elf,size_t en,
   C(!gh_actor_motion_call_open_release_002a84a8(&retire,motion,release_effect,&observer)&&
     !gh_actor_motion_call_release_step_002a84a8(&retire));
  }
+ /* Shared23A950: real registered EM03 MD0, original rows and native SEQ.
+  * This component exercises selection, C1 release/retry and all authored
+  * samples. It does not substitute for the complete live Move terrain tail. */
+ unsigned seeds[3]={0};
+ for(unsigned seed=1;seed<1000&&(!seeds[0]||!seeds[1]||!seeds[2]);++seed){
+  gh_game_mt probe;uint32_t draw;gh_game_mt_seed_0030f2b0(&probe,seed);
+  C(!gh_game_mt_next_0030f348(&probe,&draw));if(!seeds[draw%3])seeds[draw%3]=seed;
+ }
+ C(seeds[0]&&seeds[1]&&seeds[2]);observer.completed=observer.calls=0;
+ em03_66_sound_probe sound_probe={.model=model};b.sound=em03_66_sound;b.sound_context=&sound_probe;
+ for(unsigned choice=0;choice<5;++choice)for(unsigned mirror=0;mirror<2;++mirror){
+  static const unsigned rows[]={0xc00,0xc18,0xc20,0xc20,0xc20};
+  const unsigned variant=choice<3?0:choice-2,row=rows[choice],delta=variant==2?8:4;
+  uint8_t *p=model->root.bytes;
+  wr(p+0x2f4,(variant<<24)|0x6600);wr(p+0x16d0,0x24200002);
+  p[0x17c3]=(uint8_t)mirror;p[0x570]=p[0x571]=255;wr(p+0x6ec,0);p[0x424]=p[0x425]=0;
+  memset(motion,0,sizeof(*motion));
+  /* QA6674 retains the unmirrored grab C1;276468 independently supplies
+   * the next66 mirror. Do not invent a cold zero-blend mirrored grab. */
+  C(!gh_actor_motion_begin_002a8578(motion,&b,rd(data+0x1908),rd(data+0x190c),0));
+  p[0x570]=p[0x571]=0;wr(p+0x574,2);observer.block0=1;
+  const unsigned completed=observer.completed;const uint32_t hp=rd(p+0x548);
+  gh_game_mt_seed_0030f2b0(&init->random,choice<3?seeds[choice]:123);
+  gh_game_mt expected=init->random;uint32_t draw;
+  if(!variant){C(!gh_game_mt_next_0030f348(&expected,&draw));C(draw%3==choice);}
+  /* A missing rate is an explicit component seam after the new C1 binds. */
+  enemy->b.canonical_rate=NULL;
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x23a950};
+  const gh_game_mt initial=init->random;
+  for(unsigned bad=0;bad<9;++bad){
+   gh_enemy202_move rejected=move;const unsigned calls=observer.calls;
+   const gh_enemy_request request_before=enemy->entry.request;
+   const uint16_t room_before=work.room;const size_t bytes_before=motion->b.resource_bytes;
+   if(bad==0)work.room=0x103;
+   if(bad==1)enemy->entry.request.dependency_kind=0x251;
+   if(bad==2)wr(p+0x564,0x251);
+   if(bad==3)motion->b.borrowed_resource_snapshot_known=1;
+   if(bad==4){p[0x2fe]=2;p[0x2ff]=2;}
+   if(bad==5)p[0x2f6]=2;
+   if(bad==6)p[0x2f7]=3;
+   if(bad==7)p[0x17c3]=2;
+   if(bad==8)--motion->b.resource_bytes;
+   C(gh_enemy202_move_00208be0(&rejected,enemy,&player,elf,en)&&rejected.frontier==0x23a950&&
+     observer.calls==calls&&!memcmp(&initial,&init->random,sizeof(initial))&&
+     motion->motion.offset==rd(data+0x1908)&&!(rd(p+0x16d0)&0x400));
+   work.room=room_before;enemy->entry.request=request_before;wr(p+0x564,0x250);
+   motion->b.borrowed_resource_snapshot_known=0;motion->b.resource_bytes=bytes_before;
+   p[0x2fe]=3;p[0x2ff]=2;p[0x2f6]=0;p[0x2f7]=(uint8_t)variant;p[0x17c3]=(uint8_t)mirror;
+  }
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,en);
+  C(status&&move.frontier==0x306200&&move.substate67_stage==201&&
+    move.reaction_resource_offset==row&&move.substate67_phase==delta&&
+    move.substate67_motion.release_previous&&!move.substate67_motion.complete&&
+    motion->motion.offset==rd(data+0x1908)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  /* Mutating a queued pair, its mirror or captured own resource must fail
+   * before any old-SEQ callback, motion rebind or additional MT draw. */
+  for(unsigned bad=0;bad<3;++bad){
+   gh_enemy202_move rejected=move;const unsigned calls=observer.calls;
+   if(!bad)rejected.substate67_motion.candidate_offset++;
+   if(bad==1)p[0x17c3]^=1;
+   if(bad==2)rejected.substate67_motion.next.resource_bytes--;
+   C(gh_enemy202_move_00208be0(&rejected,enemy,&player,elf,en)&&rejected.frontier==0x23a950&&
+     observer.calls==calls&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(bad==1)p[0x17c3]^=1;
+  }
+  status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,en);
+  C(status&&move.frontier==0x157c18&&move.substate67_motion.complete&&
+    motion->original_call.complete&&motion->original_call.release_previous&&
+    motion->motion.offset==rd(data+row)&&motion->sequence_offset==rd(data+row+delta)&&
+    !motion->start_frame_bits&&motion->blend_frames==3&&motion->flags==2*mirror&&
+    observer.completed>completed&&rd(p+0x548)==hp&&
+    (rd(p+0x16d0)&0x400)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  /* A later Move resumes phase1 from the completed own C1, independently
+   * of the preceding Move's private selection storage. */
+  gh_enemy202_move continuation={.stage=10,.pending_ai_pc=0x23a950};
+  const unsigned calls=observer.calls;
+  C(gh_enemy202_move_00208be0(&continuation,enemy,&player,elf,en)&&continuation.frontier==0x157c18&&
+    observer.calls==calls&&!memcmp(&expected,&init->random,sizeof(expected)));
+  const gh_actor_motion_invocation issued=motion->original_call;
+  for(unsigned bad=0;bad<4;++bad){
+   gh_enemy202_move rejected={.stage=10,.pending_ai_pc=0x23a950};
+   if(!bad)motion->original_call.release_previous=0;
+   if(bad==1)motion->original_call.blend_frames=10;
+   if(bad==2)motion->original_call.start_frame_bits=0x3f800000;
+   if(bad==3)--motion->original_call.resource_bytes;
+   C(gh_enemy202_move_00208be0(&rejected,enemy,&player,elf,en)&&rejected.frontier==0x23a950&&
+     observer.calls==calls&&!memcmp(&expected,&init->random,sizeof(expected)));
+   motion->original_call=issued;
+  }
+  /* Sample every frame with the production reader. C20's authored Give
+   * interval12..22 and terrain interval23..74 are both observable, along
+   * with exactly two original CORE58:02 records at5 and23. */
+  unsigned give=0,pitch=0,effects_seen=0;int ended=0;sound_probe.calls=0;wr(p+0x420,0);
+  for(unsigned frame=0;frame<160&&!ended;++frame){
+   uint32_t pc=0;C(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));
+   const unsigned flags=p[0x3ac]|(unsigned)p[0x3ad]<<8;
+   give+=!!(flags&1);pitch+=!!(flags&8);
+   const unsigned count=p[0x3ae]|(unsigned)p[0x3af]<<8;
+   for(unsigned i=0;i<count;++i){const uint8_t *rec=p+0x3b0+12*i;
+    C(rec[0]==0x58&&rec[1]==2&&!rec[8]&&rec[9]==1&&rd(rec+4)==UINT32_MAX);++effects_seen;}
+  }
+  C(ended&&((row==0xc20)?(give&&pitch&&effects_seen==2):(!give&&!pitch&&!effects_seen))&&
+    sound_probe.calls==(row==0xc00?0u:row==0xc18?6u:delta==4?9u:8u)&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&rd(p+0x548)==hp);
+  gh_actor_motion_call retire={0};
+  C(!gh_actor_motion_call_open_release_002a84a8(&retire,motion,release_effect,&observer)&&
+    !gh_actor_motion_call_release_step_002a84a8(&retire));
+ }
+ enemy->b.canonical_rate=&rate;
+ puts("PASS registered R10423A950 all3 random outcomes+fixedv1/v2, mirrors, one/zeroMT, pendingC1 negatives/retry and complete native SEQ samples; terrain-tail live verification separate");
+ check_r104_wall(disc,enemy,&player,&b,&observer,&room,elf,en);
  C(!gh_enemy_entry_abort_prefix(&enemy->entry));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));

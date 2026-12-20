@@ -118,7 +118,8 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
      model->root.original_vtable214!=0x425fb0&&model->root.original_vtable214!=0x426098&&
      model->root.original_vtable214!=0x424c30&&
      model->root.original_vtable214!=0x424e18&&model->root.original_vtable214!=0x424f28&&
-     model->root.original_vtable214!=0x425000&&model->root.original_vtable214!=0x4251c0&&
+     model->root.original_vtable214!=0x425000&&model->root.original_vtable214!=0x4250f0&&
+     model->root.original_vtable214!=0x4251c0&&
      model->root.original_vtable214!=0x4479c8&&
      model->root.original_vtable214!=0x448ca0&&
      model->root.original_vtable214!=0x44a528&&

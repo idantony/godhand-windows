@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_actor_motion_r104_wall.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
@@ -1929,6 +1930,14 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
+ /* 2515DC/2519DC:250 uses its own four wall pairs, never default578. */
+ if(root&&b->model->root.size>=0x17d0&&half(root+0x2fe)==0x203&&rd(root+0x564)==0x250&&
+    half(root+0x2f4)==0x0401){
+    if(!gh_actor_motion_r104_wall_ledger(b,10)||root[0x2f7]>1||
+       (root[0x2f6]!=2&&root[0x2f6]!=4)||start||blend!=3||flags!=2u*root[0x17c3])return 0;
+    const size_t row=(root[0x2f7]?0xa50u:0xa30u)+(root[0x2f6]==4?8u:0u);
+    return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
  if(root&&b->model->root.size>=0x17c4&&half(root+0x2fe)==0x202&&
     (half(root+0x2f4)==0x0301||half(root+0x2f4)==0x0401)&&
     ((rd(root+0x564)==0x203&&rd(root+0x17b4)==20)||

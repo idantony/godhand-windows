@@ -25,7 +25,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  const uint8_t *data=s->b.resource;
  size_t n=s->b.resource_bytes;
  const size_t o=s->sequence_offset;
- int borrowed=0,literal_core_origin=0,release_steps=0;
+ int borrowed=0,literal_core_origin=0,release_steps=0,r104_pair_phase=0;
  if(gh_enemy_entry_model_is_registered(m)||gh_enemy_entry_model_is_registered_heavy(m)||
     gh_enemy_entry_model_is_r101_ema3(m)){
   const gh_object_view *resource=&m->enemy_entry->resource;
@@ -95,7 +95,13 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
       entry->b.init->enemy_r103_boss[0]==&entry->object&&owner->root.bytes[0x1650]==15&&
       !s->b.borrowed_resource_snapshot_known&&gh_enemy_entry_model_has_registered_resource(owner);
-   if(md2_pair||twin_grab||exchanged_escape){
+   /* 11BF20/23A300 selector3 borrows the registered R104 EM03.
+    * Phase0 binds1A7C before PL00 becomes1; phases2/4 bind1A84/1A8C
+    * before becoming3/5. Do not confuse these with MD2's C88 impact. */
+   if((state==0x00010901u||state==0x00030901u||state==0x00050901u)&&
+      gh_enemy203_is_r104_entry(&entry->request,m->work->room)&&
+      gh_enemy_entry_model_has_registered_resource(owner))r104_pair_phase=m->root.bytes[0x2f6];
+   if(md2_pair||twin_grab||exchanged_escape||r104_pair_phase){
     const gh_actor_motion_invocation *call=&s->original_call;
     if(!call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
        call->resource!=data||call->resource_bytes!=n||call->motion_offset!=s->motion.offset||
@@ -129,14 +135,14 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       ((!owner->root.bytes[0x2f4]&&
         (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
         owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
-   const size_t row=borrowed?0xc88:devil_hold?0x1da0:boss_throw?(m->root.bytes[0x2f7]?0x1bb0:0x1bb8):paired_release?0xc90:escape?0x538:short_grab?0x520:dead_long?0x810:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
-   if((!borrowed&&!short_grab&&!long_grab&&!escape&&!paired_release&&!boss_throw&&!devil_hold)||!span(resource->file_extent,row,8)||
+   const size_t row=r104_pair_phase?0x1a7cu+4u*(r104_pair_phase-1u):borrowed?0xc88:devil_hold?0x1da0:boss_throw?(m->root.bytes[0x2f7]?0x1bb0:0x1bb8):paired_release?0xc90:escape?0x538:short_grab?0x520:dead_long?0x810:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
+   if((!borrowed&&!short_grab&&!long_grab&&!escape&&!paired_release&&!boss_throw&&!devil_hold&&!r104_pair_phase)||!span(resource->file_extent,row,8)||
       s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
-      s->start_frame_bits||s->flags||s->blend_frames!=((long_grab&&(state==0x00070b01||dead_long))||paired_release||borrowed?3:0))return 0;
+      s->start_frame_bits||s->flags||s->blend_frames!=((r104_pair_phase&&r104_pair_phase!=1)||(long_grab&&(state==0x00070b01||dead_long))||paired_release||borrowed?3:0))return 0;
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
-   release_steps=paired_release;
-   literal_core_origin=escape||paired_release||boss_throw||devil_hold||twin_grab;
+   release_steps=paired_release||r104_pair_phase==5;
+   literal_core_origin=escape||paired_release||boss_throw||devil_hold||twin_grab||r104_pair_phase;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
   if(!span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4))return 0;
@@ -163,7 +169,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  if(borrowed&&(count!=1||r->part||r->bank||r->program!=0x11c||
     w(record)!=0x011c0019u||w(record+4)||w(record+8)))return 0;
  *out=(gh_sequence_sound_proof){.model=m,.resource=data,.resource_bytes=n,
-    .borrowed_grab_impact=(uint8_t)borrowed,
+    .borrowed_grab_impact=(uint8_t)borrowed,.borrowed_r104_pair=(uint8_t)r104_pair_phase,
     .sequence_offset=o,.record_index=s->sequence_index,.source_program=(uint16_t)(h(record+2)+(record[8]&0x30)*16),
     .surface=r->sequence_surface,.variations=(uint16_t)h(record+4),.source_bank=record[8],.source_flags=record[6],.bank=r->bank,.program=r->program};
  return 1;

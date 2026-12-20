@@ -340,6 +340,13 @@ static void check_gold_queue(void)
 
 static void check_carry_entries(void)
 {
+ /* R200's fourteen OM325 placements use the same base as OM309.
+  * Their own VT+0C still selects the 199040 destructor. */
+ uint8_t crate[0x9c0]={0};gh_title_player_view view;
+ C(gh_om325_construct_00198fb8(crate,sizeof(crate)-1,&view)==GH_PLACE_BOUNDS);
+ C(!gh_om325_construct_00198fb8(crate,sizeof(crate),&view)&&
+   view.original_vtable214==0x4250f0&&w(crate+0x214)==0x4250f0&&
+   gh_om_retire_entry(0x325)==0x199040&&gh_om_retire_entry(0x309)==0x18b318);
  _Alignas(16) uint8_t raw[0x9c0];
  C(!gh_om_carry_move_entry(NULL));
  for(unsigned box=0;box<=1;box++){

@@ -1,0 +1,70 @@
+#ifndef GH_GAME_ACTOR_MOTION_R104_WALL_H
+#define GH_GAME_ACTOR_MOTION_R104_WALL_H
+#include "game_actor_motion.h"
+#include "game_enemy_entry.h"
+#include "game_enemy_model.h"
+#include "game_enemy_row2.h"
+#include <string.h>
+static inline uint32_t gh_r104_wall_word(const uint8_t *p)
+{uint32_t v;memcpy(&v,p,4);return v;}
+static inline unsigned gh_r104_wall_half(const uint8_t *p)
+{return p[0]|(unsigned)p[1]<<8;}
+/* The actual203/250 constructor owns EM03's MD. No stamp-only admission,
+ * borrowed C1, substituted resource, or retained-power rescaling. */
+static inline int gh_actor_motion_r104_wall_resource(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||!gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ const uint8_t *p=e->object.view.bytes;const gh_object_view *r=&e->resource;
+ return gh_enemy203_is_r104_entry(&e->request,b->work->room)&&b->work==e->b.work&&
+    b->model==&e->initialize.model.model&&b->model->root.bytes==p&&e->object.view.size>=0x17d0&&
+    e->object.view.original_vtable214==0x4479c8&&gh_r104_wall_word(p+0x214)==0x4479c8&&
+    gh_r104_wall_half(p+0x2fe)==0x203&&gh_r104_wall_word(p+0x564)==0x250&&
+    !e->request.dependency_flags&&r->kind==0x203&&r->file_extent_known&&r->file_extent>=0xa60&&
+    b->resource==r->bytes&&b->resource_bytes==r->file_extent&&p[0x17c3]<=1&&
+    !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&
+    !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known&&
+    !gh_r104_wall_word(p+0x6ec)&&!gh_r104_wall_word(p+0x6f0)&&!gh_r104_wall_word(p+0x6f4)&&
+    !gh_r104_wall_word(p+0x708)&&!gh_r104_wall_word(p+0x730)&&!gh_r104_wall_word(p+0x738)&&
+    ((const uint8_t *)b->work)[0x5b1]<=1; /* 28FCF8 uses unity gain for both. */
+}
+static inline int gh_actor_motion_r104_wall_ledger(const gh_actor_motion_bindings *b,unsigned extra)
+{
+ if(!gh_actor_motion_r104_wall_resource(b))return 0;
+ const uint8_t *p=b->model->root.bytes;const unsigned prior=gh_r104_wall_word(p+0x17ac),loss=80+extra;
+ return gh_r104_wall_word(p+0x17b4)==80&&prior&&prior<=gh_r104_wall_half(p+0x548)&&
+    gh_r104_wall_half(p+0x54a)==(prior>loss?prior-loss:0);
+}
+static inline int gh_actor_motion_r104_wall_call(const gh_actor_motion *m,unsigned blend)
+{
+ if(!m||!gh_actor_motion_r104_wall_resource(&m->b)||!m->bound||!m->complete||!m->sequence_valid||
+    m->b.model->motion_owner!=m||m->motion.bytes!=m->b.resource||m->motion.size!=m->b.resource_bytes||
+    m->start_frame_bits||m->blend_frames!=blend||m->flags!=2u*m->b.model->root.bytes[0x17c3])return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
+    c->resource==m->b.resource&&c->resource_bytes==m->b.resource_bytes&&
+    c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
+    !c->start_frame_bits&&c->blend_frames==blend&&c->flags==m->flags;
+}
+static inline int gh_actor_motion_r104_wall_row(const gh_actor_motion *m,size_t row)
+{return m->motion.offset==gh_r104_wall_word(m->b.resource+row)&&
+    m->sequence_offset==gh_r104_wall_word(m->b.resource+row+4);}
+static inline int gh_actor_motion_r104_wave_wall_contact(const gh_actor_motion *m)
+{
+ if(!gh_actor_motion_r104_wall_call(m,2)||!gh_actor_motion_r104_wall_ledger(&m->b,0))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ return gh_r104_wall_half(p+0x2f4)==0x0301&&(p[0x2f6]==1||p[0x2f6]==2)&&!p[0x2f7]&&
+    (gh_actor_motion_r104_wall_row(m,0x9f8)||gh_actor_motion_r104_wall_row(m,0xa00)||
+     gh_actor_motion_r104_wall_row(m,0xa08));
+}
+static inline int gh_actor_motion_bound_r104_wall(const gh_actor_motion *m)
+{
+ if(!m||!gh_actor_motion_r104_wall_ledger(&m->b,10))return 0;
+ const uint8_t *p=m->b.model->root.bytes;const unsigned step=p[0x2f6];
+ if(gh_r104_wall_half(p+0x2f4)!=0x0401||p[0x2f7]>1||step<2||step>5)return 0;
+ if(!gh_actor_motion_r104_wall_call(m,step==2?2:3))return 0;
+ if(step==2)return gh_actor_motion_r104_wall_row(m,0x9f8)||gh_actor_motion_r104_wall_row(m,0xa00)||
+    gh_actor_motion_r104_wall_row(m,0xa08);
+ return gh_actor_motion_r104_wall_row(m,(p[0x2f7]?0xa50u:0xa30u)+(step==5?8u:0u));
+}
+#endif

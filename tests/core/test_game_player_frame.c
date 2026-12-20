@@ -700,6 +700,87 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   }
   if(trial!=18||!iso)C(!memcmp(&expected,&init->random,sizeof(expected)));
  }
+ /* qa6703: OM3BD's original impact sphere, Give52/raw20. The old
+  * source position may already be back at home; authenticate the actor
+  * class and committed Take, never the current room or exact XYZ. */
+ {
+  C(elf_size>0x41bb60-0xff000&&w(elf+0x1b88d8-0xff000)==0x24030052u&&
+    w(elf+0x1b88dc-0xff000)==0x24060014u&&
+    w(elf+0x41bb5c-0xff000)==0x10a064u&&w(elf+0x41badc-0xff000)==0x109e10u);
+  work.room=0x200;
+  memset(player_raw,0,sizeof(player_raw));C(!gh_title_player_construct_00107e40(player_raw,sizeof(player_raw),&player.view));
+  put(player_raw+0x548,100u<<16|100u);put(player_raw+0x2f4,0x01010000u);
+  memset(source_raw,0,sizeof(source_raw));C(!gh_om3bd_construct_001b87a8(source_raw,0x640,&source));
+  memcpy(source_raw+0x2fe,&(uint16_t){0x3bd},2);put(source_raw+0x2f4,0x300);put(source_raw+0x5a8,0x3f800000);
+  gh_hitarea_object impact;
+  C(!gh_hitarea_object_set_active_001fd668(&give,0,&pc)&&
+    !gh_hitarea_object_create_001fe0e8(init,&source,3,&impact,&present,&pc)&&present&&
+    !gh_hitarea_add_sphere_001fdaf0(&impact,&shapes,(const uint8_t *)matrix,zero,0x40200000,&index,&pc));
+  memcpy(impact.bytes+0x46,&(uint16_t){0x52},2);put(impact.bytes+0x4c,20);
+  C(!gh_hitarea_object_set_active_001fd668(&impact,1,&pc)&&!gh_hitarea_object_set_active_001fd668(&take,1,&pc)&&
+    !gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&!gh_frame_counter_advance(&work));
+  gh_hitarea_frame blast={0};
+  C(!gh_hitarea_frame_resume_bound_001fdfd8(init,&work,1,GH_STATIC_BINARY32_REFERENCE,&blast,&ledger_bindings,&pc));
+  const gh_title_player_view *from=NULL;
+  C(!gh_hitarea_object_last_hit_actor(&take,&from)&&from==&source&&w(take.bytes+0x60)==3&&
+    (w(take.bytes+0x46)&0xffffu)==0x52&&w(take.bytes+0x4c)==20&&
+    w(take.bytes+0x40)==UINT32_MAX&&!(w(take.bytes+0x44)&0xffffu));
+  uint8_t captured[0x70],catapult[0x640];memcpy(captured,take.bytes,sizeof(captured));memcpy(catapult,source_raw,sizeof(catapult));
+  const gh_title_player_view original_source=source;
+  const unsigned scores[]={0,rank2_points,4500},losses[]={7,9,14};
+  for(unsigned level=0;level<3;++level)for(unsigned lethal=0;lethal<2;++lethal)for(unsigned fault=0;fault<14;++fault){
+   source=original_source;memcpy(source_raw,catapult,sizeof(catapult));memcpy(take.bytes,captured,sizeof(captured));
+   memset(player_raw,0,sizeof(player_raw));C(!gh_title_player_construct_00107e40(player_raw,sizeof(player_raw),&player.view));
+   const unsigned hp=lethal?1:100,remaining=lethal?0:100-losses[level];
+   put(player_raw+0x548,hp<<16|100u);put(player_raw+0x2f4,0x01010000u);
+   memset(save,0,sizeof(save));memcpy(save+0x1c,&(uint16_t){scores[level]},2);save[0x1f]=1;
+   memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+   gh_game_mt_seed_0030f2b0(&init->random,17);const gh_game_mt expected=init->random;
+   const unsigned director=init->enemies[0x53b];
+   if(fault==1)--source.size;
+   if(fault==2)source.original_vtable214=0x4290c8;
+   if(fault==3)put(source_raw+0x214,0);
+   if(fault==4)memcpy(source_raw+0x2fe,&(uint16_t){0x3be},2);
+   if(fault==5)put(source_raw+0x2f4,0x200);
+   if(fault==6)memcpy(take.bytes+0x46,&(uint16_t){0x53},2);
+   if(fault==7)put(take.bytes+0x4c,21);
+   if(fault==8)put(take.bytes+0x40,0);
+   if(fault==9)memcpy(take.bytes+0x44,&(uint16_t){1},2);
+   if(fault==10)put(take.bytes+0x60,1);
+   if(fault==13)put(source_raw+0x2f4,0x01000300u);
+   om307_take_probe probe={.reject_sound=1,.reject_abort=1,.player=&player.view};
+   gh_actor_model model={.root=player.view,.work=&work};model.native_identity=&model;
+   const gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,.save={save,sizeof(save)},
+     .elf=elf,.elf_bytes=elf_size,.model=&model,.take_object=&take,.take_binding_known=1,
+     .damage_sound=om307_take_sound,.damage_sound_context=&probe,.damage_abort=om307_take_abort,.damage_context=&probe};
+   gh_game_player_frame frame={.b=b,.bound=1,.stage=10,.damage_stage=fault==11||fault==12?4:3,
+     .pending_damage=fault==12?16:15,.pending_damage_kind=0x52};
+   if(fault==11||fault==12)put(player_raw+0x160c,fault==11?4:5);
+   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK);
+   if(fault){C(frame.frontier==0x12c0f8&&frame.damage_stage==4&&
+     (w(player_raw+0x548)>>16)==hp&&!probe.sounds&&!w(init->heat+4)&&
+     !memcmp(&expected,&init->random,sizeof(expected)));continue;}
+   C(frame.frontier==0x2cba48&&frame.damage_stage==6&&frame.pending_damage==15&&
+     frame.pending_damage_kind==0x52&&w(player_raw+0x160c)==5&&
+     (w(player_raw+0x548)>>16)==remaining&&probe.sounds==1);
+   const uint32_t heat=w(init->heat+4),score=w(save+0x1c);
+   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK&&frame.frontier==0x2cba48&&
+     probe.sounds==2&&(w(player_raw+0x548)>>16)==remaining&&w(init->heat+4)==heat&&w(save+0x1c)==score);
+   probe.reject_sound=0;put(source_raw+0x214,0); /* Completed admission is not repeated. */
+   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK&&frame.frontier==0x126770&&
+     frame.damage_stage==11&&probe.sounds==3&&probe.aborts==1);
+   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK&&frame.frontier==0x126770&&
+     probe.sounds==3&&probe.aborts==2&&w(init->heat+4)==heat&&w(save+0x1c)==score);
+   probe.reject_abort=0;
+   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK&&frame.frontier==0x1351d8&&
+     frame.damage_stage==7&&w(player_raw+0x2f4)==(lethal?0x102u:0x301u)&&
+     (w(player_raw+0x548)>>16)==remaining&&w(player_raw+0x160c)==5&&
+     w(init->heat+4)==heat&&w(save+0x1c)==score&&init->enemies[0x53b]==director&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   if(!lethal)C(w(player_raw+0x5f4)==100&&w(player_raw+0x5f8)==150);
+  }
+  puts("PASS actual OM3BD Give52 collision, raw20 ->15/residual5, inherited100HP ranks1/2/5, lethal table,13 refusals and sound/abort retries, no grenade director/MT");
+ }
  C(!gh_hitarea_shapes_abort(init,&pc)&&!gh_game_object_pool_release_001fdfa8(init,&pc));
  int freed;C(!gh_collision_pairs_free_002a7280(&pairs,&freed)&&freed&&!gh_collision_pairs_release(&pairs)&&!gh_heap_destroy(heap));
  free(init);puts("PASS real OM307->PL00 collision ledger Give53/raw10: states0102/0202/0302, observed rank1 HP69->64, rank2/5/lethal, OM346 and OM323 substate1..3, inactive and invalid sources, CORE6E+abort retry and common53 selectors without RNG");

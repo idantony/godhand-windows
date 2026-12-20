@@ -8,9 +8,9 @@ static gh_voice_status walk_choice(void *ctx,uint32_t *word,uint32_t *pc)
 static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
  unsigned room,unsigned request,unsigned variant)
 {
- const int slope=request==0x52;
- const unsigned program=request+variant,slot=(slope?57:request==0x46?47:23)+variant;
- const unsigned authored=slope?50:25,faded=slope?45:22;
+ const int slope=request==0x52,direct=request==0x1d;
+ const unsigned program=request+variant,slot=(direct?22:slope?57:request==0x46?47:23)+variant;
+ const unsigned authored=direct?90:slope?50:25,faded=direct?84:slope?45:22;
  gh_sound_span programs,sys,samples,afd;
  C(!gh_audio_bank_views(registry,0,&programs,&sys,&samples,&afd));
  uint32_t table;memcpy(&table,programs.data+4,4);
@@ -34,7 +34,7 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
   C(!gh_se_voice_request_attached(engine,&owner,&key,&model,-1,0,trial==12?program:request,0,0,
        probe,NULL,walk_choice,&variant,&handle)&&handle);
   gh_se_voice_info info;C(!gh_se_voice_query(engine,handle,&info)&&info.pending&&info.bank==0&&
-       info.program==(int)program&&info.sample_slot==slot&&random_calls==(trial==12?0u:1u));
+       info.program==(int)program&&info.sample_slot==slot&&random_calls==((direct||trial==12)?0u:1u));
   if(trial>=16){
    /* The fourth equal-priority request loses the three-channel contest.
     * At 49 requests the final start also falls outside the 48-slot queue. */
@@ -131,7 +131,7 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
     level=level+6<authored?level+6:authored;
     C(!gh_se_voice_update(engine));same_voice(engine,handle,&info,command_level(level));
    }
-   C(rec.hash==pcm_hash&&rec.plays==1&&!rec.pitches&&random_calls==1);accepted++;
+   C(rec.hash==pcm_hash&&rec.plays==1&&!rec.pitches&&random_calls==(direct?0u:1u));accepted++;
   }
   model.native_identity=&model;model.bound=1;
   C(!gh_se_voice_abort_attached_owner(engine,&owner)&&!model.sound_borrowers&&rec.stops==1);
@@ -152,4 +152,7 @@ static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *di
  /* R102 JMP1 at 9041 and 9043 retains both floor-four variants. */
  check_live_walk(registry,disc,0x102,0x52,0);
  check_live_walk(registry,disc,0x102,0x52,1);
+ check_live_walk(registry,disc,0x200,0x52,0);
+ check_live_walk(registry,disc,0x200,0x52,1);
+ check_live_walk(registry,disc,0x200,0x1d,0);
 }

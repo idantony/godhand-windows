@@ -20,13 +20,15 @@ static void check_r200_jump_reset(gh_disc *disc)
  gh_heap *heap;
  gh_scene_at_manager manager={0};
  C(!gh_heap_create(4096,&heap)&&!gh_scene_at_initialize_units_002c0f90(&manager,&bundle,heap,0x200,1));
+ for(unsigned id=2;id<=3;++id){
+ const uint32_t rel=id==3?0x1208:0x1340;
  gh_at_native_unit jump;
- C(!gh_scene_at_get_jump_002c2ae0(&manager,3,&jump)&&jump.bytes&&jump.bytes[0x35]==1);
+ C(!gh_scene_at_get_jump_002c2ae0(&manager,id,&jump)&&jump.bytes&&jump.bytes[0x35]==1);
  const uint8_t trigger=jump.bytes[0x3b];
  C(trigger&&!jump.bytes[0x4e]);
 
- C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,0x1208,0x01020304,2));
- C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,0x1208,0x01020304,4));
+ C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,rel,0x01020304,2));
+ C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,rel,0x01020304,4));
  C(jump.bytes[0x3b]==4&&jump.bytes[0x4e]==trigger);
  uint8_t expected[0x9c];
  memcpy(expected,jump.bytes,sizeof(expected));
@@ -42,10 +44,11 @@ static void check_r200_jump_reset(gh_disc *disc)
  C(!gh_scene_at_reset_unit_002c2808(&manager,jump)&&!memcmp(expected,jump.bytes,sizeof(expected)));
  C(word(jump.bytes+0x40)==0x01020304);
 
- C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,0x1208,0x01020304,0));
+ C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,rel,0x01020304,0));
  C(!gh_scene_at_reset_unit_002c2808(&manager,jump)&&!memcmp(expected,jump.bytes,sizeof(expected)));
  gh_at_native_unit after;
- C(!gh_scene_at_get_jump_002c2ae0(&manager,3,&after)&&after.handle==jump.handle&&after.bytes==jump.bytes);
+ C(!gh_scene_at_get_jump_002c2ae0(&manager,id,&after)&&after.handle==jump.handle&&after.bytes==jump.bytes);
+ }
  C(!gh_scene_at_units_release(&manager)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  free(data);
 }
@@ -78,4 +81,4 @@ int main(int argc,char**argv){gh_disc*d;size_t index;gh_disc_entry entry;C(argc=
   C(!memcmp(raw,jump.bytes,sizeof(raw)));
  }
  C(!gh_scene_at_units_release(&r101)&&!gh_heap_destroy(r101_heap));
- free(p);check_r200_jump_reset(d);gh_disc_close(d);puts("PASS native scene AT ownership, release, and R200 JMP3 callback reset");return 0;}
+ free(p);check_r200_jump_reset(d);gh_disc_close(d);puts("PASS native scene AT ownership, release, and R200 JMP3/JMP2 callback reset");return 0;}

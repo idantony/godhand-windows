@@ -98,7 +98,8 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *owner,con
   if(!row->enemy202||row->actor!=&row->enemy202->entry.object||
      view!=&row->actor->view)continue;
   const gh_actor_model *model=&row->enemy202->entry.initialize.model.model;
-  if(model->enemy_entry!=&row->enemy202->entry||!gh_enemy_entry_model_is_r200(model))return NULL;
+  if(model->enemy_entry!=&row->enemy202->entry||!gh_enemy_entry_model_is_r200(model)||
+     !gh_enemy_entry_model_has_registered_resource(model))return NULL;
   return model;
  }
  return NULL;
@@ -2217,7 +2218,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const unsigned request_stamp=actor->request.entry_number;
         const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
             (request_stamp==0||request_stamp==11)&&gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
-        const int r200_intermediate=call->r200_intermediate&&kind==0x201&&
+        const int r200_release_all=call->r200_release_all&&kind==0x201&&
             gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
         const int street_devil=devil&&kind==0x220&&request_stamp==0xff&&
             actor->transform_owner==&owner->devil->factory&&
@@ -2239,7 +2240,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!ema3&&!r200_key&&!r200_intermediate&&!retired_devil&&!street_devil)
+        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!ema3&&!r200_key&&!r200_release_all&&!retired_devil&&!street_devil)
             return retire_stop(frontier,0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */
@@ -2257,7 +2258,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
                 break;
             }
         }
-        call->mark.r200_intermediate=(uint8_t)r200_intermediate;
+        call->mark.r200_release_all=(uint8_t)r200_release_all;
         call->owner=owner;call->handle=handle;call->stage=1;
     }
     gh_actor_motion_status status=gh_enemy_death_mark_00312708(&call->mark,owner,handle,voices,frontier);

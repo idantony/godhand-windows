@@ -12,7 +12,7 @@ extern "C" {
 /* A transient call-site proof: valid only during this actual pending callback.
  * Consumers must copy admitted facts before the next SEQ record can replace it. */
 typedef struct {const gh_actor_model *model;const uint8_t *resource;size_t resource_bytes,sequence_offset,record_index;
- uint32_t surface;uint16_t source_program,variations;uint8_t source_bank,source_flags,borrowed_grab_impact;int16_t bank,program;} gh_sequence_sound_proof;
+ uint32_t surface;uint16_t source_program,variations;uint8_t source_bank,source_flags,borrowed_grab_impact,borrowed_r104_pair;int16_t bank,program;} gh_sequence_sound_proof;
 /* Compare committed normalized request against the original shared surface map.
  * Returns a CORE base program, or -1 for non-CORE/variable/unknown families. */
 /* Callers validate the extent of count format-1 SEQ records (8 bytes each).

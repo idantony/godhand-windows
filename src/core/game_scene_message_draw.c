@@ -345,14 +345,16 @@ gh_scene_ui_status gh_scene_message_render_002af028(gh_game_scene_ui *ui,
        source->primary.bytes && source->primary.size>=2 && half(source->primary.bytes)==0xe705)
         return message_page(block,source,font,display,palette,emit,context,MESSAGE_TIMED_CAPTION,frontier);
     const uint16_t id=half(p+0x64-0xc);
+    /* R200 uses a common first line, then a two- or three-key instruction. */
+    const size_t notice_end=id==0x1002?110u:106u;
     if(work->language&&block->next==-1&&!p[0xa4-0xc]&&
        ((work->room==0x103&&(id==0x1000||id==0x1001))||
         (work->room==0x101&&(id==0x3002||id==0x3003))||
         (work->room==0x200&&source->primary.bytes&&
-         ((id==0x1000&&source->primary.size>=110&&
-           half(source->primary.bytes+38)==0xa001&&half(source->primary.bytes+106)==0xa301&&
-           half(source->primary.bytes+108)==0x8001)||
-          (id==0x1001&&source->primary.size>=54&&
+         (((id==0x1000||id==0x1002)&&source->primary.size>=notice_end+4&&
+           half(source->primary.bytes+38)==0xa001&&half(source->primary.bytes+notice_end)==0xa301&&
+           half(source->primary.bytes+notice_end+2)==0x8001)||
+          ((id==0x1001||id==0x1003)&&source->primary.size>=54&&
            half(source->primary.bytes+50)==0xa301&&half(source->primary.bytes+52)==0x8001)))))
         return message_page(block,source,font,display,palette,emit,context,MESSAGE_ROOM_TEXT,frontier);
     if (!work->language || block->next != -1 || p[0xa4 - 0xc] || !source->bound ||

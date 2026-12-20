@@ -3,6 +3,7 @@
 #include "game_enemy_row2.h"
 #include "game_enemy_request.h"
 #include "game_om30e.h"
+#include "game_objects.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -29,6 +30,13 @@ int main(int argc,char **argv)
   {0x20,24129,0x1a0,0x220,0x248},{0x100,25663,0x208,0x740,0},
   {3,5005,0x1a0,0x228,0},{0x101,14284,0x1a0,0x520,0},
   {0x102,23217,0x1a8,0x670,0},{0x103,11708,0x1a0,0x250,0},{0x105,12628,0x1a8,0x398,0},
+  {0x200,12749,0x1a0,0x338,0},
+  {0x201,20464,0x1a0,0x750,0},
+  {0x202,4031,0x1e8,0x250,0},
+  {0x203,6179,0x1a8,0x268,0},
+  {0x204,14783,0x1a0,0x340,0},
+  {0x205,11527,0x1a0,0x2f8,0},
+  {0x207,1720,0x1a0,0x1d0,0},
  };
  gh_disc *disc;
  gh_heap *heap;
@@ -40,7 +48,7 @@ int main(int argc,char **argv)
  gh_dvd_jobs_init(&dvd,disc);
  CHECK(gh_task_threads_create(&manager,&threads)==GH_THREAD_OK);
  gh_room_module module={.input={.dvd=&dvd,.heap=heap,.threads=threads}};
- CHECK(gh_room_module_load_002be708(&module,0x207)==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
+ CHECK(gh_room_module_load_002be708(&module,0x208)==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
 
  for(size_t i=0;i<sizeof(profiles)/sizeof(profiles[0]);++i){
   for(int corrupt=1;corrupt>=0;--corrupt){
@@ -66,7 +74,7 @@ int main(int argc,char **argv)
     CHECK(c.result==GH_ROOM_MODULE_OK&&module.bound&&module.room==profiles[i].room);
     CHECK(module.hook8.kind==GH_SCENE_HOOK_UNRESOLVED&&module.hook12.kind==GH_SCENE_HOOK_UNRESOLVED);
     CHECK(module.init_offset==profiles[i].init&&module.move_offset==profiles[i].move&&module.end_offset==profiles[i].end);
-    if(module.room==0x102||module.room==0x105){
+    if(module.room==0x102||module.room==0x105||module.room==0x203){
      const uint8_t *bytes=module.input.allocation.pointer;
      static const uint8_t original_preinit[]={0x08,0x00,0xe0,0x03,0,0,0,0};
      for(size_t j=0;j<sizeof(original_preinit);j++)CHECK(bytes[0x1a0+j]==original_preinit[j]);
@@ -74,7 +82,7 @@ int main(int argc,char **argv)
      CHECK(module.hook4.kind==GH_SCENE_HOOK_NATIVE&&module.hook4.call&&module.hook4.context==&module);
      CHECK(module.hook4.call(module.hook4.context,&frontier)==GH_SCENE_OK&&!frontier);
     }else{
-     CHECK(module.hook4.kind==(module.room==0x100?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
+     CHECK(module.hook4.kind==((module.room==0x100||module.room==0x202)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
     }
     if(module.room==0x103){
      const uint8_t *bytes=module.input.allocation.pointer;
@@ -85,6 +93,43 @@ int main(int argc,char **argv)
    }
    CHECK(gh_room_module_release(&module)==GH_ROOM_MODULE_OK&&!module.bound&&!gh_heap_used(heap));
   }
+ }
+ /* R200 JMP2 really enters R204. Check the original payload, then the
+  * next room's EMS and small 3BB resource without creating a fake OM class. */
+ {
+  size_t index;gh_disc_entry file;gh_bundle room_bundle;gh_bundle_entry jumps,ems;
+  CHECK(!gh_disc_find(disc,"st2/r200.dat",&index)&&!gh_disc_entry_at(disc,index,&file));
+  uint8_t *data=malloc((size_t)file.size);CHECK(data&&!gh_disc_read(disc,index,0,data,(size_t)file.size)&&
+    !gh_bundle_open(data,(size_t)file.size,&room_bundle)&&!gh_bundle_find(&room_bundle,"JMP",0,&jumps));
+  const size_t jump2=4+2*20;
+  CHECK(jumps.size==128&&jumps.bytes[0]==4&&jumps.bytes[jump2+8]==4&&
+    jumps.bytes[jump2+9]==2&&jumps.bytes[jump2+10]==0);
+  free(data);
+  CHECK(!gh_disc_find(disc,"st2/r204.dat",&index)&&!gh_disc_entry_at(disc,index,&file)&&file.size==1081728);
+  data=malloc((size_t)file.size);CHECK(data&&!gh_disc_read(disc,index,0,data,(size_t)file.size)&&
+    !gh_bundle_open(data,(size_t)file.size,&room_bundle)&&!gh_bundle_find(&room_bundle,"EMS",0,&ems));
+  CHECK(ems.size==960&&ems.bytes[4]==14&&ems.bytes[12+42]==5&&ems.bytes[12+41]==2);
+  uint8_t active[0x1650]={0};gh_room_state room_state={.active=active,.size=sizeof(active)};
+  gh_em_scene_placements placements={0};gh_boot_work work={.room=0x204};int loaded=0;
+  CHECK(!gh_em_scene_load_native_00294b98(&placements,&room_state,&ems,&work,0,
+    GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded&&active[8]==14);
+  gh_enemy_request request={0};int spawn=1;int16_t saved;uint32_t frontier=0;
+  CHECK(!gh_enemy_request_from_room_00294ca0(&room_state,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+    &request,&spawn,&saved,&frontier)&&!spawn&&!request.object_kind&&
+    active[12+0x12]==5&&active[12+0x11]==2&&(active[12+11]&0x80));
+  free(data);
+  CHECK(!gh_disc_find(disc,"om/ombb.dat",&index)&&!gh_disc_entry_at(disc,index,&file)&&file.size==1408);
+  data=malloc((size_t)file.size);CHECK(data&&!gh_disc_read(disc,index,0,data,(size_t)file.size));
+  gh_stage_slots slots={0};gh_game_objects *objects=NULL;int added=0;gh_object_view resource;
+  CHECK(!gh_game_objects_create(&slots,1,&objects)&&!gh_stage_slots_reset(&slots,heap)&&
+    !gh_game_objects_add_pinned_001fece0(objects,0x3bb,data,(size_t)file.size,&added)&&added&&
+    !gh_game_objects_set_file_extent(objects,0x3bb,data,(size_t)file.size)&&
+    !gh_game_objects_acquire_001fea48(objects,0x3bb,&resource)&&resource.kind==0x3bb&&
+    resource.bytes==data&&resource.file_extent_known&&resource.file_extent==1408&&
+    !gh_game_objects_validate_source(objects,&resource.source,data,1408));
+  CHECK(gh_game_objects_validate_source(objects,&resource.source,data,1409)!=GH_OBJECT_OK);
+  CHECK(!gh_game_objects_release_reference_001ff0b0(objects,0x3bb));
+  gh_game_objects_destroy(objects);free(data);CHECK(!gh_heap_used(heap));
  }
  /* The original R103 room pack supplies the return jump disabled by 0670. */
  gh_disc_entry room_entry;
@@ -175,6 +220,6 @@ int main(int argc,char **argv)
  free(room);
  CHECK(gh_task_threads_destroy(threads)==GH_THREAD_OK&&gh_heap_destroy(heap)==GH_MEM_OK);
  gh_disc_close(disc);
- puts("PASS actual R020/R100/R003/R101/R102/R103/R105 module identity and release, corruption rejection, original R102/R105 PreInit; R103 Move and return jump from disc");
+ puts("PASS original room modules through R200/R201-R205/R207, corruption rejection, R102/R105/R203 PreInit, R103 return and R200 JMP2 into R204");
  return 0;
 }

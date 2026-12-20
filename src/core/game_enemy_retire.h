@@ -23,7 +23,7 @@ typedef struct {
     gh_se_voice_engine *voices;
     uint32_t handle;
     uint8_t stage, hitarea_cursor;
-    uint8_t r200_intermediate;
+    uint8_t r200_release_all;
 } gh_enemy_death_mark;
 
 /* Original 284AC4. The carrier and its runtime item must still own one another. */
@@ -52,7 +52,7 @@ typedef struct {
     const gh_enemy_ems *owner;
     uint32_t handle;
     uint8_t stage, original_return;
-    uint8_t r200_intermediate; /* REL 0830 retires the original opening roster. */
+    uint8_t r200_release_all; /* 2908C0 retires both opening and intermediate groups. */
 } gh_enemy_manager_remove;
 /* Original storeVital, ReleaseObj mark and manager-slot unlink. */
 gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *,gh_enemy_manager_remove *,

@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
@@ -426,6 +427,14 @@ static int registered_arena_wall_owner(const gh_actor_model *model,const gh_titl
     !actor->bytes[0x54a]&&!actor->bytes[0x54b]&&w(actor->bytes+0x17b4)==80;
 }
 
+static int registered_r104_wall_owner(const gh_actor_model *m,const gh_title_player_view *actor)
+{
+ if(!m||!m->work||!actor||!gh_enemy_entry_model_has_registered_resource(m)||
+    actor!=&m->enemy_entry->object.view||m->root.bytes!=actor->bytes)return 0;
+ return gh_enemy203_is_r104_entry(&m->enemy_entry->request,m->work->room)&&
+    m==&m->enemy_entry->initialize.model.model;
+}
+
 static int street_md2_root_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  return model&&model->work&&model->work->room==0x101&&actor&&actor->bytes&&actor->size>=0x17c4&&
@@ -448,6 +457,8 @@ static int transform_root_source(const gh_actor_model *model,const gh_effect_cre
      gh_actor_motion_bound_em27_wall(motion))||
     (registered_twin_effect_actor(model,request->actor)&&motion&&motion->b.model==model&&
      gh_actor_motion_bound_twin_wall(motion))||
+    (registered_r104_wall_owner(model,request->actor)&&motion&&motion->b.model==model&&
+     gh_actor_motion_bound_r104_wall(motion))||
     (registered_arena_wall_owner(model,request->actor)&&motion&&motion->b.model==model&&
      gh_actor_motion_bound_arena_wall(motion))){
   const uint8_t *root=model->root.bytes;
@@ -4345,7 +4356,8 @@ static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index
  if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
     v->actor!=v->selector||(!transform_recoil_effect_owner(v->model,v->actor,0)&&
        !registered_twin_effect_actor(v->model,v->actor)&&
-       !registered_arena_wall_owner(v->model,v->actor)&&!street_md2_root_owner(v->model,v->actor)&&
+       !registered_arena_wall_owner(v->model,v->actor)&&!registered_r104_wall_owner(v->model,v->actor)&&
+       !street_md2_root_owner(v->model,v->actor)&&
        !north_recoil_owner(v->model,v->actor,0)&&
        !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||
     v->record.size!=0x2f0||v->payload[0x1ec]||w(v->payload+0x110)!=UINT32_MAX)return 0;

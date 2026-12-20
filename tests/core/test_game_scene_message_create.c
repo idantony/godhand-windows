@@ -394,7 +394,7 @@ int main(int argc, char **argv) {
     gh_game_scene_ui road_ui = {0};
     CHECK(!gh_scene_font_bind_002a4c38(&fonts, &road, road_work.language));
     CHECK(!gh_scene_message_initialize_002aea18(&road_ui, &arena_menu, &road, road_work.language));
-    for (uint16_t message_id = 0x1000; message_id <= 0x1001; ++message_id) {
+    for (uint16_t message_id = 0x1000; message_id <= 0x1003; ++message_id) {
         uint16_t work_id;
         CHECK(!gh_scene_message_create_002aeb68(&road_ui, &road_work, message_id, &work_id, &frontier));
         CHECK(work_id != UINT16_MAX && !frontier);
@@ -414,10 +414,10 @@ int main(int argc, char **argv) {
             if (draw.last_batch > maximum) maximum = draw.last_batch;
         }
         CHECK(road_ui.active_head == -1 && waiting_ticks == 4);
-        CHECK(maximum == (size_t)(message_id == 0x1000 ? 52 : 25));
+        CHECK(maximum == (size_t)((message_id & 1) ? 25 : message_id == 0x1002 ? 54 : 52));
     }
     free(road_data);
-    puts("PASS actual R200 locked and unlocked JMP3 room text and confirmation");
+    puts("PASS actual R200 locked and unlocked JMP3 and JMP2 room text and confirmation");
     free(arena_data);
     free(lang_data);
     free(room_data);

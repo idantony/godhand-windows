@@ -152,7 +152,8 @@ static gh_player_frame_status take_abort(void *ctx,const gh_player_frame_binding
 }
 #include "r200_recovery_voice_fixture.inc"
 static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const gh_enemy_actor_bindings *b,const gh_bundle *room,const uint8_t *elf,size_t elfbytes,unsigned profile){
- const unsigned second=profile&1u, normal=profile>=2;
+ const unsigned second=profile==1||profile==3, normal=profile>=2;
+ const int timed_light=profile==11,typed_light=profile==10;
  gh_enemy_actor *enemy=live->enemy202;gh_game_init_state *init=b->entry.init;uint8_t*p=live->actor->view.bytes;
  C(gh_enemy_ems_r200_take_model(owner,&live->actor->view)==live->model);
  gh_title_player_view copied=live->actor->view;C(!gh_enemy_ems_r200_take_model(owner,&copied));
@@ -169,17 +170,17 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  if(normal){
   /* Recorded R200 stamp0/EM1A and stamp1/EM02 caller arguments. The
    * existing producer constructs Give geometry, applies 1.2x and publishes. */
-  const unsigned stamp=profile==2?0u:1u;
-  C(enemy->entry.request.entry_number==stamp&&
-    enemy->entry.request.dependency_kind==(stamp?0x202u:0x21au));
-  put(p+0x1870,second?2:0);put(p+0x1874,second?60:20);
-  put(p+0x1878,second?0x3e:0x37);put(p+0x187c,UINT32_MAX);
-  memcpy(p+0x1880,&(uint16_t){0},2);
+  if(profile<5){const unsigned stamp=profile==2?0u:1u;
+   C(enemy->entry.request.entry_number==stamp&&
+     enemy->entry.request.dependency_kind==(stamp?0x202u:0x21au));}
+  put(p+0x1870,second?2:0);put(p+0x1874,second?60:timed_light?15:20);
+  put(p+0x1878,second?0x3e:timed_light?0x3d:0x37);put(p+0x187c,typed_light?0:UINT32_MAX);
+  memcpy(p+0x1880,&(uint16_t){typed_light?0xf0:0},2);
  }else C(!gh_enemy_em0c_attack_parameters_0021fa24(&enemy->entry,second?2:0));
  gh_enemy202_move move={.enemy=enemy,.runtime={&enemy->entry,&enemy->b,&enemy->nodes,&enemy->hitareas,&enemy->motion.motion,&enemy->timers},.pending_ai_pc=0x21a538};C(!gh_enemy_attack_area_00260b30(&move));
  const unsigned power=word(enemy->hitareas.units[4].bytes+0x4c),damage=second?power-power/4:power;
  fprintf(stderr,"TAKE_FIXTURE second%u emitted%u params%u scale%08X flags%u\n",second,word(enemy->hitareas.units[4].bytes+0x4c),word(p+0x1874),word(p+0x76c),word(p+0x3ac));
- C(power==(normal?(second?72u:24u):(second?37u:18u)));
+ C(power==(normal?(second?72u:timed_light?18u:24u):(second?37u:18u)));
  /* Isolated caller fixture: the borrowed stack matrix remains alive until
   * Take shapes are cleared. Match both collider and actor query origins. */
  {const uint8_t *node,*matrix;gh_collision_pair_shape give;
@@ -202,11 +203,16 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  gh_hitarea_frame ledger={0};gh_hitarea_frame_bindings lb={.tables=b->actors,.boot_elf=elf,.boot_elf_size=elfbytes,.current_player=&player.view,.player_pause_words=pauses};
  C(!gh_hitarea_frame_resume_bound_001fdfd8(init,b->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
  const gh_title_player_view *source=NULL;C(!gh_hitarea_object_last_hit_actor(&take,&source)&&source==&live->actor->view&&word(take.bytes+0x4c)==power);
- C(word(take.bytes+0x40)==(second&&!normal?0u:UINT32_MAX)&&
-   (take.bytes[0x44]|(unsigned)take.bytes[0x45]<<8)==(second&&!normal?0xf0u:0u)&&
-   (take.bytes[0x46]|(unsigned)take.bytes[0x47]<<8)==(second?0x3eu:normal?0x37u:0x3du));
+ C(word(take.bytes+0x40)==((second&&!normal)||typed_light?0u:UINT32_MAX)&&
+   (take.bytes[0x44]|(unsigned)take.bytes[0x45]<<8)==((second&&!normal)||typed_light?0xf0u:0u)&&
+   (take.bytes[0x46]|(unsigned)take.bytes[0x47]<<8)==(second?0x3eu:normal&&!timed_light?0x37u:0x3du));
+ /* The contact owns its published packet after the source returns to idle
+  * and replaces attack parameters. This is the qa6709 ownership gap. */
+ uint8_t producer_before[0x28];memcpy(producer_before,p+0x1870,sizeof(producer_before));
+ const uint32_t source_state=word(p+0x2f4),source_timer=word(p+0x5f4);
+ if(profile>=5){put(p+0x2f4,0);put(p+0x5f4,9);memset(p+0x1870,0,sizeof(producer_before));}
  gh_scene_at_manager at={0};C(!gh_scene_at_initialize_units_002c0f90(&at,room,b->entry.room_heap,0x200,1));
- take_probe probe={.block=1,.program=second&&!normal?0xf0:0x6e};gh_player_frame_bindings pb={.player=&player,.work=b->entry.work,.init=init,.save=b->entry.save,.elf=elf,.elf_bytes=elfbytes,.scene_at=&at,.take_object=&take,.take_binding_known=1,.enemies=owner,.model=live->model,.damage_sound=take_sound,.damage_sound_context=&probe,.damage_abort=take_abort,.damage_context=&probe};
+ take_probe probe={.block=1,.program=(second&&!normal)||typed_light?0xf0:0x6e};gh_player_frame_bindings pb={.player=&player,.work=b->entry.work,.init=init,.save=b->entry.save,.elf=elf,.elf_bytes=elfbytes,.scene_at=&at,.take_object=&take,.take_binding_known=1,.enemies=owner,.model=live->model,.damage_sound=take_sound,.damage_sound_context=&probe,.damage_abort=take_abort,.damage_context=&probe};
  /* Isolated 109928 caller fixture: prior player frame stages are out of scope.
   * Sound callback observes original caller request; DSP already has its own target. */
  gh_game_player_frame frame={.b=pb,.bound=1,.stage=10};
@@ -230,11 +236,11 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  if(second||normal){
   /* Reject cue/bank mismatches for both recorded default and typed override sources. */
   for(unsigned wrong=0;wrong<2;wrong++){
-   if(wrong)put(take.bytes+0x40,normal?0:1);else memcpy(take.bytes+0x44,&(uint16_t){normal?1:0xf1},2);
+   if(wrong)put(take.bytes+0x40,normal&&!typed_light?0:1);else memcpy(take.bytes+0x44,&(uint16_t){normal&&!typed_light?1:0xf1},2);
    for(unsigned retry=0;retry<2;retry++)C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
       frame.frontier==0x12c0f8&&frame.damage_stage==4&&word(raw+0x548)==boundary_hp&&
       word(init->heat+4)==boundary_heat&&!probe.sounds&&!probe.aborts);
-   put(take.bytes+0x40,normal?UINT32_MAX:0);memcpy(take.bytes+0x44,&(uint16_t){normal?0:0xf0},2);
+   put(take.bytes+0x40,normal&&!typed_light?UINT32_MAX:0);memcpy(take.bytes+0x44,&(uint16_t){normal&&!typed_light?0:0xf0},2);
   }
  }
  if(normal){
@@ -246,12 +252,31 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
     word(init->heat+4)==boundary_heat&&!probe.sounds&&!probe.aborts);
   put(raw+0x160c,second?power/4:0);
  }
+ if(profile>=5){
+  const size_t extent=enemy->entry.resource.file_extent;
+  --enemy->entry.resource.file_extent;
+  for(unsigned retry=0;retry<2;++retry)C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+    frame.frontier==0x12c0f8&&frame.damage_stage==4&&word(raw+0x548)==boundary_hp&&
+    word(init->heat+4)==boundary_heat&&!probe.sounds&&!probe.aborts);
+  enemy->entry.resource.file_extent=extent;
+  const unsigned kind=take.bytes[0x46]|(unsigned)take.bytes[0x47]<<8;
+  for(unsigned bad=0;bad<3;++bad){
+   const uint32_t flags=word(take.bytes+0x60),retained=word(raw+0x160c);
+   if(!bad)put(take.bytes+0x60,0);
+   if(bad==1)memcpy(take.bytes+0x46,&(uint16_t){0x55},2);
+   if(bad==2)put(raw+0x160c,1);
+   for(unsigned retry=0;retry<2;++retry)C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+    frame.frontier==0x12c0f8&&frame.damage_stage==4&&word(raw+0x548)==boundary_hp&&
+    word(init->heat+4)==boundary_heat&&!probe.sounds&&!probe.aborts);
+   put(take.bytes+0x60,flags);memcpy(take.bytes+0x46,&(uint16_t){(uint16_t)kind},2);put(raw+0x160c,retained);
+  }
+ }
  C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48&&frame.damage_stage==6&&frame.pending_damage==(int32_t)damage);
  uint32_t hp=word(raw+0x548),heat=word(init->heat+4);C((hp>>16)<100&&probe.sounds==1&&word(raw+0x160c)==(second?power/4:0));
  /* Fixed initialized-save fixture: existing damage_hp applies its normal
   * low-rank 0.6 * 0.75 factor to committed 18/28/24/54, independently
   * yielding deductions 8/13/11/24 (not the unscaled Take power). */
- const unsigned expected_hp[]={92,87,89,76,89};
+ const unsigned expected_hp[]={92,87,89,76,89,89,89,89,89,89,89,92,89,89,89};
  C(profile<sizeof(expected_hp)/sizeof(expected_hp[0])&&(hp>>16)==expected_hp[profile]);
  /* A source can stop being published after HP. Retrying sound keeps HP/score. */
  int slot=enemy->entry.slot;uint8_t old=init->enemies[slot*20+16];init->enemies[slot*20+16]=0;
@@ -268,6 +293,7 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  init->enemies[slot*20+16]=old;
  C(!gh_hitarea_object_clear_shapes_001fd580(&take,&present,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
  C(!gh_hitarea_forget_actor_native(init,&player.view));C(!gh_scene_at_units_release(&at));
+ if(profile>=5){put(p+0x2f4,source_state);put(p+0x5f4,source_timer);memcpy(p+0x1870,producer_before,sizeof(producer_before));}
  printf("TAKE_RESULT profile%u stamp%u dependency%u power%u pending%u residual%u hp%u sounds%u\n",
    profile,enemy->entry.request.entry_number,enemy->entry.request.dependency_kind,power,damage,
    word(raw+0x160c),hp>>16,probe.sounds);
@@ -423,7 +449,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
     gh_enemy_ems_live live;C(!gh_enemy_ems_live_at(owner,retiring_handle,&live)&&live.enemy202);
     uint32_t alias_dependency=word(retiring_parent->view.bytes+0x564);
     C(alias_dependency==(alias?0x228u:0x229u));
-    gh_enemy_manager_remove remove={.r200_intermediate=1};int removed;
+    gh_enemy_manager_remove remove={.r200_release_all=1};int removed;
     C(!gh_enemy_ems_remove_00290770(owner,&remove,retiring_handle,voices,&removed,&frontier)&&removed&&
         !live.enemy202->entry.published&&!init->enemy_top&&
         !gh_enemy_entry_model_is_r200(live.model));
@@ -532,6 +558,31 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
   }
   C(!gh_enemy_ems_release_native(&em0c,&frontier));C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
  }
+ /* One real EMS owner per constructor/runtime class, including both
+  * recorded201 placements, normal20C/F0, timed3D and all TXE aliases.
+  * Every case uses260B30 -> collision ->1FDFD8 ->109928, never a forged Take. */
+ const struct {uint8_t stamp,profile;} light_cases[]={
+  {6,5},{7,6},{2,7},{13,8},{14,9},{12,10},{6,11},{11,12},{21,13},{17,14}
+ };
+ for(unsigned i=0;i<sizeof(light_cases)/sizeof(light_cases[0]);++i){
+  const unsigned stamp=light_cases[i].stamp;
+  uint8_t page[36];memcpy(page,room.active,12);memcpy(page+12,room.active+12+stamp*24,24);page[8]=1;
+  /* Earlier direct-constructor fixtures activated the shared alias rows.
+   * Restore this fresh private page's original deferred SetEm boundary. */
+  page[23]|=0x80u;
+  gh_room_state one=room;one.active=page;one.size=sizeof(page);
+  gh_em_resource_prefix pre={.stage=5,.prefix_complete=1,.page=page};
+  gh_enemy_ems_bindings eb={.actor=b};gh_enemy_ems *typed=NULL;int detail;
+  C(!gh_enemy_ems_spawn_00294ca0(&typed,&pre,&one,&eb,&frontier,&detail)&&typed);
+  gh_enemy_ems_set_call set={0};gh_game_title_player *actor=NULL;
+  C(!gh_enemy_ems_set_002952d0(typed,&set,(uint8_t)stamp,&actor,&frontier)&&actor);
+  uint32_t handle;gh_enemy_ems_live live;
+  C(!gh_enemy_ems_handle_for_actor(typed,actor,&handle)&&!gh_enemy_ems_live_at(typed,handle,&live));
+  verify_em0c_take(typed,&live,&b,&roomBundle,elf,elfBytes,light_cases[i].profile);
+  C(!gh_enemy_ems_release_native(&typed,&frontier)&&!typed);
+  C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
+ }
+ verify_r200_player_hit_pcm(disc,&b);
  free(effects);free(emitters);free(esp);free(effects_data);
  C(!fesetround(FE_TONEAREST));
  C(!gh_collision_scroll_mutation_release(&scroll));free(weapon_data);
