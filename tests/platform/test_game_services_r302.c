@@ -31,8 +31,8 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  if(mesh)fprintf(stderr,"mesh%d pc%x idx%zu\n",mesh,s->meshes.frontier,s->meshes.current_index);C(!mesh&&s->meshes.count);
  gh_stage_slots gs={0},rs={0};gh_game_objects*global,*local;C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&local)&&!gh_stage_slots_reset(&gs,NULL)&&!gh_stage_slots_reset(&rs,NULL));int added;
  C(!gh_game_objects_add_pinned_001fece0(global,0x40a,file,fn,&added)&&added&&!gh_game_objects_set_file_extent(global,0x40a,file,fn));
- uint32_t fog=0x123456;gh_om_initializer_bindings initializer={.work=&work,.packet_heap=heap,.fog_rgb=&fog,.init=init,.shapes=&shapes,.dynamic=&dynamic,.solids=&solids,.elf=elf,.elf_bytes=elf_size};
- gh_object_resource_bindings resources={0};gh_om_factory_bindings fb={.pools=&s->pools,.work=&work,.room_state=&s->room_state,.objects=global,.room_objects=local,.factory_serial=&serial,.initializer=&initializer,.resources=&resources};C(!gh_om_factory_bind(&s->om_factory,&fb,2));
+ uint32_t fog=0x123456;gh_om_initializer_bindings initializer={.work=&work,.save=save,.room_state=&s->room_state,.packet_heap=heap,.fog_rgb=&fog,.init=init,.shapes=&shapes,.dynamic=&dynamic,.solids=&solids,.elf=elf,.elf_bytes=elf_size};
+ gh_object_resource_bindings resources={0};gh_om_factory_bindings fb={.pools=&s->pools,.work=&work,.room_state=&s->room_state,.objects=global,.room_objects=local,.factory_serial=&serial,.initializer=&initializer,.resources=&resources};C(!gh_om_factory_bind(&s->om_factory,&fb,3));
  /* Exact actual first two rows, not substitute doors or an enlarged actor. */
  for(unsigned i=0;i<2;i++){gh_om_placement_record row;C(!gh_om_scene_record_at(&placements,i,&row)&&row.type==0x40a);C(!gh_om_factory_create_record(&s->om_factory,&row,&original)&&original);gh_om_object*o=s->om_factory.objects+i;C(o->view.size==0x610&&u32(o->view.bytes+0x214)==0x420850);}
  const gh_game_mt mt=init->random;
@@ -66,6 +66,27 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  C(room_r302_move(s,&pc)==GH_SCENE_ARGUMENT);C(!memcmp(&mt,&init->random,sizeof(mt)));
  /* Each unsupported original Door2 call keeps its own real address. */
  const uint32_t frontiers[]={0x1bdce8,0x1bdc20,0x1bdc48,0x1bdbf8};for(unsigned i=0;i<4;i++)C(room_r302_doors(s,i,&pc)&&pc==frontiers[i]);
+ /* Put the actual third OMS row after the two doors. Only the proven
+  * setCloseFix early return can complete in this configuration. */
+ size_t cn;uint8_t *card=load(disc,"om/ome1.dat",&cn);
+ C(!gh_game_objects_add_pinned_001fece0(global,0x3e1,card,cn,&added)&&added&&
+   !gh_game_objects_set_file_extent(global,0x3e1,card,cn));
+ gh_om_placement_record row;C(!gh_om_scene_record_at(&placements,2,&row)&&row.type==0x3e1);
+ C(!gh_om_factory_create_record(&s->om_factory,&row,&original)&&original);
+ gh_om_object *objects=s->om_factory.objects;
+ for(unsigned i=0;i<2;i++){
+  gh_om_object *next=objects+i+1;
+  C((uintptr_t)next->view.bytes-(uintptr_t)objects[i].view.bytes==0x630&&next->view.bytes[0x144]==0);
+  next->view.bytes[0x144]=1;
+  C(room_r302_init(s,&pc)==GH_SCENE_UNSUPPORTED&&pc==0x1bdce8&&s->r302_init_stage==8);
+  next->view.bytes[0x144]=0;
+  next->resource.source.generation++;
+  C(room_r302_init(s,&pc)==GH_SCENE_UNSUPPORTED&&pc==0x1bdce8&&s->r302_init_stage==8);
+  next->resource.source.generation--;
+ }
+ C(!room_r302_init(s,&pc)&&!pc&&s->r302_init_stage==10&&running(s)==1);
+ C(!room_r302_init(s,&pc)&&!room_r302_move(s,&pc)&&running(s)==1);
+ for(unsigned i=0;i<2;i++)C(!memcmp(snapshots[i],objects[i].view.bytes,0x610));
  /* Retire native task stacks before releasing captured OM resources. */
  C(!gh_scenario_quit_002c32c0((gh_scene_scenario_view){s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},s->scenario_threads,&pc)&&!running(s));
  C(!gh_task_threads_destroy(s->scenario_threads));s->scenario_threads=NULL;
@@ -75,7 +96,7 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_cockpit_abort_boss(s->cockpit)&&!gh_game_cockpit_destroy(s->cockpit)&&!gh_id_runtime_destroy(runtime));free(id);
  C(!gh_game_room_pools_release(&s->pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_stage_textures_destroy(textures);free(light);
- C(hash(raw,rn)==rh&&hash(file,fn)==fh&&!memcmp(&mt,&init->random,sizeof(mt)));free(language_data);free(init);free(file);free(raw);free(s);
- puts("PASS R302 actual REL/module/meshes/two OL40A Init prefix, boss-widget retry, 4 exact Door2 refusal PCs, source/MT unchanged and heap0 (full Init intentionally unresolved)");
+ C(hash(raw,rn)==rh&&hash(file,fn)==fh&&!memcmp(&mt,&init->random,sizeof(mt)));free(card);free(language_data);free(init);free(file);free(raw);free(s);
+ puts("PASS R302 actual REL/module/meshes/two OL40A Init prefix, boss-widget retry, 4 exact Door2 refusal PCs, registered card00 and bounded close checks, source/MT unchanged and heap0");
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);check(d,elf,(size_t)n);free(elf);gh_disc_close(d);return 0;}
