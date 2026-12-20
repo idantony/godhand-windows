@@ -1,5 +1,24 @@
 # God Hand — active native source-port checkpoint
 
+## Results to the next stage, 2026-12-21
+
+* Source 9e745d56 passed 446 standard and 20 optional tests plus eleven
+  Windows builds. An earlier assisted CPU run on 11bb3352 reached R300
+  pre-init via Stage 2 results and the R021/R002/R021/R003 chain. Keep
+  ordinary New Game, assisted room loads and rendered play separate.
+* To look ahead, grant the exact keys consumed by both gate callbacks.
+  Keep a second route that preserves actor and object placement. Record
+  every suppression separately, including event reservation vs playback.
+  Hold the last HP for hit reactions and release it to test death.
+* Run tools/room-profiles.py to compare SNR2 exports with main imports.
+  Keep overlays with constructors out of the automatic loader until the
+  constructors are implemented. Recover the selector bias and upper bound
+  from the ADDIU and SLTIU before indexing each jump table.
+* When several event effects share a tick, keep a cursor per event and
+  advance only after a successful dispatch. Clear it on teardown. Test a
+  failed second dispatch and retry without spawning the first twice.
+  Track local banks 0 and 1 separately from event bank 6.
+
 ## Stage 2 parallel routes, 2026-12-21
 
 * 7c77719b passed 446 standard and 20 opt-in native checks, plus eleven

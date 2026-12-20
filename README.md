@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**An assisted Windows test reached Stage 3 loading (R300).**
+The game followed the results, save and map transitions into R300 and ran
+its initial room setup. The test skipped objectives, fights and cutscenes.
+Stage 3 player control and an ordinary Stage 2 clear remain unverified.
+[What ran and what was skipped](docs/PROGRESS.md#stage3-loading)
+
 **Stage 2 development tests reached the R204 bomb fight and R205 loading.**
 One assisted run played the R204 introduction and lit the bombs. Another
 skipped that encounter and the R201 machinery to test the exit into R205.
@@ -632,6 +638,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**Windows 辅助测试已到第三关首个房间 R300 的加载阶段。**
+游戏经结算、存档和地图切换进入 R300，执行了房间预初始化。测试跳过了部分目标、
+战斗和剧情。第二关正常通关和第三关可操作性仍待验证。
+[各条路线的实测范围和跳过项](docs/PROGRESS.md#stage3-loading)
 
 **第二关的开发测试已到 R204 炸弹战和 R205 加载阶段。**
 一条辅助路线播放了 R204 开场并点燃炸弹。另一条跳过这场战斗和 R201 的机械装置，

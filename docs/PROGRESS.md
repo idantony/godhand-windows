@@ -5,6 +5,46 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage3-loading"></a>
+## First Stage 3 load / 首次进入第三关加载流程
+
+Source `9e745d56` passed 446 standard and 20 opt-in tests. All eleven
+Windows targets built. The following Windows CPU runs used separate private
+test setups without graphics presentation.
+
+* On `11bb3352`, the test held the player's last HP, reduced boss HP,
+  moved the player and bypassed objectives, selected room tasks and enemy
+  groups. It skipped EV09 through EV12 playback. From the Stage 2 results
+  it followed R021 → R002 → R021 → R003 → R300. The Stage 3 room module
+  loaded and ran pre-initialization. Mesh setup stopped at `0x0031D3D0`.
+* On `1d4aa16e`, a direct exit from R205 kept R203 object and enemy
+  placement active. It initialized 17 objects and three enemies, then
+  stopped on the first 0x20B enemy's movement. Ambient effects were disabled.
+* On `9e745d56`, the R205 gate callbacks consumed two supplied keys.
+  The exit led to R110 and stopped at the EV03 callback `0x00296CFC`.
+  A separate Windows rendering check confirmed that the R110 depth clear
+  preserves color and alpha.
+
+The new `tools/room-profiles.py` checks overlay identities against the
+main executable. A match establishes which module to load. Each room's
+behavior still needs native code and runtime verification. The last
+unassisted New Game record remains the R103 twin fight.
+
+`9e745d56` 通过 446 项常规测试、20 项可选测试和 11 个 Windows 构建。
+以下是分别执行的 Windows CPU 测试，均使用本地辅助，未输出新关卡画面。
+
+* `11bb3352` 保留玩家最后一点体力，调低首领体力，移动玩家并跳过部分目标、
+  房间任务、敌人和 EV09 至 EV12 的播放。第二关结算后，游戏经 R021 → R002 →
+  R021 → R003 到达 R300。第三关模块加载和预初始化通过，网格设置停在 `0x0031D3D0`。
+* `1d4aa16e` 从 R205 快速进入 R203，关闭环境特效，保留物件和敌人配置。
+  17 件物件与 3 名敌人完成初始化，停在首名 0x20B 敌人的移动逻辑。
+* `9e745d56` 在 R205 为玩家提供两把钥匙，原门锁回调将它们用完。出门后到达
+  R110，停在 EV03 回调 `0x00296CFC`。单独的 Windows 渲染测试确认清除深度后
+  颜色和透明度保持不变。
+
+新工具 `tools/room-profiles.py` 用主程序核对房间模块身份。房间逻辑仍需分别恢复
+和验证。无辅助新游戏最远实测为 R103 双人战。
+
 <a id="stage2-branches"></a>
 ## Stage 2 bomb encounter and room exits / 第二关炸弹战和房间切换
 

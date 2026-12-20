@@ -2,6 +2,55 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T18:53:23.841308+00:00",
+    "full_verification_source": "9e745d56132059cdca6752b48e8fe1633fa925ed",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1338,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 466,
+    "native_modules_prepared": 398,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Separate assisted Windows CPU runs without presentation. The unassisted New Game record remains R103.",
+    "r300_load": {
+      "source": "11bb3352",
+      "assisted": true,
+      "skipped": [
+        "Stage 2 objectives, combat and selected room tasks",
+        "EV09 through EV12 playback"
+      ],
+      "route": [
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R300"
+      ],
+      "preinit": true,
+      "stop": "mesh setup at 0x0031D3D0",
+      "player_control_verified": false,
+      "stage2_completed_normally": false
+    },
+    "r203_setup": {
+      "source": "1d4aa16e",
+      "assisted": true,
+      "placed_objects": 17,
+      "enemies_initialized": 3,
+      "stop": "first 0x20B movement"
+    },
+    "r205_gate": {
+      "source": "9e745d56",
+      "assisted": true,
+      "keys_granted": 2,
+      "keys_remaining": 0,
+      "stop": "R110 EV03 callback 0x00296CFC"
+    }
+  },
+  "milestone_7c77719b": {
+    "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T17:28:41.394294+00:00",
     "full_verification_source": "7c77719be75258aba82058670e4ec90786220dea",
     "native_tests_passed": 446,
