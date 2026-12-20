@@ -55,12 +55,18 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
  const uint32_t authored_dependency=word(root->bytes,0x1648);
  const int r200_exchange=((kind==0x201&&(work->room==0x200||work->room==0x205))||(kind==0x205&&work->room==0x204))&&
   (authored_dependency>=0x200&&authored_dependency<=0x202);
- const unsigned txe_occurrence=r200_exchange?(unsigned)(authored_dependency-0x200):0;
- const uint32_t exchanged_dependency=0x227+txe_occurrence;
+ const int stage3_exchange=kind==0x20b&&(work->room==0x300||work->room==0x304)&&
+    (authored_dependency==0x204||authored_dependency==0x21e);
+ unsigned txe_occurrence=0;uint32_t exchanged_dependency=0x227;
+ if((r200_exchange||stage3_exchange)&&
+    !gh_enemy_texture_exchange_selection_002082c0(authored_dependency,word(root->bytes,0x164c),
+      &txe_occurrence,&exchanged_dependency)){
+  txe_occurrence=0;exchanged_dependency=0x227;
+ }
  const int arena_exchange=kind==0x204&&work->room==0x103&&root->size>=0x1652&&
   (root->bytes[0x1651]==8||root->bytes[0x1651]==9)&&authored_dependency==0x200&&
   word(root->bytes,0x1644)==0x04000000u&&word(root->bytes,0x164c)==1&&root->bytes[0x1650]==10;
- const int exchange=((kind==0x202&&authored_dependency==0x200)||r200_exchange||arena_exchange)&&
+ const int exchange=((kind==0x202&&authored_dependency==0x200)||r200_exchange||stage3_exchange||arena_exchange)&&
   (word(root->bytes,0x164c)&1u)&&
   (dependency==authored_dependency||(s->stage&&dependency==exchanged_dependency));
  if(exchange)dependency=authored_dependency;
@@ -68,6 +74,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
  if((kind!=0x220&&kind!=0x202&&!(kind==0x204&&work->room==0x103)&&
           !(kind==0x201&&(work->room==0x200||work->room==0x205))&&!(kind==0x205&&work->room==0x204)&&
           !(kind==0x208&&work->room==0x201)&&!(kind==0x206&&work->room==0x203)&&
+          !(kind==0x20b&&(work->room==0x300||work->room==0x304))&&
           !(kind==0x203&&work->room==0x104&&dependency==0x250))||
      gh_enemy_model_occurrence_002ddea0(kind,dependency,&occurrence)){
   s->frontier=0x2ddea0;return GH_ACTOR_MODEL_UNSUPPORTED;

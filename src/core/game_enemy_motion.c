@@ -14,7 +14,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
  gh_enemy_entry*e=hp->tail->entry;uint8_t*p=e->object.view.bytes;
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r104=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
  if(!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room))))return GH_ACTOR_MOTION_ARGUMENT;
  if(!s->stage){const gh_object_view*r=&e->resource;if(!r->bytes||!r->file_extent_known||r->file_extent>r->size||r->file_extent<0xc10)return GH_ACTOR_MOTION_BOUNDS;
   size_t a,b;
@@ -26,17 +26,21 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     * the +98 rest pair, 229 selects the +648 pair. */
    switch(word(p,0x564)){
    case 0x202:case 0x229:first=0x648;break;
-   case 0x20a:case 0x20b:first=0x828;break; /* 42D4C0[20A-202] -> 203778 */
-   case 0x21a:case 0x21c:first=0x10a8;break;
+   case 0x20a:case 0x20b:case 0x245:first=0x828;break; /* 42D4C0[20A-202] -> 203778 */
+   case 0x21a:case 0x21c:case 0x21e:case 0x22f:first=0x10a8;break;
    case 0x205:case 0x206:case 0x208:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
    }
    /* 20394C indexes the runtime dependency, then 203A20 sets detail 1.
     * Appearance 2 instead takes the independent 203C38 selector. */
    if(e->request.appearance==4){
-    first=word(p,0x564)==0x21a?0x1418:0x40c;
+    first=(word(p,0x564)==0x21a||word(p,0x564)==0x21e||word(p,0x564)==0x22f)?0x1418:0x40c;
     detail=1;
    }else if(e->request.appearance==2)first=0x41c;
+   if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)){
+    if(e->request.appearance==1){first=0xbd8;detail=2;} /* 203A9C */
+    if(e->request.appearance==5){first=word(p,0x564)==0x205?0x1560:0x1438;detail=3;} /* 203B8C/203BE0 */
+   }
    if(e->request.appearance==12){
     /* 203E6C: retain the dependency motion and authored airborne offset. */
     put(p,0x6d0,e->request.dependency_kind==0x208?0x4009db23:0xc01e147b);
@@ -44,7 +48,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    }
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);
-   substate=e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
+   substate=e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
@@ -104,7 +108,7 @@ gh_actor_motion_status gh_enemy_motion_initial_step_00204abc(gh_enemy_motion*s,f
  *ended=s->initial_ended;
  if(s->stage==3){if(word(p,0x1644)&0x80000){
    if(!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&
-      !gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room)){
+      !gh_enemy_is_cem00_placement(&e->request,e->b.work->room)){
     s->frontier=0x204ae8;return GH_ACTOR_MOTION_UNSUPPORTED;
    }
    gh_enemy_start_action_00272570(p);

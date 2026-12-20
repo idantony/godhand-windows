@@ -327,7 +327,7 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
     const uint32_t parent_kind=word(parent->bytes+0x564);
     const int standard_weapon=s->weapon->kind==0x361&&
         (parent_kind==0x200||parent_kind==0x203);
-    const int shield=s->weapon->kind==0x366&&(parent_kind==0x21a||parent_kind==0x21c)&&
+    const int shield=s->weapon->kind==0x366&&(parent_kind==0x21a||parent_kind==0x21c||parent_kind==0x21e||parent_kind==0x22f)&&
         gh_enemy_entry_model_requests_weapon(parent_model,0x366)&&parent==&parent_model->enemy_entry->object.view;
     const int weapon3b7=s->weapon->kind==0x3b7&&
         s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&

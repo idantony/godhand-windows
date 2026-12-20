@@ -870,8 +870,10 @@ static int room_radial_profile(gh_effect_view record)
 {
     if(!record.bytes||record.size!=0x2f0)return 0;
     const uint8_t *r=record.bytes;
-    return word(r)==0x1efe0010u&&word(r+4)==0x00a00000u&&word(r+0xbc)==0x00ff0801u&&
-       word(r+0xc0)==0xffff0000u&&word(r+0x128)==0xff000000u&&r[0x12e]==1&&
+    const int idle=word(r+0xbc)==0x00ff0801u&&word(r+0xc0)==0xffff0000u;
+    const int burst=word(r+0xbc)==0x00ff0804u&&word(r+0xc0)==0x00010000u;
+    return word(r)==0x1efe0010u&&word(r+4)==0x00a00000u&&(idle||burst)&&
+       word(r+0x128)==0xff000000u&&r[0x12e]==1&&
        word(r+0x130)==1&&word(r+0x134)==0xa32u&&!word(r+0x2a0)&&
        word(r+0x2a4)==0x41100000u&&!word(r+0x2a8)&&word(r+0x2ac)==0x41100000u;
 }
@@ -880,11 +882,15 @@ int gh_effect_event_radial_record_bound(const gh_game_effects *effects,gh_effect
 {
     gh_effect_view group;
     if(!effects||!effects->event_registered_41c)return 0;
-    /* EV09/10 carry a parentless radial emitter in R202 EFF, not
-     * the current cut bank. Check its owner before consuming RNG. */
-    if(room_radial_profile(record))
-        return !gh_effect_est_at_00306030(effects,1,1,&group)&&group.bytes&&
-            group.size>=16+3*0x2f0&&word(group.bytes+4)==3&&record.bytes==group.bytes+16+2*0x2f0;
+    /* Match the exact row before consuming RNG. R202 EST1 owns the
+     * persistent emitter. EV09 EST3 pairs a burst with a persistent row. */
+    if(room_radial_profile(record)){
+        const int burst=record.bytes[0xbc]==4;
+        if(!burst&&!gh_effect_est_at_00306030(effects,1,1,&group)&&group.bytes&&
+           group.size>=16+3*0x2f0&&word(group.bytes+4)==3&&record.bytes==group.bytes+16+2*0x2f0)return 1;
+        return !gh_effect_est_at_00306030(effects,6,3,&group)&&group.bytes&&
+           group.size>=16+2*0x2f0&&word(group.bytes+4)==2&&record.bytes==group.bytes+16+(burst?0:0x2f0);
+    }
     if(!ev04_radial_profile(record)||
        gh_effect_est_at_00306030(effects,6,21,&group)||group.size<16+10*0x2f0||
        word(group.bytes+4)!=10)return 0;

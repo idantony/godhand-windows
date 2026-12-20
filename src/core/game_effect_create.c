@@ -5015,6 +5015,8 @@ static int authored_event_attached_row(const uint8_t *record,unsigned part,unsig
   {0x1e3e0010u, 0x00800000u, 0xff0a0001u, 0x000a0009u, 0x07000001u, 10, 0x620},
   {0x1efe8010u, 0x00800000u, 0x00040401u, 0x0046000au, 0x00000001u, 4, 0x610},
   {0x1efe8010u, 0x00800000u, 0x00040401u, 0x001e0000u, 0x00000001u, 4, 0x610},
+  /* EV11 EL10 hand at cut 6. */
+  {0x1efe8010u, 0x00800000u, 0x00040000u, 0x005a003cu, 0x00000001u, 4, 0x610},
  };
  if(w(record+0x134))return 0;
  for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);++i){
@@ -5038,6 +5040,17 @@ int gh_effect_ev05_partless_is_bound(gh_effect_view row,const gh_title_player_vi
     w(row.bytes+0x2a0)==0x06100000u;
 }
 
+static int el10_short_trail(gh_effect_view row)
+{
+ if(!row.bytes||row.size!=0x2f0)return 0;
+ const uint8_t *r=row.bytes;
+ const uint32_t time=w(r+0xc0);
+ return w(r)==0x1ebea010u&&w(r+4)==0x00800000u&&w(r+0xbc)==0xff1d0001u&&
+    (time>>16)==(time&0xffffu)+1u&&w(r+0x128)==0xff000100u&&
+    w(r+0x130)==0x1f000001u&&!w(r+0x134)&&r[0x18d]==15&&r[0x18e]==5&&!r[0x197]&&
+    w(r+0x2a0)==0x06100000u;
+}
+
 int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector){
  if(!row.bytes||row.size!=0x2f0||!actor||(selector&&selector!=actor)||!actor->bytes||actor->size<0x300||
@@ -5054,6 +5067,27 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     (w(row.bytes+0xbc)==0x09040401u||w(row.bytes+0xbc)==0x08040501u))return 1;
  const unsigned source=row_actor>>16;
  const unsigned part=row.bytes[0xbe];
+ /* EL10's 15-sample trail is reused in EV09/10/11. The cut supplies
+  * the one-frame interval. The spring coefficients are checked by 2F5788. */
+ if(!selector&&row_actor==0x06100000u&&kind==0x610&&el10_short_trail(row))return 1;
+ if(!selector&&row_actor==kind<<16&&w(row.bytes+0x130)==0x1a000001u&&
+    row.bytes[0x12e]==132&&w(row.bytes+0x128)==0xff000000u){
+  const uint32_t header=w(row.bytes),flags=w(row.bytes+4),delay=w(row.bytes+0x134);
+  if((kind==0x641||kind==0x646)&&(part==21||part==24)&&header==0x1efe8010u&&
+     flags==0xc00000u&&!delay&&(row.bytes[0xbd]==6||row.bytes[0xbd]==10))return 1;
+  if((kind==0x60a||kind==0x605)&&!part&&(header==0x1efe8010u||header==0x1eff8010u)&&
+     flags==0x800000u&&(!delay||delay==0xa1eu||delay==0x810u))return 1;
+ }
+ /* EV03 references two OM D6 instances by index. 297C50 also resolves
+  * them as EL68. The low byte selects the actor, not a second part. */
+ if(!selector&&source==0x3d6&&(kind==0x3d6||kind==0x668)&&!part&&(row_actor&0xffffu)<=1&&
+    w(row.bytes)==0x1e3e8010u&&w(row.bytes+4)==0x00800000u&&
+    w(row.bytes+0x128)==0xff000100u&&w(row.bytes+0x130)==1u&&!w(row.bytes+0x134)){
+  const unsigned code=row_actor&1u;
+  const uint32_t tex=w(row.bytes+0xbc),time=w(row.bytes+0xc0);
+  return (tex==0x501u&&time==(code?0xc000bu:0xd000cu))||
+         (tex==0xff000501u-code&&time==0x10000u);
+ }
  /* The original event lookup retries EL05 as EL00 when EL05 is absent. */
  if(!selector&&!(row_actor&0xffffu)&&((source==0x605&&(kind==0x605||kind==0x600))||
      ((source==0x600||source==0x610||source==0x612||source==0x615||source==0x620||source==0x659)&&source==kind))&&authored_event_attached_row(row.bytes,part,source))return 1;
@@ -5962,7 +5996,8 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  if((!bound&&(source.actor||source.selector))||((event_part||devil)?(!source.model||!source.part):(source.model||source.part))){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
  unsigned i;for(i=0;i<1024;i++)if(!(w(b->esp+0x100000+(i>>5)*4)&(UINT32_C(0x80000000)>>(i&31))))break;if(i==1024)return GH_EFFECT_OK;
  unsigned type=source.record.bytes[0x133];uint32_t vtable=esp_vtable(type);
- const int event_trail=type==0x1f&&(attack_profile==0x00050006u||attack_profile==0x00060006u||
+ const int event_trail=type==0x1f&&(((uint16_t)attack_profile==6&&el10_short_trail(source.record))||
+    attack_profile==0x00050006u||attack_profile==0x00060006u||
     attack_profile==0x00070006u||attack_profile==0x00090006u||attack_profile==0x000d0006u)&&
     gh_effect_event_part_is_bound(source.record,source.actor,source.selector);
  const int catapult=attack_profile==0x00130000u&&!w(source.payload+0x110)&&
@@ -6224,6 +6259,19 @@ gh_effect_status gh_effect_create_esp_commit_8(gh_game_effects *e,unsigned slot,
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
 }
+/* Cut index and row membership are independent of the active particle type.
+ * Validate the registered EST extent before iterating over variable-length cuts. */
+static int event_owns_row(const gh_game_effects *e,uint32_t tag,gh_effect_view row)
+{
+ gh_effect_view group;
+ if(!e||!e->event_registered_41c||(uint16_t)tag!=6||row.size!=0x2f0||
+    gh_effect_est_at_00306030(e,6,tag>>16,&group)||!group.bytes||group.size<16)return 0;
+ const uint32_t count=w(group.bytes+4);
+ if(count>(group.size-16)/0x2f0)return 0;
+ for(unsigned i=0;i<count;i++)if(row.bytes==group.bytes+16+(size_t)i*0x2f0)return 1;
+ return 0;
+}
+
 int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(!v||!v->payload||v->payload_size!=0x400||v->type!=7||
@@ -6288,6 +6336,10 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
      w(est.bytes+4)==count&&r==est.bytes+16;
  }
  if((tag&0xffffu)==6&&e&&e->event_registered_41c&&w(v->payload+0x10c)==(tag>>16)+0x24ffu){
+  const uint8_t *row=v->record.bytes;
+  if(!v->actor&&!v->selector&&w(row)==0x1e3e0010u&&w(row+4)==0x00800000u&&
+     w(row+0xbc)==0x00ff0001u&&w(row+0x128)==0xff000000u&&!w(row+0x2a0)&&
+     w(row+0x130)==0x07000001u&&!w(row+0x134)&&event_owns_row(e,tag,v->record))return 1;
   static const struct {unsigned index,count,row;uint32_t timing;} ev07[]={
    {9,4,0,0x00010000u},{10,1,0,0x00550054u},{13,7,6,0x004f004eu},
    {14,1,0,0x00830082u},{15,2,0,0x000a0009u}
@@ -6533,6 +6585,10 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
  if(!v)return 0;
  if(v->type==0x1f&&v->payload&&v->payload_size==0x400){
   const uint32_t tag=w(v->payload+0x23a);
+  if((uint16_t)tag==6&&e&&e->event_registered_41c&&el10_short_trail(v->record)&&
+     gh_effect_event_part_is_bound(v->record,v->actor,v->selector)){
+   return event_owns_row(e,tag,v->record);
+  }
   if((tag==0x00050006u||tag==0x00060006u||tag==0x00070006u||tag==0x00090006u||tag==0x000d0006u)&&
      e&&e->event_registered_41c&&
      gh_effect_event_part_is_bound(v->record,v->actor,v->selector)){

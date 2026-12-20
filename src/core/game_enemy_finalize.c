@@ -13,15 +13,19 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
  const uint32_t runtime_dependency=word(p,0x564);
  /* Original 42FA10 sends all three exchanged dependencies to 207D90.
   * The authored request remains the resource/placement identity. */
- const int exchange=runtime_dependency>=0x227&&runtime_dependency<=0x229&&
+ unsigned selected_txe;uint32_t selected_runtime;
+ const int stage3_exchange=gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)&&
+    gh_enemy_texture_exchange_selection_002082c0(e->request.dependency_kind,e->request.dependency_flags,
+      &selected_txe,&selected_runtime)&&runtime_dependency==selected_runtime;
+ const int exchange=stage3_exchange||(runtime_dependency>=0x227&&runtime_dependency<=0x229&&
     runtime_dependency==e->request.dependency_kind+0x27&&
     (e->request.dependency_flags&1u)&&
-    (gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room)||
+    (gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
      (runtime_dependency==0x227&&
       (gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)||
-       gh_enemy204_is_r103_entry(&e->request,e->b.work->room))));
+       gh_enemy204_is_r103_entry(&e->request,e->b.work->room)))));
  if((!exchange&&word(p,0x564)!=e->request.dependency_kind)||!e->published||!e->object.view.alias_f0||
-    (!devil&&!gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room)&&!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&
+    (!devil&&!gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&
       !gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))return GH_ACTOR_MOTION_ARGUMENT;
  if(!s->stage){/* Actual26B9E8 only211 creates3B8;20Aguardreturnswithoutwrites. */
   s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);p[0x17be]=0;put(p,0x624,0);

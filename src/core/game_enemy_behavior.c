@@ -7,7 +7,7 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
  gh_enemy_entry*e=timers->nodes->solids->shadow->pose->motion->hp->tail->entry;uint8_t*p=e->object.view.bytes;
  const int r104_boss=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
  const int r103_boss=gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2;
- const int r200=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
  const uint32_t dependency=e->request.dependency_kind;
  const int devil=gh_enemy_entry_has_registered_transform_resource(e);
  if((e->request.object_kind==0x220||dependency==0x220)&&!devil)
@@ -41,6 +41,17 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
     p[0x17bd]=dependency==0x206?2:1;
    }
   }
+  if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)){
+   /* Six independent original selectors use the runtime texture variant. */
+   switch(runtime_dependency){
+   case 0x200:p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=1;break;
+   case 0x205:p[0x17b8]=p[0x17b9]=2;p[0x17ba]=p[0x17bc]=0;p[0x17bd]=1;break;
+   case 0x21e:p[0x17b8]=p[0x17b9]=p[0x17bd]=1;p[0x17ba]=p[0x17bc]=0;break;
+   case 0x245:p[0x17b8]=p[0x17bd]=1;p[0x17b9]=p[0x17ba]=p[0x17bc]=0;break;
+   case 0x22b:p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;break;
+   case 0x22f:p[0x17b8]=p[0x17b9]=p[0x17bd]=2;p[0x17ba]=p[0x17bc]=0;break;
+   }
+  }
   s->stage=1;
  }
  if(s->stage==1){unsigned room=(uint16_t)e->b.work->room;if(room>=0x803&&room<=0x805){s->frontier=0x274140;return GH_ACTOR_MOTION_UNSUPPORTED;}
@@ -61,7 +72,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    speed+=0x00800000u; /* Exact positive finite binary32 multiplication by2. */
   }
   const uint32_t runtime_dependency=word(p,0x564);
-  if((runtime_dependency>=0x227&&runtime_dependency<=0x229)||(r200&&dependency==0x20c)){
+  if((runtime_dependency>=0x227&&runtime_dependency<=0x229)||(r200&&dependency==0x20c)||
+     (gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x22b||runtime_dependency==0x22f))){
    /* Original 227/228/229 branches206828/2068B8/206838 each select1.5
     * before the same rank MUL.S. Preserve the existing explicit integer
     * binary32 reference, including its significand truncation. */

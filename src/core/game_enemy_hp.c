@@ -22,7 +22,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r103_boss=r103&&e->request.entry_number<2;
  const int r104_boss=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
  const int r200_heavy=r200&&e->request.dependency_kind==0x20c;
  if(!save.bytes||save.size<GH_CORE_SAVE_BYTES||(!devil&&!r103&&!r104_boss&&!r200&&(e->request.object_kind!=0x202||
     (e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))
@@ -35,7 +35,9 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   /* Original 42CEF0 sends runtime227/228/229 to202C04, then the same
    * 42D110 rank table and elite17C1 flag. Bonus table42D2F0 defaults to0. */
   const uint32_t runtime_dependency=word(p,0x564);
-  const int exchange=runtime_dependency>=0x227&&runtime_dependency<=0x229;
+  const int exchange=(runtime_dependency>=0x227&&runtime_dependency<=0x229)||
+    (gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)&&
+     (runtime_dependency==0x22b||runtime_dependency==0x22f));
   static const uint16_t hp227[]={322,388,455,544,610,677,766,832};
   /* 42CEF0[0x0F] -> 202D9C -> the 42D190 level table. */
   static const uint16_t hp20f[]={37,51,66,81,96,111,125,140};
@@ -50,7 +52,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   else if(exchange)hp=hp227;
   else if(em06)hp=hp206;
   else if(r200&&runtime_dependency==0x205)hp=hp205;
-  else if(e->request.dependency_kind==0x20a||r200_heavy)hp=hp20a;
+  else if(e->request.dependency_kind==0x20a||r200_heavy||(r200&&runtime_dependency==0x245))hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
   uint32_t value=r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
   /* Original203108/20312C/203150 set fixed base HP before the2035CC bonus. */

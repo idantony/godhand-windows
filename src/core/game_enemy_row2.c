@@ -387,6 +387,86 @@ int gh_enemy205_is_r204_entry(const gh_enemy_request *request,uint16_t room)
  return 0;
 }
 
+int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
+{
+ if(!request||request->object_kind!=0x20b)return 0;
+ /* The original SetEm consumes only the deferred top bit. No position gate. */
+ static const struct {uint16_t room,dependency;uint8_t stamp;uint32_t flags;uint8_t dependency_flags,appearance;} rows[]={
+  {0x300,0x204,0,0x10000000u,1,0},
+  {0x300,0x245,1,0x00000000u,0,0},
+  {0x300,0x21E,2,0x00000008u,0,0},
+  {0x300,0x21E,3,0x00000000u,1,0},
+  {0x300,0x205,4,0x00000000u,0,0},
+  {0x300,0x200,5,0x00000000u,0,0},
+  {0x300,0x200,6,0x00000000u,0,0},
+  {0x300,0x21E,7,0x00000000u,0,0},
+  {0x300,0x205,8,0x00000000u,0,0},
+  {0x300,0x200,9,0x00000000u,0,0},
+  {0x300,0x205,10,0x00000000u,0,5},
+  {0x300,0x21E,11,0x00000000u,0,5},
+  {0x300,0x21E,12,0x00000000u,1,0},
+  {0x300,0x245,13,0x00000000u,0,1},
+  {0x300,0x200,15,0x00000000u,0,24},
+  {0x300,0x21E,16,0x00000000u,0,4},
+  {0x300,0x200,18,0x00000000u,0,0},
+  {0x300,0x204,20,0x00000000u,1,0},
+  {0x300,0x21E,21,0x10000008u,0,0},
+  {0x300,0x200,22,0x10000000u,0,0},
+  {0x300,0x200,23,0x00000000u,0,0},
+  {0x304,0x204,0,0x00000000u,1,0},
+  {0x304,0x205,1,0x00000000u,0,0},
+  {0x304,0x200,2,0x00000000u,0,0},
+  {0x304,0x21E,3,0x00000008u,1,0},
+  {0x304,0x245,4,0x00000000u,0,0},
+  {0x304,0x205,5,0x00000000u,1,0},
+  {0x304,0x245,6,0x00000000u,0,0},
+  {0x304,0x200,7,0x00000000u,0,25},
+  {0x304,0x200,8,0x00000000u,0,25},
+  {0x304,0x21E,10,0x40000000u,0,6},
+  {0x304,0x21E,11,0x40000000u,0,6},
+  {0x304,0x245,12,0x40000000u,0,6},
+  {0x304,0x200,13,0x00000000u,0,2},
+  {0x304,0x200,14,0x00000000u,0,2},
+  {0x304,0x204,16,0x00000000u,1,24},
+  {0x304,0x21E,17,0x00000000u,0,24},
+  {0x304,0x21E,18,0x00000000u,0,24},
+  {0x304,0x21E,19,0x00000000u,1,0},
+  {0x304,0x245,20,0x00000000u,0,24},
+  {0x304,0x205,21,0x00000000u,0,0},
+  {0x304,0x205,22,0x00000000u,0,0},
+  {0x304,0x21E,23,0x00000000u,0,24}
+ };
+ for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);++i){
+  if(rows[i].room==room&&rows[i].stamp==request->entry_number)
+   return request->dependency_kind==rows[i].dependency&&request->flags==rows[i].flags&&
+      request->dependency_flags==rows[i].dependency_flags&&request->appearance==rows[i].appearance;
+ }
+ return 0;
+}
+
+/* Pure supported subset of original42FD60. Authored model admission remains
+ * separate; a set bit on dependency205 deliberately performs no exchange. */
+int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t flags,
+ unsigned *occurrence,uint32_t *runtime_dependency)
+{
+ if(!occurrence||!runtime_dependency||!(flags&1u))return 0;
+ unsigned selected;uint32_t runtime;
+ switch(dependency){
+ case 0x200:selected=0;runtime=0x227;break;
+ case 0x201:selected=1;runtime=0x228;break;
+ case 0x202:selected=2;runtime=0x229;break;
+ case 0x204:selected=4;runtime=0x22b;break; /* 2083FC */
+ case 0x21e:selected=9;runtime=0x22f;break; /* 20850C */
+ default:return 0;
+ }
+ *occurrence=selected;*runtime_dependency=runtime;return 1;
+}
+
+int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
+{
+ return gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room);
+}
+
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
 {
  /* Original R203 EMS uses the same cEm00 virtual Init with three EM06 models. */
@@ -449,7 +529,7 @@ int gh_enemy204_is_r103_entry(const gh_enemy_request *request,uint16_t room)
 
 int gh_enemy202_body_radius_002070cc(uint32_t scale,uint32_t nominal,uint32_t *bits)
 {
-    if (!bits || ((scale<0x3f800000 || scale>0x3f8ccccd) && scale!=0x3f99999a) ||
+    if (!bits || ((scale<0x3f800000 || scale>0x3f8ccccd) && scale!=0x3f99999a && scale!=0x3f933333) ||
         (nominal!=0x3e99999a && nominal!=0x3ecccccd)) return 0;
     /* Binary32 exponents 0 and -2. Both finite positive operands are exact. */
     uint64_t product=(uint64_t)((scale&0x7fffff)|0x800000)*((nominal&0x7fffff)|0x800000);
@@ -500,6 +580,15 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x21c:*occurrence=0;return GH_ACTOR_MODEL_OK;
         case 0x208:*occurrence=1;return GH_ACTOR_MODEL_OK;
         case 0x20b:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        }
+    } else if(kind==0x20b){
+        /* Original44D620[0B] ->2DE088. */
+        switch(dependency){
+        case 0x200:*occurrence=0;return GH_ACTOR_MODEL_OK;
+        case 0x205:*occurrence=1;return GH_ACTOR_MODEL_OK;
+        case 0x245:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        case 0x21e:*occurrence=3;return GH_ACTOR_MODEL_OK;
+        case 0x204:*occurrence=4;return GH_ACTOR_MODEL_OK;
         }
     } else if (kind==0x208) {
         /* 44D620[8] -> 2DE010 -> 44DA50. */

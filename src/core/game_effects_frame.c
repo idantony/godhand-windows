@@ -371,10 +371,7 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
    if((w(r)&0x10000u)&&s->emitter_stage==4){
     /* Original 303654 mutates the emitter seed even when the sample
      * rejects this frame's spawn. Keep the accepted draw across retries. */
-    if(w(p+0x18c)!=0x000d0006u||w(p+0x110)!=0x250cu||
-       w(r)!=0x1ebfa010u||r[0x133]!=0x1f||
-       !gh_effect_event_part_is_bound(current.record,current.actor,current.selector))
-     return fail(s,0x31d098,GH_EFFECT_UNSUPPORTED);
+    /* 303654 tests only header bit 16, before any child-type dispatch. */
     const uint32_t seed=w(p+0x220)*UINT32_C(0x19660d)+UINT32_C(0x3c6ef35f);
     put(p+0x220,seed);
     if((seed&7u)<4u)return GH_EFFECT_OK;

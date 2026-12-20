@@ -1614,9 +1614,9 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
  if((u32(work_bytes+0x584)&8)||(u32(work_bytes+0x58c)&0x80000000u))return GH_ID_OK;
  if(!(s->hud_cold_known&2))return frame_stop(s,0x140860);
  if(!s->fields[widget+0x358]&&!u32(s->fields+widget+0xa0))return GH_ID_OK;
- /* R201 initializes the same widget, hidden until the room script
-  * publishes a boss. Its nonempty roster has a separate draw path. */
- if((work_state->room!=0x103&&(work_state->room!=0x201||s->fields[widget+0x358]))||
+ /* The initialized widget has no actor reads until the first publication.
+  * Only the R103 roster currently supports nonempty update and draw. */
+ if((work_state->room!=0x103&&s->fields[widget+0x358])||
     s->fields[widget+0x358]>2||s->middle_boss.stage!=8||
     !s->gameplay.room||!u32(s->fields+widget+0xa0))return frame_stop(s,0x140860);
  TRY(middle_boss_cleanup_00140860(s,!!(u32(work_bytes+0x5e4)&0x20000000u)));

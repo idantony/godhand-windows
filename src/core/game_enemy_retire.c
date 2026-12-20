@@ -170,7 +170,7 @@ static int stage2_cem00(const gh_enemy_ems_live *entry,uint32_t kind)
     const gh_title_player_view *view=&entry->actor->view;
     return enemy&&kind==enemy->entry.request.object_kind&&view->size>=0x1978&&
         view->original_vtable214==0x4479c8&&
-        gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,enemy->entry.b.work->room);
+        gh_enemy_is_cem00_placement(&enemy->entry.request,enemy->entry.b.work->room);
 }
 
 static int r200_em201(const gh_enemy_ems_live *entry,uint32_t kind)

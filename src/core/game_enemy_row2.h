@@ -31,6 +31,10 @@ int gh_enemy201_is_r200_entry(const gh_enemy_request *,uint16_t room);
 /* Same original cEm00 factory/Init for authored R200 and R204 placements. */
 int gh_enemy205_is_r204_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *,uint16_t room);
+int gh_enemy_is_cem00_placement(const gh_enemy_request *,uint16_t room);
+int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *,uint16_t room);
+/* Outputs remain untouched for a flag/dependency with no recovered exchange. */
+int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t flags,unsigned *,uint32_t *runtime_dependency);
 int gh_enemy203_is_r104_entry(const gh_enemy_request *,uint16_t room);
 /* Live entries from the original R103 EMS. */
 int gh_enemy204_is_r103_entry(const gh_enemy_request *,uint16_t room);

@@ -65,7 +65,7 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
     return stop(s,0x206fc0,GH_ACTOR_MOTION_UNSUPPORTED);
    s->entry.object.view.bytes[0x615]=1;
   }
-  const int em06_boss=gh_enemy_stage2_is_cem00_entry(&s->request,s->b.entry.work->room)&&
+  const int em06_boss=gh_enemy_is_cem00_placement(&s->request,s->b.entry.work->room)&&
       s->request.object_kind==0x206&&
       (s->request.dependency_kind!=0x21c||((const uint8_t *)s->b.entry.work)[0x5b1]!=8);
   if((gh_enemy204_is_r103_entry(&s->request,s->b.entry.work->room)&&s->request.entry_number<2)||em06_boss){

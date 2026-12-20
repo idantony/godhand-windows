@@ -11,6 +11,10 @@ typedef struct {uint8_t *stop_flag;uint32_t room04;gh_bundle_entry file,source_e
  uint8_t scratch10[0x30];uint32_t frontier;} gh_em_scene_placements;
 typedef struct {gh_bundle_entry file,entries;uint32_t frontier,count,version,cursor,skipped,created;uint8_t native_bound;} gh_om_scene_placements;
 typedef struct {const uint8_t *bytes;size_t size;uint32_t index,type;uint64_t key,extra_key;uint32_t version;} gh_om_placement_record;
+static inline uint32_t gh_om_record_type(const uint8_t record[64],uint32_t version)
+{
+ return ((version>=2&&(record[0x2e]&0x80))?0x400u:0x300u)|record[0x24];
+}
 struct gh_om_factory;
 
 typedef struct {const uint8_t *records;size_t record_bytes;uint8_t scalar04[0x2c];uint32_t field30,frontier;} gh_acd_scene_binding;

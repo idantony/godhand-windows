@@ -40,8 +40,9 @@ static int entry_model_matches(const gh_actor_model *model,int unlinked)
  uint32_t expected_dependency=entry->request.dependency_kind;
  /* Original 2082EC/208330/208374 select TXE0/1/2 before writing 227/228/229.
   * The request and selected model occurrence retain the original dependency. */
- if((entry->request.dependency_flags&1u)&&expected_dependency>=0x200&&expected_dependency<=0x202)
-    expected_dependency+=0x27;
+ unsigned txe_occurrence;uint32_t exchanged;
+ if(gh_enemy_texture_exchange_selection_002082c0(expected_dependency,entry->request.dependency_flags,
+    &txe_occurrence,&exchanged))expected_dependency=exchanged;
  const uint8_t *actor=model->root.bytes;
  return (word(actor,0x2fc)>>16)==entry->request.object_kind&&
     word(actor,0x564)==expected_dependency&&
@@ -334,14 +335,14 @@ int gh_enemy_entry_model_is_r200(const gh_actor_model *model)
 int gh_enemy_entry_model_is_em0c(const gh_actor_model *model)
 {
  return gh_enemy_entry_model_has_registered_resource(model)&&
-    gh_enemy_stage2_is_cem00_entry(&model->enemy_entry->request,model->work->room)&&
+    gh_enemy_is_cem00_placement(&model->enemy_entry->request,model->work->room)&&
     model->enemy_entry->request.dependency_kind==0x20c&&word(model->root.bytes,0x564)==0x20c;
 }
 
 int gh_enemy_entry_model_requests_weapon(const gh_actor_model *model,uint16_t kind)
 {
  if(!gh_enemy_entry_model_has_registered_resource(model)||
-    !gh_enemy_stage2_is_cem00_entry(&model->enemy_entry->request,model->work->room))return 0;
+    !gh_enemy_is_cem00_placement(&model->enemy_entry->request,model->work->room))return 0;
  const unsigned items=model->enemy_entry->request.flags&255u;
  return (kind==0x366&&items==8)||(kind==0x368&&items==0x10)||(kind==0x3b7&&items==0x20);
 }
@@ -366,7 +367,7 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
   if(!gh_enemy220_transform_request(r,b->work->room)||kind!=0||argument)return fail(s,0x2905d0);
  }else if(!gh_enemy204_is_r103_entry(r,b->work->room)&&
      !gh_enemy203_is_r104_entry(r,b->work->room)&&
-     !gh_enemy_stage2_is_cem00_entry(r,b->work->room)&&
+     !gh_enemy_is_cem00_placement(r,b->work->room)&&
      (r->object_kind!=0x202||(r->dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(r,b->work->room))))
   return fail(s,0x2905d0);
  if(s->stage&&(s->b.init!=b->init||s->b.pools!=b->pools||s->b.work!=b->work||s->b.room_objects!=b->room_objects||s->b.global_objects!=b->global_objects||s->manager_kind!=kind||s->argument!=argument||s->b.room_heap!=b->room_heap||s->b.packet_heap!=b->packet_heap||s->b.factory_serial!=b->factory_serial||!same_request(&s->request,r)))return GH_ACTOR_MODEL_BUSY;

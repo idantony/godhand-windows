@@ -1,3 +1,4 @@
+#include "game_esp14.h"
 typedef struct {unsigned event,room,actors,cuts,bytes,resource_count;const char *room_path;uint16_t source[14],kinds[20];const char *paths[20];} authored_actor_case;
 static const authored_actor_case authored_actor_cases[]={
  {3,0x110,14,23,2973984,16,"st1/r110.dat",{0x605,0x606,0x607,0x60a,0x60b,0x60c,0x641,0x642,0x646,0x647,0x652,0x668,0x668,0x367},{0x605,0x606,0x607,0x60a,0x60b,0x60c,0x641,0x642,0x646,0x647,0x652,0x668,0x367,0x60d,0x100,0x101},{"el/el05.dat","el/el06.dat","el/el07.dat","el/el0a.dat","el/el0b.dat","el/el0c.dat","el/el41.dat","el/el42.dat","el/el46.dat","el/el47.dat","el/el52.dat","el/el68.dat","om/om67.dat","el/el0d.dat","pl/pl00.dat","pl/pl01.dat"}},
@@ -119,6 +120,53 @@ static void check_authored_event_roster(gh_disc *disc,const uint8_t *elf,size_t 
   if(status)fprintf(stderr,"EV2A frame%u row%zu status%d pc%X\n",frame,play.row,status,frontier);CHECK(!status);
  }
  CHECK(jacket->model.external_parent==&rows[0].model&&rows[0].model.external_borrowers==3);
+ {
+  size_t core_size;uint8_t *core=load(disc,"etc/core.dat",&core_size);
+  gh_game_effects *fx=calloc(1,sizeof(*fx));
+  uint8_t *sprites=calloc(1,0x100180),*emitters=calloc(1,0x26060);
+  const size_t offset=word(data.data+0x1c);
+  CHECK(core&&fx&&sprites&&emitters&&offset&&offset<data.bytes);
+  CHECK(!gh_game_effects_initialize_00305a68(fx,sprites,0x100180,emitters,0x26060,core,core_size,&room));
+  CHECK(!gh_game_effects_register_event_002fa0b0(fx,data.data+offset,data.bytes-offset));
+  gh_effect_view group;
+  if(e->event==3){
+   for(unsigned index=2;index<=3;index++){
+    CHECK(!gh_effect_est_at_00306030(fx,6,index,&group)&&group.size>=16+2*0x2f0&&word(group.bytes+4)==2);
+    for(unsigned code=0;code<2;code++){
+     gh_effect_view row={group.bytes+16+code*0x2f0,0x2f0};
+     const gh_title_player_view *actor=&rows[11+code].object.view;
+     CHECK(gh_effect_event_part_is_bound(row,actor,NULL)&&!gh_effect_event_part_is_bound(row,&rows[0].object.view,NULL));
+     uint8_t wrong[0x2f0];memcpy(wrong,row.bytes,sizeof(wrong));wrong[0x2a0]^=1;
+     CHECK(!gh_effect_event_part_is_bound((gh_effect_view){wrong,sizeof(wrong)},actor,NULL));
+    }
+   }
+   CHECK(!gh_effect_est_at_00306030(fx,6,5,&group)&&group.size>=16+5*0x2f0);
+   for(unsigned i=1;i<=4;i++)if(i!=2){
+    gh_effect_view row={group.bytes+16+i*0x2f0,0x2f0};
+    CHECK(gh_effect_event_part_is_bound(row,&rows[i==1?3:6].object.view,NULL));
+    CHECK(!gh_effect_event_part_is_bound(row,&rows[11].object.view,NULL));
+   }
+  }else{
+   if(e->event==9){
+    CHECK(!gh_effect_est_at_00306030(fx,6,3,&group)&&group.size>=16+2*0x2f0&&word(group.bytes+4)==2);
+    for(unsigned i=0;i<2;i++){
+     gh_effect_view row={group.bytes+16+i*0x2f0,0x2f0};
+     CHECK(gh_effect_event_radial_record_bound(fx,row));
+     uint8_t copy[0x2f0];memcpy(copy,row.bytes,sizeof(copy));
+     CHECK(!gh_effect_event_radial_record_bound(fx,(gh_effect_view){copy,sizeof(copy)}));
+    }
+   }
+   const unsigned index=e->event==9?7:1,num=e->event==9?7:0;
+   CHECK(!gh_effect_est_at_00306030(fx,6,index,&group)&&group.size>=16+(num+1)*0x2f0);
+   uint8_t payload[0x400]={0};put_word(payload+0x23a,index<<16|6);
+   gh_effect_esp_view view={.record={group.bytes+16+num*0x2f0,0x2f0},.actor=&rows[3].object.view,
+    .payload=payload,.payload_size=sizeof(payload),.type=0x1f};
+   CHECK(gh_effect_esp_trail_is_bound(fx,&view));
+   put_word(payload+0x23a,3u<<16|6);
+   CHECK(!gh_effect_esp_trail_is_bound(fx,&view));
+  }
+  free(emitters);free(sprites);free(fx);free(core);
+ }
  if(e->event==3){
   gh_player_mesh_reference closed,opened;
   const uint8_t rh0[8]="RH_00",rh1[8]="RH_01";int found;

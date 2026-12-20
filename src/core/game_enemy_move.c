@@ -3784,9 +3784,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /* 20FBB8 resolves the appearance-zero draw before calling 2705D8.
      * At stage 93 the entry 98/9C still owns the actor. Retrying here
      * must not repeat the draw or substitute the later 414 exit. */
-    const int exchanged_entry=dependency==0x227&&s->pending_ai_pc==0x20fbb8&&
-        s->substate67_stage==93&&word(p+0x2f4)==0x20100u&&registered_em27_default_placement(s,p)&&
-        completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&bound_recovery_row(s,0x98);
+    const int exchanged_entry=s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
+        word(p+0x2f4)==0x20100u&&completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&
+        ((dependency==0x227&&registered_em27_default_placement(s,p)&&bound_recovery_row(s,0x98))||
+         (dependency==0x20b&&work->room==0x203&&
+          gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room)&&bound_recovery_row(s,0x828)));
     /* 2112F0 can reach 2705D8 after the periodic path check and
      * its single draw. The 98/9C home idle is still bound here. */
     const int street_home=dependency==0x227&&s->pending_ai_pc==0x2112f0&&

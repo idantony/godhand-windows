@@ -51,8 +51,8 @@ gh_scene_placement_status gh_om_room_slot_used_002bed08(const gh_room_state*r,ui
 }
 gh_scene_placement_status gh_om_scene_record_at(const gh_om_scene_placements*s,uint32_t index,gh_om_placement_record*out){
  if(!s||!out||!s->entries.bytes)return GH_PLACE_ARGUMENT;if(index>=s->count||index>s->entries.size/64||64>s->entries.size-(size_t)index*64)return GH_PLACE_BOUNDS;
- const uint8_t*p=s->entries.bytes+(size_t)index*64;uint32_t prefix=s->version>=2&&(p[0x2e]&0x80)?0x400:0x300;
- *out=(gh_om_placement_record){p,64,index,prefix|p[0x24],s->version>=2?qword(p+0x30):0,s->version>=2?qword(p+0x38):0,s->version};return GH_PLACE_OK;
+ const uint8_t*p=s->entries.bytes+(size_t)index*64;
+ *out=(gh_om_placement_record){p,64,index,gh_om_record_type(p,s->version),s->version>=2?qword(p+0x30):0,s->version>=2?qword(p+0x38):0,s->version};return GH_PLACE_OK;
 }
 gh_scene_placement_status gh_om_scene_bind_native_with_collision_001c3cb8(gh_om_scene_placements*s,
  const gh_bundle_entry*e,gh_om_factory*f,gh_game_scene_tables*tables,gh_collision_scroll_mutation*mutation,int*out){

@@ -49,7 +49,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  if(s->stage&&s->entry!=e)return GH_ACTOR_MODEL_BUSY;
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r104=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
  if(!devil&&!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))){s->frontier=0x2022d0;return GH_ACTOR_MODEL_UNSUPPORTED;}
  if(!s->stage){s->entry=e;s->stage=1;}
  uint8_t*p=e->object.view.bytes;
@@ -63,14 +63,17 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  if(s->stage==1){int original=0;gh_actor_model_status status=gh_enemy_base_initialize_0028ebf0(&s->base,&e->object.view,&e->request,e->argument,c,&e->b.init->random,&original);if(status){s->frontier=s->base.frontier;return status;}if(original!=1)return GH_ACTOR_MODEL_ARGUMENT;s->stage=2;}
  if(s->stage==2){/* Actual150128(self,4), notplayer's twoextraflagwrites. */p[0x140]=4;
   /* 42FB70[208] ->2080A0 pins the embedded OM367 without creating an actor. */
-  if(r200&&e->request.dependency_kind==0x208){
+  if(r200&&(e->request.dependency_kind==0x208||e->request.dependency_kind==0x21e)){
+   const uint32_t runtime=word(p,0x564);
+   const size_t directory=runtime==0x208?0x1e64:runtime==0x22f?0x1514:0x1510;
+   const unsigned kind=runtime==0x208?0x367:runtime==0x22f?0x370:0x36c;
    gh_bundle_entry member;
-   if(gh_enemy_resource_directory_entry(&e->resource,0x1e64,"DAT",&member)){
+   if(gh_enemy_resource_directory_entry(&e->resource,directory,"DAT",&member)){
     s->frontier=0x2080a0;return GH_ACTOR_MODEL_BOUNDS;
    }
    int added=0;
-   if(gh_game_objects_add_pinned_001fece0(e->b.global_objects,0x367,member.bytes,member.size,&added)||
-      (added&&gh_game_objects_set_file_extent(e->b.global_objects,0x367,member.bytes,member.size))){
+   if(gh_game_objects_add_pinned_001fece0(e->b.global_objects,kind,member.bytes,member.size,&added)||
+      (added&&gh_game_objects_set_file_extent(e->b.global_objects,kind,member.bytes,member.size))){
     s->frontier=0x1fece0;return GH_ACTOR_MODEL_UNSUPPORTED;
    }
   }
@@ -88,6 +91,12 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
   if(r200&&(runtime_dependency==0x20c||runtime_dependency==0x205||runtime_dependency==0x206||runtime_dependency==0x208||runtime_dependency==0x20b))
    scale=0x3f800000; /* 2029CC */
   if(r200&&runtime_dependency==0x21c)scale=((const uint8_t *)e->b.work)[0x5b1]==8?0x3f933333:0x3f828f5c; /* 202A14 */
+  if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)){
+   /* 42CD00 indexes from204, as202918 explicitly subtracts. */
+   if(runtime_dependency==0x205||runtime_dependency==0x245)scale=0x3f800000;
+   else if(runtime_dependency==0x22b)scale=0x3f99999a;
+   else if(runtime_dependency==0x22f)scale=0x3f933333;
+  }
   put(p,0x110,scale);put(p,0x118,scale);put(p,0x114,scale);s->stage=3;
  }
  /* Actual271410 dependency20A is another switchdefault with noallocations.

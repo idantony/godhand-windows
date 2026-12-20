@@ -15,7 +15,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
  void **boss_slot=NULL;
  if(gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2)
   boss_slot=e->b.init->enemy_r103_boss+e->request.entry_number;
- const int em06_boss=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room)&&
+ const int em06_boss=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&
     e->request.object_kind==0x206;
  if(em06_boss)boss_slot=e->b.init->enemy_r203_boss+
     (e->request.dependency_kind==0x208?0:e->request.dependency_kind==0x20b?1:2);
@@ -30,8 +30,8 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
  if(s->stage==2){
   const uint32_t xyz[]={0,0x3f000000,0};
   const uint32_t dependency=e->request.dependency_kind;
-  const int r200_heavy=dependency==0x20c&&gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
-  const uint32_t radius=(dependency==0x20a||dependency==0x250||dependency==0x20b||r200_heavy)?0x3f333333u:dependency==0x20f?0x3e99999au:0x3f000000u;
+  const int r200_heavy=dependency==0x20c&&gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
+  const uint32_t radius=(dependency==0x20a||dependency==0x250||dependency==0x20b||dependency==0x245||r200_heavy)?0x3f333333u:dependency==0x20f?0x3e99999au:0x3f000000u;
   gh_solid_unit_status status=gh_collision_solid_create_sphere_00134880(
       manager,&e->object.view,p+0x80,xyz,radius,&s->sphere,&s->frontier);
   if(status)return GH_ACTOR_MOTION_UNSUPPORTED;
