@@ -2,6 +2,9 @@
 #include "game_scene_placements.h"
 #include <string.h>
 #include "game_om_factory.h"
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 static uint32_t w(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static void put(uint8_t*p,uint32_t n){memcpy(p,&n,4);}
 gh_scene_placement_status gh_em_scene_room_init_00294b38(gh_em_scene_placements*s,const gh_boot_work*b,uint8_t scenario14){
@@ -70,7 +73,18 @@ gh_scene_placement_status gh_om_scene_bind_native_with_collision_001c3cb8(gh_om_
    s->skipped++;s->cursor++;
    continue;
   }
-  int nonnull=0;p=gh_om_factory_create_record(f,&record,&nonnull);if(p){s->frontier=f->frontier;return p;}
+  int nonnull=0;p=gh_om_factory_create_record(f,&record,&nonnull);
+  if(p){
+   s->frontier=f->frontier;
+#ifdef GH_NATIVE_STARTUP_QA
+   /* The room setup detail is the callee status, not the placement index. */
+   fprintf(stderr,"QA_OMS_SPAWN_STOP {\"pc\":\"%08X\",\"room\":%u,\"index\":%u,"
+      "\"kind\":%u,\"created\":%u,\"skipped\":%u,\"status\":%u,\"detail\":%u}\n",
+      s->frontier,(unsigned)f->bindings.work->room,record.index,record.type,
+      s->created,s->skipped,(unsigned)p,f->detail);
+#endif
+   return p;
+  }
   if(nonnull)s->created++;else s->skipped++;s->cursor++;
  }
  s->frontier=0;*out=1;return GH_PLACE_OK;

@@ -14,7 +14,25 @@
 static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
 static unsigned h(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}
 static void put(void*p,uint32_t n){memcpy(p,&n,4);}
-static gh_effect_status fail(gh_game_effects_frame*s,uint32_t pc,gh_effect_status e){s->frontier=pc;return e;}
+static gh_effect_status fail(gh_game_effects_frame*s,uint32_t pc,gh_effect_status e)
+{
+ s->frontier=pc;
+#ifdef GH_NATIVE_STARTUP_QA
+ /* Resolve the live slot again. A failed update may have released a child. */
+ gh_effect_emitter_view slot;
+ if(e==GH_EFFECT_UNSUPPORTED&&s->b.storage.effects&&s->emitter_index<256&&s->emitter_serial&&
+    !gh_effect_create_emitter_at(s->b.storage.effects,s->emitter_index,&slot)&&
+    slot.serial==s->emitter_serial&&slot.payload&&slot.payload_size==0x260&&
+    slot.record.bytes&&slot.record.size==0x2f0){
+  const uint8_t *r=slot.record.bytes;
+  fprintf(stderr,"QA_EMITTER_STOP {\"pc\":\"%08X\",\"slot\":%u,\"serial\":%u,"
+     "\"stage\":%u,\"tag\":%u,\"source\":%u,\"part\":%d,\"type\":%u,\"class\":%u,\"timing\":%u}\n",
+     pc,(unsigned)s->emitter_index,s->emitter_serial,(unsigned)s->emitter_stage,
+     w(slot.payload+0x18c),w(r+0x2a0),(int)(int8_t)r[0xbe],(unsigned)r[0x133],(unsigned)r[0x128],w(r+0xc0));
+ }
+#endif
+ return e;
+}
 static int mapped(const uint8_t*b,size_t n,uint32_t address,uint8_t*out){
  if(n<52||memcmp(b,"\177ELF\1\1\1",7)||h(b+18)!=8)return 0;uint32_t table=w(b+28);unsigned stride=h(b+42),count=h(b+44);if(stride<32||count>128||table>n||count>(n-table)/stride)return 0;
  for(unsigned i=0;i<count;i++){const uint8_t*p=b+table+(size_t)i*stride;uint32_t off=w(p+4),base=w(p+8),files=w(p+16),memory=w(p+20);if(w(p)!=1||address<base||(uint64_t)address+4>(uint64_t)base+memory)continue;if(files>memory||off>n||files>n-off)return 0;memset(out,0,4);uint32_t delta=address-base;for(unsigned j=0;j<4;j++)if((uint64_t)delta+j<files)out[j]=b[off+delta+j];return 1;}return 0;

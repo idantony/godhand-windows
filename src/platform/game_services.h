@@ -221,6 +221,8 @@ gh_action_step_status gh_game_services_r105_scenery_action(void *,uint32_t,void 
 gh_action_step_status gh_game_services_stage2_gate_action(void *,uint32_t,void *,uint32_t *);
 gh_scene_at_status gh_game_services_stage2_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
 gh_scene_at_status gh_game_services_r200_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
+/* R206 original SCA callbacks 1600/1638/1678, module code17. */
+gh_scene_at_status gh_game_services_r206_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r201_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r204_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r101_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
