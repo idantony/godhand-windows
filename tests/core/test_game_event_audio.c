@@ -254,6 +254,33 @@ int main(int argc,char **argv)
     CHECK(!gh_event_audio_channel1_shutdown(&state) && !gh_heap_used(heap));
     puts("PASS ev04 actual paused Create prefetch and phase4 handoff after ev02 data-end");
 
+    /* Real single-track banks from the R205 gate, R110 interlude,
+     * R203 fight and both R202 cuts. Do not start device playback. */
+    static const struct { int event; size_t bytes; } scenes[]={
+        {0x1e,0x5c8ba},{3,0x43b77e},{0x2a,0x190c2a},{9,0x3378ca},{0x10,0x18a53a}
+    };
+    for(size_t i=0;i<sizeof(scenes)/sizeof(scenes[0]);++i){
+        const int number=scenes[i].event;
+        CHECK(!gh_event_audio_channel1_bind(&state,&control,&dvd,heap));
+        CHECK(!gh_event_audio_channel1_bind_registry(&state,registry));
+        CHECK(!gh_bgm_requests_create(registry,&control,disc,heap,&bgm));
+        CHECK(!gh_bgm_requests_enable_native(bgm,&key,1,GH_BGM_GAIN_NATIVE_DB_REFERENCE));
+        CHECK(!gh_event_audio_channel1_bind_prefetch(&state,prefetch,bgm));
+        CHECK(!gh_event_audio_channel1_service(&state,GH_EVENT_AUDIO_PREPARE_002D1900,number,0,&ready,&frontier));
+        for(unsigned j=0;j<8&&gh_dvd_check(&dvd,state.job);++j)CHECK(!gh_dvd_pump(&dvd));
+        CHECK(!gh_event_audio_channel1_tick_002d0068(&state));
+        CHECK(!gh_event_audio_channel1_tick_002d0068(&state)&&state.flags==15);
+        size_t saved_index=state.afs_index;
+        CHECK(!gh_disc_find(disc,"se/ev/ev01.afs",&state.afs_index));
+        CHECK(gh_event_audio_channel1_service(&state,GH_EVENT_AUDIO_START_002D1A30,number,-1,&ready,&frontier)==GH_EVENT_CALLEE);
+        CHECK(frontier==0x32bb48&&!gh_bgm_requests_active(bgm)&&!gh_bgm_requests_pending(bgm));
+        state.afs_index=saved_index;
+        CHECK(!gh_event_audio_channel1_service(&state,GH_EVENT_AUDIO_START_002D1A30,number,-1,&ready,&frontier));
+        CHECK(!gh_bgm_requests_inspect(bgm,0,&view)&&view.linked&&view.encoded.size==scenes[i].bytes&&
+              !view.transport.started&&!view.transport.submitted_frames);
+        gh_bgm_requests_destroy(bgm);
+        CHECK(!gh_event_audio_channel1_shutdown(&state)&&!gh_heap_used(heap));
+    }
     gh_audio_registry_destroy(registry);
     CHECK(!gh_heap_destroy(heap));
     gh_disc_close(disc);

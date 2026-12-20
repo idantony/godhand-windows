@@ -17,6 +17,7 @@ typedef struct gh_event_audio_prefetch_request {
     size_t archive_index;
     uint64_t member_offset,member_size;
     uint32_t archive_id,row_index;
+    int32_t event_no;
     uint8_t afd_row[32];
 } gh_event_audio_prefetch_request;
 

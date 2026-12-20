@@ -77,8 +77,13 @@ static gh_game_event_status prefetch_verified_row(gh_event_audio_channel1 *s,
 {
     /* Original EV05 has exactly one prefetch at each request key, even
      * though its AFD owns two members (cut 0 and cut 12). */
-    const int single=(s->event_no==1||s->event_no==2||s->event_no==4||s->event_no==0x1a||
-        s->event_no==0x1b||s->event_no==0x2c||s->event_no==6||s->event_no==7||s->event_no==8)&&rows==1&&!row_index&&key==UINT32_MAX;
+    /* The 65 single-track AFDs on the US disc all request member zero
+     * before cut zero. Only volume and balance differ between these rows. */
+    const int single=s->event_no>=0&&s->event_no<=0xff&&s->event_no!=5&&
+        rows==1&&!row_index&&key==UINT32_MAX&&s->row_offset==16&&s->afd_bytes==48&&
+        !word(row)&&word(row+4)==0x003c0000u&&word(row+8)==0x0901bb80u&&
+        row[12]&&row[12]<=127&&row[13]<=127&&!row[14]&&row[15]==3&&
+        !word(row+16)&&!word(row+20)&&!word(row+24)&&!word(row+28);
     const int ev05=s->event_no==5&&rows==2&&
         ((!row_index&&key==UINT32_MAX&&row[0x11]==0)||
          (row_index==1&&key==11&&row[0x11]==12))&&
@@ -89,7 +94,7 @@ static gh_game_event_status prefetch_verified_row(gh_event_audio_channel1 *s,
     }
     if(!s->prefetch){*frontier=0x2d22b0;return GH_EVENT_UNSUPPORTED;}
     gh_event_audio_prefetch_request request={.registry=s->registry,.archive_owner=s,.disc=s->dvd->disc,
-        .archive_index=s->afs_index,.archive_id=0x81,.row_index=row_index};
+        .archive_index=s->afs_index,.archive_id=0x81,.row_index=row_index,.event_no=s->event_no};
     uint32_t member=(uint32_t)row[2]|(uint32_t)row[3]<<8;
     gh_audio_status status=gh_audio_event_afs_member(s->registry,s,member,
         &request.member_offset,&request.member_size);

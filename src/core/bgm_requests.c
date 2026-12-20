@@ -6,6 +6,7 @@
 #include "se_voice.h"
 #include "../rooms/r100_counter_task.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <fenv.h>
 #include <math.h>
@@ -382,30 +383,21 @@ gh_bgm_status gh_bgm_event_prefetch_002d1c78(gh_bgm_requests *s,
     if(gh_audio_event_afs_member(s->registry,source->archive_owner,member,&offset,&size)||
        offset!=source->member_offset||size!=source->member_size)
         return fail(s,0x32bb48,GH_BGM_BOUNDS);
-    /* Authenticate the channel 1 asset and its original member span. */
-    const char *path;
-    uint64_t authored_offset=0x800;
-    uint16_t authored_member=0;
-    switch(source->member_size){
-    case 0x21ae3a: path="se/ev/ev01.afs";break;
-    case 0x4e303a: path="se/ev/ev02.afs";break;
-    case 0x5ceb3a: path="se/ev/ev04.afs";break;
-    case 0x201d06: path="se/ev/ev05.afs";break;
-    case 0x142462: path="se/ev/ev05.afs";authored_offset=0x202800;authored_member=1;break;
-    case 0x30f54a: path="se/ev/ev06.afs";break;
-    case 0x66a83a: path="se/ev/ev07.afs";break;
-    case 0x2ec59a: path="se/ev/ev08.afs";break;
-    case 0x18008e: path="se/ev/ev1a.afs";break;
-    case 0x1ad45a: path="se/ev/ev1b.afs";break;
-    case 0x0c8e5a: path="se/ev/ev2c.afs";break;
-    default:return fail(s,0x32bb48,GH_BGM_DISC);
-    }
+    /* The AFD selects a member of the current event archive. Validate the
+     * directory against the registered span before using its decoder. Clip
+     * lengths are not identifiers and can coincide in different events. */
+    if(source->event_no<0||source->event_no>0xff||size<0x28||
+       member>(source->event_no==5?1u:0u))return fail(s,0x32bb48,GH_BGM_DISC);
+    char path[32];
+    snprintf(path,sizeof(path),"se/ev/ev%02x.afs",(unsigned)source->event_no);
     gh_disc_entry archive;
     size_t archive_index;
+    uint8_t directory[24];
     if(gh_disc_find(s->disc,path,&archive_index)||archive_index!=source->archive_index||
-       gh_disc_entry_at(s->disc,archive_index,&archive)||member!=authored_member||
-       source->member_offset!=authored_offset||
-       source->member_offset+source->member_size>archive.size)
+       gh_disc_entry_at(s->disc,archive_index,&archive)||offset>archive.size||
+       size>archive.size-offset||gh_disc_read(s->disc,archive_index,0,directory,sizeof(directory))||
+       memcmp(directory,"AFS",4)||u32(directory+4)!=(source->event_no==5?2u:1u)||
+       u32(directory+8+8*member)!=offset||u32(directory+12+8*member)!=size)
         return fail(s,0x32bb48,GH_BGM_DISC);
     for(unsigned i=0;i<16;++i){
         request *pending=&s->requests[i];
