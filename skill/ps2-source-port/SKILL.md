@@ -71,6 +71,25 @@ body. A valid model owner does not authenticate altered published Take fields.
 Supply the real resource binding in component fixtures so their intended path
 is exercised; preserve negative parameter tests instead of weakening that domain.
 
+When a component repeats creation without the game's normal retirement
+tick, check emitter occupancy before interpreting an RNG difference. Compare
+the original return value, actual attachment count and per-entry seed mode
+with the resource. A completed helper can return zero for a full pool.
+Give the fixture a fresh pool when the real caller has capacity. Verify the
+second tick too, since a newly started timer can issue additional effects.
+
+Separate motion ownership from the lifetime of borrowed data. At the first
+tick after a lender retires, validate the captured resource generation and
+the former slot's retirement record. Resume the original reader only once
+the original branch stops dereferencing the lender. Exercise slot reuse,
+wrong timing, stale resources and the final sample. Distinguish a released
+invocation from an expired clip.
+
+When consuming a hit, clear only the documented fields. Test the adjacent
+target metadata and retained damage ledger on the following tick. A direct
+counter can change HP without changing the preceding hit's recorded power.
+Check an extra impact at zero HP separately before generalizing that rule.
+
 Before admitting a newly authenticated caller, audit the helper's complete body
 and downstream dispatch tables against the original. A shared prefix can pass
 while an old room-limited branch silently writes different initialization fields

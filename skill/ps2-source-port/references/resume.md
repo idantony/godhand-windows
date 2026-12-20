@@ -1,5 +1,26 @@
 # God Hand — active native source-port checkpoint
 
+## R103 reinforcements and twin activation, 2026-12-20
+
+On e81f548c the private CPU build 6090 from frozen source6090 reached
+tick 49,162 from New Game. Repath 6092 matches diagnostic re6089 over
+12,693 complete CPU snapshots, including 81,158 enemy records. Use
+repath_verify103.py 6092 re6089 --last 13325 in room-controls. Both
+reinforcements were marked dead at 48,530 and boss_ready followed at
+48,589. PL00 healed from 1 to 31. At the bound the twins have 549 and
+581 HP. This covers one no-card CPU run, with no visual or audio claim.
+The uncut trial later loses. Keep the last live tick separate from the
+trial duration. The R103 acceleration uses local tick +6890, then +35837
+for this boot. Read offsets from the manifest before adapting older routes.
+
+The lethal 25BCC0 counter uses ten 58:59 attachments on 530 and applies
+50 directly. The prior Take still records 56 and 12 after HP reaches zero.
+25F1F0 clears the invocation during release. Timer-zero PL00 can finish
+538 after the registered EM04 lender retires. Authenticate the original
+kind-4 row and the borrowed resource. Check the 60 held ticks before
+the boss handoff with check-held-inputs.py before joining a new tape.
+The earlier twin victory belongs to a different branch of combat RNG.
+
 ## R101 fourth-wave pursuit, 2026-12-20
 
 From room-controls, run `verify_md3_retire.py` for the losing route 4662,
