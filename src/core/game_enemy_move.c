@@ -14215,8 +14215,15 @@ static int md1_recovery_counter(const gh_enemy202_move *s,const uint8_t *p)
  if((!registered_md1_walk_owner(s,p,0)&&!arena)||
     word(p+0x2f4)!=0x7000||p[0x17c3]>1||
     word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||
-    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||half(p+0x3ac)||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ /* 223470 publishes the three-frame blend and either rank's 6E8
+  * sequence. At 10..19 only 800 is active. 20D398 can refund the kick
+  * before the capture's 2 and critical 100 windows open. */
+ if(arena&&m->motion.frames==59&&m->sequence_time<20&&!p[0x436]&&
+    (half(p+0x3ac)==0||half(p+0x3ac)==0x800)&&
+    registered_em02_capture(s,p,1)&&completed_interval_sample(m,p,5))return 1;
+ if(half(p+0x3ac))return 0;
  if(arena&&arena_rank_grab_sample(s,p,0x7cc,61))return 1;
  if(!completed_registered_motion_call(s,0,10,2u*p[0x17c3])||!completed_interval_sample(m,p,0))return 0;
  for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)if(bound_recovery_row(s,default_6c_rows[i]))return 1;

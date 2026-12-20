@@ -139,15 +139,17 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
      recovery.frontier==0x306200&&attempts==1&&recovery.substate67_motion.release_previous);
    init->random=random;
   }
-  /* A second hit can also interrupt either rank of 235670. */
-  for(unsigned kind=0;kind<3;kind++){
+  /* A second hit can also interrupt either rank of 235670 or 223470. */
+  for(unsigned kind=0;kind<5;kind++){
+   const int capture=kind>=3;
    unsigned attempts=0;
    *m=active;
    memcpy(p+0x570,&(uint16_t){65535},2);
-   memcpy(p+0x2f4,&(uint32_t){kind?0x4b00:0x6c00},4);
+   memcpy(p+0x2f4,&(uint32_t){capture?0x1800:kind?0x4b00:0x6c00},4);
+   const size_t interrupted=capture?0x6e8:kind?0x7cc:0x3d4;
    gh_actor_motion_call before={0};
-   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&before,m,&m->b,word(r.bytes+(kind?0x7cc:0x3d4)),
-     word(r.bytes+(kind==2?0x7d4:kind?0x7d0:0x3d8)),0,10,0,1)&&
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&before,m,&m->b,word(r.bytes+interrupted),
+     word(r.bytes+interrupted+((kind==2||kind==4)?8:4)),0,capture?3:10,0,1)&&
      !gh_actor_motion_call_step_002a8578(&before)&&before.complete);
    memcpy(p+0x2f4,&(uint32_t){0x7000},4);
    memcpy(p+0x548,&(uint32_t){0x004a004a},4);
@@ -155,7 +157,18 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
    memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
    memset(p+0x3ac,0,2);m->sequence_time=kind?11:23;
    memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
-   if(kind){
+   if(capture){
+    uint32_t pc=0;int ended=0;
+    memcpy(p+0x430,&(float){11},4);memcpy(p+0x440,&(float){1},4);
+    memcpy(p+0x444,&(float){1},4);memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+      !ended&&m->sequence_time==11&&(word(p+0x3ac)&0xffffu)==0x800);
+    p[0x3ad]^=8;
+    gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x23e6b0};
+    CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
+      denied.frontier==0x23e6b0&&!attempts&&!memcmp(&init->random,&random,sizeof(random)));
+    p[0x3ad]^=8;
+   }else if(kind){
     memcpy(p+0x2f4,&(uint32_t){0x14b00},4);
     for(unsigned stale=0;stale<2;stale++){
      gh_enemy202_move tail={.stage=10,.pending_ai_pc=0x234d30,.substate67_stage=180};
