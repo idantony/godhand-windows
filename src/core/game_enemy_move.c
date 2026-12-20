@@ -5914,7 +5914,11 @@ static int registered_em27_attack_sample(const gh_enemy202_move *s,const uint8_t
         gh_effect_r101_em27_attack_owner(s->runtime.motion->b.model,&e->object.view)&&
         !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&
         !s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage;
-    if(!street&&!registered_balcony_unarmed(s,p)&&!registered_gate_unarmed(s,p))return 0;
+    /* 21FC4C checks the sampled follow-up bit after 260B30 even when
+     * the room weapon has already been released. The MD0 attack still
+     * belongs to the actor's own 21A538 call. */
+    const int released=registered_em27_default_placement(s,p)&&gh_enemy_em27_unarmed_exchange(s->enemy);
+    if(!street&&!released&&!registered_balcony_unarmed(s,p)&&!registered_gate_unarmed(s,p))return 0;
     const gh_actor_motion *m=s->runtime.motion;
     if(gh_effect_registered_em27_long_source(m->b.model,&s->runtime.entry->object.view))
         return completed_interval_sample(m,p,6);

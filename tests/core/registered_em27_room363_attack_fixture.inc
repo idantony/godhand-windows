@@ -351,7 +351,9 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
   * this fixture's active camera, real PFD, effects and collision ledger. */
  if(!rank_raw&&!mirror){
   CHECK(!check_east98_plain_approach(enemy,player,&room,elf,elf_size,&opacity,&navigation,&fx));
-  CHECK(!check_east98_released_take(enemy,player,give,ledger,lb));
+  CHECK(!check_east98_released_take(enemy,player,give,ledger,lb,0));
+  CHECK(!check_east98_released_take(enemy,player,give,ledger,lb,1));
+  CHECK(!check_released_short_followup(enemy,player,&navigation,&opacity,&fx,elf,elf_size));
  }
  CHECK(!check_registered_em27_grab(enemy,player,elf,elf_size,rank_raw,mirror,&opacity,&navigation,&fx));
  CHECK(!check_registered_em27_exhaustion(enemy,player,give,ledger,lb,pre_attack,actor_bytes,&opacity,&navigation,&fx));

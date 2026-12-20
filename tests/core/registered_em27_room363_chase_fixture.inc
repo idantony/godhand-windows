@@ -241,8 +241,71 @@ static int check_east98_plain_approach(gh_enemy_actor *released,gh_game_title_pl
  return 0;
 }
 
+/* 21FC4C sees the outgoing interval after 260B30. The unarmed 19C
+ * jab still owns its 1A0 sample after 258290 detached the OM363. */
+static int check_released_short_followup(gh_enemy_actor *enemy,gh_game_title_player *player,
+ const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
+ const gh_effect_create_bindings *effects,const uint8_t *elf,size_t elf_size)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;const gh_actor_motion original=*m;
+ gh_actor_model *model=&entry->initialize.model.model;const gh_actor_model old_model=*model;
+ const gh_enemy_timers timers=enemy->timers;const gh_game_mt random=init->random;
+ uint8_t *p=entry->object.view.bytes,*a=player->view.bytes,*score=entry->b.save.bytes+0x1c;
+ const size_t size=entry->object.view.size;const uint16_t saved_score=death_half(score);
+ uint8_t *base=malloc(size),*parts=malloc(0x220u*model->parts_allocated),pl[GH_TITLE_PLAYER_BYTES],heat[sizeof(init->heat)];
+ CHECK(base&&parts&&gh_enemy_em27_unarmed_exchange(enemy)&&word(p+0x16c4)==8);
+ memcpy(base,p,size);memcpy(pl,a,sizeof(pl));memcpy(heat,init->heat,sizeof(heat));
+ for(unsigned i=0;i<model->parts_allocated;i++)memcpy(parts+0x220u*i,model->parts[i].bytes,0x220);
+ memcpy(score,&(uint16_t){3000},2);memset(init->heat,0,sizeof(init->heat));
+ for(unsigned side=0;side<2;side++)for(unsigned trial=0;trial<8;trial++){
+  memcpy(p,base,size);memcpy(a,pl,sizeof(pl));*m=original;enemy->timers=timers;*model=old_model;init->random=random;
+  for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+0x220u*i,0x220);
+  memcpy(p+0x2f4,&(uint32_t){0x11500},4);memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+  memcpy(p+0x16d4,&(uint32_t){0x08000400},4);memcpy(p+0x54a,&(uint16_t){82},2);
+  memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x5f4,&(uint32_t){1},4);memset(p+0x5fc,0,4);
+  memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1870,0,40);p[0x1864]=0;p[0x17c3]=(uint8_t)side;
+  memcpy(a+0x15f4,&(uint32_t){0x1000},4);
+  gh_actor_motion_call bind={0};uint32_t pc=0;int ended=0;
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(entry->resource.bytes+0x19c),
+        word(entry->resource.bytes+0x1a0),0,10,2u*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  memcpy(p+0x3a8,&(float){1},4);memcpy(p+0x430,&(float){31},4);
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+        m->sequence_time==31&&death_half(p+0x3ac)==0x10);
+  if(trial==0)m->original_call.release_previous=0;
+  if(trial==1)m->original_call.candidate_offset+=4;
+  if(trial==2)m->b.borrowed_resource_handle=1;
+  if(trial==3)m->original_call.blend_frames=m->blend_frames=3;
+  if(trial==4)enemy->timers.room_weapon_drop_stage=1;
+  if(trial==5)m->sequence_pending=1;
+  if(trial==6)m->sequence_time=1;
+  gh_enemy202_move move={0};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy202_move_bind_navigation(&move,navigation)&&
+    !gh_enemy202_move_bind_player_aux_698(&move,NULL)&&!gh_enemy202_move_bind_impact(&move,effects));
+  move.stage=10;move.pending_ai_pc=0x21a538;move.substate67_stage=166;
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+  if((!status)!=(trial==7))fprintf(stderr,"east19C trial%u status%u pc%X action%X stage%u\n",
+      trial,status,move.frontier,word(p+0x2f4),move.substate67_stage);
+  CHECK(!memcmp(&init->random,&random,sizeof(random)));
+  if(trial<7){
+   CHECK(status&&word(p+0x2f4)==0x11500&&!word(p+0x1874)&&!word(p+0x1888)&&
+     (move.frontier==0x21f8f8||move.frontier==0x21a538));continue;
+  }
+  CHECK(!status&&move.original_returned&&word(p+0x2f4)==0x6c00);
+  for(unsigned i=0x1870;i<=0x1884;i+=0x14)
+   CHECK(!word(p+i)&&word(p+i+4)==15&&word(p+i+8)==0x3d&&word(p+i+12)==UINT32_MAX&&!death_half(p+i+16));
+  CHECK(!gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+    word(p+0x2f4)==0x6c00&&!memcmp(&init->random,&random,sizeof(random)));
+ }
+ memcpy(p,base,size);memcpy(a,pl,sizeof(pl));*m=original;enemy->timers=timers;*model=old_model;init->random=random;
+ for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+0x220u*i,0x220);
+ memcpy(score,&saved_score,2);memcpy(init->heat,heat,sizeof(heat));free(parts);free(base);
+ puts("PASS R102 released 19C/1A0 sample31 both sides, timed Give15 pair, 21FC4C activation, stale owners and retry");
+ return 0;
+}
+
 static int check_east98_released_take(gh_enemy_actor *enemy,gh_game_title_player *player,
- const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb)
+ const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,unsigned post_stun)
 {
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;gh_game_init_state *init=enemy->entry.b.init;
  CHECK(word(e+0x16c4)==8&&gh_enemy_em27_unarmed_exchange(enemy)&&enemy->b.actors);
@@ -254,26 +317,44 @@ static int check_east98_released_take(gh_enemy_actor *enemy,gh_game_title_player
  const gh_enemy_request request=enemy->entry.request;const gh_game_mt saved_rng=init->random;
  const gh_enemy_timers saved_timers=enemy->timers;
  const uint16_t old_rank=death_half(enemy->entry.b.save.bytes+0x1c);
- memcpy(enemy->entry.b.save.bytes+0x1c,&(uint16_t){1000},2);
+ memcpy(enemy->entry.b.save.bytes+0x1c,&(uint16_t){post_stun?3048:1000},2);
  gh_hitarea_object *body=&enemy->hitareas.units[0];uint8_t old_body[0x64];memcpy(old_body,body->bytes,sizeof(old_body));
- for(unsigned mirror=0;mirror<2;mirror++)for(unsigned previous_power=12;previous_power<=24;previous_power+=12){
+ for(unsigned mirror=0;mirror<2;mirror++)
+ for(unsigned previous_power=12;previous_power<=(post_stun?12u:24u);previous_power+=12)
+ for(unsigned sample=post_stun?0u:4u;sample<(post_stun?14u:5u);sample++){
+  const unsigned hp=post_stun?130u:298u;
   memcpy(e,base,bytes);memcpy(p,old_player,sizeof(old_player));enemy->motion.motion=old_motion;
   gh_actor_motion *m=&enemy->motion.motion;e[0x17c3]=(uint8_t)mirror;
-  memcpy(e+0x54a,&(uint16_t){298},2);memcpy(e+0x2f4,&(uint32_t){0x10000},4);
-  memcpy(e+0x17ac,&(uint32_t){298+previous_power},4);memcpy(e+0x17b4,&previous_power,4);
-  memcpy(e+0x16d0,&(uint32_t){0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+  memcpy(e+0x54a,&(uint16_t){(uint16_t)hp},2);memcpy(e+0x2f4,&(uint32_t){post_stun?0x90f01u:0x10000u},4);
+  memcpy(e+0x17ac,&(uint32_t){hp+previous_power},4);memcpy(e+0x17b4,&previous_power,4);
+  memcpy(e+0x16d0,&(uint32_t){post_stun?0x04200002u:0x04200402u},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);
   memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);memset(e+0x16dc,0,20);
-  memcpy(e+0x760,&(float){.25f},4);memcpy(e+0x5a8,&(float){1},4);
-  e[0x17b9]=e[0x17ba]=e[0x17bc]=e[0x17bd]=2;e[0x17bb]=1;e[0x17bf]=e[0x17c1]=0;
+  memcpy(e+0x760,&(float){post_stun?2.5781107f:.25f},4);memcpy(e+0x5a8,&(float){1},4);
+  e[0x17b9]=e[0x17ba]=e[0x17bc]=e[0x17bd]=2;e[0x17bb]=1;e[0x17bf]=post_stun?2:0;e[0x17c1]=0;
   init->heat[0x10]=0;memset(init->heat+4,0,4);
   gh_actor_motion_call idle={0};CHECK(!gh_actor_motion_call_open_parameters_002a8578(&idle,m,&m->b,
    word(resource.bytes+0x98),word(resource.bytes+0x9c),0,10,2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&idle));
   uint32_t pc=0;int ended=0;
-  /* Step consumes the cursor before advancing it. Sample the fifth frame. */
-  memcpy(e+0x3a8,&(float){1},4);memcpy(e+0x430,&(float){4},4);
-  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-   !ended&&m->sequence_time==4&&!death_half(e+0x3ac));
+  /* Reproduce 258A30..258A8C after the real owning C1: sample then
+   * decrement15 at unit rate. All14 post-stun pairs include the observed
+   * sample2/timer12 and sample11/timer3, retaining old HP142/power12. */
+  memcpy(e+0x3a8,&(float){1},4);
+  if(post_stun){
+   /* Drive the post-stun sequence at the room's normal gameplay rate. */
+   const uint8_t saved_phase=m->b.work->phase569;enemy->entry.b.work->phase569=2;
+   memcpy(e+0x440,&(float){1},4);memcpy(e+0x444,&(float){1},4);
+   memcpy(e+0x600,&(float){15},4);
+   for(unsigned tick=0;tick<=sample;tick++){
+    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+    float remaining;memcpy(&remaining,e+0x600,4);remaining-=1;memcpy(e+0x600,&remaining,4);
+   }
+   enemy->entry.b.work->phase569=saved_phase;
+  }else{
+   memcpy(e+0x430,&(float){4},4);
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+  }
+  CHECK(m->sequence_time==(float)sample&&!death_half(e+0x3ac));
   const uint8_t *node,*center;gh_collision_pair_shape shape;
   CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
   float xyz[3],matrix[16]={0};memcpy(xyz,center,12);xyz[1]-=.75f;
@@ -295,12 +376,19 @@ static int check_east98_released_take(gh_enemy_actor *enemy,gh_game_title_player
   gh_game_mt expected;uint32_t a=0,b=0,c=0;unsigned seed;
   for(seed=0;seed<100;seed++){
    gh_game_mt_seed_0030f2b0(&expected,seed);
-   CHECK(!gh_game_mt_next_0030f348(&expected,&a)&&!gh_game_mt_next_0030f348(&expected,&b)&&!gh_game_mt_next_0030f348(&expected,&c));
-   if((a&3u)&&(b&15u)!=3)break;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&a));
+   if(post_stun){
+    /* Prior count2 becomes3: low2 zero selects the threshold3 and
+     * 20D30C consumes a retry even though this rear facing declines it. */
+    if(!(a&3u)){CHECK(!gh_game_mt_next_0030f348(&expected,&b));break;}
+   }else{
+    CHECK(!gh_game_mt_next_0030f348(&expected,&b)&&!gh_game_mt_next_0030f348(&expected,&c));
+    if((a&3u)&&(b&15u)!=3)break;
+   }
   }
   CHECK(seed<100);gh_game_mt_seed_0030f2b0(&init->random,seed);const gh_game_mt initial=init->random;
   const gh_actor_motion sampled=*m;memcpy(before,e,bytes);
-  for(unsigned bad=0;bad<8;bad++){
+  for(unsigned bad=0;bad<(post_stun?21u:8u);bad++){
    memcpy(e,before,bytes);*m=sampled;enemy->entry.resource=resource;enemy->entry.request=request;enemy->timers=saved_timers;
    if(bad==0)e[0x17c3]=2;
    if(bad==1)m->original_call.candidate_offset++;
@@ -310,20 +398,34 @@ static int check_east98_released_take(gh_enemy_actor *enemy,gh_game_title_player
    if(bad==5)enemy->entry.request.dependency_flags=0;
    if(bad==6)enemy->timers.room_weapon_drop_stage=1;
    if(bad==7)memcpy(e+0x6ec,&(uint32_t){1},4);
+   if(bad==8)memcpy(e+0x600,&(float){15},4); /* before the first decrement */
+   if(bad==9){float t=14.25f-(float)sample;memcpy(e+0x600,&t,4);}
+   if(bad==10)memset(e+0x600,0,4); /* expired phase9 */
+   if(bad==11)memcpy(e+0x17cc,&(float){1},4);
+   if(bad==12)memcpy(e+0x760,&(float){2.3561945f},4);
+   if(bad==13)memcpy(e+0x430,&(float){(float)sample+2},4);
+   if(bad==14)memcpy(e+0x16d0,&(uint32_t){0x04200082},4);
+   if(bad==15)memcpy(e+0x2f4,&(uint32_t){0x10d01},4);
+   if(bad==16)memcpy(e+0x5a8,&(float){.5f},4);
+   if(bad==17)memcpy(e+0x3a8,&(float){.5f},4);
+   if(bad==18){m->sequence_time=14;memcpy(e+0x41c,&(float){14},4);memcpy(e+0x430,&(float){15},4);memset(e+0x600,0,4);}
+   if(bad==19)e[0x436]=1; /* a completed/wrapped clip cannot be this exit */
+   if(bad==20)m->step_dt=.5f;
    uint8_t *denied=malloc(bytes);CHECK(denied);memcpy(denied,e,bytes);
    gh_enemy202_hit_call call={0};
-   const gh_actor_motion_status rejected=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
+   const gh_actor_motion_status rejected=gh_enemy202_hit_0020a178(&call,enemy,&player->view,post_stun?3:2,&pc);
    if(!rejected||memcmp(denied,e,bytes))fprintf(stderr,"east98 Take rejected case%u phase%u pc%X\n",bad,call.phase,pc);
    CHECK(rejected&&!memcmp(denied,e,bytes)&&!memcmp(&initial,&init->random,sizeof(initial))&&!word(init->heat+4));free(denied);
   }
   memcpy(e,before,bytes);*m=sampled;enemy->entry.resource=resource;enemy->entry.request=request;enemy->timers=saved_timers;
-  gh_enemy202_hit_call call={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
-  if(status)fprintf(stderr,"east98 Take mirror%u oldpower%u pc%X phase%u\n",mirror,previous_power,pc,call.phase);
-  CHECK(!status&&call.phase==5&&call.reacted&&death_half(e+0x54a)==286&&word(e+0x17ac)==298&&
-   word(e+0x17b4)==12&&word(e+0x2f4)==0x101&&word(e+0x16e8)==20&&e[0x17bf]==1&&
-   word(init->heat+4)==0x40000000u&&!memcmp(&expected,&init->random,sizeof(expected)));
+  gh_enemy202_hit_call call={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,post_stun?3:2,&pc);
+  if(status)fprintf(stderr,"east98 Take mirror%u sample%u oldpower%u pc%X phase%u\n",mirror,sample,previous_power,pc,call.phase);
+  CHECK(!status&&call.phase==5&&call.reacted&&death_half(e+0x54a)==hp-12&&word(e+0x17ac)==hp&&
+   word(e+0x17b4)==12&&word(e+0x2f4)==0x101&&word(e+0x16e8)==20&&e[0x17bf]==(post_stun?3:1)&&
+   word(init->heat+4)==0x40000000u&&!memcmp(&expected,&init->random,sizeof(expected))&&
+   (!post_stun||(!memcmp(e+0x600,&(float){14.0f-(float)sample},4)&&!memcmp(m,&sampled,sizeof(*m)))));
   memcpy(before,e,bytes);
-  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&!memcmp(before,e,bytes)&&
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,post_stun?3:2,&pc)&&!memcmp(before,e,bytes)&&
    word(init->heat+4)==0x40000000u&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  memcpy(e,base,bytes);memcpy(p,old_player,sizeof(old_player));enemy->motion.motion=old_motion;
@@ -331,6 +433,6 @@ static int check_east98_released_take(gh_enemy_actor *enemy,gh_game_title_player
  memcpy(body->bytes,old_body,sizeof(old_body));memcpy(init->heat,heat,sizeof(heat));init->random=saved_rng;
  memcpy(enemy->entry.b.save.bytes+0x1c,&old_rank,2);
  for(unsigned i=0;i<5;i++)memcpy(give[i].bytes,old_give[i],0x50);
- free(base);free(before);puts("PASS R102 real released stamp4 home8 idle98 sample4 Give12: old12/24, both mirrors, HP298->286, refreshed ledger and exact3MT, complete retry and8 immutable refusals");
+ free(base);free(before);if(post_stun)puts("PASS R102 released post-stun90F01 own98: samples0..13/timers14..1, both mirrors, old142->130->118 ledger, rank3 exact2MT, complete retry and21 immutable refusals");else puts("PASS R102 real released stamp4 home8 idle98 sample4 Give12: old12/24, both mirrors, HP298->286, refreshed ledger and exact3MT, complete retry and8 immutable refusals");
  return 0;
 }

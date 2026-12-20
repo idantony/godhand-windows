@@ -429,6 +429,12 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
          ((lethal&&before&&half(p+0x3ac)==0x8c0&&number(word(p+0x17cc))<=0&&
            bound_recovery_row(s,0x138)&&completed_registered_motion_call(s,0,10,2u*mirror)&&
            completed_interval_sample(s->runtime.motion,p,8))||
+          /* 20BB80 also interrupts the 50C grab before the active window.
+           * 2090C4 clears the pressure timer before this first Move. */
+          (lethal&&before&&number(word(p+0x17cc))<=0&&bound_recovery_row(s,0x50c)&&
+           s->runtime.motion->motion.frames==61&&s->runtime.motion->sequence_time>=0&&
+           s->runtime.motion->sequence_time<20&&half(p+0x3ac)==(s->runtime.motion->sequence_time<10?0:0x800)&&
+           completed_registered_motion_call(s,0,10,2u*mirror)&&completed_interval_sample(s->runtime.motion,p,4))||
           (bound_recovery_row(s,0x358)&&completed_registered_motion_call(s,0,10,2u*mirror)&&
            half(p+0x3ac)==0x208&&completed_interval_sample(s->runtime.motion,p,2))||
           (number(word(p+0x17cc))>0&&bound_recovery_row(s,0x5f0)&&

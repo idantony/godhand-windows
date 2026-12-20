@@ -1854,11 +1854,13 @@ static int armed_em27_guard_kick(const gh_enemy_actor *enemy,const gh_hitarea_ob
 }
 
 static int r105_guard_kick(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
- const gh_title_player_view *player,int resumed)
+ const gh_title_player_view *player,unsigned resume_rank)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const unsigned action=word(p+0x2f4);
- return (resumed?(action==0x01006900u&&number(p+0x173c)>0):
+ /* A rank-three 20B140 draw may zero 173C before the 7C cue. */
+ return (resume_rank?(action==0x01006900u&&(number(p+0x173c)>0||
+    (resume_rank==3&&!word(p+0x173c)&&gh_enemy_em27_unarmed_exchange(enemy)))):
     ((action&~0x01000000u)==0x16900u))&&
     !enemy->entry.b.init->heat[0x10]&&registered_player_ledger(enemy,body,player)&&
     gh_enemy_em27_triangle_take(enemy,p)&&r105_counter_clip(enemy,p);
@@ -2753,6 +2755,8 @@ static int r102_em27_unarmed_sample(const gh_enemy_actor *enemy,const uint8_t *p
  if(behavior==0x04200002u&&status==0x08000400u){
     if((!incoming||action==0x11500u)&&(flags==0xc0||flags==0x8c0))
        return arena_motion_sample_pair(m,p,0x6b8,0x6c0,10,m->flags,6,flags);
+    if(!fresh&&(!incoming||action==0x11500u)&&flags==0x840&&m->motion.frames==43)
+       return arena_motion_sample_flags(m,p,0x144,10,m->flags,5,flags);
     if(fresh&&(!incoming||action==0x11600u)&&flags==0x8c0)
        return arena_motion_sample_pair(m,p,0x138,0x13c,10,m->flags,8,flags);
  }
@@ -2770,6 +2774,24 @@ int gh_enemy_em27_pre_pickup_reply(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  if(!enemy||!p||!enemy->entry.b.init||enemy->entry.object.view.size<=0x17d0)return 0;
  return fresh_r102_em27_owner(enemy,p)&&r102_em27_unarmed_sample(enemy,p,CARD_COUNTER);
+}
+
+/* 258834 binds98 at phase8, seeds15, then samples/decrements at
+ * 258A50/258A7C. The observed unit-rate phase9 pairs are (0,14)..(13,1).
+ * The rear side declines D398/CD00 and D140's facing branch; keep frontal
+ * post-stun counters outside this completed Take certificate. */
+static int released_post_stun_idle(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const float sample=m->sequence_time,remaining=number(p+0x600),face=number(p+0x760);
+ return gh_enemy_em27_unarmed_exchange(enemy)&&!enemy->entry.b.init->heat[0x10]&&
+    word(p+0x2f4)==0x90f01u&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+    p[0x17b8]==2&&!p[0x622]&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&isfinite(face)&&face>2.3561945f&&
+    word(p+0x5a8)==0x3f800000u&&word(p+0x3a8)==0x3f800000u&&
+    sample>=0&&sample<14&&(float)(unsigned)sample==sample&&remaining==14.0f-sample&&
+    number(p+0x430)==sample+1.0f&&m->sequence_window==1.0f&&m->step_dt==1.0f&&!p[0x436]&&m->motion.frames==101&&
+    owned_reaction_invocation(enemy)&&arena_motion_sample_flags(m,p,0x98,10,m->flags,0,0);
 }
 
 /* 20D348 commits the 69 counter before the 7C callback. The refund
@@ -7901,10 +7923,10 @@ static int room363_guard_cue(const gh_actor_model *model,unsigned rank)
     const gh_actor_motion *m=model->motion_owner;
     const uint8_t *p=model->root.bytes;
     if(!gh_registered_em27_room363(model,NULL)&&
-       !(rank==2&&model->work&&model->work->room==0x102&&
+       !(model->work&&model->work->room==0x102&&
          gh_registered_exchanged_pickup_owner(model->enemy_entry,m)&&
          p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&word(p+0x16d4)==0x08000000u&&
-         word(p+0x16d0)==0x04202402u&&number(p+0x173c)>0))return 0;
+         word(p+0x16d0)==0x04202402u&&(number(p+0x173c)>0||(rank==3&&!word(p+0x173c)))))return 0;
     return (word(p+0x2f4)&~0x01010000u)==0x6900u&&word(p+0x17b4)==12&&
         word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
         p[0x17c3]<=1&&registered_reaction_invocation(model->enemy_entry,m,2)&&
@@ -8229,10 +8251,11 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
             half(p+0x54a)==(resumed?saved:saved>power?saved-power:0);
     }
     if(word(p+0x564)==0x227)
-        return (((rank==2||rank==3)&&armed_em27_guard_kick(enemy,body,player,resumed?rank:0))||
+        return (((rank==2||rank==3)&&(armed_em27_guard_kick(enemy,body,player,resumed?rank:0)||
+            (gh_enemy_em27_unarmed_exchange(enemy)&&r105_guard_kick(enemy,body,player,resumed?rank:0))))||
             (em27_uses_guard_clip(&entry->initialize.model.model,rank)?
             em27_guard_strike(enemy,player,resumed):
-            (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed)))&&
+            (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed?rank:0)))&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
     if(entry->request.dependency_kind==0x202)
@@ -10003,7 +10026,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (call->phase>=3||registered_card_triangle_sample(enemy,p,CARD_INCOMING));
     /* 255CE0 can finish with the restored HP still in 17AC.
      * A new Give12 may land during the next 21FF40 wind-up. */
-    const int released_finish=triangle&&dependency==0x227&&rank==3&&!body->state->heat[0x10]&&
+    const int released_grab_finish=triangle&&dependency==0x227&&rank==3&&word(p+0x2f4)==0x14b00&&
+        word(p+0x16d4)==0x08000400u&&(word(p+0x16d0)&0x800u)&&word(p+0x17b4)==12&&
+        word(p+0x17ac)<=half(p+0x548)&&
+        (call->phase<3?(half(p+0x54a)&&half(p+0x54a)<=12&&word(p+0x17ac)==half(p+0x54a)+12u):
+          (!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=12))&&
+        gh_enemy_entry_has_exchange_item(&enemy->entry)&&gh_enemy_em27_triangle_take(enemy,p)&&
+        released_windup_sample(enemy,p,0x14b00u);
+    const int released_finish=released_grab_finish||(triangle&&dependency==0x227&&rank==3&&!body->state->heat[0x10]&&
         word(p+0x2f4)==0x11600&&half(p+0x3ac)==0x8c0&&word(p+0x16d4)==0x08000400u&&
         word(p+0x17ac)&&word(p+0x17ac)<=12&&word(p+0x17b4)==12&&
         half(p+0x54a)==(call->phase<3?word(p+0x17ac):0)&&
@@ -10011,12 +10041,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         p[0x17b8]==2&&!p[0x622]&&p[0x17c3]<=1&&enemy->motion.motion.flags==2u*p[0x17c3]&&
         gh_enemy_em27_unarmed_exchange(enemy)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
         gh_enemy_em27_triangle_take(enemy,p)&&owned_reaction_invocation(enemy)&&
-        md0_attack_sample(&enemy->motion.motion,p,0x11600,0,0x8c0);
+        md0_attack_sample(&enemy->motion.motion,p,0x11600,0,0x8c0));
+    const int released_critical=triangle&&dependency==0x227&&rank==3&&
+        (half(p+0x3ac)==0x9c0||half(p+0x3ac)==0x940)&&gh_enemy_em27_unarmed_exchange(enemy)&&
+        gh_enemy_em27_triangle_take(enemy,p)&&registered_card_triangle_sample(enemy,p,CARD_INCOMING);
     const int street_unarmed_take=triangle&&dependency==0x227&&(rank==2||rank==3)&&
         gh_enemy_em27_triangle_take(enemy,p)&&(r102_em27_unarmed_sample(enemy,p,CARD_INCOMING)||
          (rank==3&&word(p+0x16d4)==0x08000400u&&
           (word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x11600u)&&released_windup_sample(enemy,p,word(p+0x2f4))));
-    const int card_triangle=street_unarmed_take||released_finish||released_fall_kick||(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
+    const int post_stun_idle=triangle&&dependency==0x227&&rank==3&&
+        gh_enemy_em27_triangle_take(enemy,p)&&released_post_stun_idle(enemy,p);
+    const int card_triangle=released_critical||post_stun_idle||street_unarmed_take||released_finish||released_fall_kick||(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
         (rank==2||(rank==3&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x71600||
          word(p+0x2f4)==0x10500||word(p+0x2f4)==0x14700||word(p+0x2f4)==0x51600||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01||
          word(p+0x2f4)==0x10101)))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
@@ -10033,7 +10068,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* The next Give12 can land on the just-issued 39C even after
      * the original weapon was released. Selector two skips CAC8. */
     const int equipped_kick_guard=(rank==2||rank==3)&&triangle&&dependency==0x227&&
-        (armed_em27_guard_kick(enemy,body,player,0)||(rank==2&&gh_enemy_em27_unarmed_exchange(enemy)&&
+        (armed_em27_guard_kick(enemy,body,player,0)||(gh_enemy_em27_unarmed_exchange(enemy)&&
          r105_guard_kick(enemy,body,player,0)));
     const int em27_guard=equipped_kick_guard||(dependency==0x227&&(em27_uses_guard_clip(&enemy->entry.initialize.model.model,rank)?
         ((triangle||(rank==3&&effect==7))&&em27_guard_strike(enemy,player,0)):
@@ -10229,7 +10264,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * or recoil still owns the Take across both sound requests. */
     const int falling_pressure=r105_second_rank&&!body->state->heat[0x10]&&
         half(p+0x3ac)==4&&r105_stunned_fall(enemy,p)&&registered_card_fall_interval(enemy,p);
-    const int card_pressure=card_triangle&&(released_fall_kick||falling_pressure||attached_exchange_kick(enemy,p)||((rank==3||rank==5)&&
+    const int card_pressure=card_triangle&&(released_critical||post_stun_idle||street_unarmed_take||released_fall_kick||falling_pressure||
+        attached_exchange_kick(enemy,p)||((rank==3||rank==5)&&
         street_exchange_owner(&enemy->entry.initialize.model.model)));
     const unsigned card_loss=(half(p+0x3ac)&0x100u?24u:12u)*(body->state->heat[0x10]?2u:1u);
     const int idle_move=!half(p+0x2f4)&&p[0x2f6]==1&&!half(p+0x3ac);
@@ -10545,7 +10581,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int twin_front_finish=twin_front_pressure&&call->effect==0x12&&gh_twin_lethal_fall_damage(p);
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
            (exchange_rise&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
-           (card_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+card_loss))||
+           (card_pressure&&!(released_fall_kick&&!half(p+0x54a)&&word(p+0x17ac)<=card_loss&&
+              word(p+0x17ac)<=half(p+0x548))&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+card_loss))||
            ((md2_ground_pressure||side_wide_pressure)&&(word(p+0x17ac)>half(p+0x548)||
              half(p+0x54a)!=(word(p+0x17ac)>12?word(p+0x17ac)-12u:0u)))||
            ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&!twin_front_finish&&(!half(p+0x54a)||
