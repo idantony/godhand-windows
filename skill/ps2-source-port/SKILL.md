@@ -1307,6 +1307,15 @@ and one that attacks again during landing. Compare saved HP, the second
 hit, counter draws and retirement on each route. Qualify the completed
 motion sample before checking the next cursor.
 
+When several source checks miss the same placements, compare lists with
+one complete live roster before fixing any individual branch. In God Hand
+use `python -B tools/audit-wave-stamps.py LOG --room 0x101 --dependency
+0x20f --tick 66785` on the 4628 trace. The tool reports partial lists,
+including exclusion chains, for manual review. Confirm the original table,
+owner, dependency and outer conditions before sharing a predicate. Loot
+and triggers can deliberately distinguish roles within the same wave.
+Verify both the earlier and corrected revisions against the same frame.
+
 Before comparing runs, check that the diagnostic trace spans the entire
 comparison interval. Keep its extra updates outside the continuous run's
 evidence, even if they differ by only one or two frames.
