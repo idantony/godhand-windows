@@ -27,6 +27,8 @@ typedef struct {
 } gh_event_spring_profile;
 /* Original Event pendulum and attached actor profiles for the shared 1038E0 initializer. */
 gh_player_springs_status gh_event_spring_profile_from_elf(gh_event_spring_profile *, uint16_t, const void *, size_t);
+/* Original2DF424 additionally branches on the actor raw kind. */
+gh_player_springs_status gh_actor_spring_profile_from_elf(gh_event_spring_profile *,uint16_t,uint16_t,const void *,size_t);
 gh_player_springs_status gh_event_spring_records_001038e0(const gh_event_spring_profile *, gh_actor_model *,
     uint8_t *records, size_t bytes, gh_static_transform_policy, uint32_t *frontier);
 #ifdef __cplusplus

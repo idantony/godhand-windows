@@ -41,6 +41,16 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
   memcpy(p+0x1660,e->object.view.alias_f0,12);put(p,0x1670,word(p,0x104));p[0x617]=0;put(p,0x1730,0);p[0x17c2]=0;put(p,0x1750,0);put(p,0x1754,0);put(p,0x1758,0);
   put(p,0x16c8,0x41f00000);put(p,0x172c,0x43e10000);put(p,0x174c,0x43960000);s->stage=1;
  }
+ if(s->stage==1&&gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){
+  /* Original42FB70 ->207FA0 pins three genuine embedded DAT resources. */
+  static const uint16_t kinds[]={0x253,0x103,0x369},directories[]={0x24dc,0x24e0,0x24e4};
+  for(unsigned i=0;i<3;i++){
+   gh_bundle_entry member;int added=0;
+   if(gh_enemy_resource_directory_entry(&e->resource,directories[i],"DAT",&member))return GH_ACTOR_MOTION_BOUNDS;
+   if(gh_game_objects_add_pinned_001fece0(e->b.global_objects,kinds[i],member.bytes,member.size,&added)||
+      (added&&gh_game_objects_set_file_extent(e->b.global_objects,kinds[i],member.bytes,member.size))){s->frontier=0x1fece0;return GH_ACTOR_MOTION_UNSUPPORTED;}
+  }
+ }
  if(s->stage==1){if(gh_game_mt_next_0030f348(&e->b.init->random,&s->final_random)){s->frontier=0x31cfe0;return GH_ACTOR_MOTION_ARGUMENT;}
   put(p,0x770,0);put(p,0x1718,0);p[0x17c0]=0;put(p,0x1764,0);put(p,0x1768,0);put(p,0x16e0,0);p[0x17bf]=(uint8_t)(s->final_random%3u);s->stage=2;s->complete=1;
  }

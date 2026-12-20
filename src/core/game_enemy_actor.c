@@ -60,6 +60,11 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
  if(s->stage==8){if(!s->b.node_names)return stop(s,0x14b730,GH_ACTOR_MOTION_UNSUPPORTED);gh_player_nodes_status status=gh_enemy_node_cache_initialize_002055b8(&s->nodes,&s->solids,s->b.node_names);if(status!=GH_PLAYER_NODES_UNSUPPORTED||s->nodes.frontier!=0x205ae4||s->nodes.stage!=2)return stop(s,s->nodes.frontier,GH_ACTOR_MOTION_UNSUPPORTED);s->stage=9;}
  if(s->stage==9){gh_actor_motion_status status=gh_enemy_timers_with_weapon_00205ae4(&s->timers,&s->nodes,s->b.numeric_policy,s->b.actors,s->b.weapon_scroll,&s->b.shapes);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->timers.frontier!=0x2064fc||s->timers.stage!=2)return stop(s,s->timers.frontier,status);s->stage=10;}
  if(s->stage==10){gh_actor_motion_status status=gh_enemy_behavior_initialize_002064fc(&s->behavior,&s->timers);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->behavior.frontier!=0x1fe218||s->behavior.stage!=2)return stop(s,s->behavior.frontier,status);
+  if(gh_enemy252_is_r302_entry(&s->request,s->b.entry.work->room)){
+   if(gh_game_cockpit_register_boss_00206fc0(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
+    return stop(s,0x206fc0,GH_ACTOR_MOTION_UNSUPPORTED);
+   s->entry.object.view.bytes[0x615]=1;
+  }
   if(gh_enemy203_is_r104_entry(&s->request,s->b.entry.work->room)){
    if(gh_game_cockpit_register_r104_boss(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
     return stop(s,0x206fc0,GH_ACTOR_MOTION_UNSUPPORTED);

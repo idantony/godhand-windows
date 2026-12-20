@@ -19,14 +19,15 @@ static gh_actor_model_status initialize_springs(gh_enemy_entry_tail *s)
    for(unsigned j=0;j<sizeof(vectors)/sizeof(vectors[0]);++j)put(record,vectors[j]+12,0x3f800000);
   }
  }
- if(!s->spring_profile.loaded&&gh_event_spring_profile_from_elf(&s->spring_profile,
-    (uint16_t)entry->request.dependency_kind,entry->b.boot_elf,entry->b.boot_elf_bytes)){
+ if(!s->spring_profile.loaded&&gh_actor_spring_profile_from_elf(&s->spring_profile,
+    (uint16_t)entry->request.dependency_kind,(uint16_t)entry->request.object_kind,entry->b.boot_elf,entry->b.boot_elf_bytes)){
   s->frontier=0x2deaec;return GH_ACTOR_MODEL_UNSUPPORTED;
  }
  uint8_t *config=entry->object.view.bytes+0x17e0;
  memset(config,0,0x74); /* Original pointers are owned by the typed profile. */
  put(config,0,s->spring_profile.count);
- put(config,0x38,entry->request.dependency_kind==0x250?2:4);put(config,0x3c,0x3c75c28f);put(config,0x40,0x3f4ccccd);
+ const int em52=entry->request.dependency_kind==0x252;
+ put(config,0x38,em52?6:entry->request.dependency_kind==0x250?2:4);put(config,0x3c,em52?0x3ba3d70a:0x3c75c28f);put(config,0x40,em52?0x3f000000:0x3f4ccccd);
  put(config,0x44,1);put(config,0x4c,0x3dcccccd);put(config,0x50,0x3f000000);
  put(config,0x5c,0x100);put(config,0x70,0x3f860a92);
  if(gh_event_spring_records_001038e0(&s->spring_profile,model,s->spring_records.pointer,
@@ -49,6 +50,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  if(s->stage&&s->entry!=e)return GH_ACTOR_MODEL_BUSY;
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r104=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
+ const int r302=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
  const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
  if(!devil&&!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))){s->frontier=0x2022d0;return GH_ACTOR_MODEL_UNSUPPORTED;}
  if(!s->stage){s->entry=e;s->stage=1;}
@@ -103,11 +105,12 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
    if(runtime_dependency==0x24a)scale=0x3f99999a; /* 202AB0 */
    else if(runtime_dependency==0x249||runtime_dependency==0x24e)scale=0x3f933333; /* 202AC4 */
   }
+  if(r302)scale=0x3f8ccccd; /* Original202B5C. */
   put(p,0x110,scale);put(p,0x118,scale);put(p,0x114,scale);s->stage=3;
  }
  /* Actual271410 dependency20A is another switchdefault with noallocations.
   * Next actualinstruction begins HPlookup; wholevirtualInit remainspending. */
- if((r104||(r103&&e->request.entry_number<2))&&!s->springs_ready){
+ if((r104||r302||(r103&&e->request.entry_number<2))&&!s->springs_ready){
   const gh_actor_model_status status=initialize_springs(s);
   if(status){e->frontier=s->frontier;return status;}
  }

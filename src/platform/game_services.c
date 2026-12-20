@@ -10236,6 +10236,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
  if(!call->active||call->complete) {
   uint16_t kind;
   const gh_om_object *registered_item=NULL;
+  const gh_om_object *placed_item=gh_om_registered_model_owner(model,NULL);
   memcpy(&kind,model->root.bytes+0x2fe,sizeof(kind));
   gh_effect_status opened;
   if(s->b.work->room&&s->b.work->room==gh_om_door_break_room(&model->root)){
@@ -10257,7 +10258,9 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
    opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
-  else if(kind==0x363||(s->b.work->room==0x101&&kind==0x3c3)||
+  else if((placed_item&&model->work==s->b.work&&
+      gh_om_placed_item_class(placed_item,s->b.work->room))||
+      kind==0x363||(s->b.work->room==0x101&&kind==0x3c3)||
       ((gh_om_roulette_orbs(kind)||kind==0x3c1||kind==0x3c3)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
        gh_om_factory_runtime_item_owner(&s->om_factory,&model->root,kind,&registered_item)&&
        &registered_item->initialization->model==model)||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||

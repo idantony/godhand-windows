@@ -29,6 +29,7 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
   for(unsigned i=0;i<sizeof(zero)/sizeof(zero[0]);i++)put(p,zero[i],0);s->stage=2;
  }
  const int r303=gh_enemy278_is_r303_entry(r,work->room);
+ const int r302=gh_enemy252_is_r302_entry(r,work->room);
  const int em1a=r200&&(r->dependency_kind==0x21a||r->dependency_kind==0x21e||r->dependency_kind==0x249);
  const int em0c=r200&&r->dependency_kind==0x20c;
  if(s->stage==2&&(r104||(r103&&r->entry_number<2)||em1a||em0c)&&!s->effect_bank.bytes){
@@ -59,19 +60,19 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
   }
   s->effect_bank=bank;
  }
- if(s->stage==2&&r200&&(r->object_kind==0x206||r303)){
+ if(s->stage==2&&r200&&(r->object_kind==0x206||r303||r302)){
   /* 20268C registers63;21C adds72;202750 registers D0 then9E for278. */
   if(!s->effects){s->frontier=0x305758;return GH_ACTOR_MODEL_UNSUPPORTED;}
-  for(unsigned i=0;i<(r303||r->dependency_kind==0x21c?2u:1u);++i){
+  for(unsigned i=0;i<(r303||r302||r->dependency_kind==0x21c?2u:1u);++i){
    gh_effect_view *view=i?&s->second_effect_bank:&s->effect_bank;
    if(view->bytes)continue;
    gh_bundle_entry member;
-   if(resource->kind!=r->object_kind||gh_enemy_resource_directory_entry(resource,r303?(i?0x3bf8:0x1fac):(i?0x10a4:0x1db0),"EFF",&member)){
-    s->frontier=r303?(i?0x20277c:0x202760):i?0x2026d4:r->dependency_kind==0x21c?0x2026b4:0x2026a0;
+   if(resource->kind!=r->object_kind||gh_enemy_resource_directory_entry(resource,r302?(i?0x24e8:0x10a4):r303?(i?0x3bf8:0x1fac):(i?0x10a4:0x1db0),"EFF",&member)){
+    s->frontier=r302?(i?0x20255c:0x20253c):r303?(i?0x20277c:0x202760):i?0x2026d4:r->dependency_kind==0x21c?0x2026b4:0x2026a0;
     return GH_ACTOR_MODEL_BOUNDS;
    }
    const gh_effect_view bank={member.bytes,member.size};
-   const gh_effect_status error=r303?gh_game_effects_register_278_00305758(s->effects,i,bank):i?gh_game_effects_register_21a_00305758(s->effects,bank):
+   const gh_effect_status error=r302?gh_game_effects_register_252_00305758(s->effects,i,bank):r303?gh_game_effects_register_278_00305758(s->effects,i,bank):i?gh_game_effects_register_21a_00305758(s->effects,bank):
       gh_game_effects_register_em06_00305758(s->effects,bank);
    if(error){s->frontier=s->effects->frontier?s->effects->frontier:0x305758;
     return error==GH_EFFECT_UNSUPPORTED?GH_ACTOR_MODEL_UNSUPPORTED:GH_ACTOR_MODEL_BOUNDS;}
@@ -88,7 +89,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
  if(!s->effect_bank.bytes&&!s->second_effect_bank.bytes)return GH_ACTOR_MODEL_OK;
  int borrowed;
  if(s->effect_bank.bytes&&(gh_effect_create_source_has_live_refs(s->effects,s->effect_bank.bytes,s->effect_bank.size,&borrowed)||
-    borrowed||(s->request.object_kind==0x278?
+    borrowed||(s->request.object_kind==0x252?gh_game_effects_release_252_00305778(s->effects,0,s->effect_bank):s->request.object_kind==0x278?
        gh_game_effects_release_278_00305778(s->effects,0,s->effect_bank):s->request.object_kind==0x206?
        gh_game_effects_release_em06_00305778(s->effects,s->effect_bank):
        s->request.dependency_kind==0x20c?
@@ -102,7 +103,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
  s->effect_bank=(gh_effect_view){0};
  if(s->second_effect_bank.bytes){
   if(gh_effect_create_source_has_live_refs(s->effects,s->second_effect_bank.bytes,s->second_effect_bank.size,&borrowed)||
-     borrowed||(s->request.object_kind==0x278?gh_game_effects_release_278_00305778(s->effects,1,s->second_effect_bank):
+     borrowed||(s->request.object_kind==0x252?gh_game_effects_release_252_00305778(s->effects,1,s->second_effect_bank):s->request.object_kind==0x278?gh_game_effects_release_278_00305778(s->effects,1,s->second_effect_bank):
       gh_game_effects_release_21a_00305778(s->effects,s->second_effect_bank))){
    s->frontier=0x305778;return GH_ACTOR_MODEL_BUSY;
   }

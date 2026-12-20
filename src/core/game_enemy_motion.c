@@ -30,6 +30,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x21a:case 0x21c:case 0x21e:case 0x22f:case 0x249:case 0x24e:first=0x10a8;break;
    case 0x205:case 0x206:case 0x208:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
+   case 0x252:first=0x24ec;break; /* Original203764. */
    case 0x278:first=0x1fb0;break; /* 42D4C0 ->20378C */
    }
    /* 20394C indexes the runtime dependency, then 203A20 sets detail 1.
@@ -42,6 +43,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     if(e->request.appearance==1){first=0xbd8;detail=2;} /* 203A9C */
     if(e->request.appearance==5){first=word(p,0x564)==0x205?0x1560:0x1438;detail=3;} /* 203B8C/203BE0 */
    }
+   if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){first=0x1418;detail=1;} /* 203978 ->203A20. */
    if(e->request.appearance==12){
     /* 203E6C: retain the dependency motion and authored airborne offset. */
     put(p,0x6d0,e->request.dependency_kind==0x208?0x4009db23:0xc01e147b);

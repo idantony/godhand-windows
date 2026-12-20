@@ -16,6 +16,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
  if(gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2)
   boss_slot=e->b.init->enemy_r103_boss+e->request.entry_number;
  const int r303_boss=gh_enemy278_is_r303_entry(&e->request,e->b.work->room);
+ const int r302_boss=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
  const int em06_boss=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&
     e->request.object_kind==0x206;
  if(em06_boss)boss_slot=e->b.init->enemy_r203_boss+
@@ -51,7 +52,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
   s->frontier=e->frontier=0x306528;
   return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- if(s->stage==3&&(boss_slot||r303_boss)){
+ if(s->stage==3&&(boss_slot||r303_boss||r302_boss)){
   /* 20542C sets the middle boss's own collision priority and suppresses the random check. */
   if(em06_boss&&e->request.dependency_kind==0x21c&&((const uint8_t *)e->b.work)[0x5b1]==8)
    p[0x1868]=(word(p,0x1644)&0x20000)?0:1; /* 205418 bypasses20542C. */

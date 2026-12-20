@@ -168,7 +168,7 @@ static int r101_item(const gh_om_object *o)
      o->initialization->bindings->work&&gh_om_currency_item(o,o->initialization->bindings->work->room))||
      gh_om_runtime_field_item(o->runtime_kind)||
      (o->runtime_kind==0x3da&&o->view.bytes&&o->view.size>=0x690&&(word(o->view.bytes+0x560)==0x905||word(o->view.bytes+0x560)==0xa5d));
- return (o->source.type>=0x3d3&&o->source.type<=0x3d5)||(o->source.type==0x3da&&o->initialization&&o->initialization->bindings&&o->initialization->bindings->work&&
+ return (o->source.type>=0x3d3&&o->source.type<=0x3d5)||(o->initialization&&o->initialization->bindings&&o->initialization->bindings->work&&
   gh_om_placed_item_class(o,o->initialization->bindings->work->room));
 }
 static int fragment_cylinders(const gh_om_object *o)
@@ -409,7 +409,13 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
  if(o->source.type==0x40c){const gh_om041c_state*flag=(const gh_om041c_state*)o->initialization;
   if(o->runtime_created||o->stage!=7||o->view.size!=GH_OM40C_BYTES||!flag->initialized||o->view.original_vtable214!=0x420ca0||word(o->view.bytes+0x214)!=0x420ca0||half(o->view.bytes+0x2fe)!=0x40c||flag->common.model.native_identity!=&flag->common.model||flag->common.model.root.bytes!=o->view.bytes||!flag->common.model.ready||!o->resource_manager||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);}
  if((o->source.type==0x35e||o->source.type==0x35f)&&gh_om35ef_registered_owner(&o->initialization->model,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
- if(o->source.type==0x3da&&(!gh_om_placed_item_class(o,w->room)||o->initialization->stage!=4||word(o->view.bytes+0x560)!=0x3d0||word(o->view.bytes+0x670)||!(word(o->view.bytes+0x5b0)&0x20u)||word(o->view.bytes+0x214)!=0x429b88||!o->resource_manager||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent)||gh_om_registered_model_owner(&o->initialization->model,NULL)!=o))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
+ if((o->source.type==0x3da||o->source.type==0x3d0||o->source.type==0x3e1||o->source.type==0x3e2)&&
+    (!gh_om_placed_item_class(o,w->room)||o->initialization->stage!=4||
+     word(o->view.bytes+0x560)!=(word(o->source.bytes+0x20)?word(o->source.bytes+0x20)+0x300u:0xffffu)||
+     word(o->view.bytes+0x670)!=(o->source.type==0x3da?0u:0x31u)||!(word(o->view.bytes+0x5b0)&0x20u)||
+     word(o->view.bytes+0x214)!=0x429b88||!o->resource_manager||
+     gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent)||
+     gh_om_registered_model_owner(&o->initialization->model,NULL)!=o))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(o->runtime_created&&o->runtime_kind==0x371&&gh_om371_registered_owner(&o->initialization->model,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(s->bound)return s->factory==f&&s->object==o&&s->handle==q->handle&&s->entry==q->original_entry?GH_OBJSTEP_OK:fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  const gh_om_fragment_profile *fragment=profile;

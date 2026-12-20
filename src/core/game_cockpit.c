@@ -533,17 +533,22 @@ gh_id_error gh_game_cockpit_load_boss_0013c818(gh_game_cockpit *s,
 }
 
 /* 206FC0 supplies the native counterpart of Cockpit+1E5C. */
+gh_id_error gh_game_cockpit_register_boss_00206fc0(gh_game_cockpit *s,
+ const gh_boot_work *work,const gh_title_player_view *actor)
+{
+ if(!s||!work||!actor||!actor->bytes||actor->size<0x1652||actor->original_vtable214!=0x4479c8)return GH_ID_ARGUMENT;
+ uint16_t kind;memcpy(&kind,actor->bytes+0x2fe,sizeof(kind));
+ const uint32_t dependency=u32(actor->bytes+0x564);
+ if(!((work->room==0x104&&kind==0x203&&dependency==0x250)||
+      (work->room==0x302&&kind==0x252&&dependency==0x252)))return GH_ID_ARGUMENT;
+ if(s->single_boss_actor&&s->single_boss_actor!=actor)return GH_ID_BUSY;
+ s->single_boss_actor=actor;return GH_ID_OK;
+}
 gh_id_error gh_game_cockpit_register_r104_boss(gh_game_cockpit *s,
  const gh_boot_work *work,const gh_title_player_view *actor)
 {
- if(!s||!work||work->room!=0x104||!actor||!actor->bytes||actor->size<0x1652||
-    actor->original_vtable214!=0x4479c8||u32(actor->bytes+0x564)!=0x250)return GH_ID_ARGUMENT;
- uint16_t kind;
- memcpy(&kind,actor->bytes+0x2fe,sizeof(kind));
- if(kind!=0x203)return GH_ID_ARGUMENT;
- if(s->single_boss_actor&&s->single_boss_actor!=actor)return GH_ID_BUSY;
- s->single_boss_actor=actor;
- return GH_ID_OK;
+ if(!work||work->room!=0x104)return GH_ID_ARGUMENT;
+ return gh_game_cockpit_register_boss_00206fc0(s,work,actor);
 }
 
 void gh_game_cockpit_forget_r104_boss(gh_game_cockpit *s,const gh_title_player_view *actor)

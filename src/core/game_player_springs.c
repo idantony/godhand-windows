@@ -60,15 +60,16 @@ gh_player_springs_status gh_game_player_springs_initialize_00100870(gh_game_play
  uint8_t records[44*0xa0];memcpy(records,c->object.view.bytes+0x4d0,sizeof(records));fenv_t env;if(feholdexcept(&env))return fail(s,0x1038e0,GH_SPRINGS_NUMERIC);if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return fail(s,0x1038e0,GH_SPRINGS_NUMERIC);}unsigned neighbors=0;for(unsigned i=1;i<=4;i++)if(s->table_addresses[i])neighbors|=1u<<i;gh_player_springs_status e=setup(&c->model,s->indices,s->count,neighbors,0.1f,records,&s->frontier);if(fesetenv(&env))return fail(s,0x1038e0,GH_SPRINGS_NUMERIC);if(e)return e;memcpy(c->object.view.bytes+0x4d0,records,sizeof(records));s->initialized=1;s->frontier=0;return GH_SPRINGS_OK;
 }
 
-gh_player_springs_status gh_event_spring_profile_from_elf(gh_event_spring_profile *out,
-    uint16_t kind,const void *elf,size_t bytes){
+static gh_player_springs_status spring_profile_from_elf(gh_event_spring_profile *out,
+    uint16_t kind,uint16_t actor_kind,const void *elf,size_t bytes){
  if(!out||!elf||out->loaded)return GH_SPRINGS_ARGUMENT;
- static const struct {
+ typedef struct {
   uint16_t kind;
   unsigned count;
   float radius;
   uint32_t indices[4],coefficients[3],scratch;
- } profiles[]={
+ } spring_source;
+ static const spring_source profiles[]={
   {0x214,5,0.1f,{0x3c35e8,0,0x3c35f0,0x3c35f8},{0x3c3600,0x3c3618,0x3c3630},0x61aa00},
   {0x250,4,0.1f,{0x3c35a0,0,0x3c35a8,0x3c35b0},{0x3c35b8,0x3c35c8,0x3c35d8},0x61a9a0},
   {0x252,10,0.06f,{0x3c3a40,0,0x3c3a50,0x3c3a60},{0x3c3a70,0x3c3a98,0x3c3ac0},0x61b150},
@@ -81,28 +82,40 @@ gh_player_springs_status gh_event_spring_profile_from_elf(gh_event_spring_profil
  size_t p=0;
  while(p<sizeof(profiles)/sizeof(*profiles)&&profiles[p].kind!=kind)++p;
  if(p==sizeof(profiles)/sizeof(*profiles))return GH_SPRINGS_ARGUMENT;
+ /* 2DF424 selects the six-point branch for raw252/2A6; Event actors
+  * without those runtime kinds retain the existing ten-point branch. */
+ static const spring_source native_em52={0x252,6,0.06f,{0x3c39e0,0,0x3c39e8,0x3c39f0},
+  {0x3c39f8,0x3c3a10,0x3c3a28},0x61b030};
+ const spring_source *selected=kind==0x252&&(actor_kind==0x252||actor_kind==0x2a6)?&native_em52:profiles+p;
  gh_event_spring_profile profile={0};
- profile.count=profiles[p].count;
- profile.radius=profiles[p].radius;
+ profile.count=selected->count;
+ profile.radius=selected->radius;
  memset(profile.indices,255,sizeof(profile.indices));
  static const unsigned tables[]={0,1,5,6};
  for(unsigned i=0;i<sizeof(tables)/sizeof(*tables);i++){
-  if(!profiles[p].indices[i])continue;
+  if(!selected->indices[i])continue;
   const uint8_t *data;
-  if(!span(elf,bytes,profiles[p].indices[i],profile.count,&data,NULL))return GH_SPRINGS_BOUNDS;
+  if(!span(elf,bytes,selected->indices[i],profile.count,&data,NULL))return GH_SPRINGS_BOUNDS;
   memcpy(profile.indices[tables[i]],data,profile.count);
  }
- if(profiles[p].indices[1])profile.neighbors=1u<<1;
+ if(selected->indices[1])profile.neighbors=1u<<1;
  for(unsigned i=0;i<3;i++){
   const uint8_t *data;
-  if(!span(elf,bytes,profiles[p].coefficients[i],profile.count*4,&data,NULL))return GH_SPRINGS_BOUNDS;
+  if(!span(elf,bytes,selected->coefficients[i],profile.count*4,&data,NULL))return GH_SPRINGS_BOUNDS;
   for(unsigned j=0;j<profile.count;j++)profile.coefficients[i][j]=u32(data+j*4);
  }
- profile.original_scratch=profiles[p].scratch;
+ profile.original_scratch=selected->scratch;
  profile.loaded=1;
  *out=profile;
  return GH_SPRINGS_OK;
 }
+
+gh_player_springs_status gh_event_spring_profile_from_elf(gh_event_spring_profile *out,
+ uint16_t kind,const void *elf,size_t bytes)
+{return spring_profile_from_elf(out,kind,0,elf,bytes);}
+gh_player_springs_status gh_actor_spring_profile_from_elf(gh_event_spring_profile *out,
+ uint16_t kind,uint16_t actor_kind,const void *elf,size_t bytes)
+{return spring_profile_from_elf(out,kind,actor_kind,elf,bytes);}
 
 gh_player_springs_status gh_event_spring_records_001038e0(const gh_event_spring_profile *profile,
     gh_actor_model *model,uint8_t *records,size_t bytes,gh_static_transform_policy policy,uint32_t *frontier){
