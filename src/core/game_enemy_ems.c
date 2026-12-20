@@ -1135,10 +1135,10 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  return 1;
 }
 
-static int escape_resource_current(const gh_enemy_ems *owner)
+static int escape_resource_current(const gh_enemy_ems *owner,unsigned kind)
 {
  const gh_object_view *r=&owner->escape_source.resource;
- return r->kind==0x202&&r->bytes&&r->file_extent_known&&r->file_extent>=0x540&&
+ return r->kind==kind&&r->bytes&&r->file_extent_known&&r->file_extent>=0x540&&
     r->file_extent<=r->size&&r->source.owner&&
     !gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent);
 }
@@ -1172,7 +1172,7 @@ static int escape_lender_matches(const gh_enemy_ems *owner,uint32_t handle,
     owner->escape_source.retired||!owner->escape_source.registry_owner||
     owner->escape_source.page!=owner->page||owner->escape_source.row>=owner->page[8]||
     !player->bytes||player->size<=0x2f6||player->bytes[0x2f4]||
-    player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]>1||!escape_resource_current(owner))return 0;
+    player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]>1||!escape_resource_current(owner,0x202))return 0;
  const gh_object_view *r=&owner->escape_source.resource;
  if(resource->bytes!=r->bytes||resource->size!=r->size||resource->kind!=r->kind||
     !resource->file_extent_known||resource->file_extent!=r->file_extent||
@@ -1227,14 +1227,29 @@ int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
     owner->escape_source.handle!=handle||!owner->escape_source.retired||
     owner->escape_source.registry_owner||owner->escape_source.page!=owner->page||
     owner->escape_source.row>=owner->page[8]||!player->bytes||player->size<=0x2f6||
-    player->bytes[0x2f4]||player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1||
-    !escape_resource_current(owner))return 0;
+    player->bytes[0x2f4]||player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1)return 0;
+ /* The R103 lender retires before PL00 completes 538. 117760 no
+  * longer reads +694 at timer zero. Only the original borrowed EM04
+  * and its retired RoomSave row can authorize this continuation. */
+ const gh_object_view *r=&owner->escape_source.resource;
+ const int balcony=r->kind==0x204;
+ if(!escape_resource_current(owner,balcony?0x204:0x202))return 0;
+ if(balcony){
+    const gh_object_view *clip=NULL;
+    if(owner->room->record->room!=0x103||
+       (owner->escape_source.stamp!=8&&owner->escape_source.stamp!=9)||
+       gh_enemy_ems_em27_escape_motion(owner,handle,player,&clip)!=1||
+       clip->bytes!=r->bytes||clip->size!=r->size||clip->file_extent!=r->file_extent||
+       clip->kind!=r->kind||clip->source.owner!=r->source.owner||
+       clip->source.owner_identity!=r->source.owner_identity||
+       clip->source.generation!=r->source.generation)return 0;
+ }
  const unsigned i=owner->escape_source.row;
  const ems_entry *entry=&owner->entries[i];
  const uint8_t *row=owner->page+12+i*24;
  return !entry->entered&&!entry->actor&&!entry->handle&&!entry->registry_owner&&
     !entry->enemy202&&!entry->enemy2a2&&!entry->enemy2ad&&row[0x14]==1&&
-    row[0x13]==owner->escape_source.stamp&&row[0x10]==owner->escape_source.appearance&&!row[0x11]&&row[0x12]==2;
+    row[0x13]==owner->escape_source.stamp&&row[0x10]==owner->escape_source.appearance&&!row[0x11]&&row[0x12]==(balcony?4:2);
 }
 void gh_enemy_ems_end_em27_escape(gh_enemy_ems *owner,const gh_title_player_view *player)
 {

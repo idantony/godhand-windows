@@ -1552,6 +1552,7 @@ int main(int argc,char **argv)
         CHECK(!gh_enemy_ems_r103_em00_take_model(owner,&actor->view));
         p[0x1650]=10;
         CHECK(!balcony_strike_ledger(owner,init,actor));
+        CHECK(!check_balcony_leap_critical(disc,owner,init,actor,effect_core,effect_bytes,&room_bundle));
         for(unsigned mirror=0;mirror<2;mirror++){
             CHECK(!balcony_activation(owner,init,actor,mirror,RELEASE_GRAB,0));
             CHECK(!balcony_activation(owner,init,actor,mirror,RELEASE_RECOVERY,0));

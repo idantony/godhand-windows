@@ -145,7 +145,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         }
     }
     uint32_t follow=0;
-    if(!md1&&((power==6&&gh_enemy_entry_model_is_r103_balcony(model))||charge||reverse||gh_enemy_md2_heat_critical_post(model)||lethal_fall||saved_hp==(word(p+0x548)>>16)+36u||(power==5&&word(p+0x564)==0x227))){
+    if(!md1&&((power==6&&gh_enemy_entry_model_is_r103_balcony(model))||gh_enemy_r103_leap_critical_post(model)||charge||reverse||gh_enemy_md2_heat_critical_post(model)||lethal_fall||saved_hp==(word(p+0x548)>>16)+36u||(power==5&&word(p+0x564)==0x227))){
         /* The separate 271DF4 request uses the existing finite CORE transport. */
         CHECK(!gh_se_voice_request_attached(voices,enemy,&follow,model,-1,0,0x121,0,0,
             linked_voice_probe,&env,linked_voice_draw,&random,&follow)&&follow&&

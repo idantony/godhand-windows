@@ -28,9 +28,12 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
  gh_effect_view impact;CHECK(!gh_effect_est_at_00306030(effects->storage.effects,0x58,0x11,&impact)&&impact.size>=16);
  const uint32_t rows=word(impact.bytes+4);CHECK(rows&&rows<=(impact.size-16)/0x2f0);
  const uint32_t saved_score=word(b->entry.save.bytes+0x1c);
- for(unsigned stamp=4;stamp<=9;++stamp){
+ for(unsigned pass=4;pass<=11;++pass){
+  /* Actual ac5982 guard13/C0 keeps HP128/128/12. Rank5 reaches
+   * both the level-height grab and 23DD7C's ordinary138 selector. */
+  const unsigned stamp=pass>9?8:pass;const int top=pass>9,top_attack=pass==11;
   const int md2=stamp<6,balcony=stamp>=8;const size_t row=md2?0xb64:0x3bc;
-  memcpy(b->entry.save.bytes+0x1c,&(uint16_t){stamp==9?3000:md2||balcony?1000:0},2);
+  memcpy(b->entry.save.bytes+0x1c,&(uint16_t){top?4382:stamp==9?3000:md2||balcony?1000:0},2);
   gh_game_title_player *actor=NULL;uint32_t handle;gh_enemy_ems_live live={0};
   CHECK(!gh_enemy_manager_get_00290868(b->entry.init,stamp,&actor)&&actor&&
    !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
@@ -67,8 +70,9 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     (word(p+0x3ac)&0xffff)==0xc0);
    memcpy(p+0x2f4,&(uint32_t){0x6f00},4);
-   memcpy(p+0x548,&(uint32_t){(274u<<16)|322u},4);
-   memcpy(p+0x17ac,&(uint32_t){274},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+   const unsigned hp=top?128u:274u;
+   memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
+   memcpy(p+0x17ac,&hp,4);memcpy(p+0x17b4,&(uint32_t){12},4);
   }
   memset(actor->view.alias_f0,0,12);memset(p+0x104,0,4);memcpy(p+0x5a8,&(uint32_t){0x3f800000},4);
   memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
@@ -181,9 +185,21 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    CHECK(!gh_game_mt_next_0030f348(&expected,&dodge));
    if(balcony){
     uint32_t evade,attack;
-    CHECK(!gh_game_mt_next_0030f348(&expected,&evade)&&!gh_game_mt_next_0030f348(&expected,&attack)&&
-     !gh_game_mt_next_0030f348(&expected,&grab));
-    if((dodge&3u)&&evade%6u&&(attack&3u)&&!(grab&7u))break;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&evade));
+    if(top){
+     /* 23DD18 skips the lower-rank attack roll. At equal height
+      * a grab succeeds before the extra DD7C roll; at >0.1 it
+      * cannot succeed, and a nonzero sixth remainder selects16. */
+     CHECK(!gh_game_mt_next_0030f348(&expected,&grab));
+     if(!top_attack){if((dodge&3u)&&evade%6u&&!(grab&7u))break;}
+     else{
+      CHECK(!gh_game_mt_next_0030f348(&expected,&attack));
+      if((dodge&3u)&&evade%6u&&attack%6u)break;
+     }
+    }else{
+     CHECK(!gh_game_mt_next_0030f348(&expected,&attack)&&!gh_game_mt_next_0030f348(&expected,&grab));
+     if((dodge&3u)&&evade%6u&&(attack&3u)&&!(grab&7u))break;
+    }
     continue;
    }
    CHECK(!gh_game_mt_next_0030f348(&expected,&grab));
@@ -195,7 +211,7 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    if(tick==11){
     /* The body tail applies gravity to the EMS actor. Supply PL00's
      * height at the decision, on either side of 270D00's 0.1 cutoff. */
-    float y;memcpy(&y,actor->view.alias_f0+4,4);if(stamp&1u)y+=0.2f;
+    float y;memcpy(&y,actor->view.alias_f0+4,4);if((stamp&1u)||top_attack)y+=0.2f;
     memcpy(player.view.alias_f0+4,&y,4);
     CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x26ef60&&
      move.substate67_stage==8&&move.substate67_phase==0x6f&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -206,9 +222,10 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
    CHECK(!gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.original_returned&&cue.calls==3&&
     word(p+0x5f0)==(tick<10?10-tick:0)&&!memcmp(tick==11?&expected:&pre_choice,&init->random,sizeof(expected)));
-   CHECK(word(p+0x2f4)==(tick<11?0x16f00u:!(stamp&1u)?0x4b00u:0x1500u));
+   CHECK(word(p+0x2f4)==(tick<11?0x16f00u:top_attack?0x1600u:!(stamp&1u)?0x4b00u:0x1500u));
   }
   CHECK(word(p+0x430)==0x41300000u&&(word(p+0x17ca)&0xffff)==30&&!word(p+0x16dc));
+  if(top)CHECK((word(p+0x548)>>16)==128&&word(p+0x17ac)==128&&word(p+0x17b4)==12);
   gh_se_voice_destroy(voices);free(initial);free(before);
   init->random=random;*live.model=old_model;*m=old_motion;
   for(unsigned i=0;i<old_model.parts_allocated;++i)memcpy(old_model.parts[i].bytes,parts+0x220u*i,0x220);
@@ -219,6 +236,6 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
  memcpy(b->entry.save.bytes+0x1c,&saved_score,4);
  init->active_camera=active;init->camera=identity;
  gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
- puts("PASS R103 MD0/1/2 23D7D0 stamps4..9, 11 Move returns each, both B64/3BC mirrors, EST 58:11, CORE F6 PCM, same-address replacement, Give49, 2/4 MT, height 4B/15, camera retry");
+ puts("PASS R103 MD0/1/2 23D7D0 stamps4..9 plus rank5 balcony128/128/12, 11 Move returns each, both B64/3BC mirrors, EST58:11, CORE F6 PCM, Give49, rank1/2/3/5 draws, height4B/15 and rank5 16, camera and ownership retries");
  return 0;
 }

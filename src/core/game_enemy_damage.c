@@ -1737,6 +1737,44 @@ static int arena_leader_loss(const gh_enemy_actor *enemy,const gh_title_player_v
     arena_motion_sample_flags(m,p,0x1b8,5,0,6,flags);
 }
 
+/* 240548's unmirrored MD0 leap: stock100[22,32] overlaps20/800
+ * through31. Check the completed interval, not the next430 cursor. */
+static int balcony_leap_critical_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ return (flags==0x920u||flags==0x921u)&&m->motion.frames==61&&
+    m->sequence_time>=22&&m->sequence_time<=31&&
+    arena_motion_sample_flags(m,p,0x1b8,5,0,6,flags);
+}
+
+static int balcony_leap_critical_take(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!balcony_player_strike(enemy,player)||!gh_enemy_em27_triangle_take(enemy,enemy->entry.object.view.bytes))return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return p[0x17b8]==2&&!p[0x17c3]&&!p[0x622]&&word(p+0x16d0)==0x04200002u&&
+    word(p+0x16d4)==0x08000000u&&owned_reaction_invocation(enemy)&&
+    isfinite(number(p+0x1734))&&number(p+0x1734)<=0&&
+    isfinite(number(p+0x1740))&&number(p+0x1740)<=0&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&
+    balcony_leap_critical_sample(&enemy->motion.motion,p);
+}
+
+/* 20BA3C installs0701 before critical impact; the old leap C1 still
+ * owns both direct CORE births and the first253DE8 invocation. */
+int gh_enemy_r103_leap_critical_post(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_r103_balcony(model)||!model->motion_owner)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const uint8_t *p=model->root.bytes;
+ return e->b.init&&!e->b.init->heat[0x10]&&p==e->object.view.bytes&&
+    word(p+0x2f4)==0x701u&&half(p+0x54a)&&word(p+0x17b4)==24&&
+    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+    p[0x17b8]==2&&!p[0x17c3]&&!p[0x622]&&!word(p+0x6ec)&&
+    p[0x17b9]==2&&p[0x17ba]==2&&p[0x17bb]==1&&p[0x17bc]==2&&p[0x17bd]==2&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+    registered_reaction_invocation(e,model->motion_owner,2u)&&
+    balcony_leap_critical_sample(model->motion_owner,p);
+}
+
 static int balcony_leap_sample(const gh_actor_motion *m,const uint8_t *p)
 {
  return half(p+0x3ac)==0x820&&m->motion.frames==61&&m->sequence_time>=10&&m->sequence_time<22&&
@@ -1779,6 +1817,10 @@ static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_moti
  if(power==12&&(action==0x14200||action==0x701)&&balcony_leap_sample(m,p))return 1;
  if(power==12&&(action==0x10101||action==0x701)&&
     front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]))return 1;
+ /* A selected1600 may still own the previous2E0 in its SEQ10 window.
+  * Zero-HP Give12 reaches20BBB0 before a new attack C1 or counter timer. */
+ if(power==12&&action==0x1600u&&flags==0x10u&&
+    arena_motion_sample_flags(m,p,0x2e0,2,m->flags,1,flags))return 1;
  if(action==0x14b00||action==0x701){
     if(power==12&&balcony_grab_interrupt(m,p))return 1;
     if(power==24&&balcony_grab_critical(m,p))return 1;
@@ -2451,7 +2493,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
     const uint8_t *a=model->root.bytes;
     const gh_actor_motion *motion=model->motion_owner;
     if(e->b.init&&e->b.init->heat[0x10])return (half(a+0x3ac)&0x100u)&&em27_activation_post(model);
-    if(balcony_grab_square_critical(model))return 1;
+    if(balcony_grab_square_critical(model)||gh_enemy_r103_leap_critical_post(model))return 1;
     /* 271CF8 still submits CORE01 when 20A4CC clamps the last HP. */
     if(word(a+0x2f4)==0x701)
         return e->b.init&&!e->b.init->heat[0x10]&&word(a+0x17b4)==24&&
@@ -10274,6 +10316,22 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return guarded_damage_stop(frontier,0x20a178,"r103_grab_square",__func__,__LINE__,
                 call,&enemy->entry,body,source,player,rank);
     }
+    const int balcony_leap_scope=effect==0x12&&word(p+0x2f4)==0x14200u&&
+        gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)&&
+        ((half(p+0x3ac)&0x100u)||(enemy->entry.resource.file_extent>=0x1c0&&
+          enemy->motion.motion.motion.offset==word(enemy->entry.resource.bytes+0x1b8)&&
+          enemy->motion.motion.sequence_time>=22&&enemy->motion.motion.sequence_time<=31));
+    const int balcony_critical_leap=balcony_leap_scope&&rank==5&&balcony_leap_critical_take(enemy,player);
+    if(balcony_leap_scope&&(call->phase<5||call->phase==amplified_power_ready)){
+        const int committed=call->phase==3||call->phase==4;
+        if(!balcony_critical_leap||(!call->phase&&half(p+0x17ca))||
+           (call->phase&&call->effect!=0x12)||!isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
+           (committed?(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+24u||word(p+0x17b4)!=24):
+             (half(p+0x54a)<=24||half(p+0x54a)>half(p+0x548)||
+              (int32_t)(word(p+0x16e8)+((int32_t)word(p+0x16ec)<1?20u:0u))>200)))
+            return guarded_damage_stop(frontier,0x20a4e8,"r103_leap_critical",__func__,__LINE__,
+                call,&enemy->entry,body,source,player,rank);
+    }
     const int balcony_strike=balcony_square_grab||
         (dependency==0x227&&(rank==3||(rank==5&&triangle)||balcony_attack)&&balcony_player_strike(enemy,player));
     /* A new Give12 can reach 20A178 during the carrier's zero-HP
@@ -10903,12 +10961,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
         const int side_grab=triangle&&dependency==0x20f&&word(p+0x2f4)==0x14b00;
-        const int verified_motion = side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
         if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) ||
-            (!balcony_square_grab&&!canonical_square&&!canonical_triangle&&!boss_amplified&&!thrust_square&&(p[0x2f4]||p[0x2f7])) || !rank)
+            (!balcony_critical_leap&&!balcony_square_grab&&!canonical_square&&!canonical_triangle&&!boss_amplified&&!thrust_square&&(p[0x2f4]||p[0x2f7])) || !rank)
             return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__,
                 __LINE__, call, &enemy->entry, body, source, player, rank);
         /* 20A4CC adds a separate Heat gain before switching on the hit kind. */
@@ -11228,9 +11286,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !(flags&8u)&&!(behavior&0x80e020u)&&!(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
             (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
-        const int airborne_balcony=balcony_strike&&triangle&&flags==0x820&&
-            word(p+0x2f4)==0x14200u&&p[0x17b8]==2&&
-            (balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||unarmed_em27_leap_loss(enemy,p));
+        const int airborne_balcony=balcony_strike&&triangle&&word(p+0x2f4)==0x14200u&&p[0x17b8]==2&&
+            ((flags==0x820&&(balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||unarmed_em27_leap_loss(enemy,p)))||
+             (balcony_critical_leap&&word(p+0x17b4)==24&&saved_hp==half(p+0x54a)+24u));
         const int airborne_leader=triangle&&source==player&&word(p+0x2f4)==0x14200u&&
             arena_leader_loss(enemy,player,p);
         /* A kick on the rising interval of the registered EM0F grab
@@ -12156,7 +12214,9 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *amplified_source=NULL;
     const int registered_amplified=(effect==7||triangle)&&
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
-        (registered_md2_amplified_post(enemy,body,amplified_source,0)||
+        ((effect==0x12&&gh_enemy_r103_leap_critical_post(&enemy->entry.initialize.model.model)&&
+          balcony_leap_critical_take(enemy,amplified_source))||
+         registered_md2_amplified_post(enemy,body,amplified_source,0)||
          gh_enemy_md2_heat_reaction(enemy,amplified_source)||
          (effect==7&&(exchanged_363_square(enemy,p,amplified_source,1)||
           gh_enemy_r103_grab_square_post(enemy,amplified_source))));
@@ -12483,6 +12543,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *triangle_source=NULL;
     const int registered_triangle=call->effect==0x12&&(int32_t)word(init->enemies+0x514)<=0&&
         (registered_default_triangle_post(enemy,p,half(body->bytes+0x46))||
+         (gh_enemy_r103_leap_critical_post(&enemy->entry.initialize.model.model)&&balcony_leap_critical_take(enemy,player))||
          (word(p+0x564)==0x20f&&(half(p+0x3ac)&0x100u)&&gh_enemy_r101_em0f_kick_post(enemy,player)))&&
         !gh_hitarea_object_last_hit_actor(body,&triangle_source)&&triangle_source==player;
     const gh_title_player_view *square_source=NULL;

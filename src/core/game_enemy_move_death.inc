@@ -1042,6 +1042,23 @@ static int registered_equipped_death(const gh_enemy202_move *s,const uint8_t *p)
         completed_registered_motion_call(s,0,3,2*p[0x17c3]);
 }
 
+/* 25BD7C binds the lethal counter before 25BE90 commits a direct
+ * 50. 25BF28 selects 0202 with the previous Take still in 17AC.
+ * The fade releases effects, retaining the completed 530 sample. */
+static int balcony_counter_death(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const unsigned saved=word(p+0x17ac);
+    const gh_actor_motion *m=s->runtime.motion;
+    return half(p+0x2f4)==0x202&&p[0x2f6]<=3&&!p[0x2f7]&&!half(p+0x54a)&&
+        half(p+0x568)==1&&!word(p+0x5f4)&&word(p+0x17b4)==12&&
+        saved>12&&saved<=62&&saved<=half(p+0x548)&&
+        exchanged_escape_entry(s)&&bound_recovery_row(s,0x530)&&
+        card_attack_ended(m,p,96,8)&&
+        (p[0x2f6]?(p[0x531]==0xff&&(half(p+0x62c)&4)&&m->complete&&
+            !m->original_call.complete&&!m->flags&&!m->start_frame_bits&&!m->blend_frames):
+            completed_registered_motion_call(s,0,0,0));
+}
+
 static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -1083,7 +1100,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||
              r103_arena_em0a(entry)||r103_arena_boss(entry)||
-             (registered_balcony_unarmed(s,p)&&!p[0x2f7]&&balcony_lethal_ledger(p)));
+             (registered_balcony_unarmed(s,p)&&!p[0x2f7]&&
+              (bound_recovery_row(s,0x530)?balcony_counter_death(s,p):balcony_lethal_ledger(p))));
         const int at3=r100_at3_enemy(work,p);
         const int west=(r100_at2_formation(work,p)||r100_at2_enemy(work,p)||at3||
             r100_west_em03_patrol(work,p)||(r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80))&&!positive_hp(p)&&

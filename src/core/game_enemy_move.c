@@ -10368,7 +10368,8 @@ static int registered_r103_default_deflect_owner(const gh_enemy202_move *s,const
         gh_actor_motion_arena_default_deflect(&motion->b)&&!word(p+0x6ec)&&
         !word(p+0x6f0)&&!word(p+0x708)&&!s->enemy->timers.held&&
         !s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage&&
-        p[0x17c3]<=1&&rank>=1&&rank<=(exchanged?3u:1u);
+        /* 43B3CC ->23DC58 has an explicit rank5 arm at23DD18. */
+        p[0x17c3]<=1&&(rank==1||(exchanged&&(rank==2||rank==3||rank==5)));
 }
 
 static int registered_default_deflect(const gh_enemy202_move *s,const uint8_t *p)
@@ -10461,7 +10462,8 @@ static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8
         gh_actor_motion_bound_deflect(s->runtime.motion,0x3bc)&&default_deflect_window(s->runtime.motion,p);
     const int selector=exchanged?exchanged_deflect_sample(s,p):
         (word(p+0x564)==0x227&&s->runtime.entry->b.work->room==0x103)?balcony&&p[0x17b9]==2:p[0x17b9]<=1;
-    return (level==1||level==2||(level==3&&(balcony||east_md0_deflection(s,p))))&&
+    return (level==1||level==2||((level==3||level==5)&&balcony)||
+        (level==3&&east_md0_deflection(s,p)))&&
         p[0x2f6]==1&&!p[0x2f7]&&selector&&
         !word(p+0x6ec)&&(!s->enemy->timers.held||attached)&&
         (room_attached||(!s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage))&&

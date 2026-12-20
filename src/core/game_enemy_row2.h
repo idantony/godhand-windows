@@ -5,6 +5,14 @@
 extern "C" {
 #endif
 
+/* Ordinary portions of the authored MD0 6B8 sweep. Callers must
+ * also authenticate the own176-frame MOT/SEQ and completed interval.
+ * Never normalize away critical100, attack02 or active/windup800. */
+static inline int gh_enemy_em27_ordinary_sweep_flags(unsigned flags)
+{
+ return flags==0xc0u||flags==0x4c0u||flags==0xd0u;
+}
+
 size_t gh_enemy_chase_motion_row_00213ea8(uint32_t dependency);
 int gh_enemy221_transform_profile(uint16_t room,uint32_t flags);
 int gh_enemy220_transform_request(const gh_enemy_request *,uint16_t room);

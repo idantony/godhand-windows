@@ -694,7 +694,8 @@ static int reinforcement_triangle_rear_owner(gh_enemy202_move *s,const uint8_t *
   const int short_attack=half(p+0x3ac)==0x840&&bound_recovery_row(s,0x144)&&
     completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
     (completed_interval_sample(m,p,5)||(half(p+0x17ca)==10&&completed_interval_with_mask(m,p,5,0x100)));
-  const int flourish=half(p+0x3ac)==0xd0&&e->resource.file_extent>=0x6c4&&
+  const int flourish=m->motion.frames==176&&gh_enemy_em27_ordinary_sweep_flags(half(p+0x3ac))&&
+    e->resource.file_extent>=0x6c4&&
     m->motion.offset==word(e->resource.bytes+0x6b8)&&m->sequence_offset==word(e->resource.bytes+0x6c0)&&
     completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&completed_interval_sample(m,p,6);
   const int recoil=(half(p+0x3ac)==0||half(p+0x3ac)==0x10)&&

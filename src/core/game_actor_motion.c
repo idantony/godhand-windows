@@ -2068,7 +2068,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
        rd(root+0x17ac)<=half(root+0x548)&&
        (rd(root+0x17b4)==5||(root[0x17b8]==2&&
         (rd(root+0x17b4)==24?half(root+0x3ac)==0x940:
-         (half(root+0x3ac)==0||half(root+0x3ac)==0x840||half(root+0x3ac)==0xd0))))&&
+         (half(root+0x3ac)==0||half(root+0x3ac)==0x840||gh_enemy_em27_ordinary_sweep_flags(half(root+0x3ac))))))&&
        motion==rd(b->resource+0x540)&&candidate==rd(b->resource+0x544);
  /* 43E370 selects 24E918. 24E96C adds bit 40 to the mirror. */
  if(!start&&blend==2&&root&&b->model->root.size>0x17c3&&root[0x17c3]<=1&&

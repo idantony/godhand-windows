@@ -239,14 +239,20 @@ static int balcony_partner(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
  * counter owns its subsequent 528 C1 after the pre-grab Take expires. */
 typedef struct {
  gh_enemy_entry *entry;unsigned release_calls,sound_calls;int pause_release,pause_sound;
+ unsigned death_primary,death_secondary;int pause_secondary,pause_sequence_release,last_kind;uint32_t last_mode;
 } r103_escape_counter_probe;
 static gh_actor_motion_status r103_escape_counter_release(void *opaque,const gh_title_player_view *actor,
  int32_t kind,uint32_t mode,uint32_t *pc)
 {
  r103_escape_counter_probe *s=opaque;CHECK(actor&&actor->bytes==s->entry->object.view.bytes);
- ++s->release_calls;
- if(s->pause_release){*pc=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}
- return r103_md2_release(s->entry->b.effects,actor,kind,mode,pc);
+ ++s->release_calls;s->last_kind=kind;s->last_mode=mode;
+ if(s->pause_release||(s->pause_secondary&&kind==9&&mode==2)||
+    (s->pause_sequence_release&&kind!=1&&kind!=9)){
+  *pc=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
+ const gh_actor_motion_status result=r103_md2_release(s->entry->b.effects,actor,kind,mode,pc);
+ if(!result&&mode==2){if(kind==1)++s->death_primary;if(kind==9)++s->death_secondary;}
+ return result;
 }
 static gh_actor_motion_status r103_escape_counter_sound(void *opaque,const gh_motion_sound_request *cue,
  uint32_t *handle,uint32_t *pc)
@@ -259,8 +265,8 @@ static gh_actor_motion_status r103_escape_counter_sound(void *opaque,const gh_mo
  if(s->pause_sound){s->pause_sound=0;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
  return GH_ACTOR_MOTION_OK;
 }
-static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bindings *b,
- const uint8_t *elf,size_t elf_size,unsigned stamp,const uint8_t *core,size_t core_size,const gh_bundle *room)
+static int check_r103_escape_counter_case(gh_enemy_ems *owner,const gh_enemy_actor_bindings *b,
+ const uint8_t *elf,size_t elf_size,unsigned stamp,const uint8_t *core,size_t core_size,const gh_bundle *room,int lethal)
 {
  gh_game_init_state *init=b->entry.init;gh_game_title_player *actor=NULL;
  gh_enemy_ems_live live={0};uint32_t handle=0,pc=0;
@@ -272,6 +278,7 @@ static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bi
  const gh_actor_model old_model=*live.model;const gh_object_view resource=entry->resource;
  const gh_enemy_request request=entry->request;const gh_core_save_view save=entry->b.save;
  const gh_game_mt random=init->random;const float *rate=enemy->b.canonical_rate;
+ const uint8_t wait_count=init->enemies[0x53e];if(lethal)init->enemies[0x53e]=0;
  uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size),*parts=malloc(0x220u*old_model.part_count);
  uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
  /* This isolated counter runs without the frame tick which retires
@@ -313,9 +320,11 @@ static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bi
  int ended=0;CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
   m->sequence_time==20&&(word(p+0x3ac)&0xffff)==0x10);
  memcpy(p+0x2f4,&(uint32_t){0x01001d01},4);memset(p+0x568,0,2);
- const unsigned hp=stamp==8?298:322;
+ const unsigned hp=lethal?44u:stamp==8?298u:322u;
+ const unsigned hp_after=lethal?0u:hp-50u,counter_row=lethal?0x530u:0x528u;
+ const unsigned attachment_index=lethal?0x59u:0x27u,attachment_count=lethal?10u:4u;
  memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
- memcpy(p+0x17ac,&(uint32_t){stamp==8?310u:0u},4);memcpy(p+0x17b4,&(uint32_t){stamp==8?12u:0u},4);
+ memcpy(p+0x17ac,&(uint32_t){lethal?56u:stamp==8?310u:0u},4);memcpy(p+0x17b4,&(uint32_t){stamp==8?12u:0u},4);
  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
  memcpy(p+0x618,&(float){7},4);memset(p+0x1734,0,4);memset(p+0x17cc,0,4);memset(p+0x1704,0,4);
  CHECK(gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player));
@@ -348,39 +357,40 @@ static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bi
   * sample through an absent rate, after C1 and its preview have completed. */
  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)&&move.frontier==0x157c18&&
   move.substate67_motion.complete&&move.pending_ai_pc==0x25bcc0&&move.substate67_stage==235&&
-  m->original_call.release_previous&&m->motion.offset==word(resource.bytes+0x528)&&
-  r103_borrowed_sample(p)==0&&(word(p+0x548)>>16)==hp&&!(word(p+0x568)&0xffff)&&
+  m->original_call.release_previous&&m->motion.offset==word(resource.bytes+counter_row)&&
+  r103_borrowed_sample(p)==0&&(word(p+0x548)>>16)==hp&&(word(p+0x568)&0xffffu)==(unsigned)lethal&&
   word(p+0x5f4)==1&&!memcmp(&random,&init->random,sizeof(random)));
  m->original_call.flags=2;
  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)&&move.frontier==0x25bcc0&&
   (word(p+0x548)>>16)==hp&&r103_borrowed_sample(p)==0&&!memcmp(&random,&init->random,sizeof(random)));
  m->original_call.flags=0;enemy->b.canonical_rate=&step;
- gh_effect_view est;CHECK(!gh_effect_est_at_00306030(effects->storage.effects,0x58,0x27,&est)&&word(est.bytes+4)==4);
+ gh_effect_view est;CHECK(!gh_effect_est_at_00306030(effects->storage.effects,0x58,attachment_index,&est)&&
+  word(est.bytes+4)==attachment_count);
  gh_game_mt expected=random;uint32_t draw;
- for(unsigned i=0;i<4;i++)if(!est.bytes[16+i*0x2f0+0x28e])CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ for(unsigned i=0;i<attachment_count;i++)if(!est.bytes[16+i*0x2f0+0x28e])CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  int result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size);
  if(result)fprintf(stderr,"R103 counter bind stamp%u pc%X stage%u phase%u\n",stamp,move.frontier,move.substate67_stage,move.state1_phase);
  CHECK(!result&&move.original_returned&&word(p+0x2f4)==0x01011d01&&m->original_call.release_previous&&
-  m->motion.offset==word(resource.bytes+0x528)&&m->sequence_time==0&&(word(p+0x548)>>16)==hp&&word(p+0x5f4)==1&&
+  m->motion.offset==word(resource.bytes+counter_row)&&m->sequence_time==0&&(word(p+0x548)>>16)==hp&&word(p+0x5f4)==1&&
   !memcmp(&expected,&init->random,sizeof(expected)));
  unsigned attachments=0;
  for(unsigned i=0;i<256;i++){
   gh_effect_emitter_view v;
   if(!gh_effect_create_emitter_at(effects->storage.effects,i,&v)&&v.actor==&actor->view&&
-   word(v.payload+0x18c)==0x00270058u){CHECK(gh_effect_player_attachment_emitter_is_bound(&v));attachments++;}
+   word(v.payload+0x18c)==(attachment_index<<16|0x58u)){CHECK(gh_effect_player_attachment_emitter_is_bound(&v));attachments++;}
  }
- CHECK(attachments==4&&move.death_effect_create.complete&&move.death_effect_create.original_return&&
+ CHECK(attachments==attachment_count&&move.death_effect_create.complete&&move.death_effect_create.original_return&&
   move.death_effect_create.configuration_model==live.model&&move.death_effect_create.request.bank==0x58&&
-  move.death_effect_create.request.index==0x27&&move.death_effect_create.configuration_nested_scale==word(p+0x114));
+  move.death_effect_create.request.index==attachment_index&&move.death_effect_create.configuration_nested_scale==word(p+0x114));
  /* The raw legacy API has no registered model and must remain closed.
   * The completed real Move above must use the typed model API instead. */
  gh_effect_create_call legacy={0};
- const gh_effect_create_request raw_counter={.bank=0x58,.index=0x27,.actor=&actor->view,.mode=0,.selector=-1};
+ const gh_effect_create_request raw_counter={.bank=0x58,.index=attachment_index,.actor=&actor->view,.mode=0,.selector=-1};
  CHECK(gh_effect_create_actor_sequence_in_room_0014fb48(&legacy,&raw_counter,word(p+0x114),NULL)&&!legacy.active);
  for(unsigned bad=0;bad<8;bad++){
   const gh_actor_motion_invocation issued=m->original_call;gh_actor_model copied=*live.model;
   gh_title_player_view copied_actor=actor->view;
-  gh_effect_create_request q={.bank=0x58,.index=bad==5?0x59:0x27,.actor=bad==6?&copied_actor:&actor->view,
+  gh_effect_create_request q={.bank=0x58,.index=bad==5?(lethal?0x27u:0x59u):attachment_index,.actor=bad==6?&copied_actor:&actor->view,
    .mode=0,.selector=-1};
   if(bad==0)m->original_call.release_previous=0;if(bad==1)m->original_call.candidate_offset++;
   if(bad==2)m->b.borrowed_resource_handle=handle;if(bad==3)entry->resource.source.generation++;
@@ -405,12 +415,12 @@ static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bi
    result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size);
   }
   if(heat_fault){
-   CHECK(result&&move.frontier==0x2a9978&&move.substate67_stage==234&&(word(p+0x548)>>16)==hp-50&&
+   CHECK(result&&move.frontier==0x2a9978&&move.substate67_stage==234&&(word(p+0x548)>>16)==hp_after&&
     !word(p+0x5f4)&&!memcmp(initial_heat,init->heat,sizeof(initial_heat)));
    entry->b.save=save;
    m->original_call.release_previous=0;
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)&&move.frontier==0x25bcc0&&
-    (word(p+0x548)>>16)==hp-50&&!memcmp(initial_heat,init->heat,sizeof(initial_heat)));
+    (word(p+0x548)>>16)==hp_after&&!memcmp(initial_heat,init->heat,sizeof(initial_heat)));
    m->original_call.release_previous=1;heat_retry++;
    result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size);
   }
@@ -418,9 +428,77 @@ static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bi
   CHECK(!result&&move.original_returned&&!memcmp(&expected,&init->random,sizeof(expected))&&
    (word(raw+0x548)>>16)==1&&!memcmp(heat_retry?expected_heat:initial_heat,init->heat,sizeof(initial_heat)));
  }
- CHECK(word(p+0x2f4)==0xd01&&m->sequence_time==95&&p[0x436]&&(word(p+0x3ac)&0xffff)==0x208&&
-  (word(p+0x548)>>16)==hp-50&&!word(p+0x5f4)&&heat_retry==1&&sound_retry==1&&probe.sound_calls==6&&
-  word(p+0x17ac)==(stamp==8?310u:0u)&&word(p+0x17b4)==(stamp==8?12u:0u));
+ CHECK(word(p+0x2f4)==(lethal?0x202u:0xd01u)&&m->sequence_time==95&&p[0x436]&&
+  (word(p+0x3ac)&0xffffu)==(lethal?8u:0x208u)&&
+  (word(p+0x548)>>16)==hp_after&&!word(p+0x5f4)&&heat_retry==1&&sound_retry==1&&probe.sound_calls==6&&
+  word(p+0x17ac)==(lethal?56u:stamp==8?310u:0u)&&word(p+0x17b4)==(stamp==8?12u:0u));
+ if(lethal){
+  CHECK(stamp==8&&m->motion.frames==96&&m->motion.offset==word(resource.bytes+0x530)&&
+   m->sequence_offset==word(resource.bytes+0x534)&&m->sequence_time==95&&word(p+0x41c)==0x42be0000u&&
+   word(p+0x430)==0x42be0000u&&(word(p+0x568)&0xffffu)==1&&!word(p+0x5f4)&&
+   word(p+0x17ac)==56&&word(p+0x17b4)==12&&!word(p+0x698)&&!init->enemies[0x53e]);
+  /* Component boundary is the terminal output of the real530 flow above.
+   * Earlier balcony_lethal_ledger accepts zero/small savedHP; it must not
+   * admit a counterfeit530 terminal certificate through that older route. */
+  const gh_actor_motion terminal=*m;memcpy(held,p,actor->view.size);
+  uint8_t *unchanged=malloc(actor->view.size);CHECK(unchanged);
+  const gh_game_mt death_random=init->random;
+  const unsigned old_release=probe.release_calls,old_sound=probe.sound_calls;
+  for(unsigned bad=0;bad<17;bad++){
+   memcpy(p,held,actor->view.size);*m=terminal;entry->resource=resource;entry->initialize.model.occurrence=0;
+   if(!bad)memset(p+0x17ac,0,4);if(bad==1)memcpy(p+0x17ac,&(uint32_t){12},4);
+   if(bad==2)memcpy(p+0x17ac,&(uint32_t){63},4);if(bad==3)p[0x17b4]=13;
+   if(bad==4)memset(p+0x568,0,2);if(bad==5)memcpy(p+0x5f4,&(uint32_t){1},4);
+   if(bad==6)p[0x3ad]^=2;if(bad==7)m->sequence_offset++;
+   if(bad==8)m->original_call.candidate_offset++;if(bad==9)m->original_call.release_previous=0;
+   if(bad==10)entry->resource.source.generation++;if(bad==11)entry->initialize.model.occurrence=1;
+   if(bad==12)p[0x436]=0;
+   if(bad==13){m->sequence_time=94;memcpy(p+0x41c,&(float){94},4);memcpy(p+0x430,&(float){94},4);}
+   if(bad==14)m->b.borrowed_resource_snapshot_known=1;if(bad==15)p[0x2f5]=1;
+   if(bad==16)m->original_call.blend_frames=3;
+   memcpy(unchanged,p,actor->view.size);
+   gh_enemy202_move denied={.stage=8,.dispatch_pc=0x25e600};
+   CHECK(!gh_enemy202_move_bind_opacity(&denied,&opacity)&&!gh_enemy202_move_bind_impact(&denied,effects));
+   for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player,elf,elf_size)&&
+    denied.frontier==0x25e600&&!denied.death_phase&&!denied.death_fade_phase&&
+    !memcmp(unchanged,p,actor->view.size)&&probe.release_calls==old_release&&probe.sound_calls==old_sound&&
+    !memcmp(expected_heat,init->heat,sizeof(expected_heat))&&!memcmp(&death_random,&init->random,sizeof(death_random)));
+  }
+  memcpy(p,held,actor->view.size);*m=terminal;entry->resource=resource;entry->initialize.model.occurrence=0;
+  gh_enemy202_move death={.stage=8,.dispatch_pc=0x25e600};
+  CHECK(!gh_enemy202_move_bind_opacity(&death,&opacity)&&!gh_enemy202_move_bind_impact(&death,effects));
+  const unsigned primary=probe.death_primary,secondary=probe.death_secondary;
+  probe.pause_release=1;
+  CHECK(gh_enemy202_move_00208be0(&death,enemy,&player,elf,elf_size)&&death.frontier==0x306200&&
+   death.pending_ai_pc==0x25f1f0&&death.death_phase==1&&death.death_fade_phase==1&&
+   probe.last_kind==1&&probe.last_mode==2&&probe.death_primary==primary&&probe.death_secondary==secondary&&
+   word(p+0x2f4)==0x202&&word(p+0x54c)==0x40400000u&&p[0x617]==1&&
+   (word(p+0x16d0)&0x30000u)==0x30000u&&(word(p+0x250)&0x10000u));
+  memcpy(unchanged,p,actor->view.size);
+  CHECK(gh_enemy202_move_00208be0(&death,enemy,&player,elf,elf_size)&&death.frontier==0x306200&&
+   death.death_fade_phase==1&&!memcmp(unchanged,p,actor->view.size)&&probe.death_primary==primary&&
+   probe.death_secondary==secondary&&!memcmp(expected_heat,init->heat,sizeof(expected_heat))&&
+   !memcmp(&death_random,&init->random,sizeof(death_random)));
+  probe.pause_release=0;probe.pause_secondary=1;
+  for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&death,enemy,&player,elf,elf_size)&&
+   death.frontier==0x306200&&death.death_fade_phase==2&&probe.last_kind==9&&probe.last_mode==2&&
+   probe.death_primary==primary+1&&probe.death_secondary==secondary&&!memcmp(unchanged,p,actor->view.size)&&
+   !(word(p+0x548)>>16)&&word(p+0x17ac)==56&&word(p+0x17b4)==12&&
+   !memcmp(expected_heat,init->heat,sizeof(expected_heat))&&!memcmp(&death_random,&init->random,sizeof(death_random)));
+  /* Resume9/2 once and stop at the next real stored SEQ handle release.
+   * This proves both calls completed before2A84A8, without inventing a
+   * downstream item factory or bypassing the ten actual58:59 attachments. */
+  probe.pause_secondary=0;probe.pause_sequence_release=1;
+  for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&death,enemy,&player,elf,elf_size)&&
+   death.frontier==0x306200&&death.death_fade_phase==3&&death.substate67_motion.active&&
+   !death.substate67_motion.complete&&death.substate67_motion.release_previous&&
+   probe.last_kind!=1&&probe.last_kind!=9&&probe.last_mode==2&&
+   probe.death_primary==primary+1&&probe.death_secondary==secondary+1&&
+   !(word(p+0x548)>>16)&&word(p+0x17ac)==56&&word(p+0x17b4)==12&&
+   probe.sound_calls==old_sound&&!memcmp(expected_heat,init->heat,sizeof(expected_heat))&&
+   !memcmp(&death_random,&init->random,sizeof(death_random)));
+  probe.pause_sequence_release=0;free(unchanged);
+ }
  CHECK(!r103_md2_release(entry->b.effects,&actor->view,0,2,&pc));
  gh_enemy_ems_end_em27_escape(owner,&player);
  memcpy(init->heat,heat,sizeof(heat));init->camera=camera_identity;init->active_camera=old_camera;
@@ -430,7 +508,17 @@ static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bi
  /* Original effect initialization consumes the documented seeds. Restore
   * this independent fixture's stream before other original callers run. */
  entry->b.effects=previous;gh_effect_create_forget_on_owner_destroy(provider);free(provider);free(esp);free(emit);
- init->random=random;free(held);free(parts);free(saved);
- printf("PASS registered R103 stamp%u original1D/25BCC0 actual518 C1->528 C1, four real58:27 attachments, singleHIT50/Heat10, sample/sound/Heat retries,24 refusals, complete counter tail to0D, retainedTake unchanged\n",stamp);
+ init->random=random;init->enemies[0x53e]=wait_count;free(held);free(parts);free(saved);
+ printf("PASS registered R103 stamp%u original1D/25BCC0 actual518->%X C1, %u real58:%X attachments, singleHIT50/Heat10, retries, counter terminal%s, retainedTake unchanged\n",stamp,counter_row,attachment_count,attachment_index,lethal?"0202 to25F1F0 with17 immutable denials":"0D");
+ return 0;
+}
+
+/* Keep both original nonlethal stamp cases, then reuse the same producer,
+ * attachments, clock and retry checks for the lethal stamp8 counter. */
+static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bindings *b,
+ const uint8_t *elf,size_t elf_size,unsigned stamp,const uint8_t *core,size_t core_size,const gh_bundle *room)
+{
+ CHECK(!check_r103_escape_counter_case(owner,b,elf,elf_size,stamp,core,core_size,room,0));
+ if(stamp==8)CHECK(!check_r103_escape_counter_case(owner,b,elf,elf_size,stamp,core,core_size,room,1));
  return 0;
 }

@@ -451,6 +451,21 @@ static int reinforcement_front_voice_producer(const gh_actor_model *model)
     (m->motion.offset==w(r->bytes+0x2e8)&&m->sequence_offset==w(r->bytes+0x2ec));
 }
 
+/* 2541C8 reads SoundNo from the new own5E0 after the critical leap.
+ * Pending PCM keeps the captured resource after the Take expires. */
+static int reinforcement_leap_fall_voice_producer(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_r103_balcony(model)||model->root.size<0x17d0)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;const gh_object_view *r=&e->resource;
+ return gh_actor_motion_matches_enemy_call(e,m,0,1,0)&&r->file_extent>=0x5e8&&
+    w(p+0x2f4)==0x701u&&!w(p+0x424)&&!p[0x17c3]&&h(p+0x54a)&&
+    w(p+0x17b4)==24&&w(p+0x17ac)==h(p+0x54a)+24u&&w(p+0x17ac)<=h(p+0x548)&&
+    p[0x17b8]==2&&!p[0x622]&&!w(p+0x6ec)&&
+    (w(p+0x16d0)&~0x1000u)==0x04200002u&&w(p+0x16d4)==0x08000000u&&
+    m->blend_frames==5&&!m->flags&&m->motion.offset==w(r->bytes+0x5e0)&&m->sequence_offset==w(r->bytes+0x5e4);
+}
+
 static int r104_em03_take_profile(const struct voice *,int16_t,int16_t,const uint8_t *,const uint8_t *);
 static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -5337,6 +5352,7 @@ static int registered_critical_birth(const struct voice *v)
     m->motion_owner->blend_frames==3&&gh_actor_motion_arena_critical(m->motion_owner))return 1;
  if(gh_enemy_entry_model_is_r103_balcony(m)&&w(a+0x17b4)==6&&
     gh_enemy_em27_critical_post(m))return 1;
+ if(gh_enemy_r103_leap_critical_post(m))return 1;
  if(v->requested_program!=1)return 0;
  /* 20B960 sees the airborne bit during EM0F's grab. CORE01
   * belongs to the retained FEC/FF0 sample, before the fall binds. */
@@ -6397,6 +6413,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     .requested_bank=bank,.requested_program=program};
   if(!registered_critical_birth(&gate))return unsupported(s,0x2cbf78);
  }
+ if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&
+    gh_enemy_entry_model_is_r103_balcony(model)&&model->root.size>0x17b7&&
+    w(model->root.bytes+0x17b4)==24&&(h(model->root.bytes+0x3ac)&0x20u)){
+  const struct voice gate={.model=model,.part_index=part,.direct_request=1,.source_owner=owner,
+    .requested_bank=bank,.requested_program=program};
+  if(!registered_critical_birth(&gate))return unsupported(s,0x2cbf78);
+ }
  /* A clamped EM04 MD2 critical cannot use CORE121's generic PCM
   * fallback when its actual producer receipt is stale or contradictory. */
  if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&model->work&&model->work->room==0x103&&
@@ -6433,9 +6456,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const int reinforcement_rear_site=!origin&&!program&&model->work&&model->work->room==0x103&&
     air_kind==0x227&&h(model->root.bytes+0x2fe)==0x204&&
     (w(model->root.bytes+0x2f4)==0x20101u||
-     (w(model->root.bytes+0x2f4)==0x101u&&w(model->root.bytes+0x17b4)==6));
+     (w(model->root.bytes+0x2f4)==0x101u&&w(model->root.bytes+0x17b4)==6)||
+     (w(model->root.bytes+0x2f4)==0x701u&&w(model->root.bytes+0x17b4)==24));
  const int reinforcement_rear=reinforcement_rear_site&&part==-1&&
-    (reinforcement_rear_voice_producer(model)||reinforcement_front_voice_producer(model));
+    (reinforcement_rear_voice_producer(model)||reinforcement_front_voice_producer(model)||reinforcement_leap_fall_voice_producer(model));
  if(index==64&&reinforcement_rear_site){
   int32_t actual_bank=-1;
   if(!reinforcement_rear||!gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks,s->registry)||
