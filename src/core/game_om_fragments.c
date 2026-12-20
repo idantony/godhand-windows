@@ -5,6 +5,15 @@
 #include <string.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static const gh_om_fragment_profile profiles[]={
+    /* R201 original19AA80/19AD00 share1C28A0/1C29D0, seven pieces. */
+    {0x32b,0x8c0,0x314c50,0x425630,0x19aa20,0x19aba8,
+     0,{0x40333333,0x3f800000,0x3fcccccd},7,0},
+    {0x32c,0x8c0,0x314cc0,0x425718,0x19aca0,0x19ae28,
+     0,{0x404ccccd,0x3f8ccccd,0x3fb33333},7,0},
+    /* 349 has its own receiving cylinder and disabled attacking sphere;
+     * ordinary enclosingMove remains original1C29D0. */
+    {0x349,0x980,0x315970,0x427148,0x1a3d98,0x1a3fd8,
+     0,{0,0,0},9,1},
     /* 314E10 -> 19BE28/19BF10. The Move wrapper delegates to 1C29D0. */
     {0x32f,0x920,0x314e10,0x4259d8,0x19beb0,0x19c030,
      0,{0x3fb33333,0x400ccccd,0x3fb33333},8,0},
@@ -79,8 +88,12 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
             uint32_t frontier;
             int index;
             if(!b->shapes)return fragment_fail(s,0x1fd9d8,GH_PLACE_UNSUPPORTED);
-            if(gh_hitarea_add_box_001fd9d8(&s->common.hitarea,b->shapes,
-                actor+0x80,center,rotation,profile->box_extent,&index,&frontier))
+            const gh_hitarea_status shape=profile->kind==0x349?
+                gh_hitarea_add_cylinder_001fdc00(&s->common.hitarea,b->shapes,
+                    actor+0x80,center,rotation,0x400ccccd,0x3f4ccccd,&index,&frontier):
+                gh_hitarea_add_box_001fd9d8(&s->common.hitarea,b->shapes,
+                    actor+0x80,center,rotation,profile->box_extent,&index,&frontier);
+            if(shape)
                 return fragment_fail(s,frontier?frontier:0x1fd9d8,GH_PLACE_UNSUPPORTED);
             if(profile->receiver_flag){
                 uint8_t *unit=s->common.hitarea.bytes;
@@ -89,12 +102,32 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         }
         s->stage=2;
     }
-    if(s->stage==2){
-        put(actor,0x5e4,0);
+    if(s->stage==2&&profile->kind==0x349){
+        uint32_t frontier=0;int present=0;
+        if(gh_hitarea_object_create_001fe0e8(b->init,&object->view,0,&s->sphere_unit,&present,&frontier))
+            return fragment_fail(s,frontier?frontier:0x1fe0e8,GH_PLACE_UNSUPPORTED);
+        s->sphere_created=(uint8_t)(present&&!s->sphere_unit.fallback);
+        put(actor,0x604,0);s->stage=3;
+    }
+    if(s->stage==3&&profile->kind==0x349){
+        if(s->sphere_unit.bytes){
+            const uint32_t center[3]={0,0x40400000,0};uint32_t frontier=0;int index;
+            if(gh_hitarea_add_sphere_001fdaf0(&s->sphere_unit,b->shapes,actor+0x80,
+                center,0x3fc00000,&index,&frontier))
+                return fragment_fail(s,frontier?frontier:0x1fdaf0,GH_PLACE_UNSUPPORTED);
+            const uint16_t attack=0x52;memcpy(s->sphere_unit.bytes+0x46,&attack,2);
+            put(s->sphere_unit.bytes,0x4c,20);
+            if(gh_hitarea_object_set_active_001fd668(&s->sphere_unit,0,&frontier))
+                return fragment_fail(s,frontier?frontier:0x1fd668,GH_PLACE_UNSUPPORTED);
+        }
+        s->stage=4;
+    }
+    if(s->stage==2||s->stage==4){
+        put(actor,0x5e4,profile->kind==0x349?1:0);
         put(actor,0x5e8,0);
-        put(actor,0x5ec,7);
+        put(actor,0x5ec,profile->kind==0x349?2:7);
         put(actor,0x5f0,0);
-        const uint16_t no_collision=0xffff, health=1, zero=0;
+        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, zero=profile->kind==0x349?0x2e:0;
         memcpy(actor+0x5f4,&no_collision,2);
         memcpy(actor+0x5f6,&zero,2);
         memcpy(actor+0x548,&health,2);
@@ -104,6 +137,7 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         actor[0x60c]=profile->fragments;
         status=gh_om_fragments_initialize_001c28a0(&s->common);
         if(status)return fragment_fail(s,s->common.frontier,status);
+        if(profile->kind==0x349)put(actor,0x5b8,w(actor+0x5b8)|0x180u);
         s->stage=5;
     }
     s->frontier=0;

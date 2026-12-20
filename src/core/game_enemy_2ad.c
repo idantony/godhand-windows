@@ -118,7 +118,7 @@ int gh_enemy2ad_is_room_supported_profile(const gh_enemy_request *request,uint16
 {
     if(!request||request->object_kind!=0x2ad||request->dependency_kind!=0x2ad||
        request->entry_number!=0x3f)return 0;
-    return room==0x105||(room==0x102&&!request->appearance&&!request->flags&&
+    return room==0x105||((room==0x102||room==0x204)&&!request->appearance&&!request->flags&&
         !request->dependency_flags);
 }
 
@@ -172,7 +172,8 @@ gh_actor_model_status gh_enemy2ad_init_prefix_0028e0e0(gh_enemy2ad_init *state,
         state->stage=1;
     }
     if(state->stage==1){
-        const uint32_t completed = work->room==0x102 ? 0x2000u : 0x4000u;
+        const uint32_t completed = work->room==0x102 ? 0x2000u :
+            work->room==0x204 ? 0x1000u : 0x4000u; /* 28E1C4 -> 28E258 */
         state->stage=(read_word(save.bytes+0x14)&completed)?5:2;
     }
     if(state->stage==2){

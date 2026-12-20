@@ -31,7 +31,8 @@ static gh_game_event_status absent(const gh_event_data_prefix *data, unsigned in
     if (status) return status;
     if ((data->components->event_no != 1 && data->components->event_no != 4 && data->components->event_no != 5 && data->components->event_no != 6 && data->components->event_no != 8 &&
          data->components->event_no != 0x1a && data->components->event_no != 0x1b &&
-         !(index == 3 && (data->components->event_no == 2 || data->components->event_no == 7))) ||
+         !(index == 3 && (data->components->event_no == 2 || data->components->event_no == 7 ||
+           data->components->event_no == 0x2c))) ||
         track.records || track.count ||
         word(view->bytes + 0x10) || word(view->bytes + 0x14))
         return GH_EVENT_UNSUPPORTED;
@@ -81,7 +82,7 @@ static gh_game_event_status effect_sequence(const gh_event_data_prefix *data,
         data->components->event_no == 0x1a || data->components->event_no == 0x1b)
         return absent(data, 4, 0xd1e8, component);
     const int event=data->components->event_no;
-    if (event!=2&&event!=7) return GH_EVENT_UNSUPPORTED;
+    if (event!=2&&event!=7&&event!=0x2c) return GH_EVENT_UNSUPPORTED;
     if (gh_event_component_at((gh_event_components *)data->components, 4, component) ||
         !component->bytes || component->original_offset != 0xd1e8 || component->size != 0x18)
         return GH_EVENT_ARGUMENT;
@@ -109,6 +110,13 @@ static gh_game_event_status effect_sequence(const gh_event_data_prefix *data,
         word(component->bytes + 0x10) || word(component->bytes + 0x14) != 1)
         return GH_EVENT_UNSUPPORTED;
 
+    if (event==0x2c) {
+        /* EV2C uses the single attached OM B7 row on the first cut. */
+        if (word(record)!=0x3b7 || word(record+4) || word(record+8)!=0x3b7 ||
+            word(record+12)!=4 || word(record+16)!=0x101) return GH_EVENT_UNSUPPORTED;
+        *row=record;
+        return GH_EVENT_OK;
+    }
     /* C728 resolves the two -1 actor keys to the camera timeline and NULL.
      * The authored action is a single parentless create with loop-zero gate. */
     if (half(record) != 0xffff || record[2] || record[4] || record[5] ||
@@ -256,8 +264,8 @@ gh_game_event_status gh_event_effect_move_00005050(gh_event_effect_play *state,
         *frontier = 0x306528;
         gh_effect_status child;
         state->sequence_model=NULL;
-        if (state->data->components->event_no==7) {
-            /* REL5288 resolves the row's EL10 and passes it to SetEffect
+        if (state->data->components->event_no==7||state->data->components->event_no==0x2c) {
+            /* REL5288 resolves the row's EL10 or OM B7 and passes it to SetEffect
              * 306528. DAT sub-action +12 skips the cut-12 row. */
             const gh_title_player_view *actor=NULL;
             if (!bindings->event_actor) return GH_EVENT_UNSUPPORTED;

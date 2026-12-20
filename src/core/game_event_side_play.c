@@ -39,7 +39,7 @@ static gh_game_event_status get_component(const gh_event_data_prefix *data, unsi
          (index == 0 || index == 5 || index == 9 || index == 10)) ||
         ((data->components->event_no == 4 || data->components->event_no == 5 || data->components->event_no == 6 || data->components->event_no == 7 ||
           data->components->event_no == 8 || data->components->event_no == 0x1a ||
-          data->components->event_no == 0x1b) &&
+          data->components->event_no == 0x1b || data->components->event_no == 0x2c) &&
          (index == 0 || index == 1 || index == 5 || index == 9 || index == 10)))
         return GH_EVENT_OK;
     return GH_EVENT_UNSUPPORTED;
@@ -67,7 +67,7 @@ static gh_game_event_status scroll_light_track(const gh_event_data_prefix *data,
     if (status) return status;
     if (word(component->bytes + 0x10) || word(component->bytes + 0x14) != track->count)
         return GH_EVENT_UNSUPPORTED;
-    if (data->components->event_no == 1 || data->components->event_no == 0x1b)
+    if (data->components->event_no == 1 || data->components->event_no == 0x1b || data->components->event_no == 0x2c)
         return !track->records && !track->count ? GH_EVENT_OK : GH_EVENT_UNSUPPORTED;
     const unsigned event = data->components->event_no;
     const unsigned keys = (event == 0x1a || event == 8) ? 1 : event == 4 ? 9 : event == 6 ? 11 : event == 7 ? 18 : 2;

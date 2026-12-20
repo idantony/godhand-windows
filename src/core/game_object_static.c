@@ -253,8 +253,10 @@ static gh_object_step_status plan_scroll_forward(const gh_game_object_step *s,
  const gh_scene_mesh_descriptor *d=&object->descriptor;
  const uint8_t *raw=d->script.bytes+d->mesh.descriptor_offset;
  uint32_t info=w(raw+0x34);
- const int yaw_only=(work->room==0x200||work->room==0x204)&&
-    (info==0x42104100u||info==0x42004200u);
+ /* 3195E4/319630 test the authored Y-only bit25 and parallax bit5;
+  * this cScroll operation does not test the room number. Full XYZ bit26
+  * remains a distinct, unresolved branch. */
+ const int yaw_only=(info&0x06000020u)==0x02000000u;
  if(!(w(p+0x350)&0x20000000u)||
     (!yaw_only&&(!(info&0x20u)||(info&0x06000000u))))
   return stop(frontier,0x319520,GH_OBJSTEP_UNSUPPORTED);
@@ -354,10 +356,15 @@ static gh_object_step_status trans_prelude(gh_game_object_step*s,gh_scene_mesh_o
  const gh_object_static_bindings*b=&s->static_objects;uint32_t frontier=0;gh_object_step_status result=GH_OBJSTEP_OK;
  if(!b->camera||!b->camera->constructed)return stop(f,0x31a6b0,GH_OBJSTEP_UNSUPPORTED);
  fenv_t saved;if(feholdexcept(&saved))return stop(f,0x14a3e8,GH_OBJSTEP_UNSUPPORTED);if(fesetround(FE_TONEAREST)){fesetenv(&saved);return stop(f,0x14a3e8,GH_OBJSTEP_UNSUPPORTED);}
- if(w(p+0x2c0)!=10){frontier=0x14a3e8;goto unsupported;}
- float camera[16],pos[3],value[4];memcpy(camera,b->camera->fields,64);for(unsigned i=0;i<3;i++)pos[i]=rf(p+0xb0+i*4);point4(value,camera,pos);
- float depthf=mul(value[3],10);if(!isfinite(depthf)||depthf>=2147483648.0f){frontier=0x31a6b0;goto unsupported;}
- uint32_t z=depthf>=0?(uint32_t)(int32_t)depthf:0;z>>=s->depth_shift&31u;uint16_t short_depth=(uint16_t)z;memcpy(p+0x2ac,&short_depth,2);
+ /* Original14A424 skips31A6B0 whenever the depth mode is not10.
+  * The recovered fixed3 constructor keeps its original signed2AC value. */
+ if(w(p+0x2c0)==10){
+  float camera[16],pos[3],value[4];memcpy(camera,b->camera->fields,64);for(unsigned i=0;i<3;i++)pos[i]=rf(p+0xb0+i*4);point4(value,camera,pos);
+  float depthf=mul(value[3],10);if(!isfinite(depthf)||depthf>=2147483648.0f){frontier=0x31a6b0;goto unsupported;}
+  uint32_t z=depthf>=0?(uint32_t)(int32_t)depthf:0;z>>=s->depth_shift&31u;uint16_t short_depth=(uint16_t)z;memcpy(p+0x2ac,&short_depth,2);
+ }else if(w(p+0x2c0)!=3||!(w(d+0x34)&0x8000u)){
+  frontier=0x14a3e8;goto unsupported;
+ }
  int skip;
  if(!hidden_00319848(s,p,d,work,&skip)){frontier=0x1f8ad8;goto unsupported;}
  if(skip)goto done;

@@ -397,6 +397,7 @@ gh_bgm_status gh_bgm_event_prefetch_002d1c78(gh_bgm_requests *s,
     case 0x2ec59a: path="se/ev/ev08.afs";break;
     case 0x18008e: path="se/ev/ev1a.afs";break;
     case 0x1ad45a: path="se/ev/ev1b.afs";break;
+    case 0x0c8e5a: path="se/ev/ev2c.afs";break;
     default:return fail(s,0x32bb48,GH_BGM_DISC);
     }
     gh_disc_entry archive;

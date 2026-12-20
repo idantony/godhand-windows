@@ -65,7 +65,7 @@ gh_scene_mesh_status gh_scene_meshes_finish_object_reference(gh_scene_meshes*s,g
  if(!o)return GH_MESH_ARGUMENT;if(o->constructor_complete)return GH_MESH_OK;
  if(!s->prepared||!o->factory_ready||!o->handle||!o->node||!o->packet_allocation.pointer)return GH_MESH_BUSY;
  const gh_scene_mesh_descriptor*d=&o->descriptor;const uint8_t*desc=d->script.bytes+d->mesh.descriptor_offset;
- if((d->mesh.flags&~0xc2174320u)||d->node_flags!=0x1001000u||!s->tables->scroll_texture.bytes)return fail(s,0x31d3d0,0,GH_MESH_UNSUPPORTED);
+ if((d->mesh.flags&~0xc217c360u)||d->node_flags!=0x1001000u||!s->tables->scroll_texture.bytes)return fail(s,0x31d3d0,0,GH_MESH_UNSUPPORTED);
  /* Initial pose uses the SCR scale and angles. 3187D8 converts the separate
   * angular velocity at +4C from degrees and enables flag index 3. */
  float angle[3],scale[3],angular_speed[3];
@@ -133,6 +133,8 @@ gh_scene_mesh_status gh_scene_meshes_finish_object_reference(gh_scene_meshes*s,g
  switch(config){case 0:flags|=0x200000;break;case 2:flags|=0x20000;break;case 3:flags|=2;break;case 4:flags|=0x40000;break;case 5:flags|=0x10000000;break;default:flags&=0xefd9fffd;break;}
  if(d->mesh.flags&0x80000000u){flags|=0x4000;w32(p+0x2c4,1);}w32(node+0x380,flags);
  if(d->mesh.flags&0x40000u){flags|=0x2000;w32(p+0x250,u32(p+0x250)|0x10000u);}
+ /* Original31891C reads descriptor byte35 bit7: fixed depth priority3. */
+ if(d->mesh.flags&0x8000u){w16(p+0x2ac,3);w32(p+0x2c0,3);w32(p+0x2c4,1);}
  if(d->mesh.flags&0x100000u)flags|=0x800000;w32(node+0x380,flags);
  p[0x32c]=1;p[0x32e]=255;w16(p+0x330,65535);w32(p+0x2f0,u32(p+0x2f0)|0x800u);
  w32(p+0x324,half_bits(u16(desc+0x3e)));w32(p+0x328,half_bits(u16(desc+0x40)));

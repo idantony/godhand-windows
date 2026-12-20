@@ -39,7 +39,7 @@ typedef gh_object_step_status (*gh_om_pickup_award)(void *,gh_om_item_pickup *,
     const gh_title_player_view *,uint32_t *frontier);
 typedef gh_object_step_status (*gh_om_box_drop_item)(void *,gh_om_box_item_drop *,
  const gh_title_player_view *,uint32_t *frontier);
-typedef struct {
+typedef struct gh_om_frame_runtime {
  gh_game_init_state *init;
  const float *canonical_rate;
  gh_game_collision_solids *solids;

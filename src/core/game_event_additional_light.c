@@ -58,12 +58,12 @@ static gh_game_event_status track_at(gh_event_link *link, const gh_event_data_pr
     if (status) return status;
     if (word(component->bytes + 0x14) != track->count) return GH_EVENT_FORMAT;
     const unsigned event = link->components.event_no;
-    if (event != 1 && event != 2 && event != 4 && event != 5 && event != 6 && event != 7 && event != 8 && event != 0x1a && event != 0x1b)
+    if (event != 1 && event != 2 && event != 4 && event != 5 && event != 6 && event != 7 && event != 8 && event != 0x1a && event != 0x1b && event != 0x2c)
         return GH_EVENT_UNSUPPORTED;
     const unsigned cuts = event == 1 ? EV01_CUTS : event == 2 ? EV02_CUTS :
-        event == 4 ? EV04_CUTS : event == 5 ? EV05_CUTS : event == 6 ? EV06_CUTS : event == 7 ? 22 : event == 8 ? 16 : event == 0x1a ? EV1A_CUTS : EV1B_CUTS;
+        event == 4 ? EV04_CUTS : event == 5 ? EV05_CUTS : event == 6 ? EV06_CUTS : event == 7 ? 22 : event == 8 ? 16 : event == 0x1a ? EV1A_CUTS : event == 0x2c ? 5 : EV1B_CUTS;
     const unsigned rows = event == 1 ? EV01_ROWS : event == 2 ? EV02_ROWS :
-        event == 4 ? EV04_ROWS : event == 5 ? EV05_ROWS : event == 6 ? EV06_ROWS : event == 7 ? 65 : event == 8 ? 51 : event == 0x1a ? EV1A_ROWS : EV1B_ROWS;
+        event == 4 ? EV04_ROWS : event == 5 ? EV05_ROWS : event == 6 ? EV06_ROWS : event == 7 ? 65 : event == 8 ? 51 : event == 0x1a ? EV1A_ROWS : event == 0x2c ? 9 : EV1B_ROWS;
     if (data->camera_count != cuts || track->count != rows || track->stride != ROW_SIZE ||
         track->bytes != rows * ROW_SIZE || !track->records)
         return GH_EVENT_UNSUPPORTED;
@@ -90,6 +90,11 @@ static gh_game_event_status map_keys(const gh_event_data_prefix *data,
         const unsigned cut = key[3], frame = half(key + 6), id = half(key + 0x10);
         const int ev05_extra=event==5&&i==33&&cut==10&&!frame&&id==4&&
             key[0x0d]==2&&key[0x0e]==2;
+        if (event == 0x2c) {
+            static const uint8_t ids[]={2,3,1,2,3,1,1,2,3};
+            if (cut!=(i<3?0:i<6?3:4) || frame || key[0x0d] || id!=ids[i] ||
+                key[0x0e]!=(id==2?0:2)) return GH_EVENT_UNSUPPORTED;
+        }
         if (event == 0x1b && (cut != i / 3 || frame || key[0x0e] != 2 || id != i % 3 + 1))
             return GH_EVENT_UNSUPPORTED;
         /* 6978 keeps FFFF, 8378 maps it to camera-global FF. The four timing
@@ -99,7 +104,7 @@ static gh_game_event_status map_keys(const gh_event_data_prefix *data,
             cut_start[cut] + frame < last_time ||
             key[0x0c] || (key[0x0d] & ~key_flags) ||
             (key[0x0e] != 2 && (event == 1 || key[0x0e] != 1) &&
-             ((event != 4 && event != 5 && event != 6 && event != 7 && event != 0x1a) || key[0x0e])) || key[0x0f] ||
+             ((event != 4 && event != 5 && event != 6 && event != 7 && event != 0x1a && event != 0x2c) || key[0x0e])) || key[0x0f] ||
             id < 1 || (id > 3 && !ev05_extra) || (event==5&&key[0x0d]&&!ev05_extra))
             return GH_EVENT_UNSUPPORTED;
         if (event == 0x1a && (cut != i / 3 || frame || id != i % 3 + 1 ||

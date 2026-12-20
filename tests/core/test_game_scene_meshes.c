@@ -1,6 +1,8 @@
 #include "game_scene_meshes.h"
 #include "game_object_step.h"
 #include "game_stage.h"
+#include "game_room_pack.h"
+#include "scene_at_units.h"
 #include <fenv.h>
 #include <math.h>
 #include "../platform/disc.h"
@@ -71,6 +73,129 @@ static void r102_transform(gh_disc *disc,const void *elf,size_t elf_bytes,
  CHECK(gh_scene_meshes_release_prefix(&meshes)==GH_MESH_OK&&
        gh_game_room_pools_release(&pools)==GH_POOL_OK&&!gh_heap_used(heap)&&gh_heap_destroy(heap)==GH_MEM_OK);
  free(asset);
+}
+
+static uint64_t stage2_source_hash(const uint8_t *p,size_t n)
+{uint64_t v=UINT64_C(14695981039346656037);for(size_t i=0;i<n;i++)v=(v^p[i])*UINT64_C(1099511628211);return v;}
+static void stage2_meshes(gh_disc *disc,const void *elf,size_t elf_bytes,
+ gh_stage_textures *textures,const gh_game_world_light *light)
+{
+ const unsigned counts[]={303,332,101,72,228,149,111,301};unsigned fixed=0,fast=0,yaw=0,total=0;
+ for(unsigned room_number=0x200;room_number<=0x207;room_number++){
+  char path[20];CHECK(!gh_game_room_path((uint16_t)room_number,path));
+  size_t index;gh_disc_entry file;CHECK(!gh_disc_find(disc,path,&index)&&!gh_disc_entry_at(disc,index,&file));
+  uint8_t *asset=malloc((size_t)file.size);CHECK(asset&&!gh_disc_read(disc,index,0,asset,(size_t)file.size));
+  const uint64_t immutable=stage2_source_hash(asset,(size_t)file.size);
+  gh_bundle room;CHECK(!gh_bundle_open(asset,(size_t)file.size,&room));
+  gh_heap *heap=NULL;gh_room_pools pools={0};CHECK(!gh_heap_create(32*1024*1024,&heap)&&
+    !gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
+  gh_game_scene_tables tables={0};gh_boot_work work={.room=(uint16_t)room_number};
+  uint8_t serial=254;gh_scene_meshes meshes={.factory_serial=&serial};
+  const gh_scene_mesh_construction_bindings bindings={textures,light,elf,elf_bytes};
+  if(room_number==0x201){
+   CHECK(gh_scene_meshes_construct_0031d1b0(&meshes,&tables,&work,&room,&pools,heap)==GH_MESH_UNSUPPORTED&&
+     meshes.frontier==0x155678&&serial==255&&!meshes.first.constructor_complete);
+   const uint32_t original=meshes.first.descriptor.mesh.flags;
+   meshes.first.descriptor.mesh.flags|=0x80000u;CHECK(!gh_scene_meshes_bind_construction(&meshes,&bindings));
+   CHECK(gh_scene_meshes_construct_0031d1b0(&meshes,&tables,&work,&room,&pools,heap)==GH_MESH_UNSUPPORTED&&
+     meshes.frontier==0x31d3d0&&meshes.current_index==0&&!meshes.first.constructor_complete&&
+     !meshes.first.object_packet_allocation.pointer&&serial==255);
+   meshes.first.descriptor.mesh.flags=original;
+  }else CHECK(!gh_scene_meshes_bind_construction(&meshes,&bindings));
+  gh_scene_mesh_status built=gh_scene_meshes_construct_0031d1b0(&meshes,&tables,&work,&room,&pools,heap);
+  if(built)fprintf(stderr,"stage2 mesh room%X status%d pc%X index%zu\n",room_number,built,meshes.frontier,meshes.current_index);
+  CHECK(!built&&meshes.count==counts[room_number-0x200]&&meshes.constructed_count==meshes.count&&
+    serial==(uint8_t)(254+meshes.count));total+=(unsigned)meshes.count;
+  gh_game_init_state *init=calloc(1,sizeof(*init));CHECK(init);gh_game_init_state_initialize(init);
+  gh_game_pl_camera camera={0};CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+  const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};memcpy(camera.fields,identity,sizeof(identity));
+  const float camera_yaw=.5f;memcpy(camera.fields+0x224,&camera_yaw,4);
+  gh_game_title_player player={0};int present=0;CHECK(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);
+  gh_scene_at_manager at={0};CHECK(!gh_scene_at_initialize_units_002c0f90(&at,&room,heap,(uint16_t)room_number,1));
+  gh_game_object_step step={0};CHECK(!gh_game_object_step_construct_002c53a8(&step,init));
+  gh_object_static_bindings static_bindings={.meshes=&meshes,.scene_at=&at,.camera=&camera,.player=&player.view,.textures=textures,.world_light=light};
+  CHECK(!gh_game_object_step_bind_static(&step,&static_bindings,elf,elf_bytes));
+  const float half=.5f;memcpy((uint8_t *)&work+0x574,&half,4);step.ratio10_bits=0x3f800000;
+  const uint32_t tick=37;memcpy((uint8_t *)&work+0x210,&tick,4);
+  for(size_t i=0;i<meshes.count;i++){
+   const gh_scene_mesh_object *object;CHECK(!gh_scene_meshes_object_at(&meshes,i,&object)&&object->constructor_complete);
+   uint8_t *root=object->allocation.pointer;const uint32_t flags=object->descriptor.mesh.flags;
+   if(flags&0x8000u){fixed++;CHECK(u32(root+0x2c0)==3&&u32(root+0x2c4)==1&&root[0x2ac]==3&&!root[0x2ad]);}
+   uint32_t pc=0;CHECK(!fesetround(FE_UPWARD));
+   gh_object_step_status moved=gh_object_static_move_one(&step,(gh_scene_mesh_object *)object,&work,&pc);
+   if(moved)fprintf(stderr,"stage2 Move room%X index%zu flags%X pc%X\n",room_number,i,flags,pc);
+   CHECK(!moved&&!pc&&fegetround()==FE_UPWARD&&!step.move_object_stage);CHECK(!fesetround(FE_TONEAREST));
+   if(room_number==0x206&&(flags&0x40u)){
+    const uint8_t *raw=object->descriptor.script.bytes+object->descriptor.mesh.descriptor_offset;fast++;
+    float actual;memcpy(&actual,root+0x310,4);
+    const double amplitude=(double)raw[0x4b]/510.0;
+    double expected=(cos(((double)raw[0x4a]/128.0-1.0)*3.1415927410125732421875*37.0)+1.0)*amplitude;
+    if(raw[0x4a]&&raw[0x4b])CHECK(fabs((double)actual-expected)<.00001);
+    else CHECK(actual==1.0f); /* Authored bl6/bl7 amplitude is zero. */
+   }
+  }
+  CHECK(!fesetround(FE_DOWNWARD));
+  CHECK(!gh_game_object_step_forward_scroll_002c5470(&step,&pools,&work,&(uint32_t){0})&&fegetround()==FE_DOWNWARD);
+  CHECK(!fesetround(FE_TONEAREST));
+  for(size_t i=0;i<meshes.count;i++){
+   const gh_scene_mesh_object *object;CHECK(!gh_scene_meshes_object_at(&meshes,i,&object));
+   if((object->descriptor.mesh.flags&0x06000020u)==0x02000000u){
+    yaw++;CHECK(u32((uint8_t *)object->allocation.pointer+0x104)==0x3f000000u&&((uint8_t *)object->allocation.pointer)[0x140]==4);
+   }
+  }
+  if(room_number==0x201){
+   const gh_scene_mesh_object *bad=NULL;
+   for(size_t i=0;i<meshes.count&&!bad;i++){
+    const gh_scene_mesh_object *object;CHECK(!gh_scene_meshes_object_at(&meshes,i,&object));
+    if((object->descriptor.mesh.flags&0x06000020u)==0x02000000u)bad=object;
+   }
+   CHECK(bad);uint8_t *root=bad->allocation.pointer;const uint8_t count=root[0x2b4];root[0x2b4]=1;
+   const float changed_yaw=.75f;memcpy(camera.fields+0x224,&changed_yaw,4);uint32_t frontier=0;
+   CHECK(gh_game_object_step_forward_scroll_002c5470(&step,&pools,&work,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x319608);
+   for(size_t i=0;i<meshes.count;i++){
+    const gh_scene_mesh_object *object;CHECK(!gh_scene_meshes_object_at(&meshes,i,&object));
+    if((object->descriptor.mesh.flags&0x06000020u)==0x02000000u)CHECK(u32((uint8_t *)object->allocation.pointer+0x104)==0x3f000000u);
+   }
+   root[0x2b4]=count;CHECK(!gh_game_object_step_forward_scroll_002c5470(&step,&pools,&work,&frontier));
+   CHECK(u32(root+0x104)==0x3f400000u);
+  }
+  CHECK(!gh_game_title_player_release(&player));
+  if(room_number==0x201){
+   const gh_scene_mesh_object *priority=NULL;
+   for(size_t i=0;i<meshes.count;i++){
+    const gh_scene_mesh_object *object;CHECK(!gh_scene_meshes_object_at(&meshes,i,&object));
+    uint8_t *root=object->allocation.pointer;const uint32_t hidden=u32(root+0x250)|2u;memcpy(root+0x250,&hidden,4);
+    if(!priority&&(object->descriptor.mesh.flags&0x8000u))priority=object;
+   }
+   CHECK(priority);uint8_t *root=priority->allocation.pointer;
+   const uint32_t visible=u32(root+0x250)&~2u;memcpy(root+0x250,&visible,4);
+   float view[16];memcpy(view,identity,sizeof(view));
+   for(unsigned row=0;row<3;row++){
+    float center=0;for(unsigned axis=0;axis<3;axis++){float m,c;memcpy(&m,root+0x80+axis*16+row*4,4);memcpy(&c,root+0x260+axis*4,4);center+=m*c;}
+    float translation;memcpy(&translation,root+0xb0+row*4,4);view[12+row]=-center-translation;
+   }
+   memcpy(camera.fields+0x80,view,sizeof(view));uint32_t frontier=0;
+   /* Real14A3E8 finishes using fixed depth3 before the genuine missing
+    * projection dependency. This is a bounded native command proof. */
+   gh_object_step_status trans=gh_game_objects_trans_static_0030f650(&step,&pools,&work,&frontier);
+   if(trans!=GH_OBJSTEP_UNSUPPORTED||frontier!=0x14d0e8||step.pending.object!=priority)
+    fprintf(stderr,"R201 fixed Trans status%d pc%X phase%u index%zu pending%p expected%p depth%u\n",trans,frontier,step.trans_phase,step.trans_index,(const void *)step.pending.object,(const void *)priority,(unsigned)root[0x2ac]);
+   CHECK(trans==GH_OBJSTEP_UNSUPPORTED&&
+     frontier==0x14d0e8&&step.trans_phase==1&&step.pending.object==priority&&root[0x2ac]==3&&!root[0x2ad]&&!priority->render_ready);
+   CHECK(gh_game_objects_trans_static_0030f650(&step,&pools,&work,&frontier)==GH_OBJSTEP_UNSUPPORTED&&
+     frontier==0x14d0e8&&root[0x2ac]==3&&!root[0x2ad]);
+   gh_game_object_step refused=step;refused.trans_stage=refused.trans_phase=0;refused.trans_index=0;
+   memset(&refused.pending,0,sizeof(refused.pending));const uint32_t invalid_mode=7,fixed_mode=3;
+   memcpy(root+0x2c0,&invalid_mode,4);
+   CHECK(gh_game_objects_trans_static_0030f650(&refused,&pools,&work,&frontier)==GH_OBJSTEP_UNSUPPORTED&&
+     frontier==0x14a3e8&&root[0x2ac]==3&&!root[0x2ad]);memcpy(root+0x2c0,&fixed_mode,4);
+  }
+  CHECK(!gh_scene_at_units_release(&at));free(init);
+  CHECK(!gh_scene_meshes_release_prefix(&meshes)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
+  CHECK(stage2_source_hash(asset,(size_t)file.size)==immutable);free(asset);
+ }
+ CHECK(total==1597&&fixed==2&&fast==2&&yaw);
+ printf("PASS real stage2 SCP: %u meshes across eight rooms, two fixed priorities/two bit6 descriptors and %u original yaw-only forwards; mutation/retry, FEnv and scoped cleanup\n",total,yaw);
 }
 
 int main(int argc,char**argv){
@@ -153,5 +278,6 @@ int main(int argc,char**argv){
  gh_stage_textures_destroy(textures);
  CHECK(gh_stage_textures_create(&textures)==GH_STAGE_OK);
  r102_transform(d,elf,elf_bytes,textures,light);
+ stage2_meshes(d,elf,elf_bytes,textures,light);
  gh_stage_textures_destroy(textures);free(light);free(elf);free(raw);gh_disc_close(d);return 0;
 }

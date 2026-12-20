@@ -463,7 +463,7 @@ static gh_game_door_bindings scene_door_bindings(gh_startup_host *h,const gh_gam
         .scenario={s->scenario_bytes,s->scenario_bytes_size,s->scenario},.messages=s->scene_ui,
         .prepare=s->prepare,.player=s->title_player,.scene_step=s->step,.fade=&h->fade,.display=&h->display,
         .external=scene_door_player_aux,.context=h,
-        .same_room=(h->work.room==0x101||h->work.room==0x200)?scene_door_same_room:NULL};
+        .same_room=(h->work.room==0x101||h->work.room==0x200||h->work.room==0x204)?scene_door_same_room:NULL};
     return b;
 }
 static gh_checkpoint_bindings scene_checkpoint_bindings(gh_startup_host *h,
