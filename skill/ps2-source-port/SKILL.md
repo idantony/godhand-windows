@@ -1307,6 +1307,17 @@ and one that attacks again during landing. Compare saved HP, the second
 hit, counter draws and retirement on each route. Qualify the completed
 motion sample before checking the next cursor.
 
+When a shared table changes, check each slot against the original loaded
+image. Select by the live actor type after an exchange and keep the
+fixed and random branches separate. Compare two fresh-start traces from
+the beginning before resuming a later diagnostic checkpoint. With God
+Hand logs use `python -B tools/compare-native-routes.py OLD NEW`.
+Read the first change in random state, enemy observations, player HP,
+consumed input and room separately. The first changed draw can precede
+any visible change in the target. Compare both HP transitions on the
+hit and inspect the next few frames. Use the report for diagnosis only.
+A shorter trace or a matching prefix cannot certify a later room.
+
 Collect a timeline in a single pass before choosing a fork. For the God
 Hand trace, run `python -B tools/wave-timeline.py LOG --room 0x101
 --first 66785 --last 68133 --actions` on run 4681. Track the handle and
