@@ -1297,7 +1297,9 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy)return transform_air_entry(s,p);
     if(word(p+0x564)==0x227)
         return card_air_owner(s,p)&&(p[0x2f6]?gh_actor_motion_bound_card_air(s->runtime.motion):
-            (word(p+0x16d0)==0x04200002u||(word(p+0x16d0)==0x04200802u&&
+            (word(p+0x16d0)==0x04200002u||
+             (word(p+0x16d0)==0x24200002u&&registered_r101_reaction_exchange(s,p))||
+             (word(p+0x16d0)==0x04200802u&&
               (r102_armed_em27(s->enemy,p)||registered_balcony_unarmed(s,p))))&&
             gh_enemy_em27_fall_recovery_post(s->enemy,s->player));
     if(word(p+0x564)==0x214||word(p+0x564)==0x215){

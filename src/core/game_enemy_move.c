@@ -2806,7 +2806,11 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                (entry[1]!=0x35+row&&entry[1]!=0x49+row)||mode||flags!=(phase==5?3u:7u))
                 return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         }
-        if((wave4_short&&(entry[0]!=0x58||entry[1]!=0x2c||mode||flags!=3u))||
+        /* For a registered fourth-wave 144/14C, the retained
+         * sequence was matched to the emitted record above. */
+        if((wave4_short&&(entry[0]!=0x58||(entry[1]!=0x2c&&
+             !(entry[1]==0x5a&&registered_sequence&&gh_enemy_entry_model_is_r101_wave4(s->runtime.motion->b.model)))||
+             mode||flags!=3u))||
            (devil_ranged&&(entry[0]!=0x58||entry[1]<0x42||entry[1]>0x45||
              (ranged_index&&entry[1]!=ranged_index)||mode||flags!=5u))||
            (devil_melee&&(entry[0]!=0x58||entry[1]!=0x4e||mode||flags!=7u))||
@@ -3433,6 +3437,16 @@ static int registered_north_exchange(const gh_enemy202_move *s,const uint8_t *p)
 {
     return s->runtime.entry&&s->runtime.entry->b.work&&s->runtime.entry->b.work->room==0x101&&
         registered_em27_default_placement(s,p)&&gh_enemy_entry_has_exchange_item(s->runtime.entry);
+}
+
+/* Only the shared unarmed hit reactions accept both sets of MD0
+ * placements. Northern movement and pickup checks stay separate. */
+static int registered_r101_reaction_exchange(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return registered_north_exchange(s,p)||(s->enemy&&s->runtime.motion&&
+        s->runtime.motion==&s->enemy->motion.motion&&gh_enemy_entry_model_is_r101_wave4(s->runtime.motion->b.model)&&
+        registered_unarmed16_owner(s,p)&&gh_enemy_entry_has_exchange_item(s->runtime.entry)&&
+        positive_hp(p)&&!word(p+0x6f0)&&!word(p+0x708)&&p[0x17c3]<=1&&!invalid_registered_motion_witness(s));
 }
 
 static int exchanged_stride_return(const gh_enemy202_move *s,const uint8_t *p)
@@ -15635,7 +15649,14 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             gh_enemy_entry_model_has_registered_resource(motion->b.model)&&!invalid_registered_motion_witness(s)&&
             bound_recovery_row(s,0xfec)&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
             motion->motion.frames==102&&completed_interval_sample(motion,p,5);
-        const int followup=side_grab||registered_grab||twin_grab||arena_grab||at3_em00||opening||west_em0a;
+        /* The exchanged MD0 still uses 234DE0's 50C pair. Both
+         * candidates keep four intervals, unlike the MD1 grab. */
+        const int wave4_grab=gh_enemy_entry_model_is_r101_wave4(motion->b.model)&&
+            registered_unarmed16_owner(s,p)&&positive_hp(p)&&p[0x17c3]<=1&&
+            (word(p+0x2f4)==0x14b00||(!word(p+0x2f4)&&p[0x436]&&(flags&0x10)))&&
+            bound_attack_pair(s,(const uint16_t[]){0x50c},1)&&motion->motion.frames==61&&
+            completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&completed_interval_sample(motion,p,4);
+        const int followup=wave4_grab||side_grab||registered_grab||twin_grab||arena_grab||at3_em00||opening||west_em0a;
         const unsigned heat=heat_category(s);
         const int choose=heat>=3&&!(number(word(p+0x17cc))>0)&&(flags&0x10u);
         if(!devil&&heat>=3&&!followup&&(!wave_em02||choose))

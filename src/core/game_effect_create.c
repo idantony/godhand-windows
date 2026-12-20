@@ -277,14 +277,16 @@ static int registered_card_stun_actor(const gh_actor_model *model,const gh_title
   * Its identity comes from the live registered part, like the twin's. */
  return (gh_effect_registered_r101_em27_short_owner(model,actor)||
     (model&&model->work&&model->work->room==0x101&&model->motion_owner&&
-     gh_enemy_entry_model_is_placed_em27(model)&&actor==&model->enemy_entry->object.view&&
-     actor->size>=0x17d0&&actor->bytes==model->root.bytes&&w(actor->bytes+0x564)==0x227&&
+     (gh_enemy_entry_model_is_placed_em27(model)||gh_enemy_entry_model_is_r101_wave4(model))&&
+     actor==&model->enemy_entry->object.view&&actor->size>=0x17d0&&
+     actor->bytes==model->root.bytes&&w(actor->bytes+0x564)==0x227&&
      gh_enemy_entry_has_exchange_item(model->enemy_entry)&&
      ((w(actor->bytes+0x16d0)&0x80u)||(street_stun_recoil(model,actor->bytes)&&
        h(actor->bytes+0x54a)&&w(actor->bytes+0x17ac)<=h(actor->bytes+0x548)&&
        ((w(actor->bytes+0x17b4)==5&&w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+5u)||
         (w(actor->bytes+0x17b4)==12&&!actor->bytes[0x622]&&
-         w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+24u)))))||
+         (w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+24u||
+          (gh_enemy_entry_model_is_r101_wave4(model)&&w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+12u)))))))||
     (gh_enemy_entry_model_is_r103_balcony(model)&&actor==&model->enemy_entry->object.view)||
     /* 258290 drops OM363 before the stun marker is released. Its part
      * still belongs to the same registered MD0, independent of the OM. */

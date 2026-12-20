@@ -1016,8 +1016,148 @@ static void check_wave4_partner(gh_enemy_ems *owner,gh_room_state *room,gh_game_
   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2311a8&&release.sentinel_calls==2);
  }
  C(!memcmp(&before,&init->random,sizeof(before)));
+ /* Interrupt rank-five attacks with PL00's published Give12.
+  * Check the same clip at impact and after the Give bit has cleared. */
+ memcpy(p,saved,actor->view.size);
+ const uint32_t manager=word(init->enemies+0x514);
+ uint8_t *rank=enemy->entry.b.save.bytes+0x1c;const uint32_t prior=word(rank);
+ const uint8_t heat=init->heat[0x10];
+ put(init->enemies+0x514,0);memcpy(rank,&(uint16_t){4000},2);
+ init->heat[0x10]=0;put(p+0x54c,0);
+ put(p+0x250,word(p+0x250)&~0x8000u);put(raw+0x250,word(raw+0x250)&~0x8000u);
+ memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
+ memcpy(player.alias_f0,(float[]){1000,0,1001,1},16);
+ gh_hitarea_object give[5],take,old=enemy->hitareas.units[0];
+ gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
+ publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,12,give,&take,matrices,&lb,pause);
+ enemy->hitareas.units[0]=take;
+ init->heat[0x10]=1;
+ put(raw+0x15f4,0x10);put(raw+0x2f4,0x10b00);
+ static const struct {unsigned row,action,behavior,status,flags;float time,step;} clips[]={
+  {0x138,0x11600,0x24300002,0x08000000,0x9c1,19.199997f,1.2f},
+  {0x6b8,0x11500,0x24300002,0x08000400,0xdc2,93.f,1.f},
+  {0x150,0x11500,0x24200002,0x08000400,0x180,19.499996f,1.5f},
+  {0x138,0x11600,0x24200002,0x08000000,0x8c0,10.799998f,1.2f},
+  {0x098,0x01600,0x24200402,0x08000000,0,0,1.2f},
+  {0x50c,0x14b00,0x24200002,0x08000400,0,0,1.f}
+ };
+ for(unsigned test=0;test<sizeof(clips)/sizeof(*clips);test++)for(unsigned mirror=0;mirror<2;mirror++){
+  const unsigned at=clips[test].row,critical=!!(clips[test].flags&0x100);
+  if(at==0x98&&mirror)continue;
+  memcpy(p,saved,actor->view.size);init->random=before;
+  put(p+0x250,word(p+0x250)&~0x8000u);
+  memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
+  put(p+0x2f4,clips[test].action);
+  put(p+0x548,0x01420142);put(p+0x54c,0);put(p+0x5a8,0x3f800000);put(p+0x570,0xffff);
+  p[0x17c3]=(uint8_t)mirror;put(p+0x104,0);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  gh_actor_motion_call bind={0};release=(turn_release_probe){0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+at),word(r.bytes+at+(at==0x98?4:8)),
+    0,10,2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x16d0,clips[test].behavior);put(p+0x16d4,clips[test].status);
+  put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  put(p+0x5b4,0);memset(p+0x17ca,0,2);put(p+0x3ac,clips[test].flags);
+  m->sequence_time=clips[test].time;
+  m->sequence_window=m->step_dt=clips[test].step;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+m->step_dt},4);
+  if(at==0x50c){
+   for(unsigned valid=0;valid<=1;valid++){
+    gh_enemy202_move tail={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x234d30,.substate67_stage=180};
+    m->original_call.release_previous=valid;
+    int rc=gh_enemy202_move_00208be0(&tail,enemy,&player,elf,elf_bytes);
+    if(tail.frontier!=(valid?0x26ef60u:0x26f1d8u))fprintf(stderr,"W4_GRAB valid%u pc%X\n",valid,tail.frontier);
+    C(rc&&tail.frontier==(valid?0x26ef60u:0x26f1d8u)&&!memcmp(&init->random,&before,sizeof(before)));
+   }
+   continue;
+  }
+  gh_enemy202_hit_call hit={0};
+  C(gh_enemy_em27_triangle_take(enemy,p));
+  m->original_call.candidate_offset+=4;
+  C(!gh_enemy_em27_triangle_take(enemy,p)&&gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&
+    pc==0x20a178&&!hit.phase&&word(p+0x548)>>16==322&&!memcmp(&init->random,&before,sizeof(before)));
+  m->original_call.candidate_offset-=4;
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+  if(rc)fprintf(stderr,"W4_HIT row%X mirror%u rc%d pc%X phase%u\n",at,mirror,rc,pc,hit.phase);
+  C(!rc&&hit.phase==5&&hit.reacted&&hit.effect==0x12&&word(p+0x2f4)==(critical?0x701u:0x101u));
+  const gh_game_mt done=init->random;
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&!memcmp(&done,&init->random,sizeof(done)));
+  C(word(p+0x17ac)==322&&word(p+0x17b4)==(critical?24u:12u)&&word(p+0x548)>>16==(critical?274u:298u));
+  C(gh_enemy_em27_critical_post(live.model)==(int)critical);
+  put(p+0x16d0,0x24200002);put(p+0x16d4,0x08000000);
+  if(!critical){
+   C(gh_enemy_em27_triangle_take(enemy,p));
+   put(p+0x17ac,321);C(!gh_enemy_em27_triangle_take(enemy,p));
+   continue;
+  }
+  C(gh_enemy_em27_critical_post(live.model));
+  put(p+0x17ac,321);C(!gh_enemy_em27_critical_post(live.model));put(p+0x17ac,322);
+  m->original_call.release_previous=0;C(!gh_enemy_em27_critical_post(live.model));
+ }
+ enemy->hitareas.units[0]=old;
+ for(unsigned j=0;j<5;j++)C(!gh_hitarea_shapes_abort_object(give+j,&pc)&&
+    !gh_hitarea_object_release_empty_001fe278(give+j,&pc));
+ C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ /* Republish a centered Give2A. The 20A4CC branch adds Heat on the
+  * active swing, but this Give keeps its original five points. */
+ init->heat[0x10]=0;init->random=before;
+ memcpy(p,saved,actor->view.size);
+ put(p+0x250,word(p+0x250)&~0x8000u);put(p+0x54c,0);
+ memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
+ publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,3,give,&take,matrices,&lb,pause);
+ enemy->hitareas.units[0]=take;
+ put(raw+0x2f4,0x10900);put(raw+0x5e8,29);put(raw+0x15f4,0x10);raw[0x1684]=1;
+ for(unsigned i=0;i<2;i++){
+  put(raw+0x1660+i*4,0x17);put(raw+0x1668+i*4,5);put(raw+0x1670+i*4,0x2a);put(raw+0x1678+i*4,0);
+ }
+ put(raw+0x1680,0xa000a);
+ C(!gh_hitarea_object_set_active_001fd668(give,0,&pc));
+ put(p+0x54c,0);put(give->bytes+0x44,0x2a000a);put(give->bytes+0x4c,5);
+ C(!gh_hitarea_object_set_active_001fd668(give,1,&pc)&&!gh_hitarea_object_set_active_001fd668(&take,1,&pc)&&
+   !gh_collision_pairs_step_002b9d58(enemy->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+ gh_hitarea_frame ledger={0};
+ C(!gh_frame_counter_advance(work)&&
+   !gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
+ C(word(take.bytes+0x44)==0x2a000a&&word(take.bytes+0x4c)==5);
+ static const struct {unsigned row,action,flags,active,mirror;float time,step;} bursts[]={
+  {0x138,0x11600,0x9c1,0,0,39.600010f,1.2f},
+  {0x150,0x11500,0x880,0,1,16.499996f,1.5f},
+  {0x12c,0x11500,0x840,1,0,9.999995f,1.249999f},
+  {0x1b8,0x14200,0,1,0,38.f,1.f}
+ };
+ for(unsigned k=0;k<sizeof(bursts)/sizeof(*bursts);k++){
+  const unsigned at=bursts[k].row,on=bursts[k].active,mirror=bursts[k].mirror;
+  init->heat[0x10]=(uint8_t)on;put(raw+0x2f4,on?0x10800:0x10900);
+  put(p+0x2f4,bursts[k].action);put(p+0x548,0x00fa0142);put(p+0x54c,0);
+  put(p+0x570,0xffff);p[0x17c3]=(uint8_t)mirror;put(p+0x5a8,0x3f800000);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  gh_actor_motion_call bind={0};release=(turn_release_probe){0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+at),word(r.bytes+at+(at==0x1b8?4:8)),
+    0,at==0x1b8?5:10,2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x16d0,at==0x138?0x24300002:0x24200002);put(p+0x16d4,at==0x12c||at==0x150?0x08000400:0x08000000);
+  put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  put(p+0x5b4,0);memset(p+0x17ca,0,2);put(p+0x3ac,bursts[k].flags);
+  put(p+0x17ac,274);put(p+0x17b4,12);
+  m->sequence_time=bursts[k].time;
+  m->sequence_window=m->step_dt=bursts[k].step;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+m->step_dt},4);
+  gh_enemy202_hit_call hit={0};
+  m->original_call.candidate_offset+=4;
+  C(gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&!hit.phase&&word(p+0x548)>>16==250);
+  m->original_call.candidate_offset-=4;
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+  if(rc)fprintf(stderr,"W4_HEAT row%X rc%d pc%X phase%u\n",at,rc,pc,hit.phase);
+  C(!rc&&hit.phase==5&&hit.reacted&&hit.effect==0x2a&&word(p+0x2f4)==0x101);
+  C(word(p+0x17ac)==250&&word(p+0x17b4)==5&&word(p+0x548)>>16==245);
+  C(gh_enemy_em27_critical_post(live.model)==(at==0x138));
+  C(on?gh_enemy_em27_activation_take(enemy,p,&player):gh_enemy_heat_exhaustion_post(enemy,p,&player));
+  put(p+0x17ac,249);C(!gh_enemy_em27_critical_post(live.model));
+ }
+ enemy->hitareas.units[0]=old;
+ C(!gh_hitarea_shapes_abort_object(give,&pc)&&!gh_hitarea_object_release_empty_001fe278(give,&pc));
+ C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ init->random=before;memcpy(p,saved,actor->view.size);free(saved);
+ put(rank,prior);put(init->enemies+0x514,manager);init->heat[0x10]=heat;
  *m=original_motion;live.model->motion_owner=old_owner;live.model->blend_globals=old_blend;
- memcpy(p,saved,actor->view.size);free(saved);
 }
 
 /* 21D194's alternate C1 keeps the 8E4 motion but emits a different

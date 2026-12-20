@@ -385,7 +385,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     /* 28FCB0 doubles the HP loss during Heat. The power in 17B4
      * survives release even when the player has since left Heat. */
     const int heated=heated_kick_loss(p)&&
-        (registered_balcony_unarmed(s,p)||registered_north_exchange(s,p)||(word(p+0x560)==0x3e3&&
+        (registered_balcony_unarmed(s,p)||registered_r101_reaction_exchange(s,p)||(word(p+0x560)==0x3e3&&
          gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)));
     const int follow=lethal||(power==12&&before==hp+12)||heated;
     if(before>half(p+0x548)||(!critical&&!follow))return 0;
@@ -429,7 +429,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
            completed_registered_motion_call(s,0,3,2u*mirror)&&completed_interval_sample(s->runtime.motion,p,0))))||
         (heated&&entry->b.init->heat[0x10]&&
          ((bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror))||
-          ((registered_balcony_unarmed(s,p)||registered_north_exchange(s,p))&&half(p+0x3ac)==0x218&&bound_recovery_row(s,row)&&
+          ((registered_balcony_unarmed(s,p)||registered_r101_reaction_exchange(s,p))&&half(p+0x3ac)==0x218&&bound_recovery_row(s,row)&&
            completed_registered_motion_call(s,0,5,2u*mirror)))))&&
         gh_enemy_em27_triangle_take(s->enemy,p)&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
