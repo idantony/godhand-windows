@@ -540,6 +540,35 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
    const gh_game_mt complete=init->random;const uint8_t after_serial=serial;gh_game_title_player *again=NULL;
    C(!gh_enemy_actor_enter_002905d0(actor,&b,&request,0,0,&again)&&again==object&&serial==after_serial&&
      !memcmp(&complete,&init->random,sizeof(complete)));
+   if(substate==1&&!held){
+    /* Exercise 20FBB8 with the actual post-exchange actor. In particular
+     * R300 stamp 10 changes from Init's 1560 pair to 1810 on first Move. */
+    gh_game_title_player player={0};int present=0;
+    C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);
+    put(player.view.bytes+0x548,0x00640064);put(player.view.bytes+0x574,2);
+    float xyz[3];memcpy(xyz,object->view.alias_f0,12);xyz[2]+=16;
+    memcpy(player.view.alias_f0,xyz,12);memcpy(player.view.bytes+0x630,xyz,12);
+    gh_bundle_entry pfd;gh_scene_nearcheck navigation={0};gh_scene_at_manager at={0};
+    C(!gh_bundle_find(&bundle,"PFD",0,&pfd)&&!gh_scene_nearcheck_bind_0031c1d0(&navigation,&pfd)&&
+      !gh_scene_at_initialize_units_002c0f90(&at,&bundle,heap,target,1));
+    gh_game_pl_camera camera={0};gh_game_camera *prior=init->active_camera;
+    C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+    init->active_camera=camera.identity;
+    memcpy(camera.fields+0x200,object->view.alias_f0,12);memcpy(camera.fields+0x210,xyz,12);
+    gh_object_opacity_environment opacity={init,&camera,&player.view,1};
+    gh_enemy202_move move={0};
+    C(!gh_enemy202_move_bind_navigation(&move,&navigation)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&
+      !gh_enemy202_move_bind_opacity(&move,&opacity));
+    gh_actor_motion_status result=gh_enemy202_move_00208be0(&move,actor,&player.view,elf,elf_bytes);
+    if(result)fprintf(stderr,"R%03X EM0B stamp%u app%u Move pc%X stage%u\n",target,request.entry_number,request.appearance,move.frontier,move.stage);
+    C(!result&&move.original_returned&&p[0x2f6]==1);
+    if(request.appearance==5&&runtime==0x205)pair=0x1810;
+    if(request.appearance==24)pair=runtime==0x21e?0x13f8:runtime==0x245?0xbcc:0x3f4;
+    if(request.appearance==25)pair=0x43c;
+    C(actor->motion.motion.motion.offset==word(em+pair));
+    init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&navigation);
+    C(!gh_game_title_player_release(&player));
+   }
    C(!gh_enemy_actor_shutdown_native(actor)&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&
      !gh_collision_pair_shapes_have_live(&pairs));free(actor);
    for(unsigned j=0;j<64;j++)C(effects->resources[j].kind!=0x72);
@@ -932,6 +961,8 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
  else puts("PASS original R204 same-owner SetEm D/0/3/4/5/6/7 with true heavy app7 and 3B7 attachments, Radar4/StartAction, idempotent retry; all twelve205 placements and cleanup");
 }
 
+#include "r206_ems_fixture.inc"
+
 int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&disc));size_t roomBytes,emBytes,coreBytes;uint8_t*roomData=load(disc,"st1/r100.dat",&roomBytes),*emData=load(disc,"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elfBytes);C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);gh_bundle roomBundle,coreBundle;C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));gh_bundle_entry idd,ems;C(!gh_id_find_language_data(&coreBundle,&idd)&&!gh_bundle_find(&roomBundle,"EMS",0,&ems));
  gh_heap*heap;C(!gh_heap_create(64*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&roomBundle,heap));gh_game_init_state*init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(init,&frontier));gh_boot_work work={0};work.room=0x100;work.phase569=2;uint32_t seDisabled=0x20000000;memcpy((uint8_t*)&work+0x5e4,&seDisabled,4);uint8_t saveBytes[GH_CORE_SAVE_BYTES];gh_core_save_view save={saveBytes,sizeof(saveBytes)};C(!gh_core_save_system_init(save));uint8_t state=0;float rate=1;C(!gh_game_init_002a5b18(init,&work,&state,&rate,save));rate=1;
  gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));gh_game_cockpit*cockpit;C(!gh_game_cockpit_create(runtime,ids,&init->random,&cockpit)&&!gh_game_cockpit_initialize_00140c88(cockpit,save));
@@ -961,6 +992,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  C(!gh_actor_model_sound_return(shutdown_model));
  C(!gh_enemy_actor_shutdown_native(enemy)&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));free(enemy);C(!fesetround(FE_TONEAREST));
  verify_r200_sound_owner(disc);
+ verify_r206_ems_entry(disc,&b);
  verify_stage2_entry(disc,&b,0x201,0);
  verify_stage2_entry(disc,&b,0x204,0);
  verify_stage2_entry(disc,&b,0x205,0);

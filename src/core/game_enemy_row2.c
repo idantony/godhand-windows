@@ -469,6 +469,40 @@ int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
 {
+ /* R206 EMS uses the same cEm00 factory/virtual Init. SetEm consumes
+  * only bit31 before admission; positions remain original request inputs. */
+ if(room==0x206&&request&&request->object_kind==0x20c&&!request->dependency_flags){
+  static const struct {uint8_t stamp,dependency,appearance;uint32_t flags;} rows[]={
+   {0,0x0c,0,0x00000000u},
+   {1,0x01,0,0x00000000u},
+   {2,0x01,0,0x00000000u},
+   {4,0x01,0,0x40000000u},
+   {5,0x01,0,0x40000000u},
+   {6,0x05,6,0x50000000u},
+   {7,0x1a,0,0x40000008u},
+   {8,0x01,0,0x40000000u},
+   {9,0x1a,0,0x40000008u},
+   {10,0x01,0,0x40000000u},
+   {11,0x1a,0,0x40000008u},
+   {12,0x01,0,0x40000000u},
+   {13,0x1a,0,0x40000008u},
+   {14,0x01,0,0x40000000u},
+   {15,0x1a,0,0x40000008u},
+   {16,0x01,0,0x40000000u},
+   {17,0x1a,0,0x40000008u},
+   {18,0x01,0,0x40000000u},
+   {19,0x1a,0,0x40000008u},
+   {20,0x01,0,0x40000000u},
+   {21,0x1a,0,0x40000008u},
+   {22,0x01,0,0x40000000u},
+   {24,0x01,0,0x00000000u},
+   {25,0x01,0,0x00000000u},
+  };
+  for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i)
+   if(request->entry_number==rows[i].stamp)return request->dependency_kind==0x200u+rows[i].dependency&&
+    request->appearance==rows[i].appearance&&request->flags==rows[i].flags;
+  return 0;
+ }
  /* Original R203 EMS uses the same cEm00 virtual Init with three EM06 models. */
  if(room==0x203&&request&&request->object_kind==0x206&&!request->dependency_flags){
   static const uint16_t deps[]={0x20b,0x208,0x21c};
@@ -580,6 +614,14 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x21c:*occurrence=0;return GH_ACTOR_MODEL_OK;
         case 0x208:*occurrence=1;return GH_ACTOR_MODEL_OK;
         case 0x20b:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        }
+    } else if(kind==0x20c){
+        /* 44D620[0C] ->2DE0D0; dependency table44DA90. */
+        switch(dependency){
+        case 0x201:*occurrence=4;return GH_ACTOR_MODEL_OK;
+        case 0x205:*occurrence=1;return GH_ACTOR_MODEL_OK;
+        case 0x20c:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        case 0x21a:*occurrence=3;return GH_ACTOR_MODEL_OK;
         }
     } else if(kind==0x20b){
         /* Original44D620[0B] ->2DE088. */

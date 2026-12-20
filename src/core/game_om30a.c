@@ -67,4 +67,59 @@ gh_scene_placement_status gh_ol11_initialize_00174890(gh_om30a_state *s,gh_om_ob
  }
  *out=1;return GH_PLACE_OK;
 }
+/* 316EE0/3172D0/317340 ->1739F0/178FC8/179D58 share1C7D98.
+ * OL1A adds nine records and its height1/radius.6 cylinder. */
+gh_scene_placement_status gh_ol10_19_construct(unsigned kind,void *data,size_t n,gh_title_player_view *out)
+{
+ if((kind!=0x410&&kind!=0x419&&kind!=0x41a)||!data||!out)return GH_PLACE_ARGUMENT;
+ if(n<(kind==0x41a?0x9c0u:0x8a0u))return GH_PLACE_BOUNDS;
+ gh_scene_placement_status status=gh_om_pushable_construct_001c7d98(data,n,out);
+ if(status)return status;
+ uint8_t *p=data;out->original_vtable214=kind==0x410?0x420fe0:kind==0x41a?0x421938:0x421848;put(p,0x214,out->original_vtable214);
+ for(unsigned i=0;i<(kind==0x41a?9u:6u);i++){const size_t r=0x660+(size_t)i*0x60;for(unsigned v=0;v<5;v++)vf0(p,r+v*16);p[r+0x54]=0;}
+ return GH_PLACE_OK;
+}
+/* The two Init methods use different actual receiving shapes, followed by
+ * the same layer0/40 and parts1..5 initialization. */
+gh_scene_placement_status gh_ol10_19_initialize(gh_om30a_state *s,gh_om_object *o,
+ const gh_om_initializer_bindings *b,int *out)
+{
+ if(!s||!o||(o->source.type!=0x410&&o->source.type!=0x419&&o->source.type!=0x41a)||!out)return GH_PLACE_ARGUMENT;
+ *out=0;s->frontier=0;int original=0;
+ gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(&s->common,o,b,&original);
+ if(status)return fail(s,s->common.frontier,status);
+ if(!original)return fail(s,0x1b6fb8,GH_PLACE_UNSUPPORTED);
+ uint8_t *p=o->view.bytes;
+ if(!s->stage){
+  if(!b->init)return fail(s,0x1fe218,GH_PLACE_UNSUPPORTED);
+  uint32_t pc=0;int present=0;
+  if(gh_hitarea_object_create_001fe218(b->init,&o->view,2,&s->common.hitarea,&present,&pc))return fail(s,pc?pc:0x1fe218,GH_PLACE_UNSUPPORTED);
+  s->common.hitarea_created=(uint8_t)present;put(p,0x650,0);s->stage=1;
+ }
+ if(s->stage==1){
+  if(s->common.hitarea_created){
+   const uint32_t entry=o->source.type!=0x419?0x1fdc00:0x1fdaf0;
+   if(!b->shapes)return fail(s,entry,GH_PLACE_UNSUPPORTED);
+   const uint32_t zero[3]={0},center[3]={0,0x3f000000,0};uint32_t pc=0;int index;
+   gh_hitarea_status hit=o->source.type!=0x419?
+    gh_hitarea_add_cylinder_001fdc00(&s->common.hitarea,b->shapes,p+0x80,zero,zero,o->source.type==0x41a?0x3f800000:0x3fa4dd2f,o->source.type==0x41a?0x3f19999a:0x3f028f5c,&index,&pc):
+    gh_hitarea_add_sphere_001fdaf0(&s->common.hitarea,b->shapes,p+0x80,center,0x3f000000,&index,&pc);
+   if(hit)return fail(s,pc?pc:entry,GH_PLACE_UNSUPPORTED);
+  }
+  s->stage=2;
+ }
+ if(s->stage==2){
+  half(p,0x548,1);half(p,0x54a,1);
+  for(unsigned i=0;i<s->common.model.script.mesh_count;i++){
+   const gh_actor_node_packets *packet;if(gh_actor_model_packet_at(&s->common.model,i,&packet))return fail(s,0x14b6f8,GH_PLACE_BOUNDS);
+   uint8_t *node=packet->node;if(node[0x40c]==0)put(node,0x380,w(node+0x380)&~1u);else if(node[0x40c]==0x40)put(node,0x380,w(node+0x380)|1u);
+  }
+  for(unsigned i=1;i<(o->source.type==0x41a?9u:6u)&&i<s->common.model.part_count;i++){
+   const gh_actor_part *part;if(gh_actor_model_part_at(&s->common.model,i,&part))return fail(s,0x14bfe0,GH_PLACE_BOUNDS);
+   put(part->bytes,0x154,w(part->bytes+0x154)|0x18u);
+  }
+  s->segments=p+0x660;s->stage=5;
+ }
+ *out=1;return GH_PLACE_OK;
+}
 gh_scene_placement_status gh_om30a_abort(gh_om30a_state*s){return gh_om303_abort(s);}

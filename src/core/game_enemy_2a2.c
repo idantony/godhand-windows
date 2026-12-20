@@ -35,12 +35,13 @@ int gh_enemy2a2_is_r204_entry(const gh_enemy_request *request,uint16_t room)
         request->entry_number==0x0d&&request->appearance==7&&!request->flags&&!request->dependency_flags;
 }
 
-/* These original stage3 deposits all select448A90[0] ->284C7C.
- * R304's appearance10 heavy has an independent, unrecovered entry row. */
+/* Authored stage3 deposits share the original448A90 appearance selector. */
 int gh_enemy2a2_is_stage3_entry(const gh_enemy_request *request,uint16_t room)
 {
     if(!request||request->object_kind!=0x2a2||request->dependency_kind!=0x2a2||
-       request->appearance||request->dependency_flags)return 0;
+       request->dependency_flags)return 0;
+    if(room==0x304&&request->entry_number==9&&request->appearance==10&&!request->flags)return 1;
+    if(request->appearance)return 0;
     return (room==0x300&&request->entry_number==14&&!request->flags)||
         (room==0x304&&request->entry_number==15&&!request->flags)||
         (room==0x305&&!request->entry_number&&request->flags==0x10000000u);

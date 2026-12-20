@@ -121,7 +121,7 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
  if(state->stage==4)return GH_ACTOR_MODEL_OK;
  if(model->native_identity!=model||!model->root.bytes||(model->root.original_vtable214!=0x41d220&&model->root.original_vtable214!=0x41b6a0&&model->root.original_vtable214!=0x422f90&&model->root.original_vtable214!=0x423230&&model->root.original_vtable214!=0x423338&&
      model->root.original_vtable214!=0x423400&&model->root.original_vtable214!=0x423608&&
-     model->root.original_vtable214!=0x4210d0&&model->root.original_vtable214!=0x4211d8&&model->root.original_vtable214!=0x4212e8&&
+     model->root.original_vtable214!=0x420fe0&&model->root.original_vtable214!=0x421848&&model->root.original_vtable214!=0x421938&&model->root.original_vtable214!=0x4210d0&&model->root.original_vtable214!=0x4211d8&&model->root.original_vtable214!=0x4212e8&&
      model->root.original_vtable214!=0x4238d8&&model->root.original_vtable214!=0x423c70&&
      model->root.original_vtable214!=0x423d40&&
      model->root.original_vtable214!=0x423e48&&model->root.original_vtable214!=0x423f58&&

@@ -44,7 +44,7 @@ typedef struct {const gh_actor_model *model;const gh_boot_work *work;const uint8
  uint16_t flags;uint8_t complete,release_previous;} gh_actor_motion_invocation;
 typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion;size_t sequence_offset;
  gh_motion_cache caches[255];uint32_t stage,frontier,detail;size_t release_index;
- uint16_t flags;uint8_t bound,complete,sequence_valid;
+ uint16_t flags;uint8_t bound,complete,sequence_valid,initial_zero_rate;
  uint32_t start_frame_bits,blend_frames,step_rate_bits;float step_dt,step_ratio;uint8_t step_stage;
  uint32_t sequence_stage,sequence_index,sequence_rate_bits;float sequence_time,sequence_window;gh_motion_sound_request pending_sound;uint16_t sequence_variations;uint8_t sequence_pending,sequence_source_flags,sequence_costume_override,sequence_effect_gate;
  const gh_title_player_view *sequence_held_weapon;
@@ -138,6 +138,11 @@ gh_actor_motion_status gh_actor_motion_begin_parameters_002a8578(gh_actor_motion
  * owner and retry through this same entry. No old-SEQ/effect release. */
 gh_actor_motion_status gh_actor_motion_begin_initial_00157568(gh_actor_motion *,
  const gh_actor_motion_bindings *,size_t motion_offset,size_t raw_a2_candidate_offset);
+/* Same direct original157568, with f12=0/f13=0. Pins the rate choice
+ * through a suspended bind; native444 is zero before pose initialization. */
+gh_actor_motion_status gh_actor_motion_begin_initial_zero_rate_00157568(gh_actor_motion *,
+ const gh_actor_motion_bindings *,size_t motion_offset,size_t raw_a2_candidate_offset);
+
 gh_actor_motion_status gh_actor_motion_begin_002a8578(gh_actor_motion *,const gh_actor_motion_bindings *,size_t motion_offset,size_t sequence_offset,uint16_t flags);
 #ifdef __cplusplus
 }

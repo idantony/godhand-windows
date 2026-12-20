@@ -2253,6 +2253,29 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ /* 4333E0/433600 stagger groups 24 and 25 by the original EMS stamp.
+  * Check the active MD pair here as well as the requested sample. */
+ if(start_bits&&b&&b->model&&b->model->root.bytes&&b->model->root.size>0x17c3&&
+    half(b->model->root.bytes+0x2fe)==0x20b&&rd(b->model->root.bytes+0x2f4)==0x100){
+  const gh_enemy_entry *e=b->model->enemy_entry;
+  const uint8_t *p=b->model->root.bytes;
+  if(!b->work||!e||e->b.work!=b->work||e->object.view.bytes!=p||flags||blend_frames||
+     p[0x17c3]||p[0x1650]!=e->request.appearance||half(p+0x640)!=e->request.entry_number||
+     !gh_enemy_stage3_is_cem00_entry(&e->request,b->work->room)||
+     !gh_enemy_entry_model_has_registered_resource(b->model)||
+     b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent)return 0;
+  const uint32_t dep=rd(p+0x564);
+  size_t row;
+  float sample;
+  if(p[0x1650]==24){
+   row=dep==0x21e?0x13f8:dep==0x245?0xbcc:0x3f4;
+   sample=(float)(7u-(e->request.entry_number&7u));
+  }else if(p[0x1650]==25&&e->request.entry_number==7){row=0x43c;sample=25;}
+  else return 0;
+  uint32_t bits;memcpy(&bits,&sample,4);
+  return bits==start_bits&&b->resource_bytes>=row+8&&motion==rd(b->resource+row)&&
+    candidate==rd(b->resource+row+4);
+ }
  if(start_bits&&registered_em27_idle_seek(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(registered_square_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(registered_em02_counter_seek(b,motion,candidate,start_bits,blend_frames,flags))return 1;
@@ -2318,7 +2341,7 @@ static gh_actor_motion_status begin_motion(gh_actor_motion*s,const gh_actor_moti
  if(!gh_actor_motion_parameters_supported(b,motion,sequence,start_frame_bits,blend_frames,flags))return fail(s,0x157568,flags?flags:start_frame_bits);
  if(blend_frames&&b->model->native_identity!=b->model)return GH_ACTOR_MOTION_ARGUMENT;
  if(blend_frames&&(!b->ik_globals||!b->ik_globals->initialized||(b->model->blend_globals&&b->model->blend_globals!=b->ik_globals)))return fail(s,0x156d70,0);
- if(s->bound&&(s->b.model!=b->model||s->b.resource!=b->resource||s->b.work!=b->work||s->motion.offset!=motion||s->sequence_offset!=sequence||s->flags!=flags||s->start_frame_bits!=start_frame_bits||s->blend_frames!=blend_frames))return GH_ACTOR_MOTION_BUSY;
+ if(s->bound&&(s->initial_zero_rate!=(unsigned)(direct_initial==2)||s->b.model!=b->model||s->b.resource!=b->resource||s->b.work!=b->work||s->motion.offset!=motion||s->sequence_offset!=sequence||s->flags!=flags||s->start_frame_bits!=start_frame_bits||s->blend_frames!=blend_frames))return GH_ACTOR_MOTION_BUSY;
  if(s->bound&&s->b.ik_globals&&b->ik_globals!=s->b.ik_globals)return GH_ACTOR_MOTION_BUSY;
  s->frontier=0;s->detail=0;
  if(!s->bound){
@@ -2334,7 +2357,7 @@ static gh_actor_motion_status begin_motion(gh_actor_motion*s,const gh_actor_moti
   if(sequence!=SIZE_MAX&&!span(b->resource_bytes,sequence,4))return GH_ACTOR_MOTION_BOUNDS;
   int sequence_valid=sequence!=SIZE_MAX&&!memcmp(b->resource+sequence,"SEQ\0",4);
   if(sequence_valid&&!span(b->resource_bytes,sequence,0x18))return GH_ACTOR_MOTION_BOUNDS;
-  s->b=*b;s->motion=view;s->sequence_offset=sequence;s->flags=flags;s->start_frame_bits=start_frame_bits;s->blend_frames=blend_frames;s->step_stage=0;s->sequence_stage=0;s->sequence_pending=0;s->sequence_valid=(uint8_t)sequence_valid;s->bound=1;b->model->motion_owner=s;
+  s->b=*b;s->motion=view;s->sequence_offset=sequence;s->flags=flags;s->start_frame_bits=start_frame_bits;s->blend_frames=blend_frames;s->step_stage=0;s->sequence_stage=0;s->sequence_pending=0;s->sequence_valid=(uint8_t)sequence_valid;s->initial_zero_rate=(uint8_t)(direct_initial==2);s->bound=1;b->model->motion_owner=s;
  }
  if(s->complete)return GH_ACTOR_MOTION_OK;
  if(!s->stage){
@@ -2353,7 +2376,7 @@ static gh_actor_motion_status begin_motion(gh_actor_motion*s,const gh_actor_moti
   wr(p+0x430,start_frame_bits);
   p[0x434]=(uint8_t)flags;p[0x435]=0;
   wr(p+0x440,0x3f800000);
-  wr(p+0x444,direct_initial?0x3f800000:rd(p+0x5a8));
+  wr(p+0x444,direct_initial==2?0:direct_initial?0x3f800000:rd(p+0x5a8));
   float duration=0;
   if(blend_frames){fenv_t env;if(feholdexcept(&env))return GH_ACTOR_MOTION_UNSUPPORTED;if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_ACTOR_MOTION_UNSUPPORTED;}volatile float frames=(float)blend_frames;if(b->work->phase569==1)frames=frames+frames;duration=frames;if(fesetenv(&env))return GH_ACTOR_MOTION_UNSUPPORTED;}
   p[0x436]=0;
@@ -2394,6 +2417,12 @@ gh_actor_motion_status gh_actor_motion_begin_initial_00157568(gh_actor_motion *s
  const gh_actor_motion_bindings *bindings,size_t motion,size_t sequence)
 {
  return begin_motion(state,bindings,motion,sequence,0,0,0,1);
+}
+
+gh_actor_motion_status gh_actor_motion_begin_initial_zero_rate_00157568(gh_actor_motion *state,
+ const gh_actor_motion_bindings *bindings,size_t motion,size_t sequence)
+{
+ return begin_motion(state,bindings,motion,sequence,0,0,0,2);
 }
 
 gh_actor_motion_status gh_actor_motion_begin_parameters_002a8578(gh_actor_motion*s,

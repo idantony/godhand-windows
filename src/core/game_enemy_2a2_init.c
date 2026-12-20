@@ -45,6 +45,7 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     memcpy(&kind,bytes+0x2fe,sizeof(kind));
     const int entry_r200=bindings->work->room==0x200 && gh_enemy2a2_is_r200_entry(request);
     const int entry_r204=gh_enemy2a2_is_r204_entry(request,bindings->work->room);
+    const int entry_stage3=gh_enemy2a2_is_stage3_entry(request,bindings->work->room);
     const int ema3=entry_r200 || (bindings->work->room==0x101 && gh_enemy2a2_is_r101_entry(request));
     if (root->original_vtable214!=0x448ca0 || request->object_kind!=kind ||
         (!ema3 && (kind!=0x2a2 || request->dependency_kind<0x2a2 ||
@@ -104,14 +105,14 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     }
     if (s->stage==HP_WRITTEN) {
         const unsigned appearance=bytes[0x1560];
-        if (appearance!=0 && appearance!=5 && !entry_r200 && !entry_r204) {
+        if (appearance!=0 && appearance!=5 && !entry_r200 && !entry_r204 && !entry_stage3) {
             s->frontier=0x284c28;
             return GH_ACTOR_MODEL_UNSUPPORTED;
         }
         /* 448A90[4] -> 284D38 binds resource offsets +D8/+DC.
          * 448A90[5] -> 284D70 binds the default pair with detail 1. */
-        const uint32_t row_pc=entry_r204 ? 0x284e10 : entry_r200 ? 0x284d64 : appearance==5 ? 0x284da0 : 0x284c7c;
-        const size_t pair=entry_r204 ? 0x120 : entry_r200 ? 0xd8 : 0x28;
+        const uint32_t row_pc=appearance==10?0x285054:entry_r204 ? 0x284e10 : entry_r200 ? 0x284d64 : appearance==5 ? 0x284da0 : 0x284c7c;
+        const size_t pair=appearance==10?0x148:entry_r204 ? 0x120 : entry_r200 ? 0xd8 : 0x28;
         if (resource->file_extent<pair+8) {s->frontier=row_pc;return GH_ACTOR_MODEL_BOUNDS;}
         size_t motion=word(resource->bytes+pair), sequence=word(resource->bytes+pair+4);
         if (motion>resource->file_extent-4 || sequence>resource->file_extent-4) {
@@ -119,9 +120,9 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
             return GH_ACTOR_MODEL_BOUNDS;
         }
         bytes[0x2f4]=0;
-        bytes[0x2f5]=entry_r204?6:entry_r200?3:2;
+        bytes[0x2f5]=appearance==10?3:entry_r204?6:entry_r200?3:2;
         bytes[0x2f6]=0;
-        bytes[0x2f7]=entry_r200?3:(uint8_t)(appearance==5);
+        bytes[0x2f7]=appearance==10?4:entry_r200?3:(uint8_t)(appearance==5);
         s->motion_offset=motion;
         s->sequence_offset=sequence;
         s->stage=MOTION_SELECTED;
@@ -129,8 +130,9 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     if (s->stage==MOTION_SELECTED) {
         gh_actor_motion_bindings motion={.model=&s->model.model,.resource=s->resource.bytes,
             .resource_bytes=s->resource.file_extent,.work=s->bindings.work,.ik_globals=s->bindings.ik};
-        gh_actor_motion_status status=gh_actor_motion_begin_initial_00157568(&s->motion,&motion,
-            s->motion_offset,s->sequence_offset);
+        gh_actor_motion_status status=s->request.appearance==10?
+            gh_actor_motion_begin_initial_zero_rate_00157568(&s->motion,&motion,s->motion_offset,s->sequence_offset):
+            gh_actor_motion_begin_initial_00157568(&s->motion,&motion,s->motion_offset,s->sequence_offset);
         if (status) {
             s->frontier=s->motion.frontier?s->motion.frontier:0x157568;
             switch (status) {

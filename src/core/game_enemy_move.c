@@ -1397,6 +1397,12 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         /* Original table 4461E8 selects 2714A0 without allocating +1860. */
         const int stage2=gh_enemy_stage2_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room);
         const int stage2_021a=dependency==0x21a&&stage2;
+        /* For every EM0B runtime dependency >=214 the 4461D0 table
+         * selects 2714A0. 2714E8 then returns at its +1860 null check. */
+        const int em0b_no_spring=(dependency==0x21e||dependency==0x22b||
+            dependency==0x22f||dependency==0x245)&&
+            gh_enemy_stage3_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
+            gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         /* 44621C/446220/446224 all select 2714A0: no spring allocation.
          * Keep the same canonical owner and original-zero +1860 checks. */
         const int stage2_elite=dependency>=0x227&&dependency<=0x229&&stage2&&
@@ -1412,7 +1418,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const gh_actor_motion_status status=boss_spring_frame_002714e8(s,p);
             if(status)return status;
         }else if(actor->entry->object.view.initial_memory!=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO||
-            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!stage2_021a&&!stage2_elite&&!street_child)||
+            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!stage2_021a&&!stage2_elite&&!street_child&&!em0b_no_spring)||
             word(p+0x1860))return stop(s,0x2714e8,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=18;
     }
@@ -7872,7 +7878,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int stage2=gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room)&&
         (dependency!=0x20c||gh_enemy_entry_model_is_em0c(&enemy->entry.initialize.model.model));
     /* The original 21058C tests +6EC. OM366 is retained in +6F0. */
-    const int held=weapon!=0&&!(stage2&&weapon==0x366);
+    const int stage3=gh_enemy_stage3_is_cem00_entry(&enemy->entry.request,work->room);
+    const int held=weapon!=0&&!((stage2||stage3)&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
     uint32_t pc=0;
@@ -7887,6 +7894,16 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
          (stage2&&!appearance&&gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
           motion->b.model==&enemy->entry.initialize.model.model&&
           motion->b.resource==enemy->entry.resource.bytes&&enemy->entry.request.dependency_kind==dependency));
+    uint32_t expected=enemy->entry.request.dependency_kind;
+    unsigned exchange=0;
+    if(stage3)gh_enemy_texture_exchange_selection_002082c0(expected,enemy->entry.request.dependency_flags,
+        &exchange,&expected);
+    const int em0b=stage3&&appearance==enemy->entry.request.appearance&&
+        stamp==enemy->entry.request.entry_number&&expected==dependency&&!held&&
+        registered_motion(&s->runtime)&&motion->b.model==&enemy->entry.initialize.model.model&&
+        gh_enemy_entry_model_has_registered_resource(motion->b.model);
+    if(enemy->entry.request.object_kind==0x20b&&!em0b)
+        return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int em0a_appearance5=dependency==0x20a&&appearance==5;
     const int em0f_appearance0=dependency==0x20f&&appearance==0;
     const int em27_appearance0=dependency==0x227&&appearance==0;
@@ -7916,7 +7933,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             return stop(s,p[0x2f6]>1?0x210a58:0x210590,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!(((appearance==0||appearance==5)&&(dependency==0x200||dependency==0x203))||
             ((appearance==9&&dependency==0x202)||r102_armed_em00)||em0a_appearance5||em0f_appearance0||em27_appearance0||
-            common_appearance1||em0a_entry||registered_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||stage2))
+            common_appearance1||em0a_entry||registered_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||stage2||em0b))
             return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         switch(p[0x2f6]){
@@ -7950,6 +7967,26 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             if(r104_boss){
                 offset=0x18f0;
                 sequence=0x18f4;
+            }else if(em0b){
+                /* 433170 dispatches on appearance, then the live post-TXE
+                 * dependency. EM05 appearance 5 does not reuse its Init pair. */
+                const int tall=dependency==0x21e||dependency==0x22f;
+                if(!enter){
+                    /* 434070, 434270 and the shared 433E70 exit table. */
+                    if(appearance==1)offset=0xbe0;
+                    else if(appearance==5)offset=dependency==0x205?0x1818:0x1440;
+                    else offset=tall?0x1420:dependency==0x205?0x1808:0x414;
+                }else if(appearance==24){
+                    offset=tall?0x13f8:dependency==0x245?0xbcc:0x3f4;
+                    start=bits((float)(7u-(stamp&7u)));
+                }else if(appearance==25){
+                    offset=0x43c;
+                    start=bits(stamp==7?25.0f:0.0f); /* 433600[7,0] */
+                }else if(appearance==5)offset=dependency==0x205?0x1810:0x1438;
+                else if(appearance==4)offset=0x1418;
+                else if(appearance==1)offset=0xbd8;
+                else offset=tall?0x10a8:dependency==0x205?0x1560:dependency==0x245?0x828:0x98;
+                sequence=offset+4;
             }else if(stage2){
                 /* Appearance 0 uses 4331E0 on entry and 433E70 on phase 2. */
                 if(enter){

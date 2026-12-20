@@ -3514,7 +3514,8 @@ static const stage2_gate stage2_gates[]={
  {0x200,0x1208,0x1000,0x1614,0x12b8,3,2,0x04000000u},
  {0x200,0x1340,0x1002,0x1618,0x13f0,2,3,0x02000000u},
  {0x204,0x17a8,0x1000,0,0x1878,2,1,0x40000000u},
- {0x205,0x300,0x1000,0x1610,0x3a4,1,2,0x80000000u}
+ {0x205,0x300,0x1000,0x1610,0x3a4,1,2,0x80000000u},
+ {0x300,0xc90,0x1000,0,0xce8,1,1,0x00800000u}
 };
 
 static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const void *identity,
@@ -3523,7 +3524,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
  *frontier=0x2c2078;
  const uint16_t room=services->b.work->room;
  uint8_t index=1;
- if(room==0x200||room==0x204){
+ if(room==0x200||room==0x204||room==0x300){
   if(!services->room_state.active||services->room_state.size<8)return GH_AT_UNSUPPORTED;
   /* R204 JMP1 is an ordinary exit. JMP2 and R200 JMP3 change areas in place. */
   index=0;
@@ -3531,7 +3532,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
      unit->bytes==identity)index=1;
   for(size_t i=0;i<sizeof(stage2_gates)/sizeof(stage2_gates[0]);++i){
    const stage2_gate *gate=&stage2_gates[i];
-   if(gate->room!=room||(!identity&&gate->jump!=(room==0x204?2:3)))continue;
+   if(gate->room!=room||(!identity&&gate->jump!=(room==0x204?2:room==0x300?1:3)))continue;
    if((u32(services->room_state.active+4)&gate->flag)&&
       !gh_scene_at_get_jump_002c2ae0(&services->scene_at,gate->jump,unit)&&
       (!identity||unit->bytes==identity)){index=gate->jump;break;}
@@ -6603,7 +6604,8 @@ static void room_r205_exit_00000440(void *context,int32_t argument)
 static void room_stage2_key_notice(void *context,int32_t index)
 {
  gh_game_services *s=context;
- uint32_t *frontier=s->b.work->room==0x205?&s->r205_task_frontier:
+ uint32_t *frontier=s->b.work->room==0x300?&s->r300_task_frontier:
+  s->b.work->room==0x205?&s->r205_task_frontier:
   s->b.work->room==0x204?&s->r204_task_frontier:&s->r200_task_frontier;
  if((uint32_t)index>=sizeof(stage2_gates)/sizeof(stage2_gates[0])){*frontier=0x2c2138;return;}
  const stage2_gate *gate=&stage2_gates[index];
@@ -6620,6 +6622,9 @@ static void room_stage2_key_notice(void *context,int32_t index)
   *frontier=gate->save_call;
   return;
  }
+ /* R300 REL0CE8 consumes the carried keys before SeCall and the
+  * blocking message. REL0D48 resets the jump before setting the flag. */
+ if(gate->room==0x300)w32(keys,0);
  if(room_r100_program_se(s,0x14,frontier))return;
  if(room_message_inline_002c41c8(s,(uint16_t)(gate->message+1),frontier))return;
 
@@ -6627,6 +6632,11 @@ static void room_stage2_key_notice(void *context,int32_t index)
  if(gh_scene_at_get_jump_002c2ae0(&s->scene_at,gate->jump,&jump)||
     stage2_locked_gate(s,jump.bytes,&jump,NULL)){
   *frontier=0x2c2ae0;
+  return;
+ }
+ if(gate->room==0x300){
+  if(gh_scene_at_reset_unit_002c2808(&s->scene_at,jump)){*frontier=0x2c2808;return;}
+  w32(s->room_state.active+4,u32(s->room_state.active+4)|gate->flag);
   return;
  }
  /* 12C4/13FC record the balance after the blocking message.
@@ -6681,7 +6691,7 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *context,
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
  const int opened=request->entry_address==0x2c2078;
- if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&
+ if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&s->b.work->room!=0x300&&
      !(!opened&&s->b.work->room==0x205)&&!(opened&&(s->b.work->room==0x201||s->b.work->room==0x203||s->b.work->room==0x206)))||
     request->argument_mode!=2||request->raw_argument||
     (!opened&&request->entry_address!=0x2c2138))return GH_AT_UNSUPPORTED;
@@ -11454,7 +11464,8 @@ gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_servic
   /* The map save after JMP2 takes the same 2908C0 path as REL0830.
    * Save all live EMS rows before unlinking, including the second group. */
   s->enemy_removal.r200_release_all=s->b.work->room==0x200||s->b.work->room==0x201||
-    s->b.work->room==0x203||s->b.work->room==0x204||s->b.work->room==0x205;
+    s->b.work->room==0x203||s->b.work->room==0x204||s->b.work->room==0x205||s->b.work->room==0x206||
+    s->b.work->room==0x300;
   gh_actor_motion_status status=gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,
    handle,s->b.voices,&removed,frontier);
   if(status)return enemy_retire_status(status,0x290770,frontier);
