@@ -1434,6 +1434,9 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             dependency==0x248||dependency==0x24c||dependency==0x21a||dependency==0x21d||dependency==0x22c||dependency==0x22e)&&
             gh_enemy_stage4_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
+        const int em0e_no_spring=gh_enemy_stage5_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
+            (dependency==0x203||dependency==0x216||dependency==0x245||dependency==0x20a||dependency==0x22a||dependency==0x24b)&&
+            gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         const int em78_no_spring=dependency==0x278&&registered_r303_em78_owner(actor);
         const int street_child=!s->enemy&&dependency==0x221&&
             actor->entry->request.dependency_kind==dependency&&
@@ -1445,7 +1448,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const gh_actor_motion_status status=boss_spring_frame_002714e8(s,p);
             if(status)return status;
         }else if(actor->entry->object.view.initial_memory!=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO||
-            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!stage2_021a&&!stage2_elite&&!street_child&&!em0b_no_spring&&!em0a_no_spring&&!em78_no_spring)||
+            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!stage2_021a&&!stage2_elite&&!street_child&&!em0b_no_spring&&!em0a_no_spring&&!em0e_no_spring&&!em78_no_spring)||
             word(p+0x1860))return stop(s,0x2714e8,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=18;
     }
@@ -8066,6 +8069,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     /* The original 21058C tests +6EC. OM366 is retained in +6F0. */
     const int stage3=gh_enemy_stage3_is_cem00_entry(&enemy->entry.request,work->room);
     const int stage4=gh_enemy_stage4_is_cem00_entry(&enemy->entry.request,work->room);
+    const int stage5=gh_enemy_stage5_is_cem00_entry(&enemy->entry.request,work->room);
     const int held=weapon!=0&&!((stage2||stage3||stage4)&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
@@ -8083,9 +8087,9 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
           motion->b.resource==enemy->entry.resource.bytes&&enemy->entry.request.dependency_kind==dependency));
     uint32_t expected=enemy->entry.request.dependency_kind;
     unsigned exchange=0;
-    if(stage3||stage4)gh_enemy_texture_exchange_selection_002082c0(expected,enemy->entry.request.dependency_flags,
+    if(stage3||stage4||stage5)gh_enemy_texture_exchange_selection_002082c0(expected,enemy->entry.request.dependency_flags,
         &exchange,&expected);
-    const int em0b=(stage3||stage4)&&appearance==enemy->entry.request.appearance&&
+    const int em0b=(stage3||stage4||stage5)&&appearance==enemy->entry.request.appearance&&
         stamp==enemy->entry.request.entry_number&&expected==dependency&&!held&&
         registered_motion(&s->runtime)&&motion->b.model==&enemy->entry.initialize.model.model&&
         gh_enemy_entry_model_has_registered_resource(motion->b.model);
@@ -8166,6 +8170,14 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             }else if(r104_boss){
                 offset=0x18f0;
                 sequence=0x18f4;
+            }else if(stage5){
+                /* Original4331E0 ->20FCB8 pairsMOT648 withSEQ9C;
+                 * the Init's64C sequence is a different original argument.
+                 * Exit433E70 ->210B14/210B34 returns7B4/7B8 or414/418. */
+                const int em03=dependency==0x203||dependency==0x216||dependency==0x22a||dependency==0x24b;
+                if(appearance)return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
+                offset=enter?(em03?0x648:0x828):(em03?0x7b4:0x414);
+                sequence=enter&&em03?0x9c:offset+4;
             }else if(em0b){
                 /* 433170 dispatches on appearance, then the live post-TXE
                  * dependency. EM05 appearance 5 does not reuse its Init pair. */

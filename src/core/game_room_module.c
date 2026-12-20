@@ -118,6 +118,21 @@ const gh_room_r206_globals *gh_room_module_r206_globals(const gh_room_module *s)
   s->r206_globals.constructor_calls==1?&s->r206_globals:NULL;
 }
 
+/* REL 2D60 -> 2C50(1,FFFF) stores five vectors, including the
+ * CannonGame camera translation, target and cannon position at 7920..7940. */
+static void r501_construct(gh_room_module *s)
+{
+ static const uint32_t initial[5][4]={
+  {0xc005c28f,0x3fbeb852,0x401ae148,0x3f800000},
+  {0,0x3e20d97c,0,0x3f800000},
+  {0,0x40aa8f5c,0x41c28f5c,0x3f800000},
+  {0,0x40aa3d71,0x420b147b,0x3f800000},
+  {0,0x4090a3d7,0x41d228f6,0x3f800000}
+ };
+ memcpy(s->r501_globals.vectors_7900_7940,initial,sizeof(initial));
+ ++s->r501_globals.constructor_calls;
+}
+
 gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t room){
  size_t index;gh_disc_entry entry;gh_dvd_error de;gh_room_module_status e;
  if(!s||!s->input.dvd||!s->input.dvd->disc||!s->input.heap||!s->input.threads)return GH_ROOM_MODULE_ARGUMENT;
@@ -128,6 +143,7 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
  }
  if(!profile){s->frontier=0x2be708;return GH_ROOM_MODULE_UNSUPPORTED;}
  memset(&s->r206_globals,0,sizeof(s->r206_globals));
+ memset(&s->r501_globals,0,sizeof(s->r501_globals));
  const char *path=profile->path;
  if(gh_disc_find(s->input.dvd->disc,path,&index)||gh_disc_entry_at(s->input.dvd->disc,index,&entry))return GH_ROOM_MODULE_DVD;
  s->input.file_bytes=(size_t)entry.size;s->room=room;
@@ -136,6 +152,7 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
  de=gh_dvd_check_wait_frame(s->input.dvd,s->input.job,s->input.threads);
  if(de){s->detail=de;s->frontier=0x201108;return GH_ROOM_MODULE_DVD;}
  e=version(s->input.allocation.pointer,s->input.file_bytes,profile);if(e){s->frontier=0x394dd8;return e;}
+ if(room==0x501)r501_construct(s);
  if(room==0x206){e=r206_construct(s);if(e){s->frontier=0x394dd8;return e;}}
  /* R206 Main reloc368/369, symbols1231/1232, bind003C2A58+8/+C;
   * +4 is unpatched zero. There is no R206 PreInit export. */
@@ -157,5 +174,6 @@ gh_room_module_status gh_room_module_release(gh_room_module*s){
  if(!s)return GH_ROOM_MODULE_ARGUMENT;
  gh_room_pack_status e=gh_game_room_pack_release(&s->input);if(e)return e==GH_PACK_BUSY?GH_ROOM_MODULE_BUSY:GH_ROOM_MODULE_DVD;
  memset(&s->r206_globals,0,sizeof(s->r206_globals));
+ memset(&s->r501_globals,0,sizeof(s->r501_globals));
  s->bound=0;s->hook4=(gh_scene_hook){0};s->hook8=(gh_scene_hook){0};s->hook12=(gh_scene_hook){0};return GH_ROOM_MODULE_OK;
 }

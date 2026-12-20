@@ -75,7 +75,15 @@ def read_profile(main, elf, room, data):
     for name in ("__CTOR_LIST__", "__DTOR_LIST__"):
         off = export(name)
         count, = struct.unpack("<I", read(off, 4))
-        if count:
+        if room == 0x501 and name == "__CTOR_LIST__":
+            # 2D60 calls 2C50(1, 0xffff). Only the reviewed module has
+            # the five-vector constructor implemented by game_room_module.c.
+            require(off == 0x7524 and read(off, 12) == struct.pack("<3I", 1, 0x2D60, 0)
+                    and read(0x7900, 80) == bytes(80)
+                    and hashlib.sha256(data).hexdigest() ==
+                    "17ee1e2d2268a830137de38db5056a5eddc1cb1a1a3bc3e0e44321a9b4c216dd",
+                    "R501 constructor changed")
+        elif count:
             pending.append(f"{name}={count}")
         else:
             require(read(off + 4, 4) == bytes(4), f"{label}: list terminator")

@@ -333,6 +333,7 @@ NATIVE_MODULES = [("qa_cpu_actor_timing", "src/core/qa_cpu_actor_timing.c"), ("r
                ("game_om041c", "src/core/game_om041c.c"),
                ("game_om31a", "src/core/game_om31a.c"),
                ("game_om31f", "src/core/game_om31f.c"),
+               ("game_ol1b", "src/core/game_ol1b.c"),
                ("game_enemy_placements", "src/core/game_enemy_placements.c"),
                ("game_om_fragments", "src/core/game_om_fragments.c"),
                ("game_camera_follow", "src/core/game_camera_follow.c"),

@@ -47,7 +47,11 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
     if(!s||!object||!b||!out)return GH_PLACE_ARGUMENT;
     const int paper=object->runtime_created&&object->runtime_kind==0x376&&!object->source.bytes;
     const int room_weapon=object->runtime_created&&object->runtime_kind==0x363&&!object->source.bytes;
-    if(!paper&&!room_weapon&&(object->runtime_created||(object->source.type!=0x382&&object->source.type!=0x3b4&&object->source.type!=0x3a9&&object->source.type!=0x3aa)))return GH_PLACE_ARGUMENT;
+    /* 284F10 creates the item held by EMA2 in R500. 429FA0[50]
+     * selects durability 100, then 1C96A8 selects mode 00/00/02. */
+    const int held_b1=object->runtime_created&&object->runtime_kind==0x3b1&&!object->source.bytes&&
+        b->work&&b->work->room==0x500;
+    if(!paper&&!room_weapon&&!held_b1&&(object->runtime_created||(object->source.type!=0x382&&object->source.type!=0x3b4&&object->source.type!=0x3a9&&object->source.type!=0x3aa)))return GH_PLACE_ARGUMENT;
     *out=0;
     s->frontier=0;
     int initialized=0;
@@ -87,8 +91,8 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
             }
         }
         p[0x2f4]=0;
-        p[0x2f5]=(paper||room_weapon||object->source.type==0x3b4||object->source.type==0x3a9||object->source.type==0x3aa)?0:0x17;
-        p[0x2f6]=(object->source.type==0x3b4||object->source.type==0x3a9||object->source.type==0x3aa)?3:(paper||room_weapon)?2:0;
+        p[0x2f5]=(paper||room_weapon||held_b1||object->source.type==0x3b4||object->source.type==0x3a9||object->source.type==0x3aa)?0:0x17;
+        p[0x2f6]=(object->source.type==0x3b4||object->source.type==0x3a9||object->source.type==0x3aa)?3:(paper||room_weapon||held_b1)?2:0;
         p[0x2f7]=0;
         put(p+0x5b8,word(p+0x5b8)&~0x40u);
         p[0x688]=0;
@@ -433,6 +437,13 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
         if(p[0x2f5]==1)status=weapon_attached(s,runtime,*rate,frontier);
         else if(p[0x2f5]==0x13)status=paper_loose(&object->view,*rate,policy,frontier);
         else return stop(frontier,0x1c9a50,GH_OBJSTEP_UNSUPPORTED);
+        if(!status)*phase=6;
+        return status;
+    }
+    if(object->runtime_created&&object->runtime_kind==0x3b1){
+        if(work->room!=0x500||p[0x2f4]||p[0x2f5]!=1||!s->common.model.external_owner)
+            return stop(frontier,0x1c9a50,GH_OBJSTEP_UNSUPPORTED);
+        gh_object_step_status status=weapon_attached(s,runtime,*rate,frontier);
         if(!status)*phase=6;
         return status;
     }

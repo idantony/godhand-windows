@@ -1,5 +1,6 @@
 #include "frame_state.h"
 #include "game_om303.h"
+#include "game_om382.h"
 #include "game_om_fragments.h"
 #include "game_om_frame.h"
 #include "disc.h"
@@ -34,6 +35,9 @@ static gh_object_step_status retire_invoke(void *raw,const gh_object_trans_reque
  const gh_boot_work *work,uint32_t *frontier)
 {
  retire_probe *probe=raw;CHECK(work->room==probe->bindings.factory->bindings.work->room&&request->original_entry==probe->destructor&&request->argument==3);
+ if(request->original_entry==0x1c91b0){
+  CHECK(request->original_vtable==0x42aa98&&half(request->actor.bytes+0x2fe)==0x3b1);
+ }else{
  CHECK(gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry,request->original_vtable));
  CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry+4,request->original_vtable));
  CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry,request->original_vtable+4));
@@ -44,6 +48,7 @@ static gh_object_step_status retire_invoke(void *raw,const gh_object_trans_reque
  gh_title_player_view bad=request->actor;bad.size--;
  CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&bad,request->original_entry,request->original_vtable));
  CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle+0x100000,&request->actor,request->original_entry,request->original_vtable));
+ }
  ++probe->calls;
  gh_room_pool_status status=gh_om_destroy_detached_mode3(&probe->state,&probe->bindings,
      request->handle,&request->actor,request->original_entry);
@@ -183,10 +188,28 @@ static void check_room(char **argv,int small){
   CHECK(!memcmp(&after_init,&hitareas->random,sizeof(after_init)));
   CHECK(gh_om_retire_entry(cfg->kind)==cfg->destructor&&!gh_om_retire_mark_00312708(&factory,o->handle,voices,&frontier));
  }
+ /* 284F10 calls 30FA98 before virtual Init. The saved parent and
+  * follower are exercised by EMA2, here verify the independent owner. */
+ size_t b1size;
+ uint8_t *b1=load(disc,"om/omb1.dat",&b1size);
+ CHECK(!gh_game_objects_add_pinned_001fece0(local,0x3b1,b1,b1size,&original));
+ CHECK(!gh_game_objects_set_file_extent(local,0x3b1,b1,b1size));
+ gh_om_runtime_create create={0};gh_om_object *held=NULL;
+ CHECK(gh_om_factory_create_0030fa98(&factory,&create,0x3b1,0,&held)==GH_PLACE_UNSUPPORTED&&!held&&!create.bound);
+ CHECK(!gh_om_factory_create_0030fa98(&factory,&create,0x3b1,0xffff,&held)&&held&&held->registered);
+ CHECK(held==factory.objects+placements&&held->view.size==0x790&&held->view.original_vtable214==0x42aa98);
+ CHECK(!held->initialization&&held->resource.bytes==b1);
+ CHECK(!gh_om_factory_initialize_runtime_weapon_001c9268(&factory,held));
+ const gh_om382_state *weapon=(const gh_om382_state *)held->initialization;
+ CHECK(weapon->common.stage==6&&weapon->common.model.ready&&weapon->hit_owned==3);
+ CHECK(word(held->view.bytes+0x668)==100&&word(held->view.bytes+0x2f4)==0x20000);
+ CHECK(!gh_om_factory_create_0030fa98(&factory,&create,0x3b1,0xffff,&held)&&held==factory.objects+placements);
+ CHECK(factory.count==placements+1&&!gh_om_retire_mark_00312708(&factory,held->handle,voices,&frontier));
+ after_init=hitareas->random;
  gh_collision_scroll_mutation scroll={0};
- for(unsigned i=0;i<placements;i++){
+ for(unsigned i=0;i<=placements;i++){
   gh_om_object *o=&factory.objects[i];const uint32_t handle=o->handle;
-  retire_probe retirement={.destructor=cfg->destructor,.bindings={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,.effects=fx.storage}};
+  retire_probe retirement={.destructor=i==placements?0x1c91b0:cfg->destructor,.bindings={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,.effects=fx.storage}};
   gh_game_object_step trans={0};CHECK(!gh_game_object_step_construct_002c53a8(&trans,hitareas));
   trans.live_objects=(gh_object_move_bindings){.resolve=retire_resolve,.context=&retirement,.elf=elf,.elf_bytes=(size_t)elf_size};trans.live_bound=1;
   gh_object_trans_bindings tb={.invoke=retire_invoke,.context=&retirement};CHECK(!gh_game_object_step_bind_trans(&trans,&tb));
@@ -196,7 +219,7 @@ static void check_room(char **argv,int small){
    CHECK(!x);
   }
   CHECK(erased&&retirement.calls==1&&!o->registered&&!o->view.bytes&&!o->initialization);
-  CHECK(bank->references==placements-1-i&&(i+1==placements?bank->kind==5:bank->kind==fx_id));
+  if(i<placements)CHECK(bank->references==placements-1-i&&(i+1==placements?bank->kind==5:bank->kind==fx_id));
   CHECK(!memcmp(&after_init,&hitareas->random,sizeof(after_init)));
  }
  CHECK(!effects->emd_tables[fx_id].bytes);
@@ -208,7 +231,7 @@ static void check_room(char **argv,int small){
  gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  CHECK(!gh_game_room_pools_release(&unrelated_pool));
  CHECK(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
- free(hitareas);free(resource);free(room_data);free(elf);gh_disc_close(disc);
+ free(hitareas);free(b1);free(resource);free(room_data);free(elf);gh_disc_close(disc);
 }
 
 int main(int argc,char **argv)

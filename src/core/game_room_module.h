@@ -15,13 +15,18 @@ typedef struct {
  uint32_t constructor_calls;
  uint8_t done;
 } gh_room_r206_globals;
-/* Native module identity, not an EE executable mapping. R206 has one recovered
- * static constructor; other pinned profiles have empty constructor lists.
+typedef struct {
+ float vectors_7900_7940[5][4];
+ uint32_t constructor_calls;
+} gh_room_r501_globals;
+/* R206 and R501 have native static constructors. Other pinned profiles
+ * have empty constructor lists.
  * Keep the original allocation alive for bounded source/asset diagnostics. */
 typedef struct {
  gh_room_pack input;uint16_t room;uint8_t bound;
  gh_scene_hook hook4,hook8,hook12;
  gh_room_r206_globals r206_globals;
+ gh_room_r501_globals r501_globals;
  uint32_t init_offset,move_offset,end_offset,frontier;int detail;
 } gh_room_module;
 /* Actual2BE708/2BE838/2BE560 load/wait portion, pinned R002/R003/R020/R021/R100–R105/R110 and stage2 profiles including R206.

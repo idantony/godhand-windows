@@ -56,12 +56,12 @@ int main(int argc,char **argv)
  gh_room_module module={.input={.dvd=&dvd,.heap=heap,.threads=threads}};
  CHECK(gh_room_module_load_002be708(&module,0x208)==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
 
- const uint16_t held[]={0x301,0x501,0x502,0x607,0x700,0x701,0x702};
+ const uint16_t held[]={0x301,0x502,0x607,0x700,0x701,0x702};
  for(size_t i=0;i<sizeof(held)/sizeof(*held);++i)
   CHECK(gh_room_module_load_002be708(&module,held[i])==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
 
  for(size_t i=0;i<sizeof(profiles)/sizeof(profiles[0]);++i){
-  for(int corrupt=profiles[i].room==0x206?3:1;corrupt>=0;--corrupt){
+  for(int corrupt=(profiles[i].room==0x206||profiles[i].room==0x501)?3:1;corrupt>=0;--corrupt){
    context c={.module=&module,.room=profiles[i].room};
    int32_t slot;
    CHECK(gh_task_threads_start(threads,1,load,&c,0,&slot)==GH_THREAD_OK);
@@ -76,13 +76,14 @@ int main(int argc,char **argv)
     CHECK(gh_dvd_pump(&dvd)==GH_DVD_OK);
     /* Mutate only this owned native buffer after the disc read. */
     if(!visits&&corrupt){
-     const size_t at=corrupt==3?0x1b08:corrupt==2?0x1818:0x100;
+     const size_t at=profiles[i].room==0x501?(corrupt==3?0x7528:corrupt==2?0x2c64:0x7940):corrupt==3?0x1b08:corrupt==2?0x1818:0x100;
      ((uint8_t*)module.input.allocation.pointer)[at]^=1;
     }
     ++visits;
    }
    CHECK(c.returned&&visits==3&&module.input.file_bytes==profiles[i].bytes);
    if(corrupt){
+    CHECK(!module.r501_globals.constructor_calls);
     CHECK(c.result==GH_ROOM_MODULE_VERSION&&!module.bound&&module.frontier==0x394dd8);
     CHECK(!gh_room_module_r206_globals(&module)&&!module.r206_globals.done&&
       !module.r206_globals.constructor_calls);
@@ -101,6 +102,14 @@ int main(int argc,char **argv)
      CHECK(module.hook4.kind==((module.room==0x100||module.room==0x202||module.room==0x300||
        module.room==0x400||module.room==0x503||module.room==0x801)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
     }
+    if(module.room==0x501){
+     const float expected[5][4]={
+      {-2.09f,1.49f,2.42f,1},{0,0x1.41b2f8p-3f,0,1},
+      {0,5.33f,24.32f,1},{0,5.32f,34.77f,1},{0,4.52f,26.27f,1}};
+     CHECK(module.r501_globals.constructor_calls==1);
+     CHECK(!memcmp(module.r501_globals.vectors_7900_7940,expected,sizeof(expected)));
+     CHECK(!memcmp((const uint8_t*)module.input.allocation.pointer+0x7900,(uint8_t[80]){0},80));
+    }else CHECK(!module.r501_globals.constructor_calls);
     if(module.room==0x206){
      static const uint32_t expected[2][4]={
       {0xc1e26666,0x3dcccccd,0x420b3333,0x3f800000},
