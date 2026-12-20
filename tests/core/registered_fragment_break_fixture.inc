@@ -37,9 +37,9 @@ static gh_actor_motion_status om338_break_sound_probe(void *context,const gh_mot
  uint32_t *handle,uint32_t *frontier)
 {
  om338_break_probe *probe=context;
- CHECK(request&&request->bank==2&&request->program==0);
+ CHECK(request&&request->bank==2&&request->program==(probe->sounds<2?0:0x13));
  if(handle)*handle=0;
- if(++probe->sounds==1){if(frontier)*frontier=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ if((++probe->sounds&1u)!=0){if(frontier)*frontier=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
  return GH_ACTOR_MOTION_OK;
 }
 
@@ -195,7 +195,7 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(!gh_om338_break_owner(&unrelated_pool,&object->view));
    gh_actor_model copied_model=state->common.model;
    CHECK(!gh_om_fragment_break_factory(&copied_model));
-   if(cfg->kind==0x317||cfg->kind==0x318||cfg->kind==0x31a||cfg->kind==0x31b||cfg->kind==0x337||cfg->kind==0x339){
+   if(cfg->kind==0x317||cfg->kind==0x318||cfg->kind==0x31a||cfg->kind==0x31b||cfg->kind==0x32f||cfg->kind==0x337||cfg->kind==0x339){
     /* Same real OMS owner, independently corrupted identities. None may
      * borrow its positional effect or attached breaking voice. */
     gh_object_view saved_resource=object->resource;
@@ -220,6 +220,13 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(frontier==0x306838&&probe.effects==1&&!probe.sounds);
    CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE);
    CHECK(frontier==0x2cba48&&probe.effects==2&&probe.sounds==1);
+   const unsigned sound_calls=cfg->kind==0x32f?4u:2u;
+   if(cfg->kind==0x32f){
+    const gh_game_mt held=hitareas->random;
+    CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE);
+    CHECK(frontier==0x2cba48&&probe.effects==2&&probe.sounds==3&&frame.special_phase==10&&
+          !memcmp(&held,&hitareas->random,sizeof(held)));
+   }
    /* An extra fragment must fail before any RNG draws. */
    gh_game_mt before_bad=hitareas->random;actor[0x60c]=(uint8_t)(cfg->count+1);
    CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1c3540);
@@ -230,12 +237,12 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
     if(draw>=3){uint32_t bits=gh_frame_jitter_bits_0031d020_word(ignored);float jitter;memcpy(&jitter,&bits,4);const float spin=jitter*.1f;memcpy(&expected_spin[part][draw-3],&spin,4);}
    }
    CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE);
-   CHECK(frontier==0x1331b8&&probe.effects==2&&probe.sounds==2&&probe.collisions==1);
+   CHECK(frontier==0x1331b8&&probe.effects==2&&probe.sounds==sound_calls&&probe.collisions==1);
    CHECK(!memcmp(&expected_spawn,&hitareas->random,sizeof(expected_spawn)));
    uint8_t fragments_before[10*0x60];memcpy(fragments_before,state->segments,cfg->count*0x60);
    gh_game_mt after_spawn=hitareas->random;
    CHECK(!gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
-   CHECK(frame.complete&&!frontier&&probe.collisions==2&&probe.effects==2&&probe.sounds==2);
+   CHECK(frame.complete&&!frontier&&probe.collisions==2&&probe.effects==2&&probe.sounds==sound_calls);
    CHECK(!memcmp(&after_spawn,&hitareas->random,sizeof(after_spawn)));
    CHECK(actor[0x2f4]==2&&actor[0x2f5]==1&&half(actor+0x60e)==29);
    CHECK((word(actor+0x5b0)&0x1a)==0x12&&!(word(actor+0x5b8)&0x40));

@@ -943,6 +943,19 @@ static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const 
     if(status)return fail(s,entry?entry:0x2cba48,f,
       status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
    }
+   s->special_phase=object->source.type==0x32f?10:2;
+  }
+  /* 4259D8+C4 dispatches 19C050. The second call is unconditional,
+   * even for a negative +5F6. A busy voice must not replay the first. */
+  if(s->special_phase==10){
+   if(object->source.type!=0x32f||!s->runtime.break_sound||
+      gh_om_fragment_break_factory(&owner->model)!=s->factory)
+    return fail(s,0x19c050,f,GH_OBJSTEP_UNSUPPORTED);
+   s->break_sound=(gh_motion_sound_request){.model=&owner->model,.actor=&object->view,.bank=2,.program=0x13};
+   uint32_t handle=0;
+   gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&s->break_sound,&handle,&entry);
+   if(status)return fail(s,entry?entry:0x2cba48,f,
+      status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
    s->special_phase=2;
   }
   if(s->special_phase==2){
@@ -3845,7 +3858,7 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
      (expected_model&&canonical!=expected_model))continue;
   /* 192EF8 and 193180 forward to 1C29D0 with the same break
    * callbacks as 1933F8. Require the original placed resource. */
-  if((kind==0x317||kind==0x318||kind==0x31a||kind==0x31b||kind==0x337||kind==0x339)&&
+  if((kind==0x317||kind==0x318||kind==0x31a||kind==0x31b||kind==0x32f||kind==0x337||kind==0x339)&&
      gh_om_registered_model_owner(canonical,NULL)!=object)continue;
   return binding;
  }

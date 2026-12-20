@@ -4995,7 +4995,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int cylinder_break=prop_break_room==0x101&&candidate->requested_program==0xf&&gh_om_r101_cylinder_break_factory(candidate->model,NULL);
  const uint32_t prop_sample=cylinder_break?0xb8f0u:prop_break_room==0x100?(candidate->requested_program==4?0x12bc0u:0xf630u):prop_break_room==0x102?0x113c0u:
-    prop_break_room==0x103?0x5570u:prop_break_room==0x104?0x2d80u:
+    prop_break_room==0x103?0x5570u:prop_break_room==0x104?
+     (candidate->requested_program==0x10?0x2d80u:candidate->requested_program==0x13?0u:0x5ba0u):
     prop_break_room==0x105?0xcab0u:0xe710u;
  if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
     w(descriptor.data+4)!=(prop_break_room==0x200?20000u:16000u)||
@@ -6177,6 +6178,14 @@ static unsigned room_prop_break_profile(const struct voice *v)
   /* Original18E128 uses R101.SES2:F, not another room's same table index. */
   return w(p)==0x000f0002u&&w(p+4)==0x02170003u&&w(p+8)==0x254u&&w(p+12)==0x00200000u&&
     w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff00u&&
+    !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
+ }
+ /* R104's registered OM32F plays the inherited break followed by
+  * 19C090's fixed bank 2 program 13. Both use the original root. */
+ if(room==0x104&&kind==0x32f&&vtable==0x4259d8u&&root->size==0x920&&
+    v->requested_program==0x13&&v->info.program==0x13&&gh_om_fragment_break_factory(v->model)){
+  return w(p)==0x00130002u&&w(p+4)==0x02170002u&&w(p+8)==0x254u&&w(p+12)==0x00200000u&&
+    w(p+16)==0x006e006eu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff00u&&
     !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
  }
  if(room==0x104&&kind==0x332&&vtable==0x425c78u&&root->size>=0x8a0&&

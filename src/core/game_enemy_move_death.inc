@@ -250,7 +250,12 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     exchanged_authored_currency(enemy);
  if(s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4)return 0;
  const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
- return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
+ if(!p||e->object.view.size<0x16d8||!e->b.work)return 0;
+ /* 25F1F0 keeps a defeated boss in phase 5 until the room outro.
+  * 2925EC selects exactly the same currency as for an ordinary corpse. */
+ const int retained=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
+ if(retained&&(!(word(p+0x16d4)&0x1000u)||word(p+0x564)!=0x250))return 0;
+ return word(p+0x2f4)==(retained?0x50202u:0x0202u)&&
     !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&
     gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model);
 }
