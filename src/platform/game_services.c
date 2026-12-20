@@ -7328,9 +7328,11 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  gh_game_services*s=context;
  uint8_t*p=s->title_player.view.bytes;
  const int em27=original_em27_grab_attacker(s,enemy);
- const int em27_escape=argument==0x1d&&em27&&(s->b.work->room==0x101||
+ const int balcony=enemy&&enemy->entry.b.init==s->b.init&&enemy->entry.b.work==s->b.work&&
+     gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
+ const int em27_escape=argument==0x1d&&(em27||balcony)&&(s->b.work->room==0x101||
      (enemy->entry.handle==s->player_grab_attacker&&enemy->entry.b.work==s->b.work&&
-      gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)));
+      (balcony||gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model))));
  const int r102_em00=r102_em00_grab_attacker(s,enemy);
  const int east_em00=r102_east_grab_attacker(s,enemy);
  const int west_em00=r102_area11_short_grab_attacker(s,enemy);

@@ -1082,6 +1082,9 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  const int card=gh_effect_registered_r101_em27_short_owner(live.model,attacker);
  const int canonical=gh_enemy_ems_default_short_grab_model(owner,attacker)==live.model;
  const int exchanged=owner->room->record->room==0x105&&gh_enemy_entry_model_is_r105_em27(live.model);
+ /* TXE0 keeps the registered EM04 MD0 resource, including the shared
+  * 518 hold and 538 player escape. Its RoomSave kind remains 204. */
+ const int balcony=gh_enemy_entry_model_is_r103_balcony(live.model);
  const gh_actor_motion *motion=live.model->motion_owner;
  const gh_actor_motion_invocation *call=motion?&motion->original_call:NULL;
  const int same_source=owner->escape_source.player==player&&owner->escape_source.handle==handle&&
@@ -1089,19 +1092,19 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
     owner->escape_source.row==live.physical_row;
  if(!a||attacker->size<=0x1650||attacker->original_vtable214!=0x4479c8||
     entry!=live.model->enemy_entry||entry->handle!=handle||entry->b.init!=owner->bindings->actor.entry.init||
-    r->object_kind!=0x202||r->dependency_kind!=0x200||
-    (!canonical&&!exchanged&&(owner->room->record->room!=0x101||(!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))))||
+    r->object_kind!=(balcony?0x204u:0x202u)||r->dependency_kind!=0x200||
+    (!canonical&&!exchanged&&!balcony&&(owner->room->record->room!=0x101||(!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))))||
     object_word(a+0x564)!=(canonical?0x200u:0x227u)||
     (a[0x640]|(unsigned)a[0x641]<<8)!=r->entry_number||a[0x1650]!=r->appearance||
     a[0x2f4]!=1||a[0x2f5]!=0x1d||a[0x2f7]!=1||(row[0x14]&&!same_source)||
-    row[0x13]!=r->entry_number||row[0x10]!=r->appearance||row[0x11]!=0||row[0x12]!=2)
+    row[0x13]!=r->entry_number||row[0x10]!=r->appearance||row[0x11]!=0||row[0x12]!=(balcony?4:2))
   return 0;
- if((canonical||exchanged)&&(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
+ if((canonical||exchanged||balcony)&&(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
     !entry->resource.bytes||!entry->resource.file_extent_known||entry->resource.file_extent<0x540||
     entry->resource.file_extent>entry->resource.size||motion->b.model!=live.model||
     motion->b.work!=entry->b.work||motion->b.resource!=entry->resource.bytes||
     motion->b.resource_bytes!=entry->resource.file_extent||
-    (exchanged&&(!gh_em27_hold_sample(motion,a)||motion->b.borrowed_resource_owner||
+    ((exchanged||balcony)&&(!gh_em27_hold_sample(motion,a)||motion->b.borrowed_resource_owner||
        motion->b.borrowed_resource_handle||motion->b.borrowed_resource_entry||
        motion->b.borrowed_resource_pools||motion->b.borrowed_resource_snapshot_known))||
     motion->motion.bytes!=entry->resource.bytes||motion->motion.size!=entry->resource.file_extent||
@@ -1111,7 +1114,7 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
     !call->complete||call->model!=live.model||call->work!=entry->b.work||
     call->resource!=entry->resource.bytes||call->resource_bytes!=entry->resource.file_extent||
     call->motion_offset!=motion->motion.offset||call->candidate_offset!=motion->sequence_offset||
-    call->start_frame_bits||call->blend_frames||call->flags||call->release_previous!=(unsigned)canonical||
+    call->start_frame_bits||call->blend_frames||call->flags||call->release_previous!=(unsigned)(canonical||balcony)||
     (int16_t)(object_word(a+0x568)&0xffffu)>=1||!(object_word(a+0x3ac)&0x10u)||
     !((player->bytes[0x2f4]==1&&player->bytes[0x2f5]==0xa)||
       (same_source&&!player->bytes[0x2f4]&&player->bytes[0x2f5]==0x39))))return 0;
@@ -1153,7 +1156,7 @@ int gh_enemy_ems_em27_escape_motion(const gh_enemy_ems *owner,uint32_t handle,
     player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1||
     player->bytes[0x56e]||player->bytes[0x56f])return 0;
  const gh_object_view *r=&owner->escape_motion.resource;
- if(r->kind!=0x202||!r->bytes||!r->file_extent_known||r->file_extent<0x540||
+ if((r->kind!=0x202&&r->kind!=0x204)||!r->bytes||!r->file_extent_known||r->file_extent<0x540||
     r->file_extent>r->size||!r->source.owner||
     gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent))return -1;
  if(resource)*resource=r;
