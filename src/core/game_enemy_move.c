@@ -5659,9 +5659,10 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
     if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8)){
         if(entry->resource.file_extent<0x620)return 0;
         const unsigned saved=word(p+0x17ac),hp=half(p+0x54a);
-        /* 254414 can select 259A88 on the first landing of an
-         * amplified MD1 fall. No second Take or refund has occurred. */
-        if(!md0&&power==24)return saved==hp+power&&p[0x17b8]==1;
+        /* 254414 can select 259A88 on the first landing of either
+         * canonical MD0 or MD1 with retained power24 and debit24.
+         * No second Take or refund has occurred. */
+        if(power==24)return saved==hp+power&&p[0x17b8]==1;
         if(power!=12)return 0;
         if(saved==hp)return 1;
         if(!md0||!entry->b.work||saved!=hp+power)return 0;
@@ -9727,6 +9728,7 @@ static int unarmed_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
         const unsigned room=entry->b.work->room;
         uint32_t behavior;
         if(gh_enemy_room363_attached(s->enemy))behavior=0x04200102u;
+        else if(room==0x102&&registered_unarmed_em00_choice_owner(s,p))behavior=0x04200002u;
         else if(room==0x105&&entry->request.entry_number)behavior=0x24200102u;
         else if(room==0x101&&entry->request.appearance==6&&p[0x1650]==6&&
                 registered_unarmed_em00_choice_owner(s,p))behavior=0x24200002u;
@@ -10075,7 +10077,12 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         registered_motion(&s->runtime)&&registered_own_motion_resource(s)&&
         (gh_enemy_entry_model_is_r105_em27(motion->b.model)||registered_balcony_unarmed(s,p)||
          registered_north_exchange(s,p)||
-         (r102_armed_em27(enemy,p)&&registered_exchanged_pickup_owner(s,p)))&&
+         (r102_armed_em27(enemy,p)&&registered_exchanged_pickup_owner(s,p))||
+         /* 20D348 can enter the same guard after the weapon has
+          * been dropped. Verify the restored Take through 39C/3A4. */
+         (p[0x2f7]==1&&p[0x17bc]==2&&p[0x17bd]==2&&word(p+0x17b4)==12&&
+          word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+          gh_enemy_em27_unarmed_exchange(enemy)&&registered_exchanged_pickup_owner(s,p)))&&
         !word(p+0x6ec)&&positive_hp(p)&&
         (!p[0x2f6]||(bound_recovery_row(s,p[0x2f6]==3?0x3a4:0x39c)&&
          completed_registered_motion_call(s,0,p[0x2f6]==3?10:3,p[0x17c3]?2:0)));
@@ -14041,6 +14048,13 @@ static int em00_wave_counter_sample(const gh_enemy202_move *s,const uint8_t *p,u
 {
     const gh_actor_motion *m=s->runtime.motion;
     if(m->blend_frames==2)return em00_front_recoil_sample(s,p);
+    /* A new Give12 can interrupt 23C340 on the retained final
+     * sample, before the selected attack installs its own C1. */
+    if(s->runtime.entry->b.work->room==0x102&&word(p+0x16d0)==0x04008000u&&
+       word(p+0x16d4)==0x08000000u&&p[0x17c3]<=1&&
+       completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_recovery_row(s,0x3d4)&&
+       m->motion.frames==51&&p[0x436]==1&&m->sequence_time==50&&
+       number(word(p+0x430))==50&&!half(p+0x3ac)&&completed_interval_sample(m,p,0))return 1;
     if(s->runtime.entry->b.work->room==0x105||s->runtime.entry->b.work->room==0x102||
        s->runtime.entry->b.work->room==0x103)
         return gh_enemy_em00_attack_counter_sample(s->enemy,p);

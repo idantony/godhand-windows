@@ -36,7 +36,11 @@ static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_playe
  static const struct {unsigned row,state,blend,mirror,seq;float t;} cases[]={
   {0x8e4,0x1500,10,0,0x8900,15},{0x8e4,0x1500,10,0,0x900,22},
   {0x8e4,0x1500,10,0,0x4900,26},{0xc5c,0x4b00,10,0,0x900,27},
-  {0x8fc,0x4400,3,1,0x900,13}
+  {0x8fc,0x4400,3,1,0x900,13},
+  {0x924,0x1500,10,0,0x900,20},{0x924,0x1500,10,1,0x900,20},
+  {0x924,0x1500,10,0,0x900,22},{0x924,0x1500,10,1,0x900,22},
+  {0x924,0x1500,10,0,0x900,23},{0x924,0x1500,10,1,0x900,23},
+  {0x924,0x1500,10,0,0x900,24},{0x924,0x1500,10,1,0x900,24}
  };
  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
   const unsigned row=cases[i].row;
@@ -44,6 +48,8 @@ static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_playe
   memcpy(init->heat,heat,sizeof(heat));init->random=random;
   registered_md2_getup_release release={.actor=&model->root};
   m->b.effect=registered_md2_getup_release_probe;m->b.context=&release;
+  close_sample_cue cue={.actor=model};
+  if(row==0x924){m->b.sound=close_sample_sound;m->b.sound_context=&cue;}
   memcpy(p+0x2f4,&cases[i].state,4);p[0x17c3]=(uint8_t)cases[i].mirror;
   memcpy(p+0x16d0,&(uint32_t){row==0xc5c?0x04a00002:0x04200002},4);
   gh_actor_motion_call call={0};
@@ -57,6 +63,16 @@ static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_playe
    fprintf(stderr,"gate MD2 row %X time %.2f step%u pc%08X sample%.2f flags%04X\n",
       row,(double)cases[i].t,step,pc,(double)m->sequence_time,death_half(p+0x3ac));
   CHECK(!step&&!ended&&death_half(p+0x3ac)==cases[i].seq&&m->sequence_time==cases[i].t);
+  if(row==0x924){
+   CHECK(m->motion.offset==0x30fcc0&&m->sequence_offset==0x3114c0&&m->motion.frames==71);
+   CHECK(cue.calls==(cases[i].t>=23?1u:0u));
+   if(cue.calls){
+    /* Authored CORE170 at24 is an EM0A footstep. Original2C85A4
+     * remaps it to local bank1/program(+424+11), before transport. */
+    if(cases[i].t==23)CHECK(!cue.bank&&cue.program==133);
+    else CHECK(cue.bank==1&&cue.program==(int16_t)(death_half(p+0x424)+0x11u));
+   }
+  }
   const gh_actor_motion active=*m;
   for(int bad=4;bad>=0;--bad){
    *m=active;memcpy(p+0x41c,&m->sequence_time,4);
@@ -76,13 +92,22 @@ static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_playe
        word(p+0x17ac)==124&&word(p+0x2f4)==0x701&&word(init->heat+4)==0x40c00000);
     CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,2,&pc)&&death_half(p+0x54a)==100&&
        !memcmp(&random,&init->random,sizeof(random)));
+    if(row==0x924){
+     /* 208F34 consumes the retained doubled Give12 after the action
+      * changed to0701; its single draw belongs only to stun. */
+     gh_game_mt expected=random;uint32_t draw;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+     CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==(15u<<(draw&1u))*3u&&
+       word(p+0x17ac)==124&&word(p+0x17b4)==24&&death_half(p+0x54a)==100&&
+       !memcmp(&expected,&init->random,sizeof(expected)));
+    }
    }
   }
  }
  *m=original;*model=old_model;memcpy(p,saved,bytes);memcpy(body->bytes,packet,sizeof(packet));
  for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+0x220*i,0x220);
  memcpy(init->heat,heat,sizeof(heat));init->random=random;free(parts);free(saved);
- puts("PASS gate MD2 sampled interruption, three attacks, five intervals and stable retries");
+ puts("PASS gate MD2 sampled interruption, 924 critical boundaries and mirrored samples, retained stun and stable retries");
  return 0;
 }
 

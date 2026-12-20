@@ -385,13 +385,15 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
     {0x144,10,0x11500,0x840,10,0},{0x138,14,0x11600,0x9c0,10,0},
     {0x98,23,0x10000,0,10,1},{0x2e8,2,0x10101,0,2,1},
     {0x144,18,0x11500,0x940,10,1},{0x6b8,0,0x11500,0xc0,10,0},
-    {0xc0,12,0x7300,0,10,1},{0x488,3,0x17300,0,3,1}};
+    {0xc0,12,0x7300,0,10,1},{0x488,3,0x17300,0,3,1},
+    {0x138,0,0x11600,0x8c0,10,0},{0x138,12,0x11600,0x8c0,10,1},
+    {0x50c,2,0x14b00,0,10,0},{0x50c,19,0x14b00,0x800,10,1}};
   const gh_actor_motion idle_source=*actual;
   uint8_t *saved_source=malloc(bytes);CHECK(saved_source);memcpy(saved_source,e,bytes);
   for(unsigned i=0;i<sizeof(samples)/sizeof(*samples);++i){
    *actual=idle_source;memcpy(e,saved_source,bytes);
    const unsigned row=samples[i].row,critical=!!(samples[i].flags&0x100);
-   const int attack=samples[i].state==0x11500||samples[i].state==0x11600;
+   const int attack=samples[i].state==0x11500||samples[i].state==0x11600||samples[i].state==0x14b00;
    memcpy(body->bytes,published,sizeof(published));
    memcpy(e+0x2f4,&samples[i].state,4);e[0x17c3]=(uint8_t)samples[i].mirror;
    memcpy(e+0x16d0,&(uint32_t){(row==0x98||row==0xc0)?0x04200402:0x04200002},4);
@@ -405,6 +407,10 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
    if(!status)status=gh_actor_motion_call_step_002a8578(&issue);
    if(status)fprintf(stderr,"released bind %X status%u pc%X\n",row,status,issue.frontier);
    CHECK(!status);
+   exchange_rise_sound_probe sample_cue={0};
+   if(row==0x138||row==0x50c){
+    actual->b.sound=exchange_rise_record_sound;actual->b.sound_context=&sample_cue;
+   }
    memcpy(e+0x430,&(float){samples[i].time},4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
    int ended=0;
    memset(e+0x3ac,0,2);
@@ -442,6 +448,88 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
     if(!bad)actual->original_call.candidate_offset-=4;
     if(bad==3)e[0x3ac]^=1;
     enemy->timers.room_weapon_handle=0;enemy->timers.room_weapon_drop_stage=0;
+   }
+   if((row==0x138&&!critical)||row==0x50c){
+    /* Force the non-reflex branch on the same contact. The first
+     * draw misses 20D398, the next misses 20CD00. The two 20D140
+     * draws select 274238, then the paused cue gates the reset. */
+    gh_actor_motion initial_motion=*actual;
+    memcpy(before,e,bytes);
+    unsigned calls=0;uint32_t delay;
+    e[0x17bf]=1;e[0x17c1]=1;
+    actual->b.sound=room363_counter_sound;actual->b.sound_context=&calls;
+    for(unsigned seed=1;;seed++){
+     CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));if(!(draw&3))continue;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));if((draw&15)==3)continue;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));if(draw&3)continue;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));if(!(draw&3))break;
+    }
+    CHECK(!gh_enemy_counter_delay_00274238(GH_COUNTER_TIMER_EM27,2,&expected,&delay,&pc));
+    gh_enemy202_hit_call counter={0};
+    status=gh_enemy202_hit_0020a178(&counter,enemy,&player->view,2,&pc);
+    if(pc!=0x2cba48)fprintf(stderr,"released counter row%X pc%X phase%u hp%u MT%u/%u\n",
+       row,pc,counter.phase,death_half(e+0x54a),init->random.index,expected.index);
+    CHECK(status&&pc==0x2cba48&&calls==1&&word(e+0x2f4)==0x1006900&&word(e+0x173c)==delay&&
+       death_half(e+0x54a)==167&&word(e+0x17ac)==167&&word(e+0x17b4)==12&&
+       word(e+0x16e8)==20&&!memcmp(&expected,&init->random,sizeof(expected)));
+    for(unsigned bad=0;bad<4;bad++){
+     if(!bad)actual->original_call.candidate_offset+=4;
+     if(bad==1)enemy->timers.room_weapon_handle=held;
+     if(bad==2)e[0x17ac]++;
+     if(bad==3)counter.pressure_sound.program++;
+     CHECK(gh_enemy202_hit_0020a178(&counter,enemy,&player->view,2,&pc)&&pc==0x274238&&calls==1&&
+       death_half(e+0x54a)==167&&!memcmp(&expected,&init->random,sizeof(expected)));
+     if(!bad)actual->original_call.candidate_offset-=4;
+     if(bad==1)enemy->timers.room_weapon_handle=0;
+     if(bad==2)e[0x17ac]--;
+     if(bad==3)counter.pressure_sound.program--;
+    }
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    CHECK(!gh_enemy202_hit_0020a178(&counter,enemy,&player->view,2,&pc)&&calls==2&&
+       counter.phase==5&&!counter.reacted&&e[0x17bf]==draw%3&&word(e+0x16e8)==20&&
+       death_half(e+0x54a)==167&&!memcmp(&expected,&init->random,sizeof(expected)));
+    if(row==0x138&&!samples[i].time){
+     /* The second kick lands on sample two of the unarmed 39C.
+      * The defensive Take refunds again, without a selector-one draw. */
+     float home[3],front[3];memcpy(home,player->view.alias_f0,12);
+     memcpy(front,enemy->entry.object.view.alias_f0,12);front[2]+=1;memcpy(player->view.alias_f0,front,12);
+     memset(e+0x104,0,4);memset(e+0x760,0,4);
+     gh_enemy202_move guard={.stage=10,.pending_ai_pc=0x23afd8};
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+     status=gh_enemy202_move_00208be0(&guard,enemy,&player->view,elf,elf_size);
+     if(guard.frontier!=0x26ef60)fprintf(stderr,"released guard move %X status%d state%X phase%u\n",
+        guard.frontier,status,word(e+0x2f4),guard.substate67_stage);
+     CHECK(status&&guard.frontier==0x26ef60&&word(e+0x2f4)==0x1016900&&
+       actual->motion.offset==word(resource.bytes+0x39c)&&!memcmp(&expected,&init->random,sizeof(expected)));
+     /* The next Move has cleared the outgoing attack and its
+      * three-tick hit cooldown before testing the next body. */
+     memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+     memset(e+0x54c,0,4);memcpy(e+0x430,&(float){2},4);calls=0;
+     CHECK(!gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+        !ended&&actual->sequence_time==2&&death_half(e+0x3ac)==0xc0);
+     memcpy(body->bytes,published,sizeof(published));
+     gh_enemy202_hit_call follow={0};
+     status=gh_enemy202_hit_0020a178(&follow,enemy,&player->view,2,&pc);
+     if(pc!=0x2cba48)fprintf(stderr,"released guard follow %X status%d state%X phase%u\n",
+        pc,status,word(e+0x2f4),follow.phase);
+     CHECK(status&&pc==0x2cba48&&calls==1&&death_half(e+0x54a)==167&&word(e+0x173c)==delay&&
+        word(e+0x16e8)==40&&!memcmp(&expected,&init->random,sizeof(expected)));
+     enemy->timers.room_weapon_handle=held;
+     CHECK(gh_enemy202_hit_0020a178(&follow,enemy,&player->view,2,&pc)&&pc==0x274238&&
+        calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+     enemy->timers.room_weapon_handle=0;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+     CHECK(!gh_enemy202_hit_0020a178(&follow,enemy,&player->view,2,&pc)&&calls==2&&
+        follow.phase==5&&!follow.reacted&&word(e+0x16e8)==40&&e[0x17bf]==draw%3&&
+        death_half(e+0x54a)==167&&!memcmp(&expected,&init->random,sizeof(expected)));
+     memcpy(player->view.alias_f0,home,12);
+    }
+    *actual=initial_motion;memcpy(e,before,bytes);memcpy(body->bytes,published,sizeof(published));
+    for(unsigned seed=1;;seed++){
+     CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));if(!(draw&3u))break;
+    }
    }
    status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,rank,&pc);
    fprintf(stderr,"released Take %X status%u pc%X phase%u hp%u state%X MT%u/%u\n",

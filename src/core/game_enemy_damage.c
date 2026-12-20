@@ -1472,7 +1472,8 @@ static int r105_counter_clip(const gh_enemy_actor *enemy,const uint8_t *p)
  const gh_actor_motion *m=&enemy->motion.motion;
  return card_behavior(p,0x04202402u)&&word(p+0x16d4)==0x08000000u&&
     p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
-    isfinite(number(p+0x173c))&&(gh_enemy_entry_model_is_r105_em27(m->b.model)||registered_room363_guard(enemy))&&
+    isfinite(number(p+0x173c))&&(gh_enemy_entry_model_is_r105_em27(m->b.model)||registered_room363_guard(enemy)||
+      (gh_enemy_em27_unarmed_exchange(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames))&&
     owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
 
@@ -2662,6 +2663,35 @@ static int balcony_heat_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p
     front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
 }
 
+/* 21FF40 and 234DE0 can be interrupted after the OM363 has gone.
+ * Validate the completed, unamplified sample independently of the action
+ * byte. Both 20D398 and 20D348 replace it before the next motion call. */
+static int released_windup_sample(const gh_enemy_actor *enemy,const uint8_t *p,unsigned action)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!gh_enemy_em27_unarmed_exchange(enemy)||!owned_reaction_invocation(enemy)||
+    p[0x17c3]>1||m->flags!=2u*p[0x17c3]||!card_behavior(p,0x04200002u)||
+    p[0x17b8]!=2||p[0x622]||!isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
+    enemy->entry.b.init->heat[0x10]||!(m->sequence_time>=0))return 0;
+ if((!action||action==0x11600u)&&m->motion.frames==96&&m->sequence_time<13&&
+    arena_motion_sample_flags(m,p,0x138,10,m->flags,8,0x8c0))return 1;
+ return (!action||action==0x14b00u)&&md0_grab_windup(m,p);
+}
+
+/* 20D324 restores the HP snapshot and 274238 sets 69 before
+ * requesting 7C. On retry the original Take and C1 must still agree. */
+static int released_windup_counter(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player,unsigned rank,int resumed)
+{
+ const unsigned hp=half(p+0x54a),before=word(p+0x17ac);
+ const unsigned action=word(p+0x2f4);
+ return rank==2&&p[0x17bc]==2&&p[0x17bd]==2&&word(p+0x16d4)==0x08000400u&&
+    word(p+0x17b4)==12&&hp&&before<=half(p+0x548)&&before==hp+(resumed?0:12)&&
+    (resumed?action==0x01006900u:(action==0x11600u||action==0x14b00u))&&
+    !word(player->bytes+0x5fc)&&gh_enemy_em27_triangle_take(enemy,p)&&
+    released_windup_sample(enemy,p,resumed?0:action);
+}
+
 static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uint8_t *p,enum card_sample_role role)
 {
  const int post=role!=CARD_INCOMING;
@@ -2710,6 +2740,9 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
  if(unarmed){
     /* A 20D398 refund clears the attack status before the caller
      * checks the same clip. Bit 100 bypasses the refund draw. */
+    if((post||action==0x11600u||action==0x14b00u)&&
+       word(p+0x16d4)==(role==CARD_COUNTER?0x08000000u:0x08000400u)&&
+       released_windup_sample(enemy,p,post?0:action))return 1;
     if(flags==0x840||flags==0x9c0||flags==0x940||flags==0xc0){
        const int critical=!!(flags&0x100u);
        const unsigned attack=flags==0x9c0?0x11600:0x11500;
@@ -3933,6 +3966,10 @@ static int gate_md2_critical_sample(const gh_enemy_actor *enemy,const gh_hitarea
  if(word(p+0x16d0)!=0x04200002u)return 0;
  if(!post&&state==0x14400u)
     return (m->flags==0||m->flags==2)&&arena_motion_sample_flags(m,p,0x8fc,3,m->flags,4,0x900);
+ /* 21D014 binds 924/928 before 21A538 returns. The completed
+  * frame20..24 has SEQ900, so 20A4CC doubles this same Give12. */
+ if(!post&&state==0x11500u&&flags==0x900u&&(m->flags==0||m->flags==2)&&
+    arena_motion_sample_flags(m,p,0x924,10,m->flags,4,flags))return 1;
  return (post||state==0x11500u)&&(flags==0x8900||flags==0x900||flags==0x4900)&&
     arena_motion_sample(m,p,0x8e4,10,7,flags);
 }
@@ -7745,12 +7782,18 @@ static int arena_front_counter_take(const gh_enemy_actor *enemy,const gh_hitarea
 }
 
 /* 20B1B0 keeps the 39C guard while 274238 resets the variant.
- * Revalidate the live OM363 attachment on a paused 7C call. */
+ * The caller revalidates either the live OM363 attachment or its
+ * released owner on every entry and on a paused 7C call. */
 static int room363_guard_cue(const gh_actor_model *model,unsigned rank)
 {
-    if((rank!=2&&rank!=3)||!model||!model->motion_owner||!gh_registered_em27_room363(model,NULL))return 0;
+    if((rank!=2&&rank!=3)||!model||!model->motion_owner||!model->root.bytes||model->root.size<=0x17c3)return 0;
     const gh_actor_motion *m=model->motion_owner;
     const uint8_t *p=model->root.bytes;
+    if(!gh_registered_em27_room363(model,NULL)&&
+       !(rank==2&&model->work&&model->work->room==0x102&&
+         gh_registered_exchanged_pickup_owner(model->enemy_entry,m)&&
+         p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&word(p+0x16d4)==0x08000000u&&
+         word(p+0x16d0)==0x04202402u&&number(p+0x173c)>0))return 0;
     return (word(p+0x2f4)&~0x01010000u)==0x6900u&&word(p+0x17b4)==12&&
         word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
         p[0x17c3]<=1&&registered_reaction_invocation(model->enemy_entry,m,2)&&
@@ -9253,7 +9296,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const gh_motion_sound_request *pending=&call->pressure_sound;
         const gh_actor_motion *m=&enemy->motion.motion;
         if((rank!=2&&rank!=3)||call->reacted||p[0x17bc]!=2||p[0x17bd]!=2||
-           !room363_ordinary_strike(enemy,p,body,player,1)||
+           (!room363_ordinary_strike(enemy,p,body,player,1)&&
+            (source!=player||!released_windup_counter(enemy,p,player,rank,1)))||
            (pending->model&&(pending->model!=m->b.model||pending->actor!=owner||
             pending->bank||pending->program!=0x7c)))return stop(frontier,0x274238);
         goto counter_cue;
@@ -9846,8 +9890,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (body->state->heat[0x10]?hot_square:r105_combo_square(enemy,p,body,player,R105_INCOMING));
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
+    /* The next Give12 can land on the just-issued 39C even after
+     * the original weapon was released. Selector two skips CAC8. */
     const int equipped_kick_guard=(rank==2||rank==3)&&triangle&&dependency==0x227&&
-        armed_em27_guard_kick(enemy,body,player,0);
+        (armed_em27_guard_kick(enemy,body,player,0)||(rank==2&&gh_enemy_em27_unarmed_exchange(enemy)&&
+         r105_guard_kick(enemy,body,player,0)));
     const int em27_guard=equipped_kick_guard||(dependency==0x227&&(em27_uses_guard_clip(&enemy->entry.initialize.model.model,rank)?
         ((triangle||(rank==3&&effect==7))&&em27_guard_strike(enemy,player,0)):
         (rank==1||r105_second_rank)&&((triangle&&r105_guard_kick(enemy,body,player,0))||
@@ -11233,7 +11280,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         0x2e0,kick_flags,enemy->motion.motion.flags);
                 const int balcony_counter=balcony_strike&&balcony_counter_source(enemy,player,effect,kick_flags);
                 const int em27_counter=east_exchange||room_swing||
-                    (card_triangle&&attached_exchange_kick(enemy,p))||r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
+                    (card_triangle&&(attached_exchange_kick(enemy,p)||released_windup_counter(enemy,p,player,rank,0)))||
+                    r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
                     balcony_counter||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||em27_counter||r104_counter;
