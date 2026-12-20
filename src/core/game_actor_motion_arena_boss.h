@@ -653,12 +653,26 @@ static inline int gh_twin_rise_contact(const gh_actor_motion *m,const uint8_t *p
     gh_actor_motion_twin_contact_sample(m,p,0x368,0);
 }
 
+/* 26F120 sets +17CC to 150. A lethal Take may arrive before
+ * 268508 releases the actor's stun effect. */
+static inline int gh_twin_lethal_stun(const gh_actor_motion *m,const uint8_t *p,uint32_t behavior)
+{
+ if(behavior==0x04200002u)return 1;
+ if(behavior!=0x04200082u||!p||!m||!m->b.model||m->b.model->root.bytes!=p||
+    m->b.model->root.size<0x17d0)return 0;
+ float timer;
+ memcpy(&timer,p+0x17cc,4);
+ return timer>0&&timer<=150;
+}
+
 /* 20B798 replaces the action after a declined recovery. The previous
  * 368 still owns the 208 sample when 253DE8 binds the fall. */
 static inline int gh_twin_lethal_rise_sample(const gh_actor_motion *m,const uint8_t *p,uint32_t behavior)
 {
  float next;
- return behavior==0x04200002u&&m->blend_frames==10&&m->step_dt==1&&
+ /* 257D74 can issue 368 while the earlier stun is counting down.
+  * 20B630 still reads the same SEQ8 ground interval. */
+ return gh_twin_lethal_stun(m,p,behavior)&&m->blend_frames==10&&m->step_dt==1&&
     gh_actor_motion_twin_contact_sample(m,p,0x368,0)&&!p[0x436]&&
     gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
 }

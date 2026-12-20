@@ -548,17 +548,20 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         if(word(p+0x16d0)==0x04200802u&&word(p+0x16d4)==0x08001000u)
             return !word(p+0x16ec)&&word(p+0x17ac)&&half(p+0x17ca)>0&&half(p+0x17ca)<=10&&
                 (boss_counter_front_recoil(s,p)||lethal_twin_grab_windup(s,p));
+        /* Only the interrupted 368 can carry its active stun through
+         * this lethal rise. Other lethal predecessors keep their own flags. */
+        if(half(p+0x3ac)==0x208&&word(p+0x17ac))
+            return word(p+0x16d4)==0x08001000u&&completed_registered_motion_call(s,0,10,flags)&&
+                gh_twin_lethal_rise_sample(s->runtime.motion,p,word(p+0x16d0));
         /* 253EC0 still reads the mirror at zero HP. */
-        if((word(p+0x16d0)&~0x1000u)!=0x04200002u||word(p+0x16d4)!=0x08001000u)return 0;
+        if(word(p+0x16d4)!=0x08001000u)return 0;
         /* 20B798 restarts the fall after a published hit on 0102p1.
          * At zero prior HP only that interrupted death can start 0701. */
-        if(!word(p+0x17ac))return completed_registered_motion_call(s,0,5,flags)&&
-            gh_actor_motion_twin_death_sample(s->runtime.motion,p);
+        if(!word(p+0x17ac))return gh_twin_lethal_stun(s->runtime.motion,p,word(p+0x16d0)&~0x1000u)&&
+            completed_registered_motion_call(s,0,5,flags)&&gh_actor_motion_twin_death_sample(s->runtime.motion,p);
+        if((word(p+0x16d0)&~0x1000u)!=0x04200002u)return 0;
         /* 20B798 can restart the just-interrupted fall at zero HP.
          * The live landed C1 still owns SEQ218 until 253DE8 replaces it. */
-        if(half(p+0x3ac)==0x208)
-            return completed_registered_motion_call(s,0,10,flags)&&
-                gh_twin_lethal_rise_sample(s->runtime.motion,p,word(p+0x16d0));
         if(half(p+0x3ac)==0x218&&word(p+0x17b4)==12)
             return completed_registered_motion_call(s,0,5,flags)&&
                 gh_actor_motion_twin_contact_sample(s->runtime.motion,p,row,1);

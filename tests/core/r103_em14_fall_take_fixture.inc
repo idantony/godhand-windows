@@ -40,11 +40,11 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     const int amplified=clip==15||clip==16;
     const int last_flank=clip==17,flank=clip==6||clip==7||clip==11||last_flank,formation=clip==8||amplified;
     const int exit_air=clip==18,interrupt=formation||flank||exit_air;
-    const int rise_finish=clip==20;
+    const int rise_finish=clip==20||clip==21;
     const int rise=clip==9||clip==10||rise_finish,heated=clip==12,radial=clip==19;
     const int finisher=clip==13||clip==14;
     const int getup=clip==1||clip==5||rise||radial,landed=clip==2||clip==3||heated||finisher,ended_fall=clip==3,ground=landed||getup;
-    const unsigned mirror=(radial&&stamp)||heated||clip==14||ended_fall||clip==4||clip==5||clip==10||clip==11;
+    const unsigned mirror=(radial&&stamp)||heated||clip==14||clip==21||ended_fall||clip==4||clip==5||clip==10||clip==11;
     const unsigned expected_flags=radial?8:exit_air?0x20:amplified?(clip==15?0x921:0x920):formation?0x820:clip==7?0x21:flank?0x31:landed?0x218:getup?0x208:4;
     const size_t fall=mirror?0x5e8:0x5e0,row=radial?0x360:exit_air?0x1ae8:formation?0x1b8:flank?0x1ad8:rise?0x368:getup?0x358:fall;
     const float sample=rise_finish?3:radial?(stamp?34:29):exit_air?(stamp?0:12):amplified?(clip==15?(stamp?30:25):(stamp?31:22)):rise?(mirror?1:5):formation?(stamp?10:14):clip==7?4:last_flank?10:flank?(stamp?8:9):ended_fall?47:(heated||finisher)?44:landed?40:clip==1?5:2;
@@ -82,6 +82,11 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     CHECK(!step&&ended==(ended_fall||last_flank)&&
         !memcmp(p+0x430,&next_sample,4)&&
         (word(p+0x3ac)&0xffffu)==expected_flags&&m->sequence_time==sample&&p[0x436]==(ended_fall||last_flank));
+    if(rise_finish)CHECK(m->motion.offset==word(resource.bytes+0x368)&&
+        m->sequence_offset==word(resource.bytes+0x36c)&&m->flags==2u*mirror&&
+        m->original_call.flags==2u*mirror&&m->original_call.blend_frames==10&&
+        m->original_call.release_previous&&m->sequence_time==3&&
+        word(p+0x2f4)==0x10d01u&&(word(p+0x3ac)&0xffffu)==0x208);
     if(last_flank)++p[0x2f6]; /* 22D6B0 precedes the Give test. */
     if(clip==5&&!stamp)CHECK(m->motion.offset==0x22a3c0&&m->sequence_offset==0x22c280&&
         m->flags==2&&m->original_call.flags==2&&m->original_call.release_previous);
@@ -128,6 +133,16 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
         /* 368 at sample three with 4 HP. Exercise both recovery draws. */
         {20,0,5,4,0,0x04200002,45,148,1883600583u,1624267610u,0},
         {20,0,3,4,0,0x04200002,52,471,1850257890u,1271011927u,1},
+        /* 368, sample 3, with 147 ticks left on the stun effect.
+         * Both twins can receive this lethal hit on either mirror. */
+        {20,0,1,11,0x43130000,0x04200082,45,148,1883600583u,1624267610u,0},
+        {20,0,1,11,0x43130000,0x04200082,47,376,1548374283u,1581213368u,0},
+        {20,1,1,11,0x43130000,0x04200082,45,148,1883600583u,1624267610u,0},
+        {20,1,1,11,0x43130000,0x04200082,47,376,1548374283u,1581213368u,0},
+        {21,0,1,11,0x43130000,0x04200082,45,148,1883600583u,1624267610u,0},
+        {21,0,1,11,0x43130000,0x04200082,47,376,1548374283u,1581213368u,0},
+        {21,1,1,11,0x43130000,0x04200082,45,148,1883600583u,1624267610u,0},
+        {21,1,1,11,0x43130000,0x04200082,47,376,1548374283u,1581213368u,0},
         {13,0,5,3,0,0x04201002,45,148,1883600583u,1624267610u,0},
         {13,0,3,3,0,0x04201002,52,471,1850257890u,1271011927u,1},
         {14,1,5,12,0,0x04201002,45,148,1883600583u,1624267610u,0},
@@ -373,7 +388,10 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
                     success|=draw%3u==0;
                 }
-                CHECK(success==recover);
+                /* 20B630 consumes the roll even when 26F120's stun
+                 * timer prevents restoring the previous HP. */
+                float cooldown;memcpy(&cooldown,&cases[i].timer,4);
+                CHECK((success&&(!ground||cooldown<=0))==recover);
             }
             CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&call.phase==5&&call.reacted==!recover&&
                 word(p+0x2f4)==(ground?(recover?0x1401u:0x701u):(recover?0x901u:interrupt?0x701u:0x10701u))&&(word(p+0x548)>>16)==(recover?hp:hp-loss)&&
@@ -511,7 +529,8 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
     for(unsigned stamp=0;stamp<2;stamp++)
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,13+stamp,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,0,3,elf,elf_size,effects,disc));
-    CHECK(!check_r103_twin_fall_clip(owner,init,0,20,elf,elf_size,effects,disc));
+    for(unsigned stamp=0;stamp<2;stamp++)for(unsigned mirror=0;mirror<2;mirror++)
+        CHECK(!check_r103_twin_fall_clip(owner,init,stamp,20+mirror,elf,elf_size,effects,disc));
     for(unsigned stamp=0;stamp<2;stamp++)for(unsigned clip=15;clip<=19;clip++)
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,clip,elf,elf_size,effects,disc));
     for(unsigned stamp=0;stamp<2;stamp++)for(unsigned clip=4;clip<=11;clip++){

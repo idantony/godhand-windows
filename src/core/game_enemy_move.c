@@ -1379,6 +1379,7 @@ gh_actor_motion_status gh_enemy_timer_effect_00268788(gh_enemy202_move *s)
 }
 
 static int registered_boss_stun_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_boss_reaction_owner(const gh_enemy202_move *,const uint8_t *);
 
 static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
 {
@@ -1426,7 +1427,13 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                 gh_enemy_entry_model_is_default_counter(&actor->entry->initialize.model.model);
             const int md2=actor->motion&&actor->motion->b.model==&actor->entry->initialize.model.model&&
                 gh_actor_motion_registered_em0a_resource(&actor->motion->b);
-            const int boss=(word(p+0x564)==0x214||word(p+0x564)==0x215)&&registered_boss_stun_owner(s,p);
+            /* The effect can outlive the last death pose. 268508
+             * releases the same actor-owned marker when +17CC expires.
+             * Keep creation restricted to living bosses. */
+            const int boss=(word(p+0x564)==0x214||word(p+0x564)==0x215)&&
+                (registered_boss_stun_owner(s,p)||
+                 (timer<=0&&(flags&0x80u)&&!half(p+0x54a)&&p[0x2f4]==2&&
+                  registered_boss_reaction_owner(s,p)));
             /* 268508 releases the actor's marker even after 25ED00
              * has replaced its hit reaction and HP has reached zero. */
             const int card=registered_em27_stun_owner(s,p)||

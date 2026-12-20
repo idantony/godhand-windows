@@ -40,7 +40,11 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
   {21,47,376,1548374283u,1581213368u},
   /* run57/left at 8191, first contact with the issued 388. */
   {15,68,82,2278940076u,3913483870u},
-  {16,60,240,3581697888u,2070714575u}
+  {16,60,240,3581697888u,2070714575u},
+  /* At sample 16 of the death animation the stun has 95 ticks left.
+   * Both rolls leave the actor dead once saved HP is also zero. */
+  {16,60,240,3581697888u,2070714575u},
+  {16,47,376,1548374283u,1581213368u}
  };
  CHECK(prior<=12&&word(p+0x17b4)==12&&m->original_call.release_previous&&
   m->motion.offset==(death==0x380?0x232e00u:0x234980u)&&m->sequence_offset==(death==0x380?0x234940u:0x2367c0u));
@@ -48,10 +52,13 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
  uint8_t *base=malloc(n),*pre=malloc(n);CHECK(base&&pre);memcpy(base,p,n);
  const gh_actor_motion issued=*m;
  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
-  const unsigned rank=cases[i].sample==16?3u:2u;
+  const int stun=i>=5;
+  const unsigned rank=stun?1u:cases[i].sample==16?3u:2u;
   memcpy(p,base,n);*m=issued;
   memcpy(p+0x430,&cases[i].sample,4);memset(p+0x54c,0,4);
-  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x17cc,&(uint32_t){prior?0xbd92e780:0xbeb91480},4);
+  memcpy(p+0x16d0,&(uint32_t){stun?0x04200082:0x04200002},4);
+  memcpy(p+0x17cc,&(uint32_t){stun?0x42be0000u:prior?0xbd92e780:0xbeb91480},4);
+  if(stun)memset(p+0x17ac,0,4);
   int ended;uint32_t pc=0;
   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     m->sequence_time==cases[i].sample&&(word(p+0x3ac)&0xffffu)==0x208&&!p[0x436]);
@@ -61,7 +68,7 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
   CHECK(expected.index==cases[i].index&&expected.words[0]==cases[i].first);
   init->random=expected;
   uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
-  if(!i){
+  if(!i||stun){
    const gh_actor_motion sampled=*m;
    const gh_object_view resource=entry->resource;
    for(unsigned bad=0;bad<18;bad++){
@@ -83,7 +90,7 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
     if(!result||reject.phase)fprintf(stderr,"corpse test%u phase%u pc%X\n",bad,reject.phase,pc);
     CHECK(result&&!reject.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
       !memcmp(&init->random,&expected,sizeof(expected)));
-    if(bad==10)p[0x17ac]=(uint8_t)prior;
+    if(bad==10)p[0x17ac]=(uint8_t)(stun?0:prior);
     else if(bad>=9&&bad<17)*key[bad-9]^=1;
     entry->resource=resource;*m=sampled;
    }
@@ -110,7 +117,7 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
   CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(pre,p,n)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   printf("PASS corpse EM%02X %zX mirror%u prior%u sample%u draw%u -> 0701\n",
-    word(p+0x564)-0x200,death,mirror,prior,(unsigned)cases[i].sample,draw);
+    word(p+0x564)-0x200,death,mirror,stun?0:prior,(unsigned)cases[i].sample,draw);
  }
  free(pre);free(base);return 0;
 }

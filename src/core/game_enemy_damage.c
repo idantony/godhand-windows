@@ -9856,7 +9856,7 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  /* 25EDF4 retains the lethal Give12, unless another Take has already
   * overwritten the previous HP during the airborne fall. */
  if(dying)return !half(p+0x54a)&&word(p+0x17ac)<=12&&
-    word(p+0x17b4)==12&&behavior==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+    word(p+0x17b4)==12&&gh_twin_lethal_stun(m,p,behavior)&&word(p+0x16d4)==0x08001000u&&
     gh_actor_motion_twin_death_sample(m,p);
  /* The 26ECD0 timer can survive into 22D4E4. It does not replace
   * the 1AD8 invocation or its two published Give records. */
