@@ -95,6 +95,8 @@ int gh_actor_motion_registered_em00_wall_resource(const gh_actor_motion_bindings
 int gh_actor_motion_bound_em00_wall(const gh_actor_motion *);
 int gh_actor_motion_bound_em00_death(const gh_actor_motion *);
 int gh_actor_motion_bound_em0a_standing_death(const gh_actor_motion *);
+int gh_actor_motion_matches_enemy_call(const struct gh_enemy_entry *,const gh_actor_motion *,
+    unsigned allowed_flags,int release_previous,uint32_t start_frame_bits);
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *);
 /* Canonical resource ownership only; callers still authenticate the action. */

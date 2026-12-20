@@ -40,7 +40,8 @@ static int object_owner_live(const object_effect_owner *owner){
 typedef struct {gh_room_pools *pools;const gh_enemy_entry *entry;uint32_t handle;} burst_owner;
 typedef struct {gh_object_source_witness source;object_effect_owner object;const gh_title_player_view *actor,*selector;const gh_actor_model *model,*provider_model;uint32_t part_index,part_handle;
  const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;
- uint8_t ambient_member,cleanup_stage,street_grab;const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
+ uint8_t ambient_member,cleanup_stage,street_grab,arena_md2_recoil;gh_object_source_witness recoil_source;
+ const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
  burst_owner burst;} emitter_metadata;
@@ -498,6 +499,23 @@ static int north_recoil_owner(const gh_actor_model *model,const gh_title_player_
     gh_actor_motion_bound_em27_recoil(model->motion_owner));
 }
 
+/* 24FFAC binds one of the 9F8/A00/A08 pairs before 24FFF8 and
+ * 250014 issue CORE58:04/08. Capture this depleted Give2A/5 birth.
+ * The published EST continues to belong to that resource after AI changes. */
+static int r103_md2_exhaustion_recoil_birth(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!model||!model->work||model->work->room!=0x103||
+    !gh_effect_registered_em0a_charge_owner(model,actor)||actor->size<0x17c4)return 0;
+ const uint8_t *p=actor->bytes;const gh_actor_motion *m=model->motion_owner;
+ const gh_enemy_entry *e=model->enemy_entry;const gh_object_view *r=&e->resource;
+ if(w(p+0x2f4)!=0x301||h(p+0x54a)||w(p+0x17b4)!=5||!w(p+0x17ac)||w(p+0x17ac)>5||
+    p[0x17c3]>1||r->file_extent<0xa10||!gh_actor_motion_matches_enemy_call(e,m,2,1,0)||
+    !gh_actor_motion_registered_em0a_recoil(&m->b)||m->step_stage||m->sequence_stage||m->sequence_pending||
+    m->blend_frames!=2||m->flags!=2u*p[0x17c3])return 0;
+ for(size_t row=0x9f8;row<=0xa08;row+=8)
+  if(m->motion.offset==w(r->bytes+row)&&m->sequence_offset==w(r->bytes+row+4))return 1;
+ return 0;
+}
 static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
  const gh_title_player_view *actor,uint32_t index,const gh_actor_model *model)
 {
@@ -510,6 +528,9 @@ static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
       w(actor->bytes+0x564)>=0x214&&w(actor->bytes+0x564)<=0x215;
   const int em03=r104_charge_actor(actor)&&actor->size>=0x17b8&&w(actor->bytes+0x17b4)==80;
   const gh_actor_motion *motion=model?model->motion_owner:NULL;
+  if(model&&model->work&&model->work->room==0x103&&actor->size>=0x17b8&&r103_em0a_effect_actor(actor)&&
+     w(actor->bytes+0x17b4)==5&&!h(actor->bytes+0x54a)&&
+     !r103_md2_exhaustion_recoil_birth(model,actor))return GH_EFFECT_UNSUPPORTED;
   const int registered=motion&&motion->b.model==model&&
       ((gh_effect_registered_em0a_charge_owner(model,actor)&&gh_actor_motion_registered_em0a_recoil(&motion->b))||
        north_recoil_owner(model,actor,1)||
@@ -2910,6 +2931,12 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  c->slot=slot;c->serial=++e->native->serial;
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
  e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_melee_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_charge_owner(c->configuration_model,actor))?c->configuration_model:NULL};
+ if(c->configuration_death_part_zero==2&&c->request.bank==0x58&&
+    (c->request.index==4||c->request.index==8)&&!c->request.mode&&c->request.selector==-1&&
+    r103_md2_exhaustion_recoil_birth(b->model,actor)){
+  e->native->slots[slot].arena_md2_recoil=1;
+  e->native->slots[slot].recoil_source=b->model->enemy_entry->resource.source;
+ }
  /* Preserve the specific 11BAF8 grant across PL00's release, without
   * retaining a pointer to the lender or accepting another room's 035. */
  if(!c->request.bank&&c->request.index==0x35&&c->request.mode==-1&&
@@ -4332,6 +4359,29 @@ static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index
  return 0;
 }
 
+/* The creator/slot serial and exact original EST row are authoritative.
+ * Do not re-read the old 0301 damage ledger after the effect was issued. */
+static int r103_md2_exhaustion_recoil_emitter(const gh_effect_emitter_view *v,unsigned index)
+{
+ const emitter_metadata *m=emitter_creator_record(v);
+ if(!m||!m->arena_md2_recoil||!gh_effect_registered_em0a_charge_owner(v->model,v->actor)||
+    !v->model->part_count||v->part!=v->model->parts||v->payload[0x1ec]||
+    (w(v->payload+0x1e8)&~0x80u))return 0;
+ const gh_object_view *r=&v->model->enemy_entry->resource;
+ const gh_object_source_witness *a=&m->recoil_source,*b=&r->source;
+ if(a->owner!=b->owner||a->owner_identity!=b->owner_identity||a->generation!=b->generation||
+    a->bytes!=b->bytes||a->size!=b->size||a->kind!=b->kind||!a->owner||
+    gh_game_objects_validate_source(a->owner,a,r->bytes,r->file_extent))return 0;
+ gh_effect_view est;const unsigned count=index==4?1:2;
+ if(gh_effect_est_at_00306030(v->creator,0x58,index,&est)||!est.bytes||
+    est.size<16+count*0x2f0||w(est.bytes)!=0x545345u||w(est.bytes+4)!=count)return 0;
+ for(unsigned i=0;i<count;i++)if(v->record.bytes==est.bytes+16+i*0x2f0){
+  const uint8_t *row=v->record.bytes;
+  return !row[0xbe]&&!row[0x128]&&!row[0x136]&&row[0x133]==(index==4?0x1a:9)&&
+    w(row)==(index==4?0x1efe6010u:0x1e3e8010u)&&w(row+4)==(index==4?0x00c00000u:0x00e00000u);
+ }
+ return 0;
+}
 int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
 {
  if(!v||!v->payload||v->payload_size!=0x260)return 0;
@@ -4350,6 +4400,8 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
     !v->model||v->model->root.bytes!=v->actor->bytes||
     !v->record.bytes||v->record.size!=0x2f0||v->record.bytes[0x128]||v->record.bytes[0x136]||
     w(v->payload+0x110)||v->payload[0x1ec])return 0;
+ if(recoil&&r103_em0a_effect_actor(v->actor))
+  return r103_md2_exhaustion_recoil_emitter(v,program>>16);
  const unsigned stamp=w(v->actor->bytes+0x640)&0xffffu;
  const uint32_t dependency=w(v->actor->bytes+0x564);
  const unsigned kind=w(v->actor->bytes+0x2fc)>>16;
@@ -4606,7 +4658,7 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  }else if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
  uint8_t *payload=n->emitters+(size_t)slot*0x260;
- const int with_owner=m->counter_handle||m->burst.handle||m->street_grab||
+ const int with_owner=m->counter_handle||m->burst.handle||m->street_grab||m->arena_md2_recoil||
     (m->object.handle&&m->selector&&m->selector!=m->actor)||w(payload+0x18c)==0x00250000u;
  *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=payload,.payload_size=0x260,.first_esp_child=m->first_esp_child,
    .creator=with_owner?s:NULL,.creator_identity=with_owner?n->identity:0,.cleanup_only=m->cleanup_stage!=0};return GH_EFFECT_OK;

@@ -1522,6 +1522,7 @@ int main(int argc,char **argv)
         if(i==4)CHECK(!check_r103_md2_amplified(owner,init,i,disc,elf,elf_size,3));
     }
     CHECK(!check_r103_md2_charge_critical(owner,init,disc,elf,elf_size));
+    CHECK(!check_r103_md2_recoil_effect(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,4));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,5));
     CHECK(!check_r103_md2_timed(owner,init,elf,elf_size,&deflect_effects,disc));

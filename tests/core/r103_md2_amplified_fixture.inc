@@ -116,6 +116,31 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
    !memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!arena_critical_voice(enemy,disc,elf,elf_size));
   if(!grab)CHECK(!check_r103_md2_amplified_move(enemy,&player));
+  if(grab&&rank==3){
+   /* Timed 8E4 interrupted at sample 11. The retained attack power
+    * is 24 while the active Heat multiplier debits 48 HP. */
+   memcpy(p+0x2f4,&(uint32_t){0x1500},4);
+   memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
+   gh_actor_motion_call timed={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&timed,m,&m->b,word(r.bytes+0x8e4),
+    word(r.bytes+0x8e8),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&timed)&&timed.complete);
+   p[0x2f6]=1;memcpy(p+0x430,&(float){11},4);
+   memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+    (word(p+0x3ac)&0xffffu)==0x8900&&m->sequence_time==11);
+   init->heat[0x10]=1;memcpy(raw+0x15f4,&(uint32_t){16},4);
+   memcpy(p+0x2f4,&(uint32_t){0x701},4);memcpy(p+0x548,&(uint32_t){0x00640094},4);
+   memcpy(p+0x17ac,&(uint32_t){148},4);memcpy(p+0x17b4,&(uint32_t){24},4);
+   CHECK(gh_enemy_md2_heat_reaction(enemy,&player.view)&&gh_enemy_md2_heat_critical_post(live.model));
+   m->original_call.release_previous=0;CHECK(!gh_enemy_md2_heat_critical_post(live.model));
+   m->original_call.release_previous=1;init->heat[0x10]=0;CHECK(!gh_enemy_md2_heat_critical_post(live.model));
+   init->heat[0x10]=1;p[0x54a]=124;CHECK(!gh_enemy_md2_heat_critical_post(live.model));
+   p[0x54a]=100;
+   gh_enemy202_hit_call hot={.phase=9,.effect=0x12,.reacted=1};
+   CHECK(!gh_enemy202_impact_00271810(&hot,enemy,&player.view,&pc)&&hot.phase==10&&
+    hot.impact.bank==0x58&&hot.impact.index==0x12&&hot.impact.heat_after_critical);
+   CHECK(!arena_critical_voice(enemy,disc,elf,elf_size));
+  }
  }
  *source=previous;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
  entry->resource=r;entry->published=1;memcpy(p,saved,actor->view.size);*m=old;*live.model=model;

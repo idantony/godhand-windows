@@ -281,6 +281,27 @@ int gh_actor_motion_bound_arena_death(const gh_actor_motion *motion)
  return p[0x2f6]<=(state==0x0102?1u:4u)&&bound_resource_rows(motion,0x370,0x388);
 }
 
+/* Damage and effects consume the same completed 2A8578 invocation.
+ * The caller chooses C0 or C1 and validates the authored row and blend. */
+int gh_actor_motion_matches_enemy_call(const gh_enemy_entry *entry,
+ const gh_actor_motion *m,unsigned allowed,int release_previous,uint32_t start)
+{
+ if(!entry||!m)return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ const gh_object_view *r=&entry->resource;
+ if(!m->bound||!m->complete||!m->sequence_valid||m->b.model!=&entry->initialize.model.model||
+    m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
+    !r->bytes||m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
+    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
+    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
+    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
+    !c->complete||c->release_previous!=release_previous||c->model!=m->b.model||c->work!=m->b.work||
+    c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
+    c->candidate_offset!=m->sequence_offset||c->start_frame_bits!=start||m->start_frame_bits!=start||
+    c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~allowed))return 0;
+ return 1;
+}
+
 static int bound_zero_start_call(const gh_actor_motion *,uint32_t);
 
 /* EM27 uses the MD0 flight rows at 24F958 and landing rows at 250210.

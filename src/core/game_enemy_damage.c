@@ -992,30 +992,10 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
     return registered_md2_player_ledger(enemy,body,player)&&square_combo_packet(body);
 }
 
-/* Validate the actor's own issued C1 before choosing a reaction by
- * motion row. Neither a borrowed clip nor a stale call is sufficient. */
-static int registered_reaction_call_at(const gh_enemy_entry *entry,
- const gh_actor_motion *m,unsigned allowed,int release_previous,uint32_t start)
-{
- const gh_actor_motion_invocation *c=&m->original_call;
- const gh_object_view *r=&entry->resource;
- if(!m->bound||!m->complete||!m->sequence_valid||m->b.model!=&entry->initialize.model.model||
-    m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
-    !r->bytes||m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
-    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
-    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
-    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
-    !c->complete||c->release_previous!=release_previous||c->model!=m->b.model||c->work!=m->b.work||
-    c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
-    c->candidate_offset!=m->sequence_offset||c->start_frame_bits!=start||m->start_frame_bits!=start||
-    c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~allowed))return 0;
- return 1;
-}
-
 static int registered_reaction_call(const gh_enemy_entry *entry,
  const gh_actor_motion *m,unsigned allowed,int release_previous)
 {
- return registered_reaction_call_at(entry,m,allowed,release_previous,0);
+ return gh_actor_motion_matches_enemy_call(entry,m,allowed,release_previous,0);
 }
 
 static int registered_reaction_invocation(const gh_enemy_entry *entry,
@@ -4057,10 +4037,9 @@ static int md2_heat_strike_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
 
 /* The original 100 bit can overlap an outgoing Give. Use the same
  * bound SEQ sample at 20A4CC and after the receiver changes state. */
-static int md2_heat_critical_sample(const gh_actor_motion *m,const uint8_t *p,const uint8_t *give)
+static int md2_heat_critical_track(const gh_actor_motion *m,const uint8_t *p,int triangle,unsigned power)
 {
  const unsigned flags=half(p+0x3ac);
- const int triangle=half(give+0x46)==0x12;
  switch(flags){
  case 0x8900:
     return arena_motion_sample(m,p,0x8cc,10,5,flags)||arena_motion_sample(m,p,0x8e4,10,7,flags);
@@ -4071,9 +4050,33 @@ static int md2_heat_critical_sample(const gh_actor_motion *m,const uint8_t *p,co
  case 0x900:
     return triangle&&(arena_motion_sample(m,p,0x930,10,4,flags)||arena_motion_sample(m,p,0x93c,10,4,flags));
  case 0x901:
-    return !triangle&&word(give+0x4c)==3&&arena_motion_sample(m,p,0x930,10,4,flags);
+    return !triangle&&power==3&&arena_motion_sample(m,p,0x930,10,4,flags);
  default:return 0;
  }
+}
+
+static int md2_heat_critical_sample(const gh_actor_motion *m,const uint8_t *p,const uint8_t *give)
+{
+ return md2_heat_critical_track(m,p,half(give+0x46)==0x12,word(give+0x4c));
+}
+
+/* 20A578 retains 24 in the Take. Active Heat doubles only the HP
+ * debit at 28FB88. 271D5C and 271DF4 still see the interrupted C1. */
+int gh_enemy_md2_heat_critical_post(const gh_actor_model *model)
+{
+ if(!model||!model->enemy_entry||!model->motion_owner||!model->root.bytes||
+    model->root.size<0x17d0||model->enemy_entry->request.object_kind!=0x204||
+    !gh_effect_registered_em0a_charge_owner(model,&model->enemy_entry->object.view))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;
+ return p==e->object.view.bytes&&e->b.init&&e->b.init->heat[0x10]==1&&
+    word(p+0x2f4)==0x701u&&half(p+0x54a)&&word(p+0x17b4)==24&&
+    word(p+0x17ac)==half(p+0x54a)+48u&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&!word(p+0x6ec)&&
+    !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+    registered_reaction_invocation(e,m,0)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    md2_heat_critical_track(m,p,1,12);
 }
 
 /* 21A538 selects 8CC or the timed 8E4. Before the first Give the
@@ -6016,7 +6019,7 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
        word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000u||
        word(body->bytes+0x60)!=3)return 0;
     if(word(body->bytes+0x4c)==10)return twin_heavy_body_take(enemy,stage);
-    if(word(body->bytes+0x4c)!=1||!registered_reaction_call_at(entry,m,2,1,counter?0x40000000u:0)||
+    if(word(body->bytes+0x4c)!=1||!gh_actor_motion_matches_enemy_call(entry,m,2,1,counter?0x40000000u:0)||
        m->flags!=2*p[0x17c3])return 0;
     /* Retain the interrupted 24DD10 or 231268 C1 through impact.
      * Both front reactions are hittable before their SEQ10 interval. */
