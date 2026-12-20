@@ -1264,13 +1264,14 @@ static int registered_transform_flip(const gh_enemy202_move *s,const uint8_t *p)
 /* 2740D8 already selected the mirror and 2A8578 can suspend while
  * releasing the outgoing fall. Authenticate the pending B2C/B34
  * invocation itself before resuming it, without rolling a second time. */
-static int side_md2_flip_retry(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_md2_flip_retry(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_enemy_entry *e=s->runtime.entry;
  const gh_actor_motion_call *c=&s->substate67_motion;
  const gh_actor_motion *m=s->runtime.motion;
  return s->enemy&&e==&s->enemy->entry&&m==&s->enemy->motion.motion&&e->object.view.bytes==p&&
-    e->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(m->b.model)&&
+    ((e->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(m->b.model))||
+     gate_md2_landing_flip(s,p))&&
     !invalid_registered_motion_witness(s)&&gh_actor_motion_registered_em0a_resource(&m->b)&&
     word(p+0x2f4)==0x1401&&p[0x17c3]<=1&&positive_hp(p)&&s->state1_phase==6&&
     c->active&&!c->complete&&c->release_previous&&!c->start_frame_bits&&
@@ -1310,10 +1311,11 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         p[0x2f6]<=1&&!p[0x2f7]&&gh_effect_registered_r101_em27_short_owner(
             &entry->initialize.model.model,actor);
     const int wave4=!devil&&((r101_arena_em27(work,p)||card_flip||registered_rise_flip_owner(s,p))&&p[0x2f6]<=1&&!p[0x2f7]);
-    const int side_retry=s->substate67_stage==BIND&&s->substate67_motion.active&&
-        entry->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(motion->b.model);
+    const int md2_retry=s->substate67_stage==BIND&&s->substate67_motion.active&&
+        ((entry->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(motion->b.model))||
+         r102_gate_em0a(work,p));
     const int arena_flip=!devil&&s->pending_ai_pc==0x259a88&&
-        (side_retry?side_md2_flip_retry(s,p):arena_md2_flip(s,p,0));
+        (md2_retry?registered_md2_flip_retry(s,p):arena_md2_flip(s,p,0));
     const int flip=(devil||wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!devil&&!canonical_getup&&!opening&&!r103_arena_em00(entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&

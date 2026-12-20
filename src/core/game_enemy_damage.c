@@ -1102,13 +1102,24 @@ int gh_enemy_md2_grounded_getup(const gh_enemy_actor *enemy,unsigned rank)
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
- if((rank!=1&&rank!=2&&rank!=5)||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
+ if((rank!=1&&rank!=2&&rank!=3&&rank!=5)||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
  if(p[0x2f6]!=1||p[0x2f7]||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
     !owned_reaction_invocation(enemy)||r->file_extent<0xb4c)return 0;
+ /* The same ordinary MD2 can reach rank3 with its issued ABC/AC4
+  * still grounded and stunned. Old17AC belongs to the preceding Take;
+  * 20A524 overwrites it before the new20B630 pair of draws. */
+ if(rank==3){
+    const float stun=number(p+0x17cc);
+    return gh_enemy_entry_model_has_registered_resource(m->b.model)&&
+       word(p+0x2f4)==0x10701u&&flags==0x218u&&p[0x17c3]<=1&&
+       word(p+0x16d0)==0x04201082u&&(word(p+0x16d4)&~1u)==0x08000000u&&
+       !body->state->heat[0x10]&&isfinite(stun)&&stun>0&&
+       arena_motion_sample_flags(m,p,p[0x17c3]?0xac4:0xabc,5,2u*p[0x17c3],3,flags)?MD2_GROUNDED_FALL:0;
+ }
  /* 20B528 sees the same grounded bit on the carrier's B04/B14.
   * Keep the issued row through the debit and the 20B630 counter. */
  if(rank==5){
@@ -3965,7 +3976,7 @@ static int gate_md2_critical_sample(const gh_enemy_actor *enemy,const gh_hitarea
  if(!post&&state==0x14b00u)
     return word(p+0x16d0)==0x04a00002u&&arena_motion_sample(m,p,0xc5c,10,4,0x900);
  if(word(p+0x16d0)!=0x04200002u)return 0;
- if(!post&&state==0x14400u)
+ if((!post&&state==0x14400u)||(post&&state==0x701u))
     return (m->flags==0||m->flags==2)&&arena_motion_sample_flags(m,p,0x8fc,3,m->flags,4,0x900);
  /* 21D014 binds 924/928 before 21A538 returns. The completed
   * frame20..24 has SEQ900, so 20A4CC doubles this same Give12. */
@@ -4101,10 +4112,16 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
            word(p+0x16d0)!=0x04200002u||!half(p+0x54a))return 0;
     }else if(!md2_player_strike_contact(enemy,body,player))return 0;
     const unsigned sequence=half(p+0x3ac)&~0x8000u;
+    /* The certified8FC can spend fewer than its retained24 HP. Keep
+     * the original clamp distinct from a living exact debit. */
+    const int reverse_clamped=effect==0x12&&!half(p+0x54a)&&word(p+0x17ac)>0&&
+        word(p+0x17ac)<=power*2u&&enemy->motion.motion.blend_frames==3&&
+        word(p+0x16d4)==(after_timers?0x08000000u:0x08000400u)&&
+        gate_md2_critical_sample(enemy,body,player,1);
     return (sequence==0x900||(effect==7&&sequence==0x901)||
         (effect==0x12&&sequence==0x100&&r105_md2_long_kick(enemy,p))||
         (sequence==0x4900&&gate_md2_critical_sample(enemy,body,player,1)))&&word(p+0x17b4)==power*2&&
-        word(p+0x17ac)==half(p+0x54a)+power*2&&
+        (word(p+0x17ac)==half(p+0x54a)+power*2||reverse_clamped)&&
         word(p+0x2f4)==(effect==0x12?0x701u:0x101u);
 }
 
@@ -7971,6 +7988,27 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
         m->motion.offset==word(m->b.resource+0xb74)&&m->sequence_offset==word(m->b.resource+0xb78);
 }
 
+/* 4B can be selected while the issued B74 guard remains. 20AF18 still
+ * reads behavior2000 from the issued B74 guard. Only the expired,
+ * frontal Give12 handoff is admitted here; positive timers keep the
+ * existing counter/cue domain. */
+static int md2_expired_guard_handoff(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+ const gh_title_player_view *player,unsigned rank)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const float timer=number(p+0x173c);
+ return rank==2&&word(p+0x2f4)==0x4b00&&registered_md2_player_contact(enemy,body,player)&&
+    half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10&&
+    word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
+    !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+    !p[0x17c3]&&isfinite(timer)&&timer<=0&&half(p+0x54a)&&
+    word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548)&&
+    owned_reaction_invocation(enemy)&&gh_enemy_entry_model_has_registered_resource(m->b.model)&&
+    m->motion.frames==24&&m->sequence_time>=0&&
+    m->sequence_time<24&&arena_motion_sample(m,p,0xb74,3,0,0);
+}
+
 /* 430E5C sends Give12 to 20B05C. 20B190 restores saved HP.
  * Both unarmed guards restore even when Take temporarily clamped HP
  * to zero. Keep the separate attached profile nonlethal. */
@@ -10138,7 +10176,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * latest ordinary kick spent the remaining HP. Validate the retained
      * debit separately on either suspended sound request. */
     const int md2_ground_pressure=triangle&&md2_contact==MD2_GROUNDED_FALL&&
-        ((rank==3&&enemy->entry.request.object_kind==0x204)||rank==5)&&!body->state->heat[0x10]&&
+        (rank==3||rank==5)&&!body->state->heat[0x10]&&
         p[0x17bd]==1&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218;
     /* 20A818 tests pressure before the 20BB40 zero-HP branch.
      * Both suspended sound calls still belong to the opening 8F0. */
@@ -10229,7 +10267,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
         (call->phase||!half(p+0x17ca))&&registered_md2_player_contact(enemy,body,player)&&
         md2_melee_interruption(enemy,p);
-    const int gate_md2_amplified=rank==2&&dependency==0x20a&&r102_stamp2(enemy,p)&&
+    const int gate_md2_amplified=(rank==2||
+        (rank==3&&effect==0x12&&word(p+0x2f4)==0x14400u))&&dependency==0x20a&&r102_stamp2(enemy,p)&&
         (md2_sequence&0x100u)&&(call->phase||!half(p+0x17ca))&&
         (word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x14400u||word(p+0x2f4)==0x14b00u);
     if(gate_md2_amplified&&(call->phase<=2||call->phase==amplified_power_ready)&&
@@ -10930,10 +10969,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (md2_attack_lethal||(word(p+0x2f4)==0x10101u&&owned_reaction_invocation(enemy)&&
              current_md2->sequence_time>=0&&current_md2->sequence_time<current_md2->motion.frames&&
              !p[0x17c3]&&md2_front_recoil_sample(current_md2,p)));
-        const int gate_em0a_lethal = !half(p+0x54a) && (rank==1||md2_final_kick||side_wide_pressure) &&
+        /* 20BBB0 starts0701 on the exhausted reverse kick before any
+         * live counter probe. The same issued8FC proves the doubled Take. */
+        const int gate_reverse_lethal=rank==3&&gate_md2_amplified&&effect==0x12&&
+            word(p+0x2f4)==0x14400u&&!half(p+0x54a)&&word(p+0x17b4)==24&&
+            word(p+0x17ac)>0&&word(p+0x17ac)<=24&&gate_md2_critical_sample(enemy,body,player,0);
+        const int gate_em0a_lethal = gate_reverse_lethal||(!half(p+0x54a) && (rank==1||md2_final_kick||side_wide_pressure) &&
             (md2_ordinary_lethal||(!p[0x2f4]&&
              (p[0x2f5]==0x4b||p[0x2f5]==0x15)&&p[0x2f6]==1&&!p[0x2f7]&&
-             r102_em0a_player_contact(enemy,body,player)));
+             r102_em0a_player_contact(enemy,body,player))));
         const uint32_t excluded_behavior = gate_em0a_lethal ? 0x6020u : 0x806020u;
         const int r102_em00 = r102_close_em00_punch(enemy, p, effect);
         const int lethal_wave4=effect==7&&r101_wave4_em27(enemy,p)&&half(p+0x2f4)==0x0f01&&
@@ -11029,10 +11073,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int em0a_recover=p[0x2f7]<=1&&half(p+0x2f4)==0x6900&&
             (md2_guard||(arena_em0a&&p[0x2f7]==1&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
-        const int recover=(boss_recover||em0a_recover||side_recover)&&half(p+0x2f4)==0x6900&&
-            /* 20AF18 tests bit 2000 even on the last 1B80 sample.
-             * 20B128 then selects 20B1E8 without CAC8 or a new cue. */
-            (p[0x2f6]==1||boss_guard_exit)&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
+        const int expired_guard=effect==0x12&&md2_expired_guard_handoff(enemy,body,player,rank);
+        const int recover=(expired_guard||((boss_recover||em0a_recover||side_recover)&&
+            half(p+0x2f4)==0x6900&&(p[0x2f6]==1||boss_guard_exit)))&&
+            /* 20AF18 tests bit2000, including the guard-to-grab handoff.
+             * 20B128 selects20B1E8 without CAC8 or a new cue. */
+            (behavior&0x2000u)&&!(behavior&0x804020u)&&
             !(status&0x180040u)&&!(flags&0x12cu)&&p[0x17bd]==1&&rank&&(rank<=2||md2_guard||
             (boss_recover&&triangle&&registered_boss_guard_take(enemy,body,player,rank))||pressured_square);
         if(recover&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)){
@@ -11084,7 +11130,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 return GH_ACTOR_MOTION_OK;
             }
         }
-        if(md2_guard)return stop(frontier,0x20b394); /* off-axis B74 probes */
+        if(md2_guard||expired_guard)return stop(frontier,0x20b394); /* off-axis B74 probes */
         if(boss_guard_exit)return stop(frontier,0x20b390); /* off-axis exit */
         const uint32_t ignored=(recover||guard_counter)?0x2000u:0u;
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */

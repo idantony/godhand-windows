@@ -2056,7 +2056,7 @@ static int completed_fall_sample(const gh_actor_motion *motion,const uint8_t *ac
 
 /* A zero-HP fall continues on the actor's own row after the collision
  * ledger has expired. Its phase-zero entry still needs the PL00 Take. */
-static int gate_md2_recovery(const gh_enemy202_move *s,const uint8_t *p)
+static int gate_md2_recovery_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_enemy_entry *e=s->runtime.entry;
  const gh_actor_motion *m=s->runtime.motion;
@@ -2065,10 +2065,29 @@ static int gate_md2_recovery(const gh_enemy202_move *s,const uint8_t *p)
     m==&s->enemy->motion.motion&&m->b.model==&e->initialize.model.model&&m->b.model->motion_owner==m&&
     m->b.work==e->b.work&&m->b.resource_bytes>=0xb3c&&!invalid_registered_motion_witness(s)&&
     gh_actor_motion_registered_em0a_resource(&m->b)&&gh_enemy_entry_model_has_registered_resource(m->b.model)&&
-    p[0x17c3]<=1&&
+    p[0x17c3]<=1;
+}
+
+static int gate_md2_recovery(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return gate_md2_recovery_owner(s,p)&&
     ((positive_hp(p)&&heat_category(s)==2)||(word(p+0x2f4)==0x10701&&!half(p+0x54a)&&word(p+0x17b4)==12&&
        word(p+0x17ac)<=12&&bound_recovery_row(s,p[0x17c3]?0xac4:0xabc)&&
        completed_registered_motion_call(s,0,5,2u*p[0x17c3])));
+}
+
+/* 254344 checks the trigger again while bit8 remains set. Once 17CC
+ * expires this can enter 1401 late in ABC's 218 window. There was no
+ * second Take: 17AC still holds the HP before the prior Give12. */
+static int gate_md2_landing_flip(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(half(p+0x2f4)!=0x1401||!positive_hp(p)||!gate_md2_recovery_owner(s,p)||heat_category(s)<2||
+    word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
+    word(p+0x17ac)>half(p+0x548)||p[0x17b8]!=1)return 0;
+ if(p[0x2f6])return p[0x2f6]==1&&!p[0x2f7]; /* caller verifies the issued flip */
+ const float cooldown=number(word(p+0x54c)),timer=number(word(p+0x17cc));
+ return half(p+0x3ac)==0x218&&!word(p+0x5f0)&&cooldown>0&&cooldown<=5&&
+    isfinite(timer)&&timer<=0;
 }
 
 /* 20B630 and 20DA18 keep the bound ABC through dispatch. Only the
@@ -2086,7 +2105,7 @@ static int gate_md2_retake(const gh_enemy202_move *s,const uint8_t *p,unsigned f
 /* 254344 consumes the landing trigger before the rank/selector roll.
  * On success 254414 enters 01/14 with ABC or AC4 still bound.
  * 20B630 can also restore HP while the same fall is grounded. */
-static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
+static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p,int gate_landing)
 {
  const gh_actor_motion *m=s->runtime.motion;
  const unsigned flags=half(p+0x3ac),hp=half(p+0x54a);
@@ -2098,7 +2117,7 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
  const int north=e->b.work->room==0x101&&(e->request.entry_number==20||
     (e->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(&e->initialize.model.model)));
  const int street=e->b.work->room==0x105&&heat_category(s)==2&&completed_fall_sample(m,p);
- if(p[0x17b8]!=1||(prior_flags&&(prior_flags!=2||(!street&&!north&&!gate_md2_recovery(s,p))))||
+ if(p[0x17b8]!=1||(prior_flags&&(prior_flags!=2||(!street&&!north&&!gate_landing&&!gate_md2_recovery(s,p))))||
     !bound_recovery_row(s,prior_flags?0xac4:0xabc)||
     !completed_registered_motion_call(s,0,5,prior_flags)||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_handle||
@@ -2112,7 +2131,7 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
         !word(p+0x5f0)&&heat_category(s)>=2&&(flags==0x20c||flags==0x208)&&completed_fall_sample(m,p);
  }
  if(power!=12)return 0;
- if(flags==0x218)return prior==hp;
+ if(flags==0x218)return prior==hp||gate_landing;
  /* ABC/AC0's 4 and 208 windows overlap at sample 12. Bit 8 remains
   * set until the next window begins at 35, even after bit 4 clears. */
  return (flags==0x20c||flags==0x208)&&word(p+0x17ac)==hp+12&&
@@ -2152,20 +2171,22 @@ static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
     m->b.model->motion_owner==m&&m->b.work==e->b.work&&m->b.resource_bytes>=0xb3c&&
     !invalid_registered_motion_witness(s)&&gh_actor_motion_registered_em0a_resource(&m->b)&&
     gh_enemy_entry_model_has_registered_resource(m->b.model)&&positive_hp(p)&&p[0x17c3]<=1;
- const int gate=!placed&&gate_md2_recovery(s,p);
+ const int landing=!placed&&gate_md2_landing_flip(s,p);
+ const int gate=landing||(!placed&&gate_md2_recovery(s,p));
  if(!placed&&!gate&&!arena_md2_recovery_actor(s,p,0xb3c))return 0;
  if(!tail){
   if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7])return 0;
   if(!p[0x2f6]&&gate){
-     if(half(p+0x3ac)==0x218)return gate_md2_retake(s,p,0x218,0)&&arena_md2_fall_flip(s,p);
-     return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
+     if(half(p+0x3ac)==0x218&&!landing)
+        return gate_md2_retake(s,p,0x218,0)&&arena_md2_fall_flip(s,p,0);
+     return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p,landing);
   }
   if(!p[0x2f6]&&carrier)
      return placed&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17b4)==12&&
         gh_enemy_md2_grounded_getup(s->enemy,heat_category(s));
   if(!p[0x2f6]&&placed&&e->b.work->room==0x101)
-     return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
-  if(!p[0x2f6])return arena_md2_fall_flip(s,p)||
+     return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p,0);
+  if(!p[0x2f6])return arena_md2_fall_flip(s,p,0)||
      (!placed&&word(p+0x17b4)==20&&word(p+0x17ac)==half(p+0x54a)&&
       (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
  }

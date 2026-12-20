@@ -1,3 +1,97 @@
+/* Real registered PL00 ledger and MD2 resource; sample the issued fall
+ * before a new Take overwrites the preceding savedHP/power. */
+typedef struct {const gh_actor_model *model;unsigned core,local;} md2_rank3_ground_cue;
+static gh_actor_motion_status md2_rank3_ground_sound(void *context,const gh_motion_sound_request *r,
+ uint32_t *handle,uint32_t *pc)
+{
+ md2_rank3_ground_cue *cue=context;
+ CHECK(r->model==cue->model&&r->actor&&r->actor->bytes==cue->model->root.bytes);
+ unsigned *count=r->bank?&cue->local:&cue->core;
+ CHECK(r->bank?(r->bank==1&&(uint16_t)r->program==(uint16_t)(word(r->actor->bytes+0x424)+0x14u)):
+       r->program==0xf7);
+ ++*count;if(*count==1){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+static int check_registered_md2_rank3_ground(gh_enemy_actor *enemy,gh_game_title_player *player)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_actor_model *model=&entry->initialize.model.model;
+ gh_actor_motion *m=&enemy->motion.motion;gh_game_init_state *init=entry->b.init;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];uint8_t *a=entry->object.view.bytes;
+ const size_t size=entry->object.view.size,part_bytes=0x220u*model->parts_allocated;
+ uint8_t *saved=malloc(size),*before=malloc(size),*parts=malloc(part_bytes);CHECK(saved&&before&&parts);
+ memcpy(saved,a,size);for(unsigned i=0;i<model->parts_allocated;i++)memcpy(parts+i*0x220u,model->parts[i].bytes,0x220);
+ const gh_actor_motion original=*m;const gh_actor_model old_model=*model;const gh_object_view resource=entry->resource;
+ const gh_game_mt random=init->random;uint8_t heat[sizeof(init->heat)],packet[0x70];
+ CHECK(body->size<=sizeof(packet));memcpy(packet,body->bytes,body->size);memcpy(heat,init->heat,sizeof(heat));
+ const gh_title_player_view *source=NULL;CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
+  death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&death_half(body->bytes+0x44)==10);
+ for(unsigned sample=0;sample<2;sample++)for(unsigned mirror=0;mirror<2;mirror++)for(unsigned trial=0;trial<12;trial++){
+  memcpy(a,saved,size);*m=original;*model=old_model;entry->resource=resource;
+  memcpy(body->bytes,packet,body->size);memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  registered_md2_getup_release release={.actor=&model->root};m->b.effect=registered_md2_getup_release_probe;m->b.context=&release;
+  const size_t row=mirror?0xac4:0xabc;gh_actor_motion_call bind={0};uint32_t pc=0;
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),word(resource.bytes+row+4),
+        0,5,2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind));
+  memcpy(a+0x2f4,&(uint32_t){0x10701},4);a[0x17c3]=(uint8_t)mirror;
+  memcpy(a+0x430,&(float){sample?48:51},4);
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(a+0x3ac)==0x218);
+  const float next=m->sequence_time+1;memcpy(a+0x430,&next,4);
+  const unsigned hp=sample?16:28,prior=sample?28:40;
+  memcpy(a+0x54a,&(uint16_t){(uint16_t)hp},2);memcpy(a+0x17ac,&prior,4);memcpy(a+0x17b4,&(uint32_t){12},4);
+  memcpy(a+0x16d0,&(uint32_t){0x04201082},4);memcpy(a+0x16d4,&(uint32_t){sample?0x08000000:0x08000001},4);
+  memcpy(a+0x17cc,&(float){sample?99:50},4);memset(a+0x54c,0,4);memset(a+0x770,0,4);memset(a+0x1734,0,4);memset(a+0x1740,0,4);
+  memset(a+0x17ca,0,2);memset(a+0x17b9,0,4);a[0x17bb]=a[0x17bd]=1;
+  memcpy(a+0x16e8,&(uint32_t){trial==1?190:0},4);memset(a+0x16ec,0,4);
+  md2_rank3_ground_cue cue={.model=model};m->b.sound=md2_rank3_ground_sound;m->b.sound_context=&cue;
+  gh_game_mt expected;uint32_t draw;
+  /* Force a successful recovery roll. Positive stun must still prevent refund. */
+  for(unsigned seed=1;;seed++){
+   CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+   if(draw%3u==0)break;
+  }
+  const gh_game_mt untouched=init->random;
+  if(trial==2)m->original_call.release_previous=0;
+  if(trial==3)m->original_call.candidate_offset+=4;
+  if(trial==4)m->b.borrowed_resource_handle=1;
+  if(trial==5)entry->resource.source.generation++;
+  if(trial==6)a[0x17c3]^=1;
+  if(trial==7)a[0x41c]^=1;
+  if(trial==8)memcpy(a+0x17cc,&(uint32_t){0x7fc00000},4);
+  if(trial==9)memset(a+0x17cc,0,4);
+  if(trial==10)memcpy(body->bytes+0x4c,&(uint32_t){11},4);
+  gh_title_player_view fake=player->view;const gh_title_player_view *consumer=trial==11?&fake:&player->view;
+  memcpy(before,a,size);gh_enemy202_hit_call hit={0};
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,consumer,3,&pc);
+  if(trial>=2){
+   if(!status||hit.phase||memcmp(before,a,size)||memcmp(&untouched,&init->random,sizeof(untouched)))
+    fprintf(stderr,"MD2 ground negative trial%u mirror%u sample%u status%u pc%X phase%u\n",trial,mirror,sample,status,pc,hit.phase);
+   CHECK(status&&!hit.phase&&!memcmp(before,a,size)&&!memcmp(&untouched,&init->random,sizeof(untouched)));
+   CHECK(gh_enemy202_hit_0020a178(&hit,enemy,consumer,3,&pc)&&!hit.phase&&!memcmp(before,a,size)&&
+     !memcmp(&untouched,&init->random,sizeof(untouched)));continue;
+  }
+  if(trial==1){
+   CHECK(status&&pc==0x2cba48&&death_half(a+0x54a)==hp-12&&word(a+0x17ac)==hp&&word(a+0x16e8)==210&&
+     cue.core==1&&!cue.local&&!memcmp(&untouched,&init->random,sizeof(untouched)));
+   status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc);
+   CHECK(status&&pc==0x2cba48&&cue.core==2&&cue.local==1&&death_half(a+0x54a)==hp-12&&
+     word(a+0x16e8)==210&&!memcmp(&untouched,&init->random,sizeof(untouched)));
+   status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc);
+   CHECK(cue.core==2&&cue.local==2&&!word(a+0x16e8)&&word(a+0x16ec)==300);
+  }else CHECK(!cue.core&&!cue.local&&word(a+0x16e8)==20);
+  if(status)fprintf(stderr,"rank3 grounded sample%u mirror%u trial%u status%u pc%X phase%u\n",sample,mirror,trial,status,pc,hit.phase);
+  CHECK(!status&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==0x701&&death_half(a+0x54a)==hp-12&&
+    word(a+0x17ac)==hp&&word(a+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
+  memcpy(before,a,size);CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc)&&!memcmp(before,a,size)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ memcpy(a,saved,size);*m=original;*model=old_model;entry->resource=resource;
+ memcpy(body->bytes,packet,body->size);memcpy(init->heat,heat,sizeof(heat));init->random=random;
+ for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
+ free(parts);free(before);free(saved);
+ puts("PASS rank3 MD2 stunned ABC/AC4 SEQ218: retained prior HP overwritten, two recovery draws without refund, pressure voice retries,10 preflight refusals");return 0;
+}
+
 /* Independent real registered MD2/PL00 ledger: Take selects the state;
  * only the initial HP/timer/pose and matching scene services are component inputs. */
 static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title_player *player,

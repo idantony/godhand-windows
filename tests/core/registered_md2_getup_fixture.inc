@@ -126,6 +126,66 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
   if(!found[bit]){seeds[bit]=seed;found[bit]=1;}
  }
  CHECK(found[0]&&found[1]);
+ /* When the stun timer clears late, 254344 can still consume +5F0
+  * on the sampled 218 interval. No new hit ledger survives. */
+ if(saved_work.room==0x102&&entry->request.entry_number==2){
+  uint8_t *rank=entry->b.save.bytes+0x1c;
+  const uint16_t saved_rank=death_half(rank);
+  for(unsigned side=0;side<2;++side){
+   RESTORE_REGISTERED_MD2_GETUP();
+   memcpy(rank,&(uint16_t){3032},2);
+   memcpy(actor+0x548,&(uint32_t){(16u<<16)|148u},4);
+   memcpy(actor+0x17ac,&(uint32_t){28},4);memcpy(actor+0x17b4,&(uint32_t){12},4);
+   memcpy(actor+0x16d0,&(uint32_t){0x04200002},4);memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
+   memset(actor+0x17cc,0,4);memset(actor+0x5f0,0,4);memset(body->bytes+0x4c,0,4);
+   actor[0x17b8]=1;actor[0x17c3]=0;
+   memcpy(actor+0x430,&(float){49},4);memcpy(actor+0x3a8,&(float){1},4);
+   int ended=0;uint32_t pc=0;
+   CHECK(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+     !ended&&motion->sequence_time==49&&death_half(actor+0x3ac)==0x218);
+   memcpy(actor+0x2f4,&(uint32_t){0x1401},4);memcpy(actor+0x54c,&(float){4},4);
+   memset(actor+0x570,0,8);
+   registered_md2_getup_release probe={.actor=&model->root,.reject=1};
+   motion->b.effect=registered_md2_getup_release_probe;motion->b.context=&probe;
+   enemy->b.canonical_rate=NULL;
+   gh_game_mt_seed_0030f2b0(&init->random,seeds[side]);
+   gh_game_mt expected=init->random;uint32_t draw;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&(draw&1u)==side);
+   memcpy(expected_actor,actor,actor_bytes);
+   for(unsigned bad=0;bad<7;++bad){
+    if(bad==0)actor[0x17ac]--;
+    if(bad==1)actor[0x5f0]=1;
+    if(bad==2)actor[0x17b8]=0;
+    if(bad==3)memcpy(actor+0x17cc,&(float){1},4);
+    if(bad==4)memset(actor+0x54c,0,4);
+    if(bad==5)motion->original_call.candidate_offset+=4;
+    if(bad==6)actor[0x3ac]^=1;
+    gh_enemy202_move blocked={.stage=8};
+    const gh_game_mt before=init->random;
+    CHECK(gh_enemy202_move_00208be0(&blocked,enemy,&player->view,elf,elf_size)&&
+      blocked.frontier==0x24c0f0&&!probe.attempts&&!memcmp(&before,&init->random,sizeof(before)));
+    memcpy(actor,expected_actor,actor_bytes);motion->original_call.candidate_offset=motion->sequence_offset;
+   }
+   gh_enemy202_move flip={.stage=8};gh_actor_motion_call *call=&flip.substate67_motion;
+   for(unsigned retry=0;retry<2;++retry){
+    const gh_actor_motion_status status=gh_enemy202_move_00208be0(&flip,enemy,&player->view,elf,elf_size);
+    if(flip.frontier!=0x306200)fprintf(stderr,"MD2 landing side%u retry%u pc%X status%u stage%u\n",
+      side,retry,flip.frontier,status,flip.substate67_stage);
+    CHECK(status&&flip.frontier==0x306200&&probe.attempts==retry+1&&
+      call->active&&!call->complete&&call->release_previous&&call->blend_frames==3&&
+      call->flags==2u*side&&call->motion_offset==word(saved_resource.bytes+0xb2c)&&
+      call->candidate_offset==word(saved_resource.bytes+0xb30)&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   probe.reject=0;
+   CHECK(gh_enemy202_move_00208be0(&flip,enemy,&player->view,elf,elf_size)&&
+     flip.frontier==0x157c18&&call->complete&&probe.accepted==1&&probe.attempts==3&&
+     word(actor+0x2f4)==0x11401&&death_half(actor+0x54a)==16&&word(actor+0x17ac)==28&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  memcpy(rank,&saved_rank,2);
+  puts("PASS R102 rank3 late ABC landing, retained debit, both B2C mirrors and release retries");
+ }
  for(unsigned profile=0;profile<3;++profile)for(unsigned mirror=0;mirror<2;++mirror){
   RESTORE_REGISTERED_MD2_GETUP();
   memcpy(actor+0x2f4,&(uint32_t){0x0d01},4);
