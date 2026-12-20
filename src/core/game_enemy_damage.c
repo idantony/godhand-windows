@@ -3863,16 +3863,24 @@ static int registered_em00_heat_triangle(const gh_enemy_actor *enemy,const uint8
 static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
- /* The grounded 20B630 path draws a second time at rank three.
-  * Require the sampled landing or death clip on that path. */
- if(!rank||rank>3||!enemy||!enemy->entry.object.view.bytes)return 0;
+ /* At rank three the grounded path adds a second 20B630 draw.
+  * The airborne SEQ4 path still uses only 20DA18. Both need a sampled clip. */
+ if(!rank||rank>5||!enemy||!enemy->entry.object.view.bytes)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
  const gh_object_view *r=&entry->resource;
  const uint32_t action=word(p+0x2f4),behavior=word(p+0x16d0);
  const unsigned flags=half(p+0x3ac);
+ /* A later Triangle reaches the spent B44. Keep rank 5
+  * limited to its actual zero-HP/zero-saved ledger and its released C1.
+  * 20B65C still draws twice before 20B6A4 declines recovery. */
+ if(rank>3&&(rank!=5||action!=0x10102u||half(p+0x54a)||word(p+0x17ac)||
+    word(p+0x17b4)!=12||behavior!=0x04200002u||flags!=0x208||p[0x17c3]||
+    !isfinite(number(p+0x17cc))||m->motion.frames!=61||p[0x436]||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    m->sequence_window!=1||m->step_dt!=1))return 0;
  if(rank==3&&action!=0x10102&&
-    (action!=0x10701||flags!=0x218||!arena_motion_sample(m,p,0xabc,5,3,flags)))return 0;
+    (action!=0x10701||(flags!=4&&flags!=0x218)||!arena_motion_sample(m,p,0xabc,5,3,flags)))return 0;
  size_t row;unsigned blend,reaction;
  if(rank==1&&action==0x00071900u&&flags==8&&behavior==0x04200002u){
     row=0x9a8;blend=2;reaction=R103_MD2_SLIDE_GROUND;
@@ -4123,6 +4131,20 @@ static int md2_heat_critical_sample(const gh_actor_motion *m,const uint8_t *p,co
  return md2_heat_critical_track(m,p,half(give+0x46)==0x12,word(give+0x4c));
 }
 
+/* 20A4CC/20A574 test SEQ100 without a Heat condition. The same
+ * registered 8E4/8E8 Give12 therefore retains 24 with Heat off as well.
+ * Keep its canonical ordinary packet separate from the active Heat proof. */
+static int r103_md2_ordinary_timed_critical(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;const gh_actor_motion *m=&enemy->motion.motion;
+ const gh_object_view *r=&enemy->entry.resource;
+ return registered_r103_md2_take_mode(enemy,body,player,0,0)&&
+    half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
+    word(player->bytes+0x5e8)==29&&!p[0x17c3]&&m->motion.offset==word(r->bytes+0x8e4)&&
+    m->sequence_offset==word(r->bytes+0x8e8)&&word(p+0x16d0)==0x04200002u&&
+    word(p+0x16d4)==0x08000400u&&md2_heat_critical_sample(m,p,body->bytes);
+}
 /* 20A578 retains 24 in the Take. Active Heat doubles only the HP
  * debit at 28FB88. 271D5C and 271DF4 still see the interrupted C1. */
 int gh_enemy_md2_heat_critical_post(const gh_actor_model *model)
@@ -4133,9 +4155,11 @@ int gh_enemy_md2_heat_critical_post(const gh_actor_model *model)
  const gh_enemy_entry *e=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;
- return p==e->object.view.bytes&&e->b.init&&e->b.init->heat[0x10]==1&&
+ const unsigned heat=e->b.init?e->b.init->heat[0x10]:2;
+ return p==e->object.view.bytes&&heat<=1&&
+    (heat||(m->motion.offset==word(e->resource.bytes+0x8e4)&&m->sequence_offset==word(e->resource.bytes+0x8e8)))&&
     word(p+0x2f4)==0x701u&&half(p+0x54a)&&word(p+0x17b4)==24&&
-    word(p+0x17ac)==half(p+0x54a)+48u&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x17ac)==half(p+0x54a)+(heat?48u:24u)&&word(p+0x17ac)<=half(p+0x548)&&
     word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&!word(p+0x6ec)&&
     !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     registered_reaction_invocation(e,m,0)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
@@ -4332,6 +4356,8 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     if(effect==0x12&&power==12&&registered_r103_md2_charge_critical(enemy,body,player)&&
        word(p+0x2f4)==0x701u&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+24u&&
        word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==24)return 1;
+    if(effect==0x12&&power==12&&r103_md2_ordinary_timed_critical(enemy,body,player)&&
+       gh_enemy_md2_heat_critical_post(&enemy->entry.initialize.model.model))return 1;
     if(enemy->entry.request.object_kind==0x204){
         if(!registered_r103_md2_amplified_take(enemy,body,player,after_timers)||
            word(p+0x16d0)!=0x04200002u||!half(p+0x54a))return 0;
@@ -10480,6 +10506,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const unsigned md2_contact=heat_landing?MD2_GROUNDED_FALL:enemy->entry.request.object_kind==0x204?
         registered_r103_md2_reaction_take(enemy,body,player,rank):
         registered_md2_ground_contact(enemy,body,player,rank);
+    /* Revalidate a suspended spent-B44 transaction before it can fall
+     * through to a different reaction. The retained packet and C1 must
+     * still be the same zero-saved rank5 MD2 contact on a counter retry. */
+    const int spent_arena_md2=rank==5&&(effect==0x12||call->effect==0x12)&&
+        r103_arena_em0a(enemy,p)&&half(p+0x2f4)==0x0102&&!half(p+0x54a);
+    if(spent_arena_md2&&call->phase<5&&
+       (md2_contact!=MD2_LANDED||(call->phase&&call->effect!=0x12)))
+        return stop(frontier,call->phase?0x20a7e0:0x20a178);
     /* 20A818 calls 26ECD0 before the grounded counter, even if the
      * latest ordinary kick spent the remaining HP. Validate the retained
      * debit separately on either suspended sound request. */
@@ -10579,13 +10613,25 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
                 __LINE__,call,&enemy->entry,body,source,player,rank);
     }
-    /* Active Heat leaves the retained Give12 doubled at 20A578.
-     * 28FB88 then applies a second multiplier to HP only. 20BF04
+    /* SEQ100 doubles the retained Give12 at 20A578.
+     * Active Heat at 28FB88 then doubles the HP loss. 20BF04
      * tests the sampled SEQ100 to choose the falling reaction. */
+    const int arena_timed_input=effect==0x12&&rank==3&&r103_arena_em0a(enemy,p)&&
+        word(p+0x2f4)==0x11500u&&(md2_sequence&0x100u);
+    const int arena_ordinary_timed=arena_timed_input&&body->state&&!body->state->heat[0x10];
+    const int arena_timed_verified=arena_timed_input&&((md2_heat_strike_take(enemy,body,player)&&
+        md2_heat_critical_sample(&enemy->motion.motion,p,body->bytes))||
+        (arena_ordinary_timed&&r103_md2_ordinary_timed_critical(enemy,body,player)));
+    if(arena_timed_input&&(!arena_timed_verified||
+       (arena_ordinary_timed&&((!call->phase&&(half(p+0x17ca)||half(p+0x54a)<=24))||
+        ((call->phase==3||call->phase==4)&&(!half(p+0x54a)||word(p+0x17b4)!=24||
+          word(p+0x17ac)!=half(p+0x54a)+24u))))))
+        return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
+            __LINE__,call,&enemy->entry,body,source,player,rank);
     const int arena_heat_critical=effect==0x12&&rank==3&&r103_arena_em0a(enemy,p)&&
         word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
-        (call->phase||!half(p+0x17ca))&&md2_heat_strike_take(enemy,body,player)&&
-        md2_heat_critical_sample(&enemy->motion.motion,p,body->bytes);
+        (call->phase||!half(p+0x17ca))&&
+        arena_timed_verified;
     const int north_timed=rank==5&&effect==0x12&&dependency==0x20a&&
         enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
         (call->phase||!half(p+0x17ca))&&registered_md2_player_contact(enemy,body,player)&&
@@ -11005,7 +11051,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              saved_hp<=half(p+0x548)&&default_falling_sample(enemy,p))||
              (live_arena_fall&&r103_arena_punch_target(enemy,dependency)&&owned_reaction_invocation(enemy)&&
              arena_motion_sample(fall_motion,p,0x5e0,5,3,4)));
-        const int md2_fall=(live_arena_fall&&md2_contact==R103_MD2_FALL)||(effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
+        /* 20DA68 tests the pre-hit HP. The same sampled ABC can recover
+         * even when this kick consumes the last of it at 28FB88. */
+        const int arena_fall_finish=rank==3&&saved_hp&&saved_hp<=12&&!half(p+0x54a)&&
+            word(p+0x17b4)==12&&md2_contact==R103_MD2_FALL;
+        const int md2_fall=arena_fall_finish||(live_arena_fall&&md2_contact==R103_MD2_FALL)||(effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
             registered_md2_player_contact(enemy,body,player)&&
             fall_motion->bound&&fall_motion->complete&&fall_motion->sequence_valid&&
             fall_motion->motion.bytes==fall_resource->bytes&&fall_motion->motion.size==fall_resource->file_extent&&

@@ -14,6 +14,13 @@ typedef struct {gh_actor_motion *current;gh_actor_motion_bindings next;
  size_t motion_offset,candidate_offset,index;uint32_t stage,frontier,pending_mode;
  int32_t pending_kind;uint16_t flags;uint8_t active,complete,pending;
  uint32_t start_frame_bits,blend_frames;uint8_t release_previous;} gh_actor_motion_call;
+/* Pure own-enemy pending 2A8578 receipt. This checks the caller's exact
+ * directory pair/parameters and the same registered resource, never gameplay
+ * eligibility. Old original_call is cleared by open; old bound/complete may
+ * also be cleared while begin is suspended after effect release. */
+int gh_actor_motion_matches_pending_enemy_call(const struct gh_enemy_entry *,
+ const gh_actor_motion_call *,const gh_actor_motion *,size_t motion_row,size_t sequence_row,
+ uint32_t start_frame_bits,uint32_t blend_frames,uint16_t flags,int release_previous_sequence);
 /* Validate unsupported start/flags BEFORE any oldSEQ/effect release using
  * the same parameter domain as begin (mirror2 does not imply nonzero blend).
  * release_previous_sequence is semantic: 1 runs original2A84A8. It is the

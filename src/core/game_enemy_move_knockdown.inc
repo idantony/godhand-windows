@@ -1275,10 +1275,20 @@ static int registered_md2_flip_retry(const gh_enemy202_move *s,const uint8_t *p)
  const gh_enemy_entry *e=s->runtime.entry;
  const gh_actor_motion_call *c=&s->substate67_motion;
  const gh_actor_motion *m=s->runtime.motion;
+ const unsigned prior=word(p+0x17ac),hp=half(p+0x54a),flags=half(p+0x3ac);
+ const int arena=arena_md2_recovery_actor(s,p,0xb3c)&&word(p+0x17b4)==24&&p[0x17b8]==1&&
+    prior<=half(p+0x548)&&(prior==hp+24u||prior==hp+48u)&&(flags==0x20c||flags==0x208);
+ if(arena){
+  const size_t row=(flags&0x200u)?0xb2c:0xb34;
+  return e->object.view.bytes==p&&!invalid_registered_motion_witness(s)&&
+     word(p+0x2f4)==0x1401&&s->state1_phase==6&&
+     gh_actor_motion_matches_pending_enemy_call(e,c,m,row,row+4,0,3,2u*p[0x17c3],1);
+ }
+ /* Keep the established R101/R102 pending paths unchanged. */
  return s->enemy&&e==&s->enemy->entry&&m==&s->enemy->motion.motion&&e->object.view.bytes==p&&
-    ((e->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(m->b.model))||
-     gate_md2_landing_flip(s,p))&&
-    !invalid_registered_motion_witness(s)&&gh_actor_motion_registered_em0a_resource(&m->b)&&
+    (arena||((e->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(m->b.model))||
+     gate_md2_landing_flip(s,p)))&&
+    !invalid_registered_motion_witness(s)&&(arena||gh_actor_motion_registered_em0a_resource(&m->b))&&
     word(p+0x2f4)==0x1401&&p[0x17c3]<=1&&positive_hp(p)&&s->state1_phase==6&&
     c->active&&!c->complete&&c->release_previous&&!c->start_frame_bits&&
     c->blend_frames==3&&c->flags==2u*p[0x17c3]&&e->resource.file_extent>=0xb3c&&
@@ -1319,7 +1329,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     const int wave4=!devil&&((r101_arena_em27(work,p)||card_flip||registered_rise_flip_owner(s,p))&&p[0x2f6]<=1&&!p[0x2f7]);
     const int md2_retry=s->substate67_stage==BIND&&s->substate67_motion.active&&
         ((entry->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(motion->b.model))||
-         r102_gate_em0a(work,p));
+         r102_gate_em0a(work,p)||r103_arena_em0a(entry));
     const int arena_flip=!devil&&s->pending_ai_pc==0x259a88&&
         (md2_retry?registered_md2_flip_retry(s,p):arena_md2_flip(s,p,0));
     const int flip=(devil||wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;

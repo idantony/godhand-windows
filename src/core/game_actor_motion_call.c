@@ -1,11 +1,38 @@
 #include "game_actor_motion_call.h"
 #include "game_actor_motion_ik.h"
+#include "game_enemy_entry.h"
 #include <string.h>
 static uint32_t rd(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static unsigned half(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}
 static void wr(uint8_t*p,uint32_t n){memcpy(p,&n,4);}
 static int span(size_t n,size_t o,size_t z){return o<=n&&z<=n-o;}
 static gh_actor_motion_status fail(gh_actor_motion_call*s,uint32_t pc,gh_actor_motion_status e){s->frontier=pc;return e;}
+int gh_actor_motion_matches_pending_enemy_call(const gh_enemy_entry *entry,
+ const gh_actor_motion_call *call,const gh_actor_motion *current,size_t motion_row,size_t sequence_row,
+ uint32_t start,uint32_t blend,uint16_t flags,int release_previous)
+{
+ if(!entry||!call||!current||(release_previous!=0&&release_previous!=1))return 0;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const gh_object_view *r=&entry->resource;
+ if(!gh_enemy_entry_model_has_registered_resource(model)||model->motion_owner!=current||
+    current->b.model!=model||current->b.work!=entry->b.work||
+    current->b.resource!=r->bytes||current->b.resource_bytes!=r->file_extent||
+    current->b.borrowed_resource_owner||current->b.borrowed_resource_entry||current->b.borrowed_resource_pools||
+    current->b.borrowed_resource_handle||current->b.borrowed_resource_snapshot_known||
+    !r->file_extent_known||r->file_extent>r->size||
+    !span(r->file_extent,motion_row,4)||!span(r->file_extent,sequence_row,4)||
+    !call->active||call->complete||call->stage>3||current->original_call.complete||
+    call->current!=current||call->next.model!=model||call->next.work!=entry->b.work||
+    call->next.resource!=r->bytes||call->next.resource_bytes!=r->file_extent||
+    call->next.borrowed_resource_owner||call->next.borrowed_resource_entry||call->next.borrowed_resource_pools||
+    call->next.borrowed_resource_handle||call->next.borrowed_resource_snapshot_known||
+    call->motion_offset!=rd(r->bytes+motion_row)||call->candidate_offset!=rd(r->bytes+sequence_row)||
+    call->start_frame_bits!=start||call->blend_frames!=blend||call->flags!=flags||
+    call->release_previous!=release_previous)return 0;
+ return !blend||(call->next.ik_globals&&call->next.ik_globals->initialized&&
+    call->next.ik_globals==current->b.ik_globals&&
+    (!model->blend_globals||model->blend_globals==call->next.ik_globals));
+}
 gh_actor_motion_status gh_actor_motion_call_open_parameters_002a8578(gh_actor_motion_call*s,gh_actor_motion*current,const gh_actor_motion_bindings*b,size_t motion,size_t candidate,uint32_t start_frame_bits,uint32_t blend_frames,uint16_t flags,int release_previous){
  if(!s||!current||!b||!b->model||!b->work||!b->resource)return GH_ACTOR_MOTION_ARGUMENT;
  if((s->active&&!s->complete)||!current->bound||!current->complete||current->step_stage||current->sequence_stage)return GH_ACTOR_MOTION_BUSY;

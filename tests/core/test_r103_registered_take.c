@@ -1566,17 +1566,17 @@ int main(int argc,char **argv)
             const unsigned partner_rows[]={0x6b8,0x138,0xc0,0x3a4,0x3ec,0x1ac};
             for(unsigned i=0;i<sizeof(partner_rows)/sizeof(*partner_rows);++i)
                 CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror,partner_rows[i]));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x2e0,0,1));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,1));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,0));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x138,0,0));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x138,1,0));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x6b8,1,0));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x144,1,0));
-            if(!mirror)CHECK(!balcony_contact(owner,init,actor,0,0x1b8,0,0));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x2e8,0,0));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x50c,0,0));
-            CHECK(!balcony_contact(owner,init,actor,mirror,0x50c,1,0));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x2e0,0,1));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x39c,0,1));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x39c,0,0));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x138,0,0));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x138,1,0));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x6b8,1,0));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x144,1,0));
+            if(!mirror)CHECK(!balcony_contact(disc,owner,init,actor,0,0x1b8,0,0));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x2e8,0,0));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x50c,0,0));
+            CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x50c,1,0));
         }
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,60,0x3f,UINT32_MAX,0,0x3f800000,60,80));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));

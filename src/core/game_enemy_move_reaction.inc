@@ -669,6 +669,45 @@ static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,ui
     return GH_ACTOR_MOTION_OK;
 }
 
+/* The delayed EM04s keep their acquired MD0 after TXE0 selects 227.
+ * C1 invalidates the interrupted receipt before releasing its effects.
+ * Authenticate the fresh Take, pending replacement and issued rear clip
+ * separately. A later frame need not retain the previous Move object. */
+static int reinforcement_triangle_rear_owner(gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+ const gh_actor_motion_call *c=&s->substate67_motion;
+ if(!registered_balcony_unarmed(s,p)||invalid_registered_motion_witness(s)||
+    !positive_hp(p)||word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
+    word(p+0x17ac)>half(p+0x548)||p[0x17c3]>1||word(p+0x16d0)!=0x04200002u||
+    word(p+0x16d4)!=0x08000000u||p[0x17b8]!=2||p[0x17b9]!=2||p[0x17ba]!=2||
+    p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2||
+    !isfinite(number(word(p+0x17cc)))||number(word(p+0x17cc))>0||
+    !same_wait_resource(s,e)||e->resource.file_extent<0x548)return 0;
+ const unsigned flags=0x40u|2u*p[0x17c3];
+ if(s->state1_phase==30){
+  if(word(p+0x2f4)!=0x20101u)return 0;
+  if(c->active)return s->wait_resource.owner&&s->reaction_resource_offset==0x540&&
+    gh_actor_motion_matches_pending_enemy_call(e,c,m,0x540,0x544,0,2,flags,1);
+  if(!gh_enemy_balcony_strike_post(s->enemy,s->player))return 0;
+  /* The cooldown at 20A178 can clear SEQ100 after sampling. */
+  const int short_attack=half(p+0x3ac)==0x840&&bound_recovery_row(s,0x144)&&
+    completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+    (completed_interval_sample(m,p,5)||(half(p+0x17ca)==10&&completed_interval_with_mask(m,p,5,0x100)));
+  const int flourish=half(p+0x3ac)==0xd0&&e->resource.file_extent>=0x6c4&&
+    m->motion.offset==word(e->resource.bytes+0x6b8)&&m->sequence_offset==word(e->resource.bytes+0x6c0)&&
+    completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&completed_interval_sample(m,p,6);
+  const int recoil=(half(p+0x3ac)==0||half(p+0x3ac)==0x10)&&
+    (((bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
+      completed_registered_motion_call(s,0,2,2u*p[0x17c3]))||
+     (bound_recovery_row(s,0x540)&&completed_registered_motion_call(s,0,2,flags)))&&
+    completed_interval_sample(m,p,1);
+  if(!short_attack&&!flourish&&!recoil)return 0;
+ }else if(!registered_em27_triangle_rear_call(s,p))return 0;
+ s->reaction_resource_offset=0x540;s->wait_resource=e->resource.source;
+ return 1;
+}
+
 static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;
@@ -683,6 +722,15 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         !p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7]&&
         half(p+0x2f4)==0x0101&&(p[0x2f6]==2||p[0x2f6]==3);
     if(!s->enemy&&!devil)return stop(s,0x24e95c,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* Only this newly admitted normal12 caller needs the fresh/pending/
+     * bound distinction. Preserve the existing critical and Heat routes. */
+    if(s->enemy&&owner->request.object_kind==0x204&&owner->request.dependency_kind==0x200&&
+       owner->request.dependency_flags==1&&owner->request.appearance==10&&
+       owner->request.entry_number>=8&&owner->request.entry_number<=9&&
+       ((word(p+0x17b4)!=24&&word(p+0x17b4)!=5)||
+        (s->reaction_resource_offset==0x540&&s->wait_resource.owner))&&
+       !reinforcement_triangle_rear_owner(s,p))
+        return stop(s,0x24da80,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==30){
         if(devil){
             /* The original dependency0220 rear table selects 24E918/row540. */
@@ -1427,7 +1475,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int rear=triangle&&(md2_rear||registered_default_triangle_rear(s,p)||em27_rear_probe||
         (dependency==0x203&&r100_at2_enemy(work,p)));
     if(triangle&&s->state1_phase>=30&&s->state1_phase<=40&&
-       registered_em27_resource_owner(s,p)&&!rear)
+       (registered_em27_resource_owner(s,p)||(s->wait_resource.owner&&s->reaction_resource_offset==0x540))&&!rear)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int devil_rear=devil&&triangle&&(work->room==0x100||gh_enemy_entry_has_registered_transform_resource(owner))&&half(p+0x2fe)==0x220&&
         word(p+0x214)==0x4479c8&&!p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7];
