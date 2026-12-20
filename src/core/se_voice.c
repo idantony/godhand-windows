@@ -5452,7 +5452,7 @@ static int core_critical_sequence(const struct voice *v)
       w(actor+0x17ac)==h(actor+0x54a)+24u));
  return (registered_critical_live(v)||registered_room363_critical(v)||registered_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
-    (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&
+    (registered_critical_live(v)||(h(actor+0x3ac)&0x100u))&&v->part_index==-1&&
     !v->requested_bank&&v->requested_program==1&&!v->info.bank&&v->info.program==1&&
     w(p)==0x00010000u&&w(p+4)==0x01310000u&&w(p+8)==0x272u&&w(p+12)==0x00220000u&&
     w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&!w(p+24)&&!w(p+28)&&
@@ -6362,6 +6362,15 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        !same_finite_source(&v->item_spawn_resource.source,&roulette->source))))
    return unsupported(s,0x2cbf78);
  }
+ /* A clamped EM04 MD2 critical cannot use CORE121's generic PCM
+  * fallback when its actual producer receipt is stale or contradictory. */
+ if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&model->work&&model->work->room==0x103&&
+    model->root.size>=0x568&&h(model->root.bytes+0x2fe)==0x204&&w(model->root.bytes+0x564)==0x20a&&
+    !h(model->root.bytes+0x54a)){
+  const struct voice gate={.model=model,.part_index=part,.direct_request=1,.source_owner=owner,
+    .requested_bank=bank,.requested_program=program};
+  if(!registered_critical_birth(&gate))return unsupported(s,0x2cbf78);
+ }
  /* This literal R103 producer is274238(arg1), after its01006900 store.
   * Do not let the generic CORE fallback admit a fresh wrong-phase/owner cue. */
  if(index==64&&!origin&&!bank&&program==0x7c&&model->work&&model->work->room==0x103&&
@@ -6377,7 +6386,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const uint16_t pressure_action=air_kind==0x20a?h(model->root.bytes+0x2f4):0;
  const int ordinary_pressure_site=!origin&&model->work&&model->work->room==0x103&&air_kind==0x20a&&
     ((!bank&&program==0xf7)||(bank&&program==0x14))&&
-    (pressure_action==0x0101||pressure_action==0x6900||pressure_action==0x0f01);
+    (pressure_action==0x0101||pressure_action==0x6900||pressure_action==0x0f01||
+     (pressure_action==0x1500&&!(h(model->root.bytes+0x3ac)&0x100u)));
  const int ordinary_pressure=ordinary_pressure_site&&part==-1&&gh_enemy_r103_md2_pressure_voice(model);
  if(index==64&&ordinary_pressure_site){
   int32_t local_bank=-1;

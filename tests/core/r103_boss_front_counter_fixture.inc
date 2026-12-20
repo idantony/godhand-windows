@@ -123,26 +123,31 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
  r103_md2_voice_rig rig={0};CHECK(!r103_md2_voice_open(&rig,disc,model));
  gh_enemy_se_banks *saved_banks=e->b.banks;e->b.banks=rig.banks;
  static const unsigned starts[]={180,181,200,185};
- /* Check both mirrors of 9D0/9D8, both B74 variants and the ADC wrap. */
- for(unsigned pose=0;pose<11;pose++)for(unsigned threshold=0;threshold<4;threshold++){
+ /* Keep the established 9D0/9D8/B74/ADC cases; add coherent active
+  * stun on both front mirrors and each own unamplified 8CC/8E4 pair.
+  * Surviving attacks sample 6/9; final HP11 attacks sample zero. */
+ for(unsigned pose=0;pose<23;pose++)for(unsigned threshold=0;threshold<4;threshold++){
   memcpy(p,saved,size);*m=motion;e->resource=resource;memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   memcpy(body->bytes,packet,body->size);*source=player;
   memcpy(e->b.save.bytes+0x1c,&(uint32_t){2000},4);
   memcpy(player->bytes+0x2f4,&(uint32_t){0x10b00},4);memcpy(player->bytes+0x5e8,&(uint32_t){13},4);
   memset(player->bytes+0x5fc,0,4);memset(player->bytes+0x104,0,4);
   memcpy(player->alias_f0,(float[]){0,0,2},12);memset(e->object.view.alias_f0,0,12);memset(p+0x104,0,4);
-  const unsigned counter_front=pose==7,front=pose<4||counter_front||pose==8,guard=pose==4||pose==5;
-  const unsigned adc=!front&&!guard,lethal=pose==10,hp=pose==8?23:lethal?11:40,after=hp>12?hp-12:0;
-  const unsigned sample=pose==6?110:adc?33:2;
-  const unsigned refunded=guard||counter_front,mirror=counter_front?0:front?(pose&1):0;
-  const size_t row=front?(pose<2||counter_front||pose==8?0x9d0:0x9d8):guard?0xb74:0xadc;
-  const unsigned blend=front?2:3;
+  const unsigned stunned=pose>=11&&pose<15,attack=pose>=15;
+  const unsigned counter_front=pose==7,front=pose<4||counter_front||pose==8||stunned,guard=pose==4||pose==5;
+  const unsigned adc=!front&&!guard&&!attack,lethal=pose==10||(stunned&&pose<13)||(attack&&((pose-15)&1u));
+  const unsigned hp=pose==8?23:lethal?11:40,after=hp>12?hp-12:0;
+  const unsigned refunded=guard||counter_front,mirror=counter_front?0:attack?((pose-15)/2)&1u:front?(pose&1):0;
+  const size_t row=attack?(pose>=19?0x8e4:0x8cc):front?(pose<2||counter_front||pose==8?0x9d0:0x9d8):guard?0xb74:0xadc;
+  const unsigned sample=attack?(lethal?0:row==0x8e4?9:6):pose==6?110:adc?33:2;
+  const unsigned blend=attack?10:front?2:3;
   const unsigned crosses=threshold==1||threshold==2,timer=threshold==3;
   md2_ordinary_pressure_probe cue={.entry=e,.pressure=crosses,.is_guard=refunded};
   m->b.sound=md2_ordinary_pressure_sound;m->b.sound_context=&cue;
-  p[0x17c3]=(uint8_t)mirror;memcpy(p+0x2f4,&(uint32_t){front?0x10101u:guard?(pose==4?0x16900u:0x1016900u):0x10f01u},4);
-  memcpy(p+0x16d0,&(uint32_t){front?0x04200002u:guard?0x04202402u:0x04200082u},4);
-  memcpy(p+0x16d4,&(uint32_t){0x08000000},4);memcpy(p+0x17cc,&(float){adc?25.0f:0.0f},4);
+  p[0x17c3]=(uint8_t)mirror;memcpy(p+0x2f4,&(uint32_t){attack?0x1500u:front?0x10101u:guard?(pose==4?0x16900u:0x1016900u):0x10f01u},4);
+  if(attack){memcpy(p+0x5f4,&(uint32_t){row==0x8e4},4);memcpy(p+0x618,&(float){2},4);memset(p+0x760,0,4);}
+  memcpy(p+0x16d0,&(uint32_t){attack||front?0x04200002u:guard?0x04202402u:0x04200082u},4);
+  memcpy(p+0x16d4,&(uint32_t){attack?0x08000400u:0x08000000u},4);memcpy(p+0x17cc,&(float){adc?25.0f:0.0f},4);
   gh_actor_motion_call bind={0};uint32_t pc=0;int ended=0;
   m->b.effect=r103_md2_release;m->b.context=e->b.effects;
   p[0x2f6]=0;
@@ -164,14 +169,14 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
   CHECK(!bound&&bind.complete);p[0x2f6]=1;
   for(unsigned frame=0;frame<=sample;frame++)
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));
-  CHECK(!word(p+0x3ac)&&m->sequence_time==(float)sample&&
-    m->original_call.complete&&m->original_call.release_previous);
+  CHECK((word(p+0x3ac)&0xffffu)==(attack?(row==0x8e4||sample>=6?0x8800u:0x800u):0u)&&
+    m->sequence_time==(float)sample&&m->original_call.complete&&m->original_call.release_previous);
   if(pose==6)CHECK(word(p+0x430)==0x3f800000u&&p[0x436]==1);
-  memcpy(p+0x16d0,&(uint32_t){front?0x04200002u:guard?0x04202402u:0x04200082u},4);
-  memcpy(p+0x16d4,&(uint32_t){0x08000000},4);memcpy(p+0x16c4,&(uint32_t){2},4);
+  memcpy(p+0x16d0,&(uint32_t){attack||(front&&!stunned)?0x04200002u:guard?0x04202402u:0x04200082u},4);
+  memcpy(p+0x16d4,&(uint32_t){attack?0x08000400u:0x08000000u},4);memcpy(p+0x16c4,&(uint32_t){2},4);
   memcpy(p+0x54a,&(uint16_t){(uint16_t)hp},2);memset(p+0x54c,0,4);memset(p+0x770,0,4);
   memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x17ca,0,2);
-  memcpy(p+0x17cc,&(float){adc?25.0f:0.0f},4);
+  memcpy(p+0x17cc,&(float){adc?25.0f:stunned?148.0f:0.0f},4);
   memcpy(p+0x173c,&(float){guard?18.5f:-.5f},4);memset(p+0x760,0,4);memcpy(p+0x5a8,&(float){1},4);
   p[0x17bb]=p[0x17bd]=1;p[0x17b9]=p[0x17ba]=p[0x17bc]=0;p[0x17bf]=counter_front?3:0;
   memcpy(body->bytes+0x44,&(uint32_t){0x12000a},4);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
@@ -184,7 +189,7 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
   }
   CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
   gh_enemy202_hit_call hit={0};
-  if(pose==0&&threshold==1){
+  if((pose==0||stunned||attack)&&threshold==1){
    memcpy(p+0x54c,&(float){1},4);memcpy(snapshot,p,size);gh_enemy202_hit_call ignored={0};
    CHECK(!gh_enemy202_hit_0020a178(&ignored,enemy,player,3,&pc)&&!ignored.phase&&
      !memcmp(snapshot,p,size)&&!memcmp(&expected,&init->random,sizeof(expected))&&!cue.core&&!cue.local);
@@ -192,7 +197,7 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
    const gh_actor_motion active=*m;uint8_t take[0x70],prior_heat[sizeof(init->heat)];
    memcpy(snapshot,p,size);memcpy(take,body->bytes,body->size);memcpy(prior_heat,init->heat,sizeof(prior_heat));
    gh_title_player_view fake=*player;
-   for(unsigned bad=0;bad<10;bad++){
+   for(unsigned bad=0;bad<(pose?13u:10u);bad++){
     if(!bad)e->resource.source.generation++;
     if(bad==1)m->original_call.release_previous=0;
     if(bad==2)m->original_call.candidate_offset++;
@@ -202,6 +207,9 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
     if(bad==6)p[0x41c]^=1;
     if(bad==7)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
     if(bad==8)memcpy(e->object.view.alias_f0,&(uint32_t){0x7fc00000},4);
+    if(bad==10)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+row+8);
+    if(bad==11)m->flags=m->original_call.flags=2u*(mirror^1u);
+    if(bad==12)memcpy(p+0x17cc,&(float){stunned?0.0f:1.0f},4);
     gh_enemy202_hit_call rejected={0};
     if(bad==9)rejected.phase=2;
     memcpy(immutable,p,size);
@@ -255,7 +263,8 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
     memcpy(p+0x2f4,&state,4);memcpy(p+0x16e8,&pressure,4);
    }
    const gh_enemy202_hit_call pending=hit;const gh_actor_motion active=*m;
-   memcpy(snapshot,p,size);
+   uint8_t pending_heat[sizeof(init->heat)];memcpy(pending_heat,init->heat,sizeof(pending_heat));
+   const uint32_t pending_score=word(e->b.save.bytes+0x1c);memcpy(snapshot,p,size);
    for(unsigned bad=0;bad<7;bad++){
     if(!bad)m->original_call.release_previous=0;
     if(bad==1)e->resource.source.generation++;
@@ -264,12 +273,13 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
     if(bad==4)p[0x17b4]++;
     if(bad==5)hit.effect=0;
     if(bad==6)m->sequence_offset++;
-    const unsigned calls=cue.core+cue.local+cue.guard;
+    const unsigned calls=cue.core+cue.local+cue.guard;memcpy(immutable,p,size);
     const gh_actor_motion_status refused=gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc);
     if(!refused||cue.core+cue.local+cue.guard!=calls||memcmp(&expected,&init->random,sizeof(expected)))
      fprintf(stderr,"MD2 case pose%u threshold%u pass%u mutation%u calls%u status%u pc%x\n",
        pose,threshold,pass,bad,calls,refused,pc);
-    CHECK(refused&&cue.core+cue.local+cue.guard==calls&&!memcmp(&expected,&init->random,sizeof(expected)));
+    CHECK(refused&&cue.core+cue.local+cue.guard==calls&&!memcmp(&expected,&init->random,sizeof(expected))&&
+      !memcmp(immutable,p,size)&&!memcmp(pending_heat,init->heat,sizeof(pending_heat))&&word(e->b.save.bytes+0x1c)==pending_score);
     memcpy(p,snapshot,size);*m=active;e->resource=resource;hit=pending;
    }
   }
@@ -277,7 +287,7 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
    * Local voice variation is tested separately above. Front D140 draws
    * once at count zero. A positive guard timer and reset draw once each.
    * ADC's positive17CC vetoes counter draws and refund entirely. */
-  if(front||guard)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  if((((front&&!stunned)||attack)&&!lethal)||guard)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   if(counter_front)CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc);
   if(refunded){
@@ -291,7 +301,7 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
     word(p+0x17ac)==hp&&word(p+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected))&&
     (crosses?(cue.core==2&&cue.local==2&&!word(p+0x16e8)&&word(p+0x16ec)==300):
                (!cue.core&&!cue.local&&word(p+0x16e8)==starts[threshold]+(timer?0:20)&&word(p+0x16ec)==timer)));
-  if(!refunded)CHECK(hit.reacted&&word(p+0x2f4)==(adc?0x701u:0x101u));
+  if(!refunded)CHECK(hit.reacted&&word(p+0x2f4)==(adc||stunned||lethal?0x701u:0x101u));
   memcpy(snapshot,p,size);CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc)&&
     !memcmp(snapshot,p,size)&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
@@ -301,7 +311,7 @@ static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_vie
  memcpy(e->b.save.bytes+0x1c,&score,4);
  for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
  free(old_player);free(parts);free(immutable);free(snapshot);free(saved);
- puts("PASS R103 MD2 ordinary pressure front23/guard/ADC33+110/clamped11:180/181/200, two paused cues, retained12, exact MT/refund and retry refusals");return 0;
+ puts("PASS R103 MD2 ordinary pressure front/stunned/8CC+8E4 mirrors/guard/ADC/clamped11:180/181/200, two paused cues, retained12, exact MT/refund and retry refusals");return 0;
 }
 
 #include "r103_md2_guard_retake_fixture.inc"

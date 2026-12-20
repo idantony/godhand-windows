@@ -3670,14 +3670,26 @@ static int r103_md2_ordinary_pressure_motion(const gh_enemy_entry *e,const gh_ac
     !gh_enemy_entry_model_has_registered_resource(model)||m!=model->motion_owner||
     !registered_reaction_invocation(e,m,2u)||e->object.view.size<0x17d0||
     word(p+0x564)!=0x20a||half(p+0x640)!=e->request.entry_number||
-    word(p+0x16c4)!=2||word(p+0x16d4)!=0x08000000u||half(p+0x3ac)||
+    word(p+0x16c4)!=2||
     p[0x17b9]||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
     !isfinite(number(p+0x17cc))||!isfinite(number(p+0x173c))||
     !isfinite(number(p+0x1734))||number(p+0x1734)>0||
     !isfinite(number(p+0x1740))||number(p+0x1740)>0||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- const uint32_t action=word(p+0x2f4),behavior=word(p+0x16d0);
- if(action==0x10101u&&behavior==0x04200002u&&number(p+0x17cc)<=0)
+ const uint32_t action=word(p+0x2f4),behavior=word(p+0x16d0),status=word(p+0x16d4);
+ const unsigned flags=half(p+0x3ac);
+ /* 21CD78/21D6C4 issue these own rank-three pairs. 20A818 accepts
+  * active intervals. Only SEQ100 doubles the retained Give. Verify
+  * the authored mask at the completed sample before +430 advances. */
+ if(action==0x11500u&&behavior==0x04200002u&&status==0x08000400u&&
+    number(p+0x17cc)<=0&&!(flags&0x100u)&&p[0x17c3]<=1)
+  return arena_motion_sample_flags(m,p,0x8cc,10,2u*p[0x17c3],5,flags)||
+         arena_motion_sample_flags(m,p,0x8e4,10,2u*p[0x17c3],7,flags);
+ if(status!=0x08000000u||flags)return 0;
+ /* 28ED28 may activate stun while the previous 24DD3C front
+  * recoil remains bound. 26F1D8 declines its later counter before MT. */
+ if(action==0x10101u&&((behavior==0x04200002u&&number(p+0x17cc)<=0)||
+    (behavior==0x04200082u&&number(p+0x17cc)>0)))
   return md2_front_recoil_sample(m,p);
  if((action==0x16900u||action==0x1016900u)&&behavior==0x04202402u&&number(p+0x17cc)<=0)
   return arena_motion_sample(m,p,0xb74,3,0,0);
@@ -4158,8 +4170,10 @@ int gh_enemy_md2_heat_critical_post(const gh_actor_model *model)
  const unsigned heat=e->b.init?e->b.init->heat[0x10]:2;
  return p==e->object.view.bytes&&heat<=1&&
     (heat||(m->motion.offset==word(e->resource.bytes+0x8e4)&&m->sequence_offset==word(e->resource.bytes+0x8e8)))&&
-    word(p+0x2f4)==0x701u&&half(p+0x54a)&&word(p+0x17b4)==24&&
-    word(p+0x17ac)==half(p+0x54a)+(heat?48u:24u)&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x2f4)==0x701u&&word(p+0x17b4)==24&&word(p+0x17ac)>0&&
+    word(p+0x17ac)<=half(p+0x548)&&
+    (half(p+0x54a)?word(p+0x17ac)==half(p+0x54a)+(heat?48u:24u):
+      (!heat&&word(p+0x17ac)<=24u))&&
     word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&!word(p+0x6ec)&&
     !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     registered_reaction_invocation(e,m,0)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
@@ -10267,7 +10281,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
         md2_front_recoil_sample(&enemy->motion.motion,p);
     const int ordinary_md2_pressure_site=rank>=3&&effect==0x12&&r103_arena_em0a(enemy,p)&&
-        (half(p+0x2f4)==0x0101||half(p+0x2f4)==0x6900||half(p+0x2f4)==0x0f01);
+        (half(p+0x2f4)==0x0101||half(p+0x2f4)==0x6900||half(p+0x2f4)==0x0f01||
+         (half(p+0x2f4)==0x1500&&!(half(p+0x3ac)&0x100u)));
     const int ordinary_md2_pressure=ordinary_md2_pressure_site&&rank==3&&
         (!call->phase||call->effect==0x12)&&r103_md2_ordinary_pressure_sample(enemy,body,player)&&
         (call->phase<3?(half(p+0x54a)>0&&half(p+0x54a)<=half(p+0x548)):
@@ -10623,9 +10638,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         md2_heat_critical_sample(&enemy->motion.motion,p,body->bytes))||
         (arena_ordinary_timed&&r103_md2_ordinary_timed_critical(enemy,body,player)));
     if(arena_timed_input&&(!arena_timed_verified||
-       (arena_ordinary_timed&&((!call->phase&&(half(p+0x17ca)||half(p+0x54a)<=24))||
-        ((call->phase==3||call->phase==4)&&(!half(p+0x54a)||word(p+0x17b4)!=24||
-          word(p+0x17ac)!=half(p+0x54a)+24u))))))
+       (arena_ordinary_timed&&((!call->phase&&half(p+0x17ca))||
+        (call->phase&&call->effect!=0x12)||
+        ((call->phase==3||call->phase==4)?
+          (!word(p+0x17ac)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
+           half(p+0x54a)!=(word(p+0x17ac)>24u?word(p+0x17ac)-24u:0u)):
+          (!half(p+0x54a)||half(p+0x54a)>half(p+0x548)||
+           /* A new clamped ordinary case has no verified 26ECD0 cue yet.
+            * Reject that unsupported crossing before Heat, HP or MT. */
+           (half(p+0x54a)<=24u&&(int32_t)(word(p+0x16e8)+
+             ((int32_t)word(p+0x16ec)<1?20u:0u))>200)))))))
         return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
     const int arena_heat_critical=effect==0x12&&rank==3&&r103_arena_em0a(enemy,p)&&
@@ -12005,6 +12027,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (registered_md2_amplified_post(enemy,body,amplified_source,0)||
          gh_enemy_md2_heat_reaction(enemy,amplified_source)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
+    if((!half(p+0x54a)||word(p+0x17ac)<=24u)&&amplified&&r103_arena_em0a(enemy,p)&&!registered_amplified)
+        return stop(frontier,0x208f34);
     const int balcony_square=effect==7&&gh_enemy_balcony_strike_post(enemy,amplified_source);
     const int r105_square=effect==7&&((word(p+0x2f4)==1u&&enemy->entry.b.work->room==0x105&&
         registered_heat_square_post(enemy,amplified_source)&&em00_heat_contact(enemy,p,7))||
@@ -12320,6 +12344,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     }
     if(call->effect==0x2a)
         return take_impact_00271810(call,&enemy->entry,body,enemy,player,frontier);
+    if((!half(p+0x54a)||word(p+0x17ac)<=24u)&&(half(p+0x3ac)&0x100u)&&r103_arena_em0a(enemy,p)&&
+       (call->effect!=0x12||!registered_md2_amplified_post(enemy,body,player,0)))
+        return stop(frontier,0x271810);
     const gh_title_player_view *triangle_source=NULL;
     const int registered_triangle=call->effect==0x12&&(int32_t)word(init->enemies+0x514)<=0&&
         (registered_default_triangle_post(enemy,p,half(body->bytes+0x46))||
