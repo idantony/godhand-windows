@@ -2803,9 +2803,10 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
      * parent borrow. 366/368 use the same original 42AA98 destructor; only
      * 03AE takes its extra bank branch in 1C91B0. */
     const unsigned room=weapon->bindings.work->room;
-    const int stage2=(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205))||
+    const int room_weapon=(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
+        room==0x206||room==0x300||room==0x304))||
         (kind==0x368&&(room==0x200||room==0x205))||(kind==0x3b7&&room==0x204);
-    if((kind<0x361||kind>0x363)&&!stage2)
+    if((kind<0x361||kind>0x363)&&!room_weapon)
         return retire_stop(frontier,0x1c91b0);
     if(!call->stage){
         const gh_room_vector *primary,*secondary;

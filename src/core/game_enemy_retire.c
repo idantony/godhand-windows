@@ -348,12 +348,17 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
              * R104's kind0203 also branches directly there at 202094. */
             const int r200_em0c=r200_live&&dependency==0x20c&&
                 entry.enemy202->entry.request.dependency_kind==dependency;
+            /* 42C800 selects the same EM1A effect-bank release for
+             * runtime 21E and its exchanged 22F. 22B and 245 skip it. */
+            const int em0b=r200_live&&kind==0x20b;
             if(r200_em0c){
                 gh_enemy_initialize *init=&entry.enemy202->entry.initialize;
                 /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
                 if(!init->effect_bank.bytes||gh_enemy204_release_effect_bank_00305778(init))
                     return stop(frontier,0x305778);
-            }else if((r103&&(dependency==0x214||dependency==0x215))||(r200_live&&(dependency==0x21a||dependency==0x208||dependency==0x20b||dependency==0x21c))){
+            }else if((r103&&(dependency==0x214||dependency==0x215))||
+                (em0b&&(dependency==0x21e||dependency==0x22f))||
+                (r200_live&&(dependency==0x21a||dependency==0x208||dependency==0x20b||dependency==0x21c))){
                 /* 42C848 branches to 202278 to release EM1A bank 72. */
                 if(gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
                     return stop(frontier,0x305778);
@@ -361,6 +366,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                dependency!=0x20a&&dependency!=0x227&&!(r104&&dependency==0x250)&&
                /* 2020A0 bypasses the switch for EM05/06 as well. */
                !(r200_live&&(dependency==0x201||dependency==0x205||dependency==0x206))&&
+               !(em0b&&(dependency==0x22b||dependency==0x245))&&
                !r200_exchanged_destructor_owner(&entry,dependency)&&!r102_runner&&!r101_em0f&&!devil)
                 return stop(frontier,0x202098);
         }else if(heavy){

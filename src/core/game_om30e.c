@@ -44,8 +44,8 @@ static gh_scene_placement_status fail(gh_om30e_state *s,uint32_t frontier,gh_sce
     return status;
 }
 
-static gh_scene_placement_status initialize(gh_om30e_state *s,gh_om_object *o,
-    const gh_om_initializer_bindings *b,int *out,uint32_t width,uint32_t depth,uint32_t flags)
+static gh_scene_placement_status initialize_box(gh_om30e_state *s,gh_om_object *o,
+    const gh_om_initializer_bindings *b,int *out,const uint32_t size[3],const uint32_t offset[3],uint32_t flags)
 {
     *out=0;
     s->frontier=0;
@@ -66,7 +66,7 @@ static gh_scene_placement_status initialize(gh_om30e_state *s,gh_om_object *o,
     if(s->stage==1){
         if(s->common.hitarea_created){
             if(!b->shapes)return fail(s,0x1fd9d8,GH_PLACE_UNSUPPORTED);
-            const uint32_t rotation[3]={0},offset[3]={0,0xbf800000,0},size[3]={width,0x40000000,depth};
+            const uint32_t rotation[3]={0};
             uint32_t frontier=0;
             int index;
             if(gh_hitarea_add_box_001fd9d8(&s->common.hitarea,b->shapes,p+0x80,offset,rotation,size,&index,&frontier))
@@ -88,6 +88,26 @@ static gh_scene_placement_status initialize(gh_om30e_state *s,gh_om_object *o,
     }
     *out=1;
     return GH_PLACE_OK;
+}
+
+static gh_scene_placement_status initialize(gh_om30e_state *s,gh_om_object *o,
+    const gh_om_initializer_bindings *b,int *out,uint32_t width,uint32_t depth,uint32_t flags)
+{
+    const uint32_t size[3]={width,0x40000000,depth},center[3]={0,0xbf800000,0};
+    return initialize_box(s,o,b,out,size,center,flags);
+}
+
+/* 316CB0 ->170CE8 ->1BFAC8, followed by original170D80 dimensions. */
+gh_scene_placement_status gh_ol0a_construct_00170ce8(void *data,size_t size,gh_title_player_view *out)
+{
+    return construct(data,size,out,0x420850);
+}
+gh_scene_placement_status gh_ol0a_initialize_00170d80(gh_om30e_state *s,gh_om_object *o,
+    const gh_om_initializer_bindings *b,int *out)
+{
+    if(!s||!o||o->source.type!=0x40a||!out)return GH_PLACE_ARGUMENT;
+    const uint32_t size[3]={0x4052b021,0x3f4624dd,0x3f32b021},center[3]={0,0xbec624dd,0};
+    return initialize_box(s,o,b,out,size,center,0);
 }
 
 gh_scene_placement_status gh_om30e_initialize_0018ed30(gh_om30e_state *s,gh_om_object *o,

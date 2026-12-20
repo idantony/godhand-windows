@@ -74,6 +74,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x412)return 0x4211d8;
  if(om_kind(actor)==0x413)return 0x4212e8;
  if(om_kind(actor)==0x30e)return 0x423c70;
+ if(om_kind(actor)==0x40a)return 0x420850;
  if(om_kind(actor)==0x310)return 0x423e48;
  if(om_kind(actor)==0x311)return 0x423f58;
  if(om_kind(actor)==0x313)return 0x424128;
@@ -222,7 +223,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  case 0x411:extent=0xb40;break;
  case 0x410:case 0x419:extent=0x8a0;break;
  case 0x41a:extent=0x9c0;break;
- case 0x30e:extent=0x610;break;
+ case 0x30e:case 0x40a:extent=0x610;break;
  case 0x310:extent=0x920;break;
  case 0x320:extent=0x800;break;
  case 0x324:case 0x326:extent=0x610;break;
@@ -292,6 +293,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x413:return 0x176cb8;
  case 0x313:return 0x191dc0;
  case 0x30e:return 0x18ecd0;
+ case 0x40a:return 0x170d20;
  case 0x310:return 0x18f1a0;
  case 0x311:return 0x190250;
  case 0x320:return 0x195ca8;
@@ -688,7 +690,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   }else if(om_kind(object)==0x41a||om_kind(object)==0x410||om_kind(object)==0x419||om_kind(object)==0x411||om_kind(object)==0x30a||om_kind(object)==0x33f||om_kind(object)==0x309||om_kind(object)==0x325||
            om_kind(object)==0x30b||om_kind(object)==0x30c||om_kind(object)==0x331||om_kind(object)==0x332){
    put(actor+0x214,0x429dd8); /* 1C7DE0 */
-  }else if(om_kind(object)==0x30e||om_kind(object)==0x324||om_kind(object)==0x326){
+  }else if(om_kind(object)==0x40a||om_kind(object)==0x30e||om_kind(object)==0x324||om_kind(object)==0x326){
    put(actor+0x214,0x4297d8); /* 1BFB00 */
   }else {
    if(gh_om_fragment_profile_for(om_kind(object))||om_kind(object)==0x305||om_kind(object)==0x320||
@@ -834,7 +836,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
     (factory->bindings.work->room==0x200||factory->bindings.work->room==0x204);
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
- return gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||kind==0x3b4||kind==0x3aa||kind==0x35a||kind==0x34f;
+ return gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||kind==0x40a||kind==0x3b4||kind==0x3aa||kind==0x35a||kind==0x34f;
 }
 
 int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,
