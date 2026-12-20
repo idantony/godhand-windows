@@ -63,6 +63,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
 {
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(om_kind(actor));
  if(fragment)return fragment->vtable;
+ if(om_kind(actor)==0x3b0)return 0x428588;
  if(om_kind(actor)==0x425)return 0x422240;
  if(om_kind(actor)==0x41b)return 0x421a08;
  if(om_kind(actor)==0x300)return 0x422f90;
@@ -152,6 +153,9 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  if(actor->runtime_created&&gh_om_item_factory_class(om_kind(actor))&&!gh_om_runtime_item_class(actor))return NULL;
  const uint32_t vtable=class_vtable(actor);
  if(!vtable||actor->view.original_vtable214!=vtable)return NULL;
+ if(om_kind(actor)==0x3b0){const gh_om3b0_state *s=(const gh_om3b0_state*)actor->initialization;
+  return !actor->runtime_created&&actor->view.size==0x640&&actor->stage==7&&s->stage==3&&s->common.stage==3?actor:NULL;
+ }
  if(om_kind(actor)==0x3b5||om_kind(actor)==0x3b6)
   return gh_om3b5_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(actor->runtime_created&&om_kind(actor)==0x353)
@@ -362,6 +366,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x359:return 0x1a9938;
  case 0x35c:return 0x1adbc0;
  case 0x371:return 0x1b1b78;
+ case 0x3b0:return 0x1b2520;
  case 0x3b5:return 0x1b5768;
  case 0x3b6:return 0x1b6758;
  case 0x34f:return 0x1a43b8;
@@ -764,7 +769,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
     *a_created=0;
    }
-  }else if(om_kind(object)==0x425||om_kind(object)==0x353||om_kind(object)==0x356||om_kind(object)==0x358||
+  }else if(om_kind(object)==0x3b0||om_kind(object)==0x425||om_kind(object)==0x353||om_kind(object)==0x356||om_kind(object)==0x358||
            om_kind(object)==0x35b||om_kind(object)==0x34e||om_kind(object)==0x40b||om_kind(object)==0x40f||om_kind(object)==0x35e||om_kind(object)==0x35f||om_kind(object)==0x40a||om_kind(object)==0x40d||om_kind(object)==0x3eb||
            om_kind(object)==0x311||om_kind(object)==0x3bd||gh_om_runtime_field_item(om_kind(object))||
            om_kind(object)==0x3da||om_kind(object)==0x308||om_kind(object)==0x351||r101_currency_item(object)){
@@ -1002,7 +1007,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
       om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
      om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&
      om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x34e&&om_kind(object)!=0x40b&&om_kind(object)!=0x40f&&om_kind(object)!=0x35e&&om_kind(object)!=0x35f&&om_kind(object)!=0x40a&&om_kind(object)!=0x40d&&om_kind(object)!=0x35a&&om_kind(object)!=0x40c&&om_kind(object)!=0x359&&om_kind(object)!=0x35c&&om_kind(object)!=0x371&&om_kind(object)!=0x34f&&om_kind(object)!=0x363&&
-     om_kind(object)!=0x3b1&&om_kind(object)!=0x376&&om_kind(object)!=0x382&&om_kind(object)!=0x3b4&&om_kind(object)!=0x3b5&&om_kind(object)!=0x3b6&&om_kind(object)!=0x3bd&&om_kind(object)!=0x364&&om_kind(object)!=0x3be&&!gh_om_runtime_field_item(om_kind(object)))||
+     om_kind(object)!=0x3b0&&om_kind(object)!=0x3b1&&om_kind(object)!=0x376&&om_kind(object)!=0x382&&om_kind(object)!=0x3b4&&om_kind(object)!=0x3b5&&om_kind(object)!=0x3b6&&om_kind(object)!=0x3bd&&om_kind(object)!=0x364&&om_kind(object)!=0x3be&&!gh_om_runtime_field_item(om_kind(object)))||
      object->view.bytes!=actor->bytes||object->view.size!=actor->size||
      word(actor->bytes+0x214)!=class_vtable(object)||original!=gh_om_retire_entry(om_kind(object))||
      (word(actor->bytes+0x250)&0xa0000000u)!=0xa0000000u)

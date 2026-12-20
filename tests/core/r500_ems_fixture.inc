@@ -1,5 +1,114 @@
+static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
+{
+ const uint16_t target=0x500;const int common3=0;
+ const int arms=target==0x201,street=target==0x205,bosses=target==0x203,heavy3=(target==0x300||target==0x304||target==0x305)&&!common3;
+ char stage3_path[24];snprintf(stage3_path,sizeof(stage3_path),"st3/r%03x.dat",target);
+ size_t rn,en,cn,hn,an,xn,bn,sn;uint8_t *rd=load(disc,(heavy3||common3)?stage3_path:arms?"st2/r201.dat":street?"st2/r205.dat":bosses?"st2/r203.dat":"st5/r500.dat",&rn),*em=load(disc,(heavy3||common3)?"em/em0b.dat":arms?"em/em08.dat":street?"em/em01.dat":bosses?"em/em06.dat":"em/em0e.dat",&en),
+  *core=load(disc,"etc/core.dat",&cn),*heavy=load(disc,"em/ema2.dat",&hn),*scenery=load(disc,"em/emad.dat",&an),*aux=load(disc,"em/em20.dat",&xn);
+ uint8_t *weapon_b7=load(disc,"om/omb7.dat",&bn),*shield=load(disc,"om/om66.dat",&sn);
+ const uint64_t room_hash=hash(rd,rn),em_hash=hash(em,en),shield_hash=hash(shield,sn);
+ gh_bundle bundle;gh_bundle_entry ems;C(!gh_bundle_open(rd,rn,&bundle)&&!gh_bundle_find(&bundle,"EMS",0,&ems)&&
+  ems.size==((heavy3||common3)?(target==0x300?1536:target==0x304?1600:128):arms?1216:street?832:bosses?256:512)&&ems.bytes[4]==((heavy3||common3)?(target==0x300?23:target==0x304?24:1):arms?18:street?12:bosses?3:7)&&
+  en==((heavy3||common3)?5366464:arms?4093120:street?5101120:bosses?3746112:4921664));
+ gh_heap *heap=NULL;gh_room_pools pools={0};gh_game_init_state *init=calloc(1,sizeof(*init));
+ C(init&&!gh_heap_create(64*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
+ gh_game_init_state_initialize(init);uint32_t pc=0;C(!gh_hitarea_objects_construct_001fde00(init,&pc)&&!gh_game_enemy_reset_00290230(init));
+ gh_boot_work work={.room=target,.phase569=2,.canonical_rate574=1};put((uint8_t *)&work+0x5e4,0x20000000);
+ uint8_t saved[GH_CORE_SAVE_BYTES],scenario=0,serial=0,stop=0;gh_core_save_view save={saved,sizeof(saved)};
+ C(!gh_core_save_system_init(save));
+ gh_game_prepare prepare={0};uint8_t state=0;gh_room_state room={0};gh_em_scene_placements placements={.stop_flag=&stop};int loaded=0;
+ float init_rate=1;C(!gh_game_init_002a5b18(init,&work,&state,&init_rate,save));work.canonical_rate574=1;
+ C(!gh_game_prepare_002a5d40(&prepare,save,target,&state)&&!gh_room_state_select_002bebc8(&prepare,target,0,&room)&&
+  !gh_em_scene_load_native_00294b98(&placements,&room,&ems,&work,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded&&room.active[8]==ems.bytes[4]);
+ gh_stage_slots gs={0},rs={0};gh_game_objects *global=NULL,*objects=NULL;int added=0;
+ C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&objects)&&
+  !gh_stage_slots_reset(&gs,heap)&&!gh_stage_slots_reset(&rs,heap));
+ const unsigned kinds[]={(heavy3||common3)?0x20b:arms?0x208:street?0x201:bosses?0x206:0x20e,0x2a2,0x2ad,0x220};const uint8_t *data[]={em,heavy,scenery,aux};const size_t sizes[]={en,hn,an,xn};
+ for(unsigned i=0;i<4;i++)C(!gh_game_objects_add_pinned_001fece0(objects,kinds[i],data[i],sizes[i],&added)&&added&&
+  !gh_game_objects_set_file_extent(objects,kinds[i],data[i],sizes[i]));
+ C(!gh_game_objects_add_pinned_001fece0(global,0x3b7,weapon_b7,bn,&added)&&added&&
+  !gh_game_objects_set_file_extent(global,0x3b7,weapon_b7,bn)&&
+  !gh_game_objects_add_pinned_001fece0(global,0x366,shield,sn,&added)&&added&&
+  !gh_game_objects_set_file_extent(global,0x366,shield,sn));
+ gh_game_effects *effects=calloc(1,sizeof(*effects));uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ C(effects&&esp&&emit&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,cn,&bundle));
+ gh_game_scene_tables actors={0};C(!gh_scene_actors_0012e670(&actors,&bundle));
+ gh_game_math_globals math=*parent->shapes.math;C(!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));
+ gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));
+ gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);
+ gh_enemy_actor_bindings b=*parent;uint32_t fog=0;
+ b.entry=(gh_enemy_entry_bindings){.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,.work=&work,
+  .room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save=save,.scenario14=&scenario,.factory_serial=&serial,
+  .effects=effects,.policy=GH_STATIC_BINARY32_REFERENCE};
+ b.actors=&actors;b.canonical_rate=&work.canonical_rate574;b.solids=&solids;b.default_heap=heap;
+ b.shapes=(gh_hitarea_shape_bindings){&pairs,&math,GH_STATIC_BINARY32_REFERENCE};
+ size_t elf_bytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t *elf=malloc(elf_bytes);
+ C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_bytes));
+ gh_enemy2a2_node_names names={0};C(!gh_enemy2a2_node_names_from_elf(&names,elf,elf_bytes));
+ C(word(elf+0x28fe48-0xff000)==0x03e00008u&&!word(elf+0x28fe4c-0xff000));
+ gh_collision_scroll_mutation scroll={0};b.weapon_scroll=&scroll;
+ size_t aux23_size;uint8_t *aux23=load(disc,"em/em23.dat",&aux23_size);
+ C(!gh_game_objects_add_pinned_001fece0(objects,0x223,aux23,aux23_size,&added)&&added&&!gh_game_objects_set_file_extent(objects,0x223,aux23,aux23_size));
+ gh_frame_random frame_random={0};C(!gh_frame_seed_0031ceb8(&frame_random,&init->random,GH_FRAME_CHOP_REFERENCE));
+ gh_em_resource_bindings rb={.em=&placements,.room=&room,.room_objects=objects,.work=&work,.scenario14=&scenario,.frame_random=&frame_random,.save=save,.elf=elf,.elf_bytes=elf_bytes};
+ gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b,.names_2a2=&names};gh_enemy_ems *owner=NULL;int detail=0;
+ b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_bytes;
+ eb.effects_2ad=(gh_effect_create_bindings){.storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},.work=&work,.random=&init->random,.atan_coeff=b.atan_coeff};
+
+
+ gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));
+ size_t cup_size;uint8_t *cup=load(disc,"om/omb1.dat",&cup_size);
+ C(cup_size==17248&&!gh_game_objects_add_pinned_001fece0(objects,0x3b1,cup,cup_size,&added)&&added&&!gh_game_objects_set_file_extent(objects,0x3b1,cup,cup_size));
+ gh_om_initializer_bindings oi={.work=&work,.packet_heap=heap,.fog_rgb=&fog,.init=init,.shapes=&b.shapes,.dynamic=&dynamic,.solids=&solids,.elf=elf,.elf_bytes=elf_bytes,.save=save,.room_state=&room};
+ gh_object_resource_bindings ores={0};gh_om_factory factory={0};gh_om_factory_bindings ob={.pools=&pools,.work=&work,.room_state=&room,.objects=global,.room_objects=objects,.factory_serial=&serial,.resources=&ores,.initializer=&oi};
+ C(!gh_om_factory_bind(&factory,&ob,8));eb.projectile_factory=&factory;
+ C(gh_em_resources_00294ca0(&prefix,&rb)==GH_PLACE_UNSUPPORTED&&prefix.prefix_complete&&prefix.frontier==0x2905d0);
+ const gh_game_mt entry_before=init->random;
+ const gh_boot_work *real_fx_work=eb.effects_2ad.work;eb.effects_2ad.work=NULL;
+ gh_scene_placement_status paused=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail);
+ C(paused==GH_PLACE_UNSUPPORTED&&pc==0x306528&&prefix.spawn_cursor==6&&serial==8&&factory.count==1);
+ const gh_game_mt paused_mt=init->random;const size_t paused_heap=gh_heap_used(heap);
+ C(gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail)==paused&&pc==0x306528&&serial==8&&factory.count==1&&gh_heap_used(heap)==paused_heap&&!memcmp(&paused_mt,&init->random,sizeof(paused_mt)));
+ eb.effects_2ad.work=real_fx_work;
+ gh_scene_placement_status status=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail);
+ fprintf(stderr,"R500 EMA2 full status%d PC%X detail%d cursor%u serial%u cupcount%zu\n",status,pc,detail,prefix.spawn_cursor,serial,factory.count);
+ C(status==GH_PLACE_OK&&prefix.spawn_cursor==7&&serial==8&&factory.count==1);gh_om_object *o=&factory.objects[0];gh_actor_model *cm=&o->initialization->model,*hm=cm->external_parent;
+ C(o->runtime_kind==0x3b1&&o->stage==4&&o->initialization->stage==6&&o->registered&&o->resource.bytes==cup&&hm&&hm->root.original_vtable214==0x448ca0&&
+  cm->external_owner==o&&cm->external_parent_index==2&&word(hm->root.bytes+0x15ec)==o->handle&&word(o->view.bytes+0x604)==2&&word(o->view.bytes+0x2f4)==0x100);
+ const gh_actor_part *child;C(!gh_actor_model_part_at(cm,0,&child));const uint32_t position[]={0xbdcccccd,0x3d4ccccd,0},angles[]={0,0,0x3f19999a};
+ C(!memcmp(child->alias_d0,position,12)&&!memcmp(child->bytes+0x100,angles,12)&&!memcmp(o->view.bytes+0x610,position,12)&&!memcmp(o->view.bytes+0x620,angles,12));
+ const gh_game_mt held=init->random;const uint8_t held_serial=serial;const size_t used=gh_heap_used(heap);const uint32_t stop_pc=pc;
+ gh_scene_placement_status again=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail);
+ fprintf(stderr,"R500 EMA2 retry status%d PC%X cursor%u serial%u MTdiff%d heapdiff%lld\n",again,pc,prefix.spawn_cursor,serial,memcmp(&held,&init->random,sizeof(held)),(long long)gh_heap_used(heap)-(long long)used);
+ C(again==status&&pc==stop_pc&&serial==held_serial&&!memcmp(&held,&init->random,sizeof(held))&&gh_heap_used(heap)==used&&factory.count==1);
+ gh_enemy_ems_live hv={0};uint32_t hh=0;gh_game_title_player *ha=NULL;C(!gh_enemy_manager_get_00290868(init,10,&ha)&&ha&&!gh_enemy_ems_handle_for_actor(owner,ha,&hh));
+ C(!gh_enemy_ems_live_at(owner,hh,&hv)&&hv.enemy2a2&&hv.enemy2a2->final.complete);
+ fprintf(stderr,"R500 EMA2 HP%u effectcount%u active%u complete%u cursor%u\n",word(hm->root.bytes+0x548),hv.enemy2a2->drinking_effect.count,hv.enemy2a2->drinking_effect.active,hv.enemy2a2->drinking_effect.complete,hv.enemy2a2->drinking_effect.row);
+ fprintf(stderr,"EMA2 motion off%X/%X seq%X/%X start%X rate%X\n",(unsigned)hv.enemy2a2->prefix.motion.motion.offset,word(heavy+0x168),(unsigned)hv.enemy2a2->prefix.motion.sequence_offset,word(heavy+0x16c),hv.enemy2a2->prefix.motion.start_frame_bits,word(hm->root.bytes+0x3a8));
+ C(hv.enemy2a2->prefix.motion.motion.offset==word(heavy+0x168)&&hv.enemy2a2->prefix.motion.sequence_offset==word(heavy+0x16c)&&!hv.enemy2a2->prefix.motion.start_frame_bits&&hv.enemy2a2->prefix.motion.initial_zero_rate);
+ C(hv.enemy2a2->drinking_effect.complete&&hv.enemy2a2->drinking_effect.count==7&&hv.enemy2a2->drinking_stage==5&&word(hm->root.bytes+0x2f4)==0x800&&word(hm->root.bytes+0x548)==0x03840384);
+ gh_game_mt counted=entry_before;uint32_t out;unsigned total_draws=0;while(memcmp(&counted,&init->random,sizeof(counted))&&total_draws<512){C(!gh_game_mt_next_0030f348(&counted,&out));total_draws++;}
+ fprintf(stderr,"R500 EMA2 totalInit MT%u\n",total_draws);C(total_draws==41);
+ for(unsigned bad=0;bad<6;bad++){gh_enemy_request q=hv.enemy2a2->prefix.request;if(!bad)q.appearance++;if(bad==1)q.entry_number++;if(bad==2)q.object_kind++;if(bad==3)q.dependency_kind++;if(bad==4)q.flags=1;if(bad==5)q.dependency_flags=1;C(!gh_enemy2a2_is_r500_entry(&q,0x500));}
+ C(!gh_enemy2a2_is_r500_entry(&hv.enemy2a2->prefix.request,0x501));
+ gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
+ C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));
+ const gh_game_mt mark_mt=init->random;gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;
+ C(!gh_enemy_ems_remove_00290770(owner,&remove,hh,voices,&removed,&pc)&&removed&&!word(hm->root.bytes+0x15ec)&&!cm->external_owner&&!cm->external_parent&&(word(o->view.bytes+0x250)&0x80000002u)==0x80000002u&&!memcmp(&mark_mt,&init->random,sizeof(mark_mt)));
+ C(!gh_enemy2a2_drinking_mark_00285678(hv.enemy2a2,voices,&pc));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
+ /* Explicit host-shutdown cleanup, not a native FX/Trans lifecycle claim. */
+ C(!gh_effect_create_begin_native_shutdown(effects));
+ C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner);C(!cm->external_owner&&!cm->external_parent);
+ C(!gh_om_factory_release(&factory));C(!gh_scene_dynamic_release(&dynamic));free(cup);
+ free(elf);C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));
+ gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
+ C(room_hash==hash(rd,rn)&&em_hash==hash(em,en)&&shield_hash==hash(shield,sn));
+ free(aux23);free(init);free(effects);free(esp);free(emit);free(rd);free(em);free(core);free(heavy);free(scenery);free(aux);free(weapon_b7);free(shield);
+ puts("PASS real R500 EMA2 app9 pending3B1 Init/part2/nativeownership and same-call retry; realEST1:2 7row completion; hostcleanup only");
+}
 static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
+ verify_r500_ema2_drinking_entry(disc,parent);
  const uint16_t target=0x500;const int common3=0;
  const int arms=target==0x201,street=target==0x205,bosses=target==0x203,heavy3=(target==0x300||target==0x304||target==0x305)&&!common3;
  char stage3_path[24];snprintf(stage3_path,sizeof(stage3_path),"st3/r%03x.dat",target);
@@ -61,11 +170,11 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  const gh_game_mt before=init->random;
  gh_scene_placement_status status=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail);
  fprintf(stderr,"R500 prefix status%d PC%X detail%d cursor%u serial%u\n",status,pc,detail,prefix.spawn_cursor,serial);
- C(status==GH_PLACE_UNSUPPORTED&&owner&&pc==0x2905d0&&detail==6&&prefix.spawn_cursor==6&&serial==6);
+ C(status==GH_PLACE_UNSUPPORTED&&owner&&pc==0x30fa98&&detail==4&&prefix.spawn_cursor==6&&serial==7);
  gh_game_mt expected=before;unsigned draws=0;uint32_t value;while(memcmp(&expected,&init->random,sizeof(expected))&&draws<128){C(!gh_game_mt_next_0030f348(&expected,&value));draws++;}
  fprintf(stderr,"R500 six Init MT%u\n",draws);C(draws==38);
  const gh_game_mt stable=init->random;const size_t stable_used=gh_heap_used(heap);const uint8_t stable_serial=serial;
- C(gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail)==GH_PLACE_UNSUPPORTED&&pc==0x2905d0&&detail==6&&stable_serial==serial&&stable_used==gh_heap_used(heap)&&!memcmp(&stable,&init->random,sizeof(stable)));
+ C(gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail)==GH_PLACE_UNSUPPORTED&&pc==0x30fa98&&detail==4&&stable_serial==serial&&stable_used==gh_heap_used(heap)&&!memcmp(&stable,&init->random,sizeof(stable)));
  gh_enemy_ems_live live[6]={0};uint32_t handles[6]={0};
  static const unsigned runtimes[]={0x22a,0x216,0x245,0x203,0x24b,0x20a},models[]={4,1,0,4,1,2};
  static const uint32_t scales[]={0x3f99999a,0x3f88f5c3,0x3f800000,0x3f8ccccd,0x3f99999a,0x3f800000};
@@ -140,7 +249,8 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  gh_bundle_entry md,tex;unsigned selected=99;C(!gh_enemy_model_occurrence_002ddea0(0x2a2,0x2a2,&selected)&&selected==0&&
   !gh_enemy_bundle_find(heavy,hn,"MD",selected,&md)&&!gh_enemy_bundle_find(heavy,hn,"TM3",selected,&tex)&&md.size&&tex.size);
  C(word(heavy+0x168)<hn&&word(heavy+0x16c)<hn);
- gh_game_title_player *seventh=(void*)1;C(!gh_enemy_manager_get_00290868(init,10,&seventh)&&!seventh);
+ gh_game_title_player *seventh=(void*)1;C(!gh_enemy_manager_get_00290868(init,10,&seventh)&&seventh);fprintf(stderr,"R500 pending vtable%X state%X timers%X/%X handle%X\n",seventh->view.original_vtable214,word(seventh->view.bytes+0x2f4),word(seventh->view.bytes+0x600),word(seventh->view.bytes+0x604),word(seventh->view.bytes+0x15ec));C(seventh->view.original_vtable214==0x448ca0&&
+  word(seventh->view.bytes+0x2f4)==0x800&&word(seventh->view.bytes+0x600)==0x41f00000&&word(seventh->view.bytes+0x604)==0x41f00000&&!word(seventh->view.bytes+0x15ec));
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));const gh_game_mt retirement_mt=init->random;
  for(unsigned row=0;row<6;row++){
@@ -157,5 +267,5 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(room_hash==hash(rd,rn)&&em_hash==hash(em,en)&&shield_hash==hash(shield,sn));
  free(aux23);free(init);free(effects);free(esp);free(emit);free(rd);free(em);free(core);free(heavy);free(scenery);free(aux);free(weapon_b7);free(shield);
- puts("PASS R500 unchanged7-row EMS: six EM0E nativeEntry/MD0+1+2+4/TXE3+10/22A+24B/38MT/app90/36refusals/native mode3; original EMA2 app9 entry boundary retained");
+ puts("PASS R500 unchanged7-row EMS: six EM0E nativeEntry/MD0+1+2+4/TXE3+10/22A+24B/38MT/app90/36refusals/native mode3; EMA2 app9 true30FA98 missingfactory frontier/0baseMT/model+zero-rate168/16C retained");
 }

@@ -13,6 +13,7 @@ int gh_enemy2a2_is_r200_entry(const gh_enemy_request *request);
 int gh_enemy2a2_is_r102_entry(const gh_enemy_request *request);
 int gh_enemy2a2_is_r204_entry(const gh_enemy_request *request,uint16_t room);
 int gh_enemy2a2_is_stage3_entry(const gh_enemy_request *request,uint16_t room);
+int gh_enemy2a2_is_r500_entry(const gh_enemy_request *,uint16_t room);
 /* 284A28 is the shared constructor for factory kinds 2A2, 2A3 and 2A4. */
 gh_title_player_status gh_enemy2a2_construct_00284a28(void *, size_t, gh_title_player_view *);
 /* Borrow the already initialized native owner of original heap 754220. */

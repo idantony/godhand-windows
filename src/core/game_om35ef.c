@@ -3,6 +3,7 @@
 #include "game_om35ef.h"
 #include "game_om_base.h"
 #include "game_om_frame.h"
+#include "game_actor_model_nodes.h"
 #include <string.h>
 #include <fenv.h>
 static uint32_t w(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
@@ -99,6 +100,66 @@ gh_scene_placement_status gh_om35ef_abort(gh_om35ef_state*s){
 
 /* OL0A170F00/170F60 and OL0D171B10/171B70, supplied SLUS_215.03.
  * Their original wrappers call the same Door2 constructor/box/control bodies. */
+gh_scene_placement_status gh_om3b0_construct_001b24e8(void *data,size_t bytes,gh_title_player_view *out)
+{
+ if(!data||!out)return GH_PLACE_ARGUMENT;if(bytes<0x640)return GH_PLACE_BOUNDS;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,bytes,out);if(e)return e;
+ put(data,0x214,0x428588);memset((uint8_t*)data+0x610,0,12);put(data,0x61c,0x3f800000);
+ out->original_vtable214=0x428588;return GH_PLACE_OK;
+}
+
+gh_scene_placement_status gh_om3b0_initialize_001b2548(gh_om3b0_state *s,gh_om_object *o,const gh_om_initializer_bindings *b,int *out)
+{
+ if(!s||!o||!b||!out||o->runtime_created||o->source.type!=0x3b0||o->view.size!=0x640||!b->init)return GH_PLACE_ARGUMENT;
+ gh_om_init_state *c=&s->common;*out=0;c->frontier=0;int inherited=0;
+ gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(c,o,b,&inherited);
+ if(e||!inherited)return e?e:GH_PLACE_UNSUPPORTED;uint8_t *p=o->view.bytes;uint32_t pc=0;
+ if(!s->stage){int present=0;
+  if(gh_hitarea_object_create_001fe218(b->init,&o->view,1,&c->hitarea,&present,&pc)){
+   c->frontier=pc?pc:0x1fe218;return GH_PLACE_UNSUPPORTED;}
+  c->hitarea_created=(uint8_t)present;put(p,0x600,0);s->stage=1;
+ }
+ if(s->stage==1){
+  if(c->hitarea_created){const gh_actor_part *root;int index;const uint32_t offset[3]={0};
+   if(gh_actor_model_part_at(&c->model,0,&root)){c->frontier=0x14bfe0;return GH_PLACE_BOUNDS;}
+   if(!b->shapes||gh_hitarea_add_sphere_001fdaf0(&c->hitarea,b->shapes,root->bytes+0x80,offset,0x40100000,&index,&pc)){
+    c->frontier=pc?pc:0x1fdaf0;return GH_PLACE_UNSUPPORTED;}
+   put(c->hitarea.bytes,0,w(c->hitarea.bytes)|1u);
+  }
+  s->stage=2;
+ }
+ if(s->stage==2){
+  const uint16_t hp=1000;memcpy(p+0x548,&hp,2);memcpy(p+0x54a,&hp,2);
+  put(p,0x5b8,w(p+0x5b8)|8u);put(p,0x624,0);p[0x62c]=0;p[0x2f5]=0;
+  put(p,0x620,0x3fe66666);put(p,0x628,0x3d1374bc);
+  /* Original14A398(0,true), then14A398(40,false). */
+  for(unsigned i=0;i<c->model.script.mesh_count;i++){const gh_actor_node_packets *node;
+   if(gh_actor_model_packet_at(&c->model,i,&node)){c->frontier=0x14b6f8;return GH_PLACE_BOUNDS;}
+   if(node->node[0x40c]==0)put(node->node,0x380,w(node->node+0x380)&~1u);
+   else if(node->node[0x40c]==0x40)put(node->node,0x380,w(node->node+0x380)|1u);
+  }
+  p[0x62d]=0;s->stage=3;
+ }
+ c->frontier=0;*out=1;return GH_PLACE_OK;
+}
+const gh_om_object *gh_om3b0_registered_owner(const gh_actor_model *m,const gh_om_factory **out)
+{
+ if(out)*out=NULL;const gh_om_factory *f=NULL;const gh_om_object *o=gh_om_registered_model_owner(m,&f);
+ if(!o||!f||o->runtime_created||o->source.type!=0x3b0||o->stage!=7||o->view.size!=0x640||
+    o->view.original_vtable214!=0x428588||w(o->view.bytes+0x214)!=0x428588||
+    w(o->view.bytes+0x2fc)>>16!=0x3b0||!o->source.bytes||o->source.size!=64||
+    !o->resource_manager||o->resource.kind!=0x3b0||gh_game_objects_validate_source(o->resource_manager,
+     &o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;
+ const gh_om3b0_state *s=(const gh_om3b0_state*)o->initialization;
+ if(s->stage!=3||s->common.stage!=3||&s->common.model!=m||!m->ready||!m->parts_ready||m->native_identity!=m)return NULL;
+ if(out)*out=f;return o;
+}
+gh_scene_placement_status gh_om3b0_abort(gh_om3b0_state *s)
+{
+ if(!s)return GH_PLACE_ARGUMENT;gh_scene_placement_status e=gh_om_initialize_abort(&s->common);
+ if(!e)memset(s,0,sizeof(*s));return e;
+}
+
 static uint32_t door2_vtable(unsigned kind){return kind==0x40a?0x420920:kind==0x40d?0x420d68:0;}
 gh_scene_placement_status gh_om_door2_construct(uint16_t kind,void*data,size_t n,gh_title_player_view*out){
  const uint32_t vt=door2_vtable(kind);if(!vt)return GH_PLACE_ARGUMENT;

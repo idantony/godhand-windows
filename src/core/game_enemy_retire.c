@@ -133,7 +133,11 @@ static gh_actor_motion_status mark_2a2(gh_enemy_death_mark *state,
         pose->sphere=NULL;
         state->stage=2;
     }
-    if(word(entry->actor->view.bytes+0x15ec))return stop(frontier,0x1b79b0);
+    if(word(entry->actor->view.bytes+0x15ec)){
+        if(!gh_enemy2a2_is_r500_entry(&entry->enemy2a2->prefix.request,entry->enemy2a2->prefix.bindings.work->room)||
+           gh_enemy2a2_drinking_mark_00285678(entry->enemy2a2,state->voices,frontier))
+            return stop(frontier,*frontier?*frontier:0x1b79b0);
+    }
     return GH_ACTOR_MOTION_OK;
 }
 

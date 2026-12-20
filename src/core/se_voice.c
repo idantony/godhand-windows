@@ -5392,13 +5392,14 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if(candidate->registered_r404_press&&(!press_cue||!r404_press_bank(s->registry)))return PCM_UNSUPPORTED();
  const int press_loop=press_cue&&program==0xb5;
  if(emad_loop||gate_loop||ts_loop||fuse_loop||fire_loop||press_loop){
+  const int r506=ts_loop&&bank==2&&program==0x73;
   const int lava=ts_loop&&bank==2&&(program==0x18||program==0x19);
   const unsigned rate=fire_loop?18000u:fuse_loop?20000u:lava&&program==0x18?18000u:16000u;
-  const size_t extent=press_loop?4640u:fire_loop?15312u:lava?(program==0x18?14080u:17872u):ts_loop?13440u:emad_loop?12736u:fuse_loop?8544u:13040u;
+  const size_t extent=r506?0x23a0u:press_loop?4640u:fire_loop?15312u:lava?(program==0x18?14080u:17872u):ts_loop?13440u:emad_loop?12736u:fuse_loop?8544u:13040u;
   /* Both Stage 2 loops use identical ADPCM blocks, shifted by the
    * R204 internal sample table. The loop endpoints remain unchanged. */
   const uint32_t shift=lava&&r204_internal_bank(s->registry)?0x970u:0;
-  const uint32_t offset=press_loop?0x11b70u:fire_loop?0u:lava?(program==0x18?0x8cf0u:0xc3f0u)+shift:
+  const uint32_t offset=r506?0u:press_loop?0x11b70u:fire_loop?0u:lava?(program==0x18?0x8cf0u:0xc3f0u)+shift:
     ts_loop?0xdf40u:emad_loop?0:fuse_loop?0x2f0c0u:0x2b80u;
   if(w(descriptor.data)!=offset||w(descriptor.data+4)!=rate||
      adsr1!=0x80ff||adsr2!=(emad_loop?0x5fcb:0x5fc0)||w(descriptor.data+12)!=1||
@@ -5416,7 +5417,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   }
   /* The stable PCM repeat is appended after the full first pass.
    * Authored ADPCM block 197 marks its source, not its host PCM position. */
-  const size_t repeat_block=lava?(program==0x18?223u:58u):197u;
+  const size_t repeat_block=r506?122u:lava?(program==0x18?223u:58u):197u;
   const size_t blocks=extent/16;
   if(ts_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=blocks*28u||
                candidate->pcm.loop_frames!=(blocks-repeat_block)*28u)){
@@ -6352,9 +6353,18 @@ static int ts_voice_program(const uint8_t *p)
   w(p+32)==4&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44);
 }
 
-static int stage2_ts_voice_program(const gh_audio_registry *registry,int16_t program,const uint8_t *p)
+static int room_ts_voice_program(const gh_audio_registry *registry,int16_t program,const uint8_t *p)
 {
  const char *archive=NULL;
+ if(program==0x73){
+  /* R506 SES slot 3 occupies the first 570 blocks, immediately before
+   * slot 0. Its loop-start and end flags are on blocks 122 and 569. */
+  return !gh_audio_external_path(registry,2,&archive)&&!strcmp(archive,"se/r506.afs")&&
+   w(p)==0x00730002u&&w(p+4)==0x06160003u&&w(p+8)==0x278u&&
+   w(p+12)==0x00200000u&&w(p+16)==0x00500050u&&w(p+20)==0x005a0040u&&
+   !w(p+24)&&w(p+28)==0x00040000u&&w(p+32)==0x00060004u&&
+   w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44);
+ }
  if(program!=0x18&&program!=0x19)return 0;
  const int r204=r204_internal_bank(registry);
  if(!r204&&(gh_audio_external_path(registry,2,&archive)||strcmp(archive,"se/r200.afs")))return 0;
@@ -6404,7 +6414,7 @@ static gh_voice_status request_positioned_002cb968(gh_se_voice_engine *s,int16_t
     w(descriptor.data+4)!=(bank?16000u:18000u)||w(descriptor.data+8)!=0x5fc080ffu||
     w(descriptor.data+12))return unsupported(s,0x35fc);
  }else if(bank!=2||(!(program==0x22&&ts_voice_program(candidate.descriptor))&&
-    !stage2_ts_voice_program(s->registry,program,candidate.descriptor)))return unsupported(s,0x2cdff0);
+    !room_ts_voice_program(s->registry,program,candidate.descriptor)))return unsupported(s,0x2cdff0);
  for(unsigned axis=0;axis<4;++axis)if(!isfinite(position[axis]))return unsupported(s,0x2cde28);
  memcpy(candidate.info.source_position,position,16);
  candidate.info.source_position[1]+=1.3f;

@@ -375,6 +375,10 @@ static gh_actor_motion_status enter_2a2(ems_entry *slot,const gh_enemy_ems_bindi
         .rate=actor->canonical_rate,.actors=actor->actors,.atan_coeff=actor->atan_coeff,
         .init=entry_bindings->init,.shapes=actor->shapes,.solids=actor->solids,.solid_heap=actor->default_heap
     };
+    if(gh_enemy2a2_is_r500_entry(request,entry_bindings->work->room)){
+        status=gh_enemy2a2_bind_drinking_services(&heavy->init,b->projectile_factory,&b->effects_2ad,entry);
+        if(status){*frontier=0x30fa98;return model_error(status);}
+    }
     int result;
     status=gh_enemy2a2_initialize_00284af8(&heavy->init,&entry->object.view,request,0,
         &entry->resource,&init,&pose,b->names_2a2,actor->numeric_policy,&result);
@@ -560,7 +564,8 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
                  (bindings->actor.entry.work->room==0x102 && gh_enemy2a2_is_r102_entry(&request)) ||
                  (bindings->actor.entry.work->room==0x200 && gh_enemy2a2_is_r200_entry(&request)) ||
                  (gh_enemy2a2_is_r204_entry(&request,bindings->actor.entry.work->room)||
-                  gh_enemy2a2_is_stage3_entry(&request,bindings->actor.entry.work->room)))) {
+                  gh_enemy2a2_is_stage3_entry(&request,bindings->actor.entry.work->room)||
+                  gh_enemy2a2_is_r500_entry(&request,bindings->actor.entry.work->room)))) {
                 if(!entry->enemy2a2)entry->enemy2a2=calloc(1,sizeof(*entry->enemy2a2));
                 if(!entry->enemy2a2)return GH_PLACE_MEMORY;
                 status=enter_2a2(entry,bindings,&request,frontier);
@@ -746,7 +751,7 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
         if(!entry->enemy202)return GH_PLACE_MEMORY;
     }else if((heavy||(room==0x101&&gh_enemy2a2_is_r101_entry(request))||
               (room==0x200&&gh_enemy2a2_is_r200_entry(request))||
-              (gh_enemy2a2_is_r204_entry(request,room)||gh_enemy2a2_is_stage3_entry(request,room)))&&owner->bindings->names_2a2){
+              (gh_enemy2a2_is_r204_entry(request,room)||gh_enemy2a2_is_stage3_entry(request,room)||gh_enemy2a2_is_r500_entry(request,room)))&&owner->bindings->names_2a2){
         if(!entry->enemy2a2)entry->enemy2a2=calloc(1,sizeof(*entry->enemy2a2));
         if(!entry->enemy2a2)return GH_PLACE_MEMORY;
         status=enter_2a2(entry,owner->bindings,request,frontier);

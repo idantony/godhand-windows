@@ -35,6 +35,12 @@ int gh_enemy2a2_is_r204_entry(const gh_enemy_request *request,uint16_t room)
         request->entry_number==0x0d&&request->appearance==7&&!request->flags&&!request->dependency_flags;
 }
 
+int gh_enemy2a2_is_r500_entry(const gh_enemy_request *r,uint16_t room)
+{
+ return r&&room==0x500&&r->object_kind==0x2a2&&r->dependency_kind==0x2a2&&
+  r->entry_number==10&&r->appearance==9&&!r->flags&&!r->dependency_flags;
+}
+
 /* Authored stage3 deposits share the original448A90 appearance selector. */
 int gh_enemy2a2_is_stage3_entry(const gh_enemy_request *request,uint16_t room)
 {

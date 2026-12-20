@@ -3017,7 +3017,13 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    w(r)==0x1e300010u&&w(r+4)==0x00800000u&&r[0xbe]==0xff&&!r[0x133]&&
    w(r+0x24c)==0&&w(r+0x250)==0&&w(r+0x254)==0&&!r[0x27c];
  const int burst=transform_burst_source(c,b);
- const int curved=ambient_class2||event_class2(c,b,r)||
+ /* R506, SSD group 1. Its child is a radius-1.6 emitter, not the
+  * zero-radius links of the Stage 4 records above. */
+ const int r506_ring=b->work->room==0x506&&c->configuration_305e88&&c->request.index==1&&
+    c->count==2&&c->row==1&&w(r)==0x1efe8010u&&w(r+4)==0x00800000u&&
+    w(r+0xbc)==0xff030cu&&!w(r+0xc0)&&w(r+0x128)==0xff000102u&&w(r+0x130)==1&&
+    !w(r+0x134)&&w(r+0x248)==0x3fcccccdu&&!w(r+0x24c)&&!w(r+0x250)&&!w(r+0x254)&&!r[0x27c];
+ const int curved=ambient_class2||r506_ring||event_class2(c,b,r)||
      (burst&&c->request.index==0x3d&&!c->row&&r==c->est.bytes+16&&transform_burst_class2(r));
  if(r[0x128]&&!curved)
   return fail(c,r[0x128]==1?0x304d70:r[0x128]==2?0x304db0:r[0x128]==3?0x304df0:0x304d48,GH_EFFECT_UNSUPPORTED);

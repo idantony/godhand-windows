@@ -45,9 +45,13 @@ gh_checkpoint_status gh_game_checkpoint_002c05b0(gh_game_checkpoint*s,const gh_c
 gh_checkpoint_status gh_game_checkpoint_pose_002c05b0(gh_game_checkpoint*s,const gh_checkpoint_bindings*b,
  const uint32_t position[3],const uint32_t rotation[3])
 {return capture(s,b,NULL,0,position,rotation);}
+gh_checkpoint_status gh_game_checkpoint_full_pose_002c05b0(gh_game_checkpoint *s,
+ const gh_checkpoint_bindings *b,const uint8_t door_backup[24],uint32_t output_mode,
+ const uint32_t position[3],const uint32_t rotation[3])
+{return door_backup?capture(s,b,door_backup,output_mode,position,rotation):GH_CHECKPOINT_ARGUMENT;}
 gh_checkpoint_status gh_game_checkpoint_full_002c05b0(gh_game_checkpoint*s,const gh_checkpoint_bindings*b,
  const uint8_t door_backup[24],uint32_t output_mode)
-{return door_backup?capture(s,b,door_backup,output_mode,NULL,NULL):GH_CHECKPOINT_ARGUMENT;}
+{return gh_game_checkpoint_full_pose_002c05b0(s,b,door_backup,output_mode,NULL,NULL);}
 gh_checkpoint_status gh_game_checkpoint_002bf8f8(gh_game_checkpoint*s,const gh_checkpoint_bindings*b){
  if(!s||!b||!b->work)return GH_CHECKPOINT_ARGUMENT;s->frontier=0;s->last_skipped=0;
  if((b->work->flags598&0x800u)||(b->work->flags&0x08000000u)){s->last_skipped=1;return GH_CHECKPOINT_SKIPPED;}

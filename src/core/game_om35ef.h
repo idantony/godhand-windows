@@ -22,6 +22,13 @@ gh_scene_placement_status gh_om35e_set_stop_001b0b08(gh_om_object *);
 /* Derived destructor portion only; retains model/resource/registry until base. */
 gh_scene_placement_status gh_om35ef_release_derived(gh_om35ef_state *);
 gh_scene_placement_status gh_om35ef_abort(gh_om35ef_state *);
+/* Actual3162A0/1B24E8 cOmb0. Its receiving sphere belongs to common.
+ * Motion states remain explicit original frontiers until recovered. */
+typedef struct {gh_om_init_state common;uint8_t stage;} gh_om3b0_state;
+gh_scene_placement_status gh_om3b0_construct_001b24e8(void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_om3b0_initialize_001b2548(gh_om3b0_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
+const gh_om_object *gh_om3b0_registered_owner(const gh_actor_model *,const gh_om_factory **);
+gh_scene_placement_status gh_om3b0_abort(gh_om3b0_state *);
 /* Original cOmDoor2: OL0A/OL0D inherit the same layout and collision owner. */
 typedef gh_om35ef_state gh_om_door2_state;
 gh_scene_placement_status gh_om_door2_construct(uint16_t,void *,size_t,gh_title_player_view *);

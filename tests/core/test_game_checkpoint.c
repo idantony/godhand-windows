@@ -28,6 +28,19 @@ int main(void){gh_game_checkpoint s={0};gh_boot_work w={.room=0x20};gh_checkpoin
   CHECK(!memcmp(player.view.alias_f0,live.position,12)&&!memcmp(player.view.bytes+0x100,live.rotation,12));
   CHECK(!memcmp(dst+0xb0d0,&s.tail,0x20)&&s.tail.heat==live.heat&&s.tail.heat_max==live.heat_max);
  }
+ /* R509 REL63C: full save metadata, but use the checkpoint pose on retry. */
+ {
+  const uint32_t pose[]={0x40070a3d,0x409c28f6,0x42833333},angle[]={0,0,0};
+  const uint8_t door[24]={1,2,3,4,5};
+  uint8_t before[GH_CORE_SAVE_BYTES];memcpy(before,save,sizeof(before));
+  CHECK(gh_game_checkpoint_full_pose_002c05b0(&s,&b,NULL,1,pose,angle)==GH_CHECKPOINT_ARGUMENT);
+  CHECK(!memcmp(before,save,sizeof(before)));
+  CHECK(!gh_game_checkpoint_full_pose_002c05b0(&s,&b,door,1,pose,angle));
+  CHECK(!memcmp(dst+0x15c,door,16)&&u32(dst+0x170)==1&&!memcmp(save,dst,sizeof(before)));
+  CHECK(!memcmp(dst+0xb0d0,pose,12)&&!memcmp(dst+0xb0dc,angle,12));
+  CHECK(!memcmp(player.view.alias_f0,live.position,12)&&!memcmp(player.view.bytes+0x100,live.rotation,12));
+  memcpy(save,before,sizeof(before));
+ }
  CHECK(gh_game_title_player_release(&player)==GH_PLAYER_OK);profile=(gh_title_memory_profile){GH_TITLE_MEMORY_ZERO_REFERENCE,0,0};CHECK(gh_game_title_player_create_reference_0031c4e0(&player,h,&w,&profile)==GH_PLAYER_OK);w.flags598=0x08000000u;
  CHECK(gh_game_checkpoint_002bf8f8(&s,&b)==GH_CHECKPOINT_OK&&save[0x154]==13&&u32(save+0x80)==360&&u32(save+0x84)==1);
  put(save+0x20,123);put(save+0x14,0x10000020);
