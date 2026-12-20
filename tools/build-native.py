@@ -1330,12 +1330,12 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         candidate = driver is not None and precompile and source == precompile.report.get("source")
         run(label, command, split_key=key if candidate else None)
         if key:
-            # A focused fail-fast test exits before finish_build. Only retain
+            # A failed focused fixture can exit before finish_build. Only retain
             # identities for ordinary module misses, never test TUs or shims.
             candidate = None
             # Module warning flags are part of the compilation key. Only
             # compile_module can opt in, so shims and fixture TUs stay out.
-            if args.focus and not args.keep_going and native_module:
+            if args.focus and native_module:
                 try:
                     candidate = (key, target, hashlib.sha256(target.read_bytes()).digest())
                 except OSError:
@@ -1539,6 +1539,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     run("check-windows-public-headers", [compiler,"c++","-target","x86_64-windows-gnu",
         "-std=c++17","-Wall","-Wextra","-Werror","-c","tests/test_cpp_abi.cpp",
         "-o",output/"windows-public-headers.o"])
+    fixture_failure = None
+
     def compile_module(module):
         name, source = module
         target = output / (name + ".o")
@@ -1581,7 +1583,22 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                                 "-Dgh_audio_output_play_stereo=__wrap_gh_audio_output_play_stereo",
                                 "-Dgh_audio_output_play_q12=__wrap_gh_audio_output_play_q12"])
         if focused:
-            list(workers.map(compile_extra_test, focused))
+            try:
+                list(workers.map(compile_extra_test, focused))
+            except SystemExit as error:
+                # A failed test translation unit must not discard already
+                # compiled game modules. Join its siblings before validation.
+                fixture_failure = error
+    if fixture_failure is not None:
+        if module_candidates and manifest.get("failure_source_changed") is False:
+            try:
+                stable = source_hashes(PROJECT, initial_sources) == initial_sources
+            except OSError:
+                stable = False
+            if stable:
+                publish_failed_test_modules()
+                save_report(terminal=True)
+        raise fixture_failure
     if focused:
         deferred = []
         for case, command in focused_commands:

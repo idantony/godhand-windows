@@ -77,7 +77,7 @@ class NativeFailureEvidence(unittest.TestCase):
         return project, source
 
     def run_case(self, project, *, corrupt=False, change_source=False, success=False,
-                 cache=False, suffix='', corrupt_module=False, precompile=False):
+                 cache=False, suffix='', corrupt_module=False, precompile=False, keep_going=False):
         archive = self.root / (project.name + suffix + '.json')
         original_inputs = build.project_inputs
         def inputs(root, modules, names):
@@ -98,6 +98,8 @@ class NativeFailureEvidence(unittest.TestCase):
                 '--object-cache', str(self.root / 'objects'),
                 '--reuse-test-executables' if cache else '--no-test-executable-reuse',
                 '--archive-report', str(archive)]
+        if keep_going:
+            args.append('--keep-going')
         if not cache:
             args.append('--no-object-cache')
         if precompile:
@@ -282,13 +284,28 @@ class NativeFailureEvidence(unittest.TestCase):
                     self.assertEqual(obj['precompiled_object'], info['key'])
                     self.assertEqual(hashlib.sha256(Path(obj['command'][-1]).read_bytes()).hexdigest(), info['sha256'])
 
+    def test_focused_fixture_compile_retry_reuses_only_completed_modules(self):
+        project, source = self.case('bad-fixture')
+        source.write_text('COMPILE_ERROR\n')
+        failed = self.run_case(project, cache=True, keep_going=True)
+        self.assertEqual(failed['status'], 'failed')
+        self.assertFalse(failed['failure_source_changed'])
+        self.assertEqual(failed['failed_test_module_cache']['store_attempts'], 1)
+        self.assertFalse(any(s['name'].startswith('test-') for s in failed['steps']))
+        source.write_text('int main(void){return 0;}\n')
+        fixed = self.run_case(project, cache=True, keep_going=True, suffix='-retry', success=True)
+        steps = {s['name']: s for s in fixed['steps']}
+        self.assertIn('object_cache', steps['compile-tiny'])
+        self.assertTrue(steps['compile-task-threads-tests']['process_executed'])
+        self.assertTrue(steps['test-task-threads']['process_executed'])
+
     def test_no_module_publication_for_unverified_or_incomplete_failure(self):
         for name, options in [('source', {'change_source': True}), ('object', {'corrupt_module': True}),
                               ('exe', {'corrupt': True}), ('compiler', {})]:
             with self.subTest(name=name):
                 project, source = self.case(name)
                 if name == 'compiler':
-                    source.write_text('COMPILE_ERROR\n')
+                    (project / 'src/core/tiny.c').write_text('COMPILE_ERROR\n')
                 report = self.run_case(project, cache=True, **options)
                 self.assertEqual(report['status'], 'failed')
                 self.assertNotIn('failed_test_module_cache', report)
