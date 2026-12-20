@@ -5001,6 +5001,24 @@ static int registered_card_exhaustion(const gh_enemy_actor *enemy,const uint8_t 
 
 /* 1142E0 can hit an MD2 target still in 24DD3C. While processing
  * 20A5DC, +17AC has already been refreshed but +17B4 is still the kick. */
+/* 1142E0 can catch a braced 235670 before its first 800 sample.
+ * 20B3A8 tests HP after the debit. At zero, 431620[2A-1] dispatches
+ * to 20BC2C without the live brace return or a counter draw. */
+static int arena_md2_exhausted_grab(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4);
+ const unsigned action=word(p+0x2f4);
+ /* The timer sweep drops the attack and brace bits before Move. */
+ const int released=action==0x301&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u;
+ if((!released&&(word(p+0x16d0)!=0x04a00002u||word(p+0x16d4)!=0x08000400u))||
+    p[0x17c3]||p[0x436]||m->motion.frames!=108||!(m->sequence_time>=0&&m->sequence_time<11)||
+    !arena_motion_sample(m,p,0xc5c,10,4,0)||saved>half(p+0x548))return 0;
+ if(!hp)return power==5&&saved&&saved<=5&&(action==0x14b00||action==0x301);
+ return hp<=5&&power==12&&action==0x14b00&&
+    (saved==hp+24||(saved==hp&&half(p+0x17ca)==10));
+}
+
 static int registered_md2_exhaustion(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_title_player_view *player)
 {
@@ -5011,8 +5029,9 @@ static int registered_md2_exhaustion(const gh_enemy_actor *enemy,const uint8_t *
  if(word(p+0x564)!=0x20a||!centered_heat_give(player)||
     (arena?!registered_r103_md2_take_owner(enemy,&enemy->hitareas.units[0],player):
      (!side&&enemy->entry.b.work->room!=0x105)||!registered_md2_player_ledger(enemy,&enemy->hitareas.units[0],player))||
-    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
-    (!side&&(word(p+0x16d0)&~0x200u)!=0x04200002u))return 0;
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ if(arena&&arena_md2_exhausted_grab(enemy,p))return 1;
+ if(!side&&(word(p+0x16d0)&~0x200u)!=0x04200002u)return 0;
  /* 1142E0 can reach the other MD2 during 21A538 while the first
   * opponent is falling. The old 8E4 and attack bit survive Take. */
  const int melee=side?
@@ -9614,7 +9633,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(arena_landed_expiry&&(!rank||rank>3||!(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
        (call->phase<3?(!word(p+0x17ac)||word(p+0x17b4)!=12):(word(p+0x17ac)||word(p+0x17b4)!=5))))
         return stop(frontier,0x20a178);
-    if((md2_activation||arena_expiry)&&!arena_landed_expiry&&call->phase<5&&(!rank||rank>3||
+    const int grab_expiry=arena_expiry&&arena_md2_exhausted_grab(enemy,p);
+    const int lethal_expiry=grab_expiry||(arena_expiry&&rank==3&&word(p+0x2f4)==0x10101u&&
+        half(p+0x54a)<=5&&registered_md2_exhaustion(enemy,p,player));
+    if(lethal_expiry&&(rank!=3||!(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
+       !(number(p+0x17cc)<=0)||word(p+0x16e8)>(call->phase<3?195u:200u)||
+       (call->phase<3?(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+24u):
+        (half(p+0x54a)||word(p+0x17b4)!=5))))return stop(frontier,0x20a178);
+    if((md2_activation||arena_expiry)&&!arena_landed_expiry&&!lethal_expiry&&call->phase<5&&(!rank||rank>3||
        word(p+0x2f4)!=(md2_activation||arena_melee_expiry?0x11500u:0x10101u)||
        !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
        (call->phase<3?(half(p+0x54a)<=5||(rank==3&&word(p+0x16e8)>195)):
@@ -10482,7 +10508,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const float block = number(p + 0x1740), armor = number(p + 0x1734);
         const uint16_t hp = half(p + 0x54a);
         uint16_t flags = half(p + 0x3ac);
-        if(hp<=5&&!arena_landed_expiry&&!side_expiry&&registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))&&
+        if(hp<=5&&!arena_landed_expiry&&!side_expiry&&!lethal_expiry&&registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))&&
            !(hp&&rank==2&&registered_md2_exhaustion(enemy,p,player)&&word(p+0x17b4)==12&&
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))
             return stop(frontier,0x20a394);
@@ -10737,7 +10763,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             }
             /* Depleted HP branches at 20BB40 before 20CAC8. Dispatch
              * 431620[(2A-1)] -> 20BC2C -> 20CA90, with no counter roll. */
-            if(!half(p+0x54a)&&(street_heat||side_expiry||(rank==2&&word(p+0x2f4)==0x10101u&&
+            if(!half(p+0x54a)&&(street_heat||side_expiry||lethal_expiry||(rank==2&&word(p+0x2f4)==0x10101u&&
                registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))&&
                registered_md2_exhaustion(enemy,p,player)))){
                 put(p+0x2f4,0x301);call->reacted=1;call->phase=5;

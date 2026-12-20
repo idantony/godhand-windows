@@ -551,7 +551,9 @@ int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
   if(!registered_arena_md2_resource(b,0xa28))return 0;
   const uint8_t *p=b->model->root.bytes;
   return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&p[0x17c3]<=1&&
-      rd(p+0x17b4)==20&&half(p+0x54a)>0&&half(p+0x54a)<0x8000&&
+      ((rd(p+0x17b4)==20&&half(p+0x54a)>0&&half(p+0x54a)<0x8000)||
+       (rd(p+0x17b4)==5&&!half(p+0x54a)&&rd(p+0x17ac)>0&&rd(p+0x17ac)<=5&&
+        !rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704)))&&
       !rd(p+0x6ec)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738);
  }
  if(!registered_unarmed_resource(b,0x20a,2,0xa28))return 0;
