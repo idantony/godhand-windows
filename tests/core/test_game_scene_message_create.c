@@ -388,7 +388,7 @@ int main(int argc, char **argv) {
     }
     static const struct { const char *path; uint16_t room; unsigned maximum; } gates[]={
         {"st2/r200.dat",0x200,52},{"st2/r204.dat",0x204,40},{"st2/r205.dat",0x205,52},
-        {"st3/r300.dat",0x300,12}
+        {"st3/r300.dat",0x300,12},{"st3/r303.dat",0x303,12},{"st3/r304.dat",0x304,12}
     };
     for(unsigned site=0;site<sizeof(gates)/sizeof(gates[0]);site++){
         size_t road_size;
@@ -423,7 +423,7 @@ int main(int argc, char **argv) {
         }
         free(road_data);
     }
-    puts("PASS R200, R204, R205 and R300 locked and unlocked gates, room text and confirmation");
+    puts("PASS R200, R204, R205, R300, R303 and R304 locked and unlocked gates, room text and confirmation");
     free(arena_data);
     free(lang_data);
     free(room_data);

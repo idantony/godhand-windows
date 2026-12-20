@@ -345,15 +345,16 @@ gh_scene_ui_status gh_scene_message_render_002af028(gh_game_scene_ui *ui,
        source->primary.bytes && source->primary.size>=2 && half(source->primary.bytes)==0xe705)
         return message_page(block,source,font,display,palette,emit,context,MESSAGE_TIMED_CAPTION,frontier);
     const uint16_t id=half(p+0x64-0xc);
-    /* R300 has a one-line notice. R204 wraps after a longer first line. */
+    /* The three street doors share the same one-line MSD pair. */
+    const int street=work->room==0x300||work->room==0x303||work->room==0x304;
     const size_t line_break=work->room==0x204?44u:38u;
-    const size_t notice_end=work->room==0x300?24u:work->room==0x204?82u:id==0x1002?110u:106u;
+    const size_t notice_end=street?24u:work->room==0x204?82u:id==0x1002?110u:106u;
     if(work->language&&block->next==-1&&!p[0xa4-0xc]&&
        ((work->room==0x103&&(id==0x1000||id==0x1001))||
         (work->room==0x101&&(id==0x3002||id==0x3003))||
-        ((work->room==0x200||((work->room==0x204||work->room==0x205||work->room==0x300)&&id<=0x1001))&&source->primary.bytes&&
+        ((work->room==0x200||((work->room==0x204||work->room==0x205||street)&&id<=0x1001))&&source->primary.bytes&&
          (((id==0x1000||id==0x1002)&&source->primary.size>=notice_end+4&&
-           (work->room==0x300||half(source->primary.bytes+line_break)==0xa001)&&
+           (street||half(source->primary.bytes+line_break)==0xa001)&&
            half(source->primary.bytes+notice_end)==0xa301&&
            half(source->primary.bytes+notice_end+2)==0x8001)||
           ((id==0x1001||id==0x1003)&&source->primary.size>=54&&

@@ -141,6 +141,7 @@ static void check_r304_room(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,un
  gh_game_title_player *same=NULL;C(ordinary&&!gh_enemy_manager_get_00290868(init,(uint8_t)u32(ordinary->view.bytes+0x640),&same)&&same==ordinary);const uint8_t old614=ordinary->view.bytes[0x614];ordinary->view.bytes[0x614]=1;
  C(!room_live_enemy_count(s,&expected)&&expected==7);ordinary->view.bytes[0x614]=old614;
  const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};C(!gh_scenario_quit_002c32c0(scene,s->scenario_threads,&pc)&&!r206_running(s));
+ check_r304_exit(s,disc,&room_bundle,save,&player,elf,elf_bytes);
  /* Every encounter starts with a fresh EMS, OMS, scenario and room save. */
  {
   for(unsigned i=0;i<3;i++){gh_at_native_unit area;C(!gh_scene_at_find_id_002c3118(&s->scene_at,(unsigned[]){8,9,5}[i],&area));w32(area.bytes+0x50,i>=branch?0x80000000u:0);}

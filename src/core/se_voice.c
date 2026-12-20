@@ -6007,7 +6007,9 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
  const int r204_unlock=bank==2&&program==0x14&&!archive&&r204_internal_bank(s->registry);
  const int r205_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r205.afs");
  const int r300_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r300.afs");
- const int stage2_unlock=r204_unlock||r205_unlock||r300_unlock||
+ const int r303_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r303.afs");
+ const int r304_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r304.afs");
+ const int stage2_unlock=r204_unlock||r205_unlock||r300_unlock||r303_unlock||r304_unlock||
    (bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r200.afs"));
  if((!title&&!sequence&&!empty_load&&!results_count&&!gate_loop&&!gate_close&&!r101_side_door&&!stage2_unlock&&(bank || (program!=0x2d && program!=0x15e && program!=0x15f && program!=0x160 && program!=0x161))) || arg3!=-1 || arg4!=-1 || flags || delay)return unsupported(s,0x2cb8a0);
  if(s->mix.system_flags&0x08000040)return unsupported(s,0x2ce588);
@@ -6031,11 +6033,11 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
  }else if(stage2_unlock){
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
   /* The same program chooses a different sample in each room bank. */
-  const unsigned slot=r300_unlock?5:r205_unlock?1:2;
-  const uint32_t offset=r300_unlock?0xa310u:r205_unlock?0xe830u:r204_unlock?0x11330u:0x109c0u;
+  const unsigned slot=r303_unlock?1:r304_unlock?4:r300_unlock?5:r205_unlock?1:2;
+  const uint32_t offset=r303_unlock?0x17c0u:r304_unlock?0x2b80u:r300_unlock?0xa310u:r205_unlock?0xe830u:r204_unlock?0x11330u:0x109c0u;
   if(w(p)!=0x00140002u||w(p+4)!=(0x02280000u|slot)||w(p+8)!=0x5au||
      w(p+12)!=0x00210000u||w(p+16)!=0x00780078u||w(p+20)!=0x005a0040u||
-     w(p+24)!=0x0000ff00u||w(p+28)!=0x00ff0000u||w(p+32)!=0x00030004u||
+     w(p+24)!=(r304_unlock?0u:0x0000ff00u)||w(p+28)!=0x00ff0000u||w(p+32)!=0x00030004u||
      w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))return unsupported(s,0x2cdff0);
   gh_sound_span descriptor,tail;
   if(gh_audio_sample_at(s->registry,bank,slot,&descriptor,&tail)!=GH_AUDIO_OK||

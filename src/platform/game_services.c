@@ -3550,7 +3550,9 @@ static const stage2_gate stage2_gates[]={
  {0x200,0x1340,0x1002,0x1618,0x13f0,2,3,0x02000000u},
  {0x204,0x17a8,0x1000,0,0x1878,2,1,0x40000000u},
  {0x205,0x300,0x1000,0x1610,0x3a4,1,2,0x80000000u},
- {0x300,0xc90,0x1000,0,0xce8,1,1,0x00800000u}
+ {0x300,0xc90,0x1000,0,0xce8,1,1,0x00800000u},
+ {0x304,0x1788,0x1000,0,0x17e8,1,1,0},
+ {0x303,0x2a8,0x1000,0,0x300,1,1,0}
 };
 
 static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const void *identity,
@@ -3573,7 +3575,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
       (!identity||unit->bytes==identity)){index=gate->jump;break;}
   }
   if(!index)return GH_AT_UNSUPPORTED;
- }else if(room!=0x101&&room!=0x102&&room!=0x103&&room!=0x201&&room!=0x203&&room!=0x206)return GH_AT_UNSUPPORTED;
+ }else if(room!=0x101&&room!=0x102&&room!=0x103&&room!=0x201&&room!=0x203&&room!=0x206&&room!=0x303&&room!=0x304)return GH_AT_UNSUPPORTED;
  const uint8_t kind=room==0x103?1:0;
  gh_scene_at_status status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
  /* 2C20A8 takes the jump number from the triggering unit. R102 has
@@ -7136,6 +7138,7 @@ static gh_scene_at_status stage2_locked_gate(gh_game_services *s,const void *ide
   if(unit->size!=0x9c||row[0x35]!=1||row[0x79]!=gate->jump||row[0x7a]||!(row[0x3b]&8)||
      u32(row+0x40)||row[0x44]!=0xff)return GH_AT_UNSUPPORTED;
   const uint32_t callback=u32(row+0x3c);
+  if((gate->room==0x303||gate->room==0x304)&&(!(row[0x34]&1u)||row[0x39]!=4||row[0x3a]!=0x20||row[0x3b]!=8))return GH_AT_UNSUPPORTED;
   if(callback!=gate->callback&&!(gate->room==0x205&&callback==0x440&&
       s->room_state.active&&s->room_state.size>=8&&(u32(s->room_state.active+4)&gate->flag)))
    return GH_AT_UNSUPPORTED;
@@ -7170,7 +7173,9 @@ static void room_r205_exit_00000440(void *context,int32_t argument)
 static void room_stage2_key_notice(void *context,int32_t index)
 {
  gh_game_services *s=context;
- uint32_t *frontier=s->b.work->room==0x300?&s->r300_task_frontier:
+ uint32_t *frontier=s->b.work->room==0x303?&s->r303_task_frontier:
+  s->b.work->room==0x304?&s->r304_task_frontier:
+  s->b.work->room==0x300?&s->r300_task_frontier:
   s->b.work->room==0x205?&s->r205_task_frontier:
   s->b.work->room==0x204?&s->r204_task_frontier:&s->r200_task_frontier;
  if((uint32_t)index>=sizeof(stage2_gates)/sizeof(stage2_gates[0])){*frontier=0x2c2138;return;}
@@ -7181,7 +7186,10 @@ static void room_stage2_key_notice(void *context,int32_t index)
  if(gate->room==0x204&&(u32(s->room_state.active+4)&gate->flag))return;
  uint8_t *keys=s->b.save.bytes+0x6c;
  if((int32_t)u32(keys)<gate->required){
-  (void)room_message_inline_002c41c8(s,gate->message,frontier);
+  if(room_message_inline_002c41c8(s,gate->message,frontier))return;
+  /* R304 REL17D0 explicitly ends the soft event again, then exits.
+   * It must not fall through to the positive branch's key clear. */
+  if(gate->room==0x304){gh_soft_event_end end={0};(void)room_r100_end_live_soft(s,&end,frontier);}
   return;
  }
  if(!s->room_state.active||s->room_state.size<(size_t)gate->deposit+4){
@@ -7190,7 +7198,9 @@ static void room_stage2_key_notice(void *context,int32_t index)
  }
  /* R300 REL0CE8 consumes the carried keys before SeCall and the
   * blocking message. REL0D48 resets the jump before setting the flag. */
- if(gate->room==0x300)w32(keys,0);
+ /* R303 REL300 and R304 REL17E8 also consume every key before 2:14. */
+ const int consume_first=gate->room==0x300||gate->room==0x303||gate->room==0x304;
+ if(consume_first)w32(keys,0);
  if(room_r100_program_se(s,0x14,frontier))return;
  if(room_message_inline_002c41c8(s,(uint16_t)(gate->message+1),frontier))return;
 
@@ -7200,9 +7210,9 @@ static void room_stage2_key_notice(void *context,int32_t index)
   *frontier=0x2c2ae0;
   return;
  }
- if(gate->room==0x300){
+ if(consume_first){
   if(gh_scene_at_reset_unit_002c2808(&s->scene_at,jump)){*frontier=0x2c2808;return;}
-  w32(s->room_state.active+4,u32(s->room_state.active+4)|gate->flag);
+  if(gate->flag)w32(s->room_state.active+4,u32(s->room_state.active+4)|gate->flag);
   return;
  }
  /* 12C4/13FC record the balance after the blocking message.
@@ -7274,7 +7284,7 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *context,
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
  const int opened=request->entry_address==0x2c2078;
- if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&s->b.work->room!=0x300&&
+ if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&s->b.work->room!=0x300&&s->b.work->room!=0x303&&s->b.work->room!=0x304&&
      !(!opened&&(s->b.work->room==0x205||s->b.work->room==0x305))&&!(opened&&(s->b.work->room==0x201||s->b.work->room==0x203||s->b.work->room==0x206)))||
     request->argument_mode!=2||request->raw_argument||
     (!opened&&request->entry_address!=0x2c2138))return GH_AT_UNSUPPORTED;
