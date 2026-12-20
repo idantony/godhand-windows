@@ -204,6 +204,105 @@ static void check_r303_em78_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
   C(!gh_game_cockpit_abort_middle_boss(cockpit));
   init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
  }
+ /* R303 event-before-Move and State5 both use the original cEm00 mark;
+  * no R200 synthetic release-all flag is required for the registered EM78. */
+ gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));
+ gh_audio_registry *registry=NULL;gh_se_mix mix;gh_se_voice_engine *voices=NULL;max_align_t silent_output;
+ C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+   !gh_se_voice_create(registry,(gh_audio_output*)&silent_output,&mix,&voices));
+ const gh_game_mt retire_mt=init->random;const uint32_t old_handle=handle;const uint8_t hud_before=fields[0x21e8];
+ const uint32_t expected_hp=(word(p+0x548)&0xffffu)-7u;put(p+0x548,(expected_hp<<16)|(word(p+0x548)&0xffffu));
+ for(unsigned bad=0;bad<6;bad++){
+  gh_enemy_request saved_request=live.enemy202->entry.request;const uint32_t old_vt=word(p+0x214);const uint16_t old_room=work.room;
+  if(!bad)live.enemy202->entry.request.dependency_kind=0x20f;
+  if(bad==1)live.enemy202->entry.request.flags=1;
+  if(bad==2)live.enemy202->entry.request.entry_number=1;
+  if(bad==3)live.enemy202->entry.request.appearance=1;
+  if(bad==4)work.room=0x304;
+  if(bad==5)put(p+0x214,0x4479c9);
+  const uint64_t before_mark=hash(p,actor->view.size);const size_t used=gh_heap_used(heap);
+  gh_enemy_death_mark denied={0};
+  C(gh_enemy_death_mark_00312708(&denied,owner,handle,voices,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x312748&&
+    !denied.stage&&before_mark==hash(p,actor->view.size)&&used==gh_heap_used(heap)&&!memcmp(&retire_mt,&init->random,sizeof(retire_mt)));
+  if(bad<5){gh_enemy_manager_remove rejected={0};int removed=9;
+   C(gh_enemy_ems_remove_00290770(owner,&rejected,handle,voices,&removed,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x2956f0&&
+     !removed&&!rejected.stage&&live.enemy202->entry.published&&before_mark==hash(p,actor->view.size));}
+  live.enemy202->entry.request=saved_request;work.room=old_room;put(p+0x214,old_vt);
+ }
+ if(live_case>=3){
+  gh_enemy_death_mark mark={0};put(p+0x1860,1);
+  C(gh_enemy_death_mark_00312708(&mark,owner,handle,voices,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x30f5c8&&mark.stage==1&&
+    !(word(p+0x250)&0x80000000u)&&live.enemy202->entry.published);
+  put(p+0x1860,0);put(p+0x6f0,1);
+  C(gh_enemy_death_mark_00312708(&mark,owner,handle,voices,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x1b79b0&&mark.hitarea_cursor==6);
+  const uint64_t paused_mark=hash(p,actor->view.size);const size_t paused_used=gh_heap_used(heap);
+  C(gh_enemy_death_mark_00312708(&mark,owner,handle,voices,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x1b79b0&&
+    paused_mark==hash(p,actor->view.size)&&paused_used==gh_heap_used(heap));
+  put(p+0x6f0,0);C(!gh_enemy_death_mark_00312708(&mark,owner,handle,voices,&pc)&&mark.stage==3&&live.enemy202->entry.published);
+  const uint64_t marked=hash(p,actor->view.size);const size_t used=gh_heap_used(heap);
+  C(!gh_enemy_death_mark_00312708(&mark,owner,handle,voices,&pc)&&marked==hash(p,actor->view.size)&&used==gh_heap_used(heap));
+ }
+ gh_enemy_manager_remove remove={0};int removed=0;
+ C(!gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)&&removed&&remove.stage==2&&!remove.r200_release_all&&
+   !remove.mark.r200_release_all&&!live.enemy202->entry.published&&!init->enemy_top&&!init->enemy_last&&
+   (word(p+0x250)&0x80000002u)==0x80000002u&&r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
+ uint16_t stored_hp;memcpy(&stored_hp,room.active+12+22,2);C(stored_hp==expected_hp);
+ const uint64_t marked=hash(p,actor->view.size);const size_t marked_used=gh_heap_used(heap);
+ C(!gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)&&removed&&marked==hash(p,actor->view.size)&&marked_used==gh_heap_used(heap));
+ r206_ems_retire_context retire={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};
+ gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));
+ const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&retire,elf,elf_bytes};
+ const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&retire,.erase=r206_ems_erase};
+ C(!gh_game_object_step_bind_live(&trans,&resolver)&&!gh_game_object_step_bind_trans(&trans,&destroy));
+ int erased=0;C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!retire.invokes&&(word(p+0x250)&0xc0000000u)==0xc0000000u);
+ C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!retire.invokes&&(word(p+0x250)&0xe0000000u)==0xe0000000u);
+ C(!gh_actor_model_sound_borrow(live.model));const size_t borrowed_used=gh_heap_used(heap);
+ C(gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1496c0&&!erased&&
+   retire.invokes==1&&!retire.call.stage&&live.model->ready&&gh_heap_used(heap)==borrowed_used&&
+   r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
+ C(!gh_actor_model_sound_return(live.model));
+ /* A mismatched second-bank identity must fail after D0 alone completed.
+  * Retrying cannot debit D0 a second time or free the still-owned actor. */
+ const gh_effect_view second_emd=effects->emd_tables[0x9e];effects->emd_tables[0x9e].bytes++;
+ C(gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x305778&&!erased&&
+   retire.call.destructor.stage==2&&live.model->ready&&!r303_bank_refs(effects,0xd0)&&r303_bank_refs(effects,0x9e)==1&&
+   !live.enemy202->entry.initialize.effect_bank.bytes&&live.enemy202->entry.initialize.second_effect_bank.bytes);
+ const size_t bank_paused=gh_heap_used(heap);
+ C(gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x305778&&!erased&&
+   gh_heap_used(heap)==bank_paused&&!r303_bank_refs(effects,0xd0)&&r303_bank_refs(effects,0x9e)==1);
+ effects->emd_tables[0x9e]=second_emd;
+ gh_object_step_status retired=gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc);
+ if(retired)fprintf(stderr,"R303 retire case%u status%d pc%X call%u dtor%u\n",live_case,retired,pc,retire.call.stage,retire.call.destructor.stage);
+ C(!retired&&erased&&retire.erases==1&&retire.call.stage==7&&!trans.trans_live_phase);
+ live=(gh_enemy_ems_live){0};C(!gh_enemy_ems_live_at(owner,old_handle,&live)&&!live.actor&&!r303_bank_refs(effects,0xd0)&&!r303_bank_refs(effects,0x9e)&&
+   !effects->emd_tables[0xd0].bytes&&!effects->emd_tables[0x9e].bytes&&gh_collision_solid_units_empty(&solids));
+ C(!gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&!gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !gh_collision_pair_shapes_have_live(&pairs)&&!memcmp(&retire_mt,&init->random,sizeof(retire_mt)));
+ /* Reuse the upstream authentic bank collision to pause after muted sound
+  * registration, then restore the live flag before original HUD re-read. */
+ const uint32_t reentry_flags=word((uint8_t*)&work+0x5e4);put((uint8_t*)&work+0x5e4,reentry_flags|0x20000000u);
+ C(!gh_game_effects_register_278_00305758(effects,1,d0));
+ gh_enemy_ems_set_call set={0};actor=NULL;
+ C(gh_enemy_ems_set_002952d0(owner,&set,0,&actor,&pc)==GH_PLACE_UNSUPPORTED&&pc==0x305908&&serial==2&&set.stage==1&&
+   r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
+ C(!gh_game_effects_release_278_00305778(effects,1,d0));put((uint8_t*)&work+0x5e4,reentry_flags);
+ gh_scene_placement_status respawn=gh_enemy_ems_set_002952d0(owner,&set,0,&actor,&pc);
+ if(respawn)fprintf(stderr,"R303 respawn case%u status%d pc%X stage%u\n",live_case,respawn,pc,set.stage);
+ C(!respawn&&actor&&set.stage==2&&serial==2&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle!=old_handle&&
+   !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.enemy202->stage==13&&live.physical_row==0&&
+   gh_enemy_entry_model_has_registered_resource(live.model)&&live.model->part_count==30&&
+   word(actor->view.bytes+0x548)==(live_case?1356u:1300u)*0x10001u&&fields[0x21e8]==hud_before+1&&
+   r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
+ /* 2951B0/SetEm intentionally uses fresh Init HP, unlike294CA0 save reload.
+  * 208858 never unregisters the middle-boss HUD; its clear belongs to event/room. */
+ C(!memcmp(room.active+12+22,&stored_hp,2));
+ gh_game_mt reentry_mt=retire_mt;uint32_t next;for(unsigned i=0;i<4;i++)C(!gh_game_mt_next_0030f348(&reentry_mt,&next));
+ C(!memcmp(&reentry_mt,&init->random,sizeof(reentry_mt)));
+ const size_t reentry_used=gh_heap_used(heap);gh_game_title_player *same=NULL;
+ C(!gh_enemy_ems_set_002952d0(owner,&set,0,&same,&pc)&&same==actor&&serial==2&&reentry_used==gh_heap_used(heap)&&
+   !memcmp(&reentry_mt,&init->random,sizeof(reentry_mt))&&r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
+ gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);C(!gh_scene_dynamic_release(&dynamic));
+ puts("PASS R303 EM78 manager/direct mark,6owner negatives,2Trans aging/mode3/sound-borrow retry,D0+9E release,savedHP page/recreate freshHP/newhandle/4MT/HUDincrement/idempotence");
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!r303_bank_refs(effects,0xd0)&&!r303_bank_refs(effects,0x9e)&&
    !effects->emd_tables[0xd0].bytes&&!effects->emd_tables[0x9e].bytes&&!init->enemy_top&&!init->enemy_last&&
    gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));

@@ -244,7 +244,9 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     const unsigned kind=(unsigned)view->bytes[0x2fe]|(unsigned)view->bytes[0x2ff]<<8;
     const int em202=(kind==0x202&&vtable==0x4479c8&&entry.enemy202&&view->size>=0x1978)||
         devil_220(&entry,kind)||r103_204(&entry,kind)||r104_203(&entry,kind)||
-        r200_key_carrier(&entry,kind)||(state->r200_release_all&&stage2_cem00(&entry,kind));
+        r200_key_carrier(&entry,kind)||
+        /* EM78 uses the same 4479C8 +4C ->208858 virtual mark. */
+        ((state->r200_release_all||kind==0x278)&&stage2_cem00(&entry,kind));
     const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
     const int em2a2=(kind==0x2a2||ema3)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
     const int em2ad=scenery_2ad(&entry,kind);
@@ -351,7 +353,12 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
             /* 42C800 selects the same EM1A effect-bank release for
              * runtime 21E and its exchanged 22F. 22B and 245 skip it. */
             const int em0b=r200_live&&kind==0x20b;
-            if(r200_em0c){
+            if(r200_live&&kind==0x278&&dependency==0x278){
+                /* 42C9C0 ->202250 releases D0, then9E, before208858.
+                 * The shared helper records each completed release for retry. */
+                if(gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
+                    return stop(frontier,0x305778);
+            }else if(r200_em0c){
                 gh_enemy_initialize *init=&entry.enemy202->entry.initialize;
                 /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
                 if(!init->effect_bank.bytes||gh_enemy204_release_effect_bank_00305778(init))

@@ -2256,6 +2256,8 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const unsigned kind=bytes[0x2fe]|(unsigned)bytes[0x2ff]<<8;
         const int r103=kind==0x204&&gh_enemy204_is_r103_entry(&actor->request,actor->b.work->room);
         const int r104=kind==0x203&&gh_enemy203_is_r104_entry(&actor->request,actor->b.work->room);
+        const int r303=kind==0x278&&entry&&entry->enemy202&&
+            gh_enemy278_is_r303_entry(&actor->request,actor->b.work->room);
         const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
         const unsigned hp=bytes[0x54a]|(unsigned)bytes[0x54b]<<8;
         const unsigned request_stamp=actor->request.entry_number;
@@ -2283,7 +2285,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!ema3&&!r200_key&&!r200_release_all&&!retired_devil&&!street_devil)
+        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!ema3&&!r200_key&&!r200_release_all&&!r303&&!retired_devil&&!street_devil)
             return retire_stop(frontier,0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

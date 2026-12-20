@@ -87,6 +87,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x326)return 0x4251c0;
  if(om_kind(actor)==0x33f)return 0x4267f8;
  if(om_kind(actor)==0x346)return 0x426e78;
+ if(om_kind(actor)==0x314)return 0x4241f0;
  if(om_kind(actor)==0x354)return 0x427690;
  if(om_kind(actor)==0x35d)return 0x428090;
  if(om_kind(actor)==0x308)return 0x423700;
@@ -200,6 +201,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
   return actor->view.size==0xd40&&((gh_om346_state*)actor->initialization)->stage==8?actor:NULL;
  if(om_kind(actor)==0x346)
   return actor->view.size>=0xda0&&((gh_om346_state *)actor->initialization)->stage==8?actor:NULL;
+ if(om_kind(actor)==0x314)return actor->view.size==0x6b0&&actor->initialization->stage==8?actor:NULL;
  if(om_kind(actor)==0x354)
   return actor->view.size>=0x6b0&&actor->initialization->stage==6?actor:NULL;
  if(om_kind(actor)==0x35e||om_kind(actor)==0x35f)return actor->view.size==(om_kind(actor)==0x35e?0x630u:0x780u)&&((gh_om35ef_state*)actor->initialization)->stage==5?actor:NULL;
@@ -311,6 +313,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x326:return 0x199df8;
  case 0x33f:return 0x19f130;
  case 0x346:return 0x1a0df0;
+ case 0x314:return 0x192028;
  case 0x354:return 0x1a81d8;
  case 0x35d:return 0x1ae8b0;case 0x35e:return 0x1b02c8;case 0x35f:return 0x1b0ba8;
  case 0x308:return 0x18a620;
@@ -476,7 +479,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
  state->frontier=0;
  if(state->stage==1){
   switch(om_kind(object)){
-  case 0x300:case 0x30f:case 0x333:case 0x354:put(actor+0x214,0x4292f0);break;
+  case 0x300:case 0x30f:case 0x314:case 0x333:case 0x354:put(actor+0x214,0x4292f0);break;
   case 0x303:put(actor+0x214,0x429c80);break;
   default:put(actor+0x214,class_vtable(object));break;
   }
@@ -599,7 +602,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    gh_om371_state*dog=(gh_om371_state*)init;
    if(gh_collision_solid_release_unit_001347e8(bindings->solids,&object->view,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1347e8);
    dog->solid_created=0;dog->solid=NULL;dog->sphere=NULL;
-  }else if(om_kind(object)==0x300||om_kind(object)==0x30f||om_kind(object)==0x313||om_kind(object)==0x330||om_kind(object)==0x333||om_kind(object)==0x354){
+  }else if(om_kind(object)==0x300||om_kind(object)==0x30f||om_kind(object)==0x313||om_kind(object)==0x330||om_kind(object)==0x333||om_kind(object)==0x314||om_kind(object)==0x354){
    if(gh_om_door_release_collision_001bd3f0(&init->geometry_state))
     return fail(&state->frontier,0x1bd3f0);
   }else if(om_kind(object)==0x355){
