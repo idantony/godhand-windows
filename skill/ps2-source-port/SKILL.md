@@ -784,6 +784,54 @@ try one representative per identical prefix, plus new inputs that differ
 before the failing encounter. Replay every route for integration. Input
 grouping alone cannot certify a state, a frame or a different executable.
 
+For a source port, ordinary player death is a result to test. If the
+owner authorizes gameplay assists, use a separate diagnostic build to
+explore later actions and rooms. Keep the original build for death,
+continue, save and release tests. Store the diagnostic patch, executable,
+input tape and intervention log outside the public tree. Use distinct
+case names and a receipt type that the release verifier rejects.
+
+* For a survival assist, calculate damage and secondary effects first.
+  Clamp only a lethal hit on a living player, after restoring the floating
+  point environment and before storing HP. Record room, clock, original
+  HP, computed damage and replacement HP. Keep reactions and AI running.
+* Compare one real lethal contact with assistance off and on. Require a
+  matching prefix and record the first differing update. A later change in
+  random draws is expected when living hurt replaces death. Keep assisted
+  results separate even after changing rooms or loading a checkpoint.
+* For a short encounter, cap current opponent HP separately. Keep maximum
+  HP and the real defeat handlers, rewards and exit checks intact. Only
+  use this mode to test the affected code paths. Report it separately
+  from survival assistance. Never force story flags or skip a failed call.
+* During a load the player pointer can be absent. Check the game phase,
+  roster, restored HP and accepted controls before identifying a death.
+  After a room change, capture a new admission and compare the live room
+  and first controllable state before using it to shorten subsequent runs.
+
+* Use a route with checkpoints at real menus, door triggers and map
+  changes. Seed carried items or the player pose in a private build and
+  let the authored count, payment, messages and reset decide the outcome.
+  Run the same gate with one item short, then enough. Track each
+  room's deposit separately. An accepted transition needs a new room,
+  restored actors and accepted input. A requested destination alone is
+  useful for diagnosis.
+* Reuse the evidence from the first death and the first survival case
+  while the code that determines those results stays unchanged. Spend
+  further runs on the next missing behavior. Recheck the normal route
+  at integration boundaries. For a shortcut save, reload a disposable
+  copy with the ordinary executable and compare it with the source file.
+  Report that the data came from a development run.
+* When two actors stop in the same shared routine, compare the original
+  dispatch table, runtime class, resource generation, output and remaining
+  work. Implement one shared path for equivalent inputs. Include a
+  counterexample that belongs to a different original branch. For
+  destruction inspect the object's original vtable, collision slots,
+  model, active voices and remaining references together.
+* During a room transition, input may land in the outgoing scene, a map
+  prompt or a save dialog. Use the first update of the intended menu as
+  the time origin. Report the EXIT phase, next room and the first failing
+  actor even if final cleanup also failed.
+
 If corrected original arithmetic changes a route, keep the failing comparison.
 Locate the first change in the actor, RNG, player and applied pad records
 separately. Check DIV versus DIVU using the boot ELF and the register that

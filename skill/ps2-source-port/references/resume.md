@@ -1,5 +1,61 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 1 results and Stage 2 gates, 2026-12-20
+
+* Clean Windows executable 83489db6 reached the same R103 fight from
+  New Game on Direct3D 11 as the CPU route. The separate muted run
+  device-repath6382b checked 15 selected world and presentation reads.
+  Camera occlusion remains visible in two knockdown samples. Do not use
+  the earlier interrupted device run as evidence.
+* The private street_lab route resumes at R101. Its exit case puts three
+  keycards in inventory and places the player near the main gate. The
+  separate test overlays refill roulette stock, cap the R104 boss's
+  current HP at 60 on a real 80-point hit and keep a lethal hit on the
+  player at 1 HP. None belong to an ordinary build or clean playthrough.
+  In qa6703 the game executed R104, R021, R002, R021 again, R003 and R200
+  in order. The second map needs an active menu before Down and Confirm.
+* On another private case the map saved to an isolated slot 003.
+  The ordinary executable loaded a copy of that slot into R104 from
+  the title screen with 51 HP and 3300 G. This verifies the load path
+  with development data only.
+* In R200, REL1208 and REL1340 consume two and three keys, respectively.
+  The shared actions use different RoomSave fields and flags. JMP3
+  passes through the same room to the intermediate group. JMP2 requests
+  R204 point 0. A direct diagnostic save in R200 omits EV08 and cannot
+  replace this transition test. The shortcut moves the player and grants
+  keys at each gate. Follow through State5 destruction before reporting a
+  new room. At each stop check cleanup independently.
+* f273131b passed 27 focused tests. qa6770 stopped on live effects from
+  the second catapult during R200 cleanup. In a private diagnostic that
+  also omitted this catapult, qa6775 reached R204 State3 at local 11795.
+  Its load stopped on OM325 at local 11835 (PC 1990A0). This does not establish
+  the full exit or player control in R204. The next coverage should keep
+  both catapults enabled and check the original room transfer again.
+
+## Assisted return to R101, 2026-12-20
+
+Local development uses separate assisted cases for rapid exploration.
+The last clean no-card CPU evidence is still 6382/6388 below. Keep all
+assists out of the public application and its release verification.
+
+* In room-controls, aid103_floor_v1.json is a private lethal HP floor
+  for R103. Compare ac6529 with aid6597 at local 14640. Both have the
+  same complete player states through 14639. Damage 21 from 1 HP kills
+  the unassisted player and leaves 1 HP on the diagnostic route.
+  The unassisted Retry prompt is ready at 14714.
+* aid6612 on assist6606 ran from a private R103 admission. Nineteen hits
+  needed the floor. The twins began at 621 HP each and fell at 18266
+  and 18422. The player recovered to 51 HP at 18533. The script enabled
+  the return jump at work clock 54421. R102 loaded at 18762 and R101
+  at 19796. Gameplay resumed at 19847 with 51 HP. Use offset 6890
+  only for this admission family. The R101 entrance has six enemies.
+* The assisted R101–R103 variant uses aid_floor_v2.json and
+  route_assisted.py. Reuse the input plan from the last successful
+  return. The separate shortened boss test is unnecessary for this
+  route. Avoid promoting assisted records to a clean case.
+* 6dab689f contains the ordinary game changes through the late stun
+  release. The local test aids and the game data remain separate.
+
 ## R103 eight defeats and the active twin fight, 2026-12-20
 
 Frozen build 6380 (83489db6) has two clean no-card New Game CPU runs,
