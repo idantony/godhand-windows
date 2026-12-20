@@ -15441,6 +15441,12 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
          * releases it, including chase and the exit from 23AFD8. */
         const uint8_t *r=entry->resource.bytes;
         if(p[0x17c3]>1)return 0;
+        /* 26EC60 can select a partner during 23AFD8's looping guard. The
+         * new action is already 6500 while 39C still owns the last sample. */
+        if(registered_balcony_unarmed(s,p)&&bound_recovery_row(s,0x39c))
+            return completed_registered_motion_call(s,0,3,flags)&&motion->motion.frames==31&&
+                motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames&&
+                completed_interval_sample(motion,p,1);
         /* A second leader can select the first before its 230F20
          * windup has ended. 1B8 uses five blend frames, not ten. */
         if(gh_enemy_entry_model_is_r101_wave4(motion->b.model)&&bound_recovery_row(s,0x1b8))
@@ -15471,6 +15477,8 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
             motion->motion.offset==word(r+0x6b8)&&motion->sequence_offset==word(r+0x6c0)&&
             motion->motion.frames==176&&completed_interval_sample(motion,p,6);
     }
+    if(balcony&&registered_balcony_unarmed(s,p))
+        return gh_actor_motion_matches_pending_enemy_call(entry,call,motion,0x1c0,0x1c4,0,10,flags,1);
     return recovery_call_has_row(s,0x1c0)&&!call->complete&&call->release_previous&&
         call->next.model==motion->b.model&&call->next.work==entry->b.work&&own_motion_resource(&call->next)&&
         call->next.resource_bytes==entry->resource.file_extent&&!call->start_frame_bits&&

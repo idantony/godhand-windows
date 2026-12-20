@@ -82,31 +82,37 @@ static int balcony_partner(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
         word(p+0x2f4)==0x1300&&p[0x436]==1&&!probe.count);
     enemy->b.canonical_rate=rate;
  }
- const int high=row==0x138;
- const unsigned state=high?0x1600:row==0xc0?0x600:row==0x3a4?0x26900:row==0x3ec?0x6c00:0x1500;
+ const int high=row==0x138,guard=row==0x39c;
+ const unsigned state=guard?0x01006900:high?0x1600:row==0xc0?0x600:row==0x3a4?0x26900:row==0x3ec?0x6c00:0x1500;
  memcpy(p+0x2f4,&state,4);
  bind=(gh_actor_motion_call){0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),
-    word(r+row+(row==0x6b8||(high&&mirror)?8:4)),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+    word(r+row+(row==0x6b8||(high&&mirror)?8:4)),0,guard?3:10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  p[0x2f6]=1;
- memcpy(p+0x430,&(float){high?33.6f:row==0x6b8?77:row==0x1ac?21:10},4);
+ memcpy(p+0x430,&(float){guard?7:high?33.6f:row==0x6b8?77:row==0x1ac?21:10},4);
  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
  CHECK(!gh_actor_motion_sequence_002c7fd0(m,high?1.2f:1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
-    (word(p+0x3ac)&0xffff)==(high?0x9c0:row==0x6b8?0xdc2:row==0x1ac?0x800:0));
+    (word(p+0x3ac)&0xffff)==(guard?0xc0:high?0x9c0:row==0x6b8?0xdc2:row==0x1ac?0x800:0));
  memcpy(p+0x2f4,&(uint32_t){0x6500},4);
  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x2311a8};
  gh_actor_motion_call *call=&move.substate67_motion;
- for(unsigned bad=0;bad<4;bad++){
+ for(unsigned bad=0;bad<(guard?7u:4u);bad++){
     if(!bad)m->original_call.candidate_offset++;
     if(bad==1)p[0x3ac]^=1;
     if(bad==2)p[0x6ec]=1;
     if(bad==3)m->b.borrowed_resource_snapshot_known=1;
+    if(bad==4)m->original_call.release_previous=0;
+    if(bad==5)m->original_call.blend_frames=10;
+    if(bad==6)m->sequence_time++;
     CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)&&
         move.frontier==0x2311a8&&!call->active&&!probe.count);
     if(!bad)m->original_call.candidate_offset--;
     if(bad==1)p[0x3ac]^=1;
     if(bad==2)p[0x6ec]=0;
     if(bad==3)m->b.borrowed_resource_snapshot_known=0;
+    if(bad==4)m->original_call.release_previous=1;
+    if(bad==5)m->original_call.blend_frames=3;
+    if(bad==6)m->sequence_time--;
  }
  enemy->b.canonical_rate=NULL;
  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)&&
