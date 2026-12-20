@@ -178,15 +178,35 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
    }
    memcpy(p+0x570,&(uint16_t){65535},2);
   }
-  static const unsigned predecessors[]={0x6dc,0x648,0x78c};
-  for(unsigned i=0;i<3;i++){
+  static const unsigned predecessors[]={0x6dc,0x648,0x78c,0x7c4};
+  for(unsigned i=0;i<sizeof(predecessors)/sizeof(*predecessors);i++){
    unsigned previous=predecessors[i],attempts=0;
    *m=active;
    memcpy(p+0x16c4,&(uint32_t){2},4);
-   memcpy(p+0x2f4,&(uint32_t){0x1800},4);
+   const int guard=previous==0x7c4;
+   memcpy(p+0x2f4,&(uint32_t){guard?0x01006900:0x1800},4);
    gh_actor_motion_call before={0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&before,m,&m->b,word(r.bytes+previous),
-    word(r.bytes+previous+4),0,i==2?2:10,0,1)&&!gh_actor_motion_call_step_002a8578(&before)&&before.complete);
+    word(r.bytes+previous+4),0,guard?3:i==2?2:10,0,1)&&!gh_actor_motion_call_step_002a8578(&before)&&before.complete);
+   if(guard){
+    /* 23B39C decrements +600 even when 7C4 is between loop boundaries. */
+    uint32_t pc=0;int ended=0;
+    memcpy(p+0x430,&(float){6},4);memcpy(p+0x440,&(float){1},4);
+    memcpy(p+0x444,&(float){1},4);memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+      !ended&&m->sequence_time==6&&!(word(p+0x3ac)&0xffffu));
+    memcpy(p+0x2f4,&(uint32_t){0x1800},4);memcpy(p+0x173c,&(float){-.1f},4);
+    for(unsigned j=0;j<4;j++){
+     gh_enemy202_move refuse={.stage=10,.pending_ai_pc=0x223470};
+     memcpy(p+0x600,&(float){j==0?1:0},4);
+     memcpy(p+0x173c,&(float){j==1?1:-.1f},4);
+     memcpy(p+0x41c,&(float){j==2?7:6},4);
+     m->original_call.candidate_offset=m->sequence_offset+(j==3);
+     CHECK(gh_enemy202_move_00208be0(&refuse,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
+       refuse.frontier==0x223470&&!attempts&&!memcmp(&init->random,&random,sizeof(random)));
+    }
+    m->original_call.candidate_offset=m->sequence_offset;
+   }
    memcpy(p+0x570,&(uint16_t){7},2);memcpy(p+0x574,&(uint32_t){2},4);
    m->b.effect=pause_md1_capture;m->b.context=&attempts;
    m->original_call.release_previous=0;

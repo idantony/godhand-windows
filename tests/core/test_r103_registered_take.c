@@ -1498,6 +1498,8 @@ int main(int argc,char **argv)
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
     for(unsigned i=0;i<2;i++)for(int swing=0;swing<=1;swing++)
         CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,i,&deflect_effects,swing));
+    CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,0,&deflect_effects,2));
+    CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,0,&deflect_effects,3));
     CHECK(!check_r103_md1_ordinary_counter(owner,&bindings.actor));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,0));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,1));

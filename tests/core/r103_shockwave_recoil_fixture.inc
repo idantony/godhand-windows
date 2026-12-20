@@ -102,10 +102,11 @@ static int check_r103_shockwave_clips(gh_enemy_ems *owner,gh_game_init_state *in
 static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *init,
  const uint8_t *elf,size_t elf_size,unsigned sibling,const gh_effect_create_bindings *effects,int swing)
 {
+ const int chase=swing==2,late=swing==3;
  gh_game_title_player *a[2]={0};gh_enemy_ems_live live[2]={0};
  for(unsigned i=0;i<2;i++){
   uint32_t handle;
-  CHECK(!gh_enemy_manager_get_00290868(init,swing?(i?6+sibling:7-sibling):2+4*i+sibling,&a[i])&&a[i]&&
+  CHECK(!gh_enemy_manager_get_00290868(init,chase?(i?3:2):swing?(i?6+sibling:7-sibling):2+4*i+sibling,&a[i])&&a[i]&&
    !gh_enemy_ems_handle_for_actor(owner,a[i],&handle)&&!gh_enemy_ems_live_at(owner,handle,&live[i])&&live[i].enemy202);
  }
  gh_enemy_actor *enemy=live[1].enemy202;
@@ -123,13 +124,13 @@ static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *in
  const uint8_t heat=init->heat[0x10];const uint32_t manager=word(init->enemies+0x514);
  uint8_t *save=enemy->entry.b.save.bytes;const uint32_t saved_score=word(save+0x1c);
  const int retries=init->continue_count;
- init->continue_count=0;init->heat[0x10]=0;memset(init->enemies+0x514,0,4);memcpy(save+0x1c,&(uint32_t){0x01000000},4);
+ init->continue_count=0;init->heat[0x10]=0;memset(init->enemies+0x514,0,4);memcpy(save+0x1c,&(uint32_t){(chase||late)?0x01000be8u:0x01000000u},4);
  gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
  CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00012300},4);
  memset(s+0x54a,0,2);memcpy(s+0x17b4,&(uint32_t){80},4);
- memcpy(s+0x2f4,&(uint32_t){sibling?0x00010301:0x00020301},4);memcpy(s+0x16d0,&(uint32_t){0x04201002},4);
- r103_recoil_clip(m,sibling?0x548:0x558);CHECK(gh_actor_motion_bound_arena_recoil(m));
+ memcpy(s+0x2f4,&(uint32_t){chase||late||sibling?0x00010301:0x00020301},4);memcpy(s+0x16d0,&(uint32_t){0x04201002},4);
+ r103_recoil_clip(m,chase||late||sibling?0x548:0x558);CHECK(gh_actor_motion_bound_arena_recoil(m));
  memcpy(p+0x548,&(uint32_t){0x004a004a},4);memset(p+0x54c,0,4);
  memcpy(p+0x2f4,&(uint32_t){0x00010000},4);memset(p+0x3ac,0,2);
  memcpy(p+0x16d0,&(uint32_t){0x04200402},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
@@ -143,7 +144,24 @@ static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *in
  gh_actor_motion *swing_clip=&enemy->motion.motion;
  const gh_actor_motion previous=*swing_clip;
  const gh_actor_model model=*live[1].model;
- if(swing){
+ if(chase){
+  CHECK(enemy->entry.request.object_kind==0x204&&enemy->entry.request.dependency_kind==0x200&&
+    live[0].enemy202->entry.request.object_kind==0x204&&live[0].enemy202->entry.request.dependency_kind==0x200&&
+    a[0]->view.original_vtable214==0x4479c8&&a[1]->view.original_vtable214==0x4479c8&&
+    word(s+0x214)==0x4479c8&&word(p+0x214)==0x4479c8);
+  /* The source is a zero-HP MD0 with stamp 2, recipient MD0
+   * stamp 3 retains 213F68 B8 at fractional sample 4.599998. Use its
+   * own complete C1 and original Step; retain the fixture's typed ledger. */
+  const uint8_t *r=swing_clip->b.resource;gh_actor_motion_call bind={0};int ended=0;
+  memset(p+0x16e8,0,8);memset(p+0x17ca,0,2);p[0x17bd]=1;p[0x17c3]=0;
+  memcpy(p+0x2f4,&(uint32_t){0x01010700},4);
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,swing_clip,&swing_clip->b,
+    word(r+0xb8),word(r+0xbc),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  memcpy(p+0x430,&(uint32_t){0x4093332f},4);memcpy(p+0x444,&(float){.1f},4);
+  memcpy(p+0x3a8,&(float){1},4);memcpy(p+0x440,&(float){1},4);memcpy(p+0x5a8,&(float){.1f},4);
+  CHECK(!gh_actor_motion_step_00157c18(swing_clip,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&word(p+0x41c)==0x4093332fu&&!(word(p+0x3ac)&0xffffu));
+ }else if(swing){
   /* Both MD1s may carry a published body Give. The target still
    * owns 21A538's 69C/6A0 when the airborne partner reaches it. */
   const uint8_t *r=swing_clip->b.resource;
@@ -154,9 +172,19 @@ static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *in
   memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,swing_clip,&swing_clip->b,
    word(r+0x69c),word(r+0x6a0),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  p[0x2f6]=1;memcpy(p+0x430,&(float){21.48f},4);
-  CHECK(!gh_actor_motion_sequence_002c7fd0(swing_clip,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
-   (word(p+0x3ac)&0xffffu)==0x80);
+  p[0x2f6]=1;
+  if(late){
+   /* Stamp 7 hits stamp 6 at the completed 41.719841 sample,
+    * own 137-frame 69C/6A0, unit attack rate and 0.1 motion step. */
+   memcpy(p+0x430,&(uint32_t){0x4226e11e},4);memcpy(p+0x444,&(float){.1f},4);
+   memcpy(p+0x440,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);memcpy(p+0x5a8,&(float){.1f},4);
+   int ended=0;CHECK(!gh_actor_motion_step_00157c18(swing_clip,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+     !ended&&word(p+0x41c)==0x4226e11eu&&(word(p+0x3ac)&0xffffu)==0x880&&swing_clip->motion.frames==137);
+  }else{
+   memcpy(p+0x430,&(float){21.48f},4);
+   CHECK(!gh_actor_motion_sequence_002c7fd0(swing_clip,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    (word(p+0x3ac)&0xffffu)==0x80);
+  }
  }
  for(unsigned bad=0;bad<(swing?21u:18u);bad++){
   static const unsigned offsets[]={0x40,0x44,0x4c,0x60};
@@ -184,6 +212,17 @@ static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *in
   if(bad==19)swing_clip->original_call.release_previous=1;
   if(bad==20)swing_clip->sequence_pending=0;
  }
+ if(late){
+  /* Bit 0x100 selects a separate critical branch. Ignoring bit
+   * 0x800 must not admit 0x980 or duplicate the first damage. */
+  for(unsigned bad=0;bad<2;bad++){
+   if(!bad)p[0x3ad]^=1;else memcpy(p+0x16e8,&(uint32_t){181},4);
+   memcpy(before,p,a[1]->view.size);gh_enemy202_hit_call denied={0};
+   CHECK(gh_enemy202_hit_0020a178(&denied,enemy,&player.view,3,&pc)&&pc==0x20a178&&!denied.phase&&
+     !memcmp(before,p,a[1]->view.size)&&!memcmp(&initial,&init->random,sizeof(initial)));
+   if(!bad)p[0x3ad]^=1;else memset(p+0x16e8,0,4);
+  }
+ }
  gh_game_mt expected=initial;uint32_t draw;
  if(swing){
   gh_enemy202_hit_call call={0};
@@ -193,6 +232,14 @@ static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *in
     call.reacted&&call.effect==0x2e&&word(p+0x2f4)==0x1101&&word(p+0x17ac)==74&&
     word(p+0x17b4)==10&&(word(p+0x548)>>16)==64&&word(p+0x16e8)==20&&
     word(p+0x54c)==0x41700000u&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  if(chase||late){
+   CHECK(gh_enemy_registered_body_collateral_take(enemy));
+   ++live[0].enemy202->entry.resource.source.generation;
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player.view,3,&pc)&&pc==0x20a178&&
+     (word(p+0x548)>>16)==64&&word(p+0x17a4)==word(before+0x17a4)+10u&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   --live[0].enemy202->entry.resource.source.generation;
   }
   *swing_clip=previous;*live[1].model=model;
  }else{
@@ -234,6 +281,8 @@ static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *in
  *m=old_motion;memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old;
  memcpy(save+0x1c,&saved_score,4);memcpy(init->enemies+0x514,&manager,4);
  init->random=initial;init->continue_count=retries;init->heat[0x10]=heat;
- if(swing)puts("PASS arena MD1 body recoil into MD1 swing, HP74 to 64, one draw, retry and 21 refusals");
+ if(chase)puts("PASS arena zero-HP MD0 stamp2 body Give2E10 into stamp3 ownB8 fractional sample:74->64/1101, oneMT,21 immutable refusals and stale completed retry");
+ else if(late)puts("PASS arena zero-HP MD1 stamp7 body2E10 into stamp6 own69C sample41.719841/880:74->64/1101,oneMT,23 refusals,complete and stale retries");
+ else if(swing)puts("PASS arena MD1 body recoil into MD1 swing, HP74 to 64, one draw, retry and 21 refusals");
  return 0;
 }

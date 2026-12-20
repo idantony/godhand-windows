@@ -6121,6 +6121,19 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
     if(entry->b.work->room==0x105&&entry->request.dependency_kind==0x203)
         return md1_counter_knockout(enemy,committed)||md1_airborne_collision(enemy,committed);
     const int recovery=entry->b.work->room==0x101&&entry->request.dependency_kind==0x200;
+    /* 213F68/214130 keeps B8/BC through both chase variants. R103's
+     * second MD0 may take the same 262750 body Give while this C1 owns
+     * its sample. 20A3D8 tests the receiver; the sender may have zero HP. */
+    const gh_actor_motion *chase=&enemy->motion.motion;
+    const int md0_chase=entry->request.dependency_kind==0x200&&p[0x1650]==24&&
+        gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)&&
+        entry->initialize.model.occurrence==0&&entry->resource.kind==0x204&&
+        !word(p+0x6ec)&&!gh_enemy_timers_held_weapon(&enemy->timers)&&
+        !gh_enemy_timers_room_weapon(&enemy->timers)&&p[0x17c3]<=1&&
+        owned_reaction_invocation(enemy)&&chase->motion.frames==70&&!p[0x436]&&
+        chase->sequence_time>=0&&chase->sequence_time<69&&
+        arena_motion_sample_flags(chase,p,0xb8,10,2u*p[0x17c3],0,0)&&
+        word(p+0x16e8)<=(committed?200u:180u);
     if(recovery){
         /* The unarmed 23C620 receiver retains its own 6C pair through
          * impact. 20A3D8 checks the receiver's HP, not the sender's. */
@@ -6129,23 +6142,26 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
            gh_enemy_timers_room_weapon(&enemy->timers)||p[0x17bd]!=1||
            !owned_reaction_invocation(enemy)||!default_6c_sample(&enemy->motion.motion,p)||
            (committed?word(p+0x17ac):half(p+0x54a))>half(p+0x548))return 0;
-    }else if(entry->request.dependency_kind!=0x203||p[0x1650]!=24||
-        !gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room))return 0;
+    }else if(!md0_chase&&(entry->request.dependency_kind!=0x203||p[0x1650]!=24||
+        !gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)))return 0;
     /* Standing, ordinary unamplified arm only. 431834 selects 20C784.
      * Retries and the post-hit services must see the actual committed loss. */
     const int hp=(int16_t)half(p+0x54a);
-    /* 20C784 keeps the interrupted 69C call until 1101 opens. SEQ80
-     * does not select the amplified, airborne or grounded branches. */
-    const int swing=!recovery&&p[0x17bd]==1&&half(p+0x3ac)==0x80&&word(p+0x16d0)==0x04200002u&&
-        word(p+0x16d4)==0x08000400u&&owned_reaction_invocation(enemy)&&
-        arena_motion_sample(&enemy->motion.motion,p,0x69c,10,5,0x80);
+    /* 20C784 keeps the interrupted 69C call until 1101 opens. Its
+     * authored 40..57 interval adds 0x800 to 0x80. Neither selects the critical
+     * 100, airborne or grounded branches. Preserve the actual sample. */
+    const unsigned swing_flags=half(p+0x3ac);
+    const int swing=!recovery&&p[0x17bd]==1&&(swing_flags==0x80||(swing_flags==0x880&&
+        word(p+0x16e8)<=(committed?200u:180u)))&&
+        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&owned_reaction_invocation(enemy)&&
+        arena_motion_sample(&enemy->motion.motion,p,0x69c,10,5,swing_flags);
     if((!swing&&(word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08000000u||half(p+0x3ac)))||
        p[0x17bc]!=1||!isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||
        number(p+0x1740)>0||number(p+0x1734)>0)return 0;
     if(committed){
         if(word(p+0x2f4)!=0x1101||hp<=0||word(p+0x17ac)!=(uint32_t)hp+10||
            word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u)return 0;
-    }else if(word(p+0x2f4)!=(recovery?0x16c00u:swing?0x11500u:0x10000u)||hp<=10)return 0;
+    }else if(word(p+0x2f4)!=(recovery?0x16c00u:md0_chase?0x01010700u:swing?0x11500u:0x10000u)||hp<=10)return 0;
     gh_title_player_view *target=NULL;
     const gh_title_player_view *source=NULL;
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
@@ -6855,7 +6871,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int protected_wall=body_source&&source_kind==0x204&&!call->phase&&twin_wall_contact(enemy,body,source);
     const int body_recoil=protected_wall||twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
         (call->phase?impact:md1_recoil?rank==2:
-          (source_kind==0x204&&half(p+0x3ac)==0x80)?rank==3:
+          (source_kind==0x204&&(half(p+0x3ac)==0x80||half(p+0x3ac)==0x880||entry->request.dependency_kind==0x200))?rank==3:
           rank==1||(rank==2&&counter_recoil&&word(p+0x2f4)==0x11500u))&&
         registered_recoil_take(enemy,call->phase!=0));
     const int slide_body=enemy&&source_kind==0x202&&effect==0x2e&&

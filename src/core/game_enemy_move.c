@@ -11302,7 +11302,7 @@ static int bound_pursuit_sidestep(const gh_enemy202_move *s)
         (bound_recovery_row(s,0x66c)||bound_recovery_row(s,0x674));
 }
 
-static int registered_unarmed_guard_exit(const gh_enemy202_move *,const uint8_t *);
+static int registered_unarmed_guard_exit(const gh_enemy202_move *,const uint8_t *,int);
 
 static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,int bound)
 {
@@ -11328,7 +11328,9 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
                 ((mode==0||mode==2)&&completed_registered_motion_call(s,0,10,0)&&
                  bound_recovery_row(s,mode?0x648:0x674));
             const int sidestep=!arena&&(mode==2||md1)&&bound_pursuit_sidestep(s);
-            const int guard=md1&&registered_unarmed_guard_exit(s,p);
+            /* 23B3D0 can choose capture before releasing the looping
+             * guard, including the unarmed R103 pair in pursuit mode. */
+            const int guard=(md1||arena)&&registered_unarmed_guard_exit(s,p,arena);
             /* 214298 can also finish the unarmed turn before 262AA8
              * selects 18. Its 11-frame clip uses a five-frame blend. */
             const int turn=!arena&&mode==2&&word(p+0x564)==0x202&&
@@ -11378,13 +11380,14 @@ static int registered_em02_counter_exit(const gh_enemy202_move *s,const uint8_t 
 
 /* Unarmed MD1 and MD4 can leave 23AFD8 directly for 21A538.
  * Keep the completed guard C1 through the new attack's release. */
-static int registered_unarmed_guard_exit(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_unarmed_guard_exit(const gh_enemy202_move *s,const uint8_t *p,int arena_capture)
 {
     const gh_actor_motion *m=s->runtime.motion;
     /* 23B39C counts down 600 independently of the looping 7C4. */
     const unsigned mode=word(p+0x16c4);
     return !half(p+0x3ac)&&number(word(p+0x173c))<=0&&number(word(p+0x600))<=0&&
-        positive_hp(p)&&((mode<=1&&registered_md1_walk_owner(s,p,mode))||unarmed_md4_counter_owner(s,p))&&
+        positive_hp(p)&&(arena_capture?mode==2&&p[0x17c3]<=1&&arena_unarmed_pair_owner(s,p,1):
+           (mode<=1&&registered_md1_walk_owner(s,p,mode))||unarmed_md4_counter_owner(s,p))&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x7c4)&&
         m->sequence_time>=0&&m->sequence_time<m->motion.frames&&!memcmp(p+0x41c,&m->sequence_time,4);
 }
@@ -11442,7 +11445,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
         if(!home&&!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
            !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
            !(unarmed_md4_counter_owner(s,p)&&bound_md1_front_pair(s,p))&&
-           !registered_em02_counter_exit(s,p)&&!registered_unarmed_guard_exit(s,p)&&
+           !registered_em02_counter_exit(s,p)&&!registered_unarmed_guard_exit(s,p,0)&&
            /* 262AA8 can select another 1500 while the old C1 remains bound. */
            !(word(p+0x2f4)==0x1500&&registered_md1_melee_window(s,p))){
             /* 2147D0 can hand either sidestep to 262AA8. The issued
