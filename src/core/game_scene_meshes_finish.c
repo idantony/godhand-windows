@@ -67,7 +67,7 @@ gh_scene_mesh_status gh_scene_meshes_finish_object_reference(gh_scene_meshes*s,g
  const gh_scene_mesh_descriptor*d=&o->descriptor;const uint8_t*desc=d->script.bytes+d->mesh.descriptor_offset;
  /* Original bit23 is consumed only by318C1C TEST; bit26 and bit11
   * enter the separately recovered319520 Euler and319970 sine-UV paths. */
- if((d->mesh.flags&~0xc697cb60u)||d->node_flags!=0x1001000u||!s->tables->scroll_texture.bytes)return fail(s,0x31d3d0,0,GH_MESH_UNSUPPORTED);
+ if((d->mesh.flags&~0xc697cb70u)||d->node_flags!=0x1001000u||!s->tables->scroll_texture.bytes)return fail(s,0x31d3d0,0,GH_MESH_UNSUPPORTED);
  /* Initial pose uses the SCR scale and angles. 3187D8 converts the separate
   * angular velocity at +4C from degrees and enables flag index 3. */
  float angle[3],scale[3],angular_speed[3];
@@ -143,6 +143,9 @@ gh_scene_mesh_status gh_scene_meshes_finish_object_reference(gh_scene_meshes*s,g
  w32(p+0x254,0xc0000000);w16(p+0x2ae,(uint16_t)distance_tenths);p[0x2b0]=(uint8_t)((distance_tenths*15)/100);w32(p+0x2b8,half_bits(u16(desc+0x48)));
  uint32_t model_flags=u32(p+0x350)&~0x10000000u;
  if(rotates)model_flags|=0x10000000u;
+ /* 318ACC-318AF4: authored bit4 sets the same node geometry-disable bit.
+  * Model/setup remains live; original14B1A4 skips this node geometry. */
+ if(d->mesh.flags&0x10u)w32(node+0x380,u32(node+0x380)|1u);
  /* 318AFC-318B3C routes scroll flags 25, 26 and 5 to late Scenario update. */
  if(d->mesh.flags&0x06000020u)model_flags|=0x20000000u;
  w32(p+0x350,model_flags);

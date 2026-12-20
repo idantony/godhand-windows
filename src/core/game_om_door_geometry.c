@@ -45,6 +45,19 @@ gh_scene_placement_status gh_om_door_release_collision_001bd3f0(gh_om_door_geome
     return GH_PLACE_OK;
 }
 
+gh_scene_placement_status gh_om_door_set_close_001bd120(gh_om_door_geometry *state)
+{
+    if(!initialized_door(state))return GH_PLACE_ARGUMENT;
+    uint8_t *p=state->object->view.bytes;
+    uint32_t flags=w(p+0x620);
+    if((flags&3u)==1u&&p[0x2f4]<2){
+        flags&=~1u;
+        memcpy(p+0x620,&flags,sizeof(flags));
+        p[0x2f4]=0;p[0x2f5]=2;p[0x2f6]=0;p[0x2f7]=0;
+    }
+    return GH_PLACE_OK;
+}
+
 gh_scene_placement_status gh_om_door_set_open_001bcfb0(gh_om_door_geometry *state,
     int direction,int immediate)
 {

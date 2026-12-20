@@ -85,6 +85,17 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   gh_om_object *door=&factory.objects[64+gate];const uint8_t *bytes=door->view.bytes;
   C(w(bytes+0x638)==original_yaw[gate]&&w(bytes+0x104)==original_yaw[gate]&&
     (w(bytes+0x620)&3)==3&&bytes[0x2f5]==1&&door->initialization->geometry_state.box);
+  gh_om_door_geometry *geo=&door->initialization->geometry_state;
+  C(!gh_om_door_set_close_001bd120(geo)&&(w(bytes+0x620)&3)==3&&bytes[0x2f5]==1);
+  uint8_t *raw_door=door->view.bytes;
+  uint8_t before[4];memcpy(before,raw_door+0x2f4,4);
+  C(!gh_om_door_set_lock_001bd178(geo,0));
+  raw_door[0x2f4]=2;
+  C(!gh_om_door_set_close_001bd120(geo)&&(w(bytes+0x620)&3)==1&&bytes[0x2f5]==1);
+  raw_door[0x2f4]=1;
+  C(!gh_om_door_set_close_001bd120(geo)&&!(w(bytes+0x620)&3)&&w(bytes+0x2f4)==0x200u);
+  C(!gh_om_door_set_open_001bcfb0(geo,(int)gate,0)&&!gh_om_door_set_lock_001bd178(geo,1));
+  C(!memcmp(before,bytes+0x2f4,4)&&(w(bytes+0x620)&3)==3);
  }
  flow.permit_audio=1;
  C(gh_r100_battle_tail_00001e80(&battle)==GH_R100_SCRIPT_UNSUPPORTED&&
