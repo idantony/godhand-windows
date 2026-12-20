@@ -301,6 +301,66 @@ static void check_r303_em78_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
  const size_t reentry_used=gh_heap_used(heap);gh_game_title_player *same=NULL;
  C(!gh_enemy_ems_set_002952d0(owner,&set,0,&same,&pc)&&same==actor&&serial==2&&reentry_used==gh_heap_used(heap)&&
    !memcmp(&reentry_mt,&init->random,sizeof(reentry_mt))&&r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
+ /* Original REL644 activates the real second row on the same EMS owner. */
+ {
+  const gh_game_mt partner_mt=init->random;const uint8_t hud=fields[0x21e8];
+  const uint32_t serial_before=serial,rate_bits=word((uint8_t*)&work.canonical_rate574);
+  const uint16_t saved_partner_hp=11;memcpy(room.active+12+24+22,&saved_partner_hp,2);
+  const uint32_t sound_flags=word((uint8_t*)&work+0x5e4);put((uint8_t*)&work+0x5e4,sound_flags|0x20000000u);
+  put((uint8_t*)&work.canonical_rate574,0x7fc00000);
+  gh_enemy_ems_set_call partner_call={0};gh_game_title_player *partner=NULL;
+  gh_scene_placement_status partner_status=gh_enemy_ems_set_002952d0(owner,&partner_call,1,&partner,&pc);
+  if(partner_status!=GH_PLACE_UNSUPPORTED||pc!=0x157c18)fprintf(stderr,"R303 partner pause status%d pc%X stage%u serial%u\n",partner_status,pc,partner_call.stage,serial);
+  C(partner_status==GH_PLACE_UNSUPPORTED&&pc==0x157c18&&partner_call.stage==1&&!partner&&serial==serial_before+1&&
+    !memcmp(&partner_mt,&init->random,sizeof(partner_mt)));
+  C(!gh_enemy_manager_get_00290868(init,1,&partner)&&partner);
+  C(gh_enemy278_is_r303_partner(&partner_call.request,0x303)&&!gh_enemy278_is_r303_entry(&partner_call.request,0x303)&&
+    !gh_enemy_stage3_is_cem00_entry(&partner_call.request,0x303)&&partner_call.request.flags==0x44000000u);
+  const uint64_t paused=hash(partner->view.bytes,partner->view.size);const size_t used=gh_heap_used(heap);
+  gh_game_title_player *pending_partner=partner;partner=NULL;
+  C(gh_enemy_ems_set_002952d0(owner,&partner_call,1,&partner,&pc)==GH_PLACE_UNSUPPORTED&&pc==0x157c18&&!partner&&
+    hash(pending_partner->view.bytes,pending_partner->view.size)==paused&&gh_heap_used(heap)==used&&serial==serial_before+1&&
+    !memcmp(&partner_mt,&init->random,sizeof(partner_mt)));
+  for(unsigned bad=0;bad<8;bad++){
+   gh_enemy_request changed=partner_call.request;
+   if(!bad)changed.entry_number=0;if(bad==1)changed.appearance=0;if(bad==2)changed.flags=0xc4000000u;
+   if(bad==3)changed.flags^=0x40000000u;if(bad==4)changed.dependency_kind=0x278;if(bad==5)changed.dependency_flags=1;
+   if(bad==6)changed.object_kind=0x202;uint16_t room_id=work.room;if(bad==7)work.room=0x304;
+   gh_enemy_entry denied={0};int ready=1;C(!gh_enemy278_is_r303_partner(&changed,work.room)&&
+    gh_enemy_entry_002905d0(&denied,&b.entry,&changed,0,0,&ready)==GH_ACTOR_MODEL_UNSUPPORTED&&!ready&&!denied.published&&
+    !denied.object.allocation.pointer&&gh_heap_used(heap)==used&&serial==serial_before+1&&!memcmp(&partner_mt,&init->random,sizeof(partner_mt)));
+   work.room=room_id;
+  }
+  put((uint8_t*)&work+0x5e4,sound_flags); /* Sound prefix already completed. */
+  put((uint8_t*)&work.canonical_rate574,rate_bits);
+  partner_status=gh_enemy_ems_set_002952d0(owner,&partner_call,1,&partner,&pc);
+  if(partner_status)fprintf(stderr,"R303 partner Init status%d pc%X stage%u\n",partner_status,pc,partner_call.stage);
+  C(!partner_status&&partner==pending_partner&&partner_call.stage==2&&serial==serial_before+1);
+  uint32_t partner_handle;gh_enemy_ems_live companion={0};
+  C(!gh_enemy_ems_handle_for_actor(owner,partner,&partner_handle)&&partner_handle&&
+    !gh_enemy_ems_live_at(owner,partner_handle,&companion)&&companion.enemy202&&companion.physical_row==1&&
+    companion.enemy202->stage==13&&gh_enemy_entry_model_has_registered_resource(companion.model)&&
+    companion.enemy202->entry.initialize.model.occurrence==1&&companion.model->part_count==29);
+  gh_enemy_actor *em=companion.enemy202;const uint8_t *cp=partner->view.bytes;
+  C(word(cp+0x548)==0x00420042&&word(cp+0x2f4)==0x7b00&&word(cp+0x430)==0x3f800000&&
+    word(cp+0x110)==0x3f800000&&word(cp+0x114)==0x3f800000&&word(cp+0x118)==0x3f800000&&
+    !cp[0x615]&&!cp[0x616]&&!cp[0x622]&&!cp[0x17c1]&&cp[0x531]==3&&cp[0x1868]==1&&
+    word(cp+0x76c)==0x3fb33333&&!memcmp(cp+0x17b8,(const uint8_t[]){0,0,0,0,0,2},6)&&
+    !em->entry.initialize.effect_bank.bytes&&!em->entry.initialize.second_effect_bank.bytes&&!em->tail.spring_records.pointer&&
+    em->motion.motion_offset==word(em->entry.resource.bytes+0xcf8)&&em->motion.sequence_offset==word(em->entry.resource.bytes+0xcfc)&&
+    em->motion.motion.motion.frames==41&&em->solids.sphere->radius_bits==0x3e99999a&&fields[0x21e8]==hud&&
+    r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
+  gh_game_mt expected_partner=partner_mt;uint32_t draws[6];for(unsigned i=0;i<6;i++)C(!gh_game_mt_next_0030f348(&expected_partner,draws+i));
+  C(!memcmp(&expected_partner,&init->random,sizeof(expected_partner))&&!memcmp(em->timers.words,draws+2,12)&&
+    em->final.final_random==draws[5]&&!(word(cp+0x16d0)&0x200u)); /* Authored04000000 clears random mode. */
+  const uint64_t complete=hash(cp,partner->view.size);const size_t complete_used=gh_heap_used(heap);gh_game_title_player *same_partner=NULL;
+  C(!gh_enemy_ems_set_002952d0(owner,&partner_call,1,&same_partner,&pc)&&same_partner==partner&&
+    complete==hash(cp,partner->view.size)&&complete_used==gh_heap_used(heap)&&serial==serial_before+1&&
+    !memcmp(&expected_partner,&init->random,sizeof(expected_partner)));
+  C(!gh_enemy_ems_start_stamp_action_00295ce8(owner,init,1,&pc)&&(word(cp+0x16d0)&0x20000000u)&&word(cp+0x2f4)==0x7b00&&
+    !memcmp(&expected_partner,&init->random,sizeof(expected_partner)));
+  puts("PASS R303 originalREL644 SetEm1/StartAction,actual278 MD1/29parts/20F HP66/app13 CF8/7B00,noBossFX/HUD/springs,6orderedMT,8request refusals/rate pause/retry/idempotence");
+ }
  gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);C(!gh_scene_dynamic_release(&dynamic));
  puts("PASS R303 EM78 manager/direct mark,6owner negatives,2Trans aging/mode3/sound-borrow retry,D0+9E release,savedHP page/recreate freshHP/newhandle/4MT/HUDincrement/idempotence");
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!r303_bank_refs(effects,0xd0)&&!r303_bank_refs(effects,0x9e)&&

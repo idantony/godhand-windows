@@ -74,6 +74,18 @@ static void check_r302_items(gh_disc*disc,const uint8_t*elf,size_t elf_size)
    if(bad==2)bytes[0x214]^=1;if(bad==3)o->resource.source.generation--;if(bad==4)m->native_identity=m;
    if(bad==5)bytes[0x2fe]^=1;if(bad==6)bytes[0x560]^=1;if(bad==7)bytes[0x5b0]^=0x20;o->source=record;work.room=old_room;
   }
+  if(i==3){
+   /* Real R302 REL034C runs after OMS Init, before the first ordinary Move. */
+   const uint32_t treasure_id=0xa2a;memcpy(bytes+0x560,&treasure_id,4);
+   for(unsigned bad=0;bad<3;bad++){
+    const uint32_t old=w(bytes+0x560);const uint16_t old_room=work.room;const gh_game_mt mt=hitstate->random;
+    if(!bad)bytes[0x560]^=1;if(bad==1)work.room=0x206;if(bad==2)o->source.type=0x3e1;
+    uint8_t copy[0x690];memcpy(copy,bytes,sizeof(copy));const size_t used=gh_heap_used(heap);gh_om_frame_state denied={0};
+    C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc)!=GH_OBJSTEP_OK&&!denied.bound&&
+      !memcmp(&mt,&hitstate->random,sizeof(mt))&&used==gh_heap_used(heap)&&!memcmp(copy,bytes,sizeof(copy)));
+    memcpy(bytes+0x560,&old,4);work.room=old_room;o->source.type=0x3da;
+   }
+  }
   gh_om_frame_state frame={0};C(!gh_om_frame_bind_environment(&frame,&environment)&&!gh_om_frame_bind_runtime(&frame,&runtime));
   const unsigned before_calls=probe.calls;const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};const int rounding=fegetround();
   for(unsigned tick=0;tick<80;tick++){
@@ -85,6 +97,12 @@ static void check_r302_items(gh_disc*disc,const uint8_t*elf,size_t elf_size)
    if(result)fprintf(stderr,"R302 item%u tick%u status%d pc%X phase%u\n",i,tick,result,pc,frame.phase);
    C(!result&&frame.complete&&fegetround()==modes[tick/20]&&!memcmp(save,saved,sizeof(save))&&!memcmp(o->view.alias_f0,rows[i].bytes,12));
   }C(!fesetround(rounding)&&probe.calls==before_calls+2&&bytes[0x2f6]==3);
+  if(i==3){
+   C(w(bytes+0x560)==0xa2a&&w(bytes+0x67c)==0xffff);const uint32_t authored=0xffff;memcpy(bytes+0x560,&authored,4);
+   C(!gh_om_frame_next_call(&frame)&&!gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc)&&frame.complete);
+   const uint32_t assigned=0xa2a;memcpy(bytes+0x560,&assigned,4);
+   C(!gh_om_frame_next_call(&frame)&&!gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc)&&frame.complete);
+  }
   /* New placed class grants neither a currency payout nor the old close pickup. */
   C(gh_om_r101_item_collect_001c24e8(o->initialization)==GH_PLACE_UNSUPPORTED);
  }

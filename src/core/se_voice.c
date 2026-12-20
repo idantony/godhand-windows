@@ -4414,13 +4414,13 @@ static int enemy_death_cue_profile(const struct voice *v,int16_t bank,int16_t pr
     (w(sample+4)==11025&&w(sample+8)==0x5fcb80ff&&!w(sample+12)));
 }
 
-/* EMAD.SES program 12h is shared by R102/R204 and R300 stamp 19. */
+/* EMAD.SES program 12h is shared by R102/R204/R404 stamp 63 and R300 stamp 19. */
 static int emad_room_loop(const struct voice *v,int16_t bank,int16_t program,const uint8_t *p)
 {
  const gh_actor_model *model=v->model;
  if(!v->source_owner||bank<1||bank==2||bank==3||(program!=0x12&&program!=0)||v->requested_program!=program||
     v->part_index!=-1||!model||!model->work||
-    (model->work->room!=0x105&&((model->work->room!=0x102&&model->work->room!=0x204&&model->work->room!=0x300)||program!=0x12))||
+    (model->work->room!=0x105&&((model->work->room!=0x102&&model->work->room!=0x204&&model->work->room!=0x300&&model->work->room!=0x404)||program!=0x12))||
     model->root.original_vtable214!=0x44a528||!model->root.bytes||model->root.size<0x1554)
   return 0;
  const uint8_t *actor=model->root.bytes;

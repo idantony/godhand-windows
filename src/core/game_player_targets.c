@@ -1,5 +1,6 @@
 #include "game_player_targets.h"
 #include "game_om359.h"
+#include "game_om31f.h"
 #include "game_scene_at_geometry.h"
 #include "game_camera.h"
 #include "game_actor_inverse.h"
@@ -95,13 +96,22 @@ static gh_player_target_status object_target_position(const gh_player_target_bin
 {
  const uint8_t *method=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x68,8);
  if(!method||half(method))return fail(frontier,call_pc,GH_PLAYER_TARGET_UNSUPPORTED);
- if(w(method+4)==0x1aa058&&view->original_vtable214==0x427cf0&&b->pools&&handle){
+ const int press=w(method+4)==0x195850&&view->original_vtable214==0x424b68;
+ if((press||(w(method+4)==0x1aa058&&view->original_vtable214==0x427cf0))&&b->pools&&handle){
   for(size_t i=0;i<b->pools->object_slots;i++){
    const gh_room_object_binding *slot=b->pools->objects+i;
    if(slot->handle!=handle||slot->kind!=GH_ROOM_OBJECT_OM||!slot->object||!slot->owner)continue;
    gh_om_object *arm=slot->object;
    if(arm->view.bytes!=view->bytes||arm->view.size!=view->size||arm->view.alias_f0!=view->alias_f0||
-      arm->handle!=handle||arm->runtime_kind!=0x359||!arm->initialization)break;
+      arm->handle!=handle||(press?arm->source.type!=0x31f:arm->runtime_kind!=0x359)||!arm->initialization)break;
+   if(press){
+    gh_om_init_state *state=arm->initialization;
+    const gh_om_factory *owner=NULL;
+    if(gh_om31f_registered_owner(&state->model,&owner)!=arm||owner!=slot->owner)break;
+    if(gh_om31f_target_position_00195850(state,b->player,position))
+     return fail(frontier,state->frontier?state->frontier:0x195850,GH_PLAYER_TARGET_UNSUPPORTED);
+    return GH_PLAYER_TARGET_OK;
+   }
    gh_om359_state *state=(gh_om359_state *)arm->initialization;
    const gh_om_factory *owner=NULL;
    if(gh_om359_registered_owner(&state->common.model,&owner)!=arm||owner!=slot->owner)break;
@@ -109,7 +119,7 @@ static gh_player_target_status object_target_position(const gh_player_target_bin
     return fail(frontier,state->common.frontier?state->common.frontier:0x1aa058,GH_PLAYER_TARGET_UNSUPPORTED);
    return GH_PLAYER_TARGET_OK;
   }
-  return fail(frontier,0x1aa058,GH_PLAYER_TARGET_UNSUPPORTED);
+  return fail(frontier,w(method+4),GH_PLAYER_TARGET_UNSUPPORTED);
  }
  const uint8_t *data=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x80,8);
  if(w(method+4)!=0x2a93a8||!data||half(data)||w(data+4)!=0x2a9458)

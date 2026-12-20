@@ -1,5 +1,6 @@
 /* Original315E40 ->1A9858/1A9A30, cOm59, A00 bytes, VT427CF0. */
 #include "game_om359.h"
+#include "game_om31f.h"
 #include "game_om_base.h"
 #include "game_om_frame.h"
 #include "game_actor_model_nodes.h"
@@ -92,21 +93,34 @@ gh_scene_placement_status gh_om359_set_parent_001aad88(gh_om_object*arm,gh_om_ob
  s->parent=parent;s->parent_factory=pf;s->parent_handle=parent->handle;s->parent_source=parent->resource.source;
  uint8_t*p=arm->view.bytes;wr(p,0x9a0,parent->handle);wr(p,0x9a4,(uint32_t)part);memcpy(p+0x9b0,position,12);memcpy(p+0x9c0,rotation,12);return GH_PLACE_OK;
 }
+/* 195850 and 1AA058 perform the same signed node lookup, shape-center
+ * query and Y clamp. Their node selectors and result slots differ. */
+static gh_scene_placement_status shape_target(gh_om_init_state*s,const gh_title_player_view*player,
+ float position[3],uint32_t pc,unsigned index_offset,unsigned result_offset)
+{
+ if(!s||!s->object||!position||!s->object->view.alias_f0)return GH_PLACE_ARGUMENT;
+ uint8_t*p=s->object->view.bytes;const uint8_t*selected=NULL;
+ if(s->hitarea_created&&!s->hitarea.fallback){for(unsigned i=0;i<512;i++){
+  const uint8_t*node;gh_collision_pair_shape shape;gh_hitarea_status e=gh_hitarea_node_at(&s->hitarea,i,&node,&shape);
+  if(e==GH_HITAREA_BOUNDS)break;if(e){s->frontier=0x1fd8d8;return GH_PLACE_UNSUPPORTED;}
+  if((int16_t)hh(node+0x2c)!=(int32_t)rd(p+index_offset))continue;
+  if((rd(shape.record)&0x203u)==3u){if(gh_collision_pair_shape_position(&shape,&selected)){s->frontier=pc+0x60;return GH_PLACE_UNSUPPORTED;}}break;
+ }}
+ if(!selected){memcpy(position,s->object->view.alias_f0,12);return GH_PLACE_OK;}
+ if(!player||!player->bytes||!player->alias_f0||player->size<0x108){s->frontier=0x2db6b0;return GH_PLACE_UNSUPPORTED;}
+ float at[3];memcpy(at,selected,12);at[1]=add(at[1],-2.0f);float floor=add(rf(player->alias_f0+4),.5f);if(at[1]<floor)at[1]=floor;
+ for(unsigned i=0;i<3;i++)if(!isfinite(at[i])){s->frontier=pc;return GH_PLACE_UNSUPPORTED;}
+ memcpy(p+result_offset,at,12);memcpy(position,at,12);return GH_PLACE_OK;
+}
 gh_scene_placement_status gh_om359_target_position_001aa058(gh_om359_state*s,const gh_title_player_view*player,float position[3])
 {
- if(!s||!position||gh_om359_registered_owner(&s->common.model,NULL)!=s->common.object)return GH_PLACE_ARGUMENT;
- uint8_t*p=s->common.object->view.bytes;const uint8_t*selected=NULL;
- if(s->common.hitarea_created&&!s->common.hitarea.fallback){for(unsigned i=0;i<512;i++){
-  const uint8_t*node;gh_collision_pair_shape shape;gh_hitarea_status e=gh_hitarea_node_at(&s->common.hitarea,i,&node,&shape);
-  if(e==GH_HITAREA_BOUNDS)break;if(e)return fail(s,0x1fd8d8,GH_PLACE_UNSUPPORTED);
-  if((int16_t)hh(node+0x2c)!=(int32_t)rd(p+0x618))continue;
-  if((rd(shape.record)&0x203u)==3u){if(gh_collision_pair_shape_position(&shape,&selected))return fail(s,0x1aa0b8,GH_PLACE_UNSUPPORTED);}break;
- }}
- if(!selected){memcpy(position,s->common.object->view.alias_f0,12);return GH_PLACE_OK;}
- if(!player||!player->bytes||!player->alias_f0||player->size<0x108)return fail(s,0x2db6b0,GH_PLACE_UNSUPPORTED);
- float at[3];memcpy(at,selected,12);at[1]=add(at[1],-2.0f);float floor=add(rf(player->alias_f0+4),.5f);if(at[1]<floor)at[1]=floor;
- for(unsigned i=0;i<3;i++)if(!isfinite(at[i]))return fail(s,0x1aa058,GH_PLACE_UNSUPPORTED);
- memcpy(p+0x630,at,12);memcpy(position,at,12);return GH_PLACE_OK;
+ if(!s||gh_om359_registered_owner(&s->common.model,NULL)!=s->common.object)return GH_PLACE_ARGUMENT;
+ return shape_target(&s->common,player,position,0x1aa058,0x618,0x630);
+}
+gh_scene_placement_status gh_om31f_target_position_00195850(gh_om_init_state*s,const gh_title_player_view*player,float position[3])
+{
+ if(!s||gh_om31f_registered_owner(&s->model,NULL)!=s->object)return GH_PLACE_ARGUMENT;
+ return shape_target(s,player,position,0x195850,0x60c,0x620);
 }
 gh_scene_placement_status gh_om359_follow_001aade0(gh_om359_state*s)
 {

@@ -15,9 +15,10 @@ gh_tm3_error gh_tm3_open(const void*raw,size_t n,gh_tm3_bundle*out){
  *out=(gh_tm3_bundle){b,n,count};return GH_TM3_OK;
 }
 /* 151168 reads positive transfer6 PSMT4 as CT32 at W/2 and H/4.
- * EL10 member zero adds a four-page pitch and two rows of indexed pages. */
+ * EL10 and R302 SCP member zero have four pages per row, with
+ * two and four rows of indexed pages respectively. */
 static int fast4_dimensions(unsigned w,unsigned h){
- return ((w==128||w==256)&&(h==128||h==256||h==512))||(w==512&&h==256);
+ return ((w==128||w==256)&&(h==128||h==256||h==512))||(w==512&&(h==256||h==512));
 }
 static int direct8_dimensions(unsigned w,unsigned h){
  /* Transfer 0 keeps both the 64x64 rows and EM14's 64x32 rows linear. */

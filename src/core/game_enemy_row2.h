@@ -34,6 +34,7 @@ int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_is_cem00_placement(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy278_is_r303_entry(const gh_enemy_request *,uint16_t room);
+int gh_enemy278_is_r303_partner(const gh_enemy_request *,uint16_t room);
 int gh_enemy252_is_r302_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request *,uint16_t room);
 /* Outputs remain untouched for a flag/dependency with no recovered exchange. */
