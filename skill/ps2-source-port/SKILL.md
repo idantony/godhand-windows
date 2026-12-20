@@ -717,6 +717,24 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+* Keep a fast route and a control route on the same revision. For combat,
+  exercise a movement or impact with an HP floor, then remove the floor for
+  the death and cleanup test. For transitions, first hold just the selected
+  actor's update. Keep registration, model, manager slot, HP and ownership
+  intact. Repeat with updates enabled. Log every skipped task separately.
+* Reuse a room's real gate and jump callbacks with developer-supplied keys.
+  Align the confirmation input to that room's own door transition. Log the
+  destination placement owner and previous row count before resetting a
+  private test page. Never apply that reset to a real save.
+* For a route blocked during loading, use `scripts/check-room-window.py`
+  with `--via`, `--room`, `--last`, `--minimum` and `--loading-stop`.
+  The minimum applies to each prior room. Each must complete states 3, 4
+  and 5 in order. A terminal loading stop proves entry only. Omit
+  `--loading-stop` to verify a continuous run in the destination.
+* Resolve random calls by actual imports and verify both generator states.
+  A placement or timing change can select an untested sound variation.
+  Keep rejection tests for earlier callers when expanding a sound profile.
+
 * For direct travel, dispatch through the existing room request and the
   destination's authored spawn. After room selection and before placement,
   verify the target handle, owner and extent. Reset only the target's volatile

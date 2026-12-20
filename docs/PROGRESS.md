@@ -5,6 +5,46 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage3-doors"></a>
+## Four Stage 3 doors / 第三关连续通过四道门
+
+Source `b898f707` passed 449 standard and 20 optional checks across 400
+native modules. All 11 Windows targets built. The private CPU tests used
+that source with an assistance and logging overlay. They started from
+R101 via direct travel, initialized fresh destination placements in RAM,
+and used developer health and inventory controls. The long route skipped
+the R303 intro, enemies and boss tasks. The test invoked gate and door
+callbacks and supplied confirmation input. The game handled the key
+deductions, loading, updates and exits.
+
+| Room / 房间 | First load tick / 加载起始帧 | Updates before exit / 退出前更新帧数 |
+|---|---|---|
+| R300 | 849 | 376 |
+| R303 | 1,290 | 376 |
+| R304 | 1,702 | 382 |
+| R305 | 2,144 | 376 |
+| R302 | 2,557 | Loading stopped at tick 2,578 / 加载停在第 2,578 帧 |
+
+The last stop was the first R302 enemy, kind `0x252` at `0x002905D0`.
+A separate pass ended in R305 with 1,331 consecutive updates. Direct R304
+and R305 tests completed 903 and 2,276 updates. Starting in R304 with
+enemy movement enabled, an assisted door test ran 1,435 updates in R305.
+The room logic now drives 27 Chihuahua actors with separate frame-byte
+and MT random draws, including waiting, turning, running and returning.
+These CPU runs leave graphics, player-controlled clears and ordinary
+save continuity through these rooms unverified.
+
+源码 `b898f707` 的 400 个原生模块通过了 449 项常规检查和 20 项可选检查，
+11 个 Windows 目标均构建成功。私有测试从 R101 跳到指定房间，在内存中
+初始化目标房间的布置，使用生命值保护和道具补给。长路线跳过了 R303
+开场、敌人和 Boss 任务。测试主动触发门的回调并输入确认，游戏执行扣钥匙、
+加载、更新与退出。R302 首个敌人 `0x252` 在 `0x002905D0` 停住。
+
+另一次长路线停留在 R305 连续运行了 1,331 帧。直接进入 R304、R305 分别
+运行了 903 和 2,276 帧。从 R304 带正常行动的敌人过门后，R305 连续运行
+1,435 帧。房间逻辑已驱动 27 只小狗的等待、转向、奔跑与返回动作。
+这批测试尚未验证画面、玩家自主过关或连续存档的正确性。
+
 <a id="stage3-updates"></a>
 ## Live room updates in Stage 3 / 第三关房间持续运行
 

@@ -2,6 +2,115 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T20:55:50.942802+00:00",
+    "full_verification_source": "b898f707ddc1fd2d01959f7353d972bf6dcdaa8a",
+    "native_tests_passed": 449,
+    "native_steps_passed": 1346,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 469,
+    "native_modules_prepared": 400,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Assisted CPU runs without presentation. Unassisted New Game remains at the R103 twin fight.",
+    "assisted_handoffs": {
+      "source": "b898f707",
+      "assisted": true,
+      "graphics_presented": false,
+      "via": [
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302"
+      ],
+      "controls": [
+        "Travel from R101",
+        "Fresh in-memory placement pages",
+        "Health floor and key grants",
+        "Gate and door callbacks with scripted confirmations"
+      ],
+      "skipped": [
+        "R303 intro, enemies and boss tasks",
+        "Ordinary stage objectives"
+      ],
+      "states_before_final_room": [
+        3,
+        4,
+        5
+      ],
+      "completed_room_updates": [
+        376,
+        376,
+        382,
+        376
+      ],
+      "loading_stop": {
+        "room": "R302",
+        "state": 3,
+        "tick": 2578,
+        "frontier": "0x002905D0",
+        "enemy_kind": "0x252",
+        "stamp": 0
+      }
+    },
+    "assisted_room_updates": {
+      "source": "b898f707",
+      "assisted": true,
+      "graphics_presented": false,
+      "state": 4,
+      "runs": [
+        {
+          "room": "R305",
+          "via": [
+            "R101",
+            "R300",
+            "R303",
+            "R304",
+            "R305"
+          ],
+          "first_tick": 2163,
+          "last_tick": 3493,
+          "updates": 1331
+        },
+        {
+          "room": "R305",
+          "via": [
+            "R101",
+            "R304",
+            "R305"
+          ],
+          "first_tick": 1309,
+          "last_tick": 2743,
+          "updates": 1435
+        },
+        {
+          "room": "R304",
+          "via": [
+            "R101",
+            "R304"
+          ],
+          "first_tick": 891,
+          "last_tick": 1793,
+          "updates": 903
+        },
+        {
+          "room": "R305",
+          "via": [
+            "R101",
+            "R305"
+          ],
+          "first_tick": 868,
+          "last_tick": 3143,
+          "updates": 2276
+        }
+      ]
+    }
+  },
+  "milestone_7aac483d": {
+    "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T19:47:33.182720+00:00",
     "full_verification_source": "7aac483d75a2fe3ad2129b9795cee438a8a1ff2f",
     "native_tests_passed": 447,

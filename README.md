@@ -9,6 +9,15 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**An assisted Stage 3 run passed four doors and reached R302 loading.**
+The Windows CPU test followed R300 → R303 → R304 → R305 → R302. It
+used keys supplied by the test, triggered the door callbacks and skipped
+the R303 boss. R302 stopped on its first enemy. A separate run kept the
+R304 enemies active and completed 1,435 updates in R305 after the door.
+These runs did not present graphics. Unassisted New Game still reaches
+the R103 twins.
+[Conditions and results](docs/PROGRESS.md#stage3-doors)
+
 **Stage 3 now runs its first room with enemies and objects in an assisted Windows test.**
 After the Stage 2 results and map transitions, R300 ran 1,442 consecutive
 game updates. A direct room test ran 898 updates. Both used private test
@@ -639,6 +648,13 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**第三关辅助测试已连续通过四道门，进入 R302 加载。**
+Windows CPU 回放走过 R300 → R303 → R304 → R305 → R302。测试补了钥匙，
+主动触发开门回调，跳过了 R303 的 Boss 战。R302 加载停在首个敌人的创建。
+另一条路线让 R304 敌人正常行动，过门后在 R305 连续更新了 1,435 帧。
+这批测试没有显示画面。无辅助新游戏的最远实测位置仍为 R103 双人战。
+[测试条件和结果](docs/PROGRESS.md#stage3-doors)
 
 **Windows 辅助测试已能在第三关首个房间 R300 带敌人和物件连续运行。**
 经第二关结算和地图切换进入 R300 后，游戏逻辑连续更新了 1,442 帧。直接跳房复测

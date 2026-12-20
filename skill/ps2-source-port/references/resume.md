@@ -1,5 +1,17 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 3 door transitions, 2026-12-21
+
+* Source b898f707 passed 449 standard and 20 optional tests and all eleven
+  Windows builds. The assisted R300 → R303 → R304 → R305 → R302 route
+  stopped in loading at tick 2578, kind 252, PC 002905D0. It supplied keys,
+  drove door callbacks, reset destination placement pages and omitted
+  R303 enemy and boss tasks. See docs/PROGRESS.md for controls.
+* Run the R304 to R305 branch with live enemies as a control. Expect 1435
+  continuous R305 updates on the recorded branch. Check direct and
+  post-door RNG streams separately. Keep R103 twins as the unassisted
+  New Game high-water mark and report CPU and rendered runs separately.
+
 ## Stage 3 room updates, 2026-12-21
 
 * Source 7aac483d passed 447 standard and 20 optional tests and eleven
