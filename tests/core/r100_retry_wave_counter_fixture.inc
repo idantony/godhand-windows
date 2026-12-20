@@ -322,26 +322,28 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   m->original_call.release_previous=1;m->original_call.candidate_offset=m->sequence_offset;
   e[0x17ac]=62;e[0x640]=20;enemy->timers.room_weapon_handle=0;
  }
- /* R102 can interrupt 2E0, 19C, the last 3D4 sample or a lateral step.
+ /* R102 can interrupt 2E0, 19C, a 6B step or a lateral step.
   * Reuse the published Take and require its cleared counter fields. */
  const gh_enemy_request opening=entry->request;
  const gh_actor_motion saved_clip=*m;
  uint8_t *after=malloc(entry->object.view.size);CHECK(after);
  memcpy(after,e,entry->object.view.size);
- for(unsigned pose=0;pose<6;++pose){
-  const int retreat=pose==2,final=pose==3,east=retreat||final,side=pose>=4;
+ static const uint16_t step_rows[]={0x3c4,0x3cc,0x3d4,0x3dc,0x3ec};
+ for(unsigned pose=0;pose<6+sizeof(step_rows)/sizeof(*step_rows);++pose){
+  const int retreat=pose==2,final=pose==3,step=pose>=6;
+  const int east=retreat||final||step,side=pose==4||pose==5;
   *m=saved_clip;memcpy(e,after,entry->object.view.size);
   init->random=expected;entry->b.work->room=0x102;
   entry->request.entry_number=e[0x640]=east?3:16;
   entry->request.appearance=e[0x1650]=east?1:0;
   entry->request.flags=east?0:0x10000000u;memset(e+0x1644,0,4);
-  memcpy(e+0x16d0,&(uint32_t){final?0x04008000:0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+  memcpy(e+0x16d0,&(uint32_t){final||step?0x04008000:0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   if(retreat)memcpy(e+0x2f4,&(uint32_t){0x0a00},4);
-  const unsigned offset=side?(pose==4?0xd4:0xcc):final?0x3d4:pose==1?0x19c:0x2e0;
+  const unsigned offset=step?step_rows[pose-6]:side?(pose==4?0xd4:0xcc):final?0x3d4:pose==1?0x19c:0x2e0;
   gh_actor_motion_call source={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&source,m,&m->b,word(r+offset),word(r+offset+4),
-        0,pose==1||final||side?10:2,0,1)&&!gh_actor_motion_call_step_002a8578(&source));
-  memcpy(e+0x430,&(float){side?40:final?50:pose==1?12:2},4);
+        0,pose==1||final||side||step?10:2,0,1)&&!gh_actor_motion_call_step_002a8578(&source));
+  memcpy(e+0x430,&(float){side?40:final?50:step||pose==1?12:2},4);
   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!!ended==final&&
         death_half(e+0x3ac)==(pose==1?0x800:0));
   CHECK(gh_actor_motion_registered_md0_wave_counter(&m->b));

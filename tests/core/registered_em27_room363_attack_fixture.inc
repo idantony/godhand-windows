@@ -347,6 +347,12 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
  for(unsigned n=0;n<120;n++)CHECK(!gh_game_effects_frame_update_0030f228(&frame,&fxb));
  for(unsigned i=0;i<8;i++)CHECK(!word(emit+0x26000+i*4));
  for(unsigned i=0;i<32;i++)CHECK(!word(esp+0x100000+i*4));
+ /* Genuine EMS stamp3 and the already acquired/released stamp4 share
+  * this fixture's active camera, real PFD, effects and collision ledger. */
+ if(!rank_raw&&!mirror){
+  CHECK(!check_east98_plain_approach(enemy,player,&room,elf,elf_size,&opacity,&navigation,&fx));
+  CHECK(!check_east98_released_take(enemy,player,give,ledger,lb));
+ }
  CHECK(!check_registered_em27_grab(enemy,player,elf,elf_size,rank_raw,mirror,&opacity,&navigation,&fx));
  CHECK(!check_registered_em27_exhaustion(enemy,player,give,ledger,lb,pre_attack,actor_bytes,&opacity,&navigation,&fx));
  CHECK(!gh_effect_create_begin_native_shutdown(effects));gh_effect_create_forget_on_owner_destroy(effects);

@@ -8405,8 +8405,10 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     const int unarmed_default = !existing_profile && dependency == 0x200 &&
         enemy->entry.request.dependency_kind == dependency &&
         enemy->entry.request.object_kind == 0x202 && half(p+0x2f4) == 0x0500 &&
-        p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !word(p+0x6ec) &&
-        !held && !gh_enemy_timers_room_weapon(&enemy->timers) && registered_motion(&s->runtime);
+        /* 213160/276468 retains either canonical mirror into 2133D0. */
+        p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && !word(p+0x6ec) &&
+        !held && !gh_enemy_timers_room_weapon(&enemy->timers) && registered_motion(&s->runtime)&&
+        half(p+0x640)==enemy->entry.request.entry_number&&registered_own_motion_resource(s);
     if((!existing_profile && !unarmed_default) || !isfinite(distance) || distance < 0)
         return stop(s,0x2130c8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -14075,28 +14077,26 @@ static int em00_wave_counter_sample(const gh_enemy202_move *s,const uint8_t *p,u
 {
     const gh_actor_motion *m=s->runtime.motion;
     if(m->blend_frames==2)return em00_front_recoil_sample(s,p);
-    /* A new Give12 can interrupt 23C340 on the retained final
-     * sample, before the selected attack installs its own C1. */
-    if(s->runtime.entry->b.work->room==0x102&&word(p+0x16d0)==0x04008000u&&
+    const unsigned room=s->runtime.entry->b.work->room;
+    /* 20D398 can replace 23C340 during its ordinary unarmed step.
+     * Both streets use the same five empty SEQ rows, excluding 3E4.
+     * R102 also retains 3D4 for a tick after the final sample. */
+    if((room==0x101||room==0x102)&&word(p+0x16d0)==0x04008000u&&
        word(p+0x16d4)==0x08000000u&&p[0x17c3]<=1&&
-       completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_recovery_row(s,0x3d4)&&
-       m->motion.frames==51&&p[0x436]==1&&m->sequence_time==50&&
-       number(word(p+0x430))==50&&!half(p+0x3ac)&&completed_interval_sample(m,p,0))return 1;
-    if(s->runtime.entry->b.work->room==0x105||s->runtime.entry->b.work->room==0x102||
-       s->runtime.entry->b.work->room==0x103)
-        return gh_enemy_em00_attack_counter_sample(s->enemy,p);
-    if(s->runtime.entry->b.work->room!=0x101)return 0;
-    if(s->runtime.entry->request.appearance==6&&gh_enemy_em00_attack_counter_sample(s->enemy,p))return 1;
-    /* 20D398 can replace the unarmed 23C340 6B motion with 7000.
-     * Its five rows have no SEQ intervals and exclude weapon row 3E4. */
-    if(word(p+0x16d0)==0x04008000u&&word(p+0x16d4)==0x08000000u&&
-       p[0x17c3]<=1&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
-       !p[0x436]&&m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
-       m->step_dt>0&&isfinite(m->step_dt)&&number(word(p+0x430))==m->sequence_time+m->step_dt&&
-       completed_interval_sample(m,p,0)&&!half(p+0x3ac)){
-        for(unsigned i=0;i<DEFAULT_6C_COUNT-1;++i)
-            if(bound_recovery_row(s,default_6b_row(i)))return 1;
+       completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+       !half(p+0x3ac)&&completed_interval_sample(m,p,0)){
+        if(p[0x436])return room==0x102&&p[0x436]==1&&bound_recovery_row(s,0x3d4)&&
+            m->motion.frames==51&&m->sequence_time==50&&number(word(p+0x430))==50;
+        if(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
+           m->step_dt>0&&isfinite(m->step_dt)&&number(word(p+0x430))==m->sequence_time+m->step_dt){
+            for(unsigned i=0;i<DEFAULT_6C_COUNT-1;++i)
+                if(bound_recovery_row(s,default_6b_row(i)))return 1;
+        }
     }
+    if(room==0x105||room==0x102||room==0x103)
+        return gh_enemy_em00_attack_counter_sample(s->enemy,p);
+    if(room!=0x101)return 0;
+    if(s->runtime.entry->request.appearance==6&&gh_enemy_em00_attack_counter_sample(s->enemy,p))return 1;
     const gh_object_view *r=&s->runtime.entry->resource;
     uint16_t count,flags;
     const uint8_t *a=gh_twin_sample_intervals(m,p,1,&count,&flags);

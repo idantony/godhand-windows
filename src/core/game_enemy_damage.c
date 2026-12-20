@@ -2761,6 +2761,13 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
           word(p+0x16d4)==(role==CARD_COUNTER?0x08000000u:0x08000400u)&&
           card_behavior(p,0x04200002u)&&md0_attack_sample(m,p,attack,0,flags);
     }
+    /* 211CBC's unarmed 98/9C idle can receive Give12 after an earlier
+     * doubled hit. 20A524/20A608 replace the old HP/power ledger; the
+     * previous 17B4 is not the incoming packet's power. Keep this exception
+     * incoming-only and authenticate the exact owned completed sample. */
+    if(role==CARD_INCOMING&&action==0x10000u&&word(p+0x16d0)==0x04200402u&&
+       word(p+0x16d4)==0x08000000u&&!flags&&
+       arena_motion_sample_flags(m,p,0x98,10,m->flags,0,0))return 1;
     if(word(p+0x16d4)!=0x08000000u||word(p+0x17b4)!=12)return 0;
     /* 218C48 publishes 7300 while C0/C8 still owns the final sample.
      * 23F970 does not attach a weapon until SEQ bit 1 becomes active. */
