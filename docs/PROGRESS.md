@@ -5,6 +5,48 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage2-gates"></a>
+## Stage 1 results and the Stage 2 gates / 第一关结算和第二关的两道门
+
+The ordinary Windows build and the development route have different limits.
+The clean source snapshot `558a6b04` passed 446 native tests and 20 additional
+checks. All 11 Windows targets built. The following runs identify the tested
+branches separately.
+
+* **New Game, no assists.** In addition to the CPU runs below, a muted
+  Direct3D 11 replay on `83489db6` matched the player state for 49,928 ticks
+  and 233,253 enemy records. Fifteen selected frames had world and presentation
+  readbacks. The camera was obstructed in two knockdown views. The R103 twins
+  were still alive. Audio output and a continuous clear remain unverified.
+* **Save and load.** An assisted route wrote an isolated slot. The ordinary
+  executable loaded a copy through the title screen and reached the R104
+  introduction at 51 HP and 3,300 G. This did not test regaining control.
+* **Development route.** Separate local runs used a survivable damage floor,
+  supplied keys, repositioning and a shortened boss fight. The R104 hit,
+  prop destruction and reward ran through the game's own logic. From R104
+  the route ran R021 → R002 → R021 → R003 → R200. A build based on
+  `12a60223` reached R200 State 4 at local tick 11,316.
+* **Gates.** The first R200 gate spent two keys. The second kept two keys
+  and stayed locked. With three keys it consumed them and requested R204.
+  The two-catapult run stopped during effect cleanup. Suppressing the second
+  catapult in an isolated diagnostic reached R204 loading, before control.
+  The test assists are absent from the published program.
+
+普通版与辅助测试的进度分开记录。干净快照 `558a6b04` 通过 446 项原生测试和
+20 项附加检查，11 个 Windows 目标均构建成功。各段实测使用的版本和条件如下。
+
+* **无辅助新游戏。** 除下文的 CPU 回放外，`83489db6` 的静音 Direct3D 11 回放
+  核对了 49,928 步玩家状态和 233,253 条敌人记录。抽查了 15 帧的场景和呈现画面。
+  两处倒地镜头有遮挡。R103 两名头目仍存活，实际声音和连续通关仍待验证。
+* **存取档。** 辅助路线写入独立存档。普通程序从标题界面读取副本，进入 R104
+  开场，生命 51，持有 3,300 G。该检查截止时尚未验证恢复操控。
+* **开发路线。** 分段使用保留最后一点生命、补钥匙、调整站位和缩短头目战等手段。
+  R104 的命中、物件破坏和掉落仍走游戏逻辑。之后依次经过 R021、R002、R021、
+  R003，进入 R200。基于 `12a60223` 的测试在局部第 11,316 步进入 R200 状态 4。
+* **两道门。** R200 第一道门消耗两把钥匙。第二道门在只有两把时保持上锁且不扣除，
+  三把时全部扣除并请求进入 R204。两台投石器都在时，退场卡在特效清理。
+  单独跳过第二台的诊断进入了 R204 加载阶段，尚未验证操作。公开程序不含上述辅助。
+
 <a id="r103-eight-twins"></a>
 ## Eight defeats and the twin fight / 八名敌人退场，进入双头目战
 

@@ -2,6 +2,65 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T16:16:33.353844+00:00",
+    "full_verification_source": "558a6b04ad2c6e9123bf302a8e324fed4dea314f",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 466,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Separate runs. Unassisted New Game reached the R103 twins. Assisted Stage 2 entry and gate tests do not establish an unassisted clear.",
+    "device_r103": {
+      "source": "83489db6c9276489d9e882d8ab6e4757255d0307",
+      "muted": true,
+      "ticks": 49928,
+      "enemy_records": 233253,
+      "selected_frames": 15,
+      "obstructed_knockdown_views": 2
+    },
+    "load_r104": {
+      "source": "83489db6c9276489d9e882d8ab6e4757255d0307",
+      "assisted_save": true,
+      "unmodified_loader": true,
+      "hp": 51,
+      "gold": 3300,
+      "control_verified": false
+    },
+    "assisted_stage2": {
+      "source_base": "12a602231aa1205ef221ed95f0fd5c4b00ccd476",
+      "rooms": [
+        "104",
+        "021",
+        "002",
+        "021",
+        "003",
+        "200"
+      ],
+      "r200_state4_local_tick": 11316
+    },
+    "separate_gate_checks": {
+      "r200_keys_spent": [
+        2,
+        3
+      ],
+      "second_gate_rejects_two": true,
+      "requested_room": "204",
+      "effect_retirement_blocked": true,
+      "r204_loading_with_second_catapult_omitted": true
+    },
+    "remaining": [
+      "R103 onward without assists",
+      "R200 effect cleanup and R204 gameplay",
+      "Later stages, rendering, camera and audio"
+    ]
+  },
+  "milestone_83489db6": {
+    "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T14:16:34.245533+00:00",
     "full_verification_source": "83489db6c9276489d9e882d8ab6e4757255d0307",
     "native_tests_passed": 446,

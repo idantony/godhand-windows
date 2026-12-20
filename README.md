@@ -9,11 +9,18 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Both R103 reinforcements defeated. The twin fight is in progress.**
+**Development tests reached Stage 2 and opened both R200 gates.**
+With test assists, the game ran the R104 boss defeat, results and stage
+transition. R204 loading still needs work. An ordinary build also loaded
+an isolated development save into the R104 introduction.
+[Route, assists and remaining limits](docs/PROGRESS.md#stage2-gates)
+
+**New Game without assists reached the R103 twin fight.**
 Two Windows CPU runs from New Game on `83489db6` reached tick 49,928
 without a memory card or continues. The player had 31 HP, and the two
 bosses had 376 and 352 HP. This route uses the corrected stun tables.
-The runs verify gameplay logic. Graphics and audible output remain open.
+A muted Direct3D 11 replay matched the recorded states. Fifteen selected
+frames were checked. Some knockdown views have camera occlusion.
 [Eight defeats and the twin handoff](docs/PROGRESS.md#r103-eight-twins)
 
 **Six enemies defeated in R102 and six more in R103 without a continue.**
@@ -626,10 +633,15 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R103 两名增援均已击败，正在验证双头目战。**
+**开发测试进入第二关，已打开 R200 的两道门。**
+辅助测试跑过了 R104 头目退场、结算和换关。R204 加载仍待完善。
+普通程序也已从标题界面读取独立测试存档，进入 R104 开场。
+[测试路线、辅助条件与限制](docs/PROGRESS.md#stage2-gates)
+
+**无辅助新游戏已到 R103 双头目战。**
 在 `83489db6` 上，两次 Windows CPU 回放均从无记忆卡的新游戏开始，未续关，
 到达第 49,928 步时主角剩 31 点生命，两名头目分别剩 376 和 352 点。
-本轮使用修正后的眩晕判定表，验证范围为游戏逻辑。画面和实际声音仍待验收。
+静音 Direct3D 11 回放的状态与记录一致。已抽查 15 帧画面，部分倒地镜头有遮挡。
 [八名敌人的击倒记录和双头目战](docs/PROGRESS.md#r103-eight-twins)
 
 **从新游戏出发，未续关打倒 R102 的六名目标和 R103 的前六名敌人。**
