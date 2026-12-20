@@ -119,6 +119,21 @@ static void check_authored_event_roster(gh_disc *disc,const uint8_t *elf,size_t 
   if(status)fprintf(stderr,"EV2A frame%u row%zu status%d pc%X\n",frame,play.row,status,frontier);CHECK(!status);
  }
  CHECK(jacket->model.external_parent==&rows[0].model&&rows[0].model.external_borrowers==3);
+ if(e->event==3){
+  gh_player_mesh_reference closed,opened;
+  const uint8_t rh0[8]="RH_00",rh1[8]="RH_01";int found;
+  CHECK(!gh_actor_model_find_mesh_0014b730(&rows[0].model,rh0,8,&closed,&found)&&found);
+  CHECK(!gh_actor_model_find_mesh_0014b730(&rows[0].model,rh1,8,&opened,&found)&&found);
+  put_word(env.bytes+0x34,0x2981d8);put_word(env.bytes+0x10,17);
+  const unsigned before=word(closed.bytes+0x380),other=word(opened.bytes+0x380);
+  CHECK(!gh_event_env_extra_move_object_00006b08(&components,&rows[0].model,cb.save,&frontier));
+  CHECK(word(closed.bytes+0x380)==before&&word(opened.bytes+0x380)==other);
+  put_word(env.bytes+0x10,18);
+  CHECK(!gh_event_env_extra_move_object_00006b08(&components,&rows[0].model,cb.save,&frontier));
+  CHECK((word(closed.bytes+0x380)&1)&&!(word(opened.bytes+0x380)&1));
+  CHECK(!gh_event_env_extra_move_object_00006b08(&components,&rows[2].model,cb.save,&frontier));
+  put_word(env.bytes+0x10,0);put_word(env.bytes+0x34,0);
+ }
  gh_sound_control sound={.initialized=1,.recent_initialized=1};gh_event_actor_release release={0};
  gh_event_actor_release_bindings rb={.creation=&creation,.roster=&roster,.extra=&extra,.play=&play,.sound=&sound};
  CHECK(!gh_event_actor_quit_00001588(&release,&rb,&frontier)&&!gh_event_actor_start_release_00297a88(&release,&frontier));

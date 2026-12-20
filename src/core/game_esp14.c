@@ -866,10 +866,26 @@ static int ev04_radial_profile(gh_effect_view record)
            !word(r+0x2a0)&&(word(r+0xbc)==0x00ff0005u||word(r+0xbc)==0x00ff0008u);
 }
 
-int gh_effect_ev04_radial_record_bound(const gh_game_effects *effects,gh_effect_view record)
+static int room_radial_profile(gh_effect_view record)
+{
+    if(!record.bytes||record.size!=0x2f0)return 0;
+    const uint8_t *r=record.bytes;
+    return word(r)==0x1efe0010u&&word(r+4)==0x00a00000u&&word(r+0xbc)==0x00ff0801u&&
+       word(r+0xc0)==0xffff0000u&&word(r+0x128)==0xff000000u&&r[0x12e]==1&&
+       word(r+0x130)==1&&word(r+0x134)==0xa32u&&!word(r+0x2a0)&&
+       word(r+0x2a4)==0x41100000u&&!word(r+0x2a8)&&word(r+0x2ac)==0x41100000u;
+}
+
+int gh_effect_event_radial_record_bound(const gh_game_effects *effects,gh_effect_view record)
 {
     gh_effect_view group;
-    if(!effects||!effects->event_registered_41c||!ev04_radial_profile(record)||
+    if(!effects||!effects->event_registered_41c)return 0;
+    /* EV09/10 carry a parentless radial emitter in R202 EFF, not
+     * the current cut bank. Check its owner before consuming RNG. */
+    if(room_radial_profile(record))
+        return !gh_effect_est_at_00306030(effects,1,1,&group)&&group.bytes&&
+            group.size>=16+3*0x2f0&&word(group.bytes+4)==3&&record.bytes==group.bytes+16+2*0x2f0;
+    if(!ev04_radial_profile(record)||
        gh_effect_est_at_00306030(effects,6,21,&group)||group.size<16+10*0x2f0||
        word(group.bytes+4)!=10)return 0;
     for(unsigned i=5;i<=7;i++)if(record.bytes==group.bytes+16+i*0x2f0)return 1;
@@ -913,7 +929,7 @@ static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view re
     if ((!transform_radial&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
          !gh_effect_roulette_release_radial_row(record)&&
          !(amplitude_scale==1.0f && (core0b_radial_profile(record)||core0c_radial_profile(record)||
-           core40_radial_profile(record)||ev04_radial_profile(record)))) || !isfinite(amplitude_scale) ||
+           core40_radial_profile(record)||ev04_radial_profile(record)||room_radial_profile(record)))) || !isfinite(amplitude_scale) ||
         !(word(r + 4) & 0x200000u)) return GH_EFFECT_UNSUPPORTED;
     uint32_t seed = word(p + 0x220);
     float random = take_random_signed(&seed);
@@ -1032,7 +1048,7 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const uint32_t flags = word(r + 4);
     const int collateral=v->type==0&&!v->actor&&!v->selector&&
         (gh_effect_core_radial_record_bound(effects,v->record)||
-         gh_effect_ev04_radial_record_bound(effects,v->record));
+         gh_effect_event_radial_record_bound(effects,v->record));
     const int roulette=word(v->payload+0x23a)==0x002e0000u&&
         gh_effect_roulette_release_radial_row(v->record)&&
         gh_effect_player_attachment_esp_is_bound(effects,v);

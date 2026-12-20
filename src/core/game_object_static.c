@@ -127,14 +127,26 @@ gh_object_step_status gh_object_static_move_one(gh_game_object_step*s,gh_scene_m
   for(unsigned i=0;i<3;i++)wf(p+0x240+4*i,mul(rf(p+0x310+4*i),factor));
   if(count>0){float a=rf(p+0x31c);if(info&0x100u)a=mul(a,divf((float)progress,(float)count));wf(p+0x24c,a);}
   else if(side[4])ww(p+0x24c,w(p+0x31c));
-  /*319970 actualR100 has six nonzero linear UV rates, no sinusoidal or
-   * texture-matrix variant; preserve precise frontier for those other paths.*/
+  /*319970 linear and authored sine-UV rates; the separate texture-matrix
+   * variant remains at its original frontier. */
   float dt=mul(rf(raw+0x574),rf((uint8_t*)&s->ratio10_bits));
   int active_uv=rf(p+0x324)!=0||rf(p+0x328)!=0;
   for(unsigned axis=0;axis<2;axis++){float speed=rf(p+0x324+axis*4);if(!isfinite(speed)||!isfinite(dt)){frontier=0x319970;goto unsupported;}
-   if(active_uv){if(info&(0x10000u|(axis?0x400u:0x800u))){frontier=0x319970;goto unsupported;}
-    float value=add(rf(node+0x38c+axis*4),mul(speed,dt));if(!isfinite(value)){frontier=0x319970;goto unsupported;}
-    if(speed<0){if(value< -1)value=add(value,1);}else if(value>1)value=add(value,-1);wf(node+0x38c+axis*4,value);
+   if(active_uv){
+    if(info&0x10000u){frontier=0x319970;goto unsupported;}
+    float value;
+    if(info&(axis?0x400u:0x800u)){
+     /*319AD0/319BA4: unsigned tick(+180 forV) mod3600, speed*dt,
+      * original angle normalization/cosine and half-amplitude. */
+     const uint32_t sample=(w(raw+0x210)+(axis?180u:0u))%3600u;
+     float phase=mul(mul((float)sample,0.017453292f),mul(speed,dt)),angle,cosine;
+     if(gh_id_angle_reference_001f7d48(phase,&angle)||gh_id_cos_reference_001f7fb8(angle,&cosine)){frontier=0x319970;goto unsupported;}
+     value=mul(cosine,.5f);
+    }else{
+     value=add(rf(node+0x38c+axis*4),mul(speed,dt));
+     if(speed<0){if(value< -1)value=add(value,1);}else if(value>1)value=add(value,-1);
+    }
+    if(!isfinite(value)){frontier=0x319970;goto unsupported;}wf(node+0x38c+axis*4,value);
    }
   }
   s->moved_objects_5caffc++;p[0x2b6]=255;s->move_object_stage=1;
@@ -235,8 +247,8 @@ static int hidden_00319848(const gh_game_object_step *s,const uint8_t *p,const u
 typedef struct {
  uint8_t *object;
  uint32_t flags;
- float position[3],yaw,matrix[16];
- uint8_t copy_yaw,rebuild;
+ float position[3],angles[3],matrix[16];
+ uint8_t copy_angles,rebuild;
 } scroll_forward_plan;
 
 static gh_object_step_status plan_scroll_forward(const gh_game_object_step *s,
@@ -249,52 +261,37 @@ static gh_object_step_status plan_scroll_forward(const gh_game_object_step *s,
  const gh_scene_mesh_object *object=identity;
  if(object->handle!=handle||!object->constructor_complete||!object->allocation.pointer||
     object->rotation_matrix_offset!=0xb0)return stop(frontier,0x319520,GH_OBJSTEP_UNSUPPORTED);
- uint8_t *p=object->allocation.pointer;
- const gh_scene_mesh_descriptor *d=&object->descriptor;
- const uint8_t *raw=d->script.bytes+d->mesh.descriptor_offset;
- uint32_t info=w(raw+0x34);
- /* 3195E4/319630 test the authored Y-only bit25 and parallax bit5;
-  * this cScroll operation does not test the room number. Full XYZ bit26
-  * remains a distinct, unresolved branch. */
- const int yaw_only=(info&0x06000020u)==0x02000000u;
- if(!(w(p+0x350)&0x20000000u)||
-    (!yaw_only&&(!(info&0x20u)||(info&0x06000000u))))
-  return stop(frontier,0x319520,GH_OBJSTEP_UNSUPPORTED);
-
+ uint8_t *p=object->allocation.pointer;const gh_scene_mesh_descriptor *d=&object->descriptor;
+ const uint8_t *raw=d->script.bytes+d->mesh.descriptor_offset;const uint32_t info=w(raw+0x34);
+ if(!(w(p+0x350)&0x20000000u)||!(info&0x06000020u))return stop(frontier,0x319520,GH_OBJSTEP_UNSUPPORTED);
  int hidden;
  if(!hidden_00319848(s,p,raw,work,&hidden))return stop(frontier,0x1f8ad8,GH_OBJSTEP_UNSUPPORTED);
- plan->object=p;
- plan->flags=(w(p+0x250)&~0x200000u)|(hidden?0x200000u:0);
+ plan->object=p;plan->flags=(w(p+0x250)&~0x200000u)|(hidden?0x200000u:0);
  const uint8_t *camera=s->static_objects.camera->fields;
- if(yaw_only){
-  /* 3195F8 copies camera Y rotation, and bit5 clear skips the parallax. */
-  plan->copy_yaw=1;
-  plan->yaw=rf(camera+0x224);
-  memcpy(plan->position,p+0xb0,sizeof(plan->position));
-  if(!isfinite(plan->yaw)||p[0x2b4])return stop(frontier,0x319608,GH_OBJSTEP_UNSUPPORTED);
+ memcpy(plan->angles,p+0x100,sizeof(plan->angles));memcpy(plan->position,p+0xb0,sizeof(plan->position));
+ /* Original319584: XYZ copy, then3195E4 independently copies Y.
+  * 150128 sets mode4 even when hidden;149EB8 runs only when visible. */
+ if(info&0x04000000u){memcpy(plan->angles,camera+0x220,sizeof(plan->angles));plan->copy_angles=1;}
+ if(info&0x02000000u){plan->angles[1]=rf(camera+0x224);plan->copy_angles=1;}
+ if(plan->copy_angles){
+  for(unsigned i=0;i<3;i++)if(!isfinite(plan->angles[i]))return stop(frontier,0x319520,GH_OBJSTEP_UNSUPPORTED);
+  if(p[0x2b4])return stop(frontier,(info&0x04000000u)?0x3195bc:0x319608,GH_OBJSTEP_UNSUPPORTED);
   if(!hidden){
    if(!(plan->flags&0x800u)){
-    float angles[3],scales[3];
-    memcpy(angles,p+0x100,sizeof(angles));angles[1]=plan->yaw;
-    memcpy(scales,p+0x110,sizeof(scales));
-    if(gh_actor_matrix_compose_00147a48(plan->position,angles,scales,4,plan->matrix,
+    float scales[3];memcpy(scales,p+0x110,sizeof(scales));
+    if(gh_actor_matrix_compose_00147a48(plan->position,plan->angles,scales,4,plan->matrix,
        GH_STATIC_BINARY32_REFERENCE,frontier))return GH_OBJSTEP_UNSUPPORTED;
     plan->rebuild=1;
    }
    plan->flags=(plan->flags&~4u)|(rf(p+0x27c)>0.0f?4u:0);
   }
-  return GH_OBJSTEP_OK;
  }
- float angles[3],rotation[16];
- memcpy(angles,p+0x100,sizeof(angles));
- if(gh_actor_matrix_rotation_00147728(angles,0,rotation,GH_STATIC_BINARY32_REFERENCE,frontier))
-  return GH_OBJSTEP_UNSUPPORTED;
-
- /* 150830 rotates the ELF unit Z (3BD8C0). For a pure rotation its
-  * XYZ are column2. 319520 offsets original descriptor translation
-  * by forward * 0.01 * max(dot,0) * horizontal target distance. */
- float dot=add(add(mul(rotation[8],camera_rotation[8]),mul(rotation[9],camera_rotation[9])),
-               mul(rotation[10],camera_rotation[10]));
+ /*319630 tests parallax separately, after either/both rotation copies.
+  * 150830 uses order0 even though the model hierarchy above uses mode4. */
+ if(!(info&0x20u))return GH_OBJSTEP_OK;
+ float rotation[16];
+ if(gh_actor_matrix_rotation_00147728(plan->angles,0,rotation,GH_STATIC_BINARY32_REFERENCE,frontier))return GH_OBJSTEP_UNSUPPORTED;
+ float dot=add(add(mul(rotation[8],camera_rotation[8]),mul(rotation[9],camera_rotation[9])),mul(rotation[10],camera_rotation[10]));
  if(dot<0)dot=0;
  float dx=add(rf(p+0xb0),-rf(camera+0x210)),dz=add(rf(p+0xb8),-rf(camera+0x218));
  float distance=sqrtf(add(mul(dx,dx),mul(dz,dz)));
@@ -338,14 +335,15 @@ gh_object_step_status gh_game_object_step_forward_scroll_002c5470(gh_game_object
  if(fesetenv(&saved))status=stop(frontier,0x319520,GH_OBJSTEP_UNSUPPORTED);
  if(!status)for(uint32_t i=0;i<list->count;i++){
   ww(plans[i].object+0x250,plans[i].flags);
-  if(plans[i].copy_yaw){
-   wf(plans[i].object+0x104,plans[i].yaw);
+  if(plans[i].copy_angles){
+   memcpy(plans[i].object+0x100,plans[i].angles,sizeof(plans[i].angles));
    plans[i].object[0x140]=4;
    if(plans[i].rebuild){
     memcpy(plans[i].object+0x80,plans[i].matrix,sizeof(plans[i].matrix));
     memcpy(plans[i].object+0x120,plans[i].object+0x110,12);
    }
-  }else memcpy(plans[i].object+0xb0,plans[i].position,sizeof(plans[i].position));
+  }
+  memcpy(plans[i].object+0xb0,plans[i].position,sizeof(plans[i].position));
  }
  free(plans);
  return status;

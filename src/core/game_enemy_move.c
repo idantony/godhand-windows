@@ -7957,10 +7957,11 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                     case 0x21a:offset=0x10a8;break;
                     case 0x20c:offset=0x1eac;break;
                     case 0x206:offset=0x1560;break; /* 20FDB4 */
-                    case 0x20a:offset=0x828;break;  /* 20FD18 */
+                    case 0x20a:case 0x20b:offset=0x828;break;  /* 4331E0[dep-202] -> 20FD18 */
                     }
                     sequence=dependency==0x202?0x9c:offset+4;
                 }else{
+                    /* 433E70[20B-202] also uses the common 210B34 pair. */
                     offset=dependency==0x202?0x7b4:dependency==0x21a?0x1420:dependency==0x206?0x1808:0x414;
                     sequence=offset+4;
                 }

@@ -10,6 +10,7 @@
 #include "game_effect_create.h"
 #include "game_action_buttons.h"
 #include "game_om_item_benefit.h"
+#include "game_terrain_sphere.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -71,6 +72,8 @@ typedef struct {const gh_om_factory *factory;gh_om_object *object;
  gh_object_opacity_environment environment;uint8_t environment_bound,opacity_complete;
  gh_om_damage_call damage_calls[4];unsigned hit_index;
  gh_om_frame_runtime runtime;gh_collision_solid_frame solid_frame;float runtime_rate;
+ struct {gh_player_terrain_call wall,floor;gh_terrain_sphere_call sphere;
+  float wall_position[3],floor_position[3];uint8_t phase;} om35e;
  gh_motion_sound_request break_sound;
  uint32_t projectile_impact[3];
  gh_om_box_item_drop box_item_drop;

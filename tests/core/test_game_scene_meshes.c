@@ -198,10 +198,13 @@ static void stage2_meshes(gh_disc *disc,const void *elf,size_t elf_bytes,
  printf("PASS real stage2 SCP: %u meshes across eight rooms, two fixed priorities/two bit6 descriptors and %u original yaw-only forwards; mutation/retry, FEnv and scoped cleanup\n",total,yaw);
 }
 
+#include "r300_mesh_flags_fixture.inc"
+
 int main(int argc,char**argv){
- CHECK(argc==2);gh_disc*d;CHECK(gh_disc_open(argv[1],&d)==GH_DISC_OK);size_t ix;gh_disc_entry file;
+ CHECK(argc==2||(argc==3&&!strcmp(argv[2],"--stage3flags")));gh_disc*d;CHECK(gh_disc_open(argv[1],&d)==GH_DISC_OK);size_t ix;gh_disc_entry file;
  CHECK(gh_disc_find(d,"st1/r100.dat",&ix)==GH_DISC_OK&&gh_disc_entry_at(d,ix,&file)==GH_DISC_OK&&file.size==1440352);
  size_t elf_bytes=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(elf_bytes);uint8_t cold=0x5a;CHECK(elf&&gh_disc_read_boot_elf(d,0,elf,elf_bytes)==GH_DISC_OK);
+ if(argc==3){check_stage3_mesh_flags(d,elf,elf_bytes);free(elf);gh_disc_close(d);return 0;}
  CHECK(gh_scene_mesh_factory_serial_from_elf(elf,elf_bytes,&cold)==GH_MESH_OK);printf("actualELF factory3C3D18 coldbyte%u\n",cold);
  CHECK(gh_scene_mesh_factory_serial_from_elf(elf,51,&cold)==GH_MESH_BOUNDS);elf[5]=2;CHECK(gh_scene_mesh_factory_serial_from_elf(elf,elf_bytes,&cold)==GH_MESH_UNSUPPORTED);elf[5]=1;
  /* Synthetic ELF bounds only: explicit declared BSS and overlapping mappings. */

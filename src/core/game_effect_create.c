@@ -6445,8 +6445,8 @@ gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *e,unsigned slot
  gh_effect_esp_view view;
  gh_effect_status status=gh_effect_create_esp_at(e,slot,&view);
  gh_effect_view est;
- /* Original 2FAE14 creates only this bounded R002 child here.
-  * Refuse unrelated uses before marking the host owner initialized. */
+ /* R002 and R202 share the part-29 ESP10 in room bank 1. REL5288
+  * selects mode 2 in EV07 and mode 0 for the same row in EV09/10/11. */
  if(status||view.serial!=serial||view.type!=0x10||view.initialized||
     w(view.payload+0xf0)!=esp_vtable(0x10)||!view.globals||!view.globals->initialized||
     !gh_effect_event_part_is_bound(view.record,view.actor,view.selector))
@@ -6454,7 +6454,8 @@ gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *e,unsigned slot
  const uint32_t tag=w(view.payload+0x23a);
  const int cut12=tag==0x000d0006u;
  const unsigned count=cut12?7:4;
- if((!cut12&&tag!=0x00020001u)||w(view.payload+0x10c)!=(cut12?0x250cu:2u)||
+ const uint32_t mode=w(view.payload+0x10c);
+ if((!cut12&&tag!=0x00020001u)||(cut12?mode!=0x250cu:(mode!=2u&&mode!=0u))||
     gh_effect_est_at_00306030(e,tag&0xffffu,tag>>16,&est)||!est.bytes||est.size<16+count*0x2f0||
     w(est.bytes+4)!=count||view.record.bytes!=est.bytes+16)
   return GH_EFFECT_ARGUMENT;

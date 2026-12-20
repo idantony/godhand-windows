@@ -22,6 +22,17 @@ gh_scene_placement_status gh_om35e_set_stop_001b0b08(gh_om_object *);
 /* Derived destructor portion only; retains model/resource/registry until base. */
 gh_scene_placement_status gh_om35ef_release_derived(gh_om35ef_state *);
 gh_scene_placement_status gh_om35ef_abort(gh_om35ef_state *);
+/* Lever owns a typed original790 relationship, without borrowing door models. */
+typedef struct {gh_om_init_state common;const gh_om_factory *door_factory;
+ const gh_room_pools *door_pools;uint32_t door_handle;const gh_om_object *door_cached;} gh_om34f_state;
+const gh_om_object *gh_om34f_registered_owner(const gh_actor_model *,const gh_om_factory **);
+gh_scene_placement_status gh_om34f_close_fix_001a4e88(gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_om34f_set_lock_001a4f28(gh_om_object *,int,uint32_t *);
+gh_scene_placement_status gh_om34f_is_open_001a4f10(const gh_om_object *,int *,uint32_t *);
+gh_scene_placement_status gh_om34f_connect_door_001a4f30(gh_om_object *,gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_om34f_sync_door_001a4f38(gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_om35f_set_open_001bdbf8(gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_om35f_set_close_001bdc20(gh_om_object *,uint32_t *);
 #ifdef __cplusplus
 }
 #endif

@@ -65,7 +65,9 @@ gh_scene_mesh_status gh_scene_meshes_finish_object_reference(gh_scene_meshes*s,g
  if(!o)return GH_MESH_ARGUMENT;if(o->constructor_complete)return GH_MESH_OK;
  if(!s->prepared||!o->factory_ready||!o->handle||!o->node||!o->packet_allocation.pointer)return GH_MESH_BUSY;
  const gh_scene_mesh_descriptor*d=&o->descriptor;const uint8_t*desc=d->script.bytes+d->mesh.descriptor_offset;
- if((d->mesh.flags&~0xc217c360u)||d->node_flags!=0x1001000u||!s->tables->scroll_texture.bytes)return fail(s,0x31d3d0,0,GH_MESH_UNSUPPORTED);
+ /* Original bit23 is consumed only by318C1C TEST; bit26 and bit11
+  * enter the separately recovered319520 Euler and319970 sine-UV paths. */
+ if((d->mesh.flags&~0xc697cb60u)||d->node_flags!=0x1001000u||!s->tables->scroll_texture.bytes)return fail(s,0x31d3d0,0,GH_MESH_UNSUPPORTED);
  /* Initial pose uses the SCR scale and angles. 3187D8 converts the separate
   * angular velocity at +4C from degrees and enables flag index 3. */
  float angle[3],scale[3],angular_speed[3];
