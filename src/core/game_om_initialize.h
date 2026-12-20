@@ -30,6 +30,8 @@ gh_scene_placement_status gh_ol25_construct_0017ec08(void *,size_t,gh_title_play
 gh_scene_placement_status gh_ol25_initialize_0017ec98(gh_ol25_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_ol25_release_effect_0017ec40(gh_ol25_state *);
 gh_scene_placement_status gh_ol25_abort(gh_ol25_state *);
+const gh_om_object *gh_ol25_registered_owner(const gh_actor_model *,const gh_om_factory **);
+int gh_ol25_init_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 
 /* Actual1B7118->door virtual1867E8->1B6FB8. Genuine model/source binding,
  * zeroanimation-source path, flags and direct semantic boundary at1FE218.

@@ -49,6 +49,8 @@ gh_effect_status gh_game_effects_register_21a_00305758(gh_game_effects *,gh_effe
 gh_effect_status gh_game_effects_register_2ad_00305758(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_177_00305758(gh_game_effects *,gh_effect_view);
 /* Original17EC98/17EC40 own OL25 bank27D. */
+gh_effect_status gh_game_effects_register_25a_00305758(gh_game_effects *,gh_effect_view);
+gh_effect_status gh_game_effects_release_25a_00305778(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_27d_00305758(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_release_27d_00305778(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_release_177_00305778(gh_game_effects *,gh_effect_view);

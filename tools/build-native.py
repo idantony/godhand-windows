@@ -50,6 +50,7 @@ SPLIT_TEST_SOURCES = {
     "r103-registered-take": "tests/core/test_r103_registered_take.c",
     "game-om309": "tests/core/test_game_om309.c",
     "game-ol-door2": "tests/core/test_game_ol_door2.c",
+    "game-r500-402": "tests/core/test_game_r500_402.c",
     "se-adx-sequence": "tests/core/test_se_adx_sequence.c",
     # Arena focuses 51..55 rebuilt this fixture against different archives
     # with the same 158 project dependencies. Keep fresh -M and relink.
@@ -912,6 +913,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-om35d", "tests/core/test_game_om35d.c", "both"),
         ("game-om309", "tests/core/test_game_om309.c", "both"),
         ("game-ol-door2", "tests/core/test_game_ol_door2.c", "both"),
+        ("game-r500-402", "tests/core/test_game_r500_402.c", "both"),
         ("game-om3eb", "tests/core/test_game_om3eb.c", "iso"),
         ("game-enemy-placements", "tests/core/test_game_enemy_placements.c", "iso"),
         ("game-collision-pair-step", "tests/core/test_game_collision_pair_step.c", "elf"),

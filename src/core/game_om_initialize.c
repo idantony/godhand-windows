@@ -505,6 +505,37 @@ gh_scene_placement_status gh_om3be_abort(gh_om3be_state *s)
 }
 
 /* 311098 ->312468 ->3177A0 allocates exactly600 before this base ctor. */
+const gh_om_object *gh_ol25_registered_owner(const gh_actor_model*m,const gh_om_factory **factory)
+{
+ if(factory)*factory=NULL;if(!m||m->native_identity!=m||!m->pools||!m->pools->initialized||!m->pools->objects||
+  m->pools->object_slots>m->pools->object_capacity||!m->ready||!m->parts_ready||!m->work)return NULL;
+ const gh_room_pools*p=m->pools;
+ for(size_t i=0;i<p->object_slots;i++){
+  const gh_room_object_binding*r=p->objects+i;if(r->kind!=GH_ROOM_OBJECT_OM||!r->object||!r->owner)continue;
+  const gh_om_object*o=r->object;const gh_om_factory*f=r->owner;
+  if(!f->bound||f->bindings.pools!=p||f->bindings.work!=m->work||o->runtime_created||!o->registered||
+   o->handle!=r->handle||(o->stage!=4&&o->stage!=7)||o->source.type!=0x425||!o->source.bytes||o->source.size<64||
+   !o->initialization||o->view.size!=0x600||o->view.bytes!=m->root.bytes||
+   o->view.original_vtable214!=0x422240||w(o->view.bytes+0x214)!=0x422240||
+   (w(o->view.bytes+0x2fc)>>16)!=0x425||o->resource.kind!=0x425||!o->resource_manager||
+   !o->resource.file_extent_known||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))continue;
+  const gh_ol25_state*s=(const gh_ol25_state*)o->initialization;
+  if(m!=&s->common.model||s->common.stage!=3||s->stage<2||s->stage>3||!s->effects||
+   m->root.size!=0x600||m->root.original_vtable214!=0x422240||s->resource.bytes!=o->resource.bytes||
+   s->resource.file_extent!=o->resource.file_extent||
+   gh_game_objects_validate_source(o->resource_manager,&s->resource.source,s->resource.bytes,s->resource.file_extent))continue;
+  if(factory)*factory=f;return o;
+ }return NULL;
+}
+int gh_ol25_init_effect_request(const gh_actor_model*m,const gh_effect_create_call*c)
+{
+ const gh_om_object*o=gh_ol25_registered_owner(m,NULL);if(!o||!c)return 0;
+ const gh_ol25_state*s=(const gh_ol25_state*)o->initialization;
+ return s->stage==2&&s->bank_registered&&c==&s->effect&&c->active&&c->request.actor==&o->view&&
+  c->request.bank==0x27d&&c->request.index==1&&c->request.mode==-1&&c->request.selector==-1&&
+  !c->configuration_model&&!c->attachment_selector;
+}
+
 gh_scene_placement_status gh_ol25_construct_0017ec08(void *data,size_t n,gh_title_player_view *out)
 {
  if(!data||!out)return GH_PLACE_ARGUMENT;if(n<0x600)return GH_PLACE_BOUNDS;

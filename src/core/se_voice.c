@@ -8044,7 +8044,9 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  const int factory=room>=0x400&&room<=0x409&&v->requested_program==0x55&&v->source_owner;
  /* CORE channel 0B includes the directly submitted 1D and 29 cues.
   * It uses one fixed PCM row, no alternate selection or attached part. */
- const int direct=room==0x200&&!v->info.pending&&v->source_owner&&
+ const int direct=(room==0x200||(room>=0x400&&room<=0x409&&
+     (v->requested_program==0x1d||v->requested_program==0x29)))&&
+    !v->info.pending&&v->source_owner&&
     v->requested_program==v->info.program&&h(v->descriptor+6)==0x020b;
  if(room!=0x102&&room!=0x100&&!ramp&&!factory&&!direct&&!street_walk)return 0;
  if(kind==0x100){

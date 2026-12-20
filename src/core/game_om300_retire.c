@@ -637,6 +637,11 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
     return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);
    init->hitarea_created=0;
   }
+  if(om_kind(object)==0x402){
+   gh_om402_state *ol=(gh_om402_state*)init;
+   if(ol->effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;
+   if(gh_om402_release_effect_0016fa10(ol))return fail(&state->frontier,ol->fragment.frontier);
+  }
   state->stage=2;
  }
  if(state->stage==2){
