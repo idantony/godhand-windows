@@ -1120,6 +1120,14 @@ update counter. Identify death during active gameplay and check the next
 room's first live HP. Run a separate recording with Retry disabled if an
 extended trace also contains a genuine later death.
 
+Before converting a raw branch to a player update tape, run
+`python -B scripts/check-held-inputs.py LOG RAW --first START --until END`
+from this skill directory. END is the final observed snapshot. Match the
+counter and neutral row to the game. Exit 1 lists held updates with active
+inputs. Capture the accepted reader offsets, or replay a separate neutral
+variant and compare its first changed state. Never edit the old recording
+in place. A pass still needs a full replay from boot.
+
 Measure nested draw stages separately. A slow world submission can include
 CPU post-processing and GPU readbacks. Time the individual passes on real
 packets before changing shaders. For a faster sampler, preserve each
@@ -1403,6 +1411,12 @@ When a motion switch clears the old invocation before releasing effects,
 check the pending model, work, resource extent, pair, start, blend, flags
 and release mode on retry. Pause the same release twice. Reject changed
 fields before the next callback and verify unchanged HP and random state.
+Use separate checks for a pending switch and a completed invocation. Share
+the ownership and bounds checks across actors, keeping damage, selector
+and sampled intervals at the call site. If a cooldown clears an interval
+bit after sampling, verify both the authored mask and the write that
+cleared it. A queued sound can outlive the motion that produced it. Check
+its captured resource generation again before mixing.
 
 When several source checks miss the same placements, compare lists with
 one complete live roster before fixing any individual branch. In God Hand
