@@ -893,8 +893,25 @@ static int room_pickup_pending(const gh_enemy_timers *t)
  return t&&(t->room_weapon_factory||t->room_weapon_handle||t->room_weapon_stage||t->room_weapon_drop_stage);
 }
 
+/* 440328 and 440508 select EM0F's own two 253DE8 fall pairs. */
+static int registered_em0f_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(word(p+0x564)!=0x20f||!r101_arena_em0f(s->enemy)||half(p+0x2f4)!=0x701||
+    p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||half(p+0x54a)||word(p+0x17b4)!=12||
+    word(p+0x17ac)>12||word(p+0x6ec)||s->enemy->timers.held||
+    s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    s->runtime.hitareas!=&s->enemy->hitareas||s->enemy->entry.object.view.bytes!=p||
+    !registered_motion(&s->runtime)||invalid_registered_motion_witness(s))return 0;
+ const unsigned mirror=p[0x17c3];
+ const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,mirror?0x440508:0x440328,4);
+ if(!leaf||word(leaf)!=(mirror?0x254128u:0x253facu))return 0;
+ if(!p[0x2f6]&&s->state1_phase<=6)return gh_enemy_r101_em0f_kick_post(s->enemy,s->player);
+ return bound_recovery_row(s,mirror?0xf04:0xefc)&&completed_registered_motion_call(s,0,5,2u*mirror);
+}
+
 static int registered_default_zero_hp_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
+ if(word(p+0x564)==0x20f)return registered_em0f_fall(s,p);
  return registered_default_reaction_owner(s,p)&&!room_pickup_pending(&s->enemy->timers)&&
     !half(p+0x54a)&&half(p+0x2f4)==0x0701&&
     p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3];
@@ -1120,6 +1137,32 @@ static int registered_em02_363_reaction(const gh_enemy202_move *s,const uint8_t 
     p[0x17bb]==1&&p[0x17bc]==1&&p[0x17bd]==1;
 }
 
+/* The 43E0EC entry selects 24DCD8, with the ordinary 784/78C pair.
+ * Validate the interrupted attack up to C1. After replacement, keep
+ * checking the actual hurt clip even after the Take has been released. */
+static int registered_em0f_kick_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(word(p+0x564)!=0x20f||!r101_arena_em0f(s->enemy)||half(p+0x2f4)!=0x101||
+    p[0x2f6]>3||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||word(p+0x17b4)!=12||
+    word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17ac)>half(p+0x548)||
+    s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    s->runtime.hitareas!=&s->enemy->hitareas||s->enemy->entry.object.view.bytes!=p||
+    !registered_motion(&s->runtime)||invalid_registered_motion_witness(s))return 0;
+ const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0ec,4);
+ if(!leaf||word(leaf)!=0x24dcd8)return 0;
+ const uint8_t *rear=elf_span(s->elf,s->elf_bytes,0x43e32c,4);
+ if(!rear||word(rear)!=0x24e74c)return 0;
+ if(p[0x2f6]>=2){
+    if(p[0x2f6]==2&&s->state1_phase<=30)
+       return gh_enemy_r101_em0f_kick_post(s->enemy,s->player);
+    return completed_registered_motion_call(s,0,2,0x40u|2u*p[0x17c3])&&bound_recovery_row(s,0x540);
+ }
+ if(!p[0x2f6]&&s->state1_phase<=7)
+    return gh_enemy_r101_em0f_kick_post(s->enemy,s->player);
+ return completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
+    (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c));
+}
+
 static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  /* 24DA80 also receives amplified Give07 from a held 21FD50 combo.
@@ -1130,7 +1173,7 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
  const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&(power==12||strong_square)&&
     registered_em02_363_reaction(s,p);
  return ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
-    registered_em27_front_kick(s,p);
+    registered_em27_front_kick(s,p)||(p[0x2f6]<=1&&registered_em0f_kick_reaction(s,p));
 }
 
 static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint8_t *p)
@@ -1140,7 +1183,7 @@ static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint
  const int em27_continuation=(s->state1_phase==17||
     (s->state1_phase>=30&&s->state1_phase<=40))&&registered_em27_triangle_rear_call(s,p);
  return ((registered_default_standing_owner(s,p)||em27_entry)&&p[0x2f6]<=3&&!p[0x2f7])||
-    em27_continuation;
+    em27_continuation||((!p[0x2f6]||p[0x2f6]>=2)&&registered_em0f_kick_reaction(s,p));
 }
 
 static int arena_md2_front(const gh_enemy202_move *s,const uint8_t *p)

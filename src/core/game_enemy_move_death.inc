@@ -202,9 +202,9 @@ static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
     const int side=r101_arena_airborne(s->enemy)&&
         ((word(p+0x564)==0x200&&half(p+0x640)==0x16)||
          (word(p+0x564)==0x203&&half(p+0x640)==0x20));
-    const int grenade=r101_arena_em0f(s->enemy)&&!positive_hp(p)&&word(p+0x17b4)==50;
+    const int md3=r101_arena_em0f(s->enemy)&&gh_enemy202_is_r101_em0f_defeat(&entry->object.view);
     const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
-    return west||side||grenade||east||r102_em00_stamp3(work,p)||
+    return west||side||md3||east||r102_em00_stamp3(work,p)||
         registered_r102_area11_stun_owner(s,p)||r101_arena_em27(work,p);
 }
 
@@ -370,7 +370,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
            !(r101_arena_em27(s->enemy->b.entry.work,p)&&(s->death_item==0x3c3||s->death_item==0x3df||
              (s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN&&s->death_item==0x3c1)))&&
            !(s->death_item==0x3e0&&gh_enemy204_is_r103_entry(&s->enemy->entry.request,work->room))&&
-           (s->death_item!=0x3e0||!r101_arena_em0f(s->enemy)||word(p+0x17b4)!=50)&&
+           (s->death_item!=0x3e0||!r101_arena_em0f(s->enemy)||!gh_enemy202_is_r101_em0f_defeat(&s->enemy->entry.object.view))&&
            !((s->death_item==0x3c8||
               (s->death_item==0x3c1&&s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN))&&
              r103_arena_em0a(&s->enemy->entry)))
@@ -790,7 +790,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     const int devil=!enemy&&(work->room==0x100||registered_transform_fade(s,p))&&word(p+0x564)==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p);
     const int em0a=r102_gate_em0a(work,p)||r103_arena_em0a(entry)||registered_em0a_death_owner(s,p);
-    const int grenade=r101_arena_em0f(enemy)&&word(p+0x17b4)==50;
+    const int md3=r101_arena_em0f(enemy)&&gh_enemy202_is_r101_em0f_defeat(actor);
     const int em03=gh_enemy203_is_r104_entry(&entry->request,work->room)&&word(p+0x17b4)==80;
     const int r200_stamp0=r200_shockwave_recoil_actor(entry,p)&&!half(p+0x640);
     const int west=registered_default_death_owner(s,p)||
@@ -804,16 +804,16 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     if((twin||balcony)&&!registered_arena_landing_death(s,p))
         return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->death_phase==1){
-        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!grenade&&!r200_stamp0&&!west&&!devil&&!om307_death&&!twin&&!balcony&&p[0x17c3]))
+        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!md3&&!r200_stamp0&&!west&&!devil&&!om307_death&&!twin&&!balcony&&p[0x17c3]))
             return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const size_t required=r200_stamp0?0x13a0:grenade?0xf74:(em0a||em03)?0xb4c:0x390;
+            const size_t required=r200_stamp0?0x13a0:md3?0xf74:(em0a||em03)?0xb4c:0x390;
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x25ed00,GH_ACTOR_MOTION_BOUNDS);
-            if(grenade){
+            if(md3){
                 /* 25ED00 selects one of the original 020F rows without a draw. */
                 s->reaction_resource_offset=half(p+0x3ac)&0x200u?0xf6c:0xf64;
             }else if(r200_stamp0){
@@ -1086,13 +1086,13 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             ((dependency==0x200&&(stamp==0x16||stamp==0x18))||(dependency==0x202&&stamp==0x27)||
              (dependency==0x203&&(stamp==0x20||stamp==0x28)))&&
             !positive_hp(p)&&!p[0x2f7]&&(p[0x2f5]==0||p[0x2f5]==2);
-        const int grenade=r101_arena_em0f(enemy)&&!positive_hp(p)&&!p[0x2f7]&&
-            word(p+0x17b4)==50&&(p[0x2f5]==1||p[0x2f5]==2);
+        const int md3=r101_arena_em0f(enemy)&&gh_enemy202_is_r101_em0f_defeat(&entry->object.view)&&
+            !p[0x2f7]&&(p[0x2f5]==1||p[0x2f5]==2);
         const int wave4=r101_arena_em27(work,p)&&!positive_hp(p)&&!p[0x2f7]&&
             (p[0x2f5]==0||p[0x2f5]==2);
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
-        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!grenade&&!wave4&&!r200&&
+        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&
            !registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);

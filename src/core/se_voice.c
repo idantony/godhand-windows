@@ -4154,10 +4154,8 @@ static int enemy_death_cue_profile(const struct voice *v,int16_t bank,int16_t pr
        (dependency==0x203&&(stamp==0x20||stamp==0x28)))&&root->size>0x1650&&root->bytes[0x1650]==6&&h(root->bytes+0x2f4)==2&&
       !h(root->bytes+0x54a)&&!root->bytes[0x2f7];
   if(room==0x101&&em202&&dependency==0x20f&&v->requested_bank==bank&&
-     root->size>0x17b7&&actor[0x1650]==6&&
-     gh_enemy202_is_r101_em0f_stamp(stamp)&&
-     h(actor+0x2f4)==0x0102&&actor[0x2f6]<=1&&!actor[0x2f7]&&
-     !h(actor+0x54a)&&w(actor+0x17b4)==50)
+     gh_enemy202_is_r101_em0f_defeat(root)&&
+     h(actor+0x2f4)==0x0102&&actor[0x2f6]<=1&&!actor[0x2f7])
    return w(p)==((uint32_t)program<<16|(uint16_t)bank)&&
      w(p+4)==(program==8?0x012e0006u:0x012e0007u)&&
      w(p+8)==0x25f&&w(p+12)==0x00200000u&&w(p+16)==0x00780078u&&

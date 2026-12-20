@@ -333,11 +333,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
             const int r102_runner=dependency==0x20f&&entry.model->work&&
                 entry.model->work->room==0x102&&(word(bytes+0x640)&0xffffu)==0x12&&
                 (bytes[0x1650]==0||bytes[0x1650]==4);
-            const unsigned stamp=word(bytes+0x640)&0xffffu;
-            const int r101_grenade=dependency==0x20f&&entry.model->work&&
-                entry.model->work->room==0x101&&bytes[0x1650]==6&&
-                gh_enemy202_is_r101_em0f_stamp(stamp)&&
-                !(word(bytes+0x548)>>16)&&word(bytes+0x17b4)==50;
+            const int r101_em0f=dependency==0x20f&&entry.model->work&&
+                entry.model->work->room==0x101&&gh_enemy202_is_r101_em0f_defeat(view);
             /* 0200/0202/0203 lie below the switch; 020A/0227 jump to 2022A0.
              * R104's kind0203 also branches directly there at 202094. */
             const int r200_em0c=kind==0x201&&dependency==0x20c&&entry.enemy202&&
@@ -355,7 +352,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
             }else if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&
                dependency!=0x20a&&dependency!=0x227&&!(r104&&dependency==0x250)&&
                !(r200_live&&dependency==0x201)&&
-               !r200_exchanged_destructor_owner(&entry,dependency)&&!r102_runner&&!r101_grenade&&!devil)
+               !r200_exchanged_destructor_owner(&entry,dependency)&&!r102_runner&&!r101_em0f&&!devil)
                 return stop(frontier,0x202098);
         }else if(heavy){
             if(word(bytes+0x15c4)){

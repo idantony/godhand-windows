@@ -212,6 +212,18 @@ int gh_enemy202_is_r101_em0f_stamp(unsigned stamp)
     return r101_arena_dependency(stamp)==0x20f;
 }
 
+int gh_enemy202_is_r101_em0f_defeat(const gh_title_player_view *actor)
+{
+    if(!actor||!actor->bytes||actor->size<0x17b8||actor->original_vtable214!=0x4479c8)return 0;
+    const uint8_t *p=actor->bytes;
+    uint16_t kind,stamp,hp;
+    uint32_t dependency,prior,power;
+    memcpy(&kind,p+0x2fe,2);memcpy(&stamp,p+0x640,2);memcpy(&hp,p+0x54a,2);
+    memcpy(&dependency,p+0x564,4);memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
+    return kind==0x202&&dependency==0x20f&&p[0x1650]==6&&!hp&&
+        gh_enemy202_is_r101_em0f_stamp(stamp)&&(power==50||(power==12&&prior<=12));
+}
+
 static int is_r101_arena_appearance6_profile(const gh_enemy_request *request)
 {
     if(!request||request->object_kind!=0x202||request->appearance!=6||request->flags)

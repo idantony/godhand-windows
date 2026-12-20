@@ -632,7 +632,8 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int boss=r103_arena_boss(entry);
     /* 253EB8..253ED0 XORs the selected side before the 440300
      * dispatch. Mirrored 20A takes 254090, preserving 276468 flags. */
-    const int mirror=(em03||boss||card||md1||md0||registered)&&p[0x17c3];
+    const int md3=r101_arena_em0f(enemy);
+    const int mirror=(em03||boss||card||md1||md0||md3||registered)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -691,7 +692,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
             put(p+0x104,bits(angle));
         }
-        s->reaction_resource_offset=r103_arena_em0a(entry)||em03||registered?(side?0xac4:0xabc):
+        s->reaction_resource_offset=md3?(side?0xf04:0xefc):r103_arena_em0a(entry)||em03||registered?(side?0xac4:0xabc):
             (side?0x5e8:0x5e0);
         s->state1_phase=em03?17:7;
     }

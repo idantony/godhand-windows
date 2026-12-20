@@ -1773,6 +1773,33 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ /* 276468 mirrors these MD3 C1 pairs independently of the prior clip.
+  * The rear hit also passes bit 6, unlike the two frontal variants. */
+ if(!start&&(flags==2||flags==0x42)&&b->work&&b->work->room==0x101&&
+    b->model->root.size>=0x17c4&&b->model->root.bytes&&rd(b->model->root.bytes+0x564)==0x20f){
+    const gh_enemy_entry *e=b->model->enemy_entry;
+    const uint8_t *p=b->model->root.bytes;
+    if(!e||e->b.work!=b->work||b->model->work!=b->work||e->object.view.bytes!=p||
+       p[0x17c3]!=1||p[0x1650]!=6||e->request.appearance!=6||e->request.dependency_kind!=0x20f||
+       e->request.entry_number!=half(p+0x640)||!gh_enemy202_is_room_supported_profile(&e->request,0x101)||
+       !gh_enemy_entry_model_has_registered_resource(b->model)||e->initialize.model.occurrence!=3||
+       b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent)return 0;
+    const uint32_t action=rd(p+0x2f4);
+    size_t row=0;
+    if(flags==0x42&&action==0x20101&&blend==2)row=0x540;
+    if(flags==2){
+       if(action==0x66300&&blend==3)row=0x104c;
+       if(action==0x1000800&&blend==5)row=0xd40;
+       if(action==0x4b00&&blend==10)row=0xfec;
+       if((action==0x1300||action==0x1001300)&&blend==10)row=0xd10;
+       if(action==0x101&&blend==2&&b->resource_bytes>=0x794)
+          row=motion==rd(b->resource+0x784)?0x784:0x78c;
+       if(action==0x701&&blend==5)row=0xf04;
+       if(action==0x102&&blend==5&&gh_enemy202_is_r101_em0f_defeat(&b->model->root))
+          row=half(p+0x3ac)&0x200u?0xf6c:0xf64;
+    }
+    if(row)return b->resource_bytes>=row+8&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
  if(start&&registered_em27_idle_seek(b,motion,candidate,start,blend,flags))return 1;
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;

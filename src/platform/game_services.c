@@ -8586,14 +8586,12 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
      actor[0x1650]==6&&actor[0x641]==0&&
      ((actor[0x640]==0x16&&u32(actor+0x564)==0x200)||
       (actor[0x640]==0x20&&u32(actor+0x564)==0x203));
- const int side_grenade_loot=(kind==0x3c4||kind==0x3e0)&&s->b.work->room==0x101&&actor&&
-     enemy->entry.object.view.size>0x17b7&&actor[0x1650]==6&&actor[0x641]==0&&
-     u32(actor+0x564)==0x20f&&u32(actor+0x17b4)==50&&
-     (actor[0x640]==0x1a||actor[0x640]==0x1b||actor[0x640]==0x22||actor[0x640]==0x23);
+ const int side_em0f_loot=(kind==0x3c4||kind==0x3e0)&&s->b.work->room==0x101&&enemy&&
+     gh_enemy202_is_r101_em0f_defeat(&enemy->entry.object.view);
  const int wave4_loot=(kind==0x3c1||kind==0x3c3||kind==0x3df)&&s->b.work->room==0x101&&actor&&
      enemy->entry.object.view.size>=0x1651&&actor[0x1650]==6&&(u32(actor+0x2fc)>>16)==0x202&&
      u32(actor+0x564)==0x227&&((u32(actor+0x640)&0xffffu)==30||(u32(actor+0x640)&0xffffu)==38);
- if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_grenade_loot&&!wave4_loot&&
+ if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_em0f_loot&&!wave4_loot&&
     !registered&&!r100_west_death_item_enemy(s,enemy,kind)&&
     !((kind==0x3c4&&(arena||r102_em00_grab_attacker(s,enemy)))||
       (kind==0x3d0&&arena)||((kind==0x3c1||kind==0x3c8)&&r103_grab_attacker(s,enemy,0x20a)))){

@@ -15619,7 +15619,11 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             (word(p+0x2f4)==0x14b00||(word(p+0x2f4)==0x4e00&&(flags&1))||
              (!word(p+0x2f4)&&p[0x436]&&(flags&0x10)))&&
             arena_rank_grab_sample(s,p,0x7cc,61);
-        const int followup=registered_grab||twin_grab||arena_grab||at3_em00||opening||west_em0a;
+        const int side_grab=em0f&&p[0x17c3]<=1&&word(p+0x2f4)==0x14b00&&positive_hp(p)&&
+            gh_enemy_entry_model_has_registered_resource(motion->b.model)&&!invalid_registered_motion_witness(s)&&
+            bound_recovery_row(s,0xfec)&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+            motion->motion.frames==102&&completed_interval_sample(motion,p,5);
+        const int followup=side_grab||registered_grab||twin_grab||arena_grab||at3_em00||opening||west_em0a;
         const unsigned heat=heat_category(s);
         const int choose=heat>=3&&!(number(word(p+0x17cc))>0)&&(flags&0x10u);
         if(!devil&&heat>=3&&!followup&&(!wave_em02||choose))

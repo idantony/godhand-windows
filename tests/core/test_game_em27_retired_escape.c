@@ -1,4 +1,5 @@
 #include "game_enemy_retire.h"
+#include "game_enemy_row2.h"
 #include "game_om_initialize.h"
 #include "game_effects_frame.h"
 #include "game_camera_projection.h"
@@ -1379,6 +1380,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
   check_upper_slide_from(owner,init,elf,elfBytes,33);
  }
  r101_md0_wave_counter(owner,&room,init,&work,elf,elfBytes,23,effects);
+ check_md3_strike(owner,&room,init,&work,elf,elfBytes,28);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));
  free(effect_data);
