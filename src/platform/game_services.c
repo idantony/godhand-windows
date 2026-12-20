@@ -161,6 +161,7 @@ struct gh_game_services {
  uint8_t r202_init_stage;
  gh_r207_allocation r302_work;uint32_t r302_task_frontier;uint8_t r302_init_stage;
  gh_r207_allocation r303_work;
+ gh_at_native_unit r303_message_area;
  uint32_t r303_task_frontier;
  uint8_t r303_init_stage;
  gh_r207_allocation r203_work;
@@ -368,7 +369,7 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  s->r203_init_stage=0;
  if(s->r303_work.pointer&&gh_heap_release(s->b.assets->heap,s->r303_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
- s->r303_work=(gh_r207_allocation){0};
+ s->r303_work=(gh_r207_allocation){0};s->r303_message_area=(gh_at_native_unit){0};
  if(s->r302_work.pointer&&gh_heap_release(s->b.assets->heap,s->r302_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
  s->r302_work=(gh_r207_allocation){0};s->r302_task_frontier=0;s->r302_init_stage=0;
@@ -4073,12 +4074,13 @@ gh_action_step_status gh_game_services_room_jump_action(gh_game_services *servic
 
 static gh_at_native_unit room_r103_message_area(gh_game_services *s,const void *argument)
 {
- for(unsigned i=0;i<2;++i){
-  const gh_at_native_unit unit=s->r103_message_areas[i];
+ const int street=s->b.work->room==0x303;
+ for(unsigned i=0;i<(street?1u:2u);++i){
+  const gh_at_native_unit unit=street?s->r303_message_area:s->r103_message_areas[i];
   if(!unit.bytes||unit.bytes!=argument||unit.size!=0x9c)continue;
   const uint8_t *row=unit.bytes;
   if((row[0x34]&1)&&row[0x35]==4&&row[0x39]==1&&row[0x3a]==2&&row[0x3b]==8&&
-     !u32(row+0x3c)&&row[0x5e]==i&&row[0x5f]==0x10&&!u32(row+0x68))return unit;
+     !u32(row+0x3c)&&row[0x5e]==(street?3u:i)&&row[0x5f]==0x10&&!u32(row+0x68))return unit;
  }
  return (gh_at_native_unit){0};
 }
@@ -4089,7 +4091,7 @@ gh_scene_at_status gh_game_services_r103_action_offer(void *context,
  gh_game_services *s=context;
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
- if(s->b.work->room!=0x103||request->argument_mode!=2||request->raw_argument)
+ if((s->b.work->room!=0x103&&s->b.work->room!=0x303)||request->argument_mode!=2||request->raw_argument)
   return GH_AT_UNSUPPORTED;
  gh_at_native_unit unit;
  if(request->entry_address==0x2c2078&&request->group==4&&request->mode==0x20){
@@ -4117,7 +4119,8 @@ gh_scene_at_status gh_game_services_r103_action_offer(void *context,
 static void room_r103_message_task_002c2368(void *context,int32_t message)
 {
  gh_game_services *s=context;
- (void)room_message_inline_002c41c8(s,(uint16_t)message,&s->r103_task_frontier);
+ (void)room_message_inline_002c41c8(s,(uint16_t)message,
+  s->b.work->room==0x303?&s->r303_task_frontier:&s->r103_task_frontier);
 }
 
 gh_action_step_status gh_game_services_r103_message_action(void *context,void *argument,
@@ -4126,7 +4129,7 @@ gh_action_step_status gh_game_services_r103_message_action(void *context,void *a
  gh_game_services *s=context;
  if(!s||!frontier)return GH_ACTION_STEP_ARGUMENT;
  *frontier=0x2c2330;
- if(s->b.work->room!=0x103)return GH_ACTION_STEP_UNSUPPORTED;
+ if(s->b.work->room!=0x103&&s->b.work->room!=0x303)return GH_ACTION_STEP_UNSUPPORTED;
  const gh_at_native_unit unit=room_r103_message_area(s,argument);
  if(!unit.bytes)return GH_ACTION_STEP_UNSUPPORTED;
  if(gh_scenario_clear_pad_0031b410(s->b.work)){
@@ -6858,11 +6861,44 @@ static gh_scene_status room_r302_move(void *context,uint32_t *pc)
 
 /* R303's first task enters EV3A. On a restored entry the high bit
  * suppresses the event and REL0280 assigns the same drop immediately. */
+static int room_r303_camera(gh_game_services *s,const char *name,uint32_t *pc)
+{
+ gh_room_camera_start camera={0};
+ if(room_r100_set_camera(s,&camera,name,pc))return 1;
+ for(;;){
+  int ended=0;
+  if(room_r100_camera_ended(s,&ended,pc))return 1;
+  if(ended)return 0;
+  if(room_r302_sleep(s,1,pc))return 1;
+ }
+}
+
+/* GetPos and GetRot fall back to the original global zero vector
+ * when the wrapper's stamp no longer resolves. */
+static int room_r303_pose(gh_game_services *s,float position[3],float *yaw,uint32_t *pc)
+{
+ gh_game_title_player *actor=NULL;
+ if(gh_enemy_manager_get_00290868(s->b.init,0,&actor)){*pc=0x295978;return 1;}
+ if(actor){
+  if(!actor->view.alias_f0){*pc=0x295ab8;return 1;}
+  memcpy(position,actor->view.alias_f0,12);
+  if(yaw){
+   if(!actor->view.bytes||actor->view.size<0x108){*pc=0x295af8;return 1;}
+   memcpy(yaw,actor->view.bytes+0x104,4);
+  }
+ }else{
+  if(!s->b.math_globals||!s->b.math_globals->loaded){*pc=0x295ab8;return 1;}
+  memcpy(position,s->b.math_globals->zero_vector,12);
+  if(yaw)*yaw=position[1];
+ }
+ return 0;
+}
+
 static void room_r303_dance(void *context,int32_t argument)
 {
  gh_game_services *s=context;
  uint32_t *pc=&s->r303_task_frontier;
- if(argument||!s->r303_work.pointer||s->b.work->room!=0x303){*pc=0x4e8;return;}
+ if(argument||(!s->r303_work.pointer&&!s->r303_message_area.bytes)||s->b.work->room!=0x303){*pc=0x4e8;return;}
  if(u32(s->room_state.active+4)&0x40000000u)return;
  gh_game_title_player *boss=NULL;
  if(gh_enemy_manager_get_00290868(s->b.init,0,&boss)){*pc=0x290868;return;}
@@ -6875,7 +6911,23 @@ static void room_r303_dance(void *context,int32_t argument)
   if(u32(boss->view.bytes+0x16d4)&0x02000000u)break;
   if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK)return;
  }
- *pc=0x5a0;
+ gh_soft_event_start start={0};float before[3],old_yaw;
+ if(room_r100_start_soft(s,&start,0,pc)||
+    gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies,s->b.init,0,0,pc)||
+    room_r303_pose(s,before,&old_yaw,pc))return;
+ const uint32_t bits[]={0x42a6cccd,0x40400000,0xc24acccd,0x3eb2b8c2};
+ float point[4];memcpy(point,bits,sizeof(point));
+ gh_enemy_stamp_pose pose={0},restore={0};
+ if(gh_enemy_ems_set_stamp_pose_00295a08(s->enemies,s->b.init,&pose,0,point,point[3],pc)||
+    room_r303_camera(s,"A00",pc))return;
+ gh_enemy_ems_set_call set={0};gh_game_title_player *partner=NULL;
+ if(gh_enemy_ems_set_002952d0(s->enemies,&set,1,&partner,pc)||
+    gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,1,pc)||
+    room_r303_camera(s,"A01",pc)||
+    gh_enemy_ems_set_stamp_pose_00295a08(s->enemies,s->b.init,&restore,0,before,old_yaw,pc))return;
+ gh_soft_event_end end={0};if(room_r100_end_live_soft(s,&end,pc))return;
+ uint8_t *flags=s->room_state.active+4;
+ w32(flags,u32(flags)|0x40000000u);
 }
 
 static void room_r303_intro(void *context,int32_t argument)
@@ -6916,8 +6968,14 @@ static void room_r303_watch(void *context,int32_t argument)
   if(dead==1)break;
   if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK)return;
  }
- if(gh_task_threads_sleep(s->scenario_threads,30)!=GH_THREAD_OK)return;
- *pc=0x738;
+ if(room_r302_sleep(s,30,pc))return;
+ s->b.sound_control->bgm_state_13c=0;
+ float position[3];
+ if(room_r303_pose(s,position,NULL,pc))return;
+ if(gh_scene_at_add_r303_message_002c2f90(&s->scene_at,s->r303_work,position,&s->r303_message_area)){
+  *pc=s->scene_at.frontier?s->scene_at.frontier:0x2c2f90;return;
+ }
+ s->r303_work=(gh_r207_allocation){0};
 }
 
 static gh_scene_status room_r303_init(void *context,uint32_t *pc)
@@ -7597,6 +7655,8 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *context,
  gh_game_services *s=context;
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
+ if(s->b.work->room==0x303&&request->entry_address==0x2c2330)
+  return gh_game_services_r103_action_offer(s,request,frontier);
  const int opened=request->entry_address==0x2c2078;
  if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&s->b.work->room!=0x300&&s->b.work->room!=0x303&&s->b.work->room!=0x304&&s->b.work->room!=0x305&&
      !(!opened&&s->b.work->room==0x205)&&!(opened&&(s->b.work->room==0x201||s->b.work->room==0x203||s->b.work->room==0x206)))||

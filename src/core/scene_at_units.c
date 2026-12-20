@@ -40,7 +40,7 @@ gh_scene_at_status gh_scene_at_initialize_units_002c0f90(gh_scene_at_manager*s,c
  if(!s||!b||!heap||(reference!=0&&reference!=1))return GH_AT_ARGUMENT;
  struct gh_scene_at_units*t=s->native_units;
  if(!t){t=calloc(1,sizeof(*t));if(!t)return GH_AT_BOUNDS;t->heap=heap;t->source=b->bytes;t->room=room;t->reference=(uint8_t)reference;s->native_units=t;s->ready=0;s->frontier=0;s->detail=0;
-  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x103?10:8;
+  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x103?10:room==0x303?9:8;
   s->units[0]=(gh_at_unit_view){0};s->units[1]=(gh_at_unit_view){0};for(unsigned g=0;g<16;g++)s->heads[g]=(gh_at_link){g?GH_AT_LINK_SLOT:GH_AT_LINK_END,g?g-1:0};
   for(unsigned g=0;g<4;g++){gh_bundle_entry e={0};gh_bundle_error be=gh_bundle_find(b,names[g],0,&e);if(be&&be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,g,GH_AT_BOUNDS);s->headers[g]=e;if(!e.bytes||e.size<8||h(e.bytes+4)!=0x100)continue;unsigned n=h(e.bytes+6);if(e.size<16||(size_t)n>(e.size-16)/0x9c)return fail(s,0x2c0f90,g,GH_AT_BOUNDS);count+=n;}
   t->nodes=calloc(count,sizeof(*t->nodes));if(!t->nodes)return GH_AT_BOUNDS;t->capacity=count;
@@ -150,17 +150,23 @@ gh_scene_at_status gh_scene_at_first_unit_002c30c0(gh_scene_at_manager*s,gh_at_n
 gh_scene_at_status gh_scene_at_next_unit_002c30c8(gh_scene_at_manager*s,gh_at_native_unit current,gh_at_native_unit*out){if(!s||!out||!own(s,current))return GH_AT_ARGUMENT;node*n=resolve(s->native_units,current.handle);return walk_checked(s,n->next,out);}
 size_t gh_scene_at_native_unit_count(const gh_scene_at_manager*s){return s&&s->native_units?s->native_units->count:0;}
 
-/* REL0670 transfers the two 9C-byte R103 room records to the AT owner. */
-gh_scene_at_status gh_scene_at_add_r103_messages_002c2f90(gh_scene_at_manager *s,
- gh_r207_allocation memory,const float positions[2][3],gh_at_native_unit output[2])
+/* R103 REL1000 and R303 REL0760 supply the same 2x2 message area
+ * parameters. Transfer the room allocation only after validating all rows. */
+static gh_scene_at_status add_message_areas(gh_scene_at_manager *s,uint16_t room,
+ gh_r207_allocation memory,const float positions[][3],gh_at_native_unit *output,
+ unsigned count,uint16_t first)
 {
  if(!s||!s->ready||!s->native_units||!memory.pointer||!memory.owner||!positions||!output)
   return GH_AT_ARGUMENT;
  struct gh_scene_at_units *units=s->native_units;
- if(units->room!=0x103||!units->reference||units->count>units->capacity||
-    units->capacity-units->count<2)
+ size_t bytes=0;
+ if(units->room!=room||!units->reference||units->count>units->capacity||
+    units->capacity-units->count<count||count>2||
+    gh_heap_allocation_bytes(units->heap,memory,&bytes)||bytes!=count*0x9cu)
   return fail(s,0x2c2f90,0,GH_AT_UNSUPPORTED);
 
+ for(size_t i=0;i<units->count;++i)if(units->nodes[i].owned.pointer==memory.pointer)
+  return fail(s,0x2c2f90,0,GH_AT_UNSUPPORTED);
  uint8_t records[2][0x9c]={{0}};
  fenv_t prior;
  if(feholdexcept(&prior))return fail(s,0x1f88a8,0,GH_AT_BOUNDS);
@@ -169,7 +175,7 @@ gh_scene_at_status gh_scene_at_add_r103_messages_002c2f90(gh_scene_at_manager *s
   return fail(s,0x1f88a8,0,GH_AT_BOUNDS);
  }
  int finite=1;
- for(unsigned i=0;i<2;++i){
+ for(unsigned i=0;i<count;++i){
   uint8_t *row=records[i];
   const float *position=positions[i];
   volatile float left=position[0]-1.0f,right=position[0]+1.0f;
@@ -193,12 +199,12 @@ gh_scene_at_status gh_scene_at_add_r103_messages_002c2f90(gh_scene_at_manager *s
   row[0x3b]=8;
   wh(row+0x4c,0xffff);
   row[0x54]=0x31;
-  wh(row+0x5e,(uint16_t)(0x1000u+i));
+  wh(row+0x5e,(uint16_t)(first+i));
  }
  if(fesetenv(&prior)||!finite)return fail(s,0x1f88a8,0,GH_AT_BOUNDS);
 
- memcpy(memory.pointer,records,sizeof(records));
- for(unsigned i=0;i<2;++i){
+ memcpy(memory.pointer,records,count*0x9cu);
+ for(unsigned i=0;i<count;++i){
   node *entry=&units->nodes[units->count++];
   if(!i)entry->owned=memory;
   entry->view=(gh_at_native_unit){(uint8_t *)memory.pointer+i*0x9c,0x9c,(uint32_t)units->count};
@@ -206,6 +212,20 @@ gh_scene_at_status gh_scene_at_add_r103_messages_002c2f90(gh_scene_at_manager *s
   output[i]=entry->view;
  }
  return GH_AT_OK;
+}
+
+gh_scene_at_status gh_scene_at_add_r103_messages_002c2f90(gh_scene_at_manager *s,
+ gh_r207_allocation memory,const float positions[2][3],gh_at_native_unit output[2])
+{
+ return add_message_areas(s,0x103,memory,positions,output,2,0x1000);
+}
+
+gh_scene_at_status gh_scene_at_add_r303_message_002c2f90(gh_scene_at_manager *s,
+ gh_r207_allocation memory,const float position[3],gh_at_native_unit *output)
+{
+ if(!position)return GH_AT_ARGUMENT;
+ float xyz[1][3];memcpy(xyz,position,sizeof(xyz));
+ return add_message_areas(s,0x303,memory,xyz,output,1,0x1003);
 }
 
 static float center_scalar(const void *p)

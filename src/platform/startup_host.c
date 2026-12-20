@@ -2247,6 +2247,8 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     uint32_t *frontier)
 {
     gh_startup_host *host=context;
+    if(host->work.room==0x303&&entry==0x2c2330)
+        return gh_game_services_r103_message_action(host->services,argument,frontier);
     if(entry==0x2c2138)
         return gh_game_services_stage2_gate_action(host->services,entry,argument,frontier);
     if(entry!=0x2c2078){*frontier=entry;return GH_ACTION_STEP_UNSUPPORTED;}

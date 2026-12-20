@@ -7,6 +7,35 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t word(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
 
+static void check_r303_post_boss(gh_disc *disc)
+{
+ size_t index;
+ gh_disc_entry entry;
+ C(!gh_disc_find(disc,"st3/r303.dat",&index)&&!gh_disc_entry_at(disc,index,&entry));
+ uint8_t *data=malloc((size_t)entry.size);
+ gh_bundle bundle;
+ C(data&&!gh_disc_read(disc,index,0,data,(size_t)entry.size)&&
+   !gh_bundle_open(data,(size_t)entry.size,&bundle));
+ gh_heap *heap;
+ gh_scene_at_manager manager={0};
+ C(!gh_heap_create(16384,&heap)&&!gh_scene_at_initialize_units_002c0f90(&manager,&bundle,heap,0x303,1));
+ const size_t before=gh_scene_at_native_unit_count(&manager);
+ gh_r207_allocation area,small;
+ gh_at_native_unit unit={0};
+ const float spot[3]={1.5f,3,-5.5f};
+ C(!gh_heap_allocate(heap,0x9c,16,&area)&&!gh_heap_allocate(heap,0x9b,16,&small));
+ C(gh_scene_at_add_r303_message_002c2f90(&manager,small,spot,&unit)==GH_AT_UNSUPPORTED&&!unit.bytes);
+ C(gh_scene_at_native_unit_count(&manager)==before&&!gh_heap_release(heap,small));
+ C(!gh_scene_at_add_r303_message_002c2f90(&manager,area,spot,&unit)&&unit.bytes==area.pointer);
+ C(unit.size==0x9c&&unit.bytes[0x35]==4&&unit.bytes[0x39]==1&&unit.bytes[0x3a]==2&&
+   unit.bytes[0x3b]==8&&unit.bytes[0x5e]==3&&unit.bytes[0x5f]==0x10);
+ C(word(unit.bytes+20)==0x3f000000&&word(unit.bytes+24)==0xc0d00000);
+ C(gh_scene_at_add_r303_message_002c2f90(&manager,area,spot,&unit)==GH_AT_UNSUPPORTED);
+ C(gh_scene_at_native_unit_count(&manager)==before+1);
+ C(!gh_scene_at_units_release(&manager)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
+ free(data);
+}
+
 static void check_r200_jump_reset(gh_disc *disc)
 {
  size_t index;
@@ -81,4 +110,4 @@ int main(int argc,char**argv){gh_disc*d;size_t index;gh_disc_entry entry;C(argc=
   C(!memcmp(raw,jump.bytes,sizeof(raw)));
  }
  C(!gh_scene_at_units_release(&r101)&&!gh_heap_destroy(r101_heap));
- free(p);check_r200_jump_reset(d);gh_disc_close(d);puts("PASS native scene AT ownership, release, and R200 JMP3/JMP2 callback reset");return 0;}
+ free(p);check_r200_jump_reset(d);check_r303_post_boss(d);gh_disc_close(d);puts("PASS native scene AT ownership, release, and R200 JMP3/JMP2 callback reset");return 0;}
