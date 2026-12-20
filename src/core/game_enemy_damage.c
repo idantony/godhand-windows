@@ -686,7 +686,7 @@ static int r101_wave4_em27(const gh_enemy_actor *enemy,const uint8_t *actor)
     return enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
         enemy->entry.object.view.size>0x1650&&enemy->entry.object.view.original_vtable214==0x4479c8&&
         word(actor+0x564)==0x227&&half(actor+0x2fe)==0x202&&actor[0x1650]==6&&
-        (stamp==0x1e||stamp==0x26);
+        gh_enemy202_is_r101_wave4_stamp(stamp);
 }
 
 /* 20A4CC amplifies the published Give, including a live 21FD50 swing.
@@ -5238,7 +5238,7 @@ gh_actor_motion_status gh_enemy_counter_heat_002a9978(gh_enemy_actor *enemy, uin
         p[0x2f5] == 0x1d && p[0x2f6] == 1 && p[0x2f7] == 1;
     const int wave4 = work && work->room == 0x101 && view->size > 0x1650 &&
         view->original_vtable214 == 0x4479c8 && word(p + 0x564) == 0x227 &&
-        half(p + 0x2fe) == 0x202 && p[0x1650] == 6 && (stamp == 30 || stamp == 38) &&
+        half(p + 0x2fe) == 0x202 && p[0x1650] == 6 && gh_enemy202_is_r101_wave4_stamp(stamp) &&
         p[0x2f4] == 1 && p[0x2f5] == 0x1d && p[0x2f6] == 1 && p[0x2f7] == 1;
     const int west31=work&&work->room==0x100&&view->size>=0x16c8&&
         view->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&

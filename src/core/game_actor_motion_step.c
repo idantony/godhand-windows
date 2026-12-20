@@ -339,7 +339,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     p[0x2f6]==1&&!p[0x2f7]&&
     ((model->work->room==0x102&&half(p+0x640)==4&&!p[0x1650])||
      (model->work->room==0x101&&((half(p+0x640)==9&&p[0x1650]==4)||
-      ((half(p+0x640)==0x1e||half(p+0x640)==0x26)&&p[0x1650]==6))));
+      (gh_enemy202_is_r101_wave4_stamp(half(p+0x640))&&p[0x1650]==6))));
  const unsigned stamp=model->root.size>0x1650?half(p+0x640):UINT16_MAX;
  const int r101_wave=model->root.size>0x1650&&model->work&&model->work->room==0x101&&
     p[0x1650]==6&&p[0x2f6]==1&&!p[0x2f7]&&

@@ -212,6 +212,13 @@ int gh_enemy202_is_r101_em0f_stamp(unsigned stamp)
     return r101_arena_dependency(stamp)==0x20f;
 }
 
+/* All three wave-four EMS rows request EM00 with equipment.
+ * The high-level placement also enters the runtime EM27 group. */
+int gh_enemy202_is_r101_wave4_stamp(unsigned stamp)
+{
+    return stamp==0x1e||stamp==0x1f||stamp==0x26;
+}
+
 int gh_enemy202_is_r101_em0f_defeat(const gh_title_player_view *actor)
 {
     if(!actor||!actor->bytes||actor->size<0x17b8||actor->original_vtable214!=0x4479c8)return 0;
@@ -230,7 +237,7 @@ static int is_r101_arena_appearance6_profile(const gh_enemy_request *request)
         return 0;
     const unsigned stamp=request->entry_number;
     const uint16_t expected=r101_arena_dependency(stamp);
-    const unsigned equipment=stamp==0x1e||stamp==0x1f||stamp==0x26;
+    const unsigned equipment=gh_enemy202_is_r101_wave4_stamp(stamp);
     return expected&&request->dependency_kind==expected&&request->dependency_flags==equipment;
 }
 

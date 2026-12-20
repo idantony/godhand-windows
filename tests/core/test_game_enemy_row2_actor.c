@@ -149,12 +149,32 @@ int main(int argc,char **argv)
     /* Decode wave three through the actual R101 EMS table, including
      * the two trailing members of each four-actor group. Keep the
      * saved page intact for the other deferred request checks below. */
-    unsigned members=0;
+    unsigned members=0,equipped=0;
     for(unsigned row=0;row<35;row++){
         const uint8_t *record=r101_page.active+12+row*24;
         unsigned stamp=record[0x13];
         const int md3=record[0x10]==6&&record[0x11]==0xf;
         CHECK(!!gh_enemy202_is_r101_em0f_stamp(stamp)==md3);
+        /* Fourth-wave stamp 31 is a level-dependent member of the
+         * equipped set. The EMS request is still EM00, before exchange. */
+        const int wave4=record[0x10]==6&&!record[0x11]&&word(record+12)==1;
+        CHECK(!!gh_enemy202_is_r101_wave4_stamp(stamp)==wave4);
+        if(wave4){
+            CHECK(stamp>=30&&stamp<=38&&!(equipped&(1u<<(stamp-30))));
+            equipped|=1u<<(stamp-30);
+            const uint32_t flags=word(record+8);
+            CHECK(flags==0x80000000u&&!gh_enemy_set_data_flags_00295498(&r101_page,stamp,0));
+            gh_enemy_request request={0};
+            CHECK(!gh_enemy_request_from_room_00294ca0(&r101_page,row,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+                &request,&r101_spawn,&r101_hp,&r101_frontier)&&r101_spawn);
+            CHECK(request.entry_number==stamp&&request.appearance==6&&request.dependency_kind==0x200&&
+                  request.dependency_flags==1&&gh_enemy202_is_room_supported_profile(&request,0x101));
+            request.dependency_flags=0;
+            CHECK(!gh_enemy202_is_room_supported_profile(&request,0x101));
+            request.dependency_flags=1;request.dependency_kind=0x227;
+            CHECK(!gh_enemy202_is_room_supported_profile(&request,0x101));
+            CHECK(!gh_enemy_set_data_flags_00295498(&r101_page,stamp,flags)&&word(record+8)==flags);
+        }
         if(!md3)continue;
         CHECK(stamp>=26&&stamp<38&&!(members&(1u<<(stamp-26))));
         members|=1u<<(stamp-26);
@@ -175,8 +195,11 @@ int main(int argc,char **argv)
         CHECK(!gh_enemy_set_data_flags_00295498(&r101_page,stamp,saved_flags)&&word(record+8)==saved_flags);
     }
     CHECK(members==0xf0fu&&!gh_enemy202_is_r101_em0f_stamp(UINT32_MAX));
-    for(unsigned i=0;i<256;i++)
+    CHECK(equipped==0x103u&&!gh_enemy202_is_r101_wave4_stamp(UINT32_MAX));
+    for(unsigned i=0;i<256;i++){
         CHECK(!!gh_enemy202_is_r101_em0f_stamp(i)==((i>=26&&i<=29)||(i>=34&&i<=37)));
+        CHECK(!!gh_enemy202_is_r101_wave4_stamp(i)==(i==30||i==31||i==38));
+    }
     /* Decode all four actual deferred requests via the original RoomSave
      * setter/quantizer. No R100 same-stamp request is substituted. */
     gh_enemy_request deferred_requests[4];

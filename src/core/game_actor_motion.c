@@ -744,7 +744,7 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
  /* 276468 carries the original 259B78 mirror choice into ordinary movement. */
  const int side_em27=p&&root->size>0x17c3&&b->work&&b->work->room==0x101&&
     root->original_vtable214==0x4479c8&&half(p+0x2fe)==0x202&&rd(p+0x564)==0x227&&
-    p[0x1650]==6&&(stamp==0x1e||stamp==0x26)&&p[0x17c3];
+    p[0x1650]==6&&gh_enemy202_is_r101_wave4_stamp(stamp)&&p[0x17c3];
  const int r200_recoil=p&&root->size>=0x17c4&&b->work&&b->work->room==0x200&&
     root->original_vtable214==0x4479c8&&half(p+0x2fe)==0x201&&rd(p+0x564)==0x21a&&
     !half(p+0x640)&&rd(p+0x17b4)==80&&p[0x17c3]&&

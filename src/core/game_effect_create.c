@@ -810,7 +810,7 @@ static int r101_wave4_em27_actor(const gh_title_player_view *actor)
     (w(actor->bytes+0x2fc)>>16)!=0x202||w(actor->bytes+0x564)!=0x227||actor->bytes[0x1650]!=6)
   return 0;
  const unsigned stamp=w(actor->bytes+0x640)&0xffffu;
- return stamp==30||stamp==38;
+ return gh_enemy202_is_r101_wave4_stamp(stamp);
 }
 
 /* R200 EM00 and EM01 use the same original CORE58:2C trail resources. */
@@ -4407,7 +4407,7 @@ static int enemy_landing_emitter(const gh_effect_emitter_view *v)
   const int em0f=kind==0x20f&&gh_enemy202_is_r101_em0f_stamp(stamp);
   return ((kind==0x200&&(stamp==0x16||stamp==0x18))||
      (kind==0x202&&stamp==0x27)||(kind==0x203&&(stamp==0x20||stamp==0x28))||
-     (kind==0x227&&(stamp==0x1e||stamp==0x26))||em0f)&&
+     (kind==0x227&&gh_enemy202_is_r101_wave4_stamp(stamp))||em0f)&&
      v->record.bytes[0x133]==0x1a&&w(v->record.bytes+4)==0x00c00000u&&
      w(v->payload+0x110)==UINT32_MAX;
  }

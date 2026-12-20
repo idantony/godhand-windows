@@ -500,7 +500,7 @@ static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t pro
   const unsigned stamp=root->size>0x1650?h(root->bytes+0x640):0;
   const int r101_wave4_reaction=v->model->work&&v->model->work->room==0x101&&
       v->part_index==-1&&root->original_vtable214==0x4479c8&&
-      (stamp==0x1e||stamp==0x26)&&root->bytes[0x1650]==6&&
+      gh_enemy202_is_r101_wave4_stamp(stamp)&&root->bytes[0x1650]==6&&
       ((state==0x0001&&phase<=1&&!root->bytes[0x2f7])||
        (state==0x0101&&phase<=1&&!root->bytes[0x2f7]&&
         root->size>=0x17d0&&(w(root->bytes+0x17b4)==5||
@@ -957,7 +957,7 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
     (request==6&&r101_key_carrier_attack_voice(v,0x4b00));
  const int r101_wave4_local=root&&root->bytes&&root->size>0x1650&&v->model->work&&
     v->model->work->room==0x101&&v->part_index==-1&&w(root->bytes+0x564)==0x227&&
-    root->bytes[0x1650]==6&&(h(root->bytes+0x640)==0x1e||h(root->bytes+0x640)==0x26)&&
+    root->bytes[0x1650]==6&&gh_enemy202_is_r101_wave4_stamp(h(root->bytes+0x640))&&
     root->bytes[0x2f6]==1&&!root->bytes[0x2f7]&&
     ((request==6&&(h(root->bytes+0x2f4)==0x7500||h(root->bytes+0x2f4)==0x4b00))||
      ((request==5||request==6)&&h(root->bytes+0x2f4)==0x1600)||
@@ -1382,7 +1382,7 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
        root->bytes[0x1650]==4&&h(root->bytes+0x2f4)==0x6b00&&root->bytes[0x2f6]==1;
    const int r101_wave4=v->part_index==-1&&v->model->work&&
        v->model->work->room==0x101&&root->size>0x1650&&root->bytes[0x1650]==6&&
-       (h(root->bytes+0x640)==0x1e||h(root->bytes+0x640)==0x26)&&
+       gh_enemy202_is_r101_wave4_stamp(h(root->bytes+0x640))&&
        h(root->bytes+0x2f4)==0x6c00&&root->bytes[0x2f6]==1&&!root->bytes[0x2f7];
    int32_t registered_bank=-1;
    const uint32_t recovery_state=w(root->bytes+0x2f4);
@@ -1880,11 +1880,11 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
       (dependency==0x202&&h(actor+0x640)==0x27)||(dependency==0x203&&(h(actor+0x640)==0x20||h(actor+0x640)==0x28)))&&state==2&&actor[0x2f6]==1&&!actor[0x2f7]&&!h(actor+0x54a);
   const int wave4_death=v->model->work&&v->model->work->room==0x101&&
       v->model->root.size>0x1650&&dependency==0x227&&actor[0x1650]==6&&
-      (side_stamp==30||side_stamp==38)&&state==2&&actor[0x2f6]==1&&
+      gh_enemy202_is_r101_wave4_stamp(side_stamp)&&state==2&&actor[0x2f6]==1&&
       !actor[0x2f7]&&!h(actor+0x54a);
   const int wave4_counter=v->model->work&&v->model->work->room==0x101&&
       v->model->root.size>0x1650&&dependency==0x227&&actor[0x1650]==6&&
-      (side_stamp==30||side_stamp==38)&&state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1;
+      gh_enemy202_is_r101_wave4_stamp(side_stamp)&&state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1;
   const int card_counter=state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1&&
       v->model->enemy_entry&&gh_effect_registered_r101_em27_short_owner(
           v->model,&v->model->enemy_entry->object.view);
@@ -1983,16 +1983,16 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
       (state==0x0900||((state==0x0500||state==0x1500||state==0x0101)&&other_surface)))||
      (stamp==0x27&&dependency==0x202&&(state==0x1500||state==0x4b00||
       state==0x0101)));
-  const int side_em27=dependency==0x227&&appearance==6&&(stamp==0x1e||stamp==0x26)&&
+  const int side_em27=dependency==0x227&&appearance==6&&gh_enemy202_is_r101_wave4_stamp(stamp)&&
      (state==0x0500||state==0x0600||state==0x0700||state==0x0900||state==0x1600||state==0x4b00||
       state==0x0800||state==0x0d01||state==0x0f01||state==0x1500||
       (state==0x0101&&root->size>=0x17d0&&(w(actor+0x17b4)==5||
        (w(actor+0x17b4)==3&&w(actor+0x17cc)))))&&actor[0x2f6]==1&&
      (!actor[0x2f7]||((state==0x0700||state==0x0800||state==0x0900)&&actor[0x2f7]==1));
   /* Original default turn row B0 plays material-routed CORE AA in phase 3. */
-  const int side_em27_turn=dependency==0x227&&appearance==6&&(stamp==0x1e||stamp==0x26)&&
+  const int side_em27_turn=dependency==0x227&&appearance==6&&gh_enemy202_is_r101_wave4_stamp(stamp)&&
      !state&&actor[0x2f6]==3&&!actor[0x2f7];
-  const int side_em27_evade=dependency==0x227&&appearance==6&&(stamp==0x1e||stamp==0x26)&&
+  const int side_em27_evade=dependency==0x227&&appearance==6&&gh_enemy202_is_r101_wave4_stamp(stamp)&&
      state==0x0a00&&actor[0x2f6]==1&&actor[0x2f7]==1;
   if(!r200_step&&!armed&&!scenery&&!r101_gate_step&&!r101_em00&&!r101_walk&&!r101_em02&&!r101_em03&&
      !side_run&&!em0f_step&&!em0f_escape&&!side_step&&!side_em27&&!side_em27_turn&&!side_em27_evade)return 0;
@@ -2030,7 +2030,7 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
   const gh_title_player_view *root=&v->model->root;
   const unsigned stamp=root->size>0x1650?h(actor+0x640):0;
   const int r101_step=ground_step&&v->part_index==-1&&v->model->work&&v->model->work->room==0x101&&
-     (stamp==0x1e||stamp==0x26)&&actor[0x1650]==6&&(state==0x0500||state==0x0600||state==0x0700||state==0x0800||state==0x0900||state==0x1600||state==0x4b00)&&
+     gh_enemy202_is_r101_wave4_stamp(stamp)&&actor[0x1650]==6&&(state==0x0500||state==0x0600||state==0x0700||state==0x0800||state==0x0900||state==0x1600||state==0x4b00)&&
      actor[0x2f6]==1&&(!actor[0x2f7]||((state==0x0700||state==0x0800||state==0x0900)&&actor[0x2f7]==1));
   if(!r105_em27_voice_source(v)&&!east_step&&!east_route&&!r101_step&&
      !r102_east_em27_voice(v,0x1600,1))return 0;
@@ -2657,7 +2657,7 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
       gh_enemy202_is_r101_em0f_stamp(stamp)&&
       h(actor+0x2f4)==0x3400&&actor[0x2f6]==1&&actor[0x2f7]<=1;
   const int r101_wave4_turn=dependency==0x227&&v->part_index==-1&&
-      v->model->work&&v->model->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&
+      v->model->work&&v->model->work->room==0x101&&gh_enemy202_is_r101_wave4_stamp(stamp)&&
       actor[0x1650]==6&&(h(actor+0x2f4)==0x0800||h(actor+0x2f4)==0x4b00||h(actor+0x2f4)==0x4d00||
        h(actor+0x2f4)==0x6c00||h(actor+0x2f4)==0x0d01||h(actor+0x2f4)==0x1401)&&
       actor[0x2f6]==1&&(!actor[0x2f7]||(h(actor+0x2f4)==0x0800&&actor[0x2f7]==1));
@@ -2668,7 +2668,7 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
        (h(actor+0x2f4)==0x6c00&&!actor[0x2f7]))&&actor[0x2f6]==1&&
       gh_enemy_entry_model_is_registered(v->model);
   const int r101_wave4_evade=dependency==0x227&&root->size>0x1650&&v->part_index==-1&&
-      v->model->work&&v->model->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&actor[0x1650]==6&&
+      v->model->work&&v->model->work->room==0x101&&gh_enemy202_is_r101_wave4_stamp(stamp)&&actor[0x1650]==6&&
       h(actor+0x2f4)==0x0a00&&actor[0x2f6]==1&&actor[0x2f7]==1;
   if(!sequence_turn&&!r200_step&&!ema2_home&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&!gate_em0a&&!east_em27&&!r101_gate&&
      !r101_wave4_turn&&!r101_wave4_evade&&!registered_em27_turn&&
@@ -2934,7 +2934,7 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
       h(root->bytes+0x2f4)==0x1600&&root->bytes[0x2f6]==1&&!root->bytes[0x2f7];
   const int r101_wave4=dependency==0x227&&root->size>0x1650&&
       v->model->work&&v->model->work->room==0x101&&v->part_index==-1&&
-      (h(root->bytes+0x640)==0x1e||h(root->bytes+0x640)==0x26)&&root->bytes[0x1650]==6&&
+      gh_enemy202_is_r101_wave4_stamp(h(root->bytes+0x640))&&root->bytes[0x1650]==6&&
       root->bytes[0x2f6]==1&&!root->bytes[0x2f7]&&
       (((program84||program==0x85)&&h(root->bytes+0x2f4)==0x1600)||
        ((program==0x83||program==0x87)&&h(root->bytes+0x2f4)==0x1500));
@@ -3689,7 +3689,7 @@ static int recovery_footing_profile(const struct voice *voice,const uint8_t *row
  const unsigned stamp=model->root.size>=0x17d0?h(actor+0x640):0;
  const int side_em27=room==0x101&&model->root.size>=0x17d0&&
     model->root.original_vtable214==0x4479c8&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x227&&
-    (stamp==0x1e||stamp==0x26)&&actor[0x1650]==6&&state==1&&!actor[0x2f6]&&!actor[0x2f7]&&
+    gh_enemy202_is_r101_wave4_stamp(stamp)&&actor[0x1650]==6&&state==1&&!actor[0x2f6]&&!actor[0x2f7]&&
     (w(actor+0x17b4)==3||w(actor+0x17b4)==6)&&!w(actor+0x5b4)&&w(actor+0x17cc)==0x43160000u;
  /* Same 26F120 owner and exact CORE8C row on the registered R102 EM03. */
  const unsigned power=model->root.size>=0x17d0?w(actor+0x17b4):0;
@@ -3740,7 +3740,7 @@ static int em00_counter_voice_model(const struct voice *v)
  const int ordinary=(opening||story||r100_stamp31_counter_voice_actor(v))&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200;
  const int wave4=model->work->room==0x101&&model->root.size>0x1650&&
     h(actor+0x2fe)==0x202&&w(actor+0x564)==0x227&&actor[0x1650]==6&&
-    (stamp==0x1e||stamp==0x26)&&actor[0x2f6]==1&&actor[0x2f7]==1;
+    gh_enemy202_is_r101_wave4_stamp(stamp)&&actor[0x2f6]==1&&actor[0x2f7]==1;
  const int card=actor[0x2f6]==1&&actor[0x2f7]==1&&
     model->enemy_entry&&gh_effect_registered_r101_em27_short_owner(
         model,&model->enemy_entry->object.view);
@@ -4165,7 +4165,7 @@ static int enemy_death_cue_profile(const struct voice *v,int16_t bank,int16_t pr
      (!sample||(w(sample)==(program==8?0xb3c0u:0xda80u)&&w(sample+4)==11025&&
                 w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
   if(room==0x101&&em202&&dependency==0x227&&bank==9&&v->requested_bank==bank&&
-     root->size>0x1650&&actor[0x1650]==6&&(stamp==0x1e||stamp==0x26)&&
+     root->size>0x1650&&actor[0x1650]==6&&gh_enemy202_is_r101_wave4_stamp(stamp)&&
      h(actor+0x2f4)==2&&actor[0x2f6]<=1&&!actor[0x2f7]&&!h(actor+0x54a))
    return w(p)==((uint32_t)program<<16|9u)&&
      w(p+4)==(program==8?0x012e0007u:0x012e0008u)&&
@@ -4374,7 +4374,7 @@ static int boost_impact_voice(const struct voice *v,int16_t bank,int16_t program
   const int side_em02=side_actor&&w(actor+0x564)==0x202&&h(actor+0x640)==0x27;
   const int side_em03=side_actor&&w(actor+0x564)==0x203&&h(actor+0x640)==0x28;
   const unsigned stamp=side_actor?h(actor+0x640):0;
-  const int side_em27=side_actor&&w(actor+0x564)==0x227&&(stamp==0x1e||stamp==0x26);
+  const int side_em27=side_actor&&w(actor+0x564)==0x227&&gh_enemy202_is_r101_wave4_stamp(stamp);
   const int heat_receiver=r103_em00_voice_actor(v)||arena_boss||side_em02||side_em03||side_em27;
   const uint32_t power=heat_receiver&&v->model->root.size>=0x17b8?w(actor+0x17b4):0;
   const int heat_contact=(power==12&&arena_boss)||power==5;
@@ -5378,7 +5378,7 @@ static int core_critical_sequence(const struct voice *v)
       (stamp==0x27&&dependency==0x202)||(dependency==0x203&&(stamp==0x20||stamp==0x28))))||
      (state==0x0002&&(stamp==0x16||stamp==0x18)&&dependency==0x200&&!h(actor+0x54a)));
  const int r101_wave4=r101_actor&&state==0x0001&&dependency==0x227&&
-    actor[0x1650]==6&&(stamp==0x1e||stamp==0x26);
+    actor[0x1650]==6&&gh_enemy202_is_r101_wave4_stamp(stamp);
  const int r101=r101_carrier||r101_side||r101_wave4;
  const int room_actor=(((r100||r102)&&w(actor+0x564)==0x200)||r102_em0a||r101)&&
     h(actor+0x2fe)==0x202;

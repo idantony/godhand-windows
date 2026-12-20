@@ -3264,7 +3264,7 @@ static int r101_arena_em27(const gh_boot_work *work,const uint8_t *actor)
 {
     const unsigned stamp=half(actor+0x640);
     return work->room==0x101&&word(actor+0x564)==0x227&&
-        half(actor+0x2fe)==0x202&&actor[0x1650]==6&&(stamp==0x1e||stamp==0x26);
+        half(actor+0x2fe)==0x202&&actor[0x1650]==6&&gh_enemy202_is_r101_wave4_stamp(stamp);
 }
 
 static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t *,

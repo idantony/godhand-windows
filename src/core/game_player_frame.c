@@ -1661,7 +1661,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* R105's original EM00 and EM27 selector15 rows use the shared short hit. */
    const int original_em27_short_hit=dependency==0x227&&source->size>0x1650&&
      ((b->work->room==0x102&&stamp==4&&!source->bytes[0x1650])||
-      (b->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&source->bytes[0x1650]==6))&&
+      (b->work->room==0x101&&gh_enemy202_is_r101_wave4_stamp(stamp)&&source->bytes[0x1650]==6))&&
      half(source->bytes+0x2f4)==0x1500&&
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&override_bank==UINT32_MAX&&!cue&&
      s->pending_damage_kind==0x37&&s->pending_damage==30&&!residual;
@@ -1676,7 +1676,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       (s->pending_damage_kind==0x37&&s->pending_damage==15));
    const int original_em27_combo_hit=dependency==0x227&&source->size>0x1650&&
      ((b->work->room==0x102&&stamp==4&&!source->bytes[0x1650])||
-      (b->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&source->bytes[0x1650]==6))&&
+      (b->work->room==0x101&&gh_enemy202_is_r101_wave4_stamp(stamp)&&source->bytes[0x1650]==6))&&
      half(source->bytes+0x2f4)==0x1600&&
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&override_bank==UINT32_MAX&&!cue&&
      !residual&&((s->pending_damage_kind==0x3d&&s->pending_damage==7)||
@@ -2416,7 +2416,7 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
  const uint32_t dependency=w(attacker->bytes+0x564);
  const unsigned stamp=half(attacker->bytes+0x640);
  const int em27=dependency==0x227&&attacker->original_vtable214==0x4479c8&&
-    ((b->work->room==0x105&&stamp==2)||(b->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&
+    ((b->work->room==0x105&&stamp==2)||(b->work->room==0x101&&gh_enemy202_is_r101_wave4_stamp(stamp)&&
       attacker->size>0x1650&&attacker->bytes[0x1650]==6));
  const int registered_card=registered_em27_grab_attacker(b,attacker);
  const int r102_em00=b->work->room==0x102&&dependency==0x200&&
@@ -4200,7 +4200,7 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
       w(attacker->bytes+0x16c4)==2));
  const int em27=b->work->room==0x101&&attacker&&attacker->bytes&&attacker->size>0x1650&&
     attacker->original_vtable214==0x4479c8&&w(attacker->bytes+0x564)==0x227&&
-    (half(attacker->bytes+0x640)==0x1e||half(attacker->bytes+0x640)==0x26)&&
+    gh_enemy202_is_r101_wave4_stamp(half(attacker->bytes+0x640))&&
     attacker->bytes[0x1650]==6;
  const int retired_pair=retired&&(b->work->room==0x100||b->work->room==0x102||b->work->room==0x103||
     gh_enemy_ems_retired_em27_escape(b->enemies,b->grab_attacker_handle,actor));
