@@ -1318,6 +1318,31 @@ any visible change in the target. Compare both HP transitions on the
 hit and inspect the next few frames. Use the report for diagnosis only.
 A shorter trace or a matching prefix cannot certify a later room.
 
+For a repeated room fork, keep one replay with a complete trace. Narrow
+the observation intervals on a second run while executing the same
+opening and controls. Check the retained tick range against the first
+run for state, input, roster, actor and resource records. Measure bytes
+and elapsed time separately. In two R105 trials smaller logs
+had little effect on CPU time. Run successful inputs again with the full
+observation interval before testing from New Game.
+
+When a shortened route starts at a room entry, verify the card state,
+movie schedule and earlier waits against the pinned full run. Rebase
+simulation ticks, scenes, input indices, handles and room epochs
+independently. A room event can pause input updates for many ticks.
+Compare every observed record in order. A capped run can emit its last
+state before sampling the next input. Compare the common complete ticks
+through the preceding tick, and report the terminal state separately.
+
+For an interrupted motion, trace the issued model, resource, motion and
+sequence pair, mirror, blend and release mode through the next bind.
+A selector may already be zero or refer to the new action. Validate the
+sampled interval against the original track. Exercise both sides of a
+mirror choice, the first and last active sample, stale calls, and a
+second hit before the replacement bind. At zero HP distinguish the
+preceding lethal debit from a follow-up whose saved HP is already zero.
+Check draw counts and retries separately for both cases.
+
 Collect a timeline in a single pass before choosing a fork. For the God
 Hand trace, run `python -B tools/wave-timeline.py LOG --room 0x101
 --first 66785 --last 68133 --actions` on run 4681. Track the handle and
