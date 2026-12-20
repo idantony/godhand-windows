@@ -287,11 +287,34 @@ static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *in
  return 0;
 }
 
+typedef struct { gh_enemy_entry *entry;unsigned calls,accepted; } r103_counter_recoil_probe;
+static gh_actor_motion_status r103_counter_recoil_sound(void *context,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ r103_counter_recoil_probe *q=context;
+ CHECK(cue->actor==&q->entry->object.view&&cue->model==&q->entry->initialize.model.model);
+ if(cue->sequence_owner){*handle=0;*pc=0;return GH_ACTOR_MOTION_OK;}
+ CHECK(cue->bank==1&&cue->program==(int16_t)word(cue->actor->bytes+0x424));
+ if(!q->calls++){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ ++q->accepted;*handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
 /* Isolated original Take caller: actual registered #8/#9, real 528 C1 and
  * 262750 producer. Copy its published packet to the recipient's canonical
  * body ledger, as check_arena_recoil_contact does; no registry/type bypass. */
-static int check_r103_counter_body(gh_enemy_ems *owner,const gh_enemy_actor_bindings *b,
- const uint8_t *elf,size_t elf_size)
+typedef struct {gh_enemy_entry *entry;unsigned allow,core,local,core_done,local_done;} r103_body_pressure_probe;
+static gh_actor_motion_status r103_body_pressure_cue(void *opaque,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ r103_body_pressure_probe *q=opaque;CHECK(cue->actor==&q->entry->object.view&&
+  cue->model==&q->entry->initialize.model.model&&!cue->sequence_owner);
+ CHECK((!cue->bank&&cue->program==0xf7)||(cue->bank==1&&cue->program==(int)word(cue->actor->bytes+0x424)+0x14));
+ const unsigned local=cue->bank==1;if(local)q->local++;else q->core++;
+ *handle=0;*pc=0x2cba48;if(q->allow<=local)return GH_ACTOR_MOTION_CALLEE;
+ if(local)q->local_done++;else q->core_done++;*handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+static int check_r103_counter_body(gh_disc *disc,gh_enemy_ems *owner,const gh_enemy_actor_bindings *b,
+ const uint8_t *elf,size_t elf_size,const void *core,size_t core_size,const gh_bundle *room)
 {
  gh_game_init_state *init=b->entry.init;gh_enemy_ems_live live[2]={0};gh_game_title_player *a[2]={0};
  for(unsigned i=0;i<2;i++){
@@ -319,6 +342,13 @@ static int check_r103_counter_body(gh_enemy_ems *owner,const gh_enemy_actor_bind
  memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
  gh_object_opacity_environment opacity={init,&camera,&player,1};
  const float step=1;const float *old_rate=send->b.canonical_rate;send->b.canonical_rate=&step;
+ const float *receiver_rate=enemy->b.canonical_rate;enemy->b.canonical_rate=&step;
+ gh_game_effects *old_effects=enemy->entry.b.effects,*old_binding=enemy->b.entry.effects;
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);gh_game_effects *effects=calloc(1,sizeof(*effects));
+ CHECK(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,room));
+ enemy->entry.b.effects=enemy->b.entry.effects=effects;
+ gh_effect_create_bindings fx={.storage={effects,esp,emit,0x100180,0x26060,gh_effect_create_actor_match,effects},
+   .work=enemy->entry.b.work,.random=&init->random,.model=live[1].model,.atan_coeff=enemy->b.atan_coeff};
  /* Retained nonlethal counter after its direct HIT50. */
  memcpy(s+0x2f4,&(uint32_t){0x01011d01},4);memcpy(s+0x548,&(uint32_t){(286u<<16)|322u},4);
  memcpy(s+0x16d0,&(uint32_t){0x04200002},4);memcpy(s+0x16d4,&(uint32_t){0x08000000},4);
@@ -337,8 +367,8 @@ static int check_r103_counter_body(gh_enemy_ems *owner,const gh_enemy_actor_bind
  CHECK(!gh_enemy202_move_00208be0(&producer,send,&player,elf,elf_size)&&producer.original_returned&&
   word(give->bytes+0x40)==UINT32_MAX&&word(give->bytes+0x44)==0x002e0000u&&word(give->bytes+0x4c)==10);
  CHECK(!memcmp(&original,&init->random,sizeof(original)));
- const uint32_t samples[]={0x42900001u,0x4294cccdu};const unsigned hp[]={298,202};
- for(unsigned sample=0;sample<2;sample++){
+ const uint32_t samples[]={0x42900001u,0x4294cccdu,0x4294cccdu};const unsigned hp[]={298,202,202};
+ for(unsigned sample=0;sample<3;sample++){
   memcpy(p+0x2f4,&(uint32_t){0x11600},4);memcpy(p+0x548,&(uint32_t){(hp[sample]<<16)|322u},4);
   memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
   memset(p+0x16e8,0,8);memset(p+0x54c,0,4);memset(p+0x770,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
@@ -362,7 +392,7 @@ static int check_r103_counter_body(gh_enemy_ems *owner,const gh_enemy_actor_bind
    if(bad==11)send->entry.resource.source.generation++;if(bad==12)enemy->entry.resource.source.generation++;
    if(bad==13)sm->original_call.release_previous=0;if(bad==14)rm->original_call.complete=0;
    if(bad==15)sm->original_call.candidate_offset++;if(bad==16)rm->sequence_time+=1;
-   if(bad==18)memcpy(p+0x16e8,&(uint32_t){181},4);
+   if(bad==18)memcpy(p+0x16e8,&(uint32_t){201},4);
    memcpy(before,p,a[1]->view.size);gh_enemy202_hit_call denied={0};
    for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_hit_0020a178(&denied,enemy,&player,bad==17?3:5,&pc)&&
     pc==0x20a178&&!denied.phase&&!memcmp(before,p,a[1]->view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
@@ -371,9 +401,49 @@ static int check_r103_counter_body(gh_enemy_ems *owner,const gh_enemy_actor_bind
    if(bad==16)memcpy(&rm->sequence_time,p+0x41c,4);if(bad==18)memset(p+0x16e8,0,4);
   }
   gh_enemy202_hit_call hit={0};
+  if(sample==2){
+   /* Native own138/140 at74.4, HP202 and pressure200/hold0.
+    * The original two sound calls suspend before the 1101 reaction. */
+   const gh_actor_motion_bindings binding=rm->b;
+   const uint32_t score=word(enemy->entry.b.save.bytes+0x1c);
+   memcpy(enemy->entry.b.save.bytes+0x1c,&(uint16_t){4140},2);
+   memcpy(p+0x16e8,&(uint32_t){200},4);memset(p+0x16ec,0,4);
+   r103_body_pressure_probe probe={.entry=&enemy->entry};rm->b.sound=r103_body_pressure_cue;rm->b.sound_context=&probe;
+   for(unsigned cue=0;cue<2;cue++){
+    probe.allow=cue;
+    for(unsigned retry=0;retry<3;retry++)CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)==GH_ACTOR_MOTION_CALLEE&&
+     pc==0x2cba48&&hit.phase==40+cue&&!hit.reacted&&hit.effect==0x2e&&word(p+0x2f4)==0x11600&&
+     (word(p+0x548)>>16)==192&&word(p+0x17ac)==202&&word(p+0x17b4)==10&&
+     word(p+0x54c)==0x41700000u&&word(p+0x16e8)==220&&!word(p+0x16ec)&&!memcmp(&mt,&init->random,sizeof(mt)));
+    CHECK(probe.core_done==cue&&!probe.local_done&&!gh_enemy_registered_body_collateral_take(enemy)&&
+    gh_enemy_r103_counter_body_pressure_voice(live[1].model));
+    CHECK(!check_r103_em27_pressure_pcm(disc,enemy,&hit.pressure_sound,word(p+0x640)&1u));
+    const gh_enemy202_hit_call pending=hit;const gh_actor_motion_invocation call=rm->original_call;
+    const unsigned core=probe.core,local=probe.local;
+    for(unsigned bad=0;bad<9;bad++){
+     if(bad==0)hit.pressure_sound.program++;if(bad==1)send->entry.resource.source.generation++;
+     if(bad==2)rm->original_call.release_previous=0;if(bad==3)memcpy(p+0x16e8,&(uint32_t){221},4);
+     if(bad==4)memcpy(p+0x16ec,&(uint32_t){1},4);if(bad==5)p[0x17ac]^=1;
+     if(bad==6)init->hitarea_native->last_hit_actors[body->index]=&clone;
+     if(bad==7)hit.reacted=1;
+     memcpy(before,p,a[1]->view.size);
+     for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player,bad==8?3:5,&pc)&&
+      !memcmp(before,p,a[1]->view.size)&&probe.core==core&&probe.local==local&&!memcmp(&mt,&init->random,sizeof(mt)));
+     hit=pending;send->entry.resource=resources[0];rm->original_call=call;
+     if(bad==3)memcpy(p+0x16e8,&(uint32_t){220},4);if(bad==4)memset(p+0x16ec,0,4);
+     if(bad==5)p[0x17ac]^=1;init->hitarea_native->last_hit_actors[body->index]=&a[0]->view;
+    }
+   }
+   probe.allow=2;
+   CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&hit.phase==5&&hit.reacted&&
+    probe.core_done==1&&probe.local_done==1&&probe.core==4&&probe.local==4&&
+    !gh_enemy_r103_counter_body_pressure_voice(live[1].model)&&
+    !word(p+0x16e8)&&word(p+0x16ec)==300&&!memcmp(&mt,&init->random,sizeof(mt)));
+   memcpy(enemy->entry.b.save.bytes+0x1c,&score,4);rm->b=binding;
+  }
   for(unsigned retry=0;retry<2;retry++)CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&hit.phase==5&&hit.reacted&&
    hit.effect==0x2e&&word(p+0x2f4)==0x1101&&word(p+0x17ac)==hp[sample]&&(word(p+0x548)>>16)==hp[sample]-10&&
-   word(p+0x17b4)==10&&word(p+0x54c)==0x41700000u&&word(p+0x16e8)==20&&!memcmp(&mt,&init->random,sizeof(mt)));
+   word(p+0x17b4)==10&&word(p+0x54c)==0x41700000u&&word(p+0x16e8)==(sample==2?0u:20u)&&!memcmp(&mt,&init->random,sizeof(mt)));
   CHECK(gh_enemy_registered_body_collateral_take(enemy));
   send->entry.resource.source.generation++;
   CHECK(!gh_enemy_registered_body_collateral_take(enemy)&&gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&pc==0x20a178&&
@@ -384,7 +454,86 @@ static int check_r103_counter_body(gh_enemy_ems *owner,const gh_enemy_actor_bind
   hit.phase=9;for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   for(unsigned retry=0;retry<2;retry++)CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&
    !hit.impact.bank&&hit.impact.index==0xc&&!memcmp(&expected,&init->random,sizeof(expected)));
+  /* Continue the living 1101 selected by the real counter body above.
+   * Original258DF8 draws once, binds own5F8/600, then Bank1 can pause.
+   * Keep the grounded zero-HP cases below independent and unchanged. */
+  const gh_actor_motion_bindings sound_binding=rm->b;
+  const gh_game_mt entry_mt=init->random;
+  const uint32_t pressure=word(p+0x16e8),stun=word(p+0x5b4),cool=word(p+0x54c);
+  const gh_actor_motion_invocation received=rm->original_call;
+  for(unsigned bad=0;bad<12;bad++){
+   uint8_t *flip=bad==0?body->bytes+0x4c:bad==1?p+0x17ac:bad==2?p+0x2f7:bad==3?p+0x17c3:
+    bad==4?p+0x17bc:bad==5?p+0x54c:NULL;
+   if(flip)*flip^=1;
+   if(bad==6)rm->original_call.candidate_offset++;
+   if(bad==7)rm->original_call.release_previous=0;
+   if(bad==8)send->entry.resource.source.generation++;
+   if(bad==9)enemy->entry.resource.source.generation++;
+   if(bad==10)init->hitarea_native->last_hit_actors[body->index]=&clone;
+   if(bad==11)rm->sequence_time+=1;
+   memcpy(before,p,a[1]->view.size);gh_enemy202_move denied={.stage=8,.dispatch_pc=0x24c0f0};
+   CHECK(!gh_enemy202_move_bind_opacity(&denied,&opacity));
+   for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player,elf,elf_size)&&
+    denied.frontier==0x24c0f0&&!denied.state1_phase&&!memcmp(before,p,a[1]->view.size)&&
+    !memcmp(&entry_mt,&init->random,sizeof(entry_mt)));
+   if(flip)*flip^=1;rm->original_call=received;send->entry.resource=resources[0];enemy->entry.resource=resources[1];
+   init->hitarea_native->last_hit_actors[body->index]=&a[0]->view;
+   if(bad==11)memcpy(&rm->sequence_time,p+0x41c,4);
+  }
+  gh_game_mt after_bind=entry_mt;CHECK(!gh_game_mt_next_0030f348(&after_bind,&draw));
+  const size_t recoil_row=(draw&1)?0x5f8:0x600;
+  gh_enemy202_move recoil={.stage=8,.dispatch_pc=0x24c0f0};
+  CHECK(!gh_enemy202_move_bind_opacity(&recoil,&opacity));rm->b.sound=NULL;
+  for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&recoil,enemy,&player,elf,elf_size)&&
+   recoil.frontier==0x2cba48&&recoil.pending_ai_pc==0x258d80&&recoil.state1_phase==8&&
+   recoil.substate67_motion.complete&&recoil.reaction_resource_offset==recoil_row&&
+   rm->motion.offset==word(enemy->entry.resource.bytes+recoil_row)&&
+   rm->sequence_offset==word(enemy->entry.resource.bytes+recoil_row+4)&&
+   rm->original_call.complete&&rm->original_call.blend_frames==3&&!rm->original_call.flags&&
+   !rm->original_call.start_frame_bits&&rm->original_call.release_previous&&
+   word(p+0x2f4)==0x1101&&(word(p+0x548)>>16)==hp[sample]-10&&
+   word(p+0x17ac)==hp[sample]&&word(p+0x16e8)==pressure&&word(p+0x5b4)==stun&&word(p+0x54c)==cool&&
+   !memcmp(&after_bind,&init->random,sizeof(after_bind)));
+  r103_counter_recoil_probe voice={.entry=&enemy->entry};
+  rm->b.sound=r103_counter_recoil_sound;rm->b.sound_context=&voice;
+  for(unsigned bad=0;bad<4;bad++){
+   const gh_actor_motion_invocation call=rm->original_call;
+   const gh_object_source_witness wait=recoil.wait_resource;
+   if(!bad)rm->original_call.candidate_offset++;
+   if(bad==1)rm->original_call.release_previous=0;
+   if(bad==2)enemy->entry.resource.source.generation++;
+   if(bad==3)recoil.wait_resource.generation++;
+   memcpy(before,p,a[1]->view.size);
+   for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&recoil,enemy,&player,elf,elf_size)&&
+    recoil.frontier==0x24c0f0&&recoil.state1_phase==8&&!voice.calls&&!memcmp(before,p,a[1]->view.size)&&
+    !memcmp(&after_bind,&init->random,sizeof(after_bind)));
+   rm->original_call=call;enemy->entry.resource=resources[1];recoil.wait_resource=wait;
+  }
+  CHECK(gh_enemy202_move_00208be0(&recoil,enemy,&player,elf,elf_size)&&recoil.frontier==0x2cba48&&
+   recoil.state1_phase==8&&voice.calls==1&&!voice.accepted&&!memcmp(&after_bind,&init->random,sizeof(after_bind)));
+  CHECK(!gh_enemy202_move_bind_impact(&recoil,&fx));
+  /* Only the pressure crossing issues 268788 and two new 58:07 seeds. */
+  if(sample==2)for(unsigned n=0;n<2;n++)CHECK(!gh_game_mt_next_0030f348(&after_bind,&draw));
+  CHECK(!gh_enemy202_move_00208be0(&recoil,enemy,&player,elf,elf_size)&&recoil.original_returned&&
+   !!(word(p+0x16d0)&0x800u)==(sample==2)&&(sample!=2||(recoil.timer_effect_create.complete&&recoil.timer_effect_create.count==3))&&
+   word(p+0x2f4)==0x11101&&word(p+0x5f0)==9&&voice.calls==2&&voice.accepted==1&&
+   (word(p+0x548)>>16)==hp[sample]-10&&word(p+0x17ac)==hp[sample]&&word(p+0x17b4)==10&&
+   word(p+0x16e8)==pressure&&word(p+0x5b4)==stun&&word(p+0x54c)==cool&&
+   !memcmp(&after_bind,&init->random,sizeof(after_bind)));
+  /* The sender may have moved on once25909C has replaced the interrupted
+   * attack. The subsequent tick authenticates the receiver's own C1. */
+  init->hitarea_native->last_hit_actors[body->index]=NULL;
+  gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
+  CHECK(!gh_enemy202_move_bind_opacity(&next,&opacity));
+  CHECK(!gh_enemy202_move_00208be0(&next,enemy,&player,elf,elf_size)&&next.original_returned&&
+   word(p+0x2f4)==0x11101&&word(p+0x5f0)==8&&voice.calls==2&&voice.accepted==1&&
+   (word(p+0x548)>>16)==hp[sample]-10&&word(p+0x16e8)==pressure&&
+   !memcmp(&after_bind,&init->random,sizeof(after_bind)));
+  init->hitarea_native->last_hit_actors[body->index]=&a[0]->view;rm->b=sound_binding;
  }
+ gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(emit);free(esp);
+ enemy->entry.b.effects=old_effects;enemy->b.entry.effects=old_binding;enemy->b.canonical_rate=receiver_rate;
+ memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memset(p+0x16ec,0,4);
  /* 25EDF4 can retain this Take on a grounded, zero-HP target.
   * 20A3D8 must return before another debit, pressure update or stun. */
  for(unsigned row=0x380;row<=0x388;row+=8){

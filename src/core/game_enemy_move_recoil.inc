@@ -2082,6 +2082,13 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
            a->bytes!=b->bytes||a->size!=b->size||a->kind!=b->kind)
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
+    /* Keep the original request distinct from runtime227. The live
+     * retained counter-body Take admits1101 only on its registered MD0. */
+    const int balcony_body=s->enemy&&work->room==0x103&&entry->request.object_kind==0x204&&
+        entry->request.dependency_kind==0x200&&entry->request.dependency_flags==1&&
+        (half(p+0x2f4)==0x1101||s->pending_ai_pc==0x258d80);
+    if(balcony_body&&!registered_balcony_body_recoil(s,p))
+        return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     /* 442A60[220-205] selects 258FF4. A registered child shares
      * the 5F8/600 scenery reaction even after its parent has left. */
     const int scenery_child=!s->enemy&&dependency==0x220&&registered_devil_resource(s)&&
@@ -2227,7 +2234,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             (!p[0x2f6]?gh_enemy_registered_charge_body_take(s->enemy):
              (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
               (bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc))));
-        const int scenery=p[0x2f5]==0x11&&(r101_slide_reaction(s,p)||charge||crossfire||twin_collateral||r101_scenery_enemy(work,p)||
+        const int scenery=p[0x2f5]==0x11&&(r101_slide_reaction(s,p)||balcony_body||charge||crossfire||twin_collateral||r101_scenery_enemy(work,p)||
             r102_east_em27(work,p)||west_em0a_scenery);
         const int boss_getup=twin_recovery||
             (p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p)));
@@ -2286,7 +2293,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         if(swing_recoil||wait||transformed||(word(p+0x17b4)==5&&registered_em0a_heavy_recoil(s,p))||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;
         if(combo_fall||card_fall||(p[0x2f5]==7&&r103_arena_boss(entry)))
             s->wait_resource=entry->resource.source;
-        if(twin_recovery||strike)s->wait_resource=entry->resource.source;
+        if(twin_recovery||strike||balcony_body)s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){
             put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);

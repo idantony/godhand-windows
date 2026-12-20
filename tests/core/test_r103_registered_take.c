@@ -794,6 +794,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 
 #include "r103_effect19_take_fixture.inc"
 #include "r103_roulette_command7_fixture.inc"
+static int check_r103_em27_pressure_pcm(gh_disc *,gh_enemy_actor *,const gh_motion_sound_request *,unsigned);
 #include "r103_shockwave_recoil_fixture.inc"
 #include "r103_md2_body_fixture.inc"
 #include "r103_md1_counter_retake_fixture.inc"
@@ -1585,7 +1586,7 @@ int main(int argc,char **argv)
     for(unsigned stamp=8;stamp<=9;stamp++)CHECK(!check_r103_balcony_escape(disc,owner,&bindings.actor,elf,elf_size,stamp));
     for(unsigned stamp=8;stamp<=9;stamp++)CHECK(!check_r103_escape_counter(owner,&bindings.actor,elf,elf_size,stamp,effect_core,effect_bytes,&room_bundle));
     CHECK(!registered_r103_escape_counter_voices(owner,init,disc,elf,elf_size,8));
-    CHECK(!check_r103_counter_body(owner,&bindings.actor,elf,elf_size));
+    CHECK(!check_r103_counter_body(disc,owner,&bindings.actor,elf,elf_size,effect_core,effect_bytes,&room_bundle));
     CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));

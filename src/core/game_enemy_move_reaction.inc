@@ -1908,6 +1908,29 @@ rear_reaction:
     return fade?fade:advance_after_mode_handler(s,p);
 }
 
+/* 20C784 commits the registered counter-body Take to 1101. Runtime227
+ * takes 442AE8 ->258DF8, the own MD0 5F8/600 scenery pair. The live
+ * sender/Take certificate is needed only until 25909C replaces that C1. */
+static int registered_balcony_body_recoil(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_entry *e=s->runtime.entry;
+ if(!registered_balcony_unarmed(s,p)||invalid_registered_motion_witness(s)||
+    !registered_own_motion_resource(s)||!same_wait_resource(s,e)||!positive_hp(p)||
+    p[0x17c3]||p[0x2f7]||
+    (s->state1_phase<=11&&(half(p+0x2f4)!=0x1101||p[0x2f6]>1)))return 0;
+ const gh_actor_motion_call *call=&s->substate67_motion;
+ if(s->state1_phase==7&&call->active&&!call->complete){
+    const size_t row=s->reaction_resource_offset;
+    return (row==0x5f8||row==0x600)&&s->wait_resource.owner&&
+       gh_actor_motion_matches_pending_enemy_call(e,call,s->runtime.motion,row,row+4,0,3,0,1);
+ }
+ if(p[0x2f6]||s->state1_phase>=8||
+    (s->state1_phase==7&&call->active&&call->complete))
+    return completed_registered_motion_call(s,0,3,0)&&
+       (bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600));
+ return !p[0x2f6]&&gh_enemy_registered_body_collateral_take(s->enemy);
+}
+
 static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;

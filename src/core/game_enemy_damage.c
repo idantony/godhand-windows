@@ -1775,6 +1775,24 @@ int gh_enemy_r103_leap_critical_post(const gh_actor_model *model)
     balcony_leap_critical_sample(model->motion_owner,p);
 }
 
+/* 20A818 pressure cues precede the leap's0701 store. The exact24
+ * debit and old1B8/C1 own both births; queued PCM pins this resource. */
+int gh_enemy_r103_leap_pressure_voice(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_r103_balcony(model)||!model->motion_owner)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const uint8_t *p=model->root.bytes;
+ return e->b.init&&!e->b.init->heat[0x10]&&p==e->object.view.bytes&&
+    word(p+0x2f4)==0x14200u&&half(p+0x54a)&&word(p+0x17b4)==24&&
+    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+    (int32_t)word(p+0x16e8)>200&&word(p+0x54c)==0x40400000u&&
+    half(p+0x17ca)==10&&!word(p+0x424)&&!word(p+0x16dc)&&
+    p[0x17b8]==2&&!p[0x17c3]&&!p[0x622]&&!word(p+0x6ec)&&
+    p[0x17b9]==2&&p[0x17ba]==2&&p[0x17bb]==1&&p[0x17bc]==2&&p[0x17bd]==2&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+    registered_reaction_invocation(e,model->motion_owner,2u)&&
+    balcony_leap_critical_sample(model->motion_owner,p);
+}
+
 static int balcony_leap_sample(const gh_actor_motion *m,const uint8_t *p)
 {
  return half(p+0x3ac)==0x820&&m->motion.frames==61&&m->sequence_time>=10&&m->sequence_time<22&&
@@ -6388,29 +6406,54 @@ static const gh_enemy_entry *registered_counter_body_sender(const gh_enemy_entry
 static int registered_counter_body_take(const gh_enemy_actor *enemy,int committed)
 {
  if(!enemy||!enemy->hitareas.created[0])return 0;
+ /* mode2 is the same interrupted11600 while 26ED68's cues pause,
+  * after the one HP debit but before 20C784 selects1101. */
+ const int cue=committed==2;
  const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;const gh_hitarea_object *body=&enemy->hitareas.units[0];
- if(!p||e->object.view.size<0x1944||!gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model)||
+ if(!e->b.work||!p||e->object.view.size<0x1944||e->object.view.original_vtable214!=0x4479c8||
+    !gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model)||
     word(p+0x564)!=0x227||word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers)||
     gh_enemy_timers_room_weapon(&enemy->timers)||p[0x17bc]!=2||p[0x17bd]!=2||
     word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
     !isfinite(number(p+0x1740))||number(p+0x1740)>0||
     !isfinite(number(p+0x1734))||number(p+0x1734)>0||
-    word(p+0x16e8)>(committed?200u:180u)||!owned_reaction_invocation(enemy)||
+    word(p+0x16e8)>(cue?220u:200u)||!owned_reaction_invocation(enemy)||
     m->motion.frames!=96||m->sequence_time<64||m->sequence_time>=96||p[0x436]||
     !arena_motion_sample_pair(m,p,0x138,0x140,10,0,8,0)||
     !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=e->b.init||
     word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000u||
     word(body->bytes+0x4c)!=10||word(body->bytes+0x60)!=3)return 0;
  const int hp=(int16_t)half(p+0x54a);
+ if(cue&&(word(p+0x16e8)<=200u||word(p+0x16ec)))return 0;
  if(committed){
-    if(word(p+0x2f4)!=0x1101u||hp<=0||word(p+0x17ac)!=(uint32_t)hp+10u||
+    if(word(p+0x2f4)!=(cue?0x11600u:0x1101u)||hp<=0||word(p+0x17ac)!=(uint32_t)hp+10u||
        word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u)return 0;
  }else if(word(p+0x2f4)!=0x11600u||hp<=10||hp>half(p+0x548))return 0;
  gh_title_player_view *target=NULL;const gh_title_player_view *source=NULL;
  return !gh_hitarea_object_actor(body,&target)&&target==&e->object.view&&
     !gh_hitarea_object_last_hit_actor(body,&source)&&source!=target&&
     registered_counter_body_sender(e,source)!=NULL;
+}
+
+/* 26ED68 reads the receiver after the fully authenticated Take. PCM birth
+ * must retain this resource/C1/ledger, independently of a later source SEQ. */
+int gh_enemy_r103_counter_body_pressure_voice(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_r103_balcony(model)||!model->motion_owner)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;
+ if(!p||model->root.size<0x1944||e->object.view.bytes!=p||m->b.model!=model||
+    !registered_reaction_invocation(e,m,0)||m->motion.frames!=96||p[0x436]||
+    !(m->sequence_time>=64&&m->sequence_time<96)||
+    !arena_motion_sample_pair(m,p,0x138,0x140,10,0,8,0)||
+    word(p+0x564)!=0x227||word(p+0x2f4)!=0x11600u||word(p+0x6ec)||word(p+0x424)||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    p[0x17bc]!=2||p[0x17bd]!=2||word(p+0x16dc)||word(p+0x16ec)||
+    word(p+0x16e8)<=200||word(p+0x16e8)>220||word(p+0x54c)!=0x41700000u||
+    word(p+0x17b4)!=10||word(p+0x17ac)>half(p+0x548))return 0;
+ const int hp=(int16_t)half(p+0x54a);
+ return hp>0&&word(p+0x17ac)==(uint32_t)hp+10u;
 }
 
 /* 20A178 can still see Give2E after 25EDF4 selected the grounded
@@ -7199,12 +7242,15 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int twin=body_source&&source_kind==0x204&&entry->request.dependency_kind==0x215;
     const int twin_recoil=twin&&twin_air_recoil(enemy,call,rank,impact);
     const int protected_wall=body_source&&source_kind==0x204&&!call->phase&&twin_wall_contact(enemy,body,source);
-    const int counter_body=body_source&&source_kind==0x204&&registered_counter_body_take(enemy,call->phase!=0);
+    const int counter_pressure=(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND)&&
+        rank==5&&!call->reacted&&call->effect==0x2e;
+    const int counter_body=body_source&&source_kind==0x204&&
+        registered_counter_body_take(enemy,counter_pressure?2:call->phase!=0);
     const int body_recoil=protected_wall||twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
-        (call->phase?impact:counter_body?rank==5:md1_recoil?rank==2:
+        (call->phase?(impact||(counter_pressure&&counter_body)):counter_body?rank==5:md1_recoil?rank==2:
           (source_kind==0x204&&(half(p+0x3ac)==0x80||half(p+0x3ac)==0x880||entry->request.dependency_kind==0x200))?rank==3:
           rank==1||(rank==2&&counter_recoil&&word(p+0x2f4)==0x11500u))&&
-        registered_recoil_take(enemy,call->phase!=0));
+        (counter_body||registered_recoil_take(enemy,call->phase!=0)));
     const int slide_body=enemy&&source_kind==0x202&&effect==0x2e&&
         entry->b.work&&entry->b.work->room==0x101&&registered_em0a_body_take(enemy,0x2e);
     const int landed_counter=!call->phase&&body_source&&source_kind==0x204&&
@@ -7357,7 +7403,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
                         word(source->bytes+0x2f4),half(p+0x3ac),word(p+0x16d0),word(p+0x16d4),(unsigned)west_patrol);
                 }
 #endif
-                if (!west_patrol && !em03 && !twin_recoil && !r101_scenery_reaction_enemy(enemy, p))
+                if (!west_patrol && !em03 && !twin_recoil && !counter_body && !r101_scenery_reaction_enemy(enemy, p))
                     return stop(frontier, 0x26ecd0);
                 call->phase = PRESSURE_CORE_SOUND;
             }
@@ -10322,13 +10368,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           enemy->motion.motion.motion.offset==word(enemy->entry.resource.bytes+0x1b8)&&
           enemy->motion.motion.sequence_time>=22&&enemy->motion.motion.sequence_time<=31));
     const int balcony_critical_leap=balcony_leap_scope&&rank==5&&balcony_leap_critical_take(enemy,player);
-    if(balcony_leap_scope&&(call->phase<5||call->phase==amplified_power_ready)){
-        const int committed=call->phase==3||call->phase==4;
+    if(balcony_leap_scope&&(call->phase<5||call->phase==amplified_power_ready||
+       call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND)){
+        const int committed=call->phase==3||call->phase==4||
+            call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND;
         if(!balcony_critical_leap||(!call->phase&&half(p+0x17ca))||
            (call->phase&&call->effect!=0x12)||!isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
            (committed?(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+24u||word(p+0x17b4)!=24):
-             (half(p+0x54a)<=24||half(p+0x54a)>half(p+0x548)||
-              (int32_t)(word(p+0x16e8)+((int32_t)word(p+0x16ec)<1?20u:0u))>200)))
+             (half(p+0x54a)<=24||half(p+0x54a)>half(p+0x548))))
             return guarded_damage_stop(frontier,0x20a4e8,"r103_leap_critical",__func__,__LINE__,
                 call,&enemy->entry,body,source,player,rank);
     }
@@ -11024,6 +11071,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * 26ECD0 voices. The retained Give still carries its full power. */
         const int twin_front_finish=twin_front_pressure&&call->effect==0x12&&gh_twin_lethal_fall_damage(p);
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
+           (balcony_critical_leap&&(!gh_enemy_r103_leap_pressure_voice(&enemy->entry.initialize.model.model)||
+             call->effect!=0x12||call->reacted))||
            (exchange_rise&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
            (card_pressure&&!(released_fall_kick&&!half(p+0x54a)&&word(p+0x17ac)<=card_loss&&
               word(p+0x17ac)<=half(p+0x548))&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+card_loss))||
