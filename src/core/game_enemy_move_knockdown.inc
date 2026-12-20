@@ -1158,7 +1158,10 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
  const int guard=registered_gate_unarmed(s,p);
  const int north=registered_north_exchange(s,p)||guard;
- const int pickup=!arena&&r102_armed_em27(s->enemy,p);
+ /* 26B1E8 can finish the OM363 drop before the landing. Keep the
+  * registered exchanged MD0 and require all typed/drop slots clear. */
+ const int pickup=!arena&&(r102_armed_em27(s->enemy,p)||
+    (registered_exchanged_pickup_owner(s,p)&&gh_enemy_em27_unarmed_exchange(s->enemy)));
  if(!arena&&!attached&&!pickup&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
     (!north&&!gh_enemy_em27_unarmed_exchange(s->enemy)&&
      !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p))))return 0;

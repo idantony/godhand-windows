@@ -5028,7 +5028,11 @@ static int registered_exchanged_grab_owner(const gh_enemy202_move *s,const uint8
  return (balcony||street||e->b.work->room==0x102||registered_em27_default_placement(s,p))&&
     e->request.dependency_kind==0x200&&e->request.dependency_flags==1&&
     e->initialize.model.occurrence==0&&word(p+0x1648)==0x200&&word(p+0x164c)==1&&
-    (word(p+0x16c4)==0||word(p+0x16c4)==2)&&!word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
+    /* 26AB20's pickup mode8 survives the completed 26B1E8 release.
+     * Keep the registered handoff and all typed/raw weapon slots clear. */
+    (word(p+0x16c4)==0||word(p+0x16c4)==2||
+     (word(p+0x16c4)==8&&gh_enemy_em27_unarmed_exchange(s->enemy)))&&
+    !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
     t&&!t->held&&!t->room_weapon_factory&&!t->room_weapon_handle&&!t->room_weapon_stage&&
     e->resource.file_extent>=0x520&&gh_enemy_entry_model_has_registered_resource(m->b.model)&&
     !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
@@ -5667,10 +5671,11 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
         if(saved==hp)return 1;
         if(!md0||!entry->b.work||saved!=hp+power)return 0;
         const unsigned behavior=word(p+0x16d0);
-        if(entry->b.work->room==0x101&&p[0x17b8]==1){
+        if((entry->b.work->room==0x101||(entry->b.work->room==0x102&&heat_category(s)>=2))&&
+           p[0x17b8]==1){
             /* 254414 can select the same landing flip while the
              * airborne arena group retains the pursuit flag. */
-            const int side=entry->request.appearance==6&&p[0x1650]==6&&
+            const int side=entry->b.work->room==0x101&&entry->request.appearance==6&&p[0x1650]==6&&
                 gh_enemy202_is_room_supported_profile(&entry->request,0x101);
             const unsigned movement=side?behavior&~0x20000000u:behavior;
             return movement==0x04200002u||(p[0x2f6]==1&&movement==0x00200002u);
@@ -5717,7 +5722,8 @@ static int registered_em00_getup_resource(const gh_enemy202_move *s)
     if(half(p+0x2f4)==0x1401&&positive_hp(p)&&p[0x17c3]<=1&&p[0x17b8]==2&&
        word(p+0x17ac)<=half(p+0x548)&&((word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a))||
        ((word(p+0x17b4)==12||word(p+0x17b4)==24)&&word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)))&&
-       registered_exchanged_pickup_owner(s,p)&&r102_armed_em27(s->enemy,p))return 1;
+       registered_exchanged_pickup_owner(s,p)&&
+       (r102_armed_em27(s->enemy,p)||gh_enemy_em27_unarmed_exchange(s->enemy)))return 1;
     if(half(p+0x2f4)==0xd01&&positive_hp(p)&&p[0x17c3]<=1&&word(p+0x17ac)<=half(p+0x548)&&
        (word(p+0x17b4)==24||word(p+0x17b4)==12)&&word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
        registered_exchanged_pickup_owner(s,p)&&

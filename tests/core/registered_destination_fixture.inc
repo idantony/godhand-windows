@@ -501,7 +501,7 @@ static gh_actor_motion_status md0_air7_cue(void *opaque,const gh_motion_sound_re
  uint32_t *handle,uint32_t *frontier)
 {
  unsigned *count=opaque;(void)frontier;
- C(!*count&&request->bank==0&&request->program==180);
+ C(*count<2&&request->bank==0&&request->program==(*count?141:180));
  ++*count;*handle=1;return GH_ACTOR_MOTION_OK;
 }
 static void registered_md0_landing_flip(const uint8_t *elf,size_t elf_bytes,gh_enemy_actor *enemy,
@@ -515,6 +515,14 @@ static void registered_md0_landing_flip(const uint8_t *elf,size_t elf_bytes,gh_e
  const float *saved_rate=enemy->b.canonical_rate;
  const uint32_t heat=read_word(e->b.save.bytes+0x1c);
  const gh_object_view resource=e->resource;const uint8_t *r=resource.bytes;
+ const int east=e->request.entry_number==3,exchanged=e->request.dependency_flags==1;
+ const unsigned max_hp=exchanged?322:74,hp=east?14:exchanged?298:50;
+ const unsigned prior=east?26:exchanged?322:74,power=east?12:24;
+ const unsigned home=exchanged?8:east?0:2;
+ /* The published factory prefix ends before 207D90 chooses the drop. */
+ C(!exchanged||(read_word(p+0x564)==0x227&&!e->exchange_item&&
+   !enemy->timers.held&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&
+   !enemy->timers.room_weapon_stage&&!enemy->timers.room_weapon_drop_stage));
  work->canonical_rate574=1;enemy->b.canonical_rate=&work->canonical_rate574;
  word_at((uint8_t*)work+0x55c,0x3f800000);word_at(e->b.save.bytes+0x1c,1000);
  for(unsigned old_side=0;old_side<2;old_side++)for(unsigned new_side=0;new_side<2;new_side++){
@@ -525,11 +533,12 @@ static void registered_md0_landing_flip(const uint8_t *elf,size_t elf_bytes,gh_e
    .sound=md0_air7_cue,.sound_context=&cues}};
   model->motion_owner=m;
   word_at(p+0x570,0xffff);word_at(p+0x5a8,0x3f800000);
-  word_at(p+0x548,0x0032004a);word_at(p+0x17ac,74);word_at(p+0x17b4,24);
-  p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;
+  word_at(p+0x548,(hp<<16)|max_hp);word_at(p+0x17ac,prior);word_at(p+0x17b4,power);
+  p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=exchanged?2:1;
+  p[0x17bb]=1;
   p[0x17c3]=(uint8_t)old_side;
-  word_at(p+0x16d0,0x24200002);word_at(p+0x16d4,0x08000000);
-  word_at(p+0x16c4,2);word_at(p+0x2f4,0x701);word_at(p+0x17cc,0);
+  word_at(p+0x16d0,home==2?0x24200002:0x04200002);word_at(p+0x16d4,0x08000000);
+  word_at(p+0x16c4,home);word_at(p+0x2f4,0x701);word_at(p+0x17cc,0);
   gh_actor_motion_call fall={0};const unsigned row=old_side?0x5e8:0x5e0;
   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,read_word(r+row),
     read_word(r+row+4),0,5,2*old_side,1)&&!gh_actor_motion_call_step_002a8578(&fall));
@@ -548,8 +557,8 @@ static void registered_md0_landing_flip(const uint8_t *elf,size_t elf_bytes,gh_e
   }
   e->b.init->random=before;
   uint8_t raw[GH_EM202_BYTES];memcpy(raw,p,sizeof(raw));const gh_actor_motion old=*m;
-  for(unsigned bad=0;bad<10;bad++){
-   if(bad==0)word_at(p+0x17ac,73);
+  for(unsigned bad=0;bad<(exchanged?12u:10u);bad++){
+   if(bad==0)word_at(p+0x17ac,prior-1);
    if(bad==1)m->original_call.release_previous=0;
    if(bad==2)p[0x2f7]=1;
    if(bad==3)e->resource.source.generation++;
@@ -559,11 +568,14 @@ static void registered_md0_landing_flip(const uint8_t *elf,size_t elf_bytes,gh_e
    if(bad==7)m->sequence_offset+=4;
    if(bad==8)word_at(e->b.save.bytes+0x1c,0);
    if(bad==9)word_at(p+0x5f0,1);
+   if(bad==10)enemy->timers.room_weapon_drop_stage=1;
+   if(bad==11)enemy->timers.room_weapon_stage=1;
    gh_enemy202_move denied={.stage=8};
    C(gh_enemy202_move_00208be0(&denied,enemy,player,elf,elf_bytes)&&
      denied.frontier==0x24c0f0&&!denied.state1_phase&&!release.attempts&&
      !memcmp(&before,&e->b.init->random,sizeof(before)));
    *m=old;e->resource=resource;memcpy(p,raw,sizeof(raw));word_at(e->b.save.bytes+0x1c,1000);
+   enemy->timers.room_weapon_drop_stage=enemy->timers.room_weapon_stage=0;
   }
   release.reject=1;gh_enemy202_move move={.stage=8};
   C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x306200);
@@ -578,16 +590,25 @@ static void registered_md0_landing_flip(const uint8_t *elf,size_t elf_bytes,gh_e
   C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x2db6b0&&
     call->complete&&m->original_call.complete&&m->original_call.release_previous&&
     m->flags==2*new_side&&m->blend_frames==3&&m->sequence_time==0&&
-    read_word(p+0x2f4)==0x11401&&read_word(p+0x548)==0x0032004a&&
+    read_word(p+0x2f4)==0x11401&&read_word(p+0x548)==((hp<<16)|max_hp)&&
     read_word(p+0x54c)==0x40000000&&release.accepted==1&&release.attempts==3&&cues==1&&
     !memcmp(&expected,&e->b.init->random,sizeof(expected)));
   C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x2db6b0&&
     m->sequence_time==0&&release.attempts==3&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  /* The next original invocation owns the issued618, including EM27
+   * after its typed weapon/drop slots have cleared. */
+  gh_enemy202_move next={.stage=8};
+  const uint32_t expected_sample=read_word(p+0x430);
+  C(gh_enemy202_move_00208be0(&next,enemy,player,elf,elf_bytes)&&next.frontier==0x2db6b0&&
+    m->sequence_time>1.49f&&m->sequence_time<=1.5f&&
+    !memcmp(&m->sequence_time,&expected_sample,4)&&read_word(p+0x548)==((hp<<16)|max_hp)&&cues==2&&
+    release.attempts==3&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }
  memcpy(p,baseline,GH_EM202_BYTES);*work=saved_work;e->b.init->random=saved_mt;
  word_at(e->b.save.bytes+0x1c,heat);enemy->b.canonical_rate=saved_rate;
  *m=saved_motion;model->motion_owner=saved_owner;
- puts("PASS genuine R102 MD0 power24 landing flip: both outgoing/new mirrors, ten predecessor refusals, one MT, C1 release with retry, sampled618 and retained HP50");
+ printf("PASS R102 factory stamp%u runtime%X power%u landing flip: four mirror pairs, predecessor/drop refusals, one MT, C1 retry, sampled618 continuation and HP%u\n",
+   e->request.entry_number,read_word(p+0x564),power,hp);
 }
 
 static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
@@ -600,7 +621,8 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   {0x100,0x202,0,32,0x04000000u},
   {0x102,0x202,0,25,0},{0x102,0x203,0,26,0},{0x101,0x200,6,22,0},
   {0x101,0x200,6,23,0},{0x101,0x203,6,32,0},{0x101,0x200,6,25,0},
-  {0x102,0x200,0,16,0x10000000u},{0x102,0x200,0,7,0}
+  {0x102,0x200,0,16,0x10000000u},{0x102,0x200,0,7,0},
+  {0x102,0x200,1,3,0},{0x102,0x200,0,4,0}
  };
  for(unsigned d=0;d<sizeof(cases)/sizeof(*cases);++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
@@ -614,7 +636,8 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     !gh_game_objects_set_file_extent(objects,0x202,resource,resource_bytes));
   gh_boot_work work={.room=cases[d].room};uint32_t fog=0;uint8_t save[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;
   const gh_enemy_request request={.object_kind=0x202,.dependency_kind=cases[d].dependency,
-    .appearance=cases[d].appearance,.entry_number=cases[d].stamp,.flags=cases[d].flags};
+    .appearance=cases[d].appearance,.entry_number=cases[d].stamp,.flags=cases[d].flags,
+    .dependency_flags=d==17};
   const gh_enemy_entry_bindings factory={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
     .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save={save,sizeof(save)},
     .scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE};
@@ -653,7 +676,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   }
   if(d==3||d==5||d==6||d==14)registered_rear_evade(elf,elf_bytes,enemy,&player,&ik,baseline);
   if(d==14)goto cleanup;
-  if(d==15){
+  if(d==15||d==16||d==17){
    registered_md0_landing_flip(elf,elf_bytes,enemy,&player,&ik,baseline);
    goto cleanup;
   }

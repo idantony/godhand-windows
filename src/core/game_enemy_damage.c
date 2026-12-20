@@ -2888,7 +2888,8 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
      (side&&m->motion.frames==34&&arena_motion_sample_pair(m,p,0x19c,0x1a4,10,m->flags,5,flags))||
      /* 20D398 can also refund a kick during MD0's lateral step.
       * The two unarmed 09 variants retain their empty SEQ and C1. */
-     (!delayed&&m->b.work->room==0x105&&!flags&&
+     (!flags&&((!delayed&&m->b.work->room==0x105)||
+       (m->b.work->room==0x102&&!word(p+0x6ec)))&&
        (arena_motion_sample(m,p,0xcc,10,0,0)||arena_motion_sample(m,p,0xd4,10,0,0)))||
      /* 213794's unarmed C0/C4 stride can still own the last sample
       * when 20D398 refunds Give12 before the first attack bind. */

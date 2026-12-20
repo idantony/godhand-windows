@@ -18,28 +18,32 @@ static int check_registered_em27_grab(gh_enemy_actor *enemy,gh_game_title_player
  uint8_t saved_player[GH_TITLE_PLAYER_BYTES];memcpy(saved_player,p,sizeof(saved_player));
  gh_actor_motion_bindings original=enemy->motion.motion.b;const gh_object_view resource=enemy->entry.resource;
  const gh_enemy_request request=enemy->entry.request;const gh_game_mt rng=enemy->entry.b.init->random;
+ /* The caller loaded actual R102 EMS stamp4, picked up the real OM363,
+  * and completed 26B1E8. Preserve its original mode8 through the grab. */
+ CHECK(word(e+0x16c4)==8&&gh_enemy_em27_unarmed_exchange(enemy));
  em27_grab_probe probe={.enemy=enemy};enemy->motion.motion.b.sound=em27_grab_sound;enemy->motion.motion.b.sound_context=&probe;
  for(unsigned near=0;near<2;near++){
-  memcpy(e,base,bytes);memcpy(e+0x16c4,&(uint32_t){0},4);memcpy(e+0x2f4,&(uint32_t){0x4b00},4);
+  memcpy(e,base,bytes);memcpy(e+0x2f4,&(uint32_t){0x4b00},4);
   memcpy(e+0x104,&(uint32_t){0},4);memcpy(e+0x5a8,&(float){1},4);e[0x17c3]=(uint8_t)mirror;
   memset(e+0x3ac,0,2);memset(e+0x54c,0,4);memset(e+0x5fc,0,4);memset(e+0x1734,0,4);memset(e+0x17cc,0,4);
   memcpy(e+0x618,&(float){near?1:100},4);memset(p+0x54c,0,4);memcpy(p+0x15f4,&(uint32_t){0},4);
   memcpy(p+0x54a,&(uint16_t){21},2);memcpy(p+0x2f4,&(uint32_t){0x10000},4);
   float target[3];memcpy(target,enemy->entry.object.view.alias_f0,12);target[2]+=near?1:10;
   memcpy(player->view.alias_f0,target,12);memcpy(p+0xb0,target,12);
-  if(!near)for(unsigned bad=0;bad<6;bad++){
+  if(!near)for(unsigned bad=0;bad<7;bad++){
    if(bad==0)enemy->entry.published=0;
    if(bad==1)enemy->entry.resource.source.generation++;
    if(bad==2)enemy->entry.request.dependency_flags=0;
-   if(bad==3)memcpy(e+0x16c4,&(uint32_t){8},4);
+   if(bad==3)memcpy(e+0x16c4,&(uint32_t){6},4);
    if(bad==4)enemy->timers.room_weapon_handle=1;
    if(bad==5)enemy->motion.motion.b.resource_bytes--;
+   if(bad==6)enemy->timers.room_weapon_drop_stage=1;
    memcpy(before,e,bytes);const gh_game_mt prior=enemy->entry.b.init->random;
    gh_enemy202_move badmove={.stage=10,.pending_ai_pc=0x234d30};
    CHECK(gh_enemy202_move_00208be0(&badmove,enemy,&player->view,elf,elf_size)&&
     !badmove.substate67_motion.active&&!memcmp(&prior,&enemy->entry.b.init->random,sizeof(prior)));
    enemy->entry.published=1;enemy->entry.resource=resource;enemy->entry.request=request;
-   memcpy(e+0x16c4,&(uint32_t){0},4);enemy->timers.room_weapon_handle=0;
+   memcpy(e+0x16c4,base+0x16c4,4);enemy->timers.room_weapon_handle=0;enemy->timers.room_weapon_drop_stage=0;
    enemy->motion.motion.b.resource_bytes=original.resource_bytes;
   }
   unsigned ticks=0;const unsigned offers=probe.offers;
@@ -84,5 +88,5 @@ static int check_registered_em27_grab(gh_enemy_actor *enemy,gh_game_title_player
  CHECK(hold_ticks<250);
  enemy->motion.motion.b=original;enemy->entry.resource=resource;enemy->entry.request=request;
  memcpy(e,base,bytes);memcpy(p,saved_player,sizeof(saved_player));enemy->entry.b.init->random=rng;
- free(base);free(before);puts("PASS real exchanged MD0 grab50C rank/mirror: far complete, near original4D/arg2 pending retry, true518 short hold through return,6 owner exclusions");return 0;
+ free(base);free(before);puts("PASS real R102 released EM27 mode8 grab50C rank/mirror: far complete, near original4D/arg2 pending retry, true518 short hold through return,7 owner exclusions");return 0;
 }
