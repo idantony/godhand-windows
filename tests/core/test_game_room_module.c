@@ -31,6 +31,7 @@ int main(int argc,char **argv)
   {0x20,24129,0x1a0,0x220,0x248},{0x100,25663,0x208,0x740,0},
   {3,5005,0x1a0,0x228,0},{0x101,14284,0x1a0,0x520,0},
   {0x102,23217,0x1a8,0x670,0},{0x103,11708,0x1a0,0x250,0},{0x105,12628,0x1a8,0x398,0},
+  {0x110,3249,0x1a0,0x208,0},
   {0x200,12749,0x1a0,0x338,0},
   {0x201,20464,0x1a0,0x750,0},
   {0x202,4031,0x1e8,0x250,0},
@@ -111,6 +112,12 @@ int main(int argc,char **argv)
      copy=module;copy.room=0x205;CHECK(!gh_room_module_r206_globals(&copy));
      copy=module;copy.r206_globals.constructor_calls=2;CHECK(!gh_room_module_r206_globals(&copy));
     }else CHECK(!gh_room_module_r206_globals(&module));
+    if(module.room==0x110){
+     const uint8_t *raw=module.input.allocation.pointer;
+     const uint8_t empty_move[]={8,0,0xe0,3,0,0,0,0};
+     CHECK(!memcmp(raw+0x208,empty_move,sizeof(empty_move)));
+     CHECK(!memcmp(raw+0x680,(uint8_t[16]){0},16));
+    }
     if(module.room==0x103){
      const uint8_t *bytes=module.input.allocation.pointer;
      static const uint8_t original_move[]={0x08,0x00,0xe0,0x03,0,0,0,0};
@@ -249,6 +256,6 @@ int main(int argc,char **argv)
  free(room);
  CHECK(gh_task_threads_destroy(threads)==GH_THREAD_OK&&gh_heap_destroy(heap)==GH_MEM_OK);
  gh_disc_close(disc);
- puts("PASS original room modules R201-R207 including R206 real ctor, immutable REL, absent PreInit, lifecycle and corruption rejection; prior profiles/return/JMP regressions");
+ puts("PASS original room modules including R110 reserved event identity and R206 real ctor, immutable REL, absent PreInit, lifecycle/corruption and prior profiles/return/JMP regressions");
  return 0;
 }

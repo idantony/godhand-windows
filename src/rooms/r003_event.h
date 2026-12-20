@@ -46,6 +46,9 @@ gh_r003_status gh_r003_event_init_000001a0(gh_r003_event *,const gh_r003_binding
 /* R002 reserves a one-byte room owner and uses the same original
  * playStartWait provider before its positioned Event+38 jump. */
 gh_r003_status gh_r002_event_init_000001a0(gh_r003_event *,const gh_r003_bindings *);
+/* R110 uses R002's one-byte owner/task, bracketing the entire original
+ * playStartWait with Sys+584 bit20000. Move208 is authenticated JR RA/NOP. */
+gh_r003_status gh_r110_event_init_000001a0(gh_r003_event *,const gh_r003_bindings *);
 gh_r003_status gh_r003_event_release(gh_r003_event *);
 
 #ifdef __cplusplus

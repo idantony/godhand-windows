@@ -22,6 +22,9 @@ static gh_r003_status step(gh_r003_event *s)
     gh_event_reserve_work *reserve=b->reserve;
 
     if(s->task_stage==CHECK_ASSET){
+        /* R110 REL228..244 sets this before playStartWait, including its
+         * resource/soft-event waits. R002/R003 do not change the bit. */
+        if(b->module->room==0x110)b->play.work->flags|=0x20000u;
         /* 296370 maps the signed event number through the identity 2962A8. */
         memcpy(&s->event_number,&reserve->mode,4);
         char path[32];
@@ -62,6 +65,9 @@ static gh_r003_status step(gh_r003_event *s)
         s->task_stage=RESERVE_DONE;
     }
     if(s->task_stage==RESERVE_DONE){
+        /* R110 REL258..270 clears after the complete wait returns, before
+         * clearing reserve bit0 or starting either form of room jump. */
+        if(b->module->room==0x110)b->play.work->flags&=~0x20000u;
         reserve->flags&=~1u;
         /* Original REL+278 selects either the indexed or positioned jump. */
         if(!(reserve->flags&2))return fail(s,0x2c4510,GH_R003_UNSUPPORTED);
@@ -140,6 +146,11 @@ gh_r003_status gh_r003_event_init_000001a0(gh_r003_event *s,const gh_r003_bindin
 gh_r003_status gh_r002_event_init_000001a0(gh_r003_event *s,const gh_r003_bindings *b)
 {
     return initialize_reserved_room(s,b,2,0x208,1);
+}
+
+gh_r003_status gh_r110_event_init_000001a0(gh_r003_event *s,const gh_r003_bindings *b)
+{
+    return initialize_reserved_room(s,b,0x110,0x208,1);
 }
 
 gh_r003_status gh_r003_event_release(gh_r003_event *s)

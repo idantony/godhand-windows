@@ -386,12 +386,15 @@ int main(int argc, char **argv) {
         CHECK(arena_ui.active_head == -1 && confirms == (unsigned)index + 1 &&
             maximum[0] == 45 && maximum[1] == (index ? 36 : 0));
     }
-    for(unsigned site=0;site<2;site++){
+    static const struct { const char *path; uint16_t room; unsigned maximum; } gates[]={
+        {"st2/r200.dat",0x200,52},{"st2/r204.dat",0x204,40},{"st2/r205.dat",0x205,52}
+    };
+    for(unsigned site=0;site<sizeof(gates)/sizeof(gates[0]);site++){
         size_t road_size;
-        uint8_t *road_data = load(disc, site?"st2/r204.dat":"st2/r200.dat", &road_size);
+        uint8_t *road_data = load(disc, gates[site].path, &road_size);
         gh_bundle road;
         CHECK(!gh_bundle_open(road_data, road_size, &road));
-        gh_boot_work road_work = {.room = site?0x204:0x200, .language = 1};
+        gh_boot_work road_work = {.room = gates[site].room, .language = 1};
         gh_game_scene_ui road_ui = {0};
         CHECK(!gh_scene_font_bind_002a4c38(&fonts, &road, road_work.language));
         CHECK(!gh_scene_message_initialize_002aea18(&road_ui, &arena_menu, &road, road_work.language));
@@ -415,11 +418,11 @@ int main(int argc, char **argv) {
                 if (draw.last_batch > maximum) maximum = draw.last_batch;
             }
             CHECK(road_ui.active_head == -1 && waiting_ticks == 4);
-            CHECK(maximum == (size_t)((message_id & 1) ? 25 : site ? 40 : message_id == 0x1002 ? 54 : 52));
+            CHECK(maximum == (size_t)((message_id & 1) ? 25 : message_id == 0x1002 ? 54 : gates[site].maximum));
         }
         free(road_data);
     }
-    puts("PASS R200 and R204 locked and unlocked gates, room text and confirmation");
+    puts("PASS R200, R204 and R205 locked and unlocked gates, room text and confirmation");
     free(arena_data);
     free(lang_data);
     free(room_data);

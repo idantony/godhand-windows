@@ -292,7 +292,8 @@ static gh_scene_ui_status advance_english(uint8_t *p, gh_scene_message_sources *
         }
         const uint16_t message_id=half(p+0x64-0xc);
         const int key_notice=!p[0xa4-0xc]&&
-            ((work->room==0x200&&(message_id==0x1000||message_id==0x1002)&&source->cursor_8c==38)||
+            ((((work->room==0x200&&(message_id==0x1000||message_id==0x1002))||
+              (work->room==0x205&&message_id==0x1000))&&source->cursor_8c==38)||
              (work->room==0x204&&message_id==0x1000&&source->cursor_8c==44));
         if((r104_caption||key_notice)&&code==0xa001){source->cursor_8c+=2;continue;}
         if (code == 0xa101) {

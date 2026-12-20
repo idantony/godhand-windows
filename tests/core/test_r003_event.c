@@ -6,14 +6,14 @@
 
 #define CHECK(e) do{if(!(e)){fprintf(stderr,"line %d: %s\n",__LINE__,#e);return 1;}} while(0)
 
-typedef struct {gh_room_module module;gh_room_pack pack;int done,error;} load_state;
+typedef struct {gh_room_module module;gh_room_pack pack;uint16_t room;int done,error;} load_state;
 
 static void load(void *context,int32_t argument)
 {
     (void)argument;
     load_state *s=context;
-    s->error=gh_game_room_pack_load_0031cc48(&s->pack,3);
-    if(!s->error)s->error=gh_room_module_load_002be708(&s->module,3);
+    s->error=gh_game_room_pack_load_0031cc48(&s->pack,s->room);
+    if(!s->error)s->error=gh_room_module_load_002be708(&s->module,s->room);
     s->done=1;
 }
 
@@ -66,28 +66,35 @@ static gh_door_status begin_jump(void *context,uint16_t room,const float positio
 
 int main(int argc,char **argv)
 {
+    static const struct {uint16_t room;uint32_t move;size_t dat,rel;int32_t event;} cases[]={
+      {3,0x228,1031104,5005,2},{2,0x208,1033760,3201,2},{0x110,0x208,778656,3249,3}};
+    for(unsigned ci=0;ci<sizeof(cases)/sizeof(cases[0]);++ci){
+    const uint16_t room=cases[ci].room;
+    gh_r003_status (*initialize)(gh_r003_event *,const gh_r003_bindings *)=
+      room==3?gh_r003_event_init_000001a0:room==2?gh_r002_event_init_000001a0:gh_r110_event_init_000001a0;
     gh_disc *disc;
     gh_heap *heap;
     CHECK(argc==2&&!gh_disc_open(argv[1],&disc)&&!gh_heap_create(16*1024*1024,&heap));
     size_t index;
     gh_disc_entry entry;
-    CHECK(!gh_disc_find(disc,"event/ev02.dat",&index)&&!gh_disc_entry_at(disc,index,&entry)&&entry.size);
-    printf("R003 reserve event/ev02.dat %llu bytes\n",(unsigned long long)entry.size);
+    char event_path[32];(void)snprintf(event_path,sizeof(event_path),"event/ev%02x.dat",cases[ci].event);
+    CHECK(!gh_disc_find(disc,event_path,&index)&&!gh_disc_entry_at(disc,index,&entry)&&entry.size);
+    printf("R%03x reserve %s %llu bytes\n",room,event_path,(unsigned long long)entry.size);
     gh_dvd_jobs dvd;
     gh_dvd_jobs_init(&dvd,disc);
     gh_task_record32 records[16]={0};
     gh_task_manager manager={.records=records,.capacity=16,.count=16,.current_index=-1};
     gh_task_threads *threads;
     CHECK(!gh_task_threads_create(&manager,&threads));
-    load_state loader={.module={.input={.dvd=&dvd,.heap=heap,.threads=threads}},
+    load_state loader={.room=room,.module={.input={.dvd=&dvd,.heap=heap,.threads=threads}},
         .pack={.dvd=&dvd,.heap=heap,.threads=threads}};
     int32_t slot;
     CHECK(!gh_task_threads_start(threads,-1,load,&loader,0,&slot)&&slot==2);
     for(unsigned i=0;i<20&&!loader.done;++i)
         CHECK(!gh_tasks_run_matching_002d52a0(&manager).status&&!gh_dvd_pump(&dvd));
-    CHECK(loader.done&&!loader.error&&loader.module.bound&&loader.module.input.file_bytes==5005&&
-        loader.module.init_offset==0x1a0&&loader.module.move_offset==0x228&&!loader.module.end_offset&&
-        loader.pack.file_bytes==1031104&&loader.module.hook4.kind==GH_SCENE_HOOK_ABSENT&&
+    CHECK(loader.done&&!loader.error&&loader.module.bound&&loader.module.input.file_bytes==cases[ci].rel&&
+        loader.module.init_offset==0x1a0&&loader.module.move_offset==cases[ci].move&&!loader.module.end_offset&&
+        loader.pack.file_bytes==cases[ci].dat&&loader.module.hook4.kind==GH_SCENE_HOOK_ABSENT&&
         loader.module.hook8.kind==GH_SCENE_HOOK_UNRESOLVED&&loader.module.hook12.kind==GH_SCENE_HOOK_UNRESOLVED);
     gh_bundle bundle;
     CHECK(!gh_game_room_pack_bundle(&loader.pack,&bundle));
@@ -101,7 +108,7 @@ int main(int argc,char **argv)
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size)&&!gh_game_event_from_elf(&event,elf,elf_size)&&
         !gh_game_event_config_from_elf(&config,elf,elf_size)&&!gh_display_state_from_elf(&display,elf,elf_size)&&
         !gh_display_static_initialize_002a48a8(&display,1,0xffff));
-    gh_boot_work work={.room=3};
+    gh_boot_work work={.room=room,.flags=0x800};
     uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
     gh_game_title_player player={.ready=1};
     CHECK(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
@@ -119,25 +126,35 @@ int main(int argc,char **argv)
             .display=&display,.elf=elf,.elf_bytes=elf_size},
         .end_soft=end_soft,.begin_jump=begin_jump,.context=&flow};
 
-    gh_r003_event no_reserve={0};
-    CHECK(!gh_r003_event_init_000001a0(&no_reserve,&bindings)&&no_reserve.slot==-1&&
+    /* Both reservation bits are required; no task means no R110 flag write. */
+    for(uint32_t flags=0;flags<3;++flags){
+      reserve.flags=flags;gh_r003_event no_reserve={0};
+      CHECK(!initialize(&no_reserve,&bindings)&&no_reserve.slot==-1&&work.flags==0x800&&
         !gh_r003_event_release(&no_reserve));
-    reserve=(gh_event_reserve_work){.flags=0xb,.mode=2,.destination_room=0x105};
+    }
+    gh_r003_event invalid={0};gh_r003_bindings bad=bindings;
+    gh_room_module wrong=loader.module;wrong.bound=0;bad.module=&wrong;
+    CHECK(initialize(&invalid,&bad)==GH_R003_ARGUMENT&&!invalid.work.pointer);
+    wrong=loader.module;wrong.move_offset^=4;
+    CHECK(initialize(&invalid,&bad)==GH_R003_ARGUMENT&&!invalid.work.pointer);
+    if(room!=0x110)CHECK(gh_r110_event_init_000001a0(&invalid,&bindings)==GH_R003_ARGUMENT&&!invalid.work.pointer);
+    reserve=(gh_event_reserve_work){.flags=0xb,.mode=cases[ci].event,.destination_room=0x105};
     const uint32_t position[]={0xc0875c29,0xc03c28f6,0x429a6666},yaw=0xc010a3d7;
     memcpy(reserve.position,position,sizeof(position));
     memcpy(&reserve.yaw,&yaw,sizeof(yaw));
     memcpy((uint8_t *)&work+0x5e4,&(uint32_t){0x10},4);
     gh_r003_event task={0};
-    CHECK(!gh_r003_event_init_000001a0(&task,&bindings)&&task.slot==2&&!event.fields.flags);
+    CHECK(!initialize(&task,&bindings)&&task.slot==2&&!event.fields.flags&&!(work.flags&0x20000));
     const uint32_t initial[]={0,0x3f000000,0x3c23d70a};
-    CHECK(!memcmp(task.work.pointer,initial,sizeof(initial)));
+    if(room==3)CHECK(!memcmp(task.work.pointer,initial,sizeof(initial)));
     const void *allocated=task.work.pointer;
-    CHECK(!gh_r003_event_init_000001a0(&task,&bindings)&&task.work.pointer==allocated&&task.slot==2);
-    CHECK(!gh_tasks_run_matching_002d52a0(&manager).status&&task.event_number==2&&
+    CHECK(!initialize(&task,&bindings)&&task.work.pointer==allocated&&task.slot==2);
+    CHECK(!gh_tasks_run_matching_002d52a0(&manager).status&&task.event_number==cases[ci].event&&
         !task.status&&!event.fields.flags&&reserve.flags==0xb);
+    CHECK(!!(work.flags&0x20000)==(room==0x110)&&(work.flags&0x800));
     memset((uint8_t *)&work+0x5e4,0,4);
     CHECK(!gh_tasks_run_matching_002d52a0(&manager).status&&!task.status&&
-        event.fields.data_number==2&&(event.fields.flags&1)&&scenario_bytes[0xe0]==4&&reserve.flags==0xb);
+        event.fields.data_number==cases[ci].event&&(event.fields.flags&1)&&scenario_bytes[0xe0]==4&&reserve.flags==0xb);
     CHECK(!gh_tasks_run_matching_002d52a0(&manager).status&&!task.status&&!flow.end_calls);
     CHECK(gh_r003_event_release(&task)==GH_R003_UNSUPPORTED);
 
@@ -146,9 +163,11 @@ int main(int argc,char **argv)
     event.fields.flags&=~1u;
     CHECK(!gh_tasks_run_matching_002d52a0(&manager).status&&task.status==GH_R003_UNSUPPORTED&&
         task.frontier==0x2c3c10&&reserve.flags==0xb&&flow.end_calls==1&&!flow.jump_calls);
+    CHECK(!!(work.flags&0x20000)==(room==0x110));
     work.flags|=0x100;
     CHECK(!gh_tasks_run_matching_002d52a0(&manager).status&&task.status==GH_R003_UNSUPPORTED&&
         task.frontier==0x12ac60&&reserve.flags==0xa&&flow.end_calls==2&&flow.jump_calls==1&&!task.finished);
+    CHECK(!(work.flags&0x20000)&&(work.flags&0x800));
     CHECK(flow.door.target_room==0x105&&flow.door.point==0xff&&flow.door.kind==0&&
         !flow.door.flags&&flow.door.force3a==1&&flow.door.yaw_bits==yaw&&
         !memcmp(flow.door.position_bits,position,sizeof(position)));
@@ -158,12 +177,13 @@ int main(int argc,char **argv)
     CHECK(!gh_tasks_run_matching_002d52a0(&manager).status&&!task.status&&task.finished&&
         !task.frontier&&flow.end_calls==2&&flow.jump_calls==2&&flow.door_calls==3);
     CHECK(flow.door.target_room==0x105&&flow.door.yaw_bits==yaw&&
-        !memcmp(flow.door.position_bits,position,sizeof(position))&&work.room==3);
+        !memcmp(flow.door.position_bits,position,sizeof(position))&&work.room==room);
     CHECK(!gh_r003_event_release(&task)&&!gh_room_module_release(&loader.module)&&
         !gh_game_room_pack_release(&loader.pack)&&!gh_task_threads_destroy(threads)&&
         !gh_heap_used(heap)&&!gh_heap_destroy(heap));
     free(elf);
     gh_disc_close(disc);
-    puts("PASS actual R003 DAT/REL and EV02 PlayStart; deferred R105 native Door request with original pose and retry");
+    }
+    puts("PASS actual R003/R002/R110 DAT/REL reserved event, EV02/EV03 PlayStart; R110 flag bracketing, native Door pose/retry, owner negatives");
     return 0;
 }

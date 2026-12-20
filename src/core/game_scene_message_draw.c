@@ -351,7 +351,7 @@ gh_scene_ui_status gh_scene_message_render_002af028(gh_game_scene_ui *ui,
     if(work->language&&block->next==-1&&!p[0xa4-0xc]&&
        ((work->room==0x103&&(id==0x1000||id==0x1001))||
         (work->room==0x101&&(id==0x3002||id==0x3003))||
-        ((work->room==0x200||(work->room==0x204&&id<=0x1001))&&source->primary.bytes&&
+        ((work->room==0x200||((work->room==0x204||work->room==0x205)&&id<=0x1001))&&source->primary.bytes&&
          (((id==0x1000||id==0x1002)&&source->primary.size>=notice_end+4&&
            half(source->primary.bytes+line_break)==0xa001&&half(source->primary.bytes+notice_end)==0xa301&&
            half(source->primary.bytes+notice_end+2)==0x8001)||
