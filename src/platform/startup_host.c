@@ -1578,7 +1578,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         const gh_scene_at_step_callbacks *callbacks=h->work.room==0x100?&r100:
             h->work.room==0x105?&r105:h->work.room==0x101?&r101:h->work.room==0x102?&r102:
             h->work.room==0x103?&r103:h->work.room==0x200?&r200:
-            h->work.room==0x201?&r201:h->work.room==0x204?&r204:h->work.room==0x206?&r206:(h->work.room==0x203||h->work.room==0x205||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||h->work.room==0x400||h->work.room==0x402||h->work.room==0x403||h->work.room==0x404||h->work.room==0x408)?&stage2_jump:NULL;
+            h->work.room==0x201?&r201:h->work.room==0x204?&r204:h->work.room==0x206?&r206:(h->work.room==0x203||h->work.room==0x205||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_factory_jump_index(h->work.room)>=0)?&stage2_jump:NULL;
         int original_return;
         gh_scene_at_status e=gh_scene_at_step_native_002c1618(s.scene_at,s.scene_tables,&s.title_player->view,
             &h->work,callbacks,&original_return,frontier);
@@ -2273,7 +2273,7 @@ static int update_state4(void *context,gh_game_loop *loop)
                   h->work.room==0x105?gh_game_services_r105_scenery_action:
                   (h->work.room==0x102||h->work.room==0x103)?room_r102_r103_action:
                   h->work.room==0x101?room_r101_action:
-                  (h->work.room==0x200||h->work.room==0x201||h->work.room==0x203||h->work.room==0x204||h->work.room==0x205||h->work.room==0x206||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||h->work.room==0x400||h->work.room==0x402||h->work.room==0x403||h->work.room==0x404||h->work.room==0x408)?room_stage2_action:NULL,
+                  (h->work.room==0x200||h->work.room==0x201||h->work.room==0x203||h->work.room==0x204||h->work.room==0x205||h->work.room==0x206||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_factory_jump_index(h->work.room)>=0)?room_stage2_action:NULL,
         .context=h->work.room==0x105?(void *)h->services:(void *)h};
     gh_game_scene_step_bindings b={.work=&h->work,.init=&h->game_init,.prepare=s.prepare,
         .save={h->save_bytes,sizeof(h->save_bytes)},.collision=s.collision_pairs,.actors=s.scene_tables,

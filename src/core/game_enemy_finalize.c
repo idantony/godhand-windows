@@ -32,7 +32,7 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
       !gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))return GH_ACTOR_MOTION_ARGUMENT;
  if(!s->stage){/* Actual26B9E8 only211 creates3B8;20Aguardreturnswithoutwrites. */
   s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);p[0x17be]=0;put(p,0x624,0);
-  if(exchange&&runtime_dependency!=0x24e){
+  if(exchange&&runtime_dependency!=0x24e&&runtime_dependency!=0x24c){ /* 42FA10[24C] ->207DAC, no loot draw. */
    uint32_t loot;
    if(gh_game_mt_next_0030f348(&e->b.init->random,&loot)){s->frontier=0x31cfe0;return GH_ACTOR_MOTION_ARGUMENT;}
    e->exchange_item=(loot&1)?0x3c3:0x9c1;

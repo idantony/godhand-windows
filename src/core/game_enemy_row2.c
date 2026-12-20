@@ -467,6 +467,21 @@ int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *request,uint16_t room
 /* R404 actual EM0A placement family; positions are original inputs.
  * Original SetEm consumes only the deferred bit before the same Init. */
 int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request*r,uint16_t room){
+ /* R400 EM10: original2DE1AC models, then shared cEm00 Init. */
+ if(r&&room==0x400&&r->object_kind==0x210&&!r->appearance){
+  static const struct{uint8_t dependency,exchange;uint32_t flags;} rows[]={
+   {0x48,0,0x00000000u},
+   {0x48,1,0x00000000u},
+   {0x1d,0,0x00000008u},
+   {0x1a,1,0x00000008u},
+   {0x48,1,0x00000000u},
+   {0x48,0,0x00000000u},
+   {0x1d,0,0x00000000u},
+  };
+  return r->entry_number<7&&r->dependency_kind==0x200u+rows[r->entry_number].dependency&&
+   r->dependency_flags==rows[r->entry_number].exchange&&r->flags==rows[r->entry_number].flags;
+ }
+
  /* R402 shares the original EM0A factory with R404. Its authored page
   * adds appearance6 but keeps the same 240/249 texture and Init selectors. */
  if(r&&room==0x402&&r->object_kind==0x20a){
@@ -520,6 +535,9 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  case 0x21e:selected=9;runtime=0x22f;break; /* 20850C */
  case 0x240:selected=8;runtime=0x24a;break; /* 208440: resource64 */
  case 0x249:selected=17;runtime=0x24e;break; /* 208594: resource88 */
+ case 0x248:selected=12;runtime=0x24c;break; /* 208550: resource74 */
+ case 0x21a:selected=5;runtime=0x22c;break; /* 208484: resource58 */
+ case 0x21d:selected=11;runtime=0x22e;break; /* 2084C8: resource70 */
  default:return 0;
  }
  *occurrence=selected;*runtime_dependency=runtime;return 1;
@@ -696,6 +714,14 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x248:*occurrence=2;return GH_ACTOR_MODEL_OK;
         case 0x21d:*occurrence=3;return GH_ACTOR_MODEL_OK;
         case 0x249:*occurrence=4;return GH_ACTOR_MODEL_OK;
+        }
+    } else if(kind==0x210){
+        /* 44D620[10] ->2DE1AC, shared return2DE954/95C/964. */
+        switch(dependency){
+        case 0x21a:*occurrence=0;return GH_ACTOR_MODEL_OK;
+        case 0x248:*occurrence=1;return GH_ACTOR_MODEL_OK;
+        case 0x21d:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        case 0x249:*occurrence=3;return GH_ACTOR_MODEL_OK;
         }
     } else if(kind==0x20c){
         /* 44D620[0C] ->2DE0D0; dependency table44DA90. */

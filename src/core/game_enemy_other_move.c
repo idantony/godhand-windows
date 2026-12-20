@@ -1573,7 +1573,7 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
             s->stage=7;
         /* Stage 2 shield carriers use PMF 3BDEC8. */
         }else if(kind==0x366&&kind==actor->weapon->kind&&p[0x2f5]==6&&
-            (work->room==0x200||((work->room==0x204||work->room==0x205)&&
+            (work->room==0x200||((work->room==0x204||work->room==0x205||work->room==0x400)&&
             gh_enemy_entry_model_requests_weapon(actor->parent_model,kind)))){
             const gh_actor_motion_status status=shield_idle_001cb030(s,actor,p);
             if(status)return status;

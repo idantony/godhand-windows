@@ -366,7 +366,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                     return stop(frontier,0x305778);
             }else if((r103&&(dependency==0x214||dependency==0x215))||
                 (em0b&&(dependency==0x21e||dependency==0x22f))||
-                (r200_live&&(dependency==0x21a||dependency==0x208||dependency==0x20b||dependency==0x21c||dependency==0x249||dependency==0x24e))){
+                (r200_live&&(dependency==0x21a||dependency==0x208||dependency==0x20b||dependency==0x21c||dependency==0x249||dependency==0x24e||dependency==0x22c||dependency==0x248||dependency==0x24c||dependency==0x21d||dependency==0x22e))){
                 /* 42C848 branches to 202278 to release EM1A bank 72. */
                 if(gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
                     return stop(frontier,0x305778);

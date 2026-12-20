@@ -219,6 +219,17 @@ gh_action_step_status gh_game_services_player_pickup_action_002dbe08(gh_game_ser
 gh_action_step_status gh_game_services_player_interact_action_002dc1d0(gh_game_services *,void *,uint32_t *);
 gh_action_step_status gh_game_services_r105_scenery_action(void *,uint32_t,void *,uint32_t *);
 gh_action_step_status gh_game_services_stage2_gate_action(void *,uint32_t,void *,uint32_t *);
+/* Generated Stage 4 JMP records. The host, callback and ownership
+ * check must agree on which exit belongs to each loaded module. */
+static inline int gh_factory_jump_index(unsigned room)
+{
+ switch(room){
+ case 0x400:return 0;
+ case 0x402:case 0x403:case 0x406:case 0x407:case 0x408:return 1;
+ case 0x404:return 5;
+ default:return -1;
+ }
+}
 gh_scene_at_status gh_game_services_stage2_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
 gh_scene_at_status gh_game_services_r200_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 /* R206 original SCA callbacks 1600/1638/1678, module code17. */

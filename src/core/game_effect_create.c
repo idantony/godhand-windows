@@ -2993,15 +2993,18 @@ static int transform_burst_class2(const uint8_t *r)
 }
 
 static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_bindings*b,const uint8_t*r){
- /* R402/R408 alternate the same two ambient transforms as R404,
-  * with a shorter repeat interval and five or eight children. */
+ /* Only accept the authored Stage 4 SSD row, child and repeat combinations. */
  const int ambient_class2=r[0x128]==2&&c->configuration_305e88&&!c->request.index&&
    ((b->work->room==0x103&&(c->row==11||c->row==13||c->row==15))||
     (c->row>=2&&c->row<c->count&&!(c->row&1)&&w(r+0xc0)==0x10000u&&
      w(r+0x128)==0xff000102u&&w(r+0x130)==1&&
-     ((b->work->room==0x404&&c->count==15&&w(r+0xbc)==(c->row<=10?0xff0108u:0xff0106u)&&
+     ((b->work->room==0x406&&c->count==25&&
+       w(r+0xbc)==(c->row>8?0xff0004u:c->row==4?0xff0007u:0xff0008u)&&
+       w(r+0x134)==(c->row>8?0xa1eu:0xa3cu))||
+      (b->work->room==0x404&&c->count==15&&w(r+0xbc)==(c->row<=10?0xff0108u:0xff0106u)&&
        w(r+0x134)==(c->row<=10?0xa3cu:0u))||
-      (w(r+0x134)==0xa1eu&&((b->work->room==0x402&&c->count==29&&w(r+0xbc)==0xff0105u)||
+      (w(r+0x134)==0xa1eu&&((((b->work->room==0x402&&c->count==29)||
+       (b->work->room==0x407&&c->count==17))&&w(r+0xbc)==0xff0105u)||
        (b->work->room==0x408&&c->count==23&&w(r+0xbc)==(c->row>=8&&c->row<=14?0xff0105u:0xff0108u)))))))&&
    w(r)==0x1e300010u&&w(r+4)==0x00800000u&&r[0xbe]==0xff&&!r[0x133]&&
    w(r+0x24c)==0&&w(r+0x250)==0&&w(r+0x254)==0&&!r[0x27c];
@@ -3300,6 +3303,33 @@ static gh_effect_status release_trail(esp_metadata *view)
  view->trail_pools=NULL;
  return gh_esp03_destroy_002e3500(&view->heat);
 }
+/* 305B90 stops all producers and pauses their particles before the
+ * scene discards 754240. Ambient trails have no retiring actor to
+ * relinquish their host arena blocks. Keep the original live masks. */
+gh_effect_status gh_effect_exit_ambient_trails(gh_game_effects *effects)
+{
+ if(!effects||!effects->native)return GH_EFFECT_OK;
+ if(effects->native->owner!=effects)return GH_EFFECT_ARGUMENT;
+ unsigned slots[1024],count=0;
+ for(unsigned i=0;i<1024;i++){
+  esp_metadata *m=effects->native->esps+i;
+  if(!m->trail_pools||m->type!=9||m->actor||m->selector)continue;
+  gh_effect_esp_view v;
+  if(gh_effect_create_esp_at(effects,i,&v))return GH_EFFECT_ARGUMENT;
+  if(w(v.payload+0x23a)!=3)continue;
+  const unsigned off=(i>>5)*4;
+  const uint32_t bit=UINT32_C(0x80000000)>>(i&31);
+  if(!v.initialized||m->trail_pools!=effects->native->trail_pools||
+     !(w(effects->native->esp+0x100080+off)&bit)||v.parent_emitter!=-1||
+     v.previous!=-1||v.next!=-1||!gh_effect_esp_trail_is_bound(effects,&v))
+   return GH_EFFECT_UNSUPPORTED;
+  slots[count++]=i;
+ }
+ for(unsigned i=0;i<count;i++)
+  if(release_trail(effects->native->esps+slots[i]))return GH_EFFECT_ARGUMENT;
+ return GH_EFFECT_OK;
+}
+
 gh_effect_status gh_effect_create_begin_native_shutdown(gh_game_effects *s)
 {
  if(!s)return GH_EFFECT_ARGUMENT;

@@ -1,5 +1,6 @@
 /*Actual1B7118->1867E8 common1B6FB8, independent readable nativeC.*/
 #include "game_om_initialize.h"
+#include "game_om30e.h"
 #include "game_om3bb.h"
 #include "game_om3b5.h"
 #include "game_om_base.h"
@@ -48,7 +49,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
  const int runtime=o->runtime_created&&!o->source.bytes&&
    (kind==0x3eb||kind==0x376||kind==0x363||kind==0x364||kind==0x353||kind==0x3be||
     kind==0x371||kind==0x3b6||(kind==0x3bd&&b->work->room==0x200)||(kind==0x3bb&&b->work->room==0x204)||(kind==0x359&&b->work->room==0x201)||kind==0x3da||kind==0x35c||field_item||gh_om_currency_item(o,b->work->room));
- if(!runtime&&!gh_om_placed_item_class(o,b->work->room)&&!gh_om_fragment_profile_for(o->source.type)&&(o->source.type!=0x300&&o->source.type!=0x303&&o->source.type!=0x304&&o->source.type!=0x305&&o->source.type!=0x307&&o->source.type!=0x30a&&o->source.type!=0x30e&&o->source.type!=0x30f&&o->source.type!=0x310&&o->source.type!=0x311&&o->source.type!=0x313&&o->source.type!=0x314&&o->source.type!=0x317&&o->source.type!=0x318&&o->source.type!=0x31a&&o->source.type!=0x31f&&o->source.type!=0x320&&o->source.type!=0x322&&o->source.type!=0x323&&o->source.type!=0x324&&o->source.type!=0x325&&o->source.type!=0x326&&o->source.type!=0x330&&o->source.type!=0x331&&o->source.type!=0x332&&o->source.type!=0x333&&o->source.type!=0x338&&o->source.type!=0x339&&o->source.type!=0x351&&o->source.type!=0x34f&&o->source.type!=0x33f&&o->source.type!=0x346&&o->source.type!=0x354&&o->source.type!=0x355&&o->source.type!=0x356&&o->source.type!=0x357&&o->source.type!=0x358&&o->source.type!=0x35b&&o->source.type!=0x34e&&o->source.type!=0x40f&&o->source.type!=0x35a&&o->source.type!=0x35d&&o->source.type!=0x35e&&o->source.type!=0x35f&&o->source.type!=0x382&&o->source.type!=0x3b4&&o->source.type!=0x3a9&&o->source.type!=0x3aa&&o->source.type!=0x3b5&&o->source.type!=0x308&&o->source.type!=0x309&&o->source.type!=0x30b&&o->source.type!=0x30c&&o->source.type!=0x3da&&o->source.type!=0x3d3&&o->source.type!=0x3d4&&o->source.type!=0x3d5&&o->source.type!=0x40a&&o->source.type!=0x40c&&o->source.type!=0x410&&o->source.type!=0x419&&o->source.type!=0x41a&&o->source.type!=0x411&&o->source.type!=0x412&&o->source.type!=0x413&&o->source.type!=0x41c))return GH_PLACE_ARGUMENT;
+ if(!runtime&&!gh_om_placed_item_class(o,b->work->room)&&!gh_om_fragment_profile_for(o->source.type)&&(o->source.type!=0x300&&o->source.type!=0x303&&o->source.type!=0x304&&o->source.type!=0x305&&o->source.type!=0x307&&o->source.type!=0x30a&&o->source.type!=0x30e&&o->source.type!=0x30f&&o->source.type!=0x310&&o->source.type!=0x311&&o->source.type!=0x313&&o->source.type!=0x314&&o->source.type!=0x317&&o->source.type!=0x318&&o->source.type!=0x31a&&o->source.type!=0x31f&&o->source.type!=0x320&&o->source.type!=0x322&&o->source.type!=0x323&&o->source.type!=0x324&&o->source.type!=0x325&&o->source.type!=0x326&&o->source.type!=0x330&&o->source.type!=0x331&&o->source.type!=0x332&&o->source.type!=0x333&&o->source.type!=0x338&&o->source.type!=0x339&&o->source.type!=0x351&&o->source.type!=0x34f&&o->source.type!=0x33f&&o->source.type!=0x346&&o->source.type!=0x354&&o->source.type!=0x355&&o->source.type!=0x356&&o->source.type!=0x357&&o->source.type!=0x358&&o->source.type!=0x35b&&o->source.type!=0x34e&&o->source.type!=0x40b&&o->source.type!=0x40f&&o->source.type!=0x35a&&o->source.type!=0x35d&&o->source.type!=0x35e&&o->source.type!=0x35f&&o->source.type!=0x382&&o->source.type!=0x3b4&&o->source.type!=0x3a9&&o->source.type!=0x3aa&&o->source.type!=0x3b5&&o->source.type!=0x308&&o->source.type!=0x309&&o->source.type!=0x30b&&o->source.type!=0x30c&&o->source.type!=0x3da&&o->source.type!=0x3d3&&o->source.type!=0x3d4&&o->source.type!=0x3d5&&!gh_ol_box_kind(o->source.type)&&o->source.type!=0x40a&&o->source.type!=0x40d&&o->source.type!=0x40c&&o->source.type!=0x410&&o->source.type!=0x419&&o->source.type!=0x41a&&o->source.type!=0x411&&o->source.type!=0x412&&o->source.type!=0x413&&o->source.type!=0x41c&&o->source.type!=0x425))return GH_PLACE_ARGUMENT;
  if(!runtime&&(!o->source.bytes||o->source.size<0x2e))return GH_PLACE_BOUNDS;
  if(runtime&&w(o->view.bytes+0x5e0))return fail(s,0x1b7de8,GH_PLACE_UNSUPPORTED);
  *out=0;s->frontier=0;
@@ -500,6 +501,67 @@ gh_scene_placement_status gh_om3be_abort(gh_om3be_state *s)
   if(status)return projectile_hitarea_failure(s,status,frontier,0x1fe148);
   *present[i]=0;
  }
+ return gh_om_initialize_abort(&s->common);
+}
+
+/* 311098 ->312468 ->3177A0 allocates exactly600 before this base ctor. */
+gh_scene_placement_status gh_ol25_construct_0017ec08(void *data,size_t n,gh_title_player_view *out)
+{
+ if(!data||!out)return GH_PLACE_ARGUMENT;if(n<0x600)return GH_PLACE_BOUNDS;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,n,out);if(e)return e;
+ put(data,0x214,0x422240);out->original_vtable214=0x422240;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol25_initialize_0017ec98(gh_ol25_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out)
+{
+ if(!s||!o||!b||!out||o->runtime_created||o->source.type!=0x425||o->view.size!=0x600||
+    o->view.original_vtable214!=0x422240||w(o->view.bytes+0x214)!=0x422240||
+    !o->registered||!o->source.bytes||o->source.size<64||o->resource.kind!=0x425||
+    !o->resource_manager||!o->resource.file_extent_known||
+    gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return GH_PLACE_ARGUMENT;
+ if(s->stage&&(o->resource.bytes!=s->resource.bytes||o->resource.file_extent!=s->resource.file_extent||
+    gh_game_objects_validate_source(o->resource_manager,&s->resource.source,s->resource.bytes,s->resource.file_extent)))
+  return fail(&s->common,0x305758,GH_PLACE_UNSUPPORTED);
+ *out=0;int inherited=0;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(&s->common,o,b,&inherited);
+ if(e)return e;if(!inherited)return fail(&s->common,0x1b6fb8,GH_PLACE_UNSUPPORTED);
+ if(!s->stage){
+  const gh_object_view*r=&o->resource;gh_bundle bundle;gh_bundle_entry eff;
+  if(!r->file_extent_known||r->file_extent<16||gh_bundle_open(r->bytes,r->file_extent,&bundle)||
+     gh_bundle_find(&bundle,"EFF",0,&eff)||w(r->bytes+12)!=eff.offset)
+   return fail(&s->common,0x305758,GH_PLACE_BOUNDS);
+  s->effect_data=(gh_effect_view){eff.bytes,eff.size};s->resource=o->resource;s->stage=1;
+ }
+ if(s->stage==1){
+  if(!b->init||!b->effects||!b->effects->storage.effects||b->effects->work!=b->work||b->effects->random!=&b->init->random||
+     (b->effects->model&&b->effects->model!=&s->common.model))return fail(&s->common,0x305758,GH_PLACE_UNSUPPORTED);
+  s->effects=b->effects->storage.effects;
+  gh_effect_status fx=gh_game_effects_register_27d_00305758(s->effects,s->effect_data);
+  if(fx)return fail(&s->common,s->effects->frontier?s->effects->frontier:0x305758,GH_PLACE_UNSUPPORTED);
+  s->bank_registered=1;s->stage=2;
+ }
+ if(s->stage==2){
+  if(!b->init||!b->effects||b->effects->storage.effects!=s->effects||b->effects->work!=b->work||b->effects->random!=&b->init->random||
+     (b->effects->model&&b->effects->model!=&s->common.model))return fail(&s->common,0x306528,GH_PLACE_UNSUPPORTED);
+  if(!s->effect.active){const gh_effect_create_request request={.bank=0x27d,.index=1,.actor=&o->view,.mode=-1,.selector=-1};
+   if(gh_effect_create_begin(&s->effect,&request))return fail(&s->common,0x306528,GH_PLACE_UNSUPPORTED);}
+  gh_effect_create_bindings fx=*b->effects;fx.model=&s->common.model;
+  gh_effect_status status=gh_game_effect_create_00306528(&s->effect,&fx);
+  if(status)return fail(&s->common,s->effect.frontier?s->effect.frontier:0x306528,GH_PLACE_UNSUPPORTED);
+  if(!s->effect.complete)return fail(&s->common,0x306528,GH_PLACE_UNSUPPORTED);
+  s->stage=3;
+ }
+ s->common.frontier=0;*out=1;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol25_release_effect_0017ec40(gh_ol25_state*s)
+{
+ if(!s)return GH_PLACE_ARGUMENT;if(!s->bank_registered)return GH_PLACE_OK;
+ gh_effect_status e=gh_game_effects_release_27d_00305778(s->effects,s->effect_data);
+ if(e)return fail(&s->common,s->effects->frontier?s->effects->frontier:0x305778,GH_PLACE_UNSUPPORTED);
+ s->bank_registered=0;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol25_abort(gh_ol25_state*s)
+{
+ if(!s)return GH_PLACE_ARGUMENT;gh_scene_placement_status e=gh_ol25_release_effect_0017ec40(s);if(e)return e;
+ int live=0;if(s->effects&&s->common.object&&(gh_effect_create_actor_has_live_refs(s->effects,&s->common.object->view,&live)||live))return fail(&s->common,0x306200,GH_PLACE_BUSY);
  return gh_om_initialize_abort(&s->common);
 }
 

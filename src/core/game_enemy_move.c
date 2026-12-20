@@ -1430,7 +1430,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
          * therefore runs 2714E8 with the factory-zero spring pointer. */
         /* Original4461D0 selects2714A0 for all four EM0A variants.
          * Keep the global factory-zero/1860 checks below and own resource. */
-        const int em0a_no_spring=(dependency==0x240||dependency==0x24a||dependency==0x249||dependency==0x24e)&&
+        const int em0a_no_spring=(dependency==0x240||dependency==0x24a||dependency==0x249||dependency==0x24e||
+            dependency==0x248||dependency==0x24c||dependency==0x21a||dependency==0x21d||dependency==0x22c||dependency==0x22e)&&
             gh_enemy_stage4_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         const int em78_no_spring=dependency==0x278&&registered_r303_em78_owner(actor);
@@ -8065,7 +8066,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     /* The original 21058C tests +6EC. OM366 is retained in +6F0. */
     const int stage3=gh_enemy_stage3_is_cem00_entry(&enemy->entry.request,work->room);
     const int stage4=gh_enemy_stage4_is_cem00_entry(&enemy->entry.request,work->room);
-    const int held=weapon!=0&&!((stage2||stage3)&&weapon==0x366);
+    const int held=weapon!=0&&!((stage2||stage3||stage4)&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
     uint32_t pc=0;
@@ -8168,7 +8169,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             }else if(em0b){
                 /* 433170 dispatches on appearance, then the live post-TXE
                  * dependency. EM05 appearance 5 does not reuse its Init pair. */
-                const int tall=dependency==0x21e||dependency==0x22f||dependency==0x249||dependency==0x24e;
+                const int tall=dependency==0x21e||dependency==0x22f||dependency==0x249||dependency==0x24e||
+                    dependency==0x21a||dependency==0x248||dependency==0x24c||dependency==0x21d||dependency==0x22c||dependency==0x22e;
                 if(!enter){
                     /* 434070, 434270 and the shared 433E70 exit table. */
                     if(appearance==1)offset=0xbe0;

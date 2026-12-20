@@ -22,6 +22,21 @@ gh_scene_placement_status gh_om35e_set_stop_001b0b08(gh_om_object *);
 /* Derived destructor portion only; retains model/resource/registry until base. */
 gh_scene_placement_status gh_om35ef_release_derived(gh_om35ef_state *);
 gh_scene_placement_status gh_om35ef_abort(gh_om35ef_state *);
+/* Original cOmDoor2: OL0A/OL0D inherit the same layout and collision owner. */
+typedef gh_om35ef_state gh_om_door2_state;
+gh_scene_placement_status gh_om_door2_construct(uint16_t,void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_om_door2_initialize(gh_om_door2_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
+const gh_om_object *gh_om_door2_registered_owner(const gh_actor_model *,const gh_om_factory **);
+gh_scene_placement_status gh_om_door2_release_derived(gh_om_door2_state *);
+gh_scene_placement_status gh_om_door2_abort(gh_om_door2_state *);
+gh_scene_placement_status gh_om_door2_set_open_001bdbf8(gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_om_door2_set_close_001bdc20(gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_om_door2_set_open_fix_001bdc48(gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_om_door2_set_close_fix_001bdce8(gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_om_door2_set_open_type_001bdda0(gh_om_object *,int,uint32_t *);
+gh_scene_placement_status gh_om_door2_is_open_001bdd90(const gh_om_object *,int *,uint32_t *);
+gh_scene_placement_status gh_om_door2_is_moving_001bdd98(const gh_om_object *,int *,uint32_t *);
+gh_scene_placement_status gh_om_door2_set_height_001bdd88(gh_om_object *,float,uint32_t *);
 /* Lever owns a typed original790 relationship, without borrowing door models. */
 typedef struct {gh_om_init_state common;const gh_om_factory *door_factory;
  const gh_room_pools *door_pools;uint32_t door_handle;const gh_om_object *door_cached;} gh_om34f_state;

@@ -97,16 +97,29 @@ static gh_scene_placement_status initialize(gh_om30e_state *s,gh_om_object *o,
     return initialize_box(s,o,b,out,size,center,flags);
 }
 
-/* 316CB0 ->170CE8 ->1BFAC8, followed by original170D80 dimensions. */
-gh_scene_placement_status gh_ol0a_construct_00170ce8(void *data,size_t size,gh_title_player_view *out)
+/* 316B60/316BD0/316C40/316CB0 -> 170538/1707C8/170A58/170CE8.
+ * The four constructors, destructors, Init and Move bodies have the same
+ * operations. Only the vtable and three binary32 box extents differ. */
+gh_scene_placement_status gh_ol_box_construct(unsigned kind,void *data,size_t size,gh_title_player_view *out)
 {
-    return construct(data,size,out,0x420850);
+    uint32_t vtable=gh_ol_box_vtable(kind);
+    if(!vtable)return GH_PLACE_ARGUMENT;
+    return construct(data,size,out,vtable);
 }
-gh_scene_placement_status gh_ol0a_initialize_00170d80(gh_om30e_state *s,gh_om_object *o,
+
+gh_scene_placement_status gh_ol_box_initialize(gh_om30e_state *s,gh_om_object *o,
     const gh_om_initializer_bindings *b,int *out)
 {
-    if(!s||!o||o->source.type!=0x40a||!out)return GH_PLACE_ARGUMENT;
-    const uint32_t size[3]={0x4052b021,0x3f4624dd,0x3f32b021},center[3]={0,0xbec624dd,0};
+    static const uint32_t extent[][3]={
+        {0x40466666,0x403a3d71,0x3e4ccccd}, /* 1705D0 */
+        {0x4044dd2f,0x3f4624dd,0x3f439581}, /* 170860 */
+        {0x40310625,0x3f4624dd,0x3f439581}, /* 170AF0 */
+        {0x4052b021,0x3f4624dd,0x3f32b021}  /* 170D80 */
+    };
+    if(!s||!o||!gh_ol_box_kind(o->source.type)||!out)return GH_PLACE_ARGUMENT;
+    const uint32_t *size=extent[o->source.type-0x406];
+    /* -0.5f * height. All four authored heights are positive normal. */
+    const uint32_t center[3]={0,(size[1]-0x800000u)|0x80000000u,0};
     return initialize_box(s,o,b,out,size,center,0);
 }
 

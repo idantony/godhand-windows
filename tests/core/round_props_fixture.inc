@@ -98,4 +98,4 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
 }
 
 static void check_round_props(gh_disc *disc,const uint8_t *elf,size_t elf_size)
-{check_round_props_room(disc,elf,elf_size,0x800,0x410,6);check_round_props_room(disc,elf,elf_size,0x302,0x419,5);check_round_props_room(disc,elf,elf_size,0x305,0x419,3);check_round_props_room(disc,elf,elf_size,0x302,0x41a,3);check_round_props_room(disc,elf,elf_size,0x305,0x41a,2);}
+{check_round_props_room(disc,elf,elf_size,0x406,0x410,8);check_round_props_room(disc,elf,elf_size,0x800,0x410,6);check_round_props_room(disc,elf,elf_size,0x302,0x419,5);check_round_props_room(disc,elf,elf_size,0x305,0x419,3);check_round_props_room(disc,elf,elf_size,0x302,0x41a,3);check_round_props_room(disc,elf,elf_size,0x305,0x41a,2);}

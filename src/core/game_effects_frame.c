@@ -237,7 +237,8 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const unsigned room=s->b.work->room;
  const int small=w(p+0x18c)==3&&
     ((room==0x404&&(r[0xbc]==6||r[0xbc]==8))||
-     (room==0x402&&r[0xbc]==5)||(room==0x408&&(r[0xbc]==5||r[0xbc]==8)))&&
+     (room==0x406&&(r[0xbc]==4||r[0xbc]==7||r[0xbc]==8))||
+     ((room==0x402||room==0x407)&&r[0xbc]==5)||(room==0x408&&(r[0xbc]==5||r[0xbc]==8)))&&
     gh_effect_ambient_row_is_bound(effects,0,current->record);
  if((!burst&&(current->actor||current->selector||current->part||current->model))||p[0x254]||
     r[0x128]!=2||r[0x133]!=0||r[0x137]||r[0xbd]>1||(!small&&r[0xbc]<9)||r[0xbc]>16||

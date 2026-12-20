@@ -220,6 +220,7 @@ int gh_effect_r100_om307_esp04_is_bound(const gh_game_effects *,const gh_effect_
 int gh_effect_player_attachment_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_knockdown_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_esp_trail_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+gh_effect_status gh_effect_exit_ambient_trails(gh_game_effects *);
 /* Borrow the canonical room arenas; release effects before tearing them down. */
 gh_effect_status gh_effect_create_bind_trail_pools(gh_game_effects *,gh_room_pools *);
 gh_effect_status gh_effect_create_esp_trail_init_002ebf98(gh_game_effects *,unsigned,uint32_t,

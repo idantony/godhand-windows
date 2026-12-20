@@ -104,6 +104,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
   if(gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)){
    if(runtime_dependency==0x24a)scale=0x3f99999a; /* 202AB0 */
    else if(runtime_dependency==0x249||runtime_dependency==0x24e)scale=0x3f933333; /* 202AC4 */
+   else if(runtime_dependency==0x22c||runtime_dependency==0x22e)scale=0x3f933333; /* 202A9C */
   }
   if(r302)scale=0x3f8ccccd; /* Original202B5C. */
   put(p,0x110,scale);put(p,0x118,scale);put(p,0x114,scale);s->stage=3;

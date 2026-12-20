@@ -49,6 +49,10 @@ static gh_scene_exit_status exit_effects_00305b90(gh_game_effects *effects,
    return status==GH_EFFECT_UNSUPPORTED?GH_SCENE_EXIT_UNSUPPORTED:GH_SCENE_EXIT_CALLEE;
   }
  }
+ if(gh_effect_exit_ambient_trails(effects)){
+  if(frontier)*frontier=0x2ebc50;
+  return GH_SCENE_EXIT_UNSUPPORTED;
+ }
  return GH_SCENE_EXIT_OK;
 }
 

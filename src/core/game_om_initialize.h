@@ -23,6 +23,14 @@ typedef struct gh_om_init_state {gh_actor_model model;gh_bundle_entry geometry,t
  uint32_t stage,texture_mode,frontier;int model_return;uint8_t hitarea_created;
  const gh_actor_model *item_attachment_owner;
  gh_hitarea_object catapult_attack;uint8_t catapult_attack_created;} gh_om_init_state;
+/* Original3177A0 ->17EC08, placed OL25 with an owned27D effect bank. */
+typedef struct {gh_om_init_state common;gh_effect_create_call effect;
+ gh_game_effects *effects;gh_effect_view effect_data;gh_object_view resource;uint8_t stage,bank_registered;} gh_ol25_state;
+gh_scene_placement_status gh_ol25_construct_0017ec08(void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_ol25_initialize_0017ec98(gh_ol25_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
+gh_scene_placement_status gh_ol25_release_effect_0017ec40(gh_ol25_state *);
+gh_scene_placement_status gh_ol25_abort(gh_ol25_state *);
+
 /* Actual1B7118->door virtual1867E8->1B6FB8. Genuine model/source binding,
  * zeroanimation-source path, flags and direct semantic boundary at1FE218.
  * Future box/dynamicshape work continues SAME owner, nevermetadata-ready. */

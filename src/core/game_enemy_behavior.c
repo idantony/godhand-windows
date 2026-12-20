@@ -59,6 +59,12 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
   }
   if(gh_enemy278_is_r303_partner(&e->request,e->b.work->room))p[0x17b9]=0; /* Original20654C. */
   if(gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)){
+   if(e->request.object_kind==0x210){
+    /* Six independent original tables:248/24C ordinary,22C/22E elite. */
+    const uint8_t choice=(runtime_dependency==0x22c||runtime_dependency==0x22e)?2:1;
+    p[0x17b8]=p[0x17b9]=p[0x17bd]=choice;p[0x17ba]=p[0x17bc]=0;
+   }
+
    if(runtime_dependency==0x24a){p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;}
    else if(runtime_dependency==0x249||runtime_dependency==0x24e){p[0x17ba]=p[0x17bc]=0;}
   }
@@ -88,7 +94,7 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    speed=((((speed>>23)&0xffu)+1u+normalized)<<23)|((uint32_t)(product>>(23+normalized))&0x7fffff);
   }
   const uint32_t runtime_dependency=word(p,0x564);
-  if((gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)&&runtime_dependency==0x24a)||
+  if((gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x24a||runtime_dependency==0x22c||runtime_dependency==0x22e))||
      (runtime_dependency>=0x227&&runtime_dependency<=0x229)||(r200&&dependency==0x20c)||
      (gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x22b||runtime_dependency==0x22f))){
    /* Original 227/228/229 branches206828/2068B8/206838 each select1.5

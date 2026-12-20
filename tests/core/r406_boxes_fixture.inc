@@ -1,5 +1,5 @@
 #include "game_om30e.h"
-/* Actual OL0A plus original OM0E initializer regressions, no synthesized OMS. */
+/* Actual OL06..09 plus original OM0E initializer regressions, no synthesized OMS. */
 static void check_plain_box_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned kind,unsigned expected)
 {
  char path[32];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);
@@ -12,7 +12,7 @@ static void check_plain_box_room(gh_disc *disc,const uint8_t *elf,size_t elf_siz
  gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
  gh_stage_slots gs={0},rs={0};gh_game_objects *global,*local;
  C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&local)&&!gh_stage_slots_reset(&gs,NULL)&&!gh_stage_slots_reset(&rs,NULL));
- char object_path[32];snprintf(object_path,sizeof(object_path),kind==0x40a?"ol/ol0a.dat":"om/om0e.dat");
+ char object_path[32];snprintf(object_path,sizeof(object_path),kind==0x30e?"om/om0e.dat":"ol/ol%02x.dat",kind&255);
  size_t file_size;uint8_t *file=load(disc,object_path,&file_size);int added;
  C(!gh_game_objects_add_pinned_001fece0(global,kind,file,file_size,&added)&&added&&!gh_game_objects_set_file_extent(global,kind,file,file_size));
  gh_boot_work work={0};work.room=(int16_t)room_id;gh_game_math_globals math={0};
@@ -44,25 +44,30 @@ static void check_plain_box_room(gh_disc *disc,const uint8_t *elf,size_t elf_siz
   gh_scene_placement_status status=gh_om_factory_create_record(&factory,&row,&original);
   if(status)fprintf(stderr,"R%03X OL11 row%u Init%d pc%X detail%X\n",room_id,index,status,factory.frontier,factory.detail);
   C(!status&&original&&factory.count==count+1);gh_om_object *o=factory.objects+count;gh_om303_state *s=(gh_om303_state*)o->initialization;uint8_t *a=o->view.bytes;
-  const uint32_t vt=kind==0x40a?0x420850:0x423c70;
+  const uint32_t vtables[]={0x4205e0,0x4206b0,0x420780,0x420850,0x423c70};
+  const unsigned idx=kind==0x30e?4:kind-0x406;C(idx<5);
+  const uint32_t vt=vtables[idx];
   C(gh_om_registered_model_owner(&s->common.model,NULL)==o&&o->stage==7&&o->view.size==0x610&&o->view.original_vtable214==vt&&w(a+0x214)==vt&&s->stage==5&&s->common.stage==3&&w(a+0x548)==0x10001&&s->common.hitarea_created&&!w(a+0x600));
   const gh_actor_node_packets *first;C(!gh_actor_model_packet_at(&s->common.model,0,&first)&&!(w(first->node+0x380)&1));
-  const uint8_t *node,*matrix;gh_collision_pair_shape box;const uint32_t sizes[][3]={{0x4052b021,0x3f4624dd,0x3f32b021},{0x3f6809d4,0x40000000,0x3e4ccccd}};
-  C(!gh_hitarea_node_at(&s->common.hitarea,0,&node,&box)&&!gh_collision_pair_shape_source_matrix(&box,&matrix)&&matrix==a+0x80&&w(box.record+0xe0)==4&&!memcmp(box.record+0x1f0,sizes[kind!=0x40a],12)&&(w(s->common.hitarea.bytes)&1));
-  C(w(box.record+0x124)==(kind==0x40a?0xbec624dd:0xbf800000));
+  const uint8_t *node,*matrix;gh_collision_pair_shape box;const uint32_t sizes[][3]={
+   {0x40466666,0x403a3d71,0x3e4ccccd},{0x4044dd2f,0x3f4624dd,0x3f439581},
+   {0x40310625,0x3f4624dd,0x3f439581},{0x4052b021,0x3f4624dd,0x3f32b021},{0x3f6809d4,0x40000000,0x3e4ccccd}};
+  C(!gh_hitarea_node_at(&s->common.hitarea,0,&node,&box)&&!gh_collision_pair_shape_source_matrix(&box,&matrix)&&matrix==a+0x80&&w(box.record+0xe0)==4&&!memcmp(box.record+0x1f0,sizes[idx],12)&&(w(s->common.hitarea.bytes)&1));
+  C(w(box.record+0x124)==(kind==0x406?0xbfba3d71:kind==0x30e?0xbf800000:0xbec624dd));
   count++;
  }
  C(count==expected&&serial==count&&!memcmp(&before,&hitstate->random,sizeof(before)));
  const float rate=1;gh_om_frame_runtime runtime={.init=hitstate,.canonical_rate=&rate,.solids=&solids,.scene_tables=&tables};
  for(unsigned i=0;i<count;i++){
   gh_om_object *o=factory.objects+i;gh_actor_model *m=&((gh_om303_state*)o->initialization)->common.model;
-  gh_object_move_request q={.handle=o->handle,.original_entry=kind==0x40a?0x170e90:0x18ee38,.actor=o->view};
-  if(kind==0x40a)for(unsigned neg=0;neg<6;neg++){gh_om_frame_state denied={0};gh_object_move_request bad=q;
+  const uint32_t moves[]={0x1706e0,0x170970,0x170c00,0x170e90};
+  gh_object_move_request q={.handle=o->handle,.original_entry=kind==0x30e?0x18ee38:moves[kind-0x406],.actor=o->view};
+  if(kind!=0x30e)for(unsigned neg=0;neg<6;neg++){gh_om_frame_state denied={0};gh_object_move_request bad=q;
    if(neg==0)o->resource.source.generation++;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=NULL;if(neg==3)o->view.bytes[0x2fe]^=1;if(neg==4)bad.original_entry=0x18c370;if(neg==5)bad.handle++;
    C(gh_om_frame_move(&denied,&factory,&bad,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)!=GH_OBJSTEP_OK&&!denied.bound);
    if(neg==0)o->resource.source.generation--;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=m;if(neg==3)o->view.bytes[0x2fe]^=1;
   }
-  if(!i&&kind==0x40a){
+  if(!i&&kind!=0x30e){
    const uint32_t entries[]={0,0x1bfce0,0x1bfd28,0x1bff48};C(!o->view.bytes[0x2f4]);
    for(unsigned state=1;state<=3;state++){
     gh_om_frame_state denied={0};o->view.bytes[0x2f4]=(uint8_t)state;
@@ -86,8 +91,12 @@ static void check_plain_box_room(gh_disc *disc,const uint8_t *elf,size_t elf_siz
  C(!pools.vectors[0].count&&!pools.vectors[3].count&&!gh_om_factory_release_retired(&factory)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
  C(!gh_game_object_pool_release_001fdfa8(hitstate,&frontier)&&!gh_collision_pairs_release(&pairs));free(hitstate);gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);
- printf("PASS R%03X actual%u kind%X:originalBox/centerY/HP/layer0/Bflag,2shape retries,3coldMove/object,OL0A6owner+3state refusals/fullmode3/zeroheap\n",room_id,count,kind);
+ printf("PASS R%03X actual%u kind%X:originalBox/centerY/HP/layer0/Bflag,2shape retries,3coldMove/object,OL6owner+3state refusals/fullmode3/zeroheap\n",room_id,count,kind);
 }
 
 static void check_plain_boxes(gh_disc *disc,const uint8_t *elf,size_t elf_size)
-{check_plain_box_room(disc,elf,elf_size,0x301,0x40a,4);check_plain_box_room(disc,elf,elf_size,0x302,0x40a,2);check_plain_box_room(disc,elf,elf_size,0x100,0x30e,8);}
+{check_plain_box_room(disc,elf,elf_size,0x406,0x406,18);
+ check_plain_box_room(disc,elf,elf_size,0x406,0x407,8);
+ check_plain_box_room(disc,elf,elf_size,0x406,0x408,4);
+ check_plain_box_room(disc,elf,elf_size,0x406,0x409,8);
+ check_plain_box_room(disc,elf,elf_size,0x100,0x30e,8);}
