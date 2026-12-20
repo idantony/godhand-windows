@@ -1,5 +1,19 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 2 parallel routes, 2026-12-21
+
+* 7c77719b passed 446 standard and 20 opt-in native checks, plus eleven
+  Windows builds. Recheck frozen files against Git blobs with Git clean
+  filters, then compare every report's raw source hashes to the snapshot.
+  Supply both ADX reference waves and the movie codec for the opt-in set.
+* Run a checkpoint twice when a room has a long objective. Keep the first
+  encounter active on one path. On the second, grant items, warp and call
+  the original transition so teardown, RNG and next-room construction
+  still run. Record skipped triggers and objects separately. In qa6879
+  EV2C finished and R204 ignited. In qa6878 the R201 machinery and area
+  setup were skipped, the original exit reached R205 EMS slot zero. Do
+  not infer a clear or a rendered scene from a CPU replay.
+
 ## Stage 2 room branches, 2026-12-21
 
 * 397b8226 is the published Stage 2 entry checkpoint. ac52b7a0 fixed

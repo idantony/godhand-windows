@@ -9,11 +9,11 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Development tests reached Stage 2 and opened both R200 gates.**
-With test assists, the game ran the R104 boss defeat, results and stage
-transition. R204 loading still needs work. An ordinary build also loaded
-an isolated development save into the R104 introduction.
-[Route, assists and remaining limits](docs/PROGRESS.md#stage2-gates)
+**Stage 2 development tests reached the R204 bomb fight and R205 loading.**
+One assisted run played the R204 introduction and lit the bombs. Another
+skipped that encounter and the R201 machinery to test the exit into R205.
+An ordinary build loaded an isolated development save into the R104 intro.
+[Routes, assists and remaining limits](docs/PROGRESS.md#stage2-branches)
 
 **New Game without assists reached the R103 twin fight.**
 Two Windows CPU runs from New Game on `83489db6` reached tick 49,928
@@ -633,10 +633,10 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**开发测试进入第二关，已打开 R200 的两道门。**
-辅助测试跑过了 R104 头目退场、结算和换关。R204 加载仍待完善。
-普通程序也已从标题界面读取独立测试存档，进入 R104 开场。
-[测试路线、辅助条件与限制](docs/PROGRESS.md#stage2-gates)
+**第二关的开发测试已到 R204 炸弹战和 R205 加载阶段。**
+一条辅助路线播放了 R204 开场并点燃炸弹。另一条跳过这场战斗和 R201 的机械装置，
+测试从 R201 进入 R205。普通程序也已从标题界面读取独立测试存档，进入 R104 开场。
+[测试路线、辅助条件与限制](docs/PROGRESS.md#stage2-branches)
 
 **无辅助新游戏已到 R103 双头目战。**
 在 `83489db6` 上，两次 Windows CPU 回放均从无记忆卡的新游戏开始，未续关，

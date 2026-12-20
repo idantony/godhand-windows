@@ -2,6 +2,40 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T17:28:41.394294+00:00",
+    "full_verification_source": "7c77719be75258aba82058670e4ec90786220dea",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1336,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 466,
+    "native_modules_prepared": 396,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two assisted CPU branches without presentation. Previous unassisted New Game record remains the R103 twins.",
+    "r204_encounter": {
+      "assisted": true,
+      "catapults_present_on_exit": 2,
+      "ev2c_actor_cleanup": true,
+      "spawned_enemies": 6,
+      "bomb_ignition": true,
+      "stop": "armed enemy movement",
+      "objective_complete": false
+    },
+    "r205_load": {
+      "assisted": true,
+      "skipped": ["R204 objective and intermediate triggers", "R201 machinery and area setup"],
+      "r201_enemies": 5,
+      "r201_placed_objects": 30,
+      "direct_exit_callback": true,
+      "stop": "R205 first enemy placement",
+      "player_control_verified": false
+    }
+  },
+  "milestone_558a6b04": {
+    "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T16:16:33.353844+00:00",
     "full_verification_source": "558a6b04ad2c6e9123bf302a8e324fed4dea314f",
     "native_tests_passed": 446,

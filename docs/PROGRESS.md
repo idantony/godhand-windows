@@ -5,6 +5,45 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage2-branches"></a>
+## Stage 2 bomb encounter and room exits / 第二关炸弹战和房间切换
+
+Source `7c77719b` passed 446 native tests and all 20 opt-in checks.
+The Windows program and ten diagnostic targets built from the same source.
+Separate Windows CPU runs used private development assists and no graphics
+presentation. They cover two branches of Stage 2.
+
+* **R204 encounter.** With both R200 catapults present, the room unloaded
+  and the next room started. The EV2C introduction played through actor
+  cleanup. The encounter spawned six enemies and ignited the bombs. The run
+  stopped during the first armed enemy's movement before the fight was over.
+* **R204 → R201 → R205.** Skipping the bomb objective and intermediate
+  triggers, a test supplied a key and positioned the player at the gate.
+  The game consumed the key and entered R201 with five enemies and 30 room
+  objects. With R201 machinery and area setup bypassed, a direct call to
+  the original exit handler unloaded R201 and reached the first enemy
+  placement in R205. The route still needs the machinery, objective and
+  ordinary player-driven transitions.
+
+The unaided New Game record remains [the R103 twins](#stage2-gates).
+Test-only warps, inventory edits, damage limits and encounter skips stay
+outside the public executable.
+
+源码 `7c77719b` 通过 446 项原生测试和全部 20 项附加检查，同一份源码构建了
+Windows 主程序和 10 个诊断目标。两条路线分别在 Windows 上用 CPU 测试，
+使用了开发辅助，未验证画面。
+
+* **R204 炸弹战**　R200 的两台投石器都在场时已能完成卸载。R204 开场事件
+  EV2C 播放完毕并清理了演员，随后生成 6 名敌人并点燃炸弹。测试停在第一名
+  持武器敌人的动作中，战斗尚未结束。
+* **R204 → R201 → R205**　跳过炸弹任务和中间触发区、给钥匙并传送到门口后，
+  游戏扣除钥匙并进入 R201，加载了 5 名敌人和 30 个场景物件。测试跳过 R201
+  机械装置和区域触发设置，直接调用原版出口逻辑，完成卸载并开始加载 R205
+  的首名敌人。仍需补齐装置、任务和正常操作下的切换。
+
+无辅助新游戏仍以 R103 双头目战为已验证进度。传送、修改道具、限制伤害和
+跳过战斗均只用于私有测试。
+
 <a id="stage2-gates"></a>
 ## Stage 1 results and the Stage 2 gates / 第一关结算和第二关的两道门
 
