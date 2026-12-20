@@ -3658,6 +3658,61 @@ static int md2_front_recoil_sample(const gh_actor_motion *m,const uint8_t *p)
         arena_motion_sample_flags(m,p,0x9d8,2,mirror,0,0);
 }
 
+/* The same ordinary MD2 C1 remains active across 20A818's two cues.
+ * Validate the last sampled +41C, allowing ADC's next +430 to wrap. */
+static int r103_md2_ordinary_pressure_motion(const gh_enemy_entry *e,const gh_actor_motion *m)
+{
+ const gh_actor_model *model=&e->initialize.model.model;
+ const uint8_t *p=e->object.view.bytes;
+ if(!e->b.work||e->b.work->room!=0x103||e->request.object_kind!=0x204||
+    e->request.dependency_kind!=0x20a||e->initialize.model.occurrence!=2||
+    (e->request.entry_number!=4&&e->request.entry_number!=5)||
+    !gh_enemy_entry_model_has_registered_resource(model)||m!=model->motion_owner||
+    !registered_reaction_invocation(e,m,2u)||e->object.view.size<0x17d0||
+    word(p+0x564)!=0x20a||half(p+0x640)!=e->request.entry_number||
+    word(p+0x16c4)!=2||word(p+0x16d4)!=0x08000000u||half(p+0x3ac)||
+    p[0x17b9]||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
+    !isfinite(number(p+0x17cc))||!isfinite(number(p+0x173c))||
+    !isfinite(number(p+0x1734))||number(p+0x1734)>0||
+    !isfinite(number(p+0x1740))||number(p+0x1740)>0||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ const uint32_t action=word(p+0x2f4),behavior=word(p+0x16d0);
+ if(action==0x10101u&&behavior==0x04200002u&&number(p+0x17cc)<=0)
+  return md2_front_recoil_sample(m,p);
+ if((action==0x16900u||action==0x1016900u)&&behavior==0x04202402u&&number(p+0x17cc)<=0)
+  return arena_motion_sample(m,p,0xb74,3,0,0);
+ return action==0x10f01u&&behavior==0x04200082u&&number(p+0x17cc)>0&&
+  arena_motion_sample(m,p,0xadc,3,0,0);
+}
+
+static int r103_md2_ordinary_pressure_sample(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ if(!registered_r103_md2_take_owner(enemy,body,player)||
+    half(body->bytes+0x46)!=0x12||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=12||
+    !r103_md2_ordinary_pressure_motion(&enemy->entry,&enemy->motion.motion)||
+    !isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
+    !isfinite(number(p+0x104))||!isfinite(number(player->bytes+0x104))||
+    !enemy->entry.object.view.alias_f0||!player->alias_f0)return 0;
+ float from[3],to[3];memcpy(from,enemy->entry.object.view.alias_f0,sizeof(from));
+ memcpy(to,player->alias_f0,sizeof(to));
+ for(unsigned i=0;i<3;i++)if(!isfinite(from[i])||!isfinite(to[i]))return 0;
+ return 1;
+}
+
+/* Only fresh direct F7/14 PCM needs this producer state. Once accepted,
+ * queued PCM retains its resource birth witness independently of new AI. */
+int gh_enemy_r103_md2_pressure_voice(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_registered(model)||!model->motion_owner)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const uint8_t *p=model->root.bytes;
+ if(!r103_md2_ordinary_pressure_motion(e,model->motion_owner)||
+    (int32_t)word(p+0x16e8)<=200||word(p+0x54c)!=0x40400000u||
+    word(p+0x424)||word(p+0x17b4)!=12||!word(p+0x17ac)||word(p+0x17ac)>half(p+0x548))return 0;
+ return half(p+0x54a)==(word(p+0x17ac)>12?word(p+0x17ac)-12u:0u);
+}
+
 static int em00_heat_swing_sample(const gh_actor_motion *m,const uint8_t *p)
 {
  const unsigned flags=half(p+0x3ac);
@@ -4017,6 +4072,14 @@ static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
  if(word(p+0x16d4)!=(after_timers?0x08000000u:0x08000400u)||
     !registered_r103_md2_take_owner(enemy,body,player))return 0;
  const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c),cue=half(body->bytes+0x44);
+ if(effect==0x12&&power==12&&cue==10&&m->blend_frames==3){
+    /* 231BB0 ->232090 issues 8FC with C1/blend3. Its original
+     * critical interval spans 13..18, adding outgoing Give1 at 18. */
+    const unsigned flags=half(p+0x3ac);
+    return m->motion.frames==61&&m->sequence_window==1&&m->step_dt==1&&
+        (flags==0x900||flags==0x901)&&
+        arena_motion_sample(m,p,0x8fc,3,4,flags);
+ }
  const size_t row=effect==0x12&&power==12&&cue==10?0xc5c:effect==7&&power==3&&cue==100?0x930:0;
  return arena_motion_sample(m,p,row,10,4,0x900);
 }
@@ -4281,6 +4344,8 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
         word(p+0x16d4)==(after_timers?0x08000000u:0x08000400u)&&
         gate_md2_critical_sample(enemy,body,player,1);
     return (sequence==0x900||(effect==7&&sequence==0x901)||
+        (effect==0x12&&sequence==0x901&&enemy->entry.request.object_kind==0x204&&
+         enemy->motion.motion.blend_frames==3)||
         (effect==0x12&&sequence==0x100&&r105_md2_long_kick(enemy,p))||
         (sequence==0x4900&&gate_md2_critical_sample(enemy,body,player,1)))&&word(p+0x17b4)==power*2&&
         (word(p+0x17ac)==half(p+0x54a)+power*2||reverse_clamped)&&
@@ -10175,7 +10240,20 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_entry_model_is_r101_md2_carrier(&enemy->entry.initialize.model.model)&&
         registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
         md2_front_recoil_sample(&enemy->motion.motion,p);
-    const int md2_pressure=carrier_pressure||(rank==3&&triangle&&effect==0x12&&word(p+0x2f4)==0x14500u&&
+    const int ordinary_md2_pressure_site=rank>=3&&effect==0x12&&r103_arena_em0a(enemy,p)&&
+        (half(p+0x2f4)==0x0101||half(p+0x2f4)==0x6900||half(p+0x2f4)==0x0f01);
+    const int ordinary_md2_pressure=ordinary_md2_pressure_site&&rank==3&&
+        (!call->phase||call->effect==0x12)&&r103_md2_ordinary_pressure_sample(enemy,body,player)&&
+        (call->phase<3?(half(p+0x54a)>0&&half(p+0x54a)<=half(p+0x548)):
+          (word(p+0x17ac)&&word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
+           half(p+0x54a)==(word(p+0x17ac)>12?word(p+0x17ac)-12u:0u)));
+    /* Reject an unsupported crossing before Heat, Take debit or MT. Lower
+     * ranks keep 20A7C8's original no-pressure route. Pending cues use the
+     * committed ledger above and the existing 40/41 request validation. */
+    const uint32_t ordinary_md2_next=word(p+0x16e8)+((int32_t)word(p+0x16ec)<1?20u:0u);
+    if(ordinary_md2_pressure_site&&call->phase<3&&(int32_t)ordinary_md2_next>200&&
+       !ordinary_md2_pressure)return stop(frontier,0x20a178);
+    const int md2_pressure=carrier_pressure||ordinary_md2_pressure||(rank==3&&triangle&&effect==0x12&&word(p+0x2f4)==0x14500u&&
         word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
         half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
         registered_r103_md2_take_owner(enemy,body,player)&&
@@ -10482,16 +10560,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
                 __LINE__,call,&enemy->entry,body,source,player,rank);
     }
+    const int arena_reverse_amplified=effect==0x12&&half(p+0x2f4)==0x4400;
     const int arena_md2_amplified=r103_arena_em0a(enemy,p)&&(md2_sequence&0x100u)&&
         (call->phase||!half(p+0x17ca))&&
-        ((effect==0x12&&half(p+0x2f4)==0x4b00)||(effect==7&&half(p+0x2f4)==0x1500));
+        ((effect==0x12&&(half(p+0x2f4)==0x4b00||arena_reverse_amplified))||
+         (effect==7&&half(p+0x2f4)==0x1500));
     if(arena_md2_amplified){
         const int committed=call->phase==3||call->phase==4;
         const unsigned power=word(body->bytes+0x4c)*2u;
-        if((rank!=1&&rank!=2&&!(rank==3&&effect==0x12))||p[0x2f6]!=1||p[0x2f7]||
+        if((rank!=1&&rank!=2&&!(rank==3&&effect==0x12))||(arena_reverse_amplified&&rank!=3)||
+           p[0x2f6]!=1||p[0x2f7]||
            (call->phase&&call->effect!=(effect==0x12?0x12:0))||
            !registered_r103_md2_amplified_take(enemy,body,player,0)||
-           word(p+0x16d0)!=(effect==0x12&&!committed?0x04a00002u:0x04200002u)||
+           word(p+0x16d0)!=(effect==0x12&&!arena_reverse_amplified&&!committed?0x04a00002u:0x04200002u)||
            !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
            (committed?(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||
                        word(p+0x17b4)!=power):half(p+0x54a)<=power))
@@ -10690,7 +10771,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
               word(p+0x17ac)<=half(p+0x548))&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+card_loss))||
            ((md2_ground_pressure||side_wide_pressure)&&(word(p+0x17ac)>half(p+0x548)||
              half(p+0x54a)!=(word(p+0x17ac)>12?word(p+0x17ac)-12u:0u)))||
-           ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&!twin_front_finish&&(!half(p+0x54a)||
+           ((md2_pressure||twin_pressure||amplified_pressure)&&!ordinary_md2_pressure&&!landed_finish&&!twin_front_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
             return stop(frontier,0x26ecd0);

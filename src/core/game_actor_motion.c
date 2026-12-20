@@ -1364,7 +1364,7 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
 {
  const gh_actor_model *model=b->model;
  const uint8_t *p=model->root.bytes;
- if(flags!=2||start||p[0x17c3]!=1)return 0;
+ if(!p||model->root.size<=0x17c3||flags!=2||start||p[0x17c3]!=1)return 0;
  if(rd(p+0x2f4)==2&&blend==5&&gh_actor_motion_arena_md2_standing_death(b)){
   const gh_actor_motion *owner=model->motion_owner;
   return owner&&owner->b.model==model&&owner->b.resource==b->resource&&owner->b.work==b->work&&
@@ -1375,9 +1375,17 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
  if(!half(p+0x54a)||half(p+0x54a)>=0x8000u||rd(p+0x6e4)||rd(p+0x6e8)||
     rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738))return 0;
  const unsigned state=half(p+0x2f4),variant=p[0x2f7];
- if(state!=0x0901&&(blend!=10||p[0x2f6]))return 0;
+ if(state!=0x0901&&state!=0x0101&&(blend!=10||p[0x2f6]))return 0;
  size_t row;
  switch(state){
+ case 0x0101:
+  /* 24DC00 takes the side from 276468. 24DD3C selects 9D0 or
+   * 9D8 and 24E028 passes the same mirror, start zero and blend two. */
+  if(variant||p[0x2f6]||blend!=2||b->resource_bytes<0x9e0||
+     rd(p+0x16d0)!=0x04200002u||rd(p+0x16d4)!=0x08000000u||
+     rd(p+0x17b4)!=12||rd(p+0x17ac)!=half(p+0x54a)+12u||rd(p+0x17ac)>half(p+0x548))return 0;
+  row=motion==rd(b->resource+0x9d0)?0x9d0:0x9d8;
+  break;
  case 0x0901:
   if(variant||rd(p+0x6f0)||rd(p+0x700)||rd(p+0x704))return 0;
   if(!p[0x2f6]&&blend==3)row=0xa84;
@@ -1663,6 +1671,22 @@ int gh_actor_motion_arena_critical(const gh_actor_motion *m)
         !p[0x17c3]&&!m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&
         !memcmp(p+0x41c,&m->sequence_time,4)&&rd(p+0x17b4)==24&&before&&
         before<=half(p+0x548)&&half(p+0x54a)==(before>24?before-24:0);
+ }
+ /* The reverse kick keeps its own blend3 C1 through both direct
+  * critical cues, before 253DE8 replaces it with ABC. Unlike C0 charge,
+  * 8FC releases the preceding sequence and has no loop counter. */
+ if(grab&&m->blend_frames==3&&registered_arena_md2_resource(&m->b,0x904)&&
+    gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)&&
+    bound_resource_rows(m,0x8fc,0x8fc)){
+    const unsigned flags=half(p+0x3ac);
+    return !p[0x17c3]&&!p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+        rd(p+0x16d0)==0x04200002u&&rd(p+0x16d4)==0x08000400u&&
+        m->motion.frames==61&&m->sequence_time>=13&&m->sequence_time<=18&&
+        flags==(m->sequence_time==18?0x901u:0x900u)&&
+        !m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&
+        m->sequence_window==m->step_dt&&m->step_dt==1&&
+        !memcmp(p+0x41c,&m->sequence_time,4)&&rd(p+0x17b4)==24&&half(p+0x54a)&&
+        rd(p+0x17ac)==half(p+0x54a)+24u&&rd(p+0x17ac)<=half(p+0x548);
  }
  if(!bound_zero_start_call(m,10)||!registered_arena_md2_resource(&m->b,0xc64))return 0;
  const size_t row=grab?0xc5c:0x930;

@@ -1404,11 +1404,11 @@ int main(int argc,char **argv)
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_square_counter(owner,init,elf,elf_size,stamp));
     for(unsigned stamp=4;stamp<=5;++stamp)for(size_t row=0x8cc;row<=0x8e4;row+=0x18)
-        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row,&deflect_effects));
+        CHECK(!check_arena_front_counter(owner,init,disc,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=4;stamp<=5;++stamp)for(size_t row=0x9b0;row<=0x9c0;row+=8)
-        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row,&deflect_effects));
+        CHECK(!check_arena_front_counter(owner,init,disc,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=0;stamp<2;++stamp)for(size_t row=0x1238;row<=0x1240;row+=8)
-        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row,&deflect_effects));
+        CHECK(!check_arena_front_counter(owner,init,disc,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=0;stamp<2;++stamp){
         if(!stamp)CHECK(!registered_boss_bound_take(owner,init,stamp,0x10c0,0));
         const size_t interrupted[]={0x1b4c,0x19c,0x150};
@@ -1522,6 +1522,7 @@ int main(int argc,char **argv)
         if(i==4)CHECK(!check_r103_md2_amplified(owner,init,i,disc,elf,elf_size,3));
     }
     CHECK(!check_r103_md2_charge_critical(owner,init,disc,elf,elf_size));
+    CHECK(!check_r103_md2_reverse_critical(owner,init,disc,elf,elf_size,effect_core,effect_bytes,&room_bundle));
     CHECK(!check_r103_md2_recoil_effect(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,4));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,5));

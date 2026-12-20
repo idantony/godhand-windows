@@ -1,3 +1,5 @@
+#include "game_actor_motion_arena_md2.h"
+
 /* CORE 01 is a separate 271D5C request after the reaction has changed.
  * Verify the queued AFD row even when the actor starts another motion. */
 static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *elf,size_t elf_size)
@@ -15,9 +17,13 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     const int charge=word(p+0x564)==0x20a&&model->work->room==0x103&&
         enemy->entry.request.object_kind==0x204&&charge_motion&&charge_motion->original_call.complete&&
         !charge_motion->original_call.release_previous&&charge_motion->motion.offset==word(enemy->entry.resource.bytes+0x95c);
+    const int reverse=word(p+0x564)==0x20a&&model->work->room==0x103&&
+        enemy->entry.request.object_kind==0x204&&charge_motion&&charge_motion->original_call.complete&&
+        charge_motion->original_call.release_previous&&charge_motion->blend_frames==3&&
+        charge_motion->motion.offset==word(enemy->entry.resource.bytes+0x8fc);
     gh_actor_motion saved_charge={0};gh_actor_model saved_charge_model={0};
     uint8_t *charge_actor=NULL,*charge_parts=NULL;
-    if(charge){
+    if(charge||reverse){
         saved_charge=*charge_motion;saved_charge_model=*model;
         charge_actor=malloc(model->root.size);charge_parts=malloc(model->part_count*0x220u);
         CHECK(charge_actor&&charge_parts);memcpy(charge_actor,p,model->root.size);
@@ -86,25 +92,25 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
             CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
         }
     }
-    if(charge){
+    if(charge||reverse){
         for(unsigned bad=0;bad<14;bad++){
-            if(!bad)charge_motion->original_call.release_previous=1;
+            if(!bad)charge_motion->original_call.release_previous=reverse?0:1;
             if(bad==1)charge_motion->original_call.candidate_offset+=4;
             if(bad==2)charge_motion->b.borrowed_resource_handle=1;
             if(bad==3)charge_motion->original_call.blend_frames=charge_motion->blend_frames=10;
             if(bad==4)charge_motion->original_call.start_frame_bits=charge_motion->start_frame_bits=1;
             if(bad==5)charge_motion->sequence_time++;
-            if(bad==6)charge_motion->sequence_window=1;
-            if(bad==7)charge_motion->step_dt=1;
+            if(bad==6)charge_motion->sequence_window=reverse?2:1;
+            if(bad==7)charge_motion->step_dt=reverse?2:1;
             if(bad==8)charge_motion->sequence_pending=1;
             if(bad==9)p[0x16d1]^=0x10;
             if(bad==10)charge_motion->original_call.work=NULL;
-            if(bad==11)charge_motion->sequence_offset=charge_motion->original_call.candidate_offset=word(enemy->entry.resource.bytes+0x960);
-            if(bad==12){charge_motion->sequence_time=16;memcpy(p+0x41c,&charge_motion->sequence_time,4);}
+            if(bad==11)charge_motion->sequence_offset=charge_motion->original_call.candidate_offset=word(enemy->entry.resource.bytes+(reverse?0x8f4:0x960));
+            if(bad==12){charge_motion->sequence_time=reverse?19:16;memcpy(p+0x41c,&charge_motion->sequence_time,4);}
             if(bad==13)p[0x17bc]=1;
-            /* CORE121 also serves other impacts. Check the common charge
-             * predicate directly and the charge-specific CORE01 request. */
-            CHECK(!gh_enemy_md2_charge_critical_post(model));
+            /* CORE121 also serves other impacts. Check the shared birth
+             * predicate directly and the domain-specific CORE01 request. */
+            CHECK(reverse?!gh_actor_motion_arena_critical(charge_motion):!gh_enemy_md2_charge_critical_post(model));
             gh_voice_status refused=gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,1,0,0,
                 linked_voice_probe,&env,linked_voice_draw,&random,&handle);
             if(!refused||handle||random.calls)fprintf(stderr,"charge voice mutation %u status %u handle %u calls %u\n",bad,refused,handle,random.calls);
@@ -139,15 +145,15 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         }
     }
     uint32_t follow=0;
-    if(!md1&&(charge||gh_enemy_md2_heat_critical_post(model)||lethal_fall||saved_hp==(word(p+0x548)>>16)+36u||(power==5&&word(p+0x564)==0x227))){
+    if(!md1&&(charge||reverse||gh_enemy_md2_heat_critical_post(model)||lethal_fall||saved_hp==(word(p+0x548)>>16)+36u||(power==5&&word(p+0x564)==0x227))){
         /* The separate 271DF4 request uses the existing finite CORE transport. */
         CHECK(!gh_se_voice_request_attached(voices,enemy,&follow,model,-1,0,0x121,0,0,
             linked_voice_probe,&env,linked_voice_draw,&random,&follow)&&follow&&
             !gh_se_voice_query(voices,follow,&info)&&info.pending&&info.sample_slot==147&&info.rate==20000);
     }
-    if(charge){
+    if(charge||reverse){
         /* Run the real no-mirror 253DE8 C1, including original effect
-         * release. Both queued CORE voices retain the C0 birth resource. */
+         * release. Both queued CORE voices retain their C0/C1 birth resource. */
         gh_actor_motion_call fall={0};const gh_object_view *r=&enemy->entry.resource;
         CHECK(!gh_actor_motion_call_open_parameters_002a8578(&fall,charge_motion,&charge_motion->b,
             word(r->bytes+0xabc),word(r->bytes+0xac0),0,5,0,1)&&
@@ -157,7 +163,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     }
     p[0x2f6]=1;p[0x3ad]=8;enemy->entry.resource.source.generation++;
     CHECK(gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice);
-    if(charge)CHECK(!gh_se_voice_query(voices,follow,&info)&&info.pending&&!info.native_voice);
+    if(charge||reverse)CHECK(!gh_se_voice_query(voices,follow,&info)&&info.pending&&!info.native_voice);
     enemy->entry.resource.source.generation--;
     CHECK(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice);
     CHECK(!gh_se_voice_update(voices)&&!random.calls);
@@ -165,11 +171,12 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
     p[0x2f6]=0;p[0x3ad]=flags_hi;
     gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
-    if(charge){
+    if(charge||reverse){
         memcpy(p,charge_actor,saved_charge_model.root.size);*model=saved_charge_model;*charge_motion=saved_charge;
         for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,charge_parts+i*0x220u,0x220);
         free(charge_parts);free(charge_actor);
-        puts("PASS registered R103 MD2 C0 charge CORE01/121 muted voices,14 invalid charge samples,real ABC/C1 replacement and resource-generation retry");
+        puts(reverse?"PASS registered R103 MD2 reverse C1 CORE01/121 muted voices,14 invalid reverse samples,real ABC/C1 replacement and resource-generation retry":
+            "PASS registered R103 MD2 C0 charge CORE01/121 muted voices,14 invalid charge samples,real ABC/C1 replacement and resource-generation retry");
     }
     printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, %u guards and resource retry\n",word(p+0x564),swing?16:md1?12:lethal_fall?(enemy->entry.request.appearance==5?20:14):6);
     return 0;

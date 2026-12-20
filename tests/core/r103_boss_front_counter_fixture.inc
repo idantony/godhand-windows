@@ -80,11 +80,235 @@ static int check_md2_pressure(gh_enemy_actor *enemy,gh_title_player_view *player
  return 0;
 }
 
+/* Exercise 26ECD0 on the registered MD2 actor with real EMS and player state. */
+typedef struct {
+ gh_enemy_entry *entry;unsigned core,local,guard;int pressure,is_guard;
+} md2_ordinary_pressure_probe;
+static gh_actor_motion_status md2_ordinary_pressure_sound(void *context,
+ const gh_motion_sound_request *cue,uint32_t *handle,uint32_t *pc)
+{
+ md2_ordinary_pressure_probe *q=context;
+ CHECK(cue->model==&q->entry->initialize.model.model);
+ if(cue->sequence_owner){
+  CHECK(cue->actor==&cue->model->root&&cue->sequence_owner==cue->model->motion_owner);
+  *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+ }
+ CHECK(cue->actor==&q->entry->object.view);
+ unsigned *count;
+ if(!cue->bank&&cue->program==0xf7){CHECK(q->pressure&&!q->local&&!q->guard);count=&q->core;}
+ else if(cue->bank==1&&(uint16_t)cue->program==(uint16_t)(word(cue->actor->bytes+0x424)+0x14u)){
+  CHECK(q->pressure&&q->core==2&&!q->guard);count=&q->local;
+ }else{CHECK(q->is_guard&&!cue->bank&&cue->program==0x7c&&(!q->pressure||q->local==2));count=&q->guard;}
+ ++*count;CHECK(*count<=2);
+ if(*count==1){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+static int check_md2_ordinary_pressure(gh_enemy_actor *enemy,gh_title_player_view *player,gh_disc *disc)
+{
+ gh_enemy_entry *e=&enemy->entry;gh_game_init_state *init=e->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;gh_actor_model *model=m->b.model;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];uint8_t *p=e->object.view.bytes;
+ const size_t size=e->object.view.size,part_bytes=0x220u*model->part_count;
+ uint8_t *saved=malloc(size),*snapshot=malloc(size),*immutable=malloc(size),*parts=malloc(part_bytes),*old_player=malloc(player->size);
+ CHECK(saved&&snapshot&&immutable&&parts&&old_player);
+ memcpy(saved,p,size);memcpy(old_player,player->bytes,player->size);
+ for(unsigned i=0;i<model->part_count;i++)memcpy(parts+i*0x220u,model->parts[i].bytes,0x220);
+ const gh_actor_motion motion=*m;const gh_object_view resource=e->resource;
+ const gh_game_mt random=init->random;uint8_t heat[sizeof(init->heat)],packet[0x70];
+ CHECK(body->size<=sizeof(packet));memcpy(packet,body->bytes,body->size);memcpy(heat,init->heat,sizeof(heat));
+ gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*old_source=*source;
+ const uint32_t score=word(e->b.save.bytes+0x1c);
+ CHECK(disc);
+ r103_md2_voice_rig rig={0};CHECK(!r103_md2_voice_open(&rig,disc,model));
+ gh_enemy_se_banks *saved_banks=e->b.banks;e->b.banks=rig.banks;
+ static const unsigned starts[]={180,181,200,185};
+ /* Check both mirrors of 9D0/9D8, both B74 variants and the ADC wrap. */
+ for(unsigned pose=0;pose<11;pose++)for(unsigned threshold=0;threshold<4;threshold++){
+  memcpy(p,saved,size);*m=motion;e->resource=resource;memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  memcpy(body->bytes,packet,body->size);*source=player;
+  memcpy(e->b.save.bytes+0x1c,&(uint32_t){2000},4);
+  memcpy(player->bytes+0x2f4,&(uint32_t){0x10b00},4);memcpy(player->bytes+0x5e8,&(uint32_t){13},4);
+  memset(player->bytes+0x5fc,0,4);memset(player->bytes+0x104,0,4);
+  memcpy(player->alias_f0,(float[]){0,0,2},12);memset(e->object.view.alias_f0,0,12);memset(p+0x104,0,4);
+  const unsigned counter_front=pose==7,front=pose<4||counter_front||pose==8,guard=pose==4||pose==5;
+  const unsigned adc=!front&&!guard,lethal=pose==10,hp=pose==8?23:lethal?11:40,after=hp>12?hp-12:0;
+  const unsigned sample=pose==6?110:adc?33:2;
+  const unsigned refunded=guard||counter_front,mirror=counter_front?0:front?(pose&1):0;
+  const size_t row=front?(pose<2||counter_front||pose==8?0x9d0:0x9d8):guard?0xb74:0xadc;
+  const unsigned blend=front?2:3;
+  const unsigned crosses=threshold==1||threshold==2,timer=threshold==3;
+  md2_ordinary_pressure_probe cue={.entry=e,.pressure=crosses,.is_guard=refunded};
+  m->b.sound=md2_ordinary_pressure_sound;m->b.sound_context=&cue;
+  p[0x17c3]=(uint8_t)mirror;memcpy(p+0x2f4,&(uint32_t){front?0x10101u:guard?(pose==4?0x16900u:0x1016900u):0x10f01u},4);
+  memcpy(p+0x16d0,&(uint32_t){front?0x04200002u:guard?0x04202402u:0x04200082u},4);
+  memcpy(p+0x16d4,&(uint32_t){0x08000000},4);memcpy(p+0x17cc,&(float){adc?25.0f:0.0f},4);
+  gh_actor_motion_call bind={0};uint32_t pc=0;int ended=0;
+  m->b.effect=r103_md2_release;m->b.context=e->b.effects;
+  p[0x2f6]=0;
+  if(front){
+   memcpy(p+0x54a,&(uint16_t){(uint16_t)hp},2);
+   memcpy(p+0x17ac,&(uint32_t){hp+12},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+   if(mirror){
+    CHECK(!gh_actor_motion_parameters_supported(&m->b,word(resource.bytes+row),word(resource.bytes+row+4),0,3,2));
+    CHECK(!gh_actor_motion_parameters_supported(&m->b,word(resource.bytes+row),word(resource.bytes+(row==0x9d0?0x9dc:0x9d4)),0,2,2));
+   }
+  }
+  const gh_actor_motion_status opened=gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,
+    word(resource.bytes+row),word(resource.bytes+row+4),0,blend,2u*mirror,1);
+  if(opened)fprintf(stderr,"MD2 open pose%u row%zx mirror%u status%u pc%x state%x flags%08x power%u\n",
+     pose,row,mirror,opened,bind.frontier,word(p+0x2f4),word(p+0x16d0),word(p+0x17b4));
+  CHECK(!opened);
+  const gh_actor_motion_status bound=gh_actor_motion_call_step_002a8578(&bind);
+  if(bound)fprintf(stderr,"MD2 bind pose%u row%zx status%u pc%x stage%u\n",pose,row,bound,bind.frontier,bind.stage);
+  CHECK(!bound&&bind.complete);p[0x2f6]=1;
+  for(unsigned frame=0;frame<=sample;frame++)
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));
+  CHECK(!word(p+0x3ac)&&m->sequence_time==(float)sample&&
+    m->original_call.complete&&m->original_call.release_previous);
+  if(pose==6)CHECK(word(p+0x430)==0x3f800000u&&p[0x436]==1);
+  memcpy(p+0x16d0,&(uint32_t){front?0x04200002u:guard?0x04202402u:0x04200082u},4);
+  memcpy(p+0x16d4,&(uint32_t){0x08000000},4);memcpy(p+0x16c4,&(uint32_t){2},4);
+  memcpy(p+0x54a,&(uint16_t){(uint16_t)hp},2);memset(p+0x54c,0,4);memset(p+0x770,0,4);
+  memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x17ca,0,2);
+  memcpy(p+0x17cc,&(float){adc?25.0f:0.0f},4);
+  memcpy(p+0x173c,&(float){guard?18.5f:-.5f},4);memset(p+0x760,0,4);memcpy(p+0x5a8,&(float){1},4);
+  p[0x17bb]=p[0x17bd]=1;p[0x17b9]=p[0x17ba]=p[0x17bc]=0;p[0x17bf]=counter_front?3:0;
+  memcpy(body->bytes+0x44,&(uint32_t){0x12000a},4);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
+  memcpy(p+0x16e8,&starts[threshold],4);memcpy(p+0x16ec,&timer,4);
+  gh_game_mt expected;uint32_t draw,seed=7;
+  if(counter_front)for(seed=1;seed<1024;seed++){
+   uint32_t first,second;gh_game_mt_seed_0030f2b0(&expected,seed);
+   CHECK(!gh_game_mt_next_0030f348(&expected,&first)&&!gh_game_mt_next_0030f348(&expected,&second));
+   if(!(first&3u)&&!(second&3u))break;
+  }
+  CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+  gh_enemy202_hit_call hit={0};
+  if(pose==0&&threshold==1){
+   memcpy(p+0x54c,&(float){1},4);memcpy(snapshot,p,size);gh_enemy202_hit_call ignored={0};
+   CHECK(!gh_enemy202_hit_0020a178(&ignored,enemy,player,3,&pc)&&!ignored.phase&&
+     !memcmp(snapshot,p,size)&&!memcmp(&expected,&init->random,sizeof(expected))&&!cue.core&&!cue.local);
+   memset(p+0x54c,0,4);
+   const gh_actor_motion active=*m;uint8_t take[0x70],prior_heat[sizeof(init->heat)];
+   memcpy(snapshot,p,size);memcpy(take,body->bytes,body->size);memcpy(prior_heat,init->heat,sizeof(prior_heat));
+   gh_title_player_view fake=*player;
+   for(unsigned bad=0;bad<10;bad++){
+    if(!bad)e->resource.source.generation++;
+    if(bad==1)m->original_call.release_previous=0;
+    if(bad==2)m->original_call.candidate_offset++;
+    if(bad==3)*source=&fake;
+    if(bad==4)body->bytes[0x4c]=11;
+    if(bad==5)body->bytes[0x44]=11;
+    if(bad==6)p[0x41c]^=1;
+    if(bad==7)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
+    if(bad==8)memcpy(e->object.view.alias_f0,&(uint32_t){0x7fc00000},4);
+    gh_enemy202_hit_call rejected={0};
+    if(bad==9)rejected.phase=2;
+    memcpy(immutable,p,size);
+    CHECK(gh_enemy202_hit_0020a178(&rejected,enemy,player,3,&pc)&&
+      rejected.phase==(bad==9?2:0)&&!memcmp(immutable,p,size)&&
+      !memcmp(prior_heat,init->heat,sizeof(prior_heat))&&!memcmp(&expected,&init->random,sizeof(expected))&&
+      !cue.core&&!cue.local&&!cue.guard);
+    memcpy(p,snapshot,size);memset(e->object.view.alias_f0,0,12);*m=active;e->resource=resource;
+    memcpy(body->bytes,take,body->size);*source=player;
+   }
+  }
+  /* At 181 or 200, suspend each pressure cue before reaction, MT or HP refund. */
+  if(crosses)for(unsigned pass=0;pass<2;pass++){
+   CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc)==GH_ACTOR_MOTION_CALLEE&&pc==0x2cba48&&
+     hit.phase==40+pass&&word(p+0x16e8)==starts[threshold]+20&&!word(p+0x16ec)&&
+     (word(p+0x548)>>16)==after&&word(p+0x17ac)==hp&&word(p+0x17b4)==12&&word(p+0x54c)==0x40400000&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   if(threshold==1){
+    /* Real user-resource CORE F7/local14 descriptors, muted PCM, and the
+     * actual variant callback. Keep this independent of gameplay MT so
+     * the transaction assertions below isolate D140/refund ordering. */
+    linked_voice_environment env={0};linked_voice_random voice_random={.selection=pose&1u};uint32_t voice=0;
+    const gh_motion_sound_request *request=&hit.pressure_sound;gh_se_voice_info info;
+    for(unsigned bad=0;bad<5;bad++){
+     const gh_actor_motion active_voice=*m;const gh_object_view active_resource=e->resource;
+     const uint32_t prior_power=word(p+0x17b4),prior_pressure=word(p+0x16e8);
+     if(bad==0)m->original_call.release_previous=0;
+     if(bad==1)e->resource.source.generation++;
+     if(bad==2)memcpy(p+0x17b4,&(uint32_t){11},4);
+     if(bad==3)memcpy(p+0x16e8,&(uint32_t){200},4);
+     CHECK(gh_se_voice_request_attached(rig.voices,&rig,request,model,-1,
+       pass?(bad==4?7:8):0,pass?0x14:0xf7,0,0,linked_voice_probe,&env,
+       linked_voice_draw,&voice_random,&voice)&&!voice&&!voice_random.calls);
+     CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&rig));
+     *m=active_voice;e->resource=active_resource;
+     memcpy(p+0x17b4,&prior_power,4);memcpy(p+0x16e8,&prior_pressure,4);
+     if(!pass&&bad==3)break; /* Wrong resolved bank is a local-only refusal. */
+    }
+    CHECK(!gh_se_voice_request_attached(rig.voices,&rig,request,model,-1,pass?8:0,
+      pass?0x14:0xf7,0,0,linked_voice_probe,&env,linked_voice_draw,&voice_random,&voice)&&
+      voice&&!gh_se_voice_query(rig.voices,voice,&info)&&info.pending&&
+      info.bank==(pass?8:0)&&info.program>=(pass?0x14:0xf7)&&info.program<=(pass?0x15:0xf7)&&
+      info.frames&&voice_random.calls==(pass?1u:0u));
+    const uint32_t state=word(p+0x2f4),pressure=word(p+0x16e8);
+    memset(p+0x2f4,0,4);memset(p+0x16e8,0,4); /* Accepted PCM outlives producer phase. */
+    e->resource.source.generation++;
+    CHECK(gh_se_voice_update(rig.voices));e->resource=resource;
+    CHECK(!gh_se_voice_update(rig.voices)&&!gh_se_voice_query(rig.voices,voice,&info)&&
+      !info.pending&&info.native_voice&&voice_random.calls==(pass?1u:0u));
+    CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&rig)&&!model->sound_borrowers);
+    memcpy(p+0x2f4,&state,4);memcpy(p+0x16e8,&pressure,4);
+   }
+   const gh_enemy202_hit_call pending=hit;const gh_actor_motion active=*m;
+   memcpy(snapshot,p,size);
+   for(unsigned bad=0;bad<7;bad++){
+    if(!bad)m->original_call.release_previous=0;
+    if(bad==1)e->resource.source.generation++;
+    if(bad==2)hit.pressure_sound.program++;
+    if(bad==3)p[0x17ac]=(uint8_t)(lethal?13:hp+1);
+    if(bad==4)p[0x17b4]++;
+    if(bad==5)hit.effect=0;
+    if(bad==6)m->sequence_offset++;
+    const unsigned calls=cue.core+cue.local+cue.guard;
+    const gh_actor_motion_status refused=gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc);
+    if(!refused||cue.core+cue.local+cue.guard!=calls||memcmp(&expected,&init->random,sizeof(expected)))
+     fprintf(stderr,"MD2 case pose%u threshold%u pass%u mutation%u calls%u status%u pc%x\n",
+       pose,threshold,pass,bad,calls,refused,pc);
+    CHECK(refused&&cue.core+cue.local+cue.guard==calls&&!memcmp(&expected,&init->random,sizeof(expected)));
+    memcpy(p,snapshot,size);*m=active;e->resource=resource;hit=pending;
+   }
+  }
+  /* This deterministic transaction probe does not draw voice MT.
+   * Local voice variation is tested separately above. Front D140 draws
+   * once at count zero. A positive guard timer and reset draw once each.
+   * ADC's positive17CC vetoes counter draws and refund entirely. */
+  if(front||guard)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(counter_front)CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc);
+  if(refunded){
+   CHECK(status==GH_ACTOR_MOTION_CALLEE&&pc==0x2cba48&&hit.phase==(guard?56:42)&&cue.guard==1&&
+     (word(p+0x548)>>16)==hp&&!hit.reacted&&!memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   status=gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc);
+   CHECK(p[0x17bf]==draw%3&&cue.guard==2);
+  }
+  CHECK(!status&&hit.phase==5&&(word(p+0x548)>>16)==(refunded?hp:after)&&
+    word(p+0x17ac)==hp&&word(p+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected))&&
+    (crosses?(cue.core==2&&cue.local==2&&!word(p+0x16e8)&&word(p+0x16ec)==300):
+               (!cue.core&&!cue.local&&word(p+0x16e8)==starts[threshold]+(timer?0:20)&&word(p+0x16ec)==timer)));
+  if(!refunded)CHECK(hit.reacted&&word(p+0x2f4)==(adc?0x701u:0x101u));
+  memcpy(snapshot,p,size);CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc)&&
+    !memcmp(snapshot,p,size)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ CHECK(!r103_md2_voice_close(&rig));e->b.banks=saved_banks;
+ memcpy(p,saved,size);*m=motion;e->resource=resource;memcpy(player->bytes,old_player,player->size);
+ *source=old_source;memcpy(body->bytes,packet,body->size);memcpy(init->heat,heat,sizeof(heat));init->random=random;
+ memcpy(e->b.save.bytes+0x1c,&score,4);
+ for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
+ free(old_player);free(parts);free(immutable);free(snapshot);free(saved);
+ puts("PASS R103 MD2 ordinary pressure front23/guard/ADC33+110/clamped11:180/181/200, two paused cues, retained12, exact MT/refund and retry refusals");return 0;
+}
+
 #include "r103_md2_guard_retake_fixture.inc"
 #include "r103_md2_heat_wave_fixture.inc"
 
 static int check_arena_front_counter_case(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row,const gh_effect_create_bindings *effects,unsigned mirror)
+ gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row,const gh_effect_create_bindings *effects,unsigned mirror)
 {
  const int md2=stamp>=4,attack=row==0x8cc||row==0x8e4;
  const unsigned rank=md2?2:1,hp=attack?91:md2?122:mirror?217:612,guard=md2?0xb74:0x1b80;
@@ -253,6 +477,8 @@ static int check_arena_front_counter_case(gh_enemy_ems *owner,gh_game_init_state
   CHECK(!check_md2_pressure(enemy,&player.view,0));
   *m=active;memcpy(p,bound,actor->view.size);memcpy(init->heat,heat,sizeof(heat));
   CHECK(!check_md2_pressure(enemy,&player.view,1));
+  *m=active;memcpy(p,bound,actor->view.size);memcpy(init->heat,heat,sizeof(heat));
+  CHECK(!check_md2_ordinary_pressure(enemy,&player.view,disc));
  }
  init->active_camera=old_camera;init->camera=identity;
  *source=previous;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
@@ -264,9 +490,9 @@ static int check_arena_front_counter_case(gh_enemy_ems *owner,gh_game_init_state
 }
 
 static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row,const gh_effect_create_bindings *effects)
+ gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row,const gh_effect_create_bindings *effects)
 {
- CHECK(!check_arena_front_counter_case(owner,init,elf,elf_size,stamp,row,effects,0));
- if(stamp<2)CHECK(!check_arena_front_counter_case(owner,init,elf,elf_size,stamp,row,effects,1));
+ CHECK(!check_arena_front_counter_case(owner,init,disc,elf,elf_size,stamp,row,effects,0));
+ if(stamp<2)CHECK(!check_arena_front_counter_case(owner,init,disc,elf,elf_size,stamp,row,effects,1));
  return 0;
 }
