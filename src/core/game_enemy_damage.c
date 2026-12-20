@@ -273,7 +273,7 @@ static int r101_side_arena_punch(const gh_enemy_actor *enemy,const uint8_t *acto
         enemy->entry.request.entry_number==stamp&&enemy->entry.request.dependency_kind==dependency&&
         ((dependency==0x200&&(stamp==0x16||stamp==0x18))||
          (stamp==0x27&&dependency==0x202)||(dependency==0x203&&(stamp==0x20||stamp==0x28))||
-         (dependency==0x20f&&(stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)));
+         (dependency==0x20f&&gh_enemy202_is_r101_em0f_stamp(stamp)));
 }
 
 /* 274238's ordinary timer table is shared by registered default EMS and
@@ -5942,7 +5942,7 @@ static int r101_grenade_contact(const gh_enemy_actor *enemy,const gh_title_playe
     const uint8_t *actor=enemy->entry.object.view.bytes;
     const unsigned stamp=half(actor+0x640);
     return word(actor+0x564)==0x20f&&actor[0x1650]==6&&
-        (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23);
+        gh_enemy202_is_r101_em0f_stamp(stamp);
 }
 
 /* The R100 OM307's authored A-box (1891CC/1891E0) publishes Give53/10.

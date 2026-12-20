@@ -336,7 +336,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
             const unsigned stamp=word(bytes+0x640)&0xffffu;
             const int r101_grenade=dependency==0x20f&&entry.model->work&&
                 entry.model->work->room==0x101&&bytes[0x1650]==6&&
-                (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&
+                gh_enemy202_is_r101_em0f_stamp(stamp)&&
                 !(word(bytes+0x548)>>16)&&word(bytes+0x17b4)==50;
             /* 0200/0202/0203 lie below the switch; 020A/0227 jump to 2022A0.
              * R104's kind0203 also branches directly there at 202094. */

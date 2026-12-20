@@ -146,6 +146,37 @@ int main(int argc,char **argv)
         }
     }
     CHECK(eligible==sizeof(expected_rows)/sizeof(*expected_rows));
+    /* Decode wave three through the actual R101 EMS table, including
+     * the two trailing members of each four-actor group. Keep the
+     * saved page intact for the other deferred request checks below. */
+    unsigned members=0;
+    for(unsigned row=0;row<35;row++){
+        const uint8_t *record=r101_page.active+12+row*24;
+        unsigned stamp=record[0x13];
+        const int md3=record[0x10]==6&&record[0x11]==0xf;
+        CHECK(!!gh_enemy202_is_r101_em0f_stamp(stamp)==md3);
+        if(!md3)continue;
+        CHECK(stamp>=26&&stamp<38&&!(members&(1u<<(stamp-26))));
+        members|=1u<<(stamp-26);
+        const uint32_t saved_flags=word(record+8);
+        CHECK(saved_flags==0x80000000u&&!gh_enemy_set_data_flags_00295498(&r101_page,stamp,0));
+        gh_enemy_request request={0};
+        CHECK(!gh_enemy_request_from_room_00294ca0(&r101_page,row,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+            &request,&r101_spawn,&r101_hp,&r101_frontier)&&r101_spawn);
+        CHECK(request.entry_number==stamp&&request.appearance==6&&request.dependency_kind==0x20f&&
+              gh_enemy202_is_room_supported_profile(&request,0x101)&&
+              !gh_enemy202_is_room_supported_profile(&request,0x102));
+        unsigned occurrence=0;
+        CHECK(!gh_enemy_model_occurrence_002ddea0(request.object_kind,request.dependency_kind,&occurrence)&&occurrence==3);
+        request.dependency_flags=1;
+        CHECK(!gh_enemy202_is_room_supported_profile(&request,0x101));
+        request.dependency_flags=0;request.entry_number=33;
+        CHECK(!gh_enemy202_is_room_supported_profile(&request,0x101));
+        CHECK(!gh_enemy_set_data_flags_00295498(&r101_page,stamp,saved_flags)&&word(record+8)==saved_flags);
+    }
+    CHECK(members==0xf0fu&&!gh_enemy202_is_r101_em0f_stamp(UINT32_MAX));
+    for(unsigned i=0;i<256;i++)
+        CHECK(!!gh_enemy202_is_r101_em0f_stamp(i)==((i>=26&&i<=29)||(i>=34&&i<=37)));
     /* Decode all four actual deferred requests via the original RoomSave
      * setter/quantizer. No R100 same-stamp request is substituted. */
     gh_enemy_request deferred_requests[4];

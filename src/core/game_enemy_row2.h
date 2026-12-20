@@ -14,6 +14,8 @@ int gh_enemy202_is_row2_profile(const gh_enemy_request *);
 int gh_enemy202_is_r100_appearance2_profile(const gh_enemy_request *);
 int gh_enemy202_is_r100_supported_profile(const gh_enemy_request *);
 int gh_enemy202_is_room_supported_profile(const gh_enemy_request *,uint16_t room);
+/* Stamp membership only. Callers retain all actor, state and owner checks. */
+int gh_enemy202_is_r101_em0f_stamp(unsigned stamp);
 int gh_enemy201_is_r200_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy203_is_r104_entry(const gh_enemy_request *,uint16_t room);
 /* Live entries from the original R103 EMS. */

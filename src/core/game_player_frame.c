@@ -1819,7 +1819,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&override_bank==UINT32_MAX&&!cue&&
      s->pending_damage_kind==0x37&&s->pending_damage==20&&w(take+0x4c)==20&&!residual;
    const int r101_em0f_short=b->work->room==0x101&&source->size>=0x187c&&dependency==0x20f&&
-     (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&source->bytes[0x1650]==6&&
+     gh_enemy202_is_r101_em0f_stamp(stamp)&&source->bytes[0x1650]==6&&
      half(source->bytes+0x2f4)==0x1500&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&
      w(source->bytes+0x1870)==2&&w(source->bytes+0x1874)==2&&w(source->bytes+0x1878)==0x37&&
      s->pending_damage_kind==0x37&&s->pending_damage==2&&w(take+0x4c)==2&&!residual&&

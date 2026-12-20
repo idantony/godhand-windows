@@ -195,18 +195,31 @@ static int is_r101_appearance0_profile(const gh_enemy_request *request)
          (request->entry_number==15&&request->dependency_kind==0x200&&!request->flags));
 }
 
-static int is_r101_arena_appearance6_profile(const gh_enemy_request *request)
+static uint16_t r101_arena_dependency(unsigned stamp)
 {
     static const uint16_t dependency[]={
         0x200,0x200,0x200,0x200,0x20f,0x20f,0x20f,0x20f,
         0x200,0x200,0x203,0x20a,0x20f,0x20f,0x20f,0x20f,0x200,0x202,0x203,
     };
-    if(!request||request->object_kind!=0x202||request->appearance!=6||
-       request->entry_number<0x16||request->entry_number>0x28||request->flags)
+    return stamp>=0x16&&stamp-0x16<sizeof(dependency)/sizeof(*dependency)
+        ?dependency[stamp-0x16]:0;
+}
+
+/* The two sets of four MD3 placements use the same authored bank,
+ * motion and effect rows. Never assume the first pair is the whole set. */
+int gh_enemy202_is_r101_em0f_stamp(unsigned stamp)
+{
+    return r101_arena_dependency(stamp)==0x20f;
+}
+
+static int is_r101_arena_appearance6_profile(const gh_enemy_request *request)
+{
+    if(!request||request->object_kind!=0x202||request->appearance!=6||request->flags)
         return 0;
     const unsigned stamp=request->entry_number;
+    const uint16_t expected=r101_arena_dependency(stamp);
     const unsigned equipment=stamp==0x1e||stamp==0x1f||stamp==0x26;
-    return request->dependency_kind==dependency[stamp-0x16]&&request->dependency_flags==equipment;
+    return expected&&request->dependency_kind==expected&&request->dependency_flags==equipment;
 }
 
 static int is_r102_mount_stamp(const gh_enemy_request *request)

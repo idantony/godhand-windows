@@ -1,5 +1,6 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_step.h"
+#include "game_enemy_row2.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_matrix.h"
 #include "game_actor_sequence.h"
@@ -347,7 +348,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const int r101_em0f=dependency==0x20f&&model->root.size>0x1650&&
     model->root.original_vtable214==0x4479c8&&model->work&&model->work->room==0x101&&
     p[0x1650]==6&&p[0x2f6]==1&&!p[0x2f7]&&
-    (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23);
+    gh_enemy202_is_r101_em0f_stamp(stamp);
  const int allowed=(p[0x2f4]==1&&(dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||
                        em27_reaction||at0b_em02||r101_wave||r101_em0f))||
                    (p[0x2f4]==2&&(stamp19||stamp20||r102_death||

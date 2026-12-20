@@ -738,7 +738,7 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
  const unsigned stamp=p&&root->size>0x1650?half(p+0x640):0;
  const int r101_grenade=p&&root->size>0x17b7&&b->work&&b->work->room==0x101&&
     root->original_vtable214==0x4479c8&&half(p+0x2fe)==0x202&&rd(p+0x564)==0x20f&&p[0x1650]==6&&
-    (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&!half(p+0x54a)&&rd(p+0x17b4)==50&&
+    gh_enemy202_is_r101_em0f_stamp(stamp)&&!half(p+0x54a)&&rd(p+0x17b4)==50&&
     ((half(p+0x2f4)==0x0801&&p[0x2f7]==2)||
      (half(p+0x2f4)==0x0102&&!p[0x2f6]&&!p[0x2f7]&&p[0x17c3]));
  /* 276468 carries the original 259B78 mirror choice into ordinary movement. */

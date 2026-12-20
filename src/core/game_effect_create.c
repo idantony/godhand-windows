@@ -1179,7 +1179,7 @@ static int16_t em0f_route_effect_room(const gh_title_player_view *actor)
  const unsigned stamp=w(actor->bytes+0x640)&0xffffu;
  const unsigned appearance=actor->bytes[0x1650];
  if(stamp==0x12&&(appearance==0||appearance==4))return 0x102;
- if(appearance==6&&(stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23))return 0x101;
+ if(appearance==6&&gh_enemy202_is_r101_em0f_stamp(stamp))return 0x101;
  return 0;
 }
 
@@ -4402,7 +4402,7 @@ static int enemy_landing_emitter(const gh_effect_emitter_view *v)
  }
  if(work->room==0x101&&object==0x202&&appearance==6){
   /* The authored side-arena spawns use the shared 240548 dust SEQ. */
-  const int em0f=kind==0x20f&&(stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23);
+  const int em0f=kind==0x20f&&gh_enemy202_is_r101_em0f_stamp(stamp);
   return ((kind==0x200&&(stamp==0x16||stamp==0x18))||
      (kind==0x202&&stamp==0x27)||(kind==0x203&&(stamp==0x20||stamp==0x28))||
      (kind==0x227&&(stamp==0x1e||stamp==0x26))||em0f)&&
