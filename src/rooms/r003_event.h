@@ -45,6 +45,9 @@ typedef struct {
 gh_r003_status gh_r003_event_init_000001a0(gh_r003_event *,const gh_r003_bindings *);
 /* R002 reserves a one-byte room owner and uses the same original
  * playStartWait provider before its positioned Event+38 jump. */
+/* R004 and R008 share the pinned R002 code and imports. */
+static inline int gh_r002_interlude_room(uint16_t room)
+{ return room==2||room==4||room==8; }
 gh_r003_status gh_r002_event_init_000001a0(gh_r003_event *,const gh_r003_bindings *);
 /* R110 uses R002's one-byte owner/task, bracketing the entire original
  * playStartWait with Sys+584 bit20000. Move208 is authenticated JR RA/NOP. */

@@ -53,13 +53,13 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   else if(e->request.dependency_kind==0x20a||r200_heavy)hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
   uint32_t value=r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
-  /* Original203108/20312C/203150 are fixed elite values, with no Heat bonus. */
+  /* Original203108/20312C/203150 set fixed base HP before the2035CC bonus. */
   if(em06_boss)value=level==4?(runtime_dependency==0x208?1050u:runtime_dependency==0x20b?1220u:1000u):
       runtime_dependency==0x21c&&level==8?1000u:800u;
   /* Actual1FABB0 visits atmostsix equippedA8 bytes whenroomhigh!=0.
    * The 20A and 200 bonus-switch default is 0; no globalplayerHP read occurs. */
   uint8_t equipped=0;if(((uint16_t)e->b.work->room>>8)!=0){unsigned n=save.bytes[0x156];if(n>6)n=6;for(unsigned i=0;i<n;i++)if(save.bytes[0xa8+i])equipped++;}
-  if((r103_boss||r104_boss)&&((const uint8_t *)e->b.work)[0x5b1]){
+  if((r103_boss||r104_boss||em06_boss)&&((const uint8_t *)e->b.work)[0x5b1]){
    /* 203604 applies the full equipped-slot and Heat bonus to 250. */
    static const unsigned per_move[]={35,45,50,60,67,75,87,100};
    static const uint32_t heat_factors[]={0x3f4ccccd,0x3f800000,0x3f99999a,0x3fb33333,
@@ -74,7 +74,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
     * Truncating here gives the same integer as EE ChopZero in this range. */
    const unsigned heat_bonus=(unsigned)((double)heat*(double)factor);
    const unsigned bonus=per_move[rank]*(equipped>1?equipped:0)+heat_bonus;
-   value+=r104_boss?bonus:bonus/4;
+   value+=em06_boss?bonus/3:r104_boss?bonus:bonus/4;
   }
   if(!(word(save.bytes,0x14)&0x4000000)){unsigned difficulty=save.bytes[0x1f];if(difficulty==0){if(policy!=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE){s->frontier=0x20367c;return GH_ACTOR_MODEL_UNSUPPORTED;}
     /* These supported HP values exactly convert tobinary32; factor3F4CCCCD is

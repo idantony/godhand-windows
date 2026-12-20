@@ -20,11 +20,13 @@ static const uint8_t *elf_at(const void*data,size_t n,uint32_t va,size_t count){
 }
 gh_scene_placement_status gh_om35e_construct_001b0290(void*data,size_t n,gh_title_player_view*out){
  if(n<0x630)return GH_PLACE_BOUNDS;gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,n,out);if(e)return e;
- put(data,0x214,0x428160);memset((uint8_t*)data+0x610,0,16);out->original_vtable214=0x428160;return GH_PLACE_OK;
+ put(data,0x214,0x428160);memset((uint8_t*)data+0x610,0,12);put(data,0x61c,0x3f800000);out->original_vtable214=0x428160;return GH_PLACE_OK;
 }
 gh_scene_placement_status gh_om35f_construct_001b0b70(void*data,size_t n,gh_title_player_view*out){
  if(n<0x780)return GH_PLACE_BOUNDS;gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,n,out);if(e)return e;
- uint8_t*p=data;put(p,0x214,0x428228);memset(p+0x600,0,16);memset(p+0x660,0,0xe0);
+ uint8_t*p=data;put(p,0x214,0x428228);memset(p+0x600,0,12);put(p,0x60c,0x3f800000);
+ /* Original SQC2 VF0: XYZ zero, W one (not a CPU zero quadword). */
+ for(size_t off=0x660;off<=0x730;off+=16){memset(p+off,0,12);put(p,off+12,0x3f800000);}
  p[0x610]=p[0x611]=p[0x612]=0;put(p,0x614,0);put(p,0x618,0);
  memset(p+0x61c,0,32);put(p,0x640,0);put(p,0x644,0);put(p,0x648,0);put(p,0x64c,0);
  put(p,0x740,0);put(p,0x744,0);put(p,0x748,0);put(p,0x74c,0);

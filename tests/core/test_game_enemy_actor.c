@@ -533,7 +533,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
    gh_enemy_actor *actor=live.enemy202;const uint8_t *p=object->view.bytes;
    C(actor->request.dependency_kind==deps[i]&&actor->entry.initialize.model.occurrence==occ[i]&&
      actor->motion.motion_offset==word(em+initial[i])&&actor->motion.sequence_offset==word(em+initial[i]+4)&&
-     word(p+0x548)==800u*0x10001u&&p[0x17c1]==1&&p[0x622]==1&&
+     word(p+0x548)==830u*0x10001u&&p[0x17c1]==1&&p[0x622]==1&&
      word(p+0x110)==(i==2?0x3f99999a:0x3f800000)&&word(p+0x118)==word(p+0x110)&&
      p[0x17b8]==2&&p[0x17b9]==3&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==2&&
      word(p+0x76c)==0x4019999a&&(word(p+0x16d4)&0x1000)&&p[0x531]==6&&!p[0x1868]&&p[0x616]==1&&
@@ -559,15 +559,16 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
       !memcmp(weapon_copy,held->weapon->object.view.bytes,sizeof(weapon_copy)));
     actor->entry.request.flags=flags;
    }
-   /* Fixed elite values do not gain equipped/Heat bonuses. Both exceptional
-    * rank branches retain the same original Easy/Normal/Hard postprocessing. */
+   /* 42D2F0 is indexed from208: these three take2035CC and add a third
+    * of the equipped/Heat bonus after their exceptional fixed base values. */
    uint8_t *copy=malloc(object->view.size);C(copy);memcpy(copy,p,object->view.size);
    const uint8_t equipped_count=saved[0x156];uint8_t equipped_bytes[6];memcpy(equipped_bytes,saved+0xa8,6);
    const uint32_t heat=word(init->heat+4);saved[0x156]=6;memset(saved+0xa8,1,6);put(init->heat+4,0x42f00000);
+   static const unsigned bonuses[]={102,130,148,175,198,221,254,288};
    for(unsigned rank=1;rank<=8;rank++){
     object->view.bytes[0x186b]=(uint8_t)rank;
     gh_enemy_hp hp_test={0};C(gh_enemy_hp_initialize_00202b88(&hp_test,&actor->tail,b.numeric_policy)==GH_ACTOR_MODEL_UNSUPPORTED&&
-       hp_test.equipped_count==6&&hp_test.hp==(rank==4?(i==0?1220u:i==1?1050u:1000u):(i==2&&rank==8)?1000u:800u));
+       hp_test.equipped_count==6&&hp_test.hp==(rank==4?(i==0?1220u:i==1?1050u:1000u):(i==2&&rank==8)?1000u:800u)+bonuses[rank-1]);
     memcpy(object->view.bytes,copy,object->view.size);
    }
    saved[0x156]=equipped_count;memcpy(saved+0xa8,equipped_bytes,6);put(init->heat+4,heat);

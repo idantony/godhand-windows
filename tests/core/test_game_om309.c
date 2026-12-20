@@ -1040,6 +1040,8 @@ static void check_r206_mechanism_one(gh_disc*disc,const uint8_t*elf,size_t elf_s
  }
  gh_om35ef_state*derived=(gh_om35ef_state*)o->initialization;
  C(gh_om35ef_registered_owner(m,NULL)==o&&solids.unit_count==(kind==0x35e));
+ if(kind==0x35e)C(w(o->view.bytes+0x61c)==0x3f800000);
+ else{C(w(o->view.bytes+0x60c)==0x3f800000);for(size_t off=0x660;off<=0x730;off+=16){C(!w(o->view.bytes+off)&&!w(o->view.bytes+off+4)&&!w(o->view.bytes+off+8)&&w(o->view.bytes+off+12)==0x3f800000);}C(!w(o->view.bytes+0x740)&&!w(o->view.bytes+0x744)&&!w(o->view.bytes+0x748)&&!w(o->view.bytes+0x74c));}
  if(kind==0x35e){
   C(r206_half(o->view.bytes+0x54a)==1000&&r206_half(o->view.bytes+0x548)==1000&&derived->solid_created&&derived->sphere&&derived->sphere->radius_bits==0x3fc00000&&derived->sphere->matrix==m->parts[0].bytes+0x80);
   gh_om_frame_state denied={0};C(!gh_om_frame_bind_environment(&denied,&environment));uint8_t before[0x780];memcpy(before,o->view.bytes,o->view.size);

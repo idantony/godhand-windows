@@ -40,6 +40,9 @@ int main(int argc,char **argv)
   {0x205,11527,0x1a0,0x2f8,0},
   {0x206,12632,0x1a0,0x778,0},
   {0x207,1720,0x1a0,0x1d0,0},
+#define GH_ROOM_PROFILE(number,path,size,pre,init,move,end,...) {number,size,init,move,end},
+#include "game_room_profiles.inc"
+#undef GH_ROOM_PROFILE
  };
  gh_disc *disc;
  gh_heap *heap;
@@ -52,6 +55,10 @@ int main(int argc,char **argv)
  CHECK(gh_task_threads_create(&manager,&threads)==GH_THREAD_OK);
  gh_room_module module={.input={.dvd=&dvd,.heap=heap,.threads=threads}};
  CHECK(gh_room_module_load_002be708(&module,0x208)==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
+
+ const uint16_t held[]={0x301,0x501,0x502,0x607,0x700,0x701,0x702};
+ for(size_t i=0;i<sizeof(held)/sizeof(*held);++i)
+  CHECK(gh_room_module_load_002be708(&module,held[i])==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
 
  for(size_t i=0;i<sizeof(profiles)/sizeof(profiles[0]);++i){
   for(int corrupt=profiles[i].room==0x206?3:1;corrupt>=0;--corrupt){
@@ -83,7 +90,7 @@ int main(int argc,char **argv)
     CHECK(c.result==GH_ROOM_MODULE_OK&&module.bound&&module.room==profiles[i].room);
     CHECK(module.hook8.kind==GH_SCENE_HOOK_UNRESOLVED&&module.hook12.kind==GH_SCENE_HOOK_UNRESOLVED);
     CHECK(module.init_offset==profiles[i].init&&module.move_offset==profiles[i].move&&module.end_offset==profiles[i].end);
-    if(module.room==0x102||module.room==0x105||module.room==0x203){
+    if(module.room==0x102||module.room==0x105||module.room==0x203||module.room==0x405){
      const uint8_t *bytes=module.input.allocation.pointer;
      static const uint8_t original_preinit[]={0x08,0x00,0xe0,0x03,0,0,0,0};
      for(size_t j=0;j<sizeof(original_preinit);j++)CHECK(bytes[0x1a0+j]==original_preinit[j]);
@@ -91,7 +98,8 @@ int main(int argc,char **argv)
      CHECK(module.hook4.kind==GH_SCENE_HOOK_NATIVE&&module.hook4.call&&module.hook4.context==&module);
      CHECK(module.hook4.call(module.hook4.context,&frontier)==GH_SCENE_OK&&!frontier);
     }else{
-     CHECK(module.hook4.kind==((module.room==0x100||module.room==0x202)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
+     CHECK(module.hook4.kind==((module.room==0x100||module.room==0x202||module.room==0x300||
+       module.room==0x400||module.room==0x503||module.room==0x801)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
     }
     if(module.room==0x206){
      static const uint32_t expected[2][4]={

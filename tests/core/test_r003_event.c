@@ -67,11 +67,12 @@ static gh_door_status begin_jump(void *context,uint16_t room,const float positio
 int main(int argc,char **argv)
 {
     static const struct {uint16_t room;uint32_t move;size_t dat,rel;int32_t event;} cases[]={
-      {3,0x228,1031104,5005,2},{2,0x208,1033760,3201,2},{0x110,0x208,778656,3249,3}};
+      {3,0x228,1031104,5005,2},{2,0x208,1033760,3201,2},{0x110,0x208,778656,3249,3},
+      {4,0x208,848928,3201,0x16},{8,0x208,2802272,3201,0x20}};
     for(unsigned ci=0;ci<sizeof(cases)/sizeof(cases[0]);++ci){
     const uint16_t room=cases[ci].room;
     gh_r003_status (*initialize)(gh_r003_event *,const gh_r003_bindings *)=
-      room==3?gh_r003_event_init_000001a0:room==2?gh_r002_event_init_000001a0:gh_r110_event_init_000001a0;
+      room==3?gh_r003_event_init_000001a0:gh_r002_interlude_room(room)?gh_r002_event_init_000001a0:gh_r110_event_init_000001a0;
     gh_disc *disc;
     gh_heap *heap;
     CHECK(argc==2&&!gh_disc_open(argv[1],&disc)&&!gh_heap_create(16*1024*1024,&heap));
@@ -184,6 +185,6 @@ int main(int argc,char **argv)
     free(elf);
     gh_disc_close(disc);
     }
-    puts("PASS actual R003/R002/R110 DAT/REL reserved event, EV02/EV03 PlayStart; R110 flag bracketing, native Door pose/retry, owner negatives");
+    puts("PASS actual R003/R002/R004/R008/R110 DAT/REL reserved event, PlayStart; R110 flag bracketing, native Door pose/retry, owner negatives");
     return 0;
 }

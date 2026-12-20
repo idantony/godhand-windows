@@ -54,12 +54,27 @@ static const room_module_profile profiles[]={
   {0x96,0x4f,0x07,0x0b,0xcc,0xbe,0x10,0x25,0x7c,0xc9,0x90,0xde,0xaa,0xba,0x26,0xed,0x2c,0x77,0x3f,0x79,0x46,0xb3,0xb0,0x5e,0x2b,0x03,0x59,0x11,0xd0,0xc3,0x15,0xe0}},
  {0x207,"dll/debugoptimize/r207.rel",1720,0x1a0,0x1d0,0,
   {0xea,0x59,0x93,0x23,0x01,0x34,0x5e,0x48,0xad,0xd7,0xa3,0xef,0xf0,0x29,0xb7,0xd0,0xd0,0x13,0x8f,0xff,0x1a,0xbc,0x67,0x56,0x94,0x67,0x88,0x06,0x78,0xc6,0x53,0xc1}},
+#define GH_ROOM_PROFILE(room,path,size,pre,init,move,end,...) \
+ {room,path,size,init,move,end,{__VA_ARGS__}},
+#include "game_room_profiles.inc"
+#undef GH_ROOM_PROFILE
 };
+
+static int has_preinit(uint16_t room)
+{
+ switch(room){
+ case 0x100:case 0x104:case 0x202:return 1;
+#define GH_ROOM_PROFILE(number,path,size,pre,init,move,end,...) case number:return (pre)!=0;
+#include "game_room_profiles.inc"
+#undef GH_ROOM_PROFILE
+ default:return 0;
+ }
+}
 
 static gh_scene_status empty_preinit_000001a0(void *context,uint32_t *frontier)
 {
  const gh_room_module *module=context;
- if(!module||!module->bound||(module->room!=0x102&&module->room!=0x105&&module->room!=0x203))return GH_SCENE_ARGUMENT;
+ if(!module||!module->bound||(module->room!=0x102&&module->room!=0x105&&module->room!=0x203&&module->room!=0x405))return GH_SCENE_ARGUMENT;
  if(frontier)*frontier=0;
  /* Each pinned PreInit export is JR RA / NOP. */
  return GH_SCENE_OK;
@@ -131,8 +146,8 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
   * Its +4 is unpatched zero; ctor-list680 is empty. */
  /* A pinned module can supply a proven empty PreInit. Active exports
   * remain strict until their recovered callbacks attach. */
- s->hook4=(gh_scene_hook){.kind=(room==0x100||room==0x104||room==0x202)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT};
- if(room==0x102||room==0x105||room==0x203)s->hook4=(gh_scene_hook){.kind=GH_SCENE_HOOK_NATIVE,.call=empty_preinit_000001a0,.context=s};
+ s->hook4=(gh_scene_hook){.kind=has_preinit(room)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT};
+ if(room==0x102||room==0x105||room==0x203||room==0x405)s->hook4=(gh_scene_hook){.kind=GH_SCENE_HOOK_NATIVE,.call=empty_preinit_000001a0,.context=s};
  s->hook8=(gh_scene_hook){.kind=GH_SCENE_HOOK_UNRESOLVED};
  s->hook12=(gh_scene_hook){.kind=GH_SCENE_HOOK_UNRESOLVED};
  s->init_offset=profile->init_offset;s->move_offset=profile->move_offset;s->end_offset=profile->end_offset;

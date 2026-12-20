@@ -1059,12 +1059,12 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
  return GH_SCENE_OK;
 }
 
-/* R104 and R202 PreInit at REL01A0 request one skipped EMS bind for
+/* R104, R202 and R400 PreInit at REL01A0 request one skipped EMS bind for
  * the intro route. The other paths leave the reset byte untouched. */
 static gh_scene_status room_boss_preinit(void *context,uint32_t *frontier)
 {
  gh_game_services *s=context;
- if(!s||!frontier||!s->module.bound||(s->module.room!=0x104&&s->module.room!=0x202)||
+ if(!s||!frontier||!s->module.bound||(s->module.room!=0x104&&s->module.room!=0x202&&s->module.room!=0x400)||
     !s->room_state.active||s->room_state.size<8||!s->b.em_set_first_byte)
   return GH_SCENE_ARGUMENT;
  *frontier=0;
@@ -2010,6 +2010,28 @@ static gh_door_status room_event_begin_jump(void *context,uint16_t room,const fl
  return status;
 }
 
+/* R300 REL01A0 checks saved chair state before enemy placement. */
+static gh_scene_status room_r300_preinit(void *context,uint32_t *frontier)
+{
+ gh_game_services *s=context;
+ if(!s||!frontier||!s->module.bound||s->module.room!=0x300)return GH_SCENE_ARGUMENT;
+ const gh_r100_roof_bindings query={.pools=&s->pools,.room=&s->room_state,
+  .object_view=room_r100_om_view,.context=s};
+ static const char *const names[]={"chair2","chair3"};
+ *frontier=0;
+ for(unsigned i=0;i<2;++i){
+  int broken;
+  if(gh_r100_roof_is_broken_002c5168(&query,names[i],&broken,frontier)){
+   if(!*frontier)*frontier=0x2c5168;
+   return GH_SCENE_CALLEE;
+  }
+  if(broken&&gh_enemy_set_data_appearance_00295458(&s->room_state,(uint16_t)(11-i),0)){
+   *frontier=0x295458;return GH_SCENE_CALLEE;
+  }
+ }
+ return GH_SCENE_OK;
+}
+
 static gh_scene_status room_reserved_event_init(void *context,uint32_t *frontier)
 {
  gh_game_services *s=context;
@@ -2021,7 +2043,7 @@ static gh_scene_status room_reserved_event_init(void *context,uint32_t *frontier
   .play={.event=s->b.event,.config=s->b.event_config,.work=s->b.work,.player=&s->title_player.view,
    .fade=s->b.fade,.display=s->b.display,.elf=s->b.boot_elf,.elf_bytes=s->b.boot_elf_bytes},
   .end_soft=room_reserved_event_end_soft,.begin_jump=room_event_begin_jump,.context=s};
- const int r002=s->b.work->room==2,r110=s->b.work->room==0x110;
+ const int r002=gh_r002_interlude_room(s->b.work->room),r110=s->b.work->room==0x110;
  gh_r003_status status=r110?gh_r110_event_init_000001a0(&s->r003,&bindings):r002?gh_r002_event_init_000001a0(&s->r003,&bindings):
   gh_r003_event_init_000001a0(&s->r003,&bindings);
  *frontier=status?(s->r003.frontier?s->r003.frontier:0x1a0):0;
@@ -2035,10 +2057,10 @@ static gh_scene_status room_reserved_event_init(void *context,uint32_t *frontier
 static gh_scene_status room_reserved_move(void *context,uint32_t *frontier)
 {
  const gh_game_services *s=context;
- if(!s||!s->r003.initialized||(s->module.room!=2&&s->module.room!=0x110)||s->module.move_offset!=0x208)
+ if(!s||!s->r003.initialized||(!gh_r002_interlude_room(s->module.room)&&s->module.room!=0x110)||s->module.move_offset!=0x208)
   return GH_SCENE_ARGUMENT;
  if(frontier)*frontier=0;
- /* R002Move and R110Move both return with JR RA / NOP. */
+ /* R002/R004/R008/R110 Move entries return with JR RA / NOP. */
  return GH_SCENE_OK;
 }
 
@@ -7564,7 +7586,9 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
   if(s->room_state.record&&s->room_state.record->flags==1){
    gh_room_module_status me=gh_room_module_load_002be708(&s->module,(uint16_t)work->room);
    if(me)return fail(s,me==GH_ROOM_MODULE_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET,s->module.frontier?s->module.frontier:0x2be708,me);
-   if(work->room==0x104||work->room==0x202)
+   if(work->room==0x300)
+    s->module.hook4=(gh_scene_hook){.kind=GH_SCENE_HOOK_NATIVE,.call=room_r300_preinit,.context=s};
+   if(work->room==0x104||work->room==0x202||work->room==0x400)
     s->module.hook4=(gh_scene_hook){.kind=GH_SCENE_HOOK_NATIVE,.call=room_boss_preinit,.context=s};
    if(work->room==0x100){s->module.hook4=(gh_scene_hook){.kind=GH_SCENE_HOOK_NATIVE,.call=room_r100_preinit,.context=s};
     s->module.hook12=(gh_scene_hook){.kind=GH_SCENE_HOOK_NATIVE,.call=room_r100_move,.context=s};}
@@ -7747,7 +7771,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
    case 0x20:init=room_init_native;move=room_move_native;break;
    case 0x21:init=room_results_init;move=room_results_move;break;
    case 0x100:init=room_r100_init;move=room_r100_move;break;
-   case 2:case 0x110:init=room_reserved_event_init;move=room_reserved_move;break;
+   case 2:case 4:case 8:case 0x110:init=room_reserved_event_init;move=room_reserved_move;break;
    case 3:init=room_reserved_event_init;move=room_r003_move;break;
    case 0x105:init=room_r105_init;move=room_r105_move;break;
    case 0x101:init=room_r101_init;move=room_r101_move;break;
@@ -7819,7 +7843,7 @@ const char *gh_game_services_frontier_module(const gh_game_services*s)
  case 3:return "r003.rel";
  case 4:return "r105.rel";
  case 5:return "r101.rel";
- case 6:return "r002.rel";
+ case 6:return s->module.room==4?"r004.rel":s->module.room==8?"r008.rel":"r002.rel";
  case 7:return "r102.rel";
  case 8:return "r103.rel";
  case 9:return "r104.rel";
@@ -11093,7 +11117,7 @@ gh_scene_step_status gh_game_services_task_status(gh_game_services*s,uint32_t*fr
   return s->tutorial_action.status==GH_ACTION_STEP_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:GH_SCENE_STEP_CALLEE;
  }
  if(s->r003.initialized&&s->r003.status!=GH_R003_OK){
-  const int r002=s->b.work->room==2,r110=s->b.work->room==0x110;
+  const int r002=gh_r002_interlude_room(s->b.work->room),r110=s->b.work->room==0x110;
   *frontier=s->r003.frontier?s->r003.frontier:(r002||r110)?0x210:0x248;
   s->frontier=*frontier;
   s->frontier_module_code=s->r003.frontier?0:r110?14:r002?6:3;

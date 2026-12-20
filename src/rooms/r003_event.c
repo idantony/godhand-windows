@@ -145,7 +145,8 @@ gh_r003_status gh_r003_event_init_000001a0(gh_r003_event *s,const gh_r003_bindin
 
 gh_r003_status gh_r002_event_init_000001a0(gh_r003_event *s,const gh_r003_bindings *b)
 {
-    return initialize_reserved_room(s,b,2,0x208,1);
+    if(!b||!b->module||!gh_r002_interlude_room(b->module->room))return GH_R003_ARGUMENT;
+    return initialize_reserved_room(s,b,b->module->room,0x208,1);
 }
 
 gh_r003_status gh_r110_event_init_000001a0(gh_r003_event *s,const gh_r003_bindings *b)
