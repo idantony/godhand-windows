@@ -157,12 +157,30 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
  CHECK(!gh_om_factory_create_record(&factory,&record,&original)&&original&&factory.count==1);
  gh_om_object *object=&factory.objects[0];gh_om303_state *state=(gh_om303_state*)object->initialization;
  uint8_t *actor=object->view.bytes;
- /* OM318 has six model parts. 193148 reserves only five records.
-  * 1C35B8 and 1C35D4 stop the loop at the first of these limits. */
- const unsigned parts=cfg->kind==0x318?6:cfg->count;
+ /* Original317/318 each bind six parts and six fragment records.
+  * The distinct319 class reserves five; never borrow its count for318. */
+ const unsigned parts=cfg->count;
  CHECK(actor[0x60c]==cfg->count&&state->common.model.part_count==parts&&actor[0x2b4]==parts);
  CHECK(0x620u+cfg->count*0x60u<=object->view.size);
  CHECK(object->resource.file_extent==resource_size&&object->source.index==cfg->row&&object->registered);
+ if(cfg->kind==0x317||cfg->kind==0x318||cfg->kind==0x319){
+  const unsigned corner=cfg->kind==0x318,short_segment=cfg->kind==0x319;
+  CHECK(object->view.original_vtable214==(cfg->kind==0x317?0x4243f0:corner?0x4244d8:0x4245c0)&&
+    object->view.size==(short_segment?0x800u:0x860u));
+  const uint32_t straight[]={0x40866666,0x3f99999a,0x3ecccccd};
+  const uint32_t corner_a[]={0x3ecccccd,0x3f99999a,0x40133333},corner_b[]={0x40133333,0x3f99999a,0x3ecccccd};
+  const uint32_t small[]={0x3fa66666,0x3ff33333,0x3f4ccccd};
+  const uint32_t zero[]={0,0,0},offset_a[]={0,0,0x3f800000},offset_b[]={0xbf800000,0,0};
+  for(unsigned i=0;i<(corner?2u:1u);i++){
+   const uint8_t *node;gh_collision_pair_shape box;
+   CHECK(!gh_hitarea_node_at(&state->common.hitarea,i,&node,&box)&&word(box.record+0xe0)==4);
+   CHECK(!memcmp(box.record+0x1f0,corner?(i?corner_b:corner_a):short_segment?small:straight,12)&&
+     !memcmp(box.record+0x130,corner?(i?offset_b:offset_a):zero,12));
+  }
+  const uint8_t *extra;gh_collision_pair_shape missing;
+  CHECK(gh_hitarea_node_at(&state->common.hitarea,corner?2:1,&extra,&missing));
+ }
+
  const uint8_t *node;gh_collision_pair_shape sphere;
  CHECK(!!state->sphere_created==cfg->sphere);
  if(cfg->sphere)CHECK(!gh_hitarea_node_at(&state->sphere_unit,0,&node,&sphere));
@@ -195,7 +213,7 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(!gh_om338_break_owner(&unrelated_pool,&object->view));
    gh_actor_model copied_model=state->common.model;
    CHECK(!gh_om_fragment_break_factory(&copied_model));
-   if(cfg->kind==0x317||cfg->kind==0x318||cfg->kind==0x31a||cfg->kind==0x31b||cfg->kind==0x32f||cfg->kind==0x337||cfg->kind==0x339){
+   if(cfg->kind==0x317||cfg->kind==0x318||cfg->kind==0x319||cfg->kind==0x31a||cfg->kind==0x31b||cfg->kind==0x32f||cfg->kind==0x337||cfg->kind==0x339){
     /* Same real OMS owner, independently corrupted identities. None may
      * borrow its positional effect or attached breaking voice. */
     gh_object_view saved_resource=object->resource;

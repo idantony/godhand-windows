@@ -2825,7 +2825,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   const unsigned kind=w(b->model->root.bytes+0x2fc)>>16;
   uint32_t expected;
   const int gong=c->request.index==0xcc&&b->model->root.original_vtable214==0x425c78u&&
-      ((b->work->room==0x102&&kind==0x331)||(b->work->room==0x104&&kind==0x332));
+      (b->work->room==0x104&&kind==0x332);
   if(!gong&&(!gh_om_r101_cylinder_break_factory(b->model,&expected)||expected!=c->request.index))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<sizeof(textures);++i){

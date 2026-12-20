@@ -69,7 +69,7 @@ gh_scene_placement_status gh_om30c_construct_0018dc58(void *data,size_t size,gh_
  return construct_layered_fragments(data,size,out,0x423ab8);
 }
 
-gh_scene_placement_status gh_om331_construct_0019c588(void *data,size_t size,gh_title_player_view *out)
+gh_scene_placement_status gh_om332_construct_0019c588(void *data,size_t size,gh_title_player_view *out)
 {
  return construct_layered_fragments(data,size,out,0x425c78);
 }
@@ -84,7 +84,7 @@ static gh_scene_placement_status initialize_fragment_cylinder(gh_om309_state*s,g
  if(s->stage==2){
   half(p,0x548,1);half(p,0x54a,1);
   gh_actor_model *model=&s->common.model;
-  const int layered=kind==0x30b||kind==0x30c||kind==0x331||kind==0x332;
+  const int layered=kind==0x30b||kind==0x30c||kind==0x332;
   if(layered){
    for(unsigned i=0;i<model->script.mesh_count;++i){
     const gh_actor_node_packets *node;
@@ -135,12 +135,6 @@ gh_scene_placement_status gh_om30c_initialize_0018dd40(gh_om309_state *s,gh_om_o
  return initialize_fragment_cylinder(s,o,b,out,0x30c,0x650,0x660);
 }
 
-gh_scene_placement_status gh_om331_initialize_0019c670(gh_om309_state *s,gh_om_object *o,
- const gh_om_initializer_bindings *b,int *out)
-{
- return initialize_fragment_cylinder(s,o,b,out,0x331,0x650,0x660);
-}
-
 /* Factory 314F60 uses this original Init for authored type 0332. */
 gh_scene_placement_status gh_om332_initialize_0019c670(gh_om309_state *s,gh_om_object *o,
  const gh_om_initializer_bindings *b,int *out)
@@ -153,11 +147,8 @@ gh_scene_placement_status gh_om325_initialize_001990a0(gh_om309_state *s,gh_om_o
 {
  if(!s||!o||!b||!b->work||!out||o->source.type!=0x325)return GH_PLACE_ARGUMENT;
  *out=0;
- /* Stage 2, R403 and R408 place this class through the original 3149B0
-  * creator. 1990A0 builds one type B box and nine pushable segments. */
- if(b->work->room!=0x200&&b->work->room!=0x203&&b->work->room!=0x204&&b->work->room!=0x205&&
-    b->work->room!=0x403&&b->work->room!=0x408)
-  return fail(s,0x1990a0,GH_PLACE_UNSUPPORTED);
+ /* 3149B0 -> 1990A0 uses the same registered placement in each room.
+  * Its type B box and nine segments are properties of the class. */
  int initialized=0;
  gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(&s->common,o,b,&initialized);
  if(status)return fail(s,s->common.frontier,status);

@@ -1557,7 +1557,7 @@ int main(int argc,char**argv){C(argc==3||argc==4);check_gold_queue();check_carry
  }
  const unsigned next_rows[]={28,30,31,33,38};
  const unsigned next_kinds[]={0x313,0x317,0x318,0x330,0x351};
- const uint32_t next_vtables[]={0x424128,0x4244d8,0x4245c0,0x425b90,0x427400};
+ const uint32_t next_vtables[]={0x424128,0x4243f0,0x4244d8,0x425ac0,0x427400};
  const char *next_paths[]={"om/om13.dat","om/om17.dat","om/om18.dat","om/om30.dat","om/om51.dat"};
  for(unsigned i=0;i<5;++i){
   size_t model_size;
@@ -1573,11 +1573,15 @@ int main(int argc,char**argv){C(argc==3||argc==4);check_gold_queue();check_carry
   C(object->view.original_vtable214==next_vtables[i]&&model->hitarea_created&&model->model.ready);
   const uint8_t *node;gh_collision_pair_shape shape;
   C(!gh_hitarea_node_at(&model->hitarea,0,&node,&shape));
-  if(i==1)C(!gh_hitarea_node_at(&model->hitarea,1,&node,&shape));
-  if(i==0||i==3)C(model->geometry_state.box&&model->door_segments==object->view.bytes+0x650);
+  if(i==2)C(!gh_hitarea_node_at(&model->hitarea,1,&node,&shape));
+  if(i==0)C(model->geometry_state.box&&model->door_segments==object->view.bytes+0x650);
+  else if(i==3)C(object->view.size==0x610&&w(object->view.bytes+0x548)==0x10001&&
+      w(shape.record+0xe0)==4&&w(shape.record+0x1f0)==0x3f570a3d&&
+      w(shape.record+0x1f4)==0x3fad9168&&w(shape.record+0x1f8)==0x3f570a3d&&
+      w(shape.record+0x124)==0xbf2d9168);
   else if(i==4)C(w(object->view.bytes+0x548)==0x00280028&&
     w(shape.record+0x1f0)==0x400f5c29&&w(shape.record+0x1f4)==0x3f4ccccd);
-  else C(object->view.bytes[0x60c]==(i==1?6:5));
+  else C(object->view.bytes[0x60c]==6);
   if(i==4)check_351_rock(&fragments,object,&work,hitstate,&solids,&foreign_actor);
  }
  size_t canopy_size;

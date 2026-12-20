@@ -29,7 +29,7 @@ gh_scene_placement_status gh_om31a_construct_001931f0(void *data,size_t size,
 gh_scene_placement_status gh_om_r101_door_construct(unsigned kind,void *data,size_t size,gh_title_player_view *out)
 {
  if(!data||!out)return GH_PLACE_ARGUMENT;
- if(kind!=0x313&&kind!=0x330&&kind!=0x333)return GH_PLACE_ARGUMENT;
+ if(kind!=0x313&&kind!=0x331&&kind!=0x333)return GH_PLACE_ARGUMENT;
  if(size<0x8f0)return GH_PLACE_BOUNDS;
  gh_scene_placement_status e=gh_om_door_construct_001bbeb8(data,size,out);
  if(e)return e;
@@ -45,18 +45,19 @@ gh_scene_placement_status gh_om_r101_door_construct(unsigned kind,void *data,siz
  return GH_PLACE_OK;
 }
 
+/* Original317/318/319 creators314400/314470/3144E0. */
 gh_scene_placement_status gh_om_r101_fragment_construct(unsigned kind,void *data,size_t size,gh_title_player_view *out)
 {
- if((kind!=0x317&&kind!=0x318)||!data||!out)return GH_PLACE_ARGUMENT;
- const int corner=kind==0x317;
- if(size<(corner?0x860u:0x800u))return GH_PLACE_BOUNDS;
+ if((kind!=0x317&&kind!=0x318&&kind!=0x319)||!data||!out)return GH_PLACE_ARGUMENT;
+ const int short_segment=kind==0x319;
+ if(size<(short_segment?0x800u:0x860u))return GH_PLACE_BOUNDS;
  gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,size,out);
  if(e)return e;
  uint8_t *actor=data;
- out->original_vtable214=corner?0x4244d8:0x4245c0;
+ out->original_vtable214=kind==0x317?0x4243f0:kind==0x318?0x4244d8:0x4245c0;
  put32(actor+0x214,out->original_vtable214);
  const uint32_t vf0[4]={0,0,0,0x3f800000};
- for(unsigned i=0;i<(corner?6u:5u);++i){
+ for(unsigned i=0;i<(short_segment?5u:6u);++i){
   uint8_t *fragment=actor+0x620+i*0x60;
   for(unsigned j=0;j<5;++j)memcpy(fragment+j*16,vf0,sizeof(vf0));
   fragment[0x54]=0;
@@ -126,7 +127,7 @@ gh_scene_placement_status gh_om31a_initialize_001932d8(gh_om303_state *state,
  gh_om_object *object,const gh_om_initializer_bindings *bindings,int *original_return)
 {
  if(!state||!object||!bindings||!original_return||
-    (object->source.type!=0x31a&&object->source.type!=0x317&&object->source.type!=0x318))
+    (object->source.type!=0x31a&&object->source.type!=0x317&&object->source.type!=0x318&&object->source.type!=0x319))
   return GH_PLACE_ARGUMENT;
  *original_return=0;
  state->frontier=0;
@@ -152,14 +153,16 @@ gh_scene_placement_status gh_om31a_initialize_001932d8(gh_om303_state *state,
    if(!bindings->shapes)return fail(state,0x1fd9d8,GH_PLACE_UNSUPPORTED);
    const uint32_t zero[3]={0};
    const uint32_t *extent=(const uint32_t[3]){0x3f4ccccd,0x3fd9999a,0x3f4ccccd};
+   const uint32_t straight_extent[3]={0x40866666,0x3f99999a,0x3ecccccd}; /* 192AA0..192B18 */
    const uint32_t corner_extent[3]={0x3ecccccd,0x3f99999a,0x40133333};
    const uint32_t corner_offset[3]={0,0,0x3f800000};
    const uint32_t short_extent[3]={0x3fa66666,0x3ff33333,0x3f4ccccd};
    const uint32_t *offset=zero;
-   if(object->source.type==0x317){
+   if(object->source.type==0x317)extent=straight_extent;
+   else if(object->source.type==0x318){
     extent=corner_extent;
     offset=corner_offset;
-   }else if(object->source.type==0x318)extent=short_extent;
+   }else if(object->source.type==0x319)extent=short_extent;
    uint32_t frontier=0;
    int index;
    gh_hitarea_status hit=gh_hitarea_add_box_001fd9d8(&state->common.hitarea,
@@ -169,7 +172,7 @@ gh_scene_placement_status gh_om31a_initialize_001932d8(gh_om303_state *state,
   state->stage=2;
  }
  if(state->stage==2){
-  if(state->common.hitarea_created&&object->source.type==0x317){
+  if(state->common.hitarea_created&&object->source.type==0x318){
    const uint32_t zero[3]={0},offset[3]={0xbf800000,0,0},extent[3]={0x40133333,0x3f99999a,0x3ecccccd};
    uint32_t frontier=0;int index;
    gh_hitarea_status hit=gh_hitarea_add_box_001fd9d8(&state->common.hitarea,bindings->shapes,
@@ -186,7 +189,7 @@ gh_scene_placement_status gh_om31a_initialize_001932d8(gh_om303_state *state,
   put16(actor+0x54a,1);
   put32(actor+0x608,0); /* Native segments borrow replaces the guest pointer. */
   state->segments=actor+0x620;
-  actor[0x60c]=object->source.type==0x317?6:object->source.type==0x318?5:4;
+  actor[0x60c]=(object->source.type==0x317||object->source.type==0x318)?6:object->source.type==0x319?5:4;
   put32(actor+0x5ec,7);
   put16(actor+0x548,1);
   put16(actor+0x5f4,0xffff);

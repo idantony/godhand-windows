@@ -10873,7 +10873,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   }
   else if((kind==0x30b||kind==0x30c)&&gh_om_r101_cylinder_break_factory(model,NULL)==&s->om_factory)
    opened=gh_effect_create_r101_cylinder_break(call,model,position);
-  else if(((kind==0x331&&s->b.work->room==0x102)||(kind==0x332&&s->b.work->room==0x104))&&
+  else if((kind==0x332&&s->b.work->room==0x104)&&
           model->root.original_vtable214==0x425c78)
    opened=gh_effect_create_om331_break_begin_0019ca58(call,position);
   else if(s->b.work->room==0x100&&gh_om_plank_identity(kind,model->root.original_vtable214,model->root.size)&&
@@ -11639,7 +11639,7 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
      (source->original_vtable214==0x425c78||source->original_vtable214==0x4237e8);
  const uint16_t source_kind=source->bytes&&source->size>=0x300?(uint16_t)(u32(source->bytes+0x2fc)>>16):0;
  const int gong=source->original_vtable214==0x425c78&&
-     ((room==0x104&&source_kind==0x332)||(room==0x102&&source_kind==0x331));
+     (room==0x104&&source_kind==0x332);
  const int cylinder=room==0x101&&(source_kind==0x30b||source_kind==0x30c)&&
      registered_prop_drop_owner(s,drop,source,1);
  /* MIT 18B778 -> 1B7908 -> 1B7BB8 uses the same parameter-zero drop.

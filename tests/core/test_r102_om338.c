@@ -327,6 +327,9 @@ int main(int argc,char **argv)
   CHECK(!gh_om_frame_move(&frame,&factory,&move,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
   CHECK(frame.complete&&!frontier&&(word(actor+0x610)&0xffff)==29&&!actor[0x2f4]);
  }
+ gh_om_door_shared shared331={0};
+ CHECK(!gh_om_door_shared_from_elf(&shared331,elf,(size_t)elf_size));
+ init.door_shared=&shared331;
  size_t alternate_extent;
  uint8_t *alternate=load(disc,"om/om31.dat",&alternate_extent);
  CHECK(!gh_game_objects_add_pinned_001fece0(local,0x331,alternate,alternate_extent,&original));
@@ -336,26 +339,27 @@ int main(int argc,char **argv)
   CHECK(!gh_om_scene_record_at(&records,28+i,&record)&&record.type==0x331&&record.bytes[0x2d]==i+1);
   CHECK(!gh_om_factory_create_record(&factory,&record,&original)&&original&&factory.count==6+i);
   gh_om_object *object=&factory.objects[5+i];
-  gh_om303_state *state=(gh_om303_state *)object->initialization;
+  gh_om_init_state *state=object->initialization;
   uint8_t *actor=object->view.bytes;
   CHECK((word(actor+0x254)&0x10000000u)&&actor[0x2d4]==i+1);
   for(unsigned slot=1;slot<16;slot++)CHECK(actor[0x2d4+slot]==255);
-  CHECK(state->segments==actor+0x660&&object->view.original_vtable214==0x425c78);
-
+  CHECK(state->door_segments==actor+0x650&&object->view.original_vtable214==0x425b90);
+  CHECK(object->view.size==0x8f0&&state->geometry_state.box&&actor[0x624]==7);
   const uint8_t *node;
-  gh_collision_pair_shape cylinder;
-  CHECK(!gh_hitarea_node_at(&state->common.hitarea,0,&node,&cylinder));
-  CHECK(word(cylinder.record+0xe0)==2&&word(cylinder.record+0x1f0)==0x3fa4dd2f);
+  gh_collision_pair_shape box;
+  CHECK(!gh_hitarea_node_at(&state->hitarea,0,&node,&box));
+  CHECK(word(box.record+0xe0)==4&&word(box.record+0x1f0)==0x3fc00000&&
+        word(box.record+0x1f4)==0x4019999a&&word(box.record+0x1f8)==0x3e4ccccd);
   gh_om_frame_state frame={0};
   gh_object_opacity_environment environment={.init=hitareas};
   CHECK(!gh_om_frame_bind_environment(&frame,&environment));
-  gh_object_move_request move={.handle=object->handle,.original_entry=0x19c848,.actor=object->view};
+  gh_object_move_request move={.handle=object->handle,.original_entry=0x19c518,.actor=object->view};
   CHECK(!gh_om_frame_move(&frame,&factory,&move,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
   CHECK(frame.complete&&!frontier);
   actor[0x2f4]=1;
   CHECK(!gh_om_frame_next_call(&frame));
   CHECK(!gh_om_frame_move(&frame,&factory,&move,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
-  CHECK(frame.complete&&!frontier&&actor[0x2f5]==1&&(word(actor+0x654)&0xffff)==14);
+  CHECK(frame.complete&&!frontier&&actor[0x2f5]==1&&(word(actor+0x62c)&0xffff)==14);
  }
  CHECK(serial==7&&!gh_om_factory_release(&factory)&&gh_heap_used(heap)==baseline);
  uint8_t *door_pair=check_r102_door_pair(disc,&records,&bindings,&init,&tables);
