@@ -152,7 +152,8 @@ static int registered_md2_zero_hp_restart(const gh_enemy202_move *s,const uint8_
     !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
     !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
     half(p+0x2f4)!=0x0701||p[0x2f6]||p[0x2f7]||p[0x17c3]>1||
-    (p[0x17c3]&&(!s->runtime.entry->b.work||!r102_gate_em0a(s->runtime.entry->b.work,p)))||
+    (p[0x17c3]&&(!s->runtime.entry->b.work||(!r102_gate_em0a(s->runtime.entry->b.work,p)&&
+      !(s->runtime.entry->b.work->room==0x105&&half(p+0x3ac)==0x208))))||
     half(p+0x54a)||word(p+0x17ac)||word(p+0x17b4)!=12||
     (half(p+0x3ac)&0x12cu)!=8||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
@@ -217,8 +218,10 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         if(!owner->b.work||owner->resource.file_extent<0xacc)return 0;
         const int north=owner->b.work->room==0x101&&owner->request.entry_number==20&&positive_hp(p);
         const int street=owner->b.work->room==0x105&&heat_category(s)==2&&
-            (p[0x2f6]||(positive_hp(p)?registered_md2_stunned_fall(s,p):
-             gh_enemy_r105_md2_interrupted_melee(s->enemy)));
+            (p[0x2f6]||gh_enemy_r105_md2_interrupted_melee(s->enemy)||
+             (positive_hp(p)&&(registered_md2_stunned_fall(s,p)||gh_enemy_md2_grounded_getup(s->enemy,2)))||
+             (s->pending_ai_pc==0x253de8&&s->state1_phase>=8&&s->reaction_resource_offset==0xac4&&
+              bound_recovery_row(s,0xac4)&&completed_registered_motion_call(s,0,5,2)));
         const int gate=gate_md2_recovery(s,p)&&(p[0x2f6]||registered_md2_stunned_fall(s,p)||
             (word(p+0x17b4)==24&&half(p+0x3ac)==0x900&&bound_recovery_row(s,0x8fc)&&
              completed_registered_motion_call(s,0,3,2)&&completed_interval_sample(s->runtime.motion,p,4)));

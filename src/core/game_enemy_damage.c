@@ -1075,6 +1075,7 @@ static size_t md2_getup_row(const gh_enemy_actor *enemy)
 }
 
 static int arena_motion_sample(const gh_actor_motion *,const uint8_t *,size_t,unsigned,unsigned,unsigned);
+static int arena_motion_sample_flags(const gh_actor_motion *,const uint8_t *,size_t,unsigned,unsigned,unsigned,unsigned);
 
 /* 257AC4 can issue any of the three get-ups. The grounded Give12
  * and 253DE8 both see the same completed sample, even after 20B630
@@ -1092,10 +1093,10 @@ int gh_enemy_md2_grounded_getup(const gh_enemy_actor *enemy,unsigned rank)
  if(!row||!p||enemy->entry.object.view.size<0x17c4||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- return arena_motion_sample(m,p,row,10,2,row==0xb0c?8:0x208);
+ const unsigned mirror=rank==2?2u*p[0x17c3]:0u;
+ return mirror<=2&&arena_motion_sample_flags(m,p,row,10,mirror,2,row==0xb0c?8:0x208);
 }
 
-static int arena_motion_sample_flags(const gh_actor_motion *,const uint8_t *,size_t,unsigned,unsigned,unsigned,unsigned);
 
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
@@ -1143,8 +1144,9 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
        !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
     if(state==0x0701)return arena_motion_sample_flags(m,p,street_mirror?0xac4:0xabc,
         5,street_mirror?2:0,3,4)?MD2_AIRBORNE:0;
-    if(state!=0x0102)return 0;
-    const unsigned side=street_mirror&&r102_stamp2(enemy,p)?2u:0u;
+    if(state!=0x0102||p[0x17c3]>1)return 0;
+    /* B44 retains the landing side in R105 as well as R102. */
+    const unsigned side=street_mirror&&(flags==0x208||r102_stamp2(enemy,p))?2u:0u;
     return arena_motion_sample_flags(m,p,0xb3c,5,side,1,8)||
        arena_motion_sample_flags(m,p,0xb44,5,side,1,0x208)?MD2_LANDED:0;
  }
@@ -3835,11 +3837,14 @@ static int r105_md2_early_sample(const gh_enemy_actor *enemy,const uint8_t *p)
  return enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
     (word(p+0x16d0)&~0x200u)==0x04200002u&&owned_reaction_invocation(enemy)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    (arena_motion_sample(m,p,0x8e4,10,7,0x8900)||arena_motion_sample(m,p,0x8cc,10,5,0x8900));
+    p[0x17c3]<=1&&
+    (arena_motion_sample_flags(m,p,0x8e4,10,2u*p[0x17c3],7,0x8900)||
+     arena_motion_sample_flags(m,p,0x8cc,10,2u*p[0x17c3],5,0x8900));
 }
 
 /* 20B528 checks air and ground before 431664 can start a lethal
- * fall. 21F658's mirrored attack still owns its unamplified sample. */
+ * fall. 21F658's mirrored attack also survives a living amplified
+ * interruption until 253DE8 binds the fall. */
 int gh_enemy_r105_md2_interrupted_melee(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.b.work||enemy->entry.b.work->room!=0x105||
@@ -3850,6 +3855,9 @@ int gh_enemy_r105_md2_interrupted_melee(const gh_enemy_actor *enemy)
  if(!p||enemy->entry.object.view.size<=0x17c3||p[0x17c3]>1||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned flags=half(p+0x3ac),mirror=2u*p[0x17c3];
+ if(half(p+0x54a))return word(p+0x2f4)==0x701&&word(p+0x17b4)==24&&
+    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+    r105_md2_early_sample(enemy,p);
  return (flags==0x8800&&arena_motion_sample_flags(m,p,0x8cc,10,mirror,5,flags))||
     (flags==0x800&&arena_motion_sample_flags(m,p,0x924,10,mirror,4,flags))||
     (flags==0x10&&arena_motion_sample_flags(m,p,0x8e4,10,mirror,7,flags));
@@ -3882,6 +3890,18 @@ static int gate_md2_critical_sample(const gh_enemy_actor *enemy,const gh_hitarea
     arena_motion_sample(m,p,0x8e4,10,7,flags);
 }
 
+/* 20A4CC reads bit 100 independently of the attack's 800 and
+ * outgoing Give tracks. The 930 kick can still be vulnerable after
+ * both have ended. Recheck the very same interval at 208F34. */
+static int r105_md2_long_kick(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
+    (word(p+0x16d0)&~0x200u)==0x04200002u&&owned_reaction_invocation(enemy)&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample(m,p,0x930,10,4,0x100);
+}
+
 static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player)
 {
@@ -3897,6 +3917,11 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
  /* 21D194 can select 8E4 for either placement. A counter may have
   * already set 100 on that attack. */
  const unsigned behavior=word(p+0x16d0);
+ if(!heat&&half(body->bytes+0x46)==0x12&&registered_md2_player_contact(enemy,body,player)){
+    if(flags==0x100)return r105_md2_long_kick(enemy,p);
+    if(behavior==0x00200002u&&word(p+0x16c4)==2)
+        return arena_motion_sample(m,p,0x8e4,10,7,0x8900);
+ }
  if((behavior&~0x200u)!=0x04200002u)
     return behavior==0x04200102u&&!heat&&registered_md2_player_contact(enemy,body,player)&&
         arena_motion_sample(m,p,0x8e4,10,7,0x8900);
@@ -3992,6 +4017,7 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     }else if(!md2_player_strike_contact(enemy,body,player))return 0;
     const unsigned sequence=half(p+0x3ac)&~0x8000u;
     return (sequence==0x900||(effect==7&&sequence==0x901)||
+        (effect==0x12&&sequence==0x100&&r105_md2_long_kick(enemy,p))||
         (sequence==0x4900&&gate_md2_critical_sample(enemy,body,player,1)))&&word(p+0x17b4)==power*2&&
         word(p+0x17ac)==half(p+0x54a)+power*2&&
         word(p+0x2f4)==(effect==0x12?0x701u:0x101u);

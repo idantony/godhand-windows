@@ -2097,7 +2097,8 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
  const gh_enemy_entry *e=s->runtime.entry;
  const int north=e->b.work->room==0x101&&(e->request.entry_number==20||
     (e->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(&e->initialize.model.model)));
- if(p[0x17b8]!=1||(prior_flags&&(prior_flags!=2||(!north&&!gate_md2_recovery(s,p))))||
+ const int street=e->b.work->room==0x105&&heat_category(s)==2&&completed_fall_sample(m,p);
+ if(p[0x17b8]!=1||(prior_flags&&(prior_flags!=2||(!street&&!north&&!gate_md2_recovery(s,p))))||
     !bound_recovery_row(s,prior_flags?0xac4:0xabc)||
     !completed_registered_motion_call(s,0,5,prior_flags)||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_handle||
