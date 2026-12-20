@@ -124,3 +124,97 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
  printf("PASS R103 MD2 %zX SEQ900 rank%u Take%u HP%u to%u, stun, critical impact retry and 18 refusals\n",row,rank,power,hp,hp-2*power);
  return 0;
 }
+
+/* EMS stamp 5 owns rank 3 95C/964. This C0 loops;
+ * release_previous must remain zero across Take, stun and critical impact. */
+static int check_r103_md2_charge_critical(gh_enemy_ems *owner,gh_game_init_state *init)
+{
+ gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
+ CHECK(!gh_enemy_manager_get_00290868(init,5,&actor)&&actor&&
+  !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+ gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *e=&enemy->entry;gh_actor_motion *m=&enemy->motion.motion;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];uint8_t *p=actor->view.bytes;
+ const size_t size=actor->view.size,parts_size=(size_t)live.model->part_count*0x220;
+ uint8_t *saved=malloc(size),*bound=malloc(size),*parts=malloc(parts_size);CHECK(saved&&bound&&parts);
+ memcpy(saved,p,size);for(unsigned i=0;i<live.model->part_count;i++)memcpy(parts+i*0x220,live.model->parts[i].bytes,0x220);
+ const gh_actor_motion old=*m;const gh_actor_model model=*live.model;const gh_object_view resource=e->resource;
+ const gh_game_mt random=init->random;const uint32_t old_score=word(e->b.save.bytes+0x1c),manager=word(init->enemies+0x514);
+ const int continues=init->continue_count;uint8_t heat[sizeof(init->heat)],packet[0x64],raw[GH_TITLE_PLAYER_BYTES]={0};
+ memcpy(heat,init->heat,sizeof(heat));memcpy(packet,body->bytes,sizeof(packet));
+ gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*previous=*source;
+ CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x10b00},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
+ init->continue_count=0;memset(init->enemies+0x514,0,4);memcpy(e->b.save.bytes+0x1c,&(uint32_t){0x01000be8},4);
+ memcpy(p+0x548,&(uint32_t){0x00940094},4);memcpy(p+0x2f4,&(uint32_t){0x21a00},4);
+ memcpy(p+0x16d0,&(uint32_t){0x04301002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);p[0x17c3]=p[0x622]=0;
+ memcpy(p+0x5a8,&(float){1},4);m->b.effect=r103_md2_release;m->b.context=e->b.effects;
+ gh_actor_motion_call issue={0};CHECK(!gh_actor_motion_call_open_parameters_002a8578(&issue,m,&m->b,
+  word(resource.bytes+0x95c),word(resource.bytes+0x964),0,3,0,0)&&!gh_actor_motion_call_step_002a8578(&issue)&&issue.complete);
+ memcpy(p+0x2f4,&(uint32_t){0x31a00},4);
+ /* The first sequence sample still uses the old playback rate.
+  * Let Step publish the new speed and wrap the charge four times. */
+ int ended=0;unsigned cues=0;
+ m->b.sound=r103_multiclock_sound;m->b.sound_context=&cues;
+ for(unsigned tick=0;tick<50;++tick){
+  const gh_actor_motion_status step=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+  if(step)fprintf(stderr,"charge step %u pc %x status %u cues %u\n",tick,pc,step,cues);
+  CHECK(!step);
+ }
+ /* Frames 5 and 13 request sound in each loop, then frame 5 once more. */
+ CHECK(cues==9&&!ended&&word(p+0x41c)==0x4117ff94u&&word(p+0x430)==0x412fff92u&&
+    (word(p+0x3ac)&0xffffu)==0x9c1&&p[0x436]==4&&word(p+0x3a8)==0x3fbfffedu&&
+    m->sequence_window==1.499997735f&&m->step_dt==1.499997735f&&!m->original_call.release_previous);
+ memset(p+0x54c,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x17cc,0,4);memset(p+0x17ca,0,2);
+ memset(p+0x16e8,0,8);memset(p+0x17a4,0,20);memset(p+0x17b4,0,4);memset(p+0x5b4,0,8);
+ p[0x17b8]=p[0x17bb]=p[0x17bd]=1;p[0x17b9]=p[0x17ba]=p[0x17bc]=0;
+ memcpy(bound,p,size);const gh_actor_motion active=*m;const gh_actor_model active_model=*live.model;uint8_t clean_heat[sizeof(heat)],expected_heat[sizeof(heat)];
+ memset(init->heat,0,sizeof(heat));memcpy(init->heat,&(float){100},4);memcpy(clean_heat,init->heat,sizeof(heat));
+ CHECK(!gh_game_heat_gain_002a9978(init,e->b.work,e->b.save,2,&pc)&&!gh_game_heat_gain_002a9978(init,e->b.work,e->b.save,4,&pc));
+ memcpy(expected_heat,init->heat,sizeof(heat));
+ for(int bad=19;bad>=0;bad--){
+  memcpy(p,bound,size);*m=active;e->resource=resource;e->published=1;*live.model=active_model;live.model->motion_owner=m;
+  memcpy(init->heat,clean_heat,sizeof(heat));init->random=random;memcpy(body->bytes,packet,sizeof(packet));
+  memset(body->bytes+0x40,0,4);memcpy(body->bytes+0x44,&(uint32_t){0x0012000a},4);
+  memcpy(body->bytes+0x4c,&(uint32_t){12},4);memcpy(body->bytes+0x60,&(uint32_t){3},4);*source=&player.view;
+  gh_title_player_view copied=player.view;
+  if(bad==1)m->original_call.release_previous=1;if(bad==2)m->original_call.candidate_offset+=4;
+  if(bad==3)e->resource.source.generation++;if(bad==4)e->published=0;
+  if(bad==5)p[0x16d5]^=4;if(bad==6)p[0x16d1]^=0x10;if(bad==7)p[0x3ac]^=1;
+  if(bad==8)m->sequence_time++;if(bad==9)m->b.borrowed_resource_handle=1;if(bad==10)p[0x17c3]=1;
+  if(bad==11)body->bytes[0x44]++;if(bad==12)body->bytes[0x4c]++;if(bad==13)body->bytes[0x60]=1;
+  if(bad==15)memcpy(p+0x16e8,&(uint32_t){181},4);if(bad==16)m->sequence_window=1;
+  if(bad==17)*source=&copied;if(bad==18)memcpy(p+0x54a,&(uint16_t){24},2);if(bad==19)p[0x17ca]=1;
+  uint8_t *before=malloc(size);CHECK(before);memcpy(before,p,size);gh_enemy202_hit_call take={0};
+  gh_game_scene_tables *actors=enemy->b.actors;if(!bad)enemy->b.actors=NULL;
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&take,enemy,&player.view,bad==14?2:3,&pc);
+  if(bad){CHECK(status&&!take.phase&&!memcmp(before,p,size)&&!memcmp(clean_heat,init->heat,sizeof(heat))&&
+    !memcmp(&random,&init->random,sizeof(random)));free(before);continue;}
+  enemy->b.actors=actors;
+  CHECK(status&&pc==0x131e10&&take.phase==4&&!take.reacted&&(word(p+0x548)>>16)==124&&
+    word(p+0x17ac)==148&&word(p+0x17b4)==24&&word(p+0x16e8)==20&&
+    !memcmp(expected_heat,init->heat,sizeof(heat))&&!memcmp(&random,&init->random,sizeof(random)));
+  memcpy(before,p,size);m->original_call.candidate_offset++;
+  CHECK(gh_enemy202_hit_0020a178(&take,enemy,&player.view,3,&pc)&&pc==0x20a4e8&&take.phase==4&&
+    !memcmp(before,p,size)&&!memcmp(expected_heat,init->heat,sizeof(heat))&&!memcmp(&random,&init->random,sizeof(random)));
+  m->original_call.candidate_offset--;
+  CHECK(!gh_enemy202_hit_0020a178(&take,enemy,&player.view,3,&pc)&&take.phase==5&&take.reacted&&
+    word(p+0x2f4)==0x701&&(word(p+0x548)>>16)==124&&word(p+0x17a4)==24&&word(p+0x17a8)==24&&
+    word(p+0x16d0)==0x04301002u&&!memcmp(expected_heat,init->heat,sizeof(heat))&&!memcmp(&random,&init->random,sizeof(random)));
+  memcpy(before,p,size);CHECK(!gh_enemy202_hit_0020a178(&take,enemy,&player.view,3,&pc)&&!memcmp(before,p,size)&&
+    !memcmp(expected_heat,init->heat,sizeof(heat))&&!memcmp(&random,&init->random,sizeof(random)));
+  gh_game_mt expected=random;uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==(45u<<(draw&1))&&
+    word(p+0x5b8)==0x42b40000u&&!memcmp(&expected,&init->random,sizeof(expected)));
+  for(unsigned n=0;n<3;n++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));take.phase=9;
+  CHECK(!gh_enemy202_impact_00271810(&take,enemy,&player.view,&pc)&&take.phase==10&&
+    take.impact.bank==0x58&&take.impact.index==0x12&&take.impact.heat_after_critical&&
+    !gh_enemy202_impact_00271810(&take,enemy,&player.view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  free(before);
+ }
+ *source=previous;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));init->random=random;init->continue_count=continues;
+ memcpy(e->b.save.bytes+0x1c,&old_score,4);memcpy(init->enemies+0x514,&manager,4);
+ e->resource=resource;e->published=1;memcpy(p,saved,size);*m=old;*live.model=model;
+ for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+i*0x220,0x220);
+ free(parts);free(bound);free(saved);
+ puts("PASS actual R103 MD2 stamp5 C0 charge95C/964 loop4 sample9.499897/9C1:148->124/701,one Heat prefix,wall retry,stun45/90,critical impact4MT and19 immutable refusals");return 0;
+}

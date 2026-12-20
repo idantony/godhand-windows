@@ -62,7 +62,9 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const unsigned in_arena=bindings->entry.work->room==0x103;
   const unsigned arena_boss=in_arena&&stamp<2;
   const unsigned timed_md2=in_arena&&(stamp==4||stamp==5)&&(kind==0x3d||kind==0x37);
-  const unsigned arena_md2=(in_arena&&kind==0x42)||timed_md2;
+  const unsigned arena_f6_md2=in_arena&&(stamp==4||stamp==5)&&!bank&&cue==0xf6&&
+      (kind==0x3c||kind==0x3e);
+  const unsigned arena_md2=(in_arena&&kind==0x42)||timed_md2||arena_f6_md2;
   const unsigned split=kind==0x3e||kind==0x3f||kind==0x42;
   const unsigned deflect=kind==0x49;
   const unsigned charge=kind==0x42&&bank==0&&cue==0xf5;
@@ -366,9 +368,15 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
       if(wrong==33)init->hitarea_native->actors[take.index]=&copied_player;
       if(wrong==34)memcpy(p+0x6f0,&(uint32_t){1},4);
       if(wrong==35)memcpy(p+0x708,&(uint32_t){1},4);
-    }else if(wrong==26){ /* EM02's shared table also contains 3E/F6. */
+    }else if(wrong==26){
+      /* A complete default-bank 3E packet must not gain access through
+       * the new CORE F6 class. Keep its split internally consistent so
+       * only the unadmitted sound class can reject this mutation. */
       frame.pending_damage_kind=0x3e;
-      memcpy(take.bytes+0x44,&(uint32_t){0x003e00f6},4);
+      frame.pending_damage=(int32_t)(take_power-take_power/4u);
+      memcpy(raw+0x160c,&(uint32_t){take_power/4u},4);
+      memcpy(take.bytes+0x40,&(uint32_t){UINT32_MAX},4);
+      memcpy(take.bytes+0x44,&(uint32_t){0x003e0000},4);
     }
     for (unsigned retry = 0; retry < 2; ++retry) {
       const gh_player_frame_status result=gh_game_player_frame_00108ab0(&frame,&pb);
@@ -468,13 +476,29 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
       !abort_sound.flags_ac&&!abort_sound.flags_b0&&!word(raw+0x160c)&&
       word(raw+0x548)==(expected_hp<<16|100u)&&probe.sounds==2&&probe.successful_sounds==1);
     printf("PASS MD2 stamp%u timed %02X, score -160, no residual, 27 refusals and sound retry\n",stamp,kind);
+  }else if(arena_f6_md2&&kind==0x3c){
+    /* 41BB04 ->109FAC adds 40 stagger, with no retained power or MT.
+     * Verify the real abort/selector and an idempotent solid retry. */
+    memset(raw+0x1620,0,4);
+    for(unsigned retry=0;retry<2;++retry){
+      CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.frontier==0x1351d8&&frame.damage_stage==7&&frame.stage==11&&
+        !abort_sound.flags_ac&&!abort_sound.flags_b0&&word(raw+0x2f4)==0x101&&
+        word(raw+0x5f4)==40&&word(raw+0x5f8)==150&&!word(raw+0x160c)&&
+        word(raw+0x548)==(expected_hp<<16|100u)&&word(init->heat+4)==heat_after&&
+        (uint16_t)word(bindings->entry.save.bytes+0x1c)==score_after&&
+        !memcmp(&random_before_damage,&init->random,sizeof(random_before_damage))&&
+        probe.sounds==2&&probe.successful_sounds==1);
+    }
+    printf("PASS R103 MD2 stamp%u 3C/F6 unsplit, 27 refusals and solid retry\n",stamp);
   }else if(arena_md2){
     /* Resume after the deliberate stop-handle pause. Run the real zero-handle
      * abort and 109F80 living selector, stopping before the solid update. */
     memset(raw+0x1620,0,4);
     CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
       frame.frontier==0x1351d8&&frame.damage_stage==7&&frame.stage==11&&
-      !abort_sound.flags_ac&&!abort_sound.flags_b0&&word(raw+0x2f4)==0x02000301u&&
+      !abort_sound.flags_ac&&!abort_sound.flags_b0&&
+      word(raw+0x2f4)==(kind==0x42?0x02000301u:0x301u)&&
       word(raw+0x160c)==retained&&word(raw+0x548)==(expected_hp<<16|100u)&&
       probe.sounds==2&&probe.successful_sounds==1);
     /* The fall's two 11ADD8 samples latch, then settle the retained power.
@@ -491,8 +515,8 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
         (uint16_t)word(bindings->entry.save.bytes+0x1c)==score_after&&
         !memcmp(&random_before_damage,&init->random,sizeof(random_before_damage))&&probe.sounds==2);
     }
-    printf("PASS R103 MD2 stamp%u 42/%X 27 rejects, ELF fall v2, residual%u settled once HP%u->%u\n",
-      stamp,cue,retained,expected_hp,expected_hp-loss);
+    printf("PASS R103 MD2 stamp%u %02X/%X 27 rejects, ELF fall v%u, residual%u settled once HP%u->%u\n",
+      stamp,kind,cue,kind==0x42?2u:0u,retained,expected_hp,expected_hp-loss);
   }
   if(deflect){
     /* Bounded PL00 suffix: real ELF dispatch, then CORECF must precede the

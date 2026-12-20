@@ -3985,6 +3985,26 @@ static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_ti
     p[0x17c3]<=1&&default_landed_sample_flags(m,p,2u*p[0x17c3]);
 }
 
+/* 224498 chooses 95C/964 at rank 3 with C0, start 0 and blend 3. Its
+ * authored speed 1.4999977 and two intervals publish 9C1 through the
+ * 17-frame charge. The end counter records completed loops. */
+static int registered_r103_md2_charge_critical(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return r103_arena_em0a(enemy,p)&&gh_effect_registered_em0a_charge_owner(m->b.model,&e->object.view)&&
+    registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x46)==0x12&&
+    half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
+    !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+    !p[0x17c3]&&!p[0x622]&&word(p+0x16d0)==0x04301002u&&word(p+0x16d4)==0x08000000u&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&number(p+0x1734)<=0&&number(p+0x1740)<=0&&
+    word(p+0x16e8)<=200&&registered_reaction_call(e,m,0,0)&&m->motion.frames==17&&
+    m->sequence_time>=0&&m->sequence_time<16&&word(p+0x3a8)==0x3fbfffedu&&
+    m->sequence_window==number(p+0x3a8)&&m->step_dt==number(p+0x3a8)&&
+    arena_motion_sample_pair(m,p,0x95c,0x964,3,0,2,0x9c1);
+}
+
 /* Both C5C and 930 overlap SEQ100 and SEQ800 before their first
  * attack interval. +430 can already point at SEQ901. Recheck the
  * completed C1 sample at +41C, including the row's own trigger. */
@@ -4222,6 +4242,9 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     if(!body||!body->bytes||body->size<0x64)return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
+    if(effect==0x12&&power==12&&registered_r103_md2_charge_critical(enemy,body,player)&&
+       word(p+0x2f4)==0x701u&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+24u&&
+       word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==24)return 1;
     if(enemy->entry.request.object_kind==0x204){
         if(!registered_r103_md2_amplified_take(enemy,body,player,after_timers)||
            word(p+0x16d0)!=0x04200002u||!half(p+0x54a))return 0;
@@ -10397,6 +10420,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20A4E8 selects +4 Heat below rank five. 20A574 doubles Give07
      * and Give12, clearing the grab brace before the standing probes.
      * Authenticate before the first Heat grant and again on resume. */
+    const int arena_charge_input=effect==0x12&&r103_arena_em0a(enemy,p)&&word(p+0x2f4)==0x31a00u;
+    const int arena_charge_amplified=arena_charge_input&&rank==3&&
+        registered_r103_md2_charge_critical(enemy,body,player);
+    if(arena_charge_input){
+        const int committed=call->phase==3||call->phase==4;
+        if(!arena_charge_amplified||(!call->phase&&half(p+0x17ca))||
+           (call->phase&&call->effect!=0x12)||
+           (committed?(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+24u||word(p+0x17b4)!=24):
+             (half(p+0x54a)<=24||word(p+0x16e8)>180)))
+            return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
+                __LINE__,call,&enemy->entry,body,source,player,rank);
+    }
     const int arena_md2_amplified=r103_arena_em0a(enemy,p)&&(md2_sequence&0x100u)&&
         (call->phase||!half(p+0x17ca))&&
         ((effect==0x12&&half(p+0x2f4)==0x4b00)||(effect==7&&half(p+0x2f4)==0x1500));
@@ -10432,7 +10467,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (word(p+0x16d4)!=0x08000400u||!gate_md2_critical_sample(enemy,body,player,0)))
         return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
-    const int md2_amplified=gate_md2_amplified||north_timed||arena_heat_critical||arena_md2_amplified||
+    const int md2_amplified=arena_charge_amplified||gate_md2_amplified||north_timed||arena_heat_critical||arena_md2_amplified||
         (rank==2&&dependency==0x20a&&r105_md2_amplified_take(enemy,body,player))||
         (rank==1&&word(p+0x16d4)==0x08000400u&&
         ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&

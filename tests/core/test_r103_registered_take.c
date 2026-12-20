@@ -1484,6 +1484,17 @@ int main(int argc,char **argv)
      * Stamp5 keeps the original 4500p1 or 1A00p3. */
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,0,20,0x37,UINT32_MAX,0,0x3f800000,20,91));
+    /* The registered EM04 MD2 1500p1 publishes
+     * Give20/3E/F6 (quarter retained) and Give20/3C/F6 (unsplit).
+     * Stamp4 advances AI after publication; stamp5 keeps the issuing move.
+     * Exercise both owners and their committed 1.5x power through real
+     * Give/collision/Take, all refusals, sound retry and ELF reactions. */
+    for(unsigned stamp=4;stamp<=5;++stamp){
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,20,0x3c,0,0xf6,0x3f800000,20,91));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,20,0x3c,0,0xf6,0x3fc00000,30,86));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,20,0x3e,0,0xf6,0x3f800000,20,93));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,20,0x3e,0,0xf6,0x3fc00000,30,90));
+    }
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,0x29,20,0x42,0,0xf6,0x3f800000,20,93));
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,0x29,20,0x42,0,0xf6,0x3fc00000,30,90));
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,10,40,0x42,0,0xf5,0x3f800000,40,86));
@@ -1510,6 +1521,7 @@ int main(int argc,char **argv)
         CHECK(!check_r103_md2_amplified(owner,init,i,disc,elf,elf_size,i==4?1:2));
         if(i==4)CHECK(!check_r103_md2_amplified(owner,init,i,disc,elf,elf_size,3));
     }
+    CHECK(!check_r103_md2_charge_critical(owner,init));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,4));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,5));
     CHECK(!check_r103_md2_timed(owner,init,elf,elf_size,&deflect_effects,disc));
