@@ -1,7 +1,7 @@
 /* Original R302 whole EMS: row0 EM52 boss; rows1/2 remain deferred EM52/204,21E. */
 static unsigned r302_bank_refs(const gh_game_effects *effects,int bank)
 {for(unsigned i=0;i<64;i++)if(effects->resources[i].kind==bank)return effects->resources[i].references;return 0;}
-static void check_r302_em52(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
+static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned attack15_case)
 {
  size_t rn,en,xn,cn,ln;uint8_t *rd=load(disc,"st3/r302.dat",&rn),*em=load(disc,"em/em52.dat",&en),
   *aux=load(disc,"em/em20.dat",&xn),*core=load(disc,"etc/core.dat",&cn),*language_data=load(disc,"etc/core_usa.bin",&ln);
@@ -183,6 +183,62 @@ static void check_r302_em52(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
  C(!moved&&move.original_returned&&word(p+0x430)==sample&&word(p+0x16e4)==timer);
  const uint64_t returned=hash(p,actor->view.size);
  C(!gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elf_bytes)&&returned==hash(p,actor->view.size));
+ /* Start from the real first Move above. Only the original chooser's
+  * published 1500 decision is staged; every attack C1 is opened/stepped
+  * through 208BE0, with the actual player, room/nav and cloth owners. */
+ unsigned attack15_cases=0;
+ const uint16_t heat_before=(uint16_t)(saved[0x1c]|saved[0x1d]<<8);
+ for(unsigned high=0;high<2;high++)for(unsigned activation=0;activation<2;activation++)for(unsigned variant=0;variant<4;variant++){
+  if(attack15_case!=high*8+activation*4+variant)continue;
+  uint32_t seed=0,draw=0,extra=0;gh_game_mt expected;
+  do {gh_game_mt_seed_0030f2b0(&expected,++seed);C(!gh_game_mt_next_0030f348(&expected,&draw));}while((draw&3u)!=variant);
+  if(activation)C(!gh_game_mt_next_0030f348(&expected,&extra));
+  gh_game_mt_seed_0030f2b0(&init->random,seed);
+  saved[0x1c]=high?255:0;saved[0x1d]=high?127:0;put(player.view.bytes+0x15f4,activation?0x1000:32);
+  put(p+0x2f4,0x1500);put(p+0x6ec,0);p[0x1864]=0;
+  gh_enemy202_move attack={0};
+  C(!gh_enemy202_move_bind_navigation(&attack,&nav)&&!gh_enemy202_move_bind_scene_jump(&attack,&at,&room_bundle)&&
+    !gh_enemy202_move_bind_opacity(&attack,&opacity)&&!gh_enemy202_move_bind_room_state(&attack,&room)&&
+    !gh_enemy204_move_bind_springs(&attack,&cloth,&pivot));
+  const unsigned row=activation?(extra&1u?0x257c:0x2584):(const unsigned[]){0x2534,0x2540,0x2570,0x2564}[variant];
+  moved=gh_enemy202_move_00208be0(&attack,live.enemy202,&player.view,elf,elf_bytes);
+  fprintf(stderr,"A15 h%u a%u v%u status%d pc%X stage%u/%u row%X sample%08X flags%X phase%u mt%u\n",high,activation,variant,moved,attack.frontier,attack.stage,attack.substate67_stage,attack.reaction_resource_offset,word(p+0x430),(unsigned)(p[0x3ac]|p[0x3ad]<<8),p[0x2f6],init->random.index);
+  C(motion->original_call.complete&&motion->original_call.release_previous&&motion->original_call.start_frame_bits==0&&
+    motion->original_call.blend_frames==10&&motion->original_call.flags==0&&
+    motion->motion.offset==word(em+row)&&motion->sequence_offset==word(em+row+(high&&!activation?8:4)));
+  C(word(p+0x1874)==(activation?5:20)&&word(p+0x1888)==(activation?5:20)&&
+    word(p+0x1870)==(activation?3:0)&&word(p+0x1884)==(activation?3:0)&&
+    word(p+0x1878)==0x37&&word(p+0x188c)==(activation?0x37:0x3e));
+  if(variant<2){
+   C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&attack.frontier==0x2a8608&&attack.substate67_stage==168&&
+     !p[0x2f6]&&word(p+0x5f0)==(high?50:37)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   const gh_game_mt mt=init->random;const uint64_t unchanged=hash(p,actor->view.size);
+   C(gh_enemy202_move_00208be0(&attack,live.enemy202,&player.view,elf,elf_bytes)==moved&&
+     attack.frontier==0x2a8608&&unchanged==hash(p,actor->view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
+  }else {
+   C(!moved&&attack.original_returned&&p[0x2f6]==1&&word(p+0x5f0)==(high?49:36));
+   uint32_t cloth_draw;C(!gh_game_mt_next_0030f348(&expected,&cloth_draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  if(variant>=2){
+   for(unsigned bad=0;bad<2;bad++){
+    const uint32_t mode=word(p+0x2f4);const gh_game_mt no_draw=init->random;
+    if(bad)p[0x2f7]=1;else p[0x2f6]=2;gh_enemy202_move denied={0};
+    C(gh_enemy202_move_00208be0(&denied,live.enemy202,&player.view,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&denied.frontier==0x21a538&&!memcmp(&no_draw,&init->random,sizeof(no_draw)));put(p+0x2f4,mode);
+   }
+   for(unsigned frame=1;frame<120;frame++){
+    attack=(gh_enemy202_move){0};
+    C(!gh_enemy202_move_bind_navigation(&attack,&nav)&&!gh_enemy202_move_bind_scene_jump(&attack,&at,&room_bundle)&&
+      !gh_enemy202_move_bind_opacity(&attack,&opacity)&&!gh_enemy202_move_bind_room_state(&attack,&room)&&
+      !gh_enemy204_move_bind_springs(&attack,&cloth,&pivot));
+    moved=gh_enemy202_move_00208be0(&attack,live.enemy202,&player.view,elf,elf_bytes);
+    if(moved||p[0x2f5]!=0x15){fprintf(stderr,"A15 continuation h%u a%u v%u frame%u status%d pc%X state%X stage%u sample%08X flags%X\n",high,activation,variant,frame,moved,attack.frontier,word(p+0x2f4),attack.substate67_stage,word(p+0x430),(unsigned)(p[0x3ac]|p[0x3ad]<<8));break;}
+   }
+   C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&attack.frontier==0x2cb418);
+  }
+  attack15_cases++;
+ }
+ saved[0x1c]=(uint8_t)heat_before;saved[0x1d]=(uint8_t)(heat_before>>8);put(player.view.bytes+0x15f4,32);
+ C(attack15_cases==1);
  init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!r302_bank_refs(effects,0x72)&&!r302_bank_refs(effects,0xaa)&&
    !effects->emd_tables[0x72].bytes&&!effects->emd_tables[0xaa].bytes&&!init->enemy_top&&!init->enemy_last&&
@@ -194,4 +250,10 @@ static void check_r302_em52(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(rh==hash(rd,rn)&&eh==hash(em,en));free(init);free(effects);free(esp);free(emit);free(rd);free(em);free(aux);free(core);free(language_data);
  puts("PASS R302 full3row EMS/real EM52 Init,72/AA collision retry,39parts/HP2000/motion1418/scale1.1/AI/sixspring/singleBossHUD/4MT,24HP+rank0/8speedranks,three pinnedDATs,deferredrows/sourceimmutable/nativecleanup");
+}
+/* Each case reaches a genuine suspended original call. It owns its full
+ * Init/Move/cleanup lifetime; never rebind a later case over pending audio. */
+static void check_r302_em52(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
+{
+ for(unsigned which=0;which<16;which++)check_r302_em52_case(disc,elf,elf_bytes,which);
 }

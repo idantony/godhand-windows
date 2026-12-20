@@ -2953,13 +2953,17 @@ static int transform_burst_class2(const uint8_t *r)
 }
 
 static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_bindings*b,const uint8_t*r){
- const int r103_ambient_class2=r[0x128]==2&&b->work->room==0x103&&
-   c->configuration_305e88&&!c->request.index&&
-   (c->row==11||c->row==13||c->row==15)&&
+ /* R404 SSD rows 2,4,...,14 share R103's parentless class 2
+  * transform. The first five have the authored 60/10 repeat fields. */
+ const int ambient_class2=r[0x128]==2&&c->configuration_305e88&&!c->request.index&&
+   ((b->work->room==0x103&&(c->row==11||c->row==13||c->row==15))||
+    (b->work->room==0x404&&c->count==15&&c->row>=2&&c->row<=14&&!(c->row&1)&&
+     w(r+0xbc)==(c->row<=10?0xff0108u:0xff0106u)&&w(r+0xc0)==0x10000u&&
+     w(r+0x128)==0xff000102u&&w(r+0x130)==1&&w(r+0x134)==(c->row<=10?0xa3cu:0u)))&&
    w(r)==0x1e300010u&&w(r+4)==0x00800000u&&r[0xbe]==0xff&&!r[0x133]&&
    w(r+0x24c)==0&&w(r+0x250)==0&&w(r+0x254)==0&&!r[0x27c];
  const int burst=transform_burst_source(c,b);
- const int curved=r103_ambient_class2||event_class2(c,b,r)||
+ const int curved=ambient_class2||event_class2(c,b,r)||
      (burst&&c->request.index==0x3d&&!c->row&&r==c->est.bytes+16&&transform_burst_class2(r));
  if(r[0x128]&&!curved)
   return fail(c,r[0x128]==1?0x304d70:r[0x128]==2?0x304db0:r[0x128]==3?0x304df0:0x304d48,GH_EFFECT_UNSUPPORTED);

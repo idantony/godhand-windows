@@ -57,6 +57,7 @@ struct voice {
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_r204_fire;gh_object_view r204_fire_resource;
  uint8_t registered_r404_press;gh_object_view r404_press_resource;
+ uint8_t registered_r303_partner;gh_object_view r303_partner_resource;
  uint8_t registered_transform_fade;
  /* 1C9D6C is shared by room OM363 and detached EMS OM361/OM363.
   * Retain the resource kind through deferred PCM submission. */
@@ -812,6 +813,47 @@ static int r100_stamp10_direct5_actor(const struct voice *v)
     (w(actor+0x16d4)&0x400u);
 }
 
+/* 241F58's D60 record at frame4 resolves original20F SES4/5.
+ * Pending PCM keeps the admitted resource witness after the C1 changes. */
+static int r303_partner_voice_owner(const gh_actor_model *m)
+{
+ if(!m||!gh_enemy_entry_model_is_registered(m)||!gh_enemy_entry_model_has_registered_resource(m)||
+    !m->work||!m->enemy_entry||m->root.size<0x186c)return 0;
+ const gh_enemy_entry *e=m->enemy_entry;const uint8_t *p=m->root.bytes;
+ return gh_enemy278_is_r303_partner(&e->request,m->work->room)&&m==&e->initialize.model.model&&
+    e->initialize.model.occurrence==1&&m->part_count==29&&w(p+0x1644)==e->request.flags&&
+    w(p+0x1648)==0x20f&&!w(p+0x164c)&&p[0x1650]==13&&p[0x1651]==1&&
+    w(p+0x564)==0x20f&&p[0x17c3]<=1;
+}
+static int r303_partner_voice_live(const struct voice *v)
+{
+ if(!v->registered_r303_partner||!r303_partner_voice_owner(v->model)||v->part_index!=-1||v->requested_program!=4)return 0;
+ const gh_enemy_entry *e=v->model->enemy_entry;const gh_object_view *r=&v->r303_partner_resource;
+ const gh_game_objects *holder=e->resource_from_room?e->b.room_objects:e->b.global_objects;
+ return holder&&r->bytes==e->resource.bytes&&r->file_extent_known&&r->file_extent==e->resource.file_extent&&
+   r->file_extent<=r->size&&r->bytes==v->sequence_resource&&
+   !gh_game_objects_validate_source(holder,&r->source,r->bytes,r->file_extent);
+}
+static int r303_partner_voice_origin(const gh_actor_model *m,int32_t part,int16_t program,
+ const gh_sequence_sound_proof *o,const void *key)
+{
+ if(!o||!r303_partner_voice_owner(m)||o->model!=m||part!=-1||program!=4||
+    o->source_bank!=1||o->bank!=1||o->source_program!=4||o->program!=4||o->source_flags||o->variations||o->record_index)return 0;
+ const gh_actor_motion *motion=m->motion_owner;const gh_enemy_entry *e=m->enemy_entry;
+ const uint8_t *p=m->root.bytes,*r=o->resource;
+ if(!motion||key!=&motion->pending_sound||w(p+0x2f4)!=0x17b00||motion->b.model!=m||
+    motion->b.work!=m->work||r!=e->resource.bytes||motion->b.resource!=r||o->resource_bytes!=e->resource.file_extent||
+    motion->b.resource_bytes!=o->resource_bytes||o->resource_bytes<0xd68||
+    !motion->bound||!motion->complete||!motion->sequence_valid||motion->motion.offset!=w(r+0xd60)||
+    o->sequence_offset!=w(r+0xd64)||motion->sequence_offset!=o->sequence_offset||
+    h(motion->pending_sound.sequence_record)!=4)return 0;
+ const gh_actor_motion_invocation *call=&motion->original_call;
+ return call->complete&&!call->release_previous&&call->model==m&&call->work==m->work&&call->resource==r&&
+    call->resource_bytes==o->resource_bytes&&call->motion_offset==motion->motion.offset&&call->candidate_offset==o->sequence_offset&&
+    !call->start_frame_bits&&!motion->start_frame_bits&&!call->blend_frames&&!motion->blend_frames&&
+    call->flags==motion->flags&&motion->flags==2u*p[0x17c3];
+}
+
 static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
@@ -1097,7 +1139,7 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
       (h(actor+0x2f4)==0x1500&&actor[0x2f6]==1)||
       (h(actor+0x2f4)==0x6300&&actor[0x2f6]==7))));
  const int em0f=!north_saved&&(landing_cue||run_cue)&&gain==125&&
-    (em0f_state||(detached&&w(sample)==em0f_offset));
+    (em0f_state||(landing_cue&&r303_partner_voice_live(v))||(detached&&w(sample)==em0f_offset));
  const uint32_t dependency=em0f?0x20f:em02?0x202:em27?0x227:gain==127?0x200:gain==125?0x203:0;
  if(!dependency||(direct_five&&!em27&&!em00_direct5))return 0;
  if(root&&!north_saved){
@@ -1118,7 +1160,7 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
    * The local SEQ and 2559F0 air cue have separate origin checks. */
   const int balcony=em27&&(registered_local||v->registered_card_air)&&
       gh_enemy_entry_model_is_r103_balcony(v->model);
-  if(h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!r200_em00_stamp2&&!balcony)return 0;
+  if(h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!r200_em00_stamp2&&!balcony&&!r303_partner_voice_live(v))return 0;
  }else if(!root&&!v->combat_profile)return 0;
  const int random_variant=program==request&&!direct_five&&(!(em02||em0f)||program==4);
  const unsigned variants=random_variant?0x10185u:0x10085u;
@@ -6669,6 +6711,11 @@ static int retained_long_grab_death_proof(const gh_se_voice_engine *s,const void
 static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin,const gh_om_item_heat_benefit *roulette,const char **disposition){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
+ /* Authenticate this newly recovered caller before the shared variant draw. */
+ if(program==4&&bank!=0&&bank!=2&&bank!=3&&model->enemy_entry&&model->work&&
+    gh_enemy278_is_r303_partner(&model->enemy_entry->request,model->work->room)){
+  if(!resolved_origin||!r303_partner_voice_origin(model,part,program,origin,key))return unsupported(s,0x2cbf78);
+ }
  gh_object_source_witness birth_source={0};int birth_source_known=0;
  const gh_om_factory *item_factory=NULL;const gh_om_object *item_spawn=NULL;
  if(!bank&&program==0xfa&&(h(model->root.bytes+0x2fe)==0x3e2||gh_om_roulette_orbs(h(model->root.bytes+0x2fe)))){
@@ -6983,6 +7030,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->counter_resource_bytes=origin->resource_bytes;
     v->default_grab_source=model->enemy_entry->resource.source;
     if(default_grab_sequence_origin(v,origin))v->sequence_default_grab=1;
+   }
+   if(resolved_origin&&bank!=0&&bank!=2&&bank!=3&&program==4&&r303_partner_voice_origin(v->model,v->part_index,v->requested_program,origin,key)){
+    v->registered_r303_partner=1;v->r303_partner_resource=model->enemy_entry->resource;v->sequence_resource=origin->resource;
    }
    /* The 242814 introduction and the 7000 counter both issue local
     * program 4 before the variant draw. Keep the sampled source when
@@ -7940,11 +7990,14 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  /* Floor 4 selects CORE52/53 on the R102 ramp and Stage 2 exits.
   * Share the PL00 identity, sample and fade path across those rooms. */
  const int ramp=(room==0x102||room==0x200||room==0x201||room==0x204)&&v->requested_program==0x52;
+ /* The R400 exit uses CORE55/56. Both rows share the same PCM, but the
+  * selected slot and the narrow pitch range survive the fade. */
+ const int factory=(room==0x400||room==0x402)&&v->requested_program==0x55&&v->source_owner;
  /* CORE channel 0B includes the directly submitted 1D and 29 cues.
   * It uses one fixed PCM row, no alternate selection or attached part. */
  const int direct=room==0x200&&!v->info.pending&&v->source_owner&&
     v->requested_program==v->info.program&&h(v->descriptor+6)==0x020b;
- if(room!=0x102&&room!=0x100&&!ramp&&!direct&&!street_walk)return 0;
+ if(room!=0x102&&room!=0x100&&!ramp&&!factory&&!direct&&!street_walk)return 0;
  if(kind==0x100){
   /* The R100 exit and R102 map fade both enter 2CEA00 with an
    * already submitted finite walk. Validate the actual selected row,
@@ -7966,15 +8019,14 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
       w(p+16)==0x00190019&&w(p+20)==0x005a0040&&w(p+24)==0x0080ff80&&
       !w(p+28)&&w(p+32)==(variant?5u:0x105u)&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
   }
-  /* CORE46/47 and 52/53 share pitch, envelope and gain flags.
-   * Their sample slots and volumes differ. */
-  if(!live_player||(!ramp&&v->requested_program!=0x46))return 0;
+  /* All three floor pairs use the same envelope and gain flags. */
+  if(!live_player||(!ramp&&!factory&&v->requested_program!=0x46))return 0;
   const unsigned variant=(unsigned)v->info.program-(unsigned)v->requested_program;
-  const unsigned slot=(ramp?57u:47u)+variant;
+  const unsigned slot=(factory?60u:ramp?57u:47u)+variant;
   return variant<=1&&v->info.sample_slot==slot&&v->flags1c==5&&
      w(p)==(uint32_t)v->info.program<<16&&w(p+4)==0x021c0000u+slot&&
-     w(p+8)==0x41&&w(p+12)==0x00200000&&w(p+16)==(ramp?0x00320032u:0x00190019u)&&
-     w(p+20)==0x005a0040&&w(p+24)==0x0100ff00&&!w(p+28)&&
+     w(p+8)==0x41&&w(p+12)==0x00200000&&w(p+16)==((ramp||factory)?0x00320032u:0x00190019u)&&
+     w(p+20)==0x005a0040&&w(p+24)==(factory?0x001effe2u:0x0100ff00u)&&!w(p+28)&&
      w(p+32)==(variant?5u:0x105u)&&w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44);
  }
 
@@ -8038,6 +8090,8 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
      gh_audio_sample_at(s->registry,0,om361?136:144,&sample,&tail)||sample.size!=16||
      !om363_ground_voice_profile(v,0,v->requested_program,descriptor,sample.data))return unsupported(s,0x2ce588);
  }
+ if(v->registered_r303_partner&&v->info.pending&&!r303_partner_voice_live(v))
+  return unsupported(s,0x2ce588);
  if(v->registered_r404_press&&v->info.pending){
   uint8_t descriptor[48];gh_sound_span sample,tail;
   if(!r404_press_bank(s->registry)||gh_audio_get_program(s->registry,2,0xb5,0,descriptor)||
