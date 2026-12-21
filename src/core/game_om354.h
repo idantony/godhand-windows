@@ -1,10 +1,17 @@
 #ifndef GH_GAME_OM354_H
 #define GH_GAME_OM354_H
 #include "game_om_initialize.h"
+#include "game_om_sub.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 typedef gh_om_init_state gh_om354_state;
+/* Original429's600 cOmSub keeps typed root identity and a pending numeric
+ * result across failed callbacks/hierarchy updates, never guest pointers. */
+typedef struct {gh_om_init_state common;gh_om_sub_binding travel;gh_om_sub_output output;
+ float offset[3];gh_motion_sound_request sound;uint8_t pending,applied,sound_active;} gh_ol29_state;
+int gh_ol29_direct_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
+
 /* Original OL29 owns its motion-controller storage, no collision box. */
 gh_scene_placement_status gh_ol29_construct_0017f4e0(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_ol29_initialize_0017f5d0(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);

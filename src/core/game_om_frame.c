@@ -736,6 +736,57 @@ static gh_object_step_status begin35d_descent(gh_om_frame_state *s,uint32_t *fro
 }
 
 /* 1AF574 and 1AF7B4 share the part transform and timer. */
+/* Original17F6C0/17F828, same root cOmSub and one SeCall2:6B per command. */
+static gh_object_step_status remove_object(gh_om_frame_state *,uint32_t *);
+static gh_object_step_status slide29_move(gh_om_frame_state*s,uint32_t*f)
+{
+ gh_ol29_state*state=(gh_ol29_state*)s->object->initialization;gh_actor_model*m=&state->common.model;
+ uint8_t*p=s->object->view.bytes;const unsigned mode=p[0x2f4];const int opening=mode==1;
+ if(!mode){p[0x764]=p[0x765]=0;return GH_OBJSTEP_OK;}
+ if(mode==3)return remove_object(s,f);
+ if(mode!=1&&mode!=2)return fail(s,s->entry,f,GH_OBJSTEP_UNSUPPORTED);
+ if(p[0x2f5]>1)return GH_OBJSTEP_OK; /* Original switch default. */
+ if(!p[0x2f5]){
+  if((opening&&p[0x764]==1)||(!opening&&!p[0x764])){if(!opening)memset(p+0x2f4,0,4);return GH_OBJSTEP_OK;}
+  if(!s->special_phase){
+   const float local[]={opening?-0x1.666666p-1f:0x1.666666p-1f,0,0};float matrix[16],point[4];
+   memcpy(matrix,p+0x80,64);if(gh_scene_at_apply_world_001508d8(matrix,local,point))return fail(s,0x30a2b0,f,GH_OBJSTEP_CALLEE);
+   for(unsigned i=0;i<3;i++){state->offset[i]=add(number(s->object->view.alias_f0+i*4),-point[i]);if(!isfinite(state->offset[i]))return fail(s,0x1c6898,f,GH_OBJSTEP_UNSUPPORTED);}
+   state->travel=(gh_om_sub_binding){0};state->output=(gh_om_sub_output){0};state->pending=state->applied=0;s->special_phase=1;
+  }
+  if(s->special_phase==1){uint32_t pc=0;
+   gh_actor_motion_status e=gh_om_sub_init_position_001c6898(&state->travel,p+0x600,GH_OM_SUB_BYTES,m,-1,10,state->offset,.1f,.1f,&pc);
+   if(e)return fail(s,pc?pc:0x1c6898,f,e==GH_ACTOR_MOTION_ARGUMENT?GH_OBJSTEP_ARGUMENT:e==GH_ACTOR_MOTION_CALLEE?GH_OBJSTEP_CALLEE:GH_OBJSTEP_UNSUPPORTED);
+   state->sound=(gh_motion_sound_request){.model=m,.actor=&s->object->view,.bank=2,.program=0x6b};state->sound_active=1;s->special_phase=2;
+  }
+  if(s->special_phase==2){
+   if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);
+   uint32_t pc=0,handle=0;gh_actor_motion_status e=s->runtime.break_sound(s->runtime.context,&state->sound,&handle,&pc);
+   if(e)return fail(s,pc?pc:0x2cba48,f,e==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
+   state->sound_active=0;p[0x2f5]=p[0x765]=1;p[0x2f6]=p[0x2f7]=0;s->special_phase=3;
+  }
+ }
+ if(p[0x2f5]==1){
+  gh_om_sub_binding*sub=&state->travel;
+  if(!s->runtime_bound||!s->runtime.init||!s->runtime.canonical_rate)return fail(s,0x1c3f38,f,GH_OBJSTEP_UNSUPPORTED);
+  if(sub->stage!=2||sub->model!=m||sub->root_identity!=p||sub->record!=p+0x600||sub->record_bytes!=GH_OM_SUB_BYTES||sub->part_index!=-1||sub->count!=10||sub->position!=s->object->view.alias_f0||p[0x603]!=1)return fail(s,0x1c3f38,f,GH_OBJSTEP_ARGUMENT);
+  uint32_t pc=0;if(!state->pending){
+   gh_actor_motion_status e=gh_om_sub_step_001c3fc0(p+0x600,GH_OM_SUB_BYTES,number(s->runtime.init->enemies+0x548),*s->runtime.canonical_rate,&s->runtime.init->random,&state->output,&pc);
+   if(e)return fail(s,pc?pc:0x1c3fc0,f,e==GH_ACTOR_MOTION_ARGUMENT?GH_OBJSTEP_ARGUMENT:GH_OBJSTEP_CALLEE);
+   state->pending=1;state->applied=0;
+  }
+  while(state->applied<state->output.count){const unsigned i=state->applied;
+   gh_actor_motion_status e=gh_om_sub_apply_translation(sub,state->output.value[i],state->output.relative[i],0,&pc);
+   if(e)return fail(s,pc?pc:0x1c7310,f,e==GH_ACTOR_MOTION_ARGUMENT?GH_OBJSTEP_ARGUMENT:GH_OBJSTEP_CALLEE);
+   state->applied++;
+  }
+  if(gh_actor_model_update_hierarchy_00149eb8(m,GH_STATIC_BINARY32_REFERENCE))return fail(s,m->frontier?m->frontier:0x149eb8,f,GH_OBJSTEP_CALLEE);
+  const unsigned moving=state->output.moving;state->pending=state->applied=0;state->output=(gh_om_sub_output){0};
+  if(!moving){p[0x764]=(uint8_t)opening;p[0x765]=0;memset(p+0x2f4,0,4);}
+ }
+ return GH_OBJSTEP_OK;
+}
+
 static gh_object_step_status travel35d(gh_om_frame_state *s,int down,uint32_t *frontier)
 {
  gh_om35d_state *state=(gh_om35d_state*)s->object->initialization;
@@ -4793,8 +4844,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   s->special_phase=2;s->phase=4;
  }
  if(s->phase==1&&s->object->source.type==0x429){
-  const unsigned mode=p[0x2f4];if(mode)return fail(s,mode==1?0x17f6c0:mode==2?0x17f828:mode==3?0x17f990:s->entry,f,GH_OBJSTEP_UNSUPPORTED);
-  p[0x764]=p[0x765]=0;s->phase=4; /* True17F6B0; no opacity call. */
+  gh_object_step_status e=slide29_move(s,f);if(e)return e;s->phase=4;
  }
  if(s->phase==1&&(s->object->source.type==0x420||s->object->source.type==0x42d)&&(p[0x2f4]||p[0x2f5])){
   return fail(s,p[0x2f4]==1?0x1bc6e8:p[0x2f4]==2?0x1bc748:p[0x2f4]==3?0x1bcb18:p[0x2f5]==1?0x1bc1c8:0x1bc610,f,GH_OBJSTEP_UNSUPPORTED);

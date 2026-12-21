@@ -97,6 +97,17 @@ const gh_om_object *gh_ol29_registered_owner(const gh_actor_model*m,const gh_om_
     gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;
  if(out)*out=f;return o;
 }
+int gh_ol29_direct_sound_request(const gh_actor_model*m,const gh_motion_sound_request*r)
+{
+ const gh_om_object*o=gh_ol29_registered_owner(m,NULL);if(!o||!r)return 0;
+ const gh_ol29_state*s=(const gh_ol29_state*)o->initialization;const uint8_t*p=o->view.bytes;
+ return s->sound_active&&r==&s->sound&&r->model==m&&r->actor==&o->view&&!r->other_actor&&!r->part&&
+  r->bank==2&&r->program==0x6b&&!r->argument7&&!r->argument8&&!r->sequence_owner&&
+  (p[0x2f4]==1||p[0x2f4]==2)&&!p[0x2f5]&&s->travel.stage==2&&s->travel.model==m&&
+  s->travel.root_identity==p&&s->travel.record==p+0x600&&s->travel.record_bytes==GH_OM_SUB_BYTES&&
+  s->travel.part_index==-1&&s->travel.count==10&&p[0x603]==1;
+}
+
 gh_scene_placement_status gh_ol29_control(gh_om_object*o,unsigned command,uint32_t*pc)
 {
  static const uint32_t entry[]={0x17f9b0,0x17f9d8,0x17fa00,0x17fa78};
