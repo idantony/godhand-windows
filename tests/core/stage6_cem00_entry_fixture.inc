@@ -1,6 +1,7 @@
 /* Real unmodified st6 EMS rows, activated only through original295498.
  * Tests native cEm00 construction/Init and scoped shutdown, not room Move. */
 #include "stage6_home_fixture.inc"
+#include "r702_idle_fixture.inc"
 #include "r601_shield93_fixture.inc"
 
 static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindings *parent)
@@ -238,8 +239,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      C(!gh_enemy_actor_enter_002905d0(actor, &b, &request, 0, 0, &again) && again == object &&
        stable_serial == serial && allocated == gh_heap_used(heap) &&
        !memcmp(&stable, &init->random, sizeof(stable)));
-     if (target != 0x702 &&
-         (request.appearance == 0 || request.appearance == 2 || request.appearance == 4 ||
+     if ((request.appearance == 0 || request.appearance == 2 || request.appearance == 4 ||
           request.appearance == 5 || request.appearance == 25)) {
        gh_game_title_player player = {0};
        int present = 0;
@@ -251,10 +251,12 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
        xyz[2] += 16;
        memcpy(player.view.alias_f0, xyz, 12);
        memcpy(player.view.bytes + 0x630, xyz, 12);
-       gh_bundle_entry pfd;
+       gh_bundle_entry pfd = {0};
        gh_scene_nearcheck nav = {0};
        gh_scene_at_manager areas = {0};
-       C(!gh_bundle_find(&bundle, "PFD", 0, &pfd) && !gh_scene_nearcheck_bind_0031c1d0(&nav, &pfd) &&
+       gh_bundle_error pfd_status = gh_bundle_find(&bundle, "PFD", 0, &pfd);
+       C((!pfd_status || pfd_status == GH_BUNDLE_NOT_FOUND) &&
+         !gh_scene_nearcheck_bind_0031c1d0(&nav, pfd.bytes ? &pfd : NULL) &&
          !gh_scene_at_initialize_units_002c0f90(&areas, &bundle, heap, target, 1));
        gh_game_pl_camera camera = {0};
        gh_game_camera *prior = init->active_camera;
@@ -326,6 +328,42 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
          motion->original_call.blend_frames == (request.appearance == 2 ? 10u : 0u) &&
          !motion->original_call.flags && motion->motion.offset == word(resource + wait_row) &&
          !memcmp(&before_move, &init->random, sizeof(before_move)));
+       if (target == 0x702) {
+         const uint32_t saved_state = word(p + 0x2f4), saved_flags = word(p + 0x16d0),
+                        saved_escape = word(p + 0x16c0);
+         put(object->view.bytes + 0x16d0, saved_flags | 0x20000000u);
+         put(object->view.bytes + 0x16c0, 0x3f800000u);
+         gh_game_mt expected = init->random;
+         uint32_t draw = 0;
+         for (unsigned attempt = 0; attempt < 64; attempt++) {
+           gh_game_mt candidate = expected;
+           C(!gh_game_mt_next_0030f348(&candidate, &draw));
+           if (!(draw & 1u)) {
+             init->random = expected;
+             expected = candidate;
+             break;
+           }
+           expected = candidate;
+           C(attempt < 63);
+         }
+
+         move = (gh_enemy202_move){0};
+         C(!gh_enemy202_move_bind_navigation(&move, &nav) &&
+           !gh_enemy202_move_bind_scene_jump(&move, &areas, &bundle) &&
+           !gh_enemy202_move_bind_opacity(&move, &opacity) &&
+           !gh_enemy202_move_bind_room_state(&move, &room));
+         const gh_actor_motion_status leaving =
+             gh_enemy202_move_00208be0(&move, actor, &player.view, elf, elf_bytes);
+         if (leaving)
+           fprintf(stderr, "R702 wait exit stamp%u dep%X e%d pc%X stage%u\n", request.entry_number, runtime,
+                   leaving, move.frontier, move.substate67_stage);
+         C(!leaving && move.original_returned &&
+           (word(p + 0x2f4) == 0 || word(p + 0x2f4) == 0x800u || word(p + 0x2f4) == 0x1300u) &&
+           !memcmp(&expected, &init->random, sizeof(expected)));
+         put(object->view.bytes + 0x2f4, saved_state);
+         put(object->view.bytes + 0x16d0, saved_flags);
+         put(object->view.bytes + 0x16c0, saved_escape);
+       }
        init->active_camera = prior;
        C(!gh_scene_at_units_release(&areas));
        gh_scene_nearcheck_release(&nav);
@@ -333,8 +371,8 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      }
      if (target == 0x601 && request.entry_number == 1)
        verify_r601_shield93(actor, &b, &bundle, &room, elf, elf_bytes);
-     if (target != 0x702)
-       verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);
+     verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);
+     if(target==0x702)verify_r702_idle(actor,&bundle,&room,elf,elf_bytes);
      if ((request.flags & 255u) == 8) {
        gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon_runtime(&actor->timers);
        C(held && held->weapon && held->weapon->kind == 0x366);

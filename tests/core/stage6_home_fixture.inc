@@ -9,8 +9,13 @@ static void verify_stage6_home(gh_enemy_actor *actor,
  const gh_game_mt random=e->b.init->random;const uint64_t generation=e->resource.source.generation;
  gh_game_title_player player={0};int present=0;C(!gh_game_player_construct_00312f00(&player,e->b.pools,e->b.work,&present)&&present);
  put(player.view.bytes+0x548,0x00640064);put(player.view.bytes+0x574,2);
- gh_bundle_entry pfd;gh_scene_nearcheck nav={0};gh_scene_at_manager areas={0};
- C(!gh_bundle_find(room,"PFD",0,&pfd)&&!gh_scene_nearcheck_bind_0031c1d0(&nav,&pfd)&&!gh_scene_at_initialize_units_002c0f90(&areas,room,e->b.room_heap,e->b.work->room,1));
+ gh_bundle_entry pfd = {0};
+ gh_scene_nearcheck nav = {0};
+ gh_scene_at_manager areas = {0};
+ const gh_bundle_error pfd_status = gh_bundle_find(room, "PFD", 0, &pfd);
+ C((!pfd_status || pfd_status == GH_BUNDLE_NOT_FOUND) &&
+   !gh_scene_nearcheck_bind_0031c1d0(&nav, pfd.bytes ? &pfd : NULL) &&
+   !gh_scene_at_initialize_units_002c0f90(&areas, room, e->b.room_heap, e->b.work->room, 1));
  gh_game_pl_camera camera={0};gh_game_camera *previous=e->b.init->active_camera;
  C(!gh_game_camera_construct_pl_00139bc8(&camera,&e->b.init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));e->b.init->active_camera=camera.identity;
  gh_object_opacity_environment opacity={e->b.init,&camera,&player.view,1};
@@ -37,7 +42,7 @@ static void verify_stage6_home(gh_enemy_actor *actor,
   const unsigned runtime=word(p+0x564),weapon=gh_enemy_timers_weapon_kind(&actor->timers);const int attached=weapon&&weapon!=0x366;
   const int tall=runtime==0x21a||runtime==0x22c;
   const unsigned row=attached?(vector?0x454:0x44c):runtime==0x209?(vector?0x3420:0x3418):
-    runtime==0x210?(!vector?0xcf8:vector==1?0xd20:0xd18):runtime==0x206?(vector?0x1568:0x1560):
+    runtime==0x210?(!vector?0xcf8:vector==1?0xd20:0xd18):(runtime==0x206||runtime==0x224)?(vector?0x1568:0x1560):
     runtime==0x225?(vector?0x3c90:0x3c88):tall?(vector?0x10b0:0x10a8):(vector?0xb0:0x98);
   const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,actor,&player.view,elf,elf_bytes);
   if(status)fprintf(stderr,"R%03X home stamp%u dep%X weapon%X v%u e%d pc%X stage%u\n",e->b.work->room,e->request.entry_number,runtime,weapon,vector,status,move.frontier,move.substate67_stage);
