@@ -4567,7 +4567,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
     if(!p[0x2f5]){
      if(!p[0x601]){memset(p+0x2f4,0,4);s->phase=4;}
      else{
-      if(!s->special_phase){memset(bridge->leaves,0,sizeof(bridge->leaves));bridge->initialized_leaves=0;s->special_phase=1;}
+      if(!s->special_phase){memset(bridge->leaves,0,sizeof(bridge->leaves));memset(bridge->calls,0,sizeof(bridge->calls));bridge->initialized_leaves=bridge->leaf_cursor=0;s->special_phase=1;}
       const float angle[3]={1.39626336f,0,0};
       while(bridge->initialized_leaves<2){
        unsigned n=bridge->initialized_leaves;uint32_t pc=0;
@@ -4593,9 +4593,24 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
        sh(p+0x604,(uint16_t)(half(p+0x604)-1));s->phase=4;
       }
      }else if(p[0x2f5]==2){
-      /* Init/wait/SeCall are complete. Angular coefficient/vibration Move
-       * is not yet recovered; never substitute the position-only service. */
-      return fail(s,0x1c3fc0,f,GH_OBJSTEP_UNSUPPORTED);
+      if(!s->runtime_bound||!s->runtime.init||!s->runtime.canonical_rate)return fail(s,0x292f50,f,GH_OBJSTEP_UNSUPPORTED);
+      if(!s->special_phase){bridge->leaf_cursor=0;s->special_phase=3;}
+      if(s->special_phase==3){
+       while(bridge->leaf_cursor<2){
+        const unsigned n=bridge->leaf_cursor;int moving=0;uint32_t pc=0;
+        gh_actor_motion_status e=gh_om_sub_rotation_move_001c3f38(bridge->leaves+n,bridge->calls+n,
+         number(s->runtime.init->enemies+0x548),*s->runtime.canonical_rate,&s->runtime.init->random,&moving,&pc);
+        if(e)return fail(s,pc?pc:0x1c3f38,f,e==GH_ACTOR_MOTION_ARGUMENT?GH_OBJSTEP_ARGUMENT:e==GH_ACTOR_MOTION_CALLEE?GH_OBJSTEP_CALLEE:GH_OBJSTEP_UNSUPPORTED);
+        bridge->moving[n]=(uint8_t)moving;bridge->leaf_cursor++;
+       }
+       if(bridge->moving[0]||bridge->moving[1])s->phase=4;
+       else s->special_phase=4;
+      }
+      if(s->special_phase==4){
+       if(!s->runtime.origin_sound)return fail(s,0x2cb8a0,f,GH_OBJSTEP_UNSUPPORTED);
+       gh_object_step_status e=s->runtime.origin_sound(s->runtime.context,2,0x20,f);if(e)return fail(s,*f?*f:0x2cb8a0,f,e);
+       sh(p+0x604,15);p[0x2f5]=3;p[0x2f6]=p[0x2f7]=0;p[0x601]=p[0x600]=0;s->phase=4;
+      }
      }else if(p[0x2f5]==3){
       if((int16_t)half(p+0x604)<0)memset(p+0x2f4,0,4);
       sh(p+0x604,(uint16_t)(half(p+0x604)-1));s->phase=4;

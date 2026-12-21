@@ -2,6 +2,58 @@
 #ifdef GH_TEST_R508_PCM_TRANSPORT
 #include "r508_bridge_voice_fixture.inc"
 #endif
+#include "game_actor_light_normalize.h"
+/* Angular curve lanes mirror the already golden-tested position kernel:
+ * compare raw110/120/60 to independent position records, plus explicit
+ * second-MT angular vibration and complete EE MT snapshots. */
+static void check_r508_rotation_kernel(gh_ol1b_state *bridge)
+{
+ const gh_om_sub_binding *original=bridge->leaves;uint32_t pc=0;
+ for(unsigned axis=0;axis<3;axis++)for(unsigned reverse=0;reverse<2;reverse++)for(unsigned speed=0;speed<3;speed++)for(unsigned vibrate=0;vibrate<2;vibrate++){
+  uint8_t row[GH_OM_SUB_BYTES],position[GH_OM_SUB_BYTES],angle[GH_OM_SUB_BYTES];memcpy(row,original->record,sizeof(row));
+  const float delta[3]={axis==0?1.39626336f:axis==1?-.75f:0,axis==2?.4f:0,axis==2?-.25f:0};memcpy(row+0xa0,delta,12);
+  float unused[3];C(!gh_om_sub_reverse_001c7ca0(row,sizeof(row),(int)reverse,unused,&pc));row[3]=(uint8_t)(vibrate?10:2);
+  memcpy(position,row,sizeof(row));memcpy(angle,row,sizeof(row));position[3]=angle[3]=1;
+  memcpy(angle+0xb0,row+0xc0,12);memcpy(angle+0xd0,row+0xe0,12);
+  gh_game_mt random={0},expected={0},dead={0};gh_game_mt_seed_0030f2b0(&random,881);expected=random;dead=random;
+  const float rate=speed==0?1:speed==1?.5f:2;unsigned visits=0;int moving=1;
+  while(moving){
+   gh_om_sub_output a,p,out;float elapsed,total,first,last;memcpy(&elapsed,row+0x2c,4);memcpy(&total,row+0x30,4);memcpy(&first,row+0x140,4);memcpy(&last,row+0x144,4);volatile float t=elapsed+rate;
+   float amplitude;memcpy(&amplitude,row+(t<=first?0x148:t>total-last?0x150:0x14c),4);uint32_t vibration_word=0;
+   if(vibrate){uint32_t discarded;C(!gh_game_mt_next_0030f348(&expected,&discarded)&&!gh_game_mt_next_0030f348(&expected,&vibration_word));}
+   C(!gh_om_sub_step_001c3fc0(position,sizeof(position),1,rate,&dead,&p,&pc)&&!gh_om_sub_step_001c3fc0(angle,sizeof(angle),1,rate,&dead,&a,&pc));
+   if(vibrate&&a.count==2){float normalized[4];C(!gh_actor_light_normalize_0030a370(delta,normalized,GH_STATIC_BINARY32_REFERENCE,&pc));uint32_t bits=gh_frame_jitter_bits_0031d020_word(vibration_word),radbits=0x3c8efa35;float jitter,rad;memcpy(&jitter,&bits,4);memcpy(&rad,&radbits,4);volatile float amp=jitter*amplitude;
+    for(unsigned k=0;k<3;k++){volatile float direction=normalized[k]*rad,vibration=direction*amp,result=a.value[1][k]+vibration;a.value[1][k]=result;}
+   }
+   const int rounding=fegetround();C(!fesetround(FE_UPWARD));C(!gh_om_sub_step_001c3fc0(row,sizeof(row),1,rate,&random,&out,&pc)&&fegetround()==FE_UPWARD);C(!fesetround(rounding));
+   C(!memcmp(&out,&a,sizeof(out))&&!memcmp(&random,&expected,sizeof(random))&&row[0]==angle[0]&&!memcmp(row+0x2c,angle+0x2c,0x14));
+   for(unsigned k=0;k<3;k++)C(w(row+0x110+4*k)==w(angle+0xf0+4*k)&&w(row+0x120+4*k)==w(angle+0x100+4*k)&&w(row+0x60+4*k)==w(angle+0x50+4*k)&&w(row+0xf0+4*k)==w(position+0xf0+4*k)&&w(row+0x100+4*k)==w(position+0x100+4*k)&&w(row+0x50+4*k)==w(position+0x50+4*k));
+   moving=out.moving;visits++;C(visits<=181);
+  }
+  C(visits==(speed==0?91u:speed==1?180u:46u)&&row[0]==7);
+  const gh_game_mt before=random;gh_om_sub_output out;C(!gh_om_sub_step_001c3fc0(row,sizeof(row),1,rate,&random,&out,&pc)&&!out.count&&!out.moving);
+  if(vibrate){uint32_t n;C(!gh_game_mt_next_0030f348(&expected,&n)&&!gh_game_mt_next_0030f348(&expected,&n)&&!memcmp(&random,&expected,sizeof(random)));}else C(!memcmp(&random,&before,sizeof(random)));
+ }
+ /* A genuine angular call pauses after two MT and before hierarchy return.
+  * Copied/mutated continuations cannot replay its numeric prefix. */
+ gh_om_sub_binding *binding=bridge->leaves;gh_actor_model *model=binding->model;uint8_t saved[GH_OM_SUB_BYTES],angles[16];memcpy(saved,binding->record,sizeof(saved));memcpy(angles,binding->angles,16);
+ const uint32_t blend=w(model->root.bytes+0x27c),nan=0x7fc00000;memcpy(model->root.bytes+0x27c,&nan,4);
+ gh_game_mt random={0};gh_game_mt_seed_0030f2b0(&random,887);gh_om_sub_rotation_call call={0};int moving=0;
+ C(gh_om_sub_rotation_move_001c3f38(binding,&call,1,1,&random,&moving,&pc)==GH_ACTOR_MOTION_CALLEE&&pc==0x149eb8&&call.pending&&!call.applied&&!memcmp(angles,binding->angles,16));
+ const gh_game_mt paused=random;uint8_t evaluated[GH_OM_SUB_BYTES];memcpy(evaluated,binding->record,sizeof(evaluated));gh_om_sub_rotation_call copied=call;
+ C(gh_om_sub_rotation_move_001c3f38(binding,&copied,1,1,&random,&moving,&pc)==GH_ACTOR_MOTION_ARGUMENT);
+ call.output.count=3;C(gh_om_sub_rotation_move_001c3f38(binding,&call,1,1,&random,&moving,&pc)==GH_ACTOR_MOTION_ARGUMENT&&!memcmp(&paused,&random,sizeof(paused)));call.output.count=2;
+ call.output.relative[1]=0;C(gh_om_sub_rotation_move_001c3f38(binding,&call,1,1,&random,&moving,&pc)==GH_ACTOR_MOTION_ARGUMENT&&!memcmp(&paused,&random,sizeof(paused)));call.output.relative[1]=1;
+ for(unsigned retry=0;retry<2;retry++)C(gh_om_sub_rotation_move_001c3f38(binding,&call,1,1,&random,&moving,&pc)==GH_ACTOR_MOTION_CALLEE&&pc==0x149eb8&&!memcmp(&paused,&random,sizeof(paused))&&!memcmp(evaluated,binding->record,sizeof(evaluated))&&!memcmp(angles,binding->angles,16));
+ binding->record[0xc]=1;C(gh_om_sub_rotation_move_001c3f38(binding,&call,1,1,&random,&moving,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x1c7310&&!memcmp(&paused,&random,sizeof(paused)));binding->record[0xc]=0;
+ memcpy(model->root.bytes+0x27c,&blend,4);C(!gh_om_sub_rotation_move_001c3f38(binding,&call,1,1,&random,&moving,&pc)&&moving&&!call.pending&&!memcmp(&paused,&random,sizeof(paused)));
+ /* Relative publication must also roll back if its refresh fails. */
+ uint8_t applied[16];memcpy(applied,binding->angles,16);memcpy(model->root.bytes+0x27c,&nan,4);const float relative[3]={.05f,-.01f,0};
+ C(gh_om_sub_apply_rotation(binding,relative,1,1,&pc)==GH_ACTOR_MOTION_CALLEE&&pc==0x149eb8&&!memcmp(applied,binding->angles,16));memcpy(model->root.bytes+0x27c,&blend,4);
+ memcpy(binding->record,saved,sizeof(saved));memcpy(binding->angles,angles,16);C(!gh_actor_model_update_hierarchy_00149eb8(model,GH_STATIC_BINARY32_REFERENCE));
+ puts("PASS angular2/A 36 curves/3rates/reverse/zero+multi-axis/secondMT/no-motion draws; sharedposition raw-lane oracle and real hierarchy retry/copiedcall/mount/relative rollback");
+}
+
 static void check_r508_bridge(gh_disc *disc,const uint8_t *elf,size_t elf_size)
 {
  const unsigned room_id=0x508,kind=0x41b,expected=2;
@@ -114,20 +166,49 @@ static void check_r508_bridge(gh_disc *disc,const uint8_t *elf,size_t elf_size)
     C(!memcmp(saved,sub,sizeof(saved))&&!memcmp(angles,m->parts[2*n].bytes+0x100,16)&&!memcmp(&close_random,&hitstate->random,sizeof(close_random)));
    }
   }
+  check_r508_rotation_kernel((gh_ol1b_state*)o->initialization);
   C(!gh_om_frame_next_call(&close));
 #ifdef GH_TEST_R508_PCM_TRANSPORT
   C(!gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&close.complete&&o->view.bytes[0x2f5]==2&&o->view.bytes[0x604]==0xfe&&o->view.bytes[0x605]==0xff);
-  r508_bridge_voice_flush(&voice);C(!gh_om_frame_next_call(&close));
-  for(unsigned retry=0;retry<2;retry++)C(gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1c3fc0&&!close.complete&&o->view.bytes[0x604]==0xfe&&!memcmp(&close_random,&hitstate->random,sizeof(close_random)));
+  r508_bridge_voice_flush(&voice);gh_game_mt expected_motion=hitstate->random;gh_ol1b_state *bridge=(gh_ol1b_state*)o->initialization;
+  uint8_t *programs;gh_sound_span programs_span,sys,samples,afd;C(!gh_audio_bank_views(voice.registry,2,&programs_span,&sys,&samples,&afd));programs=(uint8_t*)programs_span.data+w(programs_span.data+4)+0x20*48;
+  const uint32_t priority=w(programs+8),wrong_priority=priority+1;const unsigned sounds=voice.requests;
+  for(unsigned tick=0;tick<91;tick++){
+   C(!gh_om_frame_next_call(&close));
+   if(!tick){const uint32_t blend=w(m->root.bytes+0x27c),nan=0x7fc00000;memcpy(m->root.bytes+0x27c,&nan,4);
+    for(unsigned retry=0;retry<2;retry++){C(gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE&&frontier==0x149eb8&&!close.complete&&close.special_phase==3&&bridge->leaf_cursor==0&&bridge->calls[0].pending&&bridge->leaves[0].record[0]==1&&!bridge->leaves[1].record[0]);
+     if(!retry){uint32_t n;C(!gh_game_mt_next_0030f348(&expected_motion,&n)&&!gh_game_mt_next_0030f348(&expected_motion,&n));}C(!memcmp(&expected_motion,&hitstate->random,sizeof(expected_motion)));
+    }memcpy(m->root.bytes+0x27c,&blend,4);
+   }
+   if(tick==1){bridge->leaves[1].part_index=3;
+    for(unsigned retry=0;retry<2;retry++){C(gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x14bfe0&&bridge->leaf_cursor==1&&close.special_phase==3);
+     if(!retry){uint32_t n;C(!gh_game_mt_next_0030f348(&expected_motion,&n)&&!gh_game_mt_next_0030f348(&expected_motion,&n));}C(!memcmp(&expected_motion,&hitstate->random,sizeof(expected_motion)));
+    }bridge->leaves[1].part_index=2;
+   }
+   if(tick==90)memcpy(programs+8,&wrong_priority,4);
+   gh_object_step_status result=gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier);
+   uint32_t n;unsigned draws=tick<2?2:4;while(draws--)C(!gh_game_mt_next_0030f348(&expected_motion,&n));
+   C(!memcmp(&expected_motion,&hitstate->random,sizeof(expected_motion)));
+   if(tick<90){C(!result&&close.complete&&o->view.bytes[0x2f5]==2&&o->view.bytes[0x604]==0xfe&&o->view.bytes[0x601]==1&&voice.requests==sounds);}
+   else{C(result==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cdff0&&!close.complete&&close.special_phase==4&&bridge->leaf_cursor==2&&o->view.bytes[0x2f5]==2&&o->view.bytes[0x601]==1&&o->view.bytes[0x604]==0xfe&&bridge->leaves[0].record[0]==7&&bridge->leaves[1].record[0]==7);
+    C(gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cdff0&&!memcmp(&expected_motion,&hitstate->random,sizeof(expected_motion))&&voice.requests==sounds);
+    memcpy(programs+8,&priority,4);C(!gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&close.complete&&o->view.bytes[0x2f5]==3&&o->view.bytes[0x604]==15&&!o->view.bytes[0x605]&&!o->view.bytes[0x601]&&!o->view.bytes[0x600]&&voice.requests==sounds+1&&!memcmp(&expected_motion,&hitstate->random,sizeof(expected_motion)));
+   }
+   r508_bridge_voice_flush(&voice);
+  }
+  for(unsigned leaf=0;leaf<2;leaf++)C(!w(m->parts[2*leaf].bytes+0x100)&&!w(m->parts[2*leaf].bytes+0x104)&&!w(m->parts[2*leaf].bytes+0x108)&&!memcmp(original_position[leaf],m->parts[2*leaf].alias_d0,16));
+  for(unsigned tick=0;tick<17;tick++){C(!gh_om_frame_next_call(&close)&&!gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&close.complete&&!memcmp(&expected_motion,&hitstate->random,sizeof(expected_motion)));
+   C(tick<16?w(o->view.bytes+0x2f4)==0x302u:!w(o->view.bytes+0x2f4));C((int16_t)(o->view.bytes[0x604]|o->view.bytes[0x605]<<8)==14-(int)tick);r508_bridge_voice_flush(&voice);
+  }
+  C(!gh_ol1b_close_0017b6e8(o,&frontier)&&!w(o->view.bytes+0x2f4));
+  puts("PASS actual R508 dual-leaf full117Move/364MT/1F+20/first+second-leaf and completion-audio retries/no duplicate MT/17signedtail/rootposition/closed setter no-op");
 #else
   for(unsigned retry=0;retry<2;retry++)C(gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cb8a0&&!close.complete&&close.special_phase==2&&o->view.bytes[0x2f5]==2&&o->view.bytes[0x604]==0xff&&o->view.bytes[0x605]==0xff&&!memcmp(&close_random,&hitstate->random,sizeof(close_random)));
 #endif
   C(!m->sound_borrowers);
  }
 #ifdef GH_TEST_R508_PCM_TRANSPORT
- /* The original17B4CC completion cue is checked separately, without
-  * pretending the missing angular Move has completed. */
- C(!r508_bridge_origin_sound(&voice,2,0x20,&frontier));r508_bridge_voice_flush(&voice);
+ /* Both original20 cues now arise from the complete dual-leaf operation. */
  r508_bridge_voice_close(&voice);
 #endif
  /* R508 loaded after a checkpoint with the drawbridge already down. */
@@ -138,7 +219,11 @@ static void check_r508_bridge(gh_disc *disc,const uint8_t *elf,size_t elf_size)
   for(unsigned j=0;j<=2;j+=2){
    const gh_actor_part *leaf;
    C(!gh_actor_model_part_at(&o->initialization->model,j,&leaf));
+   #ifdef GH_TEST_R508_PCM_TRANSPORT
+   C(!w(leaf->bytes+0x100)&&!w(leaf->bytes+0x104)&&!w(leaf->bytes+0x108));
+#else
    C(w(leaf->bytes+0x100)==0x3fb2b8c2&&!w(leaf->bytes+0x104)&&!w(leaf->bytes+0x108));
+#endif
   }
   C(!gh_ol1b_close_fix_0017b718(o,&frontier)&&!frontier);
  }

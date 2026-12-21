@@ -1,8 +1,9 @@
-/* Original cOmSub translational numeric service. Public MIT SubInit/cOmSub
+/* Original cOmSub position1/9 and angular2/A numeric service. Public MIT SubInit/cOmSub
  * wrappers and the existing verified R1051C3FC0 path; original zero-ramp
  * guards1C4418/4510. No actor lookup, invented trajectory or device work. */
 #include "game_om_sub.h"
 #include "game_actor_matrix.h"
+#include "game_actor_light_normalize.h"
 #include <math.h>
 #include <fenv.h>
 #include <string.h>
@@ -37,7 +38,8 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
  if(!work||bytes<GH_OM_SUB_BYTES||!random||!output||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
  *output=(gh_om_sub_output){0};*frontier=0x1c3fc0;
  const float in=gate_float(work+0x130),out=gate_float(work+0x134);
- if(work[2]||(work[3]!=1&&work[3]!=9)||work[0]>7||!isfinite(in)||!isfinite(out)||in<0||out<0||(double)in+(double)out>=1||
+ const int rotation=(work[3]&3u)==2;
+ if(work[2]||(work[3]!=1&&work[3]!=9&&work[3]!=2&&work[3]!=10)||work[0]>7||!isfinite(in)||!isfinite(out)||in<0||out<0||(double)in+(double)out>=1||
     !isfinite(gate_float(work+0x30))||gate_float(work+0x30)<=0)return GH_ACTOR_MOTION_UNSUPPORTED;
     float elapsed=gate_float(work+0x2c);
     const float total=gate_float(work+0x30);
@@ -51,7 +53,16 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
         (void)fesetenv(&saved);
         return GH_ACTOR_MOTION_UNSUPPORTED;
     }
-    float vibration=0;
+    float vibration=0,angular_vibration[3]={0};
+    float direction[4]={0};
+    if(rotation&&(work[3]&8u)){
+        float raw[3];memcpy(raw,work+0xa0,12);
+        /* 1C6E48 ->101E28/1F7DF8 length, reciprocal and XYZ products
+         * have the same binary32 normalization as the shared30A370 leaf. */
+        if(gh_actor_light_normalize_0030a370(raw,direction,GH_STATIC_BINARY32_REFERENCE,frontier)){
+            (void)fesetenv(&saved);return GH_ACTOR_MOTION_UNSUPPORTED;
+        }
+    }
     if(work[3]&8u){
         uint32_t raw,angular;
         if(gh_game_mt_next_0030f348(random,&raw)||gh_game_mt_next_0030f348(random,&angular)){
@@ -63,10 +74,17 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
         const float amp=gate_float(work+(elapsed<=gate_float(work+0x140)?0x148:
             elapsed>gate_vector_add(total,-gate_float(work+0x144))?0x150:0x14c));
         vibration=gate_vector_mul(0.01f,gate_vector_mul(gate_float(&jitter_bits),amp));
+        if(rotation){
+            const uint32_t bits=gh_frame_jitter_bits_0031d020_word(angular),radians=0x3c8efa35u;
+            const float amplitude=gate_vector_mul(gate_float(&bits),amp);
+            for(unsigned i=0;i<3;i++)angular_vibration[i]=gate_vector_mul(
+                gate_vector_mul(direction[i],gate_float(&radians)),amplitude);
+        }
     }
     float start[3],base[3],extra[3]={0,vibration,0};
     memcpy(start,work+0xd0,sizeof(start));
     memcpy(base,work+0xb0,sizeof(base));
+    if(rotation)memcpy(extra,angular_vibration,12);
     float accel=gate_float(work+0x34),coast=gate_float(work+0x38),decel=gate_float(work+0x3c);
     if(!work[0]){
         const float in=gate_float(work+0x130),out=gate_float(work+0x134);
@@ -79,8 +97,10 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
         memcpy(work+0x34,&accel,4);
         memcpy(work+0x38,&coast,4);
         memcpy(work+0x3c,&decel,4);
-        for(unsigned i=0;i<3;++i){
-            const float distance=gate_vector_add(base[i],-start[i]);
+        for(unsigned lane=0;lane<(rotation?2u:1u);lane++)for(unsigned i=0;i<3;++i){
+            const float from=lane?gate_float(work+0xe0+i*4):start[i];
+            const float to=lane?gate_float(work+0xc0+i*4):base[i];
+            const float distance=gate_vector_add(to,-from);
             const float middle=gate_vector_mul(distance,ratio);
             const float ramp=gate_vector_add(distance,-middle);
             const float first=sum>0?gate_vector_mul(ramp,gate_vector_div(in,sum)):0;
@@ -88,13 +108,14 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
             const float acceleration=accel>0?gate_vector_mul(first,gate_vector_div(2,gate_vector_mul(accel,accel))):0;
             const float braking=decel>0?gate_vector_mul(last,gate_vector_div(-2,gate_vector_mul(decel,decel))):0;
             const float velocity=coast>0?gate_vector_mul(middle,gate_vector_div(1,coast)):0;
-            memcpy(work+0xf0+i*4,&acceleration,4);
-            memcpy(work+0x100+i*4,&braking,4);
-            memcpy(work+0x50+i*4,&velocity,4);
+            memcpy(work+(lane?0x110:0xf0)+i*4,&acceleration,4);
+            memcpy(work+(lane?0x120:0x100)+i*4,&braking,4);
+            memcpy(work+(lane?0x60:0x50)+i*4,&velocity,4);
         }
         elapsed=1;
         work[0]=1;
     }
+    if(rotation){memcpy(start,work+0xe0,12);memcpy(base,work+0xc0,12);}
     memcpy(work+0x2c,&elapsed,4);
     const float coast_end=gate_vector_add(accel,coast);
     if(work[0]==7){
@@ -111,8 +132,8 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
     const float ramp_elapsed=work[0]==1?elapsed:accel;
     const float ramp_sq=gate_vector_mul(gate_vector_mul(ramp_elapsed,ramp_elapsed),0.5f);
     for(unsigned i=0;i<3;++i){
-        const float acceleration=gate_float(work+0xf0+i*4);
-        const float velocity=gate_float(work+0x50+i*4);
+        const float acceleration=gate_float(work+(rotation?0x110:0xf0)+i*4);
+        const float velocity=gate_float(work+(rotation?0x60:0x50)+i*4);
         float shift=gate_vector_mul(acceleration,ramp_sq);
         if(work[0]==3)
             shift=gate_vector_add(shift,gate_vector_mul(velocity,gate_vector_add(elapsed,-accel)));
@@ -120,7 +141,7 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
             const float time=gate_vector_add(elapsed,-coast_end);
             shift=gate_vector_add(shift,gate_vector_mul(velocity,coast));
             shift=gate_vector_add(shift,gate_vector_mul(velocity,time));
-            const float braking=gate_float(work+0x100+i*4);
+            const float braking=gate_float(work+(rotation?0x120:0x100)+i*4);
             shift=gate_vector_add(shift,gate_vector_mul(braking,gate_vector_mul(gate_vector_mul(time,time),0.5f)));
         }
         extra[i]=gate_vector_add(shift,extra[i]);
@@ -236,9 +257,32 @@ gh_actor_motion_status gh_om_sub_apply_rotation(gh_om_sub_binding *s,const float
  if(gh_actor_euler_adjust_001f7da0(next,wrapped,GH_STATIC_BINARY32_REFERENCE,pc))return GH_ACTOR_MOTION_UNSUPPORTED;
  memcpy(s->angles,wrapped,12);
  if(refresh&&gh_actor_model_update_hierarchy_00149eb8(s->model,GH_STATIC_BINARY32_REFERENCE)){
-  *pc=s->model->frontier?s->model->frontier:0x149eb8;return GH_ACTOR_MOTION_CALLEE;
+  /* The numeric result remains pending. Restore the Euler publication so
+   * retrying a relative output cannot accumulate it twice. Matrix writes
+   * remain unfinished until the same hierarchy call returns completely. */
+  memcpy(s->angles,old,12);*pc=s->model->frontier?s->model->frontier:0x149eb8;return GH_ACTOR_MOTION_CALLEE;
  }
  *pc=0;return GH_ACTOR_MOTION_OK;
+}
+gh_actor_motion_status gh_om_sub_rotation_move_001c3f38(gh_om_sub_binding *s,gh_om_sub_rotation_call *call,
+ float enemy_rate,float canonical_rate,gh_game_mt *random,int *moving,uint32_t *pc)
+{
+ if(!s||!call||!random||!moving||!pc||s->stage!=2||!s->record||s->record_bytes<GH_OM_SUB_BYTES)return GH_ACTOR_MOTION_ARGUMENT;
+ *pc=0x1c3f38;gh_actor_motion_status e=sub_target(s,pc);if(e)return e;
+ if(s->record[2]||(s->record[3]!=2&&s->record[3]!=10))return GH_ACTOR_MOTION_UNSUPPORTED;
+ for(unsigned o=0xc;o<=0x28;o+=4)if(word(s->record+o)){*pc=0x1c7310;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ if(call->pending){if(call->native_identity!=call||call->binding!=s||call->flags!=s->record[3]||
+    !call->output.count||call->output.count>2||call->applied>=call->output.count||call->output.relative[0]||
+    (call->output.count==2?(!call->output.moving||call->output.relative[1]!=1):call->output.moving))return GH_ACTOR_MOTION_ARGUMENT;}
+ else{
+  e=gh_om_sub_step_001c3fc0(s->record,s->record_bytes,enemy_rate,canonical_rate,random,&call->output,pc);if(e)return e;
+  call->native_identity=call;call->binding=s;call->flags=s->record[3];call->pending=1;call->applied=0;
+ }
+ while(call->applied<call->output.count){
+  unsigned i=call->applied;e=gh_om_sub_apply_rotation(s,call->output.value[i],call->output.relative[i],1,pc);if(e)return e;
+  call->applied++;
+ }
+ *moving=call->output.moving;*call=(gh_om_sub_rotation_call){0};*pc=0;return GH_ACTOR_MOTION_OK;
 }
 gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *s,uint8_t *record,size_t bytes,
  gh_actor_model *model,int32_t part,unsigned count,const float offset[3],float in,float out,uint32_t *pc)

@@ -1,3 +1,6 @@
+#ifdef GH_TEST_R500_EMA2_PCM
+#include "r500_ema2_voice_transport.inc"
+#endif
 typedef struct {gh_enemy_ems *enemies;gh_om_factory *objects;} r500_ema2_targets;
 static gh_player_target_status r500_ema2_target(void *context,uint32_t handle,gh_title_player_view *view,uint32_t *pc)
 {r500_ema2_targets *c=context;*pc=0;gh_enemy_ems_live live;if(!gh_enemy_ems_live_at(c->enemies,handle,&live)&&live.actor){*view=live.actor->view;return GH_PLAYER_TARGET_OK;}return gh_om_factory_object_view(c->objects,handle,view)?GH_PLAYER_TARGET_UNSUPPORTED:GH_PLAYER_TARGET_OK;}
@@ -131,6 +134,9 @@ static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_b
  gh_enemy_other_move voice={0};C(!gh_enemy_other_move_bind_targets(&voice,&targets));
  C(gh_enemy2a2_move_002856c0(&voice,hv.enemy2a2,&player.view)==GH_ACTOR_MOTION_UNSUPPORTED&&voice.frontier==0x2cba48&&!voice.original_returned&&voice.sound_request.bank==2&&voice.sound_request.program==0x60&&voice.sound_request.model==hm&&voice.sound_request.actor==&ha->view&&word(hraw+0x600)==0&&word(hraw+0x604)==0x3f800000u&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
  const uint32_t due_sample=word(hraw+0x430);C(gh_enemy2a2_move_002856c0(&voice,hv.enemy2a2,&player.view)==GH_ACTOR_MOTION_UNSUPPORTED&&voice.frontier==0x2cba48&&word(hraw+0x430)==due_sample&&word(hraw+0x604)==0x3f800000u&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
+#ifdef GH_TEST_R500_EMA2_PCM
+ r500_drink_actual_voice(disc,&work,&init->random,&bundle,&actors,heap,hv.enemy2a2,&player.view,&voice,&targets);
+#endif
  } C(!gh_game_title_player_release(&player));
  puts("PASS actual R500 EMA2 cold287E50:29 wholeMoves/zeroMT/original3blend/dual30countdown, authenticpending2:60 voice atMove30 with stable retry");
  gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;

@@ -58,6 +58,7 @@ struct voice {
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_r204_fire;gh_object_view r204_fire_resource;
  uint8_t registered_r404_press;gh_object_view r404_press_resource;
+ uint8_t registered_r500_drinking,r500_drinking_detached;gh_object_view r500_drinking_resource;
  uint8_t registered_r407_scroll;const gh_scene_meshes *scroll_meshes;uint32_t scroll_handle;const uint8_t *scroll_root,*scroll_scp,*scroll_script;
  uint8_t registered_r303_partner;gh_object_view r303_partner_resource;
  uint8_t registered_transform_fade;
@@ -5017,6 +5018,70 @@ static int r204_internal_bank(const gh_audio_registry *registry)
     w(sys.data+40)==0x5fc080ffu&&!w(sys.data+44);
 }
 
+/* Original287FFC and288064 use R500's internal bank. The timer
+ * and own C1 authenticate birth only. Once queued, the same registered
+ * model/resource and exact SES survive later timer reload and Move. */
+static int r500_drinking_resource(const gh_actor_model *model,const gh_object_view *captured)
+{
+ if(!gh_enemy_entry_model_is_registered_heavy(model)||
+    !gh_enemy2a2_is_r500_entry(&model->enemy_entry->request,model->work->room))return 0;
+ const gh_object_view *r=&model->enemy_entry->resource;gh_bundle_entry md;
+ return r->kind==0x2a2&&r->source.owner&&r->file_extent_known&&r->file_extent<=r->size&&
+   (!captured||(r->bytes==captured->bytes&&r->file_extent==captured->file_extent&&
+     same_finite_source(&r->source,&captured->source)))&&
+   !gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)&&
+   !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",0,&md)&&
+   md.bytes==model->script.bytes&&md.size==model->script.size;
+}
+static int r500_drinking_birth(const gh_actor_model *m,int32_t part,int16_t program,
+ const gh_motion_sound_request *q)
+{
+ if(part!=-1||!q||!r500_drinking_resource(m,NULL)||q->model!=m||
+    q->actor!=&m->enemy_entry->object.view||q->other_actor||q->part||q->bank!=2||q->program!=program||
+    q->argument7||q->argument8||q->sequence_owner||q->sequence_record_index||q->sequence_surface||
+    w(q->sequence_record)||w(q->sequence_record+4)||w(q->sequence_record+8))return 0;
+ const uint8_t *p=m->root.bytes;const gh_object_view *r=&m->enemy_entry->resource;
+ const gh_actor_motion *motion=m->motion_owner;const uint32_t state=w(p+0x2f4);
+ if((state!=0x202u&&((state&0xffffu)!=0x800u||p[0x2f6]>3||p[0x2f7]))||
+    (program!=0x60&&program!=0x51)||r->file_extent<0x178||
+    !motion||!motion->bound||motion->b.model!=m||motion->b.resource!=r->bytes||
+    motion->b.resource_bytes!=r->file_extent||motion->b.work!=m->work||
+    !motion->original_call.complete||!motion->original_call.release_previous||
+    motion->original_call.start_frame_bits||motion->original_call.blend_frames!=3||motion->flags||
+    !((motion->motion.offset==w(r->bytes+0x168)&&motion->sequence_offset==w(r->bytes+0x16c))||
+      (motion->motion.offset==w(r->bytes+0x170)&&motion->sequence_offset==w(r->bytes+0x174))))return 0;
+ float timer;memcpy(&timer,p+(program==0x60?0x600:0x604),4);
+ return isfinite(timer)&&timer<=0&&(w(p+0x15b0)&0x10000u)&&w(p+0x54c)==0x40400000u;
+}
+static int r500_drinking_bank(const gh_audio_registry *registry)
+{
+ gh_sound_span programs,sys,samples,afd;
+ return !gh_audio_bank_views(registry,2,&programs,&sys,&samples,&afd)&&
+   programs.size==5120&&sys.size==256&&samples.size==82816&&!afd.size&&
+   w(programs.data)==99&&w(programs.data+4)==32&&
+   w(sys.data+64)==0&&w(sys.data+68)==11000&&w(sys.data+72)==0x5fc080ffu&&!w(sys.data+76)&&
+   w(sys.data+80)==0x2880&&w(sys.data+96)==0x5410;
+}
+static int r500_drinking_profile(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *p,const uint8_t *sample)
+{
+ if(!v->registered_r500_drinking||!v->source_owner||!v->direct_request||bank!=2||
+    v->requested_bank!=2||v->part_index!=-1||(!v->model?!v->r500_drinking_detached:!r500_drinking_resource(v->model,&v->r500_drinking_resource)))return 0;
+ const int cry=v->requested_program==0x60&&program>=0x60&&program<=0x62;
+ const int secondary=v->requested_program==0x51&&(program==0x51||program==0x52);
+ if(!cry&&!secondary)return 0;
+ const unsigned i=cry?(unsigned)program-0x60u:(unsigned)program-0x51u;
+ if(w(p)!=((uint32_t)(uint16_t)program<<16|2u)||w(p+4)!=(cry?0x041e0004u:0x01170002u)+i||
+    w(p+8)!=(cry?0x250u:0x246u)||w(p+12)!=0x00200000u||
+    w(p+16)!=(cry?(i<2?0x007d007du:0x00730073u):0x003c003cu)||
+    w(p+20)!=0x005a0040u||w(p+24)!=(cry?0u:0x0080ff00u)||
+    w(p+28)!=0x00030000u||w(p+32)!=(cry?(i?4u:0x204u):(i?0x80004u:0x80104u))||
+    w(p+36)!=(cry?0x400u:0x300u)||w(p+40)!=0xffffu||w(p+44))return 0;
+ static const uint32_t offsets[]={0,0x2880,0x5410,0x6f10,0x9d30};
+ return !sample||(w(sample)==offsets[cry?i:3+i]&&w(sample+4)==(cry?11000u:16000u)&&
+   w(sample+8)==0x5fc080ffu&&!w(sample+12));
+}
+
 static int r204_3bb_voice_live(const struct voice *v)
 {
  if(!v->registered_r204_fire||!v->model||!v->source_owner||v->part_index!=-1)return 0;
@@ -5370,6 +5435,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  int death_voice=adsr2==0x5fcb&&enemy_death_cue_profile(candidate,bank,program,p,descriptor.data);
  int timed_voice=adsr2==0x5fcb&&em0a_timed_profile(candidate,bank,program,p)&&
                 w(descriptor.data)==0x5be0&&w(descriptor.data+4)==16000;
+ const int drinking_cue=r500_drinking_profile(candidate,bank,program,p,descriptor.data);
+ if(candidate->registered_r500_drinking&&(!drinking_cue||!r500_drinking_bank(s->registry)))return PCM_UNSUPPORTED();
  const int ema2_timer_voice=(adsr2==0x5fcb&&
     (ema2_timer_cue_profile(candidate,bank,program,p,descriptor.data)||
      ema3_recovery_cue(candidate,bank,program,p,descriptor.data)||
@@ -5516,7 +5583,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if(shutter_cue||press_cue||finite_sequence||roulette_windup||centered_motion||finish_voice||heat_aura||boosted_impact||impact_voice||reaction_voice||ema2_voice||ema2_timer_voice||timed_voice||footstep||sequence_voice||attack_core||evade_voice||
     local_cue_voice||weapon_swing||weapon_contact||turn_core||attack_voice||death_voice||knockdown_core||player_hurt||recovery||
     devil_spawn||devil_rise||devil_idle||devil_ranged||devil_retreat||transform_recoil||em0a_attack_voice||
-    fire_cue||close_impact||hurt5_impact||ground_impact||item_drop||player_weapon_impact||pressure_cue||area_cue||object_cue||om363_ground||ticket||mount_fall_sample)candidate->combat_profile=1;
+    drinking_cue||fire_cue||close_impact||hurt5_impact||ground_impact||item_drop||player_weapon_impact||pressure_cue||area_cue||object_cue||om363_ground||ticket||mount_fall_sample)candidate->combat_profile=1;
  /* The admitted cue keeps its spatial mix when 2CE488 detaches the actor. */
  candidate->door_spatial=(uint8_t)(door||prop_break_room||om_rocker);
  rate=w(descriptor.data+4);if(rate<1000 || rate>48000)return unsupported(s,0x38e4);
@@ -6691,6 +6758,7 @@ static int r103_roulette_windup_cue(const struct voice *voice)
 static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct voice *candidate)
 {
  if(r407_shutter_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL))return 1;
+ if(r500_drinking_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&r500_drinking_bank(s->registry))return 1;
  if((candidate->info.bank!=2||candidate->info.program!=10||candidate->descriptor[0x22]!=3)&&
     !r204_3bb_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
     !r404_press_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
@@ -7026,6 +7094,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const int press_birth=!origin&&part==1&&press_site&&
     gh_om31f_direct_sound_request(model,(const gh_motion_sound_request*)key);
  if(index==64&&press_site&&!press_birth)return unsupported(s,0x2cbf78);
+ const int drinking_site=bank==2&&((program>=0x60&&program<=0x62)||program==0x51||program==0x52)&&model->work&&model->work->room==0x500&&
+    h(model->root.bytes+0x2fe)==0x2a2;
+ const int drinking_birth=drinking_site&&!origin&&r500_drinking_birth(model,part,program,(const gh_motion_sound_request*)key);
+ if(index==64&&drinking_site&&!drinking_birth)return unsupported(s,0x2cbf78);
  const gh_enemy_weapon *ems363=NULL;
  if(index==64&&!bank&&(program==0x115||program==0x11e)&&
     (h(model->root.bytes+0x2fe)==0x363||h(model->root.bytes+0x2fe)==0x361)){
@@ -7045,6 +7117,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(!object)return unsupported(s,0x2cbf78);
    v->registered_r404_press=1;v->object_handle=object->handle;v->r404_press_resource=object->resource;
   }
+  if(drinking_birth){v->registered_r500_drinking=1;v->r500_drinking_resource=model->enemy_entry->resource;}
   if(landing_363){v->registered_om363_ground=1;v->object_factory=landing_factory;v->object_handle=landing_363->handle;v->om363_resource=landing_363->resource;}
   if(ems363){v->registered_om363_ground=1;v->ems363_factory=ems363;v->object_handle=ems363->handle;v->om363_resource=ems363->resource;}
   if(item_spawn){
@@ -8228,6 +8301,12 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  }
  if(v->registered_r303_partner&&v->info.pending&&!r303_partner_voice_live(v))
   return unsupported(s,0x2ce588);
+ if(v->registered_r500_drinking&&v->info.pending){
+  uint8_t descriptor[48];gh_sound_span sample,tail;
+  if(!r500_drinking_bank(s->registry)||gh_audio_get_program(s->registry,2,v->info.program,0,descriptor)||
+     memcmp(descriptor,v->descriptor,48)||gh_audio_sample_at(s->registry,2,h(descriptor+4),&sample,&tail)||sample.size!=16||
+     !r500_drinking_profile(v,2,v->info.program,descriptor,sample.data))return unsupported(s,0x2ce588);
+ }
  if(v->registered_r404_press&&v->info.pending){
   uint8_t descriptor[48];gh_sound_span sample,tail;
   if(!r404_press_bank(s->registry)||gh_audio_get_program(s->registry,2,v->requested_program,0,descriptor)||
@@ -8341,7 +8420,10 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  }
  return status;
 }
-gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine*s,gh_actor_model*model){if(!s||!model)return GH_VOICE_ARGUMENT;s->frontier=0;for(unsigned i=0;i<64;i++){struct voice*v=s->voices+i;if(v->used!=1||v->model!=model)continue;if(v->info.pending){gh_voice_status e=source_position(v,0);if(e){s->frontier=0x2ce488;return e;}}const int verified=v->verified_live_gain||save_map_live_mono_gain_cue(v);
+gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine*s,gh_actor_model*model){if(!s||!model)return GH_VOICE_ARGUMENT;s->frontier=0;for(unsigned i=0;i<64;i++){struct voice*v=s->voices+i;if(v->used!=1||v->model!=model)continue;if(v->info.pending){gh_voice_status e=source_position(v,0);if(e){s->frontier=0x2ce488;return e;}}if(v->registered_r500_drinking){
+   if(!r500_drinking_resource(model,&v->r500_drinking_resource))return unsupported(s,0x2ce488);
+   v->r500_drinking_detached=1;
+  }const int verified=v->verified_live_gain||save_map_live_mono_gain_cue(v);
   if(gh_actor_model_sound_return(model))return GH_VOICE_ARGUMENT;
   /* 2CE488 clears the model reference. Active 2CEA00 mode zero keeps
    * using the same owner, descriptor and +64 gain until the voice ends. */

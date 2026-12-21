@@ -988,6 +988,9 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  gh_bundle_entry pfd;C(!gh_bundle_find(&roomBundle,"PFD",0,&pfd));
  gh_scene_nearcheck navigation={0};
  C(!gh_scene_nearcheck_bind_0031c1d0(&navigation,&pfd));
+#ifdef GH_TEST_R500_EMA2_PCM
+ if(0)
+#endif
  verify_move(enemy,elf,elfBytes,&navigation,disc);
  gh_scene_nearcheck_release(&navigation);
  gh_actor_model *shutdown_model=&enemy->entry.initialize.model.model;
@@ -998,6 +1001,10 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
    shutdown_model->sound_borrowers==1);
  C(!gh_actor_model_sound_return(shutdown_model));
  C(!gh_enemy_actor_shutdown_native(enemy)&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));free(enemy);C(!fesetround(FE_TONEAREST));
+#ifdef GH_TEST_R500_EMA2_PCM
+ verify_r500_ems_entry(disc,&b);
+ goto r500_drinking_voice_cleanup;
+#endif
  verify_r200_sound_owner(disc);
  verify_r206_ems_entry(disc,&b);
  verify_r402_ems_entry(disc,&b); verify_r500_ems_entry(disc,&b); verify_r400_ems_entry(disc,&b); verify_r404_ems_entry(disc,&b);check_r302_em52(disc,elf,elfBytes);check_r303_em78(disc,elf,elfBytes);
@@ -1010,4 +1017,13 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  verify_stage2_entry(disc,&b,0x305,0);
  verify_stage2_entry(disc,&b,0x300,1);
  verify_stage2_entry(disc,&b,0x304,1);
- gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);puts("PASS actualR100 firstEMS->sameRoomSave/request->202/20A fulloriginal2022D0 Initreturn1/nativeEntryactor; 31parts/13nodes/realIKrays/6HitArea/9shapes/sourceimmutable/idempotent/scopedcleanup; original Move gates/heading/HitAreas/state0 rank; LOS and target ray blocked R100 PFD route 72->45->46->84->47->48, waypoint45, 387 original Move returns with horizontal motion, 2705D8 choice, 211C08 turn, canonical 2CB418 no-bank branch, and one real MT word for the living-target 268068 choice, scaled 214298 yaw, next attached sound 2CBA48");return 0;}
+#ifdef GH_TEST_R500_EMA2_PCM
+r500_drinking_voice_cleanup:
+#endif
+ gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);
+#ifdef GH_TEST_R500_EMA2_PCM
+ puts("PASS R500 actual seven-row EMS and drinking voice component with native R100 math/IK/shape bootstrap; no R100 Move replay claim");
+#else
+puts("PASS actualR100 firstEMS->sameRoomSave/request->202/20A fulloriginal2022D0 Initreturn1/nativeEntryactor; 31parts/13nodes/realIKrays/6HitArea/9shapes/sourceimmutable/idempotent/scopedcleanup; original Move gates/heading/HitAreas/state0 rank; LOS and target ray blocked R100 PFD route 72->45->46->84->47->48, waypoint45, 387 original Move returns with horizontal motion, 2705D8 choice, 211C08 turn, canonical 2CB418 no-bank branch, and one real MT word for the living-target 268068 choice, scaled 214298 yaw, next attached sound 2CBA48");
+#endif
+return 0;}

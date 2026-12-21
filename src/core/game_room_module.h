@@ -19,14 +19,24 @@ typedef struct {
  float vectors_7900_7940[5][4];
  uint32_t constructor_calls;
 } gh_room_r501_globals;
-/* R206 and R501 have native static constructors. Other pinned profiles
- * have empty constructor lists.
+/* Native positions keyed by room and original static offset. Only one room
+ * is bound at a time. Preserve R301's independent, discontiguous objects. */
+typedef union {
+ struct {float r301_4f80[1][4],r301_4fa0[1][4];};
+ float r607_26c0[3][4];
+ float r700_3280[37][4];
+ float r701_1a80[21][4];
+ float r702_1300[2][4];
+} gh_room_static_vectors;
+/* Native constructors run only after the complete module matches its profile.
  * Keep the original allocation alive for bounded source/asset diagnostics. */
 typedef struct {
  gh_room_pack input;uint16_t room;uint8_t bound;
  gh_scene_hook hook4,hook8,hook12;
  gh_room_r206_globals r206_globals;
  gh_room_r501_globals r501_globals;
+ gh_room_static_vectors vectors;
+ uint32_t vector_constructors;
  uint32_t init_offset,move_offset,end_offset,frontier;int detail;
 } gh_room_module;
 /* Actual2BE708/2BE838/2BE560 load/wait portion, pinned R002/R003/R020/R021/R100–R105/R110 and stage2 profiles including R206.

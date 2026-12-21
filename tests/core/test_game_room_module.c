@@ -56,12 +56,22 @@ int main(int argc,char **argv)
  gh_room_module module={.input={.dvd=&dvd,.heap=heap,.threads=threads}};
  CHECK(gh_room_module_load_002be708(&module,0x208)==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
 
- const uint16_t held[]={0x301,0x502,0x607,0x700,0x701,0x702};
+ const uint16_t held[]={0x502};
  for(size_t i=0;i<sizeof(held)/sizeof(*held);++i)
   CHECK(gh_room_module_load_002be708(&module,held[i])==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
 
  for(size_t i=0;i<sizeof(profiles)/sizeof(profiles[0]);++i){
-  for(int corrupt=(profiles[i].room==0x206||profiles[i].room==0x501)?3:1;corrupt>=0;--corrupt){
+  /* Exercise list, literal source and destination independently. */
+  static const size_t mutations[][4]={
+   {0x206,0x100,0x1818,0x1b08},{0x301,0x4fa0,0x40ec,0x4c34},
+   {0x501,0x7940,0x2c64,0x7528},{0x607,0x26e0,0x1a44,0x2518},
+   {0x700,0x34c0,0x26fc,0x30b8},{0x701,0x1bc0,0x14a4,0x1988},
+   {0x702,0x1310,0xfec,0x1208}
+  };
+  const size_t *mutation=NULL;
+  for(size_t k=0;k<sizeof(mutations)/sizeof(*mutations);++k)
+   if(mutations[k][0]==profiles[i].room)mutation=mutations[k];
+  for(int corrupt=mutation?3:1;corrupt>=0;--corrupt){
    context c={.module=&module,.room=profiles[i].room};
    int32_t slot;
    CHECK(gh_task_threads_start(threads,1,load,&c,0,&slot)==GH_THREAD_OK);
@@ -76,7 +86,8 @@ int main(int argc,char **argv)
     CHECK(gh_dvd_pump(&dvd)==GH_DVD_OK);
     /* Mutate only this owned native buffer after the disc read. */
     if(!visits&&corrupt){
-     const size_t at=profiles[i].room==0x501?(corrupt==3?0x7528:corrupt==2?0x2c64:0x7940):corrupt==3?0x1b08:corrupt==2?0x1818:0x100;
+     const size_t at=mutation?mutation[corrupt]:0x100;
+     CHECK(at<module.input.file_bytes);
      ((uint8_t*)module.input.allocation.pointer)[at]^=1;
     }
     ++visits;
@@ -84,6 +95,7 @@ int main(int argc,char **argv)
    CHECK(c.returned&&visits==3&&module.input.file_bytes==profiles[i].bytes);
    if(corrupt){
     CHECK(!module.r501_globals.constructor_calls);
+    CHECK(!module.vector_constructors);
     CHECK(c.result==GH_ROOM_MODULE_VERSION&&!module.bound&&module.frontier==0x394dd8);
     CHECK(!gh_room_module_r206_globals(&module)&&!module.r206_globals.done&&
       !module.r206_globals.constructor_calls);
@@ -101,6 +113,40 @@ int main(int argc,char **argv)
     }else{
      CHECK(module.hook4.kind==((module.room==0x100||module.room==0x202||module.room==0x300||
        module.room==0x400||module.room==0x503||module.room==0x801)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
+    }
+    const gh_room_static_vectors *v=&module.vectors;
+    const uint8_t *raw=module.input.allocation.pointer;
+    switch(module.room){
+    case 0x301:
+     CHECK(module.vector_constructors==2);
+     CHECK(!memcmp(v->r301_4f80,(float[4]){-6,4.78f,0,1},16));
+     CHECK(!memcmp(v->r301_4fa0,v->r301_4f80,16));
+     CHECK(!memcmp(raw+0x4f80,(uint8_t[16]){0},16)&&!memcmp(raw+0x4fa0,(uint8_t[16]){0},16));
+     break;
+    case 0x607:
+     CHECK(module.vector_constructors==1);
+     CHECK(!memcmp(v->r607_26c0,(float[3][4]){{34.31f,-37.96f,-4.69f,1},
+      {48.92f,-37.96f,25.35f,1},{54.1f,-34.1f,1.5f,1}},48));
+     CHECK(!memcmp(raw+0x26c0,(uint8_t[48]){0},48));
+     break;
+    case 0x700:
+     CHECK(module.vector_constructors==1);
+     CHECK(!memcmp(v->r700_3280[0],(float[4]){-28.1763f,.1419f,82.3474f,1},16));
+     CHECK(!memcmp(v->r700_3280[36],(float[4]){-2.083f,0,129.5886f,1},16));
+     CHECK(!memcmp(raw+0x3280,(uint8_t[592]){0},592));
+     break;
+    case 0x701:
+     CHECK(module.vector_constructors==1);
+     CHECK(!memcmp(v->r701_1a80[0],(float[4]){-24,0,49,1},16));
+     CHECK(!memcmp(v->r701_1a80[20],(float[4]){20,0,134,1},16));
+     CHECK(!memcmp(raw+0x1a80,(uint8_t[336]){0},336));
+     break;
+    case 0x702:
+     CHECK(module.vector_constructors==1);
+     CHECK(!memcmp(v->r702_1300,(float[2][4]){{0,0,0,1},{4.53f,4.91f,10.48f,1}},32));
+     CHECK(!memcmp(raw+0x1300,(uint8_t[32]){0},32));
+     break;
+    default:CHECK(!module.vector_constructors);
     }
     if(module.room==0x501){
      const float expected[5][4]={
@@ -143,6 +189,8 @@ int main(int argc,char **argv)
     CHECK(gh_room_module_load_002be708(&module,profiles[i].room)==GH_ROOM_MODULE_BUSY);
    }
    CHECK(gh_room_module_release(&module)==GH_ROOM_MODULE_OK&&!module.bound&&!gh_heap_used(heap));
+   CHECK(!module.vector_constructors);
+   CHECK(!memcmp(&module.vectors,(uint8_t[sizeof(module.vectors)]){0},sizeof(module.vectors)));
    gh_room_r206_globals zero={0};CHECK(!memcmp(&module.r206_globals,&zero,sizeof(zero)));
    CHECK(!gh_room_module_r206_globals(&module));
   }

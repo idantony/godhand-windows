@@ -983,6 +983,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-r102-hold-voice", "tests/core/test_game_r102_hold_voice.c", "iso"),
         ("game-registered-seq-sound", "tests/core/test_game_registered_seq_sound.c", "iso"),
         ("game-r302-attack-voice", "tests/core/test_game_r302_attack_voice.c", "iso"),
+        ("game-r500-drinking-voice", "tests/core/test_game_r500_drinking_voice.c", "iso"),
         ("game-registered-seq-a0", "tests/core/test_game_registered_seq_a0.c", "iso"),
         ("game-registered-seq-turn", "tests/core/test_game_registered_seq_turn.c", "iso"),
         ("game-registered-seq-core-attack", "tests/core/test_game_registered_seq_core_attack.c", "iso"),
@@ -1265,7 +1266,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     }
     # Select, compile and archive the same audio recorder for each fixture.
     sequence_transport_tests = {
-        "se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice",
+        "se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice", "game-r500-drinking-voice",
         "game-services-r407-shutter",
     }
     boundary_transport_tests = {

@@ -12,6 +12,11 @@ typedef struct {
  uint8_t *position,*angles,*record;size_t record_bytes;int32_t part_index;
  uint32_t count,offset_bits[3],ramp_bits[2];float initial[3];uint8_t stage;
 } gh_om_sub_binding;
+/* A single evaluated original angular Move retains its MT/numeric result
+ * across hierarchy retries. Self identity rejects copied pending calls. */
+typedef struct {const void *native_identity;gh_om_sub_binding *binding;gh_om_sub_output output;uint8_t pending,applied,flags;} gh_om_sub_rotation_call;
+gh_actor_motion_status gh_om_sub_rotation_move_001c3f38(gh_om_sub_binding *,gh_om_sub_rotation_call *,float,float,gh_game_mt *,int *,uint32_t *);
+
 typedef struct {
  const gh_scene_meshes *meshes;const uint8_t *root_identity,*scp_identity;uint32_t handle;
  uint8_t *record;size_t record_bytes;unsigned count;uint32_t offset_bits[3],ramp_bits[2];
@@ -24,8 +29,8 @@ gh_actor_motion_status gh_om_sub_scroll_move_001c3f38(gh_om_sub_scroll_binding *
  * Nonzero guest mount words remain unsupported; R105 retains its typed mount adapter. */
 gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *,uint8_t *,size_t,
  gh_actor_model *,int32_t,unsigned,const float[3],float,float,uint32_t *);
-/* Original angular-only Init1C6988 (flags2). Its numeric Move remains
- * explicit at1C3FC0 until the angular coefficient/output service is restored. */
+/* Original angular-only Init1C6988 (flags2), sharing the numeric ramp
+ * with position1/9 while publishing Euler2/A through1F7DA0. */
 gh_actor_motion_status gh_om_sub_init_rotation_001c6988(gh_om_sub_binding *,uint8_t *,size_t,
  gh_actor_model *,int32_t,unsigned,const float[3],float,float,uint32_t *);
 gh_actor_motion_status gh_om_sub_apply_rotation(gh_om_sub_binding *,const float[3],int,int,uint32_t *);

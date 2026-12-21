@@ -58,16 +58,16 @@ static void r508_bridge_voice_flush(r508_bridge_voice_probe *p)
 }
 static void r508_bridge_voice_close(r508_bridge_voice_probe *p)
 {
- C(p->requests==15&&p->prepared>=7&&r508_bridge_pcm_count>=7);
+ C(p->requests==16&&p->prepared>=8&&r508_bridge_pcm_count>=8);
  unsigned wobble=0,start=0,complete=0;
  for(unsigned i=0;i<p->prepared;i++){gh_se_voice_info info;if(gh_se_voice_query(p->voices,p->handle[i],&info))continue;C(!info.pending&&info.native_voice&&!info.attached_model&&!info.attached);
   if(info.program==0x1e){C(info.sample_slot==2&&info.rate==16000&&info.pitch_q12);wobble++;}
   if(info.program==0x1f){C(info.frames==139403&&info.rate==48000);start++;}
   if(info.program==0x20){C(info.frames==70333&&info.rate==48000);complete++;}
  }
- C(wobble>=3&&start>=1&&complete==1);
- unsigned starts=0,completions=0;for(unsigned i=0;i<r508_bridge_pcm_count;i++){starts+=r508_bridge_pcm[i].frames==139403;completions+=r508_bridge_pcm[i].frames==70333;}C(starts==2&&completions==1);
+ C(wobble>=3&&start>=1&&complete>=1);
+ unsigned starts=0,completions=0;for(unsigned i=0;i<r508_bridge_pcm_count;i++){starts+=r508_bridge_pcm[i].frames==139403;completions+=r508_bridge_pcm[i].frames==70333;}C(starts==2&&completions==2);
  for(unsigned i=0;i<r508_bridge_pcm_count;i++)fprintf(stderr,"R508_PCM %u frames%zu hash%016llX\n",i,r508_bridge_pcm[i].frames,(unsigned long long)r508_bridge_pcm[i].hash);
  C(!gh_task_threads_destroy(p->threads));gh_se_voice_destroy(p->voices);gh_audio_registry_destroy(p->registry);p->registry=NULL;
- puts("PASS actual R508 global1E PCM/SDK pitch+two mono1F ADX starts+independent20 cue, queue+state continuation, no actor attachment or device");
+ puts("PASS actual R508 global1E PCM/SDK pitch+two complete mono1F+20 cycles, queue+state continuation, no actor attachment or device");
 }
