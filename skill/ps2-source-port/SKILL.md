@@ -1134,6 +1134,22 @@ case names and a receipt type that the release verifier rejects.
   at integration boundaries. For a shortcut save, reload a disposable
   copy with the ordinary executable and compare it with the source file.
   Report that the data came from a development run.
+* Save the room entry state during a successful run. Anchor the shorter
+  replay at the first active update of that same visit. Record controller
+  samples before and after any automatic input. Compare player position
+  and state, the random stream, all actors by spawn identity, rewards and
+  script decisions for every overlapping update. Account for each shifted
+  counter explicitly. Check the save profile separately. Different occupied
+  slots invalidate save and menu comparisons even if combat agrees.
+* A return visit can restore earlier kills or change the active roster.
+  Compare the return separately and stop using a clock offset at its first
+  divergence. Turn off the forward attack controller when the exit opens.
+  Queue the door interaction after movement resumes. Confirm progress
+  through a fresh input or scene update in the destination.
+* To explore a later room quickly, select a known attack in the private
+  driver or suspend an earlier wave. Log both the original choice and the
+  replacement. Keep a separate run with the natural choice. A successful
+  shortcut verifies only downstream behavior exercised by that run.
 * When two actors stop in the same shared routine, compare the original
   dispatch table, runtime class, resource generation, output and remaining
   work. Implement one shared path for equivalent inputs. Include a

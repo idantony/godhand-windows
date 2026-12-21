@@ -1,5 +1,36 @@
 # God Hand — active native source-port checkpoint
 
+## New Game through R200 and encounter retries, combat source 2f9bfe67
+
+* The R102 replay starts before the encounter. Allow the original damage
+  calculation to run and clamp a lethal player hit to 1 HP. Let stamps 16
+  and 2 fall, then finish 11, 8, 3 and 4. Verify six live-to-zero changes,
+  the room's defeat count and the original interaction at the exit.
+* At R103, keep two runs. For a fast exit check, suspend the three minor
+  waves, set both bosses to 12 HP and send Triangle after the intro.
+  Verify two deaths and jump index 1. Its destination field can be zero.
+  Use the room's enabled interaction and observe the actual return to R102.
+  Disable forward combat automation on that return. Exercise all six
+  minor enemies separately with wave spawning and rank changes enabled.
+* On the fast route, supply the R101 cards, then verify the gate consumes
+  them. In R104 lower the boss to 1 HP and press Square. Test the 6B wait
+  and both basic attacks. Check the death motion, item selection, both
+  visits to results, the change of chapter and live R200 updates.
+* One assisted Windows CPU run from a fresh New Game first reported R200
+  on tick 60991 and reached its cap of 61337. It used selected enemy moves,
+  positions, HP changes and skipped encounters. A separate retry starting
+  at R102 also reached R200 with the R104 attack choice left to the game.
+  Preserve the full route for the R200 object 325 break and the short
+  route for the R203 object 33F break. The two runs enter R200 with
+  different random cursors and different save slot occupancy.
+* For graphics checks apply the same pad override before device processing.
+  On the R103 retry, compare inputs, positions, RNG and actor state against
+  the CPU recording. Keep full rendering through fades that sample the
+  previous framebuffer. A skipped draw cannot supply that history.
+* The assisted New Game observations used intermediate private builds.
+  The source revision above consolidates the production combat changes.
+  Recheck ordinary play and room transitions on a clean Windows build.
+
 ## Final battles, ending and clear saves, source a4c65f77
 
 * Run R806 from before EV32. Trigger EV8A with 1700 HP. For each
