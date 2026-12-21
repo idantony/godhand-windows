@@ -5886,7 +5886,9 @@ static void room_r206_area_task(void*context,int32_t relative){
 gh_scene_at_status gh_game_services_r206_area_dispatch(void*context,uint32_t entry,
  gh_at_native_unit area,uint8_t trigger,int*original_return,uint32_t*pc){
  gh_game_services*s=context;if(!s||!s->b.work||!original_return||!pc)return GH_AT_ARGUMENT;*pc=0x2c2138;
- if(s->b.work->room!=0x206||entry!=0x2c2138||!s->r206_work.pointer||s->r206_init_stage!=27||!area.bytes||area.size!=0x9c||area.bytes[0x35]!=2||area.bytes[0x37]||!(area.bytes[0x34]&1u)||area.bytes[0x3b]!=1||trigger!=1||u32(area.bytes+0x40)||area.bytes[0x44]!=0xff)return GH_AT_UNSUPPORTED;
+ if(s->b.work->room!=0x206||entry!=0x2c2138||!s->r206_work.pointer||s->r206_init_stage!=27||!area.bytes||area.size!=0x9c||area.bytes[0x35]!=2||area.bytes[0x37]||!(area.bytes[0x34]&1u)||area.bytes[0x3b]!=1||!(trigger&1u)||u32(area.bytes+0x40)||area.bytes[0x44]!=0xff)return GH_AT_UNSUPPORTED;
+ /* 2C1618 tests the unit bit against a mask. 2C2180 forwards the
+  * entire mask, including the entry edge and any button bits. */
  const unsigned id=area.bytes[0x36];const uint32_t rel=id==3?0x1600:id==4?0x1638:id==5?0x1678:0;
  if(!rel||u32(area.bytes+0x3c)!=rel)return GH_AT_UNSUPPORTED;
  gh_at_native_unit canonical;if(gh_scene_at_find_id_002c3118(&s->scene_at,id,&canonical)||canonical.bytes!=area.bytes||canonical.handle!=area.handle)return GH_AT_UNSUPPORTED;

@@ -56,7 +56,17 @@ static void r206_component(gh_disc*disc,const uint8_t*elf,size_t elf_size,int re
   for(unsigned id=3;id<=4;++id){gh_at_native_unit a;C(!gh_scene_at_find_id_002c3118(&s->scene_at,id,&a));int ret=-7;
    for(unsigned bad=0;bad<6;++bad){uint8_t copied[0x9c];memcpy(copied,a.bytes,sizeof(copied));gh_at_native_unit mutated=a;const uint8_t enabled=a.bytes[0x34],trigger=a.bytes[0x3b];const uint32_t fn=u32(a.bytes+0x3c);if(!bad)mutated.bytes=copied;if(bad==1)mutated.handle++;if(bad==2)a.bytes[0x34]&=0xfe;if(bad==3)a.bytes[0x3b]=2;if(bad==4)w32(a.bytes+0x3c,0x1678);const uint8_t trig=bad==5?0:1;
     C(gh_game_services_r206_area_dispatch(s,0x2c2138,mutated,trig,&ret,&pc)==GH_AT_UNSUPPORTED&&pc==0x2c2138&&ret==-7&&!r206_running(s));a.bytes[0x34]=enabled;a.bytes[0x3b]=trigger;w32(a.bytes+0x3c,fn);}
-   C(!gh_game_services_r206_area_dispatch(s,0x2c2138,a,1,&ret,&pc)&&ret==1&&!pc&&r206_running(s)==1);r206_visits(s,1);C(!r206_running(s)&&!s->r206_task_frontier&&!!(u32((uint8_t*)&work+0x5ec)&0x80000000u)==(id==3));
+   C(gh_game_services_r206_area_dispatch(s,0x2c2138,a,0x12,&ret,&pc)==GH_AT_UNSUPPORTED&&ret==-7&&!r206_running(s));
+   const uint8_t masks[]={1,0x11,0x13,0x21,0x41};
+   for(unsigned m=0;m<sizeof masks;++m){
+    ret=-7;
+    w32((uint8_t*)&work+0x5ec,id==3?0:0x80000000u);
+    C(!gh_game_services_r206_area_dispatch(s,0x2c2138,a,masks[m],&ret,&pc)&&ret==1&&!pc&&r206_running(s)==1);
+    for(unsigned i=0;i<16;++i)if(s->scenario_records[i].running)
+     C(u32(s->scenario_scalar+0x58+i*8)==masks[m]);
+    r206_visits(s,1);
+    C(!r206_running(s)&&!s->r206_task_frontier&&!!(u32((uint8_t*)&work+0x5ec)&0x80000000u)==(id==3));
+   }
   }
  }
  /* Source-authentic SetPosition and true target/sw crossing. */
