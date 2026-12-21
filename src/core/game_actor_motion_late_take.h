@@ -28,7 +28,12 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
- const unsigned row=b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048,blend=b->dependency==0x250?0:10;
+ unsigned row=b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048;
+ const unsigned blend=b->dependency==0x250?0:10;
+ if(b->dependency==0x260&&n>=0x31e4){
+  for(unsigned wait=0x31c4;wait<0x31e4;wait+=8)
+   if(m->motion.offset==gh_late_take_word(r+wait)&&m->sequence_offset==gh_late_take_word(r+wait+4)){row=wait;break;}
+ }
  if(row+8>n||m->blend_frames!=blend||!gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)||
   m->motion.offset!=gh_late_take_word(r+row)||m->sequence_offset!=gh_late_take_word(r+row+4)||
   m->step_stage||m->sequence_stage||m->sequence_pending||gh_late_take_half(p+0x3ac)||

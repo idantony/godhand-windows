@@ -13,6 +13,7 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
 {
  static const gh_boss_track_profile profiles[]={
   {0x17,13,{5,5,11,2,45}},{0x18,8,{0,3,8,1,39}},
+  {0x22,10,{2,2,9,0,30}},
   {0x25,18,{1,4,21,2,68}},{0x26,9,{4,1,9,0,27}},
   {0x33,18,{5,9,23,2,78}}
  };
@@ -37,6 +38,7 @@ static inline int gh_boss_track_light(unsigned event,const uint8_t *p)
   return id%3 ? (flag==1||flag==5) : (flag==0||flag==1||flag==4);
  }
  if(p[12]||p[15]||!id||id>4)return 0;
+ if(event==0x22)return !mode&&id<=3&&type==2&&!flag;
  if(event==0x25){
   if(id==4)return !mode&&!type&&(flag==2||flag==3);
   return mode==0xffff&&type==2&&(flag==1||flag==5);

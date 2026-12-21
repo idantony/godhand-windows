@@ -1,4 +1,5 @@
 #include "game_effect_r406_attack.h"
+#include "game_effect_em6a.h"
 #include "game_esp_create.h"
 #include "game_effect_em6a.h"
 #include "game_effect_event_ev14.h"
@@ -155,7 +156,8 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
       gh_effect_player_attachment_emitter_is_bound(emitter);
   uint32_t f=0;
   const int transform=(w(source+0x18c)==0x00010058u&&part==0)||
-     (w(source+0x18c)==0x003d0058u&&part>=0);
+     (w(source+0x18c)==0x003d0058u&&part>=0)||
+     (w(source+0x18c)==0x000a00c2u&&part==0&&r[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(emitter));
   gh_effect_status status=transform?
      gh_effect_transform_position_00301c20(next,c->b.storage.effects,emitter,mirrored,scale,position,&f):
      (r[0x133]==9||r[0x133]==8||gh_effect_player_stun_row(emitter->record)||collateral||roulette_release||event_spark)?
@@ -550,7 +552,7 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
   /* With authored detach delay zero, 2F2898 records the world position. */
   const unsigned count=gh_effect_esp_type15_copies(b->storage.effects,&view);
   if(!count||w(p+0xf0)!=0x44ef08u||(p[0x103]&&!(p[0x103]==255&&gh_effect_r406_attack_esp_is_bound(b->storage.effects,&view)))||w(r+0x16c)||w(r+0x170)||
-     w(r+0x18c)!=count-1||(w(p+0x23a)!=0x00240000u&&w(r+0x13c)!=0x3e4ccccdu&&!gh_effect_r406_attack_esp_is_bound(b->storage.effects,&view)))
+     w(r+0x18c)!=count-1||(w(p+0x23a)!=0x00240000u&&w(r+0x13c)!=0x3e4ccccdu&&!gh_effect_em6a_entry_esp_is_bound(b->storage.effects,&view)&&!gh_effect_r406_attack_esp_is_bound(b->storage.effects,&view)&&!gh_effect_event_ev25_copies15_bound(b->storage.effects,&view)))
    return fail(c,0x2f2898,GH_EFFECT_UNSUPPORTED);
   uint32_t pc=0;
   float origin[4];

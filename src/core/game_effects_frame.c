@@ -257,7 +257,7 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const int r506_ring=room==0x506&&w(p+0x18c)==0x10003&&w(r+0xbc)==0xff030cu&&
     w(r+0x248)==0x3fcccccdu&&gh_effect_ambient_row_is_bound(effects,1,current->record);
  if((!burst&&!event_radial&&(current->actor||current->selector||current->part||current->model))||p[0x254]||
-    r[0x128]!=2||(!event_radial&&r[0x133]!=0)||r[0x137]||(!r506_ring&&r[0xbd]>1)||(!event_radial&&!small&&!ambient_radial&&r[0xbc]<9)||(!ambient_radial&&r[0xbc]>16)||
+    r[0x128]!=2||(!event_radial&&r[0x133]!=0)||r[0x137]||(!r506_ring&&!event_radial&&r[0xbd]>1)||(!event_radial&&!small&&!ambient_radial&&r[0xbc]<9)||(!ambient_radial&&r[0xbc]>16)||
     w(r+0x258)||(w(r)&0x10000u)||w(r+0x1c0)!=0x3f800000u||
     w(r+0x1c4)||w(r+0x1c8)||w(r+0x1cc)||
     w(p+0x11c)||w(p+0x120)||w(p+0x124)||w(p+0x178)!=0x80000000u)

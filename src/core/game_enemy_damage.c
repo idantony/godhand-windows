@@ -6055,6 +6055,12 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
   word(p+0x16d0)&0x846020u||word(p+0x16d4)&0x180040u||
   !isfinite(number(p+0x1740))||number(p+0x1740)>0||!isfinite(number(p+0x1734))||number(p+0x1734)>0)return 0;
  const unsigned state=word(p+0x2f4);
+ if(b->dependency==0x260&&(state==0x16b00u||state==0x16c00u)){
+  const uint8_t *r=m->b.resource;
+  for(unsigned i=0x31c4;i<0x31e4&&i+8<=m->b.resource_bytes;i+=8)
+   if(m->motion.offset==word(r+i)&&m->sequence_offset==word(r+i+4))return 1;
+  return 0;
+ }
  return state==(b->dependency==0x250?0x10100u:b->dependency==0x264?0x10900u:0x10700u);
 }
 

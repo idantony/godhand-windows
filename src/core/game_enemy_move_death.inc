@@ -216,7 +216,7 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
 static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
     if((s->runtime.entry&&s->runtime.entry->b.work&&gh_enemy252_is_r302_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room))||
-       s->death_drop_registered||registered_md2_drop_domain(s)||r101_md3_drop_domain(s)||arena_pair_drop_domain(s)||
+       late_death_owner(s,p)||s->death_drop_registered||registered_md2_drop_domain(s)||r101_md3_drop_domain(s)||arena_pair_drop_domain(s)||
        gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
         if(!registered_default_drop_owner(s))return 0;
         s->death_drop_registered=1;

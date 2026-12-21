@@ -159,7 +159,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     }
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
-        const size_t required=late_wait?(dependency==0x264?0x33c0u:0x2becu):r202_wait?0x1800:r203_partner?0x1ea8:r203_em0b?0x1e5c:em52_wait?0x24fc:(r200_recovery||r206_recovery)&&dependency==0x20c?0x1fa8:
+        const size_t required=late_wait?(dependency==0x264?0x33c0u:dependency==0x260?0x31e4u:0x2becu):r202_wait?0x1800:r203_partner?0x1ea8:r203_em0b?0x1e5c:em52_wait?0x24fc:(r200_recovery||r206_recovery)&&dependency==0x20c?0x1fa8:
             r200_recovery&&dependency==0x21a?0x13f8:devil?0x1d78:boss?0x1aa0:em50_recovery?0x1a48:r101_em0f?0xf9c:
             (gate_em0a||arena_em0a||west_em0a||md2_wait)?(substate6c?0xbb4:0xbcc):0x3f4;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<required||
@@ -173,7 +173,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if(!(late_wait&&dependency==0x264)&&!boss&&!r203_partner&&!r202_wait&&!em52_wait&&!r101_em0f&&gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(late_wait){
+            /* EM60, 23BFB0/23CE38. Both tables use two low bits of one draw. */
             s->reaction_resource_offset=dependency==0x264?0x33b8:
+                dependency==0x260?0x31c4+8u*(random&3u):
                 substate6c?(random%3u==2?0x2be4:0x2afc+8u*(random%3u)):0x2afc+8u*(random&1u);
         }else if(r202_wait){
             s->reaction_resource_offset=0x17f8;
@@ -321,7 +323,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             static const uint8_t em03_cues[]={0x0a,0x0b,0x0e,0x0f,0x10};
             /* 447380[9] -> 27455C selects the first four using a low-bit mask. */
             static const uint8_t em56_cues[]={11,14,15,16,17};
-            unsigned cue=late_wait?(dependency==0x264?(random&1u?10u:11u):fixed_late?11u:em56_cues[random%5u]):r203_em0b?em03_cues[random&3u]:
+            unsigned cue=late_wait?(dependency==0x260?em03_cues[random%5u]:dependency==0x264?(random&1u?10u:11u):fixed_late?11u:em56_cues[random%5u]):r203_em0b?em03_cues[random&3u]:
                 (em50_recovery||em52_wait)?em03_cues[random%5u]:(random&1u?10u:11u);
             const uint16_t program=(uint16_t)(word(p+0x424)+cue);
             *request=(gh_motion_sound_request){.model=motion->b.model,.actor=actor,.bank=1};

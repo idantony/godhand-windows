@@ -1,3 +1,4 @@
+#include "game_effect_em6a.h"
 #include "game_esp14.h"
 #include "game_effect_event_ev14.h"
 #include "game_actor_motion_step.h"
@@ -924,6 +925,7 @@ int gh_effect_event_radial_record_bound(const gh_game_effects *effects,gh_effect
 {
     gh_effect_view group;
     if(!effects||!effects->event_registered_41c)return 0;
+    if(gh_effect_event_ev25_trail_bound(effects,record))return 1;
     /* Match the exact row before consuming RNG. R202 EST1 owns the
      * persistent emitter. EV09 EST3 pairs a burst with a persistent row. */
     if(room_radial_profile(record)){
@@ -977,7 +979,7 @@ static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view re
     if ((!transform_radial&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
          !gh_effect_roulette_release_radial_row(record)&&!(amplitude_scale==1.0f&&gh_effect_event_ev14_el5a_row(record))&&
          !(amplitude_scale==1.0f && (core0b_radial_profile(record)||core0c_radial_profile(record)||
-           core40_radial_profile(record)||ev04_radial_profile(record)||room_radial_profile(record)||ambient_position_profile(record)))) || !isfinite(amplitude_scale) ||
+           core40_radial_profile(record)||ev04_radial_profile(record)||room_radial_profile(record)||ambient_position_profile(record)||gh_effect_event_ev25_trail_row(record)))) || !isfinite(amplitude_scale) ||
         !(word(r + 4) & 0x200000u)) return GH_EFFECT_UNSUPPORTED;
     uint32_t seed = word(p + 0x220);
     float random = take_random_signed(&seed);
@@ -1025,13 +1027,15 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
 {
     if(!frontier)return GH_EFFECT_ARGUMENT;
     *frontier=0x301c20;
-    if(!v||!v->payload||v->payload_size!=0x260||scale!=1.0f)return GH_EFFECT_UNSUPPORTED;
+    if(!v||!v->payload||v->payload_size!=0x260||!isfinite(scale))return GH_EFFECT_UNSUPPORTED;
     const uint32_t tag=word(v->payload+0x18c);
     const int wall=tag==0x00010058u&&gh_effect_knockdown_emitter_is_bound(v)&&
         transform_wall_radial(effects,v->record);
     const int fade=tag==0x003d0058u&&gh_effect_devil_emitter_is_bound(effects,v)&&
         transform_fade_radial(v->record);
-    if(!wall&&!fade)return GH_EFFECT_UNSUPPORTED;
+    const int em6a=tag==0x000a00c2u&&v->record.bytes&&v->record.bytes[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(v);
+    if((!wall&&!fade&&!em6a)||(scale!=1.0f&&!em6a)||
+       (em6a&&scale!=number(word(v->payload+0x1e0))))return GH_EFFECT_UNSUPPORTED;
     return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
 
@@ -1095,7 +1099,8 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const uint8_t *r = v->record.bytes;
     const uint32_t flags = word(r + 4);
     const int trail=v->type==0x20&&r[0x133]==0x20&&!v->actor&&!v->selector&&
-        gh_effect_ambient_position_bound(effects,word(v->payload+0x23a),v->record);
+        (gh_effect_ambient_position_bound(effects,word(v->payload+0x23a),v->record)||
+         (gh_effect_event_ev25_trail_bound(effects,v->record)&&gh_effect_esp_trail_is_bound(effects,v)));
     const int collateral=v->type==0&&!v->actor&&!v->selector&&
         (gh_effect_core_radial_record_bound(effects,v->record)||
          gh_effect_event_radial_record_bound(effects,v->record)||

@@ -6,8 +6,18 @@ gh_effect_status gh_effect_create_late_boss_part_00306900(gh_effect_create_call*
  if(!status){c->configuration_model=m;c->configuration_sequence_part_plus_one=(uint8_t)(part+1);}
  return status;
 }
+static int late_death_root_request(const gh_effect_create_call*c,const gh_effect_create_bindings*b)
+{
+ if(!c||!b||!b->model||!b->model->enemy_entry||c->configuration_model!=b->model||b->work!=b->model->work)return 0;
+ return gh_enemy_late_boss_part_source(b->model,c,&c->request,255)&&
+  c->configuration_nested_scale==w(c->request.actor->bytes+0x114)&&!c->configuration_sequence_part_plus_one&&
+  !c->configuration_nested_flags&&!c->configuration_nested_group&&!c->configuration_part4_stun&&!c->configuration_death_part_zero&&
+  !c->configuration_held_impact_part_zero&&!c->configuration_positioned&&!c->configuration_esp10&&
+  !c->configuration_scale_explicit&&!c->configuration_305e88&&!c->configuration_2fa158&&!c->configuration_05288&&!c->attachment_selector;
+}
 static int late_part_request(const gh_effect_create_call*c,const gh_effect_create_bindings*b)
 {
+ if(late_death_root_request(c,b))return 1;
  return c&&b&&c->configuration_sequence_part_plus_one&&c->configuration_model==b->model&&
   b->model&&b->model->work==b->work&&!c->configuration_nested_scale&&!c->configuration_nested_flags&&
   !c->configuration_nested_group&&!c->configuration_part4_stun&&!c->configuration_death_part_zero&&
@@ -17,16 +27,19 @@ static int late_part_request(const gh_effect_create_call*c,const gh_effect_creat
   gh_enemy_late_boss_part_source(b->model,c,&c->request,c->configuration_sequence_part_plus_one-1u);
 }
 static unsigned late_part_profile(uint32_t program)
-{return program==0x000100bcu?1u:program==0x001d00b8u?2u:0;}
+{return program==0x000100bcu?1u:program==0x001d00b8u?2u:program==0x002600bcu?3u:program==0x001b00b8u?4u:0;}
 static int late_part_row(const gh_game_effects*owner,unsigned profile,gh_effect_view row)
 {
- if(!profile||profile>2||!row.bytes||row.size!=0x2f0)return 0;
- gh_effect_view est;
- if(lookup_est(owner,profile==1?0xbc:0xb8,profile==1?1:0x1d,&est)||
-    est.size!=16+0x2f0||w(est.bytes+4)!=1||row.bytes!=est.bytes+16)return 0;
+ if(!profile||profile>4||!row.bytes||row.size!=0x2f0)return 0;
+ gh_effect_view est;const unsigned count=profile<3?1:profile==3?5:4;
+ if(lookup_est(owner,(profile==1||profile==3)?0xbc:0xb8,profile==1?1:profile==2?0x1d:profile==3?0x26:0x1b,&est)||
+    est.size!=16+count*0x2f0||w(est.bytes+4)!=count)return 0;
+ unsigned index=0;for(;index<count;index++)if(row.bytes==est.bytes+16+index*0x2f0)break;if(index==count)return 0;
  uint64_t hash=UINT64_C(14695981039346656037);
  for(unsigned i=0;i<0x2f0;i++){hash^=row.bytes[i];hash*=UINT64_C(1099511628211);}
- return hash==(profile==1?UINT64_C(0xa4e582aca09771e5):UINT64_C(0x316fd33c27d29225));
+ static const uint64_t death64[]={UINT64_C(0x9fc599e49da988c6),UINT64_C(0x6550616acd7e7e68),UINT64_C(0x8036308d9fbaa0e2),UINT64_C(0x9d110b2f02ddf99d),UINT64_C(0x446a68210efbd21c)};
+ static const uint64_t death60[]={UINT64_C(0xfa41412785b45930),UINT64_C(0xb3dd3694fb72f20f),UINT64_C(0x78b4a656bf5722d8),UINT64_C(0x77d479a9b60ca6d5)};
+ return hash==(profile==1?UINT64_C(0xa4e582aca09771e5):profile==2?UINT64_C(0x316fd33c27d29225):profile==3?death64[index]:death60[index]);
 }
 /* Registry first, then the captured resource. No current C1/HP is read by a survivor. */
 static int late_part_owner_live(const burst_owner*o,const gh_object_source_witness*source,
@@ -35,9 +48,11 @@ static int late_part_owner_live(const burst_owner*o,const gh_object_source_witne
  if(!o||!o->pools||!o->entry||!o->handle||!source||!source->owner||!m||!actor)return 0;
  void*object=NULL;if(gh_room_object_lookup(o->pools,o->handle,GH_ROOM_OBJECT_ENEMY,o->entry,&object)||object!=&o->entry->object)return 0;
  const gh_enemy_entry*e=o->entry;const gh_late_boss*b=e->b.work?gh_late_boss_placement(&e->request,e->b.work->room):NULL;
- return b&&b->dependency==(profile==1?0x264u:0x260u)&&e->b.pools==o->pools&&m->pools==o->pools&&
+ return b&&b->dependency==((profile==1||profile==3)?0x264u:0x260u)&&e->b.pools==o->pools&&m->pools==o->pools&&
   m==&e->initialize.model.model&&m->native_identity==m&&m->enemy_entry==e&&actor==&e->object.view&&
-  m->root.bytes==actor->bytes&&e->handle==o->handle&&gh_enemy_entry_model_has_registered_resource(m)&&
+  m->root.bytes==actor->bytes&&e->handle==o->handle&&
+  (gh_enemy_entry_model_has_registered_resource(m)||
+   (profile>=3&&!h(actor->bytes+0x54a)&&w(actor->bytes+0x2f4)==0x60202&&gh_enemy_entry_model_has_marked_resource(m)))&&
   source->owner==e->resource.source.owner&&source->generation==e->resource.source.generation&&
   source->bytes==e->resource.bytes&&!gh_game_objects_validate_source(source->owner,source,e->resource.bytes,e->resource.file_extent);
 }
@@ -53,10 +68,10 @@ static int late_part_emitter_bound(const gh_game_effects*e,const gh_effect_emitt
     !m->associated||!m->initialized||m->quiesced||m->serial!=v->serial||m->record!=v->record.bytes||
     m->actor!=v->actor||m->selector!=v->selector||v->actor!=v->selector||m->model!=v->model||
     m->provider_model!=v->model||!v->part||m->part_handle!=v->part->handle||
-    w(v->payload+0x110)!=UINT32_MAX||w(v->payload+0x1e8)||w(v->payload+0x1e0)!=0x3f800000u||
-    v->payload[0x1ec]!=m->part_index||!late_part_row(e,profile,v->record))return 0;
+    w(v->payload+0x110)!=(profile<3?UINT32_MAX:0)||w(v->payload+0x1e8)||w(v->payload+0x1e0)!=(profile==3?0x3fc00000u:0x3f800000u)||
+    v->payload[0x1ec]!=(profile<3?m->part_index:255u)||!late_part_row(e,profile,v->record))return 0;
  const gh_actor_part*part=NULL;
- return (profile==1?(m->part_index==35||m->part_index==25):(m->part_index==25||m->part_index==21))&&
+ return (profile==1?(m->part_index==35||m->part_index==25):profile==2?(m->part_index==25||m->part_index==21):m->part_index==v->record.bytes[0xbe])&&
   !gh_actor_model_part_at(v->model,m->part_index,&part)&&part==v->part&&
   (w(e->native->emitters+0x26000+(slot>>5)*4)&(0x80000000u>>(slot&31)));
 }
@@ -68,9 +83,9 @@ static int late_part_esp_bound(const gh_game_effects*e,const gh_effect_esp_view*
  if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
  const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata*m=e->native->esps+slot;
  const unsigned profile=late_part_profile(m->object_profile);if(!profile)return 0;
- return m->associated&&!m->quiesced&&m->serial==v->serial&&m->type==0x1a&&v->type==0x1a&&
+ return m->associated&&!m->quiesced&&m->serial==v->serial&&m->type==(profile<3?0x1au:v->record.bytes[0x133])&&v->type==m->type&&
   m->actor==v->actor&&m->selector==v->selector&&v->actor==v->selector&&m->record.bytes==v->record.bytes&&
   late_part_owner_live(&m->r203_owner,&m->source,m->heat_model,v->actor,profile)&&late_part_row(e,profile,v->record)&&
-  (!m->initialized||(w(v->payload+0x23a)==m->object_profile&&w(v->payload+0x10c)==UINT32_MAX))&&
+  (!m->initialized||(w(v->payload+0x23a)==m->object_profile&&w(v->payload+0x10c)==(profile<3?UINT32_MAX:0)))&&
   (w(e->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31)));
 }

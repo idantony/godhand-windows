@@ -2515,6 +2515,8 @@ static int jump75_landing_root(const gh_enemy202_move *,const uint8_t *);
 #include "game_effect_r406_attack.h"
 #include "game_enemy_move_r406_attack.inc"
 #include "game_enemy_move_late_part.inc"
+#include "game_effect_r801_a9.h"
+#include "game_enemy_move_r801_a9fx.inc"
 
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
@@ -2524,6 +2526,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         return GH_ACTOR_MOTION_ARGUMENT;
     s->frontier=0;
     uint8_t *p=s->runtime.entry->object.view.bytes;
+    if(gh_r801_a9_record(s->runtime.motion->b.model))return advance_r801_a9_effect(s);
     if(gh_r406_attack_record(s->runtime.motion->b.model))return advance_r406_attack_effect(s);
     if(s->dispatch_pc==0x25e600&&gh_late_bound_death(s->runtime.motion)&&!half(p+0x3ae))return GH_ACTOR_MOTION_OK;
     if(gh_late_boss_part_motion(s->runtime.motion->b.model)&&half(p+0x3ae))
@@ -3096,6 +3099,8 @@ static int bound_r104_substate66(const gh_enemy202_move *s,const uint8_t *p)
 
 static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const uint8_t *p)
 {
+    if(s->dispatch_pc==0x25e600&&gh_late_boss_part_motion(s->runtime.motion->b.model)&&half(p+0x3ae))
+        return advance_late_boss_part_effect(s);
     /* A transformed actor owns a registered entry but no ordinary enemy.
      * The fall can queue its root effect after switching to the flip. */
     if(!s->enemy)return gh_enemy_sequence_effects_0014fb48(s);

@@ -27,10 +27,12 @@ static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 
 static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
- const gh_late_boss*b=late_boss_choice_family(s,p);if(!b||b->dependency==0x260||p[0x2f7]||
+ const gh_late_boss*b=late_boss_choice_family(s,p);if(!b||p[0x2f7]||
   (s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620))return 0;
  if(!p[0x2f6])return completed_registered_motion_call(s,0,0,0)&&bound_recovery_row(s,b->first);
  if(p[0x2f6]!=1||!completed_registered_motion_call(s,0,10,0))return 0;
+ if(b->dependency==0x260)return bound_recovery_row(s,0x31c4)||bound_recovery_row(s,0x31cc)||
+    bound_recovery_row(s,0x31d4)||bound_recovery_row(s,0x31dc);
  return b->dependency==0x264?bound_recovery_row(s,0x33b8):
   bound_recovery_row(s,0x2afc)||bound_recovery_row(s,0x2b04)||
   (s->pending_ai_pc==0x23c620&&bound_recovery_row(s,0x2be4));
@@ -44,6 +46,7 @@ int gh_enemy_late_boss_recovery_sound_request(const gh_actor_model*m,const gh_mo
     q->bank!=1||q->other_actor||q->part||q->argument7||q->argument8||q->sequence_owner||
     q->sequence_record_index||q->sequence_surface||memcmp(q->sequence_record,(const uint8_t[12]){0},12))return 0;
  const uint16_t cue=(uint16_t)((uint16_t)q->program-(uint16_t)word(m->root.bytes+0x424));
+ if(word(m->root.bytes+0x564)==0x260)return cue==10||cue==11||cue==14||cue==15||cue==16;
  return word(m->root.bytes+0x564)==0x264?(cue==10||cue==11):
   ((half(m->root.bytes+0x3ac)&2u)?cue==11:cue==11||cue==14||cue==15||cue==16||cue==17);
 }

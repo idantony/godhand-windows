@@ -289,9 +289,13 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
  const unsigned side=world?2u+v->record.bytes[0x18c]:(gh_effect_esp08_grid_row(v->record)?4u:2u);
  const unsigned edge=word(p+0x2cc);
  const int free_world=world&&!v->actor&&!v->selector&&v->record.bytes[0xbe]==0xff;
- if((world?((flags&0xe1006000u)!=(free_world?0x01000000u:0xe1000000u)):(flags&0x01006000u)!=0)||
+ /* Original2EB030 takes the complete camera/world basis when bits31/30/29
+  * are clear; EV25 EL16's authored -2 row uses this path, not billboard.
+  * Its record and registered event owner were authenticated above. */
+ const int root_world=world&&v->actor&&v->record.bytes[0xbe]==0xfe;
+ if((world?((flags&0xe1006000u)!=((free_world||root_world)?0x01000000u:0xe1000000u)):(flags&0x01006000u)!=0)||
     !v->target120_known_null||word(p+0x120)||(!world&&number(p+0x254)!=0)||
-    word(p+0x2c8)!=side||side<2||side>6||edge>3||edge!=(world?v->record.bytes[0x18f]:0u)||p[0x101]||p[0x247]!=(world?1u:0u)||
+    word(p+0x2c8)!=side||side<2||side>6||edge>3||edge!=(world?v->record.bytes[0x18f]:0u)||p[0x101]||p[0x247]!=(world?v->record.bytes[0x129]:0u)||p[0x247]>10||
     p[0x24a]||p[0x24c]||half(p+0x276)!=(world?half(v->record.bytes+0x2ca):(side==4?0x8000:0))||s->b.cvt_policy!=GH_FRAME_CHOP_REFERENCE)
   return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);
  const gh_display_state *d=s->b.display;
@@ -345,11 +349,14 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
   matrix[13]=add(matrix[13],(float)d->gs_y_origin);
   matrix[14]=65535;
  }
+ /* 2EB7B0 calls3002B0: use the same original eleven-entry ALPHA table
+  * as sprites/trails. EL16 root uses mode3 (0x41), not mode1 (0x48). */
+ static const uint64_t atlas_alpha[]={0x8000000044,0x8000000048,0x80000000a1,0x8000000041,0x8000000049,0x8000000068,0x8000000009,0x8000000046,0x80000000a4,0x8000000042,0x8000000006};
  gh_effect_trans_packet packet={
   .order={.bank=order_bank,.depth=order_depth,.identity=((uint64_t)v->serial<<32)|((uint64_t)s->esp_index<<8)},
   .original_callee=0x2eaf70,.slot=s->esp_index,.serial=v->serial,
   .kind=GH_EFFECT_PASS_SPRITE,.source=GH_EFFECT_SURFACE_MATERIAL,.destination=GH_EFFECT_SURFACE_SCENE_COLOR,
-  .prim=edge?0x5c:0x54,.alpha=world?UINT64_C(0x8000000048):UINT64_C(0x8000000044),.test=(flags&0x1000u)?0x3000d:0x5000d,
+  .prim=edge?0x5c:0x54,.alpha=atlas_alpha[p[0x247]],.test=(flags&0x1000u)?0x3000d:0x5000d,
   .zbuf=UINT64_C(0x3a0000f8)|((flags&0x80000u)?0:UINT64_C(1)<<32),
   .tex0=m->source_tex0,.writes_tex0=1,.inherited_sampler=1,.quad_count=(side-1)*(side-1),
   .restore_zbuf=0x3a0000f8,.writes_clamp=1,.inherits_scene_target=1,.material=m
@@ -611,7 +618,8 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
     if(status)return fail(s,frontier,status);
     /* 2F03E8 uses original projected depth and doubles the far limit. */
     if(!s->sprite.visible||(far&&s->sprite.original_depth>(int)(far*2u)))return GH_EFFECT_OK;
- }else if(v->parent_emitter!=-1||p[0x2e2]!=1){
+ }else if(v->parent_emitter!=-1||(p[0x2e2]!=1&&
+    !(p[0x2e2]==0&&gh_effect_event_ev14_warp_bound(s->b.storage.effects,v)))){
     return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
  }
 

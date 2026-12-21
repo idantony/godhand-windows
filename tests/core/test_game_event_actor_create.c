@@ -797,7 +797,7 @@ static void check_late_boss_events(gh_disc *disc)
                   !gh_event_actor_authored_source_kind(id,i+64,kind,row[4]));
         }
         CHECK(gh_event_actor_uses_el_accessory(id)==(id!=0x21&&id!=0x22));
-        if(id==0x21||id==0x22){free(file);continue;}
+        if(id==0x21){free(file);continue;}
         CHECK(gh_event_authored_camera_count(id)==file[1]);
         for(unsigned j=0;j<5;j++){
             const unsigned start=word(file+fields[j]);

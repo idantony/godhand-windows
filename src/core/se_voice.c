@@ -31,6 +31,7 @@
 #include "game_actor_motion_r801_wait.h"
 #include "game_enemy_late_boss.h"
 #include "game_enemy_late_death.h"
+#include "game_enemy_late_choice.h"
 #include "game_enemy_move.h"
 #include "native_frontier_summary.h"
 #include "game_om_frame.h"
@@ -3419,6 +3420,35 @@ static unsigned r801_wait_birth(const gh_actor_model *model,int32_t part,int16_t
     memcmp(m->pending_sound.sequence_record,(const uint8_t[]){35,0,7,0,0,0,0,0,1,0,0,0},12))return 0;
  return 1;
 }
+/* EM60's 23BFB0/23CE38 use authored sequence requests and 274750
+ * one-shot cues. Bind either to its live owner before submitting PCM. */
+static int em60_wait_voice(const struct voice *v,const gh_sequence_sound_proof *origin,const uint8_t *sample)
+{
+ const uint8_t *d=v->descriptor;
+ const int program=v->info.program;
+ if(v->requested_bank<1||v->requested_bank!=v->info.bank||v->part_index!=-1||v->variants||
+    v->requested_program!=program||program<10||program>16||program==12||program==13||
+    w(d+4)!=0x022b0000u+(unsigned)(program>11?program-1:program)||
+    w(d+8)!=0x255u||w(d+12)!=0x200000u||w(d+16)!=0x7f007fu||w(d+20)!=0x5a0040u||
+    w(d+24)!=0x64ff38u||w(d+28)!=0x80000u||w(d+32)!=0x3c0085u||w(d+36)!=0x400u)return 0;
+ static const uint32_t offsets[]={0x69f10,0x6d550,0,0,0x72480,0x77430,0x7cdf0};
+ if(sample&&(w(sample)!=offsets[program-10]||w(sample+4)!=16000||w(sample+8)!=0x5fcb80ffu))return 0;
+ if(v->registered_finite_voice)return 1;
+ const gh_actor_model *model=v->model;
+ const gh_late_boss *b=gh_late_take_profile(model);
+ if(!b||b->dependency!=0x260)return 0;
+ if(v->direct_request)return !origin&&gh_enemy_late_boss_recovery_sound_request(model,(const gh_motion_sound_request*)v->request_key);
+ const gh_actor_motion *m=model->motion_owner;
+ if(!m||!origin||origin->source_bank!=1||origin->source_program!=program||origin->variations||origin->source_flags||
+    v->request_key!=&m->pending_sound||origin->resource!=m->b.resource||origin->resource_bytes!=m->b.resource_bytes||
+    origin->sequence_offset!=m->sequence_offset||m->blend_frames!=10||!gh_actor_motion_matches_enemy_call(model->enemy_entry,m,0,1,0))return 0;
+ const unsigned state=w(model->root.bytes+0x2f4);
+ if(state!=0x16b00&&state!=0x16c00)return 0;
+ const size_t row=program==15?0x31cc:0x31d4;
+ return (program==15||program==10)&&origin->record_index==(program==15?0u:3u)&&
+   h(m->pending_sound.sequence_record)==(program==15?10:12)&&origin->resource_bytes>=row+8&&
+   m->motion.offset==w(origin->resource+row)&&m->sequence_offset==w(origin->resource+row+4);
+}
 static int r801_wait_finite(const struct voice *v,const uint8_t *sample)
 {
  const unsigned program=(unsigned)(uint16_t)v->info.program;const uint8_t *d=v->descriptor;
@@ -3889,6 +3919,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  const int r203_arrival=flags==0x85&&r203_arrival_voice(v,origin);
  const int r604_jump=flags==0x85&&r604_jump_voice(v,origin);
  const int r801_wait=flags==0x85&&r801_wait_finite(v,NULL);
+ const int em60_wait=flags==0x85&&em60_wait_voice(v,origin,NULL);
  const int r203_far=flags==0x85&&r203_far_sequence_voice(v,origin);
  /* Local program 16 uses the normalized bank key, just like 2CB418.
   * In R500 the 24B dependency shares EM16's PCM, not EM4B's slot 11.
@@ -3930,7 +3961,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
     high-low<0||high-low>32767||h(p+28)||p[31]||
-    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r202_entry&&!r202_run&&!escort_cue&&!r203_arrival&&!r203_far&&!r604_jump&&!r801_wait&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
+    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r202_entry&&!r202_run&&!escort_cue&&!r203_arrival&&!r203_far&&!r604_jump&&!r801_wait&&!em60_wait&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
@@ -3958,6 +3989,8 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  }else if(melee){
     if(!em0a_local_voice_pcm(v->info.program,p,sample->data)&&
        !(em52_attack_voice(v,origin)&&em52_attack_voice_pcm(v,sample->data)))return 0;
+ }else if(em60_wait){
+    if(!em60_wait_voice(v,origin,sample->data))return 0;
  }else if(r801_wait){
     if(!r801_wait_finite(v,sample->data))return 0;
  }else if(flags==0x85&&!sequence_age_one&&!r604_jump&&(w(sample->data)||w(sample->data+4)!=16000||h(sample->data+10)!=0x5fcb))return 0;
