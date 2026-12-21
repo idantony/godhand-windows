@@ -39,6 +39,9 @@ static gh_object_step_status r202_dagger_resolve(void *context,uint32_t handle,g
 static gh_object_step_status r202_dagger_destroy(void *context,const gh_object_trans_request *q,const gh_boot_work *work,uint32_t *pc)
 {r202_dagger_retirement *r=context;C(work==r->bindings.factory->bindings.work&&q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&q->original_entry==0x1c91b0&&q->original_vtable==0x42aa98);++r->calls;
  gh_room_pool_status status=gh_om_destroy_detached_mode3(&r->state,&r->bindings,q->handle,&q->actor,q->original_entry);*pc=r->state.frontier;return status?GH_OBJSTEP_CALLEE:GH_OBJSTEP_OK;}
+#ifdef GH_TEST_R202_DUAL_WARNING
+#include "r202_dual_warning_fixture.inc"
+#endif
 static void verify_r202_dagger(gh_disc *disc,gh_enemy_actor *enemy,const gh_enemy_actor_bindings *b,
  const gh_room_state *room,const void *elf,size_t elf_size)
 {
@@ -102,6 +105,9 @@ static void verify_r202_dagger(gh_disc *disc,gh_enemy_actor *enemy,const gh_enem
   if(moved)fprintf(stderr,"DAGGER firstMove status%u pc%X special%u setup%u effect%X\n",moved,pc,frame.special_phase,state->dagger_setup,state->dagger_effect[state->dagger_setup<2?state->dagger_setup:1].frontier);
   C(!moved&&frame.complete&&state->dagger_setup==2&&field(object->view.bytes+0x660)==89&&r202_opening_half(state->hit[0].bytes+0x46)==0x37&&word(state->hit[0].bytes+0x4c)==10);
   gh_game_mt effect_expected=expected;for(unsigned draw_index=0;draw_index<4;draw_index++)C(!gh_game_mt_next_0030f348(&effect_expected,&draw));C(!memcmp(&effect_expected,&b->entry.init->random,sizeof(effect_expected)));
+  #ifdef GH_TEST_R202_DUAL_WARNING
+  verify_r202_dual_warning(object,b,&player,&opacity,room,elf,elf_size);
+  #endif
   C(gh_om_r202_dagger_give(b->entry.pools,b->entry.work,&object->view));
   gh_title_player_view alias=object->view;
   C(!gh_om_r202_dagger_give(b->entry.pools,b->entry.work,&alias));
@@ -120,7 +126,11 @@ static void verify_r202_dagger(gh_disc *disc,gh_enemy_actor *enemy,const gh_enem
    if(fx_status)fprintf(stderr,"DAGGER FX tick%u %u pc%X emitter%u esp%u\n",flight,fx_status,effects_frame.frontier,effects_frame.emitter_index,effects_frame.esp_index);C(!fx_status);
   }
   fprintf(stderr,"DAGGER flight%u stopped%u pc%X phase%u setup%u impact%u xyz%g,%g,%g\n",flight,moved,pc,object->view.bytes[0x2f6],state->dagger_setup,state->dagger_impact_stage,field(object->view.alias_f0),field(object->view.alias_f0+4),field(object->view.alias_f0+8));
-  C(moved==GH_OBJSTEP_CALLEE&&pc==0x306528&&flight==21&&state->dagger_impact_stage==1&&object->view.bytes[0x2f6]==2&&field(object->view.bytes+0x660)==69&&b->actors->ray.native_queries-queries_before==21);
+  C(moved==GH_OBJSTEP_CALLEE&&pc==0x306528&&flight==21&&state->dagger_impact_stage==1&&object->view.bytes[0x2f6]==2&&field(object->view.bytes+0x660)==69&&b->actors->ray.native_queries-queries_before==21
+#ifdef GH_TEST_R202_DUAL_WARNING
+    +r202_dual_queries
+#endif
+  );
   const gh_game_mt impact_before=b->entry.init->random;
   for(unsigned retry=0;retry<2;retry++)C(gh_om_frame_move(&frame,&factory,&move,b->entry.work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_CALLEE&&pc==0x306528&&!memcmp(&impact_before,&b->entry.init->random,sizeof(impact_before)));
   probe.impact_allow=1;moved=gh_om_frame_move(&frame,&factory,&move,b->entry.work,GH_STATIC_BINARY32_REFERENCE,&pc);

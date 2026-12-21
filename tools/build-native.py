@@ -1024,6 +1024,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r202-selector22-fx", "tests/core/test_r202_selector22_fx.c", "iso"),
         ("r202-ranged-fx", "tests/core/test_r202_ranged_fx.c", "iso"),
         ("r202-escort-death", "tests/core/test_r202_escort_death.c", "iso"),
+        ("r202-dual-warning", "tests/core/test_r202_dual_warning.c", "iso"),
         ("r202-projectile", "tests/core/test_r202_projectile.c", "iso"),
         ("r202-melee-fx", "tests/core/test_r202_melee_fx.c", "iso"),
         ("r202-run-fx", "tests/core/test_r202_run_fx.c", "iso"),
@@ -1347,6 +1348,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     # Select, compile and archive the same audio recorder for each fixture.
     sequence_transport_tests = {
         "r202-escort-death",
+        "r202-dual-warning",
         "r202-projectile",
         "game-om309",
         "r202-attack-contact",

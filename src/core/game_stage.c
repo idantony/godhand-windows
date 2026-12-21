@@ -7,6 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 #define VRAM_BYTES (4u*1024u*1024u)
+/* Native decoded views are individually allocated and borrowed until the
+ * source-range owner forgets them (or the whole cache is cleared). An entry
+ * count is not an original texture-table capacity: evicting live views here
+ * would invalidate queued materials. Grow until allocation/ID exhaustion. */
 typedef struct stage_material_node {gh_stage_material view;uint8_t *pixels;uint64_t vram_generation;struct stage_material_node *next;} stage_material_node;
 struct gh_stage_textures {uint8_t *vram;gh_stage_channel channel[256];gh_stage_texture_cursor cursor;
  stage_material_node *materials;size_t material_count;uint64_t next_material_id,vram_generation;size_t channel_bytes[256];};
@@ -65,7 +69,7 @@ gh_stage_status gh_stage_tm3_resolve(gh_stage_textures*s,const void*raw,size_t n
  gh_stage_status existing=tm3_lookup(s,raw,n,member,mode,&picture,out);
  if(existing!=GH_STAGE_UNAVAILABLE)return existing;
  unsigned pool=mode==1?1:mode==2?2:0;
- if(s->material_count>=1024||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
+ if(s->material_count==SIZE_MAX||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
  stage_material_node*p=calloc(1,sizeof(*p));if(!p)return GH_STAGE_MEMORY;
  size_t bytes=(size_t)picture.width*picture.height*4;p->pixels=malloc(bytes);if(!p->pixels){free(p);return GH_STAGE_MEMORY;}
  gh_tm3_error e=gh_tm3_rgba_gs(&picture,p->pixels,bytes);if(e){free(p->pixels);free(p);return e==GH_TM3_BOUNDS?GH_STAGE_BOUNDS:GH_STAGE_UNSUPPORTED;}
@@ -95,7 +99,7 @@ gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures*s,const void*raw,
  if(!indexed4&&!indexed8)return GH_STAGE_UNSUPPORTED;
  for(stage_material_node*p=s->materials;p;p=p->next)
     if(p->view.source==raw&&p->view.cache_pool==1){*out=&p->view;return GH_STAGE_OK;}
- if(s->material_count>=1024||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
+ if(s->material_count==SIZE_MAX||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
  stage_material_node*p=calloc(1,sizeof(*p));
  if(!p)return GH_STAGE_MEMORY;
  size_t bytes=(size_t)picture.width*picture.height*4;
@@ -139,7 +143,7 @@ gh_stage_status gh_stage_tim2_marker_resolve_0015e0a0(gh_stage_textures *s,
    return GH_STAGE_OK;
   }
  }
- if(s->material_count>=1024||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
+ if(s->material_count==SIZE_MAX||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
  stage_material_node *m=calloc(1,sizeof(*m));
  if(!m)return GH_STAGE_MEMORY;
  size_t bytes=(size_t)picture.width*picture.height*4;
@@ -298,7 +302,7 @@ gh_stage_status gh_stage_tex0_material(gh_stage_textures *s,uint64_t tex0,const 
  if(found==256)return GH_STAGE_UNAVAILABLE;
  gh_stage_channel channel=s->channel[found];
  for(stage_material_node*p=s->materials;p;p=p->next)if(p->view.cache_pool==3&&p->view.source==channel.source&&p->view.source_tex0==tex0&&p->vram_generation==s->vram_generation){*out=&p->view;return GH_STAGE_OK;}
- if(s->material_count>=1024||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
+ if(s->material_count==SIZE_MAX||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
  stage_material_node*p=calloc(1,sizeof(*p));if(!p)return GH_STAGE_MEMORY;
  size_t bytes=(size_t)channel.width*channel.height*4;p->pixels=malloc(bytes);if(!p->pixels){free(p);return GH_STAGE_MEMORY;}
  channel.tex0=tex0;gh_stage_status e=channel_rgba(s,channel,p->pixels,bytes,1);

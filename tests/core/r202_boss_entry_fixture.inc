@@ -141,6 +141,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
    C(!gh_enemy203_is_r202_entry(&wrong,bad==5?0x104:0x202));}
  }
 #ifdef GH_TEST_R202_MELEE_FX
+#ifdef GH_TEST_R202_DUAL_WARNING
+ r202_dual_peer=live[2].enemy202;
+#endif
  if(r202_dagger_enabled)verify_r202_dagger(disc,live[1].enemy202,&b,&room,elf,elf_size);
 #endif
  /* Keep the two escorts' random draws out of the independent leader cases. */

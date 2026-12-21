@@ -4,6 +4,7 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_r202_escort.h"
+#include "game_actor_motion_r202_escort29.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_om307.h"
 #include "game_om_frame.h"
@@ -1378,6 +1379,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * difficulty adjustment. Neither 37 nor 3D retains fall damage. */
    const int escort_take=r202_take&&!r202_leader&&!residual&&
      take_power>0&&take_power<=INT32_MAX&&s->pending_damage==(int32_t)take_power;
+   /* 2282B8 delivers a scaled Give46. Use the same 109928
+    * quarter split as other knockdowns, before either HP outcome. */
+   const int escort_knockdown=r202_take&&!r202_leader&&w(source->bytes+0x2f4)==0x12900&&
+     s->pending_damage_kind==0x46&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+     take_power>0&&take_power<=INT32_MAX&&residual==take_power/4u&&
+     s->pending_damage==(int32_t)(take_power-residual)&&gh_r202_escort29_clip(r202_model,source);
    const int escort_combo=escort_take&&source->bytes[0x2f5]==0x2b&&
      (source->bytes[0x2f6]==1||source->bytes[0x2f6]==3)&&s->pending_damage_kind==0x37&&
      override_bank==UINT32_MAX&&!half(take+0x44)&&
@@ -1473,7 +1480,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      (take_power==80||take_power==120||take_power==180)&&residual==take_power/4&&
      (uint32_t)s->pending_damage==take_power-residual;
-   const int em50_strike=escort_combo||escort_strike||em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace||r202_heavy;
+   const int em50_strike=escort_knockdown||escort_combo||escort_strike||em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace||r202_heavy;
    /* 260B30 adds power/2 before publication when +16EC is active.
     * 1099E0 retains power/4 for the fall. Check the issued split.
     * The attacker's timer may already have expired. */
@@ -2164,9 +2171,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     p[0x2f4]=dead?2:1;p[0x2f5]=dead?1:3;p[0x2f6]=0;
     p[0x2f7]=(uint8_t)((dead?2:3)+draw%3u);
    }
-  }else if(kind==0x41||kind==0x42||kind==0x45){
-   static const uint32_t lethal_entries[]={0,0x109e28,0x109e40,0,0,0x109e90};
-   static const uint32_t living_entries[]={0,0x10a094,0x10a0c4,0,0,0x10a15c};
+  }else if(kind==0x41||kind==0x42||kind==0x45||kind==0x46){
+   static const uint32_t lethal_entries[]={0,0x109e28,0x109e40,0,0,0x109e90,0x109eac};
+   static const uint32_t living_entries[]={0,0x10a094,0x10a0c4,0,0,0x10a15c,0x10a190};
    const uint8_t variant=(uint8_t)(kind-0x40);
    const unsigned slot=4*(kind-0x37);
    uint32_t entry;

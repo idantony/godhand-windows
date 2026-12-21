@@ -779,6 +779,14 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
      w(init->heat+4)==heat&&w(save+0x1c)==score&&init->enemies[0x53b]==director&&
      !memcmp(&expected,&init->random,sizeof(expected)));
    if(!lethal)C(w(player_raw+0x5f4)==100&&w(player_raw+0x5f8)==150);
+   /* Re-enter only the ELF dispatch with the same live player.
+    * Give46 selects the sixth fall for both recovery and death. */
+   put(player_raw+0x5f4,0);put(player_raw+0x5f8,0);
+   frame.damage_stage=13;frame.pending_damage_kind=0x46;frame.stage=10;
+   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK&&frame.frontier==0x1351d8&&
+     frame.damage_stage==7&&w(player_raw+0x2f4)==(lethal?0x06000102u:0x06000301u)&&
+     w(player_raw+0x5f4)==(lethal?0u:100u)&&w(player_raw+0x5f8)==(lethal?0u:150u)&&
+     (w(player_raw+0x548)>>16)==remaining&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
   puts("PASS actual OM3BD Give52 collision, raw20 ->15/residual5, inherited100HP ranks1/2/5, lethal table,13 refusals and sound/abort retries, no grenade director/MT");
  }

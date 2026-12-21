@@ -4296,6 +4296,7 @@ static gh_actor_motion_status enemy_home_range_0026e588(gh_enemy202_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
+static int r202_escort_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *,uint8_t *,int *);
 
 /* Registered R200201/MD1 uses213794 independently of its EMS stamp.
@@ -5189,7 +5190,7 @@ static int wave4_explosive_owner(const gh_enemy202_move *s,const uint8_t *p)
  * the grenade. 4457B0 selects 26E318 for both 20F and runtime 227. */
 static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
-    if(!r101_arena_em0f(s->enemy)&&!wave4_explosive_owner(s,p))
+    if(!r101_arena_em0f(s->enemy)&&!wave4_explosive_owner(s,p)&&!r202_escort_choice_owner(s,p))
         return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
     const uint8_t *manager=s->enemy->b.entry.init->enemies;
     float position_at[3],explosive[3];
@@ -6531,7 +6532,11 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         *chosen=1;
         return GH_ACTOR_MOTION_OK;
     }
-    if((int32_t)word(manager+0x530)>0)return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
+    if((int32_t)word(manager+0x530)>0){
+        if(!r202_escort_choice_owner(s,p))return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status warning=arena_explosive_escape_0026e258(s,p,chosen);
+        if(warning||*chosen)return warning;
+    }
     if(distance>=16&&!(word(p+0x1644)&0x40000000u)&&(int32_t)word(p+0x16ec)<1){
         if((half(p+0x640)||p[0x1650]!=3)&&!gate_em0a&&!arena_em0a&&!md2_owner&&!em0b)
             return stop(s,0x26e588,GH_ACTOR_MOTION_UNSUPPORTED);

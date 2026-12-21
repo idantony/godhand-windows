@@ -1,5 +1,6 @@
 #include "../../src/assets/tm3.h"
 #include "../../src/core/game_stage.h"
+#include "../../src/core/game_enemy_model.h"
 #include "../../src/platform/disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -126,6 +127,46 @@ static void verify_r302_square(gh_disc*d){
  gh_stage_textures_destroy(manager);free(expected);free(raw);
  puts("PASS R302 SCP actual 512x512 PSMT4 vs independent CT32 transfer oracle, mode3 pool0");
 }
+/* qa11633 reaches 151398 with a valid EM02 occurrence2 TM3 after
+ * 1024 distinct native material identities. Use those actual 15 authored
+ * members, preserving outstanding views across growth and range retirement. */
+static void verify_native_cache_growth(const char *iso,gh_stage_textures *manager)
+{
+ gh_disc *disc=NULL;C(!gh_disc_open(iso,&disc));size_t size=0;uint8_t *em02=load(disc,"em/em02.dat",&size);gh_disc_close(disc);gh_bundle_entry texture;
+ C(!gh_enemy_bundle_find(em02,size,"TM3",2,&texture)&&texture.size==89216);
+ gh_tm3_bundle tm3;C(!gh_tm3_open(texture.bytes,texture.size,&tm3)&&tm3.count==15);
+ enum {copies=70,members=15,total=copies*members};
+ uint8_t *arena=malloc(copies*texture.size);const gh_stage_material **views=calloc(total,sizeof(*views));C(arena&&views);
+ gh_stage_texture_cursor before,after;C(!gh_stage_texture_cursor_get(manager,&before));uint64_t last=0;
+ for(unsigned copy=0;copy<copies;copy++){
+  uint8_t *bytes=arena+copy*texture.size;memcpy(bytes,texture.bytes,texture.size);
+  for(unsigned member=0;member<members;member++){
+   const unsigned index=copy*members+member;const gh_stage_material *material=NULL;
+   const gh_stage_status status=gh_stage_tm3_resolve(manager,bytes,texture.size,member,1,&material);
+   if(status)fprintf(stderr,"native TM3 growth index%u member%u status%u\n",index,member,status);
+   C(!status&&material&&material->cache_pool==1&&material->cache_id>last);last=material->cache_id;views[index]=material;
+  }
+ }
+ C(total>1024);const gh_stage_material *same=NULL;
+ for(unsigned index=0;index<total;index++)C(!gh_stage_tm3_cached(manager,arena+(index/members)*texture.size,texture.size,index%members,1,&same)&&same==views[index]);
+ gh_tm3_picture picture;C(!gh_tm3_member(&tm3,3,&picture));size_t bytes=(size_t)picture.width*picture.height*4;
+ uint8_t *pixels=malloc(bytes);C(pixels&&!gh_tm3_rgba_gs(&picture,pixels,bytes));
+ C(views[3]->rgba_bytes==bytes&&!memcmp(views[3]->rgba_gs,pixels,bytes)&&!memcmp(views[total-members+3]->rgba_gs,pixels,bytes));
+ const gh_stage_material *pool0=NULL,*pool2=NULL;
+ C(!gh_stage_tm3_resolve(manager,arena,texture.size,3,0,&pool0)&&pool0!=views[3]&&pool0->cache_pool==0&&pool0->cache_id>last);last=pool0->cache_id;
+ C(!gh_stage_tm3_resolve(manager,arena,texture.size,3,3,&same)&&same==pool0);
+ C(!gh_stage_tm3_resolve(manager,arena,texture.size,3,2,&pool2)&&pool2!=pool0&&pool2!=views[3]&&pool2->cache_pool==2&&pool2->cache_id>last);last=pool2->cache_id;
+ C(!gh_stage_texture_forget_source_range(manager,arena,(copies/2)*texture.size));
+ C(gh_stage_tm3_cached(manager,arena,texture.size,3,1,&same)==GH_STAGE_UNAVAILABLE&&!same);
+ C(gh_stage_tm3_cached(manager,arena,texture.size,3,0,&same)==GH_STAGE_UNAVAILABLE&&!same);
+ C(gh_stage_tm3_cached(manager,arena,texture.size,3,2,&same)==GH_STAGE_UNAVAILABLE&&!same);
+ C(!gh_stage_tm3_cached(manager,arena+(copies-1)*texture.size,texture.size,3,1,&same)&&same==views[total-members+3]&&!memcmp(same->rgba_gs,pixels,bytes));
+ C(!gh_stage_tm3_resolve(manager,arena,texture.size,3,1,&same)&&same->cache_id>last&&!memcmp(same->rgba_gs,pixels,bytes));
+ C(!gh_stage_texture_forget_source_range(manager,arena,copies*texture.size));
+ C(gh_stage_tm3_cached(manager,arena+(copies-1)*texture.size,texture.size,3,1,&same)==GH_STAGE_UNAVAILABLE&&!same);
+ C(!gh_stage_texture_cursor_get(manager,&after)&&!memcmp(&before,&after,sizeof(before)));
+ free(pixels);free(views);free(arena);free(em02);puts("PASS real EM02 TM3 1050 stable views + pools0/2, same-source hits, selective source retirement/reload, no cursor reset");
+}
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t room_bytes,core_bytes,el0d_bytes,el01_bytes;unsigned char*raw=load(d,"st1/r100.dat",&room_bytes),*core=load(d,"etc/core.dat",&core_bytes),*el0d=load(d,"el/el0d.dat",&el0d_bytes);unsigned char*el01=load(d,"el/el01.dat",&el01_bytes);size_t el10_bytes;unsigned char*el10=load(d,"el/el10.dat",&el10_bytes);verify_r302_square(d);gh_disc_close(d);
  gh_bundle room,scp;gh_bundle_entry entry;C(!gh_bundle_open(raw,room_bytes,&room)&&!gh_bundle_find(&room,"SCP",0,&entry)&&!gh_bundle_open(entry.bytes,entry.size,&scp)&&!gh_bundle_find(&scp,"TM3",0,&entry));gh_tm3_bundle tm3;C(!gh_tm3_open(entry.bytes,entry.size,&tm3)&&tm3.count==69);
  unsigned normal=0,fast=0;size_t pixels=0;uint64_t hash=UINT64_C(14695981039346656037);
@@ -134,6 +175,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  unsigned char indices[512],palette[64]={0},rgba[4096];memset(indices,0x21,sizeof(indices));palette[4]=1;palette[5]=2;palette[6]=3;palette[7]=129;palette[8]=4;palette[9]=5;palette[10]=6;palette[11]=128;gh_tm3_picture known=p;known.image=indices;known.clut=palette;C(!gh_tm3_rgba_gs(&known,rgba,sizeof(rgba))&&!memcmp(rgba,palette+4,4)&&!memcmp(rgba+4,palette+8,4));
  C(gh_tm3_member(&tm3,69,&p)==GH_TM3_BOUNDS);unsigned char*flag=(unsigned char*)tm3.bytes+5;unsigned char saved=*flag;*flag=0xff;gh_tm3_bundle bad;C(gh_tm3_open(tm3.bytes,tm3.size,&bad)==GH_TM3_BOUNDS);*flag=saved;
  gh_stage_textures*manager;C(!gh_stage_textures_create(&manager)&&!gh_stage_core_textures(manager,core,core_bytes));gh_stage_texture_cursor before,after;gh_stage_channel global;uint32_t pixel_before,pixel_after;C(!gh_stage_texture_cursor_get(manager,&before)&&!gh_stage_texture_channel(manager,0,&global)&&!gh_stage_vram_ct32(manager,global.base,1,0,0,&pixel_before));
+ verify_native_cache_growth(argv[1],manager);
  verify_event_texture(el0d,el0d_bytes,manager);
  verify_el01_direct(el01,el01_bytes,manager);
  verify_el10_wide(el10,el10_bytes,manager);

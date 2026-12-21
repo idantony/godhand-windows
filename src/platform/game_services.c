@@ -16860,6 +16860,8 @@ static gh_game_services_status destroy_om(gh_game_services *s,
      !object->runtime_created&&object->source.type==0x382;
  if(request->original_entry==0x1c91b0&&!placed_382&&(!object->runtime_created||
     (object->runtime_kind!=0x376&&object->runtime_kind!=0x363&&
+     !(object->runtime_kind==0x365&&s->b.work->room==0x202&&object->initialization&&
+       gh_om_r202_dagger_owner(&object->initialization->model,NULL)==object)&&
      !(object->runtime_kind==0x3b1&&s->b.work->room==0x500)))){
   *frontier=request->original_entry;return GH_SERVICES_FRONTIER;
  }
