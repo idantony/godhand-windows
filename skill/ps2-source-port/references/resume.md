@@ -1,5 +1,23 @@
 # God Hand — active native source-port checkpoint
 
+## Active room tests, source bf609883
+
+* The previous full build at 4647061d passed 549 standard and 23 optional
+  tests and 11 Windows target checks. The assisted Stage 2 replay reached
+  R100 again with 307 pre-defeated rows. R600 kept six enemy slots active.
+  Account separately for the eight masked rows still in R600.
+* For local R400 combat tests, compare the long and short private traces
+  with `compare-replay-window.py --reference-first 14018 --fixture-first 709
+  --length 133 --relative-scene --ignore-player-counter --enemies`. This
+  previously matched 133 game updates and 924 enemy observations per run.
+  Use each trace's real ready tick if another build changes the anchors.
+* EM10 stamp 0 uses EM48 audio. Read the variation count at descriptor
+  byte 0x21. Program 0 can choose 0 or 1, and program 8 can choose 8 or 9.
+  Verify the emitted PCM after the AI state changes. After the terminal
+  death sample, release clears the original call before the fade completes.
+* R206 EM1A turns use 435940/435B40 indexed by the live type minus 200.
+  This selects 10CC/10D4. The tested shield turn completes in 11 updates.
+
 ## Placement and contact tests, source ab3e2c1d
 
 * Run the short Stage 2 checkpoint while removing pre-defeats per room.

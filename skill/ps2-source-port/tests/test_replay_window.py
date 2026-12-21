@@ -36,6 +36,33 @@ class ReplayWindow(unittest.TestCase):
             left, right = offset_rows()
         return MOD.compare(stream(left), stream(right), 0, 100, 3, **options)
 
+    def test_enemy_window(self):
+        def trace(start, epoch, handles, *, hp=145, duplicate=False):
+            buf = io.BytesIO()
+            for n, handle in enumerate(handles):
+                tick = start + n
+                if handle is not None:
+                    actor = dict(tick=tick, room=0x200, room_epoch=epoch, handle=handle, kind=528,
+                                 dependency=584, stamp=0, hp=hp, state=[1, 0, 0],
+                                 position_bits=[0, 1, 2], yaw_bits=0)
+                    buf.write((b"NATIVE_ENEMY_STATE " + json.dumps(actor).encode() + b"\n") * (2 if duplicate else 1))
+                buf.write(stream([dict(row(n), tick=tick)]).getvalue())
+            buf.seek(0)
+            return buf
+
+        def run(handles, **kw):
+            return MOD.compare(trace(0, 22, [280, 280, 280]), trace(100, 2, handles, **kw),
+                               0, 100, 3, enemies=True)
+
+        equal = run([4, 4, 4])
+        self.assertEqual(equal["status"], "matched")
+        self.assertEqual(equal["enemy_records"], [3, 3])
+        self.assertEqual(run([4, 4, 5])["matched_prefix"]["length"], 2)
+        self.assertEqual(run([4, 4, 4], hp=144)["status"], "different")
+        self.assertEqual(run([4, None, 4])["status"], "different")
+        self.assertEqual(run([None] * 3)["status"], "invalid")
+        self.assertEqual(run([4, 4, 4], duplicate=True)["status"], "invalid")
+
     def test_explicit_offsets_and_full_prefix(self):
         result = self.run_pair()
         self.assertEqual(result["status"], "matched")

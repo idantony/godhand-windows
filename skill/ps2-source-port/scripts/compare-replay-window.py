@@ -78,7 +78,30 @@ def canonical(row, format):
     return row
 
 
-def window_rows(stream, first, length, format, label):
+def enemy_row(line, first, length, epochs, handles):
+    """Relabel process-local identities in order of first observation."""
+    if not line.startswith(b"NATIVE_ENEMY_STATE "):
+        raise ValueError("damaged enemy prefix")
+    row = json.loads(line.split(b" ", 1)[1], object_pairs_hook=unique_object,
+                     parse_constant=no_constant, parse_float=finite_float)
+    required = ("tick", "room", "room_epoch", "handle", "kind", "dependency", "stamp", "hp", "yaw_bits")
+    if not isinstance(row, dict) or any(type(row.get(key)) is not int for key in required):
+        raise ValueError("missing or malformed enemy field")
+    for key in ("state", "position_bits"):
+        value = row.get(key)
+        if not isinstance(value, list) or len(value) != 3 or any(type(x) is not int for x in value):
+            raise ValueError("invalid enemy " + key)
+    epoch, handle = row["room_epoch"], row["handle"]
+    if row["tick"] < 0 or epoch < 0 or handle <= 0:
+        raise ValueError("invalid enemy tick or identity")
+    if not first <= row["tick"] < first + length:
+        return row
+    row["room_epoch"] = epochs.setdefault(epoch, len(epochs))
+    row["handle"] = handles.setdefault((epoch, handle), len(handles))
+    return row
+
+
+def window_rows(stream, first, length, format, label, enemies=False):
     """Validate all tagged records, including the tail, retaining one row only.
 
     Gaps outside the selected window are allowed; duplicate/backward ticks and
@@ -86,6 +109,8 @@ def window_rows(stream, first, length, format, label):
     """
     expected, previous, line_number = first, None, 0
     tag = TAG[format]
+    pending, epochs, handles = [], {}, {}
+    seen = set()
     while True:
         line = stream.readline(1024 * 1024 + 1)
         if not line:
@@ -95,6 +120,18 @@ def window_rows(stream, first, length, format, label):
             raise ValueError(f"{label}:{line_number}: line exceeds 1 MiB")
         if line_number == 1:
             line = line.removeprefix(b"\xef\xbb\xbf")
+        if enemies and line.startswith(b"NATIVE_ENEMY_STATE"):
+            try:
+                actor = enemy_row(line, first, length, epochs, handles)
+                tick = actor.pop("tick")
+                if first <= tick < first + length:
+                    if tick != expected or actor["handle"] in seen:
+                        raise ValueError("misaligned or duplicate enemy")
+                    seen.add(actor["handle"])
+                    pending.append(actor)
+            except (ValueError, TypeError, UnicodeError) as error:
+                raise ValueError(f"{label}:{line_number}: {error}") from error
+            continue
         if not line.startswith(tag):
             continue
         try:
@@ -110,6 +147,11 @@ def window_rows(stream, first, length, format, label):
                 if tick != expected:
                     raise ValueError(f"missing tick {expected}, next observed {tick}")
                 expected += 1
+                if enemies:
+                    if "enemies" in row or any(actor["room"] != row["room"] for actor in pending):
+                        raise ValueError("mismatched enemy room or duplicate roster")
+                    row["enemies"], pending = pending, []
+                    seen.clear()
                 yield row
             elif tick >= first + length and expected != first + length:
                 raise ValueError(f"missing tick {expected}, next observed {tick}")
@@ -148,21 +190,29 @@ def selected(row, *, ignore_player_counter, card, input, scene_origin):
 
 
 def compare(reference, fixture, reference_first, fixture_first, length, *, reference_format="qa",
-            fixture_format="qa", ignore_player_counter=False, card="compare", input="compare", relative_scene=False):
+            fixture_format="qa", ignore_player_counter=False, card="compare", input="compare", relative_scene=False, enemies=False):
     if any(type(x) is not int or x < 0 for x in (reference_first, fixture_first)) or type(length) is not int or length < 1:
         raise ValueError("nonnegative starts and a positive length are required")
     if reference_format not in TAG or fixture_format not in TAG or card not in ("compare", "ignore") or input not in ("compare", "ignore"):
         raise ValueError("invalid format or comparison mode")
+    if enemies and (reference_format != "qa" or fixture_format != "qa"):
+        raise ValueError("enemy observations require two QA traces")
     options = dict(ignore_player_counter=ignore_player_counter, card=card, input=input,
                    relative_scene=relative_scene, reference_format=reference_format, fixture_format=fixture_format)
     result = dict(status="invalid", length=length, compared_ticks=0, options=options,
                   field_first_differences={}, integrity_errors=[])
-    rows = [window_rows(reference, reference_first, length, reference_format, "reference"),
-            window_rows(fixture, fixture_first, length, fixture_format, "fixture")]
+    if enemies:
+        options["enemies"] = True
+        result["enemy_records"] = [0, 0]
+    rows = [window_rows(reference, reference_first, length, reference_format, "reference", enemies),
+            window_rows(fixture, fixture_first, length, fixture_format, "fixture", enemies)]
     prefix, origins = 0, [None, None]
     try:
         for offset in range(length):
             pair = [next(rows[0]), next(rows[1])]
+            if enemies:
+                for i, observation in enumerate(pair):
+                    result["enemy_records"][i] += len(observation["enemies"])
             if offset == 0 and relative_scene:
                 origins = [x["scene"] for x in pair]
             values = [selected(x, ignore_player_counter=ignore_player_counter, card=card, input=input,
@@ -182,6 +232,8 @@ def compare(reference, fixture, reference_first, fixture_first, length, *, refer
         for iterator in rows:
             if next(iterator, None) is not None:
                 raise ValueError("extra selected observation")
+        if enemies and not all(result["enemy_records"]):
+            raise ValueError("missing enemy observations in selected window")
         result["status"] = "different" if result["field_first_differences"] else "matched"
     except (ValueError, StopIteration) as error:
         result["integrity_errors"].append(str(error) or "incomplete selected window")
@@ -189,6 +241,8 @@ def compare(reference, fixture, reference_first, fixture_first, length, *, refer
                                     reference_last=reference_first + prefix - 1 if prefix else None,
                                     fixture_last=fixture_first + prefix - 1 if prefix else None)
     result["projection"] = "QA_NATIVE_STATE fields; native-input-only fields are not compared"
+    if enemies:
+        result["projection"] += ". Includes ordered NATIVE_ENEMY_STATE rows with relabeled identities."
     return result
 
 
@@ -205,13 +259,15 @@ def main(argv=None):
     parser.add_argument("--card", choices=("compare", "ignore"), default="compare")
     parser.add_argument("--input", choices=("compare", "ignore"), default="compare")
     parser.add_argument("--relative-scene", action="store_true", help="compare scene serial increments from each first observation")
+    parser.add_argument("--enemies", action="store_true",
+                        help="compare ordered QA enemy samples with local handles and epochs relabeled")
     args = parser.parse_args(argv)
     try:
         with args.reference.open("rb") as ref, args.fixture.open("rb") as fixture:
             result = compare(ref, fixture, args.reference_first, args.fixture_first, args.length,
                              reference_format=args.reference_format, fixture_format=args.fixture_format,
                              ignore_player_counter=args.ignore_player_counter, card=args.card, input=args.input,
-                             relative_scene=args.relative_scene)
+                             relative_scene=args.relative_scene, enemies=args.enemies)
     except (ValueError, OSError) as error:
         result = dict(status="invalid", integrity_errors=[str(error)])
     result.update(reference=str(args.reference), fixture=str(args.fixture))

@@ -19,6 +19,22 @@ different points in a continuous and a restored trace.
 python -B scripts/compare-replay-window.py continuous.log restored.log --reference-first 61028 --fixture-first 724 --length 501
 ```
 
+For a shorter combat checkpoint, enable native actor observations in both
+traces and add `--enemies`. The script checks every observed enemy in
+update order, including movement, action and health. Room epochs and
+handles are numbered in first-seen order within each window. A changed
+handle partway through a run still counts as a change. QA logs must
+emit the actor rows before the corresponding game row. Both sides
+need observations. Pair this comparison with a minimum expected roster
+when both builds might be missing the same actor.
+
+When recording a second checkpoint from an already restored run, convert
+its local admission and ready times to the original input timeline before
+saving them. Restore the new room at the start of construction. Preserve
+world light wave timers, factory serials and game RNG. Check the first
+ready frame before playing inputs. Reconfirm the result using the longer
+route after the obstruction clears.
+
 The default comparison includes the card state, controller and player.
 Choose `--reference-format native-input` for Windows NATIVE_INPUT logs.
 For a short diagnostic, `--relative-scene` compares scene increments.
