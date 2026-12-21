@@ -49,6 +49,13 @@ static int entry_model_matches(const gh_actor_model *model,int unlinked)
     (word(actor,0x640)&0xffffu)==entry->request.entry_number;
 }
 
+gh_actor_model_status gh_enemy_set_no_lost_00274140(const gh_actor_model*m,uint32_t*pc)
+{
+ if(!pc)return GH_ACTOR_MODEL_ARGUMENT;*pc=0x274140;
+ if(!gh_enemy_entry_model_has_registered_resource(m))return GH_ACTOR_MODEL_ARGUMENT;
+ put(m->root.bytes,0x16d4,word(m->root.bytes,0x16d4)|0x1000u);*pc=0;return GH_ACTOR_MODEL_OK;
+}
+
 int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
 {
  return entry_model_matches(model,0);

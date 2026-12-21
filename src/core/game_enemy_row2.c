@@ -545,6 +545,10 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  *occurrence=selected;*runtime_dependency=runtime;return 1;
 }
 
+/* R604 SetEm0 activates original EMS225/204; bit31 is consumed by2952D0. */
+int gh_enemy225_is_r604_entry(const gh_enemy_request*r,uint16_t room)
+{return r&&room==0x604&&r->object_kind==0x225&&r->dependency_kind==0x204&&!r->entry_number&&!r->appearance&&!r->dependency_flags&&r->flags==0x44020000u;}
+
 /* Original R500 EM0E placements share the cEm00 constructor and Init.
  * The seventh EMA2 row is a different native factory and stays separate. */
 int gh_enemy_stage5_is_cem00_entry(const gh_enemy_request *r,uint16_t room)
@@ -564,7 +568,7 @@ int gh_enemy214_is_r608_entry(const gh_enemy_request*r,uint16_t room)
 
 int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 {
- return gh_enemy214_is_r608_entry(request,room)||gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
+ return gh_enemy214_is_r608_entry(request,room)||gh_enemy225_is_r604_entry(request,room)||gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
 }
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
@@ -686,6 +690,8 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         *occurrence=dependency==0x20f;
         return GH_ACTOR_MODEL_OK;
     }
+    /* 44D620[25] ->2DE4C8,44DD00[204-201] ->2DE964 returns2. */
+    if(kind==0x225&&dependency==0x204){*occurrence=2;return GH_ACTOR_MODEL_OK;}
     /* 44D620[20] -> 2DE46C. The two explicit cases branch to
      * 2DE954 and 2DE95C respectively. Select matching MD and TM3. */
     if(kind==0x220&&(dependency==0x220||dependency==0x221)){

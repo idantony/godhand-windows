@@ -1,3 +1,5 @@
+#include "../core/game_enemy_entry.h"
+#include "../core/game_enemy_row2.h"
 #include "roulette_r103_command7.h"
 #include "roulette_r103_owner.h"
 #include "default_room_work_owners.h"
@@ -9879,9 +9881,12 @@ static void room_r604_boss(void*context,int32_t arg)
   if(gh_enemy_ems_handle_for_actor(s->enemies,actor,&handle)||!handle||!actor->view.bytes||actor->view.size<0x564){*pc=0x295e38;return;}
   w32(actor->view.bytes+0x560,0xa23);
  }
- /* REL8D4 directly invokes cEm00::setNoLost, including a required real
-  * stamp0 owner. The subsequent camera/event is not a null wrapper. */
- *pc=0x8d4;
+ /* Original8D4 setNoLost is274140 OR1000 into16D4 on the real actor. */
+ if(!actor){*pc=0x8d4;return;}
+ const gh_actor_model*model=gh_enemy_ems_cem00_take_model(s->enemies,&actor->view);
+ if(!model||!gh_enemy225_is_r604_entry(&model->enemy_entry->request,0x604)||gh_enemy_set_no_lost_00274140(model,pc)){if(!*pc)*pc=0x274140;return;}
+ if(room_script_wait_area(s,2,pc)||room_wait_event_start_ok_002c3e88(s,pc))return;
+ *pc=0x930; /* Actual startSoftEvent; cameraA02 follows and remains pending. */
 }
 static void room_r604_message(void*context,int32_t arg)
 {

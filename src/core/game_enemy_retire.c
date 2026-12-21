@@ -249,9 +249,10 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     const int em202=(kind==0x202&&vtable==0x4479c8&&entry.enemy202&&view->size>=0x1978)||
         devil_220(&entry,kind)||r103_204(&entry,kind)||r104_203(&entry,kind)||
         r200_key_carrier(&entry,kind)||
-        /* The fixed R608 bridge participant shares 4479C8 +4C ->208858
-         * with EM52 and EM78. Require its original placement and owner. */
-        ((state->r200_release_all||kind==0x278||kind==0x252||kind==0x214)&&stage2_cem00(&entry,kind));
+        /* R604 EM25 and the R608 bridge actor share 4479C8 +4C ->208858
+         * with EM52 and EM78. Require the original placement and owner. */
+        ((state->r200_release_all||kind==0x278||kind==0x252||kind==0x214||kind==0x225)&&
+         stage2_cem00(&entry,kind));
     const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
     const int em2a2=(kind==0x2a2||ema3)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
     const int em2ad=scenery_2ad(&entry,kind);
@@ -377,7 +378,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                     return stop(frontier,0x305778);
             }else if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&
                dependency!=0x20a&&dependency!=0x227&&!(r104&&dependency==0x250)&&
-               /* 2020A0 bypasses the switch for EM05/06 as well. */
+               /* 2020A0 bypasses the bank switch below dependency 208. */
+               !(r200_live&&kind==0x225&&dependency==0x204)&&
                !(r200_live&&(dependency==0x201||dependency==0x205||dependency==0x206||dependency==0x240||dependency==0x24a))&&
                !(em0b&&(dependency==0x22b||dependency==0x245))&&
                !(r200_live&&gh_enemy_stage5_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room)&&

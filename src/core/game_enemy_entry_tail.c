@@ -110,6 +110,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
    if(runtime_dependency==0x22a||runtime_dependency==0x24b)scale=0x3f99999a; /* 202A78 */
    else if(runtime_dependency==0x245||runtime_dependency==0x20a)scale=0x3f800000; /* 2029CC */
   }
+  if(gh_enemy225_is_r604_entry(&e->request,e->b.work->room))scale=0x3f99999a; /*42CD00[204]->202A78.*/
   if(r302)scale=0x3f8ccccd; /* Original202B5C. */
   put(p,0x110,scale);put(p,0x118,scale);put(p,0x114,scale);s->stage=3;
  }
