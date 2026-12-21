@@ -164,7 +164,7 @@ static int em0f_throw(const gh_om_object *o)
 {
  return o&&o->runtime_created&&o->runtime_kind==0x364&&!o->source.bytes&&o->view.original_vtable214==0x4282f0;
 }
-static int weapon(const gh_om_object*o){return o&&(gh_om_placed_weapon_kind(o->source.type)||paper(o)||(o->runtime_created&&(o->runtime_kind==0x363||o->runtime_kind==0x3b1)&&!o->source.bytes));}
+static int weapon(const gh_om_object*o){return o&&(gh_om_placed_weapon_kind(o->source.type)||paper(o)||(o->runtime_created&&(o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x3b1)&&!o->source.bytes));}
 static int r101_item(const gh_om_object *o)
 {
  if(!o)return 0;
@@ -3069,7 +3069,7 @@ int gh_om3be_em0b_trail_request(const gh_actor_model*m,const gh_effect_create_ca
 
 /* The original hit links point to the projectile. Its shooter may have
  * changed action or retired while it travelled. Use the issued object. */
-int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
+static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source,int em50)
 {
  if(!p||!p->initialized||!work||!source||!p->objects||p->object_slots>p->object_capacity)return 0;
  for(size_t i=0;i<p->object_slots;i++){
@@ -3080,19 +3080,33 @@ int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_ti
   gh_actor_model*model=NULL;
   if(factory->bindings.pools!=p||factory->bindings.work!=work||o->handle!=slot->handle||
      gh_om_factory_model_at(factory,slot->handle,&model)||
-     gh_om3be_em0b_registered_owner(model,NULL)!=o)return 0;
+     (em50?gh_om3be_r202_em50_registered_owner(model,NULL):gh_om3be_em0b_registered_owner(model,NULL))!=o)return 0;
   const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;
   const gh_hitarea_object*give=&s->attack;
   gh_title_player_view*owner=NULL;
   return s->stage==9&&s->attack_created&&!give->fallback&&give->size>=0x50&&
     !gh_hitarea_object_actor(give,&owner)&&owner==source&&
-    (word(give->bytes+0x44)>>16)==0x41&&word(give->bytes+0x4c)==40;
+    (word(give->bytes+0x44)>>16)==0x41&&word(give->bytes+0x4c)==(em50?60u:40u);
  }
  return 0;
 }
 
+int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
+{ return launched_3be_give(p,work,source,0); }
+int gh_om3be_r202_em50_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
+{ return launched_3be_give(p,work,source,1); }
+
 /* 1B93E8 integrates stored velocity and checks the swept world segment
  * before publishing the subtype's attack and contact shapes. */
+int gh_om3be_r202_em50_impact_request(const gh_actor_model *model,const gh_effect_create_call *call)
+{
+ const gh_om_object *o=gh_om3be_r202_em50_registered_owner(model,NULL);if(!o||!call)return 0;
+ const gh_om3be_state *state=(const gh_om3be_state*)o->initialization;const gh_om_frame_state *frame=state->em50_impact_frame;
+ return state->stage==9&&frame&&frame->object==o&&frame->runtime_bound&&frame->phase==1&&frame->special_phase==5&&
+    call->request.bank==0xa8&&call->request.index==0x10&&!call->request.actor&&call->request.mode==-1&&call->request.selector==-1&&
+    call->configuration_positioned&&!call->configuration_positioned_yaw&&
+    !memcmp(call->configuration_positioned_position,frame->projectile_impact,12);
+}
 static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const gh_boot_work *work,gh_static_transform_policy policy,uint32_t *frontier)
 {
@@ -3106,7 +3120,8 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int devil=kind==3&&state->shooter&&state->common.object==frame->object&&
     launch->complete&&launch->request.actor==&frame->object->view&&
     launch->request.bank==0x58&&launch->request.index==0x40;
- const int em03=kind==0&&work->room==0x104&&state->shooter;
+ const int em50=kind==0&&gh_om3be_r202_em50_registered_owner(&state->common.model,NULL)==frame->object;
+ const int em03=kind==0&&state->shooter&&(work->room==0x104||em50);
  const int em0b=kind==4&&gh_om3be_em0b_registered_owner(&state->common.model,NULL)==frame->object;
  const int uses_contact=devil||em03||em0b;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||
@@ -3242,10 +3257,12 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
   }else frame->special_phase=3;
  }
  if(frame->special_phase==5){
+  if(em50){if(state->em50_impact_frame&&state->em50_impact_frame!=frame)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);state->em50_impact_frame=frame;}
   if(!frame->runtime.break_effect)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);
   gh_object_step_status status=frame->runtime.break_effect(frame->runtime.context,&state->common.model,
        frame->projectile_impact,0,&pc);
   if(status)return fail(frame,pc?pc:0x306838,frontier,status);
+  if(em50)state->em50_impact_frame=NULL;
   p[0x2f4]=1;
   frame->special_phase=4;
  }

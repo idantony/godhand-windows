@@ -1291,6 +1291,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int32_t power=launch_type==3?30:
        launch_type==4&&w(take+0x60)==3u&&b->model&&
          gh_om3be_em0b_give(b->model->pools,b->work,source)?40:
+       launch_type==0&&w(take+0x60)==3u&&b->model&&b->work->room==0x202&&
+         gh_om3be_r202_em50_give(b->model->pools,b->work,source)?60:
        b->work->room==0x104&&launch_type==0?60:0;
    const int32_t residual=power/4;
    /* 109928 derives the immediate damage and later falls from this Give. */

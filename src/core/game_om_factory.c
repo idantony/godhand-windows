@@ -147,7 +147,7 @@ static gh_scene_placement_status abort_class(gh_om_object*o){if(o->source.type==
   return gh_om_initialize_abort(o->initialization);
  if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
  if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
- if(o->runtime_kind==0x376||o->runtime_kind==0x363||o->runtime_kind==0x3b1){
+ if(o->runtime_kind==0x376||o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x3b1){
   if(o->initialization->model.external_owner&&gh_actor_model_clear_external_parent(&o->initialization->model,o))return GH_PLACE_BUSY;
   return gh_om382_abort((gh_om382_state *)o->initialization);
  }
@@ -435,6 +435,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int16_t room=f->bindings.work->room;
  const int paper=kind==0x376&&gh_om376_paper_room_supported(room);
  const int room_weapon=(kind==0x363&&room==0x102)||(kind==0x3b1&&room==0x500);
+ const int r202_dagger=kind==0x365&&room==0x202;
  const int em0f_throw=kind==0x364&&room==0x101;
  const int mount=kind==0x353&&(room==0x102||room==0x304||room==0x600);
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
@@ -447,9 +448,9 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int r201_arm=kind==0x359&&room==0x201;
  const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
  const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
- if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!em0f_throw&&!mount&&!catapult&&!r204_fire&&!child_b6&&!chihuahua&&!falling350&&!r201_arm&&!projectile&&!item&&!ticket&&!parent35c))
+ if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!r202_dagger&&!em0f_throw&&!mount&&!catapult&&!r204_fire&&!child_b6&&!chihuahua&&!falling350&&!r201_arm&&!projectile&&!item&&!ticket&&!parent35c))
   return fail(f,0x30fe68,kind,GH_PLACE_UNSUPPORTED);
- const int weapon=paper||room_weapon;
+ const int weapon=paper||room_weapon||r202_dagger;
  const size_t bytes=falling350?0x8d0:child_b6?0x630:r201_arm?0xa00:weapon?0x790:em0f_throw?0x680:catapult?0x640:(mount||projectile||parent35c)?0x630:(item||ticket)?0x690:0x610;
  const uint32_t constructor=falling350?0x1a5100:chihuahua?0x1b1b38:child_b6?0x1b6710:r201_arm?0x1a9858:weapon?0x1c9140:em0f_throw?0x1b0ce8:catapult?0x1b87a8:r204_fire?0x1b8108:parent35c?0x1adb88:mount?0x1a7788:projectile?0x1b8ff8:(item||ticket)?0x1c0068:0x1bf478;
  const uint32_t creator=falling350?0x315a50:chihuahua?0x3161c0:child_b6?0x316460:r201_arm?0x315e40:weapon?0x316150:em0f_throw?0x3160e0:catapult?0x3165b0:r204_fire?0x3164d0:parent35c?0x315f20:mount?0x315ba0:projectile?0x316620:(item||ticket)?0x316540:0x316850;
@@ -699,6 +700,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_mount_001a7820(gh_om_
 gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om_factory *f,gh_om_object *o)
 {
  if(!f||!f->bound||!o||!o->runtime_created||(o->runtime_kind!=0x376&&o->runtime_kind!=0x363&&
+    !(o->runtime_kind==0x365&&f->bindings.work&&f->bindings.work->room==0x202)&&
     !(o->runtime_kind==0x3b1&&f->bindings.work&&f->bindings.work->room==0x500&&o->stage==4&&
       o->runtime_resource_id==0xffff&&o->acquired&&o->resource.kind==0x3b1))||!o->registered)return GH_PLACE_ARGUMENT;
  void *same=NULL;

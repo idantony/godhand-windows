@@ -2,7 +2,7 @@
 #include "game_om350.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
-#include "game_actor_motion_r202_entry.h"
+#include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
@@ -2546,6 +2546,16 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ /* 2151E8 seeks four samples into 205's variant-zero rear evade. */
+ if(start_bits==0x40800000u&&blend_frames==3&&flags==0x40&&b&&b->model&&b->model->enemy_entry&&
+    b->work&&b->work->room==0x202&&b->model->work==b->work&&
+    gh_r202_escort_model(b->model,&b->model->enemy_entry->object.view)){
+  const gh_object_view *r=&b->model->enemy_entry->resource;
+  const uint8_t *p=b->model->root.bytes;
+  return b->resource==r->bytes&&b->resource_bytes==r->file_extent&&r->file_extent>=0x15ac&&
+   rd(p+0x2f4)==0xa00&&!p[0x17c3]&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&
+   motion==rd(r->bytes+0x15a4)&&candidate==rd(r->bytes+0x15a8);
+ }
  if(r500_appearance1a_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(start_bits==0x41200000u&&!blend_frames&&!flags&&gh_actor_motion_r202_entry_owner(b)&&
     rd(b->model->root.bytes+0x2f4)==0x00027700u&&motion==rd(b->resource+0x18f0)&&candidate==rd(b->resource+0x18f4))return 1; /* Original2413D0. */

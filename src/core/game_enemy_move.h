@@ -14,6 +14,7 @@
 #include "game_room_state.h"
 #include "game_om_factory.h"
 #include "game_om_frame.h"
+#include "game_om_r202_dagger.h"
 #include "game_cloth_finish.h"
 
 #ifdef __cplusplus
@@ -90,6 +91,7 @@ typedef struct gh_enemy202_move {
     gh_om_factory *projectile_factory;
     struct gh_enemy_ems *enemies;
     gh_om_runtime_create projectile_create[2];
+    gh_om_r202_dagger_call dagger[2];
     const gh_title_player_view *player;
     const void *elf;
     size_t elf_bytes;

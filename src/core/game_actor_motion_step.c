@@ -279,14 +279,18 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  }
  /* R202 marks both the standing hit and standing death with bit 8.
   * Verify the issued C1 and HP transition before sampling either clip. */
- if(s->b.work&&s->b.work->room==0x202&&gh_actor_motion_r202_entry_owner(&s->b)&&
+ if(s->b.work&&s->b.work->room==0x202&&model->enemy_entry&&
+    (gh_actor_motion_r202_entry_owner(&s->b)||gh_r202_escort_model(model,&model->enemy_entry->object.view))&&
     gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0)&&
     !s->flags&&!p[0x17c3]&&rd(p+0x17b4)==3){
   const uint32_t mode=rd(p+0x2f4),hp=half(p+0x54a),saved=rd(p+0x17ac);
   const int lethal=mode==0x10002&&!hp&&saved&&saved<=3&&s->blend_frames==5;
   const int live=mode==0x10001&&hp&&saved==hp+3&&saved<=half(p+0x548)&&s->blend_frames==2;
   if(lethal||live){
-   const size_t first=lethal?0xacc:0x9b0,last=lethal?0xad4:0x9c0;
+   const int escort=model->enemy_entry->request.entry_number!=0;
+   const size_t first=escort?(lethal?0x1760:0x1680):(lethal?0xacc:0x9b0);
+   const size_t last=first+((escort||lethal)?8:16);
+   if(s->b.resource_bytes<last+8)return admitted;
    for(size_t row=first;row<=last;row+=8)
     if(s->motion.offset==rd(s->b.resource+row)&&s->sequence_offset==rd(s->b.resource+row+4))return admitted|8u;
   }

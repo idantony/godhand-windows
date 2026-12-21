@@ -1054,7 +1054,7 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const int em03_approach=em03_state==0x0500&&em03_phase==1;
  /* Chase row 1900 emits AA, remapped to local program 17. */
  const int em03_chase=em03_state==0x0700&&em03_phase==1&&charge[0x2f7]==1;
- const int r202_stun=v->registered_r202_reaction&&v->direct_request&&!request;
+ const int r202_stun=v->registered_r202_reaction&&v->direct_request&&!request&&(!v->model||!v->model->enemy_entry||!v->model->enemy_entry->request.entry_number);
  if((r202_stun||(charge&&(em03_turn||em03_guard||((em03_hit||em03_grab||em03_hold||em03_selector21||em03_melee||em03_recoil||em03_getup||em03_knockdown)&&!charge[0x2f7]))&&
     !h(charge+0x424)))&&v->part_index==-1&&v->requested_bank==1&&bank==1){
   if(request==35&&(program==35||program==36)){
@@ -1352,6 +1352,20 @@ static int player_square_cc_record(const gh_sequence_sound_proof *proof)
 static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
+ /* Direct 23C620 and 26B240 calls use the resolved MD2 bank. The
+  * request was captured before the actor advanced to another clip. */
+ if(v->registered_r202_reaction&&v->direct_request&&v->requested_bank==bank&&bank>0&&
+    v->source_owner&&v->part_index==-1&&v->requested_program==program&&!v->variants&&
+    (program==10||program==11||program==0x1e)){
+  const int blade=program==0x1e;
+  const uint32_t offset=blade?0:program==10?0xca40u:0xfa50u;
+  return w(p)==((uint32_t)program<<16|(unsigned)bank)&&
+    w(p+4)==(blade?0x0223000du:0x022b0008u+(program==11))&&w(p+8)==(blade?0x246u:0x255u)&&
+    w(p+12)==0x200000&&w(p+16)==(blade?0x640064u:0x780078u)&&w(p+20)==0x5a0040&&
+    w(p+24)==(blade?0x100ff00u:0x64ff38u)&&w(p+28)==(blade?0u:0x30000u)&&
+    w(p+32)==(blade?5u:0x10085u)&&w(p+36)==(blade?0x300u:0x400u)&&w(p+40)==0xffff&&!w(p+44)&&
+    (!sample||(w(sample)==offset&&w(sample+4)==(blade?16000u:11025u)&&w(sample+8)==0x5fcb80ff&&!w(sample+12)));
+ }
  /* Stamp 2 uses the original dep0200 recovery SEQ and live bank 8. */
  if(bank==8&&(program==0x0a||program==0x0b)&&v->source_owner&&v->requested_bank==bank&&
     v->requested_program==program&&v->part_index==-1&&v->model&&v->model->work&&
@@ -3287,8 +3301,8 @@ static int r202_reaction_voice_live(const struct voice*v)
  if(!v->registered_r202_reaction||!v->model||!v->model->enemy_entry||!v->direct_request||
     v->part_index!=-1||!v->source_owner)return 0;
  const gh_enemy_entry*e=v->model->enemy_entry;gh_object_source_witness now;
- return e->b.work&&gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&!e->request.entry_number&&
-   v->model==&e->initialize.model.model&&e->initialize.model.occurrence==1&&
+ return e->b.work&&gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&
+   v->model==&e->initialize.model.model&&e->initialize.model.occurrence==(e->request.entry_number?2:1)&&
    finite_resource_source(v->model,v->r202_reaction_resource.bytes,v->r202_reaction_resource.file_extent,&now)&&
    same_finite_source(&now,&v->r202_reaction_resource.source);
 }
@@ -7693,12 +7707,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  const int r202_reaction_site=model->enemy_entry&&model->work&&
   gh_enemy203_is_r202_entry(&model->enemy_entry->request,model->work->room)&&
-  !model->enemy_entry->request.entry_number&&!origin&&(program==8||program==0x23||program==0)&&bank!=0;
+  !origin&&bank!=0&&(model->enemy_entry->request.entry_number?
+    (program==10||program==11||program==0x1e||!program):(program==8||program==0x23||program==0));
  const int r202_reaction_birth=r202_reaction_site&&!origin&&part==-1&&
   gh_enemy_r202_reaction_sound_request(model,(const gh_motion_sound_request*)key);
  if(index==64&&r202_reaction_site){int32_t actual=-1;
   if(!r202_reaction_birth||!gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks,s->registry)||
-    gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks,0x251,&actual)||actual!=bank)
+    gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks,model->enemy_entry->request.entry_number?0x205:0x251,&actual)||actual!=bank)
    return unsupported(s,0x2cbf78);
  }
  const int rock_site=bank==2&&(program==0x2d||program==0x30)&&model->work&&model->work->room==0x206&&

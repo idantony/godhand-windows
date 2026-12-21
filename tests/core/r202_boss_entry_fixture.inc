@@ -1,3 +1,4 @@
+static int r202_dagger_enabled;
 #include "game_effects_frame.h"
 #include "r202_boss_opening_fixture.inc"
 #include "r202_escort_fixture.inc"
@@ -6,6 +7,7 @@
 #endif
 #ifdef GH_TEST_R202_MELEE_FX
 #include "r202_melee_fx_fixture.inc"
+#include "r202_escort_dagger_fixture.inc"
 #endif
 #ifdef GH_TEST_R202_OPENING_PCM
 #include "r202_boss_opening_voice_fixture.inc"
@@ -135,8 +137,11 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
    if(bad==3)wrong.object_kind=0x202;if(bad==4)wrong.entry_number=63;
    C(!gh_enemy203_is_r202_entry(&wrong,bad==5?0x104:0x202));}
  }
+#ifdef GH_TEST_R202_MELEE_FX
+ if(r202_dagger_enabled)verify_r202_dagger(disc,live[1].enemy202,&b,&room,elf,elf_size);
+#endif
  /* Keep the two escorts' random draws out of the independent leader cases. */
- if(r202_ai_case<0&&!r202_live_before){r202_escort_motion_scene=&bundle;verify_r202_escort(owner,&b,&room,elf,elf_size);}
+ if(!r202_dagger_enabled&&r202_ai_case<0&&!r202_live_before){r202_escort_motion_scene=&bundle;verify_r202_escort(owner,&b,&room,elf,elf_size);}
 #ifdef GH_TEST_R202_DEATH
  r202_death_room=&room;
 #endif
@@ -150,7 +155,7 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #ifdef GH_TEST_R202_PROJECTILE
  r202_projectile_room=&room;
 #endif
- verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
+ if(!r202_dagger_enabled)verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
 #endif
  unsigned emitters=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v={0};if(gh_effect_create_emitter_at(effects,i,&v))continue;
   if(!v.actor){C(!v.selector&&!v.model&&(word(v.payload+0x18c)&0xffffu)==3&&gh_effect_ambient_row_is_bound(effects,word(v.payload+0x18c)>>16,v.record));continue;}

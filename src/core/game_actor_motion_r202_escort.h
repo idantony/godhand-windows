@@ -43,14 +43,14 @@ static inline int gh_r202_escort_evade_root(const gh_actor_model*m,const gh_titl
  const gh_actor_motion*t=m->motion_owner;const gh_enemy_entry*e=m->enemy_entry;const gh_object_view*r=&e->resource;const uint8_t*p=a->bytes;
  const uint32_t state=gh_r202_entry_word(p+0x2f4);
  const int recovery=state==0x70d00u;
- if(!recovery&&state!=0x01010a00u)return 0;
+ if(!recovery&&state!=0x01010a00u&&state!=0x10a00u)return 0;
  const size_t row=recovery?0x15c4:0x15a4;
  const unsigned flags=recovery?0u:0x40u;
  const float frame=recovery?0.0f:19.0f;
  if(!t||t->b.model!=m||t->b.work!=e->b.work||!t->bound||!t->complete||!t->sequence_valid||
   t->b.resource!=r->bytes||t->b.resource_bytes!=r->file_extent||t->motion.bytes!=r->bytes||t->motion.size!=r->file_extent||
   r->file_extent<row+8||t->motion.offset!=gh_r202_entry_word(r->bytes+row)||t->sequence_offset!=gh_r202_entry_word(r->bytes+row+4)||
-  !gh_actor_motion_matches_enemy_call(e,t,0x40,1,0)||t->start_frame_bits||t->blend_frames!=3||t->flags!=flags||
+  !gh_actor_motion_matches_enemy_call(e,t,0x40,1,state==0x10a00u?0x40800000u:0u)||t->blend_frames!=3||t->flags!=flags||
   p[0x17c3]||gh_r202_entry_word(p+0x6ec)||gh_r202_entry_word(p+0x6f0)||
   !(gh_r202_entry_word(p+0x548)>>16)||
   t->b.borrowed_resource_owner||t->b.borrowed_resource_entry||t->b.borrowed_resource_pools||t->b.borrowed_resource_handle||t->b.borrowed_resource_snapshot_known||

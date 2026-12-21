@@ -88,20 +88,24 @@ static int r202_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_actor_motion *m=s->runtime.motion;const gh_enemy_entry *e=s->runtime.entry;
  if(!s->enemy||e!=&s->enemy->entry||m!=&s->enemy->motion.motion||!m||
-    !gh_actor_motion_r202_entry_owner(&m->b)||m->b.model->root.bytes!=p||
+    !(gh_actor_motion_r202_entry_owner(&m->b)||gh_r202_escort_model(m->b.model,&e->object.view))||
+    m->b.model->root.bytes!=p||
     !positive_hp(p)||word(p+0x17b4)!=3||word(p+0x17ac)!=half(p+0x54a)+3u||
     word(p+0x17ac)>half(p+0x548)||word(p+0x6ec)||p[0x17c3]>1||p[0x2f7]||
     (s->pending_ai_pc&&s->pending_ai_pc!=0x24c3c8))return 0;
+ const int escort=e->request.entry_number!=0;
  const unsigned mode=half(p+0x2f4),phase=p[0x2f6];
  if((mode!=1||phase>1)&&!(mode==0&&s->state1_phase>=17))return 0;
  if(s->substate67_motion.active&&s->state1_phase==7){
-  for(size_t row=0x9b0;row<=0x9c0;row+=8)
+  for(size_t row=escort?0x1680:0x9b0;row<=(escort?0x1688u:0x9c0u);row+=8)
    if(gh_actor_motion_matches_pending_enemy_call(e,&s->substate67_motion,m,row,row+4,0,2,p[0x17c3]?2:0,1))return 1;
   return 0;
  }
  if(phase||(s->state1_phase>=8&&s->state1_phase!=29))
   return completed_registered_motion_call(s,0,2,p[0x17c3]?2:0)&&
-   (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
+   (escort?(bound_recovery_row(s,0x1680)||bound_recovery_row(s,0x1688)):
+    (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0)));
+ if(escort)return completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x17f8);
  return registered_motion(&s->runtime)&&!invalid_registered_motion_witness(s)&&m->bound&&m->complete&&m->sequence_valid;
 }
 /* Shared with the separately owned death/reaction sound certificate. Only

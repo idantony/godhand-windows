@@ -52,7 +52,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
  const int field_item=gh_om_runtime_field_item(kind)&&
      ((kind!=0x3d8&&kind!=0x3d9)||gh_om_runtime_pickup_supported(b->work->room,kind));
  const int runtime=o->runtime_created&&!o->source.bytes&&
-   (kind==0x3eb||kind==0x376||kind==0x363||(kind==0x3b1&&b->work->room==0x500)||kind==0x364||kind==0x353||kind==0x3be||
+   (kind==0x3eb||kind==0x376||kind==0x363||(kind==0x365&&b->work->room==0x202)||(kind==0x3b1&&b->work->room==0x500)||kind==0x364||kind==0x353||kind==0x3be||
     kind==0x350||kind==0x371||kind==0x3b6||(kind==0x3bd&&b->work->room==0x200)||(kind==0x3bb&&b->work->room==0x204)||(kind==0x359&&b->work->room==0x201)||kind==0x3da||kind==0x35c||field_item||gh_om_currency_item(o,b->work->room));
  if(!runtime&&o->source.type!=0x42c&&o->source.type!=0x42b&&o->source.type!=0x421&&o->source.type!=0x422&&o->source.type!=0x426&&o->source.type!=0x429&&o->source.type!=0x420&&o->source.type!=0x42d&&o->source.type!=0x423&&o->source.type!=0x428&&!gh_om_placed_weapon_kind(o->source.type)&&!gh_om_placed_item_class(o,b->work->room)&&!gh_om_fragment_profile_for(o->source.type)&&(o->source.type!=0x300&&o->source.type!=0x301&&o->source.type!=0x303&&o->source.type!=0x304&&o->source.type!=0x305&&o->source.type!=0x307&&o->source.type!=0x30a&&o->source.type!=0x30e&&o->source.type!=0x30f&&o->source.type!=0x310&&o->source.type!=0x311&&o->source.type!=0x313&&o->source.type!=0x314&&o->source.type!=0x317&&o->source.type!=0x318&&o->source.type!=0x319&&o->source.type!=0x31a&&o->source.type!=0x31f&&o->source.type!=0x320&&o->source.type!=0x322&&o->source.type!=0x323&&o->source.type!=0x324&&o->source.type!=0x325&&o->source.type!=0x326&&o->source.type!=0x330&&o->source.type!=0x331&&o->source.type!=0x332&&o->source.type!=0x333&&o->source.type!=0x338&&o->source.type!=0x339&&o->source.type!=0x351&&o->source.type!=0x34f&&o->source.type!=0x33f&&o->source.type!=0x346&&o->source.type!=0x354&&o->source.type!=0x355&&o->source.type!=0x356&&o->source.type!=0x357&&o->source.type!=0x358&&o->source.type!=0x35b&&o->source.type!=0x34e&&o->source.type!=0x40b&&o->source.type!=0x40f&&o->source.type!=0x41e&&o->source.type!=0x35a&&o->source.type!=0x35d&&o->source.type!=0x35e&&o->source.type!=0x35f&&o->source.type!=0x382&&o->source.type!=0x3b4&&o->source.type!=0x3a9&&o->source.type!=0x3aa&&o->source.type!=0x3b0&&o->source.type!=0x3b5&&o->source.type!=0x308&&o->source.type!=0x309&&o->source.type!=0x30b&&o->source.type!=0x30c&&o->source.type!=0x3da&&o->source.type!=0x3d3&&o->source.type!=0x3d4&&o->source.type!=0x3d5&&!gh_om_simple_box_kind(o->source.type)&&o->source.type!=0x40a&&o->source.type!=0x40d&&o->source.type!=0x41d&&o->source.type!=0x424&&o->source.type!=0x40c&&o->source.type!=0x40e&&o->source.type!=0x410&&o->source.type!=0x419&&o->source.type!=0x41a&&o->source.type!=0x42e&&o->source.type!=0x41f&&o->source.type!=0x411&&o->source.type!=0x412&&o->source.type!=0x413&&o->source.type!=0x41c&&o->source.type!=0x425&&o->source.type!=0x41b&&o->source.type!=0x430))return GH_PLACE_ARGUMENT;
  if(!runtime&&(!o->source.bytes||o->source.size<0x2e))return GH_PLACE_BOUNDS;
@@ -444,7 +444,7 @@ int gh_om3be_em0b_launch_source(const gh_enemy_entry*e)
 }
 
 /* Validate the registered projectile before reading its typed state. */
-const gh_om_object*gh_om3be_em0b_registered_owner(const gh_actor_model*m,const gh_om_factory**factory)
+static const gh_om_object *registered_3be_model(const gh_actor_model*m,const gh_om_factory**factory)
 {
  if(factory)*factory=NULL;
  if(!m||m->native_identity!=m||!m->bound||!m->ready||!m->pools||!m->work)return NULL;
@@ -464,15 +464,53 @@ const gh_om_object*gh_om3be_em0b_registered_owner(const gh_actor_model*m,const g
   if(gh_room_object_lookup(p,b->handle,GH_ROOM_OBJECT_OM,f,&live)||live!=o||
      gh_om_factory_model_at(f,b->handle,&canonical)||canonical!=m)continue;
   const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;
-  if(m!=&s->common.model||s->common.stage!=3||s->stage<7||s->stage>9||!s->em0b_issued||
-     s->em0b_sound.model!=m||s->em0b_sound.actor!=&o->view||s->em0b_sound.bank!=1||
-     s->em0b_sound.program!=0x23||s->em0b_sound.part||s->em0b_sound.sequence_owner||
-     s->em0b_sound.argument7||s->em0b_sound.argument8||w(o->view.bytes+0x610)!=4)continue;
+  if(m!=&s->common.model||s->common.stage!=3||s->stage<6||s->stage>9)continue;
   if(factory)*factory=f;
   return o;
  }
  return NULL;
 }
+const gh_om_object*gh_om3be_em0b_registered_owner(const gh_actor_model *m,const gh_om_factory **factory)
+{
+ if(factory)*factory=NULL;const gh_om_factory *owner=NULL;const gh_om_object *o=registered_3be_model(m,&owner);if(!o)return NULL;
+ const gh_om3be_state *s=(const gh_om3be_state*)o->initialization;
+ if(s->stage<7||!s->em0b_issued||s->em0b_sound.model!=m||s->em0b_sound.actor!=&o->view||s->em0b_sound.bank!=1||
+    s->em0b_sound.program!=0x23||s->em0b_sound.part||s->em0b_sound.sequence_owner||
+    s->em0b_sound.argument7||s->em0b_sound.argument8||w(o->view.bytes+0x610)!=4)return NULL;
+ if(factory)*factory=owner;return o;
+}
+const gh_om_object *gh_om3be_r202_em50_registered_owner(const gh_actor_model *m,const gh_om_factory **factory)
+{
+ if(factory)*factory=NULL;const gh_om_factory *owner=NULL;const gh_om_object *o=registered_3be_model(m,&owner);if(!o)return NULL;
+ const gh_om3be_state *s=(const gh_om3be_state*)o->initialization;const gh_object_view *r=&s->em50_resource;
+ if(!s->em50_issued||s->stage<7||m->work->room!=0x202||!m->parts_ready||o->resource.kind!=0x3be||
+    w(o->view.bytes+0x214)!=0x4290c8||w(o->view.bytes+0x610)||!s->em50_shooter||
+    s->shooter!=&s->em50_shooter->object.view||!r->file_extent_known||r->file_extent>r->size||!r->source.owner||
+    gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent))return NULL;
+ const gh_effect_create_call *call=&s->launch_effect;
+ if(!call->active||call->request.actor!=&o->view||call->request.bank!=0xa8||call->request.index!=0xf||
+    call->request.mode||call->request.selector!=-1||(s->stage==9&&!call->complete))return NULL;
+ if(factory)*factory=owner;return o;
+}
+int gh_om3be_r202_em50_launch_request(const gh_actor_model *m,const gh_effect_create_call *call)
+{
+ const gh_om_object *o=gh_om3be_r202_em50_registered_owner(m,NULL);if(!o)return 0;
+ const gh_om3be_state *s=(const gh_om3be_state*)o->initialization;
+ return s->stage==7&&call==&s->launch_effect&&!call->configuration_positioned&&!call->configuration_model&&!call->configuration_nested_scale;
+}
+gh_scene_placement_status gh_om3be_launch_r202_em50_001bb548(gh_om3be_state *s,const gh_enemy_entry *entry,
+ const float origin[3],const float velocity[3],unsigned heat,const gh_effect_create_bindings *effects)
+{
+ if(!s||!entry||!s->common.object||!effects||s->stage<6||s->stage>9)return GH_PLACE_ARGUMENT;
+ if(!s->em50_issued){
+  if(s->stage!=6||!gh_om3be_r202_em50_launch_source(entry)||s->common.model.work!=entry->b.work||
+     s->common.model.pools!=entry->b.pools||registered_3be_model(&s->common.model,NULL)!=s->common.object)return GH_PLACE_ARGUMENT;
+  s->em50_resource=entry->resource;s->em50_shooter=entry;s->em50_issued=1;
+ }else if(s->em50_shooter!=entry||!s->em50_resource.source.owner||
+    gh_game_objects_validate_source(s->em50_resource.source.owner,&s->em50_resource.source,s->em50_resource.bytes,s->em50_resource.file_extent))return GH_PLACE_ARGUMENT;
+ return gh_om3be_launch_001bb548(s,&entry->object.view,origin,velocity,heat,0,effects);
+}
+
 int gh_om3be_em0b_sound_request(const gh_actor_model*m,const gh_motion_sound_request*q)
 {
  const gh_om_object*o=gh_om3be_em0b_registered_owner(m,NULL);if(!o)return 0;

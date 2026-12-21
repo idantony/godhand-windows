@@ -104,6 +104,7 @@ const gh_actor_model *gh_om35e_origin_source(const gh_om_factory *,int program);
 int gh_om3be_em0b_trail_request(const gh_actor_model *,const gh_effect_create_call *);
 const gh_om_object *gh_om35c_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source);
+int gh_om3be_r202_em50_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source);
 gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t handle,gh_actor_model **out);
 /* Canonical live non-runtime OMS owner; no Move or resource reconstruction. */
 const gh_om_object *gh_om_registered_model_owner(const gh_actor_model *,const gh_om_factory **);

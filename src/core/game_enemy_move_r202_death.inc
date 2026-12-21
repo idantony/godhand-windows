@@ -31,10 +31,29 @@ int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_mot
  const gh_enemy_actor*a=s?s->enemy:NULL;
  if(!a||model->enemy_entry!=&a->entry||s->runtime.entry!=&a->entry||!s->runtime.motion||
     s->runtime.motion!=model->motion_owner||
-    model!=&a->entry.initialize.model.model||q!=&s->reaction_sound||q->model!=model||
-    q->actor!=&a->entry.object.view||q->other_actor||q->part||q->sequence_owner||q->bank!=1||
+    model!=&a->entry.initialize.model.model||!q||
+    (q!=&s->reaction_sound&&q!=&s->dagger[0].sound&&q!=&s->dagger[1].sound)||
+    q->model!=model||q->actor!=&a->entry.object.view||q->other_actor||q->part||q->sequence_owner||q->bank!=1||
     q->argument7||q->argument8)return 0;
  const uint8_t*p=model->root.bytes;const gh_actor_motion*m=s->runtime.motion;
+ if(a->entry.request.entry_number){
+  if(!gh_r202_escort_model(model,&a->entry.object.view)||m->b.model!=model)return 0;
+  if(q==&s->reaction_sound){
+   const uint32_t mode=word(p+0x2f4);
+   if(!q->program&&s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x24c3c8&&s->state1_phase==8)
+    return mode==1&&!word(p+0x424)&&r202_square_reaction(s,p);
+   return ((s->pending_ai_pc==0x23b968&&mode==0x16b00)||(s->pending_ai_pc==0x23c620&&mode==0x16c00))&&
+     s->substate67_stage==109&&(half(p+0x3ac)&3u)&&!word(p+0x5f0)&&!word(p+0x424)&&
+     (q->program==10||q->program==11)&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x17f8);
+  }
+  const unsigned i=q==&s->dagger[1].sound;
+  const gh_om_r202_dagger_call *shot=&s->dagger[i];
+  return s->pending_ai_pc==0x216078&&word(p+0x2f4)==0x70c00&&q->program==0x1e&&
+    shot->stage==3&&shot->object&&shot->source==&a->entry&&shot->part==(i?16u:10u)&&
+    (half(p+0x3ac)&(1u<<i))&&!word(p+0x5f8+4*i)&&
+    completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x1634);
+ }
+ if(q!=&s->reaction_sound)return 0;
  if(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x24c3c8&&gh_actor_motion_r202_entry_owner(&m->b)&&
     m==&a->motion.motion&&m->b.model==model&&model->motion_owner==m&&word(p+0x2f4)==1&&
     half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+3u&&word(p+0x17ac)<=half(p+0x548)&&

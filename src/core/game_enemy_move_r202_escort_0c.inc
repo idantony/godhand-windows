@@ -133,8 +133,20 @@ static gh_actor_motion_status advance_escort_00216078(gh_enemy202_move *s,uint8_
     if(s->substate67_stage==MARKS){
         for(unsigned i=0;i<2;i++){
             uint8_t *latch=p+0x5f8+4*i;
-            if(!(half(p+0x3ac)&(1u<<i)))put(latch,1);
-            else if(word(latch))return stop(s,0x26aa30,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!(half(p+0x3ac)&(1u<<i))){put(latch,1);continue;}
+            if(!s->projectile_factory&&word(latch))return stop(s,0x26aa30,GH_ACTOR_MOTION_UNSUPPORTED);
+            gh_om_r202_dagger_call *shot=&s->dagger[i];
+            if(word(latch)){
+                put(latch,0);
+                *shot=(gh_om_r202_dagger_call){.part=i?16u:10u};
+            }else if(!shot->part||shot->complete)continue;
+            if(!s->projectile_factory)return stop(s,0x26aa30,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(runtime->entry->reaction_move)return stop(s,0x26b240,GH_ACTOR_MOTION_BUSY);
+            runtime->entry->reaction_move=s;
+            gh_actor_motion_status rc=gh_om_r202_escort_dagger_0026aa30(shot,s->projectile_factory,
+                runtime->entry,s->player,i?16:10,motion->b.sound,motion->b.sound_context,&pc);
+            runtime->entry->reaction_move=NULL;
+            if(rc)return stop(s,pc?pc:0x26aa30,rc);
         }
         s->substate67_stage=5;
     }

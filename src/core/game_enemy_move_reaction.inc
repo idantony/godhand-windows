@@ -1478,6 +1478,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
     const int r202_square=!triangle&&r202_square_reaction(s,p);
+    const int escort_hit=r202_square&&dependency==0x205;
     const int em0b_square=!triangle&&dependency==0x20b&&r203_em0b_square_response(s,p);
     const int em0a_square=!triangle&&(dependency==0x20a||em0b_square);
     const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
@@ -1617,7 +1618,7 @@ resume_drop:
         if(s->state1_phase==6||s->state1_phase==28){
             const gh_object_view *resource=&owner->resource;
             if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t minimum=devil?0x1d10u:registered_em0a_square?0x9c8u:(r104||r202_square)?(triangle?0x9e0u:0x9c8u):
+            const size_t minimum=escort_hit?0x1690u:devil?0x1d10u:registered_em0a_square?0x9c8u:(r104||r202_square)?(triangle?0x9e0u:0x9c8u):
                 (arena_boss||r200_em1a)?(triangle?0x1258u:0x1248u):
                 em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
@@ -1656,6 +1657,8 @@ resume_drop:
             /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
              * the fixed stronger pair without consuming a selection draw. */
             if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
+            /* 43DB54 -> 24C978 selects the two MD2 front reactions. */
+            else if(escort_hit)s->reaction_resource_offset=(random&1u)?0x1688:0x1680;
             else if(registered_em0a_square||r202_square||(r104&&!triangle)){
                 /* 43DB40[20A..20E - 200] -> 24C658, the same three rows as 250. */
                 s->reaction_resource_offset=0x9b0u+(random%3u)*8u;
@@ -1672,7 +1675,7 @@ resume_drop:
             else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||em27_combo_front(s,p))
                 s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;
             else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
-            s->state1_phase=(r104||r202_square)?29:7;
+            s->state1_phase=(r104||(r202_square&&!escort_hit))?29:7;
         }
     }
 rear_reaction:
@@ -1927,7 +1930,7 @@ rear_reaction:
                 p[0x17bb]&&cooldown<=0)?27:26;
         }
     }
-    if((r104||r202_square)&&!triangle&&s->state1_phase==16&&!word(p+0x5f4)&&
+    if((r104||(r202_square&&!escort_hit))&&!triangle&&s->state1_phase==16&&!word(p+0x5f4)&&
        number(word(p+0x17cc))<=0){
         const gh_actor_motion_status status=r104_frontal_recovery_0024cec8(s,p);
         if(status)return status;

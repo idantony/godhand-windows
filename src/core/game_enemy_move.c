@@ -16879,7 +16879,9 @@ static gh_actor_motion_status launch_em03_projectile_0026bef0(gh_enemy202_move *
     if(placement)return stop(s,factory->frontier?factory->frontier:0x1b90d0,GH_ACTOR_MOTION_UNSUPPORTED);
     const gh_title_player_view *shooter=&s->runtime.entry->object.view;
     gh_om3be_state *state=(gh_om3be_state *)object->initialization;
-    placement=gh_om3be_launch_001bb548(state,shooter,origin,velocity,heat,0,&s->impact_bindings);
+    placement=gh_om3be_r202_em50_launch_source(s->runtime.entry)||state->em50_issued?
+        gh_om3be_launch_r202_em50_001bb548(state,s->runtime.entry,origin,velocity,heat,&s->impact_bindings):
+        gh_om3be_launch_001bb548(state,shooter,origin,velocity,heat,0,&s->impact_bindings);
     return placement?stop(s,state->common.frontier?state->common.frontier:0x1bb548,
         GH_ACTOR_MOTION_UNSUPPORTED):GH_ACTOR_MOTION_OK;
 }

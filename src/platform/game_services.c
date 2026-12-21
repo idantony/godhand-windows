@@ -15033,7 +15033,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   else if(kind==0x3be&&model->root.original_vtable214==0x4290c8&&
           model->root.size==0x630&&u32(model->root.bytes+0x610)==3)
    opened=gh_effect_create_devil_projectile_impact_00306838(call,position);
-  else if(kind==0x3be&&model->root.original_vtable214==0x4290c8&&s->b.work->room==0x104&&
+  else if(kind==0x3be&&model->root.original_vtable214==0x4290c8&&(s->b.work->room==0x104||gh_om3be_r202_em50_registered_owner(model,NULL))&&
           model->root.size==0x630&&!u32(model->root.bytes+0x610))
    opened=gh_effect_create_em03_projectile_impact_00306838(call,position);
   else opened=gh_effect_create_om324_break_begin_001bfd28(call,position,yaw_bits);
