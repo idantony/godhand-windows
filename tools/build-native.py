@@ -57,6 +57,7 @@ SPLIT_TEST_SOURCES = {
     "game-services-r701": "tests/platform/test_game_services_r701.c",
     "r802-377": "tests/core/test_r802_377.c",
     "game-r700-403": "tests/core/test_game_r700_403.c",
+    "game-r803-prop": "tests/core/test_game_r803_prop.c",
     "game-r404-31f-retire": "tests/core/test_game_r404_31f_retire.c",
     "se-adx-sequence": "tests/core/test_se_adx_sequence.c",
     # Arena focuses 51..55 rebuilt this fixture against different archives
@@ -931,6 +932,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-services-r701", "tests/platform/test_game_services_r701.c", "both"),
         ("r802-377", "tests/core/test_r802_377.c", "both"),
         ("game-r700-403", "tests/core/test_game_r700_403.c", "both"),
+        ("game-r803-prop", "tests/core/test_game_r803_prop.c", "both"),
         ("r700-40e", "tests/core/test_r700_40e.c", "both"),
         ("r606-3a8", "tests/core/test_r606_3a8.c", "both"),
         ("r802-363", "tests/core/test_r802_363.c", "both"),

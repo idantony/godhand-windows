@@ -880,7 +880,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
  }
  if(state->stage==5){
   if(release_remaining_hitareas(state,init->bindings->init,&object->view))return GH_POOL_UNSUPPORTED;
-  if(om_kind(object)==0x303||om_kind(object)==0x338||om_kind(object)==0x414||om_kind(object)==0x415||om_kind(object)==0x417)((gh_om303_state *)init)->sphere_created=0;
+  if(om_kind(object)==0x303||om_kind(object)==0x338||om_kind(object)==0x381||om_kind(object)==0x414||om_kind(object)==0x415||om_kind(object)==0x417)((gh_om303_state *)init)->sphere_created=0;
   put(actor+0x214,0x44ae28);
   put(actor+0x214,0x41ebe8);
   put(actor+0x214,0x41eaf0);

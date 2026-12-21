@@ -5,6 +5,9 @@
 #include <string.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static const gh_om_fragment_profile profiles[]={
+    /* R803 OM81:316230/1B2220, nine pieces; virtual Move1B2478 ->1C29D0. */
+    {0x381,0x980,0x316230,0x4284a0,0x1b22a8,0x1b2478,
+     0,{0x40333333,0x3fb33333,0x3fb33333},9,0},
     /* R500 SML, 3168C0 -> 16F3B0. OL00 has six pieces and no 5A0 bit 4. */
     {0x400,0x860,0x3168c0,0x420070,0x16f438,0x16f5e8,
      0,{0x3fcccccd,0x3f800000,0x3f99999a},6,0},
@@ -145,7 +148,7 @@ static int fragment_ol_room_cylinder(unsigned kind)
 {return kind>=0x403&&kind<=0x405;}
 
 static int fragment_has_sphere(unsigned kind)
-{return kind==0x349||kind==0x414||kind==0x415||kind==0x417;}
+{return kind==0x381||kind==0x349||kind==0x414||kind==0x415||kind==0x417;}
 
 static gh_scene_placement_status fragment_fail(gh_om303_state *s,uint32_t frontier,
     gh_scene_placement_status status)
@@ -206,14 +209,15 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
     }
     if(s->stage==3&&fragment_has_sphere(profile->kind)){
         if(s->sphere_unit.bytes){
-            const uint32_t center[3]={0,profile->kind==0x349?0x40400000:0,0};uint32_t frontier=0;int index;
+            const uint32_t center[3]={0,profile->kind==0x381?0x3f800000:profile->kind==0x349?0x40400000:0,0};uint32_t frontier=0;int index;
             if(gh_hitarea_add_sphere_001fdaf0(&s->sphere_unit,b->shapes,actor+0x80,
-                center,profile->kind==0x414?0x3f800000:profile->kind==0x415?0x40400000:profile->kind==0x417?0x40000000:0x3fc00000,&index,&frontier))
+                center,profile->kind==0x381?0x40400000:profile->kind==0x414?0x3f800000:profile->kind==0x415?0x40400000:profile->kind==0x417?0x40000000:0x3fc00000,&index,&frontier))
                 return fragment_fail(s,frontier?frontier:0x1fdaf0,GH_PLACE_UNSUPPORTED);
-            const uint16_t attack=profile->kind==0x349?0x52:0x2e;memcpy(s->sphere_unit.bytes+0x46,&attack,2);
+            const uint16_t attack=profile->kind==0x381?0x32:profile->kind==0x349?0x52:0x2e;memcpy(s->sphere_unit.bytes+0x46,&attack,2);
             put(s->sphere_unit.bytes,0x4c,profile->kind==0x349?20:0);
             if(gh_hitarea_object_set_active_001fd668(&s->sphere_unit,0,&frontier))
                 return fragment_fail(s,frontier?frontier:0x1fd668,GH_PLACE_UNSUPPORTED);
+            if(profile->kind==0x381)put(s->sphere_unit.bytes,0,w(s->sphere_unit.bytes)|1u);
         }
         s->stage=4;
     }
