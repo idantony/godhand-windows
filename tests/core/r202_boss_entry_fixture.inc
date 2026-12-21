@@ -70,6 +70,7 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #endif
  #ifdef GH_TEST_R202_MELEE_FX
  r202_melee_open(disc,&b);r202_next_disc=disc;r202_next_bundle=&bundle;r202_live_before=verify_r202_melee;
+ if(r202_continuous_mode){r202_continuous_prepare(disc,&b,&bundle,elf,elf_size);rb.banks=r202_melee_banks;rb.resources=b.entry.resources;}
 #endif
  gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b};gh_enemy_ems *owner=NULL;int detail=0;
  C(gh_em_resources_00294ca0(&prefix,&rb)==GH_PLACE_UNSUPPORTED&&prefix.prefix_complete&&prefix.frontier==0x2905d0);
@@ -132,7 +133,7 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
    C(!gh_enemy203_is_r202_entry(&wrong,bad==5?0x104:0x202));}
  }
  /* Keep the two escorts' random draws out of the independent leader cases. */
- if(r202_ai_case<0&&!r202_live_before)verify_r202_escort(owner,&b,&room,elf,elf_size);
+ if(r202_ai_case<0&&!r202_live_before){r202_escort_motion_scene=&bundle;verify_r202_escort(owner,&b,&room,elf,elf_size);}
 #ifdef GH_TEST_R202_DEATH
  r202_death_room=&room;
 #endif
@@ -156,7 +157,11 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  gh_effects_frame_globals *frame_globals=&globals;
 #endif
  gh_game_scene_aux profile={0};uint32_t clock=0;
- const gh_effects_frame_bindings update={.storage=storage,.work=&work,.init=init,.globals=frame_globals,.profile=&profile,
+ const gh_effects_frame_bindings update={
+#ifdef GH_TEST_R202_MELEE_FX
+   .current_player=r202_continuous_player?&r202_continuous_player->view:NULL,
+#endif
+   .storage=storage,.work=&work,.init=init,.globals=frame_globals,.profile=&profile,
    .clock=r202_entry_clock,.clock_context=&clock,.atan_coeff=envelope.atan_coeff,.actors=&actors,.policy=GH_STATIC_BINARY32_REFERENCE};
 #endif
  for(unsigned i=0;i<3;++i){gh_effect_status frame_status=
@@ -204,6 +209,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));
  C(!gh_scene_dynamic_release(&dynamic));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
  C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);
+ #ifdef GH_TEST_R202_MELEE_FX
+ if(r202_continuous_player){C(!gh_game_title_player_release(r202_continuous_player));r202_continuous_player=NULL;}
+#endif
  C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));
 #ifdef GH_TEST_R202_OPENING_PCM
  r202_opening_pcm_dispose();

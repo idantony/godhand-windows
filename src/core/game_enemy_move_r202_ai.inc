@@ -19,11 +19,22 @@ static int r202_ai_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
        word(p+0x17b4)==3&&positive_hp(p)&&word(p+0x17ac)==half(p+0x54a)+3u&&
        completed_registered_motion_call(s,0,2,m->flags))
         return bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0);
+    if(s->pending_ai_pc==0x234d30&&(s->substate67_stage==174||s->substate67_stage==180))
+        return gh_actor_motion_bound_r202_grab(m);
+    if(s->pending_ai_pc==0x226450&&
+       (s->substate67_stage==233||s->substate67_stage==237))
+        return gh_actor_motion_bound_r202_brace(m);
+    /* 435E9C -> 214A5C. Variant 2 draws a direction at entry. */
+    if(s->pending_ai_pc==0x2147d0&&p[0x2f7]<=2&&completed_registered_motion_call(s,0,10,m->flags)){
+        if(p[0x2f7]==2||(s->substate67_stage==109&&half(p+0x2f4)!=0x900))
+            return bound_recovery_row(s,0x1914)||bound_recovery_row(s,0x191c);
+        return bound_recovery_row(s,gh_enemy_sidestep_row(0x251,p[0x2f7]^p[0x17c3],0));
+    }
     if(m->blend_frames==10&&completed_registered_motion_call(s,0,10,m->flags))
         return bound_recovery_row(s,0x18f0)||bound_recovery_row(s,0x18f8)||bound_recovery_row(s,0x1908)||
             bound_recovery_row(s,0x1934)||bound_recovery_row(s,0x193c)||bound_recovery_row(s,0x1944);
     /* 2146C4 passes t1=0 for these turns. */
-    return m->blend_frames==5&&runtime_motion_invocation(s,0,5,m->flags,0,1)&&
+    return m->blend_frames==5&&gh_actor_motion_matches_enemy_call(s->runtime.entry,m,2,0,0)&&
         (bound_recovery_row(s,0x1924)||bound_recovery_row(s,0x192c));
 }
 
@@ -33,8 +44,16 @@ static int r202_ai_return(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!r202_ai_choice_owner(s,p))return 0;
     const unsigned mode=half(p+0x2f4);
+    if(s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&s->state71_exit)
+        return word(p+0x2f4)==0x14b00;
+    if(s->pending_ai_pc==0x226450&&s->substate67_stage==233)
+        return word(p+0x2f4)==0x12100;
     if(s->pending_ai_pc==0x214298&&s->substate67_stage==60&&mode==0x800)
         return bound_recovery_row(s,0x1924)||bound_recovery_row(s,0x192c);
+    if(s->pending_ai_pc==0x2147d0&&s->substate67_stage==106&&mode==0x900)
+        return p[0x2f6]==1&&p[0x2f7]<2;
+    if(s->pending_ai_pc==0x2130c8&&s->substate67_stage==190&&word(p+0x2f4)==0x10500)
+        return bound_recovery_row(s,0x18f8);
     if(s->pending_ai_pc==0x213710&&s->substate67_stage==78&&mode==0x600)
         return bound_recovery_row(s,0x1908);
     return s->pending_ai_pc==0x215d40&&

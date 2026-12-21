@@ -31,9 +31,8 @@ static inline int gh_r202_idle_call(const gh_actor_motion *m,const uint8_t *p)
  return m->motion.offset==gh_r202_entry_word(m->b.resource+0x18f0)&&
     m->sequence_offset==gh_r202_entry_word(m->b.resource+0x18f4);
 }
-static inline int gh_r202_square_result(const gh_actor_motion *m,const uint8_t *p)
+static inline int gh_r202_square_debit(const uint8_t *p)
 {
- if(!gh_r202_idle_call(m,p))return 0;
  const uint32_t before=gh_r202_entry_word(p+0x17ac),life=gh_r202_entry_word(p+0x548);
  const uint32_t hp=life>>16;
  return before&&before<=(life&0xffffu)&&gh_r202_entry_word(p+0x17b4)==3&&

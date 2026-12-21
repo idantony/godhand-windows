@@ -1356,11 +1356,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const gh_actor_model *r202_model=b->work->room==0x202&&source_kind==0x203&&dependency==0x251&&!stamp?
      gh_enemy_ems_cem00_take_model(b->enemies,source):NULL;
    gh_title_player_view *r202_receiver=NULL;
-   const int r202_close=r202_model&&r202_model->work==b->work&&r202_model->enemy_entry->b.init==b->init&&
+   const int r202_contact=r202_model&&r202_model->work==b->work&&r202_model->enemy_entry->b.init==b->init&&
      source==&r202_model->enemy_entry->object.view&&b->take_object->state==b->init&&
      !gh_hitarea_object_actor(b->take_object,&r202_receiver)&&r202_receiver==&b->player->view&&
-     w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&override_bank==1&&half(take+0x44)==0x28&&
-     source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&
+     w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7];
+   const int r202_close=r202_contact&&override_bank==1&&half(take+0x44)==0x28&&
      gh_actor_motion_bound_r202_melee(r202_model->motion_owner,source->bytes[0x2f5]);
    const unsigned source_move=half(source->bytes+0x2f4);
    /* Actual23D7D0's EM0A table arm binds B64/B68, then joins the same
@@ -1421,7 +1421,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      half(source->bytes+0x1880)==0xf5&&!override_bank&&half(take+0x44)==0xf5&&
      s->pending_damage_kind==0x42&&w(take+0x4c)==40&&s->pending_damage==30&&residual==10;
    /* 21A538's 924 motion writes the original unsplit Give3C. */
-   const int r104_punch=r104_close&&source_move==0x1500&&source->size>=0x1882&&
+   const int em50_punch=(r104_close||r202_close)&&source_move==0x1500&&source->size>=0x1882&&
      !w(source->bytes+0x1870)&&w(source->bytes+0x1874)==60&&w(source->bytes+0x1878)==0x3c&&
      w(source->bytes+0x187c)==1&&half(source->bytes+0x1880)==0x28&&
      s->pending_damage_kind==0x3c&&w(take+0x4c)==60&&s->pending_damage==60&&!residual;
@@ -1432,12 +1432,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      s->pending_damage_kind==0x45&&s->pending_damage>0;
    /* 226450 authors the zero-power brace contact with Take4B. */
-   const int r104_brace=r104_em03&&source_move==0x2100&&source->bytes[0x2f6]==1&&
+   const int em50_brace=(r104_em03||(r202_contact&&gh_actor_motion_bound_r202_brace(r202_model->motion_owner)))&&
+     source_move==0x2100&&source->bytes[0x2f6]==1&&
      source->size>=0x1882&&w(source->bytes+0x1870)==0x10&&!w(source->bytes+0x1874)&&
      w(source->bytes+0x1878)==0x4b&&w(source->bytes+0x187c)==UINT32_MAX&&
      !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      s->pending_damage_kind==0x4b&&!w(take+0x4c)&&!s->pending_damage&&!residual;
-   const int em50_strike=em50_combo||em50_melee||r104_charge||r104_punch||r104_sweep||r104_brace;
+   const int em50_strike=em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace;
    /* 260B30 adds power/2 before publication when +16EC is active.
     * 1099E0 retains power/4 for the fall. Check the issued split.
     * The attacker's timer may already have expired. */

@@ -15,6 +15,7 @@
 #include "native_frontier_summary.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r202_entry.h"
+#include "game_actor_motion_r202_melee.h"
 #include "game_camera.h"
 #include "frame_state.h"
 #include "game_hitarea_frame.h"
@@ -5791,6 +5792,19 @@ static int r202_idle_punch(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t
     !(word(p+0x16d0)&0x802020u)&&!(word(p+0x16d4)&0x80040u);
 }
 
+/* 20B52C skips the special Give08 branch for Square. Ordinary attack
+ * intervals then share 20B8C0/20BB40 and the selector-two probes with idle.
+ * Keep amplified, guard/refund and superarmor branches at their own frontier. */
+static int r202_attack_punch(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
+{
+ const float block=number(p+0x1740),armor=number(p+0x1734);
+ return effect==7&&gh_r202_interruptible_melee(&enemy->motion.motion,p)&&
+    word(p+0x2f4)==0x11500u&&
+    !word(p+0x6ec)&&p[0x17bc]==2&&p[0x17ba]==2&&p[0x17b9]==2&&p[0x17bb]==1&&p[0x17bd]==2&&
+    !(word(p+0x16d0)&0x842020u)&&!(word(p+0x16d4)&0x80040u)&&
+    isfinite(block)&&block<=0&&isfinite(armor)&&armor<=0;
+}
+
 static int r104_player_punch(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
     if(effect!=7||!gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)||
@@ -5933,7 +5947,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
            gh_enemy_em27_triangle_take(enemy,view->bytes))&&
          !(balcony_player_strike(enemy,player)&&power==(int32_t)(word(enemy->hitareas.units[0].bytes+0x4c)*
              ((half(view->bytes+0x3ac)&0x100u)?2u:1u)))&&
-         !r104_player_punch(enemy,view->bytes,7)&&!(power==3&&r202_idle_punch(enemy,view->bytes,7))&&
+         !r104_player_punch(enemy,view->bytes,7)&&!(power==3&&(r202_idle_punch(enemy,view->bytes,7)||r202_attack_punch(enemy,view->bytes,7)))&&
          !(power==25&&back_circle_contact(enemy,player,0x0f))&&
          !(power==3&&em0b_melee_take(enemy,player,0))&&
          !(power==(half(view->bytes+0x3ac)==0x901?6:3)&&partner_square_take(enemy,player,0))&&
@@ -10899,7 +10913,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(player->bytes+0x2f4)==0x00010b00u;
     const int hit_probe_selector = opening_pair || (ordinary_punch && !boss_strike) ||
         r102_at0b_em02_punch(enemy,p,effect)||r200_triangle||side_heat||default_activation;
-    const int r202_square=r202_idle_punch(enemy,p,effect)&&word(body->bytes+0x4c)==3&&
+    const int r202_square=(r202_idle_punch(enemy,p,effect)||r202_attack_punch(enemy,p,effect))&&word(body->bytes+0x4c)==3&&
         rank==1&&!body->state->heat[0x10]&&source==player&&!word(player->bytes+0x5fc);
     const int r104_punch=r104_player_punch(enemy,p,effect)&&
         word(body->bytes+0x4c)==3&&rank==1&&!body->state->heat[0x10];
@@ -12534,7 +12548,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *catapult_source=NULL;
     const int catapult=effect==0x52&&!gh_hitarea_object_last_hit_actor(body,&catapult_source)&&
         r200_catapult_contact(enemy,body,catapult_source);
-    const int r202_punch=effect==7&&word(body->bytes+0x4c)==3&&!half(p+0x3ac)&&gh_r202_square_result(&enemy->motion.motion,p);
+    const int r202_punch=effect==7&&word(body->bytes+0x4c)==3&&gh_r202_square_result(&enemy->motion.motion,p);
     const int r104_punch=effect==7&&word(body->bytes+0x4c)==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
@@ -13106,7 +13120,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         reaction==0x1101&&!p[0x2f6]&&!p[0x2f7]&&(registered_zero_power_scenery(enemy,body,player)||
         (word(p+0x17b4)==20&&gh_enemy_devil_projectile_take(enemy)));
     const int boss_square=take_effect==7&&r103_boss_player_strike_target(enemy,p);
-    const int r202_punch=take_effect==7&&!call->effect&&take_power==3&&!half(p+0x3ac)&&gh_r202_square_result(&enemy->motion.motion,p);
+    const int r202_punch=take_effect==7&&!call->effect&&take_power==3&&gh_r202_square_result(&enemy->motion.motion,p);
     const int r104_punch=take_effect==7&&!call->effect&&take_power==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         (((reaction==0x0101||reaction==0x0001)&&!p[0x2f6]&&!p[0x2f7])||

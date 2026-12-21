@@ -1,3 +1,4 @@
+#include "r202_escort_motion_fixture.inc"
 /* Continue the two registered escorts from their genuine211C08 idle C1. */
 static void check_r202_escort_choice(gh_enemy_actor*a,gh_game_title_player*player,
  gh_room_state*room,const gh_object_opacity_environment*opacity,const void*elf,size_t elf_size)
@@ -47,6 +48,7 @@ static void check_r202_escort_choice(gh_enemy_actor*a,gh_game_title_player*playe
   C(word(p+0x2f4)==selected);C(word(p+0x16dc)==((selected==0x1500||selected==0x2b00||selected==0xc00||selected==0x1100)?50u:0u));C(!memcmp(&expected,&init->random,sizeof(expected)));
  }
  memcpy(p,saved,actor_bytes);*init=*saved_init;a->motion.motion=idle;a->timers=timers;memcpy(player->view.bytes,saved_player,sizeof(saved_player));free(saved);free(saved_init);
+ check_r202_escort_motion(a,player,room,opacity,elf,elf_size);
  const gh_game_mt before=init->random;gh_enemy202_move move={0};
  C(!gh_enemy202_move_bind_room_state(&move,room)&&!gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,a,&player->view,elf,elf_size);

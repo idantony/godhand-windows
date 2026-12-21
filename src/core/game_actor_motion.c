@@ -2133,9 +2133,24 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_actor_motion_r202_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_actor_motion_r202_entry_owner(b)){
   const uint8_t *p=b->model->root.bytes;const unsigned state=half(p+0x2f4);
-  if(state==0||state==0x600||state==0x800||state==0xb00){
+  if(state==0x4b00)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
+    !p[0x2f6]&&!p[0x2f7]&&!rd(p+0x6ec)&&b->resource_bytes>=0x1a64&&motion==rd(b->resource+0x1a58)&&
+    (candidate==rd(b->resource+0x1a5c)||candidate==rd(b->resource+0x1a60));
+  if(state==0x2100)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
+    !p[0x2f6]&&!p[0x2f7]&&!rd(p+0x6ec)&&motion==rd(b->resource+0x19b4)&&candidate==rd(b->resource+0x19b8);
+  if(state==0x900){
+   if(start||blend!=10||p[0x17c3]>1||flags!=2u*p[0x17c3]||p[0x2f6]||p[0x2f7]>2)return 0;
+   for(unsigned direction=0;direction<2;direction++){
+    if(p[0x2f7]!=2&&(p[0x2f7]^p[0x17c3])!=direction)continue;
+    size_t off=0x1914u+8u*direction;
+    if(motion==rd(b->resource+off)&&candidate==rd(b->resource+off+4))return 1;
+   }
+   return 0;
+  }
+  if(state==0||state==0x500||state==0x600||state==0x800||state==0xb00){
    if(start||p[0x17c3]>1||flags!=2u*p[0x17c3]||p[0x2f7]>1)return 0;
-   size_t row=state==0?(p[0x2f6]==2?0x18f8:0x18f0):state==0x600?0x1908:
+   if(state==0x500&&p[0x2f7])return 0;
+   size_t row=state==0?(p[0x2f6]==2?0x18f8:0x18f0):state==0x500?0x18f8:state==0x600?0x1908:
       state==0xb00?0x1934u+4u*p[0x2f6]:0x1924;
    if((state==0&&(p[0x2f6]!=0&&p[0x2f6]!=2))||
       (state==0xb00?(p[0x2f6]>4||(p[0x2f6]&1u)):(state!=0&&p[0x2f6]))||blend!=(state==0x800?5u:10u))return 0;

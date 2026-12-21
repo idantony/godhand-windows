@@ -2,10 +2,10 @@
 #include "game_actor_sequence.h"
 #include "enemy_se_banks.h"
 typedef struct{uint64_t hash;size_t frames,loop_first,loop_frames;uint16_t pitch;int live;} r202_pcm_record;
-static r202_pcm_record r202_pcm[16];static unsigned r202_pcm_count;static max_align_t r202_audio_identity;
+static r202_pcm_record r202_pcm[64];static unsigned r202_pcm_count;static max_align_t r202_audio_identity;
 static gh_voice_status r202_record_pcm(gh_audio_output *out,const gh_adpcm_pcm *pcm,uint16_t pitch,uint32_t *handle)
 {
- C(out==(gh_audio_output*)&r202_audio_identity&&pcm&&pcm->samples&&pcm->frames&&r202_pcm_count<16);
+ C(out==(gh_audio_output*)&r202_audio_identity&&pcm&&pcm->samples&&pcm->frames&&r202_pcm_count<64);
  uint64_t digest=UINT64_C(14695981039346656037);unsigned nonzero=0;
  for(size_t i=0;i<pcm->frames;++i){const uint16_t sample=(uint16_t)pcm->samples[i];nonzero+=sample!=0;
   digest=(digest^(sample&255u))*UINT64_C(1099511628211);digest=(digest^(sample>>8))*UINT64_C(1099511628211);}

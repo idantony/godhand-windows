@@ -22,7 +22,7 @@ static int r202_death_owner(const gh_enemy202_move*s,const uint8_t*p)
  if(completed_registered_motion_call(s,0,5,0)&&(bound_recovery_row(s,0xacc)||bound_recovery_row(s,0xad4)))
   return mode==2||p[0x436];
  return mode==2&&!p[0x2f6]&&(s->death_phase==0||s->death_phase==1||s->death_phase==12)&&
-  completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x18f0);
+  completed_registered_motion_call(s,0,10,0)&&gh_r202_square_result(m,p);
 }
 int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_motion_sound_request*q)
 {
@@ -39,7 +39,7 @@ int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_mot
     m==&a->motion.motion&&m->b.model==model&&model->motion_owner==m&&word(p+0x2f4)==1&&
     half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+3u&&word(p+0x17ac)<=half(p+0x548)&&
     word(p+0x17b4)==3&&!word(p+0x424)&&!p[0x17c3]){
-  if(s->state1_phase==29)return q->program==0x23&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x18f0);
+  if(s->state1_phase==29)return q->program==0x23&&completed_registered_motion_call(s,0,10,0)&&gh_r202_square_result(m,p);
   if(s->state1_phase==8)return !q->program&&completed_registered_motion_call(s,0,2,0)&&
     (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
   return 0;

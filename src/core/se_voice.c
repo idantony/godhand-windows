@@ -1022,6 +1022,9 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
     (!sample||(w(sample)==0xb0b0u&&w(sample+4)==14000&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  }
  const uint8_t *charge=r104_em03_voice_actor(v);
+ if(!charge&&request==55&&program==55&&v->source_owner&&!v->direct_request&&v->model&&
+    gh_actor_motion_bound_r202_brace(v->model->motion_owner)&&w(v->model->root.bytes+0x2f4)==0x12100)
+  charge=v->model->root.bytes;
  /* Deferred PCM setup can observe the newly opened reaction at phase 3. */
  const uint16_t em03_state=charge?h(charge+0x2f4):0;
  const unsigned em03_phase=charge?charge[0x2f6]:0;
@@ -3481,7 +3484,7 @@ static int r202_entry_voice(const struct voice *v,const gh_sequence_sound_proof 
 /* Original215D40 first1934 SEQ, frame4 local6. The normalized251
  * bank is EM50. Capture its exact original C1 once; deferred PCM keeps
  * the registered finite resource after the actor replaces this clip. */
-static int r202_run_six_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
+static int r202_motion_six_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
  if(v->direct_request||v->part_index!=-1||v->requested_program!=6||v->info.program!=6||v->variants||
     !em50_four_pcm(v->info.bank,6,v->descriptor,NULL))return 0;
@@ -3492,6 +3495,8 @@ static int r202_run_six_voice(const struct voice *v,const gh_sequence_sound_proo
     origin->resource!=m->b.resource||origin->resource_bytes!=m->b.resource_bytes||origin->sequence_offset!=m->sequence_offset||
     !gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,2,1,0)||m->blend_frames!=10)return 0;
  const uint8_t *p=v->model->root.bytes,*r=origin->resource;
+ if(w(p+0x2f4)==0x14b00u&&gh_actor_motion_bound_r202_grab(m))
+    return h(m->pending_sound.sequence_record+2)==6;
  return w(p+0x2f4)==0x10b00u&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
     m->motion.offset==w(r+0x1934)&&m->sequence_offset==w(r+0x1938)&&
     !memcmp(m->pending_sound.sequence_record,(const uint8_t[]){4,0,6,0,0,0,0,0,1,0,0,0},12);
@@ -3506,8 +3511,11 @@ static int r202_locomotion_step(const struct voice *v,const gh_sequence_sound_pr
  const uint8_t *p=v->model->root.bytes,*r=origin->resource;const unsigned mode=h(p+0x2f4),index=(unsigned)origin->record_index;
  if(p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
  size_t row=0;unsigned sample=0;
+ if(mode==0x500&&p[0x2f6]==1&&!p[0x2f7]&&m->blend_frames==10)
+  return m->motion.offset==w(r+0x18f8)&&m->sequence_offset==w(r+0x18fc);
  if(mode==0x600&&p[0x2f6]==1&&m->blend_frames==10&&index<4){static const unsigned samples[]={8,17,26,36};row=0x1908;sample=samples[index];}
  if(mode==0xb00&&p[0x2f6]==5&&m->blend_frames==10&&!index){row=0x1944;sample=7;}
+ if(mode==0x4b00&&p[0x2f6]==1&&!p[0x2f7])return gh_actor_motion_bound_r202_grab(m);
  if((mode==0x1500||mode==0x1600)&&p[0x2f6]==1&&!p[0x2f7])
   return gh_actor_motion_bound_r202_melee(m,mode>>8);
  if(mode==0x800&&p[0x2f6]==1&&m->blend_frames==5&&index<2){
@@ -3672,7 +3680,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   * 85 callers (including MD0 combo 5) on their own birth checks. */
  const int local40=v->requested_program==40;
  const int r202_entry=flags==0x85&&r202_entry_voice(v,origin);
- const int r202_run=flags==0x85&&r202_run_six_voice(v,origin);
+ const int r202_run=flags==0x85&&r202_motion_six_voice(v,origin);
  const int r203_arrival=flags==0x85&&r203_arrival_voice(v,origin);
  const int r604_jump=flags==0x85&&r604_jump_voice(v,origin);
  const int r203_far=flags==0x85&&r203_far_sequence_voice(v,origin);

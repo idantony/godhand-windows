@@ -2131,17 +2131,23 @@ static int r202_run_request(const gh_effect_create_call *c,const gh_effect_creat
     c->configuration_nested_scale==w(c->request.actor->bytes+0x114);
 }
 
-/* Both251 leaves use the authored EM50 A8 records. The unused
+/* EM50 attack and brace calls use the authored A8 records. The unused
  * resource SEQs1978/19D8 remain outside the original251 selector. */
 const uint8_t *gh_effect_registered_r202_melee_record(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  if(!r202_run_effect_owner(model,actor))return NULL;
  const gh_actor_motion *motion=model->motion_owner;const uint8_t *p=actor->bytes,*r=motion->b.resource;
  const unsigned action=h(p+0x2f4)>>8;
- if((action!=0x15&&action!=0x16)||w(p+0x2f4)!=(0x10000u|(action<<8))||(int16_t)h(p+0x54a)<=0||
-    !gh_actor_motion_bound_r202_melee(motion,action)||h(p+0x3ae)!=1||!(p[0x410]&0x80))return NULL;
+ if((action!=0x15&&action!=0x16&&action!=0x21)||w(p+0x2f4)!=(0x10000u|(action<<8))||(int16_t)h(p+0x54a)<=0||
+    !(action==0x21?gh_actor_motion_bound_r202_brace(motion):gh_actor_motion_bound_r202_melee(motion,action))||h(p+0x3ae)!=1||!(p[0x410]&0x80))return NULL;
  unsigned member=0;
- if(action==0x16)member=motion->sequence_offset==w(r+0x19c0)?2:8;
+ if(action==0x21){
+  if(motion->sequence_stage||!motion->sequence_effect_gate||memcmp(p+0x41c,&motion->sequence_time,4)||
+     !isfinite(motion->sequence_time)||!isfinite(motion->sequence_window)||motion->sequence_window<=0||
+     motion->sequence_time<1||motion->sequence_time>=1+motion->sequence_window)return NULL;
+  member=0x13;
+ }
+ else if(action==0x16)member=motion->sequence_offset==w(r+0x19c0)?2:8;
  else if(motion->motion.offset==w(r+0x1974))member=motion->sequence_offset==w(r+0x197c)?9:0xa;
  else if(motion->motion.offset==w(r+0x19d0))member=motion->sequence_offset==w(r+0x19d4)?0x1a:0x1c;
  else if(motion->motion.offset==w(r+0x19e0))member=6;
@@ -2151,7 +2157,7 @@ const uint8_t *gh_effect_registered_r202_melee_record(const gh_actor_model *mode
  const uint8_t *seq=r+offset;const size_t at=h(seq+0x14);
  if(memcmp(seq,"SEQ",4)||seq[0x1c]!=1||h(seq+0x16)!=1||at<0x20||at>bytes-offset||bytes-offset-at<12)return NULL;
  const uint8_t *record=seq+at,*queue=p+0x3b0;
- return !w(record)&&!h(record+4)&&!record[6]&&record[7]==0xa8&&record[8]==member&&record[9]==0xff&&record[10]==7&&!record[11]&&
+ return !w(record)&&h(record+4)==(action==0x21?1u:0u)&&!record[6]&&record[7]==0xa8&&record[8]==member&&record[9]==0xff&&record[10]==7&&!record[11]&&
     queue[0]==0xa8&&queue[1]==member&&!w(queue+4)&&queue[8]==0xff&&queue[9]==7?record:NULL;
 }
 gh_effect_status gh_effect_create_r202_melee_0014fb48(gh_effect_create_call *call,const gh_effect_create_request *request,uint32_t scale,const gh_actor_model *model)
@@ -2168,6 +2174,16 @@ static int r202_melee_request(const gh_effect_create_call *call,const gh_effect_
  return record&&call->configuration_model==bindings->model&&bindings->work==bindings->model->work&&call->request.bank==record[7]&&call->request.index==record[8]&&
     !call->request.mode&&call->request.selector==-1&&!call->attachment_selector&&!call->configuration_nested_group&&call->configuration_nested_scale==w(call->request.actor->bytes+0x114);
 }
+/* SEQ 2DBBC0 frame1 uses the same four EST rows in both rooms. */
+static int em03_selector21_est_row(const uint8_t *p,unsigned i)
+{
+ static const uint32_t clip[]={0x00040003u,0x0026000du,0x0029000du,0x0021000du};
+ return i<4&&w(p)==(i?0x1efe8010u:0x1e3e8010u)&&w(p+4)==(i?0x00c00000u:0x00800000u)&&
+    w(p+0xbc)==(i?0x05040001u:0xff1d0001u)&&w(p+0xc0)==clip[i]&&
+    w(p+0x128)==(i?0xff000000u:0xff000100u)&&w(p+0x130)==1u&&!w(p+0x134)&&
+    p[0x12e]==(i?132u:14u)&&!w(p+0x268)&&w(p+0x290)==0x01010102u;
+}
+
 /* Pure original EST shape shared with R104; eligibility stays at callers. */
 static int em03_melee_est_row(unsigned member,const uint8_t *p,unsigned index)
 {
@@ -2611,9 +2627,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(r202_melee_request(c,b)){
-  const unsigned member=c->request.index,count=member==2||member==8?10:em03_melee_est_lines(member);
+  const unsigned member=c->request.index,count=member==0x13?4:member==2||member==8?10:em03_melee_est_lines(member);
   if(!count||c->count!=count)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  for(unsigned i=0;i<count;++i)if(!(member==2||member==8?em03_sequence_effect_row(member,entry.bytes+16+i*0x2f0,i):em03_melee_est_row(member,entry.bytes+16+i*0x2f0,i)))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<count;++i)if(!(member==0x13?em03_selector21_est_row(entry.bytes+16+i*0x2f0,i):member==2||member==8?em03_sequence_effect_row(member,entry.bytes+16+i*0x2f0,i):em03_melee_est_row(member,entry.bytes+16+i*0x2f0,i)))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }else
  if(r202_run_request(c,b)){
   if(c->count!=3)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -6533,15 +6549,7 @@ static int em03_selector21_row(const gh_game_effects *owner,gh_effect_view row,
  gh_effect_view est;
  if(gh_effect_est_at_00306030(owner,0xa8,0x13,&est)||!est.bytes||
     est.size<16+4*0x2f0||w(est.bytes+4)!=4)return 0;
- const uint8_t *p=row.bytes;
- static const uint32_t clip[]={0x00040003u,0x0026000du,0x0029000du,0x0021000du};
- for(unsigned i=0;i<4;i++){
-  if(p!=est.bytes+16+i*0x2f0)continue;
-  return w(p)==(i?0x1efe8010u:0x1e3e8010u)&&w(p+4)==(i?0x00c00000u:0x00800000u)&&
-      w(p+0xbc)==(i?0x05040001u:0xff1d0001u)&&w(p+0xc0)==clip[i]&&
-      w(p+0x128)==(i?0xff000000u:0xff000100u)&&w(p+0x130)==1u&&!w(p+0x134)&&
-      p[0x12e]==(i?132u:14u)&&!w(p+0x268)&&w(p+0x290)==0x01010102u;
- }
+ for(unsigned i=0;i<4;i++)if(row.bytes==est.bytes+16+i*0x2f0)return em03_selector21_est_row(row.bytes,i);
  return 0;
 }
 
@@ -6557,10 +6565,10 @@ static int r202_run_captured(const burst_owner *owner,const gh_object_source_wit
 }
 static int r202_run_row(const gh_game_effects *e,gh_effect_view row,unsigned member)
 {
- const unsigned count=em03_sequence_effect_count(member)?em03_sequence_effect_count(member):em03_melee_est_lines(member);
- if(!count||!(member==0xb||member==2||member==8||member==6||member==9||member==0xa||member==0x1a||member==0x1c))return 0;
+ const unsigned count=member==0x13?4:em03_sequence_effect_count(member)?em03_sequence_effect_count(member):em03_melee_est_lines(member);
+ if(!count||!(member==0x13||member==0xb||member==2||member==8||member==6||member==9||member==0xa||member==0x1a||member==0x1c))return 0;
  gh_effect_view est;if(!row.bytes||row.size!=0x2f0||gh_effect_est_at_00306030(e,0xa8,member,&est)||est.size<16+count*0x2f0||w(est.bytes+4)!=count)return 0;
- for(unsigned i=0;i<count;++i)if(row.bytes==est.bytes+16+i*0x2f0)return em03_sequence_effect_count(member)?em03_sequence_effect_row(member,row.bytes,i):em03_melee_est_row(member,row.bytes,i);
+ for(unsigned i=0;i<count;++i)if(row.bytes==est.bytes+16+i*0x2f0)return member==0x13?em03_selector21_est_row(row.bytes,i):em03_sequence_effect_count(member)?em03_sequence_effect_row(member,row.bytes,i):em03_melee_est_row(member,row.bytes,i);
  return 0;
 }
 static int r202_run_emitter_bound(const gh_effect_emitter_view *v)

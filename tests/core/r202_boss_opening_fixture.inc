@@ -1,5 +1,8 @@
 #include "game_actor_motion_r202_entry.h"
 #include "game_player_factory.h"
+#ifdef GH_TEST_R202_MELEE_FX
+static gh_game_title_player *r202_continuous_player;static unsigned r202_continuous_mode;
+#endif
 #ifdef GH_TEST_R202_OPENING_PCM
 static gh_game_title_player *r202_opening_live_player;
 #endif
@@ -34,7 +37,7 @@ static void verify_r202_boss_opening(gh_disc *disc,gh_enemy_ems *owner,const gh_
  const gh_bundle *room,const void *elf,size_t elf_size)
 {
  gh_game_init_state *init=b->entry.init;gh_boot_work *work=b->entry.work;gh_room_pools *pools=b->entry.pools;uint32_t pc=0;
-#ifdef GH_TEST_R202_OPENING_PCM
+#if defined(GH_TEST_R202_OPENING_PCM)||defined(GH_TEST_R202_MELEE_FX)
  static gh_game_title_player player;player=(gh_game_title_player){0};
 #else
  gh_game_title_player player={0};
@@ -94,7 +97,11 @@ r202_ai_done:
 #ifdef GH_TEST_R202_OPENING_PCM
  r202_opening_live_player=&player;
 #else
+#ifdef GH_TEST_R202_MELEE_FX
+ if(r202_continuous_mode)r202_continuous_player=&player;else C(!gh_game_title_player_release(&player));
+#else
  C(!gh_game_title_player_release(&player));
+#endif
 #endif
 #ifndef GH_TEST_R202_DEATH
  if(!r202_live_before)printf("PASS R202 real77 initial C1/root physical step%s; phases%X frames%u\n",r202_opening_real_sound?"/all4 real sounds/wait/StartAction-to75":"/authentic CORE8D missing-consumer and same-cursor retry",phases,frames);
