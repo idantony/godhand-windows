@@ -9661,11 +9661,20 @@ static void room_r601_spawner(void*context,int32_t arg)
  gh_game_services*s=context;uint32_t*pc=&s->r601_frontier;
  if(arg!=-1||!s->r601_work.pointer){*pc=0x478;return;}
  if(room_script_sleep(s,30,pc))return;
- gh_om_object*o=NULL;gh_scene_placement_status e=gh_om_factory_create_0030fa98(&s->om_factory,&s->r601_spawner,0x350,0xffff,&o);
- if(e){*pc=s->om_factory.frontier?s->om_factory.frontier:0x30fa98;return;}
- /* Original non-null virtual Init, then recurring280/GetSpeedRate loop. */
- *pc=o?0x4c4:0x4d8;
+ for(;;){
+  gh_om_object*o=NULL;gh_scene_placement_status e=gh_om_factory_create_0030fa98(&s->om_factory,&s->r601_spawner,0x350,0xffff,&o);
+  if(e){*pc=s->om_factory.frontier?s->om_factory.frontier:0x30fa98;return;}
+  if(o&&gh_om_factory_initialize_runtime_350(&s->om_factory,o)){*pc=s->om_factory.frontier?s->om_factory.frontier:0x1a5208;return;}
+  s->r601_spawner=(gh_om_runtime_create){0};
+  float remaining=280;
+  for(;;){float rate;if(gh_enemy_manager_speed_rate_00292f50(s->b.init,s->b.work,&rate)){*pc=0x292f50;return;}
+   fenv_t saved;if(fegetenv(&saved)||fesetround(FE_TONEAREST)){*pc=0x292f50;return;}
+   volatile float next=remaining-rate;const int done=next<=0;if(fesetenv(&saved)){*pc=0x292f50;return;}remaining=next;
+   if(done)break;if(room_script_sleep(s,1,pc))return;
+  }
+ }
 }
+
 static void room_r601_encounter(void*context,int32_t arg)
 {gh_game_services*s=context;if(arg!=-1||!s->r601_work.pointer){s->r601_frontier=0x520;return;}s->r601_frontier=0x520;}
 static gh_scene_status room_r601_exit(void*context,uint32_t*pc)
@@ -9925,7 +9934,7 @@ static gh_scene_status room_r604_move(void*context,uint32_t*pc)
  /* Original15E0 absent-arm getState is1, then16F0 tests Zippo.isFire.
   * A missing Zippo returns0; the work counter is not initialized or reset. */
  gh_om_object*zippo=NULL;if(room_r206_find(s,"Zippo",0x42c,&zippo,pc))return GH_SCENE_CALLEE;
- if(zippo){*pc=0x1758;s->frontier_module_code=64;return GH_SCENE_UNSUPPORTED;}
+ if(zippo){int fire;if(gh_ol2c_fire_flag(zippo,0,&fire,pc))return GH_SCENE_CALLEE;if(fire){*pc=0x310;s->frontier_module_code=64;return GH_SCENE_UNSUPPORTED;}}
  return GH_SCENE_OK;
 }
 

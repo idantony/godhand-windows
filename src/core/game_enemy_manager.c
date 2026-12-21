@@ -5,6 +5,13 @@
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
+gh_init_status gh_enemy_manager_speed_rate_00292f50(const gh_game_init_state*s,const gh_boot_work*w,float*out)
+{
+ if(!s||!w||!out)return GH_INIT_ARGUMENT;float local;memcpy(&local,s->enemies+0x548,4);
+ if(!isfinite(local)||!isfinite(w->canonical_rate574))return GH_INIT_BOUNDS;
+ fenv_t saved;if(feholdexcept(&saved))return GH_INIT_BOUNDS;if(fesetround(FE_TONEAREST)){(void)fesetenv(&saved);return GH_INIT_BOUNDS;}
+ volatile float product=local*w->canonical_rate574;const float result=product;const int finite=isfinite(result);if(fesetenv(&saved)||!finite)return GH_INIT_BOUNDS;*out=result;return GH_INIT_OK;
+}
 static int index_of(const gh_game_init_state*s,const void*p){if(!p)return -1;for(unsigned i=0;i<64;i++)if(p==s->enemies+i*20)return (int)i;return -2;}
 
 gh_init_status gh_enemy_manager_count_dependency_002919c0(const gh_game_init_state *s,uint32_t dep,uint32_t *out)

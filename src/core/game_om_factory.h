@@ -47,6 +47,7 @@ typedef struct {gh_om_factory *factory;gh_om_object *object;uint16_t kind,resour
  * companion. Returns constructed+registered object BEFORE virtualInit44.
  * Supports observed runtime 3EB, 376, 3BE and 3D6 calls with idFFFF.
  * Factory storage must already reserve native capacity for runtime objects. */
+gh_scene_placement_status gh_om_factory_initialize_runtime_350(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_mount_001a7820(gh_om_factory *,gh_om_object *);
 struct gh_enemy_entry;
 gh_scene_placement_status gh_om_factory_create_transform_3be(gh_om_factory *,gh_om_runtime_create *,

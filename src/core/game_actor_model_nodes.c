@@ -141,7 +141,7 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
      model->root.original_vtable214!=0x4275c8&&
      model->root.original_vtable214!=0x427690&&
      model->root.original_vtable214!=0x428090&&model->root.original_vtable214!=0x428588&&model->root.original_vtable214!=0x428160&&model->root.original_vtable214!=0x428228&&model->root.original_vtable214!=0x420ef0&&model->root.original_vtable214!=0x420920&&model->root.original_vtable214!=0x420d68&&model->root.original_vtable214!=0x421c80&&model->root.original_vtable214!=0x422308&&model->root.original_vtable214!=0x422498&&model->root.original_vtable214!=0x422770&&
-     model->root.original_vtable214!=0x422560&&model->root.original_vtable214!=0x4220b0&&model->root.original_vtable214!=0x422178&&model->root.original_vtable214!=0x4223d0&&model->root.original_vtable214!=0x421e38&&model->root.original_vtable214!=0x421f20&&model->root.original_vtable214!=0x421fe8&&
+     model->root.original_vtable214!=0x4226a8&&model->root.original_vtable214!=0x422560&&model->root.original_vtable214!=0x4220b0&&model->root.original_vtable214!=0x422178&&model->root.original_vtable214!=0x4223d0&&model->root.original_vtable214!=0x421e38&&model->root.original_vtable214!=0x421f20&&model->root.original_vtable214!=0x421fe8&&
      model->root.original_vtable214!=0x4237e8&&model->root.original_vtable214!=0x423700&&
      model->root.original_vtable214!=0x423078&&model->root.original_vtable214!=0x4239c8&&model->root.original_vtable214!=0x423ab8&&
      model->root.original_vtable214!=0x4243f0&&model->root.original_vtable214!=0x4244d8&&model->root.original_vtable214!=0x4245c0&&
@@ -155,7 +155,7 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
      model->root.original_vtable214!=0x426180&&model->root.original_vtable214!=0x426268&&
      model->root.original_vtable214!=0x422240&&model->root.original_vtable214!=0x4277b8&&
      model->root.original_vtable214!=0x427880&&model->root.original_vtable214!=0x427b20&&
-     model->root.original_vtable214!=0x4283d8&&model->root.original_vtable214!=0x427cf0&&model->root.original_vtable214!=0x427f48&&model->root.original_vtable214!=0x427230&&model->root.original_vtable214!=0x427e60&&model->root.original_vtable214!=0x428a20&&model->root.original_vtable214!=0x428840&&model->root.original_vtable214!=0x428928&&model->root.original_vtable214!=0x42aa98)||
+     model->root.original_vtable214!=0x4272f8&&model->root.original_vtable214!=0x4283d8&&model->root.original_vtable214!=0x427cf0&&model->root.original_vtable214!=0x427f48&&model->root.original_vtable214!=0x427230&&model->root.original_vtable214!=0x427e60&&model->root.original_vtable214!=0x428a20&&model->root.original_vtable214!=0x428840&&model->root.original_vtable214!=0x428928&&model->root.original_vtable214!=0x42aa98)||
     model->external_owner||model->external_parts||model->external_borrowers||model->sound_borrowers)
   return retirement_error(frontier,0x1496c0);
  struct gh_actor_model_nodes *nodes=model->nodes;

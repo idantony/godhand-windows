@@ -59,6 +59,10 @@ gh_scene_placement_status gh_ol22_move_0017e230(gh_om_object *,const struct gh_o
 
 /* Original cOmDoor2: OL0A/OL0D inherit the same layout and collision owner. */
 typedef gh_om35ef_state gh_om_door2_state;
+gh_scene_placement_status gh_ol2c_construct_001808e8(void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_ol2c_initialize_00180a10(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
+const gh_om_object *gh_ol2c_registered_owner(const gh_actor_model *,const gh_om_factory **);
+gh_scene_placement_status gh_ol2c_fire_flag(const gh_om_object *,int,int *,uint32_t *);
 /* R604 OL2B arm, original native-address controls. */
 gh_scene_placement_status gh_ol2b_construct_0017fb48(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_ol2b_initialize_0017fc58(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);

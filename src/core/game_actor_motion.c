@@ -1,4 +1,5 @@
 #include "game_om371.h"
+#include "game_om350.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_enemy_recovery_rows.h"
@@ -1944,6 +1945,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
 {
  if(!b||!b->model)return 0;
  if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;
+ if(b->model->root.original_vtable214==0x4272f8)return gh_om350_motion_parameters(b,motion,candidate,start,blend,flags);
  if(b->model->root.original_vtable214==0x4283d8)return gh_om371_motion_parameters(b,motion,candidate,start,blend,flags);
  /* 276468 mirrors these MD3 C1 pairs independently of the prior clip.
   * The rear hit also passes bit 6, unlike the two frontal variants. */

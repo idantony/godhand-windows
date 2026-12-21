@@ -464,6 +464,30 @@ gh_scene_placement_status gh_ol2b_is_active_00180690(const gh_om_object*o,int*ou
  if(!pc||!out)return GH_PLACE_ARGUMENT;*pc=0x180690;if(!o||!o->initialization||gh_ol2b_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;*out=o->view.bytes[0xa28];*pc=0;return GH_PLACE_OK;
 }
 
+gh_scene_placement_status gh_ol2c_construct_001808e8(void*data,size_t bytes,gh_title_player_view*out){
+ if(!data||!out)return GH_PLACE_ARGUMENT;if(bytes<0x780)return GH_PLACE_BOUNDS;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,bytes,out);if(e)return e;uint8_t*p=data;put(p,0x214,0x4226a8);out->original_vtable214=0x4226a8;uint8_t*r=p+0x610;
+ for(unsigned k=0x50;k<=0x120;k+=16){memset(r+k,0,12);put(r,k+12,0x3f800000);}r[0]=r[1]=r[2]=0;put(r,4,0);put(r,8,0);memset(r+0xc,0,32);memset(r+0x30,0,16);memset(r+0x130,0,16);return GH_PLACE_OK;
+}
+static gh_scene_placement_status ol2c_fail(gh_om_init_state*s,uint32_t pc,gh_scene_placement_status e){s->frontier=pc;return e;}
+gh_scene_placement_status gh_ol2c_initialize_00180a10(gh_om_init_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out){
+ if(!s||!o||!b||!out||o->runtime_created||o->source.type!=0x42c)return GH_PLACE_ARGUMENT;*out=0;int original=0;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(s,o,b,&original);if(e)return e;if(!original)return ol2c_fail(s,0x1b6fb8,GH_PLACE_UNSUPPORTED);uint8_t*p=o->view.bytes;
+ if(s->stage==3){if(!b->init)return ol2c_fail(s,0x1fe218,GH_PLACE_UNSUPPORTED);uint32_t pc=0;int present=0;gh_hitarea_status he=gh_hitarea_object_create_001fe218(b->init,&o->view,1,&s->hitarea,&present,&pc);if(he)return ol2c_fail(s,pc?pc:0x1fe218,GH_PLACE_UNSUPPORTED);s->hitarea_created=(uint8_t)present;put(p,0x60c,0);s->stage=4;}
+ if(s->stage==4){if(s->hitarea_created){if(!b->shapes)return ol2c_fail(s,0x1fdaf0,GH_PLACE_UNSUPPORTED);const gh_actor_part*part;if(gh_actor_model_part_at(&s->model,0,&part))return ol2c_fail(s,0x14bfe0,GH_PLACE_BOUNDS);const uint32_t center[3]={0,0x3fc00000,0x3f000000};uint32_t pc=0;int index;gh_hitarea_status he=gh_hitarea_add_sphere_001fdaf0(&s->hitarea,b->shapes,part->bytes+0x80,center,0x3f333333,&index,&pc);if(he)return ol2c_fail(s,pc?pc:0x1fdaf0,GH_PLACE_UNSUPPORTED);put(s->hitarea.bytes,0,w(s->hitarea.bytes)|1u);if(gh_hitarea_object_set_active_001fd668(&s->hitarea,1,&pc))return ol2c_fail(s,pc?pc:0x1fd668,GH_PLACE_UNSUPPORTED);}const uint16_t hp=0x129;memcpy(p+0x548,&hp,2);memcpy(p+0x54a,&hp,2);s->stage=5;}
+ if(s->stage==5){const uint8_t*attr=elf_at(b->elf,b->elf_bytes,0x422630,96);if(!attr||!b->dynamic)return ol2c_fail(s,0x12ead8,GH_PLACE_UNSUPPORTED);
+  const float center[3]={0,1.75f,0},rotation[3]={0};const uint32_t dims[3]={0x40066666,0x40666666,0x3fd9999a};float dimensions[3];memcpy(dimensions,dims,12);int present=0;gh_om_door_geometry*g=&s->geometry_state;gh_scene_dynamic_status de=gh_scene_dynamic_box_create_0012ead8(b->dynamic,&o->view,p+0x80,center,rotation,dimensions,attr,&g->box,&present);if(de)return ol2c_fail(s,b->dynamic->frontier?b->dynamic->frontier:0x12ead8,GH_PLACE_UNSUPPORTED);
+  g->object=o;g->owner=b->dynamic;g->complete=1;if(g->box&&gh_scene_dynamic_box_bind_slot(g->owner,g->box,&g->box))return ol2c_fail(s,0x12ead8,GH_PLACE_UNSUPPORTED);
+  put(p,0x5b8,w(p+0x5b8)|0x188u);put(p,0x5a0,w(p+0x5a0)|0x10u);const uint16_t zero=0;memcpy(p+0x600,&zero,2);p[0x770]=p[0x771]=0;s->stage=6;
+ }s->frontier=0;*out=1;return GH_PLACE_OK;
+}
+const gh_om_object *gh_ol2c_registered_owner(const gh_actor_model*m,const gh_om_factory**out){
+ if(out)*out=NULL;const gh_om_factory*f=NULL;const gh_om_object*o=gh_om_registered_model_owner(m,&f);
+ if(!o||!f||o->runtime_created||o->source.type!=0x42c||o->stage!=7||o->view.size!=0x780||o->view.original_vtable214!=0x4226a8||w(o->view.bytes+0x214)!=0x4226a8||!o->initialization||o->initialization->stage!=6||&o->initialization->model!=m||!o->source.bytes||o->source.size!=64||gh_om_record_type(o->source.bytes,o->source.version)!=0x42c||(w(o->view.bytes+0x2fc)>>16)!=0x42c||!o->resource_manager||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;if(out)*out=f;return o;
+}
+gh_scene_placement_status gh_ol2c_fire_flag(const gh_om_object*o,int start,int*out,uint32_t*pc){
+ if(!pc||!out)return GH_PLACE_ARGUMENT;*pc=start?0x1815d0:0x1815d8;if((start!=0&&start!=1)||!o||!o->initialization||gh_ol2c_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;*out=o->view.bytes[start?0x770:0x771];*pc=0;return GH_PLACE_OK;
+}
+
 static uint32_t door2_vtable(unsigned kind){return kind==0x40a?0x420920:kind==0x40d?0x420d68:kind==0x41d?0x421c80:kind==0x424?0x422178:0;}
 gh_scene_placement_status gh_om_door2_construct(uint16_t kind,void*data,size_t n,gh_title_player_view*out){
  const uint32_t vt=door2_vtable(kind);if(!vt)return GH_PLACE_ARGUMENT;

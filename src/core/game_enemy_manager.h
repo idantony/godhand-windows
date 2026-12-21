@@ -17,6 +17,8 @@ gh_init_status gh_enemy_manager_step_rates_00290250(gh_game_init_state *,float w
 gh_init_status gh_enemy_manager_count_dependency_002919c0(const gh_game_init_state *,uint32_t dep,uint32_t *count);
 /* Non-null manager required. Original 294998 invokes 2949C8 once when +53E
  * is nonzero, including high-bit byte values, then returns one. */
+/* Original292F50: manager548 * globalcanonicalrate, no state/RNG change. */
+gh_init_status gh_enemy_manager_speed_rate_00292f50(const gh_game_init_state *,const gh_boot_work *,float *);
 int gh_enemy_manager_consume_wait_00294998(gh_game_init_state *);
 #ifdef __cplusplus
 }
