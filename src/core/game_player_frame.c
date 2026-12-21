@@ -2962,16 +2962,41 @@ static gh_player_frame_status place_r103_boss_throw(gh_game_player_frame *s)
  return GH_PLAYER_FRAME_OK;
 }
 
-static gh_player_frame_status hurt_r103_boss_throw_0011d4b0(gh_game_player_frame *s)
+/* 120BC0 takes the PL00 view from 129718, then borrows row 22 via
+ * 23A300. Only the attacker owns the row. Verify the captured handle
+ * again on each sample, even when the attacker has changed action. */
+static int r203_grab_lender(const gh_player_frame_bindings*b)
+{
+ gh_enemy_ems_live live={0};
+ if(!b->enemies||!b->grab_attacker_handle||b->grab_attacker_retired||!b->grab_attacker||
+    gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&live)||!live.enemy202||
+    live.devil||live.enemy202->entry.b.init!=b->init||live.actor!=&live.enemy202->entry.object||
+    &live.actor->view!=b->grab_attacker||live.model!=&live.enemy202->entry.initialize.model.model||
+    live.enemy202->entry.b.work!=b->work||live.enemy202->entry.handle!=b->grab_attacker_handle||
+    !gh_actor_motion_r203_charge_owner(&live.enemy202->motion.motion.b))return 0;
+ const gh_object_view*r=&live.enemy202->entry.resource;
+ return r->bytes&&r->file_extent_known&&r->file_extent>=0x1e64&&r->file_extent<=r->size&&
+   r->bytes==b->grab_resource.bytes&&r->size==b->grab_resource.size&&
+   b->grab_resource.file_extent_known&&b->grab_resource.file_extent==r->file_extent&&
+   r->source.owner==b->grab_resource.source.owner&&r->source.generation==b->grab_resource.source.generation;
+}
+
+static gh_player_frame_status hurt_boss_throw(gh_game_player_frame *s)
 {
  enum { PREPARE=1, PLACE, BIND, SCORE, CAMERA, SAMPLE, EXIT_CAMERA, ROTATE,
-    TRANSLATE, IMPACT, DAMAGE, SOUND, DEATH, DEATH_SCORE, VIBRATE };
+    TRANSLATE, IMPACT, DAMAGE, SOUND, DEATH, DEATH_SCORE, VIBRATE,
+    CHARGE_DAMAGE, CHARGE_SCORE, CHARGE_PLACE, CHARGE_SOUND, CHARGE_VIBRATION };
+ const int charge=s->state_entry==0x120bc0;
  const gh_player_frame_bindings *b=&s->b;
  gh_title_player_view *actor=&b->player->view;
  const gh_title_player_view *attacker=b->grab_attacker;
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
- if(b->work->room!=0x103||!attacker||!attacker->bytes||attacker->size<0x16c8||
+ if(charge){
+  if(half(p+0x2f4)!=0x1b01||p[0x2f6]>1||p[0x2f7]||!r203_grab_lender(b)||
+     (!p[0x2f6]&&w(attacker->bytes+0x2f4)!=0x61b00u))
+   return fail(s,0x120bc0,GH_PLAYER_FRAME_UNSUPPORTED);
+ }else if(b->work->room!=0x103||!attacker||!attacker->bytes||attacker->size<0x16c8||
     attacker->original_vtable214!=0x4479c8||half(attacker->bytes+0x2fe)!=0x204||
     w(attacker->bytes+0x564)!=0x215||half(attacker->bytes+0x640)!=1||attacker->bytes[0x1650]!=15||
     p[0x2f6]>1||p[0x2f7]>1)
@@ -2980,7 +3005,7 @@ static gh_player_frame_status hurt_r103_boss_throw_0011d4b0(gh_game_player_frame
  if(s->hurt_phase==PREPARE){
   if(!b->solids||gh_collision_solid_set_enabled_001351d8(b->solids,actor,0,&pc))
    return fail(s,pc?pc:0x1351d8,GH_PLAYER_FRAME_UNSUPPORTED);
-  put(p+0x15f4,w(p+0x15f4)|0x2000u);
+  if(!charge)put(p+0x15f4,w(p+0x15f4)|0x2000u);
   put(p+0x250,w(p+0x250)|0x10000u);
   put(p+0x54c,0x40a00000u);
   b->init->enemies[0x53c]=2;
@@ -2993,23 +3018,58 @@ static gh_player_frame_status hurt_r103_boss_throw_0011d4b0(gh_game_player_frame
    const gh_player_frame_status drop=drop_carried_prop_0012b928(s);
    if(drop)return drop;
   }
-  const gh_player_frame_status status=place_r103_boss_throw(s);
+  if(charge)s->hurt_phase=CHARGE_DAMAGE;
+  else{
+   const gh_player_frame_status status=place_r103_boss_throw(s);
+   if(status)return status;
+   s->hurt_phase=BIND;
+  }
+ }
+ if(s->hurt_phase==CHARGE_DAMAGE){
+  volatile float power=number(w(attacker->bytes+0x76c))*30.0f;
+  if(!isfinite(power)||power<0||power>=2147483648.0f)
+   return fail(s,0x12c0f8,GH_PLAYER_FRAME_NUMERIC);
+  const gh_player_frame_status status=damage_hp_0012c0f8(s,(int32_t)power);
+  if(status)return status;
+  s->hurt_phase=CHARGE_SCORE;
+ }
+ if(s->hurt_phase==CHARGE_SCORE){
+  const gh_player_frame_status status=damage_score_001fa280(s,320);
+  if(status)return status;
+  s->hurt_phase=CHARGE_PLACE;
+ }
+ if(s->hurt_phase==CHARGE_PLACE){
+  const gh_player_frame_status status=place_grab_001299f0(s,attacker,0x3cdfa440,0x3faf3b64);
   if(status)return status;
   s->hurt_phase=BIND;
  }
  if(s->hurt_phase==BIND){
-  const size_t row=p[0x2f7]?0x1bb0:0x1bb8;
+  uint32_t target;
+  if(charge&&(!elf_word(b,0x43a528,&target)||target!=0x23a5a0))
+   return fail(s,0x23a300,GH_PLAYER_FRAME_UNSUPPORTED);
+  const size_t row=charge?0x1e5c:p[0x2f7]?0x1bb0:0x1bb8;
   const gh_object_view *resource=&b->grab_resource;
   if(!b->initialize_motion||!resource->bytes||!resource->file_extent_known||
      resource->file_extent<row+8||resource->file_extent>resource->size)
    return fail(s,0x23a300,GH_PLAYER_FRAME_UNSUPPORTED);
   const gh_player_motion_request request={.player=b->player,.work=b->work,.model=b->model,
    .resource=resource->bytes,.resource_bytes=resource->size,.rate=b->rate,
-   .motion_offset=w(resource->bytes+row),.sequence_candidate_offset=w(resource->bytes+row+4)};
+   .motion_offset=w(resource->bytes+row),.sequence_candidate_offset=w(resource->bytes+row+4),
+   .release_previous_sequence=charge};
   const gh_player_init_status status=b->initialize_motion(b->motion_context,&request,&pc);
   if(status)return fail(s,pc?pc:0x2a8578,status==GH_PLAYER_INIT_UNSUPPORTED?
     GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);
-  s->hurt_phase=SCORE;
+  s->hurt_phase=charge?CHARGE_SOUND:SCORE;
+ }
+ if(s->hurt_phase==CHARGE_SOUND){
+  const gh_player_frame_status status=hurt_sound(s,(int16_t)half(p+0x54a)<1?0xd6:0xd7);
+  if(status)return status;
+  s->hurt_phase=CHARGE_VIBRATION;
+ }
+ if(s->hurt_phase==CHARGE_VIBRATION){
+  const gh_player_frame_status status=hurt_vibration_0012c348(s,2);
+  if(status)return status;
+  put(p+0x15b0,1);sh(p+0x56e,15);p[0x2f6]=1;s->hurt_phase=CAMERA;
  }
  if(s->hurt_phase==SCORE){
   const gh_player_frame_status status=damage_score_001fa280(s,320);
@@ -3050,7 +3110,7 @@ static gh_player_frame_status hurt_r103_boss_throw_0011d4b0(gh_game_player_frame
  if(s->hurt_phase==TRANSLATE){
   if(gh_player_root_translation_0014f928(actor,b->work,GH_STATIC_BINARY32_REFERENCE,&pc))
    return fail(s,pc?pc:0x14f928,GH_PLAYER_FRAME_UNSUPPORTED);
-  if(!(half(p+0x3ac)&1u)||!w(p+0x15b0))return GH_PLAYER_FRAME_OK;
+  if(charge||!(half(p+0x3ac)&1u)||!w(p+0x15b0))return GH_PLAYER_FRAME_OK;
   put(p+0x15b0,0);
   s->hurt_phase=DAMAGE;
  }
@@ -5141,12 +5201,13 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==14&&s->state_entry==0x11a820){
   uint32_t method,descriptor;
   const unsigned selector=p[0x2f5];
+  const int charge=selector==0x1b&&r203_grab_lender(b);
   const int r104_grab=selector==9&&b->work->room==0x104;
   const int devil_grab=selector==0xd&&(b->work->room==0x100||
    (b->grab_attacker&&b->enemies&&w(p+0x694)&&
     gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
   if(selector!=0&&selector!=1&&selector!=2&&selector!=3&&selector!=4&&
-     selector!=5&&selector!=6&&selector!=8&&!r104_grab&&selector!=0xa&&selector!=0xb&&!devil_grab&&selector!=0xf)
+     selector!=5&&selector!=6&&selector!=8&&!r104_grab&&selector!=0xa&&selector!=0xb&&!devil_grab&&!charge&&selector!=0xf)
    return fail(s,0x11a820,GH_PLAYER_FRAME_UNSUPPORTED);
   p[0x648]=0;put(p+0x640,0);
   sh(p+0x5e0,0);sh(p+0x5e2,0);p[0x1603]=0;sh(p+0x1618,0);
@@ -5155,7 +5216,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const uint32_t slot=0x3bd328+8*selector;
   const uint32_t expected=selector==0?0x11a8f8:selector==1?0x11aaa0:selector==2?0x11ac80:selector==3?0x11add8:selector==4?0x11b280:
      selector==5?0x11b3e8:selector==6?0x11b5f8:selector==8?0x11baf8:r104_grab?0x11bf20:
-     selector==0xa?0x11c348:selector==0xb?0x11c608:devil_grab?0x11cee8:0x11d4b0;
+     selector==0xa?0x11c348:selector==0xb?0x11c608:devil_grab?0x11cee8:charge?0x120bc0:0x11d4b0;
   if(!elf_word(b,slot,&descriptor)||!elf_word(b,slot+4,&method)||
      descriptor!=0xffff0000u||method!=expected)
    return fail(s,0x11a820,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -5171,8 +5232,8 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   if(status)return status;
   s->stage=16;
  }
- if(s->stage==15&&s->state_entry==0x11d4b0){
-  const gh_player_frame_status status=hurt_r103_boss_throw_0011d4b0(s);
+ if(s->stage==15&&(s->state_entry==0x11d4b0||s->state_entry==0x120bc0)){
+  const gh_player_frame_status status=hurt_boss_throw(s);
   if(status)return status;
   s->stage=16;
  }

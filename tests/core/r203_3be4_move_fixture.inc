@@ -1,12 +1,18 @@
+#include "r203_core36_fixture.inc"
 /* Actual26BEF0/1BB7C8 issued objects, kept independent of the shooter's
  * later C1. No empty effect succeeds: the third tick reaches real CORE36. */
 static void verify_r203_3be4_move(gh_om_factory*factory,gh_om_object*o,const gh_enemy_actor_bindings*b,
- const gh_object_opacity_environment*opacity)
+ const gh_object_opacity_environment*opacity,const void*elf,size_t elf_size,gh_disc*disc,const gh_bundle*room)
 {
  gh_om3be_state*s=(gh_om3be_state*)o->initialization;uint8_t*p=o->view.bytes;uint32_t pc=0;
  const gh_game_mt mt=b->entry.init->random;gh_om_frame_state frame={0};
+ /* Independent real FX owner keeps the other component's canonical globals
+  * binding untouched. Resources come from the same userISO and real room. */
+ size_t core_bytes=0;uint8_t*core=load(disc,"etc/core.dat",&core_bytes);gh_game_effects*effects=calloc(1,sizeof(*effects));uint8_t*esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);
+ C(effects&&esp&&emitters&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,core,core_bytes,room));
+ r203_core36_probe probe={.bindings={.storage={effects,esp,emitters,0x100180,0x26060,gh_effect_create_actor_match,effects},.work=b->entry.work,.random=&b->entry.init->random,.model=&s->common.model,.atan_coeff=b->atan_coeff}};
  gh_om_frame_runtime runtime={.init=b->entry.init,.canonical_rate=b->canonical_rate,.solids=b->solids,
-   .scene_tables=b->actors};
+   .scene_tables=b->actors,.create_effect=r203_core36_create,.context=&probe};
  const gh_object_move_request request={.handle=o->handle,.original_entry=0x1b92f0,.actor=o->view};
  C(gh_om3be_em0b_registered_owner(&s->common.model,NULL)==o&&s->stage==9);
  C(!gh_om_frame_bind_environment(&frame,opacity)&&!gh_om_frame_bind_runtime(&frame,&runtime));
@@ -35,5 +41,7 @@ static void verify_r203_3be4_move(gh_om_factory*factory,gh_om_object*o,const gh_
      pc==0x306838&&!memcmp(saved,p,sizeof(saved))&&!memcmp(&mt,&b->entry.init->random,sizeof(mt)));
   }
  }
+ verify_r203_core36_continue(&frame,factory,&request,b,opacity,&probe,elf,elf_size);
+ C(!gh_effect_create_begin_native_shutdown(effects));free(effects);free(esp);free(emitters);free(core);
  puts("PASS actualEM0B OM3BE4: registered resource mutation denied, 2 full scaled flight/40 Give41 frames, authentic third-frame floor/CORE36 dependency pause without repeated movement/count/MT");
 }

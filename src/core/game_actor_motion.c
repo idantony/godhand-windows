@@ -48,8 +48,9 @@ int gh_actor_motion_capture_borrowed_resource(gh_actor_motion_bindings *b,const 
 }
 /* 11CEE8 phase1 reads694/550/76C, never the lender's AI state. A completed
  * native C1 is the continuation authority after2705D8 returns the lender. */
-int gh_actor_motion_bound_devil_hold(const gh_actor_motion *s)
+static int bound_player_hold(const gh_actor_motion *s,int charge)
 {
+ const size_t row=charge?0x1e5c:0x1da0;
  if(!s||!s->bound||!s->complete||!s->sequence_valid||!s->b.model||!s->b.work||
     !s->b.borrowed_resource_owner||!s->b.borrowed_resource_entry||!s->b.borrowed_resource_pools||
     !s->b.borrowed_resource_handle||s->b.borrowed_resource_snapshot_known||s->b.borrowed_sequence_resource)return 0;
@@ -59,15 +60,18 @@ int gh_actor_motion_bound_devil_hold(const gh_actor_motion *s)
  const gh_actor_model *m=s->b.model,*owner=s->b.borrowed_resource_owner;
  const uint8_t *p=m->root.bytes;const gh_object_view *r=&e->resource;
  if(owner!=&e->initialize.model.model||owner->work!=s->b.work||owner->pools!=s->b.borrowed_resource_pools||
-    e->handle!=s->b.borrowed_resource_handle||!gh_enemy_entry_devil_hold_source(e)||
+    e->handle!=s->b.borrowed_resource_handle||
+    (charge?(!owner->motion_owner||!gh_actor_motion_r203_charge_owner(&owner->motion_owner->b)):
+            !gh_enemy_entry_devil_hold_source(e))||
     !gh_enemy_entry_model_has_registered_resource(owner)||
     !p||m->native_identity!=m||!m->bound||!m->parts_ready||m->enemy_entry||m->motion_owner!=s||
     m->work!=s->b.work||m->root.size<GH_TITLE_PLAYER_BYTES||m->root.original_vtable214!=0x41d220||
-    rd(p+0x214)!=0x41d220||half(p+0x2fe)!=0x100||rd(p+0x2f4)!=0x00010d01u||
-    rd(p+0x694)!=e->handle||s->flags||s->start_frame_bits||s->blend_frames||
-    !r->file_extent_known||r->file_extent<0x1da8||r->file_extent>r->size||
+    rd(p+0x214)!=0x41d220||half(p+0x2fe)!=0x100||(charge?(rd(p+0x2f4)!=0x1b01&&rd(p+0x2f4)!=0x11b01):
+     (rd(p+0x2f4)!=0x00010d01u||rd(p+0x694)!=e->handle))||
+    s->flags||s->start_frame_bits||s->blend_frames||
+    !r->file_extent_known||r->file_extent<row+8||r->file_extent>r->size||
     s->b.resource!=r->bytes||s->b.resource_bytes!=r->size||s->motion.bytes!=r->bytes||s->motion.size!=r->size||
-    s->motion.offset!=rd(r->bytes+0x1da0)||s->sequence_offset!=rd(r->bytes+0x1da4))return 0;
+    s->motion.offset!=rd(r->bytes+row)||s->sequence_offset!=rd(r->bytes+row+4))return 0;
  const gh_actor_motion_invocation *c=&s->original_call;gh_motion_view clip;
  return c->complete&&c->release_previous&&c->model==m&&c->work==s->b.work&&
     c->resource==r->bytes&&c->resource_bytes==r->size&&c->motion_offset==s->motion.offset&&
@@ -75,6 +79,9 @@ int gh_actor_motion_bound_devil_hold(const gh_actor_motion *s)
     !gh_motion_open_mtb3(r->bytes,r->file_extent,s->motion.offset,&clip)&&
     clip.frames==s->motion.frames&&clip.count==s->motion.count&&clip.flags==s->motion.flags;
 }
+
+int gh_actor_motion_bound_devil_hold(const gh_actor_motion *s){return bound_player_hold(s,0);}
+int gh_actor_motion_bound_r203_hold(const gh_actor_motion *s){return bound_player_hold(s,1);}
 
 static void wr(uint8_t*p,uint32_t n){memcpy(p,&n,4);}
 static float scalar(const uint8_t*p){float x;memcpy(&x,p,4);return x;}
@@ -1983,6 +1990,47 @@ int gh_actor_motion_r203_em0b_binding(const gh_actor_motion_bindings *b)
     b->borrowed_resource_pools||b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
  return 1;
 }
+/* Original R203 app12 entrants keep their own MD occurrence after
+ * landing. EM08 uses224A28's two unarmed wind-up/chase rows. */
+int gh_actor_motion_r203_em08_owner(const gh_actor_motion_bindings*b)
+{
+ if(!b||!b->model||!b->work||b->work->room!=0x203||!b->resource||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_actor_model*m=b->model;const gh_enemy_entry*e=m->enemy_entry;const uint8_t*p=m->root.bytes;
+ if(!e||!p||m!=&e->initialize.model.model||m->native_identity!=m||m->root.size<0x1978||
+    m->work!=b->work||e->b.work!=b->work||e->object.view.bytes!=p||
+    !gh_enemy_stage2_is_cem00_entry(&e->request,0x203)||e->request.object_kind!=0x206||
+    e->request.appearance!=12||e->request.dependency_flags||
+    e->request.dependency_kind!=0x208||e->request.entry_number!=1||e->initialize.model.occurrence!=1||
+    half(p+0x2fe)!=0x206||rd(p+0x564)!=e->request.dependency_kind||
+    rd(p+0x1644)!=e->request.flags||half(p+0x1648)!=e->request.dependency_kind||rd(p+0x164c)||
+    half(p+0x640)!=e->request.entry_number||p[0x1650]!=12||p[0x1651]!=e->request.entry_number||
+    rd(p+0x6ec)||(int16_t)half(p+0x54a)<=0||
+    b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||b->resource_bytes<0x1e2c||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ return 1;
+}
+int gh_actor_motion_r203_charge_owner(const gh_actor_motion_bindings*b)
+{
+ return gh_actor_motion_r203_em0b_owner(b)||gh_actor_motion_r203_em08_owner(b);
+}
+
+static int r203_partner_windup_parameters(const gh_actor_motion_bindings*b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!gh_actor_motion_r203_em08_owner(b))return 0;
+ const uint8_t*p=b->model->root.bytes;
+ if(start||blend!=3||half(p+0x2f4)!=0x1b00||p[0x2f7]||flags!=(p[0x17c3]?2u:0u))return 0;
+ if(p[0x2f6]==4||p[0x2f6]==6){
+  const size_t finish=p[0x2f6]==4?0x96c:0x1e2c;
+  return finish+8<=b->resource_bytes&&motion==rd(b->resource+finish)&&candidate==rd(b->resource+finish+4);
+ }
+ if(p[0x2f6]!=0&&p[0x2f6]!=2)return 0;
+ const size_t row=p[0x2f6]?0x1e20:0x1e14;
+ return motion==rd(b->resource+row)&&(candidate==rd(b->resource+row+4)||candidate==rd(b->resource+row+8));
+}
+
 static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -1991,6 +2039,10 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
  if(start||p[0x2f7]||flags!=(p[0x17c3]?2u:0u))return 0;
  const uint16_t state=half(p+0x2f4);
  size_t rows[3],count;
+ if(state==0x1b00&&blend==3&&(p[0x2f6]==4||p[0x2f6]==6)){
+  const size_t row=p[0x2f6]==4?0x96c:0x1e2c;
+  return row+8<=b->resource_bytes&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
  if(state==0x1b00&&blend==3&&(p[0x2f6]==0||p[0x2f6]==2)){
   rows[0]=p[0x2f6]?0x1e20:0x1e14;
   count=1;
@@ -2016,6 +2068,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(b->work&&b->work->room==0x203&&b->model->root.bytes&&b->model->root.size>0x17c3&&
+    half(b->model->root.bytes+0x2fe)==0x206&&half(b->model->root.bytes+0x2f4)==0x1b00&&
+    rd(b->model->root.bytes+0x564)==0x208)
+  return r203_partner_windup_parameters(b,motion,candidate,start,blend,flags);
  if(r608_event_motion(b,motion,candidate,start,blend,flags))return 1;
  if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;
  if(b->model->root.original_vtable214==0x4272f8)return gh_om350_motion_parameters(b,motion,candidate,start,blend,flags);

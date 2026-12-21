@@ -131,7 +131,7 @@ static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
     C(s->stage==9&&s->em0b_issued&&s->shooter==&e->entry.object.view&&word(q+0x610)==4&&word(q+0x618)==0x40400000&&word(q+0x61c)==10&&s->attack_created&&s->contact_created&&!s->launch_effect.active);
    }
   }
-  if(test==2)verify_r203_3be4_move(&factory,factory.objects,b,&opacity);
+  if(test==2)verify_r203_3be4_move(&factory,factory.objects,b,&opacity,elf,elf_bytes,disc,room);
   for(size_t i=0;i<factory.count;i++)if(factory.objects[i].stage){
    gh_om_object*o=factory.objects+i;const gh_om300_retire_bindings retire={.factory=&factory,.tables=b->actors,.scroll=b->weapon_scroll,.solids=b->solids,.effects=release};gh_om300_full_retirement full={0};
    C(!gh_om_retire_mark_00312708(&factory,o->handle,voices,&pc));put(o->view.bytes+0x250,word(o->view.bytes+0x250)|0x20000000u);

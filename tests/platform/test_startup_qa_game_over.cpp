@@ -6,7 +6,7 @@
 int main()
 {
     using Capture=QAGameOverRetryProbe::Capture;
-    const unsigned rooms[]={0x100,0x101,0x105};
+    const unsigned rooms[]={0x100,0x101,0x105,0x203};
     for(unsigned room : rooms){
         QAGameOverRetryProbe retry;
         retry.enabled=true;
@@ -22,6 +22,18 @@ int main()
         s.player_pose_ready=1;
         s.player_state[0]=2;
         const gh_qa_game_over_state ready={0,1}, idle={0,0}, accepted={1,0};
+        if(room==0x203){
+            s.player_state[0]=1;
+            s.player_state[1]=0x1b;
+            CHECK(retry.presented(s,ready,false)==Capture::none);
+            s.player_state[2]=1;
+            s.player_state[3]=1;
+            CHECK(retry.presented(s,ready,false)==Capture::none);
+            s.player_state[3]=0;
+            s.player_hp=1;
+            CHECK(retry.presented(s,ready,false)==Capture::none);
+            s.player_hp=0;
+        }
         CHECK(!retry.wants_confirm(s,ready)&&retry.presented(s,idle,true)==Capture::none);
         CHECK(retry.presented(s,ready,true)==Capture::menu&&retry.wants_confirm(s,ready));
         CHECK(retry.room==room&&retry.menu_scene==80&&retry.menu_epoch==2);
@@ -31,9 +43,10 @@ int main()
         s.player_pose_ready=0;
         CHECK(!retry.wants_confirm(s,ready));
         s.player_pose_ready=1;
-        s.player_state[0]=1;
+        const auto mode=s.player_state[0];
+        s.player_state[0]=room==0x203?0:1;
         CHECK(!retry.wants_confirm(s,ready));
-        s.player_state[0]=2;
+        s.player_state[0]=mode;
         s.scene_frame_ready=0;
         CHECK(!retry.wants_confirm(s,ready));
         s.scene_frame_ready=1;
@@ -72,6 +85,6 @@ int main()
         CHECK(retry.presented(s,idle,true)==Capture::reloaded&&retry.reloaded_scene==83);
         CHECK(retry.reloaded_epoch==3&&retry.player_hp==100);
     }
-    std::puts("PASS R100/R101/R105 presented Game Over, single mapped Cross, exact continue and visible retry ordering");
+    std::puts("PASS R100/R101/R105/R203 presented Game Over, single mapped Cross, exact continue and visible retry ordering");
     return 0;
 }

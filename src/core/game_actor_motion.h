@@ -37,6 +37,8 @@ int gh_actor_motion_capture_borrowed_resource(gh_actor_motion_bindings *,const g
 /* Issued11CEE8 row1DA0 remains lent until PL00 finishes, independent of
  * the same live lender's later AI selector. Registry/resource/C1 proof only. */
 int gh_actor_motion_bound_devil_hold(const struct gh_actor_motion *);
+int gh_actor_motion_bound_r203_hold(const struct gh_actor_motion *);
+int gh_actor_motion_r203_charge_owner(const gh_actor_motion_bindings *);
 /* Host-only evidence of a completed explicit original2A8578 invocation.
  * No guest fields, control decisions or random draws are represented here. */
 typedef struct {const gh_actor_model *model;const gh_boot_work *work;const uint8_t *resource;
@@ -62,6 +64,7 @@ typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion
  * with blend3/zero respectively. Flags and blend remain separate arguments. */
 /* Registered EM06/R203 leader identity for shared224A28/225E30 C1 calls. */
 int gh_actor_motion_r203_em0b_owner(const gh_actor_motion_bindings *);
+int gh_actor_motion_r203_em08_owner(const gh_actor_motion_bindings *);
 int gh_actor_motion_r203_em0b_binding(const gh_actor_motion_bindings *);
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t motion,
  size_t raw_a2_candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags);

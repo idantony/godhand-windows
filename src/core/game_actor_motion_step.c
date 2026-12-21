@@ -406,8 +406,24 @@ gh_actor_motion_status GH_QA_TIMED_FUNCTION(gh_actor_motion*s,gh_static_transfor
  const unsigned root=m->part_count;
  uint8_t indices[256][9];
  memset(indices,UINT8_MAX,(root+1)*sizeof(indices[0]));
+ unsigned previous_key=0;int have_key=0,ordered=1,unbound=0;
  for(unsigned k=0;k<s->motion.count;k++){gh_motion_track t;if(gh_motion_track_at(&s->motion,k,&t))return GH_ACTOR_MOTION_BOUNDS;
-  if(t.part==0x7f)break;if(t.channel>8||(t.part!=0xff&&t.part>=root))return fail(f,0x158328);
+  if(t.part==0x7f)break;
+  if(t.channel>8)return fail(f,0x158328);
+  const unsigned key=((t.part==0xff?0u:(unsigned)t.part+1u)<<4)|t.channel;
+  if(have_key&&key<=previous_key)ordered=0;
+  previous_key=key;have_key=1;
+  /* Original158644..158C88 stops its actual-part loop before consuming
+   * a shared clip's unbound scale suffix. Keep the native subset strict:
+   * validate suffix channels and data using a throwaway cache, never write
+   * a nonexistent part or renew one of the live model's caches. */
+  if(unbound&&(t.part==0xff||t.part<root))return fail(f,0x158328);
+  if(t.part!=0xff&&t.part>=root){
+   if(!ordered||t.part>=0x7f||t.channel<6)return fail(f,0x158328);
+   unbound=1;float unused;gh_motion_cache cache={0};uint32_t pc=0;
+   if(gh_motion_sample_reference(&s->motion,k,time,&unused,&cache,&pc))return fail(f,pc?pc:0x158328);
+   continue;
+  }
   const unsigned owner=t.part==0xff?root:t.part;
   if(indices[owner][t.channel]!=UINT8_MAX)return fail(f,0x158328);
   indices[owner][t.channel]=(uint8_t)k;

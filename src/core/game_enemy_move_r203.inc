@@ -121,21 +121,34 @@ static gh_actor_motion_status advance_r203_arrival_wait_00241500(gh_enemy202_mov
  * tracking interval, independently of the animation's end sample. */
 static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { OPEN=72, TRACK, TURN, SAMPLE, ROTATE, TRANSLATE, CONTACT, CHASE, BODY, GRAB, WALL, CAPTURE };
+    enum { OPEN=72, TRACK, TURN, SAMPLE, ROTATE, TRANSLATE, CONTACT, CHASE, BODY, GRAB, WALL, CAPTURE,
+        FINISH_OPEN, FINISH_EFFECT, DISABLE_SOLID, FINISH_CHOOSE };
     gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_boot_work *work=entry->b.work;
     gh_actor_motion *motion=s->runtime.motion;
     if(!enemy||entry!=&enemy->entry||work->room!=0x203||!enemy->b.canonical_rate||
-       word(p+0x564)!=0x20b||entry->request.dependency_kind!=0x20b||
+       !gh_actor_motion_r203_charge_owner(&motion->b)||
        !gh_enemy_stage2_is_cem00_entry(&entry->request,work->room)||
        !registered_motion(&s->runtime)||!registered_own_motion_resource(s)||
-       half(p+0x640)||p[0x1650]||word(p+0x6ec)||enemy->timers.held||
+       word(p+0x6ec)||enemy->timers.held||
        enemy->timers.room_weapon_handle||half(p+0x2f4)!=0x1b00||p[0x2f7])
         return stop(s,0x224a28,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
+    if(!s->substate67_stage&&p[0x2f6]>=4){
+        if(p[0x2f6]>7)return stop(s,0x224a28,GH_ACTOR_MOTION_UNSUPPORTED);
+        const unsigned row=p[0x2f6]<6?0x96c:0x1e2c;
+        if(row+8>motion->b.resource_bytes)return stop(s,0x224f38,GH_ACTOR_MOTION_BOUNDS);
+        if((p[0x2f6]&1)&&(!completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)||
+           motion->motion.offset!=word(motion->b.resource+row)||
+           motion->sequence_offset!=word(motion->b.resource+row+4)))
+            return stop(s,0x224a28,GH_ACTOR_MOTION_UNSUPPORTED);
+        p[0x186a]=2;
+        put(p+0x16d4,word(p+0x16d4)|0x400u);
+        s->substate67_phase=p[0x2f6]>>1;
+        s->substate67_stage=(p[0x2f6]&1)?(p[0x2f6]==7?DISABLE_SOLID:SAMPLE):FINISH_OPEN;
+    }
     if(!s->substate67_stage){
-        if(p[0x2f6]>=4)return stop(s,p[0x2f6]==4?0x224f38:0x224fd8,GH_ACTOR_MOTION_UNSUPPORTED);
         const uint16_t prior=p[0x2f6]==3?0x1e20:0x1e14;
         if(p[0x2f6]&&(!completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)||
                       !bound_attack_pair(s,&prior,1)))
@@ -173,6 +186,44 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
             s->substate67_stage=TRACK;
         }
         ++p[0x2f6];
+    }
+    /* 224F38 and 224FD8 share the landing burst. Only a successful
+     * capture disables the solid and goes directly to the 6C recovery. */
+    if(s->substate67_stage==FINISH_OPEN){
+        const unsigned row=s->substate67_phase==3?0x1e2c:0x96c;
+        gh_actor_motion_call *call=&s->substate67_motion;
+        if(!call->active){
+            const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
+                motion,&motion->b,word(motion->b.resource+row),word(motion->b.resource+row+4),
+                0,3,p[0x17c3]?2:0,1);
+            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        }
+        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        s->substate67_stage=FINISH_EFFECT;
+    }
+    if(s->substate67_stage==FINISH_EFFECT){
+        gh_effect_create_call *call=&s->death_effect_create;
+        gh_effect_create_bindings bindings=s->impact_bindings;
+        bindings.model=motion->b.model;
+        if(!call->active){
+            const gh_effect_create_request request={.bank=0x58,.index=0x1c,
+                .actor=&entry->object.view,.mode=-1,.selector=-1};
+            if(gh_effect_create_actor_sequence_model_0014fb48(call,&request,word(p+0x114),bindings.model))
+                return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
+        if(gh_game_effect_create_00306528(call,&bindings)||!call->complete)
+            return stop(s,call->frontier?call->frontier:0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
+        ++p[0x2f6];
+        s->substate67_stage=s->substate67_phase==3?DISABLE_SOLID:SAMPLE;
+    }
+    if(s->substate67_stage==DISABLE_SOLID){
+        put(p+0x16e8,0);
+        put(p+0x16ec,2);
+        put(p+0x54c,0x40000000u);
+        if(!enemy->b.solids||gh_collision_solid_set_enabled_001351d8(enemy->b.solids,&enemy->entry.object.view,0,&pc))
+            return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->substate67_stage=SAMPLE;
     }
     if(s->substate67_stage==CHASE){
         float origin[3],target[3],angle;
@@ -222,11 +273,19 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
         gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,*enemy->b.canonical_rate,
             GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         if(status)return stop(s,pc?pc:0x157c18,status);
-        if(ended&&s->substate67_phase){
+        if(s->substate67_phase>=2){
+            if(ended&&s->substate67_phase==3)put(p+0x2f4,0x6c00);
+            s->substate67_stage=ended&&s->substate67_phase==2?FINISH_CHOOSE:ROTATE;
+        }else if(ended&&s->substate67_phase){
             uint32_t remaining=word(p+0x5f0)-1;
             put(p+0x5f0,remaining);
             if((int32_t)remaining<=0)p[0x2f6]=4;
         }else if(ended)++p[0x2f6];
+        if(s->substate67_phase<2)s->substate67_stage=ROTATE;
+    }
+    if(s->substate67_stage==FINISH_CHOOSE){
+        gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
+        if(status)return status;
         s->substate67_stage=ROTATE;
     }
     if(s->substate67_stage==ROTATE){
@@ -237,7 +296,7 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
     if(s->substate67_stage==TRANSLATE){
         if(gh_player_root_translation_0014f928(&entry->object.view,work,GH_STATIC_BINARY32_REFERENCE,&pc))
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=s->substate67_phase?BODY:CONTACT;
+        s->substate67_stage=s->substate67_phase==1?BODY:CONTACT;
     }
     if(s->substate67_stage==BODY){
         gh_actor_motion_status status=body_give_00262750(s,p,1);

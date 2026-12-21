@@ -1,4 +1,4 @@
-"""Keep the R100/R101/R105 retry contract in normal Python discovery."""
+"""Keep the R100/R101/R105/R203 retry contract in normal Python discovery."""
 import os
 from pathlib import Path
 import subprocess
@@ -31,7 +31,7 @@ class CPUGameOverRetryTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn('PASS R100/R101/R105', result.stdout)
+            self.assertIn('PASS R100/R101/R105/R203', result.stdout)
 
 if __name__ == '__main__':
     unittest.main()

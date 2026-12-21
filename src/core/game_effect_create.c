@@ -2013,6 +2013,13 @@ static int r203_evade_owner(const gh_actor_model*m,const gh_title_player_view*a)
   e->request.object_kind==0x206&&e->request.dependency_kind==0x20b&&!e->request.entry_number&&!e->request.appearance&&
   a->size>0x1869&&w(a->bytes+0x564)==0x20b&&(w(a->bytes+0x2fc)>>16)==0x206&&m->parts_ready&&m->part_count>0;
 }
+/* 224F84 and 225024 create the same CORE 1C as the EM0A recovery.
+ * Later emitter updates outlive that motion. Retain the registered owner. */
+static int shared_charge_owner(const gh_actor_model*m,const gh_title_player_view*a,unsigned member)
+{
+ return gh_effect_registered_em0a_charge_owner(m,a)||(member==0x1c&&m&&m->motion_owner&&
+   gh_actor_motion_r203_charge_owner(&m->motion_owner->b)&&m->enemy_entry&&a==&m->enemy_entry->object.view);
+}
 /* Shared original EM06 6B/1F/1B producer. The selected C1 survives Heat
  * changes; every field comes from that complete invocation, never a selector
  * alone. 1B's two frame-one records must both match before either is emitted. */
@@ -2439,8 +2446,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(c->request.bank==0x58&&(c->request.index==0x1a||c->request.index==0x1b||
     c->request.index==0x1c||c->request.index==0x23)&&
     (r102_charge_actor(c->request.actor)||
-     gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor))){
-  const int registered=gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor);
+     shared_charge_owner(c->configuration_model,c->request.actor,c->request.index))){
+  const int registered=shared_charge_owner(c->configuration_model,c->request.actor,c->request.index);
   if((!registered&&b->work->room!=0x102)||!b->model||b->model->work!=b->work||
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
      !c->configuration_nested_scale||c->request.selector!=-1||c->count!=1||
@@ -2464,7 +2471,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }else if(c->configuration_model&&!gh_om359_init_effect_request(b->model,c)&&!c->configuration_part4_stun&&
     !(c->request.bank==0x58&&em0a_timed_index(c->request.index))&&
     !registered_short_counter_effect(c->configuration_model,c->request.actor,c->request.index)){
-  const int charge=gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor)&&
+  const int charge=shared_charge_owner(c->configuration_model,c->request.actor,c->request.index)&&
       (c->request.index==0x1a||c->request.index==0x1b||c->request.index==0x1c||c->request.index==0x23);
   const int slide=r100_slide_owner(c->configuration_model,c->request.actor,c->request.index);
   const int melee=gh_effect_registered_em0a_melee_owner(c->configuration_model,c->request.actor,c->request.index);
@@ -2933,6 +2940,19 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   }
  }
+ /* Original1B9CA8's floor trail is a detached two-sprite CORE36. The
+  * caller certificate owns the pending floor result; these rows then keep
+  * no reference to the projectile or shooter, exactly like original306838. */
+ if(!c->request.bank&&c->request.index==0x36){
+  if(!gh_om3be_em0b_trail_request(b->model,c)||b->model->work!=b->work||c->count!=2||entry.size!=16+2*0x2f0)
+   return fail(c,0x306838,GH_EFFECT_UNSUPPORTED);
+  static const uint64_t authored[2]={UINT64_C(0x5F3002FDFD4C7126),UINT64_C(0xCE9F51BC99FE7217)};
+  for(unsigned row=0;row<2;row++){
+   const uint8_t*record=entry.bytes+16+row*0x2f0;uint64_t hash=UINT64_C(14695981039346656037);
+   for(unsigned byte=0;byte<0x2f0;byte++){hash^=record[byte];hash*=UINT64_C(1099511628211);}
+   if(hash!=authored[row])return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  }
+ }
  if(c->configuration_positioned&&c->request.bank==0&&c->request.index==7){
   static const uint8_t textures[]={0,0,2,5};
   if(c->count!=sizeof(textures))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -3206,7 +3226,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  if(curved)ww(p+0xf0,0x44fc98); /* 304DB0's only override. */
  c->slot=slot;c->serial=++e->native->serial;
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
- e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_melee_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_charge_owner(c->configuration_model,actor))?c->configuration_model:NULL};
+ e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_melee_owner(c->configuration_model,actor,c->request.index)||shared_charge_owner(c->configuration_model,actor,c->request.index))?c->configuration_model:NULL};
  (void)r500_drinking_effect_capture(c,b,r,&e->native->slots[slot].drinking);
  if(r203_evade_request(c,b)){
   emitter_metadata*m=e->native->slots+slot;const gh_enemy_entry*entry=b->model->enemy_entry;
@@ -3452,6 +3472,9 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
     (b->storage.effects&&b->storage.effects->native_shutdown))
   return fail(c,0x306528,GH_EFFECT_ARGUMENT);
  c->frontier=0;if(c->complete)return GH_EFFECT_OK;
+ if(!c->request.bank&&c->request.index==0x36&&
+    (!b->model||b->model->work!=b->work||!gh_om3be_em0b_trail_request(b->model,c)))
+  return fail(c,0x306838,GH_EFFECT_UNSUPPORTED);
  if(c->configuration_part4_stun&&(c->configuration_model||r103_pincer_boss(c->request.actor)||
     registered_card_stun_actor(b->model,c->request.actor)||registered_transform_stun_actor(b->model,c->request.actor))&&
     (!c->configuration_model||b->model!=c->configuration_model||b->work!=c->configuration_model->work||
@@ -4133,8 +4156,20 @@ int gh_effect_registered_em0a_charge_owner(const gh_actor_model *model,const gh_
 
 static int registered_em0a_charge_request(const gh_actor_model *model,const gh_effect_create_request *r)
 {
- if(!r||r->bank!=0x58||r->selector!=-1||
-    !gh_effect_registered_em0a_charge_owner(model,r->actor))return 0;
+ if(!r||r->bank!=0x58||r->selector!=-1)return 0;
+ if(r->index==0x1c&&r->mode==-1&&model&&model->motion_owner&&
+    gh_actor_motion_r203_charge_owner(&model->motion_owner->b)&&model->enemy_entry&&r->actor==&model->enemy_entry->object.view){
+  const gh_actor_motion*t=model->motion_owner;
+  const uint8_t*a=r->actor->bytes;
+  const size_t row=a[0x2f6]==4?0x96c:0x1e2c;
+  return (w(a+0x2f4)==0x41b00||w(a+0x2f4)==0x61b00)&&
+    t&&t->b.model==model&&gh_actor_motion_r203_charge_owner(&t->b)&&
+    gh_actor_motion_matches_enemy_call(model->enemy_entry,t,2,1,0)&&
+    t->blend_frames==3&&!t->start_frame_bits&&t->flags==(a[0x17c3]?2:0)&&
+    row+8<=t->b.resource_bytes&&t->motion.offset==w(t->b.resource+row)&&
+    t->sequence_offset==w(t->b.resource+row+4);
+ }
+ if(!gh_effect_registered_em0a_charge_owner(model,r->actor))return 0;
  const uint8_t *p=r->actor->bytes;
  if((w(p+0x2f4)&0xffffu)!=0x1a00||p[0x2f7]||p[0x17c3]||w(p+0x6ec))return 0;
  return (r->index==0x1a&&((r->mode==-1&&!p[0x2f6])||(!r->mode&&p[0x2f6]<=1)))||
@@ -6248,7 +6283,7 @@ int gh_effect_em03_emitter_is_bound(const gh_game_effects *owner,const gh_effect
   return v->model&&v->model->work&&v->model->work->room==0x102&&
     v->model->root.bytes==v->actor->bytes&&v->model->part_count&&v->part==v->model->parts;
  if((tag&0xffffu)==0x58&&v->actor==v->selector&&
-    gh_effect_registered_em0a_charge_owner(v->model,v->actor)&&
+    shared_charge_owner(v->model,v->actor,tag>>16)&&
     registered_em0a_charge_row(owner,v->record,tag>>16)&&
     ((tag==0x001a0058u&&(mode==UINT32_MAX||!mode))||
      ((tag==0x001b0058u||tag==0x00230058u)&&!mode)||
@@ -6289,7 +6324,7 @@ static int registered_em0a_charge_esp_bound(const gh_game_effects *owner,const g
     m->actor==v->actor&&m->selector==v->selector&&m->record.bytes==v->record.bytes&&
     m->type==v->type&&v->type==v->record.bytes[0x133]&&
     (w(owner->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31)))&&
-    (tag&0xffffu)==0x58&&gh_effect_registered_em0a_charge_owner(m->heat_model,v->actor)&&
+    (tag&0xffffu)==0x58&&shared_charge_owner(m->heat_model,v->actor,tag>>16)&&
     registered_em0a_charge_row(owner,v->record,tag>>16);
 }
 

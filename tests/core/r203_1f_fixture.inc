@@ -142,6 +142,17 @@ static void verify_r203_far_attack(gh_enemy_ems*owner,const gh_enemy_actor_bindi
   put(p+0x2f4,0x1f00);p[0x17c3]=mirror_values[mirror];
   put(p+0x16d0,word(p+0x16d0)&~0x20000000u);put(p+0x5f0,0x12345678);put(p+0x5fc,1);put(p+0x5f8,99);
   const size_t row=odd?0x1df0:0x1de4,seq=row+(rank==3?8:4);const uint16_t flags=mirror?2:0;
+  /* The two charge exits are single pairs, independent of Heat. */
+  for(unsigned finish=0;finish<2;finish++){
+   const size_t own=finish?0x1e2c:0x96c,other=finish?0x96c:0x1e2c;
+   put(p+0x2f4,finish?0x61b00:0x41b00);
+   const uint32_t mtb=word(m->b.resource+own),candidate=word(m->b.resource+own+4);
+   C(gh_actor_motion_parameters_supported(&m->b,mtb,candidate,0,3,flags));
+   C(!gh_actor_motion_parameters_supported(&m->b,mtb,candidate,0,3,flags^2u));
+   C(!gh_actor_motion_parameters_supported(&m->b,mtb,candidate,0,10,flags));
+   C(!gh_actor_motion_parameters_supported(&m->b,mtb,word(m->b.resource+other+4),0,3,flags));
+   C(!gh_actor_motion_parameters_supported(&m->b,word(m->b.resource+other),candidate,0,3,flags));
+  }
   /* Both actual heat SEQs, including 1B's shared mirror certificate. */
   for(unsigned action=0;action<3;action++){
    put(p+0x2f4,action==2?0x21b00:action?0x1b00:0x1f00);

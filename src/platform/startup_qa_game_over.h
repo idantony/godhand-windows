@@ -11,6 +11,15 @@ struct QAGameOverRetryProbe {
     uint64_t menu_scene=0,menu_epoch=0,press_tick=0,continue_tick=0,handoff_tick=0;
     uint64_t first_reloaded_scene=0,reloaded_scene=0,reloaded_epoch=0;
 
+    static bool death_pose(const gh_startup_snapshot &s)
+    {
+        // 120D98 raises Work+584 bit 3 without switching PL00 to class 2.
+        // The host must still observe an active Retry row and zero HP.
+        return s.player_state[0]==2 ||
+            (s.player_state[0]==1 && s.player_state[1]==0x1b &&
+             s.player_state[2]==1 && !s.player_state[3]);
+    }
+
     Capture presented(const gh_startup_snapshot &s,gh_qa_game_over_state game_over,bool visible)
     {
         if(!enabled||s.phase!=GH_HOST_RUNNING||s.game_state!=4||!s.scene_frame_ready||
@@ -18,7 +27,7 @@ struct QAGameOverRetryProbe {
         // The host checks the active cockpit, its menu phase and the selected
         // Retry row. Record the actual room for the later same-room handoff.
         if(!menu_scene&&game_over.retry_ready&&s.player_pose_ready&&
-           !s.player_hp&&s.player_state[0]==2){
+           !s.player_hp&&death_pose(s)){
             room=s.current_room;
             menu_scene=s.scene_frame_serial;
             menu_epoch=s.ui_resource_epoch;
@@ -39,7 +48,7 @@ struct QAGameOverRetryProbe {
     bool wants_confirm(const gh_startup_snapshot &s,gh_qa_game_over_state game_over) const
     {
         return menu_scene&&!press_tick&&game_over.retry_ready&&s.phase==GH_HOST_RUNNING&&
-            s.game_state==4&&s.scene_frame_ready&&s.player_pose_ready&&!s.player_hp&&s.player_state[0]==2&&
+            s.game_state==4&&s.scene_frame_ready&&s.player_pose_ready&&!s.player_hp&&death_pose(s)&&
             s.current_room==room&&s.scene_frame_serial==menu_scene&&s.ui_resource_epoch==menu_epoch;
     }
 

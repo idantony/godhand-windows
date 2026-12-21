@@ -2076,6 +2076,15 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
     !r->blend_frames&&!r->flags&&r->release_previous_sequence==1;
  }
  if(!live.enemy202)return 0;
+ if(selector==0x1b&&p[0x2f4]==1&&!phase&&!p[0x2f7]){
+  const gh_enemy_entry*e=&live.enemy202->entry;const gh_object_view*o=&e->resource;
+  return live.actor==&e->object&&e->handle==s->player_grab_attacker&&e->b.work==s->b.work&&
+   e->b.init==s->b.init&&gh_actor_motion_r203_charge_owner(&live.enemy202->motion.motion.b)&&
+   u32(e->object.view.bytes+0x2f4)==0x61b00u&&o->file_extent_known&&o->file_extent>=0x1e64&&
+   o->file_extent<=o->size&&o->bytes==r->resource&&o->size==r->resource_bytes&&
+   r->motion_offset==u32(o->bytes+0x1e5c)&&r->sequence_candidate_offset==u32(o->bytes+0x1e60)&&
+   !r->start_frame_bits&&!r->blend_frames&&!r->flags&&r->release_previous_sequence==1;
+ }
  if(selector==0xb&&live.enemy202->entry.request.dependency_kind==0x202&&
     !registered_default_long_grab_attacker(s,live.enemy202))return 0;
  if(p[0x2f4]==1&&selector==0xf&&!phase&&p[0x2f7]<=1&&
@@ -14582,7 +14591,8 @@ static int r203_charge_grab(const gh_game_services *s,const gh_enemy_actor *enem
 {
  if(s->b.work->room!=0x203||!enemy||!enemy->entry.published||enemy->entry.b.init!=s->b.init||
     enemy->entry.b.work!=s->b.work||!enemy->entry.handle||!s->enemies||
-    !gh_actor_motion_r203_em0b_owner(&enemy->motion.motion.b))return 0;
+    !(gh_actor_motion_r203_em0b_owner(&enemy->motion.motion.b)||
+       gh_actor_motion_r203_em08_owner(&enemy->motion.motion.b)))return 0;
  const uint8_t*p=enemy->entry.object.view.bytes;
  gh_enemy_ems_live live={0};
  return enemy->motion.motion.b.model==&enemy->entry.initialize.model.model&&

@@ -5464,6 +5464,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     (long_grab_death_source_live(candidate)||((h(candidate->model->root.bytes+0x2f4)==0x0102||
      h(candidate->model->root.bytes+0x2f4)==0x0002||
      devil_held_player_voice(candidate)||
+     /* 120D04 issues the same lethal call just after the 23A300 loan. */
+     (w(candidate->model->root.bytes+0x2f4)==0x1b01&&
+      gh_actor_motion_bound_r203_hold(candidate->model->motion_owner))||
      /* Original11C348/A01 and11BAF8/0801 phase3 request the same global
       * D6 descriptor after lethal damage; neither call tests the room. */
      (candidate->model->root.size>=0x1660&&
