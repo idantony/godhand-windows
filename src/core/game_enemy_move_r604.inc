@@ -84,6 +84,10 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
     return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
                                                       0, 3, flags, 1);
   }
+  /* 24BB68 schedules the same jump from a moving 213710 call. */
+  if (!p[0x2f6] && dep == 0x205 && r206_landed_em05(s, p) &&
+      completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x1578))
+    return 1;
   if (!p[0x2f6])
     return completed_registered_motion_call(s, 0, idle ? 0 : 10, flags) &&
            bound_recovery_row(s, idle ? idle : 0x10c0);

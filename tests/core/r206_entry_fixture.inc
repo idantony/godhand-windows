@@ -37,6 +37,73 @@ static void verify_r206_shield_entry(gh_enemy_ems*owner,gh_enemy_ems_live*live,c
      bad.frontier == 0x210ee8 && !memcmp(&initial, &init->random, sizeof(initial)));
    am->original_call.candidate_offset--;
    puts("PASS R206 airborne original 1560/1564, release, hold and stale rejection");
+   /* A real 15C4 landing precedes the first 218C48 walk. Use the
+    * original timed destination setter with the same wall actor. */
+   const size_t raw_size = air->entry.object.view.size;
+   uint8_t *saved = malloc(raw_size);
+   C(saved);
+   memcpy(saved, ap, raw_size);
+   const gh_actor_motion before = *am;
+   const gh_effect_release_bindings release = {b->entry.effects,
+                                               b->entry.effects->esp_storage,
+                                               b->entry.effects->emitter_storage,
+                                               b->entry.effects->esp_storage_bytes,
+                                               b->entry.effects->emitter_storage_bytes,
+                                               gh_effect_create_actor_match,
+                                               b->entry.effects};
+   gh_actor_motion_bindings binding = am->b;
+   binding.effect = r206_evade_effect;
+   binding.context = (void *)&release;
+   gh_actor_motion_call land = {0};
+   put(ap + 0x2f4, 0x37500);
+   C(!gh_actor_motion_call_open_parameters_002a8578(&land, am, &binding, word(binding.resource + 0x15c4),
+                                                    word(binding.resource + 0x15c8), 0, 3, 0, 1) &&
+     !gh_actor_motion_call_step_002a8578(&land));
+   const float *start = (const float *)air->entry.object.view.alias_f0;
+   const float destination[4] = {start[0], start[1], start[2] + 10.0f, 1.0f};
+   C(!gh_enemy_ems_set_stamp_goto_timed_00295f80(owner, init, 6, destination, 2, 0, 0x497423fe, &pc));
+   put(ap + 0x2f4, 0x1300);
+   const gh_game_mt saved_mt = init->random;
+   am->original_call.candidate_offset++;
+   gh_enemy202_move stale = {.stage = 10, .pending_ai_pc = 0x218c48};
+   C(gh_enemy202_move_00208be0(&stale, air, &player.view, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+     stale.frontier == 0x218c48 && !memcmp(&saved_mt, &init->random, sizeof(saved_mt)));
+   am->original_call.candidate_offset--;
+   gh_enemy202_move step = {.stage = 10, .pending_ai_pc = 0x218c48};
+   C(!gh_enemy202_move_bind_navigation(&step, &nav) &&
+     !gh_enemy202_move_bind_scene_jump(&step, &areas, bundle) &&
+     !gh_enemy202_move_bind_room_state(&step, room) && !gh_enemy202_move_bind_opacity(&step, &opacity));
+   const gh_actor_motion_status moved = gh_enemy202_move_00208be0(&step, air, &player.view, elf, elf_size);
+   if (moved)
+     fprintf(stderr, "R206 EM05 step pc%X stage%u state%X home%u\n", step.frontier, step.substate67_stage,
+             word(ap + 0x2f4), word(ap + 0x16c4));
+   C(!moved && step.original_returned && am->motion.offset == word(am->b.resource + 0x1578) &&
+     am->sequence_offset == word(am->b.resource + 0x157c) && am->original_call.complete &&
+     am->original_call.blend_frames == 10 && am->original_call.release_previous);
+   /* A wall detected by 24BB68 replaces the active 1578 approach
+    * with 15BC. Reject an unrelated issued pair before it can mutate. */
+   put(ap + 0x2f4, 0x7500);
+   am->original_call.candidate_offset++;
+   gh_enemy202_move bad_wall = {.stage = 10, .pending_ai_pc = 0x240548};
+   C(gh_enemy202_move_00208be0(&bad_wall, air, &player.view, elf, elf_size) ==
+         GH_ACTOR_MOTION_UNSUPPORTED &&
+     bad_wall.frontier == 0x240548);
+   am->original_call.candidate_offset--;
+   gh_enemy202_move wall = {.stage = 10, .pending_ai_pc = 0x240548};
+   C(!gh_enemy202_move_bind_navigation(&wall, &nav) &&
+     !gh_enemy202_move_bind_scene_jump(&wall, &areas, bundle) &&
+     !gh_enemy202_move_bind_room_state(&wall, room) && !gh_enemy202_move_bind_opacity(&wall, &opacity));
+   const gh_actor_motion_status jump = gh_enemy202_move_00208be0(&wall, air, &player.view, elf, elf_size);
+   if (jump)
+     fprintf(stderr, "R206 jump pc%X stage%u state%X\n", wall.frontier, wall.substate67_stage,
+             word(ap + 0x2f4));
+   C(!jump && wall.original_returned && am->motion.offset == word(am->b.resource + 0x15bc) &&
+     am->sequence_offset == word(am->b.resource + 0x15c0) && am->original_call.blend_frames == 3);
+   memcpy(ap, saved, raw_size);
+   free(saved);
+   *am = before;
+   init->random = initial;
+   puts("PASS R206 wall EM05 15C4 landing to 1578 walk and stale landing rejection");
  }
  const gh_actor_motion original=*m;unsigned sounds=0;const gh_effect_release_bindings storage={b->entry.effects,b->entry.effects->esp_storage,b->entry.effects->emitter_storage,b->entry.effects->esp_storage_bytes,b->entry.effects->emitter_storage_bytes,gh_effect_create_actor_match,b->entry.effects};m->b.effect=r206_evade_effect;m->b.context=(void*)&storage;m->b.sound=r206_evade_sound;m->b.sound_context=&sounds;
  gh_enemy_weapon_init*shield=(gh_enemy_weapon_init*)gh_enemy_timers_held_weapon(&enemy->timers);C(shield&&shield->attach_stage==5);

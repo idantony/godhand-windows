@@ -1,9 +1,13 @@
 /* Original4352EC->213228 and43550C->213840:205's slow/normal
  * MD2 approach rows1568/1578. Keep issuance and tail ownership separate. */
+static int em05_locomotion_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return r202_escort_owner(s, p) || r206_landed_em05(s, p);
+}
 static int r202_escort_locomotion_owner(const gh_enemy202_move*s,const uint8_t*p,uint16_t mode)
 {
- if(!r202_escort_owner(s,p)||p[0x2f7]||p[0x2f6]>1||s->pending_ai_pc!=(mode==0x500?0x2130c8u:0x213710u)){
-  if(!r202_escort_owner(s,p)||s->substate67_stage<5||s->substate67_stage>32||
+ if(!em05_locomotion_owner(s,p)||p[0x2f7]||p[0x2f6]>1||s->pending_ai_pc!=(mode==0x500?0x2130c8u:0x213710u)){
+  if(!em05_locomotion_owner(s,p)||s->substate67_stage<5||s->substate67_stage>32||
      s->pending_ai_pc!=(mode==0x500?0x2130c8u:0x213710u))return 0;
  }else if(half(p+0x2f4)!=mode&&!(s->substate67_stage>=5&&s->substate67_stage<=32)&&
   !(mode==0x600&&!word(p+0x2f4)&&s->substate67_stage>=79&&s->substate67_stage<=81))return 0;
@@ -19,7 +23,7 @@ static int r202_escort_locomotion_owner(const gh_enemy202_move*s,const uint8_t*p
  * completion callback, which may already have reset the action byte. */
 static int r202_escort_chase(const gh_enemy202_move*s,const uint8_t*p)
 {
- if(s->pending_ai_pc!=0x213ea8||!r202_escort_owner(s,p)||
+ if(s->pending_ai_pc!=0x213ea8||!em05_locomotion_owner(s,p)||
     !completed_registered_motion_call(s,0,10,0)||!bound_recovery_row(s,0x1570))return 0;
  return (half(p+0x2f4)==0x700&&p[0x2f6]==1&&p[0x2f7]<=1)||
     (s->substate67_stage>=207&&!word(p+0x2f4));
@@ -44,7 +48,7 @@ static int r202_escort_turn_row(const gh_enemy202_move*s,unsigned mode)
 }
 static int r202_escort_turn_owner(const gh_enemy202_move*s,const uint8_t*p,unsigned mode)
 {
- if(!r202_escort_owner(s,p)||s->pending_ai_pc!=(mode==0x800?0x214298u:0x2147d0u))return 0;
+ if(!em05_locomotion_owner(s,p)||s->pending_ai_pc!=(mode==0x800?0x214298u:0x2147d0u))return 0;
  const int tail=s->substate67_stage>=5&&s->substate67_stage<=32;
  const int after=!word(p+0x2f4)&&((mode==0x800&&s->substate67_stage>=57&&s->substate67_stage<=61)||
    (mode==0x900&&s->substate67_stage>=107&&s->substate67_stage<=109));
@@ -57,6 +61,7 @@ static int r202_escort_turn_owner(const gh_enemy202_move*s,const uint8_t*p,unsig
   return 0;
  }
  if(!p[0x2f6]&&!s->substate67_stage)return
+  (r206_landed_em05(s,p)&&completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x15c4))||
   (completed_registered_motion_call(s,0,10,0)&&(bound_recovery_row(s,0x1560)||bound_recovery_row(s,0x1568)||bound_recovery_row(s,0x1578)||r202_escort_turn_row(s,0x900)))||
   (completed_registered_motion_call(s,0,5,0)&&r202_escort_turn_row(s,0x800));
  return completed_registered_motion_call(s,0,blend,0)&&r202_escort_turn_row(s,mode);

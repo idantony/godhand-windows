@@ -4241,11 +4241,13 @@ static int r206_jump_voice(const struct voice *v, const gh_sequence_sound_proof 
       origin->resource != e->resource.bytes || origin->resource_bytes != e->resource.file_extent ||
       origin->sequence_offset != m->sequence_offset || v->request_key != &m->pending_sound ||
       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 3 || m->flags ||
-      w(a + 0x2f4) != ((drop || shield) ? 0x17500u : 0x17400u) || a[0x1650] != e->request.appearance ||
+      (w(a + 0x2f4) != ((drop || shield) ? 0x17500u : 0x17400u) &&
+       !(drop && w(a+0x2f4)==0x17400 && w(a+0x16c4)==2)) || a[0x1650] != e->request.appearance ||
       a[0x17c3] || h(a + 0x424) || w(a + 0x564) != dep || w(a + 0x6ec) || w(a + 0x6f0))
     return 0;
-  const unsigned row = drop ? 0x15bc : shield ? 0x110c : dep == 0x201 ? 0xf4 : 0x874;
-  const uint8_t frame = (drop || shield) ? 18 : dep == 0x201 ? 6 : 12;
+  const int return_jump=drop && w(a+0x2f4)==0x17400;
+  const unsigned row = return_jump ? 0x15ac : drop ? 0x15bc : shield ? 0x110c : dep == 0x201 ? 0xf4 : 0x874;
+  const uint8_t frame = return_jump ? 6 : (drop || shield) ? 18 : dep == 0x201 ? 6 : 12;
   return m->motion.offset == w(origin->resource + row) &&
          m->sequence_offset == w(origin->resource + row + 4) &&
          !memcmp(m->pending_sound.sequence_record,
@@ -4326,9 +4328,15 @@ static int r202_escort_cue(const struct voice *v,const gh_sequence_sound_proof *
  const gh_actor_model *model=v->model;
  const gh_actor_motion *m=model?model->motion_owner:NULL;
  const gh_enemy_entry *e=model?model->enemy_entry:NULL;
- if(!e||!model->work||!gh_enemy203_is_r202_entry(&e->request,model->work->room)||
-    !e->request.entry_number||e->initialize.model.occurrence!=2||model->root.size<0x1898||
-    !gh_enemy_entry_model_has_registered_resource(model))return 0;
+ if (!e || !model->work || model->root.size < 0x1898 ||
+     !gh_enemy_entry_model_has_registered_resource(model))
+   return 0;
+ const int wall = model->work->room == 0x206 && gh_enemy_stage2_is_cem00_entry(&e->request, 0x206) &&
+                  e->request.object_kind == 0x20c && e->request.dependency_kind == 0x205 &&
+                  e->request.appearance == 6 && v->requested_bank == v->info.bank;
+ if (!wall && (!gh_enemy203_is_r202_entry(&e->request, model->work->room) || !e->request.entry_number ||
+               e->initialize.model.occurrence != 2))
+   return 0;
  if(v->registered_finite_voice)return 1;
  if(!origin||!m||origin->source_bank!=1||
     origin->source_program!=v->requested_program||origin->source_flags||origin->variations||origin->resource!=e->resource.bytes||
@@ -4336,7 +4344,8 @@ static int r202_escort_cue(const struct voice *v,const gh_sequence_sound_proof *
     origin->sequence_offset!=m->sequence_offset||v->request_key!=&m->pending_sound||
     !gh_actor_motion_matches_enemy_call(e,m,0,1,0)||m->start_frame_bits)return 0;
  const uint8_t *p=model->root.bytes,*r=origin->resource;
- if(!gh_r202_escort_model(model,&e->object.view)||p[0x17c3])return 0;
+ if(p[0x17c3]||!(wall?gh_r206_wall_jump_model(model,&e->object.view):
+    gh_r202_escort_model(model,&e->object.view)))return 0;
  const uint32_t state=w(p+0x2f4);
  if(leap&&state==0x31100)return gh_r202_escort11_clip(model,&e->object.view,3);
  if(leap&&state==0x12900)return gh_r202_escort29_clip(model,&e->object.view);

@@ -27,15 +27,22 @@ static int registered_r206_entry_return(const gh_enemy202_move*s,const uint8_t*p
     return (dependency == 0x201 && bound_recovery_row(s, 0x98)) ||
            (dependency == 0x20c && bound_recovery_row(s, 0x1eac));
   }
- if(!r206_shield_owner(s,p))return 0;
- if(s->pending_ai_pc==0x20fbb8)return s->substate67_stage==93&&word(p+0x2f4)==0x20100&&
-  registered_motion_invocation(s,0,0,0,1,1)&&bound_recovery_row(s,0x10a8);
- if(s->pending_ai_pc==0x214298)return s->substate67_stage==60&&
-  (word(p+0x2f4)==0x10800||word(p+0x2f4)==0x1010800)&&
-  registered_motion_invocation(s,0,5,0,1,1)&&(bound_recovery_row(s,0x10cc)||bound_recovery_row(s,0x10d4));
- return s->pending_ai_pc==0x218c48&&(s->substate67_stage==102||s->substate67_stage==104)&&
-  word(p+0x16c4)==2&&word(p+0x2f4)==0x11300&&
-  registered_motion_invocation(s,0,10,0,1,1)&&bound_recovery_row(s,0x10c0);
+  if (s->pending_ai_pc == 0x218c48 && word(p + 0x564) == 0x205 &&
+      (s->substate67_stage == 102 || s->substate67_stage == 104))
+    return word(p + 0x2f4) == 0x11300 && r206_landed_em05(s, p) &&
+           registered_motion_invocation(s, 0, 10, 0, 1, 1) && bound_recovery_row(s, 0x1578);
+  if (!r206_shield_owner(s, p))
+    return 0;
+  if (s->pending_ai_pc == 0x20fbb8)
+    return s->substate67_stage == 93 && word(p + 0x2f4) == 0x20100 &&
+           registered_motion_invocation(s, 0, 0, 0, 1, 1) && bound_recovery_row(s, 0x10a8);
+  if (s->pending_ai_pc == 0x214298)
+    return s->substate67_stage == 60 && (word(p + 0x2f4) == 0x10800 || word(p + 0x2f4) == 0x1010800) &&
+           registered_motion_invocation(s, 0, 5, 0, 1, 1) &&
+           (bound_recovery_row(s, 0x10cc) || bound_recovery_row(s, 0x10d4));
+  return s->pending_ai_pc == 0x218c48 && (s->substate67_stage == 102 || s->substate67_stage == 104) &&
+         word(p + 0x16c4) == 2 && word(p + 0x2f4) == 0x11300 &&
+         registered_motion_invocation(s, 0, 10, 0, 1, 1) && bound_recovery_row(s, 0x10c0);
 }
 /* 211C08 can request a choice after selecting the next phase.
  * A transition to phase 2 still owns the idle pair. Phase 0 on a

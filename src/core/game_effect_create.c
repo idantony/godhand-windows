@@ -223,11 +223,16 @@ static int r206_jump_landing_source(const gh_actor_model *model, const gh_title_
     return 0;
   if (!issuing)
     return 1;
+  /* After the initial drop, 216760 reuses the 15C4 landing.
+   * Issue against the current call and keep the existing live owner. */
+  if (dep == 0x205 && w(actor->bytes + 0x2f4) == 0x70d00)
+    return gh_r202_escort_evade_root(model, actor);
   const uint8_t *a = actor->bytes, *r = e->resource.bytes;
   const gh_actor_motion *m = model->motion_owner;
   const size_t row = dep == 0x201 ? 0x10c : dep == 0x20c ? 0x88c : dep == 0x205 ? 0x15c4 : 0x1114;
   return m && r && e->resource.file_extent >= row + 8 && w(a + 0x564) == dep &&
-         w(a + 0x2f4) == (wall ? 0x57400u : 0x37500u) && a[0x1650] == e->request.appearance && !a[0x17c3] &&
+         (w(a + 0x2f4) == (wall ? 0x57400u : 0x37500u) ||
+          (dep==0x205 && w(a+0x2f4)==0x57400 && w(a+0x16c4)==2 && e->request.appearance==6)) && a[0x1650] == e->request.appearance && !a[0x17c3] &&
          !h(a + 0x424) && !w(a + 0x6ec) && !w(a + 0x6f0) &&
          gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) && m->blend_frames == 3 && !m->flags &&
          m->motion.offset == w(r + row) && m->sequence_offset == w(r + row + 4);
@@ -4254,7 +4259,8 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   issued->counter_entry=entry;issued->counter_pools=entry->b.pools;issued->counter_handle=entry->handle;
  }
  if(c->configuration_death_part_zero==1&&c->request.bank==0x58&&c->request.index==2&&
-    c->request.mode==-1&&c->request.selector==-1&&(gh_r202_escort_evade_root(b->model,actor)||gh_r202_escort_death_root(b->model,actor))){
+    c->request.mode==-1&&c->request.selector==-1&&b->model->work&&b->model->work->room==0x202&&
+    (gh_r202_escort_evade_root(b->model,actor)||gh_r202_escort_death_root(b->model,actor))){
   emitter_metadata*issued=e->native->slots+slot;const gh_enemy_entry*entry=b->model->enemy_entry;
   issued->r202_escort_landing=1;issued->r202_escort_death=(uint8_t)gh_r202_escort_death_root(b->model,actor);issued->partner_resource=entry->resource;issued->provider_model=b->model;
   issued->counter_entry=entry;issued->counter_pools=entry->b.pools;issued->counter_handle=entry->handle;

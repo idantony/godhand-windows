@@ -17,11 +17,34 @@ static inline int gh_r202_escort_model(const gh_actor_model*m,const gh_title_pla
   !gh_r202_entry_word(p+0x164c)&&!p[0x1650]&&p[0x1651]==e->request.entry_number&&
   (uint16_t)gh_r202_entry_word(p+0x640)==e->request.entry_number;
 }
+/* The R206 wall entrant owns EM0C's DAT. Its runtime 205 selects
+ * 436550's same MD2 jump and landing sequence after 218C48. */
+static inline int gh_r206_wall_jump_model(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  if (!gh_enemy_entry_model_has_registered_resource(m) || !m->enemy_entry || !a ||
+      a != &m->enemy_entry->object.view)
+    return 0;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const uint8_t *p = a->bytes;
+  return a->size >= 0x1898 && m == &e->initialize.model.model && m->root.bytes == p && m->work &&
+         m->work == e->b.work && m->work->room == 0x206 &&
+         gh_enemy_stage2_is_cem00_entry(&e->request, 0x206) && e->request.object_kind == 0x20c &&
+         e->request.dependency_kind == 0x205 && e->request.appearance == 6 && m->parts_ready &&
+         m->part_count && gh_r202_entry_word(p + 0x214) == a->original_vtable214 &&
+         (gh_r202_entry_word(p + 0x2fc) >> 16) == 0x20c && gh_r202_entry_word(p + 0x564) == 0x205 &&
+         gh_r202_entry_word(p + 0x1644) == e->request.flags && gh_r202_entry_word(p + 0x1648) == 0x205 &&
+         gh_r202_entry_word(p + 0x164c) == e->request.dependency_flags && p[0x1650] == 6 &&
+         p[0x1651] == e->request.entry_number &&
+         (uint16_t)gh_r202_entry_word(p + 0x640) == e->request.entry_number &&
+         gh_r202_entry_word(p + 0x16c4) == 2 && !p[0x17c3] && !gh_r202_entry_word(p + 0x6ec) &&
+         !gh_r202_entry_word(p + 0x6f0) && (gh_r202_entry_word(p + 0x548) >> 16) &&
+         (gh_r202_entry_word(p + 0x2f4) & 0xffff) == 0xd00;
+}
 /* MD2 uses the same local attack sound on the standing punch and the
  * close finish of 216760. Both publish an unsplit Take through PL00. */
 static inline int gh_r202_escort_strike(const gh_actor_model*m,const gh_title_player_view*a)
 {
- if(!gh_r202_escort_model(m,a))return 0;
+ if(!gh_r202_escort_model(m,a)&&!gh_r206_wall_jump_model(m,a))return 0;
  const gh_enemy_entry*e=m->enemy_entry;
  const gh_actor_motion*t=m->motion_owner;
  const uint8_t*p=a->bytes;
@@ -68,7 +91,7 @@ static inline int gh_r202_escort_attack_clip(const gh_actor_model *model,const g
  * recovery sample of 15C8 (rush) and 1630 (knife throw). */
 static inline int gh_r202_escort_evade_root(const gh_actor_model*m,const gh_title_player_view*a)
 {
- if(!gh_r202_escort_model(m,a))return 0;
+ if(!gh_r202_escort_model(m,a)&&!gh_r206_wall_jump_model(m,a))return 0;
  const gh_actor_motion*t=m->motion_owner;const gh_enemy_entry*e=m->enemy_entry;const gh_object_view*r=&e->resource;const uint8_t*p=a->bytes;
  const uint32_t state=gh_r202_entry_word(p+0x2f4);
  const int recovery=state==0x70d00u||state==0x50c00u;

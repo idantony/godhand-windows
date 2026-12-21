@@ -3529,6 +3529,7 @@ static int r206_initial_step(const gh_enemy202_move *, const uint8_t *);
 static int registered_r206_walk_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_r206_turn_owner(const gh_enemy202_move *,const uint8_t *);
 static int r206_shield_owner(const gh_enemy202_move *,const uint8_t *);
+static int r206_landed_em05(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_attack_sample(const gh_enemy202_move *,const uint8_t *);
 static int registered_gate_unarmed(const gh_enemy202_move *,const uint8_t *);
@@ -4006,7 +4007,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
      * At stage 93 the entry 98/9C still owns the actor. Retrying here
      * must not repeat the draw or substitute the later 414 exit. */
     const int escort_0d_end=s->pending_ai_pc==0x216760&&s->substate67_stage==213&&
-        word(p+0x2f4)==0x70d00&&r202_escort_owner(s,p)&&
+        word(p+0x2f4)==0x70d00&&em05_locomotion_owner(s,p)&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x15c4);
     const int escort_0c_end=s->pending_ai_pc==0x216078&&s->substate67_stage==224&&
         word(p+0x2f4)==0x50c00&&r202_escort_owner(s,p)&&
@@ -7469,7 +7470,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         case 0x202:case 0x203:offset=0x648;break;
         case 0x205:
             /* 434C70[3] / 434E70[3] / 435070[3] share 208's idle and turn. */
-            if(held||!r202_escort_owner(s,p))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(held||(!r202_escort_owner(s,p)&&!r206_landed_em05(s,p)))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x1560;
             break;
         case 0x208:case 0x21c:
@@ -9272,7 +9273,9 @@ static gh_actor_motion_status enemy_door_ray_0024bb68(gh_enemy202_move *s,uint8_
         return stop(s,0x24bcbc,GH_ACTOR_MOTION_BOUNDS);
     if(!(word(report.attributes+4)&0x20u))return GH_ACTOR_MOTION_OK;
     if(work->room!=0x102&&!r103_arena_jumper(actor->entry)&&!r103_arena_em0a(actor->entry)&&
-       !r103_arena_boss(actor->entry)&&!registered_creep_owner(s,p)&&!r206_initial_approach(s,p)&&!r604_walk_wall_jump(s,p)&&!shield_walk_wall_jump(s,p))
+       !r103_arena_boss(actor->entry)&&!registered_creep_owner(s,p)&&!r206_initial_approach(s,p)&&
+       !(s->substate67_stage==80&&r206_landed_em05(s,p)&&r202_escort_locomotion_owner(s,p,0x600))&&
+       !r604_walk_wall_jump(s,p)&&!shield_walk_wall_jump(s,p))
         return stop(s,0x24bcd4,GH_ACTOR_MOTION_UNSUPPORTED);
 
     /* 24BCD4 takes the horizontal heading opposite the surface normal,
@@ -10039,11 +10042,21 @@ static size_t airborne_wait_row(const gh_enemy202_move *s, const uint8_t *p)
         word(p + 0x564) != (wall                  ? 0x205u
                             : r->dependency_flags ? 0x24au
                                                   : 0x240u) ||
-        p[0x2f7] || p[0x17c3] > 1 || word(p + 0x6ec) || word(p + 0x6f0) || enemy->timers.held ||
+        (p[0x2f7] && !(wall && (half(p+0x2f4)==0x800 || half(p+0x2f4)==0x900))) ||
+        p[0x17c3] > 1 || word(p + 0x6ec) || word(p + 0x6f0) || enemy->timers.held ||
         enemy->timers.loose || enemy->timers.room_weapon_handle || !registered_motion(&s->runtime) ||
         !registered_own_motion_resource(s))
       return 0;
     return wall ? 0x1560 : 0x98;
+}
+
+/* R206's wall entrant retains appearance 6 after landing. The 205
+ * dispatch uses the same 1560 and 1568 clips as the R202 escorts. */
+static int r206_landed_em05(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return airborne_wait_row(s, p) == 0x1560 && s->runtime.timers == &s->enemy->timers &&
+         word(p + 0x16c4) == 2 && !p[0x17c3] && positive_hp(p) && !s->runtime.timers->room_weapon_factory &&
+         !s->runtime.timers->room_weapon_stage && !s->runtime.timers->room_weapon_drop_stage;
 }
 
 static int registered_airborne_wait(const gh_enemy202_move *s, const uint8_t *p)
@@ -10280,9 +10293,14 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         !enemy->timers.room_weapon_factory&&registered_own_motion_resource(s);
     /* The exchanged EM27 walker below uses C0/C8, never 660/664. */
     const int r604_walk=r604_mode2_walk_owner(s,p);
+    /* 436690[2] -> 218D04, then 4366E0[205-202] -> 218F0C.
+     * The airborne EM05 uses 1578/157C after its 15C4 landing. */
+    const int em05_walk = mode == 2 && dependency == 0x205 && r206_landed_em05(s, p) &&
+                          (word(p + 0x2f4) != 0x1300 || s->substate67_stage >= 95 ||
+                           (completed_registered_motion_call(s, 0, 3, 0) && bound_recovery_row(s, 0x15c4)));
     const int r206_walk=registered_r206_walk_owner(s,p);
-    const int walk_owner=r206_walk||r604_walk||md2_walk||(dependency!=0x227&&(mode==6||mode==2)&&registered_home_owner(s,p));
-    const size_t destination_row=r206_walk?0x10c0:r604_walk?0xc0:md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
+    const int walk_owner=em05_walk||r206_walk||r604_walk||md2_walk||(dependency!=0x227&&(mode==6||mode==2)&&registered_home_owner(s,p));
+    const size_t destination_row=em05_walk?0x1578:r206_walk?0x10c0:r604_walk?0xc0:md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
         (mode==0||walk_owner)?(dependency==0x200?0xc0:0x660):
         (dependency==0x200?0xb0:0x650);
     const gh_actor_motion_call *destination_call=&s->substate67_motion;

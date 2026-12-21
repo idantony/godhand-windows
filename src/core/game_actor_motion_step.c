@@ -272,9 +272,10 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(admitted&2u)return admitted|8u;
  /* The two aerial attacks set bit 8 on an active clip. Gravity or
   * ground contact can advance 0C to its next phase before that sample. */
- if(model->enemy_entry&&s->b.work&&s->b.work->room==0x202&&
+ if(model->enemy_entry&&s->b.work&&
     (half(p+0x2f4)==0xc00||half(p+0x2f4)==0xd00)&&!p[0x2f7]&&
-    gh_r202_escort_model(model,&model->enemy_entry->object.view)&&
+    (gh_r202_escort_model(model,&model->enemy_entry->object.view)||
+     gh_r206_wall_jump_model(model,&model->enemy_entry->object.view))&&
     s->b.resource_bytes>=0x1658&&gh_actor_motion_matches_enemy_call(model->enemy_entry,s,0,1,0)&&
     s->blend_frames==3){
   const unsigned phase=p[0x2f6];

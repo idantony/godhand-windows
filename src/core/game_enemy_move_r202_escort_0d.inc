@@ -8,7 +8,7 @@ static gh_actor_motion_status advance_escort_00216760(gh_enemy202_move *s,uint8_
     const gh_title_player_view *actor=&runtime->entry->object.view;
     const gh_boot_work *work=runtime->entry->b.work;
     uint32_t pc=0;
-    if(!r202_escort_owner(s,p)||!s->player||!s->player->bytes||s->player->size<0x108||
+    if(!em05_locomotion_owner(s,p)||!s->player||!s->player->bytes||s->player->size<0x108||
        !runtime->bindings->canonical_rate||actor->size<0x1898)
         return stop(s,0x216760,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
