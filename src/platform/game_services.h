@@ -237,6 +237,8 @@ static inline int gh_room_exit_jump_index(unsigned room)
  switch(room){
  case 0x803:case 0x804:case 0x805:return 1;
  case 0x802:return 0;
+ case 0x608:return 1; /* Original generated JMP1 ->R603. */
+ case 0x601:return 1; /* Original generated JMP1 ->R605. */
  case 0x607:return 1; /* Original generated JMP1 ->R608. */
  case 0x606:return 1; /* Generated JMP1 ->R607; authored JMP4 is the key gate. */
  case 0x600:return 0; /* R600 SCA9/JMP0 ->R606 after its original task reset. */
@@ -256,6 +258,7 @@ gh_action_step_status gh_game_services_r701_area_action(void *,uint32_t,void *,u
 gh_scene_at_status gh_game_services_r409_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r600_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
 gh_action_step_status gh_game_services_r600_area_action(void *,uint32_t,void *,uint32_t *);
+gh_scene_at_status gh_game_services_r608_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r606_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r606_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
 gh_action_step_status gh_game_services_r606_area_action(void *,uint32_t,void *,uint32_t *);
