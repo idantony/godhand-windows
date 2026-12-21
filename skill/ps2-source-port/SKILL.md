@@ -734,6 +734,15 @@ each handle once per visit. Every return to a listed room must satisfy
 its counts independently. Keep a separate route check. Counts alone
 cannot show that an object was used or its interaction finished.
 
+A first-tick door can skip a deferred enemy spawn. Before an assisted
+transfer, require a live interval for each intended combatant. Log
+`NATIVE_ENEMY_STATE` before the matching `QA_NATIVE_STATE` on each tick.
+Pass integer rows `[room, stamp, kind, dependency, minimum_ticks]` to
+`scripts/check-room-enemies.py actors.json first.log second.log`.
+Only consecutive state 4 samples with positive HP for the same handle
+and room epoch count. Count each visit separately. This proves presence.
+Keep attack, damage and death assertions in their own tests.
+
 For long routes, keep the intended visits in a private text file, one
 hexadecimal room ID per line, including repeated hubs. Use
 `--live-route rooms.txt --min-final 300` with the comparison to require
