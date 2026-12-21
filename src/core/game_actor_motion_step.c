@@ -290,7 +290,26 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
   }
  }
  if(gh_actor_motion_bound_r104_square_death(s))return admitted|8u;
- if(gh_actor_motion_bound_r302_square(s))return admitted|8u;
+ if (gh_actor_motion_bound_front_hit(s))
+   return admitted | 8u;
+ /* 25EC50's bit8 also belongs to the registered R400/MD1 death C1.
+  * Authenticate the issued native call and both original1338/1340 pairs. */
+ if (s->b.work && s->b.work->room == 0x400 && model->enemy_entry &&
+     model == &model->enemy_entry->initialize.model.model && model->root.size >= 0x1898 &&
+     model->enemy_entry->request.object_kind == 0x210 && !model->enemy_entry->request.entry_number &&
+     model->enemy_entry->request.dependency_kind == 0x248 && !model->enemy_entry->request.flags &&
+     !model->enemy_entry->request.dependency_flags &&
+     model->enemy_entry->initialize.model.occurrence == 1 &&
+     gh_enemy_entry_model_has_registered_resource(model) && rd(p + 0x564) == 0x248 && !half(p + 0x640) &&
+     rd(p + 0x2f4) == 0x10002u && !half(p + 0x54a) && rd(p + 0x17ac) && rd(p + 0x17ac) <= 3 &&
+     rd(p + 0x17b4) == 3 && !p[0x17c3] && !s->flags && !s->start_frame_bits && s->blend_frames == 5 &&
+     s->b.resource == model->enemy_entry->resource.bytes && s->b.resource_bytes == 3634176u &&
+     gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 2, 1, 0) &&
+     ((s->motion.offset == rd(s->b.resource + 0x1338) &&
+       s->sequence_offset == rd(s->b.resource + 0x133c)) ||
+      (s->motion.offset == rd(s->b.resource + 0x1340) && s->sequence_offset == rd(s->b.resource + 0x1344))))
+   return admitted | 8u;
+
  /* R202 marks both the standing hit and standing death with bit 8.
   * Verify the issued C1 and HP transition before sampling either clip. */
  if(s->b.work&&s->b.work->room==0x202&&model->enemy_entry&&

@@ -43,3 +43,34 @@ static int r400_recovery_voice(const struct voice*v,const gh_sequence_sound_proo
  return !sample||(w(sample)==offsets[key==0x248?0:key==0x21d?1:2][program==10?0:program==11?1:2]&&
   w(sample+4)==11025u&&w(sample+8)==0x5fcb80ffu&&!w(sample+12));
 }
+
+/* Original 25EBB0 root bank1:8, authored EM48 slot6; finite age1.
+ * Validate the native death caller at birth, retain the captured resource
+ * witness for pending and PCM updates after the AI moves onward. */
+static int r400_death_voice(const struct voice *v, const gh_sequence_sound_proof *origin,
+                            const uint8_t *sample)
+{
+  const gh_actor_model *m = v->model;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (origin || !e || !m->work || m->work->room != 0x400 || e->request.object_kind != 0x210 ||
+      e->request.entry_number || e->request.dependency_kind != 0x248 || e->request.flags ||
+      e->request.dependency_flags || e->initialize.model.occurrence != 1 ||
+      e->resource.file_extent != 3634176u || m != &e->initialize.model.model ||
+      !gh_enemy_entry_model_has_registered_resource(m) || !v->direct_request || !v->source_owner ||
+      v->part_index != -1 || v->variants != 1 || v->requested_program != 8 ||
+      (v->info.program != 8 && v->info.program != 9) || v->requested_bank <= 0 ||
+      v->requested_bank != v->info.bank ||
+      (!v->registered_finite_voice &&
+       !gh_enemy_r400_death_sound_request(m, (const gh_motion_sound_request *)v->request_key)))
+    return 0;
+  const uint8_t *p = v->descriptor;
+  const unsigned second = v->info.program == 9;
+  if (w(p) != ((uint32_t)v->info.program << 16 | (uint16_t)v->info.bank) ||
+      w(p + 4) != (0x012e0006u + second) || w(p + 8) != 0x25fu || w(p + 12) != 0x00200000u ||
+      w(p + 16) != (second ? 0x00690069u : 0x00730073u) || w(p + 20) != 0x005a0040u ||
+      w(p + 24) != 0x0064ff38u || w(p + 28) || w(p + 32) != (second ? 0x00010045u : 0x00010145u) ||
+      w(p + 36) != 0x400u || w(p + 40) != 0xffffu || w(p + 44))
+    return 0;
+  return !sample || (w(sample) == (second ? 0x8240u : 0x6280u) && w(sample + 4) == 11025u &&
+                     w(sample + 8) == 0x5fcb80ffu && !w(sample + 12));
+}

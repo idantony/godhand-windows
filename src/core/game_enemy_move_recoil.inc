@@ -2413,33 +2413,55 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if(!((dependency==0x26a&&r801_lethal_reaction(s,p))||r302_square_reaction(s,p)||r202_square_reaction(s,p)||r203_em0b_square_response(s,p)||registered_air_recovery(s,p)||registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
-             p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_room363_fall(s,p)||card_fall||registered_em27_strong_front(s,p)||registered_em27_airborne(s,p)||stun||registered_md2_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||registered_arena_wall_motion(s,p)||registered_r104_wall_motion(s,p)||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
-            em27_combo_front(s,p)||r105_rear_square_call(s,p)||registered_rise_flip_owner(s,p)||registered_charge_recoil_entry(s,p)||north_exhaustion_recoil(s,p)||swing_recoil||combo_fall||registered_r100_em0a_wall_motion(s,p)||street_md2_wall(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||(p[0x2f5]==0x14&&arena_md2_flip(s,p,0))||side_stun||r101_grenade_knockdown(s->enemy,p)||
-            ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
-              r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
-            (r102_em00&&half(p+0x640)==0x10&&!p[0x1650]&&p[0x2f5]==1&&
-             (p[0x2f6]==1||number(word(p+0x17cc))>0))||
-            (stamp8&&(p[0x2f5]==1||(p[0x2f5]==7&&!positive_hp(p))))||
-            ((stamp19||stamp20||west)&&(p[0x2f5]==1||(p[0x2f5]==7&&!positive_hp(p))))||
-            (r100_west_em03_patrol(work,p)&&(p[0x2f5]==1||(p[0x2f5]==7&&!positive_hp(p))))||
-            (r100_west_em00_patrol(work,p)&&((p[0x2f5]==1&&p[0x2f6]<=1&&!p[0x2f7])||
-             (p[0x2f5]==7&&!positive_hp(p)&&word(p+0x17b4)==80)))||
-            ((arena||arena_em03)&&p[0x2f5]==1)||((arena||arena_em03)&&p[0x2f5]==7)||
-            ((stamp20||arena)&&(p[0x2f5]==0x1d||p[0x2f5]==0xd))||
-            (p[0x2f5]==0x1d&&((r100_west_short_grab(work,p)&&p[0x2f7]==1&&p[0x2f6]<=1)||r102_grab_escape_counter(work,p)||
-             (r101_arena_em27(work,p)&&p[0x2f7]==1)||
-             (p[0x2f7]==1&&p[0x2f6]<=1&&gh_effect_registered_r101_em27_short_owner(
-                 &entry->initialize.model.model,&entry->object.view))))||
-            (p[0x2f5]==0xd&&((r101_arena_em27(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
-             registered_em00_wall_getup(s,p)||
-             r102_em00_stamp11(work,p)||
-             r102_em00_stamp7_grab(work,p)||
-             (r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])))||
-            (arena_em0a&&(p[0x2f5]==1||p[0x2f5]==7||p[0x2f5]==0xd||p[0x2f5]==0xf))||
-            (p[0x2f5]==0x13&&arena_landed_wave(s,p))||
-            ((dependency==0x200||dependency==0x202||dependency==0x203)&&p[0x2f5]==0x11)))
-            return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if (!((dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
+              r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
+              registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||
+              registered_em00_escape_counter_owner(s, p) ||
+              ((registered_r102_em03_context_owner(s, p) || registered_r102_area11_stun_owner(s, p)) &&
+               positive_hp(p) && half(p + 0x2f4) == 0x0101 && p[0x2f6] <= 1 && !p[0x2f7] &&
+               word(p + 0x17b4) == 3) ||
+              registered_default_standing_reaction(s, p) || registered_default_triangle_rear(s, p) ||
+              registered_default_zero_hp_fall(s, p) || registered_room363_fall(s, p) || card_fall ||
+              registered_em27_strong_front(s, p) || registered_em27_airborne(s, p) || stun ||
+              registered_md2_knockdown(s, p) || registered_default_square_reaction(s, p) ||
+              registered_em00_shockwave_recoil(s, p) || registered_em0a_heavy_recoil(s, p) ||
+              registered_em0a_front_reaction(s, p) || stamp8_square || om307_fall || om307_landing ||
+              west_recoil || registered_arena_wall_motion(s, p) || registered_r104_wall_motion(s, p) ||
+              devil || r104 || r200_shockwave || r101_box || r101_wave || scenery || gate_guard_stun ||
+              gate_em0a_reaction || gate_em0a_blowaway || r200_triangle || em27_combo_front(s, p) ||
+              r105_rear_square_call(s, p) || registered_rise_flip_owner(s, p) ||
+              registered_charge_recoil_entry(s, p) || north_exhaustion_recoil(s, p) || swing_recoil ||
+              combo_fall || registered_r100_em0a_wall_motion(s, p) || street_md2_wall(s, p) ||
+              registered_em00_wall_motion(s, p) || r200_catapult || arena_boss || boss_getup ||
+              wave4_flip || (p[0x2f5] == 0x14 && arena_md2_flip(s, p, 0)) || side_stun ||
+              r101_grenade_knockdown(s->enemy, p) ||
+              ((dependency == 0x20a || stamp19 || stamp20 || r102_em00 || r102_em03 || arena ||
+                arena_em03 || r102_east_em27(work, p) || r102_area11_em02(work, p)) &&
+               p[0x2f5] == 0) ||
+              (r102_em00 && half(p + 0x640) == 0x10 && !p[0x1650] && p[0x2f5] == 1 &&
+               (p[0x2f6] == 1 || number(word(p + 0x17cc)) > 0)) ||
+              (stamp8 && (p[0x2f5] == 1 || (p[0x2f5] == 7 && !positive_hp(p)))) ||
+              ((stamp19 || stamp20 || west) && (p[0x2f5] == 1 || (p[0x2f5] == 7 && !positive_hp(p)))) ||
+              (r100_west_em03_patrol(work, p) && (p[0x2f5] == 1 || (p[0x2f5] == 7 && !positive_hp(p)))) ||
+              (r100_west_em00_patrol(work, p) &&
+               ((p[0x2f5] == 1 && p[0x2f6] <= 1 && !p[0x2f7]) ||
+                (p[0x2f5] == 7 && !positive_hp(p) && word(p + 0x17b4) == 80))) ||
+              ((arena || arena_em03) && p[0x2f5] == 1) || ((arena || arena_em03) && p[0x2f5] == 7) ||
+              ((stamp20 || arena) && (p[0x2f5] == 0x1d || p[0x2f5] == 0xd)) ||
+              (p[0x2f5] == 0x1d &&
+               ((r100_west_short_grab(work, p) && p[0x2f7] == 1 && p[0x2f6] <= 1) ||
+                r102_grab_escape_counter(work, p) || (r101_arena_em27(work, p) && p[0x2f7] == 1) ||
+                (p[0x2f7] == 1 && p[0x2f6] <= 1 &&
+                 gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,
+                                                            &entry->object.view)))) ||
+              (p[0x2f5] == 0xd && ((r101_arena_em27(work, p) && p[0x2f6] <= 1 && !p[0x2f7]) ||
+                                   registered_em00_wall_getup(s, p) || r102_em00_stamp11(work, p) ||
+                                   r102_em00_stamp7_grab(work, p) ||
+                                   (r102_gate_em0a(work, p) && p[0x2f6] <= 1 && !p[0x2f7]))) ||
+              (arena_em0a && (p[0x2f5] == 1 || p[0x2f5] == 7 || p[0x2f5] == 0xd || p[0x2f5] == 0xf)) ||
+              (p[0x2f5] == 0x13 && arena_landed_wave(s, p)) ||
+              ((dependency == 0x200 || dependency == 0x202 || dependency == 0x203) && p[0x2f5] == 0x11)))
+          return stop(s, 0x24c0f0, GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->state1_phase){
         if(swing_recoil||wait||transformed||(word(p+0x17b4)==5&&registered_em0a_heavy_recoil(s,p))||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;

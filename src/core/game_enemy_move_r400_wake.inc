@@ -21,6 +21,28 @@ static int registered_r400_wake_owner(const gh_enemy202_move*s,const uint8_t*p)
  if(t->loose||t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage)return 0;
  return stamp==2||stamp==3?gh_registered_equipment_owner(e,gh_enemy_timers_held_weapon(t),0x366):!t->held;
 }
+/* EM10/MD1 front hit. 43DB40[248-200] and [252-200] both enter
+ * 24C62C. Keep the R400 source checks separate from EM52's. */
+static int r400_square_reaction(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!registered_r400_wake_owner(s, p) || s->runtime.entry->request.entry_number ||
+      word(p + 0x564) != 0x248 || word(p + 0x17b4) != 3 || word(p + 0x17ac) != half(p + 0x54a) + 3u ||
+      p[0x17c3] || p[0x2f7] || half(p + 0x424) || (s->pending_ai_pc && s->pending_ai_pc != 0x24c3c8))
+    return 0;
+  if ((half(p + 0x2f4) != 1 || p[0x2f6] > 1) && !(half(p + 0x2f4) == 0 && s->state1_phase >= 17))
+    return 0;
+  if (s->state1_phase == 7 && s->substate67_motion.active && !s->substate67_motion.complete) {
+    const size_t row = s->reaction_resource_offset;
+    return (row == 0x1238 || row == 0x1240) &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                      s->runtime.motion, row, row + 4, 0, 2, 0, 1);
+  }
+  if (p[0x2f6] || s->state1_phase >= 8)
+    return completed_registered_motion_call(s, 0, 2, 0) &&
+           (bound_recovery_row(s, 0x1238) || bound_recovery_row(s, 0x1240));
+  return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x13f0);
+}
+
 static int r400_wake_pair(const gh_enemy202_move*s,size_t row,unsigned blend)
 {return bound_recovery_row(s,row)&&completed_registered_motion_call(s,0,blend,2u*s->runtime.entry->object.view.bytes[0x17c3]);}
 static int registered_r400_wait(const gh_enemy202_move*s,const uint8_t*p)
@@ -51,6 +73,8 @@ static int registered_r400_approach(const gh_enemy202_move*s,const uint8_t*p)
 static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!registered_r400_wake_owner(s,p))return 0;
+ if(s->pending_ai_pc==0x24c3c8&&word(p+0x2f4)==0x10001&&
+    s->state1_phase==26&&r400_square_reaction(s,p))return 1;
  if(s->pending_ai_pc==0x211c08&&s->substate67_stage==46&&half(p+0x2f4)==0&&p[0x2f6]<=3&&!p[0x2f7])
   return r400_wake_pair(s,p[0x2f6]==1||p[0x2f6]==2?0x10a8:0x10b0,10);
  if(s->pending_ai_pc==0x213710&&s->substate67_stage==79)return registered_r400_approach(s,p);
@@ -60,22 +84,57 @@ static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
 static int registered_r400_return(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!registered_r400_wake_owner(s,p))return 0;
+ if(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&word(p+0x2f4)==0x20100)
+   return r400_wake_pair(s,0x10a8,0);
  if(s->pending_ai_pc==0x213710&&(s->substate67_stage==78||s->substate67_stage==79))return registered_r400_approach(s,p);
  if(s->pending_ai_pc==0x214298&&s->substate67_stage==60)return r400_wake_pair(s,0x10cc,5)||r400_wake_pair(s,0x10d4,5);
  return (s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)&&s->substate67_stage==105&&p[0x436]&&
   registered_r400_wait(s,p)&&((r400_wake_pair(s,0x13e8,10)&&completed_interval_sample(s->runtime.motion,p,1))||
    (r400_wake_pair(s,0x13f0,10)&&completed_interval_sample(s->runtime.motion,p,0)));
 }
-/* All four near slots enter2653CC; all far slots enter267818.
- * Their >=25 branch returns zero without a draw (including left366).
- * Preserve the exact unported close frontier rather than using EM0B's
- * different265380/266F70 attacks. */
+/* 2653CC, shared by the four EM10 placements' runtime types. The
+ * exchanged 22C has one extra chance to start the stronger attack. */
 static gh_actor_motion_status r400_wake_attack_choice(gh_enemy202_move*s,uint8_t*p,float d,unsigned heat,int*chosen)
 {
  if(!registered_r400_choice(s,p))return stop(s,0x26368c,GH_ACTOR_MOTION_UNSUPPORTED);
  *chosen=0;
- if(d>=(heat<2?4.0f:6.25f)&&(word(p+0x16e0)||d>=25.0f))return GH_ACTOR_MOTION_OK;
- return stop(s,d<(heat<2?4.0f:6.25f)?0x2653cc:0x267818,GH_ACTOR_MOTION_UNSUPPORTED);
+ if (d >= (heat < 2 ? 4.0f : 6.25f)) {
+   if (word(p + 0x16e0) || d >= 25.0f)
+     return GH_ACTOR_MOTION_OK;
+   return stop(s, 0x267818, GH_ACTOR_MOTION_UNSUPPORTED);
+ }
+ if (!s->player || !s->player->bytes || s->player->size < 0x2f6)
+   return stop(s, 0x12c4f0, GH_ACTOR_MOTION_ARGUMENT);
+ gh_game_mt random = s->enemy->entry.b.init->random;
+ uint32_t draw;
+ if (word(p + 0x564) == 0x22c) {
+   if (gh_game_mt_next_0030f348(&random, &draw))
+     return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+   if (draw & 1u)
+     return commit_attack_0026ee40(s, p, random, heat, 0x16, 100, 0, chosen);
+ }
+ if (gh_game_mt_next_0030f348(&random, &draw))
+   return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+ const uint16_t player_mode = half(s->player->bytes + 0x2f4);
+ int check_grab = !(draw & 7u) || player_mode == 0x501 || player_mode == 0x601;
+ if (!check_grab && player_mode == 0x700) {
+   if (gh_game_mt_next_0030f348(&random, &draw))
+     return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+   check_grab = !!(draw & 1u);
+ }
+ if (check_grab) {
+   float from[3], to[3];
+   fenv_t env;
+   if (!position(s->player, from) || !position(&s->enemy->entry.object.view, to) ||
+       !set_round(&env, FE_TOWARDZERO))
+     return stop(s, 0x270d00, GH_ACTOR_MOTION_UNSUPPORTED);
+   const float distance = ordered_abs(sub(from[1], to[1]));
+   if (fesetenv(&env) || !isfinite(distance))
+     return stop(s, 0x270d00, GH_ACTOR_MOTION_CALLEE);
+   if (distance <= number(0x3dcccccdu))
+     return commit_attack_0026ee40(s, p, random, heat, 0x4b, 100, 0, chosen);
+ }
+ return commit_attack_0026ee40(s, p, random, heat, 0x15, 100, 0, chosen);
 }
 
 /* Original23C5F4 ->2744E0 follows the interval1 cue on13E8.

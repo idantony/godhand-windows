@@ -1402,7 +1402,9 @@ static int registered_r303_em78_owner(const gh_enemy_move_actor *);
 static int registered_r303_partner_owner(const gh_enemy_move_actor *);
 static int registered_r302_em52_owner(const gh_enemy_move_actor *);
 static int registered_r400_wake_owner(const gh_enemy202_move *,const uint8_t *);
+static int r400_death_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_r400_wait(const gh_enemy202_move *,const uint8_t *);
+static int r400_square_reaction(const gh_enemy202_move *,const uint8_t *);
 static int registered_r400_approach(const gh_enemy202_move *,const uint8_t *);
 static int registered_r400_choice(const gh_enemy202_move *,const uint8_t *);
 static int registered_r400_return(const gh_enemy202_move *,const uint8_t *);
@@ -4107,7 +4109,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_r400_return(s,p) && dependency != 0x200 && dependency != 0x202 && dependency != 0x203 && dependency != 0x20a &&
         !r604_entry_goto_return(s, p) && !r604_jump_goto_return(s, p) && !r604_arrival_return(s, p) &&
         !r604_near_return(s, p) && !r604_turn_return(s, p) && !r101_em0f_return && !em52_wait_end &&
-        !em52_turn_end && !em52_attack_end && !em56_attack_end && !r302_square_reaction(s, p) &&
+        !em52_turn_end && !em52_attack_end && !em56_attack_end && !r302_square_reaction(s, p) && !r400_square_reaction(s,p) &&
         !r203_far_end && !r202_wait_end && !r203_wait_end && !r206_wait_end && !r203_step_end &&
         !(s->substate67_stage == 106 && r206_initial_step(s, p)) &&
         !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home && !stage6_home &&

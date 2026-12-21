@@ -14,7 +14,7 @@ static int r302_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
    if(gh_actor_motion_matches_pending_enemy_call(e,&s->substate67_motion,m,row,row+4,0,2,0,1))return 1;
   return 0;
  }
- if(phase||s->state1_phase>=8)return gh_actor_motion_bound_r302_square(m);
+ if(phase||s->state1_phase>=8)return gh_actor_motion_bound_front_hit(m);
  return registered_motion(&s->runtime)&&!invalid_registered_motion_witness(s)&&m->bound&&m->complete&&m->sequence_valid&&
   completed_registered_motion_call(s,0,10,0)&&(bound_recovery_row(s,0x24f4)||registered_r302_em52_attack_pair(s,p));
 }
@@ -27,10 +27,24 @@ int gh_enemy_r302_square_sound_request(const gh_actor_model *model,const gh_moti
   q->sequence_record_index||q->sequence_surface||memcmp(q->sequence_record,(uint8_t[12]){0},12))return 0;
  return s->dispatch_pc==0x24c0f0&&(s->pending_ai_pc==0x24c3c8||s->pending_ai_pc==0x24da80)&&s->state1_phase==8&&r302_square_reaction(s,e->object.view.bytes);
 }
-static gh_actor_motion_status r302_square_sound(gh_enemy202_move *s,const gh_motion_sound_request *request,uint32_t *handle,uint32_t *pc)
+int gh_enemy_r400_square_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  return s && q && q == &s->reaction_sound && m == &e->initialize.model.model &&
+         s->runtime.motion == m->motion_owner && q->model == m && q->actor == &e->object.view &&
+         !q->other_actor && !q->part && q->bank == 1 && !q->program && !q->argument7 && !q->argument8 &&
+         !q->sequence_owner && !q->sequence_record_index && !q->sequence_surface &&
+         !memcmp(q->sequence_record, (uint8_t[12]){0}, 12) && s->dispatch_pc == 0x24c0f0 &&
+         s->pending_ai_pc == 0x24c3c8 && s->state1_phase == 8 &&
+         r400_square_reaction(s, e->object.view.bytes);
+}
+static gh_actor_motion_status registered_front_hit_sound(gh_enemy202_move *s,
+                                                         const gh_motion_sound_request *request,
+                                                         uint32_t *handle, uint32_t *pc)
 {
  gh_actor_motion *m=s->runtime.motion;
- if(!m||!m->b.sound||!r302_square_reaction(s,m->b.model->root.bytes)||s->runtime.entry->reaction_move)
+ if(!m||!m->b.sound||(!r302_square_reaction(s,m->b.model->root.bytes)&&!r400_square_reaction(s,m->b.model->root.bytes))||s->runtime.entry->reaction_move)
   return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
  s->reaction_sound=*request;s->runtime.entry->reaction_move=s;
  gh_actor_motion_status status=m->b.sound(m->b.sound_context,&s->reaction_sound,handle,pc);

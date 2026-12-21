@@ -4550,12 +4550,48 @@ static int r203_shield_wait_voice(const struct voice*v,const gh_sequence_sound_p
     c->motion.offset==w(r+0x13f0)&&c->sequence_offset==w(r+0x13f4);
 }
 
+/* EM48 program zero and its single alternate share a pitch range. */
+static int r400_square_voice(const struct voice *v, const gh_sequence_sound_proof *origin,
+                             const uint8_t *sample)
+{
+  const gh_actor_model *m = v->model;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (origin || !e || !m->work || m->work->room != 0x400 || e->request.object_kind != 0x210 ||
+      e->request.entry_number || e->request.dependency_kind != 0x248 ||
+      e->initialize.model.occurrence != 1 || m != &e->initialize.model.model ||
+      !gh_enemy_entry_model_has_registered_resource(m) || !v->direct_request || !v->source_owner ||
+      v->part_index != -1 || v->variants != 1 || v->requested_program || v->requested_bank <= 0 ||
+      v->requested_bank != v->info.bank ||
+      (!v->registered_finite_voice &&
+       !gh_enemy_r400_square_sound_request(m, (const gh_motion_sound_request *)v->request_key)))
+    return 0;
+  const unsigned selected = (uint16_t)v->info.program;
+  const uint8_t *p = v->descriptor;
+  static const uint32_t offsets[] = {0x4590, 0x4f40};
+  if (selected >= 2 || w(p) != ((selected << 16) | (uint16_t)v->info.bank) ||
+      w(p + 4) != 0x02280000u + selected || w(p + 8) != 0x255 || w(p + 12) != 0x00200000u ||
+      w(p + 16) != 0x007f007fu || w(p + 20) != 0x005a0040u || w(p + 24) != 0x00c8ff38u ||
+      w(p + 28) != 0x10000 || w(p + 32) != (selected ? 0x10045u : 0x10145u) || w(p + 36) != 0x400u ||
+      w(p + 40) != 0xffffu || w(p + 44))
+    return 0;
+  return !sample || (w(sample) == offsets[selected] && w(sample + 4) == 11025u &&
+                     w(sample + 8) == 0x5fcb80ffu && !w(sample + 12));
+}
+
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (r400_square_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r400_square_voice(v, origin, sample->data);
+  }
  if(r203_shield_wait_voice(v,origin,NULL)){
   return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&sample->size==16&&tail->size>=16&&
     r203_shield_wait_voice(v,origin,sample->data);
+ }
+ if (r400_death_voice(v, origin, NULL)) {
+   return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+          sample->size == 16 && tail->size >= 16 && r400_death_voice(v, origin, sample->data);
  }
  if(r400_recovery_voice(v,origin,NULL)){
   return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
@@ -9521,8 +9557,24 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->finite_resource_bytes=entry->resource.file_extent;
    }
   }
-  if((!origin||resolved_origin||!origin->source_bank||r801_a9_ground(v,origin)||om350_sequence_origin(v,origin))&&!legacy_attached_descriptor(s,v))
-   bind_finite_voice(s,v,origin);
+  const int r400_death_request =
+      v->model && v->model->work && v->model->work->room == 0x400 && v->model->enemy_entry &&
+      v->model->enemy_entry->request.object_kind == 0x210 && v->direct_request && v->requested_program == 8;
+  const int r400_front_request =
+      v->model && v->model->work && v->model->work->room == 0x400 && v->model->enemy_entry &&
+      v->model->enemy_entry->request.object_kind == 0x210 &&
+      v->model->enemy_entry->request.dependency_kind == 0x248 &&
+      !v->model->enemy_entry->request.entry_number && v->direct_request && v->requested_program == 0;
+  if (r400_front_request && !v->registered_finite_voice && !r400_square_voice(v, origin, NULL))
+    return unsupported(s, 0x2cbf78);
+  if (r400_death_request && !v->registered_finite_voice && !r400_death_voice(v, origin, NULL))
+    return unsupported(s, 0x2cbf78);
+  if (r400_front_request || r400_death_request ||
+      ((!origin || resolved_origin || !origin->source_bank || r801_a9_ground(v, origin) ||
+        om350_sequence_origin(v, origin)) &&
+       !legacy_attached_descriptor(s, v)))
+    bind_finite_voice(s, v, origin);
+  if((r400_front_request||r400_death_request)&&!v->registered_finite_voice)return unsupported(s,0x2cbf78);
   int suppressed;
   gh_voice_status duplicate=attached_duplicate(s,v,&suppressed);
   if(duplicate){

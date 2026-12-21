@@ -1181,6 +1181,55 @@ static int balcony_counter_death(const gh_enemy202_move *s,const uint8_t *p)
             completed_registered_motion_call(s,0,0,0));
 }
 
+/* 443AC0[248-205] ->25EAF0: EM10 uses 1338/1340, one MT draw.
+ * Retain the real stamp0 MD1 and lethal Give07 receipt after C1 release. */
+static int r400_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || !p || positive_hp(p) || p[0x2f4] != 2 || p[0x2f7] || !registered_motion(&s->runtime) ||
+      invalid_registered_motion_witness(s) || !registered_own_motion_resource(s))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (e != &s->enemy->entry || m != &s->enemy->motion.motion || !e->b.work || e->b.work->room != 0x400 ||
+      e->request.object_kind != 0x210 || e->request.entry_number || e->request.dependency_kind != 0x248 ||
+      e->request.flags || e->request.dependency_flags || e->initialize.model.occurrence != 1 ||
+      e->resource.file_extent != 3634176u || m->b.model != &e->initialize.model.model ||
+      !gh_enemy_entry_model_has_registered_resource(m->b.model) || m->b.model->root.bytes != p ||
+      word(p + 0x564) != 0x248 || half(p + 0x640) || word(p + 0x1644) || word(p + 0x1648) != 0x248 ||
+      word(p + 0x164c) || p[0x1650] || p[0x1651] || p[0x17c3] ||
+      memcmp(p + 0x17b8, (const uint8_t[]){1, 1, 0, 1, 0, 1}, 6) || !word(p + 0x17ac) ||
+      word(p + 0x17ac) > 3 || word(p + 0x17b4) != 3 || s->enemy->timers.held || s->enemy->timers.loose ||
+      s->enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0))
+    return 0;
+  /* 25F1F0 has deliberately released the original invocation after the
+  * terminal native sample; fresh Move calls continue the authored fade. */
+  if (p[0x2f5] == 2 && p[0x2f6] >= 1 && p[0x2f6] <= 4 && !m->original_call.complete &&
+      (word(p + 0x16d4) & 0x101002u) == 2u && p[0x531] == 0xff && (half(p + 0x62c) & 4u) &&
+      !half(p + 0x434) && p[0x436] && m->bound && m->complete && m->sequence_valid &&
+      !(m->motion.flags & 1u) && number(word(p + 0x430)) == (float)(m->motion.frames - 1) &&
+      (bound_recovery_row(s, 0x1338) || bound_recovery_row(s, 0x1340)))
+    return 1;
+  if (!m->original_call.release_previous)
+    return 0;
+  if (!p[0x2f5] && !p[0x2f6] && s->death_phase < 2)
+    return bound_recovery_row(s, 0x13f0) && completed_registered_motion_call(s, 0, 10, 0);
+  return (bound_recovery_row(s, 0x1338) || bound_recovery_row(s, 0x1340)) &&
+         completed_registered_motion_call(s, 0, 5, 0);
+}
+
+int gh_enemy_r400_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  if (!m || !q || m->native_identity != m || !m->enemy_entry || !m->enemy_entry->reaction_move)
+    return 0;
+  const gh_enemy202_move *s = m->enemy_entry->reaction_move;
+  return s->runtime.entry == m->enemy_entry && s->runtime.motion == m->motion_owner &&
+         r400_death_owner(s, m->root.bytes) && s->death_phase == 4 && s->pending_ai_pc == 0x25e790 &&
+         q == &s->reaction_sound && q->model == m && q->actor == &m->enemy_entry->object.view &&
+         q->bank == 1 && q->program == 8 && !word(m->root.bytes + 0x424) && !q->other_actor && !q->part &&
+         !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
+         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+}
+
 static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -1246,7 +1295,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
         if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&!r203_partner_death(s,p)&&!r203_retained_boss(s,p)&&!r202_death_owner(s,p)&&!r202_escort_death_owner(s,p)&&!r302_death_owner(s,p)&&!late_death_owner(s,p)&&
-           !registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
+           !r400_death_owner(s,p)&&!registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1337,7 +1386,10 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room);
             const int gate_em0a=r104||r202||arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p)||
                 r203_em0b_square_response(s,p);
-            const size_t partner=r302_death_owner(s,p)?0x1338:r202_escort_death_owner(s,p)?0x1760:r203_partner_death(s,p)?(word(p+0x564)==0x208?0x1760:0x1338):0;
+            const size_t partner = (r400_death_owner(s, p) || r302_death_owner(s, p)) ? 0x1338
+                                   : r202_escort_death_owner(s, p)                    ? 0x1760
+                                   : r203_partner_death(s, p) ? (word(p + 0x564) == 0x208 ? 0x1760 : 0x1338)
+                                                              : 0;
             const size_t required=partner?partner+16:gate_em0a?0xadc:0x348;
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -1376,7 +1428,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
          * no decrement when the shared manager byte is zero. */
         if(!s->pending_transform_resource&&!(word(p+0x16d4)&0x1000000u)&&
            !(word(p+0x1644)&0x800000u)&&entry->b.init->enemies[0x53e]&&
-           registered_default_death_owner(s,p)&&
+           (registered_default_death_owner(s,p)||r400_death_owner(s,p))&&
            gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)){
             /* 25FE98 -> 294998 decrements the nonzero signed byte, then
              * 25FEA8/B0 returns0 before flags200, quota or any MT draw.
@@ -1399,7 +1451,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         s->death_phase=4;
     }
     if(s->death_phase==4&&(gh_enemy203_is_r104_entry(&entry->request,work->room)||
-       r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p)||late_death_owner(s,p))){
+       r400_death_owner(s,p)||r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p)||late_death_owner(s,p))){
         gh_actor_motion_status status=registered_death_sound(s,p,8);
         if(status)return status;
         ++p[0x2f6];s->death_phase=5;

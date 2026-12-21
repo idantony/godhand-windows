@@ -123,9 +123,39 @@ static void half(uint8_t*p,uint16_t v){memcpy(p,&v,2);}
  * The effect retains actor/resource ownership after the original C1 returns. */
 /* EM0C jump 74 and 75 landings issue CORE58:2 from their own sequences.
  * Capture the live resource once; native dust may outlive that C1. */
+/* Original R400 EM10 stamp0's standing death emits explicit-root
+ * CORE58:2 from1338/1340. Native dust may retain that resource past C1. */
+static int r400_death_effect_owner(const gh_actor_model *model, const gh_title_player_view *actor,
+                                   int issuing)
+{
+  if (!model || !actor || !actor->bytes || actor->size < 0x1898 || !model->work ||
+      model->work->room != 0x400 || !gh_enemy_entry_model_is_registered(model) ||
+      !gh_enemy_entry_model_has_registered_resource(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = actor->bytes;
+  if (!e || actor != &e->object.view || model != &e->initialize.model.model || model->root.bytes != p ||
+      e->request.object_kind != 0x210 || e->request.entry_number || e->request.dependency_kind != 0x248 ||
+      e->request.flags || e->request.dependency_flags || e->initialize.model.occurrence != 1 ||
+      e->resource.file_extent != 3634176u || w(p + 0x564) != 0x248 || h(p + 0x640) || p[0x1650] ||
+      p[0x1651] || w(p + 0x1644) || w(p + 0x1648) != 0x248 || w(p + 0x164c))
+    return 0;
+  if (!issuing)
+    return 1;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *r = e->resource.bytes;
+  return m && m->b.model == model && m->b.resource == r && m->b.resource_bytes == e->resource.file_extent &&
+         !h(p + 0x54a) && w(p + 0x17ac) && w(p + 0x17ac) <= 3 && w(p + 0x17b4) == 3 &&
+         w(p + 0x2f4) == 0x10002u && !p[0x17c3] && !m->start_frame_bits && m->blend_frames == 5 &&
+         !m->flags && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+         ((m->motion.offset == w(r + 0x1338) && m->sequence_offset == w(r + 0x133c)) ||
+          (m->motion.offset == w(r + 0x1340) && m->sequence_offset == w(r + 0x1344)));
+}
+
 static int r206_jump_landing_source(const gh_actor_model *model, const gh_title_player_view *actor,
                                     int issuing)
 {
+  if(r400_death_effect_owner(model,actor,issuing))return 1;
   if (!model || !actor || !actor->bytes || actor->size < 0x17c4 || !model->work ||
       model->work->room != 0x206 || !gh_enemy_entry_model_is_registered(model) ||
       !gh_enemy_entry_model_has_registered_resource(model))
@@ -2767,7 +2797,7 @@ static int r104_em03_ground_record(const gh_game_effects *effects,gh_effect_view
 
 static int actor_ambient_request(const gh_effect_create_request *request)
 {
- return request->bank==0x58&&(request->index==0xb||request->index==0xc||request->index==0xe);
+ return request->bank==0x58&&(request->index==0xb||request->index==0xc||request->index==0xe||request->index==0x6d);
 }
 
 static int actor_ambient_request_bound(const gh_effect_create_call *c,const gh_effect_create_bindings *b)
@@ -5532,10 +5562,34 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
  return part<v->model->part_count&&v->part==v->model->parts+part;
 }
 
+/* Original2685D0 is independent of the current AI state. All seven
+ * authored R400 EM10/TXE entries select6D via445000, including shield MD0/2. */
+static int r400_ambient_effect_owner(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  if (!model || !actor || !actor->bytes || actor->size < 0x1898 || !model->work ||
+      model->work->room != 0x400 || !gh_enemy_entry_model_is_registered(model) ||
+      !gh_enemy_entry_model_has_registered_resource(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = actor->bytes;
+  if (!e || actor != &e->object.view || model != &e->initialize.model.model || model->root.bytes != p ||
+      !gh_enemy_stage4_is_cem00_entry(&e->request, 0x400) || e->request.object_kind != 0x210 ||
+      e->resource.file_extent != 3634176u)
+    return 0;
+  static const uint16_t runtime[] = {0x248, 0x24c, 0x21d, 0x22c, 0x24c, 0x248, 0x21d};
+  static const uint8_t md[] = {1, 1, 2, 0, 1, 1, 2};
+  const unsigned stamp = e->request.entry_number;
+  return stamp < 7 && e->initialize.model.occurrence == md[stamp] && w(p + 0x564) == runtime[stamp] &&
+         h(p + 0x640) == stamp && !p[0x1650] && p[0x1651] == stamp && w(p + 0x1644) == e->request.flags &&
+         w(p + 0x1648) == e->request.dependency_kind && w(p + 0x164c) == e->request.dependency_flags;
+}
+
 unsigned gh_effect_enemy_ambient_member(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  if(!registered_enemy_resource_owner(model,actor))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
+ /* 445000[248-200] ->268720 chooses CORE58:6D, retaining EM10/MD1. */
+ if(r400_ambient_effect_owner(model,actor))return 0x6d;
  if(entry->request.object_kind!=0x202)return 0;
  /* The factory keeps the authored MD occurrence when +564 becomes 0227.
   * The environment table reads the live dependency on that same object. */
@@ -5561,7 +5615,7 @@ static int enemy_ambient_row(const gh_game_effects *owner,unsigned index,gh_effe
   }
   return 0;
  }
- if((index!=0xb&&index!=0xc&&index!=0xe)||!record.bytes||record.size!=0x2f0)return 0;
+ if((index!=0xb&&index!=0xc&&index!=0xe&&index!=0x6d)||!record.bytes||record.size!=0x2f0)return 0;
  const uint8_t *row=record.bytes;
  const uint32_t header=index==0xe?0x1e308010u:0x1e300010u;
  if(w(row)!=header||w(row+4)!=0x00800000u||
@@ -6019,7 +6073,7 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
    gh_effect_est_at_00306030(v->creator,0x58,2,&est)||est.size!=16+0x2f0||w(est.bytes+4)!=1)return 0;
   return v->record.bytes==est.bytes+16&&w(v->record.bytes)==0x1e3e8010u&&w(v->record.bytes+4)==0x00c00000u&&v->record.bytes[0x133]==0x1a&&w(v->payload+0x110)==UINT32_MAX;
  }
- if (v->model->work && v->model->work->room == 0x206 && v->model->enemy_entry &&
+ if (v->model->work && v->model->enemy_entry &&
      r206_jump_landing_source(v->model, v->actor, 0)) {
    const emitter_metadata *m = emitter_creator_record(v);
    gh_effect_view est;
@@ -11156,7 +11210,7 @@ gh_effect_status gh_effect_create_detach_event_enemy(gh_game_effects *e,const gh
   const uint8_t *x=v.payload;
   if(w(x+4)||w(x+8)||w(x+12)||w(x+16)||w(x+0x114)||w(x+0x120))continue;
   const uint32_t tag=w(x+0x23a);
-  if(!(((tag==0xb0058||tag==0xc0058)&&m->enemy_ambient_member&&!m->type&&
+  if(!(((tag==0xb0058||tag==0xc0058||tag==0x6d0058)&&m->enemy_ambient_member&&!m->type&&
         gh_effect_enemy_light_esp_is_bound(e,&v))||
        (tag==0x310058&&(!m->type||m->type==9||m->type==0x1a)&&gh_effect_r200_attack_esp_is_bound(e,&v))||
        (tag==0x30058&&m->burst.handle&&gh_effect_devil_esp_is_bound(e,&v))))continue;

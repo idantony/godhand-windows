@@ -2,6 +2,7 @@
 #include "enemy_se_banks.h"
 #include "sound_control.h"
 #include "r400_wait_give07_fixture.inc"
+#include "r400_ambient_registry_fixture.inc"
 /* Original registered R400 EMS actors, real SE/PCM. Output is muted; CORE
  * footsteps also execute the original normalized request and real muted PCM. */
 typedef struct {gh_audio_registry*audio;gh_audio_output*output;gh_se_voice_engine*voices;gh_enemy_se_banks*banks;
@@ -24,24 +25,39 @@ static gh_actor_motion_status r400_wake_voice(void*opaque,const gh_motion_sound_
  C(request->model==&r->actor->entry.initialize.model.model);
  if(core){C(gh_actor_motion_sequence_sound_proof(request,&proof)&&!proof.source_bank&&proof.source_program==0xaa&&
    gh_actor_sequence_core_footstep_base(&proof)==request->program);r->foot++;}
- else if(direct){C(request->bank==1&&(request->program==10||request->program==11));}
+ else if(direct){C(request->bank==1&&(request->program==8||request->program==10||request->program==11));}
  else C(gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.source_bank==1&&proof.source_program==16&&!proof.record_index);
  gh_actor_motion*m=&r->actor->motion.motion;uint8_t*p=r->actor->entry.object.view.bytes;
- if(!core&&!direct){
+ if(!core&&(!direct||request->program==8)){
   const gh_game_mt before=r->actor->entry.b.init->random;const unsigned old_draws=r->draws;
   gh_sound_span programs,sys,samples,afd;C(!gh_audio_bank_views(r->audio,(int16_t)r->bank,&programs,&sys,&samples,&afd));
-  const size_t table=word(programs.data+4);uint8_t*age=(uint8_t*)programs.data+table+16*48+34;
-  uint8_t*sample=(uint8_t*)sys.data+12*16;const uint8_t old_age=*age;const uint32_t old_rate=word(sample+4);
+  const size_t table=word(programs.data+4);uint8_t*age=(uint8_t*)programs.data+table+(size_t)request->program*48+34;
+  uint8_t*sample=(uint8_t*)sys.data+(request->program==8?6:12)*16;uint8_t*alt_age=direct?age+48:age,*alt_sample=direct?sample+16:sample;
+  const uint8_t old_age=*age,old_alt_age=*alt_age;const uint32_t old_rate=word(sample+4),old_alt_rate=word(alt_sample+4);
   for(unsigned bad=0;bad<4;bad++){
    if(!bad)r->actor->entry.resource.source.generation++;
    if(bad==1)m->original_call.release_previous=0;
-   if(bad==2)*age=2;
-   if(bad==3)put(sample+4,11026);
-   uint32_t denied=0;const gh_voice_status status=gh_se_voice_request_attached_sequence_resolved(r->voices,r,request,request->model,-1,
-    (int16_t)r->bank,16,0,0,r400_wake_env,r,r400_wake_draw,r,&denied,request,r->banks);
+   if (bad == 2) {
+     *age = 2;
+     *alt_age = 2;
+   }
+   if (bad == 3) {
+     put(sample + 4, 11026);
+     put(alt_sample + 4, 11026);
+   }
+   uint32_t denied = 0;
+   const gh_voice_status status =
+       direct ? gh_se_voice_request_attached(r->voices, r, request, request->model, -1, (int16_t)r->bank,
+                                             request->program, 0, 0, r400_wake_env, r, r400_wake_draw, r,
+                                             &denied)
+              : gh_se_voice_request_attached_sequence_resolved(
+                    r->voices, r, request, request->model, -1, (int16_t)r->bank, request->program, 0, 0,
+                    r400_wake_env, r, r400_wake_draw, r, &denied, request, r->banks);
+   if (direct && status == GH_VOICE_OK)
+     fprintf(stderr, "R400 death voice negative accepted bad%u\n", bad);
    C(status!=GH_VOICE_OK&&!denied);C(!gh_se_voice_abort_attached_owner(r->voices,r));
    if(!bad)r->actor->entry.resource.source.generation--;
-   m->original_call.release_previous=1;*age=old_age;put(sample+4,old_rate);
+   m->original_call.release_previous=1;*age=old_age;*alt_age=old_alt_age;put(sample+4,old_rate);put(alt_sample+4,old_alt_rate);
    r->actor->entry.b.init->random=before;r->draws=old_draws;
   }
  }
@@ -62,9 +78,11 @@ static gh_actor_motion_status r400_wake_voice(void*opaque,const gh_motion_sound_
  put(p+0x2f4,state);r->pcm++;if(direct)r->direct++;else if(!core)r->local16++;
  C(!gh_se_voice_abort_attached_owner(r->voices,r));return GH_ACTOR_MOTION_OK;
 }
+#include "r400_front_hit_fixture.inc"
 static void verify_r400_wake_paths(gh_disc*disc,gh_enemy_actor*a,gh_title_player_view*player,const gh_bundle*room,
  gh_scene_nearcheck*nav,gh_scene_at_manager*at,const gh_object_opacity_environment*opacity,const uint8_t*elf,size_t elf_bytes)
 {
+ check_r400_ambient_registry(a);
  gh_game_init_state*init=a->entry.b.init;gh_boot_work*work=a->entry.b.work;gh_actor_motion*m=&a->motion.motion;
  uint8_t*p=a->entry.object.view.bytes;gh_enemy_actor*old_actor=malloc(sizeof(*a));gh_game_init_state*old_init=malloc(sizeof(*init));
  uint8_t*old_raw=malloc(a->entry.object.view.size),*old_player=malloc(player->size);C(old_actor&&old_init&&old_raw&&old_player);
@@ -110,7 +128,13 @@ static void verify_r400_wake_paths(gh_disc*disc,gh_enemy_actor*a,gh_title_player
     same==hash(p,a->entry.object.view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
    if(!bad)a->entry.resource.source.generation--;m->original_call.candidate_offset=candidate;m->original_call.release_previous=1;
   }
-  if(!a->entry.request.entry_number&&!six_c&&!bit)check_r400_wait_give07(a,player);
+  if (!a->entry.request.entry_number && !six_c && !bit) {
+    const r400_wake_rig old_rig = rig;
+    check_r400_wait_give07(a, player, nav, at, room, opacity, &fx, elf, elf_bytes, &rig.draws);
+    rig = old_rig;
+  }
+  if (!a->entry.request.entry_number && !six_c && !bit)
+    check_r400_square_recovery(&rig, a, player, nav, at, room, opacity, &fx, elf, elf_bytes);
   unsigned frames=0;
   for(;frames<140&&p[0x2f5]==(six_c?0x6c:0x6b);frames++){
    gh_enemy202_move next={0};C(!gh_enemy202_move_bind_navigation(&next,nav)&&!gh_enemy202_move_bind_scene_jump(&next,at,room)&&

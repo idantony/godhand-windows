@@ -1480,7 +1480,9 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int r202_square=!triangle&&r202_square_reaction(s,p);
     const int escort_hit=r202_square&&dependency==0x205;
     const int em52_reaction=!strike&&r302_square_reaction(s,p);
-    const int em52_square=!triangle&&em52_reaction,em52_strong=triangle&&em52_reaction;
+    const int em52_strong=triangle&&em52_reaction;
+    const int em10_square=!triangle&&!strike&&dependency==0x248&&r400_square_reaction(s,p);
+    const int front_square=(!triangle&&em52_reaction)||em10_square;
     const int em0b_square=!triangle&&dependency==0x20b&&r203_em0b_square_response(s,p);
     const int em0a_square=!triangle&&(dependency==0x20a||em0b_square);
     const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
@@ -1621,7 +1623,7 @@ resume_drop:
             const gh_object_view *resource=&owner->resource;
             if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
             const size_t minimum=escort_hit?0x1690u:devil?0x1d10u:registered_em0a_square?0x9c8u:(r104||r202_square)?(triangle?0x9e0u:0x9c8u):
-                (arena_boss||r200_em1a||em52_reaction)?(triangle?0x1258u:0x1248u):
+                (arena_boss||r200_em1a||em52_reaction||em10_square)?(triangle?0x1258u:0x1248u):
                 em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -1673,7 +1675,7 @@ resume_drop:
             }else if(triangle) {
                 const uint32_t offset=(dependency==0x200||dependency==0x227)?0x2e0u:0x784u;
                 s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
-            }else if(boss_square||em52_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
+            }else if(boss_square||front_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
             else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||em27_combo_front(s,p))
                 s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;
             else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
@@ -1719,7 +1721,7 @@ rear_reaction:
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
         gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
-            em52_reaction?r302_square_sound(s,&request,&handle,&pc):
+            (em52_reaction||em10_square)?registered_front_hit_sound(s,&request,&handle,&pc):
             motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=9;
@@ -1852,7 +1854,7 @@ rear_reaction:
      * Unlike 24E140, Square never clears or tests the old 568 value. */
     const int r105_square_stun=!triangle&&word(p+0x2f4)==0x10001&&
         number(word(p+0x17cc))>0&&r105_square_stun_clip(s,p);
-    const int common_square_recovery=em52_square||escort_hit||boss_square||bound_em0a_square||bound_md4_square||
+    const int common_square_recovery=front_square||escort_hit||boss_square||bound_em0a_square||bound_md4_square||
         (!triangle&&devil&&registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-
@@ -2138,6 +2140,13 @@ static gh_actor_motion_status prepare_street_transform(gh_enemy202_move *s,const
     uint32_t draw;
     if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
         return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* 260054..8C: ordinary chapters >=3 keep all three original
+     * remainder choices. The early street override does not apply R400. */
+    if (!dependency) {
+      if (entry->b.work->room != 0x400 || heat_category(s) != 1 || !r400_death_owner(s, p))
+        return stop(s, 0x260014, GH_ACTOR_MOTION_UNSUPPORTED);
+      dependency = 0x220u + draw % 3u;
+    }
     s->death_transform_request=(gh_enemy_request){
         .object_kind=0x220,.dependency_kind=(uint16_t)dependency,.yaw_bits=word(p+0x104),
         .flags=flags,.entry_number=0xff
@@ -2219,7 +2228,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
               registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
         if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
            entry->object.view.bytes!=p||!entry->published||!registered_motion(&s->runtime)||
-           entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2&&!md1)||
+           entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2&&!md1&&!(caller_flags==0&&r400_death_owner(s,p)))||
            !(word(p+0x16d0)&0x200u)||(word(p+0x16d4)&0x1000000u)||
            manager->enemies[0x53e]||(rank!=1&&rank!=2&&rank!=3&&!(md2&&rank==5&&entry->b.work->room==0x101)))
             return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -2245,11 +2254,12 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         const unsigned rank=heat_category(s);
         const int top=rank==5&&entry->b.work->room==0x101&&
             (md2_exhaustion_landed(s,p)||carrier_landed(s,p));
-        if(entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3&&!top))
+        if(!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
+           (entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3&&!top)))
             return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t flags=caller_flags;
         if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
-        const gh_actor_motion_status status=prepare_street_transform(s,p,flags,top?0x221:0x220);
+        const gh_actor_motion_status status=prepare_street_transform(s,p,flags,entry->b.work->room==0x400?0u:top?0x221:0x220);
         if(status)return status;
         s->transform_submit_stage=1;
     }

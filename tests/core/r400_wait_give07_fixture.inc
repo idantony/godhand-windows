@@ -1,7 +1,33 @@
 #include "game_hitarea_internal.h"
+#include "game_enemy_r400_wake.h"
+typedef struct {
+  unsigned calls;
+  int allow;
+  gh_motion_sound_consumer sound;
+  void *context;
+  unsigned *draws;
+} r400_death_cue_probe;
+static gh_actor_motion_status r400_death_cue(void *ctx, const gh_motion_sound_request *q, uint32_t *h,
+                                             uint32_t *pc)
+{
+  r400_death_cue_probe *s = ctx;
+  s->calls++;
+  *h = 0;
+  *pc = 0;
+  C(gh_enemy_r400_death_sound_request(q->model, q));
+  if (!s->allow) {
+    *pc = 0x2cba48;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  return s->sound(s->context, q, h, pc);
+}
 static uint16_t r400_take_half(const void *p){uint16_t v;memcpy(&v,p,2);return v;}
 /* Called only after the real stamp0 EMS Init and native 13F0 C1/sample. */
-static void check_r400_wait_give07(gh_enemy_actor *a,gh_title_player_view *player)
+static void check_r400_wait_give07(gh_enemy_actor *a, gh_title_player_view *player, gh_scene_nearcheck *nav,
+                                   gh_scene_at_manager *at, const gh_bundle *room,
+                                   const gh_object_opacity_environment *opacity,
+                                   const gh_effect_create_bindings *fx, const uint8_t *elf,
+                                   size_t elf_bytes, unsigned *voice_draws)
 {
  gh_game_init_state *init=a->entry.b.init;gh_hitarea_object *body=&a->hitareas.units[0];
  uint8_t *p=a->entry.object.view.bytes;
@@ -33,7 +59,51 @@ static void check_r400_wait_give07(gh_enemy_actor *a,gh_title_player_view *playe
   C(!gh_enemy202_hit_stun_0028ed28(a,&pc)&&!memcmp(&post,&init->random,sizeof(post)));
   hit.phase=9;
   C(!gh_enemy202_impact_00271810(&hit,a,player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10);
-
+  if (sample < 2) {
+    r400_death_cue_probe cue = {.sound = a->motion.motion.b.sound,
+                                .context = a->motion.motion.b.sound_context,
+                                .draws = voice_draws};
+    put(p + 0x16d0, word(p + 0x16d0) | 0x200u);
+    init->enemies[0x53e] = 1;
+    a->motion.motion.b.sound = r400_death_cue;
+    a->motion.motion.b.sound_context = &cue;
+    gh_enemy202_move move = {0};
+    C(!gh_enemy202_move_bind_navigation(&move, nav) && !gh_enemy202_move_bind_scene_jump(&move, at, room) &&
+      !gh_enemy202_move_bind_opacity(&move, opacity) && !gh_enemy202_move_bind_impact(&move, fx) &&
+      !gh_enemy202_move_bind_player_aux_698(&move, NULL));
+    /* Original MT remainder selects the two authored8/9 voices. */
+    unsigned seed = 0;
+    uint32_t draw = 0, variant = 0;
+    gh_game_mt expected = {0};
+    for (; seed < 1000; seed++) {
+      gh_game_mt_seed_0030f2b0(&expected, seed);
+      C(!gh_game_mt_next_0030f348(&expected, &draw) && !gh_game_mt_next_0030f348(&expected, &variant));
+      if ((variant & 1u) == sample)
+        break;
+    }
+    C(seed < 1000);
+    gh_game_mt_seed_0030f2b0(&init->random, seed);
+    expected = init->random;
+    C(!gh_game_mt_next_0030f348(&expected, &draw));
+    gh_actor_motion_status death = gh_enemy202_move_00208be0(&move, a, player, elf, elf_bytes);
+    fprintf(stderr, "R400 native death status%d pc%X phase%u row%X cue%u\n", death, move.frontier,
+            move.death_phase, (unsigned)move.reaction_resource_offset, cue.calls);
+    C(death == GH_ACTOR_MOTION_UNSUPPORTED && move.frontier == 0x2cba48 && move.death_phase == 4 &&
+      cue.calls == 1 && !init->enemies[0x53e] &&
+      move.reaction_resource_offset == 0x1338 + 8u * (draw & 1u) &&
+      !memcmp(&expected, &init->random, sizeof(expected)));
+    C(a->motion.motion.original_call.complete && a->motion.motion.original_call.release_previous &&
+      a->motion.motion.original_call.blend_frames == 5);
+    cue.allow = 1;
+    const unsigned previous_draws = *voice_draws;
+    const gh_actor_motion_status resumed = gh_enemy202_move_00208be0(&move, a, player, elf, elf_bytes);
+    for (unsigned i = previous_draws; i < *voice_draws; i++)
+      C(!gh_game_mt_next_0030f348(&expected, &draw));
+    fprintf(stderr, "R400 death retry status%d pc%X phase%u cues%u ret%d state%X\n", resumed, move.frontier,
+            move.death_phase, cue.calls, move.original_returned, word(p + 0x2f4));
+    C(!resumed && move.original_returned && cue.calls == 2 && p[0x2f6] == 1 &&
+      !memcmp(&expected, &init->random, sizeof(expected)));
+  }
  }
  *a=saved;*init=*old_init;memcpy(p,raw,a->entry.object.view.size);memcpy(body->bytes,hitbytes,body->size);memcpy(player->bytes,pl,player->size);
  init->hitarea_native->last_hit_actors[body->index]=old_source;
