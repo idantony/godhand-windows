@@ -1295,6 +1295,22 @@ int main(int argc,char **argv)
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));
     free(ses);
+    /* The lever's switch at 1A4910 uses internal PCM. The door motor
+     * that follows uses an independent ADX member. */
+    {
+        voices=new_engine(registry,disc,&control,elf,elf_bytes);
+        uint32_t invalid=99;
+        CHECK(gh_se_voice_request_origin(voices,2,0x85,-1,-1,0,1,&invalid)==GH_VOICE_UNSUPPORTED&&!invalid);
+        uint32_t effect=request(voices,0x85);
+        gh_se_voice_info info=voice_info(voices,effect);
+        /* 285 source blocks at the selected pitch are resampled to the mix rate. */
+        CHECK(info.pending&&info.sample_slot==10&&info.rate==14000&&info.frames==27376);
+        CHECK(info.pitch_q12==1194&&info.adsr1==0x80ff&&info.adsr2==0x5fc0);
+        uint32_t duplicate=99;
+        CHECK(!gh_se_voice_request_origin(voices,2,0x85,-1,-1,0,0,&duplicate)&&!duplicate);
+        CHECK(!gh_se_voice_external_adx_nodes(voices));
+        gh_se_voice_destroy(voices);
+    }
     /* R206 TS 22 loops from ADPCM block 160. A repeated pass follows
      * the first 723 blocks in the native voice buffer. */
     {
