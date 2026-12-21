@@ -1957,6 +1957,50 @@ static int r608_event_motion(const gh_actor_motion_bindings*b,size_t motion,size
   motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
 }
 
+/* EM06's registered R203 leader owns the 224A28/225E30 C1 rows.
+ * This certificate does not select an attack or consume random numbers. */
+int gh_actor_motion_r203_em0b_owner(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||b->work->room!=0x203||!b->resource||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_actor_model*m=b->model;const gh_enemy_entry*e=m->enemy_entry;const uint8_t*p=m->root.bytes;
+ if(!e||!p||m!=&e->initialize.model.model||m->root.size<0x1978||m->native_identity!=m||
+    m->work!=b->work||e->b.work!=b->work||e->object.view.bytes!=p||
+    e->request.object_kind!=0x206||e->request.dependency_kind!=0x20b||
+    e->request.entry_number||e->request.appearance||e->request.flags!=0x80000||
+    e->request.dependency_flags||!gh_enemy_stage2_is_cem00_entry(&e->request,0x203)||
+    e->initialize.model.occurrence!=2||half(p+0x2fe)!=0x206||rd(p+0x564)!=0x20b||
+    rd(p+0x1644)!=0x80000||half(p+0x1648)!=0x20b||rd(p+0x164c)||p[0x1650]||p[0x1651]||
+    half(p+0x640)||rd(p+0x6ec)||(int16_t)half(p+0x54a)<=0||
+    b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||
+    b->resource_bytes<0x1e20||b->borrowed_resource_owner||b->borrowed_resource_entry||
+    b->borrowed_resource_pools||b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ return 1;
+}
+static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!gh_actor_motion_r203_em0b_owner(b))return 0;
+ const uint8_t*p=b->model->root.bytes;
+ if(start||p[0x2f7]||flags!=(p[0x17c3]?2u:0u))return 0;
+ const uint16_t state=half(p+0x2f4);
+ size_t rows[2],count;
+ if(state==0x1b00&&blend==3&&(p[0x2f6]==0||p[0x2f6]==2)){
+  rows[0]=p[0x2f6]?0x1e20:0x1e14;
+  count=1;
+ }else if(state==0x1f00&&blend==10&&!p[0x2f6]){
+  rows[0]=0x1de4;
+  rows[1]=0x1df0;
+  count=2;
+ }else return 0;
+ for(size_t i=0;i<count;++i){
+  const size_t r=rows[i];
+  if(r+12>b->resource_bytes)return 0;
+  if(motion==rd(b->resource+r)&&(candidate==rd(b->resource+r+4)||candidate==rd(b->resource+r+8)))return 1;
+ }
+ return 0;
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -1965,6 +2009,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;
  if(b->model->root.original_vtable214==0x4272f8)return gh_om350_motion_parameters(b,motion,candidate,start,blend,flags);
  if(b->model->root.original_vtable214==0x4283d8)return gh_om371_motion_parameters(b,motion,candidate,start,blend,flags);
+ if(b->work&&b->work->room==0x203&&b->model->root.bytes&&b->model->root.size>=0x1978&&
+    half(b->model->root.bytes+0x2fe)==0x206&&rd(b->model->root.bytes+0x564)==0x20b&&
+    (half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x1f00))
+  return r203_em0b_attack_parameters(b,motion,candidate,start,blend,flags);
  /* 276468 mirrors these MD3 C1 pairs independently of the prior clip.
   * The rear hit also passes bit 6, unlike the two frontal variants. */
  if(!start&&(flags==2||flags==0x42)&&b->work&&b->work->room==0x101&&

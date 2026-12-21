@@ -3662,6 +3662,7 @@ static int registered_em27_default_approach(const gh_enemy202_move *s,const uint
 
 static int registered_home_002112f0(const gh_enemy202_move *,const uint8_t *);
 
+static int registered_r203_far_pair(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -3870,9 +3871,18 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int em52_wait_end=dependency==0x252&&registered_r302_em52_owner(&s->runtime)&&
         ((s->pending_ai_pc==0x23b968&&mode==0x6b00)||(s->pending_ai_pc==0x23c620&&mode==0x6c00))&&
         p[0x2f6]==1&&!p[0x2f7]&&bound_recovery_row(s,0x24f4);
+    const int r203_wait_end=dependency==0x20b&&work->room==0x203&&
+        ((s->pending_ai_pc==0x23b968&&mode==0x6b00)||(s->pending_ai_pc==0x23c620&&mode==0x6c00))&&
+        p[0x2f6]==1&&!p[0x2f7]&&s->substate67_stage==105&&
+        gh_actor_motion_r203_em0b_owner(&return_motion->b)&&
+        completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)&&
+        (bound_recovery_row(s,0x1e4c)||bound_recovery_row(s,0x1e54));
+    const int r203_far_end=s->pending_ai_pc==0x225e30&&mode==0x1f00&&p[0x2f6]==1&&
+        !p[0x2f7]&&s->state71_exit&&registered_r203_far_pair(s,p)&&
+        !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending;
     const int em52_attack_end=dependency==0x252&&s->pending_ai_pc==0x21a538&&
         s->substate67_stage==166&&s->state71_exit&&registered_r302_em52_attack_pair(s,p);
-    if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&
+    if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r203_far_end&&!r203_wait_end&&
         !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&!registered_counter_body_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
@@ -18660,6 +18670,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x233738||(s->pending_ai_pc==0x21fd50&&
        r101_em03_stamp13(s->enemy->b.entry.work->room,p)))
         return advance_armed_attack(s,p);
+    if(s->pending_ai_pc==0x225e30)return advance_r203_far_attack_00225e30(s,p);
     if(s->pending_ai_pc==0x22fae0)return advance_boss_paired_attack_0022fae0(s,p);
     if(s->pending_ai_pc==0x21fd50){
         if(r100_armed_em02(s->enemy,p)||(word(p+0x564)==0x202&&s->enemy->timers.held))

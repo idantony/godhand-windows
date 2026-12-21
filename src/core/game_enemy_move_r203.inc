@@ -251,3 +251,80 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
     }
     return advance_state0_tail(s,p);
 }
+
+/* 225E30 uses both authored C1 pairs; a later Heat change does not
+ * replace the sequence selected by the completed 2A8578 call. */
+static int registered_r203_far_pair(const gh_enemy202_move*s,const uint8_t*p)
+{
+ return gh_actor_motion_r203_em0b_owner(&s->runtime.motion->b)&&p[0x1864]<=1&&
+    completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)&&
+    bound_attack_pair(s,(const uint16_t[]){0x1de4,0x1df0},2);
+}
+static gh_actor_motion_status r203_far_wait(gh_enemy202_move*s,unsigned base,uint32_t*out)
+{
+ const unsigned heat=heat_category(s);static const float factor[]={.75f,.8f,.9f,.9f,1};
+ if(!heat||heat>5)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+ fenv_t env;if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x225fb8,GH_ACTOR_MOTION_CALLEE);
+ const float duration=mul((float)base,factor[heat-1]);*out=(uint32_t)duration;
+ if(fesetenv(&env))return stop(s,0x226008,GH_ACTOR_MOTION_CALLEE);
+ return GH_ACTOR_MOTION_OK;
+}
+static gh_actor_motion_status advance_r203_far_attack_00225e30(gh_enemy202_move*s,uint8_t*p)
+{
+ enum { BIND=201, WAIT, TRACK, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, GIVE, PROJECTILE, MARKERS };
+ gh_enemy_actor*e=s->enemy;gh_actor_motion*m=s->runtime.motion;uint32_t pc=0;
+ if(!e||s->runtime.entry!=&e->entry||m!=&e->motion.motion||!e->b.canonical_rate||
+    !gh_actor_motion_r203_em0b_owner(&m->b)||!registered_motion(&s->runtime)||
+    !registered_own_motion_resource(s)||e->timers.held||e->timers.loose||e->timers.room_weapon_handle)
+  return stop(s,0x225e30,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!s->substate67_stage){
+  if(half(p+0x2f4)!=0x1f00||p[0x2f6]>1||p[0x2f7]||
+     (p[0x2f6]&&!registered_r203_far_pair(s,p)))return stop(s,0x225e30,GH_ACTOR_MOTION_UNSUPPORTED);
+  p[0x186a]=2;put(p+0x16d4,word(p+0x16d4)|0x400u);
+  gh_actor_motion_status status=enemy_attack_record_contact_00262a10(s,p);if(status)return status;
+  if(p[0x2f6])s->substate67_stage=TRACK;
+  else{
+   const unsigned heat=heat_category(s);uint32_t draw=0;
+   if(!heat||heat>5)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+   p[0x1864]=0;stamp19_attack_parameters(p,40,0,0x3e);
+   for(unsigned o=0x1870;o<=0x1884;o+=0x14){put(p+o+12,0);put_half(p+o+16,0x111);}
+   if(heat>=2&&gh_game_mt_next_0030f348(&e->entry.b.init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+   s->reaction_resource_offset=(draw&1u)?0x1df0:0x1de4;s->substate67_phase=(uint8_t)(heat==5?8:4);
+   put(p+0x5f4,(draw&1u)?102:44);put(p+0x5fc,0);s->substate67_stage=BIND;
+  }
+ }
+ if(s->substate67_stage==BIND){
+  gh_actor_motion_call*c=&s->substate67_motion;const uint8_t*r=e->entry.resource.bytes+s->reaction_resource_offset;
+  if(!c->active){gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,
+    word(r),word(r+s->substate67_phase),0,10,p[0x17c3]?2:0,1);
+   if(status)return stop(s,c->frontier?c->frontier:0x2a8578,status);}
+  gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(c);if(status)return stop(s,c->frontier?c->frontier:0x2a8578,status);
+  s->substate67_stage=WAIT;
+ }
+ if(s->substate67_stage==WAIT){uint32_t ticks;gh_actor_motion_status status=r203_far_wait(s,44,&ticks);if(status)return status;
+  put(p+0x5f0,ticks);put(p+0x5f8,0);++p[0x2f6];s->substate67_stage=TRACK;}
+ if(s->substate67_stage==TRACK){
+  if(word(p+0x5f0)){put(p+0x5f0,word(p+0x5f0)-1);s->substate67_stage=TURN;}
+  else s->substate67_stage=SAMPLE;
+ }
+ if(s->substate67_stage==TURN){
+  float target[3];if(!position(s->player,target))return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_actor_motion_status status=turn_toward_point_002a7498(s,p,target,number(0x3e490fdb));if(status)return status;
+  s->substate67_stage=SAMPLE;
+ }
+ if(s->substate67_stage==SAMPLE){int ended;gh_actor_motion_status status=gh_actor_motion_step_00157c18(m,*e->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+  if(status)return stop(s,pc?pc:0x157c18,status);
+  s->state71_exit=(uint8_t)(ended!=0);s->substate67_stage=ended?CHOOSE:ROTATE;}
+ if(s->substate67_stage==CHOOSE){gh_actor_motion_status status=choose_after_substate_002705d8(s,p);if(status)return status;s->substate67_stage=ROTATE;}
+ if(s->substate67_stage==ROTATE){if(gh_player_root_rotation_0014f9f0(&e->entry.object.view,e->entry.b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=TRANSLATE;}
+ if(s->substate67_stage==TRANSLATE){if(gh_player_root_translation_0014f928(&e->entry.object.view,e->entry.b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=GIVE;}
+ if(s->substate67_stage==GIVE){if(half(p+0x3ac)&1u){gh_actor_motion_status status=gh_enemy_attack_area_00260b30(s);if(status)return status;}
+  if((half(p+0x3ac)&2u)&&!word(p+0x5f8)){put(p+0x5f8,1);s->substate67_stage=PROJECTILE;}else s->substate67_stage=MARKERS;}
+ /* 26BEF0(4,0) creates the EM0B projectile. Other implemented projectile
+  * classes are not interchangeable. Retain its pre-call latch on retry. */
+ if(s->substate67_stage==PROJECTILE)return stop(s,0x26bef0,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(s->substate67_stage==MARKERS){if(half(p+0x3ac)&2u){uint32_t ticks;gh_actor_motion_status status=r203_far_wait(s,30,&ticks);if(status)return status;put(p+0x5f0,ticks);}else put(p+0x5f8,0);
+  if(half(p+0x3ac)&3u)put(p+0x5fc,1);
+  if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);s->substate67_stage=5;}
+ return advance_state0_tail(s,p);
+}
