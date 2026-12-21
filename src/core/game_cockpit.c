@@ -1173,15 +1173,17 @@ static gh_id_error widget_moves(gh_game_cockpit*s,const gh_cockpit_frame_callbac
  while(s->widget_step<=count){unsigned o=list[s->widget_step-1];if(tick){gh_id_error e=gh_id_tick_entries_002aaba0(base(s,o));if(e){s->frontier=0x2aaba0;return e;}}else TRY(gameplay_move_base(s,o,c));s->widget_step++;}
  s->widget_step=0;return GH_ID_OK;
 }
-/* Positive 13BD40 for the ordinary buttons and the icon4 recovery prompt.
+/* 13BD40 handles buttons, recovery and the two moving arrows.
  * Inputs remain the original ActionButton-owned Cockpit fields. */
 static gh_id_error action_prompt_move(gh_game_cockpit *s,unsigned o,const gh_cockpit_frame_callbacks *c)
 {
  if(!(s->fields[o+0x94]&1))return GH_ID_OK;
  const unsigned icon=s->fields[o+0x95];
- if(!s->frame_bound||icon==5||icon==6)return frame_stop(s,0x13bd40);
+ if(!s->frame_bound)return frame_stop(s,0x13bd40);
  gh_id_entry *entry[13];
  for(unsigned i=0;i<13;i++)TRY(gh_game_cockpit_entry_at(s,o+0xb0+i*4,&entry[i]));
+ if((icon==5&&!entry[11]->source)||(icon==6&&!entry[12]->source))
+  return frame_stop(s,icon==5?0x13c0d8:0x13c134);
  const uint32_t hidden=0x8000000u,message=u32(s->fields+o+0xe4);
  entry[0]->pos_x=frame_number(s->fields+o+0xa0);
  entry[0]->pos_y=frame_number(s->fields+o+0xa4);
@@ -1212,6 +1214,19 @@ static gh_id_error action_prompt_move(gh_game_cockpit *s,unsigned o,const gh_coc
    rock->pos_x=forward?5.0f:-5.0f;
    s->action_rock_forward=(uint8_t)!forward;
   }
+ }else if(icon==5){
+  /* 13C094 uses the authored Y as both the anchor and the wrap position. */
+  gh_id_entry *arrow=entry[11];
+  const float start=frame_number(arrow->source+0xc);
+  arrow->flags&=~hidden;
+  arrow->pos_y=add(arrow->pos_y,4.0f);
+  if(arrow->pos_y>add(start,10.0f))arrow->pos_y=start;
+ }else if(icon==6){
+  gh_id_entry *arrow=entry[12];
+  const float start=frame_number(arrow->source+8);
+  arrow->flags&=~hidden;
+  arrow->pos_x=add(arrow->pos_x,-6.0f);
+  if(arrow->pos_x<add(start,-20.0f))arrow->pos_x=start;
  }
  return gameplay_move_base(s,o,c);
 }

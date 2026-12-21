@@ -38,9 +38,18 @@ int main(int argc,char**argv){
   for(unsigned j=0;j<4;j++)C(!!(cached(s,0x1470+0x98+j*4)->flags&0x8000000)==!(0xa0000000u&(0x80000000u>>j)));C(word(fields+0x1470+0x94)==0x01234567);
   C(!(cached(s,0x1910+0x9c)->flags&0x8000000)&&cached(s,0x1910+0x9c)->seed==2&&(cached(s,0x1910+0xa0)->flags&0x8000000));C(cached(s,0x1ae0+0x94)->seed==12345);
   draw_fixture draw={0};cb.context=&draw;cb.trans=trans_fixture;cb.fan=fan_fixture;C(!gh_game_cockpit_trans_001410a8(s,&work,&cb));static const int draw_order[]={13,15,1,0,12,20,10,19};C(draw.count==8&&draw.fans==1&&draw.visible);for(unsigned j=0;j<8;j++)C(draw.ids[j]==draw_order[j]);
-  /* A real active Seven branch must stop, after earlierwidgets once. A
-   * retry retains cursors and cannot increment Circle/Four again. */
-  fields[0x1380+0x94]=1;fields[0x1380+0x95]=5;C(gh_game_cockpit_move_00140e58(s,&work,&cb)==GH_ID_UNSUPPORTED&&gh_game_cockpit_frontier(s)==0x13bd40);uint16_t retained=circle[0]->frame;int16_t tick=four[0]->entries[0].jitter[0];C(gh_game_cockpit_move_00140e58(s,&work,&cb)==GH_ID_UNSUPPORTED&&gh_game_cockpit_frontier(s)==0x13bd40&&circle[0]->frame==retained&&four[0]->entries[0].jitter[0]==tick);gh_cockpit_action_view prompt;
+  /* Missing arrow data stops before mutating its position. Retrying Seven
+   * must leave the earlier Circle and Four updates intact. */
+  fields[0x1380+0x94]=1;fields[0x1380+0x95]=5;
+  gh_id_entry *down=cached(s,0x145c),*left=cached(s,0x1460);
+  const uint8_t *record=down->source;C(record&&left->source);
+  float y,x;memcpy(&y,record+12,4);memcpy(&x,left->source+8,4);
+  down->source=NULL;
+  C(gh_game_cockpit_move_00140e58(s,&work,&cb)==GH_ID_UNSUPPORTED&&gh_game_cockpit_frontier(s)==0x13c0d8);
+  uint16_t retained=circle[0]->frame;int16_t tick=four[0]->entries[0].jitter[0];
+  C(gh_game_cockpit_move_00140e58(s,&work,&cb)==GH_ID_UNSUPPORTED&&gh_game_cockpit_frontier(s)==0x13c0d8&&circle[0]->frame==retained&&four[0]->entries[0].jitter[0]==tick);
+  down->source=record;
+  gh_cockpit_action_view prompt;
   C(!gh_game_cockpit_action_view_001f7680(s,&prompt)&&*prompt.flags==1);
   *prompt.icon=4;put(prompt.screen_x,0x43660000);put(prompt.screen_y,0x43910000);put(prompt.message,0x3024);
   gh_id_entry*rock=cached(s,0x1458);
@@ -54,6 +63,17 @@ int main(int argc,char**argv){
   draw=(draw_fixture){0};C(!gh_game_cockpit_trans_001410a8(s,&work,&cb));
   unsigned prompt_draws=0;for(unsigned j=0;j<draw.count;j++)prompt_draws+=draw.ids[j]==base(s,0x1380)->id;
   C(prompt_draws==1&&draw.count==9);
+  *prompt.icon=5;down->pos_y=y+6;
+  C(!gh_game_cockpit_move_00140e58(s,&work,&cb)&&down->pos_y==y+10);
+  C(!(down->flags&0x8000000u)&&(left->flags&0x8000000u)&&(rock->flags&0x8000000u));
+  C(!gh_game_cockpit_move_00140e58(s,&work,&cb)&&down->pos_y==y);
+  *prompt.icon=6;left->pos_x=x-14;
+  C(!gh_game_cockpit_move_00140e58(s,&work,&cb)&&left->pos_x==x-20);
+  C(!(left->flags&0x8000000u)&&(down->flags&0x8000000u));
+  C(!gh_game_cockpit_move_00140e58(s,&work,&cb)&&left->pos_x==x);
+  *prompt.icon=1;C(!gh_game_cockpit_move_00140e58(s,&work,&cb));
+  C((left->flags&0x8000000u)&&(down->flags&0x8000000u));
+
   C(!fesetenv(&draw_env));
   C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);C(!fesetround(FE_TONEAREST)&&!gh_game_cockpit_destroy(s)&&!gh_id_runtime_destroy(r));free(init);free(m);
  }
