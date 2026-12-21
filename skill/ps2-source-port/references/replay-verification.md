@@ -1,5 +1,29 @@
 # Replay verification
 
+## Check assisted combat without replaying the whole campaign
+
+Use a short room entry for each failure. Keep HP, position and input
+controls in the private test harness. For a phase gate, set HP just below
+the threshold before the first AI decision. For a defeat, lower HP to one
+and send the actual controller input. Keep the game's damage, knockout,
+sound, particle cleanup, event playback and exit code running. Verify the
+same actor handle was alive, took the hit, reached the final death state
+and disappeared. Compare a separate replay using Start with one that
+lets the event finish. Record combat skips and forced transitions explicitly.
+
+If a long run diverges, compare the first unequal hit's rank, selector,
+power and pressure before changing the route. A higher rank can add
+pressure before the zero-HP decision even when the damage is identical.
+Check repeated hits at both lethal and surviving HP, including resumption.
+
+For saves, decode the target slot and preserve every other slot. Compare
+room order and combat milestones separately from numerical results.
+Require the intended escort order for each input tape. Explain changed
+bytes using the save writer and validate the value range for each field.
+Keep unexplained offsets as failures. Different charge counts or clocks
+are still differences, even if the same room and kill count are reached.
+Run long replays against an immutable revision after short probes pass.
+
 ## Align fast replays and prove a retry
 
 Record the original factory sequence at the room boundary along with

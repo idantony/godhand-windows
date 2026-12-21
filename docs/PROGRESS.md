@@ -5,6 +5,64 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="late-boss-exits"></a>
+## 2026-12-22 · Stage 5 and 6 boss exits / 第五、六章首领战结算
+
+The build passed 549 standard and 23 optional native tests for 402 modules.
+All 11 Windows targets built and matched the same source snapshot.
+
+Windows CPU replays on `726817a5` used a private controller harness with
+graphics presentation disabled. Each short test loaded the room from a
+shortcut, moved the player into range and reduced the boss to 1 HP. The
+game processed the Square attack, the death effects and the exit scene.
+
+| Room | Entry | HP reached zero | Death state [2, 2, 6] | First R021 update |
+| --- | --- | ---: | ---: | ---: |
+| R504 | Entrance marked seen | 898 | 979 | 2342 |
+| R602 | EV25 played | 2763 | 2864 | 4135 |
+
+The R602 actor changed after EV25. The replacement entered with 3718 HP.
+It took the hit and remained present through tick 2882. Both exit scenes
+played to the end. Two attacks with equal power can give different pressure
+at ranks one and two. The native tests cover both ranks, lethal and
+surviving hits, and retries.
+
+两次短测都使用房间跳转、自动定位和降血，方块键触发原游戏的伤害、
+死亡特效和退场流程。第五章标记开场已看，完整播放 EV22。第六章完整播放 EV25
+和 EV26。EV25 后重新生成的首领原有 3718 点体力，测试将其降至 1 点后再出拳。
+表中数字均为各自回放的更新帧。测试没有显示游戏画面。
+
+Three longer runs used the same 86 visits across 62 room and menu IDs.
+They included the R101 to R104 shortcut, protected player HP, scripted
+placement and inputs, puzzle and enemy flags, and shortcuts through the
+last battles. They reduced both bosses to 1 HP and used Start to skip
+the exit scenes. Two runs defeated the R202 escorts in order 1, 2. The
+third reversed them. All three wrote a checksummed 46,080-byte slot 20,
+preserved the three existing slots, and ran for 3368, 3368 and 3337
+updates in R100 after the credits. The middle run decoded 5350 movie
+frames and processed 5278 staff updates.
+
+All three saves recorded 48 kills and 45692 accumulated stage ticks.
+Apart from timestamps and checksums, the only differences were in an
+inactive item record. Removing the pickup writes 0xFFFF to its room
+field and leaves the previous payload in place. Active records matched.
+
+三条长回放均经过 86 段房间和菜单，涵盖 62 个不同编号。测试使用保血、定位、
+自动输入、机关和敌人标记，从 R101 跳到 R104，跳过部分战斗和最终战。
+第五、六章用 1 点体力测试最后一击，随后用 Start 跳过战后过场。
+第二章两名随从的两种击杀顺序均已测试。三次均在第 20 格写入 46,080 字节，
+通过校验且保留原有三个存档。片尾后返回 R100，又分别运行 3368、3368 和
+3337 帧。三份存档均记录 48 次击杀，累计关卡计时 45692。
+除时间戳与校验值外，差异仅在一条已标为无效的道具记录中。
+
+R806 and R801 still stop during combat or scripted transitions. Full
+enemy health, unassisted progression beyond R103 and continuous graphics
+and audio remain unverified. These tests do not establish a playable
+campaign.
+
+R806 和 R801 仍有战斗或过场中断。满血首领战、R103 之后的普通操作流程、
+连续画面和声音仍待验证。目前不能从头正常玩到通关。
+
 <a id="chapter1-defeats"></a>
 ## 2026-12-21 · Stage 1 defeats and later boss openings / 第一章击杀与后期首领开场
 

@@ -1,6 +1,207 @@
 {
   "schema_version": 1,
   "current_milestone": {
+    "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-21T16:02:53.231424+00:00",
+    "full_verification_source": "726817a58c842ae36598461cf006bc269e63e468",
+    "replay_source": "726817a58c842ae36598461cf006bc269e63e468",
+    "native_tests_passed": 549,
+    "native_steps_passed": 1588,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 572,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Private assisted Windows CPU replays without graphics presentation. Separate short routes and three credits routes on the same source.",
+    "ordinary_new_game": "Bounded through R103 twins",
+    "assisted_route": {
+      "via": [
+        "R020",
+        "R101",
+        "R104",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R200",
+        "R204",
+        "R201",
+        "R205",
+        "R203",
+        "R206",
+        "R202",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501",
+        "R503",
+        "R506",
+        "R505",
+        "R504",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R600",
+        "R606",
+        "R607",
+        "R608",
+        "R603",
+        "R601",
+        "R605",
+        "R604",
+        "R602",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R700",
+        "R702",
+        "R703",
+        "R701",
+        "R704",
+        "R021",
+        "R802",
+        "R800",
+        "R804",
+        "R800",
+        "R805",
+        "R800",
+        "R803",
+        "R800",
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "distinct_ids": 62,
+      "visits": 86,
+      "controls": [
+        "Player HP floor, inventory, placements, event skips, assisted doors, automated input and accelerated decoding",
+        "R101 to R104 shortcut, puzzle and defeat flags, early exits, R800 direct jump and final fights skipped",
+        "R203 intro marked seen, RNG setup, delayed partner and 1 HP enemies. R206 stone and enemy shortcuts. R202 escort order varied, leader held for the last hit.",
+        "R302 at 1 HP after intro. EV17 skipped with input, R406 set to 1700 HP for EV18. Ranged cooldown held during the full credits route.",
+        "R504 and R602 entry assistance, 1 HP, fixed spacing, delayed Square and a Start press for EV22 and EV26. A controlled EM60 wait choice is used in the test harness."
+      ],
+      "run_order": [
+        "skipped credits",
+        "full credits",
+        "skipped credits with reverse escort order"
+      ],
+      "r202_defeat_orders": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          2,
+          1,
+          0
+        ]
+      ],
+      "r302_hit_zero_tick": 23013,
+      "staff_updates": [
+        17,
+        5278,
+        17
+      ],
+      "slot": 20,
+      "bytes_written": 46080,
+      "unchanged_existing_slots": 3,
+      "saved_stage_ticks": [
+        45692,
+        45692,
+        45692
+      ],
+      "final_r100_updates": [
+        3368,
+        3368,
+        3337
+      ],
+      "boss_hp_zero": {
+        "r504": [
+          33055,
+          33074,
+          33079
+        ],
+        "r602": [
+          35010,
+          35052,
+          35057
+        ]
+      },
+      "saved_kills": [
+        48,
+        48,
+        48
+      ],
+      "save_comparison": "Active item records matched. Differences outside the timestamps and checksums were confined to stale bytes in inactive pickup slot 1."
+    },
+    "separate_boss_probes": {
+      "R602": {
+        "entry": "EV25 played",
+        "initial_hp": 3718,
+        "assisted_1_hp_tick": 2746,
+        "square_zero_tick": 2763,
+        "death_phase_6_tick": 2864,
+        "exit_scene_played": true,
+        "results_tick": 4135
+      },
+      "R504": {
+        "entry": "Entrance marked seen",
+        "initial_hp": 2783,
+        "assisted_1_hp_tick": 881,
+        "square_zero_tick": 898,
+        "death_phase_6_tick": 979,
+        "exit_scene_played": true,
+        "results_tick": 2342
+      }
+    },
+    "open": [
+      "Full-health boss fights and regular progression after R103",
+      "R504 entry scene, R806 phase change and R801 attacks and exit",
+      "Continuous graphics, sound and campaign completion"
+    ]
+  },
+  "milestone_99a6b5ea": {
     "date": "2026-12-21",
     "native_receipt_created_utc": "2026-12-21T14:05:10.404441+00:00",
     "full_verification_source": "99a6b5ea90aa80dd4e985a31342f2db45e862118",

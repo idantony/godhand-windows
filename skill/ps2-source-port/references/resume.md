@@ -1,5 +1,26 @@
 # God Hand — active native source-port checkpoint
 
+## R504, R602 and the final arenas, source 726817a5
+
+* Reproduce the R504 and R602 defeats in separate rooms with 1 HP,
+  fixed positioning and Square. R504 skips the entrance. R602 starts
+  before EV25. Wait for stamp 0 to be replaced after EV25, then
+  arm the HP change on the new handle. Check state [2, 2, 6], release
+  and entry to R021 after EV22 or EV26. Keep the long route separate.
+* For the long route, test both escort orders in R202 and a full
+  credits pass. Skip the two exits with Start. Branch on the observed
+  rank when inspecting damage and pressure. Check the second roulette
+  slot separately from the saved timer and checksum.
+* R806 uses the R406 EM56 data with different placement flags. Set
+  HP below half on the first active update to isolate typed effect
+  removal, loop stop and EV8A. Its fourth cut reaches ESP03 subtype 1.
+  Exercise the ranged attack separately with full HP. In R801, the
+  EM6A A9 sequence creates type 40 under OM3BE. Follow the part 9/14
+  midpoint and the two positional voices into the B effect group.
+* Keep the R103 ordinary route visible in status reports. Skipping
+  arena battles can test the credits and persistence path, but says
+  nothing about ordinary completion or graphical presentation.
+
 ## Stage 1 defeats and the credits route, 2026-12-21
 
 * Replay source 42aad321, verification source 99a6b5ea. Start a separate

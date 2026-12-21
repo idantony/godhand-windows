@@ -9,6 +9,17 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**The Stage 5 and 6 bosses can now die from a player attack and hand
+control back to the room scripts.** In separate Windows CPU tests we set
+each boss to 1 HP, used Square, let the exit scene finish and reached
+the results room. Three longer assisted runs skipped those scenes with
+Start and returned to R100 after saving. These runs used shortcuts,
+including a final battle skip, with graphics presentation disabled.
+Ordinary New Game is verified through the twins in R103.
+[What the tests cover](docs/PROGRESS.md#late-boss-exits)
+
+### Earlier builds
+
 **An assisted Stage 1 run defeated both twins and the R104 boss, then
 entered Stage 2.** The test started at a checkpoint, protected the player
 and lowered enemy HP. The game's combat code handled the finishing blows.
@@ -16,8 +27,6 @@ Three separate Windows CPU runs reached the credits, saved and returned to
 R100 with other fights skipped, including the final battle. These tests ran
 without graphics presentation. Ordinary New Game is verified through R103.
 [Combat, saves and remaining gaps](docs/PROGRESS.md#chapter1-defeats)
-
-### Earlier builds
 
 **Stage 2 now ends with all three R202 opponents in the arena.**
 The Windows CPU test defeated both escorts, then the leader, and
@@ -677,13 +686,20 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**第五、六章首领现在能被玩家击倒，战斗结束后关卡脚本会继续执行。**
+两次独立的 Windows CPU 测试把首领降至 1 点体力，用方块键打出最后一击，
+完整播放战后过场并进入结算房间。另有三条长回放用 Start 跳过战后过场，
+存档后返回 R100。测试关闭了画面显示，部分战斗和最终战使用了跳过功能。
+普通新游戏目前验证到 R103 双首领。
+[验证范围和剩余问题](docs/PROGRESS.md#late-boss-exits)
+
+### 历史版本
+
 **第一章的辅助测试已击倒双首领和 R104 首领，进入第二章。**
 测试从检查点开始，给玩家锁血并调低敌人血量，最后一击和死亡流程由游戏处理。
 另三次 Windows 测试跑到片尾、存档并回到 R100，途中跳过了部分战斗，包括最终战。
 这些测试没有显示画面。普通新游戏仍只验证到第一章 R103 双首领战。
 [战斗与存档记录、待修问题](docs/PROGRESS.md#chapter1-defeats)
-
-### 历史版本
 
 **第二章末战已能同时加载两名随从和首领，击败三人后进入结算。**
 先打左边或右边的随从都能过。三次 Windows 辅助测试均走到片尾，
