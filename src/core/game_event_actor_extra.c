@@ -663,10 +663,38 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
         gh_event_actor_ev2c_prop(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
     const int authored=request->data&&request->data->components&&request->info&&
         gh_event_actor_authored_source_kind(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
+    if(authored && request->data->components->event_no==0x33 &&
+        (request->source_kind==0x26b || request->source_kind==0x26c)) {
+        /* REL 2654 looks up EM6A occurrence zero. REL 0400 assigns
+         * parent part -1, zero offsets and follow mode 5. */
+        const size_t i=request->actor_index;
+        if (!b->roster || !b->creation || !b->math || i<9 || i>11 ||
+            i>=b->roster->capacity || i>=request->data->actor_count ||
+            request->data!=b->creation->bindings.data) return GH_EVENT_ARGUMENT;
+        gh_event_actor_factory *parent=&b->roster->rows[8], *child=&b->roster->rows[i];
+        const uint8_t *row;
+        size_t cut;
+        if (gh_event_actor_create_work_at(b->creation,8,&row,&cut)) return GH_EVENT_BOUNDS;
+        if (!b->creation->actor_handles[8] || word(row+4)!=0x26a || row[8]) {
+            if (frontier) *frontier=0;
+            return GH_EVENT_OK;
+        }
+        if (parent->handle!=b->creation->actor_handles[8] || parent->kind!=0x26a ||
+            !parent->model.ready || !child->model.ready) return GH_EVENT_ARGUMENT;
+        gh_game_event_status status=extra_standalone(s,request,handle,original_success,frontier);
+        if (status || !*original_success) return status;
+        if (gh_actor_model_bind_external_root(&s->row_parts[16+i-9],&child->model,&parent->model)) {
+            *original_success=0;
+            return GH_EVENT_CALLEE;
+        }
+        set_parent_info(&child->model,b->math,5);
+        return GH_EVENT_OK;
+    }
     if(authored){
         if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
         if(request->source_kind==0x611||request->source_kind==0x612)return attach_el_pair(s,request,handle,original_success,frontier);
-        if(request->source_kind==0x658||request->source_kind==0x663||request->source_kind==0x664||
+        if(request->source_kind==0x66f||request->source_kind==0x67a||request->source_kind==0x26a||
+           request->source_kind==0x658||request->source_kind==0x663||request->source_kind==0x664||
            request->source_kind==0x263||request->source_kind==0x264||
            request->source_kind==0x65c||request->source_kind==0x369||request->source_kind==0x380||
            request->source_kind==0x636||request->source_kind==0x637||request->source_kind==0x638||

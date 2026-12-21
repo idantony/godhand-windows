@@ -13,7 +13,8 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
 {
  static const gh_boss_track_profile profiles[]={
   {0x17,13,{5,5,11,2,45}},{0x18,8,{0,3,8,1,39}},
-  {0x25,18,{1,4,21,2,68}},{0x26,9,{4,1,9,0,27}}
+  {0x25,18,{1,4,21,2,68}},{0x26,9,{4,1,9,0,27}},
+  {0x33,18,{5,9,23,2,78}}
  };
  for(unsigned i=0;i<sizeof(profiles)/sizeof(*profiles);i++)if(profiles[i].event==event)return profiles+i;
  return NULL;
@@ -28,6 +29,13 @@ static inline unsigned gh_event_authored_half(const uint8_t *p){return p[0]|(uns
 static inline int gh_boss_track_light(unsigned event,const uint8_t *p)
 {
  const unsigned mode=gh_event_authored_word(p+8),flag=p[13],type=p[14],id=gh_event_authored_half(p+16);
+ if(event==0x33){
+  /* EV33 also keys the second and third light groups. */
+  const unsigned group=p[15];
+  if(p[12]||mode||type!=2||group>2||!id||id>6||(group==2)!=(id>3))return 0;
+  if(group==1)return flag==1||(!flag&&id==3);
+  return id%3 ? (flag==1||flag==5) : (flag==0||flag==1||flag==4);
+ }
  if(p[12]||p[15]||!id||id>4)return 0;
  if(event==0x25){
   if(id==4)return !mode&&!type&&(flag==2||flag==3);
@@ -65,9 +73,13 @@ static inline int gh_boss_track_valid(const gh_boss_track_profile *profile,unsig
   if(component==14){
    if(!gh_boss_track_light(profile->event,p))return 0;
   }else if(component==10){
-   if(profile->event==0x25){
+   if(profile->event==0x33){
+    if(p[3]!=(i?13:0)||frame!=(i?101:0)||mode!=(i?0x50000002u:0x30000002u))return 0;
+   }else if(profile->event==0x25){
     if(p[3]||frame!=i*75||mode!=(i<<30))return 0;
    }else if(frame||p[3]!=(i?10:0)||mode!=(i||profile->event==0x18?0x60000000u:0x20000000u))return 0;
+  }else if(profile->event==0x33){
+   if(mode>1&&!(component==7&&mode==2&&p[3]==12&&!frame))return 0;
   }else if(profile->event==0x25&&component==7){
    if(mode>1)return 0;
   }else if(mode||frame)return 0;

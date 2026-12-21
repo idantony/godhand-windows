@@ -1,4 +1,5 @@
 #include "game_event_play_env.h"
+#include "../rooms/r100_init.h"
 #include "game_scenario_soft_event.h"
 #include "game_player_node_cache.h"
 #include <fenv.h>
@@ -88,14 +89,24 @@ gh_game_event_status gh_event_env_move_play_000059a0(
 }
 
 gh_game_event_status gh_event_env_extra_move_00006ad8(
-    gh_event_components *components, uint32_t *frontier)
+    gh_event_components *components, gh_room_pools *pools, gh_scene_meshes *meshes, uint32_t *frontier)
 {
     if (!frontier) return GH_EVENT_ARGUMENT;
     *frontier = 0x6ad8;
     gh_event_component_view env;
     gh_game_event_status status = component(components, 0, 0xd200, 0x44, &env);
     if (status) return status;
-    if (read_word(env.bytes + 0x30)) return GH_EVENT_UNSUPPORTED;
+    const uint32_t callback = read_word(env.bytes + 0x30);
+    if (callback) {
+        if (callback != 0x2983d0 || components->event_no != 0x33) return GH_EVENT_UNSUPPORTED;
+        const uint32_t cut = read_word(env.bytes + 0x10), frame = read_word(env.bytes + 0x14);
+        /* 2983D0 compares the cut-local float against 0 and 101. */
+        if ((!cut && !(frame & 0x7fffffffu)) || (cut == 13 && frame == 0x42ca0000u)) {
+            if (!pools || !meshes) return GH_EVENT_ARGUMENT;
+            for (unsigned layer = 30; layer <= 31; ++layer)
+                if (gh_r100_scroll_layer_002db2b0(pools, meshes, layer, 0, frontier)) return GH_EVENT_CALLEE;
+        }
+    }
     *frontier = 0;
     return GH_EVENT_OK;
 }
@@ -341,8 +352,50 @@ static gh_game_event_status extra_play_init(gh_event_components *components,
     } else if (callback == 0x2981b0 && components->event_no == 3 &&
                config->record_address == 0x3c0574) {
         write_word(env.bytes + 0x34, 0x2981d8);
+    } else if (callback == 0x298388 && components->event_no == 0x33 &&
+               config->record_address == 0x3c07b4) {
+        write_word(env.bytes + 0x30, 0x2983d0);
+        write_word(env.bytes + 0x34, 0x298460);
     } else {
         return GH_EVENT_UNSUPPORTED;
+    }
+    return GH_EVENT_OK;
+}
+
+/* 298460, dispatch table 44AA50. Per-cut overrides run after motion. */
+static gh_game_event_status ev33_meshes(gh_actor_model *model, int32_t cut, uint32_t *frontier)
+{
+    if (!model) return GH_EVENT_OK;
+    if (!model->ready || model->native_identity != model || !model->root.bytes ||
+        model->root.size < 0x300) return GH_EVENT_ARGUMENT;
+    const uint8_t *p = model->root.bytes;
+    const unsigned kind = p[0x2fe] | (unsigned)p[0x2ff] << 8;
+    static const uint8_t names[][8] = {
+        "RH_00", "z_GH_00", "RH_01", "LH_00", "LH_01", "LH_02", "z_10", "z_05"
+    };
+    int visibility[8] = {-1,-1,-1,-1,-1,-1,-1,-1};
+    if (kind == 0x600 || kind == 0x602) {
+        visibility[0] = cut < 11;
+        if (kind == 0x600) visibility[1] = cut < 11;
+        visibility[2] = cut >= 11;
+        if (cut >= 11) {
+            visibility[3] = 0;
+            visibility[4] = 1;
+        }
+    } else if (kind == 0x625 || kind == 0x627) {
+        visibility[3] = cut >= 2 && cut < 8;
+        visibility[4] = cut < 2;
+        if (kind == 0x625) visibility[5] = cut >= 8;
+    } else if (kind == 0x626) {
+        visibility[6] = visibility[7] = 0;
+    }
+    for (unsigned i = 0; i < 8; ++i) {
+        int found;
+        if (visibility[i] >= 0 && gh_actor_model_set_mesh_visible_0014a338(
+            model, names[i], sizeof(names[i]), visibility[i], &found)) {
+            *frontier = 0x14a338;
+            return GH_EVENT_CALLEE;
+        }
     }
     return GH_EVENT_OK;
 }
@@ -358,6 +411,10 @@ gh_game_event_status gh_event_env_extra_move_object_00006b08(
     if (status) return status;
     uint32_t callback = read_word(env.bytes + 0x34);
     if (callback) {
+        if (callback == 0x298460 && components->event_no == 0x33) {
+            *frontier = 0;
+            return ev33_meshes(model, (int32_t)read_word(env.bytes + 0x10), frontier);
+        }
         const int ev02 = callback == 0x298110 && components->event_no == 2;
         const int ev03 = callback == 0x2981d8 && components->event_no == 3;
         if (!ev02 && !ev03 && (callback != 0x298088 || components->event_no != 1))

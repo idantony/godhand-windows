@@ -1158,7 +1158,7 @@ static gh_game_event_status event_play_visit(void *context, uint32_t site, int *
     case 0x296e04:
         return gh_event_env_move_play_000059a0(components, &host->work, frontier, relative);
     case 0x296e0c:
-        return gh_event_env_extra_move_00006ad8(components, frontier);
+        return gh_event_env_extra_move_00006ad8(components, scene.pools, scene.meshes, frontier);
     case 0x296e18: {
         gh_event_camera_track track;
         gh_game_event_status status = gh_event_camera_select_00004c08(&host->event_link, data, &track, frontier);

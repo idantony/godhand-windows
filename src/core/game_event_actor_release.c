@@ -187,7 +187,7 @@ static gh_game_event_status release_associated(gh_event_actor_release *s, size_t
     }
     for (size_t i = 0; i < sizeof(extra->row_parts) / sizeof(*extra->row_parts); ++i) {
         gh_actor_external_parent_set *link = &extra->row_parts[i];
-        if (link->count && (link->child == target || link->parent == target) &&
+        if ((link->count || link->root_only) && (link->child == target || link->parent == target) &&
             gh_actor_model_clear_external_parts(link)) return GH_EVENT_CALLEE;
     }
     if (extra->pendulum_parent == target) extra->pendulum_parent = NULL;

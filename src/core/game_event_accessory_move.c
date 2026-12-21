@@ -27,10 +27,13 @@ static gh_game_event_status follow_parent(gh_actor_model *model,
     static const uint8_t indices[3][7] = {{0, 1, 17, 18}, {0, 1, 2}, {0, 1, 2, 3, 4, 5, 6}};
     static const unsigned counts[] = {4, 3, 7};
     const unsigned mode = word(p + 0x30a4);
-    if (mode != 1 && mode != 2 && mode != 4) return GH_EVENT_UNSUPPORTED;
-    const unsigned profile = mode == 4 ? 2 : mode - 1;
-    const unsigned count = counts[profile];
-    if (!links || links->child != model || links->count != count || !links->parent || !links->parent->ready ||
+    if (mode != 1 && mode != 2 && mode != 4 && mode != 5) return GH_EVENT_UNSUPPORTED;
+    /* Jump table 44B510 sends case 5 straight to 2B7964 after the root
+     * transform. It leaves the children's own bone transforms intact. */
+    const unsigned profile = mode == 4 ? 2 : mode == 5 ? 0 : mode - 1;
+    const unsigned count = mode == 5 ? 0 : counts[profile];
+    if (!links || links->root_only != (mode == 5)) return GH_EVENT_ARGUMENT;
+    if (links->child != model || links->count != count || !links->parent || !links->parent->ready ||
         !shared || !shared->initialized || word(p + 0x30b4) != UINT32_MAX ||
         !model->root.alias_f0 || word(model->root.alias_f0 + 12) != 0x3f800000) return GH_EVENT_UNSUPPORTED;
     const gh_title_player_view *parent = &links->parent->root;

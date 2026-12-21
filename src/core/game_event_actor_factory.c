@@ -224,9 +224,10 @@ gh_game_event_status gh_event_actor_factory_initialize_model(gh_event_actor_fact
     if (!s->init_stage) {
         if (frontier) *frontier = 0x31ccf0;
         gh_bundle_error geometry, texture;
-        /* EV25 loads EM63/64 directly. They still carry the large enemy
-         * directory, even though REL 0470 left the pack flag clear. */
-        if (request->packed_resource || s->kind==0x263 || s->kind==0x264) {
+        /* EV25 and EV33 load these enemies directly. REL 0470 leaves
+         * the pack flag clear, but they retain the large enemy directory. */
+        if (request->packed_resource || s->kind==0x263 || s->kind==0x264 ||
+            (s->kind>=0x26a && s->kind<=0x26c)) {
             const uint8_t *bytes = s->resource.bytes;
             const size_t size = s->resource.file_extent;
             const unsigned index = request->packed_resource ? request->pack_index : 0;

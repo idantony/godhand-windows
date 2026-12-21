@@ -24,9 +24,10 @@ gh_actor_model_status gh_actor_model_clear_external_parent(gh_actor_model*c,cons
  c->external_parent->external_borrowers--;c->external_parent=NULL;c->external_owner=NULL;c->external_parent_bytes=NULL;c->external_parent_index=c->external_parent_handle=c->external_child_handle=0;return GH_ACTOR_MODEL_OK;
 }
 
-gh_actor_model_status gh_actor_model_bind_external_parts(gh_actor_external_parent_set *set,
+static gh_actor_model_status bind_links(gh_actor_external_parent_set *set,
     gh_actor_model *child, gh_actor_model *parent, const gh_actor_external_part_pair *pairs, unsigned count) {
-    if (!set || set->count || !canonical(child) || !canonical(parent) || !pairs || !count || count > 7 ||
+    if (!set || set->count || set->root_only || !canonical(child) || !canonical(parent) ||
+        (count ? !pairs : pairs != NULL) || count > 7 ||
         child->pools != parent->pools || child->external_owner || child->external_parent || child->external_parts) {
         return GH_ACTOR_MODEL_ARGUMENT;
     }
@@ -36,7 +37,7 @@ gh_actor_model_status gh_actor_model_bind_external_parts(gh_actor_external_paren
             (model->external_owner && !parent_live(model))) return GH_ACTOR_MODEL_ARGUMENT;
     }
     if (parent->external_borrowers == UINT32_MAX) return GH_ACTOR_MODEL_BUSY;
-    gh_actor_external_parent_set candidate = {.child = child, .parent = parent, .count = (uint8_t)count};
+    gh_actor_external_parent_set candidate = {.child = child, .parent = parent, .count = (uint8_t)count, .root_only = !count};
     for (unsigned i = 0; i < count; ++i) {
         const unsigned ci = pairs[i].child, pi = pairs[i].parent;
         if (ci >= child->parts_allocated || pi >= parent->parts_allocated || !child->parts[ci].bytes ||
@@ -52,6 +53,17 @@ gh_actor_model_status gh_actor_model_bind_external_parts(gh_actor_external_paren
     return GH_ACTOR_MODEL_OK;
 }
 
+gh_actor_model_status gh_actor_model_bind_external_parts(gh_actor_external_parent_set *set,
+    gh_actor_model *child, gh_actor_model *parent, const gh_actor_external_part_pair *pairs, unsigned count) {
+    if (!count) return GH_ACTOR_MODEL_ARGUMENT;
+    return bind_links(set, child, parent, pairs, count);
+}
+
+gh_actor_model_status gh_actor_model_bind_external_root(gh_actor_external_parent_set *set,
+    gh_actor_model *child, gh_actor_model *parent) {
+    return bind_links(set, child, parent, NULL, 0);
+}
+
 gh_actor_model_status gh_actor_model_external_parts_at(const gh_actor_model *child, unsigned ci,
     const uint8_t **parent_bytes) {
     if (!parent_bytes || !canonical(child) || ci >= child->parts_allocated) return GH_ACTOR_MODEL_ARGUMENT;
@@ -59,7 +71,7 @@ gh_actor_model_status gh_actor_model_external_parts_at(const gh_actor_model *chi
     const gh_actor_external_parent_set *set = child->external_parts;
     if (!set) return GH_ACTOR_MODEL_OK;
     const gh_actor_model *parent = set->parent;
-    if (set->child != child || !set->count || set->count > 7 || !canonical(parent) ||
+    if (set->child != child || set->root_only != !set->count || set->count > 7 || !canonical(parent) ||
         parent->pools != child->pools || !parent->external_borrowers) return GH_ACTOR_MODEL_ARGUMENT;
     for (unsigned i = 0; i < set->count; ++i) {
         if (set->pairs[i].child != ci) continue;
@@ -76,7 +88,10 @@ gh_actor_model_status gh_actor_model_external_parts_at(const gh_actor_model *chi
 
 gh_actor_model_status gh_actor_model_clear_external_parts(gh_actor_external_parent_set *set) {
     if (!set) return GH_ACTOR_MODEL_ARGUMENT;
-    if (!set->count) return GH_ACTOR_MODEL_OK;
+    if (!set->count && !set->root_only) return GH_ACTOR_MODEL_OK;
+    if (set->root_only && (set->root_only != 1 || set->count || !canonical(set->parent) ||
+        !set->parent->external_borrowers || !canonical(set->child) ||
+        set->child->pools != set->parent->pools)) return GH_ACTOR_MODEL_ARGUMENT;
     if (!canonical(set->child) || set->child->external_parts != set || set->count > 7) return GH_ACTOR_MODEL_ARGUMENT;
     for (unsigned i = 0; i < set->count; ++i) {
         const uint8_t *bytes = NULL;

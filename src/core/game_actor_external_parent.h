@@ -14,8 +14,11 @@ typedef struct gh_actor_external_parent_set {
     gh_actor_model *child, *parent;
     gh_actor_external_part_pair pairs[7];
     uint32_t child_handles[7], parent_handles[7];
-    uint8_t count;
+    uint8_t count, root_only;
 } gh_actor_external_parent_set;
+/* Borrow the parent transform without replacing any child part. */
+gh_actor_model_status gh_actor_model_bind_external_root(gh_actor_external_parent_set *,
+    gh_actor_model *child, gh_actor_model *parent);
 /* REL attachment edges borrowing one existing model; each slot corresponds
  * to a real cParts+148 parent write. A set owns one parent lifetime borrow. */
 gh_actor_model_status gh_actor_model_bind_external_parts(gh_actor_external_parent_set *,

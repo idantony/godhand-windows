@@ -38,7 +38,7 @@ typedef struct {
     uint32_t old_250, old_2f0, old_2088, old_20d4;
     const gh_event_weapon_attachment *weapon;
     uint8_t bound, stage, mesh_cursor, retargeted, weapon_started;
-    gh_actor_external_parent_set row_parts[16];
+    gh_actor_external_parent_set row_parts[19]; /* EL pairs, then three EV33 root followers */
     uint8_t row_stage[16], row_mesh_cursor[6];
     gh_event_actor_factory olivia_accessory;
     gh_event_actor_factory ev04_accessory[3];

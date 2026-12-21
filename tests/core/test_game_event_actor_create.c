@@ -775,10 +775,10 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
 
 static void check_late_boss_events(gh_disc *disc)
 {
-    const unsigned ids[]={0x17,0x18,0x21,0x22,0x25,0x26};
+    const unsigned ids[]={0x17,0x18,0x21,0x22,0x25,0x26,0x33};
     const unsigned lanes[]={5,6,7,10,14},fields[]={0x20,0x24,0x28,0x48,0x58};
     const unsigned strides[]={96,28,744,40,68};
-    for(unsigned v=0;v<6;v++){
+    for(unsigned v=0;v<sizeof(ids)/sizeof(*ids);v++){
         const unsigned id=ids[v];
         char path[32];snprintf(path,sizeof(path),"event/ev%02x.dat",id);
         size_t n;uint8_t *file=load(disc,path,&n);
@@ -1576,6 +1576,21 @@ int main(int argc, char **argv) {
     const gh_actor_external_part_pair cycle = {0, 0};
     CHECK(gh_actor_model_bind_external_parts(&rejected, &rows[0].model, &rows[1].model, &cycle, 1) ==
           GH_ACTOR_MODEL_ARGUMENT && !rejected.count && rows[0].model.external_borrowers == 3);
+    /* EV33 followers borrow the transform only. Keep this distinct
+     * from both the original part rewrites and a detached model. */
+    {
+        gh_actor_external_parent_set root = {0}, other = {0};
+        gh_actor_model *linked = &rows[8].model, *parent = &rows[0].model;
+        const unsigned borrowers = parent->external_borrowers;
+        const uint8_t *part = parent->root.bytes;
+        CHECK(!gh_actor_model_bind_external_root(&root, linked, parent));
+        CHECK(root.root_only && !root.count && parent->external_borrowers == borrowers + 1);
+        CHECK(!gh_actor_model_external_parts_at(linked, 0, &part) && !part);
+        CHECK(gh_actor_model_bind_external_root(&other, parent, linked) == GH_ACTOR_MODEL_ARGUMENT);
+        CHECK(gh_actor_model_bind_external_root(&other, linked, parent) == GH_ACTOR_MODEL_ARGUMENT);
+        CHECK(!gh_actor_model_clear_external_parts(&root) && !linked->external_parts);
+        CHECK(!gh_actor_model_clear_external_parts(&root) && parent->external_borrowers == borrowers);
+    }
     const char *el_paths[] = {"el/el01.dat", "el/el02.dat"};
     const uint8_t parts[][4] = {{0, 1, 2, 0}, {0, 1, 17, 18}};
     const uint8_t parents[][4] = {{2, 3, 4, 0}, {15, 16, 9, 10}};
