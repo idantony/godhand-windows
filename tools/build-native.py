@@ -1081,6 +1081,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r801-em6a-hitarea", "tests/core/test_r801_em6a_hitarea.c", "iso"),
         ("r801-em6a-lights", "tests/core/test_r801_em6a_lights.c", "iso"),
         ("r504-em60-entry", "tests/core/test_r504_em60_entry.c", "iso"),
+        ("late-boss-choice", "tests/core/test_late_boss_choice.c", "iso"),
         ("game-enemy-manager", "tests/core/test_game_enemy_manager.c", "none"),
         ("game-enemy-random", "tests/core/test_game_enemy_random.c", "none"),
         ("game-enemy-timer-math", "tests/core/test_game_enemy_timer_math.c", "none"),

@@ -133,10 +133,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         gh_enemy_stage2_is_cem00_entry(&runtime->entry->request,work->room)&&
         runtime->entry->request.dependency_kind==dependency&&registered_motion(runtime)&&
         registered_own_motion_resource(s);
+    const int late_wait=late_boss_wait_owner(s,p);
+    if(late_wait&&dependency==0x264&&word(p+0x740))return stop(s,0x27daf0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r202_wait=r202_escort_wait(s,p);
     const int r206_recovery=registered_r206_6b_recovery(s,p);
     const int known_recovery_variant =
-        r202_wait || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
+        late_wait || r202_wait || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
         r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery ||
         r105 || r102_em00_6b || r102_em03_6b || em50_recovery ||
         em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c ||
@@ -157,7 +159,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     }
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
-        const size_t required=r202_wait?0x1800:r203_partner?0x1ea8:r203_em0b?0x1e5c:em52_wait?0x24fc:(r200_recovery||r206_recovery)&&dependency==0x20c?0x1fa8:
+        const size_t required=late_wait?(dependency==0x264?0x33c0u:0x2becu):r202_wait?0x1800:r203_partner?0x1ea8:r203_em0b?0x1e5c:em52_wait?0x24fc:(r200_recovery||r206_recovery)&&dependency==0x20c?0x1fa8:
             r200_recovery&&dependency==0x21a?0x13f8:devil?0x1d78:boss?0x1aa0:em50_recovery?0x1a48:r101_em0f?0xf9c:
             (gate_em0a||arena_em0a||west_em0a||md2_wait)?(substate6c?0xbb4:0xbcc):0x3f4;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<required||
@@ -168,9 +170,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
            !bound_recovery_row(s,0x4e0)||!card_attack_ended(motion,p,65,0x10)))
             return stop(s,0x23d0f4,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t random=0;
-        if(!boss&&!r203_partner&&!r202_wait&&!em52_wait&&!r101_em0f&&gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
+        if(!(late_wait&&dependency==0x264)&&!boss&&!r203_partner&&!r202_wait&&!em52_wait&&!r101_em0f&&gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(r202_wait){
+        if(late_wait){
+            s->reaction_resource_offset=dependency==0x264?0x33b8:
+                substate6c?(random%3u==2?0x2be4:0x2afc+8u*(random%3u)):0x2afc+8u*(random&1u);
+        }else if(r202_wait){
             s->reaction_resource_offset=0x17f8;
         }else if(r203_partner){
             s->reaction_resource_offset=0x1ea0;
@@ -308,25 +313,27 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_motion_sound_request *request=&s->reaction_sound;
         if(!request->model){
-            uint32_t random;
-            if(gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
+            uint32_t random=0;
+            const int fixed_late=late_wait&&dependency==0x256&&(half(p+0x3ac)&2u);
+            if(!fixed_late&&gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 4474B8 -> 274750 draws once from the five original EM50 cues. */
             static const uint8_t em03_cues[]={0x0a,0x0b,0x0e,0x0f,0x10};
             /* 447380[9] -> 27455C selects the first four using a low-bit mask. */
-            unsigned cue=r203_em0b?em03_cues[random&3u]:
+            static const uint8_t em56_cues[]={11,14,15,16,17};
+            unsigned cue=late_wait?(dependency==0x264?(random&1u?10u:11u):fixed_late?11u:em56_cues[random%5u]):r203_em0b?em03_cues[random&3u]:
                 (em50_recovery||em52_wait)?em03_cues[random%5u]:(random&1u?10u:11u);
             const uint16_t program=(uint16_t)(word(p+0x424)+cue);
             *request=(gh_motion_sound_request){.model=motion->b.model,.actor=actor,.bank=1};
             memcpy(&request->program,&program,sizeof(program));
         }
         uint32_t handle;
-        if(r202_wait){
+        if(r202_wait||late_wait){
             if(runtime->entry->reaction_move)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);
             runtime->entry->reaction_move=s;
         }
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,request,&handle,&pc);
-        if(r202_wait)runtime->entry->reaction_move=NULL;
+        if(r202_wait||late_wait)runtime->entry->reaction_move=NULL;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->substate67_stage=5;
     }
