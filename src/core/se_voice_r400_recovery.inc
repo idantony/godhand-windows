@@ -7,15 +7,14 @@ static int r400_recovery_voice(const struct voice*v,const gh_sequence_sound_proo
 {
  const gh_actor_model*m=v->model;const gh_enemy_entry*e=m?m->enemy_entry:NULL;
  if(!e||!m->work||m->work->room!=0x400||e->request.object_kind!=0x210||
-  !gh_enemy_stage4_is_cem00_entry(&e->request,0x400)||m!=&e->initialize.model.model||
+  m!=&e->initialize.model.model||
   !gh_enemy_entry_model_has_registered_resource(m)||m->root.bytes!=e->object.view.bytes||m->root.size<0x1652||
   !v->source_owner||v->part_index!=-1||v->requested_bank<=0||
   v->requested_bank!=v->info.bank||v->info.program!=v->requested_program||v->variants||
   (v->direct_request?(v->requested_program!=10&&v->requested_program!=11):v->requested_program!=16))return 0;
  const uint8_t*a=m->root.bytes;const unsigned stamp=e->request.entry_number;
- static const uint16_t runtime[]={0x248,0x24c,0x21d,0x22c,0x24c,0x248,0x21d};
- static const uint8_t models[]={1,1,2,0,1,1,2};int32_t key=0;
- if(stamp>=7||w(a+0x564)!=runtime[stamp]||e->initialize.model.occurrence!=models[stamp]||
+ unsigned model;int32_t key=0;
+ if(!gh_enemy_r400_em10_model(&e->request,w(a+0x564),&model)||e->initialize.model.occurrence!=model||
   h(a+0x640)!=stamp||a[0x1650]||a[0x1651]!=stamp||w(a+0x1644)!=e->request.flags||
   w(a+0x1648)!=e->request.dependency_kind||w(a+0x164c)!=e->request.dependency_flags||
   !e->b.banks||gh_enemy_se_normalize_002cb3a8(e->b.banks,(int32_t)w(a+0x564),&key)||

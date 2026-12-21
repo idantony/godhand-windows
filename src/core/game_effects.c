@@ -170,6 +170,9 @@ gh_effect_status gh_game_effects_register_20c_00305758(gh_game_effects *s,gh_eff
     return register_embedded_effects(s,0x64,data);
 }
 
+gh_effect_status gh_game_effects_register_em09_00305758(gh_game_effects *s,gh_effect_view data)
+{return register_embedded_effects(s,0x61,data);}
+
 gh_effect_status gh_game_effects_register_em06_00305758(gh_game_effects *s,gh_effect_view data)
 {
     return register_embedded_effects(s,0x63,data);
@@ -303,6 +306,9 @@ gh_effect_status gh_game_effects_release_20c_00305778(gh_game_effects *s,gh_effe
 {
     return release_embedded_effects(s,0x64,data);
 }
+
+gh_effect_status gh_game_effects_release_em09_00305778(gh_game_effects *s,gh_effect_view data)
+{return release_embedded_effects(s,0x61,data);}
 
 gh_effect_status gh_game_effects_release_em06_00305778(gh_game_effects *s,gh_effect_view data)
 {

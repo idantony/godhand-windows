@@ -81,19 +81,19 @@ static int r206_initial_step(const gh_enemy202_move *s, const uint8_t *p)
          (bound_recovery_row(s, gh_enemy_sidestep_row(dep, variant == 1, 0)) ||
           (variant == 2 && bound_recovery_row(s, gh_enemy_sidestep_row(dep, 1, 0))));
 }
-/* Original213170: dep201 underflows to B0;4352E0[20C/21A]
- * select1EB4 and10B0. Left-hand366 does not satisfy right-hand6EC. */
-static unsigned r206_creep_row(const gh_enemy202_move *s, const uint8_t *p)
+/* Original213170: dep201 underflows to B0;4352E0[emNo-202]
+ * selects 1EB4 for 20C and 10B0 for 21A and R400. Left-hand366 does not satisfy right-hand6EC. */
+static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (r206_shield_owner(s, p))
+  if (r206_shield_owner(s, p) || registered_r400_wake_owner(s,p))
     return 0x10b0;
   if (!r206_initial_owner(s, p) || !positive_hp(p) || word(p + 0x6f0) || s->runtime.timers->loose)
     return 0;
   return word(p + 0x564) == 0x201 ? 0xb0 : word(p + 0x564) == 0x20c ? 0x1eb4 : 0;
 }
-static int r206_initial_creep(const gh_enemy202_move *s, const uint8_t *p)
+static int registered_creep_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  const unsigned row = r206_creep_row(s, p);
+  const unsigned row = registered_creep_row(s, p);
   if (!row || s->pending_ai_pc != 0x2130c8)
     return 0;
   const unsigned stage = s->substate67_stage;
@@ -103,28 +103,28 @@ static int r206_initial_creep(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (c->active && !c->complete)
     return stage == 180 && gh_actor_motion_matches_pending_enemy_call(
-                               s->runtime.entry, c, s->runtime.motion, row, row + 4, 0, 10, 0, 1);
+                               s->runtime.entry, c, s->runtime.motion, row, row + 4, 0, 10, 2u*p[0x17c3], 1);
   if (!tail && !p[0x2f6] && !stage)
     return 1;
-  return registered_motion_invocation(s, 0, 10, 0, 1, 1) && bound_recovery_row(s, row);
+  return registered_motion_invocation(s, 0, 10, 2u*p[0x17c3], 1, 1) && bound_recovery_row(s, row);
 }
 /* Both original post-sample selectors consume the SAME issued walk C1.
  * Validate its authored interval mask rather than requiring clip end. */
-static int r206_creep_sample(const gh_enemy202_move *s, const uint8_t *p, unsigned stage)
+static int registered_creep_sample(const gh_enemy202_move *s, const uint8_t *p, unsigned stage)
 {
-  if (s->substate67_stage != stage || !r206_initial_creep(s, p) || p[0x2f6] != 1)
+  if (s->substate67_stage != stage || !registered_creep_owner(s, p) || p[0x2f6] != 1)
     return 0;
   uint16_t count = 0, mask = 0;
   const uint8_t *track = gh_twin_sample_intervals(s->runtime.motion, p, 1, &count, &mask);
   return track && completed_interval_sample(s->runtime.motion, p, count);
 }
-static int r206_creep_return(const gh_enemy202_move *s, const uint8_t *p)
+static int registered_creep_return(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return r206_creep_sample(s, p, 190);
+  return registered_creep_sample(s, p, 190);
 }
-static int r206_creep_attack(const gh_enemy202_move *s, const uint8_t *p)
+static int registered_creep_attack(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return r206_creep_sample(s, p, 188);
+  return registered_creep_sample(s, p, 188);
 }
 
 /* 435500 selects C0 or 1EC4 for the two unarmed dependencies in

@@ -75,10 +75,30 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
     !ready&&!refused.object.allocation.pointer&&serial==old_serial&&used==gh_heap_used(heap)&&!memcmp(&before,&init->random,sizeof(before)));
    work.room=target;
   }
+  uint32_t effect_refs[64];for(unsigned k=0;k<64;k++)effect_refs[k]=effects->resources[k].references;
   gh_enemy_actor *actor=calloc(1,sizeof(*actor));gh_game_title_player *object=NULL;C(actor);
   gh_actor_motion_status status=gh_enemy_actor_enter_002905d0(actor,&b,&request,0,0,&object);
   if(status)fprintf(stderr,"R%03X init stamp%u kind%X dep%X app%u flags%X exchange%u status%d pc%X stage%u\n",target,request.entry_number,kind,request.dependency_kind,request.appearance,request.flags,request.dependency_flags,status,actor->frontier,actor->stage);
   C(!status&&object==&actor->entry.object&&actor->final.complete&&gh_enemy_entry_model_has_registered_resource(&actor->entry.initialize.model.model));
+  if (request.dependency_kind == 0x225 || request.dependency_kind == 0x209) {
+    const unsigned bank = request.dependency_kind == 0x225 ? 0x72 : 0x61;
+    const size_t directory = request.dependency_kind == 0x225 ? 0x10a4 : 0x340c;
+    gh_bundle_entry eff;
+    C(!gh_enemy_resource_directory_entry(&actor->entry.resource, directory, "EFF", &eff) &&
+      actor->entry.initialize.effect_bank.bytes == eff.bytes &&
+      actor->entry.initialize.effect_bank.size == eff.size);
+    unsigned found = 0;
+    for (unsigned k = 0; k < 64; k++)
+      if (effects->resources[k].kind == (int)bank) {
+        C(effects->resources[k].references == effect_refs[k] + 1);
+        found++;
+      }
+    C(found == 1);
+    const gh_effect_status denied =
+        bank == 0x72 ? gh_game_effects_release_em09_00305778(effects, actor->entry.initialize.effect_bank)
+                     : gh_game_effects_release_21a_00305778(effects, actor->entry.initialize.effect_bank);
+    C(denied);
+  }
   unsigned occurrence=99;C(!gh_enemy_model_occurrence_002ddea0(kind,request.dependency_kind,&occurrence)&&actor->entry.initialize.model.occurrence==occurrence);
   const uint8_t *p=object->view.bytes,*resource=actor->entry.resource.bytes;const unsigned runtime=word(p+0x564);
   size_t first=runtime==0x21a||runtime==0x22c?0x10a8:runtime==0x206?0x1560:runtime==0x225?0x3c88:runtime==0x209?0x3418:runtime==0x210?0xfbc:0x98;
@@ -153,7 +173,13 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    }
    C(!memcmp(&before,&init->random,sizeof(before)));
   }
-  C(!gh_enemy_actor_shutdown_native(actor)&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));free(actor);entered++;total++;
+  C(!gh_enemy_actor_shutdown_native(actor) && !init->enemy_top && !init->enemy_last &&
+    gh_collision_solid_units_empty(&solids) && !gh_collision_pair_shapes_have_live(&pairs));
+  for (unsigned k = 0; k < 64; k++)
+    C(effects->resources[k].references == effect_refs[k]);
+  free(actor);
+  entered++;
+  total++;
  }
  C(entered==(target==0x600?23u:target==0x601?19u:1u));
  C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));

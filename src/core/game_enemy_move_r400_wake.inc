@@ -8,12 +8,11 @@ static int registered_r400_wake_owner(const gh_enemy202_move*s,const uint8_t*p)
   !registered_own_motion_resource(s))return 0;
  const gh_enemy_entry*e=s->runtime.entry;const gh_actor_model*m=&e->initialize.model.model;
  if(!e->b.work||e->b.work->room!=0x400||e->request.object_kind!=0x210||
-  !gh_enemy_stage4_is_cem00_entry(&e->request,0x400)||e->object.view.bytes!=p||
+  e->object.view.bytes!=p||
   m->native_identity!=m||!m->ready||!m->parts_ready||!m->part_count||m->part_count!=m->parts_allocated||
   m->root.bytes!=p||m->root.size<0x1898||!gh_enemy_entry_model_has_registered_resource(m))return 0;
- static const uint16_t runtime[]={0x248,0x24c,0x21d,0x22c,0x24c,0x248,0x21d};
- static const uint8_t model[]={1,1,2,0,1,1,2};const unsigned stamp=e->request.entry_number;
- if(stamp>=7||word(p+0x564)!=runtime[stamp]||e->initialize.model.occurrence!=model[stamp]||
+ const unsigned stamp=e->request.entry_number;unsigned model;
+ if(!gh_enemy_r400_em10_model(&e->request,word(p+0x564),&model)||e->initialize.model.occurrence!=model||
   half(p+0x640)!=stamp||p[0x1650]||p[0x1651]!=stamp||p[0x17c3]>1||!positive_hp(p)||
   word(p+0x1644)!=e->request.flags||word(p+0x1648)!=e->request.dependency_kind||
   word(p+0x164c)!=e->request.dependency_flags||word(p+0x6ec)||word(p+0x6f0))return 0;
@@ -58,6 +57,7 @@ static int registered_r400_wait(const gh_enemy202_move*s,const uint8_t*p)
  if(s->substate67_motion.active)return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,&s->substate67_motion,
   s->runtime.motion,s->reaction_resource_offset,s->reaction_resource_offset+4,0,10,2u*p[0x17c3],1)&&
   (s->reaction_resource_offset==0x13e8||s->reaction_resource_offset==0x13f0);
+ if(s->pending_ai_pc==0x23c620&&p[0x436]&&r400_strike_pair(s,p))return 1;
  return r400_wake_pair(s,0x10a8,0)||r400_wake_pair(s,0x10a8,10)||r400_wake_pair(s,0x10b0,10)||r400_wake_pair(s,0x10c0,10);
 }
 static int registered_r400_approach(const gh_enemy202_move*s,const uint8_t*p)
@@ -70,6 +70,13 @@ static int registered_r400_approach(const gh_enemy202_move*s,const uint8_t*p)
   s->runtime.motion,0x10c0,0x10c4,0,10,2u*p[0x17c3],1);
  return r400_wake_pair(s,0x10a8,10)||r400_wake_pair(s,0x10b0,10)||r400_wake_pair(s,0x13e8,10)||r400_wake_pair(s,0x13f0,10);
 }
+/* 213EA8 uses the same walk for the end, distance check and attack
+ * selection. The distance check may leave before the final frame. */
+static int r400_chase_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const size_t row = gh_enemy_chase_motion_row_00213ea8(word(p + 0x564));
+  return row && half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 && r400_wake_pair(s, row, 10);
+}
 static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!registered_r400_wake_owner(s,p))return 0;
@@ -77,6 +84,8 @@ static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
     s->state1_phase==26&&r400_square_reaction(s,p))return 1;
  if(s->pending_ai_pc==0x211c08&&s->substate67_stage==46&&half(p+0x2f4)==0&&p[0x2f6]<=3&&!p[0x2f7])
   return r400_wake_pair(s,p[0x2f6]==1||p[0x2f6]==2?0x10a8:0x10b0,10);
+ if(s->pending_ai_pc==0x213ea8&&s->substate67_stage==209)return r400_chase_sample(s,p);
+ if(s->pending_ai_pc==0x2130c8)return registered_creep_attack(s,p);
  if(s->pending_ai_pc==0x213710&&s->substate67_stage==79)return registered_r400_approach(s,p);
  return s->pending_ai_pc==0x214298&&(s->substate67_stage==56||s->substate67_stage==59||s->substate67_stage==61)&&
   (r400_wake_pair(s,0x10cc,5)||r400_wake_pair(s,0x10d4,5));
@@ -84,6 +93,11 @@ static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
 static int registered_r400_return(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!registered_r400_wake_owner(s,p))return 0;
+ if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && s->state71_exit &&
+     word(p + 0x2f4) == 0x11500 && p[0x436])
+   return r400_strike_pair(s, p);
+ if (s->pending_ai_pc == 0x213ea8 && (s->substate67_stage == 203 || s->substate67_stage == 207))
+   return r400_chase_sample(s, p);
  if(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&word(p+0x2f4)==0x20100)
    return r400_wake_pair(s,0x10a8,0);
  if(s->pending_ai_pc==0x213710&&(s->substate67_stage==78||s->substate67_stage==79))return registered_r400_approach(s,p);
@@ -98,10 +112,42 @@ static gh_actor_motion_status r400_wake_attack_choice(gh_enemy202_move*s,uint8_t
 {
  if(!registered_r400_choice(s,p))return stop(s,0x26368c,GH_ACTOR_MOTION_UNSUPPORTED);
  *chosen=0;
+ /* 2663A8 -> 267818. The close branch alone sets the shared
+  * attack timers. A failed distance roll starts a local delay. */
  if (d >= (heat < 2 ? 4.0f : 6.25f)) {
    if (word(p + 0x16e0) || d >= 25.0f)
      return GH_ACTOR_MOTION_OK;
-   return stop(s, 0x267818, GH_ACTOR_MOTION_UNSUPPORTED);
+   if (word(p + 0x564) == 0x22c && d > 6.25f && d < 12.25f && heat >= 2) {
+     enemy_decision(p, 0, 0x17, 0);
+     *chosen = 1;
+     return GH_ACTOR_MOTION_OK;
+   }
+   /* registered_r400_wake_owner has already excluded a right-hand item. */
+   if (p[0x186b] < 4 || d <= 9.0f)
+     return GH_ACTOR_MOTION_OK;
+   gh_game_mt rng = s->enemy->entry.b.init->random;
+   uint32_t draw;
+   if (gh_game_mt_next_0030f348(&rng, &draw))
+     return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+   if (draw & 3u) {
+     put(p + 0x16e0, 30);
+   } else {
+     float from[3], to[3];
+     fenv_t env;
+     if (!position(s->player, from) || !position(&s->enemy->entry.object.view, to) ||
+         !set_round(&env, FE_TOWARDZERO))
+       return stop(s, 0x270d00, GH_ACTOR_MOTION_UNSUPPORTED);
+     const float height = ordered_abs(sub(from[1], to[1]));
+     if (fesetenv(&env) || !isfinite(height))
+       return stop(s, 0x270d00, GH_ACTOR_MOTION_CALLEE);
+     if (height <= number(0x3dcccccdu)) {
+       put(p + 0x16e0, 300);
+       enemy_decision(p, 0, 0x4b, 0);
+       *chosen = 1;
+     }
+   }
+   s->enemy->entry.b.init->random = rng;
+   return GH_ACTOR_MOTION_OK;
  }
  if (!s->player || !s->player->bytes || s->player->size < 0x2f6)
    return stop(s, 0x12c4f0, GH_ACTOR_MOTION_ARGUMENT);

@@ -85,6 +85,11 @@ static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  for(unsigned row=0;row<7;row++){
   const uint8_t *record=room.active+12+24*row;gh_game_title_player *object=NULL;C(!gh_enemy_manager_get_00290868(init,record[19],&object)&&object&&!gh_enemy_ems_handle_for_actor(owner,object,handles+row)&&!gh_enemy_ems_live_at(owner,handles[row],live+row));
   gh_enemy_actor *a=live[row].enemy202;C(a&&a->final.complete);const uint8_t *bytes=object->view.bytes;const gh_enemy_request r=a->entry.request;const unsigned runtime=runtimes[row];
+  unsigned actual_md = 99;
+  C(gh_enemy_r400_em10_model(&r, runtime, &actual_md) && actual_md == models[row]);
+  C(!gh_enemy_r400_em10_model(&r, runtime ^ 4u, &actual_md) && actual_md == models[row]);
+  if (r.dependency_flags)
+    C(!gh_enemy_r400_em10_model(&r, r.dependency_kind, NULL));
   fprintf(stderr,"R400 row%u dep%X MD%u hp%u scale%X speed%X AI%u/%u/%u/%u/%u/%u held%X state%X\n",row,word(bytes+0x564),a->entry.initialize.model.occurrence,word(bytes+0x548)&65535,word(bytes+0x114),word(bytes+0x76c),bytes[0x17b8],bytes[0x17b9],bytes[0x17ba],bytes[0x17bb],bytes[0x17bc],bytes[0x17bd],gh_enemy_timers_weapon_kind(&a->timers),word(bytes+0x2f4));
   C(gh_enemy_stage4_is_cem00_entry(&r,target)&&gh_enemy_entry_model_has_registered_resource(live[row].model)&&word(bytes+0x564)==runtime&&
    a->entry.initialize.model.occurrence==models[row]&&a->motion.motion_offset==word(em+0x10a8)&&a->motion.sequence_offset==word(em+0x10ac)&&

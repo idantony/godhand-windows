@@ -546,6 +546,22 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  *occurrence=selected;*runtime_dependency=runtime;return 1;
 }
 
+int gh_enemy_r400_em10_model(const gh_enemy_request *r, uint32_t runtime, unsigned *model)
+{
+  if (!r || r->object_kind != 0x210 || !gh_enemy_stage4_is_cem00_entry(r, 0x400))
+    return 0;
+  uint32_t expected = r->dependency_kind;
+  unsigned texture;
+  if (r->dependency_flags && !gh_enemy_texture_exchange_selection_002082c0(
+                                 r->dependency_kind, r->dependency_flags, &texture, &expected))
+    return 0;
+  if (runtime != expected)
+    return 0;
+  if (model)
+    *model = r->dependency_kind == 0x21a ? 0 : r->dependency_kind == 0x248 ? 1 : 2;
+  return 1;
+}
+
 /* R604 SetEm0 activates original EMS225/204; bit31 is consumed by2952D0. */
 int gh_enemy225_is_r604_entry(const gh_enemy_request*r,uint16_t room)
 {return r&&room==0x604&&r->object_kind==0x225&&r->dependency_kind==0x204&&!r->entry_number&&!r->appearance&&!r->dependency_flags&&r->flags==0x44020000u;}

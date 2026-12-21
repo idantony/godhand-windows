@@ -1,4 +1,6 @@
 #include "game_enemy_r400_wake.h"
+#include "game_effects_frame.h"
+static uint32_t r400_fx_clock(void *context){(void)context;return 0;}
 static gh_actor_motion_status r400_square_sample(void *context, const gh_motion_sound_request *req,
                                                  uint32_t *handle, uint32_t *pc)
 {
@@ -91,6 +93,93 @@ static void check_r400_square_recovery(r400_wake_rig *rig, gh_enemy_actor *a, gh
     }
   }
   C(!r400_take_half(p + 0x2f4) && rig->pcm == pcm + 1);
+  /* 437150 maps 248 and 21A to the same four-row attack. Start each
+   * selection after recoil. The two grabs issue both local 4 and 6. */
+  const gh_enemy_actor recovered = *a;
+  uint8_t *idle = malloc(a->entry.object.view.size);
+  C(idle);
+  memcpy(idle, p, a->entry.object.view.size);
+  const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164, 0x1460, 0x1494};
+  const unsigned cues[] = {10, 12, 6, 14, 25, 21};
+  for (unsigned variant = 0; variant < 6; variant++) {
+    *a = recovered;
+    memcpy(p, idle, a->entry.object.view.size);
+    m->b.sound = r400_wake_voice;
+    unsigned seed = 0;
+    for (; variant < 4 && seed < 256; seed++) {
+      uint32_t x, y;
+      gh_game_mt mt;
+      gh_game_mt_seed_0030f2b0(&mt, seed);
+      C(!gh_game_mt_next_0030f348(&mt, &x) && !gh_game_mt_next_0030f348(&mt, &y));
+      if (((x & 3u) ? 1u + y % 3u : 0u) == variant)
+        break;
+    }
+    C(seed < 256);
+    gh_game_mt_seed_0030f2b0(&init->random, seed);
+    const int grab = variant >= 4;
+    put(p + 0x2f4, grab ? 0x4b00 : 0x1500);
+    if (grab)
+      p[0x186b] = variant == 5 ? 4 : 1;
+    const uint32_t state = grab ? (variant == 5 ? 0x1014b00 : 0x14b00) : 0x11500;
+    const unsigned before = rig->attacks;
+    for (unsigned i = 0; i < cues[variant] + 3 && rig->attacks < before + 1u + grab; i++) {
+      gh_enemy202_move step = {0};
+      C(!gh_enemy202_move_bind_navigation(&step, nav) &&
+        !gh_enemy202_move_bind_scene_jump(&step, at, room) &&
+        !gh_enemy202_move_bind_opacity(&step, opacity) && !gh_enemy202_move_bind_impact(&step, fx) &&
+        !gh_enemy202_move_bind_player_aux_698(&step, NULL));
+      gh_actor_motion_status result = gh_enemy202_move_00208be0(&step, a, player, elf, elf_bytes);
+      if (result)
+        fprintf(stderr, "R400 strike%u tick%u status%d pc%X state%X\n", variant, i, result, step.frontier,
+                word(p + 0x2f4));
+      C(!result && step.original_returned && word(p + 0x2f4) == state &&
+        m->original_call.release_previous && m->original_call.blend_frames == 10);
+      C(m->motion.offset == word(m->b.resource + rows[variant]) &&
+        m->sequence_offset == word(m->b.resource + rows[variant] + 4));
+    }
+    C(rig->attacks == before + 1u + grab);
+    if (variant == 1) {
+      gh_game_effects *effects = fx->storage.effects;
+      unsigned slot, count = 0;
+      for (unsigned j = 0; j < 256; j++) {
+        gh_effect_emitter_view v;
+        if (gh_effect_create_emitter_at(effects, j, &v) || v.actor != &a->entry.object.view)
+          continue;
+        C(word(v.payload + 0x18c) == 0x660058u && gh_effect_em00_attack_emitter_is_bound(&v));
+        count++;
+      }
+      C(count == 4);
+      C(!gh_game_effect_release_00306200(&fx->storage, &a->entry.object.view, 0, 2, &pc, &slot));
+      gh_effects_frame_globals globals = {0};
+      gh_game_scene_aux profile = {0};
+      gh_camera_envelope camera = {0};
+      C(!gh_game_camera_envelope_from_elf(&camera, elf, elf_bytes, &pc));
+      C(!gh_effects_frame_globals_from_elf(&globals, elf, elf_bytes));
+      gh_effects_frame_bindings frame_bind = {.storage = fx->storage,
+                                              .work = fx->work,
+                                              .init = init,
+                                              .current_player = player,
+                                              .globals = &globals,
+                                              .profile = &profile,
+                                              .clock = r400_fx_clock,
+                                              .atan_coeff = camera.atan_coeff,
+                                              .policy = GH_STATIC_BINARY32_REFERENCE};
+      int live = 1;
+      for (unsigned j = 0; j < 4 && live; j++) {
+        gh_game_effects_frame frame = {0};
+        gh_effect_status status = gh_game_effects_frame_update_0030f228(&frame, &frame_bind);
+        if (status)
+          fprintf(stderr, "R400 strike effects status%u pc%X slot%u\n", status, frame.frontier,
+                  frame.emitter_index);
+        C(!status && !gh_effect_create_actor_has_live_refs(effects, &a->entry.object.view, &live));
+      }
+      C(!live);
+    }
+  }
+  free(idle);
+  fprintf(
+      stderr,
+      "PASS R400 21BA1C four attack rows, 235444 both grabs, local4/6 PCM, expired resource and descriptor negatives\n");
   rig->draws = draws;
   rig->pcm = pcm;
   *a = saved;

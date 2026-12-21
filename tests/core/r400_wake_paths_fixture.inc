@@ -6,7 +6,7 @@
 /* Original registered R400 EMS actors, real SE/PCM. Output is muted; CORE
  * footsteps also execute the original normalized request and real muted PCM. */
 typedef struct {gh_audio_registry*audio;gh_audio_output*output;gh_se_voice_engine*voices;gh_enemy_se_banks*banks;
- gh_sound_control control;gh_dvd_jobs dvd;gh_enemy_actor*actor;unsigned draws,pcm,foot,local16,direct;int32_t bank;} r400_wake_rig;
+ gh_sound_control control;gh_dvd_jobs dvd;gh_enemy_actor*actor;unsigned draws,pcm,foot,local16,direct,attacks;int32_t bank;} r400_wake_rig;
 static gh_voice_status r400_wake_env(void*opaque,const float position[4],int update,gh_se_attached_environment*env,uint32_t*pc)
 {
  r400_wake_rig*r=opaque;(void)update;*pc=0;
@@ -23,16 +23,29 @@ static gh_actor_motion_status r400_wake_voice(void*opaque,const gh_motion_sound_
  const int direct=!request->sequence_owner;
  const int core=request->bank==0&&!direct;
  C(request->model==&r->actor->entry.initialize.model.model);
- if(core){C(gh_actor_motion_sequence_sound_proof(request,&proof)&&!proof.source_bank&&proof.source_program==0xaa&&
-   gh_actor_sequence_core_footstep_base(&proof)==request->program);r->foot++;}
- else if(direct){C(request->bank==1&&(request->program==8||request->program==10||request->program==11));}
- else C(gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.source_bank==1&&proof.source_program==16&&!proof.record_index);
+ if (core) {
+   C(gh_actor_motion_sequence_sound_proof(request, &proof) && !proof.source_bank &&
+     ((proof.source_program == 0xaa && gh_actor_sequence_core_footstep_base(&proof) == request->program) ||
+      (proof.source_program == 0x8e && request->program == 0x8e &&
+       word(r->actor->entry.object.view.bytes + 0x2f4) == 0x1014b00)));
+   if (proof.source_program == 0xaa)
+     r->foot++;
+ } else if (direct) {
+   C(request->bank == 1 && (request->program == 8 || request->program == 10 || request->program == 11));
+ } else {
+   C(gh_actor_motion_sequence_sound_proof(request, &proof) && proof.source_bank == 1);
+   C((proof.source_program == 16 && !proof.record_index) ||
+     (proof.source_program == 4 && proof.record_index <= 2) ||
+     (proof.source_program == 6 && !proof.record_index));
+ }
  gh_actor_motion*m=&r->actor->motion.motion;uint8_t*p=r->actor->entry.object.view.bytes;
  if(!core&&(!direct||request->program==8)){
   const gh_game_mt before=r->actor->entry.b.init->random;const unsigned old_draws=r->draws;
   gh_sound_span programs,sys,samples,afd;C(!gh_audio_bank_views(r->audio,(int16_t)r->bank,&programs,&sys,&samples,&afd));
   const size_t table=word(programs.data+4);uint8_t*age=(uint8_t*)programs.data+table+(size_t)request->program*48+34;
-  uint8_t*sample=(uint8_t*)sys.data+(request->program==8?6:12)*16;uint8_t*alt_age=direct?age+48:age,*alt_sample=direct?sample+16:sample;
+  const int paired=direct||request->program==4;
+  uint8_t*sample=(uint8_t*)sys.data+(request->program==8?6:request->program==4?3:request->program==6?5:12)*16;
+  uint8_t*alt_age=paired?age+48:age,*alt_sample=paired?sample+16:sample;
   const uint8_t old_age=*age,old_alt_age=*alt_age;const uint32_t old_rate=word(sample+4),old_alt_rate=word(alt_sample+4);
   for(unsigned bad=0;bad<4;bad++){
    if(!bad)r->actor->entry.resource.source.generation++;
@@ -75,7 +88,7 @@ static gh_actor_motion_status r400_wake_voice(void*opaque,const gh_motion_sound_
  }
  const uint32_t state=word(p+0x2f4);put(p+0x2f4,0);
  C(!gh_se_voice_update(r->voices)&&!gh_se_voice_query(r->voices,*handle,&info)&&!info.pending&&info.native_voice&&info.attached_model==request->model);
- put(p+0x2f4,state);r->pcm++;if(direct)r->direct++;else if(!core)r->local16++;
+ put(p+0x2f4,state);r->pcm++;if(direct)r->direct++;else if(!core&&request->program==16)r->local16++;else if(!core)r->attacks++;
  C(!gh_se_voice_abort_attached_owner(r->voices,r));return GH_ACTOR_MOTION_OK;
 }
 #include "r400_front_hit_fixture.inc"

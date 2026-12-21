@@ -199,27 +199,35 @@ static int r200_em201(const gh_enemy_ems_live *entry,uint32_t kind)
  * room registry still own this same EMS actor through physical mode3. */
 static int r200_exchanged_destructor_owner(const gh_enemy_ems_live *live,uint32_t dependency)
 {
-    if((dependency!=0x228&&dependency!=0x229)||!stage2_cem00(live,0x201)||!live->model)
-        return 0;
-    const gh_enemy_entry *entry=&live->enemy202->entry;
-    const gh_actor_model *model=&entry->initialize.model.model;
-    if(live->actor!=&entry->object||live->model!=model||model->native_identity!=model||
-       !model->bound||!model->ready||model->root.bytes!=entry->object.view.bytes||
-       model->work!=entry->b.work||model->pools!=entry->b.pools||
-       !(entry->request.dependency_flags&1u)||dependency!=entry->request.dependency_kind+0x27||
-       entry->initialize.model.resource!=entry->resource.bytes)return 0;
-    unsigned occurrence;
-    if(gh_enemy_model_occurrence_002ddea0(entry->request.object_kind,
-       entry->request.dependency_kind,&occurrence)||entry->initialize.model.occurrence!=occurrence)
-        return 0;
-    void *registered=NULL;
-    if(gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)||
-       registered!=&entry->object)return 0;
-    gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
-    gh_object_view resource;
-    return holder&&!gh_game_objects_find(holder,entry->request.object_kind,&resource)&&
-        resource.bytes==entry->resource.bytes&&resource.file_extent_known&&
-        resource.file_extent==entry->resource.file_extent&&resource.file_extent<=resource.size;
+  if ((dependency != 0x228 && dependency != 0x229) || !live->enemy202 || !live->model)
+    return 0;
+  const gh_enemy_entry *candidate = &live->enemy202->entry;
+  const int stage6 = gh_enemy_stage6_is_cem00_entry(&candidate->request, candidate->b.work->room) &&
+                     candidate->request.object_kind == 0x20d;
+  if (!stage2_cem00(live, stage6 ? 0x20d : 0x201))
+    return 0;
+  const gh_enemy_entry *entry = &live->enemy202->entry;
+  const gh_actor_model *model = &entry->initialize.model.model;
+  if (live->actor != &entry->object || live->model != model || model->native_identity != model ||
+      !model->bound || !model->ready || model->root.bytes != entry->object.view.bytes ||
+      model->work != entry->b.work || model->pools != entry->b.pools ||
+      !(entry->request.dependency_flags & 1u) || dependency != entry->request.dependency_kind + 0x27 ||
+      entry->initialize.model.resource != entry->resource.bytes)
+    return 0;
+  unsigned occurrence;
+  if (gh_enemy_model_occurrence_002ddea0(entry->request.object_kind, entry->request.dependency_kind,
+                                         &occurrence) ||
+      entry->initialize.model.occurrence != occurrence)
+    return 0;
+  void *registered = NULL;
+  if (gh_room_object_lookup(entry->b.pools, entry->handle, GH_ROOM_OBJECT_ENEMY, entry, &registered) ||
+      registered != &entry->object)
+    return 0;
+  gh_game_objects *holder = entry->resource_from_room ? entry->b.room_objects : entry->b.global_objects;
+  gh_object_view resource;
+  return holder && !gh_game_objects_find(holder, entry->request.object_kind, &resource) &&
+         resource.bytes == entry->resource.bytes && resource.file_extent_known &&
+         resource.file_extent == entry->resource.file_extent && resource.file_extent <= resource.size;
 }
 
 static int r200_key_carrier(const gh_enemy_ems_live *entry,uint32_t kind)
@@ -380,22 +388,39 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
                 if(!init->effect_bank.bytes||gh_enemy204_release_effect_bank_00305778(init))
                     return stop(frontier,0x305778);
-            }else if((r103&&(dependency==0x214||dependency==0x215))||
-                (em0b&&(dependency==0x21e||dependency==0x22f))||
-                (r200_live&&(dependency==0x21a||dependency==0x208||dependency==0x20b||dependency==0x21c||dependency==0x249||dependency==0x24e||dependency==0x22c||dependency==0x248||dependency==0x24c||dependency==0x21d||dependency==0x22e))){
-                /* 42C848 branches to 202278 to release EM1A bank 72. */
-                if(gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
-                    return stop(frontier,0x305778);
-            }else if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&
-               dependency!=0x20a&&dependency!=0x227&&!(r104&&(dependency==0x250||dependency==0x251||dependency==0x205))&&
-               /* 2020A0 bypasses the bank switch below dependency 208. */
-               !(r200_live&&kind==0x225&&dependency==0x204)&&
-               !(r200_live&&(dependency==0x201||dependency==0x205||dependency==0x206||dependency==0x240||dependency==0x24a))&&
-               !(em0b&&(dependency==0x22b||dependency==0x245))&&
-               !(r200_live&&gh_enemy_stage5_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room)&&
-                 (dependency==0x216||dependency==0x245||dependency==0x22a||dependency==0x24b))&&
-               !r200_exchanged_destructor_owner(&entry,dependency)&&!r102_runner&&!r101_em0f&&!devil)
-                return stop(frontier,0x202098);
+            } else if (r200_live &&
+                       gh_enemy_stage6_is_cem00_entry(&entry.enemy202->entry.request,
+                                                      entry.enemy202->entry.b.work->room) &&
+                       dependency == entry.enemy202->entry.request.dependency_kind &&
+                       (dependency == 0x225 || dependency == 0x209)) {
+              /* 42C874 ->202278 releases72;42C804 ->202194 releases61. */
+              if (gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
+                return stop(frontier, 0x305778);
+            } else if ((r103 && (dependency == 0x214 || dependency == 0x215)) ||
+                       (em0b && (dependency == 0x21e || dependency == 0x22f)) ||
+                       (r200_live && (dependency == 0x21a || dependency == 0x208 || dependency == 0x20b ||
+                                      dependency == 0x21c || dependency == 0x249 || dependency == 0x24e ||
+                                      dependency == 0x22c || dependency == 0x248 || dependency == 0x24c ||
+                                      dependency == 0x21d || dependency == 0x22e))) {
+              /* 42C848 branches to 202278 to release EM1A bank 72. */
+              if (gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
+                return stop(frontier, 0x305778);
+            } else if (dependency != 0x200 && dependency != 0x202 && dependency != 0x203 &&
+                       dependency != 0x20a && dependency != 0x227 &&
+                       !(r104 && (dependency == 0x250 || dependency == 0x251 || dependency == 0x205)) &&
+                       /* 2020A0 bypasses the bank switch below dependency 208. */
+                       !(r200_live && kind == 0x225 && dependency == 0x204) &&
+                       !(r200_live && (dependency == 0x201 || dependency == 0x205 || dependency == 0x206 ||
+                                       dependency == 0x240 || dependency == 0x24a)) &&
+                       !(em0b && (dependency == 0x22b || dependency == 0x245)) &&
+                       !(r200_live &&
+                         gh_enemy_stage5_is_cem00_entry(&entry.enemy202->entry.request,
+                                                        entry.enemy202->entry.b.work->room) &&
+                         (dependency == 0x216 || dependency == 0x245 || dependency == 0x22a ||
+                          dependency == 0x24b)) &&
+                       !r200_exchanged_destructor_owner(&entry, dependency) && !r102_runner && !r101_em0f &&
+                       !devil)
+              return stop(frontier, 0x202098);
         }else if(heavy){
             if(word(bytes+0x15c4)){
                 const gh_actor_motion_status status=gh_enemy_detach_offer_001c2370(entry.model,frontier);

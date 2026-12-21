@@ -39,6 +39,8 @@ int gh_enemy278_is_r303_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy278_is_r303_partner(const gh_enemy_request *,uint16_t room);
 int gh_enemy252_is_r302_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request *,uint16_t room);
+/* EM10 keeps the original MD after 2082C0 changes its runtime dependency. */
+int gh_enemy_r400_em10_model(const gh_enemy_request *, uint32_t runtime, unsigned *model);
 int gh_enemy225_is_r604_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage5_is_cem00_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage6_is_cem00_entry(const gh_enemy_request *,uint16_t room);
