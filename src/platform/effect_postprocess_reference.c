@@ -1,4 +1,5 @@
 #include "effect_postprocess_reference.h"
+#include "native_effect_sprite.h"
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
@@ -300,11 +301,14 @@ static gh_effect_post_status warp_known(const gh_effect_trans_packet*p,const gh_
  int safely_inside=1,all_alpha_zero=1;
  for(unsigned i=0;i<6;i++){
     const gh_effect_trans_vertex*v=p->quads[0].vertices+i;
-    if(v->q!=1||!isfinite(v->t)||fabsf(v->t)>16.0f)return GH_EFFECT_POST_UNSUPPORTED;
-    if(v->t<(float)(first_row+1)/texture_rows||v->t>(float)(available_rows-1)/texture_rows)safely_inside=0;
+    float normalized_s=v->s,normalized_t=v->t;
+    if(!display&&p->original_callee==0x2f02b8){
+       if(!gh_native_capture_warp_stq(v->s,v->t,v->q,p->quads[0].vertices[0].q,&normalized_s,&normalized_t))return GH_EFFECT_POST_UNSUPPORTED;
+    }else if(v->q!=1||!isfinite(v->t)||fabsf(v->t)>16.0f)return GH_EFFECT_POST_UNSUPPORTED;
+    if(normalized_t<(float)(first_row+1)/texture_rows||normalized_t>(float)(available_rows-1)/texture_rows)safely_inside=0;
     if(v->rgba>>24)all_alpha_zero=0;
     vertices[i]=(warp_sample_vertex){(int32_t)((uint32_t)v->x12_4&65535u)-(int32_t)ox,
-       (int32_t)((uint32_t)v->y12_4&65535u)-(int32_t)oy,v->t,(float)(v->rgba>>24)};
+       (int32_t)((uint32_t)v->y12_4&65535u)-(int32_t)oy,normalized_t,(float)(v->rgba>>24)};
  }
  if(available_rows-first_row==texture_rows||safely_inside)return GH_EFFECT_POST_OK;
  const int zero_alpha_inert=p->alpha==UINT64_C(0x8000000044)&&p->frame_mask==0xff000000u&&

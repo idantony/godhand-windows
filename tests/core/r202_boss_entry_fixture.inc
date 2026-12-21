@@ -1,5 +1,8 @@
 #include "game_effects_frame.h"
 #include "r202_boss_opening_fixture.inc"
+#ifdef GH_TEST_R202_OPENING_PCM
+#include "r202_boss_opening_voice_fixture.inc"
+#endif
 static uint32_t r202_entry_clock(void *opaque){uint32_t *value=opaque;return ++*value;}
 static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
@@ -44,6 +47,10 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  b.actors=&actors;b.canonical_rate=&work.canonical_rate574;b.solids=&solids;b.default_heap=heap;b.weapon_scroll=&scroll;
  b.shapes=(gh_hitarea_shape_bindings){&pairs,&math,GH_STATIC_BINARY32_REFERENCE};b.spawn_effect=&spawn;
  gh_em_resource_bindings rb={.em=&placements,.room=&room,.room_objects=objects,.work=&work,.scenario14=&scenario};
+#ifdef GH_TEST_R202_OPENING_PCM
+ r202_opening_configure_pcm();r202_opening_pcm_open(disc,&b,&bundle,elf,elf_size);
+ b.entry.banks=r202_audio.banks;r202_opening_voice_open=NULL;
+#endif
  gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b};gh_enemy_ems *owner=NULL;int detail=0;
  C(gh_em_resources_00294ca0(&prefix,&rb)==GH_PLACE_UNSUPPORTED&&prefix.prefix_complete&&prefix.frontier==0x2905d0);
  /* Missing real emitter storage pauses after the genuine model/Init prefix. */
@@ -143,6 +150,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  C(!gh_scene_dynamic_release(&dynamic));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
  C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);
  C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));
+#ifdef GH_TEST_R202_OPENING_PCM
+ r202_opening_pcm_dispose();
+#endif
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(room_hash==hash(room_data,room_size)&&em_hash==hash(em_data,em_size));

@@ -3414,7 +3414,18 @@ static int r203_far_ground_voice(const struct voice*v,const gh_sequence_sound_pr
  return 0;
 }
 
-/* 2412A8 plays 1A50, frame 7. Capture the original pending SEQ at
+static int r202_jump_cue(const gh_actor_motion *m,int landed)
+{
+ if(!m||!gh_actor_motion_r202_entry_owner(&m->b))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ const size_t row=landed?0x196c:0x1964;
+ return w(p+0x2f4)==(landed?0x37500u:0x17500u)&&m->blend_frames==3&&
+    m->flags==(p[0x17c3]?2:0)&&gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,2,1,0)&&
+    m->motion.offset==w(m->b.resource+row)&&m->sequence_offset==w(m->b.resource+row+4);
+}
+
+/* 2412A8 plays 1A50 at frame 7, 240548 uses 1964 at frame 6.
+ * Capture the original pending SEQ at
  * reservation. The mixer can run after the actor moves to the next phase. */
 static int r202_entry_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
@@ -3423,10 +3434,11 @@ static int r202_entry_voice(const struct voice *v,const gh_sequence_sound_proof 
     !em50_four_pcm(v->info.bank,v->info.program,v->descriptor,NULL))return 0;
  if(v->registered_finite_voice)return 1;
  const gh_actor_motion *m=v->model->motion_owner;
- return origin&&origin->source_bank==1&&origin->source_program==4&&origin->record_index==1&&
-    gh_actor_motion_bound_r202_entry(m)&&v->request_key==&m->pending_sound&&
-    v->model->root.bytes[0x2f6]!=3&&
-    !memcmp(m->pending_sound.sequence_record,(const uint8_t[]){7,0,4,0,0,0,0,0,1,0,0,0},12);
+ if(!origin||origin->source_bank!=1||origin->source_program!=4||!m||
+    v->request_key!=&m->pending_sound)return 0;
+ if(!origin->record_index&&r202_jump_cue(m,0))return h(m->pending_sound.sequence_record)==6;
+ return origin->record_index==1&&gh_actor_motion_bound_r202_entry(m)&&
+    v->model->root.bytes[0x2f6]!=3&&h(m->pending_sound.sequence_record)==7;
 }
 
 static int r203_arrival_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
@@ -3724,9 +3736,10 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
   const int normalized=gh_actor_sequence_core_footstep_base(origin);
   const int mapped_core=normalized>=0&&normalized==origin->program;
   const gh_actor_motion *step_owner=v->model?v->model->motion_owner:NULL;
-  const int r202_step=origin->source_program==0xae&&origin->record_index==3&&
-    gh_actor_motion_bound_r202_entry(step_owner)&&v->request_key==&step_owner->pending_sound&&
-    v->model->root.bytes[0x2f6]!=3&&h(step_owner->pending_sound.sequence_record)==24;
+  const int r202_step=origin->source_program==0xae&&step_owner&&v->request_key==&step_owner->pending_sound&&
+    ((origin->record_index==3&&gh_actor_motion_bound_r202_entry(step_owner)&&
+      v->model->root.bytes[0x2f6]!=3&&h(step_owner->pending_sound.sequence_record)==24)||
+     (!origin->record_index&&r202_jump_cue(step_owner,1)&&h(step_owner->pending_sound.sequence_record)==1));
   const int local_step=origin->model==v->model&&!origin->source_bank&&origin->bank==1&&
     (origin->source_program==0xaa||origin->source_program==0xae)&&
     v->model&&v->model->work&&v->model->root.bytes&&v->model->root.size>=0x568&&

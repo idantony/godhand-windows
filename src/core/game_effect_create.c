@@ -5064,7 +5064,9 @@ static int enemy_landing_emitter(const gh_effect_emitter_view *v)
     gh_enemy_stage2_is_cem00_entry(&landing->request,work->room);
  const int wall_jump=work->room==0x604&&object==0x225&&kind==0x204&&!appearance&&landing&&
     gh_enemy225_is_r604_entry(&landing->request,work->room);
- if(app12||wall_jump){
+ const int boss_jump=work->room==0x202&&object==0x203&&kind==0x251&&!stamp&&appearance==11&&
+    landing&&gh_enemy203_is_r202_entry(&landing->request,work->room);
+ if(app12||wall_jump||boss_jump){
   const gh_enemy_entry *entry=landing;
   gh_effect_view est;
   return entry&&entry->b.work==work&&actor==&entry->object.view&&

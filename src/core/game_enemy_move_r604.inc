@@ -52,19 +52,21 @@ static int r604_jump75_owner(const gh_enemy202_move*s,const uint8_t*p)
  return completed_registered_motion_call(s,0,3,0)&&
   bound_recovery_row(s,p[0x2f6]==3?0x10c:0x104);
 }
-/* Both jump families emit a single frame-zero 58:02, part 0, mode -1.
+/* Each landing emits a single 58:02, part 0, mode -1. R202's
+ * 196C issues it on frame one, the others on frame zero.
  * Authenticate both its authored record and the exact queue being consumed. */
 static int jump75_landing_root(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(s->substate67_stage!=9||word(p+0x2f4)!=0x37500u||
-    (!r604_jump75_owner(s,p)&&!r203_jump75_owner(s,p))||half(p+0x3ae)!=1)return 0;
+    (!r604_jump75_owner(s,p)&&!r203_jump75_owner(s,p)&&!r202_jump75_owner(s,p))||half(p+0x3ae)!=1)return 0;
  const gh_actor_motion*m=s->runtime.motion;const uint8_t*r=m->b.resource;
  const size_t seq=m->sequence_offset,n=m->b.resource_bytes;
- if(m->sequence_time!=0||seq>n||n-seq<0x20||memcmp(r+seq,"SEQ",4)||
+ const unsigned frame=r202_jump75_owner(s,p)?1:0;
+ if(m->sequence_time!=frame||seq>n||n-seq<0x20||memcmp(r+seq,"SEQ",4)||
     r[seq+0x1c]!=1||half(r+seq+0x16)!=1)return 0;
  const size_t at=half(r+seq+0x14);if(at>n-seq||n-seq-at<12)return 0;
  const uint8_t*record=r+seq+at,*queued=p+0x3b0;
- return word(record)==UINT32_MAX&&!half(record+4)&&!record[6]&&record[7]==0x58&&
+ return word(record)==UINT32_MAX&&half(record+4)==frame&&!record[6]&&record[7]==0x58&&
   record[8]==2&&!record[9]&&record[10]==1&&!record[11]&&
   queued[0]==0x58&&queued[1]==2&&word(queued+4)==UINT32_MAX&&!queued[8]&&queued[9]==1;
 }

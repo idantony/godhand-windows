@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <fenv.h>
+#include <math.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
 typedef struct {gh_effect_trans_packet packets[7];unsigned count;} capture;
@@ -111,6 +112,22 @@ static void check_scene_capture(const gh_effect_post_sampler *nearest,const gh_e
  C(row==-1&&target.rgba[0]==0xa5&&target.rgba[256*4]==0xa5);
  free(target.rgba);free(source.rgba);
 }
+static void check_equal_capture_q(const gh_effect_post_sampler *nearest,const gh_effect_post_sampler *linear)
+{
+ gh_effect_trans_packet p={.original_callee=0x2f02b8,.kind=GH_EFFECT_PASS_SCENE_WARP,.source=GH_EFFECT_SURFACE_3C00,.destination=GH_EFFECT_SURFACE_SCENE_COLOR,.frame_mask=0xff000000u,.prim=0x5d,.alpha=UINT64_C(0x8000000044),.test=0x5000c,.zbuf=UINT64_C(0x13a0000f8),.tex0=UINT64_C(0x2000000620113c00),.writes_texa=1,.texa=0x80,.quad_count=1};
+ const int x[]={2,0,4,4,0,0},y[]={2,0,0,4,4,0};p.quads[0].vertex_count=6;
+ for(unsigned i=0;i<6;i++)p.quads[0].vertices[i]=(gh_effect_trans_vertex){.x12_4=x[i]*16,.y12_4=y[i]*16,.z=i?2500:2109,.s=.25f,.t=.5f,.q=1,.rgba=0x80808080u};
+ C(!gh_effect_postprocess_warp_source_known(&p,nearest,4,4,0,0,1,1));
+ const float common=.157302f;for(unsigned i=0;i<6;i++){p.quads[0].vertices[i].s*=common;p.quads[0].vertices[i].t*=common;p.quads[0].vertices[i].q=common;}
+ C(!gh_effect_postprocess_warp_source_known(&p,nearest,4,4,0,0,1,1));C(!gh_effect_postprocess_warp_source_known(&p,linear,4,4,0,0,0,0));
+ for(unsigned i=0;i<6;i++)p.quads[0].vertices[i].t=(.5f/256)*common;
+ C(gh_effect_postprocess_warp_source_known(&p,linear,4,4,0,0,0,0)==GH_EFFECT_POST_BOUNDS);
+ C(!gh_effect_postprocess_warp_source_known(&p,linear,4,4,0,0,1,0));
+ const float bad[]={0,-common,common*2,INFINITY,NAN,.0000001f};
+ for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++){p.quads[0].vertices[5].q=bad[i];C(gh_effect_postprocess_warp_source_known(&p,linear,4,4,0,0,1,1)==GH_EFFECT_POST_UNSUPPORTED);}
+ p.quads[0].vertices[5].q=common;p.quads[0].vertices[5].s=17*common;C(gh_effect_postprocess_warp_source_known(&p,linear,4,4,0,0,1,1)==GH_EFFECT_POST_UNSUPPORTED);
+}
+
 static void check_impact_warp(const gh_effect_post_sampler *nearest,const gh_effect_post_sampler *linear)
 {
  gh_effect_trans_packet packet={
@@ -151,6 +168,7 @@ int main(int argc,char**argv){
  C(!gh_effect_post_sample(&bilinear,2,2,&nearest,-1,-1,sample)&&sample[0]==3);linear.clamp=1;C(gh_effect_post_sample(&tiny,512,512,&linear,8,8,sample)==GH_EFFECT_POST_UNSUPPORTED);linear.clamp=0;
  check_scene_capture(&nearest,&linear);
  check_impact_warp(&nearest,&linear);
+ check_equal_capture_q(&nearest,&linear);
  gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));size_t cn,rn;uint8_t*core=load(d,"etc/core.dat",&cn),*roombytes=load(d,"st1/r100.dat",&rn);gh_bundle room;C(!gh_bundle_open(roombytes,rn,&room));gh_effects_frame_globals globals={0};gh_camera_envelope envelope={0};uint32_t f;C(!gh_effects_frame_globals_from_elf(&globals,elf,en)&&!gh_game_camera_envelope_from_elf(&envelope,elf,en,&f));
  gh_game_effects*effects=calloc(1,sizeof(*effects));uint8_t*esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);C(effects&&esp&&emitters&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,core,cn,&room));gh_boot_work work={0};gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,123);gh_effect_release_bindings storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emitters,.emitter_bytes=0x26060};gh_effect_create_bindings producer={.storage=storage,.work=&work,.random=&random};gh_effect_create_call create={0};C(!gh_effect_create_ambient_begin_00305e88(&create,0)&&!gh_game_effect_create_00306528(&create,&producer)&&create.complete);
  gh_effect_emitter_view source;C(!gh_effect_create_emitter_at(effects,create.slot,&source));gh_esp_create_bindings eb={.storage=storage,.random=&random,.work=&work,.policy=GH_STATIC_BINARY32_REFERENCE,.globals=&globals,.atan_coeff=envelope.atan_coeff};gh_esp_create_call ec={0};C(!gh_esp_create_begin_00300e30(&ec,create.slot,source.serial)&&!gh_game_esp_create_00300e30(&ec,&eb)&&ec.complete);

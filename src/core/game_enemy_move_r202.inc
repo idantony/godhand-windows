@@ -81,3 +81,21 @@ static gh_actor_motion_status advance_r202_entry_002412a8(gh_enemy202_move *s,ui
  }
  return advance_state0_tail(s,p);
 }
+
+/* 43C240/43C420 select 1964/196C for 251. Only take this branch
+ * after 2413D0 has issued the frame-10 idle and switched to 75. */
+static int r202_jump75_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ if(s->pending_ai_pc!=0x240548||!m||half(p+0x2f4)!=0x7500||p[0x2f6]>3||p[0x2f7]||
+    !gh_actor_motion_r202_entry_owner(&m->b)||m->b.model->root.bytes!=p)return 0;
+ const uint16_t flags=p[0x17c3]?2:0;
+ const unsigned phase=p[0x2f6];
+ const gh_actor_motion_call *call=&s->substate67_motion;
+ if(call->active&&((!phase&&s->substate67_stage==60)||(phase==2&&s->substate67_stage==67))){
+  const size_t row=phase?0x196c:0x1964;
+  return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,call,m,row,row+4,0,3,flags,1);
+ }
+ if(!phase)return completed_registered_motion_call(s,0x41200000u,0,0)&&bound_recovery_row(s,0x18f0);
+ return completed_registered_motion_call(s,0,3,flags)&&bound_recovery_row(s,phase==3?0x196c:0x1964);
+}

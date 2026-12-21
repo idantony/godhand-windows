@@ -232,6 +232,17 @@ static void effect_packets(gh_model_renderer *r,const gh_stage_material &materia
  oracle(warp,base0,state,sample);
  compare(r,warp,"projected mode0 warp from display base zero");
 
+ // R202 EV09 capture3C00 has equal nonunitQ and distinct center/cornerZ.
+ std::vector<uint8_t> captured(256*256*4,0);for(size_t i=3;i<captured.size();i+=4)captured[i]=128;
+ const uint8_t capture_rgb[]={220,100,40,128};std::memcpy(captured.data()+(128*256+64)*4,capture_rgb,4);
+ auto capture_sample=triangle(2109,255,128);const float equal_q=.157302f;
+ for(unsigned i=0;i<3;i++){capture_sample[i].stq[0]=((64.5f/256)*equal_q);capture_sample[i].stq[1]=((128.5f/256)*equal_q);capture_sample[i].stq[2]=equal_q;C(gh_native_warp_depth_fixed4(i?2500:2109,1,&capture_sample[i].xyz_fixed4[2]));}
+ gh_static_gs_vertex capture_fan[]={capture_sample[0],capture_sample[1],capture_sample[2],capture_sample[2],capture_sample[2],capture_sample[2]};
+ Surface equal_capture(0x314159,0);C(!gh_model_renderer_begin(r,0x314159,0));C(!gh_model_renderer_draw_scene_warp(r,&state,captured.data(),captured.size(),0x80,capture_fan));
+ C(!gh_model_renderer_readback(r,equal_capture.rgba.data(),equal_capture.rgba.size(),equal_capture.z.data(),equal_capture.z.size()));
+ C(!std::memcmp(equal_capture.rgba.data()+(100*W+100)*4,capture_rgb,3));
+ for(auto &v:capture_fan){float ns,nt;C(gh_native_capture_warp_stq(v.stq[0],v.stq[1],v.stq[2],equal_q,&ns,&nt));v.stq[0]=ns;v.stq[1]=nt;v.stq[2]=1;}
+ C(!gh_model_renderer_begin(r,0x314159,0));C(!gh_model_renderer_draw_scene_warp(r,&state,captured.data(),captured.size(),0x80,capture_fan));compare(r,equal_capture,"R202 capture3C00 equalQ affine normalization/rawQ identical pixels+depth");
  // R100's projected 2F02B8 fan can straddle the Z16S limit. A vertex
  // clamp would hide fragments whose interpolated depth passes GEQUAL.
  auto deep=sample;

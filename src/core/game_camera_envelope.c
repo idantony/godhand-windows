@@ -80,7 +80,8 @@ static int placed_enemy_target(const gh_player_target_bindings *targets,
     .dependency_kind=word(p+0x1648),.dependency_flags=word(p+0x164c),
     .appearance=p[0x1650],.entry_number=p[0x1651]};
  return word(p+0x564)==request.dependency_kind&&(word(p+0x640)&0xffffu)==request.entry_number&&
-    gh_enemy_is_cem00_placement(&request,player->work->room);
+    (gh_enemy_is_cem00_placement(&request,player->work->room)||
+     gh_enemy203_is_r202_entry(&request,player->work->room));
 }
 
 static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,

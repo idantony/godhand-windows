@@ -1,6 +1,7 @@
 #ifndef GH_NATIVE_EFFECT_SPRITE_H
 #define GH_NATIVE_EFFECT_SPRITE_H
 #include <stdint.h>
+#include <math.h>
 /* 2EC398 uses the head Q for the whole trail. Older points can have Z
  * above 0xffff. Preserve XYZF's 24 bits through interpolation, then let
  * the renderer apply its Z16 target conversion at the pixel. */
@@ -16,6 +17,15 @@ static inline int gh_native_warp_depth_fixed4(uint32_t z,int projected,int32_t *
 {
     if(!projected&&z!=0xfff0u)return 0;
     return gh_native_trail_depth_fixed4(z,fixed4);
+}
+/* Equal positiveQ is an affine fan: divide ST uniformly once and pass
+ * Q1 to the existing capture sampler. Keep the renderer's numeric bounds. */
+static inline int gh_native_capture_warp_stq(float s,float t,float q,float common_q,float *u,float *v)
+{
+    if(!u||!v||!isfinite(s)||!isfinite(t)||!isfinite(q)||q!=common_q||q<.000001f||q>1000000.0f)return 0;
+    volatile float x=s/q,y=t/q;
+    if(!isfinite(x)||!isfinite(y)||fabsf(x)>16.0f||fabsf(y)>16.0f)return 0;
+    *u=x;*v=y;return 1;
 }
 /* Both existing strip producers preserve their authored GS IIP bit. In
  * particular 2E1A08 emits flat54 for the grenade-gradient record as well as
