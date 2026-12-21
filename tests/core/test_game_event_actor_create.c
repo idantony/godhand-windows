@@ -763,6 +763,12 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
 #ifdef GH_TEST_EV14_WORLD12
 #include "ev14_world12_fixture.inc"
 #endif
+#ifdef GH_TEST_EV13_DISTORTION7
+#include "ev13_distortion7_fixture.inc"
+#endif
+#ifdef GH_TEST_EV14_EL5A_SPARKS
+#include "ev14_el5a_sparks_fixture.inc"
+#endif
 #include "r002_authored_actors_fixture.inc"
 
 int main(int argc, char **argv) {

@@ -1032,6 +1032,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r202-opening-pcm", "tests/core/test_r202_opening_pcm.c", "iso"),
         ("r302-walk05", "tests/core/test_r302_walk05.c", "iso"),
         ("r302-esp08", "tests/core/test_r302_esp08.c", "iso"),
+        ("r302-ev14-type0", "tests/core/test_ev14_el5a_sparks.c", "iso"),
+        ("r302-ev13-type7", "tests/core/test_ev13_distortion7.c", "iso"),
         ("r302-ev14-type12", "tests/core/test_ev14_world12.c", "iso"),
         ("r302-esp08-draw", "tests/core/test_r302_esp08_draw.c", "iso"),
         ("r202-escort11", "tests/core/test_r202_escort11.c", "iso"),

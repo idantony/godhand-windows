@@ -91,6 +91,8 @@ int gh_enemy_room363_take_clip(const gh_actor_model *);
 int gh_enemy_room363_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_registered_om307_take(const gh_enemy_actor *);
 int gh_enemy_md2_activation_reaction(const gh_enemy_actor *,const gh_title_player_view *);
+int gh_enemy_r302_critical_post(const gh_actor_model *);
+int gh_enemy_r302_square_take(const gh_enemy_actor *,const gh_title_player_view *,int post);
 int gh_enemy_md2_activation_critical(const gh_actor_model *);
 /* Registered R103 twin Give2A critical producer before271D5C/271DF4. */
 int gh_enemy_r103_twin_activation_critical(const gh_actor_model *);

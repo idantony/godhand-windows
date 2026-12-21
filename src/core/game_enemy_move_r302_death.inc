@@ -19,7 +19,9 @@ static int r302_death_owner(const gh_enemy202_move *s,const uint8_t *p)
  if(gh_r302_bound_death(m))return completed_registered_motion_call(s,0,5,0)&&(mode==2||p[0x436]);
  /* QA11771 retains24F4 wait at sample26 when Give07 kills it. */
  return mode==2&&!p[0x2f6]&&(s->death_phase==0||s->death_phase==1)&&
-  completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x24f4)&&
+  completed_registered_motion_call(s,0,10,0)&&
+  ((bound_recovery_row(s,0x24f4)&&word(p+0x17b4)==3)||
+   (registered_r302_em52_attack_pair(s,p)&&gh_enemy_r302_square_take(a,s->player,1)))&&
   !m->step_stage&&!m->sequence_stage&&!m->sequence_pending;
 }
 

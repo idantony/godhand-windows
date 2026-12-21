@@ -1,4 +1,5 @@
 #include "game_esp14.h"
+#include "game_effect_event_ev14.h"
 #include "game_actor_motion_step.h"
 #include "game_actor_inverse.h"
 #include "game_ray_query.h"
@@ -960,7 +961,7 @@ static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view re
     if (!p || !record.bytes || record.size < 0x2f0 || !position) return GH_EFFECT_ARGUMENT;
     const uint8_t *r = record.bytes;
     if ((!transform_radial&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
-         !gh_effect_roulette_release_radial_row(record)&&
+         !gh_effect_roulette_release_radial_row(record)&&!(amplitude_scale==1.0f&&gh_effect_event_ev14_el5a_row(record))&&
          !(amplitude_scale==1.0f && (core0b_radial_profile(record)||core0c_radial_profile(record)||
            core40_radial_profile(record)||ev04_radial_profile(record)||room_radial_profile(record)||ambient_position_profile(record)))) || !isfinite(amplitude_scale) ||
         !(word(r + 4) & 0x200000u)) return GH_EFFECT_UNSUPPORTED;
@@ -1090,7 +1091,8 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         gh_effect_knockdown_esp_is_bound(effects,v)&&transform_wall_radial(effects,v->record);
     const int fade=v->type==0&&word(v->payload+0x23a)==0x003d0058u&&
         gh_effect_devil_esp_is_bound(effects,v)&&transform_fade_radial(v->record);
-    int supported=v->type==0x14||collateral||roulette||wall||fade||
+    const int event_spark=gh_effect_event_ev14_el5a_esp_bound(effects,v);
+    int supported=v->type==0x14||collateral||roulette||wall||fade||event_spark||
         (v->type==0&&gh_effect_player_stun_row(v->record)&&gh_effect_player_attachment_esp_is_bound(effects,v))||(v->type==9&&gh_effect_esp_trail_is_bound(effects,v))||
         (v->type==8&&gh_effect_esp08_screen_row(v->record)&&!v->actor&&!v->selector&&v->parent_emitter==-1);
     if (!supported || (flags & 0x10200000u) != 0x00200000u || (flags & 0x100000u))

@@ -25,8 +25,9 @@ static inline int gh_r302_death_ledger(const gh_actor_motion *m)
 {
  if(!gh_r302_death_binding(m))return 0;
  const uint8_t *p=m->b.model->root.bytes;
- return !(gh_r302_death_word(p+0x548)>>16)&&gh_r302_death_word(p+0x17ac)&&gh_r302_death_word(p+0x17ac)<=3&&
-  gh_r302_death_word(p+0x17b4)==3&&!gh_r302_death_word(p+0x424)&&!p[0x2f7]&&
+ const uint32_t before=gh_r302_death_word(p+0x17ac),power=gh_r302_death_word(p+0x17b4);
+ return !(gh_r302_death_word(p+0x548)>>16)&&before&&before<=power&&
+  (power==3||power==6)&&!gh_r302_death_word(p+0x424)&&!p[0x2f7]&&
   !gh_r302_death_word(p+0x6ec)&&!gh_r302_death_word(p+0x6f0)&&
   (gh_r302_death_word(p+0x16d4)&0x10101000u)==0x1000u;
 }

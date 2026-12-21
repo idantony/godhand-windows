@@ -2129,7 +2129,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  /* Original24C62C's two MD0 front rows have an independent receipt. */
  if(b->work&&b->model->enemy_entry&&b->model->root.bytes&&b->model->root.size>0x2f7&&
-    gh_enemy252_is_r302_entry(&b->model->enemy_entry->request,b->work->room)&&half(b->model->root.bytes+0x2f4)==1)
+    gh_enemy252_is_r302_entry(&b->model->enemy_entry->request,b->work->room)&&
+    (half(b->model->root.bytes+0x2f4)==1||half(b->model->root.bytes+0x2f4)==0x101))
   return gh_r302_square_parameters(b,motion,candidate,start,blend,flags);
  /* Actual24C6B8/24CB40 live251 three-point debit; death and
   * Triangle retain their independent original call domains. */

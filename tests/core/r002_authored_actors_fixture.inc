@@ -148,6 +148,12 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
 #ifdef GH_TEST_EVENT_WORLD08
  if(e->event==0x13){size_t cn=0;uint8_t*core=load(disc,"etc/core.dat",&cn);check_event_world08(core,cn,rows,e->actors,&creation,&work,&room,elf,elf_bytes,&play,&pb,env,&data);free(core);}
 #endif
+#ifdef GH_TEST_EV13_DISTORTION7
+ if(e->event==0x13){size_t cn=0;uint8_t*core=load(disc,"etc/core.dat",&cn);check_ev13_distortion7(core,cn,rows,e->actors,&creation,&work,&room,elf,elf_bytes,&play,&pb,env,&data);free(core);}
+#endif
+#ifdef GH_TEST_EV14_EL5A_SPARKS
+ if(e->event==0x14){size_t cn=0;uint8_t*core=load(disc,"etc/core.dat",&cn);check_ev14_el5a_sparks(core,cn,rows,e->actors,&creation,&work,&room,elf,elf_bytes,&play,&pb,env,&data);free(core);}
+#endif
  if(e->event==0x11)CHECK(!extra.retargeted&&jacket->model.external_parent==&parent_model&&parent_model.external_borrowers==1);
  else CHECK(jacket->model.external_parent==&rows[0].model&&rows[0].model.external_borrowers==3);
 #ifdef GH_TEST_EV14_WORLD12

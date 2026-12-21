@@ -5930,31 +5930,71 @@ static int partner_square_take(const gh_enemy_actor *enemy,const gh_title_player
  * SEQ pair. Verify the live published Take before Heat, HP or MT changes. */
 /* Registered EM52 and EM0B share the rank-one 2/3/0/1/0/2 probes.
  * 20A6C4 excludes 252 from the local 2A impact override. */
-static int em52_wait_square(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
+/* Same original selector-three probes for the wait and completed A15.
+ * The real authored interval distinguishes normal800 from critical900. */
+static unsigned em52_square_source(const gh_enemy_entry *e,const gh_actor_motion *m)
 {
-    const gh_enemy_entry *e=&enemy->entry;
-    const gh_actor_motion *m=&enemy->motion.motion;
-    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    if(!e||!e->b.work||!m||!m->b.model||m->b.model->enemy_entry!=e)return 0;
     const uint8_t *p=e->object.view.bytes;
-    if(!registered_player_take(enemy,body,player,0x252)||!gh_enemy252_is_r302_entry(&e->request,e->b.work->room)||
+    if(!gh_enemy252_is_r302_entry(&e->request,e->b.work->room)||
        !gh_enemy_entry_model_has_registered_resource(m->b.model)||e->initialize.model.occurrence||
        e->object.view.size<0x186c||word(p+0x564)!=0x252||word(p+0x1644)!=e->request.flags||
        word(p+0x1648)!=0x252||word(p+0x164c)||p[0x1650]||p[0x1651]||half(p+0x640)||
        !registered_reaction_invocation(e,m,0)||m->blend_frames!=10||
-       m->b.resource!=e->resource.bytes||m->b.resource_bytes!=e->resource.file_extent||
-       m->b.resource_bytes<0x24fc||m->motion.offset!=word(m->b.resource+0x24f4)||
-       m->sequence_offset!=word(m->b.resource+0x24f8)||m->step_stage||m->sequence_stage||m->sequence_pending||
+       m->b.resource!=e->resource.bytes||m->b.resource_bytes!=e->resource.file_extent||m->b.resource_bytes<0x258c||
+       m->step_stage||m->sequence_stage||m->sequence_pending||
        !(m->sequence_time>=0&&m->sequence_time<(float)m->motion.frames)||
-       !square_combo_packet(body)||word(body->bytes+0x4c)!=3||word(player->bytes+0x2f4)!=0x10b00||
-       p[0x17c3]||p[0x17b8]!=2||p[0x17b9]!=3||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=2||
-       half(p+0x3ac)||(word(p+0x16d0)&0x846020u)||(word(p+0x16d4)&0x180040u)||
+       p[0x17c3]||memcmp(p+0x17b8,(const uint8_t[]){2,3,0,1,0,2},6)||
+       (word(p+0x16d0)&0x846020u)||(word(p+0x16d4)&0x180040u)||
        !isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
        !(number(p+0x1740)<=0)||!(number(p+0x1734)<=0)||!(number(p+0x17cc)<=0))return 0;
-    const unsigned hp=half(p+0x54a),mode=word(p+0x2f4);
-    if(!post)return hp&&hp<0x8000&&mode==0x16b00;
-    const unsigned before=word(p+0x17ac);
-    return before&&before<0x8000&&word(p+0x17b4)==3&&hp==(before>3?before-3:0)&&mode==(hp?1u:2u);
+    const unsigned flags=half(p+0x3ac);
+    const uint16_t rows[]={0x24f4,0x2534,0x2540,0x2570,0x2564,0x257c,0x2584};
+    unsigned source=0;
+    for(unsigned i=0;i<7;i++){
+        const size_t row=rows[i];
+        if(m->motion.offset!=word(m->b.resource+row)||flags&~0x900u||(i==0&&flags))continue;
+        for(unsigned delta=4;delta<=((i>=1&&i<=4)?8u:4u);delta+=4){
+            if(m->sequence_offset!=word(m->b.resource+row+delta)||m->sequence_offset>m->b.resource_bytes-0x1c)continue;
+            const unsigned count=half(m->b.resource+m->sequence_offset+0x12);
+            if(count&&(arena_motion_sample_pair(m,p,row,row+delta,10,0,count,flags)||
+               /* 20A394 clears authored100 while 17CA is already live,
+                * then publishes10. Retain that exact original900 sample. */
+               (flags==0x800u&&half(p+0x17ca)==10&&
+                issued_motion_interval(m,p,row,row+delta,10,0,count,0x900u))))source=i+1;
+        }
+    }
+    return source;
 }
+static int em52_square_debit(const uint8_t *p,unsigned source,int post)
+{
+    const unsigned flags=half(p+0x3ac),hp=half(p+0x54a),mode=word(p+0x2f4);
+    const unsigned power=(flags&0x100u)?6u:3u;
+    if(!post)return hp&&hp<0x8000&&mode==(source==1?0x16b00u:0x11500u);
+    const unsigned before=word(p+0x17ac);
+    return before&&before<0x8000&&word(p+0x17b4)==power&&hp==(before>power?before-power:0)&&
+        mode==(hp?((flags&0x100u)?0x101u:1u):2u);
+}
+/* CORE 01 and 121 are requested after the debit and before the hurt
+ * motion replaces the attack. Keep the same source interval for both. */
+int gh_enemy_r302_critical_post(const gh_actor_model *model)
+{
+    if(!model||!model->work||model->work->room!=0x302||!model->motion_owner||
+       model->motion_owner->b.model!=model)return 0;
+    const unsigned source=em52_square_source(model->enemy_entry,model->motion_owner);
+    return source>1&&half(model->root.bytes+0x3ac)==0x900u&&
+      em52_square_debit(model->root.bytes,source,1);
+}
+static int em52_wait_square(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
+{
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    if(!registered_player_take(enemy,body,player,0x252)||!square_combo_packet(body)||
+       word(body->bytes+0x4c)!=3||word(player->bytes+0x2f4)!=0x10b00)return 0;
+    const unsigned source=em52_square_source(&enemy->entry,&enemy->motion.motion);
+    return source&&em52_square_debit(enemy->entry.object.view.bytes,source,post);
+}
+int gh_enemy_r302_square_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
+{return enemy&&player?em52_wait_square(enemy,player,post):0;}
 
 static int em0b_melee_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
 {
@@ -6008,7 +6048,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          !r104_player_punch(enemy,view->bytes,7)&&!(power==3&&(r202_idle_punch(enemy,view->bytes,7)||r202_attack_punch(enemy,view->bytes,7)))&&
          !(power==25&&back_circle_contact(enemy,player,0x0f))&&
          !(power==3&&em0b_melee_take(enemy,player,0))&&
-         !(power==3&&word(view->bytes+0x564)==0x252&&em52_wait_square(enemy,player,0))&&
+         !(power==((half(view->bytes+0x3ac)&0x100u)?6:3)&&word(view->bytes+0x564)==0x252&&em52_wait_square(enemy,player,0))&&
          !(power==3&&word(view->bytes+0x564)==0x205&&escort_square_take(enemy,player,0))&&
          !(power==(half(view->bytes+0x3ac)==0x901?6:3)&&partner_square_take(enemy,player,0))&&
          !(r200_em1a_triangle(enemy,view->bytes)&&power==12&&
@@ -11363,7 +11403,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
         const int side_grab=triangle&&dependency==0x20f&&word(p+0x2f4)==0x14b00;
-        const int verified_motion = partner_square || balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = selector3_square || partner_square || balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);

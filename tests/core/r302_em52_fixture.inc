@@ -1,6 +1,9 @@
 #include "game_player_frame.h"
 #ifdef GH_TEST_R302_ATTACK_FX
 #include "r302_attack_fx_fixture.inc"
+#ifdef GH_TEST_R302_RETAKE
+#include "r302_retake_fixture.inc"
+#endif
 #endif
 typedef struct {unsigned sounds,aborts;int block,release;} r302_take_probe;
 static gh_actor_motion_status r302_take_sound(void *ctx,const gh_motion_sound_request *r,uint32_t *h,uint32_t *pc)
@@ -325,6 +328,9 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
      attack.frontier==0x306528&&unchanged==hash(p,actor->view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
 #ifdef GH_TEST_R302_ATTACK_FX
    r302_attack_fx_resume(&attack,live.enemy202,&player.view,&b,&opacity,effects,esp,emit,elf,elf_bytes);
+#ifdef GH_TEST_R302_RETAKE
+   if(r302_retake_enabled){r302_retake_probe(disc,live.enemy202,&player.view,&b,&nav,&at,&room_bundle,&opacity,&room,&cloth,&pivot,elf,elf_bytes);attack15_cases++;goto r302_retake_done;}
+#endif
 #endif
   }else {
    C(!moved&&attack.original_returned&&p[0x2f6]==1&&word(p+0x5f0)==(high?49:36));
@@ -356,6 +362,9 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
   }
   attack15_cases++;
  }
+#ifdef GH_TEST_R302_RETAKE
+r302_retake_done:
+#endif
  saved[0x1c]=(uint8_t)heat_before;saved[0x1d]=(uint8_t)(heat_before>>8);put(player.view.bytes+0x15f4,32);
  C(attack15_cases==1);
 #endif

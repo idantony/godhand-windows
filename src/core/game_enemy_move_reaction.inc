@@ -1479,7 +1479,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
     const int r202_square=!triangle&&r202_square_reaction(s,p);
     const int escort_hit=r202_square&&dependency==0x205;
-    const int em52_square=!triangle&&!strike&&r302_square_reaction(s,p);
+    const int em52_reaction=!strike&&r302_square_reaction(s,p);
+    const int em52_square=!triangle&&em52_reaction,em52_strong=triangle&&em52_reaction;
     const int em0b_square=!triangle&&dependency==0x20b&&r203_em0b_square_response(s,p);
     const int em0a_square=!triangle&&(dependency==0x20a||em0b_square);
     const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
@@ -1524,7 +1525,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
        gh_enemy204_is_r103_entry(&owner->request,work->room)&&
        (word(p+0x17b4)==6||word(p+0x17ac)==half(p+0x54a)+6u)&&!strong_front)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int triangle_wait=strong_front||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
+    const int triangle_wait=em52_strong||strong_front||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
@@ -1620,7 +1621,7 @@ resume_drop:
             const gh_object_view *resource=&owner->resource;
             if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
             const size_t minimum=escort_hit?0x1690u:devil?0x1d10u:registered_em0a_square?0x9c8u:(r104||r202_square)?(triangle?0x9e0u:0x9c8u):
-                (arena_boss||r200_em1a||em52_square)?(triangle?0x1258u:0x1248u):
+                (arena_boss||r200_em1a||em52_reaction)?(triangle?0x1258u:0x1248u):
                 em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -1666,7 +1667,7 @@ resume_drop:
             }else if(r104||em0a_reaction){
                 /* dep0250 at 43E1F0 and EM0A at 43E0D8 select matching rows. */
                 s->reaction_resource_offset=(random&1u)?0x9d0:0x9d8;
-            }else if(boss_triangle||r200_em1a){
+            }else if(boss_triangle||r200_em1a||em52_strong){
                 /* 24DA80 selects the two original EM14/EM15 short-hurt rows. */
                 s->reaction_resource_offset=(random&1u)?0x1248:0x1250;
             }else if(triangle) {
@@ -1718,7 +1719,7 @@ rear_reaction:
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
         gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
-            em52_square?r302_square_sound(s,&request,&handle,&pc):
+            em52_reaction?r302_square_sound(s,&request,&handle,&pc):
             motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=9;

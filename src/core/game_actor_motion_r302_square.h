@@ -6,8 +6,8 @@
 #include <string.h>
 static inline uint32_t gh_r302_square_word(const uint8_t *p){uint32_t n;memcpy(&n,p,4);return n;}
 static inline unsigned gh_r302_square_half(const uint8_t *p){return p[0]|(unsigned)p[1]<<8;}
-/* 24C62C is EM52's own MD0 front hurt pair. The retained three-point
- * debit is independent of the hit area's four-frame producer lifetime. */
+/* 24C62C/24DD10 select EM52's own weak/strong MD0 hurt pairs.
+ * Retained3/6 debit outlives the hit area's four-frame producer lifetime. */
 static inline int gh_r302_square_binding(const gh_actor_motion_bindings *b)
 {
  const gh_actor_model *model=b?b->model:NULL;const gh_enemy_entry *e=model?model->enemy_entry:NULL;
@@ -18,8 +18,8 @@ static inline int gh_r302_square_binding(const gh_actor_motion_bindings *b)
   b->resource!=e->resource.bytes||!e->resource.file_extent_known||b->resource_bytes!=e->resource.file_extent||
   b->resource_bytes<0x24fc||b->resource_bytes>e->resource.size||b->borrowed_resource_owner||b->borrowed_resource_entry||
   b->borrowed_resource_pools||b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
- const uint8_t *p=model->root.bytes;const unsigned hp=gh_r302_square_half(p+0x54a),saved=gh_r302_square_word(p+0x17ac);
- return hp&&hp<0x8000&&saved==hp+3u&&saved<=gh_r302_square_half(p+0x548)&&gh_r302_square_word(p+0x17b4)==3&&
+ const uint8_t *p=model->root.bytes;const unsigned hp=gh_r302_square_half(p+0x54a),saved=gh_r302_square_word(p+0x17ac),power=gh_r302_square_word(p+0x17b4);
+ return hp&&hp<0x8000&&(power==3||power==6)&&saved==hp+power&&saved<=gh_r302_square_half(p+0x548)&&
   gh_r302_square_word(p+0x1644)==e->request.flags&&gh_r302_square_word(p+0x1648)==0x252&&!gh_r302_square_word(p+0x164c)&&
   gh_r302_square_word(p+0x564)==0x252&&!gh_r302_square_half(p+0x640)&&!p[0x1650]&&!p[0x1651]&&!p[0x17c3]&&
   !memcmp(p+0x17b8,(const uint8_t[]){2,3,0,1,0,2},6)&&!gh_r302_square_word(p+0x6ec)&&!gh_r302_square_word(p+0x6f0)&&
@@ -29,16 +29,19 @@ static inline int gh_r302_square_parameters(const gh_actor_motion_bindings *b,si
 {
  if(!gh_r302_square_binding(b)||start||blend!=2||flags)return 0;
  const uint8_t *p=b->model->root.bytes;
- if(gh_r302_square_half(p+0x2f4)!=1||p[0x2f6]>1)return 0;
- return (motion==gh_r302_square_word(b->resource+0x1238)&&sequence==gh_r302_square_word(b->resource+0x123c))||
-  (motion==gh_r302_square_word(b->resource+0x1240)&&sequence==gh_r302_square_word(b->resource+0x1244));
+ const unsigned mode=gh_r302_square_half(p+0x2f4),power=gh_r302_square_word(p+0x17b4);
+ if(p[0x2f6]>1||mode!=(power==6?0x101u:1u))return 0;
+ const size_t row=power==6?0x1248u:0x1238u;
+ return (motion==gh_r302_square_word(b->resource+row)&&sequence==gh_r302_square_word(b->resource+row+4))||
+  (motion==gh_r302_square_word(b->resource+row+8)&&sequence==gh_r302_square_word(b->resource+row+12));
 }
 static inline int gh_actor_motion_bound_r302_square(const gh_actor_motion *m)
 {
  if(!m||!gh_r302_square_binding(&m->b)||!m->bound||!m->complete||!m->sequence_valid||
   m->motion.bytes!=m->b.resource||m->motion.size!=m->b.resource_bytes||m->start_frame_bits||m->blend_frames!=2||m->flags||
   !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,2,1,0))return 0;
- return (m->motion.offset==gh_r302_square_word(m->b.resource+0x1238)&&m->sequence_offset==gh_r302_square_word(m->b.resource+0x123c))||
-  (m->motion.offset==gh_r302_square_word(m->b.resource+0x1240)&&m->sequence_offset==gh_r302_square_word(m->b.resource+0x1244));
+ const size_t row=gh_r302_square_word(m->b.model->root.bytes+0x17b4)==6?0x1248u:0x1238u;
+ return (m->motion.offset==gh_r302_square_word(m->b.resource+row)&&m->sequence_offset==gh_r302_square_word(m->b.resource+row+4))||
+  (m->motion.offset==gh_r302_square_word(m->b.resource+row+8)&&m->sequence_offset==gh_r302_square_word(m->b.resource+row+12));
 }
 #endif

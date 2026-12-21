@@ -6295,6 +6295,28 @@ static int authored_event_attached_row(const uint8_t *record,unsigned part,unsig
 
 /* Part -2 is the actor root itself (303FD4, 304014). It has no
  * model part handle. A part -1 row instead uses the emitter's own node. */
+/* EV14's actual EL5A spark descriptors. Positive parts borrow their real
+ * model node; part-1 retains only the actor lifetime and its own CNode. */
+int gh_effect_event_ev14_el5a_row(gh_effect_view row)
+{
+ if(!row.bytes||row.size!=0x2f0)return 0;
+ uint64_t hash=UINT64_C(0xcbf29ce484222325);
+ for(unsigned i=0;i<0x2f0;i++)hash=(hash^row.bytes[i])*UINT64_C(0x100000001b3);
+ switch(hash){
+ case UINT64_C(0x602bb93439bea863):
+ case UINT64_C(0x287fb543274d2b3c):
+ case UINT64_C(0x72494a1ea2b2854d):
+ case UINT64_C(0xde9a9f3ae9e8ba52):
+ case UINT64_C(0x9949772ce1d79f8d):
+ case UINT64_C(0x84036143a4ca8f0f):
+ case UINT64_C(0x692fc5be247ebb5c):
+ case UINT64_C(0x9126a90ea398a2ec):
+ case UINT64_C(0x6e8ba4637251565f):
+ return 1;
+ default:return 0;
+ }
+}
+
 int gh_effect_event_actor_root_is_bound(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector)
 {
@@ -6320,6 +6342,8 @@ int gh_effect_event_without_part_is_bound(gh_effect_view row,const gh_title_play
  const gh_title_player_view *selector)
 {
  if(gh_effect_event_actor_root_is_bound(row,actor,selector))return 1;
+ if(actor&&!selector&&actor->bytes&&actor->size>=0x300&&actor->original_vtable214==0x44b528u&&
+    (w(actor->bytes+0x2fc)>>16)==0x65au&&gh_effect_event_ev14_el5a_row(row)&&row.bytes[0xbe]==0xff)return 1;
  return row.bytes&&row.size==0x2f0&&actor&&!selector&&actor->bytes&&actor->size>=0x300&&
     actor->original_vtable214==0x44b528u&&(w(actor->bytes+0x2fc)>>16)==0x610u&&
     w(row.bytes)==0x1e3e8010u&&w(row.bytes+4)==0x00800000u&&
@@ -6345,6 +6369,8 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     actor->original_vtable214!=0x44b528u||row.bytes[0x136])return 0;
  unsigned kind=actor->bytes[0x2fe]|(unsigned)actor->bytes[0x2ff]<<8;
  const uint32_t row_actor=w(row.bytes+0x2a0);
+ if(kind==0x65a&&!selector&&row_actor==0x065a0000u&&row.bytes[0xbe]<0x80&&
+    gh_effect_event_ev14_el5a_row(row))return 1;
  /* EV2C REL5288 passes OM B7 itself to SetEffect(bank1,EST4,mode1).
   * Unlike cut-bank rows these two original records have no actor tag:
   * 303A30 binds part4 on both rows; 302BB4 copies each part's complete basis. */
@@ -7925,11 +7951,55 @@ int gh_effect_event_radial_emitter_is_bound(const gh_game_effects*e,const gh_eff
  return part>=0&&v->model==m->provider_model&&!gh_actor_model_part_at(v->model,(unsigned)part,&p)&&p==v->part&&p->handle==m->part_handle;
 }
 
+/* EV13's five parentless alpha1 distortion records share the original
+ *2E9BA0/2E9C30 implementation with alpha0. Authenticate the real allocated
+ * child and its immutable registered cut descriptor, not just alpha mode. */
+static int event_ev13_distortion07_bound(const gh_game_effects*e,const gh_effect_esp_view*v)
+{
+ if(!e||!e->native||e->native->owner!=e||!v||v->type!=7||!v->payload||v->payload_size!=0x400||
+    v->actor||v->selector||v->record.size!=0x2f0||!v->record.bytes||
+    v->creator_identity!=e->native->identity)return 0;
+ const uintptr_t base=(uintptr_t)e->native->esp,at=(uintptr_t)v->payload;
+ if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
+ const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata*m=e->native->esps+slot;
+ if(!m->associated||m->quiesced||m->serial!=v->serial||m->emitter_serial!=v->emitter_serial||
+    m->emitter_slot!=v->emitter_slot||m->parent_emitter!=v->parent_emitter||m->parent_serial!=v->parent_serial||
+    m->initialized!=v->initialized||m->record.bytes!=v->record.bytes||m->record.size!=v->record.size||
+    m->type!=v->type||m->actor||m->selector||
+    !(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return 0;
+ const uint32_t tag=w(v->payload+0x23a),index=tag>>16;
+ if(w(v->payload+0x104)!=6u||w(v->payload+0xf0)!=0x44e770u||
+    w(v->payload+0x10c)!=0x24ffu+index||!event_owns_row(e,tag,v->record))return 0;
+ static const struct{unsigned index,count,row;uint64_t hash;} profiles[]={
+ {11,3,2,UINT64_C(0x09d2ad0f29dd11ab)},
+ {12,1,0,UINT64_C(0x41482ff56ee9d5cb)},
+ {13,1,0,UINT64_C(0x41482ff56ee9d5cb)},
+ {14,1,0,UINT64_C(0x41482ff56ee9d5cb)},
+ {15,3,0,UINT64_C(0x448d1e95b06d5e6b)},
+ };
+ uint64_t hash=UINT64_C(0xcbf29ce484222325);
+ for(unsigned i=0;i<0x2f0;i++)hash=(hash^v->record.bytes[i])*UINT64_C(0x100000001b3);
+ for(unsigned i=0;i<sizeof(profiles)/sizeof(*profiles);i++){
+  if(index!=profiles[i].index||hash!=profiles[i].hash)continue;
+  gh_effect_view est;
+  return !gh_effect_est_at_00306030(e,6,index,&est)&&est.bytes&&
+    est.size>=16+profiles[i].count*0x2f0&&w(est.bytes+4)==profiles[i].count&&
+    v->record.bytes==est.bytes+16+profiles[i].row*0x2f0;
+ }
+ return 0;
+}
+
 int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(!v||!v->payload||v->payload_size!=0x400||v->type!=7||
     !v->record.bytes||v->record.size!=0x2f0||v->record.bytes[0x133]!=7)
     return 0;
+ /* The legacy EV02 tag13/14 fallback is alpha0. Do not let a rejected
+  * EV13 alpha1 child inherit that unrelated first-row acceptance. */
+ const uint32_t event_tag=w(v->payload+0x23a);
+ if((event_tag&0xffffu)==6&&(event_tag>>16)>=11&&(event_tag>>16)<=15&&
+    w(v->record.bytes+0x128)==0xff000100u&&v->record.bytes[0xbe]==0xff&&!w(v->record.bytes+0x2a0))
+  return event_ev13_distortion07_bound(e,v);
  if(r202_run_esp_bound(e,v)||r203_evade_esp_bound(e,v))return 1;
  const uint32_t tag=w(v->payload+0x23a);
  if(tag==0x003c0063u)return w(v->payload+0x10c)==UINT32_MAX&&gh_effect_player_attachment_esp_is_bound(e,v)&&r203_hold_row(e,v->record);
@@ -8216,6 +8286,24 @@ gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *e,unsigned slot
 }
 /* Registered parentless world warp keeps its original source/descriptor
  * through emitter unlink. It is not the attached EV09 EL12 producer. */
+int gh_effect_event_ev14_el5a_esp_bound(const gh_game_effects*e,const gh_effect_esp_view*v)
+{
+ if(!e||!e->native||e->native->owner!=e||!v||v->type||!v->payload||v->payload_size!=0x400||
+    !gh_effect_event_ev14_el5a_row(v->record)||v->creator_identity!=e->native->identity)return 0;
+ const uintptr_t base=(uintptr_t)e->native->esp,at=(uintptr_t)v->payload;
+ if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
+ const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata*m=e->native->esps+slot;
+ if(!m->associated||m->quiesced||m->serial!=v->serial||m->emitter_serial!=v->emitter_serial||
+    m->emitter_slot!=v->emitter_slot||m->parent_emitter!=v->parent_emitter||m->parent_serial!=v->parent_serial||
+    m->initialized!=v->initialized||m->record.bytes!=v->record.bytes||m->record.size!=v->record.size||
+    m->type!=v->type||m->actor!=v->actor||m->selector!=v->selector||
+    !(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return 0;
+ const uint32_t tag=w(v->payload+0x23a);
+ return w(v->payload+0x104)==6u&&w(v->payload+0x10c)==0x24ffu+(tag>>16)&&
+  event_owns_row(e,tag,v->record)&&
+  (gh_effect_event_part_is_bound(v->record,v->actor,v->selector)||gh_effect_event_without_part_is_bound(v->record,v->actor,v->selector));
+}
+
 int gh_effect_event_ev14_warp_bound(const gh_game_effects*e,const gh_effect_esp_view*v)
 {
  if(!e||!e->native||e->native->owner!=e||!v||v->type!=0x12||!v->payload||v->payload_size!=0x400||

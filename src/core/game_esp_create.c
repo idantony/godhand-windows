@@ -144,6 +144,10 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      (gh_effect_core_radial_record_bound(c->b.storage.effects,emitter->record)||
       gh_effect_event_radial_record_bound(c->b.storage.effects,emitter->record)||
       (w(source+0x18c)==3&&gh_effect_ambient_position_bound(c->b.storage.effects,emitter->record)));
+  const int event_spark=!r[0x133]&&h(source+0x18c)==6&&emitter->actor&&!emitter->selector&&
+     gh_effect_event_ev14_el5a_row(emitter->record)&&
+     (gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL)||
+      gh_effect_event_without_part_is_bound(emitter->record,emitter->actor,NULL));
   const int roulette_release=w(emitter->payload+0x18c)==0x002e0000u&&
       gh_effect_roulette_release_radial_row(emitter->record)&&
       gh_effect_player_attachment_emitter_is_bound(emitter);
@@ -152,7 +156,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      (w(source+0x18c)==0x003d0058u&&part>=0);
   gh_effect_status status=transform?
      gh_effect_transform_position_00301c20(next,c->b.storage.effects,emitter,mirrored,scale,position,&f):
-     (r[0x133]==9||r[0x133]==8||gh_effect_player_stun_row(emitter->record)||collateral||roulette_release)?
+     (r[0x133]==9||r[0x133]==8||gh_effect_player_stun_row(emitter->record)||collateral||roulette_release||event_spark)?
      gh_effect_position_init_scaled_00301c20(next,emitter->record,mirrored,scale,position,&f):
      gh_esp14_position_init_00301c20(next,emitter->record,mirrored,position,&f);
   if(status)return fail(c,f?f:0x301c20,status);
@@ -504,7 +508,9 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
   return GH_EFFECT_OK;
  }
  if(view.type==7&&c->stage==10){
-  if(w(p+0xf0)!=0x44e770u||!b->globals||
+  /* Stage2 attached the child after the entry view was read. */
+  if(gh_effect_create_esp_at(b->storage.effects,c->slot,&view)||view.serial!=c->serial||
+     w(p+0xf0)!=0x44e770u||!b->globals||
      !gh_effect_esp_type7_record_bound(b->storage.effects,&view))
      return fail(c,0x2e9ba0,GH_EFFECT_UNSUPPORTED);
   const float radius=mul(floating(r+0x144),0.01f);
