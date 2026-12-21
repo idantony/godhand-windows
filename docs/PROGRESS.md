@@ -5,6 +5,39 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="active-entries"></a>
+## 2026-12-22 · Enemies at room entry / 开场敌人
+
+On `4647061d`, two sets of native tests passed (549 standard and 23 optional).
+All 11 Windows build targets were verified. A separate CPU replay used
+private controls to resume in R200, reach the ending and return to R100
+by tick 37,690. The comparison below uses the same starting checkpoint.
+
+| Room / 房间 | Earlier pre-defeats / 原先预设击败 | Current / 本次预设击败 | Active enemy slots observed / 实际出现的敌人编号数 |
+| --- | ---: | ---: | ---: |
+| R400 | 7 | 0 | 7 |
+| R500 | 7 | 0 | 7 |
+| R600 | 31 | 8 | 6 |
+
+The two runs each recorded 11 transitions from positive HP to zero,
+including R806 and R801. Removing 37 pre-defeats let us exercise enemy
+updates and room cleanup. It does not establish 37 more combat victories.
+The replay still used warps, HP changes and event shortcuts without graphics.
+The earlier New Game and clear-save graphics runs are documented below.
+
+Focused tests loaded 43 Stage 6 entries and checked 129 home movement
+cases and 43 decisions. In R400, injected contacts on a registered actor
+reduced 148 HP to 145 and exhausted each of 1, 2 and 3 HP.
+
+本次在 `4647061d` 上通过了 549 项常规测试和 23 项可选测试，核验了 11 个 Windows
+构建目标。另一次无画面的辅助回放从 R200 检查点出发，到达结局后在第 37,690 次
+更新时已回到 R100。两次回放都记录到 11 次血量从正数降至零，包括 R806 和 R801。
+减少 37 条预设击败记录，让更多敌人参与更新和切房清理。实际击败数没有相应增加。
+测试仍使用传送、修改血量和跳过事件。下方保留早前从新游戏开始及图形读档的记录。
+
+专项测试载入了第六关 43 条敌人配置，检查 129 个驻点动作和 43 次行动选择。
+R400 测试向已注册敌人注入碰撞记录，确认 148 血降到 145，剩余 1、2、3 血时均归零。
+
 <a id="campaign-clear"></a>
 ## 2026-12-22 · New Game through the clear save / 新游戏到通关存档
 

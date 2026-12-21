@@ -2,6 +2,97 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-21T22:12:13.918441+00:00",
+    "full_verification_source": "4647061d34898471e0a2b7890ec6bf1900ed8d95",
+    "replay_source": "4647061d34898471e0a2b7890ec6bf1900ed8d95",
+    "native_tests_passed": 549,
+    "native_steps_passed": 1588,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 572,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "All test and build counts refer to the same revision. Two assisted CPU replays from a private Stage 2 checkpoint are compared here. Development controls and game data are excluded from the public build.",
+    "ordinary_new_game": "Earlier inputs reached R103 on one build and ended in R102 on another. Ordinary play through the game remains unverified.",
+    "assisted_route": {
+      "start": "R200 checkpoint",
+      "premarked_room_rows": 307,
+      "masked_by_room": {
+        "R700": 29,
+        "R206": 24,
+        "R606": 23,
+        "R701": 23,
+        "R601": 22,
+        "R802": 17,
+        "R501": 16,
+        "R507": 15,
+        "R402": 14,
+        "R405": 13,
+        "R409": 13,
+        "R702": 12,
+        "R607": 11,
+        "R508": 10,
+        "R503": 10,
+        "R604": 9,
+        "R600": 8,
+        "R408": 7,
+        "R407": 6,
+        "R608": 5,
+        "R603": 5,
+        "R506": 4,
+        "R805": 3,
+        "R803": 3,
+        "R505": 1,
+        "R605": 1,
+        "R703": 1,
+        "R704": 1,
+        "R804": 1
+      },
+      "previous_premarked_room_rows": 344,
+      "observed_enemy_stamps": {
+        "R400": 7,
+        "R500": 7,
+        "R600": 6
+      },
+      "consecutive_zero_hp": 11,
+      "last_two_zero_hp_ticks": [
+        30235,
+        33356
+      ],
+      "cap": 37690,
+      "final_room": "R100",
+      "final_frontier": "00000000",
+      "presentation": false,
+      "assistance": [
+        "recorded controls, positioning and warps",
+        "HP, enemy timing, rank and attack controls",
+        "enemy pre-defeats, event and gate shortcuts",
+        "skipped bombs, selected audio and effects, ending and credits shortcuts"
+      ]
+    },
+    "focused_checks": {
+      "stage6_entries": 43,
+      "stage6_home_moves": 129,
+      "stage6_decisions": 43,
+      "r400_damage_inputs": [
+        148,
+        1,
+        2,
+        3
+      ],
+      "r400_damage_outputs": [
+        145,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "milestone_ddea9d2b": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-21T20:45:24.476059+00:00",
     "full_verification_source": "8ef63ad9d8294a10d78118ff8c652a6bda074b45",
     "replay_source": "ddea9d2ba0f58999bd18e758ef228cfbcd2a4f3e",

@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**The latest assisted replay kept enemies active at the start of Stages 4, 5
+and 6.** From a Stage 2 checkpoint, the native CPU test reached the ending
+and returned to R100 with 307 room entries marked defeated in advance,
+down from 344 on the earlier checkpoint run. Combat and event skips remain.
+[Encounter coverage and test results](docs/PROGRESS.md#active-entries)
+
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
 revision loaded the new clear save. The long test ran without graphics.
@@ -710,6 +716,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**最新的辅助回放保留了第四、五、六关开场的敌人。** 原生 CPU 测试从第二关检查点
+跑到结局并返回 R100。与之前从同一检查点出发的测试相比，提前标记为已击败的
+房间配置从 344 条降到 307 条。仍有战斗和事件依靠跳过。
+[敌人覆盖范围和测试结果](docs/PROGRESS.md#active-entries)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，
