@@ -7,6 +7,11 @@ static const authored1112_case authored1112_cases[]={
   {0x600,0x601,0x602,0x615,0x616,0x617,0x618,0x658,0x663,0x664,0x676,0x253,0x100,0x101},
   {"el/el00.dat","el/el01.dat","el/el02.dat","el/el15.dat","el/el16.dat","el/el17.dat","el/el18.dat",
    "el/el58.dat","el/el63.dat","el/el64.dat","el/el76.dat","em/em53.dat","pl/pl00.dat","pl/pl01.dat"}},
+ {20,0x302,7,10,939024,10,"st3/r302.dat",
+  {0x600,0x601,0x602,0x615,0x616,0x617,0x65a},
+  {0x600,0x601,0x602,0x615,0x616,0x617,0x65a,0x253,0x100,0x101},
+  {"el/el00.dat","el/el01.dat","el/el02.dat","el/el15.dat","el/el16.dat","el/el17.dat",
+   "el/el5a.dat","em/em53.dat","pl/pl00.dat","pl/pl01.dat"}},
 };
 typedef struct {gh_event_actor_roster *roster;gh_game_player_factory *player;gh_game_player_child *child;} authored1112_views;
 static gh_game_event_status authored1112_view(void *opaque,uint32_t handle,gh_title_player_view *out,uint32_t *frontier)
@@ -16,7 +21,7 @@ static gh_game_event_status authored1112_view(void *opaque,uint32_t handle,gh_ti
  if(handle==v->child->handle){*out=v->child->object.view;return GH_EVENT_OK;}
  return ev2c_view(v->roster,handle,out,frontier);
 }
-/* Real R203 EV2A resource and native task/actor lifetime. */
+/* R002 and R302 actor tables, attachments and task lifetime. */
 static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned variant)
 {
  const authored1112_case *e=authored1112_cases+variant;
@@ -78,7 +83,7 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
    !gh_event_actor_authored_source_kind(e->event,i+32,e->source[i],info[4])&&
    !gh_event_actor_authored_source_kind(e->event,i,e->source[i]^1,info[4])&&
    !gh_event_actor_authored_source_kind(e->event,i,e->source[i],info[4]^2));
-  if(e->source[i]!=0x674&&e->source[i]!=0x657&&e->source[i]!=0x676)continue;
+  if(e->source[i]!=0x674&&e->source[i]!=0x657&&e->source[i]!=0x676&&e->source[i]!=0x65a)continue;
   for(unsigned neg=0;neg<4;neg++){
    uint8_t bad_info[8];memcpy(bad_info,info,8);
    gh_event_actor_create_request q={.info=bad_info,.data=&data,.actor_index=i,.source_kind=e->source[i],.create_kind=e->source[i],.resource_kind=e->source[i],.create_argument=0xffff};
@@ -87,7 +92,7 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
    CHECK(gh_event_actor_factory_run(&denied,&q,&nonnull,&frontier)==GH_EVENT_UNSUPPORTED&&!nonnull&&!denied.stage&&gh_heap_used(heap)==before&&serial==serial_before);negatives++;
   }
  }
- const unsigned accessory_count=e->event==0x11?2u:e->event==0x13?1u:0u;
+ const unsigned accessory_count=e->event==0x11?2u:(e->event==0x13||e->event==0x14)?1u:0u;
  for(unsigned j=0;j<accessory_count;j++)for(unsigned neg=0;neg<3;neg++){
   gh_event_actor_create_request q={.data=&data,.actor_index=j?10:3,.source_kind=j?0x628:0x253,.create_kind=j?0x628:0x253,.resource_kind=j?0x628:0x253,.create_argument=0xffff};
   CHECK(gh_event_actor_authored_accessory(&q));
@@ -131,14 +136,14 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
     aux->model.external_owner==aux&&aux->model.external_parent==&rows[row].model&&aux->model.external_parent_index==part&&
     word(aux->object.view.bytes+0x21b4)==part&&word(aux->object.view.bytes+0x2168)==11);
   }
-  CHECK(extra.ev04_el18_accessory==&extra.ev04_accessory[0]);
+  CHECK(extra.ev04_el18_accessory==(e->event==0x14?NULL:&extra.ev04_accessory[0]));
  }
  gh_actor_motion motions[18]={{0}};const float rate=1;
  gh_event_actor_play play={0};gh_event_actor_play_bindings pb={.creation=&creation,.roster=&roster,.extra=&extra,.motions=motions,.motion_capacity=18,.rate=&rate};
  CHECK(!gh_event_actor_play_init_00001468(&play,&pb,&frontier));gh_event_component_view env;CHECK(!gh_event_component_at(&components,0,&env));
  for(unsigned frame=0;frame<3;frame++){
   float value=(float)frame;memcpy(env.bytes+0x14,&value,4);gh_game_event_status status=gh_event_actor_play_move_000014c8(&play,&pb,&frontier);
-  if(status)fprintf(stderr,"EV2A frame%u row%zu status%d pc%X\n",frame,play.row,status,frontier);CHECK(!status);
+  if(status)fprintf(stderr,"EV%02X frame%u row%zu status%d pc%X\n",e->event,frame,play.row,status,frontier);CHECK(!status);
  }
 #ifdef GH_TEST_EVENT_WORLD08
  if(e->event==0x13){size_t cn=0;uint8_t*core=load(disc,"etc/core.dat",&cn);check_event_world08(core,cn,rows,e->actors,&creation,&work,&room,elf,elf_bytes,&play,&pb,env,&data);free(core);}

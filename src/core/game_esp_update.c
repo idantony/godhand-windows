@@ -1,4 +1,5 @@
 #include "game_esp_update.h"
+#include "game_effect_event_curve.h"
 #include "game_esp14.h"
 #include "game_esp03.h"
 #include "game_effects_frame.h"
@@ -405,6 +406,7 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  const int event_scale=v.type==0&&uh(p+0x23a)==6&&
     (gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||
      gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||
+     (!v.actor&&!v.selector&&gh_effect_event_curve_bound(b->storage.effects,w(p+0x23a),w(p+0x10c),v.record))||
      (uh(p+0x23c)==7&&r[0xbe]==10&&gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)));
  const int roulette_scale=((v.type==0&&w(p+0x23a)==0x00390000u&&r[0xbe]==0)||
     (v.type==0x15&&w(p+0x23a)==0x00240000u&&r[0xbe]==10&&w(r)==0x1ebe4010u))&&

@@ -13,32 +13,21 @@ static float mul(float a,float b){volatile float n=a*b;return n;}
 static gh_effect_status fail(uint32_t*f,uint32_t pc,gh_effect_status s){*f=pc;return s;}
 static int cvt_chop(float v,int32_t*out){if(!isfinite(v)||v < -2147483648.0f||v>=2147483648.0f)return 0;*out=(int32_t)v;return 1;}
 static int inside_range(int32_t x){return ((uint32_t)x-0xa0u)<=0xfec0u;}
-static gh_effect_status body(gh_game_effects*e,unsigned slot,uint32_t serial,const gh_effect_sprite_camera*b,gh_effect_sprite_projection*out,float *q_scratch,uint32_t*f){
- if(!e||!b||!out||!f)return GH_EFFECT_ARGUMENT;*f=0;if(b->policy!=GH_STATIC_BINARY32_REFERENCE)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);if(!b->camera||!b->init||!b->camera->constructed||b->camera->identity!=b->init->active_camera||b->camera->policy!=GH_CAMERA_NATIVE_BINARY32_REFERENCE)return fail(f,0x147528,GH_EFFECT_ARGUMENT);if(!b->display||!b->display->initialized)return fail(f,0x2fe0d8,GH_EFFECT_ARGUMENT);const gh_display_state*d=b->display;if(d->screen_width<=0||d->screen_width>2048||d->screen_lines<=0||d->screen_lines>2048)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+/* Shared original2FE0D8 and2EAF70 world/billboard matrix, center clipping,
+ * and2FDE60 radial depth bias. Local sprite/atlas geometry stays with callers. */
+static gh_effect_status world_project_body(gh_game_effects*e,unsigned slot,uint32_t serial,
+ const gh_effect_sprite_camera*b,float transform[16],gh_effect_sprite_projection*out,
+ int32_t*delta_out,float*q_scratch,uint32_t*f)
+{
+ if(!e||!b||!transform||!out||!delta_out||!f)return GH_EFFECT_ARGUMENT;
+ *f=0;*delta_out=0;
+ if(b->policy!=GH_STATIC_BINARY32_REFERENCE)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ if(!b->camera||!b->init||!b->camera->constructed||b->camera->identity!=b->init->active_camera||
+    b->camera->policy!=GH_CAMERA_NATIVE_BINARY32_REFERENCE)return fail(f,0x147528,GH_EFFECT_ARGUMENT);
  gh_effect_esp_view v;
- if(gh_effect_create_esp_at(e,slot,&v)||v.serial!=serial||!v.initialized||
-    (v.type!=0x1a&&v.type!=0x15&&v.type!=0x16&&v.type!=0x12&&v.type!=0&&v.type!=1&&v.type!=0x26&&v.type!=2)||v.payload_size!=0x400)
-    return fail(f,0x2fe0d8,GH_EFFECT_ARGUMENT);
- const uint32_t table=v.type==1?0x44e090u:v.type==0x1a?0x44f270u:v.type==0x15?0x44ef08u:v.type==0x16?0x44efa0u:v.type==0x12?0x44eb70u:v.type==0x26?0x44f880u:v.type==2?0x44e238u:0x44fad0u;
- if(word(v.payload+0xf0)!=table)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
- if(v.type==0x26){float point[3];uint32_t pc=0;
-  gh_effect_status verified=gh_effect_create_esp26_draw_source_002f9e80(e,slot,serial,point,&pc);
-  if(verified)return fail(f,pc?pc:0x2f9e80,verified);
- }
- const int em00_attack=gh_effect_attack_esp_is_bound(e,&v);
- if(v.type==2&&!em00_attack&&!gh_effect_event_esp02_is_bound(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
- const int player_attachment=gh_effect_player_attachment_esp_is_bound(e,&v);
- const int devil=gh_effect_devil_esp_is_bound(e,&v);
- if(v.type==0x16&&!gh_effect_esp_type16_copies(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
- if(v.type==0x15&&!gh_effect_esp_type15_copies(e,&v))
-    return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
- if(v.type==0x12&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&
-    !gh_effect_event_attached_child_is_bound(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
- if((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&
-    !(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||
-      gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector))&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&!gh_effect_enemy_light_esp_is_bound(e,&v)&&!gh_effect_emad_esp_is_bound(e,&v)&&!((gh_effect_em03_esp_is_bound(e,&v)||gh_effect_r500_drinking_esp_is_bound(e,&v))||gh_effect_registered_object_esp_is_bound(e,&v)))
-    return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
- uint8_t*p=v.payload;uint32_t flags=word(p+0x11c);float projection[16],view[16],transform[16],world[16];
+ if(gh_effect_create_esp_at(e,slot,&v)||v.serial!=serial||!v.initialized||v.payload_size!=0x400)
+  return fail(f,0x2fe0d8,GH_EFFECT_ARGUMENT);
+ uint8_t*p=v.payload;uint32_t flags=word(p+0x11c);float projection[16],view[16],world[16];
  memcpy(projection,b->camera->fields+0x100,64);memcpy(view,b->camera->fields+0x140,64);
  /* Current proven PlCamera138740 perspective shape; ctoridentity matrices
   * are not accepted as a completedprojection. No second ready flag/owner. */
@@ -111,6 +100,48 @@ static gh_effect_status body(gh_game_effects*e,unsigned slot,uint32_t serial,con
   volatile float delta=(float)biased_z-(float)center_fixed[2];
   if(!cvt_chop(delta,&depth_delta))return fail(f,0x2fde60,GH_EFFECT_UNSUPPORTED);
  }
+ *delta_out=depth_delta;result.visible=1;*out=result;return GH_EFFECT_OK;
+}
+gh_effect_status gh_effect_sprite_world_project(gh_game_effects*e,unsigned slot,uint32_t serial,
+ const gh_effect_sprite_camera*b,float transform[16],gh_effect_sprite_projection*out,
+ int32_t*delta,float*scratch,uint32_t*f)
+{
+ if(!f)return GH_EFFECT_ARGUMENT;*f=0;fenv_t env;
+ if(feholdexcept(&env))return GH_EFFECT_UNSUPPORTED;
+ if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_EFFECT_UNSUPPORTED;}
+ gh_effect_status status=world_project_body(e,slot,serial,b,transform,out,delta,scratch,f);
+ if(fesetenv(&env))return GH_EFFECT_UNSUPPORTED;return status;
+}
+static gh_effect_status body(gh_game_effects*e,unsigned slot,uint32_t serial,const gh_effect_sprite_camera*b,gh_effect_sprite_projection*out,float *q_scratch,uint32_t*f){
+ if(!e||!b||!out||!f)return GH_EFFECT_ARGUMENT;*f=0;if(b->policy!=GH_STATIC_BINARY32_REFERENCE)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);if(!b->camera||!b->init||!b->camera->constructed||b->camera->identity!=b->init->active_camera||b->camera->policy!=GH_CAMERA_NATIVE_BINARY32_REFERENCE)return fail(f,0x147528,GH_EFFECT_ARGUMENT);if(!b->display||!b->display->initialized)return fail(f,0x2fe0d8,GH_EFFECT_ARGUMENT);const gh_display_state*d=b->display;if(d->screen_width<=0||d->screen_width>2048||d->screen_lines<=0||d->screen_lines>2048)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ gh_effect_esp_view v;
+ if(gh_effect_create_esp_at(e,slot,&v)||v.serial!=serial||!v.initialized||
+    (v.type!=0x1a&&v.type!=0x15&&v.type!=0x16&&v.type!=0x12&&v.type!=0&&v.type!=1&&v.type!=0x26&&v.type!=2)||v.payload_size!=0x400)
+    return fail(f,0x2fe0d8,GH_EFFECT_ARGUMENT);
+ const uint32_t table=v.type==1?0x44e090u:v.type==0x1a?0x44f270u:v.type==0x15?0x44ef08u:v.type==0x16?0x44efa0u:v.type==0x12?0x44eb70u:v.type==0x26?0x44f880u:v.type==2?0x44e238u:0x44fad0u;
+ if(word(v.payload+0xf0)!=table)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ if(v.type==0x26){float point[3];uint32_t pc=0;
+  gh_effect_status verified=gh_effect_create_esp26_draw_source_002f9e80(e,slot,serial,point,&pc);
+  if(verified)return fail(f,pc?pc:0x2f9e80,verified);
+ }
+ const int em00_attack=gh_effect_attack_esp_is_bound(e,&v);
+ if(v.type==2&&!em00_attack&&!gh_effect_event_esp02_is_bound(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ const int player_attachment=gh_effect_player_attachment_esp_is_bound(e,&v);
+ const int devil=gh_effect_devil_esp_is_bound(e,&v);
+ if(v.type==0x16&&!gh_effect_esp_type16_copies(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ if(v.type==0x15&&!gh_effect_esp_type15_copies(e,&v))
+    return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ if(v.type==0x12&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&
+    !gh_effect_event_attached_child_is_bound(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ if((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&
+    !(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||
+      gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector))&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&!gh_effect_enemy_light_esp_is_bound(e,&v)&&!gh_effect_emad_esp_is_bound(e,&v)&&!((gh_effect_em03_esp_is_bound(e,&v)||gh_effect_r500_drinking_esp_is_bound(e,&v))||gh_effect_registered_object_esp_is_bound(e,&v)))
+    return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ uint8_t*p=v.payload;uint32_t flags=word(p+0x11c);float transform[16];
+ gh_effect_sprite_projection result={0};int32_t depth_delta=0;
+ gh_effect_status status=world_project_body(e,slot,serial,b,transform,&result,&depth_delta,q_scratch,f);
+ if(status)return status;if(!result.visible){*out=result;return GH_EFFECT_OK;}result.visible=0;
+ const float center[4]={transform[12],transform[13],transform[14],transform[15]};
  float aspect=number(p+0x210),ax=number(p+0x214),ay=number(p+0x218);
  if(!isfinite(aspect)||!isfinite(ax)||!isfinite(ay))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  if(flags&0x10000000u)ax=add(1,-ax);

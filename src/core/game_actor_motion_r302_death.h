@@ -4,6 +4,7 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include <string.h>
+#include <math.h>
 static inline uint32_t gh_r302_death_word(const uint8_t *p){uint32_t n;memcpy(&n,p,4);return n;}
 /* Real EMS0 EM52 occurrence0, independent of the later AI state. */
 static inline int gh_r302_death_binding(const gh_actor_motion *m)
@@ -36,5 +37,28 @@ static inline int gh_r302_bound_death(const gh_actor_motion *m)
  for(unsigned row=0x1338;row<=0x1340;row+=8)if(m->motion.offset==gh_r302_death_word(m->b.resource+row)&&
   m->sequence_offset==gh_r302_death_word(m->b.resource+row+4))return 1;
  return 0;
+}
+/* Original SEQ publishes an explicit root58:2 at19 or29/44. */
+static inline int gh_r302_death_root(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!model||!model->enemy_entry||actor!=&model->enemy_entry->object.view)return 0;
+ const gh_actor_motion *m=model->motion_owner;const uint8_t *p=actor->bytes;
+ if(!gh_r302_bound_death(m)||gh_r302_death_word(p+0x2f4)!=0x10002u||
+  !gh_actor_motion_matches_enemy_call(model->enemy_entry,m,0,1,0)||m->sequence_stage||!m->sequence_effect_gate||
+  !(p[0x410]&0x80)||(gh_r302_death_word(p+0x3ac)>>16)!=1||gh_r302_death_word(p+0x3b0)!=0x258||
+  gh_r302_death_word(p+0x3b4)!=UINT32_MAX||gh_r302_death_word(p+0x3b8)!=0x100)return 0;
+ if(m->sequence_offset>m->b.resource_bytes||m->b.resource_bytes-m->sequence_offset<0x20)return 0;
+ const uint8_t *seq=m->b.resource+m->sequence_offset;if(memcmp(seq,"SEQ\0",4)||seq[0x1c]!=1)return 0;
+ uint16_t off,count;memcpy(&off,seq+0x14,2);memcpy(&count,seq+0x16,2);
+ const unsigned long_row=m->sequence_offset==gh_r302_death_word(m->b.resource+0x133c);
+ if(count!=(long_row?2u:1u)||off<0x20||off>m->b.resource_bytes-m->sequence_offset||m->b.resource_bytes-m->sequence_offset-off<12u*count)return 0;
+ for(unsigned i=0;i<count;i++){
+  const unsigned first=long_row?(i?44u:29u):19u;
+  const uint8_t record[]={255,255,255,255,(uint8_t)first,0,(uint8_t)(long_row&&i?0x80:0),0x58,2,0,1,0};
+  if(memcmp(seq+off+12*i,record,12))return 0;
+ }
+ if(!isfinite(m->sequence_time)||!isfinite(m->sequence_window)||m->sequence_window<=0||memcmp(p+0x41c,&m->sequence_time,4))return 0;
+ return long_row?((m->sequence_time>=29&&m->sequence_time<29+m->sequence_window)||(m->sequence_time>=44&&m->sequence_time<44+m->sequence_window)):
+  (m->sequence_time>=19&&m->sequence_time<19+m->sequence_window);
 }
 #endif

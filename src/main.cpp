@@ -634,7 +634,9 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
             sampler.write(p.tex1,p.clamp);
         }else if(wave){
             if(!p.inherits_scene_target||!p.inherited_sampler||p.writes_tex1||p.restores_scene_target||
-                p.order.bank!=4||p.order.depth!=10||p.test!=0x5000d||p.alpha!=UINT64_C(0x8000000044)||
+                !((p.order.bank==4&&p.order.depth==10&&p.alpha==UINT64_C(0x8000000044))||
+                  (p.order.bank==2&&p.order.depth>0&&p.order.depth<=1020&&p.quad_count==9&&
+                   p.alpha==UINT64_C(0x8000000048)))||p.test!=0x5000d||
                 p.frame_mask||p.zbuf!=UINT64_C(0x13a0000f8)||p.restore_zbuf!=0x3a0000f8)
                 return GH_ID_UNSUPPORTED;
             sampler.clamp=p.clamp;sampler.clamp_known=true;
@@ -734,12 +736,13 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
             ++app.effect_sprite_packets;app.world_frontier=0;return GH_ID_OK;
         }
         // 2EAF70 restarts the strip at each row boundary. Core packets
-        // preserve both triangles of each strip cell and the order of cells.
+        // retain cells in order, including any suppressed by the XYZ3 mask.
         uint32_t marker_z[4]={};
         gh_static_gs_vertex vertices[9][4]={};
         for(unsigned i=0;i<p.quad_count;++i){
-            if(p.quads[i].vertex_count!=4)return GH_ID_UNSUPPORTED;
-            for(unsigned k=0;k<4;++k){
+            const auto count=p.quads[i].vertex_count;
+            if(count!=4&&!(wave&&(count==0||count==3)))return GH_ID_UNSUPPORTED;
+            for(unsigned k=0;k<count;++k){
                 const auto &v=p.quads[i].vertices[k];auto &dest=vertices[i][k];
                 if(marker)marker_z[k]=v.z;
                 else if(v.z>0xffffffu)return GH_ID_UNSUPPORTED;
@@ -752,9 +755,11 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         static const uint32_t indices[]={0,1,2,2,1,3};
         for(unsigned i=0;i<p.quad_count;++i){
+            const auto count=p.quads[i].vertex_count;
+            if(!count)continue;
             app.world_gpu_error=marker?
                 gh_model_renderer_draw_marker(app.world_renderer,&state,texture,vertices[i],marker_z):
-                gh_model_renderer_draw(app.world_renderer,&state,texture,vertices[i],4,indices,6);
+                gh_model_renderer_draw(app.world_renderer,&state,texture,vertices[i],count,indices,count==3?3:6);
             if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         }
         ++app.effect_sprite_packets;app.world_frontier=0;return GH_ID_OK;

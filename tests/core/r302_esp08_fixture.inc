@@ -58,13 +58,17 @@ static void check_event_world08(const uint8_t*core,size_t core_bytes,gh_event_ac
   }
   gh_esp_update_call update={0};CHECK(!gh_game_esp_update_002fbed0(&update,&ub,atlas_slot,atlas.serial)&&update.complete&&!memcmp(&after,&init->random,sizeof(after)));
   CHECK(!word(atlas.payload+0x2b8)&&!word(atlas.payload+0x2bc));
-  /* World2EABA0/2EAF70 is deliberately not mistaken for screen2EAB18. */
-  gh_effects_trans_bindings tb={.storage=storage,.work=work,.globals=&globals,.display=&display,.camera=&camera.camera,.init=init,.policy=GH_STATIC_BINARY32_REFERENCE,.cvt_policy=GH_FRAME_CHOP_REFERENCE};gh_game_effects_trans draw={0};CHECK(!gh_effects_trans_begin_002fb310(&draw));gh_effect_status ds=gh_game_effects_trans_002fb310(&draw,&tb);if(ds!=GH_EFFECT_UNSUPPORTED||draw.frontier!=0x2eaf70)fprintf(stderr,"EV13 draw%d pc%X\n",ds,draw.frontier);CHECK(ds==GH_EFFECT_UNSUPPORTED&&draw.frontier==0x2eaf70&&!draw.enqueued);
+#ifdef GH_TEST_EVENT_WORLD08_DRAW
+  check_event_world08_draw(&storage,work,&globals,&display,&camera.camera,init,&atlas,atlas_slot);
+#else
+  /* Full world Draw is exercised by the explicit draw target above. */
+  gh_effects_trans_bindings tb={.storage=storage,.work=work,.globals=&globals,.display=&display,.camera=&camera.camera,.init=init,.policy=GH_STATIC_BINARY32_REFERENCE,.cvt_policy=GH_FRAME_CHOP_REFERENCE};gh_game_effects_trans draw={0};CHECK(!gh_effects_trans_begin_002fb310(&draw));gh_effect_status ds=gh_game_effects_trans_002fb310(&draw,&tb);if(ds!=GH_EFFECT_ARGUMENT||draw.frontier!=0x151398)fprintf(stderr,"EV13 draw%d pc%X\n",ds,draw.frontier);CHECK(ds==GH_EFFECT_ARGUMENT&&draw.frontier==0x151398&&!draw.enqueued);
+#endif
   for(unsigned moved=0;moved<12;moved++){gh_game_effects_frame frame={0};gh_effect_status status=gh_game_effects_frame_update_0030f228(&frame,&b);if(status)fprintf(stderr,"EV13 08 extraMove%d pc%X\n",status,frame.frontier);CHECK(!status);}
   unsigned next=0;CHECK(!gh_game_effect_sweep_003062a8(&storage,&next,2,-1,0,&pc));unsigned drained=0;
   for(;drained<260;drained++){gh_game_effects_frame frame={0};gh_effect_status e=gh_game_effects_frame_update_0030f228(&frame,&b);if(e)fprintf(stderr,"EV13 08 drain%d pc%X\n",e,frame.frontier);CHECK(!e);gh_effect_emitter_view owner;int live=!gh_effect_create_emitter_at(effects,target_slot,&owner)&&owner.serial==target_serial;for(unsigned i=0;i<1024;i++){gh_effect_esp_view child;if(!gh_effect_create_esp_at(effects,i,&child)&&child.record.bytes==r)live=1;}if(!live)break;}
   CHECK(drained<260);gh_effect_create_forget_on_owner_destroy(effects);CHECK(!gh_scene_actors_reset_0012e800(&scene));free(init);free(effects);free(esp);free(emit);
-  fprintf(stderr,"PASS EV13 world08 cut%u row%u genuine EL%X Init/Move/drain%u,14 provenance refusals,stable registry/descriptor retry,exact worldDraw frontier\n",index,row,(unsigned)(word(atlas.actor->bytes+0x2fc)>>16),drained);
+  fprintf(stderr,"PASS EV13 world08 cut%u row%u genuine EL%X Init/Move/drain%u,14 provenance refusals,stable registry/descriptor retry,worldDraw provider boundary\n",index,row,(unsigned)(word(atlas.actor->bytes+0x2fc)>>16),drained);
  }
  memcpy(env.bytes,old_env,sizeof(old_env));memcpy(cc.bytes,old_camera,sizeof(old_camera));work->canonical_rate574=old_rate;put_word((uint8_t*)work+0x5e4,old_flags);
 }

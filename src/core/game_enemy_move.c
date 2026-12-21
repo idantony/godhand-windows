@@ -2738,7 +2738,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 #endif
     const uint8_t *transform_root=transform_root_record(s,p);
     const int partner_landing=registered_r303_partner_landing(s,p);
-    const int explicit_root=gh_r202_escort_death_root(s->runtime.motion->b.model,&s->runtime.entry->object.view)||((s->pending_ai_pc==0x214de0||s->pending_ai_pc==0x216760||s->pending_ai_pc==0x216078)&&gh_r202_escort_evade_root(s->runtime.motion->b.model,&s->runtime.entry->object.view))||jump75_landing_root(s,p)||partner_landing||transform_root||landing||balcony_landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
+    const int explicit_root=gh_r302_death_root(s->runtime.motion->b.model,&s->runtime.entry->object.view)||gh_r202_escort_death_root(s->runtime.motion->b.model,&s->runtime.entry->object.view)||((s->pending_ai_pc==0x214de0||s->pending_ai_pc==0x216760||s->pending_ai_pc==0x216078)&&gh_r202_escort_evade_root(s->runtime.motion->b.model,&s->runtime.entry->object.view))||jump75_landing_root(s,p)||partner_landing||transform_root||landing||balcony_landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
 #ifdef GH_NATIVE_STARTUP_QA
     if(work->room==0x100&&dependency==0x203&&half(p+0x640)==11&&
        s->pending_ai_pc==0x21a538&&half(p+0x3ae)){
@@ -13664,6 +13664,31 @@ static int registered_r302_em52_attack_pair(const gh_enemy202_move *s,const uint
  return 0;
 }
 
+/* 21F7B8 ->2A8608: only the synchronous original AA producer may
+ * enter. Its effects retain their resource after this callback returns. */
+int gh_enemy_r302_attack_effect_request(const gh_actor_model *model,const gh_effect_create_call *call)
+{
+ if(!model||!gh_enemy_entry_model_is_registered(model)||!model->enemy_entry)return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;const gh_enemy202_move *s=entry->reaction_move;
+ if(!s||&s->death_effect_create!=call||s->runtime.entry!=entry||s->runtime.motion!=model->motion_owner||
+    s->pending_ai_pc!=0x21a538||s->substate67_stage!=168||!call->active||call->identity!=call)return 0;
+ const uint8_t *p=entry->object.view.bytes;const unsigned group=(s->substate67_phase>>4)&3u;
+ const unsigned delta=s->substate67_phase&15u;
+ if((group!=1&&group!=2)||(delta!=4&&delta!=8)||word(p+0x2f4)!=0x1500||
+    !registered_r302_em52_attack_pair(s,p)||word(p+0x734)||!s->player||!s->player->bytes||
+    model!=&entry->initialize.model.model||model->work!=entry->b.work||!positive_hp(p))return 0;
+ const size_t row=s->reaction_resource_offset;const gh_actor_motion *m=s->runtime.motion;
+ if((row!=0x2534&&row!=0x2540&&row!=0x257c&&row!=0x2584)||
+    (row==0x2534&&group!=1)||(row==0x2540&&group!=2)||
+    m->motion.offset!=word(entry->resource.bytes+row)||m->sequence_offset!=word(entry->resource.bytes+row+delta))return 0;
+ return call->request.actor==&entry->object.view&&call->request.bank==0xaa&&
+    call->request.index==0xdu+2u*(group-1u)+((s->substate67_phase&0x40u)?1u:0u)&&
+    !call->request.mode&&call->request.selector==-1&&call->configuration_model==model&&
+    call->configuration_nested_scale==((half(p+0x434)&2u)?word(p+0x114):0x3f800000u)&&
+    call->configuration_nested_flags==((half(p+0x434)&2u)?0x80u:0u)&&
+    !call->configuration_nested_group&&!call->attachment_selector&&word(p+0x574)==2&&!half(p+0x570);
+}
+
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
 {
     if(invalid_registered_motion_witness(s))return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -14081,10 +14106,30 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         s->substate67_stage=ATTACK_EFFECT;
     }
     if(s->substate67_stage==ATTACK_EFFECT){
-        /* The first two normal groups issue their AA trail before phase1.
-         * Keep the real 2A8608 boundary until its typed producer is restored. */
-        if(em52&&(s->substate67_phase&0x30u))
-            return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(em52&&(s->substate67_phase&0x30u)){
+            gh_effect_create_call *effect=&s->death_effect_create;
+            gh_effect_create_bindings bindings=s->impact_bindings;bindings.model=motion->b.model;
+            if(!effect->active){
+                const unsigned group=(s->substate67_phase>>4)&3u;
+                if((group!=1&&group!=2)||word(p+0x734))return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
+                const gh_effect_create_request request={.bank=0xaa,
+                    .index=0xdu+2u*(group-1u)+((s->substate67_phase&0x40u)?1u:0u),
+                    .actor=&runtime->entry->object.view,.mode=0,.selector=-1};
+                if(gh_effect_create_begin(effect,&request))return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
+                /* 2A867C/94. Registered EM52 has no companion at734;
+                 * 2A8698 uses source434 bit2 for scale and node flag80. */
+                put(p+0x574,2);put_half(p+0x570,0);
+                effect->configuration_model=motion->b.model;
+                effect->configuration_nested_scale=(half(p+0x434)&2u)?word(p+0x114):0x3f800000u;
+                effect->configuration_nested_flags=(half(p+0x434)&2u)?0x80u:0u;
+            }
+            runtime->entry->reaction_move=s;
+            const int valid=gh_enemy_r302_attack_effect_request(motion->b.model,effect);
+            const gh_effect_status fx=valid&&bindings.work==work&&bindings.random==&init->random?
+                gh_game_effect_create_00306528(effect,&bindings):GH_EFFECT_UNSUPPORTED;
+            runtime->entry->reaction_move=NULL;
+            if(fx||!effect->complete)return stop(s,effect->frontier?effect->frontier:0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
         if(devil&&s->reaction_resource_offset==0x1c30){
             gh_effect_create_call *effect=&s->death_effect_create;
             const gh_title_player_view *actor=&runtime->entry->object.view;

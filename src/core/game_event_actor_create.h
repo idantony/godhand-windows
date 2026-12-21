@@ -81,6 +81,11 @@ int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_authored_03_09_10(int32_t,size_t,uint16_t,uint8_t);
 int gh_event_actor_el05_jacket(int32_t,size_t);
+/* Shared REL accessory visibility and destruction. */
+static inline int gh_event_actor_uses_el_accessory(int event)
+{
+    return event==4||event==7||event==0x11||event==0x13||event==0x14;
+}
 int gh_event_actor_authored_source_kind(int32_t,size_t,uint16_t,uint8_t);
 int gh_event_actor_authored_accessory(const gh_event_actor_create_request *);
 

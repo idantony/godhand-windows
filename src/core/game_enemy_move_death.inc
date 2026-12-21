@@ -114,6 +114,13 @@ static int arena_pair_drop_domain(const gh_enemy202_move *s)
  * released clip is no longer a source of either the position or the item. */
 static int registered_default_drop_owner(const gh_enemy202_move *s)
 {
+    /* Retained R302 uses the same273D30 fallback before REL observes phase6.
+     * Its1000 bit deliberately survives; ordinary corpse rules below do not. */
+    if(s->enemy&&s->runtime.entry==&s->enemy->entry&&r302_death_owner(s,s->enemy->entry.object.view.bytes)){
+        const uint8_t *p=s->enemy->entry.object.view.bytes;
+        if(word(p+0x2f4)==0x50202u&&(word(p+0x16d4)&0x101002u)==0x1002u&&
+           word(p+0x560)==0xffff&&p[0x436]&&gh_r302_bound_death(s->runtime.motion))return 1;
+    }
     if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
        s->runtime.motion!=&s->enemy->motion.motion)return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -202,7 +209,8 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
 
 static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->death_drop_registered||registered_md2_drop_domain(s)||r101_md3_drop_domain(s)||arena_pair_drop_domain(s)||
+    if((s->runtime.entry&&s->runtime.entry->b.work&&gh_enemy252_is_r302_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room))||
+       s->death_drop_registered||registered_md2_drop_domain(s)||r101_md3_drop_domain(s)||arena_pair_drop_domain(s)||
        gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
         if(!registered_default_drop_owner(s))return 0;
         s->death_drop_registered=1;
@@ -307,7 +315,7 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
   * 2925EC selects exactly the same currency as for an ordinary corpse. */
  const int retained=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
  if(retained&&(!(word(p+0x16d4)&0x1000u)||word(p+0x564)!=0x250))return 0;
- const int leader=e->b.work->room==0x202&&r202_death_owner(s,p);
+ const int leader=r302_death_owner(s,p)||(e->b.work->room==0x202&&r202_death_owner(s,p));
  return word(p+0x2f4)==(retained||leader?0x50202u:0x0202u)&&
     !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&
     gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model);

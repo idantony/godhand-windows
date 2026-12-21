@@ -177,8 +177,9 @@ int main(int argc, char **argv) {
     const size_t elf_bytes = (size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf = malloc(elf_bytes);
     CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, elf_bytes) == GH_DISC_OK);
-    if(argc==3&&!strcmp(argv[2],"--events11")){check_11_12_event_tracks(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
+    if(argc==3&&!strcmp(argv[2],"--events11")){check_authored_event_tracks(disc,elf,elf_bytes,0,2);free(elf);gh_disc_close(disc);return 0;}
     if(argc==3){check_03_09_10_event_tracks(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
+    check_authored_event_tracks(disc,elf,elf_bytes,2,3);
     check_r203_r205_event_tracks(disc,elf,elf_bytes);
     gh_game_event event = {0};
     CHECK(gh_game_event_from_elf(&event, elf, elf_bytes) == GH_EVENT_OK);

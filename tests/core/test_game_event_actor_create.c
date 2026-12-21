@@ -755,6 +755,9 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
 #include "r202_authored_actors_fixture.inc"
 #ifdef GH_TEST_EVENT_WORLD08
 #include "game_effects_trans.h"
+#ifdef GH_TEST_EVENT_WORLD08_DRAW
+#include "r302_esp08_draw_fixture.inc"
+#endif
 #include "r302_esp08_fixture.inc"
 #endif
 #include "r002_authored_actors_fixture.inc"
@@ -771,6 +774,7 @@ int main(int argc, char **argv) {
         check_03_09_10_rosters(disc,elf,elf_bytes);
         check_11_12_rosters(disc,elf,elf_bytes);
         check_authored1112_roster(disc,elf,elf_bytes,2);
+        check_authored1112_roster(disc,elf,elf_bytes,3);
     }
     if(argc==3&&!strcmp(argv[2],"--events")){check_03_09_10_rosters(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
     if(argc==3&&!strcmp(argv[2],"--events11")){check_11_12_rosters(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}

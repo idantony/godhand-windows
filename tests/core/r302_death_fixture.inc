@@ -1,18 +1,24 @@
 #include "game_actor_motion_r302_death.h"
 static unsigned r302_death_choice;
+#ifdef GH_TEST_R302_DEATH_FX
+#include "r302_death_fx_fixture.inc"
+#endif
 #ifdef GH_TEST_R302_DEATH_PCM
 #include "r302_death_pcm_fixture.inc"
 #endif
 /* The hit/HP debit belongs to the damage fixture. Here its observed result
  * is the input, after a real own24F4 C1 sampled26 times. No sound is faked. */
 static void verify_r302_death(
-#ifdef GH_TEST_R302_DEATH_PCM
+#if defined(GH_TEST_R302_DEATH_PCM)||defined(GH_TEST_R302_DEATH_FX)
  gh_disc *disc,gh_game_scene_tables *actors,gh_heap *heap,
 #endif
  gh_enemy_actor *enemy,const gh_title_player_view *player,const uint8_t *elf,size_t elf_bytes,
  const gh_room_state *room,const gh_object_opacity_environment *opacity,const gh_cloth_step_bindings *cloth,
  gh_player_shared_vector *pivot,gh_game_effects *effects,uint8_t *esp,uint8_t *emit)
 {
+#ifdef GH_TEST_R302_DEATH_FX
+ (void)actors;(void)heap;
+#endif
  gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=enemy->entry.object.view.bytes;uint32_t pc=0;
  gh_effect_release_bindings release={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=effects};
  m->b.effect=stage2_release_weapon_effect;m->b.context=&release;m->b.sound=NULL;
@@ -58,6 +64,8 @@ static void verify_r302_death(
  fprintf(stderr,"PASS R302 actualEMS0/24F4 sample26 -> row%zX/1MT/release1/9deny/samecursor local8 missing-provider pause\n",row);
 #ifdef GH_TEST_R302_DEATH_PCM
  check_r302_death_pcm(disc,actors,heap,&death,enemy,player,elf,elf_bytes,row);
+#elif defined(GH_TEST_R302_DEATH_FX)
+ verify_r302_death_fx(disc,enemy,player,elf,elf_bytes,room,opacity,cloth,pivot,&release,&death);
 #else
  /* A separate native sampler component takes the original25EC50 input.
   * The missing local8 above stays uncompleted; this is not an audio bypass

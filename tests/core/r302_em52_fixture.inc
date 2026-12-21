@@ -1,4 +1,7 @@
 #include "game_player_frame.h"
+#ifdef GH_TEST_R302_ATTACK_FX
+#include "r302_attack_fx_fixture.inc"
+#endif
 typedef struct {unsigned sounds,aborts;int block,release;} r302_take_probe;
 static gh_actor_motion_status r302_take_sound(void *ctx,const gh_motion_sound_request *r,uint32_t *h,uint32_t *pc)
 {
@@ -279,7 +282,7 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
  C(!gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elf_bytes)&&returned==hash(p,actor->view.size));
  #ifdef GH_TEST_R302_DEATH
  (void)attack15_case;(void)r302_player_take;verify_r302_death(
-#ifdef GH_TEST_R302_DEATH_PCM
+#if defined(GH_TEST_R302_DEATH_PCM)||defined(GH_TEST_R302_DEATH_FX)
  disc,&actors,heap,
 #endif
  live.enemy202,&player.view,elf,elf_bytes,&room,&opacity,&cloth,&pivot,effects,esp,emit);
@@ -315,17 +318,24 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
     word(p+0x1870)==(activation?3:0)&&word(p+0x1884)==(activation?3:0)&&
     word(p+0x1878)==0x37&&word(p+0x188c)==(activation?0x37:0x3e));
   if(variant<2){
-   C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&attack.frontier==0x2a8608&&attack.substate67_stage==168&&
+   C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&attack.frontier==0x306528&&attack.substate67_stage==168&&
      !p[0x2f6]&&word(p+0x5f0)==(high?50:37)&&!memcmp(&expected,&init->random,sizeof(expected)));
    const gh_game_mt mt=init->random;const uint64_t unchanged=hash(p,actor->view.size);
    C(gh_enemy202_move_00208be0(&attack,live.enemy202,&player.view,elf,elf_bytes)==moved&&
-     attack.frontier==0x2a8608&&unchanged==hash(p,actor->view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
+     attack.frontier==0x306528&&unchanged==hash(p,actor->view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
+#ifdef GH_TEST_R302_ATTACK_FX
+   r302_attack_fx_resume(&attack,live.enemy202,&player.view,&b,&opacity,effects,esp,emit,elf,elf_bytes);
+#endif
   }else {
    C(!moved&&attack.original_returned&&p[0x2f6]==1&&word(p+0x5f0)==(high?49:36));
    uint32_t cloth_draw;C(!gh_game_mt_next_0030f348(&expected,&cloth_draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
   if(variant==3&&!activation&&!high)r302_player_take(owner,&live,&b,&room_bundle,elf,elf_bytes,&attack);
-  if(variant>=2){
+  if(variant>=2
+#ifdef GH_TEST_R302_ATTACK_FX
+   ||1
+#endif
+  ){
    for(unsigned bad=0;bad<2;bad++){
     const uint32_t mode=word(p+0x2f4);const gh_game_mt no_draw=init->random;
     if(bad)p[0x2f7]=1;else p[0x2f6]=2;gh_enemy202_move denied={0};
@@ -341,7 +351,7 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
    }
    C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&attack.frontier==0x2cb418);
 #ifdef GH_TEST_R302_ATTACK_VOICE
-   em52_voice_resume(disc,&attack,live.enemy202,&player.view,elf,elf_bytes,&actors,heap);
+   if(variant>=2)em52_voice_resume(disc,&attack,live.enemy202,&player.view,elf,elf_bytes,&actors,heap);
 #endif
   }
   attack15_cases++;

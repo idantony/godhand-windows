@@ -6,15 +6,17 @@
 
 static uint32_t r002_track_word(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
 static unsigned r002_track_half(const uint8_t *p){return p[0]|(unsigned)p[1]<<8;}
-static void check_11_12_event_tracks(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
+static void check_authored_event_tracks(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned first,unsigned limit)
 {
- for(unsigned variant=0;variant<2;variant++){
-  static const unsigned events[]={0x11,0x12},sizes[]={1099920,855088};
+ for(unsigned variant=first;variant<limit;variant++){
+  static const unsigned events[]={0x11,0x12,0x14},sizes[]={1099920,855088,939024};
+  static const uint16_t ev14[]={101,100,130,75,105,149,76,86,79,66};
+  const int outro=variant==2;
   static const uint16_t ev11[]={90,57,47,77,165,130,195,123,159,167,277,123,263};
   static const uint16_t ev12[]={186,100,154,85,53,99,62,114,128,77,119,188,90};
-  const uint16_t *lengths=variant?ev12:ev11;const unsigned ev=events[variant],cuts=13;
+  const uint16_t *lengths=outro?ev14:variant?ev12:ev11;const unsigned ev=events[variant],cuts=outro?10:13;
   gh_heap *heap;CHECK(!gh_heap_create(16*1024*1024,&heap));
-  gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);gh_boot_work work={0};work.room=2;
+  gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);gh_boot_work work={0};work.room=outro?0x302:2;
   gh_game_event event={0};gh_game_event_config config={0};
   CHECK(!gh_game_event_from_elf(&event,elf,elf_bytes)&&!gh_game_event_config_from_elf(&config,elf,elf_bytes));
   CHECK(!gh_game_event_init_environment_002975f8(&event,&config,ev,elf,elf_bytes));
@@ -26,7 +28,7 @@ static void check_11_12_event_tracks(gh_disc *disc,const uint8_t *elf,size_t elf
   CHECK(ready&&resource.file_bytes==sizes[variant]);
   gh_event_data_prefix data={0};uint32_t pc=0;int relative=0;
   CHECK(!gh_event_data_bind_prefix_002977e8(&data,&link.components,&resource,&pc)&&!gh_event_actor_cuts_bind_00297864(&data,&pc));
-  size_t rn,cn;uint8_t *room_data=load(disc,"st0/r002.dat",&rn),*core=load(disc,"etc/core.dat",&cn);
+  size_t rn,cn;uint8_t *room_data=load(disc,outro?"st3/r302.dat":"st0/r002.dat",&rn),*core=load(disc,"etc/core.dat",&cn);
   gh_bundle room;CHECK(!gh_bundle_open(room_data,rn,&room));
   gh_game_effects *effects=calloc(1,sizeof(*effects));uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);
   CHECK(effects&&esp&&emitters&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,core,cn,&room));
@@ -43,10 +45,10 @@ static void check_11_12_event_tracks(gh_disc *disc,const uint8_t *elf,size_t elf
   CHECK(meshes.constructed_count);
   gh_event_sequence_view obj,filter,add,scroll,layer;
   CHECK(!gh_event_sequence_at(&data,6,&obj)&&obj.count==1);
-  CHECK(!gh_event_sequence_at(&data,7,&filter)&&filter.count==(variant?12:13));
-  CHECK(!gh_event_sequence_at(&data,14,&add)&&add.count==(variant?48:39));
+  CHECK(!gh_event_sequence_at(&data,7,&filter)&&filter.count==(outro?10:variant?12:13));
+  CHECK(!gh_event_sequence_at(&data,14,&add)&&add.count==(outro?30:variant?48:39));
   CHECK(!gh_event_sequence_at(&data,5,&scroll)&&scroll.count==(variant?0:11));
-  CHECK(!gh_event_sequence_at(&data,10,&layer)&&layer.count==(variant?0:7));
+  CHECK(!gh_event_sequence_at(&data,10,&layer)&&layer.count==(outro?1:variant?0:7));
   /* Refuse a valid-sized key with an unproved time/ID/mode before world writes. */
   for(unsigned neg=0;neg<5;neg++){
    uint8_t *key=(uint8_t *)add.records;uint8_t saved[0x44];memcpy(saved,key,sizeof(saved));
@@ -115,7 +117,7 @@ static void check_11_12_event_tracks(gh_disc *disc,const uint8_t *elf,size_t elf
     CHECK(!gh_event_env_calc_next_00005b78(&clock,&end,&pc,&relative)&&!end);frames++;
    }
   }
-  CHECK(installs==add.count&&kindzero==(variant?38:0)&&(r002_track_word(env.bytes+0x28)&6)==6);
+  CHECK(installs==add.count&&kindzero==(outro?23:variant?38:0)&&(r002_track_word(env.bytes+0x28)&6)==6);
   gh_screen_fade_context fc={512,1824,0,0};gh_fade_draw draw;
   for(unsigned i=0;i<16;i++)CHECK(!gh_screen_fade_step_00307388(&fade,&fc,&draw));
   CHECK(gh_event_env_calc_next_00005b78(&clock,&end,&pc,&relative)==GH_EVENT_UNSUPPORTED&&!end&&pc==0x2db6b0&&!relative);

@@ -1,5 +1,6 @@
 #include "game_effects_trans.h"
 #include "game_esp_trail_draw.h"
+#include "game_esp08_strip.h"
 #include "../assets/static_mesh_vu_numeric.h"
 #include "game_esp14.h"
 #include "game_esp03.h"
@@ -280,13 +281,15 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
 {
  const uint8_t *p=v->payload;
  uint32_t flags=word(p+0x11c);
- if(word(p+0xf0)!=0x44e820u||!gh_effect_esp08_screen_row(v->record)||v->actor||v->selector||
-    v->parent_emitter!=-1)return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);
+ const int world=gh_effect_event_esp08_is_bound(s->b.storage.effects,v);
+ if(word(p+0xf0)!=0x44e820u||(!world&&(!gh_effect_esp08_screen_row(v->record)||v->actor||v->selector||
+    v->parent_emitter!=-1)))return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);
  if(flags&0x800200u)return GH_EFFECT_OK;
- const unsigned side=gh_effect_esp08_grid_row(v->record)?4u:2u;
- if((flags&0x01006000u)||!v->target120_known_null||word(p+0x120)||number(p+0x254)!=0||
-    word(p+0x2c8)!=side||word(p+0x2cc)||p[0x101]||p[0x247]||
-    p[0x24a]||p[0x24c]||half(p+0x276)!=(side==4?0x8000:0)||s->b.cvt_policy!=GH_FRAME_CHOP_REFERENCE)
+ const unsigned side=world?2u+v->record.bytes[0x18c]:(gh_effect_esp08_grid_row(v->record)?4u:2u);
+ if((world?((flags&0xe1006000u)!=0xe1000000u):(flags&0x01006000u)!=0)||
+    !v->target120_known_null||word(p+0x120)||(!world&&number(p+0x254)!=0)||
+    word(p+0x2c8)!=side||side<2||side>6||word(p+0x2cc)||p[0x101]||p[0x247]!=(world?1u:0u)||
+    p[0x24a]||p[0x24c]||half(p+0x276)!=(world?half(v->record.bytes+0x2ca):(side==4?0x8000:0))||s->b.cvt_policy!=GH_FRAME_CHOP_REFERENCE)
   return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);
  const gh_display_state *d=s->b.display;
  if(!d||!d->initialized||d->screen_width!=512||d->screen_lines!=448||d->gs_y_origin!=1824)
@@ -317,21 +320,33 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
   if(component>255)component=255;
   rgba|=(uint32_t)(uint8_t)component<<(i*8);
  }
- float matrix[16];
- status=gh_effect_node_world_matrix_native(s->b.storage.effects,0,s->esp_index,
-    v->serial,matrix,s->b.policy,&frontier);
- if(status)return fail(s,frontier?frontier:0x2b61b0,status);
- /* 2EAB18 scales only the two diagonal coefficients and puts the
-  * original screen origin and fixed screen depth into the translation. */
- matrix[0]=multiply(matrix[0],-.1f);matrix[5]=multiply(matrix[5],-.1f);
- matrix[12]=add(matrix[12],(float)(2048-d->screen_width/2));
- matrix[13]=add(matrix[13],(float)d->gs_y_origin);
- matrix[14]=65535;
+ float matrix[16];int32_t depth_delta=0;unsigned order_bank=4,order_depth=10;
+ if(world){
+  const gh_effect_sprite_camera camera={s->b.camera,s->b.init,d,s->b.policy,s->b.cvt_policy};
+  gh_effect_sprite_projection center={0};
+  status=gh_effect_sprite_world_project(s->b.storage.effects,s->esp_index,v->serial,&camera,
+     matrix,&center,&depth_delta,NULL,&frontier);
+  if(status)return fail(s,frontier?frontier:0x2eabf0,status);
+  if(!center.visible)return GH_EFFECT_OK;
+  const unsigned far=half(p+0x276);
+  if(far&&center.original_depth>(int)(2u*far))return GH_EFFECT_OK;
+  if(center.original_depth<=0)return fail(s,0x14ff00,GH_EFFECT_UNSUPPORTED);
+  order_bank=2;order_depth=center.original_depth>1020?1020u:(unsigned)center.original_depth;
+ }else{
+  status=gh_effect_node_world_matrix_native(s->b.storage.effects,0,s->esp_index,
+     v->serial,matrix,s->b.policy,&frontier);
+  if(status)return fail(s,frontier?frontier:0x2b61b0,status);
+  /* Original2EAB18 screen arm; world uses2EB014..2EB1E4 above. */
+  matrix[0]=multiply(matrix[0],-.1f);matrix[5]=multiply(matrix[5],-.1f);
+  matrix[12]=add(matrix[12],(float)(2048-d->screen_width/2));
+  matrix[13]=add(matrix[13],(float)d->gs_y_origin);
+  matrix[14]=65535;
+ }
  gh_effect_trans_packet packet={
-  .order={.bank=4,.depth=10,.identity=((uint64_t)v->serial<<32)|((uint64_t)s->esp_index<<8)},
+  .order={.bank=order_bank,.depth=order_depth,.identity=((uint64_t)v->serial<<32)|((uint64_t)s->esp_index<<8)},
   .original_callee=0x2eaf70,.slot=s->esp_index,.serial=v->serial,
   .kind=GH_EFFECT_PASS_SPRITE,.source=GH_EFFECT_SURFACE_MATERIAL,.destination=GH_EFFECT_SURFACE_SCENE_COLOR,
-  .prim=0x54,.alpha=UINT64_C(0x8000000044),.test=(flags&0x1000u)?0x3000d:0x5000d,
+  .prim=0x54,.alpha=world?UINT64_C(0x8000000048):UINT64_C(0x8000000044),.test=(flags&0x1000u)?0x3000d:0x5000d,
   .zbuf=UINT64_C(0x3a0000f8)|((flags&0x80000u)?0:UINT64_C(1)<<32),
   .tex0=m->source_tex0,.writes_tex0=1,.inherited_sampler=1,.quad_count=(side-1)*(side-1),
   .restore_zbuf=0x3a0000f8,.writes_clamp=1,.inherits_scene_target=1,.material=m
@@ -340,7 +355,7 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
   * cell reuses the adjacent column with the original diagonal and winding. */
  for(unsigned cell=0;cell<packet.quad_count;cell++){
   gh_effect_trans_quad *quad=&packet.quads[cell];
-  quad->vertex_count=4;
+  unsigned rejected=0;
   const unsigned row=cell/(side-1),column=cell%(side-1);
   for(unsigned i=0;i<4;i++){
   float x=divide((float)(column+(i>>1)),(float)(side-1));
@@ -348,20 +363,25 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
   float local[3]={add(right,multiply(add(left,-right),x)),add(bottom,multiply(add(top,-bottom),y)),0};
   float xyzw[4];
   if(gh_scene_at_apply_world_001508d8(matrix,local,xyzw)||xyzw[3]==0)return fail(s,0x2eae44,GH_EFFECT_UNSUPPORTED);
-  float q=divide(1,xyzw[3]);
+  float q;
+  if(world){if(!gh_static_vu_reciprocal(xyzw[3],&q))return fail(s,0x30a4e8,GH_EFFECT_UNSUPPORTED);}
+  else q=divide(1,xyzw[3]);
   int32_t xyz[3];
   for(unsigned j=0;j<3;j++){
-   float fixed=multiply(multiply(xyzw[j],q),16);
-   if(!isfinite(fixed)||fixed< -2147483648.0f||fixed>=2147483648.0f)
-    return fail(s,0x30a570,GH_EFFECT_UNSUPPORTED);
-   xyz[j]=(int32_t)fixed;
+   if(world){if(!gh_static_vu_ftoi4(multiply(xyzw[j],q),xyz+j))return fail(s,0x30a570,GH_EFFECT_UNSUPPORTED);}
+   else{float fixed=multiply(multiply(xyzw[j],q),16);
+    if(!isfinite(fixed)||fixed< -2147483648.0f||fixed>=2147483648.0f)return fail(s,0x30a570,GH_EFFECT_UNSUPPORTED);
+    xyz[j]=(int32_t)fixed;}
   }
-  /* The actual strip's four vertices pass 2EAAA8's ADC range. */
+  if(world){uint32_t z=(uint32_t)xyz[2]+(uint32_t)depth_delta;memcpy(xyz+2,&z,4);}
+  /* 2EAEAC..2EAF38 returns visibility to the strip writer. */
   if(xyz[2]<0||xyz[0]<(1024-d->screen_width/2)*16||
      xyz[0]>(3072+d->screen_width-d->screen_width/2)*16+15||
      xyz[1]<(d->gs_y_origin-1024)*16||
-     xyz[1]>(d->gs_y_origin+d->screen_lines+1024)*16+15)
-   return fail(s,0x2eaec0,GH_EFFECT_UNSUPPORTED);
+     xyz[1]>(d->gs_y_origin+d->screen_lines+1024)*16+15){
+   rejected|=1u<<i;
+   continue;
+  }
   gh_effect_trans_vertex *out=quad->vertices+i;
   vertex(out,xyz[0],xyz[1],0,0,rgba,(uint32_t)xyz[2]>>4);
   out->q=q;
@@ -369,6 +389,7 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
   out->t=multiply(add(add(t,multiply(multiply(dv,y),number(p+0x2b4))),number(p+0x2bc)),q);
   if(!isfinite(out->s)||!isfinite(out->t))return fail(s,0x2eba2c,GH_EFFECT_UNSUPPORTED);
   }
+  gh_esp08_cell_triangles(quad,rejected);
  }
  s->packet=packet;s->pending=1;
  return GH_EFFECT_OK;
