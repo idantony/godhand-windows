@@ -751,6 +751,8 @@ interrupted and completed updates separately. Matching samples establish
 comparable inputs. Check animation completion, rewards, exit and cleanup
 separately. This helper uses God Hand's native log fields and reaction IDs.
 
+Before shortening a replay, check the source timeline and create a separate
+local tape with [clip-checkpoint-input.py](scripts/clip-checkpoint-input.py).
 Use [compare-replay-window.py](scripts/compare-replay-window.py) to
 check the same continuous segment of two native runs with different
 starting ticks. Add `--enemies` for ordered actor comparisons across rebuilt

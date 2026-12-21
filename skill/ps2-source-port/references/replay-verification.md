@@ -35,6 +35,21 @@ world light wave timers, factory serials and game RNG. Check the first
 ready frame before playing inputs. Reconfirm the result using the longer
 route after the obstruction clears.
 
+Shorten the local controller file independently of the original timeline.
+For nine-column integer tapes indexed from zero, supply both pairs of
+local and original ticks to the input check. This example runs through
+local tick 2,229 and needs the original inputs through tick 75,842.
+
+```text
+python -B scripts/clip-checkpoint-input.py local.txt original.txt short.txt --cap 2230 --admission 687 74300 --ready 709 74322
+```
+
+Use the new file and the same exclusive cap for each local loop limit.
+Keep the original file at full length for mapped reads. Include a separate
+peripheral tape only when this window reaches its input phase. Verify the
+observed anchors again after loading. This check validates file coverage
+and ordering. It cannot establish gameplay equivalence.
+
 The default comparison includes the card state, controller and player.
 Choose `--reference-format native-input` for Windows NATIVE_INPUT logs.
 For a short diagnostic, `--relative-scene` compares scene increments.
