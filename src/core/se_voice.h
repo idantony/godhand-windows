@@ -54,7 +54,7 @@ typedef struct gh_se_voice_info {uint32_t original_handle,native_voice,sample_sl
 gh_voice_status gh_se_voice_create(const gh_audio_registry *,gh_audio_output *,
  const gh_se_mix *,gh_se_voice_engine **);
 /* Explicit borrowed original cSnd+20 SEH context. NULL/0 means verified absent.
- * Required for logo2D; nonempty tables remain unsupported at2CAE10. Rebind
+ * Dry R803-5 intros skip the room lookup even with a table. Rebind
  * when canonical scene changes, before issuing its origin event. */
 gh_voice_status gh_se_voice_bind_origin_seh(gh_se_voice_engine *,const void *,size_t);
 void gh_se_voice_destroy(gh_se_voice_engine *);

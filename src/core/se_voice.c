@@ -6383,12 +6383,16 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
  /* Exact audited subsets; +21 controls random variants, +22 duplicate age
   * window. +09 is origin/output selection, not variant count. */
  if(sequence){
-  if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
   const int bridge_sequence=archive&&!strcmp(archive,"se/r508.afs")&&(program==0x1f||program==0x20);
   /* The three R802 AFD programs have centered mode and zero duplicate
    * age. Leave the three-tick window on earlier sequences intact. */
   const int tower=bank==2&&archive&&!strcmp(archive,"se/r802.afs");
   const int boss=archive&&(!strcmp(archive,"se/r803.afs")||!strcmp(archive,"se/r804.afs")||!strcmp(archive,"se/r805.afs"));
+  /* 2CE324 combines request flags with SES[20] and SES[24]<<8.
+   * For the exact 2:3C entries checked below this yields 4. 2CE618
+   * skips 2CAE10 when bit 0 is clear even with a room SEH table. */
+  if(!s->origin_scene_bound||(!boss&&(s->origin_seh||s->origin_seh_size)))
+   return unsupported(s,0x2cae10);
   if(boss?!r8_boss_origin_profile(archive,p):!sequence_profile_mode(sequence,p,(bridge_sequence||tower)?0u:0x200u,tower?0:3))
    return unsupported(s,0x2cdff0);
  }else if(bridge_wobble){

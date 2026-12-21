@@ -1,4 +1,5 @@
 #include "se_voice.h"
+#include "core_bundle.h"
 #include "sound_control.h"
 #include "adx.h"
 #include "game_actor_model.h"
@@ -212,6 +213,11 @@ static void check_room(gh_audio_registry*registry,gh_disc*disc,gh_sound_control*
  gh_se_voice_engine*voices=new_engine(registry,disc,control,elf,elf_bytes);uint32_t rejected=99;
  CHECK(gh_se_voice_request_origin(voices,2,0x3d,-1,-1,0,0,&rejected)==GH_VOICE_UNSUPPORTED&&!rejected&&gh_se_voice_frontier(voices)==0x2cb8a0);
  CHECK(gh_se_voice_request_origin(voices,2,0x3c,0,-1,0,0,&rejected)==GH_VOICE_UNSUPPORTED&&!rejected);
+ char room_path[32];snprintf(room_path,sizeof room_path,"st8/r%03x.dat",room);
+ size_t room_bytes;uint8_t *raw=read_asset(disc,room_path,&room_bytes);gh_bundle pack;gh_bundle_entry seh;
+ CHECK(!gh_bundle_open(raw,room_bytes,&pack)&&!gh_bundle_find(&pack,"SEH",0,&seh));
+ CHECK(seh.size==128&&seh.bytes[8]==1&&seh.bytes[9]==1);
+ CHECK(!gh_se_voice_bind_origin_seh(voices,seh.bytes,seh.size));
  const unsigned start=transport.count;const uint32_t first=request(voices,0x3c);CHECK(voice_info(voices,first).pending&&gh_se_voice_external_adx_nodes(voices)==1);
  CHECK(gh_se_voice_finish_external_adx(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x324ac8);
  transport.fail_next=1;CHECK(gh_se_voice_update(voices)==GH_VOICE_PLATFORM&&gh_se_voice_frontier(voices)==0x374df8&&transport.count==start&&voice_info(voices,first).pending);
@@ -236,11 +242,11 @@ static void check_room(gh_audio_registry*registry,gh_disc*disc,gh_sound_control*
  uint8_t*bad=malloc(ses_bytes);CHECK(bad);memcpy(bad,ses,ses_bytes);const uint32_t afd=(uint32_t)bad[24]|(uint32_t)bad[25]<<8|(uint32_t)bad[26]<<16|(uint32_t)bad[27]<<24;bad[afd+16+8]^=1;
  CHECK(!gh_audio_commit_se_with_external_index(registry,2,bad,ses_bytes,disc,&token));free(bad);voices=new_engine(registry,disc,control,elf,elf_bytes);const uint32_t held=request(voices,0x3c);
  for(unsigned retry=0;retry<2;retry++)CHECK(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x373298&&voice_info(voices,held).pending&&transport.count==before_bad);
- gh_se_voice_destroy(voices);free(ses);printf("PASS R%03X2:3C stereo frames%u PCM%016llX retry/zero-age/priority/11descriptor+AFD negatives/stop-drain\n",room,clip->frames,(unsigned long long)expected);
+ gh_se_voice_destroy(voices);free(raw);free(ses);printf("PASS R%03X2:3C stereo frames%u PCM%016llX retry/zero-age/priority/11descriptor+AFD negatives/stop-drain\n",room,clip->frames,(unsigned long long)expected);
 }
 int main(int argc,char**argv)
 {
- CHECK(argc==2&&!fesetround(FE_TONEAREST));gh_disc*disc;gh_audio_registry*registry;CHECK(!gh_disc_open(argv[1],&disc)&&!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc));gh_sound_control control;CHECK(!gh_sound_control_from_startup(&control,disc,registry));const size_t elf_bytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elf_bytes);CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_bytes));
+ CHECK(argc==2&&!fesetround(FE_TONEAREST));gh_disc*disc;gh_audio_registry*registry;CHECK(!gh_disc_open(argv[1],&disc)&&!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc));gh_sound_control control={0};CHECK(!gh_sound_control_from_startup(&control,disc,registry));const size_t elf_bytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elf_bytes);CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_bytes));
  const gate_clip_case clips[]={{0x3c,0,0,2,48,2048,296698,263680},{0x3c,0,0,2,48,2048,486202,432128},{0x3c,0,0,2,48,2048,467770,415744}};
  for(unsigned i=0;i<3;i++)check_room(registry,disc,&control,elf,elf_bytes,0x803+i,clips+i);
  free(elf);gh_audio_registry_destroy(registry);gh_disc_close(disc);return 0;
