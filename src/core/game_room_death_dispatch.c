@@ -213,7 +213,16 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
       !gh_om_factory_model_at(b->door.factory,handle,&object_model)&&object_model&&
       object_model->pools==pools&&object_model->native_identity==object_model&&object_model->ready&&
       object_model->root.bytes==actor->bytes;
-  if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_player&&!exiting_object)||b->enemy.effects!=b->effects||
+  /* Landing dust may be paused before the next enemy enters.
+   * Resolve the same live EMS slot before handing its references to Effects. */
+  int exiting_jumper=0;
+  if(borrowed&&work&&((kind==0x206&&work->room==0x203)||(kind==0x225&&work->room==0x604))){
+   gh_enemy_ems_live live={0};
+   exiting_jumper=b->enemies&&!gh_enemy_ems_live_at(b->enemies,handle,&live)&&live.actor&&
+       actor==&live.actor->view&&live.model&&live.model->work==work&&
+       live.model->root.bytes==actor->bytes&&gh_enemy_entry_model_has_registered_resource(live.model);
+  }
+  if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_jumper&&!exiting_player&&!exiting_object)||b->enemy.effects!=b->effects||
      gh_effect_create_quiesce_actor_room_exit(b->enemy.effects,actor))){
 #ifdef GH_NATIVE_STARTUP_QA
    trace_retirement_refs(state,b,actor,handle,"death_dispatch_borrowed",closing);

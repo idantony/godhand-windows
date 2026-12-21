@@ -3063,7 +3063,8 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
     launch->complete&&launch->request.actor==&frame->object->view&&
     launch->request.bank==0x58&&launch->request.index==0x40;
  const int em03=kind==0&&work->room==0x104&&state->shooter;
- const int uses_contact=devil||em03;
+ const int em0b=kind==4&&gh_om3be_em0b_registered_owner(&state->common.model,NULL)==frame->object;
+ const int uses_contact=devil||em03||em0b;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||
     policy!=GH_STATIC_BINARY32_REFERENCE)
   return fail(frame,0x1b92f0,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -3096,7 +3097,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
   if(status)return status;
   frame->special_phase=7;
  }
- if(frame->special_phase==1&&uses_contact&&state->attack_created){
+ if(frame->special_phase==1&&uses_contact&&!em0b&&state->attack_created){
   const gh_title_player_view *hit_actor=NULL;
   if(!state->attack.fallback&&gh_hitarea_object_last_hit_actor(&state->attack,&hit_actor))
    return fail(frame,0x1fcf20,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -3115,7 +3116,41 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    if(!isfinite(next[i]))return fail(frame,0x1ba018,frontier,GH_OBJSTEP_UNSUPPORTED);
   }
   memcpy(position,next,12);
-  frame->special_phase=roulette?8:2;
+  frame->special_phase=roulette?8:em0b?9:2;
+ }
+ /* Original1B9CA8 differs from roulette: scaled motion and a positioned
+  * CORE36 after each three rate units. Preserve each completed prefix. */
+ if(frame->special_phase==9){
+  const float countdown=add(number(p+0x618),-frame->runtime_rate);
+  if(!isfinite(countdown))return fail(frame,0x1b9cf4,frontier,GH_OBJSTEP_UNSUPPORTED);
+  memcpy(p+0x618,&countdown,4);
+  frame->special_phase=countdown<=0&&word(p+0x61c)?10:2;
+  if(countdown<=0&&!word(p+0x61c))p[0x2f4]=1;
+ }
+ if(frame->special_phase==10){
+  if(!frame->runtime.scene_tables)return fail(frame,0x2ddd18,frontier,GH_OBJSTEP_UNSUPPORTED);
+  float ground[4];gh_scene_ray_request floor={.mask=2,.hit_position=ground,.segmented=1};
+  memcpy(floor.from,position,12);memcpy(floor.to,position,12);
+  floor.from[1]=add(floor.from[1],.5f);floor.to[1]=add(floor.to[1],-20.0f);
+  floor.from[3]=floor.to[3]=1;int hit=0;
+  if(gh_scene_ray_query_00131e10(frame->runtime.scene_tables,&floor,&hit,&pc))
+   return fail(frame,pc?pc:0x2ddd18,frontier,GH_OBJSTEP_UNSUPPORTED);
+  memcpy(frame->projectile_impact,position,12);
+  if(hit)memcpy(frame->projectile_impact+1,ground+1,4);
+  frame->activation_effect=(gh_effect_create_call){0};frame->special_phase=11;
+ }
+ if(frame->special_phase==11){
+  if(!frame->runtime.create_effect)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);
+  gh_effect_create_call*call=&frame->activation_effect;
+  if(!call->active){
+   const gh_effect_create_request request={.bank=0,.index=0x36,.mode=-1,.selector=-1};
+   if(gh_effect_create_begin(call,&request))return fail(frame,0x306838,frontier,GH_OBJSTEP_ARGUMENT);
+   memcpy(call->configuration_positioned_position,frame->projectile_impact,12);
+   call->configuration_positioned=1;
+  }
+  gh_object_step_status status=frame->runtime.create_effect(frame->runtime.context,call,&state->common.model,&pc);
+  if(status||!call->complete)return fail(frame,pc?pc:0x306838,frontier,status?status:GH_OBJSTEP_CALLEE);
+  put(p+0x61c,word(p+0x61c)-1);put(p+0x618,0x40400000);frame->special_phase=2;
  }
  if(frame->special_phase==8){
   const float countdown=add(number(p+0x618),-1.0f);
@@ -3151,7 +3186,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
   int hit=0;
   if(gh_scene_ray_query_00131e10(frame->runtime.scene_tables,&ray,&hit,&pc))
    return fail(frame,pc?pc:0x131e10,frontier,GH_OBJSTEP_UNSUPPORTED);
-  if(hit&&roulette){
+  if(hit&&(roulette||em0b)){
    p[0x2f4]=1;
    frame->special_phase=4;
   }else if(hit){
@@ -3174,7 +3209,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    if(gh_hitarea_object_set_mode_001fd988(&state->attack,uses_contact,&pc))
     return fail(frame,pc?pc:0x1fd988,frontier,GH_OBJSTEP_UNSUPPORTED);
    if(number(p+0x100)||number(p+0x108))return fail(frame,0x1fd338,frontier,GH_OBJSTEP_UNSUPPORTED);
-   put(state->attack.bytes+0x4c,roulette?80:em03?60:30);
+   put(state->attack.bytes+0x4c,roulette?80:em03?60:em0b?40:30);
    sh(state->attack.bytes+0x46,roulette?0x27:0x41);
    if(uses_contact&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
     return fail(frame,pc?pc:0x1fd668,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -3183,9 +3218,9 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
     gh_collision_pair_shape shape;
     if(gh_hitarea_node_at(&state->attack,0,&node,&shape))
      return fail(frame,0x1fd888,frontier,GH_OBJSTEP_UNSUPPORTED);
-    const float offset[3]={0,roulette?-1.5f:em03?-1.0f:-.3f,0};
-    const float size[3]={roulette?.7f:em03?1.0f:.3f,roulette?3.0f:em03?2.0f:.6f,
-        roulette?2.0f:em03?1.0f:.3f};
+    const float offset[3]={0,roulette?-1.5f:em03?-1.0f:em0b?-.5f:-.3f,0};
+    const float size[3]={roulette?.7f:em03?1.0f:em0b?.5f:.3f,roulette?3.0f:em03?2.0f:em0b?1.0f:.6f,
+        roulette?2.0f:em03?1.0f:em0b?.5f:.3f};
     if(gh_collision_pair_shape_offset_002bb258(&shape,offset,&pc))
      return fail(frame,pc?pc:0x1fd888,frontier,GH_OBJSTEP_UNSUPPORTED);
     if(gh_collision_pair_box_size_002baaa8(&shape,size,&pc))

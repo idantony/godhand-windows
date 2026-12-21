@@ -240,6 +240,20 @@ static int exchanged_authored_currency(const gh_enemy_actor *enemy)
      gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model));
 }
 
+/* The R203 leader keeps the completed MD2 death C1 while the room
+ * watches its retained body. 25F900 issues 273D30 once at phase five. */
+static int r203_retained_leader(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ if(!m||!p||!s->enemy||s->runtime.entry!=&s->enemy->entry||m!=&s->enemy->motion.motion||
+    !gh_actor_motion_r203_em0b_binding(&m->b)||p!=s->enemy->entry.object.view.bytes||
+    half(p+0x2f4)!=0x202||p[0x2f7]||(p[0x2f6]&&p[0x2f6]!=5&&p[0x2f6]!=6)||
+    half(p+0x54a)||!(word(p+0x16d4)&0x1000u)||!word(p+0x17ac)||word(p+0x17ac)>3||
+    word(p+0x17b4)!=3||!p[0x436]||p[0x17c3]>1)return 0;
+ return completed_registered_motion_call(s,0,5,p[0x17c3]?2:0)&&
+    (bound_recovery_row(s,0xacc)||bound_recovery_row(s,0xad4));
+}
+
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     const gh_enemy_actor *enemy,uint16_t kind)
 {
@@ -248,6 +262,11 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     s->death_item!=kind||(s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
  if(kind==0x3c3)return s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind&&
     exchanged_authored_currency(enemy);
+ if(kind==0x3c4&&s->death_fade_phase==DEATH_DROP_AUTHORED){
+  const uint8_t *actor=enemy->entry.object.view.bytes;
+  return !s->death_drop.selected_kind&&r203_retained_leader(s,actor)&&actor[0x2f6]==5&&
+      (word(actor+0x16d4)&2u)&&word(actor+0x560)==kind;
+ }
  if(s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4)return 0;
  const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
  if(!p||e->object.view.size<0x16d8||!e->b.work)return 0;
@@ -296,7 +315,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if(r101_key_card||r200_key||(item==0x3c3&&(r101_arena_em27(s->enemy->b.entry.work,p)||
+        else if(r101_key_card||r200_key||(item==0x3c4&&r203_retained_leader(s,p))||(item==0x3c3&&(r101_arena_em27(s->enemy->b.entry.work,p)||
                 exchanged_authored_currency(s->enemy)))||
                 (r103_arena_boss(&s->enemy->entry)&&item==(stamp==0?0x3d1u:0x3d7u))){
             s->death_item=(uint16_t)item;
@@ -546,7 +565,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     const uint32_t flags=word(p+0x16d4);
     const int r104_boss=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         word(p+0x17b4)==80&&!positive_hp(p);
-    const int retained_boss=(flags&0x1000u)&&(r103_arena_boss(entry)||r104_boss);
+    const int retained_boss=(flags&0x1000u)&&(r103_arena_boss(entry)||r104_boss||r203_retained_leader(s,p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
         if(!registered_transform_fade(s,p))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1123,7 +1142,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             (p[0x2f5]==0||p[0x2f5]==2);
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
-        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&
+        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&!r203_retained_leader(s,p)&&
            !registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);

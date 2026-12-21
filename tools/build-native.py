@@ -1322,6 +1322,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
         "game-enemy-state71-sound",
         "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice",
+        "game-services-r604-actor",
         "game-registered-seq-sound", "game-registered-seq-aa",
     }
     # Select, compile and archive the same audio recorder for each fixture.

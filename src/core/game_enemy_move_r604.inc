@@ -52,12 +52,12 @@ static int r604_jump75_owner(const gh_enemy202_move*s,const uint8_t*p)
  return completed_registered_motion_call(s,0,3,0)&&
   bound_recovery_row(s,p[0x2f6]==3?0x10c:0x104);
 }
-/* Own10C/110 emits one frame-zero58:02 explicitpart0/mode-1.
+/* Both jump families emit a single frame-zero 58:02, part 0, mode -1.
  * Authenticate both its authored record and the exact queue being consumed. */
-static int r604_jump_landing_root(const gh_enemy202_move*s,const uint8_t*p)
+static int jump75_landing_root(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(s->substate67_stage!=9||word(p+0x2f4)!=0x37500u||
-    !r604_jump75_owner(s,p)||!bound_recovery_row(s,0x10c)||half(p+0x3ae)!=1)return 0;
+    (!r604_jump75_owner(s,p)&&!r203_jump75_owner(s,p))||half(p+0x3ae)!=1)return 0;
  const gh_actor_motion*m=s->runtime.motion;const uint8_t*r=m->b.resource;
  const size_t seq=m->sequence_offset,n=m->b.resource_bytes;
  if(m->sequence_time!=0||seq>n||n-seq<0x20||memcmp(r+seq,"SEQ",4)||

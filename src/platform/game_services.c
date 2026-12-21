@@ -15033,7 +15033,10 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
 {
  gh_game_services *s=context;
  if(!s||!call||!model||!frontier||!s->b.camera_envelope||model->work!=s->b.work||
-    !model->parts_ready||(!call->request.actor||call->request.actor->bytes!=model->root.bytes))
+    !model->parts_ready||((!call->request.actor||call->request.actor->bytes!=model->root.bytes)&&
+      !(call->configuration_positioned&&!call->request.actor&&!call->request.bank&&call->request.index==0x36&&
+        call->request.mode==-1&&call->request.selector==-1&&!call->configuration_positioned_yaw&&
+        gh_om3be_em0b_registered_owner(model,NULL))))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
      .random=&s->b.init->random,.model=model,.atan_coeff=s->b.camera_envelope->atan_coeff};
@@ -15825,7 +15828,7 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
  /* 2925EC..292610 chooses currency independently of room/dependency.
   * Only this exact live death cursor may extend the native item domain. */
- if((kind==0x3c4&&live.move202->death_fade_phase==7)||
+ if((kind==0x3c4&&(live.move202->death_fade_phase==7||s->b.work->room==0x203))||
     (kind==0x3c3&&!live.move202->death_drop_registered&&
      (s->b.work->room==0x102||s->b.work->room==0x105||
       gh_enemy_entry_model_is_r103_balcony(live.model))))
@@ -15889,7 +15892,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
   *frontier=0x2929a8;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
  const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind&&!boss_drop&&!key_drop&&!wave4_loot&&
-     !(registered&&kind==0x3c3),frontier);
+     !(registered&&(kind==0x3c3||(kind==0x3c4&&s->b.work->room==0x203))),frontier);
  return !status?GH_ACTOR_MOTION_OK:status==GH_OBJSTEP_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
 }
 
@@ -16508,7 +16511,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    * Use the live scene owner for the periodic 24BDA0 jump lookup too. */
   if(!e&&((s->b.work->room>=0x101&&s->b.work->room<=0x105)||
           (s->b.work->room>=0x200&&s->b.work->room<=0x207)||
-          (s->b.work->room>=0x300&&s->b.work->room<=0x305)||s->b.work->room==0x400||s->b.work->room==0x402||s->b.work->room==0x404||s->b.work->room==0x500)){
+          (s->b.work->room>=0x300&&s->b.work->room<=0x305)||s->b.work->room==0x400||s->b.work->room==0x402||s->b.work->room==0x404||
+          s->b.work->room==0x500||s->b.work->room==0x604)){
    gh_bundle room;
    if(gh_game_room_pack_bundle(&s->room_pack,&room)){*f=0x31ccf0;return GH_SERVICES_ASSET;}
    e=gh_enemy202_move_bind_scene_jump(move,&s->scene_at,&room);

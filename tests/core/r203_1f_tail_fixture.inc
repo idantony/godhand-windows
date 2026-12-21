@@ -1,6 +1,8 @@
 #include "game_actor_attached_sound.h"
 #include "game_om300_retire.h"
 typedef struct{gh_actor_attached_sound adapter;gh_se_voice_engine*voices;unsigned local6,ground,fall,shot;uint32_t last6,last_shot;} r203_tail_audio;
+#include "r203_take_voice_fixture.inc"
+#include "r203_3be4_move_fixture.inc"
 static gh_actor_motion_status r203_tail_sound(void*opaque,const gh_motion_sound_request*q,uint32_t*handle,uint32_t*pc)
 {
  r203_tail_audio*a=opaque;gh_actor_motion_status e=gh_actor_attached_sound_motion(&a->adapter,q,handle,pc);
@@ -34,6 +36,7 @@ static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
  gh_sound_scene scene={0};C(!gh_sound_scene_from_startup(&scene,&control,registry));C(!gh_bundle_find(room,"SEH",0,&scene.seh));
  r203_tail_audio audio={.voices=voices};const gh_actor_attached_sound_bindings ab={voices,&control,&scene,work,&init->random};C(!gh_actor_attached_sound_bind(&audio.adapter,&ab)&&!gh_actor_attached_sound_bind_scene_tables(&audio.adapter,b->actors));
  gh_enemy_se_banks*old_banks=e->entry.b.banks;e->entry.b.banks=banks;m->b.sound=r203_tail_sound;m->b.sound_context=&audio;
+ verify_r203_take_voice(e,&audio,&scene);
  size_t be_bytes;uint8_t*be=load(disc,"om/ombe.dat",&be_bytes);gh_stage_slots slots={0};gh_game_objects*shot_objects;int added;
  C(be_bytes==992&&!gh_game_objects_create(&slots,0,&shot_objects)&&!gh_stage_slots_reset(&slots,b->entry.room_heap)&&!gh_game_objects_add_pinned_001fece0(shot_objects,0x3be,be,be_bytes,&added)&&added&&!gh_game_objects_set_file_extent(shot_objects,0x3be,be,be_bytes));
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,b->actors,b->entry.room_heap));
@@ -128,6 +131,7 @@ static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
     C(s->stage==9&&s->em0b_issued&&s->shooter==&e->entry.object.view&&word(q+0x610)==4&&word(q+0x618)==0x40400000&&word(q+0x61c)==10&&s->attack_created&&s->contact_created&&!s->launch_effect.active);
    }
   }
+  if(test==2)verify_r203_3be4_move(&factory,factory.objects,b,&opacity);
   for(size_t i=0;i<factory.count;i++)if(factory.objects[i].stage){
    gh_om_object*o=factory.objects+i;const gh_om300_retire_bindings retire={.factory=&factory,.tables=b->actors,.scroll=b->weapon_scroll,.solids=b->solids,.effects=release};gh_om300_full_retirement full={0};
    C(!gh_om_retire_mark_00312708(&factory,o->handle,voices,&pc));put(o->view.bytes+0x250,word(o->view.bytes+0x250)|0x20000000u);

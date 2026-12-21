@@ -3423,9 +3423,15 @@ static int r203_arrival_voice(const struct voice *v,const gh_sequence_sound_proo
     w(p+32)!=((age<<16)|(program==4?family<<8:0)|0x85u))return 0;
  if(v->registered_finite_voice)return 1;
  const gh_actor_motion *motion=v->model->motion_owner;
- const size_t row=shield?0x10fc:0x15ac;
+ /* 240548 uses local 4 again when the next fighter jumps from the
+  * balcony. Keep the issued pair distinct from the 23FA88 intro. */
+ const int jump=w(actor+0x2f4)==0x00017500u;
+ const size_t row=(shield?0x10fc:0x15ac)+(jump?16u:0u);
+ if(jump&&(!motion||!v->model->enemy_entry||
+    !gh_actor_motion_matches_enemy_call(v->model->enemy_entry,motion,2,1,0)||
+    motion->blend_frames!=3))return 0;
  return origin&&origin->source_bank==1&&origin->source_program==4&&
-    motion&&v->request_key==&motion->pending_sound&&w(actor+0x2f4)==0x01017400&&
+    motion&&v->request_key==&motion->pending_sound&&(jump||w(actor+0x2f4)==0x01017400)&&
     origin->resource_bytes>=row+8&&motion->motion.offset==w(origin->resource+row)&&
     motion->sequence_offset==w(origin->resource+row+4);
 }
@@ -3490,6 +3496,58 @@ static int em52_attack_voice(const struct voice *v,const gh_sequence_sound_proof
  return 0;
 }
 
+/* The original post-Take SoundNo asks for EM0B local42; SES varies it
+ * once to42/43. These fixed-gain mode-zero flags21 descriptors use the
+ * same finite PCM operation as SEQ callers, including42's pending ray.
+ * Capture birth once so a replacement C1 cannot renew the source witness. */
+static int r203_em0b_impact_finite(const struct voice *v,const uint8_t *sample)
+{
+ const uint8_t*d=v->descriptor;const int alternate=v->info.program==43;
+ if(!v->source_owner||!v->direct_request||v->part_index!=-1||v->requested_bank<1||
+    v->requested_bank!=v->info.bank||v->requested_program!=42||v->variants!=1||
+    (v->info.program!=42&&!alternate)||w(d)!=((uint32_t)v->info.program<<16|(uint16_t)v->info.bank)||
+    w(d+4)!=(alternate?0x04060016u:0x04060015u)||w(d+8)!=0x50||
+    w(d+12)!=0x00210000u||w(d+16)!=0x00780078u||w(d+20)!=0x005a0040u||
+    w(d+24)!=(alternate?0x0080fe00u:0x0080ff80u)||w(d+28)!=0x00ff0000u||
+    w(d+32)!=(alternate?5u:0x105u)||w(d+36)!=0x300||w(d+40)!=0xffff||w(d+44)||
+    (sample&&(w(sample)!=(alternate?0x4260u:0x16e0u)||w(sample+4)!=16000||
+      w(sample+8)!=0x5fcb80ffu||w(sample+12))))return 0;
+ if(v->registered_finite_voice)return 1;
+ const gh_actor_model*m=v->model;const gh_actor_motion*motion=m?m->motion_owner:NULL;
+ if(!motion||!gh_actor_motion_r203_em0b_binding(&motion->b)||motion->b.model!=m)return 0;
+ const uint8_t*p=m->root.bytes;const unsigned saved=w(p+0x17ac),hp=h(p+0x54a);
+ return !w(p+0x424)&&saved&&saved<0x8000&&
+    w(p+0x17b4)==3&&w(p+0x17c4)==1&&h(p+0x17c8)==42&&
+    hp==(saved>3?saved-3:0)&&w(p+0x2f4)==(hp?1u:2u);
+}
+
+/* Original240704 binds104/108 before the frame18 local6 record. The
+ * live204 bank is EM04, whose6 chooses6/7 with ageone. Retain the certified
+ * finite resource for deferred PCM after the actor advances its jump. */
+static int r604_jump_voice(const struct voice*v,const gh_sequence_sound_proof*origin)
+{
+ const uint8_t*d=v->descriptor;const unsigned program=(unsigned)v->info.program;
+ if(v->direct_request||v->part_index!=-1||v->info.bank<1||v->requested_program!=6||
+    (program!=6&&program!=7)||v->variants!=1||w(d+4)!=0x022a0005u+(program-6)||
+    w(d+8)!=0x250||w(d+12)!=0x200000||w(d+16)!=0x7f007f||w(d+20)!=0x5a0040||
+    w(d+24)!=0xc8ff38||w(d+28)!=0x60000||w(d+32)!=(program==6?0x10185u:0x10085u)||
+    w(d+36)!=0x400||w(d+40)!=0xffff||w(d+44))return 0;
+ if(v->registered_finite_voice)return 1;
+ const gh_actor_model*model=v->model;const gh_enemy_entry*e=model?model->enemy_entry:NULL;
+ const gh_actor_motion*m=model?model->motion_owner:NULL;
+ if(!origin||!e||!m||!model->work||!gh_enemy225_is_r604_entry(&e->request,model->work->room)||
+    origin->source_bank!=1||origin->source_program!=6||origin->source_flags||origin->variations||
+    origin->record_index||origin->resource!=e->resource.bytes||origin->resource_bytes!=e->resource.file_extent||
+    origin->resource_bytes<0x114||v->request_key!=&m->pending_sound||origin->sequence_offset!=m->sequence_offset||
+    !gh_actor_motion_matches_enemy_call(e,m,0,1,0)||m->blend_frames!=3||m->flags)return 0;
+ const uint8_t*p=model->root.bytes,*r=origin->resource;
+ return w(p+0x2f4)==0x17500u&&w(p+0x564)==0x204&&w(p+0x16c4)==2&&
+    (w(p+0x16d4)&0x1000u)&&!p[0x1650]&&!p[0x17c3]&&!w(p+0x6ec)&&
+    m->motion.offset==w(r+0x104)&&m->sequence_offset==w(r+0x108)&&
+    h(m->pending_sound.sequence_record)==18&&
+    !memcmp(m->pending_sound.sequence_record,(const uint8_t[]){18,0,6,0,0,0,0,0,1,0,0,0},12);
+}
+
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
@@ -3500,6 +3558,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   * 85 callers (including MD0 combo 5) on their own birth checks. */
  const int local40=v->requested_program==40;
  const int r203_arrival=flags==0x85&&r203_arrival_voice(v,origin);
+ const int r604_jump=flags==0x85&&r604_jump_voice(v,origin);
  const int r203_far=flags==0x85&&r203_far_sequence_voice(v,origin);
  /* Local program 16 uses the normalized bank key, just like 2CB418.
   * In R500 the 24B dependency shares EM16's PCM, not EM4B's slot 11.
@@ -3533,12 +3592,13 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   * distance and pan. A registered SEQ with fixed gain still needs that
   * pending ray query. Keep direct requests on their existing contracts. */
  const int centered_ray=!v->direct_request&&h(p+14)==0x21&&p[0x24]==1;
- const int finite_centered=p[9]==0&&p[30]==0xff&&(h(p+14)==0x23||centered_ray);
+ const int r203_impact=r203_em0b_impact_finite(v,NULL);
+  const int finite_centered=p[9]==0&&p[30]==0xff&&(h(p+14)==0x23||centered_ray||r203_impact);
  if(h(p)!=(uint16_t)v->info.bank||h(p+2)!=(uint16_t)v->info.program||
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
     high-low<0||high-low>32767||h(p+28)||p[31]||
-    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r203_arrival&&!r203_far&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
+    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r203_arrival&&!r203_far&&!r604_jump&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
@@ -3559,7 +3619,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  }else if(melee){
     if(!em0a_local_voice_pcm(v->info.program,p,sample->data)&&
 +       !(em52_attack_voice(v,origin)&&em52_attack_voice_pcm(v,sample->data)))return 0;
- }else if(flags==0x85&&!sequence_age_one&&(w(sample->data)||w(sample->data+4)!=16000||h(sample->data+10)!=0x5fcb))return 0;
+ }else if(flags==0x85&&!sequence_age_one&&!r604_jump&&(w(sample->data)||w(sample->data+4)!=16000||h(sample->data+10)!=0x5fcb))return 0;
+ if(r203_impact&&!r203_em0b_impact_finite(v,sample->data))return 0;
+  if(r604_jump&&(w(sample->data)!=(v->info.program==6?0x9850u:0xaaf0u)||w(sample->data+4)!=11025||
+    w(sample->data+8)!=0x5fcb80ffu))return 0;
  if(dog&&
     (w(sample->data)!=(v->info.program==0xc9?0x620u:0u)||
      w(sample->data+4)!=14000||w(sample->data+8)!=0x5fc080ffu))return 0;

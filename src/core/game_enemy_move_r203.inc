@@ -9,6 +9,26 @@ static int r203_arrival_owner(const gh_enemy202_move*s,const uint8_t*p)
   gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&registered_motion(&s->runtime)&&
   p[0x17c3]<=1&&word(p+0x564)==e->request.dependency_kind;
 }
+/* 241500 can hand off only from the app12 waiter's own C1. The
+ * subsequent samples must keep the correct airborne or landing pair. */
+static int r203_jump75_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(s->pending_ai_pc!=0x240548||half(p+0x2f4)!=0x7500||p[0x2f6]>3||p[0x2f7]||
+    !r203_arrival_owner(s,p))return 0;
+ const int first=word(p+0x564)==0x208;
+ const unsigned flags=p[0x17c3]?2:0;
+ const size_t base=first?0x15bc:0x110c;
+ const gh_actor_motion_call *c=&s->substate67_motion;
+ if(c->active&&((!p[0x2f6]&&s->substate67_stage==60)||(p[0x2f6]==2&&s->substate67_stage==67))){
+    const size_t row=base+(p[0x2f6]?8u:0u);
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,
+        row,row+4,0,3,(uint16_t)flags,1);
+ }
+ if(!p[0x2f6])return completed_registered_motion_call(s,0,10,(uint16_t)flags)&&
+    bound_recovery_row(s,first?0x1560:0x10a8);
+ return completed_registered_motion_call(s,0,3,(uint16_t)flags)&&
+    bound_recovery_row(s,base+(p[0x2f6]==3?8u:0u));
+}
 static gh_actor_motion_status advance_r203_arrival_0023fa88(gh_enemy202_move*s,uint8_t*p)
 {
  enum{BIND=100,LAUNCH,SAMPLE,FLIGHT,ROTATE,TRANSLATE,LAND};

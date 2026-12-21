@@ -4,6 +4,21 @@
 static uint32_t r203_evade_clock(void*opaque){return ++*(uint32_t*)opaque;}
 static gh_actor_motion_status r203_evade_missing_bank(void*context,const gh_motion_sound_request*q,uint32_t*h,uint32_t*pc)
 {gh_enemy_se_banks*banks=context;int32_t bank;C(q&&q->bank==1&&q->model&&q->actor==&q->model->enemy_entry->object.view&&word(q->actor->bytes+0x564)==0x20b&&!gh_enemy_se_resolve_002cb418(banks,0x20b,&bank)&&bank==-1);*h=0;*pc=0;return GH_ACTOR_MOTION_OK;}
+/* Device-free cue isolation for this FX component. COREB4 is observed in
+ * qa9774/9776; this callback verifies the real death owner/clip and records the
+ * request, without claiming PCM or replacing any production sound domain. */
+static gh_actor_motion_status r203_death_fx_sound(void*context,const gh_motion_sound_request*q,uint32_t*handle,uint32_t*pc)
+{
+ if(q&&q->bank==0){
+  C(q->model&&q->actor&&q->actor->bytes==q->model->enemy_entry->object.view.bytes&&q->actor->size==q->model->enemy_entry->object.view.size&&gh_actor_motion_r203_em0b_binding(&q->model->motion_owner->b));
+  const uint8_t*bytes=q->actor->bytes;const gh_actor_motion*motion=q->model->motion_owner;
+  if(q->program!=0xb4)fprintf(stderr,"R203 death isolatedCORE unexpected%X\n",(unsigned)q->program);
+  C(q->program==0xb4&&!bytes[0x54a]&&!bytes[0x54b]&&bytes[0x2f4]==2&&
+    (motion->motion.offset==word(motion->b.resource+0xacc)||motion->motion.offset==word(motion->b.resource+0xad4)));
+  *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+ }
+ return r203_evade_missing_bank(context,q,handle,pc);
+}
 static gh_actor_motion_status r203_evade_release(void*opaque,const gh_title_player_view*a,int32_t kind,uint32_t mode,uint32_t*pc)
 {unsigned slot=0;gh_effect_status e=gh_game_effect_release_00306200(opaque,a,kind,mode,pc,&slot);return e?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;}
 static void verify_r203_evade_fx(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_actor_bindings*b,const gh_bundle*room,const void*elf,size_t elf_size)
@@ -41,6 +56,7 @@ static void verify_r203_evade_fx(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
   C(query_frames&&age<200&&children&&(types&((1u<<0)|(1u<<2)|(1u<<9)))==((1u<<0)|(1u<<2)|(1u<<9)));fprintf(stderr,"R203 evade63:%u ten emitters all00/02/09 realInit/ESP02nativeMove natural lifetime complete%u\n",member,age);
  }
 #include "r203_attack_fx_cases.inc"
+#include "r203_death_fx_cases.inc"
  C(observed==15);m->b.effect=prior_effect;m->b.context=prior_effect_context;m->b.sound=prior_sound;m->b.sound_context=prior_context;m->b.sequence_random=prior_random;
  C(!gh_enemy_se_banks_destroy(banks));gh_audio_registry_destroy(audio);init->active_camera=prior;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
  puts("PASS R203 actualEM06 6B/6C SEQ63:5/6 tenemitters/ESP00+02+09/ESP02mode2/nohit-hit/fullnativeFXretirement/ownernegatives");

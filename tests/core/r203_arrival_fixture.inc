@@ -60,7 +60,7 @@ static void verify_r203_arrivals(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
  C(memcmp(initial_springs,live[1].enemy202->tail.spring_records.pointer,sizeof(initial_springs)));
  for(unsigned i=0;i<2;i++)C(seen[i]==0x3f&&arrived[i]>100&&word(live[i].actor->view.bytes+0x2f4)==0x00017800);
  /* Real script StartAction releases only the first waiter. Original60-tick
-  * delay then reaches7500; the following unadmitted jump remains strict. */
+  * delay then reaches 7500. A foreign wait clip must not start the jump. */
  C(!gh_enemy_ems_start_stamp_action_00295ce8(owner,init,1,&pc));
  for(unsigned frame=0;frame<100&&live[0].actor->view.bytes[0x2f5]==0x78;frame++){
   gh_enemy202_move move={0};C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&areas,room)&&!gh_enemy202_move_bind_opacity(&move,&opacity));
@@ -68,10 +68,28 @@ static void verify_r203_arrivals(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
  }
  C(word(live[0].actor->view.bytes+0x2f4)==0x7500&&word(live[1].actor->view.bytes+0x2f4)==0x17800);
  gh_enemy202_move pending={0};C(!gh_enemy202_move_bind_navigation(&pending,&nav)&&!gh_enemy202_move_bind_scene_jump(&pending,&areas,room)&&!gh_enemy202_move_bind_opacity(&pending,&opacity));
+ gh_actor_motion *jump=&live[0].enemy202->motion.motion;
+ const size_t wait_candidate=jump->original_call.candidate_offset;
+ jump->original_call.candidate_offset+=4;
  C(gh_enemy202_move_00208be0(&pending,live[0].enemy202,&player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&pending.frontier==0x240548);
  uint8_t*snapshot=malloc(live[0].actor->view.size);C(snapshot);memcpy(snapshot,live[0].actor->view.bytes,live[0].actor->view.size);
  C(gh_enemy202_move_00208be0(&pending,live[0].enemy202,&player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&pending.frontier==0x240548&&!memcmp(snapshot,live[0].actor->view.bytes,live[0].actor->view.size)&&!memcmp(&before,&init->random,sizeof(before)));free(snapshot);
- fprintf(stderr,"R203 sound bank1NoMatch%u CORE8EnativePCM%u mainMT%u\n",sounds.calls,sounds.core_calls,sounds.random.calls);C(sounds.calls==2&&sounds.core_calls==2&&!sounds.random.calls);for(unsigned i=0;i<2;i++){gh_actor_motion*m=&live[i].enemy202->motion.motion;m->b.sound=old_sound[i];m->b.sound_context=old_context[i];m->b.sequence_random=old_random[i];}C(!gh_enemy_se_banks_destroy(banks));gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(audio);
+ jump->original_call.candidate_offset=wait_candidate;
+ for(unsigned frame=0;frame<25;frame++){
+  if(frame){
+   pending=(gh_enemy202_move){0};
+   C(!gh_enemy202_move_bind_navigation(&pending,&nav)&&!gh_enemy202_move_bind_scene_jump(&pending,&areas,room)&&
+     !gh_enemy202_move_bind_opacity(&pending,&opacity));
+  }
+  const gh_actor_motion_status e=gh_enemy202_move_00208be0(&pending,live[0].enemy202,&player.view,elf,elf_size);
+  if(e)fprintf(stderr,"R203 jump %u pc%X stage%u sub%u\n",frame,pending.frontier,pending.stage,pending.substate67_stage);
+  C(!e&&pending.original_returned&&word(live[0].actor->view.bytes+0x2f4)==0x17500&&
+     jump->original_call.motion_offset==word(jump->b.resource+0x15bc)&&
+     jump->original_call.candidate_offset==word(jump->b.resource+0x15c0)&&
+     jump->original_call.blend_frames==3&&jump->original_call.release_previous&&
+     !memcmp(&before,&init->random,sizeof(before)));
+ }
+ fprintf(stderr,"R203 sound bank1NoMatch%u CORE8EnativePCM%u mainMT%u\n",sounds.calls,sounds.core_calls,sounds.random.calls);C(sounds.calls==3&&sounds.core_calls==3&&!sounds.random.calls);for(unsigned i=0;i<2;i++){gh_actor_motion*m=&live[i].enemy202->motion.motion;m->b.sound=old_sound[i];m->b.sound_context=old_context[i];m->b.sequence_random=old_random[i];}C(!gh_enemy_se_banks_destroy(banks));gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(audio);
  init->active_camera=prior;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
- puts("PASS R203 true2EM06 app12/ownC1-to-NULLSEQ/parabola/landing/peerwait/StartAction60/strict7500/MTstable");
+ puts("PASS R203 true2EM06 app12/ownC1-to-NULLSEQ/parabola/landing/peerwait/StartAction60/wait ownership/25 jump frames/MTstable");
 }
