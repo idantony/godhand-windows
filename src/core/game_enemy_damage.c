@@ -3,6 +3,7 @@
 #include "game_actor_sequence.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
+#include "game_actor_motion_r104_wall.h"
 #include "game_player_frame.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_home_rows.h"
@@ -5821,6 +5822,22 @@ static int r104_player_punch(const gh_enemy_actor *enemy,const uint8_t *actor,ui
         r104_brace_is_exposed(actor)||r104_square_brace_is_exposed(actor));
 }
 
+/* 20BB9C has replaced only the state; the real amplified attack C1
+ * and the retained Take ledger still own stun and271CF8. */
+static int r104_critical_square_result(const gh_enemy_actor *enemy,const uint8_t *p,unsigned state)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *source=NULL;
+ return gh_actor_motion_r104_wall_resource(&m->b)&&word(p+0x2f4)==state&&!half(p+0x54a)&&
+  word(p+0x17ac)>0&&word(p+0x17ac)<=6&&word(p+0x17b4)==6&&p[0x17c3]<=1&&
+  !gh_hitarea_object_last_hit_actor(body,&source)&&source&&
+  registered_player_take(enemy,body,source,0x203)&&half(body->bytes+0x46)==7&&
+  half(body->bytes+0x44)==0x64&&word(body->bytes+0x4c)==3&&word(body->bytes+0x60)==3&&
+  word(source->bytes+0x2f4)==0x10b00&&!word(source->bytes+0x5e8)&&owned_reaction_invocation(enemy)&&
+  arena_motion_sample_pair(m,p,0x19bc,0x19c4,10,2u*p[0x17c3],8,0x900);
+}
+
 /* The same PL00 10E230 strike can hit a 214BD8 sidestep and a
  * 21F658 windup on one tick. Both retain C1 through stun and impact. */
 static int twin_evade_strike(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -11503,6 +11520,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
+        /* 20B97C/20BB40 tests current HP before the live20BCE8 probes.
+         * 431620[Give07-1] selects20BB80; noSEQ8 takes20BB9C ->0200. */
+        if(r104_punch&&!r104_recovery&&!r104_ordinary&&!half(p+0x54a)&&
+           word(p+0x17ac)>0&&word(p+0x17ac)<=6&&word(p+0x17b4)==6&&
+           word(body->bytes+0x4c)==3&&(flags&0x100u)&&!(flags&0x2cu)&&
+           !(behavior&0x806020u)&&!(status&0x04140040u)&&
+           r104_critical_square_result(enemy,p,0x11600)){
+            p[0x2f4]=2;p[0x2f5]=p[0x2f6]=p[0x2f7]=0;
+            call->reacted=1;call->phase=5;return GH_ACTOR_MOTION_OK;
+        }
         if(r104_punch&&!r104_recovery&&!r104_ordinary){
             /* Give07 reaches 20BCE8 on the standing amplified Take. */
             if(!(flags&0x100u)||(flags&0x2cu)||(behavior&0x806020u)||
@@ -12653,7 +12680,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int r202_punch=effect==7&&word(body->bytes+0x4c)==3&&gh_r202_square_result(&enemy->motion.motion,p);
     const int r104_punch=effect==7&&word(body->bytes+0x4c)==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
-        (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
+        (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001||r104_critical_square_result(enemy,p,2))&&!p[0x2f6]&&!p[0x2f7])||
          ((half(p+0x2f4)==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,effect)));
     const int stamp8_square=r100_stamp8_square_post(enemy,p,body);
     const int body_collateral=effect==0x2e?gh_enemy_registered_body_collateral_take(enemy):
@@ -13227,7 +13254,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int r202_punch=take_effect==7&&!call->effect&&take_power==3&&gh_r202_square_result(&enemy->motion.motion,p);
     const int r104_punch=take_effect==7&&!call->effect&&take_power==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
-        (((reaction==0x0101||reaction==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
+        (((reaction==0x0101||reaction==0x0001||r104_critical_square_result(enemy,p,2))&&!p[0x2f6]&&!p[0x2f7])||
          ((reaction==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,take_effect)));
     const int stamp8_square=!call->effect&&r100_stamp8_square_post(enemy,p,body);
     const int r105_square=take_effect==7&&!call->effect&&(r105_combo_square(enemy,p,body,player,R105_DAMAGE)||

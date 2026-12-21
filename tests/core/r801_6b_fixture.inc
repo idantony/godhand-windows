@@ -24,13 +24,21 @@ static gh_actor_motion_status r801_test_choose(gh_enemy202_move *s,uint8_t *p){(
 #undef word
 
 typedef struct {unsigned calls;gh_enemy202_move *move;gh_motion_sound_request packet;} r801_test_probe;
+#ifdef GH_TEST_R801_WAIT_AUDIO
+#include "r801_wait_audio_fixture.inc"
+#endif
 static gh_actor_motion_status r801_test_sound(void *opaque,const gh_motion_sound_request *q,uint32_t *handle,uint32_t *pc)
 {
  r801_test_probe *probe=opaque;gh_enemy202_move *s=probe->move;C(q&&q->model==s->runtime.motion->b.model&&q->actor&&q->actor->bytes==s->runtime.entry->object.view.bytes&&q->bank==1&&!q->other_actor);
  if(q->sequence_owner){gh_sequence_sound_proof source={0};C(q->part==&q->model->parts[16]&&q->actor==&q->model->root&&q->program==7&&q->sequence_owner==s->runtime.motion&&gh_actor_motion_sequence_sound_proof(q,&source)&&source.source_program==7&&!gh_enemy_r801_wait_sound_request(q->model,q));}
  else{C(!q->part&&q->actor==&s->runtime.entry->object.view&&gh_enemy_r801_wait_sound_request(q->model,q));gh_motion_sound_request copy=*q;C(!gh_enemy_r801_wait_sound_request(q->model,&copy));}
  if(probe->calls)C(probe->packet.program==q->program&&probe->packet.actor==q->actor&&probe->packet.model==q->model&&probe->packet.sequence_owner==q->sequence_owner);
- probe->packet=*q;++probe->calls;*handle=0;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;
+ probe->packet=*q;++probe->calls;
+#ifdef GH_TEST_R801_WAIT_AUDIO
+ return r801_audio_sound(s,q,handle,pc);
+#else
+ *handle=0;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;
+#endif
 }
 static void r801_wait_case(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned row,unsigned kind,unsigned needed,unsigned seed,unsigned mirror)
 {
@@ -98,6 +106,9 @@ static void r801_wait_case(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,uns
  work.phase569=2;rate=1;native_enemy.b.entry=b;native_enemy.b.canonical_rate=&rate;native_enemy.b.ik=&ik;
  uint8_t *p=model->root.bytes;gh_actor_motion *m=&first->motion;p[0x17c3]=(uint8_t)mirror;
  C(gh_r801_wait_binding(&m->b)&&r801_test_half(p+0x54a)==12000&&!late_word(p+0x748)&&!late_word(p+0x74c)&&!late_word(p+0x750));
+ #ifdef GH_TEST_R801_WAIT_AUDIO
+ r801_audio_open(disc,heap,init,&work,entry,elf,elf_bytes,&bundle);
+#endif
  gh_enemy202_move action={.enemy=&native_enemy,.runtime={.entry=entry,.motion=m},.pending_ai_pc=0x23b968};r801_test_probe probe={.move=&action};m->b.sound=r801_test_sound;m->b.sound_context=&probe;
  for(unsigned bad=0;bad<7;bad++){
   const uint64_t gen=entry->resource.source.generation;gh_actor_motion_bindings wrong=m->b;if(bad==6)entry->resource.source.generation++;
@@ -109,8 +120,15 @@ static void r801_wait_case(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,uns
  C(advance_r801_wait_0023b968(&action,p)==GH_ACTOR_MOTION_UNSUPPORTED&&action.frontier==0x281278&&!memcmp(&expected,&init->random,sizeof(expected)));late_put(p+0x748,0);
  late_put(p+0x74c,1);C(advance_r801_wait_0023b968(&action,p)==GH_ACTOR_MOTION_UNSUPPORTED&&action.frontier==0x283188&&!memcmp(&expected,&init->random,sizeof(expected)));late_put(p+0x74c,0);
  unsigned frames=0;
+#ifdef GH_TEST_R801_WAIT_AUDIO
+ unsigned cue_draws=0;
+#endif
  for(;frames<100;frames++){
   const gh_actor_motion_status moved=advance_r801_wait_0023b968(&action,p);
+  #ifdef GH_TEST_R801_WAIT_AUDIO
+  if(selected_row==0x3d5c&&probe.calls&&!cue_draws){C(!gh_game_mt_next_0030f348(&expected,&draw));cue_draws=1;}
+  if(action.frontier==0x2705d8){C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&probe.calls==1);++frames;break;}
+#endif
   if(action.frontier==0x2cba48){C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&probe.calls==1);++frames;break;}
   if(moved!=GH_ACTOR_MOTION_UNSUPPORTED||action.frontier!=0x2097e0)fprintf(stderr,"R801 row%X frame%u status%u pc%X step%u stage%u detail%X\n",selected_row,frames,moved,action.frontier,m->step_stage,action.substate67_stage,m->detail);
   C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&action.frontier==0x2097e0&&p[0x2f6]==1&&r801_wait_selected_clip(&action,m)&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -118,11 +136,18 @@ static void r801_wait_case(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,uns
  }
  fprintf(stderr,"R801 frontier row%X frames%u program%X seqsample%g samplebits%X\n",selected_row,frames,(unsigned)(uint16_t)probe.packet.program,m->sequence_time,late_word(p+0x430));
  C(frames<100&&action.reaction_resource_offset==selected_row&&!entry->reaction_move);
+ #ifdef GH_TEST_R801_WAIT_AUDIO
+ C(frames==(selected_row==0x3d54?81u:61u)&&probe.calls==1);
+ C(!memcmp(&expected,&init->random,sizeof(expected)));
+ r801_audio_finish(m,entry,&init->random);
+ r801_audio_close();entry->b.banks=NULL;
+#else
  if(selected_row==0x3d5c){C(frames==3&&!gh_game_mt_next_0030f348(&expected,&draw));static const unsigned cues[]={0xa,0xb,0xe};C(probe.packet.program==(int16_t)(late_word(p+0x424)+cues[draw%3u]));}
  else C(frames==36&&probe.packet.program==7&&probe.packet.sequence_owner==m);
  C(!memcmp(&expected,&init->random,sizeof(expected)));const uint32_t sample=late_word(p+0x430);const gh_motion_sound_request pending=probe.packet;
  for(unsigned retry=0;retry<3;retry++)C(advance_r801_wait_0023b968(&action,p)==GH_ACTOR_MOTION_UNSUPPORTED&&action.frontier==0x2cba48&&!memcmp(&expected,&init->random,sizeof(expected))&&sample==late_word(p+0x430)&&pending.program==probe.packet.program&&!entry->reaction_move);
  C(!gh_enemy_r801_wait_sound_request(model,&action.reaction_sound));
+#endif
  gh_game_scene_tables actors={0};C(!gh_scene_actors_0012e670(&actors,&bundle));
  C(!gh_enemy_entry_tail_abort(tail)&&!tail->spring_records.pointer&&!tail->springs_ready);
  C(!gh_enemy_entry_abort_prefix(entry)&&!gh_scene_actors_reset_0012e800(&actors));
@@ -130,4 +155,13 @@ static void r801_wait_case(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,uns
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(language);free(em);free(rd);free(core);free(esp);free(emit);free(effects);
  fprintf(stderr,"PASS R801 actual EM6A seed%u mirror%u row%X firstVoice%u frames%u stableMT/nativecleanup heap0\n",seed,mirror,selected_row,probe.calls,frames);
 }
-static void check_r801_6b(gh_disc *disc,const uint8_t *elf,size_t bytes){for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)r801_wait_case(disc,elf,bytes,0x801,0,0x26a,0,seed,mirror);}
+static void check_r801_6b(gh_disc *disc,const uint8_t *elf,size_t bytes){
+#ifdef GH_TEST_R801_WAIT_AUDIO
+ for(unsigned test=0;test<4;test++){
+  unsigned seed=0;if(test){for(;;seed++){gh_game_mt local={0};gh_game_mt_seed_0030f2b0(&local,seed);uint32_t first,second;C(!gh_game_mt_next_0030f348(&local,&first)&&!gh_game_mt_next_0030f348(&local,&second));if((first&1u)&&second%3u==test-1u)break;}}
+  for(unsigned mirror=0;mirror<2;mirror++)r801_wait_case(disc,elf,bytes,0x801,0,0x26a,0,seed,mirror);
+ }
+#else
+ for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)r801_wait_case(disc,elf,bytes,0x801,0,0x26a,0,seed,mirror);
+#endif
+}

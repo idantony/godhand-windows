@@ -49,6 +49,17 @@ static inline int gh_actor_motion_r104_wall_call(const gh_actor_motion *m,unsign
 static inline int gh_actor_motion_r104_wall_row(const gh_actor_motion *m,size_t row)
 {return m->motion.offset==gh_r104_wall_word(m->b.resource+row)&&
     m->sequence_offset==gh_r104_wall_word(m->b.resource+row+4);}
+/* 25E908/25EBA4 standing death keeps ACC/AD4 under original bit8. */
+static inline int gh_actor_motion_bound_r104_square_death(const gh_actor_motion *m)
+{
+ if(!gh_actor_motion_r104_wall_call(m,5))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ return gh_r104_wall_word(p+0x2f4)==0x10002&&!gh_r104_wall_half(p+0x54a)&&
+  gh_r104_wall_word(p+0x17b4)==6&&gh_r104_wall_word(p+0x17ac)>0&&
+  gh_r104_wall_word(p+0x17ac)<=6&&p[0x17c3]<=1&&
+  (gh_actor_motion_r104_wall_row(m,0xacc)||gh_actor_motion_r104_wall_row(m,0xad4));
+}
+
 static inline int gh_actor_motion_r104_wave_wall_contact(const gh_actor_motion *m)
 {
  if(!gh_actor_motion_r104_wall_call(m,2)||!gh_actor_motion_r104_wall_ledger(&m->b,0))return 0;

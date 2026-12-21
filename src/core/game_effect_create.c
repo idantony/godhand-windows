@@ -9552,7 +9552,11 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   const uint8_t *payload=n->esp+(size_t)i*0x400;
   if(opening20&&(w(payload+4)||!m->target120_known_null))continue;
   if((w(payload+0x11c)&0x80u)||w(payload+0x120))continue;
-  if(em03_retained||(r202_ground&&!m->type)){
+  /* R104 standing25E908 also leaves the same original unlinked58:02
+   * death sprites. Validate their realEST row in the shared arm below. */
+  const int em03_death_dust=em03_retained&&m->type==0x1a&&
+      w(payload+0x23a)==0x00020058u;
+  if((em03_retained&&!em03_death_dust)||(r202_ground&&!m->type)){
    const uint32_t tag=w(payload+0x23a);
    const int spawn=m->type==0&&tag==0x000100a8u&&em03_spawn_row(e,m->record,actor,actor);
    /* 24F638 also leaves unlinked, ordinarily timed 58:04 recoil dust. */

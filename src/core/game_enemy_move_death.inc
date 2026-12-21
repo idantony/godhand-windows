@@ -606,7 +606,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     uint32_t pc=0;
     const uint32_t flags=word(p+0x16d4);
     const int r104_boss=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
-        word(p+0x17b4)==80&&!positive_hp(p);
+        !positive_hp(p);
     const int retained_boss=(flags&0x1000u)&&(r302_death_owner(s,p)||r202_death_owner(s,p)||r103_arena_boss(entry)||r104_boss||r203_retained_boss(s,p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
@@ -865,7 +865,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p);
     const int em0a=r102_gate_em0a(work,p)||r103_arena_em0a(entry)||registered_em0a_death_owner(s,p);
     const int md3=r101_arena_em0f(enemy)&&gh_enemy202_is_r101_em0f_defeat(actor);
-    const int em03=gh_enemy203_is_r104_entry(&entry->request,work->room)&&word(p+0x17b4)==80;
+    const int em03=gh_enemy203_is_r104_entry(&entry->request,work->room);
     const int r200_stamp0=r200_shockwave_recoil_actor(entry,p)&&!half(p+0x640);
     const int west=registered_default_death_owner(s,p)||
         (r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80)||
@@ -1173,7 +1173,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             r100_west_em03_patrol(work,p)||(r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80))&&!positive_hp(p)&&
             (p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
         const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room)&&
-            word(p+0x17b4)==80&&!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
+            !positive_hp(p)&&!p[0x2f7]&&((word(p+0x17b4)==80&&(p[0x2f5]==1||p[0x2f5]==2))||
+             (word(p+0x17b4)==6&&word(p+0x17ac)>0&&word(p+0x17ac)<=6&&p[0x2f5]<=2));
         const int side=r101_arena_airborne(enemy)&&
             ((dependency==0x200&&(stamp==0x16||stamp==0x18))||(dependency==0x202&&stamp==0x27)||
              (dependency==0x203&&(stamp==0x20||stamp==0x28)))&&
@@ -1259,7 +1260,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         else{
             const gh_object_view *resource=&entry->resource;
             const int r202=r202_death_owner(s,p);
-            const int gate_em0a=r202||arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p)||
+            const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room);
+            const int gate_em0a=r104||r202||arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p)||
                 r203_em0b_square_response(s,p);
             const size_t partner=r302_death_owner(s,p)?0x1338:r202_escort_death_owner(s,p)?0x1760:r203_partner_death(s,p)?(word(p+0x564)==0x208?0x1760:0x1338):0;
             const size_t required=partner?partner+16:gate_em0a?0xadc:0x348;
@@ -1273,7 +1275,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             if(partner)s->reaction_resource_offset=partner+8u*(draw&1u);
             else if(gate_em0a)s->reaction_resource_offset=(draw&1u)?0xacc:0xad4;
             else s->reaction_resource_offset=(draw&1u)?0x340:0x338;
-            s->death_phase=r202?12:2;
+            s->death_phase=(r202||r104)?12:2;
         }
     }
     if(s->death_phase==12){
@@ -1320,7 +1322,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
         s->death_phase=4;
     }
-    if(s->death_phase==4&&(r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p))){
+    if(s->death_phase==4&&(gh_enemy203_is_r104_entry(&entry->request,work->room)||
+       r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p))){
         gh_actor_motion_status status=registered_death_sound(s,p,8);
         if(status)return status;
         ++p[0x2f6];s->death_phase=5;

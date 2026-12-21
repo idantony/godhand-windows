@@ -279,6 +279,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
       s->sequence_offset==rd(s->b.resource+0x1638))return admitted|8u;
   }
  }
+ if(gh_actor_motion_bound_r104_square_death(s))return admitted|8u;
  if(gh_actor_motion_bound_r302_square(s))return admitted|8u;
  /* R202 marks both the standing hit and standing death with bit 8.
   * Verify the issued C1 and HP transition before sampling either clip. */
