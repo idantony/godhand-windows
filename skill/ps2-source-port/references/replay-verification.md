@@ -1,5 +1,45 @@
 # Replay verification
 
+## Compare a restored room with continuous play
+
+Record the last point before room construction and the first active
+update separately. Record both the original tick and the local tick.
+Restore plain game values, including persistent animation timers.
+Rebuild process-owned registrations and handles from their original
+initializers. A saved flag saying that startup objects are registered
+is only valid if those objects are actually present. When starting a
+new chapter from another room's profile, run the original chapter
+reset for its persistent room pages. Check the next room too.
+
+Use the first active update on each side as the start of a comparison.
+For example, this checks 501 consecutive states starting at two
+different points in a continuous and a restored trace.
+
+```text
+python -B scripts/compare-replay-window.py continuous.log restored.log --reference-first 61028 --fixture-first 724 --length 501
+```
+
+The default comparison includes the card state, controller and player.
+Choose `--reference-format native-input` for Windows NATIVE_INPUT logs.
+For a short diagnostic, `--relative-scene` compares scene increments.
+Use `--ignore-player-counter` only for an accumulated update counter
+that starts over in a fresh process. Record any exclusions such as
+`--card ignore` in the result. Count an invalid log as missing evidence.
+A successful comparison covers the selected observations. Verify pixels,
+audio output, the enemy roster and the resulting save separately.
+
+If the first difference is the random cursor, compare the calls on that
+update. A world light can make two draws when its waveform timer expires.
+Multiple lights may do that together. Restore the timer and its associated
+state before testing again. Artificial draws can hide a missing update.
+
+Map physical inputs to the original clock before applying test controls.
+Anchor room commands to the actual visit, and actor commands to the
+relevant update of that actor. Update both the attack and the associated
+position. For repeated visits use the visit number as well as the room.
+An extra controller poll during a soft reset has its own ordinal and
+sample. Keep it separate from the ordinary frame tape.
+
 ## Check assisted combat without replaying the whole campaign
 
 Use a short room entry for each failure. Keep HP, position and input

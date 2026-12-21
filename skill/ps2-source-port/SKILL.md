@@ -717,6 +717,11 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Compare assisted routes
 
+Use [compare-replay-window.py](scripts/compare-replay-window.py) to
+check the same continuous segment of two native runs with different
+starting ticks. See [checkpoint comparison](references/replay-verification.md#compare-a-restored-room-with-continuous-play)
+for usage and the limits of a match.
+
 Run `scripts/compare-room-visits.py baseline.log candidate.log` on private
 native state logs. The default compares visit timing too. When asynchronous
 loading shifts frames, repeat with `--transitions-only --require-same` to

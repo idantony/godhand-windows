@@ -1,5 +1,35 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 2 room recovery and repeated combat, source f1f8f868
+
+* First verify the repeated branch in the shared test program. The
+  R202 escort case now covers two enemies, both death motions and
+  interrupts during two different actions. Run the same eight cases
+  with the fallback drop enabled and verify item identity and the
+  random cursor when the item factory pauses. Keep the ordinary
+  retirement cases in that executable too.
+* In R200 object 325 and R203 object 33F, reuse the original fragment
+  lifecycle. Check sound banks independently. The R200 cue is disabled.
+  The R203 cue chooses its pitch during the first update. The raw bank
+  row starts with zero and the lookup fills in the bank and index.
+  Check the decoded sample and the spatial update with muted output.
+* On the assisted Windows device route from R103, compare ticks 719
+  through 19515 with the corresponding CPU run. The earlier pair matched
+  all 18797 observations including card and input. Draws were skipped
+  in two intervals. Request world captures only when a world frame is
+  ready. Results screens may only draw the user interface.
+* To restore the R200 checkpoint, run the native global object
+  registration, clear the previous chapter's room pages, then check
+  the first active update against the continuous run. The initial
+  attempt matched ten further updates and diverged by 12 random
+  draws on the next. The trace identified six world light waveforms.
+  A run with that difference is useful for exploring later rooms,
+  but it does not verify continuity from New Game.
+* For the assisted route, use room entry to retime R203 actions
+  and the R202 escort attacks. A 12-update shift at R203 was enough
+  to miss the first hit and leave the exit closed. Keep the extra
+  peripheral poll separate when checking the reset after the ending.
+
 ## New Game through R200 and encounter retries, combat source 2f9bfe67
 
 * The R102 replay starts before the encounter. Allow the original damage
