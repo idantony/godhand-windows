@@ -6,6 +6,11 @@
 extern "C" {
 #endif
 typedef gh_om_init_state gh_om354_state;
+gh_scene_placement_status gh_ol26_construct_0017ee40(void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_ol26_initialize_0017eea0(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
+const gh_om_object *gh_ol26_registered_owner(const gh_actor_model *,const gh_om_factory **);
+gh_scene_placement_status gh_ol26_open_0017f1f0(gh_om_object *,uint32_t *);
+gh_scene_placement_status gh_ol26_is_open_0017f218(const gh_om_object *,int *,uint32_t *);
 /* Original429's600 cOmSub keeps typed root identity and a pending numeric
  * result across failed callbacks/hierarchy updates, never guest pointers. */
 typedef struct {gh_om_init_state common;gh_om_sub_binding travel;gh_om_sub_output output;

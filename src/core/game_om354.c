@@ -86,16 +86,56 @@ gh_scene_placement_status gh_ol29_initialize_0017f5d0(gh_om_init_state*s,gh_om_o
  if(!s||!o||o->runtime_created||o->source.type!=0x429)return GH_PLACE_ARGUMENT;
  return gh_om_common_initialize_001b6fb8(s,o,b,out);
 }
-const gh_om_object *gh_ol29_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
+static const gh_om_object *base_gate_owner(const gh_actor_model*m,const gh_om_factory**out,unsigned kind,size_t size,uint32_t vt)
 {
  if(out)*out=NULL;const gh_om_factory*f=NULL;const gh_om_object*o=gh_om_registered_model_owner(m,&f);
- if(!o||!f||o->runtime_created||o->source.type!=0x429||o->stage!=7||o->view.size!=0x770||
-    o->view.original_vtable214!=0x422498||w(o->view.bytes+0x214)!=0x422498||
+ if(!o||!f||o->runtime_created||o->source.type!=kind||o->stage!=7||o->view.size!=size||
+    o->view.original_vtable214!=vt||w(o->view.bytes+0x214)!=vt||
     !o->initialization||o->initialization->stage!=3||&o->initialization->model!=m||
-    !o->source.bytes||o->source.size!=64||gh_om_record_type(o->source.bytes,o->source.version)!=0x429||
-    (w(o->view.bytes+0x2fc)>>16)!=0x429||!o->resource_manager||
+    !o->source.bytes||o->source.size!=64||gh_om_record_type(o->source.bytes,o->source.version)!=kind||
+    (w(o->view.bytes+0x2fc)>>16)!=kind||!o->resource_manager||
     gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;
  if(out)*out=f;return o;
+}
+const gh_om_object *gh_ol29_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
+{return base_gate_owner(m,out,0x429,0x770,0x422498);}
+const gh_om_object *gh_ol26_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
+{return base_gate_owner(m,out,0x426,0x610,0x422308);}
+
+/* R603 317810/17EE40 delegates construction to the base. The room
+ * allocation supplies the zeroed latch, not the class constructor. */
+gh_scene_placement_status gh_ol26_construct_0017ee40(void*data,size_t n,gh_title_player_view*out)
+{
+ if(!data||!out)return GH_PLACE_ARGUMENT;
+ if(n<0x610)return GH_PLACE_BOUNDS;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,n,out);
+ if(e)return e;
+ put(data,0x214,0x422308);out->original_vtable214=0x422308;
+ return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol26_initialize_0017eea0(gh_om_init_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out)
+{
+ if(!s||!o||o->runtime_created||o->source.type!=0x426)return GH_PLACE_ARGUMENT;
+ gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(s,o,b,out);
+ if(e)return e;
+ put(o->view.bytes,0x250,w(o->view.bytes+0x250)|0x10000u);
+ *out=1;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol26_open_0017f1f0(gh_om_object*o,uint32_t*pc)
+{
+ if(!pc)return GH_PLACE_ARGUMENT;
+ *pc=0x17f1f0;
+ if(!o||!o->initialization||gh_ol26_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;
+ uint8_t*p=o->view.bytes;
+ if(!p[0x600]){memset(p+0x2f4,0,4);p[0x2f4]=1;}
+ *pc=0;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol26_is_open_0017f218(const gh_om_object*o,int*out,uint32_t*pc)
+{
+ if(!pc||!out)return GH_PLACE_ARGUMENT;
+ *pc=0x17f218;
+ if(!o||!o->initialization||gh_ol26_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;
+ *out=o->view.bytes[0x600];*pc=0;return GH_PLACE_OK;
 }
 int gh_ol29_direct_sound_request(const gh_actor_model*m,const gh_motion_sound_request*r)
 {

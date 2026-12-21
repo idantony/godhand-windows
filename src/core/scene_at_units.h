@@ -36,6 +36,9 @@ gh_scene_at_status gh_scene_at_add_r103_messages_002c2f90(gh_scene_at_manager *,
 /* REL0760 transfers its single 9C-byte post-boss message area on success. */
 gh_scene_at_status gh_scene_at_add_r303_message_002c2f90(gh_scene_at_manager *,
  gh_r207_allocation,const float position[3],gh_at_native_unit *);
+/* R603 REL3B8 uses all five original2x2 messages in its30C allocation. */
+gh_scene_at_status gh_scene_at_add_r603_messages_002c2f90(gh_scene_at_manager *,
+ gh_r207_allocation,const float positions[5][3],gh_at_native_unit output[5]);
 /* R803/804/805 transfer the same 9C, 2x2, message1000 area. */
 gh_scene_at_status gh_scene_at_add_boss_message_002c2f90(gh_scene_at_manager *,
  uint16_t room,gh_r207_allocation,const float position[3],gh_at_native_unit *);

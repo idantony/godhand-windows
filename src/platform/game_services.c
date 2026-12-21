@@ -222,6 +222,7 @@ struct gh_game_services {
  gh_r207_allocation r608_work;gh_object_resource_load r608_load;uint32_t r608_frontier;uint8_t r608_stage,r608_bridge_cursor,r608_bridge_pending,r608_area_cursor;
  gh_r207_allocation r607_work;gh_enemy_ems_set_call r607_set;uint8_t r607_stage,r607_cursor,r607_spawn_phase,r607_door_cursor;
  gh_r207_allocation r601_work;gh_object_resource_load r601_load;gh_enemy_ems_set_call r601_set;gh_om_runtime_create r601_spawner;uint32_t r601_frontier;uint8_t r601_stage,r601_route,r601_release_cursor,r601_spawn_cursor;
+ gh_r207_allocation r603_work;gh_om_box_item_drop r603_item;gh_at_native_unit r603_messages[5];uint32_t r603_frontier;uint8_t r603_stage,r603_battle_phase,r603_cursor,r603_seen,r603_last,r603_intro_pending,r603_start_done;
  gh_r207_allocation r606_work;uint32_t r606_frontier;uint8_t r606_stage,r606_cursor;
  gh_r207_allocation r600_work;gh_om_runtime_create r600_mount;uint32_t r600_frontier;uint8_t r600_stage,r600_cursor;
  gh_r207_allocation r300_work;
@@ -494,6 +495,8 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  if(s->r606_work.pointer&&gh_heap_release(s->b.assets->heap,s->r606_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
  s->r606_work=(gh_r207_allocation){0};s->r606_frontier=0;s->r606_stage=s->r606_cursor=0;
+ if(s->r603_work.pointer&&gh_heap_release(s->b.assets->heap,s->r603_work)!=GH_MEM_OK)return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
+ s->r603_work=(gh_r207_allocation){0};s->r603_item=(gh_om_box_item_drop){0};memset(s->r603_messages,0,sizeof(s->r603_messages));s->r603_frontier=0;s->r603_stage=s->r603_battle_phase=s->r603_cursor=s->r603_seen=s->r603_last=s->r603_intro_pending=s->r603_start_done=0;
  if(s->r601_work.pointer&&gh_heap_release(s->b.assets->heap,s->r601_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
  s->r601_work=(gh_r207_allocation){0};s->r601_load=(gh_object_resource_load){0};s->r601_set=(gh_enemy_ems_set_call){0};s->r601_spawner=(gh_om_runtime_create){0};s->r601_frontier=0;s->r601_stage=s->r601_route=s->r601_release_cursor=s->r601_spawn_cursor=0;
@@ -10952,6 +10955,98 @@ static int room_stamp_pose(gh_game_services *s,uint8_t stamp,float position[3],f
  return 0;
 }
 
+/* R603 REL1A0/278/280 and its real task pair628/288. */
+static gh_object_step_status om_spawn_positioned_item_002923e8(gh_game_services*,gh_om_box_item_drop*,const float[4],uint16_t,int,uint32_t*);
+static void room_r603_battle(void*context,int32_t arg)
+{
+ gh_game_services*s=context;uint32_t*pc=&s->r603_frontier;
+ if(arg!=-1||s->module.room!=0x603||!s->r603_stage){*pc=0x288;return;}
+ if(!s->r603_battle_phase){
+  if(!(u32(s->room_state.active+4)&0x80000000u)){
+   if(room_wait_event_start_ok_002c3e88(s,pc)||room_play_event_wait(s,0x6c,pc))return;
+   w32(s->room_state.active+4,u32(s->room_state.active+4)|0x80000000u);
+   s->r603_intro_pending=1;
+  }if(s->r603_intro_pending){if(room_r100_checkpoint(s,pc))return;s->r603_intro_pending=0;}s->r603_battle_phase=1;
+ }
+ if(s->r603_battle_phase==1){
+  while(s->r603_cursor<5){const uint8_t stamp=s->r603_cursor;
+   if(!s->r603_start_done){if(gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,stamp,pc))return;s->r603_start_done=1;}
+   if(room_r606_drop(s,stamp,0x9c1,pc))return;s->r603_start_done=0;s->r603_cursor++;
+  }s->r603_battle_phase=2;
+ }
+ if(s->r603_battle_phase==2){
+  for(;;){for(unsigned i=0;i<5;i++)if(!(s->r603_seen&(1u<<i))){int dead;if(room_enemy_stamp_dead(s,(uint8_t)i,&dead,pc))return;if(dead){s->r603_seen|=(uint8_t)(1u<<i);s->r603_last=(uint8_t)i;}}
+   if(s->r603_seen==31)break;if(room_script_sleep(s,1,pc))return;
+  }s->r603_battle_phase=3;
+ }
+ if(s->r603_battle_phase==3){
+  float pos[4]={0,0,0,1};if(room_stamp_pose(s,s->r603_last,pos,NULL,pc))return;
+  const gh_object_step_status e=om_spawn_positioned_item_002923e8(s,&s->r603_item,pos,0x3d9,0,pc);
+  if(e){if(!*pc)*pc=0x2923e8;return;}s->r603_battle_phase=4;
+ }
+ if(s->r603_battle_phase==4){float positions[5][3];for(unsigned i=0;i<5;i++)if(room_stamp_pose(s,(uint8_t)i,positions[i],NULL,pc))return;
+  if(gh_scene_at_add_r603_messages_002c2f90(&s->scene_at,s->r603_work,positions,s->r603_messages)){*pc=s->scene_at.frontier?s->scene_at.frontier:0x2c2f90;return;}
+  s->r603_work=(gh_r207_allocation){0};s->r603_battle_phase=5;
+ }
+ s->b.sound_control->bgm_state_13c=0;w32(s->room_state.active+4,u32(s->room_state.active+4)|0x40000000u);
+}
+static void room_r603_travel(void*context,int32_t arg)
+{
+ gh_game_services*s=context;uint32_t*pc=&s->r603_frontier;if(arg!=-1||!s->r603_stage){*pc=0x628;return;}
+ for(;;){int hit=0;const uint8_t ids[]={0,2,3};for(unsigned i=0;i<3;i++){if(room_script_area_hit(s,ids[i],&hit,pc))return;if(hit)break;}if(hit)break;if(room_script_sleep(s,1,pc))return;}
+ if(room_set_area_enabled(s,0,0,pc)||room_play_event_wait(s,0x6f,pc))return;
+ gh_bundle room;gh_bundle_entry jmp;if(gh_game_room_pack_bundle(&s->room_pack,&room)||gh_bundle_find(&room,"JMP",0,&jmp)){*pc=0x31ccf0;return;}
+ if(!s->b.begin_indexed_jump||s->b.begin_indexed_jump(s->b.event_room_context,&jmp,1,0,0,pc)){if(!*pc)*pc=0x2004c8;}
+}
+static void room_r603_gate(void*context,int32_t arg)
+{
+ gh_game_services*s=context;uint32_t*pc=&s->r603_frontier;if(arg!=0x4a0){*pc=0x4a0;return;}
+ int32_t keys;memcpy(&keys,s->b.save.bytes+0x6c,4);
+ if(keys<=0){*pc=0x4e0;return;} /* Original UpCut1000 precedes task exit. */
+ if(room_r100_program_se(s,0x14,pc))return;
+ *pc=0x52c; /* UpCut1001 precedes key--, area disable, OL26 open/wait. */
+}
+static int room_r603_gate_unit(gh_game_services*s,const void*identity,gh_at_native_unit*out)
+{
+ if(!s||!s->b.work||s->b.work->room!=0x603||s->r603_stage!=7)return 1;
+ if(gh_scene_at_find_id_002c3118(&s->scene_at,1,out)||!out->bytes||out->bytes!=identity||out->size!=0x9c)return 1;
+ const uint8_t*p=out->bytes;return !(p[0x34]&1)||p[0x35]||p[0x36]!=1||p[0x37]||p[0x39]!=4||p[0x3a]||p[0x3b]!=8||u32(p+0x3c)!=0x4a0||u32(p+0x40)||p[0x44]!=0xff;
+}
+gh_scene_at_status gh_game_services_r603_action_offer(void*context,const gh_scene_at_task_request*r,uint32_t*pc)
+{
+ gh_game_services*s=context;if(!s||!r||!pc)return GH_AT_ARGUMENT;*pc=0x1f7858;gh_at_native_unit u;
+ if(r->entry_address!=0x2c2138||r->argument_mode!=2||r->raw_argument||room_r603_gate_unit(s,r->unit.bytes,&u)||u.handle!=r->unit.handle||u.size!=r->unit.size||r->group!=4||r->mode)return GH_AT_UNSUPPORTED;
+ const gh_action_set_request q={.priority=4,.life=0,.callback_id=r->entry_address,.argument=u.bytes,.kind=2};int emitted;unsigned index;
+ return gh_action_button_set_001f7858(&s->action_buttons,&q,&emitted,&index,pc)?GH_AT_UNSUPPORTED:GH_AT_OK;
+}
+gh_action_step_status gh_game_services_r603_area_action(void*context,uint32_t entry,void*argument,uint32_t*pc)
+{
+ gh_game_services*s=context;if(!s||!pc)return GH_ACTION_STEP_ARGUMENT;*pc=entry;gh_at_native_unit u;
+ if(entry!=0x2c2138||room_r603_gate_unit(s,argument,&u))return GH_ACTION_STEP_UNSUPPORTED;
+ if(gh_scenario_clear_pad_0031b410(s->b.work)){*pc=0x31b410;return GH_ACTION_STEP_CALLEE;}
+ w32((uint8_t*)s->b.work+8,0);w32(u.bytes+0x50,u32(u.bytes+0x50)|0x02000000u);
+ const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};int32_t slot;
+ if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r603_gate,s,0x4a0,&slot,pc))return GH_ACTION_STEP_CALLEE;
+ if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,u.handle);*pc=0;return GH_ACTION_STEP_OK;
+}
+static gh_scene_status room_r603_exit(void*context,uint32_t*pc)
+{const gh_game_services*s=context;if(!s||!pc||s->module.room!=0x603||s->module.end_offset!=0x280)return GH_SCENE_ARGUMENT;*pc=0;return GH_SCENE_OK;}
+static gh_scene_status room_r603_init(void*context,uint32_t*pc)
+{
+ gh_game_services*s=context;if(!s||!pc||!s->b.work||s->b.work->room!=0x603||!s->module.bound||s->module.room!=0x603||s->module.init_offset!=0x1a0||!s->b.assets||!s->b.assets->heap||!s->b.init||!s->b.sound_control||!s->room_state.active||s->room_state.size<8)return GH_SCENE_ARGUMENT;
+ *pc=0;if(!s->r603_stage){if(gh_heap_allocate(s->b.assets->heap,0x30c,16,&s->r603_work)){*pc=0x30f550;return GH_SCENE_CALLEE;}s->r603_stage=1;}
+ if(s->r603_stage==1){s->b.sound_control->bgm_state_13c=1;s->r603_stage=2;}
+ if(s->r603_stage==2){const gh_id_error e=gh_game_cockpit_load_middle_boss_0013f330(s->cockpit,s->b.id,s->b.assets->dvd,s->b.assets->heap);if(e){*pc=gh_game_cockpit_frontier(s->cockpit);if(!*pc)*pc=0x13f330;return GH_SCENE_CALLEE;}s->r603_stage=3;}
+ if(s->r603_stage==3){const room_area_callback row={1,0x4a0,0};uint8_t cursor=1;gh_scene_status e=bind_room_area_callbacks(s,&row,1,&cursor,pc);if(e)return e;s->r603_stage=4;}
+ if(s->r603_stage==4){if(room_schedule_minus_one(s,room_r603_travel,pc))return GH_SCENE_CALLEE;s->r603_stage=5;}
+ if(s->r603_stage==5){if(room_schedule_minus_one(s,room_r603_battle,pc))return GH_SCENE_CALLEE;s->r603_stage=6;}
+ if(s->r603_stage==6){gh_at_native_unit j;int changed;if(gh_scene_at_get_jump_002c2ae0(&s->scene_at,1,&j)||gh_scene_at_set_enabled(&s->scene_at,j,0,&changed)){*pc=0x2c2ae0;return GH_SCENE_CALLEE;}
+  s->scenario_exit=(gh_scene_hook){GH_SCENE_HOOK_NATIVE,room_r603_exit,s};w32(s->scenario_scalar+0xec,0x280);w32(s->scenario_scalar+0xf0,0);s->r603_stage=7;}
+ return GH_SCENE_OK;
+}
+static gh_scene_status room_r603_move(void*context,uint32_t*pc)
+{const gh_game_services*s=context;if(!s||!pc||!s->module.bound||s->module.room!=0x603||s->module.move_offset!=0x278||s->r603_stage!=7)return GH_SCENE_ARGUMENT;*pc=0;return GH_SCENE_OK;}
+
 static int room_r303_pose(gh_game_services *s,float position[3],float *yaw,uint32_t *pc)
 {return room_stamp_pose(s,0,position,yaw,pc);}
 
@@ -13529,6 +13624,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
    case 0x802:init=room_r802_init;move=room_side_encounter_move;break;
    case 0x608:init=room_r608_init;move=room_r608_move;break;
    case 0x601:init=room_r601_init;move=room_r601_move;break;
+   case 0x603:init=room_r603_init;move=room_r603_move;break;
    case 0x607:init=room_r607_init;move=room_r607_move;break;
    case 0x606:init=room_r606_init;move=room_r606_move;break;
    case 0x600:init=room_r600_init;move=room_r600_move;break;
@@ -13641,6 +13737,7 @@ const char *gh_game_services_frontier_module(const gh_game_services*s)
  case 41:return "r503.rel";
  case 60:return "r608.rel";
  case 62:return "r601.rel";
+ case 61:return "r603.rel";
  case 57:return "r607.rel";
  case 55:return "r606.rel";
  case 53:return "r600.rel";
@@ -15161,8 +15258,8 @@ static gh_game_services_status player_prop_flight_body(gh_game_services *s,
  return GH_SERVICES_OK;
 }
 
-static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services *s,gh_om_box_item_drop *drop,
- const gh_title_player_view *source,uint16_t kind,int reset_pity,uint32_t *frontier)
+static gh_object_step_status om_spawn_positioned_item_002923e8(gh_game_services *s,gh_om_box_item_drop *drop,
+ const float source_position[4],uint16_t kind,int reset_pity,uint32_t *frontier)
 {
  *frontier=0;
  if(drop->stage==4){*frontier=0x31d000;return GH_OBJSTEP_UNSUPPORTED;}
@@ -15203,7 +15300,7 @@ static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services *s,
   const gh_title_player_view *player=&s->title_player.view;
   if(!player->bytes||player->size<0x10c){*frontier=0x2db6b0;return GH_OBJSTEP_UNSUPPORTED;}
   float position[4];
-  memcpy(position,source->alias_f0,sizeof(position));
+  memcpy(position,source_position,sizeof(position));
   fenv_t environment;
   if(fegetenv(&environment)||fesetround(FE_TOWARDZERO)){
    *frontier=0x2929cc;return GH_OBJSTEP_CALLEE;
@@ -15231,6 +15328,10 @@ static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services *s,
  }
  return GH_OBJSTEP_OK;
 }
+
+static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services*s,gh_om_box_item_drop*drop,
+ const gh_title_player_view*source,uint16_t kind,int reset_pity,uint32_t*pc)
+{if(!source||!source->alias_f0)return GH_OBJSTEP_ARGUMENT;return om_spawn_positioned_item_002923e8(s,drop,(const float*)source->alias_f0,kind,reset_pity,pc);}
 
 /* 28645C uses the explicit 03C8 class from cEmA2's original Init draw.
  * 1C2280 then attaches it to the live owner, followed by the placement mark. */
@@ -17060,6 +17161,7 @@ gh_scene_step_status gh_game_services_task_status(gh_game_services*s,uint32_t*fr
  if(s->r601_frontier){
   *frontier=s->r601_frontier;s->frontier=*frontier;s->frontier_module_code=*frontier<0x100000?62:0;return GH_SCENE_STEP_UNSUPPORTED;
  }
+ if(s->r603_frontier){*frontier=s->r603_frontier;s->frontier=*frontier;s->frontier_module_code=*frontier<0x100000?61:0;return GH_SCENE_STEP_UNSUPPORTED;}
  if(s->r606_frontier){
   *frontier=s->r606_frontier;s->frontier=*frontier;s->frontier_module_code=*frontier<0x100000?55:0;return GH_SCENE_STEP_UNSUPPORTED;
  }

@@ -262,6 +262,8 @@ gh_scene_at_status gh_game_services_r608_area_dispatch(void *,uint32_t,gh_at_nat
 gh_scene_at_status gh_game_services_r606_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r606_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
 gh_action_step_status gh_game_services_r606_area_action(void *,uint32_t,void *,uint32_t *);
+gh_scene_at_status gh_game_services_r603_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
+gh_action_step_status gh_game_services_r603_area_action(void *,uint32_t,void *,uint32_t *);
 gh_scene_at_status gh_game_services_r702_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
 gh_action_step_status gh_game_services_r702_area_action(void *,uint32_t,void *,uint32_t *);
 gh_scene_at_status gh_game_services_r802_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);

@@ -995,6 +995,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-services-r600-slide", "tests/platform/test_game_services_r600_slide.c", "both"),
         ("game-services-r606", "tests/platform/test_game_services_r606.c", "both"),
         ("game-services-r607", "tests/platform/test_game_services_r607.c", "both"),
+        ("game-services-r603", "tests/platform/test_game_services_r603.c", "both"),
         ("game-services-r608", "tests/platform/test_game_services_r608.c", "both"),
         ("game-services-r800", "tests/platform/test_game_services_r800.c", "both"),
         ("game-services-r804", "tests/platform/test_game_services_r804.c", "both"),
@@ -1305,6 +1306,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     }
     # Select, compile and archive the same audio recorder for each fixture.
     sequence_transport_tests = {
+        "game-services-r603",
         "r8-boss-audio",
         "se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice", "game-r500-drinking-voice",
         "game-services-r407-shutter",
