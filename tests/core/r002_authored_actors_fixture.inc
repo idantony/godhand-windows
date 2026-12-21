@@ -140,6 +140,9 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
   float value=(float)frame;memcpy(env.bytes+0x14,&value,4);gh_game_event_status status=gh_event_actor_play_move_000014c8(&play,&pb,&frontier);
   if(status)fprintf(stderr,"EV2A frame%u row%zu status%d pc%X\n",frame,play.row,status,frontier);CHECK(!status);
  }
+#ifdef GH_TEST_EVENT_WORLD08
+ if(e->event==0x13){size_t cn=0;uint8_t*core=load(disc,"etc/core.dat",&cn);check_event_world08(core,cn,rows,e->actors,&creation,&work,&room,elf,elf_bytes,&play,&pb,env,&data);free(core);}
+#endif
  if(e->event==0x11)CHECK(!extra.retargeted&&jacket->model.external_parent==&parent_model&&parent_model.external_borrowers==1);
  else CHECK(jacket->model.external_parent==&rows[0].model&&rows[0].model.external_borrowers==3);
  gh_sound_control sound={.initialized=1,.recent_initialized=1};gh_event_actor_release release={0};

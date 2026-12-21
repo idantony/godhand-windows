@@ -1,8 +1,15 @@
 #include "game_actor_motion_r302_death.h"
 static unsigned r302_death_choice;
+#ifdef GH_TEST_R302_DEATH_PCM
+#include "r302_death_pcm_fixture.inc"
+#endif
 /* The hit/HP debit belongs to the damage fixture. Here its observed result
  * is the input, after a real own24F4 C1 sampled26 times. No sound is faked. */
-static void verify_r302_death(gh_enemy_actor *enemy,const gh_title_player_view *player,const uint8_t *elf,size_t elf_bytes,
+static void verify_r302_death(
+#ifdef GH_TEST_R302_DEATH_PCM
+ gh_disc *disc,gh_game_scene_tables *actors,gh_heap *heap,
+#endif
+ gh_enemy_actor *enemy,const gh_title_player_view *player,const uint8_t *elf,size_t elf_bytes,
  const gh_room_state *room,const gh_object_opacity_environment *opacity,const gh_cloth_step_bindings *cloth,
  gh_player_shared_vector *pivot,gh_game_effects *effects,uint8_t *esp,uint8_t *emit)
 {
@@ -28,7 +35,17 @@ static void verify_r302_death(gh_enemy_actor *enemy,const gh_title_player_view *
     (denied.frontier==0x25e600||denied.frontier==0x208be0)&&!denied.death_phase&&!memcmp(&stable,&enemy->entry.b.init->random,sizeof(stable)));
   enemy->entry.resource.source.generation=epoch;enemy->entry.initialize.model.occurrence=0;*m=saved_motion;memcpy(p,saved,enemy->entry.object.view.size);
  }
- unsigned seed=0;gh_game_mt expected;uint32_t draw=0;do{gh_game_mt_seed_0030f2b0(&expected,++seed);C(!gh_game_mt_next_0030f348(&expected,&draw));}while((draw&1u)!=r302_death_choice);
+ unsigned seed=0;gh_game_mt expected;uint32_t draw=0;
+ do{
+  gh_game_mt_seed_0030f2b0(&expected,++seed);C(!gh_game_mt_next_0030f348(&expected,&draw));
+  if((draw&1u)!=r302_death_choice)continue;
+#ifdef GH_TEST_R302_DEATH_PCM
+  /* Cover both recorded voice variants on the original second draw. */
+  gh_game_mt next=expected;uint32_t alt;C(!gh_game_mt_next_0030f348(&next,&alt));
+  if((alt&1u)!=r302_death_choice)continue;
+#endif
+  break;
+ }while(1);
  gh_game_mt_seed_0030f2b0(&enemy->entry.b.init->random,seed);const size_t row=0x1338+8*r302_death_choice;
  gh_enemy202_move death={.stage=8,.dispatch_pc=0x25e600};C(!gh_enemy202_move_bind_room_state(&death,room)&&!gh_enemy202_move_bind_opacity(&death,opacity)&&!gh_enemy204_move_bind_springs(&death,cloth,pivot));
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&death,enemy,player,elf,elf_bytes);
@@ -39,6 +56,9 @@ static void verify_r302_death(gh_enemy_actor *enemy,const gh_title_player_view *
  const uint64_t raw=hash(p,enemy->entry.object.view.size);C(gh_enemy202_move_00208be0(&death,enemy,player,elf,elf_bytes)==status&&
   death.frontier==0x2cba48&&raw==hash(p,enemy->entry.object.view.size)&&!memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
  fprintf(stderr,"PASS R302 actualEMS0/24F4 sample26 -> row%zX/1MT/release1/9deny/samecursor local8 missing-provider pause\n",row);
+#ifdef GH_TEST_R302_DEATH_PCM
+ check_r302_death_pcm(disc,actors,heap,&death,enemy,player,elf,elf_bytes,row);
+#else
  /* A separate native sampler component takes the original25EC50 input.
   * The missing local8 above stays uncompleted; this is not an audio bypass
   * or a claim that the Move reached this phase on its own. */
@@ -47,5 +67,6 @@ static void verify_r302_death(gh_enemy_actor *enemy,const gh_title_player_view *
  C(gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&word(p+0x430)==sample);
  *m=before_sample;C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&word(p+0x430)==0x3f800000);
  fprintf(stderr,"PASS R302 exact death C1 bit8 sampler/altered release denied/native sample1; local8 still unresolved\n");
+#endif
  m->b.effect=NULL;m->b.context=NULL;free(saved);
 }

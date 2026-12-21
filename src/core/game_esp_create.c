@@ -248,7 +248,10 @@ static gh_effect_status initialize_12(gh_esp_create_call*c,uint8_t*p,const uint8
 }
 static gh_effect_status initialize_8(gh_esp_create_call *c,uint8_t *p,gh_effect_view record)
 {
- if(w(p+0xf0)!=0x44e820u||w(p+0x114)||!gh_effect_esp08_screen_row(record))
+ gh_effect_esp_view view={0};
+ const int world=!gh_effect_create_esp_at(c->b.storage.effects,c->slot,&view)&&view.serial==c->serial&&
+    gh_effect_event_esp08_is_bound(c->b.storage.effects,&view);
+ if(w(p+0xf0)!=0x44e820u||w(p+0x114)||(!gh_effect_esp08_screen_row(record)&&!world))
   return fail(c,0x2ea908,GH_EFFECT_UNSUPPORTED);
  const uint8_t *r=record.bytes;
  float u_rate=mul(floating(r+0x13c),.1f),v_rate=mul(floating(r+0x140),.1f);

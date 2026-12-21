@@ -7741,6 +7741,17 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(!gh_enemy_se_banks_uses_registry(shot->em0b_shooter->b.banks,s->registry)||
      gh_enemy_se_resolve_002cb418(shot->em0b_shooter->b.banks,0x20b,&actual)||actual!=bank||program!=0x23)return unsupported(s,0x2cbf78);
  }
+ /* Keep R302 on the common finite PCM path. Only its two direct
+  * Move callbacks require a live key before consuming variant MT. */
+ const int em52_hit=model->enemy_entry&&model->work&&
+  gh_enemy252_is_r302_entry(&model->enemy_entry->request,model->work->room)&&bank!=0&&!origin&&(program==8||!program);
+ if(index==64&&em52_hit){int32_t actual=-1;
+  const gh_motion_sound_request *cue=(const gh_motion_sound_request*)key;
+  if(part!=-1||!(program?gh_enemy_r302_death_sound_request(model,cue):gh_enemy_r302_square_sound_request(model,cue))||
+     !gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks,s->registry)||
+     gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks,0x252,&actual)||actual!=bank)
+    return unsupported(s,0x2cbf78);
+ }
  const int r202_reaction_site=model->enemy_entry&&model->work&&
   gh_enemy203_is_r202_entry(&model->enemy_entry->request,model->work->room)&&
   !origin&&bank!=0&&(model->enemy_entry->request.entry_number?

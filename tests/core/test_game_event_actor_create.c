@@ -753,6 +753,10 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
 #include "r202_esp02_fixture.inc"
 #include "r202_ev09_children_fixture.inc"
 #include "r202_authored_actors_fixture.inc"
+#ifdef GH_TEST_EVENT_WORLD08
+#include "game_effects_trans.h"
+#include "r302_esp08_fixture.inc"
+#endif
 #include "r002_authored_actors_fixture.inc"
 
 int main(int argc, char **argv) {

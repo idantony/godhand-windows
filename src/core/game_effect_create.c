@@ -7312,6 +7312,40 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  return 0;
 }
 
+/* Original2EA908/2EA9F0 are shared by the attached EV13 atlas rows.
+ * These complete original descriptors exclude the screen and distorted arms.
+ * Registry membership and the real event part remain separate requirements. */
+static int event_world08_row(gh_effect_view row)
+{
+ if(!row.bytes||row.size!=0x2f0)return 0;
+ uint64_t h=UINT64_C(0xcbf29ce484222325);
+ for(unsigned i=0;i<0x2f0;i++)h=(h^row.bytes[i])*UINT64_C(0x100000001b3);
+ switch(h){
+ case UINT64_C(0x15cb5ae3770a8055):
+ case UINT64_C(0xfd5297263c121db5):
+ case UINT64_C(0x3569300da6920794):
+ case UINT64_C(0x3b34dee870f8e0b0):
+ case UINT64_C(0x6467cc493a46e436):
+ case UINT64_C(0x5d1ed0ab7cdf93ac):
+ case UINT64_C(0xe1bd2e69c70e2acd):
+  return 1;
+ default:return 0;
+ }
+}
+static int event_world08_emitter_bound(const gh_game_effects*e,const gh_effect_emitter_view*s)
+{
+ if(!e||!e->native||e->native->owner!=e||!s||!s->payload||s->payload_size!=0x260||!event_world08_row(s->record))return 0;
+ const uintptr_t base=(uintptr_t)e->native->emitters,at=(uintptr_t)s->payload;
+ if(at<base||at-base>=256u*0x260u||(at-base)%0x260u)return 0;
+ const unsigned slot=(unsigned)((at-base)/0x260u);const emitter_metadata*m=e->native->slots+slot;
+ if(!m->associated||m->quiesced||!m->initialized||m->serial!=s->serial||m->record!=s->record.bytes||
+    m->actor!=s->actor||m->selector!=s->selector||m->model!=s->model||
+    !(w(e->native->emitters+0x26000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return 0;
+ const uint32_t tag=w(s->payload+0x18c);
+ return event_owns_row(e,tag,s->record)&&w(s->payload+0x110)==0x24ffu+(tag>>16)&&
+  gh_effect_event_part_is_bound(s->record,s->actor,s->selector);
+}
+
 static int ev1a_esp08_emitter_bound(const gh_game_effects *e,const gh_effect_emitter_view *source)
 {
  const uint32_t tag=w(source->payload+0x18c);
@@ -7455,7 +7489,8 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   const int grid=gh_effect_esp08_grid_row(source.record);
   const int screen_bound=grid ? gh_effect_special_grid_bound(e,source.record,tag,w(source.payload+0x110)) :
      tag==3||ev1a_esp08_emitter_bound(e,&source);
-  if(!gh_effect_esp08_screen_row(source.record)||!screen_bound||source.actor||source.selector){
+  if((!gh_effect_esp08_screen_row(source.record)||!screen_bound||source.actor||source.selector)&&
+     !event_world08_emitter_bound(e,&source)){
    *f=0x2faca8;
    return GH_EFFECT_UNSUPPORTED;
   }
@@ -7707,13 +7742,34 @@ gh_effect_status gh_effect_create_esp_init_type1_002e16d8(gh_game_effects *effec
 }
 
 gh_effect_status gh_effect_create_esp_commit_type6(gh_game_effects*e,unsigned slot,uint32_t serial){gh_effect_esp_view v;gh_effect_status status=gh_effect_create_esp_at(e,slot,&v);if(status||v.serial!=serial||v.type!=6||v.initialized||w(v.payload+0xf0)!=0x44e6d8u||!v.globals||!v.globals->initialized||v.actor||v.selector)return GH_EFFECT_ARGUMENT;e->native->esps[slot].initialized=1;return GH_EFFECT_OK;}
+/* A copied view cannot confer an attached ESP08 producer. Keep this valid
+ * after its source emitter stops, until the canonical child naturally dies. */
+int gh_effect_event_esp08_is_bound(const gh_game_effects*e,const gh_effect_esp_view*v)
+{
+ if(!e||!e->native||e->native->owner!=e||!v||!v->payload||v->payload_size!=0x400||
+    v->type!=8||!event_world08_row(v->record)||v->creator_identity!=e->native->identity)return 0;
+ const uintptr_t base=(uintptr_t)e->native->esp,at=(uintptr_t)v->payload;
+ if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
+ const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata*m=e->native->esps+slot;
+ if(!m->associated||m->quiesced||m->serial!=v->serial||m->emitter_serial!=v->emitter_serial||
+    m->emitter_slot!=v->emitter_slot||m->parent_emitter!=v->parent_emitter||m->parent_serial!=v->parent_serial||
+    m->initialized!=v->initialized||m->record.bytes!=v->record.bytes||m->record.size!=v->record.size||
+    m->type!=v->type||m->actor!=v->actor||m->selector!=v->selector||
+    !(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return 0;
+ const uint32_t tag=w(v->payload+0x23a);
+ return event_owns_row(e,tag,v->record)&&w(v->payload+0x104)==6u&&
+    w(v->payload+0x10c)==0x24ffu+(tag>>16)&&
+    gh_effect_event_part_is_bound(v->record,v->actor,v->selector);
+}
+
 gh_effect_status gh_effect_create_esp_commit_8(gh_game_effects *e,unsigned slot,uint32_t serial)
 {
  gh_effect_esp_view view;
  gh_effect_status status=gh_effect_create_esp_at(e,slot,&view);
  if(status||view.serial!=serial||view.type!=8||view.initialized||
     w(view.payload+0xf0)!=esp_vtable(8)||!view.globals||!view.globals->initialized||
-    view.actor||view.selector||view.parent_emitter!=-1||!gh_effect_esp08_screen_row(view.record))
+    ((view.actor||view.selector||view.parent_emitter!=-1||!gh_effect_esp08_screen_row(view.record))&&
+     !gh_effect_event_esp08_is_bound(e,&view)))
   return GH_EFFECT_ARGUMENT;
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;

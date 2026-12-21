@@ -364,7 +364,8 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  }
  if(!c->identity){
   if(v.type==8){
-   if(v.actor||v.selector||v.parent_emitter!=-1||!gh_effect_esp08_screen_row(v.record))
+   if((v.actor||v.selector||v.parent_emitter!=-1||!gh_effect_esp08_screen_row(v.record))&&
+      !gh_effect_event_esp08_is_bound(b->storage.effects,&v))
     return stop(c,0x2ea9f0,GH_EFFECT_UNSUPPORTED);
    /* 2EA9F0 advances both authored UV phases before shared 2FBED0. */
    float phase[2];

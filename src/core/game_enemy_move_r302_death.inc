@@ -22,3 +22,15 @@ static int r302_death_owner(const gh_enemy202_move *s,const uint8_t *p)
   completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x24f4)&&
   !m->step_stage&&!m->sequence_stage&&!m->sequence_pending;
 }
+
+int gh_enemy_r302_death_sound_request(const gh_actor_model *model,const gh_motion_sound_request *q)
+{
+ if(!model||!model->enemy_entry)return 0;
+ const gh_enemy202_move *s=model->enemy_entry->reaction_move;
+ const gh_enemy_actor *a=s?s->enemy:NULL;
+ return a&&model->enemy_entry==&a->entry&&model==&a->entry.initialize.model.model&&
+  q==&s->reaction_sound&&q->model==model&&q->actor==&a->entry.object.view&&!q->other_actor&&
+  !q->part&&!q->sequence_owner&&q->bank==1&&q->program==8&&!q->argument7&&!q->argument8&&
+  s->dispatch_pc==0x25e600&&s->pending_ai_pc==0x25e790&&s->death_phase==4&&
+  r302_death_owner(s,model->root.bytes)&&word(model->root.bytes+0x2f4)==2&&gh_r302_bound_death(s->runtime.motion);
+}

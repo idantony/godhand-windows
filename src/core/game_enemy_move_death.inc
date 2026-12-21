@@ -1,7 +1,7 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_move_r202_escort_death.inc"
-#include "game_enemy_move_r202_death.inc"
 #include "game_enemy_move_r302_death.inc"
+#include "game_enemy_move_r202_death.inc"
 
 static gh_actor_motion_status death_effect(gh_enemy202_move *s,int32_t effect,uint32_t mode)
 {
@@ -1269,7 +1269,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         }
     }
     if(s->death_phase==12){
-        gh_actor_motion_status status=r202_death_sound(s,p,0x23);
+        gh_actor_motion_status status=registered_death_sound(s,p,0x23);
         if(status)return status;
         s->death_phase=2;
     }
@@ -1312,8 +1312,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
         s->death_phase=4;
     }
-    if(s->death_phase==4&&(r202_death_owner(s,p)||r202_escort_death_owner(s,p))){
-        gh_actor_motion_status status=r202_death_sound(s,p,8);
+    if(s->death_phase==4&&(r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p))){
+        gh_actor_motion_status status=registered_death_sound(s,p,8);
         if(status)return status;
         ++p[0x2f6];s->death_phase=5;
     }

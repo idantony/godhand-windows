@@ -1479,6 +1479,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
     const int r202_square=!triangle&&r202_square_reaction(s,p);
     const int escort_hit=r202_square&&dependency==0x205;
+    const int em52_square=!triangle&&!strike&&r302_square_reaction(s,p);
     const int em0b_square=!triangle&&dependency==0x20b&&r203_em0b_square_response(s,p);
     const int em0a_square=!triangle&&(dependency==0x20a||em0b_square);
     const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
@@ -1619,7 +1620,7 @@ resume_drop:
             const gh_object_view *resource=&owner->resource;
             if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
             const size_t minimum=escort_hit?0x1690u:devil?0x1d10u:registered_em0a_square?0x9c8u:(r104||r202_square)?(triangle?0x9e0u:0x9c8u):
-                (arena_boss||r200_em1a)?(triangle?0x1258u:0x1248u):
+                (arena_boss||r200_em1a||em52_square)?(triangle?0x1258u:0x1248u):
                 em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -1671,7 +1672,7 @@ resume_drop:
             }else if(triangle) {
                 const uint32_t offset=(dependency==0x200||dependency==0x227)?0x2e0u:0x784u;
                 s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
-            }else if(boss_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
+            }else if(boss_square||em52_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
             else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||em27_combo_front(s,p))
                 s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;
             else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
@@ -1717,6 +1718,7 @@ rear_reaction:
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
         gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
+            em52_square?r302_square_sound(s,&request,&handle,&pc):
             motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=9;
@@ -1849,7 +1851,7 @@ rear_reaction:
      * Unlike 24E140, Square never clears or tests the old 568 value. */
     const int r105_square_stun=!triangle&&word(p+0x2f4)==0x10001&&
         number(word(p+0x17cc))>0&&r105_square_stun_clip(s,p);
-    const int common_square_recovery=escort_hit||boss_square||bound_em0a_square||bound_md4_square||
+    const int common_square_recovery=em52_square||escort_hit||boss_square||bound_em0a_square||bound_md4_square||
         (!triangle&&devil&&registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-

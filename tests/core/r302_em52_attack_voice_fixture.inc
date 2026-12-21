@@ -1,4 +1,4 @@
-#ifdef GH_TEST_R302_ATTACK_VOICE
+#if defined(GH_TEST_R302_ATTACK_VOICE) || defined(GH_TEST_R302_DEATH_PCM)
 #include "game_actor_attached_sound.h"
 #include "game_actor_sequence.h"
 #include "enemy_se_banks.h"
@@ -21,11 +21,28 @@ typedef struct {gh_audio_registry *registry;gh_se_voice_engine *voices;gh_sound_
 static gh_voice_status em52_probe(void *opaque,const float position[4],int update,gh_se_attached_environment *env,uint32_t *pc)
 {
  em52_voice_rig *r=opaque;(void)position;(void)update;*pc=0;
- *env=(gh_se_attached_environment){.output_mode=1,.gain64_bits=0x3f800000,.gain68_bits=0x3f800000,.gain68_known=1,.se_level_q8=0x5a00,.scene_tables=r->tables,
- .listener_matrix_d0={0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000}};return GH_VOICE_OK;
+ *env=(gh_se_attached_environment){.output_mode=1,.gain64_bits=0x3f800000,.gain68_bits=0x3f800000,.gain68_known=1,.se_level_q8=0x5a00,.scene_tables=r->tables,.sound_flags_ac=&r->control.flags_ac,.sound_flags_b0=&r->control.flags_b0,
+ .listener_matrix_d0={0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000}};
+#ifdef GH_TEST_R302_DEATH_PCM
+ float near_pos[4]={position[0],position[1]+0.5f,position[2],1};
+ memcpy(env->listener_position_c0,near_pos,sizeof(near_pos));
+#endif
+ return GH_VOICE_OK;
 }
 static gh_voice_status em52_random(void *opaque,uint32_t *out,uint32_t *pc)
 {em52_voice_rig *r=opaque;*pc=0;r->draws++;return gh_game_mt_next_0030f348(r->random,out)?GH_VOICE_ARGUMENT:GH_VOICE_OK;}
+static void em52_rig_open(em52_voice_rig *rig,gh_disc *disc,gh_enemy_actor *enemy,gh_game_scene_tables *tables,gh_heap *heap)
+{
+ *rig=(em52_voice_rig){.tables=tables,.random=&enemy->entry.b.init->random};memset(&em52_pcm,0,sizeof(em52_pcm));gh_dvd_jobs_init(&rig->dvd,disc);
+ C(!gh_audio_registry_create(&rig->registry)&&!gh_audio_startup_load(rig->registry,disc)&&!gh_sound_control_from_startup(&rig->control,disc,rig->registry));
+ gh_se_mix mix;C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(rig->registry,(gh_audio_output*)&em52_audio_identity,&mix,&rig->voices)&&!gh_se_voice_bind_pitch_reference(rig->voices,disc));
+ gh_enemy_se_bindings binding={.control=&rig->control,.registry=rig->registry,.disc=disc,.dvd=&rig->dvd,.default_heap=heap,.room_heap=heap,.voices=rig->voices};
+ C(!gh_enemy_se_banks_from_startup(&binding,&rig->banks));gh_boot_work loading=*enemy->entry.b.work;put((uint8_t*)&loading+0x5e4,0);int ready=0;
+ C(!gh_enemy_se_request_002cb278(rig->banks,&loading,0x252,&rig->bank)&&rig->bank>0);
+ for(unsigned i=0;i<32&&!ready;i++)C(!gh_dvd_pump(&rig->dvd)&&!gh_enemy_se_banks_update_002cf440(rig->banks)&&!gh_enemy_se_ready_002cb778(rig->banks,rig->bank,&ready));C(ready&&rig->bank==1);
+}
+#endif
+#ifdef GH_TEST_R302_ATTACK_VOICE
 static gh_actor_motion_status em52_sound(void *opaque,const gh_motion_sound_request *q,uint32_t *handle,uint32_t *pc)
 {
  em52_voice_rig *r=opaque;gh_sequence_sound_proof proof;C(gh_actor_motion_sequence_sound_proof(q,&proof)&&proof.source_bank==1&&(q->program==4||q->program==6)&&!q->part);
@@ -54,13 +71,7 @@ static gh_actor_motion_status em52_sound(void *opaque,const gh_motion_sound_requ
 }
 static void em52_voice_resume(gh_disc *disc,gh_enemy202_move *move,gh_enemy_actor *enemy,const gh_title_player_view *player,const uint8_t *elf,size_t elf_bytes,gh_game_scene_tables *tables,gh_heap *heap)
 {
- em52_voice_rig r={.tables=tables,.random=&enemy->entry.b.init->random};memset(&em52_pcm,0,sizeof(em52_pcm));gh_dvd_jobs_init(&r.dvd,disc);
- C(!gh_audio_registry_create(&r.registry)&&!gh_audio_startup_load(r.registry,disc)&&!gh_sound_control_from_startup(&r.control,disc,r.registry));
- gh_se_mix mix;C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(r.registry,(gh_audio_output*)&em52_audio_identity,&mix,&r.voices)&&!gh_se_voice_bind_pitch_reference(r.voices,disc));
- gh_enemy_se_bindings binding={.control=&r.control,.registry=r.registry,.disc=disc,.dvd=&r.dvd,.default_heap=heap,.room_heap=heap,.voices=r.voices};
- C(!gh_enemy_se_banks_from_startup(&binding,&r.banks));gh_boot_work loading=*enemy->entry.b.work;put((uint8_t*)&loading+0x5e4,0);int ready=0;
- C(!gh_enemy_se_request_002cb278(r.banks,&loading,0x252,&r.bank)&&r.bank>0);
- for(unsigned i=0;i<32&&!ready;i++)C(!gh_dvd_pump(&r.dvd)&&!gh_enemy_se_banks_update_002cf440(r.banks)&&!gh_enemy_se_ready_002cb778(r.banks,r.bank,&ready));C(ready&&r.bank==1);
+ em52_voice_rig r;em52_rig_open(&r,disc,enemy,tables,heap);
  gh_enemy_se_banks *prior=enemy->entry.b.banks;enemy->entry.b.banks=r.banks;enemy->b.entry.banks=r.banks;
  gh_actor_motion *m=&enemy->motion.motion;m->b.sound=em52_sound;m->b.sound_context=&r;
  gh_actor_motion_status status=gh_enemy202_move_00208be0(move,enemy,player,elf,elf_bytes);

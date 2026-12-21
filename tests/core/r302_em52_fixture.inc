@@ -278,7 +278,11 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
  const uint64_t returned=hash(p,actor->view.size);
  C(!gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elf_bytes)&&returned==hash(p,actor->view.size));
  #ifdef GH_TEST_R302_DEATH
- (void)attack15_case;(void)r302_player_take;verify_r302_death(live.enemy202,&player.view,elf,elf_bytes,&room,&opacity,&cloth,&pivot,effects,esp,emit);
+ (void)attack15_case;(void)r302_player_take;verify_r302_death(
+#ifdef GH_TEST_R302_DEATH_PCM
+ disc,&actors,heap,
+#endif
+ live.enemy202,&player.view,elf,elf_bytes,&room,&opacity,&cloth,&pivot,effects,esp,emit);
  #else
  /* Start from the real first Move above. Only the original chooser's
   * published 1500 decision is staged; every attack C1 is opened/stepped

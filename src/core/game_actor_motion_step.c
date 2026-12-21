@@ -4,6 +4,7 @@
 #include "game_actor_motion_step.h"
 #include "game_actor_motion_r302_death.h"
 #include "game_actor_motion_r202_grab_receiver.h"
+#include "game_actor_motion_r302_square.h"
 #include "game_om3bb.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_arena_boss.h"
@@ -278,6 +279,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
       s->sequence_offset==rd(s->b.resource+0x1638))return admitted|8u;
   }
  }
+ if(gh_actor_motion_bound_r302_square(s))return admitted|8u;
  /* R202 marks both the standing hit and standing death with bit 8.
   * Verify the issued C1 and HP transition before sampling either clip. */
  if(s->b.work&&s->b.work->room==0x202&&model->enemy_entry&&

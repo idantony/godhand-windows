@@ -71,10 +71,10 @@ int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_mot
  const unsigned cue=s->death_phase==12?0x23:s->death_phase==4?8:UINT_MAX;
  return cue!=UINT_MAX&&q->program==(int16_t)(half(model->root.bytes+0x424)+cue);
 }
-static gh_actor_motion_status r202_death_sound(gh_enemy202_move*s,uint8_t*p,unsigned cue)
+static gh_actor_motion_status registered_death_sound(gh_enemy202_move*s,uint8_t*p,unsigned cue)
 {
  gh_actor_motion*m=s->runtime.motion;gh_enemy_actor*a=s->enemy;
- if(!r202_death_owner(s,p)&&!(cue==8&&r202_escort_death_owner(s,p)))return stop(s,0x25e908,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!r202_death_owner(s,p)&&!(cue==8&&(r202_escort_death_owner(s,p)||r302_death_owner(s,p))))return stop(s,0x25e908,GH_ACTOR_MOTION_UNSUPPORTED);
  if(!s->reaction_sound.actor)s->reaction_sound=(gh_motion_sound_request){.model=m->b.model,
    .actor=&a->entry.object.view,.bank=1,.program=(int16_t)(half(p+0x424)+cue)};
  if(!m->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);

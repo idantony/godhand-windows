@@ -4,6 +4,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort_death.h"
+#include "game_actor_motion_r302_square.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
@@ -2126,6 +2127,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   for(unsigned row=0x1760;row<=0x1768;row+=8)if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
   return 0;
  }
+ /* Original24C62C's two MD0 front rows have an independent receipt. */
+ if(b->work&&b->model->enemy_entry&&b->model->root.bytes&&b->model->root.size>0x2f7&&
+    gh_enemy252_is_r302_entry(&b->model->enemy_entry->request,b->work->room)&&half(b->model->root.bytes+0x2f4)==1)
+  return gh_r302_square_parameters(b,motion,candidate,start,blend,flags);
  /* Actual24C6B8/24CB40 live251 three-point debit; death and
   * Triangle retain their independent original call domains. */
  if(!start&&blend==2&&gh_actor_motion_r202_entry_owner(b)){
