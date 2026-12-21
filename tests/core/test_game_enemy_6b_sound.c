@@ -2031,6 +2031,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   * Exercise the real SEQ interpreter separately from MTB sampling; a failed
   * sample request must retry the selected CC without another frame-Rnd byte. */
  {
+  const gh_actor_motion *saved_motion_owner=player_model.motion_owner;
   const struct {unsigned skill,row,frame,other_frame,other_cue;uint32_t mtb,seq[3];} combos[]={
    {4,0x84,6,8,0x14,0x8ae60,{0x8be60,0x8bee0,0x8bf60}},
    {10,0xf0,4,7,0x17,0x96620,{0x97860,0x978e0,0x97960}},
@@ -2146,6 +2147,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    C(!memcmp(&random,&expected,sizeof(random)));
    memcpy(row,saved_row,48);memcpy((uint8_t *)sample.data,&(uint32_t){0x2440},4);
    C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+   player_model.motion_owner=saved_motion_owner;
   }
   /* Evade and throw both use literal CC, with distinct clip pairs and frames. */
   for(unsigned throwing=0;throwing<2;throwing++)for(unsigned trial=0;trial<5;trial++){
@@ -2186,6 +2188,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    }
    C(!memcmp(&frame_random,&frame_expected,sizeof(frame_random))&&!memcmp(&random,&expected,sizeof(random)));
    C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+   player_model.motion_owner=saved_motion_owner;
   }
   puts("PASS original PL00 1B4/368 literal CC to PL04 PCM, sample retry, state/blend/MOT rejection and unchanged random");
   player_model.root=saved_root;memcpy(player.bytes,saved_player,sizeof(saved_player));work.phase569=saved_phase;

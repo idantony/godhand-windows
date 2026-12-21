@@ -3418,9 +3418,10 @@ static int r305_bark_live(const struct voice *v,const uint8_t *data,size_t bytes
 static unsigned r801_aaab_sound_birth(const gh_actor_model*model,int32_t part,int16_t program,
  const void*key,const gh_sequence_sound_proof*o)
 {
- const gh_actor_motion*m=model?model->motion_owner:NULL;const unsigned row=gh_r801_aaab_row(m);
- if(!row||!o||w(model->root.bytes+0x2f4)!=(row==0x3da4?0x1aa00u:0x1ab00u)||part!=16||key!=&m->pending_sound||
-   o->model!=model||o->source_program!=program||o->program!=program||o->source_flags||o->variations||
+ if(!o||!model||o->model!=model||part!=16||!model->enemy_entry)return 0;
+ const gh_actor_motion*m=model->motion_owner;const unsigned row=gh_r801_aaab_row(m);
+ if(!row||w(model->root.bytes+0x2f4)!=(row==0x3da4?0x1aa00u:0x1ab00u)||key!=&m->pending_sound||
+   o->source_program!=program||o->program!=program||o->source_flags||o->variations||
    o->resource!=m->b.resource||o->resource_bytes!=m->b.resource_bytes||o->sequence_offset!=m->sequence_offset)return 0;
  const unsigned i=o->record_index,frame=h(m->pending_sound.sequence_record);
  if(o->source_bank==1&&o->bank==1){
@@ -8230,7 +8231,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        !same_finite_source(&v->item_spawn_resource.source,&roulette->source))))
    return unsupported(s,0x2cbf78);
  }
- const unsigned ac_core_birth=index==64?r801_ac_sound_birth(model,part,program,key,origin):0;
+ /* Only R801 sequence records on part 16 can claim the three core
+  * variants. A direct cue has no sequence owner to inspect here. */
+ const unsigned ac_core_birth=index==64&&origin&&part==16&&model->work&&model->work->room==0x801&&
+  model->enemy_entry?r801_ac_sound_birth(model,part,program,key,origin):0;
  unsigned r801_birth=0;
  if(model->work&&model->work->room==0x801&&w(model->root.bytes+0x564)==0x26a&&bank&&
     (program==20||program==34||program==30||program==43||program==40||program==4||program==5||program==7||program==0xa||program==0xb||program==0xe)&&index==64){
