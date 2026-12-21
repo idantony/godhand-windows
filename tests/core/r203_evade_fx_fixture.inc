@@ -1,4 +1,5 @@
 #include "game_effects_frame.h"
+static gh_effects_frame_globals r203_test_fx_globals;
 #include "r203_attack_fx_support.inc"
 #include "esp02_move_fixture.inc"
 static uint32_t r203_evade_clock(void*opaque){return ++*(uint32_t*)opaque;}
@@ -31,9 +32,9 @@ static void verify_r203_evade_fx(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
  gh_game_title_player player={0};int present;C(!gh_game_player_construct_00312f00(&player,b->entry.pools,work,&present)&&present);const int16_t hp=100;memcpy(player.view.bytes+0x54a,&hp,2);const float xyz[]={20,0,-20};memcpy(player.view.alias_f0,xyz,12);memcpy(player.view.bytes+0x630,xyz,12);
  gh_scene_nearcheck nav={0};gh_bundle_entry pfd;gh_scene_at_manager areas={0};C(!gh_bundle_find(room,"PFD",0,&pfd)&&!gh_scene_nearcheck_bind_0031c1d0(&nav,&pfd)&&!gh_scene_at_initialize_units_002c0f90(&areas,room,b->entry.room_heap,0x203,1));
  gh_game_pl_camera camera={0};gh_game_camera*prior=init->active_camera;C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));init->active_camera=camera.identity;memcpy(camera.fields+0x200,boss->view.alias_f0,12);memcpy(camera.fields+0x210,xyz,12);gh_object_opacity_environment opacity={init,&camera,&player.view,1};
- gh_effects_frame_globals fg={0};gh_display_state display={0};gh_game_scene_aux profile={0};uint32_t clock=0;C(!gh_effects_frame_globals_from_elf(&fg,elf,elf_size)&&!gh_display_state_from_elf(&display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff));const gh_camera_projection_display screen={&display.screen_width,&display.screen_height_bits,&display.pixel_aspect_bits,&display.initialized,GH_CAMERA_NATIVE_BINARY32_REFERENCE};C(!gh_game_camera_project_00138740(&camera,&screen,&pc));
+ gh_effects_frame_globals*fg=&r203_test_fx_globals;gh_display_state display={0};gh_game_scene_aux profile={0};uint32_t clock=0;C(!gh_effects_frame_globals_from_elf(fg,elf,elf_size)&&!gh_display_state_from_elf(&display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff));const gh_camera_projection_display screen={&display.screen_width,&display.screen_height_bits,&display.pixel_aspect_bits,&display.initialized,GH_CAMERA_NATIVE_BINARY32_REFERENCE};C(!gh_game_camera_project_00138740(&camera,&screen,&pc));
  const gh_effect_create_bindings impact={.storage={effects,effects->esp_storage,effects->emitter_storage,effects->esp_storage_bytes,effects->emitter_storage_bytes,gh_effect_create_actor_match,effects},.work=work,.random=&init->random,.model=model,.atan_coeff=b->atan_coeff};
- gh_effects_frame_bindings update={.storage=impact.storage,.work=work,.init=init,.current_player=&player.view,.globals=&fg,.profile=&profile,.clock=r203_evade_clock,.clock_context=&clock,.atan_coeff=b->atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=b->actors,.camera=&camera,.display=&display};
+ gh_effects_frame_bindings update={.storage=impact.storage,.work=work,.init=init,.current_player=&player.view,.globals=fg,.profile=&profile,.clock=r203_evade_clock,.clock_context=&clock,.atan_coeff=b->atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=b->actors,.camera=&camera,.display=&display};
  gh_motion_effect_consumer prior_effect=m->b.effect;void*prior_effect_context=m->b.context;m->b.effect=r203_evade_release;m->b.context=(void*)&impact.storage;unsigned observed=0;
  for(unsigned action=0;action<2;action++)for(unsigned seed=0;seed<2;seed++){
   gh_game_mt_seed_0030f2b0(&init->random,seed);put(p+0x2f4,action?0x6c00:0x6b00);put(p+0x6ec,0);p[0x17c3]=0;

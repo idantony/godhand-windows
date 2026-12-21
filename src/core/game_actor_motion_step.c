@@ -258,8 +258,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(admitted&2u)return admitted|8u;
  /* EM0B uses the same bit during both standing reactions. Only the
   * live issued C1 with its matching MOT/SEQ pair can sample it. */
- if(s->b.work&&s->b.work->room==0x203&&gh_actor_motion_r203_em0b_binding(&s->b)&&
-    (rd(p+0x2f4)==0x10001||rd(p+0x2f4)==0x10002)&&
+ if(s->b.work&&s->b.work->room==0x203&&
+    ((gh_actor_motion_r203_em0b_binding(&s->b)&&(rd(p+0x2f4)==0x10001||rd(p+0x2f4)==0x10002))||
+     ((gh_actor_motion_r203_em08_binding(&s->b)||gh_actor_motion_r203_em1c_binding(&s->b))&&rd(p+0x2f4)==0x10002))&&
     gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0)&&
     gh_actor_motion_parameters_supported(&s->b,s->motion.offset,s->sequence_offset,
       s->start_frame_bits,s->blend_frames,s->flags))return admitted|8u;

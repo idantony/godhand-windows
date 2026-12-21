@@ -2023,12 +2023,27 @@ static int shared_charge_owner(const gh_actor_model*m,const gh_title_player_view
 /* Shared original EM06 6B/1F/1B producer. The selected C1 survives Heat
  * changes; every field comes from that complete invocation, never a selector
  * alone. 1B's two frame-one records must both match before either is emitted. */
+/* Capture the actual R203 EM08 placement independently of mutable HP,
+ * AI, C1 or equipment. Only224A28 phase3/4 may use it at SEQ birth below. */
+static int r203_em08_effect_owner(const gh_actor_model*m,const gh_title_player_view*a)
+{
+ if(!gh_enemy_entry_model_has_registered_resource(m)||!a||a!=&m->enemy_entry->object.view||
+    !m->parts_ready||!m->part_count||m->root.bytes!=a->bytes||m->work!=m->enemy_entry->b.work)return 0;
+ const gh_enemy_entry*e=m->enemy_entry;const uint8_t*p=a->bytes;
+ return e->b.work&&e->b.work->room==0x203&&gh_enemy_stage2_is_cem00_entry(&e->request,0x203)&&
+   e->request.object_kind==0x206&&e->request.dependency_kind==0x208&&e->request.entry_number==1&&
+   e->request.appearance==12&&!e->request.dependency_flags&&e->initialize.model.occurrence==1&&
+   a->size>=0x1978&&(w(p+0x2fc)>>16)==0x206&&w(p+0x564)==0x208&&h(p+0x640)==1&&
+   w(p+0x1644)==e->request.flags&&h(p+0x1648)==0x208&&!w(p+0x164c)&&p[0x1650]==12&&p[0x1651]==1;
+}
 const uint8_t*gh_effect_registered_r203_evade_record(const gh_actor_model*m,const gh_title_player_view*a)
 {
- if(!r203_evade_owner(m,a))return NULL;
+ const int em08=r203_em08_effect_owner(m,a);
+ if(!r203_evade_owner(m,a)&&!em08)return NULL;
  const uint8_t*p=a->bytes;const gh_enemy_entry*e=m->enemy_entry;const gh_object_view*r=&e->resource;const gh_actor_motion*t=m->motion_owner;
  const unsigned action=h(p+0x2f4),phase=p[0x2f6];size_t row=0;unsigned blend=0,member=0,count=1,frame=0;
  const int evade=action==0x6b00||action==0x6c00;
+ if(em08&&(!t||!gh_actor_motion_r203_em08_owner(&t->b)||action!=0x1b00))return NULL;
  if(evade&&phase==1&&!p[0x2f7]&&p[0x17c3]<=1){blend=10;}
  else if(action==0x1f00&&phase==1&&!p[0x2f7]){blend=10;}
  else if(action==0x1500&&phase==1&&!p[0x2f7]){blend=10;}
@@ -4383,7 +4398,7 @@ static int r203_evade_captured_owner(const burst_owner*b,const gh_object_source_
  if(!b->pools||!b->entry||!b->handle||!m||!a||!s->owner)return 0;void*object=NULL;
  if(gh_room_object_lookup(b->pools,b->handle,GH_ROOM_OBJECT_ENEMY,b->entry,&object)||object!=&b->entry->object)return 0;
  return m==&b->entry->initialize.model.model&&m->enemy_entry==b->entry&&b->entry->handle==b->handle&&
-  r203_evade_owner(m,a)&&!gh_game_objects_validate_source(s->owner,s,b->entry->resource.bytes,b->entry->resource.file_extent)&&
+  (r203_evade_owner(m,a)||r203_em08_effect_owner(m,a))&&!gh_game_objects_validate_source(s->owner,s,b->entry->resource.bytes,b->entry->resource.file_extent)&&
   s->generation==b->entry->resource.source.generation;
 }
 static int r203_evade_emitter_bound(const gh_effect_emitter_view*v)
@@ -6636,6 +6651,11 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  const gh_actor_model *model=source->model;
  const gh_title_player_view *actor=source->actor;
  if(!actor||actor!=source->selector)return 0;
+ /* The R203 outro can unlink EM1C before the last 58:02 dust has
+  * expired. Authenticate the live body now, before its EMS slot retires. */
+ if(model&&model->motion_owner&&model->motion_owner->b.model==model&&
+    gh_actor_motion_r203_em1c_binding(&model->motion_owner->b)&&
+    actor==&model->enemy_entry->object.view)return 0x21c;
  if(gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
     gh_enemy_entry_has_exchange_item(model->enemy_entry)&&w(actor->bytes+0x564)==0x227)return 0x227;
  if(registered_enemy_effect_owner(model,actor,0x20a,2,0xac4)||
@@ -8335,13 +8355,18 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
     actor->bytes[0x2f5]==2&&actor->bytes[0x2f6]==6&&actor->bytes[0x2f7]==0&&
     (w(actor->bytes+0x250)&0xe0010000u)==0xe0010000u;
  const int md2_ground=actor->size>=0x1651&&w(actor->bytes+0x564)==0x20a;
+ const int r203_ground=actor->size>=0x1978&&actor->original_vtable214==0x4479c8&&
+    h(actor->bytes+0x2fe)==0x206&&w(actor->bytes+0x564)==0x21c&&
+    h(actor->bytes+0x640)==2&&actor->bytes[0x1650]==12&&actor->bytes[0x1651]==2&&
+    w(actor->bytes+0x2f4)==0x60202&&!h(actor->bytes+0x54a)&&
+    (w(actor->bytes+0x250)&0xe0010002u)==0xe0010002u;
  const int registered_ground=actor->size>=0x1651&&actor->original_vtable214==0x4479c8&&
     (w(actor->bytes+0x2fc)>>16)==0x202&&
     (md2_ground||(w(actor->bytes+0x564)==0x227&&h(actor->bytes+0x640)==2&&!actor->bytes[0x1650]&&
       w(actor->bytes+0x2f4)==0x40202)||(w(actor->bytes+0x564)>=0x200&&w(actor->bytes+0x564)<=0x203))&&
     !(w(actor->bytes+0x548)>>16)&&actor->bytes[0x2f4]==2;
  const int legacy=opening||r102_ground||em03_retained||side_ground;
- if((!legacy&&!registered_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
+ if((!legacy&&!registered_ground&&!r203_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
  gh_effect_view est={0};
  unsigned rows=0;
@@ -8354,6 +8379,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   /* The canonical registry is already unpublished at this point. Preserve
    * the immutable birth qualification from the live MD/resource owner;
    * never query a reused emitter slot or reinterpret a raw actor as native. */
+  if(r203_ground&&m->parent_serial)continue;
   if(!legacy&&(m->ground_dependency!=w(actor->bytes+0x564)||!m->emitter_serial||
      m->emitter_slot>=256||w(n->esp+(size_t)i*0x400+4)||!m->target120_known_null))continue;
   /* The emitter may already be gone or its slot reused. Admission was

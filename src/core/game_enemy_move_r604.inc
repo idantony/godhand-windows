@@ -79,6 +79,78 @@ static int r604_jump_goto_return(const gh_enemy202_move*s,const uint8_t*p)
   isfinite(timer)&&timer>0&&timer<=number(0x497423feu)&&isfinite(delay)&&delay>=150&&delay<300;
 }
 
+/*219EC0..219F30: the real near-player mask7 ray cleared16C0 before
+ * reaching2705D8. Retain the issued ownC0/C4, not a generic state permit. */
+static int r604_near_return(const gh_enemy202_move*s,const uint8_t*p)
+{
+ const float distance=number(word(p+0x618));
+ return s->pending_ai_pc==0x218c48&&s->substate67_stage==102&&word(p+0x2f4)==0x11300u&&
+  r604_mode2_walk_owner(s,p)&&!word(p+0x16c0)&&(word(p+0x16d0)&2u)&&
+  (word(p+0x16d4)&1u)&&isfinite(distance)&&distance>=0&&distance<25&&
+  completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xc0);
+}
+/*434C78/434E78/435078 select98/9C andB0/B4 for204. Validate
+ * both complete and paused C1 operations on the canonical resource. */
+static int r604_idle_owner(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(s->pending_ai_pc!=0x211c08||!r604_mode2_walk_owner(s,p)||word(p+0x16c0))return 0;
+ if(s->substate67_stage>=5&&s->substate67_stage<=32)
+  return completed_registered_motion_call(s,0,10,0)&&(bound_recovery_row(s,0x98)||bound_recovery_row(s,0xb0));
+ if(half(p+0x2f4)||p[0x2f6]>3||p[0x2f7])return 0;
+ const gh_actor_motion_call*c=&s->substate67_motion;
+ const size_t row=p[0x2f6]>=2?0xb0:0x98;
+ if(c->active&&((p[0x2f6]==0&&s->substate67_stage==40)||(p[0x2f6]==2&&s->substate67_stage==47))&&
+    gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,row,row+4,0,10,0,1))return 1;
+ if(!p[0x2f6]&&completed_registered_motion_call(s,0,5,0)&&
+    (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4))&&s->runtime.motion->motion.frames&&
+    card_attack_ended(s->runtime.motion,p,s->runtime.motion->motion.frames,0))return 1;
+ if(!completed_registered_motion_call(s,0,10,0))return 0;
+ if(p[0x2f6]&1)return bound_recovery_row(s,row);
+ return bound_recovery_row(s,0x98)||bound_recovery_row(s,0xb0)||(!p[0x2f6]&&bound_recovery_row(s,0xc0));
+}
+/*213198 selectsB0/B4 for204's slow approach. Reuse the existing
+ * unarmed bind/timer/turn/root/near-range implementation. */
+static int r604_creep_owner(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(s->pending_ai_pc!=0x2130c8||!r604_mode2_walk_owner(s,p)||word(p+0x16c0))return 0;
+ if(s->substate67_stage>=5&&s->substate67_stage<=32)
+  return completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xb0);
+ if(half(p+0x2f4)!=0x500||p[0x2f6]>1||p[0x2f7])return 0;
+ const gh_actor_motion_call*c=&s->substate67_motion;
+ if(!p[0x2f6]){
+  if(s->substate67_stage==180&&c->active&&gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0xb0,0xb4,0,10,0,1))return 1;
+  return completed_registered_motion_call(s,0,10,0)&&(bound_recovery_row(s,0x98)||bound_recovery_row(s,0xb0));
+ }
+ return completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xb0);
+}
+
+/*435950/435B50 selectE4/E8 orDC/E0 for204;2146C0 issues
+ * start0/blend5/flags0/release1. Keep the real chooser and ended return. */
+static int r604_turn_owner(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(s->pending_ai_pc!=0x214298||!r604_mode2_walk_owner(s,p)||word(p+0x16c0)||p[0x2f7]>1)return 0;
+ const int turn=bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4);
+ if(s->substate67_stage>=5&&s->substate67_stage<=32)
+  return completed_registered_motion_call(s,0,5,0)&&turn;
+ if(half(p+0x2f4)==0x800&&!p[0x2f6]){
+  const gh_actor_motion_call*c=&s->substate67_motion;
+  if(s->substate67_stage==54&&c->active&&
+     (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0xdc,0xe0,0,5,0,1)||
+      gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0xe4,0xe8,0,5,0,1)))return 1;
+  return (completed_registered_motion_call(s,0,10,0)&&(bound_recovery_row(s,0x98)||bound_recovery_row(s,0xb0)))||
+   (completed_registered_motion_call(s,0,5,0)&&turn);
+ }
+ return ((half(p+0x2f4)==0x800&&p[0x2f6]==1)||
+  (!word(p+0x2f4)&&s->substate67_stage>=57&&s->substate67_stage<=59))&&
+  completed_registered_motion_call(s,0,5,0)&&turn;
+}
+static int r604_turn_return(const gh_enemy202_move*s,const uint8_t*p)
+{
+ return s->substate67_stage==60&&half(p+0x2f4)==0x800&&p[0x2f6]==1&&
+  r604_turn_owner(s,p)&&s->runtime.motion->motion.frames&&
+  card_attack_ended(s->runtime.motion,p,s->runtime.motion->motion.frames,0);
+}
+
 /* Original219E94..219F30 reaches2705D8 after the actual scripted
  * destination is within1unit inXZ andY. The real C0/C4 remains bound. */
 static int r604_arrival_return(const gh_enemy202_move*s,const uint8_t*p)

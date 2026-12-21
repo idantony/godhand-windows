@@ -21,7 +21,7 @@ static gh_actor_motion_status active_real_sound(void*context,const gh_motion_sou
  fprintf(stderr,"R604 CUE bank%d prog%d args%u,%u part%d\n",r->bank,r->program,r->argument7,r->argument8,r->part?(int)(r->part-r->model->parts):-1);
  gh_actor_motion_status e=gh_actor_attached_sound_motion(context,r,handle,pc);fprintf(stderr,"R604 CUE result%d handle%u pc%X\n",e,*handle,*pc);return e;
 }
-static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags,int real_sound){
+static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags,int real_sound,int close_side){
  gh_game_services*s=calloc(1,sizeof(*s));C(s);size_t rn;
  uint8_t*raw=load(disc,"st6/r604.dat",&rn);
  const uint64_t rh=hash(raw,rn);gh_bundle room;gh_bundle_entry oms;
@@ -173,7 +173,7 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags,
  r604_jump_sound_checked=0;r604_jump_sound_enabled=real_sound;r604_jump_sound_disc=disc;
  if(real_sound){memcpy(s->title_player.view.bytes+0x630,s->title_player.view.alias_f0,12);w32((uint8_t*)&work+0x5e4,0);int32_t slot204=-1;C(!gh_enemy_se_request_002cb278(enemy_banks,&work,0x204,&slot204)&&slot204==1);int ready=0;for(unsigned i=0;i<16&&!ready;i++)C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(enemy_banks)&&!gh_enemy_se_ready_002cb778(enemy_banks,1,&ready));C(ready);}
  C(!actor_sound_prepare(s,&s->enemy_sound,&pc)&&s->enemy_sound.bound);live.enemy202->motion.motion.b.sound=active_real_sound;live.enemy202->motion.motion.b.sound_context=&s->enemy_sound;
- const size_t active_completed=gh_heap_used(heap);gh_game_mt active_seed=init->random;unsigned active_frames=0;int checked_arrival_retry=0;unsigned fall_binds=0,land_binds=0,root_births=0;size_t previous_motion=live.enemy202->motion.motion.motion.offset;int checked_jump_receipt=0,checked_landing_retry=0;
+ const size_t active_completed=gh_heap_used(heap);gh_game_mt active_seed=init->random;unsigned active_frames=0;int near_placed=0,near_returned=0,idle_seen=0,idle_turn_seen=0,creep_seen=0,checked_idle_retry=0,checked_turn_retry=0;int checked_arrival_retry=0;unsigned fall_binds=0,land_binds=0,root_births=0;size_t previous_motion=live.enemy202->motion.motion.motion.offset;int checked_jump_receipt=0,checked_landing_retry=0;
  gh_player_target_bindings targets=gh_game_services_scene_targets(s);
  /* The genuine entry draw is retained even when the destination certificate
   * refuses an altered mode. Restore the producer and retry the SAME cursor. */
@@ -193,6 +193,11 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags,
  C(!gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)&&actor_move.original_returned&&u32(participant->view.bytes+0x2f4)==0x1300&&!memcmp(&one_draw,&init->random,sizeof(one_draw)));
  active_frames=1;
  for(;active_frames<300;active_frames++){
+  if(close_side&&!near_placed&&u32(participant->view.bytes+0x2f4)==0x11300&&*(float*)(participant->view.alias_f0+4)<-5){
+   const float offset=close_side>0?1.75f:-1.75f;gh_scene_ray_request ray={.mask=7,.segmented=1};memcpy(ray.from,participant->view.alias_f0,12);memcpy(ray.to,ray.from,12);ray.to[0]+=offset;ray.from[1]+=.5f;ray.to[1]+=.5f;ray.from[3]=ray.to[3]=1;int hit=-1;uint32_t point=0;C(!gh_scene_ray_query_00131e10(&s->scene_tables,&ray,&hit,&point)&&!hit);
+   memcpy(s->title_player.view.alias_f0,participant->view.alias_f0,12);*(float*)s->title_player.view.alias_f0+=offset;memcpy(s->title_player.view.bytes+0x630,s->title_player.view.alias_f0,12);float yaw;C(!gh_game_angle_001f8180(-offset,0,&yaw,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&point));memcpy(s->title_player.view.bytes+0x104,&yaw,4);near_placed=1;
+   C(!u32((uint8_t*)&work+0x5e4)&&!u32(participant->view.bytes+0x16d8));fprintf(stderr,"R604 NEAR side%d frame%u actor%.6f,%.6f,%.6f hero%.6f,%.6f,%.6f yaw%.6f\n",close_side,active_frames,*(float*)participant->view.alias_f0,*(float*)(participant->view.alias_f0+4),*(float*)(participant->view.alias_f0+8),*(float*)s->title_player.view.alias_f0,*(float*)(s->title_player.view.alias_f0+4),*(float*)(s->title_player.view.alias_f0+8),yaw);
+  }
   w32((uint8_t*)&work+0x210,active_frames);
   actor_move=(gh_enemy202_move){0};actor_move.enemies=s->enemies;actor_move.projectile_factory=&s->om_factory;
   C(!gh_enemy202_move_bind_navigation(&actor_move,&navigation)&&!gh_enemy202_move_bind_scene_jump(&actor_move,&s->scene_at,&room)&&!gh_enemy202_move_bind_opacity(&actor_move,&opacity)&&!gh_enemy202_move_bind_room_state(&actor_move,&s->room_state)&&!gh_enemy202_move_bind_targets(&actor_move,&targets)&&!gh_enemy202_move_bind_player_aux_698(&actor_move,NULL)&&!gh_enemy202_move_bind_impact(&actor_move,&fx));
@@ -216,16 +221,54 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags,
    const uint64_t stale_landing=hash(participant->view.bytes,participant->view.size);live.enemy202->entry.resource.source.generation++;
    C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==0x240548&&hash(participant->view.bytes,participant->view.size)==stale_landing&&!memcmp(&landing_rng,&init->random,sizeof(landing_rng)));live.enemy202->entry.resource.source.generation--;checked_landing_retry=1;
   }
-  if(real_sound&&active_frames==89){
+  if(real_sound&&!close_side&&active_frames==89){
    const uint32_t lost=u32(participant->view.bytes+0x16d4);w32(participant->view.bytes+0x16d4,lost&~0x1000u);
    C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==0x218c48);
    const uint64_t paused=hash(participant->view.bytes,participant->view.size);const gh_game_mt random=init->random;
    C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==0x218c48&&paused==hash(participant->view.bytes,participant->view.size)&&!memcmp(&random,&init->random,sizeof(random)));
    w32(participant->view.bytes+0x16d4,lost);checked_arrival_retry=1;
   }
+  if(close_side&&near_placed&&!checked_idle_retry&&!u32(participant->view.bytes+0x2f4)){
+   const uint32_t lost=u32(participant->view.bytes+0x16d4),home=u32(participant->view.bytes+0x16c4);const uint8_t release=m->original_call.release_previous;
+   for(unsigned bad=0;bad<4;bad++){
+    if(bad==0)w32(participant->view.bytes+0x16d4,lost&~0x1000u);
+    if(bad==1)live.enemy202->entry.resource.source.generation++;
+    if(bad==2)m->original_call.release_previous=0;
+    if(bad==3)w32(participant->view.bytes+0x16c4,1);
+    C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==0x211c08);
+    const uint64_t paused=hash(participant->view.bytes,participant->view.size);const gh_game_mt random=init->random;
+    C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==0x211c08&&paused==hash(participant->view.bytes,participant->view.size)&&!memcmp(&random,&init->random,sizeof(random)));
+    if(bad==0)w32(participant->view.bytes+0x16d4,u32(participant->view.bytes+0x16d4)|(lost&0x1000u));if(bad==3)w32(participant->view.bytes+0x16c4,home);m->original_call.release_previous=release;if(bad==1)live.enemy202->entry.resource.source.generation--;
+   }
+   checked_idle_retry=1;
+  }
+  if(close_side&&near_placed&&!checked_turn_retry&&(u32(participant->view.bytes+0x2f4)&0xffff)==0x800){
+   const uint8_t variant=participant->view.bytes[0x2f7],release=m->original_call.release_previous;
+   for(unsigned bad=0;bad<3;bad++){
+    if(!bad)participant->view.bytes[0x2f7]=2;
+    if(bad==1)live.enemy202->entry.resource.source.generation++;
+    if(bad==2)m->original_call.release_previous=0;
+    C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==0x214298);
+    const uint64_t paused=hash(participant->view.bytes,participant->view.size);const gh_game_mt random=init->random;
+    C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==0x214298&&paused==hash(participant->view.bytes,participant->view.size)&&!memcmp(&random,&init->random,sizeof(random)));
+    participant->view.bytes[0x2f7]=variant;if(bad==1)live.enemy202->entry.resource.source.generation--;m->original_call.release_previous=release;
+   }
+   checked_turn_retry=1;
+  }
   moved=gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size);
   if(moved){fprintf(stderr,"R604 ACTIVE frame%u error%d pc%X stage%u ai%X sub%u state%X sample%X mot%zX seq%zX pos%f,%f,%f timer%X flags%X,%X\n",active_frames,moved,actor_move.frontier,actor_move.stage,actor_move.pending_ai_pc,actor_move.substate67_stage,u32(participant->view.bytes+0x2f4),u32(participant->view.bytes+0x440),live.enemy202->motion.motion.motion.offset,live.enemy202->motion.motion.sequence_offset,*(float*)participant->view.alias_f0,*(float*)(participant->view.alias_f0+4),*(float*)(participant->view.alias_f0+8),u32(participant->view.bytes+0x16c0),u32(participant->view.bytes+0x16d0),u32(participant->view.bytes+0x16d4));fprintf(stderr,"R604 FX flags%X count%u\n",u32(participant->view.bytes+0x3ac)&65535,u32(participant->view.bytes+0x3ac)>>16);for(unsigned j=0;j<(u32(participant->view.bytes+0x3ac)>>16)&&j<8;j++){const uint8_t*r=participant->view.bytes+0x3b0+12*j;fprintf(stderr,"R604 FX%u",j);for(unsigned k=0;k<12;k++)fprintf(stderr," %02X",r[k]);fputc('\n',stderr);}break;}
   C(actor_move.original_returned);
+  if(close_side&&near_placed){
+   if(actor_move.pending_ai_pc==0x218c48&&!u32(participant->view.bytes+0x16c0)&&!u32(participant->view.bytes+0x2f4))near_returned=1;
+   if(actor_move.pending_ai_pc==0x211c08){C(m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==10&&!m->flags);
+    if(m->motion.offset==u32(live.enemy202->entry.resource.bytes+0x98))idle_seen=1;
+    if(m->motion.offset==u32(live.enemy202->entry.resource.bytes+0xb0))idle_turn_seen=1;
+   }
+   if(actor_move.pending_ai_pc==0x214298){C(m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==5&&!m->flags&&
+    ((m->motion.offset==u32(live.enemy202->entry.resource.bytes+0xdc)&&m->sequence_offset==u32(live.enemy202->entry.resource.bytes+0xe0))||
+     (m->motion.offset==u32(live.enemy202->entry.resource.bytes+0xe4)&&m->sequence_offset==u32(live.enemy202->entry.resource.bytes+0xe8))));idle_turn_seen|=m->motion.offset==u32(live.enemy202->entry.resource.bytes+0xdc)?1:2;}
+   if(actor_move.pending_ai_pc==0x2130c8){C(m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==10&&!m->flags&&m->motion.offset==u32(live.enemy202->entry.resource.bytes+0xb0)&&m->sequence_offset==u32(live.enemy202->entry.resource.bytes+0xb4));creep_seen=1;}
+  }
   if(m->motion.offset!=previous_motion){
    if(m->motion.offset==u32(live.enemy202->entry.resource.bytes+0x104)){fall_binds++;C(m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&!m->flags&&m->sequence_offset==u32(live.enemy202->entry.resource.bytes+0x108));const gh_hitarea_object*g=&live.enemy202->hitareas.units[5];C(live.enemy202->hitareas.created[5]&&(u32(g->bytes+0x44)>>16)==0x2e&&u32(g->bytes+0x4c)==1);}
    if(m->motion.offset==u32(live.enemy202->entry.resource.bytes+0x10c)){land_binds++;C(m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&!m->flags);}
@@ -233,9 +276,14 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags,
   }
   if(actor_move.death_effect_create.complete){const gh_effect_create_call*q=&actor_move.death_effect_create;C(q->request.bank==0x58&&q->request.index==2&&q->request.mode==-1&&q->request.selector==-1&&q->request.actor==&participant->view&&q->count==1&&q->configuration_death_part_zero==1);root_births++;}
  }
- unsigned active_draws=0;while(memcmp(&active_seed,&init->random,sizeof(active_seed))&&active_draws<32){uint32_t draw;C(!gh_game_mt_next_0030f348(&active_seed,&draw));active_draws++;}fprintf(stderr,"R604 ACTIVE draws%u\n",active_draws);fprintf(stderr,"R604 300-end state%X pos%.9g,%.9g,%.9g falls%u lands%u roots%u\n",u32(participant->view.bytes+0x2f4),*(float*)participant->view.alias_f0,*(float*)(participant->view.alias_f0+4),*(float*)(participant->view.alias_f0+8),fall_binds,land_binds,root_births);if(real_sound)C(active_frames==90&&moved==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==0x211c08&&actor_move.pending_ai_pc==0x211c08&&actor_move.substate67_stage==40&&checked_arrival_retry&&active_draws==5&&checked_jump_receipt&&checked_landing_retry&&fall_binds==1&&land_binds==1&&root_births==1);else C(active_frames==300&&!moved&&active_draws==7&&checked_jump_receipt&&checked_landing_retry&&fall_binds==6&&land_binds==5&&root_births==5);mt=init->random;
+ unsigned active_draws=0;while(memcmp(&active_seed,&init->random,sizeof(active_seed))&&active_draws<32){uint32_t draw;C(!gh_game_mt_next_0030f348(&active_seed,&draw));active_draws++;}fprintf(stderr,"R604 ACTIVE draws%u\n",active_draws);fprintf(stderr,"R604 300-end state%X pos%.9g,%.9g,%.9g falls%u lands%u roots%u\n",u32(participant->view.bytes+0x2f4),*(float*)participant->view.alias_f0,*(float*)(participant->view.alias_f0+4),*(float*)(participant->view.alias_f0+8),fall_binds,land_binds,root_births);if(close_side||real_sound){fprintf(stderr,"R604 END side%d frame%u pc%X ai%X sub%u state%X draws%u near%d return%d idle%d turn%d creep%d retry%d turnretry%d\n",close_side,active_frames,actor_move.frontier,actor_move.pending_ai_pc,actor_move.substate67_stage,u32(participant->view.bytes+0x2f4),active_draws,near_placed,near_returned,idle_seen,idle_turn_seen,creep_seen,checked_idle_retry,checked_turn_retry);C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&fall_binds==1&&land_binds==1&&root_births==1&&checked_jump_receipt&&checked_landing_retry);
+ if(close_side){C(near_placed&&near_returned&&idle_seen&&checked_idle_retry&&checked_turn_retry&&actor_move.frontier==0x21a538&&actor_move.pending_ai_pc==0x21a538&&!actor_move.substate67_stage&&u32(participant->view.bytes+0x2f4)==0x1500);
+  C(active_frames==(close_side>0?96u:89u)&&active_draws==(close_side>0?10u:8u)&&idle_turn_seen==(close_side>0?2:1)&&creep_seen==(close_side>0));
+ }else C(active_frames==91&&active_draws==5&&checked_arrival_retry&&actor_move.frontier==0x213710&&u32(participant->view.bytes+0x2f4)==0x600);
+ const uint32_t boundary=actor_move.frontier;const uint64_t paused=hash(participant->view.bytes,participant->view.size);const gh_game_mt random=init->random;
+ for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==boundary&&paused==hash(participant->view.bytes,participant->view.size)&&!memcmp(&random,&init->random,sizeof(random)));}else C(active_frames==300&&!moved&&active_draws==7&&checked_jump_receipt&&checked_landing_retry&&fall_binds==6&&land_binds==5&&root_births==5);mt=init->random;
  C(!real_sound||r604_jump_sound_checked==1);
- C(gh_se_voice_active_nodes(voices)>=1);gh_se_voice_info cue;C(!gh_se_voice_query(voices,1,&cue)&&cue.pending&&cue.bank==0&&(cue.program==182||cue.program==183));
+ C(gh_se_voice_active_nodes(voices)>=1);gh_se_voice_info cue;if(!close_side)C(!gh_se_voice_query(voices,1,&cue)&&cue.pending&&cue.bank==0&&(cue.program==182||cue.program==183));
  gh_menu_state menu={0};C(!gh_scene_message_initialize_002aea18(&s->scene_ui,&menu,&room,0));gh_display_state display={0};gh_screen_fade fade={0};C(!gh_display_state_from_elf(&display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff));gh_game_loop loop={.work=&work,.game_state={4}};gh_game_door_bindings db={.work=&work,.loop=&loop,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.messages=&s->scene_ui,.prepare=&s->prepare,.player=&s->title_player,.scene_step=&s->step,.fade=&fade,.display=&display,.external=null_aux,.context=s};C(!gh_game_door_from_elf(&s->door,elf,elf_size));gh_action_step_status action=gh_game_services_room_jump_action(s,&db,jump.bytes,&pc);fprintf(stderr,"R604 door action%d pc%x doorpc%x target%x point%u kind%u flags%u force%u fade%u\n",action,pc,s->door.frontier,s->door.target_room,s->door.point,s->door.kind,s->door.flags,s->door.force3a,fade.time);C(!action&&!pc&&s->door.target_room==0x602&&s->door.point==0&&s->door.kind==0&&s->door.flags==2&&!s->door.force3a&&fade.time==30);
 
  C(!gh_actor_attached_sound_abort(&s->enemy_sound));C(!gh_enemy_ems_release_native(&s->enemies,&pc));C(!gh_enemy_se_banks_destroy(enemy_banks));gh_se_voice_destroy(voices);gh_audio_registry_destroy(audio_registry);C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(id_runtime);free(ids);free(language_core);for(unsigned i=0;i<16;i++)C(!gh_task_threads_cancel(s->scenario_threads,(int32_t)i));C(!gh_task_threads_destroy(s->scenario_threads));s->scenario_threads=NULL;
@@ -243,6 +291,6 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags,
  C(!gh_room_module_release(&s->module)&&!gh_scene_meshes_release_prefix(&s->meshes)&&!gh_scene_dynamic_release(&dynamic)&&!gh_collision_scroll_mutation_release(&s->r100.collision)&&!gh_scene_actors_reset_0012e800(&s->scene_tables));
  C(!gh_game_title_player_release(&s->title_player)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&s->pools)&&!gh_game_room_pack_release(&s->room_pack)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_stage_textures_destroy(textures);free(light);C(hash(raw,rn)==rh&&!memcmp(&mt,&init->random,sizeof(mt)));free(init);for(unsigned i=0;i<10;i++)free(files[i]);free(raw);free(save);free(stage);gh_effect_create_forget_on_owner_destroy(effects);free(core);free(s);
- printf("PASS R604 flags%08X actual20OMS+trueEM25/204 Entry/1500baseHP/scale1.2/NoLost/100room+100actor+100taskWait/A08-real75fall-land58:02-300actor/C1release-rootRetry/real6-7PCM-or-authentic-arrival-boundary/R602Door/9EMS-isolated/heap0\n",flags);
+ printf("PASS R604 flags%08X actual20OMS+trueEM25/204 Entry/1500baseHP/scale1.2/NoLost/100room+100actor+100taskWait/A08-real75fall-land58:02-300actor/C1release-rootRetry/real6-7PCM/near-idle-turn-creep-to21A538-or-far213710/strict-owner-retries/R602Door/9EMS-isolated/heap0\n",flags);
 }
-int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(n);C(elf&&!gh_disc_read_boot_elf(d,0,elf,n));check(d,elf,n,0x80000000u,0);check(d,elf,n,0xc0000000u,0);check(d,elf,n,0x80000000u,1);free(elf);gh_disc_close(d);return 0;}
+int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(n);C(elf&&!gh_disc_read_boot_elf(d,0,elf,n));check(d,elf,n,0x80000000u,0,0);check(d,elf,n,0xc0000000u,0,0);check(d,elf,n,0x80000000u,1,0);check(d,elf,n,0x80000000u,1,1);check(d,elf,n,0xc0000000u,1,-1);free(elf);gh_disc_close(d);return 0;}

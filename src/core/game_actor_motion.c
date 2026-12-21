@@ -1992,7 +1992,7 @@ int gh_actor_motion_r203_em0b_binding(const gh_actor_motion_bindings *b)
 }
 /* Original R203 app12 entrants keep their own MD occurrence after
  * landing. EM08 uses224A28's two unarmed wind-up/chase rows. */
-int gh_actor_motion_r203_em08_owner(const gh_actor_motion_bindings*b)
+static int r203_partner_binding(const gh_actor_motion_bindings*b,unsigned dep,unsigned stamp)
 {
  if(!b||!b->model||!b->work||b->work->room!=0x203||!b->resource||
     !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
@@ -2001,26 +2001,61 @@ int gh_actor_motion_r203_em08_owner(const gh_actor_motion_bindings*b)
     m->work!=b->work||e->b.work!=b->work||e->object.view.bytes!=p||
     !gh_enemy_stage2_is_cem00_entry(&e->request,0x203)||e->request.object_kind!=0x206||
     e->request.appearance!=12||e->request.dependency_flags||
-    e->request.dependency_kind!=0x208||e->request.entry_number!=1||e->initialize.model.occurrence!=1||
+    e->request.dependency_kind!=dep||e->request.entry_number!=stamp||e->initialize.model.occurrence!=(dep==0x208)||
     half(p+0x2fe)!=0x206||rd(p+0x564)!=e->request.dependency_kind||
     rd(p+0x1644)!=e->request.flags||half(p+0x1648)!=e->request.dependency_kind||rd(p+0x164c)||
     half(p+0x640)!=e->request.entry_number||p[0x1650]!=12||p[0x1651]!=e->request.entry_number||
-    rd(p+0x6ec)||(int16_t)half(p+0x54a)<=0||
+    rd(p+0x6ec)||
     b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||b->resource_bytes<0x1e2c||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
     b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
  return 1;
 }
+int gh_actor_motion_r203_em08_binding(const gh_actor_motion_bindings*b)
+{
+ return r203_partner_binding(b,0x208,1);
+}
+int gh_actor_motion_r203_em1c_binding(const gh_actor_motion_bindings*b)
+{
+ return r203_partner_binding(b,0x21c,2)&&gh_enemy_entry_model_requests_weapon(b->model,0x366)&&
+    !rd(b->model->root.bytes+0x6f0);
+}
+int gh_actor_motion_r203_em08_owner(const gh_actor_motion_bindings*b)
+{
+ return gh_actor_motion_r203_em08_binding(b)&&(int16_t)half(b->model->root.bytes+0x54a)>0;
+}
+
 int gh_actor_motion_r203_charge_owner(const gh_actor_motion_bindings*b)
 {
  return gh_actor_motion_r203_em0b_owner(b)||gh_actor_motion_r203_em08_owner(b);
 }
 
+/* Damage is retained across the switch to an MD1 death C1. Walking
+ * into 15/2B takes the original 3. 1B's 901 window doubles it. */
+int gh_actor_motion_r203_partner_lethal(const uint8_t *p)
+{
+ const uint32_t power=rd(p+0x17b4);
+ return (power==3||(power==6&&rd(p+0x564)==0x208))&&!half(p+0x54a)&&rd(p+0x17ac)&&rd(p+0x17ac)<=power;
+}
+
 static int r203_partner_windup_parameters(const gh_actor_motion_bindings*b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
- if(!gh_actor_motion_r203_em08_owner(b))return 0;
+ const int shield=gh_actor_motion_r203_em1c_binding(b);
+ if(!shield&&!gh_actor_motion_r203_em08_binding(b))return 0;
  const uint8_t*p=b->model->root.bytes;
+ if(half(p+0x2f4)==2){
+  if(start||blend!=5||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||flags!=2u*p[0x17c3]||
+     !gh_actor_motion_r203_partner_lethal(p))return 0;
+  const unsigned base=shield?0x1338:0x1760;
+  for(unsigned row=base;row<=base+8;row+=8)
+   if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+  return 0;
+ }
+ if((int16_t)half(p+0x54a)<=0)return 0;
+ if(!start&&blend==10&&!p[0x2f6]&&!p[0x2f7]&&flags==(p[0x17c3]?2u:0u)&&
+    (half(p+0x2f4)==0x6b00||half(p+0x2f4)==0x6c00)&&b->resource_bytes>=0x1ea8)
+  return motion==rd(b->resource+0x1ea0)&&candidate==rd(b->resource+0x1ea4);
  if(start||blend!=3||half(p+0x2f4)!=0x1b00||p[0x2f7]||flags!=(p[0x17c3]?2u:0u))return 0;
  if(p[0x2f6]==4||p[0x2f6]==6){
   const size_t finish=p[0x2f6]==4?0x96c:0x1e2c;
@@ -2069,8 +2104,11 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
 {
  if(!b||!b->model)return 0;
  if(b->work&&b->work->room==0x203&&b->model->root.bytes&&b->model->root.size>0x17c3&&
-    half(b->model->root.bytes+0x2fe)==0x206&&half(b->model->root.bytes+0x2f4)==0x1b00&&
-    rd(b->model->root.bytes+0x564)==0x208)
+    half(b->model->root.bytes+0x2fe)==0x206&&
+    ((rd(b->model->root.bytes+0x564)==0x21c&&half(b->model->root.bytes+0x2f4)==2)||
+    (rd(b->model->root.bytes+0x564)==0x208&&
+    (half(b->model->root.bytes+0x2f4)==2||half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x6b00||
+     half(b->model->root.bytes+0x2f4)==0x6c00))))
   return r203_partner_windup_parameters(b,motion,candidate,start,blend,flags);
  if(r608_event_motion(b,motion,candidate,start,blend,flags))return 1;
  if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;

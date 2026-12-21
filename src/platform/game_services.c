@@ -14990,7 +14990,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   else if((placed_item&&model->work==s->b.work&&
       gh_om_placed_item_class(placed_item,s->b.work->room))||
       kind==0x363||(placed_item&&model->work==s->b.work&&gh_om_placed_ground_sparkle(model,position,yaw_bits))||(s->b.work->room==0x101&&kind==0x3c3)||
-      ((gh_om_roulette_orbs(kind)||kind==0x3c1||kind==0x3c3)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
+      ((gh_om_roulette_orbs(kind)||kind==0x3c1||kind==0x3c2||kind==0x3c3)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
        gh_om_factory_runtime_item_owner(&s->om_factory,&model->root,kind,&registered_item)&&
        &registered_item->initialization->model==model)||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
       (kind==0x3d8&&gh_om_runtime_pickup_supported(s->b.work->room,kind))||(kind>=0x3d3&&kind<=0x3d7))
@@ -15838,9 +15838,10 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
  /* 2925EC..292610 chooses currency independently of room/dependency.
   * Only this exact live death cursor may extend the native item domain. */
- if((kind==0x3c4&&(live.move202->death_fade_phase==7||s->b.work->room==0x203))||
+ if((kind==0x3c2&&s->b.work->room==0x203)||
+    (kind==0x3c4&&(live.move202->death_fade_phase==7||s->b.work->room==0x203))||
     (kind==0x3c3&&!live.move202->death_drop_registered&&
-     (s->b.work->room==0x102||s->b.work->room==0x105||
+     (s->b.work->room==0x102||s->b.work->room==0x105||s->b.work->room==0x203||
       gh_enemy_entry_model_is_r103_balcony(live.model))))
   return gh_enemy202_move_has_selected_currency_drop(live.move202,enemy,kind)?1:-1;
  /* The suspended move owns this exact selected item and its pending
@@ -15902,7 +15903,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
   *frontier=0x2929a8;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
  const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind&&!boss_drop&&!key_drop&&!wave4_loot&&
-     !(registered&&(kind==0x3c3||(kind==0x3c4&&s->b.work->room==0x203))),frontier);
+     !(registered&&(kind==0x3c2||kind==0x3c3||(kind==0x3c4&&s->b.work->room==0x203))),frontier);
  return !status?GH_ACTOR_MOTION_OK:status==GH_OBJSTEP_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
 }
 
@@ -15971,10 +15972,12 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  const gh_om_health_pickup *heal=gh_om_item_health_001c0678(&s->om_factory,item,(uint16_t)kind);
  /* The arena 30A drop also uses the live D8 item. 429AC0 selects
   * 1C1610, which awards 2000 and chooses CORE DC or transformed 2:C8. */
- if(kind==0x3d6||kind==0x3d7||(kind==0x3d8&&room==0x103)||
+ if(kind==0x3c2||kind==0x3d6||kind==0x3d7||(kind==0x3d8&&room==0x103)||
     ((kind==0x3c3||kind==0x3c4||kind==0x3d8)&&room==0x105)){
   const gh_om_object *owner=NULL;
   if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
+  if(kind==0x3c2&&(!gh_om_runtime_pickup_supported(room,kind)||
+     u32(item->bytes+0x2f4)!=0x40000u||item->bytes[0x660]!=1))return GH_OBJSTEP_ARGUMENT;
  }
  /* 429AC0[3D7-3BC] ->1C15CC. The registered D7 drop awards 1000
   * and issues CORE DE or the transformed player's 2:C8. */
@@ -15985,9 +15988,11 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */
  const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);
+ /* 429AD8 ->1C1750: 1000, CORE DC or transformed2:C8. */
+ const int thousand_currency=kind==0x3c2&&gh_om_runtime_pickup_supported(room,kind);
  if(kind==0x3df&&gh_om_runtime_pickup_supported(room,kind))return om_attack_boost_0012c708(s,pickup,item,frontier);
  if(!(kind==0x3d6||
-      (kind==0x3c4&&gh_om_runtime_pickup_supported(room,kind))||heal||d7_currency||key_card||road_key||placed_currency||large_currency||devil_currency))return GH_OBJSTEP_ARGUMENT;
+      (kind==0x3c4&&gh_om_runtime_pickup_supported(room,kind))||heal||d7_currency||key_card||road_key||placed_currency||large_currency||thousand_currency||devil_currency))return GH_OBJSTEP_ARGUMENT;
  *frontier=0;
  const gh_title_player_view *player=&s->title_player.view;
  uint8_t *work=(uint8_t *)s->b.work;
@@ -16008,7 +16013,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    count=count>=8?9:count<-1?0:count+1;
    memcpy(save+offset,&count,sizeof(count));
   }else if(!heal||hp==maximum){
-   const int payout=heal?heal->gold:devil_currency?2000:d7_currency?1000:large_currency?500:placed_currency?placed_currency:200;
+   const int payout=heal?heal->gold:devil_currency?2000:(d7_currency||thousand_currency)?1000:large_currency?500:placed_currency?placed_currency:200;
    const uint32_t before=u32(save+0x20);
    const gh_object_step_status status=gh_om_item_gold_001c2408(initializer->save,s->b.work,(uint32_t)payout);
    if(status){*frontier=0x1fa750;return status;}
@@ -16035,7 +16040,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   }
   /* Original 13E2F8 returns without drawing. The live HUD consumes +24/+28. */
   const int devil=(u32(player->bytes+0x15f4)&0x1000u)!=0;
-  const int16_t program=heal?heal->program:(placed_currency||devil_currency)?0xdc:(d7_currency||large_currency)?0xde:
+  const int16_t program=heal?heal->program:(placed_currency||devil_currency||thousand_currency)?0xdc:(d7_currency||large_currency)?0xde:
       (key_card||road_key)?0xd3:0xd4;
   pickup->sound=(gh_motion_sound_request){.model=&s->player_model,.actor=player,
       .bank=devil?2:0,.program=devil?200:program};

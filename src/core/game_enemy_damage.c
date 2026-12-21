@@ -5837,6 +5837,40 @@ static int twin_evade_strike_post(const gh_enemy_actor *enemy,const gh_title_pla
         word(p+0x17b4)==8&&twin_evade_strike(enemy,player);
 }
 
+/* 224A28 phase 3 charges through the 901 interval. The original
+ * 20A4CC critical path doubles the punch before 28FB88 and clears bit 23.
+ * 20A690 excludes dependency 208 from the bank-1 program-2A override. */
+static int partner_square_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
+{
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const int shield=gh_actor_motion_r203_em1c_binding(&m->b);
+    if((shield?(!gh_registered_equipment_owner(&enemy->entry,gh_enemy_timers_held_weapon(&enemy->timers),0x366)||
+        enemy->timers.loose||enemy->timers.room_weapon_handle):!gh_actor_motion_r203_em08_binding(&m->b))||
+       !registered_player_take(enemy,body,player,0x206)||
+       !owned_reaction_invocation(enemy)||!square_combo_packet(body)||word(body->bytes+0x4c)!=3||
+       word(player->bytes+0x2f4)!=0x10b00||p[0x17c3]>1||p[0x17b8]!=2||p[0x17b9]!=3||
+       p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=2||
+       (word(p+0x16d0)&0x46020u)||(word(p+0x16d4)&0x180040u)||
+       !isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
+       !(number(p+0x1740)<=0)||!(number(p+0x1734)<=0)||!(number(p+0x17cc)<=0))return 0;
+    const unsigned hp=half(p+0x54a),flags=half(p+0x3ac);
+    const unsigned power=!shield&&flags==0x901?6:flags==0?3:0;
+    const uint32_t state=word(p+0x2f4);
+    if(!power)return 0;
+    if(post){
+        if(state!=2||!gh_actor_motion_r203_partner_lethal(p)||word(p+0x17b4)!=power)return 0;
+    }else if(!hp||hp>power||(shield?state!=0x10600:power==6?state!=0x31b00:state!=0x1500&&state!=0x2b00))return 0;
+    const size_t seq=m->sequence_offset;
+    if(seq>m->b.resource_bytes-0x1c)return 0;
+    const unsigned count=half(m->b.resource+seq+0x12);
+    if(shield)return arena_motion_sample_pair(m,p,0x10c0,0x10c4,10,2u*p[0x17c3],count,0);
+    if(power==3)return arena_motion_sample_pair(m,p,0x1578,0x157c,10,2u*p[0x17c3],count,0);
+    return count&&(arena_motion_sample_pair(m,p,0x1e20,0x1e24,3,2u*p[0x17c3],count,0x901)||
+                   arena_motion_sample_pair(m,p,0x1e20,0x1e28,3,2u*p[0x17c3],count,0x901));
+}
+
 /* The three EM0B melee choices share a C1 call and a normal/Heat
  * SEQ pair. Verify the live published Take before Heat, HP or MT changes. */
 static int em0b_melee_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
@@ -5891,6 +5925,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          !r104_player_punch(enemy,view->bytes,7)&&
          !(power==25&&back_circle_contact(enemy,player,0x0f))&&
          !(power==3&&em0b_melee_take(enemy,player,0))&&
+         !(power==(half(view->bytes+0x3ac)==0x901?6:3)&&partner_square_take(enemy,player,0))&&
          !(r200_em1a_triangle(enemy,view->bytes)&&power==12&&
            word(player->bytes+0x2f4)==0x00010b00u)&&
          !(r200_em02_triangle(enemy,view->bytes)&&word(player->bytes+0x2f4)==0x00010b00u&&
@@ -10846,6 +10881,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+3u||
          word(p+0x17b4)!=3))))return stop(frontier,0x20a178);
     const int side_heat=heat_contact&&enemy->entry.b.work->room==0x101;
+    const int partner_square=(dependency==0x208||dependency==0x21c)&&rank==1&&effect==7&&partner_square_take(enemy,player,0);
     const int em0b_square=dependency==0x20b&&rank==1&&effect==7&&em0b_melee_take(enemy,player,0);
     const int r200_triangle=triangle&&r200_em02_triangle(enemy,p)&&
         word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==0xa&&rank==1&&
@@ -11152,7 +11188,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
            !(hp&&rank==2&&registered_md2_exhaustion(enemy,p,player)&&word(p+0x17b4)==12&&
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))
             return stop(frontier,0x20a394);
-        if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && !em0b_square && dependency != 0x20a) ||
+        if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && !em0b_square && !partner_square && dependency != 0x20a) ||
             (effect==7&&dependency==0x20a&&enemy->entry.request.object_kind==0x204&&
              half(p+0x2f4)==0x1401&&hp<=opening_square_power&&md2_contact!=R103_MD2_FLIP) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
@@ -11238,7 +11274,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
         const int side_grab=triangle&&dependency==0x20f&&word(p+0x2f4)==0x14b00;
-        const int verified_motion = balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = partner_square || balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -11879,9 +11915,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p));
         const int lethal_em0f=em0f_kick&&word(p+0x17ac)&&word(p+0x17ac)<=12&&word(p+0x17b4)==12;
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 || lethal_em0f ||
-             r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal || flip_lethal || em0b_square) &&
+             r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal || flip_lethal || em0b_square || partner_square) &&
             !half(p + 0x54a) && rank &&
-            (triangle||rank < 3) && (p[0x17bd] == 1 || lethal_wave4 || lethal_em27 || lethal_em0f || em0b_square) &&
+            (triangle||rank < 3) && (p[0x17bd] == 1 || lethal_wave4 || lethal_em27 || lethal_em0f || em0b_square || partner_square) &&
             !(flags & 0x2cu) && !(behavior & excluded_behavior) &&
             !(status & 0x180040u) && !(p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
             p[0x2f4] = triangle ? 1 : 2;
@@ -12512,12 +12548,14 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *em0b_source=NULL;
     const int em0b=effect==7&&word(p+0x564)==0x20b&&
         !gh_hitarea_object_last_hit_actor(body,&em0b_source)&&em0b_melee_take(enemy,em0b_source,1);
-    if (!isfinite(timer) || (!em0b && !catapult && !grenade && !shockwave && !r104_punch && !r105_square && !balcony_square && !body_collateral &&
+    const int partner=effect==7&&(word(p+0x564)==0x208||word(p+0x564)==0x21c)&&
+        !gh_hitarea_object_last_hit_actor(body,&em0b_source)&&partner_square_take(enemy,em0b_source,1);
+    if (!isfinite(timer) || (!partner && !em0b && !catapult && !grenade && !shockwave && !r104_punch && !r105_square && !balcony_square && !body_collateral &&
          !registered_em02_combo_post(enemy,p,effect) && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy,p,effect)) ||
-        (amplified && !attached19 && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
+        (amplified && !partner && !attached19 && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
          !r101_key_carrier_punch(enemy,p,effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,effect)) && !r101_side_arena_punch(enemy,p,effect) &&
          !registered_amplified && !r105_square && !(triangle && (word(p+0x564)==0x20f||registered_default_triangle_post(enemy,p,effect)||
@@ -13064,7 +13102,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     /* Original271CAC reaches271CF8 only when manager+514 <=0.
      * The authenticated positive-manager contacts above use CORE0:C,
      * independently of amplified/critical fields and292F08 byte538. */
-    if (amplified && !manager_active &&
+    const int partner=take_effect==7&&!call->effect&&(dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1);
+    if (amplified && !manager_active && !partner &&
         (!(take_effect==0x2a&&gh_enemy_heat_exhaustion_post(enemy,p,player)&&wave4_attack_expiry(&enemy->entry.initialize.model.model))&&
          !r105_square && !attached19 && !registered_em00_amplified_post(enemy,p,take_effect) && !amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,take_effect)) &&
@@ -13089,7 +13128,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int balcony_square=take_effect==7&&!call->effect&&reaction==1&&
         gh_enemy_balcony_strike_post(enemy,player);
     const int em0b=take_effect==7&&!call->effect&&dependency==0x20b&&em0b_melee_take(enemy,player,1);
-    if ((!em0b && !r105_square && !balcony_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !slide_body && !carrier_scenery && !scenery_reaction_enemy(enemy,p) :
+    if ((!partner && !em0b && !r105_square && !balcony_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !slide_body && !carrier_scenery && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !(dependency==0x20f?west_triangle_reaction&&gh_enemy_r101_em0f_kick_post(enemy,player):triangle_take_supported(enemy,p,call->effect)) && !back_circle &&
             !standing &&

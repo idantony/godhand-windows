@@ -1,5 +1,6 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic error "-Wshadow"
+#include "r203_esp02_trans_fixture.inc"
 /* Original ESP02 integration/query from an actual registered EST63 row.
  * Every mutation negative restores the same native owner; no forged slots. */
 static void verify_r203_esp02_move(const gh_effects_frame_bindings*frame,const gh_actor_model*model)
@@ -32,6 +33,7 @@ static void verify_r203_esp02_move(const gh_effects_frame_bindings*frame,const g
  gh_effect_status status=gh_game_esp_update_002fbed0(&pending,&update,creation.slot,creation.serial);if(status)fprintf(stderr,"ESP02 missing geometry resumed status%d pc%X stage%u/%u\n",status,pending.frontier,pending.stage,pending.esp02_stage);
  C(!status&&pending.complete&&pending.esp02_stage==6&&!pending.esp02_hit&&!memcmp(&before,&frame->init->random,sizeof(before)));
  C(frame->actors->ray.mask174==3&&frame->actors->ray.flags178==0x24&&!frame->actors->ray.hit_kind180);
+ verify_r203_esp02_draw(frame,model,creation.slot,creation.serial);
  unsigned misses=1,hits=0,age=1;
  for(;age<100;age++){
   gh_esp_update_call next={0};status=gh_game_esp_update_002fbed0(&next,&update,creation.slot,creation.serial);if(status)fprintf(stderr,"ESP02 native age%u e%d pc%X phase%u\n",age,status,next.frontier,next.esp02_stage);C(!status&&next.complete&&!memcmp(&before,&frame->init->random,sizeof(before)));

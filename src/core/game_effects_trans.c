@@ -75,12 +75,13 @@ static gh_effect_status project_screen_sprite(gh_game_effects_trans*s,const gh_e
 }
 static gh_effect_status packet_sprite(gh_game_effects_trans*s,const gh_effect_esp_view*v){
  const uint8_t*p=v->payload;uint32_t flags=word(p+0x11c);
+ if(v->type==2&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v))return fail(s,0x2e28d0,GH_EFFECT_UNSUPPORTED);
  if(v->type==0x16&&!gh_effect_esp_type16_copies(s->b.storage.effects,v))return fail(s,0x2f34b0,GH_EFFECT_UNSUPPORTED);
  const int gradient=v->type==1;
  const int grenade_gradient=gradient&&word(p+0x23a)==0x00060058u;
  if(grenade_gradient&&(v->actor||v->selector||word(v->record.bytes+4)!=0x00c00000u))
   return fail(s,0x2e1730,GH_EFFECT_UNSUPPORTED);
- const uint32_t vtable=gradient?0x44e090u:v->type==0x15?0x44ef08u:v->type==0x16?0x44efa0u:v->type==0x1a?0x44f270u:v->type==0x26?0x44f880u:0x44fad0u;
+ const uint32_t vtable=gradient?0x44e090u:v->type==0x15?0x44ef08u:v->type==0x16?0x44efa0u:v->type==0x1a?0x44f270u:v->type==0x26?0x44f880u:v->type==2?0x44e238u:0x44fad0u;
  if(word(p+0xf0)!=vtable)return fail(s,0x2feb18,GH_EFFECT_UNSUPPORTED);
  if(!s->call_stage){
   const uint32_t actor_flags=v->retired_actor.valid?v->retired_actor.flags:
@@ -748,7 +749,7 @@ static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bind
   s->serial=s->call_stage=0;
   continue;
  }
- if(v.type==0x1a||v.type==0||v.type==1){gh_effect_status status=packet_sprite(s,&v);if(status)return status;if(s->pending){if(!b->emit)return fail(s,s->packet.original_callee,GH_EFFECT_UNSUPPORTED);status=b->emit(b->context,&s->packet);if(status)return fail(s,s->packet.original_callee,status);s->pending=0;s->enqueued++;}s->serial=s->call_stage=0;s->sprite_material=NULL;continue;}if((v.type==0x13&&word(v.payload+0xf0)==0x44ec68u)||
+ if(v.type==0x1a||v.type==0||v.type==1||v.type==2){gh_effect_status status=packet_sprite(s,&v);if(status)return status;if(s->pending){if(!b->emit)return fail(s,s->packet.original_callee,GH_EFFECT_UNSUPPORTED);status=b->emit(b->context,&s->packet);if(status)return fail(s,s->packet.original_callee,status);s->pending=0;s->enqueued++;}s->serial=s->call_stage=0;s->sprite_material=NULL;continue;}if((v.type==0x13&&word(v.payload+0xf0)==0x44ec68u)||
     (v.type==0x18&&word(v.payload+0xf0)==0x44f078u)){s->serial=s->call_stage=0;continue;}
  if(v.type==5&&word(v.payload+0xf0)==0x44e640u&&
      !v.payload[0x2cb]&&gh_effect_enemy_light_esp_is_bound(b->storage.effects,&v)){

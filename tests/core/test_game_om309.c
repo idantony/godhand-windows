@@ -197,7 +197,7 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
 {
  const int heat=kind==0x3e2;
  char path[24];snprintf(path,sizeof(path),"om/om%02x.dat",kind&255u);
- const int currency=kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7;
+ const int currency=kind==0x3c2||kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7;
  size_t bytes;uint8_t *data=load(disc,path,&bytes);
  static const struct {unsigned kind,bytes;float fraction;int16_t gold,program;} health[]={
   {0x3c1,12640,0.2f,100,0xd3},{0x3c8,9056,0.3f,200,0xd2},
@@ -205,7 +205,7 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
  };
  unsigned slot=0,count=sizeof(health)/sizeof(health[0]);
  while(slot<count&&health[slot].kind!=kind)slot++;
- C(bytes==(slot<count?health[slot].bytes:kind==0x3c3?16480u:kind==0x3c4?16352u:currency?10208u:5472u));
+ C(bytes==(slot<count?health[slot].bytes:kind==0x3c2?17376u:kind==0x3c3?16480u:kind==0x3c4?16352u:currency?10208u:5472u));
  gh_stage_slots slots={0};gh_game_objects *resources=NULL;
  C(!gh_game_objects_create(&slots,1,&resources)&&!gh_stage_slots_reset(&slots,NULL));
  int added=0;C(!gh_game_objects_add_pinned_001fece0(resources,kind,data,bytes,&added)&&added);
@@ -1640,6 +1640,9 @@ int main(int argc,char**argv){C(argc==3||argc==4);check_gold_queue();check_carry
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x103);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d6,0x105);
+ /* Actual ISO omc2.dat, 316540/1C0068: same registered Init/scale2,
+  * capacity NULL/retry, native Move, strict award boundary and full mode3. */
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c2,0x203);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c3,0x102);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c3,0x103);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c3,0x105);

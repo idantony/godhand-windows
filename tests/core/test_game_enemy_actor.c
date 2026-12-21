@@ -481,6 +481,7 @@ static void check_r203_bars(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,gh
 #include "r203_1f_tail_fixture.inc"
 
 #include "r203_evade_fx_fixture.inc"
+#include "r203_em08_fx_fixture.inc"
 /* R201 EM08, R205 EM01 and R204 EM05, including an initially deferred-only EMS owner.
  * The ordinary cEm00 virtual Init remains the sole implementation. */
 static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent,uint16_t target,int common3)

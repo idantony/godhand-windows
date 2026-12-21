@@ -9,6 +9,85 @@ static int r203_arrival_owner(const gh_enemy202_move*s,const uint8_t*p)
   gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&registered_motion(&s->runtime)&&
   p[0x17c3]<=1&&word(p+0x564)==e->request.dependency_kind;
 }
+static int r203_held_shield(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(word(p+0x564)!=0x21c||!r203_arrival_owner(s,p)||half(p+0x640)!=2)return 0;
+ const gh_enemy_timers *t=&s->enemy->timers;
+ return !word(p+0x6f0)&&!t->loose&&!t->room_weapon_handle&&gh_enemy_entry_model_requests_weapon(s->runtime.motion->b.model,0x366)&&
+    gh_registered_equipment_owner(&s->enemy->entry,gh_enemy_timers_held_weapon(t),0x366);
+}
+/* 444770[8] -> 265808. 444BD0[3] -> 267538 does not use
+ * EM0B's facing check before its first draw. The phase-zero guard
+ * requires the original empty +700 slot, including on a retry. */
+static gh_actor_motion_status r203_em08_choice(gh_enemy202_move *s,uint8_t *p,float d,unsigned heat,int *chosen)
+{
+ if(!gh_actor_motion_r203_em08_owner(&s->runtime.motion->b)||word(p+0x700))
+    return stop(s,0x265808,GH_ACTOR_MOTION_UNSUPPORTED);
+ gh_game_mt *mt=&s->enemy->b.entry.init->random,random=*mt;
+ uint32_t draw;
+ if(d<(heat<2?4.0f:6.25f)){
+    if(number(word(p+0x16e4))<=0){
+        if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!(draw&3u)){
+            *mt=random;put(p+0x16e4,0x43960000);enemy_decision(p,0,0x2d,0);*chosen=1;
+            return GH_ACTOR_MOTION_OK;
+        }
+    }
+    if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!(draw&3u)){
+        *mt=random;enemy_decision(p,0,0x0a,1);*chosen=1;return GH_ACTOR_MOTION_OK;
+    }
+    if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    return commit_attack_0026ee40(s,p,random,heat,(draw&1u)?0x2b:0x15,100,0,chosen);
+ }
+ if(word(p+0x16e0)||d<=6.25f||d>=225)return GH_ACTOR_MOTION_OK;
+ if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+ const uint32_t route=word(p+0x16d4);
+ if(!(draw&1u)||(route&0x800u)){
+    /* At 2675F4 the 0E alternative needs a non-null companion.
+     * Its preceding draw is consumed even when the slot is empty. */
+    if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    put(p+0x16d4,route&~0x800u);
+    if(d<16)return commit_attack_0026ee40(s,p,random,heat,0x2a,100,0,chosen);
+ }
+ *mt=random;put(p+0x16e0,30);return GH_ACTOR_MOTION_OK;
+}
+/* EM1C skips the player-facing timer. Its authored left-hand item
+ * matters at 265638 and 267BCC, even though the right hand is empty. */
+static gh_actor_motion_status r203_shield_choice(gh_enemy202_move *s,uint8_t *p,float d,unsigned heat,int *chosen)
+{
+ if(!r203_held_shield(s,p))return stop(s,0x26368c,GH_ACTOR_MOTION_UNSUPPORTED);
+ gh_enemy_actor *enemy=s->enemy;
+ if(!(word(p+0x16d0)&0x80000u)&&(int32_t)word(p+0x16ec)<=0&&
+    (int16_t)half(p+0x54a)<(int16_t)half(p+0x548)/3&&d>16&&d<64){
+    float origin[3];const gh_title_player_view *actor=&enemy->entry.object.view;
+    if(!position(actor,origin)||s->targets.pools!=enemy->b.entry.pools||
+       s->targets.actors!=enemy->b.actors||s->targets.player!=s->player)
+        return stop(s,0x291010,GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_player_target peer={0};uint32_t pc=0;
+    gh_player_target_status status=gh_enemy_target_from_00291010(&s->targets,enemy->b.entry.init,
+        origin,number(word(p+0x104)),8,number(0x40490fdb),actor,&peer,&pc);
+    if(status)return stop(s,pc?pc:0x291010,status==GH_PLAYER_TARGET_UNSUPPORTED?
+        GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE);
+    if(!peer.handle){
+        put(p+0x16d0,word(p+0x16d0)|0x80000u);
+        return commit_attack_0026ee40(s,p,enemy->b.entry.init->random,heat,0x43,0,300,chosen);
+    }
+ }
+ gh_game_mt random=enemy->b.entry.init->random;uint32_t draw;
+ if(d<(heat<2?4.0f:6.25f)){
+    if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!(draw&3u))return commit_attack_0026ee40(s,p,random,heat,0x16,100,0,chosen);
+    if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    return commit_attack_0026ee40(s,p,random,heat,draw%3u?0x15:0x4b,100,0,chosen);
+ }
+ if(word(p+0x16e0)||d>=20.25f)return GH_ACTOR_MOTION_OK;
+ if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!(draw%3u)&&(int16_t)half(p+0x54a)<(int16_t)half(p+0x548)/2)
+    return commit_attack_0026ee40(s,p,random,heat,0x16,100,0,chosen);
+ if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+ return commit_attack_0026ee40(s,p,random,heat,draw%3u?0x48:0x4b,100,draw%3u?30:0,chosen);
+}
 /* 241500 can hand off only from the app12 waiter's own C1. The
  * subsequent samples must keep the correct airborne or landing pair. */
 static int r203_jump75_owner(const gh_enemy202_move *s,const uint8_t *p)

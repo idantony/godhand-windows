@@ -332,7 +332,7 @@ unsigned gh_om_roulette_orbs(uint32_t kind)
 int gh_om_runtime_field_item(uint32_t kind)
 {
  switch(kind){
- case 0x3c1: case 0x3c3: case 0x3c4: case 0x3c8:
+ case 0x3c1: case 0x3c2: case 0x3c3: case 0x3c4: case 0x3c8:
  case 0x3d0: case 0x3d1: case 0x3d6: case 0x3d7: case 0x3d8: case 0x3d9:
  case 0x3df: case 0x3e2: case 0x3e3:
   return 1;
@@ -345,7 +345,7 @@ int gh_om_item_factory_class(uint16_t kind)
 {
  /* The registered 316540 / 1C0068 factory supplies these global DATs. */
  return kind==0x3c1||kind==0x3c8||kind==0x3d0||kind==0x3d1||
-        kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7||kind==0x3e2||gh_om_roulette_orbs(kind);
+        kind==0x3c2||kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7||kind==0x3e2||gh_om_roulette_orbs(kind);
 }
 
 int gh_om_runtime_item_class(const gh_om_object *o)
@@ -385,8 +385,9 @@ int gh_om_runtime_item_resource(const gh_om_object *o)
 
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
- /* The two currency sizes share a constructor. Track pickup coverage separately. */
- if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105;
+ /* The currency sizes share a constructor. Track pickup coverage separately. */
+ if(kind==0x3c2)return room==0x203;
+ if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105||room==0x203;
  if(kind==0x3c4)return (room>=0x100&&room<=0x105)||room==0x203;
  return gh_om_item_factory_class(kind)||
         ((room==0x100||room==0x102||room==0x103||room==0x105)&&kind==0x3d8)||

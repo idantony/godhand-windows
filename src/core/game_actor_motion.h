@@ -64,6 +64,9 @@ typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion
  * with blend3/zero respectively. Flags and blend remain separate arguments. */
 /* Registered EM06/R203 leader identity for shared224A28/225E30 C1 calls. */
 int gh_actor_motion_r203_em0b_owner(const gh_actor_motion_bindings *);
+int gh_actor_motion_r203_partner_lethal(const uint8_t *);
+int gh_actor_motion_r203_em1c_binding(const gh_actor_motion_bindings *);
+int gh_actor_motion_r203_em08_binding(const gh_actor_motion_bindings *);
 int gh_actor_motion_r203_em08_owner(const gh_actor_motion_bindings *);
 int gh_actor_motion_r203_em0b_binding(const gh_actor_motion_bindings *);
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t motion,

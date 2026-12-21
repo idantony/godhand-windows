@@ -1,4 +1,5 @@
-/* Original224A28 on the actual two app12 EMS owners after arrival. */
+static void verify_r203_em08_first_batch(gh_enemy_actor*,const gh_enemy_actor_bindings*,gh_title_player_view*,const void*,size_t,gh_game_mt*,const gh_enemy202_move*);
+/* Original224A28 on the actual EM08 app12 EMS owner after arrival. */
 static void verify_r203_partner_windup(gh_enemy_ems_live live[2],const gh_enemy_actor_bindings*b,
  const gh_bundle*room,gh_scene_nearcheck*nav,gh_scene_at_manager*areas,
  const gh_object_opacity_environment*opacity,gh_title_player_view*player,const void*elf,size_t elf_size)
@@ -27,8 +28,21 @@ static void verify_r203_partner_windup(gh_enemy_ems_live live[2],const gh_enemy_
    gh_game_mt before=init->random;unsigned seen=0;int boundary=0;
    for(unsigned frame=0;frame<160;frame++){
     gh_enemy202_move move={0};C(!gh_enemy202_move_bind_navigation(&move,nav)&&!gh_enemy202_move_bind_scene_jump(&move,areas,room)&&!gh_enemy202_move_bind_opacity(&move,opacity));
-    const gh_effect_create_bindings fx={.storage=release,.work=b->entry.work,.random=&init->random,.model=m->b.model,.atan_coeff=b->atan_coeff};C(!gh_enemy202_move_bind_impact(&move,&fx));
-    const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,e,player,elf,elf_size);
+    const gh_effect_create_bindings fx={.storage=release,.work=b->entry.work,.random=&init->random,.model=m->b.model,.atan_coeff=b->atan_coeff};const int batch_entry=p[0x2f6]>=2;if(!batch_entry)C(!gh_enemy202_move_bind_impact(&move,&fx));
+    gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,e,player,elf,elf_size);
+    if(batch_entry&&status){
+     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x306528&&p[0x2f6]==3);
+     const uint8_t*record=gh_effect_registered_r203_evade_record(m->b.model,&e->entry.object.view);C(record&&record[8]==12);
+     const gh_game_mt paused_mt=init->random;const size_t candidate=m->original_call.candidate_offset;
+     m->original_call.candidate_offset^=4;C(!gh_effect_registered_r203_evade_record(m->b.model,&e->entry.object.view));m->original_call.candidate_offset=candidate;
+     p[0x3bd]^=1;C(!gh_effect_registered_r203_evade_record(m->b.model,&e->entry.object.view));p[0x3bd]^=1;
+     const uint32_t placement=e->entry.request.flags;e->entry.request.flags^=8;C(!gh_effect_registered_r203_evade_record(m->b.model,&e->entry.object.view));e->entry.request.flags=placement;
+     C(gh_effect_registered_r203_evade_record(m->b.model,&e->entry.object.view)&&!memcmp(&paused_mt,&init->random,sizeof(paused_mt)));
+     uint8_t*raw=malloc(e->entry.object.view.size);C(raw);memcpy(raw,p,e->entry.object.view.size);
+     C(gh_enemy202_move_00208be0(&move,e,player,elf,elf_size)==status&&move.frontier==0x306528&&
+       !memcmp(raw,p,e->entry.object.view.size)&&!memcmp(&paused_mt,&init->random,sizeof(paused_mt)));free(raw);
+     C(!gh_enemy202_move_bind_impact(&move,&fx));status=gh_enemy202_move_00208be0(&move,e,player,elf,elf_size);
+    }
     seen|=1u<<p[0x2f6];
     if(status){
      fprintf(stderr,"R203 partner%u heat%u mirror%u frame%u pc%X phase%u sub%u\n",who+1,hot,mirror,frame,move.frontier,p[0x2f6],move.substate67_stage);
@@ -36,6 +50,9 @@ static void verify_r203_partner_windup(gh_enemy_ems_live live[2],const gh_enemy_
      uint8_t*paused=malloc(e->entry.object.view.size);C(paused);memcpy(paused,p,e->entry.object.view.size);const gh_game_mt paused_mt=init->random;
      C(gh_enemy202_move_00208be0(&move,e,player,elf,elf_size)==status&&
        !memcmp(paused,p,e->entry.object.view.size)&&!memcmp(&paused_mt,&init->random,sizeof(paused_mt)));free(paused);boundary=1;break;
+    }
+    if(!status&&move.death_effect_cursor==2&&move.death_effect_create.complete&&move.death_effect_create.request.bank==0x58&&move.death_effect_create.request.index==0x23){
+     verify_r203_em08_first_batch(e,b,player,elf,elf_size,&before,&move);boundary=1;break;
     }
     if(!frame)before=init->random;C(move.original_returned&&!memcmp(&before,&init->random,sizeof(before)));
     if(!frame)C(word(p+0x600)==(hot?0x41e80000u:0x41600000u)&&p[0x2f6]==1&&
@@ -47,5 +64,5 @@ static void verify_r203_partner_windup(gh_enemy_ems_live live[2],const gh_enemy_
   memcpy(p,saved,e->entry.object.view.size);free(saved);m->b.effect=old_effect;m->b.context=old_context;
  }
  b->entry.save.bytes[0x1c]=(uint8_t)saved_heat;b->entry.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);init->random=saved_mt;
- puts("PASS originalR203 EM08 app12 MD1 1B windup/issued C1 normal+heat5/mirror strict parameters/fullMove and honest downstream boundary/retry");
+ puts("PASS originalR203 EM08 app12 MD1 1B windup/issued C1 normal+heat5/mirror strict parameters/fullMove to first genuine FX batch/native pause-resume");
 }

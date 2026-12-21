@@ -17,15 +17,16 @@ static gh_effect_status body(gh_game_effects*e,unsigned slot,uint32_t serial,con
  if(!e||!b||!out||!f)return GH_EFFECT_ARGUMENT;*f=0;if(b->policy!=GH_STATIC_BINARY32_REFERENCE)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);if(!b->camera||!b->init||!b->camera->constructed||b->camera->identity!=b->init->active_camera||b->camera->policy!=GH_CAMERA_NATIVE_BINARY32_REFERENCE)return fail(f,0x147528,GH_EFFECT_ARGUMENT);if(!b->display||!b->display->initialized)return fail(f,0x2fe0d8,GH_EFFECT_ARGUMENT);const gh_display_state*d=b->display;if(d->screen_width<=0||d->screen_width>2048||d->screen_lines<=0||d->screen_lines>2048)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  gh_effect_esp_view v;
  if(gh_effect_create_esp_at(e,slot,&v)||v.serial!=serial||!v.initialized||
-    (v.type!=0x1a&&v.type!=0x15&&v.type!=0x16&&v.type!=0x12&&v.type!=0&&v.type!=1&&v.type!=0x26)||v.payload_size!=0x400)
+    (v.type!=0x1a&&v.type!=0x15&&v.type!=0x16&&v.type!=0x12&&v.type!=0&&v.type!=1&&v.type!=0x26&&v.type!=2)||v.payload_size!=0x400)
     return fail(f,0x2fe0d8,GH_EFFECT_ARGUMENT);
- const uint32_t table=v.type==1?0x44e090u:v.type==0x1a?0x44f270u:v.type==0x15?0x44ef08u:v.type==0x16?0x44efa0u:v.type==0x12?0x44eb70u:v.type==0x26?0x44f880u:0x44fad0u;
+ const uint32_t table=v.type==1?0x44e090u:v.type==0x1a?0x44f270u:v.type==0x15?0x44ef08u:v.type==0x16?0x44efa0u:v.type==0x12?0x44eb70u:v.type==0x26?0x44f880u:v.type==2?0x44e238u:0x44fad0u;
  if(word(v.payload+0xf0)!=table)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  if(v.type==0x26){float point[3];uint32_t pc=0;
   gh_effect_status verified=gh_effect_create_esp26_draw_source_002f9e80(e,slot,serial,point,&pc);
   if(verified)return fail(f,pc?pc:0x2f9e80,verified);
  }
  const int em00_attack=gh_effect_attack_esp_is_bound(e,&v);
+ if(v.type==2&&!em00_attack)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  const int player_attachment=gh_effect_player_attachment_esp_is_bound(e,&v);
  const int devil=gh_effect_devil_esp_is_bound(e,&v);
  if(v.type==0x16&&!gh_effect_esp_type16_copies(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);

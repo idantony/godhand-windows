@@ -240,18 +240,52 @@ static int exchanged_authored_currency(const gh_enemy_actor *enemy)
      gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model));
 }
 
-/* The R203 leader keeps the completed MD2 death C1 while the room
- * watches its retained body. 25F900 issues 273D30 once at phase five. */
-static int r203_retained_leader(const gh_enemy202_move *s,const uint8_t *p)
+/* 443AC0 selects 25EA54 for EM08 and 25EAF0 for EM1C. The
+ * finishing hit retains the walk or charge C1 until 25E790. */
+static int r203_partner_death(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_actor_motion *m=s->runtime.motion;
  if(!m||!p||!s->enemy||s->runtime.entry!=&s->enemy->entry||m!=&s->enemy->motion.motion||
-    !gh_actor_motion_r203_em0b_binding(&m->b)||p!=s->enemy->entry.object.view.bytes||
+    p!=s->enemy->entry.object.view.bytes||(!gh_actor_motion_r203_em08_binding(&m->b)&&
+     !(gh_actor_motion_r203_em1c_binding(&m->b)&&r203_held_shield(s,p)))||
+    half(p+0x2f4)!=2||p[0x2f7]||p[0x2f6]>1||half(p+0x54a)||p[0x17c3]>1||
+    !gh_actor_motion_r203_partner_lethal(p))return 0;
+ if(word(p+0x564)==0x21c)return p[0x2f6]?
+    completed_registered_motion_call(s,0,5,2*p[0x17c3])&&(bound_recovery_row(s,0x1338)||bound_recovery_row(s,0x1340)):
+    completed_registered_motion_call(s,0,10,2*p[0x17c3])&&bound_recovery_row(s,0x10c0);
+ if(p[0x2f6])return completed_registered_motion_call(s,0,5,2*p[0x17c3])&&
+    (bound_recovery_row(s,0x1760)||bound_recovery_row(s,0x1768));
+ if(word(p+0x17b4)==3)return completed_registered_motion_call(s,0,10,2*p[0x17c3])&&
+    bound_recovery_row(s,0x1578);
+ return completed_registered_motion_call(s,0,3,2*p[0x17c3])&&m->b.resource_bytes>=0x1e2c&&
+    m->motion.offset==word(m->b.resource+0x1e20)&&
+    (m->sequence_offset==word(m->b.resource+0x1e24)||m->sequence_offset==word(m->b.resource+0x1e28));
+}
+
+/* Keep each completed death C1 while the room watches the retained
+ * body. 25F900 issues 273D30 once at phase five. */
+static int r203_retained_boss(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ if(!m||!p||!s->enemy||s->runtime.entry!=&s->enemy->entry||m!=&s->enemy->motion.motion||
+    p!=s->enemy->entry.object.view.bytes||s->enemy->entry.object.view.size<0x17c4||
     half(p+0x2f4)!=0x202||p[0x2f7]||(p[0x2f6]&&p[0x2f6]!=5&&p[0x2f6]!=6)||
-    half(p+0x54a)||!(word(p+0x16d4)&0x1000u)||!word(p+0x17ac)||word(p+0x17ac)>3||
-    word(p+0x17b4)!=3||!p[0x436]||p[0x17c3]>1)return 0;
- return completed_registered_motion_call(s,0,5,p[0x17c3]?2:0)&&
+    half(p+0x54a)||!(word(p+0x16d4)&0x1000u)||!word(p+0x17ac)||!p[0x436]||p[0x17c3]>1||
+    !completed_registered_motion_call(s,0,5,2*p[0x17c3]))return 0;
+ if(word(p+0x564)==0x21c)return gh_actor_motion_r203_em1c_binding(&m->b)&&r203_held_shield(s,p)&&
+    gh_actor_motion_r203_partner_lethal(p)&&(bound_recovery_row(s,0x1338)||bound_recovery_row(s,0x1340));
+ if(word(p+0x564)==0x208)return gh_actor_motion_r203_em08_binding(&m->b)&&
+    gh_actor_motion_r203_partner_lethal(p)&&(bound_recovery_row(s,0x1760)||bound_recovery_row(s,0x1768));
+ return gh_actor_motion_r203_em0b_binding(&m->b)&&word(p+0x17ac)<=3&&word(p+0x17b4)==3&&
     (bound_recovery_row(s,0xacc)||bound_recovery_row(s,0xad4));
+}
+
+/* R203 REL writes 3C4 - index to the three arrivals. Require the
+ * specific identity assigned by the room, including on factory retry. */
+static int r203_retained_drop(const gh_enemy202_move *s,const uint8_t *p,unsigned kind)
+{
+ return r203_retained_boss(s,p)&&p[0x2f6]==5&&(word(p+0x16d4)&2u)&&
+    kind==0x3c4u-half(p+0x640)&&word(p+0x560)==kind;
 }
 
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
@@ -260,13 +294,9 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
  if(!s||!enemy||s->enemy!=enemy||s->runtime.entry!=&enemy->entry||
     s->stage!=8||s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25f1f0||
     s->death_item!=kind||(s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
- if(kind==0x3c3)return s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind&&
-    exchanged_authored_currency(enemy);
- if(kind==0x3c4&&s->death_fade_phase==DEATH_DROP_AUTHORED){
-  const uint8_t *actor=enemy->entry.object.view.bytes;
-  return !s->death_drop.selected_kind&&r203_retained_leader(s,actor)&&actor[0x2f6]==5&&
-      (word(actor+0x16d4)&2u)&&word(actor+0x560)==kind;
- }
+ if(s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind)
+  return (kind==0x3c3&&exchanged_authored_currency(enemy))||
+      r203_retained_drop(s,enemy->entry.object.view.bytes,kind);
  if(s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4)return 0;
  const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
  if(!p||e->object.view.size<0x16d8||!e->b.work)return 0;
@@ -315,7 +345,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if(r101_key_card||r200_key||(item==0x3c4&&r203_retained_leader(s,p))||(item==0x3c3&&(r101_arena_em27(s->enemy->b.entry.work,p)||
+        else if(r101_key_card||r200_key||r203_retained_drop(s,p,item)||(item==0x3c3&&(r101_arena_em27(s->enemy->b.entry.work,p)||
                 exchanged_authored_currency(s->enemy)))||
                 (r103_arena_boss(&s->enemy->entry)&&item==(stamp==0?0x3d1u:0x3d7u))){
             s->death_item=(uint16_t)item;
@@ -565,7 +595,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     const uint32_t flags=word(p+0x16d4);
     const int r104_boss=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         word(p+0x17b4)==80&&!positive_hp(p);
-    const int retained_boss=(flags&0x1000u)&&(r103_arena_boss(entry)||r104_boss||r203_retained_leader(s,p));
+    const int retained_boss=(flags&0x1000u)&&(r103_arena_boss(entry)||r104_boss||r203_retained_boss(s,p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
         if(!registered_transform_fade(s,p))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1142,7 +1172,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             (p[0x2f5]==0||p[0x2f5]==2);
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
-        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&!r203_retained_leader(s,p)&&
+        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&!r203_partner_death(s,p)&&!r203_retained_boss(s,p)&&
            !registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1150,7 +1180,10 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         /* 25E630 unconditionally calls 26B1E8. The live room object has
          * no guest 6EC pointer. A retry after detach must finish 1CF4A8. */
         if(word(p+0x6ec))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(runtime->timers&&runtime->timers->held){
+        const int left_shield=runtime->timers&&runtime->timers->held&&enemy&&
+            runtime->timers==&enemy->timers&&r203_held_shield(s,p)&&
+            (r203_partner_death(s,p)||r203_retained_boss(s,p));
+        if(runtime->timers&&runtime->timers->held&&!left_shield){
             if(!registered_equipped_death(s,p))
                 return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_actor_motion_status drop=gh_enemy_timers_drop_equipped_0026b1e8(
@@ -1164,13 +1197,20 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             const gh_actor_motion_status drop=gh_enemy_timers_drop_room_weapon_0026b1e8(
                 &enemy->timers,&enemy->entry,enemy->b.actors,enemy->b.weapon_scroll,&pc);
             if(drop)return stop(s,pc?pc:0x26b1e8,drop);
-        }else if(gh_enemy_timers_weapon_kind(runtime->timers))
+        }else if(!left_shield&&gh_enemy_timers_weapon_kind(runtime->timers))
             return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x70c))return stop(s,0x1c2318,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x730))return stop(s,0x1d0108,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 26BB70 acts only on dependency211. */
         if(word(p+0x738))return stop(s,0x1d0408,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6f0))return stop(s,0x1d04d0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(left_shield){
+            /* 25E694 -> 1D04D0 resets all four selector bytes. The
+             * shield stays attached and the actor retains its owner. */
+            const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(runtime->timers);
+            if(!held||held->model.root.size<0x2f8)return stop(s,0x1d04d0,GH_ACTOR_MOTION_BOUNDS);
+            put(held->model.root.bytes+0x2f4,0x600);
+        }
         if(word(p+0x708))return stop(s,0x1d05c0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x16d4)&0x20u){
             gh_actor_motion_status status=death_effect(s,1,2);
@@ -1208,7 +1248,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             const gh_object_view *resource=&entry->resource;
             const int gate_em0a=arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p)||
                 r203_em0b_square_response(s,p);
-            const size_t required=gate_em0a?0xadc:0x348;
+            const size_t partner=r203_partner_death(s,p)?(word(p+0x564)==0x208?0x1760:0x1338):0;
+            const size_t required=partner?partner+16:gate_em0a?0xadc:0x348;
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x25e790,GH_ACTOR_MOTION_BOUNDS);
@@ -1216,7 +1257,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 443AC0[dependency-205] selects 25E8D4 for 020A..020E. */
-            if(gate_em0a)s->reaction_resource_offset=(draw&1u)?0xacc:0xad4;
+            if(partner)s->reaction_resource_offset=partner+8u*(draw&1u);
+            else if(gate_em0a)s->reaction_resource_offset=(draw&1u)?0xacc:0xad4;
             else s->reaction_resource_offset=(draw&1u)?0x340:0x338;
             s->death_phase=2;
         }
