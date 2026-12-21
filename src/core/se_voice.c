@@ -383,6 +383,33 @@ static int em0a_impact_profile(const struct voice *v,int16_t bank,int16_t progra
 static int r102_east_em27_voice(const struct voice *v,uint16_t state,unsigned phase);
 
 /* 4474C0 -> 274750, EM52 uses its own five samples and age 60. */
+/* 27455C adds 10, 11, 14 or 15 to the EM06 local base. Validate the
+ * live bank mapping as well as the descriptor before borrowing the PCM. */
+static int r203_em0b_recovery_voice(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *row,const uint8_t *sample)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->source_owner||!v->direct_request||bank<1||v->requested_bank!=bank||
+    v->requested_program!=program||v->part_index!=-1||!m||!m->work||m->work->room!=0x203||
+    !gh_enemy_entry_model_has_registered_resource(m)||m->root.size<0x1652)return 0;
+ const uint8_t *p=m->root.bytes;
+ int32_t active=-1;
+ if(h(p+0x2fe)!=0x206||w(p+0x564)!=0x20b||h(p+0x640)||w(p+0x424)||
+    p[0x1650]||p[0x1651]||w(p+0x1644)!=0x80000||
+    !m->enemy_entry->b.banks||gh_enemy_se_resolve_002cb418(m->enemy_entry->b.banks,0x20b,&active)||
+    active!=bank||h(row)!=(uint16_t)bank||h(row+2)!=(uint16_t)program)return 0;
+ static const uint8_t cues[]={10,11,14,15};
+ static const uint32_t offsets[]={0x14150,0x16250,0x183f0,0x19e60};
+ for(unsigned i=0;i<4;++i)if(program==cues[i]){
+  return w(row+4)==0x022b0000u+(unsigned)program-(i>=2)&&w(row+8)==0x255&&
+   w(row+12)==0x00200000u&&w(row+16)==(i?0x00780078u:0x007d007du)&&w(row+20)==0x005a0040u&&
+   !w(row+24)&&w(row+28)==0x00080000u&&w(row+32)==(i<2?0x85u:0x00300085u)&&
+   w(row+36)==0x400u&&w(row+40)==0xffffu&&!w(row+44)&&
+   (!sample||(w(sample)==offsets[i]&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+ }
+ return 0;
+}
+
 static int em52_recovery_voice(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *row,const uint8_t *sample)
 {
@@ -530,7 +557,8 @@ static int r104_em03_take_profile(const struct voice *,int16_t,int16_t,const uin
 static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
- if(em52_recovery_voice(v,bank,program,p,sample)||r104_em03_recovery_voice(v,bank,program,p,sample)||r104_em03_take_profile(v,bank,program,p,sample))return 1;
+ if(r203_em0b_recovery_voice(v,bank,program,p,sample)||
+    em52_recovery_voice(v,bank,program,p,sample)||r104_em03_recovery_voice(v,bank,program,p,sample)||r104_em03_take_profile(v,bank,program,p,sample))return 1;
  /* Original program 0 and its MT-selected variations in R100 enemy banks.
   * A detached pending voice still has the verified descriptor and sample. */
  static const struct {

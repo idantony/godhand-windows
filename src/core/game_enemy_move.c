@@ -11664,7 +11664,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 4474B8 -> 274750 draws once from the five original EM50 cues. */
             static const uint8_t em03_cues[]={0x0a,0x0b,0x0e,0x0f,0x10};
-            unsigned cue=(r104_em03_recovery||em52_wait)?em03_cues[random%5u]:(random&1u?10u:11u);
+            /* 447380[9] -> 27455C selects the first four using a low-bit mask. */
+            unsigned cue=r203_em0b?em03_cues[random&3u]:
+                (r104_em03_recovery||em52_wait)?em03_cues[random%5u]:(random&1u?10u:11u);
             const uint16_t program=(uint16_t)(word(p+0x424)+cue);
             *request=(gh_motion_sound_request){.model=motion->b.model,.actor=actor,.bank=1};
             memcpy(&request->program,&program,sizeof(program));
@@ -13273,6 +13275,26 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
 
 static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *,uint8_t *);
 
+/* 275888 casts a horizontal segment half a unit above the actor. */
+static gh_actor_motion_status enemy_wall_00275888(gh_enemy202_move *s,const uint8_t *p,
+    float distance,int *blocked)
+{
+    const gh_enemy_actor *enemy=s->enemy;
+    const gh_title_player_view *actor=&enemy->entry.object.view;
+    uint32_t pc=0;
+    float from[3],sine,cosine;
+    if(!position(actor,from)||gh_sdk_rotation_sincos_reference_0030a5d0(
+        number(word(p+0x104)),&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc))
+        return stop(s,pc?pc:0x275888,GH_ACTOR_MOTION_UNSUPPORTED);
+    const float height=add(from[1],0.5f);
+    gh_scene_ray_request ray={.mask=1,.flags=0x124,.segmented=1,
+      .from={from[0],height,from[2],1},
+      .to={add(from[0],mul(distance,sine)),height,add(from[2],mul(distance,cosine)),1}};
+    if(!enemy->b.actors||gh_scene_ray_query_00131e10(enemy->b.actors,&ray,blocked,&pc))
+        return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
+    return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status advance_em0a_slide_002236e8(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=201, TURN, SAMPLE, RECOVER, ROTATE, TRANSLATE, CHECK_WALL, BODY, GIVE, TURN_APPLY };
@@ -13427,17 +13449,9 @@ static gh_actor_motion_status advance_em0a_slide_002236e8(gh_enemy202_move *s,ui
         const gh_title_player_view *hit_actor=NULL;
         if(gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[1],&hit_actor))
             return stop(s,0x223c38,GH_ACTOR_MOTION_UNSUPPORTED);
-        float from[3],sine,cosine;
-        if(!position(actor,from)||gh_sdk_rotation_sincos_reference_0030a5d0(
-            number(word(p+0x104)),&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x275888,GH_ACTOR_MOTION_UNSUPPORTED);
-        const float height=add(from[1],0.5f);
-        gh_scene_ray_request ray={.mask=1,.flags=0x124,.segmented=1,
-          .from={from[0],height,from[2],1},
-          .to={add(from[0],mul(2,sine)),height,add(from[2],mul(2,cosine)),1}};
         int wall;
-        if(!enemy->b.actors||gh_scene_ray_query_00131e10(enemy->b.actors,&ray,&wall,&pc))
-            return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
+        gh_actor_motion_status checked=enemy_wall_00275888(s,p,2.0f,&wall);
+        if(checked)return checked;
         if(hit_actor||p[0x1864]||init->enemies[0x53d]||init->enemies[0x53c]||wall)
             p[0x2f6]=6;
         s->substate67_stage=BODY;
@@ -16463,17 +16477,9 @@ static gh_actor_motion_status advance_charge_00224090(gh_enemy202_move *s,uint8_
         s->substate67_stage=s->substate67_stage==CHARGE_TRANSLATE?CHECK_WALL:GIVE;
     }
     if(s->substate67_stage==CHECK_WALL){
-        float from[3],sine,cosine;
-        if(!position(actor,from)||gh_sdk_rotation_sincos_reference_0030a5d0(
-            number(word(p+0x104)),&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x275888,GH_ACTOR_MOTION_UNSUPPORTED);
-        const float height=add(from[1],0.5f);
-        gh_scene_ray_request ray={.mask=1,.flags=0x124,.segmented=1,
-          .from={from[0],height,from[2],1},
-          .to={add(from[0],mul(2,sine)),height,add(from[2],mul(2,cosine)),1}};
         int wall;
-        if(!enemy->b.actors||gh_scene_ray_query_00131e10(enemy->b.actors,&ray,&wall,&pc))
-            return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
+        gh_actor_motion_status checked=enemy_wall_00275888(s,p,2.0f,&wall);
+        if(checked)return checked;
         if(wall)p[0x2f6]=4;
         s->substate67_stage=BODY;
     }
@@ -18297,17 +18303,9 @@ static gh_actor_motion_status advance_boss_pincer(gh_enemy202_move *s,uint8_t *p
         s->substate67_stage=flank_advance?FLANK_WALL:recovery?COLLISION:IMPACT_PEER;
     }
     if(s->substate67_stage==FLANK_WALL){
-        float origin[3],sine,cosine;
-        if(!position(actor,origin)||gh_sdk_rotation_sincos_reference_0030a5d0(
-            number(word(p+0x104)),&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x275888,GH_ACTOR_MOTION_UNSUPPORTED);
-        const float height=add(origin[1],0.5f);
-        const gh_scene_ray_request ray={.mask=1,.flags=0x124,.segmented=1,
-            .from={origin[0],height,origin[2],1},
-            .to={add(origin[0],mul(2.5f,sine)),height,add(origin[2],mul(2.5f,cosine)),1}};
         int blocked;
-        if(!enemy->b.actors||gh_scene_ray_query_00131e10(enemy->b.actors,&ray,&blocked,&pc))
-            return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
+        gh_actor_motion_status checked=enemy_wall_00275888(s,p,2.5f,&blocked);
+        if(checked)return checked;
         if(blocked)p[0x2f6]=16;
         s->substate67_stage=COLLISION;
     }

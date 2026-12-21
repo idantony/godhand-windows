@@ -101,7 +101,7 @@ static gh_actor_motion_status advance_r203_arrival_wait_00241500(gh_enemy202_mov
  * tracking interval, independently of the animation's end sample. */
 static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { OPEN=72, TRACK, TURN, SAMPLE, ROTATE, TRANSLATE, CONTACT };
+    enum { OPEN=72, TRACK, TURN, SAMPLE, ROTATE, TRANSLATE, CONTACT, CHASE, BODY, GRAB, WALL };
     gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_boot_work *work=entry->b.work;
@@ -115,36 +115,65 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
         return stop(s,0x224a28,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     if(!s->substate67_stage){
-        if(p[0x2f6]>1)return stop(s,0x224c74,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(p[0x2f6]>=4)return stop(s,p[0x2f6]==4?0x224f38:0x224fd8,GH_ACTOR_MOTION_UNSUPPORTED);
+        const uint16_t prior=p[0x2f6]==3?0x1e20:0x1e14;
         if(p[0x2f6]&&(!completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)||
-                      !bound_attack_pair(s,(const uint16_t[]){0x1e14},1)))
+                      !bound_attack_pair(s,&prior,1)))
             return stop(s,0x224bf8,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->substate67_phase=p[0x2f6]>>1;
         p[0x186a]=2;
         put(p+0x16d4,word(p+0x16d4)|0x400u);
-        s->substate67_stage=p[0x2f6]?TRACK:OPEN;
+        s->substate67_stage=(p[0x2f6]&1)?(s->substate67_phase?CHASE:TRACK):OPEN;
     }
     if(s->substate67_stage==OPEN){
         static const float duration[]={15,20,25,30,30};
         const unsigned heat=heat_category(s);
         if(heat<1||heat>5)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+        const size_t row=s->substate67_phase?0x1e20:0x1e14;
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             const gh_object_view *resource=&entry->resource;
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x1e20||
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x224b1c,GH_ACTOR_MOTION_BOUNDS);
-            p[0x1864]=0;
+            if(!s->substate67_phase)p[0x1864]=0;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
-                motion,&motion->b,word(resource->bytes+0x1e14),word(resource->bytes+(heat==5?0x1e1c:0x1e18)),
+                motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+(heat==5?8:4)),
                 0,3,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        put(p+0x5fc,0);
-        put(p+0x600,bits(duration[heat-1]));
-        p[0x2f6]=1;
-        s->substate67_stage=TRACK;
+        if(s->substate67_phase){
+            put(p+0x5f0,8);
+            s->substate67_stage=CHASE;
+        }else{
+            put(p+0x5fc,0);
+            put(p+0x600,bits(duration[heat-1]));
+            s->substate67_stage=TRACK;
+        }
+        ++p[0x2f6];
+    }
+    if(s->substate67_stage==CHASE){
+        float origin[3],target[3],angle;
+        if(!position(&entry->object.view,origin)||!position(s->player,target)||
+           gh_player_target_angle_002da038(s->elf,s->elf_bytes,origin,target,
+               number(word(p+0x104)),number(0x40490fdb),&angle,&pc))
+            return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+        put(p+0x16d0,word(p+0x16d0)|0x800000u);
+        put(p+0x16ec,2);
+        put(p+0x16e8,0);
+        const float distance=number(word(p+0x618));
+        if(ordered_abs(angle)<number(0x3f060a92)&&distance>16){
+            static const uint32_t turn[]={0x3c490fdb,0x3cc90fdb,0x3d490fdb,0x3dc90fdb,0x3dc90fdb};
+            const unsigned heat=heat_category(s);
+            if(heat<1||heat>5)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+            gh_actor_motion_status status=turn_toward_point_002a7498(s,p,target,number(turn[heat-1]));
+            if(status)return status;
+        }
+        if(distance<16&&(int32_t)word(p+0x5f0)>=3)put(p+0x5f0,2);
+        if(enemy->b.entry.init->enemies[0x53c]||enemy->b.entry.init->enemies[0x53d])p[0x2f6]=4;
+        s->substate67_stage=SAMPLE;
     }
     if(s->substate67_stage==TRACK){
         const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
@@ -173,7 +202,11 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
         gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,*enemy->b.canonical_rate,
             GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         if(status)return stop(s,pc?pc:0x157c18,status);
-        if(ended)++p[0x2f6];
+        if(ended&&s->substate67_phase){
+            uint32_t remaining=word(p+0x5f0)-1;
+            put(p+0x5f0,remaining);
+            if((int32_t)remaining<=0)p[0x2f6]=4;
+        }else if(ended)++p[0x2f6];
         s->substate67_stage=ROTATE;
     }
     if(s->substate67_stage==ROTATE){
@@ -184,6 +217,27 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
     if(s->substate67_stage==TRANSLATE){
         if(gh_player_root_translation_0014f928(&entry->object.view,work,GH_STATIC_BINARY32_REFERENCE,&pc))
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->substate67_stage=s->substate67_phase?BODY:CONTACT;
+    }
+    if(s->substate67_stage==BODY){
+        gh_actor_motion_status status=body_give_00262750(s,p,1);
+        if(status)return status;
+        s->substate67_stage=GRAB;
+    }
+    if(s->substate67_stage==GRAB){
+        if(half(p+0x3ac)&1u){
+            int reached;
+            gh_actor_motion_status status=grab_reach_00270db0(s,p,&reached);
+            if(status)return status;
+            if(reached)return stop(s,0x129718,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
+        s->substate67_stage=WALL;
+    }
+    if(s->substate67_stage==WALL){
+        int wall;
+        gh_actor_motion_status status=enemy_wall_00275888(s,p,2.0f,&wall);
+        if(status)return status;
+        if(wall)p[0x2f6]=4;
         s->substate67_stage=CONTACT;
     }
     if(s->substate67_stage==CONTACT){
