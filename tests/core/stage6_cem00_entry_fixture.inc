@@ -1,5 +1,7 @@
 /* Real unmodified st6 EMS rows, activated only through original295498.
  * Tests native cEm00 construction/Init and scoped shutdown, not room Move. */
+#include "stage6_home_fixture.inc"
+
 static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
  unsigned total=0;
@@ -133,6 +135,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      motion->motion.offset==word(resource+wait_row)&&!memcmp(&before_move,&init->random,sizeof(before_move)));
    init->active_camera=prior;C(!gh_scene_at_units_release(&areas));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
   }
+  verify_stage6_home(actor,&bundle,&room,elf,elf_bytes);
   if((request.flags&255u)==8){
    gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&actor->timers);C(held&&held->weapon&&held->weapon->kind==0x366);
    const gh_enemy_weapon_init valid=*held;const gh_object_view resource=held->weapon->resource;const gh_game_mt before=init->random;

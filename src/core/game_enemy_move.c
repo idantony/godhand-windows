@@ -3736,6 +3736,7 @@ static int registered_em27_default_approach(const gh_enemy202_move *s,const uint
 }
 
 static int registered_home_002112f0(const gh_enemy202_move *,const uint8_t *);
+static int registered_stage6_owner(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_r203_far_pair(const gh_enemy202_move *,const uint8_t *);
 static int r203_melee_pair(const gh_enemy202_move *,const uint8_t *);
@@ -4010,6 +4011,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int street_home=dependency==0x227&&s->pending_ai_pc==0x2112f0&&
         s->substate67_stage==91&&word(p+0x2f4)==0x10300&&
         (registered_north_exchange(s,p)||registered_gate_unarmed(s,p))&&registered_home_002112f0(s,p);
+    const int stage6_home=s->pending_ai_pc==0x2112f0&&s->substate67_stage==91&&
+        half(p+0x2f4)==0x300&&(p[0x2f6]==1||p[0x2f6]==3)&&!p[0x2f7]&&
+        registered_stage6_owner(s,p)&&registered_home_002112f0(s,p);
     const int em52_turn_end=dependency==0x252&&s->pending_ai_pc==0x214298&&
         s->substate67_stage==60&&registered_r302_em52_owner(&s->runtime)&&
         (bound_recovery_row(s,0x10cc)||bound_recovery_row(s,0x10d4));
@@ -4102,7 +4106,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !em52_turn_end && !em52_attack_end && !em56_attack_end && !r302_square_reaction(s, p) &&
         !r203_far_end && !r202_wait_end && !r203_wait_end && !r206_wait_end && !r203_step_end &&
         !(s->substate67_stage == 106 && r206_initial_step(s, p)) &&
-        !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home &&
+        !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home && !stage6_home &&
         !linked_turn_return && !em27_roll_return && !registered_counter_body_return &&
         !(dependency == 0x227 && s->pending_ai_pc == 0x2311a8 && s->substate67_stage == PARTNER_CHOOSE &&
           word(p + 0x2f4) == 0x16500 && registered_linked_partner(s, p, 0)) &&
@@ -8321,6 +8325,8 @@ static int registered_own_motion_resource(const gh_enemy202_move *s)
     return 1;
 }
 
+#include "game_enemy_move_stage6_owner.inc"
+
 /* 2112F0 does not use the spawn point, home mode or appearance to
  * select its pair. Admit only registered own ordinary models here. */
 static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -8328,6 +8334,8 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy)return 0;
     const gh_enemy_timers *t=&s->enemy->timers;
     if(t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_handle)return 0;
+    if(gh_enemy_stage6_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room))
+        return registered_stage6_owner(s,p);
     if(t->held){
         if(!registered_em02_equipped_owner(s,p))return 0;
     }else if(word(p+0x564)==0x200){
@@ -8350,8 +8358,11 @@ static int registered_home_002112f0(const gh_enemy202_move *s,const uint8_t *p)
     if(!(p[0x2f6]&1u))return 1;
     const gh_actor_motion *motion=s->runtime.motion;
     const unsigned flags=motion->original_call.flags;
+    const int stage6=registered_stage6_owner(s,p);
+    const int attached=s->enemy->timers.held!=NULL&&(!stage6||gh_enemy_timers_weapon_kind(&s->enemy->timers)!=0x366);
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
-        bound_recovery_row(s,gh_enemy_home_row(word(p+0x564),p[0x2f6]==3,0,s->enemy->timers.held!=NULL));
+        (bound_recovery_row(s,gh_enemy_home_row(word(p+0x564),p[0x2f6]==3,0,attached))||
+         (stage6&&bound_recovery_row(s,gh_enemy_home_row(word(p+0x564),p[0x2f6]==3,1,attached))));
 }
 
 static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uint8_t *p)
@@ -8365,6 +8376,7 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
     const float distance=number(word(p+0x618));
     uint32_t pc=0;
     const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+    const int stage6=registered_stage6_owner(s,p);
     const int r101_armed=word(p+0x16c4)==6&&r101_em03_stamp13(work->room,p)&&
         held&&held->weapon&&held->weapon->kind==0x361;
     const int r101_home=word(p+0x16c4)==6&&
@@ -8407,9 +8419,10 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
         const int turning=p[0x2f6]==2;
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
-            const int equipped=held&&registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s);
+            const int equipped=held&&(registered_em02_equipped_owner(s,p)||
+                (stage6&&gh_enemy_timers_weapon_kind(&enemy->timers)!=0x366))&&equipped_resource_matches(s);
             if(word(p+0x6ec)||(east_em27_home&&enemy->timers.room_weapon_handle&&!returning_attached)||
-               (!r200_home&&!r101_armed&&!returning_attached&&!equipped&&gh_enemy_timers_weapon_kind(&enemy->timers)))
+               (!r200_home&&!r101_armed&&!returning_attached&&!equipped&&!stage6&&gh_enemy_timers_weapon_kind(&enemy->timers)))
                 return stop(s,turning?0x211978:0x21151c,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_object_view *resource=&enemy->entry.resource;
             int negative=0;
@@ -8576,19 +8589,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int stage5=gh_enemy_stage5_is_cem00_entry(&enemy->entry.request,work->room);
     /* R600/R601 ordinary EM01/EM1A 433170[0] wait. The real EMS,
      * own motion resource and original left-hand attachment certify it. */
-    const int stage6=gh_enemy_stage6_is_cem00_entry(&enemy->entry.request,work->room)&&
-        (appearance==0||appearance==4||appearance==5||appearance==25)&&
-        word(p+0x1644)==enemy->entry.request.flags&&
-        (enemy->entry.request.dependency_kind==0x201||enemy->entry.request.dependency_kind==0x21a||
-         enemy->entry.request.dependency_kind==0x206||enemy->entry.request.dependency_kind==0x209||
-         enemy->entry.request.dependency_kind==0x210||enemy->entry.request.dependency_kind==0x225)&&
-        registered_motion(&s->runtime)&&registered_own_motion_resource(s)&&
-        motion->b.model==&enemy->entry.initialize.model.model&&motion->b.model->motion_owner==motion&&
-        gh_enemy_entry_model_has_registered_resource(motion->b.model)&&!p[0x17c3]&&
-        !enemy->timers.loose&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&
-        (!weapon||((weapon==0x366||weapon==0x363||weapon==0x368)&&
-          gh_enemy_entry_model_requests_weapon(motion->b.model,(uint16_t)weapon)&&
-          gh_registered_equipment_owner(&enemy->entry,gh_enemy_timers_held_weapon(&enemy->timers),weapon)));
+    const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25)&&registered_stage6_owner(s,p);
     const int held=weapon!=0&&!((stage2||stage3||stage4||stage6)&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
