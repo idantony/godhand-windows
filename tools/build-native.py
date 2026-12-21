@@ -970,6 +970,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-om371-motion", "tests/core/test_game_om371_motion.c", "both"),
         ("game-services-observation", "tests/platform/test_game_services_observation.c", "none"),
         ("game-enemy-actor", "tests/core/test_game_enemy_actor.c", "iso"),
+        ("game-r500-drinking-effect", "tests/core/test_game_r500_drinking_effect.c", "iso"),
         ("game-effect-r200-em0c-producer", "tests/core/test_game_effect_r200_em0c_producer.c", "iso"),
         ("game-effect-r200-part15", "tests/core/test_game_effect_r200_part15.c", "iso"),
         ("game-enemy-em0c-near", "tests/core/test_game_enemy_em0c_near.c", "iso"),

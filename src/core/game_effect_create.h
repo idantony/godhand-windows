@@ -158,6 +158,8 @@ const gh_actor_part *gh_effect_transform_burst_part(const gh_game_effects *,unsi
 gh_effect_status gh_effect_transform_detach_00304a48(gh_game_effects *,unsigned,
  const gh_effect_emitter_view *,const float *,gh_static_transform_policy,uint32_t *);
 int gh_effect_em03_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+/* Original R500 EMA2 app9 room-bank1:2, retained typed factory lifetime. */
+int gh_effect_r500_drinking_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 /* Exact CORE58:23 authored row; owner/room remain the caller's responsibility. */
 int gh_effect_r102_charge_shake_row(const gh_game_effects *owner,const uint8_t *row);
 int gh_effect_emad_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
@@ -215,6 +217,7 @@ gh_effect_status gh_effect_create_esp_devil_trail_move_002f5bf8(gh_game_effects 
 int gh_effect_devil_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_enemy_light_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_em03_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_r500_drinking_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_emad_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_r100_om307_esp04_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_player_attachment_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);

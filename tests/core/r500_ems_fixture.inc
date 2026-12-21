@@ -1,5 +1,8 @@
-#ifdef GH_TEST_R500_EMA2_PCM
+#if defined(GH_TEST_R500_EMA2_PCM) && !defined(GH_TEST_R500_EMA2_FX)
 #include "r500_ema2_voice_transport.inc"
+#endif
+#ifdef GH_TEST_R500_EMA2_FX
+#include "r500_ema2_effect_fixture.inc"
 #endif
 typedef struct {gh_enemy_ems *enemies;gh_om_factory *objects;} r500_ema2_targets;
 static gh_player_target_status r500_ema2_target(void *context,uint32_t handle,gh_title_player_view *view,uint32_t *pc)
@@ -134,7 +137,7 @@ static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_b
  gh_enemy_other_move voice={0};C(!gh_enemy_other_move_bind_targets(&voice,&targets));
  C(gh_enemy2a2_move_002856c0(&voice,hv.enemy2a2,&player.view)==GH_ACTOR_MOTION_UNSUPPORTED&&voice.frontier==0x2cba48&&!voice.original_returned&&voice.sound_request.bank==2&&voice.sound_request.program==0x60&&voice.sound_request.model==hm&&voice.sound_request.actor==&ha->view&&word(hraw+0x600)==0&&word(hraw+0x604)==0x3f800000u&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
  const uint32_t due_sample=word(hraw+0x430);C(gh_enemy2a2_move_002856c0(&voice,hv.enemy2a2,&player.view)==GH_ACTOR_MOTION_UNSUPPORTED&&voice.frontier==0x2cba48&&word(hraw+0x430)==due_sample&&word(hraw+0x604)==0x3f800000u&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
-#ifdef GH_TEST_R500_EMA2_PCM
+#if defined(GH_TEST_R500_EMA2_PCM) && !defined(GH_TEST_R500_EMA2_FX)
  r500_drink_actual_voice(disc,&work,&init->random,&bundle,&actors,heap,hv.enemy2a2,&player.view,&voice,&targets);
 #endif
  } C(!gh_game_title_player_release(&player));
@@ -156,6 +159,9 @@ static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_b
 }
 static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
+#ifdef GH_TEST_R500_EMA2_FX
+ verify_r500_ema2_effects(disc,parent);
+#endif
  for(unsigned mode=0;mode<3;mode++)verify_r500_ema2_drinking_entry(disc,parent,mode);
  const uint16_t target=0x500;const int common3=0;
  const int arms=target==0x201,street=target==0x205,bosses=target==0x203,heavy3=(target==0x300||target==0x304||target==0x305)&&!common3;
