@@ -780,6 +780,15 @@ its live selection and phase. Require the room change and fresh player
 input in the destination. A direct transfer can test the destination
 in isolation but cannot verify the door.
 
+For a grab or unavoidable attack, replay the same checkpoint with
+no input, with an escape input, and with a lethal health setup.
+A health floor can keep a long test alive. Disable it in death and
+retry cases. Confirm recovery with a new movement or attack.
+For compatible CPU logs use scripts/check-player-branch.py LOG
+--room ID with repeated --at TICK HP STATE ACTION PHASE CONTINUES READY.
+This checks the player and retry streams together and rejects absent
+or repeated samples. Record the setup edits alongside the result.
+
 For a quick combat check, calibrate the hit tick once, then run
 below, at and one point above the damage threshold. Add a full-HP
 case and a no-input control. Use scripts/check-hit-window.py with

@@ -5,6 +5,53 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage2-hold"></a>
+## 2026-12-21 · R202 grab, escape and retry / R202 抓取、挣脱与重试
+
+Revision `70881a20` passed 522 default and 20 optional native tests.
+All 11 Windows targets built. Of 22 assisted CPU runs, 17 reached
+their planned endpoints. Five stopped at four unhandled calls.
+No graphics were presented. The ordinary New Game record is still
+the R103 twin fight.
+
+The short test enters R202 with the intro marked viewed. It omits
+the escorts to isolate the leader. With player health protection off,
+the first fight ends at tick 1,413 and retry becomes available at 1,577.
+After the reload, four runs start the same grab at tick 1,849 with 100 HP.
+
+| Input after the grab / 被抓后的操作 | Observed result / 结果 |
+| --- | --- |
+| No escape / 不挣脱 | 77 HP at 1,955. Idle at 2,138 / 第 1,955 帧剩 77 点血，第 2,138 帧恢复待机 |
+| Set 1 HP before damage / 受击前调至 1 点血 | 0 HP at 1,955. Retry ready at 2,091 / 第 1,955 帧死亡，第 2,091 帧可再次重试 |
+| Alternate buttons and sticks / 交替按键并拨动摇杆 | Escape starts at 1,853. Idle at 1,938 with 100 HP / 第 1,853 帧开始挣脱，第 1,938 帧满血恢复待机 |
+| Escape and press Square / 挣脱后按方块 | New punch at 1,944 and idle at 1,976 / 第 1,944 帧出拳，第 1,976 帧回到待机 |
+
+All four replays ran through tick 2,349. A separate close-range
+counter reduced HP from 51 through 37, 23 and 9 to zero on tick 1,016.
+The menu was ready at 1,180. The same sequence with a private health
+floor remained at 1 HP. A 1 HP setup instead reached zero at 987 and
+retry at 1,151.
+
+Square can now interrupt an active attack on tick 954. With 1 or
+3 HP the leader fell and R021 began at 1,939. With 4 or 1,583 HP
+he lost three points, resumed fighting and reached ranged action
+`002269F0` at 3,484. The player had a health floor for these longer
+checks. Another run hit breakable object `001C2DA0`. With both escorts
+enabled the remaining stops were `0014FB48` and `00216760`.
+
+本次 22 条辅助路线中，17 条达到预定终点，另外 5 条停在远程攻击、
+场景物件破坏、随从特效或随从进攻。短路线标记开场已看，单测首领时省去两名随从。
+自然反击测试中，玩家血量从 51 依次降至 37、23、9 和 0，第 1,180 帧可重试。
+开启测试锁血则保留 1 点。两组测试分别验证死亡与后续动作。
+第 954 帧命中正在攻击的首领时，剩 1 或 3 点血可击倒并于第 1,939 帧进入 R021，
+剩 4 或 1,583 点血会扣 3 点后继续作战。
+
+Both longer [assisted routes](#stage2-contact) repeated the 86 visits
+and returned to R100 after 36,629 and 41,890 ticks. The two 46,080-byte
+slot 20 saves differed only in clock and checksum fields.
+两条长路线都重走了 86 次房间访问，片尾后返回 R100。仍使用调血、跳战和自动输入，
+未显示画面。普通新游戏无辅助路线仍验证到 R103 双首领战。
+
 <a id="stage2-contact"></a>
 ## 2026-12-21 · R202 combat and the return to R100 / R202 战斗与返回 R100
 

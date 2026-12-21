@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## R202 paired combat, 2026-12-21
+
+* Source 70881a20, docs/PROGRESS.md#stage2-hold. Fast leader test from the
+  watched intro. Check a live attacking C1 at 953, hit at 954, then R021 at
+  1939 on 1 or 3 HP. The held idle route below still has a different exit.
+* After the natural KO at 1413, retry at 1577 and use the reloaded player.
+  Grab at 1849. For the escape, alternate button masks 0x4000/0x2000 and stick X
+  signs from retry input index 201. Check the new punch at 1944. With no
+  input the player drops to 77 at 1955. Force 1 HP in a separate run
+  immediately before damage and verify retry readiness at 2091.
+  `python scripts/check-player-branch.py LOG --room 0x202 --at 1849 100 1 9 0 1 0 --at 1955 0 1 9 3 1 0 --at 2091 0 1 9 3 1 1`
+* On this binary 2A85B0 skips 2A84A8 for nonzero t1. A cleared t1 therefore
+  corresponds to release_previous=1. Check motion, voice and effect proof
+  together. Original 2269F0, OM344 break and both escort routes remain
+  next checks against this revision.
+
 ## R202 combat, 2026-12-21
 
 * Baseline 2238a44f, docs/PROGRESS.md#stage2-contact. Use the

@@ -9,6 +9,15 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**The Stage 2 leader can grab the player, and the player can break free.**
+After a retry, the same grab led to a 23 HP loss, a lethal throw with
+a test health adjustment, or an escape followed by a fresh punch.
+The leader can also be interrupted mid-attack. These Windows CPU tests
+used a shortcut and isolated the leader. Both assisted credits routes
+still returned to R100. Ordinary New Game remains verified through
+the R103 twin fight. Graphics were not presented in these runs.
+[Combat checks and remaining gaps](docs/PROGRESS.md#stage2-hold)
+
 **Two assisted runs now defeat the Stage 2 leader and return to R100 after the credits.**
 The Windows CPU tests followed the three-enemy fight in R203, operated
 the stone and lever puzzle in R206, then played the R202 intro, landed
@@ -650,6 +659,13 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**第二章首领能抓住玩家，玩家也能挣脱后再出拳。**
+从同一重试点出发，放任首领摔击会损失 23 点血，测试中把玩家调至 1 点血则会
+再次进入重试。玩家也能在首领出招时打断他。这组 Windows 逻辑测试走了捷径，
+单独测试首领，未显示游戏画面。两条辅助片尾路线均返回 R100。
+普通新游戏无辅助路线仍验证到 R103 双首领战。
+[战斗测试与剩余缺口](docs/PROGRESS.md#stage2-hold)
 
 **两条辅助路线都已击倒第二章首领，并在片尾后返回 R100。**
 Windows 逻辑测试先后完成 R203 三人战、R206 石块和拉杆机关、R202 开场、
