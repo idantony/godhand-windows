@@ -50,12 +50,35 @@ def compare(before, after, transitions_only=False):
     return None
 
 
+def compare_skip(before, after, ordinal, updates):
+    """Allow only an exact reduction in one visit's live update count."""
+    if not 1 <= ordinal < len(before) or updates <= 0:
+        raise ValueError("choose a completed visit and a positive number of updates")
+    base = before[ordinal - 1]
+    live = [i for i, (state, _) in enumerate(base["states"]) if state == 4]
+    if len(live) != 1 or base["updates"] <= updates:
+        raise ValueError("the selected room must retain a live update and one continuous run")
+    expected = [dict(v) for v in before]
+    visit = expected[ordinal - 1]
+    visit["states"] = [list(pair) for pair in base["states"]]
+    visit["states"][live[0]][1] -= updates
+    visit["updates"] -= updates
+    visit["last"] -= updates
+    for v in expected[ordinal:]:
+        v["first"] -= updates
+        v["last"] -= updates
+    return compare(expected, after)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidates", type=Path, nargs="+")
     parser.add_argument("--tag", default="QA_NATIVE_STATE")
-    parser.add_argument("--transitions-only", action="store_true",
+    timing = parser.add_mutually_exclusive_group()
+    timing.add_argument("--expect-skip", nargs=2, type=int, metavar=("VISIT", "UPDATES"),
+                        help="Shorten just one visit (numbered from 1) by this many live updates")
+    timing.add_argument("--transitions-only", action="store_true",
                         help="Ignore timing but compare rooms, state order and terminal stops")
     parser.add_argument("--require-same", action="store_true",
                         help="Return a failure when any visit changes")
@@ -68,7 +91,8 @@ def main():
         for path in args.candidates:
             with path.open("rb") as f:
                 current = visits(f, args.tag)
-            delta = compare(reference, current, args.transitions_only)
+            delta = (compare_skip(reference, current, *args.expect_skip) if args.expect_skip
+                     else compare(reference, current, args.transitions_only))
             changed |= delta is not None
             print(json.dumps(dict(log=str(path), visits=len(current), first_change=delta,
                                   last=current[-1])))

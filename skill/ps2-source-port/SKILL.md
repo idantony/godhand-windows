@@ -732,6 +732,13 @@ Keep prompt skips local to the target room. A global skip can consume the
 next recorded confirmation and divert a later route. Preserve one control
 with the fight or prop enabled, then use a separate assisted run to advance.
 
+When a shortcut removes a known number of updates, compare the full trace
+against the shortened trace with `--expect-skip VISIT UPDATES --require-same`.
+Count visits from one, including any title room in the log. This shifts
+later timestamps by exactly the removed updates and compares every other
+duration, transition and terminal stop. A mismatch should be investigated
+before using the shortcut as a substitute for a longer regression.
+
 ## Verify movies on an assisted route
 
 Use three checks when a long movie blocks repeated testing.

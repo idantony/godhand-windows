@@ -72,5 +72,23 @@ class VisitTests(unittest.TestCase):
                 visits(log)
 
 
+class SkipTests(unittest.TestCase):
+    def test_shift_only_the_selected_visit(self):
+        def trace(span, stop=5, pause=0):
+            sequence = [(1, 4), (2, 3)] + [(2, 4)] * span + [(2, 5)] + [(1, 3)] * pause
+            return visits([record(i + 1, room, state) for i, (room, state) in enumerate(sequence)]
+                          + [record(len(sequence) + 1, 1, 3, stop)])
+        match = tool["compare_skip"]
+        before = trace(6)
+        self.assertIsNone(match(before, trace(2), 2, 4))
+        self.assertEqual(before, trace(6))
+        self.assertEqual(match(before, trace(3), 2, 4)["visit"], 2)
+        self.assertEqual(match(before, trace(2, stop=7), 2, 4)["visit"], 3)
+        self.assertEqual(match(before, trace(2, pause=1), 2, 4)["visit"], 3)
+        for args in [(0, 1), (2, 0), (2, 6), (3, 1)]:
+            with self.assertRaises(ValueError):
+                match(before, trace(2), *args)
+
+
 if __name__ == "__main__":
     unittest.main()
