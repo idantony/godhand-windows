@@ -208,6 +208,9 @@ int gh_effect_event_actor_root_is_bound(gh_effect_view,const gh_title_player_vie
 int gh_effect_event_without_part_is_bound(gh_effect_view,const gh_title_player_view *,const gh_title_player_view *);
 int gh_effect_el10_erase_bound(gh_game_effects *,gh_effect_view,
  const gh_title_player_view *,const gh_title_player_view *);
+/* Real EV25 EL15 mode2 erase, exact room EST3 membership. */
+int gh_effect_el15_erase_bound(gh_game_effects *,gh_effect_view,
+ const gh_title_player_view *,const gh_title_player_view *);
 int gh_effect_event_part_is_bound(gh_effect_view,const gh_title_player_view *,
  const gh_title_player_view *);
 /* Actual1024-slot ESP companion. Verified type6/type1A constructors are admitted;
@@ -291,6 +294,7 @@ int gh_effect_event_esp08_is_bound(const gh_game_effects *,const gh_effect_esp_v
 int gh_effect_esp_type7_record_bound(const gh_game_effects *,const gh_effect_esp_view *);
 gh_effect_status gh_effect_create_esp_commit_type7(gh_game_effects *,unsigned slot,uint32_t serial);
 unsigned gh_effect_esp_type15_copies(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_type16_row_is_bound(gh_game_effects *,uint32_t tag,uint32_t mode,gh_effect_view);
 unsigned gh_effect_esp_type16_copies(gh_game_effects *,const gh_effect_esp_view *);
 gh_effect_status gh_effect_create_esp_commit_15(gh_game_effects *,unsigned slot,uint32_t serial);
 gh_effect_status gh_effect_create_esp_commit_14(gh_game_effects *,unsigned,uint32_t);

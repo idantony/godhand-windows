@@ -3,6 +3,7 @@
 #include "game_enemy_late_boss.h"
 #include "game_effect_create.h"
 #include "game_effect_em6a.h"
+#include "game_effect_r406_attack.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
@@ -115,7 +116,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
  if(!s->effect_bank.bytes&&!s->second_effect_bank.bytes)return GH_ACTOR_MODEL_OK;
  int borrowed;
  if(s->effect_bank.bytes&&(gh_effect_create_source_has_live_refs(s->effects,s->effect_bank.bytes,s->effect_bank.size,&borrowed)||
-    borrowed||(s->request.object_kind==0x252?gh_game_effects_release_252_00305778(s->effects,0,s->effect_bank):s->request.object_kind==0x278?
+    (borrowed&&!(s->request.dependency_kind==0x256&&gh_effect_r406_retired_bank_is_bound(s->effects,s->effect_bank)))||(s->request.object_kind==0x252?gh_game_effects_release_252_00305778(s->effects,0,s->effect_bank):s->request.object_kind==0x278?
        gh_game_effects_release_278_00305778(s->effects,0,s->effect_bank):s->request.object_kind==0x206?
        gh_game_effects_release_em06_00305778(s->effects,s->effect_bank):
        (s->request.dependency_kind==0x256||s->request.dependency_kind==0x260||s->request.dependency_kind==0x264||s->request.dependency_kind==0x275)?

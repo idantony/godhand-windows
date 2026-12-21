@@ -55,7 +55,11 @@ static void late_fx_step(gh_game_effects_frame*call,const gh_effects_frame_bindi
  C(!result);
  for(unsigned i=0;i<1024;i++)if(late_word(b->storage.esp+0x100000+(i>>5)*4)&(0x80000000u>>(i&31))){
   gh_effect_esp_view v;C(!gh_effect_create_esp_at(b->storage.effects,i,&v));unsigned tag=late_word(v.payload+0x23a);
-  if((tag&0xffffu)==0xae){C(v.initialized&&gh_effect_registered_object_esp_is_bound(b->storage.effects,&v));r406_esp_visits++;}
+  if((tag&0xffffu)==0xae){
+   if(!v.record.bytes&&((late_word(b->storage.esp+0x100080+(i>>5)*4)|late_word(b->storage.esp+0x100100+(i>>5)*4))&(0x80000000u>>(i&31))))C(v.initialized&&!v.type&&!v.actor&&!v.selector&&!v.record.bytes&&!v.texture.bytes&&!v.secondary_texture.bytes);
+   else C(v.initialized&&gh_effect_registered_object_esp_is_bound(b->storage.effects,&v));
+   r406_esp_visits++;
+  }
   if(tag==0x100bc||tag==0x1d00b8){C(v.initialized&&v.type==0x1a&&gh_effect_registered_object_esp_is_bound(b->storage.effects,&v));late_part_esp_visits++;}
  }
 }
@@ -218,11 +222,11 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  if(room_id!=0x406){C(retry_proved&&part_births==(room_id==0x602?2u:4u)&&late_part_esp_visits);C(late_parts_seen==((UINT64_C(1)<<25)|(UINT64_C(1)<<(room_id==0x602?35:21))));}
  for(unsigned drain=0;drain<(room_id==0x406?600u:180u);drain++)late_fx_step(&effect_frame,&frame_bind,&part_births);
  for(unsigned mask=0;mask<8;mask++)C(!late_word(emit+0x26000+mask*4));for(unsigned mask=0;mask<32;mask++)C(!late_word(esp+0x100000+mask*4));
- if(room_id==0x406&&!r406_ranged_case){native_enemy.entry.published=1;init->enemy_actors[native_enemy.entry.slot]=&native_enemy.entry.object;init->enemies[native_enemy.entry.slot*20+16]=slot_flag;late_put(p+0x250,retire_flags);}
+ if(room_id==0x406&&!r406_ranged_case&&native_enemy.bound){native_enemy.entry.published=1;init->enemy_actors[native_enemy.entry.slot]=&native_enemy.entry.object;init->enemies[native_enemy.entry.slot*20+16]=slot_flag;late_put(p+0x250,retire_flags);}
  if(room_id==0x406)C(r406_esp_visits);
  fprintf(stderr,"PART R%X births%u native drain%u passed espVisits%u\n",room_id,part_births,room_id==0x406?600:180,room_id==0x406?r406_esp_visits:late_part_esp_visits);
  init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);
- C(!gh_enemy_actor_shutdown_native(&native_enemy)&&!gh_game_title_player_release(&player));
+ C((!native_enemy.bound||!gh_enemy_actor_shutdown_native(&native_enemy))&&!gh_game_title_player_release(&player));
  C(!gh_scene_actors_reset_0012e800(&actors)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs)&&!gh_game_cockpit_destroy(cockpit));
  gh_id_runtime_destroy(id_runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(init);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(language);free(em);free(rd);free(core);free(esp);free(emit);free(effects);

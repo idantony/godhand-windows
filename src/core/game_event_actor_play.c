@@ -205,8 +205,10 @@ static gh_game_event_status activate_related(gh_event_actor_play *s, gh_actor_mo
 static gh_game_event_status actor_tint_track(const gh_event_data_prefix *data,
     const gh_event_actor_play_row *row,uint8_t *actor)
 {
-    if (data->components->event_no != 6 ||
-        (row->secondary_offset != 0x87090 && row->secondary_offset != 0xa4d30))
+    /* EV33 cut 10, EL6F uses the same secondary MTB3 tint sampler. */
+    const int event=data->components->event_no;
+    if (!(event==6 && (row->secondary_offset==0x87090 || row->secondary_offset==0xa4d30)) &&
+        !(event==0x33 && row->secondary_offset==0x179630 && (word(actor+0x2fc)>>16)==0x66f))
         return GH_EVENT_UNSUPPORTED;
     gh_motion_view motion;
     if (gh_motion_open_mtb3(data->data,data->bytes,row->secondary_offset,&motion))

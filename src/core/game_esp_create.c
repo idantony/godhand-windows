@@ -538,7 +538,7 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
   /* Original2F3020, ctor2FFE10/VT44EFA0: no additional random draw. */
   const float size=add(floating(r+0x13c),.5f),gain=add(.7f,-floating(r+0x140));
   if(w(p+0xf0)!=0x44efa0u||!isfinite(size)||!isfinite(gain)||view.actor||view.selector||
-     (w(p+0x23a)&0xffffu)!=3||!gh_effect_ambient_row_is_bound(b->storage.effects,w(p+0x23a)>>16,view.record))
+     !gh_effect_type16_row_is_bound(b->storage.effects,w(p+0x23a),w(p+0x10c),view.record))
    return fail(c,0x2f3020,GH_EFFECT_UNSUPPORTED);
   put(p+0x2b0,(uint32_t)r[0x18c]+1);put(p+0x2b4,w(p+0x220));
   store_float(p+0x2b8,size);store_float(p+0x2bc,gain);

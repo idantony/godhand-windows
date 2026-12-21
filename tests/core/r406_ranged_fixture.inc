@@ -73,6 +73,33 @@ if(room_id==0x406){
   const uint64_t epoch=native_enemy.entry.resource.source.generation;native_enemy.entry.resource.source.generation++;
   C(!gh_effect_registered_object_emitter_is_bound(effects,&retained));native_enemy.entry.resource.source.generation=epoch;
   for(unsigned slot=0;slot<1024;slot++)if(late_word(esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31))){gh_effect_esp_view child;C(!gh_effect_create_esp_at(effects,slot,&child));if((late_word(child.payload+0x23a)&0xffffu)==0xae)C(gh_effect_registered_object_esp_is_bound(effects,&child));}
+  /* Advance the genuine pause/unlink before preparing EV18 mode3. */
+  late_put(p+0x250,retire_flags|0xe0000002u);
+  for(unsigned step=0;step<3;step++)late_fx_step(&effect_frame,&frame_bind,&part_births);
+  int borrowed=0;C(!gh_effect_create_actor_has_live_refs(effects,&native_enemy.entry.object.view,&borrowed)&&borrowed);
+  C(!gh_effect_create_prepare_actor_retirement(effects,&native_enemy.entry.object.view));
+  C(!gh_effect_create_actor_has_live_refs(effects,&native_enemy.entry.object.view,&borrowed));
+  fprintf(stderr,"R406 EV18 prepare remaining actor borrow%d\n",borrowed);
+  C(!borrowed);
+  unsigned retained_count=0;
+  for(unsigned slot=0;slot<1024;slot++)if(late_word(esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31))){gh_effect_esp_view child;C(!gh_effect_create_esp_at(effects,slot,&child));if((late_word(child.payload+0x23a)&0xffffu)==0xae){C(!child.actor&&!child.selector&&child.type==0&&child.retired_actor.valid&&child.retired_actor.flags==late_word(p+0x250));retained_count++;}}
+  C(retained_count);
+  const gh_effect_view bank=native_enemy.entry.initialize.effect_bank;
+  C(gh_effect_r406_retired_bank_is_bound(effects,bank));
+  gh_effect_view wrong_bank=bank;wrong_bank.bytes+=16;wrong_bank.size-=16;C(!gh_effect_r406_retired_bank_is_bound(effects,wrong_bank));
+  unsigned resource_slot=0;while(resource_slot<64&&effects->resources[resource_slot].kind!=0xae)resource_slot++;C(resource_slot<64);
+  effects->resources[resource_slot].references++;C(!gh_effect_r406_retired_bank_is_bound(effects,bank));effects->resources[resource_slot].references--;
+  unsigned test_slot=0;while(test_slot<1024&&!(late_word(esp+0x100000+(test_slot>>5)*4)&(0x80000000u>>(test_slot&31))))test_slot++;C(test_slot<1024);
+  gh_effect_esp_view test_child;C(!gh_effect_create_esp_at(effects,test_slot,&test_child));
+  late_put(test_child.payload+4,1);C(!gh_effect_r406_retired_bank_is_bound(effects,bank));late_put(test_child.payload+4,0);
+  const gh_game_mt paused_random=init->random;uint8_t masks[0x180];memcpy(masks,esp+0x100000,sizeof(masks));
+  C(gh_effect_r406_release_retired_bank(effects,bank)==GH_EFFECT_UNSUPPORTED&&!memcmp(masks,esp+0x100000,sizeof(masks))&&!memcmp(&paused_random,&init->random,sizeof(paused_random)));
+  C(!gh_enemy_actor_shutdown_native(&native_enemy)&&!native_enemy.bound&&!native_enemy.entry.object.view.bytes);
+  C(!gh_effect_create_source_has_live_refs(effects,bank.bytes,bank.size,&borrowed)&&!borrowed);
+  for(unsigned deferred=0;deferred<2;deferred++)late_fx_step(&effect_frame,&frame_bind,&part_births);
+  for(unsigned mask=0;mask<8;mask++)C(!late_word(emit+0x26000+mask*4));for(unsigned mask=0;mask<32;mask++)C(!late_word(esp+0x100000+mask*4));
+  fprintf(stderr,"PASS R406 EV18 original bank pause/native actor+model free/two deferred destroy passes/zero source borrows\n");
+
  }
 
 }

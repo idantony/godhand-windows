@@ -49,7 +49,7 @@ gh_tm3_error gh_tm3_picture_open(const void *raw,size_t size,gh_tm3_picture *out
   if(b[5]==0){if(!direct8_dimensions(w,h))return GH_TM3_UNSUPPORTED;}
   else if(w<128||w>512||h<64||h>512)return GH_TM3_UNSUPPORTED;
  }
- else if(b[5]==0){if((w!=32&&w!=64&&w!=128)||(h!=16&&h!=32&&h!=64))return GH_TM3_UNSUPPORTED;}
+ else if(b[5]==0){if((w!=32&&w!=64&&w!=128)||(h!=16&&h!=32&&h!=64&&!(w==64&&h==128)))return GH_TM3_UNSUPPORTED;}
  else if(!fast4_dimensions(w,h))return GH_TM3_UNSUPPORTED;
  *out=(gh_tm3_picture){b,p+head,p+head+image,size,image,clut,w,h,tex0,b[5]};return GH_TM3_OK;
 }

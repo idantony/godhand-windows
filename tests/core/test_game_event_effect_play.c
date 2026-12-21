@@ -719,8 +719,31 @@ int main(int argc, char **argv) {
     gh_scene_ray_triangle_state_release(&quit_actors);
     free(quit_init);
     CHECK(!gh_event_timing_abort(&timing));
+    /* Exercise the second event bank on the same effects owner. EV33
+     * cut 3 has no EST, so cut 10 still resolves to one-based entry 11. */
+    size_t ev33_size;
+    uint8_t *ev33=load(disc,"event/ev33.dat",&ev33_size);
+    CHECK(ev33_size>=0x24);
+    size_t begin=word(ev33+0x1c),end=word(ev33+0x20);
+    CHECK(begin<end&&end<=ev33_size);
+    CHECK(!gh_game_effects_register_event_002fa0b0(effects,ev33+begin,end-begin));
+    for (unsigned cut=0;cut<=10;cut+=10) {
+        gh_effect_view group;
+        CHECK(!gh_effect_est_at_00306030(effects,6,cut+1,&group));
+        CHECK(group.size>=16+3*0x2f0);
+        const uint32_t tag=((cut+1)<<16)|6, mode=0x2500+cut;
+        gh_effect_view row={group.bytes+16+(cut?2:0)*0x2f0,0x2f0};
+        CHECK(gh_effect_type16_row_is_bound(effects,tag,mode,row));
+        CHECK(!gh_effect_type16_row_is_bound(effects,tag,mode+1,row));
+        CHECK(!gh_effect_type16_row_is_bound(effects,tag^0x10000,mode,row));
+        uint8_t clone[0x2f0];
+        memcpy(clone,row.bytes,sizeof(clone));
+        row.bytes=clone;
+        CHECK(!gh_effect_type16_row_is_bound(effects,tag,mode,row));
+    }
     gh_effect_create_forget_on_owner_destroy(effects);
     free(effects);
+    free(ev33);
     free(esp);
     free(emitters);
     free(core_data);

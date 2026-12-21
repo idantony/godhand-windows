@@ -15,6 +15,8 @@ static inline const uint8_t*gh_r406_attack_record(const gh_actor_model*m)
  return !gh_r406_word(a)&&!a[4]&&!a[5]&&!a[6]&&a[7]==0xae&&a[8]==member&&a[9]==255&&a[10]==7&&!a[11]&&
   q[0]==0xae&&q[1]==member&&!q[2]&&!q[3]&&!gh_r406_word(q+4)&&q[8]==255&&q[9]==7&&!q[10]&&!q[11]?a:NULL;
 }
+int gh_effect_r406_retired_bank_is_bound(const gh_game_effects*,gh_effect_view);
+gh_effect_status gh_effect_r406_release_retired_bank(gh_game_effects*,gh_effect_view);
 int gh_effect_r406_attack_esp_is_bound(const gh_game_effects*,const gh_effect_esp_view*);
 int gh_enemy_r406_attack_source(const gh_actor_model*,const gh_effect_create_call*,const gh_effect_create_request*);
 gh_effect_status gh_effect_create_r406_attack_0014fb48(gh_effect_create_call*,const gh_effect_create_request*,const gh_actor_model*);

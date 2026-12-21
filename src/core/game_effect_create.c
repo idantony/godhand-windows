@@ -6479,6 +6479,21 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     actor->original_vtable214!=0x44b528u||row.bytes[0x136])return 0;
  unsigned kind=actor->bytes[0x2fe]|(unsigned)actor->bytes[0x2ff]<<8;
  const uint32_t row_actor=w(row.bytes+0x2a0);
+ /* EV33 cut zero. Bind the opening sprites to the named EL00/EL25 parts. */
+ if(!selector&&row_actor==(uint32_t)kind<<16&&w(row.bytes+0x128)==0xff000100u&&
+    w(row.bytes+0x130)==1&&!w(row.bytes+0x134)){
+  const uint32_t texture=w(row.bytes+0xbc),header=w(row.bytes);
+  const uint32_t flags=w(row.bytes+4),time=w(row.bytes+0xc0);
+  if(header==0x1efe0010&&flags==0x800000&&time==0x1900000&&
+     ((kind==0x600&&(texture==0xa01||texture==0xc01||texture==0x20801))||
+      (kind==0x625&&texture==0x20601)))return 1;
+  if(kind==0x625){
+   if(header==0x1e3e8010&&flags==0x800000&&time==0x10000&&
+      (texture&0xff00ffffu)==0xff000001u&&row.bytes[0xbe]>=13&&row.bytes[0xbe]<=16)return 1;
+   if(header==0x1efee010&&flags==0xc00000&&!time&&(texture==0xc0e0401||texture==0xc0f0301))return 1;
+   if(header==0x1efe0010&&flags==0xc00000&&time==0x17c0000&&(texture==0x60801||texture==0xc0a01))return 1;
+  }
+ }
  if(kind==0x65a&&!selector&&row_actor==0x065a0000u&&row.bytes[0xbe]<0x80&&
     gh_effect_event_ev14_el5a_row(row))return 1;
  /* EV2C REL5288 passes OM B7 itself to SetEffect(bank1,EST4,mode1).
@@ -7705,8 +7720,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  if(type==1&&!grenade_gradient&&!catapult&&!catapult_impact_gradient&&!ambient_gradient){
   *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
  }
- if(type==0x16&&(!gh_effect_ambient_row_is_bound(e,ambient_index,source.record)||
-    (attack_profile&0xffffu)!=3||w(source.payload+0x110)!=0x2200u+ambient_index||
+ if(type==0x16&&(!gh_effect_type16_row_is_bound(e,attack_profile,w(source.payload+0x110),source.record)||
     source.actor||source.selector||source.part||source.model||r[0xbe]!=0xff)){
   *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
  }
@@ -7891,9 +7905,8 @@ gh_effect_status gh_effect_create_esp_commit_base(gh_game_effects*e,unsigned slo
  if(status||view.serial!=serial||(view.type>1&&view.type!=0x16)||view.initialized||
     w(view.payload+0xf0)!=esp_vtable(view.type)||!view.globals||!view.globals->initialized||
     (view.parent_emitter>=0&&!(w(view.payload+0x11c)&0x01000000u)))return GH_EFFECT_ARGUMENT;
- if(view.type==0x16&&((w(view.payload+0x23a)&0xffffu)!=3||view.actor||view.selector||
-    w(view.payload+0x10c)!=0x2200u+(w(view.payload+0x23a)>>16)||
-    !gh_effect_ambient_row_is_bound(e,w(view.payload+0x23a)>>16,view.record)))return GH_EFFECT_UNSUPPORTED;
+ if(view.type==0x16&&(view.actor||view.selector||
+    !gh_effect_type16_row_is_bound(e,w(view.payload+0x23a),w(view.payload+0x10c),view.record)))return GH_EFFECT_UNSUPPORTED;
  if((view.actor||view.selector)&&!sprite_binding(view.record,view.actor,view.selector)&&!gh_effect_attack_esp_is_bound(e,&view)&&!gh_effect_knockdown_esp_is_bound(e,&view)&&!gh_effect_player_attachment_esp_is_bound(e,&view)&&!gh_effect_devil_esp_is_bound(e,&view)&&
     !gh_effect_enemy_light_esp_is_bound(e,&view)&&(!gh_effect_emad_esp_is_bound(e,&view)&&!((gh_effect_em03_esp_is_bound(e,&view)||(gh_effect_r500_drinking_esp_is_bound(e,&view)||gh_effect_em6a_entry_esp_is_bound(e,&view)))||gh_effect_registered_object_esp_is_bound(e,&view))))
     return GH_EFFECT_UNSUPPORTED;
@@ -8334,13 +8347,30 @@ gh_effect_status gh_effect_create_esp_commit_type7(gh_game_effects *e,unsigned s
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
 }
-/* Original ambient2F3020 produces r[18C]+1 copies for2F3090. */
+/* Both ambient and cut-local effects call the original 2F3020.
+ * EV33 uses camera-relative ESP16 bursts at cuts zero and ten. */
+int gh_effect_type16_row_is_bound(gh_game_effects *e,uint32_t tag,uint32_t mode,gh_effect_view row)
+{
+ const unsigned index=tag>>16;
+ if(!e||!row.bytes||row.size!=0x2f0||row.bytes[0x133]!=0x16||row.bytes[0xbe]!=0xff)return 0;
+ if((tag&0xffffu)==3)
+  return mode==0x2200u+index&&gh_effect_ambient_row_is_bound(e,index,row);
+ if((tag&0xffffu)!=6||(index!=1&&index!=11)||mode!=0x24ffu+index)return 0;
+ gh_effect_view group;
+ const unsigned count=index==1?21:3,ordinal=index==1?0:2;
+ if(gh_effect_est_at_00306030(e,6,index,&group)||!group.bytes||
+    group.size<16u+count*0x2f0u||w(group.bytes+4)!=count||
+    row.bytes!=group.bytes+16+ordinal*0x2f0u)return 0;
+ return w(row.bytes)==(index==1?0x1e362010u:0x1e3e8010u)&&
+    row.bytes[0x18c]==(index==1?50:100)&&!row.bytes[0x128]&&!row.bytes[0x136];
+}
+
+/* Original 2F3020 produces r[18C]+1 copies for 2F3090. */
 unsigned gh_effect_esp_type16_copies(gh_game_effects*e,const gh_effect_esp_view*v)
 {
  if(!e||!v||!v->payload||!v->record.bytes||v->type!=0x16||v->payload_size!=0x400||v->record.size!=0x2f0||
     v->actor||v->selector||w(v->payload+0xf0)!=0x44efa0u||
-    (w(v->payload+0x23a)&0xffffu)!=3||
-    !gh_effect_ambient_row_is_bound(e,w(v->payload+0x23a)>>16,v->record))return 0;
+    !gh_effect_type16_row_is_bound(e,w(v->payload+0x23a),w(v->payload+0x10c),v->record))return 0;
  const uint8_t*p=v->payload,*r=v->record.bytes;
  const unsigned count=(unsigned)r[0x18c]+1;
  float raw_size,raw_gain;memcpy(&raw_size,r+0x13c,4);memcpy(&raw_gain,r+0x140,4);
@@ -9181,6 +9211,18 @@ gh_effect_status gh_effect_create_esp_trail_edges_002f6740(gh_game_effects *e,un
  return GH_EFFECT_OK;
 }
 
+/* EV25 cut0B/frame58 erases the same EL15 SetEffect1:3/mode2.
+ * Room bank1 remains registered independently of the event cut bank6. */
+int gh_effect_el15_erase_bound(gh_game_effects *e,gh_effect_view row,
+ const gh_title_player_view *actor,const gh_title_player_view *selector)
+{
+ if(!e||!actor||selector!=actor||!event_el15_room_row(row,actor,selector))return 0;
+ gh_effect_view est;
+ if(gh_effect_est_at_00306030(e,1,3,&est)||!est.bytes||est.size<16+7*0x2f0||w(est.bytes+4)!=7)return 0;
+ for(unsigned i=0;i<7;i++)if(row.bytes==est.bytes+16+i*0x2f0)return 1;
+ return 0;
+}
+
 /* The EV07 erasure key releases mode 2 from the same EL10 attachment.
  * The identical row layout in a different room bank is a different effect. */
 int gh_effect_el10_erase_bound(gh_game_effects *e,gh_effect_view row,
@@ -9523,6 +9565,8 @@ static int retain_actor_display(esp_metadata *m,const uint8_t *p)
  return 1;
 }
 
+#include "game_effect_r406_retire.inc"
+
 /* 290770 can release an entire living group during an event. A stopped
  * emitter already in the pause mask will never run Move again. Unlinked
  * particles keep their tint and opacity until their own final pass. */
@@ -9588,6 +9632,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
  struct gh_effect_native *n=e->native;
  if(n->owner!=e)return GH_EFFECT_ARGUMENT;
  detach_destroying_emitters(n,actor);
+ gh_effect_status r406=detach_r406_event_sprites(e,actor);if(r406)return r406;
  if(actor->size>=0x1978&&h(actor->bytes+0x2fe)==0x220&&w(actor->bytes+0x2f4)==0x00040202u){
   /* Before the backing is freed, keep the final 2FB0E8/2FEC38
    * inputs, not a raw reference to the released model or emitter slot. */

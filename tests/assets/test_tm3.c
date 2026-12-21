@@ -167,7 +167,28 @@ static void verify_native_cache_growth(const char *iso,gh_stage_textures *manage
  C(!gh_stage_texture_cursor_get(manager,&after)&&!memcmp(&before,&after,sizeof(before)));
  free(pixels);free(views);free(arena);free(em02);puts("PASS real EM02 TM3 1050 stable views + pools0/2, same-source hits, selective source retirement/reload, no cursor reset");
 }
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t room_bytes,core_bytes,el0d_bytes,el01_bytes;unsigned char*raw=load(d,"st1/r100.dat",&room_bytes),*core=load(d,"etc/core.dat",&core_bytes),*el0d=load(d,"el/el0d.dat",&el0d_bytes);unsigned char*el01=load(d,"el/el01.dat",&el01_bytes);size_t el10_bytes;unsigned char*el10=load(d,"el/el10.dat",&el10_bytes);verify_r302_square(d);gh_disc_close(d);
+static void check_em6b_direct4(gh_disc *disc)
+{
+ size_t bytes;
+ unsigned char *file=load(disc,"em/em6b.dat",&bytes);
+ gh_bundle_entry entry;
+ C(!gh_enemy_bundle_find(file,bytes,"TM3",0,&entry));
+ gh_tm3_bundle bundle;
+ gh_tm3_picture picture;
+ C(!gh_tm3_open(entry.bytes,entry.size,&bundle)&&bundle.count==6);
+ C(!gh_tm3_member(&bundle,5,&picture)&&picture.width==64&&picture.height==128);
+ C(!picture.transfer_kind&&picture.image_bytes==4096&&picture.clut_bytes==64);
+ unsigned char rgba[64*128*4];
+ C(gh_tm3_rgba_gs(&picture,rgba,sizeof(rgba)-1)==GH_TM3_CAPACITY);
+ C(!gh_tm3_rgba_gs(&picture,rgba,sizeof(rgba)));
+ for(size_t i=0;i<picture.image_bytes;i++){
+  const unsigned byte=picture.image[i];
+  C(!memcmp(rgba+8*i,picture.clut+(byte&15)*4,4));
+  C(!memcmp(rgba+8*i+4,picture.clut+(byte>>4)*4,4));
+ }
+ free(file);
+}
+int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));check_em6b_direct4(d);size_t room_bytes,core_bytes,el0d_bytes,el01_bytes;unsigned char*raw=load(d,"st1/r100.dat",&room_bytes),*core=load(d,"etc/core.dat",&core_bytes),*el0d=load(d,"el/el0d.dat",&el0d_bytes);unsigned char*el01=load(d,"el/el01.dat",&el01_bytes);size_t el10_bytes;unsigned char*el10=load(d,"el/el10.dat",&el10_bytes);verify_r302_square(d);gh_disc_close(d);
  gh_bundle room,scp;gh_bundle_entry entry;C(!gh_bundle_open(raw,room_bytes,&room)&&!gh_bundle_find(&room,"SCP",0,&entry)&&!gh_bundle_open(entry.bytes,entry.size,&scp)&&!gh_bundle_find(&scp,"TM3",0,&entry));gh_tm3_bundle tm3;C(!gh_tm3_open(entry.bytes,entry.size,&tm3)&&tm3.count==69);
  unsigned normal=0,fast=0;size_t pixels=0;uint64_t hash=UINT64_C(14695981039346656037);
  for(unsigned i=0;i<69;i++){gh_tm3_picture p;C(!gh_tm3_member(&tm3,i,&p));size_t bytes=(size_t)p.width*p.height*4;unsigned char*rgba=malloc(bytes),*expected=malloc(bytes);C(rgba&&expected&&!gh_tm3_rgba_gs(&p,rgba,bytes));oracle(&p,expected);C(!memcmp(rgba,expected,bytes));for(size_t j=0;j<bytes;j++)hash=(hash^rgba[j])*UINT64_C(1099511628211);pixels+=bytes/4;if(p.transfer_kind==6)fast++;else normal++;C(gh_tm3_rgba_gs(&p,rgba,bytes-1)==GH_TM3_CAPACITY);free(expected);free(rgba);}

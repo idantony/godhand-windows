@@ -1,6 +1,23 @@
 #include "game_effect_create.h"
 #include <string.h>
 static uint32_t rd(const uint8_t*p){uint32_t x;memcpy(&x,p,4);return x;}
+/* EV25 issues Erase(NULL,0,2) on the free room flash. The first
+ * record is ESP06, followed by the flash and its 30 sprite rows. */
+static int event_room_flash(const gh_game_effects *effects, uint32_t profile, gh_effect_view row)
+{
+ if (!effects || !effects->event_registered_41c || profile!=0x20001u ||
+     !row.bytes || row.size!=0x2f0) return 0;
+ gh_effect_view group;
+ if (gh_effect_est_at_00306030(effects,1,2,&group) || !group.bytes ||
+     group.size<16+32*0x2f0 || rd(group.bytes+4)!=32) return 0;
+ const uint8_t *first=group.bytes+16;
+ if (rd(first)!=0x1e3e0010u || rd(first+0x130)!=0x6000001u ||
+     rd(first+0xbc)!=0xff0001u || rd(first+0xc0)!=0x10000u) return 0;
+ for (unsigned i=0;i<32;i++) if (row.bytes==first+i*0x2f0)
+  return !rd(row.bytes+0x2a0) && !row.bytes[0x136] &&
+      row.bytes[0x133]==(i==0?6:i==1?8:0) && row.bytes[0xbe]==(i==1?0xfc:0xff);
+ return 0;
+}
 static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_player_view*actor,int32_t kind,int emitter,uint32_t*f,unsigned*slot){
  uint8_t*base=emitter?b->emitters:b->esp;unsigned count=emitter?256:1024,stride=emitter?0x260:0x400,bits=emitter?0x26000:0x100000,bank=emitter?0x20:0x80;
  for(unsigned i=0;i<count;i++){
@@ -37,11 +54,14 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   if(emitter){
    gh_effect_emitter_view view;
    if(!gh_effect_create_emitter_at(b->effects,i,&view)&&view.payload==p&&
-      ((ambient&&!view.actor&&!view.selector&&view.initialized&&
+      ((!actor&&!kind&&!view.actor&&!view.selector&&view.initialized&&
+        event_room_flash(b->effects,profile,view.record))||
+       (ambient&&!view.actor&&!view.selector&&view.initialized&&
         gh_effect_ambient_row_is_bound(b->effects,ambient_index,view.record))||
        (actor&&view.actor&&view.actor->bytes==actor->bytes&&
         ((kind==2&&profile==0x00020001u&&
            gh_effect_el10_erase_bound(b->effects,view.record,view.actor,view.selector))||
+         (kind==2&&profile==0x00030001u&&gh_effect_el15_erase_bound(b->effects,view.record,view.actor,view.selector))||
          gh_effect_stamp19_attack_part_is_bound(&view)||gh_effect_r200_attack_emitter_is_bound(b->effects,&view)||gh_effect_stamp19_death_part_is_bound(&view)||
          gh_effect_knockdown_emitter_is_bound(&view)||gh_effect_em00_attack_emitter_is_bound(&view)||
          gh_effect_devil_emitter_is_bound(b->effects,&view)||
@@ -61,7 +81,9 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   if(!emitter){
    gh_effect_esp_view view;
    if(!gh_effect_create_esp_at(b->effects,i,&view)&&view.payload==p&&
-      ((!actor&&kind==1&&view.type==8&&view.initialized&&!view.actor&&!view.selector&&
+      ((!actor&&!kind&&!view.actor&&!view.selector&&view.initialized&&
+        event_room_flash(b->effects,profile,view.record))||
+       (!actor&&kind==1&&view.type==8&&view.initialized&&!view.actor&&!view.selector&&
         view.parent_emitter==-1&&rd(p+0xf0)==0x44e820u&&
         gh_effect_special_grid_bound(b->effects,view.record,profile,(uint32_t)kind))||
        (actor&&kind==0&&view.selector&&view.selector->bytes==actor->bytes&&
@@ -71,6 +93,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
        (actor&&view.actor&&view.actor->bytes==actor->bytes&&
         ((kind==2&&profile==0x00020001u&&
            gh_effect_el10_erase_bound(b->effects,view.record,view.actor,view.selector))||
+         (kind==2&&profile==0x00030001u&&gh_effect_el15_erase_bound(b->effects,view.record,view.actor,view.selector))||
          (kind==0&&gh_effect_r200_attack_esp_is_bound(b->effects,&view))||
          gh_effect_devil_esp_is_bound(b->effects,&view)||
          ((pressure||enemy_ambient)&&gh_effect_enemy_light_esp_is_bound(b->effects,&view))||
