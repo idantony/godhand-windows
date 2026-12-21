@@ -18,7 +18,7 @@ typedef struct {
  uint16_t type,flags,left,right,field08,field0a;
  uint32_t mask;
 } gh_audio_effect_parameters;
-typedef struct {
+typedef struct gh_audio_effect_config {
  gh_audio_effect_record pending[2],published[2];
  gh_audio_effect_parameters group0[2],room_groups[3][2];
  uint32_t lookup[10];
@@ -51,7 +51,7 @@ typedef struct {
  * +28 is the external ADX sequence index, NOT the reverb core. */
 gh_voice_status gh_audio_reverb_select_002ce618(const uint8_t descriptor[48],
  uint32_t flags18,uint32_t system_flags5e4,uint8_t seh,gh_audio_reverb_selection *);
-typedef struct {
+typedef struct gh_audio_reverb_route {
  gh_audio_effect_record effect;
  uint32_t work_start,work_end,work_bytes;
  uint16_t return_left_q15,return_right_q15;
@@ -63,7 +63,7 @@ typedef struct {
  * Requires the published pair; pending group selection is not publication. */
 gh_voice_status gh_audio_reverb_route_000033a4(const gh_audio_effect_config *,
  const gh_audio_reverb_selection *,unsigned hardware_link,gh_audio_reverb_route *);
-typedef struct {
+typedef struct gh_audio_spu2_reverb_preset {
  uint16_t registers[32];
  uint32_t work_bytes;
  uint8_t type,loaded;

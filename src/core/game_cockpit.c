@@ -590,6 +590,8 @@ gh_id_error gh_game_cockpit_register_boss_00206fc0(gh_game_cockpit *s,
       (work->room==0x104&&kind==0x203&&dependency==0x250)||
       (work->room==0x406&&kind==0x256&&dependency==kind&&!actor->bytes[0x1651]&&
        !actor->bytes[0x1650]&&!u32(actor->bytes+0x1644)&&!u32(actor->bytes+0x164c))||
+      (work->room==0x504&&kind==0x260&&dependency==kind&&!actor->bytes[0x1651]&&
+       !actor->bytes[0x1650]&&u32(actor->bytes+0x1644)==0x40080000u&&!u32(actor->bytes+0x164c))||
       (work->room==0x602&&kind==0x264&&dependency==kind&&!actor->bytes[0x1651]&&
        !actor->bytes[0x1650]&&u32(actor->bytes+0x1644)==0x440a0000u&&!u32(actor->bytes+0x164c))||
       (work->room==0x302&&kind==0x252&&dependency==0x252)))return GH_ID_ARGUMENT;

@@ -1080,6 +1080,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r801-em6a-entry", "tests/core/test_r801_em6a_entry.c", "iso"),
         ("r801-em6a-hitarea", "tests/core/test_r801_em6a_hitarea.c", "iso"),
         ("r801-em6a-lights", "tests/core/test_r801_em6a_lights.c", "iso"),
+        ("r504-em60-entry", "tests/core/test_r504_em60_entry.c", "iso"),
         ("game-enemy-manager", "tests/core/test_game_enemy_manager.c", "none"),
         ("game-enemy-random", "tests/core/test_game_enemy_random.c", "none"),
         ("game-enemy-timer-math", "tests/core/test_game_enemy_timer_math.c", "none"),
@@ -1105,6 +1106,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("audio-events", "tests/platform/test_audio_events.c", "iso"),
         ("audio-effect-config", "tests/platform/test_audio_effect_config.c", "elf"),
         ("audio-reverb-route", "tests/platform/test_audio_reverb_route.c", "iso"),
+        ("audio-reverb-bus", "tests/platform/test_audio_reverb_bus.c", "iso"),
+        ("se-reverb-consumer", "tests/platform/test_se_reverb_consumer.c", "iso"),
         ("audio-session-volume", "tests/platform/test_audio_session_volume.c", "none"),
         ("audio-session-volume-sink", "tests/platform/test_audio_session_volume_sink.c", "none"),
         ("qa-sound-exit-tape", "tests/platform/test_qa_sound_exit_tape.c", "none"),
@@ -1642,7 +1645,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
 
     def extra_test_command(test):
         name, _, inputs = test
-        requires_audio = name in ("game-event-create", "startup-event-stage2", "se-voice", "se-stop", "se-bank2", "se-voice-stop-bank",
+        requires_audio = name in ("game-event-create", "startup-event-stage2", "se-voice", "se-stop", "se-bank2", "se-voice-stop-bank", "se-reverb-consumer",
                                   "mc-control-flow", "bgm-requests", "bgm-automatic", "adx-stream", "video-pause", "r020-title",
                                   "game-services", "game-scene-exit", "scene-exit-cleanup", "game-object-sound", "sound-scene-exit")
         if ((requires_audio and not args.hardware_audio) or (inputs == "movie" and not args.movie_codec)
@@ -1663,7 +1666,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             arguments.append(wave_inputs[inputs].resolve())
         if name == "audio-session-volume" and args.hardware_audio:
             arguments.append("--device-muted")
-        if name in ("enemy-se-banks", "game-object-sounds", "game-enemy-resources", "game-event-audio", "sound-spatial-step") and args.hardware_audio:
+        if name in ("enemy-se-banks", "game-object-sounds", "game-enemy-resources", "game-event-audio", "sound-spatial-step", "audio-reverb-bus") and args.hardware_audio:
             arguments.append("--hardware-audio")
         return arguments
 

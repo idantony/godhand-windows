@@ -119,7 +119,8 @@ struct voice {
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program,attached_room;
  const gh_se_attached_environment *ts_environment;uint16_t ts_distance;
  uint32_t flags18,flags1c;uint16_t selected_pitch,submitted_pitch;int16_t selected_offset;uint8_t pitch_setup,spatial_slow,combat_profile,external_channels,door_spatial,emad_loop,emad_occluded,verified_live_gain;
- uint8_t mono_start_level;uint16_t spatial_gain;};
+ uint8_t mono_start_level;uint16_t spatial_gain;
+ gh_audio_reverb_selection wet_selection;uint8_t wet_selection_known;};
 static int long_grab_death_source_live(const struct voice *);
 typedef struct {
  gh_disc *disc;
@@ -129,6 +130,7 @@ typedef struct {
 } sequence_audio;
 typedef struct {uint32_t handle;int16_t ticks;uint8_t consumed;} voice_stop;
 struct gh_se_voice_engine {const gh_audio_registry *registry;gh_audio_output *output;gh_se_mix mix;struct voice voices[64];int channels[51],head;uint32_t serial,frontier;const void *origin_seh;size_t origin_seh_size;uint8_t origin_scene_bound;voice_stop stops[48];unsigned stop_count;uint8_t last_kind1_count;uint32_t actor_stop_retry[8];gh_se_pitch_reference pitch;sequence_audio sequence;gh_se_attached_failure attached_failure;gh_audio_effect_config *effect_config;
+ gh_audio_spu2_reverb_preset wet_presets[10];uint8_t wet_active;
 #ifdef GH_NATIVE_STARTUP_QA
  int qa_update_voice;
 #endif
@@ -8732,6 +8734,50 @@ static gh_voice_status sound_occluded(gh_se_voice_engine *s,const struct voice *
  return GH_VOICE_OK;
 }
 
+/* Original2CE618 modifies only the invocation-local descriptor. Keep the
+ * immutable source receipt intact and retain the chosen send for this voice;
+ * 2CEA00 does not rerun the SEH test for an already playing source. */
+static gh_voice_status select_attached_reverb(gh_se_voice_engine *s,struct voice *v,const gh_se_attached_environment *env)
+{
+ if(!v->info.pending||!env->reverb||v->wet_selection_known)return GH_VOICE_OK;
+ gh_audio_reverb_selection selected;
+ gh_voice_status error=gh_audio_reverb_select_002ce618(v->descriptor,v->flags18,env->system_flags_5e4,env->reverb,&selected);
+ if(error||selected.external)return unsupported(s,0x2ce588); /* alternate ADX still has its own reader */
+ if(!selected.pcm_wet)return GH_VOICE_OK;
+ if(!s->effect_config)return unsupported(s,0x2ce588);
+ v->wet_selection=selected;v->wet_selection_known=1;return GH_VOICE_OK;
+}
+/* Fail unsupported future controller modes before aging links, consuming
+ * stops or starting another source. Publication itself stays at374B00. */
+static gh_voice_status preflight_native_reverb(gh_se_voice_engine *s)
+{
+ if(!s->effect_config||!s->sequence.disc)return unsupported(s,0x374b00);
+ gh_audio_effect_config next=*s->effect_config;memcpy(next.published,next.pending,sizeof(next.published));
+ const gh_audio_reverb_selection selected={.descriptor_flags0c=1,.external_index28=0xffff,.pcm_wet=1};
+ for(unsigned core=0;core<2;core++){
+  gh_audio_reverb_route route;gh_voice_status error=gh_audio_reverb_route_000033a4(&next,&selected,core*24,&route);
+  if(error){s->frontier=0x374b00;return error;}
+  const unsigned type=route.effect.type;
+  if(!s->wet_presets[type].loaded){error=gh_audio_reverb_preset_from_disc(s->sequence.disc,type,s->wet_presets+type);if(error){s->frontier=0x374b00;return error;}}
+ }
+ return GH_VOICE_OK;
+}
+static gh_voice_status publish_native_reverb(gh_se_voice_engine *s)
+{
+ if(!s->effect_config||!s->sequence.disc)return unsupported(s,0x2ce588);
+ gh_audio_spu2_reverb_preset pair[2];
+ for(unsigned core=0;core<2;core++){
+  const unsigned type=s->effect_config->published[core].type;if(type>=10||type==7||type==8)return unsupported(s,0x374b00);
+  if(!s->wet_presets[type].loaded){
+   gh_voice_status error=gh_audio_reverb_preset_from_disc(s->sequence.disc,type,s->wet_presets+type);
+   if(error){s->frontier=0x374b00;return error;}
+  }
+  pair[core]=s->wet_presets[type];
+ }
+ gh_voice_status error=gh_audio_output_reverb_publish(s->output,s->effect_config,pair);
+ if(error)s->frontier=0x374b00;return error;
+}
+
 static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
  const gh_se_attached_environment *env)
 {
@@ -8747,7 +8793,7 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
     (v->flags18&~0x80101u)!=4u||
     ((h(v->descriptor+0xe)&1u)&&h(v->descriptor+0x10)!=h(v->descriptor+0x12))))
   return unsupported(s,entry);
- if((!combat&&!v->emad_loop&&!v->ts_environment&&(v->flags18!=4||v->flags1c!=3))||env->reverb||
+ if((!combat&&!v->emad_loop&&!v->ts_environment&&(v->flags18!=4||v->flags1c!=3))||
     (env->game_flags_5d8&0x40u))
   return unsupported(s,entry);
  if(v->flags18&0x40u){
@@ -8761,6 +8807,7 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
   if(occlusion)return occlusion;
   if(blocked){v->info.pending=0;return GH_VOICE_OK;}
  }
+ gh_voice_status wet=select_attached_reverb(s,v,env);if(wet)return wet;
  int occluded=0;
  if((v->registered_r204_fire||v->registered_r404_press||v->emad_loop||r101_om364_fuse_loop(v,v->info.bank,v->info.program,v->descriptor))&&(v->flags18&0x200u)){
   gh_voice_status status=sound_occluded(s,v,env,&occluded);
@@ -9117,7 +9164,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  if((env.system_flags_5e4&0x08000000u)&&!live_gain)return unsupported(s,0x2ce588);
  if(env.game_flags_5d8&0x40u)return unsupported(s,0x2cda80);
  if(v->flags18&~(live_gain?0x80005u:5u))return unsupported(s,v->info.pending?0x2ce588:0x2cea00);
- if(v->info.pending&&env.reverb)return unsupported(s,0x2ce588);
+ gh_voice_status wet=select_attached_reverb(s,v,&env);if(wet)return wet;
  if(!v->info.pending&&(v->flags18&4)&&env.gain64_bits!=0x3f800000u&&!live_gain)
   return unsupported(s,0x2cea00);
  if(v->model){
@@ -9266,6 +9313,7 @@ static int gate_close_voice(const struct voice *v)
 static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_ac,uint32_t *flags_b0)
 {
  int i;unsigned issued=s?s->stop_count:0;if(!s)return GH_VOICE_ARGUMENT;s->frontier=0;i=s->head;
+ if(s->wet_active){gh_voice_status prepared=preflight_native_reverb(s);if(prepared)return prepared;}
  /* 375380 ages existing links before37BE98 consumes this frame's queue.
   * Newly constructed37C160 links start at0 and must stay0 this visit. */
  for(unsigned c=0;c<51;++c)if(s->channels[c]!=-1){struct voice *old=s->voices+s->channels[c];if(old->age!=UINT32_MAX)++old->age;}
@@ -9365,7 +9413,15 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
     }
    }
    QA_PENDING_STAGE(v,"submit");
-   gh_voice_status error=v->pcm.loop_frames&&!v->external_channels?
+   gh_audio_reverb_route wet_route={0};
+   if(v->wet_selection_known){
+    gh_voice_status route=gh_audio_reverb_route_000033a4(s->effect_config,&v->wet_selection,channel,&wet_route);
+    if(route){s->frontier=0x374ef8;return route;}
+    if(wet_route.wet_send){route=publish_native_reverb(s);if(route)return route;s->wet_active=1;}
+   }
+   gh_voice_status error=wet_route.wet_send?
+      gh_audio_output_play_reverb(s->output,&v->pcm,wet_route.core,48000,v->pcm.loop_frames?v->info.pitch_q12:0,left_gain,right_gain,&v->info.native_voice):
+      v->pcm.loop_frames&&!v->external_channels?
       gh_audio_output_play_q12(s->output,&v->pcm,v->info.pitch_q12,left_gain,right_gain,&v->info.native_voice):
       v->external_channels==2?
       gh_audio_output_play_stereo(s->output,&v->pcm,v->info.rate,left_gain,right_gain,&v->info.native_voice):
@@ -9413,13 +9469,14 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
  s->last_kind1_count=kind1;
  /* Actual375414 calls374B00 after37CAE0 and before the outgoing
   * channel/voice tables. No publication occurs at2CA390/3749D8.
-  * This copies parameters only: wet routing/DSP remain strict above. */
+  * Existing dry-only engines still publish without creating any wet buses. */
  if(s->effect_config){
 #ifdef GH_NATIVE_STARTUP_QA
   s->qa_update_voice=-1;
 #endif
   gh_voice_status e=gh_audio_effect_publish_00374b00(s->effect_config);
   if(e){s->frontier=0x374b00;return e;}
+  if(s->wet_active){e=publish_native_reverb(s);if(e)return e;}
  }
  return GH_VOICE_OK;
 }

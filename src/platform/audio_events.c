@@ -1,6 +1,7 @@
 /* Independently written bounded codec/Windows PCM transport. Mathematical
  * codec model evidence: pinned PCSX2 SPU2/Mixer.cpp; no emulator runtime/code
- * imported. Does not claim SPU2 interpolation/ADSR/reverb or full game audio. */
+ * imported. Dry transport does not claim SPU2 interpolation/full game audio.
+ * Wet sends use the separately documented native shared reverb adapter. */
 #define COBJMACROS
 #include "audio_events.h"
 #include "test_session_volume.h"
@@ -85,12 +86,14 @@ typedef HRESULT (WINAPI *create_engine)(IXAudio2 **,UINT32,XAUDIO2_PROCESSOR);
 typedef HRESULT (WINAPI *com_init)(LPVOID,DWORD);
 typedef void (WINAPI *com_end)(void);
 #define GH_AUDIO_SOURCE_MAX_RATIO 8.0f
+#include "audio_reverb_xapo.inc"
+
 typedef struct output_voice {
  IXAudio2SourceVoice *source;
  int16_t *samples;
  uint64_t frames_observed;
  uint32_t id;
- uint8_t channels;
+ uint8_t channels,wet_bus;
 #ifdef GH_NATIVE_STARTUP_QA
  uint8_t qa_looped;
 #endif
@@ -103,6 +106,7 @@ struct gh_audio_output {
  int owns_com,trace;
  uint32_t next;
  output_voice voices[64];
+ IXAudio2SubmixVoice *reverb_bus[2];gh_reverb_xapo *reverb_effect[2];
 };
 
 static void observe_voice_progress(const gh_audio_output *s,output_voice *voice,
@@ -125,6 +129,7 @@ void gh_audio_output_destroy(gh_audio_output *s)
 {
  if(!s)return;
  for(unsigned i=0;i<64;++i)if(s->voices[i].source){IXAudio2SourceVoice_DestroyVoice(s->voices[i].source);free(s->voices[i].samples);}
+ for(unsigned i=0;i<2;i++){if(s->reverb_bus[i])IXAudio2SubmixVoice_DestroyVoice(s->reverb_bus[i]);if(s->reverb_effect[i])gh_reverb_release(&s->reverb_effect[i]->iface);}
  if(s->master)IXAudio2MasteringVoice_DestroyVoice(s->master);
  if(s->engine)IXAudio2_Release(s->engine);
  if(s->dll)FreeLibrary(s->dll);if(s->owns_com && s->uninit)s->uninit();if(s->ole)FreeLibrary(s->ole);free(s);
@@ -180,17 +185,57 @@ void gh_audio_output_reap(gh_audio_output *s)
   memset(voice,0,sizeof(*voice));
  }
 }
+gh_voice_status gh_audio_output_reverb_publish(gh_audio_output *s,const gh_audio_effect_config *config,const gh_audio_spu2_reverb_preset *presets)
+{
+ if(!s||!config||!presets)return GH_VOICE_ARGUMENT;
+ gh_audio_reverb_route route[2];const gh_audio_reverb_selection selected={.descriptor_flags0c=1,.external_index28=0xffff,.pcm_wet=1};
+ for(unsigned core=0;core<2;core++){
+  gh_voice_status error=gh_audio_reverb_route_000033a4(config,&selected,core*24,route+core);
+  if(error)return error;
+  if(!presets[core].loaded||presets[core].type!=route[core].effect.type||presets[core].work_bytes!=route[core].work_bytes)return GH_VOICE_UNSUPPORTED;
+ }
+ for(unsigned core=0;core<2;core++){
+  if(!route[core].wet_send&&!s->reverb_bus[core])continue;
+  if(!s->reverb_effect[core]){
+   gh_reverb_task_alloc allocate=(gh_reverb_task_alloc)(void*)GetProcAddress(s->ole,"CoTaskMemAlloc");
+   size_t maximum=8;for(unsigned type=1;type<10;type++)if(type!=7&&type!=8&&config->lookup[type]>maximum)maximum=config->lookup[type];
+   gh_voice_status error=gh_reverb_xapo_create(allocate,maximum,s->reverb_effect+core);if(error)return error;
+  }
+  if(!s->reverb_bus[core]){
+   XAUDIO2_EFFECT_DESCRIPTOR effect={(IUnknown*)&s->reverb_effect[core]->iface,TRUE,2};XAUDIO2_EFFECT_CHAIN chain={1,&effect};
+   if(FAILED(IXAudio2_CreateSubmixVoice(s->engine,s->reverb_bus+core,2,48000,0,0,NULL,&chain)))return GH_VOICE_PLATFORM;
+  }
+  const float matrix[4]={(float)route[core].return_left_q15/32768,0,0,(float)route[core].return_right_q15/32768};
+  if(FAILED(IXAudio2SubmixVoice_SetOutputMatrix(s->reverb_bus[core],(IXAudio2Voice*)s->master,2,2,matrix,0)))return GH_VOICE_PLATFORM;
+  gh_voice_status error=gh_reverb_xapo_publish(s->reverb_effect[core],presets+core,route[core].work_end);if(error)return error;
+ }
+ return GH_VOICE_OK;
+}
+
+gh_voice_status gh_audio_output_reverb_observe(const gh_audio_output *s,unsigned core,gh_audio_reverb_observation *out)
+{
+ if(!s||core>=2||!out)return GH_VOICE_ARGUMENT;
+ gh_reverb_xapo *effect=s->reverb_effect[core];gh_audio_reverb_observation observed={0};
+ if(effect){observed.initialized=1;observed.preset_type=(uint8_t)(InterlockedCompareExchange(&effect->desired,0,0)&15);
+  observed.frames=(uint64_t)InterlockedCompareExchange64(&effect->frames,0,0);
+  observed.input_nonzero=(uint64_t)InterlockedCompareExchange64(&effect->input_nonzero,0,0);
+  observed.wet_nonzero=(uint64_t)InterlockedCompareExchange64(&effect->wet_nonzero,0,0);}
+ *out=observed;return GH_VOICE_OK;
+}
+
 static HRESULT set_voice_gain(gh_audio_output *s,output_voice *v,float left,float right)
 {
  const float mono[2]={left,right};
  const float stereo[4]={left,0,0,right};
  const float *matrix=v->channels==2?stereo:mono;
- return IXAudio2SourceVoice_SetOutputMatrix(v->source,(IXAudio2Voice *)s->master,
+ HRESULT result=IXAudio2SourceVoice_SetOutputMatrix(v->source,(IXAudio2Voice *)s->master,
      v->channels,2,matrix,0);
+ if(SUCCEEDED(result)&&v->wet_bus)result=IXAudio2SourceVoice_SetOutputMatrix(v->source,(IXAudio2Voice*)s->reverb_bus[v->wet_bus-1],v->channels,2,matrix,0);
+ return result;
 }
 
 static gh_voice_status play(gh_audio_output *s,const gh_adpcm_pcm *p,uint32_t rate,float ratio,
- uint8_t channels,float left,float right,uint32_t *id)
+ uint8_t channels,float left,float right,uint32_t *id,unsigned wet_bus)
 {
  if(!s || !p || !p->samples || !p->frames || !id || rate<1000 || rate>200000 ||
     !(left>=0 && left<=1 && right>=0 && right<=1))return GH_VOICE_ARGUMENT;
@@ -208,7 +253,7 @@ static gh_voice_status play(gh_audio_output *s,const gh_adpcm_pcm *p,uint32_t ra
  v->samples=malloc(bytes);
  if(!v->samples)return GH_VOICE_MEMORY;
  memcpy(v->samples,p->samples,bytes);
- v->channels=channels;
+ v->channels=channels;v->wet_bus=(uint8_t)wet_bus;
 #ifdef GH_NATIVE_STARTUP_QA
  v->qa_looped=p->loop_frames!=0;
 #endif
@@ -219,7 +264,9 @@ static gh_voice_status play(gh_audio_output *s,const gh_adpcm_pcm *p,uint32_t ra
  format.nAvgBytesPerSec=rate*block_align;
  format.nBlockAlign=block_align;
  format.wBitsPerSample=16;
- HRESULT hr=IXAudio2_CreateSourceVoice(s->engine,&v->source,&format,0,GH_AUDIO_SOURCE_MAX_RATIO,0,0,0);
+ XAUDIO2_SEND_DESCRIPTOR sends[2]={{0,(IXAudio2Voice*)s->master},{0,NULL}};XAUDIO2_VOICE_SENDS routes={2,sends};
+ if(wet_bus)sends[1].pOutputVoice=(IXAudio2Voice*)s->reverb_bus[wet_bus-1];
+ HRESULT hr=IXAudio2_CreateSourceVoice(s->engine,&v->source,&format,0,GH_AUDIO_SOURCE_MAX_RATIO,0,wet_bus?&routes:NULL,0);
  if(SUCCEEDED(hr))hr=IXAudio2SourceVoice_SetFrequencyRatio(v->source,ratio,0);
  if(SUCCEEDED(hr))hr=set_voice_gain(s,v,left,right);
  XAUDIO2_BUFFER buffer={0};
@@ -258,15 +305,22 @@ static gh_voice_status play(gh_audio_output *s,const gh_adpcm_pcm *p,uint32_t ra
  return GH_VOICE_OK;
 }
 gh_voice_status gh_audio_output_play(gh_audio_output *s,const gh_adpcm_pcm *p,uint32_t rate,float left,float right,uint32_t *id)
-{return play(s,p,rate,1,1,left,right,id);}
+{return play(s,p,rate,1,1,left,right,id,0);}
 gh_voice_status gh_audio_output_play_stereo(gh_audio_output *s,const gh_adpcm_pcm *p,uint32_t rate,float left,float right,uint32_t *id)
-{return play(s,p,rate,1,2,left,right,id);}
+{return play(s,p,rate,1,2,left,right,id,0);}
 gh_voice_status gh_audio_output_play_q12(gh_audio_output *s,const gh_adpcm_pcm *p,uint16_t pitch,float left,float right,uint32_t *id)
 {
  if(pitch<1 || pitch>0x3fff)return GH_VOICE_ARGUMENT;
  if(pitch<4)return GH_VOICE_UNSUPPORTED; /* XAudio2 minimum ratio1/1024 */
- return play(s,p,48000,(float)pitch/4096.0f,1,left,right,id);
+ return play(s,p,48000,(float)pitch/4096.0f,1,left,right,id,0);
 }
+gh_voice_status gh_audio_output_play_reverb(gh_audio_output *s,const gh_adpcm_pcm *p,unsigned core,uint32_t rate,uint16_t pitch,float left,float right,uint32_t *id)
+{
+ if(!s||core>=2||!s->reverb_bus[core]||!s->reverb_effect[core])return GH_VOICE_ARGUMENT;
+ if(pitch&&(pitch<4||pitch>0x3fff))return GH_VOICE_UNSUPPORTED;
+ return play(s,p,pitch?48000:rate,pitch?(float)pitch/4096.0f:1,1,left,right,id,core+1);
+}
+
 gh_voice_status gh_audio_output_active(gh_audio_output *s,uint32_t id,int *active,uint64_t *played)
 {
  if(!s || !id || !active || !played)return GH_VOICE_ARGUMENT;

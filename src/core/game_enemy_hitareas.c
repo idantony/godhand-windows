@@ -16,6 +16,11 @@ gh_actor_motion_status gh_enemy_hitareas_initialize_00207018(gh_enemy_hitareas*s
  const int devil=transform&&scale==0x3f99999a;
  const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
  const int em6a=late&&late->dependency==0x26a;
+ const int em60=late&&late->dependency==0x260;
+ if(e->request.dependency_kind==0x260&&(!em60||scale!=0x3f800000||
+    word(p,0x564)!=0x260||!gh_enemy_entry_model_has_registered_resource(m))){
+  s->frontier=0x2073a4;return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
  if(e->request.dependency_kind==0x26a&&(!em6a||scale!=0x41a00000||
     word(p,0x564)!=0x26a||!gh_enemy_entry_model_has_registered_resource(m))){
   s->frontier=0x207914;return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -25,6 +30,20 @@ gh_actor_motion_status gh_enemy_hitareas_initialize_00207018(gh_enemy_hitareas*s
  }
  if(!s->stage){s->behavior=behavior;s->b=*b;for(unsigned i=0;i<9;i++)s->indices[i]=-1;s->stage=1;}
  if(s->stage==1){int original=0;gh_hitarea_status status=gh_hitarea_object_create_001fe218(e->b.init,&e->object.view,1,&s->units[0],&original,&s->frontier);if(status)return GH_ACTOR_MOTION_UNSUPPORTED;s->created[0]=1;put(p,0x698,0);if(original)put(p,0x6ac,UINT32_MAX);else s->body_cursor=4;s->stage=2;}
+ if(s->stage==2&&em60){
+  /* Original2073A4..20753C, scale1: two forward-offset .6 spheres,
+   * then the ordinary .3 limbs. EM50 in the same DAT keeps its own body. */
+  static const unsigned parts[]={1,2,19,23};
+  static const uint32_t radii[]={0x3f19999a,0x3f19999a,0x3e99999a,0x3e99999a};
+  for(;s->body_cursor<4;s->body_cursor++){
+   const unsigned i=s->body_cursor;const gh_actor_part *part;
+   if(gh_actor_model_part_at(m,parts[i],&part)){s->frontier=0x1fdaf0;return GH_ACTOR_MOTION_UNSUPPORTED;}
+   const uint32_t offset[]={0,0,i<2?0x3e4ccccd:0};
+   if(gh_hitarea_add_sphere_001fdaf0(&s->units[0],b,part->bytes+0x80,offset,radii[i],&s->indices[i],&s->frontier))return GH_ACTOR_MOTION_UNSUPPORTED;
+   put(p,0x69c+i*4,(uint32_t)s->indices[i]);
+  }
+  s->stage=3;
+ }
  if(s->stage==2&&em6a){
   /* 207914..207AF4 is a distinct body, not the ordinary2070CC spheres.
    * All four nominal radii have exponent-3 and the original scale20 has

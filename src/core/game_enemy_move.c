@@ -1524,7 +1524,12 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const unsigned dependency=word(p+0x564);
             const gh_boot_work *work=actor->entry->b.work;
             /* 445080 and 445084 both return at 268770 without an EST. */
-            const int flag_only=dependency==0x220||(dependency==0x221&&!s->enemy&&
+            /* 445180 and 445190 dispatch straight to 268770. The
+             * scripted EM50 sharing EM60's model still uses its own key. */
+            const int late_no_light=(dependency==0x260||dependency==0x264)&&
+                actor->entry->request.dependency_kind==dependency&&
+                gh_late_boss_placement(&actor->entry->request,work->room);
+            const int flag_only=late_no_light||dependency==0x220||(dependency==0x221&&!s->enemy&&
                 actor->entry->request.dependency_kind==dependency&&
                 gh_enemy_entry_has_registered_transform_resource(actor->entry));
             if(!ambient){
@@ -7225,8 +7230,8 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             offset=dependency==0x240||dependency==0x24a?0x98:0x10a8;
             break;
         case 0x220:case 0x221:offset=0x1bc0;break;
-        case 0x256:case 0x264:
-            /* 434C70: EM56 and EM64 start at their entry rows. */
+        case 0x256:case 0x260:case 0x264:
+            /* 434C70 selects the entry rows. EM60 goes to 211DF4. */
             if(!late_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=late->first;
             break;
@@ -7255,7 +7260,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
             }
             /* This dependency selects the same clip for either turn sign. */
-            offset=dependency==0x256?0x25dc:dependency==0x264?0x3274:
+            offset=dependency==0x256?0x25dc:dependency==0x260?0x3040:dependency==0x264?0x3274:
                 dependency==0x200||dependency==0x201||dependency==0x227||r604_idle?0xb0:em02_turn?0x650:devil?0x1bc8:
                 (dependency==0x205||dependency==0x208)?0x1568:em50_idle?0x18f8:(boss_turn||dependency==0x21a)?0x10b0:dependency==0x20c?0x1eb4:em0f_turn?0xd20:0x830;
         }

@@ -47,6 +47,16 @@ gh_voice_status gh_audio_output_voice_pitch_ratio(gh_audio_output *,uint32_t voi
 gh_voice_status gh_audio_output_voice_gain_query(gh_audio_output *,uint32_t voice,float *left,float *right);
 gh_voice_status gh_audio_output_stop(gh_audio_output *,uint32_t voice);
 void gh_audio_output_reap(gh_audio_output *);
+struct gh_audio_effect_config;struct gh_audio_spu2_reverb_preset;
+/* Read-only callback evidence: independent wet frames continue after source
+ * EOS/stop. These counters never participate in gameplay or DSP decisions. */
+typedef struct {uint64_t frames,input_nonzero,wet_nonzero;uint8_t initialized,preset_type;} gh_audio_reverb_observation;
+gh_voice_status gh_audio_output_reverb_observe(const gh_audio_output *,unsigned,gh_audio_reverb_observation *);
+/* Lazy shared wet-only buses. The existing dry APIs/matrices remain direct to
+ * mastering. Presets are the actual imported fixed SPU2 registers; see native
+ * 24k/48k adaptation policy in audio_spu2_reverb.h. */
+gh_voice_status gh_audio_output_reverb_publish(gh_audio_output *,const struct gh_audio_effect_config *,const struct gh_audio_spu2_reverb_preset *);
+gh_voice_status gh_audio_output_play_reverb(gh_audio_output *,const gh_adpcm_pcm *,unsigned core,uint32_t rate,uint16_t pitch_q12,float left,float right,uint32_t *voice);
 #ifdef GH_NATIVE_STARTUP_QA
 #include "startup_qa_finite_audio_wait.h"
 gh_voice_status gh_audio_output_qa_wait_finite_title(gh_audio_output *,uint32_t deadline_ms,gh_qa_finite_audio_wait *);

@@ -263,9 +263,9 @@ gh_effect_status gh_game_effects_release_26a_00305778(gh_game_effects *s,gh_effe
 
 static unsigned boss_effect_id(unsigned dependency,unsigned slot)
 {
-    if(slot)return dependency==0x264&&slot==1?0xbc:0;
+    if(slot)return slot==1?(dependency==0x264?0xbc:dependency==0x260?0xb8:0):0;
     switch(dependency){
-    case 0x250:return 0xa8;
+    case 0x250:case 0x260:return 0xa8;
     case 0x256:return 0xae;
     case 0x264:return 0xaa;
     case 0x275:return 0xcd;

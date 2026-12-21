@@ -140,7 +140,7 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
  if(s->stage==9){gh_actor_motion_status status=gh_enemy_timers_with_weapon_00205ae4(&s->timers,&s->nodes,s->b.numeric_policy,s->b.actors,s->b.weapon_scroll,&s->b.shapes);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->timers.frontier!=0x2064fc||s->timers.stage!=2)return stop(s,s->timers.frontier,status);s->stage=10;}
  if(s->stage==10){gh_actor_motion_status status=gh_enemy_behavior_initialize_002064fc(&s->behavior,&s->timers);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->behavior.frontier!=0x1fe218||s->behavior.stage!=2)return stop(s,s->behavior.frontier,status);
   const gh_late_boss *late=gh_late_boss_placement(&s->request,s->b.entry.work->room);
-  if((late&&(late->dependency==0x256||late->dependency==0x264))||
+  if((late&&(late->dependency==0x256||late->dependency==0x260||late->dependency==0x264))||
      gh_enemy252_is_r302_entry(&s->request,s->b.entry.work->room)){
    if(gh_game_cockpit_register_boss_00206fc0(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
     return stop(s,0x206fc0,GH_ACTOR_MOTION_UNSUPPORTED);
