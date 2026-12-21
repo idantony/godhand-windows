@@ -2064,6 +2064,17 @@ static int core_ae_sample_family(const uint8_t *p,const uint8_t *sample)
 static int core_walk_sample_family(int16_t requested,int16_t program,const uint8_t *p,const uint8_t *sample)
 {
  if(program!=requested&&program!=requested+1)return 0;
+ /* Original AA on surface1 maps CORE B9, whose SYS112/113 share
+  * the same real sample. Preserve its authored smaller pitch range and
+  * 400 spatial flags, unlike AA/AC's401 family. */
+ if(requested==0xb9){
+  const unsigned alt=program!=requested;
+  return !h(p)&&h(p+2)==(unsigned)program&&h(p+4)==112u+alt&&w(p+6)==0x0241021cu&&
+   !w(p+10)&&h(p+14)==0x10&&w(p+16)==0x00500032u&&w(p+20)==0x005a0040u&&
+   w(p+24)==0x001effe2u&&w(p+28)==0x00010000u&&w(p+32)==(alt?0x30005u:0x30105u)&&
+   w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)&&
+   (!sample||(w(sample)==0x9b9b0u&&w(sample+4)==14000u&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+ }
  if(requested==0xb0||requested==0xb6){
   const int other_surface=requested==0xb6;
   const unsigned alt=program!=requested;
@@ -2096,10 +2107,11 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
  const int hard_step=v->requested_program==0xac&&(program==0xac||program==0xad);
  const int other_surface=v->requested_program==0xb6&&(program==0xb6||program==0xb7);
  const int r101_step=other_surface||(v->requested_program==0xb0&&(program==0xb0||program==0xb1));
+ const int material_step=v->requested_program==0xb9&&(program==0xb9||program==0xba);
  const int evade_step=v->requested_program==0xb2&&program==0xb2;
  const int gate_death_step=v->requested_program==0xb4&&program==0xb4;
  if(!v->source_owner||bank||
-    (!hold_step&&!ground_step&&!hard_step&&!r101_step&&!evade_step&&!gate_death_step))
+    (!hold_step&&!ground_step&&!hard_step&&!r101_step&&!material_step&&!evade_step&&!gate_death_step))
   return 0;
  if(!v->model||!v->model->root.bytes||v->model->root.size<0x568)return 0;
  const uint8_t *actor=v->model->root.bytes;
@@ -4431,9 +4443,14 @@ static int r801_aaab_local20_parameters(const struct voice*v,const uint8_t*sampl
    w(p+28)!=0xff0000||w(p+32)!=(second?0x45u:0x145u)||w(p+36)!=0x400||w(p+40)!=0xffff||w(p+44))return 0;
  return !sample||(w(sample)==(second?0x3bf0u:0u)&&w(sample+4)==16000&&w(sample+8)==0x5fcb80ffu&&!w(sample+12));
 }
+#include "se_voice_r400_recovery.inc"
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+ if(r400_recovery_voice(v,origin,NULL)){
+  return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+   sample->size==16&&tail->size>=16&&r400_recovery_voice(v,origin,sample->data);
+ }
  const uint8_t *p=v->descriptor;
  if(v->registered_r801_aaab_core||v->registered_r801_wait==13){
   const int core=v->registered_r801_aaab_core!=0;
@@ -9107,7 +9124,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    const int normalized=gh_actor_sequence_core_footstep_base(origin);
    if(normalized==0xae&&program==0xae)v->sequence_core_ae=1;
    if(origin->source_program==0xaa&&(normalized==0xaa||normalized==0xac||
-      normalized==0xb0||normalized==0xb6)&&program==normalized)v->sequence_core_aa=1;
+      normalized==0xb0||normalized==0xb6||normalized==0xb9)&&program==normalized)v->sequence_core_aa=1;
    if(origin->source_program==0xa0&&!origin->source_bank&&!origin->source_flags&&
       !origin->variations&&program==0xa0&&h(model->root.bytes+0x2fe)==0x202)
     v->sequence_core_a0=1;
@@ -10182,6 +10199,12 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 
  if((v->sequence_long_grab_death||v->sequence_long_grab_b4)&&v->info.pending&&v->model&&
     !long_grab_death_source_live(v))return unsupported(s,0x2ce588);
+ /* CORE B9's newly recovered material lane retains the same birth
+  * source epoch while queued, even after AI/C1 replacement. */
+ if(v->sequence_core_aa&&v->requested_program==0xb9&&v->info.pending&&
+    (!v->finite_source_known||!v->model||!v->model->enemy_entry||
+     !finite_voice_owner(s,v,v->sequence_resource,v->model->enemy_entry->resource.file_extent)))
+  return unsupported(s,0x2ce588);
  if(v->sequence_r104_wall&&v->info.pending&&!r104_wall_sequence_live(v))return unsupported(s,0x2cbf78);
  if(v->sequence_arena_wall&&v->info.pending&&v->model&&
     (!v->finite_source_known||!v->model->enemy_entry||
