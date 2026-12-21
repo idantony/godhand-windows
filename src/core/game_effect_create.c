@@ -11226,7 +11226,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   if(actor->size!=0xb30||actor->original_vtable214!=0x424b68||w(actor->bytes+0x214)!=0x424b68)return GH_EFFECT_ARGUMENT;
  }else if(actor->size<0x1560)return GH_EFFECT_ARGUMENT;
  struct gh_effect_native *native=effects->native;
- const int jumper=(kind==0x206||kind==0x225)&&actor->original_vtable214==0x4479c8&&
+ const int jumper=(kind==0x206||kind==0x225||kind==0x20c||kind==0x210)&&actor->original_vtable214==0x4479c8&&
     w(actor->bytes+0x214)==0x4479c8;
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
  unsigned emitters[256],particles[1024],emitter_count=0,particle_count=0;

@@ -15,7 +15,7 @@ static gh_actor_motion_status r206_landing_test_release(void *opaque, const gh_t
  * The full wall query/airborne Move is exercised by the s188 replay. */
 static void verify_r206_shield_landing(gh_enemy_ems_live live[24], const gh_enemy_actor_bindings *b,
                                        const gh_bundle *room, const uint8_t *core, size_t core_bytes,
-                                       const void *elf, size_t elf_bytes)
+                                       const void *elf, size_t elf_bytes, int early_door)
 {
   gh_enemy_actor *enemy = NULL;
   for (unsigned i = 5; i < 24; i++)
@@ -107,8 +107,24 @@ static void verify_r206_shield_landing(gh_enemy_ems_live live[24], const gh_enem
         sprite.record.bytes == view.record.bytes);
       saw++;
     }
+    if(early_door && saw)break;
   }
   C(saw);
+  if (early_door) {
+    /* Stop live 58:2 children between the landing and their natural expiry. */
+    const gh_title_player_view *owner = &enemy->entry.object.view;
+    unsigned cursor = 0;
+    uint32_t frontier = 0;
+    int held = 0;
+    C(gh_effect_create_quiesce_actor_room_exit(effects, owner) == GH_EFFECT_ARGUMENT);
+    put(actor + 0x250, word(actor + 0x250) | 0xe0000000u);
+    C(gh_effect_create_quiesce_actor_room_exit(effects, owner) == GH_EFFECT_UNSUPPORTED);
+    C(!gh_effect_create_actor_has_live_refs(effects, owner, &held) && held);
+    C(!gh_game_effect_sweep_003062a8(&storage, &cursor, 0, -1, 0, &frontier) && !cursor);
+    C(!gh_effect_create_quiesce_actor_room_exit(effects, owner));
+    C(!gh_effect_create_actor_has_live_refs(effects, owner, &held) && !held);
+    puts("PASS R206 paused landing dust releases only after room exit and child sweep");
+  }
   gh_effect_create_forget_on_owner_destroy(effects);
   enemy->entry.b.effects = previous;
   free(effects);

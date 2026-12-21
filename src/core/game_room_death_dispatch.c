@@ -1,4 +1,5 @@
 #include "game_room_death_dispatch.h"
+#include "game_enemy_row2.h"
 #include <string.h>
 #ifdef GH_NATIVE_STARTUP_QA
 #include <stdio.h>
@@ -219,11 +220,20 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
   /* Landing dust may be paused before the next enemy enters.
    * Resolve the same live EMS slot before handing its references to Effects. */
   int exiting_jumper=0;
-  if(borrowed&&work&&((kind==0x206&&work->room==0x203)||(kind==0x225&&work->room==0x604))){
+  if(borrowed&&work&&((kind==0x206&&work->room==0x203)||(kind==0x225&&work->room==0x604)||
+      (kind==0x20c&&work->room==0x206)||(kind==0x210&&work->room==0x400))){
    gh_enemy_ems_live live={0};
    exiting_jumper=b->enemies&&!gh_enemy_ems_live_at(b->enemies,handle,&live)&&live.actor&&
        actor==&live.actor->view&&live.model&&live.model->work==work&&
        live.model->root.bytes==actor->bytes&&gh_enemy_entry_model_has_registered_resource(live.model);
+   if (exiting_jumper && (kind == 0x20c || kind == 0x210)) {
+     const gh_enemy_entry *e = live.model->enemy_entry;
+     /* A jump or a fatal hit can leave 58:2 dust on the last EMS frame. */
+     exiting_jumper =
+         e && actor == &e->object.view && actor->size >= 0x1898 && e->request.object_kind == kind &&
+         (kind == 0x20c ? gh_enemy_stage2_is_cem00_entry(&e->request, 0x206)
+                        : gh_enemy_r400_em10_model(&e->request, word(actor->bytes + 0x564), NULL));
+   }
   }
   /* 285678 has already marked the cup. On a room change, the
    * stopped EST1:2 emitters cannot wait for another normal FX frame.
