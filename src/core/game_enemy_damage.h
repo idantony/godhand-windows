@@ -9,6 +9,8 @@ extern "C" {
  * Retain the same request and phase through a pending attached cue. */
 gh_actor_motion_status gh_enemy_pressure_cues_0026ed68(gh_enemy_actor *,unsigned rank,
     gh_motion_sound_request *,uint8_t *phase,uint32_t *frontier);
+/* Original R400 standing lethal interruption: owning native6B/21BA1C sample. */
+int gh_enemy_r400_standing_lethal_sample(const gh_enemy_actor *);
 /* Fresh ordinary R103 MD2 26ECD0 attached pressure producer. */
 int gh_enemy_r103_md2_pressure_voice(const gh_actor_model *);
 /* Registered EM04/EM27 body Take, queued26ED68 before1101. */

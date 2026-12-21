@@ -14,6 +14,11 @@ static int manager_slot_matches(const gh_enemy_entry *entry,int unlinked)
 {
  if(!entry->b.init||entry->slot<0||entry->slot>=64)return 0;
  const int owns=entry->b.init->enemy_actors[entry->slot]==&entry->object;
+ /* The final Move can consume the mark bit before its
+  * virtual tail. Keep its registry/resource until physical mode3. */
+ if (unlinked == 2)
+   return !entry->published && !owns && entry->object.view.bytes &&
+          (word(entry->object.view.bytes, 0x250) & 0x80210022u) == 0x80210020u;
  if(unlinked)return !entry->published&&!owns&&
     (word(entry->object.view.bytes,0x250)&0x80000002u)==0x80000002u;
  return entry->published&&owns&&entry->b.init->enemies[entry->slot*20+16]==1;
@@ -218,6 +223,18 @@ static int entry_model_resource_matches(const gh_actor_model *model,int unlinked
 int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
 {
  return entry_model_resource_matches(model,0);
+}
+
+int gh_enemy_entry_model_has_r400_death_tail_resource(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x400 || !model->enemy_entry || !model->root.bytes ||
+      model->root.size < 0x1978)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  return !e->request.flags && gh_enemy_r400_em10_model(&e->request, word(p, 0x564), NULL) &&
+         word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) && word(p, 0x17ac) && word(p, 0x17ac) <= 3 &&
+         word(p, 0x17b4) == 3 && entry_model_resource_matches(model, 2);
 }
 
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)

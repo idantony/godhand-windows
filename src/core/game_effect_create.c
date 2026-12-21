@@ -179,11 +179,13 @@ static int r400_death_effect_owner(const gh_actor_model *model, const gh_title_p
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
   const uint8_t *p = actor->bytes;
+  unsigned native_model;
   if (!e || actor != &e->object.view || model != &e->initialize.model.model || model->root.bytes != p ||
-      e->request.object_kind != 0x210 || e->request.entry_number || e->request.dependency_kind != 0x248 ||
-      e->request.flags || e->request.dependency_flags || e->initialize.model.occurrence != 1 ||
-      e->resource.file_extent != 3634176u || w(p + 0x564) != 0x248 || h(p + 0x640) || p[0x1650] ||
-      p[0x1651] || w(p + 0x1644) || w(p + 0x1648) != 0x248 || w(p + 0x164c))
+      !gh_enemy_r400_em10_model(&e->request, w(p + 0x564), &native_model) || e->request.flags ||
+      e->initialize.model.occurrence != native_model || e->resource.file_extent != 3634176u ||
+      h(p + 0x640) != e->request.entry_number || p[0x1650] || p[0x1651] != e->request.entry_number ||
+      w(p + 0x1644) != e->request.flags || w(p + 0x1648) != e->request.dependency_kind ||
+      w(p + 0x164c) != e->request.dependency_flags)
     return 0;
   if (!issuing)
     return 1;
@@ -8882,9 +8884,8 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  const emitter_metadata *issued=emitter_creator_record(source);
  /* Capture at live birth. The original emitter slot may be reused before
   * these unlinked58:02 particles finish; never reconstruct this at free. */
- if (issued && issued->r206_jump_landing && r400_death_effect_owner(model, actor, 0) &&
-     gh_effect_stamp19_death_part_is_bound(source))
-   return 0x248;
+ if(issued&&issued->r206_jump_landing&&r400_death_effect_owner(model,actor,0)&&
+    gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  if(issued&&issued->late_death&&gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  if(issued&&issued->r302_death&&counter_emitter_actor_live(issued)&&model&&model->motion_owner&&
     gh_r302_death_binding(model->motion_owner)&&actor==&model->enemy_entry->object.view&&issued->provider_model==model&&
@@ -11538,15 +11539,13 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
       w(actor->bytes+0x2f4)==0x40202)||(w(actor->bytes+0x564)>=0x200&&w(actor->bytes+0x564)<=0x203))&&
     !(w(actor->bytes+0x548)>>16)&&actor->bytes[0x2f4]==2;
  const int legacy=opening||r102_ground||em03_retained||side_ground;
- /* Already-unpublished R400 stamp0: per-particle248 below is the
-  * immutable qualification captured from its registered MD1 at birth. */
+ /* Unpublished R400: canonical placement/TXE below and per-particle
+  * dependency retain the immutable qualification captured at live birth. */
  const int r400_ground =
      actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && h(actor->bytes + 0x2fe) == 0x210 &&
-     w(actor->bytes + 0x564) == 0x248 && !h(actor->bytes + 0x640) && !actor->bytes[0x1650] &&
-     !actor->bytes[0x1651] && !w(actor->bytes + 0x1644) && w(actor->bytes + 0x1648) == 0x248 &&
-     !w(actor->bytes + 0x164c) && w(actor->bytes + 0x2f4) == 0x40202u && !h(actor->bytes + 0x54a) &&
-     w(actor->bytes + 0x17ac) && w(actor->bytes + 0x17ac) <= 3 && w(actor->bytes + 0x17b4) == 3 &&
-     (w(actor->bytes + 0x250) & 0xe0010000u) == 0xe0010000u;
+     !actor->bytes[0x1650] && !w(actor->bytes + 0x1644) && w(actor->bytes + 0x2f4) == 0x40202u &&
+     !h(actor->bytes + 0x54a) && w(actor->bytes + 0x17ac) && w(actor->bytes + 0x17ac) <= 3 &&
+     w(actor->bytes + 0x17b4) == 3 && (w(actor->bytes + 0x250) & 0xe0010000u) == 0xe0010000u;
  const int retained_ground = r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
  if((!legacy&&!registered_ground&&!retained_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
@@ -11562,6 +11561,18 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * the immutable birth qualification from the live MD/resource owner;
    * never query a reused emitter slot or reinterpret a raw actor as native. */
   if(retained_ground&&m->parent_serial)continue;
+  if (r400_ground) {
+    const gh_actor_model *model = m->heat_model;
+    const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+    if (!e || actor != &e->object.view || model != &e->initialize.model.model ||
+        model->root.bytes != actor->bytes || !model->work || model->work->room != 0x400 ||
+        e->request.flags || !gh_enemy_r400_em10_model(&e->request, w(actor->bytes + 0x564), NULL) ||
+        h(actor->bytes + 0x640) != e->request.entry_number ||
+        actor->bytes[0x1651] != e->request.entry_number ||
+        w(actor->bytes + 0x1648) != e->request.dependency_kind ||
+        w(actor->bytes + 0x164c) != e->request.dependency_flags)
+      continue;
+  }
   if(r202_escort_ground&&(!m->r202_escort_death||!m->r202_death_resource.source.owner||
      !m->r202_death_resource.file_extent_known||m->r202_death_resource.file_extent>m->r202_death_resource.size||
      gh_game_objects_validate_source(m->r202_death_resource.source.owner,&m->r202_death_resource.source,

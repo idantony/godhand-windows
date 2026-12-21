@@ -5982,6 +5982,34 @@ static int escort_square_take(const gh_enemy_actor *enemy,const gh_title_player_
 /* R400 stamp0's registered EM10/MD1 receives the published ordinary
  * Give07 during 23B968's 13F0 wait. Keep its original 1/1/0/1/0/1
  * probes; this is not the EM0B selector-three receiver. */
+/* Shared with25E600 after20A524 changes state to2. Validate the same
+ * completed source sample; +430 may already point at the next frame. */
+int gh_enemy_r400_standing_lethal_sample(const gh_enemy_actor *enemy)
+{
+  if (!enemy)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  unsigned selected;
+  if (!p || e->object.view.size < 0x1898 || !e->b.work || e->b.work->room != 0x400 ||
+      !gh_enemy_r400_em10_model(&e->request, word(p + 0x564), &selected) || e->request.flags ||
+      e->initialize.model.occurrence != selected ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
+      m->b.model != &e->initialize.model.model || m->b.resource != e->resource.bytes ||
+      m->b.resource_bytes != e->resource.file_extent || e->resource.file_extent != 3634176u ||
+      !owned_reaction_invocation(enemy) || p[0x17c3] || enemy->timers.held || enemy->timers.loose ||
+      enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0))
+    return 0;
+  /* Counts are the original EM10 SEQ interval headers, not record totals. */
+  static const uint16_t rows[] = {0x13e8, 0x1134, 0x114c, 0x1158, 0x1164};
+  static const uint8_t counts[] = {1, 4, 5, 5, 5};
+  for (unsigned i = 0; i < 5; i++)
+    if (arena_motion_sample_pair(m, p, rows[i], rows[i] + 4, 10, 0, counts[i], half(p + 0x3ac)))
+      return 1;
+  return 0;
+}
+
 static int r400_wait_square_take(const gh_enemy_actor *enemy,
  const gh_title_player_view *player,int post)
 {
@@ -5990,19 +6018,19 @@ static int r400_wait_square_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const uint8_t *p=e->object.view.bytes;
  const gh_actor_model *model=&e->initialize.model.model;
- if(!e->b.work||e->b.work->room!=0x400||e->request.object_kind!=0x210||
-  e->request.entry_number||e->request.dependency_kind!=0x248||
-  e->request.flags||e->request.dependency_flags||e->initialize.model.occurrence!=1||
+ unsigned native_model;
+ if(!e->b.work||e->b.work->room!=0x400||!gh_enemy_r400_em10_model(&e->request,word(p+0x564),&native_model)||
+  e->request.flags||e->initialize.model.occurrence!=native_model||
   !gh_enemy_entry_model_has_registered_resource(model)||!owned_reaction_invocation(enemy)||
   m->b.model!=model||m->b.resource!=e->resource.bytes||m->b.resource_bytes!=3634176u||
   m->b.resource_bytes!=e->resource.file_extent||e->object.view.size<0x1898||
   !registered_player_take(enemy,body,player,0x210)||!square_combo_packet(body)||
   word(body->bytes+0x4c)!=3||word(player->bytes+0x2f4)!=0x10b00u||
-  word(p+0x564)!=0x248||half(p+0x640)||word(p+0x1644)||word(p+0x1648)!=0x248||
-  word(p+0x164c)||p[0x1650]||p[0x1651]||p[0x17c3]||
+  half(p+0x640)!=e->request.entry_number||word(p+0x1644)!=e->request.flags||
+  word(p+0x1648)!=e->request.dependency_kind||word(p+0x164c)!=e->request.dependency_flags||p[0x1650]||p[0x1651]!=e->request.entry_number||p[0x17c3]||
   memcmp(p+0x17b8,(const uint8_t[]){1,1,0,1,0,1},6)||
   enemy->timers.held||enemy->timers.loose||enemy->timers.room_weapon_handle||
-  word(p+0x6ec)||word(p+0x6f0)||half(p+0x3ac)||
+  word(p+0x6ec)||word(p+0x6f0)||
   (word(p+0x16d0)&0x806020u)||(word(p+0x16d4)&0x180040u)||
   !isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
   !(number(p+0x1740)<=0)||!(number(p+0x1734)<=0)||!(number(p+0x17cc)<=0))return 0;
@@ -6011,9 +6039,10 @@ static int r400_wait_square_take(const gh_enemy_actor *enemy,
   const unsigned saved=word(p+0x17ac);
   if(!saved||saved>148||word(p+0x17b4)!=3||hp!=(saved>3?saved-3:0)||
    (saved>3?(state!=1u&&state!=0x101u):state!=2u))return 0;
- }else if(state!=0x16b00u||hp>148||(!hp&&
+ }else if((state!=0x16b00u&&state!=0x11500u)||hp>148||(!hp&&
   (!word(p+0x17ac)||word(p+0x17ac)>3||word(p+0x17b4)!=3)))return 0;
- return arena_motion_sample_pair(m,p,0x13f0,0x13f4,10,0,0,0);
+ return (state!=0x11500u&&arena_motion_sample_pair(m,p,0x13f0,0x13f4,10,0,0,0))||
+    ((post?word(p+0x17ac)<=3:hp<=3)&&gh_enemy_r400_standing_lethal_sample(enemy));
 }
 
 static int partner_square_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
@@ -12926,8 +12955,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int partner=effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&
         (word(p+0x564)==0x205?escort_square_take(enemy,em0b_source,1):
          word(p+0x564)==0x252?em52_wait_square(enemy,em0b_source,1):
-         (word(p+0x564)==0x248?r400_wait_square_take(enemy,em0b_source,1):
-         (word(p+0x564)==0x208||word(p+0x564)==0x21c)&&partner_square_take(enemy,em0b_source,1)));
+         (r400_wait_square_take(enemy,em0b_source,1)||
+         ((word(p+0x564)==0x208||word(p+0x564)==0x21c)&&partner_square_take(enemy,em0b_source,1))));
     if (!isfinite(timer) || (!partner && !em0b && !catapult && !grenade && !shockwave && !r202_punch && !r104_punch && !r105_square && !balcony_square && !body_collateral &&
          !registered_em02_combo_post(enemy,p,effect) && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
@@ -13489,8 +13518,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int partner=take_effect==7&&!call->effect&&
     (dependency==0x205?escort_square_take(enemy,player,1):
      dependency==0x252?em52_wait_square(enemy,player,1):
-     (dependency==0x248?r400_wait_square_take(enemy,player,1):
-     (dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1)));
+     (r400_wait_square_take(enemy,player,1)||
+     ((dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1))));
     if (amplified && !manager_active && !partner &&
         (!(take_effect==0x2a&&gh_enemy_heat_exhaustion_post(enemy,p,player)&&wave4_attack_expiry(&enemy->entry.initialize.model.model))&&
          !r105_square && !attached19 && !registered_em00_amplified_post(enemy,p,take_effect) && !amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&

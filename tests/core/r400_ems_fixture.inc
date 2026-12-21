@@ -17,9 +17,10 @@ static gh_object_step_status r400_ems_erase(void *opaque,const gh_object_trans_r
  return r206_ems_erase(opaque,r,owner,handled,pc);
 }
 #include "r400_dead_lifecycle_fixture.inc"
-static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
+static void verify_r400_ems_entry_mode(gh_disc *disc,const gh_enemy_actor_bindings *parent,unsigned death_row)
 {
  const uint16_t target=0x400;const int common3=0;
+ r400_unarmed_take_rows=0;
  const int arms=target==0x201,street=target==0x205,bosses=target==0x203,heavy3=(target==0x300||target==0x304||target==0x305)&&!common3;
  char stage3_path[24];snprintf(stage3_path,sizeof(stage3_path),"st3/r%03x.dat",target);
  size_t rn,en,cn,hn,an,xn,bn,sn;uint8_t *rd=load(disc,(heavy3||common3)?stage3_path:arms?"st2/r201.dat":street?"st2/r205.dat":bosses?"st2/r203.dat":"st4/r400.dat",&rn),*em=load(disc,(heavy3||common3)?"em/em0b.dat":arms?"em/em08.dat":street?"em/em01.dat":bosses?"em/em06.dat":"em/em10.dat",&en),
@@ -126,7 +127,7 @@ static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
      a->motion.motion.motion.offset == word(em + 0x10a8) &&
      a->motion.motion.sequence_offset == word(em + 0x10ac));
    verify_r400_wake_paths(disc, a, &player.view, &bundle, &nav, &at, &opacity, elf, elf_bytes);
-   if (!row)
+   if (row==death_row)
      r400_life_prepare(owner, a, &player.view, &bundle, &room, &nav, &at, &opacity, elf, elf_bytes);
    init->active_camera = prior;
    C(!gh_scene_at_units_release(&at));
@@ -137,16 +138,17 @@ static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));const gh_game_mt retirement_mt=init->random;
  gh_effect_release_bindings release={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=effects};
- for(unsigned slot=0;slot<9;slot++){
+ for(unsigned order=0;order<9;order++){
+  const unsigned slot=order<7?(order?(order<=death_row?order-1:order):death_row):order;
   const unsigned row=slot<7?slot:slot==7?2:3;const uint32_t handle=slot<7?handles[row]:weapon_handles[row];C(handle);
-  if(slot<7&&slot){
+  if(slot<7&&slot!=death_row){
   gh_enemy_manager_remove remove={.r200_release_all=gh_enemy_room_releases_placements(work.room)};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
   }
   r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic,.release_effect=stage2_release_weapon_effect,.effect_context=&release}};gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));
   const gh_object_move_bindings resolver = {r206_ems_resolve, r206_ems_unused_move, &context, elf,
                                             elf_bytes};
   const gh_object_trans_bindings destroy = {
-      .invoke = slot ? r400_ems_destroy : r400_life_destroy, .context = &context, .erase = r400_ems_erase};
+      .invoke = slot!=death_row ? r400_ems_destroy : r400_life_destroy, .context = &context, .erase = r400_ems_erase};
   C(!gh_game_object_step_bind_live(&trans, &resolver) && !gh_game_object_step_bind_trans(&trans, &destroy));
   int erased = 0;
   C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!context.invokes);C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!context.invokes);
@@ -156,13 +158,14 @@ static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
   if (result)
     fprintf(stderr, "R400 mode3 slot%u pc%X status%d stage%u\n", slot, pc, result, context.call.stage);
   C(!result && erased && context.call.stage == 7 && context.erases == 1);
-  if (!slot)
-    r400_life_after_erase(live);
+  if (slot==death_row)
+    r400_life_after_erase(live,death_row);
  }
  const int pair_first=gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc);
  const int pair_second=gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc);
  fprintf(stderr,"R400 final pair%d/%d live%d rngdiff%d\n",pair_first,pair_second,gh_collision_pair_shapes_have_live(&pairs),memcmp(&retirement_mt,&init->random,sizeof(retirement_mt)));
  C(!pair_first&&!pair_second&&!gh_collision_pair_shapes_have_live(&pairs)&&!memcmp(&retirement_mt,&init->random,sizeof(retirement_mt)));
+ C(r400_unarmed_take_rows==0x73u); /* Actual unarmed rows0/1/4/5/6; two typed shields excluded. */
  r400_life_finish_extra();
  gh_object_view final_em10={0};C(!gh_game_objects_find(objects,0x210,&final_em10)&&final_em10.use_count==1&&final_em10.bytes==fixture_hold.bytes);
  C(!gh_game_objects_release_reference_001ff0b0(objects,0x210)&&!gh_game_objects_find(objects,0x210,&final_em10)&&!final_em10.use_count);
@@ -175,3 +178,6 @@ static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  free(init);free(effects);free(esp);free(emit);free(rd);free(em);free(core);free(heavy);free(scenery);free(aux);free(weapon_b7);free(shield);
  puts("PASS R400 real7-row EMS EM10 nativeInit/MD0+1+2/24C+22C/shields/bank72/43MT/42owner negatives/7firstMoves/7enemy+2shield original mode3/nativecleanup");
 }
+
+static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
+{verify_r400_ems_entry_mode(disc,parent,0);verify_r400_ems_entry_mode(disc,parent,6);}

@@ -141,7 +141,7 @@ static void verify_r400_wake_paths(gh_disc*disc,gh_enemy_actor*a,gh_title_player
     same==hash(p,a->entry.object.view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
    if(!bad)a->entry.resource.source.generation--;m->original_call.candidate_offset=candidate;m->original_call.release_previous=1;
   }
-  if (!a->entry.request.entry_number && !six_c && !bit) {
+  if (!a->entry.request.flags && !a->timers.held && !six_c) {
     const r400_wake_rig old_rig = rig;
     check_r400_wait_give07(a, player, nav, at, room, opacity, &fx, elf, elf_bytes, &rig.draws);
     rig = old_rig;

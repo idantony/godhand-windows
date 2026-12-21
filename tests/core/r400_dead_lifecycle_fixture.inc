@@ -282,6 +282,30 @@ static gh_object_step_status r400_life_destroy(void *opaque, const gh_object_tra
   int borrowed = 0;
   C(request->actor.bytes == p && !r400_life_enemy->entry.published && word(p + 0x2f4) == 0x40202u &&
     !gh_effect_create_actor_has_live_refs(effects, actor, &borrowed) && borrowed);
+  /* This component fixture calls native Move directly. Represent only the
+   * observed outer object-Move mark-consumption flags at this API seam;
+   * the manager, pool registration, MD and source remain genuinely live. */
+  const uint32_t original_flags = word(p + 0x250);
+  put(p + 0x250, (original_flags & ~2u) | 0x210020u);
+  C(gh_enemy_entry_model_has_r400_death_tail_resource(&r400_life_enemy->entry.initialize.model.model));
+  gh_actor_model copied_model = r400_life_enemy->entry.initialize.model.model;
+  C(!gh_enemy_entry_model_has_r400_death_tail_resource(&copied_model));
+  const uint32_t old_flags = word(p + 0x250);
+  const uint64_t old_generation = r400_life_enemy->entry.resource.source.generation;
+  const unsigned old_md = r400_life_enemy->entry.initialize.model.occurrence;
+  for (unsigned bad = 0; bad < 3; bad++) {
+    if (!bad)
+      put(p + 0x250, old_flags ^ 0x20u);
+    if (bad == 1)
+      r400_life_enemy->entry.resource.source.generation++;
+    if (bad == 2)
+      r400_life_enemy->entry.initialize.model.occurrence ^= 1u;
+    C(!gh_enemy_entry_model_has_r400_death_tail_resource(&r400_life_enemy->entry.initialize.model.model));
+    put(p + 0x250, old_flags);
+    r400_life_enemy->entry.resource.source.generation = old_generation;
+    r400_life_enemy->entry.initialize.model.occurrence = old_md;
+  }
+  put(p + 0x250, original_flags);
   const uint32_t state = word(p + 0x2f4), hp = word(p + 0x548), power = word(p + 0x17b4),
                  saved = word(p + 0x17ac), dep = word(p + 0x564);
   const gh_game_mt mt = r400_life_enemy->entry.b.init->random;
@@ -352,7 +376,7 @@ static gh_object_step_status r400_life_destroy(void *opaque, const gh_object_tra
   }
   return r400_ems_destroy(opaque, request, work, pc);
 }
-static void r400_life_after_erase(gh_enemy_ems_live *live)
+static void r400_life_after_erase(gh_enemy_ems_live *live,unsigned death_row)
 {
   gh_game_effects *effects = r400_life_update.storage.effects;
   gh_game_init_state *init = r400_life_update.init;
@@ -377,8 +401,8 @@ static void r400_life_after_erase(gh_enemy_ems_live *live)
     }
   }
   C(found == 2);
-  for (unsigned i = 1; i < 7; i++)
-    C(gh_enemy_entry_model_has_registered_resource(live[i].model));
+  for (unsigned i = 0; i < 7; i++)
+    if(i!=death_row)C(gh_enemy_entry_model_has_registered_resource(live[i].model));
   unsigned age = 0;
   for (; age < 160; age++) {
     gh_game_effects_frame frame = {.b = r400_life_update, .stage = 4, .bound = 1};

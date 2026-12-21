@@ -1190,13 +1190,15 @@ static int r400_death_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   const gh_enemy_entry *e = s->runtime.entry;
   const gh_actor_motion *m = s->runtime.motion;
+  unsigned native_model;
   if (e != &s->enemy->entry || m != &s->enemy->motion.motion || !e->b.work || e->b.work->room != 0x400 ||
-      e->request.object_kind != 0x210 || e->request.entry_number || e->request.dependency_kind != 0x248 ||
-      e->request.flags || e->request.dependency_flags || e->initialize.model.occurrence != 1 ||
+      !gh_enemy_r400_em10_model(&e->request, word(p + 0x564), &native_model) ||
+      e->request.flags || e->initialize.model.occurrence != native_model ||
       e->resource.file_extent != 3634176u || m->b.model != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(m->b.model) || m->b.model->root.bytes != p ||
-      word(p + 0x564) != 0x248 || half(p + 0x640) || word(p + 0x1644) || word(p + 0x1648) != 0x248 ||
-      word(p + 0x164c) || p[0x1650] || p[0x1651] || p[0x17c3] ||
+      half(p + 0x640) != e->request.entry_number || word(p + 0x1644) != e->request.flags ||
+      word(p + 0x1648) != e->request.dependency_kind || word(p + 0x164c) != e->request.dependency_flags || p[0x1650] ||
+      p[0x1651] != e->request.entry_number || p[0x17c3] ||
       memcmp(p + 0x17b8, (const uint8_t[]){1, 1, 0, 1, 0, 1}, 6) || !word(p + 0x17ac) ||
       word(p + 0x17ac) > 3 || word(p + 0x17b4) != 3 || s->enemy->timers.held || s->enemy->timers.loose ||
       s->enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0))
@@ -1212,7 +1214,8 @@ static int r400_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!m->original_call.release_previous)
     return 0;
   if (!p[0x2f5] && !p[0x2f6] && s->death_phase < 2)
-    return bound_recovery_row(s, 0x13f0) && completed_registered_motion_call(s, 0, 10, 0);
+    return (bound_recovery_row(s, 0x13f0) || gh_enemy_r400_standing_lethal_sample(s->enemy)) &&
+           completed_registered_motion_call(s, 0, 10, 0);
   return (bound_recovery_row(s, 0x1338) || bound_recovery_row(s, 0x1340)) &&
          completed_registered_motion_call(s, 0, 5, 0);
 }

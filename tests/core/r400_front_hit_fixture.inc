@@ -179,6 +179,9 @@ static void check_r400_square_recovery(r400_wake_rig *rig, gh_enemy_actor *a, gh
       }
       C(!live);
     }
+    if(sample<4){const r400_wake_rig old_rig=*rig;
+      C(gh_enemy_r400_standing_lethal_sample(a));
+      check_r400_wait_give07(a,player,nav,at,room,opacity,fx,elf,elf_bytes,&rig->draws);*rig=old_rig;}
   }
   free(idle);
   fprintf(

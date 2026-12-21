@@ -35,6 +35,7 @@
 #include "game_enemy_resources.h"
 #include "game_om_initialize.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_r400_dead_retire.h"
 #include "game_enemy_late_boss.h"
 #include "game_effect_late_boss_part.h"
 #include "game_enemy_request.h"
@@ -1442,10 +1443,15 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
          * therefore runs 2714E8 with the factory-zero spring pointer. */
         /* Original4461D0 selects2714A0 for all four EM0A variants.
          * Keep the global factory-zero/1860 checks below and own resource. */
-        const int em0a_no_spring=(dependency==0x240||dependency==0x24a||dependency==0x249||dependency==0x24e||
-            dependency==0x248||dependency==0x24c||dependency==0x21a||dependency==0x21d||dependency==0x22c||dependency==0x22e)&&
-            gh_enemy_stage4_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
-            gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
+        const int em0a_no_spring =
+            (dependency == 0x240 || dependency == 0x24a || dependency == 0x249 || dependency == 0x24e ||
+             dependency == 0x248 || dependency == 0x24c || dependency == 0x21a || dependency == 0x21d ||
+             dependency == 0x22c || dependency == 0x22e) &&
+            gh_enemy_stage4_is_cem00_entry(&actor->entry->request, actor->entry->b.work->room) &&
+            (gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model) ||
+             (s->enemy && actor->entry == &s->enemy->entry && actor->motion == &s->enemy->motion.motion &&
+              !s->enemy->tail.springs_ready && !s->enemy->tail.spring_records.pointer &&
+              gh_r400_dead_marked_owner(s->enemy)));
         const int em0e_no_spring=gh_enemy_stage5_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
             (dependency==0x203||dependency==0x216||dependency==0x245||dependency==0x20a||dependency==0x22a||dependency==0x24b)&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
