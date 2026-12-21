@@ -3667,6 +3667,8 @@ static int registered_em27_default_approach(const gh_enemy202_move *s,const uint
 static int registered_home_002112f0(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_r203_far_pair(const gh_enemy202_move *,const uint8_t *);
+#include "game_enemy_move_r604.inc"
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -3886,7 +3888,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending;
     const int em52_attack_end=dependency==0x252&&s->pending_ai_pc==0x21a538&&
         s->substate67_stage==166&&s->state71_exit&&registered_r302_em52_attack_pair(s,p);
-    if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r203_far_end&&!r203_wait_end&&
+    if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r203_far_end&&!r203_wait_end&&
         !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&!registered_counter_body_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
@@ -8199,7 +8201,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
         motion->b.resource==enemy->entry.resource.bytes&&
         motion->b.resource_bytes==enemy->entry.resource.file_extent&&
         !motion->b.borrowed_resource_owner&&!motion->b.borrowed_resource_snapshot_known;
-    if(gh_enemy225_is_r604_entry(&enemy->entry.request,work->room)&&(!r604_entry||p[0x2f6]>1))
+    if(gh_enemy225_is_r604_entry(&enemy->entry.request,work->room)&&(!r604_entry||(p[0x2f6]>1&&!r604_entry_goto_return(s,p))))
         return stop(s,p[0x2f6]>1?0x210a58:0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r103_minion=appearance==24&&stamp>=2&&
         gh_enemy204_is_r103_entry(&enemy->entry.request,work->room);
@@ -8748,7 +8750,7 @@ static gh_actor_motion_status enemy_door_ray_0024bb68(gh_enemy202_move *s,uint8_
         return stop(s,0x24bcbc,GH_ACTOR_MOTION_BOUNDS);
     if(!(word(report.attributes+4)&0x20u))return GH_ACTOR_MOTION_OK;
     if(work->room!=0x102&&!r103_arena_jumper(actor->entry)&&!r103_arena_em0a(actor->entry)&&
-       !r103_arena_boss(actor->entry))
+       !r103_arena_boss(actor->entry)&&!r604_walk_wall_jump(s,p))
         return stop(s,0x24bcd4,GH_ACTOR_MOTION_UNSUPPORTED);
 
     /* 24BCD4 takes the horizontal heading opposite the surface normal,
@@ -9789,8 +9791,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int md2_walk=(mode==2||mode==6)&&registered_em0a_locomotion_owner(s,p)&&
         !enemy->timers.room_weapon_factory&&registered_own_motion_resource(s);
     /* The exchanged EM27 walker below uses C0/C8, never 660/664. */
-    const int walk_owner=md2_walk||(dependency!=0x227&&(mode==6||mode==2)&&registered_home_owner(s,p));
-    const size_t destination_row=md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
+    const int r604_walk=r604_mode2_walk_owner(s,p);
+    const int walk_owner=r604_walk||md2_walk||(dependency!=0x227&&(mode==6||mode==2)&&registered_home_owner(s,p));
+    const size_t destination_row=r604_walk?0xc0:md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
         (mode==0||walk_owner)?(dependency==0x200?0xc0:0x660):
         (dependency==0x200?0xb0:0x650);
     const gh_actor_motion_call *destination_call=&s->substate67_motion;
