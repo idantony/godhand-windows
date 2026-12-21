@@ -15,6 +15,10 @@ typedef struct {uint64_t frames_presented,audio_sample_frames;int video_eof,audi
  * Presenter must synchronously commit real native output; zero fails the task.
  * PCM is really queued through Windows waveOut. Open/poll/close same thread. */
 gh_video_error gh_video_open_movie0(const char *iso,const char *ffmpeg,gh_video_present,void *,gh_video_player **);
+/* Movie 1, selected by Sys.language in R023. Both staff reels are
+ * 512x448 at 30000/1001. Audio is bounded by 180s of stereo PCM. */
+gh_video_error gh_video_open_staff(const char *iso,const char *ffmpeg,int us,
+ gh_video_present,void *,gh_video_player **);
 /* Explicitper-playerhostmastermute, onlybeforefirstpoll. DoesnotchangeOS
  * devicevolume: decodedownedPCM ismultipliedbyzero justbeforewaveOutqueue.
  * Decoder/realqueue/completionstillrun, neverfakeaudioDONE. */

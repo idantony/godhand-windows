@@ -10,14 +10,14 @@ typedef struct {
     gh_video_player *player;
     unsigned count;
     uint64_t last;
-    int fail, pause_on_present, paused;
+    int fail, pause_on_present, paused, staff;
 } sink;
 
 static int consume(void *context, const unsigned char *rgba, size_t bytes,
     unsigned width, unsigned height, uint64_t pts)
 {
     sink *output = context;
-    C(rgba && bytes == 640 * 448 * 4 && width == 640 && height == 448);
+    C(rgba && width == (output->staff ? 512u : 640u) && height == 448 && bytes == width * height * 4);
     C(output->count ? pts > output->last : pts == 0);
     output->last = pts;
     output->count++;
@@ -82,6 +82,20 @@ int main(int argc, char **argv)
     C(gh_video_poll(player, &status) == GH_VIDEO_PRESENT && !status.complete);
     C(gh_video_poll(player, &status) == GH_VIDEO_PRESENT && output.count == 1);
     gh_video_close(player);
+    player = NULL;
+    C(gh_video_open_staff(argv[1], argv[2], 2, consume, &output, &player) == GH_VIDEO_ARGUMENT);
+    for (int us = 0; us < 2; ++us) {
+        output = (sink){0};
+        output.staff = 1;
+        C(gh_video_open_staff(argv[1], argv[2], us, consume, &output, &player) == GH_VIDEO_OK);
+        C(gh_video_set_muted(player, 1) == GH_VIDEO_OK);
+        C(gh_video_poll(player, &status) == GH_VIDEO_OK);
+        C(output.count == 1 && !status.complete && status.audio_sample_frames > 160*48000 &&
+          status.audio_sample_frames <= 180*48000);
+        gh_video_close(player);
+        player = NULL;
+    }
+    puts("PASS both R023 staff streams, first picture and bounded ADX audio");
     puts("PASS ISO Movie0: nested presenter pause, remaining86/90 real frames, actual PCM DONE/EOF, foreignthread/missingcodec/presenterfailure cleanup");
     return 0;
 }
