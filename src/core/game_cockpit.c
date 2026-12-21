@@ -56,6 +56,7 @@ struct gh_game_cockpit {
   uint8_t stage;
  } ticket,middle_boss,boss;
  gh_id_entry *boss_entries[5];
+ uint8_t last_boss;
  const gh_title_player_view *single_boss_actor;
  const gh_title_player_view *middle_boss_actors[5];
  gh_id_base *middle_boss_bars[5];
@@ -232,6 +233,26 @@ static float heat_result(float value)
  }
  return value;
 }
+/* 146978 queues a scroll in one of four slots. */
+gh_id_error gh_game_cockpit_on_scroll_00146978(gh_game_cockpit *s,uint16_t message,uint16_t kind)
+{
+ if(!s||!s->room_ready||kind>1)return GH_ID_ARGUMENT;
+ const unsigned widget=0x1cb0;
+ int16_t slot;memcpy(&slot,s->fields+widget+0x100,2);
+ if(slot<0)return GH_ID_ARGUMENT;
+ if(slot>=4)return GH_ID_OK;
+ uint8_t *flags=s->fields+widget+0x104;
+ if(*flags&2){
+  gh_id_entry *entry;
+  TRY(work(s,widget,0,0,&entry));
+  entry->pos_y+=50.0f;
+ }
+ *flags&=(uint8_t)~2u;
+ w16(s,widget+0xf0+slot*2,(uint16_t)(message+(kind?0x304e:0x30d1)));
+ w16(s,widget+0xf8+slot*2,kind);w16(s,widget+0x100,(uint16_t)(slot+1));
+ return GH_ID_OK;
+}
+
 static int heat_ratio_002a9c98(const uint8_t heat[0x18],float *ratio)
 {
  float maximum,current;
@@ -474,24 +495,26 @@ void gh_game_cockpit_forget_middle_boss(gh_game_cockpit *s,const gh_title_player
  }
 }
 
-/* R104's single boss widget is Cockpit+1DC0, bank 3. */
-gh_id_error gh_game_cockpit_load_boss_0013c818(gh_game_cockpit *s,
- gh_id_state *manager,gh_dvd_jobs *dvd,gh_heap *heap)
+/* The two single-boss widgets use distinct banks and disjoint room
+ * lifetimes. Do not retarget an existing allocation across retry calls. */
+static gh_id_error load_single_boss(gh_game_cockpit *s,gh_id_state *manager,
+ gh_dvd_jobs *dvd,gh_heap *heap,int last)
 {
- static const char path[]="id/idbossstage.idd";
- const unsigned widget=0x1dc0;
+ const char *path=last?"id/idlastbossstage.idd":"id/idbossstage.idd";
+ const unsigned widget=last?0x2220:0x1dc0,bank=last?0x1c:3;
  if(!s||!s->ready||!manager||s->manager!=manager||!dvd||!dvd->disc||!heap)return GH_ID_ARGUMENT;
  s->frontier=0;
- if(s->boss.stage&&(s->boss.manager!=manager||s->boss.dvd!=dvd||s->boss.heap!=heap))
-  return room_id_error(s,0x13c818,GH_ID_ARGUMENT);
+ if(s->boss.stage&&(s->last_boss!=last||s->boss.manager!=manager||s->boss.dvd!=dvd||s->boss.heap!=heap))
+  return room_id_error(s,last?0x13e7e8:0x13c818,GH_ID_ARGUMENT);
  if(!s->boss.stage){
-  if(manager->pair[3].bound)return room_id_error(s,0x2accf8,GH_ID_BUSY);
+  if(manager->pair[bank].bound)return room_id_error(s,0x2accf8,GH_ID_BUSY);
   size_t index;
   gh_disc_entry entry;
   if(gh_disc_find(dvd->disc,path,&index)||gh_disc_entry_at(dvd->disc,index,&entry))
    return room_id_error(s,0x2acfa8,GH_ID_NOT_FOUND);
   s->boss.job=gh_dvd_read_alloc(dvd,path,&s->boss.resource,heap,0,0,0,0);
   if(!s->boss.job)return room_id_error(s,0x200cb0,GH_ID_MEMORY);
+  s->last_boss=(uint8_t)last;
   s->boss.manager=manager;
   s->boss.dvd=dvd;
   s->boss.heap=heap;
@@ -503,7 +526,7 @@ gh_id_error gh_game_cockpit_load_boss_0013c818(gh_game_cockpit *s,
   while(gh_dvd_check(dvd,s->boss.job))
    if(gh_dvd_pump(dvd))return room_id_error(s,0x201160,GH_ID_FORMAT);
   if(dvd->failed_id==s->boss.job)return room_id_error(s,0x201160,GH_ID_FORMAT);
-  if(gh_id_set_data_002accf8(manager,3,&s->boss.image))
+  if(gh_id_set_data_002accf8(manager,bank,&s->boss.image))
    return room_id_error(s,0x2accf8,GH_ID_FORMAT);
   s->boss.stage=2;
  }
@@ -511,7 +534,7 @@ gh_id_error gh_game_cockpit_load_boss_0013c818(gh_game_cockpit *s,
  if(!id->owns_run){
   if(s->owned_count>=BASES)return room_id_error(s,0x2a9ea0,GH_ID_CAPACITY);
   int original;
-  gh_id_error error=gh_id_base_initialize_002a9ea0(s->runtime,id,3,0,rnd,s->random,&original);
+  gh_id_error error=gh_id_base_initialize_002a9ea0(s->runtime,id,bank,0,rnd,s->random,&original);
   if(id->owns_run)s->owned[s->owned_count++]=id;
   if(error)return room_id_error(s,id->first_unported?id->first_unported:0x2a9ea0,error);
   if(original!=1)return room_id_error(s,0x2a9ea0,GH_ID_NOT_FOUND);
@@ -521,15 +544,25 @@ gh_id_error gh_game_cockpit_load_boss_0013c818(gh_game_cockpit *s,
  w32(s,widget+0x94,1);
  w32(s,widget+0xa0,0x20000000);
  w32(s,widget+0xa4,0x3f800000);
- w16(s,widget+0xb4,0);
- w32(s,widget+0xb8,0);
- for(unsigned i=0;i<5;++i){
+ if(!last){w16(s,widget+0xb4,0);w32(s,widget+0xb8,0);}
+ for(unsigned i=0;i<(last?4u:5u);++i){
   gh_id_entry *entry;
   gh_id_error error=gh_id_base_get_work_002aa410(s->runtime,id,i,&entry,NULL);
   if(error||!entry)return room_id_error(s,0x2aa410,error?error:GH_ID_NOT_FOUND);
   s->boss_entries[i]=entry;
  }
+ if(last)memset(s->fields+widget+0x79,0,4);
  return GH_ID_OK;
+}
+gh_id_error gh_game_cockpit_load_boss_0013c818(gh_game_cockpit *s,
+ gh_id_state *manager,gh_dvd_jobs *dvd,gh_heap *heap)
+{
+ return load_single_boss(s,manager,dvd,heap,0);
+}
+gh_id_error gh_game_cockpit_load_last_boss_0013e7e8(gh_game_cockpit *s,
+ gh_id_state *manager,gh_dvd_jobs *dvd,gh_heap *heap)
+{
+ return load_single_boss(s,manager,dvd,heap,1);
 }
 
 /* 206FC0 supplies the native counterpart of Cockpit+1E5C. */
@@ -562,7 +595,8 @@ static gh_id_error release_boss(gh_game_cockpit *s,int compact)
  if(!s->boss.stage)return GH_ID_OK;
  if(gh_dvd_check(s->boss.dvd,s->boss.job)&&!gh_dvd_cancel(s->boss.dvd,s->boss.job))
   return room_id_error(s,0x201018,GH_ID_BUSY);
- gh_id_base *id=base(s,0x1dc0);
+ const unsigned widget=s->last_boss?0x2220:0x1dc0;
+ gh_id_base *id=base(s,widget);
  if(id->owns_run){
   int original,freed;
   gh_id_error error=compact?gh_id_base_detach_for_compaction(s->runtime,id):
@@ -574,11 +608,11 @@ static gh_id_error release_boss(gh_game_cockpit *s,int compact)
    break;
   }
  }
- if(s->boss.stage>=2)s->boss.manager->pair[3]=(gh_id_pair){0};
+ if(s->boss.stage>=2)s->boss.manager->pair[s->last_boss?0x1c:3]=(gh_id_pair){0};
  if(gh_heap_release(s->boss.heap,s->boss.resource))return room_id_error(s,0x30ee40,GH_ID_MEMORY);
  memset(&s->boss,0,sizeof(s->boss));
  memset(s->boss_entries,0,sizeof(s->boss_entries));
- w32(s,0x1dc0+0x94,0);
+ w32(s,widget+0x94,0);s->last_boss=0;
  return GH_ID_OK;
 }
 
@@ -1779,13 +1813,19 @@ gh_id_error gh_game_cockpit_move_00140e58(gh_game_cockpit*s,const gh_boot_work*w
   /* Original 13C950 returns for a cold widget or when the boss pointer is NULL. */
   const unsigned widget=0x1dc0;
   if(!(s->hud_cold_known&1)||
-     (s->boss.stage?(s->boss.stage!=2||!base(s,widget)->owns_run||u32(s->fields+widget+0x9c)):
+     (s->boss.stage&&!s->last_boss?(s->boss.stage!=2||!base(s,widget)->owns_run||u32(s->fields+widget+0x9c)):
       (u32(s->fields+widget+0x94)||base(s,widget)->owns_run)))return frame_stop(s,0x13c950);
   if(s->single_boss_actor)TRY(r104_boss_move(s,w,c));
   s->update_stage=11;
  }
  if(s->update_stage==11){TRY(middle_boss_move(s,work_state,c));s->update_stage=12;}
- if(s->update_stage==12){if(!(s->hud_cold_known&4)||u32(s->fields+0x2220+0x94)||base(s,0x2220)->owns_run)return frame_stop(s,0x13e970);s->update_stage=13;}
+ if(s->update_stage==12){
+  /* 13E980..13E98C returns early until the final boss registers an actor. */
+  if(!(s->hud_cold_known&4)||(s->last_boss?
+    (s->boss.stage!=2||!base(s,0x2220)->owns_run||!u32(s->fields+0x22b4)||u32(s->fields+0x22bc)):
+    (u32(s->fields+0x22b4)||base(s,0x2220)->owns_run)))return frame_stop(s,0x13e970);
+  s->update_stage=13;
+ }
  if(s->update_stage==13){if(u32(s->fields+0x1a20+0xb0)){unsigned state=s->fields[0x1a20+0xb8];if(!s->gameplay_error&&state>=1&&state<=5)TRY(gh_game_cockpit_tutorial_move_001471f0(s));TRY(gameplay_move_base(s,0x1a20,c));}s->update_stage=14;}
  if(s->update_stage==14){/* First true registeredwidget,unlessoriginal77 gate. */if(!s->fields[0x6e0+0x77])TRY(gameplay_radar(s,c));s->gameplay_index=1;s->update_stage=15;}
  if(s->update_stage==15){while(s->gameplay_index<11){unsigned i=s->gameplay_index;if(!s->fields[registry[i].offset+0x77]){if(i==1)TRY(gh_game_cockpit_heat_move_00142060(s,work_state,c));else TRY(gameplay_widget(s,i,work_state,c));}s->gameplay_index++;}s->update_stage=2;}

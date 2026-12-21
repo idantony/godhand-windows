@@ -183,7 +183,7 @@ def generate(boot, index, iso):
     interlude = None
     for entry in sorted(index["entries"], key=lambda e: e["path"]):
         name = entry["path"]
-        match = re.fullmatch(r"dll/debugoptimize/r(00[248]|[3-8][0-9a-f]{2})\.rel", name)
+        match = re.fullmatch(r"dll/debugoptimize/r(00[248]|023|[3-8][0-9a-f]{2})\.rel", name)
         if not match:
             continue
         room = int(match[1], 16)

@@ -168,6 +168,24 @@ CHECK(gh_disc_open(argv[1],&d)==GH_DISC_OK);
  CHECK(!gh_game_cockpit_room_reset_00140de0(c,sv,&work_state,heat));
  CHECK(!gh_game_cockpit_load_middle_boss_0013f330(c,m,&dvd,room_heap)&&m->job_count==45);
  CHECK(!gh_game_cockpit_abort_middle_boss(c)&&!gh_heap_used(room_heap));
+ /* The final arena binds a four-entry bank at 1C. Re-entering must
+  * reuse its run without letting the ordinary boss borrow that bank. */
+ CHECK(!gh_game_cockpit_load_last_boss_0013e7e8(c,m,&dvd,room_heap));
+ CHECK(m->pair[0x1c].bound&&!m->pair[3].bound&&m->job_count==40);
+ CHECK(!gh_game_cockpit_base(c,0x2220,&base)&&base->owns_run);
+ for(unsigned i=0;i<4;i++)CHECK(!gh_id_base_get_work_002aa410(r,base,i,&entry,NULL)&&entry);
+ CHECK(!gh_game_cockpit_load_last_boss_0013e7e8(c,m,&dvd,room_heap)&&m->job_count==40);
+ CHECK(gh_game_cockpit_load_boss_0013c818(c,m,&dvd,room_heap)==GH_ID_ARGUMENT);
+ CHECK(!gh_game_cockpit_abort_boss(c)&&!gh_heap_used(room_heap));
+ CHECK(!m->pair[0x1c].bound&&!u32(fields+0x22b4)&&m->pool_used==405&&m->job_count==39);
+ CHECK(!gh_game_cockpit_load_boss_0013c818(c,m,&dvd,room_heap)&&m->pair[3].bound);
+ CHECK(gh_game_cockpit_load_last_boss_0013e7e8(c,m,&dvd,room_heap)==GH_ID_ARGUMENT);
+ CHECK(!gh_game_cockpit_abort_boss(c)&&!m->pair[3].bound&&!gh_heap_used(room_heap));
+ CHECK(!gh_game_cockpit_load_last_boss_0013e7e8(c,m,&dvd,room_heap));
+ CHECK(!gh_game_cockpit_room_quit_00141628(c,sv,heat)&&!gh_heap_used(room_heap));
+ CHECK(!m->pair[0x1c].bound&&!u32(fields+0x22b4));
+ CHECK(!gh_id_pool_compact_002ad108(r,&compacted)&&compacted&&m->pool_used==405&&m->job_count==39);
+ CHECK(!gh_game_cockpit_room_reset_00140de0(c,sv,&work_state,heat));
  CHECK(gh_heap_destroy(room_heap)==GH_MEM_OK);
  CHECK(gh_game_cockpit_destroy(c)==GH_ID_OK && m->pool_used==0 && m->job_count==0);
  CHECK(gh_id_runtime_destroy(r)==GH_ID_OK);free(m);free(b);free(elf);gh_disc_close(d);

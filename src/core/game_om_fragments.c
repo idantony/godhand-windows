@@ -11,6 +11,15 @@ static const gh_om_fragment_profile profiles[]={
     /* 3169A0 ->16F988, original OL02, nine fragment records and one box. */
     {0x402,0x980,0x3169a0,0x420240,0x16fa10,0x16fbd8,
      0,{0x40266666,0x3fe66666,0x3f99999a},9,0},
+    /* OL03..05: original 316A10/316A80/316AF0 constructors. The
+     * extent tuple carries Cylinder F12 height / F13 radius, not a box.
+     * Their virtual break uses the room EST (1:3/4/5), no embedded bank. */
+    {0x403,0x860,0x316a10,0x420328,0x16fd08,0x16fe48,
+     0,{0x40400000,0x3f4ccccd,0},6,0},
+    {0x404,0x920,0x316a80,0x420410,0x16fff0,0x170130,
+     0,{0x40800000,0x3f4ccccd,0},8,0},
+    {0x405,0x920,0x316af0,0x4204f8,0x1702d8,0x170418,
+     0,{0x40800000,0x3f4ccccd,0},8,0},
     /* R403 scrn panels. 187838 sets eight pieces, a type B box
      * and the secondary item 89 before the shared 1C28A0. */
     {0x302,0x920,0x313b40,0x423148,0x1877d8,0x187958,
@@ -132,6 +141,9 @@ gh_scene_placement_status gh_om_ol_fragment_abort(gh_om_ol_fragment_state *s)
  return gh_om303_abort(&s->fragment);
 }
 
+static int fragment_ol_room_cylinder(unsigned kind)
+{return kind>=0x403&&kind<=0x405;}
+
 static int fragment_has_sphere(unsigned kind)
 {return kind==0x349||kind==0x414||kind==0x415||kind==0x417;}
 
@@ -171,9 +183,9 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
             uint32_t frontier;
             int index;
             if(!b->shapes)return fragment_fail(s,0x1fd9d8,GH_PLACE_UNSUPPORTED);
-            const gh_hitarea_status shape=(profile->kind==0x349||profile->kind==0x415)?
+            const gh_hitarea_status shape=(profile->kind==0x349||profile->kind==0x415||fragment_ol_room_cylinder(profile->kind))?
                 gh_hitarea_add_cylinder_001fdc00(&s->common.hitarea,b->shapes,
-                    actor+0x80,center,rotation,profile->kind==0x415?0x3f800000:0x400ccccd,profile->kind==0x415?0x3f800000:0x3f4ccccd,&index,&frontier):
+                    actor+0x80,center,rotation,fragment_ol_room_cylinder(profile->kind)?profile->box_extent[0]:profile->kind==0x415?0x3f800000:0x400ccccd,fragment_ol_room_cylinder(profile->kind)?profile->box_extent[1]:profile->kind==0x415?0x3f800000:0x3f4ccccd,&index,&frontier):
                 gh_hitarea_add_box_001fd9d8(&s->common.hitarea,b->shapes,
                     actor+0x80,center,rotation,profile->box_extent,&index,&frontier);
             if(shape)
@@ -210,9 +222,9 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         put(actor,0x5e4,profile->kind==0x349?1:0);
         put(actor,0x5e8,bank);
         const int grave=profile->kind>=0x340&&profile->kind<=0x345;
-        put(actor,0x5ec,bank?1:(grave||profile->kind==0x302||profile->kind==0x418)?0x11:profile->kind==0x349?2:7);
+        put(actor,0x5ec,fragment_ol_room_cylinder(profile->kind)?0:bank?1:(grave||profile->kind==0x302||profile->kind==0x418)?0x11:profile->kind==0x349?2:7);
         put(actor,0x5f0,bank);
-        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, secondary=profile->kind==0x302?0x89:profile->kind==0x418?5:(grave||profile->kind==0x349)?0x2e:0;
+        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, secondary=profile->kind==0x403?0xffff:profile->kind==0x302?0x89:profile->kind==0x418?5:(grave||profile->kind==0x349)?0x2e:0;
         memcpy(actor+0x5f4,&no_collision,2);
         memcpy(actor+0x5f6,&secondary,2);
         memcpy(actor+0x548,&health,2);

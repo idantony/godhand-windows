@@ -48,6 +48,8 @@ gh_id_error gh_game_cockpit_register_r104_boss(gh_game_cockpit *,const gh_boot_w
 gh_id_error gh_game_cockpit_register_boss_00206fc0(gh_game_cockpit *,const gh_boot_work *,const gh_title_player_view *);
 void gh_game_cockpit_forget_r104_boss(gh_game_cockpit *,const gh_title_player_view *);
 gh_id_error gh_game_cockpit_load_boss_0013c818(gh_game_cockpit *,gh_id_state *,gh_dvd_jobs *,gh_heap *);
+gh_id_error gh_game_cockpit_load_last_boss_0013e7e8(gh_game_cockpit *,gh_id_state *,gh_dvd_jobs *,gh_heap *);
+gh_id_error gh_game_cockpit_on_scroll_00146978(gh_game_cockpit *,uint16_t message,uint16_t kind);
 gh_id_error gh_game_cockpit_abort_boss(gh_game_cockpit *);
 gh_id_error gh_game_cockpit_load_middle_boss_0013f330(gh_game_cockpit *,gh_id_state *,gh_dvd_jobs *,gh_heap *);
 gh_id_error gh_game_cockpit_show_middle_boss(gh_game_cockpit *);

@@ -140,7 +140,7 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
      model->root.original_vtable214!=0x426e78&&
      model->root.original_vtable214!=0x4275c8&&
      model->root.original_vtable214!=0x427690&&
-     model->root.original_vtable214!=0x428090&&model->root.original_vtable214!=0x428588&&model->root.original_vtable214!=0x428160&&model->root.original_vtable214!=0x428228&&model->root.original_vtable214!=0x420920&&model->root.original_vtable214!=0x420d68&&
+     model->root.original_vtable214!=0x428090&&model->root.original_vtable214!=0x428588&&model->root.original_vtable214!=0x428160&&model->root.original_vtable214!=0x428228&&model->root.original_vtable214!=0x420ef0&&model->root.original_vtable214!=0x420920&&model->root.original_vtable214!=0x420d68&&
      model->root.original_vtable214!=0x4237e8&&model->root.original_vtable214!=0x423700&&
      model->root.original_vtable214!=0x423078&&model->root.original_vtable214!=0x4239c8&&model->root.original_vtable214!=0x423ab8&&
      model->root.original_vtable214!=0x4243f0&&model->root.original_vtable214!=0x4244d8&&model->root.original_vtable214!=0x4245c0&&

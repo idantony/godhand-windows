@@ -126,6 +126,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x40a)return 0x420920;
  if(om_kind(actor)==0x40d)return 0x420d68;
  if(om_kind(actor)==0x3da)return 0x429b88;
+ if(om_kind(actor)==0x40e)return 0x420ef0;
  if(om_kind(actor)==0x40c)return 0x420ca0;
  if(om_kind(actor)==0x41c)return 0x421bb8;
  if(om_kind(actor)==0x430)return 0x422a80;
@@ -154,6 +155,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  if(actor->runtime_created&&gh_om_item_factory_class(om_kind(actor))&&!gh_om_runtime_item_class(actor))return NULL;
  const uint32_t vtable=class_vtable(actor);
  if(!vtable||actor->view.original_vtable214!=vtable)return NULL;
+ if(om_kind(actor)==0x40e)return gh_ol0e_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x3b0){const gh_om3b0_state *s=(const gh_om3b0_state*)actor->initialization;
   return !actor->runtime_created&&actor->view.size==0x640&&actor->stage==7&&s->stage==3&&s->common.stage==3?actor:NULL;
  }
@@ -374,6 +376,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x34f:return 0x1a43b8;
  case 0x35a:return 0x1abe08;
  case 0x40c:return 0x1710f0;
+ case 0x40e:return 0x171d20;
  case 0x41c:return 0x17b8f0;
  case 0x430:return 0x182908;
  case 0x357:return 0x1a8930;
@@ -795,6 +798,9 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    static const int kinds[]={3,0xb,0xa};
    while(arm->retire_effect<3){unsigned slot;if(gh_game_effect_release_00306200(&bindings->effects,&object->view,kinds[arm->retire_effect],2,&state->frontier,&slot))return fail(&state->frontier,state->frontier?state->frontier:0x306200);arm->retire_effect++;}
    if(arm->effects){int live=0;if(gh_effect_create_actor_has_live_refs(arm->effects,&object->view,&live)||live)return fail(&state->frontier,0x306200);}
+  }else if(om_kind(object)==0x40e){
+   gh_ol0e_state *tower=(gh_ol0e_state*)init;
+   if(gh_ol0e_release_derived(tower))return fail(&state->frontier,tower->frontier?tower->frontier:0x12ec58);
   }else if(om_kind(object)==0x35a){
    gh_om35a_state *door=(gh_om35a_state*)init;
    if(word(actor+0x628))return fail(&state->frontier,0x1fe148);
@@ -966,6 +972,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
       word(object->view.bytes+0x2f4)==3&&(word(object->view.bytes+0x9d0)&0xc0000000u)==0xc0000000u;
  /* The placed R101 cylinder's 18DCE0 and the layered 19C610 release
   * the same +650 hit area before calling 1C7DE0. */
+ if(kind==0x40e)return gh_ol0e_registered_owner(&object->initialization->model,NULL)==object;
  if(kind==0x31f)return gh_om31f_registered_owner(&object->initialization->model,NULL)==object;
  if(kind==0x30b||kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;
  /* R200 OM325 inherits the pushable destructor. 199074 releases its

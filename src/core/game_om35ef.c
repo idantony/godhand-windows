@@ -2,6 +2,7 @@
  * Native owned collision objects, no guest-pointer adoption or empty Init. */
 #include "game_om35ef.h"
 #include "game_om_base.h"
+#include "game_om346.h"
 #include "game_om_frame.h"
 #include "game_actor_model_nodes.h"
 #include <string.h>
@@ -100,6 +101,75 @@ gh_scene_placement_status gh_om35ef_abort(gh_om35ef_state*s){
 
 /* OL0A170F00/170F60 and OL0D171B10/171B70, supplied SLUS_215.03.
  * Their original wrappers call the same Door2 constructor/box/control bodies. */
+gh_scene_placement_status gh_ol0e_construct_00171c90(void *data,size_t bytes,gh_title_player_view *out)
+{
+ if(!data||!out)return GH_PLACE_ARGUMENT;if(bytes<0xdb0)return GH_PLACE_BOUNDS;
+ /* Both original constructors call 1B6E90 then the same twenty VF0 records. */
+ gh_scene_placement_status e=gh_om346_construct_001a0d68(data,bytes,out);if(e)return e;
+ put(data,0x214,0x420ef0);put(data,0xda8,0);out->original_vtable214=0x420ef0;return GH_PLACE_OK;
+}
+static gh_scene_placement_status ol0e_fail(gh_ol0e_state*s,uint32_t pc,gh_scene_placement_status e){s->frontier=pc;return e;}
+gh_scene_placement_status gh_ol0e_initialize_00171de8(gh_ol0e_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out)
+{
+ if(!s||!o||!b||!out||o->runtime_created||o->source.type!=0x40e||o->view.size!=0xdb0)return GH_PLACE_ARGUMENT;
+ *out=0;s->frontier=0;int ready=0;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(&s->common,o,b,&ready);
+ if(e||!ready)return ol0e_fail(s,s->common.frontier?s->common.frontier:0x1b6fb8,e?e:GH_PLACE_UNSUPPORTED);
+ uint8_t*p=o->view.bytes;
+ if(!s->stage){uint32_t pc=0;int present=0;
+  if(!b->init||gh_hitarea_object_create_001fe218(b->init,&o->view,2,&s->common.hitarea,&present,&pc))return ol0e_fail(s,pc?pc:0x1fe218,GH_PLACE_UNSUPPORTED);
+  s->common.hitarea_created=(uint8_t)present;put(p,0x600,0);put(p,0x604,0);s->stage=1;
+ }
+ if(s->stage==1){if(s->common.hitarea_created){const uint32_t zero[3]={0},size[3]={0x40066666,0x40200000,0x40066666};uint32_t pc=0;int index;
+   if(!b->shapes||gh_hitarea_add_box_001fd9d8(&s->common.hitarea,b->shapes,p+0x80,zero,zero,size,&index,&pc))return ol0e_fail(s,pc?pc:0x1fd9d8,GH_PLACE_UNSUPPORTED);
+   put(s->common.hitarea.bytes,0,w(s->common.hitarea.bytes)|1u);
+  }const uint16_t hp=200;memcpy(p+0xd98,&hp,2);s->stage=2;
+ }
+ if(s->stage==2){const uint8_t*attributes=elf_at(b->elf,b->elf_bytes,0x420e30,96);
+  if(!attributes||!b->dynamic)return ol0e_fail(s,0x12ead8,GH_PLACE_UNSUPPORTED);
+  const float offset[3]={0,5,0},rotation[3]={0};
+  /* Original MULx(.1) rounds each lane of (2.1,10,2.1) once. */
+  const uint32_t dimension_bits[3]={0x3e570a3d,0x3f800000,0x3e570a3d};float dimensions[3];memcpy(dimensions,dimension_bits,12);int present=0;
+  gh_scene_dynamic_status de=gh_scene_dynamic_box_create_0012ead8(b->dynamic,&o->view,p+0x80,offset,rotation,dimensions,attributes,&s->box,&present);
+  if(de)return ol0e_fail(s,b->dynamic->frontier?b->dynamic->frontier:0x12ead8,GH_PLACE_UNSUPPORTED);
+  if(s->box&&gh_scene_dynamic_box_bind_slot(b->dynamic,s->box,&s->box))return ol0e_fail(s,0x12ead8,GH_PLACE_UNSUPPORTED);
+  put(p,0xda8,0);s->stage=3;
+ }
+ if(s->stage==3){
+  for(unsigned i=0;i<s->common.model.script.mesh_count;i++){const gh_actor_node_packets*node;if(gh_actor_model_packet_at(&s->common.model,i,&node))return ol0e_fail(s,0x14b6f8,GH_PLACE_BOUNDS);
+   if(node->node[0x40c]<=1)put(node->node,0x380,w(node->node+0x380)&~1u);else if(node->node[0x40c]>=0x40&&node->node[0x40c]<=0x41)put(node->node,0x380,w(node->node+0x380)|1u);
+  }
+  if(gh_actor_model_update_hierarchy_00149eb8(&s->common.model,GH_STATIC_BINARY32_REFERENCE))return ol0e_fail(s,s->common.model.frontier?s->common.model.frontier:0x149eb8,GH_PLACE_UNSUPPORTED);
+  s->stage=4;
+ }
+ if(s->stage==4){const uint8_t*ranges=elf_at(b->elf,b->elf_bytes,0x420fa8,8);if(!ranges)return ol0e_fail(s,0x172094,GH_PLACE_BOUNDS);
+  for(unsigned g=2;g<4;g++)for(unsigned i=ranges[g*2];i<(unsigned)ranges[g*2]+ranges[g*2+1]&&i<s->common.model.part_count;i++){const gh_actor_part*part;if(gh_actor_model_part_at(&s->common.model,i,&part))return ol0e_fail(s,0x14bfe0,GH_PLACE_BOUNDS);put(part->bytes,0x154,w(part->bytes+0x154)|0x18u);}
+  p[0xd9b]=0;put(p,0x5b8,w(p+0x5b8)|0x580u);s->stage=5;
+ }
+ *out=1;return GH_PLACE_OK;
+}
+const gh_om_object *gh_ol0e_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
+{
+ if(out)*out=NULL;const gh_om_factory*f=NULL;const gh_om_object*o=gh_om_registered_model_owner(m,&f);
+ if(!o||!f||o->runtime_created||o->source.type!=0x40e||o->stage!=7||o->view.size!=0xdb0||
+    o->view.original_vtable214!=0x420ef0||w(o->view.bytes+0x214)!=0x420ef0||w(o->view.bytes+0x2fc)>>16!=0x40e||
+    !o->source.bytes||o->source.size!=64||!o->resource_manager||o->resource.kind!=0x40e||!o->resource.file_extent_known||
+    gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;
+ const gh_ol0e_state*s=(const gh_ol0e_state*)o->initialization;
+ if(s->stage!=5||s->common.stage!=3||&s->common.model!=m||m->native_identity!=m||!m->ready||!m->parts_ready)return NULL;
+ if(out)*out=f;return o;
+}
+gh_scene_placement_status gh_ol0e_release_derived(gh_ol0e_state*s)
+{
+ if(!s||!s->common.object||!s->common.bindings)return GH_PLACE_ARGUMENT;gh_om_object*o=s->common.object;const gh_om_initializer_bindings*b=s->common.bindings;
+ if(w(o->view.bytes+0x604)||w(o->view.bytes+0xda8))return ol0e_fail(s,w(o->view.bytes+0x604)?0x1fe148:0x12ec58,GH_PLACE_UNSUPPORTED);
+ if(s->box){gh_scene_dynamic_box_view view;if(!b->dynamic||gh_scene_dynamic_box_view_at(b->dynamic,s->box,&view)||view.actor!=&o->view||view.matrix!=o->view.bytes+0x80||gh_scene_dynamic_box_abort(b->dynamic,s->box))return ol0e_fail(s,0x12ec58,GH_PLACE_UNSUPPORTED);}
+ return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol0e_abort(gh_ol0e_state*s)
+{
+ if(!s)return GH_PLACE_ARGUMENT;gh_scene_placement_status e=GH_PLACE_OK;if(s->common.object)e=gh_ol0e_release_derived(s);return e?e:gh_om_initialize_abort(&s->common);
+}
+
 gh_scene_placement_status gh_om3b0_construct_001b24e8(void *data,size_t bytes,gh_title_player_view *out)
 {
  if(!data||!out)return GH_PLACE_ARGUMENT;if(bytes<0x640)return GH_PLACE_BOUNDS;
