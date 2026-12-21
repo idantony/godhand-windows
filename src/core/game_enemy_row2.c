@@ -694,138 +694,92 @@ int gh_enemy202_body_radius_002070cc(uint32_t scale,uint32_t nominal,uint32_t *b
 gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
     uint32_t dependency, unsigned *occurrence)
 {
-    if (!occurrence) return GH_ACTOR_MODEL_ARGUMENT;
-    /* 44D620 -> 2DE748/794/79C/7A4/7F4 each select MD0 on a match.
-     * EM60 also carries EM50 as MD1 (2DE780 -> 2DE95C). */
-    if((kind==0x256||kind==0x260||kind==0x264||kind==0x265||kind==0x26a||kind==0x275)&&kind==dependency){
-        *occurrence=0;return GH_ACTOR_MODEL_OK;
+    /* 44D620 indexes the model pack by kind - 0x200. Each nonempty
+     * row below lists dependencies in MD/TM3 order. Zero ends a short
+     * row. Five selectors use occurrence zero for an unmatched dependency
+     * (including 23B, which has no other occurrence). An empty pack has
+     * no such fallback. Selecting an index never proves the asset exists. */
+    enum { DEFAULT_MD0 = 0xffff };
+    static const uint16_t dependencies[0xaa][8] = {
+        [0x01] = {0x200, 0x201, 0x20c, 0x21a, 0x202},
+        [0x02] = {0x200, 0x203, 0x20a, 0x20f, 0x202},
+        [0x03] = {0x250, 0x251, 0x205},
+        [0x04] = {0x200, 0x203, 0x20a, 0x214, 0x215},
+        [0x05] = {0x200, 0x21a, 0x20a, 0x20c, 0x202},
+        [0x06] = {0x21c, 0x208, 0x20b},
+        [0x07] = {0x205, 0x21b, 0x216, 0x242},
+        [0x08] = {0x200, 0x202, 0x205, 0x20f, 0x206},
+        [0x09] = {0x209},
+        [0x0a] = {0x240, 0x207, 0x248, 0x21d, 0x249},
+        [0x0b] = {0x200, 0x205, 0x245, 0x21e, 0x204},
+        [0x0c] = {0x204, 0x205, 0x20c, 0x21a, 0x201},
+        [0x0d] = {0x201, 0x206, 0x210, 0x225, 0x21a},
+        [0x0e] = {0x245, 0x216, 0x20a, 0x21b, 0x203},
+        [0x0f] = {0x21a, 0x249, 0x246, 0x207, 0x241},
+        [0x10] = {0x21a, 0x248, 0x21d, 0x249},
+        [0x11] = {0x211, 0x200, 0x203},
+        [0x13] = {DEFAULT_MD0, 0x20e, 0x213},
+        [0x14] = {0x20a, 0x20c, 0x20d, 0x247},
+        [0x15] = {0x200, 0x202, 0x205, 0x21a, 0x206},
+        [0x16] = {0x21d, 0x20d, 0x249, 0x207, 0x21a},
+        [0x17] = {DEFAULT_MD0, 0x20e, 0x202, 0x203, 0x216},
+        [0x18] = {DEFAULT_MD0, 0x23a, 0x244},
+        [0x1a] = {0x242, 0x205, 0x246, 0x21b, 0x216},
+        [0x1b] = {0x201, 0x245, 0x21b, 0x216},
+        [0x1c] = {0x201, 0x202, 0x203, 0x248, 0x216},
+        [0x1d] = {0x203, 0x225, 0x226, 0x224, 0x216},
+        [0x1e] = {0x24f, 0x225, 0x201, 0x224, 0x20d},
+        [0x1f] = {0x21f},
+        [0x20] = {0x220, 0x221, 0x222},
+        [0x23] = {0x223},
+        [0x24] = {0x200, 0x210, 0x245, 0x21e, 0x204},
+        [0x25] = {0x201, 0x206, 0x204, 0x225, 0x21a},
+        [0x3a] = {DEFAULT_MD0, 0x242, 0x225, 0x204, 0x247},
+        [0x3b] = {DEFAULT_MD0},
+        [0x40] = {0x240, 0x249, 0x21e, 0x245},
+        [0x41] = {0x200, 0x201, 0x204, 0x225, 0x247},
+        [0x42] = {0x201, 0x206, 0x242, 0x225, 0x21a},
+        [0x43] = {0x247, 0x205, 0x242, 0x21a, 0x20c},
+        [0x44] = {0x244, 0x23a, 0x21a, 0x21c, 0x24f},
+        [0x46] = {0x216, 0x205, 0x246, 0x21b},
+        [0x47] = {0x247, 0x24f},
+        [0x4f] = {0x20c, 0x24f, 0x240, 0x246, 0x249},
+        [0x52] = {0x252, 0x204, 0x21e},
+        [0x56] = {0x256},
+        [0x58] = {0x256, 0x200},
+        [0x5a] = {0x25a, 0x25b},
+        [0x60] = {0x260, 0x250},
+        [0x64] = {0x264},
+        [0x65] = {0x265},
+        [0x6a] = {0x26a},
+        [0x70] = {0x270, 0x274, 0x20c, 0x202, 0x210},
+        [0x75] = {0x275},
+        [0x76] = {0x276, 0x224, 0x226, 0x20f, 0x20d},
+        [0x78] = {0x278, 0x20f},
+        [0x79] = {0x279, 0x20f},
+        [0x7e] = {0x27e},
+        [0xa2] = {0x2a2, 0x2a3, 0x2a4},
+        [0xa3] = {0x2a7},
+        [0xa4] = {0x2a2},
+        [0xa5] = {0x2a2, 0x2a3, 0x2a4, 0x2a5, 0x2a6, 0x2a7, 0x2a9, 0x2ab},
+        [0xa7] = {0x2a2, 0x2a3, 0x2a5},
+        [0xa8] = {0x2a2, 0x2a3, 0x2a6},
+        [0xa9] = {0x2a9},
+    };
+    if (!occurrence)
+        return GH_ACTOR_MODEL_ARGUMENT;
+    if (kind < 0x200 || kind >= 0x2aa)
+        return GH_ACTOR_MODEL_UNSUPPORTED;
+    const uint16_t *row = dependencies[kind - 0x200];
+    const unsigned fallback = row[0] == DEFAULT_MD0;
+    for (unsigned slot = fallback; slot < 8 && row[slot]; ++slot) {
+        if (row[slot] == dependency) {
+            *occurrence = slot;
+            return GH_ACTOR_MODEL_OK;
+        }
     }
-    if(kind==0x260&&dependency==0x250){*occurrence=1;return GH_ACTOR_MODEL_OK;}
-    /* 44D620[52] ->2DE71C: shared by live and cutscene resource readers. */
-    if(kind==0x252&&(dependency==0x252||dependency==0x204||dependency==0x21e)){
-        *occurrence=dependency==0x252?0u:dependency==0x204?1u:2u;
-        return GH_ACTOR_MODEL_OK;
-    }
-    /* 44D620[78] -> 2DE83C, selected by both live and cutscene actors. */
-    if(kind==0x278&&(dependency==0x278||dependency==0x20f)){
-        *occurrence=dependency==0x20f;
-        return GH_ACTOR_MODEL_OK;
-    }
-    /* 44D620[25] ->2DE4C8,44DD00[204-201] ->2DE964 returns2. */
-    if(kind==0x225&&dependency==0x204){*occurrence=2;return GH_ACTOR_MODEL_OK;}
-    /* 44D620[20] -> 2DE46C. The two explicit cases branch to
-     * 2DE954 and 2DE95C respectively. Select matching MD and TM3. */
-    if(kind==0x220&&(dependency==0x220||dependency==0x221)){
-        *occurrence=dependency-0x220;
-        return GH_ACTOR_MODEL_OK;
-    }
-    /* Original44D620[14] ->2DE22C, four adjacent MD/TM3 occurrences. */
-    if(kind==0x214){switch(dependency){case 0x20a:*occurrence=0;return GH_ACTOR_MODEL_OK;
-     case 0x20c:*occurrence=1;return GH_ACTOR_MODEL_OK;case 0x20d:*occurrence=2;return GH_ACTOR_MODEL_OK;
-     case 0x247:*occurrence=3;return GH_ACTOR_MODEL_OK;}}
-    if (kind==0x202) {
-        switch (dependency) {
-        case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;
-        case 0x202: *occurrence=4; return GH_ACTOR_MODEL_OK;
-        case 0x203: *occurrence=1; return GH_ACTOR_MODEL_OK;
-        case 0x20a: *occurrence=2; return GH_ACTOR_MODEL_OK;
-        case 0x20f: *occurrence=3; return GH_ACTOR_MODEL_OK;
-        }
-    } else if (kind==0x201) {
-        /* Original 2DDECC dependency table at 44D8D0. */
-        switch (dependency) {
-        case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;
-        case 0x201: *occurrence=1; return GH_ACTOR_MODEL_OK;
-        case 0x20c: *occurrence=2; return GH_ACTOR_MODEL_OK;
-        case 0x21a: *occurrence=3; return GH_ACTOR_MODEL_OK;
-        case 0x202: *occurrence=4; return GH_ACTOR_MODEL_OK;
-        }
-    } else if (kind==0x205) {
-        /* 44D620[5] -> 2DDF7C; original dependency table at 44D9E0. */
-        switch (dependency) {
-        case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;
-        case 0x21a: *occurrence=1; return GH_ACTOR_MODEL_OK;
-        case 0x20a: *occurrence=2; return GH_ACTOR_MODEL_OK;
-        case 0x20c: *occurrence=3; return GH_ACTOR_MODEL_OK;
-        case 0x202: *occurrence=4; return GH_ACTOR_MODEL_OK;
-        }
-    } else if (kind==0x206) {
-        /* Original 44D620[6] -> 2DDFA4, selectors2DE964/2DE95C/2DE970. */
-        switch(dependency){
-        case 0x21c:*occurrence=0;return GH_ACTOR_MODEL_OK;
-        case 0x208:*occurrence=1;return GH_ACTOR_MODEL_OK;
-        case 0x20b:*occurrence=2;return GH_ACTOR_MODEL_OK;
-        }
-    } else if(kind==0x20a){
-        /* Original44D620[0A] ->2DE040. */
-        switch(dependency){
-        case 0x240:*occurrence=0;return GH_ACTOR_MODEL_OK;
-        case 0x207:*occurrence=1;return GH_ACTOR_MODEL_OK;
-        case 0x248:*occurrence=2;return GH_ACTOR_MODEL_OK;
-        case 0x21d:*occurrence=3;return GH_ACTOR_MODEL_OK;
-        case 0x249:*occurrence=4;return GH_ACTOR_MODEL_OK;
-        }
-    } else if(kind==0x20e){
-        /* Original44D620[0E] ->2DE120, including both delay-slot returns. */
-        switch(dependency){
-        case 0x245:*occurrence=0;return GH_ACTOR_MODEL_OK;
-        case 0x216:*occurrence=1;return GH_ACTOR_MODEL_OK;
-        case 0x20a:*occurrence=2;return GH_ACTOR_MODEL_OK;
-        case 0x21b:*occurrence=3;return GH_ACTOR_MODEL_OK;
-        case 0x203:*occurrence=4;return GH_ACTOR_MODEL_OK;
-        }
-    } else if(kind==0x210){
-        /* 44D620[10] ->2DE1AC, shared return2DE954/95C/964. */
-        switch(dependency){
-        case 0x21a:*occurrence=0;return GH_ACTOR_MODEL_OK;
-        case 0x248:*occurrence=1;return GH_ACTOR_MODEL_OK;
-        case 0x21d:*occurrence=2;return GH_ACTOR_MODEL_OK;
-        case 0x249:*occurrence=3;return GH_ACTOR_MODEL_OK;
-        }
-    } else if(kind==0x20c){
-        /* 44D620[0C] ->2DE0D0; dependency table44DA90. */
-        switch(dependency){
-        case 0x201:*occurrence=4;return GH_ACTOR_MODEL_OK;
-        case 0x205:*occurrence=1;return GH_ACTOR_MODEL_OK;
-        case 0x20c:*occurrence=2;return GH_ACTOR_MODEL_OK;
-        case 0x21a:*occurrence=3;return GH_ACTOR_MODEL_OK;
-        }
-    } else if(kind==0x20b){
-        /* Original44D620[0B] ->2DE088. */
-        switch(dependency){
-        case 0x200:*occurrence=0;return GH_ACTOR_MODEL_OK;
-        case 0x205:*occurrence=1;return GH_ACTOR_MODEL_OK;
-        case 0x245:*occurrence=2;return GH_ACTOR_MODEL_OK;
-        case 0x21e:*occurrence=3;return GH_ACTOR_MODEL_OK;
-        case 0x204:*occurrence=4;return GH_ACTOR_MODEL_OK;
-        }
-    } else if (kind==0x208) {
-        /* 44D620[8] -> 2DE010 -> 44DA50. */
-        switch (dependency) {
-        case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;
-        case 0x202: *occurrence=1; return GH_ACTOR_MODEL_OK;
-        case 0x205: *occurrence=2; return GH_ACTOR_MODEL_OK;
-        case 0x20f: *occurrence=3; return GH_ACTOR_MODEL_OK;
-        case 0x206: *occurrence=4; return GH_ACTOR_MODEL_OK;
-        }
-    } else if (kind==0x203 && (dependency==0x250||dependency==0x251||dependency==0x205)) {
-        /* 44D620[03] ->2DDF1C, returns0/1/2 respectively. */
-        *occurrence=dependency==0x250?0:dependency==0x251?1:2;
-        return GH_ACTOR_MODEL_OK;
-    } else if (kind==0x204) {
-        /* Original 2DDF54 table 44D980. The asset carries these in this order. */
-        switch (dependency) {
-        case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;
-        case 0x203: *occurrence=1; return GH_ACTOR_MODEL_OK;
-        case 0x20a: *occurrence=2; return GH_ACTOR_MODEL_OK;
-        case 0x214: *occurrence=3; return GH_ACTOR_MODEL_OK;
-        case 0x215: *occurrence=4; return GH_ACTOR_MODEL_OK;
-        }
-    } else if (kind==0x2a3 && dependency==0x2a7) {
-        *occurrence=0;
-        return GH_ACTOR_MODEL_OK;
-    } else if (kind==0x2a2 && dependency>=0x2a2 && dependency<=0x2a4) {
-        *occurrence=(unsigned)(dependency-0x2a2);
+    if (fallback) {
+        *occurrence = 0;
         return GH_ACTOR_MODEL_OK;
     }
     return GH_ACTOR_MODEL_UNSUPPORTED;

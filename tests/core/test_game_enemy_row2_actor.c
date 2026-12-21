@@ -69,11 +69,68 @@ static int check_chase_directory(const uint8_t *elf,size_t size)
     return 0;
 }
 
+/* Compare all pack/dependency combinations with the independently
+ * evaluated 2DDEA0 switch. Encode its -1 result as FF. Resolve each
+ * distinct selection against the original sparse model directory. */
+static int check_model_packs(gh_disc *disc)
+{
+    uint64_t result = UINT64_C(14695981039346656037);
+    unsigned packs = 0, loaded = 0, absent = 0;
+    for (unsigned kind = 0x200; kind < 0x2aa; ++kind) {
+        unsigned slots = 0;
+        for (unsigned dep = 0x200; dep < 0x300; ++dep) {
+            unsigned slot = 0xff;
+            gh_actor_model_status status = gh_enemy_model_occurrence_002ddea0(kind, dep, &slot);
+            if (status) {
+                CHECK(status == GH_ACTOR_MODEL_UNSUPPORTED && slot == 0xff);
+            } else {
+                CHECK(slot < 8);
+                slots |= 1u << slot;
+            }
+            result = (result ^ slot) * UINT64_C(1099511628211);
+        }
+        if (!slots)
+            continue;
+        char path[24];
+        snprintf(path, sizeof(path), "em/em%02x.dat", kind - 0x200);
+        size_t size = 0;
+        uint8_t *data = load(disc, path, &size);
+        CHECK(data);
+        ++packs;
+        for (unsigned i = 0; i < 8; ++i) {
+            if (!(slots & (1u << i)))
+                continue;
+            gh_bundle_entry md, texture;
+            gh_bundle_error model = gh_enemy_bundle_find(data, size, "MD", i, &md);
+            gh_bundle_error tm3 = gh_enemy_bundle_find(data, size, "TM3", i, &texture);
+            /* 2DE850 selects the second pair for dep 20F. The US EM79
+             * actually contains just one. Never substitute its first MD. */
+            if (kind == 0x279 && i == 1) {
+                CHECK(model == GH_BUNDLE_NOT_FOUND && tm3 == GH_BUNDLE_NOT_FOUND);
+                ++absent;
+            } else {
+                CHECK(!model && !tm3 && md.size && texture.size);
+                ++loaded;
+            }
+        }
+        free(data);
+    }
+    unsigned slot = 17;
+    CHECK(gh_enemy_model_occurrence_002ddea0(0x200, 0x200, NULL) == GH_ACTOR_MODEL_ARGUMENT);
+    CHECK(gh_enemy_model_occurrence_002ddea0(0x1ff, 0x200, &slot) == GH_ACTOR_MODEL_UNSUPPORTED && slot == 17);
+    CHECK(gh_enemy_model_occurrence_002ddea0(0x2aa, 0x200, &slot) == GH_ACTOR_MODEL_UNSUPPORTED && slot == 17);
+    CHECK(result == UINT64_C(0xa92098bf3a5fb9ab));
+    CHECK(packs == 64 && loaded == 226 && absent == 1);
+    puts("PASS original enemy model selector, 43520 queries, 64 packs, 226 asset pairs, missing EM79 pair");
+    return 0;
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
     gh_disc *disc;
     CHECK(!gh_disc_open(argv[1],&disc));
+    CHECK(!check_model_packs(disc));
     size_t room_size,model_size,language_size;
     uint8_t *room_data=load(disc,"st1/r100.dat",&room_size);
     uint8_t *model_data=load(disc,"em/em02.dat",&model_size);
