@@ -6058,7 +6058,7 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
  /* R801 A9 uses its own 3D3C motion/sequence before taking a punch. */
  if(b->dependency==0x26a&&!gh_late_wait_pair(m,b->dependency))return state==0x1a900u||state==0x3a900u;
  /* R806 returns to its own 25AC idle after the phase change. */
- if(b->dependency==0x256)return state==0x10000u&&(word(p+0x16d4)&0x04001000u)==0x04001000u;
+ if(b->dependency==0x256)return (state==0x10000u||state==0x11500u)&&(word(p+0x16d4)&0x04001000u)==0x04001000u;
  if(gh_late_wait_pair(m,b->dependency))return state==0x16b00u||state==0x16c00u;
  return state==(b->dependency==0x250?0x10100u:b->dependency==0x264?0x10900u:0x10700u);
 }

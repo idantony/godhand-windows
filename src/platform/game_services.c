@@ -8493,8 +8493,11 @@ static int room_script_spawn_stamp(gh_game_services *s,uint8_t stamp,uint32_t *p
 {
  gh_enemy_ems_set_call call={0};
  gh_game_title_player *actor=NULL;
- if(!gh_enemy_ems_set_002952d0(s->enemies,&call,stamp,&actor,pc))return 0;
- if(!*pc)*pc=0x2952d0;
+ /* The constructor can Sleep while DAT/SE jobs are pending. Its current
+  * callee address is local progress, published only on a returned error. */
+ uint32_t call_frontier=0;
+ if(!gh_enemy_ems_set_002952d0(s->enemies,&call,stamp,&actor,&call_frontier))return 0;
+ *pc=call_frontier?call_frontier:0x2952d0;
  return 1;
 }
 static int room_script_wait_camera(gh_game_services *s,uint32_t *pc)

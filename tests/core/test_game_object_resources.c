@@ -229,6 +229,46 @@ static void verify_deferred_sources(gh_disc *disc, gh_task_manager *manager,
     puts("PASS actual public-API EST source lease, source/slot generation isolation, deferred recycle and 32-capacity no-free retry");
 }
 
+/* Resources carry manager A's backend, but original Sleep must suspend
+ *the task executing on manager B. Exercise both genuine DVD and SE waits. */
+typedef struct {gh_task_threads *executing;int ready;unsigned calls;} cross_wait_sound;
+static gh_object_status cross_wait_check(void *context,int32_t slot,int *ready,uint32_t *frontier)
+{
+ cross_wait_sound *sound=context;C(slot==0&&gh_task_threads_current()==sound->executing);
+ ++sound->calls;*ready=sound->ready;*frontier=0;return GH_OBJECT_OK;
+}
+static void verify_cross_manager_wait(gh_disc *disc,gh_task_manager *outer,gh_task_threads *threads_a)
+{
+ gh_task_record32 records_b[4]={0};
+ gh_task_manager manager_b={.records=records_b,.capacity=4,.count=4,.current_index=-1};
+ gh_task_threads *threads_b=NULL;C(!gh_task_threads_create(&manager_b,&threads_b));
+ const size_t snapshot_bytes=outer->capacity*sizeof(*outer->records);
+ void *snapshot=malloc(snapshot_bytes);C(snapshot);memcpy(snapshot,outer->records,snapshot_bytes);
+ gh_heap *heap=NULL;gh_stage_slots slots={0};gh_game_objects *objects=NULL;gh_dvd_jobs dvd;
+ C(!gh_heap_create(4*1024*1024,&heap));gh_dvd_jobs_init(&dvd,disc);
+ C(!gh_game_objects_create(&slots,0,&objects)&&!gh_stage_slots_reset(&slots,heap));
+ uint32_t zero=0;memcpy(slots.records+0x24,&zero,4);
+ cross_wait_sound sound={.executing=threads_b};
+ task t={.manager=objects,.bindings={.dvd=&dvd,.heap=heap,.threads=threads_a,
+  .sound_check=cross_wait_check,.sound_context=&sound},.reference=1};
+ int32_t slot=-1;C(!gh_task_threads_start(threads_b,2,load,&t,0x300,&slot)&&slot==2);
+ C(!gh_tasks_run_matching_002d52a0(&manager_b).status);
+ C(!t.done&&t.op.stage==1&&records_b[slot].running==1&&dvd.id_counter&&
+  !memcmp(snapshot,outer->records,snapshot_bytes));
+ /* No DVD completion: another B visit must yield again, never fake ready. */
+ C(!gh_tasks_run_matching_002d52a0(&manager_b).status&&!t.done&&t.op.stage==1);
+ while(gh_dvd_check(&dvd,dvd.id_counter))C(!gh_dvd_pump(&dvd));
+ C(!gh_tasks_run_matching_002d52a0(&manager_b).status);
+ C(!t.done&&t.op.stage==2&&sound.calls&&records_b[slot].running==1);
+ const unsigned checks=sound.calls;
+ C(!gh_tasks_run_matching_002d52a0(&manager_b).status&&!t.done&&sound.calls>checks);
+ sound.ready=1;C(!gh_tasks_run_matching_002d52a0(&manager_b).status);
+ C(t.done&&!t.status&&!t.frontier&&t.op.stage==4&&t.view.state==3&&t.view.use_count==1&&
+  !records_b[slot].running&&!memcmp(snapshot,outer->records,snapshot_bytes));
+ gh_game_objects_destroy(objects);C(!gh_heap_used(heap)&&!gh_heap_destroy(heap));
+ free(snapshot);C(!gh_task_threads_destroy(threads_b));
+ puts("PASS resource bindings A execute on B: real DVD and SE waits yield/resume B, preserve A records");
+}
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));gh_heap*heap;C(!gh_heap_create(8*1024*1024,&heap));gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,d);gh_task_record32 records[4]={0};gh_task_manager manager={.records=records,.capacity=4,.count=4,.current_index=-1};gh_task_threads*threads;C(!gh_task_threads_create(&manager,&threads));
  gh_stage_slots slots={0};gh_game_objects*objects;C(!gh_game_objects_create(&slots,0,&objects)&&!gh_stage_slots_reset(&slots,heap));
  task t={.manager=objects,.bindings={.dvd=&dvd,.heap=heap,.threads=threads},.reference=1};int32_t slot;C(!gh_task_threads_start(threads,2,load,&t,0x300,&slot));
@@ -259,6 +299,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C(!gh_task_threads_cancel(threads,2));uint32_t pending_job=dvd.id_counter;gh_game_objects_destroy(objects);objects=NULL;C(!gh_dvd_check(&dvd,pending_job)&&!gh_heap_used(heap));
  verify_owned_texture_retirement(d,&manager,threads);
  verify_deferred_sources(d,&manager,threads);
+ verify_cross_manager_wait(d,&manager,threads);
  C(!gh_task_threads_destroy(threads));C(!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_disc_close(d);
  printf("PASS actual1FE8A0 om00/om03 DVD+fiber resources, fullsectorbytes/fileextent-capacity/state/ref/pinnedreuse/noIOshortcut/unknownsoundfrontier/ownedcleanup in%u visits; notmodelready\n",visits);return 0;
 }

@@ -3,6 +3,7 @@
 #include "game_enemy_late_boss.h"
 #include "game_enemy_actor.h"
 #include "game_actor_sequence.h"
+#include "game_actor_motion_r806_melee.h"
 #include <math.h>
 #include <string.h>
 static inline uint32_t gh_late_take_word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
@@ -45,10 +46,18 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
  unsigned row=b->dependency==0x26a?0x3d3c:b->dependency==0x256?0x25ac:b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048;
  const unsigned blend=b->dependency==0x250?0:10;
+ unsigned sequence_delta=4;
+ /* A hit can interrupt EM56 after 21EEEC has issued either sequence. */
+ if(b->dependency==0x256&&n>=0x2af0){
+  for(unsigned i=0;i<GH_EM56_MELEE_COUNT;i++)for(unsigned delta=4;delta<=8;delta+=4)
+   if(m->motion.offset==gh_late_take_word(r+gh_em56_melee_rows[i])&&m->sequence_offset==gh_late_take_word(r+gh_em56_melee_rows[i]+delta)){
+    row=gh_em56_melee_rows[i];sequence_delta=delta;
+   }
+ }
  const unsigned wait=gh_late_wait_pair(m,b->dependency);
- if(wait)row=wait;
- if(row+8>n||m->blend_frames!=blend||!gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)||
-  m->motion.offset!=gh_late_take_word(r+row)||m->sequence_offset!=gh_late_take_word(r+row+4)||
+ if(wait){row=wait;sequence_delta=4;}
+ if(row+sequence_delta+4>n||m->blend_frames!=blend||!gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)||
+  m->motion.offset!=gh_late_take_word(r+row)||m->sequence_offset!=gh_late_take_word(r+row+sequence_delta)||
   m->step_stage||m->sequence_stage||m->sequence_pending||gh_late_take_half(p+0x3ac)||
   !isfinite(m->sequence_time)||m->sequence_time<0||m->sequence_time>=m->motion.frames||
   !isfinite(m->sequence_window)||m->sequence_window<0)return 0;

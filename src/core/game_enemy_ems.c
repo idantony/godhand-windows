@@ -2392,9 +2392,21 @@ static gh_actor_motion_status retire_resource(gh_enemy_entry *actor,const gh_ene
         if(e&&e!=GH_OBJECT_MISSING)return retire_stop(frontier,*frontier?*frontier:0x1fe9b8);
     }
     if(!ready)return retire_stop(frontier,0x1fe9b8);
-    if(!*reference||actor->preload_reference||(&actor->room_reference!=reference&&actor->room_reference)||
+    if(!*reference||(&actor->room_reference!=reference&&actor->room_reference)||
        (&actor->global_reference!=reference&&actor->global_reference))
         return retire_stop(frontier,0x1fed78);
+    if(actor->preload_reference){
+        /* A cold spawn acquires a room reference at 290650 and a separate
+         * actor reference at 1FEA48. Destruction releases only the latter.
+         * Check both references before calling 1FED78. */
+        gh_object_view resource;
+        if(actor->preload_reference!=1||holder!=actor->b.room_objects||
+           reference!=&actor->room_reference||actor->load.manager!=holder||
+           actor->load.kind!=kind||actor->load.stage!=4||!actor->load.reference||
+           actor->load.error||gh_game_objects_find(holder,kind,&resource)||
+           resource.bytes!=actor->resource.bytes||resource.use_count<2)
+            return retire_stop(frontier,0x1fed78);
+    }
     if(gh_game_objects_release_event_001fed78(holder,kind,actor->resource.bytes,
        b->release_sound_slot,b->sound_context,frontier))return retire_stop(frontier,*frontier?*frontier:0x1fed78);
     *reference=0;

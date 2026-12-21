@@ -346,6 +346,14 @@ gh_object_status gh_game_objects_set_file_extent(gh_game_objects*s,uint32_t kind
  s->source[n].file_extent=extent;s->source[n].file_extent_known=1;return GH_OBJECT_OK;
 }
 static gh_object_status resource_fail(uint32_t*f,uint32_t pc,gh_object_status e){if(f)*f=pc;return e;}
+/* Original Sleep targets the executing task, including a scenario fiber
+ * loading EMS resources through bindings owned by the outer manager. */
+static gh_thread_status resource_sleep(gh_task_threads *fallback)
+{
+ gh_task_threads *current=gh_task_threads_current();
+ return gh_task_threads_sleep(current?current:fallback,1);
+}
+
 gh_object_status gh_game_objects_load_wait_001fe8a0(gh_object_resource_load*op,gh_game_objects*s,uint32_t kind,
  const gh_object_resource_bindings*b,int reference,gh_object_view*out,uint32_t*f){
  if(f)*f=0;if(!op||!manager_valid(s)||!b||!out||(reference!=0&&reference!=1))return GH_OBJECT_ARGUMENT;
@@ -369,7 +377,7 @@ gh_object_status gh_game_objects_load_wait_001fe8a0(gh_object_resource_load*op,g
  }
  b=&op->bindings;uint8_t*p=s->slots->records+(size_t)op->index*0x5c;
  if(op->stage==1){
-  while(gh_dvd_check(b->dvd,s->source[op->index].job))if(gh_task_threads_sleep(b->threads,1)!=GH_THREAD_OK)return resource_fail(f,0x2d5250,GH_OBJECT_THREAD);
+  while(gh_dvd_check(b->dvd,s->source[op->index].job))if(resource_sleep(b->threads)!=GH_THREAD_OK)return resource_fail(f,0x2d5250,GH_OBJECT_THREAD);
   if(b->dvd->failed_id==s->source[op->index].job)return resource_fail(f,0x201098,GH_OBJECT_DISC);
   w32(p+8,u32(p+8)&~1u);op->stage=2;
  }
@@ -379,7 +387,7 @@ gh_object_status gh_game_objects_load_wait_001fe8a0(gh_object_resource_load*op,g
     if(slot==-1)continue;if(!b->sound_check)return resource_fail(f,0x2cb778,GH_OBJECT_UNSUPPORTED);
     int current=0;gh_object_status e=b->sound_check(b->sound_context,slot,&current,f);if(e)return e;if(current!=0&&current!=1)return resource_fail(f,0x2cb778,GH_OBJECT_ARGUMENT);if(!current){ready=0;break;}
    }}
-   if(ready)break;if(gh_task_threads_sleep(b->threads,1)!=GH_THREAD_OK)return resource_fail(f,0x2d5250,GH_OBJECT_THREAD);
+   if(ready)break;if(resource_sleep(b->threads)!=GH_THREAD_OK)return resource_fail(f,0x2d5250,GH_OBJECT_THREAD);
   }
   w32(p,2);op->stage=3;
  }
