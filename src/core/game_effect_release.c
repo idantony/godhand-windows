@@ -103,6 +103,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
            gh_effect_el10_erase_bound(b->effects,view.record,view.actor,view.selector))||
          (kind==2&&profile==0x00030001u&&gh_effect_el15_erase_bound(b->effects,view.record,view.actor,view.selector))||
          (kind==1&&profile==0x00010001u&&gh_effect_r602_room1_erase_bound(b->effects,view.record,view.actor,view.selector))||
+         (kind==0&&gh_effect_r101_weapon_emitter_is_bound(&view))||
          gh_effect_stamp19_attack_part_is_bound(&view)||gh_effect_r200_attack_emitter_is_bound(b->effects,&view)||gh_effect_stamp19_death_part_is_bound(&view)||
          gh_effect_knockdown_emitter_is_bound(&view)||gh_effect_em00_attack_emitter_is_bound(&view)||
          gh_effect_devil_emitter_is_bound(b->effects,&view)||

@@ -16873,6 +16873,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
      status=gh_enemy363_ground_move_001c9860(move,enemy.weapon,&ground);
     }else{
      gh_held_weapon_effect_context effects={s,&enemy.actor->view};
+     move->create_effect=om_create_effect;move->create_effect_context=s;
      status=gh_enemy363_move_001c9860(move,enemy.weapon,held_weapon_motion_effect,&effects);
     }
    }else{*f=entry;return GH_SERVICES_FRONTIER;}

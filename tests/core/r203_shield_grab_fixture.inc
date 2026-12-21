@@ -3,6 +3,31 @@
 /* Real registered R203 EMS2/EM06 occurrence0 and its own attached366.
  * This component seeds the witnessed4B decision after issuing its actual
  * preceding10C0/10C4 through nativeC1; it does not claim a full AI battle. */
+typedef struct {
+  unsigned count;
+  gh_effect_create_bindings bindings;
+} r203_shield_strike_real_effect;
+static gh_object_step_status r203_shield_strike_component_effect(void *opaque, gh_effect_create_call *c,
+                                                                 const gh_actor_model *m, uint32_t *pc)
+{
+  r203_shield_strike_real_effect *probe = opaque;
+  *pc = 0;
+  C(c->active && c->request.bank == 0x58 && c->request.index == (m->root.bytes[0x2f7] ? 0x63u : 0x62u) &&
+    c->request.actor && c->request.actor->bytes == m->root.bytes && !c->request.mode &&
+    c->request.selector == -1 && c->configuration_model == m &&
+    c->configuration_nested_scale == word(m->root.bytes + 0x114));
+  probe->bindings.model = m;
+  const gh_effect_status status = gh_game_effect_create_00306528(c, &probe->bindings);
+  if (status || !c->complete) {
+    *pc = c->frontier;
+    fprintf(stderr, "shield58:%X realbatch e%d pc%X row%u stage%u\n", c->request.index, status, *pc, c->row,
+            c->stage);
+    return GH_OBJSTEP_UNSUPPORTED;
+  }
+  C(c->count == 16 && c->row == 16);
+  probe->count++;
+  return GH_OBJSTEP_OK;
+}
 static void verify_r203_shield_grab_prefix(gh_enemy_ems_live live[2],const gh_enemy_actor_bindings*b,
  const gh_bundle*room,gh_scene_nearcheck*nav,gh_scene_at_manager*areas,
  const gh_object_opacity_environment*opacity,gh_title_player_view*player,const void*elf,size_t elf_size,
@@ -16,7 +41,16 @@ static void verify_r203_shield_grab_prefix(gh_enemy_ems_live live[2],const gh_en
  uint8_t*saved=malloc(enemy->entry.object.view.size);C(saved);memcpy(saved,p,enemy->entry.object.view.size);
  const uint32_t saved_shield=word(left->weapon->object.view.bytes+0x2f4),saved_work=word((uint8_t*)b->entry.work+0x5e4);
  const gh_motion_effect_consumer old_effect=m->b.effect;void*old_effect_context=m->b.context;
- gh_game_effects*effects=b->entry.effects;gh_effect_release_bindings release={.effects=effects,.esp=effects->esp_storage,.esp_bytes=effects->esp_storage_bytes,.emitters=effects->emitter_storage,.emitter_bytes=effects->emitter_storage_bytes};m->b.effect=stage2_release_weapon_effect;m->b.context=&release;
+ gh_game_effects *effects = b->entry.effects;
+ gh_effect_release_bindings release = {.effects = effects,
+                                       .esp = effects->esp_storage,
+                                       .esp_bytes = effects->esp_storage_bytes,
+                                       .emitters = effects->emitter_storage,
+                                       .emitter_bytes = effects->emitter_storage_bytes,
+                                       .actor_match = gh_effect_create_actor_match,
+                                       .context = effects};
+ m->b.effect = stage2_release_weapon_effect;
+ m->b.context = &release;
  const uint16_t saved_heat=(uint16_t)word(b->entry.save.bytes+0x1c);const gh_game_mt saved_mt=init->random;
  /* Real root path; the fixture never uses NoSE's root-motion bypass. */
  put((uint8_t*)b->entry.work+0x5e4,saved_work&~0x20000000u);
@@ -174,6 +208,64 @@ static void verify_r203_shield_grab_prefix(gh_enemy_ems_live live[2],const gh_en
    if(!wp[0x2f6]){caught_returned=1;break;}
   }
   C(caught_returned&&caught_frames+1==71&&!memcmp(&before,&init->random,sizeof(before)));
+  put(p + 0x2f4, 0x1600);
+  p[0x17c3] = (uint8_t)mirror;
+  gh_actor_motion_call shield_actor = {0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&shield_actor, m, &m->b, word(m->b.resource + 0x117c),
+                                                   word(m->b.resource + (hot ? 0x1184 : 0x1180)), 0, 10,
+                                                   2u * mirror, 1) &&
+    !gh_actor_motion_call_step_002a8578(&shield_actor));
+  p[0x2f6] = 1;
+  memcpy(wp + 0x2f4, (const uint8_t[4]){0, 6, 4, (uint8_t)hot}, 4);
+  unsigned strike_frames = 0;
+  int strike_returned = 0;
+  gh_game_mt strike_birth;
+  r203_shield_strike_real_effect strike_fx = {
+      .bindings = {
+          .storage = release, .work = b->entry.work, .random = &init->random, .atan_coeff = b->atan_coeff}};
+  for (; strike_frames < 100; strike_frames++) {
+    gh_enemy_other_move strike = {.create_effect = r203_shield_strike_component_effect,
+                                  .create_effect_context = &strike_fx};
+    const gh_actor_motion_status next = gh_enemy363_move_001c9860(&strike, shield, NULL, NULL);
+    if (next)
+      fprintf(stderr, "R203 shield4 tick%u hot%u e%d pc%X\n", strike_frames, hot, next, strike.frontier);
+    C(!next && strike.original_returned);
+    if (strike_frames)
+      C(!memcmp(&strike_birth, &init->random, sizeof(strike_birth)));
+    else {
+      strike_birth = init->random;
+      C(memcmp(&before, &strike_birth, sizeof(before)));
+    }
+    if (!strike_frames) {
+      C(wp[0x2f6] == 5 && wp[0x2f7] == hot && strike_fx.count == 1 &&
+        shield->shield_motion.motion.frames == 86 &&
+        shield->shield_motion.motion.offset == word(shield->weapon->resource.bytes + 0x1c) &&
+        shield->shield_motion.sequence_offset ==
+            (hot ? word(shield->weapon->resource.bytes + 0x20) : SIZE_MAX));
+      wp[0x2f6] = 4;
+      shield->shield_motion.original_call.release_previous = 0;
+      gh_effect_create_call denied = {0};
+      C(gh_effect_create_r203_shield_002a8608(&denied, &shield->model, hot ? 0x63 : 0x62) ==
+            GH_EFFECT_UNSUPPORTED &&
+        !denied.active);
+      shield->shield_motion.original_call.release_previous = 1;
+      wp[0x2f6] = 5;
+    }
+    if (!wp[0x2f6]) {
+      strike_returned = 1;
+      break;
+    }
+  }
+  C(strike_returned && strike_frames + 1 == (hot ? 69u : 86u) && strike_fx.count == 1 &&
+    !memcmp(&strike_birth, &init->random, sizeof(strike_birth)));
+  gh_enemy_other_move after_strike = {0};
+  const gh_actor_motion_status after_status =
+      gh_enemy363_move_001c9860(&after_strike, shield, stage2_release_weapon_effect, &release);
+  fprintf(stderr, "SHIELD_AFTER status%d pc%X returned%u phase%u mark%X liveC1%u\n", after_status,
+          after_strike.frontier, after_strike.original_returned, wp[0x2f6], word(wp + 0x570),
+          shield->shield_motion.original_call.complete);
+  C(!after_status && after_strike.original_returned && wp[0x2f6] == 1 &&
+    (word(wp + 0x570) & 0xffffu) == 0xffffu);
   fprintf(stderr,"R203 real shield8 hot%u mirror%u frames%u ->idle1 sourceGen%llu\n",hot,mirror,shield_frames+1,(unsigned long long)shield->weapon->resource.source.generation);
  }
  m->b.effect=old_effect;m->b.context=old_effect_context; memcpy(p,saved,enemy->entry.object.view.size);free(saved);put(left->weapon->object.view.bytes+0x2f4,saved_shield);

@@ -18,6 +18,7 @@ static gh_actor_motion_status r203_tail_sound(void*opaque,const gh_motion_sound_
 #include "r203_shield_receiver_pcm_s230_fixture.inc"
 #include "r203_shield_wait_s236_fixture.inc"
 #include "r203_shield_guard_s273_fixture.inc"
+#include "r203_shield_combo_s273_fixture.inc"
 static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_actor_bindings*b,
  const gh_bundle*room,const gh_room_state*room_state,const void*elf,size_t elf_bytes)
 {
@@ -46,6 +47,7 @@ static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
  verify_r203_shield_receiver_pcm(disc,owner,b,&audio,&scene);
  verify_r203_shield_wait(owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);
  verify_r203_shield_guard(owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);
+ verify_r203_shield_combo(owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);
  verify_r203_take_voice(e,&audio,&scene);
  size_t be_bytes;uint8_t*be=load(disc,"om/ombe.dat",&be_bytes);gh_stage_slots slots={0};gh_game_objects*shot_objects;int added;
  C(be_bytes==992&&!gh_game_objects_create(&slots,0,&shot_objects)&&!gh_stage_slots_reset(&slots,b->entry.room_heap)&&!gh_game_objects_add_pinned_001fece0(shot_objects,0x3be,be,be_bytes,&added)&&added&&!gh_game_objects_set_file_extent(shot_objects,0x3be,be,be_bytes));

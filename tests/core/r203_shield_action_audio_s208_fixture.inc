@@ -20,19 +20,48 @@ static void verify_r203_shield_action_audio(gh_enemy_ems*owner,const gh_enemy_ac
  int32_t bank=-1;int ready=0;C(!gh_enemy_se_request_002cb278(banks,b->entry.work,0x21c,&bank));
  for(unsigned i=0;i<100&&!ready;i++)C(!gh_dvd_pump(dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&!gh_enemy_se_ready_002cb778(banks,bank,&ready));
  C(ready&&!gh_enemy_se_resolve_002cb418(banks,0x21c,&bank)&&bank>=1);
- static const struct{unsigned base,record,selected;}vectors[]={{4,0,4},{4,0,5},{4,0,6},{6,5,6},{0x25,1,0x25},{0x25,2,0x25}};
- for(unsigned i=0;i<6;i++){
-  memcpy(p,saved,root->view.size);*m=old;put(p+0x2f4,0x5700);p[0x17c3]=0;
-  m->b.effect=r203_combat_local_release;m->b.context=(void*)&storage;
-  r203_shield_action_audio capture={.capture={.audio=audio,.motion=m,.base=vectors[i].base},.record=vectors[i].record};
-  m->b.sound=r203_shield_action_sound;m->b.sound_context=&capture;
-  gh_actor_motion_call call={0};C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,
-    word(m->b.resource+0x1550),word(m->b.resource+0x1554),0,0,0,1)&&!gh_actor_motion_call_step_002a8578(&call));p[0x2f6]=1;
-  unsigned seed=0;gh_game_mt choice;uint32_t draw;
-  do{gh_game_mt_seed_0030f2b0(&choice,++seed);C(!gh_game_mt_next_0030f348(&choice,&draw));}
+ static const struct {
+   unsigned base, record, selected, row, seq, mirror;
+ } vectors[] = {{0x4, 0x0, 0x4, 0x1550, 0x4, 0x0},   {0x4, 0x0, 0x5, 0x1550, 0x4, 0x0},
+                {0x4, 0x0, 0x6, 0x1550, 0x4, 0x0},   {0x6, 0x5, 0x6, 0x1550, 0x4, 0x0},
+                {0x25, 0x1, 0x25, 0x1550, 0x4, 0x0}, {0x25, 0x2, 0x25, 0x1550, 0x4, 0x0},
+                {0x4, 0x4, 0x4, 0x117c, 0x4, 0x0},   {0x4, 0xd, 0x5, 0x117c, 0x4, 0x0},
+                {0x4, 0xe, 0x6, 0x117c, 0x4, 0x0},   {0x25, 0x5, 0x25, 0x117c, 0x4, 0x0},
+                {0x25, 0x6, 0x25, 0x117c, 0x4, 0x0}, {0x25, 0x7, 0x25, 0x117c, 0x4, 0x0},
+                {0x25, 0x8, 0x25, 0x117c, 0x4, 0x0}, {0x6, 0xf, 0x6, 0x117c, 0x4, 0x0},
+                {0x4, 0x8, 0x4, 0x1140, 0x4, 0x0},   {0x4, 0x9, 0x5, 0x1140, 0x4, 0x0},
+                {0x4, 0xa, 0x6, 0x1140, 0x4, 0x0},   {0x6, 0xb, 0x6, 0x1140, 0x4, 0x0},
+                {0x4, 0x4, 0x4, 0x117c, 0x8, 0x1},   {0x4, 0xd, 0x5, 0x117c, 0x8, 0x1},
+                {0x4, 0xe, 0x6, 0x117c, 0x8, 0x1},   {0x25, 0x5, 0x25, 0x117c, 0x8, 0x1},
+                {0x25, 0x6, 0x25, 0x117c, 0x8, 0x1}, {0x25, 0x7, 0x25, 0x117c, 0x8, 0x1},
+                {0x25, 0x8, 0x25, 0x117c, 0x8, 0x1}, {0x6, 0xf, 0x6, 0x117c, 0x8, 0x1},
+                {0x4, 0x8, 0x4, 0x1140, 0x8, 0x1},   {0x4, 0x9, 0x5, 0x1140, 0x8, 0x1},
+                {0x4, 0xa, 0x6, 0x1140, 0x8, 0x1},   {0x6, 0xb, 0x6, 0x1140, 0x8, 0x1}};
+ for (unsigned i = 0; i < sizeof(vectors) / sizeof(vectors[0]); i++) {
+   memcpy(p, saved, root->view.size);
+   *m = old;
+   put(p + 0x2f4, vectors[i].row == 0x1550 ? 0x5700 : 0x1600);
+   p[0x17c3] = (uint8_t)vectors[i].mirror;
+   m->b.effect = r203_combat_local_release;
+   m->b.context = (void *)&storage;
+   r203_shield_action_audio capture = {.capture = {.audio = audio, .motion = m, .base = vectors[i].base},
+                                       .record = vectors[i].record};
+   m->b.sound = r203_shield_action_sound;
+   m->b.sound_context = &capture;
+   gh_actor_motion_call call = {0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&call, m, &m->b, word(m->b.resource + vectors[i].row),
+                                                    word(m->b.resource + vectors[i].row + vectors[i].seq),
+                                                    0, vectors[i].row == 0x1550 ? 0 : 10,
+                                                    2u * vectors[i].mirror, 1) &&
+     !gh_actor_motion_call_step_002a8578(&call));
+   p[0x2f6] = 1;
+   unsigned seed = 0;
+   gh_game_mt choice;
+   uint32_t draw;
+   do {gh_game_mt_seed_0030f2b0(&choice,++seed);C(!gh_game_mt_next_0030f348(&choice,&draw));}
   while(vectors[i].base==4&&draw%3!=vectors[i].selected-4);
   gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
-  for(unsigned frame=0;frame<40&&!capture.capture.count;frame++){int ended=0;uint32_t pc=0;
+  for(unsigned frame=0;frame<60&&!capture.capture.count;frame++){int ended=0;uint32_t pc=0;
    C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);}
   gh_se_voice_info info={0};C(capture.capture.count==1&&capture.capture.rejected==1&&capture.capture.handle&&
     !gh_se_voice_query(audio->voices,capture.capture.handle,&info)&&info.pending&&info.bank==bank&&info.program==(int)vectors[i].selected);

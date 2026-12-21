@@ -43,6 +43,8 @@ typedef struct {
     uint16_t reaction_resource_offset;
     gh_motion_sound_request sound_request;
     gh_effect_create_call landing_effect;
+    gh_object_step_status (*create_effect)(void *,gh_effect_create_call *,const gh_actor_model *,uint32_t *);
+    void *create_effect_context;
     uint8_t ground_phase;
     gh_enemy2a2_offer_item offer_item;
     const gh_om_factory *offer_factory;

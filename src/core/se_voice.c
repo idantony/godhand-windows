@@ -4529,6 +4529,7 @@ static int r801_aaab_local20_parameters(const struct voice*v,const uint8_t*sampl
 #include "se_voice_r400_recovery.inc"
 /* 237E90's actual1550/1554 local cues. Keep raw age-one duplicate
  * semantics and selected SES4..6 variants, with the real SYS PCM entry. */
+#include "game_actor_motion_r203_shield_combo.h"
 static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound_proof*o,const uint8_t*sample)
 {
  if(v->direct_request||v->part_index!=-1||!v->model||v->info.bank<1||v->requested_bank!=v->info.bank||
@@ -4548,12 +4549,30 @@ static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound
      w(sample+8)!=0x5fcb80ffu||w(sample+12))return 0;}
  if(v->registered_finite_voice)return 1;
  const gh_actor_motion*m=v->model->motion_owner;const uint8_t*p=v->model->root.bytes,*r=m->b.resource;
- if(!o||o->model!=v->model||o->source_bank!=1||o->bank!=1||o->source_program!=base||o->program!=(int16_t)base||
-    o->source_flags||o->variations||v->request_key!=&m->pending_sound||o->resource!=r||o->resource_bytes!=m->b.resource_bytes||
-    o->sequence_offset!=m->sequence_offset||w(p+0x2f4)!=0x15700u||
-    !gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,0,1,0)||m->blend_frames||
-    m->motion.offset!=w(r+0x1550)||m->sequence_offset!=w(r+0x1554))return 0;
- const unsigned frame=h(m->pending_sound.sequence_record);
+ if (!o || o->model != v->model || o->source_bank != 1 || o->bank != 1 || o->source_program != base ||
+     o->program != (int16_t)base || o->source_flags || o->variations ||
+     v->request_key != &m->pending_sound || o->resource != r || o->resource_bytes != m->b.resource_bytes ||
+     o->sequence_offset != m->sequence_offset)
+   return 0;
+ const unsigned frame = h(m->pending_sound.sequence_record);
+ if (w(p + 0x2f4) == 0x11600u) {
+   const int row = gh_r203_shield_combo_pair(m);
+   if (!row)
+     return 0;
+   const unsigned i = o->record_index;
+   if (row == 0x117c)
+     return variation ? ((i == 4 && frame == 6) || (i == 13 && frame == 19) || (i == 14 && frame == 33))
+            : fixed   ? (i == 15 && frame == 49)
+                      : ((i == 5 && frame == 11) || (i == 6 && frame == 22) || (i == 7 && frame == 36) ||
+                         (i == 8 && frame == 51));
+   return row == 0x1140 &&
+          (variation ? ((i == 8 && frame == 12) || (i == 9 && frame == 25) || (i == 10 && frame == 38))
+           : fixed   ? (i == 11 && frame == 50)
+                     : 0);
+ }
+ if (w(p + 0x2f4) != 0x15700u || !gh_actor_motion_matches_enemy_call(v->model->enemy_entry, m, 0, 1, 0) ||
+     m->blend_frames || m->motion.offset != w(r + 0x1550) || m->sequence_offset != w(r + 0x1554))
+   return 0;
  return variation?(o->record_index==0&&frame==3):fixed?(o->record_index==5&&frame==24):
     ((o->record_index==1&&frame==12)||(o->record_index==2&&frame==34));
 }
@@ -9660,7 +9679,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    * generic local-descriptor admission bypass its original call proof. */
   if(origin&&origin->source_bank==1&&v->model&&v->model->motion_owner&&
      gh_actor_motion_r203_em1c_binding(&v->model->motion_owner->b)&&
-     w(v->model->root.bytes+0x2f4)==0x15700u&&
+     (w(v->model->root.bytes+0x2f4)==0x15700u||w(v->model->root.bytes+0x2f4)==0x11600u)&&
      (v->requested_program==4||v->requested_program==6||v->requested_program==0x25)&&
      !r203_shield_action_voice(v,origin,NULL))return unsupported(s,0x2cbf78);
   if(v->registered_transform_air&&!transform_air_voice(v))return unsupported(s,0x2cbf78);

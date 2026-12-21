@@ -1664,8 +1664,8 @@ static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
     put_float(p+0x444,half(p+0x434)&4?-rate:rate);
     gh_actor_motion *motion=&owner->shield_motion;
     if(p[0x2f6]==14||p[0x2f6]==15)return shield_sweep_001cb338(s,owner,p);
-    if(p[0x2f6]==0||p[0x2f6]==8||p[0x2f6]==10){
-        const int captured=p[0x2f6]==10,grab=p[0x2f6]==8||captured;
+    if(p[0x2f6]==0||p[0x2f6]==4||p[0x2f6]==8||p[0x2f6]==10){
+        const int strike=p[0x2f6]==4,captured=p[0x2f6]==10,grab=p[0x2f6]==8||captured||strike;
         if(grab){
             gh_object_view certified;
             if(p[0x2f7]>1||!owner->parent_model||!owner->parent_model->enemy_entry||
@@ -1675,10 +1675,10 @@ static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
                 return stop(s,0x1cb24c,GH_ACTOR_MOTION_UNSUPPORTED);
         }else put(p+0x250,word(p+0x250)|0x40000u);
         /* 42A2C0[10]=1CB2B4: own3C, NULL SEQ;11 shares1CB3DC. */
-        const size_t row=captured?0x3c:grab?0x34:0xc;
-        const size_t sequence=grab&&!captured&&p[0x2f7]?word(resource->bytes+0x38):SIZE_MAX;
+        const size_t row=strike?0x1c:captured?0x3c:grab?0x34:0xc;
+        const size_t sequence=grab&&!captured&&p[0x2f7]?word(resource->bytes+(strike?0x20:0x38)):SIZE_MAX;
         const gh_actor_motion_bindings binding={.model=&owner->model,.work=weapon->bindings.work,
-            .resource=resource->bytes,.resource_bytes=resource->file_extent};
+            .effect=s->effect,.context=s->effect_context,.resource=resource->bytes,.resource_bytes=resource->file_extent};
         if(!grab&&!motion->bound){
             const gh_actor_motion_status initial=gh_actor_motion_begin_002a8578(
                 motion,&binding,word(resource->bytes+row),sequence,0);
@@ -1693,16 +1693,35 @@ static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
         const gh_actor_motion_status bound=gh_actor_motion_call_step_002a8578(call);
         if(bound)return stop(s,call->frontier?call->frontier:0x2a8578,bound);
         }
+        if (strike) {
+          put(p + 0x574, 2);
+          put_half(p + 0x570, 0);
+          if (!s->landing_effect.active && gh_effect_create_r203_shield_002a8608(
+                                               &s->landing_effect, &owner->model, p[0x2f7] ? 0x63 : 0x62))
+            return stop(s, 0x2a8608, GH_ACTOR_MOTION_UNSUPPORTED);
+          uint32_t pc = 0;
+          if (!s->create_effect ||
+              s->create_effect(s->create_effect_context, &s->landing_effect, &owner->model, &pc) ||
+              !s->landing_effect.complete)
+            return stop(s, pc ? pc : 0x306528, GH_ACTOR_MOTION_UNSUPPORTED);
+        }
         ++p[0x2f6];
     }
-    const int captured=p[0x2f6]==11,grab=p[0x2f6]==9||captured;
+    const int strike=p[0x2f6]==5,captured=p[0x2f6]==11,grab=p[0x2f6]==9||captured||strike;
     if((p[0x2f6]!=1&&!grab)||p[0x2f7]>1||(captured&&p[0x2f7]))return stop(s,0x1cb068,GH_ACTOR_MOTION_UNSUPPORTED);
     gh_object_view retained_resource;
     if(grab&&!gh_registered_equipment_resource(weapon,&retained_resource))return stop(s,0x1cb3dc,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(grab&&(!motion->bound||motion->b.model!=&owner->model||motion->b.resource!=resource->bytes||
-       motion->motion.offset!=word(resource->bytes+(captured?0x3c:0x34))||motion->sequence_offset!=(!captured&&p[0x2f7]?word(resource->bytes+0x38):SIZE_MAX)||
-       !motion->original_call.complete||!motion->original_call.release_previous||motion->original_call.start_frame_bits||
-       motion->original_call.blend_frames||motion->original_call.flags))return stop(s,0x1cb3dc,GH_ACTOR_MOTION_UNSUPPORTED);
+    if (grab &&
+        (!motion->bound || motion->b.model != &owner->model || motion->b.resource != resource->bytes ||
+         motion->motion.offset != word(resource->bytes + (strike     ? 0x1c
+                                                          : captured ? 0x3c
+                                                                     : 0x34)) ||
+         motion->sequence_offset !=
+             (!captured && p[0x2f7] ? word(resource->bytes + (strike ? 0x20 : 0x38)) : SIZE_MAX) ||
+         !motion->original_call.complete || !motion->original_call.release_previous ||
+         motion->original_call.start_frame_bits || motion->original_call.blend_frames ||
+         motion->original_call.flags))
+      return stop(s, 0x1cb3dc, GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     int ended;
     const gh_actor_motion_status e=gh_actor_motion_step_00157c18(
@@ -1838,6 +1857,7 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
 gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *s,
     gh_enemy_weapon_init *actor,gh_motion_effect_consumer effect,void *effect_context)
 {
+    if(s){s->effect=effect;s->effect_context=effect_context;}
     return weapon_move_001c9860(s,actor,effect,effect_context,NULL);
 }
 

@@ -2287,10 +2287,12 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
 #include "game_actor_motion_em08_em60_melee.h"
 #include "game_actor_motion_r806_combo16.h"
 #include "game_actor_motion_r203_shield_guard.h"
+#include "game_actor_motion_r203_shield_combo.h"
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(gh_r203_shield_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_guard_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_reaction_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_parameters(b,motion,candidate,start,blend,flags))return 1;

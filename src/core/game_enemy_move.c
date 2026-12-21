@@ -3772,6 +3772,8 @@ static int r203_shield_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_grab_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_approach_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_guard_return(const gh_enemy202_move *,const uint8_t *);
+static int r203_shield_combo_return(const gh_enemy202_move *,const uint8_t *);
+#include "game_actor_motion_r203_shield_combo.h"
 static int registered_r203_shield_wait(const gh_enemy202_move *,const uint8_t *);
 static int r202_jump75_owner(const gh_enemy202_move *,const uint8_t *);
 static int r202_melee_owner(const gh_enemy202_move *,const uint8_t *,unsigned);
@@ -4153,7 +4155,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_getup_return && !registered_chase_return && !registered_reaction_return &&
         !paired_grab_attempt_return && !registered_counter_return && !registered_evade_return &&
         !registered_grab_attempt_return && !r203_shield_approach_return(s, p) &&
-        !r203_shield_grab_return(s, p) && !r203_shield_guard_return(s, p) && !registered_pickup_return &&
+        !r203_shield_grab_return(s, p) && !r203_shield_guard_return(s, p) && !r203_shield_combo_return(s,p) && !registered_pickup_return &&
         !(s->pending_ai_pc == 0x23c620 && mode == 0x6c00 && p[0x2f6] == 1 &&
           registered_unarmed16_owner(s, p) && p[0x1864] <= 1) &&
         !(r101_arena_em27(work, p) && s->pending_ai_pc == 0x214de0 && !p[0x2f4]) && !balcony_return &&
@@ -12249,6 +12251,11 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         word(p+params+8)==0x42&&!word(p+params+12)&&half(p+params+16)==0xf6;
     const int boss_attack=s->pending_ai_pc==0x21a538&&r103_arena_boss(runtime->entry);
     const int escort29=profile==3&&s->pending_ai_pc==0x2282b8&&escort29_pair(s,p);
+    const int shield_box =
+        profile == 0x14 && s->pending_ai_pc == 0x21fd50 && r203_held_shield(s, p) &&
+        gh_r203_shield_combo_pair(runtime->motion) == 0x117c && word(p + 0x2f4) == 0x00011600u &&
+        word(p + params + 4) == (params == 0x1870 ? 10u : 20u) &&
+        word(p + params + 8) == (params == 0x1870 ? 0x3du : 0x3eu) && !word(p + params + 12) && cue == 0xf5;
     const int em14_special=profile==0x11&&boss_attack&&word(p+0x564)==0x214&&
         word(p+params+4)==20&&word(p+params+8)==0x4e&&word(p+params+12)==UINT32_MAX&&!cue;
     const int formation_capture=profile==0xf&&s->pending_ai_pc==0x223470&&
@@ -12304,7 +12311,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         s->reaction_resource_offset==0x1fc;
     if ((profile > 2 && !em60_box && !escort29 && !weapon_swing && !long_kick && !wide_kick &&
          !randomized_charge && !em14_special && !formation_capture && !devil_melee && !em50_heavy &&
-         !r104_brace && !r104_wide && !alias_node_kick) ||
+         !r104_brace && !r104_wide && !alias_node_kick && !shield_box) ||
         (profile == 1 && word(p + 0x564) != 0x200 && !r105_exchanged_enemy(runtime->entry->b.work, p) &&
          !r102_east_em27(runtime->entry->b.work, p) && !boss_attack && !wave4_short && !r200_wave_far &&
          !alias_short && !r101_card_short && !balcony_short))
@@ -12369,8 +12376,8 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     if(fesetenv(&env)||!isfinite(height))return stop(s,0x260b30,GH_ACTOR_MOTION_UNSUPPORTED);
     const float front[]={0,1.3f,0.75f},side[]={0.75f,1.3f,0},base[]={0,1.3f,0};
     /* 444068 -> 2615D0 supplies a forward box at local (0,0,1.5). */
-    const float box[]={0,((em60_box&&profile==0x31)||escort29||em50_heavy||randomized_charge)?0.0f:height,
-        em50_heavy?1.5f:devil_melee?2.0f:(long_kick||wide_kick)?0.0f:0.75f};
+    const float box[]={0,((em60_box&&profile==0x31)||escort29||em50_heavy||randomized_charge||shield_box)?0.0f:height,
+        (em50_heavy||shield_box)?1.5f:devil_melee?2.0f:(long_kick||wide_kick)?0.0f:0.75f};
     if(gh_collision_pair_shape_offset_002bb258(&shapes[3],base,&pc)||
        gh_collision_pair_shape_offset_002bb258(&shapes[0],front,&pc)||
        gh_collision_pair_shape_offset_002bb258(&shapes[1],wide_kick?side:front,&pc)||
@@ -12453,9 +12460,9 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     }else memcpy(give[3].bytes+0x10,rotation+8,12);
     const int short_box=profile==1||long_kick;
     const float size[]={
-        em60_box?1.5f:escort29?0.5f:wide_kick?2.2f:(em50_heavy||profile==0x13)?2.0f:weapon_swing?0.3f:devil_melee?0.5f:short_box?1.0f:0.7f,
-        profile==0x13?0.3f:(em50_heavy||randomized_charge)?2.0f:short_box?0.5f:1.0f,
-        em60_box?1.5f:em50_heavy?3.0f:wide_kick?2.2f:(weapon_swing||devil_melee)?2.0f:1.0f
+        em60_box?1.5f:(escort29||shield_box)?0.5f:wide_kick?2.2f:(em50_heavy||profile==0x13)?2.0f:weapon_swing?0.3f:devil_melee?0.5f:short_box?1.0f:0.7f,
+        profile==0x13?0.3f:(em50_heavy||randomized_charge)?2.0f:(short_box||shield_box)?0.5f:1.0f,
+        em60_box?1.5f:em50_heavy?3.0f:wide_kick?2.2f:(weapon_swing||devil_melee||shield_box)?2.0f:1.0f
     };
     if(gh_collision_pair_box_size_002baaa8(&shapes[3],size,&pc))
         return stop(s,pc?pc:0x1fd820,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -12918,6 +12925,14 @@ static gh_actor_motion_status finish_attack_followup(gh_enemy202_move *s,uint8_t
 /* 21FD50's original unarmed phase0 and phase1 use the bound dependency
  * resource, two Give rows, and the yaw shadow at actor+600. */
 #include "game_enemy_move_r806_combo16.inc"
+/* 4379F0 ->2206D8, retained typed366 instead of the EE6F0 token. */
+static int r203_shield_combo_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 205 && half(p + 0x2f4) == 0x1600 &&
+         p[0x2f6] == 1 && !p[0x2f7] && r203_held_shield(s, p) &&
+         gh_r203_shield_combo_pair(s->runtime.motion) &&
+         card_attack_ended(s->runtime.motion, p, s->runtime.motion->motion.frames, 0x10);
+}
 static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uint8_t *p)
 {
     enum { MOTION=200, TRACK, STEP, ROTATE, TRANSLATE, FINISH, FOLLOWUP };
@@ -12952,14 +12967,16 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const int twin=registered_arena_boss_owner(s,p)&&!p[0x2f7]&&p[0x17c3]<=1&&
         !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
     const int boss=twin&&dependency==0x214;
+    const int shield_combo=r203_held_shield(s,p)&&positive_hp(p)&&!p[0x2f7]&&p[0x17c3]<=1;
+    if(shield_combo&&p[0x2f6]&&!gh_r203_shield_combo_pair(motion))return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
     const int north=r100_west_em00_patrol(work,p)&&!p[0x2f7];
     const int r104=(gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!p[0x2f7])||r202_melee_owner(s,p,0x16);
     const int registered_default=(registered_unarmed16_owner(s,p)&&
         (half(p+0x2f4)==0x1600||(s->substate67_stage>=5&&s->substate67_stage<=32)))||
         (dependency==0x200&&registered_em00_deflect_combo(s,p));
     if((!registered_default&&!r104&&!twin&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
-        !r102_east_em27(work,p)&&!west_6c4&&!north&&!r101_arena_em27(work,p))||word(p+0x6ec)||
-       gh_enemy_timers_weapon_kind(&enemy->timers)||p[0x2f6]>1)
+        !r102_east_em27(work,p)&&!west_6c4&&!north&&!r101_arena_em27(work,p)&&!shield_combo)||word(p+0x6ec)||
+       (!shield_combo&&gh_enemy_timers_weapon_kind(&enemy->timers))||p[0x2f6]>1)
         return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     if(!s->substate67_stage){
@@ -13002,6 +13019,28 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                 put(p+0x1890,0);
                 put_half(p+0x1894,0xf6);
             }
+            if (shield_combo) {
+              const unsigned heat = heat_category(s);
+              if (!heat)
+                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+              const float distance = number(word(p + 0x618));
+              if (!isfinite(distance))
+                return stop(s, 0x2206e4, GH_ACTOR_MOTION_UNSUPPORTED);
+              s->reaction_resource_offset = (distance > 4.0f || heat >= 3) ? 0x117c : 0x1140;
+              if (s->reaction_resource_offset == 0x117c) {
+                const gh_enemy_weapon_init *left = gh_enemy_timers_held_weapon(&enemy->timers);
+                if (!left || !left->weapon)
+                  return stop(s, 0x1d0508, GH_ACTOR_MOTION_UNSUPPORTED);
+                put(left->weapon->object.view.bytes + 0x2f4, 0x00040600u | (heat == 5 ? 0x01000000u : 0));
+                stamp19_attack_parameters(p, 10, 0x14, 0x3d);
+                put(p + 0x187c, 0);
+                put_half(p + 0x1880, 0xf5);
+                put(p + 0x1888, 20);
+                put(p + 0x188c, 0x3e);
+                put(p + 0x1890, 0);
+                put_half(p + 0x1894, 0xf5);
+              }
+            }
             put(p+0x5fc,0);
             s->substate67_stage=MOTION;
         }
@@ -13012,7 +13051,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         if(!call->active){
             const unsigned heat=heat_category(s);
             if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t row=r104?0x19bc:boss?0x1b24:west_6c4?0x6c4:0x138;
+            const size_t row=shield_combo?s->reaction_resource_offset:r104?0x19bc:boss?0x1b24:west_6c4?0x6c4:0x138;
             const size_t sequence=row+(r104?s->substate67_phase:heat==5?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -13100,7 +13139,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     }
     if(s->substate67_stage==FOLLOWUP){
         const gh_actor_motion_status status=finish_attack_followup(s,p,
-            west_em03||counter_combo||r104||north||twin||registered_default);
+            west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
         if(status)return status;
     }
     return advance_state0_tail(s,p);

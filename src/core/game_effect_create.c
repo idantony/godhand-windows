@@ -848,6 +848,24 @@ gh_effect_status gh_effect_create_r201_om359_begin(gh_effect_create_call *call,
  return status;
 }
 
+/* 1CB15C ->2A8608: the shield itself owns58:62/63, group2. */
+gh_effect_status gh_effect_create_r203_shield_002a8608(gh_effect_create_call *c, const gh_actor_model *m,
+                                                       unsigned index)
+{
+  r601_shield_effect_owner owner;
+  if (!r601_shield_effect_birth(m, &owner) || owner.parent->b.work->room != 0x203 ||
+      index != (m->root.bytes[0x2f7] ? 0x63u : 0x62u))
+    return GH_EFFECT_UNSUPPORTED;
+  const gh_effect_create_request request = {
+      .bank = 0x58, .index = index, .actor = &owner.factory->object.view, .mode = 0, .selector = -1};
+  const gh_effect_status status = gh_effect_create_begin(c, &request);
+  if (!status) {
+    c->configuration_model = m;
+    c->configuration_nested_scale = w(m->root.bytes + 0x114);
+  }
+  return status;
+}
+
 gh_effect_status gh_effect_create_r101_weapon_002a8608(gh_effect_create_call *c,
  const gh_title_player_view *weapon,const gh_title_player_view *selector,uint32_t index,uint32_t scale)
 {
@@ -3802,13 +3820,14 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     !r303_partner_landing_source(b->model,c->request.actor,1))return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
  if (r601_shield_effect_request(c)) {
    r601_shield_effect_owner owner;
-   if (c->configuration_model != b->model || c->request.bank != 0x58 || c->request.index != 0x93 ||
-       c->request.mode || c->request.selector != -1 || c->count != 5 ||
+   if (c->configuration_model != b->model || c->request.bank != 0x58 ||
+       c->request.mode || c->request.selector != -1 || c->count != (c->request.index==0x93?5u:16u) ||
        !r601_shield_effect_birth(b->model, &owner) || c->request.actor != &owner.factory->object.view ||
        b->work != owner.parent->b.work || b->random != &owner.parent->b.init->random ||
-       b->storage.effects != owner.factory->bindings.effects)
+       b->storage.effects != owner.factory->bindings.effects ||
+       (owner.parent->b.work->room==0x203?c->request.index!=(owner.model->root.bytes[0x2f7]?0x63u:0x62u):c->request.index!=0x93))
      return fail(c, 0x2a8608, GH_EFFECT_UNSUPPORTED);
-   for (unsigned i = 0; i < 5; i++)
+   for (unsigned i = 0; i < c->count; i++)
      if (!r601_shield_effect_row(c->owner, (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
        return fail(c, 0x2a8608, GH_EFFECT_UNSUPPORTED);
  }
@@ -5057,7 +5076,8 @@ static int released_swing_emitter(const gh_effect_emitter_view *v)
 
 static int r601_shield_emitter_bound(const gh_effect_emitter_view *v)
 {
-  if (!v || !v->payload || v->payload_size != 0x260 || w(v->payload + 0x18c) != 0x00930058 ||
+  if (!v || !v->payload || v->payload_size != 0x260 || (w(v->payload + 0x18c) != 0x00930058 &&
+      (w(v->payload+0x18c)!=(r203_shield_effect_row_index(v->creator,v->record)<<16|0x58u)||!r203_shield_effect_row_index(v->creator,v->record))) ||
       w(v->payload + 0x110) || !v->actor || v->selector != v->actor || !v->model || !v->part ||
       !r601_shield_effect_row(v->creator, v->record))
     return 0;
@@ -6789,7 +6809,9 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  const int em6a_owner=m->provider_model&&m->r203_owner.handle&&(w(payload+0x18c)==0x000f00c2u||w(payload+0x18c)==0x002000c2u||w(payload+0x18c)==0x001d00c2u||w(payload+0x18c)==0x001e00c2u||w(payload+0x18c)==0x000700c2u||w(payload+0x18c)==0x000c00c2u||w(payload+0x18c)==0x000a00c2u||w(payload+0x18c)==0x000b00c2u);
  const int late_part_owner=m->provider_model&&m->r203_owner.handle&&late_part_profile(w(payload+0x18c));
  const int r406_owner=m->provider_model&&m->r203_owner.handle&&r406_attack_member(w(payload+0x18c));
- const int with_owner = (m->shield_wait.handle && m->provider_model && w(payload + 0x18c) == 0x00930058u) ||
+ const int with_owner = (m->shield_wait.handle && m->provider_model &&
+                         (w(payload + 0x18c) == 0x00930058u || w(payload + 0x18c) == 0x00620058u ||
+                          w(payload + 0x18c) == 0x00630058u)) ||
                         r406_owner || late_part_owner || em6a_owner || m->r302_attack ||
                         m->sprite_projectile || m->r202_hold || m->r202_run || m->r203_hold ||
                         m->r203_evade_member || m->counter_handle || m->burst.handle || m->street_grab ||
@@ -8736,8 +8758,11 @@ static int stamp19_attack_esp_bound(const gh_game_effects *owner,const gh_effect
 static int r601_shield_esp_bound(const gh_game_effects *owner, const gh_effect_esp_view *v)
 {
   if (!owner || !owner->native || !owner->native->esp || !v || !v->payload || v->payload_size != 0x400 ||
-      w(v->payload + 0x23a) != 0x00930058 || (v->type != 9 && v->type != 0x1a) || !v->actor ||
-      v->selector != v->actor || !r601_shield_effect_row(owner, v->record))
+      (w(v->payload + 0x23a) != 0x00930058 &&
+       (w(v->payload + 0x23a) != (r203_shield_effect_row_index(owner, v->record) << 16 | 0x58u) ||
+        !r203_shield_effect_row_index(owner, v->record))) ||
+      (v->type != 9 && v->type != 0x1a) || !v->actor || v->selector != v->actor ||
+      !r601_shield_effect_row(owner, v->record))
     return 0;
   const uintptr_t base = (uintptr_t)owner->native->esp, at = (uintptr_t)v->payload;
   if (at < base || at - base >= 1024u * 0x400u || (at - base) % 0x400u)
