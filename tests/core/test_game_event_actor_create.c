@@ -630,16 +630,16 @@ static void check_ev2c_particles(gh_disc *disc,const uint8_t *elf,size_t elf_byt
  }
  CHECK(children);
  int borrowed=0;
- CHECK(gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view)==GH_EFFECT_UNSUPPORTED);
+ CHECK(gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view,0x2c)==GH_EFFECT_UNSUPPORTED);
  CHECK(!gh_effect_create_actor_has_live_refs(effects,&actor->object.view,&borrowed)&&borrowed);
  /* EventEffect::Quit's first sweep sets stopped nodes pending retirement.
   * Retrying the completed sweep must not draw MT or create more children. */
 
  unsigned cursor=0;CHECK(!gh_game_effect_sweep_003062a8(&storage,&cursor,2,0xd7,1,&frontier));
  const gh_game_mt stopped=init->random;
- CHECK(!gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view));
+ CHECK(!gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view,0x2c));
  CHECK(!gh_effect_create_actor_has_live_refs(effects,&actor->object.view,&borrowed)&&!borrowed);
- CHECK(!gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view));
+ CHECK(!gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view,0x2c));
  CHECK(!gh_game_effect_sweep_003062a8(&storage,&cursor,2,0xd7,1,&frontier)&&
    !memcmp(&stopped,&init->random,sizeof(stopped)));
  for(unsigned tick=0;tick<300;tick++){

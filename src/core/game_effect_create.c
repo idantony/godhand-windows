@@ -8693,18 +8693,23 @@ static gh_effect_status detach_ev2b_prop(gh_game_effects *e,const gh_title_playe
  * retains both the EST rows and the stopped nodes for the ordinary sweep.
  * Validate the whole set before changing the first reference. */
 gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *e,
- const gh_title_player_view *actor)
+ const gh_title_player_view *actor,int event)
 {
  if(!e||!actor||!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x44b528u)
   return GH_EFFECT_ARGUMENT;
  const unsigned kind=w(actor->bytes+0x2fc)>>16;
  const int prop=kind==0x3b7;
- if(!prop&&kind!=0x610&&kind!=0x321)return GH_EFFECT_ARGUMENT;
+ /* REL5288 selects mode 0 for EL10 in EV09/10. The same bank 1:2
+  * is mode 2 in EV07. Release only after the quit sweep, even if a
+  * stopped ESP10 and its detached children share a final frame. */
+ const int part29=kind==0x610&&(event==9||event==0x10);
+ if(!part29&&!(kind==0x610&&event==7)&&!(prop&&event==0x2c)&&
+    !(kind==0x321&&event==0x2b))return GH_EFFECT_ARGUMENT;
  if(!e->native)return GH_EFFECT_OK;
  struct gh_effect_native *n=e->native;
  if(n->owner!=e)return GH_EFFECT_ARGUMENT;
  if(kind==0x321)return detach_ev2b_prop(e,actor);
- const unsigned index=prop?4:2,rows=prop?2:4,mode=prop?1:2;
+ const unsigned index=prop?4:2,rows=prop?2:4,mode=prop?1:part29?0:2;
  const uint32_t tag=(index<<16)|1u;
  gh_effect_view est;
  if(gh_effect_est_at_00306030(e,1,index,&est)||!est.bytes||
@@ -8719,6 +8724,8 @@ gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *
   if(!m->associated||!m->initialized||m->quiesced||m->first_esp_child!=-1||
      !(w(p+0x114)&0x40000000u)||w(p+0x118)!=2u||w(p+0x18c)!=tag||
      w(p+0x110)!=mode||w(p+0xf0)!=0x44fd58u||w(p+4)||w(p+8)||w(p+0x10)||
+     (part29&&(m->actor!=actor||m->selector!=actor||m->part_index!=29||!m->model||
+       m->model->root.bytes!=actor->bytes))||
      (prop?(m->actor!=actor||m->selector!=actor||m->part_index!=4||!m->model||
        m->model->root.bytes!=actor->bytes||(m->record!=est.bytes+16&&m->record!=est.bytes+16+0x2f0)):
       m->record!=est.bytes+16&&m->record!=est.bytes+16+2*0x2f0&&m->record!=est.bytes+16+3*0x2f0))
@@ -8731,12 +8738,15 @@ gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *
   esp_metadata *m=n->esps+i;
   if(!(w(n->esp+0x100000+off)&bit)||!attaches_actor(m->actor,m->selector,actor))continue;
   const uint8_t *p=n->esp+i*0x400;
-  if(!m->associated||!m->initialized||m->quiesced||m->type||
+  const int group=part29&&m->type==0x10;
+  if(!m->associated||!m->initialized||m->quiesced||(m->type&&!group)||
+     (part29&&(m->actor!=actor||m->selector!=actor||w(p+0xf0)!=esp_vtable(m->type)))||
      !((w(n->esp+0x100080+off)|w(n->esp+0x100100+off))&bit)||
      m->parent_emitter!=-1||m->previous!=-1||m->next!=-1||
      w(p+0x104)!=2u||w(p+0x23a)!=tag||w(p+0x10c)!=mode||
      w(p+4)||w(p+8)||w(p+0xc)||w(p+0x10)||
-     (prop?(m->actor!=actor||m->selector!=actor||
+     (group?m->record.bytes!=est.bytes+16:
+      prop?(m->actor!=actor||m->selector!=actor||
        (m->record.bytes!=est.bytes+16&&m->record.bytes!=est.bytes+16+0x2f0)):
       m->record.bytes!=est.bytes+16+2*0x2f0&&m->record.bytes!=est.bytes+16+3*0x2f0))
    return GH_EFFECT_UNSUPPORTED;

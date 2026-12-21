@@ -69,7 +69,16 @@ static void check_r202_el10_nested(const uint8_t*core,size_t core_bytes,gh_event
   if(moved)fprintf(stderr,"EV%02X tick%u FX%d PC%X emitter%u/%u esp%u/%u\n",event,tick,moved,frame.frontier,frame.emitter_index,frame.emitter_stage,frame.esp_update.slot,frame.esp_update.stage);
   CHECK(!moved);
   for(unsigned i=0;i<1024;i++){gh_effect_esp_view v;if(gh_effect_create_esp_at(effects,i,&v)||v.serial==seen[i])continue;seen[i]=v.serial;if(v.type==0x10){++born10;CHECK(v.initialized&&v.actor==&actors[3].object.view);}if(v.record.bytes==nested){++born_nested;CHECK(v.type==0&&v.initialized&&!v.actor&&!v.selector);}}
-  if(tick==4){unsigned next=0;CHECK(!gh_game_effect_sweep_003062a8(&storage,&next,2,-1,0,&pc));}
+  if(tick==4){
+   unsigned next=0;int borrowed=0;const gh_title_player_view *el10=&actors[3].object.view;
+   CHECK(gh_effect_create_detach_stopped_event_effects(effects,el10,event)==GH_EFFECT_UNSUPPORTED);
+   CHECK(!gh_game_effect_sweep_003062a8(&storage,&next,2,-1,0,&pc));
+   CHECK(gh_effect_create_detach_stopped_event_effects(effects,el10,7)==GH_EFFECT_UNSUPPORTED);
+   CHECK(!gh_effect_create_actor_has_live_refs(effects,el10,&borrowed)&&borrowed);
+   CHECK(!gh_effect_create_detach_stopped_event_effects(effects,el10,event));
+   CHECK(!gh_effect_create_actor_has_live_refs(effects,el10,&borrowed)&&!borrowed);
+   CHECK(!gh_effect_create_detach_stopped_event_effects(effects,el10,event));
+  }
   done=ev09_fx_empty(storage.emitters+0x26000,8)&&ev09_fx_empty(storage.esp+0x100000,32);frames=tick+1;
  }
  fprintf(stderr,"EV%02X roomEFF2 nested born10=%u child=%u done=%d frames=%u\n",event,born10,born_nested,done,frames);
