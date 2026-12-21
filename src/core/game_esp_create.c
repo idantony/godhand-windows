@@ -224,7 +224,8 @@ static gh_effect_status initialize_12(gh_esp_create_call*c,uint8_t*p,const uint8
     if(gh_effect_create_esp_at(c->b.storage.effects,c->slot,&child)||child.serial!=c->serial||
        (!gh_effect_attack_esp_is_bound(c->b.storage.effects,&child)&&
         !gh_effect_player_attachment_esp_is_bound(c->b.storage.effects,&child)&&
-        !gh_effect_devil_esp_is_bound(c->b.storage.effects,&child)))
+        !gh_effect_devil_esp_is_bound(c->b.storage.effects,&child)&&
+        !gh_effect_event_attached_child_is_bound(c->b.storage.effects,&child)))
        return fail(c,0x2f00e0,GH_EFFECT_UNSUPPORTED);
  }
 
@@ -320,6 +321,9 @@ static gh_effect_status initialize_18(gh_esp_create_call*c,uint8_t*p,const uint8
     gh_effect_view impact;
     int bound=0;
     const gh_game_effects *effects=c->b.storage.effects;
+    gh_effect_esp_view event_shake;
+    if(!gh_effect_create_esp_at(effects,c->slot,&event_shake)&&event_shake.serial==c->serial&&
+       gh_effect_event_shake18_is_bound(effects,&event_shake))bound=1;
     if(horizontal==-1&&vertical==0){
        /* The caller authenticates the exact R102 charge EST row; keep the
         * original -1/0 camera/range path and all later numeric checks. */

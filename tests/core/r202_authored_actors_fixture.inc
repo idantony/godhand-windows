@@ -180,7 +180,10 @@ static void check_authored_event_roster(gh_disc *disc,const uint8_t *elf,size_t 
   }
   if(e->event==9||e->event==0x10)check_r202_el10_nested(core,core_size,rows,e->actors,&work,&room,elf,elf_bytes,&play,&pb,env,&data,&config,e->event);
   if(e->event==9||e->event==0x10)check_r202_contacts(core,core_size,rows,&work,&room,elf,elf_bytes,&play,&pb,env,&data,e->event);
+  if(e->event==0x10)check_ev10_esp02(core,core_size,rows,&work,&room,elf,elf_bytes,&play,&pb,env,&data);
+  if(e->event==9)check_ev09_children(core,core_size,rows,&work,&room,elf,elf_bytes,&data);
   if(e->event==9)check_ev09_radial_components(fx,rows,e->actors,&work,&room,elf,elf_bytes,&play,&pb,env,&data);
+  check_event_shake18(core,core_size,rows,e->actors,&creation,&work,&room,elf,elf_bytes,&play,&pb,env,&data,e->event,e->cuts);
   free(emitters);free(sprites);free(fx);free(core);
  }
  if(e->event==3){

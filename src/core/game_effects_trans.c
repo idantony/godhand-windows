@@ -75,7 +75,8 @@ static gh_effect_status project_screen_sprite(gh_game_effects_trans*s,const gh_e
 }
 static gh_effect_status packet_sprite(gh_game_effects_trans*s,const gh_effect_esp_view*v){
  const uint8_t*p=v->payload;uint32_t flags=word(p+0x11c);
- if(v->type==2&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v))return fail(s,0x2e28d0,GH_EFFECT_UNSUPPORTED);
+ if(v->type==2&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v)&&
+    !gh_effect_event_esp02_is_bound(s->b.storage.effects,v))return fail(s,0x2e28d0,GH_EFFECT_UNSUPPORTED);
  if(v->type==0x16&&!gh_effect_esp_type16_copies(s->b.storage.effects,v))return fail(s,0x2f34b0,GH_EFFECT_UNSUPPORTED);
  const int gradient=v->type==1;
  const int grenade_gradient=gradient&&word(p+0x23a)==0x00060058u;
@@ -571,7 +572,8 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
     p[0x24a]||(far&&(!projected||p[0x24b]))||p[0x24c]||p[0x2e0])
     return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
  if(projected){
-    if(p[0x2e2]||!v->actor||(!gh_effect_attack_esp_is_bound(s->b.storage.effects,v)&&
+    const int event=gh_effect_event_attached_child_is_bound(s->b.storage.effects,v);
+    if(p[0x2e2]!=(event?1:0)||!v->actor||(!event&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v)&&
        !gh_effect_player_attachment_esp_is_bound(s->b.storage.effects,v)&&
        !gh_effect_devil_esp_is_bound(s->b.storage.effects,v)))
        return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
@@ -611,11 +613,14 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
  if(s->call_stage==0){
     packet.original_callee=0x2f02b8;
     packet.kind=GH_EFFECT_PASS_SCENE_WARP;
-    packet.source=projected?GH_EFFECT_SURFACE_DISPLAY_BASE0:GH_EFFECT_SURFACE_3C00;
+    /* 2F0E04 selects the sampler independently from 2F0354's
+     * coordinate path. 2F10C0 also selects the 2FF8A0 capture. */
+    const int capture=p[0x2e2]==1;
+    packet.source=capture?GH_EFFECT_SURFACE_3C00:GH_EFFECT_SURFACE_DISPLAY_BASE0;
     packet.destination=GH_EFFECT_SURFACE_SCENE_COLOR;
     packet.prim=0x5d;
     packet.test=0x5000c;
-    packet.tex0=projected?UINT64_C(0x2000000664120000):UINT64_C(0x2000000620113c00);
+    packet.tex0=capture?UINT64_C(0x2000000620113c00):UINT64_C(0x2000000664120000);
     packet.writes_texa=1;
     packet.texa=0x80;
     packet.alpha=warp_alpha[p[0x247]];
@@ -756,7 +761,7 @@ static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bind
   s->serial=s->call_stage=0;continue;
  }
  if(v.type==0x12){
-   const unsigned calls=(word(v.payload+0x11c)&0x1000000u)?1:2;
+   const unsigned calls=v.payload[0x2e2]==1?2:1;
    while(s->call_stage<calls){
      if(!s->pending){gh_effect_status status=packet_type12(s,&v);if(status)return status;}
      if(!s->pending)break;

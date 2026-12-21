@@ -26,13 +26,14 @@ static gh_effect_status body(gh_game_effects*e,unsigned slot,uint32_t serial,con
   if(verified)return fail(f,pc?pc:0x2f9e80,verified);
  }
  const int em00_attack=gh_effect_attack_esp_is_bound(e,&v);
- if(v.type==2&&!em00_attack)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ if(v.type==2&&!em00_attack&&!gh_effect_event_esp02_is_bound(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  const int player_attachment=gh_effect_player_attachment_esp_is_bound(e,&v);
  const int devil=gh_effect_devil_esp_is_bound(e,&v);
  if(v.type==0x16&&!gh_effect_esp_type16_copies(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  if(v.type==0x15&&!gh_effect_esp_type15_copies(e,&v))
     return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
- if(v.type==0x12&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil)return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
+ if(v.type==0x12&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&
+    !gh_effect_event_attached_child_is_bound(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  if((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&
     !(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||
       gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector))&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&!gh_effect_enemy_light_esp_is_bound(e,&v)&&!gh_effect_emad_esp_is_bound(e,&v)&&!((gh_effect_em03_esp_is_bound(e,&v)||gh_effect_r500_drinking_esp_is_bound(e,&v))||gh_effect_registered_object_esp_is_bound(e,&v)))
