@@ -1849,7 +1849,7 @@ rear_reaction:
      * Unlike 24E140, Square never clears or tests the old 568 value. */
     const int r105_square_stun=!triangle&&word(p+0x2f4)==0x10001&&
         number(word(p+0x17cc))>0&&r105_square_stun_clip(s,p);
-    const int common_square_recovery=boss_square||bound_em0a_square||bound_md4_square||
+    const int common_square_recovery=escort_hit||boss_square||bound_em0a_square||bound_md4_square||
         (!triangle&&devil&&registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-

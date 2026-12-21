@@ -84,6 +84,9 @@ static void r202_melee_fx_after_pause(gh_enemy202_move *move,gh_enemy_actor *ene
  fprintf(stderr,"PASS R202 real melee A8:%X case%u emitters%u ESPtypes%X observations%u native-drain%u\n",member,r202_melee_case,found,types,births,drain);
 }
 
+#ifdef GH_TEST_R202_ESCORT_DEATH
+#include "r202_escort_death_fixture.inc"
+#endif
 #ifdef GH_TEST_R202_PROJECTILE
 #include "r202_projectile_fixture.inc"
 #endif

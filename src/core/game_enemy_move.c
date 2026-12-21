@@ -2,6 +2,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_entry.h"
 #include "game_actor_motion_r202_escort.h"
+#include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_model_material.h"
 #include "game_actor_sequence.h"
@@ -2680,7 +2681,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const uint8_t *registered_sequence_record=NULL;
     const int registered_sequence=registered_attack_sequence(s,&registered_sequence_record);
     const int om307_fall_root=r100_om307_fall_root_effect(s,p);
-    const uint8_t*r203_evade_record=(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620||s->pending_ai_pc==0x225e30||s->pending_ai_pc==0x224a28||s->pending_ai_pc==0x216760||s->pending_ai_pc==0x21a538)?
+    const uint8_t*r203_evade_record=(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620||s->pending_ai_pc==0x225e30||s->pending_ai_pc==0x224a28||s->pending_ai_pc==0x216760||s->pending_ai_pc==0x2289b8||s->pending_ai_pc==0x21a538)?
         gh_effect_registered_r203_evade_record(s->runtime.motion->b.model,&s->runtime.entry->object.view):NULL;
 #ifdef GH_NATIVE_STARTUP_QA
     if(!om307_fall_root&&s->pending_ai_pc==0x255eb0&&work->room==0x100&&half(p+0x640)==19){
@@ -2729,7 +2730,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 #endif
     const uint8_t *transform_root=transform_root_record(s,p);
     const int partner_landing=registered_r303_partner_landing(s,p);
-    const int explicit_root=((s->pending_ai_pc==0x214de0||s->pending_ai_pc==0x216760)&&gh_r202_escort_evade_root(s->runtime.motion->b.model,&s->runtime.entry->object.view))||jump75_landing_root(s,p)||partner_landing||transform_root||landing||balcony_landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
+    const int explicit_root=gh_r202_escort_death_root(s->runtime.motion->b.model,&s->runtime.entry->object.view)||((s->pending_ai_pc==0x214de0||s->pending_ai_pc==0x216760)&&gh_r202_escort_evade_root(s->runtime.motion->b.model,&s->runtime.entry->object.view))||jump75_landing_root(s,p)||partner_landing||transform_root||landing||balcony_landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
 #ifdef GH_NATIVE_STARTUP_QA
     if(work->room==0x100&&dependency==0x203&&half(p+0x640)==11&&
        s->pending_ai_pc==0x21a538&&half(p+0x3ae)){
@@ -3907,7 +3908,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int escort_0c_end=s->pending_ai_pc==0x216078&&s->substate67_stage==224&&
         word(p+0x2f4)==0x50c00&&r202_escort_owner(s,p)&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x162c);
-    const int exchanged_entry=escort_0c_end||escort_0d_end||r202_escort_evade_end(s,p)||r202_escort_attack_end(s,p)||r202_escort_turn_end(s,p)||r202_escort_locomotion_end(s,p)||r202_escort_wait_return(s,p)||r202_escort_entry_return(s,p)||registered_r206_entry_return(s,p)||(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
+    const int escort_combo_end=s->pending_ai_pc==0x2289b8&&s->substate67_stage==233&&
+        half(p+0x2f4)==0x2b00&&(p[0x2f6]==1||p[0x2f6]==3)&&escort_combo_clip(s,p,p[0x2f6]==3);
+    const int exchanged_entry=escort_combo_end||escort_0c_end||escort_0d_end||r202_escort_evade_end(s,p)||r202_escort_attack_end(s,p)||r202_escort_turn_end(s,p)||r202_escort_locomotion_end(s,p)||r202_escort_wait_return(s,p)||r202_escort_entry_return(s,p)||registered_r206_entry_return(s,p)||(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
         word(p+0x2f4)==(dependency==0x252?0x01020100u:0x20100u)&&completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&
         ((enemy->entry.request.object_kind==0x20a&&!enemy->entry.request.appearance&&
           gh_enemy_stage4_is_cem00_entry(&enemy->entry.request,work->room)&&
@@ -18388,6 +18391,7 @@ static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_mov
 #include "game_enemy_move_r202.inc"
 
 #include "game_enemy_move_r202_escort_0c.inc"
+#include "game_enemy_move_r202_escort_2b.inc"
 #include "game_enemy_move_r202_escort_0d.inc"
 
 static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
@@ -18463,6 +18467,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x2130c8)return advance_substate5_002130c8(s,p);
     if(s->pending_ai_pc==0x213ea8)return advance_substate7_00213ea8(s,p);
     if(s->pending_ai_pc==0x213710)return advance_substate6_00213710(s,p);
+    if(s->pending_ai_pc==0x2289b8)return advance_escort_002289b8(s,p);
     if(s->pending_ai_pc==0x216078)return advance_escort_00216078(s,p);
     if(s->pending_ai_pc==0x216760)return advance_escort_00216760(s,p);
     if(s->pending_ai_pc==0x218c48)return advance_substate13_00218c48(s,p);

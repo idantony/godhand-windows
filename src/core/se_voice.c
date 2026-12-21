@@ -3725,6 +3725,8 @@ static int r202_escort_cue(const struct voice *v,const gh_sequence_sound_proof *
  const uint8_t *p=model->root.bytes,*r=origin->resource;
  if(!gh_r202_escort_model(model,&e->object.view)||p[0x17c3])return 0;
  const uint32_t state=w(p+0x2f4);
+ if(attack&&(state==0x12b00||state==0x32b00))
+  return gh_r202_escort_combo(model,&e->object.view,state==0x32b00);
  if(state==0x50d00||(attack&&state==0x11500))return gh_r202_escort_strike(model,&e->object.view);
  if(m->blend_frames!=3)return 0;
  if(!attack&&state==0x70c00)return m->motion.offset==w(r+0x1634)&&m->sequence_offset==w(r+0x1638);

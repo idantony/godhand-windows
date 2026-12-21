@@ -21,7 +21,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   const int em03_effect=kind==0&&(profile&0xffffu)==0xa8u;
   const int catapult=kind==0&&profile==0x00130000u;
   const int om359=(kind==3&&profile==0x00030001u)||(kind==0xb&&profile==0x000b0001u);
-  const int pod=kind==8&&profile==0x00010206u;
+  const int pod=kind==8&&(profile==0x00010206u||profile==0x00510058u||profile==0x00530058u);
   const int pressure=kind==5&&profile==0x00070058u;
   const int enemy_ambient=kind==4&&(profile==0x000b0058u||profile==0x000c0058u||profile==0x000e0058u);
   const int attached=(kind==-1&&(profile==0x003c0063u||profile==0x001900a8u))||(kind==7&&profile==0x00050058u)||kind==4||(kind==5&&profile==0x004e0000u)||(kind==3&&(profile==0x00040000u||profile==0x00210000u||profile==0x00250000u))||

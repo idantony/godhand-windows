@@ -35,6 +35,20 @@ static inline int gh_r202_escort_strike(const gh_actor_model*m,const gh_title_pl
    t->sequence_offset==gh_r202_entry_word(r->bytes+row+4)&&!t->start_frame_bits&&
    t->blend_frames==(punch?10:3)&&gh_actor_motion_matches_enemy_call(e,t,0,1,0);
 }
+/* 2289B8 uses consecutive MD2 clips. The Heat-5 sequence lives in
+ * the third column of each row. Both publish Give37 with no override. */
+static inline int gh_r202_escort_combo(const gh_actor_model*m,const gh_title_player_view*a,int second)
+{
+ if(!gh_r202_escort_model(m,a))return 0;
+ const gh_actor_motion*t=m->motion_owner;
+ const gh_enemy_entry*e=m->enemy_entry;
+ const size_t row=second?0x1604:0x15f8;
+ const uint8_t*r=e->resource.bytes;
+ return !a->bytes[0x17c3]&&!gh_r202_entry_word(a->bytes+0x6ec)&&
+   gh_actor_motion_matches_enemy_call(e,t,0,1,0)&&t->blend_frames==(second?1:3)&&
+   t->b.resource_bytes>=row+12&&t->motion.offset==gh_r202_entry_word(r+row)&&
+   (t->sequence_offset==gh_r202_entry_word(r+row+4)||t->sequence_offset==gh_r202_entry_word(r+row+8));
+}
 /* Both calls attach CORE58:2 to part zero. 15A8 schedules the dust
  * at frame 19 and 15C8 starts it on the first recovery sample. */
 static inline int gh_r202_escort_evade_root(const gh_actor_model*m,const gh_title_player_view*a)

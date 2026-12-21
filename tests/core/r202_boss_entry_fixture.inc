@@ -75,6 +75,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #endif
  #ifdef GH_TEST_R202_MELEE_FX
  r202_melee_open(disc,&b);r202_next_disc=disc;r202_next_bundle=&bundle;r202_live_before=verify_r202_melee;
+#ifdef GH_TEST_R202_ESCORT_DEATH
+ r202_live_before=verify_r202_escort_death;
+#endif
  if(r202_continuous_mode){r202_continuous_prepare(disc,&b,&bundle,elf,elf_size);rb.banks=r202_melee_banks;rb.resources=b.entry.resources;}
 #endif
  gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b};gh_enemy_ems *owner=NULL;int detail=0;
@@ -152,6 +155,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  #ifdef GH_TEST_R202_MELEE_FX
  r202_grab_receiver_owner=owner;
 #endif
+#ifdef GH_TEST_R202_ESCORT_DEATH
+ r202_ed_owner=owner;r202_ed_room=&room;
+#endif
 #ifdef GH_TEST_R202_PROJECTILE
  r202_projectile_room=&room;
 #endif
@@ -195,7 +201,11 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  gh_audio_registry *registry=NULL;gh_se_mix mix={0};gh_se_voice_engine *voices=NULL;max_align_t unused_output;
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
    !gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));
- for(unsigned row=0;row<3;++row){gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;
+ for(unsigned row=0;row<3;++row){
+#ifdef GH_TEST_R202_ESCORT_DEATH
+ if(!live[row].enemy202->entry.published){C(word(live[row].actor->view.bytes+0x250)&0x80000000u);continue;}
+#endif
+ gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;
   gh_actor_motion_status removed_status=gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc);
   if(removed_status)fprintf(stderr,"R202 remove row%u status%u pc%X\n",row,removed_status,pc);
   C(!removed_status&&removed&&(word(live[row].actor->view.bytes+0x250)&0x80000002u)==0x80000002u);

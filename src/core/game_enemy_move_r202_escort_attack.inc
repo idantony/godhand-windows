@@ -21,3 +21,9 @@ static int r202_escort_attack_end(const gh_enemy202_move*s,const uint8_t*p)
 { return s->substate67_stage==166&&s->state71_exit&&r202_escort_attack_owner(s,p); }
 static int r202_escort_attack_choice(const gh_enemy202_move*s,const uint8_t*p)
 { return s->substate67_stage==169&&r202_escort_attack_owner(s,p); }
+
+static int escort_combo_clip(const gh_enemy202_move*s,const uint8_t*p,int second)
+{
+ return r202_escort_owner(s,p)&&
+   gh_r202_escort_combo(s->runtime.motion->b.model,&s->runtime.entry->object.view,second);
+}

@@ -3,6 +3,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
+#include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
@@ -2118,6 +2119,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     (half(b->model->root.bytes+0x2f4)==2||half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x6b00||
      half(b->model->root.bytes+0x2f4)==0x6c00))))
   return r203_partner_windup_parameters(b,motion,candidate,start,blend,flags);
+ if(b->work&&b->work->room==0x202&&b->model->enemy_entry&&
+    gh_enemy203_is_r202_entry(&b->model->enemy_entry->request,0x202)&&b->model->enemy_entry->request.entry_number&&half(b->model->root.bytes+0x2f4)==2){
+  const uint8_t *p=b->model->root.bytes;const gh_actor_motion *m=b->model->motion_owner;
+  if(!m||!gh_r202_escort_death_ledger(m)||start||blend!=5||flags||p[0x2f6]>1)return 0;
+  for(unsigned row=0x1760;row<=0x1768;row+=8)if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+  return 0;
+ }
  /* Actual24C6B8/24CB40 live251 three-point debit; death and
   * Triangle retain their independent original call domains. */
  if(!start&&blend==2&&gh_actor_motion_r202_entry_owner(b)){

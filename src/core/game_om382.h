@@ -22,6 +22,7 @@ typedef struct {
     uint8_t hit_owned,hit_phase;
     gh_game_effects *pod_effects;gh_effect_view pod_bank;gh_effect_create_call pod_effect;
     gh_object_view pod_resource;uint8_t pod_stage,pod_registered;
+    gh_effect_create_call dagger_effect[2];uint32_t dagger_owner;uint8_t dagger_launched,dagger_setup,dagger_impact_stage;
 } gh_om382_state;
 
 /* The two factories publish different owners. Keep the live model, exact

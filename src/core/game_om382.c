@@ -4,6 +4,8 @@
 #include "game_player_frame.h"
 #include "game_actor_sequence.h"
 #include "frame_state.h"
+#include "game_player_targets.h"
+static gh_object_step_status dagger_flight(gh_om382_state *,const gh_om_frame_runtime *,const gh_object_opacity_environment *,uint8_t *,float,uint32_t *);
 #include "game_ray_query.h"
 #include "game_actor_model_nodes.h"
 #include "game_actor_external_parent.h"
@@ -552,8 +554,7 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
         return status;
     }
     if(object->runtime_created&&object->runtime_kind==0x365){
-        if(work->room!=0x202||p[0x2f4]||p[0x2f5]!=3||p[0x2f6])return stop(frontier,0x1ca238,GH_OBJSTEP_UNSUPPORTED);
-        return stop(frontier,0x306528,GH_OBJSTEP_UNSUPPORTED); /*1CA2F8:CORE58:51, then53.*/
+        return dagger_flight(s,runtime,env,phase,*rate,frontier);
     }
     if(object->runtime_created&&object->runtime_kind==0x3b1){
         if(work->room!=0x500||p[0x2f4]||p[0x2f5]!=1||!s->common.model.external_owner)
@@ -894,7 +895,82 @@ gh_actor_motion_status gh_om_r202_escort_dagger_0026aa30(gh_om_r202_dagger_call 
   if(gh_actor_model_update_hierarchy_00149eb8(model,GH_STATIC_BINARY32_REFERENCE))
    return r202_dagger_stop(pc,model->frontier?model->frontier:0x149eb8,GH_ACTOR_MOTION_UNSUPPORTED);
   memcpy(p+0x640,call->velocity,12);put(p+0x670,source->handle);p[0x2f4]=0;p[0x2f5]=3;p[0x2f6]=p[0x2f7]=0;
+  state->dagger_owner=source->handle;state->dagger_launched=1;
   call->stage=5;call->complete=1;
  }
  return GH_ACTOR_MOTION_OK;
+}
+
+const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *model,const gh_om_factory **factory)
+{
+ if(factory)*factory=NULL;
+ if(!model||model->native_identity!=model||!model->ready||!model->parts_ready||!model->pools||!model->work||model->work->room!=0x202)return NULL;
+ const gh_room_pools *pools=model->pools;if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;void *same=NULL;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->owner||!binding->object||gh_room_object_lookup(pools,binding->handle,GH_ROOM_OBJECT_OM,binding->owner,&same)||same!=binding->object)continue;
+  const gh_om_factory *f=binding->owner;const gh_om_object *o=same;
+  if(!f->bound||f->bindings.work!=model->work||f->bindings.pools!=pools||!o->runtime_created||o->runtime_kind!=0x365||o->runtime_resource_id!=0xffff||o->source.bytes||!o->registered||!o->acquired||o->stage!=4||o->handle!=binding->handle||!o->initialization||!o->view.bytes||o->view.size!=0x790||o->view.original_vtable214!=0x42aa98||word(o->view.bytes+0x214)!=0x42aa98||half(o->view.bytes+0x2fe)!=0x365||!o->resource_manager||o->resource.kind!=0x365||!o->resource.file_extent_known||o->resource.file_extent>o->resource.size||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))continue;
+  const gh_om382_state *s=(const gh_om382_state*)o->initialization;const uintptr_t base=(uintptr_t)o->resource.bytes,at=(uintptr_t)model->script.bytes;
+  if(s->common.object!=o||s->common.bindings!=f->bindings.initializer||s->common.stage!=6||!s->dagger_launched||!s->dagger_owner||word(o->view.bytes+0x670)!=s->dagger_owner||model!=&s->common.model||model->root.bytes!=o->view.bytes||model->root.size!=o->view.size||model->root.alias_f0!=o->view.alias_f0||model->part_count!=2||at<base||model->script.size>o->resource.file_extent||at-base>o->resource.file_extent-model->script.size)continue;
+  if(factory)*factory=f;return o;
+ }return NULL;
+}
+int gh_om_r202_dagger_effect_request(const gh_actor_model *model,const gh_effect_create_call *call)
+{
+ const gh_om_object *o=gh_om_r202_dagger_owner(model,NULL);if(!o||!call||!call->active)return 0;
+ const gh_om382_state *s=(const gh_om382_state*)o->initialization;const uint8_t *p=o->view.bytes;
+ const unsigned index=call==&s->dagger_effect[0]?0:call==&s->dagger_effect[1]?1:2;
+ return index<2&&s->dagger_setup==index&&!p[0x2f4]&&p[0x2f5]==3&&!p[0x2f6]&&!p[0x2f7]&&
+  call->request.bank==0x58&&call->request.index==(index?0x53:0x51)&&call->request.actor==&o->view&&call->request.mode==8&&call->request.selector==-1&&!call->configuration_model&&!call->attachment_selector&&!call->configuration_positioned;
+}
+static gh_object_step_status dagger_warning(gh_om382_state *s,const gh_om_frame_runtime *runtime,const gh_object_opacity_environment *env,uint32_t *pc)
+{
+ const gh_title_player_view *player=env&&env->player_binding_known?env->current_player:NULL;
+ if(!player||!player->alias_f0||!player->bytes)return stop(pc,0x292f70,GH_OBJSTEP_ARGUMENT);
+ float position[3],from[3];memcpy(position,s->common.object->view.alias_f0,12);memcpy(from,player->alias_f0,12);
+ const float dx=add(position[0],-from[0]),dz=add(position[2],-from[2]),distance=add(mul(dx,dx),mul(dz,dz));
+ if(distance>=3.2399998f&&distance<=25){float angle;
+  if(gh_player_target_angle_002da038(s->common.bindings->elf,s->common.bindings->elf_bytes,from,position,value(player->bytes+0x104),3.1415927f,&angle,pc))return stop(pc,*pc?*pc:0x2da038,GH_OBJSTEP_UNSUPPORTED);
+  const float absolute=fabsf(angle);if(absolute>=0.7853982f)put(runtime->init->enemies+(absolute>2.3561945f?0x550:angle>0?0x554:0x558),2);
+ }
+ memcpy(runtime->init->enemies+0x520,position,12);put(runtime->init->enemies+0x530,2);return GH_OBJSTEP_OK;
+}
+static gh_object_step_status dagger_flight(gh_om382_state *s,const gh_om_frame_runtime *runtime,
+ const gh_object_opacity_environment *env,uint8_t *phase,float rate,uint32_t *pc)
+{
+ const gh_om_object *o=gh_om_r202_dagger_owner(&s->common.model,NULL);if(o!=s->common.object)return stop(pc,0x1ca238,GH_OBJSTEP_UNSUPPORTED);
+ uint8_t *p=o->view.bytes;
+ if(p[0x2f4]||p[0x2f5]!=3||p[0x2f7]||p[0x2f6]>2)return stop(pc,0x1ca238,GH_OBJSTEP_UNSUPPORTED);
+ if(p[0x2f6]==2){
+  if(!s->dagger_impact_stage){if(!runtime->release_effect)return stop(pc,0x306200,GH_OBJSTEP_UNSUPPORTED);
+   gh_actor_motion_status status=runtime->release_effect(runtime->context,&o->view,8,2,pc);if(status)return stop(pc,*pc?*pc:0x306200,GH_OBJSTEP_UNSUPPORTED);s->dagger_impact_stage=1;}
+  return stop(pc,0x306838,GH_OBJSTEP_UNSUPPORTED); /*1CA524:positionedCORE58:52, thenCORE101.*/
+ }
+ if(*phase==1&&!p[0x2f6]){
+  while(s->dagger_setup<2){const unsigned i=s->dagger_setup;gh_effect_create_call *call=&s->dagger_effect[i];
+   if(!call->active){const gh_effect_create_request request={.bank=0x58,.index=i?0x53:0x51,.actor=&o->view,.mode=8,.selector=-1};if(gh_effect_create_begin(call,&request))return stop(pc,0x306528,GH_OBJSTEP_ARGUMENT);}
+   if(!runtime->create_effect)return stop(pc,0x306528,GH_OBJSTEP_UNSUPPORTED);
+   gh_object_step_status status=runtime->create_effect(runtime->context,call,&s->common.model,pc);if(status)return status;
+   if(!call->complete)return stop(pc,0x306528,GH_OBJSTEP_ARGUMENT);++s->dagger_setup;
+  }
+  const float x=value(p+0x640),y=value(p+0x644),z=value(p+0x648),horizontal=sqrtf(add(mul(x,x),mul(z,z)));float pitch,yaw;
+  if(gh_game_angle_001f8180(y,horizontal,&pitch,GH_CAMERA_NATIVE_BINARY32_REFERENCE,pc)||gh_game_angle_001f8180(x,z,&yaw,GH_CAMERA_NATIVE_BINARY32_REFERENCE,pc))return stop(pc,*pc?*pc:0x1f8180,GH_OBJSTEP_UNSUPPORTED);
+  put_float(p+0x100,-pitch);put_float(p+0x104,yaw);put(p+0x108,0);put_float(p+0x660,90);p[0x531]=2;p[0x2f6]=1;
+ }
+ if(*phase<=2){
+  float from[4],to[4],hit_point[4];memcpy(from,o->view.alias_f0,16);memcpy(to,from,16);
+  for(unsigned i=0;i<3;i++){to[i]=add(from[i],mul(value(p+0x640+4*i),rate));if(!isfinite(to[i]))return stop(pc,0x1ca398,GH_OBJSTEP_UNSUPPORTED);}
+  const gh_scene_ray_request ray={.from={from[0],from[1],from[2],1},.to={to[0],to[1],to[2],1},.hit_position=hit_point,.mask=7,.flags=0x534,.segmented=1};int hit=0;
+  if(!runtime->scene_tables||gh_scene_ray_query_00131e10(runtime->scene_tables,&ray,&hit,pc))return stop(pc,*pc?*pc:0x131e10,GH_OBJSTEP_UNSUPPORTED);
+  if(!s->hit[0].bytes)return stop(pc,0x1fd988,GH_OBJSTEP_UNSUPPORTED);
+  if(gh_hitarea_object_set_mode_001fd988(&s->hit[0],1,pc))return stop(pc,*pc?*pc:0x1fd988,GH_OBJSTEP_UNSUPPORTED);
+  put_half(s->hit[0].bytes+0x46,0x37);put(s->hit[0].bytes+0x4c,10);
+  if(gh_hitarea_object_set_active_001fd668(&s->hit[0],1,pc)||gh_hitarea_object_set_node_scalar_001fd7b0(&s->hit[0],(int16_t)s->shape_index[0],0x3e99999a,pc))return stop(pc,*pc?*pc:0x1fd7b0,GH_OBJSTEP_UNSUPPORTED);
+  put_half(s->hit[0].bytes+0x44,0xff);put(s->hit[0].bytes+0x40,0);memcpy(s->hit[0].bytes+0x10,p+0x640,12);
+  memcpy(o->view.alias_f0,hit?hit_point:to,12);if(hit)p[0x2f6]=2;*phase=3;
+ }
+ if(*phase==3){gh_object_step_status status=dagger_warning(s,runtime,env,pc);if(status)return status;*phase=4;}
+ if(*phase==4){const float timer=add(value(p+0x660),-rate);put_float(p+0x660,timer);if(timer<=0)p[0x2f6]=2;*phase=6;}
+ return GH_OBJSTEP_OK;
 }

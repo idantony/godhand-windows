@@ -1369,8 +1369,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int r202_contact=r202_take&&r202_leader&&source->bytes[0x2f6]==1;
    /* Use the scaled power committed by the hit, including the original
     * difficulty adjustment. Neither 37 nor 3D retains fall damage. */
-   const int escort_strike=r202_take&&!r202_leader&&!override_bank&&!residual&&
-     take_power>0&&take_power<=INT32_MAX&&s->pending_damage==(int32_t)take_power&&
+   const int escort_take=r202_take&&!r202_leader&&!residual&&
+     take_power>0&&take_power<=INT32_MAX&&s->pending_damage==(int32_t)take_power;
+   const int escort_combo=escort_take&&source->bytes[0x2f5]==0x2b&&
+     (source->bytes[0x2f6]==1||source->bytes[0x2f6]==3)&&s->pending_damage_kind==0x37&&
+     override_bank==UINT32_MAX&&!half(take+0x44)&&
+     gh_r202_escort_combo(r202_model,source,source->bytes[0x2f6]==3);
+   const int escort_strike=escort_take&&!override_bank&&
      gh_r202_escort_strike(r202_model,source)&&
      ((source->bytes[0x2f5]==0x15&&s->pending_damage_kind==0x37&&half(take+0x44)==0xff)||
       (source->bytes[0x2f5]==0x0d&&s->pending_damage_kind==0x3d&&half(take+0x44)==0xf0));
@@ -1461,7 +1466,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      (take_power==80||take_power==120||take_power==180)&&residual==take_power/4&&
      (uint32_t)s->pending_damage==take_power-residual;
-   const int em50_strike=escort_strike||em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace||r202_heavy;
+   const int em50_strike=escort_combo||escort_strike||em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace||r202_heavy;
    /* 260B30 adds power/2 before publication when +16EC is active.
     * 1099E0 retains power/4 for the fall. Check the issued split.
     * The attacker's timer may already have expired. */
