@@ -1000,6 +1000,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-services-r802", "tests/platform/test_game_services_r802.c", "both"),
         ("game-services-r600", "tests/platform/test_game_services_r600.c", "both"),
         ("game-services-r601", "tests/platform/test_game_services_r601.c", "both"),
+        ("game-services-r601-sound", "tests/platform/test_game_services_r601_sound.c", "both"),
         ("game-services-r600-slide", "tests/platform/test_game_services_r600_slide.c", "both"),
         ("game-services-r606", "tests/platform/test_game_services_r606.c", "both"),
         ("game-services-r607", "tests/platform/test_game_services_r607.c", "both"),

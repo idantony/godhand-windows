@@ -2,6 +2,7 @@
 #include "registered_em27_room363.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
+#include "game_om350.h"
 #include "game_effect_create.h"
 #include "../assets/core_bundle.h"
 #include <string.h>
@@ -31,6 +32,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
   const gh_object_view *resource=&m->enemy_entry->resource;
   if(!resource->bytes||data!=resource->bytes||n!=resource->file_extent||
      !resource->file_extent_known||resource->file_extent>resource->size)return 0;
+ }else if(gh_om350_sequence_owner(s)){
+  /* Actual runtime OM owns its published model and the original C1/SEQ. */
  }else{
   /* PL00 has no EMS entry. Authenticate its native model/MD resource and
    * current motion binding. Ordinary steps and attacks carry SEQ provenance

@@ -57,6 +57,24 @@ const gh_om_object*gh_om350_registered_owner(const gh_actor_model*m,const gh_om_
  }return NULL;
 }
 
+
+/* One resource/C1 certificate shared by SEQ provenance and its native voice. */
+const gh_om_object*gh_om350_sequence_owner(const gh_actor_motion*m)
+{
+ const gh_om_object*o=m?gh_om350_registered_owner(m->b.model,NULL):NULL;if(!o)return NULL;
+ const gh_om350_state*s=(const gh_om350_state*)o->initialization;const gh_actor_motion_invocation*c=&m->original_call;
+ if(m!=&s->motion||!s->transition.complete||m->b.model->motion_owner!=m||!m->bound||!m->complete||!m->sequence_valid||
+    m->b.work!=m->b.model->work||m->b.resource!=o->resource.bytes||m->b.resource_bytes!=o->resource.file_extent||
+    m->motion.bytes!=o->resource.bytes||m->motion.size!=o->resource.file_extent||o->resource.file_extent<0x14||
+    m->motion.offset!=word(o->resource.bytes+0xc)||m->sequence_offset!=word(o->resource.bytes+0x10)||
+    m->flags||m->start_frame_bits||m->blend_frames||m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||
+    m->b.borrowed_resource_pools||m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||m->b.borrowed_sequence_resource||
+    !c->complete||!c->release_previous||c->model!=m->b.model||c->work!=m->b.work||c->resource!=m->b.resource||
+    c->resource_bytes!=m->b.resource_bytes||c->motion_offset!=m->motion.offset||c->candidate_offset!=m->sequence_offset||
+    c->start_frame_bits||c->blend_frames||c->flags)return NULL;
+ return o;
+}
+
 int gh_om350_motion_parameters(const gh_actor_motion_bindings*b,size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  const gh_om_object*o=b?gh_om350_registered_owner(b->model,NULL):NULL;

@@ -28,6 +28,7 @@
 #include "game_om31f.h"
 #include "game_om354.h"
 #include "game_om371.h"
+#include "game_om350.h"
 #include "game_om_plank.h"
 #include "registered_em27_room363.h"
 #include "game_camera.h"
@@ -3207,6 +3208,28 @@ static int same_finite_source(const gh_object_source_witness *a,const gh_object_
  return a->owner==b->owner&&a->owner_identity==b->owner_identity&&a->generation==b->generation&&
     a->bytes==b->bytes&&a->size==b->size&&a->kind==b->kind;
 }
+
+/* Original2C7FD0 selects cOm50 part1 for its own room-bank SEQ. Its voice retains
+ * this registry/resource epoch after the animation/countdown advances. */
+static const gh_om_object*om350_voice_live(const struct voice*v)
+{
+ if(!v||!v->model||!v->source_owner||v->part_index!=1||v->direct_request||!v->finite_source_known||
+    v->finite_source.kind!=0x350||!v->object_factory||!v->object_handle||v->requested_bank!=2||v->info.bank!=2)return NULL;
+ void*same=NULL;if(gh_room_object_lookup(v->object_factory->bindings.pools,v->object_handle,GH_ROOM_OBJECT_OM,v->object_factory,&same)||!same)return NULL;
+ const gh_om_object*o=same;const gh_om_factory*f=NULL;
+ if(!o->initialization||&o->initialization->model!=v->model||gh_om350_registered_owner(v->model,&f)!=o||f!=v->object_factory||
+    !same_finite_source(&v->finite_source,&o->resource.source))return NULL;
+ return o;
+}
+static int om350_sequence_origin(const struct voice*v,const gh_sequence_sound_proof*p)
+{
+ if(!v||!p||v->direct_request||v->part_index!=1||v->requested_bank!=2||v->info.bank!=2||
+    v->requested_program!=v->info.program||v->variants||p->source_bank!=2||p->bank!=2||p->source_flags||p->variations||
+    p->source_program!=v->requested_program||p->program!=v->requested_program||p->model!=v->model)return 0;
+ const gh_actor_motion*m=v->model?v->model->motion_owner:NULL;const gh_om_object*o=gh_om350_sequence_owner(m);
+ return o&&v->request_key==&m->pending_sound&&p->resource==o->resource.bytes&&p->resource_bytes==o->resource.file_extent&&p->sequence_offset==m->sequence_offset;
+}
+
 /* R305 REL998 calls 2CBA48 on the registered OM371 before SetMotionRun.
  * C8 randomly selects slot 5 or 6. This is a direct room-bank cue, so its
  * lifetime follows the object and SES sample, even after it changes motion. */
@@ -3234,6 +3257,7 @@ static int r305_bark_live(const struct voice *v,const uint8_t *data,size_t bytes
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+ if(v->finite_source_known&&v->finite_source.kind==0x350){const gh_om_object*o=om350_voice_live(v);return o&&data==o->resource.bytes&&bytes==o->resource.file_extent;}
  if(v->requested_bank==2&&v->requested_program==0xc8&&v->object_factory)
   return r305_bark_live(v,data,bytes);
  if(!v->source_owner||v->part_index!=-1||!gh_enemy_entry_model_is_registered(v->model))return 0;
@@ -3477,7 +3501,8 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  if(v->registered_finite_voice||v->requested_bank!=v->info.bank||selected<0||selected>(int)v->variants)return;
  const uint8_t *resource=NULL;size_t bytes=0;
  FINITE_STAGE(2);
- if(origin){
+ if(origin&&om350_sequence_origin(v,origin)){const gh_om_object*o=om350_voice_live(v);if(!o)return;resource=o->resource.bytes;bytes=o->resource.file_extent;
+ }else if(origin){
   /* Original2C85BC maps authored CORE AA/AE through the captured floor.
    * Keep the authenticated SEQ producer and its original program distinct
    * from the normalized request; never reinterpret it as a direct cue. */
@@ -6097,6 +6122,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
   {0x1f,0,0,1,48,100,1,78484,139403,0x0501bb80,0x02007f7f},
   {0x20,2,1,1,49,100,1,39622,70333,0x0501bb80,0x02007f7f}
  };
+ static const sequence_clip om350_burst={0x92,4,4,2,48,100,1,70438,62531,0x0901bb80,0x02004865};
  static const sequence_clip sword={0x137,40,10,1,48,100,1,24484,43408,0x0501bb80,0x0200657f};
  static const sequence_clip recoil={0x2e,10,1,2,48,100,1,141322,125551,0x0901bb80,0x02007f7f};
  if(!bank&&program==0x2e&&!strcmp(archive,"se/core.afs"))return &recoil;
@@ -6107,6 +6133,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!bank&&program==5&&!strcmp(archive,"se/core.afs"))return &devil_spawn;
  if(!bank&&program==6&&!strcmp(archive,"se/core.afs"))return &devil_fade;
  if(bank!=2)return NULL;
+ if(!strcmp(archive,"se/r601.afs"))return program==0x92?&om350_burst:NULL;
  if(!strcmp(archive,"se/r802.afs")){
   for(unsigned i=0;i<sizeof(r802_gates)/sizeof(r802_gates[0]);++i)
    if(r802_gates[i].program==program)return r802_gates+i;
@@ -6165,6 +6192,15 @@ static int r8_boss_origin_profile(const char*archive,const uint8_t p[48])
 static int sequence_profile(const sequence_clip *clip,const uint8_t p[48])
 {return sequence_profile_mode(clip,p,0x200u,3);}
 
+/* R601's authored SEQ92 is AFD4/AFS4, a stereo SDK sequence. The
+ * same registered350 resource/part1 witness survives deferred submission. */
+static const sequence_clip*om350_adx_clip(const gh_se_voice_engine*s,const struct voice*v)
+{
+ if(!om350_voice_live(v)||v->requested_program!=0x92||v->info.program!=0x92||v->variants)return NULL;
+ const char*path=NULL;if(gh_audio_external_path(s->registry,2,&path)||strcmp(path,"se/r601.afs"))return NULL;
+ const sequence_clip*clip=find_sequence_clip(path,2,0x92);
+ return clip&&w(v->descriptor)==0x00920002u&&sequence_profile_mode(clip,v->descriptor,0,3)?clip:NULL;
+}
 /* R103 REL0448 attaches each original line to its authored arena stamp. */
 static const sequence_clip *r103_dialogue_clip(const gh_se_voice_engine *s,const struct voice *v)
 {
@@ -6626,7 +6662,7 @@ gh_voice_status gh_se_voice_update_ts_002cbf48(gh_se_voice_engine *s,uint32_t ha
 }
 
 static int source_inside(const uint8_t*base,size_t bytes,const uint8_t*ptr,size_t n){return base&&ptr&&(uintptr_t)ptr>=(uintptr_t)base&&(uintptr_t)ptr-(uintptr_t)base<=bytes&&n<=bytes-((uintptr_t)ptr-(uintptr_t)base);}
-static gh_voice_status source_position(struct voice*v,int offset){const uint8_t*p;if(v->registered_r407_scroll==1){const gh_scene_mesh_object*o=NULL;gh_title_player_view root;if(!r407_scroll_live(v)||gh_scene_meshes_registered_root(v->scroll_meshes,v->scroll_handle,&o,&root))return GH_VOICE_ARGUMENT;float position[4];memcpy(position,root.alias_f0,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}if(!v->model)return GH_VOICE_ARGUMENT;if(v->model->native_identity!=v->model||!v->model->bound)return GH_VOICE_ARGUMENT;if(v->object_handle){if(v->registered_finite_voice&&v->requested_bank==2&&v->requested_program==0xc8){if(!r305_bark_live(v,v->finite_resource,v->finite_resource_bytes))return GH_VOICE_ARGUMENT;}else if(v->registered_r204_fire){if(!r204_3bb_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r404_press){if(!r404_press_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_ol29){if(!ol29_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_om363_ground){if(!om363_ground_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_item_spawn){if(!registered_item_spawn_live(v))return GH_VOICE_ARGUMENT;}else{const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);if(!object||object->handle!=v->object_handle||factory!=v->object_factory)return GH_VOICE_ARGUMENT;}}if(v->part_index<0){p=v->model->root.alias_f0;if(!source_inside(v->model->root.bytes,v->model->root.size,p,16))return GH_VOICE_BOUNDS;}else{if((unsigned)v->part_index>=v->model->part_count)return GH_VOICE_BOUNDS;gh_actor_part*part=v->model->parts+v->part_index;p=part->alias_f0;if(!source_inside(part->bytes,0x220,p,16))return GH_VOICE_BOUNDS;}float position[4];memcpy(position,p,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;if(!isfinite(position[1]))return GH_VOICE_UNSUPPORTED;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}
+static gh_voice_status source_position(struct voice*v,int offset){const uint8_t*p;if(v->registered_r407_scroll==1){const gh_scene_mesh_object*o=NULL;gh_title_player_view root;if(!r407_scroll_live(v)||gh_scene_meshes_registered_root(v->scroll_meshes,v->scroll_handle,&o,&root))return GH_VOICE_ARGUMENT;float position[4];memcpy(position,root.alias_f0,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}if(!v->model)return GH_VOICE_ARGUMENT;if(v->model->native_identity!=v->model||!v->model->bound)return GH_VOICE_ARGUMENT;if(v->object_handle){if(v->finite_source_known&&v->finite_source.kind==0x350){if(!om350_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_finite_voice&&v->requested_bank==2&&v->requested_program==0xc8){if(!r305_bark_live(v,v->finite_resource,v->finite_resource_bytes))return GH_VOICE_ARGUMENT;}else if(v->registered_r204_fire){if(!r204_3bb_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r404_press){if(!r404_press_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_ol29){if(!ol29_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_om363_ground){if(!om363_ground_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_item_spawn){if(!registered_item_spawn_live(v))return GH_VOICE_ARGUMENT;}else{const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);if(!object||object->handle!=v->object_handle||factory!=v->object_factory)return GH_VOICE_ARGUMENT;}}if(v->part_index<0){p=v->model->root.alias_f0;if(!source_inside(v->model->root.bytes,v->model->root.size,p,16))return GH_VOICE_BOUNDS;}else{if((unsigned)v->part_index>=v->model->part_count)return GH_VOICE_BOUNDS;gh_actor_part*part=v->model->parts+v->part_index;p=part->alias_f0;if(!source_inside(part->bytes,0x220,p,16))return GH_VOICE_BOUNDS;}float position[4];memcpy(position,p,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;if(!isfinite(position[1]))return GH_VOICE_UNSUPPORTED;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}
 static int remap_bank_program(int16_t program){int p=program;return (p>=200&&p<=232)||(p>=0xee&&p<=0xef)||(p>=0xf2&&p<=0xf3)||(p>=0xf8&&p<=0xf9)||p==0xea||p==0x109||p==0x10b;}
 static int scene_door_open_profile(const struct voice *v)
 {
@@ -6830,6 +6866,7 @@ static int r103_roulette_windup_cue(const struct voice *voice)
  * sample-descriptor retry rules; the common capability fills new domains. */
 static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct voice *candidate)
 {
+ if(om350_adx_clip(s,candidate))return 1;
  if(r407_shutter_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL))return 1;
  if(r500_drinking_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&r500_drinking_bank(s->registry))return 1;
  if((candidate->info.bank!=2||candidate->info.program!=10||candidate->descriptor[0x22]!=3)&&
@@ -7171,6 +7208,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const int press_birth=!origin&&part==1&&press_site&&
     gh_om31f_direct_sound_request(model,(const gh_motion_sound_request*)key);
  if(index==64&&press_site&&!press_birth)return unsupported(s,0x2cbf78);
+ const gh_om_object*falling350=NULL;const gh_om_factory*falling350_factory=NULL;
+ if(index==64&&model->root.original_vtable214==0x4272f8){
+  const struct voice gate={.model=model,.part_index=part,.source_owner=owner,.request_key=key,.requested_bank=bank,.requested_program=program,.info={.bank=bank,.program=program}};
+  if(!origin||!om350_sequence_origin(&gate,origin)||!(falling350=gh_om350_registered_owner(model,&falling350_factory)))return unsupported(s,0x2cbf78);
+ }
  const int drinking_site=bank==2&&((program>=0x60&&program<=0x62)||program==0x51||program==0x52)&&model->work&&model->work->room==0x500&&
     h(model->root.bytes+0x2fe)==0x2a2;
  const int drinking_birth=drinking_site&&!origin&&r500_drinking_birth(model,part,program,(const gh_motion_sound_request*)key);
@@ -7189,6 +7231,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;v->attached_room=model->work?model->work->room:0;if((!bank&&(program==0x106||program==0x107)&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
+  if(falling350){v->info.bank=bank;v->info.program=program;v->object_factory=falling350_factory;v->object_handle=falling350->handle;v->finite_source=falling350->resource.source;v->finite_source_known=1;}
   if(slide_birth){
    const gh_om_object*object=gh_ol29_registered_owner(model,&v->object_factory);if(!object)return unsupported(s,0x2cbf78);
    v->registered_ol29=1;v->object_handle=object->handle;v->ol29_resource=object->resource;
@@ -7697,7 +7740,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->finite_resource_bytes=entry->resource.file_extent;
    }
   }
-  if((!origin||resolved_origin||!origin->source_bank)&&!legacy_attached_descriptor(s,v))
+  if((!origin||resolved_origin||!origin->source_bank||om350_sequence_origin(v,origin))&&!legacy_attached_descriptor(s,v))
    bind_finite_voice(s,v,origin);
   int suppressed;
   gh_voice_status duplicate=attached_duplicate(s,v,&suppressed);
@@ -7714,6 +7757,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const sequence_clip *clip=NULL;
  if(v->setup_stage==5){
   clip=r103_dialogue_clip(s,v);
+  if(!clip)clip=om350_adx_clip(s,v);
   if(v->registered_transform_fade&&v->info.program==6){
    if(!transform_fade_voice(s,v))return unsupported(s,0x2ce588);
    clip=find_sequence_clip("se/core.afs",0,6);
@@ -7723,7 +7767,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  if(clip){
   if(!s->sequence.disc)return unsupported(s,0x2ca34c);
-  if(v->flags18!=4||v->flags1c||v->info.position_mode!=(v->info.program==0x137?0u:2u))
+  if(v->flags18!=4||v->flags1c||v->info.position_mode!=((v->info.program==0x137||om350_adx_clip(s,v))?0u:2u))
    return unsupported(s,0x2ce588);
   v->external_channels=clip->channels;
   v->combat_profile=1;
