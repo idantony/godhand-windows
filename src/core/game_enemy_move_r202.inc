@@ -117,6 +117,38 @@ static gh_actor_motion_status r202_square_sound(gh_enemy202_move *s,
  s->enemy->entry.reaction_move=NULL;return status;
 }
 
+/* 437150[250/251-202] and437988[250/251-202] select the same
+ * original EM50 attack leaves. Reuse the recovered MD1 FSM and AT shapes. */
+static int r202_melee_owner(const gh_enemy202_move *s,const uint8_t *p,unsigned action)
+{
+ if(action!=0x15&&action!=0x16)return 0;
+ const gh_actor_motion *m=s->runtime.motion;
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||m!=&s->enemy->motion.motion||
+  !m||!gh_actor_motion_r202_entry_owner(&m->b)||m->b.model->root.bytes!=p||!positive_hp(p)||
+  p[0x17c3]>1||p[0x2f7]||word(p+0x6ec)||s->enemy->timers.held||s->enemy->timers.room_weapon_factory||
+  s->enemy->timers.room_weapon_handle||s->enemy->timers.room_weapon_stage||
+  s->pending_ai_pc!=(action==0x15?0x21a538u:0x21fd50u))return 0;
+ if(half(p+0x2f4)==action*0x100u&&!p[0x2f6]){
+  const gh_actor_motion_call *call=&s->substate67_motion;
+  if(call->active){
+   static const uint16_t rows[][2]={{0x1974,0x197c},{0x1974,0x1980},{0x19d0,0x19d4},
+    {0x19d0,0x19dc},{0x19e0,0x19e4},{0x924,0x928},{0x19bc,0x19c0},{0x19bc,0x19c4}};
+   for(unsigned i=action==0x16?6u:0u;i<(action==0x16?8u:6u);++i)
+    if(gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,call,m,rows[i][0],rows[i][1],0,10,2u*p[0x17c3],1))return 1;
+   return 0;
+  }
+  return registered_motion(&s->runtime)&&!invalid_registered_motion_witness(s);
+ }
+ return (p[0x2f6]==1||s->substate67_stage)&&gh_actor_motion_bound_r202_melee(m,action);
+}
+static int r202_melee_return(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const unsigned action=s->pending_ai_pc==0x21a538?0x15:s->pending_ai_pc==0x21fd50?0x16:0;
+ const gh_actor_motion *m=s->runtime.motion;
+ return action&&s->state71_exit&&s->substate67_stage==(action==0x15?166u:205u)&&
+  r202_melee_owner(s,p,action)&&m->motion.frames&&card_attack_ended(m,p,m->motion.frames,half(p+0x3ac));
+}
+
 /* 43C240/43C420 select 1964/196C for 251. Only take this branch
  * after 2413D0 has issued the frame-10 idle and switched to 75. */
 static int r202_jump75_owner(const gh_enemy202_move *s,const uint8_t *p)

@@ -10,6 +10,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_entry.h"
+#include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_card_air.h"
@@ -452,16 +453,19 @@ static int em50_four_pcm(int16_t bank,int16_t program,const uint8_t *p,const uin
     (!sample||(w(sample)==offsets[program-4]&&w(sample+4)==11025u&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
 }
 
-static int r104_em03_recovery_voice(const struct voice *v,int16_t bank,int16_t program,
+static int em50_recovery_voice(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *row,const uint8_t *sample)
 {
  const gh_actor_model *model=v->model;
  if(!v->source_owner||bank<1||bank==2||bank==3||v->requested_bank!=bank||
     v->part_index!=-1||!model||!model->work||
-    model->work->room!=0x104||!model->root.bytes||model->root.size<0x1652||
+    !model->root.bytes||model->root.size<0x1652||
     model->root.original_vtable214!=0x4479c8)return 0;
  const uint8_t *actor=model->root.bytes;
- if(h(actor+0x2fe)!=0x203||w(actor+0x564)!=0x250||h(actor+0x640)||
+ if(model->work->room==0x202){
+  const gh_actor_motion *m=model->motion_owner;
+  if(!gh_actor_motion_bound_r202_recovery(m)||m->b.model!=model||program==0x32||program==0x35)return 0;
+ }else if(model->work->room!=0x104||h(actor+0x2fe)!=0x203||w(actor+0x564)!=0x250||h(actor+0x640)||
     w(actor+0x1644)!=0x80000||actor[0x1650]||actor[0x1651])return 0;
  if(h(row)!=(uint16_t)bank||h(row+2)!=(uint16_t)program||w(row+12)!=0x00200000u||
     w(row+20)!=0x005a0040u||w(row+40)!=0xffffu||w(row+44))return 0;
@@ -577,7 +581,7 @@ static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t pro
  const uint8_t *p,const uint8_t *sample)
 {
  if(r203_em0b_recovery_voice(v,bank,program,p,sample)||
-    em52_recovery_voice(v,bank,program,p,sample)||r104_em03_recovery_voice(v,bank,program,p,sample)||em50_take_profile(v,bank,program,p,sample))return 1;
+    em52_recovery_voice(v,bank,program,p,sample)||em50_recovery_voice(v,bank,program,p,sample)||em50_take_profile(v,bank,program,p,sample))return 1;
  /* Original program 0 and its MT-selected variations in R100 enemy banks.
   * A detached pending voice still has the verified descriptor and sample. */
  static const struct {
@@ -968,7 +972,8 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
         w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  }
  if(bank==1&&v->requested_bank==1&&request==0x28&&(program==0x28||program==0x29)&&
-    v->source_owner&&v->part_index==-1&&v->model&&v->model->work&&v->model->work->room==0x104&&
+    v->source_owner&&v->part_index==-1&&v->model&&v->model->work&&
+    (v->model->work->room==0x104||v->model->work->room==0x202)&&
     v->model->root.bytes&&v->model->root.size>=0x300&&
     v->model->root.original_vtable214==0x41d220&&h(v->model->root.bytes+0x2fe)==0x100){
   /* 109928 plays the resolved EM50 cue at the struck player's position. */
@@ -3463,6 +3468,11 @@ static int r202_entry_voice(const struct voice *v,const gh_sequence_sound_proof 
  const gh_actor_motion *m=v->model->motion_owner;
  if(!origin||origin->source_bank!=1||origin->source_program!=4||!m||
     v->request_key!=&m->pending_sound)return 0;
+ /* The same EM50 variation set accompanies 21A538 and 21FD50.
+  * bind_finite_voice has already matched the queued SEQ and resource. */
+ const uint8_t *a=v->model->root.bytes;
+ if(a&&v->model->root.size>=0x2f8&&a[0x2f6]==1&&!a[0x2f7]&&!a[0x2f4]&&
+    (a[0x2f5]==0x15||a[0x2f5]==0x16)&&gh_actor_motion_bound_r202_melee(m,a[0x2f5]))return 1;
  if(!origin->record_index&&r202_jump_cue(m,0))return h(m->pending_sound.sequence_record)==6;
  return origin->record_index==1&&gh_actor_motion_bound_r202_entry(m)&&
     v->model->root.bytes[0x2f6]!=3&&h(m->pending_sound.sequence_record)==7;
@@ -3498,6 +3508,8 @@ static int r202_locomotion_step(const struct voice *v,const gh_sequence_sound_pr
  size_t row=0;unsigned sample=0;
  if(mode==0x600&&p[0x2f6]==1&&m->blend_frames==10&&index<4){static const unsigned samples[]={8,17,26,36};row=0x1908;sample=samples[index];}
  if(mode==0xb00&&p[0x2f6]==5&&m->blend_frames==10&&!index){row=0x1944;sample=7;}
+ if((mode==0x1500||mode==0x1600)&&p[0x2f6]==1&&!p[0x2f7])
+  return gh_actor_motion_bound_r202_melee(m,mode>>8);
  if(mode==0x800&&p[0x2f6]==1&&m->blend_frames==5&&index<2){
   row=m->motion.offset==w(r+0x1924)?0x1924:0x192c;
   sample=row==0x1924?(index?23:16):(index?16:11);

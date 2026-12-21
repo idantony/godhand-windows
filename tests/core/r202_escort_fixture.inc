@@ -6,6 +6,7 @@ static gh_actor_motion_status r202_escort_sound(void*context,const gh_motion_sou
    (q->bank==0&&q->program==0x82&&q->sequence_owner==q->model->motion_owner)));
  ++*count;*handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }
+#include "r202_escort_choice_fixture.inc"
 /* Two real EMS attendants, retained MD2 resource; no synthetic AI state. */
 static void verify_r202_escort(gh_enemy_ems*owner,const gh_enemy_actor_bindings*b,gh_room_state*room,const void*elf,size_t elf_size)
 {
@@ -86,7 +87,7 @@ static void verify_r202_escort(gh_enemy_ems*owner,const gh_enemy_actor_bindings*
    if(frames<180)C(word(p+0x2f4)==0x10100&&!memcmp(&held,&init->random,sizeof(held)));
   }
   C(frames==(stamp==1?227u:228u)&&!memcmp(&expected,&init->random,sizeof(expected)));
-  fprintf(stderr,"ESCORT END stamp%u frames%u state%X sounds%u twoMT%u/%u\n",stamp,frames,word(p+0x2f4),sounds,entry_draw,cue_draw);m->b.sound=old_sound;m->b.sound_context=old_context;
+  fprintf(stderr,"ESCORT END stamp%u frames%u state%X sounds%u twoMT%u/%u\n",stamp,frames,word(p+0x2f4),sounds,entry_draw,cue_draw);check_r202_escort_choice(a,&player,room,&opacity,elf,elf_size);m->b.sound=old_sound;m->b.sound_context=old_context;
  }
  put((uint8_t*)work+0x5e4,workflags);init->active_camera=prior;C(!gh_game_title_player_release(&player));
  (void)pc;

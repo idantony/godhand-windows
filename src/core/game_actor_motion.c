@@ -3,6 +3,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_entry.h"
+#include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
@@ -2129,6 +2130,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
    return 0;
   }
  }
+ if(gh_actor_motion_r202_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_actor_motion_r202_entry_owner(b)){
   const uint8_t *p=b->model->root.bytes;const unsigned state=half(p+0x2f4);
   if(state==0||state==0x600||state==0x800||state==0xb00){

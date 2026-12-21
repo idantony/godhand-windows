@@ -1,6 +1,9 @@
 #include "game_effects_frame.h"
 #include "r202_boss_opening_fixture.inc"
 #include "r202_escort_fixture.inc"
+#ifdef GH_TEST_R202_MELEE_FX
+#include "r202_melee_fx_fixture.inc"
+#endif
 #ifdef GH_TEST_R202_OPENING_PCM
 #include "r202_boss_opening_voice_fixture.inc"
 #include "r202_boss_jump_fixture.inc"
@@ -64,6 +67,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #ifdef GH_TEST_R202_RUN_PCM
  r202_opening_real_sound=NULL;r202_opening_real_context=NULL;r202_opening_continue=NULL;r202_opening_voice_flush=NULL;r202_opening_voice_close=r202_run_close;
 #endif
+#endif
+ #ifdef GH_TEST_R202_MELEE_FX
+ r202_melee_open(disc,&b);r202_next_disc=disc;r202_next_bundle=&bundle;r202_live_before=verify_r202_melee;
 #endif
  gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b};gh_enemy_ems *owner=NULL;int detail=0;
  C(gh_em_resources_00294ca0(&prefix,&rb)==GH_PLACE_UNSUPPORTED&&prefix.prefix_complete&&prefix.frontier==0x2905d0);
@@ -143,9 +149,14 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  const gh_effects_frame_bindings update={.storage=storage,.work=&work,.init=init,.globals=globals,.profile=&r202_jump_fx_profile,
    .current_player=&r202_opening_live_player->view,.clock=r202_jump_clock,.clock_context=&r202_jump_fx_clock,.atan_coeff=envelope.atan_coeff,.actors=&actors,.policy=GH_STATIC_BINARY32_REFERENCE};
 #else
+#ifdef GH_TEST_R202_MELEE_FX
+ gh_effects_frame_globals *frame_globals=&r202_melee_fx_globals;
+#else
  gh_effects_frame_globals globals={0};C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
+ gh_effects_frame_globals *frame_globals=&globals;
+#endif
  gh_game_scene_aux profile={0};uint32_t clock=0;
- const gh_effects_frame_bindings update={.storage=storage,.work=&work,.init=init,.globals=&globals,.profile=&profile,
+ const gh_effects_frame_bindings update={.storage=storage,.work=&work,.init=init,.globals=frame_globals,.profile=&profile,
    .clock=r202_entry_clock,.clock_context=&clock,.atan_coeff=envelope.atan_coeff,.actors=&actors,.policy=GH_STATIC_BINARY32_REFERENCE};
 #endif
  for(unsigned i=0;i<3;++i){gh_effect_status frame_status=
@@ -199,6 +210,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #endif
 #ifdef GH_TEST_R202_OPENING_PCM
  C(!gh_game_title_player_release(r202_opening_live_player));r202_opening_live_player=NULL;
+#endif
+#ifdef GH_TEST_R202_MELEE_FX
+ r202_melee_close();
 #endif
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
