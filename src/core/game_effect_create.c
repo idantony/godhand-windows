@@ -2943,7 +2943,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->configuration_esp10){
   const int cut12=c->request.bank==6;
-  if(b->work->room!=2||!c->owner->event_registered_41c||!c->configuration_positioned||
+  if((b->work->room!=2&&(b->work->room!=0x202||cut12))||!c->owner->event_registered_41c||!c->configuration_positioned||
      (cut12?(c->request.index!=13||c->count!=7):(c->request.bank!=1||c->request.index!=2||c->count!=4))||
      c->request.actor||c->request.mode!=-1||c->request.selector!=-1||
      c->configuration_nested_group!=1||c->configuration_nested_flags!=(cut12?6u:2u))

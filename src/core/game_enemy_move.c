@@ -3437,6 +3437,9 @@ static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_r206_6b_recovery(const gh_enemy202_move *,const uint8_t *);
+static int registered_r206_entry_return(const gh_enemy202_move *,const uint8_t *);
+static int registered_r206_walk_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_r206_turn_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_attack_sample(const gh_enemy202_move *,const uint8_t *);
 static int registered_gate_unarmed(const gh_enemy202_move *,const uint8_t *);
@@ -3874,7 +3877,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /* 20FBB8 resolves the appearance-zero draw before calling 2705D8.
      * At stage 93 the entry 98/9C still owns the actor. Retrying here
      * must not repeat the draw or substitute the later 414 exit. */
-    const int exchanged_entry=s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
+    const int exchanged_entry=registered_r206_entry_return(s,p)||(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
         word(p+0x2f4)==(dependency==0x252?0x01020100u:0x20100u)&&completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&
         ((enemy->entry.request.object_kind==0x20a&&!enemy->entry.request.appearance&&
           gh_enemy_stage4_is_cem00_entry(&enemy->entry.request,work->room)&&
@@ -3884,7 +3887,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
          (dependency==0x252&&registered_r302_em52_owner(&s->runtime)&&bound_recovery_row(s,0x24ec))||
          (dependency==0x227&&registered_em27_default_placement(s,p)&&bound_recovery_row(s,0x98))||
          (dependency==0x20b&&work->room==0x203&&
-          gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room)&&bound_recovery_row(s,0x828)));
+          gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room)&&bound_recovery_row(s,0x828))));
     /* 2112F0 can reach 2705D8 after the periodic path check and
      * its single draw. The 98/9C home idle is still bound here. */
     const int street_home=dependency==0x227&&s->pending_ai_pc==0x2112f0&&
@@ -7573,6 +7576,7 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
      * request, model and resource, including dependency200 -> runtime227. */
     const int em27=word(p+0x564)==0x227;
     const int r604_turn=r604_turn_owner(s,p);
+#include "game_enemy_move_r206_turn_gate.inc"
     if(word(p+0x564)==0x204&&!r604_turn)return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
     if(em27&&!registered_motion(&s->runtime))
         return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -7619,7 +7623,7 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
                 /* Original214298 shares this resource-row family with20A. */
                 offset=positive?0x864:0x85c;break;
             case 0x21a:
-                if(work->room!=0x200||half(p+0x640)||p[0x2f7]>1)
+                if(!r206_turn&&(work->room!=0x200||half(p+0x640)||p[0x2f7]>1))
                     return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
                 /* Original 4359A0/435BA0 share EM0A's turn motion rows. */
                 /* fall through */
@@ -9911,8 +9915,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         !enemy->timers.room_weapon_factory&&registered_own_motion_resource(s);
     /* The exchanged EM27 walker below uses C0/C8, never 660/664. */
     const int r604_walk=r604_mode2_walk_owner(s,p);
-    const int walk_owner=r604_walk||md2_walk||(dependency!=0x227&&(mode==6||mode==2)&&registered_home_owner(s,p));
-    const size_t destination_row=r604_walk?0xc0:md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
+    const int r206_walk=registered_r206_walk_owner(s,p);
+    const int walk_owner=r206_walk||r604_walk||md2_walk||(dependency!=0x227&&(mode==6||mode==2)&&registered_home_owner(s,p));
+    const size_t destination_row=r206_walk?0x10c0:r604_walk?0xc0:md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
         (mode==0||walk_owner)?(dependency==0x200?0xc0:0x660):
         (dependency==0x200?0xb0:0x650);
     const gh_actor_motion_call *destination_call=&s->substate67_motion;
@@ -11498,6 +11503,7 @@ static int registered_em0a_wait(const gh_enemy202_move *s,const uint8_t *p)
 }
 
 #include "game_enemy_move_r206_recovery.inc"
+#include "game_enemy_move_r206_entry.inc"
 
 /* Shared 23B968/23C620 recovery dispatch, native phase 0/1. */
 static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8_t *p)

@@ -3,6 +3,9 @@
 #ifdef GH_TEST_R206_EVADE
 #include "r206_evade_fixture.inc"
 #endif
+#ifdef GH_TEST_R206_ENTRY
+#include "r206_entry_fixture.inc"
+#endif
 typedef struct {gh_enemy_ems*owner;gh_enemy_retire_bindings bindings;gh_enemy_full_retirement call;unsigned invokes,erases;} r206_ems_retire_context;
 static gh_object_step_status r206_ems_resolve(void*p,uint32_t handle,gh_title_player_view*out,uint32_t*pc){r206_ems_retire_context*c=p;gh_enemy_ems_live live;if(gh_enemy_ems_live_at(c->owner,handle,&live)||!live.actor){*pc=0x30f69c;return GH_OBJSTEP_POOLS;}*out=live.actor->view;return GH_OBJSTEP_OK;}
 static gh_object_step_status r206_ems_unused_move(void*p,const gh_object_move_request*r,const gh_boot_work*w,uint32_t*pc){(void)p;(void)r;(void)w;*pc=0x30f15c;return GH_OBJSTEP_UNSUPPORTED;}
@@ -107,6 +110,9 @@ static void verify_r206_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
   const gh_game_mt rng=init->random;const uint8_t serial_before=serial;gh_game_title_player*again=NULL;C(!gh_enemy_ems_set_002952d0(owner,&set,stamp,&again,&pc)&&again==actor&&serial==serial_before&&!memcmp(&rng,&init->random,sizeof(rng)));
  }
  C(serial==37);
+#ifdef GH_TEST_R206_ENTRY
+ verify_r206_shield_entry(owner,live,&b,&bundle,&room,elf,elf_bytes);
+#endif
  for(unsigned row=0;row<24;++row){const gh_enemy_request request=live[row].enemy202->entry.request;C(gh_enemy_is_cem00_placement(&request,target));
   for(unsigned bad=0;bad<6;++bad){gh_enemy_request wrong=request;const uint16_t wrong_room=bad==5?0x205:target;if(!bad)wrong.appearance^=1;if(bad==1)wrong.flags|=0x80000000u;if(bad==2)wrong.dependency_flags=1;if(bad==3)wrong.object_kind=0x202;if(bad==4)wrong.entry_number=63;C(!gh_enemy_is_cem00_placement(&wrong,wrong_room));}
   const gh_enemy_weapon_init*held=gh_enemy_timers_held_weapon(&live[row].enemy202->timers);if(request.flags&8u)C(held&&held->weapon&&held->weapon->kind==0x366&&held->attach_stage==5);else C(!held);

@@ -127,7 +127,8 @@ static void check_authored_event_roster(gh_disc *disc,const uint8_t *elf,size_t 
   const size_t offset=word(data.data+0x1c);
   CHECK(core&&fx&&sprites&&emitters&&offset&&offset<data.bytes);
   CHECK(!gh_game_effects_initialize_00305a68(fx,sprites,0x100180,emitters,0x26060,core,core_size,&room));
-  CHECK(!gh_game_effects_register_event_002fa0b0(fx,data.data+offset,data.bytes-offset));
+  if(e->event==9||e->event==0x10){CHECK(!gh_event_data_bind_tail_00297880(&data,&components,r202_nested_register,fx,&frontier));}
+  else {CHECK(!gh_game_effects_register_event_002fa0b0(fx,data.data+offset,data.bytes-offset));}
   gh_effect_view group;
   if(e->event==3){
    for(unsigned index=2;index<=3;index++){
@@ -177,6 +178,7 @@ static void check_authored_event_roster(gh_disc *disc,const uint8_t *elf,size_t 
    put_word(payload+0x23a,3u<<16|6);
    CHECK(!gh_effect_esp_trail_is_bound(fx,&view));
   }
+  if(e->event==9||e->event==0x10)check_r202_el10_nested(core,core_size,rows,e->actors,&work,&room,elf,elf_bytes,&play,&pb,env,&data,&config,e->event);
   if(e->event==9)check_ev09_radial_components(fx,rows,e->actors,&work,&room,elf,elf_bytes,&play,&pb,env,&data);
   free(emitters);free(sprites);free(fx);free(core);
  }
