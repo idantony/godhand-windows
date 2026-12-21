@@ -93,7 +93,7 @@ static void verify_aa(gh_disc *disc,const gh_enemy_actor_bindings *bindings,cons
  C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE));memset(&voice_record,0,sizeof(voice_record));
  C(!gh_se_voice_create(registry,(gh_audio_output *)&voice_record,&mix,&voices)&&!gh_se_voice_bind_pitch_reference(voices,disc));
  const int16_t base=surface==2?0xac:surface==4?0xb6:surface==6?0xb0:surface==3?0xb9:0xaa;
- aa_bridge bridge={.voices=voices,.mt=&bindings->entry.init->random,.surface=surface,.base=base,.blocked=surface==3?0:1};
+ aa_bridge bridge={.voices=voices,.mt=&bindings->entry.init->random,.surface=surface,.base=base,.blocked=1};
  C(!gh_scene_actors_reset_0012e800(&bridge.tables));
  gh_actor_motion *motion=&enemy->motion.motion;gh_actor_motion_bindings mb=motion->b;mb.sound=aa_sound;mb.sound_context=&bridge;
  gh_frame_random frame={.auxiliary_word=0x12345678,.policy=GH_FRAME_CHOP_REFERENCE},frame_before=frame;mb.sequence_random=&frame;
@@ -103,14 +103,12 @@ static void verify_aa(gh_disc *disc,const gh_enemy_actor_bindings *bindings,cons
  gh_game_mt_seed_0030f2b0(bridge.mt,seed);gh_game_mt seeded=*bridge.mt,expected=seeded;uint32_t draw;
  uint16_t sdk_before,sdk_after;C(!gh_se_voice_pitch_state(voices,&sdk_before));
  gh_se_pitch_reference pitch_expected={0};C(!gh_se_pitch_load_reference(&pitch_expected,disc));
- pitch_expected.random_state=sdk_before;int16_t chosen;C(!gh_se_pitch_choose_0037d760(&pitch_expected,-256,256,&chosen));
+ pitch_expected.random_state=sdk_before;int16_t chosen;C(!gh_se_pitch_choose_0037d760(&pitch_expected,base==0xb9?-30:-256,base==0xb9?30:256,&chosen));
  C(!gh_game_mt_next_0030f348(&expected,&draw));unsigned alternate=draw&1u;
  put(raw+0x430,0x42bc0000); /* Original row518 frame94 AA, unmodified resource. */
  uint32_t pc;gh_actor_motion_status result=gh_actor_motion_sequence_002c7fd0(motion,1,GH_STATIC_BINARY32_REFERENCE,&pc);
  C(result==GH_ACTOR_MOTION_UNSUPPORTED&&bridge.callbacks==1&&!voice_record.plays);
- if(surface==3){
-  C(!bridge.handle);printf("AA_UNKNOWN surface3 mappedB9 frontier%08X retained unsupported\n",pc);
- }else{
+ {
   C(pc==0x375630&&bridge.draws==1&&!bridge.handle&&!memcmp(&expected,bridge.mt,sizeof(expected)));
   C(!memcmp(&frame,&frame_before,sizeof(frame)));
   C(!gh_se_voice_pitch_state(voices,&sdk_after)&&sdk_after==sdk_before);
@@ -118,8 +116,14 @@ static void verify_aa(gh_disc *disc,const gh_enemy_actor_bindings *bindings,cons
   result=gh_actor_motion_sequence_002c7fd0(motion,1,GH_STATIC_BINARY32_REFERENCE,&pc);
   C(bridge.callbacks==2&&bridge.handle&&bridge.draws==1&&!memcmp(&expected,bridge.mt,sizeof(expected)));
   gh_se_voice_info info;C(!gh_se_voice_query(voices,bridge.handle,&info)&&info.pending&&info.program==base+(int)alternate);
-  unsigned slot=(base==0xaa?99:base==0xac?101:base==0xb0?105:109)+alternate;
+  unsigned slot=(base==0xaa?99:base==0xac?101:base==0xb0?105:base==0xb9?112:109)+alternate;
   C(info.sample_slot==slot&&info.rate==14000);
+  if(surface==3){
+   const uint64_t original=enemy->entry.resource.source.generation;
+   enemy->entry.resource.source.generation++;
+   C(gh_se_voice_update(voices)&&gh_se_voice_frontier(voices)==0x2ce588&&!voice_record.plays);
+   enemy->entry.resource.source.generation=original;
+  }
   put(raw+0x2f4,0x00016c00); /* Explicit later-state unit boundary, not a scene claim. */
   C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,bridge.handle,&info)&&!info.pending&&info.native_voice&&voice_record.plays==1&&voice_record.nonzero);
   uint64_t pcm=voice_record.pcm_hash;size_t frames=info.frames;
@@ -179,7 +183,6 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
 
  C(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
  C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
- const unsigned surfaces[]={0,2,4,6};
- for(unsigned i=0;i<4;i++)for(unsigned seed=1;seed<=2;seed++)verify_aa(disc,&b,&request,surfaces[i],seed);
- verify_aa(disc,&b,&request,3,1);
+ const unsigned surfaces[]={0,2,3,4,6};
+ for(unsigned i=0;i<sizeof(surfaces)/sizeof(surfaces[0]);i++)for(unsigned seed=1;seed<=2;seed++)verify_aa(disc,&b,&request,surfaces[i],seed);
  C(!fesetround(FE_TONEAREST));C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);puts("PASS real registered EM00 row518/frame94 AA: original surface mapping and one MT draw across pause; shared existing sample families and exact legacy PCM");return 0;}

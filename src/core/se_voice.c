@@ -2065,7 +2065,7 @@ static int core_ae_sample_family(const uint8_t *p,const uint8_t *sample)
 static int core_walk_sample_family(int16_t requested,int16_t program,const uint8_t *p,const uint8_t *sample)
 {
  if(program!=requested&&program!=requested+1)return 0;
- /* Original AA on surface1 maps CORE B9, whose SYS112/113 share
+ /* Original AA on surface 3 maps CORE B9, whose SYS112/113 share
   * the same real sample. Preserve its authored smaller pitch range and
   * 400 spatial flags, unlike AA/AC's401 family. */
  if(requested==0xb9){
