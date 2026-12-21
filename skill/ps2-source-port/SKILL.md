@@ -780,6 +780,22 @@ its live selection and phase. Require the room change and fresh player
 input in the destination. A direct transfer can test the destination
 in isolation but cannot verify the door.
 
+For a physics puzzle, seed movable objects a little outside each
+trigger. Wait for floor and wall correction, then aim from the settled
+positions. Keep the solution flags untouched. Run once without input
+and once for each trigger alone. A wall can carry an object onto a
+plate. Match each input to a hit on a distinct handle, displacement
+along the impulse and a change in coverage. For a lever, log the
+button callback, camera handoff, mechanism and restoration of control.
+Check both approach directions. Exercise a fresh action near the
+lever to catch visibility rays that use a different target accessor.
+
+In short automated runs, check the interaction sequence separately
+from the last room and stop reason. A useful regression test should
+reject traces with the hit, camera return or gate motion removed.
+Keep an independent direct entry to the next scene so a late failure
+can be reproduced without waiting for the whole route.
+
 For long routes, keep the intended visits in a private text file, one
 hexadecimal room ID per line, including repeated hubs. Use
 `--live-route rooms.txt --min-final 300` with the comparison to require

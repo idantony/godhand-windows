@@ -2,6 +2,263 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-21",
+    "native_receipt_created_utc": "2026-12-21T07:07:34.387461+00:00",
+    "full_verification_source": "bdaaac2352365f9902831b1149fe563d2b7f615a",
+    "native_tests_passed": 511,
+    "native_steps_passed": 1508,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 531,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two private Windows CPU runs with isolated profiles plus four assisted Stage 2 runs and separate controls. No graphics presentation or ordinary campaign completion was tested.",
+    "assisted_route": {
+      "via": [
+        "R020",
+        "R101",
+        "R104",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R200",
+        "R204",
+        "R201",
+        "R205",
+        "R203",
+        "R206",
+        "R202",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501",
+        "R503",
+        "R506",
+        "R505",
+        "R504",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R600",
+        "R606",
+        "R607",
+        "R608",
+        "R603",
+        "R601",
+        "R605",
+        "R604",
+        "R602",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R700",
+        "R702",
+        "R703",
+        "R701",
+        "R704",
+        "R021",
+        "R802",
+        "R800",
+        "R804",
+        "R800",
+        "R805",
+        "R800",
+        "R803",
+        "R800",
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "assisted": true,
+      "visits": 86,
+      "unique_room_ids": 62,
+      "minimum_updates_per_visit": 1,
+      "controls": [
+        "Checkpoint input, health floor, reduced boss HP, inventory, movement and timed doors, encounter and event skips",
+        "R101 to R104, puzzle and defeat flags, R203 intro marked viewed and EV2A bypassed after 64 live updates, early R601 and R604 departures, environmental and reverb bypasses, R800 direct JMP7 and final fights skipped",
+        "Event-relative warm poll, live DWM field, automated confirmations and accelerated decoding"
+      ],
+      "skip_ticks": 30494,
+      "full_ticks": 35755,
+      "final_r100_updates": {
+        "skip": 2449,
+        "full": 2448
+      },
+      "staff_movie_frames_decoded": 5260,
+      "staff_visit": 83,
+      "staff_updates": {
+        "skip": 4,
+        "full": 5265
+      },
+      "save": {
+        "slot": 20,
+        "bytes": 46080,
+        "target": "R100",
+        "unchanged_slots": 3,
+        "matching_except": [
+          "RTC",
+          "checksum"
+        ]
+      },
+      "match": "Room order and state transitions. Durations vary.",
+      "objects_by_room": {
+        "R203": 17,
+        "R206": 18,
+        "R608": 13,
+        "R601": 13,
+        "R604": 20,
+        "R703": 10
+      },
+      "placement_check": "Minimum unique live handles by authored type within each listed room visit, 91 total in each run. Interactions are not inferred.",
+      "live_enemies": [
+        {
+          "room": "R203",
+          "stamp": 0,
+          "kind": "0206",
+          "dependency": "020B",
+          "updates": 64
+        },
+        {
+          "room": "R203",
+          "stamp": 1,
+          "kind": "0206",
+          "dependency": "0208",
+          "updates": 64
+        },
+        {
+          "room": "R203",
+          "stamp": 2,
+          "kind": "0206",
+          "dependency": "021C",
+          "updates": 64
+        },
+        {
+          "room": "R608",
+          "stamp": 0,
+          "kind": "0214",
+          "dependency": "020A",
+          "updates": 127
+        },
+        {
+          "room": "R604",
+          "stamp": 0,
+          "kind": "0225",
+          "dependency": "0204",
+          "updates": 90
+        }
+      ]
+    },
+    "independent_stage2": {
+      "assisted": true,
+      "via": [
+        "R020",
+        "R101",
+        "R203",
+        "R206",
+        "R202"
+      ],
+      "variants": 4,
+      "boss_start_hp": [
+        1,
+        1,
+        1
+      ],
+      "boss_zero_hp_ticks": [
+        1134,
+        1354,
+        1617
+      ],
+      "money_delta": 1700,
+      "ev2b_idle_resume": 2688,
+      "stone_initial_distances": [
+        3.375,
+        3.375
+      ],
+      "first_x_delta": [
+        -0.24,
+        0.24
+      ],
+      "plate_controls": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "climb_heights": [
+        4.4,
+        9.34
+      ],
+      "lever_approach_sides": 2,
+      "events": [
+        "A01",
+        "A02"
+      ],
+      "after_lever": [
+        "walk",
+        "punch"
+      ],
+      "r202_entry": 4225,
+      "stop": {
+        "tick": 4677,
+        "room": "R202",
+        "event": "EV09",
+        "pc": "003066D0",
+        "bank": 1,
+        "index": 2
+      },
+      "assists": [
+        "R101 to R203 shortcut, R203 intro marked viewed, 1 HP bosses, attack delay",
+        "scripted pads, player and stone placement, R206 enemies marked defeated",
+        "selected projectiles, effects, reverb and sound suppressed"
+      ],
+      "ordinary_fight_complete": false
+    }
+  },
+  "milestone_0c80c39f": {
+    "date": "2026-12-21",
     "native_receipt_created_utc": "2026-12-21T06:15:11.437549+00:00",
     "full_verification_source": "0c80c39f1c217e2803d8e0a3a62e44c369f61ae6",
     "native_tests_passed": 509,

@@ -5,6 +5,46 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage2-switches"></a>
+## Stage 2 stones, ledges and lever / 第二章压板、平台与拉杆
+
+Source `bdaaac23` passed 511 default and 20 optional native tests.
+All 11 Windows targets built. Four assisted CPU runs linked the R203
+fight, EV2B, the save menu, R206 and the R202 intro. Each run placed
+the bosses at 1 HP, skipped the R203 intro, delayed one attack, and
+suppressed selected projectiles, effects, sounds and reverb. We placed
+the player near each interaction and disabled R206 enemy spawns.
+The puzzle flags came from the game.
+
+| Check / 测试 | Observation / 观察 |
+| --- | --- |
+| Two pressure plates / 两块压板 | Each stone started 3.375 units from the target. Punches moved them by −0.24 and +0.24 on X in their first steps. Both triggered A01. / 两次出拳分别推动石头，随后触发 A01 |
+| Controls / 对照 | No punch left both plates off. One punch activated only the corresponding plate. / 不出拳时均未触发，单独出拳时仅触发对应压板 |
+| Two ledges / 两层平台 | Both step-ups ran phases 1–3. Final heights were 4.40 and 9.34. / 两次上台均经过完整的三个动作阶段 |
+| Lever / 拉杆 | Both approaches triggered the switch, temporary camera, door and A02. Walk or punch returned to idle. With no button the lever stayed idle. / 两侧均能触发机关并恢复操控，不按键时拉杆保持原位 |
+| Next room / 下一房间 | Entered R202 at tick 4,225. EV09 stopped at tick 4,677 in the nested room effect at `003066D0`. / 四次均进入 R202，停在开场的嵌套特效 |
+
+Separate tests covered a shield grab, five R206 recovery selectors
+and 69 EV09 particles across six records. The two longer eight-stage
+routes still skip fights and events. Each checked 86 visits, 91 objects,
+five enemies and a 46,080-byte slot 20 save while preserving the other
+three slots. After reload, R100 ran for 2,449 and 2,448 updates.
+No graphics were presented. Ordinary New Game remains verified through
+the R103 twin fight.
+
+源码 `bdaaac23` 已通过 511 项常规和 20 项可选测试，11 个 Windows
+目标构建成功。四组短测从 R101 直达 R203，跳过开场，将三名首领的血量
+各设为 1 点，延后一次攻击，并关闭部分远程弹、声音、混响和特效。
+击倒三名首领后，游戏播放 EV2B，玩家通过存档菜单进入 R206。
+测试程序关闭该房间的敌人，把玩家放到交互点附近，把石头放在压板范围外。
+压板、拉杆、开门和换房均由游戏逻辑处理。
+
+独立测试覆盖了持盾抓技、五名初始敌人的恢复动作，以及 EV09 中六条记录的
+69 个粒子。另两条八章辅助路线保留了部分跳关和跳过战斗的操作。两次均访问
+场景 86 次，检查 91 件物件和五名敌人，写入第 20 槽并保留其他三个存档。
+读回 R100 后分别运行 2,449 和 2,448 帧。本轮没有显示画面。
+普通新游戏无辅助路线仍验证到 R103 双首领战。
+
 <a id="boss-exit"></a>
 ## Stage 2 trio, outro and exit / 第二章三人战、过场与出口
 

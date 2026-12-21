@@ -9,15 +9,15 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**The Stage 2 trio can now fall and the player can leave for R206.**
-In Windows CPU tests we lowered each boss to 1 HP, punched all three
-and collected 1,700 gold. After the outro returned control, we moved
-the player to the exit and used the interaction button and save menu.
-Separate runs verified idle, punching and walking in R206.
-These tests skipped the intro, delayed an attack and suppressed some
-audio and effects. They ran without graphics. Ordinary New Game remains
-verified through the R103 twin fight.
-[Combat and room transition checks](docs/PROGRESS.md#boss-exit)
+**A Stage 2 test now runs from the trio fight into the R202 intro.**
+In Windows CPU tests the player defeated three bosses at 1 HP each,
+punched two stones onto pressure plates, climbed two ledges and
+pulled a lever to open the door. All four runs entered R202 and stopped
+at a nested effect in the intro. The tests placed the player and stones,
+skipped some enemies and suppressed selected sounds and effects.
+They ran without graphics. Ordinary New Game remains verified through
+the R103 twin fight.
+[Switch, gate and room transition checks](docs/PROGRESS.md#stage2-switches)
 
 ### Earlier builds
 
@@ -652,13 +652,13 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**第二章三名首领被击败后，玩家已能从出口进入 R206。**
-Windows 逻辑测试中，我们把三名首领的血量各调到 1 点，用出拳击倒他们，
-收取 1,700 金币。结尾过场结束后，我们把玩家移到出口前，再用交互键开门，
-在存档菜单选择继续。进房后分别验证了待机、出拳和走动。
-这段测试跳过了开场，延后了部分攻击，也关闭了部分音效和特效。
-本轮没有显示画面。普通新游戏无辅助路线仍验证到 R103 双首领战。
-[战斗和换房验证](docs/PROGRESS.md#boss-exit)
+**第二章的短测已从三人战连续跑到 R202 开场。**
+在 Windows 逻辑测试中，玩家击败三名各剩 1 点血的首领后进入 R206，
+出拳把两块石头推上压板，跳上两层平台，拉动开关并开门。
+四组测试都进入了 R202，随后在开场的一处嵌套特效停下。
+测试程序会摆放玩家和石头，跳过部分敌人、声音和特效。本轮没有显示画面。
+普通新游戏无辅助路线仍验证到 R103 双首领战。
+[机关、升门与换房验证](docs/PROGRESS.md#stage2-switches)
 
 ### 历史版本
 

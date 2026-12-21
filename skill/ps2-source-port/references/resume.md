@@ -1,5 +1,22 @@
 # God Hand — active native source-port checkpoint
 
+## R206 mechanisms and R202 entry, 2026-12-21
+
+* Baseline bdaaac23, docs/PROGRESS.md#stage2-switches. Start with
+  the R203 short combat route below. In R206, suppress enemy spawns
+  for the puzzle. Place both stones 3.375 units from their targets
+  on the inner X sides. After settling, aim from 2.25 or 2.60 units
+  behind each stone. One Square press per stone must produce a
+  distinct hit, a 0.24-unit first step and the original A01 event.
+* Place the player near each of the two step-up triggers. Confirm
+  PL00 state 31h phases 1, 2 and 3 twice. Approach the lever from
+  either side. Check camera 80, return to the player, A02, a raised
+  door and a fresh walk or punch. Use JMP1 and the save prompt.
+* The four assisted runs reached R202 tick 4225 and stopped in EV09
+  tick 4677 at 3066D0. The same effect stops direct entry at tick
+  1301. Check the nested room bank 1 group before assuming a missing
+  event bank. Keep first-watch and seen-intro enemy setup separate.
+
 ## R203 exit and R206 control, 2026-12-21
 
 * Baseline 0c80c39f, docs/PROGRESS.md#boss-exit. Shorten the three
