@@ -5,6 +5,45 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage4-transition"></a>
+## 2026-12-21 · R302 and R406 / 第三章过场与第四章半血演出
+
+At `f4582f07`, 544 standard tests and 20 optional tests passed.
+The clean Windows build covered 11 targets. Three assisted CPU runs visited
+86 rooms across 62 room IDs. Each checked 91 object placements, completed
+the credits route and wrote 46,080 bytes to slot 20. Three existing slots
+were unchanged. The runs returned to R100 for at least 2436 updates.
+
+* R302's intro removed the original boss, then a different handle returned
+  with the same 2021 HP. The harness set that actor to 1 HP and positioned
+  the player. Square took it to zero at tick 23013. After the unskipped
+  outro, the player returned to idle for 29 updates before teardown.
+* In R406 the intro was marked seen. At tick 27422 the harness reduced
+  the boss from 4142 to 1700 HP. The original threshold check triggered
+  the slowdown and EV18. After the slopes reversed, a timed exit and
+  scripted input took the player to R407. R401's boss entered with
+  2171 HP. Its fight was skipped after a brief live interval.
+* The route still shortcuts R101 to R104, uses player health protection
+  and skips other encounters including the final battles. In a separate
+  R801 test the boss entered with 12,000 HP. Its AI stopped at 23B968.
+  Ordinary New Game is still verified through R103. These CPU checks
+  do not assess rendering or the balance of a full fight.
+
+`f4582f07` 通过 544 项常规检查和 20 项可选检查，干净构建覆盖 11 个
+Windows 目标。三次辅助测试各经历 86 次房间访问，覆盖 62 个房间编号，
+核对 91 个物件。每次片尾后均向第 20 槽写入 46,080 字节，原有三个存档
+未改变，回到 R100 后至少继续运行 2436 帧。
+
+* 第三章 R302 的开场收走旧首领，过场后重新生成的首领仍有 2021 点血。
+  测试调整站位和血量后，玩家一拳击倒首领，完整播放战后过场。
+  玩家恢复待机 29 帧后开始切换到结算场景。
+* 第四章 R406 的开场标为已看。测试把首领从 4142 调至 1700 点血，
+  游戏自行判断阈值，触发慢动作和 EV18。坡道反转后，定时出口和脚本输入
+  让玩家进入 R407。R401 首领以 2171 点血登场，短暂运行后跳过战斗。
+* 测试使用锁血，从 R101 直接跳至 R104，还跳过部分战斗和最终决战。
+  单独进入 R801 时，首领以 12000 点血登场，停在 23B968 的 AI。
+  普通新游戏仍只验证到 R103。本轮没有评估画面和完整战斗难度。
+
 <a id="stage3-contact"></a>
 ## 2026-12-21 · R302 combat and results / 第三章首领战与结算
 

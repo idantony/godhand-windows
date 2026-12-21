@@ -2,6 +2,362 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-21",
+    "native_receipt_created_utc": "2026-12-21T12:49:44.502286+00:00",
+    "full_verification_source": "f4582f078853a1f1a98973f2f5cdc13ee7661587",
+    "native_tests_passed": 544,
+    "native_steps_passed": 1574,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 564,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Windows CPU replays with private controls and no graphics presentation. The same runtime source was used for native verification and Windows builds. Ordinary New Game remains verified through the R103 twins.",
+    "assisted_route": {
+      "via": [
+        "R020",
+        "R101",
+        "R104",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R200",
+        "R204",
+        "R201",
+        "R205",
+        "R203",
+        "R206",
+        "R202",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501",
+        "R503",
+        "R506",
+        "R505",
+        "R504",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R600",
+        "R606",
+        "R607",
+        "R608",
+        "R603",
+        "R601",
+        "R605",
+        "R604",
+        "R602",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R700",
+        "R702",
+        "R703",
+        "R701",
+        "R704",
+        "R021",
+        "R802",
+        "R800",
+        "R804",
+        "R800",
+        "R805",
+        "R800",
+        "R803",
+        "R800",
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "assisted": true,
+      "visits": 86,
+      "unique_room_ids": 62,
+      "minimum_updates_per_visit": 1,
+      "controls": [
+        "Checkpoint input, player health floor, inventory, positioning, timed doors, encounter and event skips",
+        "R101 to R104 shortcut, puzzle and defeat flags outside the tested sequence, early R601 and R604 exits, environmental and reverb bypasses, R800 direct JMP7 and final fights skipped",
+        "R203 intro marked viewed, matched RNG setup, delayed partner and three 1 HP enemies. R206 stone placement and enemies omitted. R202 intro played, both escorts and the leader set to 1 HP, player repositioned, leader decision held for the final punch. Normal escort retirement.",
+        "Event-relative warm poll, live DWM field, automated confirmations and accelerated decoding",
+        "R302 intro played, player repositioned with the returning boss at 1 HP for the final Square. No event skip in EV13 or EV14, no defeat or exit flag injected in this fight.",
+        "R406 intro marked seen, HP set to 1700 after entry, EV18 left running, timed door and scripted save selection. R401 entered briefly before skipping the remaining fight."
+      ],
+      "skip_ticks": 41230,
+      "full_ticks": 46510,
+      "final_r100_updates": {
+        "skip": 2445,
+        "full": 2436,
+        "reverse_order_skip": 2445
+      },
+      "staff_movie_frames_decoded": 5260,
+      "staff_visit": 83,
+      "staff_updates": {
+        "skip": 17,
+        "full": 5278
+      },
+      "save": {
+        "slot": 20,
+        "bytes": 46080,
+        "target": "R100",
+        "unchanged_slots": 3,
+        "matching_except": [
+          "RTC",
+          "checksum"
+        ],
+        "accumulated_stage_ticks": {
+          "skip": 45299,
+          "full": 45299,
+          "reverse_order_skip": 45299
+        },
+        "heat_rounded": 102,
+        "rank": 976
+      },
+      "match": "Room order and state transitions. Durations vary.",
+      "objects_by_room": {
+        "R203": 17,
+        "R206": 18,
+        "R608": 13,
+        "R601": 13,
+        "R604": 20,
+        "R703": 10
+      },
+      "placement_check": "Minimum unique live handles by authored type within each listed room visit, 91 total in each run. Interactions are not inferred.",
+      "live_enemies": [
+        {
+          "room": "R203",
+          "stamp": 0,
+          "kind": "0206",
+          "dependency": "020B",
+          "updates": 260
+        },
+        {
+          "room": "R203",
+          "stamp": 1,
+          "kind": "0206",
+          "dependency": "0208",
+          "updates": 480
+        },
+        {
+          "room": "R203",
+          "stamp": 2,
+          "kind": "0206",
+          "dependency": "021C",
+          "updates": 743
+        },
+        {
+          "room": "R202",
+          "stamp": 0,
+          "kind": "0203",
+          "dependency": "0251",
+          "updates": 414
+        },
+        {
+          "room": "R202",
+          "stamp": 1,
+          "kind": "0203",
+          "dependency": "0205",
+          "updates": 303,
+          "reverse_order_updates": 355
+        },
+        {
+          "room": "R202",
+          "stamp": 2,
+          "kind": "0203",
+          "dependency": "0205",
+          "updates": 355,
+          "reverse_order_updates": 303
+        },
+        {
+          "room": "R608",
+          "stamp": 0,
+          "kind": "0214",
+          "dependency": "020A",
+          "updates": 127
+        },
+        {
+          "room": "R604",
+          "stamp": 0,
+          "kind": "0225",
+          "dependency": "0204",
+          "updates": 90
+        }
+      ],
+      "stage2_chain": {
+        "r203_hp_zero": [
+          12614,
+          12834,
+          13097
+        ],
+        "money_delta": 1700,
+        "ev2b_resume": 14168,
+        "r206_first_x_delta": [
+          -0.24,
+          0.24
+        ],
+        "climb_heights": [
+          4.4,
+          9.34
+        ],
+        "events": [
+          "A01",
+          "A02",
+          "EV09",
+          "EV10"
+        ],
+        "r202_entry": 15705,
+        "r202_hp_zero": 18035,
+        "r021_entry": 19020,
+        "r202_zero_order": [
+          1,
+          2,
+          0
+        ],
+        "r202_reverse_zero_order": [
+          2,
+          1,
+          0
+        ],
+        "r202_escort_hp_zero": [
+          17924,
+          17976
+        ],
+        "r202_pause": [
+          18128,
+          19013
+        ],
+        "r202_teardown": 19014
+      },
+      "reverse_order_skip_ticks": 41230,
+      "stage3_chain": {
+        "r302_entry": 21272,
+        "initial_hp": 2021,
+        "removed": 21300,
+        "scene_load_updates": 14,
+        "replacement": 22982,
+        "restored_hp": 2021,
+        "one_hp": 22996,
+        "square": 23003,
+        "zero": 23013,
+        "pause": [
+          23070,
+          24066
+        ],
+        "recovered_idle": 24067,
+        "teardown": 24096,
+        "r021_entry": 24102,
+        "money_delta": 0,
+        "scope": "Intro removes the original actor. The replacement returns with the same HP and remains the subject of the finishing hit."
+      },
+      "stage4_chain": {
+        "r406_entry": 27372,
+        "hp_initial": 4142,
+        "hp_assisted": 1700,
+        "hp_change": 27422,
+        "live_updates": 129,
+        "slowdown_updates": 75,
+        "reverse_slope_updates": 100,
+        "player_recovered": 28911,
+        "r407_entry": 29321,
+        "r401_initial_hp": 2171,
+        "r401_updates": [
+          40,
+          38,
+          40
+        ],
+        "scope": "R406 threshold, EV18 and timed exit. R401 presence only."
+      }
+    },
+    "replay_source": "f4582f078853a1f1a98973f2f5cdc13ee7661587",
+    "independent_stage3": {
+      "room": "R302",
+      "scope": "Isolated replays using 1 HP or repeated strikes, with event skips and full playback checked separately.",
+      "cases": 6,
+      "confirmed_lethal_transfers": 4,
+      "results_ticks": [
+        1198,
+        3691,
+        1112,
+        1152
+      ],
+      "full_health_hits": [
+        [
+          2112,
+          2109,
+          2103
+        ],
+        [
+          2112,
+          2109,
+          2106
+        ]
+      ],
+      "frontiers": [
+        "002147D0",
+        "0023AFD8"
+      ]
+    },
+    "later_room_entries": {
+      "scope": "Assisted Windows CPU runs from direct room entries",
+      "r406": {
+        "entry_hp": 4250,
+        "frontier": "00262AA8"
+      },
+      "r602": {
+        "frontier": "0000C728"
+      },
+      "r801": {
+        "entry_hp": 12000,
+        "frontier": "0023B968",
+        "lights": 3
+      },
+      "r401": {
+        "initial_hp": 2225,
+        "live_enemy_updates": 926
+      },
+      "r504": {
+        "stamp": 1,
+        "initial_hp": 1283,
+        "live_enemy_updates": 930,
+        "assistance": "Reverb bypass active"
+      }
+    }
+  },
+  "milestone_979bbc97": {
+    "date": "2026-12-21",
     "native_receipt_created_utc": "2026-12-21T11:42:14.970434+00:00",
     "full_verification_source": "70d2552609067faf300cbb10ef50e12aeaafc646",
     "native_tests_passed": 536,

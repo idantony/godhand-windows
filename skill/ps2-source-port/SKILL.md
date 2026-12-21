@@ -795,6 +795,15 @@ fewer ticks alive than the minimum on an endurance test. Check an
 unbroken positive-to-zero transition on the same handle separately.
 A scene skip that loses the actor does not establish a defeat.
 
+For an intro that removes an enemy and later recreates it, start the
+recording before the old handle disappears. In this project's
+`check-combat-outro.py`, use `--intro-reload` for the single-target
+case. Check the intervening load, new identity and restored HP before
+setting up a lethal hit. A low-HP write made before the reload can
+disappear along with the original actor. For a phase change, write HP
+once across the threshold. Let the game run its own timer, cutscene,
+geometry update and exit. Keep a separate test for the first attack.
+
 When adding an encounter to a long replay, compare the first destination
 update to the previous recording. Shift only later absolute inputs,
 including extra polls. Convert the observed tick to the input tape's

@@ -1,5 +1,19 @@
 # God Hand — active native source-port checkpoint
 
+## R302 reload and R406 half-health sequence, 2026-12-21
+
+* Source f4582f07. Use the current milestone in docs/progress.json.
+  For R302 add --intro-reload --stamps 0 --exit-room 0x21
+  --idle-before-exit 29 --min-pause 80 to the combat outro check.
+  Start before EV13. Expect a new handle with preserved HP, then the
+  assisted KO. Keep the direct R202 teardown check independent.
+* For R406 keep EV18 enabled. Mark EV17 seen to isolate the threshold,
+  lower stamp 0 to 1700 on live update 30, and keep the timed exit
+  after control returns. An uncut EV17 on its own reaches the next
+  combat decision at 262AA8. R401's opening AI runs. R801 reaches
+  23B968 with live hit volumes, aim points and lights. Retain explicit
+  assistance labels for all later skips.
+
 ## Stage 3 contact and results, 2026-12-21
 
 * Source 70d25526. See docs/progress.json for all three assisted runs.

@@ -9,13 +9,14 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Three assisted runs defeated the Stage 3 boss with a punch, reached results
-and saved after the credits.** The Windows CPU tests set the boss to
-1 HP, positioned the player and timed the attack. They skipped some
-events and other fights. A separate hit at full health took the boss
-from 2112 to 2109 HP. Ordinary New Game remains verified through the
-Stage 1 twins in R103. These checks ran without graphics presentation.
-[Combat, saves and open issues](docs/PROGRESS.md#stage3-contact)
+**Three assisted Windows runs played both Stage 3 boss scenes and the
+Stage 4 half-health sequence, saved after the credits and returned to R100.**
+The test positioned the player and set the Stage 3 boss to 1 HP for
+the finishing punch. In Stage 4 it lowered the boss to 1700 HP to trigger
+the scene and slope reversal. The CPU tests skipped other fights and ran
+without graphics presentation. Ordinary New Game remains verified through
+the Stage 1 twins in R103.
+[Combat, saves and remaining gaps](docs/PROGRESS.md#stage4-transition)
 
 ### Earlier builds
 
@@ -677,11 +678,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**三条辅助路线都已在第三章出拳击倒首领，进入结算并在片尾后存档。**
-Windows 逻辑测试把首领调至 1 点血，自动走位和出拳，跳过部分过场和其他战斗。
-另一次保留满血的短测中，一拳使首领从 2112 降至 2109。
-普通新游戏仍只验证到第一章 R103 双首领战。本轮未显示画面。
-[战斗与存档记录、未解决的问题](docs/PROGRESS.md#stage3-contact)
+**三次 Windows 辅助测试都跑完了第三章首领战前后的过场和第四章半血演出，片尾后存档并回到 R100。**
+测试中自动调整了站位，把第三章首领调到 1 点血后用拳击倒。第四章首领调到
+1700 点血后，游戏触发了过场和坡道反转。测试跳过了其他部分战斗，未显示画面。
+普通新游戏仍只验证到第一章 R103 双首领战。
+[战斗与存档记录、待修问题](docs/PROGRESS.md#stage4-transition)
 
 ### 历史版本
 
