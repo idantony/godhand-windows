@@ -220,6 +220,7 @@ struct gh_game_services {
  gh_r207_allocation r304_work;gh_om_runtime_create r304_mount;
  uint8_t r304_init_stage;uint32_t r304_task_frontier;
  gh_r207_allocation r608_work;gh_object_resource_load r608_load;uint32_t r608_frontier;uint8_t r608_stage,r608_bridge_cursor,r608_bridge_pending,r608_area_cursor;
+ uint8_t r608_float_cursor,r608_float_phase;float r608_float_start[3],r608_float_end[3],r608_float_duration;
  gh_r207_allocation r607_work;gh_enemy_ems_set_call r607_set;uint8_t r607_stage,r607_cursor,r607_spawn_phase,r607_door_cursor;
  gh_r207_allocation r601_work;gh_object_resource_load r601_load;gh_enemy_ems_set_call r601_set;gh_om_runtime_create r601_spawner;uint32_t r601_frontier;uint8_t r601_stage,r601_route,r601_release_cursor,r601_spawn_cursor;
  gh_r207_allocation r603_work;gh_om_box_item_drop r603_item;gh_at_native_unit r603_messages[5];uint32_t r603_frontier;uint8_t r603_stage,r603_battle_phase,r603_cursor,r603_seen,r603_last,r603_intro_pending,r603_start_done;
@@ -506,7 +507,7 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  s->r607_work=(gh_r207_allocation){0};s->r607_set=(gh_enemy_ems_set_call){0};s->r607_stage=s->r607_cursor=s->r607_spawn_phase=s->r607_door_cursor=0;
  if(s->r608_work.pointer&&gh_heap_release(s->b.assets->heap,s->r608_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
- s->r608_work=(gh_r207_allocation){0};s->r608_load=(gh_object_resource_load){0};s->r608_frontier=0;s->r608_stage=s->r608_bridge_cursor=s->r608_bridge_pending=s->r608_area_cursor=0;
+ s->r608_work=(gh_r207_allocation){0};s->r608_load=(gh_object_resource_load){0};s->r608_frontier=0;s->r608_stage=s->r608_bridge_cursor=s->r608_bridge_pending=s->r608_area_cursor=0;s->r608_float_cursor=s->r608_float_phase=0;memset(s->r608_float_start,0,12);memset(s->r608_float_end,0,12);s->r608_float_duration=0;
  s->r300_load=(gh_object_resource_load){0};
  if(s->r604_work.pointer&&gh_heap_release(s->b.assets->heap,s->r604_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
@@ -9528,11 +9529,67 @@ static int room_player_attack_action_enabled(gh_game_services*s,int*out,uint32_t
  *out=!u32(v->bytes+0x6a0)&&hp>0&&!(u32(v->bytes+0x15f4)&0x400000u)&&!s->b.init->enemies[0x53c]&&(v->bytes[0x15f5]&1);
  return 0;
 }
+static float room_r608_float_number(const uint8_t*p){float f;memcpy(&f,p,4);return f;}
+static int room_r608_float_prepare_body(gh_game_services*s,uint32_t*pc)
+{
+ static const char*names[]={"Float01","Float02","Float03"};uint8_t*work=s->r608_work.pointer;
+ while(s->r608_float_cursor<3){const unsigned i=s->r608_float_cursor;gh_om_object*o=NULL;
+  if(room_r206_find(s,names[i],0x421,&o,pc))return 1;
+  if(s->r608_float_phase&&(!o||o->handle!=u32(work+8+4*i))){*pc=0x14fd98;return 1;}
+  w32(work+8+4*i,o?o->handle:0);
+  if(!o){s->r608_float_cursor++;s->r608_float_phase=0;continue;}
+  if(!o->initialization||gh_ol21_registered_owner(&o->initialization->model,NULL)!=o){*pc=0x14fd98;return 1;}
+  if(!s->r608_float_phase){gh_at_native_unit area,a,b;
+   if(gh_scene_at_find_id_002c3118(&s->scene_at,8+i,&area)||!area.bytes||area.size!=0x9c||u32(area.bytes+0x48)||
+      gh_scene_at_find_id_002c3118(&s->scene_at,2+2*i,&a)||!a.bytes||
+      gh_scene_at_find_id_002c3118(&s->scene_at,3+2*i,&b)||!b.bytes){*pc=0x2c3118;return 1;}
+   /* Original one shared four-vertex offset table, overwritten for each OM. */
+   for(unsigned j=0;j<4;j++)for(unsigned k=0;k<2;k++){
+    volatile float offset=room_r608_float_number(area.bytes+0x14+8*j+4*k)-room_r608_float_number(o->view.alias_f0+8*k);
+    memcpy(work+0x14+8*j+4*k,(const void*)&offset,4);
+   }
+   memset(s->r608_float_start,0,12);memset(s->r608_float_end,0,12);
+   if(gh_scene_at_center_002c0e78(a,s->r608_float_start)||gh_scene_at_center_002c0e78(b,s->r608_float_end)){*pc=0x2c0e78;return 1;}
+   s->r608_float_phase=1;
+  }
+  if(s->r608_float_phase==1){uint32_t draw;if(gh_game_mt_next_0030f348(&s->b.init->random,&draw)){*pc=0x31d020;return 1;}
+   const uint32_t bits=gh_frame_jitter_bits_0031d020_word(draw);float jitter;memcpy(&jitter,&bits,4);
+   volatile float value=jitter*30.0f;value=value+240.0f;s->r608_float_duration=value;s->r608_float_phase=2;
+  }
+  if(gh_ol21_init_move_0017db60(o,s->r608_float_start,s->r608_float_end,s->r608_float_duration,s->b.frame_random,pc))return 1;
+  s->r608_float_cursor++;s->r608_float_phase=0;
+ }
+ return 0;
+}
+static int room_r608_float_prepare(gh_game_services*s,uint32_t*pc)
+{
+ fenv_t env;if(feholdexcept(&env)){*pc=0xc94;return 1;}
+ if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);*pc=0xc94;return 1;}
+ const int result=room_r608_float_prepare_body(s,pc);if(fesetenv(&env)){*pc=0xc94;return 1;}return result;
+}
+static int room_r608_float_follow(gh_game_services*s,uint32_t*pc)
+{
+ static const char*names[]={"Float01","Float02","Float03"};const uint8_t*work=s->r608_work.pointer;
+ fenv_t env;if(feholdexcept(&env)){*pc=0xe48;return 1;}
+ if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);*pc=0xe48;return 1;}
+ int result=0;
+ for(unsigned i=0;i<3;i++)if(u32(work+8+4*i)){
+  gh_om_object*o=NULL;gh_at_native_unit area;
+  if(room_r206_find(s,names[i],0x421,&o,pc)||!o||o->handle!=u32(work+8+4*i)||!o->initialization||
+     gh_ol21_registered_owner(&o->initialization->model,NULL)!=o){*pc=0x14fd98;result=1;break;}
+  if(gh_scene_at_find_id_002c3118(&s->scene_at,8+i,&area)||!area.bytes||area.size!=0x9c||u32(area.bytes+0x48)){*pc=0x2c3118;result=1;break;}
+  for(unsigned j=0;j<4;j++)for(unsigned k=0;k<2;k++){
+   volatile float value=room_r608_float_number(o->view.alias_f0+8*k)+room_r608_float_number(work+0x14+8*j+4*k);
+   memcpy(area.bytes+0x14+8*j+4*k,(const void*)&value,4);
+  }
+ }
+ if(fesetenv(&env)){*pc=0xe48;return 1;}return result;
+}
 static void room_r608_float_areas(void*context,int32_t arg)
 {
  gh_game_services*s=context;uint32_t*pc=&s->r608_frontier;
  if(arg!=-1||!s->r608_work.pointer){*pc=0xe48;return;}
- for(;;){int enable;if(room_player_attack_action_enabled(s,&enable,pc))return;
+ for(;;){uint32_t follow_pc=0;if(room_r608_float_follow(s,&follow_pc)){*pc=follow_pc;return;}int enable;if(room_player_attack_action_enabled(s,&enable,pc))return;
   for(unsigned id=8;id<14;id++)if(room_set_area_enabled(s,(uint8_t)id,enable,pc))return;
   if(room_script_sleep(s,1,pc))return;
  }
@@ -9571,12 +9628,7 @@ static gh_scene_status room_r608_init(void*context,uint32_t*pc)
   }else {s->r608_frontier=0x1270;*pc=0x1270;s->frontier_module_code=60;return GH_SCENE_UNSUPPORTED;}
   s->r608_stage=5;
  }
- if(s->r608_stage==5){static const char*names[]={"Float01","Float02","Float03"};
-  for(unsigned i=0;i<3;i++){gh_om_object*o=NULL;if(room_r206_find(s,names[i],0x421,&o,pc))return GH_SCENE_CALLEE;
-   w32((uint8_t*)s->r608_work.pointer+8+i*4,o?o->handle:0);
-   if(o){*pc=0xc94;s->frontier_module_code=60;return GH_SCENE_UNSUPPORTED;}}
-  s->r608_stage=6;
- }
+ if(s->r608_stage==5){if(room_r608_float_prepare(s,pc)){s->frontier_module_code=*pc<0x100000?60:0;return GH_SCENE_CALLEE;}s->r608_stage=6;}
  while(s->r608_stage<12){const unsigned phase=s->r608_stage;
   if(phase==6){static const room_area_callback rows[]={{8,0xfb0,0},{9,0xfb0,1},{10,0xfb0,2},{11,0xfb0,3},{12,0xfb0,4},{13,0xfb0,5}};
    uint8_t cursor=(uint8_t)(s->r608_area_cursor+1);gh_scene_status e=bind_room_area_callbacks(s,rows,6,&cursor,pc);s->r608_area_cursor=(uint8_t)(cursor-1);if(e)return e;

@@ -35,20 +35,22 @@ gh_scene_dynamic_status gh_scene_dynamic_room_quit_0012ecf0(gh_scene_dynamic_own
  if(owner->update_active)return GH_DYNAMIC_BUSY;
  for(struct gh_scene_dynamic_box *box=owner->tables->pending_actor_head;box;box=box->next){
   uint32_t vtable;
-  if(box->original_bytes!=0x190||!box->allocation.pointer||
+  if((box->original_bytes!=0x190&&box->original_bytes!=0x100)||!box->allocation.pointer||
      (box->borrowed_slot&&*box->borrowed_slot!=box)){
    owner->frontier=0x12ecf0;
    return GH_DYNAMIC_UNSUPPORTED;
   }
   memcpy(&vtable,(const uint8_t*)box->allocation.pointer+0x5c,4);
-  if(vtable!=0x41d558){owner->frontier=0x12ecf0;return GH_DYNAMIC_UNSUPPORTED;}
+  if(vtable!=(box->original_bytes==0x190?0x41d558u:0x41d580u)){owner->frontier=0x12ecf0;return GH_DYNAMIC_UNSUPPORTED;}
  }
  while(owner->tables->pending_actor_head){
   struct gh_scene_dynamic_box *box=owner->tables->pending_actor_head;
   uint8_t *raw=box->allocation.pointer;
-  put(raw,0x5c,0x41d5a8); /* 12DC88 mode3 rebinds the base before free. */
+  const uint32_t derived=box->original_bytes==0x190?0x41d558u:0x41d580u;
+  /* 12DC88 (box) and 12D178 (quad) share the mode 3 destructor body. */
+  put(raw,0x5c,0x41d5a8);
   status=gh_scene_dynamic_box_abort(owner,box);
-  if(status){put(raw,0x5c,0x41d558);owner->frontier=0x30f5a0;return status;}
+  if(status){put(raw,0x5c,derived);owner->frontier=0x30f5a0;return status;}
  }
  owner->frontier=0;
  return GH_DYNAMIC_OK;

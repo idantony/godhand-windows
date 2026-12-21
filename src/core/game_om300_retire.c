@@ -796,7 +796,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
     *a_created=0;
    }
-  }else if(om_kind(object)==0x426||om_kind(object)==0x429||om_kind(object)==0x3b0||om_kind(object)==0x425||om_kind(object)==0x353||om_kind(object)==0x356||om_kind(object)==0x358||
+  }else if(om_kind(object)==0x421||om_kind(object)==0x422||om_kind(object)==0x426||om_kind(object)==0x429||om_kind(object)==0x3b0||om_kind(object)==0x425||om_kind(object)==0x353||om_kind(object)==0x356||om_kind(object)==0x358||
            om_kind(object)==0x35b||om_kind(object)==0x34e||om_kind(object)==0x40b||om_kind(object)==0x40f||om_kind(object)==0x41e||om_kind(object)==0x35e||om_kind(object)==0x35f||om_kind(object)==0x40a||om_kind(object)==0x40d||om_kind(object)==0x41d||om_kind(object)==0x424||om_kind(object)==0x3eb||
            om_kind(object)==0x311||om_kind(object)==0x3bd||gh_om_runtime_field_item(om_kind(object))||
            om_kind(object)==0x3da||om_kind(object)==0x308||om_kind(object)==0x351||r101_currency_item(object)){

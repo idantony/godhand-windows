@@ -4626,12 +4626,95 @@ static gh_object_step_status om31f_state1(gh_om_frame_state *f,gh_static_transfo
  return GH_OBJSTEP_OK;
 }
 
+/* Actual17D798/17E058. VU arithmetic is XYZ-only and the thresholds are
+ * squared XZ distances, including for actors above/below the platform. */
+static int ol21_near(const gh_title_player_view *platform,const gh_title_player_view *actor,float limit)
+{
+ const float dx=add(number(platform->alias_f0),-number(actor->alias_f0));
+ const float dz=add(number(platform->alias_f0+8),-number(actor->alias_f0+8));
+ return add(mul(dx,dx),mul(dz,dz))<=limit;
+}
+static gh_object_step_status ol21_move(gh_om_frame_state*s,uint32_t*pc)
+{
+ uint8_t*p=s->object->view.bytes;const gh_title_player_view*platform=&s->object->view;
+ const gh_title_player_view*player=s->environment.current_player;
+ if(gh_ol21_registered_owner(&s->object->initialization->model,NULL)!=s->object)
+  return fail(s,0x17d6b0,pc,GH_OBJSTEP_ARGUMENT);
+ if(!s->runtime_bound||!s->runtime.init||!s->runtime.canonical_rate)
+  return fail(s,0x292f50,pc,GH_OBJSTEP_UNSUPPORTED);
+ if(!s->environment_bound||!s->environment.player_binding_known||!player||!player->bytes||
+    player->size<0x15f8||!player->alias_f0||word(player->bytes+0x214)!=player->original_vtable214)
+  return fail(s,0x2db6b0,pc,GH_OBJSTEP_UNSUPPORTED);
+ const float rate=mul(number(s->runtime.init->enemies+0x548),*s->runtime.canonical_rate);
+ if(!isfinite(rate)||rate<0)return fail(s,0x292f50,pc,GH_OBJSTEP_ARGUMENT);
+ if(!s->special_phase){
+  for(unsigned k=0;k<3;k++)if(!isfinite(number(platform->alias_f0+4*k))||!isfinite(number(player->alias_f0+4*k))||
+     !isfinite(number(p+0x640+4*k)))return fail(s,0x17d798,pc,GH_OBJSTEP_ARGUMENT);
+  s->ol21.player=player;
+  memset(s->ol21.delta,0,sizeof(s->ol21.delta));s->ol21.cursor=0;s->runtime_rate=rate;
+  if(!p[0x2f5]){
+   for(unsigned k=0;k<3;k++){s->ol21.delta[k]=mul(number(p+0x640+k*4),rate);
+    const float value=add(number(platform->alias_f0+k*4),s->ol21.delta[k]);memcpy(platform->alias_f0+k*4,&value,4);}
+   const float x=number(platform->alias_f0);
+   if(x<=number(p+0x620)||number(p+0x630)<=x){put(p+0x640,word(p+0x640)^0x80000000u);put(p+0x648,word(p+0x648)^0x80000000u);}
+   float timer=add(number(p+0x604),-rate);memcpy(p+0x604,&timer,4);
+   if(timer<=0&&fabsf(add(number(p+0x610),-add(x,number(p+0x640))))<=fabsf(number(p+0x640))){p[0x2f5]=1;put(p+0x604,0x42700000);}
+  }else if(p[0x2f5]==1){const float timer=add(number(p+0x604),-rate);memcpy(p+0x604,&timer,4);
+   if(timer<=0){p[0x2f5]=0;put(p+0x604,0x42700000);}}
+  s->special_phase=1;
+ }else if(s->ol21.player!=player||memcmp(&s->runtime_rate,&rate,4))return fail(s,0x292f50,pc,GH_OBJSTEP_ARGUMENT);
+ if(s->special_phase==1){
+  if(player->bytes[0x15f4]&0x80)p[0x650]=0;
+  else{
+   if(ol21_near(platform,player,0x1.e66666p+1f)){
+    for(unsigned k=0;k<3;k++){const float v=add(number(player->alias_f0+4*k),s->ol21.delta[k]);memcpy(player->alias_f0+4*k,&v,4);}
+    memmove(player->bytes+0x490,player->alias_f0,12);memmove(player->bytes+0x650,s->ol21.delta,12); /*12CDF0*/
+   }
+   if(!p[0x650]){
+    if(ol21_near(platform,player,0x1.533334p+2f)){
+     /* 17D9F4's transformed local vector is dead. 17DA14..64 computes
+      * (platform-player)*0.5 then adds it to PL00, preserving W. */
+     for(unsigned k=0;k<3;k++){const float difference=add(number(platform->alias_f0+4*k),-number(player->alias_f0+4*k));
+      const float value=add(number(player->alias_f0+4*k),mul(difference,.5f));memcpy(player->alias_f0+4*k,&value,4);}
+     memmove(player->bytes+0x490,player->alias_f0,12);
+    }p[0x650]=1;
+   }
+  }s->special_phase=2;
+ }
+ if(s->special_phase==2){
+  const gh_room_pools*pools=s->factory->bindings.pools;const gh_room_vector*v;
+  if(gh_room_registry_view(pools,0x754c58,&v)||s->ol21.cursor>v->count)return fail(s,0x14fd98,pc,GH_OBJSTEP_UNSUPPORTED);
+  while(s->ol21.cursor<v->count){const uint32_t handle=word((const uint8_t*)v->allocation.pointer+4*s->ol21.cursor);
+   /* 17DABC walks the shared actor list, including PL00 and live enemies.
+    * PL00 has already received its displacement in the preceding pass. */
+   gh_title_player_view actor={0};uint32_t at=0;
+   if(s->runtime.resolve_actor ? s->runtime.resolve_actor(s->runtime.context,handle,&actor,&at)!=GH_OBJSTEP_OK :
+      gh_om_factory_object_view(s->factory,handle,&actor)!=GH_PLACE_OK)
+    return fail(s,0x14fd98,pc,GH_OBJSTEP_UNSUPPORTED);
+   if(!actor.bytes||actor.size<0x300)return fail(s,0x14fd98,pc,GH_OBJSTEP_UNSUPPORTED);
+   const unsigned kind=half(actor.bytes+0x2fe);
+   if(kind!=0x421&&kind!=0x100&&!actor.alias_f0)return fail(s,0x17dad4,pc,GH_OBJSTEP_UNSUPPORTED);
+   if(kind!=0x421&&kind!=0x100&&ol21_near(platform,&actor,0x1.e66666p+1f))
+    for(unsigned k=0;k<3;k++){const float value=add(number(actor.alias_f0+4*k),s->ol21.delta[k]);memcpy(actor.alias_f0+4*k,&value,4);}
+   s->ol21.cursor++;
+  }s->special_phase=3;
+ }
+ if(s->special_phase==3){float timer=add(number(p+0x608),-rate);if(timer<0)timer=0;memcpy(p+0x608,&timer,4);s->special_phase=4;}
+ return GH_OBJSTEP_OK;
+}
+
 static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f){
  uint8_t*p=s->object->view.bytes;gh_om_init_state*c=common(s);
  if(!s->phase){if(word((const uint8_t*)w+0x5d8)&0x20000000u){s->complete=1;return GH_OBJSTEP_OK;}put(p+0x5b4,0);s->phase=1;}
  if(s->phase==1&&s->object->source.type==0x421){
-  /* Original17D798 carries PL00 and every other nearby dynamic OM. */
-  return fail(s,p[0x2f4]?0x17d6b0:0x17d798,f,GH_OBJSTEP_UNSUPPORTED);
+  if(p[0x2f4]==1){gh_object_step_status e=remove_object(s,f);if(e)return e;
+   if(!s->runtime_bound||!s->runtime.init||!s->runtime.canonical_rate)return fail(s,0x292f50,f,GH_OBJSTEP_UNSUPPORTED);
+   const float rate=mul(number(s->runtime.init->enemies+0x548),*s->runtime.canonical_rate);if(!isfinite(rate)||rate<0)return fail(s,0x292f50,f,GH_OBJSTEP_ARGUMENT);
+   float timer=add(number(p+0x608),-rate);if(timer<0)timer=0;memcpy(p+0x608,&timer,4);
+  }
+  else if(!p[0x2f4]){gh_object_step_status e=ol21_move(s,f);if(e)return e;}
+  else return fail(s,0x17d6b0,f,GH_OBJSTEP_UNSUPPORTED);
+  s->phase=4;
  }
  if(s->phase==1&&s->object->source.type==0x422){
   if(p[0x2f4]==3){gh_object_step_status e=remove_object(s,f);if(e)return e;}

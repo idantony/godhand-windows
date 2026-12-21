@@ -81,7 +81,8 @@ typedef struct {const gh_om_factory *factory;gh_om_object *object;
  gh_om_box_item_drop box_item_drop;
  gh_om_item_pickup pickup;
  gh_om_sub_binding sub_motion;gh_effect_create_call activation_effect;uint8_t om35d_activation_stage;
- uint8_t runtime_bound,special_phase,box_lottery_phase;} gh_om_frame_state;
+ uint8_t runtime_bound,special_phase,box_lottery_phase;
+ struct {float delta[3];uint32_t cursor;const gh_title_player_view*player;} ol21;} gh_om_frame_state;
 /* REL1D4's constructor-only mount, with no virtual Init or first node. */
 int gh_om_pending_mount(const gh_om_object *,const gh_boot_work *);
 gh_object_step_status gh_om_frame_move(gh_om_frame_state *,const gh_om_factory *,const gh_object_move_request *,const gh_boot_work *,gh_static_transform_policy,uint32_t *frontier);
