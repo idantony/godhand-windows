@@ -136,7 +136,8 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
   const int collateral=part==-1&&scale==1.0f&&!emitter->actor&&!emitter->selector&&
      !emitter->model&&!emitter->part&&
      (gh_effect_core_radial_record_bound(c->b.storage.effects,emitter->record)||
-      gh_effect_event_radial_record_bound(c->b.storage.effects,emitter->record));
+      gh_effect_event_radial_record_bound(c->b.storage.effects,emitter->record)||
+      (w(source+0x18c)==3&&gh_effect_ambient_position_bound(c->b.storage.effects,emitter->record)));
   const int roulette_release=w(emitter->payload+0x18c)==0x002e0000u&&
       gh_effect_roulette_release_radial_row(emitter->record)&&
       gh_effect_player_attachment_emitter_is_bound(emitter);

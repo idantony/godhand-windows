@@ -878,6 +878,25 @@ static int room_radial_profile(gh_effect_view record)
        word(r+0x2a4)==0x41100000u&&!word(r+0x2a8)&&word(r+0x2ac)==0x41100000u;
 }
 
+/* R601 SSD group zero has a persistent and a burst type-0 emitter.
+ * Both use 301C20/2FD610, independent of the class-2 ring operation. */
+static int ambient_position_profile(gh_effect_view record)
+{
+    const uint8_t*r=record.bytes;
+    if(!r||record.size!=0x2f0)return 0;
+    const int idle=word(r)==0x1efe0010u&&word(r+0xbc)==0x00ff0701u&&word(r+0xc0)==0xffff0000u;
+    const int burst=word(r)==0x1efe8010u&&word(r+0xbc)==0x00ff000bu&&word(r+0xc0)==0x00010000u;
+    return (idle||burst)&&word(r+4)==0x00a01000u&&word(r+0x128)==0xff000100u&&
+        word(r+0x12c)==0xff000101u&&word(r+0x130)==1&&!word(r+0x134)&&
+        !word(r+0x2a0)&&word(r+0x2a4)==0x40000000u&&!word(r+0x2a8)&&
+        word(r+0x2ac)==0x40333333u&&word(r+0x2b0)==0x32000000u&&
+        !word(r+0x2b4)&&word(r+0x2b8)==0x46u;
+}
+int gh_effect_ambient_position_bound(gh_game_effects *effects,gh_effect_view record)
+{
+    return ambient_position_profile(record)&&gh_effect_ambient_row_is_bound(effects,0,record);
+}
+
 int gh_effect_event_radial_record_bound(const gh_game_effects *effects,gh_effect_view record)
 {
     gh_effect_view group;
@@ -935,7 +954,7 @@ static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view re
     if ((!transform_radial&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
          !gh_effect_roulette_release_radial_row(record)&&
          !(amplitude_scale==1.0f && (core0b_radial_profile(record)||core0c_radial_profile(record)||
-           core40_radial_profile(record)||ev04_radial_profile(record)||room_radial_profile(record)))) || !isfinite(amplitude_scale) ||
+           core40_radial_profile(record)||ev04_radial_profile(record)||room_radial_profile(record)||ambient_position_profile(record)))) || !isfinite(amplitude_scale) ||
         !(word(r + 4) & 0x200000u)) return GH_EFFECT_UNSUPPORTED;
     uint32_t seed = word(p + 0x220);
     float random = take_random_signed(&seed);
@@ -1054,7 +1073,8 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const uint32_t flags = word(r + 4);
     const int collateral=v->type==0&&!v->actor&&!v->selector&&
         (gh_effect_core_radial_record_bound(effects,v->record)||
-         gh_effect_event_radial_record_bound(effects,v->record));
+         gh_effect_event_radial_record_bound(effects,v->record)||
+         (word(v->payload+0x23a)==3&&gh_effect_ambient_position_bound(effects,v->record)));
     const int roulette=word(v->payload+0x23a)==0x002e0000u&&
         gh_effect_roulette_release_radial_row(v->record)&&
         gh_effect_player_attachment_esp_is_bound(effects,v);
