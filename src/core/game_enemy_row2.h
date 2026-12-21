@@ -41,6 +41,7 @@ int gh_enemy252_is_r302_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy225_is_r604_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage5_is_cem00_entry(const gh_enemy_request *,uint16_t room);
+int gh_enemy_stage6_is_cem00_entry(const gh_enemy_request *,uint16_t room);
 /* Outputs remain untouched for a flag/dependency with no recovered exchange. */
 int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t flags,unsigned *,uint32_t *runtime_dependency);
 int gh_enemy203_is_r104_entry(const gh_enemy_request *,uint16_t room);

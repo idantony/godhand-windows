@@ -1450,7 +1450,9 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             gh_enemy_entry_has_registered_transform_resource(actor->entry);
         const int native_spring_caller=s->enemy&&actor->entry==&s->enemy->entry&&
             actor->motion==&s->enemy->motion.motion&&
-            gh_late_boss_placement(&actor->entry->request,actor->entry->b.work->room)&&
+            (gh_late_boss_placement(&actor->entry->request,actor->entry->b.work->room)||
+             (gh_enemy_stage6_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
+              (actor->entry->request.dependency_kind==0x201||actor->entry->request.dependency_kind==0x21a)))&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         if(s->enemy&&(native_spring_caller||((dependency==0x214||dependency==0x215)&&
             gh_enemy204_is_r103_entry(&actor->entry->request,actor->entry->b.work->room))||
@@ -8564,7 +8566,17 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int stage3=gh_enemy_stage3_is_cem00_entry(&enemy->entry.request,work->room);
     const int stage4=gh_enemy_stage4_is_cem00_entry(&enemy->entry.request,work->room);
     const int stage5=gh_enemy_stage5_is_cem00_entry(&enemy->entry.request,work->room);
-    const int held=weapon!=0&&!((stage2||stage3||stage4)&&weapon==0x366);
+    /* R600/R601 ordinary EM01/EM1A 433170[0] wait. The real EMS,
+     * own motion resource and original left-hand attachment certify it. */
+    const int stage6=gh_enemy_stage6_is_cem00_entry(&enemy->entry.request,work->room)&&!appearance&&
+        (enemy->entry.request.dependency_kind==0x201||enemy->entry.request.dependency_kind==0x21a)&&
+        registered_motion(&s->runtime)&&registered_own_motion_resource(s)&&
+        motion->b.model==&enemy->entry.initialize.model.model&&motion->b.model->motion_owner==motion&&
+        gh_enemy_entry_model_has_registered_resource(motion->b.model)&&!p[0x17c3]&&
+        !enemy->timers.loose&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&
+        (!weapon||(weapon==0x366&&gh_registered_equipment_owner(&enemy->entry,
+          gh_enemy_timers_held_weapon(&enemy->timers),0x366)));
+    const int held=weapon!=0&&!((stage2||stage3||stage4||stage6)&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
     uint32_t pc=0;
@@ -8581,9 +8593,9 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
           motion->b.resource==enemy->entry.resource.bytes&&enemy->entry.request.dependency_kind==dependency));
     uint32_t expected=enemy->entry.request.dependency_kind;
     unsigned exchange=0;
-    if(stage3||stage4||stage5)gh_enemy_texture_exchange_selection_002082c0(expected,enemy->entry.request.dependency_flags,
+    if(stage3||stage4||stage5||stage6)gh_enemy_texture_exchange_selection_002082c0(expected,enemy->entry.request.dependency_flags,
         &exchange,&expected);
-    const int em0b=(stage3||stage4||stage5)&&appearance==enemy->entry.request.appearance&&
+    const int em0b=(stage3||stage4||stage5||stage6)&&appearance==enemy->entry.request.appearance&&
         stamp==enemy->entry.request.entry_number&&expected==dependency&&!held&&
         registered_motion(&s->runtime)&&motion->b.model==&enemy->entry.initialize.model.model&&
         gh_enemy_entry_model_has_registered_resource(motion->b.model);
@@ -8698,6 +8710,12 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                 if(appearance)return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
                 offset=enter?(em03?0x648:0x828):(em03?0x7b4:0x414);
                 sequence=enter&&em03?0x9c:offset+4;
+            }else if(stage6){
+                /* 4331E0[201/default,228]->20FCA8, [21A,22C]->20FCE8.
+                 * Phase2 uses433E70 ->210B04 or210B24, unchanged. */
+                const int tall=dependency==0x21a||dependency==0x22c;
+                offset=enter?(tall?0x10a8:0x98):(tall?0x1420:0x414);
+                sequence=offset+4;
             }else if(em0b){
                 /* 433170 dispatches on appearance, then the live post-TXE
                  * dependency. EM05 appearance 5 does not reuse its Init pair. */

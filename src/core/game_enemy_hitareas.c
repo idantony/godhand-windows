@@ -69,7 +69,14 @@ gh_actor_motion_status gh_enemy_hitareas_initialize_00207018(gh_enemy_hitareas*s
   for(;s->body_cursor<4;s->body_cursor++){unsigned i=s->body_cursor;const gh_actor_part*part;if(gh_actor_model_part_at(m,parts[i],&part)){s->frontier=0x1fdaf0;return GH_ACTOR_MOTION_UNSUPPORTED;}
    uint32_t radius;
    if(!gh_enemy202_body_radius_002070cc(scale,radii[i],&radius)){
-    s->frontier=0x2070cc;return GH_ACTOR_MOTION_UNSUPPORTED;
+    if(scale!=0x3fa00000||word(p,0x564)!=0x210||!gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)){
+     s->frontier=0x2070cc;return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
+    /* Original202A04 scale1.25, same positive binary32 MUL/chop as2070CC.
+     * Keep the other radius domain and every unrelated actor unchanged. */
+    const uint64_t product=UINT64_C(0xa00000)*((radii[i]&0x7fffffu)|0x800000u);
+    const unsigned normalized=(unsigned)(product>>47);
+    radius=((125u+normalized)<<23)|((uint32_t)(product>>(23+normalized))&0x7fffffu);
    }
    if(gh_hitarea_add_sphere_001fdaf0(&s->units[0],b,part->bytes+0x80,zero,radius,&s->indices[i],&s->frontier))return GH_ACTOR_MOTION_UNSUPPORTED;put(p,0x69c+i*4,(uint32_t)s->indices[i]);
   }s->stage=3;

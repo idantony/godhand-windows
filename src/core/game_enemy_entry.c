@@ -351,7 +351,8 @@ int gh_enemy_entry_model_requests_weapon(const gh_actor_model *model,uint16_t ki
  if(!gh_enemy_entry_model_has_registered_resource(model)||
     !gh_enemy_is_cem00_placement(&model->enemy_entry->request,model->work->room))return 0;
  const unsigned items=model->enemy_entry->request.flags&255u;
- return (kind==0x366&&items==8)||(kind==0x368&&items==0x10)||(kind==0x3b7&&items==0x20);
+ return (kind==0x366&&items==8)||(kind==0x368&&items==0x10)||(kind==0x3b7&&items==0x20)||
+    (kind==0x363&&items==4&&gh_enemy_stage6_is_cem00_entry(&model->enemy_entry->request,model->work->room));
 }
 
 typedef enum { ORDINARY_ENTRY, HEAVY_ENTRY, DEVIL_ENTRY, SCENERY_ENTRY } entry_profile;

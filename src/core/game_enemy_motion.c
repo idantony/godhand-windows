@@ -33,6 +33,9 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x21a:case 0x21c:case 0x21e:case 0x22f:case 0x249:case 0x24e:case 0x248:case 0x24c:case 0x21d:case 0x22c:case 0x22e:first=0x10a8;break;
    case 0x205:case 0x206:case 0x208:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
+   case 0x209:first=0x3418;break; /*203840.*/
+   case 0x210:first=0xfbc;break; /*203854: same MOT candidate, no SEQ.*/
+   case 0x225:first=0x3c88;break; /*203750.*/
    case 0x252:first=0x24ec;break; /* Original203764. */
    case 0x278:first=0x1fb0;break; /* 42D4C0 ->20378C */
    }
@@ -46,6 +49,10 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     if(e->request.appearance==1){first=0xbd8;detail=2;} /* 203A9C */
     if(e->request.appearance==5){first=word(p,0x564)==0x205?0x1560:0x1438;detail=3;} /* 203B8C/203BE0 */
    }
+   if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==5){
+    first=word(p,0x564)==0x21a?0x1438:0x3fc;detail=3; /*203B3C/default or203B8C.*/
+   }
+   if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==29)first=0x10a8; /*20415C.*/
    if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){first=0x1418;detail=1;} /* 203978 ->203A20. */
    if(gh_enemy278_is_r303_partner(&e->request,e->b.work->room))first=0xcf8; /* 203F08. */
    if(gh_enemy214_is_r608_entry(&e->request,e->b.work->room)){
@@ -64,7 +71,8 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    }
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);
-   substate=late?late->state:gh_enemy214_is_r608_entry(&e->request,e->b.work->room)?0x68:(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==0x1a)?0x90:gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
+   if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x210)b=a; /*203864 delay-slot copies s0 to s1.*/
+   substate=gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==29?0x93:late?late->state:gh_enemy214_is_r608_entry(&e->request,e->b.work->room)?0x68:(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==0x1a)?0x90:gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}

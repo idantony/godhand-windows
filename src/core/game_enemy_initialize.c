@@ -69,7 +69,7 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
   const uint32_t offset=word(resource->bytes,directory);
   if(offset<directory+4||offset>=resource->file_extent){s->frontier=0x2024f8;return GH_ACTOR_MODEL_BOUNDS;}
   gh_effect_view bank={resource->bytes+offset,resource->file_extent-offset};
-  if(r->object_kind==0x20b||r->object_kind==0x20a||r->object_kind==0x210){
+  if(r->object_kind==0x20b||r->object_kind==0x20a||r->object_kind==0x210||r->object_kind==0x20d){
    gh_bundle_entry member;
    if(gh_enemy_resource_directory_entry(resource,directory,"EFF",&member)){
     s->frontier=0x2027a0;return GH_ACTOR_MODEL_BOUNDS;

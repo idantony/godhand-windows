@@ -325,6 +325,9 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
     if(s->attach_stage&&(s->parent!=parent||s->parent_model!=parent_model||
         s->actors!=actors||s->scroll!=scroll))return GH_ACTOR_MODEL_BUSY;
     const uint32_t parent_kind=word(parent->bytes+0x564);
+    const int stage6_weapon=s->weapon->kind==0x363&&
+        s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
+        gh_enemy_entry_model_requests_weapon(parent_model,0x363)&&parent==&parent_model->enemy_entry->object.view;
     const int standard_weapon=s->weapon->kind==0x361&&
         (parent_kind==0x200||parent_kind==0x203);
     const int shield=s->weapon->kind==0x366&&(parent_kind==0x21a||parent_kind==0x21c||parent_kind==0x21e||parent_kind==0x22f||parent_kind==0x21d||parent_kind==0x22c)&&
@@ -338,7 +341,7 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
         weapon_368_parent(parent_model,parent);
     if(s->weapon->kind==0x368&&!r200_weapon)
         return GH_ACTOR_MODEL_ARGUMENT;
-    if((parent_kind!=0x202&&!standard_weapon&&!shield&&!r200_weapon&&!weapon3b7)||
+    if((parent_kind!=0x202&&!standard_weapon&&!shield&&!r200_weapon&&!weapon3b7&&!stage6_weapon)||
         (s->weapon->kind==0x363&&parent->bytes[0x17c3]))
         return stop(s,0x26acdc,GH_ACTOR_MODEL_UNSUPPORTED);
 

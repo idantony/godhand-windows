@@ -567,9 +567,11 @@ int gh_enemy214_is_r608_entry(const gh_enemy_request*r,uint16_t room)
 {return r&&room==0x608&&r->object_kind==0x214&&r->dependency_kind==0x20a&&
  r->entry_number==0&&r->appearance==23&&r->flags==0x04020000u&&!r->dependency_flags;}
 
+ #include "game_enemy_stage6_rows.inc"
+
 int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 {
- return gh_late_boss_placement(request,room)||gh_enemy214_is_r608_entry(request,room)||gh_enemy225_is_r604_entry(request,room)||gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
+ return gh_late_boss_placement(request,room)||gh_enemy214_is_r608_entry(request,room)||gh_enemy225_is_r604_entry(request,room)||gh_enemy_stage6_is_cem00_entry(request,room)||gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
 }
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
