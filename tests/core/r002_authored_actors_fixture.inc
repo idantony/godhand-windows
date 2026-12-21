@@ -150,6 +150,9 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
 #endif
  if(e->event==0x11)CHECK(!extra.retargeted&&jacket->model.external_parent==&parent_model&&parent_model.external_borrowers==1);
  else CHECK(jacket->model.external_parent==&rows[0].model&&rows[0].model.external_borrowers==3);
+#ifdef GH_TEST_EV14_WORLD12
+ if(e->event==0x14){size_t cn=0;uint8_t*core=load(disc,"etc/core.dat",&cn);check_ev14_world12(core,cn,rows,e->actors,&creation,&work,&room,elf,elf_bytes,&play,&pb,env,&data);free(core);}
+#endif
  gh_sound_control sound={.initialized=1,.recent_initialized=1};gh_event_actor_release release={0};
  gh_event_actor_release_bindings rb={.creation=&creation,.roster=&roster,.extra=&extra,.play=&play,.sound=&sound};
  CHECK(!gh_event_actor_quit_00001588(&release,&rb,&frontier)&&!gh_event_actor_start_release_00297a88(&release,&frontier));

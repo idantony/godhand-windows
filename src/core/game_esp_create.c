@@ -1,4 +1,5 @@
 #include "game_esp_create.h"
+#include "game_effect_event_ev14.h"
 #include "game_effect_event_curve.h"
 #include "game_esp14.h"
 #include "game_effects_frame.h"
@@ -58,10 +59,12 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
 }
 static gh_effect_status initial_scale(gh_esp_create_call*c,uint8_t*p,const gh_effect_emitter_view *emitter){
  const uint8_t *r=emitter->record.bytes,*source=emitter->payload;
- const int event_scale=h(source+0x18c)==6&&r[0x133]==0&&
+ const int world_warp=r[0x133]==0x12&&!emitter->actor&&!emitter->selector&&!emitter->model&&!emitter->part&&
+    gh_effect_event_curve_bound(c->b.storage.effects,w(source+0x18c),w(source+0x110),emitter->record);
+ const int event_scale=world_warp||(h(source+0x18c)==6&&r[0x133]==0&&
     (gh_effect_event_part_is_bound(emitter->record,emitter->actor,emitter->selector)||
      (!emitter->actor&&!emitter->selector&&!emitter->model&&!emitter->part&&
-      gh_effect_event_curve_bound(c->b.storage.effects,w(source+0x18c),w(source+0x110),emitter->record)));
+      gh_effect_event_curve_bound(c->b.storage.effects,w(source+0x18c),w(source+0x110),emitter->record))));
  const int roulette_scale=((w(source+0x18c)==0x00390000u&&r[0x133]==0&&r[0xbe]==0)||
     (w(source+0x18c)==0x00240000u&&r[0x133]==0x15&&r[0xbe]==10&&w(r)==0x1ebe4010u))&&
     gh_effect_player_attachment_emitter_is_bound(emitter);
@@ -228,7 +231,8 @@ static gh_effect_status initialize_12(gh_esp_create_call*c,uint8_t*p,const uint8
        (!gh_effect_attack_esp_is_bound(c->b.storage.effects,&child)&&
         !gh_effect_player_attachment_esp_is_bound(c->b.storage.effects,&child)&&
         !gh_effect_devil_esp_is_bound(c->b.storage.effects,&child)&&
-        !gh_effect_event_attached_child_is_bound(c->b.storage.effects,&child)))
+        !gh_effect_event_attached_child_is_bound(c->b.storage.effects,&child)&&
+        !gh_effect_event_ev14_warp_bound(c->b.storage.effects,&child)))
        return fail(c,0x2f00e0,GH_EFFECT_UNSUPPORTED);
  }
 

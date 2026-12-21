@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_effect_event_ev14.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_entry.h"
 #include "game_actor_motion_r202_charge.h"
@@ -7882,10 +7883,23 @@ static int event_owns_row(const gh_game_effects *e,uint32_t tag,gh_effect_view r
 
 /* REL 5288 emits unparented EST groups from the registered event bank.
  * Verify the row identity again on Move, independently of emitter reuse. */
+static int event_ev14_warp_row(uint32_t tag,gh_effect_view row)
+{
+ if(!row.bytes||row.size!=0x2f0)return 0;
+ uint64_t h=UINT64_C(0xcbf29ce484222325);
+ for(unsigned i=0;i<0x2f0;i++)h=(h^row.bytes[i])*UINT64_C(0x100000001b3);
+ return (tag==0x60006u&&h==UINT64_C(0xfeec2ab8e637c2f3))||
+        (tag==0x90006u&&h==UINT64_C(0x3e23c9a188968517));
+}
 int gh_effect_event_curve_bound(const gh_game_effects *e,uint32_t tag,uint32_t mode,gh_effect_view row)
 {
  if((tag!=0x60006u&&tag!=0x90006u)||mode!=0x24ffu+(tag>>16)||!row.bytes||!event_owns_row(e,tag,row))return 0;
  const uint8_t *r=row.bytes;
+ if(r[0x133]==0x12){
+  gh_effect_view est;
+  return event_ev14_warp_row(tag,row)&&!gh_effect_est_at_00306030(e,6,tag>>16,&est)&&
+     est.bytes&&est.size>=16+10*0x2f0&&w(est.bytes+4)==10&&row.bytes==est.bytes+16+0x2f0;
+ }
  if((w(r)!=0x1e3e8010u&&w(r)!=0x1e3e6010u)||w(r+4)!=0x800000u||
     w(r+0x290)!=0x10101u||w(r+0x130)!=1||w(r+0x134)||w(r+0x2a0))return 0;
  const unsigned key=w(r+0xc0);
@@ -8200,6 +8214,25 @@ gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *e,unsigned slot
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
 }
+/* Registered parentless world warp keeps its original source/descriptor
+ * through emitter unlink. It is not the attached EV09 EL12 producer. */
+int gh_effect_event_ev14_warp_bound(const gh_game_effects*e,const gh_effect_esp_view*v)
+{
+ if(!e||!e->native||e->native->owner!=e||!v||v->type!=0x12||!v->payload||v->payload_size!=0x400||
+    v->actor||v->selector||v->retired_actor.valid||v->creator_identity!=e->native->identity)return 0;
+ const uintptr_t base=(uintptr_t)e->native->esp,at=(uintptr_t)v->payload;
+ if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
+ const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata*m=e->native->esps+slot;
+ if(!m->associated||m->quiesced||m->serial!=v->serial||m->emitter_serial!=v->emitter_serial||
+    m->emitter_slot!=v->emitter_slot||m->parent_emitter!=v->parent_emitter||m->parent_serial!=v->parent_serial||
+    m->initialized!=v->initialized||m->record.bytes!=v->record.bytes||m->record.size!=v->record.size||
+    m->type!=v->type||m->actor||m->selector||
+    !(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return 0;
+ const uint32_t tag=w(v->payload+0x23a);
+ return w(v->payload+0x104)==6u&&w(v->payload+0xf0)==0x44eb70u&&
+    gh_effect_event_curve_bound(e,tag,w(v->payload+0x10c),v->record)&&event_ev14_warp_row(tag,v->record);
+}
+
 gh_effect_status gh_effect_create_esp_commit_12(gh_game_effects*e,unsigned slot,uint32_t serial){
  gh_effect_esp_view view;
  gh_effect_status status=gh_effect_create_esp_at(e,slot,&view);
@@ -8207,7 +8240,7 @@ gh_effect_status gh_effect_create_esp_commit_12(gh_game_effects*e,unsigned slot,
     w(view.payload+0xf0)!=esp_vtable(0x12)||!view.globals||!view.globals->initialized||
     ((view.actor||view.selector||view.parent_emitter!=-1)&&
      !gh_effect_attack_esp_is_bound(e,&view)&&!gh_effect_knockdown_esp_is_bound(e,&view)&&!gh_effect_player_attachment_esp_is_bound(e,&view)&&!gh_effect_devil_esp_is_bound(e,&view)&&
-     !gh_effect_event_attached_child_is_bound(e,&view)))return GH_EFFECT_ARGUMENT;
+     !gh_effect_event_attached_child_is_bound(e,&view)&&!gh_effect_event_ev14_warp_bound(e,&view)))return GH_EFFECT_ARGUMENT;
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
 }

@@ -1,4 +1,5 @@
 #include "game_effects_trans.h"
+#include "game_effect_event_ev14.h"
 #include "game_esp_trail_draw.h"
 #include "game_esp08_strip.h"
 #include "../assets/static_mesh_vu_numeric.h"
@@ -594,11 +595,12 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
     return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
  if(projected){
     const int event=gh_effect_event_attached_child_is_bound(s->b.storage.effects,v);
-    if(p[0x2e2]!=(event?1:0)||!v->actor||(!event&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v)&&
+    const int world_warp=gh_effect_event_ev14_warp_bound(s->b.storage.effects,v);
+    if(p[0x2e2]!=((event||world_warp)?1:0)||(!v->actor&&!world_warp)||(!event&&!world_warp&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v)&&
        !gh_effect_player_attachment_esp_is_bound(s->b.storage.effects,v)&&
        !gh_effect_devil_esp_is_bound(s->b.storage.effects,v)))
        return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
-    if(!(flags&0x80u)&&(word(v->actor->bytes+0x250)&2u))return GH_EFFECT_OK;
+    if(v->actor&&!(flags&0x80u)&&(word(v->actor->bytes+0x250)&2u))return GH_EFFECT_OK;
     const gh_effect_sprite_camera camera={s->b.camera,s->b.init,d,s->b.policy,s->b.cvt_policy};
     uint32_t frontier=0;
     gh_effect_status status=gh_effect_sprite_project_track_uv_002fe0d8(s->b.storage.effects,s->esp_index,
@@ -659,7 +661,7 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
     float center_alpha=multiply(number(p+0x194),128);
     if(center_alpha<0)center_alpha=0;
     if(center_alpha>255)center_alpha=255;
-    if(projected){
+    if(projected&&(v->actor||v->retired_actor.valid)){
        uint32_t frontier=0;
        gh_effect_status status=gh_effect_actor_sprite_alpha_002fec38(s->b.storage.effects,v,
           center_alpha,1,&center_alpha,&frontier);
