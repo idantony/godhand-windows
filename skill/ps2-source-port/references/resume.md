@@ -1,5 +1,16 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 5 branches, 2026-12-21
+
+* Source 7d6c77d8 passed 483 native checks and built 11 Windows targets.
+  Follow docs/progress.json for the exact test conditions. The long assisted
+  run now ends at R501 Init. R503 and R509 independently reach R505 via
+  R506. A checkpoint in R504 reaches R600 object 3AE via results and map.
+* Keep R500 all seven actors as a control for the part 10 emitter. Keep
+  R507 enemy 21A and R600 enemy 20D separate from the cleared routes.
+  Check both R102 ramp footsteps and the cross-room roulette program when
+  changing attached voice lifetime.
+
 ## Stage 5 entry, 2026-12-21
 
 * Source 091c5333 passed 479 checks and built 11 Windows targets. Use

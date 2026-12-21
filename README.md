@@ -9,13 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**An assisted Windows test now crosses all ten Stage 4 rooms and enters Stage 5.**
-The CPU replay ran 367 updates in R500 and stopped while loading R507.
-It used health protection, enemy defeat flags, puzzle presets, scripted door
-actions and event skips. It did not display graphics. With all R500 actors
-enabled, loading stops at the hostage. The old New Game input recording
-now ends at the R102 retry prompt. The R103 runs below are historical.
-[Route, test controls and remaining work](docs/PROGRESS.md#stage5-entry)
+**An assisted test reached Stage 6 loading from the Stage 5 boss room.**
+It skipped combat and story events, used the results screen and map, then
+stopped at an R600 object. A separate run crossed all ten Stage 4 rooms
+and continued through R500, R507 and R508 to R501 loading. Both runs
+were headless. A continuous Stage 5 clear remains unverified.
+[Routes, test controls and remaining work](docs/PROGRESS.md#stage5-routes)
 
 ### Earlier builds
 
@@ -650,12 +649,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**Windows 辅助测试已穿过第四关全部十个房间，进入第五关。**
-CPU 回放在 R500 连续更新 367 帧，进入 R507 加载时停止。测试启用了锁血、
-敌人已击败标记、机关预设、门的脚本操作和部分剧情跳过，未显示游戏画面。
-保留 R500 全部角色时，加载停在人质初始化。旧的无辅助新游戏输入在当前版本
-止于 R102 重试提示。下文的 R103 记录来自历史版本。
-[路线、测试条件和待完成项](docs/PROGRESS.md#stage5-entry)
+**Windows 辅助测试已从第五关 Boss 房经结算和地图进入第六关加载。**
+这条独立测试跳过了战斗和剧情，在 R600 创建物件时停止。另一条长路线
+穿过第四关全部十个房间，经过 R500、R507 和 R508，抵达 R501 加载。
+两条测试均未显示画面，尚未验证第五关连续通关。
+[路线、辅助条件和待完成项](docs/PROGRESS.md#stage5-routes)
 
 ### 历史版本
 

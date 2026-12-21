@@ -715,6 +715,17 @@ single placement. Keep one owner for inclusive timings so child calls never
 inflate the total. A slow replay during relinking or another run is a load
 sample. Compare isolated warm runs before attributing gains to a change.
 
+## Compare assisted routes
+
+Run `scripts/compare-room-visits.py baseline.log candidate.log` on private
+native state logs. The default compares visit timing too. When asynchronous
+loading shifts frames, repeat with `--transitions-only --require-same` to
+check room order, phase changes and terminal stops. Verify live update
+counts and the final address separately with `check-room-window.py`.
+Keep prompt skips local to the target room. A global skip can consume the
+next recorded confirmation and divert a later route. Preserve one control
+with the fight or prop enabled, then use a separate assisted run to advance.
+
 ## Shorten the verification loop
 
 * For each blocked encounter, run three variants from the same entry.

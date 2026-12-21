@@ -1,6 +1,276 @@
 {
   "schema_version": 1,
   "current_milestone": {
+    "date": "2026-12-21",
+    "native_receipt_created_utc": "2026-12-20T23:59:32.585047+00:00",
+    "full_verification_source": "7d6c77d83231258d27ca5931fe1f7dc4ab7ba1fb",
+    "native_tests_passed": 463,
+    "native_steps_passed": 1381,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 483,
+    "native_modules_prepared": 401,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Separate assisted Windows CPU runs with a private test overlay. No graphics presentation. Unassisted evidence remains scoped to earlier builds.",
+    "assisted_handoffs": {
+      "source": "7d6c77d8",
+      "assisted": true,
+      "graphics_presented": false,
+      "via": [
+        "R101",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501"
+      ],
+      "controls": [
+        "Travel to R300 from R101",
+        "Fresh in-memory destination pages, health floor, keys, door callbacks and confirmations",
+        "R302 boss movement held and defeat marked",
+        "Selected enemies marked defeated, boss, lift and switch presets, R508 bridge ready and timed boarding trigger"
+      ],
+      "skipped": [
+        "R303 intro",
+        "R302 boss motion and story beats",
+        "Selected events, including the R405 scripted exit",
+        "Ordinary fights, puzzle timing, R508 bridge closing and selected save prompts"
+      ],
+      "states_before_final_room": [
+        3,
+        4,
+        5
+      ],
+      "preload_state_2": [
+        "R002"
+      ],
+      "completed_room_updates": [
+        103,
+        376,
+        376,
+        382,
+        376,
+        64,
+        227,
+        2,
+        189,
+        2,
+        367,
+        360,
+        361,
+        367,
+        376,
+        337,
+        372,
+        370,
+        372,
+        34,
+        1206,
+        2,
+        189,
+        2,
+        378,
+        369,
+        226
+      ],
+      "loading_stop": {
+        "room": "R501",
+        "state": 3,
+        "first_tick": 9302,
+        "tick": 9311,
+        "frontier": "0x002C3440"
+      }
+    },
+    "assisted_room_updates": {
+      "source": "7d6c77d8",
+      "assisted": true,
+      "graphics_presented": false,
+      "state": 4,
+      "runs": [
+        {
+          "room": "R500",
+          "via": [
+            "R101",
+            "R500"
+          ],
+          "last_tick": 1643,
+          "updates": 763,
+          "enemies_cleared": false,
+          "enemy_rows": "0-5"
+        },
+        {
+          "room": "R506",
+          "via": [
+            "R101",
+            "R506"
+          ],
+          "last_tick": 1643,
+          "updates": 787,
+          "enemies_cleared": true,
+          "preset": "R506 high flags"
+        },
+        {
+          "room": "R507",
+          "via": [
+            "R101",
+            "R507"
+          ],
+          "last_tick": 1643,
+          "updates": 782,
+          "enemies_cleared": true
+        },
+        {
+          "room": "R503",
+          "via": [
+            "R101",
+            "R503"
+          ],
+          "last_tick": 1643,
+          "updates": 785,
+          "enemies_cleared": true
+        },
+        {
+          "room": "R508",
+          "via": [
+            "R101",
+            "R508"
+          ],
+          "last_tick": 1643,
+          "updates": 785,
+          "enemies_cleared": true
+        }
+      ]
+    },
+    "stage5_control_runs": [
+      {
+        "room": "R500",
+        "enemy_rows": "all",
+        "stop_tick": 886,
+        "frontier": "0x002B61B0",
+        "effect": "1:2 type 1A part 10"
+      },
+      {
+        "room": "R507",
+        "enemy_rows": "all",
+        "stop_tick": 876,
+        "frontier": "0x002905D0",
+        "kind": "0x21A"
+      },
+      {
+        "room": "R504",
+        "enemy_rows": "cleared",
+        "stop_tick": 1235,
+        "frontier": "0x002C0A98"
+      }
+    ],
+    "other_assisted_routes": [
+      {
+        "source": "7d6c77d8",
+        "via": [
+          "R101",
+          "R509",
+          "R506",
+          "R505"
+        ],
+        "assisted": true,
+        "graphics_presented": false,
+        "controls": "Travel from R101, mark placements defeated, preset R506, trigger door actions and skip save prompts",
+        "completed_room_updates": [
+          103,
+          226,
+          226
+        ],
+        "loading_stop": {
+          "room": "R505",
+          "state": 3,
+          "first_tick": 1330,
+          "tick": 1339,
+          "frontier": "0x002C3440"
+        }
+      },
+      {
+        "source": "7d6c77d8",
+        "via": [
+          "R101",
+          "R503",
+          "R506",
+          "R505"
+        ],
+        "assisted": true,
+        "graphics_presented": false,
+        "controls": "Travel from R101, mark placements defeated, preset R506, trigger door actions and skip save prompts",
+        "completed_room_updates": [
+          103,
+          226,
+          226
+        ],
+        "loading_stop": {
+          "room": "R505",
+          "state": 3,
+          "first_tick": 1355,
+          "tick": 1364,
+          "frontier": "0x002C3440"
+        }
+      },
+      {
+        "source": "7d6c77d8",
+        "via": [
+          "R101",
+          "R504",
+          "R021",
+          "R002",
+          "R021",
+          "R004",
+          "R600"
+        ],
+        "assisted": true,
+        "graphics_presented": false,
+        "controls": "Start at the R504 checkpoint with enemies defeated, skip story events 22-24, confirm results and map, suppress R600 enemy placements",
+        "completed_room_updates": [
+          103,
+          32,
+          1286,
+          2,
+          189,
+          2
+        ],
+        "loading_stop": {
+          "room": "R600",
+          "state": 3,
+          "first_tick": 2470,
+          "tick": 2477,
+          "frontier": "0x0030FE68",
+          "object": "0x3AE"
+        }
+      }
+    ]
+  },
+  "milestone_091c5333": {
     "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T23:05:37.821344+00:00",
     "full_verification_source": "091c5333f2bcf02fac91f15ebd1ab3c9235c8f1b",

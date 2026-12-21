@@ -5,6 +5,45 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage5-routes"></a>
+## Stage 5 routes and Stage 6 loading / 第五关路线与第六关加载
+
+Source `7d6c77d8` passed 463 standard and 20 optional tests. All 11 Windows
+targets built. Each row below is a separate Windows CPU run using private
+test controls. None presented graphics. See [the run records](progress.json)
+for the complete room order, counts and stop addresses.
+
+版本 `7d6c77d8` 已通过 463 项常规测试与 20 项可选测试，11 个 Windows
+目标均构建成功。下表每行都是独立的辅助测试，未显示画面。
+
+| Route / 路线 | Last verified result / 最后验证结果 |
+| --- | --- |
+| R101 → R300 → Stage 4 → R500 → R507 → R508 → R501 | 27 visits completed from R101. R501 Init stopped at tick 9,311 / 从 R101 起完成 27 次进出，停在 R501 初始化 |
+| R101 → R503 → R506 → R505 | R503 and R506 ran 226 updates each. R505 Init stopped at tick 1,364 / 两个房间各更新 226 帧 |
+| R101 → R509 → R506 → R505 | Same stop at tick 1,339 / 同样停在 R505 初始化 |
+| R101 → R504 → R021 → R002 → R021 → R004 → R600 | Results and map ran. R600 stopped at object 3AE on tick 2,477 / 结算和地图已运行，停在 R600 物件 3AE |
+
+The long route protected HP, supplied keys, marked enemies defeated, set
+puzzle flags and triggered doors. The R407 shutter ran with attached audio.
+The R508 bridge was preset for boarding. The shorter routes used a room
+jump from R101. R506 used a progression preset. The R504 run started at
+a checkpoint with the fight marked complete and skipped events 22–24.
+Allowing R600 enemies stopped earlier at enemy 20D.
+
+长路线使用了锁血、补钥匙、标记敌人已击败、预设机关和触发门等辅助。
+R407 卷帘门运行了自身动作与声音，R508 预设了可登船状态。短路线从
+R101 跳转，R506 预设进度。R504 从检查点起跑，标记战斗胜利并跳过
+剧情 22–24。保留 R600 敌人时会更早停在敌人 20D。
+
+R500 ran 763 updates with six attackers. Adding the hostage now reaches
+the first attached effect on part 10. R507 ran 782 updates with enemies
+cleared. With enemy placements enabled it stopped at 21A. These tests do
+not establish a playable campaign or a continuous Stage 5 clear.
+
+R500 保留六名敌人时更新了 763 帧，加入人质后停在部位 10 的附着特效。
+R507 清场时更新了 782 帧，保留敌人时停在 21A。第五关连续通关和完整
+游戏的可玩性仍待验证。
+
 <a id="stage5-entry"></a>
 ## Assisted route to Stage 5 / 辅助路线进入第五关
 
