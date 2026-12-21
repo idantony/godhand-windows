@@ -98,6 +98,22 @@ static void check_r700_40e(gh_disc*disc,const uint8_t*elf,size_t elf_size,unsign
    C(gh_om_frame_move(&denied,&factory,&bad,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)!=GH_OBJSTEP_OK&&!denied.bound);
    if(neg==0)o->resource.source.generation--;if(neg==1)a[0x214]^=1;if(neg==2)m->native_identity=m;if(neg==3)a[0x2fe]^=1;
   }
+  if(!i){
+   uint8_t saved[12];memcpy(saved,player.alias_f0,sizeof(saved));
+   C(!gh_ol0e_set_fake_00173820(o,1,&fake_pc));
+   gh_om_frame_state fake={0};C(!gh_om_frame_bind_runtime(&fake,&runtime)&&!gh_om_frame_bind_environment(&fake,&env));
+   for(unsigned tick=0;tick<67;tick++){
+    if(tick)C(!gh_om_frame_next_call(&fake));
+    memcpy(player.alias_f0,o->view.alias_f0,12);
+    float x;memcpy(&x,player.alias_f0,4);x+=tick==0||tick==1?15.0f:tick==2?4.0f:tick==3?4.0f:tick==4?18.0f:20.0f;memcpy(player.alias_f0,&x,4);
+    C(!gh_om_frame_move(&fake,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&fake.complete);
+    C(a[0x2f4]==1&&a[0x2f5]==(tick<=1?1:tick==2?2:tick<=4?3:tick<65?4:1));
+    if(tick==3||tick==4)C(!w(a+0x24c));
+    if(tick>=65)C(w(a+0x24c)==0x3f800000);
+   }
+   C(!gh_ol0e_set_fake_00173820(o,0,&fake_pc)&&!memcmp(&before,&hitstate->random,sizeof(before)));
+   memcpy(player.alias_f0,saved,sizeof(saved));
+  }
   uint8_t pose[24];memcpy(pose,o->view.alias_f0,12);memcpy(pose+12,a+0x100,12);gh_om_frame_state frame={0};C(!gh_om_frame_bind_runtime(&frame,&runtime)&&!gh_om_frame_bind_environment(&frame,&env));
   for(unsigned tick=0;tick<100;tick++){if(tick)C(!gh_om_frame_next_call(&frame));gh_object_step_status moved=gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier);if(moved)fprintf(stderr,"OL0E row%u tick%u error%d pc%X phase%u special%u\n",rows[i],tick,moved,frontier,frame.phase,frame.special_phase);C(!moved&&frame.complete&&!w(a+0x2f4)&&!memcmp(pose,o->view.alias_f0,12)&&!memcmp(pose+12,a+0x100,12)&&!memcmp(&before,&hitstate->random,sizeof(before)));}
  }

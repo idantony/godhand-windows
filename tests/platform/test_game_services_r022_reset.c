@@ -5,7 +5,7 @@ typedef struct {gh_game_services*s;gh_heap*heap;gh_player_shared_vector vector;c
 static gh_player_init_status init_model(void*p,gh_game_title_player*player,gh_boot_work*work,const gh_bundle_entry*md,const gh_bundle_entry*tm,uint32_t mode,int*original,uint32_t*pc)
 {fixture*c=p;gh_actor_model_status e=gh_actor_model_initialize_00149738(&c->s->player_model,&player->view,work,&c->s->pools,md,tm,0,mode,GH_STATIC_BINARY32_REFERENCE,original);*pc=c->s->player_model.frontier;return e?GH_PLAYER_INIT_UNSUPPORTED:GH_PLAYER_INIT_OK;}
 static gh_title_player_status init_child(void*p,gh_game_player_child*child,int*original,uint32_t*pc)
-{fixture*c=p;if(!child->model.bound)C(!gh_actor_model_bind_packet_inputs(&child->model,c->heap,c->s->world_light.scalar+4));gh_title_player_status e=gh_game_player_child_initialize_00100378(child,original);if(e==GH_PLAYER_UNSUPPORTED&&child->frontier==0x100420)e=gh_game_player_child_finish_00100420(&c->s->child_tail,child,&c->vector,&c->publication,c->s->b.save,c->elf,c->en,GH_STATIC_BINARY32_REFERENCE,original);*pc=e?(c->s->child_tail.frontier?c->s->child_tail.frontier:child->frontier):0;return e;}
+{fixture*c=p;if(!child->model.bound)C(!gh_actor_model_bind_packet_inputs(&child->model,c->heap,c->s->world_light.scalar+4));gh_title_player_status e=gh_game_player_child_initialize_00100378(child,original);if(e==GH_PLAYER_UNSUPPORTED&&child->frontier==0x100420)e=gh_game_player_child_finish_00100420(&c->s->child_tail,child,&c->vector,&c->s->work5f8,c->s->b.save,c->elf,c->en,GH_STATIC_BINARY32_REFERENCE,original);*pc=e?(c->s->child_tail.frontier?c->s->child_tail.frontier:child->frontier):0;return e;}
 int main(int argc,char**argv)
 {
  C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));
@@ -36,6 +36,10 @@ int main(int argc,char**argv)
  C(made==GH_PLAYER_INIT_UNSUPPORTED&&s->player_tail.frontier==0x2a8578&&s->player_attachment.attached&&s->child_tail.complete&&s->player_model.ready&&s->player_child.model.ready&&s->pools.vectors[0].count==3&&s->pools.vectors[1].count==1&&s->pools.vectors[2].count==0&&s->pools.vectors[3].count==2);
  /* Unknown actors and an expired authored source fail before any side effect. */
  uint32_t pc=0;gh_room_object_binding *binding=NULL;for(size_t i=0;i<s->pools.object_slots;i++)if(s->pools.objects[i].kind==GH_ROOM_OBJECT_PLAYER)binding=s->pools.objects+i;C(binding);
+ C(s->work5f8==&s->player_child&&s->child_tail.work5f8==&s->work5f8);
+ s->child_tail.work5f8=NULL;
+ C(gh_game_services_soft_reset_owners_0030f5f0(s,&pc)==GH_SERVICES_FRONTIER&&pc==0x100420&&!s->soft_reset_owners_stage);
+ s->child_tail.work5f8=&s->work5f8;
  uint16_t kind=binding->kind;binding->kind=0xffff;C(gh_game_services_soft_reset_owners_0030f5f0(s,&pc)==GH_SERVICES_FRONTIER&&pc==0x312708&&!s->soft_reset_owners_stage);binding->kind=kind;
  s->player_factory.resource.source.generation++;C(gh_game_services_soft_reset_owners_0030f5f0(s,&pc)==GH_SERVICES_FRONTIER&&pc==0x30f8b0&&!s->soft_reset_owners_stage);s->player_factory.resource.source.generation--;
  /* A real native model borrow pauses disposal without a fake death flag. */
@@ -44,10 +48,11 @@ int main(int argc,char**argv)
  C(e==GH_SERVICES_FRONTIER&&pc==0x149738&&s->soft_reset_owners_stage==3&&s->player_model.ready&&u32(s->title_player.view.bytes+0x250)==flags);
  const size_t used=gh_heap_used(heap);for(unsigned retry=0;retry<2;retry++)C(gh_game_services_soft_reset_owners_0030f5f0(s,&pc)==e&&pc==0x149738&&gh_heap_used(heap)==used&&!memcmp(&random,&init->random,sizeof(random)));
  C(!gh_actor_model_sound_return(&s->player_model));e=gh_game_services_soft_reset_owners_0030f5f0(s,&pc);fprintf(stderr,"R022 reset complete%d PC%X stage%u\n",e,pc,s->soft_reset_owners_stage);
- C(!e&&s->soft_reset_owners_stage==5&&!s->title_player.ready&&!s->player_factory.handle&&!s->player_child.handle&&!s->player_model.ready&&!s->player_child.model.ready&&!s->pools.vectors[0].count&&!s->pools.vectors[1].count&&!s->pools.vectors[3].count&&!s->pools.blocks[0].used_count&&!s->pools.blocks[1].used_count&&!memcmp(&random,&init->random,sizeof(random)));
+ C(!e&&!s->work5f8&&!s->child_tail.complete&&!s->child_tail.child&&!s->child_tail.work5f8&&s->soft_reset_owners_stage==5&&!s->title_player.ready&&!s->player_factory.handle&&!s->player_child.handle&&!s->player_model.ready&&!s->player_child.model.ready&&!s->pools.vectors[0].count&&!s->pools.vectors[1].count&&!s->pools.vectors[3].count&&!s->pools.blocks[0].used_count&&!s->pools.blocks[1].used_count&&!memcmp(&random,&init->random,sizeof(random)));
  C(!gh_game_services_soft_reset_owners_0030f5f0(s,&pc)&&!gh_room_registries_release_0030f5f0(&s->pools)&&!gh_room_model_pool_release_00150078(&s->pools)&&!gh_room_aux_pool_release_001492c8(&s->pools));
  /* 754220 precedes 754240 on the warm path, even with a stale REL hook. */
  void *backing=s->pools.arenas[1].allocation.pointer;C(backing&&s->pools.initialized);
+ C(!gh_scene_at_initialize_units_002c0f90(&s->scene_at,&room,heap,0x22,1)&&s->scene_at.native_units&&s->scene_at.ready);
  s->room_pack.room=0x22;s->results_state=8;
  s->scenario_exit=(gh_scene_hook){GH_SCENE_HOOK_NATIVE,room_all_clear_exit,s};
  s->pools.arenas[1].live_allocations=1;
@@ -56,8 +61,9 @@ int main(int argc,char**argv)
  C(gh_game_services_arena_phase_0030ecf8(s,1,0x754220,&pc)==GH_SERVICES_BUSY&&s->scenario_exit.call);
  s->results_pair_bound=0;s->scenario_exit.context=&pc;
  C(gh_game_services_arena_phase_0030ecf8(s,1,0x754220,&pc)==GH_SERVICES_BUSY&&s->scenario_exit.call);
- s->scenario_exit.context=s;
+ C(s->scene_at.ready&&s->scene_at.native_units);s->scenario_exit.context=s;
  C(!gh_game_services_arena_phase_0030ecf8(s,1,0x754220,&pc)&&!pc&&!s->scenario_exit.call&&s->pools.arenas[1].allocation.pointer==backing);
+ C(!s->scene_at.ready&&!s->scene_at.native_units);
  C(!gh_game_services_arena_phase_0030ecf8(s,1,0x754240,&pc)&&!s->pools.initialized&&!s->pools.arenas[1].allocation.pointer);
  C(!gh_scene_actors_reset_0012e800(&s->scene_tables)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_game_world_light_release_presets(&s->world_light)&&!gh_collision_pairs_release(&s->collision_pairs)&&!gh_game_room_pools_release(&s->pools));
  gh_stage_textures_destroy(textures);gh_game_objects_destroy(s->room_objects);gh_game_objects_destroy(s->objects);C(!gh_heap_used(heap)&&!gh_heap_destroy(heap));

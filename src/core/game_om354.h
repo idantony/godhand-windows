@@ -5,6 +5,11 @@
 extern "C" {
 #endif
 typedef gh_om_init_state gh_om354_state;
+/* Original OL29 owns its motion-controller storage, no collision box. */
+gh_scene_placement_status gh_ol29_construct_0017f4e0(void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_ol29_initialize_0017f5d0(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
+const gh_om_object *gh_ol29_registered_owner(const gh_actor_model *,const gh_om_factory **);
+const gh_om_object *gh_ol2d_registered_owner(const gh_actor_model *,const gh_om_factory **);
 /* Original191FA0/192050 and1A8150/1A8200 share a single fragment. */
 gh_scene_placement_status gh_om_single_door_construct(unsigned,void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om_single_door_initialize(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);

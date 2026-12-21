@@ -677,6 +677,9 @@ gh_game_services_status gh_game_services_arena_phase_0030ecf8(gh_game_services *
   if(s->room_pack.job&&gh_dvd_check(s->room_pack.dvd,s->room_pack.job)){
    *frontier=0x201108;return GH_SERVICES_BUSY;
   }
+  /* No normal SceneExit ran on the bulk path. Drop the typed AT list
+   * and any owned JMP slots before retiring the source room pack. */
+  if(bulk&&gh_scene_at_quit_002c1270(&s->scene_at,frontier))return GH_SERVICES_BUSY;
   if(stale)s->scenario_exit=(gh_scene_hook){0};
   gh_game_services_status e=finalize_room_lifetime(s,pending);
   if(e)*frontier=s->frontier;
@@ -15613,6 +15616,11 @@ gh_game_services_status gh_game_services_soft_reset_owners_0030f5f0(gh_game_serv
   /* Authenticate the complete supported graph before dropping any borrow.
    * New actor families must supply their own native bulk-reset disposal. */
   if(s->b.init->enemy_top||s->deferred_enemies||s->om_factory.count||s->om_factory.runtime_pending||s->om_factory.placement_pending){*frontier=0x30f8b0;return GH_SERVICES_FRONTIER;}
+  if((s->child_tail.complete||s->work5f8)&&
+     (!s->child_tail.complete||s->child_tail.child!=&s->player_child||
+      s->child_tail.work5f8!=&s->work5f8||s->work5f8!=&s->player_child)){
+   *frontier=0x100420;return GH_SERVICES_FRONTIER;
+  }
   if(s->esp14_retired){*frontier=0x2b8908;return GH_SERVICES_FRONTIER;}
   for(size_t i=0;i<s->esp14_limit;i++)if(s->esp14_slots[i]){*frontier=0x2f27e8;return GH_SERVICES_FRONTIER;}
   for(size_t i=0;i<s->pools.object_slots;i++){
@@ -15662,7 +15670,9 @@ gh_game_services_status gh_game_services_soft_reset_owners_0030f5f0(gh_game_serv
   if(s->player_child.handle||s->player_child.object.ready||s->player_child.stage){
    if(gh_game_player_child_release_prefix(&s->player_child)){*frontier=0x100378;return GH_SERVICES_FRONTIER;}
   }
-  s->work5f8=NULL;
+  /* As on normal PL01 retirement, the publication and its completed
+   * initializer belong to this child, even when the next address matches. */
+  s->work5f8=NULL;s->child_tail=(gh_player_child_tail){0};
   if(s->b.camera_envelope&&gh_game_camera_envelope_bind_model(s->b.camera_envelope,NULL)){*frontier=0x137688;return GH_SERVICES_FRONTIER;}
   if(gh_actor_model_release(&s->player_model)){*frontier=0x149738;return GH_SERVICES_FRONTIER;}
   if(gh_game_player_factory_release_prefix(&s->player_factory)){*frontier=0x30f8b0;return GH_SERVICES_FRONTIER;}

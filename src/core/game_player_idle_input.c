@@ -1,5 +1,6 @@
 #include "game_action_button_set.h"
 #include "game_player_idle_input.h"
+#include "game_scene_at_geometry.h"
 #include "game_player_idle_target.h"
 #include "game_player_square_input.h"
 #include <string.h>
@@ -245,6 +246,43 @@ gh_player_frame_status gh_game_player_input_heat_00123938(
  return GH_PLAYER_FRAME_OK;
 }
 enum player_input_mode { IDLE_INPUT, REACTION_INPUT, DODGE_INPUT };
+/* 1169D8 -> 2C2638. The first enabled kind 12 containing the player's
+ * world position supplies both the center and the additional scalar.
+ * The heat byte is tested only after this traversal succeeds. */
+static gh_player_frame_status r700_area(gh_player_idle_input *s,int *found)
+{
+ gh_player_frame_bindings *b=&s->b.frame;
+ gh_scene_at_manager *at=b->scene_at;
+ const gh_title_player_view *v=&b->player->view;
+ *found=0;
+ if(!at||!at->ready||!v->alias_f0)return fail(s,0x2c2638,GH_PLAYER_FRAME_UNSUPPORTED);
+ float point[3];memcpy(point,v->alias_f0,sizeof(point));
+ gh_at_native_unit unit;
+ if(gh_scene_at_first_unit_002c30c0(at,&unit))return fail(s,0x2c30c0,GH_PLAYER_FRAME_UNSUPPORTED);
+ size_t limit=gh_scene_at_native_unit_count(at);
+ while(unit.bytes){
+  const uint8_t *p=unit.bytes;
+  if(!limit--||unit.size!=0x9c)return fail(s,0x2c30c8,GH_PLAYER_FRAME_UNSUPPORTED);
+  if((p[0x34]&1u)&&p[0x35]==12){
+   int inside=0;
+   if(w(p+0x48))return fail(s,0x2c1d68,GH_PLAYER_FRAME_UNSUPPORTED);
+   if(gh_scene_at_region_contains_001f83e8(p+4,point,&inside))return fail(s,0x1f83e8,GH_PLAYER_FRAME_UNSUPPORTED);
+   if(inside){
+    float center[3];
+    if(gh_scene_at_center_002c0e78(unit,center))return fail(s,0x2c0e78,GH_PLAYER_FRAME_UNSUPPORTED);
+    if(!b->init->heat[0x10]){
+     memcpy(v->bytes+0x580,center,sizeof(center));
+     memcpy(v->bytes+0x598,p+0x10,4);
+     *found=1;
+    }
+    return GH_PLAYER_FRAME_OK;
+   }
+  }
+  if(gh_scene_at_next_unit_002c30c8(at,unit,&unit))return fail(s,0x2c30c8,GH_PLAYER_FRAME_UNSUPPORTED);
+ }
+ return GH_PLAYER_FRAME_OK;
+}
+
 static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_input_mode mode){gh_player_frame_bindings*b=&s->b.frame;uint8_t*p=b->player->view.bytes,*heat=b->init->heat;const uint8_t*work=(const uint8_t*)b->work;uint32_t pc=0,flags;
  if(!s->phase&&mode!=REACTION_INPUT){
   int expired;
@@ -281,7 +319,13 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  if(!s->phase)s->phase=1;
  if(s->phase==1){flags=w(p+0x15f4);if(!(flags&0x10)&&!heat[0x10]&&!(flags&0x20)){put(p+0x15f4,flags|0x20);s->effect=(gh_player_frame_effect_request){&b->player->view,0x2e,0,0,0xffffffffu,-1,0};s->phase=2;}else s->phase=3;}
  if(s->phase==2){if(!b->effect_create)return fail(s,0x306528,GH_PLAYER_FRAME_UNSUPPORTED);gh_player_frame_status e=b->effect_create(b->effect_context,&s->effect,&pc);if(e)return fail(s,pc?pc:0x306528,e);s->phase=3;}
- if(s->phase==3){if(h(work+0x5b0)==0x700)return fail(s,0x2c2638,GH_PLAYER_FRAME_UNSUPPORTED);s->phase=4;}
+ if(s->phase==3){
+  if(h(work+0x5b0)==0x700){
+   int found;gh_player_frame_status status=r700_area(s,&found);if(status)return status;
+   if(found)return transition(s,out,0x37,0);
+  }
+  s->phase=4;
+ }
  if(s->phase==4){
   if(w(work+0x5d8)&0x2000000){
    if(!p[0x2f4]&&!p[0x2f5])return done(s,out,0);

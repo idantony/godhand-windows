@@ -2,6 +2,7 @@
  * OM314 additionally owns the original type2 hit box; OM354 does not. */
 #include "game_om354.h"
 #include "game_om_base.h"
+#include "game_om_frame.h"
 #include "game_actor_model_nodes.h"
 #include <string.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
@@ -10,10 +11,10 @@ static void vf0(uint8_t*p,size_t o){memset(p+o,0,12);put(p,o+12,0x3f800000);}
 
 gh_scene_placement_status gh_om_single_door_construct(unsigned kind,void *data,size_t n,gh_title_player_view *out)
 {
- if(!data||!out||(kind!=0x314&&kind!=0x354))return GH_PLACE_ARGUMENT;
+ if(!data||!out||(kind!=0x314&&kind!=0x354&&kind!=0x42d))return GH_PLACE_ARGUMENT;
  if(n<0x6b0)return GH_PLACE_BOUNDS;
  gh_scene_placement_status e=gh_om_door_construct_001bbeb8(data,n,out);if(e)return e;
- uint8_t *p=data;out->original_vtable214=kind==0x314?0x4241f0:0x427690;
+ uint8_t *p=data;out->original_vtable214=kind==0x314?0x4241f0:kind==0x42d?0x422770:0x427690;
  put(p,0x214,out->original_vtable214);for(unsigned j=0;j<5;j++)vf0(p,0x650+j*16);p[0x6a4]=0;
  return GH_PLACE_OK;
 }
@@ -25,11 +26,11 @@ static gh_scene_placement_status fail(gh_om_init_state*s,uint32_t pc,gh_scene_pl
 gh_scene_placement_status gh_om_single_door_initialize(gh_om_init_state *s,gh_om_object *o,
  const gh_om_initializer_bindings *b,int *out)
 {
- if(!s||!o||!b||!out||(o->source.type!=0x314&&o->source.type!=0x354))return GH_PLACE_ARGUMENT;
+ if(!s||!o||!b||!out||(o->source.type!=0x314&&o->source.type!=0x354&&o->source.type!=0x42d))return GH_PLACE_ARGUMENT;
  *out=0;int original=0;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(s,o,b,&original);
  if(e)return e;if(!original)return fail(s,0x1b6fb8,GH_PLACE_UNSUPPORTED);
  uint8_t *p=o->view.bytes;const int hit_box=o->source.type==0x314;
- const uint32_t size[3]={hit_box?0x3fb9999au:0x40200000u,hit_box?0x40400000u:0x406ccccdu,0x3e4ccccd};
+ const uint32_t size[3]={hit_box?0x3fb9999au:o->source.type==0x42d?0x3fd47ae1u:0x40200000u,hit_box?0x40400000u:o->source.type==0x42d?0x408f0a3du:0x406ccccdu,0x3e4ccccd};
  const unsigned tail=hit_box?5u:3u;
  if(hit_box&&s->stage==3){
   if(!b->init)return fail(s,0x1fe218,GH_PLACE_UNSUPPORTED);
@@ -63,4 +64,43 @@ gh_scene_placement_status gh_om_single_door_initialize(gh_om_init_state *s,gh_om
 gh_scene_placement_status gh_om354_initialize_001a8200(gh_om354_state *s,gh_om_object *o,
  const gh_om_initializer_bindings *b,int *out)
 {if(!o||o->source.type!=0x354)return GH_PLACE_ARGUMENT;return gh_om_single_door_initialize(s,o,b,out);}
+/* 3178F0 alloc770 ->17F4E0. This is not Door2: its embedded
+ * motion controller begins at600 and no dynamic box is constructed. */
+gh_scene_placement_status gh_ol29_construct_0017f4e0(void *data,size_t n,gh_title_player_view *out)
+{
+ if(!data||!out)return GH_PLACE_ARGUMENT;if(n<0x770)return GH_PLACE_BOUNDS;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,n,out);if(e)return e;
+ uint8_t*p=data;put(p,0x214,0x422498);out->original_vtable214=0x422498;
+ for(unsigned off=0x650;off<=0x720;off+=16)vf0(p,off);
+ p[0x600]=p[0x601]=p[0x602]=0;put(p,0x604,0);put(p,0x608,0);
+ memset(p+0x60c,0,32);for(unsigned off=0x630;off<=0x63c;off+=4)put(p,off,0);
+ for(unsigned off=0x730;off<=0x73c;off+=4)put(p,off,0);return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol29_initialize_0017f5d0(gh_om_init_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out)
+{
+ if(!s||!o||o->runtime_created||o->source.type!=0x429)return GH_PLACE_ARGUMENT;
+ return gh_om_common_initialize_001b6fb8(s,o,b,out);
+}
+const gh_om_object *gh_ol29_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
+{
+ if(out)*out=NULL;const gh_om_factory*f=NULL;const gh_om_object*o=gh_om_registered_model_owner(m,&f);
+ if(!o||!f||o->runtime_created||o->source.type!=0x429||o->stage!=7||o->view.size!=0x770||
+    o->view.original_vtable214!=0x422498||w(o->view.bytes+0x214)!=0x422498||
+    !o->initialization||o->initialization->stage!=3||&o->initialization->model!=m||
+    !o->source.bytes||o->source.size!=64||gh_om_record_type(o->source.bytes,o->source.version)!=0x429||
+    (w(o->view.bytes+0x2fc)>>16)!=0x429||!o->resource_manager||
+    gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;
+ if(out)*out=f;return o;
+}
+const gh_om_object *gh_ol2d_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
+{
+ if(out)*out=NULL;const gh_om_factory*f=NULL;const gh_om_object*o=gh_om_registered_model_owner(m,&f);
+ if(!o||!f||o->runtime_created||o->source.type!=0x42d||o->stage!=7||o->view.size!=0x6b0||
+    o->view.original_vtable214!=0x422770||w(o->view.bytes+0x214)!=0x422770||
+    !o->initialization||o->initialization->stage!=6||&o->initialization->model!=m||
+    !o->source.bytes||o->source.size!=64||gh_om_record_type(o->source.bytes,o->source.version)!=0x42d||
+    (w(o->view.bytes+0x2fc)>>16)!=0x42d||!o->resource_manager||
+    gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;
+ if(out)*out=f;return o;
+}
 gh_scene_placement_status gh_om354_abort(gh_om354_state *s){return gh_om_initialize_abort(s);}

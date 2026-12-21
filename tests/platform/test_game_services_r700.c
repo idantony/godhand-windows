@@ -18,6 +18,16 @@ static void check(gh_disc*d,const uint8_t*elf,size_t en,uint32_t flags)
  s->scenario=(gh_task_manager){.records=s->scenario_records,.capacity=16,.count=16,.current_index=-1};C(!gh_task_threads_create(&s->scenario,&s->scenario_threads));s->module.input.dvd=&dvd;s->module.input.heap=heap;s->module.input.threads=s->scenario_threads;loader lc={0};int32_t slot;C(!gh_task_threads_start(s->scenario_threads,1,module_load,&lc,0,&slot));for(unsigned n=0;!lc.done&&n<8;n++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!gh_dvd_pump(&dvd));C(lc.done&&!lc.result&&s->module.move_offset==0x950);
  gh_game_world_light *light=calloc(1,sizeof(*light));C(light&&!gh_game_world_light_construct_002d6d80(light)&&!gh_game_world_light_initialize_with_heap_002d6f40(light,&room,heap));gh_stage_textures*textures;C(!gh_stage_textures_create(&textures));uint8_t serial;C(!gh_scene_mesh_factory_serial_from_elf(elf,en,&serial));s->meshes.factory_serial=&serial;gh_scene_mesh_construction_bindings mb={textures,light,elf,en};C(!gh_scene_meshes_bind_construction(&s->meshes,&mb)&&!gh_scene_meshes_construct_0031d1b0(&s->meshes,&s->scene_tables,&work,&room,&s->pools,heap)&&!gh_scene_actors_0012e670(&s->scene_tables,&room));
  C(!gh_scene_at_initialize_units_002c0f90(&s->scene_at,&room,heap,0x700,1));gh_id_state*id=calloc(1,sizeof(*id));gh_id_runtime*rt;C(id&&!gh_id_system_init_002acc70(id,&idd)&&!gh_id_runtime_create(id,1,&rt)&&!gh_id_runtime_set_path_policy(rt,GH_ID_PATH_REFERENCE_NEAREST));C(!gh_game_cockpit_create(rt,id,&init->random,&s->cockpit));uint8_t save_data[GH_CORE_SAVE_BYTES];gh_core_save_view save={save_data,sizeof(save_data)};C(!gh_core_save_system_init(save)&&!gh_game_cockpit_initialize_00140c88(s->cockpit,save));s->b.id=id;s->b.save=save;
+ if(!flags){
+  gh_at_native_unit area;C(!gh_scene_at_find_id_002c3118(&s->scene_at,0,&area)&&area.bytes&&area.bytes[0x35]==12);
+  float xyz[3];C(!gh_scene_at_center_002c0e78(area,xyz));
+  gh_title_player_view *v=&s->title_player.view;uint8_t pos[12];memcpy(pos,v->alias_f0,12);memcpy(v->alias_f0,xyz,12);
+  gh_player_idle_input_bindings b={.frame={.init=init,.work=&work,.player=&s->title_player,.scene_at=&s->scene_at}};
+  gh_player_idle_input idle={.phase=3};int selected=0;
+  C(!gh_game_player_idle_input_00123938(&idle,&b,&selected)&&selected&&u32(v->bytes+0x2f4)==0x3700);
+  C(!memcmp(v->bytes+0x580,xyz,12)&&u32(v->bytes+0x598)==u32(area.bytes+0x10));
+  memcpy(v->alias_f0,pos,12);w32(v->bytes+0x2f4,0);
+ }
  w32(s->room_state.active+0x162c,99);w32(s->room_state.active+0x1630,99);const gh_game_mt pre=init->random;
  work.room=0x701;size_t used=gh_heap_used(heap);C(room_r700_init(s,&pc)==GH_SCENE_ARGUMENT&&!s->r700_work.pointer&&gh_heap_used(heap)==used);work.room=0x700;
  gh_game_cockpit *owned=s->cockpit;s->cockpit=NULL;C(room_r700_init(s,&pc)==GH_SCENE_CALLEE&&pc==0x13f330&&s->r700_stage==6&&!running()&&!u32(s->room_state.active+0x162c)&&!u32(s->room_state.active+0x1630));used=gh_heap_used(heap);C(room_r700_init(s,&pc)==GH_SCENE_CALLEE&&gh_heap_used(heap)==used&&!running());s->cockpit=owned;
