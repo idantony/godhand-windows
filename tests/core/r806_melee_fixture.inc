@@ -1,5 +1,10 @@
 /* EM56 attack rows from 4374C0, dispatched by 21EEEC. */
 C(room_id==0x406&&kind==0x256);
+C(gh_em56_square_state(0x10000, 0) && gh_em56_square_state(0x1500, 0) && gh_em56_square_state(0x1600, 0));
+C(!gh_em56_square_state(0x11500, 0) && !gh_em56_square_state(0x11600, 0) &&
+  !gh_em56_square_state(0x1700, 0));
+C(gh_em56_square_state(0x11500, 1) && !gh_em56_square_state(0x1500, 1) &&
+  !gh_em56_square_state(0x10000, 1) && !gh_em56_square_state(0x1600, 1));
 const unsigned spec=r806_melee_case-1,mirror=(spec>>2)&1,alt=(spec>>3)&1,hi=spec&3;
 static const uint16_t heat[]={0,2999,3000,32767},rows[]={0x2a8c,0x2a98,0x2aa4,0x2ab0,0x2abc,0x2ae4};
 memcpy(save_data+0x1c,heat+hi,2);

@@ -208,9 +208,18 @@ static int registered_default_standing_death_sample(const gh_actor_motion *s)
  if(!gh_enemy_entry_model_has_registered_resource(m)||m->motion_owner!=s)return 0;
  const gh_enemy_entry *entry=m->enemy_entry;const gh_object_view *r=&entry->resource;
  const uint8_t *p=m->root.bytes;const gh_actor_motion_invocation *call=&s->original_call;
- const int exchanged=gh_enemy_entry_model_is_r105_em27(m)&&gh_enemy_entry_has_exchange_item(entry)&&
-    rd(p+0x564)==0x227&&p[0x17c3]<=1&&rd(p+0x17ac)&&rd(p+0x17ac)<=rd(p+0x17b4)&&
-    (rd(p+0x17b4)==3||rd(p+0x17b4)==4||rd(p+0x17b4)==6);
+ /*25E790 has already released488 and bound338/340 before setting
+  * sample bit8. Validate the new death C1 below, never require the old
+  * pre-pickup clip to remain bound during a resumed death sample. */
+ const int r102_exchange = m->work && m->work->room == 0x102 && entry->request.entry_number == 4 &&
+                           gh_enemy_entry_model_is_placed_em27(m) && !rd(p + 0x6ec) &&
+                           !entry->initialize.model.occurrence && rd(p + 0x1648) == 0x200u &&
+                           (rd(p + 0x164c) & 1u) && p[0x17b9] == 2 && p[0x17ba] == 2 && p[0x17bb] == 1 &&
+                           p[0x17bc] == 2 && p[0x17bd] == 2;
+ const int exchanged = (r102_exchange || gh_enemy_entry_model_is_r105_em27(m)) &&
+                       gh_enemy_entry_has_exchange_item(entry) && rd(p + 0x564) == 0x227 &&
+                       p[0x17c3] <= 1 && rd(p + 0x17ac) && rd(p + 0x17ac) <= rd(p + 0x17b4) &&
+                       (rd(p + 0x17b4) == 3 || rd(p + 0x17b4) == 4 || rd(p + 0x17b4) == 6);
  if((!exchanged&&(!gh_enemy_entry_model_is_default_counter(m)||entry->request.dependency_flags))||
     rd(p+0x2f4)!=0x00010002u||half(p+0x54a)||
     r->file_extent<0x348||s->b.work!=m->work||s->b.resource!=r->bytes||

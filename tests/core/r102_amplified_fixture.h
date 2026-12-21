@@ -14,6 +14,7 @@
 #include "registered_md2_stun_move_fixture.inc"
 #include "registered_md2_square_first_frame_fixture.inc"
 #include "md2_zero_impulse_counter_triangle_fixture.inc"
+#include "r102_em0a_lethal_fixture.inc"
 /* Keep the factory actor and the published PL00 Give12. Bind each
  * issued attack and ask the original Step to sample its actual SEQ. */
 static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_player *player)
@@ -245,6 +246,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    death_half(body->bytes+0x46)==(square?7:0x12)&&word(body->bytes+0x4c)==power&&
    !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==program&&word(body->bytes+0x60)==3);
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
+  if(!r100&&!square)CHECK(!check_r102_em0a_rank2_lethal(enemy,player,elf,elf_size));
   if(square>=2&&square<=4){
    CHECK(!check_registered_md2_square_first_frame(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,power,program,1,0));
    if(power==3)CHECK(!check_registered_md2_square_first_frame(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,power,program,0,0));

@@ -2891,8 +2891,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
 
   } }else
  if(r406_attack_request(c,b)){
-  const unsigned n=c->request.index==4?17:c->request.index==5?13:21;
-  if(c->count!=n)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  const unsigned n=gh_r406_attack_est_count(c->request.index);
+  if(!gh_r406_attack_est_extent(c->request.index,c->count,entry.size))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<n;i++)if(!r406_attack_row(c->owner,c->request.index,(gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }else
  if(late_part_request(c,b)){
@@ -8540,7 +8540,10 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  if(model&&model->motion_owner&&model->motion_owner->b.model==model&&
     gh_actor_motion_r203_em1c_binding(&model->motion_owner->b)&&
     actor==&model->enemy_entry->object.view)return 0x21c;
- if(gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
+ /* Capture the R102 exchange dependency on the original
+  * MD0 before EMS unpublishes it or the emitter slot is reused. */
+ if((gh_enemy_entry_model_is_r105_em27(model)||(model&&model->work&&model->work->room==0x102&&
+     gh_enemy_entry_model_is_placed_em27(model)))&&actor==&model->enemy_entry->object.view&&
     gh_enemy_entry_has_exchange_item(model->enemy_entry)&&w(actor->bytes+0x564)==0x227)return 0x227;
  if(registered_enemy_effect_owner(model,actor,0x20a,2,0xac4)||
     (gh_enemy_entry_model_is_default_counter(model)&&registered_enemy_resource_owner(model,actor)))
@@ -11137,9 +11140,19 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
     w(actor->bytes+0x1648)==0x205&&!w(actor->bytes+0x164c)&&w(actor->bytes+0x2f4)==0x40202u&&
     !h(actor->bytes+0x54a)&&w(actor->bytes+0x17ac)&&w(actor->bytes+0x17ac)<=3&&w(actor->bytes+0x17b4)==3&&
     !actor->bytes[0x17c3]&&(w(actor->bytes+0x250)&0xe0010000u)==0xe0010000u;
+ /* The 58:02 children of R102 EMS04 already own their world transform.
+  * The per-particle ground_dependency below was certified at live birth;
+  * do not inspect its now-reused emitter slot to recover an owner. */
+ const int r102_exchange_ground=actor->size>=0x186c&&actor->original_vtable214==0x4479c8&&
+    h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x227&&h(actor->bytes+0x640)==4&&
+    !actor->bytes[0x1650]&&actor->bytes[0x1651]==4&&!w(actor->bytes+0x1644)&&
+    w(actor->bytes+0x1648)==0x200&&w(actor->bytes+0x164c)==1&&
+    w(actor->bytes+0x2f4)==0x40202&&!h(actor->bytes+0x54a)&&
+    actor->bytes[0x17b9]==2&&actor->bytes[0x17ba]==2&&actor->bytes[0x17bb]==1&&
+    actor->bytes[0x17bc]==2&&actor->bytes[0x17bd]==2;
  const int registered_ground=actor->size>=0x1651&&actor->original_vtable214==0x4479c8&&
     (w(actor->bytes+0x2fc)>>16)==0x202&&
-    (md2_ground||(w(actor->bytes+0x564)==0x227&&h(actor->bytes+0x640)==2&&!actor->bytes[0x1650]&&
+    (r102_exchange_ground||md2_ground||(w(actor->bytes+0x564)==0x227&&h(actor->bytes+0x640)==2&&!actor->bytes[0x1650]&&
       w(actor->bytes+0x2f4)==0x40202)||(w(actor->bytes+0x564)>=0x200&&w(actor->bytes+0x564)<=0x203))&&
     !(w(actor->bytes+0x548)>>16)&&actor->bytes[0x2f4]==2;
  const int legacy=opening||r102_ground||em03_retained||side_ground;

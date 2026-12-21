@@ -5,6 +5,7 @@
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r806_melee.h"
 #include "game_effect_r406_attack.h"
+#include "game_effect_r406_attack_count.h"
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
 #include "game_enemy_late_choice.h"
@@ -71,7 +72,7 @@ static gh_player_target_status late_target_resolve(void*context,uint32_t handle,
  if(!e||!out||!pc||gh_room_object_lookup(e->b.pools,handle,GH_ROOM_OBJECT_ENEMY,e,&object)||object!=&e->object)return GH_PLAYER_TARGET_UNSUPPORTED;
  *out=e->object.view;*pc=0;return GH_PLAYER_TARGET_OK;
 }
-static unsigned r406_ranged_case,r806_melee_case;
+static unsigned r406_ranged_case,r806_melee_case,r406_pair17_case;
 static unsigned direct_cues,paused_once,pause_pending;static gh_game_mt pause_random;
 static gh_actor_motion_status quiet_seq(void*ctx,const gh_motion_sound_request*q,uint32_t*h,uint32_t*pc)
 {
@@ -153,6 +154,10 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  gh_game_scene_aux effect_profile={0};uint32_t effect_clock=0;gh_game_effects_frame effect_frame={0};unsigned part_births=0;
  gh_effects_frame_bindings frame_bind={.storage=fx.storage,.work=&work,.init=init,.current_player=&player.view,.globals=&effect_globals,.profile=&effect_profile,.clock=late_clock,.clock_context=&effect_clock,.atan_coeff=camera.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&pl,.actors=&actors};
  late_death_fx_bindings=&frame_bind;late_parts_seen=0;late_part_esp_visits=0;fx.atan_coeff=camera.atan_coeff;unsigned retry_proved=room_id==0x406;unsigned returned=0,boundary=0,chosen_idle=0,walks=0,walk_return=0,sidesteps=0,side_returns=0;const unsigned cues_before=direct_cues;
+ if (r406_pair17_case) {
+#include "r406_pair17_fixture.inc"
+   goto late_choice_cleanup;
+ }
  if(r806_melee_case){
  #include "r806_melee_fixture.inc"
  goto late_choice_cleanup;
@@ -406,4 +411,26 @@ const gh_game_mt after_moves=init->random;const size_t used=gh_heap_used(heap);g
  puts("PASS R504 actual EM50 retirement→SetEm stamp0 flags40080000/EM60 MD0 dualA8+B8/HP/body0.6+0.3/actual boss registration/7Entry+3body negatives/10noSPR frames/fullEntry idempotence/native cleanup heap0");
 }
 
-int main(int argc,char **argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(n);C(elf&&!gh_disc_read_boot_elf(d,0,elf,n));for(r806_melee_case=1;r806_melee_case<=16;r806_melee_case++)check(d,elf,n,0x406,0x256);r806_melee_case=0;for(r406_ranged_case=0;r406_ranged_case<6;r406_ranged_case++)check(d,elf,n,0x406,0x256);check(d,elf,n,0x602,0x264);check_260(d,elf,n);C(late_take_profiles>=3);free(elf);gh_disc_close(d);return 0;}
+int main(int argc, char **argv)
+{
+  C(argc == 2);
+  gh_disc *d;
+  C(!gh_disc_open(argv[1], &d));
+  size_t n = (size_t)gh_disc_boot_elf_size(d);
+  uint8_t *elf = malloc(n);
+  C(elf && !gh_disc_read_boot_elf(d, 0, elf, n));
+  for (r406_pair17_case = 1; r406_pair17_case <= 4; r406_pair17_case++)
+    check(d, elf, n, 0x406, 0x256);
+  r406_pair17_case = 0;
+  for (r806_melee_case = 1; r806_melee_case <= 16; r806_melee_case++)
+    check(d, elf, n, 0x406, 0x256);
+  r806_melee_case = 0;
+  for (r406_ranged_case = 0; r406_ranged_case < 6; r406_ranged_case++)
+    check(d, elf, n, 0x406, 0x256);
+  check(d, elf, n, 0x602, 0x264);
+  check_260(d, elf, n);
+  C(late_take_profiles >= 3);
+  free(elf);
+  gh_disc_close(d);
+  return 0;
+}

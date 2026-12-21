@@ -270,7 +270,16 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         const int gate=gate_md2_recovery(s,p)&&(p[0x2f6]||registered_md2_stunned_fall(s,p)||
             (word(p+0x17b4)==24&&half(p+0x3ac)==0x900&&bound_recovery_row(s,0x8fc)&&
              completed_registered_motion_call(s,0,3,2)&&completed_interval_sample(s->runtime.motion,p,4)));
-        if(!north&&!street&&!gate&&!side&&!registered_md2_zero_hp_restart(s,p))return 0;
+        /* The first lethal rank2 R102 catch can still own a mirrored
+         *918 attack or an idle C1.253EC0 reads17C3 before254090 installs
+         *AC4; requiring an already-bound AC4 here would be circular. */
+        const int gate_lethal = gate_md2_recovery_owner(s, p) && heat_category(s) == 2 && !p[0x2f6] &&
+                                !half(p + 0x54a) && !half(p + 0x3ac) && word(p + 0x17ac) > 0 &&
+                                word(p + 0x17ac) <= 12 && word(p + 0x17ac) <= half(p + 0x548) &&
+                                word(p + 0x17b4) == 12 && !p[0x622] &&
+                                gh_enemy_em0a_triangle_take(s->enemy, p);
+        if (!north && !street && !gate && !gate_lethal && !side && !registered_md2_zero_hp_restart(s, p))
+          return 0;
     }
     const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
     const uint8_t *front=elf_span(s->elf,s->elf_bytes,0x440314,4);

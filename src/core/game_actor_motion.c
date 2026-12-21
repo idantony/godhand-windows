@@ -2125,9 +2125,59 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
+ /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */
+ if (b->borrowed_resource_owner && b->borrowed_resource_entry && b->borrowed_resource_pools &&
+     b->borrowed_resource_handle && b->model->root.bytes && b->model->root.size > 0x2f7 &&
+     b->model->root.bytes[0x2f4] == 1 && b->model->root.bytes[0x2f5] == 0x18 &&
+     b->model->root.bytes[0x2f6] == 2 && b->model->root.bytes[0x2f7] <= 1) {
+   const gh_enemy_entry *e = b->borrowed_resource_entry;
+   void *registered = NULL;
+   if (gh_room_object_lookup(b->borrowed_resource_pools, b->borrowed_resource_handle, GH_ROOM_OBJECT_ENEMY,
+                             e, &registered))
+     return 0;
+   const gh_actor_model *owner = b->borrowed_resource_owner;
+   const size_t row = b->model->root.bytes[0x2f7] ? 0x2c50u : 0x2c58u;
+   return registered == &e->object && e->handle == b->borrowed_resource_handle &&
+          e->b.pools == b->borrowed_resource_pools && e->published && owner == &e->initialize.model.model &&
+          owner->motion_owner && gh_r406_ranged_binding(&owner->motion_owner->b) && e->b.work == b->work &&
+          b->resource == e->resource.bytes && b->resource_bytes == e->resource.size &&
+          e->resource.file_extent_known && e->resource.file_extent >= row + 8 && !start && !blend &&
+          !flags && motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
+ }
+ if (gh_r406_ranged_binding(b) && b->model->root.bytes[0x2f4] == 0 && b->model->root.bytes[0x2f5] == 0x17 &&
+     b->model->root.bytes[0x2f6] == 0 && b->model->root.bytes[0x2f7] <= 1) {
+   const uint8_t *p = b->model->root.bytes;
+   const size_t rows[] = {0x2a30, 0x2a3c, 0x2670};
+   if (start || blend != 3 || flags != 2u * p[0x17c3])
+     return 0;
+   for (unsigned i = 0; i < 3; i++) {
+     const size_t row = rows[i], alt = i == 2 ? 4 : (rd(p + 0x16d4) & 0x04000000u) ? 8 : 4;
+     if (b->resource_bytes >= row + alt + 4 && motion == rd(b->resource + row) &&
+         candidate == rd(b->resource + row + alt))
+       return 1;
+   }
+   return 0;
+ }
  if(gh_r806_combo16_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_phase8d_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (gh_r406_ranged_binding(b)) {
+   const uint8_t *p = b->model->root.bytes;
+   const unsigned state = p[0x2f5];
+   size_t row = 0;
+   if (!p[0x2f4] && state == 0x4b && !p[0x2f6] && !p[0x2f7]) {
+     if (start || blend != 10 || flags != 2u * p[0x17c3] || b->resource_bytes < 0x2be4)
+       return 0;
+     return motion == rd(b->resource + 0x2bd8) &&
+            (candidate == rd(b->resource + 0x2bdc) || candidate == rd(b->resource + 0x2be0));
+   }
+   if (!p[0x2f4] && state == 0x5a && p[0x2f7] <= 1 && (p[0x2f6] == 0 || p[0x2f6] == 2)) {
+     row = (p[0x2f7] ? 0x2b24u : 0x2b40u) + (p[0x2f6] == 2 ? 8u : 0u);
+     return !start && !blend && flags == 2u * p[0x17c3] && b->resource_bytes >= row + 8 &&
+            motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
+   }
+ }
  if(gh_r406_ranged_binding(b)&&(rd(b->model->root.bytes+0x2f4)&0xffffu)==0x2300)
   return gh_r406_ranged_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&(b->model->root.bytes[0x2f5]==0xaa||b->model->root.bytes[0x2f5]==0xab))

@@ -40,6 +40,14 @@ static inline unsigned gh_late_wait_pair(const gh_actor_motion *m,unsigned dep)
  return 0;
 }
 /* The unchanged own C1 remains the impact/death producer after Take writes0200. */
+/* 26EE40 commits the attack number on the last idle update. Until
+ * Move issues the new clip, a contact still belongs to the 25AC pair. */
+static inline int gh_em56_square_state(uint32_t state, int melee_clip)
+{
+  if (melee_clip)
+    return state == 0x11500u;
+  return state == 0x10000u || state == 0x1500u || state == 0x1600u;
+}
 static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;

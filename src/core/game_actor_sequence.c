@@ -1,5 +1,6 @@
 #include "game_actor_sequence.h"
 #include "game_actor_motion_r202_grab_receiver.h"
+#include "game_actor_motion_r406_ranged.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
@@ -73,6 +74,13 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     * subject to their existing native normalization and backend descriptors. */
    const uint32_t state=w(m->root.bytes+0x2f4);
    const int short_grab=entry->request.dependency_kind==0x200&&state==0x00010a01;
+   /* 11FD10/23A300 lends2C50/2C58 to PL00 phase3. Registry/source
+    * validation above authenticates the live lender; CORE23/28 remain
+    * literal original SEQ requests, not claimed PL00 resource rows. */
+   const int em56_hold = h(m->root.bytes + 0x2f4) == 0x1801 && m->root.bytes[0x2f6] == 3 &&
+                         m->root.bytes[0x2f7] <= 1 && entry->published && owner->motion_owner &&
+                         !s->b.borrowed_resource_snapshot_known &&
+                         gh_r406_ranged_binding(&owner->motion_owner->b);
    /* 117600 binds the same live EM00 lender's 538/53C escape pair.
     * Resource identity comes from its registry entry, not the DAT filename:
     * the R102 type-200 actor can use an exchanged EM02 resource. */
@@ -105,7 +113,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    if((state==0x00010901u||state==0x00030901u||state==0x00050901u)&&
       (gh_enemy203_is_r104_entry(&entry->request,m->work->room)||gh_actor_motion_bound_r202_pair(s))&&
       gh_enemy_entry_model_has_registered_resource(owner))r104_pair_phase=m->root.bytes[0x2f6];
-   if(md2_pair||twin_grab||exchanged_escape||r104_pair_phase){
+   if(md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold){
     const gh_actor_motion_invocation *call=&s->original_call;
     if(!call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
        call->resource!=data||call->resource_bytes!=n||call->motion_offset!=s->motion.offset||
@@ -139,14 +147,32 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       ((!owner->root.bytes[0x2f4]&&
         (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
         owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
-   const size_t row=r104_pair_phase?0x1a7cu+4u*(r104_pair_phase-1u):borrowed?0xc88:devil_hold?0x1da0:boss_throw?(m->root.bytes[0x2f7]?0x1bb0:0x1bb8):paired_release?0xc90:escape?0x538:short_grab?0x520:dead_long?0x810:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
-   if((!borrowed&&!short_grab&&!long_grab&&!escape&&!paired_release&&!boss_throw&&!devil_hold&&!r104_pair_phase)||!span(resource->file_extent,row,8)||
-      s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
-      s->start_frame_bits||s->flags||s->blend_frames!=((r104_pair_phase&&r104_pair_phase!=1)||(long_grab&&(state==0x00070b01||dead_long))||paired_release||borrowed?3:0))return 0;
+   const size_t row = r104_pair_phase       ? 0x1a7cu + 4u * (r104_pair_phase - 1u)
+                      : borrowed            ? 0xc88
+                      : em56_hold           ? (m->root.bytes[0x2f7] ? 0x2c50u : 0x2c58u)
+                      : devil_hold          ? 0x1da0
+                      : boss_throw          ? (m->root.bytes[0x2f7] ? 0x1bb0 : 0x1bb8)
+                      : paired_release      ? 0xc90
+                      : escape              ? 0x538
+                      : short_grab          ? 0x520
+                      : dead_long           ? 0x810
+                      : state == 0x00070b01 ? 0x800
+                      : state == 0x00030b01 ? 0x7f8
+                                            : 0x808;
+   if ((!borrowed && !short_grab && !long_grab && !escape && !paired_release && !boss_throw &&
+        !devil_hold && !r104_pair_phase && !em56_hold) ||
+       !span(resource->file_extent, row, 8) || s->motion.offset != w(data + row) ||
+       s->sequence_offset != w(data + row + 4) || s->start_frame_bits || s->flags ||
+       s->blend_frames != ((r104_pair_phase && r104_pair_phase != 1) ||
+                                   (long_grab && (state == 0x00070b01 || dead_long)) || paired_release ||
+                                   borrowed
+                               ? 3
+                               : 0))
+     return 0;
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
    release_steps=paired_release||r104_pair_phase==5;
-   literal_core_origin=escape||paired_release||boss_throw||devil_hold||twin_grab||r104_pair_phase;
+   literal_core_origin=escape||paired_release||boss_throw||devil_hold||twin_grab||r104_pair_phase||em56_hold;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
   if(!span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4))return 0;

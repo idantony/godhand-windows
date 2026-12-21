@@ -6062,9 +6062,7 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
   int melee=0;
   if(m->b.resource_bytes>=0x2af0)for(unsigned i=0;i<GH_EM56_MELEE_COUNT;i++)
    if(m->motion.offset==word(m->b.resource+gh_em56_melee_rows[i]))melee=1;
-  /* The exact MOT/SEQ pair was certified above. A live idle cannot
-   * authorize state15, nor can a stale attack authorize state00. */
-  return ((state==0x10000u&&!melee)||(state==0x11500u&&melee))&&
+  return gh_em56_square_state(state,melee)&&
       (word(p+0x16d4)&0x04001000u)==0x04001000u;
  }
  if(gh_late_wait_pair(m,b->dependency))return state==0x16b00u||state==0x16c00u;
@@ -10967,10 +10965,22 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int room_swing=rank==2&&effect==7&&room363_ordinary_strike(enemy,p,body,player,0);
     /* EM04/MD0 keeps selector 2 after TXE0. Give07 and Give12 share
      * the 20A7D0 threshold and 20CEC4 low-four-bit draw. */
-    const int selector_two_pressure=em0f_kick||equipped_kick_guard||east_exchange||(armed_guard&&expired_em27)||room_swing||swing_square||
-        balcony_strike||r105_pressure||(em27_guard&&(rank==3||rank==5))||card_triangle||card_turn||
-        card_exhaustion||em27_activation||(r105_exhaustion&&dependency==0x227)||
-        (effect==7&&registered_card_square_motion(enemy,p));
+    /* R102 EMS04 is the registered200->227 exchange. During the
+     * original23F970 pre-attachment488 sample, selector2 still receives
+     * ordinary Give07 pressure before20BB80 checks depleted HP. */
+    const int r102_pickup_square =
+        (rank == 1 || rank == 2) && effect == 7 && source == player && enemy->entry.b.work &&
+        enemy->entry.b.work->room == 0x102 && half(p + 0x640) == 4 && !p[0x1650] &&
+        registered_em27_contact_owner(enemy, p) && registered_player_take(enemy, body, player, 0x202) &&
+        square_combo_packet(body) && word(body->bytes + 0x4c) == 3 && word(p + 0x2f4) == 0x17300u &&
+        word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000000u &&
+        arena_motion_sample_flags(&enemy->motion.motion, p, 0x488, 3, enemy->motion.motion.flags, 1, 0);
+    const int selector_two_pressure =
+        r102_pickup_square || em0f_kick || equipped_kick_guard || east_exchange ||
+        (armed_guard && expired_em27) || room_swing || swing_square || balcony_strike || r105_pressure ||
+        (em27_guard && (rank == 3 || rank == 5)) || card_triangle || card_turn || card_exhaustion ||
+        em27_activation || (r105_exhaustion && dependency == 0x227) ||
+        (effect == 7 && registered_card_square_motion(enemy, p));
     /* 20DA18 rolls against saved HP even when Give12 clamped the
      * current HP to zero. Both EM04 exchanges use selector two. */
     const int exchange_fall=card_triangle&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==4&&
@@ -11222,7 +11232,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
         side_pursuit_sample_owner(&enemy->motion.motion,p)&&
         arena_motion_sample_pair(&enemy->motion.motion,p,0x8f0,0x8f8,10,enemy->motion.motion.flags,4,0);
-    const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||
+    const int pressure_cue=r102_pickup_square||exchange_rise||card_pressure||r105_pressure||md2_pressure||
         md2_ground_pressure||side_wide_pressure||balcony_strike||twin_pressure||amplified_pressure||attached_pressure||attached_punch;
     const int continued_fall=triangle&&(em0f_kick||lethal_follow||md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
@@ -12075,10 +12085,23 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int gate_reverse_lethal=rank==3&&gate_md2_amplified&&effect==0x12&&
             word(p+0x2f4)==0x14400u&&!half(p+0x54a)&&word(p+0x17b4)==24&&
             word(p+0x17ac)>0&&word(p+0x17ac)<=24&&gate_md2_critical_sample(enemy,body,player,0);
-        const int gate_em0a_lethal = gate_reverse_lethal||(!half(p+0x54a) && (rank==1||md2_final_kick||side_wide_pressure) &&
-            (md2_ordinary_lethal||(!p[0x2f4]&&
-             (p[0x2f5]==0x4b||p[0x2f5]==0x15)&&p[0x2f6]==1&&!p[0x2f7]&&
-             r102_em0a_player_contact(enemy,body,player))));
+        /*20A7B8/C8 skips mode1 pressure at rank2. Once28FB88 has
+         *clamped this ordinary R102 MD2 Give12,20BB40/431664 goes straight
+         *to20BBB0 (01/07); neither the interrupted attack nor idle phase
+         *selects a live counter probe. Keep the actual Take/debit witness. */
+        const int gate_rank2_lethal =
+            rank == 2 && effect == 0x12 && source == player && !body->state->heat[0x10] && !p[0x622] &&
+            !p[0x2f4] && !half(p + 0x3ac) && !half(p + 0x54a) && word(p + 0x17ac) > 0 &&
+            word(p + 0x17ac) <= 12 && word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17b4) == 12 &&
+            r102_em0a_player_contact(enemy, body, player) &&
+            gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model) &&
+            owned_reaction_invocation(enemy);
+        const int gate_em0a_lethal =
+            gate_reverse_lethal ||
+            (!half(p + 0x54a) && (rank == 1 || md2_final_kick || side_wide_pressure || gate_rank2_lethal) &&
+             (md2_ordinary_lethal ||
+              (!p[0x2f4] && (p[0x2f5] == 0x4b || p[0x2f5] == 0x15) && p[0x2f6] == 1 && !p[0x2f7] &&
+               r102_em0a_player_contact(enemy, body, player))));
         const uint32_t excluded_behavior = gate_em0a_lethal ? 0x6020u : 0x806020u;
         const int r102_em00 = r102_close_em00_punch(enemy, p, effect);
         const int lethal_wave4=effect==7&&r101_wave4_em27(enemy,p)&&half(p+0x2f4)==0x0f01&&
@@ -12107,7 +12130,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
         /* 20BB80 checks the clamped HP before the three counter probes.
          * A second kick on 2E0/2E8 can finish the target during recoil. */
-        const int lethal_em27=released_finish||heat_recoil_finish||(r105_square&&p[0x17bd]==2&&
+        const int r102_pickup_lethal=r102_pickup_square&&word(p+0x17b4)==3&&
+            word(p+0x17ac)>0&&word(p+0x17ac)<=3;
+        const int lethal_em27=r102_pickup_lethal||released_finish||heat_recoil_finish||(r105_square&&p[0x17bd]==2&&
              (word(p+0x2f4)==0x10f01||word(p+0x2f4)==0x11500||word(p+0x2f4)==0x11600)&&
              word(p+0x17ac)&&word(p+0x17ac)<=word(p+0x17b4)&&word(p+0x17b4)==word(body->bytes+0x4c))||
             ((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||

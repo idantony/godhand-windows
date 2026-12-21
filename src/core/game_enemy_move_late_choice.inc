@@ -1,3 +1,4 @@
+#include "game_actor_motion_r806_combo16.h"
 #include "game_enemy_late_choice.h"
 /* 262AA8 receives these own-resource idle C1 calls from211C08. */
 static const gh_late_boss *late_boss_choice_family(const gh_enemy202_move*s,const uint8_t*p)
@@ -16,6 +17,22 @@ static const gh_late_boss *late_boss_choice_family(const gh_enemy202_move*s,cons
     s->runtime.timers->room_weapon_stage||s->runtime.timers->room_weapon_drop_stage)return NULL;
  return b;
 }
+/* Only the observed R806 native EM56 turn C1. Reuse262AA8 and
+ *2705D8 at their existing completed-sample continuation points. */
+static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_late_boss *b = late_boss_choice_family(s, p);
+  if (!b || b->dependency != 0x256 || s->runtime.entry->b.work->room != 0x806 ||
+      s->pending_ai_pc != 0x214298 || half(p + 0x2f4) != 0x800 || p[0x2f6] != 1 || p[0x2f7] > 1 ||
+      (s->substate67_stage != 56 && s->substate67_stage != 59 && s->substate67_stage != 60) ||
+      !completed_registered_motion_call(s, 0, 5, 0) ||
+      (!bound_recovery_row(s, 0x259c) && !bound_recovery_row(s, 0x25a4)))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  return !m->step_stage && !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) &&
+         m->sequence_time >= 0;
+}
+
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  const gh_late_boss*b=late_boss_choice_family(s,p);if(!b)return 0;
@@ -29,7 +46,40 @@ static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  const gh_late_boss*b=late_boss_choice_family(s,p);if(!b||p[0x2f7]||
   (s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620))return 0;
- if(!p[0x2f6])return completed_registered_motion_call(s,0,0,0)&&bound_recovery_row(s,b->first);
+ if (!p[0x2f6]) {
+   if (completed_registered_motion_call(s, 0, 0, 0) && bound_recovery_row(s, b->first))
+     return 1;
+   /* 21F8B8/2357D4 can select6C after an attack has ended. The
+   * original23C620 phase0 does not require the old clip to be idle;
+   * it replaces it at23D134 after its one table-selection draw.
+   * Authenticate the retained completed own C1, not the newly changed
+   * packed selector, and never redraw or reissue that predecessor. */
+   const gh_actor_motion *m = s->runtime.motion;
+   if (b->dependency != 0x256 || s->pending_ai_pc != 0x23c620 || !m->motion.frames)
+     return 0;
+   /* 2383D0 ends a grab on a zero-blend release, with the last
+   * sequence mask already clear when the recovery selector runs. */
+   if (completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]))
+     return (bound_recovery_row(s, 0x2b2c) || bound_recovery_row(s, 0x2b48)) &&
+            card_attack_ended(m, p, m->motion.frames, 0);
+   if (completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) {
+     const unsigned row = gh_r806_combo16_row(&m->b, m->motion.offset, m->sequence_offset);
+     /* The 2B34 finisher retains bit 0x40 until the replacement clip. */
+     return (row == 0x2c60 || row == 0x2a8c || row == 0x2b34) &&
+            card_attack_ended(m, p, m->motion.frames, row == 0x2b34 ? 0x50 : 0x10);
+   }
+   if (!completed_registered_motion_call(s, 0, 10, 0) || !card_attack_ended(m, p, m->motion.frames, 0x10))
+     return 0;
+   static const uint16_t attack_rows[] = {0x2a8c, 0x2a98, 0x2aa4, 0x2ab0, 0x2abc, 0x2ae4, 0x2bd8};
+   for (unsigned i = 0; i < sizeof(attack_rows) / sizeof(*attack_rows); i++) {
+     const size_t row = attack_rows[i];
+     const uint8_t *r = m->b.resource;
+     if (row + 12 <= m->b.resource_bytes && m->motion.offset == word(r + row) &&
+         (m->sequence_offset == word(r + row + 4) || m->sequence_offset == word(r + row + 8)))
+       return 1;
+   }
+   return 0;
+ }
  if(p[0x2f6]!=1||!completed_registered_motion_call(s,0,10,0))return 0;
  if(b->dependency==0x260)return bound_recovery_row(s,0x31c4)||bound_recovery_row(s,0x31cc)||
     bound_recovery_row(s,0x31d4)||bound_recovery_row(s,0x31dc);
