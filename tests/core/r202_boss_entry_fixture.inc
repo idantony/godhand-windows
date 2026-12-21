@@ -1,4 +1,5 @@
 #include "game_effects_frame.h"
+#include "r202_boss_opening_fixture.inc"
 static uint32_t r202_entry_clock(void *opaque){uint32_t *value=opaque;return ++*value;}
 static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
@@ -103,6 +104,7 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
    if(bad==3)wrong.object_kind=0x202;if(bad==4)wrong.entry_number=63;
    C(!gh_enemy203_is_r202_entry(&wrong,bad==5?0x104:0x202));}
  }
+ verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
  unsigned emitters=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v={0};if(gh_effect_create_emitter_at(effects,i,&v))continue;
   C(v.actor==&live[0].actor->view&&v.selector==v.actor&&v.model==live[0].model&&v.part==live[0].model->parts+29&&
     gh_effect_em03_emitter_is_bound(effects,&v));++emitters;}C(emitters==3);
@@ -125,7 +127,8 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
   gh_effect_status frame_status=gh_game_effects_frame_update_0030f228(&fx_frame,&update);
   if(frame_status)fprintf(stderr,"R202 FX drain%u status%u pc%X\n",drain,frame_status,fx_frame.frontier);C(!frame_status);}
  C(drain<200);
- for(unsigned row=0;row<3;++row){r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};
+ if(!r202_opening_real_sound){C(!gh_enemy_ems_release_native(&owner,&pc));}
+ else for(unsigned row=0;row<3;++row){r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};
   gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));
   const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_size};
   const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&context,.erase=r206_ems_erase};

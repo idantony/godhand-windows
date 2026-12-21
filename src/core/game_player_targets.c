@@ -250,7 +250,7 @@ static gh_player_target_status consider_focus(const gh_player_target_bindings *b
  return GH_PLAYER_TARGET_OK;
 }
 
-enum focus_mode { FOCUS_ORDINARY, FOCUS_FALLBACK, FOCUS_THROW, FOCUS_DROP_NEARBY, FOCUS_ROULETTE };
+enum focus_mode { FOCUS_ORDINARY, FOCUS_FALLBACK, FOCUS_THROW, FOCUS_DROP_NEARBY, FOCUS_ROULETTE, FOCUS_ENTRY_WAIT };
 
 static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
  const gh_game_init_state *init,const float origin[3],float heading,float range,float cone,
@@ -285,7 +285,7 @@ static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
   gh_player_target_status status=gh_enemy_target_position_00275978(view,candidate);
   if(status)return fail(f,0x275978,status);
   const int ignores_height=p[0x2f4]==1||(p[0x2f4]==2&&p[0x2f5]!=2);
-  if(mode==FOCUS_THROW){
+  if(mode==FOCUS_THROW||mode==FOCUS_ENTRY_WAIT){
    float dy=fabsf(sub(candidate[1],origin[1]));
    if(dy>3.5f)continue;
    if(dy>1){
@@ -299,7 +299,7 @@ static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
   }
   int accepted;
   status=consider_focus(b,origin,candidate,heading,add(range,dependency==0x26a?8:extended?4:0),
-   mode==FOCUS_THROW||ignores_height?INFINITY:1.5f,1,
+   mode==FOCUS_THROW||mode==FOCUS_ENTRY_WAIT||ignores_height?INFINITY:1.5f,1,
    mode!=FOCUS_DROP_NEARBY&&!extended,&cone,&accepted,f);
   if(status)return status;
   if(accepted)selected_enemy=actor;
@@ -385,6 +385,13 @@ gh_player_target_status gh_enemy_target_from_00291010(const gh_player_target_bin
  const gh_title_player_view *exclude,gh_player_target *out,uint32_t *f)
 {
  return focus_from(b,init,origin,yaw,range,cone,0,exclude,out,f);
+}
+
+gh_player_target_status gh_enemy_entry_target_00291010(const gh_player_target_bindings *b,
+ const gh_game_init_state *init,const float origin[3],float yaw,float range,float cone,
+ const gh_title_player_view *exclude,gh_player_target *out,uint32_t *frontier)
+{
+ return focus_from(b,init,origin,yaw,range,cone,FOCUS_ENTRY_WAIT,exclude,out,frontier);
 }
 
 gh_player_target_status gh_death_drop_target_00291010(const gh_player_target_bindings *b,

@@ -9,6 +9,7 @@
 #include "game_actor_motion.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r202_entry.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_card_air.h"
@@ -436,6 +437,19 @@ static int em52_recovery_voice(const struct voice *v,int16_t bank,int16_t progra
 }
 
 /* Original 274750 attached recovery cues use the EM50 sound bank. */
+/* EM50 local 4 chooses program 4, 5 or 6. The runtime bank is resolved
+ * from the caller's dependency, including 251 -> 250 in R202. */
+static int em50_four_pcm(int16_t bank,int16_t program,const uint8_t *p,const uint8_t *sample)
+{
+  if(bank<1||program<4||program>6)return 0;
+  static const uint32_t offsets[]={0x13b40,0x143e0,0x14e40};
+  return w(p)==(((uint32_t)program<<16)|(uint16_t)bank)&&w(p+4)==0x022a0000u+(unsigned)program&&
+    w(p+8)==0x250&&w(p+12)==0x00200000u&&w(p+16)==(program==6?0x007a007au:0x007f007fu)&&
+    w(p+20)==0x005a0040u&&w(p+24)==0x00c8ff38u&&w(p+28)==0x00060000u&&
+    w(p+32)==(program==4?0x00010285u:0x00010085u)&&w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)&&
+    (!sample||(w(sample)==offsets[program-4]&&w(sample+4)==11025u&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+}
+
 static int r104_em03_recovery_voice(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *row,const uint8_t *sample)
 {
@@ -1078,12 +1092,7 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  if(charge&&(em03_combo||(em03_melee&&!h(charge+0x424))||(em03_hold&&em03_phase==3))&&
     !charge[0x2f7]&&v->part_index==-1&&
     v->requested_bank==1&&bank==1&&request==4&&program>=4&&program<=6){
-  static const uint32_t offsets[]={0x13b40,0x143e0,0x14e40};
-  return w(p)==(((uint32_t)program<<16)|1u)&&w(p+4)==0x022a0000u+(unsigned)program&&
-    w(p+8)==0x250&&w(p+12)==0x00200000u&&w(p+16)==(program==6?0x007a007au:0x007f007fu)&&
-    w(p+20)==0x005a0040u&&w(p+24)==0x00c8ff38u&&w(p+28)==0x00060000u&&
-    w(p+32)==(program==4?0x00010285u:0x00010085u)&&w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)&&
-    (!sample||(w(sample)==offsets[program-4]&&w(sample+4)==11025u&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+  return em50_four_pcm(bank,program,p,sample);
  }
  if(charge&&(!charge[0x2f7]||approach_voice||em03_turn||em03_rear||em03_chase||
     (program==17&&v->r104_footstep_queued))&&v->part_index==-1&&v->requested_bank==1&&
@@ -3405,6 +3414,21 @@ static int r203_far_ground_voice(const struct voice*v,const gh_sequence_sound_pr
  return 0;
 }
 
+/* 2412A8 plays 1A50, frame 7. Capture the original pending SEQ at
+ * reservation. The mixer can run after the actor moves to the next phase. */
+static int r202_entry_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
+{
+ if(v->direct_request||!v->model||!v->model->work||v->model->work->room!=0x202||
+    v->part_index!=-1||v->requested_program!=4||v->variants!=2||
+    !em50_four_pcm(v->info.bank,v->info.program,v->descriptor,NULL))return 0;
+ if(v->registered_finite_voice)return 1;
+ const gh_actor_motion *m=v->model->motion_owner;
+ return origin&&origin->source_bank==1&&origin->source_program==4&&origin->record_index==1&&
+    gh_actor_motion_bound_r202_entry(m)&&v->request_key==&m->pending_sound&&
+    v->model->root.bytes[0x2f6]!=3&&
+    !memcmp(m->pending_sound.sequence_record,(const uint8_t[]){7,0,4,0,0,0,0,0,1,0,0,0},12);
+}
+
 static int r203_arrival_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
  const uint8_t *p=v->descriptor;
@@ -3559,6 +3583,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  /* Local 16 and 40 in EM00 use a one-tick duplicate window. Keep other
   * 85 callers (including MD0 combo 5) on their own birth checks. */
  const int local40=v->requested_program==40;
+ const int r202_entry=flags==0x85&&r202_entry_voice(v,origin);
  const int r203_arrival=flags==0x85&&r203_arrival_voice(v,origin);
  const int r604_jump=flags==0x85&&r604_jump_voice(v,origin);
  const int r203_far=flags==0x85&&r203_far_sequence_voice(v,origin);
@@ -3600,7 +3625,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
     high-low<0||high-low>32767||h(p+28)||p[31]||
-    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r203_arrival&&!r203_far&&!r604_jump&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
+    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r202_entry&&!r203_arrival&&!r203_far&&!r604_jump&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
@@ -3612,7 +3637,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  if(sequence_age_one&&!local40&&(em03||em4b||em16)&&
     (w(p+4)!=(em4b?0x022b000bu:em16?0x022b000cu:0x022d000cu)||w(p+8)!=0x255||w(p+12)!=0x00200000||
      w(p+16)!=(em4b?0x00780078u:0x007d007du)||w(p+24)!=0x0064ff38||w(p+28)!=0x00030000))return 0;
- if(r203_arrival){
+ if(r202_entry){
+    if(!em50_four_pcm(v->info.bank,v->info.program,p,sample->data))return 0;
+ }else if(r203_arrival){
     static const uint32_t offsets[][4]={{0x42b0,0x4b60,0x5140,0x5fd0},{0x67a0,0x7760,0x8280,0}};
     if(w(sample->data)!=offsets[v->variants==2][v->info.program-4]||w(sample->data+4)!=11025||
        w(sample->data+8)!=0x5fcb80ffu)return 0;
@@ -3620,7 +3647,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     if(w(sample->data)!=0xcdb0||w(sample->data+4)!=11025||w(sample->data+8)!=0x5fcb80ffu)return 0;
  }else if(melee){
     if(!em0a_local_voice_pcm(v->info.program,p,sample->data)&&
-+       !(em52_attack_voice(v,origin)&&em52_attack_voice_pcm(v,sample->data)))return 0;
+       !(em52_attack_voice(v,origin)&&em52_attack_voice_pcm(v,sample->data)))return 0;
  }else if(flags==0x85&&!sequence_age_one&&!r604_jump&&(w(sample->data)||w(sample->data+4)!=16000||h(sample->data+10)!=0x5fcb))return 0;
  if(r203_impact&&!r203_em0b_impact_finite(v,sample->data))return 0;
   if(r604_jump&&(w(sample->data)!=(v->info.program==6?0x9850u:0xaaf0u)||w(sample->data+4)!=11025||
@@ -3696,11 +3723,15 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
   const int literal=origin->source_program==origin->program;
   const int normalized=gh_actor_sequence_core_footstep_base(origin);
   const int mapped_core=normalized>=0&&normalized==origin->program;
+  const gh_actor_motion *step_owner=v->model?v->model->motion_owner:NULL;
+  const int r202_step=origin->source_program==0xae&&origin->record_index==3&&
+    gh_actor_motion_bound_r202_entry(step_owner)&&v->request_key==&step_owner->pending_sound&&
+    v->model->root.bytes[0x2f6]!=3&&h(step_owner->pending_sound.sequence_record)==24;
   const int local_step=origin->model==v->model&&!origin->source_bank&&origin->bank==1&&
     (origin->source_program==0xaa||origin->source_program==0xae)&&
-    v->model&&v->model->work&&v->model->work->room==0x203&&
-    v->model->root.bytes&&v->model->root.size>=0x568&&
-    h(v->model->root.bytes+0x2fe)==0x206&&w(v->model->root.bytes+0x564)==0x20b&&
+    v->model&&v->model->work&&v->model->root.bytes&&v->model->root.size>=0x568&&
+    (r202_step||(v->model->work->room==0x203&&h(v->model->root.bytes+0x2fe)==0x206&&
+                w(v->model->root.bytes+0x564)==0x20b))&&
     !h(v->model->root.bytes+0x424)&&origin->program==0x11&&v->info.bank!=0;
   if((origin->source_bank!=0&&origin->source_bank!=1)||origin->source_flags||origin->variations||
      (!literal&&!mapped_core&&!local_step)||origin->program!=v->requested_program||

@@ -2,6 +2,7 @@
 #include "game_om350.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r202_entry.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
@@ -2492,6 +2493,8 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
  if(r500_appearance1a_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(start_bits==0x41200000u&&!blend_frames&&!flags&&gh_actor_motion_r202_entry_owner(b)&&
+    rd(b->model->root.bytes+0x2f4)==0x00027700u&&motion==rd(b->resource+0x18f0)&&candidate==rd(b->resource+0x18f4))return 1; /* Original2413D0. */
  if(start_bits&&r608_event_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 4333E0/433600 stagger groups 24 and 25 by the original EMS stamp.
   * Check the active MD pair here as well as the requested sample. */
