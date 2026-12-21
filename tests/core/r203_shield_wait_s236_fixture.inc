@@ -54,14 +54,28 @@ static void verify_r203_shield_wait(gh_enemy_ems*owner,const gh_enemy_actor_bind
    !gh_player_shared_vector_from_elf(&pivot,elf,elf_size));
  const gh_cloth_step_bindings cloth={.templates=&templates,.globals=&globals,.random=&b->entry.init->random,.actors=b->actors,
    .matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
- for(unsigned mirror=0;mirror<2;mirror++)for(unsigned bit=0;bit<2;bit++){
-  memcpy(p,saved,root->view.size);*m=old;p[0x17c3]=(uint8_t)mirror;put(p+0x2f4,0x5700);
+ for(unsigned source=0;source<3;source++)for(unsigned mirror=0;mirror<2;mirror++)for(unsigned bit=0;bit<2;bit++){
+  memcpy(p,saved,root->view.size);*m=old;p[0x17c3]=(uint8_t)mirror;put(p+0x2f4,source?0x1600:0x5700);
   r203_shield_wait_audio probe={.audio=audio,.motion=m,.preparing=1};m->b.sound=r203_shield_wait_sound;m->b.sound_context=&probe;
   m->b.effect=r203_combat_local_release;m->b.context=(void*)&release;
-  gh_actor_motion_call prior={0};C(!gh_actor_motion_call_open_parameters_002a8578(&prior,m,&m->b,
-   word(m->b.resource+0x1550),word(m->b.resource+0x1554),0,0,0,1)&&!gh_actor_motion_call_step_002a8578(&prior));
-  p[0x2f6]=1;int ended=0;uint32_t pc=0;for(unsigned frame=0;frame<80&&!ended;frame++)C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));
-  C(ended&&m->motion.frames==71);put(p+0x2f4,0x6c00);probe.preparing=0;
+  gh_actor_motion_call prior={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&prior, m, &m->b,
+                                                   word(m->b.resource + (source == 1   ? 0x1140
+                                                                         : source == 2 ? 0x117c
+                                                                                       : 0x1550)),
+                                                   word(m->b.resource + (source == 1   ? 0x1144
+                                                                         : source == 2 ? 0x1180
+                                                                                       : 0x1554)),
+                                                   0, source ? 10 : 0, source ? 2u * mirror : 0, 1) &&
+    !gh_actor_motion_call_step_002a8578(&prior));
+  p[0x2f6] = 1;
+  int ended = 0;
+  uint32_t pc = 0;
+  for (unsigned frame = 0; frame < 120 && !ended; frame++)
+    C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc));
+  C(ended && m->motion.frames == (source == 1 ? 101u : source == 2 ? 86u : 71u));
+  put(p + 0x2f4, 0x6c00);
+  probe.preparing = 0;
   unsigned seed=0;gh_game_mt expected;uint32_t draw;
   do{gh_game_mt_seed_0030f2b0(&expected,++seed);C(!gh_game_mt_next_0030f348(&expected,&draw));}while((draw&1u)!=bit);
   gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);const unsigned row=bit?0x13e8:0x13f0;

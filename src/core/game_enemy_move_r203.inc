@@ -93,6 +93,18 @@ static int registered_r203_shield_wait(const gh_enemy202_move*s,const uint8_t*p)
  const gh_actor_motion*m=s->runtime.motion;
  if(bound_recovery_row(s,0x1550)&&gh_actor_motion_matches_enemy_call(s->runtime.entry,m,0,1,0)&&
     !m->blend_frames&&m->motion.frames==71&&card_attack_ended(m,p,71,0))return 1;
+ /* 2705D8 can publish6C while the completed16/43 C1 remains bound.
+  * Preserve the authored terminal10 on both combination pairs. */
+ static const struct {
+   uint16_t row;
+   uint8_t blend, flags;
+ } ended[] = {{0x1140, 10, 0x10}, {0x117c, 10, 0x10}, {0x1218, 10, 0}, {0x1228, 3, 0}};
+ for (unsigned i = 0; i < sizeof(ended) / sizeof(ended[0]); i++)
+   if (bound_recovery_row(s, ended[i].row) &&
+       gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0) &&
+       m->blend_frames == ended[i].blend && m->flags == 2u * p[0x17c3] && m->motion.frames &&
+       card_attack_ended(m, p, m->motion.frames, ended[i].flags))
+     return 1;
  return r203_shield_wait_pair(s,0x10a8)||r203_shield_wait_pair(s,0x10b0)||r203_shield_wait_pair(s,0x10c0)||
     r203_shield_wait_pair(s,0x13e8)||r203_shield_wait_pair(s,0x13f0);
 }

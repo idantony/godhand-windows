@@ -1849,7 +1849,9 @@ typedef struct {
 static gh_actor_motion_status held_weapon_motion_effect(void *context,const gh_title_player_view *actor,
  int32_t kind,uint32_t mode,uint32_t *frontier){
  const gh_held_weapon_effect_context *binding=context;
- if(actor!=binding->registered)return GH_ACTOR_MOTION_ARGUMENT;
+ /* C1 releases through model.root, an alias of the registered weapon view. */
+ if(!actor||!binding->registered||actor->bytes!=binding->registered->bytes||
+    actor->size!=binding->registered->size)return GH_ACTOR_MOTION_ARGUMENT;
  return release_actor_motion_effect(binding->services,actor,kind,mode,frontier);
 }
 static gh_game_services_status enemy_place_error(gh_scene_placement_status e){

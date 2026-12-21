@@ -1727,16 +1727,24 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * only for 3E. The producer can change clips before PL00 sees Take. */
    const uint32_t em0b_residual=s->pending_damage_kind==0x3e?take_power/4u:0;
    gh_title_player_view *em0b_receiver=NULL;
-   const int r203_melee=registered_r200&&b->work->room==0x203&&source_kind==0x206&&
-     !stamp&&dependency==0x20b&&take_model->enemy_entry->request.dependency_kind==dependency&&
-     take_model->enemy_entry->request.object_kind==source_kind&&
-     gh_enemy_stage2_is_cem00_entry(&take_model->enemy_entry->request,b->work->room)&&
-     source==&take_model->enemy_entry->object.view&&b->take_object->state==b->init&&
-     !gh_hitarea_object_actor(b->take_object,&em0b_receiver)&&em0b_receiver==&b->player->view&&
-     !override_bank&&half(take+0x44)==0x111&&w(take+0x60)==3&&
-     (s->pending_damage_kind==0x37||s->pending_damage_kind==0x3c||s->pending_damage_kind==0x3e)&&
-     half(take+0x46)==s->pending_damage_kind&&take_power>0&&take_power<=INT32_MAX&&
-     residual==em0b_residual&&s->pending_damage==(int32_t)(take_power-em0b_residual);
+   /* 220788/2207A8 publish EM1C's Give3D/3E with CORE F5.
+    * Share the already scaled, retained Take path with EM0B CORE111;
+    * the producer may change C1 before this receiver consumes its hit. */
+   const int r203_melee =
+       registered_r200 && b->work->room == 0x203 && source_kind == 0x206 &&
+       take_model->enemy_entry->request.dependency_kind == dependency &&
+       take_model->enemy_entry->request.object_kind == source_kind &&
+       gh_enemy_stage2_is_cem00_entry(&take_model->enemy_entry->request, b->work->room) &&
+       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+       !gh_hitarea_object_actor(b->take_object, &em0b_receiver) && em0b_receiver == &b->player->view &&
+       !override_bank && w(take + 0x60) == 3 &&
+       ((!stamp && dependency == 0x20b && half(take + 0x44) == 0x111 &&
+         (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3c ||
+          s->pending_damage_kind == 0x3e)) ||
+        (stamp == 2 && dependency == 0x21c && half(take + 0x44) == 0xf5 &&
+         (s->pending_damage_kind == 0x3d || s->pending_damage_kind == 0x3e))) &&
+       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+       residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual);
    if(!r203_melee&&source_kind!=0x202&&!registered_deflect&&!arena_hit&&!em14_sphere&&!registered_em20_take&&!devil_melee&&!devil_combo&&!em50_strike&&!r200_short&&!r200_em0c&&!r200_default_take){
 #ifdef GH_NATIVE_STARTUP_QA
     fprintf(stderr,"QA_PLAYER_TAKE_REJECT {\"pc\":\"0012C0F8\",\"room\":%u,\"stamp\":%u,"
