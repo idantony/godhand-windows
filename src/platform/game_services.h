@@ -229,9 +229,13 @@ gh_action_step_status gh_game_services_r105_scenery_action(void *,uint32_t,void 
 gh_action_step_status gh_game_services_stage2_gate_action(void *,uint32_t,void *,uint32_t *);
 /* Stage 4 generated jumps and the R500 SCA exit. The host, callback and ownership
  * check must agree on which exit belongs to each loaded module. */
+/* These RELs share the exact post-boss message area and action producer. */
+static inline int gh_room_side_boss_message(unsigned room)
+{return room==0x803||room==0x804||room==0x805;}
 static inline int gh_room_exit_jump_index(unsigned room)
 {
  switch(room){
+ case 0x803:case 0x804:case 0x805:return 1;
  case 0x802:return 0;
  case 0x606:return 1; /* Generated JMP1 ->R607; authored JMP4 is the key gate. */
  case 0x600:return 0; /* R600 SCA9/JMP0 ->R606 after its original task reset. */

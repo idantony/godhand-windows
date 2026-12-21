@@ -228,6 +228,15 @@ gh_scene_at_status gh_scene_at_add_r303_message_002c2f90(gh_scene_at_manager *s,
  return add_message_areas(s,0x303,memory,xyz,output,1,0x1003);
 }
 
+gh_scene_at_status gh_scene_at_add_boss_message_002c2f90(gh_scene_at_manager *s,
+ uint16_t room,gh_r207_allocation memory,const float position[3],gh_at_native_unit *output)
+{
+ if(!position)return GH_AT_ARGUMENT;
+ if(room!=0x803&&room!=0x804&&room!=0x805)return GH_AT_UNSUPPORTED;
+ float xyz[1][3];memcpy(xyz,position,sizeof(xyz));
+ return add_message_areas(s,room,memory,xyz,output,1,0x1000);
+}
+
 static float center_scalar(const void *p)
 {
  float value;
