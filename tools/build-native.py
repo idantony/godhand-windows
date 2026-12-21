@@ -1029,6 +1029,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r202-run-fx", "tests/core/test_r202_run_fx.c", "iso"),
         ("r202-run-pcm", "tests/core/test_r202_run_pcm.c", "iso"),
         ("r202-opening-pcm", "tests/core/test_r202_opening_pcm.c", "iso"),
+        ("r202-charge", "tests/core/test_r202_charge.c", "iso"),
         ("r202-death", "tests/core/test_r202_death.c", "iso"),
         ("r206-entry", "tests/core/test_r206_entry.c", "iso"),
         ("game-r206-stone-voice", "tests/core/test_r206_stone_voice.c", "iso"),

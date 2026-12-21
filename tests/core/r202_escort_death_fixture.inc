@@ -18,6 +18,9 @@ static gh_actor_motion_status r202_ed_release(void *context,const gh_enemy_actor
  (void)context;int removed=0;gh_actor_motion_status status=gh_enemy_ems_remove_00290770(r202_ed_owner,&r202_ed_remove,enemy->entry.handle,r202_next_voices,&removed,pc);
  if(!status)C(removed&&!enemy->entry.published);return status;
 }
+#ifdef GH_TEST_R202_ESCORT_RETIRE
+#include "r202_escort_retire_fixture.inc"
+#endif
 static void verify_r202_escort_death(gh_enemy_actor *leader,const gh_title_player_view *view,const gh_object_opacity_environment *opacity,
  const gh_cloth_step_bindings *cloth,gh_player_shared_vector *pivot,const gh_player_target_bindings *targets,const gh_enemy_actor_bindings *b,const void *elf,size_t elf_size)
 {
@@ -71,6 +74,9 @@ static void verify_r202_escort_death(gh_enemy_actor *leader,const gh_title_playe
   }
   C(frames<180&&r202_ed_cues==1&&r202_ed_core==1&&r202_ed_remove.stage==2&&word(raw+0x2f4)==0x40202u&&r202_pcm_count>=2);
   fprintf(stderr,"PASS R202205 stamp%u row%zX trueGive7/3 HP1->0,8deny,soundpause/1MT/full%uMoves/COREB4PCM/root58:2/ordinaryfade/290770\n",stamp,row,frames+1);
+  #ifdef GH_TEST_R202_ESCORT_RETIRE
+  verify_r202_escort_retire(enemy,b,elf,elf_size,&update);
+  #endif
   r202_melee_next_audio_close();
  }
 }

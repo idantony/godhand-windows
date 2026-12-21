@@ -916,6 +916,30 @@ const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *model,const gh
   if(factory)*factory=f;return o;
  }return NULL;
 }
+/* A thrown knife owns its Give independently of the throwing escort. */
+int gh_om_r202_dagger_give(const gh_room_pools *pools,const gh_boot_work *work,const gh_title_player_view *source)
+{
+ if(!pools||!pools->initialized||!work||work->room!=0x202||!source||!pools->objects||
+    pools->object_slots>pools->object_capacity)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *slot=pools->objects+i;
+  if(slot->kind!=GH_ROOM_OBJECT_OM||!slot->owner||!slot->object)continue;
+  const gh_om_object *o=slot->object;
+  if(source!=&o->view)continue;
+  const gh_om_factory *factory=slot->owner;
+  gh_actor_model *model=NULL;
+  if(factory->bindings.pools!=pools||factory->bindings.work!=work||o->handle!=slot->handle||
+     gh_om_factory_model_at(factory,slot->handle,&model)||gh_om_r202_dagger_owner(model,NULL)!=o)return 0;
+  const gh_om382_state *s=(const gh_om382_state*)o->initialization;
+  const gh_hitarea_object *give=&s->hit[0];
+  gh_title_player_view *owner=NULL;
+  const uint32_t state=word(source->bytes+0x2f4);
+  return (state==0x10300||state==0x20300)&&s->dagger_setup==2&&!s->dagger_impact_stage&&
+     !give->fallback&&give->bytes&&give->size>=0x50&&!gh_hitarea_object_actor(give,&owner)&&owner==source&&
+     !word(give->bytes+0x40)&&word(give->bytes+0x44)==0x003700ff&&word(give->bytes+0x4c)==10;
+ }
+ return 0;
+}
 int gh_om_r202_dagger_effect_request(const gh_actor_model *model,const gh_effect_create_call *call)
 {
  const gh_om_object *o=gh_om_r202_dagger_owner(model,NULL);if(!o||!call||!call->active)return 0;

@@ -41,8 +41,8 @@ static void charge_sequence_rows(void)
  static const size_t motion[]={0x950,0x95c,0x96c};
  static const size_t em0a_sequence[]={0x960,0x960,0x964,0x964,0x968};
  static const unsigned ignored_heat[]={0,6,~0u};
- for(unsigned dep_index=0;dep_index<2;++dep_index){
-  const unsigned dep=dep_index?0x250:0x20a;
+ for(unsigned dep_index=0;dep_index<3;++dep_index){
+  const unsigned dep=dep_index==2?0x251:dep_index?0x250:0x20a;
   for(unsigned phase=0;phase<3;++phase){
    for(unsigned heat=1;heat<=5;++heat){
     size_t m=0xa5a5,s=0x5a5a;
@@ -62,17 +62,17 @@ static void charge_sequence_rows(void)
    }
   }
  }
- static const unsigned invalid_deps[]={0,0x209,0x20b,0x245,0x24f,0x251,0x260,~0u};
+ static const unsigned invalid_deps[]={0,0x209,0x20b,0x245,0x24f,0x252,0x260,~0u};
  for(unsigned i=0;i<sizeof(invalid_deps)/sizeof(*invalid_deps);++i){
   size_t m=0xa5a5,s=0x5a5a;
   C(gh_enemy_charge_sequence_00224090(invalid_deps[i],2,1,&m,&s)==-1);
   C(m==0xa5a5&&s==0x5a5a);
  }
  static const unsigned invalid_phases[]={1,3,5,6,~0u};
- for(unsigned dep_index=0;dep_index<2;++dep_index)
+ for(unsigned dep_index=0;dep_index<3;++dep_index)
   for(unsigned i=0;i<sizeof(invalid_phases)/sizeof(*invalid_phases);++i){
    size_t m=0xa5a5,s=0x5a5a;
-   C(gh_enemy_charge_sequence_00224090(dep_index?0x250:0x20a,
+   C(gh_enemy_charge_sequence_00224090(dep_index==2?0x251:dep_index?0x250:0x20a,
        invalid_phases[i],1,&m,&s)==-1);
    C(m==0xa5a5&&s==0x5a5a);
   }

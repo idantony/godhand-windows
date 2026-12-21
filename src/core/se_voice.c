@@ -11,6 +11,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_melee.h"
+#include "game_actor_motion_r202_charge.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_arena_boss.h"
@@ -3515,8 +3516,12 @@ static int r202_motion_six_voice(const struct voice *v,const gh_sequence_sound_p
  if(!origin||!m||!gh_actor_motion_r202_entry_owner(&m->b)||v->request_key!=&m->pending_sound||
     origin->source_bank!=1||origin->source_program!=6||origin->source_flags||origin->variations||origin->record_index||
     origin->resource!=m->b.resource||origin->resource_bytes!=m->b.resource_bytes||origin->sequence_offset!=m->sequence_offset||
-    !gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,2,1,0)||m->blend_frames!=10)return 0;
+    m->blend_frames!=10)return 0;
  const uint8_t *p=v->model->root.bytes,*r=origin->resource;
+ /* 224090 uses the unmirrored 950/958 wind-up before its charge loop. */
+ if(w(p+0x2f4)==0x11a00u&&gh_r202_charge_row(m,0x950,0x958,10))
+    return !p[0x17c3]&&!m->start_frame_bits&&h(m->pending_sound.sequence_record+2)==6;
+ if(!gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,2,1,0))return 0;
  if(h(p+0x2f4)==0x2300&&p[0x2f6]==1&&gh_actor_motion_bound_r202_ranged(m,p[0x2f7]))
     return h(m->pending_sound.sequence_record+2)==6;
  if(w(p+0x2f4)==0x14b00u&&gh_actor_motion_bound_r202_grab(m))
@@ -3531,9 +3536,10 @@ static int r202_locomotion_step(const struct voice *v,const gh_sequence_sound_pr
  if(!origin||!m||!gh_actor_motion_r202_entry_owner(&m->b)||v->request_key!=&m->pending_sound||
     origin->source_bank||origin->source_program!=0xaa||origin->source_flags||origin->variations||
     origin->resource!=m->b.resource||origin->resource_bytes!=m->b.resource_bytes||origin->sequence_offset!=m->sequence_offset||
-    !gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,2,1,0)||m->start_frame_bits)return 0;
+    m->start_frame_bits)return 0;
  const uint8_t *p=v->model->root.bytes,*r=origin->resource;const unsigned mode=h(p+0x2f4),index=(unsigned)origin->record_index;
- if(p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
+ if(w(p+0x2f4)==0x51a00u)return !p[0x17c3]&&gh_r202_charge_row(m,0x96c,0x970,3);
+ if(!gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,2,1,0)||p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
  size_t row=0;unsigned sample=0;
  if(mode==0x500&&p[0x2f6]==1&&!p[0x2f7]&&m->blend_frames==10)
   return m->motion.offset==w(r+0x18f8)&&m->sequence_offset==w(r+0x18fc);

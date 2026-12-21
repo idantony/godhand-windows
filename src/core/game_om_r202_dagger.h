@@ -22,5 +22,6 @@ gh_actor_motion_status gh_om_r202_escort_dagger_0026aa30(gh_om_r202_dagger_call 
  gh_om_factory *,gh_enemy_entry *,const gh_title_player_view *player,unsigned part,
  gh_motion_sound_consumer,void *sound_context,uint32_t *frontier);
 const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *,const gh_om_factory **);
+int gh_om_r202_dagger_give(const gh_room_pools *,const gh_boot_work *,const gh_title_player_view *);
 int gh_om_r202_dagger_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 #endif

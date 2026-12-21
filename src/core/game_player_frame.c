@@ -8,6 +8,7 @@
 #include "game_om307.h"
 #include "game_om_frame.h"
 #include "game_om_plank.h"
+#include "game_om_r202_dagger.h"
 #include "game_player_attack_hitarea.h"
 #include "game_action_button_set.h"
 #include "game_player_idle_input.h"
@@ -1283,6 +1284,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    if(s->pending_damage_kind!=0x53||s->pending_damage!=10||w(p+0x160c)||
       w(take+0x4c)!=10||w(take+0x40)!=UINT32_MAX||half(take+0x44)||
       (thrown_om307&&w(take+0x60)!=3u))
+    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
+  }else if(source->size==0x790&&source->original_vtable214==0x42aa98&&half(source->bytes+0x2fe)==0x365){
+   /* 1CA238 publishes a flat Give37, with the CORE FF contact cue. */
+   if(!b->model||!gh_om_r202_dagger_give(b->model->pools,b->work,source)||
+      s->pending_damage_kind!=0x37||s->pending_damage!=10||w(p+0x160c)||
+      w(take+0x4c)!=10||w(take+0x40)||half(take+0x44)!=0xff||w(take+0x60)!=3u)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
   }else if(projectile){
    const uint32_t launch_type=w(source->bytes+0x610);

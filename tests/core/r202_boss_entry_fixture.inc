@@ -161,6 +161,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #ifdef GH_TEST_R202_PROJECTILE
  r202_projectile_room=&room;
 #endif
+#ifdef GH_TEST_R202_CHARGE
+ r202_charge_scene=&bundle;r202_charge_room=&room;
+#endif
  if(!r202_dagger_enabled)verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
 #endif
  unsigned emitters=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v={0};if(gh_effect_create_emitter_at(effects,i,&v))continue;
@@ -203,6 +206,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
    !gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));
  for(unsigned row=0;row<3;++row){
 #ifdef GH_TEST_R202_ESCORT_DEATH
+#ifdef GH_TEST_R202_ESCORT_RETIRE
+ if(row==r202_ed_stamp)continue;
+#endif
  if(!live[row].enemy202->entry.published){C(word(live[row].actor->view.bytes+0x250)&0x80000000u);continue;}
 #endif
  gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;

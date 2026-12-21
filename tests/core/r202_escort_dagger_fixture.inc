@@ -73,6 +73,12 @@ static void verify_r202_dagger(gh_disc *disc,gh_enemy_actor *enemy,const gh_enem
   if(moved)fprintf(stderr,"DAGGER firstMove status%u pc%X special%u setup%u effect%X\n",moved,pc,frame.special_phase,state->dagger_setup,state->dagger_effect[state->dagger_setup<2?state->dagger_setup:1].frontier);
   C(!moved&&frame.complete&&state->dagger_setup==2&&field(object->view.bytes+0x660)==89&&r202_opening_half(state->hit[0].bytes+0x46)==0x37&&word(state->hit[0].bytes+0x4c)==10);
   gh_game_mt effect_expected=expected;for(unsigned draw_index=0;draw_index<4;draw_index++)C(!gh_game_mt_next_0030f348(&effect_expected,&draw));C(!memcmp(&effect_expected,&b->entry.init->random,sizeof(effect_expected)));
+  C(gh_om_r202_dagger_give(b->entry.pools,b->entry.work,&object->view));
+  gh_title_player_view alias=object->view;
+  C(!gh_om_r202_dagger_give(b->entry.pools,b->entry.work,&alias));
+  state->hit[0].bytes[0x4c]=11;
+  C(!gh_om_r202_dagger_give(b->entry.pools,b->entry.work,&object->view));
+  state->hit[0].bytes[0x4c]=10;
   const uint8_t *shape_record;gh_collision_pair_shape attack_shape;C(!gh_hitarea_node_at(&state->hit[0],0,&shape_record,&attack_shape)&&word(attack_shape.record+0x1f0)==0x3e99999a&&!memcmp(state->hit[0].bytes+0x10,object->view.bytes+0x640,12));
   unsigned born=0;for(unsigned slot_index=0;slot_index<256;slot_index++){gh_effect_emitter_view view={0};if(gh_effect_create_emitter_at(b->spawn_effect->storage.effects,slot_index,&view)||view.actor!=&object->view)continue;
    C(gh_effect_registered_object_emitter_is_bound(b->spawn_effect->storage.effects,&view));gh_effect_emitter_view copied=view;copied.serial++;C(!gh_effect_registered_object_emitter_is_bound(b->spawn_effect->storage.effects,&copied));
