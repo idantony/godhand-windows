@@ -3721,6 +3721,12 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
  int *ready,uint32_t *frontier)
 {
  gh_startup_host *h=context;gh_reset_status result=GH_RESET_OK;int detail=0;
+ if(pc==0x30f5f0){
+  /* Original drops the complete registries here. Dispose native companions
+   * before their backing, without inserting gameplay death/Move calls. */
+  gh_game_services_status e=gh_game_services_soft_reset_owners_0030f5f0(h->services,frontier);
+  if(e)return e==GH_SERVICES_BUSY||e==GH_SERVICES_FRONTIER?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+ }
  if(pc==0x30f5f0||pc==0x150078||pc==0x1492c8||pc==0x12e800||pc==0x1fdfa8||
     pc==0x2a71f0||pc==0x2a7280||pc==0x2d73e0){
   gh_scene_exit_status e=scene_exit_consumer(h,pc,0,ready,frontier);

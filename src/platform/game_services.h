@@ -196,6 +196,9 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  * retain their exact original entry. The provider borrows Root's one OT. */
 gh_game_services_status gh_game_services_trans_erase(gh_game_services *,
     const gh_object_trans_request *,const void *owner,int *handled,uint32_t *);
+/* Host-pointer disposal before original soft-reset whole vector/arena drop.
+ * Active scalar state is not rewritten as death or normal room retirement. */
+gh_game_services_status gh_game_services_soft_reset_owners_0030f5f0(gh_game_services *,uint32_t *frontier);
 gh_game_services_status gh_game_services_scene_retire_objects_0030f8b0(gh_game_services *,uint32_t *frontier,uint32_t *blocked_handle);
 /* Call after genuine Effects progress; borrowed backing remains pending.
  * Errors retain every owner/token and physical-tail cursor for retry. */

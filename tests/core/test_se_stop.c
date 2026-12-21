@@ -46,7 +46,10 @@ int main(int argc,char**argv){
  C(!gh_se_voice_query(s,handle,&v)&&v.retiring&&!v.native_voice&&!gh_se_voice_query(s,other,&v)&&v.retiring&&!v.native_voice);
  C(!gh_se_voice_query(s,later,&v)&&v.native_voice&&gh_se_voice_driver_busy_00375180(s));
  C(!gh_se_voice_request_stop_00375050(s,0,0,&accepted)&&accepted&&!gh_se_voice_update(s));
- C(!gh_se_voice_driver_busy_00375180(s)&&!gh_se_voice_update(s)&&!gh_se_voice_active_nodes(s));
+ C(!gh_se_voice_driver_busy_00375180(s));
+ C(!gh_se_voice_query(s,later,&v)&&v.retiring&&!v.native_voice);
+ C(!gh_se_voice_reset_table_002cda48(s)&&!gh_se_voice_active_nodes(s));
+ C(gh_se_voice_query(s,later,&v)==GH_VOICE_BOUNDS&&!gh_se_voice_update(s));
  gh_se_voice_destroy(s);gh_audio_output_destroy(out);gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS real muted native source Stop10 queue48, actual integer step/count/gain, zero at11/stop12/EE retirement13");return 0;
 }

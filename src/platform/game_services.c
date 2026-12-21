@@ -143,6 +143,7 @@ struct gh_game_services {
  uint16_t results_state,results_phase,results_clear_variant,results_save_target;
  uint32_t all_clear_wait;
  uint16_t all_clear_origin_state;uint8_t all_clear_tail_stage;
+ uint8_t soft_reset_owners_stage;
  gh_id_draw_job all_clear_draws[80];size_t all_clear_draw_count,all_clear_draw_next;
  uint32_t results_time_bonus,results_continue_bonus,results_npc_fine,results_kill_bonus,results_total_bonus;
  gh_r207_allocation results_idd;
@@ -11684,7 +11685,7 @@ gh_game_services_status gh_game_services_prepare_main_reentry(gh_game_services *
  if(!s->stage_completed&&!s->stage_reentry_armed)return fail(s,GH_SERVICES_BUSY,0x2a5bb8,0);
  gh_game_services_status status=stage_reentry_ready(s);if(status)return status;
  if(s->stage_reentry_armed)return GH_SERVICES_OK;
- s->stage_attempted=0;s->stage_completed=0;s->stage_reentry_armed=1;
+ s->stage_attempted=0;s->stage_completed=0;s->stage_reentry_armed=1;s->soft_reset_owners_stage=0;
  s->frontier=0;s->detail=0;s->status=GH_SERVICES_OK;return GH_SERVICES_OK;
 }
 static int retire_stage_ids(void *context,gh_stage_case1 *stage){
@@ -15296,6 +15297,95 @@ static gh_game_services_status retire_scene_objects(gh_game_services *s,int clos
  s->devil_render=(gh_actor_render_call){0};
  s->scene_death=(gh_room_death_dispatch){0};
  s->scene_death_bindings=(gh_room_death_bindings){0};
+ return GH_SERVICES_OK;
+}
+
+/* 30B470 discards vector/arena storage without actor virtual destructors.
+ * Native pointers need an explicit bulk-reset disposal boundary first.
+ * This is neither State5 retirement nor a request to make live actors dead. */
+gh_game_services_status gh_game_services_soft_reset_owners_0030f5f0(gh_game_services *s,uint32_t *frontier)
+{
+ if(!s||!frontier||!s->b.work||!s->b.init)return GH_SERVICES_ARGUMENT;
+ *frontier=0;
+ if(!(u32((const uint8_t*)s->b.work+0x584)&0x8000u))return GH_SERVICES_ARGUMENT;
+ if(s->soft_reset_owners_stage==5)return GH_SERVICES_OK;
+ if(!s->pools.initialized){
+  if(s->title_player.allocation_domain==GH_PLAYER_ALLOCATION_ROOM_ARENA||s->player_factory.handle||s->player_child.handle){*frontier=0x30f8b0;return GH_SERVICES_FRONTIER;}
+  return GH_SERVICES_OK;
+ }
+ if(!s->soft_reset_owners_stage){
+  /* Authenticate the complete supported graph before dropping any borrow.
+   * New actor families must supply their own native bulk-reset disposal. */
+  if(s->b.init->enemy_top||s->deferred_enemies||s->om_factory.count||s->om_factory.runtime_pending||s->om_factory.placement_pending){*frontier=0x30f8b0;return GH_SERVICES_FRONTIER;}
+  if(s->esp14_retired){*frontier=0x2b8908;return GH_SERVICES_FRONTIER;}
+  for(size_t i=0;i<s->esp14_limit;i++)if(s->esp14_slots[i]){*frontier=0x2f27e8;return GH_SERVICES_FRONTIER;}
+  for(size_t i=0;i<s->pools.object_slots;i++){
+   const gh_room_object_binding *b=s->pools.objects+i;if(!b->object)continue;
+   if(b->kind==GH_ROOM_OBJECT_PLAYER){
+    const gh_title_player_view *view=NULL;const gh_game_player_factory *f=&s->player_factory;
+    gh_game_objects *objects=f->resource_from_room?f->b.room_objects:f->b.global_objects;
+    if(b->object!=&s->title_player||b->owner!=&s->title_player||b->handle!=f->handle||
+       gh_game_player_factory_scalar_view(&s->player_factory,b->handle,&view)||view!=&s->title_player.view||
+       s->title_player.allocation_domain!=GH_PLAYER_ALLOCATION_ROOM_ARENA||
+       gh_game_objects_validate_source(objects,&f->resource.source,f->resource.bytes,f->file_bytes)){
+     *frontier=0x30f8b0;return GH_SERVICES_FRONTIER;
+    }
+   }else if(b->kind==GH_ROOM_OBJECT_PLAYER_CHILD){
+    const gh_game_player_child *c=&s->player_child;gh_game_objects *objects=c->resource_from_room?c->b.room_objects:c->b.global_objects;
+    if(b->object!=&c->object||b->owner!=&c->object||b->handle!=c->handle||!c->complete||
+       c->b.pools!=&s->pools||c->object.allocation_domain!=GH_PLAYER_ALLOCATION_ROOM_ARENA||
+       gh_game_objects_validate_source(objects,&c->resource.source,c->resource.bytes,c->file_bytes)){
+     *frontier=0x100378;return GH_SERVICES_FRONTIER;
+    }
+   }else if(b->kind==GH_ROOM_OBJECT_SCROLL_MESH){
+    const gh_scene_mesh_object *mesh=NULL;gh_title_player_view view;
+    if(b->owner!=&s->meshes||gh_scene_meshes_registered_root(&s->meshes,b->handle,&mesh,&view)||mesh!=b->object){*frontier=0x31a018;return GH_SERVICES_FRONTIER;}
+   }else{*frontier=0x312708;return GH_SERVICES_FRONTIER;}
+  }
+  s->soft_reset_owners_stage=1;
+ }
+ if(s->soft_reset_owners_stage==1){
+  gh_actor_attached_sound *sounds[]={&s->player_sound,&s->enemy_sound,&s->om_sound};
+  for(unsigned i=0;i<3;i++)if(gh_actor_attached_sound_abort(sounds[i])){*frontier=sounds[i]->frontier?sounds[i]->frontier:0x2cba48;return GH_SERVICES_FRONTIER;}
+  if(gh_effect_create_begin_native_shutdown(&s->effects)){*frontier=0x306528;return GH_SERVICES_FRONTIER;}
+  s->soft_reset_owners_stage=2;
+ }
+ if(s->soft_reset_owners_stage==2){
+  uint32_t pc=0;
+  if(gh_collision_solid_units_shutdown(&s->collision_solids,&pc)){*frontier=pc?pc:0x1347e8;return GH_SERVICES_FRONTIER;}
+  if(gh_hitarea_shapes_abort(s->b.init,&pc)){*frontier=pc?pc:0x1fd580;return GH_SERVICES_FRONTIER;}
+  gh_scene_dynamic_cancel_update(&s->dynamic_objects);
+  gh_scene_dynamic_forget_sphere_actor(&s->dynamic_objects,&s->title_player.view);
+  gh_scene_dynamic_forget_sphere_actor(&s->dynamic_objects,&s->player_child.object.view);
+  if(gh_scene_dynamic_release(&s->dynamic_objects)){*frontier=0x12ecf0;return GH_SERVICES_FRONTIER;}
+  s->soft_reset_owners_stage=3;
+ }
+ if(s->soft_reset_owners_stage==3){
+  gh_game_player_child_attachment_clear(&s->player_attachment);
+  if(s->player_attachment.attached){*frontier=0x100870;return GH_SERVICES_FRONTIER;}
+  if(s->player_child.handle||s->player_child.object.ready||s->player_child.stage){
+   if(gh_game_player_child_release_prefix(&s->player_child)){*frontier=0x100378;return GH_SERVICES_FRONTIER;}
+  }
+  s->work5f8=NULL;
+  if(s->b.camera_envelope&&gh_game_camera_envelope_bind_model(s->b.camera_envelope,NULL)){*frontier=0x137688;return GH_SERVICES_FRONTIER;}
+  if(gh_actor_model_release(&s->player_model)){*frontier=0x149738;return GH_SERVICES_FRONTIER;}
+  if(gh_game_player_factory_release_prefix(&s->player_factory)){*frontier=0x30f8b0;return GH_SERVICES_FRONTIER;}
+  memset(&s->player_prop,0,sizeof(s->player_prop));
+  s->soft_reset_owners_stage=4;
+ }
+ if(s->soft_reset_owners_stage==4){
+  gh_scene_actor_scroll_links_release(&s->scene_tables);gh_scene_ray_triangle_state_release(&s->scene_tables);
+  if(gh_scene_meshes_release_prefix(&s->meshes)){*frontier=0x31a018;return GH_SERVICES_FRONTIER;}
+  if(s->enemies){uint32_t pc=0;if(gh_enemy_ems_release_native(&s->enemies,&pc)){*frontier=pc?pc:0x290770;return GH_SERVICES_FRONTIER;}}
+  free(s->enemy_renders);s->enemy_renders=NULL;s->devil_render=(gh_actor_render_call){0};
+  if(gh_om_factory_release(&s->om_factory)){*frontier=0x30f8b0;return GH_SERVICES_FRONTIER;}
+  free(s->om_renders);s->om_renders=NULL;s->om_renders_capacity=0;
+  free(s->om_frames);s->om_frames=NULL;s->om_frames_capacity=0;
+  s->player_render=(gh_actor_render_call){0};s->child_render=(gh_actor_render_call){0};
+  s->scene_death=(gh_room_death_dispatch){0};s->scene_death_bindings=(gh_room_death_bindings){0};
+  s->soft_reset_owners_stage=5;
+ }
+ for(size_t i=0;i<s->pools.object_slots;i++)if(s->pools.objects[i].object){*frontier=0x30f8b0;return GH_SERVICES_FRONTIER;}
  return GH_SERVICES_OK;
 }
 

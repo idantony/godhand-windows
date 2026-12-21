@@ -8877,7 +8877,11 @@ gh_voice_status gh_se_voice_reset_table_002cda48(gh_se_voice_engine *s)
  if(s->last_kind1_count)return unsupported(s,0x375180);
  for(unsigned i=0;i<64;i++)if(s->voices[i].used){
   const struct voice *v=&s->voices[i];
-  if(v->info.native_voice||v->info.retiring)return unsupported(s,0x375180);
+  /* STOP retains an EE descriptor for the rest of this update. Once
+   * the source and channel have both gone, reset may reclaim it just
+   * like the next ordinary update, without polling a dead endpoint. */
+  if(v->info.native_voice||(v->info.retiring&&v->info.channel!=NONE))
+   return unsupported(s,0x375180);
   if(v->model){unsigned held=0;
    for(unsigned j=0;j<64;j++)held+=s->voices[j].used&&s->voices[j].model==v->model;
    if(!v->model->bound||v->model->native_identity!=v->model||v->model->sound_borrowers<held)
