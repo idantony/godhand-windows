@@ -1,5 +1,6 @@
 #include "../core/game_enemy_entry.h"
 #include "../core/game_actor_motion_r406_ranged.h"
+#include "../core/game_actor_motion_r203_shield_catch.h"
 #include "../core/game_enemy_row2.h"
 #include "roulette_r103_command7.h"
 #include "roulette_r103_owner.h"
@@ -2053,6 +2054,7 @@ static int registered_short_grab_owner(const gh_game_services *s,const gh_enemy_
      &enemy->entry.initialize.model.model;
 }
 
+#include "../core/game_actor_motion_r203_shield_hold.h"
 static int player_motion_request_matches(gh_game_services*s,const gh_player_motion_request*r){
  if(!r||r->player!=&s->title_player||r->model!=&s->player_model||
     r->work!=s->b.work||r->rate!=s->b.rate)return 0;
@@ -2094,6 +2096,14 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
           !r->blend_frames && !r->flags && r->release_previous_sequence == 1;
  }
  if(!live.enemy202)return 0;
+ if(selector==0x14&&p[0x2f4]==1&&!phase&&!p[0x2f7]){
+  const gh_enemy_actor*a=live.enemy202;const gh_enemy_entry*e=&a->entry;const gh_object_view*o=&e->resource;
+  return live.actor==&e->object&&e->handle==s->player_grab_attacker&&e->b.work==s->b.work&&
+   e->b.init==s->b.init&&gh_r203_shield_hold_owner(a)&&u32(e->object.view.bytes+0x2f4)==0x5700&&
+   o->bytes==r->resource&&o->size==r->resource_bytes&&r->motion_offset==u32(o->bytes+0x1558)&&
+   r->sequence_candidate_offset==u32(o->bytes+0x155c)&&!r->start_frame_bits&&!r->blend_frames&&
+   !r->flags&&r->release_previous_sequence==1;
+ }
  if(selector==0x1b&&p[0x2f4]==1&&!phase&&!p[0x2f7]){
   const gh_enemy_entry*e=&live.enemy202->entry;const gh_object_view*o=&e->resource;
   return live.actor==&e->object&&e->handle==s->player_grab_attacker&&e->b.work==s->b.work&&
@@ -14883,12 +14893,14 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x2bdc) ||
       enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x2be0)) &&
      enemy->entry.object.view.bytes[0x2f7] <= 1;
+ const int shield=argument==15&&gh_r203_shield_catch(enemy)&&
+     enemy->entry.b.init==s->b.init&&enemy->entry.b.work==s->b.work;
  const int charge=argument==10&&r203_charge_grab(s,enemy);
  const int r202=enemy&&enemy->entry.b.work==s->b.work&&gh_actor_motion_r202_paired_lender(&enemy->entry.initialize.model.model)&&gh_actor_motion_bound_r202_grab(&enemy->motion.motion);
  const int r104=enemy&&gh_enemy203_is_r104_entry(&enemy->entry.request,s->b.work->room);
  if(!p||s->title_player.view.size<0x1660||
     (s->b.work->room!=0x100&&!em27&&!r102_em00&&!east_em00&&!west_em00&&!owned_short&&!owned_escape&&!long_grab&&!arena&&!arena_em03&&
-     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!r202&&!em56_grab&&!charge)||
+     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!r202&&!em56_grab&&!charge&&!shield)||
     !enemy||enemy->entry.b.init!=s->b.init||!enemy->entry.published||
     (s->b.work->room==0x100&&enemy->entry.request.entry_number==31&&!west_stamp31)){
   *frontier=0x129718;
@@ -14904,6 +14916,9 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  if(argument==0&&dependency==0x20a&&enemy->entry.object.view.size>0x1650&&
     (em0a_grab||(!attacker[0x640]&&attacker[0x1650]==3))&&
     !attacker[0x2f4]&&attacker[0x2f5]==0x4c)selector=8;
+ /* 41CE10[15] ->1297E8 writes PL00 class1/14, then uses the same
+  *126770 abort/cooldown/manager minimum and native attacker handle. */
+ else if(shield)selector=0x14;
  /*41CE10[19] ->129818: PL00 state01/18;235938 copies variant. */
  else if(em56_grab)selector=0x18;
  /* 41CE10[10] -> 12983C, PL00 state 01/1B. */
@@ -15200,11 +15215,13 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
    !request.bank&&request.index==0x38&&!request.mode&&request.selector==-1&&
    u32(r->actor->bytes+0x2f4)==0x00010d01u;
  const int radial=r->actor==&s->title_player.view&&!request.bank&&request.index==0x24&&!request.mode;
+ const int shield_hold=!request.bank&&request.index==0x45&&!request.mode&&r->actor==&s->title_player.view&&gh_r203_shield_hold_bound(model->motion_owner);
  const int r203_hold=request.bank==0x63&&request.index==0x3c&&request.mode==-1&&r->actor==&s->title_player.view&&gh_actor_motion_bound_r203_hold(model->motion_owner);
  const int r202_hold=request.bank==0xa8&&request.index==0x19&&request.mode==-1&&
     r->actor==&s->title_player.view&&gh_actor_motion_bound_r202_pair(model->motion_owner);
  if(!c->active||c->complete){e=r202_hold?gh_effect_create_r202_hold_0014fb48(c,&request,r->sequence_scale,model):
-   r203_hold?gh_effect_create_r203_hold_0014fb48(c,&request,r->sequence_scale,model):r->sequence_scale?((devil_hold||radial)?
+   r203_hold?gh_effect_create_r203_hold_0014fb48(c,&request,r->sequence_scale,model):
+   shield_hold?gh_effect_create_r203_shield_0014fb48(c,&request,r->sequence_scale,model):r->sequence_scale?((devil_hold||radial)?
    gh_effect_create_actor_sequence_in_room_0014fb48(c,&request,r->sequence_scale,s->b.work):
    gh_effect_create_actor_sequence_0014fb48(c,&request,r->sequence_scale)):
    gh_effect_create_begin(c,&request);
@@ -17001,7 +17018,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   grab_resource=s->player_frame.b.grab_resource;
  }else if(s->player_grab_attacker&&((v->bytes[0x2f4]==1&&
      (v->bytes[0x2f5]==8||v->bytes[0x2f5]==9||v->bytes[0x2f5]==0xa||v->bytes[0x2f5]==0xb||
-       v->bytes[0x2f5]==0xd||v->bytes[0x2f5]==0xf||v->bytes[0x2f5]==0x1b||v->bytes[0x2f5]==0x18))||
+       v->bytes[0x2f5]==0xd||v->bytes[0x2f5]==0xf||v->bytes[0x2f5]==0x14||v->bytes[0x2f5]==0x1b||v->bytes[0x2f5]==0x18))||
      (v->bytes[0x2f4]==0&&v->bytes[0x2f5]==0x39))){
   gh_enemy_ems_live grab={0};
   const gh_scene_placement_status lookup=gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&grab);
@@ -17091,7 +17108,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
     v->bytes[0x2f4]==1&&(v->bytes[0x2f5]==8||
       (v->bytes[0x2f5]==0x18&&(s->b.work->room==0x406||s->b.work->room==0x806)&&
        grab_attacker->size>=0x56c&&u32(grab_attacker->bytes+0x564)==0x256u)||
-      (v->bytes[0x2f5]==9&&s->b.work->room==0x202)||(s->b.work->room==0x203&&v->bytes[0x2f5]==0x1b));
+      (v->bytes[0x2f5]==9&&s->b.work->room==0x202)||(s->b.work->room==0x203&&(v->bytes[0x2f5]==0x1b||v->bytes[0x2f5]==0x14)));
  const int exchanged_escape=s->b.work->room==0x105&&s->player_grab_escape_stamp==2&&
     !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39;
  const uint32_t grab_handle=s->player_frame.bound?s->player_frame.b.grab_attacker_handle:

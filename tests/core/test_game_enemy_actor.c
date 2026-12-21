@@ -481,6 +481,7 @@ static void check_r203_bars(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,gh
 #include "r203_1f_tail_fixture.inc"
 
 #include "r203_hold_fx_fixture.inc"
+#include "r203_shield_receiver_s178_fixture.inc"
 #include "r203_evade_fx_fixture.inc"
 #include "r203_em08_fx_fixture.inc"
 #include "r203_em08_15_fixture.inc"
@@ -818,6 +819,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
     !memcmp(&paused,&init->random,sizeof(paused)));
   verify_r203_evade_fx(disc,owner,&b,&bundle,elf,elf_bytes);
   verify_r203_hold_fx(disc,owner,&b,&bundle,elf,elf_bytes);
+  verify_r203_shield_receiver(disc,owner,&b);
   verify_r203_arrivals(disc,owner,&b,&bundle,elf,elf_bytes);
   C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!init->enemy_top&&!init->enemy_last&&
     !init->enemy_r203_boss[0]&&!init->enemy_r203_boss[1]&&!init->enemy_r203_boss[2]&&

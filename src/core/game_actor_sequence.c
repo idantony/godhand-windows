@@ -1,4 +1,5 @@
 #include "game_actor_sequence.h"
+#include "game_actor_motion_r203_shield_hold.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_actor_motion_r406_ranged.h"
 #include "registered_em27_room363.h"
@@ -142,6 +143,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       m->root.bytes[0x2f6]==1&&m->root.bytes[0x2f7]<=1;
    /* 11CEE8/23A300 lends the live Devil's 1DA0 player motion. The
     * registry and source witness survive independently of its old parent. */
+   const int shield_hold=state==0x00011401u&&gh_r203_shield_hold_bound(s);
    const int devil_hold=state==0x00010d01u&&gh_enemy_entry_devil_hold_source(entry)&&
       gh_enemy_entry_has_registered_transform_resource(entry)&&
       ((!owner->root.bytes[0x2f4]&&
@@ -150,6 +152,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    const size_t row = r104_pair_phase       ? 0x1a7cu + 4u * (r104_pair_phase - 1u)
                       : borrowed            ? 0xc88
                       : em56_hold           ? (m->root.bytes[0x2f7] ? 0x2c50u : 0x2c58u)
+                      : shield_hold         ? 0x1558
                       : devil_hold          ? 0x1da0
                       : boss_throw          ? (m->root.bytes[0x2f7] ? 0x1bb0 : 0x1bb8)
                       : paired_release      ? 0xc90
@@ -160,7 +163,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
                       : state == 0x00030b01 ? 0x7f8
                                             : 0x808;
    if ((!borrowed && !short_grab && !long_grab && !escape && !paired_release && !boss_throw &&
-        !devil_hold && !r104_pair_phase && !em56_hold) ||
+        !devil_hold && !shield_hold && !r104_pair_phase && !em56_hold) ||
        !span(resource->file_extent, row, 8) || s->motion.offset != w(data + row) ||
        s->sequence_offset != w(data + row + 4) || s->start_frame_bits || s->flags ||
        s->blend_frames != ((r104_pair_phase && r104_pair_phase != 1) ||
@@ -172,7 +175,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
    release_steps=paired_release||r104_pair_phase==5;
-   literal_core_origin=escape||paired_release||boss_throw||devil_hold||twin_grab||r104_pair_phase||em56_hold;
+   literal_core_origin=escape||paired_release||boss_throw||devil_hold||shield_hold||twin_grab||r104_pair_phase||em56_hold;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
   if(!span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4))return 0;
