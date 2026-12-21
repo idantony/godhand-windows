@@ -14577,6 +14577,21 @@ static gh_player_frame_status player_grab_camera(void *context,const gh_actor_mo
    GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE;
 }
 
+/* 224F08 passes the live R203 leader as the lender of PL00+694. */
+static int r203_charge_grab(const gh_game_services *s,const gh_enemy_actor *enemy)
+{
+ if(s->b.work->room!=0x203||!enemy||!enemy->entry.published||enemy->entry.b.init!=s->b.init||
+    enemy->entry.b.work!=s->b.work||!enemy->entry.handle||!s->enemies||
+    !gh_actor_motion_r203_em0b_owner(&enemy->motion.motion.b))return 0;
+ const uint8_t*p=enemy->entry.object.view.bytes;
+ gh_enemy_ems_live live={0};
+ return enemy->motion.motion.b.model==&enemy->entry.initialize.model.model&&
+    p&&u32(p+0x2f4)==0x61b00u&&(u32(p+0x3ac)&1)&&
+    !gh_enemy_ems_live_at(s->enemies,enemy->entry.handle,&live)&&
+    live.enemy202==enemy&&live.actor==&enemy->entry.object&&!live.devil&&
+    live.model==enemy->motion.motion.b.model&&live.model->root.bytes==p;
+}
+
 /* Original 129718's paired attacks share the same cleanup and borrow. */
 static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_actor *enemy,unsigned argument,uint32_t *frontier)
 {
@@ -14627,10 +14642,11 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      (argument==0&&enemy&&enemy->entry.b.work==s->b.work&&
       gh_enemy_entry_model_is_md2_grab_lender(&enemy->entry.initialize.model.model)&&
       u32(enemy->entry.object.view.bytes+0x2f4)==0x4c00);
+ const int charge=argument==10&&r203_charge_grab(s,enemy);
  const int r104=enemy&&gh_enemy203_is_r104_entry(&enemy->entry.request,s->b.work->room);
  if(!p||s->title_player.view.size<0x1660||
     (s->b.work->room!=0x100&&!em27&&!r102_em00&&!east_em00&&!west_em00&&!owned_short&&!owned_escape&&!long_grab&&!arena&&!arena_em03&&
-     !em0a_grab&&!boss_em14&&!boss_em15&&!r104)||
+     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!charge)||
     !enemy||enemy->entry.b.init!=s->b.init||!enemy->entry.published||
     (s->b.work->room==0x100&&enemy->entry.request.entry_number==31&&!west_stamp31)){
   *frontier=0x129718;
@@ -14646,6 +14662,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  if(argument==0&&dependency==0x20a&&enemy->entry.object.view.size>0x1650&&
     (em0a_grab||(!attacker[0x640]&&attacker[0x1650]==3))&&
     !attacker[0x2f4]&&attacker[0x2f5]==0x4c)selector=8;
+ /* 41CE10[10] -> 12983C, PL00 state 01/1B. */
+ else if(charge)selector=0x1b;
  /* EM03's original 235968 passes argument 1 and selects player state 01/09. */
  else if(argument==1&&r104&&dependency==0x250&&!attacker[0x2f4]&&attacker[0x2f5]==0x4c&&
          !attacker[0x2f6]&&!attacker[0x2f7])selector=9;
@@ -16581,7 +16599,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   grab_resource=s->player_frame.b.grab_resource;
  }else if(s->player_grab_attacker&&((v->bytes[0x2f4]==1&&
      (v->bytes[0x2f5]==8||v->bytes[0x2f5]==9||v->bytes[0x2f5]==0xa||v->bytes[0x2f5]==0xb||
-       v->bytes[0x2f5]==0xd||v->bytes[0x2f5]==0xf))||
+       v->bytes[0x2f5]==0xd||v->bytes[0x2f5]==0xf||v->bytes[0x2f5]==0x1b))||
      (v->bytes[0x2f4]==0&&v->bytes[0x2f5]==0x39))){
   gh_enemy_ems_live grab={0};
   const gh_scene_placement_status lookup=gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&grab);
@@ -16668,7 +16686,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  /* The paired receiver checks the live EMS actor, handle, MD2 and
   * resource before borrowing C80. Preserve the captured handle here. */
  const int paired_grab=grab_attacker&&!grab_attacker_retired&&
-    v->bytes[0x2f4]==1&&v->bytes[0x2f5]==8;
+    v->bytes[0x2f4]==1&&(v->bytes[0x2f5]==8||(s->b.work->room==0x203&&v->bytes[0x2f5]==0x1b));
  const int exchanged_escape=s->b.work->room==0x105&&s->player_grab_escape_stamp==2&&
     !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39;
  const uint32_t grab_handle=s->player_frame.bound?s->player_frame.b.grab_attacker_handle:

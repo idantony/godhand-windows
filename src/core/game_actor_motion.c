@@ -1984,7 +1984,7 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
  const uint8_t*p=b->model->root.bytes;
  if(start||p[0x2f7]||flags!=(p[0x17c3]?2u:0u))return 0;
  const uint16_t state=half(p+0x2f4);
- size_t rows[2],count;
+ size_t rows[3],count;
  if(state==0x1b00&&blend==3&&(p[0x2f6]==0||p[0x2f6]==2)){
   rows[0]=p[0x2f6]?0x1e20:0x1e14;
   count=1;
@@ -1992,6 +1992,11 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
   rows[0]=0x1de4;
   rows[1]=0x1df0;
   count=2;
+ }else if(state==0x1500&&blend==10&&!p[0x2f6]){
+  rows[0]=0x1db4;
+  rows[1]=0x1dfc;
+  rows[2]=0x1e08;
+  count=3;
  }else return 0;
  for(size_t i=0;i<count;++i){
   const size_t r=rows[i];
@@ -2011,7 +2016,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(b->model->root.original_vtable214==0x4283d8)return gh_om371_motion_parameters(b,motion,candidate,start,blend,flags);
  if(b->work&&b->work->room==0x203&&b->model->root.bytes&&b->model->root.size>=0x1978&&
     half(b->model->root.bytes+0x2fe)==0x206&&rd(b->model->root.bytes+0x564)==0x20b&&
-    (half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x1f00))
+    (half(b->model->root.bytes+0x2f4)==0x1500||half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x1f00))
   return r203_em0b_attack_parameters(b,motion,candidate,start,blend,flags);
  /* 276468 mirrors these MD3 C1 pairs independently of the prior clip.
   * The rear hit also passes bit 6, unlike the two frontal variants. */

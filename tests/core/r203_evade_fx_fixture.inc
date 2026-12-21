@@ -1,4 +1,5 @@
 #include "game_effects_frame.h"
+#include "r203_attack_fx_support.inc"
 static uint32_t r203_evade_clock(void*opaque){return ++*(uint32_t*)opaque;}
 static gh_actor_motion_status r203_evade_missing_bank(void*context,const gh_motion_sound_request*q,uint32_t*h,uint32_t*pc)
 {gh_enemy_se_banks*banks=context;int32_t bank;C(q&&q->bank==1&&q->model&&q->actor==&q->model->enemy_entry->object.view&&word(q->actor->bytes+0x564)==0x20b&&!gh_enemy_se_resolve_002cb418(banks,0x20b,&bank)&&bank==-1);*h=0;*pc=0;return GH_ACTOR_MOTION_OK;}
@@ -45,6 +46,7 @@ static void verify_r203_evade_fx(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
   }
   C(stopped&&age<200&&children&&(types&((1u<<0)|(1u<<2)|(1u<<9)))==((1u<<0)|(1u<<2)|(1u<<9)));fprintf(stderr,"R203 evade63:%u ten emitters all00/02/09 realInit/strict02Move+stop lifetime complete%u\n",member,age);
  }
+#include "r203_attack_fx_cases.inc"
  C(observed==3);m->b.effect=prior_effect;m->b.context=prior_effect_context;m->b.sound=prior_sound;m->b.sound_context=prior_context;m->b.sequence_random=prior_random;
  C(!gh_enemy_se_banks_destroy(banks));gh_audio_registry_destroy(audio);init->active_camera=prior;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
  puts("PASS R203 actualEM06 both6B SEQ63:5/6 tenemitters/ESP00+02+09/strictESP02Move/originalPauseDrain/ownernegatives");

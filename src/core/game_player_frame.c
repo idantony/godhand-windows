@@ -1576,7 +1576,22 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
          s->pending_damage==(int32_t)(power-retained);
      }
    }
-   if(source_kind!=0x202&&!registered_deflect&&!arena_hit&&!em14_sphere&&!registered_em20_take&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take){
+   /* 21D8D0 and 21F9D8 publish CORE 111 from the R203 leader.
+    * 260B30 has already scaled the power. 109928 retains a quarter
+    * only for 3E. The producer can change clips before PL00 sees Take. */
+   const uint32_t em0b_residual=s->pending_damage_kind==0x3e?take_power/4u:0;
+   gh_title_player_view *em0b_receiver=NULL;
+   const int r203_melee=registered_r200&&b->work->room==0x203&&source_kind==0x206&&
+     !stamp&&dependency==0x20b&&take_model->enemy_entry->request.dependency_kind==dependency&&
+     take_model->enemy_entry->request.object_kind==source_kind&&
+     gh_enemy_stage2_is_cem00_entry(&take_model->enemy_entry->request,b->work->room)&&
+     source==&take_model->enemy_entry->object.view&&b->take_object->state==b->init&&
+     !gh_hitarea_object_actor(b->take_object,&em0b_receiver)&&em0b_receiver==&b->player->view&&
+     !override_bank&&half(take+0x44)==0x111&&w(take+0x60)==3&&
+     (s->pending_damage_kind==0x37||s->pending_damage_kind==0x3c||s->pending_damage_kind==0x3e)&&
+     half(take+0x46)==s->pending_damage_kind&&take_power>0&&take_power<=INT32_MAX&&
+     residual==em0b_residual&&s->pending_damage==(int32_t)(take_power-em0b_residual);
+   if(!r203_melee&&source_kind!=0x202&&!registered_deflect&&!arena_hit&&!em14_sphere&&!registered_em20_take&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take){
 #ifdef GH_NATIVE_STARTUP_QA
     fprintf(stderr,"QA_PLAYER_TAKE_REJECT {\"pc\":\"0012C0F8\",\"room\":%u,\"stamp\":%u,"
         "\"source_kind\":%u,\"dependency\":%u,\"source_move\":%u,\"phase\":%u,"
@@ -1653,7 +1668,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
-   if(override_bank!=UINT32_MAX&&!devil_combo&&!registered_em20_take&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
+   if(override_bank!=UINT32_MAX&&!r203_melee&&!devil_combo&&!registered_em20_take&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
       !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!armed16&&!r104_strike&&!r200_em0c)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
@@ -1903,7 +1918,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      take_power>0&&take_power<=INT32_MAX&&
      half(take+0x46)==s->pending_damage_kind&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
-   if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!armed16&&!r102_short_hit&&!original_em27_short_hit&&
+   if(!r203_melee&&!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !registered_em20_take&&!devil_combo&&!area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!capture_take&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&

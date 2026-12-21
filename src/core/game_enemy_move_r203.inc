@@ -101,7 +101,7 @@ static gh_actor_motion_status advance_r203_arrival_wait_00241500(gh_enemy202_mov
  * tracking interval, independently of the animation's end sample. */
 static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { OPEN=72, TRACK, TURN, SAMPLE, ROTATE, TRANSLATE, CONTACT, CHASE, BODY, GRAB, WALL };
+    enum { OPEN=72, TRACK, TURN, SAMPLE, ROTATE, TRANSLATE, CONTACT, CHASE, BODY, GRAB, WALL, CAPTURE };
     gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_boot_work *work=entry->b.work;
@@ -229,9 +229,21 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
             int reached;
             gh_actor_motion_status status=grab_reach_00270db0(s,p,&reached);
             if(status)return status;
-            if(reached)return stop(s,0x129718,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(reached){
+                /* 224F00 changes phase before calling PL00. If PL00 pauses
+                 * at a callee, resume without repeating the reach test. */
+                p[0x2f6]=6;
+                s->substate67_stage=CAPTURE;
+            }
         }
-        s->substate67_stage=WALL;
+        if(s->substate67_stage==GRAB)s->substate67_stage=WALL;
+    }
+    if(s->substate67_stage==CAPTURE){
+        if(p[0x2f6]!=6||!s->player_grab)return stop(s,0x129718,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=s->player_grab(s->player_grab_context,enemy,10,&pc);
+        if(status)return stop(s,pc?pc:0x129718,status);
+        /* 224F10 branches to the return, skipping the wall and contact updates. */
+        s->substate67_stage=5;
     }
     if(s->substate67_stage==WALL){
         int wall;
@@ -269,6 +281,52 @@ static gh_actor_motion_status r203_far_wait(gh_enemy202_move*s,unsigned base,uin
  if(fesetenv(&env))return stop(s,0x226008,GH_ACTOR_MOTION_CALLEE);
  return GH_ACTOR_MOTION_OK;
 }
+/* 2609A8 writes both Give descriptors. EM0B uses t0=0 and t1=111
+ * for these melee rows as well as the start of 225E30. */
+static void r203_give_parameters(uint8_t *p,unsigned power,unsigned kind)
+{
+    stamp19_attack_parameters(p,power,0,kind);
+    for(unsigned o=0x1870;o<=0x1884;o+=0x14){
+        put(p+o+12,0);
+        put_half(p+o+16,0x111);
+    }
+}
+
+static int r203_melee_pair(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->runtime.motion||!gh_actor_motion_r203_em0b_owner(&s->runtime.motion->b)||
+       !completed_registered_motion_call(s,0,10,p[0x17c3]?2:0))return 0;
+    const uint16_t row=0x1dfc;
+    const uint16_t normal[]={0x1db4,0x1e08};
+    if(word(p+0x5f4)==1)return bound_attack_pair(s,&row,1);
+    return !word(p+0x5f4)&&bound_attack_pair(s,normal,2);
+}
+
+/* 437150[9]. Only the closer pair draws an MT word. Pick the SEQ
+ * from the original Heat category and retain it over a pending bind. */
+static gh_actor_motion_status r203_select_melee_0021d8d0(gh_enemy202_move *s,uint8_t *p)
+{
+    const float distance=number(word(p+0x618));
+    const unsigned heat=heat_category(s);
+    if(!isfinite(distance)||distance<0||!heat||heat>5)return stop(s,0x21d8d0,GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_game_mt random=s->runtime.entry->b.init->random;
+    uint32_t draw=0,ticks;
+    const int close=distance<number(0x4038f5c3);
+    if(close&&gh_game_mt_next_0030f348(&random,&draw))
+        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int timed=(int)(draw&1u);
+    gh_actor_motion_status status=r203_far_wait(s,close?(timed?40:25):45,&ticks);
+    if(status)return status;
+    if(close)s->runtime.entry->b.init->random=random;
+    p[0x1864]=0;
+    put(p+0x5f0,ticks);put(p+0x5f4,(uint32_t)timed);put(p+0x5fc,0);
+    put(p+0x604,0);put(p+0x608,0x3f800000);put(p+0x60c,0);
+    r203_give_parameters(p,timed?10:20,close?(timed?0x37:0x3e):0x3c);
+    s->reaction_resource_offset=close?(timed?0x1dfc:0x1db4):0x1e08;
+    s->substate67_phase=(uint8_t)(heat==5?8:4);
+    return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status advance_r203_far_attack_00225e30(gh_enemy202_move*s,uint8_t*p)
 {
  enum { BIND=201, WAIT, TRACK, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, GIVE, PROJECTILE, MARKERS };
@@ -286,8 +344,7 @@ static gh_actor_motion_status advance_r203_far_attack_00225e30(gh_enemy202_move*
   else{
    const unsigned heat=heat_category(s);uint32_t draw=0;
    if(!heat||heat>5)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-   p[0x1864]=0;stamp19_attack_parameters(p,40,0,0x3e);
-   for(unsigned o=0x1870;o<=0x1884;o+=0x14){put(p+o+12,0);put_half(p+o+16,0x111);}
+   p[0x1864]=0;r203_give_parameters(p,40,0x3e);
    if(heat>=2&&gh_game_mt_next_0030f348(&e->entry.b.init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
    s->reaction_resource_offset=(draw&1u)?0x1df0:0x1de4;s->substate67_phase=(uint8_t)(heat==5?8:4);
    put(p+0x5f4,(draw&1u)?102:44);put(p+0x5fc,0);s->substate67_stage=BIND;

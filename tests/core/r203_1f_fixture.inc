@@ -1,5 +1,5 @@
 /* Enter the original 225E30 component with an actual R203 EMS/MD2 owner.
- * The registered EST63 consumer is deliberately still unsupported: no
+ * With the original impact factory unbound this fixture deliberately stops: no
  * effect or sound is accepted synthetically beyond the real first-frame queue. */
 static void verify_r203_far_attack(gh_enemy_ems*owner,const gh_enemy_actor_bindings*b,
  const gh_bundle*room,const void*elf,size_t elf_bytes)
@@ -30,6 +30,45 @@ static void verify_r203_far_attack(gh_enemy_ems*owner,const gh_enemy_actor_bindi
  const uint16_t old_heat=(uint16_t)(b->entry.save.bytes[0x1c]|(unsigned)b->entry.save.bytes[0x1d]<<8);
  const unsigned heat_values[]={0,1000,3000,4000},waits[]={33,35,39,44};
  const uint8_t mirror_values[]={0,1,255};
+ /* Range is squared at 12A578. At one unit a low bit chooses the
+  * short pair. At two units the third row consumes no random word. */
+ for(unsigned high=0;high<2;high++)for(unsigned choice=0;choice<3;choice++){
+  const unsigned heat=high?4000:0;
+  b->entry.save.bytes[0x1c]=(uint8_t)heat;b->entry.save.bytes[0x1d]=(uint8_t)(heat>>8);
+  const uint16_t rows[]={0x1db4,0x1dfc,0x1e08},gives[]={0x3e,0x37,0x3c};
+  const unsigned times[][3]={{18,30,33},{25,40,45}};
+  const size_t row=rows[choice];
+  unsigned seed=0;uint32_t draw=0;gh_game_mt expected={0};
+  do{gh_game_mt_seed_0030f2b0(&expected,++seed);C(!gh_game_mt_next_0030f348(&expected,&draw));}
+  while((draw&1u)!=(choice&1u));
+  gh_game_mt_seed_0030f2b0(&init->random,seed);
+  if(choice==2)expected=init->random;
+  float target[3];memcpy(target,object->view.alias_f0,12);target[2]+=choice==2?2.0f:1.0f;
+  memcpy(player.view.alias_f0,target,12);memcpy(player.view.bytes+0x630,target,12);
+  put(p+0x2f4,0x1500);p[0x17c3]=(uint8_t)high;put(p+0x16d0,word(p+0x16d0)&~0x20000000u);
+  gh_enemy202_move move={0};C(!gh_enemy202_move_bind_navigation(&move,&nav)&&
+   !gh_enemy202_move_bind_scene_jump(&move,&areas,room)&&!gh_enemy202_move_bind_opacity(&move,&opacity));
+  const gh_motion_ik_globals*ik=m->b.ik_globals;m->b.ik_globals=NULL;
+  for(unsigned attempt=0;attempt<2;attempt++){
+   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,e,&player.view,elf,elf_bytes);
+   /* Missing IK rejects Open before it can publish the new call. */
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x156d70&&
+     !move.substate67_motion.active&&move.reaction_resource_offset==row&&
+     word(p+0x5f0)==times[high][choice]&&word(p+0x5f4)==(choice==1)&&!memcmp(&init->random,&expected,sizeof(expected)));
+   for(unsigned o=0x1870;o<=0x1884;o+=0x14)
+    C(!word(p+o)&&word(p+o+4)==(choice==1?10u:20u)&&word(p+o+8)==gives[choice]&&!word(p+o+12)&&(word(p+o+16)&0xffffu)==0x111);
+  }
+  m->b.ik_globals=ik;
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,e,&player.view,elf,elf_bytes);
+  if(status&&move.frontier!=0x14fb48)fprintf(stderr,"R203 melee choice %u heat %u status %d frontier %x\n",choice,heat,status,move.frontier);
+  C(((!status&&move.original_returned)||(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x14fb48))&&
+    word(p+0x2f4)==0x11500&&word(p+0x5f0)==times[high][choice]-1&&m->original_call.complete&&
+    m->original_call.motion_offset==word(m->b.resource+row)&&m->original_call.release_previous&&
+    m->original_call.flags==2*high&&m->original_call.blend_frames==10&&
+    m->original_call.candidate_offset==word(m->b.resource+row+(high?8:4))&&
+    !memcmp(&init->random,&expected,sizeof(expected)));
+ }
+ memcpy(player.view.alias_f0,xyz,12);memcpy(player.view.bytes+0x630,xyz,12);
  unsigned checked=0;
  for(unsigned rank=0;rank<4;rank++)for(unsigned odd=0;odd<(rank?2u:1u);odd++)for(unsigned mirror=0;mirror<3;mirror++){
   const unsigned heat=heat_values[rank];b->entry.save.bytes[0x1c]=(uint8_t)heat;b->entry.save.bytes[0x1d]=(uint8_t)(heat>>8);
@@ -70,8 +109,8 @@ static void verify_r203_far_attack(gh_enemy_ems*owner,const gh_enemy_actor_bindi
     move.frontier==0x156d70&&word(p+0x5f4)==pending_length&&!memcmp(&expected,&init->random,sizeof(expected)));
   m->b.ik_globals=old_ik;
   status=gh_enemy202_move_00208be0(&move,e,&player.view,elf,elf_bytes);
-  if(status!=GH_ACTOR_MOTION_UNSUPPORTED||move.frontier!=0x14fb48)fprintf(stderr,"R203 1F first rank%u odd%u mirror%u e%d pc%X state%X sub%u\n",rank,odd,mirror,status,move.frontier,word(p+0x2f4),move.substate67_stage);
-  C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x14fb48&&!move.original_returned&&
+  if(status!=GH_ACTOR_MOTION_UNSUPPORTED||move.frontier!=0x306528)fprintf(stderr,"R203 1F first rank%u odd%u mirror%u e%d pc%X state%X sub%u\n",rank,odd,mirror,status,move.frontier,word(p+0x2f4),move.substate67_stage);
+  C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x306528&&!move.original_returned&&
     word(p+0x2f4)==0x11f00&&word(p+0x5f0)==waits[rank]-1&&
     word(p+0x5f4)==(odd?102u:44u)&&!word(p+0x5f8)&&!word(p+0x5fc)&&!p[0x1864]&&p[0x186a]==2&&
     !memcmp(&expected,&init->random,sizeof(expected)));
@@ -86,12 +125,12 @@ static void verify_r203_far_attack(gh_enemy_ems*owner,const gh_enemy_actor_bindi
     !word(p+0x3b4)&&p[0x3b8]==0xff&&p[0x3b9]==7&&
     !word(p+0x41c)&&!m->step_stage&&!m->sequence_stage&&!m->sequence_pending);
   uint8_t*snapshot=malloc(object->view.size);C(snapshot);memcpy(snapshot,p,object->view.size);
-  C(gh_enemy202_move_00208be0(&move,e,&player.view,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x14fb48&&
+  C(gh_enemy202_move_00208be0(&move,e,&player.view,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x306528&&
     !memcmp(snapshot,p,object->view.size)&&!memcmp(&expected,&init->random,sizeof(expected)));free(snapshot);
   ++checked;
  }
  b->entry.save.bytes[0x1c]=(uint8_t)old_heat;b->entry.save.bytes[0x1d]=(uint8_t)(old_heat>>8);
  init->random=saved_mt;m->b.sound=old_sound;m->b.sound_context=old_context;m->b.effect=old_effect;m->b.context=old_effect_context;
  init->active_camera=prior;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
- C(checked==21);puts("PASS R203 trueEM06 1F 21 heat/MT/mirror entries, 1B shared C1 domain, fullMove to authentic EST63 queue/retry");
+ C(checked==21);puts("PASS R203 trueEM06 1F 21 heat/MT/mirror entries, 1B shared C1 domain, fullMove to authentic EST63 queue/missingfactory retry");
 }

@@ -2632,7 +2632,8 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
  return actors[index].sample[alternate];
 }
 
-/* Original CORE 8D turn cue, also in EM0A's R100 formation SEQ. */
+/* Both R101 and R203 use the same CORE 111 impact sample on PL00.
+ * The R101 weapon sequence and CORE 140 remain separate sources. */
 static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t bank,
  int16_t program,const uint8_t *p,const uint8_t *sample)
 {
@@ -2640,9 +2641,9 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
     (program!=0x140&&program!=0x111)||v->part_index!=-1)return 0;
  if(v->model){
   const gh_title_player_view *actor=&v->model->root;
-  if(!v->model->work||v->model->work->room!=0x101||!actor->bytes||actor->size<0x300)
-   return 0;
+  if(!v->model->work||!actor->bytes||actor->size<0x300)return 0;
   const int gene=actor->original_vtable214==0x41d220&&h(actor->bytes+0x2fe)==0x100;
+  if(v->model->work->room!=0x101&&!(gene&&v->model->work->room==0x203&&program==0x111))return 0;
   const int armed_sequence=program==0x111&&actor->original_vtable214==0x4479c8&&
      actor->size>0x1650&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x203&&
      h(actor->bytes+0x640)==13&&!actor->bytes[0x1650];

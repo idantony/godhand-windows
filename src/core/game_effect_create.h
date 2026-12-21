@@ -66,7 +66,8 @@ gh_effect_status gh_effect_create_actor_sequence_0014fb48(gh_effect_create_call 
 /* The R105 EM00 58:46 profile also requires its live room. */
 gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_create_call *,
  const gh_effect_create_request *,uint32_t scale,const gh_boot_work *);
-/* Original EM06/20B frame-zero 6B SEQ63:5/6, retained own-resource proof. */
+/* Original EM06/20B 6B, 1F and 1B own-SEQ producer; authenticates complete
+ * batch before creating its first record, independent of later Heat changes. */
 const uint8_t *gh_effect_registered_r203_evade_record(const gh_actor_model *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_r203_evade_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 /* Same original14FB48 configuration with the retained canonical R200 model.
