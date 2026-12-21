@@ -350,6 +350,27 @@ static gh_actor_motion_status r203_select_melee_0021d8d0(gh_enemy202_move *s,uin
     return GH_ACTOR_MOTION_OK;
 }
 
+/* 445640[4] ->26C1E8: unlike selectors2/3, this shot uses actor yaw
+ * and (0,.3,.3), with subtype4's own attached sound in1BB548. */
+static gh_actor_motion_status launch_r203_em0b_projectile_0026bef0(gh_enemy202_move*s,uint8_t*p)
+{
+ gh_om_factory*f=s->projectile_factory;if(!f)return stop(s,0x26bef0,GH_ACTOR_MOTION_UNSUPPORTED);
+ gh_om_object*o=NULL;gh_scene_placement_status e=gh_om_factory_create_r203_em0b_3be(f,&s->projectile_create[0],s->runtime.entry,&o);
+ if(e)return stop(s,f->frontier?f->frontier:0x30fa98,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!o)return GH_ACTOR_MOTION_OK;
+ e=gh_om_factory_initialize_runtime_3be(f,o);if(e)return stop(s,f->frontier?f->frontier:0x1b90d0,GH_ACTOR_MOTION_UNSUPPORTED);
+ float matrix[16],origin[4],sine,cosine;memcpy(matrix,p+0x80,sizeof(matrix));uint32_t pc=0;
+ if(gh_scene_at_apply_world_001508d8(matrix,(float[]){0,.3f,.3f},origin))return stop(s,0x30a2b0,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(gh_sdk_rotation_sincos_reference_0030a5d0(number(word(p+0x104)),&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x147988,GH_ACTOR_MOTION_UNSUPPORTED);
+ const unsigned heat=heat_category(s);if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+ fenv_t env;if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x26c230,GH_ACTOR_MOTION_CALLEE);
+ const float speed=heat==5?.8f:.5f,velocity[3]={mul(sine,speed),0,mul(cosine,speed)};
+ if(fesetenv(&env))return stop(s,0x26c230,GH_ACTOR_MOTION_CALLEE);
+ gh_om3be_state*shot=(gh_om3be_state*)o->initialization;
+ e=gh_om3be_launch_em0b_001bb548(shot,s->runtime.entry,origin,velocity,heat,s->runtime.motion->b.sound,s->runtime.motion->b.sound_context);
+ return e?stop(s,shot->common.frontier?shot->common.frontier:0x1bb548,GH_ACTOR_MOTION_UNSUPPORTED):GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status advance_r203_far_attack_00225e30(gh_enemy202_move*s,uint8_t*p)
 {
  enum { BIND=201, WAIT, TRACK, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, GIVE, PROJECTILE, MARKERS };
@@ -402,7 +423,7 @@ static gh_actor_motion_status advance_r203_far_attack_00225e30(gh_enemy202_move*
   if((half(p+0x3ac)&2u)&&!word(p+0x5f8)){put(p+0x5f8,1);s->substate67_stage=PROJECTILE;}else s->substate67_stage=MARKERS;}
  /* 26BEF0(4,0) creates the EM0B projectile. Other implemented projectile
   * classes are not interchangeable. Retain its pre-call latch on retry. */
- if(s->substate67_stage==PROJECTILE)return stop(s,0x26bef0,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(s->substate67_stage==PROJECTILE){gh_actor_motion_status status=launch_r203_em0b_projectile_0026bef0(s,p);if(status)return status;s->substate67_stage=MARKERS;}
  if(s->substate67_stage==MARKERS){if(half(p+0x3ac)&2u){uint32_t ticks;gh_actor_motion_status status=r203_far_wait(s,30,&ticks);if(status)return status;put(p+0x5f0,ticks);}else put(p+0x5f8,0);
   if(half(p+0x3ac)&3u)put(p+0x5fc,1);
   if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);s->substate67_stage=5;}

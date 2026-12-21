@@ -1,5 +1,6 @@
 #include "game_effects_frame.h"
 #include "r203_attack_fx_support.inc"
+#include "esp02_move_fixture.inc"
 static uint32_t r203_evade_clock(void*opaque){return ++*(uint32_t*)opaque;}
 static gh_actor_motion_status r203_evade_missing_bank(void*context,const gh_motion_sound_request*q,uint32_t*h,uint32_t*pc)
 {gh_enemy_se_banks*banks=context;int32_t bank;C(q&&q->bank==1&&q->model&&q->actor==&q->model->enemy_entry->object.view&&word(q->actor->bytes+0x564)==0x20b&&!gh_enemy_se_resolve_002cb418(banks,0x20b,&bank)&&bank==-1);*h=0;*pc=0;return GH_ACTOR_MOTION_OK;}
@@ -26,28 +27,21 @@ static void verify_r203_evade_fx(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
   unsigned member=move.reaction_resource_offset==0x1e4c?5:6;C(move.reaction_resource_offset==0x1e4c||move.reaction_resource_offset==0x1e54);observed|=1u<<(2*action+member-5);
   unsigned count=0;gh_effect_emitter_view first={0};for(unsigned i=0;i<256;i++){gh_effect_emitter_view v;if(!gh_effect_create_emitter_at(effects,i,&v)&&v.actor==&boss->view){C(gh_effect_em00_attack_emitter_is_bound(&v)&&word(v.payload+0x18c)==(member<<16|0x63)&&v.part==model->parts);if(!count)first=v;count++;}}fprintf(stderr,"R203 created seed%u member%u count%u queued%u p410%x gate%u time%g window%g call%u/%u/%u sample%x state%x\n",seed,member,count,(unsigned)(p[0x3ae]|p[0x3af]<<8),p[0x410],m->sequence_effect_gate,m->sequence_time,m->sequence_window,move.death_effect_create.active,move.death_effect_create.count,move.death_effect_create.complete,word(p+0x440),word(p+0x2f4));C(count==10&&!gh_effect_create_bind_trail_pools(effects,b->entry.pools));
   const gh_game_mt before=init->random;for(unsigned bad=0;bad<4;bad++){gh_effect_emitter_view changed=first;if(!bad)changed.serial++;if(bad==1)changed.part++;if(bad==2)a->entry.resource.source.generation++;if(bad==3)changed.record.bytes++;C(!gh_effect_em00_attack_emitter_is_bound(&changed));if(bad==2)a->entry.resource.source.generation--;C(!memcmp(&before,&init->random,sizeof(before)));}
+  if(!action&&!seed)verify_r203_esp02_move(&update,model);
   /* Following actor state is not an issuance certificate. Already-created
    * particles keep their captured resource/registry until original retirement. */
-  put(p+0x2f4,0);gh_game_effects_frame fx={0};unsigned children=0,types=0;unsigned age=0,stopped=0;gh_game_mt expected=before;uint32_t serials[1024]={0};
+  put(p+0x2f4,0);gh_game_effects_frame fx={0};unsigned children=0,types=0;unsigned age=0,query_frames=0;uint64_t prior_queries=b->actors->ray.native_queries;gh_game_mt expected=before;uint32_t serials[1024]={0};
   for(;age<200;age++){
    gh_effect_status e=gh_game_effects_frame_update_0030f228(&fx,&update);
-   if(e==GH_EFFECT_UNSUPPORTED&&fx.frontier==0x2e2800&&!stopped){
-    gh_effect_esp_view node;C(!gh_effect_create_esp_at(effects,fx.esp_index,&node)&&node.type==2&&node.initialized&&word(node.payload+0xf0)==0x44e238&&word(node.payload+0x2c4)==2&&!word(node.payload+0x2c8)&&word(node.payload+0x2b0)==0x40000000&&word(node.payload+0x2b4)==0x3f19999a&&word(node.payload+0x2bc)==0x3f800000&&!word(node.payload+0x2cc));
-    const uint64_t em_hash=hash(effects->emitter_storage,0x26060),esp_hash=hash(effects->esp_storage,0x100180);const gh_game_mt pending=init->random;
-    C(gh_game_effects_frame_update_0030f228(&fx,&update)==GH_EFFECT_UNSUPPORTED&&fx.frontier==0x2e2800&&em_hash==hash(effects->emitter_storage,0x26060)&&esp_hash==hash(effects->esp_storage,0x100180)&&!memcmp(&pending,&init->random,sizeof(pending)));
-    unsigned slot=0;C(!gh_game_effect_release_00306200(&impact.storage,&boss->view,0,2,&pc,&slot));stopped=1;
-    /* Resume that blocked invocation after the genuine original stop: paused
-     * ESPs become hidden, then destroy; no masks or frame cursor are reset. */
-    e=gh_game_effects_frame_update_0030f228(&fx,&update);
-   }
+   if(b->actors->ray.native_queries!=prior_queries){C(b->actors->ray.mask174==3&&b->actors->ray.flags178==0x24);query_frames++;prior_queries=b->actors->ray.native_queries;}
    if(e)fprintf(stderr,"R203 evade FX member%u age%u status%d pc%X emitter%u/%u esp%u/%u\n",member,age,e,fx.frontier,fx.emitter_index,fx.emitter_stage,fx.esp_index,fx.esp_stage);C(!e);
    for(unsigned i=0;i<1024;i++){gh_effect_esp_view v;if(!gh_effect_create_esp_at(effects,i,&v)&&v.actor==&boss->view){C(gh_effect_attack_esp_is_bound(effects,&v));children++;types|=1u<<v.type;if(serials[i]!=v.serial){serials[i]=v.serial;if(!v.record.bytes[0x28e]){uint32_t raw;C(!gh_game_mt_next_0030f348(&expected,&raw));}}}}
    C(!memcmp(&expected,&init->random,sizeof(expected)));int refs=0;C(!gh_effect_create_actor_has_live_refs(effects,&boss->view,&refs));if(!refs){C(age>1);break;}
   }
-  C(stopped&&age<200&&children&&(types&((1u<<0)|(1u<<2)|(1u<<9)))==((1u<<0)|(1u<<2)|(1u<<9)));fprintf(stderr,"R203 evade63:%u ten emitters all00/02/09 realInit/strict02Move+stop lifetime complete%u\n",member,age);
+  C(query_frames&&age<200&&children&&(types&((1u<<0)|(1u<<2)|(1u<<9)))==((1u<<0)|(1u<<2)|(1u<<9)));fprintf(stderr,"R203 evade63:%u ten emitters all00/02/09 realInit/ESP02nativeMove natural lifetime complete%u\n",member,age);
  }
 #include "r203_attack_fx_cases.inc"
  C(observed==15);m->b.effect=prior_effect;m->b.context=prior_effect_context;m->b.sound=prior_sound;m->b.sound_context=prior_context;m->b.sequence_random=prior_random;
  C(!gh_enemy_se_banks_destroy(banks));gh_audio_registry_destroy(audio);init->active_camera=prior;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
- puts("PASS R203 actualEM06 6B/6C SEQ63:5/6 tenemitters/ESP00+02+09/strictESP02Move/originalPauseDrain/ownernegatives");
+ puts("PASS R203 actualEM06 6B/6C SEQ63:5/6 tenemitters/ESP00+02+09/ESP02mode2/nohit-hit/fullnativeFXretirement/ownernegatives");
 }

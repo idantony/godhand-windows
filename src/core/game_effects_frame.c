@@ -509,9 +509,6 @@ static gh_effect_status esps(gh_game_effects_frame*s){uint8_t*base=s->b.storage.
 #endif
     return fail(s,0x2fb0e8,GH_EFFECT_UNSUPPORTED);
  }
- /* The recovered ESP02 Init is a real secondary EST/collision producer.
-  * Do not substitute its 2E2800 virtualMove with base sprite motion. */
- if(v.type==2&&w(v.payload+0xf0)==0x44e238u)return fail(s,0x2e2800,GH_EFFECT_UNSUPPORTED);
  if(v.actor&&(w(v.actor->bytes+0x250)&0x8000u))continue;
  uint32_t work_flags=w((const uint8_t*)s->b.work+0x5e4),config=w(v.payload+0x104);
  if((work_flags&0x10000u)&&!(config&2u)&&!((config&0x40u)?(work_flags&0x4000000u)!=0:(v.actor!=NULL||v.retired_actor.valid)))continue;
@@ -550,7 +547,7 @@ static gh_effect_status esps(gh_game_effects_frame*s){uint8_t*base=s->b.storage.
     position[axis]=number(v.light_part->alias_f0+4*axis)+local[axis];
     if(!isfinite(position[axis]))return fail(s,0x2e7e10,GH_EFFECT_UNSUPPORTED);
    }
-   gh_effect_status status=gh_effect_node_set_position_native(s->b.storage.effects,0,i,v.serial,local,&pc);
+   status=gh_effect_node_set_position_native(s->b.storage.effects,0,i,v.serial,local,&pc);
    if(status)return fail(s,pc?pc:0x2b6288,status);
    memcpy(v.payload+0x300,angles,sizeof(angles));
    memcpy(light+0x10,position,sizeof(position));

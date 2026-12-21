@@ -3,6 +3,7 @@
 #include "game_esp03.h"
 #include "game_effects_frame.h"
 #include "game_actor_matrix.h"
+#include "game_ray_query.h"
 #include "game_actor_two_bone.h"
 #include "id_layout_rotation.h"
 #include <string.h>
@@ -22,6 +23,67 @@ static float divide(float a,float b){volatile float n=a/b;return n;}
 static gh_effect_status stop(gh_esp_update_call*c,uint32_t f,gh_effect_status s){c->frontier=f;return s;}
 /* EE CVT.W.S here chops finite in-range values; keep the float clock
  * separate from the integer frame fields used for the subsequent dispatch. */
+/* 2E2800 first calls the ordinary2FBED0. The observed registered ESP02s
+ * use mode2/response0: segment currentWorld-postBaseVelocity -> currentWorld,
+ * original131E10 mask3/flags24, offset hit by normal*.1, then pause. No secondary
+ * EST is emitted on response0. Bounce and the other two modes stay strict. */
+static gh_effect_status update_02(gh_esp_update_call*c)
+{
+ gh_game_effects*effects=c->b.storage.effects;gh_effect_esp_view view={0};
+ if(gh_effect_create_esp_at(effects,c->slot,&view)||view.serial!=c->serial||!view.initialized||
+    view.type!=2||!gh_effect_attack_esp_is_bound(effects,&view))return stop(c,0x2e2800,GH_EFFECT_UNSUPPORTED);
+ uint8_t*payload=view.payload;
+ if(!c->esp02_stage){
+  const uint32_t flags=w(payload+0x2cc);
+  if(flags&1u){
+   if(flags&4u){payload[0x24c]=payload[0x2d5]?payload[0x2d5]:30;put(payload+0x2cc,flags&~4u);}
+   c->esp02_stage=6;
+  }else{
+   uint32_t frontier=0;gh_effect_status status=gh_effect_node_world_position_native(effects,0,c->slot,c->serial,c->esp02_to,c->b.policy,&frontier);
+   if(status)return stop(c,frontier?frontier:0x2b6160,status);
+   unsigned equal=1;for(unsigned axis=0;axis<3;axis++){
+    const float velocity=rf(payload+0x124+4*axis);if(!isfinite(velocity))return stop(c,0x2e2e44,GH_EFFECT_UNSUPPORTED);
+    c->esp02_from[axis]=add(c->esp02_to[axis],-velocity);if(!isfinite(c->esp02_from[axis]))return stop(c,0x2e2e7c,GH_EFFECT_UNSUPPORTED);
+    if(c->esp02_from[axis]!=c->esp02_to[axis])equal=0;
+    c->esp02_position[axis]=c->esp02_normal[axis]=0;
+   }
+   c->esp02_from[3]=c->esp02_to[3]=c->esp02_position[3]=c->esp02_normal[3]=1;
+   c->esp02_stage=(uint8_t)(equal?6:2);
+  }
+ }
+ if(c->esp02_stage==2){
+  gh_game_scene_tables*actors=view.scene_actors;
+  if(!actors)return stop(c,0x131e10,GH_EFFECT_UNSUPPORTED);
+  if(c->esp02_actors&&c->esp02_actors!=actors)return stop(c,0x131e10,GH_EFFECT_ARGUMENT);
+  c->esp02_actors=actors;
+  gh_scene_ray_request request={.mask=3,.flags=0x24,.hit_position=c->esp02_position,.hit_normal=c->esp02_normal,.segmented=1};
+  memcpy(request.from,c->esp02_from,16);memcpy(request.to,c->esp02_to,16);int hit=0;uint32_t frontier=0;
+  const gh_scene_ray_status status=gh_scene_ray_query_00131e10(actors,&request,&hit,&frontier);
+  if(status)return stop(c,frontier?frontier:0x131e10,status==GH_RAY_BOUNDS?GH_EFFECT_BOUNDS:status==GH_RAY_ARGUMENT?GH_EFFECT_ARGUMENT:GH_EFFECT_UNSUPPORTED);
+  c->esp02_hit=(uint8_t)(hit!=0);c->esp02_stage=(uint8_t)(hit?3:6);
+ }
+ if(c->esp02_stage==3){
+  for(unsigned axis=0;axis<3;axis++){
+   c->esp02_from[axis]=add(c->esp02_position[axis],mul(c->esp02_normal[axis],0.1f));
+   if(!isfinite(c->esp02_from[axis]))return stop(c,0x2e2f88,GH_EFFECT_UNSUPPORTED);
+  }
+  c->esp02_stage=4;
+ }
+ if(c->esp02_stage==4){
+  /* Original2B5FC8's parentless branch uses identity. The real2FCB88 has
+   * detached these BF=0 rows in the completed base call. Do not manufacture
+   * detachment or substitute transpose for an unknown parent inverse. */
+  if(view.parent_emitter>=0)return stop(c,0x147568,GH_EFFECT_UNSUPPORTED);
+  uint32_t frontier=0;gh_effect_status status=gh_effect_node_set_position_native(effects,0,c->slot,c->serial,c->esp02_from,&frontier);
+  if(status)return stop(c,frontier?frontier:0x2b5fc8,status);c->esp02_stage=5;
+ }
+ if(c->esp02_stage==5){
+  uint32_t frontier=0;gh_effect_status status=gh_effect_create_esp_pause_002fbe50(effects,c->slot,c->serial,&frontier);
+  if(status)return stop(c,frontier?frontier:0x2fbe50,status);c->retired=1;c->esp02_stage=6;
+ }
+ return GH_EFFECT_OK;
+}
+
 static int integer(float x,int*out)
 {
  if(!isfinite(x)||x < -2147483648.0f||x>=2147483648.0f)return 0;
@@ -230,9 +292,12 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  if(!c||!b||!b->work||!b->globals||!b->globals->initialized||!b->storage.effects||!b->storage.esp||!b->storage.emitters||b->storage.esp_bytes<0x100180||b->storage.emitter_bytes<0x26060)return GH_EFFECT_ARGUMENT;if(c->identity&&(c->identity!=c||c->slot!=slot||c->serial!=serial||!same(&c->b,b)))return stop(c,0x2fbed0,GH_EFFECT_ARGUMENT);if(b->policy!=GH_STATIC_BINARY32_REFERENCE)return stop(c,0x2fbed0,GH_EFFECT_UNSUPPORTED);c->frontier=0;if(c->complete)return GH_EFFECT_OK;
  gh_effect_esp_view v;if(gh_effect_create_esp_at(b->storage.effects,slot,&v)||v.serial!=serial||!v.initialized||v.globals!=b->globals||v.payload!=b->storage.esp+(size_t)slot*0x400||v.payload_size!=0x400||v.record.size!=0x2f0)return stop(c,0x2fbed0,GH_EFFECT_ARGUMENT);uint8_t*p=v.payload;const uint8_t*r=v.record.bytes;uint32_t vtable=v.type==0?0x44fad0u:v.type==3?GH_ESP03_VTABLE:v.type==4?GH_ESP04_VTABLE:v.type==5?0x44e640u:v.type==6?0x44e6d8u:v.type==7?0x44e770u:v.type==8?0x44e820u:v.type==9?0x44e8c8u:v.type==0x12?0x44eb70u:v.type==0x13?0x44ec68u:v.type==0x14?GH_ESP14_VTABLE:v.type==0x15?0x44ef08u:v.type==0x16?0x44efa0u:v.type==0x18?0x44f078u:v.type==0x1a?0x44f270u:v.type==0x1f?0x44f448u:v.type==0x20?0x44f4f8u:v.type==0x24?0x44f6d8u:0;
  if(v.type==1)vtable=0x44e090u;
+ if(v.type==2)vtable=0x44e238u;
  if(v.type==0x10)vtable=0x44eab8u;
  if(v.type==0x26)vtable=0x44f880u;
  if(!vtable||w(p+0xf0)!=vtable)return stop(c,0x2fbed0,GH_EFFECT_UNSUPPORTED);
+ if(v.type==2&&(!gh_effect_attack_esp_is_bound(b->storage.effects,&v)||w(p+0x2c4)!=2||w(p+0x2c8)||p[0x2d4]||
+    (w(p+0x2cc)&~5u)))return stop(c,0x2e2800,GH_EFFECT_UNSUPPORTED);
  /* 2F01B8 calls the base Move before three optional oscillations. */
  if(v.type==0x12&&(rf(p+0x2c8)!=0.0f||rf(p+0x2cc)!=0.0f||rf(p+0x2dc)!=0.0f))
     return stop(c,0x2f01b8,GH_EFFECT_UNSUPPORTED);
@@ -312,6 +377,7 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  if(c->stage==13){if(!(!(w(r+4)&0x2000u)&&(w(p+0x11c)&0x100u)&&sh(p+0x230)==sh(p+0x22e))){float velocity[3];for(unsigned j=0;j<3;j++){velocity[j]=mul(rf(p+0x124+j*4),rf(p+0x130));if(!isfinite(velocity[j]))return stop(c,0x2fdd10,GH_EFFECT_UNSUPPORTED);}memcpy(p+0x124,velocity,12);}c->stage=14;}
  if(c->stage==14){uint32_t f;gh_effect_status status=gh_effect_node_detach_update_002fcb88(&c->detach,b->storage.effects,slot,serial,b->atan_coeff,b->policy,&f);if(status)return stop(c,f,status);if(!c->detach.complete)return stop(c,0x2fcb88,GH_EFFECT_ARGUMENT);half(p+0x230,sh(p+0x22e));c->stage=15;}
  if(c->stage==15){uint32_t flags=w(p+0x11c);if(w(r+4)&0x800u)flags=b->globals->region_active_741db8?flags&~0x800000u:flags|0x800000u;if(w(r+4)&0x400u)flags=b->globals->region_active_741db8?flags|0x800000u:flags&~0x800000u;put(p+0x11c,flags);c->stage=16;}
+ if(c->stage==16&&v.type==2){gh_effect_status status=update_02(c);if(status)return status;}
  if(c->stage==16&&v.type==3){
   uint32_t pc=0;
   gh_effect_status status=gh_effect_create_esp_heat_aura_move_002e4280(b->storage.effects,

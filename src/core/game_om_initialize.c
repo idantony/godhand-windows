@@ -6,6 +6,10 @@
 #include "game_om_base.h"
 #include "game_player_node_cache.h"
 #include "game_om_factory.h"
+#include "game_enemy_entry.h"
+#include "game_om_frame.h"
+#include "game_actor_motion_arena_boss.h"
+#include "game_actor_sequence.h"
 #include "game_om_fragments.h"
 #include "game_actor_model_nodes.h"
 #include "game_actor_model_material.h"
@@ -399,13 +403,96 @@ gh_scene_placement_status gh_om3be_initialize_001b90d0(gh_om3be_state *s,gh_om_o
  return GH_PLACE_OK;
 }
 
+/* This is a completed original225E30 marker sample, not merely a live
+ * leader in the same room. Factory and launch share the issued-call proof. */
+int gh_om3be_em0b_launch_source(const gh_enemy_entry*e)
+{
+ const gh_actor_motion*m=e?e->initialize.model.model.motion_owner:NULL;
+ if(!m||!gh_actor_motion_r203_em0b_owner(&m->b)||
+    !gh_actor_motion_matches_enemy_call(e,m,2,1,0)||m->blend_frames!=10)return 0;
+ const uint8_t*p=e->object.view.bytes,*r=e->resource.bytes;
+ if(w(p+0x2f4)!=0x11f00||w(p+0x5f8)!=1||m->flags!=(p[0x17c3]?2u:0u)||
+    !isfinite(m->sequence_time)||!isfinite(m->sequence_window)||m->sequence_window<0)return 0;
+ unsigned expected=0;
+ for(unsigned i=0;i<2;i++){
+  const size_t row=i?0x1df0:0x1de4;
+  if(m->motion.offset==w(r+row)&&(m->sequence_offset==w(r+row+4)||m->sequence_offset==w(r+row+8)))expected=i?9:5;
+ }
+ uint16_t count,flags;const uint8_t*interval=gh_twin_sample_intervals(m,p,0,&count,&flags);
+ return expected&&interval&&count==expected&&(flags&2u)&&
+  gh_actor_sequence_interval_mask(interval,count,m->sequence_time,m->sequence_window)==flags;
+}
+
+/* Validate the registered projectile before reading its typed state. */
+const gh_om_object*gh_om3be_em0b_registered_owner(const gh_actor_model*m,const gh_om_factory**factory)
+{
+ if(factory)*factory=NULL;
+ if(!m||m->native_identity!=m||!m->bound||!m->ready||!m->pools||!m->work)return NULL;
+ const gh_room_pools*p=m->pools;
+ if(!p->initialized||!p->objects||p->object_slots>p->object_capacity)return NULL;
+ for(size_t i=0;i<p->object_slots;i++){
+  const gh_room_object_binding*b=p->objects+i;
+  if(b->kind!=GH_ROOM_OBJECT_OM||!b->owner||!b->object)continue;
+  const gh_om_factory*f=b->owner;const gh_om_object*o=b->object;
+  if(!f->bound||f->bindings.pools!=p||f->bindings.work!=m->work||!o->registered||
+     !o->runtime_created||o->runtime_kind!=0x3be||o->runtime_resource_id!=0xffff||
+     o->stage!=4||o->handle!=b->handle||o->source.bytes||o->view.bytes!=m->root.bytes||
+     o->view.size!=0x630||o->view.original_vtable214!=0x4290c8||!o->initialization||
+     !o->resource_manager||!o->resource.file_extent_known||
+     gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))continue;
+  void*live=NULL;gh_actor_model*canonical=NULL;
+  if(gh_room_object_lookup(p,b->handle,GH_ROOM_OBJECT_OM,f,&live)||live!=o||
+     gh_om_factory_model_at(f,b->handle,&canonical)||canonical!=m)continue;
+  const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;
+  if(m!=&s->common.model||s->common.stage!=3||s->stage<7||s->stage>9||!s->em0b_issued||
+     s->em0b_sound.model!=m||s->em0b_sound.actor!=&o->view||s->em0b_sound.bank!=1||
+     s->em0b_sound.program!=0x23||s->em0b_sound.part||s->em0b_sound.sequence_owner||
+     s->em0b_sound.argument7||s->em0b_sound.argument8||w(o->view.bytes+0x610)!=4)continue;
+  if(factory)*factory=f;
+  return o;
+ }
+ return NULL;
+}
+int gh_om3be_em0b_sound_request(const gh_actor_model*m,const gh_motion_sound_request*q)
+{
+ const gh_om_object*o=gh_om3be_em0b_registered_owner(m,NULL);if(!o)return 0;
+ const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;const gh_enemy_entry*e=s->em0b_shooter;
+ void*live=NULL;
+ if(s->stage!=7||q!=&s->em0b_sound||!e||!s->em0b_shooter_handle||
+    gh_room_object_lookup(m->pools,s->em0b_shooter_handle,GH_ROOM_OBJECT_ENEMY,e,&live)||live!=&e->object)return 0;
+ const gh_actor_motion*motion=e->initialize.model.model.motion_owner;
+ return motion&&gh_om3be_em0b_launch_source(e)&&e->b.pools==m->pools&&e->b.work==m->work&&
+    q->other_actor==&e->object.view&&s->shooter==&e->object.view&&
+    e->handle==s->em0b_shooter_handle&&!w(e->object.view.bytes+0x424);
+}
+/* 1BB7C8 takes this path instead of306528. Its source position is the
+ * projectile, while2CB418 resolves logicalbank1 using the shooter. */
+gh_scene_placement_status gh_om3be_launch_em0b_001bb548(gh_om3be_state*s,const gh_enemy_entry*e,
+ const float origin[3],const float velocity[3],unsigned heat,gh_motion_sound_consumer sound,void*context)
+{
+ if(s)s->common.frontier=0;
+ if(!s||!e||!s->common.object||s->stage<6||s->stage>9)return GH_PLACE_ARGUMENT;
+ const gh_actor_motion*m=e->initialize.model.model.motion_owner;
+ if(!m||!gh_om3be_em0b_launch_source(e)||w(e->object.view.bytes+0x424)||
+    s->common.model.work!=e->b.work||s->common.model.pools!=e->b.pools)return GH_PLACE_ARGUMENT;
+ if(!s->em0b_issued){
+  if(s->stage!=6)return GH_PLACE_ARGUMENT;
+  s->em0b_shooter=e;s->em0b_shooter_handle=e->handle;s->em0b_issued=1;
+  s->em0b_sound=(gh_motion_sound_request){.model=&s->common.model,.actor=&s->common.object->view,
+   .other_actor=&e->object.view,.bank=1,.program=0x23};
+ }else if(s->em0b_shooter!=e||s->em0b_shooter_handle!=e->handle)return GH_PLACE_ARGUMENT;
+ s->em0b_sound_consumer=sound;s->em0b_sound_context=context;
+ return gh_om3be_launch_001bb548(s,&e->object.view,origin,velocity,heat,4,NULL);
+}
+
 /* Original 26BEF0 hands the positioned object to subtype dispatch 1BB548. */
 gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
  const gh_title_player_view *shooter,const float origin[3],const float velocity[3],
  unsigned heat,unsigned launch_type,const gh_effect_create_bindings *effects)
 {
- if(!s||!s->common.object||s->stage<6||!origin||!velocity||!effects||
-    !shooter||!shooter->bytes||!heat||heat>5||(launch_type!=0&&launch_type!=3))
+ if(!s||!s->common.object||s->stage<6||!origin||!velocity||(!effects&&launch_type!=4)||
+    !shooter||!shooter->bytes||!heat||heat>5||(launch_type!=0&&launch_type!=3&&launch_type!=4)||
+    (launch_type==4&&(!s->em0b_issued||!s->em0b_shooter||s->em0b_sound.other_actor!=shooter)))
   return GH_PLACE_ARGUMENT;
  gh_om_object *object=s->common.object;
  uint8_t *raw=object->view.bytes;
@@ -428,6 +515,14 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
    return fail(&s->common,s->common.model.frontier? s->common.model.frontier:0x149eb8,GH_PLACE_UNSUPPORTED);
   put(raw,0x610,launch_type);
   s->stage=7;
+ }
+ if(s->stage==7&&launch_type==4){
+  uint32_t pc=0;
+  if(!gh_om3be_em0b_sound_request(&s->common.model,&s->em0b_sound))return fail(&s->common,0x1bb7c8,GH_PLACE_UNSUPPORTED);
+  if(!s->em0b_sound_consumer)return fail(&s->common,0x2cba48,GH_PLACE_UNSUPPORTED);
+  const gh_actor_motion_status sound=s->em0b_sound_consumer(s->em0b_sound_context,&s->em0b_sound,&s->em0b_sound_handle,&pc);
+  if(sound)return fail(&s->common,pc?pc:0x2cba48,GH_PLACE_UNSUPPORTED);
+  put(raw,0x61c,10);put(raw,0x618,0x40400000);s->stage=8;
  }
  if(s->stage==7){
   gh_effect_create_call *call=&s->launch_effect;

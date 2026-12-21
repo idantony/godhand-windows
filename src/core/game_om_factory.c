@@ -499,6 +499,19 @@ gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_ru
 
 /* 2269F0 -> 26BEF0. The registered transformation can move with the
  * encounter. Its launch does not admit other OM3BE callers in this room. */
+/* 225E30's original subtype4 projectile uses the same actual constructor. */
+gh_scene_placement_status gh_om_factory_create_r203_em0b_3be(gh_om_factory*f,
+ gh_om_runtime_create*c,const gh_enemy_entry*e,gh_om_object**out)
+{
+ if(!f||!f->bound||!c||!out)return GH_PLACE_ARGUMENT;
+ *out=NULL;const gh_actor_motion*m=e?e->initialize.model.model.motion_owner:NULL;
+ if(!e||!m||!gh_om3be_em0b_launch_source(e)||e->b.work!=f->bindings.work||
+    e->b.pools!=f->bindings.pools||word(e->object.view.bytes+0x2f4)!=0x11f00u||
+    !(e->object.view.bytes[0x3ac]&2u)||word(e->object.view.bytes+0x5f8)!=1)
+  return fail(f,0x26bef0,0x3be,GH_PLACE_UNSUPPORTED);
+ return create_runtime(f,c,0x3be,0xffff,out,1);
+}
+
 gh_scene_placement_status gh_om_factory_create_transform_3be(gh_om_factory *f,
  gh_om_runtime_create *c,const gh_enemy_entry *entry,gh_om_object **out)
 {

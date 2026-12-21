@@ -478,6 +478,7 @@ static void check_r203_bars(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,gh
 
 #include "r203_arrival_fixture.inc"
 #include "r203_1f_fixture.inc"
+#include "r203_1f_tail_fixture.inc"
 
 #include "r203_evade_fx_fixture.inc"
 /* R201 EM08, R205 EM01 and R204 EM05, including an initially deferred-only EMS owner.
@@ -808,6 +809,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
   }
   check_r203_bars(disc,elf,elf_bytes,owner,init,&work,&pools,&room,heap,save,&scenario);
   verify_r203_far_attack(owner,&b,&bundle,elf,elf_bytes);
+  verify_r203_far_tail(disc,owner,&b,&bundle,&room,elf,elf_bytes);
   paused=init->random;
   C(!gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail)&&serial==4&&
     !memcmp(&paused,&init->random,sizeof(paused)));

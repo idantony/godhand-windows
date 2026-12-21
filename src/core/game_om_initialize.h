@@ -7,6 +7,7 @@
 #include "game_om_door_geometry.h"
 #include "game_collision_solid_units.h"
 #include "game_effect_create.h"
+#include "game_actor_motion.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -75,6 +76,9 @@ typedef struct {
  const gh_title_player_view *shooter;
  int attack_index,contact_index;
  uint8_t stage,attack_created,contact_created;
+ gh_motion_sound_request em0b_sound;const struct gh_enemy_entry*em0b_shooter;
+ uint32_t em0b_shooter_handle,em0b_sound_handle;uint8_t em0b_issued;
+ gh_motion_sound_consumer em0b_sound_consumer;void*em0b_sound_context;
 } gh_om3be_state;
 gh_scene_placement_status gh_om3be_construct_001b8ff8(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om3be_initialize_001b90d0(gh_om3be_state *,gh_om_object *,
@@ -84,6 +88,11 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *,
  unsigned heat,unsigned launch_type,const gh_effect_create_bindings *);
 gh_scene_placement_status gh_om3be_launch_roulette_001bb548(gh_om3be_state *,
  const gh_title_player_view *shooter,const float origin[3],const float velocity[3],unsigned rank);
+int gh_om3be_em0b_launch_source(const struct gh_enemy_entry *);
+const gh_om_object*gh_om3be_em0b_registered_owner(const gh_actor_model *,const gh_om_factory **);
+int gh_om3be_em0b_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
+gh_scene_placement_status gh_om3be_launch_em0b_001bb548(gh_om3be_state *,const struct gh_enemy_entry *,
+ const float [3],const float [3],unsigned,gh_motion_sound_consumer,void *);
 gh_scene_placement_status gh_om3be_abort(gh_om3be_state *);
 typedef struct {
  gh_om_init_state common;
