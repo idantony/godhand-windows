@@ -4,6 +4,9 @@
 #ifdef GH_TEST_R202_OPENING_PCM
 #include "r202_boss_opening_voice_fixture.inc"
 #include "r202_boss_jump_fixture.inc"
+#ifdef GH_TEST_R202_DEATH
+#include "r202_death_fixture.inc"
+#endif
 #include "r202_live_reaction_fixture.inc"
 #include "r202_run_voice_fixture.inc"
 #else
@@ -124,6 +127,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  }
  /* Keep the two escorts' random draws out of the independent leader cases. */
  if(r202_ai_case<0&&!r202_live_before)verify_r202_escort(owner,&b,&room,elf,elf_size);
+#ifdef GH_TEST_R202_DEATH
+ r202_death_room=&room;
+#endif
  verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
  unsigned emitters=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v={0};if(gh_effect_create_emitter_at(effects,i,&v))continue;
   if(!v.actor){C(!v.selector&&!v.model&&(word(v.payload+0x18c)&0xffffu)==3&&gh_effect_ambient_row_is_bound(effects,word(v.payload+0x18c)>>16,v.record));continue;}
@@ -142,7 +148,13 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  const gh_effects_frame_bindings update={.storage=storage,.work=&work,.init=init,.globals=&globals,.profile=&profile,
    .clock=r202_entry_clock,.clock_context=&clock,.atan_coeff=envelope.atan_coeff,.actors=&actors,.policy=GH_STATIC_BINARY32_REFERENCE};
 #endif
- for(unsigned i=0;i<3;++i){gh_effect_status frame_status=gh_game_effects_frame_update_0030f228(&fx_frame,&update);
+ for(unsigned i=0;i<3;++i){gh_effect_status frame_status=
+#ifdef GH_TEST_R202_DEATH
+ r202_death_continue_fx(&update)
+#else
+ gh_game_effects_frame_update_0030f228(&fx_frame,&update)
+#endif
+;
   if(frame_status)fprintf(stderr,"R202 FX step%u status%u pc%X emitter%u esp%u\n",i,frame_status,fx_frame.frontier,fx_frame.emitter_index,fx_frame.esp_index);C(!frame_status);}
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));
  gh_audio_registry *registry=NULL;gh_se_mix mix={0};gh_se_voice_engine *voices=NULL;max_align_t unused_output;
@@ -154,11 +166,20 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
   C(!removed_status&&removed&&(word(live[row].actor->view.bytes+0x250)&0x80000002u)==0x80000002u);
  }
  unsigned drain=0;for(;drain<200;++drain){int refs=1;C(!gh_effect_create_actor_has_live_refs(effects,&live[0].actor->view,&refs));if(!refs)break;
-  gh_effect_status frame_status=gh_game_effects_frame_update_0030f228(&fx_frame,&update);
+  gh_effect_status frame_status=
+#ifdef GH_TEST_R202_DEATH
+ r202_death_continue_fx(&update)
+#else
+ gh_game_effects_frame_update_0030f228(&fx_frame,&update)
+#endif
+;
   if(frame_status)fprintf(stderr,"R202 FX drain%u status%u pc%X\n",drain,frame_status,fx_frame.frontier);C(!frame_status);}
  C(drain<200);
  if(!r202_opening_real_sound){C(!gh_enemy_ems_release_native(&owner,&pc));}
  else for(unsigned row=0;row<3;++row){r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};
+#ifdef GH_TEST_R202_RUN_FX
+  context.bindings.release_effect=r202_run_effect_release;context.bindings.effect_context=&r202_run_release_storage;
+#endif
   gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));
   const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_size};
   const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&context,.erase=r206_ems_erase};

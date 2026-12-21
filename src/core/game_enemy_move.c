@@ -2546,8 +2546,10 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const uint8_t *charge_records=r102_charge_effect_records(s,p);
     const int em03_ranged=s->pending_ai_pc==0x2269f0&&p[0x2f6]==1&&!p[0x2f7]&&
         gh_enemy203_is_r104_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room);
-    const int em03_approach=s->pending_ai_pc==0x215d40&&p[0x2f6]==3&&p[0x2f7]<=1&&
-        gh_enemy203_is_r104_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room);
+    const uint8_t *r202_run_record=s->pending_ai_pc==0x215d40?
+        gh_effect_registered_r202_run_record(s->runtime.motion->b.model,&s->runtime.entry->object.view):NULL;
+    const int em03_approach=r202_run_record||(s->pending_ai_pc==0x215d40&&p[0x2f6]==3&&p[0x2f7]<=1&&
+        gh_enemy203_is_r104_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room));
     const int r104_melee=((s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15)||
         (s->pending_ai_pc==0x226450&&p[0x2f5]==0x21)||
         (s->pending_ai_pc==0x232500&&p[0x2f5]==0x45))&&p[0x2f6]==1&&!p[0x2f7]&&
@@ -2953,7 +2955,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             /* Original 14FB48 explicit part 0 takes 306900, with unit scale. */
             const gh_boot_work *sequence_work=charge||charge_records||(r105&&s->reaction_resource_offset==0x19c&&
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
-            status=r203_evade_record?gh_effect_create_r203_evade_0014fb48(call,&request,word(p+0x114),bindings.model):
+            status=r202_run_record?gh_effect_create_r202_run_0014fb48(call,&request,word(p+0x114),bindings.model):
+                r203_evade_record?gh_effect_create_r203_evade_0014fb48(call,&request,word(p+0x114),bindings.model):
                 transform_root?gh_effect_create_transform_part0_00306900(call,&request,bindings.model):
                 explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
                 (street_ranged||street_combo||street_melee||registered_sequence||r200_em02||bound_slide||md2_record||timed_record||
