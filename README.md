@@ -9,13 +9,14 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**One assisted Windows run now returns from all three R800 arenas and reloads a clear save.**
-The CPU test visited R804, R805 and R803, returned to the hub after each
-one and continued through the ending to R100. A separate route reached
-R608 loading. Both used private shortcuts, including enemy and event skips.
-The tests ran without graphics presentation. The last verified unassisted
-New Game route reaches the R103 twins.
-[Routes, controls and limitations](docs/PROGRESS.md#boss-returns)
+**An assisted Windows test now links all eight stages to a clear save and reload.**
+Two runs visited the same 86 scenes in order, counting repeat visits.
+Both started at the title, followed selected rooms through Stage 8,
+saved in slot 20 and returned through the title to R100.
+The test jumps from R101 to R104 and skips encounters, events and some
+objects. It runs without graphics presentation. Unassisted New Game
+remains verified through the R103 twin fight.
+[Route, timing and limitations](docs/PROGRESS.md#eight-stage-route)
 
 ### Earlier builds
 
@@ -650,11 +651,12 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**Windows 辅助测试已能连续进出 R800 的三个战斗房间，完成片尾存档并读回 R100。**
-路线依次进入 R804、R805、R803，每次都回到大厅。另一条路线抵达 R608 加载阶段。
-两条路线都用到清敌、跳事件等私有测试辅助，没有显示游戏画面。
+**Windows 辅助测试已串起八个章节的选定路线，写入通关档并读回 R100。**
+两次测试都从标题出发，按相同顺序访问场景 86 次（含重复进入），
+经过第八章和片尾，存入第 20 槽，再从标题读档。
+测试从 R101 跳到 R104，跳过部分战斗、事件和物件，没有显示游戏画面。
 普通新游戏无辅助路线仍验证到 R103 双首领战。
-[测试路线、辅助条件与限制](docs/PROGRESS.md#boss-returns)
+[路线、计时与验证范围](docs/PROGRESS.md#eight-stage-route)
 
 ### 历史版本
 

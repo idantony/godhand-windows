@@ -1,5 +1,22 @@
 # God Hand — active native source-port checkpoint
 
+## Eight-stage assisted route, 2026-12-21
+
+* Build ed73c6e1 passed 519 native checks and 11 Windows builds. See
+  docs/PROGRESS.md#eight-stage-route. The private CPU runs reached R100
+  after 86 visits with and without staff video. Unassisted New Game
+  still reaches the R103 twins.
+* Keep the ordered room list including hubs and the final R100 streak
+  (at least 2,250 updates). Compare transitions separately from timing.
+  The movie difference is 5,260 decoded frames and 5,261 updates in
+  visit 83. Confirm the three input saves and the resulting slot 20.
+* Retire assists one at a time. Priorities are R601 props and timed
+  OM350, R608 floats and bridge, R604 arm and Zippo plus REL 8D4.
+  Preserve a control that stays in the room beyond the spawn. Recheck
+  the full route after a change to input timing, camera or area queries.
+  Verify combat independently, including damage and death with the
+  health floor removed. Keep graphics verification separate.
+
 ## Side arenas and Stage 6 doors, 2026-12-21
 
 * Build 7eab6b3c passed 510 native tests and 11 Windows builds. The two

@@ -16,6 +16,28 @@ handoff = run_path(str(Path(__file__).resolve().parents[1] / "scripts" /
                        "check-room-window.py"))["check_handoffs"]
 
 
+class RouteTests(unittest.TestCase):
+    def test_repeat_rooms_and_missing_or_extra_visits(self):
+        check = tool["require_live_route"]
+        sequence = visits([record(n, r) for n, r in enumerate([1, 2, 1, 1])])
+        check(sequence, [1, 2, 1], 2)
+        for route in ([], [1, 2], [2, 1], [1, 2, 1, 3], [1, 3, 1]):
+            with self.subTest(route=route), self.assertRaises(ValueError):
+                check(sequence, route, 1)
+
+    def test_stops_and_short_final_streaks_fail_even_for_identical_runs(self):
+        check = tool["require_live_route"]
+        for sequence in (
+            visits([record(0, 1), record(1, 1, stop=9)]),
+            visits([record(0, 1), record(1, 1, 3), record(2, 1)]),
+            visits([record(0, 1), record(1, 1, 5)]),
+        ):
+            with self.assertRaises(ValueError):
+                check(sequence, [1], 2)
+        with self.assertRaises(ValueError):
+            check(visits([record(1, 1)]), [1], 0)
+
+
 class ExitTimingTests(unittest.TestCase):
     def sample(self, waits=2, final=4, intro=1, movie=5, stop=0):
         states = [(1, 3)] * intro + [(1, 4)] * movie + [(1, 5)] * waits

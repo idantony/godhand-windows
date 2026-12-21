@@ -5,6 +5,62 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="eight-stage-route"></a>
+## One assisted route across eight stages / 八章连续辅助测试
+
+Source `ed73c6e1` passed 499 standard native tests and 20 opt-in checks.
+All 11 Windows targets built. A separate Windows CPU probe followed the
+same 86 visits to 62 distinct room IDs twice, with no terminal stop. Each
+visit had at least one live update. The probe ran the native scheduler and
+packet builders without displaying the game.
+
+| Run / 测试 | Native ticks / 逻辑帧 | Staff video frames / 片尾视频帧 | Final live R100 updates / 读档后连续运行 | Wall time / 实测耗时 |
+| --- | ---: | ---: | ---: | ---: |
+| Skip staff roll / 跳过片尾 | 30,238 | 0 | 2,363 | 41.94 s |
+| Decode staff roll / 解码片尾 | 35,499 | 5,260 | 2,351 | 46.56 s |
+
+The runs match in room order and state transitions. Timing differs in
+several rooms. Visit 83 (R023) ran for 4 or 5,265 live updates. Both
+profiles added a 46,080-byte clear save to slot 20, preserved the three
+existing saves and reloaded R100. Only the clock and checksum differed
+between the new records.
+
+**Test controls.** The route uses private checkpoint input, a health floor,
+lower boss HP, supplied inventory, scripted movement, door timers and
+defeated enemy masks. It goes from R101 to R104, then through selected
+Stage 2 rooms to the Stage 3 map. Stage 6 visits R600 → R606 → R607 →
+R608 → R603 → R601 → R605 → R604 → R602. The test bypasses the R608
+bridge and floats, six R601 objects and two R604 objects. It leaves R601
+before its timed spawn and requests the R604 exit on the first update.
+Other shortcuts include puzzle flags, selected ambient and reverb bypasses,
+story skips, R800's final exit without the gondola and the final battles.
+
+**Independent checks.** With their real reverb tables, R803, R804 and
+R805 each ran 2,458 consecutive updates on separate assisted entry tests.
+The R604 chest checks reject swapped rewards. Its segment sound test covers
+the authored row and strict boundary cases using direct projection.
+Near-boundary rounding has not been compared to the original matrix path.
+Without the early exit, the R604 task stops at REL `0x8D4`. The R608
+area query continues on a miss and stops at `0x002DBE98` on a trigger.
+
+**验证范围。** 同一套 Windows 原生代码完成了 499 项常规测试、20 项可选测试和
+11 个 Windows 目标构建。两条私有测试路线都从标题出发，经过八章中选定的房间，
+进入片尾、通关存档和标题，再读入 R100。两次都访问 62 个不同的房间编号，
+共 86 次，每次至少有一帧实际更新。房间顺序与状态转换一致，部分等待时间不同。
+两份第 20 槽存档均为 46,080 字节，仅时钟和校验值不同，原有三个存档保持不变。
+
+**辅助条件。** 测试使用检查点输入、锁血、降低首领血量、补给、移动角色、
+定时触发门、清敌和设置机关状态。第一章从 R101 跳到 R104，经过第二章的选定
+房间和地图进入第三章。第六章沿上列九间房推进，跳过 R608 的桥与浮台、
+R601 的六件物件和 R604 的两件物件。R601 在定时生成物件前离开，R604 在
+第一帧申请出门。部分环境特效、混响、事件、缆车和最终战也被跳过。
+
+**单独验证。** 保留真实混响表的 R803、R804、R805 开场各连续运行了 2,458 帧。
+R604 能识别两个宝箱被调换的奖励。线段音源用直接投影计算，临界点舍入仍待与
+原矩阵计算比对。取消提前离开时，R604 的任务停在 REL `0x8D4`。
+R608 区域判定未命中可继续，命中后停在 `0x002DBE98`。以上长路线没有验证
+画面、完整战斗或无辅助通关。普通新游戏仍验证到 R103 双首领战。
+
 <a id="boss-returns"></a>
 ## Three arena returns and the R608 approach / 三座战斗房间与 R608 入口
 

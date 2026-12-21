@@ -722,6 +722,19 @@ native state logs. The default compares visit timing too. When asynchronous
 loading shifts frames, repeat with `--transitions-only --require-same` to
 check room order, phase changes and terminal stops. Verify live update
 counts and the final address separately with `check-room-window.py`.
+
+For long routes, keep the intended visits in a private text file, one
+hexadecimal room ID per line, including repeated hubs. Use
+`--live-route rooms.txt --min-final 300` with the comparison to require
+the exact visits, no stops and at least 300 consecutive live updates in
+the final room in **each** log. Keep this independent of the input tape.
+Two logs can agree and still end at the same missing callback.
+
+When a room fails every single-object exclusion, try related objects as a
+group. A script can change two chest rewards after initialization. Validate
+the assigned IDs on their actual owners, then restore both objects before
+accepting the route. Keep the unsuppressed run and the first failing tick.
+
 For a map that preloads the final destination, explicitly include that
 room with `--preload-room`. Verify the 2 → 3 load sequence even when the
 run stops before the first update. For a developer replay, confirm only

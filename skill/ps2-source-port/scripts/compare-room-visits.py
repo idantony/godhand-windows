@@ -35,6 +35,21 @@ def visits(stream, tag="QA_NATIVE_STATE"):
     return result
 
 
+def require_live_route(sequence, rooms, final_count):
+    """Check the complete ordered visit list before normalizing any waits."""
+    if not rooms or final_count < 1:
+        raise ValueError("specify at least one room and one final live update")
+    for ordinal, (visit, expected) in enumerate(zip_longest(sequence, rooms), 1):
+        actual = None if visit is None else visit["room"]
+        if actual != expected:
+            raise ValueError(f"visit {ordinal} expected {expected}, observed {actual}")
+        if "frontier" in visit:
+            raise ValueError(f"stop at visit {ordinal}, tick {visit['last']}")
+    state, ticks = sequence[-1]["states"][-1]
+    if state != 4 or ticks < final_count:
+        raise ValueError(f"expected {final_count} consecutive final live updates")
+
+
 def transition_path(visit):
     if visit is None:
         return None
@@ -117,19 +132,30 @@ def main():
     parser.add_argument("--require-same", action="store_true",
                         help="Return a failure when any visit changes")
 
+    parser.add_argument("--live-route", type=Path, metavar="FILE",
+                        help="Require this complete sequence of whitespace-separated hexadecimal room IDs")
+    parser.add_argument("--min-final", type=int, metavar="COUNT",
+                        help="Require this many consecutive state 4 ticks at the end of --live-route")
     args = parser.parse_args()
+    if (args.live_route is None) != (args.min_final is None):
+        parser.error("use --live-route and --min-final together")
     if args.allow_exit_jitter is not None and args.transitions_only:
         parser.error("choose live timing or transitions only")
     changed = False
     try:
         with args.baseline.open("rb") as f:
             reference = visits(f, args.tag)
+        if args.live_route is not None:
+            rooms = [int(s, 16) for s in args.live_route.read_text(encoding="ascii").split()]
+            require_live_route(reference, rooms, args.min_final)
         removed = None
         if args.allow_exit_jitter is not None:
             reference, removed = normalize_exit_waits(reference, args.allow_exit_jitter)
         for path in args.candidates:
             with path.open("rb") as f:
                 current = visits(f, args.tag)
+            if args.live_route is not None:
+                require_live_route(current, rooms, args.min_final)
             actual_last = current[-1]
             notes = {}
             if args.allow_exit_jitter is not None:
