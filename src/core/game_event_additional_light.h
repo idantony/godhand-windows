@@ -14,7 +14,7 @@ typedef struct {
     const gh_event_data_prefix *data;
     gh_game_world_light *world_light;
     const void *allocation;
-    uint16_t cut_start[29];
+    uint16_t cut_start[256]; /* uint8 camera count plus final boundary. */
 } gh_event_additional_light;
 
 /* EV01/EV02 camera-global light tracks share the live WorldLight pool

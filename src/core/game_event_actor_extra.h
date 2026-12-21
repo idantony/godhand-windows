@@ -54,6 +54,7 @@ typedef struct {
     uint8_t finish_stage;
     uint8_t el05_stage;
     gh_actor_model *jacket_parent;
+    gh_game_player_child *el03_jacket; /* EL03 row+38, borrowed GetJacket identity. */
 } gh_event_actor_extra;
 
 /* Borrow the same published player, jacket attachment and known weapon slot.

@@ -663,7 +663,7 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
         gh_event_actor_ev2c_prop(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
     const int authored=request->data&&request->data->components&&request->info&&
         gh_event_actor_authored_source_kind(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
-    if(authored && request->data->components->event_no==0x33 &&
+    if(authored && (request->data->components->event_no==0x33||request->data->components->event_no==0x34) &&
         (request->source_kind==0x26b || request->source_kind==0x26c)) {
         /* REL 2654 looks up EM6A occurrence zero. REL 0400 assigns
          * parent part -1, zero offsets and follow mode 5. */
@@ -688,6 +688,15 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
             return GH_EVENT_CALLEE;
         }
         set_parent_info(&child->model,b->math,5);
+        return GH_EVENT_OK;
+    }
+    if(authored&&request->source_kind==0x603&&request->data->components->event_no==0x21&&request->actor_index==3){
+        /* REL1A30 EL03 only captures GetJacket for costumes other than4/5.
+         * Retain the native child identity; row+38 never stores a guest ptr. */
+        gh_game_event_status status=extra_standalone(s,request,handle,original_success,frontier);
+        if(status)return status;
+        const unsigned costume=gh_core_save_costume(b->save);
+        s->el03_jacket=(costume==4||costume==5)?NULL:b->child;
         return GH_EVENT_OK;
     }
     if(authored){

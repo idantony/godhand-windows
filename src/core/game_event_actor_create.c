@@ -113,6 +113,8 @@ int gh_event_actor_authored_03_09_10(int32_t event,size_t row,uint16_t source,ui
 /* The same REL1A30 leaves are shared by the two R002 scenes. */
 int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
+ static const uint16_t ev34[]={0x600,0x601,0x602,0x60a,0x60b,0x60c,0x625,0x659,0x26a,0x26b,0x26c,0x26c};
+ if(event==0x34)return row<12&&source==ev34[row]&&code==(row==11);
  static const uint16_t ev11[]={0x610,0x611,0x612,0x615,0x616,0x617,0x618,0x620,0x621,0x622,0x625,0x626,0x627,0x660,0x660,0x661,0x662,0x674};
  static const uint16_t ev12[]={0x600,0x601,0x602,0x60a,0x60b,0x60c,0x657};
  /* EV13 reuses EV11 EL15..18, then three REL1E44 props and EL76. */
@@ -155,7 +157,7 @@ int gh_event_actor_authored_accessory(const gh_event_actor_create_request *q)
  if(q->source_kind==0x253&&!memcmp(info,"el15",4))
   return q->actor_index==3&&(event==0x11||event==0x13||event==0x14||event==0x25||event==0x26);
  return q->source_kind==0x628&&!memcmp(info,"el25",4)&&
-    ((event==0x8a&&q->actor_index==0)||(event==0x11&&q->actor_index==10)||((event==0x17||event==0x18||event==0x33)&&q->actor_index==3));
+    ((event==0x34&&q->actor_index==6)||(event==0x8a&&q->actor_index==0)||(event==0x11&&q->actor_index==10)||((event==0x17||event==0x18||event==0x33)&&q->actor_index==3));
 }
 int gh_event_actor_el05_jacket(int32_t event,size_t row)
 {return (event==2&&row==3)||(event==3&&row==0);}

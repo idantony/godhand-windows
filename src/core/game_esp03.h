@@ -26,7 +26,7 @@ typedef float gh_esp03_point[4];
 typedef struct gh_esp03_active_state {
     gh_room_pools *pools;
     gh_room_arena_allocation packet[2], arm_points, local_rings, local_shells, world_shells;
-    uint8_t moved;
+    uint8_t moved,side; /* Original ESP+32C selects forearm chain. */
 } gh_esp03_active_state;
 
 gh_effect_status gh_esp03_initialize_002e35c0(

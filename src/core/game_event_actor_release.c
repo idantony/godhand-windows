@@ -122,6 +122,7 @@ static gh_game_event_status check_effect_borrows(const gh_event_actor_release *s
         (event==0x26 && actor->kind==0x615 && actor->actor_index==3) ||
         (event==0x22 && actor->kind==0x610) ||
         (event==0x25 && (actor->kind==0x263 || actor->kind==0x264)) ||
+        (event==0x8a && actor->kind==0x625) ||
         (event==0x2c && actor->kind==0x3b7 && actor->actor_index==5)) {
         const gh_effect_status status=gh_effect_create_detach_stopped_event_effects(s->bindings.effects,&actor->object.view,event);
         if(status)return status==GH_EFFECT_UNSUPPORTED?GH_EVENT_UNSUPPORTED:GH_EVENT_CALLEE;

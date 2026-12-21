@@ -56,7 +56,7 @@ static gh_actor_motion_status launch_r801_projectile_0026db00(gh_enemy202_move*s
  if(s->r801_projectile_stage==5){
   const unsigned heat=heat_category(s);gh_om3be_state*state=(gh_om3be_state*)object->initialization;
   if(!heat||!state)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-  gh_scene_placement_status made=gh_om3be_launch_r801_001bb548(state,e,s->r801_projectile_origin,heat,&s->impact_bindings);
+  gh_scene_placement_status made=gh_om3be_launch_r801_001bb548(state,e,s->r801_projectile_origin,(const float[3]){0},heat,40,&s->impact_bindings);
   if(made)return stop(s,state->common.frontier?state->common.frontier:0x1bb548,GH_ACTOR_MOTION_UNSUPPORTED);
   put(object->view.bytes+0x104,s->r801_projectile_yaw);
   *c=(gh_om_runtime_create){0};s->r801_projectile_stage=0;

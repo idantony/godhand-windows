@@ -90,8 +90,8 @@ gh_effect_status gh_esp03_initialize_002e35c0(
     if(!s||!pools||!esp||!est||!frontier)return GH_EFFECT_ARGUMENT;
     *frontier=0x2e35c0;
     if(s->pools||word(esp+0xf0)!=GH_ESP03_VTABLE||word(esp+0x2d4)!=0x3f800000u||
-       est[0x18e]!=0||est[0x18d]!=0)return GH_EFFECT_UNSUPPORTED;
-    gh_esp03_active_state pending={.pools=pools};
+       est[0x18e]>1||est[0x18d]!=0)return GH_EFFECT_UNSUPPORTED;
+    gh_esp03_active_state pending={.pools=pools,.side=est[0x18e]};
     const uint32_t sizes[]={0x5df0,0x5df0,0x240,0x270,0x1b00,0x2880};
     gh_room_arena_allocation *const owned[]={
         pending.packet,pending.packet+1,&pending.arm_points,&pending.local_rings,
@@ -176,8 +176,8 @@ gh_effect_status gh_esp03_move_002e4280(gh_esp03_active_state *s,
        !s->local_shells.pointer||!s->world_shells.pointer)return GH_EFFECT_ARGUMENT;
     /* CORE0/21 selects original right forearm 7/8 and last joint 10. */
     const gh_actor_part *parts[3];
-    if(gh_actor_model_part_at(model,7,&parts[0])||gh_actor_model_part_at(model,8,&parts[1])||
-       gh_actor_model_part_at(model,10,&parts[2]))return GH_EFFECT_UNSUPPORTED;
+    if(s->side>1||gh_actor_model_part_at(model,s->side?13:7,&parts[0])||gh_actor_model_part_at(model,s->side?14:8,&parts[1])||
+       gh_actor_model_part_at(model,s->side?16:10,&parts[2]))return GH_EFFECT_UNSUPPORTED;
     gh_esp03_point *rings=s->local_rings.pointer;
     gh_esp03_point *centers=rings+2*GH_ESP03_ARM_POINTS;
     memcpy(centers[0],parts[0]->bytes+0xb0,3*sizeof(float));
@@ -251,9 +251,10 @@ gh_effect_status gh_esp03_draw_002e4e70(const gh_esp03_active_state *s,
     *frontier=0x2e4e70;
     *out=(gh_effect_trans_packet){0};
     const uint8_t *p=view->payload;
-    if(!view->actor||!view->actor->bytes||view->actor->size<0x2c0||
-       view->type!=3||!view->initialized||word(p+0xf0)!=GH_ESP03_VTABLE)
-        return GH_EFFECT_ARGUMENT;
+    if(view->type!=3||!view->initialized||word(p+0xf0)!=GH_ESP03_VTABLE)return GH_EFFECT_ARGUMENT;
+    /* Actual 2E4ED0 NULL owner leaves without reading joints or packets. */
+    if(!view->actor&&!view->selector&&word(p+0x32c)==1){*frontier=0;return GH_EFFECT_OK;}
+    if(!view->actor||!view->actor->bytes||view->actor->size<0x2c0)return GH_EFFECT_ARGUMENT;
     if(word(view->actor->bytes+0x250)&2u)return GH_EFFECT_OK;
     const gh_display_state *display=b->display;
     if(!b->camera||!b->init||!b->camera->constructed||b->camera->identity!=b->init->active_camera||
@@ -262,7 +263,7 @@ gh_effect_status gh_esp03_draw_002e4e70(const gh_esp03_active_state *s,
         return GH_EFFECT_UNSUPPORTED;
     if(!s->pools||!s->moved||!s->packet[0].pointer||!s->packet[1].pointer||
        p[0x101]||p[0x244]||p[0x245]!=1||p[0x246]!=1||p[0x247]!=1||
-       number(p+0x254)!=0.0f||word(p+0x32c))
+       number(p+0x254)!=0.0f||word(p+0x32c)!=s->side)
         return GH_EFFECT_UNSUPPORTED;
 
     float camera[16],reference[4];

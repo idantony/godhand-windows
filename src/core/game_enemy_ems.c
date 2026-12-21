@@ -9,6 +9,8 @@
 #include "game_om300_retire.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
+#include "game_actor_motion_r801_wait.h"
+#include "game_enemy_r801_ac_summon.h"
 #include "game_player_root_delta.h"
 #include <math.h>
 #include <stdlib.h>
@@ -508,6 +510,39 @@ static gh_actor_motion_status release_2a2(ems_entry *entry,uint32_t *frontier)
     free(heavy);
     entry->enemy2a2=NULL;
     return GH_ACTOR_MOTION_OK;
+}
+
+/* Original00260278: the optional EM6B source is tested before the
+ * global-resource walk and before 31CFE0. Do not manufacture a summon,
+ * registry row, count, or random draw when original +748 is NULL. */
+gh_actor_motion_status gh_enemy_r801_ac_summon_00260278(gh_enemy202_move*s)
+{
+ if(!s)return GH_ACTOR_MOTION_ARGUMENT;
+ s->frontier=0;
+ const gh_enemy_actor*owner=s->enemy;
+ const gh_enemy_entry*e=owner?&owner->entry:NULL;
+ const gh_actor_motion*m=s->runtime.motion;
+ if(!e||s->runtime.entry!=e||m!=&owner->motion.motion||
+  s->runtime.timers!=&owner->timers||!gh_r801_wait_binding(&m->b)||
+  !m->bound||!m->complete||!m->sequence_valid||!m->b.model||m->b.model->motion_owner!=m||
+  e->resource.file_extent<0x3e1c||m->motion.bytes!=e->resource.bytes||
+  m->motion.size!=e->resource.file_extent||
+  m->motion.offset!=object_word(e->resource.bytes+0x3e14)||
+  m->sequence_offset!=object_word(e->resource.bytes+0x3e18)){
+  s->frontier=0x260278;return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
+ const uint8_t*p=e->object.view.bytes;
+ if(s->pending_ai_pc!=0x24b660||s->substate67_stage!=228||
+  object_word(p+0x2f4)!=0x0001ac00u||
+  !gh_actor_motion_matches_enemy_call(e,m,2u*p[0x17c3],1,0)){
+  s->frontier=0x260278;return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
+ /* 26029C: a different dependency takes the same genuine empty arm. */
+ if(object_word(p+0x564)!=0x26au)return GH_ACTOR_MOTION_OK;
+ if(!object_word(p+0x748))return GH_ACTOR_MOTION_OK;
+ /* A non-NULL child must have a native typed EM6B/model relationship
+  * before part10, loaded-resource enumeration and the 2905D0 EMS entry. */
+ s->frontier=0x2602ac;return GH_ACTOR_MOTION_UNSUPPORTED;
 }
 
 static gh_actor_motion_status enter_202(ems_entry *entry,const gh_enemy_ems_bindings *bindings,

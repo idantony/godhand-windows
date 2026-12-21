@@ -97,7 +97,10 @@ static gh_game_event_status effect_sequence(const gh_event_data_prefix *data,
             word(entry+0x20)!=0x3f800000u || word(entry+0x24) || word(entry+0x28))
             return GH_EVENT_UNSUPPORTED;
         if (kind==0xffff) {
-            if (action==2 && (data->resource->data_number==0x25||data->resource->data_number==0x26)) {
+            if(data->resource->data_number==0x34&&action==2){
+                if(track.count!=3||(i!=1&&i!=2)||entry[3]!=(i==2?13:0)||half(entry+6)||
+                   flags!=(i==2?0x02010101u:0x02000101u))return GH_EVENT_UNSUPPORTED;
+            }else if (action==2 && (data->resource->data_number==0x25||data->resource->data_number==0x26)) {
                 if (flags!=0x02000001u && flags!=0x02010001u) return GH_EVENT_UNSUPPORTED;
             } else if (action!=1 || flags!=0x02000001u) return GH_EVENT_UNSUPPORTED;
         } else if (kind==0x264 && action==1) {

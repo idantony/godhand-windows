@@ -1,8 +1,8 @@
-static unsigned r406_attack_member(uint32_t tag){return (tag&0xffffu)==0xae&&((tag>>16)==4||(tag>>16)==5||(tag>>16)==15)?tag>>16:0;}
+static unsigned r406_attack_member(uint32_t tag){return (tag&0xffffu)==0xae&&((tag>>16)==4||(tag>>16)==5||(tag>>16)==9||(tag>>16)==10||(tag>>16)==15)?tag>>16:0;}
 static int r406_attack_row(const gh_game_effects*owner,unsigned member,gh_effect_view row)
 {
  if(!r406_attack_member((member<<16)|0xae)||!row.bytes||row.size!=0x2f0)return 0;
- gh_effect_view est;const unsigned count=member==4?17:member==5?13:21;
+ gh_effect_view est;const unsigned count=member==4?17:member==5?13:member==9?10:21;
  if(lookup_est(owner,0xae,member,&est)||est.size<16+count*0x2f0||w(est.bytes+4)!=count)return 0;
  const uintptr_t at=(uintptr_t)row.bytes,base=(uintptr_t)est.bytes+16;
  if(at<base||at-base>=count*0x2f0u||(at-base)%0x2f0u)return 0;
@@ -11,7 +11,9 @@ static int r406_attack_row(const gh_game_effects*owner,unsigned member,gh_effect
  static const uint64_t rows5[]={UINT64_C(0xa898ca872374f301),UINT64_C(0xb0c42682054064c3),UINT64_C(0xcc888f51fb94c120),UINT64_C(0x5997077a38472ca8),UINT64_C(0x2396e439e6af858f),UINT64_C(0xa26750bc5da868f3),UINT64_C(0x89d5a8b959e6af9f),UINT64_C(0x65027f6b749e8db3),UINT64_C(0x5cbf06e8d2a11dd9),UINT64_C(0xd34f8ef6f8439885),UINT64_C(0x4dadbf1eb419471f),UINT64_C(0xf514a82fa590d9af),UINT64_C(0xe013c4256ea9306c)};
  static const uint64_t rows15[]={UINT64_C(0x5fd3112b26a1336f),UINT64_C(0x47546fc68be1a2d7),UINT64_C(0xad49c1ed1b22a804),UINT64_C(0x8f7218c1573b85de),UINT64_C(0x9fbd3c4c1dbf0696),UINT64_C(0xb6db8076b3c7bf6a),UINT64_C(0xddc26be9f216dea2),UINT64_C(0xa96d82f95d3e3532),UINT64_C(0x1b8247bfc87667a9),UINT64_C(0x2c886dcbf5b7cff6),UINT64_C(0xb933578e46c34a85),UINT64_C(0x5404b55426cb5245),UINT64_C(0x39dfcf29fa3dd4be),UINT64_C(0xa033e15a48aeb90c),UINT64_C(0x06feb576309f8fd1),UINT64_C(0xd1395a4d2ea8c348),UINT64_C(0xdc03655792ccc310),UINT64_C(0xfcacf825b56b8383),UINT64_C(0xcb61b55fd0d697e3),UINT64_C(0xaea3ce9e2660957b),UINT64_C(0x6f5c646d52d8a22e)};
  uint64_t hash=UINT64_C(14695981039346656037);for(unsigned i=0;i<0x2f0;i++)hash=(hash^row.bytes[i])*UINT64_C(1099511628211);
- return hash==(member==4?rows4:member==5?rows5:rows15)[index];
+ static const uint64_t rows10[]={UINT64_C(0x6df1aad4fb2e82ec),UINT64_C(0x983190a6f392a686),UINT64_C(0x03e5f6fcacad99e1),UINT64_C(0x89906e8ee046e832),UINT64_C(0xdc53454e70d12fb0),UINT64_C(0xe580c9447ad04f7b),UINT64_C(0xecb4be2b2b4f7cf2),UINT64_C(0x7b608fc595d9c8b4),UINT64_C(0x55780d6ec1ae26b5),UINT64_C(0xa03867c48ccd9db0),UINT64_C(0xce81c7402db442ef),UINT64_C(0xa4bef51f6c21d6fa),UINT64_C(0xb771e74b990e2d24),UINT64_C(0xdb78220eb8714725),UINT64_C(0xb19a35e93eb174bc),UINT64_C(0x3892a85a20a5c25e),UINT64_C(0xe27778787804b58d),UINT64_C(0xb926bca839e79695),UINT64_C(0x992a07efb9018206),UINT64_C(0xe4bb88273dbf6ab0),UINT64_C(0xdb4d9ca89e0d594e)};
+ static const uint64_t rows9[]={UINT64_C(0x3153fcf64f6c8f0d),UINT64_C(0xe3730a31c8f53802),UINT64_C(0x34ba9b41c1870250),UINT64_C(0xec170b6c30faa9e6),UINT64_C(0x08efac51d3d12a1f),UINT64_C(0xf0800ade1777fb2a),UINT64_C(0x4b826d20bcce4e38),UINT64_C(0x3388112e1fb4dfdc),UINT64_C(0x881739fdcbde892b),UINT64_C(0x2d8a81168e12ce8e)};
+ return hash==(member==4?rows4:member==5?rows5:member==9?rows9:member==10?rows10:rows15)[index];
 }
 gh_effect_status gh_effect_create_r406_attack_0014fb48(gh_effect_create_call*c,const gh_effect_create_request*q,const gh_actor_model*m)
 {

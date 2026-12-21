@@ -9,6 +9,9 @@
 #include "game_actor_motion_r801_wait.h"
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a29.h"
+#include "game_actor_motion_r801_ac.h"
+#include "game_actor_motion_r801_a6.h"
+#include "game_actor_motion_r801_a3.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
@@ -2114,12 +2117,22 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
 }
 
 #include "game_actor_motion_r406_ranged.h"
+#include "game_actor_motion_r806_phase8d.h"
+#include "game_actor_motion_r806_combo16.h"
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(gh_r806_combo16_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r806_phase8d_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r406_ranged_binding(b)&&(rd(b->model->root.bytes+0x2f4)&0xffffu)==0x2300)
   return gh_r406_ranged_parameters(b,motion,candidate,start,blend,flags);
+ if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa3)
+  return gh_r801_a3_parameters(b,motion,candidate,start,blend,flags);
+ if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa6)
+  return gh_r801_a6_parameters(b,motion,candidate,start,blend,flags);
+ if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xac)
+  return gh_r801_ac_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&(b->model->root.bytes[0x2f5]==0xa2||b->model->root.bytes[0x2f5]==0xa9))
   return gh_r801_a29_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa1)

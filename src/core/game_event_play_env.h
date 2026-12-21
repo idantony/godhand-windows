@@ -21,6 +21,8 @@ gh_game_event_status gh_event_env_init_play_00005930(
 
 gh_game_event_status gh_event_env_move_play_000059a0(
     gh_event_components *, gh_boot_work *, uint32_t *frontier, int *relative);
+gh_game_event_status gh_event_env_extra_move_with_save_00006ad8(gh_event_components *,gh_room_pools *,gh_scene_meshes *,gh_core_save_view,uint32_t *);
+
 gh_game_event_status gh_event_env_extra_move_00006ad8(
     gh_event_components *, gh_room_pools *, gh_scene_meshes *, uint32_t *frontier);
 gh_game_event_status gh_event_se_init_absent_00009a88(

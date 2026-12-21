@@ -2518,6 +2518,7 @@ static int jump75_landing_root(const gh_enemy202_move *,const uint8_t *);
 #include "game_effect_r801_a9.h"
 #include "game_enemy_move_r801_a9fx.inc"
 #include "game_enemy_move_r801_projectile.inc"
+#include "game_enemy_move_r801_a6_projectile.inc"
 
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
@@ -3729,6 +3730,7 @@ static gh_actor_motion_status r801_choose_002705d8(gh_enemy202_move *,uint8_t *)
 static int late_boss_approach_return(const gh_enemy202_move *,const uint8_t *);
 static int late_boss_sidestep_return(const gh_enemy202_move *,const uint8_t *);
 static int late_boss_ranged_return(const gh_enemy202_move *,const uint8_t *);
+static int r806_phase8d_return(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -3997,7 +3999,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         (r203_jump75_owner(s,p)||r202_jump75_owner(s,p))&&return_motion->motion.frames&&
         card_attack_ended(return_motion,p,return_motion->motion.frames,0)&&
         number(word(p+0x16e4))>=150&&number(word(p+0x16e4))<300;
-    if(!late_boss_ranged_return(s,p)&&!late_boss_sidestep_return(s,p)&&!late_boss_approach_return(s,p)&&!late_boss_wait_return(s,p)&&!r202_ai_return(s,p)&&!r202_square_reaction(s,p)&&!r202_melee_return(s,p)&&!r203_run_end&&!r203_miss_end&&!stage2_landed&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r604_jump_goto_return(s,p)&&!r604_arrival_return(s,p)&&!r604_near_return(s,p)&&!r604_turn_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r302_square_reaction(s,p)&&!r203_far_end&&!r202_wait_end&&!r203_wait_end&&!r206_wait_end&&!r203_step_end&&!em0b_attack_end&&
+    if(!(s->pending_ai_pc==0x21fd50&&s->substate67_stage==245&&gh_r406_ranged_binding(&s->runtime.motion->b)&&s->runtime.motion->b.work->room==0x806)&&!r806_phase8d_return(s,p)&&!late_boss_ranged_return(s,p)&&!late_boss_sidestep_return(s,p)&&!late_boss_approach_return(s,p)&&!late_boss_wait_return(s,p)&&!r202_ai_return(s,p)&&!r202_square_reaction(s,p)&&!r202_melee_return(s,p)&&!r203_run_end&&!r203_miss_end&&!stage2_landed&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r604_jump_goto_return(s,p)&&!r604_arrival_return(s,p)&&!r604_near_return(s,p)&&!r604_turn_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r302_square_reaction(s,p)&&!r203_far_end&&!r202_wait_end&&!r203_wait_end&&!r206_wait_end&&!r203_step_end&&!em0b_attack_end&&
         !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&!registered_counter_body_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
@@ -11511,6 +11513,9 @@ static int registered_em0a_wait(const gh_enemy202_move *s,const uint8_t *p)
 #include "game_enemy_move_r801_wait.inc"
 #include "game_enemy_move_r801_a1.inc"
 #include "game_enemy_move_r801_a29.inc"
+#include "game_enemy_move_r801_ac.inc"
+#include "game_enemy_move_r801_a6.inc"
+#include "game_enemy_move_r801_a3.inc"
 
 static gh_actor_motion_status enemy_attack_record_contact_00262a10(gh_enemy202_move *s,uint8_t *p)
 {
@@ -12537,6 +12542,7 @@ static gh_actor_motion_status finish_attack_followup(gh_enemy202_move *s,uint8_t
 
 /* 21FD50's original unarmed phase0 and phase1 use the bound dependency
  * resource, two Give rows, and the yaw shadow at actor+600. */
+#include "game_enemy_move_r806_combo16.inc"
 static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uint8_t *p)
 {
     enum { MOTION=200, TRACK, STEP, ROTATE, TRANSLATE, FINISH, FOLLOWUP };
@@ -12544,6 +12550,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     gh_actor_motion *motion=&enemy->motion.motion;
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->entry.b.work;
+    if(gh_r406_ranged_binding(&motion->b)&&work->room==0x806)return advance_r806_combo16_0021fd50(s,p);
     const uint32_t dependency=word(p+0x564);
     const int west_em03=dependency==0x203&&work->room==0x100&&
         half(p+0x640)==19&&!p[0x1650];
@@ -17571,6 +17578,7 @@ static int r406_ranged_owner(const gh_enemy202_move*s,const uint8_t*p)
    (bound_recovery_row(s,0x25ac)||bound_recovery_row(s,0x25dc)||bound_recovery_row(s,0x25ec)||bound_recovery_row(s,0x25f4));
 }
 /* Selector 23 shares its turning and motion update between EM20 and EM03. */
+#include "game_enemy_move_r806_phase8d.inc"
 static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=200, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, MARKERS };
@@ -18677,6 +18685,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x23adb8)return advance_r608_event_0023adb8(s,p);
     if(s->pending_ai_pc==0x23fa88)return advance_r203_arrival_0023fa88(s,p);
     if(s->pending_ai_pc==0x2412a8)return advance_r202_entry_002412a8(s,p);
+    if(s->pending_ai_pc==0x2461f0)return advance_r806_phase8d_002461f0(s,p);
     if(s->pending_ai_pc==0x2477f0)return advance_r401_wait_002477f0(s,p);
     if(s->pending_ai_pc==0x241500)return advance_r203_arrival_wait_00241500(s,p);
     if(s->pending_ai_pc==0x23afd8)return advance_substate69_0023afd8(s,p);
@@ -18684,6 +18693,9 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a){
         if(s->pending_ai_pc==0x249ab0)return advance_r801_a2_00249ab0(s,p);
         if(s->pending_ai_pc==0x24ae50)return advance_r801_a9_0024ae50(s,p);
+        if(s->pending_ai_pc==0x24b660)return advance_r801_ac_0024b660(s,p);
+        if(s->pending_ai_pc==0x24a768)return advance_r801_a6_0024a768(s,p);
+        if(s->pending_ai_pc==0x249ef8)return advance_r801_a3_00249ef8(s,p);
     }
     if(s->pending_ai_pc==0x249960&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)
         return advance_r801_a1_00249960(s,p);

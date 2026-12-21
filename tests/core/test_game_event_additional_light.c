@@ -86,23 +86,22 @@ static unsigned verify_record(const uint8_t *record, const uint8_t *key,
     return changed;
 }
 
-int main(int argc, char **argv) {
-    CHECK(argc == 2);
+static void check_event(const char *path, unsigned event_no) {
     gh_disc *disc = NULL;
-    CHECK(gh_disc_open(argv[1], &disc) == GH_DISC_OK);
+    CHECK(gh_disc_open(path, &disc) == GH_DISC_OK);
     const size_t elf_bytes = (size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf = malloc(elf_bytes);
     CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, elf_bytes) == GH_DISC_OK);
     gh_game_event event = {0};
     CHECK(gh_game_event_from_elf(&event, elf, elf_bytes) == GH_EVENT_OK);
-    event.fields.data_number = 1;
+    event.fields.data_number = (uint8_t)event_no;
 
     gh_heap *heap = NULL;
     gh_boot_work work = {0};
     gh_event_module module = {0};
     gh_event_resource resource = {0};
     gh_dvd_jobs dvd;
-    CHECK(gh_heap_create(2 * 1024 * 1024, &heap) == GH_MEM_OK);
+    CHECK(gh_heap_create((event_no == 1 ? 2 : 32) * 1024 * 1024, &heap) == GH_MEM_OK);
     gh_dvd_jobs_init(&dvd, disc);
     CHECK(gh_game_event_module_begin_00297378(&module, &event, &work, &dvd, heap) == GH_EVENT_OK);
     int ready = 0;
@@ -115,14 +114,14 @@ int main(int argc, char **argv) {
     gh_event_link link = {0};
     CHECK(!gh_game_event_link_002be890(&link, &module, elf, elf_bytes));
     gh_event_components *components = &link.components;
-    CHECK(gh_event_components_construct_00297680(components, 1) == GH_EVENT_OK);
+    CHECK(gh_event_components_construct_00297680(components, event_no) == GH_EVENT_OK);
     CHECK(gh_game_event_resource_begin_00297540(&resource, &event, &dvd, heap) == GH_EVENT_OK);
     ready = 0;
     for (unsigned i = 0; i < 1024 && !ready; ++i) {
         CHECK(gh_dvd_pump(&dvd) == GH_DVD_OK);
         CHECK(gh_game_event_resource_poll_002975d0(&resource, &ready) == GH_EVENT_OK);
     }
-    CHECK(ready && resource.loaded && resource.file_bytes == 873872);
+    CHECK(ready && resource.loaded && (event_no != 1 || resource.file_bytes == 873872));
 
     gh_event_data_prefix prefix = {0};
     uint32_t frontier;
@@ -130,7 +129,7 @@ int main(int argc, char **argv) {
     CHECK(!gh_event_actor_cuts_bind_00297864(&prefix, &frontier));
     size_t core_size, room_size;
     uint8_t *core_data = load(disc, "etc/core.dat", &core_size);
-    uint8_t *room_data = load(disc, "st1/r100.dat", &room_size);
+    uint8_t *room_data = load(disc, event_no == 1 ? "st1/r100.dat" : "st8/r801.dat", &room_size);
     gh_bundle room;
     CHECK(gh_bundle_open(room_data, room_size, &room) == GH_BUNDLE_OK);
     gh_game_effects *effects = calloc(1, sizeof(*effects));
@@ -142,6 +141,28 @@ int main(int argc, char **argv) {
     gh_game_world_light *light = calloc(1, sizeof(*light));
     CHECK(light && !gh_game_world_light_construct_002d6d80(light));
     CHECK(!gh_game_world_light_initialize_with_heap_002d6f40(light, &room, heap));
+    if (event_no == 0x34) {
+        /* EV34 overflowed the old 28-cut table while computing light keys. */
+        gh_event_sequence_view track;
+        CHECK(prefix.camera_count == 35 && !gh_event_sequence_at(&prefix, 14, &track));
+        CHECK(track.count == 141 && track.stride == 0x44 && track.bytes == 141 * 0x44);
+        gh_event_additional_light state = {0};
+        _Static_assert(sizeof(state.cut_start) / sizeof(state.cut_start[0]) > UINT8_MAX,
+            "cut_start includes the last camera boundary");
+        CHECK(!gh_event_additional_light_init_000040d8(&state, &link, &prefix, light, &frontier));
+        CHECK(!frontier && state.data == &prefix && state.cut_start[0] == 0);
+        unsigned total = 0;
+        for (unsigned cut = 0; cut < prefix.camera_count; ++cut) {
+            uint16_t length;
+            CHECK(!gh_event_camera_cut_length_00004e60(&prefix, cut, &length) && length);
+            total += length;
+            CHECK(state.cut_start[cut + 1] == total);
+        }
+        CHECK(total > 0 && total <= UINT16_MAX);
+        printf("PASS actual EV34 AdditionalLight 35 cuts, 141 keys, %u frames\n", total);
+        goto cleanup;
+    }
+
     const uint8_t *preset;
     size_t preset_count;
     CHECK(!gh_game_world_light_preset_records(light, 0, &preset, &preset_count));
@@ -256,6 +277,8 @@ int main(int argc, char **argv) {
         }
     }
 
+    printf("PASS actual EV01 AdditionalLight 1209 frames, 42 keys, %u interpolated component writes, canonical R100 list\n", changed);
+cleanup:
     CHECK(!gh_game_world_light_release_presets(light));
     free(light);
     free(effects);
@@ -268,6 +291,11 @@ int main(int argc, char **argv) {
     CHECK(!gh_heap_used(heap) && !gh_heap_destroy(heap));
     gh_disc_close(disc);
     free(elf);
-    printf("PASS actual EV01 AdditionalLight 1209 frames, 42 keys, %u interpolated component writes, canonical R100 list\n", changed);
+}
+
+int main(int argc, char **argv) {
+    CHECK(argc == 2);
+    check_event(argv[1], 1);
+    check_event(argv[1], 0x34);
     return 0;
 }

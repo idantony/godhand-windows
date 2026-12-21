@@ -88,8 +88,8 @@ gh_game_event_status gh_event_env_move_play_000059a0(
     return GH_EVENT_OK;
 }
 
-gh_game_event_status gh_event_env_extra_move_00006ad8(
-    gh_event_components *components, gh_room_pools *pools, gh_scene_meshes *meshes, uint32_t *frontier)
+gh_game_event_status gh_event_env_extra_move_with_save_00006ad8(
+    gh_event_components *components, gh_room_pools *pools, gh_scene_meshes *meshes, gh_core_save_view save, uint32_t *frontier)
 {
     if (!frontier) return GH_EVENT_ARGUMENT;
     *frontier = 0x6ad8;
@@ -98,6 +98,21 @@ gh_game_event_status gh_event_env_extra_move_00006ad8(
     if (status) return status;
     const uint32_t callback = read_word(env.bytes + 0x30);
     if (callback) {
+        if(callback==0x2987f8&&components->event_no==0x34){
+            const unsigned cut=read_word(env.bytes+0x10),frame=read_word(env.bytes+0x14);
+            if(!(frame&0x7fffffffu)&&(cut==0||cut==13||cut==14||cut==22||cut==23)){
+                if(!pools||!meshes)return GH_EVENT_ARGUMENT;
+                int layer30=0,layer31=0;
+                if(cut==13||cut==22){
+                    if(save.bytes&&save.size<0xbc4)return GH_EVENT_BOUNDS;
+                    const int alternate=save.bytes&&read_word(save.bytes+0xbc0)!=0;
+                    layer30=!alternate;layer31=alternate;
+                }
+                if(gh_r100_scroll_layer_002db2b0(pools,meshes,30,layer30,frontier)||
+                   gh_r100_scroll_layer_002db2b0(pools,meshes,31,layer31,frontier))return GH_EVENT_CALLEE;
+            }
+            *frontier=0;return GH_EVENT_OK;
+        }
         if (callback != 0x2983d0 || components->event_no != 0x33) return GH_EVENT_UNSUPPORTED;
         const uint32_t cut = read_word(env.bytes + 0x10), frame = read_word(env.bytes + 0x14);
         /* 2983D0 compares the cut-local float against 0 and 101. */
@@ -110,6 +125,9 @@ gh_game_event_status gh_event_env_extra_move_00006ad8(
     *frontier = 0;
     return GH_EVENT_OK;
 }
+
+gh_game_event_status gh_event_env_extra_move_00006ad8(gh_event_components*c,gh_room_pools*p,gh_scene_meshes*m,uint32_t*f)
+{return gh_event_env_extra_move_with_save_00006ad8(c,p,m,(gh_core_save_view){0},f);}
 
 gh_game_event_status gh_event_se_init_absent_00009a88(
     gh_event_components *components, const gh_event_data_prefix *data, uint32_t *frontier)
@@ -178,9 +196,10 @@ static gh_game_event_status fade_track(const gh_event_data_prefix *data,
     if (status) return status;
     status = gh_event_sequence_at(data, 13, track);
     if (status) return status;
-    if (data->components->event_no != 2 || data->camera_count != 28 ||
-        !track->records || track->count != 14 || track->stride != 0x10 ||
-        track->bytes != 0xe0 || read_word(view->bytes + 0x10) ||
+    const int ev34=data->components->event_no==0x34&&data->camera_count==35;
+    if ((!ev34&&(data->components->event_no != 2 || data->camera_count != 28)) ||
+        !track->records || track->count != (ev34?2u:14u) || track->stride != 0x10 ||
+        track->bytes != (ev34?0x20u:0xe0u) || read_word(view->bytes + 0x10) ||
         read_word(view->bytes + 0x14) != track->count)
         return GH_EVENT_UNSUPPORTED;
     return GH_EVENT_OK;
@@ -203,7 +222,8 @@ gh_game_event_status gh_event_fade_init_00006c70(gh_event_components *components
         uint16_t length;
         gh_event_camera_cut cut;
         if (fade_half(row) != 0xffff || row[2] || row[4] || row[5] ||
-            read_word(row + 8) != 1 || gh_event_camera_cut_at(data, row[3], &cut) || !cut.primary ||
+            read_word(row + 8) != (components->event_no==0x34&&i==1?0u:1u) ||
+            (components->event_no==0x34&&(row[3]!=34||fade_half(row+6)!=(i?129u:74u)||read_word(row+12)!=(i?0x80000000u:0u))) || gh_event_camera_cut_at(data, row[3], &cut) || !cut.primary ||
             gh_event_camera_cut_length_00004e60(data, row[3], &length) || fade_half(row + 6) >= length)
             return GH_EVENT_UNSUPPORTED;
     }
@@ -221,7 +241,7 @@ static gh_game_event_status fade_color(const gh_event_data_prefix *data,
         return GH_EVENT_OK;
     }
 
-    unsigned start[28] = {0};
+    unsigned start[256] = {0};
     for (unsigned i = 0; i < next[3]; ++i) {
         gh_event_camera_cut source;
         gh_game_event_status status = gh_event_camera_cut_at(data, i, &source);
@@ -355,6 +375,12 @@ static gh_game_event_status extra_play_init(gh_event_components *components,
     } else if (callback == 0x2991b0 && components->event_no == 0x8a &&
                config->record_address == 0x3c0bc8) {
         write_word(env.bytes + 0x34, 0x2991d8);
+    } else if (callback == 0x298278 && components->event_no == 0x21 &&
+               config->record_address == 0x3c06dc) {
+        write_word(env.bytes + 0x34, 0x2982a0);
+    } else if(callback==0x2987b0&&components->event_no==0x34&&config->record_address==0x3c07c0){
+        write_word(env.bytes+0x30,0x2987f8);
+        write_word(env.bytes+0x34,0x2988a8);
     } else if (callback == 0x298388 && components->event_no == 0x33 &&
                config->record_address == 0x3c07b4) {
         write_word(env.bytes + 0x30, 0x2983d0);
@@ -445,6 +471,31 @@ gh_game_event_status gh_event_env_extra_move_object_00006b08(
         if (callback == 0x298460 && components->event_no == 0x33) {
             *frontier = 0;
             return ev33_meshes(model, (int32_t)read_word(env.bytes + 0x10), frontier);
+        }
+        if(callback==0x2982a0&&components->event_no==0x21){
+            if(model){
+                if(!model->root.bytes||model->root.size<0x300)return GH_EVENT_BOUNDS;
+                const unsigned costume=gh_core_save_costume(save);
+                if((read_word(model->root.bytes+0x2fc)>>16)==0x603&&(costume==4||costume==5))
+                    write_word(model->root.bytes+0x250,read_word(model->root.bytes+0x250)|2u);
+            }
+            *frontier=0;return GH_EVENT_OK;
+        }
+        if(callback==0x2988a8&&components->event_no==0x34){
+            if(model){
+                if(!model->ready||model->native_identity!=model||!model->root.bytes||model->root.size<0x300)return GH_EVENT_ARGUMENT;
+                const unsigned kind=read_word(model->root.bytes+0x2fc)>>16;
+                const int late=(int32_t)read_word(env.bytes+0x10)>=13;
+                static const uint8_t names[][8]={"RH_00","z_GH_00","RH_01","LH_00","LH_01","LH_02","z_10","z_05"};
+                int vis[8]={-1,-1,-1,-1,-1,-1,-1,-1};
+                if(kind==0x600){vis[0]=late;vis[1]=late;}
+                if(kind==0x602){vis[0]=late;vis[2]=!late;vis[3]=0;vis[4]=!late;vis[5]=late;}
+                if(kind==0x626){vis[6]=0;vis[7]=0;}
+                for(unsigned i=0;i<8;i++)if(vis[i]>=0){int found=0;
+                    if(gh_actor_model_set_mesh_visible_0014a338(model,names[i],8,vis[i],&found))return GH_EVENT_CALLEE;
+                }
+            }
+            *frontier=0;return GH_EVENT_OK;
         }
         const int ev02 = callback == 0x298110 && components->event_no == 2;
         const int ev03 = callback == 0x2981d8 && components->event_no == 3;

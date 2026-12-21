@@ -147,8 +147,9 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      (gh_effect_core_radial_record_bound(c->b.storage.effects,emitter->record)||
       gh_effect_event_radial_record_bound(c->b.storage.effects,emitter->record)||
       gh_effect_ambient_position_bound(c->b.storage.effects,w(source+0x18c),emitter->record));
-  const int event_spark=!r[0x133]&&h(source+0x18c)==6&&emitter->actor&&!emitter->selector&&
-     gh_effect_event_ev14_el5a_row(emitter->record)&&
+  const int ev21_trail=r[0x133]==0x1f&&w(source+0x18c)==0xa0006u&&w(r+0x2a0)==0x6100000u&&w(r+0x18c)==0x01020600u;
+  const int event_spark=(!r[0x133]||ev21_trail)&&h(source+0x18c)==6&&emitter->actor&&!emitter->selector&&
+     (ev21_trail||gh_effect_event_ev14_el5a_row(emitter->record))&&
      (gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL)||
       gh_effect_event_without_part_is_bound(emitter->record,emitter->actor,NULL));
   const int roulette_release=w(emitter->payload+0x18c)==0x002e0000u&&
@@ -160,7 +161,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL);
   const int transform=ev22_radial||(w(source+0x18c)==0x00010058u&&part==0)||
      (w(source+0x18c)==0x003d0058u&&part>=0)||
-     ((w(source+0x18c)==0x000a00c2u||w(source+0x18c)==0x000b00c2u)&&part==0&&r[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(emitter));
+     ((w(source+0x18c)==0x000a00c2u||w(source+0x18c)==0x000b00c2u||w(source+0x18c)==0x001d00c2u||w(source+0x18c)==0x001e00c2u)&&part==0&&r[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(emitter));
   gh_effect_status status=transform?
      gh_effect_transform_position_00301c20(next,c->b.storage.effects,emitter,mirrored,scale,position,&f):
      (r[0x133]==9||r[0x133]==8||gh_effect_player_stun_row(emitter->record)||collateral||roulette_release||event_spark||
@@ -197,7 +198,7 @@ static gh_effect_status initial_colour(gh_esp_create_call*c,uint8_t*p,const uint
  unsigned mode=r[0x293];
  if(mode>1)return fail(c,0x302150,GH_EFFECT_UNSUPPORTED);
  const uint32_t tag=w(source+0x18c);
- const int ev07_child=mode==1&&(tag==0x00020001u||tag==0x000d0006u||tag==0x00070006u)&&
+ const int ev07_child=mode==1&&(tag==0x00010001u||tag==0x00020001u||tag==0x000d0006u||tag==0x00070006u)&&
     w(source+0x110)==UINT32_MAX&&source[0x214]==1&&w(r)==0x1ece0010u&&
     w(r+4)==0x00800000u&&w(r+0x134)==0x00010000u&&r[0xbe]==0xff;
  uint8_t tint[4];

@@ -1296,17 +1296,17 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const uint32_t launch_type=w(source->bytes+0x610);
    /* The subtype 3 Give belongs to the launched OM3BE. Its owner
     * can be a registered transformation outside the opening room. */
-   const int r801=launch_type==40&&b->model&&w(take+0x60)==3u&&
+   const int r801=(launch_type==31||launch_type==36||launch_type==39||launch_type==40)&&b->model&&w(take+0x60)==3u&&
       gh_om3be_r801_give(b->model->pools,b->work,source);
-   const int32_t power=r801?100:launch_type==3?30:
+   const int32_t power=r801?(launch_type==36?120:100):launch_type==3?30:
        launch_type==4&&w(take+0x60)==3u&&b->model&&
          gh_om3be_em0b_give(b->model->pools,b->work,source)?40:
        launch_type==0&&w(take+0x60)==3u&&b->model&&b->work->room==0x202&&
          gh_om3be_r202_em50_give(b->model->pools,b->work,source)?60:
        b->work->room==0x104&&launch_type==0?60:0;
-   const int32_t residual=power/4;
-   /* 109928 derives the immediate damage and later falls from this Give. */
-   if(!power||s->pending_damage_kind!=(r801?0x3e:0x41)||s->pending_damage!=power-residual||
+   /* 109928 applies 37 immediately. 3E and 41 reserve a quarter. */
+   const int32_t residual=launch_type==31?0:power/4;
+   if(!power||s->pending_damage_kind!=(r801?(launch_type==31?0x37:0x3e):0x41)||s->pending_damage!=power-residual||
       w(p+0x160c)!=(uint32_t)residual||w(take+0x4c)!=(uint32_t)power||
       w(take+0x40)!=UINT32_MAX||half(take+0x44))
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);

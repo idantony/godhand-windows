@@ -533,7 +533,7 @@ gh_effect_status gh_esp04_initialize_002e64b0(gh_esp14_instance *s,
         !word(r + 0x16c) && r[0x12e] >= 7 && r[0x12e] <= 9;
     const int debris = om307 && word(r + 0x16c) == 2 && r[0x12e] == 2;
     const int held_impact = paired_throw && word(p + 0x23a) == 0x001900a8u && word(r + 0x170) == 3;
-    const int em6a = paired_throw && (word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u) && word(r + 0x170) == 3 &&
+    const int em6a = paired_throw && (word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u || word(p + 0x23a) == 0x001d00c2u || word(p + 0x23a) == 0x001e00c2u) && word(r + 0x170) == 3 &&
         gh_effect_em6a_entry_esp_is_bound(b->effects, v);
     if (!v->target120_known_null || word(p + 0x120) || (!paired_throw && !heat_activation && !charge && !debris) ||
         (word(r + 0x170) && !held_impact && !em6a) || r[0x174] || word(r + 0x18c) || r[0x190] || r[0x191] || r[0x192])
@@ -758,7 +758,7 @@ gh_effect_status gh_esp04_move_after_base_002e6868(gh_esp14_instance *s,
     if (!(word(p + 0x2dc) & 1)) {
         const uint32_t impact_mode = word(p + 0x2d8);
         const int held_impact = impact_mode == 3 && (word(p + 0x23a) == 0x001900a8u ||
-            ((word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u) && gh_effect_em6a_entry_esp_is_bound(b->effects, &current)));
+            ((word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u || word(p + 0x23a) == 0x001d00c2u || word(p + 0x23a) == 0x001e00c2u) && gh_effect_em6a_entry_esp_is_bound(b->effects, &current)));
         if (impact_mode && !held_impact) return GH_EFFECT_UNSUPPORTED;
         gh_effect_status status;
         switch (word(p + 0x2d4)) {
@@ -974,6 +974,14 @@ static int transform_fade_radial(gh_effect_view record)
         (word(r+4)==0x00a80000u||word(r+4)==0x00e80000u);
 }
 
+static int ev21_flex_radial(gh_effect_view record)
+{
+ const uint8_t*r=record.bytes;
+ return r&&record.size==0x2f0&&word(r)==0x1e8e0010u&&word(r+4)==0xa00000u&&
+  (word(r+0xbc)==0xff040401u||word(r+0xbc)==0xff080401u||word(r+0xbc)==0xff0e0401u)&&
+  word(r+0xc0)==0x1d60014u&&word(r+0x128)==0xff000100u&&word(r+0x130)==0x1f000001u&&
+  !word(r+0x134)&&word(r+0x18c)==0x01020600u&&word(r+0x194)==0&&word(r+0x2a0)==0x6100000u;
+}
 static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view record,
     int mirrored,float amplitude_scale,float position[3],uint32_t *frontier,int transform_radial) {
     if (!frontier) return GH_EFFECT_ARGUMENT;
@@ -981,7 +989,7 @@ static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view re
     if (!p || !record.bytes || record.size < 0x2f0 || !position) return GH_EFFECT_ARGUMENT;
     const uint8_t *r = record.bytes;
     if ((!transform_radial&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
-         !gh_effect_roulette_release_radial_row(record)&&!(amplitude_scale==1.0f&&gh_effect_event_ev14_el5a_row(record))&&
+         !gh_effect_roulette_release_radial_row(record)&&!ev21_flex_radial(record)&&!(amplitude_scale==1.0f&&gh_effect_event_ev14_el5a_row(record))&&
          !(amplitude_scale==1.0f && (core0b_radial_profile(record)||core0c_radial_profile(record)||
            core40_radial_profile(record)||ev04_radial_profile(record)||room_radial_profile(record)||ambient_position_profile(record)||gh_effect_event_ev25_trail_row(record)))) || !isfinite(amplitude_scale) ||
         !(word(r + 4) & 0x200000u)) return GH_EFFECT_UNSUPPORTED;
@@ -1037,7 +1045,7 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
         transform_wall_radial(effects,v->record);
     const int fade=tag==0x003d0058u&&gh_effect_devil_emitter_is_bound(effects,v)&&
         transform_fade_radial(v->record);
-    const int em6a=(tag==0x000a00c2u||tag==0x000b00c2u)&&v->record.bytes&&v->record.bytes[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(v);
+    const int em6a=(tag==0x000a00c2u||tag==0x000b00c2u||tag==0x001d00c2u||tag==0x001e00c2u)&&v->record.bytes&&v->record.bytes[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(v);
     gh_effect_view ev22_est;
     const int ev22=tag==0x000a0006u&&v->actor&&!v->selector&&
         gh_effect_event_part_is_bound(v->record,v->actor,NULL)&&
@@ -1128,7 +1136,7 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const int fade=v->type==0&&word(v->payload+0x23a)==0x003d0058u&&
         gh_effect_devil_esp_is_bound(effects,v)&&transform_fade_radial(v->record);
     const int event_spark=gh_effect_event_ev14_el5a_esp_bound(effects,v);
-    const int em6a=v->type==4&&(word(v->payload+0x23a)==0x000a00c2u||word(v->payload+0x23a)==0x000b00c2u)&&gh_effect_em6a_entry_esp_is_bound(effects,v);
+    const int em6a=v->type==4&&(word(v->payload+0x23a)==0x000a00c2u||word(v->payload+0x23a)==0x000b00c2u||word(v->payload+0x23a)==0x001d00c2u||word(v->payload+0x23a)==0x001e00c2u)&&gh_effect_em6a_entry_esp_is_bound(effects,v);
     gh_effect_view ev22_est;
     const int ev22=v->type==0&&word(v->payload+0x23a)==0x000a0006u&&
         v->actor&&!v->selector&&word(r+0x2a0)==0x06100000u&&
@@ -1136,7 +1144,8 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         !gh_effect_est_at_00306030(effects,6,10,&ev22_est)&&ev22_est.bytes&&
         ev22_est.size==16+41*0x2f0&&word(ev22_est.bytes+4)==41&&
         (r==ev22_est.bytes+16+22*0x2f0||r==ev22_est.bytes+16+23*0x2f0||r==ev22_est.bytes+16+24*0x2f0);
-    int supported=ev22||em6a||v->type==0x14||trail||collateral||roulette||wall||fade||event_spark||
+    const int ev21=v->type==0x1f&&word(v->payload+0x23a)==0xa0006u&&ev21_flex_radial(v->record)&&gh_effect_esp_trail_is_bound(effects,v);
+    int supported=ev21||ev22||em6a||v->type==0x14||trail||collateral||roulette||wall||fade||event_spark||
         (v->type==0&&gh_effect_player_stun_row(v->record)&&gh_effect_player_attachment_esp_is_bound(effects,v))||(v->type==9&&gh_effect_esp_trail_is_bound(effects,v))||
         (v->type==8&&gh_effect_esp08_screen_row(v->record)&&!v->actor&&!v->selector&&v->parent_emitter==-1);
     if (!supported || (flags & 0x10200000u) != 0x00200000u || (flags & 0x100000u))
@@ -1367,7 +1376,7 @@ gh_effect_status gh_effect_actor_sprite_alpha_002fec38(const gh_game_effects *ow
         !gh_effect_attack_esp_is_bound(owner,v) &&
         !gh_effect_knockdown_esp_is_bound(owner,v) &&
         !gh_effect_player_attachment_esp_is_bound(owner,v)&&!gh_effect_devil_esp_is_bound(owner,v)&&
-        !gh_effect_enemy_light_esp_is_bound(owner,v)&&(!gh_effect_emad_esp_is_bound(owner,v)&&!(gh_effect_em03_esp_is_bound(owner,v)||gh_effect_r500_drinking_esp_is_bound(owner,v)||gh_effect_registered_object_esp_is_bound(owner,v)))) return GH_EFFECT_UNSUPPORTED;
+        !gh_effect_enemy_light_esp_is_bound(owner,v)&&!gh_effect_em6a_entry_esp_is_bound(owner,v)&&(!gh_effect_emad_esp_is_bound(owner,v)&&!(gh_effect_em03_esp_is_bound(owner,v)||gh_effect_r500_drinking_esp_is_bound(owner,v)||gh_effect_registered_object_esp_is_bound(owner,v)))) return GH_EFFECT_UNSUPPORTED;
     const uint8_t *p=v->actor?v->actor->bytes:NULL;
     if(!p&&!v->retired_actor.valid)return GH_EFFECT_ARGUMENT;
     const uint32_t actor_flags=p?word(p+0x250):v->retired_actor.flags;

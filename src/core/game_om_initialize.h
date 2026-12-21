@@ -79,11 +79,11 @@ typedef struct {
  gh_motion_sound_request em0b_sound;const struct gh_enemy_entry*em0b_shooter;
  uint32_t em0b_shooter_handle,em0b_sound_handle;uint8_t em0b_issued;
  gh_motion_sound_consumer em0b_sound_consumer;void*em0b_sound_context;
- const struct gh_om_frame_state*em0b_trail_frame;
+ const struct gh_om_frame_state*projectile_effect_frame;
  const struct gh_enemy_entry *em50_shooter;gh_object_view em50_resource;uint8_t em50_issued;
  const struct gh_om_frame_state *em50_impact_frame;
  const struct gh_enemy_entry *r406_shooter;gh_object_view r406_resource;uint8_t r406_issued;
- const struct gh_enemy_entry *r801_shooter;gh_object_view r801_resource;uint8_t r801_issued;
+ const struct gh_enemy_entry *r801_shooter;gh_object_view r801_resource;uint8_t r801_issued_type;
 } gh_om3be_state;
 gh_scene_placement_status gh_om3be_construct_001b8ff8(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om3be_initialize_001b90d0(gh_om3be_state *,gh_om_object *,
@@ -93,7 +93,8 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *,
  unsigned heat,unsigned launch_type,const gh_effect_create_bindings *);
 gh_scene_placement_status gh_om3be_launch_roulette_001bb548(gh_om3be_state *,
  const gh_title_player_view *shooter,const float origin[3],const float velocity[3],unsigned rank);
-gh_scene_placement_status gh_om3be_launch_r801_001bb548(gh_om3be_state *,const struct gh_enemy_entry *,const float [3],unsigned,const gh_effect_create_bindings *);
+gh_scene_placement_status gh_om3be_launch_r801_001bb548(gh_om3be_state *,const struct gh_enemy_entry *,const float [3],const float [3],unsigned,unsigned,const gh_effect_create_bindings *);
+const gh_om_object *gh_om3be_r801_spread_request(const gh_actor_model *,const gh_effect_create_call *,const gh_om_factory **);
 const gh_om_object *gh_om3be_r801_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om3be_r406_launch_source(const struct gh_enemy_entry *);
 gh_scene_placement_status gh_om3be_launch_r406_001bb548(gh_om3be_state *,const struct gh_enemy_entry *,const float [3],const float [3],unsigned,unsigned,const gh_effect_create_bindings *);
