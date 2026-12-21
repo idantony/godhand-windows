@@ -5,9 +5,10 @@ static uint32_t word(const uint8_t *p,size_t offset){uint32_t value;memcpy(&valu
 gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s,gh_enemy_timers*timers){
  if(!s||!timers||timers->stage!=2||!timers->nodes||!timers->nodes->solids)return GH_ACTOR_MOTION_ARGUMENT;if(s->stage&&s->timers!=timers)return GH_ACTOR_MOTION_BUSY;
  gh_enemy_entry*e=timers->nodes->solids->shadow->pose->motion->hp->tail->entry;uint8_t*p=e->object.view.bytes;
- const int r104_boss=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
+ const int r104_boss=gh_enemy203_is_boss_entry(&e->request,e->b.work->room);
  const int r103_boss=gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2;
- const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
+    (gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number);
  const uint32_t dependency=e->request.dependency_kind;
  const int devil=gh_enemy_entry_has_registered_transform_resource(e);
  if((e->request.object_kind==0x220||dependency==0x220)&&!devil)
@@ -112,7 +113,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    speed=((((speed>>23)&0xffu)+normalized)<<23)|
        ((uint32_t)(product>>(23+normalized))&0x7fffff);
   }
-  if(room==0x801||r104_boss)speed=0x3f800000;memcpy(p+0x76c,&speed,4);s->stage=2;
+  if(room==0x801||r104_boss)speed=0x3f800000;
+  if(r104_boss&&dependency==0x251&&!((const uint8_t *)e->b.work)[0x5b1])speed=0x40133333;memcpy(p+0x76c,&speed,4);s->stage=2;
  }
  /* 20A skips theoriginalspecialboss Cockpitregistration switch. */
  s->frontier=0x1fe218;e->frontier=s->frontier;return GH_ACTOR_MOTION_UNSUPPORTED;

@@ -37,7 +37,7 @@ static gh_player_springs_status setup(const gh_actor_model*m,const uint8_t indic
   }else{const gh_actor_part*q;if(!part(m,target,&q))return record_fail(frontier,0x103b78,GH_SPRINGS_BOUNDS);memcpy(r+0x40,q->alias_f0,12);float d[3];for(unsigned k=0;k<3;k++)d[k]=add(f(p->alias_f0+k*4),-f(q->alias_f0+k*4));sf(r+0x60,norm(d));for(unsigned k=0;k<3;k++)d[k]=add(f(q->alias_f0+k*4),-f(p->alias_f0+k*4));xyz(r,d);float len=norm(d);if(len>0){float inv=divv(1.0f,len);for(unsigned k=0;k<3;k++)d[k]=mul(d[k],inv);}else for(unsigned k=0;k<3;k++)d[k]=0;xyz(r+0x10,d);}
   memset(r+0x30,0,12);for(unsigned off=0;off<0x90;off+=4)if(!isfinite(f(r+off)))return record_fail(frontier,0x1038e0,GH_SPRINGS_NUMERIC);
  }
- for(unsigned i=0;i<count;i++){unsigned id=indices[0][i];if(id==255)continue;uint8_t*r=records+id*0xa0;for(unsigned j=1;j<=4;j++){unsigned neighbor=indices[j][i];if(!(neighbors&(1u<<j))||neighbor==255)continue;if(neighbor>=44)return record_fail(frontier,0x103d04,GH_SPRINGS_BOUNDS);const uint8_t*q=records+neighbor*0xa0;float d[3];for(unsigned k=0;k<3;k++)d[k]=add(f(r+0x40+k*4),-f(q+0x40+k*4));float radius=mul(norm(d),0.5f);if(!isfinite(radius))return record_fail(frontier,0x103d04,GH_SPRINGS_NUMERIC);sf(r+0x20+(j-1)*4,radius);}}
+ for(unsigned i=0;i<count;i++){unsigned id=indices[0][i];if(id==255)continue;uint8_t*r=records+id*0xa0;for(unsigned j=1;j<=4;j++){unsigned neighbor=indices[j][i];if(!(neighbors&(1u<<j))||neighbor==255)continue;if(neighbor>=44)return record_fail(frontier,0x103d04,GH_SPRINGS_BOUNDS);const uint8_t*q=records+neighbor*0xa0;float d[3];for(unsigned k=0;k<3;k++)d[k]=add(f(r+0x40+k*4),-f(q+0x40+k*4));float link_radius=mul(norm(d),0.5f);if(!isfinite(link_radius))return record_fail(frontier,0x103d04,GH_SPRINGS_NUMERIC);sf(r+0x20+(j-1)*4,link_radius);}}
  return GH_SPRINGS_OK;
 }
 gh_player_springs_status gh_game_player_springs_initialize_00100870(gh_game_player_springs*s,gh_game_player_child*c,gh_core_save_view save,const void*data,size_t bytes,gh_static_transform_policy policy){
@@ -81,6 +81,7 @@ static gh_player_springs_status spring_profile_from_elf(gh_event_spring_profile 
   {0x628,22,0.1f,{0x3bfc98,0x3bfce0,0x3bfcb0,0x3bfcc8},{0x3bfcf8,0x3bfd50,0x3bfda8},0x585450}
  };
  if(kind==0x215)kind=0x214; /* Both original entries reach 2DEAEC. */
+ if(kind==0x251)kind=0x250; /* 44DDE0[251-214] also reaches2DE9CC. */
  size_t p=0;
  while(p<sizeof(profiles)/sizeof(*profiles)&&profiles[p].kind!=kind)++p;
  if(p==sizeof(profiles)/sizeof(*profiles))return GH_SPRINGS_ARGUMENT;

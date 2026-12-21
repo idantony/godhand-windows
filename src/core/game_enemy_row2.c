@@ -649,6 +649,19 @@ int gh_enemy203_is_r104_entry(const gh_enemy_request *request,uint16_t room)
         !request->entry_number&&!request->appearance&&!request->dependency_flags;
 }
 
+/* R202 original EMS page: the 251 boss uses MD1/app11; its two 205
+ * attendants use MD2/app0. The 30FEB8 factory is cEm00 for all three. */
+int gh_enemy203_is_r202_entry(const gh_enemy_request *r,uint16_t room)
+{
+ if(!r||room!=0x202||r->object_kind!=0x203||r->dependency_flags)return 0;
+ if(!r->entry_number)return r->dependency_kind==0x251&&r->appearance==11&&!r->flags;
+ return r->entry_number<=2&&r->dependency_kind==0x205&&!r->appearance&&r->flags==0x04000000u;
+}
+int gh_enemy203_is_boss_entry(const gh_enemy_request *r,uint16_t room)
+{
+ return gh_enemy203_is_r104_entry(r,room)||(gh_enemy203_is_r202_entry(r,room)&&!r->entry_number);
+}
+
 int gh_enemy204_is_r103_entry(const gh_enemy_request *request,uint16_t room)
 {
     static const uint16_t dependencies[]={0x214,0x215,0x200,0x200,0x20a,0x20a,0x203,0x203};
@@ -787,8 +800,9 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x20f: *occurrence=3; return GH_ACTOR_MODEL_OK;
         case 0x206: *occurrence=4; return GH_ACTOR_MODEL_OK;
         }
-    } else if (kind==0x203 && dependency==0x250) {
-        *occurrence=0;
+    } else if (kind==0x203 && (dependency==0x250||dependency==0x251||dependency==0x205)) {
+        /* 44D620[03] ->2DDF1C, returns0/1/2 respectively. */
+        *occurrence=dependency==0x250?0:dependency==0x251?1:2;
         return GH_ACTOR_MODEL_OK;
     } else if (kind==0x204) {
         /* Original 2DDF54 table 44D980. The asset carries these in this order. */

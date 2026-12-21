@@ -373,14 +373,14 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
  }else if(profile==DEVIL_ENTRY){
   if(!gh_enemy220_transform_request(r,b->work->room)||kind!=0||argument)return fail(s,0x2905d0);
  }else if(!gh_enemy204_is_r103_entry(r,b->work->room)&&
-     !gh_enemy203_is_r104_entry(r,b->work->room)&&
+     !gh_enemy203_is_r104_entry(r,b->work->room)&&!gh_enemy203_is_r202_entry(r,b->work->room)&&
      !gh_enemy_is_cem00_placement(r,b->work->room)&&
      (r->object_kind!=0x202||(r->dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(r,b->work->room))))
   return fail(s,0x2905d0);
  if(s->stage&&(s->b.init!=b->init||s->b.pools!=b->pools||s->b.work!=b->work||s->b.room_objects!=b->room_objects||s->b.global_objects!=b->global_objects||s->manager_kind!=kind||s->argument!=argument||s->b.room_heap!=b->room_heap||s->b.packet_heap!=b->packet_heap||s->b.factory_serial!=b->factory_serial||!same_request(&s->request,r)))return GH_ACTOR_MODEL_BUSY;
  if(!s->stage){int slot;if(gh_enemy_manager_find_free_00290958(b->init,&slot))return GH_ACTOR_MODEL_ARGUMENT;if(slot<0)return GH_ACTOR_MODEL_OK;s->slot=slot;s->b=*b;s->request=*r;s->manager_kind=kind;s->argument=argument;s->stage=1;}
- if(s->stage==1){int ready=0;gh_object_status e=gh_game_objects_check_ready_001ff238(s->b.room_objects,r->object_kind,&s->b.resources,&ready,&s->frontier);if(e==GH_OBJECT_MISSING)ready=0;else if(e)return fail(s,s->frontier?s->frontier:0x1fe9b8);
-  if(!ready){e=gh_game_objects_load_wait_001fe8a0(&s->load,s->b.room_objects,r->object_kind,&s->b.resources,1,&s->resource,&s->frontier);if(e)return fail(s,s->frontier?s->frontier:0x1fe8a0);s->preload_reference=1;}s->stage=2;
+ if(s->stage==1){int resource_ready=0;gh_object_status e=gh_game_objects_check_ready_001ff238(s->b.room_objects,r->object_kind,&s->b.resources,&resource_ready,&s->frontier);if(e==GH_OBJECT_MISSING)resource_ready=0;else if(e)return fail(s,s->frontier?s->frontier:0x1fe9b8);
+  if(!resource_ready){e=gh_game_objects_load_wait_001fe8a0(&s->load,s->b.room_objects,r->object_kind,&s->b.resources,1,&s->resource,&s->frontier);if(e)return fail(s,s->frontier?s->frontier:0x1fe8a0);s->preload_reference=1;}s->stage=2;
  }
  if(s->stage==2){gh_object_status e=gh_game_object_sounds_001feaa0(&s->sound,s->b.room_objects,r->object_kind,r->dependency_kind,r->dependency_flags,s->b.work,s->b.banks,s->b.resources.threads,&s->frontier);if(e)return fail(s,s->frontier?s->frontier:0x1feaa0);s->stage=3;}
  if(s->stage==3){const gh_room_vector*a,*v;if(gh_room_registry_view(s->b.pools,0x754c30,&a)||gh_room_registry_view(s->b.pools,0x754c58,&v))return GH_ACTOR_MODEL_ARGUMENT;if(a->count==a->capacity||v->count==v->capacity)return GH_ACTOR_MODEL_OK;

@@ -26,6 +26,8 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor *,const gh_e
 /* Nativecancel/shutdown only, after task/consumer cancellation, BEFORE
  * canonicalmanager reset/pools/solids/HitArea globalcleanup. Not290770 ack. */
 gh_actor_motion_status gh_enemy_actor_shutdown_native(gh_enemy_actor *);
+/* Exact original205368 pending producer; never a raw actor field passport. */
+int gh_enemy203_spawn_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 #ifdef __cplusplus
 }
 #endif

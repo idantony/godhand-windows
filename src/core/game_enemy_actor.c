@@ -4,6 +4,29 @@
 #include <string.h>
 static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
 static int same_bindings(const gh_enemy_actor_bindings*a,const gh_enemy_actor_bindings*b){return a->entry.init==b->entry.init&&a->entry.pools==b->entry.pools&&a->entry.global_objects==b->entry.global_objects&&a->entry.room_objects==b->entry.room_objects&&a->entry.work==b->entry.work&&a->entry.room_heap==b->entry.room_heap&&a->entry.packet_heap==b->entry.packet_heap&&a->entry.fog_rgb==b->entry.fog_rgb&&a->entry.save.bytes==b->entry.save.bytes&&a->entry.save.size==b->entry.save.size&&a->entry.scenario14==b->entry.scenario14&&a->entry.borrowed586aa4==b->entry.borrowed586aa4&&a->entry.factory_serial==b->entry.factory_serial&&a->entry.banks==b->entry.banks&&a->entry.resources.dvd==b->entry.resources.dvd&&a->entry.resources.heap==b->entry.resources.heap&&a->entry.resources.threads==b->entry.resources.threads&&a->entry.resources.sound_check==b->entry.resources.sound_check&&a->entry.resources.sound_context==b->entry.resources.sound_context&&a->entry.policy==b->entry.policy&&a->entry.effects==b->entry.effects&&a->entry.boot_elf==b->entry.boot_elf&&a->entry.boot_elf_bytes==b->entry.boot_elf_bytes&&a->cockpit==b->cockpit&&a->ik==b->ik&&a->actors==b->actors&&a->atan_coeff==b->atan_coeff&&a->canonical_rate==b->canonical_rate&&a->ray==b->ray&&a->ray_context==b->ray_context&&a->effect==b->effect&&a->effect_context==b->effect_context&&a->spawn_effect==b->spawn_effect&&a->solids==b->solids&&a->default_heap==b->default_heap&&a->node_names==b->node_names&&a->shapes.pairs==b->shapes.pairs&&a->shapes.math==b->shapes.math&&a->shapes.policy==b->shapes.policy&&a->numeric_policy==b->numeric_policy&&a->weapon_scroll==b->weapon_scroll;}
+static uint32_t r202_spawn_word(const uint8_t *p){uint32_t value;memcpy(&value,p,4);return value;}
+int gh_enemy203_spawn_effect_request(const gh_actor_model *model,const gh_effect_create_call *call)
+{
+ if(!call||!model||!model->work||!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ if(!gh_enemy203_is_r202_entry(&entry->request,model->work->room)||entry->request.entry_number||
+    model!=&entry->initialize.model.model||entry->initialize.model.occurrence!=1)return 0;
+ /* Entry is the first member of the typed cEm00 native owner. Check its
+  * independent motion companion before reading any following actor fields. */
+ const gh_enemy_actor *actor=(const gh_enemy_actor *)entry;
+ if(model->motion_owner!=&actor->motion.motion)return 0;
+ const uint8_t *p=entry->object.view.bytes;
+ return actor->bound&&actor->stage==7&&actor->solids.stage==3&&actor->solids.shadow==&actor->shadow&&
+    call==&actor->spawn_effect&&call->identity==call&&call->active&&!call->complete&&
+    call->request.actor==&entry->object.view&&call->request.bank==0xa8&&call->request.index==1&&
+    call->request.mode==1&&call->request.selector==-1&&r202_spawn_word(p+0x2f4)==0x7700&&
+    r202_spawn_word(p+0x564)==0x251&&r202_spawn_word(p+0x1648)==0x251&&
+    !r202_spawn_word(p+0x1644)&&!r202_spawn_word(p+0x164c)&&p[0x1650]==11&&!p[0x1651]&&
+    actor->motion.motion.b.resource==entry->resource.bytes&&
+    actor->motion.motion.motion.offset==r202_spawn_word(entry->resource.bytes+0x18f0)&&
+    actor->motion.motion.sequence_offset==r202_spawn_word(entry->resource.bytes+0x18f4);
+}
+
 static gh_actor_motion_status em03_spawn_effect(gh_enemy_actor *actor)
 {
  const gh_effect_create_bindings *b=actor->b.spawn_effect;
@@ -49,7 +72,7 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
  if(s->stage==5){gh_motion_solve_bindings solve={.model=&s->entry.initialize.model.model,.work=s->b.entry.work,.actors=s->b.actors,.ray=s->b.ray,.context=s->b.ray_context,.ik_globals=s->b.ik,.atan_coeff=s->b.atan_coeff};gh_actor_motion_status status=gh_enemy_pose_initialize_00204af8(&s->pose,&s->motion,&solve,s->b.entry.policy);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->pose.frontier!=0x14ef50||s->pose.stage!=3)return stop(s,s->pose.frontier,status);s->stage=6;}
  if(s->stage==6){gh_actor_motion_status status=gh_enemy_shadow_initialize_00204b10(&s->shadow,&s->pose);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->shadow.frontier!=0x204b4c||s->shadow.stage!=1)return stop(s,s->shadow.frontier,status);s->stage=7;}
  if(s->stage==7){gh_actor_motion_status status=gh_enemy_solids_initialize_00204b4c(&s->solids,&s->shadow,s->b.solids,s->b.default_heap);if(status==GH_ACTOR_MOTION_UNSUPPORTED&&s->solids.frontier==0x306528&&s->solids.stage==3&&
-     gh_enemy203_is_r104_entry(&s->request,s->b.entry.work->room)){
+     gh_enemy203_is_boss_entry(&s->request,s->b.entry.work->room)){
    gh_actor_motion_status effect=em03_spawn_effect(s);
    if(effect)return stop(s,s->spawn_effect.frontier?s->spawn_effect.frontier:0x306528,effect);
    status=GH_ACTOR_MOTION_UNSUPPORTED;
@@ -65,8 +88,8 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
     return stop(s,0x206fc0,GH_ACTOR_MOTION_UNSUPPORTED);
    s->entry.object.view.bytes[0x615]=1;
   }
-  if(gh_enemy203_is_r104_entry(&s->request,s->b.entry.work->room)){
-   if(gh_game_cockpit_register_r104_boss(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
+  if(gh_enemy203_is_boss_entry(&s->request,s->b.entry.work->room)){
+   if(gh_game_cockpit_register_boss_00206fc0(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
     return stop(s,0x206fc0,GH_ACTOR_MOTION_UNSUPPORTED);
    s->entry.object.view.bytes[0x615]=1;
   }

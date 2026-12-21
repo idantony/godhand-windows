@@ -17,6 +17,7 @@
 #include "game_om382.h"
 #include "game_om31f.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_actor.h"
 #include "game_enemy_2a2.h"
 #include "game_actor_motion.h"
 #include "game_enemy_row2.h"
@@ -755,7 +756,7 @@ gh_effect_status gh_effect_create_ev07_nested_002effec(gh_effect_create_call *ca
  for(unsigned i=0;i<3;++i)if(!isfinite(rotation[i]))return GH_EFFECT_ARGUMENT;
  for(unsigned i=0;i<4;++i)if(!isfinite(color[i]))return GH_EFFECT_ARGUMENT;
  memcpy(bits,position,sizeof(bits));
- if(tag!=0x00020001u&&tag!=0x000d0006u)return GH_EFFECT_UNSUPPORTED;
+ if(tag!=0x00020001u&&tag!=0x000d0006u&&tag!=0x00070006u)return GH_EFFECT_UNSUPPORTED;
  gh_effect_status status=positioned_begin(call,tag&0xffffu,tag>>16,bits,0);
  if(status)return status;
  call->configuration_esp10=1;
@@ -2942,11 +2943,13 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   }
  }
  if(c->configuration_esp10){
-  const int cut12=c->request.bank==6;
-  if((b->work->room!=2&&(b->work->room!=0x202||cut12))||!c->owner->event_registered_41c||!c->configuration_positioned||
-     (cut12?(c->request.index!=13||c->count!=7):(c->request.bank!=1||c->request.index!=2||c->count!=4))||
+  const int cut=c->request.bank==6;
+  const int group=(b->work->room==2||b->work->room==0x202)&&c->request.bank==1&&c->request.index==2&&c->count==4;
+  const int ev07=cut&&b->work->room==2&&c->request.index==13&&c->count==7;
+  const int ev09=cut&&b->work->room==0x202&&c->request.index==7&&c->count==8;
+  if(!(group||ev07||ev09)||!c->owner->event_registered_41c||!c->configuration_positioned||
      c->request.actor||c->request.mode!=-1||c->request.selector!=-1||
-     c->configuration_nested_group!=1||c->configuration_nested_flags!=(cut12?6u:2u))
+     c->configuration_nested_group!=1||c->configuration_nested_flags!=(cut?6u:2u))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   const uint8_t *r=entry.bytes+16+0x2f0;
   if(w(r)!=0x1ece0010u||w(r+4)!=0x00800000u||w(r+0xbc)!=0x00ff0301u||
@@ -3165,12 +3168,31 @@ static gh_effect_status resolve_event_actor(gh_effect_create_call *call,
   return fail(call,0x297c50,GH_EFFECT_ARGUMENT);
  return GH_EFFECT_OK;
 }
-/* These companion rows use the same ordinary event part attachment. Their
- * later child factories stay independently checked by the existing ESP code. */
+/* R202 EV09/10 ordinary positive-part cNode attachments share303A30/
+ * 302B58 regardless of their child class. Full original EST row witnesses
+ * admit that common attachment only; child factories retain their own guards.
+ * Existing EV09 radial companions remain in the same captured source domain. */
 static int event_ev09_attached_record(const uint8_t*r)
 {
  if(!r||r[0xbe]>=0x80||r[0x136]||!w(r+0x2a0))return 0;
- static const uint64_t hashes[]={UINT64_C(0x5D90556354460547),UINT64_C(0x8CE41ECE657EB53F),UINT64_C(0x39D0CAE0EA454156),UINT64_C(0xD8417790D2AD57B9),UINT64_C(0x08EB14AADDBFBF91),UINT64_C(0x02F962CE837F25EC),UINT64_C(0x7BBDA7B8A71B345A),UINT64_C(0x2E65849CAFEB448E),UINT64_C(0x82A78B53E8824D44),UINT64_C(0x8A9114FBA0FA4BED),UINT64_C(0xF4F65ECF56EE5D8B),UINT64_C(0xB03CB938DEB587F6),UINT64_C(0x5691E266BC9ECFB8),UINT64_C(0x5E3C50FDEF59B57D),UINT64_C(0x9DE7E3278FEFD966),UINT64_C(0x8B2624BB5A9E20A9)};
+ static const uint64_t hashes[]={
+  UINT64_C(0x02F962CE837F25EC),UINT64_C(0x07A22292D317B835),UINT64_C(0x08EB14AADDBFBF91),UINT64_C(0x0E8D8E1194BE4A14),
+  UINT64_C(0x113E3782C24D70E5),UINT64_C(0x178918CC2FCCB1CD),UINT64_C(0x185389E95489E7A2),UINT64_C(0x1A7938BAC75C50AC),
+  UINT64_C(0x2313DA8AC423DE12),UINT64_C(0x233CD62028F70CF4),UINT64_C(0x282F5C0D460BBC30),UINT64_C(0x2E65849CAFEB448E),
+  UINT64_C(0x3744C7C262393C45),UINT64_C(0x39D0CAE0EA454156),UINT64_C(0x3A7AC28D30041AEF),UINT64_C(0x421BDAF9CD8FDAF4),
+  UINT64_C(0x47DB9A69E8993A77),UINT64_C(0x4D5B5AA59E276C40),UINT64_C(0x528FA5698363999B),UINT64_C(0x5691E266BC9ECFB8),
+  UINT64_C(0x5D90556354460547),UINT64_C(0x5E3C50FDEF59B57D),UINT64_C(0x74136DA3A438278F),UINT64_C(0x759E12B03EB431FF),
+  UINT64_C(0x7BBDA7B8A71B345A),UINT64_C(0x7E79D6A629F9D149),UINT64_C(0x7F52039702B82ED3),UINT64_C(0x82A78B53E8824D44),
+  UINT64_C(0x83E4145AF95548A5),UINT64_C(0x85C8A337324E6A11),UINT64_C(0x88337D7CA2094B59),UINT64_C(0x8A9114FBA0FA4BED),
+  UINT64_C(0x8B2624BB5A9E20A9),UINT64_C(0x8B4498220C49E3DE),UINT64_C(0x8CE41ECE657EB53F),UINT64_C(0x931A020E80BA79C7),
+  UINT64_C(0x9CC0F749FD019653),UINT64_C(0x9DE7E3278FEFD966),UINT64_C(0xA48E35E83DA5C2F9),UINT64_C(0xA501C9A6269D4DA4),
+  UINT64_C(0xAB413BC6396C3AF0),UINT64_C(0xACE1BCC511E93AF3),UINT64_C(0xB03CB938DEB587F6),UINT64_C(0xB1286EAAF74F1981),
+  UINT64_C(0xB4522C9930D38040),UINT64_C(0xB7CCA464B170957C),UINT64_C(0xBC0DB2CE6B8094E9),UINT64_C(0xBF2C6034AA7D4290),
+  UINT64_C(0xC1226EBBA0150EF0),UINT64_C(0xC6C097BA228C7FAC),UINT64_C(0xCA9501E61901DDDB),UINT64_C(0xCD56FA20792B3C2B),
+  UINT64_C(0xD8417790D2AD57B9),UINT64_C(0xDA74EA2B4A48B96A),UINT64_C(0xEA9BFBB6741C89BF),UINT64_C(0xECCB0730536471CB),
+  UINT64_C(0xED3D0EC6BCCFE3CE),UINT64_C(0xED56584B097CB63C),UINT64_C(0xED8C00A8593DB993),UINT64_C(0xF4F65ECF56EE5D8B),
+  UINT64_C(0xFBEB14115E6F2E6F),
+ };
  uint64_t value=UINT64_C(14695981039346656037);for(unsigned i=0;i<0x2f0;i++){value^=r[i];value*=UINT64_C(1099511628211);}
  for(unsigned i=0;i<sizeof(hashes)/sizeof(*hashes);i++)if(value==hashes[i])return 1;
  return 0;
@@ -3598,6 +3620,9 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
     (b->storage.effects&&b->storage.effects->native_shutdown))
   return fail(c,0x306528,GH_EFFECT_ARGUMENT);
  c->frontier=0;if(c->complete)return GH_EFFECT_OK;
+ if(b->work->room==0x202&&c->request.bank==0xa8&&c->request.index==1&&
+    (!b->model||b->model->work!=b->work||!gh_enemy203_spawn_effect_request(b->model,c)))
+  return fail(c,0x306528,GH_EFFECT_UNSUPPORTED);
  if(!c->request.bank&&c->request.index==0x36&&
     (!b->model||b->model->work!=b->work||!gh_om3be_em0b_trail_request(b->model,c)))
   return fail(c,0x306838,GH_EFFECT_UNSUPPORTED);
@@ -6316,14 +6341,15 @@ int gh_effect_emad_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp
  return v&&v->type==0&&(emad_effect_binding(owner,v->record,v->actor,v->selector)||retained_emad_esp(owner,v));
 }
 
-/* Original 2022D0 creates A8:1 on the R104 stamp-zero boss. */
+/* Original205368 creates the same A8:1 on dependencies250 and251. */
 static int em03_spawn_row(const gh_game_effects *owner,gh_effect_view row,
  const gh_title_player_view *actor,const gh_title_player_view *selector)
 {
  if(!actor||actor!=selector||!actor->bytes||actor->size<0x1652||
     actor->original_vtable214!=0x4479c8||(w(actor->bytes+0x2fc)>>16)!=0x203||
-    w(actor->bytes+0x564)!=0x250||w(actor->bytes+0x1644)!=0x80000||
-    actor->bytes[0x1650]||actor->bytes[0x1651]||!row.bytes||row.size!=0x2f0||
+    !((w(actor->bytes+0x564)==0x250&&w(actor->bytes+0x1644)==0x80000&&!actor->bytes[0x1650])||
+      (w(actor->bytes+0x564)==0x251&&!w(actor->bytes+0x1644)&&actor->bytes[0x1650]==11))||
+    actor->bytes[0x1651]||!row.bytes||row.size!=0x2f0||
     w(row.bytes+4)!=0x00800000u||row.bytes[0xbe]!=29||
     row.bytes[0x133]||row.bytes[0x136])return 0;
  gh_effect_view est;
@@ -7459,11 +7485,13 @@ gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *e,unsigned slot
     !gh_effect_event_part_is_bound(view.record,view.actor,view.selector))
   return GH_EFFECT_ARGUMENT;
  const uint32_t tag=w(view.payload+0x23a);
- const int cut12=tag==0x000d0006u;
- const unsigned count=cut12?7:4;
  const uint32_t mode=w(view.payload+0x10c);
- if((!cut12&&tag!=0x00020001u)||(cut12?mode!=0x250cu:(mode!=2u&&mode!=0u))||
-    gh_effect_est_at_00306030(e,tag&0xffffu,tag>>16,&est)||!est.bytes||est.size<16+count*0x2f0||
+ unsigned count;
+ if(tag==0x000d0006u&&mode==0x250cu)count=7;
+ else if(tag==0x00070006u&&mode==0x2506u)count=8;
+ else if(tag==0x00020001u&&(mode==2u||!mode))count=4;
+ else return GH_EFFECT_ARGUMENT;
+ if(gh_effect_est_at_00306030(e,tag&0xffffu,tag>>16,&est)||!est.bytes||est.size<16+count*0x2f0||
     w(est.bytes+4)!=count||view.record.bytes!=est.bytes+16)
   return GH_EFFECT_ARGUMENT;
  e->native->esps[slot].initialized=1;
@@ -7532,6 +7560,23 @@ gh_effect_status gh_effect_create_esp_unlink_002b5ec0(gh_game_effects*e,unsigned
  if(v.previous==-1)e->native->slots[v.parent_emitter].first_esp_child=v.next;else e->native->esps[v.previous].next=v.next;esp_metadata*m=&e->native->esps[slot];m->parent_emitter=m->previous=m->next=-1;m->parent_serial=0;return GH_EFFECT_OK;
 }
 
+/* EV09 cut 5, EST 6, rows 0/1. EL3B and EL30 use the same short
+ * spring chain attached to part 4. Each link has a finite travel limit. */
+static int ev09_short_chain(const gh_game_effects *e,const gh_effect_esp_view *v)
+{
+ if(!v||v->type!=0x1f||!v->payload||v->payload_size!=0x400||
+    w(v->payload+0x23a)!=0x00060006u||!v->record.bytes||
+    !event_owns_row(e,0x00060006u,v->record)||!event_ev09_attached_record(v->record.bytes)||
+    !gh_effect_event_part_is_bound(v->record,v->actor,v->selector))return 0;
+ const uint8_t *r=v->record.bytes;
+ const uint32_t actor=w(r+0x2a0);
+ return (actor==0x063b0000u||actor==0x06300000u)&&
+    w(r)==0x1e0e8010u&&w(r+4)==0x00800000u&&w(r+0xbc)==0xff040001u&&
+    w(r+0x130)==0x1f000001u&&w(r+0x18c)==0x400&&!w(r+0x190)&&!w(r+0x194)&&
+    w(r+0x13c)==0x3d23d70au&&w(r+0x140)==0x3dcccccdu&&w(r+0x144)==0x3e4ccccdu&&
+    !w(r+0x148)&&w(r+0x14c)==0xbc23d70au&&!w(r+0x150);
+}
+
 int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(v&&v->type==0x24)return gh_effect_attack_esp_is_bound(e,v)||
@@ -7540,6 +7585,7 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
  if(!v)return 0;
  if(v->type==0x1f&&v->payload&&v->payload_size==0x400){
   const uint32_t tag=w(v->payload+0x23a);
+  if(ev09_short_chain(e,v))return 1;
   if((uint16_t)tag==6&&e&&e->event_registered_41c&&el10_short_trail(v->record)&&
      gh_effect_event_part_is_bound(v->record,v->actor,v->selector)){
    return event_owns_row(e,tag,v->record);
@@ -7719,10 +7765,11 @@ gh_effect_status gh_effect_create_esp_devil_trail_init_002f5788(gh_game_effects 
  const int ev07=w(p+0x23a)==0x000d0006u&&w(r)==0x1ebfa010u;
  /* 2F57B0 uses 16 when the original authored history byte is zero. */
  const unsigned count=ev07?16u:r[0x18d];
- if((ev07?(r[0x18d]||r[0x18e]||r[0x197]!=1):
+ const int short_chain=ev09_short_chain(e,&v);
+ if((!short_chain&&((ev07?(r[0x18d]||r[0x18e]||r[0x197]!=1):
      ((count!=15&&count!=20&&count!=25)||r[0x18e]!=5||r[0x197]))||
     w(r+0x13c)||w(r+0x140)!=0x3f800000||w(r+0x144)!=0x3e4ccccd||
-    w(r+0x148)||w(r+0x14c)!=0x3c23d70a||w(r+0x150)||
+    w(r+0x148)||w(r+0x14c)!=0x3c23d70a||w(r+0x150)))||
     r[0x191]||r[0x192]||r[0x193]||r[0x194]||w(p+0x2e0)||w(p+0x2dc))
   return GH_EFFECT_UNSUPPORTED;
  float position[4],zero[4]={0,0,0,1};
@@ -7762,11 +7809,14 @@ gh_effect_status gh_effect_create_esp_devil_trail_move_002f5bf8(gh_game_effects 
  const unsigned count=p[0x249];
  const size_t bytes=count*sizeof(float[4]);
  const int ev07=w(p+0x23a)==0x000d0006u&&w(v.record.bytes)==0x1ebfa010u;
+ const int short_chain=ev09_short_chain(e,&v);
  if(!m->trail_pools||!m->trail[2].pointer||!m->trail[3].pointer||
-    (ev07?(count!=16||v.record.bytes[0x18d]):
+    (short_chain?count!=4:ev07?(count!=16||v.record.bytes[0x18d]):
      ((count!=15&&count!=20&&count!=25)||count!=v.record.bytes[0x18d]))||
     m->trail[2].bytes!=bytes||m->trail[3].bytes!=bytes||
-    w(p+0x2dc)||w(p+0x310)||w(p+0x324)||w(p+0x328))
+    w(p+0x2dc)||(short_chain?(w(p+0x310)!=w(v.record.bytes+0x13c)||
+      w(p+0x314)!=w(v.record.bytes+0x140)||w(p+0x304)!=w(v.record.bytes+0x14c)):w(p+0x310))||
+    w(p+0x324)||w(p+0x328))
   return GH_EFFECT_UNSUPPORTED;
  float position[4],phase,increment;
  gh_effect_status status=gh_effect_node_world_position_native(e,0,slot,serial,position,policy,frontier);
@@ -7779,12 +7829,32 @@ gh_effect_status gh_effect_create_esp_devil_trail_move_002f5bf8(gh_game_effects 
  float point[25][4],velocity[25][4];
  memcpy(point,m->trail[2].pointer,bytes);
  memcpy(velocity,m->trail[3].pointer,bytes);
+ float spring,limit;
+ memcpy(&spring,p+0x314,4);memcpy(&limit,p+0x310,4);
+ if(!short_chain&&spring!=1.0f)return GH_EFFECT_UNSUPPORTED;
  for(unsigned i=count-1;i>0;--i)for(unsigned axis=0;axis<3;axis++)
   velocity[i][axis]=devil_trail_add(velocity[i][axis],
-      devil_trail_add(point[i-1][axis],-point[i][axis]));
- for(unsigned i=0;i<count-1;++i)for(unsigned axis=0;axis<3;axis++)
-  velocity[i][axis]=devil_trail_add(velocity[i][axis],
-      devil_trail_add(point[i+1][axis],-point[i][axis]));
+      devil_trail_mul(spring,devil_trail_add(point[i-1][axis],-point[i][axis])));
+ for(unsigned i=0;i<count-1;++i){
+  float delta[3];for(unsigned j=0;j<3;j++)delta[j]=devil_trail_add(point[i+1][j],-point[i][j]);
+  if(limit>0){
+   float squared=0;
+   for(unsigned j=0;j<3;j++)squared=devil_trail_add(squared,devil_trail_mul(delta[j],delta[j]));
+   const float length=sqrtf(squared);
+   if(!isfinite(length))return GH_EFFECT_UNSUPPORTED;
+   if(length>limit){
+    /* 2F5ED4 clamps the child before computing the forward spring.
+     * The corrective impulse uses the recomputed, rounded displacement. */
+    const float scale=limit/length;
+    for(unsigned j=0;j<3;j++){
+     point[i+1][j]=devil_trail_add(point[i][j],devil_trail_mul(delta[j],scale));
+     delta[j]=devil_trail_add(point[i+1][j],-point[i][j]);
+     velocity[i][j]=devil_trail_add(velocity[i][j],-devil_trail_mul(devil_trail_mul(delta[j],spring),.1f));
+    }
+   }
+  }
+  for(unsigned j=0;j<3;j++)velocity[i][j]=devil_trail_add(velocity[i][j],devil_trail_mul(delta[j],spring));
+ }
  float rate=1;
  if((w(p+0x11c)&0x100u)||(w((const uint8_t *)work+0x5e4)&0x20000u)){
   const gh_effects_frame_globals *globals=v.globals;
@@ -7792,7 +7862,7 @@ gh_effect_status gh_effect_create_esp_devil_trail_move_002f5bf8(gh_game_effects 
   memcpy(&rate,&globals->factor_741dc0,4);
   rate=devil_trail_mul(rate,work->canonical_rate574);
  }
- const float gravity=devil_trail_mul(0.01f,rate);
+ const float gravity=devil_trail_mul(short_chain?-.01f:.01f,rate);
  for(unsigned i=1;i<count;++i)for(unsigned axis=0;axis<3;axis++){
   if(axis==1)velocity[i][axis]=devil_trail_add(velocity[i][axis],gravity);
   velocity[i][axis]=devil_trail_mul(velocity[i][axis],0.8f);

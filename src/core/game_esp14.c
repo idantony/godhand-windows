@@ -884,6 +884,14 @@ static int ambient_position_profile(gh_effect_view record)
 {
     const uint8_t*r=record.bytes;
     if(!r||record.size!=0x2f0)return 0;
+    /* R202 SSD0 row2: same original301C20 radial operation, type0,
+     * X/Z amplitude9. The caller additionally proves canonical SSD ownership. */
+    if(word(r)==0x1efe0010u&&word(r+4)==0x00a00000u&&word(r+0xbc)==0x00ff0801u&&
+       r[0xbe]==0xff&&!r[0x128]&&!r[0x133]){
+        uint64_t hash=UINT64_C(14695981039346656037);
+        for(unsigned i=0;i<0x2f0;i++)hash=(hash^r[i])*UINT64_C(1099511628211);
+        if(hash==UINT64_C(0xc1cf6959d73443cb))return 1;
+    }
     const int idle=word(r)==0x1efe0010u&&word(r+0xbc)==0x00ff0701u&&word(r+0xc0)==0xffff0000u;
     const int burst=word(r)==0x1efe8010u&&word(r+0xbc)==0x00ff000bu&&word(r+0xc0)==0x00010000u;
     return (idle||burst)&&word(r+4)==0x00a01000u&&word(r+0x128)==0xff000100u&&

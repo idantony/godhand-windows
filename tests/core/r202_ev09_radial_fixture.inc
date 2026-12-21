@@ -1,5 +1,5 @@
-/* Real EV09 roster and original registered EST6/13/18. Stop requests on
- * unrelated rows isolate the six radial components; no cut is skipped in game. */
+/* Real EV09 roster and registered EST6/7/13/18. Stop requests isolate
+ * radial attachments, short chains and the EL10 nested effect. */
 typedef struct{gh_event_actor_factory*actors;unsigned count;int wrong;} ev09_fx_actors;
 static gh_effect_status ev09_fx_actor(void*opaque,uint16_t kind,uint8_t code,const gh_title_player_view**actor,const gh_actor_model**model,uint32_t*pc)
 {
@@ -27,8 +27,8 @@ static void check_ev09_radial_components(gh_game_effects*effects,gh_event_actor_
  const gh_camera_projection_display cd={&display.screen_width,&display.screen_height_bits,&display.pixel_aspect_bits,&display.initialized,GH_CAMERA_NATIVE_BINARY32_REFERENCE};
  gh_game_scene_aux profile={0};uint32_t clock=0;
  const gh_effects_frame_bindings update={.storage=storage,.work=work,.init=init,.globals=&globals,.profile=&profile,.clock=ev09_fx_clock,.clock_context=&clock,.atan_coeff=envelope.atan_coeff,.actors=&scene,.camera=&camera.camera,.display=&display,.policy=GH_STATIC_BINARY32_REFERENCE};
- const unsigned cuts[]={6,13,18},want[]={20,17,32};
- for(unsigned trial=0;trial<3;trial++){
+ const unsigned cuts[]={6,13,18,7},want[]={22,17,32,4};
+ for(unsigned trial=0;trial<4;trial++){
   const unsigned cut=cuts[trial];put_word(env.bytes+0x10,cut-1);put_word(env.bytes+0x14,0);
   gh_game_event_status pose=gh_event_actor_play_move_000014c8(play,bindings,&pc);if(pose)fprintf(stderr,"EV09 cut%u ActorPlay%d pc%X\n",cut,pose,pc);CHECK(!pose);
   const gh_game_mt entry_mt=init->random;gh_effect_create_call create={0};CHECK(!gh_effect_create_event_cut_begin_002fa158(&create,cut-1));
@@ -41,18 +41,23 @@ static void check_ev09_radial_components(gh_game_effects*effects,gh_event_actor_
   }
   gh_effect_status created=gh_game_effect_create_00306528(&create,&producer);
   if(created)fprintf(stderr,"EV09 cut%u create%d pc%X row%u stage%u\n",cut,created,create.frontier,create.row,create.stage);CHECK(!created&&create.complete&&create.row==create.count);
+  /* The first emitter creates the native effect owner. */
+  CHECK(!gh_effect_create_bind_trail_pools(effects,actors[3].model.pools));
   gh_event_camera_cut camera_cut;gh_event_camera_track track={.apply_motion=1};
   CHECK(!gh_event_camera_cut_at(data,cut-1,&camera_cut)&&camera_cut.primary&&!gh_motion_open_mtb3(data->data,data->bytes,camera_cut.primary_offset,&track.track));
-  gh_game_mt expected=entry_mt;for(unsigned i=0;i<create.count;i++)if(!create.est.bytes[16+i*0x2f0+0x28e]){uint32_t raw;CHECK(!gh_game_mt_next_0030f348(&expected,&raw));}CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
-  unsigned radial=0;
+  gh_game_mt expected=entry_mt;for(unsigned i=0;i<create.count;i++)if(!create.est.bytes[16+i*0x2f0+0x28e]&&!create.est.bytes[16+i*0x2f0+0x136]){uint32_t raw;CHECK(!gh_game_mt_next_0030f348(&expected,&raw));}CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
+  unsigned radial=0,chains=0,nested=0;
   for(unsigned i=0;i<256;i++){
    gh_effect_emitter_view v;if(gh_effect_create_emitter_at(effects,i,&v))continue;
    if(gh_effect_event_radial_emitter_is_bound(effects,&v)){++radial;CHECK(v.actor==&actors[3].object.view&&word(v.payload+0xf0)==0x44fc98&&word(v.payload+0x110)==0x24ff+cut);
     gh_effect_emitter_view wrong=v;uint8_t copied[0x2f0];memcpy(copied,v.record.bytes,sizeof(copied));wrong.record.bytes=copied;CHECK(!gh_effect_event_radial_emitter_is_bound(effects,&wrong));wrong=v;wrong.serial++;CHECK(!gh_effect_event_radial_emitter_is_bound(effects,&wrong));effects->event_registered_41c=0;CHECK(!gh_effect_event_radial_emitter_is_bound(effects,&v));effects->event_registered_41c=1;
    }
+   else if(!trial&&v.record.bytes[0x133]==0x1f)++chains;
+   else if(trial==3&&v.record.bytes[0x133]==0x10)++nested;
    else { /* Original302918 stop request, before unrelated child factories. */put_word(v.payload+0x114,word(v.payload+0x114)|0x40000000u);}
   }
-  CHECK(radial==2);unsigned born=0,seen[1024]={0},frames=0;int done=0;
+  CHECK(radial==(trial==3?0:2)&&chains==(trial?0:2)&&nested==(trial==3));
+  unsigned born=0,seen[1024]={0},frames=0,link_steps=0,child=0,parents=0;int done=0;
   uint8_t parent_pose[64];const gh_actor_part*part24=NULL;
   if(!trial){CHECK(!gh_actor_model_part_at(&actors[3].model,24,&part24));memcpy(parent_pose,part24->bytes+0x80,64);for(unsigned col=0;col<3;col++)for(unsigned row=0;row<3;row++){float value;memcpy(&value,part24->bytes+0x80+16*col+4*row,4);value*=(float)(col+2);memcpy(part24->bytes+0x80+16*col+4*row,&value,4);}}
   for(unsigned tick=0;tick<260&&!done;tick++){
@@ -73,14 +78,36 @@ static void check_ev09_radial_components(gh_game_effects*effects,gh_event_actor_
    gh_effect_status moved=gh_game_effects_frame_update_0030f228(&frame,&update);
    if(moved)fprintf(stderr,"EV09 cut%u tick%u FX%d pc%X emitter%u stage%u ESP%u/%u born%u\n",cut,tick,moved,frame.frontier,frame.emitter_index,frame.emitter_stage,frame.esp_call.slot,frame.esp_call.stage,born);
    CHECK(!moved);
-   for(unsigned i=0;i<1024;i++){gh_effect_esp_view v;if(!gh_effect_create_esp_at(effects,i,&v)&&v.serial!=seen[i]){seen[i]=v.serial;++born;CHECK(v.initialized&&(v.type==0||v.type==7||v.type==0x1a));if(!v.record.bytes[0x28e]){uint32_t raw;CHECK(!gh_game_mt_next_0030f348(&expected,&raw));}}}
+   for(unsigned i=0;i<1024;i++){
+    gh_effect_esp_view v;if(gh_effect_create_esp_at(effects,i,&v))continue;
+    if(v.type==0x1f){
+     const float *points=NULL,*other=NULL;unsigned length=0;
+     CHECK(!trial&&v.initialized&&gh_effect_esp_trail_is_bound(effects,&v));
+     CHECK(!gh_effect_create_esp_trail_view_edges(effects,i,v.serial,&points,&other,&length));
+     CHECK(length==4&&points&&!other&&v.payload[0x245]==1&&v.payload[0x246]==2);
+     for(unsigned j=0;j<16;j++)CHECK(isfinite(points[j]));
+     gh_effect_esp_view wrong=v;wrong.record.bytes+=4;
+     CHECK(!gh_effect_esp_trail_is_bound(effects,&wrong));
+     ++link_steps;
+    }
+    if(v.serial==seen[i])continue;
+    seen[i]=v.serial;++born;
+    CHECK(v.initialized&&(v.type==0||v.type==7||v.type==0x1a||v.type==0x1f||v.type==0x10));
+    /* Each ESP10 starts an independently seeded nested group 1 emitter. */
+    if(trial==3&&v.type==0x10){++parents;uint32_t raw;CHECK(!gh_game_mt_next_0030f348(&expected,&raw));}
+    if(trial==3&&v.type==0){CHECK(v.record.bytes==create.est.bytes+16+0x2f0);++child;}
+    if(!v.record.bytes[0x28e]){uint32_t raw;CHECK(!gh_game_mt_next_0030f348(&expected,&raw));}
+   }
+   /* The two persistent chains live until the cut sweep. The other
+    * six radial rows have already naturally finished by frame 185. */
+   if((!trial&&tick==185)||(trial==3&&tick==4)){unsigned next=0;CHECK(!gh_game_effect_sweep_003062a8(&storage,&next,6,-1,0,&pc));}
    CHECK(!memcmp(&expected,&init->random,sizeof(expected)));frames=tick+1;
    if(!trial&&tick==92)for(unsigned i=0;i<256;i++){gh_effect_emitter_view v;if(!gh_effect_create_emitter_at(effects,i,&v)&&gh_effect_event_radial_emitter_is_bound(effects,&v))for(unsigned col=0;col<3;col++){float basis[3];memcpy(basis,v.payload+0xb0+16*col,12);CHECK(fabsf(basis[0]*basis[0]+basis[1]*basis[1]+basis[2]*basis[2]-1)<.00001f);}}
    done=ev09_fx_empty(storage.emitters+0x26000,8)&&ev09_fx_empty(storage.esp+0x100000,32);
   }
-  fprintf(stderr,"EV09 radial cut%u born%u expected%u done%d frames%u\n",cut,born,want[trial],done,frames);CHECK(done&&born==want[trial]);if(!trial)memcpy(part24->bytes+0x80,parent_pose,64);
+  fprintf(stderr,"EV09 effects cut%u born%u expected%u done%d frames%u\n",cut,born,want[trial],done,frames);CHECK(done&&born==want[trial]);CHECK((trial||link_steps>2)&&parents==(trial==3?2u:0u)&&child==parents);if(!trial)memcpy(part24->bytes+0x80,parent_pose,64);
  }
  CHECK(!gh_effect_create_begin_native_shutdown(effects));gh_effect_create_forget_on_owner_destroy(effects);
  CHECK(!gh_scene_actors_reset_0012e800(&scene));free(init);work->canonical_rate574=old_rate;put_word((uint8_t*)work+0x5e4,old_flags);
- puts("PASS EV09 actual EL10 class2/EST6+13+18 full constructors/real parent+part/radial nativeESP births and natural lifetime/owner+row refusals/samecursor resume/native shutdown");
+ puts("PASS EV09 real radial particles, EL3B/EL30 four-point chains, EL10 nested sprite and cut sweeps");
 }

@@ -16558,7 +16558,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   gh_actor_motion_status e=gh_enemy202_move_bind_navigation(move,&s->step.nearcheck);
   if(!e&&((s->b.work->room==0x103&&enemy.enemy202->entry.request.object_kind==0x204&&
      enemy.enemy202->entry.request.entry_number<2)||
-     gh_enemy203_is_r104_entry(&enemy.enemy202->entry.request,s->b.work->room)||
+     gh_enemy203_is_boss_entry(&enemy.enemy202->entry.request,s->b.work->room)||
      gh_enemy252_is_r302_entry(&enemy.enemy202->entry.request,s->b.work->room)||
      (s->b.work->room==0x203&&enemy.enemy202->entry.request.dependency_kind==0x21c&&gh_enemy_stage2_is_cem00_entry(&enemy.enemy202->entry.request,0x203)))){
    const gh_cloth_step_bindings cloth={.templates=s->b.cloth_templates,.globals=s->b.cloth_globals,

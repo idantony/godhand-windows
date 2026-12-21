@@ -179,6 +179,7 @@ static void check_authored_event_roster(gh_disc *disc,const uint8_t *elf,size_t 
    CHECK(!gh_effect_esp_trail_is_bound(fx,&view));
   }
   if(e->event==9||e->event==0x10)check_r202_el10_nested(core,core_size,rows,e->actors,&work,&room,elf,elf_bytes,&play,&pb,env,&data,&config,e->event);
+  if(e->event==9||e->event==0x10)check_r202_contacts(core,core_size,rows,&work,&room,elf,elf_bytes,&play,&pb,env,&data,e->event);
   if(e->event==9)check_ev09_radial_components(fx,rows,e->actors,&work,&room,elf,elf_bytes,&play,&pb,env,&data);
   free(emitters);free(sprites);free(fx);free(core);
  }

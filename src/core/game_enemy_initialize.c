@@ -14,9 +14,9 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
     gh_enemy220_transform_request(r,work->room);
  const int r103=constructed_kind==0x204&&root->original_vtable214==0x4479c8&&gh_enemy204_is_r103_entry(r,work->room);
  const int r104=constructed_kind==0x203&&root->original_vtable214==0x4479c8&&
-    gh_enemy203_is_r104_entry(r,work->room);
+    gh_enemy203_is_boss_entry(r,work->room);
  const int r200=constructed_kind==r->object_kind&&root->original_vtable214==0x4479c8&&
-    gh_enemy_is_cem00_placement(r,work->room);
+    (gh_enemy_is_cem00_placement(r,work->room)||(gh_enemy203_is_r202_entry(r,work->room)&&r->entry_number));
  if(!devil&&!r103&&!r104&&!r200&&(r->object_kind!=0x202||(r->dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(r,work->room)))){s->frontier=0x2022d0;return GH_ACTOR_MODEL_UNSUPPORTED;}
  if(s->stage&&(s->root!=root||(s->request.object_kind!=r->object_kind||memcmp(s->request.position_xyz,r->position_xyz,12)||s->request.yaw_bits!=r->yaw_bits||s->request.flags!=r->flags||s->request.dependency_kind!=r->dependency_kind||s->request.dependency_flags!=r->dependency_flags||s->request.appearance!=r->appearance||s->request.entry_number!=r->entry_number)))return GH_ACTOR_MODEL_BUSY;
  uint8_t*p=root->bytes;
@@ -96,7 +96,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
        gh_game_effects_release_20c_00305778(s->effects,s->effect_bank):
        (s->request.dependency_kind==0x21a||s->request.dependency_kind==0x21e||s->request.dependency_kind==0x249||s->request.dependency_kind==0x248||s->request.dependency_kind==0x21d)?
        gh_game_effects_release_21a_00305778(s->effects,s->effect_bank):
-       s->request.dependency_kind==0x250?gh_game_effects_release_250_00305778(s->effects,s->effect_bank):
+       (s->request.dependency_kind==0x250||s->request.dependency_kind==0x251)?gh_game_effects_release_250_00305778(s->effects,s->effect_bank):
        gh_game_effects_release_204_00305778(s->effects,s->effect_bank)))){
   s->frontier=0x305778;return GH_ACTOR_MODEL_BUSY;
  }

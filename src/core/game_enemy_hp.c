@@ -21,10 +21,12 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
  const int devil=gh_enemy_entry_is_registered_transform(e);
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r103_boss=r103&&e->request.entry_number<2;
- const int r104_boss=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
+ const int r104_boss=gh_enemy203_is_boss_entry(&e->request,e->b.work->room);
+ const int r202_boss=r104_boss&&e->request.dependency_kind==0x251;
  const int r303_boss=gh_enemy278_is_r303_entry(&e->request,e->b.work->room);
  const int r302_boss=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
+    (gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number);
  const int r200_heavy=r200&&e->request.dependency_kind==0x20c;
  const int r604=gh_enemy225_is_r604_entry(&e->request,e->b.work->room);
  if(!save.bytes||save.size<GH_CORE_SAVE_BYTES||(!devil&&!r103&&!r104_boss&&!r200&&(e->request.object_kind!=0x202||
@@ -59,7 +61,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   else if(r200&&runtime_dependency==0x205)hp=hp205;
   else if(e->request.dependency_kind==0x20a||r200_heavy||(r200&&runtime_dependency==0x245))hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
-  uint32_t value=r604?1500u:r302_boss?(((const uint8_t *)e->b.work)[0x5b1]?1900u:3500u):r303_boss?1250u:r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
+  uint32_t value=r604?1500u:r302_boss?(((const uint8_t *)e->b.work)[0x5b1]?1900u:3500u):r303_boss?1250u:r202_boss?(((const uint8_t *)e->b.work)[0x5b1]?1400u:3300u):r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
   /* Original203108/20312C/203150 set fixed base HP before the2035CC bonus. */
   if(em06_boss)value=level==4?(runtime_dependency==0x208?1050u:runtime_dependency==0x20b?1220u:1000u):
       runtime_dependency==0x21c&&level==8?1000u:800u;

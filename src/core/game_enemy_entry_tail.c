@@ -27,7 +27,7 @@ static gh_actor_model_status initialize_springs(gh_enemy_entry_tail *s)
  memset(config,0,0x74); /* Original pointers are owned by the typed profile. */
  put(config,0,s->spring_profile.count);
  const int em52=entry->request.dependency_kind==0x252;
- put(config,0x38,em52?6:entry->request.dependency_kind==0x250?2:entry->request.dependency_kind==0x21c?5:4);put(config,0x3c,em52?0x3ba3d70a:0x3c75c28f);put(config,0x40,em52?0x3f000000:0x3f4ccccd);
+ put(config,0x38,em52?6:(entry->request.dependency_kind==0x250||entry->request.dependency_kind==0x251)?2:entry->request.dependency_kind==0x21c?5:4);put(config,0x3c,em52?0x3ba3d70a:0x3c75c28f);put(config,0x40,em52?0x3f000000:0x3f4ccccd);
  put(config,0x44,1);put(config,0x4c,0x3dcccccd);put(config,0x50,0x3f000000);
  put(config,0x5c,0x100);put(config,0x70,0x3f860a92);
  if(gh_event_spring_records_001038e0(&s->spring_profile,model,s->spring_records.pointer,
@@ -49,9 +49,10 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  if(!s||!e||e->stage!=8||!e->published||e->initialize.stage!=3||!e->initialize.model.model.ready||!e->b.init)return GH_ACTOR_MODEL_ARGUMENT;
  if(s->stage&&s->entry!=e)return GH_ACTOR_MODEL_BUSY;
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
- const int r104=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
+ const int r104=gh_enemy203_is_boss_entry(&e->request,e->b.work->room);
  const int r302=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
+    (gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number);
  if(!devil&&!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))){s->frontier=0x2022d0;return GH_ACTOR_MODEL_UNSUPPORTED;}
  if(!s->stage){s->entry=e;s->stage=1;}
  uint8_t*p=e->object.view.bytes;

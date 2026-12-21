@@ -13,8 +13,9 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
  if(s->stage&&s->hp!=hp)return GH_ACTOR_MOTION_BUSY;
  gh_enemy_entry*e=hp->tail->entry;uint8_t*p=e->object.view.bytes;
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
- const int r104=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
+ const int r104=gh_enemy203_is_boss_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
+    (gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number);
  if(!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room))))return GH_ACTOR_MOTION_ARGUMENT;
  if(!s->stage){const gh_object_view*r=&e->resource;if(!r->bytes||!r->file_extent_known||r->file_extent>r->size||r->file_extent<0xc10)return GH_ACTOR_MOTION_BOUNDS;
   size_t a,b;
@@ -61,7 +62,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
-   a=word(r->bytes,0x18f0);b=word(r->bytes,0x18f4);substate=1;
+   a=word(r->bytes,0x18f0);b=word(r->bytes,0x18f4);substate=e->request.appearance==11?0x77:1;
   }else if(r103){
    gh_enemy_initial_motion_selection selected;
    const gh_actor_model_status status=gh_enemy204_motion_select_002036b0(&e->request,r,&selected);

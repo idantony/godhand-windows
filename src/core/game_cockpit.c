@@ -585,7 +585,9 @@ gh_id_error gh_game_cockpit_register_boss_00206fc0(gh_game_cockpit *s,
  if(!s||!work||!actor||!actor->bytes||actor->size<0x1652||actor->original_vtable214!=0x4479c8)return GH_ID_ARGUMENT;
  uint16_t kind;memcpy(&kind,actor->bytes+0x2fe,sizeof(kind));
  const uint32_t dependency=u32(actor->bytes+0x564);
- if(!((work->room==0x104&&kind==0x203&&dependency==0x250)||
+ if(!((work->room==0x202&&kind==0x203&&dependency==0x251&&
+       !actor->bytes[0x1651]&&actor->bytes[0x1650]==11&&!u32(actor->bytes+0x1644)&&!u32(actor->bytes+0x164c))||
+      (work->room==0x104&&kind==0x203&&dependency==0x250)||
       (work->room==0x302&&kind==0x252&&dependency==0x252)))return GH_ID_ARGUMENT;
  if(s->single_boss_actor&&s->single_boss_actor!=actor)return GH_ID_BUSY;
  s->single_boss_actor=actor;return GH_ID_OK;

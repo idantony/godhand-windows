@@ -165,7 +165,8 @@ static int r104_203(const gh_enemy_ems_live *entry,uint32_t kind)
     const gh_enemy_actor *enemy=entry->enemy202;
     const gh_title_player_view *view=&entry->actor->view;
     return kind==0x203&&enemy&&view->size>=0x1978&&view->original_vtable214==0x4479c8&&
-        gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room);
+        (gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)||
+         gh_enemy203_is_r202_entry(&enemy->entry.request,enemy->entry.b.work->room));
 }
 
 static int stage2_cem00(const gh_enemy_ems_live *entry,uint32_t kind)
@@ -377,7 +378,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 if(gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
                     return stop(frontier,0x305778);
             }else if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&
-               dependency!=0x20a&&dependency!=0x227&&!(r104&&dependency==0x250)&&
+               dependency!=0x20a&&dependency!=0x227&&!(r104&&(dependency==0x250||dependency==0x251||dependency==0x205))&&
                /* 2020A0 bypasses the bank switch below dependency 208. */
                !(r200_live&&kind==0x225&&dependency==0x204)&&
                !(r200_live&&(dependency==0x201||dependency==0x205||dependency==0x206||dependency==0x240||dependency==0x24a))&&

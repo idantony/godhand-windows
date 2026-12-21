@@ -177,7 +177,7 @@ static gh_effect_status initial_colour(gh_esp_create_call*c,uint8_t*p,const uint
  unsigned mode=r[0x293];
  if(mode>1)return fail(c,0x302150,GH_EFFECT_UNSUPPORTED);
  const uint32_t tag=w(source+0x18c);
- const int ev07_child=mode==1&&(tag==0x00020001u||tag==0x000d0006u)&&
+ const int ev07_child=mode==1&&(tag==0x00020001u||tag==0x000d0006u||tag==0x00070006u)&&
     w(source+0x110)==UINT32_MAX&&source[0x214]==1&&w(r)==0x1ece0010u&&
     w(r+4)==0x00800000u&&w(r+0x134)==0x00010000u&&r[0xbe]==0xff;
  uint8_t tint[4];

@@ -555,6 +555,7 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
                 if(status&&!entry->enemy202)return GH_PLACE_MEMORY;
             }else if(gh_enemy204_is_r103_entry(&request,bindings->actor.entry.work->room)||
                      gh_enemy203_is_r104_entry(&request,bindings->actor.entry.work->room)||
+                     gh_enemy203_is_r202_entry(&request,bindings->actor.entry.work->room)||
                      gh_enemy_is_cem00_placement(&request,bindings->actor.entry.work->room)){
                 status=enter_202(entry,bindings,&request,frontier);
                 if(status&&!entry->enemy202)return GH_PLACE_MEMORY;
@@ -745,6 +746,7 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
     const int default20a=request->object_kind==0x202&&request->dependency_kind==0x20a&&
         (request->appearance==0||request->appearance==3);
     if(gh_enemy202_is_room_supported_profile(request,room)||default20a||gate_appearance3||
+       gh_enemy203_is_r202_entry(request,room)||
        (gh_enemy204_is_r103_entry(request,room)&&request->appearance==10)||
        gh_enemy_is_cem00_placement(request,room)){
         status=enter_202(entry,owner->bindings,request,frontier);
@@ -2273,7 +2275,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const uint8_t *bytes=actor->object.view.bytes;
         const unsigned kind=bytes[0x2fe]|(unsigned)bytes[0x2ff]<<8;
         const int r103=kind==0x204&&gh_enemy204_is_r103_entry(&actor->request,actor->b.work->room);
-        const int r104=kind==0x203&&gh_enemy203_is_r104_entry(&actor->request,actor->b.work->room);
+        const int r104=kind==0x203&&(gh_enemy203_is_r104_entry(&actor->request,actor->b.work->room)||gh_enemy203_is_r202_entry(&actor->request,actor->b.work->room));
         const int r302=kind==0x252&&entry&&entry->enemy202&&
             gh_enemy252_is_r302_entry(&actor->request,actor->b.work->room);
         const int r303=kind==0x278&&entry&&entry->enemy202&&
@@ -2316,10 +2318,10 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             for(unsigned i=0;i<owner->page[8];i++){
                 uint8_t *row=owner->room->active+EMS_ROWS_OFFSET+i*EMS_ROW_BYTES;
                 if(row[0x13]!=stamp)continue;
-                int16_t hp;
-                memcpy(&hp,bytes+0x54a,2);
-                if(hp<1)hp=1;
-                memcpy(row+0x16,&hp,2);
+                int16_t saved_hp;
+                memcpy(&saved_hp,bytes+0x54a,2);
+                if(saved_hp<1)saved_hp=1;
+                memcpy(row+0x16,&saved_hp,2);
                 break;
             }
         }
