@@ -29,7 +29,7 @@ typedef struct {
  gh_om_runtime_create create;
  gh_motion_sound_request sound;
  uint16_t selected_kind;
- uint8_t stage;
+ uint8_t stage,configured;
 } gh_om_box_item_drop;
 typedef struct {
  gh_motion_sound_request sound;
@@ -116,6 +116,8 @@ const gh_om_factory *gh_om_r101_cylinder_break_factory(const gh_actor_model *,ui
 uint32_t gh_om_carry_move_entry(const gh_title_player_view *);
 gh_object_step_status gh_om_carry_drop_0012b928(const gh_title_player_view *,
  const gh_title_player_view *,const gh_actor_part *);
+const gh_om_factory *gh_om410_r801_break_factory(const gh_actor_model *);
+int gh_om410_r801_configured_drop_owner(const gh_om_frame_state *,const gh_om_box_item_drop *,const gh_title_player_view *);
 const gh_om_factory *gh_om30a_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om305_break_factory(const gh_actor_model *,int retained);

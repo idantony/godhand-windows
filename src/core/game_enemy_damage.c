@@ -6055,6 +6055,10 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
   word(p+0x16d0)&0x846020u||word(p+0x16d4)&0x180040u||
   !isfinite(number(p+0x1740))||number(p+0x1740)>0||!isfinite(number(p+0x1734))||number(p+0x1734)>0)return 0;
  const unsigned state=word(p+0x2f4);
+ /* R801 A9 uses its own 3D3C motion/sequence before taking a punch. */
+ if(b->dependency==0x26a&&!gh_late_wait_pair(m,b->dependency))return state==0x1a900u||state==0x3a900u;
+ /* R806 returns to its own 25AC idle after the phase change. */
+ if(b->dependency==0x256)return state==0x10000u&&(word(p+0x16d4)&0x04001000u)==0x04001000u;
  if(gh_late_wait_pair(m,b->dependency))return state==0x16b00u||state==0x16c00u;
  return state==(b->dependency==0x250?0x10100u:b->dependency==0x264?0x10900u:0x10700u);
 }
@@ -11528,6 +11532,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int r104_braced_triangle=r104_triangle&&(grab_windup||angry_grab_windup||brace_windup)&&
             (behavior&0x800000u)&&!body->state->heat[0x10];
         const int r104_braced_kick=r104_back_circle&&(behavior&0x800000u);
+        if(late_square&&dependency==0x26a){
+            /* 20A828 dispatches EM6A to 20EF08 before the common reaction.
+             * A lethal Give07 with no partner or SEQ8 selects 1:1A at 20F1F0. */
+            if(word(p+0x748))return stop(frontier,0x2815d0);
+            if(half(p+0x54a))return stop(frontier,0x20f244);
+            put(p+0x2f4,0x1a01u);call->reacted=1;call->phase=5;return GH_ACTOR_MOTION_OK;
+        }
         if(late_square){
             /*20BB40 ->431620[Give07-1] ->20BB80/9C, before all live probes. */
             if(!half(p+0x54a)){
@@ -12890,8 +12901,9 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         (!manager_active&&!active_heat && (!save.bytes || save.size < 0xaf)))
         return stop(frontier, 0x271810);
     const unsigned costume = manager_active||active_heat ? 0 : gh_core_save_costume(save);
-    if (costume == 1 || costume == 3 || costume == 5 || costume == 7)
-        return stop(frontier, 0x271e58);
+    /* 446380 dispatches odd costumes 1..7 to 271E48 (CORE40).
+     * Amplified attacks branch earlier at 271D00. */
+    const int costume_flash=!amplified&&costume<8&&(costume&1u);
     const uintptr_t base = (uintptr_t)p, origin = (uintptr_t)actor->alias_f0;
     if (origin < base || origin - base > actor->size - 16)
         return stop(frontier, 0x271518);
@@ -12943,8 +12955,8 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         return stop(frontier, 0x30a2b0);
     call->impact = (gh_enemy202_impact_request){
         .position = {out_x, hit_y, out_z, 1.0f},
-        .bank = (manager_active||heat_wave||(active_heat&&!(transform_punch&&amplified))) ? 0 : 0x58,
-        .index = manager_active ? 0xc : (heat_wave||(active_heat&&!(transform_punch&&amplified))) ? 0x40 : amplified ? 0x12 : 0x10,
+        .bank = (manager_active||costume_flash||heat_wave||(active_heat&&!(transform_punch&&amplified))) ? 0 : 0x58,
+        .index = manager_active ? 0xc : (costume_flash||heat_wave||(active_heat&&!(transform_punch&&amplified))) ? 0x40 : amplified ? 0x12 : 0x10,
         .scale = 1.0f, .mode = -1,
     };
     /* 271CA4 retains the manager in a0 through the call to 292F08. */
@@ -13336,12 +13348,13 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         return stop(frontier, 0x271810);
     }
     const unsigned costume = manager_active||boosted_impact ? 0 : gh_core_save_costume(save);
-    if (costume == 1 || costume == 3 || costume == 5 || costume == 7)
-        return stop(frontier, 0x271e58);
+    /* 446380 dispatches odd costumes 1..7 to 271E48 (CORE40).
+     * Amplified attacks branch earlier at 271D00. */
+    const int costume_flash=!amplified&&costume<8&&(costume&1u);
     gh_actor_motion_status position_status=gh_enemy202_impact_position_00271518(enemy,call->impact.position,frontier);
     if(position_status)return position_status;
-    call->impact.bank=manager_active||boosted_impact ? 0 : 0x58;
-    call->impact.index=manager_active ? 0xc : boosted_impact ? 0x40 : amplified ? 0x12 : 0x10;
+    call->impact.bank=manager_active||boosted_impact||costume_flash ? 0 : 0x58;
+    call->impact.index=manager_active ? 0xc : (boosted_impact||costume_flash) ? 0x40 : amplified ? 0x12 : 0x10;
     call->impact.scale=1;
     call->impact.mode=-1;
     /* 292F08 tests the original actor byte before the unbound effect. */

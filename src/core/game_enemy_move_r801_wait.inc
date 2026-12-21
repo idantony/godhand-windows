@@ -10,7 +10,7 @@ static int r801_wait_selected_clip(const gh_enemy202_move *s,const gh_actor_moti
 int gh_enemy_r801_wait_sound_request(const gh_actor_model *model,const gh_motion_sound_request *q)
 {
  const gh_enemy_entry *e=model?model->enemy_entry:NULL;const gh_enemy202_move *s=e?e->reaction_move:NULL;
- if(!s||!q||s->runtime.entry!=e||s->runtime.motion!=model->motion_owner||s->pending_ai_pc!=0x23b968||
+ if(!s||!q||s->runtime.entry!=e||s->runtime.motion!=model->motion_owner||(s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620)||
     s->substate67_stage!=117||q!=&s->reaction_sound||s->reaction_resource_offset!=0x3d5c||!r801_wait_selected_clip(s,model->motion_owner))return 0;
  const uint8_t *p=e->object.view.bytes;const unsigned base=word(p+0x424);
  return q->model==model&&q->actor==&e->object.view&&!q->other_actor&&!q->part&&q->bank==1&&
@@ -25,7 +25,7 @@ static gh_actor_motion_status advance_r801_wait_0023b968(gh_enemy202_move *s,uin
     m->b.model->root.bytes!=p||p[0x17c3]>1||word(p+0x6ec))return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
  const int after=(s->substate67_stage>=ROTATE&&s->substate67_stage<=CUE_SOUND)||(s->substate67_stage>=5&&s->substate67_stage<SELECT);
  if(after&&!r801_wait_selected_clip(s,m))return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
- if(!after&&((word(p+0x2f4)&0xff00ffffu)!=0x6b00u||p[0x2f6]>1))return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!after&&((word(p+0x2f4)&0xff00ffffu)!=(s->pending_ai_pc==0x23c620?0x6c00u:0x6b00u)||p[0x2f6]>1))return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
  /* Move's continuation is new each frame. Recover the already issued own
   * pair from its completed C1, never draw/select it a second time. */
  if(!s->substate67_stage&&p[0x2f6]==1&&!s->reaction_resource_offset&&gh_actor_motion_bound_r801_wait(m))
@@ -79,8 +79,8 @@ static inline gh_actor_motion_status r801_choose_002705d8(gh_enemy202_move *s,ui
 {
  const gh_actor_motion *m=s->runtime.motion;
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||m!=&s->enemy->motion.motion||
-    s->runtime.entry->object.view.bytes!=p||s->pending_ai_pc!=0x23b968||
-    s->substate67_stage!=113||word(p+0x2f4)!=0x16b00u||(int16_t)half(p+0x54a)<=0||
+    s->runtime.entry->object.view.bytes!=p||(s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620)||
+    s->substate67_stage!=113||word(p+0x2f4)!=(s->pending_ai_pc==0x23c620?0x16c00u:0x16b00u)||(int16_t)half(p+0x54a)<=0||
     !r801_wait_selected_clip(s,m)||!m->motion.frames||!p[0x436]||m->step_stage||
     m->sequence_stage||m->sequence_pending||m->sequence_time!=(float)(m->motion.frames-1))
   return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);

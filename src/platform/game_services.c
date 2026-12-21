@@ -15260,6 +15260,9 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
         call->request.mode==-1&&call->request.selector==-1&&!call->configuration_positioned_yaw&&
         gh_om3be_em0b_registered_owner(model,NULL))&&
       !gh_om3be_r801_hit_effect_request(model,call)&&
+      !(call->configuration_positioned&&!call->request.actor&&!call->request.bank&&call->request.index==0xcb&&
+        call->request.mode==-1&&call->request.selector==-1&&!call->configuration_positioned_yaw&&
+        gh_om410_r801_break_factory(model)==&s->om_factory)&&
       !gh_om_r202_dagger_impact_request(model,call)))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
@@ -15841,11 +15844,12 @@ static gh_object_step_status om_spawn_positioned_item_002923e8(gh_game_services 
    return status==GH_PLACE_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE;
   }
   if(reset_pity)memset(s->b.init->enemies+0x534,0,4);
-  if(drop->selected_kind)w32(s->b.init->enemies+0x5a8,kind);
+  if(drop->selected_kind&&!drop->configured)w32(s->b.init->enemies+0x5a8,kind);
   if(!item){
    /* 29299C returns NULL after 2929A0 stored the last lottery item.
     * There is no object to initialize, position, sound or retire. */
-   if(drop->selected_kind==kind){drop->stage=6;return GH_OBJSTEP_OK;}
+   if(drop->selected_kind==kind&&!drop->configured){drop->stage=6;return GH_OBJSTEP_OK;}
+   if(drop->configured){*frontier=0x292650;return GH_OBJSTEP_UNSUPPORTED;}
    drop->stage=4;*frontier=0x31d000;return GH_OBJSTEP_UNSUPPORTED;
   }
   drop->stage=1;
@@ -15994,6 +15998,15 @@ static int registered_prop_drop_owner(const gh_game_services *s,const gh_om_box_
  return 0;
 }
 
+static int registered_om410_configured_drop(const gh_game_services*s,const gh_om_box_item_drop*d,const gh_title_player_view*source)
+{
+ if(!s->om_frames||s->b.work->room!=0x801)return 0;
+ for(size_t i=0;i<s->om_frames_capacity;i++){
+  const gh_om_frame_state*frame=s->om_frames+i;
+  if(&frame->box_item_drop==d)return frame->factory==&s->om_factory&&gh_om410_r801_configured_drop_owner(frame,d,source);
+ }
+ return 0;
+}
 static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_item_drop *drop,
  const gh_title_player_view *source,uint32_t *frontier)
 {
@@ -16015,9 +16028,10 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
   * Authenticate the live factory/model and its pending call, as for cylinders. */
  const int registered309=source_kind==0x309&&source->original_vtable214==0x4237e8&&
      registered_prop_drop_owner(s,drop,source,0);
- if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder&&!registered309)return GH_OBJSTEP_ARGUMENT;
+ const int configured410=registered_om410_configured_drop(s,drop,source);
+ if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder&&!registered309&&!configured410)return GH_OBJSTEP_ARGUMENT;
  const uint16_t kind=drop->selected_kind?drop->selected_kind:0x3d6;
- if(drop->selected_kind&&!gong&&!(box&&room==0x100)&&!registered309&&!cylinder&&
+ if(drop->selected_kind&&!configured410&&!gong&&!(box&&room==0x100)&&!registered309&&!cylinder&&
     !((box||arena_fixture)&&registered_prop_drop_owner(s,drop,source,0)))return GH_OBJSTEP_ARGUMENT;
  return om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind,frontier);
 }

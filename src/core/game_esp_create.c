@@ -42,6 +42,21 @@ static gh_effect_status source_flags(gh_esp_create_call*c,uint8_t*p,const uint8_
  flag(&bits,0x10000000u,(first&0x800000u)?(random_next(next)&1):(first&0x4000));flag(&bits,0x8000000u,(first&0x400000u)?(random_next(next)&1):(first&0x2000));next[0x103]=r[0xbf];flag(&bits,0x4000000u,first&0x200000);flag(&bits,0x2000000u,first&0x100000);put(next+0x11c,bits);next[0x23f]=next[0x23e]=r[0x130];store_float(next+0x240,(float)r[0x130]);
  if(first&0x1000)next[0x244]=(uint8_t)(random_next(next)%frames);else {int index=(int8_t)r[0x12f];next[0x244]=(uint8_t)(index<0||index>=(int)frames?0:index);}next[0x2a0]=(int8_t)r[0x2c9]>0?r[0x2c9]:(uint8_t)frames;uint16_t mode=w(source+0x1e4)?(uint16_t)h(source+0x1e4):(uint16_t)h(r+0xc);half(next+0x238,mode?mode:0xffffu);next[0x140]=r[0x290];memcpy(p,next,sizeof(next));return GH_EFFECT_OK;
 }
+/* ESP10's group1 children retain its explicit world scale. They have
+ * no actor scale provider: authenticate the original final-event group. */
+static int final_world_nested_scale(const gh_esp_create_call*c,const gh_effect_emitter_view*v)
+{
+ if(!v||!v->payload||v->payload_size!=0x260||v->actor||v->selector||v->model||v->part||
+    w(v->payload+0x18c)!=0xe0006u||w(v->payload+0x110)!=UINT32_MAX||
+    !v->record.bytes||v->record.size!=0x2f0||w(v->record.bytes+0x134)!=0x10000u||
+    w(v->record.bytes+0x2a0)||v->record.bytes[0xbe]!=0xff)return 0;
+ gh_effect_view est;if(gh_effect_est_at_00306030(c->b.storage.effects,6,14,&est)||!est.bytes)return 0;
+ const unsigned count=w(est.bytes+4);
+ if((count!=47&&count!=29)||est.size!=16+count*0x2f0)return 0;
+ const unsigned first=count==47?9:4,last=count==47?30:8;
+ for(unsigned i=first;i<=last;i++)if(v->record.bytes==est.bytes+16+i*0x2f0)return 1;
+ return 0;
+}
 static int authored_actor_scale(const gh_esp_create_call *c,float scale)
 {
  if(scale==1.0f)return 1;
@@ -52,7 +67,7 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
  /* 2A86A0 carries the original actor scale for each mirrored knockdown row. */
  const int mirrored_knockdown=(w(emitter.payload+0x1e8)&0x80u)&&
     gh_effect_knockdown_emitter_is_bound(&emitter);
- return mirrored_knockdown||gh_effect_em00_attack_emitter_is_bound(&emitter)||
+ return final_world_nested_scale(c,&emitter)||mirrored_knockdown||gh_effect_em00_attack_emitter_is_bound(&emitter)||
     gh_effect_stamp19_attack_part_is_bound(&emitter)||gh_effect_r200_attack_emitter_is_bound(c->b.storage.effects,&emitter)||
     gh_effect_r101_weapon_emitter_is_bound(&emitter)||
     gh_effect_player_attachment_emitter_is_bound(&emitter)||
@@ -136,7 +151,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      (offset==0x90&&!r[0x291]))continue;
   if(!isfinite(floating(r+offset)))return fail(c,0x30187c,GH_EFFECT_UNSUPPORTED);
  }
- const float scale=floating(source+0x1e0);if(!authored_actor_scale(c,scale)||(scale!=1.0f&&part<0))return fail(c,0x301cf4,GH_EFFECT_UNSUPPORTED);if(w(p+8)||w(p+0x10))return fail(c,0x2b6370,GH_EFFECT_UNSUPPORTED);
+ const float scale=floating(source+0x1e0);if(!authored_actor_scale(c,scale)||(scale!=1.0f&&part<0&&!final_world_nested_scale(c,emitter)))return fail(c,0x301cf4,GH_EFFECT_UNSUPPORTED);if(w(p+8)||w(p+0x10))return fail(c,0x2b6370,GH_EFFECT_UNSUPPORTED);
  uint8_t next[0x400];memcpy(next,p,sizeof(next));float angles[3],velocity[3],position[3];memcpy(angles,r+0x48,12);memcpy(velocity,r+0x54,12);memcpy(position,r+0x7c,12);uint32_t first=w(r);int mirrored=(source[0x1e8]&0x80u)!=0;
  if(!r[0x292]){float variation=random_range(next,floating(r+0x64),floating(r+0x68));for(unsigned axis=0;axis<3;axis++)if(first&(0x40u>>axis))angles[axis]=add(angles[axis],variation);}else {for(unsigned axis=0;axis<3;axis++)angles[axis]=add(angles[axis],mul(random_signed(next),floating(r+0x64+axis*4)));for(unsigned axis=0;axis<3;axis++)velocity[axis]=add(velocity[axis],mul(random_signed(next),floating(r+0x70+axis*4)));}
  if(mirrored){velocity[1]=-velocity[1];velocity[2]=-velocity[2];angles[1]=-angles[1];angles[2]=-angles[2];}
@@ -159,9 +174,9 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
   const int ev22_radial=w(source+0x18c)==0x000a0006u&&part>=0&&!r[0x133]&&
      w(r+0x2a0)==0x06100000u&&emitter->actor&&!emitter->selector&&
      gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL);
-  const int transform=ev22_radial||(w(source+0x18c)==0x00010058u&&part==0)||
+  const int transform=ev22_radial||gh_effect_final_radial_bound(c->b.storage.effects,w(source+0x18c),emitter->record,emitter->actor,emitter->selector)||(w(source+0x18c)==0x00010058u&&part==0)||
      (w(source+0x18c)==0x003d0058u&&part>=0)||
-     ((w(source+0x18c)==0x000a00c2u||w(source+0x18c)==0x000b00c2u||w(source+0x18c)==0x001d00c2u||w(source+0x18c)==0x001e00c2u)&&part==0&&r[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(emitter));
+     ((w(source+0x18c)==0x000a00c2u||w(source+0x18c)==0x000b00c2u||w(source+0x18c)==0x001d00c2u||w(source+0x18c)==0x001e00c2u||w(source+0x18c)==0x000f00c2u||w(source+0x18c)==0x002000c2u)&&part==0&&r[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(emitter));
   gh_effect_status status=transform?
      gh_effect_transform_position_00301c20(next,c->b.storage.effects,emitter,mirrored,scale,position,&f):
      (r[0x133]==9||r[0x133]==8||gh_effect_player_stun_row(emitter->record)||collateral||roulette_release||event_spark||

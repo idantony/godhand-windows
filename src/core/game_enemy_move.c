@@ -845,6 +845,7 @@ static gh_actor_motion_status camera_update_gate(gh_enemy202_move *s,const uint8
     return GH_ACTOR_MOTION_OK;
 }
 
+#include "game_enemy_ground_pose_scalar.h"
 static gh_actor_motion_status adjust_ground_pose_00275668(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_actor_part *root_part;
@@ -871,10 +872,13 @@ static gh_actor_motion_status adjust_ground_pose_00275668(gh_enemy202_move *s,ui
         float cap=mul(0.4f,scale);
         if(goal>cap)goal=cap;
     }
-    float history=sub(1,mul(rate,0.15f));
-    float current=add(mul(previous,history),mul(goal,sub(1,history)));
+    /* 27581C..27585C: retain the original scalar underflow boundary at
+     * its producer, before either1758 or the part0 translation is stored. */
+    float history=gh_ground_pose_scalar_sub(1,gh_ground_pose_scalar_mul(rate,0.15f));
+    float current=gh_ground_pose_scalar_add(gh_ground_pose_scalar_mul(previous,history),
+        gh_ground_pose_scalar_mul(goal,gh_ground_pose_scalar_sub(1,history)));
     if(current<0)current=0;
-    float next_y=sub(part_y,current);
+    float next_y=gh_ground_pose_scalar_sub(part_y,current);
     if(fesetenv(&env)||!isfinite(length)||!isfinite(current)||!isfinite(next_y))
         return stop(s,0x275838,GH_ACTOR_MOTION_UNSUPPORTED);
     memcpy(p+0x480,normal,12);
@@ -11516,6 +11520,7 @@ static int registered_em0a_wait(const gh_enemy202_move *s,const uint8_t *p)
 #include "game_enemy_move_r801_ac.inc"
 #include "game_enemy_move_r801_a6.inc"
 #include "game_enemy_move_r801_a3.inc"
+#include "game_enemy_move_r801_aaab.inc"
 
 static gh_actor_motion_status enemy_attack_record_contact_00262a10(gh_enemy202_move *s,uint8_t *p)
 {
@@ -18696,10 +18701,11 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
         if(s->pending_ai_pc==0x24b660)return advance_r801_ac_0024b660(s,p);
         if(s->pending_ai_pc==0x24a768)return advance_r801_a6_0024a768(s,p);
         if(s->pending_ai_pc==0x249ef8)return advance_r801_a3_00249ef8(s,p);
+        if(s->pending_ai_pc==0x24b218||s->pending_ai_pc==0x24b3d0)return advance_r801_aaab(s,p);
     }
     if(s->pending_ai_pc==0x249960&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)
         return advance_r801_a1_00249960(s,p);
-    if(s->pending_ai_pc==0x23b968&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)
+    if((s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)
         return advance_r801_wait_0023b968(s,p);
     if(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)
         return advance_substate6b_or_6c(s,p);

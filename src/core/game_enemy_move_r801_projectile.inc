@@ -1,11 +1,13 @@
 #include "game_actor_motion_r801_projectile.h"
+#include "game_actor_motion_r801_aaab.h"
 #include "game_actor_attached_sound.h"
 int gh_enemy_r801_projectile_sound_source(const gh_actor_model*m,const float*origin,int16_t program)
 {
  const gh_enemy_entry*e=m?m->enemy_entry:NULL;const gh_enemy202_move*s=e?e->reaction_move:NULL;
  return s&&e&&s->runtime.entry==e&&s->runtime.motion==m->motion_owner&&s->enemy&&
     s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
-    s->pending_ai_pc==0x24ae50&&s->substate67_stage==190&&gh_r801_projectile_source(e)&&
+    ((s->pending_ai_pc==0x24ae50&&s->substate67_stage==190&&gh_r801_projectile_source(e))||
+     (s->pending_ai_pc==0x24b3d0&&(s->substate67_stage==209||s->substate67_stage==210)&&gh_r801_aaab_source(e)))&&
     origin==s->r801_projectile_origin&&s->projectile_create[0].complete&&s->projectile_create[0].object&&
     ((s->r801_projectile_stage==2&&program==0x11c)||(s->r801_projectile_stage==3&&program==0x123));
 }

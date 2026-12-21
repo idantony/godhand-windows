@@ -1,6 +1,6 @@
-"""Verify enemy HP and reaction around a known contact in assisted CPU logs.
+"""Verify enemy HP and reaction around a contact in assisted CPU logs.
 
-A calibrated hit tick excludes earlier setup writes. A clean result verifies the
+Use a calibrated tick or find one unambiguous HP edge after a button press. A clean result verifies the
 observed edge only. It cannot establish the origin of the input or damage.
 """
 import argparse
@@ -48,6 +48,34 @@ def window(lines, room, stamp, tick, hp, damage, reactions=(1, 2), action=None):
                 before=hp, after=remaining, states=states)
 
 
+def find_press_contact(lines, room, stamp, hp, damage, mask, lead):
+    """Resolve an assisted contact even when an earlier movie shifts the route."""
+    if damage <= 0 or mask <= 0 or lead < 1:
+        raise ValueError("automatic selection needs positive damage, input mask and delay")
+    last_press = previous = match = None
+    for line in lines:
+        if line.startswith(b"QA_NATIVE_STATE "):
+            row = json.loads(line.partition(b" ")[2])
+            if row["room"] != room:
+                last_press = previous = None
+            elif row["input"][1] & mask == mask:
+                last_press = row["tick"]
+        elif line.startswith(b"NATIVE_ENEMY_STATE "):
+            row = json.loads(line.partition(b" ")[2])
+            if row["room"] != room or row["stamp"] != stamp:
+                continue
+            if (previous and last_press == row["tick"] - lead and
+                    previous["tick"] + 1 == row["tick"] and
+                    previous["hp"] == hp and row["hp"] == max(0, hp - damage)):
+                if match is not None:
+                    raise ValueError("multiple candidate contacts, specify a tick")
+                match = row["tick"]
+            previous = row
+    if match is None:
+        raise ValueError("no matching press and HP change")
+    return match
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("room", "stamp", "damage"):
@@ -56,10 +84,18 @@ def main():
     parser.add_argument("--case", nargs=3, action="append", required=True, metavar=("TICK", "HP", "LOG"))
     parser.add_argument("--action", type=lambda s: int(s, 0), nargs=2, metavar=("MODE", "ACTION"),
                         help="require this new mode and action at contact and on the next tick")
+    parser.add_argument("--press", type=lambda v: int(v, 0), nargs=2,
+                        metavar=("MASK", "DELAY"), help="required for an auto contact tick")
     args = parser.parse_args()
     result = []
     for tick, hp, path in args.case:
         with Path(path).open("rb") as lines:
+            if tick == "auto":
+                if not args.press:
+                    parser.error("an auto tick requires --press MASK DELAY")
+                tick = find_press_contact(lines, args.room, args.stamp,
+                                          int(hp), args.damage, *args.press)
+                lines.seek(0)
             row = window(lines, args.room, args.stamp, int(tick), int(hp), args.damage, args.reactions, args.action)
         result.append(row)
     if len({(r["kind"], r["dependency"]) for r in result}) != 1:

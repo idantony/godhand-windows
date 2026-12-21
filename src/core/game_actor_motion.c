@@ -12,6 +12,7 @@
 #include "game_actor_motion_r801_ac.h"
 #include "game_actor_motion_r801_a6.h"
 #include "game_actor_motion_r801_a3.h"
+#include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
@@ -2127,6 +2128,15 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r806_phase8d_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r406_ranged_binding(b)&&(rd(b->model->root.bytes+0x2f4)&0xffffu)==0x2300)
   return gh_r406_ranged_parameters(b,motion,candidate,start,blend,flags);
+ if(gh_r801_wait_binding(b)&&(b->model->root.bytes[0x2f5]==0xaa||b->model->root.bytes[0x2f5]==0xab))
+  return gh_r801_aaab_parameters(b,motion,candidate,start,blend,flags);
+ if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x1a){
+  const uint8_t *p=b->model->root.bytes;
+  const size_t row=0x3dec+8u*p[0x2f7];
+  return p[0x2f4]==1&&!p[0x2f6]&&p[0x2f7]<=1&&!p[0x54a]&&!p[0x54b]&&
+     !start&&blend==2&&flags==2u*p[0x17c3]&&b->resource_bytes>=row+8&&
+     motion==gh_r801_wait_word(b->resource+row)&&candidate==gh_r801_wait_word(b->resource+row+4);
+ }
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa3)
   return gh_r801_a3_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa6)
@@ -2137,7 +2147,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return gh_r801_a29_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa1)
   return gh_r801_a1_parameters(b,motion,candidate,start,blend,flags);
- if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x6b)
+ if(gh_r801_wait_binding(b)&&(b->model->root.bytes[0x2f5]==0x6b||b->model->root.bytes[0x2f5]==0x6c))
   return gh_r801_wait_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r401_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x96)
   return gh_r401_wait_parameters(b,motion,candidate,start,blend,flags);

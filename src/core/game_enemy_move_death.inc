@@ -1261,7 +1261,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             /* 25E97C consumes its draw although both arms name31A4. */
             if(dep!=0x264&&gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            s->reaction_resource_offset=dep==0x250?((draw&1u)?0xacc:0xad4):dep==0x260?0x31a4:
+            s->reaction_resource_offset=dep==0x256?((draw&1u)?0x340:0x338):
+                dep==0x250?((draw&1u)?0xacc:0xad4):dep==0x260?0x31a4:
                 ((word(p+0x16d4)&0x10000000u)?0x33a8:0x33b0);
             s->death_phase=dep==0x250?12:2;
             /* The optional EM64 companion call precedes C1. */

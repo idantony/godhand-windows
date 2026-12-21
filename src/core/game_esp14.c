@@ -533,7 +533,7 @@ gh_effect_status gh_esp04_initialize_002e64b0(gh_esp14_instance *s,
         !word(r + 0x16c) && r[0x12e] >= 7 && r[0x12e] <= 9;
     const int debris = om307 && word(r + 0x16c) == 2 && r[0x12e] == 2;
     const int held_impact = paired_throw && word(p + 0x23a) == 0x001900a8u && word(r + 0x170) == 3;
-    const int em6a = paired_throw && (word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u || word(p + 0x23a) == 0x001d00c2u || word(p + 0x23a) == 0x001e00c2u) && word(r + 0x170) == 3 &&
+    const int em6a = paired_throw && (word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u || word(p + 0x23a) == 0x001d00c2u || word(p + 0x23a) == 0x001e00c2u || word(p + 0x23a) == 0x000f00c2u || word(p + 0x23a) == 0x002000c2u) && word(r + 0x170) == 3 &&
         gh_effect_em6a_entry_esp_is_bound(b->effects, v);
     if (!v->target120_known_null || word(p + 0x120) || (!paired_throw && !heat_activation && !charge && !debris) ||
         (word(r + 0x170) && !held_impact && !em6a) || r[0x174] || word(r + 0x18c) || r[0x190] || r[0x191] || r[0x192])
@@ -758,7 +758,7 @@ gh_effect_status gh_esp04_move_after_base_002e6868(gh_esp14_instance *s,
     if (!(word(p + 0x2dc) & 1)) {
         const uint32_t impact_mode = word(p + 0x2d8);
         const int held_impact = impact_mode == 3 && (word(p + 0x23a) == 0x001900a8u ||
-            ((word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u || word(p + 0x23a) == 0x001d00c2u || word(p + 0x23a) == 0x001e00c2u) && gh_effect_em6a_entry_esp_is_bound(b->effects, &current)));
+            ((word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u || word(p + 0x23a) == 0x001d00c2u || word(p + 0x23a) == 0x001e00c2u || word(p + 0x23a) == 0x000f00c2u || word(p + 0x23a) == 0x002000c2u) && gh_effect_em6a_entry_esp_is_bound(b->effects, &current)));
         if (impact_mode && !held_impact) return GH_EFFECT_UNSUPPORTED;
         gh_effect_status status;
         switch (word(p + 0x2d4)) {
@@ -1045,7 +1045,7 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
         transform_wall_radial(effects,v->record);
     const int fade=tag==0x003d0058u&&gh_effect_devil_emitter_is_bound(effects,v)&&
         transform_fade_radial(v->record);
-    const int em6a=(tag==0x000a00c2u||tag==0x000b00c2u||tag==0x001d00c2u||tag==0x001e00c2u)&&v->record.bytes&&v->record.bytes[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(v);
+    const int em6a=(tag==0x000a00c2u||tag==0x000b00c2u||tag==0x001d00c2u||tag==0x001e00c2u||tag==0x000f00c2u||tag==0x002000c2u)&&v->record.bytes&&v->record.bytes[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(v);
     gh_effect_view ev22_est;
     const int ev22=tag==0x000a0006u&&v->actor&&!v->selector&&
         gh_effect_event_part_is_bound(v->record,v->actor,NULL)&&
@@ -1055,7 +1055,8 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
         (v->record.bytes==ev22_est.bytes+16+22*0x2f0||
          v->record.bytes==ev22_est.bytes+16+23*0x2f0||
          v->record.bytes==ev22_est.bytes+16+24*0x2f0);
-    if((!wall&&!fade&&!em6a&&!ev22)||(scale!=1.0f&&!em6a)||
+    const int ev33=gh_effect_final_radial_bound(effects,tag,v->record,v->actor,v->selector);
+    if((!wall&&!fade&&!em6a&&!ev22&&!ev33)||(scale!=1.0f&&!em6a)||
        (em6a&&scale!=number(word(v->payload+0x1e0))))return GH_EFFECT_UNSUPPORTED;
     return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
@@ -1136,7 +1137,7 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const int fade=v->type==0&&word(v->payload+0x23a)==0x003d0058u&&
         gh_effect_devil_esp_is_bound(effects,v)&&transform_fade_radial(v->record);
     const int event_spark=gh_effect_event_ev14_el5a_esp_bound(effects,v);
-    const int em6a=v->type==4&&(word(v->payload+0x23a)==0x000a00c2u||word(v->payload+0x23a)==0x000b00c2u||word(v->payload+0x23a)==0x001d00c2u||word(v->payload+0x23a)==0x001e00c2u)&&gh_effect_em6a_entry_esp_is_bound(effects,v);
+    const int em6a=v->type==4&&(word(v->payload+0x23a)==0x000a00c2u||word(v->payload+0x23a)==0x000b00c2u||word(v->payload+0x23a)==0x001d00c2u||word(v->payload+0x23a)==0x001e00c2u||word(v->payload+0x23a)==0x000f00c2u||word(v->payload+0x23a)==0x002000c2u)&&gh_effect_em6a_entry_esp_is_bound(effects,v);
     gh_effect_view ev22_est;
     const int ev22=v->type==0&&word(v->payload+0x23a)==0x000a0006u&&
         v->actor&&!v->selector&&word(r+0x2a0)==0x06100000u&&
@@ -1145,10 +1146,25 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         ev22_est.size==16+41*0x2f0&&word(ev22_est.bytes+4)==41&&
         (r==ev22_est.bytes+16+22*0x2f0||r==ev22_est.bytes+16+23*0x2f0||r==ev22_est.bytes+16+24*0x2f0);
     const int ev21=v->type==0x1f&&word(v->payload+0x23a)==0xa0006u&&ev21_flex_radial(v->record)&&gh_effect_esp_trail_is_bound(effects,v);
-    int supported=ev21||ev22||em6a||v->type==0x14||trail||collateral||roulette||wall||fade||event_spark||
+    const int ev33=(v->type==0x20||v->type==1)&&word(v->payload+0x104)==6&&
+        word(v->payload+0x10c)==0x24ffu+(word(v->payload+0x23a)>>16)&&
+        gh_effect_final_radial_bound(effects,word(v->payload+0x23a),v->record,v->actor,v->selector);
+    int supported=ev33||ev21||ev22||em6a||v->type==0x14||trail||collateral||roulette||wall||fade||event_spark||
         (v->type==0&&gh_effect_player_stun_row(v->record)&&gh_effect_player_attachment_esp_is_bound(effects,v))||(v->type==9&&gh_effect_esp_trail_is_bound(effects,v))||
         (v->type==8&&gh_effect_esp08_screen_row(v->record)&&!v->actor&&!v->selector&&v->parent_emitter==-1);
-    if (!supported || (flags & 0x10200000u) != 0x00200000u || (flags & 0x100000u))
+    gh_effect_view accumulating_est;
+    const uint32_t accumulating_tag=word(v->payload+0x23a);
+    const unsigned accumulating_index=accumulating_tag>>16;
+    const int accumulating=v->type==0x14&&!v->actor&&!v->selector&&flags==0x00b00000u&&
+        (accumulating_tag==0x000a0006u||accumulating_tag==0x000b0006u)&&
+        word(v->payload+0x10c)==0x24ffu+accumulating_index&&
+        !gh_effect_est_at_00306030(effects,6,accumulating_index,&accumulating_est)&&accumulating_est.bytes&&
+        ((accumulating_index==10&&word(accumulating_est.bytes+4)==51&&accumulating_est.size==16+51*0x2f0&&
+          (r==accumulating_est.bytes+16||r==accumulating_est.bytes+16+0x2f0||
+           r==accumulating_est.bytes+16+2*0x2f0||r==accumulating_est.bytes+16+49*0x2f0))||
+         (accumulating_index==11&&word(accumulating_est.bytes+4)==11&&accumulating_est.size==16+11*0x2f0&&
+          r==accumulating_est.bytes+16+3*0x2f0));
+    if (!supported || (flags & 0x10200000u) != 0x00200000u || ((flags & 0x100000u)&&!accumulating))
         return GH_EFFECT_UNSUPPORTED;
     gh_effect_esp_view canonical;
     if (gh_effect_create_esp_at(effects, slot, &canonical) ||
@@ -1178,9 +1194,11 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     float angle[3], amplitude = number(word(p + 0x26c)), step = number(word(p + 0x270));
     float prior[3], current[3], next[3];
     memcpy(angle, p + 0x260, 12);
-    gh_effect_status status = wave(r, angle, amplitude, prior, frontier);
+    gh_effect_status status = accumulating?GH_EFFECT_OK:wave(r, angle, amplitude, prior, frontier);
     if (status) return status;
-    for (unsigned i = 0; i < 3; ++i) pos[i] = add(add(pos[i], -accumulated[i]), -prior[i]);
+    /* Original2FD7D8: bit20 jumps to2FD874, bypassing removal of the
+     * cached accumulation and previous wave; current wave accumulates. */
+    if(!accumulating)for (unsigned i = 0; i < 3; ++i) pos[i] = add(add(pos[i], -accumulated[i]), -prior[i]);
     status = advance_wave(r, &amplitude, &step, angle, frontier);
     if (status) return status;
     status = wave(r, angle, amplitude, current, frontier);

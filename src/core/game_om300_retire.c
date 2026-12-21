@@ -1022,6 +1022,14 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  /* R200 OM325 inherits the pushable destructor. 199074 releases its
   * +650 box before 199084 calls the 1C7DE0 base. */
  if(kind==0x301||kind==0x325)return factory->bindings.work!=NULL;
+ /* 173A78 releases OL10's +650, then calls the existing1C7DE0 chain.
+  * Keep its immutable placed owner across prefix vtable rewrites on retry. */
+ if(kind==0x410){
+  const gh_om303_state*owner=(const gh_om303_state*)object->initialization;
+  return factory->bindings.work&&factory->bindings.work->room==0x801&&owner&&
+   object->view.size==0x8a0&&object->view.original_vtable214==0x420fe0&&
+   object->view.bytes[0x2f4]==3&&owner->stage==5&&owner->segments==object->view.bytes+0x660;
+ }
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
  return kind==0x42c||kind==0x42b||kind==0x421||kind==0x422||kind==0x426||kind==0x429||kind==0x420||kind==0x42d||kind==0x423||kind==0x428||kind==0x425||gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||gh_om_simple_box_kind(kind)||(gh_om_placed_weapon_kind(kind)&&kind!=0x382)||kind==0x35a||kind==0x34f||kind==0x40a||kind==0x40d||kind==0x41d||kind==0x424;

@@ -247,7 +247,13 @@ gh_pair_shape_status gh_collision_pairs_step_resume_002b9d58(gh_collision_pairs*
 gh_pair_shape_status gh_collision_pairs_step_002b9d58(gh_collision_pairs*m,gh_static_transform_policy policy,uint32_t*f){gh_collision_pair_frame frame={0};return gh_collision_pairs_step_resume_002b9d58(m,&frame,policy,f);}
 
 gh_pair_shape_status gh_collision_pair_shape_hit_at(const gh_collision_pair_shape*v,unsigned ordinal,gh_collision_pair_shape*other,uint32_t*distance){
- if(!valid(v)||!other||!distance)return GH_PAIR_SHAPE_ARGUMENT;unsigned count=w(v->record+0xd8);if(count>20||ordinal>=count)return GH_PAIR_SHAPE_ARGUMENT;shape_row*r=&v->manager->native_shapes->rows[v->index];unsigned index=r->hit_indices[ordinal];if(index>=v->manager->count)return GH_PAIR_SHAPE_ARGUMENT;shape_row*t=&v->manager->native_shapes->rows[index];if(!t->bound||t->serial!=r->hit_serials[ordinal])return GH_PAIR_SHAPE_ARGUMENT;*other=(gh_collision_pair_shape){v->manager,(uint8_t*)v->manager->records.pointer+(size_t)index*GH_COLLISION_RECORD_BYTES,index,t->serial};*distance=w(v->record+0x88+ordinal*4);return GH_PAIR_SHAPE_OK;
+ if(!valid(v)||!other||!distance)return GH_PAIR_SHAPE_ARGUMENT;unsigned count=w(v->record+0xd8);if(count>20||ordinal>=count)return GH_PAIR_SHAPE_ARGUMENT;shape_row*r=&v->manager->native_shapes->rows[v->index];unsigned index=r->hit_indices[ordinal];if(index>=v->manager->count)return GH_PAIR_SHAPE_ARGUMENT;shape_row*t=&v->manager->native_shapes->rows[index];
+ /* Original1FC924..938 filters the target's current flags AFTER sorting.
+  * 1FCBA0 retires it with bit200 and preserves the actual slot until sweep;
+  * an existing hit list must still be able to observe that inactive slot.
+  * Never renew a stale list through a different allocation serial. */
+ const uint8_t*target=(const uint8_t*)v->manager->records.pointer+(size_t)index*GH_COLLISION_RECORD_BYTES;
+ if(t->serial!=r->hit_serials[ordinal]||(!t->bound&&!(w(target)&0x200u)))return GH_PAIR_SHAPE_ARGUMENT;*other=(gh_collision_pair_shape){v->manager,(uint8_t*)v->manager->records.pointer+(size_t)index*GH_COLLISION_RECORD_BYTES,index,t->serial};*distance=w(v->record+0x88+ordinal*4);return GH_PAIR_SHAPE_OK;
 }
 
 gh_pair_shape_status gh_collision_pair_dispatch_002b8f48(unsigned a,unsigned b,gh_collision_pair_dispatch*out){

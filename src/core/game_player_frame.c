@@ -1296,9 +1296,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const uint32_t launch_type=w(source->bytes+0x610);
    /* The subtype 3 Give belongs to the launched OM3BE. Its owner
     * can be a registered transformation outside the opening room. */
-   const int r801=(launch_type==31||launch_type==36||launch_type==39||launch_type==40)&&b->model&&w(take+0x60)==3u&&
+   const int r801=(launch_type==31||launch_type==36||launch_type==37||launch_type==38||launch_type==39||launch_type==40)&&b->model&&w(take+0x60)==3u&&
       gh_om3be_r801_give(b->model->pools,b->work,source);
-   const int32_t power=r801?(launch_type==36?120:100):launch_type==3?30:
+   const int32_t power=r801?(launch_type==36?120:(launch_type==37||launch_type==38)?80:100):launch_type==3?30:
        launch_type==4&&w(take+0x60)==3u&&b->model&&
          gh_om3be_em0b_give(b->model->pools,b->work,source)?40:
        launch_type==0&&w(take+0x60)==3u&&b->model&&b->work->room==0x202&&

@@ -594,7 +594,7 @@ const gh_om_object*gh_om3be_r801_registered_owner(const gh_actor_model*m,const g
  const gh_object_view*r=&s->r801_resource;
  /* The issuing actor may have changed action. Never reread its AI or C1. */
  const unsigned kind=s->r801_issued_type;
- if((kind!=40&&kind!=39&&kind!=31&&kind!=36)||s->stage!=9||m->work->room!=0x801||w(p+0x610)!=kind||
+ if((kind!=40&&kind!=39&&kind!=31&&kind!=36&&kind!=37&&kind!=38)||s->stage!=9||m->work->room!=0x801||w(p+0x610)!=kind||
     s->shooter!= (s->r801_shooter?&s->r801_shooter->object.view:NULL)||!s->shooter||
     !r->source.owner||r->kind!=0x26a||!r->file_extent_known||
     gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)||
@@ -606,11 +606,12 @@ const gh_om_object*gh_om3be_r801_registered_owner(const gh_actor_model*m,const g
 #include "game_actor_motion_r801_projectile.h"
 #include "game_actor_motion_r801_a6.h"
 #include "game_actor_motion_r801_a3.h"
+#include "game_actor_motion_r801_aaab.h"
 gh_scene_placement_status gh_om3be_launch_r801_001bb548(gh_om3be_state*s,const gh_enemy_entry*e,
  const float origin[3],const float velocity[3],unsigned heat,unsigned type,const gh_effect_create_bindings*effects)
 {
  if(!s||!e||!origin||!velocity||!effects||s->stage<6||s->stage>9||
-    (type==40?!gh_r801_projectile_source(e):type==36?!gh_r801_a3_source(e):((type!=31&&type!=39)||!gh_r801_a6_source(e)))||
+    (type==40?!gh_r801_projectile_source(e):type==36?!gh_r801_a3_source(e):(type==37||type==38)?(!gh_r801_aaab_source(e)||gh_r801_aaab_row(e->initialize.model.model.motion_owner)!=(type==38?0x3da4u:0x3db0u)):((type!=31&&type!=39)||!gh_r801_a6_source(e)))||
     velocity[1]||(type!=31&&(velocity[0]||velocity[2]))||
     s->common.model.work!=e->b.work||s->common.model.pools!=e->b.pools||
     registered_3be_model(&s->common.model,NULL)!=s->common.object)return GH_PLACE_ARGUMENT;
@@ -625,7 +626,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
  unsigned heat,unsigned launch_type,const gh_effect_create_bindings *effects)
 {
  if(!s||!s->common.object||s->stage<6||!origin||!velocity||(!effects&&launch_type!=4)||
-    !shooter||!shooter->bytes||!heat||heat>5||(launch_type!=0&&launch_type!=3&&launch_type!=4&&!((launch_type==40||launch_type==39||launch_type==31||launch_type==36)&&launch_type==s->r801_issued_type&&s->r801_shooter&&shooter==&s->r801_shooter->object.view)&&!(s->r406_issued&&launch_type>=24&&launch_type<=26&&s->r406_shooter&&shooter==&s->r406_shooter->object.view))||
+    !shooter||!shooter->bytes||!heat||heat>5||(launch_type!=0&&launch_type!=3&&launch_type!=4&&!((launch_type==40||launch_type==39||launch_type==31||launch_type==36||launch_type==37||launch_type==38)&&launch_type==s->r801_issued_type&&s->r801_shooter&&shooter==&s->r801_shooter->object.view)&&!(s->r406_issued&&launch_type>=24&&launch_type<=26&&s->r406_shooter&&shooter==&s->r406_shooter->object.view))||
     (launch_type==4&&(!s->em0b_issued||!s->em0b_shooter||s->em0b_sound.other_actor!=shooter)))
   return GH_PLACE_ARGUMENT;
  gh_om_object *object=s->common.object;
@@ -651,7 +652,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
   s->stage=7;
  }
  /* 428FF0[39,40] share 1BB96C. Both hit once and expire. */
- if(s->stage==7&&(launch_type==36||launch_type==39||launch_type==40)){put(raw,0x624,0);s->stage=8;}
+ if(s->stage==7&&(launch_type==36||launch_type==37||launch_type==38||launch_type==39||launch_type==40)){put(raw,0x624,0);s->stage=8;}
  if(s->stage==7&&launch_type>=24&&launch_type<=26){
   if(launch_type==24){put(raw,0x61c,10);put(raw,0x618,0x40400000);s->stage=8;}
   else return fail(&s->common,launch_type==25?0x1bb730:0x1bb914,GH_PLACE_UNSUPPORTED);

@@ -98,6 +98,15 @@ gh_game_event_status gh_event_env_extra_move_with_save_00006ad8(
     if (status) return status;
     const uint32_t callback = read_word(env.bytes + 0x30);
     if (callback) {
+        if(callback==0x298338&&components->event_no==0x32){
+            const unsigned cut=read_word(env.bytes+0x10),frame=read_word(env.bytes+0x14);
+            if(!(frame&0x7fffffffu)&&(cut==0||cut==4)){
+                if(!pools||!meshes)return GH_EVENT_ARGUMENT;
+                if(gh_r100_scroll_layer_002db2b0(pools,meshes,30,0,frontier)||
+                   gh_r100_scroll_layer_002db2b0(pools,meshes,31,0,frontier))return GH_EVENT_CALLEE;
+            }
+            *frontier=0;return GH_EVENT_OK;
+        }
         if(callback==0x2987f8&&components->event_no==0x34){
             const unsigned cut=read_word(env.bytes+0x10),frame=read_word(env.bytes+0x14);
             if(!(frame&0x7fffffffu)&&(cut==0||cut==13||cut==14||cut==22||cut==23)){
@@ -378,6 +387,8 @@ static gh_game_event_status extra_play_init(gh_event_components *components,
     } else if (callback == 0x298278 && components->event_no == 0x21 &&
                config->record_address == 0x3c06dc) {
         write_word(env.bytes + 0x34, 0x2982a0);
+    } else if(callback==0x298310&&components->event_no==0x32&&config->record_address==0x3c07a8){
+        write_word(env.bytes+0x30,0x298338);
     } else if(callback==0x2987b0&&components->event_no==0x34&&config->record_address==0x3c07c0){
         write_word(env.bytes+0x30,0x2987f8);
         write_word(env.bytes+0x34,0x2988a8);

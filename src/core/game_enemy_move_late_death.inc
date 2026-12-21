@@ -1,10 +1,10 @@
 #include "game_actor_motion_late_take.h"
 #include "game_enemy_late_death.h"
-/* 443AC0[dep-205]:250->25E908,260->25E97C,264->25E9B0. */
+/* 443AC0[dep-205]:250->25E908,256->25E8A0,260->25E97C,264->25E9B0. */
 static int late_death_row(const gh_enemy202_move*s,const uint8_t*p)
 {
  const unsigned dep=word(p+0x564),r=(unsigned)s->reaction_resource_offset;
- return dep==0x250?(r==0xacc||r==0xad4):dep==0x260?r==0x31a4:
+ return dep==0x256?(r==0x338||r==0x340):dep==0x250?(r==0xacc||r==0xad4):dep==0x260?r==0x31a4:
   dep==0x264?r==((word(p+0x16d4)&0x10000000u)?0x33a8u:0x33b0u):0;
 }
 static int late_death_owner(const gh_enemy202_move*s,const uint8_t*p)

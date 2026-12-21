@@ -11,6 +11,35 @@ same actor handle was alive, took the hit, reached the final death state
 and disappeared. Compare a separate replay using Start with one that
 lets the event finish. Record combat skips and forced transitions explicitly.
 
+Run three branches from the same short entry when a boss blocks progress.
+Let the player survive lethal hits at one HP to exercise later attacks.
+Keep a separate run with unmodified player damage for knockout and retry.
+Use a one-HP enemy and an actual strike to test the defeat. A direct HP
+write to zero can start a room event before the combat code publishes a
+kill. Count that result only as an event test. Schedule the strike by the
+boss's update number so changing an earlier cut does not retime it.
+
+Separate an attack's active frames from its projectile timer. Verify the
+ground hit between volleys and the shot count on a firing frame. Capture
+the number of random draws. A sound sequence with zero variations can
+still select a descriptor with multiple samples. Check the requested
+program, the selected program and the sample again during voice reuse.
+
+For a large animated target, record the live collision centers and radii
+at the enemy's update ordinal. Sample the attack delay from a real input.
+Use the position of an exposed sphere at contact time to set up the test.
+The root origin can be several body lengths away. Separate the setup HP
+change from the actual attack and require an unbroken actor identity around
+contact. Verify which reaction the original dependency selects before
+classifying a zero-HP result. A room task may take over during recoil.
+
+When an earlier cutscene changes the absolute tick, run
+`scripts/check-hit-window.py --room 0x801 --stamp 0 --damage 3 --press 0x80 11 --case auto 1 LOG --reactions 1 1 --action 1 0x1a`.
+Use the route's own pressed mask and measured input-to-contact delay.
+Repeat `--case` to compare a full intro with an assisted skip. Multiple
+matching HP edges require an explicit contact tick. Keep the original
+damage trace alongside this check to distinguish a hit from a test write.
+
 If a long run diverges, compare the first unequal hit's rank, selector,
 power and pressure before changing the route. A higher rank can add
 pressure before the zero-HP decision even when the damage is identical.
@@ -777,6 +806,14 @@ and map the instruction back to the matching object's section. Verify its
 hash and bytes before using inline debug lines. Check the invalid operand
 against the runtime actor type. A closing motion can still own a queued
 effect after a hit changes the live action on the same update.
+
+When enabling longer events, audit every table indexed by cut number.
+A table storing both the start of each cut and the end of the last cut
+needs one extra entry. Check camera, lighting and fade consumers together.
+Exercise the actual longest event and compare each boundary against the
+sum of the original cut lengths. A corrupted track pointer may first fail
+in a later reader. Confirm diagnostic code is present in the specific
+compiled module before relying on the absence of a log line.
 
 Keep a crash comparison separate from a successful replay. Require the
 same seed and input hashes. Compare the last complete game state, actor

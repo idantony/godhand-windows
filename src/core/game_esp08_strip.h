@@ -2,6 +2,23 @@
 #define GH_GAME_ESP08_STRIP_H
 #include "game_effects_trans.h"
 
+/* Send only complete rows, in reverse packet order for equal-depth OT.
+ * The last packet submitted contains row zero. */
+typedef struct { unsigned count, first, rows; } gh_esp08_batch;
+static inline gh_esp08_batch gh_esp08_strip_batch(unsigned side,unsigned index)
+{
+ gh_esp08_batch batch={0};
+ if(side<2||side>GH_EFFECT_TRANS_QUAD_CAPACITY+1)return batch;
+ const unsigned width=side-1;
+ const unsigned limit=GH_EFFECT_TRANS_QUAD_CAPACITY/width;
+ batch.count=(width+limit-1)/limit;
+ if(index>=batch.count)return batch;
+ batch.first=(batch.count-1-index)*limit;
+ const unsigned remaining=width-batch.first;
+ batch.rows=remaining<limit?remaining:limit;
+ return batch;
+}
+
 /* REL-independent ESP08 mesh. 2EB6A8 reduces the next ring's alpha
  * before 2EB888 clears the outside ring. The center keeps full alpha. */
 static inline uint32_t gh_esp08_grid_color(uint32_t rgba,unsigned side,

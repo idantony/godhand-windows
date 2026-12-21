@@ -624,7 +624,7 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
             p.source!=GH_EFFECT_SURFACE_MATERIAL||p.destination!=GH_EFFECT_SURFACE_SCENE_COLOR||
             !p.material||p.tex0!=p.material->source_tex0||
             (trail?p.quad_count>GH_EFFECT_TRANS_QUAD_CAPACITY:
-                   !(p.quad_count==1||(wave&&p.quad_count==9)||(aura&&!p.quad_count))))
+                   !(p.quad_count==1||(wave&&p.quad_count&&p.quad_count<=GH_EFFECT_TRANS_QUAD_CAPACITY)||(aura&&!p.quad_count))))
             return GH_ID_UNSUPPORTED;
         if(marker){
             if(!p.inherits_scene_target||!p.writes_tex1||p.tex1!=0x60||p.inherited_sampler||
@@ -635,8 +635,9 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         }else if(wave){
             if(!p.inherits_scene_target||!p.inherited_sampler||p.writes_tex1||p.restores_scene_target||
                 !((p.order.bank==4&&p.order.depth==10&&p.alpha==UINT64_C(0x8000000044))||
-                  (p.order.bank==2&&p.order.depth>0&&p.order.depth<=1020&&p.quad_count==9&&
-                   p.alpha==UINT64_C(0x8000000048)))||p.test!=0x5000d||
+                  (p.order.bank==2&&p.order.depth>0&&p.order.depth<=1020&&
+                   (p.alpha==UINT64_C(0x8000000048)||p.alpha==UINT64_C(0x8000000041)||
+                    p.alpha==UINT64_C(0x8000000044))))||p.test!=0x5000d||
                 p.frame_mask||p.zbuf!=UINT64_C(0x13a0000f8)||p.restore_zbuf!=0x3a0000f8)
                 return GH_ID_UNSUPPORTED;
             sampler.clamp=p.clamp;sampler.clamp_known=true;
@@ -738,7 +739,7 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         // 2EAF70 restarts the strip at each row boundary. Core packets
         // retain cells in order, including any suppressed by the XYZ3 mask.
         uint32_t marker_z[4]={};
-        gh_static_gs_vertex vertices[9][4]={};
+        gh_static_gs_vertex vertices[GH_EFFECT_TRANS_QUAD_CAPACITY][4]={};
         for(unsigned i=0;i<p.quad_count;++i){
             const auto count=p.quads[i].vertex_count;
             if(count!=4&&!(wave&&(count==0||count==3)))return GH_ID_UNSUPPORTED;

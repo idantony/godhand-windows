@@ -12,7 +12,9 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
  if(!m||m->native_identity!=m||!m->enemy_entry||!m->work||!gh_enemy_entry_model_has_registered_resource(m))return NULL;
  const gh_enemy_entry*e=m->enemy_entry;const uint8_t*p=m->root.bytes;
  const gh_late_boss*b=gh_late_boss_placement(&e->request,m->work->room);
- if(!b||(b->kind!=0x260&&b->kind!=0x264)||(b->dependency!=0x260&&b->dependency!=0x250&&b->dependency!=0x264)||
+ const int em56=b&&b->kind==0x256&&b->dependency==0x256&&m->work->room==0x806;
+ const int em6a=b&&b->kind==0x26a&&b->dependency==0x26a&&m->work->room==0x801;
+ if(!b||(!em6a&&!em56&&((b->kind!=0x260&&b->kind!=0x264)||(b->dependency!=0x260&&b->dependency!=0x250&&b->dependency!=0x264)))||
   m!=&e->initialize.model.model||m->root.bytes!=e->object.view.bytes||m->root.size<0x1944||
   e->initialize.model.occurrence!=(b->dependency==0x250)||m->work!=e->b.work||m->pools!=e->b.pools||
   gh_late_take_word(p+0x214)!=0x4479c8||e->object.view.original_vtable214!=0x4479c8||gh_late_take_half(p+0x2fe)!=b->kind||
@@ -24,12 +26,13 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
  return b;
 }
 /* Both wait selectors use the EM60 23BFB0 quartet or the EM64
- * 23C018 fixed pair. Validate the live clip and sequence together. */
+ * 23C018 fixed pair, or the EM6A landing and wait clips. Validate the live clip and sequence together. */
 static inline unsigned gh_late_wait_pair(const gh_actor_motion *m,unsigned dep)
 {
  const uint8_t *r=m->b.resource;
- if(!r||(dep!=0x260&&dep!=0x264))return 0;
- const unsigned first=dep==0x264?0x33b8:0x31c4,end=dep==0x264?0x33c0:0x31e4;
+ if(!r||(dep!=0x260&&dep!=0x264&&dep!=0x26a))return 0;
+ const unsigned first=dep==0x26a?0x3d54:dep==0x264?0x33b8:0x31c4;
+ const unsigned end=dep==0x26a?0x3d64:dep==0x264?0x33c0:0x31e4;
  if(m->b.resource_bytes<end)return 0;
  for(unsigned i=first;i<end;i+=8)
   if(m->motion.offset==gh_late_take_word(r+i)&&m->sequence_offset==gh_late_take_word(r+i+4))return i;
@@ -40,7 +43,7 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
- unsigned row=b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048;
+ unsigned row=b->dependency==0x26a?0x3d3c:b->dependency==0x256?0x25ac:b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048;
  const unsigned blend=b->dependency==0x250?0:10;
  const unsigned wait=gh_late_wait_pair(m,b->dependency);
  if(wait)row=wait;
@@ -59,6 +62,6 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
  if(!gh_late_square_call(m))return 0;const uint8_t*p=m->b.model->root.bytes;
  const unsigned before=gh_late_take_word(p+0x17ac),hp=gh_late_take_half(p+0x54a);
  return before&&before<=gh_late_take_half(p+0x548)&&gh_late_take_word(p+0x17b4)==3&&
-  hp==(before>3?before-3:0)&&gh_late_take_word(p+0x2f4)==(hp?1u:2u);
+  hp==(before>3?before-3:0)&&gh_late_take_word(p+0x2f4)==(hp?1u:gh_late_take_word(p+0x564)==0x26a?0x1a01u:2u);
 }
 #endif

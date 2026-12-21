@@ -7,6 +7,23 @@
 /* Compare every possible cell against the original three-bit ADC history. */
 static void check_cell_masks(void)
 {
+ /* Reversing insertion order must reproduce the uninterrupted grid. */
+ CHECK(!gh_esp08_strip_batch(1,0).rows);
+ CHECK(!gh_esp08_strip_batch(GH_EFFECT_TRANS_QUAD_CAPACITY+2,0).rows);
+ for(unsigned side=2;side<=13;side++){
+  const unsigned width=side-1;
+  const unsigned count=gh_esp08_strip_batch(side,0).count;
+  unsigned next=0;
+  CHECK(count>0&&count<=width);
+  CHECK(!gh_esp08_strip_batch(side,count).rows);
+  for(unsigned i=count;i>0;i--){
+   const gh_esp08_batch batch=gh_esp08_strip_batch(side,i-1);
+   CHECK(batch.count==count&&batch.first==next&&batch.rows>0);
+   CHECK(batch.rows*width<=GH_EFFECT_TRANS_QUAD_CAPACITY);
+   next+=batch.rows;
+  }
+  CHECK(next==width);
+ }
  for(unsigned side=4;side<=5;side++)for(unsigned x=0;x<side;x++)for(unsigned y=0;y<side;y++){
   const unsigned outer=!x||!y||x+1==side||y+1==side;
   const unsigned center=side==5&&x==2&&y==2;

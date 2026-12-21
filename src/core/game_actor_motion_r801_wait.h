@@ -27,9 +27,10 @@ static inline int gh_r801_wait_pair(const gh_actor_motion_bindings *b,size_t mot
 static inline int gh_r801_wait_parameters(const gh_actor_motion_bindings *b,size_t motion,size_t seq,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!gh_r801_wait_binding(b)||start)return 0;const uint8_t *p=b->model->root.bytes;
- if((gh_r801_wait_word(p+0x2f4)&0xff00ffffu)!=0x6b00u||p[0x2f6]>1||p[0x17c3]>1)return 0;
+ const uint32_t state=gh_r801_wait_word(p+0x2f4)&0xff00ffffu;
+ if((state!=0x6b00u&&state!=0x6c00u)||p[0x2f6]>1||p[0x17c3]>1)return 0;
  /* Preserve2036B0's direct first-pose bind before its C2:0C attachment. */
- if(!blend&&!flags&&!p[0x2f6]&&motion==gh_r801_wait_word(b->resource+0x3d34)&&seq==gh_r801_wait_word(b->resource+0x3d38))return 1;
+ if(state==0x6b00u&&!blend&&!flags&&!p[0x2f6]&&motion==gh_r801_wait_word(b->resource+0x3d34)&&seq==gh_r801_wait_word(b->resource+0x3d38))return 1;
  return blend==10&&flags==2u*p[0x17c3]&&gh_r801_wait_pair(b,motion,seq);
 }
 /* The issued own clip remains valid through the enclosing2705D8 return. */

@@ -15,6 +15,7 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
   {0x17,13,{5,5,11,2,45}},{0x18,8,{0,3,8,1,39}},
   {0x22,10,{2,2,9,0,30}},
   {0x25,18,{1,4,21,2,68}},{0x26,9,{4,1,9,0,27}},
+  {0x32,17,{1,1,17,2,86}},
   {0x33,18,{5,9,23,2,78}},
   {0x8a,4,{1,1,3,1,12}}
  };
@@ -41,6 +42,7 @@ static inline int gh_boss_track_light(unsigned event,const uint8_t *p)
  }
  if(p[12]||p[15]||!id||id>4)return 0;
  if(event==0x22||event==0x8a)return !mode&&id<=3&&type==2&&!flag;
+ if(event==0x32)return !mode&&type==2&&(id==4?(flag==2||flag==6):(flag==0||flag==4));
  if(event==0x25){
   if(id==4)return !mode&&!type&&(flag==2||flag==3);
   return mode==0xffff&&type==2&&(flag==1||flag==5);
@@ -77,7 +79,9 @@ static inline int gh_boss_track_valid(const gh_boss_track_profile *profile,unsig
   if(component==14){
    if(!gh_boss_track_light(profile->event,p))return 0;
   }else if(component==10){
-   if(profile->event==0x8a){
+   if(profile->event==0x32){
+    if(p[3]!=(i?4:0)||frame||mode!=(i?2u:0x00200002u))return 0;
+   }else if(profile->event==0x8a){
     if(p[3]||frame||mode!=2u)return 0;
    }else if(profile->event==0x33){
     if(p[3]!=(i?13:0)||frame!=(i?101:0)||mode!=(i?0x50000002u:0x30000002u))return 0;

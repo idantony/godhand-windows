@@ -19,6 +19,43 @@ static int event_room_flash(const gh_game_effects *effects, uint32_t profile, gh
       row.bytes[0x133]==(i==0?6:i==1?8:0) && row.bytes[0xbe]==(i==1?0xfc:0xff);
  return 0;
 }
+static int final_room_burst_row(const gh_game_effects*effects,uint32_t profile,gh_effect_view row)
+{
+ if(!effects||profile!=0x20001u||!row.bytes||row.size!=0x2f0)return 0;
+ gh_effect_view est;if(gh_effect_est_at_00306030(effects,1,2,&est)||!est.bytes||est.size!=16+28*0x2f0||rd(est.bytes+4)!=28)return 0;
+ static const uint32_t keys[28][8]={
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ {0x1e360010u,0x00800000u,0x00ff0001u,0x00010000u,0xff000100u,0x00000001u,0x00000000u,0x00000000u},
+ {0x1ef60010u,0x00800000u,0x00ff0a01u,0xffff0000u,0xff000100u,0x00000001u,0x0000051eu,0x00000000u},
+ };
+ static const unsigned offsets[]={0,4,0xbc,0xc0,0x128,0x130,0x134,0x2a0};
+ for(unsigned i=0;i<28;i++)if(row.bytes==est.bytes+16+i*0x2f0){for(unsigned j=0;j<8;j++)if(rd(row.bytes+offsets[j])!=keys[i][j])return 0;return 1;}return 0;
+}
 static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_player_view*actor,int32_t kind,int emitter,uint32_t*f,unsigned*slot){
  uint8_t*base=emitter?b->emitters:b->esp;unsigned count=emitter?256:1024,stride=emitter?0x260:0x400,bits=emitter?0x26000:0x100000,bank=emitter?0x20:0x80;
  for(unsigned i=0;i<count;i++){
@@ -55,7 +92,9 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   if(emitter){
    gh_effect_emitter_view view;
    if(!gh_effect_create_emitter_at(b->effects,i,&view)&&view.payload==p&&
-      ((!actor&&!kind&&!view.actor&&!view.selector&&view.initialized&&
+      ((!actor&&kind==1&&view.initialized&&!view.actor&&!view.selector&&
+        final_room_burst_row(b->effects,profile,view.record))||
+       (!actor&&!kind&&!view.actor&&!view.selector&&view.initialized&&
         event_room_flash(b->effects,profile,view.record))||
        (ambient&&!view.actor&&!view.selector&&view.initialized&&
         gh_effect_ambient_row_is_bound(b->effects,ambient_index,view.record))||
@@ -83,7 +122,9 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   if(!emitter){
    gh_effect_esp_view view;
    if(!gh_effect_create_esp_at(b->effects,i,&view)&&view.payload==p&&
-      ((!actor&&!kind&&!view.actor&&!view.selector&&view.initialized&&
+      ((!actor&&kind==1&&view.type==0&&view.initialized&&!view.actor&&!view.selector&&
+        final_room_burst_row(b->effects,profile,view.record))||
+       (!actor&&!kind&&!view.actor&&!view.selector&&view.initialized&&
         event_room_flash(b->effects,profile,view.record))||
        (!actor&&kind==1&&view.type==8&&view.initialized&&!view.actor&&!view.selector&&
         view.parent_emitter==-1&&rd(p+0xf0)==0x44e820u&&

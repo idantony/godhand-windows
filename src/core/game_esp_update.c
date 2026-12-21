@@ -319,10 +319,10 @@ static gh_effect_status update_10(gh_esp_update_call *c,const gh_effect_esp_view
  const gh_esp_update_bindings *b=&c->b;
  const uint8_t *p=v->payload;
  const uint32_t tag=w(p+0x23a);
- const int cut_tag=tag==0x000d0006u||tag==0x00070006u;
+ const int cut_tag=tag==0x000d0006u||tag==0x00070006u||tag==0x000b0006u||tag==0x000e0006u;
  if(w(p+0x2b0)!=UINT32_MAX||w(p+0x2b4)!=1||w(p+0x2b8)||uh(p+0x2bc)||
     p[0x2be]||p[0x2bf]||p[0x2c0]||w(p+0x104)!=(cut_tag?6u:2u)||(!cut_tag&&tag!=0x00020001u&&tag!=0x00010001u)||
-    !gh_effect_event_part_is_bound(v->record,v->actor,v->selector))
+    (!gh_effect_event_part_is_bound(v->record,v->actor,v->selector)&&!gh_effect_event_world_esp10_bound(b->storage.effects,v)))
   return stop(c,0x2efd20,GH_EFFECT_UNSUPPORTED);
  if(!c->nested.active){
   float world[16],rotation[3],color[4];

@@ -2,8 +2,10 @@
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a29.h"
 #include "game_actor_motion_r801_ac.h"
+#include "game_actor_motion_r801_aaab.h"
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
+#include "game_enemy_ground_pose_scalar.h"
 #include "game_enemy_late_choice.h"
 #include "game_cloth_runtime.h"
 #include "game_enemy_row2.h"
@@ -95,7 +97,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   if(pressure==1&&frame+1==end)late_put(p+0x16d0,late_word(p+0x16d0)|0x01000000u);
   if(!frame){native_enemy.hitareas.created[0]=0;late_put(p+0x16f8,2);}
   if(pressure==2&&frame==end)native_enemy.hitareas.created[0]=0;
-  if(action_before==0xa9||action_before==0xa3||action_before==0xa6)move.impact_bindings.storage.emitters=NULL;
+  if(action_before==0xa9||action_before==0xa3||action_before==0xa6||action_before==0xab)move.impact_bindings.storage.emitters=NULL;
   gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes);
   if(!frame){
    C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x1fd610&&move.substate67_stage==7&&late_word(p+0x16f8)==2);
@@ -114,6 +116,12 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   if(row==0x3d5c&&frame==2&&!cue_accounted){C(!gh_game_mt_next_0030f348(&expected,&draw));cue_accounted=1;}
   if(frame==end&&pressure!=2){const unsigned draws=pressure>=4&&pressure<=7?2:1;for(unsigned i=0;i<draws;i++)C(!gh_game_mt_next_0030f348(&expected,&draw));}
   if(action_before==0xa2&&phase_before==2)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(action_before==0xaa&&native_enemy.motion.motion.sequence_time==2.0f){
+   /* The frame-two local 20/21 sound consumes one variation draw. */
+   uint32_t cue_draw;
+   C(!moved&&gh_r801_aaab_row(&native_enemy.motion.motion)==0x3da4);
+   C(!gh_game_mt_next_0030f348(&expected,&cue_draw));
+  }
   if(pressure==3&&action_before==0xac){
    const gh_actor_motion *ac=&native_enemy.motion.motion;
    C(!moved&&gh_r801_ac_row(ac)==0x3e14&&late_word(p+0x2f4)==0x1ac00);
@@ -153,6 +161,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
 
   C(!gh_se_voice_update(r801_audio.voices));
   if(pressure==3&&move.r801_ac_drawn)break;
+  if(action_before==0xaa&&native_enemy.motion.motion.sequence_time==2.0f)break;
   if(action_before==0xa2&&p[0x2f5]==0xa1){completed_a2=1;break;}
  }
  fprintf(stderr,"R801 trueMove row%X seed%u mirror%u pressure%u returned%u boundary%X\n",row,seed,mirror,pressure,returned,boundary);
@@ -163,7 +172,14 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  else if(pressure==3)C(!boundary&&returned==end+47&&late_word(p+0x2f4)==0x1ac00&&!late_word(p+0x5f0));
  else if(pressure==7&&!seed)C(completed_a2&&!boundary&&a2_phases==0x3f&&p[0x2f5]==0xa1&&late_word(p+0x604)==0);
  else if(pressure==7)C(boundary==0x306528&&p[0x2f5]==0xa9&&gh_r801_a29_row(&native_enemy.motion.motion)==0x3d3c);
- else{unsigned action=0;if(pressure==4){const uint32_t target_pc=late_word(elf+0x444bb0-0xff000+4*(draw%5u));action=late_word(elf+target_pc-0xff000+4)&0xffffu;}else if(pressure==7)action=(draw&1u)?0xa2:0xa9;else{const unsigned pick=pressure==6?draw%3u:draw&1u;action=pick==1?0xab:pick==2?0xa8:0xa6;}C(returned==end+1&&boundary&&p[0x2f5]==action);}
+ else{unsigned action=0;if(pressure==4){const uint32_t target_pc=late_word(elf+0x444bb0-0xff000+4*(draw%5u));action=late_word(elf+target_pc-0xff000+4)&0xffffu;}else if(pressure==7)action=(draw&1u)?0xa2:0xa9;else{const unsigned pick=pressure==6?draw%3u:draw&1u;action=pick==1?0xab:pick==2?0xa8:0xa6;}
+  C(p[0x2f5]==action);
+  if(action==0xaa)C(!boundary&&returned==end+4&&late_word(p+0x2f4)==0x1aa00u&&gh_r801_aaab_row(&native_enemy.motion.motion)==0x3da4);
+  else{
+   C(returned==end+1&&boundary);
+   if(action==0xab)C(boundary==0x306528&&gh_r801_aaab_row(&native_enemy.motion.motion)==0x3db0);
+  }
+ }
 
 
  r801_audio_close();native_enemy.entry.b.banks=NULL;
@@ -179,7 +195,37 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(language);free(em);free(rd);free(core);free(esp);free(emit);free(effects);
  fprintf(stderr,"PASS R%X nativeEntry-to-EM6A chooser returned%u boundary%X heap0\n",room_id,returned,boundary);
 }
-int main(int argc,char **argv){(void)r801_audio_sound;(void)r801_audio_finish;C(argc==2||argc==3);r801_test_a9_fx=argc==3;C(!r801_test_a9_fx||!strcmp(argv[2],"--a9-effects"));gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t bytes=(size_t)gh_disc_boot_elf_size(d);uint8_t *elf=malloc(bytes);C(elf&&!gh_disc_read_boot_elf(d,0,elf,bytes));if(r801_test_a9_fx){for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);}else{for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);check(d,elf,bytes,0x801,0x26a,0,0,1);check(d,elf,bytes,0x801,0x26a,0,0,2);check(d,elf,bytes,0x801,0x26a,1,1,2);check(d,elf,bytes,0x801,0x26a,0,0,3);for(unsigned c=4;c<=7;c++)for(unsigned seed=0;seed<2;seed++)check(d,elf,bytes,0x801,0x26a,seed,seed,c);check(d,elf,bytes,0x801,0x26a,0,1,7);check(d,elf,bytes,0x801,0x26a,0,1,8);check(d,elf,bytes,0x801,0x26a,1,0,8);
+static float r801_ground_number(uint32_t raw){float value;memcpy(&value,&raw,4);return value;}
+static uint32_t r801_ground_bits(float value){uint32_t raw;memcpy(&raw,&value,4);return raw;}
+static void test_ground_pose_underflow(void)
+{
+ fenv_t saved;C(!fegetenv(&saved));C(!fesetround(FE_TOWARDZERO));
+ /* Both observed failed Y values are exponent-zero negative operands. */
+ C(r801_ground_bits(gh_ground_pose_scalar_zero(r801_ground_number(0x80792bb3u)))==0x80000000u);
+ C(r801_ground_bits(gh_ground_pose_scalar_zero(r801_ground_number(0x807a10f5u)))==0x80000000u);
+ C(r801_ground_bits(gh_ground_pose_scalar_zero(r801_ground_number(0x007fffffu)))==0);
+ C(r801_ground_bits(gh_ground_pose_scalar_zero(r801_ground_number(0x00800000u)))==0x00800000u);
+ C(r801_ground_bits(gh_ground_pose_scalar_mul(r801_ground_number(0x00800000u),.5f))==0);
+ C(r801_ground_bits(gh_ground_pose_scalar_mul(r801_ground_number(0x80800000u),.5f))==0x80000000u);
+ C(r801_ground_bits(gh_ground_pose_scalar_mul(1,.5f))==0x3f000000u);
+ C(r801_ground_bits(gh_ground_pose_scalar_sub(r801_ground_number(0x00800001u),r801_ground_number(0x00800000u)))==0);
+ /* 275830's first underflow retires1758. 27585C then preserves authored
+  * part0 Y=0, instead of leaking a negative subnormal into149EB8. */
+ float history=gh_ground_pose_scalar_sub(1,gh_ground_pose_scalar_mul(1,.15f));
+ float current=gh_ground_pose_scalar_add(gh_ground_pose_scalar_mul(r801_ground_number(0x00800000u),history),
+     gh_ground_pose_scalar_mul(0,gh_ground_pose_scalar_sub(1,history)));
+ C(r801_ground_bits(current)==0);C(r801_ground_bits(gh_ground_pose_scalar_sub(0,current))==0);
+ current=.5f;
+ for(unsigned i=0;i<4096;i++){
+  current=gh_ground_pose_scalar_add(gh_ground_pose_scalar_mul(current,history),0);
+  uint32_t magnitude=r801_ground_bits(current)&0x7fffffffu;
+  C(!magnitude||magnitude>=0x00800000u);
+ }
+ C(r801_ground_bits(current)==0);
+ C(!fesetenv(&saved));
+}
+
+int main(int argc,char **argv){test_ground_pose_underflow();(void)r801_audio_sound;(void)r801_audio_finish;C(argc==2||argc==3);r801_test_a9_fx=argc==3;C(!r801_test_a9_fx||!strcmp(argv[2],"--a9-effects"));gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t bytes=(size_t)gh_disc_boot_elf_size(d);uint8_t *elf=malloc(bytes);C(elf&&!gh_disc_read_boot_elf(d,0,elf,bytes));if(r801_test_a9_fx){for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);}else{for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);check(d,elf,bytes,0x801,0x26a,0,0,1);check(d,elf,bytes,0x801,0x26a,0,0,2);check(d,elf,bytes,0x801,0x26a,1,1,2);check(d,elf,bytes,0x801,0x26a,0,0,3);for(unsigned c=4;c<=7;c++)for(unsigned seed=0;seed<2;seed++)check(d,elf,bytes,0x801,0x26a,seed,seed,c);check(d,elf,bytes,0x801,0x26a,0,1,7);check(d,elf,bytes,0x801,0x26a,0,1,8);check(d,elf,bytes,0x801,0x26a,1,0,8);
  r801_test_a9_fx=1;
  for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);
  }free(elf);gh_disc_close(d);return 0;}
