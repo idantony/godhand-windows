@@ -1,6 +1,9 @@
 #include "game_effects_frame.h"
 #include "r202_boss_opening_fixture.inc"
 #include "r202_escort_fixture.inc"
+#ifdef GH_TEST_R202_HOLD_FX
+#include "r202_hold_fx_fixture.inc"
+#endif
 #ifdef GH_TEST_R202_MELEE_FX
 #include "r202_melee_fx_fixture.inc"
 #endif
@@ -137,7 +140,15 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #ifdef GH_TEST_R202_DEATH
  r202_death_room=&room;
 #endif
+#ifdef GH_TEST_R202_HOLD_FX
+ (void)verify_r202_boss_opening;
+ verify_r202_hold_fx(disc,owner,&b,&bundle,elf,elf_size);
+#else
+ #ifdef GH_TEST_R202_MELEE_FX
+ r202_grab_receiver_owner=owner;
+#endif
  verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
+#endif
  unsigned emitters=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v={0};if(gh_effect_create_emitter_at(effects,i,&v))continue;
   if(!v.actor){C(!v.selector&&!v.model&&(word(v.payload+0x18c)&0xffffu)==3&&gh_effect_ambient_row_is_bound(effects,word(v.payload+0x18c)>>16,v.record));continue;}
   if(word(v.payload+0x18c)==0x00020058u){C(gh_effect_stamp19_death_part_is_bound(&v));continue;}

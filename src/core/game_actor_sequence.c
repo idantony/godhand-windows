@@ -1,4 +1,5 @@
 #include "game_actor_sequence.h"
+#include "game_actor_motion_r202_grab_receiver.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
@@ -102,7 +103,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     * Phase0 binds1A7C before PL00 becomes1; phases2/4 bind1A84/1A8C
     * before becoming3/5. Do not confuse these with MD2's C88 impact. */
    if((state==0x00010901u||state==0x00030901u||state==0x00050901u)&&
-      gh_enemy203_is_r104_entry(&entry->request,m->work->room)&&
+      (gh_enemy203_is_r104_entry(&entry->request,m->work->room)||gh_actor_motion_bound_r202_pair(s))&&
       gh_enemy_entry_model_has_registered_resource(owner))r104_pair_phase=m->root.bytes[0x2f6];
    if(md2_pair||twin_grab||exchanged_escape||r104_pair_phase){
     const gh_actor_motion_invocation *call=&s->original_call;

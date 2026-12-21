@@ -11,6 +11,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_entry.h"
 #include "game_actor_motion_r202_melee.h"
+#include "game_actor_motion_r202_grab_receiver.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_card_air.h"
@@ -1024,6 +1025,10 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const uint8_t *charge=r104_em03_voice_actor(v);
  if(!charge&&request==55&&program==55&&v->source_owner&&!v->direct_request&&v->model&&
     gh_actor_motion_bound_r202_brace(v->model->motion_owner)&&w(v->model->root.bytes+0x2f4)==0x12100)
+  charge=v->model->root.bytes;
+ if(!charge&&v->source_owner&&!v->direct_request&&v->model&&v->model->root.bytes&&v->model->root.size>=0x2f8&&
+    h(v->model->root.bytes+0x2f4)==0x4c00&&
+    gh_actor_motion_bound_r202_hold(v->model->motion_owner,v->model->root.bytes[0x2f6]))
   charge=v->model->root.bytes;
  /* Deferred PCM setup can observe the newly opened reaction at phase 3. */
  const uint16_t em03_state=charge?h(charge+0x2f4):0;
@@ -2938,6 +2943,8 @@ static int centered_enemy_motion_profile(const struct voice *v,int16_t bank,int1
  const gh_actor_model *model=v->model;
  if(!bank&&!program&&!v->requested_bank&&!v->requested_program&&v->part_index==-1){
   const uint8_t *actor=r104_em03_voice_actor(v);
+  if(!actor&&v->source_owner&&!v->direct_request&&model&&
+     gh_actor_motion_bound_r202_hold(model->motion_owner,3))actor=model->root.bytes;
   /* EM03 row 1A6C, SEQ 2FD900 frame 5. */
   return actor&&h(actor+0x2f4)==0x4c00&&actor[0x2f6]==3&&!actor[0x2f7]&&
      !w(p)&&w(p+4)==0x01000000u&&w(p+8)==0x264u&&w(p+12)==0x00230000u&&
@@ -2959,7 +2966,8 @@ static int centered_enemy_motion_profile(const struct voice *v,int16_t bank,int1
     !model||!model->work||!model->root.bytes||model->root.size<0x300)return 0;
  const uint8_t *actor=model->root.bytes;
  /* The R104 escape sequence shares CORE 70 with the R100 turn. */
- const int grab_escape=program==0x70&&model->work->room==0x104&&
+ const int grab_escape=program==0x70&&
+    (model->work->room==0x104||gh_actor_motion_bound_r202_pair(model->motion_owner))&&
     model->root.original_vtable214==0x41d220&&h(actor+0x2fe)==0x100&&
     w(actor+0x2f4)==0x00050901u;
  const int linked_turn=program==0x70&&v->sequence_linked_turn&&
@@ -3507,12 +3515,14 @@ static int r202_locomotion_step(const struct voice *v,const gh_sequence_sound_pr
  if(!origin||!m||!gh_actor_motion_r202_entry_owner(&m->b)||v->request_key!=&m->pending_sound||
     origin->source_bank||origin->source_program!=0xaa||origin->source_flags||origin->variations||
     origin->resource!=m->b.resource||origin->resource_bytes!=m->b.resource_bytes||origin->sequence_offset!=m->sequence_offset||
-    !gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,2,h(v->model->root.bytes+0x2f4)==0x800?0:1,0)||m->start_frame_bits)return 0;
+    !gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,2,1,0)||m->start_frame_bits)return 0;
  const uint8_t *p=v->model->root.bytes,*r=origin->resource;const unsigned mode=h(p+0x2f4),index=(unsigned)origin->record_index;
  if(p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
  size_t row=0;unsigned sample=0;
  if(mode==0x500&&p[0x2f6]==1&&!p[0x2f7]&&m->blend_frames==10)
   return m->motion.offset==w(r+0x18f8)&&m->sequence_offset==w(r+0x18fc);
+ if(mode==0x700&&p[0x2f6]==1&&p[0x2f7]<=1&&m->blend_frames==10)
+  return m->motion.offset==w(r+0x1900)&&m->sequence_offset==w(r+0x1904);
  if(mode==0x600&&p[0x2f6]==1&&m->blend_frames==10&&index<4){static const unsigned samples[]={8,17,26,36};row=0x1908;sample=samples[index];}
  if(mode==0xb00&&p[0x2f6]==5&&m->blend_frames==10&&!index){row=0x1944;sample=7;}
  if(mode==0x4b00&&p[0x2f6]==1&&!p[0x2f7])return gh_actor_motion_bound_r202_grab(m);
@@ -5114,7 +5124,7 @@ static int r104_pair_core29_source(const struct voice *v)
  return v->sequence_r104_pair==1&&v->source_owner&&v->part_index==-1&&
     !v->requested_bank&&v->requested_program==0x29&&
     (!v->setup_stage||(!v->info.bank&&v->info.program==0x29))&&
-    m&&m->native_identity==m&&m->bound&&m->parts_ready&&m->work&&m->work->room==0x104&&
+    m&&m->native_identity==m&&m->bound&&m->parts_ready&&m->work&&(m->work->room==0x104||m->work->room==0x202)&&
     m->root.bytes&&m->root.size>=GH_TITLE_PLAYER_BYTES&&m->root.original_vtable214==0x41d220&&
     w(m->root.bytes+0x214)==0x41d220&&h(m->root.bytes+0x2fe)==0x100&&
     r->kind==0x203&&r->bytes&&r->file_extent_known&&r->file_extent<=r->size&&r->file_extent>=0x1a84&&
@@ -5127,9 +5137,9 @@ static int player_heat_finish_voice(const struct voice *v,int16_t bank,int16_t p
 {
  const gh_actor_model *m=v->model;
  if(!v->source_owner||!m||!m->work||!m->root.bytes||m->root.size<=0x1684||
-    !gh_player_heat_room(m->work->room)||m->root.original_vtable214!=0x41d220||
+    m->root.original_vtable214!=0x41d220||
     h(m->root.bytes+0x2fe)!=0x100||
-    !((w(m->root.bytes+0x2f4)==0x00010900u&&m->root.bytes[0x1684]==1)||
+    !((gh_player_heat_room(m->work->room)&&w(m->root.bytes+0x2f4)==0x00010900u&&m->root.bytes[0x1684]==1)||
       (program==0x29&&r104_pair_core29_source(v)))||
     bank||v->requested_bank||v->requested_program!=program||
     v->part_index!=-1)return 0;
@@ -5644,7 +5654,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
        w(candidate->model->root.bytes+0x2f4)==0x00030801u))||
      r103_boss_throw_player_voice_model(candidate)||r103_hold_death_player_voice(candidate)||
      /* 11BF20 calls CORE D6 while the lethal R104 hold still owns PL00. */
-     (candidate->model->work->room==0x104&&h(candidate->model->root.bytes+0x2f4)==0x0901&&
+     ((candidate->model->work->room==0x104||gh_actor_motion_bound_r202_pair(candidate->model->motion_owner))&&
+      h(candidate->model->root.bytes+0x2f4)==0x0901&&
       candidate->model->root.bytes[0x2f6]==3&&!candidate->model->root.bytes[0x2f7])||
      (candidate->model->work->room==0x100&&h(candidate->model->root.bytes+0x2f4)==0x0b01&&
       candidate->model->root.bytes[0x2f6]==5))&&
@@ -5691,9 +5702,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
       candidate->model->work->room==0x200)&&
      candidate->model->root.original_vtable214==0x41d220&&h(player+0x2fe)==0x100&&
      h(player+0x2f4)==0x2b00&&player[0x2f6]==1&&!player[0x2f7])||
-    (player&&candidate->model->work&&candidate->model->work->room==0x104&&
-     candidate->model->root.original_vtable214==0x41d220&&h(player+0x2fe)==0x100&&
-     w(player+0x2f4)==0x00050901u)||
+    (player&&candidate->model->work&&w(player+0x2f4)==0x00050901u&&
+     (candidate->model->work->room==0x104||gh_actor_motion_bound_r202_pair(candidate->model->motion_owner))&&
+     candidate->model->root.original_vtable214==0x41d220&&h(player+0x2fe)==0x100)||
     (candidate->model&&candidate->model->work&&candidate->model->work->room==0x101&&
     candidate->model->root.bytes&&candidate->model->root.size>=0x300&&
     candidate->model->root.original_vtable214==0x41d220&&

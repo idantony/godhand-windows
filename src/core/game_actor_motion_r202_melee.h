@@ -56,22 +56,36 @@ static inline int gh_actor_motion_bound_r202_grab(const gh_actor_motion *m)
  return p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&m->motion.offset==gh_r202_entry_word(r+0x1a58)&&
     (m->sequence_offset==gh_r202_entry_word(r+0x1a5c)||m->sequence_offset==gh_r202_entry_word(r+0x1a60));
 }
+/* 235DB8 starts a new pair on entry, failed escape or successful escape.
+ * Each completed C1 remains valid until the next bind, even after a phase change. */
+static inline int gh_actor_motion_bound_r202_hold(const gh_actor_motion *m,unsigned phase)
+{
+ if(!m||(phase!=1&&phase!=3&&phase!=5)||!gh_actor_motion_r202_entry_owner(&m->b)||
+    m->b.resource_bytes<0x1a7c||!gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)||
+    m->blend_frames!=(phase==1?0u:3u))return 0;
+ const uint8_t *row=m->b.resource+0x1a64+4u*(phase-1);
+ return m->motion.offset==gh_r202_entry_word(row)&&m->sequence_offset==gh_r202_entry_word(row+4);
+}
 /* 2264D4 uses the same EM50 brace row in R104 and R202.
- * 2264F4 clears t1, unlike the 15/16 attack calls. */
-static inline int gh_actor_motion_bound_r202_brace(const gh_actor_motion *m)
+ * 2264F4 and 22684C clear t1, so 2A85B8 releases the old SEQ. */
+static inline int gh_r202_em50_row(const gh_actor_motion *m,size_t offset)
 {
  if(!m||!gh_actor_motion_r202_entry_owner(&m->b)||
-    !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,2,0,0)||m->blend_frames!=10)return 0;
+    !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,2,1,0)||m->blend_frames!=10)return 0;
  const uint8_t *p=m->b.model->root.bytes,*r=m->b.resource;
- return p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&m->motion.offset==gh_r202_entry_word(r+0x19b4)&&
-    m->sequence_offset==gh_r202_entry_word(r+0x19b8);
+ return p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&(offset==0x19ac||offset==0x19b4)&&
+    m->motion.offset==gh_r202_entry_word(r+offset)&&m->sequence_offset==gh_r202_entry_word(r+offset+4);
+}
+static inline int gh_actor_motion_bound_r202_brace(const gh_actor_motion *m)
+{
+ return gh_r202_em50_row(m,0x19b4);
 }
 /* 43AD8C/43B01C share EM50's original one-draw recovery.
  * Keep the completed C1 as the source after the action byte changes. */
 static inline int gh_actor_motion_bound_r202_recovery(const gh_actor_motion *m)
 {
  if(!m||!gh_actor_motion_r202_entry_owner(&m->b)||
-    !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,2,0,0)||m->blend_frames!=10)return 0;
+    !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,2,1,0)||m->blend_frames!=10)return 0;
  const uint8_t *p=m->b.model->root.bytes,*r=m->b.resource;
  if(p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
  for(size_t off=0x1a30;off<=0x1a40;off+=8)

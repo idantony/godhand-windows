@@ -55,7 +55,7 @@ static void verify_r202_ai(gh_enemy_actor *enemy,gh_game_title_player *player,
   m->motion.offset==word(enemy->entry.resource.bytes+0x1924)?0x1924:0x192c;
  C(m->original_call.complete&&m->motion.offset==word(enemy->entry.resource.bytes+row)&&
   m->sequence_offset==word(enemy->entry.resource.bytes+row+4)&&m->original_call.blend_frames==(r202_ai_case==1?10u:5u)&&
-  m->original_call.release_previous==(r202_ai_case==1)&&!m->original_call.flags);
+  m->original_call.release_previous==1&&!m->original_call.flags);
 
  /* Real registration/resource and original invocation mutations are denied. */
  const uint64_t generation=enemy->entry.resource.source.generation;--enemy->entry.resource.source.generation;

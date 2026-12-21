@@ -2133,9 +2133,17 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_actor_motion_r202_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_actor_motion_r202_entry_owner(b)){
   const uint8_t *p=b->model->root.bytes;const unsigned state=half(p+0x2f4);
+  if(state==0x4c00){
+   const unsigned phase=p[0x2f6];
+   if(start||flags||blend!=(phase?3u:0u)||(phase&1u)||phase>4||p[0x2f7]||rd(p+0x6ec)||b->resource_bytes<0x1a7c)return 0;
+   const uint8_t *row=b->resource+0x1a64+4u*phase;
+   return motion==rd(row)&&candidate==rd(row+4);
+  }
   if(state==0x4b00)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
     !p[0x2f6]&&!p[0x2f7]&&!rd(p+0x6ec)&&b->resource_bytes>=0x1a64&&motion==rd(b->resource+0x1a58)&&
     (candidate==rd(b->resource+0x1a5c)||candidate==rd(b->resource+0x1a60));
+  if(state==0x2200)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
+    !p[0x2f6]&&!p[0x2f7]&&!rd(p+0x6ec)&&motion==rd(b->resource+0x19ac)&&candidate==rd(b->resource+0x19b0);
   if(state==0x2100)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
     !p[0x2f6]&&!p[0x2f7]&&!rd(p+0x6ec)&&motion==rd(b->resource+0x19b4)&&candidate==rd(b->resource+0x19b8);
   if(state==0x900){

@@ -69,6 +69,7 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
 /* Original EM06/20B 6B, 1F and 1B own-SEQ producer; authenticates complete
  * batch before creating its first record, independent of later Heat changes. */
 const uint8_t *gh_effect_registered_r203_evade_record(const gh_actor_model *,const gh_title_player_view *);
+gh_effect_status gh_effect_create_r202_hold_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 gh_effect_status gh_effect_create_r203_hold_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 const uint8_t *gh_effect_registered_r202_melee_record(const gh_actor_model *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_r202_melee_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);

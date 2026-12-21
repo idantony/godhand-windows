@@ -3,6 +3,7 @@
 #include "game_player_heat.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_r202_melee.h"
+#include "game_actor_motion_r202_grab_receiver.h"
 #include "game_om307.h"
 #include "game_om_frame.h"
 #include "game_om_plank.h"
@@ -1438,7 +1439,16 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      w(source->bytes+0x1878)==0x4b&&w(source->bytes+0x187c)==UINT32_MAX&&
      !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      s->pending_damage_kind==0x4b&&!w(take+0x4c)&&!s->pending_damage&&!residual;
-   const int em50_strike=em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace;
+   /* 2266F0 -> 2615D0 uses the forward box, including the two
+    * independent +50% boosts already applied when publishing Give. */
+   const int r202_heavy=r202_contact&&source_move==0x2200&&source->size>=0x1882&&
+     gh_r202_em50_row(r202_model->motion_owner,0x19ac)&&w(source->bytes+0x1870)==0x1e&&
+     w(source->bytes+0x1874)==80&&w(source->bytes+0x1878)==0x3e&&
+     w(source->bytes+0x187c)==UINT32_MAX&&!half(source->bytes+0x1880)&&
+     s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+     (take_power==80||take_power==120||take_power==180)&&residual==take_power/4&&
+     (uint32_t)s->pending_damage==take_power-residual;
+   const int em50_strike=em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace||r202_heavy;
    /* 260B30 adds power/2 before publication when +16EC is active.
     * 1099E0 retains power/4 for the fall. Check the issued split.
     * The attacker's timer may already have expired. */
@@ -2461,6 +2471,20 @@ static gh_player_frame_status hurt_devil_grab_0011cee8(gh_game_player_frame *s)
  return GH_PLAYER_FRAME_OK;
 }
 
+/* Original129718 arg1 retains this same live MD1 resource for11BF20. */
+static int registered_r202_paired_attacker(const gh_player_frame_bindings *b)
+{
+ gh_enemy_ems_live live={0};
+ if(!b->enemies||!b->grab_attacker_handle||b->grab_attacker_retired||
+    gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&live)||!live.enemy202||
+    live.actor!=&live.enemy202->entry.object||b->grab_attacker!=&live.actor->view||
+    live.model!=&live.enemy202->entry.initialize.model.model||live.model->work!=b->work||
+    live.enemy202->entry.b.init!=b->init||!gh_actor_motion_r202_paired_lender(live.model))return 0;
+ const gh_object_view *r=&live.enemy202->entry.resource,*borrow=&b->grab_resource;
+ return borrow->bytes==r->bytes&&borrow->file_extent_known&&borrow->file_extent==r->file_extent&&
+    borrow->size==r->size&&borrow->kind==r->kind&&borrow->source.owner==r->source.owner&&
+    borrow->source.owner_identity==r->source.owner_identity&&borrow->source.generation==r->source.generation;
+}
 /* SAME published EMS owner and acquired resource used by 129718 arg3. */
 static int registered_default_long_grab_attacker(const gh_player_frame_bindings *b)
 {
@@ -2832,17 +2856,18 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
  const int r104=s->state_entry==0x11bf20;
+ const int r202=r104&&registered_r202_paired_attacker(b);
  if(!actor->alias_f0||!attacker||!attacker->bytes||attacker->size<=0x1650||
-    attacker->original_vtable214!=0x4479c8||w(attacker->bytes+0x564)!=(r104?0x250u:0x20au))
+    attacker->original_vtable214!=0x4479c8||w(attacker->bytes+0x564)!=(r104?(r202?0x251u:0x250u):0x20au))
   return fail(s,s->state_entry,GH_PLAYER_FRAME_UNSUPPORTED);
  const uint8_t *source=attacker->bytes;
  const int md2=(b->work->room==0x100&&!half(source+0x640)&&source[0x1650]==3)||
     registered_md2_grab_attacker(b);
  const int r102=b->work->room==0x102&&half(source+0x640)==2&&source[0x1650]==5&&
     attacker->size>=0x16c8&&!w(source+0x16c4);
- const int em03=b->work->room==0x104&&attacker->size>0x1651&&
+ const int em03=r202||(b->work->room==0x104&&attacker->size>0x1651&&
     half(source+0x2fe)==0x203&&!half(source+0x640)&&w(source+0x1644)==0x80000u&&
-    !source[0x1650]&&!source[0x1651];
+    !source[0x1650]&&!source[0x1651]);
  if(r104?!em03:(!md2&&!r102&&!r103_grab_attacker(b->work,attacker,0x20a)))
   return fail(s,s->state_entry,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
@@ -5298,7 +5323,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   uint32_t method,descriptor;
   const unsigned selector=p[0x2f5];
   const int charge=selector==0x1b&&r203_grab_lender(b);
-  const int r104_grab=selector==9&&b->work->room==0x104;
+  const int r104_grab=selector==9&&(b->work->room==0x104||registered_r202_paired_attacker(b));
   const int devil_grab=selector==0xd&&(b->work->room==0x100||
    (b->grab_attacker&&b->enemies&&w(p+0x694)&&
     gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
@@ -5806,7 +5831,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
        gh_player_heat_room(b->work->room);
      const int forward_evade=s->state_entry==0x10d0e0&&
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]>=0x29&&entry[1]<=0x2b&&mode==0;
-     const int held_impact=b->work->room==0x104&&s->state_entry==0x11bf20&&p[0x2f6]==3&&!p[0x2f7]&&
+     const int held_impact=(b->work->room==0x104||(b->model&&gh_actor_motion_bound_r202_pair(b->model->motion_owner)))&&s->state_entry==0x11bf20&&p[0x2f6]==3&&!p[0x2f7]&&
        entry[0]==0xa8&&entry[1]==0x19&&!entry[8]&&mode==UINT32_MAX&&flags==1;
      const int devil_grab=s->state_entry==0x11cee8&&
        p[0x2f4]==1&&p[0x2f5]==0xd&&p[0x2f6]==1&&!p[0x2f7]&&

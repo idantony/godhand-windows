@@ -13,6 +13,8 @@ static int r202_ai_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!r202_ai_owner(s,p))return 0;
     const gh_actor_motion *m=s->runtime.motion;
+    if(s->pending_ai_pc==0x235db8&&s->substate67_stage==239)
+        return word(p+0x2f4)==0x54c00&&gh_actor_motion_bound_r202_hold(m,5);
     if(m->flags!=2u*p[0x17c3]||m->start_frame_bits)return 0;
     /* 24DA80 can ask for an attack while a standing hit is still active. */
     if(s->pending_ai_pc==0x24c3c8&&word(p+0x2f4)==0x10001&&m->blend_frames==2&&
@@ -21,9 +23,14 @@ static int r202_ai_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
         return bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0);
     if(s->pending_ai_pc==0x234d30&&(s->substate67_stage==174||s->substate67_stage==180))
         return gh_actor_motion_bound_r202_grab(m);
-    if(s->pending_ai_pc==0x226450&&
+    if((s->pending_ai_pc==0x226450||s->pending_ai_pc==0x2266f0)&&
        (s->substate67_stage==233||s->substate67_stage==237))
-        return gh_actor_motion_bound_r202_brace(m);
+        return gh_r202_em50_row(m,s->pending_ai_pc==0x226450?0x19b4:0x19ac);
+    /* 214058 selects the same unarmed chase for both EM50 partners.
+     * 214184 can change the decision before the next distance check. */
+    if(s->pending_ai_pc==0x213ea8)
+        return (s->substate67_stage==203||s->substate67_stage==207||s->substate67_stage==209)&&
+            completed_registered_motion_call(s,0,10,m->flags)&&bound_recovery_row(s,0x1900);
     /* 435E9C -> 214A5C. Variant 2 draws a direction at entry. */
     if(s->pending_ai_pc==0x2147d0&&p[0x2f7]<=2&&completed_registered_motion_call(s,0,10,m->flags)){
         if(p[0x2f7]==2||(s->substate67_stage==109&&half(p+0x2f4)!=0x900))
@@ -33,8 +40,8 @@ static int r202_ai_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
     if(m->blend_frames==10&&completed_registered_motion_call(s,0,10,m->flags))
         return bound_recovery_row(s,0x18f0)||bound_recovery_row(s,0x18f8)||bound_recovery_row(s,0x1908)||
             bound_recovery_row(s,0x1934)||bound_recovery_row(s,0x193c)||bound_recovery_row(s,0x1944);
-    /* 2146C4 passes t1=0 for these turns. */
-    return m->blend_frames==5&&gh_actor_motion_matches_enemy_call(s->runtime.entry,m,2,0,0)&&
+    /* 2146C4 passes t1=0, invoking the old SEQ release at 2A85B8. */
+    return m->blend_frames==5&&gh_actor_motion_matches_enemy_call(s->runtime.entry,m,2,1,0)&&
         (bound_recovery_row(s,0x1924)||bound_recovery_row(s,0x192c));
 }
 
@@ -44,14 +51,19 @@ static int r202_ai_return(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!r202_ai_choice_owner(s,p))return 0;
     const unsigned mode=half(p+0x2f4);
+    if(s->pending_ai_pc==0x235db8&&s->substate67_stage==239)return word(p+0x2f4)==0x54c00;
     if(s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&s->state71_exit)
         return word(p+0x2f4)==0x14b00;
+    if(s->pending_ai_pc==0x2266f0&&s->substate67_stage==233)return word(p+0x2f4)==0x12200;
     if(s->pending_ai_pc==0x226450&&s->substate67_stage==233)
         return word(p+0x2f4)==0x12100;
     if(s->pending_ai_pc==0x214298&&s->substate67_stage==60&&mode==0x800)
         return bound_recovery_row(s,0x1924)||bound_recovery_row(s,0x192c);
     if(s->pending_ai_pc==0x2147d0&&s->substate67_stage==106&&mode==0x900)
         return p[0x2f6]==1&&p[0x2f7]<2;
+    if(s->pending_ai_pc==0x213ea8)
+        return (s->substate67_stage==203&&mode==0x700&&p[0x2f6]==1&&p[0x2f7]<=1)||
+            (s->substate67_stage==207&&!p[0x2f7]);
     if(s->pending_ai_pc==0x2130c8&&s->substate67_stage==190&&word(p+0x2f4)==0x10500)
         return bound_recovery_row(s,0x18f8);
     if(s->pending_ai_pc==0x213710&&s->substate67_stage==78&&mode==0x600)
