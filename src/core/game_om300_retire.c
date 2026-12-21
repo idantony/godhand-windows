@@ -56,7 +56,7 @@ static int r101_currency_item(const gh_om_object *actor)
 
 static int weapon_destructor(uint32_t kind)
 {
- return kind==0x363||kind==0x3b1||kind==0x376||kind==0x382||kind==0x3b4||kind==0x3a9||kind==0x3aa;
+ return kind==0x363||kind==0x3b1||kind==0x376||gh_om_placed_weapon_kind(kind);
 }
 
 static uint32_t class_vtable(const gh_om_object *actor)
@@ -306,6 +306,7 @@ gh_room_pool_status gh_om_retire_player_paper_borrow(gh_om_factory *factory,
 
 uint32_t gh_om_retire_entry(uint32_t kind)
 {
+ if(gh_om_placed_weapon_kind(kind))return 0x1c91b0;
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(kind);
  if(fragment)return fragment->destructor;
  if(gh_om_runtime_field_item(kind))return 0x1c00c8;
@@ -730,6 +731,11 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,state->frontier?state->frontier:0x306200);
     state->weapon_effect_released=1;
    }
+   if(om_kind(object)==0x3ae){
+    gh_om382_state *pod=(gh_om382_state*)init;
+    if(pod->pod_effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;
+    if(gh_om3ae_release_bank_001c921c(pod))return fail(&state->frontier,pod->frontier?pod->frontier:0x305778);
+   }
    if(word(actor+0x68c))return fail(&state->frontier,0x1b79b0);
   }else if(om_kind(object)==0x3b5){
    gh_om3b5_state *parent=(gh_om3b5_state*)init;
@@ -980,7 +986,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  if(kind==0x301||kind==0x325)return factory->bindings.work!=NULL;
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
- return kind==0x425||gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||gh_om_simple_box_kind(kind)||kind==0x3b4||kind==0x3a9||kind==0x3aa||kind==0x35a||kind==0x34f||kind==0x40a||kind==0x40d;
+ return kind==0x425||gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||gh_om_simple_box_kind(kind)||(gh_om_placed_weapon_kind(kind)&&kind!=0x382)||kind==0x35a||kind==0x34f||kind==0x40a||kind==0x40d;
 }
 
 int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,

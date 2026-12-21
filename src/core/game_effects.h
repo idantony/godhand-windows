@@ -47,6 +47,8 @@ gh_effect_status gh_game_effects_release_278_00305778(gh_game_effects *,unsigned
 gh_effect_status gh_game_effects_release_em06_00305778(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_21a_00305758(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_2ad_00305758(gh_game_effects *,gh_effect_view);
+gh_effect_status gh_game_effects_register_206_00305758(gh_game_effects *,gh_effect_view);
+gh_effect_status gh_game_effects_release_206_00305778(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_177_00305758(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_ol_fragment_00305758(gh_game_effects *,unsigned bank,gh_effect_view);
 gh_effect_status gh_game_effects_release_ol_fragment_00305778(gh_game_effects *,unsigned bank,gh_effect_view);

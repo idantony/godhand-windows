@@ -921,6 +921,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-r500-402", "tests/core/test_game_r500_402.c", "both"),
         ("game-r700-403", "tests/core/test_game_r700_403.c", "both"),
         ("r700-40e", "tests/core/test_r700_40e.c", "both"),
+        ("r606-3a8", "tests/core/test_r606_3a8.c", "both"),
+        ("r802-363", "tests/core/test_r802_363.c", "both"),
         ("game-r404-31f-retire", "tests/core/test_game_r404_31f_retire.c", "both"),
         ("game-om3eb", "tests/core/test_game_om3eb.c", "iso"),
         ("game-enemy-placements", "tests/core/test_game_enemy_placements.c", "iso"),

@@ -429,6 +429,31 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
   c->stage=12;c->complete=1;
   return GH_EFFECT_OK;
  }
+ /* 206:1 is the original non-orbit, owner-following2E7750 branch.
+  * Its captured complete EST and registered Pod authorize these operands. */
+ if(view.type==5&&c->stage==10&&w(p+0x23a)==0x00010206u){
+  if(!b->globals||!b->globals->world_light||!view.light_part||!view.actor||
+     !gh_effect_enemy_light_esp_is_bound(b->storage.effects,&view)||w(p+0xf0)!=0x44e640u||
+     h(r+0x16c)!=1||h(r+0x170)!=200||w(r+0x174)||w(r+0x178)!=1||
+     w(r+0x140)||w(r+0x144)||w(r+0x154)||w(r+0x158)||w(r+0x18c)!=0x101||
+     w(r+0x190)!=0x01000000u||w(r+0x194))return fail(c,0x2e7750,GH_EFFECT_UNSUPPORTED);
+  uint8_t light[0x70]={0};float position[4];uint32_t pc=0;
+  status=gh_effect_node_world_position_native(b->storage.effects,0,c->slot,c->serial,position,b->policy,&pc);
+  if(status)return fail(c,pc?pc:0x2b6310,status);
+  half(light,1);half(light+2,200);memcpy(light+0x10,position,16);
+  memcpy(light+0x20,r+0x148,12);put(light+0x2c,0x3f800000u);
+  memcpy(light+0x30,p+0x188,12);put(light+0x3c,0x3f800000u);
+  put(light+0x40,w(r+0x13c));put(light+0x50,1);put(light+0x58,0xc0000000u);
+  if(gh_game_world_light_remove_owned_002d9158(b->globals->world_light,200,view.actor->bytes)||
+     gh_game_world_light_insert_owned_002d90b0(b->globals->world_light,light,view.actor->bytes))
+   return fail(c,0x2d90b0,GH_EFFECT_UNSUPPORTED);
+  half(p+0x2b0,1);half(p+0x2b2,200);put(p+0x2b8,w(r+0x13c));
+  put(p+0x2e4,1);p[0x2c4]=1;p[0x2c5]=1;p[0x2cd]=1;p[0x2cf]=0xff;
+  memcpy(p+0x360,light,0x64);
+  status=gh_effect_create_esp_commit_type5(b->storage.effects,c->slot,c->serial);
+  if(status)return fail(c,0x2e7750,status);
+  c->stage=12;c->complete=1;return GH_EFFECT_OK;
+ }
  if(view.type==5&&c->stage==10){
   if(!b->globals||!b->globals->world_light||!view.light_part||
      !gh_effect_enemy_light_esp_is_bound(b->storage.effects,&view)||

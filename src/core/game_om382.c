@@ -51,7 +51,7 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
      * selects durability 100, then 1C96A8 selects mode 00/00/02. */
     const int held_b1=object->runtime_created&&object->runtime_kind==0x3b1&&!object->source.bytes&&
         b->work&&b->work->room==0x500;
-    if(!paper&&!room_weapon&&!held_b1&&(object->runtime_created||(object->source.type!=0x382&&object->source.type!=0x3b4&&object->source.type!=0x3a9&&object->source.type!=0x3aa)))return GH_PLACE_ARGUMENT;
+    if(!paper&&!room_weapon&&!held_b1&&(object->runtime_created||!gh_om_placed_weapon_kind(object->source.type)))return GH_PLACE_ARGUMENT;
     *out=0;
     s->frontier=0;
     int initialized=0;
@@ -66,7 +66,7 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         put(p+0x604,0);
         put(p+0x630,0);
         /* Original429FA0[3A9-361] ->1C932C:90; umbrellas/chair60. */
-        put(p+0x668,object->source.type==0x3a9?90:(object->source.type==0x3b4||object->source.type==0x3aa)?60:room_weapon?60:100);
+        put(p+0x668,(object->source.type==0x3a9||object->source.type==0x3a8)?90:(object->source.type==0x3b4||object->source.type==0x3aa||object->source.type==0x3ae||object->source.type==0x363)?60:room_weapon?60:100);
         s->common.stage=4;
     }
     if(s->common.stage==4){
@@ -79,6 +79,38 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         s->common.stage=5;
     }
     if(s->common.stage==5){
+        if(object->source.type==0x3ae){
+            if(!s->pod_stage){
+                gh_bundle bundle;gh_bundle_entry bank;
+                if(gh_bundle_open(object->resource.bytes,object->resource.file_extent,&bundle)||gh_bundle_find(&bundle,"EFF",0,&bank)){
+                    s->frontier=0x305758;return GH_PLACE_BOUNDS;
+                }
+                s->pod_bank=(gh_effect_view){bank.bytes,bank.size};s->pod_resource=object->resource;s->pod_stage=1;
+            }
+            if(object->resource.bytes!=s->pod_resource.bytes||object->resource.file_extent!=s->pod_resource.file_extent||
+               gh_game_objects_validate_source(object->resource_manager,&s->pod_resource.source,s->pod_resource.bytes,s->pod_resource.file_extent)){
+                s->frontier=0x305758;return GH_PLACE_ARGUMENT;
+            }
+            if(!b->effects||!b->effects->storage.effects||!b->init||b->effects->work!=b->work||b->effects->random!=&b->init->random||
+               (b->effects->model&&b->effects->model!=&s->common.model)){
+                s->frontier=0x305758;return GH_PLACE_UNSUPPORTED;
+            }
+            if(s->pod_stage==1){
+                s->pod_effects=b->effects->storage.effects;
+                if(gh_game_effects_register_206_00305758(s->pod_effects,s->pod_bank)){
+                    s->frontier=s->pod_effects->frontier?s->pod_effects->frontier:0x305758;return GH_PLACE_UNSUPPORTED;
+                }
+                s->pod_registered=1;s->pod_stage=2;
+            }
+            if(s->pod_stage==2){
+                if(s->pod_effects!=b->effects->storage.effects){s->frontier=0x306528;return GH_PLACE_ARGUMENT;}
+                if(!s->pod_effect.active){const gh_effect_create_request request={.bank=0x206,.index=1,.actor=&object->view,.mode=8,.selector=-1};
+                    if(gh_effect_create_begin(&s->pod_effect,&request)){s->frontier=0x306528;return GH_PLACE_UNSUPPORTED;}}
+                gh_effect_create_bindings fx=*b->effects;fx.model=&s->common.model;
+                if(gh_game_effect_create_00306528(&s->pod_effect,&fx)||!s->pod_effect.complete){s->frontier=s->pod_effect.frontier?s->pod_effect.frontier:0x306528;return GH_PLACE_UNSUPPORTED;}
+                s->pod_stage=3;
+            }
+        }
         for(unsigned i=0;i<s->common.model.script.mesh_count;i++){
             const gh_actor_node_packets *node;
             if(gh_actor_model_packet_at(&s->common.model,i,&node)){
@@ -91,8 +123,8 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
             }
         }
         p[0x2f4]=0;
-        p[0x2f5]=(paper||room_weapon||held_b1||object->source.type==0x3b4||object->source.type==0x3a9||object->source.type==0x3aa)?0:0x17;
-        p[0x2f6]=(object->source.type==0x3b4||object->source.type==0x3a9||object->source.type==0x3aa)?3:(paper||room_weapon||held_b1)?2:0;
+        p[0x2f5]=(paper||room_weapon||held_b1||(gh_om_placed_weapon_kind(object->source.type)&&object->source.type!=0x382))?0:0x17;
+        p[0x2f6]=(gh_om_placed_weapon_kind(object->source.type)&&object->source.type!=0x382&&object->source.type!=0x363)?3:(paper||room_weapon||held_b1||(!object->runtime_created&&object->source.type==0x363))?2:0;
         p[0x2f7]=0;
         put(p+0x5b8,word(p+0x5b8)&~0x40u);
         p[0x688]=0;
@@ -107,9 +139,52 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
 gh_scene_placement_status gh_om382_abort(gh_om382_state *s)
 {
     if(!s)return GH_PLACE_ARGUMENT;
+    if(s->pod_effects&&s->common.object){int live=0;if(gh_effect_create_actor_has_live_refs(s->pod_effects,&s->common.object->view,&live)||live)return GH_PLACE_BUSY;}
+    gh_scene_placement_status released=gh_om3ae_release_bank_001c921c(s);if(released)return released;
     const gh_actor_model_status status=gh_om_weapon_spheres_release(s->hit,&s->hit_owned,&s->frontier);
     if(status)return placement_status(status);
     return gh_om_initialize_abort(&s->common);
+}
+
+const gh_om_object *gh_om3ae_registered_owner(const gh_actor_model *m,const gh_om_factory **factory)
+{
+ if(factory)*factory=NULL;
+ if(!m||m->native_identity!=m||!m->ready||!m->bound||!m->parts_ready||m->part_count<5||!m->pools||!m->work)return NULL;
+ const gh_room_pools *p=m->pools;if(!p->initialized||!p->objects||p->object_slots>p->object_capacity)return NULL;
+ for(size_t i=0;i<p->object_slots;i++){
+  const gh_room_object_binding *b=p->objects+i;if(b->kind!=GH_ROOM_OBJECT_OM||!b->owner||!b->object)continue;
+  const gh_om_factory *f=b->owner;const gh_om_object *o=b->object;
+  if(!f->bound||f->bindings.pools!=p||f->bindings.work!=m->work||!o->registered||!o->acquired||o->handle!=b->handle||
+     (o->stage!=4&&o->stage!=7)||o->runtime_created||o->source.type!=0x3ae||!o->source.bytes||!o->initialization||!o->view.bytes||
+     o->view.size!=0x790||o->view.alias_f0!=o->view.bytes+0xb0||o->view.original_vtable214!=0x42aa98||
+     memcmp(o->view.bytes+0x214,"\230\252\102\0",4)||o->view.bytes[0x2fe]!=0xae||o->view.bytes[0x2ff]!=3||
+     o->resource.kind!=0x3ae||!o->resource_manager||!o->resource.file_extent_known||!o->resource.file_extent||o->resource.file_extent>o->resource.size)continue;
+  const gh_om382_state *s=(const gh_om382_state*)o->initialization;
+  if(&s->common.model!=m||s->common.object!=o||s->common.bindings!=f->bindings.initializer||s->common.stage<5||
+     s->pod_stage<2||!s->pod_registered||!s->pod_effects||m->root.bytes!=o->view.bytes||
+     m->root.alias_f0!=o->view.alias_f0||m->root.size!=0x790||m->root.original_vtable214!=0x42aa98||
+     s->pod_resource.bytes!=o->resource.bytes||s->pod_resource.file_extent!=o->resource.file_extent||
+     gh_game_objects_validate_source(o->resource_manager,&s->pod_resource.source,s->pod_resource.bytes,s->pod_resource.file_extent)||
+     gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))continue;
+  if(factory)*factory=f;return o;
+ }return NULL;
+}
+int gh_om3ae_init_effect_request(const gh_actor_model *m,const gh_effect_create_call *c)
+{
+ const gh_om_object *o=gh_om3ae_registered_owner(m,NULL);if(!o||!c||!c->active)return 0;
+ const gh_om382_state *s=(const gh_om382_state*)o->initialization;
+ return c==&s->pod_effect&&s->common.stage==5&&s->pod_stage==2&&c->request.bank==0x206&&c->request.index==1&&
+  c->request.actor==&o->view&&c->request.mode==8&&c->request.selector==-1&&!c->configuration_model&&
+  !c->attachment_selector&&!c->configuration_305e88;
+}
+gh_scene_placement_status gh_om3ae_release_bank_001c921c(gh_om382_state *s)
+{
+ if(!s)return GH_PLACE_ARGUMENT;if(!s->pod_registered)return GH_PLACE_OK;
+ int live=0;if(!s->common.object||gh_effect_create_actor_has_live_refs(s->pod_effects,&s->common.object->view,&live)||live){s->frontier=0x306200;return GH_PLACE_UNSUPPORTED;}
+ if(gh_game_effects_release_206_00305778(s->pod_effects,s->pod_bank)){
+  s->frontier=s->pod_effects->frontier?s->pod_effects->frontier:0x305778;return GH_PLACE_UNSUPPORTED;
+ }
+ s->pod_registered=0;return GH_PLACE_OK;
 }
 
 static gh_object_step_status stop(uint32_t *frontier,uint32_t address,gh_object_step_status status)
@@ -447,14 +522,14 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
         if(!status)*phase=6;
         return status;
     }
-    if(object->runtime_created&&object->runtime_kind==0x363&&!p[0x2f4]&&p[0x2f5]<=1){
+    if(((object->runtime_created&&object->runtime_kind==0x363)||(!object->runtime_created&&object->source.type==0x363))&&!p[0x2f4]&&p[0x2f5]<=1){
         const gh_om363_ground ground={&object->view,&s->common.model,&s->landing_sound,&s->landing_effect};
         gh_object_step_status status=p[0x2f5]?
             weapon_attached(s,runtime,*rate,frontier):gh_om363_ground_001c9af0(&ground,runtime,phase,*rate,frontier);
         if(!status)*phase=6;
         return status;
     }
-    if(!object->runtime_created&&(object->source.type==0x3b4||object->source.type==0x3a9||object->source.type==0x3aa)){
+    if(!object->runtime_created&&gh_om_placed_weapon_kind(object->source.type)&&object->source.type!=0x382&&object->source.type!=0x363){
         const gh_om_factory *factory=NULL;
         if(gh_om_registered_model_owner(&s->common.model,&factory)!=object||
             !factory||object->stage!=7||object->view.size!=0x790||

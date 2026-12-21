@@ -8,6 +8,9 @@ extern "C" {
 #endif
 /* Nativehandle kind distinct from scrollmesh1/player2. No guestvtable call. */
 enum {GH_ROOM_OBJECT_OM=3};
+/* Verified30FE68 branches sharing316150/790/1C9140/42AA98. */
+static inline int gh_om_placed_weapon_kind(unsigned kind)
+{return kind==0x382||kind==0x3b4||kind==0x3a9||kind==0x3aa||kind==0x3ae||kind==0x3a8||kind==0x363;}
 struct gh_om_initializer_bindings;struct gh_om_init_state;
 typedef struct {gh_room_pools *pools;const gh_boot_work *work;const gh_room_state *room_state;
  gh_game_objects *objects,*room_objects;uint8_t *factory_serial;

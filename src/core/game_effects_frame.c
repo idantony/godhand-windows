@@ -515,6 +515,16 @@ static gh_effect_status esps(gh_game_effects_frame*s){uint8_t*base=s->b.storage.
   if(!v.light_part||!v.light_part->alias_f0||!v.actor||
      !gh_effect_enemy_light_esp_is_bound(s->b.storage.effects,&v))
    return fail(s,0x2e7e10,GH_EFFECT_UNSUPPORTED);
+  if(!v.payload[0x2ca]&&v.payload[0x2cd]){
+   float position[4];uint32_t pc=0;
+   status=gh_effect_node_world_position_native(s->b.storage.effects,0,i,v.serial,position,s->b.policy,&pc);
+   if(status)return fail(s,pc?pc:0x2b6160,status);
+   memcpy(v.payload+0x370,position,12);
+   uint8_t light[0x70]={0};memcpy(light,v.payload+0x360,0x64);
+   if(gh_game_world_light_remove_owned_002d9158(s->b.globals->world_light,(uint16_t)h(v.payload+0x2b2),v.actor->bytes)||
+      gh_game_world_light_insert_owned_002d90b0(s->b.globals->world_light,light,v.actor->bytes))
+    return fail(s,0x2d90b0,GH_EFFECT_UNSUPPORTED);
+  }else if(v.payload[0x2ca]){
   uint8_t *light=gh_game_world_light_find_owned_002d9038(s->b.globals->world_light,
       (uint16_t)h(v.payload+0x2b2),v.actor->bytes);
   if(light){
@@ -536,6 +546,7 @@ static gh_effect_status esps(gh_game_effects_frame*s){uint8_t*base=s->b.storage.
    if(status)return fail(s,pc?pc:0x2b6288,status);
    memcpy(v.payload+0x300,angles,sizeof(angles));
    memcpy(light+0x10,position,sizeof(position));
+  }
   }
  }
  if(v.type==4||v.type==0x14){
