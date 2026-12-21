@@ -101,9 +101,11 @@ static void check_r400_square_recovery(r400_wake_rig *rig, gh_enemy_actor *a, gh
   memcpy(idle, p, a->entry.object.view.size);
   const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164, 0x1460, 0x1494};
   const unsigned cues[] = {10, 12, 6, 14, 25, 21};
-  for (unsigned variant = 0; variant < 6; variant++) {
+  for (unsigned sample = 0; sample < 10; sample++) {
+    const unsigned variant=sample<6?sample:sample-6;
     *a = recovered;
     memcpy(p, idle, a->entry.object.view.size);
+    p[0x17c3] = sample>=6;
     m->b.sound = r400_wake_voice;
     unsigned seed = 0;
     for (; variant < 4 && seed < 256; seed++) {
@@ -133,7 +135,7 @@ static void check_r400_square_recovery(r400_wake_rig *rig, gh_enemy_actor *a, gh
         fprintf(stderr, "R400 strike%u tick%u status%d pc%X state%X\n", variant, i, result, step.frontier,
                 word(p + 0x2f4));
       C(!result && step.original_returned && word(p + 0x2f4) == state &&
-        m->original_call.release_previous && m->original_call.blend_frames == 10);
+        m->original_call.release_previous && m->original_call.blend_frames == 10 && m->flags == 2u*p[0x17c3]);
       C(m->motion.offset == word(m->b.resource + rows[variant]) &&
         m->sequence_offset == word(m->b.resource + rows[variant] + 4));
     }

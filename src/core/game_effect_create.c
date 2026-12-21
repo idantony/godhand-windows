@@ -4599,8 +4599,22 @@ gh_effect_status gh_effect_create_actor_match(void*raw,int emitter,unsigned slot
  if(m->associated&&m->quiesced&&m->stopped_pod&&a){
   const uint8_t *p=e->native->emitters+slot*0x260;
   if(w(p+0x110)==8&&w(p+0x18c)==0x10206&&(w(p+0x114)&0x40000000u)){
-   *match=0;return GH_EFFECT_OK;
+    *match = 0;
+    return GH_EFFECT_OK;
   }
+ }
+ /* A second 306200 scan can see EM20's mode-zero swing between
+  * 305B90 and the arena reset. The stopped, unlinked emitter has no
+  * owner to match. Keep its source pointers cleared. */
+ if (a && m->associated && m->quiesced && m->serial && m->first_esp_child == -1 && !m->actor &&
+     !m->selector && !m->initialized) {
+   const uint8_t *p = e->native->emitters + slot * 0x260;
+   const uint32_t tag = w(p + 0x18c);
+   if (!w(p + 0x110) && (tag & 0xffffu) == 0x58 && devil_melee_effect_index(tag >> 16) &&
+       (w(p + 0x114) & 0x40000000u) && !w(p + 4) && !w(p + 8)) {
+     *match = 0;
+     return GH_EFFECT_OK;
+   }
  }
  if(!m->associated||m->quiesced){*f=0x3039e8;return GH_EFFECT_UNSUPPORTED;}
  *match=(!a&&!m->actor)||(a&&m->actor&&a->bytes==m->actor->bytes);
@@ -11145,8 +11159,13 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   if(gh_effect_create_emitter_at(effects,i,&view)||view.first_esp_child!=-1||
      !(w(view.payload+0x114)&0x40000000u)||w(view.payload+4)||w(view.payload+8))
    return GH_EFFECT_UNSUPPORTED;
-  const int devil=w(view.payload+0x18c)==(om3be?0x00400058u:0x00030058u)&&
-    gh_effect_devil_emitter_is_bound(effects,&view);
+  /* EM20's 58:4C..4E swings can overlap the door fade. They own
+   * two part-bound emitters alongside the persistent 58:03 aura. */
+  const uint32_t tag = w(view.payload + 0x18c);
+  const int melee = kind == 0x220 && view.actor == actor && view.selector == actor &&
+                    (tag & 0xffffu) == 0x58 && devil_melee_effect_index(tag >> 16);
+  const int devil = (melee || tag == (om3be ? 0x00400058u : 0x00030058u)) &&
+                    gh_effect_devil_emitter_is_bound(effects, &view);
   if(om3be&&(!devil||view.actor->bytes!=actor->bytes||view.part!=view.model->parts))
    return GH_EFFECT_UNSUPPORTED;
   if(om3ae&&(w(view.payload+0x18c)!=0x00010206u||!view.actor||view.actor->bytes!=actor->bytes||
@@ -11188,8 +11207,13 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
      view.parent_emitter!=-1||view.previous!=-1||view.next!=-1||
      w(view.payload+4)||w(view.payload+8)||w(view.payload+0xc)||w(view.payload+0x10))
    return GH_EFFECT_UNSUPPORTED;
-  const int devil=w(view.payload+0x23a)==(om3be?0x00400058u:0x00030058u)&&
-    (!view.type||(!om3be&&view.type==0x1f))&&gh_effect_devil_esp_is_bound(effects,&view);
+  const uint32_t tag = w(view.payload + 0x23a);
+  const int melee = kind == 0x220 && view.actor == actor && view.selector == actor &&
+                    (tag & 0xffffu) == 0x58 && devil_melee_effect_index(tag >> 16) &&
+                    (!view.type || view.type == 0x12);
+  const int aura =
+      tag == (om3be ? 0x00400058u : 0x00030058u) && (!view.type || (!om3be && view.type == 0x1f));
+  const int devil = (melee || aura) && gh_effect_devil_esp_is_bound(effects, &view);
   if(om3be&&(!devil||view.actor->bytes!=actor->bytes))return GH_EFFECT_UNSUPPORTED;
   if(om3ae){
    if(w(view.payload+0x23a)!=0x00010206u||!view.actor||view.actor->bytes!=actor->bytes||

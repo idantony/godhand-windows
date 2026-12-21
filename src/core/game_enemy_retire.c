@@ -202,9 +202,13 @@ static int r200_exchanged_destructor_owner(const gh_enemy_ems_live *live,uint32_
   if ((dependency != 0x228 && dependency != 0x229) || !live->enemy202 || !live->model)
     return 0;
   const gh_enemy_entry *candidate = &live->enemy202->entry;
-  const int stage6 = gh_enemy_stage6_is_cem00_entry(&candidate->request, candidate->b.work->room) &&
-                     candidate->request.object_kind == 0x20d;
-  if (!stage2_cem00(live, stage6 ? 0x20d : 0x201))
+  const int alias_family =
+      candidate->b.work &&
+      ((candidate->request.object_kind == 0x20d &&
+        gh_enemy_stage6_is_cem00_entry(&candidate->request, candidate->b.work->room)) ||
+       (candidate->request.object_kind == 0x21e &&
+        gh_enemy_stage7_is_cem00_entry(&candidate->request, candidate->b.work->room)));
+  if (!stage2_cem00(live, alias_family ? candidate->request.object_kind : 0x201))
     return 0;
   const gh_enemy_entry *entry = &live->enemy202->entry;
   const gh_actor_model *model = &entry->initialize.model.model;
@@ -388,9 +392,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
                 if(!init->effect_bank.bytes||gh_enemy204_release_effect_bank_00305778(init))
                     return stop(frontier,0x305778);
-            } else if (r200_live &&
-                       gh_enemy_stage6_is_cem00_entry(&entry.enemy202->entry.request,
-                                                      entry.enemy202->entry.b.work->room) &&
+            }else if(r200_live&&(gh_enemy_stage6_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room)||
+                gh_enemy_stage7_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room))&&
                        dependency == entry.enemy202->entry.request.dependency_kind &&
                        (dependency == 0x225 || dependency == 0x209)) {
               /* 42C874 ->202278 releases72;42C804 ->202194 releases61. */

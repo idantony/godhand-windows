@@ -4665,7 +4665,7 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
     if (!c || !c->bound || !c->complete || !c->sequence_valid || c->b.model != m ||
         c->b.resource != r->bytes || c->b.resource_bytes != r->file_extent || r->file_extent < 0x1170 ||
         c->motion.bytes != r->bytes || p[0x17c3] > 1 ||
-        !gh_actor_motion_matches_enemy_call(e, c, 10, 1, 2u * p[0x17c3]) ||
+        c->flags != 2u * p[0x17c3] || !gh_actor_motion_matches_enemy_call(e, c, 2, 1, 0) ||
         v->request_key != &c->pending_sound || origin->model != m || origin->resource != r->bytes ||
         origin->sequence_offset != c->sequence_offset || origin->source_bank != 1 ||
         origin->source_program != v->requested_program || origin->source_flags || origin->variations ||
@@ -10339,6 +10339,16 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  if(v->info.bank){
   const uint8_t *p=v->descriptor;
   const int row=v->info.program;
+  /* CORE CE..DA resolve to bank 3. The disabled PL00 row 13 has no
+   * sample, so each later program selects the previous slot. The first
+   * row of the three-way D7 variation retains its variation bits. */
+  const int hurt = ((row >= 6 && row <= 12) || (row >= 14 && row <= 18)) &&
+                   room == (unsigned)v->attached_room && v->info.rate == 11025 && v->info.adsr1 == 0x80ff &&
+                   v->info.adsr2 == 0x5fcb;
+  const unsigned slot = row >= 14 ? (unsigned)row - 1 : (unsigned)row;
+  const unsigned level = row >= 10 && row <= 12 ? 115u : row == 14 ? 120u : 127u;
+  const int selected =
+      v->requested_program == 0xd7 ? (row >= 15 && row <= 17) : v->requested_program == 0xc8 + row;
   /* 1C1370's finite CORE DE pickup can still be playing when R102
    * opens the pause/map fade. PCM preparation already authenticated the
    * PL00 sample; retain that submitted voice through the original +64
@@ -10354,17 +10364,21 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
       w(p + 16) == 0x00730073u && w(p + 20) == 0x005a0040u && !w(p + 24) && w(p + 28) == 0x00ff0000u &&
       w(p + 32) == 5 && !w(p + 36) && w(p + 40) == 0xffff && !w(p + 44))
     return 1;
-  return !v->info.pending&&v->info.native_voice&&v->source_owner&&kind==0x100&&
-    v->model->root.original_vtable214==0x41d220&&v->model->native_identity==v->model&&
-    v->model->bound&&v->model->parts_ready&&w(actor+0x5a8)==0x3f800000u&&
-    !v->requested_bank&&v->info.bank==3&&
-    (row==4||row==5||(row==3&&v->info.rate==11025&&v->info.adsr1==0x80ff&&v->info.adsr2==0x5fcb))&&
-    v->requested_program==0xc8+row&&v->info.sample_slot==(unsigned)row&&
-    !v->external_channels&&!v->info.position_mode&&v->flags18==5&&!v->flags1c&&
-    w(p)==((uint32_t)row<<16|3u)&&w(p+4)==0x000f0000u+(unsigned)row&&
-    w(p+8)==0x50&&w(p+12)==0x00210000&&w(p+16)==0x007f007f&&w(p+20)==0x005a0040&&
-    w(p+24)==(row==3?0u:row==4?0xff80ff80u:0xff00ff00u)&&w(p+28)==0x00ff0000&&
-    w(p+32)==5&&!w(p+36)&&w(p+40)==0xffff&&!w(p+44);
+  return !v->info.pending && v->info.native_voice && v->source_owner && kind == 0x100 &&
+         v->model->root.original_vtable214 == 0x41d220 && v->model->native_identity == v->model &&
+         v->model->bound && v->model->parts_ready && w(actor + 0x5a8) == 0x3f800000u &&
+         !v->requested_bank && v->info.bank == 3 &&
+         (hurt || row == 4 || row == 5 ||
+          (row == 3 && v->info.rate == 11025 && v->info.adsr1 == 0x80ff && v->info.adsr2 == 0x5fcb)) &&
+         selected && v->info.sample_slot == slot && !v->external_channels && !v->info.position_mode &&
+         v->flags18 == 5 && !v->flags1c && w(p) == ((uint32_t)row << 16 | 3u) &&
+         w(p + 4) == 0x000f0000u + slot && w(p + 8) == (hurt ? 0x55u : 0x50u) && w(p + 12) == 0x00210000 &&
+         w(p + 16) == level * 0x10001u && w(p + 20) == 0x005a0040 &&
+         w(p + 24) == (row == 3 || hurt ? 0u
+                       : row == 4       ? 0xff80ff80u
+                                        : 0xff00ff00u) &&
+         w(p + 28) == 0x00ff0000 && w(p + 32) == (row == 15 ? 0x205u : 5u) && !w(p + 36) &&
+         w(p + 40) == 0xffff && !w(p + 44);
  }
  if(room==0x101&&!street_walk){
   /* The R101 door can enter the map while this finite, centered player
@@ -10373,6 +10387,44 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
          !v->requested_bank&&v->requested_program==0x4c&&v->info.program==0x4d&&
          v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
          w(v->descriptor+0x10)==0x00280028u;
+ }
+ /* An impact can still be mixed when PL00 opens a door. The seven
+  * CORE 64 variants are submitted by the target. CORE 50 instead
+  * belongs to PL00. Both families retain their own +1C flags. */
+ if (!v->info.pending && room == (unsigned)v->attached_room && v->source_owner && !v->requested_bank &&
+     !v->external_channels && !v->info.position_mode && v->model->native_identity == v->model &&
+     v->model->bound && v->model->parts_ready && w(actor + 0x5a8) == 0x3f800000u) {
+   const uint8_t *p = v->descriptor;
+   const int row = v->info.program;
+   /* CORE 121..124 use the same centered impact mix in demon fights.
+   * The retained descriptor preserves the original mode flags. */
+   if (row >= 0x121 && row <= 0x124 && row == v->requested_program && kind == 0x100 &&
+       v->model->root.original_vtable214 == 0x41d220) {
+     const unsigned slot = 147u + (unsigned)row - 0x121u;
+     return v->flags18 == 5 && !v->flags1c && v->info.sample_slot == slot &&
+            w(p) == ((unsigned)row << 16) && w(p + 4) == 0x01000000 + slot && w(p + 8) == 0x64 &&
+            w(p + 12) == 0x00230000 && w(p + 16) == 0x00780078 && w(p + 20) == 0x005a0040 &&
+            w(p + 24) == 0x0080ff80 && w(p + 28) == 0x00ff0000 && w(p + 32) == 0x60005 && !w(p + 36) &&
+            w(p + 40) == 0xffff && !w(p + 44);
+   }
+   if (v->requested_program == 0x50 && row == 0x50 && kind == 0x100 &&
+       v->model->root.original_vtable214 == 0x41d220) {
+     return v->flags18 == 5 && v->flags1c == 3 && v->info.rate == 16000 && v->info.sample_slot == 56 &&
+            w(p) == 0x00500000 && w(p + 4) == 0x04200038 && w(p + 8) == 0x50 && w(p + 12) == 0x00200000 &&
+            w(p + 16) == 0x00640064 && w(p + 20) == 0x005a0040 && w(p + 24) == 0x0080ff80 && !w(p + 28) &&
+            w(p + 32) == 5 && w(p + 36) == 0x300 && w(p + 40) == 0xffff && !w(p + 44);
+   }
+   if (v->requested_program == 0x64 && row >= 0x64 && row <= 0x6a && kind >= 0x200 && kind < 0x300 &&
+       v->model->root.original_vtable214 == 0x4479c8 &&
+       gh_enemy_entry_model_has_registered_resource(v->model)) {
+     const unsigned slot = (unsigned)row - 0x64 + 65;
+     const unsigned level = row == 0x65 ? 115 : row == 0x69 ? 120 : 110;
+     return v->flags18 == 4 && !v->flags1c && v->info.rate == 22050 && v->info.sample_slot == slot &&
+            w(p) == ((unsigned)row << 16) && w(p + 4) == 0x04060000 + slot && w(p + 8) == 0x50 &&
+            w(p + 12) == 0x00210000 && w(p + 16) == level * 0x10001u && w(p + 20) == 0x005a0040 &&
+            w(p + 24) == 0x0080ff80 && w(p + 28) == 0x00ff0000 &&
+            w(p + 32) == (row == 0x64 ? 0x604u : 4u) && !w(p + 36) && w(p + 40) == 0xffff && !w(p + 44);
+   }
  }
  /* PL00 chooses CORE52/53 or 55/56 from the floor material. The
   * model's mutable work record can move to another room before detach.
@@ -10384,7 +10436,8 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  /* CORE channel 0B includes the directly submitted 1D and 29 cues.
   * It uses one fixed PCM row, no alternate selection or attached part. */
  const int platform=room==0x206&&v->attached_room==0x206&&v->source_owner;
- const int landing=platform&&v->requested_program==0x18;
+ const int landing=(platform||(room==0x400&&v->attached_room==0x400&&v->source_owner))&&
+     v->requested_program==0x18;
  const int upper_walk=platform&&v->requested_program==0x48;
  const int direct=(landing||(platform&&v->requested_program==0x29)||room==0x200||(room>=0x400&&room<=0x409&&
      (v->requested_program==0x1d||v->requested_program==0x29)))&&

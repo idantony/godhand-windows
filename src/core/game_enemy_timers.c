@@ -440,6 +440,8 @@ gh_actor_motion_status gh_enemy_timers_with_weapon_00205ae4(gh_enemy_timers*s,
     else if(items==4&&e->request.dependency_kind==0x202&&e->request.entry_number==18&&e->request.appearance==9)
      kind=0x363;
    }
+   if(items==1&&gh_enemy_entry_model_requests_weapon(&e->initialize.model.model,0x361))
+    kind=0x361; /* Original205B00/205B10, same native OM361 attachment. */
    if(items==4&&gh_enemy_entry_model_requests_weapon(&e->initialize.model.model,0x363))
     kind=0x363; /* Original205B70/205B80 bit4, same OM363 factory. */
    if(items==0x10&&gh_enemy_entry_model_requests_weapon(&e->initialize.model.model,0x368))

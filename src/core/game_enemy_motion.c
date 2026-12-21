@@ -39,6 +39,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x252:first=0x24ec;break; /* Original203764. */
    case 0x278:first=0x1fb0;break; /* 42D4C0 ->20378C */
    }
+   if(gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x224)first=0x1560; /*42D548->203818.*/
    /* 20394C indexes the runtime dependency, then 203A20 sets detail 1.
     * Appearance 2 instead takes the independent 203C38 selector. */
    if(e->request.appearance==4){

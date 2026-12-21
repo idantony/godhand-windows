@@ -25,7 +25,7 @@ static int r400_recovery_voice(const struct voice*v,const gh_sequence_sound_proo
    !c->bound||!c->complete||!c->sequence_valid||c->motion.bytes!=r->bytes||c->motion.size!=r->file_extent||
    r->file_extent<0x13f8||c->motion.offset!=w(r->bytes+0x13f0)||c->sequence_offset!=w(r->bytes+0x13f4)||
    c->start_frame_bits||c->blend_frames!=10||a[0x17c3]>1||c->flags!=2u*a[0x17c3]||
-   !gh_actor_motion_matches_enemy_call(e,c,10,1,c->flags)||
+   !gh_actor_motion_matches_enemy_call(e,c,2,1,0)||
    (h(a+0x2f4)!=0x6b00&&h(a+0x2f4)!=0x6c00)||a[0x2f6]!=1||a[0x2f7]||
    v->request_key!=&c->pending_sound||origin->model!=m||origin->resource!=r->bytes||origin->resource_bytes!=r->file_extent||
    origin->sequence_offset!=c->sequence_offset||origin->record_index||origin->source_bank!=1||origin->source_program!=16||

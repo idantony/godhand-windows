@@ -2288,10 +2288,39 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
 #include "game_actor_motion_r806_combo16.h"
 #include "game_actor_motion_r203_shield_guard.h"
 #include "game_actor_motion_r203_shield_combo.h"
+/* 21BA1C opens the same four EM10 strikes on either side. The
+ * mirrored invocation starts at frame zero and carries flag 2. */
+static int em10_strike_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
+                                  uint32_t start, uint32_t blend, uint16_t flags)
+{
+  const gh_actor_model *m = b->model;
+  if (!b->work || b->work->room != 0x400 || !m->root.bytes || m->root.size < 0x186c || !m->enemy_entry ||
+      start || blend != 10 || !gh_enemy_entry_model_has_registered_resource(m))
+    return 0;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const uint8_t *p = m->root.bytes;
+  unsigned md;
+  if (m != &e->initialize.model.model || m->work != b->work || p != e->object.view.bytes ||
+      !gh_enemy_r400_em10_model(&e->request, rd(p + 0x564), &md) || md != 1 ||
+      e->initialize.model.occurrence != md || (rd(p + 0x2f4) & ~0x10000u) != 0x1500 || p[0x17c3] > 1 ||
+      flags != 2u * p[0x17c3] || !b->resource || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->resource_bytes < 0x1170 ||
+      b->borrowed_resource_owner || b->borrowed_resource_handle)
+    return 0;
+  static const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
+  for (unsigned i = 0; i < 4; i++) {
+    const uint8_t *row = b->resource + rows[i];
+    if (motion == rd(row) && (sequence == rd(row + 4) || sequence == rd(row + 8)))
+      return 1;
+  }
+  return 0;
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_guard_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_reaction_parameters(b,motion,candidate,start,blend,flags))return 1;
