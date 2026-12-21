@@ -861,7 +861,7 @@ gh_effect_status gh_effect_create_r203_shield_002a8608(gh_effect_create_call *c,
 {
   r601_shield_effect_owner owner;
   if (!r601_shield_effect_birth(m, &owner) || owner.parent->b.work->room != 0x203 ||
-      index != (m->root.bytes[0x2f7] ? 0x63u : 0x62u))
+      index != r203_shield_effect_index(m))
     return GH_EFFECT_UNSUPPORTED;
   const gh_effect_create_request request = {
       .bank = 0x58, .index = index, .actor = &owner.factory->object.view, .mode = 0, .selector = -1};
@@ -2359,6 +2359,7 @@ static const uint8_t*r202_escort11_sequence(const gh_actor_model*m,const gh_titl
 }
 const uint8_t*gh_effect_registered_r203_evade_record(const gh_actor_model*m,const gh_title_player_view*a)
 {
+ const uint8_t*shield48=gh_r203_shield48_effect_record(m,a);if(shield48)return shield48;
  const uint8_t*side=r202_escort11_sequence(m,a);if(side)return side;
  const uint8_t*escort=r202_escort_sequence_record(m,a);if(escort)return escort;
  const int em08=r203_em08_effect_owner(m,a);
@@ -2682,9 +2683,54 @@ static int r203_shield_row(const gh_game_effects*owner,gh_effect_view row)
  return 0;
 }
 
-static unsigned r203_sequence_bank(unsigned member){return member==0x54||member==0x23||member==0x6e||member==0x6f||member==0x55||member==0x58?0x58u:0x63u;}
+static unsigned r203_sequence_bank(unsigned member)
+{
+  if (member == 0x66 || member == 0x91 || member == 0x92)
+    return 0x58;
+  return member == 0x54 || member == 0x23 || member == 0x6e || member == 0x6f || member == 0x55 ||
+                 member == 0x58
+             ? 0x58u
+             : 0x63u;
+}
 static int r203_evade_row(const gh_game_effects*e,unsigned member,gh_effect_view r)
 {
+  if (member == 0x66) {
+    static const uint64_t hashes[4] = {UINT64_C(0xb0ac1476688ee3cf), UINT64_C(0x50e7f58f01654074),
+                                       UINT64_C(0x8321be1ff936413e), UINT64_C(0xfda960e28c2dad75)};
+    gh_effect_view est;
+    if (!r.bytes || r.size != 0x2f0 || lookup_est(e, 0x58, member, &est) || !est.bytes ||
+        est.size != 16 + 4 * 0x2f0 || w(est.bytes + 4) != 4)
+      return 0;
+    const uintptr_t first = (uintptr_t)(est.bytes + 16), at = (uintptr_t)r.bytes;
+    if (at < first || at - first >= 4 * 0x2f0 || (at - first) % 0x2f0)
+      return 0;
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned j = 0; j < 0x2f0; j++)
+      hash = (hash ^ r.bytes[j]) * UINT64_C(1099511628211);
+    return hash == hashes[(at - first) / 0x2f0];
+  }
+
+  if (member == 0x91 || member == 0x92) {
+    static const uint64_t hashes[2][8] = {
+        {UINT64_C(0x7ffbb5caea50b062), UINT64_C(0x461a0b9ca59f9a6e), UINT64_C(0x76e84b2e28d8c617),
+         UINT64_C(0x669e48bb32194955), UINT64_C(0xde2a9e43e36fc69e), UINT64_C(0xe5ff4986b608d5f3),
+         UINT64_C(0xe37e525cc72c5c2f), UINT64_C(0x56254eb1940bea3c)},
+        {UINT64_C(0x6db3438f38ddf74d), UINT64_C(0x17e415c8e0b3e17a), UINT64_C(0x9066aac05f082f07),
+         UINT64_C(0x6fbc08264a93481d), UINT64_C(0x70313c0078fec9aa), UINT64_C(0xec2c5873b137c24d),
+         UINT64_C(0x610d021e99d0c3b0), UINT64_C(0xc3aec2832f892e6d)}};
+    gh_effect_view est;
+    if (!r.bytes || r.size != 0x2f0 || lookup_est(e, 0x58, member, &est) || !est.bytes ||
+        est.size != 16 + 8 * 0x2f0 || w(est.bytes + 4) != 8)
+      return 0;
+    const uintptr_t first = (uintptr_t)(est.bytes + 16), at = (uintptr_t)r.bytes;
+    if (at < first || at - first >= 8 * 0x2f0 || (at - first) % 0x2f0)
+      return 0;
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned j = 0; j < 0x2f0; j++)
+      hash = (hash ^ r.bytes[j]) * UINT64_C(1099511628211);
+    return hash == hashes[member - 0x91][(at - first) / 0x2f0];
+  }
+
  if(!r.bytes||r.size!=0x2f0)return 0;
  static const struct{unsigned bank,member,count;uint64_t hashes[16];} profiles[]={{88,84,1,{UINT64_C(0x13AEC1F46A6B5409)}},{88,85,1,{UINT64_C(0x25BB8A3F415C094C)}},{88,88,1,{UINT64_C(0x8024D936C23D6C86)}},{99,1,5,{UINT64_C(0xD8E362C7BE89D75B),UINT64_C(0x50B7FC0EADA6735A),UINT64_C(0x2C65DAAEB78CD569),UINT64_C(0xC243BE41F5A12A2A),UINT64_C(0x7DAAA62F11F3398C)}},{99,2,5,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x63639F8CE4AAE603),UINT64_C(0x353B6438607E618A),UINT64_C(0xB7028F6A411AA2EC)}},{99,3,13,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x7608F3D45EB27F93),UINT64_C(0x69B5FBAD88D763EA),UINT64_C(0x32A2F464AB61B59C),UINT64_C(0xE6E89A987AA3528D),UINT64_C(0x213BBFD82614801C),UINT64_C(0x64E22A8732B37A73),UINT64_C(0xC531C8EE63C19ACA),UINT64_C(0xF1290E99B7ED4C3C),UINT64_C(0x41CBF8619DDB5AC9),UINT64_C(0x067413D13AF09494),UINT64_C(0x794E3E4A59513CF8)}},{99,4,15,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x04121F8F8082BEB9),UINT64_C(0x1E9D75F546B191B4),UINT64_C(0x4510C670BCFADC64),UINT64_C(0xDFDAF994194B0331),UINT64_C(0x49DCEB511BDA16D8),UINT64_C(0x4788C4B932CB2849),UINT64_C(0xD01D25293170AD74),UINT64_C(0x720E0C7A9AFFEF18),UINT64_C(0xA36B86D58CF2EC4D),UINT64_C(0x3FC2024FE83DC02C),UINT64_C(0x9FED3452A02E9A89),UINT64_C(0xD65BE4FFB4857024),UINT64_C(0x71AA268889CEDCC8)}},{99,5,10,{UINT64_C(0xA84877895B5F5C46),UINT64_C(0x2F88E22139F7FFAA),UINT64_C(0xB217C2F45220690C),UINT64_C(0x9E540DA9469CE9FC),UINT64_C(0x998F38CE521B70EB),UINT64_C(0xAB825DAD712057DC),UINT64_C(0x009ABF82A04CC038),UINT64_C(0xAEA8C3584B27AC66),UINT64_C(0xD5EC166A3C7CAFED),UINT64_C(0xC663DD1E58435301)}},{99,6,10,{UINT64_C(0x491243A4B9FDAAE4),UINT64_C(0x0503D5B04C904500),UINT64_C(0x92BD3B43D7F649C6),UINT64_C(0xF2ED6E5FBCACA2F6),UINT64_C(0x74C55198DC9603C1),UINT64_C(0xBF84F5F29A1DF046),UINT64_C(0xB4E4E55FAC0073FA),UINT64_C(0x05DD3DE290E07CCC),UINT64_C(0xC28E4B02C8E59D28),UINT64_C(0x866BA259DD845C59)}},{99,7,13,{UINT64_C(0x6D746BA4525F305A),UINT64_C(0x464938754A3C3D38),UINT64_C(0x70328AA9D51ACC34),UINT64_C(0x92079ECB04E875F1),UINT64_C(0xAC98CAF8C2F9AC4B),UINT64_C(0x13C033AEFCEA4DA5),UINT64_C(0x06FCDFBD0BD8DB7D),UINT64_C(0x99DE71CDBA29DD47),UINT64_C(0xF0037AFF16E0676F),UINT64_C(0x96AF5561697CAACA),UINT64_C(0xECBE2E0F6E38972C),UINT64_C(0x80E9C8CCF49B12A7),UINT64_C(0xC193C40F2167C270)}},{99,8,13,{UINT64_C(0xB6A70D943512E5CA),UINT64_C(0xF015C0CA57D648D7),UINT64_C(0x42072A6B91A91A84),UINT64_C(0x7E6995B1AA43B3DE),UINT64_C(0x76E84CBB65F99955),UINT64_C(0xC6DD9DD2DFA29F2B),UINT64_C(0x1009344D9C36F1B7),UINT64_C(0xDD8B8D5B64985187),UINT64_C(0xE317EAB7DA60CF1E),UINT64_C(0x3628C42A2D8DFC8C),UINT64_C(0x13F3CFC03C6D3E07),UINT64_C(0x08970FE1979A90DF),UINT64_C(0xBD0F471CD7718FDC)}},{99,12,3,{UINT64_C(0xBABF2F3A66F29673),UINT64_C(0xFA33A7D21821F524),UINT64_C(0x57408A175F665C31)}},{88,110,4,{UINT64_C(0xAC445598B34DF0F0),UINT64_C(0x0EFA2C8FC7F0E1F3),UINT64_C(0xC3F3319BB4D1D1D7),UINT64_C(0xEB91712D6C08A6D8)}},{88,111,16,{UINT64_C(0x908F1BF526C52FF8),UINT64_C(0x6D328325285F4D59),UINT64_C(0x87E58E3BE3BFB0D8),UINT64_C(0xE6A2385250714E59),UINT64_C(0x7F8C1AA924FE2808),UINT64_C(0x789CC341F847ED69),UINT64_C(0xA105FF9FA13B054C),UINT64_C(0x64798867AAFC80DD),UINT64_C(0xA8DE38B810628022),UINT64_C(0xE052ABEE5AFFBA0F),UINT64_C(0x9554D3EDA8701214),UINT64_C(0x7943C9562CEE40A5),UINT64_C(0xDA7C733CFDACA0B8),UINT64_C(0x4D70B25CC646B059),UINT64_C(0x8E16052B3AD653E2),UINT64_C(0x752F1AEA3A744C7E)}},{88,35,1,{UINT64_C(0x8DEBB08DA1525498)}}};
  unsigned profile;for(profile=0;profile<sizeof(profiles)/sizeof(profiles[0]);profile++)if(profiles[profile].member==member)break;
@@ -2694,7 +2740,24 @@ static int r203_evade_row(const gh_game_effects*e,unsigned member,gh_effect_view
  uint64_t hash=UINT64_C(14695981039346656037);for(unsigned k=0;k<0x2f0;k++)hash=(hash^r.bytes[k])*UINT64_C(1099511628211);
  return hash==profiles[profile].hashes[i];
 }
-static unsigned r203_sequence_rows(unsigned member){return member==0x54?1:(member==0x55||member==0x58)?1:member==0x6e?4:member==0x6f?16:member<=2?5:(member==3||member==7||member==8)?13:member==4?15:member==5||member==6?10:member==12?3:member==0x23?1:0;}
+static unsigned r203_sequence_rows(unsigned member)
+{
+  if (member == 0x66)
+    return 4;
+  if (member == 0x91 || member == 0x92)
+    return 8;
+  return member == 0x54                                ? 1
+         : (member == 0x55 || member == 0x58)          ? 1
+         : member == 0x6e                              ? 4
+         : member == 0x6f                              ? 16
+         : member <= 2                                 ? 5
+         : (member == 3 || member == 7 || member == 8) ? 13
+         : member == 4                                 ? 15
+         : member == 5 || member == 6                  ? 10
+         : member == 12                                ? 3
+         : member == 0x23                              ? 1
+                                                       : 0;
+}
 
 gh_effect_status gh_effect_est_at_00306030(const gh_game_effects*owner,uint32_t bank,uint32_t index,
  gh_effect_view*out){
@@ -3390,7 +3453,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      !em0f_route_effect_row(entry.bytes+16)||!em0f_route_effect_row(entry.bytes+16+0x2f0))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
- if(c->request.bank==0x58&&c->request.index==0x66){
+ if(c->request.bank==0x58&&c->request.index==0x66&&!r203_evade_request(c,b)){
   if(c->count!=4||!c->configuration_nested_scale||
      !strike_trail_owner(b->model,c->request.actor)||b->model->work!=b->work||
      b->model->root.bytes!=c->request.actor->bytes)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -3828,11 +3891,11 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if (r601_shield_effect_request(c)) {
    r601_shield_effect_owner owner;
    if (c->configuration_model != b->model || c->request.bank != 0x58 ||
-       c->request.mode || c->request.selector != -1 || c->count != (c->request.index==0x93?5u:16u) ||
+       c->request.mode || c->request.selector != -1 || c->count != r203_shield_effect_count(c->request.index) ||
        !r601_shield_effect_birth(b->model, &owner) || c->request.actor != &owner.factory->object.view ||
        b->work != owner.parent->b.work || b->random != &owner.parent->b.init->random ||
        b->storage.effects != owner.factory->bindings.effects ||
-       (owner.parent->b.work->room==0x203?c->request.index!=(owner.model->root.bytes[0x2f7]?0x63u:0x62u):c->request.index!=0x93))
+       (owner.parent->b.work->room==0x203?c->request.index != r203_shield_effect_index(owner.model):c->request.index!=0x93))
      return fail(c, 0x2a8608, GH_EFFECT_UNSUPPORTED);
    for (unsigned i = 0; i < c->count; i++)
      if (!r601_shield_effect_row(c->owner, (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
@@ -5609,9 +5672,14 @@ static int r203_evade_captured_owner(const burst_owner*b,const gh_object_source_
 {
  if(!b->pools||!b->entry||!b->handle||!m||!a||!s->owner)return 0;void*object=NULL;
  if(gh_room_object_lookup(b->pools,b->handle,GH_ROOM_OBJECT_ENEMY,b->entry,&object)||object!=&b->entry->object)return 0;
- return m==&b->entry->initialize.model.model&&m->enemy_entry==b->entry&&b->entry->handle==b->handle&&
-  (r203_evade_owner(m,a)||r203_em08_effect_owner(m,a)||gh_r202_escort_model(m,a))&&!gh_game_objects_validate_source(s->owner,s,b->entry->resource.bytes,b->entry->resource.file_extent)&&
-  s->generation==b->entry->resource.source.generation;
+ return m == &b->entry->initialize.model.model && m->enemy_entry == b->entry &&
+        b->entry->handle == b->handle &&
+        (r203_evade_owner(m, a) || r203_em08_effect_owner(m, a) || gh_r202_escort_model(m, a) ||
+         (m->motion_owner && a->bytes == m->root.bytes &&
+          gh_actor_motion_r203_em1c_binding(&m->motion_owner->b))) &&
+        !gh_game_objects_validate_source(s->owner, s, b->entry->resource.bytes,
+                                         b->entry->resource.file_extent) &&
+        s->generation == b->entry->resource.source.generation;
 }
 static int r203_evade_emitter_bound(const gh_effect_emitter_view*v)
 {
@@ -6833,7 +6901,8 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  const int r406_owner=m->provider_model&&m->r203_owner.handle&&r406_attack_member(w(payload+0x18c));
  const int with_owner = (m->shield_wait.handle && m->provider_model &&
                          (w(payload + 0x18c) == 0x00930058u || w(payload + 0x18c) == 0x00620058u ||
-                          w(payload + 0x18c) == 0x00630058u)) ||
+                          w(payload + 0x18c) == 0x00630058u || w(payload + 0x18c) == 0x00770058u ||
+                          w(payload + 0x18c) == 0x00780058u || w(payload + 0x18c) == 0x00940058u)) ||
                         r406_owner || late_part_owner || em6a_owner || m->r302_attack ||
                         m->sprite_projectile || m->r202_hold || m->r202_run || m->r203_hold ||
                         m->r203_evade_member || m->counter_handle || m->burst.handle || m->street_grab ||

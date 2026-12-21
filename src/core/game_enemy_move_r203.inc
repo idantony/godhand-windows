@@ -98,7 +98,9 @@ static int registered_r203_shield_wait(const gh_enemy202_move*s,const uint8_t*p)
  static const struct {
    uint16_t row;
    uint8_t blend, flags;
- } ended[] = {{0x1140, 10, 0x10}, {0x117c, 10, 0x10}, {0x1218, 10, 0}, {0x1228, 3, 0}};
+ } ended[] = {{0x1140, 10, 0x10}, {0x117c, 10, 0x10}, {0x1188, 10, 0x10}, {0x11a8, 10, 0x10},
+              {0x1194, 10, 0x10}, {0x114c, 10, 0x10}, {0x1158, 10, 0x10}, {0x1164, 10, 0x10},
+              {0x1218, 10, 0},    {0x1228, 3, 0}};
  for (unsigned i = 0; i < sizeof(ended) / sizeof(ended[0]); i++)
    if (bound_recovery_row(s, ended[i].row) &&
        gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0) &&

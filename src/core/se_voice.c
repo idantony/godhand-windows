@@ -4538,7 +4538,7 @@ static int r801_aaab_local20_parameters(const struct voice*v,const uint8_t*sampl
 #include "se_voice_r400_recovery.inc"
 /* 237E90's actual1550/1554 local cues. Keep raw age-one duplicate
  * semantics and selected SES4..6 variants, with the real SYS PCM entry. */
-#include "game_actor_motion_r203_shield_combo.h"
+#include "game_actor_motion_r203_shield48.h"
 static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound_proof*o,const uint8_t*sample)
 {
  if(v->direct_request||v->part_index!=-1||!v->model||v->info.bank<1||v->requested_bank!=v->info.bank||
@@ -4564,6 +4564,26 @@ static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound
      o->sequence_offset != m->sequence_offset)
    return 0;
  const unsigned frame = h(m->pending_sound.sequence_record);
+ if (w(p + 0x2f4) == 0x11500u) {
+   const unsigned row = gh_r203_shield15_pair(m), i = o->record_index;
+   return variation &&
+          ((row == 0x114c && i == 0 && frame == 12) || (row == 0x1158 && i == 0 && frame == 6) ||
+           (row == 0x1164 && ((i == 0 && frame == 14) || (i == 1 && frame == 30))));
+ }
+ if (w(p + 0x2f4) == 0x14800u) {
+   const unsigned row = gh_r203_shield48_pair(m), i = o->record_index;
+   if (row == 0x1188)
+     return variation ? (i == 0 && frame == 9) : fixed ? (i == 3 && frame == 24) : (i == 1 && frame == 25);
+   if (row == 0x11a8)
+     return variation ? (i == 2 && frame == (m->sequence_offset == w(r + 0x11b0) ? 12u : 13u))
+            : shake   ? (i == 0 && frame == 16)
+                      : 0;
+   if (row == 0x1194)
+     return variation ? (i == 5 && frame == 22)
+            : fixed   ? (i == 3 && frame == 4)
+                      : ((i == 0 && frame == 20) || (i == 1 && frame == 24) || (i == 2 && frame == 28));
+   return 0;
+ }
  if (w(p + 0x2f4) == 0x11600u) {
    const int row = gh_r203_shield_combo_pair(m);
    if (!row)
@@ -9686,11 +9706,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(v->setup_stage==3){
   /* The live237E90 producer uses this exact C1. Do not let an older
    * generic local-descriptor admission bypass its original call proof. */
-  if(origin&&origin->source_bank==1&&v->model&&v->model->motion_owner&&
-     gh_actor_motion_r203_em1c_binding(&v->model->motion_owner->b)&&
-     (w(v->model->root.bytes+0x2f4)==0x15700u||w(v->model->root.bytes+0x2f4)==0x11600u)&&
-     (v->requested_program==4||v->requested_program==6||v->requested_program==0x25)&&
-     !r203_shield_action_voice(v,origin,NULL))return unsupported(s,0x2cbf78);
+  if (origin && origin->source_bank == 1 && v->model && v->model->motion_owner &&
+      gh_actor_motion_r203_em1c_binding(&v->model->motion_owner->b) &&
+      (w(v->model->root.bytes + 0x2f4) == 0x15700u || w(v->model->root.bytes + 0x2f4) == 0x11600u ||
+       w(v->model->root.bytes + 0x2f4) == 0x14800u || w(v->model->root.bytes + 0x2f4) == 0x11500u) &&
+      (v->requested_program == 4 || v->requested_program == 6 || v->requested_program == 0x25) &&
+      !r203_shield_action_voice(v, origin, NULL))
+    return unsupported(s, 0x2cbf78);
   if(v->registered_transform_air&&!transform_air_voice(v))return unsupported(s,0x2cbf78);
   if(v->registered_transform_fade&&!transform_fade_voice(s,v))return unsupported(s,0x2cbf78);
   if(v->variants&&v->descriptor[0x23])return unsupported(s,0x2cbd10);
