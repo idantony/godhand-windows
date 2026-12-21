@@ -1,0 +1,275 @@
+"""Check continuous enemy defeats, money and an alive player callback pause/resume.
+
+Only standard QA/native observations are consumed. A callback pause is evidence
+of an outro-shaped suspension, not proof of its event ID or first-view save bit.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+NATIVE = b"QA_NATIVE_STATE"
+ENEMY = b"NATIVE_ENEMY_STATE"
+ROSTER = b"NATIVE_ENEMY_ROSTER"
+REPLAY = b"QA_REPLAY_RESOURCES"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def natural(value):
+    return type(value) is int and value >= 0
+
+
+def frames(lines):
+    """One bounded tick group; tolerate unrelated diagnostics, not sparse states."""
+    tick, group = None, {}
+    for line in lines:
+        prefix, _, payload = line.partition(b" ")
+        if prefix not in (NATIVE, ENEMY, ROSTER, REPLAY):
+            continue
+        row = json.loads(payload)
+        require(isinstance(row, dict), "observation must be a JSON object")
+        current = row.get("tick")
+        require(natural(current), "invalid observation tick")
+        if tick is not None and current != tick:
+            require(current > tick, "observation ticks reversed")
+            yield tick, group
+            group = {}
+        tick = current
+        if prefix != ENEMY:
+            require(prefix not in group, "duplicate observation at tick %s" % tick)
+            group[prefix] = row
+        else:
+            group.setdefault(ENEMY, []).append(row)
+    if tick is not None:
+        yield tick, group
+
+
+def check(lines, room, stamps=(0, 1, 2), money_delta=None,
+          idle_entry=0x10BE18, idle_state=(0, 0, 1), min_pause=2):
+    require(natural(room) and stamps and len(set(stamps)) == len(stamps) and
+            all(natural(x) for x in stamps), "invalid room/stamps")
+    require(money_delta is None or (natural(money_delta) and money_delta > 0),
+            "money delta must be positive")
+    require(natural(min_pause) and min_pause >= 2, "minimum pause must be >=2")
+    require(natural(idle_entry) and idle_entry > 0 and len(idle_state) == 3 and
+            all(natural(x) and x <= 255 for x in idle_state), "invalid idle state")
+    identities, killed, retired = {}, {}, set()
+    start = previous = pause = restored = None
+    epoch = initial_money = money = continues = None
+    increments, final_money, end, departure = [], None, None, None
+
+    def idle(player):
+        return player[2] == idle_entry and tuple(player[3:]) == tuple(idle_state)
+
+    for tick, group in frames(lines):
+        state, roster = group.get(NATIVE), group.get(ROSTER)
+        enemies = group.get(ENEMY, [])
+        if start is None:
+            if not state or state.get("room") != room or state.get("state") != 4:
+                continue
+            if not set(stamps) <= {e.get("stamp") for e in enemies}:
+                continue
+            start = tick
+        require(state is not None, "missing player state at tick %s" % tick)
+        require(natural(state.get("room")) and natural(state.get("state")),
+                "invalid room/state at tick %s" % tick)
+        if state["room"] != room or state["state"] == 5:
+            require(restored is not None, "left room before outro recovery")
+            require(tick == previous["tick"] + 1, "missing tick before departure")
+            departure = {"tick": tick, "room": state["room"], "state": state["state"]}
+            break
+        require(roster is not None, "missing roster at tick %s" % tick)
+        require(roster.get("room") == room and natural(roster.get("room_epoch")) and
+                roster.get("status") == 0 and natural(roster.get("count")) and
+                roster["count"] == len(enemies), "incomplete roster at tick %s" % tick)
+        if epoch is None:
+            epoch = roster["room_epoch"]
+        require(epoch > 0 and roster["room_epoch"] == epoch, "room epoch changed")
+        player = state.get("player")
+        require(isinstance(player, list) and len(player) == 6 and
+                all(natural(x) for x in player) and
+                all(x <= 255 for x in player[3:]), "invalid player observation")
+        require(player[0] > 0 and state["state"] == 4 and
+                state.get("frontier") == "00000000", "player dead or frame incomplete at tick %s" % tick)
+        require(natural(state.get("scene")), "invalid scene serial")
+        if previous:
+            require(tick == previous["tick"] + 1 and
+                    state["scene"] == previous["scene"] + 1, "missing tick/scene update")
+            require(player[1] >= previous["player"][1], "player update serial reversed")
+        replay = group.get(REPLAY)
+        require(replay is not None and natural(replay.get("continue_count")) and
+                replay.get("retry_ready") == 0, "missing replay state or retry transition")
+        if continues is None:
+            continues = replay["continue_count"]
+        require(replay["continue_count"] == continues, "continue count changed")
+        current, handles = {}, set()
+        for enemy in enemies:
+            keys = ("stamp", "handle", "kind", "dependency", "hp", "room_epoch")
+            require(all(natural(enemy.get(k)) for k in keys) and enemy["handle"] > 0 and
+                    enemy.get("room") == room and enemy["room_epoch"] == epoch,
+                    "invalid enemy observation")
+            stamp, handle = enemy["stamp"], enemy["handle"]
+            require(stamp not in current and handle not in handles, "duplicate enemy identity")
+            current[stamp] = enemy
+            handles.add(handle)
+        for stamp in stamps:
+            enemy = current.get(stamp)
+            if enemy is None:
+                require(stamp in killed, "enemy missing before observed lethal transition")
+                retired.add(stamp)
+                continue
+            ident = enemy["handle"], enemy["kind"], enemy["dependency"]
+            require(stamp not in retired, "retired enemy reappeared")
+            if stamp not in identities:
+                require(enemy["hp"] > 0, "no positive HP baseline")
+                identities[stamp] = ident
+            require(identities[stamp] == ident, "enemy identity replaced")
+            if stamp in killed:
+                require(enemy["hp"] == 0, "enemy revived after zero HP")
+            elif enemy["hp"] == 0:
+                killed[stamp] = tick
+        resources = roster.get("resources") or {}
+        require(isinstance(resources, dict), "invalid resource observation")
+        if resources.get("known") is True:
+            save = resources.get("save")
+            require(isinstance(save, dict), "invalid save observation")
+            observed = save.get("money")
+            require(natural(observed), "invalid money balance")
+            if initial_money is None:
+                require(not killed, "money baseline starts after a defeat")
+                initial_money = observed
+            if money is not None:
+                require(observed >= money, "money balance decreased")
+                if observed != money:
+                    increments.append({"tick": tick, "delta": observed - money})
+            money = observed
+        else:
+            require(initial_money is None, "money observation became unknown")
+        if len(killed) == len(stamps) and restored is None:
+            if pause is None and player[2] == 0:
+                require(previous is not None and idle(previous["player"]),
+                        "outro lacks alive idle pre-pause state")
+                require(player[1] == previous["player"][1],
+                        "player advanced on callback suspension")
+                require(initial_money is not None, "missing pre-outro money")
+                pause = {"tick": tick, "updates": player[1]}
+            if pause is not None:
+                if player[2] == 0:
+                    require(player[1] == pause["updates"], "player advanced during callback pause")
+                else:
+                    require(tick - pause["tick"] >= min_pause and idle(player) and
+                            player[1] == pause["updates"] + 1,
+                            "outro did not resume alive idle on the next player update")
+                    final_money = money
+                    require(final_money is not None and final_money > initial_money,
+                            "no positive observed money increment")
+                    require(money_delta is None or final_money - initial_money == money_delta,
+                            "money delta differs")
+                    restored = tick
+        previous, end = state, tick
+    require(start is not None, "requested enemy group never observed")
+    require(len(killed) == len(stamps), "not all requested enemies reached zero HP")
+    require(restored is not None, "no complete post-defeat callback pause/resume")
+    return {"room": room, "epoch": epoch, "first": start, "last": end,
+            "enemies": [{"stamp": s, "identity": list(identities[s]), "zero": killed[s]}
+                        for s in stamps],
+            "money": {"before": initial_money, "at_recovery": final_money,
+                      "delta": final_money - initial_money,
+                      "increments": [x for x in increments if x["tick"] <= restored]},
+            "pause": [pause["tick"], restored - 1], "recovered_idle": restored,
+            "departure": departure,
+            "scope": "continuous logged CPU observations; callback suspension, not event ID/seen flag or reward causality"}
+
+
+def selftest():
+    """Invented schema-only observations, never copied game/resource data."""
+    def sample():
+        rows = []
+        for tick in range(1, 10):
+            abroad = tick == 9
+            enemy_rows = []
+            if tick <= 4:
+                for stamp in range(3):
+                    enemy_rows.append({"tick": tick, "room": 7, "room_epoch": 2,
+                                       "stamp": stamp, "handle": 20 + stamp, "kind": 1,
+                                       "dependency": 2, "hp": 0 if tick >= stamp + 2 else 5})
+            money = [100, 102, 105, 109][min(tick, 4) - 1]
+            rows.extend((ENEMY, e) for e in enemy_rows)
+            rows.append((ROSTER, {"tick": tick, "room": 8 if abroad else 7,
+                                  "room_epoch": 3 if abroad else 2, "count": len(enemy_rows),
+                                  "status": 0, "resources": {"known": True, "save": {"money": money}}}))
+            moves = tick + 9 if tick < 5 else 13 if tick <= 6 else tick + 7
+            player = [10, moves, 0 if tick in (5, 6) else 0x10BE18, 0, 0, 1]
+            rows.append((NATIVE, {"tick": tick, "room": 8 if abroad else 7, "state": 4,
+                                  "scene": tick, "frontier": "00000000", "player": player}))
+            rows.append((REPLAY, {"tick": tick, "continue_count": 0, "retry_ready": 0}))
+        return rows
+
+    def run(rows):
+        return check((p + b" " + json.dumps(r).encode() + b"\n" for p, r in rows), 7,
+                     money_delta=9)
+
+    good = run(sample())
+    require(good["recovered_idle"] == 7 and good["departure"]["room"] == 8,
+            "positive selftest failed")
+    mutations = {
+        "revived": lambda p, r: r.update(hp=5) if p == ENEMY and r["tick"] == 3 and r["stamp"] == 0 else None,
+        "replaced": lambda p, r: r.update(handle=99) if p == ENEMY and r["tick"] == 3 and r["stamp"] == 0 else None,
+        "epoch": lambda p, r: r.update(room_epoch=9) if p == ROSTER and r["tick"] == 6 else None,
+        "dead_player": lambda p, r: r["player"].__setitem__(0, 0) if p == NATIVE and r["tick"] == 6 else None,
+        "pause_advance": lambda p, r: r["player"].__setitem__(1, 14) if p == NATIVE and r["tick"] == 6 else None,
+        "bad_resume": lambda p, r: r["player"].__setitem__(2, 99) if p == NATIVE and r["tick"] == 7 else None,
+        "money": lambda p, r: r["resources"]["save"].update(money=1) if p == ROSTER and r["tick"] == 6 else None,
+        "retry": lambda p, r: r.update(continue_count=1) if p == REPLAY and r["tick"] == 6 else None,
+    }
+    cases = []
+    for name, mutate in mutations.items():
+        rows = sample()
+        for prefix, row in rows:
+            mutate(prefix, row)
+        cases.append((name, rows))
+    cases += [("missing_tick", [(p, r) for p, r in sample() if r["tick"] != 3]),
+              ("truncated", [(p, r) for p, r in sample() if r["tick"] <= 6]),
+              ("missing_actor", [(p, r) for p, r in sample() if not (p == ENEMY and r["tick"] == 3 and r["stamp"] == 0)])]
+    for name, rows in cases:
+        try:
+            run(rows)
+        except ValueError:
+            continue
+        raise AssertionError("mutation accepted: " + name)
+    return {"selftest": "passed", "positive": 1, "rejected_mutations": len(cases)}
+
+
+def main():
+    if sys.argv[1:] == ["--self-test"]:
+        print(json.dumps(selftest(), separators=(",", ":")))
+        return 0
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("room", type=lambda x: int(x, 0))
+    parser.add_argument("logs", type=Path, nargs="+")
+    parser.add_argument("--stamps", type=int, nargs="+", default=[0, 1, 2])
+    parser.add_argument("--money-delta", type=int)
+    parser.add_argument("--idle-entry", type=lambda x: int(x, 0), default=0x10BE18)
+    parser.add_argument("--idle-state", type=int, nargs=3, default=[0, 0, 1])
+    parser.add_argument("--min-pause", type=int, default=2)
+    args = parser.parse_args()
+    results, rejected = [], False
+    for path in args.logs:
+        try:
+            with path.open("rb") as log:
+                result = check(log, args.room, tuple(args.stamps), args.money_delta,
+                               args.idle_entry, tuple(args.idle_state), args.min_pause)
+            results.append({"log": str(path), "status": "passed", **result})
+        except (ValueError, KeyError, TypeError, OSError) as error:
+            results.append({"log": str(path), "status": "rejected", "reason": str(error)})
+            rejected = True
+    print(json.dumps(results, separators=(",", ":")))
+    return int(rejected)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

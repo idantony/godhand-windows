@@ -1,5 +1,17 @@
 # God Hand — active native source-port checkpoint
 
+## R203 exit and R206 control, 2026-12-21
+
+* Baseline 0c80c39f, docs/PROGRESS.md#boss-exit. Shorten the three
+  fights using 1 HP per boss and a delayed third attack. Check stamps
+  0, 1, 2, a combined 1,700 gold increase and the first EV2B pause.
+  Test a previously viewed EV2B separately. Keep the shield attachment
+  at +0x6f0 independent of the other hand at +0x6ec.
+* After idle resumes, place PL00 near JMP1 facing pi. Press Circle,
+  then choose Continue with Down and Cross on save-map phase 5. Disable
+  forced exits in both rooms. Verify fresh idle, punch and walk in R206.
+  The first stone's damage path stopped at 0x001b0860.
+
 ## R203 relay and retry, 2026-12-21
 
 * Baseline 7c2ce1f8 and docs/PROGRESS.md#boss-relay. Check a normal

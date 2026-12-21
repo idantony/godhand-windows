@@ -5,6 +5,52 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="boss-exit"></a>
+## Stage 2 trio, outro and exit / 第二章三人战、过场与出口
+
+Source `0c80c39f` passed 509 default and 20 optional native tests.
+All 11 Windows targets built. The private CPU tests below ran without
+graphics. Ordinary New Game remains verified through the R103 twin fight.
+
+| Check / 测试 | Observation / 观察 |
+| --- | --- |
+| Three punches / 三次出拳 | HP reached zero at ticks 1,134, 1,354 and 1,617 / 三名首领依次倒下 |
+| Drops / 掉落 | 3,300 → 3,500 → 4,000 → 5,000 gold / 共增加 1,700 金币 |
+| First EV2B / 首次结尾过场 | Player updates paused at 1,704 and idle resumed at 2,688 with 51 HP / 生命值 51，恢复待机 |
+| JMP1 / 出口 | Circle, Down, Cross / 圆圈开门，向下选择继续，叉键确认 |
+| R206 / 下一房间 | 950 idle, 948 punch, 950 walk test ticks / 三组均返回待机 |
+| Grab / 抓取 | 51 → 19, 1 → 1 with floor, 1 → 0 without / 正常扣血、锁血、死亡 |
+| Retry / 重试 | 100 HP after reload, neutral, walk and punch verified / 回满血后分别待机、走动和出拳 |
+
+The test jumped from R101 to R203 and marked the intro as viewed.
+We set each boss to 1 HP, held back the third attack, disabled some
+sounds, effects and reverb, and suppressed projectiles for melee.
+Controller input triggered the three kills. We tested both first and
+repeat visits to the outro. After control returned on a first visit,
+the harness placed the player by the exit. The game processed the
+interaction, save prompt and transfer to R206. A separate projectile
+test reached death, retry, movement and a second grab at 100 → 68 HP.
+A punch against the first stone in R206 stopped at `0x001B0860`.
+
+The two [assisted routes](#eight-stage-route) still take shortcuts
+through R203 and other fights. Both retained 86 visits, [91 tracked
+objects](#room-objects) and [five enemies](#live-bosses), wrote slot 20,
+preserved three other slots and returned to R100 for 2,437 and 2,438
+gameplay updates. These visits do not establish ordinary campaign play.
+
+源码 `0c80c39f` 通过 509 项常规测试和 20 项可选测试，11 个 Windows 目标
+都已构建。短测从 R101 直达 R203，跳过开场，将三名首领各设为 1 点血，
+延后第三名出手，并关闭部分声音、特效和混响。近战测试还关闭了远程弹。
+三次击杀都来自手柄输入。结尾过场分别测了首次观看和已看过两种情况。
+首看结束后，测试程序把玩家放到出口前，由游戏处理交互、存档菜单和换房。
+独立的中弹测试跑过了死亡、重试和移动，随后再次被抓，生命值从 100 降到 68。
+出拳击打 R206 第一块机关石时，程序停在 `0x001B0860`。
+
+两条八章辅助路线仍会跳过部分战斗，包括 R203。两次都访问场景 86 次，
+核对了 91 件物件和五名敌人，写入第 20 槽并保留其他三槽。读回 R100 后
+分别持续运行 2,437 和 2,438 帧。本轮没有显示画面。普通新游戏无辅助路线
+仍验证到 R103 双首领战。
+
 <a id="boss-relay"></a>
 ## Stage 2 boss relay and player retry / 第二章首领接战与玩家重试
 

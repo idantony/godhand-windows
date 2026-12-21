@@ -761,6 +761,25 @@ the actual input and a full-health control. Compare the live, HP-floor
 and lethal paths for a player hit. Confirm both menu button edges and
 control after the room reload before counting a retry.
 
+For an encounter that gates a door, use private controls to shorten
+the fight. Lower enemy HP and issue ordinary attacks. Test normal
+damage, a health floor and lethal damage separately. Record any delayed
+attacks, effects or sound overrides. Confirm which hand owns each prop
+before retiring a body. Keep live particles updating with their tint.
+Retire paused particles only after matching their owner and generation
+and validating the batch before the backing bank disappears.
+
+For a team fight, run
+`scripts/check-combat-outro.py ROOM A.log B.log --stamps 0 1 2 --money-delta N`.
+Adjust the idle callback and state to the title. Check the first and
+repeat event paths separately. The checker measures the pause and
+return of player updates. Verify the event ID and flags independently.
+After control returns, move the player to the authored exit, face the
+interaction volume and tap the mapped key. Drive any save prompt from
+its live selection and phase. Require the room change and fresh player
+input in the destination. A direct transfer can test the destination
+in isolation but cannot verify the door.
+
 For long routes, keep the intended visits in a private text file, one
 hexadecimal room ID per line, including repeated hubs. Use
 `--live-route rooms.txt --min-final 300` with the comparison to require

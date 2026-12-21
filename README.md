@@ -9,14 +9,15 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**The first Stage 2 boss can fall and the next one jumps in.**
-In two Windows CPU tests, we set the leader to 1 HP, then punched at
-different times. Both runs produced the drop and the next attacker's
-jump and pursuit. A separate test covered player death, retry, walking
-and punching. The assisted route still skips fights and events. These
-checks ran without graphics. Ordinary New Game remains verified through
-the R103 twin fight.
-[Combat checks and remaining work](docs/PROGRESS.md#boss-relay)
+**The Stage 2 trio can now fall and the player can leave for R206.**
+In Windows CPU tests we lowered each boss to 1 HP, punched all three
+and collected 1,700 gold. After the outro returned control, we moved
+the player to the exit and used the interaction button and save menu.
+Separate runs verified idle, punching and walking in R206.
+These tests skipped the intro, delayed an attack and suppressed some
+audio and effects. They ran without graphics. Ordinary New Game remains
+verified through the R103 twin fight.
+[Combat and room transition checks](docs/PROGRESS.md#boss-exit)
 
 ### Earlier builds
 
@@ -651,12 +652,13 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**第二章首名首领倒下后，第二名已能跳下接战。**
-两次 Windows 逻辑测试都将第一名首领预设为 1 点血，再在不同时刻出拳。
-两次都触发了掉落，第二名随后跳下并追击。另测了玩家死亡、重试、走路和出拳。
-辅助路线仍跳过部分战斗和事件，本轮没有显示游戏画面。
-普通新游戏无辅助路线仍验证到 R103 双首领战。
-[战斗验证与剩余工作](docs/PROGRESS.md#boss-relay)
+**第二章三名首领被击败后，玩家已能从出口进入 R206。**
+Windows 逻辑测试中，我们把三名首领的血量各调到 1 点，用出拳击倒他们，
+收取 1,700 金币。结尾过场结束后，我们把玩家移到出口前，再用交互键开门，
+在存档菜单选择继续。进房后分别验证了待机、出拳和走动。
+这段测试跳过了开场，延后了部分攻击，也关闭了部分音效和特效。
+本轮没有显示画面。普通新游戏无辅助路线仍验证到 R103 双首领战。
+[战斗和换房验证](docs/PROGRESS.md#boss-exit)
 
 ### 历史版本
 
