@@ -394,6 +394,10 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
  if(c->stage==7){status=initial_direction(c,p,r,source);if(status)return status;c->stage=8;}
  if(c->stage==8){status=initial_colour(c,p,r,source);if(status)return status;c->stage=9;}
  if(c->stage==9){status=finish_source(c,p,r);if(status)return status;c->stage=10;}
+ if(view.type==2&&c->stage==10){
+  status=gh_effect_create_esp02_initialize_002e25b0(b->storage.effects,c->slot,c->serial);
+  if(status)return fail(c,0x2e25b0,status);c->complete=1;c->stage=12;return GH_EFFECT_OK;
+ }
  if(view.type==0x26&&c->stage==10){
   status=gh_effect_create_esp26_initialize_002f9d30(b->storage.effects,c->slot,c->serial);
   if(status)return fail(c,0x2f9d30,status);

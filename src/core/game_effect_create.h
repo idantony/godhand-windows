@@ -40,6 +40,8 @@ gh_effect_status gh_effect_create_begin(gh_effect_create_call *,const gh_effect_
 /* Explicit host companion for original 1AA000's actor-pointer selector. */
 #define GH_EFFECT_SELECTOR_OM359 INT32_MIN
 gh_effect_status gh_effect_create_r201_om359_begin(gh_effect_create_call *,const gh_actor_model *,unsigned index);
+/* Actual registered EM06 ESP02 collision-producer Init. Move is still strict. */
+gh_effect_status gh_effect_create_esp02_initialize_002e25b0(gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_create_esp26_initialize_002f9d30(gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_create_esp26_anchor_002f9dc8(gh_game_effects *,unsigned,uint32_t,uint32_t *);
 /* Original2F9E80 reads the captured selector part world position. */
@@ -64,6 +66,9 @@ gh_effect_status gh_effect_create_actor_sequence_0014fb48(gh_effect_create_call 
 /* The R105 EM00 58:46 profile also requires its live room. */
 gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_create_call *,
  const gh_effect_create_request *,uint32_t scale,const gh_boot_work *);
+/* Original EM06/20B frame-zero 6B SEQ63:5/6, retained own-resource proof. */
+const uint8_t *gh_effect_registered_r203_evade_record(const gh_actor_model *,const gh_title_player_view *);
+gh_effect_status gh_effect_create_r203_evade_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 /* Same original14FB48 configuration with the retained canonical R200 model.
  * Captures the original scale and model identity once, before factory retry. */
 /* Match the registered MD2 owner for the 1D sweep or 1E strike. */

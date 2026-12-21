@@ -479,6 +479,7 @@ static void check_r203_bars(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,gh
 #include "r203_arrival_fixture.inc"
 #include "r203_1f_fixture.inc"
 
+#include "r203_evade_fx_fixture.inc"
 /* R201 EM08, R205 EM01 and R204 EM05, including an initially deferred-only EMS owner.
  * The ordinary cEm00 virtual Init remains the sole implementation. */
 static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent,uint16_t target,int common3)
@@ -810,6 +811,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
   paused=init->random;
   C(!gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail)&&serial==4&&
     !memcmp(&paused,&init->random,sizeof(paused)));
+  verify_r203_evade_fx(disc,owner,&b,&bundle,elf,elf_bytes);
   verify_r203_arrivals(disc,owner,&b,&bundle,elf,elf_bytes);
   C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!init->enemy_top&&!init->enemy_last&&
     !init->enemy_r203_boss[0]&&!init->enemy_r203_boss[1]&&!init->enemy_r203_boss[2]&&

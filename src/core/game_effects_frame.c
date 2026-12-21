@@ -464,6 +464,7 @@ static int esp_update_class(const gh_effect_esp_view *view)
  switch(view->type){
  case 0: return vtable==0x44fad0;
  case 1: return vtable==0x44e090; /* 2E1710 delegates to 2FBED0. */
+ case 2: return vtable==0x44e238; /* real dispatch; body stays at2E2800 below. */
  case 3: return vtable==GH_ESP03_VTABLE;
  case 5: return vtable==0x44e640;
  case 6: return vtable==0x44e6d8;
@@ -508,6 +509,9 @@ static gh_effect_status esps(gh_game_effects_frame*s){uint8_t*base=s->b.storage.
 #endif
     return fail(s,0x2fb0e8,GH_EFFECT_UNSUPPORTED);
  }
+ /* The recovered ESP02 Init is a real secondary EST/collision producer.
+  * Do not substitute its 2E2800 virtualMove with base sprite motion. */
+ if(v.type==2&&w(v.payload+0xf0)==0x44e238u)return fail(s,0x2e2800,GH_EFFECT_UNSUPPORTED);
  if(v.actor&&(w(v.actor->bytes+0x250)&0x8000u))continue;
  uint32_t work_flags=w((const uint8_t*)s->b.work+0x5e4),config=w(v.payload+0x104);
  if((work_flags&0x10000u)&&!(config&2u)&&!((config&0x40u)?(work_flags&0x4000000u)!=0:(v.actor!=NULL||v.retired_actor.valid)))continue;
