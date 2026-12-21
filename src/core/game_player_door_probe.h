@@ -16,6 +16,7 @@ typedef struct {const void *identity;const gh_player_door_bindings *bindings;uin
  float position[3],yaw;gh_player_door_action pending;} gh_player_door_probe;
 /* Original12BFB8 callees2DC920 THEN2DCAD8, with prefix retry cursor. Doesnot
  * set caller15F4|100; caller only commits that after BOTH really completed. */
+gh_player_door_status gh_player_step_up_002dca58(gh_title_player_view *,gh_game_init_state *);
 gh_player_door_status gh_player_door_probe_begin(gh_player_door_probe *);
 gh_player_door_status gh_player_door_probe_002dc920_002dcad8(gh_player_door_probe *,const gh_player_door_bindings *);
 #ifdef __cplusplus

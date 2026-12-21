@@ -12,6 +12,7 @@ typedef struct {
  struct gh_scene_dynamic_box *box;
  uint32_t stage,frontier;
  uint8_t solid_created;
+ const struct gh_om_frame_state *pending_frame;
 } gh_om35ef_state;
 gh_scene_placement_status gh_om35e_construct_001b0290(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om35f_construct_001b0b70(void *,size_t,gh_title_player_view *);

@@ -75,7 +75,7 @@ typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *obj
  gh_om_damage_call damage_calls[4];unsigned hit_index;
  gh_om_frame_runtime runtime;gh_collision_solid_frame solid_frame;float runtime_rate;
  struct {gh_player_terrain_call wall,floor;gh_terrain_sphere_call sphere;
-  float wall_position[3],floor_position[3];uint8_t phase;} om35e;
+  float wall_position[3],floor_position[3];uint8_t phase,action_stage;} om35e;
  gh_motion_sound_request break_sound;
  uint32_t projectile_impact[3];
  gh_om_box_item_drop box_item_drop;
@@ -94,6 +94,9 @@ gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *);
  * raw25C pointers or copy another actor/model. Output unchanged on failure. */
 gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_model **out);
 /* Borrow without requiring or executing original Move. */
+int gh_om35e_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
+int gh_om35e_origin_request(const gh_actor_model *,int program);
+const gh_actor_model *gh_om35e_origin_source(const gh_om_factory *,int program);
 int gh_om3be_em0b_trail_request(const gh_actor_model *,const gh_effect_create_call *);
 const gh_om_object *gh_om35c_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source);

@@ -1016,6 +1016,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-services-r608-float", "tests/platform/test_game_services_r608_float.c", "both"),
         ("game-services-r608-bridge", "tests/platform/test_game_services_r608_bridge.c", "both"),
         ("r203-arrival", "tests/core/test_r203_arrival.c", "iso"),
+        ("game-r206-stone-voice", "tests/core/test_r206_stone_voice.c", "iso"),
         ("game-services-r800", "tests/platform/test_game_services_r800.c", "both"),
         ("game-services-r804", "tests/platform/test_game_services_r804.c", "both"),
         ("game-services-r407-shutter", "tests/platform/test_game_services_r407_shutter.c", "both"),
@@ -1323,6 +1324,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         "game-enemy-state71-sound",
         "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice",
         "game-services-r604-actor",
+        "game-r206-stone-voice",
         "game-registered-seq-sound", "game-registered-seq-aa",
     }
     # Select, compile and archive the same audio recorder for each fixture.

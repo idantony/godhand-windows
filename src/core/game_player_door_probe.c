@@ -8,6 +8,18 @@ static float fl(const uint8_t*p){float n;memcpy(&n,p,4);return n;}
 static float bits(uint32_t n){float v;memcpy(&v,&n,4);return v;}
 static gh_player_door_status fail(gh_player_door_probe*s,uint32_t pc,gh_player_door_status e){s->frontier=pc;return e;}
 static int gate(const gh_player_door_bindings*b){int16_t hp;memcpy(&hp,b->player->bytes+0x54a,2);int32_t enemies;memcpy(&enemies,b->init->enemies+0x514,4);return hp>0&&!(w(b->player->bytes+0x15f4)&0x400000u)&&enemies<1&&!b->init->enemies[0x53c];}
+/* The prompt can outlive its eligibility. Recheck the live player and
+ * enemy manager at the button edge before consuming the saved JMP pose. */
+gh_player_door_status gh_player_step_up_002dca58(gh_title_player_view *player,gh_game_init_state *init)
+{
+ if(!player||!player->bytes||player->size<0x15f8||!init)return GH_PLAYER_DOOR_ARGUMENT;
+ const gh_player_door_bindings b={.player=player,.init=init};
+ if(gate(&b)){
+  uint8_t *p=player->bytes;
+  p[0x2f7]=0;p[0x2f5]=0x31;p[0x2f4]=0;p[0x2f6]=0;
+ }
+ return GH_PLAYER_DOOR_OK;
+}
 static gh_player_door_status publish(gh_player_door_probe*s,const gh_player_door_bindings*b){if(!b->publish)return fail(s,0x1f7858,GH_PLAYER_DOOR_UNSUPPORTED);uint32_t pc=0;gh_player_door_status e=b->publish(b->context,&s->pending,&pc);return e?fail(s,pc?pc:0x1f7858,e):GH_PLAYER_DOOR_OK;}
 static void prepare_action(gh_player_door_probe*s,const gh_player_door_bindings*b,int wall){memcpy(b->player->bytes+0x660,s->position,12);memcpy(b->player->bytes+0x670,&s->yaw,4);s->pending=(gh_player_door_action){.player=b->player,.priority=4,.life=wall?9:8,.callback_entry=wall?0x2dccd0:0x2dca58};}
 static gh_player_door_status body(gh_player_door_probe*s,const gh_player_door_bindings*b){

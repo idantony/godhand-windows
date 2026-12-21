@@ -602,6 +602,89 @@ static gh_player_frame_status hurt_small_0011a8f8(gh_game_player_frame *s)
  return hurt_input_00123938(s);
 }
 
+/* Life 8 uses two PL00 clips. The end of takeoff selects phase 2.
+ * The destination is applied on the next update before landing starts. */
+static gh_player_frame_status step_up_001156d8(gh_game_player_frame *s)
+{
+ const gh_player_frame_bindings *b=&s->b;
+ gh_title_player_view *player=&b->player->view;
+ uint8_t *p=player->bytes;
+ uint32_t pc=0;
+ enum { BEGIN, INIT, CAMERA, SOLID, ADVANCE, RELEASE, ROTATE, TRANSLATE, DONE };
+ if(s->step_up_phase==BEGIN){
+  if(player->size<0x1658||!player->alias_f0||p[0x2f6]>3||p[0x2f7]||
+     !b->model||!b->resource||b->resource_bytes<0x4dc||!b->initialize_motion||!b->advance_motion||!b->rate)
+   return fail(s,0x1156d8,GH_PLAYER_FRAME_UNSUPPORTED);
+  put(p+0x54c,0x40a00000);
+  if(!(p[0x2f6]&1)){
+   const unsigned row=p[0x2f6]?0x4d4:0x4c4;
+   if(!isfinite(number(w(p+0x670))))return fail(s,0x11574c,GH_PLAYER_FRAME_NUMERIC);
+   if(!p[0x2f6]){
+    put(p+0x5e0,0);
+    memset(p+0x1644,0,20);
+    p[0x648]=0;put(p+0x640,0);
+   }else{
+    for(unsigned i=0;i<3;++i)
+     if(!isfinite(number(w(p+0x660+i*4))))return fail(s,0x1157f0,GH_PLAYER_FRAME_NUMERIC);
+    memmove(player->alias_f0,p+0x660,12);
+    memmove(p+0x490,player->alias_f0,12);
+   }
+   put(p+0x104,w(p+0x670));
+   s->pending_motion=(gh_player_motion_request){.player=b->player,.model=b->model,
+    .work=b->work,.resource=b->resource,.resource_bytes=b->resource_bytes,
+    .motion_offset=w(b->resource+row),.sequence_candidate_offset=w(b->resource+row+4),
+    .release_previous_sequence=1,.rate=b->rate};
+   s->step_up_phase=INIT;
+  }else s->step_up_phase=CAMERA;
+ }
+ if(s->step_up_phase==INIT){
+  gh_player_init_status status=b->initialize_motion(b->motion_context,&s->pending_motion,&pc);
+  if(status)return fail(s,pc?pc:0x2a8578,status==GH_PLAYER_INIT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);
+  ++p[0x2f6];s->step_up_phase=CAMERA;
+ }
+ if(s->step_up_phase==CAMERA){
+  if(!b->grab_camera)return fail(s,0x124ec0,GH_PLAYER_FRAME_UNSUPPORTED);
+  gh_player_frame_status status=b->grab_camera(b->motion_context,b->model,&pc);
+  if(status)return fail(s,pc?pc:0x124ec0,status);
+  put(p+0x15f4,w(p+0x15f4)|(p[0x2f6]==1?0x82u:2u));
+  s->step_up_phase=p[0x2f6]==1?SOLID:ADVANCE;
+ }
+ if(s->step_up_phase==SOLID){
+  if(!b->solids||gh_collision_solid_set_enabled_001351d8(b->solids,player,0,&pc))
+   return fail(s,pc?pc:0x1351d8,GH_PLAYER_FRAME_UNSUPPORTED);
+  s->step_up_phase=ADVANCE;
+ }
+ if(s->step_up_phase==ADVANCE){
+  int ended=0;
+  const gh_player_motion_request request={.player=b->player,.model=b->model,.work=b->work,
+   .resource=b->resource,.resource_bytes=b->resource_bytes,.rate=b->rate};
+  gh_player_frame_status status=b->advance_motion(b->motion_context,&request,&ended,&pc);
+  if(status)return fail(s,pc?pc:0x157c18,status);
+  s->step_up_phase=ROTATE;
+  if(ended){
+   if(p[0x2f6]==1)p[0x2f6]=2;
+   else{put(p+0x15f4,w(p+0x15f4)&~2u);s->step_up_phase=RELEASE;}
+  }
+ }
+ if(s->step_up_phase==RELEASE){
+  if(!b->damage_camera_exit)return fail(s,0x124f60,GH_PLAYER_FRAME_UNSUPPORTED);
+  gh_player_frame_status status=b->damage_camera_exit(b->damage_context,b,&pc);
+  if(status)return fail(s,pc?pc:0x124f60,status);
+  put(p+0x2f4,0);s->step_up_phase=ROTATE;
+ }
+ if(s->step_up_phase==ROTATE){
+  if(gh_player_root_rotation_0014f9f0(player,b->work,GH_STATIC_BINARY32_REFERENCE,&pc))
+   return fail(s,pc?pc:0x14f9f0,GH_PLAYER_FRAME_UNSUPPORTED);
+  s->step_up_phase=TRANSLATE;
+ }
+ if(s->step_up_phase==TRANSLATE){
+  if(gh_player_root_translation_0014f928(player,b->work,GH_STATIC_BINARY32_REFERENCE,&pc))
+   return fail(s,pc?pc:0x14f928,GH_PLAYER_FRAME_UNSUPPORTED);
+  s->step_up_phase=DONE;
+ }
+ return GH_PLAYER_FRAME_OK;
+}
+
 static gh_player_frame_status hurt_reaction_0011aaa0(gh_game_player_frame *s)
 {
  const gh_player_frame_bindings *b=&s->b;
@@ -5581,6 +5664,11 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   if(status)return status;
   s->stage=16;
  }
+ if(s->stage==15&&s->state_entry==0x1156d8){
+  gh_player_frame_status status=step_up_001156d8(s);
+  if(status)return status;
+  s->stage=16;
+ }
  if(s->stage==15&&s->state_entry==0x10be18){gh_player_frame_status e=idle_frame(s);if(e)return e;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x10cd38){
   gh_player_frame_status status=dodge_0010cd38(s);
@@ -5684,6 +5772,8 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      if(e)return fail(s,pc?pc:0x306200,GH_PLAYER_FRAME_CALLEE);
     }else{
      const uint32_t mode=w(entry+4);
+     const int takeoff=s->state_entry==0x1156d8&&half(p+0x2f4)==0x3100&&
+       p[0x2f6]==1&&!p[0x2f7]&&entry[1]==0x3f&&mode==UINT32_MAX;
      const int rise=(entry[1]==0x3e&&mode==UINT32_MAX)||wake_up_effect(s,entry);
      const int grab=entry[1]==0x42&&mode==0&&s->state_entry==0x11c348;
      const int heat_finish=entry[1]==0x28&&mode==0&&s->state_entry==0x1142e0;
@@ -5716,7 +5806,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
          b->grab_attacker==&b->model->motion_owner->b.borrowed_resource_entry->object.view))&&
        half(b->grab_attacker->bytes+0x640)==0xff;
      if(!b->effect_create||(!held_impact&&(entry[8]!=0xff||
-        (!(boss_throw||r203_hold)&&(entry[0]!=0||(!(flags==7&&(rise||grab||heat_finish||roulette_launch||roulette_radial||forward_evade))&&!em0a_grab&&!heat&&!devil_grab)))||
+        (!(boss_throw||r203_hold)&&(entry[0]!=0||(!(flags==7&&(rise||takeoff||grab||heat_finish||roulette_launch||roulette_radial||forward_evade))&&!em0a_grab&&!heat&&!devil_grab)))||
         (half(p+0x434)&2u))))
       return fail(s,entry[8]!=0xff?0x306900:(flags&8)?0x306838:0x306528,GH_PLAYER_FRAME_UNSUPPORTED);
      const gh_player_frame_effect_request request={.actor=&b->player->view,.kind=entry[1],
@@ -5755,4 +5845,4 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  }
  return fail(s,s->state_entry?s->state_entry:0x10931c,GH_PLAYER_FRAME_UNSUPPORTED);
 }
-gh_player_frame_status gh_game_player_frame_00108ab0(gh_game_player_frame*s,const gh_player_frame_bindings*b){if(!s||!b||!b->player||!b->player->view.bytes||b->player->view.size<GH_TITLE_PLAYER_BYTES||!b->work||!b->init)return GH_PLAYER_FRAME_ARGUMENT;if(s->bound&&!same(&s->b,b))return GH_PLAYER_FRAME_BUSY;if(!s->bound){s->b=*b;s->bound=1;s->stage=0;s->effect_pending=0;s->heat_stage=0;s->damage_stage=0;s->damage_region_hit=0;s->hurt_phase=s->script_wait_phase=0;s->give_index=s->give_phase=0;s->state_entry=0;s->idle_phase=0;s->pending_motion=(gh_player_motion_request){0};s->motion_step_complete=s->idle_end_prefix_done=s->idle_end_needs_random=0;s->input_started=s->post_take_index=0;s->input_result=0;s->post_state=(gh_game_player_post_state){0};s->wall_call=(gh_player_terrain_call){0};s->floor_call=(gh_player_terrain_call){0};s->sphere_call=(gh_terrain_sphere_call){.work=b->work};s->wall_report=(gh_scene_ray_report){0};s->floor_report=(gh_scene_ray_report){0};s->ground_pose=(gh_player_ground_pose_call){0};s->pose_solve=(gh_motion_solve){0};s->model_failure_latched=0;s->sequence_effect_index=0;s->opacity_call=(gh_player_opacity_call){0};s->tail=(gh_game_player_frame_tail){0};s->finish_model=(gh_actor_finish_model_call){0};s->walk=(gh_player_walk_call){0};s->run=(gh_player_run_call){0};}fenv_t env;if(feholdexcept(&env))return GH_PLAYER_FRAME_NUMERIC;if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_PLAYER_FRAME_NUMERIC;}gh_player_frame_status e=body(s);if(fesetenv(&env))return GH_PLAYER_FRAME_NUMERIC;return e;}
+gh_player_frame_status gh_game_player_frame_00108ab0(gh_game_player_frame*s,const gh_player_frame_bindings*b){if(!s||!b||!b->player||!b->player->view.bytes||b->player->view.size<GH_TITLE_PLAYER_BYTES||!b->work||!b->init)return GH_PLAYER_FRAME_ARGUMENT;if(s->bound&&!same(&s->b,b))return GH_PLAYER_FRAME_BUSY;if(!s->bound){s->b=*b;s->bound=1;s->stage=0;s->effect_pending=0;s->heat_stage=0;s->damage_stage=0;s->damage_region_hit=0;s->hurt_phase=s->step_up_phase=s->script_wait_phase=0;s->give_index=s->give_phase=0;s->state_entry=0;s->idle_phase=0;s->pending_motion=(gh_player_motion_request){0};s->motion_step_complete=s->idle_end_prefix_done=s->idle_end_needs_random=0;s->input_started=s->post_take_index=0;s->input_result=0;s->post_state=(gh_game_player_post_state){0};s->wall_call=(gh_player_terrain_call){0};s->floor_call=(gh_player_terrain_call){0};s->sphere_call=(gh_terrain_sphere_call){.work=b->work};s->wall_report=(gh_scene_ray_report){0};s->floor_report=(gh_scene_ray_report){0};s->ground_pose=(gh_player_ground_pose_call){0};s->pose_solve=(gh_motion_solve){0};s->model_failure_latched=0;s->sequence_effect_index=0;s->opacity_call=(gh_player_opacity_call){0};s->tail=(gh_game_player_frame_tail){0};s->finish_model=(gh_actor_finish_model_call){0};s->walk=(gh_player_walk_call){0};s->run=(gh_player_run_call){0};}fenv_t env;if(feholdexcept(&env))return GH_PLAYER_FRAME_NUMERIC;if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_PLAYER_FRAME_NUMERIC;}gh_player_frame_status e=body(s);if(fesetenv(&env))return GH_PLAYER_FRAME_NUMERIC;return e;}

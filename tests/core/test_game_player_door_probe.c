@@ -58,5 +58,17 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  gh_game_action_buttons actions={0};gh_game_action_buttons_reset_001f72c0(&actions);b.publish=real_action_set;b.context=&actions;
  for(unsigned k=0;k<3;k++)sf(player.alias_f0+4*k,miss[k]);
  C(!gh_player_door_probe_002dc920_002dcad8(&positive_probe,&b)&&positive_probe.complete&&actions.entries[0].callback_id10==0x2dca58&&actions.entries[0].priority==4&&actions.entries[0].life==8&&actions.heads[4].kind==GH_ACTION_LINK_PROMPT);
+ /* The life-8 callback checks eligibility again, after publication. */
+ uint8_t saved_pose[20];memcpy(saved_pose,player_bytes+0x660,sizeof saved_pose);
+ for(unsigned deny=0;deny<5;deny++){
+  const int16_t hp=deny==0?0:100;
+  memcpy(player_bytes+0x54a,&hp,2);put(player_bytes+0x15f4,deny==1?0x400000:0);
+  put(init->enemies+0x514,deny==2?1:0);init->enemies[0x53c]=deny==3;
+  put(player_bytes+0x2f4,0x01020000);
+  C(!gh_player_step_up_002dca58(&player,init));
+  C(w(player_bytes+0x2f4)==(deny==4?0x3100u:0x01020000u));
+  C(!memcmp(saved_pose,player_bytes+0x660,sizeof saved_pose));
+ }
+ put(player_bytes+0x2f4,0);
  (void)positive_point;(void)positive_position;(void)positive_yaw;put(player_bytes+0x15f4,0x400000);C(w(player_bytes+0x15f4)==0x400000);C(!gh_player_door_probe_begin(&probe));b.actors=NULL;C(!gh_player_door_probe_002dc920_002dcad8(&probe,&b)&&probe.complete);
  gh_scene_ray_triangle_state_release(&tables);C(!gh_scene_at_units_release(&at)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(init);free(bytes);gh_disc_close(d);puts("PASS actualR100 Doorjump readonly candidates and genuine near-wall ray miss/gates");return 0;}

@@ -1295,6 +1295,21 @@ int main(int argc,char **argv)
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));
     free(ses);
+    /* R206 TS 22 loops from ADPCM block 160. A repeated pass follows
+     * the first 723 blocks in the native voice buffer. */
+    {
+        voices=new_engine(registry,disc,&control,elf,elf_bytes);
+        const gh_se_attached_environment env={.output_mode=1};
+        const float pos[4]={1,2,3,1};
+        uint32_t handle=0;
+        CHECK(!gh_se_voice_request_ts_002cb968(voices,2,0x22,pos,&env,&handle)&&handle);
+        const gh_se_voice_info info=voice_info(voices,handle);
+        CHECK(info.pending&&info.bank==2&&info.program==0x22&&info.sample_slot==6&&
+              info.rate==16000&&info.frames==(723+723-160)*28&&info.position_mode==3);
+        int found=0;
+        CHECK(!gh_se_voice_update_ts_002cbf48(voices,handle,pos,64,&found)&&found);
+        gh_se_voice_destroy(voices);
+    }
     const gate_clip_case r206_events[]={
         {0x0e, 0,0,2,49,0x00800,131386,116736},
         {0x32, 6,3,2,48,0x34000,102298, 90880},

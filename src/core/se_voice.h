@@ -63,6 +63,9 @@ void gh_se_voice_destroy(gh_se_voice_engine *);
  * Unsupported data returns exact first_unported; no command is queued. */
 gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *,int16_t bank,int16_t program,
  int16_t arg3,int16_t arg4,uint32_t flags,int32_t delay,uint32_t *original_handle);
+/* Original35E landing emits a centered origin cue; require its real pending
+ * physics producer at birth, then preserve the independent voice lifetime. */
+gh_voice_status gh_se_voice_request_om35e_origin(gh_se_voice_engine *,const struct gh_actor_model *,int16_t program,uint32_t *handle);
 /* TS mode 3 starts at the authored source, then updates position and
  * uses the trigger's distance. The borrowed environment stays live until
  * these scene voices have stopped. */

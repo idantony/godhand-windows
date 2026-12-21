@@ -15109,6 +15109,16 @@ static gh_object_step_status om364_stop_voice(void *context,uint32_t handle,uint
 static gh_object_step_status om_origin_sound(void *context,int16_t bank,int16_t program,uint32_t *frontier)
 {
  if(bank!=2){*frontier=0x2cb8a0;return GH_OBJSTEP_UNSUPPORTED;}
+ gh_game_services*s=context;
+ if(s&&s->b.work&&s->b.work->room==0x206&&(program==0x91||program==0x92)){
+  const gh_actor_model*model=gh_om35e_origin_source(&s->om_factory,program);gh_sound_scene*scene=s->b.sound_scene;
+  if(!model||!s->b.voices||!scene||scene->registry!=s->b.audio_registry||scene->control!=s->b.sound_control||
+     !gh_audio_token_complete(scene->registry,scene->bank2)){*frontier=0x2cb8a0;return GH_OBJSTEP_UNSUPPORTED;}
+  gh_voice_status e=gh_se_voice_bind_origin_seh(s->b.voices,scene->seh.bytes,scene->seh.size);uint32_t handle=0;
+  if(!e)e=gh_se_voice_request_om35e_origin(s->b.voices,model,program,&handle);
+  *frontier=e?gh_se_voice_frontier(s->b.voices):0;
+  return !e?GH_OBJSTEP_OK:e==GH_VOICE_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE;
+ }
  const gh_r100_script_status e=room_r100_program_se(context,program,frontier);
  return e==GH_R100_SCRIPT_OK?GH_OBJSTEP_OK:e==GH_R100_SCRIPT_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE;
 }

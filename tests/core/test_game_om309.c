@@ -1051,6 +1051,10 @@ static void check_r206_switches(gh_disc*d,const uint8_t*e,size_t n){check_r206_s
 
 static uint16_t r206_half(const uint8_t*p){uint16_t v;memcpy(&v,p,2);return v;}
 /* Real R206 switch placements: actual35E/35F native constructors/Init and their certified cold states. */
+#ifdef GH_TEST_R206_STONE_VOICE
+#include "r206_stone_voice_fixture.inc"
+#endif
+#include "r206_stone_motion_fixture.inc"
 static void check_r206_mechanism_one(gh_disc*disc,const uint8_t*elf,size_t elf_size,unsigned row_index)
 {
  const unsigned kind=row_index==14?0x35f:0x35e;const uint32_t vt=kind==0x35e?0x428160:0x428228;
@@ -1120,6 +1124,13 @@ static void check_r206_mechanism_one(gh_disc*disc,const uint8_t*elf,size_t elf_s
   gh_object_step_status cold=gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc);
   if(cold)fprintf(stderr,"real R20635E cold%d pc%X physics%u wall%u floor%u\n",cold,pc,frame.om35e.phase,frame.om35e.wall.phase,frame.om35e.floor.phase);
   C(!cold&&frame.complete&&frame.om35e.phase==3&&tables.ray.native_queries>queries&&!memcmp(&mt,&hitstate->random,sizeof(mt))&&w(o->view.bytes+0x614)==0xbca3d70a);
+#ifdef GH_TEST_R206_STONE_VOICE
+  r206_voice_open(disc,&room,&factory,&tables,&hitstate->random);
+#endif
+  check_r206_stone_motion(&factory,o,&work,&q,&environment,&runtime);
+#ifdef GH_TEST_R206_STONE_VOICE
+  r206_voice_close();C(!o->initialization->model.sound_borrowers);
+#endif
   C(!gh_om_frame_next_call(&frame)&&!gh_om35e_set_stop_001b0b08(o));
  }
 

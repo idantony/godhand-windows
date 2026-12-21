@@ -1529,6 +1529,12 @@ static int r103_pincer_effect_row(const uint8_t *row,uint32_t index,unsigned ord
     row[0x133]==type&&row[0x12e]==(dust?15u:132u);
 }
 
+static int player_step_up_row(const uint8_t *row,unsigned i)
+{
+ return i<2&&w(row)==(i?0x1e3e8010u:0x1efe0010u)&&w(row+4)==0x00c00000u&&
+  w(row+12)==120&&!row[0xbe]&&!row[0x128]&&row[0x133]==(i?0x1a:0)&&!row[0x136];
+}
+
 static int forward_evade_effect_actor(const gh_title_player_view *actor)
 {
  return actor&&actor->bytes&&actor->size>=0x300&&actor->original_vtable214==0x41d220&&
@@ -1684,6 +1690,8 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
  }else if(request->bank==0&&request->index>=0x29&&request->index<=0x2b&&!request->mode){
   if(!forward_evade_effect_actor(actor))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&((request->index==0x3e&&request->mode==-1)||
+                      (request->index==0x3f&&request->mode==-1&&actor->bytes&&actor->size>=0x300&&
+                       w(actor->bytes+0x2f4)==0x00013100u)||
                       (request->index==0x42&&!request->mode)||
                       (request->index==0x28&&!request->mode&&actor->bytes&&actor->size>0x1684&&
                        actor->bytes[0x2f4]==0&&actor->bytes[0x2f5]==9&&actor->bytes[0x2f6]==1&&
@@ -2877,6 +2885,11 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   for(unsigned i=0;i<c->count;++i)
    if(!wake_strike_effect_row(entry.bytes+16+i*0x2f0))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
+ if(!c->request.bank&&c->request.index==0x3f&&c->configuration_nested_scale){
+  if(c->count!=2||!player_step_up_row(entry.bytes+16,0)||
+     !player_step_up_row(entry.bytes+16+0x2f0,1))
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }
  if(c->request.bank==0&&c->request.index==0x3e&&c->configuration_nested_scale){
   const uint8_t *row=entry.bytes+16;
   if(c->count!=1||row[0xbe]!=27||row[0x128]||row[0x133]||row[0x136]||
@@ -3923,6 +3936,11 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
   for(unsigned i=0;i<4;i++)if(em0a_grab_impact_row(record,i))return 1;
   return 0;
  }
+ /* PL00 takeoff leaves two effects on part 0. They can outlive
+  * the motion that first created them. */
+ if(profile==0x003f0000u&&w(payload+0x110)==UINT32_MAX)
+  return view->model->part_count&&view->part==view->model->parts&&
+    (player_step_up_row(record,0)||player_step_up_row(record,1));
  if(w(payload+0x18c)==0x00420000u&&!w(payload+0x110)&&!record[0x128]&&!record[0x136]){
   const uint32_t flags=w(record+4);
   const unsigned part=record[0xbe];

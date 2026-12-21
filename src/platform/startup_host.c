@@ -1,4 +1,5 @@
 #include "../core/qa_cpu_actor_timing.h"
+#include "../core/game_player_door_probe.h"
 #include "arena_default.h"
 #include "../assets/elf_file_span.h"
 #include "soft_reset_lifecycle.h"
@@ -2303,6 +2304,14 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     uint32_t *frontier)
 {
     gh_startup_host *host=context;
+    if(entry==0x2dca58&&host->work.room==0x206&&!argument){
+        gh_game_services_scene_view scene;
+        if(gh_game_services_get_scene_view(host->services,&scene)||!scene.title_player||
+           !scene.title_player->ready)return GH_ACTION_STEP_ARGUMENT;
+        *frontier=0;
+        return gh_player_step_up_002dca58(&scene.title_player->view,&host->game_init)?
+            GH_ACTION_STEP_ARGUMENT:GH_ACTION_STEP_OK;
+    }
     if((host->work.room==0x303||gh_room_boss_message(host->work.room))&&entry==0x2c2330)
         return gh_game_services_r103_message_action(host->services,argument,frontier);
     if(entry==0x2c2138)

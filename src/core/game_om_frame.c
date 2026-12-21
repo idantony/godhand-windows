@@ -4455,40 +4455,7 @@ static gh_object_step_status om3b0_cold_001b27a8(gh_om_frame_state *s,gh_static_
  return GH_OBJSTEP_OK;
 }
 
-static gh_object_step_status om35e_cold_001b0838(gh_om_frame_state*s,gh_static_transform_policy policy,uint32_t*f)
-{
- gh_om_init_state*c=common(s);uint8_t*p=s->object->view.bytes;
- if(!s->runtime_bound||!s->runtime.init||!s->runtime.scene_tables)return fail(s,0x1b0838,f,GH_OBJSTEP_ARGUMENT);
- if(!s->om35e.phase){
-  const gh_hitarea_object*unit=c->hitarea_created?&c->hitarea:NULL;
-  if(unit&&unit->state!=s->runtime.init)return fail(s,0x1b7380,f,GH_OBJSTEP_ARGUMENT);
-  int hit=0;uint32_t pc=0;const uint8_t*heat=unit?unit->state->heat+0x10:NULL;
-  gh_om_damage_status e=gh_om_check_damage_001b7380(&s->damage_calls[0],&s->object->view,unit,heat,policy,&hit,&pc);
-  if(e)return fail(s,pc?pc:0x1b7380,f,e==GH_OM_DAMAGE_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
-  if(hit)return fail(s,0x1b0860,f,GH_OBJSTEP_UNSUPPORTED);
-  if(p[0x2f5])return fail(s,p[0x2f5]==1?0x1b0980:0x1b08c8,f,GH_OBJSTEP_UNSUPPORTED);
-  if(p[0x624]||p[0x625])return fail(s,0x1b0540,f,GH_OBJSTEP_UNSUPPORTED);
-  float speed=number(p+0x614);if(!isfinite(speed))return fail(s,0x1b0630,f,GH_OBJSTEP_UNSUPPORTED);
-  fenv_t saved;if(fegetenv(&saved)||fesetround(FE_TOWARDZERO))return fail(s,0x1b0630,f,GH_OBJSTEP_UNSUPPORTED);
-  speed=add(speed,-.02f);if(fesetenv(&saved)||!isfinite(speed))return fail(s,0x1b0630,f,GH_OBJSTEP_UNSUPPORTED);
-  memcpy(p+0x614,&speed,4);s->om35e.phase=1;
- }
- const gh_player_terrain_bindings terrain={.tables=s->runtime.scene_tables,.actor=&s->object->view,
-  .sphere_query=gh_terrain_sphere_query_001321d8,.sphere_context=&s->om35e.sphere};
- if(s->om35e.phase==1){
-  int hit=0;uint32_t pc=0;s->om35e.sphere.work=s->factory->bindings.work;
-  if(gh_player_terrain_wall_00132da0(&s->om35e.wall,&terrain,2.2f,0,s->om35e.wall_position,NULL,0,NULL,&hit,&pc))return fail(s,pc?pc:0x132da0,f,GH_OBJSTEP_UNSUPPORTED);
-  if(hit){memcpy(s->object->view.alias_f0,s->om35e.wall_position,4);memcpy(s->object->view.alias_f0+8,s->om35e.wall_position+2,4);}
-  s->om35e.phase=2;
- }
- if(s->om35e.phase==2){
-  int hit=0;uint32_t pc=0;
-  if(gh_player_terrain_floor_001329c0(&s->om35e.floor,&terrain,10,s->om35e.floor_position,NULL,NULL,&hit,&pc))return fail(s,pc?pc:0x1329c0,f,GH_OBJSTEP_UNSUPPORTED);
-  if(hit)memcpy(s->object->view.alias_f0+4,s->om35e.floor_position+1,4);
-  s->om35e.phase=3;
- }
- return GH_OBJSTEP_OK;
-}
+#include "game_om_frame_35e.inc"
 
 /* cOm71 state and physics, before the inherited1B76D8 tail. */
 static gh_object_step_status chihuahua_move(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f)
