@@ -9,8 +9,9 @@ static inline size_t gh_r406_ranged_row(unsigned variant){return variant==6?0x28
 static inline int gh_r406_ranged_binding(const gh_actor_motion_bindings*b)
 {
  const gh_actor_model*m=b?b->model:NULL;const gh_enemy_entry*e=m?m->enemy_entry:NULL;
- if(!e||!b->work||b->work!=e->b.work||b->work->room!=0x406||
-    !gh_late_boss_placement(&e->request,0x406)||e->request.dependency_kind!=0x256||
+ const gh_late_boss*placement=e&&b->work?gh_late_boss_placement(&e->request,b->work->room):NULL;
+ if(!e||!b->work||b->work!=e->b.work||!placement||
+    (b->work->room!=0x406&&b->work->room!=0x806)||e->request.dependency_kind!=0x256||
     m!=&e->initialize.model.model||m->native_identity!=m||m->root.bytes!=e->object.view.bytes||m->root.size<0x186c||
     e->initialize.model.occurrence||!gh_enemy_entry_model_has_registered_resource(m)||
     b->resource!=e->resource.bytes||!e->resource.file_extent_known||b->resource_bytes!=e->resource.file_extent||
@@ -18,7 +19,7 @@ static inline int gh_r406_ranged_binding(const gh_actor_motion_bindings*b)
     b->borrowed_resource_pools||b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
  const uint8_t*p=m->root.bytes;
  return gh_r406_word(p+0x564)==0x256&&gh_r406_word(p+0x1648)==0x256&&
-  !gh_r406_word(p+0x1644)&&!gh_r406_word(p+0x164c)&&!p[0x640]&&!p[0x641]&&!p[0x1650]&&!p[0x1651]&&
+  gh_r406_word(p+0x1644)==placement->flags&&!gh_r406_word(p+0x164c)&&!p[0x640]&&!p[0x641]&&!p[0x1650]&&!p[0x1651]&&
   gh_r406_word(p+0x118)==0x3f8ccccd&&p[0x17c3]<=1&&!gh_r406_word(p+0x6ec);
 }
 /* 226C70..226EF8: three actual EM56 pairs, t1=0 releases the prior clip. */

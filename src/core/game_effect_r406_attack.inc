@@ -34,7 +34,7 @@ static int r406_attack_owner_live(const burst_owner*o,const gh_object_source_wit
  if(!o||!o->pools||!o->entry||!o->handle||!source||!source->owner||!m||!actor)return 0;
  void*object=NULL;if(gh_room_object_lookup(o->pools,o->handle,GH_ROOM_OBJECT_ENEMY,o->entry,&object)||object!=&o->entry->object)return 0;
  const gh_enemy_entry*e=o->entry;const gh_late_boss*b=e->b.work?gh_late_boss_placement(&e->request,e->b.work->room):NULL;
- return b&&b->room==0x406&&b->dependency==0x256&&profile&&e->b.pools==o->pools&&m->pools==o->pools&&
+ return b&&(b->room==0x406||b->room==0x806)&&b->dependency==0x256&&profile&&e->b.pools==o->pools&&m->pools==o->pools&&
   m==&e->initialize.model.model&&m->native_identity==m&&m->enemy_entry==e&&actor==&e->object.view&&
   m->root.bytes==actor->bytes&&e->handle==o->handle&&
   (gh_enemy_entry_model_has_registered_resource(m)||gh_enemy_entry_model_has_marked_resource(m))&&

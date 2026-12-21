@@ -160,7 +160,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL);
   const int transform=ev22_radial||(w(source+0x18c)==0x00010058u&&part==0)||
      (w(source+0x18c)==0x003d0058u&&part>=0)||
-     (w(source+0x18c)==0x000a00c2u&&part==0&&r[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(emitter));
+     ((w(source+0x18c)==0x000a00c2u||w(source+0x18c)==0x000b00c2u)&&part==0&&r[0x133]==4&&gh_effect_em6a_entry_emitter_is_bound(emitter));
   gh_effect_status status=transform?
      gh_effect_transform_position_00301c20(next,c->b.storage.effects,emitter,mirrored,scale,position,&f):
      (r[0x133]==9||r[0x133]==8||gh_effect_player_stun_row(emitter->record)||collateral||roulette_release||event_spark||

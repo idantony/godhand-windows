@@ -69,6 +69,7 @@ gh_voice_status gh_se_voice_request_om35e_origin(gh_se_voice_engine *,const stru
 /* TS mode 3 starts at the authored source, then updates position and
  * uses the trigger's distance. The borrowed environment stays live until
  * these scene voices have stopped. */
+gh_voice_status gh_se_voice_request_r801_002cb968(gh_se_voice_engine *,const struct gh_actor_model *,int16_t,const float [4],gh_se_attached_probe,void *,uint32_t *);
 gh_voice_status gh_se_voice_request_ts_002cb968(gh_se_voice_engine *,int16_t bank,int16_t program,
  const float position[4],const gh_se_attached_environment *,uint32_t *original_handle);
 gh_voice_status gh_se_voice_request_r200_impact_002cb968(gh_se_voice_engine *,int16_t bank,

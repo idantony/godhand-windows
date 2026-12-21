@@ -108,6 +108,6 @@ static gh_actor_motion_status advance_r801_a9_0024ae50(gh_enemy202_move*s,uint8_
  if(s->substate67_stage==ROTATE){int ended=0;gh_actor_motion_status x=gh_actor_motion_step_00157c18(m,*s->enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);if(x)return stop(s,pc?pc:0x157c18,x);if(ended){if(s->substate67_phase==1)p[0x2f6]=2;else enemy_decision(p,0,0xa1,0);}s->substate67_stage=TRANSLATE;}
  if(s->substate67_stage==TRANSLATE){gh_actor_motion_status x=r801_a29_root(s,p,0);if(x)return x;s->substate67_stage=FOOT;}
  if(s->substate67_stage==FOOT){gh_actor_motion_status x=r801_a29_root(s,p,1);if(x)return x;s->substate67_stage=190;}
- if(s->substate67_stage==190){if(half(p+0x3ac)&1u)return stop(s,0x26db00,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=5;}
+ if(s->substate67_stage==190){if(half(p+0x3ac)&1u){gh_actor_motion_status x=launch_r801_projectile_0026db00(s,p);if(x)return x;}s->substate67_stage=5;}
  return advance_state0_tail(s,p);
 }

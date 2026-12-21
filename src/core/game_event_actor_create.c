@@ -124,6 +124,8 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
  /* EV33 repeats the first six EV17 actors and loads two more EL models.
   * Its final two EM6C instances have distinct occurrence codes. */
  static const uint16_t ev33[]={0x600,0x601,0x602,0x625,0x626,0x627,0x66f,0x67a,0x26a,0x26b,0x26c,0x26c};
+ static const uint16_t ev8a[]={0x625,0x626,0x627,0x67a};
+ if(event==0x8a)return row<4&&source==ev8a[row]&&!code;
  if(event==0x33)return row<sizeof(ev33)/sizeof(*ev33)&&source==ev33[row]&&code==(row==11);
  static const uint16_t ev21[]={0x600,0x601,0x602,0x603,0x610,0x611,0x612};
  static const uint16_t ev22[]={0x600,0x601,0x602,0x610,0x611,0x612};
@@ -153,7 +155,7 @@ int gh_event_actor_authored_accessory(const gh_event_actor_create_request *q)
  if(q->source_kind==0x253&&!memcmp(info,"el15",4))
   return q->actor_index==3&&(event==0x11||event==0x13||event==0x14||event==0x25||event==0x26);
  return q->source_kind==0x628&&!memcmp(info,"el25",4)&&
-    ((event==0x11&&q->actor_index==10)||((event==0x17||event==0x18||event==0x33)&&q->actor_index==3));
+    ((event==0x8a&&q->actor_index==0)||(event==0x11&&q->actor_index==10)||((event==0x17||event==0x18||event==0x33)&&q->actor_index==3));
 }
 int gh_event_actor_el05_jacket(int32_t event,size_t row)
 {return (event==2&&row==3)||(event==3&&row==0);}

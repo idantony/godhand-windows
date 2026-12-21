@@ -515,6 +515,14 @@ gh_scene_placement_status gh_om_factory_create_r203_em0b_3be(gh_om_factory*f,
  return create_runtime(f,c,0x3be,0xffff,out,1);
 }
 
+#include "game_actor_motion_r801_projectile.h"
+gh_scene_placement_status gh_om_factory_create_r801_3be(gh_om_factory*f,gh_om_runtime_create*c,const gh_enemy_entry*e,gh_om_object**out)
+{
+ if(!f||!f->bound||!c||!out)return GH_PLACE_ARGUMENT;*out=NULL;
+ if(!gh_r801_projectile_source(e)||e->b.work!=f->bindings.work||e->b.pools!=f->bindings.pools)
+  return fail(f,0x26db00,0x3be,GH_PLACE_UNSUPPORTED);
+ return create_runtime(f,c,0x3be,0xffff,out,1);
+}
 gh_scene_placement_status gh_om_factory_create_r406_3be(gh_om_factory*f,gh_om_runtime_create*c,const gh_enemy_entry*e,gh_om_object**out)
 {
  if(!f||!f->bound||!c||!out)return GH_PLACE_ARGUMENT;*out=NULL;

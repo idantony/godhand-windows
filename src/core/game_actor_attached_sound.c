@@ -54,6 +54,14 @@ gh_actor_motion_status gh_actor_attached_sound_roulette(const gh_om_item_heat_be
  return status==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:
      status==GH_VOICE_ARGUMENT||status==GH_VOICE_BOUNDS?GH_ACTOR_MOTION_ARGUMENT:GH_ACTOR_MOTION_CALLEE;
 }
+gh_actor_motion_status gh_actor_attached_sound_r801_positioned(void*opaque,const gh_actor_model*model,
+ int16_t program,const float position[4],uint32_t*handle,uint32_t*frontier)
+{
+ gh_actor_attached_sound*s=opaque;if(!s||!s->bound||!model||model->work!=s->b.work||!handle||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ gh_voice_status status=gh_se_voice_request_r801_002cb968(s->b.voices,model,program,position,probe,s,handle);
+ s->detail=status;*frontier=s->frontier=gh_se_voice_frontier(s->b.voices);
+ return status?status==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE:GH_ACTOR_MOTION_OK;
+}
 gh_actor_motion_status gh_actor_attached_sound_motion(void *opaque,const gh_motion_sound_request *r,
  uint32_t *handle,uint32_t *f)
 {

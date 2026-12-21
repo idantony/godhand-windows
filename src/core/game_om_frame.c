@@ -3080,19 +3080,21 @@ static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const
   gh_actor_model*model=NULL;
   if(factory->bindings.pools!=p||factory->bindings.work!=work||o->handle!=slot->handle||
      gh_om_factory_model_at(factory,slot->handle,&model)||
-     (em50?gh_om3be_r202_em50_registered_owner(model,NULL):gh_om3be_em0b_registered_owner(model,NULL))!=o)return 0;
+     (em50==2?gh_om3be_r801_registered_owner(model,NULL):em50?gh_om3be_r202_em50_registered_owner(model,NULL):gh_om3be_em0b_registered_owner(model,NULL))!=o)return 0;
   const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;
   const gh_hitarea_object*give=&s->attack;
   gh_title_player_view*owner=NULL;
   return s->stage==9&&s->attack_created&&!give->fallback&&give->size>=0x50&&
     !gh_hitarea_object_actor(give,&owner)&&owner==source&&
-    (word(give->bytes+0x44)>>16)==0x41&&word(give->bytes+0x4c)==(em50?60u:40u);
+    (word(give->bytes+0x44)>>16)==(em50==2?0x3eu:0x41u)&&word(give->bytes+0x4c)==(em50==2?100u:em50?60u:40u);
  }
  return 0;
 }
 
 int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
 { return launched_3be_give(p,work,source,0); }
+int gh_om3be_r801_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
+{ return launched_3be_give(p,work,source,2); }
 int gh_om3be_r202_em50_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
 { return launched_3be_give(p,work,source,1); }
 
@@ -3123,7 +3125,8 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int em50=kind==0&&gh_om3be_r202_em50_registered_owner(&state->common.model,NULL)==frame->object;
  const int em03=kind==0&&state->shooter&&(work->room==0x104||em50);
  const int em0b=kind==4&&gh_om3be_em0b_registered_owner(&state->common.model,NULL)==frame->object;
- const int uses_contact=devil||em03||em0b;
+ const int r801=kind==40&&gh_om3be_r801_registered_owner(&state->common.model,NULL)==frame->object;
+ const int uses_contact=devil||em03||em0b||r801;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||
     policy!=GH_STATIC_BINARY32_REFERENCE)
   return fail(frame,0x1b92f0,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -3156,7 +3159,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
   if(status)return status;
   frame->special_phase=7;
  }
- if(frame->special_phase==1&&uses_contact&&!em0b&&state->attack_created){
+ if(frame->special_phase==1&&uses_contact&&!r801&&!em0b&&state->attack_created){
   const gh_title_player_view *hit_actor=NULL;
   if(!state->attack.fallback&&gh_hitarea_object_last_hit_actor(&state->attack,&hit_actor))
    return fail(frame,0x1fcf20,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -3167,6 +3170,8 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    frame->special_phase=5;
   }
  }
+ /* Originalnormal40=1BA274 sets s2=0 and skips position integration/ray. */
+ if(frame->special_phase==1&&r801)frame->special_phase=3;
  if(frame->special_phase==1){
   float next[3];
   for(unsigned i=0;i<3;i++){
@@ -3273,18 +3278,18 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    if(gh_hitarea_object_set_mode_001fd988(&state->attack,uses_contact,&pc))
     return fail(frame,pc?pc:0x1fd988,frontier,GH_OBJSTEP_UNSUPPORTED);
    if(number(p+0x100)||number(p+0x108))return fail(frame,0x1fd338,frontier,GH_OBJSTEP_UNSUPPORTED);
-   put(state->attack.bytes+0x4c,roulette?80:em03?60:em0b?40:30);
-   sh(state->attack.bytes+0x46,roulette?0x27:0x41);
-   if(uses_contact&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
+   put(state->attack.bytes+0x4c,r801?100:roulette?80:em03?60:em0b?40:30);
+   sh(state->attack.bytes+0x46,r801?0x3e:roulette?0x27:0x41);
+   if(uses_contact&&!r801&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
     return fail(frame,pc?pc:0x1fd668,frontier,GH_OBJSTEP_UNSUPPORTED);
    if(!state->attack.fallback&&state->attack_index>=0){
     const uint8_t *node;
     gh_collision_pair_shape shape;
     if(gh_hitarea_node_at(&state->attack,0,&node,&shape))
      return fail(frame,0x1fd888,frontier,GH_OBJSTEP_UNSUPPORTED);
-    const float offset[3]={0,roulette?-1.5f:em03?-1.0f:em0b?-.5f:-.3f,0};
-    const float size[3]={roulette?.7f:em03?1.0f:em0b?.5f:.3f,roulette?3.0f:em03?2.0f:em0b?1.0f:.6f,
-        roulette?2.0f:em03?1.0f:em0b?.5f:.3f};
+    const float offset[3]={0,r801?0:roulette?-1.5f:em03?-1.0f:em0b?-.5f:-.3f,0};
+    const float size[3]={r801?8.0f:roulette?.7f:em03?1.0f:em0b?.5f:.3f,r801?2.0f:roulette?3.0f:em03?2.0f:em0b?1.0f:.6f,
+        r801?10.0f:roulette?2.0f:em03?1.0f:em0b?.5f:.3f};
     if(gh_collision_pair_shape_offset_002bb258(&shape,offset,&pc))
      return fail(frame,pc?pc:0x1fd888,frontier,GH_OBJSTEP_UNSUPPORTED);
     if(gh_collision_pair_box_size_002baaa8(&shape,size,&pc))

@@ -2517,6 +2517,7 @@ static int jump75_landing_root(const gh_enemy202_move *,const uint8_t *);
 #include "game_enemy_move_late_part.inc"
 #include "game_effect_r801_a9.h"
 #include "game_enemy_move_r801_a9fx.inc"
+#include "game_enemy_move_r801_projectile.inc"
 
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
@@ -3727,6 +3728,7 @@ static int late_boss_wait_return(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status r801_choose_002705d8(gh_enemy202_move *,uint8_t *);
 static int late_boss_approach_return(const gh_enemy202_move *,const uint8_t *);
 static int late_boss_sidestep_return(const gh_enemy202_move *,const uint8_t *);
+static int late_boss_ranged_return(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -3995,7 +3997,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         (r203_jump75_owner(s,p)||r202_jump75_owner(s,p))&&return_motion->motion.frames&&
         card_attack_ended(return_motion,p,return_motion->motion.frames,0)&&
         number(word(p+0x16e4))>=150&&number(word(p+0x16e4))<300;
-    if(!late_boss_sidestep_return(s,p)&&!late_boss_approach_return(s,p)&&!late_boss_wait_return(s,p)&&!r202_ai_return(s,p)&&!r202_square_reaction(s,p)&&!r202_melee_return(s,p)&&!r203_run_end&&!r203_miss_end&&!stage2_landed&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r604_jump_goto_return(s,p)&&!r604_arrival_return(s,p)&&!r604_near_return(s,p)&&!r604_turn_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r302_square_reaction(s,p)&&!r203_far_end&&!r202_wait_end&&!r203_wait_end&&!r206_wait_end&&!r203_step_end&&!em0b_attack_end&&
+    if(!late_boss_ranged_return(s,p)&&!late_boss_sidestep_return(s,p)&&!late_boss_approach_return(s,p)&&!late_boss_wait_return(s,p)&&!r202_ai_return(s,p)&&!r202_square_reaction(s,p)&&!r202_melee_return(s,p)&&!r203_run_end&&!r203_miss_end&&!stage2_landed&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r604_jump_goto_return(s,p)&&!r604_arrival_return(s,p)&&!r604_near_return(s,p)&&!r604_turn_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r302_square_reaction(s,p)&&!r203_far_end&&!r202_wait_end&&!r203_wait_end&&!r206_wait_end&&!r203_step_end&&!em0b_attack_end&&
         !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&!registered_counter_body_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
@@ -17547,6 +17549,15 @@ static gh_actor_motion_status launch_r406_projectile_0026bef0(gh_enemy202_move*s
 }
 
 #include "game_actor_motion_r406_ranged.h"
+/* 226FDC reaches the common chooser only after the registered EM56
+ * ranged sample ends. R406 and R806 use the same owned MD/SEQ pairs. */
+static int late_boss_ranged_return(const gh_enemy202_move*s,const uint8_t*p)
+{
+ return s&&s->enemy&&s->pending_ai_pc==0x2269f0&&s->substate67_stage==203&&
+  s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+  !invalid_registered_motion_witness(s)&&registered_own_motion_resource(s)&&positive_hp(p)&&
+  half(p+0x2f4)==0x2300&&p[0x2f6]==1&&gh_actor_motion_bound_r406_ranged(s->runtime.motion);
+}
 static int r406_ranged_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
@@ -17698,11 +17709,10 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
         s->substate67_stage=ended?CHOOSE:ROTATE;
     }
     if(s->substate67_stage==CHOOSE){
-        if(em56)return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_actor_motion_status status=em03?choose_after_substate_002705d8(s,p):
+        const gh_actor_motion_status status=(em03||em56)?choose_after_substate_002705d8(s,p):
             choose_devil_002705d8(s,p);
         if(status)return status;
-        s->substate67_stage=em03?ROTATE:5;
+        s->substate67_stage=(em03||em56)?ROTATE:5;
     }
     if(s->substate67_stage==ROTATE){
         if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))

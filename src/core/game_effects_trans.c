@@ -283,12 +283,9 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
  const uint8_t *p=v->payload;
  uint32_t flags=word(p+0x11c);
  const int authored=gh_effect_event_esp08_is_bound(s->b.storage.effects,v);
- /* R806 rows 5..7 use authored UV rates and alpha on a screen strip.
-  * Their -4 attachment disables the camera transform at 2EAB18. */
- const int screen=authored&&!v->actor&&!v->selector&&v->record.bytes[0xbe]==0xfc&&
-    (gh_effect_r806_row_is_bound(s->b.storage.effects,v->record,5)||
-     gh_effect_r806_row_is_bound(s->b.storage.effects,v->record,6)||
-     gh_effect_r806_row_is_bound(s->b.storage.effects,v->record,7));
+ /* R806 rows 5..7 and EV8A share the -4 screen attachment. Their
+  * registered records retain authored UV rates and alpha. */
+ const int screen=authored&&!v->actor&&!v->selector&&v->record.bytes[0xbe]==0xfc;
  const int world=authored&&!screen;
  if(word(p+0xf0)!=0x44e820u||(!authored&&(!gh_effect_esp08_screen_row(v->record)||v->actor||v->selector||
     v->parent_emitter!=-1)))return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);

@@ -352,6 +352,9 @@ static gh_game_event_status extra_play_init(gh_event_components *components,
     } else if (callback == 0x2981b0 && components->event_no == 3 &&
                config->record_address == 0x3c0574) {
         write_word(env.bytes + 0x34, 0x2981d8);
+    } else if (callback == 0x2991b0 && components->event_no == 0x8a &&
+               config->record_address == 0x3c0bc8) {
+        write_word(env.bytes + 0x34, 0x2991d8);
     } else if (callback == 0x298388 && components->event_no == 0x33 &&
                config->record_address == 0x3c07b4) {
         write_word(env.bytes + 0x30, 0x2983d0);
@@ -360,6 +363,29 @@ static gh_game_event_status extra_play_init(gh_event_components *components,
         return GH_EVENT_UNSUPPORTED;
     }
     return GH_EVENT_OK;
+}
+
+/* EV8A 2991D8, after motion: EL25/27 select the open left hand
+ * at cut3/frame10; EL26 switches z_05 to z_10 from cut2 onward. */
+static gh_game_event_status ev8a_meshes(gh_actor_model*model,int32_t cut,float frame,uint32_t*frontier)
+{
+ if(!model)return GH_EVENT_OK;
+ if(!model->ready||model->native_identity!=model||!model->root.bytes||model->root.size<0x300||!isfinite(frame))return GH_EVENT_ARGUMENT;
+ const uint16_t kind=(uint16_t)(read_word(model->root.bytes+0x2fc)>>16);
+ static const uint8_t names[][8]={"LH_02","LH_00","LH_01","z_10","z_05"};
+ int found=0;*frontier=0x14a338;
+ if(kind==0x625||kind==0x627){
+  if(gh_actor_model_set_mesh_visible_0014a338(model,names[0],8,0,&found))return GH_EVENT_CALLEE;
+  if(cut>=3){
+   const int closed=cut==3&&frame<10.0f;
+   if(gh_actor_model_set_mesh_visible_0014a338(model,names[1],8,closed,&found)||
+      gh_actor_model_set_mesh_visible_0014a338(model,names[2],8,!closed,&found))return GH_EVENT_CALLEE;
+  }
+ }else if(kind==0x626&&cut>=2){
+  if(gh_actor_model_set_mesh_visible_0014a338(model,names[3],8,1,&found)||
+     gh_actor_model_set_mesh_visible_0014a338(model,names[4],8,0,&found))return GH_EVENT_CALLEE;
+ }
+ *frontier=0;return GH_EVENT_OK;
 }
 
 /* 298460, dispatch table 44AA50. Per-cut overrides run after motion. */
@@ -411,6 +437,11 @@ gh_game_event_status gh_event_env_extra_move_object_00006b08(
     if (status) return status;
     uint32_t callback = read_word(env.bytes + 0x34);
     if (callback) {
+        if (callback == 0x2991d8 && components->event_no == 0x8a) {
+            float frame;const uint32_t bits=read_word(env.bytes+0x14);memcpy(&frame,&bits,4);
+            *frontier=0;
+            return ev8a_meshes(model,(int32_t)read_word(env.bytes+0x10),frame,frontier);
+        }
         if (callback == 0x298460 && components->event_no == 0x33) {
             *frontier = 0;
             return ev33_meshes(model, (int32_t)read_word(env.bytes + 0x10), frontier);
