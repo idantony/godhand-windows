@@ -502,13 +502,14 @@ static gh_game_services_status cancel_item_benefits(gh_game_services *s)
  }
  return GH_SERVICES_OK;
 }
-static gh_game_services_status finalize_room_lifetime(gh_game_services*s){
+static gh_scene_status room_all_clear_exit(void *context,uint32_t *frontier);
+static gh_game_services_status finalize_room_lifetime(gh_game_services*s,int pending_754240){
  if(!s->room_pack.allocation.pointer)return GH_SERVICES_OK;
  if(s->enemies)return fail(s,GH_SERVICES_FRONTIER,0x290770,0);
  /* Actual2A6210 resets parentroomheap754220 immediately BEFORE31CC48.
   * Native allocations are split by owner: retire old bounded views here,
   * never destroy the host heap which also owns persistent/defaultheap data. */
- if(s->module.bound||s->title||s->pools.initialized||s->scenario_exit.kind!=GH_SCENE_HOOK_ABSENT)
+ if(s->module.bound||s->title||(s->pools.initialized&&!pending_754240)||s->scenario_exit.kind!=GH_SCENE_HOOK_ABSENT)
   return fail(s,GH_SERVICES_BUSY,0x2a94f0,0);
  for(unsigned i=0;i<16;i++)if(s->scenario_records[i].running)return fail(s,GH_SERVICES_BUSY,0x2d59f0,0);
  for(size_t i=0;i<s->pools.object_slots;i++)if(s->pools.objects[i].object)return fail(s,GH_SERVICES_FRONTIER,0x30f8b0,0);
@@ -640,8 +641,21 @@ gh_game_services_status gh_game_services_arena_phase_0030ecf8(gh_game_services *
   *frontier=0x30f8b0;return GH_SERVICES_BUSY;
  }
  if(original_arena==0x754220){
-  if(s->enemies||s->module.bound||s->title||s->pools.initialized||
-     s->scenario_exit.kind!=GH_SCENE_HOOK_ABSENT){
+  /* Warm reset releases the room pack BEFORE resetting the independent
+   * 754240 manager. Its empty backing survives until 30EDAC. Never apply
+   * this exception to a normal scene exit or to an occupied allocation. */
+  const int bulk=s->soft_reset_owners_stage==5;
+  const int pending=bulk&&s->pools.arenas[1].allocation.pointer&&
+     !s->pools.arenas[1].live_allocations;
+  /* Soft reset unloaded the REL without dispatching its normal Fin. State
+   * 9 already released the localized results screen. Retire only that exact
+   * stale hook. Running Fin here would also clear the stage a second time. */
+  const int stale=bulk&&!s->module.bound&&s->room_pack.room==0x22&&s->results_state==8&&
+    s->scenario_exit.kind==GH_SCENE_HOOK_NATIVE&&s->scenario_exit.call==room_all_clear_exit&&
+    s->scenario_exit.context==s&&!s->results_base.entries&&!s->results_pair_bound&&
+    !s->results_idd.pointer&&!s->results_dvd_job;
+  if(s->enemies||s->module.bound||s->title||(s->pools.initialized&&!pending)||
+     (s->scenario_exit.kind!=GH_SCENE_HOOK_ABSENT&&!stale)){
    *frontier=s->enemies?0x290770:0x2a94f0;return GH_SERVICES_BUSY;
   }
   for(unsigned i=0;i<16;i++)if(s->scenario_records[i].running){
@@ -650,7 +664,7 @@ gh_game_services_status gh_game_services_arena_phase_0030ecf8(gh_game_services *
   for(unsigned i=0;i<4;i++)if(s->pools.vectors[i].allocation.pointer){
    *frontier=0x2a94f0;return GH_SERVICES_BUSY;
   }
-  for(unsigned i=0;i<3;i++)if(s->pools.arenas[i].allocation.pointer){
+  for(unsigned i=0;i<3;i++)if(s->pools.arenas[i].allocation.pointer&&!(i==1&&pending)){
    *frontier=0x2a94f0;return GH_SERVICES_BUSY;
   }
   for(unsigned i=0;i<2;i++)if(s->pools.blocks[i].allocation.pointer){
@@ -659,7 +673,8 @@ gh_game_services_status gh_game_services_arena_phase_0030ecf8(gh_game_services *
   if(s->room_pack.job&&gh_dvd_check(s->room_pack.dvd,s->room_pack.job)){
    *frontier=0x201108;return GH_SERVICES_BUSY;
   }
-  gh_game_services_status e=finalize_room_lifetime(s);
+  if(stale)s->scenario_exit=(gh_scene_hook){0};
+  gh_game_services_status e=finalize_room_lifetime(s,pending);
   if(e)*frontier=s->frontier;
   return e;
  }
@@ -11901,7 +11916,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
   * Theyarenotdecoded/executedasGScommandsoraninstructionruntime. */
  memset(s->scene_buffer_a,0,sizeof(s->scene_buffer_a));memset(s->scene_buffer_b,0,sizeof(s->scene_buffer_b));
  for(unsigned i=0;i<32;i++){s->main_records[i].kind=0xffff;s->main_records[i].handle=-1;s->main_records[i].field=0;} /*2A6C78*/
- gh_game_services_status lifetime=finalize_room_lifetime(s);if(lifetime)return lifetime;
+ gh_game_services_status lifetime=finalize_room_lifetime(s,0);if(lifetime)return lifetime;
  gh_room_pack_status pe=gh_game_room_pack_load_0031cc48(&s->room_pack,(uint16_t)work->room);
  if(pe)return fail(s,GH_SERVICES_ASSET,s->room_pack.failed_entry?s->room_pack.failed_entry:0x31cc48,s->room_pack.detail);
  gh_bundle bundle;gh_bundle_error be=gh_game_room_pack_bundle(&s->room_pack,&bundle);if(be)return fail(s,GH_SERVICES_ASSET,0x31ccf0,be);

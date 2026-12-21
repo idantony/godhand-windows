@@ -46,6 +46,19 @@ int main(int argc,char**argv)
  C(!gh_actor_model_sound_return(&s->player_model));e=gh_game_services_soft_reset_owners_0030f5f0(s,&pc);fprintf(stderr,"R022 reset complete%d PC%X stage%u\n",e,pc,s->soft_reset_owners_stage);
  C(!e&&s->soft_reset_owners_stage==5&&!s->title_player.ready&&!s->player_factory.handle&&!s->player_child.handle&&!s->player_model.ready&&!s->player_child.model.ready&&!s->pools.vectors[0].count&&!s->pools.vectors[1].count&&!s->pools.vectors[3].count&&!s->pools.blocks[0].used_count&&!s->pools.blocks[1].used_count&&!memcmp(&random,&init->random,sizeof(random)));
  C(!gh_game_services_soft_reset_owners_0030f5f0(s,&pc)&&!gh_room_registries_release_0030f5f0(&s->pools)&&!gh_room_model_pool_release_00150078(&s->pools)&&!gh_room_aux_pool_release_001492c8(&s->pools));
+ /* 754220 precedes 754240 on the warm path, even with a stale REL hook. */
+ void *backing=s->pools.arenas[1].allocation.pointer;C(backing&&s->pools.initialized);
+ s->room_pack.room=0x22;s->results_state=8;
+ s->scenario_exit=(gh_scene_hook){GH_SCENE_HOOK_NATIVE,room_all_clear_exit,s};
+ s->pools.arenas[1].live_allocations=1;
+ C(gh_game_services_arena_phase_0030ecf8(s,1,0x754220,&pc)==GH_SERVICES_BUSY&&pc==0x2a94f0&&s->scenario_exit.call);
+ s->pools.arenas[1].live_allocations=0;s->results_pair_bound=1;
+ C(gh_game_services_arena_phase_0030ecf8(s,1,0x754220,&pc)==GH_SERVICES_BUSY&&s->scenario_exit.call);
+ s->results_pair_bound=0;s->scenario_exit.context=&pc;
+ C(gh_game_services_arena_phase_0030ecf8(s,1,0x754220,&pc)==GH_SERVICES_BUSY&&s->scenario_exit.call);
+ s->scenario_exit.context=s;
+ C(!gh_game_services_arena_phase_0030ecf8(s,1,0x754220,&pc)&&!pc&&!s->scenario_exit.call&&s->pools.arenas[1].allocation.pointer==backing);
+ C(!gh_game_services_arena_phase_0030ecf8(s,1,0x754240,&pc)&&!s->pools.initialized&&!s->pools.arenas[1].allocation.pointer);
  C(!gh_scene_actors_reset_0012e800(&s->scene_tables)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_game_world_light_release_presets(&s->world_light)&&!gh_collision_pairs_release(&s->collision_pairs)&&!gh_game_room_pools_release(&s->pools));
  gh_stage_textures_destroy(textures);gh_game_objects_destroy(s->room_objects);gh_game_objects_destroy(s->objects);C(!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  free(s);free(init);free(raw);free(pl);free(hair);free(elf);gh_disc_close(d);puts("PASS real R022 mesh+PL00/PL01 full model/child/hitarea graph bulk reset, source/foreign denial, borrow pause/retry, registry+block release and heap0; no original actor death/Move");return 0;
