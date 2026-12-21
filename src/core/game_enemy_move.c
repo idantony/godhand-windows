@@ -3679,6 +3679,8 @@ static int registered_r203_far_pair(const gh_enemy202_move *,const uint8_t *);
 static int r203_melee_pair(const gh_enemy202_move *,const uint8_t *);
 static int r203_arrival_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_held_shield(const gh_enemy202_move *,const uint8_t *);
+static int r203_shield_grab_owner(const gh_enemy202_move *,const uint8_t *);
+static int r203_shield_grab_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_jump75_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_em0b_square_response(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status r203_select_melee_0021d8d0(gh_enemy202_move *,uint8_t *);
@@ -3939,7 +3941,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           gh_actor_motion_bound_card_air(return_motion)&&!return_motion->step_stage&&
           !return_motion->sequence_stage&&!return_motion->sequence_pending)&&
         !r101_em27_return&&!registered_armed_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&
-        !(s->pending_ai_pc==0x24c3c8&&p[0x2f6]==3&&p[0x1864]<=1&&r105_rear_square_call(s,p))&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_getup_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&!registered_pickup_return&&
+        !(s->pending_ai_pc==0x24c3c8&&p[0x2f6]==3&&p[0x1864]<=1&&r105_rear_square_call(s,p))&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_getup_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&!r203_shield_grab_return(s,p)&&!registered_pickup_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
@@ -15811,8 +15813,10 @@ static gh_actor_motion_status grab_reach_00270db0(gh_enemy202_move *s,uint8_t *p
     if(gh_scene_at_apply_world_001508d8(inverse,target,local))
         return stop(s,0x30a2b0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int own220=registered_devil_grab_motion(s);
-    const float half_width=own220?1.0f:number(0x3f333333);
-    const float depth=own220?2.0f:word(p+0x564)==0x20a?number(0x3fe66666):1.5f;
+    /*446058 ->270EEC uses the actual left-hand shield, not+6EC. */
+    const int shield=r203_shield_grab_owner(s,p);
+    const float half_width=shield?1.5f:own220?1.0f:number(0x3f333333);
+    const float depth=shield?2.5f:own220?2.0f:word(p+0x564)==0x20a?number(0x3fe66666):1.5f;
     if(local[0]<-half_width||local[0]>half_width||local[1]<-0.5f||local[1]>0.5f||
        local[2]<0||local[2]>depth)
         return GH_ACTOR_MOTION_OK;
@@ -15896,7 +15900,9 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     const int gate_guard=work->room==0x102&&dependency==0x200&&half(p+0x640)==0x10&&
         !p[0x1650]&&!word(p+0x16c4)&&!p[0x2f7];
     const int md2_grab=registered_unarmed_em0a_grab(s,p);
-    const int registered_grab=md2_grab||registered_default_grab_owner(s,p);
+    const int shield_grab=r203_shield_grab_owner(s,p);
+    if(dependency==0x21c&&!shield_grab)return stop(s,0x234d30,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int registered_grab=shield_grab||md2_grab||registered_default_grab_owner(s,p);
     const int wave_em02=dependency==0x202&&(r100_at2_enemy(work,p)||r100_at3_enemy(work,p))&&!p[0x2f7];
     const int gate_em0a=r102_gate_em0a(work,p)&&!p[0x2f7];
     const int arena_em0a=r103_arena_em0a(runtime->entry)&&!p[0x2f7];
@@ -15927,7 +15933,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
         if(!call->active){
             const unsigned rank=heat_category(s);
             /* 439E08/0C dispatch the two bosses to the same rank-dependent motion. */
-            const size_t row=devil?0x1d90:r104?0x1a58:boss_grab?0x1b4c:em0a?0xc5c:em0f?0xfec:em00?0x50c:0x7cc;
+            const size_t row=shield_grab?0x1544:devil?0x1d90:r104?0x1a58:boss_grab?0x1b4c:em0a?0xc5c:em0f?0xfec:em00?0x50c:0x7cc;
             const size_t sequence=row+(rank==5&&!em0f&&!devil?8:4);
             if(!rank)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<sequence+4||
@@ -15957,6 +15963,12 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
                 if(fesetenv(&env)||!isfinite(distance))return stop(s,0x1f7e28,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(distance<1.5f)memcpy(p+0x580,offset,12);
                 s->reaction_resource_offset=(uint16_t)row;
+            }
+            if(shield_grab){
+                /*2353D0..2353F4 ->1D0560 changes only the real366 state. */
+                const gh_enemy_weapon_init *shield=gh_enemy_timers_held_weapon(&enemy->timers);
+                uint8_t *left=shield->weapon->object.view.bytes;
+                left[0x2f4]=0;left[0x2f5]=6;left[0x2f6]=8;left[0x2f7]=(uint8_t)(rank==5);
             }
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),
@@ -16097,13 +16109,13 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
         gh_game_collision_solids *solids=own?runtime->bindings->solids:enemy->b.solids;
         if(!solids||gh_collision_solid_set_enabled_001351d8(solids,actor,0,&pc))
             return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
-        enemy_decision(p,0,own?0x50:em00?0x4d:0x4e,0);
+        enemy_decision(p,0,shield_grab?0x57:own?0x50:em00?0x4d:0x4e,0);
         s->substate67_stage=GRAB_PLAYER;
     }
     if(s->substate67_stage==GRAB_PLAYER){
         if(devil?!s->devil_player_grab:!s->player_grab)return stop(s,0x129718,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_status status=devil?s->devil_player_grab(s->devil_grab_context,runtime->entry,5,&pc):
-            s->player_grab(s->player_grab_context,enemy,boss_em15?7u:r104?1u:em0a?0u:em0f?4u:em00?2u:3u,&pc);
+            s->player_grab(s->player_grab_context,enemy,shield_grab?15u:boss_em15?7u:r104?1u:em0a?0u:em0f?4u:em00?2u:3u,&pc);
         if(status)return stop(s,pc?pc:0x129718,status);
         s->substate67_stage=(devil||boss_em15)?TAIL:5;
     }

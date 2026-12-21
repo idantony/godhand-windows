@@ -16,6 +16,36 @@ static int r203_held_shield(const gh_enemy202_move *s,const uint8_t *p)
  return !word(p+0x6f0)&&!t->loose&&!t->room_weapon_handle&&gh_enemy_entry_model_requests_weapon(s->runtime.motion->b.model,0x366)&&
     gh_registered_equipment_owner(&s->enemy->entry,gh_enemy_timers_held_weapon(t),0x366);
 }
+/*439E28 ->23537C: EM1C's left-hand366 selects1544/1548|154C.
+ * Typed shield ownership represents the nonnull original+6F0; +6EC stays empty. */
+static int r203_shield_grab_owner(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(s->pending_ai_pc!=0x234d30||!r203_held_shield(s,p)||!positive_hp(p)||
+    !registered_own_motion_resource(s)||word(p+0x6ec)||p[0x2f7])return 0;
+ const gh_enemy_weapon_init*held=gh_enemy_timers_held_weapon(&s->enemy->timers);
+ gh_object_view shield_resource;if(!gh_registered_equipment_resource(held->weapon,&shield_resource))return 0;
+ const unsigned stage=s->substate67_stage;
+ if(stage==179&&word(p+0x2f4)==0x5700)return completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_attack_pair(s,(const uint16_t[]){0x1544},1);
+ if(half(p+0x2f4)!=0x4b00||p[0x2f6]>1){
+  return ((stage>=174&&stage<=180)||(stage>=5&&stage<=32))&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_attack_pair(s,(const uint16_t[]){0x1544},1);
+ }
+ if(!p[0x2f6]){
+  const gh_actor_motion_call*c=&s->substate67_motion;
+  if(stage==170&&c->active&&
+     (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0x1544,0x1548,0,10,2u*p[0x17c3],1)||
+      gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0x1544,0x154c,0,10,2u*p[0x17c3],1)))return 1;
+  /* Real qa10034/35 retains the ordinary10C0 approach at selection. */
+  return (s->runtime.motion->original_call.flags==0||s->runtime.motion->original_call.flags==2)&&
+   completed_registered_motion_call(s,0,10,s->runtime.motion->original_call.flags)&&bound_recovery_row(s,0x10c0);
+ }
+ return completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_attack_pair(s,(const uint16_t[]){0x1544},1);
+}
+static int r203_shield_grab_return(const gh_enemy202_move*s,const uint8_t*p)
+{
+ return s->substate67_stage==174&&word(p+0x2f4)==0x14b00&&r203_shield_grab_owner(s,p)&&
+  s->runtime.motion->motion.frames&&card_attack_ended(s->runtime.motion,p,s->runtime.motion->motion.frames,0);
+}
+
 /* 444770[8] -> 265808. 444BD0[3] -> 267538 does not use
  * EM0B's facing check before its first draw. The phase-zero guard
  * requires the original empty +700 slot, including on a retry. */

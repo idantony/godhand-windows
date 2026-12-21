@@ -1,0 +1,95 @@
+#include "registered_em27_room363.h"
+/* Real registered R203 EMS2/EM06 occurrence0 and its own attached366.
+ * This component seeds the witnessed4B decision after issuing its actual
+ * preceding10C0/10C4 through nativeC1; it does not claim a full AI battle. */
+static void verify_r203_shield_grab_prefix(gh_enemy_ems_live live[2],const gh_enemy_actor_bindings*b,
+ const gh_bundle*room,gh_scene_nearcheck*nav,gh_scene_at_manager*areas,
+ const gh_object_opacity_environment*opacity,gh_title_player_view*player,const void*elf,size_t elf_size,
+ const gh_cloth_step_bindings*cloth,gh_player_shared_vector*pivot)
+{
+ gh_enemy_actor*enemy=live[1].enemy202;gh_actor_motion*m=&enemy->motion.motion;
+ uint8_t*p=enemy->entry.object.view.bytes;gh_game_init_state*init=b->entry.init;
+ const gh_enemy_weapon_init*left=gh_enemy_timers_held_weapon(&enemy->timers);
+ C(left&&left->weapon&&left->weapon->kind==0x366&&left->parent_model==m->b.model&&
+   gh_registered_equipment_owner(&enemy->entry,left,0x366)&&gh_actor_motion_r203_em1c_binding(&m->b));
+ uint8_t*saved=malloc(enemy->entry.object.view.size);C(saved);memcpy(saved,p,enemy->entry.object.view.size);
+ const uint32_t saved_shield=word(left->weapon->object.view.bytes+0x2f4),saved_work=word((uint8_t*)b->entry.work+0x5e4);
+ const gh_motion_effect_consumer old_effect=m->b.effect;void*old_effect_context=m->b.context;
+ gh_game_effects*effects=b->entry.effects;gh_effect_release_bindings release={.effects=effects,.esp=effects->esp_storage,.esp_bytes=effects->esp_storage_bytes,.emitters=effects->emitter_storage,.emitter_bytes=effects->emitter_storage_bytes};m->b.effect=stage2_release_weapon_effect;m->b.context=&release;
+ const uint16_t saved_heat=(uint16_t)word(b->entry.save.bytes+0x1c);const gh_game_mt saved_mt=init->random;
+ /* Real root path; the fixture never uses NoSE's root-motion bypass. */
+ put((uint8_t*)b->entry.work+0x5e4,saved_work&~0x20000000u);
+ gh_enemy_other_move initial_shield={0};C(!gh_enemy363_move_001c9860(&initial_shield,(gh_enemy_weapon_init*)left,NULL,NULL)&&initial_shield.original_returned&&left->weapon->object.view.bytes[0x2f6]==1&&!memcmp(&saved_mt,&init->random,sizeof(saved_mt)));
+ for(unsigned hot=0;hot<2;hot++)for(unsigned mirror=0;mirror<2;mirror++){
+  memcpy(p,saved,enemy->entry.object.view.size);p[0x17c3]=0;put(p+0x2f4,0x600);
+  const unsigned heat=hot?4000:0;b->entry.save.bytes[0x1c]=(uint8_t)heat;b->entry.save.bytes[0x1d]=(uint8_t)(heat>>8);
+  gh_actor_motion_call prior={0};C(!gh_actor_motion_call_open_parameters_002a8578(&prior,m,&m->b,
+    word(m->b.resource+0x10c0),word(m->b.resource+0x10c4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&prior));
+  p[0x17c3]=(uint8_t)mirror;put(p+0x2f4,0x4b00);const size_t mot=word(m->b.resource+0x1544),seq=word(m->b.resource+(hot?0x154c:0x1548));
+  C(gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2*mirror));
+  C(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2*(1-mirror))&&
+    !gh_actor_motion_parameters_supported(&m->b,mot,seq,0,9,2*mirror)&&
+    !gh_actor_motion_parameters_supported(&m->b,mot,seq,0x3f800000,10,2*mirror));
+  C(!gh_actor_motion_parameters_supported(&m->b,mot,word(m->b.resource+(hot?0x1548:0x154c)),0,10,2*mirror));
+  const uint32_t request=enemy->entry.request.flags;enemy->entry.request.flags^=8;
+  C(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2*mirror));enemy->entry.request.flags=request;
+  enemy->entry.resource.source.generation++;C(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2*mirror));enemy->entry.resource.source.generation--;
+  put(p+0x6ec,1);C(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2*mirror));put(p+0x6ec,0);
+  C(!word(p+0x6f0)&&gh_registered_equipment_owner(&enemy->entry,left,0x366));
+  gh_enemy202_move move={0};C(!gh_enemy202_move_bind_navigation(&move,nav)&&!gh_enemy202_move_bind_scene_jump(&move,areas,room)&&
+    !gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy204_move_bind_springs(&move,cloth,pivot));
+  gh_game_mt before=init->random;const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+  uint32_t spring_draw;C(!gh_game_mt_next_0030f348(&before,&spring_draw)); /* trueEM1C SPR tail draws once. */
+  if(status)fprintf(stderr,"R203 shield4B heat%u mirror%u pc%X sub%u state%X\n",hot,mirror,move.frontier,move.substate67_stage,word(p+0x2f4));
+  fprintf(stderr,"R203 shieldprefix hot%u mirror%u state%X returned%u C1%u/%u start%X blend%u flags%X mot%zX/%zX seq%zX/%zX timers%u,%u,%u shield%X mt%d\n",hot,mirror,word(p+0x2f4),move.original_returned,m->original_call.complete,m->original_call.release_previous,m->original_call.start_frame_bits,m->original_call.blend_frames,m->original_call.flags,m->original_call.motion_offset,mot,m->original_call.candidate_offset,seq,word(p+0x5f0),word(p+0x5f4),word(p+0x5f8),word(left->weapon->object.view.bytes+0x2f4),memcmp(&before,&init->random,sizeof(before)));
+  C(!status&&move.original_returned&&word(p+0x2f4)==0x14b00&&m->original_call.complete&&m->original_call.release_previous&&
+    !m->original_call.start_frame_bits&&m->original_call.blend_frames==10&&m->original_call.flags==2*mirror&&
+    m->original_call.motion_offset==mot&&m->original_call.candidate_offset==seq&&
+    word(p+0x5f0)==(hot?19u:14u)&&!word(p+0x5f4)&&!word(p+0x5f8)&&
+    word(left->weapon->object.view.bytes+0x2f4)==(hot?0x01080600u:0x00080600u)&&!memcmp(&before,&init->random,sizeof(before)));
+  gh_enemy_weapon_init *shield=(gh_enemy_weapon_init*)left;
+  gh_enemy_other_move bad={0};uint8_t*wp=left->weapon->object.view.bytes;
+  wp[0x2f7]=2;C(gh_enemy363_move_001c9860(&bad,shield,NULL,NULL)==GH_ACTOR_MOTION_UNSUPPORTED&&bad.frontier==0x1cb24c);
+  const gh_game_mt paused_mt=init->random;uint8_t paused_weapon[GH_ENEMY_WEAPON_363_BYTES];memcpy(paused_weapon,wp,sizeof(paused_weapon));
+  C(gh_enemy363_move_001c9860(&bad,shield,NULL,NULL)==GH_ACTOR_MOTION_UNSUPPORTED&&bad.frontier==0x1cb24c&&
+    !memcmp(paused_weapon,wp,sizeof(paused_weapon))&&!memcmp(&paused_mt,&init->random,sizeof(paused_mt)));
+  wp[0x2f7]=(uint8_t)hot;shield->weapon->resource.source.generation++;
+  C(gh_enemy363_move_001c9860(&bad,shield,NULL,NULL)==GH_ACTOR_MOTION_UNSUPPORTED&&bad.frontier==0x1cb24c);
+  shield->weapon->resource.source.generation--;
+  unsigned shield_frames=0;int idle_returned=0;
+  for(;shield_frames<100;shield_frames++){
+   gh_enemy_other_move step={0};gh_actor_motion_status moved=gh_enemy363_move_001c9860(&step,shield,NULL,NULL);
+   if(moved)fprintf(stderr,"R203 shield phase8 frame%u hot%u mirror%u pc%X phase%u\n",shield_frames,hot,mirror,step.frontier,wp[0x2f6]);
+   C(!moved&&step.original_returned&&!memcmp(&before,&init->random,sizeof(before)));
+   if(!shield_frames)C(wp[0x2f6]==9&&shield->shield_motion.original_call.complete&&shield->shield_motion.original_call.release_previous&&
+    !shield->shield_motion.original_call.start_frame_bits&&!shield->shield_motion.original_call.blend_frames&&!shield->shield_motion.original_call.flags&&
+    shield->shield_motion.motion.offset==word(shield->weapon->resource.bytes+0x34)&&
+    shield->shield_motion.sequence_offset==(hot?word(shield->weapon->resource.bytes+0x38):SIZE_MAX));
+   if(!shield_frames){
+    for(unsigned mutation=0;mutation<3;mutation++){
+     gh_actor_motion*active=&shield->shield_motion;const size_t sequence=active->sequence_offset;
+     if(!mutation)active->original_call.release_previous=0;
+     if(mutation==1)shield->weapon->resource.source.generation++;
+     if(mutation==2)active->sequence_offset+=4;
+     gh_enemy_other_move paused={0};C(gh_enemy363_move_001c9860(&paused,shield,NULL,NULL)==GH_ACTOR_MOTION_UNSUPPORTED&&paused.frontier==0x1cb3dc);
+     uint8_t same[GH_ENEMY_WEAPON_363_BYTES];memcpy(same,wp,sizeof(same));const gh_game_mt same_mt=init->random;
+     C(gh_enemy363_move_001c9860(&paused,shield,NULL,NULL)==GH_ACTOR_MOTION_UNSUPPORTED&&paused.frontier==0x1cb3dc&&
+       !memcmp(same,wp,sizeof(same))&&!memcmp(&same_mt,&init->random,sizeof(same_mt)));
+     if(!mutation)active->original_call.release_previous=1;
+     if(mutation==1)shield->weapon->resource.source.generation--;
+     active->sequence_offset=sequence;
+    }
+   }
+   if(wp[0x2f6]==0){
+    gh_enemy_other_move idle={0};C(!gh_enemy363_move_001c9860(&idle,shield,NULL,NULL)&&idle.original_returned&&wp[0x2f6]==1&&wp[0x2f7]==hot&&
+     shield->shield_motion.motion.offset==word(shield->weapon->resource.bytes+0xc)&&shield->shield_motion.sequence_offset==SIZE_MAX);
+    idle_returned=1;break;
+   }
+  }
+  C(idle_returned&&shield_frames+1==(hot?44u:66u)&&!memcmp(&before,&init->random,sizeof(before)));
+  fprintf(stderr,"R203 real shield8 hot%u mirror%u frames%u ->idle1 sourceGen%llu\n",hot,mirror,shield_frames+1,(unsigned long long)shield->weapon->resource.source.generation);
+ }
+ m->b.effect=old_effect;m->b.context=old_effect_context; memcpy(p,saved,enemy->entry.object.view.size);free(saved);put(left->weapon->object.view.bytes+0x2f4,saved_shield);
+ put((uint8_t*)b->entry.work+0x5e4,saved_work);b->entry.save.bytes[0x1c]=(uint8_t)saved_heat;b->entry.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);init->random=saved_mt;
+ puts("PASS real R203 EM1C/attached366 4B nativeC1 preparation, exactrank1/5+mirror, left6F0vsright6EC, parameter/source refusals; real shieldphase8/9-to-idle1/noMT/fullnativeweaponMove");
+}
