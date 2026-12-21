@@ -145,6 +145,12 @@ static void check_03_09_10_event_tracks(gh_disc *disc,const uint8_t *elf,size_t 
     * Stop at the missing parent, then retry without recreating row zero. */
    gh_event_component_view camera;
    CHECK(!gh_event_component_at(&link.components,1,&camera));
+   CHECK(data.actor_count>1&&data.actor_count<=32);
+   uint8_t work_rows[0x48*32]={0};
+   uint8_t *clock=work_rows+0x48;
+   put_word(clock+4,authored_track_half(second));
+   gh_effect_view clocks={work_rows,data.actor_count*0x48u};
+   clock[0xa]=second[3];
    put_word(camera.bytes+4,(unsigned)second[3]<<16);
    put_word(camera.bytes+8,0);put_word(camera.bytes+0x0c,0);
    put_word(env.bytes+0x10,second[3]);put_word(env.bytes+0x14,0x3f800000);
@@ -152,12 +158,20 @@ static void check_03_09_10_event_tracks(gh_disc *disc,const uint8_t *elf,size_t 
    gh_game_mt rng;gh_game_mt_seed_0030f2b0(&rng,123);
    gh_effect_create_bindings producer={.work=&work,.random=&rng,
      .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emitters,.emitter_bytes=0x26060}};
-   CHECK(gh_event_effect_move_00005050(&play,&producer,&pc,&relative)==GH_EVENT_UNSUPPORTED);
+   clocks.size--;
+   CHECK(gh_event_effect_move_00005050(&play,&producer,&clocks,&pc,&relative)==GH_EVENT_ARGUMENT);
+   clocks.size++;
+   put_word(camera.bytes+0xc,0x3f800000);
+   clock[9]=0xff;
+   CHECK(!gh_event_effect_move_00005050(&play,&producer,&clocks,&pc,&relative)&&!play.stage);
+   clock[9]=0;
+   if(variant==2)put_word(camera.bytes+0xc,0);
+   CHECK(gh_event_effect_move_00005050(&play,&producer,&clocks,&pc,&relative)==GH_EVENT_UNSUPPORTED);
    CHECK(play.stage==4&&play.sequence_index==1&&play.due_mask==(variant==2?3:2)&&pc==0x306528);
    CHECK(variant!=2||play.create.complete);
    const gh_game_mt before=rng;
    const unsigned serial=play.create.row;
-   CHECK(gh_event_effect_move_00005050(&play,&producer,&pc,&relative)==GH_EVENT_UNSUPPORTED);
+   CHECK(gh_event_effect_move_00005050(&play,&producer,&clocks,&pc,&relative)==GH_EVENT_UNSUPPORTED);
    CHECK(play.stage==4&&play.sequence_index==1&&play.create.row==serial&&!memcmp(&before,&rng,sizeof(rng)));
    gh_effect_create_forget_on_owner_destroy(effects);
   }

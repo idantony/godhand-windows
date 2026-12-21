@@ -577,20 +577,20 @@ int main(int argc, char **argv) {
             advance(&timing, components, env, cut, frame);
             CHECK(!gh_event_vertex_move_absent_0000a220(&prefix, &frontier) && !frontier);
             if (!frame && cut == 2) {
-                CHECK(gh_event_effect_move_00005050(&state, &producer, &frontier, &relative) == GH_EVENT_UNSUPPORTED);
+                CHECK(gh_event_effect_move_00005050(&state, &producer, NULL, &frontier, &relative) == GH_EVENT_UNSUPPORTED);
                 CHECK(!relative && frontier == 0x297c50 && state.stage == 3 && state.create.row == 1);
                 CHECK(live_emitters(effects) == produced + 1);
                 check_type18(&producer.storage,&work,&globals,&display,&link,&prefix,elf,elf_bytes,produced);
                 const gh_game_mt before = rng;
                 for (unsigned retry = 0; retry < 3; ++retry) {
-                    CHECK(gh_event_effect_move_00005050(&state, &producer, &frontier, &relative) == GH_EVENT_UNSUPPORTED);
+                    CHECK(gh_event_effect_move_00005050(&state, &producer, NULL, &frontier, &relative) == GH_EVENT_UNSUPPORTED);
                     CHECK(frontier == 0x297c50 && live_emitters(effects) == produced + 1);
                     CHECK(!memcmp(&rng, &before, sizeof(before)));
                 }
                 producer.event_actor = lookup_absent;
                 producer.event_actor_context = &queries;
             }
-            CHECK(!gh_event_effect_move_00005050(&state, &producer, &frontier, &relative) && !frontier);
+            CHECK(!gh_event_effect_move_00005050(&state, &producer, NULL, &frontier, &relative) && !frontier);
             if (!frame) {
                 for (unsigned i = 0; i < produced; ++i)
                     CHECK(word(emitters + i * 0x260 + 0x114) & 0x40000000u);
@@ -644,7 +644,7 @@ int main(int argc, char **argv) {
                     check_type13(&producer.storage,&work,&globals,&display,&link,&prefix,elf,elf_bytes);
                 }
                 advance(&timing, components, env, cut, frame);
-                CHECK(!gh_event_effect_move_00005050(&state, &producer, &frontier, &relative));
+                CHECK(!gh_event_effect_move_00005050(&state, &producer, NULL, &frontier, &relative));
                 CHECK(!frontier && live_emitters(effects) == produced);
             }
             ++frames;

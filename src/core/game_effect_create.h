@@ -152,8 +152,6 @@ gh_effect_status gh_effect_create_player_impact_begin_00306838(gh_effect_create_
 /* 2FA158's explicit configuration and camera cut -> bank 6 index. The
  * 2FA240 row actor is distinct from the original NULL selector argument. */
 gh_effect_status gh_effect_create_event_cut_begin_002fa158(gh_effect_create_call *,uint32_t cut);
-/* EV02's original bank1:1 parentless sequence, mode0, config flags2. */
-gh_effect_status gh_effect_create_event_sequence_00005288(gh_effect_create_call *);
 gh_effect_status gh_effect_event_cut_present_002fa128(const gh_game_effects *,uint32_t cut,int *present);
 gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call *,const gh_effect_create_bindings *);
 typedef struct {gh_effect_view record;const gh_title_player_view *actor,*selector;

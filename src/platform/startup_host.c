@@ -1182,7 +1182,15 @@ static gh_game_event_status event_play_visit(void *context, uint32_t site, int *
             .atan_coeff = host->camera_envelope.atan_coeff,
             .event_actor = event_effect_actor, .event_actor_context = host
         };
-        return gh_event_effect_move_00005050(&host->event_effect_play, &bindings, frontier, relative);
+        gh_effect_view clocks={0};
+        if (data->sequences[4].count && data->actor_count) {
+            size_t offset;
+            if (host->event_actor_create.bindings.data!=data ||
+                gh_event_actor_create_work_at(&host->event_actor_create,0,&clocks.bytes,&offset))
+                return GH_EVENT_BOUNDS;
+            clocks.size=(size_t)data->actor_count*0x48;
+        }
+        return gh_event_effect_move_00005050(&host->event_effect_play,&bindings,&clocks,frontier,relative);
     }
     case 0x296e48:
         return gh_event_scr_light_move_00008ef8(&host->event_scr_light, frontier);

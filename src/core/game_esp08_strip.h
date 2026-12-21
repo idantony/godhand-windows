@@ -2,6 +2,19 @@
 #define GH_GAME_ESP08_STRIP_H
 #include "game_effects_trans.h"
 
+/* REL-independent ESP08 mesh. 2EB6A8 reduces the next ring's alpha
+ * before 2EB888 clears the outside ring. The center keeps full alpha. */
+static inline uint32_t gh_esp08_grid_color(uint32_t rgba,unsigned side,
+    unsigned mode,unsigned x,unsigned y)
+{
+ if(!mode)return rgba;
+ const unsigned last=side-1;
+ unsigned alpha=rgba>>24;
+ if(!x||!y||x==last||y==last)alpha=0;
+ else if(x==1||y==1||x==last-1||y==last-1)alpha>>=mode-1;
+ return (rgba&0xffffffu)|(alpha<<24);
+}
+
 /* Original 2EBA50 sets bit zero for a rejected vertex, then 2EBA58 checks
  * the low three bits before the shift at 2EBAF0. In a four-vertex cell
  * this suppresses exactly the triangles touching any rejected vertex.

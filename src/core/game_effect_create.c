@@ -656,14 +656,6 @@ gh_effect_status gh_effect_create_event_cut_begin_002fa158(gh_effect_create_call
  return status;
 }
 
-gh_effect_status gh_effect_create_event_sequence_00005288(gh_effect_create_call *call)
-{
- const gh_effect_create_request request={.bank=1,.index=1,.mode=0,.selector=-1};
- gh_effect_status status=gh_effect_create_begin(call,&request);
- if(!status)call->configuration_05288=1;
- return status;
-}
-
 static unsigned r101_weapon_est_count(unsigned index)
 {
  if(index==0x7a||index==0x7b||index==0x7f||index==0x80)return 2;
@@ -7461,9 +7453,28 @@ static int event_world08_row(gh_effect_view row)
  default:return 0;
  }
 }
+/* EV25 cut zero uses three free world sprites. They carry no
+ * actor or selector. Bind each to its own timing row in the event EST. */
+static int free_world08(const gh_game_effects *e,uint32_t tag,gh_effect_view row,
+                        const gh_title_player_view *actor,const gh_title_player_view *selector)
+{
+ if(actor||selector||tag!=0x00010006u||!row.bytes||row.size!=0x2f0)return 0;
+ gh_effect_view group;
+ if(gh_effect_est_at_00306030(e,6,1,&group)||!group.bytes||
+    group.size<16+5*0x2f0||w(group.bytes+4)!=5)return 0;
+ static const uint64_t ids[]={UINT64_C(0x7d66791a9048b113),
+    UINT64_C(0xbc351a78a278c07b),UINT64_C(0x5143c5357ef58a1e)};
+ for(unsigned i=0;i<3;i++)if(row.bytes==group.bytes+16+(i+1)*0x2f0){
+  uint64_t h=UINT64_C(0xcbf29ce484222325);
+  for(unsigned j=0;j<0x2f0;j++)h=(h^row.bytes[j])*UINT64_C(0x100000001b3);
+  return h==ids[i];
+ }
+ return 0;
+}
+
 static int event_world08_emitter_bound(const gh_game_effects*e,const gh_effect_emitter_view*s)
 {
- if(!e||!e->native||e->native->owner!=e||!s||!s->payload||s->payload_size!=0x260||!event_world08_row(s->record))return 0;
+ if(!e||!e->native||e->native->owner!=e||!s||!s->payload||s->payload_size!=0x260)return 0;
  const uintptr_t base=(uintptr_t)e->native->emitters,at=(uintptr_t)s->payload;
  if(at<base||at-base>=256u*0x260u||(at-base)%0x260u)return 0;
  const unsigned slot=(unsigned)((at-base)/0x260u);const emitter_metadata*m=e->native->slots+slot;
@@ -7472,7 +7483,21 @@ static int event_world08_emitter_bound(const gh_game_effects*e,const gh_effect_e
     !(w(e->native->emitters+0x26000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return 0;
  const uint32_t tag=w(s->payload+0x18c);
  return event_owns_row(e,tag,s->record)&&w(s->payload+0x110)==0x24ffu+(tag>>16)&&
-  gh_effect_event_part_is_bound(s->record,s->actor,s->selector);
+  ((event_world08_row(s->record)&&gh_effect_event_part_is_bound(s->record,s->actor,s->selector))||
+   free_world08(e,tag,s->record,s->actor,s->selector));
+}
+
+/* The parentless flash in EV25/26 comes from the room EST. The
+ * accompanying 30 particles must keep their original independent clocks. */
+static int room_sequence_flash(const gh_game_effects *e,const gh_effect_emitter_view *source)
+{
+ const uint8_t *r=source->record.bytes;
+ gh_effect_view est;
+ return w(source->payload+0x18c)==0x00020001u&&!w(source->payload+0x110)&&
+    e->event_registered_41c&&gh_effect_r003_esp08_row(source->record)&&
+    r[0x12e]==2&&!r[0xbf]&&w(r+0x18c)==0x00505000u&&
+    !gh_effect_est_at_00306030(e,1,2,&est)&&est.bytes&&
+    est.size>=16+32*0x2f0&&w(est.bytes+4)==32&&r==est.bytes+16+0x2f0;
 }
 
 static int ev1a_esp08_emitter_bound(const gh_game_effects *e,const gh_effect_emitter_view *source)
@@ -7617,7 +7642,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   const uint32_t tag=w(source.payload+0x18c);
   const int grid=gh_effect_esp08_grid_row(source.record);
   const int screen_bound=grid ? gh_effect_special_grid_bound(e,source.record,tag,w(source.payload+0x110)) :
-     tag==3||ev1a_esp08_emitter_bound(e,&source);
+     tag==3||ev1a_esp08_emitter_bound(e,&source)||room_sequence_flash(e,&source);
   if((!gh_effect_esp08_screen_row(source.record)||!screen_bound||source.actor||source.selector)&&
      !event_world08_emitter_bound(e,&source)){
    *f=0x2faca8;
@@ -7877,7 +7902,7 @@ gh_effect_status gh_effect_create_esp_commit_type6(gh_game_effects*e,unsigned sl
 int gh_effect_event_esp08_is_bound(const gh_game_effects*e,const gh_effect_esp_view*v)
 {
  if(!e||!e->native||e->native->owner!=e||!v||!v->payload||v->payload_size!=0x400||
-    v->type!=8||!event_world08_row(v->record)||v->creator_identity!=e->native->identity)return 0;
+    v->type!=8||v->creator_identity!=e->native->identity)return 0;
  const uintptr_t base=(uintptr_t)e->native->esp,at=(uintptr_t)v->payload;
  if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
  const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata*m=e->native->esps+slot;
@@ -7889,7 +7914,8 @@ int gh_effect_event_esp08_is_bound(const gh_game_effects*e,const gh_effect_esp_v
  const uint32_t tag=w(v->payload+0x23a);
  return event_owns_row(e,tag,v->record)&&w(v->payload+0x104)==6u&&
     w(v->payload+0x10c)==0x24ffu+(tag>>16)&&
-    gh_effect_event_part_is_bound(v->record,v->actor,v->selector);
+    ((event_world08_row(v->record)&&gh_effect_event_part_is_bound(v->record,v->actor,v->selector))||
+     free_world08(e,tag,v->record,v->actor,v->selector));
 }
 
 gh_effect_status gh_effect_create_esp_commit_8(gh_game_effects *e,unsigned slot,uint32_t serial)

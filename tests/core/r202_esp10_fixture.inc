@@ -34,7 +34,10 @@ static void check_r202_el10_nested(const uint8_t*core,size_t core_bytes,gh_event
  /* Published primary-camera fields from original4C08 at this authored cut/frame. */
  camera_component.bytes[4]=0;camera_component.bytes[6]=(uint8_t)cut;camera_component.bytes[7]=0;put_word(camera_component.bytes+8,0);put_word(camera_component.bytes+0xc,0);
  gh_event_effect_play effect_play={0};CHECK(!gh_event_effect_init_00005000(&effect_play,data,config,work,effects,&pc));
- int relative=1;gh_game_event_status started=gh_event_effect_move_00005050(&effect_play,&producer,&pc,&relative);
+ const uint8_t *actor_clock;size_t clock_offset;
+ CHECK(!gh_event_actor_create_work_at(bindings->creation,0,&actor_clock,&clock_offset));
+ const gh_effect_view clocks={actor_clock,data->actor_count*0x48u};
+ int relative=1;gh_game_event_status started=gh_event_effect_move_00005050(&effect_play,&producer,&clocks,&pc,&relative);
  if(started)fprintf(stderr,"EV%02X EffectMove%d PC%X stage%u\n",event,started,pc,effect_play.stage);
  CHECK(!started&&!relative&&!effect_play.stage);
  unsigned attached=0;

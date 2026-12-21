@@ -78,25 +78,32 @@ static gh_game_event_status effect_sequence(const gh_event_data_prefix *data,
     gh_game_event_status status = gh_event_sequence_at(data, 4, &track);
     if (status) return status;
     const uint8_t *record = track.records;
-    if (!record || !track.count || track.count > 3 || track.stride != 0x2c ||
+    if (!record || !track.count || track.count > 7 || track.stride != 0x2c ||
         track.bytes != track.count * 0x2c || word(component->bytes+0x10) ||
         word(component->bytes+0x14) != track.count ||
         track.resource_offset != word(data->data+0x18) || track.resource_offset > data->bytes ||
         data->bytes-track.resource_offset < 0x10+track.bytes ||
         record != data->data+track.resource_offset+0x10)
         return GH_EVENT_UNSUPPORTED;
-    /* REL5130 walks records in disc order. The current subset has no local
-     * transform, targets camera frame zero, and creates an effect on loop zero.
-     * The middle EV07 sub-action is skipped by the REL5180 gate. */
+    if (track.count>3 && (data->resource->data_number!=0x25 || track.count!=7))
+        return GH_EVENT_UNSUPPORTED;
+    /* REL5050 walks the same 44-byte keys twice. The supported tracks
+     * use subtrack zero and an identity transform. */
     for (unsigned i=0; i<track.count; ++i) {
         const uint8_t *entry=record+i*0x2c;
         const unsigned kind=half(entry), action=word(entry+0x0c), flags=word(entry+0x10);
-        if (entry[2] || word(entry+4) || word(entry+8)!=kind ||
+        if (entry[2] || half(entry+4) || half(entry+6)>0x7fff || word(entry+8)!=kind ||
             word(entry+0x14) || word(entry+0x18) || word(entry+0x1c) ||
             word(entry+0x20)!=0x3f800000u || word(entry+0x24) || word(entry+0x28))
             return GH_EVENT_UNSUPPORTED;
         if (kind==0xffff) {
-            if (flags!=0x02000001u || action!=1) return GH_EVENT_UNSUPPORTED;
+            if (action==2 && (data->resource->data_number==0x25||data->resource->data_number==0x26)) {
+                if (flags!=0x02000001u && flags!=0x02010001u) return GH_EVENT_UNSUPPORTED;
+            } else if (action!=1 || flags!=0x02000001u) return GH_EVENT_UNSUPPORTED;
+        } else if (kind==0x264 && action==1) {
+            if (data->resource->data_number!=0x25 || (flags!=0x02000101u && flags!=0x02010101u)) return GH_EVENT_UNSUPPORTED;
+        } else if (kind==0x615 && action==3) {
+            if (data->resource->data_number!=0x25 || (flags!=0x02000201u && flags!=0x02010201u)) return GH_EVENT_UNSUPPORTED;
         } else if (kind==0x3b7) {
             if (flags!=0x101 || action!=4) return GH_EVENT_UNSUPPORTED;
         } else if (kind==0x610 && action==2) {
@@ -110,7 +117,7 @@ static gh_game_event_status effect_sequence(const gh_event_data_prefix *data,
         if (status) return status;
         status=gh_event_camera_cut_length_00004e60(data,entry[3],&duration);
         if (status) return status;
-        if (!camera.primary || !duration) return GH_EVENT_UNSUPPORTED;
+        if (!camera.primary || half(entry+6)>=duration) return GH_EVENT_UNSUPPORTED;
     }
     *row=record;
     return GH_EVENT_OK;
@@ -155,7 +162,8 @@ static gh_game_event_status sweep(const gh_effect_release_bindings *storage, uns
 }
 
 gh_game_event_status gh_event_effect_move_00005050(gh_event_effect_play *state,
-    const gh_effect_create_bindings *bindings, uint32_t *frontier, int *relative)
+    const gh_effect_create_bindings *bindings, const gh_effect_view *clocks,
+    uint32_t *frontier, int *relative)
 {
     if (!frontier || !relative) return GH_EVENT_ARGUMENT;
     *frontier = 0x5050;
@@ -174,20 +182,42 @@ gh_game_event_status gh_event_effect_move_00005050(gh_event_effect_play *state,
     memcpy(&frame, env.bytes + 0x14, sizeof(frame));
     const int play = (word(env.bytes + 0x28) & 1) != 0;
     const int cut_start = play && frame == 0;
+    const unsigned count = sequence ? word(component.bytes+0x14) : 0;
     unsigned due = 0;
     if (play && sequence) {
+        /* C728 -> 8378 -> 15E8 resolves the first matching actor per
+         * key. Keep the source records immutable. FFFF selects the camera.
+         * The signed clock byte in the file is only a placeholder. */
         gh_event_component_view camera;
-        *frontier = 0x4ed0;
-        if (gh_event_component_at((gh_event_components *)state->data->components, 1, &camera) ||
-            !camera.bytes || camera.original_offset != 0xd1c8 || camera.size != 0x18)
+        *frontier=0x4ed0;
+        if (gh_event_component_at((gh_event_components *)state->data->components,1,&camera) ||
+            !camera.bytes || camera.original_offset!=0xd1c8 || camera.size!=0x18)
             return GH_EVENT_ARGUMENT;
-        float camera_frame;
-        memcpy(&camera_frame, camera.bytes + 0x0c, sizeof(camera_frame));
-        for (unsigned i=0;i<word(component.bytes+0x14);++i) {
+        for (unsigned i=0; i<count; ++i) {
             const uint8_t *entry=sequence+i*0x2c;
-            if (half(camera.bytes+6)==entry[3] && camera_frame==(float)half(entry+6) &&
-                !word(camera.bytes+8) && !entry[0x12])
-                due|=1u<<i;
+            const uint8_t *clock=camera.bytes;
+            unsigned history=8;
+            if (half(entry)!=0xffff) {
+                *frontier=0x15e8;
+                const unsigned actors=state->data->actor_count;
+                if (!clocks || !clocks->bytes || clocks->size!=actors*0x48u)
+                    return GH_EVENT_ARGUMENT;
+                unsigned j=0;
+                for (;j<actors;j++) {
+                    clock=clocks->bytes+j*0x48;
+                    if (word(clock+4)==half(entry) && clock[8]==entry[2]) break;
+                }
+                /* Missing source (-2) uses the separate 9CF8 retiming path. */
+                if (j==actors || j>127) return GH_EVENT_UNSUPPORTED;
+                history=0x0c;
+            }
+            /* A1A0 -> 83F8 selects 3610 or 4ED0. The subtrack is
+             * signed, so an inactive actor at FF cannot match lane zero. */
+            float selected;
+            memcpy(&selected,clock+history+4,sizeof(selected));
+            if (half(clock+history-2)==entry[3] && (history==8 || clock[9]==entry[4]) &&
+                selected==(float)half(entry+6) &&
+                (!(entry[0x13]&2) || !word(clock+history))) due|=1u<<i;
         }
     }
     if (!cut_start && !due) {
@@ -209,12 +239,38 @@ gh_game_event_status gh_event_effect_move_00005050(gh_event_effect_play *state,
         state->next_esp = 0;
         state->due_mask = (uint8_t)due;
         state->sequence_index = 0;
-        state->stage = cut_start ? 1 : 4;
+        state->cut_start = (uint8_t)cut_start;
+        state->stage = 6;
     } else if ((state->stage <= 3 && !cut_start) || state->due_mask != due ||
-               (state->stage == 5 && (state->sequence_index>=3 || !(due & (1u<<state->sequence_index))))) {
+               (state->stage == 5 && (state->sequence_index>=count || !(due & (1u<<state->sequence_index)))) ||
+               (state->stage == 6 && state->cut_start != cut_start)) {
         return GH_EVENT_ARGUMENT;
     }
     *relative = 0;
+    /* REL50A0 -> 51B0 applies erase keys before a cut can spawn a new
+     * effect with the same tag. Keep the cursor on a failed lookup. */
+    if (state->stage == 6) {
+        for (; state->sequence_index<count; ++state->sequence_index) {
+            if (!(due & (1u<<state->sequence_index))) continue;
+            const uint8_t *key=sequence+state->sequence_index*0x2c;
+            if (!key[0x12]) continue;
+            const gh_title_player_view *actor=NULL;
+            if (half(key+8)!=0xffff) {
+                const gh_actor_model *model=NULL;
+                if (!bindings->event_actor) return GH_EVENT_UNSUPPORTED;
+                gh_effect_status child=bindings->event_actor(bindings->event_actor_context,
+                    half(key+8),key[0x0a],&actor,&model,frontier);
+                if (child) return effect_status(child);
+                if (!actor || !model) return GH_EVENT_ARGUMENT;
+            }
+            unsigned slot;
+            gh_effect_status child=gh_game_effect_release_00306200(storage,actor,
+                key[0x11],2,frontier,&slot);
+            if (child) return effect_status(child);
+        }
+        state->sequence_index=0;
+        state->stage=cut_start ? 1 : 4;
+    }
     if (state->stage == 1) {
         status = sweep(storage, &state->next_esp, 4, -1, 0, frontier);
         if (status) return status;
@@ -244,28 +300,27 @@ gh_game_event_status gh_event_effect_move_00005050(gh_event_effect_play *state,
     }
     /* EV10 starts both a parentless effect and an attached one on the
      * same frame. Resume at the stalled lookup/create without replaying its prefix. */
-    for (; state->sequence_index < 3; ++state->sequence_index) {
+    for (; state->sequence_index < count; ++state->sequence_index) {
         if (!(due & (1u << state->sequence_index))) continue;
         const uint8_t *sequence_due=sequence+state->sequence_index*0x2c;
+        if (sequence_due[0x12]) continue;
         if (state->stage == 4) {
             *frontier = 0x306528;
             gh_effect_status child;
             state->sequence_model=NULL;
+            const gh_title_player_view *actor=NULL;
             if (half(sequence_due+8)!=0xffff) {
-                const gh_title_player_view *actor=NULL;
                 if (!bindings->event_actor) return GH_EVENT_UNSUPPORTED;
                 child=bindings->event_actor(bindings->event_actor_context,half(sequence_due+8),sequence_due[0x0a],
                     &actor,&state->sequence_model,frontier);
                 if (child) return effect_status(child);
                 if (!actor||!state->sequence_model) return GH_EVENT_ARGUMENT;
-                const gh_effect_create_request request={.bank=sequence_due[0x10],.index=word(sequence_due+0x0c),
-                    .actor=actor,.mode=sequence_due[0x11],.selector=-1};
-                child=gh_effect_create_begin(&state->create,&request);
-                if (!child) state->create.configuration_05288=1;
-            } else {
-                child=gh_effect_create_event_sequence_00005288(&state->create);
             }
+            const gh_effect_create_request request={.bank=sequence_due[0x10],.index=word(sequence_due+0x0c),
+                .actor=actor,.mode=sequence_due[0x11],.selector=-1};
+            child=gh_effect_create_begin(&state->create,&request);
             if (child) return effect_status(child);
+            state->create.configuration_05288=1;
             state->stage = 5;
         }
         if (state->stage == 5) {

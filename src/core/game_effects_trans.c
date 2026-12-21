@@ -276,8 +276,7 @@ static gh_effect_status draw_sprite_copies_002f3090(gh_game_effects_trans*s,cons
  s->sprite_instance=0;return GH_EFFECT_OK;
 }
 
-/* Original 2EAF70 2x2 screen grid. The actual SSD row has no edge alpha
- * or world-projection branch and emits one 2FEB18/2EAAA8 strip. */
+/* 2EAF70 shares the strip loop between screen and world ESP08 rows. */
 static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_esp_view *v)
 {
  const uint8_t *p=v->payload;
@@ -287,9 +286,11 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
     v->parent_emitter!=-1)))return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);
  if(flags&0x800200u)return GH_EFFECT_OK;
  const unsigned side=world?2u+v->record.bytes[0x18c]:(gh_effect_esp08_grid_row(v->record)?4u:2u);
- if((world?((flags&0xe1006000u)!=0xe1000000u):(flags&0x01006000u)!=0)||
+ const unsigned edge=word(p+0x2cc);
+ const int free_world=world&&!v->actor&&!v->selector&&v->record.bytes[0xbe]==0xff;
+ if((world?((flags&0xe1006000u)!=(free_world?0x01000000u:0xe1000000u)):(flags&0x01006000u)!=0)||
     !v->target120_known_null||word(p+0x120)||(!world&&number(p+0x254)!=0)||
-    word(p+0x2c8)!=side||side<2||side>6||word(p+0x2cc)||p[0x101]||p[0x247]!=(world?1u:0u)||
+    word(p+0x2c8)!=side||side<2||side>6||edge>3||edge!=(world?v->record.bytes[0x18f]:0u)||p[0x101]||p[0x247]!=(world?1u:0u)||
     p[0x24a]||p[0x24c]||half(p+0x276)!=(world?half(v->record.bytes+0x2ca):(side==4?0x8000:0))||s->b.cvt_policy!=GH_FRAME_CHOP_REFERENCE)
   return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);
  const gh_display_state *d=s->b.display;
@@ -347,7 +348,7 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
   .order={.bank=order_bank,.depth=order_depth,.identity=((uint64_t)v->serial<<32)|((uint64_t)s->esp_index<<8)},
   .original_callee=0x2eaf70,.slot=s->esp_index,.serial=v->serial,
   .kind=GH_EFFECT_PASS_SPRITE,.source=GH_EFFECT_SURFACE_MATERIAL,.destination=GH_EFFECT_SURFACE_SCENE_COLOR,
-  .prim=0x54,.alpha=world?UINT64_C(0x8000000048):UINT64_C(0x8000000044),.test=(flags&0x1000u)?0x3000d:0x5000d,
+  .prim=edge?0x5c:0x54,.alpha=world?UINT64_C(0x8000000048):UINT64_C(0x8000000044),.test=(flags&0x1000u)?0x3000d:0x5000d,
   .zbuf=UINT64_C(0x3a0000f8)|((flags&0x80000u)?0:UINT64_C(1)<<32),
   .tex0=m->source_tex0,.writes_tex0=1,.inherited_sampler=1,.quad_count=(side-1)*(side-1),
   .restore_zbuf=0x3a0000f8,.writes_clamp=1,.inherits_scene_target=1,.material=m
@@ -384,7 +385,8 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
    continue;
   }
   gh_effect_trans_vertex *out=quad->vertices+i;
-  vertex(out,xyz[0],xyz[1],0,0,rgba,(uint32_t)xyz[2]>>4);
+  const uint32_t color=gh_esp08_grid_color(rgba,side,edge,column+(i>>1),row+(i&1));
+  vertex(out,xyz[0],xyz[1],0,0,color,(uint32_t)xyz[2]>>4);
   out->q=q;
   out->s=multiply(add(add(u,multiply(multiply(du,x),number(p+0x2b0))),number(p+0x2b8)),q);
   out->t=multiply(add(add(t,multiply(multiply(dv,y),number(p+0x2b4))),number(p+0x2bc)),q);

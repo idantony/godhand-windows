@@ -7,6 +7,14 @@
 /* Compare every possible cell against the original three-bit ADC history. */
 static void check_cell_masks(void)
 {
+ for(unsigned side=4;side<=5;side++)for(unsigned x=0;x<side;x++)for(unsigned y=0;y<side;y++){
+  const unsigned outer=!x||!y||x+1==side||y+1==side;
+  const unsigned center=side==5&&x==2&&y==2;
+  for(unsigned mode=0;mode<4;mode++){
+   const unsigned a=!mode||center?131:outer?0:mode==1?131:mode==2?65:32;
+   CHECK(gh_esp08_grid_color(0x83322110u,side,mode,x,y)==((a<<24)|0x322110u));
+  }
+ }
  const unsigned order[6]={0,1,2,2,1,3};
  for(unsigned mask=0;mask<16;mask++){
   gh_effect_trans_quad q={0};unsigned history=2,triangles=0,first=0;

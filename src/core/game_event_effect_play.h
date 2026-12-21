@@ -19,7 +19,7 @@ typedef struct {
     const uint8_t *esp, *emitters;
     uint32_t cut;
     unsigned next_esp;
-    uint8_t stage, sequence_index, due_mask;
+    uint8_t stage, sequence_index, due_mask, cut_start;
 } gh_event_effect_play;
 
 /* The bound sequence is genuinely absent in EV01. Cut-start effects still
@@ -28,7 +28,7 @@ gh_game_event_status gh_event_effect_init_00005000(gh_event_effect_play *,
     const gh_event_data_prefix *, const gh_game_event_config *, gh_boot_work *,
     gh_game_effects *, uint32_t *frontier);
 gh_game_event_status gh_event_effect_move_00005050(gh_event_effect_play *,
-    const gh_effect_create_bindings *, uint32_t *frontier, int *relative);
+    const gh_effect_create_bindings *, const gh_effect_view *clocks, uint32_t *frontier, int *relative);
 
 typedef struct {
     gh_game_effects_frame region;
