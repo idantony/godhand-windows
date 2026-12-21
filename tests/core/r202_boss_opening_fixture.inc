@@ -12,6 +12,7 @@ static void (*r202_opening_voice_open)(gh_disc *,const gh_enemy_actor_bindings *
 static void (*r202_opening_voice_flush)(void);
 static void (*r202_opening_voice_close)(void);
 static void (*r202_opening_continue)(gh_enemy_actor*,const gh_title_player_view*,const gh_object_opacity_environment*,const gh_cloth_step_bindings*,gh_player_shared_vector*,const gh_player_target_bindings*,const gh_enemy_actor_bindings*,const void*,size_t);
+static void (*r202_live_before)(gh_enemy_actor*,const gh_title_player_view*,const gh_object_opacity_environment*,const gh_cloth_step_bindings*,gh_player_shared_vector*,const gh_player_target_bindings*,const gh_enemy_actor_bindings*,const void*,size_t);
 static gh_player_target_status r202_opening_resolve(void *opaque,uint32_t handle,gh_title_player_view *view,uint32_t *pc)
 {
  const gh_room_pools *pools=opaque;
@@ -55,6 +56,7 @@ static void verify_r202_boss_opening(gh_disc *disc,gh_enemy_ems *owner,const gh_
  if(r202_opening_voice_open)r202_opening_voice_open(disc,b,room,elf,elf_size);
  motion->b.sound=r202_opening_real_sound;motion->b.sound_context=r202_opening_real_context;
  unsigned frames=0,phases=0;
+ if(r202_live_before){r202_live_before(enemy,&player.view,&opacity,&cloth,&pivot,&targets,b,elf,elf_size);goto r202_ai_done;}
  if(r202_ai_case>=0){verify_r202_ai(enemy,&player,room,elf,elf_size,&opacity,&cloth,&pivot,&targets);goto r202_ai_done;}
  gh_enemy202_move move={0};
  for(;frames<240;++frames){
@@ -86,5 +88,5 @@ r202_ai_done:
 #else
  C(!gh_game_title_player_release(&player));
 #endif
- printf("PASS R202 real77 initial C1/root physical step%s; phases%X frames%u\n",r202_opening_real_sound?"/all4 real sounds/wait/StartAction-to75":"/authentic CORE8D missing-consumer and same-cursor retry",phases,frames);
+ if(!r202_live_before)printf("PASS R202 real77 initial C1/root physical step%s; phases%X frames%u\n",r202_opening_real_sound?"/all4 real sounds/wait/StartAction-to75":"/authentic CORE8D missing-consumer and same-cursor retry",phases,frames);
 }

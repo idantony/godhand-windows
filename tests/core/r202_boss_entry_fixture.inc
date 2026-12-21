@@ -4,6 +4,8 @@
 #ifdef GH_TEST_R202_OPENING_PCM
 #include "r202_boss_opening_voice_fixture.inc"
 #include "r202_boss_jump_fixture.inc"
+#include "r202_live_reaction_fixture.inc"
+#include "r202_run_voice_fixture.inc"
 #else
 static uint32_t r202_entry_clock(void *opaque){uint32_t *value=opaque;return ++*value;}
 #endif
@@ -53,6 +55,12 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #ifdef GH_TEST_R202_OPENING_PCM
  r202_opening_configure_pcm();r202_opening_pcm_open(disc,&b,&bundle,elf,elf_size);
  b.entry.banks=r202_audio.banks;r202_opening_continue=verify_r202_boss_jump;r202_opening_voice_open=NULL;
+ r202_live_before=NULL;
+ if(r202_live_enabled){r202_live_before=verify_r202_live_reaction;r202_opening_continue=NULL;
+  r202_opening_real_sound=r202_live_sound;r202_opening_real_context=&r202_live;r202_opening_voice_close=r202_live_close;}
+#ifdef GH_TEST_R202_RUN_PCM
+ r202_opening_real_sound=NULL;r202_opening_real_context=NULL;r202_opening_continue=NULL;r202_opening_voice_flush=NULL;r202_opening_voice_close=r202_run_close;
+#endif
 #endif
  gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b};gh_enemy_ems *owner=NULL;int detail=0;
  C(gh_em_resources_00294ca0(&prefix,&rb)==GH_PLACE_UNSUPPORTED&&prefix.prefix_complete&&prefix.frontier==0x2905d0);
@@ -115,7 +123,7 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
    C(!gh_enemy203_is_r202_entry(&wrong,bad==5?0x104:0x202));}
  }
  /* Keep the two escorts' random draws out of the independent leader cases. */
- if(r202_ai_case<0)verify_r202_escort(owner,&b,&room,elf,elf_size);
+ if(r202_ai_case<0&&!r202_live_before)verify_r202_escort(owner,&b,&room,elf,elf_size);
  verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
  unsigned emitters=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v={0};if(gh_effect_create_emitter_at(effects,i,&v))continue;
   if(!v.actor){C(!v.selector&&!v.model&&(word(v.payload+0x18c)&0xffffu)==3&&gh_effect_ambient_row_is_bound(effects,word(v.payload+0x18c)>>16,v.record));continue;}

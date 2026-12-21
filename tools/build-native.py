@@ -1018,6 +1018,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r203-arrival", "tests/core/test_r203_arrival.c", "iso"),
         ("r206-evade", "tests/core/test_r206_evade.c", "iso"),
         ("r202-ambient", "tests/core/test_r202_ambient.c", "iso"),
+        ("r202-run-pcm", "tests/core/test_r202_run_pcm.c", "iso"),
         ("r202-opening-pcm", "tests/core/test_r202_opening_pcm.c", "iso"),
         ("r206-entry", "tests/core/test_r206_entry.c", "iso"),
         ("game-r206-stone-voice", "tests/core/test_r206_stone_voice.c", "iso"),
@@ -1333,6 +1334,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     }
     # Select, compile and archive the same audio recorder for each fixture.
     sequence_transport_tests = {
+        "r202-run-pcm",
         "r202-opening-pcm",
         "game-services-r603",
         "r8-boss-audio",

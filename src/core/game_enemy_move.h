@@ -82,7 +82,7 @@ typedef struct {
 } gh_enemy_move_actor;
 typedef gh_actor_motion_status (*gh_enemy_devil_selector)(void *,uint32_t *);
 
-typedef struct {
+typedef struct gh_enemy202_move {
     gh_enemy_actor *enemy;
     gh_enemy_move_actor runtime;
     gh_enemy_devil_selector devil_selector;

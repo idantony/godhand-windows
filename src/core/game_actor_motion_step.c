@@ -1,5 +1,6 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r202_entry.h"
 #include "game_actor_motion_step.h"
 #include "game_om3bb.h"
 #include "game_enemy_row2.h"
@@ -256,6 +257,20 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     !half(p+0x54a)&&!rd(p+0x15b0)&&gh_actor_motion_bound_devil_hold(s))
   return admitted|8u;
  if(admitted&2u)return admitted|8u;
+ /* R202 marks both the standing hit and standing death with bit 8.
+  * Verify the issued C1 and HP transition before sampling either clip. */
+ if(s->b.work&&s->b.work->room==0x202&&gh_actor_motion_r202_entry_owner(&s->b)&&
+    gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0)&&
+    !s->flags&&!p[0x17c3]&&rd(p+0x17b4)==3){
+  const uint32_t mode=rd(p+0x2f4),hp=half(p+0x54a),saved=rd(p+0x17ac);
+  const int lethal=mode==0x10002&&!hp&&saved&&saved<=3&&s->blend_frames==5;
+  const int live=mode==0x10001&&hp&&saved==hp+3&&saved<=half(p+0x548)&&s->blend_frames==2;
+  if(lethal||live){
+   const size_t first=lethal?0xacc:0x9b0,last=lethal?0xad4:0x9c0;
+   for(size_t row=first;row<=last;row+=8)
+    if(s->motion.offset==rd(s->b.resource+row)&&s->sequence_offset==rd(s->b.resource+row+4))return admitted|8u;
+  }
+ }
  /* EM0B uses the same bit during both standing reactions. Only the
   * live issued C1 with its matching MOT/SEQ pair can sample it. */
  if(s->b.work&&s->b.work->room==0x203&&

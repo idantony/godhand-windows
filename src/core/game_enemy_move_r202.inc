@@ -82,6 +82,41 @@ static gh_actor_motion_status advance_r202_entry_002412a8(gh_enemy202_move *s,ui
  return advance_state0_tail(s,p);
 }
 
+/* 43DB40[251-200]=24C6B8: live ordinary Square uses the same
+ * three MD1 hurt rows as 250. The issued C1 and debit survive Take expiry. */
+static int r202_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;const gh_enemy_entry *e=s->runtime.entry;
+ if(!s->enemy||e!=&s->enemy->entry||m!=&s->enemy->motion.motion||!m||
+    !gh_actor_motion_r202_entry_owner(&m->b)||m->b.model->root.bytes!=p||
+    !positive_hp(p)||word(p+0x17b4)!=3||word(p+0x17ac)!=half(p+0x54a)+3u||
+    word(p+0x17ac)>half(p+0x548)||word(p+0x6ec)||p[0x17c3]>1||p[0x2f7]||
+    (s->pending_ai_pc&&s->pending_ai_pc!=0x24c3c8))return 0;
+ const unsigned mode=half(p+0x2f4),phase=p[0x2f6];
+ if((mode!=1||phase>1)&&!(mode==0&&s->state1_phase>=17))return 0;
+ if(s->substate67_motion.active&&s->state1_phase==7){
+  for(size_t row=0x9b0;row<=0x9c0;row+=8)
+   if(gh_actor_motion_matches_pending_enemy_call(e,&s->substate67_motion,m,row,row+4,0,2,p[0x17c3]?2:0,1))return 1;
+  return 0;
+ }
+ if(phase||(s->state1_phase>=8&&s->state1_phase!=29))
+  return completed_registered_motion_call(s,0,2,p[0x17c3]?2:0)&&
+   (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
+ return registered_motion(&s->runtime)&&!invalid_registered_motion_witness(s)&&m->bound&&m->complete&&m->sequence_valid;
+}
+/* Shared with the separately owned death/reaction sound certificate. Only
+ * the synchronous original call publishes this native producer pointer. */
+static gh_actor_motion_status r202_square_sound(gh_enemy202_move *s,
+ const gh_motion_sound_request *request,uint32_t *handle,uint32_t *pc)
+{
+ gh_actor_motion *m=s->runtime.motion;
+ if(!m||!m->b.sound||!r202_square_reaction(s,m->b.model->root.bytes)||
+    s->enemy->entry.reaction_move)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+ s->reaction_sound=*request;s->enemy->entry.reaction_move=s;
+ const gh_actor_motion_status status=m->b.sound(m->b.sound_context,&s->reaction_sound,handle,pc);
+ s->enemy->entry.reaction_move=NULL;return status;
+}
+
 /* 43C240/43C420 select 1964/196C for 251. Only take this branch
  * after 2413D0 has issued the frame-10 idle and switched to 75. */
 static int r202_jump75_owner(const gh_enemy202_move *s,const uint8_t *p)

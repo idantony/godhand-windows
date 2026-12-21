@@ -68,14 +68,21 @@ static void verify_r202_escort(gh_enemy_ems*owner,const gh_enemy_actor_bindings*
     status=gh_enemy202_move_00208be0(&move,a,&player.view,elf,elf_size);
     fprintf(stderr,"ESCORT sound resume status%d pc%X sounds%u\n",status,move.frontier,sounds);
    }
-   if(status){
-    C(move.frontier==0x211c08&&move.pending_ai_pc==0x211c08&&!word(p+0x2f4)&&
-      m->motion.offset==word(m->b.resource+0x17f8)&&m->sequence_offset==word(m->b.resource+0x17fc)&&
+   C(!status&&move.original_returned);
+   if(!word(p+0x2f4)){
+    C(m->motion.offset==word(m->b.resource+0x17f8)&&m->sequence_offset==word(m->b.resource+0x17fc)&&
       m->original_call.release_previous&&m->original_call.blend_frames==10&&sounds==4);
-    const gh_game_mt blocked=init->random;uint8_t*copy=malloc(actor->view.size);C(copy);memcpy(copy,p,actor->view.size);
-    for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&move,a,&player.view,elf,elf_size)==status&&move.frontier==0x211c08&&
-      !memcmp(&blocked,&init->random,sizeof(blocked))&&!memcmp(copy,p,actor->view.size));free(copy);break;
-   }C(move.original_returned);
+    /* Isolate the first real idle bind from the subsequent attack draw. */
+    const uint8_t inhibit=init->enemies[0x5b5];init->enemies[0x5b5]=1;
+    gh_enemy202_move idle={0};++frames;put((uint8_t*)work+0x210,frames);
+    C(!gh_enemy202_move_bind_room_state(&idle,room)&&!gh_enemy202_move_bind_opacity(&idle,&opacity));
+    status=gh_enemy202_move_00208be0(&idle,a,&player.view,elf,elf_size);
+    init->enemies[0x5b5]=inhibit;
+    C(!status&&idle.original_returned&&m->original_call.complete&&m->original_call.release_previous&&
+      m->original_call.blend_frames==10&&m->motion.offset==word(m->b.resource+0x1560)&&
+      m->sequence_offset==word(m->b.resource+0x1564));
+    break;
+   }
    if(frames<180)C(word(p+0x2f4)==0x10100&&!memcmp(&held,&init->random,sizeof(held)));
   }
   C(frames==(stamp==1?227u:228u)&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -83,5 +90,5 @@ static void verify_r202_escort(gh_enemy_ems*owner,const gh_enemy_actor_bindings*
  }
  put((uint8_t*)work+0x5e4,workflags);init->active_camera=prior;C(!gh_game_title_player_release(&player));
  (void)pc;
- printf("PASS R202 two real MD2 attendants:180 complete waitingMoves each/player-near original6B/fixed17F8 no selectionMT/complete root step/2draw fullMT/24 admission+10 activeC1 negatives/stable211C08 boundary; cue-only audio isolation\n");
+ printf("PASS R202 two real MD2 attendants:180 complete waitingMoves each/player-near original6B/fixed17F8 no selectionMT/complete root step/2draw fullMT/24 admission+10 activeC1 negatives/211C08 idle C1 with attack inhibit; cue-only audio isolation\n");
 }

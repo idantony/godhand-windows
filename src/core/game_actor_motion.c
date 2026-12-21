@@ -2117,6 +2117,18 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     (half(b->model->root.bytes+0x2f4)==2||half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x6b00||
      half(b->model->root.bytes+0x2f4)==0x6c00))))
   return r203_partner_windup_parameters(b,motion,candidate,start,blend,flags);
+ /* Actual24C6B8/24CB40 live251 three-point debit; death and
+  * Triangle retain their independent original call domains. */
+ if(!start&&blend==2&&gh_actor_motion_r202_entry_owner(b)){
+  const uint8_t *p=b->model->root.bytes;
+  if(half(p+0x2f4)==1&&p[0x2f6]<=1&&!p[0x2f7]&&p[0x17c3]<=1&&
+     flags==2u*p[0x17c3]&&half(p+0x54a)&&rd(p+0x17b4)==3&&
+     rd(p+0x17ac)==half(p+0x54a)+3u&&rd(p+0x17ac)<=half(p+0x548)&&!rd(p+0x6ec)){
+   for(size_t row=0x9b0;row<=0x9c0;row+=8)
+    if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+   return 0;
+  }
+ }
  if(gh_actor_motion_r202_entry_owner(b)){
   const uint8_t *p=b->model->root.bytes;const unsigned state=half(p+0x2f4);
   if(state==0||state==0x600||state==0x800||state==0xb00){

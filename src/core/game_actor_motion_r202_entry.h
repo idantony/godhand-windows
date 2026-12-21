@@ -21,6 +21,24 @@ static inline int gh_actor_motion_r202_entry_owner(const gh_actor_motion_binding
   !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&!b->borrowed_resource_handle&&
   !b->borrowed_resource_snapshot_known;
 }
+/* Give07 against the issued idle clip. Check the command again before
+ * queuing the impact, since Take has already changed the state bytes. */
+static inline int gh_r202_idle_call(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!m||!p||!gh_actor_motion_r202_entry_owner(&m->b)||m->b.model->root.bytes!=p||
+    p[0x17c3]>1||m->flags!=2u*p[0x17c3]||m->blend_frames!=10||
+    !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,2,1,0))return 0;
+ return m->motion.offset==gh_r202_entry_word(m->b.resource+0x18f0)&&
+    m->sequence_offset==gh_r202_entry_word(m->b.resource+0x18f4);
+}
+static inline int gh_r202_square_result(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!gh_r202_idle_call(m,p))return 0;
+ const uint32_t before=gh_r202_entry_word(p+0x17ac),life=gh_r202_entry_word(p+0x548);
+ const uint32_t hp=life>>16;
+ return before&&before<=(life&0xffffu)&&gh_r202_entry_word(p+0x17b4)==3&&
+    hp==(before>3?before-3:0)&&gh_r202_entry_word(p+0x2f4)==(hp?1u:2u);
+}
 /* Original2412A8 opens1A50 at0/blend3; phase2 opens18F0 at10/blend0. */
 static inline int gh_actor_motion_bound_r202_entry(const gh_actor_motion *m)
 {

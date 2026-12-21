@@ -1477,6 +1477,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
        (!s->wait_resource.owner||!registered_card_stun_opening(s,p)))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
+    const int r202_square=!triangle&&r202_square_reaction(s,p);
     const int em0b_square=!triangle&&dependency==0x20b&&r203_em0b_square_response(s,p);
     const int em0a_square=!triangle&&(dependency==0x20a||em0b_square);
     const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
@@ -1616,7 +1617,7 @@ resume_drop:
         if(s->state1_phase==6||s->state1_phase==28){
             const gh_object_view *resource=&owner->resource;
             if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t minimum=devil?0x1d10u:registered_em0a_square?0x9c8u:r104?(triangle?0x9e0u:0x9c8u):
+            const size_t minimum=devil?0x1d10u:registered_em0a_square?0x9c8u:(r104||r202_square)?(triangle?0x9e0u:0x9c8u):
                 (arena_boss||r200_em1a)?(triangle?0x1258u:0x1248u):
                 em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
@@ -1655,7 +1656,7 @@ resume_drop:
             /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
              * the fixed stronger pair without consuming a selection draw. */
             if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
-            else if(registered_em0a_square||(r104&&!triangle)){
+            else if(registered_em0a_square||r202_square||(r104&&!triangle)){
                 /* 43DB40[20A..20E - 200] -> 24C658, the same three rows as 250. */
                 s->reaction_resource_offset=0x9b0u+(random%3u)*8u;
             }else if(r104||em0a_reaction){
@@ -1671,7 +1672,7 @@ resume_drop:
             else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||em27_combo_front(s,p))
                 s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;
             else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
-            s->state1_phase=r104?29:7;
+            s->state1_phase=(r104||r202_square)?29:7;
         }
     }
 rear_reaction:
@@ -1686,7 +1687,8 @@ rear_reaction:
         const gh_motion_sound_request request={.model=motion->b.model,.actor=&owner->object.view,
             .bank=1,.program=(int16_t)(half(p+0x424)+0x23u)};
         uint32_t handle;
-        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        const gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
+            motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=7;
     }
@@ -1711,7 +1713,8 @@ rear_reaction:
         const gh_motion_sound_request request={.model=motion->b.model,.actor=&owner->object.view,
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
-        gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
+            motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=9;
     }
@@ -1924,7 +1927,7 @@ rear_reaction:
                 p[0x17bb]&&cooldown<=0)?27:26;
         }
     }
-    if(r104&&!triangle&&s->state1_phase==16&&!word(p+0x5f4)&&
+    if((r104||r202_square)&&!triangle&&s->state1_phase==16&&!word(p+0x5f4)&&
        number(word(p+0x17cc))<=0){
         const gh_actor_motion_status status=r104_frontal_recovery_0024cec8(s,p);
         if(status)return status;
@@ -1947,7 +1950,7 @@ rear_reaction:
     }
     if(s->state1_phase==16){
         const uint32_t wait=word(p+0x5f4);
-        if(!wait&&!triangle_wait&&!common_square_recovery&&!r104&&!bound_front_stun)
+        if(!wait&&!triangle_wait&&!common_square_recovery&&!r104&&!r202_square&&!bound_front_stun)
             return stop(s,triangle?0x24e334:r104?0x24cec8:0x24cf10,GH_ACTOR_MOTION_UNSUPPORTED);
         const float timer=number(word(p+0x604)),rate=number(word(p+0x5a8));
         if(!isfinite(timer)||!isfinite(rate))return stop(s,0x24cfa4,GH_ACTOR_MOTION_UNSUPPORTED);

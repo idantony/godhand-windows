@@ -2,6 +2,9 @@
 /* Uses the actual registered R202 EMS0 203/251 MD1 actor before its
  * separate77 opening regression. The component chooses target geometry. */
 static int r202_ai_case=-1;
+static void (*r202_ai_after_run_pause)(gh_enemy202_move *,gh_enemy_actor *,gh_game_title_player *,const gh_bundle *,gh_scene_at_manager *,
+ const void *,size_t,const gh_object_opacity_environment *,const gh_cloth_step_bindings *,gh_player_shared_vector *,const gh_player_target_bindings *);
+
 static void verify_r202_ai(gh_enemy_actor *enemy,gh_game_title_player *player,
  const gh_bundle *room,const void *elf,size_t elf_bytes,const gh_object_opacity_environment *opacity,
  const gh_cloth_step_bindings *cloth,gh_player_shared_vector *pivot,
@@ -40,6 +43,7 @@ static void verify_r202_ai(gh_enemy_actor *enemy,gh_game_title_player *player,
   const gh_game_mt paused_rng=init->random;uint8_t *paused=malloc(enemy->entry.object.view.size);C(paused);memcpy(paused,p,enemy->entry.object.view.size);
   for(unsigned retry=0;retry<2;++retry)C(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_bytes)==status&&move.frontier==0x2cb418&&
     !memcmp(&paused_rng,&init->random,sizeof(paused_rng))&&!memcmp(paused,p,enemy->entry.object.view.size));free(paused);
+  if(r202_ai_after_run_pause)r202_ai_after_run_pause(&move,enemy,player,room,&areas,elf,elf_bytes,opacity,cloth,pivot,targets);
   C(!gh_scene_at_units_release(&areas));return;
  }
  move=(gh_enemy202_move){0};C(!gh_enemy202_move_bind_scene_jump(&move,&areas,room)&&!gh_enemy202_move_bind_opacity(&move,opacity)&&

@@ -18,7 +18,10 @@ typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request reques
  /* Separate virtual Init owns the heavy model; never the ordinary initialize member. */
  const gh_actor_model *heavy_model;
  const struct gh_enemy_devil_entry *transform_owner;
- gh_enemy_initialize initialize;} gh_enemy_entry;
+ gh_enemy_initialize initialize;
+ /* Set only during a synchronous native hit or death sound callback. */
+ const struct gh_enemy202_move *reaction_move;
+} gh_enemy_entry;
 /* Authenticates the original immutable request through the same published owner. */
 gh_actor_model_status gh_enemy_set_no_lost_00274140(const gh_actor_model *,uint32_t *);
 int gh_enemy_entry_model_is_registered(const gh_actor_model *);

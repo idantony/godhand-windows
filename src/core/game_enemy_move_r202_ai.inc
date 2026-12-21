@@ -14,6 +14,11 @@ static int r202_ai_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
     if(!r202_ai_owner(s,p))return 0;
     const gh_actor_motion *m=s->runtime.motion;
     if(m->flags!=2u*p[0x17c3]||m->start_frame_bits)return 0;
+    /* 24DA80 can ask for an attack while a standing hit is still active. */
+    if(s->pending_ai_pc==0x24c3c8&&word(p+0x2f4)==0x10001&&m->blend_frames==2&&
+       word(p+0x17b4)==3&&positive_hp(p)&&word(p+0x17ac)==half(p+0x54a)+3u&&
+       completed_registered_motion_call(s,0,2,m->flags))
+        return bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0);
     if(m->blend_frames==10&&completed_registered_motion_call(s,0,10,m->flags))
         return bound_recovery_row(s,0x18f0)||bound_recovery_row(s,0x18f8)||bound_recovery_row(s,0x1908)||
             bound_recovery_row(s,0x1934)||bound_recovery_row(s,0x193c)||bound_recovery_row(s,0x1944);

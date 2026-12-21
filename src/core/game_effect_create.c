@@ -6820,6 +6820,12 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  const gh_actor_model *model=source->model;
  const gh_title_player_view *actor=source->actor;
  if(!actor||actor!=source->selector)return 0;
+ /* R202 can send the leader away before the last spawn and landing
+  * particles expire. Record ownership before the EMS row is unpublished. */
+ if(model&&model->work&&model->work->room==0x202&&model->enemy_entry&&
+    gh_enemy203_is_r202_entry(&model->enemy_entry->request,0x202)&&
+    !model->enemy_entry->request.entry_number&&actor==&model->enemy_entry->object.view&&
+    w(actor->bytes+0x564)==0x251&&gh_enemy_entry_model_has_registered_resource(model))return 0x251;
  /* The R203 outro can unlink EM1C before the last 58:02 dust has
   * expired. Authenticate the live body now, before its EMS slot retires. */
  if(model&&model->motion_owner&&model->motion_owner->b.model==model&&
@@ -7025,7 +7031,9 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   .r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),
   /* 58:02 can survive manager unlink and reuse of its emitter slot.
    * Capture the registered dependency while the source is still live. */
-  .ground_dependency=death_ground?ground_sprite_dependency(&source):0,
+  .ground_dependency=(death_ground||(!type&&source.model&&source.model->work&&
+     source.model->work->room==0x202&&em03_spawn_row(e,source.record,source.actor,source.selector)))?
+     ground_sprite_dependency(&source):0,
   .knockdown=(uint8_t)(knock||death_ground),
   .player_attachment=(uint8_t)(player_attachment||player_heat_root),
   .heat_model=e->native->slots[source_slot].provider_model,
@@ -8656,6 +8664,11 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
     actor->bytes[0x2f5]==2&&actor->bytes[0x2f6]==6&&actor->bytes[0x2f7]==0&&
     (w(actor->bytes+0x250)&0xe0010000u)==0xe0010000u;
  const int md2_ground=actor->size>=0x1651&&w(actor->bytes+0x564)==0x20a;
+ const int r202_ground=actor->size>=0x186c&&actor->original_vtable214==0x4479c8&&
+    h(actor->bytes+0x2fe)==0x203&&w(actor->bytes+0x564)==0x251&&
+    !h(actor->bytes+0x640)&&actor->bytes[0x1650]==11&&!actor->bytes[0x1651]&&
+    w(actor->bytes+0x2f4)==0x60202&&!h(actor->bytes+0x54a)&&
+    (w(actor->bytes+0x250)&0xe0010002u)==0xe0010002u;
  const int r203_ground=actor->size>=0x1978&&actor->original_vtable214==0x4479c8&&
     h(actor->bytes+0x2fe)==0x206&&w(actor->bytes+0x564)==0x21c&&
     h(actor->bytes+0x640)==2&&actor->bytes[0x1650]==12&&actor->bytes[0x1651]==2&&
@@ -8667,7 +8680,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
       w(actor->bytes+0x2f4)==0x40202)||(w(actor->bytes+0x564)>=0x200&&w(actor->bytes+0x564)<=0x203))&&
     !(w(actor->bytes+0x548)>>16)&&actor->bytes[0x2f4]==2;
  const int legacy=opening||r102_ground||em03_retained||side_ground;
- if((!legacy&&!registered_ground&&!r203_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
+ if((!legacy&&!registered_ground&&!r203_ground&&!r202_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
  gh_effect_view est={0};
  unsigned rows=0;
@@ -8680,7 +8693,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   /* The canonical registry is already unpublished at this point. Preserve
    * the immutable birth qualification from the live MD/resource owner;
    * never query a reused emitter slot or reinterpret a raw actor as native. */
-  if(r203_ground&&m->parent_serial)continue;
+  if((r203_ground||r202_ground)&&m->parent_serial)continue;
   if(!legacy&&(m->ground_dependency!=w(actor->bytes+0x564)||!m->emitter_serial||
      m->emitter_slot>=256||w(n->esp+(size_t)i*0x400+4)||!m->target120_known_null))continue;
   /* The emitter may already be gone or its slot reused. Admission was
@@ -8689,7 +8702,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   const uint8_t *payload=n->esp+(size_t)i*0x400;
   if(opening20&&(w(payload+4)||!m->target120_known_null))continue;
   if((w(payload+0x11c)&0x80u)||w(payload+0x120))continue;
-  if(em03_retained){
+  if(em03_retained||(r202_ground&&!m->type)){
    const uint32_t tag=w(payload+0x23a);
    const int spawn=m->type==0&&tag==0x000100a8u&&em03_spawn_row(e,m->record,actor,actor);
    /* 24F638 also leaves unlinked, ordinarily timed 58:04 recoil dust. */

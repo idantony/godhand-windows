@@ -1,0 +1,64 @@
+/* Original443BF0->25E908: R202251's first real Give07 death retains
+ * its own MD1 ledger/C1. This is independent of the later room outro. */
+static int r202_death_owner(const gh_enemy202_move*s,const uint8_t*p)
+{
+ const gh_enemy_actor*a=s->enemy;const gh_actor_motion*m=s->runtime.motion;
+ if(!a||s->runtime.entry!=&a->entry||m!=&a->motion.motion||a->entry.object.view.bytes!=p||
+    !gh_actor_motion_r202_entry_owner(&m->b)||
+    word(p+0x424)||half(p+0x54a)||!word(p+0x17ac)||word(p+0x17ac)>3||word(p+0x17b4)!=3||p[0x17c3]||p[0x2f7]||
+    !(word(p+0x16d4)&0x1000u)||word(p+0x16c4)||
+    word(p+0x6ec)||word(p+0x6f0)||a->timers.held||a->timers.loose||a->timers.room_weapon_factory||
+    a->timers.room_weapon_handle||a->timers.room_weapon_stage||a->timers.room_weapon_drop_stage)return 0;
+ const uint16_t mode=half(p+0x2f4);
+ if(mode!=2&&mode!=0x202)return 0;
+ if(mode==0x202&&(p[0x2f6]!=0&&p[0x2f6]!=5&&p[0x2f6]!=6))return 0;
+ if(mode==2&&p[0x2f6]>1)return 0;
+ if(s->death_phase==2&&s->substate67_motion.active){
+  const unsigned row=s->reaction_resource_offset;
+  return (row==0xacc||row==0xad4)&&gh_actor_motion_matches_pending_enemy_call(&a->entry,
+    &s->substate67_motion,m,row,row+4,0,5,0,1);
+ }
+ if(m->b.model->motion_owner!=m)return 0;
+ if(completed_registered_motion_call(s,0,5,0)&&(bound_recovery_row(s,0xacc)||bound_recovery_row(s,0xad4)))
+  return mode==2||p[0x436];
+ return mode==2&&!p[0x2f6]&&(s->death_phase==0||s->death_phase==1||s->death_phase==12)&&
+  completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x18f0);
+}
+int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_motion_sound_request*q)
+{
+ if(!model||!model->enemy_entry)return 0;
+ const gh_enemy202_move*s=model->enemy_entry->reaction_move;
+ const gh_enemy_actor*a=s?s->enemy:NULL;
+ if(!a||model->enemy_entry!=&a->entry||s->runtime.entry!=&a->entry||!s->runtime.motion||
+    s->runtime.motion!=model->motion_owner||
+    model!=&a->entry.initialize.model.model||q!=&s->reaction_sound||q->model!=model||
+    q->actor!=&a->entry.object.view||q->other_actor||q->part||q->sequence_owner||q->bank!=1||
+    q->argument7||q->argument8)return 0;
+ const uint8_t*p=model->root.bytes;const gh_actor_motion*m=s->runtime.motion;
+ if(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x24c3c8&&gh_actor_motion_r202_entry_owner(&m->b)&&
+    m==&a->motion.motion&&m->b.model==model&&model->motion_owner==m&&word(p+0x2f4)==1&&
+    half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+3u&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x17b4)==3&&!word(p+0x424)&&!p[0x17c3]){
+  if(s->state1_phase==29)return q->program==0x23&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x18f0);
+  if(s->state1_phase==8)return !q->program&&completed_registered_motion_call(s,0,2,0)&&
+    (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
+  return 0;
+ }
+ if(s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25e790||!r202_death_owner(s,p))return 0;
+ const unsigned cue=s->death_phase==12?0x23:s->death_phase==4?8:UINT_MAX;
+ return cue!=UINT_MAX&&q->program==(int16_t)(half(model->root.bytes+0x424)+cue);
+}
+static gh_actor_motion_status r202_death_sound(gh_enemy202_move*s,uint8_t*p,unsigned cue)
+{
+ gh_actor_motion*m=s->runtime.motion;gh_enemy_actor*a=s->enemy;
+ if(!r202_death_owner(s,p))return stop(s,0x25e908,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!s->reaction_sound.actor)s->reaction_sound=(gh_motion_sound_request){.model=m->b.model,
+   .actor=&a->entry.object.view,.bank=1,.program=(int16_t)(half(p+0x424)+cue)};
+ if(!m->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(a->entry.reaction_move)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);
+ uint32_t handle,pc=0;a->entry.reaction_move=s;
+ gh_actor_motion_status status=m->b.sound(m->b.sound_context,&s->reaction_sound,&handle,&pc);
+ a->entry.reaction_move=NULL;
+ if(status)return stop(s,pc?pc:0x2cba48,status);
+ s->reaction_sound=(gh_motion_sound_request){0};return GH_ACTOR_MOTION_OK;
+}
