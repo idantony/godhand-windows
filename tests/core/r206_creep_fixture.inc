@@ -230,6 +230,74 @@ static void verify_r206_creep(gh_enemy_ems_live *live, const gh_enemy_actor_bind
       m->sequence_offset == word(m->b.resource + resting + 4) && m->original_call.complete &&
       m->original_call.blend_frames == 10);
     puts("PASS R206 original idle and both sidesteps, one random direction draw, stale resumption rejected");
+    /* Original 23FA88 variant 0. Use the actual five registered actors
+     * and explicitly select each of the three motion/sequence pairs. */
+    for (unsigned phase = 0; phase <= 4; phase += 2) {
+      *m = bound;
+      memcpy(p, bound_raw, bytes);
+      init->random = expected;
+      const unsigned offset = (dep == 0x201 ? 0xf4u : 0x874u) + (phase == 2 ? 8u : phase == 4 ? 24u : 0);
+      put(p + 0x2f4, 0x7400u | (phase << 16));
+      put(p + 0x16ec, 0);
+      memcpy(p + 0x6d0, close, 12);
+      put(p + 0x6e0, word(p + 0x104));
+      for (unsigned frame = 0; frame < 2; frame++) {
+        gh_game_mt effect_rng = expected;
+        const gh_effect_create_bindings fx = {.storage = storage,
+                                              .work = work,
+                                              .random = &effect_rng,
+                                              .model = &a->entry.initialize.model.model,
+                                              .atan_coeff = b->atan_coeff};
+        gh_enemy202_move jump = {.stage = 10, .pending_ai_pc = 0x23fa88, .impact_bindings = fx};
+        C(!gh_enemy202_move_bind_navigation(&jump, nav) &&
+          !gh_enemy202_move_bind_scene_jump(&jump, areas, room) &&
+          !gh_enemy202_move_bind_opacity(&jump, opacity));
+        status = gh_enemy202_move_00208be0(&jump, a, player, elf, elf_size);
+        if (status)
+          fprintf(stderr, "R20674 stamp%u phase%u frame%u pc%X stage%u state%X\n",
+                  a->entry.request.entry_number, phase, frame, jump.frontier, jump.substate67_stage,
+                  word(p + 0x2f4));
+        C(!status && jump.original_returned && word(p + 0x2f4) == (0x17400u + (phase << 16)) &&
+          m->original_call.complete && m->original_call.release_previous &&
+          m->original_call.blend_frames == 3 && m->motion.offset == word(m->b.resource + offset) &&
+          m->sequence_offset == word(m->b.resource + offset + 4) &&
+          !memcmp(&expected, &init->random, sizeof(expected)));
+      }
+      m->original_call.candidate_offset++;
+      gh_enemy202_move wrong = {.stage = 10, .pending_ai_pc = 0x23fa88};
+      C(gh_enemy202_move_00208be0(&wrong, a, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+        wrong.frontier == 0x23fa88 && !memcmp(&expected, &init->random, sizeof(expected)));
+    }
+    puts("PASS R206 jump 74 takeoff, flight and landing pairs, stale sequences rejected");
+    /* A jump queues real dust. Advance the room's emitter and particle
+     * lifetimes before returning its actors to the retirement fixture. */
+    if (dep == 0x201) {
+      gh_effects_frame_globals globals = {0};
+      gh_game_scene_aux profile = {0};
+      uint32_t timer = 0;
+      C(!gh_effects_frame_globals_from_elf(&globals, elf, elf_size));
+      const gh_effects_frame_bindings frames = {.storage = storage,
+                                                .work = work,
+                                                .init = init,
+                                                .globals = &globals,
+                                                .profile = &profile,
+                                                .clock = r206_landing_test_clock,
+                                                .clock_context = &timer,
+                                                .atan_coeff = b->atan_coeff,
+                                                .actors = b->actors,
+                                                .policy = GH_STATIC_BINARY32_REFERENCE};
+      int live_fx = 0;
+      C(!gh_effect_create_actor_has_live_refs(storage.effects, &a->entry.object.view, &live_fx) && live_fx);
+      for (unsigned tick = 0; tick < 80 && live_fx; tick++) {
+        gh_game_effects_frame frame = {0};
+        gh_effect_status result = gh_game_effects_frame_update_0030f228(&frame, &frames);
+        if (result)
+          fprintf(stderr, "R20674 dust tick%u status%d pc%X\n", tick, result, frame.frontier);
+        C(!result &&
+          !gh_effect_create_actor_has_live_refs(storage.effects, &a->entry.object.view, &live_fx));
+      }
+      C(!live_fx);
+    }
     free(bound_raw);
     memcpy(p, raw, bytes);
     *m = original;

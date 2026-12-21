@@ -10,6 +10,34 @@ static void verify_r206_shield_entry(gh_enemy_ems*owner,gh_enemy_ems_live*live,c
  C(!gh_enemy_ems_set_stamp_suspend_00295bc0(owner,init,7,0,&pc)&&!gh_enemy_ems_set_stamp_goto_timed_00295f80(owner,init,7,to,2,0,0x497423fe,&pc));
  gh_scene_nearcheck nav={0};gh_scene_at_manager areas={0};gh_bundle_entry pfd;C(!gh_bundle_find(bundle,"PFD",0,&pfd)&&!gh_scene_nearcheck_bind_0031c1d0(&nav,&pfd)&&!gh_scene_at_initialize_units_002c0f90(&areas,bundle,b->entry.room_heap,0x206,1));
  gh_game_pl_camera camera={0};gh_game_camera*prior_camera=init->active_camera;C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));init->active_camera=camera.identity;memcpy(camera.fields+0x200,from,12);memcpy(camera.fields+0x210,to,12);gh_object_opacity_environment opacity={init,&camera,&player.view,1};
+ /* SetEm 6 is an airborne EM05 in EM0C, with no held weapon. */
+ {
+   gh_enemy_actor *air = live[5].enemy202;
+   gh_actor_motion *am = &air->motion.motion;
+   uint8_t *ap = air->entry.object.view.bytes;
+   C(air->entry.request.entry_number == 6 && word(ap + 0x564) == 0x205 && word(ap + 0x2f4) == 0x200);
+   for (unsigned tick = 0; tick < 3; tick++) {
+     gh_enemy202_move wait = {0};
+     C(!gh_enemy202_move_bind_navigation(&wait, &nav) &&
+       !gh_enemy202_move_bind_scene_jump(&wait, &areas, bundle) &&
+       !gh_enemy202_move_bind_opacity(&wait, &opacity));
+     gh_actor_motion_status moved = gh_enemy202_move_00208be0(&wait, air, &player.view, elf, elf_size);
+     if (moved)
+       fprintf(stderr, "R206 air tick%u pc%X stage%u state%X\n", tick, wait.frontier, wait.stage,
+               word(ap + 0x2f4));
+     C(!moved && wait.original_returned && word(ap + 0x2f4) == 0x10200 && am->original_call.complete &&
+       am->original_call.release_previous && !am->original_call.blend_frames &&
+       am->motion.offset == word(am->b.resource + 0x1560) &&
+       am->sequence_offset == word(am->b.resource + 0x1564) &&
+       !memcmp(&initial, &init->random, sizeof(initial)));
+   }
+   am->original_call.candidate_offset++;
+   gh_enemy202_move bad = {.stage = 10, .pending_ai_pc = 0x210ee8};
+   C(gh_enemy202_move_00208be0(&bad, air, &player.view, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+     bad.frontier == 0x210ee8 && !memcmp(&initial, &init->random, sizeof(initial)));
+   am->original_call.candidate_offset--;
+   puts("PASS R206 airborne original 1560/1564, release, hold and stale rejection");
+ }
  const gh_actor_motion original=*m;unsigned sounds=0;const gh_effect_release_bindings storage={b->entry.effects,b->entry.effects->esp_storage,b->entry.effects->emitter_storage,b->entry.effects->esp_storage_bytes,b->entry.effects->emitter_storage_bytes,gh_effect_create_actor_match,b->entry.effects};m->b.effect=r206_evade_effect;m->b.context=(void*)&storage;m->b.sound=r206_evade_sound;m->b.sound_context=&sounds;
  gh_enemy_weapon_init*shield=(gh_enemy_weapon_init*)gh_enemy_timers_held_weapon(&enemy->timers);C(shield&&shield->attach_stage==5);
  const uint8_t attach=shield->attach_stage;shield->attach_stage=4;

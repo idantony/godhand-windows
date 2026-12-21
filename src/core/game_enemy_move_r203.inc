@@ -158,19 +158,59 @@ static int r203_jump75_owner(const gh_enemy202_move *s,const uint8_t *p)
  return completed_registered_motion_call(s,0,3,(uint16_t)flags)&&
     bound_recovery_row(s,base+(p[0x2f6]==3?8u:0u));
 }
-static gh_actor_motion_status advance_r203_arrival_0023fa88(gh_enemy202_move*s,uint8_t*p)
+/* 43BC70, 43BE50 and 43C030 select the takeoff, flight and
+ * landing pairs. Unlike appearance 12, the wall jump keeps the
+ * authored sequence through all three phases. */
+static unsigned r206_jump74_row(const gh_enemy202_move *s, const uint8_t *p)
 {
- enum{BIND=100,LAUNCH,SAMPLE,FLIGHT,ROTATE,TRANSLATE,LAND};
- if(!r203_arrival_owner(s,p)||half(p+0x2f4)!=0x7400||p[0x2f7]!=1||p[0x2f6]>5)
-  return stop(s,0x23fa88,GH_ACTOR_MOTION_UNSUPPORTED);
- gh_enemy_actor*a=s->enemy;gh_actor_motion*m=&a->motion.motion;gh_title_player_view*v=&a->entry.object.view;
- const gh_object_view*r=&a->entry.resource;const size_t base=word(p+0x564)==0x208?0x15ac:0x10fc;
- uint32_t pc=0;if(!a->b.canonical_rate||r->file_extent<base+32)return stop(s,0x23fa88,GH_ACTOR_MOTION_ARGUMENT);
- if(!s->substate67_stage){put(p+0x54c,0x40400000);s->substate67_phase=p[0x2f6];s->substate67_stage=(p[0x2f6]&1)?SAMPLE:BIND;}
- if(s->substate67_stage==BIND){const unsigned phase=s->substate67_phase;const size_t row=base+(phase==2?8:phase==4?24:0);
-  gh_actor_motion_call*c=&s->substate67_motion;
-  if(!c->active){gh_actor_motion_status e=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,word(r->bytes+row),phase?SIZE_MAX:word(r->bytes+row+4),0,3,p[0x17c3]?2:0,1);
-   if(e)return stop(s,c->frontier?c->frontier:0x2a8578,e);}
+  if (s->pending_ai_pc != 0x23fa88 || !r206_initial_owner(s, p) || p[0x2f7] || !positive_hp(p) ||
+      word(p + 0x6f0) || s->runtime.timers->loose)
+    return 0;
+  const unsigned dep = word(p + 0x564);
+  return dep == 0x201 ? 0xf4 : dep == 0x20c ? 0x874 : 0;
+}
+static int r206_jump74_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const unsigned row = r206_jump74_row(s, p);
+  return row && s->substate67_stage == 107 && word(p + 0x2f4) == 0x57400 &&
+         registered_motion_invocation(s, 0, 3, 0, 1, 1) && bound_recovery_row(s, row + 24) &&
+         s->runtime.motion->motion.frames &&
+         card_attack_ended(s->runtime.motion, p, s->runtime.motion->motion.frames, 0);
+}
+static gh_actor_motion_status advance_jump74_0023fa88(gh_enemy202_move *s, uint8_t *p)
+{
+  enum { BIND = 100, LAUNCH, SAMPLE, FLIGHT, ROTATE, TRANSLATE, LAND, CHOOSE };
+  const unsigned jump = r206_jump74_row(s, p);
+  if ((!jump && (!r203_arrival_owner(s, p) || p[0x2f7] != 1)) ||
+      ((half(p + 0x2f4) != 0x7400 || p[0x2f6] > 5) &&
+       !(jump && (s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+         s->substate67_phase == 5 && registered_motion_invocation(s, 0, 3, 0, 1, 1) &&
+         bound_recovery_row(s, jump + 24))))
+    return stop(s, 0x23fa88, GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_enemy_actor *a = s->enemy;
+  gh_actor_motion *m = &a->motion.motion;
+  gh_title_player_view *v = &a->entry.object.view;
+  const gh_object_view *r = &a->entry.resource;
+  const size_t base = jump ? jump : word(p + 0x564) == 0x208 ? 0x15ac : 0x10fc;
+  uint32_t pc = 0;
+  if (!a->b.canonical_rate || r->file_extent < base + 32)
+    return stop(s, 0x23fa88, GH_ACTOR_MOTION_ARGUMENT);
+  if (!s->substate67_stage) {
+    if (!jump)
+      put(p + 0x54c, 0x40400000);
+    s->substate67_phase = p[0x2f6];
+    s->substate67_stage = (p[0x2f6] & 1) ? SAMPLE : BIND;
+  }
+  if (s->substate67_stage == BIND) {
+    const unsigned phase = s->substate67_phase;
+    const size_t row = base + (phase == 2 ? 8 : phase == 4 ? 24 : 0);
+    gh_actor_motion_call *c = &s->substate67_motion;
+    if (!c->active) {
+      gh_actor_motion_status e = gh_actor_motion_call_open_parameters_002a8578(
+          c, m, &m->b, word(r->bytes + row), phase && !jump ? SIZE_MAX : word(r->bytes + row + 4), 0, 3,
+          p[0x17c3] ? 2 : 0, 1);
+      if (e)return stop(s,c->frontier?c->frontier:0x2a8578,e);
+    }
   gh_actor_motion_status e=gh_actor_motion_call_step_002a8578(c);if(e)return stop(s,c->frontier?c->frontier:0x2a8578,e);
   p[0x2f6]++;s->substate67_stage=phase==2?LAUNCH:SAMPLE;
  }
@@ -188,14 +228,26 @@ static gh_actor_motion_status advance_r203_arrival_0023fa88(gh_enemy202_move*s,u
  if(s->substate67_stage==SAMPLE){const unsigned phase=p[0x2f6];const size_t row=base+(phase==3?8:phase==5?24:0);
   const gh_actor_motion_invocation*c=&m->original_call;
   if(!c->complete||!c->release_previous||c->model!=m->b.model||c->resource!=r->bytes||c->resource_bytes!=r->file_extent||
-     c->motion_offset!=word(r->bytes+row)||c->candidate_offset!=(phase==1?word(r->bytes+row+4):SIZE_MAX)||
+     c->motion_offset!=word(r->bytes+row)||c->candidate_offset!=(phase==1||jump?word(r->bytes+row+4):SIZE_MAX)||
      c->start_frame_bits||c->blend_frames!=3||c->flags!=(p[0x17c3]?2u:0u)||m->motion.offset!=word(r->bytes+row)||
-     (phase!=1&&m->sequence_valid))return stop(s,0x23fa88,GH_ACTOR_MOTION_UNSUPPORTED);
-  if(phase==1)p[0x617]=1;else put(p+0x16d0,word(p+0x16d0)|0x31000u);
+     (jump&&!bound_recovery_row(s,row))||(!jump&&phase!=1&&m->sequence_valid))return stop(s,0x23fa88,GH_ACTOR_MOTION_UNSUPPORTED);
+  if(phase==1)p[0x617]=1;else if(phase==3||!jump)put(p+0x16d0,word(p+0x16d0)|0x31000u);
   int ended;gh_actor_motion_status e=gh_actor_motion_step_00157c18(m,*a->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
   if(e)return stop(s,pc?pc:0x157c18,e);
-  if(phase==5&&ended){enemy_decision(p,0,0x78,0);s->substate67_stage=5;return advance_state0_tail(s,p);}
-  if(phase==1&&ended)++p[0x2f6];s->substate67_stage=phase==3?FLIGHT:ROTATE;
+  if (phase == 5 && ended && !jump) {
+    enemy_decision(p, 0, 0x78, 0);
+    s->substate67_stage = 5;
+    return advance_state0_tail(s, p);
+  }
+  if (phase == 1 && ended)
+    ++p[0x2f6];
+  s->substate67_stage = phase == 3 ? FLIGHT : phase == 5 && ended ? CHOOSE : ROTATE;
+ }
+ if (s->substate67_stage == CHOOSE) {
+   gh_actor_motion_status status = choose_after_substate_002705d8(s, p);
+   if (status)
+     return status;
+   s->substate67_stage = ROTATE;
  }
  if(s->substate67_stage==FLIGHT){const float rate=number(word(p+0x5a8));float y,velocity,move[3],next[3],remaining[3];fenv_t env;
   if(!isfinite(rate)||!set_round(&env,FE_TOWARDZERO))return stop(s,0x23fe10,GH_ACTOR_MOTION_CALLEE);
@@ -208,7 +260,15 @@ static gh_actor_motion_status advance_r203_arrival_0023fa88(gh_enemy202_move*s,u
  if(s->substate67_stage==ROTATE){if(gh_player_root_rotation_0014f9f0(v,a->entry.b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=TRANSLATE;}
  if(s->substate67_stage==TRANSLATE){if(gh_player_root_translation_scaled_0014f928(v,a->entry.b.work,p[0x2f6]==3?number(0x3f99999a):1,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=LAND;}
  if(s->substate67_stage==LAND){if(p[0x2f6]==3){if(number(word(p+0x604))>0)p[0x617]=1;
-   else if(number(word(v->alias_f0+4))<number(word(p+0x6d4))){put(v->alias_f0+4,word(p+0x6d4));p[0x2f6]=4;}}
+     else if (jump) {
+       gh_actor_motion_status status = jump_floor_contact(s, p, 4);
+       if (status)
+         return status;
+     } else if (number(word(v->alias_f0 + 4)) < number(word(p + 0x6d4))) {
+       put(v->alias_f0 + 4, word(p + 0x6d4));
+       p[0x2f6] = 4;
+     }
+   }
   s->substate67_stage=5;}
  return advance_state0_tail(s,p);
 }

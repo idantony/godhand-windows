@@ -140,7 +140,7 @@ static void verify_r402_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
     C(!moved&&move.original_returned&&bytes[0x2f6]==1);
     if(row>4){
      const gh_actor_motion *m=&a->motion.motion;
-     C(word(bytes+0x2f4)==0x10200&&m->original_call.complete&&!m->original_call.release_previous&&
+     C(word(bytes+0x2f4)==0x10200&&m->original_call.complete&&m->original_call.release_previous&&
        !m->original_call.blend_frames&&m->motion.offset==word(m->b.resource+0x98)&&
        m->sequence_offset==word(m->b.resource+0x9c)&&!memcmp(&idle_mt,&init->random,sizeof(idle_mt)));
     }

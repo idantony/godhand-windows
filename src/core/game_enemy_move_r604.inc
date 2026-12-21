@@ -33,6 +33,64 @@ static int r604_mode2_walk_owner(const gh_enemy202_move*s,const uint8_t*p)
 }
 /* 24BB68 has no archetype exclusion after the true attr20 hit. Recover
  * its shared75 choice only from this issued C0/C4 R604 mode2 walk. */
+/* Original24BB68 and tables43C240/43C420 share 21A/21C's shield
+ * jump rows. The caller must still own its actual native EMS and366. */
+static int shield_wall_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || s->runtime.entry->object.view.bytes != p ||
+      !registered_motion(&s->runtime) || !registered_own_motion_resource(s))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_boot_work *w = e->b.work;
+  const gh_enemy_timers *t = s->runtime.timers;
+  if (!w || (w->room != 0x203 && w->room != 0x206 && w->room != 0x400) ||
+      (e->request.dependency_kind != 0x21a && e->request.dependency_kind != 0x21c) ||
+      word(p + 0x564) != e->request.dependency_kind || !positive_hp(p) || p[0x17c3] || p[0x2f7] ||
+      word(p + 0x6ec) || word(p + 0x6f0) || t->loose || t->room_weapon_factory || t->room_weapon_handle ||
+      t->room_weapon_stage || t->room_weapon_drop_stage)
+    return 0;
+  const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(t);
+  gh_object_view resource;
+  return gh_enemy_entry_model_requests_weapon(s->runtime.motion->b.model, 0x366) &&
+         gh_registered_equipment_owner(e, held, 0x366) &&
+         gh_registered_equipment_resource(held->weapon, &resource);
+}
+static int shield_walk_wall_jump(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s->pending_ai_pc == 0x218c48 && s->substate67_stage == 100 && word(p + 0x2f4) == 0x11300 &&
+         word(p + 0x16c4) == 2 && number(word(p + 0x16c0)) > 0 && shield_wall_owner(s, p) &&
+         completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x10c0);
+}
+static unsigned r206_jump74_row(const gh_enemy202_move *, const uint8_t *);
+static size_t airborne_wait_row(const gh_enemy202_move *, const uint8_t *);
+
+/* 43C240 and 43C420 select the drop and landing pairs. Waiting
+ * actors retain their last idle pair until the first drop bind. */
+static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x240548 || half(p + 0x2f4) != 0x7500 || p[0x2f6] > 3 || p[0x2f7])
+    return 0;
+  const size_t idle = airborne_wait_row(s, p);
+  if (!idle && !shield_wall_owner(s, p))
+    return 0;
+  const unsigned dep = word(p + 0x564);
+  const size_t base = dep == 0x205 ? 0x15bc : dep == 0x240 ? 0x104 : 0x110c;
+  const unsigned flags = p[0x17c3] ? 2 : 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active &&
+      ((!p[0x2f6] && s->substate67_stage == 60) || (p[0x2f6] == 2 && s->substate67_stage == 67))) {
+    const size_t row = base + (p[0x2f6] ? 8 : 0);
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
+                                                      0, 3, flags, 1);
+  }
+  if (!p[0x2f6])
+    return completed_registered_motion_call(s, 0, idle ? 0 : 10, flags) &&
+           bound_recovery_row(s, idle ? idle : 0x10c0);
+  return completed_registered_motion_call(s, 0, 3, flags) &&
+         bound_recovery_row(s, base + (p[0x2f6] == 3 ? 8 : 0));
+}
+
 static int r604_walk_wall_jump(const gh_enemy202_move*s,const uint8_t*p)
 {
  return s->pending_ai_pc==0x218c48&&s->substate67_stage==100&&word(p+0x2f4)==0x11300u&&
@@ -52,16 +110,28 @@ static int r604_jump75_owner(const gh_enemy202_move*s,const uint8_t*p)
  return completed_registered_motion_call(s,0,3,0)&&
   bound_recovery_row(s,p[0x2f6]==3?0x10c:0x104);
 }
-/* Each landing emits a single 58:02, part 0, mode -1. R202's
- * 196C issues it on frame one, the others on frame zero.
- * Authenticate both its authored record and the exact queue being consumed. */
-static int jump75_landing_root(const gh_enemy202_move*s,const uint8_t*p)
+/* Authenticate the landing dust against both the live C1 and its
+ * authored queue record. The EM0C wall jump uses frame 5. */
+static int jump_landing_root(const gh_enemy202_move*s,const uint8_t*p)
 {
- if(s->substate67_stage!=9||word(p+0x2f4)!=0x37500u||
-    (!r604_jump75_owner(s,p)&&!r203_jump75_owner(s,p)&&!r202_jump75_owner(s,p))||half(p+0x3ae)!=1)return 0;
+  if (s->substate67_stage != 9 || half(p + 0x3ae) != 1)
+    return 0;
+  unsigned frame = 0;
+  if (word(p + 0x2f4) == 0x57400u) {
+    const unsigned row = r206_jump74_row(s, p);
+    if (!row || !completed_registered_motion_call(s, 0, 3, 0) || !bound_recovery_row(s, row + 24))
+      return 0;
+    frame = row == 0x874 ? 5 : 0;
+  } else {
+    if (word(p + 0x2f4) != 0x37500u)
+      return 0;
+    if (r202_jump75_owner(s, p))
+      frame = 1;
+    else if (!wall_jump75_owner(s, p) && !r604_jump75_owner(s, p) && !r203_jump75_owner(s, p))
+      return 0;
+  }
  const gh_actor_motion*m=s->runtime.motion;const uint8_t*r=m->b.resource;
  const size_t seq=m->sequence_offset,n=m->b.resource_bytes;
- const unsigned frame=r202_jump75_owner(s,p)?1:0;
  if(m->sequence_time!=frame||seq>n||n-seq<0x20||memcmp(r+seq,"SEQ",4)||
     r[seq+0x1c]!=1||half(r+seq+0x16)!=1)return 0;
  const size_t at=half(r+seq+0x14);if(at>n-seq||n-seq-at<12)return 0;

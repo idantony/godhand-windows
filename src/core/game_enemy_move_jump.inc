@@ -1,3 +1,28 @@
+/* Both jump handlers sweep the translated root from the previous
+ * position raised by half a unit. Only the landing phase differs. */
+static gh_actor_motion_status jump_floor_contact(gh_enemy202_move *s, uint8_t *p, uint8_t phase)
+{
+  gh_enemy_actor *enemy = s->enemy;
+  gh_title_player_view *actor = &enemy->entry.object.view;
+  uint32_t pc = 0;
+  if (!enemy->b.actors)
+    return stop(s, 0x131e10, GH_ACTOR_MOTION_UNSUPPORTED);
+  float surface[4] = {0, 0, 0, 1};
+  gh_scene_ray_request ray = {.mask = 2, .hit_position = surface, .segmented = 1};
+  memcpy(ray.from, p + 0x490, 12);
+  memcpy(ray.to, actor->alias_f0, 12);
+  ray.from[3] = ray.to[3] = 1;
+  ray.from[1] = add(ray.from[1], 0.5f);
+  int hit = 0;
+  if (gh_scene_ray_query_00131e10(enemy->b.actors, &ray, &hit, &pc))
+    return stop(s, pc ? pc : 0x131e10, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (hit) {
+    put(actor->alias_f0 + 4, bits(surface[1]));
+    p[0x2f6] = phase;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s,uint8_t *p)
 {
     enum {BIND_FALL=60,GIVE,ADVECT,SAMPLE_FALL,ROTATE_FALL,TRANSLATE_FALL,GROUND,
@@ -13,7 +38,7 @@ static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s
         const gh_enemy_entry *entry=&enemy->entry;
         if(!r103_balcony_actor(entry,p)||half(p+0x2f4)!=0x7600||p[0x2f7])
             return stop(s,0x240fa0,GH_ACTOR_MOTION_UNSUPPORTED);
-    }else if(!r203_jump75_owner(s,p)&&!r202_jump75_owner(s,p)&&
+    }else if(!wall_jump75_owner(s,p)&&!r203_jump75_owner(s,p)&&!r202_jump75_owner(s,p)&&
         !r102_area11_obstacle(work,p)&&!r102_mount_passenger(enemy)&&!r101_arena_airborne(enemy)&&
         !r103_arena_jumper(&enemy->entry)&&!arena_em0a&&!r103_arena_boss(&enemy->entry)&&!r604_jump75_owner(s,p))
         return stop(s,0x240548,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -30,8 +55,8 @@ static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s
         const unsigned dependency=word(p+0x564);
         /* 43C240 and 43C420 dispatch the two app12 entrants separately. */
         const size_t base=work->room==0x202&&dependency==0x251?0x1964u:
-            work->room==0x203&&dependency==0x208?0x15bcu:
-            work->room==0x203&&dependency==0x21c?0x110cu:
+            ((work->room==0x203&&dependency==0x208)||dependency==0x205)?0x15bcu:
+            (dependency==0x21a||dependency==0x21c||dependency==0x24a)?0x110cu:
             dependency==0x20a?0x884u:dependency==0x20f?0xd60u:0x104u;
         /* 241000 starts the authored drop directly. 241174 joins
          * the ordinary MD0 landing, without the 75 speed multiplier. */
@@ -131,17 +156,8 @@ static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s
     }
     if(s->substate67_stage==GROUND){
         if(half(p+0x3ac)&0x10u){
-            if(!enemy->b.actors)return stop(s,0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
-            float surface[4]={0,0,0,1};
-            gh_scene_ray_request ray={.mask=2,.hit_position=surface,.segmented=1};
-            memcpy(ray.from,p+0x490,12);
-            memcpy(ray.to,actor->alias_f0,12);
-            ray.from[3]=ray.to[3]=1;
-            ray.from[1]=add(ray.from[1],0.5f);
-            int hit;
-            if(gh_scene_ray_query_00131e10(enemy->b.actors,&ray,&hit,&pc))
-                return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(hit){put(actor->alias_f0+4,bits(surface[1]));p[0x2f6]=2;}
+            gh_actor_motion_status status=jump_floor_contact(s,p,2);
+            if(status)return status;
         }
         s->substate67_stage=5;
     }
