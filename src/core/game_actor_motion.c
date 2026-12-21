@@ -1940,10 +1940,28 @@ static int r500_appearance1a_motion(const gh_actor_motion_bindings *b,size_t mot
   b->resource_bytes>=row+8&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
 }
 
+/* 23AF58 calls157568 at64 for the existing R608 bridge participant.
+ * The original app23 also has two zero-start phase0/2 calls. */
+static int r608_event_motion(const gh_actor_motion_bindings*b,size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model||!b->work||!b->resource||!gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry*e=b->model->enemy_entry;const uint8_t*p=b->model->root.bytes;
+ if(!e||!gh_enemy214_is_r608_entry(&e->request,b->work->room)||e->b.work!=b->work||e->object.view.bytes!=p||
+    b->model->work!=b->work||b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||
+    b->resource_bytes<0xbf8||p[0x17c3]>1||flags!=(p[0x17c3]?2u:0u)||half(p+0x2f4)!=0x6800||p[0x2f7]||
+    p[0x1650]!=23||half(p+0x640)||rd(p+0x564)!=0x20a||b->borrowed_resource_owner||b->borrowed_resource_entry||
+    b->borrowed_resource_pools||b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ const unsigned phase=p[0x2f6];const size_t row=phase?0xbf0:0xbe8;
+ if(phase!=0&&phase!=2&&phase!=4)return 0;
+ return start==(phase==4?0x42800000u:0)&&blend==(phase==0?10u:phase==2?3u:0u)&&
+  motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(r608_event_motion(b,motion,candidate,start,blend,flags))return 1;
  if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;
  if(b->model->root.original_vtable214==0x4272f8)return gh_om350_motion_parameters(b,motion,candidate,start,blend,flags);
  if(b->model->root.original_vtable214==0x4283d8)return gh_om371_motion_parameters(b,motion,candidate,start,blend,flags);
@@ -2302,6 +2320,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
  if(r500_appearance1a_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(start_bits&&r608_event_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 4333E0/433600 stagger groups 24 and 25 by the original EMS stamp.
   * Check the active MD pair here as well as the requested sample. */
  if(start_bits&&b&&b->model&&b->model->root.bytes&&b->model->root.size>0x17c3&&

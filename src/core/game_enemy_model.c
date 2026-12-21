@@ -84,6 +84,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
           !(kind==0x20a&&(work->room==0x402||work->room==0x404))&&
           !(kind==0x210&&work->room==0x400)&&
           !(kind==0x20e&&work->room==0x500)&&
+          !(kind==0x214&&work->room==0x608&&dependency==0x20a)&&
           !(kind==0x203&&work->room==0x104&&dependency==0x250))||
      gh_enemy_model_occurrence_002ddea0(kind,dependency,&occurrence)){
   s->frontier=0x2ddea0;return GH_ACTOR_MODEL_UNSUPPORTED;

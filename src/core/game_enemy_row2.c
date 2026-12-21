@@ -558,9 +558,13 @@ int gh_enemy_stage5_is_cem00_entry(const gh_enemy_request *r,uint16_t room)
   r->appearance==(i<3?0:0x1a)&&r->flags==(i<3?0:0x14000000u);
 }
 
+int gh_enemy214_is_r608_entry(const gh_enemy_request*r,uint16_t room)
+{return r&&room==0x608&&r->object_kind==0x214&&r->dependency_kind==0x20a&&
+ r->entry_number==0&&r->appearance==23&&r->flags==0x04020000u&&!r->dependency_flags;}
+
 int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 {
- return gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
+ return gh_enemy214_is_r608_entry(request,room)||gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
 }
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
@@ -688,6 +692,10 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         *occurrence=dependency-0x220;
         return GH_ACTOR_MODEL_OK;
     }
+    /* Original44D620[14] ->2DE22C, four adjacent MD/TM3 occurrences. */
+    if(kind==0x214){switch(dependency){case 0x20a:*occurrence=0;return GH_ACTOR_MODEL_OK;
+     case 0x20c:*occurrence=1;return GH_ACTOR_MODEL_OK;case 0x20d:*occurrence=2;return GH_ACTOR_MODEL_OK;
+     case 0x247:*occurrence=3;return GH_ACTOR_MODEL_OK;}}
     if (kind==0x202) {
         switch (dependency) {
         case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;

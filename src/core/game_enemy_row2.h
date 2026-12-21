@@ -31,6 +31,8 @@ int gh_enemy201_is_r200_entry(const gh_enemy_request *,uint16_t room);
 /* Same original cEm00 factory/Init for authored R200 and R204 placements. */
 int gh_enemy205_is_r204_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *,uint16_t room);
+/* R608 original EM14 app23 bridge-event actor, before and after2761B0. */
+int gh_enemy214_is_r608_entry(const gh_enemy_request *,uint16_t);
 int gh_enemy_is_cem00_placement(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy278_is_r303_entry(const gh_enemy_request *,uint16_t room);

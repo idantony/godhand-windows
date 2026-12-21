@@ -46,6 +46,10 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    }
    if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){first=0x1418;detail=1;} /* 203978 ->203A20. */
    if(gh_enemy278_is_r303_partner(&e->request,e->b.work->room))first=0xcf8; /* 203F08. */
+   if(gh_enemy214_is_r608_entry(&e->request,e->b.work->room)){
+    /* 42D6C0[23] ->2040E4: explicit BE8 pair and event marker. */
+    first=0xbe8;put(p,0x16d0,word(p,0x16d0)|0x400000u);
+   }
    if(e->request.appearance==12){
     /* 203E6C: retain the dependency motion and authored airborne offset. */
     put(p,0x6d0,e->request.dependency_kind==0x208?0x4009db23:0xc01e147b);
@@ -53,7 +57,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    }
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);
-   substate=(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==0x1a)?0x90:gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
+   substate=gh_enemy214_is_r608_entry(&e->request,e->b.work->room)?0x68:(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==0x1a)?0x90:gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
