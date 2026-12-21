@@ -75,6 +75,18 @@ static void check_r700_40e(gh_disc*disc,const uint8_t*elf,size_t elf_size,unsign
  for(unsigned i=0;i<count;i++){
   gh_om_object *o=factory.objects+i;gh_ol0e_state*s=(gh_ol0e_state*)o->initialization;gh_actor_model*m=&s->common.model;uint8_t*a=o->view.bytes;
   C(gh_ol0e_registered_owner(m,NULL)==o&&o->source.bytes==placement.entries.bytes+rows[i]*64&&o->view.size==0xdb0&&o->view.original_vtable214==0x420ef0&&w(a+0x214)==0x420ef0&&s->stage==5&&s->common.stage==3&&s->common.hitarea_created&&s->box&&(w(a+0xd98)&0xffff)==200&&!w(a+0x600)&&!w(a+0x604)&&!w(a+0xda8)&&!a[0xd9b]&&(w(a+0x5b8)&0x580)==0x580);
+  /* Actual setFake toggles only this canonical tower's receiving area,
+   * own dynamic box, state/alpha and breakability. Never borrow another box. */
+  gh_scene_dynamic_box_view fake_box;C(!gh_scene_dynamic_box_view_at(&dynamic,s->box,&fake_box));
+  const uint8_t *take_node;gh_collision_pair_shape take_shape;C(!gh_hitarea_node_at(&s->common.hitarea,0,&take_node,&take_shape));
+  const uint32_t flags_before=w(a+0x5b8),box_before=w(fake_box.bytes+8);uint32_t fake_pc=0;
+  C(!gh_ol0e_set_fake_00173820(o,1,&fake_pc)&&!fake_pc&&a[0xd9b]==1&&a[0x2f4]==1&&!(w(a+0x5b8)&0x100)&&!(w(fake_box.bytes+8)&1)&&!(w(take_shape.record)&2)&&w(a+0x24c)==0x3f800000);
+  C(!gh_ol0e_set_fake_00173820(o,1,&fake_pc)&&a[0xd9b]==1);
+  C(!gh_ol0e_set_fake_00173820(o,0,&fake_pc)&&!fake_pc&&!a[0xd9b]&&!w(a+0x2f4)&&(w(a+0x5b8)&0x100)&&(w(fake_box.bytes+8)&1)&&(w(take_shape.record)&2));
+  C(w(a+0x5b8)==(flags_before|0x100)&&w(fake_box.bytes+8)==(box_before|1));
+  const uint16_t actual_type=o->source.type;o->source.type=0x40d;
+  C(gh_ol0e_set_fake_00173820(o,1,&fake_pc)==GH_PLACE_ARGUMENT&&!a[0xd9b]&&!w(a+0x2f4));o->source.type=actual_type;
+  C(gh_ol0e_set_fake_00173820(o,2,&fake_pc)==GH_PLACE_ARGUMENT&&!a[0xd9b]);
   for(unsigned part=0;part<20;part++)C(!a[0x610+part*0x60+0x54]);
   for(unsigned part=2;part<20&&part<m->part_count;part++){const gh_actor_part*pt;C(!gh_actor_model_part_at(m,part,&pt)&&(w(pt->bytes+0x154)&0x18)==0x18);}
   for(unsigned mi=0;mi<m->script.mesh_count;mi++){const gh_actor_node_packets*n;C(!gh_actor_model_packet_at(m,mi,&n));if(n->node[0x40c]<=1)C(!(w(n->node+0x380)&1));if(n->node[0x40c]>=0x40&&n->node[0x40c]<=0x41)C(w(n->node+0x380)&1);}

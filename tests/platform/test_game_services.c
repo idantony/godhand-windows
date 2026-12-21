@@ -62,7 +62,11 @@ static void warm_stage_reentry(context *c){
  CHECK(!memcmp(before,id,sizeof(*before)));
  CHECK(!gh_id_pool_release_002acf30(*c->bindings.runtime,foreign,777,&freed)&&freed);
  *before=*id;
- CHECK(!gh_game_services_prepare_main_reentry(c->services));
+ CHECK(scene.effects&&!scene.effects->native);
+ scene.effects->native_shutdown=1;scene.effects->event_registered_41c=1;
+ CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY&&scene.effects->native_shutdown);
+ scene.effects->event_registered_41c=0;
+ CHECK(!gh_game_services_prepare_main_reentry(c->services)&&!scene.effects->native_shutdown);
  c->bindings.assets->core_size--;
  CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY);
  c->bindings.assets->core_size=core_size;

@@ -158,6 +158,24 @@ const gh_om_object *gh_ol0e_registered_owner(const gh_actor_model*m,const gh_om_
  if(s->stage!=5||s->common.stage!=3||&s->common.model!=m||m->native_identity!=m||!m->ready||!m->parts_ready)return NULL;
  if(out)*out=f;return o;
 }
+/* Original173820, canonical OL0E and its own HitArea/dynamic box. */
+gh_scene_placement_status gh_ol0e_set_fake_00173820(gh_om_object *o,int fake,uint32_t *pc)
+{
+ if(!pc)return GH_PLACE_ARGUMENT;*pc=0x173820;
+ if(!o||!o->initialization||gh_ol0e_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;
+ uint8_t *p=o->view.bytes;if(w(p+0x5b0)&2u){*pc=0;return GH_PLACE_OK;}
+ if(fake!=0&&fake!=1)return GH_PLACE_ARGUMENT;
+ gh_ol0e_state *s=(gh_ol0e_state*)o->initialization;
+ const gh_om_initializer_bindings *b=s->common.bindings;gh_scene_dynamic_box_view box={0};
+ if(!b||(s->box&&(!b->dynamic||gh_scene_dynamic_box_view_at(b->dynamic,s->box,&box)||
+    box.actor!=&o->view||box.matrix!=p+0x80||box.size<12)))return GH_PLACE_UNSUPPORTED;
+ p[0xd9b]=(uint8_t)fake;
+ if(s->common.hitarea_created&&gh_hitarea_object_set_active_001fd668(&s->common.hitarea,!fake,pc))return GH_PLACE_UNSUPPORTED;
+ if(box.bytes)put(box.bytes,8,fake?w(box.bytes+8)&~1u:w(box.bytes+8)|1u);
+ p[0x2f4]=(uint8_t)fake;p[0x2f5]=p[0x2f6]=p[0x2f7]=0;
+ put(p,0x5b8,fake?w(p+0x5b8)&~0x100u:w(p+0x5b8)|0x100u);put(p,0x24c,0x3f800000);
+ *pc=0;return GH_PLACE_OK;
+}
 gh_scene_placement_status gh_ol0e_release_derived(gh_ol0e_state*s)
 {
  if(!s||!s->common.object||!s->common.bindings)return GH_PLACE_ARGUMENT;gh_om_object*o=s->common.object;const gh_om_initializer_bindings*b=s->common.bindings;

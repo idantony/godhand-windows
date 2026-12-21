@@ -118,9 +118,9 @@ int main(int argc,char**argv){
  gh_enemy_se_slot_view bank_view;C(!gh_enemy_se_slot_at(banks,1,&bank_view));gh_audio_token dynamic=bank_view.token;
  C(!gh_enemy_se_request_002cb278(banks,&work,0x200,&slot)&&slot==7&&!gh_enemy_se_slot_at(banks,slot,&bank_view)&&gh_dvd_check(&dvd,bank_view.job));uint32_t cancelled=bank_view.job;
  C(gh_bgm_event_set_prefix_002d15a8(bgm,0,0,0)==GH_BGM_UNSUPPORTED&&gh_bgm_requests_pending(bgm)==1&&!gh_bgm_requests_active(bgm));
- gh_event_audio_channel1 foreign=event;
- C(gh_sound_shutdown_reset_tables(&state,&foreign)==GH_SOUND_EXIT_UNSUPPORTED&&state.frontier==0x322f58&&gh_audio_token_complete(r,dynamic));
- C(!gh_sound_shutdown_reset_tables(&state,&event));
+ scene.ready=1;gh_event_audio_channel1 foreign=event;
+ C(gh_sound_shutdown_reset_tables(&state,&foreign)==GH_SOUND_EXIT_UNSUPPORTED&&state.frontier==0x322f58&&gh_audio_token_complete(r,dynamic)&&scene.ready);
+ C(!gh_sound_shutdown_reset_tables(&state,&event)&&!scene.ready&&scene.startup_bound);
  C(!gh_heap_used(h)&&!gh_heap_used(room_heap)&&!gh_dvd_check(&dvd,cancelled)&&!gh_audio_token_complete(r,dynamic)&&!gh_audio_startup_ready(r,0,0,0));
  for(int16_t bank=0;bank<48;bank++){gh_sound_span views[4];C(gh_audio_bank_views(r,bank,views,views+1,views+2,views+3)==GH_AUDIO_NOT_FOUND);}
  gh_sound_span bgm_table;C(gh_audio_bgm0_table(r,&bgm_table)==GH_AUDIO_NOT_FOUND&&!gh_audio_event_afs_owner(r));

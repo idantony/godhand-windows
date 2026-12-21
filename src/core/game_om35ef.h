@@ -27,6 +27,7 @@ typedef struct {gh_om_init_state common;struct gh_scene_dynamic_box *box;uint32_
 gh_scene_placement_status gh_ol0e_construct_00171c90(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_ol0e_initialize_00171de8(gh_ol0e_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 const gh_om_object *gh_ol0e_registered_owner(const gh_actor_model *,const gh_om_factory **);
+gh_scene_placement_status gh_ol0e_set_fake_00173820(gh_om_object *,int,uint32_t *);
 gh_scene_placement_status gh_ol0e_release_derived(gh_ol0e_state *);
 gh_scene_placement_status gh_ol0e_abort(gh_ol0e_state *);
 /* Actual3162A0/1B24E8 cOmb0. Its receiving sphere belongs to common.

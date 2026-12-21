@@ -144,6 +144,9 @@ gh_sound_exit_status gh_sound_shutdown_reset_tables(gh_sound_scene_exit *s,gh_ev
  if(ae)return bad(s,0x2cff90,ae,GH_SOUND_EXIT_NATIVE);
  gh_game_event_status ee=gh_event_audio_channel1_reset_data_002cff90(event);
  if(ee)return bad(s,event->frontier,ee,GH_SOUND_EXIT_NATIVE);
+ /* Bulk shutdown bypasses 2CA910. No room can remain published after
+  * its banks and event archive are gone. Keep the startup binding. */
+ s->scene->ready=0;
  s->frontier=0;s->detail=0;return GH_SOUND_EXIT_OK;
 }
 static gh_sound_exit_status warm_fail(gh_sound_warm_start *w,uint32_t pc,int detail,gh_sound_exit_status status)
