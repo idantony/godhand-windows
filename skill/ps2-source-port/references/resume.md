@@ -1,5 +1,25 @@
 # God Hand — active native source-port checkpoint
 
+## New Game through the clear save, source 8ef63ad9
+
+* Restore the phase, timer and oscillator value for all 48 world lights
+  across the chapter change. R200 matched 1508 updates through the same
+  R203 stop with input and random state intact. The comparison used
+  relative scene numbers and excluded the card and player update counters.
+* R203 stamp 1 can take Give07 during its own 1578 stride before attack
+  selection. Keep the walk and the later 15 attack as separate combat
+  cases. To test the exit independently, reposition the player just
+  before the last strike. Keep the regular shield approach case too.
+* Check the actual saved data separately from the return to the title.
+  Starting with an absent profile exercises the missing-card prompt.
+  Inserting an empty card during Stage 2 produced a new slot in R022.
+  Verify the transition of the correct card bit, record length and
+  checksum. Load the single copied slot in a fresh Windows process.
+* If the display clock resets during the soft reset, retain that failure.
+  For the CPU route, a previously measured display sample can be replayed
+  at the observed boundary. Preserve its source hash and verify every
+  counter, input poll and latch. Test the live display independently.
+
 ## Stage 2 room recovery and repeated combat, source f1f8f868
 
 * First verify the repeated branch in the shared test program. The

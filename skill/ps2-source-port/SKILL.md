@@ -717,6 +717,17 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Compare assisted routes
 
+Run [summarize-encounters.py](scripts/summarize-encounters.py) on each
+native log that includes enemy observations. Count pre-marked room rows
+separately from adjacent positive-to-zero HP transitions. The masks refer
+to placement rows. A room can contain dormant or optional placements.
+Neither number measures how many fights a player can finish.
+
+For a repeated obstacle, keep one fast route with positioning and damage
+controls. Branch a second run before contact and remove one class of
+assistance. Check the first missing operation and whether the room script
+still receives the result. Keep both runs isolated from real profiles.
+
 Use [compare-replay-window.py](scripts/compare-replay-window.py) to
 check the same continuous segment of two native runs with different
 starting ticks. See [checkpoint comparison](references/replay-verification.md#compare-a-restored-room-with-continuous-play)
