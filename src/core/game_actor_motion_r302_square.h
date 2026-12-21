@@ -44,4 +44,33 @@ static inline int gh_actor_motion_bound_r302_square(const gh_actor_motion *m)
  return (m->motion.offset==gh_r302_square_word(m->b.resource+row)&&m->sequence_offset==gh_r302_square_word(m->b.resource+row+4))||
   (m->motion.offset==gh_r302_square_word(m->b.resource+row+8)&&m->sequence_offset==gh_r302_square_word(m->b.resource+row+12));
 }
+/* Original23547C uses MD0's near/far pairs; no damage debit is involved. */
+static inline int gh_r302_grab_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
+                                          uint32_t start, uint32_t blend, uint16_t flags)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || !gh_enemy252_is_r302_entry(&e->request, b->work->room) ||
+      m != &e->initialize.model.model || m->native_identity != m || !m->ready || !m->parts_ready ||
+      b->work != e->b.work || m->root.bytes != e->object.view.bytes || m->root.size < 0x186c ||
+      e->initialize.model.occurrence || !gh_enemy_entry_model_has_registered_resource(m) ||
+      b->resource != e->resource.bytes || !e->resource.file_extent_known ||
+      b->resource_bytes != e->resource.file_extent || b->resource_bytes < 0x24fc ||
+      b->resource_bytes > e->resource.size || b->borrowed_resource_owner || b->borrowed_resource_entry ||
+      b->borrowed_resource_pools || b->borrowed_resource_handle || b->borrowed_resource_snapshot_known ||
+      start || blend != 10 || flags)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  const unsigned hp = gh_r302_square_half(p + 0x54a);
+  if (!hp || hp >= 0x8000 || gh_r302_square_half(p + 0x2f4) != 0x4b00 || p[0x2f6] > 1 || p[0x2f7] > 1 ||
+      gh_r302_square_word(p + 0x1644) != e->request.flags || gh_r302_square_word(p + 0x1648) != 0x252 ||
+      gh_r302_square_word(p + 0x164c) || gh_r302_square_word(p + 0x564) != 0x252 ||
+      gh_r302_square_half(p + 0x640) || p[0x1650] || p[0x1651] || p[0x17c3] ||
+      gh_r302_square_word(p + 0x6ec) || gh_r302_square_word(p + 0x6f0))
+    return 0;
+  const size_t row = p[0x2f7] ? 0x1494 : 0x1460;
+  return motion == gh_r302_square_word(b->resource + row) &&
+         (sequence == gh_r302_square_word(b->resource + row + 4) ||
+          sequence == gh_r302_square_word(b->resource + row + 8));
+}
 #endif

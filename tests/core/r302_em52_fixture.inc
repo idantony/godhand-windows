@@ -283,7 +283,41 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
  C(!moved&&move.original_returned&&word(p+0x430)==sample&&word(p+0x16e4)==timer);
  const uint64_t returned=hash(p,actor->view.size);
  C(!gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elf_bytes)&&returned==hash(p,actor->view.size));
- #ifdef GH_TEST_R302_DEATH
+ /* Real EMS row0 / registered EM52 MD0. This checks the C1 admission
+  * seam, not a synthetic successful player-grab callback. Restore every
+  * staged selector before the existing full Move/attack fixture resumes. */
+ if (!attack15_case) {
+   const uint32_t old_state = word(p + 0x2f4);
+   const gh_game_mt old_random = init->random;
+   const uint64_t before = hash(p, actor->view.size);
+   const gh_actor_motion_bindings binding = motion->b;
+   const uint32_t pairs[2][3] = {{0x320ec0, 0x322e00, 0x322ec0}, {0x32fcc0, 0x331a80, 0x331b00}};
+   for (unsigned far = 0; far < 2; far++) {
+     const unsigned row = far ? 0x1494 : 0x1460;
+     C(word(em + row) == pairs[far][0] && word(em + row + 4) == pairs[far][1] &&
+       word(em + row + 8) == pairs[far][2]);
+     put(p + 0x2f4, 0x4b00u + (far << 24));
+     for (unsigned high = 0; high < 2; high++) {
+       const size_t mot = word(em + row), seq = word(em + row + 4 + 4 * high);
+       C(gh_actor_motion_parameters_supported(&binding, mot, seq, 0, 10, 0));
+       C(!gh_actor_motion_parameters_supported(&binding, mot, seq, 0, 5, 0));
+       C(!gh_actor_motion_parameters_supported(&binding, mot, seq, 1, 10, 0));
+       C(!gh_actor_motion_parameters_supported(&binding, mot, seq, 0, 10, 2));
+       C(!gh_actor_motion_parameters_supported(&binding, mot, word(em + (far ? 0x1464 : 0x1498)), 0, 10,
+                                               0));
+       gh_actor_motion_bindings wrong = binding;
+       wrong.resource_bytes--;
+       C(!gh_actor_motion_parameters_supported(&wrong, mot, seq, 0, 10, 0));
+       live.enemy202->entry.resource.source.generation++;
+       C(!gh_actor_motion_parameters_supported(&binding, mot, seq, 0, 10, 0));
+       live.enemy202->entry.resource.source.generation--;
+     }
+   }
+   put(p + 0x2f4, old_state);
+   C(before == hash(p, actor->view.size) && !memcmp(&old_random, &init->random, sizeof(old_random)));
+ }
+
+#ifdef GH_TEST_R302_DEATH
  (void)attack15_case;(void)r302_player_take;verify_r302_death(
 #if defined(GH_TEST_R302_DEATH_PCM)||defined(GH_TEST_R302_DEATH_FX)
  disc,&actors,heap,

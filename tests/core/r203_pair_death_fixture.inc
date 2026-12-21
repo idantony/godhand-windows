@@ -26,11 +26,28 @@ static void verify_r203_pair_death(gh_enemy_ems_live live[2],gh_title_player_vie
   {int ended=0;uint32_t pc=0;C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);}
   C(m->sequence_time==0&&!(word(p+0x3ac)&65535u)&&!m->sequence_pending&&!m->step_stage);
   const gh_actor_motion walk_motion=*m;uint8_t *walk_raw=malloc(e->entry.object.view.size);C(walk_raw);memcpy(walk_raw,p,e->entry.object.view.size);
-  for(unsigned state=0;state<(who?1u:2u);state++)for(unsigned trial=0;trial<13;trial++){
+  for(unsigned state=0;state<(who?1u:3u);state++)for(unsigned trial=0;trial<(state==2?17u:13u);trial++){
    memcpy(p,walk_raw,e->entry.object.view.size);*m=walk_motion;memcpy(init->heat,heat,sizeof(heat));init->random=mt;*source=player;
    put(body->bytes+0x40,0);put(body->bytes+0x44,0x70064);put(body->bytes+0x4c,3);put(body->bytes+0x60,3);
    const unsigned hp=trial==12?3:1;put(p+0x548,(hp<<16)|(word(raw+0x548)&65535u));
-   put(p+0x2f4,who?0x10600:state?0x2b00:0x1500);put(p+0x54c,0);put(p+0x760,0);put(p+0x5a8,0x3f800000);
+   /* s136: the original 213A58 walk is interrupted at sample 6,
+    * before the pending attack selector has replaced its own MD2 C1. */
+   if (state == 2) {
+     C(!who && m->b.resource_bytes == 3746112 && word(m->b.resource + 0x1578) == 0x27d780 &&
+       word(m->b.resource + 0x157c) == 0x27ea80);
+     put(p + 0x2f4, 0x10600);
+     for (unsigned frame = 1; frame < 6; frame++) {
+       int ended = 0;
+       uint32_t step_pc = 0;
+       C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &step_pc) && !ended);
+     }
+     C(m->sequence_time == 5 && word(p + 0x430) == 0x40c00000u && !m->step_stage && !m->sequence_stage &&
+       !m->sequence_pending && !memcmp(&mt, &init->random, sizeof(mt)));
+   }
+   put(p + 0x2f4, who ? 0x10600 : state == 2 ? 0x10600 : state ? 0x2b00 : 0x1500);
+   put(p + 0x54c, 0);
+   put(p + 0x760, 0);
+   put(p + 0x5a8, 0x3f800000);
    put(p+0x16d0,0x04200402);put(p+0x16d4,0x08001000);
    put(p+0x1740,0);put(p+0x1734,0);put(p+0x17cc,0);put(p+0x5b4,0);
    p[0x17b8]=2;p[0x17b9]=3;p[0x17ba]=0;p[0x17bb]=1;p[0x17bc]=0;p[0x17bd]=2;
@@ -44,12 +61,24 @@ static void verify_r203_pair_death(gh_enemy_ems_live live[2],gh_title_player_vie
    if(trial==7)put(p+0x17cc,0x3f800000);
    if(trial==8)put(p+0x548,(4u<<16)|(word(raw+0x548)&65535u));
    if(trial==9)put(p+0x1644,word(p+0x1644)^8u);
+   if (trial == 13)
+     put(p + 0x2f4, 0x20600); /* unproved stride phase */
+   if (trial == 14)
+     m->sequence_time = (float)m->motion.frames; /* no live source sample */
+   if (trial == 15)
+     m->b.resource_bytes--; /* registered resource extent must agree */
+   if (trial == 16)
+     put(p + 0x3ac, word(p + 0x3ac) | 0x100u); /* not this empty SEQ */
    gh_enemy_held_weapon *held=e->timers.held;
    if(trial==10){if(who)e->timers.held=NULL;else put(p+0x564,0x20b);}
    const uint32_t hp_before=word(p+0x548);gh_enemy202_hit_call hit={0};uint32_t pc=0;
    const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,e,player,1,&pc);
    e->timers.held=held;
-   if(trial<11){C(status&&pc==0x20a178&&!hit.phase&&word(p+0x548)==hp_before&&!memcmp(&mt,&init->random,sizeof(mt))&&!memcmp(heat,init->heat,sizeof(heat)));continue;}
+   if (trial < 11 || trial >= 13) {
+     C(status && pc == 0x20a178 && !hit.phase && word(p + 0x548) == hp_before &&
+       !memcmp(&mt, &init->random, sizeof(mt)) && !memcmp(heat, init->heat, sizeof(heat)));
+     continue;
+   }
    C(!status&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==2&&!(word(p+0x548)>>16)&&word(p+0x17ac)==hp&&word(p+0x17b4)==3&&!memcmp(&mt,&init->random,sizeof(mt)));
    C(!gh_enemy202_hit_stun_0028ed28(e,&pc)&&word(p+0x5b4)==10&&word(p+0x5b8)==0x42b40000);
    C(gh_actor_motion_r203_partner_lethal(p));
@@ -76,5 +105,6 @@ static void verify_r203_pair_death(gh_enemy_ems_live live[2],gh_title_player_vie
   memcpy(p,raw,e->entry.object.view.size);*m=motion;memcpy(body->bytes,take,sizeof(take));memcpy(init->heat,heat,sizeof(heat));init->random=mt;*source=old_source;free(walk_raw);free(raw);
  }
  put(player->bytes+0x2f4,action);put(player->bytes+0x2fe,kind);
- puts("PASS R203 real arrived EM08/EM1C walk C1 Give07 HP1+3 lethal/MTstable/shield/11 admission negatives/own two completed death C1 pairs/both mirrors/ledger and parameter refusals/impact");
+ puts(
+     "PASS R203 real arrived EM08/EM1C walk C1 Give07 HP1+3 lethal/EM08 original MD2 stride sample6/MTstable/shield/11 admission negatives+4 stride negatives/own two completed death C1 pairs/both mirrors/ledger and parameter refusals/impact");
 }

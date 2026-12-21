@@ -1,6 +1,7 @@
 #include "se_voice.h"
 #include "audio_events.h"
 #include "linked_voice_test.inc"
+#include "em08_em60_melee_fixture.inc"
 #include "r203_em08_windup_fixture.inc"
 #include "r203_shield_grab_fixture.inc"
 #include "r203_pair_death_fixture.inc"
@@ -92,7 +93,24 @@ static void verify_r203_arrivals(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
      jump->original_call.blend_frames==3&&jump->original_call.release_previous&&
      !memcmp(&before,&init->random,sizeof(before)));
  }
- fprintf(stderr,"R203 sound bank1NoMatch%u CORE8EnativePCM%u mainMT%u\n",sounds.calls,sounds.core_calls,sounds.random.calls);C(sounds.calls==3&&sounds.core_calls==3&&!sounds.random.calls);verify_r203_pair_death(live,&player.view);verify_r203_partner_windup(live,b,room,&nav,&areas,&opacity,&player.view,elf,elf_size);verify_r203_shield_grab_prefix(live,b,room,&nav,&areas,&opacity,&player.view,elf,elf_size,&cloth,&pivot);for(unsigned i=0;i<2;i++){gh_actor_motion*m=&live[i].enemy202->motion.motion;m->b.sound=old_sound[i];m->b.sound_context=old_context[i];m->b.sequence_random=old_random[i];}C(!gh_enemy_se_banks_destroy(banks));gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(audio);
+ fprintf(stderr, "R203 sound bank1NoMatch%u CORE8EnativePCM%u mainMT%u\n", sounds.calls, sounds.core_calls,
+         sounds.random.calls);
+ C(sounds.calls == 3 && sounds.core_calls == 3 && !sounds.random.calls);
+ check_em08_em60_melee(live[0].enemy202, &player.view, elf, elf_size);
+ verify_r203_pair_death(live, &player.view);
+ verify_r203_partner_windup(live, b, room, &nav, &areas, &opacity, &player.view, elf, elf_size);
+ verify_r203_shield_grab_prefix(live, b, room, &nav, &areas, &opacity, &player.view, elf, elf_size, &cloth,
+                                &pivot);
+ for (unsigned i = 0; i < 2; i++) {
+   gh_actor_motion *m = &live[i].enemy202->motion.motion;
+   m->b.sound = old_sound[i];
+   m->b.sound_context = old_context[i];
+   m->b.sequence_random = old_random[i];
+ }
+ C(!gh_enemy_se_banks_destroy(banks));
+ gh_se_voice_destroy(voices);
+ gh_audio_output_destroy(output);
+ gh_audio_registry_destroy(audio);
  init->active_camera=prior;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
  puts("PASS R203 true2EM06 app12/ownC1-to-NULLSEQ/parabola/landing/peerwait/StartAction60/wait ownership/25 jump frames/MTstable");
 }

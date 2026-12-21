@@ -2275,6 +2275,7 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r806_melee.h"
 #include "game_actor_motion_r806_phase8d.h"
+#include "game_actor_motion_em08_em60_melee.h"
 #include "game_actor_motion_r806_combo16.h"
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
@@ -2282,6 +2283,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(!b||!b->model)return 0;
  if(registered_arena_md1_reaction_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em08_em60_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */
@@ -2374,6 +2376,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   for(unsigned row=0x1760;row<=0x1768;row+=8)if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
   return 0;
  }
+ if (b->work && b->model->enemy_entry && b->model->root.bytes && b->model->root.size > 0x2f7 &&
+     gh_enemy252_is_r302_entry(&b->model->enemy_entry->request, b->work->room) &&
+     half(b->model->root.bytes + 0x2f4) == 0x4b00)
+   return gh_r302_grab_parameters(b, motion, candidate, start, blend, flags);
  /* Original24C62C's two MD0 front rows have an independent receipt. */
  if(b->work&&b->model->enemy_entry&&b->model->root.bytes&&b->model->root.size>0x2f7&&
     gh_enemy252_is_r302_entry(&b->model->enemy_entry->request,b->work->room)&&

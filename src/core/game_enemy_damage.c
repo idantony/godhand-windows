@@ -5998,9 +5998,15 @@ static int partner_square_take(const gh_enemy_actor *enemy,const gh_title_player
     const unsigned power=!shield&&flags==0x901?6:flags==0?3:0;
     const uint32_t state=word(p+0x2f4);
     if(!power)return 0;
+    /* Give07 can interrupt the 1578/157C walk from 213A58 in 0600 phase 1,
+     * before EM08 starts 15 or 2B. Verify the retained motion below. */
     if(post){
         if(state!=2||!gh_actor_motion_r203_partner_lethal(p)||word(p+0x17b4)!=power)return 0;
-    }else if(!hp||hp>power||(shield?state!=0x10600:power==6?state!=0x31b00:state!=0x1500&&state!=0x2b00))return 0;
+    } else if (!hp || hp > power ||
+               (shield       ? state != 0x10600
+                : power == 6 ? state != 0x31b00
+                             : state != 0x1500 && state != 0x2b00 && state != 0x10600))
+      return 0;
     const size_t seq=m->sequence_offset;
     if(seq>m->b.resource_bytes-0x1c)return 0;
     const unsigned count=half(m->b.resource+seq+0x12);

@@ -101,6 +101,7 @@ static gh_actor_motion_status quiet_seq(void*ctx,const gh_motion_sound_request*q
 }
 static const gh_effects_frame_bindings*late_death_fx_bindings;
 #include "late_boss_take_fixture.inc"
+#include "em08_em60_melee_fixture.inc"
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind)
 {
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
@@ -349,6 +350,7 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
   if(old_state==0x600&&walks>=40){float close[4];memcpy(close,original->view.alias_f0,16);float facing;memcpy(&facing,p+0x104,4);close[0]+=.1f*sinf(facing);close[2]+=.1f*cosf(facing);memcpy(player.view.alias_f0,close,16);memcpy(player.view.bytes+0x630,close,12);}
 
   if(old_state==0x600&&!p[0x2f6]){
+   check_em08_em60_melee(actor,&player.view,elf,elf_bytes);
    gh_enemy_actor*a=actor;gh_enemy_request request=a->entry.request;gh_object_view resource=a->entry.resource;gh_actor_motion motion=a->motion.motion;
    uint8_t*raw=malloc(a->entry.object.view.size);C(raw);memcpy(raw,p,a->entry.object.view.size);const gh_game_mt random=init->random;const size_t used=gh_heap_used(heap);
    for(unsigned bad=0;bad<7;bad++){
