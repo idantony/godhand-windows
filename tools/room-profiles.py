@@ -152,7 +152,14 @@ def read_profile(main, elf, room, data):
     for name in ("__CTOR_LIST__", "__DTOR_LIST__"):
         off = export(name)
         count, = struct.unpack("<I", read(off, 4))
-        if room == 0x501 and name == "__CTOR_LIST__":
+        if room == 0x022 and name == "__CTOR_LIST__":
+            # 1FF0 -> 1FC0(1, FFFF) clears three words at Move_Line.
+            require(off == 0x3B04 and read(off, 12) == struct.pack("<3I", 1, 0x1FF0, 0)
+                    and read(0x3D00, 12) == bytes(12)
+                    and hashlib.sha256(data).hexdigest() ==
+                    "11f5e944907c76e3b25252651cfaefa9b737909ccfbfefb39744ac3e293d2e07",
+                    "R022 constructor changed")
+        elif room == 0x501 and name == "__CTOR_LIST__":
             # 2D60 calls 2C50(1, 0xffff). Only the reviewed module has
             # the five-vector constructor implemented by game_room_module.c.
             require(off == 0x7524 and read(off, 12) == struct.pack("<3I", 1, 0x2D60, 0)
@@ -183,7 +190,7 @@ def generate(boot, index, iso):
     interlude = None
     for entry in sorted(index["entries"], key=lambda e: e["path"]):
         name = entry["path"]
-        match = re.fullmatch(r"dll/debugoptimize/r(00[248]|023|[3-8][0-9a-f]{2})\.rel", name)
+        match = re.fullmatch(r"dll/debugoptimize/r(00[248]|02[23]|[3-8][0-9a-f]{2})\.rel", name)
         if not match:
             continue
         room = int(match[1], 16)

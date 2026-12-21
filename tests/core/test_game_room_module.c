@@ -61,6 +61,7 @@ int main(int argc,char **argv)
   CHECK(gh_room_module_load_002be708(&module,held[i])==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
 
  for(size_t i=0;i<sizeof(profiles)/sizeof(profiles[0]);++i){
+  if(profiles[i].room==0x22)memset(module.r022_move_line,0xab,12);
   /* Exercise list, literal source and destination independently. */
   static const size_t mutations[][4]={
    {0x206,0x100,0x1818,0x1b08},{0x301,0x4fa0,0x40ec,0x4c34},
@@ -114,6 +115,7 @@ int main(int argc,char **argv)
      CHECK(module.hook4.kind==((module.room==0x100||module.room==0x202||module.room==0x300||
        module.room==0x400||module.room==0x503||module.room==0x801)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
     }
+    if(module.room==0x22)CHECK(!memcmp(module.r022_move_line,(uint32_t[3]){0},12));
     const gh_room_static_vectors *v=&module.vectors;
     const uint8_t *raw=module.input.allocation.pointer;
     switch(module.room){

@@ -66,7 +66,7 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         put(p+0x604,0);
         put(p+0x630,0);
         /* Original429FA0[3A9-361] ->1C932C:90; umbrellas/chair60. */
-        put(p+0x668,(object->source.type==0x3a9||object->source.type==0x3a8)?90:(object->source.type==0x3b4||object->source.type==0x3aa||object->source.type==0x3ae||object->source.type==0x363)?60:room_weapon?60:100);
+        put(p+0x668,(object->source.type==0x3a9||object->source.type==0x3a8||object->source.type==0x379)?90:(object->source.type==0x3b4||object->source.type==0x3aa||object->source.type==0x3ae||object->source.type==0x363)?60:room_weapon?60:100);
         s->common.stage=4;
     }
     if(s->common.stage==4){
@@ -124,7 +124,7 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         }
         p[0x2f4]=0;
         p[0x2f5]=(paper||room_weapon||held_b1||(gh_om_placed_weapon_kind(object->source.type)&&object->source.type!=0x382))?0:0x17;
-        p[0x2f6]=(gh_om_placed_weapon_kind(object->source.type)&&object->source.type!=0x382&&object->source.type!=0x363)?3:(paper||room_weapon||held_b1||(!object->runtime_created&&object->source.type==0x363))?2:0;
+        p[0x2f6]=gh_om_parked_weapon_kind(object->source.type)?3:(paper||room_weapon||held_b1||(!object->runtime_created&&gh_om_ground_weapon_kind(object->source.type)))?2:0;
         p[0x2f7]=0;
         put(p+0x5b8,word(p+0x5b8)&~0x40u);
         p[0x688]=0;
@@ -409,6 +409,31 @@ static gh_object_step_status falling_363(const gh_om363_ground *s,const gh_om_fr
     return dropped_surface_001d0b38(s,runtime,frontier);
 }
 
+int gh_om_placed_ground_weapon(const gh_actor_model *model)
+{
+ const gh_om_factory *factory=NULL;
+ const gh_om_object *o=gh_om_registered_model_owner(model,&factory);
+ if(!o||!factory||o->runtime_created||!gh_om_ground_weapon_kind(o->source.type)||
+    !o->source.bytes||o->source.size!=64||o->stage!=7||!o->registered||!o->acquired||
+    !o->initialization||o->view.size!=0x790||o->view.original_vtable214!=0x42aa98||
+    word(o->view.bytes+0x214)!=0x42aa98||half(o->view.bytes+0x2fe)!=o->source.type||
+    model!=&o->initialization->model||model->work!=factory->bindings.work||
+    !o->resource_manager||!o->resource.file_extent_known||
+    gh_game_objects_validate_source(o->resource_manager,&o->resource.source,
+       o->resource.bytes,o->resource.file_extent))return 0;
+ const gh_om382_state *s=(const gh_om382_state*)o->initialization;
+ return s->common.object==o&&s->common.stage==6&&s->hit_owned==3;
+}
+
+int gh_om_placed_ground_sparkle(const gh_actor_model *model,const uint32_t position[3],uint32_t yaw)
+{
+ if(!position||yaw||!gh_om_placed_ground_weapon(model))return 0;
+ const uint8_t *p=model->root.bytes;
+ return word(p+0x2f4)==0x00020000u&&!word(p+0x600)&&!model->external_owner&&
+    (int16_t)(uint16_t)(half(p+0x56a)-1u)<1&&model->root.alias_f0&&
+    !memcmp(position,model->root.alias_f0,12);
+}
+
 /* 1C9AF0, 0363's ordinary unattached state. Its sparkle is emitted before
  * descent. Keep the completed emission when the subsequent ray needs retry. */
 gh_object_step_status gh_om363_ground_001c9af0(const gh_om363_ground *s,const gh_om_frame_runtime *runtime,
@@ -420,8 +445,13 @@ gh_object_step_status gh_om363_ground_001c9af0(const gh_om363_ground *s,const gh
     uint8_t *p=actor->bytes;
     if(word(p+0x600)||s->model->external_owner||!actor->alias_f0)
         return stop(frontier,0x1cf3a8,GH_OBJSTEP_UNSUPPORTED);
-    if(half(p+0x2fe)!=0x363&&!gh_ems_dropped_owner(s->model,actor,0x361))
+    if(half(p+0x2fe)!=0x363&&!gh_ems_dropped_owner(s->model,actor,0x361)&&!gh_om_placed_ground_weapon(s->model))
         return stop(frontier,0x1c9af0,GH_OBJSTEP_UNSUPPORTED);
+    /* Newly admitted placed kinds have proved the authored phase2 cold
+     * invocation. Their airborne landing-voice table is not the 363 pair;
+     * stop at its genuine entry before the unported branch has side effects. */
+    if(half(p+0x2fe)>=0x375&&half(p+0x2fe)<=0x37a&&p[0x2f6]<2)
+        return stop(frontier,0x1c9b7c,GH_OBJSTEP_UNSUPPORTED);
     if(p[0x2f6]<2||(*phase==5&&p[0x2f6]==2))return falling_363(s,runtime,phase,rate,frontier);
     if(p[0x2f6]==3){
         p[0x664]=p[0x665]=1;
@@ -522,14 +552,14 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
         if(!status)*phase=6;
         return status;
     }
-    if(((object->runtime_created&&object->runtime_kind==0x363)||(!object->runtime_created&&object->source.type==0x363))&&!p[0x2f4]&&p[0x2f5]<=1){
+    if(((object->runtime_created&&object->runtime_kind==0x363)||(!object->runtime_created&&gh_om_ground_weapon_kind(object->source.type)))&&!p[0x2f4]&&p[0x2f5]<=1){
         const gh_om363_ground ground={&object->view,&s->common.model,&s->landing_sound,&s->landing_effect};
         gh_object_step_status status=p[0x2f5]?
             weapon_attached(s,runtime,*rate,frontier):gh_om363_ground_001c9af0(&ground,runtime,phase,*rate,frontier);
         if(!status)*phase=6;
         return status;
     }
-    if(!object->runtime_created&&gh_om_placed_weapon_kind(object->source.type)&&object->source.type!=0x382&&object->source.type!=0x363){
+    if(!object->runtime_created&&gh_om_parked_weapon_kind(object->source.type)){
         const gh_om_factory *factory=NULL;
         if(gh_om_registered_model_owner(&s->common.model,&factory)!=object||
             !factory||object->stage!=7||object->view.size!=0x790||

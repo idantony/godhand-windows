@@ -35,6 +35,7 @@ typedef struct {
  gh_scene_hook hook4,hook8,hook12;
  gh_room_r206_globals r206_globals;
  gh_room_r501_globals r501_globals;
+ uint32_t r022_move_line[3]; /* REL 3D00, owned independently of disc bytes. */
  gh_room_static_vectors vectors;
  uint32_t vector_constructors;
  uint32_t init_offset,move_offset,end_offset,frontier;int detail;

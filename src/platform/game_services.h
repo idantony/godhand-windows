@@ -11,6 +11,7 @@
 #include "../core/id_base.h"
 #include "../core/sound_control.h"
 #include "../core/game_movie_pool.h"
+#include "../core/movie_task.h"
 #include "../core/game_prepare.h"
 #include "../core/game_room_state.h"
 #include "../core/game_room_pack.h"
@@ -112,6 +113,7 @@ typedef struct {
     uint8_t,uint32_t,uint8_t,uint32_t *);
  void *event_room_context;
  gh_door_status (*begin_indexed_jump)(void *,const gh_bundle_entry *,uint8_t,uint8_t,uint32_t,uint32_t *);
+ gh_movie_platform room_movie; /* Scenario tasks sleep on their own thread pool. */
 } gh_game_services_bindings;
 typedef struct {
  uint32_t frontier;int detail;uint8_t state;unsigned scenario_active;

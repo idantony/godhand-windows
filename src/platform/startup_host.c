@@ -293,6 +293,9 @@ struct gh_startup_host {
 static int register_task(void *,uint32_t,int32_t);
 static void startup_entry(void *,int32_t);
 static void movie_entry(void *,int32_t);
+static int movie_start(void *,int32_t,int32_t,int32_t *);
+static int movie_status(void *,int32_t,int32_t *);
+static int movie_stop(void *,int32_t);
 static uint32_t scene_profile_clock(void *context)
 {(void)context;return GetTickCount();} /*native diagnostic timing, never world/game ticks*/
 static gh_id_error scene_game_over_sound(void *,unsigned,uint32_t *);
@@ -2149,6 +2152,7 @@ static int service_state(gh_startup_host *h,unsigned state)
         b.font=&h->font;b.menu=&h->menu;b.core_bin=h->bundles[0].allocation.pointer;
         b.core_bin_size=h->bundles[0].bytes;b.language=&language->view;
         b.sound_control=&h->sound_control;b.movie_pool=h->movies;
+        b.room_movie=(gh_movie_platform){h,movie_start,movie_status,NULL,movie_stop,NULL};
         b.fade=&h->fade;b.audio_registry=h->audio;b.em_set_first_byte=&h->em_set_first_byte;
         b.bgm_requests=h->bgm;
         b.sound_scene=&h->sound_scene;
@@ -2928,17 +2932,20 @@ gh_host_error gh_startup_host_set_movie_paused(gh_startup_host *h,int paused)
 static int movie_start(void *context,int32_t id,int32_t argument,int32_t *handle)
 {
     gh_startup_host *h=context;gh_video_player *player;int slot;uint32_t token;
-    if(id || argument!=1 || !handle)return failure(h,GH_HOST_ARGUMENT,0);
+    if((id!=0&&id!=1) || argument!=1 || !handle)return failure(h,GH_HOST_ARGUMENT,0);
     if(!h->ffmpeg_path || !h->continuation.movie_present)
         return entry_frontier(h,0x2b4be8,0,GH_VIDEO_ARGUMENT);
     gh_movie_status e=gh_movie_pool_first_free_002b4f38(h->movies,&slot);
     if(e || slot<0)return failure(h,GH_HOST_ASSET,e?e:GH_MOVIE_BUSY);
-    gh_video_error video=gh_video_open_movie0(h->iso_path,h->ffmpeg_path,
+    gh_video_error video=id==1?
+        gh_video_open_staff(h->iso_path,h->ffmpeg_path,h->work.language!=0,
+            h->continuation.movie_present,h->continuation.movie_present_context,&player):
+        gh_video_open_movie0(h->iso_path,h->ffmpeg_path,
         h->continuation.movie_present,h->continuation.movie_present_context,&player);
     if(video)return failure(h,GH_HOST_ASSET,video);
     video=gh_video_set_muted(player,h->continuation.muted!=0);
     if(video){gh_video_close(player);return failure(h,GH_HOST_ASSET,video);}
-    e=gh_movie_pool_commit_started(h->movies,(unsigned)slot,player,UINT32_C(0x40000023),&h->work,&token);
+    e=gh_movie_pool_commit_started(h->movies,(unsigned)slot,player,id==1?0x23u:UINT32_C(0x40000023),&h->work,&token);
     if(e){gh_video_close(player);return failure(h,GH_HOST_ASSET,e);}
     memcpy(handle,&token,4);return 0;
 }

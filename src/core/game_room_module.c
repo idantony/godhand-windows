@@ -157,6 +157,7 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
 #include "game_room_vectors.inc"
  default:break;
  }
+ if(room==0x22)memset(s->r022_move_line,0,sizeof(s->r022_move_line));
  if(room==0x501)r501_construct(s);
  if(room==0x206){e=r206_construct(s);if(e){s->frontier=0x394dd8;return e;}}
  /* R206 Main reloc368/369, symbols1231/1232, bind003C2A58+8/+C;

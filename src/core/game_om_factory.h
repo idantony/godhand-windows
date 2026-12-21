@@ -9,8 +9,15 @@ extern "C" {
 /* Nativehandle kind distinct from scrollmesh1/player2. No guestvtable call. */
 enum {GH_ROOM_OBJECT_OM=3};
 /* Verified30FE68 branches sharing316150/790/1C9140/42AA98. */
+/* The original 1C96BC parked family is distinct from 1C96A8 ground
+ * weapons. 375..37A all use the same 316150 creator and ordinary Init;
+ * none takes the special 3AE/3B7..3BA effect-registration branches. */
+static inline int gh_om_parked_weapon_kind(unsigned kind)
+{return kind==0x3a8||kind==0x3a9||kind==0x3aa||kind==0x3ae||kind==0x3b4;}
+static inline int gh_om_ground_weapon_kind(unsigned kind)
+{return kind==0x363||(kind>=0x375&&kind<=0x37a);}
 static inline int gh_om_placed_weapon_kind(unsigned kind)
-{return kind==0x382||kind==0x3b4||kind==0x3a9||kind==0x3aa||kind==0x3ae||kind==0x3a8||kind==0x363;}
+{return kind==0x382||kind==0x3b4||kind==0x3a9||kind==0x3aa||kind==0x3ae||kind==0x3a8||gh_om_ground_weapon_kind(kind);}
 struct gh_om_initializer_bindings;struct gh_om_init_state;
 typedef struct {gh_room_pools *pools;const gh_boot_work *work;const gh_room_state *room_state;
  gh_game_objects *objects,*room_objects;uint8_t *factory_serial;
