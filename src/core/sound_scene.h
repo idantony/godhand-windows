@@ -9,8 +9,8 @@ extern "C" {
 /* Canonical additional cSnd scene fields. Borrow one instance in BGM requests;
  * no guest pointers, no second registry/controller. Firstboot R020/default
  * tables only. This is not an SPU2 reverb implementation or bank2 voice player. */
-/* Original R200 TS v1.1 uses seventeen linked rows. */
-enum {GH_SOUND_TS_ROWS=17};
+/* The largest TS v1.1 on this disc is R806 with twenty linked rows. */
+enum {GH_SOUND_TS_ROWS=20};
 /* Original 2CB080 mutable fields. The source remains borrowed and immutable. */
 typedef struct {
  uint32_t offset,voice14;

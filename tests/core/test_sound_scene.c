@@ -84,6 +84,27 @@ int main(int argc,char**argv){gh_disc*d;gh_audio_registry*r;gh_sound_control con
   CHECK(row->offset==0x10+i*0x50&&row->flags0c==1&&!row->volume10&&
         !row->voice14&&!row->disabled12&&!row->state13);
  }
+ /* R806 stores twenty 0x50-byte positional sound rows. Reject a count
+  * beyond the table before creating a bank or starting a DVD job. */
+ CHECK(gh_audio_release_bank(r,2)==GH_AUDIO_OK);
+ control.room_heaps[1].closed=1;scene=(gh_sound_scene){0};
+ CHECK(gh_sound_scene_from_startup(&scene,&control,r)==GH_SOUND_SCENE_OK);
+ free(pack);pack=read_file(d,"st8/r806.dat",&n);CHECK(gh_bundle_open(pack,n,&bundle)==GH_BUNDLE_OK);
+ CHECK(gh_bundle_find(&bundle,"TS",0,&ts)==GH_BUNDLE_OK&&ts.size==1664);
+ w.room=0x806;c.returned=0;visits=0;
+ CHECK(pack[ts.offset+12]==20);pack[ts.offset+12]=21;
+ CHECK(gh_sound_scene_initialize_002cabe8(&scene,&bundle,&w,&dvd,h,t)==GH_SOUND_SCENE_UNSUPPORTED&&
+       scene.frontier==0x2cb080&&!scene.job&&!scene.ready&&!gh_heap_used(h));
+ pack[ts.offset+12]=20;
+ CHECK(gh_task_threads_start(t,2,load,&c,0,&slot)==GH_THREAD_OK);
+ while(!c.returned&&visits++<12){CHECK(gh_tasks_run_matching_002d52a0(&m).status==GH_TASK_OK);CHECK(gh_dvd_pump(&dvd)==GH_DVD_OK);}
+ CHECK(c.returned&&c.status==GH_SOUND_SCENE_OK&&scene.ready&&!scene.loading.pointer);
+ CHECK(scene.ts_count==20&&control.ts_head2c==&scene.ts_rows[19]&&scene.ts.bytes==ts.bytes);
+ for(unsigned i=0;i<20;i++){
+  const gh_sound_ts_row *row=scene.ts_rows+i;
+  CHECK(row->offset==0x10+i*0x50&&row->flags0c==1&&!row->volume10&&
+        !row->voice14&&!row->disabled12&&!row->state13);
+ }
  /* R203 supplies an SEH 1.1 header and selects effect pair 2 for both cores. */
  CHECK(gh_audio_release_bank(r,2)==GH_AUDIO_OK);
  control.room_heaps[1].closed=1;scene=(gh_sound_scene){0};
