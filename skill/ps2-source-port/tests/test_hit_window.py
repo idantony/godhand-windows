@@ -16,9 +16,9 @@ def rows(hp, damage):
                    tick=tick, hp=left, state=[(1 if left else 2) if after else 0, 0, 1])
 
 
-def check(data, hp=4, damage=3):
+def check(data, hp=4, damage=3, action=None):
     return window((b"NATIVE_ENEMY_STATE " + json.dumps(row).encode() for row in data),
-                  514, 0, 14, hp, damage)
+                  514, 0, 14, hp, damage, action=action)
 
 
 class ContactTests(unittest.TestCase):
@@ -35,6 +35,17 @@ class ContactTests(unittest.TestCase):
                 data = list(rows(4, 3))
                 data[1][field] = value
                 check(data)
+
+    def test_unchanged_hp_with_new_action(self):
+        data = list(rows(4, 0))
+        data[1]["state"] = [0, 10, 0]
+        data[2]["state"] = [0, 10, 1]
+        self.assertEqual(check(data, damage=0, action=(0, 10))["after"], 4)
+        for index, action in ((0, 10), (1, 0), (2, 0)):
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                changed = [dict(row) for row in data]
+                changed[index]["state"] = [0, action, 0]
+                check(changed, damage=0, action=(0, 10))
 
     def test_wrong_edge(self):
         for index in (0, 2):

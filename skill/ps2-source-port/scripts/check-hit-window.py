@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 
-def window(lines, room, stamp, tick, hp, damage, reactions=(1, 2)):
+def window(lines, room, stamp, tick, hp, damage, reactions=(1, 2), action=None):
     """Observe the same enemy one tick before, at and one tick after contact."""
     if tick < 1 or hp < 1 or damage < 0:
         raise ValueError("invalid contact tick, initial HP or damage")
@@ -39,6 +39,11 @@ def window(lines, room, stamp, tick, hp, damage, reactions=(1, 2)):
             raise ValueError("no matching reaction transition")
     elif any(s[0] != states[0][0] for s in states[1:]):
         raise ValueError("unexpected reaction in no-hit control")
+    if action is not None:
+        # Subactions can change without changing the main mode or final HP.
+        # The samples prove the transition only, not why HP stayed constant.
+        if states[0][:2] == list(action) or any(s[:2] != list(action) for s in states[1:]):
+            raise ValueError("no matching action transition")
     return dict(tick=tick, kind=rows[0]["kind"], dependency=rows[0]["dependency"],
                 before=hp, after=remaining, states=states)
 
@@ -49,11 +54,13 @@ def main():
         parser.add_argument("--" + flag, type=lambda s: int(s, 0), required=True)
     parser.add_argument("--reactions", type=int, nargs=2, default=(1, 2), metavar=("HURT", "DEAD"))
     parser.add_argument("--case", nargs=3, action="append", required=True, metavar=("TICK", "HP", "LOG"))
+    parser.add_argument("--action", type=lambda s: int(s, 0), nargs=2, metavar=("MODE", "ACTION"),
+                        help="require this new mode and action at contact and on the next tick")
     args = parser.parse_args()
     result = []
     for tick, hp, path in args.case:
         with Path(path).open("rb") as lines:
-            row = window(lines, args.room, args.stamp, int(tick), int(hp), args.damage, args.reactions)
+            row = window(lines, args.room, args.stamp, int(tick), int(hp), args.damage, args.reactions, args.action)
         result.append(row)
     if len({(r["kind"], r["dependency"]) for r in result}) != 1:
         parser.error("different enemy types or dependencies across cases")

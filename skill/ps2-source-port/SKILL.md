@@ -798,6 +798,21 @@ write before the hit is setup. Keep it out of that window. Check
 retirement, reward, exit and normal combat separately. Keep cheats
 in private test controls and report them with the result.
 
+If the developer authorizes cheats, use targeted test controls early.
+Place the player near each opponent, run the same attack with a health
+floor and without it, then replay a lethal setup. Separate control
+changes from real hit frames. For a counter that restores health, check
+the Take and the saved HP in the damage trace. Use --damage 0 --action
+MODE ACTION with check-hit-window.py to require a new action even when
+HP is unchanged. The action alone cannot prove a hit or a refund.
+When an AI roll blocks a second branch, preserve the unmodified run and
+record any forced draw or extra draw in a separate replay.
+
+If a leader stays still, inspect its live peer query before lengthening
+the replay. Test each escort and then the full group. Require the last
+escort to retire and the leader to start its own next action. A route
+that removes actors at spawn covers only the isolated leader.
+
 For a fight behind a long event, compare the full approach, direct
 entry and a watched intro. Match the live dependency, state and first
 decision before using the short run. Omit one role at a time to
