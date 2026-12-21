@@ -746,6 +746,7 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
 }
 
 #include "r203_ev2a_fixture.inc"
+#include "r202_ev09_radial_fixture.inc"
 #include "r202_authored_actors_fixture.inc"
 #include "r002_authored_actors_fixture.inc"
 

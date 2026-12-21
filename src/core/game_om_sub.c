@@ -87,7 +87,7 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
     if(rotation)memcpy(extra,angular_vibration,12);
     float accel=gate_float(work+0x34),coast=gate_float(work+0x38),decel=gate_float(work+0x3c);
     if(!work[0]){
-        const float in=gate_float(work+0x130),out=gate_float(work+0x134);
+        /* The same in/out values were validated above. */
         const float sum=gate_vector_add(in,out);
         const float rem=gate_vector_add(1,-sum);
         const float ratio=gate_vector_div(rem,gate_vector_add(rem,gate_vector_mul(sum,0.5f)));
@@ -204,7 +204,7 @@ static gh_actor_motion_status sub_init(gh_om_sub_binding *s,uint8_t *record,size
      (record[3]&3u)!=mode||memcmp(s->offset_bits,offset,12)||memcmp(s->ramp_bits,&in,4)||memcmp(s->ramp_bits+1,&out,4))return GH_ACTOR_MOTION_BUSY;
   if(s->stage==2){*frontier=0;return GH_ACTOR_MOTION_OK;}
  }else{
-  for(unsigned offset=0x0c;offset<=0x28;offset+=4)if(word(record+offset)){
+  for(unsigned field=0x0c;field<=0x28;field+=4)if(word(record+field)){
    *frontier=0x1c7310;return GH_ACTOR_MOTION_UNSUPPORTED;
   }
   if(model->native_identity!=model||!model->bound||!model->parts_ready||!model->ready||
@@ -263,6 +263,21 @@ gh_actor_motion_status gh_om_sub_apply_rotation(gh_om_sub_binding *s,const float
   memcpy(s->angles,old,12);*pc=s->model->frontier?s->model->frontier:0x149eb8;return GH_ACTOR_MOTION_CALLEE;
  }
  *pc=0;return GH_ACTOR_MOTION_OK;
+}
+/* Same original1C3F38 position lane. Numeric output/MT are retained when
+ * the following hierarchy refresh cannot complete; never evaluate twice. */
+gh_actor_motion_status gh_om_sub_position_move_001c3f38(gh_om_sub_binding *s,gh_om_sub_rotation_call *call,
+ float enemy_rate,float rate,gh_game_mt *random,int *moving,uint32_t *pc)
+{
+ if(!s||!call||!random||!moving||!pc||s->stage!=2||!s->record||s->record_bytes<GH_OM_SUB_BYTES)return GH_ACTOR_MOTION_ARGUMENT;
+ *pc=0x1c3f38;gh_actor_motion_status e=sub_target(s,pc);if(e)return e;
+ if(s->record[2]||(s->record[3]!=1&&s->record[3]!=9))return GH_ACTOR_MOTION_UNSUPPORTED;
+ if(call->pending){if(call->native_identity!=call||call->binding!=s||call->flags!=s->record[3]||!call->output.count||call->output.count>2||call->applied>call->output.count||call->output.relative[0]||(call->output.count==2?(!call->output.moving||call->output.relative[1]!=1):call->output.moving))return GH_ACTOR_MOTION_ARGUMENT;}
+ else{e=gh_om_sub_step_001c3fc0(s->record,s->record_bytes,enemy_rate,rate,random,&call->output,pc);if(e)return e;
+  call->native_identity=call;call->binding=s;call->flags=s->record[3];call->pending=1;call->applied=0;}
+ while(call->applied<call->output.count){unsigned i=call->applied;e=gh_om_sub_apply_translation(s,call->output.value[i],call->output.relative[i],0,pc);if(e)return e;call->applied++;}
+ if(call->output.count&&gh_actor_model_update_hierarchy_00149eb8(s->model,GH_STATIC_BINARY32_REFERENCE)){*pc=s->model->frontier?s->model->frontier:0x149eb8;return GH_ACTOR_MOTION_CALLEE;}
+ *moving=call->output.moving;*call=(gh_om_sub_rotation_call){0};*pc=0;return GH_ACTOR_MOTION_OK;
 }
 gh_actor_motion_status gh_om_sub_rotation_move_001c3f38(gh_om_sub_binding *s,gh_om_sub_rotation_call *call,
  float enemy_rate,float canonical_rate,gh_game_mt *random,int *moving,uint32_t *pc)

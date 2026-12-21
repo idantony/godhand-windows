@@ -236,6 +236,16 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
                  gh_effect_transform_root_emitter_is_bound(effects,current));
  const unsigned room=s->b.work->room;
  const uint32_t profile=w(p+0x18c);
+ const int event_radial=gh_effect_event_radial_emitter_is_bound(effects,current);
+ float event_parent[16];
+ if(event_radial){
+  float parent[16],scale[3],inverse[16]={0};uint32_t frontier=0;
+  memcpy(parent,current->part?current->part->bytes+0x80:current->actor->bytes+0x80,64);
+  if(gh_actor_matrix_extract_scale_00148160(parent,scale,s->b.policy,&frontier))return fail(s,frontier?frontier:0x148160,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<3;i++){if(!isfinite(scale[i])||scale[i]==0)return fail(s,0x147a08,GH_EFFECT_UNSUPPORTED);volatile float value=1.0f/scale[i];inverse[5*i]=value;}inverse[15]=1;
+  if(gh_actor_matrix_product_00147548(parent,inverse,event_parent,s->b.policy,&frontier))return fail(s,frontier?frontier:0x147548,GH_EFFECT_UNSUPPORTED);
+ }
+
  const int ambient_radial=(profile&0xffffu)==3&&
     gh_effect_ambient_radial_row_is_bound(effects,profile>>16,current->record);
  const int small=w(p+0x18c)==3&&
@@ -245,8 +255,8 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
     gh_effect_ambient_row_is_bound(effects,0,current->record);
  const int r506_ring=room==0x506&&w(p+0x18c)==0x10003&&w(r+0xbc)==0xff030cu&&
     w(r+0x248)==0x3fcccccdu&&gh_effect_ambient_row_is_bound(effects,1,current->record);
- if((!burst&&(current->actor||current->selector||current->part||current->model))||p[0x254]||
-    r[0x128]!=2||r[0x133]!=0||r[0x137]||(!r506_ring&&r[0xbd]>1)||(!small&&!ambient_radial&&r[0xbc]<9)||(!ambient_radial&&r[0xbc]>16)||
+ if((!burst&&!event_radial&&(current->actor||current->selector||current->part||current->model))||p[0x254]||
+    r[0x128]!=2||(!event_radial&&r[0x133]!=0)||r[0x137]||(!r506_ring&&r[0xbd]>1)||(!event_radial&&!small&&!ambient_radial&&r[0xbc]<9)||(!ambient_radial&&r[0xbc]>16)||
     w(r+0x258)||(w(r)&0x10000u)||w(r+0x1c0)!=0x3f800000u||
     w(r+0x1c4)||w(r+0x1c8)||w(r+0x1cc)||
     w(p+0x11c)||w(p+0x120)||w(p+0x124)||w(p+0x178)!=0x80000000u)
@@ -304,6 +314,12 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
    status=gh_effect_node_set_position_native(s->b.storage.effects,1,
     s->emitter_index,s->emitter_serial,position,&frontier);
    if(status)return fail(s,frontier,status);
+   if(event_radial){
+    float local[16],world[16];
+    if(gh_effect_node_world_matrix_native(effects,1,s->emitter_index,s->emitter_serial,local,s->b.policy,&frontier)||
+       gh_actor_matrix_product_00147548(event_parent,local,world,s->b.policy,&frontier))return fail(s,frontier?frontier:0x147548,GH_EFFECT_UNSUPPORTED);
+    memcpy(p+0xb0,world,64);put(p+0x90,w(p+0x90)|1u);
+   }
    const volatile float radius=number(p+0x240)+number(p+0x244);
    const volatile float speed=number(p+0x244)+number(p+0x248);
    store_number(p+0x240,radius);

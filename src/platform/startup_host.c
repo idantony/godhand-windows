@@ -664,6 +664,7 @@ static gh_object_step_status move_actor_view(void *context,uint32_t handle,gh_ti
 static gh_game_pl_camera *active_scene_camera(gh_startup_host *h,gh_game_pl_camera *base)
 {
     if(h->game_init.active_camera==&h->event_camera.identity)return &h->event_camera.camera;
+    gh_game_fixed_camera *fixed=gh_game_services_active_fixed_camera(h->services);if(fixed)return &fixed->camera;
     gh_game_devil_camera *devil=gh_game_services_active_devil_camera(h->services);
     return devil?&devil->camera:base;
 }
@@ -1767,6 +1768,8 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     else if(address==0x138fc8){
         gh_camera_projection_display display={&h->display.screen_width,&h->display.screen_height_bits,
             &h->display.pixel_aspect_bits,&h->display.initialized,GH_CAMERA_NATIVE_BINARY32_REFERENCE};
+        gh_game_fixed_camera *fixed=gh_game_services_active_fixed_camera(h->services);
+        if(fixed){const gh_camera_status status=gh_game_fixed_camera_step_00138fc8(fixed,s.pl_camera,&h->game_init,s.acd,&s.title_player->view,&h->work,&display,frontier);return status?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;}
         gh_game_devil_camera *devil=gh_game_services_active_devil_camera(h->services);
         if(devil){
             const gh_camera_status status=gh_game_devil_camera_step_00138fc8(devil,s.pl_camera,&h->game_init,
@@ -2304,6 +2307,8 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     uint32_t *frontier)
 {
     gh_startup_host *host=context;
+    if(entry==0x1a4b90||entry==0x1a4bb0)return gh_game_services_om34f_action(host->services,entry,argument,frontier);
+
     if(entry==0x2dca58&&host->work.room==0x206&&!argument){
         gh_game_services_scene_view scene;
         if(gh_game_services_get_scene_view(host->services,&scene)||!scene.title_player||

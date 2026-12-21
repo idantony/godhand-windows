@@ -8605,7 +8605,7 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
   if((room!=0x100&&!street_walk)||kind!=0x100||v->requested_program!=0x1e||!v->source_owner||
      (v->info.pending&&v->info.native_voice)||(!v->info.pending&&!v->info.native_voice))return 0;
  }else if(!v->info.native_voice)return 0;
- /* CORE CC/CD resolve to the native PL00 bank. The C1 that issued
+ /* CORE CB/CC/CD resolve to the native PL00 bank. The C1 that issued
   * the voice can end before a door fade. 2CEA00 updates the submitted
   * mono command, independent of the player's new motion. */
  if(v->info.bank){
@@ -8614,12 +8614,13 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
   return !v->info.pending&&v->info.native_voice&&v->source_owner&&kind==0x100&&
     v->model->root.original_vtable214==0x41d220&&v->model->native_identity==v->model&&
     v->model->bound&&v->model->parts_ready&&w(actor+0x5a8)==0x3f800000u&&
-    !v->requested_bank&&v->info.bank==3&&(row==4||row==5)&&
+    !v->requested_bank&&v->info.bank==3&&
+    (row==4||row==5||(row==3&&v->info.rate==11025&&v->info.adsr1==0x80ff&&v->info.adsr2==0x5fcb))&&
     v->requested_program==0xc8+row&&v->info.sample_slot==(unsigned)row&&
     !v->external_channels&&!v->info.position_mode&&v->flags18==5&&!v->flags1c&&
     w(p)==((uint32_t)row<<16|3u)&&w(p+4)==0x000f0000u+(unsigned)row&&
     w(p+8)==0x50&&w(p+12)==0x00210000&&w(p+16)==0x007f007f&&w(p+20)==0x005a0040&&
-    w(p+24)==(row==4?0xff80ff80u:0xff00ff00u)&&w(p+28)==0x00ff0000&&
+    w(p+24)==(row==3?0u:row==4?0xff80ff80u:0xff00ff00u)&&w(p+28)==0x00ff0000&&
     w(p+32)==5&&!w(p+36)&&w(p+40)==0xffff&&!w(p+44);
  }
  if(room==0x101){

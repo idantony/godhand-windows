@@ -132,6 +132,28 @@ static gh_camera_status devil_pose_001399a0(gh_game_devil_camera *s,
  return GH_CAMERA_OK;
 }
 
+gh_camera_status gh_game_fixed_camera_step_00138fc8(gh_game_fixed_camera *s,
+ gh_game_pl_camera *base,gh_game_init_state *init,gh_acd_scene_binding *path,
+ const gh_title_player_view *player,const gh_boot_work *work,
+ const gh_camera_projection_display *display,uint32_t *pc)
+{
+ if(!s||!base||!init||!work||!pc||!s->camera.constructed||init->camera.mode!=0x80||
+  init->active_camera!=&s->identity||s->camera.identity!=&s->identity||word(s->camera.fields+0x35c)!=0x41d8b8)return GH_CAMERA_ARGUMENT;
+ gh_camera_status e;
+ if(!s->move_stage){e=gh_game_camera_path_step_00137f38(base,path,player,pc);if(e)return e;s->move_stage=1;}
+ if(s->move_stage==1){
+  fenv_t saved;if(feholdexcept(&saved))return fail(pc,0x138358,GH_CAMERA_NUMERIC);
+  if(fesetround(FE_TONEAREST)){(void)fesetenv(&saved);return fail(pc,0x138358,GH_CAMERA_NUMERIC);}
+  uint8_t *p=s->camera.fields;float x=sub(readf(p+0x210),readf(p+0x200)),y=sub(readf(p+0x214),readf(p+0x204)),z=sub(readf(p+0x218),readf(p+0x208));
+  float yaw=0,pitch=0,sine=0,cosine=0;e=gh_game_angle_001f8180(x,z,&yaw,s->camera.policy,pc);
+  if(!e&&gh_sdk_rotation_sincos_reference_0030a5d0(-yaw,&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,pc))e=GH_CAMERA_UNSUPPORTED;
+  if(!e)e=gh_game_angle_001f8180(y,add(mul(-sine,x),mul(cosine,z)),&pitch,s->camera.policy,pc);
+  if(fesetenv(&saved))return fail(pc,0x138358,GH_CAMERA_NUMERIC);if(e)return e;
+  writef(p+0x220,-pitch);writef(p+0x224,yaw);writef(p+0x228,0);s->move_stage=2;
+ }
+ if(s->move_stage==2){e=gh_game_camera_shake_step_00138558(&s->camera,pc);if(e)return e;s->move_stage=3;}
+ e=gh_game_camera_project_00138740(&s->camera,display,pc);if(!e)s->move_stage=0;return e;
+}
 gh_camera_status gh_game_devil_camera_step_00138fc8(gh_game_devil_camera *s,
  gh_game_pl_camera *base,gh_game_init_state *init,gh_acd_scene_binding *path,
  const gh_title_player_view *player,const gh_boot_work *work,

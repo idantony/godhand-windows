@@ -15,6 +15,7 @@ typedef struct {
 /* A single evaluated original angular Move retains its MT/numeric result
  * across hierarchy retries. Self identity rejects copied pending calls. */
 typedef struct {const void *native_identity;gh_om_sub_binding *binding;gh_om_sub_output output;uint8_t pending,applied,flags;} gh_om_sub_rotation_call;
+gh_actor_motion_status gh_om_sub_position_move_001c3f38(gh_om_sub_binding *,gh_om_sub_rotation_call *,float,float,gh_game_mt *,int *,uint32_t *);
 gh_actor_motion_status gh_om_sub_rotation_move_001c3f38(gh_om_sub_binding *,gh_om_sub_rotation_call *,float,float,gh_game_mt *,int *,uint32_t *);
 
 typedef struct {

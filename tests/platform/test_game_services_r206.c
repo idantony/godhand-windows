@@ -8,6 +8,7 @@ typedef struct{gh_game_services*s;int returned;gh_room_module_status result;} r2
 static void r206_load_task(void*p,int32_t arg){r206_load_context*c=p;C(!arg);c->result=gh_room_module_load_002be708(&c->s->module,0x206);c->returned=1;}
 static void r206_visits(gh_game_services*s,unsigned n){for(unsigned i=0;i<n;++i)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status);}
 static unsigned r206_running(gh_game_services*s){unsigned n=0;for(unsigned i=0;i<16;++i)n+=s->scenario_records[i].running!=0;return n;}
+#include "r206_lever_fixture.inc"
 static void r206_component(gh_disc*disc,const uint8_t*elf,size_t elf_size,int restored){
  gh_game_services*s=calloc(1,sizeof(*s));C(s);size_t rn;uint8_t*raw=r206_load(disc,"st2/r206.dat",&rn);gh_bundle room;C(!gh_bundle_open(raw,rn,&room));
  gh_game_prepare prepare={0};uint8_t state=0;C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x206,&state)&&!gh_room_state_select_002bebc8(&prepare,0x206,0,&s->room_state));
@@ -52,6 +53,7 @@ static void r206_component(gh_disc*disc,const uint8_t*elf,size_t elf_size,int re
  r206_visits(s,2);C(!s->r206_task_frontier&&r206_running(s)==(restored?1u:2u)&&!memcmp(&mt,&init->random,sizeof(mt)));
  /* Kill actual suspended tasks before isolated control/sample probes. */
  const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};C(!gh_scenario_quit_002c32c0(scene,s->scenario_threads,&pc)&&!r206_running(s));
+ if(!restored)check_r206_lever_hot(disc,s,lever,door,&room,heap,registry,elf,elf_size);
  if(!restored){
   for(unsigned id=3;id<=4;++id){gh_at_native_unit a;C(!gh_scene_at_find_id_002c3118(&s->scene_at,id,&a));int ret=-7;
    for(unsigned bad=0;bad<6;++bad){uint8_t copied[0x9c];memcpy(copied,a.bytes,sizeof(copied));gh_at_native_unit mutated=a;const uint8_t enabled=a.bytes[0x34],trigger=a.bytes[0x3b];const uint32_t fn=u32(a.bytes+0x3c);if(!bad)mutated.bytes=copied;if(bad==1)mutated.handle++;if(bad==2)a.bytes[0x34]&=0xfe;if(bad==3)a.bytes[0x3b]=2;if(bad==4)w32(a.bytes+0x3c,0x1678);const uint8_t trig=bad==5?0:1;

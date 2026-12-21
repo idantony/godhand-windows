@@ -62,6 +62,21 @@ static gh_camera_status construct_base_001380a8(gh_game_pl_camera*s,gh_game_came
  for(unsigned matrix=0;matrix<7;matrix++)for(unsigned i=0;i<4;i++)w32(s->fields+matrix*0x40+i*20,0x3f800000);
  return reset_fields(s);
 }
+gh_camera_status gh_game_camera_bind_fixed_00138eb8(gh_game_fixed_camera *s,
+ gh_game_init_state *init,const float eye[3],const float target[3],uint32_t *pc)
+{
+ if(!s||!init||!eye||!target||!pc)return GH_CAMERA_ARGUMENT;*pc=0x138eb8;
+ for(unsigned i=0;i<3;i++)if(!isfinite(eye[i])||!isfinite(target[i]))return GH_CAMERA_NUMERIC;
+ if(s->move_stage)return GH_CAMERA_BUSY;
+ if(!s->camera.constructed){gh_camera_status e=construct_base_001380a8(&s->camera,&s->identity,GH_CAMERA_NATIVE_BINARY32_REFERENCE);if(e)return e;
+  w32(s->camera.fields+0x35c,0x41d8b8);s->camera.constructed=1;}
+ if(s->camera.identity!=&s->identity||u32(s->camera.fields+0x35c)!=0x41d8b8)return GH_CAMERA_ARGUMENT;
+ if(init->camera.mode!=0x80&&init->camera.mode!=0x10){
+  init->camera.previous_mode=init->camera.mode;init->camera.previous=init->active_camera;
+  init->active_camera=&s->identity;gh_camera_status e=reset_fields(&s->camera);if(e)return e;init->camera.mode=0x80;
+ }else if(init->camera.mode==0x80&&init->active_camera!=&s->identity)return GH_CAMERA_ARGUMENT;
+ memcpy(s->camera.fields+0x200,target,12);memcpy(s->camera.fields+0x210,eye,12);*pc=0;return GH_CAMERA_OK;
+}
 gh_camera_status gh_game_camera_construct_pl_00139bc8(gh_game_pl_camera*s,gh_game_camera*identity,gh_camera_numeric_policy policy){
  gh_camera_status status=construct_base_001380a8(s,identity,policy);if(status)return status;
  static const unsigned derived[]={0x370,0x380,0x390,0x3b0,0x3c0,0x3d0,0x400,0x410,0x440,0x450,0x480,0x490,0x4c0,0x4d0,0x500};

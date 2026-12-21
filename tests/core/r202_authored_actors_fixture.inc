@@ -177,6 +177,7 @@ static void check_authored_event_roster(gh_disc *disc,const uint8_t *elf,size_t 
    put_word(payload+0x23a,3u<<16|6);
    CHECK(!gh_effect_esp_trail_is_bound(fx,&view));
   }
+  if(e->event==9)check_ev09_radial_components(fx,rows,e->actors,&work,&room,elf,elf_bytes,&play,&pb,env,&data);
   free(emitters);free(sprites);free(fx);free(core);
  }
  if(e->event==3){

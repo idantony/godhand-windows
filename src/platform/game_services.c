@@ -140,6 +140,9 @@ struct gh_game_services {
  gh_actor_render_call *enemy_renders;
  gh_actor_render_call devil_render;
  gh_game_devil_camera devil_camera;
+ gh_game_fixed_camera fixed_camera;
+ gh_soft_event_start lever_soft_start;gh_soft_event_end lever_soft_end;
+ uint32_t lever_event_handle;uint8_t lever_event_stage;
  gh_game_scene_step step;gh_r020_title*title;gh_scene_hook scenario_exit,scenario_callback104;
  gh_id_base results_base;
  gh_id_entry *results_entries[34];
@@ -16190,6 +16193,8 @@ static gh_actor_motion_status west_devil_release_00290770(void *context,const gh
  return status;
 }
 
+gh_game_fixed_camera *gh_game_services_active_fixed_camera(gh_game_services *s)
+{return s&&s->b.init&&s->b.init->active_camera==&s->fixed_camera.identity?&s->fixed_camera:NULL;}
 gh_game_devil_camera *gh_game_services_active_devil_camera(gh_game_services *s)
 {
  return s&&s->b.init->active_camera==&s->devil_camera.identity?&s->devil_camera:NULL;
@@ -16197,6 +16202,7 @@ gh_game_devil_camera *gh_game_services_active_devil_camera(gh_game_services *s)
 
 static gh_game_pl_camera *enemy_scene_camera(gh_game_services *s)
 {
+ gh_game_fixed_camera *fixed=gh_game_services_active_fixed_camera(s);if(fixed)return &fixed->camera;
  gh_game_motion_camera *motion=s->b.motion_camera;
  if(motion&&s->b.init->active_camera==&motion->identity)return &motion->camera;
  gh_game_devil_camera *devil=gh_game_services_active_devil_camera(s);
@@ -16342,6 +16348,39 @@ static gh_actor_motion_status spawn_stamp8_devil(void *context,const gh_enemy_ac
      s->enemy_sound.bound?&s->enemy_sound:NULL,frontier);
 }
 
+static gh_object_step_status om34f_soft_event(void *context,gh_om_object *o,int begin,gh_game_pl_camera **camera,uint32_t *pc)
+{
+ gh_game_services *s=context;const gh_om_factory *factory=NULL;
+ if(!s||!o||!o->initialization||!pc||!camera||gh_om34f_registered_owner(&o->initialization->model,&factory)!=o||factory!=&s->om_factory)return GH_OBJSTEP_ARGUMENT;
+ if(s->lever_event_handle&&s->lever_event_handle!=o->handle){*pc=0x2c39b0;return GH_OBJSTEP_UNSUPPORTED;}
+ if(begin){
+  if(!s->lever_event_handle){s->lever_event_handle=o->handle;s->lever_soft_start=(gh_soft_event_start){0};s->lever_soft_end=(gh_soft_event_end){0};s->lever_event_stage=0;}
+  if(!s->lever_event_stage){if(room_r100_start_soft(s,&s->lever_soft_start,0,pc))return GH_OBJSTEP_UNSUPPORTED;
+   uint8_t *work=(uint8_t*)s->b.work;w32(work+0x5d8,u32(work+0x5d8)|0x10000u);s->lever_event_stage=1;}
+  if(s->lever_event_stage==1){const float local[3]={1,1,4};float matrix[16],eye[4],target[3];
+   memcpy(matrix,o->view.bytes+0x80,64);memcpy(target,o->view.bytes+0xb0,12);
+   if(gh_scene_at_apply_world_001508d8(matrix,local,eye)){*pc=0x30a2b0;return GH_OBJSTEP_UNSUPPORTED;}
+   if(gh_game_camera_bind_fixed_00138eb8(&s->fixed_camera,s->b.init,eye,target,pc))return GH_OBJSTEP_UNSUPPORTED;s->lever_event_stage=2;}
+  if(s->lever_event_stage!=2){*pc=0x1a4bd0;return GH_OBJSTEP_ARGUMENT;}
+ }else{
+  if(!s->lever_event_handle||s->lever_event_stage<2){*pc=0x1a4cf8;return GH_OBJSTEP_ARGUMENT;}
+  if(s->lever_event_stage==2){if(gh_game_camera_restore_00138d40(s->b.init)){*pc=0x138d40;return GH_OBJSTEP_UNSUPPORTED;}s->lever_event_stage=3;}
+  if(room_r100_end_live_soft(s,&s->lever_soft_end,pc))return GH_OBJSTEP_UNSUPPORTED;
+  uint8_t *work=(uint8_t*)s->b.work;w32(work+0x5d8,u32(work+0x5d8)&~0x10000u);s->lever_event_handle=0;s->lever_event_stage=0;
+ }
+ *camera=enemy_scene_camera(s);*pc=0;return GH_OBJSTEP_OK;
+}
+gh_action_step_status gh_game_services_om34f_action(void *context,uint32_t entry,void *argument,uint32_t *pc)
+{
+ gh_game_services *s=context;if(!s||!pc||!argument)return GH_ACTION_STEP_ARGUMENT;*pc=entry;
+ if(entry!=0x1a4b90&&entry!=0x1a4bb0)return GH_ACTION_STEP_UNSUPPORTED;
+ size_t index;for(index=0;index<s->om_factory.count;index++)if(argument==s->om_factory.objects+index)break;
+ if(index==s->om_factory.count||index>=s->om_frames_capacity||!s->om_frames)return GH_ACTION_STEP_UNSUPPORTED;
+ gh_om_frame_state *frame=s->om_frames+index;gh_om_object *o=s->om_factory.objects+index;void *live=NULL;
+ if(gh_room_object_lookup(&s->pools,o->handle,GH_ROOM_OBJECT_OM,&s->om_factory,&live)||live!=o||frame->object!=o||frame->handle!=o->handle||!frame->complete)return GH_ACTION_STEP_UNSUPPORTED;
+ const gh_object_step_status status=gh_om34f_button_action_001a4b90(frame,entry,pc);
+ return !status?GH_ACTION_STEP_OK:status==GH_OBJSTEP_UNSUPPORTED?GH_ACTION_STEP_UNSUPPORTED:GH_ACTION_STEP_CALLEE;
+}
 /* Share the real effect, SE and collision callbacks between cOm Move and
  * the room scenario's direct calls to the same objects. */
 static gh_om_frame_runtime room_om_runtime(gh_game_services *s)
@@ -16349,7 +16388,7 @@ static gh_om_frame_runtime room_om_runtime(gh_game_services *s)
  return (gh_om_frame_runtime){.init=s->b.init,.canonical_rate=s->b.rate,
    .solids=&s->collision_solids,.context=s,.break_effect=om_break_effect,.create_effect=om_create_effect,
    .break_sound=om_break_sound,.origin_sound=om_origin_sound,.break_collision=om_break_collision,.remove_sound=om_remove_sound,.stop_sound=om_stop_sound,.catapult_impact_sound=om_catapult_impact_sound,.ik_globals=s->b.motion_ik_globals,.release_effect=om_motion_effect,
-  .throw_fuse_effect=om364_fuse_effect,.throw_blast_effect=om364_blast_effect,.stop_throw_voice=om364_stop_voice,
+  .throw_fuse_effect=om364_fuse_effect,.throw_blast_effect=om364_blast_effect,.stop_throw_voice=om364_stop_voice,.lever_event=om34f_soft_event,
    .fragment_atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL,
    .action_buttons=&s->action_buttons,.resolve_actor=om_canopy_actor,.scene_tables=&s->scene_tables,
    .drop_item=om_box_drop_item_002923e8,.award_item=om_item_award_001c2408,

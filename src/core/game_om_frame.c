@@ -4319,11 +4319,79 @@ static gh_object_step_status b5_wait(gh_om_frame_state *frame,const gh_boot_work
  return GH_OBJSTEP_OK;
 }
 
+gh_object_step_status gh_om34f_button_action_001a4b90(gh_om_frame_state *s,uint32_t entry,uint32_t *pc)
+{
+ if(!s||!pc||!s->bound||!s->complete||!s->object||!s->factory||!s->runtime_bound||
+  (entry!=0x1a4b90&&entry!=0x1a4bb0))return GH_OBJSTEP_ARGUMENT;
+ void *registered=NULL;if(gh_room_object_lookup(s->factory->bindings.pools,s->handle,GH_ROOM_OBJECT_OM,s->factory,&registered)||registered!=s->object||
+  !s->object->initialization||gh_om34f_registered_owner(&s->object->initialization->model,NULL)!=s->object)return GH_OBJSTEP_ARGUMENT;
+ uint8_t *p=s->object->view.bytes;const unsigned opened=entry==0x1a4bb0;
+ if(!s->lever_action_phase){if(p[0x762]==1||p[0x761]!=opened){*pc=0;return GH_OBJSTEP_OK;}
+  s->lever_action_entry=entry;p[0x760]=1;s->lever_action_phase=1;
+ }else if(s->lever_action_entry!=entry)return fail(s,entry,pc,GH_OBJSTEP_ARGUMENT);
+ if(p[0x763]){if(!s->runtime.lever_event)return fail(s,0x2c39b0,pc,GH_OBJSTEP_UNSUPPORTED);
+  gh_game_pl_camera *camera=NULL;gh_object_step_status e=s->runtime.lever_event(s->runtime.context,s->object,1,&camera,pc);if(e)return e;
+  if(!camera)return GH_OBJSTEP_ARGUMENT;if(s->environment_bound)s->environment.camera=camera;}
+ memset(p+0x2f4,0,4);p[0x2f4]=(uint8_t)(opened?2:1);s->lever_action_phase=0;s->lever_action_entry=0;*pc=0;return GH_OBJSTEP_OK;
+}
+static gh_object_step_status om34f_turn(gh_om_frame_state *s,uint32_t *pc)
+{
+ uint8_t *p=s->object->view.bytes;const unsigned mode=p[0x2f4];
+ if(mode==3)return remove_object(s,pc);
+ if((mode!=1&&mode!=2)||!s->runtime_bound||!s->runtime.init||!s->runtime.canonical_rate)return fail(s,0x1a4528,pc,GH_OBJSTEP_UNSUPPORTED);
+ const unsigned close=mode==2;int16_t timer;memcpy(&timer,p+0x79c,2);
+ if(p[0x2f5]==0){
+  if(p[0x761]==(close?0:1)){if(close)memset(p+0x2f4,0,4);return GH_OBJSTEP_OK;}
+  if(!s->special_phase){s->sub_motion=(gh_om_sub_binding){0};s->control_motion=(gh_om_sub_rotation_call){0};s->special_phase=1;}
+  if(s->special_phase==1){float offset[3]={add(number(p+(close?0x798:0x794)),-number(p+(close?0x794:0x798))),0,0};
+   if(gh_om_sub_init_rotation_001c6988(&s->sub_motion,p+0x600,GH_OM_SUB_BYTES,&s->object->initialization->model,0,12,offset,.2f,0,pc))return fail(s,*pc?*pc:0x1c6988,pc,GH_OBJSTEP_UNSUPPORTED);
+   s->special_phase=2;}
+  if(gh_om_sub_vibration_001c7d50(p+0x600,GH_OM_SUB_BYTES,3,3,4,0,4,pc))return fail(s,*pc?*pc:0x1c7d50,pc,GH_OBJSTEP_UNSUPPORTED);
+  timer=7;p[0x2f5]=1;p[0x2f6]=p[0x2f7]=0;
+ }
+ if(p[0x2f5]==1){if(timer<0){
+   if(!s->runtime.origin_sound)return fail(s,0x2cb8a0,pc,GH_OBJSTEP_UNSUPPORTED);
+   gh_object_step_status e=s->runtime.origin_sound(s->runtime.context,2,0x85,pc);if(e)return e;
+   p[0x2f5]=2;p[0x2f6]=p[0x2f7]=0;
+  }timer=(int16_t)(timer-1);memcpy(p+0x79c,&timer,2);return GH_OBJSTEP_OK;}
+ if(p[0x2f5]==2){int moving=0;
+  if(gh_om_sub_rotation_move_001c3f38(&s->sub_motion,&s->control_motion,number(s->runtime.init->enemies+0x548),*s->runtime.canonical_rate,&s->runtime.init->random,&moving,pc))return fail(s,*pc?*pc:0x1c3f38,pc,GH_OBJSTEP_UNSUPPORTED);
+  if(!moving){timer=15;memcpy(p+0x79c,&timer,2);p[0x761]=(uint8_t)!close;p[0x760]=0;p[0x2f5]=3;p[0x2f6]=p[0x2f7]=0;}return GH_OBJSTEP_OK;}
+ if(p[0x2f5]==3){if(timer<0){if(p[0x763]){
+    if(!s->runtime.lever_event)return fail(s,0x138d40,pc,GH_OBJSTEP_UNSUPPORTED);
+    gh_game_pl_camera *camera=NULL;gh_object_step_status e=s->runtime.lever_event(s->runtime.context,s->object,0,&camera,pc);if(e)return e;
+    if(!camera)return GH_OBJSTEP_ARGUMENT;if(s->environment_bound)s->environment.camera=camera;}
+   memset(p+0x2f4,0,4);
+  }timer=(int16_t)(timer-1);memcpy(p+0x79c,&timer,2);return GH_OBJSTEP_OK;}
+ return GH_OBJSTEP_OK; /* Original switch default. */
+}
+static gh_object_step_status om35f_open(gh_om_frame_state *s,uint32_t *pc)
+{
+ uint8_t *p=s->object->view.bytes;
+ /* A door without its room sound provider cannot start either motor.
+  * Keep the Sub and RNG untouched so this frame can be retried. */
+ if(!s->runtime_bound||!s->runtime.origin_sound)
+  return fail(s,p[0x2f4]==2?0x1bd8c8:0x1bd780,pc,GH_OBJSTEP_UNSUPPORTED);
+ if(p[0x2f4]==2){if(!p[0x774]){memset(p+0x2f4,0,4);return GH_OBJSTEP_OK;}return fail(s,0x1c6b68,pc,GH_OBJSTEP_UNSUPPORTED);}
+ if(p[0x2f4]!=1||!s->runtime.init||!s->runtime.canonical_rate)return fail(s,0x1bd780,pc,GH_OBJSTEP_ARGUMENT);
+ if(p[0x2f5]==0){if(p[0x774]==1)return GH_OBJSTEP_OK;
+  if(word(p+0x778))return fail(s,0x1c6b68,pc,GH_OBJSTEP_UNSUPPORTED);
+  if(!s->special_phase){s->sub_motion=(gh_om_sub_binding){0};s->control_motion=(gh_om_sub_rotation_call){0};s->special_phase=1;}
+  if(s->special_phase==1){const float offset[3]={0,number(p+0x770),0};
+   if(gh_om_sub_init_position_001c6898(&s->sub_motion,p+0x610,GH_OM_SUB_BYTES,&s->object->initialization->model,-1,30,offset,.2f,.2f,pc))return fail(s,*pc?*pc:0x1c6898,pc,GH_OBJSTEP_UNSUPPORTED);s->special_phase=2;}
+  gh_object_step_status e=s->runtime.origin_sound(s->runtime.context,2,0xba,pc);if(e)return e;
+  p[0x2f5]=p[0x775]=1;p[0x2f6]=p[0x2f7]=0;
+ }
+ if(p[0x2f5]==1){int moving=0;
+  if(gh_om_sub_position_move_001c3f38(&s->sub_motion,&s->control_motion,number(s->runtime.init->enemies+0x548),*s->runtime.canonical_rate,&s->runtime.init->random,&moving,pc))return fail(s,*pc?*pc:0x1c3f38,pc,GH_OBJSTEP_UNSUPPORTED);
+  if(!moving){p[0x774]=1;p[0x775]=0;memset(p+0x2f4,0,4);}}
+ return GH_OBJSTEP_OK;
+}
 static gh_object_step_status om34f_move(gh_om_frame_state *s,uint32_t *frontier)
 {
  uint8_t *p=s->object->view.bytes;const gh_om_init_state *state=common(s);
+ if(p[0x2f4])return om34f_turn(s,frontier);
  if(!s->special_phase){
-  if(p[0x2f4]){static const uint32_t methods[]={0x1a4650,0x1a47f8,0x1a49a8,0x1a4b70};return fail(s,p[0x2f4]<4?methods[p[0x2f4]]:0x1a4528,frontier,GH_OBJSTEP_UNSUPPORTED);}
   if(!p[0x760]&&!p[0x762]){
    const gh_title_player_view *player=s->environment.current_player;
    if(!s->environment_bound||!s->environment.player_binding_known||!player||!player->bytes||player->size<0x108||!player->alias_f0)
@@ -4364,8 +4432,6 @@ static gh_object_step_status om34f_move(gh_om_frame_state *s,uint32_t *frontier)
 
 static const gh_om_factory *r101_cylinder_factory(const gh_actor_model *model,unsigned mode);
 
-/* Cold original35E R0: damage inspection, empty secondary0, real1B0540
- * wall/floor motion. Thrown, bouncing, impact voices and emitted FX stay strict. */
 /* Original1B27A8 cold vertical domain. Keep real131E10 and132DA0
  * queries and the original displacement/drag order. No horizontal roll,
  * slope impulse, damage or sound-producing velocity is acknowledged here. */
@@ -5117,7 +5183,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   const unsigned mode=p[0x2f4];
   if(mode==0)p[0x775]=0; /* Original PMF0 1BD778, not opening1BD780. */
   else if(mode==3){gh_object_step_status e=remove_object(s,f);if(e)return e;}
-  else return fail(s,mode==1?0x1bd780:mode==2?0x1bd8c8:s->entry,f,GH_OBJSTEP_UNSUPPORTED);
+  else if(mode==1||mode==2){gh_object_step_status e=om35f_open(s,f);if(e)return e;}else return fail(s,s->entry,f,GH_OBJSTEP_UNSUPPORTED);
   s->phase=4;
  }
  if(s->phase==1&&s->object->source.type==0x40e){
@@ -5664,7 +5730,7 @@ gh_object_step_status gh_om_frame_bind_runtime(gh_om_frame_state*s,const gh_om_f
    old->throw_fuse_effect==b->throw_fuse_effect&&old->release_effect==b->release_effect&&old->fragment_atan_coeff==b->fragment_atan_coeff&&
    old->action_buttons==b->action_buttons&&old->resolve_actor==b->resolve_actor&&
    old->scene_tables==b->scene_tables&&old->drop_item==b->drop_item&&old->award_item==b->award_item&&
-   old->mount_release==b->mount_release?
+   old->mount_release==b->mount_release&&old->lever_event==b->lever_event?
    GH_OBJSTEP_OK:GH_OBJSTEP_ARGUMENT;
  }
  s->runtime=*b;s->runtime_bound=1;return GH_OBJSTEP_OK;

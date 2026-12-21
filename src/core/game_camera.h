@@ -9,6 +9,9 @@ typedef enum {GH_CAMERA_EXACT_UNAVAILABLE=0,GH_CAMERA_NATIVE_BINARY32_REFERENCE=
 typedef enum {GH_CAMERA_OK,GH_CAMERA_ARGUMENT,GH_CAMERA_BUSY,GH_CAMERA_UNSUPPORTED,GH_CAMERA_NUMERIC} gh_camera_status;
 typedef struct {gh_game_camera *identity;uint8_t fields[0x530];gh_camera_numeric_policy policy;
  int constructed;uint32_t failed_entry;} gh_game_pl_camera;
+typedef struct {gh_game_camera identity;gh_game_pl_camera camera;uint8_t move_stage;} gh_game_fixed_camera;
+/* Original CamManager+C90/138EB8 argument0; base cCamera, not a PlCamera. */
+gh_camera_status gh_game_camera_bind_fixed_00138eb8(gh_game_fixed_camera *,gh_game_init_state *,const float eye[3],const float target[3],uint32_t *);
 typedef struct {
  gh_game_camera identity;
  gh_game_pl_camera camera;
