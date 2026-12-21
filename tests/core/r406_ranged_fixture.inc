@@ -18,13 +18,14 @@ if(room_id==0x406){
  if(p[0x186b]!=4){C(!gh_game_mt_next_0030f348(&expected,&d));draws++;if(d&1u)v=9;}
  if(v!=9){C(!gh_game_mt_next_0030f348(&expected,&d));draws++;if(!(d&1u)&&r406_ranged_case&&r406_ranged_case!=5)v=7;}
  gh_enemy202_move attack={0};C(!gh_enemy202_move_bind_navigation(&attack,&nav)&&!gh_enemy202_move_bind_scene_jump(&attack,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&attack,&opacity)&&!gh_enemy202_move_bind_room_state(&attack,&room)&&!gh_enemy204_move_bind_springs(&attack,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&attack,NULL));
+ if(!r406_ranged_case)late_put((uint8_t*)&work+0x5e4,late_word((uint8_t*)&work+0x5e4)|0x40u);
  late_put((uint8_t*)&work+0x210,601);
  gh_actor_motion_status result=gh_enemy202_move_00208be0(&attack,&native_enemy,&player.view,elf,elf_bytes);
  fprintf(stderr,"R406 ranged v%u phase%u row%zx sample%08X result%d pc%X MT%u\n",p[0x2f7],p[0x2f6],(size_t)attack.reaction_resource_offset,late_word(p+0x430),result,attack.frontier,draws);
  C(p[0x2f7]==v&&!memcmp(&expected,&init->random,sizeof(expected)));
  gh_actor_motion*m=&native_enemy.motion.motion;const size_t row=v==9?0x278c:v==7?0x2910:0x28a8;
  C(m->bound&&m->complete&&m->original_call.complete&&m->original_call.release_previous&&m->original_call.blend_frames==10&&!m->original_call.start_frame_bits&&!m->original_call.flags&&m->motion.offset==late_word(native_enemy.entry.resource.bytes+row)&&m->sequence_offset==late_word(native_enemy.entry.resource.bytes+row+4));
- C(result&&attack.frontier==0x14fb48&&p[0x2f6]==1&&(late_word(p+0x16d4)&0x00400000u));
+ C(result&&attack.frontier==0x306528&&p[0x2f6]==1&&(late_word(p+0x16d4)&0x00400000u));
  C(late_word(p+0x5f0)==(r406_ranged_case&&r406_ranged_case!=5?(v==9?79u:24u):(v==9?59u:17u))&&late_word(p+0x5f4)==(v==9?79u:29u));
  C(gh_actor_motion_bound_r406_ranged(m));
  const gh_actor_motion_invocation call=m->original_call;
@@ -40,5 +41,24 @@ if(room_id==0x406){
  }
  C(gh_actor_motion_bound_r406_ranged(m));
  const gh_game_mt held=init->random;const uint32_t sample=late_word(p+0x430);uint8_t queue[12];memcpy(queue,p+0x3b0,12);
- for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&attack,&native_enemy,&player.view,elf,elf_bytes)&&attack.frontier==0x14fb48&&!memcmp(&held,&init->random,sizeof(held))&&sample==late_word(p+0x430)&&!memcmp(queue,p+0x3b0,12));
+ for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&attack,&native_enemy,&player.view,elf,elf_bytes)&&attack.frontier==0x306528&&!memcmp(&held,&init->random,sizeof(held))&&sample==late_word(p+0x430)&&!memcmp(queue,p+0x3b0,12));
+ C(!gh_enemy202_move_bind_impact(&attack,&fx));
+ result=gh_enemy202_move_00208be0(&attack,&native_enemy,&player.view,elf,elf_bytes);
+ fprintf(stderr,"R406 FX real resume result%d pc%X rows%u/%u cursor%u\n",result,attack.frontier,attack.death_effect_create.row,attack.death_effect_create.count,attack.death_effect_cursor);
+ C(!result&&attack.original_returned&&attack.death_effect_create.complete&&attack.death_effect_create.row==(v==6?17u:v==7?13u:21u));
+ C(!gh_effect_create_bind_trail_pools(effects,&pools));
+ unsigned born=0;
+ for(unsigned slot=0;slot<256;slot++)if(late_word(emit+0x26000+(slot>>5)*4)&(0x80000000u>>(slot&31))){
+  gh_effect_emitter_view view;C(!gh_effect_create_emitter_at(effects,slot,&view));
+  if((late_word(view.payload+0x18c)&0xffffu)==0xae){born++;C(gh_effect_registered_object_emitter_is_bound(effects,&view)&&view.part&&view.model==&native_enemy.entry.initialize.model.model);
+   const uint32_t config=late_word(view.payload+0x1e8);C(config==(!r406_ranged_case?2u:0u));
+   late_put(view.payload+0x1e8,config|4u);C(!gh_effect_registered_object_emitter_is_bound(effects,&view));late_put(view.payload+0x1e8,config);
+   const uint32_t state=late_word(p+0x2f4);late_put(p+0x2f4,0);C(gh_effect_registered_object_emitter_is_bound(effects,&view));late_put(p+0x2f4,state);
+   gh_effect_emitter_view wrong=view;wrong.serial++;C(!gh_effect_registered_object_emitter_is_bound(effects,&wrong));
+   const uint64_t gen=native_enemy.entry.resource.source.generation;native_enemy.entry.resource.source.generation++;C(!gh_effect_registered_object_emitter_is_bound(effects,&view));native_enemy.entry.resource.source.generation=gen;
+  }
+ }
+
+ C(born==(v==6?17u:v==7?13u:21u));
+ part_births+=born;
 }

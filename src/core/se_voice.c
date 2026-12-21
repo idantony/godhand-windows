@@ -3587,9 +3587,11 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
  const gh_enemy_entry *e=model->enemy_entry;
  const gh_late_boss *b=gh_late_boss_placement(&e->request,model->work->room);
  if(!b||model->root.size<0x568||w(model->root.bytes+0x564)!=b->dependency||
-    w(model->root.bytes+0x2f4)!=0x10600||m->blend_frames!=10||
+    (w(model->root.bytes+0x2f4)!=0x10600&&w(model->root.bytes+0x2f4)!=0x10700)||m->blend_frames!=10||
     !gh_actor_motion_matches_enemy_call(e,m,0,1,0))return 0;
- const size_t row=b->dependency==0x260?0x3050:b->dependency==0x264?0x3274:0;
+ if(b->dependency!=0x260&&b->dependency!=0x264)return 0;
+ const size_t row=h(model->root.bytes+0x2f4)==0x700?gh_enemy_chase_motion_row_00213ea8(b->dependency):
+    b->dependency==0x260?0x3050:0x3274;
  return row&&origin->resource==e->resource.bytes&&origin->resource_bytes==e->resource.file_extent&&
     origin->resource_bytes>=row+8&&m->motion.offset==w(origin->resource+row)&&
     origin->sequence_offset==w(origin->resource+row+4);

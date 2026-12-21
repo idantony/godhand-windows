@@ -2679,6 +2679,8 @@ static int enemy_pressure_request_bound(const gh_effect_create_call *c,const gh_
     c->configuration_scale_explicit&&c->configuration_nested_scale==w(c->request.actor->bytes+0x114);
 }
 
+#include "game_effect_r406_attack.h"
+#include "game_effect_r406_attack.inc"
 #include "game_effect_late_part.inc"
 
 static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_create_bindings*b){
@@ -2791,6 +2793,11 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
       row[0x128]||row[0x133]!=0x1a||row[0x136]))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
+ if(r406_attack_request(c,b)){
+  const unsigned n=c->request.index==4?17:c->request.index==5?13:21;
+  if(c->count!=n)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<n;i++)if(!r406_attack_row(c->owner,c->request.index,(gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }else
  if(late_part_request(c,b)){
   if(c->count!=1||!late_part_row(c->owner,late_part_profile((uint32_t)c->request.index<<16|c->request.bank),(gh_effect_view){entry.bytes+16,0x2f0}))
    return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
@@ -3684,6 +3691,10 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  c->slot=slot;c->serial=++e->native->serial;
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
  e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_melee_owner(c->configuration_model,actor,c->request.index)||shared_charge_owner(c->configuration_model,actor,c->request.index))?c->configuration_model:NULL};
+ if(r406_attack_request(c,b)){
+  emitter_metadata*m=e->native->slots+slot;const gh_enemy_entry*entry=b->model->enemy_entry;
+  m->r203_owner=(burst_owner){entry->b.pools,entry,entry->handle};m->source=entry->resource.source;m->provider_model=b->model;
+ }
  if(late_part_request(c,b)){
   emitter_metadata*m=e->native->slots+slot;m->provider_model=b->model;
   m->source=b->model->enemy_entry->resource.source;
@@ -4019,7 +4030,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(c->configuration_model&&(b->model!=c->configuration_model||
     b->work!=c->configuration_model->work||
-    (!late_part_request(c,b)&&!gh_om359_init_effect_request(b->model,c)&&!registered_attack_request(b->model,c->request.actor,c->request.index)&&
+    (!r406_attack_request(c,b)&&!late_part_request(c,b)&&!gh_om359_init_effect_request(b->model,c)&&!registered_attack_request(b->model,c->request.actor,c->request.index)&&
      !registered_short_counter_effect(b->model,c->request.actor,c->request.index)&&
      !r100_slide_owner(b->model,c->request.actor,c->request.index)&&
      !gh_effect_registered_em0a_melee_owner(b->model,c->request.actor,c->request.index)&&
@@ -6044,6 +6055,7 @@ static int r202_projectile_esp_bound(const gh_game_effects *e,const gh_effect_es
     r202_projectile_row(e,v->record);
 }
 int gh_effect_registered_object_emitter_is_bound(const gh_game_effects *effects,const gh_effect_emitter_view *v){
+ if(r406_attack_emitter_bound(effects,v))return 1;
  if(late_part_emitter_bound(effects,v))return 1;
  const emitter_metadata *projectile=r202_projectile_emitter(effects,v);if(projectile)return r202_projectile_emitter_bound(effects,v,projectile);
  if(om425_emitter_bound(effects,v))return 1;
@@ -6084,6 +6096,7 @@ int gh_effect_registered_object_root_emitter_is_bound(const gh_game_effects *eff
     (w(effects->native->emitters+0x26000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31)));
 }
 int gh_effect_registered_object_esp_is_bound(const gh_game_effects *effects,const gh_effect_esp_view *v){
+ if(r406_attack_esp_bound(effects,v))return 1;
  if(late_part_esp_bound(effects,v))return 1;
  const esp_metadata *projectile=r202_projectile_esp(effects,v);if(projectile)return r202_projectile_esp_bound(effects,v,projectile);
  if(om425_particle_bound(effects,v))return 1;
@@ -6170,7 +6183,8 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  uint8_t *payload=n->emitters+(size_t)slot*0x260;
  const int em6a_owner=m->provider_model&&m->r203_owner.handle&&w(payload+0x18c)==0x000c00c2u;
  const int late_part_owner=m->provider_model&&m->r203_owner.handle&&late_part_profile(w(payload+0x18c));
- const int with_owner=late_part_owner||em6a_owner||m->r302_attack||m->r202_projectile||m->r202_hold||m->r202_run||m->r203_hold||m->r203_evade_member||m->counter_handle||m->burst.handle||m->street_grab||m->arena_md2_recoil||
+ const int r406_owner=m->provider_model&&m->r203_owner.handle&&r406_attack_member(w(payload+0x18c));
+ const int with_owner=r406_owner||late_part_owner||em6a_owner||m->r302_attack||m->r202_projectile||m->r202_hold||m->r202_run||m->r203_hold||m->r203_evade_member||m->counter_handle||m->burst.handle||m->street_grab||m->arena_md2_recoil||
     (m->object.handle&&m->selector&&m->selector!=m->actor)||w(payload+0x18c)==0x00250000u||
     (m->provider_model&&event_attached_class2_record(m->record));
  *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=payload,.payload_size=0x260,.first_esp_child=m->first_esp_child,
@@ -6398,9 +6412,23 @@ int gh_effect_event_ev14_el5a_row(gh_effect_view row)
  }
 }
 
+/* R602 EFF/TBL1/EST3 is called by EV25's real EL15.303F94 treats
+ * -4 as an unbound cNode (-3 alone returns false); -2 selects actor root.
+ * Preserve the actor lifetime even when row2A0 is zero. */
+static unsigned event_el15_room_row(gh_effect_view row,const gh_title_player_view *actor,const gh_title_player_view *selector)
+{
+ if(!row.bytes||row.size!=0x2f0||!actor||(selector&&selector!=actor)||!actor->bytes||
+    actor->size<0x30e0||actor->original_vtable214!=0x44b528u||w(actor->bytes+0x214)!=0x44b528u||
+    (w(actor->bytes+0x2fc)>>16)!=0x615u)return 0;
+ static const uint64_t hashes[]={UINT64_C(0xd9dfd3bea56813b7),UINT64_C(0x751cb5d8c20d3ef4),UINT64_C(0x9c94016d370ddfd8),UINT64_C(0xd06ecfb69fff1b31),UINT64_C(0x99b1ee681dd06ebd),UINT64_C(0x09c6ce91e24cf368),UINT64_C(0xe1d27cda75bd7bf7)};
+ uint64_t hash=UINT64_C(14695981039346656037);for(unsigned i=0;i<0x2f0;i++){hash^=row.bytes[i];hash*=UINT64_C(1099511628211);}
+ for(unsigned i=0;i<sizeof(hashes)/sizeof(hashes[0]);i++)if(hash==hashes[i])return i+1;
+ return 0;
+}
 int gh_effect_event_actor_root_is_bound(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector)
 {
+ const unsigned el15=event_el15_room_row(row,actor,selector);if(el15==2||el15==3)return 1;
  if(!row.bytes||row.size!=0x2f0||!actor||selector||!actor->bytes||actor->size<0x300||
     actor->original_vtable214!=0x44b528u)return 0;
  const uint8_t *r=row.bytes;
@@ -6422,7 +6450,7 @@ int gh_effect_event_actor_root_is_bound(gh_effect_view row,const gh_title_player
 int gh_effect_event_without_part_is_bound(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector)
 {
- if(gh_effect_event_actor_root_is_bound(row,actor,selector))return 1;
+ if(event_el15_room_row(row,actor,selector)==1||gh_effect_event_actor_root_is_bound(row,actor,selector))return 1;
  if(actor&&!selector&&actor->bytes&&actor->size>=0x300&&actor->original_vtable214==0x44b528u&&
     (w(actor->bytes+0x2fc)>>16)==0x65au&&gh_effect_event_ev14_el5a_row(row)&&row.bytes[0xbe]==0xff)return 1;
  return row.bytes&&row.size==0x2f0&&actor&&!selector&&actor->bytes&&actor->size>=0x300&&
@@ -6446,6 +6474,7 @@ static int el10_short_trail(gh_effect_view row)
 
 int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector){
+ if(event_el15_room_row(row,actor,selector)>=4)return 1;
  if(!row.bytes||row.size!=0x2f0||!actor||(selector&&selector!=actor)||!actor->bytes||actor->size<0x300||
     actor->original_vtable214!=0x44b528u||row.bytes[0x136])return 0;
  unsigned kind=actor->bytes[0x2fe]|(unsigned)actor->bytes[0x2ff]<<8;
@@ -7713,7 +7742,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
     player_heat_activation_row(r,20)&&w(r+0x18c)==15;
   const int em03_ground=tag==0x000300a8u&&mode==UINT32_MAX&&!source.actor&&!source.selector&&
     r104_em03_ground_record(e,source.record,4);
-  if(!r203_hold&&!r203_evade&&!em03_ground&&!radial&&(!player_attachment||(!boost&&!boss_throw&&!heat_activation))){
+  if(!r406_attack_emitter_bound(e,&source)&&!r203_hold&&!r203_evade&&!em03_ground&&!radial&&(!player_attachment||(!boost&&!boss_throw&&!heat_activation))){
    *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
   }
  }
@@ -8127,7 +8156,7 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
  if((event_tag&0xffffu)==6&&(event_tag>>16)>=11&&(event_tag>>16)<=15&&
     w(v->record.bytes+0x128)==0xff000100u&&v->record.bytes[0xbe]==0xff&&!w(v->record.bytes+0x2a0))
   return event_ev13_distortion07_bound(e,v);
- if(r202_run_esp_bound(e,v)||r203_evade_esp_bound(e,v))return 1;
+ if(r406_attack_esp_bound(e,v)||r202_run_esp_bound(e,v)||r203_evade_esp_bound(e,v))return 1;
  const uint32_t tag=w(v->payload+0x23a);
  if(tag==0x003c0063u)return w(v->payload+0x10c)==UINT32_MAX&&gh_effect_player_attachment_esp_is_bound(e,v)&&r203_hold_row(e,v->record);
  if(tag==0x003d0058u){
@@ -8324,7 +8353,7 @@ unsigned gh_effect_esp_type16_copies(gh_game_effects*e,const gh_effect_esp_view*
 unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(!v||v->type!=0x15||v->payload_size!=0x400||v->record.size!=0x2f0)return 0;
- if(r203_evade_esp_bound(e,v))return w(v->record.bytes+0x18c)+1;
+ if(r406_attack_esp_bound(e,v)||r203_evade_esp_bound(e,v))return w(v->record.bytes+0x18c)+1;
  const uint32_t tag=w(v->payload+0x23a),mode=w(v->payload+0x10c);
  if(tag==0x000300a8u&&mode==UINT32_MAX&&!v->actor&&!v->selector&&
     r104_em03_ground_record(e,v->record,4))return 16;
@@ -8552,8 +8581,28 @@ static int ev09_short_chain(const gh_game_effects *e,const gh_effect_esp_view *v
     !w(r+0x148)&&w(r+0x14c)==0xbc23d70au&&!w(r+0x150);
 }
 
+/* EV25 EL15's room EST3 row2 is the authored root-space ESP09 trail.
+ * Keep its original registered row and creator identity after parent unlink. */
+static int event_el15_trail(const gh_game_effects *e,const gh_effect_esp_view *v)
+{
+ if(!e||!e->native||e->native->owner!=e||!v||v->type!=9||!v->payload||v->payload_size!=0x400||
+    v->creator_identity!=e->native->identity||w(v->payload+0x23a)!=0x00030001u||
+    event_el15_room_row(v->record,v->actor,v->selector)!=3)return 0;
+ const uintptr_t base=(uintptr_t)e->native->esp,at=(uintptr_t)v->payload;
+ if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
+ const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata*m=e->native->esps+slot;
+ if(!m->associated||m->quiesced||m->serial!=v->serial||m->emitter_serial!=v->emitter_serial||
+    m->emitter_slot!=v->emitter_slot||m->parent_emitter!=v->parent_emitter||m->parent_serial!=v->parent_serial||
+    m->initialized!=v->initialized||m->record.bytes!=v->record.bytes||m->record.size!=v->record.size||
+    m->type!=v->type||m->actor!=v->actor||m->selector!=v->selector||
+    !(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return 0;
+ gh_effect_view est;
+ return !gh_effect_est_at_00306030(e,1,3,&est)&&est.bytes&&est.size>=16+7*0x2f0&&
+    w(est.bytes+4)==7&&v->record.bytes==est.bytes+16+2*0x2f0;
+}
 int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
+ if(event_el15_trail(e,v))return 1;
  if(v&&v->type==0x24)return gh_effect_attack_esp_is_bound(e,v)||
     (v->payload&&v->payload_size==0x400&&street_melee_rows(w(v->payload+0x23a)>>16)&&
      gh_effect_devil_esp_is_bound(e,v));

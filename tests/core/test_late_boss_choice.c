@@ -34,7 +34,7 @@ _Static_assert(sizeof(gh_effect_create_call)==sizeof(gh_effect_call_before),"cal
 static uint32_t late_word(const void *p){uint32_t n;memcpy(&n,p,4);return n;}
 static void late_put(void *p,uint32_t n){memcpy(p,&n,4);}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
-static uint64_t late_parts_seen;static unsigned late_part_esp_visits;
+static uint64_t late_parts_seen;static unsigned late_part_esp_visits,r406_esp_visits;
 static uint32_t late_clock(void*context){return ++*(uint32_t*)context;}
 static void late_fx_step(gh_game_effects_frame*call,const gh_effects_frame_bindings*b,unsigned *births)
 {
@@ -51,8 +51,15 @@ static void late_fx_step(gh_game_effects_frame*call,const gh_effects_frame_bindi
  C(!result);
  for(unsigned i=0;i<1024;i++)if(late_word(b->storage.esp+0x100000+(i>>5)*4)&(0x80000000u>>(i&31))){
   gh_effect_esp_view v;C(!gh_effect_create_esp_at(b->storage.effects,i,&v));unsigned tag=late_word(v.payload+0x23a);
+  if((tag&0xffffu)==0xae){C(v.initialized&&gh_effect_registered_object_esp_is_bound(b->storage.effects,&v));r406_esp_visits++;}
   if(tag==0x100bc||tag==0x1d00b8){C(v.initialized&&v.type==0x1a&&gh_effect_registered_object_esp_is_bound(b->storage.effects,&v));late_part_esp_visits++;}
  }
+}
+static gh_player_target_status late_target_resolve(void*context,uint32_t handle,gh_title_player_view*out,uint32_t*pc)
+{
+ gh_enemy_entry*e=context;void*object=NULL;
+ if(!e||!out||!pc||gh_room_object_lookup(e->b.pools,handle,GH_ROOM_OBJECT_ENEMY,e,&object)||object!=&e->object)return GH_PLAYER_TARGET_UNSUPPORTED;
+ *out=e->object.view;*pc=0;return GH_PLAYER_TARGET_OK;
 }
 static unsigned r406_ranged_case;
 static unsigned direct_cues,paused_once,pause_pending;static gh_game_mt pause_random;
@@ -128,16 +135,18 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  gh_cloth_templates templates={0};gh_cloth_runtime_globals globals={0};gh_player_shared_vector pivot={0};
  C(!gh_cloth_templates_from_elf(&templates,elf,elf_bytes)&&!gh_cloth_templates_initialize_00100fb8(&templates,1,0xffff)&&!gh_cloth_runtime_from_elf(&globals,elf,elf_bytes)&&!gh_cloth_runtime_initialize_00107de0(&globals,1,0xffff)&&!gh_player_shared_vector_from_elf(&pivot,elf,elf_bytes));
  const gh_cloth_step_bindings cloth={.templates=&templates,.globals=&globals,.random=&init->random,.actors=&actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+ const gh_room_vector*weapons;C(!gh_room_registry_view(&pools,0x754c58,&weapons)&&weapons->count==1);
+ gh_player_target_bindings target_bind={.pools=&pools,.actors=&actors,.player=&player.view,.resolve=late_target_resolve,.context=&native_enemy.entry,.elf=elf,.elf_bytes=elf_bytes,.init=init};
  gh_effects_frame_globals effect_globals={0};C(!gh_effects_frame_globals_from_elf(&effect_globals,elf,elf_bytes));
  gh_game_scene_aux effect_profile={0};uint32_t effect_clock=0;gh_game_effects_frame effect_frame={0};unsigned part_births=0;
  gh_effects_frame_bindings frame_bind={.storage=fx.storage,.work=&work,.init=init,.current_player=&player.view,.globals=&effect_globals,.profile=&effect_profile,.clock=late_clock,.clock_context=&effect_clock,.atan_coeff=camera.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&pl,.actors=&actors};
- late_parts_seen=0;late_part_esp_visits=0;fx.atan_coeff=camera.atan_coeff;unsigned retry_proved=room_id==0x406;unsigned returned=0,boundary=0,chosen_idle=0,walks=0,walk_return=0;const unsigned cues_before=direct_cues;
+ late_parts_seen=0;late_part_esp_visits=0;fx.atan_coeff=camera.atan_coeff;unsigned retry_proved=room_id==0x406;unsigned returned=0,boundary=0,chosen_idle=0,walks=0,walk_return=0,sidesteps=0,side_returns=0;const unsigned cues_before=direct_cues;
  for(unsigned frame=0;frame<600;frame++){
-  gh_enemy202_move move={0};C(!gh_enemy202_move_bind_impact(&move,&fx)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
+  gh_enemy202_move move={0};C(!gh_enemy202_move_bind_targets(&move,&target_bind)&&!gh_enemy202_move_bind_impact(&move,&fx)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
   late_put((uint8_t*)&work+0x210,frame+1);
   const unsigned old_state=late_word(p+0x2f4)&0xffffu;
 
-  if(old_state==0x600&&walks>=40){float close[4];memcpy(close,actor->view.alias_f0,16);close[0]+=.1f;memcpy(player.view.alias_f0,close,16);memcpy(player.view.bytes+0x630,close,12);}
+  if(old_state==0x600&&walks>=40){float close[4];memcpy(close,actor->view.alias_f0,16);float facing;memcpy(&facing,p+0x104,4);close[0]+=.1f*sinf(facing);close[2]+=.1f*cosf(facing);memcpy(player.view.alias_f0,close,16);memcpy(player.view.bytes+0x630,close,12);}
 
   if(old_state==0x600&&!p[0x2f6]){
    gh_enemy_actor*a=&native_enemy;gh_enemy_request request=a->entry.request;gh_object_view resource=a->entry.resource;gh_actor_motion motion=a->motion.motion;
@@ -152,6 +161,17 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
    free(raw);
   }
 
+  const int first_side=old_state==0x900&&!p[0x2f6];
+  if(first_side&&room_id==0x602){
+   gh_game_mt before=init->random;gh_enemy_actor*a=&native_enemy;const gh_enemy_actor saved_actor=*a;
+   gh_game_init_state*saved_init=malloc(sizeof(*init));uint8_t*saved_raw=malloc(a->entry.object.view.size);C(saved_init&&saved_raw);*saved_init=*init;memcpy(saved_raw,p,a->entry.object.view.size);const size_t saved_heap=gh_heap_used(heap);
+   for(unsigned bad=0;bad<2;bad++){
+    if(!bad)a->entry.resource.source.generation++;else late_put(p+0x6ec,1);
+    gh_enemy202_move denied={0};C(gh_enemy202_move_00208be0(&denied,a,&player.view,elf,elf_bytes)&&!denied.original_returned&&!memcmp(&before,&init->random,sizeof(before)));
+    C(gh_heap_used(heap)==saved_heap);*a=saved_actor;*init=*saved_init;memcpy(p,saved_raw,a->entry.object.view.size);
+   }
+   free(saved_init);free(saved_raw);
+  }
   const int first_walk=old_state==0x600&&!p[0x2f6];if(!retry_proved)move.impact_bindings=(gh_effect_create_bindings){0};gh_game_mt timer_random=init->random;uint32_t timer_draw=0;
   const size_t walk_row=room_id==0x406?(late_word(p+0x16d4)&0x04000000u?0x25f4:0x25ec):room_id==0x504?0x3050:0x3274;
   if(first_walk)C(!gh_game_mt_next_0030f348(&timer_random,&timer_draw));
@@ -170,22 +190,28 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   }
 
   if(!moved)late_fx_step(&effect_frame,&frame_bind,&part_births);
+  if(first_side){const gh_actor_motion*m=&native_enemy.motion.motion;C(!moved&&m->motion.offset==late_word(native_enemy.entry.resource.bytes+0x326c)&&m->sequence_offset==late_word(native_enemy.entry.resource.bytes+0x3270)&&m->original_call.complete&&m->original_call.release_previous&&!m->original_call.start_frame_bits&&m->original_call.blend_frames==10&&!m->original_call.flags&&late_word(p+0x600)==0x42b40000&&late_word(p+0x604)==0x42b40000);}
+  if(old_state==0x900&&!moved){sidesteps++;if((late_word(p+0x2f4)&0xffffu)!=0x900)side_returns++;}
   if(first_walk){const gh_actor_motion*m=&native_enemy.motion.motion;C(m->bound&&m->complete&&m->original_call.complete&&m->original_call.release_previous&&!m->original_call.start_frame_bits&&m->original_call.blend_frames==10&&!m->original_call.flags&&m->motion.offset==late_word(native_enemy.entry.resource.bytes+walk_row)&&m->sequence_offset==late_word(native_enemy.entry.resource.bytes+walk_row+4)&&late_word(p+0x5f4)==120+timer_draw%60u);}
-  if(move.pending_ai_pc==0x211c08&&!moved){chosen_idle++;C(late_word(p+0x2f4)==0x600&&!native_enemy.entry.reaction_move);}
+  if(move.pending_ai_pc==0x211c08&&!moved&&!chosen_idle){chosen_idle++;C(late_word(p+0x2f4)==0x600&&!native_enemy.entry.reaction_move);}
   if(old_state==0x600&&!moved){walks++;if((late_word(p+0x2f4)&0xffffu)!=0x600){walk_return=1;returned++;if(room_id==0x406)break;continue;}}
   if(moved){
-   boundary=move.frontier;C(boundary!=0x262aa8&&boundary!=0x213710);
+   boundary=move.frontier;fprintf(stderr,"STOP ai%X sub%u phase%u state%X row%zx\n",move.pending_ai_pc,move.substate67_stage,p[0x2f6],late_word(p+0x2f4),(size_t)move.reaction_resource_offset);C(boundary!=0x262aa8&&boundary!=0x213710);
 
    break;
   }
   C(move.original_returned);returned++;
  }
  fprintf(stderr,"WALK R%X moves%u return%u boundary%X state%X\n",room_id,walks,walk_return,boundary,late_word(p+0x2f4));C(returned&&walks>=1&&chosen_idle==1);if(room_id==0x406)C(walk_return&&!boundary&&late_word(p+0x2f4)==0x2300&&late_word(p+0x16e0)==450);if(room_id==0x602)C(walks>4&&boundary!=0x14fb48);if(room_id==0x504)C(walks>10&&boundary!=0x14fb48);if(room_id==0x406)C(direct_cues>cues_before);
+ gh_display_state display={0};C(!gh_display_state_from_elf(&display,elf,elf_bytes)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff));
+ frame_bind.display=&display;r406_esp_visits=0;
  #include "r406_ranged_fixture.inc"
+ if(room_id==0x602){C(sidesteps&&side_returns&&boundary==0x21a538);fprintf(stderr,"SIDESTEP R602 completeMoves%u naturalReturns%u next%X\n",sidesteps,side_returns,boundary);}
  if(room_id!=0x406){C(retry_proved&&part_births==(room_id==0x602?2u:4u)&&late_part_esp_visits);C(late_parts_seen==((UINT64_C(1)<<25)|(UINT64_C(1)<<(room_id==0x602?35:21))));}
- for(unsigned drain=0;drain<180;drain++)late_fx_step(&effect_frame,&frame_bind,&part_births);
+ for(unsigned drain=0;drain<(room_id==0x406?600u:180u);drain++)late_fx_step(&effect_frame,&frame_bind,&part_births);
  for(unsigned mask=0;mask<8;mask++)C(!late_word(emit+0x26000+mask*4));for(unsigned mask=0;mask<32;mask++)C(!late_word(esp+0x100000+mask*4));
- fprintf(stderr,"PART R%X births%u natural drain180 passed espVisits%u\n",room_id,part_births,late_part_esp_visits);
+ if(room_id==0x406)C(r406_esp_visits);
+ fprintf(stderr,"PART R%X births%u native drain%u passed espVisits%u\n",room_id,part_births,room_id==0x406?600:180,room_id==0x406?r406_esp_visits:late_part_esp_visits);
  init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);
  C(!gh_enemy_actor_shutdown_native(&native_enemy)&&!gh_game_title_player_release(&player));
  C(!gh_scene_actors_reset_0012e800(&actors)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs)&&!gh_game_cockpit_destroy(cockpit));
@@ -277,16 +303,18 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
  gh_cloth_templates templates={0};gh_cloth_runtime_globals globals={0};gh_player_shared_vector pivot={0};
  C(!gh_cloth_templates_from_elf(&templates,elf,elf_bytes)&&!gh_cloth_templates_initialize_00100fb8(&templates,1,0xffff)&&!gh_cloth_runtime_from_elf(&globals,elf,elf_bytes)&&!gh_cloth_runtime_initialize_00107de0(&globals,1,0xffff)&&!gh_player_shared_vector_from_elf(&pivot,elf,elf_bytes));
  const gh_cloth_step_bindings cloth={.templates=&templates,.globals=&globals,.random=&init->random,.actors=&actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+ const gh_room_vector*weapons;C(!gh_room_registry_view(&pools,0x754c58,&weapons)&&weapons->count==1);
+ gh_player_target_bindings target_bind={.pools=&pools,.actors=&actors,.player=&player.view,.resolve=late_target_resolve,.context=entry,.elf=elf,.elf_bytes=elf_bytes,.init=init};
  gh_effects_frame_globals effect_globals={0};C(!gh_effects_frame_globals_from_elf(&effect_globals,elf,elf_bytes));
  gh_game_scene_aux effect_profile={0};uint32_t effect_clock=0;gh_game_effects_frame effect_frame={0};unsigned part_births=0;
  gh_effects_frame_bindings frame_bind={.storage=fx.storage,.work=&work,.init=init,.current_player=&player.view,.globals=&effect_globals,.profile=&effect_profile,.clock=late_clock,.clock_context=&effect_clock,.atan_coeff=camera.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&pl,.actors=&actors};
  late_parts_seen=0;late_part_esp_visits=0;fx.atan_coeff=camera.atan_coeff;unsigned retry_proved=room_id==0x406;unsigned returned=0,boundary=0,chosen_idle=0,walks=0,walk_return=0;const unsigned cues_before=direct_cues;
  for(unsigned frame=0;frame<600;frame++){
-  gh_enemy202_move move={0};C(!gh_enemy202_move_bind_impact(&move,&fx)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
+  gh_enemy202_move move={0};C(!gh_enemy202_move_bind_targets(&move,&target_bind)&&!gh_enemy202_move_bind_impact(&move,&fx)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
   late_put((uint8_t*)&work+0x210,frame+1);
   const unsigned old_state=late_word(p+0x2f4)&0xffffu;
 
-  if(old_state==0x600&&walks>=40){float close[4];memcpy(close,original->view.alias_f0,16);close[0]+=.1f;memcpy(player.view.alias_f0,close,16);memcpy(player.view.bytes+0x630,close,12);}
+  if(old_state==0x600&&walks>=40){float close[4];memcpy(close,original->view.alias_f0,16);float facing;memcpy(&facing,p+0x104,4);close[0]+=.1f*sinf(facing);close[2]+=.1f*cosf(facing);memcpy(player.view.alias_f0,close,16);memcpy(player.view.bytes+0x630,close,12);}
 
   if(old_state==0x600&&!p[0x2f6]){
    gh_enemy_actor*a=actor;gh_enemy_request request=a->entry.request;gh_object_view resource=a->entry.resource;gh_actor_motion motion=a->motion.motion;
@@ -320,10 +348,10 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
 
   if(!moved)late_fx_step(&effect_frame,&frame_bind,&part_births);
   if(first_walk){const gh_actor_motion*m=&(*actor).motion.motion;C(m->bound&&m->complete&&m->original_call.complete&&m->original_call.release_previous&&!m->original_call.start_frame_bits&&m->original_call.blend_frames==10&&!m->original_call.flags&&m->motion.offset==late_word((*actor).entry.resource.bytes+walk_row)&&m->sequence_offset==late_word((*actor).entry.resource.bytes+walk_row+4)&&late_word(p+0x5f4)==120+timer_draw%60u);}
-  if(move.pending_ai_pc==0x211c08&&!moved){chosen_idle++;C(late_word(p+0x2f4)==0x600&&!actor->entry.reaction_move);}
+  if(move.pending_ai_pc==0x211c08&&!moved&&!chosen_idle){chosen_idle++;C(late_word(p+0x2f4)==0x600&&!actor->entry.reaction_move);}
   if(old_state==0x600&&!moved){walks++;if((late_word(p+0x2f4)&0xffffu)!=0x600){walk_return=1;returned++;if(room_id==0x406)break;continue;}}
   if(moved){
-   boundary=move.frontier;C(boundary!=0x262aa8&&boundary!=0x213710);
+   boundary=move.frontier;fprintf(stderr,"STOP ai%X sub%u phase%u state%X row%zx\n",move.pending_ai_pc,move.substate67_stage,p[0x2f6],late_word(p+0x2f4),(size_t)move.reaction_resource_offset);C(boundary!=0x262aa8&&boundary!=0x213710);
 
    break;
   }

@@ -1,3 +1,4 @@
+#include "game_effect_r406_attack.h"
 #include "game_esp_create.h"
 #include "game_effect_em6a.h"
 #include "game_effect_event_ev14.h"
@@ -548,12 +549,14 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
  if(view.type==0x15&&c->stage==10){
   /* With authored detach delay zero, 2F2898 records the world position. */
   const unsigned count=gh_effect_esp_type15_copies(b->storage.effects,&view);
-  if(!count||w(p+0xf0)!=0x44ef08u||p[0x103]||w(r+0x16c)||w(r+0x170)||
-     w(r+0x18c)!=count-1||(w(p+0x23a)!=0x00240000u&&w(r+0x13c)!=0x3e4ccccdu))
+  if(!count||w(p+0xf0)!=0x44ef08u||(p[0x103]&&!(p[0x103]==255&&gh_effect_r406_attack_esp_is_bound(b->storage.effects,&view)))||w(r+0x16c)||w(r+0x170)||
+     w(r+0x18c)!=count-1||(w(p+0x23a)!=0x00240000u&&w(r+0x13c)!=0x3e4ccccdu&&!gh_effect_r406_attack_esp_is_bound(b->storage.effects,&view)))
    return fail(c,0x2f2898,GH_EFFECT_UNSUPPORTED);
   uint32_t pc=0;
   float origin[4];
-  status=gh_effect_node_world_position_native(b->storage.effects,0,c->slot,c->serial,
+  /* Original2F2934 chooses local2B6310 for signed part=-1. */
+  if(p[0x103]==255){memcpy(origin,p+0x40,16);status=GH_EFFECT_OK;}
+  else status=gh_effect_node_world_position_native(b->storage.effects,0,c->slot,c->serial,
      origin,b->policy,&pc);
   if(status)return fail(c,pc?pc:0x2b6160,status);
   put(p+0x2b0,0);put(p+0x2b4,0);put(p+0x2b8,count);
