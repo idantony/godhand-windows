@@ -9897,7 +9897,7 @@ static gh_scene_status room_r604_init(void*context,uint32_t*pc)
   }s->r604_stage++;
  }
  if(s->r604_stage==6){gh_om_object*arm=NULL;if(room_r206_find(s,"arm",0x42b,&arm,pc))return GH_SCENE_CALLEE;
-  if(arm){uint32_t changed;if(gh_collision_scroll_set_enabled_001332d0(&s->scene_tables,&s->r100.collision,"EX_WAL02",1,&changed)){*pc=0x1332d0;return GH_SCENE_CALLEE;}*pc=0x1500;s->frontier_module_code=64;return GH_SCENE_UNSUPPORTED;}
+  if(arm){uint32_t changed;if(gh_collision_scroll_set_enabled_001332d0(&s->scene_tables,&s->r100.collision,"EX_WAL02",1,&changed)){*pc=0x1332d0;return GH_SCENE_CALLEE;}if(gh_ol2b_control(arm,0x1804f8,pc))return GH_SCENE_CALLEE;}
   s->r604_stage=7;
  }
  if(s->r604_stage==7){if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,10,1,pc))return GH_SCENE_CALLEE;s->r604_stage=8;}
@@ -9921,7 +9921,7 @@ static gh_scene_status room_r604_move(void*context,uint32_t*pc)
  gh_game_services*s=context;if(!s||!pc||!s->module.bound||s->module.room!=0x604||s->module.move_offset!=0x2c0||s->r604_stage!=18||!s->r604_work.pointer)return GH_SCENE_ARGUMENT;
  *pc=0;if(u32((uint8_t*)s->b.work+0x5ec)&0x20000000u)return GH_SCENE_OK;
  gh_om_object*arm=NULL;if(room_r206_find(s,"arm",0x42b,&arm,pc))return GH_SCENE_CALLEE;
- if(arm){*pc=0x1648;s->frontier_module_code=64;return GH_SCENE_UNSUPPORTED;}
+ if(arm){int state;if(gh_ol2b_get_state_00180688(arm,&state,pc))return GH_SCENE_CALLEE;if(state!=1)return GH_SCENE_OK;}
  /* Original15E0 absent-arm getState is1, then16F0 tests Zippo.isFire.
   * A missing Zippo returns0; the work counter is not initialized or reset. */
  gh_om_object*zippo=NULL;if(room_r206_find(s,"Zippo",0x42c,&zippo,pc))return GH_SCENE_CALLEE;

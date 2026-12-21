@@ -97,6 +97,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x354)return 0x427690;
  if(om_kind(actor)==0x421)return 0x421f20;if(om_kind(actor)==0x422)return 0x421fe8;
  if(om_kind(actor)==0x426)return 0x422308;
+ if(om_kind(actor)==0x42b)return 0x422560;
  if(om_kind(actor)==0x423)return 0x4220b0;if(om_kind(actor)==0x424)return 0x422178;if(om_kind(actor)==0x428)return 0x4223d0;
  if(om_kind(actor)==0x429)return 0x422498;if(om_kind(actor)==0x420)return 0x421e38;if(om_kind(actor)==0x42d)return 0x422770;
  if(om_kind(actor)==0x35d)return 0x428090;
@@ -190,6 +191,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
   return om_kind(actor)==0x3eb&&actor->view.size>=0x610&&
          actor->initialization->stage==3?actor:NULL;
  }
+ if(om_kind(actor)==0x42b)return gh_ol2b_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x425){const gh_ol25_state*s=(const gh_ol25_state*)actor->initialization;
   return !actor->runtime_created&&actor->view.size==0x600&&s->stage==3&&s->common.stage==3&&
    actor->resource_manager&&!gh_game_objects_validate_source(actor->resource_manager,&actor->resource.source,
@@ -356,7 +358,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x33f:return 0x19f130;
  case 0x346:return 0x1a0df0;
  case 0x314:return 0x192028;
- case 0x423:return 0x17e8b0;case 0x424:return 0x17ead0;case 0x428:return 0x17f2f8;case 0x354:return 0x1a81d8;case 0x426:return 0x17ee78;case 0x429:return 0x17f5a8;case 0x420:return 0x17d460;case 0x42d:return 0x1816c0;
+ case 0x42b:return 0x17fc30;case 0x423:return 0x17e8b0;case 0x424:return 0x17ead0;case 0x428:return 0x17f2f8;case 0x354:return 0x1a81d8;case 0x426:return 0x17ee78;case 0x429:return 0x17f5a8;case 0x420:return 0x17d460;case 0x42d:return 0x1816c0;
  case 0x35d:return 0x1ae8b0;case 0x35e:return 0x1b02c8;case 0x35f:return 0x1b0ba8;case 0x40a:return 0x170f38;case 0x40d:return 0x171b48;case 0x41d:return 0x17c4e0;
  case 0x308:return 0x18a620;
  case 0x309:return 0x18b318;
@@ -796,7 +798,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
     *a_created=0;
    }
-  }else if(om_kind(object)==0x421||om_kind(object)==0x422||om_kind(object)==0x426||om_kind(object)==0x429||om_kind(object)==0x3b0||om_kind(object)==0x425||om_kind(object)==0x353||om_kind(object)==0x356||om_kind(object)==0x358||
+  }else if(om_kind(object)==0x42b||om_kind(object)==0x421||om_kind(object)==0x422||om_kind(object)==0x426||om_kind(object)==0x429||om_kind(object)==0x3b0||om_kind(object)==0x425||om_kind(object)==0x353||om_kind(object)==0x356||om_kind(object)==0x358||
            om_kind(object)==0x35b||om_kind(object)==0x34e||om_kind(object)==0x40b||om_kind(object)==0x40f||om_kind(object)==0x41e||om_kind(object)==0x35e||om_kind(object)==0x35f||om_kind(object)==0x40a||om_kind(object)==0x40d||om_kind(object)==0x41d||om_kind(object)==0x424||om_kind(object)==0x3eb||
            om_kind(object)==0x311||om_kind(object)==0x3bd||gh_om_runtime_field_item(om_kind(object))||
            om_kind(object)==0x3da||om_kind(object)==0x308||om_kind(object)==0x351||r101_currency_item(object)){
@@ -1004,7 +1006,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  if(kind==0x301||kind==0x325)return factory->bindings.work!=NULL;
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
- return kind==0x421||kind==0x422||kind==0x426||kind==0x429||kind==0x420||kind==0x42d||kind==0x423||kind==0x428||kind==0x425||gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||gh_om_simple_box_kind(kind)||(gh_om_placed_weapon_kind(kind)&&kind!=0x382)||kind==0x35a||kind==0x34f||kind==0x40a||kind==0x40d||kind==0x41d||kind==0x424;
+ return kind==0x42b||kind==0x421||kind==0x422||kind==0x426||kind==0x429||kind==0x420||kind==0x42d||kind==0x423||kind==0x428||kind==0x425||gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||gh_om_simple_box_kind(kind)||(gh_om_placed_weapon_kind(kind)&&kind!=0x382)||kind==0x35a||kind==0x34f||kind==0x40a||kind==0x40d||kind==0x41d||kind==0x424;
 }
 
 int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,
