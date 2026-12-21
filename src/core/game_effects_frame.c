@@ -235,6 +235,9 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
   (current->part?gh_effect_devil_emitter_is_bound(effects,current):
                  gh_effect_transform_root_emitter_is_bound(effects,current));
  const unsigned room=s->b.work->room;
+ const uint32_t profile=w(p+0x18c);
+ const int ambient_radial=(profile&0xffffu)==3&&
+    gh_effect_ambient_radial_row_is_bound(effects,profile>>16,current->record);
  const int small=w(p+0x18c)==3&&
     ((room==0x404&&(r[0xbc]==6||r[0xbc]==8))||
      (room==0x406&&(r[0xbc]==4||r[0xbc]==7||r[0xbc]==8))||
@@ -243,7 +246,7 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const int r506_ring=room==0x506&&w(p+0x18c)==0x10003&&w(r+0xbc)==0xff030cu&&
     w(r+0x248)==0x3fcccccdu&&gh_effect_ambient_row_is_bound(effects,1,current->record);
  if((!burst&&(current->actor||current->selector||current->part||current->model))||p[0x254]||
-    r[0x128]!=2||r[0x133]!=0||r[0x137]||(!r506_ring&&r[0xbd]>1)||(!small&&r[0xbc]<9)||r[0xbc]>16||
+    r[0x128]!=2||r[0x133]!=0||r[0x137]||(!r506_ring&&r[0xbd]>1)||(!small&&!ambient_radial&&r[0xbc]<9)||(!ambient_radial&&r[0xbc]>16)||
     w(r+0x258)||(w(r)&0x10000u)||w(r+0x1c0)!=0x3f800000u||
     w(r+0x1c4)||w(r+0x1c8)||w(r+0x1cc)||
     w(p+0x11c)||w(p+0x120)||w(p+0x124)||w(p+0x178)!=0x80000000u)

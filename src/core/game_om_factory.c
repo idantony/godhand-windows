@@ -304,9 +304,10 @@ int gh_om_placed_item_class(const gh_om_object *o,int16_t room)
     (word(o->view.bytes+0x2fc)>>16)!=o->source.type)return 0;
  const uint32_t parameter=word(o->source.bytes+0x20);
  if(o->source.type==0x3d0||o->source.type==0x3d9||o->source.type==0x3e1||o->source.type==0x3e2)return !parameter;
- /* R206 uses D0, R301 uses 2C3, R302 and R700 leave the ID unset. */
+ /* R206 uses D0, R301 uses 2C3, R802 uses E1. The other three omit the ID. */
  return o->source.type==0x3da&&((room==0x206&&parameter==0xd0)||(room==0x301&&parameter==0x2c3)||
-                              ((room==0x302||room==0x700)&&!parameter));
+                              (room==0x802&&parameter==0xe1)||
+                              ((room==0x302||room==0x604||room==0x700)&&!parameter));
 }
 
 unsigned gh_om_roulette_orbs(uint32_t kind)

@@ -171,6 +171,12 @@ gh_video_error gh_video_poll(gh_video_player*p,gh_video_status*out){
 #if !defined(GH_NATIVE_STARTUP_QA)
  if(p->width==640&&!p->eof&&gh_native_media_observation_enabled()){
 #else
+ /* Only the CPU replay sink consumes PCM synchronously. Allow it
+  * one real staff picture per poll, independent of the logo tape. */
+ if(p->width==512&&p->started&&(p->header.dwFlags&WHDR_DONE)){
+  const char *fast=getenv("GODHAND_QA_CPU_FAST_MOVIE_POLLS");
+  if(fast&&!strcmp(fast,"1"))consume=1;
+ }
  if(p->width==640&&!p->eof){
 #endif
      const unsigned long poll=p->qa_schedule.poll++;

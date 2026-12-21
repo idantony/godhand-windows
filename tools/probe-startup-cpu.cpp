@@ -534,8 +534,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             // Only the CPU sink completes the submitted PCM synchronously.
             if(fast_movie){
                 if(!snapshot.movie_video.audio_done||snapshot.movie_video.video_eof||
-                   snapshot.movie_video.frames_presented!=sink.movie)
-                    return fail("scheduled Movie0 sink state");
+                   snapshot.movie_video.frames_presented!=sink.movie_frame)
+                    return fail("scheduled movie sink state");
+                if(sink.clip_width==512)continue; // Staff roll has its own frame clock.
                 ++movie_sleeps_omitted;
                 continue;
             }

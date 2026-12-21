@@ -2093,6 +2093,17 @@ int gh_effect_ambient_row_is_bound(gh_game_effects *owner,uint32_t index,gh_effe
  return 0;
 }
 
+int gh_effect_ambient_radial_row_is_bound(gh_game_effects *e,uint32_t index,gh_effect_view row)
+{
+ if(!gh_effect_ambient_row_is_bound(e,index,row))return 0;
+ const uint8_t *r=row.bytes;float radius;memcpy(&radius,r+0x248,4);
+ return w(r)==0x1e300010u&&w(r+4)==0x00800000u&&(int8_t)r[0xbc]>0&&r[0xbd]<=1&&
+  r[0xbe]==0xff&&!r[0xbf]&&w(r+0xc0)==0x00010000u&&w(r+0x128)==0xff000102u&&
+  w(r+0x130)==1&&!r[0x136]&&!r[0x137]&&w(r+0x1c0)==0x3f800000u&&
+  !w(r+0x1c4)&&!w(r+0x1c8)&&!w(r+0x1cc)&&isfinite(radius)&&radius>=0&&
+  !w(r+0x24c)&&!w(r+0x250)&&!w(r+0x254)&&!w(r+0x258)&&!r[0x27c]&&!w(r+0x2a0);
+}
+
 static gh_effect_status storage(gh_effect_create_call*c,const gh_effect_create_bindings*b){
  const gh_effect_release_bindings*s=&b->storage;gh_game_effects*e=s->effects;if(!e||!e->ready||!s->esp||s->esp_bytes<0x100180||!s->emitters||s->emitter_bytes<0x26060)return GH_EFFECT_ARGUMENT;
  if(c->owner&&c->owner!=e)return GH_EFFECT_ARGUMENT;c->owner=e;
@@ -3080,7 +3091,9 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
     c->count==2&&c->row==1&&w(r)==0x1efe8010u&&w(r+4)==0x00800000u&&
     w(r+0xbc)==0xff030cu&&!w(r+0xc0)&&w(r+0x128)==0xff000102u&&w(r+0x130)==1&&
     !w(r+0x134)&&w(r+0x248)==0x3fcccccdu&&!w(r+0x24c)&&!w(r+0x250)&&!w(r+0x254)&&!r[0x27c];
- const int curved=ambient_class2||r506_ring||event_class2(c,b,r)||
+ const int ambient_radial=c->configuration_305e88&&c->request.bank==3&&!c->request.actor&&
+    !c->event_row_actor&&!b->model&&gh_effect_ambient_radial_row_is_bound(c->owner,c->request.index,(gh_effect_view){r,0x2f0});
+ const int curved=ambient_class2||ambient_radial||r506_ring||event_class2(c,b,r)||
      (burst&&c->request.index==0x3d&&!c->row&&r==c->est.bytes+16&&transform_burst_class2(r));
  if(r[0x128]&&!curved)
   return fail(c,r[0x128]==1?0x304d70:r[0x128]==2?0x304db0:r[0x128]==3?0x304df0:0x304d48,GH_EFFECT_UNSUPPORTED);
@@ -3295,7 +3308,10 @@ static gh_effect_status initialize_record(gh_effect_create_call*c,const gh_effec
  int part=c->configuration_part4_stun?4:c->configuration_held_impact_part_zero?0:(int8_t)r[0xbe];if(part==-3){/* Original303A30 false -> original3005D8 marks pendingfree. */unsigned off=(c->slot>>5)*4;ww(b->storage.emitters+0x26020+off,w(b->storage.emitters+0x26020+off)|(0x80000000u>>(c->slot&31)));c->original_return=0;c->complete=1;return GH_EFFECT_OK;}
  if(part>=0){const gh_actor_model *model=c->configuration_2fa158?c->event_row_model:b->model;if(!model||!model->parts_ready||!m->actor||model->root.bytes!=m->actor->bytes)return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);const gh_actor_part*view;if(gh_actor_model_part_at(model,(unsigned)part,&view))return fail(c,0x303a30,GH_EFFECT_BOUNDS);m->model=model;m->part_index=(uint32_t)part;m->part_handle=view->handle;}
  else if(part==-2){if(!m->actor)return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);}
- else if(w(p+0xf0)==0x44fc98){
+ else if(w(p+0xf0)==0x44fc98||
+   (part==-1&&c->configuration_305e88&&!c->request.actor&&c->request.bank==3&&
+    (w(p+0x30)||w(p+0x34)||w(p+0x38)||w(p+0x40)||w(p+0x44)||w(p+0x48))&&
+    !b->model&&gh_effect_ambient_row_is_bound(c->owner,c->request.index,(gh_effect_view){r,0x2f0}))){
   gh_effect_status status=initialize_class2_node_00303a30(c,b,p);
   if(status)return status;
  }else{

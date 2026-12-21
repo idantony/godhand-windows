@@ -67,6 +67,7 @@ __typeof__(&waveOutRestart) __imp_waveOutRestart=sink_device;
 
 typedef struct {
  unsigned world,actor,shadow,effects,ui,movie;
+ unsigned movie_frame,clip_width;
  unsigned display_read_mask; /* current tick, static=1, actor=2, effect=4 */
  unsigned render_warm_resets;uint32_t last_reset_parity;
  const gh_screen_textures *screen_textures;unsigned display_initializations;
@@ -134,7 +135,13 @@ static gh_id_error save_map_draw(void *p,const gh_id_base *base,const gh_id_draw
  return scene_draw(p,base,job,frontier);
 }
 static int movie(void *p,const unsigned char *rgba,size_t bytes,unsigned width,unsigned height,uint64_t pts)
-{(void)pts;fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(rgba&&width&&height&&bytes==(size_t)width*height*4);f->movie++;return 1;}
+{
+ fixture_sink *f=(fixture_sink *)p;
+ GH_CPU_SINK_CHECK(rgba&&width&&height&&bytes==(size_t)width*height*4);
+ if(!pts){f->movie_frame=0;f->clip_width=width;}
+ GH_CPU_SINK_CHECK(f->clip_width==width);
+ ++f->movie_frame;++f->movie;return 1;
+}
 
 static int configure_cpu_sink(gh_startup_host *host,fixture_sink *sink,const char *ffmpeg)
 {
