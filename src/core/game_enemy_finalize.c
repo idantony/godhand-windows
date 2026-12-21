@@ -1,5 +1,6 @@
 #include "game_enemy_finalize.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
@@ -31,6 +32,18 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
  if((!exchange&&word(p,0x564)!=e->request.dependency_kind)||!e->published||!e->object.view.alias_f0||
     (!devil&&!gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&!(gh_enemy203_is_r104_entry(&e->request,e->b.work->room)||gh_enemy203_is_r202_entry(&e->request,e->b.work->room))&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&
       !gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))return GH_ACTOR_MOTION_ARGUMENT;
+ if(runtime_dependency==0x26a){
+  const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
+  if(!late||late->dependency!=0x26a||!gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model))
+   return GH_ACTOR_MOTION_ARGUMENT;
+  if(!s->stage){
+   /* 207D48..207DD4, before the genuine WorldLight604700 call. */
+   s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);
+   p[0x17be]=0;put(p,0x624,0);put(p,0x2d0,word(p,0x2d0)&~0x40000000u);s->stage=3;
+  }
+  if(s->stage!=3)return GH_ACTOR_MOTION_BUSY;
+  s->frontier=e->frontier=0x2d98c0;return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
  if(!s->stage){/* Actual26B9E8 only211 creates3B8;20Aguardreturnswithoutwrites. */
   s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);p[0x17be]=0;put(p,0x624,0);
   if(exchange&&runtime_dependency!=0x24e&&runtime_dependency!=0x24c){ /* 42FA10[24C] ->207DAC, no loot draw. */

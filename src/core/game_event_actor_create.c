@@ -120,6 +120,16 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
  /* EV14 retains the first six rows and replaces EL18 and the props
   * with a single EL5A. EL15 still owns its EM53 accessory. */
  static const uint16_t ev14[]={0x600,0x601,0x602,0x615,0x616,0x617,0x65a};
+ static const uint16_t ev17[]={0x600,0x601,0x602,0x625,0x626,0x627,0x65c};
+ static const uint16_t ev21[]={0x600,0x601,0x602,0x603,0x610,0x611,0x612};
+ static const uint16_t ev22[]={0x600,0x601,0x602,0x610,0x611,0x612};
+ static const uint16_t ev25[]={0x600,0x601,0x602,0x615,0x616,0x617,0x618,0x263,0x264,0x369};
+ static const uint16_t ev26[]={0x600,0x601,0x602,0x615,0x616,0x617,0x618,0x634,0x636,0x637,0x638,0x380,0x380};
+ if(event==0x17||event==0x18)return row<(event==0x17?7u:6u)&&source==ev17[row]&&!code;
+ if(event==0x21)return row<sizeof(ev21)/sizeof(*ev21)&&source==ev21[row]&&!code;
+ if(event==0x22)return row<sizeof(ev22)/sizeof(*ev22)&&source==ev22[row]&&!code;
+ if(event==0x25)return row<sizeof(ev25)/sizeof(*ev25)&&row!=7&&row!=8&&source==ev25[row]&&!code;
+ if(event==0x26)return row<sizeof(ev26)/sizeof(*ev26)&&source==ev26[row]&&code==(row==12);
  if(event==0x14)return row<sizeof(ev14)/sizeof(*ev14)&&source==ev14[row]&&!code;
  if(event==0x13)return row<sizeof(ev13)/sizeof(*ev13)&&source==ev13[row]&&!code;
  /* EV3A EL5A/5D and OMA9 take REL1E44 and REL1C84 respectively. */
@@ -132,10 +142,12 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
 int gh_event_actor_authored_accessory(const gh_event_actor_create_request *q)
 {
  const uint8_t *info;
- if(!q||!q->data||!q->data->components||(q->data->components->event_no!=0x11&&q->data->components->event_no!=0x13&&q->data->components->event_no!=0x14)||
-    gh_event_actor_info_at(q->data,q->actor_index,&info)||info[4])return 0;
- return (q->actor_index==3&&q->source_kind==0x253&&!memcmp(info,"el15",4))||
-    (q->data->components->event_no==0x11&&q->actor_index==10&&q->source_kind==0x628&&!memcmp(info,"el25",4));
+ if(!q||!q->data||!q->data->components||gh_event_actor_info_at(q->data,q->actor_index,&info)||info[4])return 0;
+ const int32_t event=q->data->components->event_no;
+ if(q->source_kind==0x253&&!memcmp(info,"el15",4))
+  return q->actor_index==3&&(event==0x11||event==0x13||event==0x14||event==0x25||event==0x26);
+ return q->source_kind==0x628&&!memcmp(info,"el25",4)&&
+    ((event==0x11&&q->actor_index==10)||((event==0x17||event==0x18)&&q->actor_index==3));
 }
 int gh_event_actor_el05_jacket(int32_t event,size_t row)
 {return (event==2&&row==3)||(event==3&&row==0);}
@@ -166,6 +178,8 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
+    if(event==0x21)return row==7&&source==0x260&&!code;
+    if(event==0x25)return ((row==7&&source==0x263)||(row==8&&source==0x264))&&!code;
     if(event==0x3a)return row==5&&source==0x278&&!code;
     if((event==0x2a||event==0x2b)&&row>=3&&row<=5){
         static const uint16_t kinds[]={0x208,0x20b,0x21c};

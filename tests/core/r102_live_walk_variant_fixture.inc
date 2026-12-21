@@ -22,7 +22,7 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
   defaults();memcpy(row,saved_row,48);
   environment.game_flags_5d8=0xfed50000u; /* Actual jmp123 policy snapshot. */
   gh_boot_work work={.room=room};uint8_t raw[OBS_ROOT_SIZE]={0};observed_actor(raw,sizeof(raw));
-  memcpy(raw+0x214,&(uint32_t){OBS_VTABLE},4);memcpy(raw+0x2f4,&(uint32_t){room==0x102&&variant?0x02010000:0x00010000},4);
+  memcpy(raw+0x214,&(uint32_t){OBS_VTABLE},4);memcpy(raw+0x2f4,&(uint32_t){(room==0x101||room==0x102)&&variant?0x02010000:0x00010000},4);
   gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,.root={.bytes=raw,.size=sizeof(raw),
       .alias_f0=raw+OBS_ALIAS_OFFSET,.original_vtable214=OBS_VTABLE}};
   model.native_identity=&model;
@@ -146,6 +146,8 @@ static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *di
  for(unsigned variation=0;variation<2;variation++){
   check_live_walk(registry,disc,0x100,0x1e,variation);
   check_live_walk(registry,disc,0x102,0x1e,variation);
+  /* R101 original gate camera consumes an already submitted CORE1E/1F. */
+  check_live_walk(registry,disc,0x101,0x1e,variation);
   check_live_walk(registry,disc,0x100,0x46,variation);
   check_live_walk(registry,disc,0x102,0x46,variation);
  }

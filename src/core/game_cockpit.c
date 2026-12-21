@@ -603,6 +603,11 @@ gh_id_error gh_game_cockpit_register_r104_boss(gh_game_cockpit *s,
  return gh_game_cockpit_register_boss_00206fc0(s,work,actor);
 }
 
+void gh_game_cockpit_hide_single_boss(gh_game_cockpit *s)
+{
+ if(s)w32(s,0x1e60,u32(s->fields+0x1e60)&~0x20000000u);
+}
+
 void gh_game_cockpit_forget_r104_boss(gh_game_cockpit *s,const gh_title_player_view *actor)
 {
  if(s&&s->single_boss_actor==actor)s->single_boss_actor=NULL;

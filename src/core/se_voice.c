@@ -8866,7 +8866,8 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
   * separate from the active 2CEA00 and detach cases. */
  /* A pending R206 step can cross the JMP1 save prompt after climbing.
   * The live owner, selected CORE row and sample are verified below. */
- const int street_walk=((room==0x206&&v->attached_room==0x206)||
+ const int street_walk=((room==0x101&&v->attached_room==0x101&&!v->info.pending)||
+     (room==0x206&&v->attached_room==0x206)||
      room==0x300||room==0x303||room==0x304||room==0x305)&&
      kind==0x100&&v->requested_program==0x1e&&v->source_owner;
  if(v->info.pending||(v->flags18&0x80000u)){
@@ -8891,7 +8892,7 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
     w(p+24)==(row==3?0u:row==4?0xff80ff80u:0xff00ff00u)&&w(p+28)==0x00ff0000&&
     w(p+32)==5&&!w(p+36)&&w(p+40)==0xffff&&!w(p+44);
  }
- if(room==0x101){
+ if(room==0x101&&!street_walk){
   /* The R101 door can enter the map while this finite, centered player
    * cue is still queued in XAudio2. Keep its source and submitted pitch. */
   return kind==0x100&&!v->external_channels&&!v->info.position_mode&&

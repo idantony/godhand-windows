@@ -7603,6 +7603,55 @@ static void room_factory_boss_start(void *context,int32_t argument)
 }
 /* R406 REL 0250. A missing cEmWrap returns zero from both vital
  * accessors and enters the same half-health branch as a depleted boss. */
+/* REL 4D4..814. Each platform owns its own motion record. */
+static void room_r406_open_slopes(gh_game_services *s,uint32_t *pc)
+{
+ uint8_t *roots[2];
+ if(room_scroll_by_name(s,"Slope0",roots,pc)||room_scroll_by_name(s,"Slope1",roots+1,pc))return;
+ if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,1,1,pc)){
+  if(!*pc)*pc=0x2db2b0;
+  return;
+ }
+ if(roots[0]&&roots[1]){
+  uint32_t handles[2]={0};
+  for(size_t i=0;i<s->meshes.constructed_count;i++){
+   const gh_scene_mesh_object *mesh=NULL;
+   if(gh_scene_meshes_object_at(&s->meshes,i,&mesh)){*pc=0x2c5420;return;}
+   for(unsigned j=0;j<2;j++)if(mesh->allocation.pointer==roots[j])handles[j]=mesh->handle;
+  }
+  if(!handles[0]||!handles[1]){*pc=0x2c5420;return;}
+  const float offset[3]={0,-5,0};
+  uint8_t records[2][GH_OM_SUB_BYTES]={{0}};
+  gh_om_sub_scroll_binding motion[2]={{0}};
+  for(unsigned i=0;i<2;i++){
+   if(gh_om_sub_scroll_init_position_001c6898(motion+i,records[i],sizeof(records[i]),&s->meshes,
+        handles[i],100,offset,.2f,.2f,pc)||
+      gh_om_sub_vibration_001c7d50(records[i],sizeof(records[i]),8,8,2,.5f,2,pc)||
+      gh_om_sub_scroll_reverse_position_001c7ca0(motion+i,1,pc)){
+    if(!*pc)*pc=0x1c6898;
+    return;
+   }
+  }
+  for(;;){
+   int moving[2];
+   for(unsigned i=0;i<2;i++)
+    if(gh_om_sub_scroll_move_001c3f38(motion+i,s->b.work->canonical_rate574,&s->b.init->random,moving+i,pc)){
+     if(!*pc)*pc=0x1c3f38;
+     return;
+    }
+   if(!moving[0]&&!moving[1])break;
+   if(room_script_sleep(s,1,pc))return;
+  }
+ }
+ const char *const names[]={"stextw","stentw"};
+ for(unsigned i=0;i<2;i++){
+  uint32_t changed=0;
+  if(gh_collision_scroll_set_enabled_001332d0(&s->scene_tables,&s->r100.collision,names[i],0,&changed)){
+   *pc=0x1332d0;return;
+  }
+ }
+}
+
 static void room_r406_fight(void *context,int32_t argument)
 {
  gh_game_services *s=context;
@@ -7631,7 +7680,24 @@ static void room_r406_fight(void *context,int32_t argument)
   if(now<=maximum/2)break;
   if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK){*pc=0x2d5aa0;return;}
  }
- *pc=0x3e8; /* next phase changes the arena and starts the second encounter */
+ /* REL 3E8. Slow the simulation during the 75-tick wait, then
+  * play EV18 before opening the two slopes. */
+ uint8_t *sys=(uint8_t *)s->b.work;
+ gh_title_player_view *pl=&s->title_player.view;
+ if(!pl->bytes||pl->size<0x550||!s->cockpit||!s->b.init){*pc=0x3e8;return;}
+ w32(sys+0x5d8,u32(sys+0x5d8)|0x00500000u);
+ w32(sys+0x5e4,u32(sys+0x5e4)|0x40020040u);
+ s->step.cooldown_1b0=90;
+ w32(pl->bytes+0x54c,0x42b40000);
+ s->b.work->canonical_rate574=.1f;
+ if(room_script_sleep(s,75,pc))return;
+ s->b.work->canonical_rate574=1;
+ w32(sys+0x5e4,u32(sys+0x5e4)&~0x20000u);
+ w32(flags,u32(flags)|0x40000000u);
+ gh_game_cockpit_hide_single_boss(s->cockpit);
+ if(room_play_event_wait(s,0x18,pc))return;
+ s->b.sound_control->bgm_state_13c=0;
+ room_r406_open_slopes(s,pc);
 }
 
 /* R407 REL 01F0 / 0568. The first three defeats launch a separate

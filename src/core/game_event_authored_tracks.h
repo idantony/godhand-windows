@@ -5,13 +5,80 @@
 /* Audited authored metadata, not copied motion/light payloads. Existing native
  * track bodies consume the actual disc records after this closed admission. */
 typedef struct {uint8_t cut,mode,flags,kind,id;uint16_t frame;} gh_event_authored_key;
+/* These sequences share an ordered anonymous camera lane. Validate the
+ * shape, supported lighting operations and frame order while leaving every
+ * transform, color and filter parameter in the mounted event resource. */
+typedef struct {uint8_t event,cuts,counts[5];} gh_boss_track_profile;
+static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
+{
+ static const gh_boss_track_profile profiles[]={
+  {0x17,13,{5,5,11,2,45}},{0x18,8,{0,3,8,1,39}},
+  {0x25,18,{1,4,21,2,68}},{0x26,9,{4,1,9,0,27}}
+ };
+ for(unsigned i=0;i<sizeof(profiles)/sizeof(*profiles);i++)if(profiles[i].event==event)return profiles+i;
+ return NULL;
+}
 static inline unsigned gh_event_authored_camera_count(unsigned event)
-{return event==3?23:event==9?18:(event==0x10||event==0x3a)?5:(event==0x11||event==0x12)?13:event==0x13?19:event==0x14?10:event==0x2b?6:0;}
+{
+ const gh_boss_track_profile *boss=gh_boss_track_lookup(event);
+ if(boss)return boss->cuts;
+ return event==3?23:event==9?18:(event==0x10||event==0x3a)?5:(event==0x11||event==0x12)?13:event==0x13?19:event==0x14?10:event==0x2b?6:0;}
 static inline uint32_t gh_event_authored_word(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
 static inline unsigned gh_event_authored_half(const uint8_t *p){return p[0]|(unsigned)p[1]<<8;}
+static inline int gh_boss_track_light(unsigned event,const uint8_t *p)
+{
+ const unsigned mode=gh_event_authored_word(p+8),flag=p[13],type=p[14],id=gh_event_authored_half(p+16);
+ if(p[12]||p[15]||!id||id>4)return 0;
+ if(event==0x25){
+  if(id==4)return !mode&&!type&&(flag==2||flag==3);
+  return mode==0xffff&&type==2&&(flag==1||flag==5);
+ }
+ if(mode!=0xffff)return 0;
+ if(event==0x26)return id<=3&&type==2&&flag<=1;
+ if(id==4)return event==0x17&&type==2&&flag==2;
+ if(type!=2&&!(event==0x17&&!type&&id==3))return 0;
+ return !flag||(flag==4&&(event!=0x17||id!=3||!type));
+}
+
+static inline int gh_boss_track_valid(const gh_boss_track_profile *profile,unsigned component,
+ const gh_event_sequence_view *track)
+{
+ static const uint16_t sizes[]={96,28,744,40,68};
+ unsigned lane;
+ switch(component){
+ case 5:case 6:case 7:lane=component-5;break;
+ case 10:lane=3;break;
+ case 14:lane=4;break;
+ default:return 0;
+ }
+ const unsigned count=profile->counts[lane],stride=sizes[lane];
+ if(!count)return !track->count&&!track->stride&&!track->records&&!track->resource_offset&&!track->bytes;
+ if(!track->records||track->count!=count||track->stride!=stride||track->bytes!=count*stride)return 0;
+ uint32_t previous=0;
+ for(unsigned i=0;i<count;++i){
+  const uint8_t *p=track->records+i*stride;
+  unsigned frame=gh_event_authored_half(p+6),time=((unsigned)p[3]<<16)|frame;
+  if(gh_event_authored_word(p)!=(0xffffu|((unsigned)p[3]<<24))||p[3]>=profile->cuts||
+     gh_event_authored_half(p+4)||time<previous||frame>INT16_MAX)return 0;
+  previous=time;
+  unsigned mode=gh_event_authored_word(p+8);
+  if(component==14){
+   if(!gh_boss_track_light(profile->event,p))return 0;
+  }else if(component==10){
+   if(profile->event==0x25){
+    if(p[3]||frame!=i*75||mode!=(i<<30))return 0;
+   }else if(frame||p[3]!=(i?10:0)||mode!=(i||profile->event==0x18?0x60000000u:0x20000000u))return 0;
+  }else if(profile->event==0x25&&component==7){
+   if(mode>1)return 0;
+  }else if(mode||frame)return 0;
+ }
+ return 1;
+}
 static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras,unsigned component,const gh_event_sequence_view *track)
 {
  if(!track||!gh_event_authored_camera_count(event)||cameras!=gh_event_authored_camera_count(event))return 0;
+ const gh_boss_track_profile *boss=gh_boss_track_lookup(event);
+ if(boss)return gh_boss_track_valid(boss,component,track);
  const gh_event_authored_key *keys=NULL;size_t count=0,stride=0;
  if(event==3){
   if(component==5){

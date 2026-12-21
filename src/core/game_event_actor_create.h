@@ -84,7 +84,8 @@ int gh_event_actor_el05_jacket(int32_t,size_t);
 /* Shared REL accessory visibility and destruction. */
 static inline int gh_event_actor_uses_el_accessory(int event)
 {
-    return event==4||event==7||event==0x11||event==0x13||event==0x14;
+    return event==4||event==7||event==0x11||event==0x13||event==0x14||
+        event==0x17||event==0x18||event==0x25||event==0x26;
 }
 int gh_event_actor_authored_source_kind(int32_t,size_t,uint16_t,uint8_t);
 int gh_event_actor_authored_accessory(const gh_event_actor_create_request *);

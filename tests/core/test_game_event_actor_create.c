@@ -771,6 +771,59 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
 #endif
 #include "r002_authored_actors_fixture.inc"
 
+#include "game_event_authored_tracks.h"
+
+static void check_late_boss_events(gh_disc *disc)
+{
+    const unsigned ids[]={0x17,0x18,0x21,0x22,0x25,0x26};
+    const unsigned lanes[]={5,6,7,10,14},fields[]={0x20,0x24,0x28,0x48,0x58};
+    const unsigned strides[]={96,28,744,40,68};
+    for(unsigned v=0;v<6;v++){
+        const unsigned id=ids[v];
+        char path[32];snprintf(path,sizeof(path),"event/ev%02x.dat",id);
+        size_t n;uint8_t *file=load(disc,path,&n);
+        CHECK(file&&n>=0x5c&&file[2]&&word(file+8)+8u*file[2]<=n);
+        for(unsigned i=0;i<file[2];i++){
+            const uint8_t *row=file+word(file+8)+8*i;
+            unsigned kind=0;CHECK(sscanf((const char *)row+2,"%2x",&kind)==1);
+            kind+=row[0]=='o'?0x300:row[1]=='m'?0x200:0x600;
+            const int pack=gh_event_actor_packed_enemy(id,i,kind,row[4]);
+            CHECK(pack+gh_event_actor_authored_source_kind(id,i,kind,row[4])==1);
+            CHECK(!gh_event_actor_packed_enemy(id,i,kind,row[4]^2)&&
+                  !gh_event_actor_authored_source_kind(id,i,kind,row[4]^2)&&
+                  !gh_event_actor_authored_source_kind(id,i+64,kind,row[4]));
+        }
+        CHECK(gh_event_actor_uses_el_accessory(id)==(id!=0x21&&id!=0x22));
+        if(id==0x21||id==0x22){free(file);continue;}
+        CHECK(gh_event_authored_camera_count(id)==file[1]);
+        for(unsigned j=0;j<5;j++){
+            const unsigned start=word(file+fields[j]);
+            gh_event_sequence_view track={0};
+            if(start){
+                CHECK(start<=n-16&&!memcmp(file+start,"SEQ",4));
+                size_t count=word(file+start+4);
+                CHECK(count<=(n-start-16)/strides[j]);
+                track=(gh_event_sequence_view){file+start+16,start,count*strides[j],strides[j],(uint32_t)count};
+            }
+            CHECK(gh_event_authored_track_domain(id,file[1],lanes[j],&track));
+            CHECK(!gh_event_authored_track_domain(id,file[1]+1,lanes[j],&track));
+            if(start){
+                uint8_t *first=file+start+16;
+                const unsigned cut=first[3];
+                first[3]=file[1];
+                CHECK(!gh_event_authored_track_domain(id,file[1],lanes[j],&track));first[3]=(uint8_t)cut;
+                if(lanes[j]==14){
+                    const uint8_t flags=first[13];first[13]=0xff;
+                    CHECK(!gh_event_authored_track_domain(id,file[1],14,&track));first[13]=flags;
+                }
+            }
+            ++track.count;
+            CHECK(!gh_event_authored_track_domain(id,file[1],lanes[j],&track));
+        }
+        free(file);
+    }
+}
+
 int main(int argc, char **argv) {
     CHECK(argc == 2 || (argc == 3 && (!strcmp(argv[2], "--ev02")||!strcmp(argv[2],"--events")||!strcmp(argv[2],"--events11"))));
     const int ev02 = argc == 3&&!strcmp(argv[2],"--ev02");
@@ -780,6 +833,7 @@ int main(int argc, char **argv) {
     uint8_t *elf = malloc(elf_bytes);
     CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, elf_bytes) == GH_DISC_OK);
     if(argc==2){
+        check_late_boss_events(disc);
         check_03_09_10_rosters(disc,elf,elf_bytes);
         check_11_12_rosters(disc,elf,elf_bytes);
         check_authored1112_roster(disc,elf,elf_bytes,2);

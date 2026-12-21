@@ -46,6 +46,7 @@ gh_id_error gh_game_cockpit_abort_ticket(gh_game_cockpit *);
 /* Original R103 stage-1 arena HUD data. The room initially keeps it disabled. */
 gh_id_error gh_game_cockpit_register_r104_boss(gh_game_cockpit *,const gh_boot_work *,const gh_title_player_view *);
 gh_id_error gh_game_cockpit_register_boss_00206fc0(gh_game_cockpit *,const gh_boot_work *,const gh_title_player_view *);
+void gh_game_cockpit_hide_single_boss(gh_game_cockpit *);
 void gh_game_cockpit_forget_r104_boss(gh_game_cockpit *,const gh_title_player_view *);
 gh_id_error gh_game_cockpit_load_boss_0013c818(gh_game_cockpit *,gh_id_state *,gh_dvd_jobs *,gh_heap *);
 gh_id_error gh_game_cockpit_load_last_boss_0013e7e8(gh_game_cockpit *,gh_id_state *,gh_dvd_jobs *,gh_heap *);

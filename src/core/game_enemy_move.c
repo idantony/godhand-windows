@@ -7135,7 +7135,11 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     const int r104_boss=gh_enemy203_is_r104_entry(&actor_state->entry->request,room_work->room);
     /* 434C70/434E70 select the same MD1 idle/turn rows for 250 and 251. */
     const int r202_boss=dependency==0x251&&gh_actor_motion_r202_entry_owner(&motion->b);
-    const int em50_idle=r104_boss||r202_boss;
+    const gh_late_boss *late=gh_late_boss_placement(&actor_state->entry->request,room_work->room);
+    const int late_idle=late&&late->state==1&&late->dependency==dependency&&s->enemy&&
+        actor_state->entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
+        half(p+0x640)==late->stamp&&gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model);
+    const int em50_idle=r104_boss||r202_boss||(late_idle&&dependency==0x250);
     const int r604_idle=r604_idle_owner(s,p);
     if(dependency==0x204&&!r604_idle)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
     const int player_alive=(int16_t)half(s->player->bytes+0x54a)>0;
@@ -7221,6 +7225,11 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             offset=dependency==0x240||dependency==0x24a?0x98:0x10a8;
             break;
         case 0x220:case 0x221:offset=0x1bc0;break;
+        case 0x256:case 0x264:
+            /* 434C70: EM56 and EM64 start at their entry rows. */
+            if(!late_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+            offset=late->first;
+            break;
         case 0x252:
             if(held||!registered_r302_em52_owner(actor_state))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x24ec; /* 434C70 -> 211D1C */
@@ -7236,7 +7245,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             const int em0f_turn=s->enemy&&r101_arena_em0f(s->enemy);
             const int boss_turn=r103_arena_boss(actor_state->entry)||dependency==0x252||dependency==0x21c; /* 434E70 -> 21228C */
             if(dependency!=0x205&&dependency!=0x208&&dependency!=0x20a&&dependency!=0x20b&&dependency!=0x200&&!em02_turn&&!devil&&
-               dependency!=0x227&&!boss_turn&&!em50_idle&&!r604_idle&&!em0f_turn&&!(r200&&(dependency==0x201||dependency==0x20c||dependency==0x21a)))
+               dependency!=0x227&&!boss_turn&&!em50_idle&&!late_idle&&!r604_idle&&!em0f_turn&&!(r200&&(dependency==0x201||dependency==0x20c||dependency==0x21a)))
                 return stop(s,0x2120e8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!s->substate67_motion.active){
                 float actor[3],target[3],turn;
@@ -7246,7 +7255,8 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
             }
             /* This dependency selects the same clip for either turn sign. */
-            offset=dependency==0x200||dependency==0x201||dependency==0x227||r604_idle?0xb0:em02_turn?0x650:devil?0x1bc8:
+            offset=dependency==0x256?0x25dc:dependency==0x264?0x3274:
+                dependency==0x200||dependency==0x201||dependency==0x227||r604_idle?0xb0:em02_turn?0x650:devil?0x1bc8:
                 (dependency==0x205||dependency==0x208)?0x1568:em50_idle?0x18f8:(boss_turn||dependency==0x21a)?0x10b0:dependency==0x20c?0x1eb4:em0f_turn?0xd20:0x830;
         }
         if(word(p+0x6ec))return stop(s,turning?0x21251c:0x211ee8,GH_ACTOR_MOTION_UNSUPPORTED);
