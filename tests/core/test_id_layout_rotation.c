@@ -14,10 +14,25 @@ int main(int argc,char**argv){
  /* Independently walked actual VU lane/broadcast instructions and actual
   * ELF coefficient bytes, using a separate offline register-vector oracle. */
  static const uint32_t vectors[][3]={{0,0,0x3f800000},{0x80000000,0,0x3f800000},{0x3e800000,0x3e7d5767,0x3f780aa6},{0xbe800000,0xbe7d5767,0x3f780aa6},{0x3f800000,0x3f576aa4,0x3f0a5141},{0xbf800000,0xbf576aa4,0x3f0a5141},{0x3fc90fdb,0x3f800000,0},{0xbfc90fdb,0xbf800000,0},{0x40169a95,0x3f359035,0xbf347946},{0xc0169a95,0xbf359035,0xbf347946},{0x40490fdb,0,0xbf800000},{0xc0490fdb,0x80000000,0xbf800000}};
+ /* An observed particle rotation gives p = -1 - 1 ulp and 1 - p*p = -2^-22.
+  * VU VSQRT returns sqrt(abs(radical)) = 2^-11.
+  * Include both signs and the corresponding +1 overshoot near zero. */
+ static const uint32_t overshoot[][3]={
+  {0x40490ed5u,0x3a000000u,0xbf800001u},
+  {0xc0490ed5u,0xba000000u,0xbf800001u},
+  {0x374dffe0u,0x3a000000u,0x3f800001u},
+  {0xb74dffe0u,0xba000000u,0x3f800001u}};
  static const int modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_UPWARD,FE_DOWNWARD};fenv_t original;float s,c,a;gh_id_frontier frontier;
  C(argc==2&&fegetenv(&original)==0);
  for(unsigned mode=0;mode<4;mode++){C(fesetround(modes[mode])==0);C(feclearexcept(FE_ALL_EXCEPT)==0&&feraiseexcept(FE_INVALID|FE_DIVBYZERO)==0);int flags=fetestexcept(FE_ALL_EXCEPT);
   for(unsigned i=0;i<sizeof(vectors)/sizeof(*vectors);i++){C(gh_id_sincos_reference(f(vectors[i][0]),&s,&c)==GH_ID_OK);C(u(s)==vectors[i][1]&&u(c)==vectors[i][2]);C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==flags);}
+  for(unsigned i=0;i<sizeof(overshoot)/sizeof(*overshoot);i++){
+   C(gh_id_sincos_reference(f(overshoot[i][0]),&s,&c)==GH_ID_OK);
+   C(u(s)==overshoot[i][1]&&u(c)==overshoot[i][2]);
+   C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==flags);
+  }
+  s=17;c=19;
+  C(gh_id_sincos_reference(f(0x40490fdc),&s,&c)==GH_ID_UNSUPPORTED&&s==17&&c==19);
   C(gh_id_angle_reference_001f7d48(2.35318f,&a)==GH_ID_OK&&u(a)==u(2.35318f));
   C(gh_id_angle_reference_001f7d48(f(0x40c90fdb),&a)==GH_ID_OK&&a==0);
   C(gh_id_angle_reference_001f7d48(f(0x40490fdc),&a)==GH_ID_OK&&a<0);C(gh_id_angle_reference_001f7d48(f(0xc0490fdc),&a)==GH_ID_OK&&a>0);
@@ -40,7 +55,14 @@ int main(int argc,char**argv){
  /* Real original resource1 IDs14/21, not a synthetic widget/base replacement. */
  {gh_disc*d;size_t index;gh_disc_entry entry;unsigned char*data;gh_bundle bundle;gh_bundle_entry idd;gh_id_state*m=calloc(1,sizeof(*m));gh_id_runtime*r;
   C(m&&gh_disc_open(argv[1],&d)==GH_DISC_OK&&gh_disc_find(d,"etc/core_usa.bin",&index)==GH_DISC_OK&&gh_disc_entry_at(d,index,&entry)==GH_DISC_OK);data=malloc((size_t)entry.size);C(data&&gh_disc_read(d,index,0,data,(size_t)entry.size)==GH_DISC_OK);
-  {unsigned char coeff[16];static const unsigned char expected[]={0x14,0x9c,0x2e,0x36,0x1f,0xb2,0x4f,0xb9,0x3e,0x87,0x08,0x3c,0xa4,0xaa,0x2a,0xbe};C(gh_disc_read_boot_elf(d,0x2c0140,coeff,16)==GH_DISC_OK&&!memcmp(coeff,expected,16));}gh_disc_close(d);
+  {unsigned char coeff[16];static const unsigned char expected[]={0x14,0x9c,0x2e,0x36,0x1f,0xb2,0x4f,0xb9,0x3e,0x87,0x08,0x3c,0xa4,0xaa,0x2a,0xbe};C(gh_disc_read_boot_elf(d,0x2c0140,coeff,16)==GH_DISC_OK&&!memcmp(coeff,expected,16));}
+  {unsigned char id_vu[0x50],sdk_vu[0x50];
+   /* The load segment maps file offset 0x1000 to VA 0x100000. */
+   C(gh_disc_read_boot_elf(d,0xf8f3c,id_vu,sizeof(id_vu))==GH_DISC_OK);
+   C(gh_disc_read_boot_elf(d,0x20b5dc,sdk_vu,sizeof(sdk_vu))==GH_DISC_OK);
+   C(!memcmp(id_vu,sdk_vu,sizeof(id_vu)));
+   C(id_vu[0x44]==0xbd&&id_vu[0x45]==0x03&&id_vu[0x46]==0x87&&id_vu[0x47]==0x4b);
+  }gh_disc_close(d);
   C(gh_bundle_open(data,(size_t)entry.size,&bundle)==GH_BUNDLE_OK&&gh_id_find_language_data(&bundle,&idd)==GH_MENU_OK&&gh_id_system_init_002acc70(m,&idd)==GH_MENU_OK);C(gh_id_runtime_create(m,1,&r)==GH_ID_OK&&gh_id_runtime_set_path_policy(r,GH_ID_PATH_REFERENCE_NEAREST)==GH_ID_OK);
   {
    gh_id_base marker={0};int returned,reclaimed;

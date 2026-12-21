@@ -1731,3 +1731,28 @@ point takes an OS-held lock before writing and holds it through report publicati
 Keep each run's evidence in a separate directory. Verify this using two simultaneous
 build requests, checking that both actually run their selected tests and produce
 their own receipts after acquiring the shared directory in turn.
+
+## Keep assisted playthroughs stable when a scene changes length
+
+Use a short route for each combat branch. Change HP or position in the
+private harness, trigger an ordinary attack and check the button edge,
+target handle, damage and next reaction. Record the actual assist in the
+receipt. Replay survival and lethal damage separately. A successful
+assisted run establishes only the states it actually reached.
+
+For a long run, bind each group of button presses to the observed room
+entry and its predecessor. The same title room can appear at boot and
+after a clear. A button for the second visit must leave the first alone.
+Log the game sample as well as the scheduled input. An input submitted
+between updates can appear in the next sample. Schedule a controller
+poll for the actual reset callback instead of predicting a final tick.
+Check a skipped scene and a complete scene against the same sequence of
+later rooms, saved slot, checksum, unchanged prior slots and playable
+updates after restart. Keep the same test harness out of normal builds.
+
+When two identical input tapes diverge, compare the first room, RNG,
+button and player-state differences separately. Preserve the first
+untested AI move and add a short test for that choice. A different
+object handle after a cutscene needs a new target check before applying
+any assist. Keep a full run for resource handoffs even when a short
+route reaches exactly the same encounter.

@@ -25,6 +25,99 @@
 static void put(uint8_t*p,uint32_t v){memcpy(p,&v,4);}
 static uint32_t w(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
 #include "r102_charge_queue_retry.inc"
+/* Resume the original EV32 streams at two free emitters. The event
+ * integration test also covers the earlier actor-owned rows. */
+static gh_effect_status ev32_no_actor(void *context,uint16_t kind,uint8_t code,
+ const gh_title_player_view **actor,const gh_actor_model **model,uint32_t *pc)
+{
+ (void)context;(void)kind;(void)code;*actor=NULL;*model=NULL;*pc=0;return GH_EFFECT_OK;
+}
+static uint8_t *load(gh_disc *,const char *,size_t *);
+static uint32_t ev32_test_clock(void *context){return ++*(uint32_t *)context;}
+static void test_ev32_free_effects(gh_disc *disc,const void *core,size_t core_size,
+ const void *elf,size_t elf_size)
+{
+ size_t event_size,room_size;
+ uint8_t *event=load(disc,"event/ev32.dat",&event_size);
+ uint8_t *room=load(disc,"st8/r806.dat",&room_size);
+ gh_bundle bundle;C(!gh_bundle_open(room,room_size,&bundle));
+ const size_t eff=w(event+0x1c),end=w(event+0x20);
+ C(eff<end&&end<=event_size&&end-eff==0x4cc20);
+ const unsigned cuts[]={2,4},rows[]={3,21},counts[]={7,22};
+ for(unsigned which=0;which<2;which++){
+  uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+  gh_game_effects *effects=calloc(1,sizeof(*effects));
+  gh_game_init_state *init=calloc(1,sizeof(*init));
+  C(esp&&emit&&effects&&init);
+  C(!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&bundle));
+  C(!gh_game_effects_register_event_002fa0b0(effects,event+eff,end-eff));
+  gh_effect_view est;C(!gh_effect_est_at_00306030(effects,6,cuts[which],&est));
+  C(w(est.bytes+4)==counts[which]);
+  const uint8_t *row=est.bytes+16+rows[which]*0x2f0;
+  C(row[0xbe]==0xff&&!w(row+0x2a0)&&row[0x128]==(which?2:0)&&row[0x133]==(which?0:0x1a));
+  gh_boot_work work={.room=0x806};put((uint8_t *)&work+0x574,0x3f800000);
+  put((uint8_t *)&work+0x5e4,0x40);
+  gh_game_mt_seed_0030f2b0(&init->random,123);
+  gh_effects_frame_globals globals={0};gh_camera_envelope envelope={0};
+  gh_game_scene_tables actors={0};uint32_t pc=0;
+  C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
+  C(!gh_game_camera_envelope_from_elf(&envelope,elf,elf_size,&pc));
+  C(!gh_scene_actors_0012e670(&actors,&bundle));
+  const gh_effect_release_bindings storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,
+   .emitters=emit,.emitter_bytes=0x26060};
+  const gh_effect_create_bindings producer={.storage=storage,.work=&work,
+   .random=&init->random,.atan_coeff=envelope.atan_coeff,.event_actor=ev32_no_actor};
+  gh_effect_create_call call={0};C(!gh_effect_create_event_cut_begin_002fa158(&call,cuts[which]-1));
+  call.row=rows[which]; /* Keep the original table and count. */
+  C(!gh_game_effect_create_00306528(&call,&producer)&&call.complete);
+  C(call.row==(which?22u:4u)); /* Cut 2 returns zero for the next absent actor. */
+  gh_effect_emitter_view source;C(!gh_effect_create_emitter_at(effects,0,&source));
+  C(source.initialized&&source.record.bytes==row&&!source.actor&&!source.model&&!source.part&&!source.selector);
+  C(w(source.payload+0x18c)==(cuts[which]<<16|6u));
+  if(which){
+   C(row[0xbc]==25&&w(source.payload+0xf0)==0x44fc98);
+   C(gh_effect_ev32_free_class2_bound(effects,&source));
+   gh_effect_emitter_view stale=source;stale.serial++;
+   C(!gh_effect_ev32_free_class2_bound(effects,&stale));
+   uint32_t clock=0;gh_game_scene_aux profile={0};
+   const gh_effects_frame_bindings bindings={.storage=storage,.work=&work,.init=init,
+    .globals=&globals,.profile=&profile,.clock=ev32_test_clock,.clock_context=&clock,
+    .atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=&actors};
+   gh_game_effects_frame frame={0};
+   C(!gh_game_effects_frame_update_0030f228(&frame,&bindings));
+   /* The first update advances the emitter clock to zero. */
+   C(!w(source.payload+0x180));
+   for(unsigned bank=0;bank<32;bank++)C(!w(esp+0x100000+4*bank));
+   C(!gh_game_effects_frame_update_0030f228(&frame,&bindings));
+   unsigned children=0;
+   for(unsigned slot=0;slot<1024;slot++)if(w(esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))){
+    gh_effect_esp_view child;C(!gh_effect_create_esp_at(effects,slot,&child));
+    C(child.initialized&&child.type==0&&child.record.bytes==row&&child.emitter_serial==source.serial);
+    children++;
+   }
+   C(children==25); /* 3041B8 emits the entire authored burst. */
+   C(!gh_game_effects_frame_update_0030f228(&frame,&bindings));
+  }else{
+   C(w(row+4)==0xa00000);
+   const gh_esp_create_bindings bindings={.storage=storage,.work=&work,.random=&init->random,
+    .globals=&globals,.atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=&actors};
+   gh_esp_create_call particle={0};C(!gh_esp_create_begin_00300e30(&particle,0,source.serial));
+   C(!gh_game_esp_create_00300e30(&particle,&bindings)&&particle.complete);
+   gh_effect_esp_view child;C(!gh_effect_create_esp_at(effects,particle.slot,&child));
+   C(child.initialized&&child.type==0x1a&&child.record.bytes==row);
+   C(!gh_esp14_position_move_002fd610(effects,particle.slot,&child,0,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&!pc);
+   uint8_t snapshot[0x400],copy[0x2f0];memcpy(snapshot,child.payload,sizeof(snapshot));
+   memcpy(copy,row,sizeof(copy));gh_effect_esp_view forged=child;forged.record=(gh_effect_view){copy,sizeof(copy)};
+   C(gh_esp14_position_move_002fd610(effects,particle.slot,&forged,0,1,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_EFFECT_UNSUPPORTED);
+   C(pc==0x2fd610&&!memcmp(snapshot,child.payload,sizeof(snapshot)));
+  }
+  C(!gh_effect_create_begin_native_shutdown(effects));
+  free(init);free(effects);free(emit);free(esp);
+ }
+ free(room);free(event);
+ puts("PASS EV32 ESP1A radial movement and copy rejection, class 2 burst of 25 and stale serial rejection");
+}
+
 static void test_r102_charge_sequence_owner(void)
 {
  uint8_t bytes[0x16c8]={0};
@@ -2350,6 +2443,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_em0a_player_hold_impact(core,core_size,&bundle,&c.model,&player.view,&work);
  test_r100_item_and_roulette_player_effects(core,core_size,&bundle,&c.model,&player.view,&work);
  test_r103_radial_effect(core,core_size,&bundle,&c.model,&player.view,&work);
+ test_ev32_free_effects(d,core,core_size,c.elf,c.elf_size);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x100);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x101);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x102);

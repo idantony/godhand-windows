@@ -1146,7 +1146,7 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         ev22_est.size==16+41*0x2f0&&word(ev22_est.bytes+4)==41&&
         (r==ev22_est.bytes+16+22*0x2f0||r==ev22_est.bytes+16+23*0x2f0||r==ev22_est.bytes+16+24*0x2f0);
     const int ev21=v->type==0x1f&&word(v->payload+0x23a)==0xa0006u&&ev21_flex_radial(v->record)&&gh_effect_esp_trail_is_bound(effects,v);
-    const int ev33=(v->type==0x20||v->type==1)&&word(v->payload+0x104)==6&&
+    const int ev33=(v->type==0x20||v->type==1||v->type==0x1a)&&word(v->payload+0x104)==6&&
         word(v->payload+0x10c)==0x24ffu+(word(v->payload+0x23a)>>16)&&
         gh_effect_final_radial_bound(effects,word(v->payload+0x23a),v->record,v->actor,v->selector);
     int supported=ev33||ev21||ev22||em6a||v->type==0x14||trail||collateral||roulette||wall||fade||event_spark||

@@ -49,10 +49,11 @@ static gh_id_error sincos_original(float theta,float*s,float*c){
  gh_id_error status=cosine_polynomial(theta,&p);
  if(status)return status;
  const float radical=add(1,-mul(p,p));
- /* Supported observed branch has nonnegative normal SQRT argument. Rather
-  * than invent VU invalid/denormal behavior, retain the precise boundary. */
- if(!normal(radical)||radical<0)return GH_ID_UNSUPPORTED;
- *c=p;*s=sqrtf(radical);if(theta<0)*s=-*s;
+ /* VSQRT at 1F7F80 takes sqrt(abs(vf7.w)). Negative inputs set the VU
+  * invalid flag, which this routine ignores. Preserve the polynomial's
+  * slight overshoot because clamping would change both lanes. */
+ if(!normal(radical))return GH_ID_UNSUPPORTED;
+ *c=p;*s=sqrtf(fabsf(radical));if(theta<0)*s=-*s;
  return normal(*s)?GH_ID_OK:GH_ID_UNSUPPORTED;
 }
 static int enter(fenv_t*saved){if(fegetenv(saved))return 0;if(fesetround(FE_TONEAREST)){fesetenv(saved);return 0;}return 1;}

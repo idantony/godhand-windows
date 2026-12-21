@@ -198,7 +198,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
    * passes. Either phase2 or the final phase5 owner release can reach
    * the last destruction bit, depending on the disk request's timing. */
   const gh_boot_work *work=b->player.model?b->player.model->work:NULL;
-  /* Both Retry and an event-driven Door can retain stopped CORE 0:25.
+  /* Both Retry and an event-driven Door can retain stopped heat effects (CORE 25 or 73).
    * Validate the registered PL00 and its pools here. The effect owner
    * checks every emitter and paused particle before ending any borrow. */
   const int exiting_player=kind==0x100&&work&&

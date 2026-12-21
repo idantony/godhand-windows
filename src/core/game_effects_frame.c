@@ -238,6 +238,7 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const unsigned room=s->b.work->room;
  const uint32_t profile=w(p+0x18c);
  const int event_radial=gh_effect_event_radial_emitter_is_bound(effects,current);
+ const int ev32_free=gh_effect_ev32_free_class2_bound(effects,current);
  float event_parent[16];
  if(event_radial){
   float parent[16],scale[3],inverse[16]={0};uint32_t frontier=0;
@@ -257,7 +258,7 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const int r506_ring=room==0x506&&w(p+0x18c)==0x10003&&w(r+0xbc)==0xff030cu&&
     w(r+0x248)==0x3fcccccdu&&gh_effect_ambient_row_is_bound(effects,1,current->record);
  if((!burst&&!event_radial&&(current->actor||current->selector||current->part||current->model))||p[0x254]||
-    r[0x128]!=2||(!event_radial&&r[0x133]!=0)||r[0x137]||(!r506_ring&&!event_radial&&r[0xbd]>1)||(!event_radial&&!small&&!ambient_radial&&r[0xbc]<9)||(!ambient_radial&&r[0xbc]>16&&!(event_radial&&profile==0x120006u&&w(r+0xbc)==0x612u&&r[0x133]==0x1a))||
+    r[0x128]!=2||(!event_radial&&r[0x133]!=0)||r[0x137]||(!r506_ring&&!event_radial&&r[0xbd]>1)||(!event_radial&&!small&&!ambient_radial&&r[0xbc]<9)||(!ambient_radial&&!ev32_free&&r[0xbc]>16&&!(event_radial&&profile==0x120006u&&w(r+0xbc)==0x612u&&r[0x133]==0x1a))||
     w(r+0x258)||(w(r)&0x10000u)||w(r+0x1c0)!=0x3f800000u||
     w(r+0x1c4)||w(r+0x1c8)||w(r+0x1cc)||
     w(p+0x11c)||w(p+0x120)||w(p+0x124)||w(p+0x178)!=0x80000000u)

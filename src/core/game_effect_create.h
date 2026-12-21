@@ -363,6 +363,7 @@ gh_effect_status gh_effect_create_esp_destroy_hidden_native(gh_game_effects *,un
 /* State5 no longer visits the effect frame. Preserve original packed slots
  * until its reset, while releasing validated inactive D7 host borrows. */
 gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *,const gh_title_player_view *);
+int gh_effect_ev32_free_class2_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 gh_effect_status gh_effect_create_source_has_live_refs(const gh_game_effects *,
  const void *source,size_t bytes,int *borrowed);
 #ifdef __cplusplus
