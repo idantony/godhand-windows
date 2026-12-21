@@ -1292,10 +1292,11 @@ static gh_actor_motion_status boss_spring_frame_002714e8(gh_enemy202_move *s,uin
     gh_enemy_actor *enemy=s->enemy;
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->b.entry.work->room);
     const int em52=gh_enemy252_is_r302_entry(&enemy->entry.request,enemy->b.entry.work->room);
+    const int r203=enemy->b.entry.work->room==0x203&&enemy->entry.request.dependency_kind==0x21c&&gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,0x203);
     const gh_event_spring_profile *profile=&enemy->tail.spring_profile;
     gh_actor_model *model=&enemy->entry.initialize.model.model;
     if(!enemy->tail.spring_records.pointer||!enemy->tail.springs_ready||
-        !profile->loaded||profile->original_scratch!=(em52?0x61b030:r104?0x61a9a0:0x61aa00)||!s->spring_pivot)
+        !profile->loaded||profile->original_scratch!=(em52?0x61b030:r104?0x61a9a0:r203?0x61aac0:0x61aa00)||!s->spring_pivot)
         return stop(s,0x2714e8,GH_ACTOR_MOTION_UNSUPPORTED);
     /* Original 2DF950 writes these four 61AA00 sphere records. */
     static const gh_cloth_sphere spheres[]={
@@ -1304,13 +1305,21 @@ static gh_actor_motion_status boss_spring_frame_002714e8(gh_enemy202_move *s,uin
         {0,18,19,0.66f,0.11f,0,{0,0,0,1},{0,0,0,1}},
         {0,19,19,1.0f,0.11f,0,{0,0,0,1},{0,0,0,1}},
     };
-    const size_t sphere_count=em52?6:r104?2:sizeof(spheres)/sizeof(spheres[0]);
+    /* Original2DFC1C..DD0 writes61AAC0's five zero-offset spheres. */
+    static const gh_cloth_sphere r203_spheres[]={
+     {0,3,2,.5f,.15f,0,{0,0,0,1},{0,0,0,1}},
+     {0,2,2,1,.15f,0,{0,0,0,1},{0,0,0,1}},
+     {0,1,1,1,.15f,0,{0,0,0,1},{0,0,0,1}},
+     {0,18,18,1,.15f,0,{0,0,0,1},{0,0,0,1}},
+     {0,22,22,1,.15f,0,{0,0,0,1},{0,0,0,1}}
+    };
+    const size_t sphere_count=em52?6:r104?2:r203?5:sizeof(spheres)/sizeof(spheres[0]);
     if(word(p+0x17e0)!=profile->count||word(p+0x1818)!=sphere_count)
         return stop(s,0x2df860,GH_ACTOR_MOTION_UNSUPPORTED);
     const gh_cloth_operands operands={
         .model=model,.parent=model,.config=p+0x17e0,.records=enemy->tail.spring_records.pointer,
         .indices=profile->indices,.coefficients={profile->coefficients[0],profile->coefficients[1],profile->coefficients[2]},
-        .spheres=em52?gh_cloth_252_spheres:r104?gh_cloth_250_spheres:spheres,.sphere_count=sphere_count,.count=profile->count,
+        .spheres=em52?gh_cloth_252_spheres:r104?gh_cloth_250_spheres:r203?r203_spheres:spheres,.sphere_count=sphere_count,.count=profile->count,
         .tables=(1u<<0)|(1u<<5)|(1u<<6)|(1u<<7)|(1u<<8)|(1u<<9),
     };
     uint32_t frontier;
@@ -1444,7 +1453,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         if(s->enemy&&(((dependency==0x214||dependency==0x215)&&
             gh_enemy204_is_r103_entry(&actor->entry->request,actor->entry->b.work->room))||
             gh_enemy203_is_r104_entry(&actor->entry->request,actor->entry->b.work->room)||
-            gh_enemy252_is_r302_entry(&actor->entry->request,actor->entry->b.work->room))){
+            gh_enemy252_is_r302_entry(&actor->entry->request,actor->entry->b.work->room)||
+            (actor->entry->b.work->room==0x203&&dependency==0x21c&&gh_enemy_stage2_is_cem00_entry(&actor->entry->request,0x203)))){
             const gh_actor_motion_status status=boss_spring_frame_002714e8(s,p);
             if(status)return status;
         }else if(actor->entry->object.view.initial_memory!=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO||
@@ -18556,6 +18566,8 @@ static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_mov
  return advance_state0_tail(s,p);
 }
 
+#include "game_enemy_move_r203.inc"
+
 static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     const float actor[3],const float player[3])
 {
@@ -18636,9 +18648,12 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x214298)return advance_substate8_00214298(s,p);
     if(s->pending_ai_pc==0x2147d0)return advance_substate9_002147d0(s,p);
     if(s->pending_ai_pc==0x215d40)return advance_em03_approach_00215d40(s,p);
+    if(s->pending_ai_pc==0x224a28)return advance_r203_windup_00224a28(s,p);
     if(s->pending_ai_pc==0x214de0)return advance_rear_evade_00214de0(s,p);
     if(s->pending_ai_pc==0x23a950)return advance_em0a_substate66_0023a950(s,p);
     if(s->pending_ai_pc==0x23adb8)return advance_r608_event_0023adb8(s,p);
+    if(s->pending_ai_pc==0x23fa88)return advance_r203_arrival_0023fa88(s,p);
+    if(s->pending_ai_pc==0x241500)return advance_r203_arrival_wait_00241500(s,p);
     if(s->pending_ai_pc==0x23afd8)return advance_substate69_0023afd8(s,p);
     if(s->pending_ai_pc==0x23d7d0)return advance_boss_deflect_0023d7d0(s,p);
     if(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)

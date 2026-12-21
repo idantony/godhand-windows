@@ -27,7 +27,7 @@ static gh_actor_model_status initialize_springs(gh_enemy_entry_tail *s)
  memset(config,0,0x74); /* Original pointers are owned by the typed profile. */
  put(config,0,s->spring_profile.count);
  const int em52=entry->request.dependency_kind==0x252;
- put(config,0x38,em52?6:entry->request.dependency_kind==0x250?2:4);put(config,0x3c,em52?0x3ba3d70a:0x3c75c28f);put(config,0x40,em52?0x3f000000:0x3f4ccccd);
+ put(config,0x38,em52?6:entry->request.dependency_kind==0x250?2:entry->request.dependency_kind==0x21c?5:4);put(config,0x3c,em52?0x3ba3d70a:0x3c75c28f);put(config,0x40,em52?0x3f000000:0x3f4ccccd);
  put(config,0x44,1);put(config,0x4c,0x3dcccccd);put(config,0x50,0x3f000000);
  put(config,0x5c,0x100);put(config,0x70,0x3f860a92);
  if(gh_event_spring_records_001038e0(&s->spring_profile,model,s->spring_records.pointer,
@@ -116,7 +116,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  }
  /* Actual271410 dependency20A is another switchdefault with noallocations.
   * Next actualinstruction begins HPlookup; wholevirtualInit remainspending. */
- if((r104||r302||(r103&&e->request.entry_number<2))&&!s->springs_ready){
+ if((r104||r302||(r103&&e->request.entry_number<2)||(r200&&e->b.work->room==0x203&&e->request.dependency_kind==0x21c))&&!s->springs_ready){
   const gh_actor_model_status status=initialize_springs(s);
   if(status){e->frontier=s->frontier;return status;}
  }

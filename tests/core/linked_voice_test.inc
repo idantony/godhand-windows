@@ -11,7 +11,7 @@ static gh_voice_status linked_voice_probe(void *context,const float position[4],
     return GH_VOICE_OK;
 }
 typedef struct {unsigned calls,selection;} linked_voice_random;
-static gh_voice_status linked_voice_draw(void *context,uint32_t *draw,uint32_t *pc)
+static inline gh_voice_status linked_voice_draw(void *context,uint32_t *draw,uint32_t *pc)
 {
     linked_voice_random *random=context;++random->calls;*draw=random->selection;*pc=0;
     return GH_VOICE_OK;

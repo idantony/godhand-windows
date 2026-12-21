@@ -476,6 +476,8 @@ static void check_r203_bars(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,gh
  init->active_camera=prior;C(!gh_game_title_player_release(&player));free(id);free(language_data);
 }
 
+#include "r203_arrival_fixture.inc"
+
 /* R201 EM08, R205 EM01 and R204 EM05, including an initially deferred-only EMS owner.
  * The ordinary cEm00 virtual Init remains the sole implementation. */
 static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent,uint16_t target,int common3)
@@ -523,6 +525,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
  b.shapes=(gh_hitarea_shape_bindings){&pairs,&math,GH_STATIC_BINARY32_REFERENCE};
  size_t elf_bytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t *elf=malloc(elf_bytes);
  C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_bytes));
+ b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_bytes;
  gh_enemy2a2_node_names names={0};C(!gh_enemy2a2_node_names_from_elf(&names,elf,elf_bytes));
  C(word(elf+0x28fe48-0xff000)==0x03e00008u&&!word(elf+0x28fe4c-0xff000));
  gh_collision_scroll_mutation scroll={0};b.weapon_scroll=&scroll;
@@ -805,6 +808,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
   paused=init->random;
   C(!gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail)&&serial==4&&
     !memcmp(&paused,&init->random,sizeof(paused)));
+  verify_r203_arrivals(disc,owner,&b,&bundle,elf,elf_bytes);
   C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!init->enemy_top&&!init->enemy_last&&
     !init->enemy_r203_boss[0]&&!init->enemy_r203_boss[1]&&!init->enemy_r203_boss[2]&&
     gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));
