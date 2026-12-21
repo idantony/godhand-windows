@@ -5,6 +5,47 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage2-trio"></a>
+## 2026-12-21 · R202 escorts and direct exit / 第二章末战与结算
+
+The Windows CPU replay at `0e96a517` kept both escorts. The runtime
+is identical at `3f62291b`, which separates two audio test fixtures
+and adds a direct exit check. 528 default and 20 optional checks passed.
+All 11 Windows targets built. The runs below used private controls
+without rendering.
+
+| Test / 测试 | Verified observations / 验证结果 |
+| --- | --- |
+| R203 → R206 → R202 | Three R203 defeats, the stone and lever puzzle, the R202 intro, both escorts and the leader / 三人战、石块和拉杆、末战开场及三名敌人 |
+| R202 → R021 | Escort HP reached zero at 17,924 and 17,976 in either order. The leader's HP reached zero at 18,035. Player updates paused for 886 ticks and R021 loaded at 19,020. / 两种随从击杀顺序都进入结算 |
+| Knockdown / 重击 | At tick 1,931 a 51 HP player dropped to 43, then 40 on landing. With 1 HP, retry became available at tick 2,005. / 51 点血时倒地后继续，1 点血则进入重试 |
+| Credits / 片尾 | Two skips at 36,964 ticks and one full playback at 42,225. All three visited 86 rooms counting returns, covering 62 distinct IDs. / 三次均存档并返回 R100 |
+
+The three slot 20 saves were 46,080 bytes each. The existing slots
+were unchanged. The two skip runs differed only in clock and checksum.
+The playback save also differed by six accumulated stage ticks at
+`0xBDC`. The R100 return previously hit the native decoded material
+limit at 1,024. The cache now keeps borrowed views stable as it grows.
+The 1,050-view test covers reuse and range release. Owner lifetime
+across object unloading still needs review.
+
+Seven direct exits passed, including four shorter routes. The longer
+runs retained checkpoint input, 1 HP targets, scripted positioning,
+a health floor, a held leader decision, supplied keys, enemy skips and
+other route assists. No escort removal or extended fade was used in
+these victories. Two further R202 probes stopped on a knife warning
+response and a second throw. R302 with the intro marked seen and
+the boss held reached its planned end. Restoring movement stopped on
+a walk, and restoring the intro stopped on an effect.
+
+本轮只测 Windows 逻辑，未显示画面。两名随从按原时序退场，首领接着下场。
+共核过七次 R202 战后进入结算，其中三次沿辅助路线到片尾。测试使用存档起点、
+调血、自动走位与出拳、暂缓首领行动、预置钥匙和部分跳战。三次均写入第 20 槽，
+原有存档未变。完整播放和跳过片尾的存档除时钟与校验值外，累计关卡时间相差
+6 个计时单位。返回 R100 时曾用满 1,024 项材质缓存，现已通过 1,050 项测试。
+飞刀避让、再次投掷及第三章首领移动和入场演出仍有缺口。
+普通新游戏无辅助路线仍验证到 R103 双首领战。
+
 <a id="stage2-hold"></a>
 ## 2026-12-21 · R202 grab, escape and retry / R202 抓取、挣脱与重试
 

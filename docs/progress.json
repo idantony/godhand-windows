@@ -2,6 +2,308 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-21",
+    "native_receipt_created_utc": "2026-12-21T10:56:13.965539+00:00",
+    "full_verification_source": "3f62291b2df948363765ba306b0d44cb4a2977d8",
+    "native_tests_passed": 528,
+    "native_steps_passed": 1542,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 548,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Private Windows CPU runs with development controls, no rendered output. The native and Windows build revision adds an audio fixture guard and a transfer checker to the unchanged replay runtime. Ordinary New Game is still verified through the R103 twins.",
+    "assisted_route": {
+      "via": [
+        "R020",
+        "R101",
+        "R104",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R200",
+        "R204",
+        "R201",
+        "R205",
+        "R203",
+        "R206",
+        "R202",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501",
+        "R503",
+        "R506",
+        "R505",
+        "R504",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R600",
+        "R606",
+        "R607",
+        "R608",
+        "R603",
+        "R601",
+        "R605",
+        "R604",
+        "R602",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R700",
+        "R702",
+        "R703",
+        "R701",
+        "R704",
+        "R021",
+        "R802",
+        "R800",
+        "R804",
+        "R800",
+        "R805",
+        "R800",
+        "R803",
+        "R800",
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "assisted": true,
+      "visits": 86,
+      "unique_room_ids": 62,
+      "minimum_updates_per_visit": 1,
+      "controls": [
+        "Checkpoint input, player health floor, inventory, positioning, timed doors, encounter and event skips",
+        "R101 to R104 shortcut, puzzle and defeat flags outside the tested sequence, early R601 and R604 exits, environmental and reverb bypasses, R800 direct JMP7 and final fights skipped",
+        "R203 intro marked viewed, matched RNG setup, delayed partner and three 1 HP enemies. R206 stone placement and enemies omitted. R202 intro played, both escorts and the leader set to 1 HP, player repositioned, leader decision held for the final punch. Normal escort retirement.",
+        "Event-relative warm poll, live DWM field, automated confirmations and accelerated decoding"
+      ],
+      "skip_ticks": 36964,
+      "full_ticks": 42225,
+      "final_r100_updates": {
+        "skip": 2516,
+        "full": 2502,
+        "reverse_order_skip": 2484
+      },
+      "staff_movie_frames_decoded": 5260,
+      "staff_visit": 83,
+      "staff_updates": {
+        "skip": 4,
+        "full": 5265
+      },
+      "save": {
+        "slot": 20,
+        "bytes": 46080,
+        "target": "R100",
+        "unchanged_slots": 3,
+        "matching_except": [
+          "RTC",
+          "accumulated stage time at 0xBDC (six ticks between skip and full)",
+          "checksum"
+        ],
+        "accumulated_stage_ticks": {
+          "skip": 41028,
+          "full": 41022,
+          "reverse_order_skip": 41028
+        }
+      },
+      "match": "Room order and state transitions. Durations vary.",
+      "objects_by_room": {
+        "R203": 17,
+        "R206": 18,
+        "R608": 13,
+        "R601": 13,
+        "R604": 20,
+        "R703": 10
+      },
+      "placement_check": "Minimum unique live handles by authored type within each listed room visit, 91 total in each run. Interactions are not inferred.",
+      "live_enemies": [
+        {
+          "room": "R203",
+          "stamp": 0,
+          "kind": "0206",
+          "dependency": "020B",
+          "updates": 260
+        },
+        {
+          "room": "R203",
+          "stamp": 1,
+          "kind": "0206",
+          "dependency": "0208",
+          "updates": 480
+        },
+        {
+          "room": "R203",
+          "stamp": 2,
+          "kind": "0206",
+          "dependency": "021C",
+          "updates": 743
+        },
+        {
+          "room": "R202",
+          "stamp": 0,
+          "kind": "0203",
+          "dependency": "0251",
+          "updates": 414
+        },
+        {
+          "room": "R202",
+          "stamp": 1,
+          "kind": "0203",
+          "dependency": "0205",
+          "updates": 303,
+          "reverse_order_updates": 355
+        },
+        {
+          "room": "R202",
+          "stamp": 2,
+          "kind": "0203",
+          "dependency": "0205",
+          "updates": 355,
+          "reverse_order_updates": 303
+        },
+        {
+          "room": "R608",
+          "stamp": 0,
+          "kind": "0214",
+          "dependency": "020A",
+          "updates": 127
+        },
+        {
+          "room": "R604",
+          "stamp": 0,
+          "kind": "0225",
+          "dependency": "0204",
+          "updates": 90
+        }
+      ],
+      "stage2_chain": {
+        "r203_hp_zero": [
+          12614,
+          12834,
+          13097
+        ],
+        "money_delta": 1700,
+        "ev2b_resume": 14168,
+        "r206_first_x_delta": [
+          -0.24,
+          0.24
+        ],
+        "climb_heights": [
+          4.4,
+          9.34
+        ],
+        "events": [
+          "A01",
+          "A02",
+          "EV09",
+          "EV10"
+        ],
+        "r202_entry": 15705,
+        "r202_hp_zero": 18035,
+        "r021_entry": 19020,
+        "r202_zero_order": [
+          1,
+          2,
+          0
+        ],
+        "r202_reverse_zero_order": [
+          2,
+          1,
+          0
+        ],
+        "r202_escort_hp_zero": [
+          17924,
+          17976
+        ],
+        "r202_pause": [
+          18128,
+          19013
+        ],
+        "r202_teardown": 19014
+      },
+      "reverse_order_skip_ticks": 36964
+    },
+    "independent_stage2": {
+      "room": "R202",
+      "cases_including_long_routes": 20,
+      "planned_ends_reached": 18,
+      "defeats_and_transfer": 7,
+      "entry_variants": [
+        "both escort orders after shortened entry",
+        "both orders with intro from R203 via R206",
+        "three assisted campaign runs"
+      ],
+      "knockdown": {
+        "tick": 1931,
+        "refill_hp": 51,
+        "after_hit": 43,
+        "after_fall": 40,
+        "forced_lethal_hp": 1,
+        "retry_ready": 2005
+      },
+      "frontiers": {
+        "00218C48": 1,
+        "00217560": 1
+      },
+      "controls": [
+        "HP floor on endurance routes. Remove it for lethal tests, or refill before the knockdown. Position player and set target HP for specific strikes.",
+        "Short combat tests can skip the intro. Disable other attackers for isolated leader tests. No extended escort fade in these three-on-one victories."
+      ]
+    },
+    "replay_source": "0e96a517cb72073f6dc1b8c76b464b65e0d53be6",
+    "independent_stage3": {
+      "room": "R302",
+      "cases": 3,
+      "planned_ends_reached": 1,
+      "controls": [
+        "Mark intro viewed and hold enemy movement for the isolated room update test",
+        "Release enemy or restore intro separately"
+      ],
+      "frontiers": {
+        "002130C8": 1168,
+        "002FACA8": 1591
+      }
+    }
+  },
+  "milestone_70881a20": {
+    "date": "2026-12-21",
     "native_receipt_created_utc": "2026-12-21T09:35:41.766889+00:00",
     "full_verification_source": "70881a209b4135dc18d3886c3869cda6fd0712c3",
     "native_tests_passed": 522,

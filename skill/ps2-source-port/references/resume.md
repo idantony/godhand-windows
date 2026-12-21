@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## Direct results after a team fight, 2026-12-21
+
+* Source 3f62291b, matching runtime 0e96a517. The assisted route in
+  docs/progress.json keeps stamps 1 and 2 in R202. Test both orders.
+  Use check-combat-outro.py with 0x203 and --money-delta 1700, then
+  0x202 and --exit-room 0x21. Both tests require real HP transitions.
+  The second resumes idle only during teardown. Do not require a
+  reward change or confuse a scene change with interactive recovery.
+* Check transfer through the end save with both credits settings.
+  In addition to RTC and checksum, compare accumulated stage ticks
+  at 0xBDC separately. Test for active material references after
+  the old capacity boundary and address reuse after source retirement.
+* The next unassisted combat gaps on these checkpoints are R202's
+  weapon warning and follow-up throw, R302's walk and the intro effect.
+  Keep release builds free of HP, travel and decision overrides.
+
 ## R202 paired combat, 2026-12-21
 
 * Source 70881a20, docs/PROGRESS.md#stage2-hold. Fast leader test from the

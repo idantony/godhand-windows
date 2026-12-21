@@ -9,6 +9,17 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Stage 2 now ends with all three R202 opponents in the arena.**
+The Windows CPU test defeated both escorts, then the leader, and
+reached the results screen. Reversing the first two defeats also
+worked. Three assisted runs followed the route through the credits,
+saved and returned to R100. They used 1 HP targets, positioning,
+scripted attacks and skips in other rooms. They did not display
+graphics. Ordinary New Game is still verified through the R103 twins.
+[Combat, saves and remaining gaps](docs/PROGRESS.md#stage2-trio)
+
+### Earlier builds
+
 **The Stage 2 leader can grab the player, and the player can break free.**
 After a retry, the same grab led to a 23 HP loss, a lethal throw with
 a test health adjustment, or an escape followed by a fresh punch.
@@ -26,8 +37,6 @@ enemies for these kills, omitted the R202 escorts and skipped other fights.
 They ran without graphics presentation. Ordinary New Game remains verified
 through the R103 twin fight.
 [Combat, route and test limits](docs/PROGRESS.md#stage2-contact)
-
-### Earlier builds
 
 **Stage 3 runs its first room with enemies and objects in an assisted Windows test.**
 After the Stage 2 results and map transitions, R300 ran 1,442 consecutive
@@ -660,6 +669,15 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**第二章末战已能同时加载两名随从和首领，击败三人后进入结算。**
+先打左边或右边的随从都能过。三次 Windows 辅助测试均走到片尾，
+存档后返回 R100。测试将目标调至 1 点血，自动走位和出拳，
+其他房间仍有跳战和跳关。本轮只测游戏逻辑，未显示画面。
+普通新游戏的无辅助路线仍验证到 R103 双首领战。
+[战斗、存档与剩余缺口](docs/PROGRESS.md#stage2-trio)
+
+### 历史版本
+
 **第二章首领能抓住玩家，玩家也能挣脱后再出拳。**
 从同一重试点出发，放任首领摔击会损失 23 点血，测试中把玩家调至 1 点血则会
 再次进入重试。玩家也能在首领出招时打断他。这组 Windows 逻辑测试走了捷径，
@@ -672,8 +690,6 @@ Windows 逻辑测试先后完成 R203 三人战、R206 石块和拉杆机关、R
 出拳击倒首领和离场事件。测试将这四名敌人调至 1 点血，省去 R202 两名随从，
 另有多处跳战，未显示游戏画面。普通新游戏无辅助路线仍验证到 R103 双首领战。
 [战斗、路线和测试范围](docs/PROGRESS.md#stage2-contact)
-
-### 历史版本
 
 **Windows 辅助测试已能在第三关首个房间 R300 带敌人和物件连续运行。**
 经第二关结算和地图切换进入 R300 后，游戏逻辑连续更新了 1,442 帧。直接跳房复测
