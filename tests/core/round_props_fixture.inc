@@ -1,4 +1,4 @@
-/* Actual OL10/19 placements in R800/R302/R305, no synthesized OMS. */
+/* Actual OL10/19/1A/1F/2E placements, including all eight R703 drums. */
 static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned kind,unsigned expected)
 {
  char path[32];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);
@@ -44,14 +44,14 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
   if(status)fprintf(stderr,"R%03X OL11 row%u Init%d pc%X detail%X\n",room_id,index,status,factory.frontier,factory.detail);
   C(!status&&original&&factory.count==count+1);gh_om_object *o=factory.objects+count;gh_om303_state *s=(gh_om303_state*)o->initialization;uint8_t *a=o->view.bytes;
   const unsigned parts=kind==0x41a?9:6;
-  const uint32_t vt=kind==0x410?0x420fe0:kind==0x41a?0x421938:kind==0x41f?0x421d68:0x421848;
+  const uint32_t vt=kind==0x410?0x420fe0:kind==0x41a?0x421938:kind==0x42e?0x422858:kind==0x41f?0x421d68:0x421848;
   C(gh_om_registered_model_owner(&s->common.model,NULL)==o&&o->stage==7&&o->view.size==(kind==0x41a?0x9c0u:0x8a0u)&&o->view.original_vtable214==vt&&w(a+0x214)==vt&&s->stage==5&&s->common.stage==3&&s->common.model.part_count==parts&&s->common.model.script.mesh_count==2&&w(a+0x548)==0x10001&&s->segments==a+0x660&&s->common.hitarea_created&&!w(a+0x650));
   for(unsigned n=0;n<parts;n++){C(!a[0x660+n*0x60+0x54]);for(unsigned v=0;v<5;v++)C(w(a+0x660+n*0x60+v*16+12)==0x3f800000);}
   for(unsigned n=0;n<s->common.model.script.mesh_count;n++){const gh_actor_node_packets *node;C(!gh_actor_model_packet_at(&s->common.model,n,&node));if(node->node[0x40c]==0)C(!(w(node->node+0x380)&1));else if(node->node[0x40c]==0x40)C(w(node->node+0x380)&1);}
   for(unsigned n=1;n<parts;n++){const gh_actor_part *part;C(!gh_actor_model_part_at(&s->common.model,n,&part)&&(w(part->bytes+0x154)&0x18)==0x18);}
   const uint8_t *node,*matrix;gh_collision_pair_shape shape;
   C(!gh_hitarea_node_at(&s->common.hitarea,0,&node,&shape)&&!gh_collision_pair_shape_source_matrix(&shape,&matrix)&&matrix==a+0x80);
-  if(kind!=0x419)C(w(shape.record+0xe0)==2&&w(shape.record+0x1f0)==(kind==0x41a?0x3f800000:0x3fa4dd2f)&&w(shape.record+0x1f4)==(kind==0x41a?0x3f19999a:0x3f028f5c));
+  if(kind!=0x419)C(w(shape.record+0xe0)==2&&w(shape.record+0x1f0)==(kind==0x42e?0x3fa66666:kind==0x41a?0x3f800000:0x3fa4dd2f)&&w(shape.record+0x1f4)==(kind==0x42e?0x3f000000:kind==0x41a?0x3f19999a:0x3f028f5c));
   else C(w(shape.record+0xe0)==0&&w(shape.record+0x1f0)==0x3f000000);
   count++;
  }
@@ -59,14 +59,14 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
  const float rate=1;gh_om_frame_runtime runtime={.init=hitstate,.canonical_rate=&rate,.solids=&solids,.scene_tables=&tables};
  for(unsigned i=0;i<count;i++){
   gh_om_object *o=factory.objects+i;gh_actor_model *m=&((gh_om303_state*)o->initialization)->common.model;
-  gh_object_move_request q={.handle=o->handle,.original_entry=kind==0x410?0x173cb0:kind==0x41a?0x179fd0:kind==0x41f?0x17c8e0:0x179220,.actor=o->view};
+  gh_object_move_request q={.handle=o->handle,.original_entry=kind==0x410?0x173cb0:kind==0x41a?0x179fd0:kind==0x42e?0x181ae8:kind==0x41f?0x17c8e0:0x179220,.actor=o->view};
   for(unsigned neg=0;neg<6;neg++){gh_om_frame_state denied={0};gh_object_move_request bad=q;
    if(neg==0)o->resource.source.generation++;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=NULL;if(neg==3)o->view.bytes[0x2fe]^=1;if(neg==4)bad.original_entry=0x18c370;if(neg==5)bad.handle++;
    C(gh_om_frame_move(&denied,&factory,&bad,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)!=GH_OBJSTEP_OK&&!denied.bound);
    if(neg==0)o->resource.source.generation--;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=m;if(neg==3)o->view.bytes[0x2fe]^=1;
   }
   if(!i){
-   const uint32_t *entries;static const uint32_t a[]={0,0x173e60,0x173ec0,0x1741e8},b[]={0,0x1793d0,0x179470,0x179798},c[]={0,0x17a180,0x17a1e0,0x17a508};static const uint32_t d[]={0,0x17ca90,0x17caf0,0x17ce18};entries=kind==0x410?a:kind==0x41a?c:kind==0x41f?d:b;
+   const uint32_t *entries;static const uint32_t a[]={0,0x173e60,0x173ec0,0x1741e8},b[]={0,0x1793d0,0x179470,0x179798},c[]={0,0x17a180,0x17a1e0,0x17a508};static const uint32_t d[]={0,0x17ca90,0x17caf0,0x17ce18};static const uint32_t e[]={0,0x181c98,0x181cf8,0x182020};entries=kind==0x42e?e:kind==0x410?a:kind==0x41a?c:kind==0x41f?d:b;
    C(!o->view.bytes[0x2f4]);
    for(unsigned state=1;state<=3;state++){
     gh_om_frame_state denied={0};o->view.bytes[0x2f4]=(uint8_t)state;
@@ -98,4 +98,4 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
 }
 
 static void check_round_props(gh_disc *disc,const uint8_t *elf,size_t elf_size)
-{check_round_props_room(disc,elf,elf_size,0x506,0x41f,12);check_round_props_room(disc,elf,elf_size,0x406,0x410,8);check_round_props_room(disc,elf,elf_size,0x800,0x410,6);check_round_props_room(disc,elf,elf_size,0x302,0x419,5);check_round_props_room(disc,elf,elf_size,0x305,0x419,3);check_round_props_room(disc,elf,elf_size,0x302,0x41a,3);check_round_props_room(disc,elf,elf_size,0x305,0x41a,2);}
+{check_round_props_room(disc,elf,elf_size,0x703,0x42e,8);check_round_props_room(disc,elf,elf_size,0x506,0x41f,12);check_round_props_room(disc,elf,elf_size,0x406,0x410,8);check_round_props_room(disc,elf,elf_size,0x800,0x410,6);check_round_props_room(disc,elf,elf_size,0x302,0x419,5);check_round_props_room(disc,elf,elf_size,0x305,0x419,3);check_round_props_room(disc,elf,elf_size,0x302,0x41a,3);check_round_props_room(disc,elf,elf_size,0x305,0x41a,2);}

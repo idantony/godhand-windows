@@ -1,7 +1,7 @@
-/* Actual OL14/15/17/18 placements across Stage3, no synthesized OMS. */
+/* Actual OL14/15/17/18/2F placements in stages 3 and 7, no synthesized OMS. */
 static void check_stage3_fragments_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned kind,unsigned expected)
 {
- char path[32];snprintf(path,sizeof(path),"st3/r%03x.dat",room_id);
+ char path[32];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);
  size_t rn;uint8_t *raw=load(disc,path,&rn);gh_bundle room;gh_bundle_entry oms;
  C(!gh_bundle_open(raw,rn,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));
  gh_om_scene_placements placement={0};int original=0;
@@ -45,7 +45,7 @@ static void check_stage3_fragments_room(gh_disc *disc,const uint8_t *elf,size_t 
   C(!status&&original&&factory.count==count+1);gh_om_object *o=factory.objects+count;gh_om303_state *s=(gh_om303_state*)o->initialization;uint8_t *a=o->view.bytes;
   const unsigned pieces=kind==0x414?6:kind==0x418?18:8;
   const size_t bytes=kind==0x414?0x860:kind==0x418?0xce0:0x920;
-  const uint32_t vt=kind==0x414?0x4213c0:kind==0x415?0x4214a8:kind==0x417?0x421658:0x421740;
+  const uint32_t vt=kind==0x414?0x4213c0:kind==0x415?0x4214a8:kind==0x42f?0x422928:kind==0x417?0x421658:0x421740;
   C(gh_om_registered_model_owner(&s->common.model,NULL)==o&&o->stage==7&&o->view.size==bytes&&o->view.original_vtable214==vt&&w(a+0x214)==vt&&s->stage==5&&s->common.stage==3&&s->common.model.part_count==pieces&&s->common.model.script.mesh_count==2&&w(a+0x548)==0x10001&&s->segments==a+0x620&&a[0x60c]==pieces&&s->common.hitarea_created&&!w(a+0x600)&&!w(a+0x604)&&!w(a+0x608));
   C(w(a+0x5ec)==(kind==0x418?17u:7u)&&w(a+0x5f4)==(kind==0x418?0x5ffffu:0xffffu)&&((w(a+0x5b8)&0x800u)!=0)==(kind==0x418));
   for(unsigned n=0;n<pieces;n++){C(!a[0x620+n*0x60+0x54]);for(unsigned v=0;v<5;v++)C(w(a+0x620+n*0x60+v*16+12)==0x3f800000);}
@@ -54,7 +54,7 @@ static void check_stage3_fragments_room(gh_disc *disc,const uint8_t *elf,size_t 
   const uint8_t *node,*matrix;gh_collision_pair_shape box;
   C(!gh_hitarea_node_at(&s->common.hitarea,0,&node,&box)&&!gh_collision_pair_shape_source_matrix(&box,&matrix)&&matrix==a+0x80&&((w(s->common.hitarea.bytes)&1)!=0)==(kind==0x418));
   if(kind==0x415)C(w(box.record+0xe0)==2&&w(box.record+0x1f0)==0x3f800000&&w(box.record+0x1f4)==0x3f800000);
-  else{const uint32_t sizes[][3]={{0x3f19999a,0x3fc00000,0x3f19999a},{0x406ccccd,0x3fc00000,0x3fad0e56},{0x4099999a,0x40400000,0x4099999a}};const unsigned k=kind==0x414?0:kind==0x417?1:2;C(w(box.record+0xe0)==4&&!memcmp(box.record+0x1f0,sizes[k],12));}
+  else{const uint32_t sizes[][3]={{0x3f19999a,0x3fc00000,0x3f19999a},{0x406ccccd,0x3fc00000,0x3fad0e56},{0x4099999a,0x40400000,0x4099999a},{0x404f5c29,0x3f800000,0x3f800000}};const unsigned k=kind==0x42f?3:kind==0x414?0:kind==0x417?1:2;C(w(box.record+0xe0)==4&&!memcmp(box.record+0x1f0,sizes[k],12));}
   C(s->sphere_created==(kind!=0x418));
   if(s->sphere_created){gh_collision_pair_shape sphere;C(s->sphere_unit.group==1&&s->sphere_unit.bytes[0x46]==0x2e&&!w(s->sphere_unit.bytes+0x4c)&&!gh_hitarea_node_at(&s->sphere_unit,0,&node,&sphere)&&!gh_collision_pair_shape_source_matrix(&sphere,&matrix)&&matrix==a+0x80&&w(sphere.record+0xe0)==0&&!(w(sphere.record)&2)&&w(sphere.record+0x1f0)==(kind==0x414?0x3f800000:kind==0x415?0x40400000:0x40000000));}
   count++;
@@ -63,7 +63,7 @@ static void check_stage3_fragments_room(gh_disc *disc,const uint8_t *elf,size_t 
  const float rate=1;gh_om_frame_runtime runtime={.init=hitstate,.canonical_rate=&rate,.solids=&solids,.scene_tables=&tables};
  for(unsigned i=0;i<count;i++){
   gh_om_object *o=factory.objects+i;gh_actor_model *m=&((gh_om303_state*)o->initialization)->common.model;
-  gh_object_move_request q={.handle=o->handle,.original_entry=kind==0x414?0x1784f8:kind==0x415?0x1787a0:kind==0x417?0x178cc0:0x178f58,.actor=o->view};
+  gh_object_move_request q={.handle=o->handle,.original_entry=kind==0x414?0x1784f8:kind==0x415?0x1787a0:kind==0x42f?0x182818:kind==0x417?0x178cc0:0x178f58,.actor=o->view};
   for(unsigned neg=0;neg<6;neg++){gh_om_frame_state denied={0};gh_object_move_request bad=q;
    if(neg==0)o->resource.source.generation++;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=NULL;if(neg==3)o->view.bytes[0x2fe]^=1;if(neg==4)bad.original_entry=0x18c370;if(neg==5)bad.handle++;
    C(gh_om_frame_move(&denied,&factory,&bad,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)!=GH_OBJSTEP_OK&&!denied.bound);
@@ -96,6 +96,7 @@ static void check_stage3_fragments_room(gh_disc *disc,const uint8_t *elf,size_t 
 
 static void check_stage3_fragments(gh_disc *disc,const uint8_t *elf,size_t elf_size)
 {
+ check_stage3_fragments_room(disc,elf,elf_size,0x703,0x42f,1);
  check_stage3_fragments_room(disc,elf,elf_size,0x300,0x414,4);
  check_stage3_fragments_room(disc,elf,elf_size,0x300,0x415,2);
  check_stage3_fragments_room(disc,elf,elf_size,0x300,0x417,4);

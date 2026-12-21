@@ -65,8 +65,8 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         put(p+0x600,0);
         put(p+0x604,0);
         put(p+0x630,0);
-        /* Original429FA0[3A9-361] ->1C932C:90; umbrellas/chair60. */
-        put(p+0x668,(object->source.type==0x3a9||object->source.type==0x3a8||object->source.type==0x379)?90:(object->source.type==0x3b4||object->source.type==0x3aa||object->source.type==0x3ae||object->source.type==0x363)?60:room_weapon?60:100);
+        /* Original429FA0[3A9-361] ->1C932C:90; 3AB ->1C9314:60, parked by 1C9644..50. */
+        put(p+0x668,(object->source.type==0x3a9||object->source.type==0x3a8||object->source.type==0x379)?90:(object->source.type==0x3b4||object->source.type==0x3aa||object->source.type==0x3ab||object->source.type==0x3ae||object->source.type==0x363)?60:room_weapon?60:100);
         s->common.stage=4;
     }
     if(s->common.stage==4){

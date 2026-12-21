@@ -5,6 +5,10 @@
 #include <string.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static const gh_om_fragment_profile profiles[]={
+    /* R703 chair. 317B20 -> 1825E0, 182690 creates the box and
+     * inactive 2E attack sphere. 182818 delegates to 1C29D0. */
+    {0x42f,0x920,0x317b20,0x422928,0x182668,0x182818,
+     0,{0x404f5c29,0x3f800000,0x3f800000},8,0},
     /* R803 OM81:316230/1B2220, nine pieces; virtual Move1B2478 ->1C29D0. */
     {0x381,0x980,0x316230,0x4284a0,0x1b22a8,0x1b2478,
      0,{0x40333333,0x3fb33333,0x3fb33333},9,0},
@@ -148,7 +152,7 @@ static int fragment_ol_room_cylinder(unsigned kind)
 {return kind>=0x403&&kind<=0x405;}
 
 static int fragment_has_sphere(unsigned kind)
-{return kind==0x381||kind==0x349||kind==0x414||kind==0x415||kind==0x417;}
+{return kind==0x381||kind==0x349||kind==0x414||kind==0x415||kind==0x417||kind==0x42f;}
 
 static gh_scene_placement_status fragment_fail(gh_om303_state *s,uint32_t frontier,
     gh_scene_placement_status status)
@@ -211,7 +215,7 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         if(s->sphere_unit.bytes){
             const uint32_t center[3]={0,profile->kind==0x381?0x3f800000:profile->kind==0x349?0x40400000:0,0};uint32_t frontier=0;int index;
             if(gh_hitarea_add_sphere_001fdaf0(&s->sphere_unit,b->shapes,actor+0x80,
-                center,profile->kind==0x381?0x40400000:profile->kind==0x414?0x3f800000:profile->kind==0x415?0x40400000:profile->kind==0x417?0x40000000:0x3fc00000,&index,&frontier))
+                center,profile->kind==0x381?0x40400000:profile->kind==0x414?0x3f800000:profile->kind==0x415?0x40400000:(profile->kind==0x417||profile->kind==0x42f)?0x40000000:0x3fc00000,&index,&frontier))
                 return fragment_fail(s,frontier?frontier:0x1fdaf0,GH_PLACE_UNSUPPORTED);
             const uint16_t attack=profile->kind==0x381?0x32:profile->kind==0x349?0x52:0x2e;memcpy(s->sphere_unit.bytes+0x46,&attack,2);
             put(s->sphere_unit.bytes,0x4c,profile->kind==0x349?20:0);
