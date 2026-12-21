@@ -55,6 +55,13 @@ calling conventions into a 64-bit host without explicit ABI adaptation. Resolve
 guest addresses through an explicit mapping before native dereferences; verify
 bounds and lifetime for any intentional fixed mapping.
 
+For bounded selectors, recover the full index domain in one pass. Compare
+each result against an independent reading of the original branches and
+tables. Then check the selected files against the actual asset directory.
+A legal choice can point at a missing resource. When a call passes a zero
+flag, follow the callee's branch to determine what zero does before naming
+a boolean. Verify the pending call and the resumed action use that meaning.
+
 Base native operation eligibility on original preconditions and the typed
 actor/resource owner. Keep room-independent operations room-independent.
 Exercise their original callers in multiple rooms and reject incompatible
@@ -727,6 +734,22 @@ For a repeated obstacle, keep one fast route with positioning and damage
 controls. Branch a second run before contact and remove one class of
 assistance. Check the first missing operation and whether the room script
 still receives the result. Keep both runs isolated from real profiles.
+
+When damage is the blocker, replay from the same checkpoint with two
+health values. Wait for the actor to choose its action before lowering
+health. Time the attack from the first active update in the room. Record
+any adjustment to the random generator. Keep the actual hit, HP debit,
+reaction and death code active. If a counter controls a later transformation,
+test both counter states separately and label any forced value.
+
+Run [compare-hit-branches.py](scripts/compare-hit-branches.py) with the
+normal and low-health logs, e.g. `normal.log low.log --room 0x400 --stamp 0
+--hp 148 --low-hp 1 --power 3`. It checks eight consecutive pre-hit
+updates by default. It compares logged player action, position, input and
+RNG fields with the enemy placement, motion state and pose. It reports
+interrupted and completed updates separately. Matching samples establish
+comparable inputs. Check animation completion, rewards, exit and cleanup
+separately. This helper uses God Hand's native log fields and reaction IDs.
 
 Use [compare-replay-window.py](scripts/compare-replay-window.py) to
 check the same continuous segment of two native runs with different

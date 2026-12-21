@@ -1,5 +1,28 @@
 # God Hand — active native source-port checkpoint
 
+## Placement and contact tests, source ab3e2c1d
+
+* Run the short Stage 2 checkpoint while removing pre-defeats per room.
+  In the same bounded route R400 and R500 removed seven masked rows each.
+  The run returned to R100 after 37,690 updates. Keep the initial New Game
+  run below as a separate test. Its save and reset checks have a wider scope.
+* The full 2DDEA0 model selector was compared over 43,520 choices. The disc
+  test checks 226 model and texture pairs. The second EM79 group for 20F
+  lacks the selected data. Preserve this missing-resource result.
+* R206 now shares floor queries between jumps 74 and 75. The raw zero
+  argument at 211150 releases the previous animation. Verify initial waits,
+  the three pairs for jump 74 and dust retirement before changing motion.
+* R203 shield 57 uses a 71-frame receiver action with borrowed animation
+  data. Its shield uses a separate weapon motion. R400 stamp 0 takes a
+  three-point hit after entering 6B. For a paired test, change HP on update
+  63 and press Square at room age 64. Match the pre-hit history before
+  comparing state 1 (hurt) with state 2 (zero HP). Check transformation
+  separately from ordinary death.
+* Stage 6 has 43 tested original placement constructors, 38 tested first
+  moves and 160 shield updates. Check R600 exit with the group alive and
+  check R601 separately. Count the actual actors published by SetEm.
+  A mask bit names a placement row, which can differ from the stamp.
+
 ## New Game through the clear save, source 8ef63ad9
 
 * Restore the phase, timer and oscillator value for all 48 world lights
