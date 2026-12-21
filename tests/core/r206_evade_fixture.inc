@@ -15,6 +15,7 @@ static gh_actor_motion_status r206_evade_sound(void*opaque,const gh_motion_sound
  }else{C(q->bank==1&&(q->program==10||q->program==11)&&q->actor==&q->model->enemy_entry->object.view);(*c)++;}
  *h=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }
+#include "r206_creep_fixture.inc"
 static void verify_r206_evade(gh_enemy_ems_live*live,const gh_enemy_actor_bindings*b,const gh_bundle*room,const void*elf,size_t elf_size)
 {
  gh_boot_work*work=b->entry.work;gh_game_init_state*init=b->entry.init;uint32_t pc=0;unsigned vectors=0,total_frames=0,total_direct=0;
@@ -27,6 +28,54 @@ static void verify_r206_evade(gh_enemy_ems_live*live,const gh_enemy_actor_bindin
   unsigned sounds=0;m->b.effect=r206_evade_effect;m->b.context=(void*)&storage;m->b.sound=r206_evade_sound;m->b.sound_context=&sounds;
   const gh_actor_motion controlled=*m;
   const float*from=(const float*)live[actor].actor->view.alias_f0;const float to[4]={from[0],from[1],from[2]+7,1};memcpy(player.view.alias_f0,to,16);memcpy(player.view.bytes+0x630,to,12);memcpy(camera.fields+0x200,from,12);memcpy(camera.fields+0x210,to,12);
+  /* Run the real appearance-zero binding on each of the initial unarmed
+   * placements. Enter the shared chooser at the point after the entry draw. */
+  const unsigned idle_row = actor ? 0x98 : 0x1eac;
+  put(p + 0x618, 0x42440000);
+  gh_enemy202_move entering = {.stage = 10, .pending_ai_pc = 0x20fbb8};
+  C(!gh_enemy202_move_bind_navigation(&entering, &nav) &&
+    !gh_enemy202_move_bind_scene_jump(&entering, &areas, room) &&
+    !gh_enemy202_move_bind_opacity(&entering, &opacity));
+  gh_actor_motion_status issued = gh_enemy202_move_00208be0(&entering, enemy, &player.view, elf, elf_size);
+  if (issued)
+    fprintf(stderr, "R206 initial actor%u status%d pc%X stage%u state%X\n", actor, issued,
+            entering.frontier, entering.substate67_stage, word(p + 0x2f4));
+  C(!issued && entering.original_returned && m->original_call.release_previous &&
+    !m->original_call.blend_frames && m->motion.offset == word(m->b.resource + idle_row) &&
+    m->sequence_offset == word(m->b.resource + idle_row + 4));
+  put(p + 0x2f4, 0x20100);
+  p[0x1864] = 0;
+  const gh_actor_motion entry_clip = *m;
+  const gh_game_mt on_choice = init->random;
+  for (unsigned bad = 0; bad < 4; bad++) {
+    if (!bad)
+      m->original_call.candidate_offset++;
+    if (bad == 1)
+      m->original_call.blend_frames = 10;
+    if (bad == 2)
+      m->original_call.release_previous = 0;
+    if (bad == 3)
+      m->b.borrowed_resource_handle = 1;
+    gh_enemy202_move reject = {.stage = 10, .pending_ai_pc = 0x20fbb8, .substate67_stage = 93};
+    C(gh_enemy202_move_00208be0(&reject, enemy, &player.view, elf, elf_size) ==
+          GH_ACTOR_MOTION_UNSUPPORTED &&
+      reject.frontier == 0x2705d8 && word(p + 0x2f4) == 0x20100 &&
+      !memcmp(&on_choice, &init->random, sizeof(on_choice)));
+    *m = entry_clip;
+  }
+  gh_enemy202_move choice = {.stage = 10, .pending_ai_pc = 0x20fbb8, .substate67_stage = 93};
+  C(!gh_enemy202_move_bind_navigation(&choice, &nav) &&
+    !gh_enemy202_move_bind_scene_jump(&choice, &areas, room) &&
+    !gh_enemy202_move_bind_opacity(&choice, &opacity));
+  gh_actor_motion_status selected = gh_enemy202_move_00208be0(&choice, enemy, &player.view, elf, elf_size);
+  if (selected)
+    fprintf(stderr, "R206 choice actor%u status%d pc%X stage%u state%X\n", actor, selected, choice.frontier,
+            choice.substate67_stage, word(p + 0x2f4));
+  C(!selected && choice.original_returned && word(p + 0x2f4) != 0x20100 &&
+    !memcmp(&on_choice, &init->random, sizeof(on_choice)));
+  memcpy(p, saved, bytes);
+  *m = controlled;
+  init->random = initial;
   put(p+0x2f4,0x6b00);p[0x17c3]=0;put(p+0x16d0,0x04008000);put(p+0x16d4,0x08000000);const gh_game_mt before=init->random;
   for(unsigned bad=0;bad<8;bad++){
    const uint32_t flags=enemy->entry.request.flags;const uint64_t generation=enemy->entry.resource.source.generation;
@@ -67,6 +116,7 @@ static void verify_r206_evade(gh_enemy_ems_live*live,const gh_enemy_actor_bindin
   }
   total_direct+=sounds;memcpy(p,saved,bytes);*m=original;init->random=initial;free(saved);
  }
+ verify_r206_creep(live,b,room,elf,elf_size,&player.view,&nav,&areas,&opacity);
  init->active_camera=previous_camera;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
  printf("PASS R206 five real initialEMS 6B %u original row selections/%u fullMoves+chooser exits, exact1selectionMT+%u authoredcueMT, 40owner+44caller/end negatives and normal native teardown\n",vectors,total_frames,total_direct);
 }

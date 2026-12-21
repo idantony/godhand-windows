@@ -1,5 +1,6 @@
 #include "game_enemy_retire.h"
 #include "game_object_live_trans.h"
+#include "r206_shield_idle_fixture.inc"
 #ifdef GH_TEST_R206_EVADE
 #include "r206_evade_fixture.inc"
 #endif
@@ -110,6 +111,7 @@ static void verify_r206_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
   const gh_game_mt rng=init->random;const uint8_t serial_before=serial;gh_game_title_player*again=NULL;C(!gh_enemy_ems_set_002952d0(owner,&set,stamp,&again,&pc)&&again==actor&&serial==serial_before&&!memcmp(&rng,&init->random,sizeof(rng)));
  }
  C(serial==37);
+ verify_r206_shield_idle(live,&b);
 #ifdef GH_TEST_R206_ENTRY
  verify_r206_shield_entry(owner,live,&b,&bundle,&room,elf,elf_bytes);
 #endif

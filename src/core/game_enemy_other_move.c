@@ -1701,7 +1701,13 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
         /* Stage 2 shield carriers use PMF 3BDEC8. */
         }else if(kind==0x366&&kind==actor->weapon->kind&&p[0x2f5]==6&&
             (work->room==0x200||((work->room==0x203||work->room==0x204||work->room==0x205||work->room==0x400)&&
-            gh_enemy_entry_model_requests_weapon(actor->parent_model,kind)))){
+            gh_enemy_entry_model_requests_weapon(actor->parent_model,kind))||
+            /* R206's real EMS/20C shield carriers use the same original
+             * 3BDEC8 ->1CB030 PMF. Retain both registered generations. */
+            (work->room==0x206&&actor->parent_model&&actor->parent_model->enemy_entry&&
+             gh_enemy_entry_model_requests_weapon(actor->parent_model,kind)&&
+             gh_registered_equipment_owner(actor->parent_model->enemy_entry,actor,kind)&&
+             gh_registered_equipment_resource(actor->weapon,&(gh_object_view){0})))){
             const gh_actor_motion_status status=shield_idle_001cb030(s,actor,p);
             if(status)return status;
             s->stage=7;

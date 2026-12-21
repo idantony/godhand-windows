@@ -16,6 +16,23 @@ static int r203_held_shield(const gh_enemy202_move *s,const uint8_t *p)
  return !word(p+0x6f0)&&!t->loose&&!t->room_weapon_handle&&gh_enemy_entry_model_requests_weapon(s->runtime.motion->b.model,0x366)&&
     gh_registered_equipment_owner(&s->enemy->entry,gh_enemy_timers_held_weapon(t),0x366);
 }
+/*213C74 and213E48 return the same issued EM1C approach to2705D8.
+ * 435568 ->2137F0 selects EM06's10C0/10C4. The left
+ * shield does not select the nonnull right-hand4B8 override. The first
+ * choice can publish idle before the second call in this same Move. */
+static int r203_shield_approach_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  return s->pending_ai_pc == 0x213710 && (s->substate67_stage == 78 || s->substate67_stage == 79) &&
+         r203_held_shield(s, p) && positive_hp(p) && !word(p + 0x6ec) && !p[0x2f7] && p[0x1864] <= 1 &&
+         ((half(p + 0x2f4) == 0x600 && p[0x2f6] == 1) ||
+          (s->substate67_stage == 79 && !p[0x2f6] &&
+           (half(p + 0x2f4) == 0 || half(p + 0x2f4) == 0x800 || half(p + 0x2f4) == 0x1300 ||
+            half(p + 0x2f4) == 0x8900 || half(p + 0x2f4) == 0x6c00))) &&
+         registered_own_motion_resource(s) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+         bound_recovery_row(s, 0x10c0) && completed_interval_sample(m, p, 0) && !m->step_stage &&
+         !m->sequence_stage && !m->sequence_pending;
+}
 /*439E28 ->23537C: EM1C's left-hand366 selects1544/1548|154C.
  * Typed shield ownership represents the nonnull original+6F0; +6EC stays empty. */
 static int r203_shield_grab_owner(const gh_enemy202_move*s,const uint8_t*p)
@@ -34,9 +51,12 @@ static int r203_shield_grab_owner(const gh_enemy202_move*s,const uint8_t*p)
   if(stage==170&&c->active&&
      (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0x1544,0x1548,0,10,2u*p[0x17c3],1)||
       gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0x1544,0x154c,0,10,2u*p[0x17c3],1)))return 1;
-  /* Real qa10034/35 retains the ordinary10C0 approach at selection. */
+  /* 262AA8 is called by both213E58 and211C08. The original
+   * EM1C can select4B from its own10A8/10B0 idle, retaining that
+   * preceding completed C1 until235670 installs1544. */
   return (s->runtime.motion->original_call.flags==0||s->runtime.motion->original_call.flags==2)&&
-   completed_registered_motion_call(s,0,10,s->runtime.motion->original_call.flags)&&bound_recovery_row(s,0x10c0);
+   completed_registered_motion_call(s,0,10,s->runtime.motion->original_call.flags)&&
+   (bound_recovery_row(s,0x10c0)||bound_recovery_row(s,0x10a8)||bound_recovery_row(s,0x10b0));
  }
  return completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_attack_pair(s,(const uint16_t[]){0x1544},1);
 }

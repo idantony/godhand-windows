@@ -13,6 +13,7 @@ static gh_actor_motion_status r203_tail_sound(void*opaque,const gh_motion_sound_
  if(q->bank==1&&q->program==0x23){C(q->other_actor&&q->actor!=q->other_actor);a->shot++;a->last_shot=*handle;}
  return GH_ACTOR_MOTION_OK;
 }
+#include "r203_combat_local_fixture.inc"
 static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_actor_bindings*b,
  const gh_bundle*room,const gh_room_state*room_state,const void*elf,size_t elf_bytes)
 {
@@ -36,6 +37,7 @@ static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
  gh_sound_scene scene={0};C(!gh_sound_scene_from_startup(&scene,&control,registry));C(!gh_bundle_find(room,"SEH",0,&scene.seh));
  r203_tail_audio audio={.voices=voices};const gh_actor_attached_sound_bindings ab={voices,&control,&scene,work,&init->random};C(!gh_actor_attached_sound_bind(&audio.adapter,&ab)&&!gh_actor_attached_sound_bind_scene_tables(&audio.adapter,b->actors));
  gh_enemy_se_banks*old_banks=e->entry.b.banks;e->entry.b.banks=banks;m->b.sound=r203_tail_sound;m->b.sound_context=&audio;
+ verify_r203_combat_local_voice(owner,b,&dvd,banks,&audio,&scene);
  verify_r203_take_voice(e,&audio,&scene);
  size_t be_bytes;uint8_t*be=load(disc,"om/ombe.dat",&be_bytes);gh_stage_slots slots={0};gh_game_objects*shot_objects;int added;
  C(be_bytes==992&&!gh_game_objects_create(&slots,0,&shot_objects)&&!gh_stage_slots_reset(&slots,b->entry.room_heap)&&!gh_game_objects_add_pinned_001fece0(shot_objects,0x3be,be,be_bytes,&added)&&added&&!gh_game_objects_set_file_extent(shot_objects,0x3be,be,be_bytes));
@@ -109,6 +111,19 @@ static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
     C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2ce588&&
       !gh_se_voice_query(voices,audio.last_shot,&info)&&info.pending&&!info.native_voice);
     shot_object->resource.bytes=source;
+    /* Use the actual chamber SEH, not the fixture's earlier dry override.
+     * Both original AFD rows must name the same exact member before2CE618
+     * selects row1. The pending voice still undergoes real actor detach. */
+    const gh_bundle_entry dry_seh = scene.seh;
+    C(!gh_bundle_find(room, "SEH", 0, &scene.seh));
+    uint8_t shot_wet = 0;
+    C(!gh_actor_sound_reverb_002cae10(&scene.seh, info.source_position, &shot_wet) && shot_wet);
+    gh_sound_span afd0, afd1;
+    uint64_t offset0, offset1, bytes0, bytes1;
+    C(!gh_audio_external_sample(registry, bank, 0, &afd0, &offset0, &bytes0) &&
+      !gh_audio_external_sample(registry, bank, 1, &afd1, &offset1, &bytes1) && afd0.size == 32 &&
+      afd1.size == 32 && !memcmp(afd0.data + 2, afd1.data + 2, 30) && offset0 == offset1 &&
+      bytes0 == bytes1);
     const gh_om300_retire_bindings retire={.factory=&factory,.tables=b->actors,.scroll=b->weapon_scroll,.solids=b->solids,.effects=release};gh_om300_full_retirement full={0};
     gh_room_pool_status marked=gh_om_retire_mark_00312708(&factory,shot_object->handle,voices,&pc);
     C(!marked&&gh_om_retire_0030f8b0(&full,&retire,shot_object->handle)==GH_POOL_ARGUMENT&&!full.stage);
@@ -118,8 +133,14 @@ static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
     gh_room_pool_status retired=gh_om_retire_0030f8b0(&full,&retire,shot_object->handle);
     if(marked||retired)fprintf(stderr,"shot pending retire mark%d pc%X retire%d frontier%X stage%u prefix%u flags%X\n",marked,pc,retired,full.frontier,full.stage,full.prefix.stage,word(shot_object->view.bytes+0x250));
     C(!marked&&!retired&&!shot_object->registered&&!shot_object->initialization);
-    C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,audio.last_shot,&info)&&!info.pending&&info.native_voice&&
-      info.frames==116013&&info.rate==48000&&!info.attached_model&&!memcmp(&expected,&init->random,sizeof(expected)));
+    C(!gh_se_voice_update(voices) && !gh_se_voice_query(voices, audio.last_shot, &info) && !info.pending &&
+      info.native_voice && info.frames == 116013 && info.rate == 48000 && info.sample_slot == 1 &&
+      !info.attached_model && !memcmp(&expected, &init->random, sizeof(expected)));
+    const uint32_t native = info.native_voice;
+    C(!gh_se_voice_update(voices) && !gh_se_voice_query(voices, audio.last_shot, &info) &&
+      info.native_voice == native && info.sample_slot == 1 &&
+      !memcmp(&expected, &init->random, sizeof(expected)));
+    scene.seh = dry_seh;
    }
    const gh_voice_status update=gh_se_voice_update(voices);if(update)fprintf(stderr,"tail update t%u f%u e%d pc%X\n",test,frame,update,gh_se_voice_frontier(voices));C(!update);
    if((word(p+0x2f4)&0xffffu)!=0x1f00){ended=1;break;}

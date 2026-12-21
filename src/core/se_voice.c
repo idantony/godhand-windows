@@ -4014,6 +4014,61 @@ static int r202_locomotion_step(const struct voice *v,const gh_sequence_sound_pr
  return row&&m->motion.offset==w(r+row)&&m->sequence_offset==w(r+row+4)&&h(m->pending_sound.sequence_record)==sample;
 }
 
+/* Actual EM06 MD2 melee15 and MD0 left-shield4B share original
+ * 2CBF78's aged local-voice operation. Certify the literal SEQ birth;
+ * retain the common duplicate algorithm, including selected variations. */
+static int r203_combat_local_voice(const struct voice *v, const gh_sequence_sound_proof *origin)
+{
+  if (v->direct_request || v->part_index != -1 || !v->model || v->info.bank < 1 ||
+      v->requested_bank != v->info.bank)
+    return 0;
+  const gh_actor_motion *m = v->model->motion_owner;
+  if (!m)
+    return 0;
+  const int melee = gh_actor_motion_r203_em0b_binding(&m->b);
+  const int shield = gh_actor_motion_r203_em1c_binding(&m->b);
+  const uint8_t *d = v->descriptor;
+  const unsigned program = (uint16_t)v->info.program;
+  if (!melee && !shield)
+    return 0;
+  if (melee) {
+    if (v->requested_program != 4 || v->variants != 1 || (program != 4 && program != 5) ||
+        w(d + 4) != 0x032a0000u + program || w(d + 16) != 0x007d007du || w(d + 24) ||
+        w(d + 32) != (program == 4 ? 0x00030185u : 0x00030085u))
+      return 0;
+  } else if (v->requested_program != 6 || v->variants || program != 6 || w(d + 4) != 0x022a0006u ||
+             w(d + 16) != 0x007f007fu || w(d + 24) != 0x00c8ff38u || w(d + 32) != 0x00010085u)
+    return 0;
+  if (w(d) != ((program << 16) | (uint16_t)v->info.bank) || w(d + 8) != 0x250u || w(d + 12) != 0x200000u ||
+      w(d + 20) != 0x5a0040u || w(d + 28) != 0x60000u || w(d + 36) != 0x400u || w(d + 40) != 0xffffu ||
+      w(d + 44))
+    return 0;
+  /* finite_voice_owner separately revalidates the original publication,
+  * selected SES sample and captured resource generation on deferred update. */
+  if (v->registered_finite_voice)
+    return 1;
+  const uint8_t *p = v->model->root.bytes, *r = m->b.resource;
+  if (!origin || origin->model != v->model || origin->source_bank != 1 || origin->bank != 1 ||
+      origin->source_program != (melee ? 4 : 6) || origin->program != (melee ? 4 : 6) ||
+      origin->source_flags || origin->variations || v->request_key != &m->pending_sound ||
+      origin->resource != r || origin->resource_bytes != m->b.resource_bytes ||
+      origin->sequence_offset != m->sequence_offset || p[0x17c3] > 1 || p[0x2f6] != 1 || p[0x2f7] ||
+      w(p + 0x2f4) != (melee ? 0x11500u : 0x14b00u) || m->start_frame_bits || m->blend_frames != 10 ||
+      m->flags != 2u * p[0x17c3] || !gh_actor_motion_matches_enemy_call(v->model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  static const uint16_t melee_rows[] = {0x1db4, 0x1dfc, 0x1e08};
+  static const uint8_t record[] = {0, 2, 5}, frame[] = {5, 6, 13};
+  for (unsigned i = 0; i < (melee ? 3u : 1u); i++) {
+    const size_t row = melee ? melee_rows[i] : 0x1544;
+    if (row + 12 <= m->b.resource_bytes && m->motion.offset == w(r + row) &&
+        (m->sequence_offset == w(r + row + 4) || m->sequence_offset == w(r + row + 8)) &&
+        origin->record_index == (melee ? record[i] : 0u) &&
+        h(m->pending_sound.sequence_record) == (melee ? frame[i] : 9u))
+      return 1;
+  }
+  return 0;
+}
+
 static int r203_arrival_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
  const uint8_t *p=v->descriptor;
@@ -4417,6 +4472,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  const int r202_entry=flags==0x85&&r202_entry_voice(v,origin);
  const int r202_run=flags==0x85&&r202_motion_six_voice(v,origin);
  const int escort_cue=flags==0x85&&r202_escort_cue(v,origin);
+ const int r203_combat=flags==0x85&&r203_combat_local_voice(v,origin);
  const int r203_arrival=flags==0x85&&r203_arrival_voice(v,origin);
  const int r604_jump=flags==0x85&&r604_jump_voice(v,origin);
  const int r801_wait=flags==0x85&&r801_wait_finite(v,NULL);
@@ -4469,7 +4525,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
      h(p + 16) != h(p + 18) || h(p + 16) > 128 || h(p + 20) != 64 || h(p + 22) != 90 || high - low < 0 ||
      high - low > 32767 || h(p + 28) || p[31] ||
      ((flags & ~0x45u) && !melee && !sequence_age_one && !r202_entry && !r202_run && !escort_cue &&
-      !r203_arrival && !r203_far && !r604_jump && !r801_wait && !em60_wait && !em56_wait && !em56_ranged &&
+      !r203_combat && !r203_arrival && !r203_far && !r604_jump && !r801_wait && !em60_wait && !em56_wait && !em56_ranged &&
       !em56_phase && !em56_combo && !card_swing_aged_voice(v, origin)) ||
      (!(flags & 4u) && !dog) || p[0x23] || p[0x24] > 1 || gain_flags > 7 || p[0x26] || p[0x27] ||
      h(p + 40) != 0xffff || h(p + 42) || w(p + 44))
@@ -4500,6 +4556,12 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
        w(sample->data+8)!=0x5fcb80ff||w(sample->data+12))return 0;
  }else if(r202_entry||r202_run){
     if(!em50_four_pcm(v->info.bank,v->info.program,p,sample->data))return 0;
+ }else if(r203_combat){
+    /* The final generic85 fallback below is the unrelated offset0/16k
+     * family. These actual R203 SYS entries are finite11025Hz samples. */
+    const uint32_t offset=v->requested_program==6?0x8280u:v->info.program==4?0xb640u:0xc210u;
+    if(w(sample->data)!=offset||w(sample->data+4)!=11025u||
+       w(sample->data+8)!=0x5fcb80ffu||w(sample->data+12))return 0;
  }else if(r203_arrival){
     static const uint32_t offsets[][4]={{0x42b0,0x4b60,0x5140,0x5fd0},{0x67a0,0x7760,0x8280,0}};
     if(w(sample->data)!=offsets[v->variants==2][v->info.program-4]||w(sample->data+4)!=11025||
@@ -7573,14 +7635,18 @@ static gh_voice_status sequence_prepare(gh_se_voice_engine *s,struct voice *v)
  const char *path=NULL;
  if(gh_audio_external_path(s->registry,v->info.bank,&path))return unsupported(s,0x373d90);
  const sequence_clip *clip=find_sequence_clip(path,v->info.bank,v->info.program);
- if(!clip||v->info.sample_slot!=clip->row||v->external_channels!=clip->channels||
-    gh_audio_external_sample(s->registry,v->info.bank,clip->row,&afd,&offset,&bytes))
-  return unsupported(s,0x373d90);
+ const unsigned selected_row = v->wet_selection_known && v->wet_selection.external
+                                   ? v->wet_selection.external_index28
+                               : clip ? clip->row
+                                      : 0;
+ if (!clip || v->info.sample_slot != selected_row || v->external_channels != clip->channels ||
+     gh_audio_external_sample(s->registry, v->info.bank, selected_row, &afd, &offset, &bytes))
+   return unsupported(s, 0x373d90);
  const uint8_t *source=afd.data;
  /* CORE04 row 16 and CORE07 row 20 use the same original ADX
   * member but distinct AFD control words. */
  const int roulette=v->info.bank==0&&v->info.program==4;
- if(afd.size!=32||h(source)!=clip->row||h(source+2)!=clip->member||
+ if(afd.size!=32||h(source)!=selected_row||h(source+2)!=clip->member||
     w(source+4)!=(roulette?0x00020000u:0u)||
     w(source+8)!=clip->format||w(source+12)!=clip->level||
     w(source+16)!=(!v->info.bank&&clip->channels==2&&v->info.program!=4&&v->info.program!=5&&clip->program!=0x2e?1u:0u)||w(source+20)||w(source+24)||w(source+28)||
@@ -9714,7 +9780,28 @@ static gh_voice_status select_attached_reverb(gh_se_voice_engine *s,struct voice
  if(!v->info.pending||!env->reverb||v->wet_selection_known)return GH_VOICE_OK;
  gh_audio_reverb_selection selected;
  gh_voice_status error=gh_audio_reverb_select_002ce618(v->descriptor,v->flags18,env->system_flags_5e4,env->reverb,&selected);
- if(error||selected.external)return unsupported(s,0x2ce588); /* alternate ADX still has its own reader */
+ if (error)
+   return unsupported(s, 0x2ce588);
+ if (selected.external) {
+   /* Original2CE618 selects AFD(index+1), not another random variant.
+   * EM0B23's actual two AFD rows reference the SAME mono ADX member0.
+   * Authenticate both rows and the issuing projectile before retaining
+   * this invocation-local selection; do not rewrite its source descriptor. */
+   const sequence_clip *clip = r203_em0b_shot_clip(s, v);
+   gh_sound_span dry, alternate;
+   uint64_t dry_offset, dry_bytes, wet_offset, wet_bytes;
+   if (!clip || !selected.seh_selected || selected.external_index28 != 1 || clip->row ||
+       gh_audio_external_sample(s->registry, v->info.bank, 0, &dry, &dry_offset, &dry_bytes) ||
+       gh_audio_external_sample(s->registry, v->info.bank, 1, &alternate, &wet_offset, &wet_bytes) ||
+       dry.size != 32 || alternate.size != 32 || h(dry.data) || h(alternate.data) != 1 ||
+       memcmp(dry.data + 2, alternate.data + 2, 30) || dry_offset != wet_offset || dry_bytes != wet_bytes ||
+       dry_bytes != clip->bytes)
+     return unsupported(s, 0x2ce588);
+   v->wet_selection = selected;
+   v->wet_selection_known = 1;
+   v->info.sample_slot = 1;
+   return GH_VOICE_OK;
+ }
  if(!selected.pcm_wet)return GH_VOICE_OK;
  if(!s->effect_config)return unsupported(s,0x2ce588);
  v->wet_selection=selected;v->wet_selection_known=1;return GH_VOICE_OK;
@@ -10410,7 +10497,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
    }
    QA_PENDING_STAGE(v,"submit");
    gh_audio_reverb_route wet_route={0};
-   if(v->wet_selection_known){
+   if(v->wet_selection_known&&!v->wet_selection.external){
     gh_voice_status route=gh_audio_reverb_route_000033a4(s->effect_config,&v->wet_selection,channel,&wet_route);
     if(route){s->frontier=0x374ef8;return route;}
     if(wet_route.wet_send){route=publish_native_reverb(s);if(route)return route;s->wet_active=1;}

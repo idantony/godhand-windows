@@ -27,19 +27,23 @@ static int late_part_request(const gh_effect_create_call*c,const gh_effect_creat
   gh_enemy_late_boss_part_source(b->model,c,&c->request,c->configuration_sequence_part_plus_one-1u);
 }
 static unsigned late_part_profile(uint32_t program)
-{return program==0x000100bcu?1u:program==0x001d00b8u?2u:program==0x002600bcu?3u:program==0x001b00b8u?4u:0;}
+{return program==0x000100bcu?1u:program==0x001d00b8u?2u:program==0x002600bcu?3u:program==0x001b00b8u?4u:program==0x001400b8u?5u:0;}
 static int late_part_row(const gh_game_effects*owner,unsigned profile,gh_effect_view row)
 {
- if(!profile||profile>4||!row.bytes||row.size!=0x2f0)return 0;
- gh_effect_view est;const unsigned count=profile<3?1:profile==3?5:4;
- if(lookup_est(owner,(profile==1||profile==3)?0xbc:0xb8,profile==1?1:profile==2?0x1d:profile==3?0x26:0x1b,&est)||
+ if(!profile||profile>5||!row.bytes||row.size!=0x2f0)return 0;
+ gh_effect_view est;const unsigned count=(profile<3||profile==5)?1:profile==3?5:4;
+ if(lookup_est(owner,(profile==1||profile==3)?0xbc:0xb8,profile==1?1:profile==2?0x1d:profile==3?0x26:profile==5?0x14:0x1b,&est)||
     est.size!=16+count*0x2f0||w(est.bytes+4)!=count)return 0;
  unsigned index=0;for(;index<count;index++)if(row.bytes==est.bytes+16+index*0x2f0)break;if(index==count)return 0;
  uint64_t hash=UINT64_C(14695981039346656037);
  for(unsigned i=0;i<0x2f0;i++){hash^=row.bytes[i];hash*=UINT64_C(1099511628211);}
  static const uint64_t death64[]={UINT64_C(0x9fc599e49da988c6),UINT64_C(0x6550616acd7e7e68),UINT64_C(0x8036308d9fbaa0e2),UINT64_C(0x9d110b2f02ddf99d),UINT64_C(0x446a68210efbd21c)};
  static const uint64_t death60[]={UINT64_C(0xfa41412785b45930),UINT64_C(0xb3dd3694fb72f20f),UINT64_C(0x78b4a656bf5722d8),UINT64_C(0x77d479a9b60ca6d5)};
- return hash==(profile==1?UINT64_C(0xa4e582aca09771e5):profile==2?UINT64_C(0x316fd33c27d29225):profile==3?death64[index]:death60[index]);
+ return hash == (profile == 1   ? UINT64_C(0xa4e582aca09771e5)
+                 : profile == 2 ? UINT64_C(0x316fd33c27d29225)
+                 : profile == 5 ? UINT64_C(0x3c78857285d93183)
+                 : profile == 3 ? death64[index]
+                                : death60[index]);
 }
 /* Registry first, then the captured resource. No current C1/HP is read by a survivor. */
 static int late_part_owner_live(const burst_owner*o,const gh_object_source_witness*source,

@@ -1,4 +1,5 @@
 #include "registered_em27_room363.h"
+#include "r203_shield_idle_grab_fixture.inc"
 /* Real registered R203 EMS2/EM06 occurrence0 and its own attached366.
  * This component seeds the witnessed4B decision after issuing its actual
  * preceding10C0/10C4 through nativeC1; it does not claim a full AI battle. */
@@ -20,11 +21,83 @@ static void verify_r203_shield_grab_prefix(gh_enemy_ems_live live[2],const gh_en
  /* Real root path; the fixture never uses NoSE's root-motion bypass. */
  put((uint8_t*)b->entry.work+0x5e4,saved_work&~0x20000000u);
  gh_enemy_other_move initial_shield={0};C(!gh_enemy363_move_001c9860(&initial_shield,(gh_enemy_weapon_init*)left,NULL,NULL)&&initial_shield.original_returned&&left->weapon->object.view.bytes[0x2f6]==1&&!memcmp(&saved_mt,&init->random,sizeof(saved_mt)));
+ verify_r203_shield_idle_grab(live,b,room,nav,areas,opacity,player,elf,elf_size,cloth,pivot);
  for(unsigned hot=0;hot<2;hot++)for(unsigned mirror=0;mirror<2;mirror++){
   memcpy(p,saved,enemy->entry.object.view.size);p[0x17c3]=0;put(p+0x2f4,0x600);
   const unsigned heat=hot?4000:0;b->entry.save.bytes[0x1c]=(uint8_t)heat;b->entry.save.bytes[0x1d]=(uint8_t)(heat>>8);
   gh_actor_motion_call prior={0};C(!gh_actor_motion_call_open_parameters_002a8578(&prior,m,&m->b,
     word(m->b.resource+0x10c0),word(m->b.resource+0x10c4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&prior));
+  if (!mirror) {
+    /* Actual EMS2/EM06 occurrence0, attached366 and native10C0 C1.
+    * Resume the original213C74 near-choice seam, then force the real
+    * manager5B5 branch at213E48. No fabricated C1/publication receipt. */
+    /*213C74 follows the real157C18 sample, not just a C1 bind.
+    * Binding replaces the clip but does not publish its SEQ ledger. */
+    uint32_t sampled_pc = 0;
+    int sampled_end = 0;
+    C(enemy->b.canonical_rate &&
+      !gh_actor_motion_step_00157c18(m, *enemy->b.canonical_rate, GH_STATIC_BINARY32_REFERENCE,
+                                     &sampled_end, &sampled_pc) &&
+      !sampled_end && m->sequence_time == 0.0f && m->sequence_window > 0 &&
+      !memcmp(p + 0x41c, &m->sequence_time, 4) && !(word(p + 0x3ac) & 0xffffu) && !m->step_stage &&
+      !m->sequence_stage && !m->sequence_pending);
+    uint8_t *caller = malloc(enemy->entry.object.view.size);
+    C(caller);
+    memcpy(caller, p, enemy->entry.object.view.size);
+    const gh_game_mt caller_mt = init->random;
+    const uint8_t old_inhibit = init->enemies[0x5b5];
+    put(p + 0x2f4, 0x10600);
+    put(p + 0x618, 0x40000000);
+    put(p + 0x16c0, 0);
+    put(p + 0x1734, 0);
+    p[0x1864] = 0;
+    init->enemies[0x5b5] = 1;
+    C(m->motion.offset == 0x1b4c40 && m->sequence_offset == 0x1b6140 &&
+      word(m->b.resource + m->sequence_offset + 0x10) == 0x50); /* authored zero flag intervals */
+    for (unsigned mutation = 0; mutation < 3; mutation++) {
+      const size_t candidate = m->original_call.candidate_offset;
+      if (!mutation)
+        m->original_call.release_previous = 0;
+      if (mutation == 1)
+        m->original_call.candidate_offset += 4;
+      if (mutation == 2)
+        enemy->entry.resource.source.generation++;
+      const gh_game_mt same_mt = init->random;
+      uint8_t *same = malloc(enemy->entry.object.view.size);
+      C(same);
+      memcpy(same, p, enemy->entry.object.view.size);
+      gh_enemy202_move denied = {.stage = 10, .pending_ai_pc = 0x213710, .substate67_stage = 78};
+      C(gh_enemy202_move_00208be0(&denied, enemy, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+        (denied.frontier == 0x213710 || denied.frontier == 0x2705d8) && !denied.original_returned &&
+        !memcmp(same, p, enemy->entry.object.view.size) &&
+        !memcmp(&same_mt, &init->random, sizeof(same_mt)));
+      free(same);
+      if (!mutation)
+        m->original_call.release_previous = 1;
+      m->original_call.candidate_offset = candidate;
+      if (mutation == 2)
+        enemy->entry.resource.source.generation--;
+    }
+    gh_enemy202_move approach = {.stage = 10, .pending_ai_pc = 0x213710, .substate67_stage = 78};
+    C(!gh_enemy202_move_bind_navigation(&approach, nav) &&
+      !gh_enemy202_move_bind_scene_jump(&approach, areas, room) &&
+      !gh_enemy202_move_bind_opacity(&approach, opacity) &&
+      !gh_enemy204_move_bind_springs(&approach, cloth, pivot));
+    gh_game_mt expected = init->random;
+    uint32_t spring_draw;
+    C(!gh_game_mt_next_0030f348(&expected, &spring_draw));
+    const gh_actor_motion_status moved = gh_enemy202_move_00208be0(&approach, enemy, player, elf, elf_size);
+    if (moved)
+      fprintf(stderr, "R203 shield approach near hot%u pc%X stage%u sub%u state%X\n", hot,
+              approach.frontier, approach.stage, approach.substate67_stage, word(p + 0x2f4));
+    C(!moved && approach.original_returned && (word(p + 0x2f4) == 0 || word(p + 0x2f4) == 0x800) &&
+      !memcmp(&expected, &init->random, sizeof(expected)));
+    /* Undo this isolated selector caller before the existing4B/full366 test. */
+    memcpy(p, caller, enemy->entry.object.view.size);
+    free(caller);
+    init->enemies[0x5b5] = old_inhibit;
+    init->random = caller_mt;
+  }
   p[0x17c3]=(uint8_t)mirror;put(p+0x2f4,0x4b00);const size_t mot=word(m->b.resource+0x1544),seq=word(m->b.resource+(hot?0x154c:0x1548));
   C(gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2*mirror));
   C(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2*(1-mirror))&&

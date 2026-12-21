@@ -18,6 +18,15 @@ static int r206_shield_owner(const gh_enemy202_move*s,const uint8_t*p)
  * the moving/arrived call to the same chooser without another entry draw. */
 static int registered_r206_entry_return(const gh_enemy202_move*s,const uint8_t*p)
 {
+  /* 210A48 invokes 2705D8 after the appearance-zero draw. The five
+  * unarmed placements still own the entry clip from 4331E0 here. */
+  if (s->pending_ai_pc == 0x20fbb8 && s->substate67_stage == 93 && word(p + 0x2f4) == 0x20100 &&
+      !p[0x1650] && positive_hp(p) && r206_initial_owner(s, p) && !s->runtime.entry->request.appearance &&
+      !word(p + 0x6f0) && !s->runtime.timers->loose && registered_motion_invocation(s, 0, 0, 0, 1, 1)) {
+    const unsigned dependency = word(p + 0x564);
+    return (dependency == 0x201 && bound_recovery_row(s, 0x98)) ||
+           (dependency == 0x20c && bound_recovery_row(s, 0x1eac));
+  }
  if(!r206_shield_owner(s,p))return 0;
  if(s->pending_ai_pc==0x20fbb8)return s->substate67_stage==93&&word(p+0x2f4)==0x20100&&
   registered_motion_invocation(s,0,0,0,1,1)&&bound_recovery_row(s,0x10a8);
@@ -28,6 +37,135 @@ static int registered_r206_entry_return(const gh_enemy202_move*s,const uint8_t*p
   word(p+0x16c4)==2&&word(p+0x2f4)==0x11300&&
   registered_motion_invocation(s,0,10,0,1,1)&&bound_recovery_row(s,0x10c0);
 }
+/* 211C08 can request a choice after selecting the next phase.
+ * A transition to phase 2 still owns the idle pair. Phase 0 on a
+ * completed turn still owns the turning pair, with the same blend. */
+static int r206_initial_idle(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 || half(p + 0x2f4) || p[0x2f7] ||
+      !r206_initial_owner(s, p) || !positive_hp(p) || word(p + 0x6f0) || s->runtime.timers->loose ||
+      !registered_motion_invocation(s, 0, 10, 0, 1, 1))
+    return 0;
+  const unsigned dep = word(p + 0x564);
+  if (dep != 0x201 && dep != 0x20c)
+    return 0;
+  if (p[0x2f6] == 1 || p[0x2f6] == 2)
+    return bound_recovery_row(s, dep == 0x201 ? 0x98 : 0x1eac);
+  return (p[0x2f6] == 0 || p[0x2f6] == 3) && bound_recovery_row(s, dep == 0x201 ? 0xb0 : 0x1eb4);
+}
+/* 435D60 selects CC/D4 or 1ED0/1ED8. The random direction (variant 2)
+ * is drawn once, so a resumed motion must identify the selected row. */
+static int r206_initial_step(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x2147d0 || !r206_initial_owner(s, p) || !positive_hp(p) || word(p + 0x6f0) ||
+      s->runtime.timers->loose)
+    return 0;
+  const unsigned dep = word(p + 0x564), variant = p[0x2f7];
+  if (dep != 0x201 && dep != 0x20c)
+    return 0;
+  if (s->substate67_stage == 109 && half(p + 0x2f4) != 0x900) {
+    const unsigned mode = half(p + 0x2f4);
+    if (p[0x2f6] || variant || (mode && mode != 0x800 && mode != 0x1300 && mode != 0x8900 && mode != 0x6c00))
+      return 0;
+    return registered_motion_invocation(s, 0, 10, 0, 1, 1) &&
+           (bound_recovery_row(s, gh_enemy_sidestep_row(dep, 0, 0)) ||
+            bound_recovery_row(s, gh_enemy_sidestep_row(dep, 1, 0)));
+  }
+  if (half(p + 0x2f4) != 0x900 || p[0x2f6] > 1 || variant > 2)
+    return 0;
+  if (!p[0x2f6])
+    return !s->substate67_stage;
+  if (s->substate67_stage == 106 && (variant == 2 || p[0x436] != 1))
+    return 0;
+  return registered_motion_invocation(s, 0, 10, 0, 1, 1) &&
+         (bound_recovery_row(s, gh_enemy_sidestep_row(dep, variant == 1, 0)) ||
+          (variant == 2 && bound_recovery_row(s, gh_enemy_sidestep_row(dep, 1, 0))));
+}
+/* Original213170: dep201 underflows to B0;4352E0[20C/21A]
+ * select1EB4 and10B0. Left-hand366 does not satisfy right-hand6EC. */
+static unsigned r206_creep_row(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (r206_shield_owner(s, p))
+    return 0x10b0;
+  if (!r206_initial_owner(s, p) || !positive_hp(p) || word(p + 0x6f0) || s->runtime.timers->loose)
+    return 0;
+  return word(p + 0x564) == 0x201 ? 0xb0 : word(p + 0x564) == 0x20c ? 0x1eb4 : 0;
+}
+static int r206_initial_creep(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const unsigned row = r206_creep_row(s, p);
+  if (!row || s->pending_ai_pc != 0x2130c8)
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  const int tail = stage >= 5 && stage <= 38;
+  if (!tail && (half(p + 0x2f4) != 0x500 || p[0x2f6] > 1 || p[0x2f7]))
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete)
+    return stage == 180 && gh_actor_motion_matches_pending_enemy_call(
+                               s->runtime.entry, c, s->runtime.motion, row, row + 4, 0, 10, 0, 1);
+  if (!tail && !p[0x2f6] && !stage)
+    return 1;
+  return registered_motion_invocation(s, 0, 10, 0, 1, 1) && bound_recovery_row(s, row);
+}
+/* Both original post-sample selectors consume the SAME issued walk C1.
+ * Validate its authored interval mask rather than requiring clip end. */
+static int r206_creep_sample(const gh_enemy202_move *s, const uint8_t *p, unsigned stage)
+{
+  if (s->substate67_stage != stage || !r206_initial_creep(s, p) || p[0x2f6] != 1)
+    return 0;
+  uint16_t count = 0, mask = 0;
+  const uint8_t *track = gh_twin_sample_intervals(s->runtime.motion, p, 1, &count, &mask);
+  return track && completed_interval_sample(s->runtime.motion, p, count);
+}
+static int r206_creep_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return r206_creep_sample(s, p, 190);
+}
+static int r206_creep_attack(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return r206_creep_sample(s, p, 188);
+}
+
+/* 435500 selects C0 or 1EC4 for the two unarmed dependencies in
+ * R206. The near choice at 213C74 can update the state before the
+ * attack query at stage 79. The issued clip stays live for both. */
+static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x213710 || !r206_initial_owner(s, p) || !positive_hp(p) || word(p + 0x6f0) ||
+      s->runtime.timers->loose)
+    return 0;
+  const unsigned dep = word(p + 0x564), stage = s->substate67_stage;
+  if (dep != 0x201 && dep != 0x20c)
+    return 0;
+  const unsigned row = dep == 0x201 ? 0xc0 : 0x1ec4;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  if (call->active && !call->complete)
+    return stage == 72 && word(p + 0x2f4) == 0x600 &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, call, s->runtime.motion, row,
+                                                      row + 4, 0, 10, 0, 1);
+  if (!stage && word(p + 0x2f4) == 0x600)
+    return 1;
+  if (!registered_motion_invocation(s, 0, 10, 0, 1, 1) || !bound_recovery_row(s, row))
+    return 0;
+  if (stage >= 5 && stage <= 38)
+    return 1;
+  if (stage == 79 || stage == 80 || stage == 81) {
+    if (!p[0x2f6] && (!half(p + 0x2f4) || half(p + 0x2f4) == 0x800 || half(p + 0x2f4) == 0x1300 ||
+                      half(p + 0x2f4) == 0x8900 || half(p + 0x2f4) == 0x6c00))
+      return 1;
+  }
+  return word(p + 0x2f4) == 0x10600 || (stage == 73 && word(p + 0x2f4) == 0x600);
+}
+static int r206_approach_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if ((s->substate67_stage != 78 && s->substate67_stage != 79) || !r206_initial_approach(s, p))
+    return 0;
+  uint16_t count = 0, mask = 0;
+  return gh_twin_sample_intervals(s->runtime.motion, p, 1, &count, &mask) &&
+         completed_interval_sample(s->runtime.motion, p, count);
+}
+
 static int registered_r206_walk_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!r206_shield_owner(s,p)||word(p+0x16c4)!=2)return 0;

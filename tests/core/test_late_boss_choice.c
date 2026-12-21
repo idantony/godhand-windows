@@ -235,6 +235,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  if(room_id!=0x406){C(retry_proved&&part_births==(room_id==0x602?2u:4u)&&late_part_esp_visits);C(late_parts_seen==((UINT64_C(1)<<25)|(UINT64_C(1)<<(room_id==0x602?35:21))));}
  for(unsigned drain=0;drain<(room_id==0x406?600u:180u);drain++)late_fx_step(&effect_frame,&frame_bind,&part_births);
  for(unsigned mask=0;mask<8;mask++)C(!late_word(emit+0x26000+mask*4));for(unsigned mask=0;mask<32;mask++)C(!late_word(esp+0x100000+mask*4));
+ #include "r504_em60_6b_fx_fixture.inc"
  if(room_id==0x406&&!r406_ranged_case&&native_enemy.bound){native_enemy.entry.published=1;init->enemy_actors[native_enemy.entry.slot]=&native_enemy.entry.object;init->enemies[native_enemy.entry.slot*20+16]=slot_flag;late_put(p+0x250,retire_flags);}
  if(room_id==0x406)C(r406_esp_visits);
 late_choice_cleanup:

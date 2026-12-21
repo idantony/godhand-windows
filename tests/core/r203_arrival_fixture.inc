@@ -2,6 +2,9 @@
 #include "audio_events.h"
 #include "linked_voice_test.inc"
 #include "em08_em60_melee_fixture.inc"
+static void verify_r203_em08_15(gh_enemy_actor*,const gh_enemy_actor_bindings*,const gh_bundle*,
+ gh_scene_nearcheck*,gh_scene_at_manager*,const gh_object_opacity_environment*,gh_title_player_view*,const void*,size_t);
+
 #include "r203_em08_windup_fixture.inc"
 #include "r203_shield_grab_fixture.inc"
 #include "r203_pair_death_fixture.inc"
@@ -97,6 +100,7 @@ static void verify_r203_arrivals(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
          sounds.random.calls);
  C(sounds.calls == 3 && sounds.core_calls == 3 && !sounds.random.calls);
  check_em08_em60_melee(live[0].enemy202, &player.view, elf, elf_size);
+ verify_r203_em08_15(live[0].enemy202,b,room,&nav,&areas,&opacity,&player.view,elf,elf_size);
  verify_r203_pair_death(live, &player.view);
  verify_r203_partner_windup(live, b, room, &nav, &areas, &opacity, &player.view, elf, elf_size);
  verify_r203_shield_grab_prefix(live, b, room, &nav, &areas, &opacity, &player.view, elf, elf_size, &cloth,

@@ -20,6 +20,17 @@ static inline unsigned gh_late_boss_part_motion(const gh_actor_model*m)
  if(!c||c->b.model!=m||c->b.work!=m->work||c->b.resource!=r->bytes||c->b.resource_bytes!=r->file_extent||
     c->motion.bytes!=r->bytes||c->motion.size!=r->file_extent||!c->bound||!c->complete||!c->sequence_valid||
     !gh_actor_motion_matches_enemy_call(e,c,10,1,0))return 0;
+ /*23BFB0 and23CE38 select31C4+8*(draw&3). Only31DC has
+  * a frame-zero B8:14 cue; the other three records are empty. */
+ const uint8_t *p = m->root.bytes;
+ if (b->dependency == 0x260 &&
+     (gh_late_part_half(p + 0x2f4) == 0x6b00 || gh_late_part_half(p + 0x2f4) == 0x6c00) && p[0x2f6] == 1 &&
+     !p[0x2f7] && !p[0x17c3] && gh_late_part_half(p + 0x54a) && gh_late_part_half(p + 0x54a) < 0x8000 &&
+     gh_late_part_word(p + 0x1644) == b->flags && gh_late_part_word(p + 0x1648) == b->dependency &&
+     !gh_late_part_word(p + 0x164c) && r->file_extent >= 0x31e4 &&
+     c->motion.offset == gh_late_part_word(r->bytes + 0x31dc) &&
+     c->sequence_offset == gh_late_part_word(r->bytes + 0x31e0))
+   return 5;
  const unsigned row=b->dependency==0x260?0x3050:0x3274;
  if(row+8>r->file_extent||c->motion.offset!=gh_late_part_word(r->bytes+row)||
     c->sequence_offset!=gh_late_part_word(r->bytes+row+4))return 0;
@@ -34,12 +45,18 @@ static inline const uint8_t*gh_late_boss_part_record(const gh_actor_model*m)
  const unsigned off=gh_late_part_half(r+seq+0x14),count=gh_late_part_half(r+seq+0x16);
  static const uint8_t death64[36]={255,255,255,255,16,0,0,188,1,25,1,0,255,255,255,255,29,0,0,188,1,35,1,0,0,0,0,0,0,0,0,188,38,255,7,0};
  static const uint8_t death60[12]={0,0,0,0,0,0,0,184,27,255,7,0};
+ static const uint8_t wait60[12]={0,0,0,0,0,0,0,184,20,255,7,0};
  static const uint8_t death64alt[24]={255,255,255,255,20,0,0,188,1,25,1,0,255,255,255,255,35,0,0,188,1,35,1,0};
  static const uint8_t em64[24]={255,255,255,255,4,0,0,188,1,35,1,0,255,255,255,255,32,0,0,188,1,25,1,0};
  static const uint8_t em60[48]={255,255,255,255,10,0,0,184,29,25,1,0,255,255,255,255,20,0,0,184,29,21,1,0,255,255,255,255,30,0,0,184,29,25,1,0,255,255,255,255,40,0,0,184,29,21,1,0};
- const uint8_t*expected=profile==1?em64:profile==2?em60:profile==4?death60:
+ const uint8_t*expected=profile==1?em64:profile==2?em60:profile==4?death60:profile==5?wait60:
   c->sequence_offset==gh_late_part_word(r+0x33ac)?death64alt:death64;
- const size_t bytes=profile==1?sizeof(em64):profile==2?sizeof(em60):profile==4?sizeof(death60):expected==death64alt?sizeof(death64alt):sizeof(death64);
+ const size_t bytes = profile == 1             ? sizeof(em64)
+                      : profile == 2           ? sizeof(em60)
+                      : profile == 4           ? sizeof(death60)
+                      : profile == 5           ? sizeof(wait60)
+                      : expected == death64alt ? sizeof(death64alt)
+                                               : sizeof(death64);
  if(count!=bytes/12||off<32||off>n-seq||bytes>n-seq-off||memcmp(r+seq+off,expected,bytes))return NULL;
  const uint8_t*q=p+0x3b0;
  for(unsigned i=0;i<count;i++){

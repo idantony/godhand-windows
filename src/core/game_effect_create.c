@@ -2131,24 +2131,55 @@ static int r203_em08_effect_owner(const gh_actor_model*m,const gh_title_player_v
  * pair and frame-zero record, then capture the owner independently of C1. */
 static const uint8_t*r202_escort_sequence_record(const gh_actor_model*m,const gh_title_player_view*a)
 {
- if(!gh_r202_escort_model(m,a))return NULL;
- const gh_enemy_entry*e=m->enemy_entry;const gh_actor_motion*t=m->motion_owner;const gh_object_view*r=&e->resource;const uint8_t*p=a->bytes;
- const unsigned state=w(p+0x2f4),phase=p[0x2f6];size_t row;unsigned blend,member;
- if(state==0x11500){row=0x15dc;blend=10;member=0x6e;}
- else if((state&0xff00ffffu)==0xd00u&&(phase==5||phase==6)){row=0x1658;blend=3;member=0x6f;}
- else if(state==0x12900){row=0x15f0;blend=10;member=0x54;}
- else return NULL;
- if(!t||!gh_actor_motion_matches_enemy_call(e,t,0,1,0)||t->blend_frames!=blend||r->file_extent<row+8||p[0x17c3]||
-  t->motion.offset!=w(r->bytes+row)||t->sequence_offset!=w(r->bytes+row+4)||t->sequence_offset>r->file_extent||r->file_extent-t->sequence_offset<0x20)return NULL;
- const uint8_t*s=r->bytes+t->sequence_offset;const size_t off=h(s+0x14);
- if(memcmp(s,"SEQ\0",4)||s[0x1c]!=1||h(s+0x16)!=1||off<0x20||off>r->file_extent-t->sequence_offset||r->file_extent-t->sequence_offset-off<12)return NULL;
- const uint8_t*q=s+off;
- const unsigned frame=member==0x54?10u:0u;
- if(w(q)||h(q+4)!=frame||q[6]||q[7]!=0x58||q[8]!=member||q[9]!=0xff||q[10]!=7||q[11]||
-  t->sequence_stage||!t->sequence_effect_gate||!(p[0x410]&0x80)||h(p+0x3ae)!=1||memcmp(p+0x41c,&t->sequence_time,4)||
-  !isfinite(t->sequence_time)||!isfinite(t->sequence_window)||t->sequence_window<=0||t->sequence_time<frame||t->sequence_time>=frame+t->sequence_window||
-  w(p+0x3b0)!=(member<<8|0x58)||w(p+0x3b4)||w(p+0x3b8)!=0x7ff)return NULL;
- return q;
+  /* 21C9FC selects the identical own MD2 15DC/15E0 pair for the
+  * original R203 EM08. Its frame-zero 58:6E uses this same native lane. */
+  const int em08 = r203_em08_effect_owner(m, a) && m->motion_owner &&
+                   gh_actor_motion_r203_em08_owner(&m->motion_owner->b);
+  if (!em08 && !gh_r202_escort_model(m, a))
+    return NULL;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const gh_actor_motion *t = m->motion_owner;
+  const gh_object_view *r = &e->resource;
+  const uint8_t *p = a->bytes;
+  const unsigned state = w(p + 0x2f4), phase = p[0x2f6];
+  size_t row;
+  unsigned blend, member;
+  if (em08 && state != 0x11500)
+    return NULL;
+  if (state == 0x11500) {
+    row = 0x15dc;
+    blend = 10;
+    member = 0x6e;
+  } else if ((state & 0xff00ffffu) == 0xd00u && (phase == 5 || phase == 6)) {
+    row = 0x1658;
+    blend = 3;
+    member = 0x6f;
+  } else if (state == 0x12900) {
+    row = 0x15f0;
+    blend = 10;
+    member = 0x54;
+  } else
+    return NULL;
+  if (!t || !gh_actor_motion_matches_enemy_call(e, t, em08 ? 2u : 0u, 1, 0) || t->blend_frames != blend ||
+      r->file_extent < row + 8 || (em08 ? (p[0x17c3] > 1 || t->flags != 2u * p[0x17c3]) : p[0x17c3]) ||
+      t->motion.offset != w(r->bytes + row) || t->sequence_offset != w(r->bytes + row + 4) ||
+      t->sequence_offset > r->file_extent || r->file_extent - t->sequence_offset < 0x20)
+    return NULL;
+  const uint8_t *s = r->bytes + t->sequence_offset;
+  const size_t off = h(s + 0x14);
+  if (memcmp(s, "SEQ\0", 4) || s[0x1c] != 1 || h(s + 0x16) != 1 || off < 0x20 ||
+      off > r->file_extent - t->sequence_offset || r->file_extent - t->sequence_offset - off < 12)
+    return NULL;
+  const uint8_t *q = s + off;
+  const unsigned frame = member == 0x54 ? 10u : 0u;
+  if (w(q) || h(q + 4) != frame || q[6] || q[7] != 0x58 || q[8] != member || q[9] != 0xff || q[10] != 7 ||
+      q[11] || t->sequence_stage || !t->sequence_effect_gate || !(p[0x410] & 0x80) || h(p + 0x3ae) != 1 ||
+      memcmp(p + 0x41c, &t->sequence_time, 4) || !isfinite(t->sequence_time) ||
+      !isfinite(t->sequence_window) || t->sequence_window <= 0 || t->sequence_time < frame ||
+      t->sequence_time >= frame + t->sequence_window || w(p + 0x3b0) != (member << 8 | 0x58) ||
+      w(p + 0x3b4) || w(p + 0x3b8) != 0x7ff)
+    return NULL;
+  return q;
 }
 /* 217560's two side-step clips emit one own-root ESP1A at frame zero.
  * Flags5 selects the original attached position without a scale override. */
