@@ -22,6 +22,7 @@
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
 #include "game_enemy_move.h"
+#include "game_enemy_late_death.h"
 #include "game_enemy_ems.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_effect_attack.h"
@@ -2524,6 +2525,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     s->frontier=0;
     uint8_t *p=s->runtime.entry->object.view.bytes;
     if(gh_r406_attack_record(s->runtime.motion->b.model))return advance_r406_attack_effect(s);
+    if(s->dispatch_pc==0x25e600&&gh_late_bound_death(s->runtime.motion)&&!half(p+0x3ae))return GH_ACTOR_MOTION_OK;
     if(gh_late_boss_part_motion(s->runtime.motion->b.model)&&half(p+0x3ae))
         return advance_late_boss_part_effect(s);
     if(s->pending_ai_pc==0x25bcc0&&invalid_registered_motion_witness(s))
@@ -11501,6 +11503,7 @@ static int registered_em0a_wait(const gh_enemy202_move *s,const uint8_t *p)
 #include "game_enemy_move_wait.inc"
 #include "game_enemy_move_r801_wait.inc"
 #include "game_enemy_move_r801_a1.inc"
+#include "game_enemy_move_r801_a29.inc"
 
 static gh_actor_motion_status enemy_attack_record_contact_00262a10(gh_enemy202_move *s,uint8_t *p)
 {
@@ -18663,6 +18666,10 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x241500)return advance_r203_arrival_wait_00241500(s,p);
     if(s->pending_ai_pc==0x23afd8)return advance_substate69_0023afd8(s,p);
     if(s->pending_ai_pc==0x23d7d0)return advance_boss_deflect_0023d7d0(s,p);
+    if(s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a){
+        if(s->pending_ai_pc==0x249ab0)return advance_r801_a2_00249ab0(s,p);
+        if(s->pending_ai_pc==0x24ae50)return advance_r801_a9_0024ae50(s,p);
+    }
     if(s->pending_ai_pc==0x249960&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)
         return advance_r801_a1_00249960(s,p);
     if(s->pending_ai_pc==0x23b968&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)

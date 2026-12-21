@@ -1,6 +1,7 @@
 #include "game_actor_motion_late_take.h"
 #include "game_hitarea_internal.h"
 #include "game_hitarea_frame.h"
+#include "late_boss_death_fixture.inc"
 static unsigned late_take_profiles;
 static void check_late_take(gh_enemy_actor*a,gh_game_title_player*player)
 {
@@ -32,6 +33,7 @@ static void check_late_take(gh_enemy_actor*a,gh_game_title_player*player)
    const uint32_t stun=late_word(p+0x5b4);C(!gh_enemy202_hit_stun_0028ed28(a,&pc)&&late_word(p+0x5b4)==stun+5&&!memcmp(&before,&init->random,sizeof(before)));
    hit.phase=9;gh_game_mt expected=init->random;uint32_t draw;for(unsigned i=0;i<3;i++)C(!gh_game_mt_next_0030f348(&expected,&draw));
    C(!gh_enemy202_impact_00271810(&hit,a,&player->view,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10&&hit.impact.mode==-1&&!memcmp(&expected,&init->random,sizeof(expected)));
+   check_late_death_prefix(a,player);
   }else{
    C(status&&pc==0x20bce8&&hit.phase==3&&!hit.reacted);
    for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_hit_0020a178(&hit,a,&player->view,1,&pc)&&pc==0x20bce8&&gh_late_take_half(p+0x54a)==1&&!memcmp(&before,&init->random,sizeof(before)));

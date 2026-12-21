@@ -3,6 +3,7 @@
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
 #include "game_actor_motion_r302_death.h"
+#include "game_enemy_late_death.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_actor_motion_r302_square.h"
 #include "game_om3bb.h"
@@ -250,7 +251,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const gh_actor_model *model=s->b.model;
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
- if(registered_om3bb_sample(s))return admitted|8u;
+ if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
  if(s->b.borrowed_resource_snapshot_known&&model->root.size>=GH_TITLE_PLAYER_BYTES&&
     half(p+0x2f4)==0x0b01u&&p[0x2f6]==5)
   return admitted|(gh_actor_motion_bound_long_grab_death(s)?8u:0u);

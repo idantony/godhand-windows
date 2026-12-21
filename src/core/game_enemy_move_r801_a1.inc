@@ -1,31 +1,34 @@
 #include "game_actor_motion_r801_a1.h"
 /* 276618's original static constructor writes5850B0=(0,0,0,1).
  * Only its own readers2495E0/249770/2498A8 and the26A chooser use it. */
-static gh_actor_motion_status r801_orbit_002495e0(gh_enemy202_move*s,uint8_t*p)
+static gh_actor_motion_status r801_ring_002495e0(gh_enemy202_move*s,uint8_t*p,float offset,unsigned direct)
 {
  float origin[3],angle,sine,cosine;uint32_t pc=0;
  const float rate=number(word(p+0x5a8)),yaw=number(word(p+0x104));
  if(!position(&s->runtime.entry->object.view,origin)||!isfinite(rate)||rate<0||!isfinite(yaw))return stop(s,0x2495e0,GH_ACTOR_MOTION_BOUNDS);
- if(gh_game_angle_001f8180(origin[0],origin[2],&angle,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc)||
-    gh_id_angle_reference_001f7d48(angle,&angle)||
-    gh_sdk_rotation_sincos_reference_0030a5d0(angle,&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x2495e0,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!isfinite(offset))return stop(s,0x2495e0,GH_ACTOR_MOTION_BOUNDS);
+ if(direct==2)angle=offset;
+ else{if(gh_game_angle_001f8180(origin[0],origin[2],&angle,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x1f8180,GH_ACTOR_MOTION_UNSUPPORTED);
+  fenv_t e;if(!set_round(&e,FE_TOWARDZERO))return stop(s,0x2495e0,GH_ACTOR_MOTION_CALLEE);angle=add(angle,offset);if(fesetenv(&e))return stop(s,0x2495e0,GH_ACTOR_MOTION_CALLEE);}
+ if(gh_id_angle_reference_001f7d48(angle,&angle)||gh_sdk_rotation_sincos_reference_0030a5d0(angle,&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x2495e0,GH_ACTOR_MOTION_UNSUPPORTED);
  fenv_t env;if(!set_round(&env,FE_TONEAREST))return stop(s,0x30a2b0,GH_ACTOR_MOTION_CALLEE);
  const float desired_x=mul(sine,26),desired_z=mul(cosine,26);
  if(fesetenv(&env))return stop(s,0x30a2b0,GH_ACTOR_MOTION_CALLEE);
  if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x2495e0,GH_ACTOR_MOTION_CALLEE);
  const float keep=sub(1,mul(rate,number(0x3dcccccdu))),take=sub(1,keep);
- const float next_x=add(mul(origin[0],keep),mul(desired_x,take));
- const float next_z=add(mul(origin[2],keep),mul(desired_z,take));
+ const float next_x=direct?desired_x:add(mul(origin[0],keep),mul(desired_x,take));
+ const float next_z=direct?desired_z:add(mul(origin[2],keep),mul(desired_z,take));
  float inward=add(angle,number(0x40490fdb));
  if(fesetenv(&env)||gh_id_angle_reference_001f7d48(inward,&inward))return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
  if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x2da1f8,GH_ACTOR_MOTION_CALLEE);
  float delta=sub(inward,yaw);const float pi=number(0x40490fdb),tau=number(0x40c90fdb),limit=mul(rate,number(0x3c490fdb));
  if(delta>pi)delta=sub(delta,tau);if(delta<-pi)delta=add(delta,tau);
- if(delta>limit)delta=limit;if(delta<-limit)delta=-limit;float next_yaw=add(yaw,delta);
+ if(delta>limit)delta=limit;if(delta<-limit)delta=-limit;float next_yaw=direct==2?inward:add(yaw,delta);
  if(fesetenv(&env)||gh_id_angle_reference_001f7d48(next_yaw,&next_yaw)||!isfinite(next_x)||!isfinite(next_z))return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
  memcpy(s->runtime.entry->object.view.alias_f0,&next_x,4);memcpy(s->runtime.entry->object.view.alias_f0+8,&next_z,4);put(p+0x104,bits(next_yaw));
  return GH_ACTOR_MOTION_OK;
 }
+static gh_actor_motion_status r801_orbit_002495e0(gh_enemy202_move*s,uint8_t*p){return r801_ring_002495e0(s,p,0,0);}
 /* 2DDDF8 scans754C58, counts300..4FF only when1B8030 identifies
  * cOmItem3C0..3FF. No HP/state/visibility test is present in the original. */
 static gh_actor_motion_status r801_item_count_002dddf8(gh_enemy202_move*s,unsigned*out)

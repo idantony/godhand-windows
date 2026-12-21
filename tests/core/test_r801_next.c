@@ -1,5 +1,6 @@
 #include "game_enemy_actor.h"
 #include "game_actor_motion_r801_a1.h"
+#include "game_actor_motion_r801_a29.h"
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
 #include "game_enemy_late_choice.h"
@@ -76,13 +77,15 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  C(!gh_cloth_templates_from_elf(&templates,elf,elf_bytes)&&!gh_cloth_templates_initialize_00100fb8(&templates,1,0xffff)&&!gh_cloth_runtime_from_elf(&globals,elf,elf_bytes)&&!gh_cloth_runtime_initialize_00107de0(&globals,1,0xffff)&&!gh_player_shared_vector_from_elf(&pivot,elf,elf_bytes));
  const gh_cloth_step_bindings cloth={.templates=&templates,.globals=&globals,.random=&init->random,.actors=&actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
  const gh_player_target_bindings targets={.pools=&pools,.actors=&actors,.player=&player.view,.resolve=r801_native_resolve,.context=&pools,.elf=elf,.elf_bytes=elf_bytes,.init=init};
- unsigned returned=0,boundary=0,cue_accounted=0;
- for(unsigned frame=0;frame<200;frame++){
-  gh_enemy202_move move={0};C(!gh_enemy202_move_bind_targets(&move,&targets)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
-  late_put((uint8_t*)&work+0x210,frame+1);
+ gh_effect_create_bindings impact=fx;impact.atan_coeff=camera.atan_coeff;impact.model=&native_enemy.entry.initialize.model.model;
+ unsigned returned=0,boundary=0,cue_accounted=0,a2_phases=0,completed_a2=0;
+ for(unsigned frame=0;frame<(pressure==7&&!seed?400u:200u);frame++){
+  gh_enemy202_move move={0};C(!gh_enemy202_move_bind_impact(&move,&impact)&&!gh_enemy202_move_bind_targets(&move,&targets)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
+  late_put((uint8_t*)&work+0x210,frame+1);const unsigned phase_before=p[0x2f6],action_before=p[0x2f5];if(action_before==0xa2&&phase_before<6)a2_phases|=1u<<phase_before;
   if(pressure==2&&frame==end)init->heat[0x10]=1;
   if(pressure==3&&frame==end)late_put(p+0x16e4,0);
-  if(pressure>=4&&frame==end){float probe[3];memcpy(probe,actor->view.alias_f0,12);if(pressure==4){probe[2]+=2;late_put(p+0x16e0,100);}else if(pressure==7)probe[2]+=12;else{probe[0]=probe[2]=0;if(pressure==6){uint16_t half_hp=6000;memcpy(p+0x54a,&half_hp,2);}}memcpy(player.view.alias_f0,probe,12);memcpy(player.view.bytes+0x630,probe,12);}
+  if(pressure==8&&frame==end){uint16_t one_hp=1;memcpy(p+0x54a,&one_hp,2);}
+  if(pressure>=4&&pressure<=7&&frame==end){float probe[3];memcpy(probe,actor->view.alias_f0,12);if(pressure==4){probe[2]+=2;late_put(p+0x16e0,100);}else if(pressure==7)probe[2]+=12;else{probe[0]=probe[2]=0;if(pressure==6){uint16_t half_hp=6000;memcpy(p+0x54a,&half_hp,2);}}memcpy(player.view.alias_f0,probe,12);memcpy(player.view.bytes+0x630,probe,12);}
 
   if(pressure==1&&frame+1==end)late_put(p+0x16d0,late_word(p+0x16d0)|0x01000000u);
   if(!frame){native_enemy.hitareas.created[0]=0;late_put(p+0x16f8,2);}
@@ -101,22 +104,31 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
    for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x26ef60&&move.substate67_stage==8&&late_word(p+0x430)==cursor&&late_word(p+0x104)==facing&&!memcmp(orbit,actor->view.alias_f0,12)&&!memcmp(&paused,&init->random,sizeof(paused)));
    init->active_camera=pl.identity;moved=gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes);C(!moved&&late_word(p+0x430)==cursor&&late_word(p+0x104)==facing&&!memcmp(orbit,actor->view.alias_f0,12)&&!memcmp(&paused,&init->random,sizeof(paused)));
   }
-  if(moved||!frame||frame==end||frame==199||(p[0x2f5]!=0x6b&&p[0x2f5]!=0xa1))fprintf(stderr,"R801 trueMove f%u e%u pc%X stage%u tail%u ai%X raw%X sample%g\n",frame,moved,move.frontier,move.stage,move.substate67_stage,move.pending_ai_pc,late_word(p+0x2f4),native_enemy.motion.motion.sequence_time);
+  if(moved||!frame||frame==end||frame==199||action_before!=p[0x2f5]||(action_before==0xa2&&phase_before!=p[0x2f6]))fprintf(stderr,"R801 trueMove f%u e%u pc%X stage%u tail%u ai%X raw%X sample%g\n",frame,moved,move.frontier,move.stage,move.substate67_stage,move.pending_ai_pc,late_word(p+0x2f4),native_enemy.motion.motion.sequence_time);
   if(row==0x3d5c&&frame==2&&!cue_accounted){C(!gh_game_mt_next_0030f348(&expected,&draw));cue_accounted=1;}
-  if(frame==end&&pressure!=2){const unsigned draws=pressure>=4?2:1;for(unsigned i=0;i<draws;i++)C(!gh_game_mt_next_0030f348(&expected,&draw));}
+  if(frame==end&&pressure!=2){const unsigned draws=pressure>=4&&pressure<=7?2:1;for(unsigned i=0;i<draws;i++)C(!gh_game_mt_next_0030f348(&expected,&draw));}
+  if(action_before==0xa2&&phase_before==2)C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(!memcmp(&expected,&init->random,sizeof(expected)));
-  if(moved){boundary=move.frontier;break;}
+  if(moved){boundary=move.frontier;if(move.pending_ai_pc==0x24ae50&&boundary==0x14fb48){
+   gh_actor_motion*m=&native_enemy.motion.motion;fprintf(stderr,"pending row%X count%u q",gh_r801_a29_row(m),r801_test_half(p+0x3ae));for(unsigned z=0;z<12;z++)fprintf(stderr," %02X",p[0x3b0+z]);fprintf(stderr,"\n");C(gh_r801_a29_row(m)==0x3d3c&&r801_test_half(p+0x3ae)==1&&p[0x3b0]==0xc2&&p[0x3b1]==0xa&&p[0x3b8]==0xff&&p[0x3b9]==7&&!late_word(p+0x3b4));
+   const gh_game_mt paused=init->random;const uint32_t cursor=late_word(p+0x430),yaw_now=late_word(p+0x104);uint8_t xyz_now[12],queued[12];memcpy(xyz_now,actor->view.alias_f0,12);memcpy(queued,p+0x3b0,12);const gh_actor_motion_invocation issued=m->original_call;
+   for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes)==moved&&move.frontier==boundary&&late_word(p+0x430)==cursor&&late_word(p+0x104)==yaw_now&&!memcmp(xyz_now,actor->view.alias_f0,12)&&!memcmp(queued,p+0x3b0,12)&&!memcmp(&issued,&m->original_call,sizeof(issued))&&!memcmp(&paused,&init->random,sizeof(paused)));
+   m->original_call.complete=0;C(!gh_actor_motion_bound_r801_a29(m));m->original_call=issued;m->original_call.flags^=2;C(!gh_actor_motion_bound_r801_a29(m));m->original_call=issued;C(gh_actor_motion_bound_r801_a29(m));
+  }break;}
   C(move.original_returned);returned++;
   if(move.pending_ai_pc==0x249960){if(!pressure)C(late_word(p+0x16e0)==600);C(gh_actor_motion_bound_r801_a1(&native_enemy.motion.motion)&&native_enemy.motion.motion.motion.offset==late_word(em+0x3d34)&&native_enemy.motion.motion.sequence_offset==late_word(em+0x3d38)&&native_enemy.motion.motion.motion.frames==111);if(frame==end){fprintf(stderr,"A1 first x%g z%g yaw%g rankTimer%g raw%X\n",((float*)actor->view.alias_f0)[0],((float*)actor->view.alias_f0)[2],*(float*)(p+0x104),*(float*)(p+0x16e4),late_word(p+0x2f4));if(pressure==2){const gh_actor_motion*m=&native_enemy.motion.motion;C(gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset,0,10,m->flags));C(!gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset,0,9,m->flags)&&!gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset,0,10,m->flags^2)&&!gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset,0x3f800000,10,m->flags)&&!gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset+4,0,10,m->flags));}}}
 
   C(!gh_se_voice_update(r801_audio.voices));
+  if(action_before==0xa2&&p[0x2f5]==0xa1){completed_a2=1;break;}
  }
  fprintf(stderr,"R801 trueMove row%X seed%u mirror%u pressure%u returned%u boundary%X\n",row,seed,mirror,pressure,returned,boundary);
- fprintf(stderr,"END timer%u cueCount%u flags%X\n",late_word(p+0x16e0),r801_record_count,late_word(p+0x16d0));
- if(!pressure)C(returned==end+1&&boundary==0x24ae50&&late_word(p+0x2f5)==0xa9u&&late_word(p+0x16e0)==599&&r801_record_count==1);
+ fprintf(stderr,"END timer%u cueCount%u flags%X A29row%X\n",late_word(p+0x16e0),r801_record_count,late_word(p+0x16d0),gh_r801_a29_row(&native_enemy.motion.motion));
+ if(!pressure||pressure==8)C(returned==end+1&&boundary==0x14fb48&&p[0x2f5]==0xa9u&&gh_r801_a29_row(&native_enemy.motion.motion)==0x3d3c&&r801_record_count==1);
  else if(pressure==1)C(late_word(p+0x2f4)==0xa500u&&boundary==0x209fe4&&returned+1==end);
  else if(pressure==2)C(returned==200&&!boundary&&late_word(p+0x2f4)==0x1a100u&&gh_actor_motion_bound_r801_a1(&native_enemy.motion.motion));
  else if(pressure==3)C(returned==end+1&&boundary==0x24b660&&p[0x2f5]==0xacu&&*(float*)(p+0x16e4)==5399);
+ else if(pressure==7&&!seed)C(completed_a2&&!boundary&&a2_phases==0x3f&&p[0x2f5]==0xa1&&late_word(p+0x604)==0);
+ else if(pressure==7)C(boundary==0x14fb48&&p[0x2f5]==0xa9&&gh_r801_a29_row(&native_enemy.motion.motion)==0x3d3c);
  else{unsigned action=0;if(pressure==4){const uint32_t target_pc=late_word(elf+0x444bb0-0xff000+4*(draw%5u));action=late_word(elf+target_pc-0xff000+4)&0xffffu;}else if(pressure==7)action=(draw&1u)?0xa2:0xa9;else{const unsigned pick=pressure==6?draw%3u:draw&1u;action=pick==1?0xab:pick==2?0xa8:0xa6;}C(returned==end+1&&boundary&&p[0x2f5]==action);}
 
 
@@ -133,4 +145,4 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(language);free(em);free(rd);free(core);free(esp);free(emit);free(effects);
  fprintf(stderr,"PASS R%X nativeEntry-to-EM6A chooser returned%u boundary%X heap0\n",room_id,returned,boundary);
 }
-int main(int argc,char **argv){(void)r801_audio_sound;(void)r801_audio_finish;C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t bytes=(size_t)gh_disc_boot_elf_size(d);uint8_t *elf=malloc(bytes);C(elf&&!gh_disc_read_boot_elf(d,0,elf,bytes));for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);check(d,elf,bytes,0x801,0x26a,0,0,1);check(d,elf,bytes,0x801,0x26a,0,0,2);check(d,elf,bytes,0x801,0x26a,1,1,2);check(d,elf,bytes,0x801,0x26a,0,0,3);for(unsigned c=4;c<=7;c++)for(unsigned seed=0;seed<2;seed++)check(d,elf,bytes,0x801,0x26a,seed,seed,c);free(elf);gh_disc_close(d);return 0;}
+int main(int argc,char **argv){(void)r801_audio_sound;(void)r801_audio_finish;C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t bytes=(size_t)gh_disc_boot_elf_size(d);uint8_t *elf=malloc(bytes);C(elf&&!gh_disc_read_boot_elf(d,0,elf,bytes));for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);check(d,elf,bytes,0x801,0x26a,0,0,1);check(d,elf,bytes,0x801,0x26a,0,0,2);check(d,elf,bytes,0x801,0x26a,1,1,2);check(d,elf,bytes,0x801,0x26a,0,0,3);for(unsigned c=4;c<=7;c++)for(unsigned seed=0;seed<2;seed++)check(d,elf,bytes,0x801,0x26a,seed,seed,c);check(d,elf,bytes,0x801,0x26a,0,1,7);check(d,elf,bytes,0x801,0x26a,0,1,8);check(d,elf,bytes,0x801,0x26a,1,0,8);free(elf);gh_disc_close(d);return 0;}
