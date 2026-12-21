@@ -5,6 +5,43 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="combat-branches"></a>
+## 2026-12-22 · Combat branches / 受击与死亡分支
+
+On `7aa828fd`, all 549 standard and 23 optional native tests passed.
+We verified 11 Windows build targets against the same source. The CPU
+replays below used private controls without graphics presentation.
+
+* **Stage 4.** Eight matching updates led to the same hit at local tick 785.
+  At full health, enemy 0 in R400 lost three HP (148 → 145). At one HP it
+  died. With the transformation cooldown set, the enemy retired. With the
+  cooldown clear, an EM20 appeared. All three assisted runs reached R403.
+  A 190-tick comparison of the short death test with the long replay matched
+  all 1,313 enemy updates after mapping handles and aligning scene time.
+* **Stage 6.** Pre-marked defeats in R601 fell from 22 to 3. Thirteen distinct
+  enemy slots produced updates. Some placements are conditional. Across the
+  route, 288 rows were marked defeated in advance, down from 307. We counted
+  12 transitions from positive HP to zero, up from 11.
+* **Campaign limits.** The assisted R200 replay reached the ending and
+  returned to active play in R100 at tick 34,194 with 100 HP. After idling,
+  the player had zero HP at the 37,690-tick cutoff. The test still used
+  positioning, HP changes, event and gate shortcuts and selected sound and
+  effect skips. Ordinary play through the campaign remains unverified.
+
+同一版本通过 549 项常规测试、23 项可选测试，核对了 11 个 Windows 构建目标。
+以下回放使用私有调试控制，未显示画面。
+
+* **第四关**。R400 的 0 号敌人在相同的 8 帧准备动作后，于第 785 帧挨了同一拳。
+  正常血量从 148 降到 145，调成 1 点血后归零。设置变身冷却时敌人退场，
+  解除冷却时生成 EM20。三次辅助测试都到了 R403。对齐场景时间和角色编号后，
+  短测与长回放在连续 190 帧内的 1,313 条敌人更新一致。
+* **第六关**。R601 的预设击败记录从 22 条减至 3 条，实际观测到 13 个不同的
+  敌人编号，部分敌人需要满足条件才出现。整条路线的预设击败从 307 条降至
+  288 条，敌人血量从正数降到零的记录从 11 次增至 12 次。
+* **流程限制**。从 R200 出发经过结局，在第 34,194 帧返回 R100 时玩家有 100 点血。
+  继续待机至第 37,690 帧时血量已归零。测试仍调整位置和血量，跳过部分事件、
+  过门条件、音效和特效。普通操作全程通关仍待验证。
+
 <a id="active-entries"></a>
 ## 2026-12-22 · Enemies at room entry / 开场敌人
 

@@ -2,9 +2,9 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
-    "native_receipt_created_utc": "2026-12-21T22:12:13.918441+00:00",
-    "full_verification_source": "4647061d34898471e0a2b7890ec6bf1900ed8d95",
-    "replay_source": "4647061d34898471e0a2b7890ec6bf1900ed8d95",
+    "native_receipt_created_utc": "2026-12-21T23:22:27.139360+00:00",
+    "full_verification_source": "7aa828fd19d2f53d6180cc6435c0f05a0e2962e7",
+    "replay_source": "7aa828fd19d2f53d6180cc6435c0f05a0e2962e7",
     "native_tests_passed": 549,
     "native_steps_passed": 1588,
     "optional_checks_unrequested": 0,
@@ -19,13 +19,12 @@
     "ordinary_new_game": "Earlier inputs reached R103 on one build and ended in R102 on another. Ordinary play through the game remains unverified.",
     "assisted_route": {
       "start": "R200 checkpoint",
-      "premarked_room_rows": 307,
+      "premarked_room_rows": 288,
       "masked_by_room": {
         "R700": 29,
         "R206": 24,
         "R606": 23,
         "R701": 23,
-        "R601": 22,
         "R802": 17,
         "R501": 16,
         "R507": 15,
@@ -43,6 +42,7 @@
         "R608": 5,
         "R603": 5,
         "R506": 4,
+        "R601": 3,
         "R805": 3,
         "R803": 3,
         "R505": 1,
@@ -51,16 +51,17 @@
         "R704": 1,
         "R804": 1
       },
-      "previous_premarked_room_rows": 344,
+      "previous_premarked_room_rows": 307,
       "observed_enemy_stamps": {
         "R400": 7,
         "R500": 7,
-        "R600": 6
+        "R600": 6,
+        "R601": 13
       },
-      "consecutive_zero_hp": 11,
+      "consecutive_zero_hp": 12,
       "last_two_zero_hp_ticks": [
-        30235,
-        33356
+        30299,
+        33422
       ],
       "cap": 37690,
       "final_room": "R100",
@@ -71,7 +72,10 @@
         "HP, enemy timing, rank and attack controls",
         "enemy pre-defeats, event and gate shortcuts",
         "skipped bombs, selected audio and effects, ending and credits shortcuts"
-      ]
+      ],
+      "return_to_active_r100_tick": 34194,
+      "return_hp": 100,
+      "hp_after_idle_at_cap": 0
     },
     "focused_checks": {
       "stage6_entries": 43,
@@ -88,7 +92,16 @@
         0,
         0,
         0
-      ]
+      ],
+      "r400_hit_tick": 785,
+      "r400_matched_lead_in": 8,
+      "r400_branches_reaching_r403": [
+        "survive",
+        "death",
+        "transform"
+      ],
+      "r400_matched_ticks": 190,
+      "r400_matched_enemy_updates": 1313
     }
   },
   "milestone_ddea9d2b": {

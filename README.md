@@ -9,11 +9,11 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**The latest assisted replay kept enemies active at the start of Stages 4, 5
-and 6.** From a Stage 2 checkpoint, the native CPU test reached the ending
-and returned to R100 with 307 room entries marked defeated in advance,
-down from 344 on the earlier checkpoint run. Combat and event skips remain.
-[Encounter coverage and test results](docs/PROGRESS.md#active-entries)
+**The latest assisted replay reached the ending from Stage 2 and returned
+to R100.** We reduced pre-marked enemy defeats from 307 to 288. Thirteen
+enemy slots were active in R601. A separate Stage 4 test replayed one punch
+with normal and reduced enemy HP to check damage, death and transformation.
+[Combat tests and remaining shortcuts](docs/PROGRESS.md#combat-branches)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -717,10 +717,10 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**最新的辅助回放保留了第四、五、六关开场的敌人。** 原生 CPU 测试从第二关检查点
-跑到结局并返回 R100。与之前从同一检查点出发的测试相比，提前标记为已击败的
-房间配置从 344 条降到 307 条。仍有战斗和事件依靠跳过。
-[敌人覆盖范围和测试结果](docs/PROGRESS.md#active-entries)
+**最新辅助回放从第二关跑到结局并返回 R100。** 提前标记为已击败的敌人配置从
+307 条降到 288 条，R601 实际记录到 13 个敌人编号。第四关另从同一位置出拳，
+分别用正常血量和低血量验证受伤、死亡与变身。
+[战斗测试和仍需跳过的部分](docs/PROGRESS.md#combat-branches)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，
