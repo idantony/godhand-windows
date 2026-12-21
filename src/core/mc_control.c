@@ -382,12 +382,13 @@ static gh_id_error title_select_display(uint8_t choice,gh_mc_control_state *cont
         UI(message(task,bindings,0x43,0x2018));
         UI(message(task,bindings,0x71,0x2018));
         break;
+    case 0x10:
     case 0x11:
     case 0x18:
         UI(display(task,bindings,0x40,1));
-        UI(message(task,bindings,0x41,task->checks.mode==0x11?0x200c:0x2008));
+        UI(message(task,bindings,0x41,task->checks.mode==0x10?0x200b:task->checks.mode==0x11?0x200c:0x2008));
         task->flags|=UINT32_C(0x02000000);
-        if(task->checks.mode==0x11){
+        if(task->checks.mode==0x10||task->checks.mode==0x11){
             UI(message(task,bindings,0x55,0x2003));
             UI(message(task,bindings,0x56,0x2004));
             UI(display(task,bindings,0x50,1));
@@ -1007,6 +1008,71 @@ static gh_mc_save_status save_verify_step(gh_mc_save_control *control,gh_mc_save
     return status;
 }
 
+/* Save ErrorProc 64F8 uses message 200B and its own button handling. */
+static gh_mc_save_status save_no_card_error(gh_mc_save_control *save, gh_mc_control_state *control,
+                                            gh_mc_task_state *task, const gh_mc_task_bindings *bindings,
+                                            const gh_mc_save_providers *providers, uint32_t *frontier)
+{
+  gh_mc_boot_checks *checks = &task->checks;
+  if (checks->error != 1)
+    return save_fail(frontier, 0x64f8, GH_MC_SAVE_UNSUPPORTED);
+  switch (checks->subphase) {
+  case 0:
+    save->choice = 0;
+    for (int id = 0x10; id <= 0x12; id++)
+      if (display(task, bindings, id, 0) != GH_ID_OK)
+        return save_fail(frontier, 0x88d0, GH_MC_SAVE_UNSUPPORTED);
+    /* 65F4 skips the notice. The next Control call handles confirmation. */
+    checks->subphase = 2;
+    return GH_MC_SAVE_PENDING;
+  case 2: {
+    clear_progress(control);
+    checks->mode = 0x10; /* SetDisp766C -> message200B, cursor on IDs51/52. */
+    const uint32_t repeat = work_button(bindings->work, 0x1b0);
+    const uint32_t pressed = work_button(bindings->work, 0x1a0);
+    if (repeat & UINT32_C(0x0c000000)) {
+      gh_mc_save_status status = save_sound(providers, 0x161, frontier);
+      if (status != GH_MC_SAVE_PENDING)
+        return status;
+      save->choice = (uint8_t)!save->choice;
+    } else if (pressed & UINT32_C(0x10000000)) {
+      gh_mc_save_status status = save_sound(providers, save->choice ? 0x160 : 0x15e, frontier);
+      if (status != GH_MC_SAVE_PENDING)
+        return status;
+      if (save->choice)
+        checks->done = 1;
+      else
+        checks->subphase = 3;
+    }
+    /* 66B0 tests Cross only. Circle does not dismiss this prompt. */
+    return GH_MC_SAVE_PENDING;
+  }
+  case 3: {
+    /* REL 31C8 treats an idle endpoint as synchronized. Only poll pending commands. */
+    gh_mc_ownership owner;
+    gh_mc_error error = gh_memory_card_ownership(bindings->card, &owner);
+    if (error)
+      return save_fail(frontier, 0x31c8, GH_MC_SAVE_IO);
+    if (owner.ended || owner.open_file || owner.staged_write || owner.read_buffer || owner.write_buffer)
+      return save_fail(frontier, 0x31c8, GH_MC_SAVE_UNSUPPORTED);
+    if (owner.pending) {
+      gh_mc_result reply;
+      int done;
+      error = gh_memory_card_poll(bindings->card, &done, &reply);
+      if (error)
+        return save_fail(frontier, 0x31c8, GH_MC_SAVE_IO);
+      if (!done)
+        return GH_MC_SAVE_PENDING;
+    }
+    save->info_pending = 0;
+    select_phase(checks, 0);
+    return GH_MC_SAVE_PENDING;
+  }
+  default:
+    return save_fail(frontier, 0x64f8, GH_MC_SAVE_UNSUPPORTED);
+  }
+}
+
 gh_mc_save_status gh_mc_control_save_00003f78(gh_mc_save_control *save,gh_mc_control_state *control,
     gh_mc_save_task_state *task,const gh_mc_task_bindings *bindings,gh_mc_load_menu_memory *memory,
     const gh_mc_save_providers *providers,uint32_t *frontier)
@@ -1070,7 +1136,8 @@ gh_mc_save_status gh_mc_control_save_00003f78(gh_mc_save_control *save,gh_mc_con
         break;
     }
     case 15:
-        return save_fail(frontier,0x64f8,GH_MC_SAVE_UNSUPPORTED);
+        status=save_no_card_error(save,control,common,bindings,providers,frontier);
+        break;
     default:
         return save_fail(frontier,0x3f78,GH_MC_SAVE_UNSUPPORTED);
     }

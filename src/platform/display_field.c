@@ -5,6 +5,7 @@
 #include <dwmapi.h>
 #include <string.h>
 #include "display_field.h"
+#include "display_field_reacquire.h"
 typedef HRESULT (WINAPI *timing_fn)(HWND,DWM_TIMING_INFO *);
 /* DWM's process-local counter epoch resets when the DLL is unloaded. Keep the
  * real provider alive for process lifetime, as for other Windows system APIs. */
@@ -25,22 +26,32 @@ gh_display_field_status gh_display_field_wait(uintptr_t window,gh_display_field_
  if(hwnd&&(!IsWindow(hwnd)||GetWindowThreadProcessId(hwnd,NULL)!=GetCurrentThreadId()))return GH_FIELD_ARGUMENT;
  if(!InitOnceExecuteOnce(&provider_once,initialize_provider,NULL,NULL))return GH_FIELD_UNAVAILABLE;
  timing_fn get=provider_get;
- DWM_TIMING_INFO first={0},now={0};first.cbSize=sizeof(first);now.cbSize=sizeof(now);
  LARGE_INTEGER start,clock,frequency;gh_display_field_status status=GH_FIELD_UNAVAILABLE;
  if(!get||!QueryPerformanceFrequency(&frequency)||frequency.QuadPart<=0||
- !QueryPerformanceCounter(&start)||get(NULL,&first)!=S_OK||!first.rateRefresh.uiNumerator||!first.rateRefresh.uiDenominator)goto done;
+    !QueryPerformanceCounter(&start)||start.QuadPart<0)goto done;
+ gh_field_reacquire capture={.start=(uint64_t)start.QuadPart,.budget=(uint64_t)frequency.QuadPart,.fault=GH_FIELD_TIMEOUT};
  for(;;){
-  now.cbSize=sizeof(now);
-  if(get(NULL,&now)!=S_OK)goto done;
-  if(now.cRefresh<first.cRefresh||now.qpcVBlank<first.qpcVBlank||
-  now.rateRefresh.uiNumerator!=first.rateRefresh.uiNumerator||now.rateRefresh.uiDenominator!=first.rateRefresh.uiDenominator){status=GH_FIELD_DISCONTINUITY;goto done;}
-  if(now.cRefresh>first.cRefresh&&now.qpcVBlank>first.qpcVBlank){
-   if(hwnd&&(!IsWindow(hwnd)||GetWindowThreadProcessId(hwnd,NULL)!=GetCurrentThreadId()))goto done;
-   *out=(gh_display_field_sample){first.cRefresh,now.cRefresh,first.qpcVBlank,now.qpcVBlank,
-    now.rateRefresh.uiNumerator,now.rateRefresh.uiDenominator,GH_FIELD_DWM_DESKTOP};status=GH_FIELD_OK;goto done;
-  }
-  if(!QueryPerformanceCounter(&clock)||clock.QuadPart<start.QuadPart)goto done;
-  if(clock.QuadPart-start.QuadPart>=frequency.QuadPart){status=GH_FIELD_TIMEOUT;goto done;}
+   DWM_TIMING_INFO now = {0};
+   now.cbSize = sizeof(now);
+   const HRESULT result = get(NULL, &now);
+   if (!QueryPerformanceCounter(&clock) || clock.QuadPart < 0)
+     goto done;
+   const gh_field_observation observed = {now.cRefresh, now.qpcVBlank, now.rateRefresh.uiNumerator,
+                                          now.rateRefresh.uiDenominator};
+   gh_display_field_sample accepted;
+   const int poll = gh_field_reacquire_observe(&capture, result == S_OK ? &observed : NULL,
+                                               (uint64_t)clock.QuadPart, &accepted);
+   if (poll != GH_FIELD_POLL_AGAIN) {
+     status = (gh_display_field_status)poll;
+     if (status == GH_FIELD_OK) {
+       if (hwnd && (!IsWindow(hwnd) || GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId())) {
+         status = GH_FIELD_UNAVAILABLE;
+         goto done;
+       }
+       *out = accepted;
+     }
+     goto done;
+   }
   Sleep(1);
  }
  done:return status;

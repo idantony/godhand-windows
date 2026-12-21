@@ -18,7 +18,9 @@ typedef enum {GH_FIELD_OK,GH_FIELD_ARGUMENT,GH_FIELD_UNAVAILABLE,GH_FIELD_TIMEOU
  * DWM timing requires NULL hwnd on modernWindows. This mapping deliberately
  * uses the whole-desktop composition counter even on multiple monitors; it is
  * NOT a claim of window-output hardware vblank or interlaced scanout parity.
- * Uses real cRefresh progress with a bounded1s wait; QPC only bounds timeout.
+ * Waits up to one second for cRefresh to advance. QPC bounds the wait.
+ * A transient provider/rate/counter reset discards the old pair and reacquires
+ * two fresh valid observations before the original deadline.
  * Failure leaves output untouched. Call on the owning window thread. */
 gh_display_field_status gh_display_field_wait(uintptr_t window,gh_display_field_sample *);
 /* Original30ACE4/30ACF0 consumer: only Work+214 is written, after a validated

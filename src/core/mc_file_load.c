@@ -402,6 +402,13 @@ static gh_mc_boot_error title_slot(gh_mc_boot_checks *checks,gh_memory_card *car
     if(error||!done)return error;
     checks->error=-1;
     if(free_clusters){
+      /* Save SlotCheck 40C0 accepts -1 at 6DB8. Type 0 selects
+       * error 1 at 4250 and the missing card prompt at 64F8. */
+      if (result.result == -1 && !result.card_type && !result.formatted) {
+        checks->error = 1;
+        title_phase(checks, 15);
+        return GH_MC_BOOT_OK;
+      }
         if(result.result||result.card_type!=2||!result.formatted){
             *frontier=0x40c0; /* Original no-card, unformatted and retry prompts are distinct. */
             return GH_MC_BOOT_UNSUPPORTED;

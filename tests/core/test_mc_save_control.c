@@ -113,8 +113,67 @@ static void verify_disk(const char *profile,const saved_slot *slot,int remove_fi
     file_matches(profile,"icon.sys",slot->system,sizeof(slot->system),remove_files);
 }
 
+/* Real absent native profile through Save SlotCheck, original UI and
+ * input, then normal task exit. No success record or inserted card exists. */
+static void verify_no_card_control(gh_disc *disc,save_call *call)
+{
+ gh_mc_save_control save={0};gh_mc_load_menu_memory memory={-1,-1};
+ gh_mc_boot_checks*checks=&call->save.common.checks;gh_boot_work*work=call->bindings->work;
+ work->room=0x22;const uint32_t flags=work->flags;
+ uint8_t*records=malloc(2u*GH_MC_SAVE_RECORD_BYTES);C(records);
+ memcpy(records,call->save.current_record.pointer,GH_MC_SAVE_RECORD_BYTES);
+ memcpy(records+GH_MC_SAVE_RECORD_BYTES,call->save.previous_record.pointer,GH_MC_SAVE_RECORD_BYTES);
+ const gh_game_mt random=call->init.random;
+ sound_fixture sounds={0};C(!gh_audio_registry_create(&sounds.registry)&&!gh_audio_startup_load(sounds.registry,disc));
+ gh_mc_save_providers providers={.sound=sound,.sound_context=&sounds};uint32_t frontier=0;
+#define NC_INPUT(p,r) do{put_work_word(work,0x1a0,p);put_work_word(work,0x1b0,r);}while(0)
+#define NC_STEP(expected) do{gh_mc_save_status got=gh_mc_control_save_00003f78(&save,&call->display,&call->save,call->bindings,&memory,&providers,&frontier);if(got!=(expected)||frontier)fprintf(stderr,"no-card got%u pc%X phase%u/%u mode%d\n",got,frontier,checks->phase,checks->subphase,checks->mode);C(got==(expected)&&!frontier);}while(0)
+ NC_INPUT(0,0);
+ for(unsigned i=0;checks->phase!=15&&i<6;i++)NC_STEP(GH_MC_SAVE_PENDING);
+ C(checks->phase==15&&!checks->subphase&&checks->error==1&&!save.scan.menu_ready&&!checks->present_mask);
+ NC_STEP(GH_MC_SAVE_PENDING);C(checks->subphase==2&&!save.choice&&!sounds.calls);
+ NC_STEP(GH_MC_SAVE_PENDING);C(checks->mode==0x10&&!checks->done);
+ gh_id_entry*message,*cursor,*target;
+ C(!gh_id_base_get_work_002aa410(call->bindings->id_runtime,&call->save.common.id_base,0x41,&message,NULL)&&message->message==0x200b);
+ C(!gh_id_base_get_work_002aa410(call->bindings->id_runtime,&call->save.common.id_base,0x50,&cursor,NULL)&&
+   !gh_id_base_get_work_002aa410(call->bindings->id_runtime,&call->save.common.id_base,0x52,&target,NULL)&&
+   cursor->pos_x==target->pos_x&&cursor->pos_y==target->pos_y);
+ /* Circle is not a cancel shortcut in the original confirmation lane. */
+ NC_INPUT(0x20000000,0);NC_STEP(GH_MC_SAVE_PENDING);C(!checks->done&&!sounds.calls&&checks->subphase==2);
+ NC_INPUT(0x10000000,0);NC_STEP(GH_MC_SAVE_PENDING);
+ C(checks->subphase==3&&!checks->done&&sounds.last==0x15e&&sounds.calls==1);
+ gh_mc_ownership ownership;C(!gh_memory_card_ownership(call->bindings->card,&ownership)&&!ownership.pending&&!ownership.open_file&&!ownership.staged_write);
+ NC_INPUT(0,0);NC_STEP(GH_MC_SAVE_PENDING);C(!checks->phase&&!checks->subphase);
+ for(unsigned i=0;checks->phase!=15&&i<6;i++)NC_STEP(GH_MC_SAVE_PENDING);
+ C(checks->phase==15&&checks->error==1);NC_STEP(GH_MC_SAVE_PENDING);NC_STEP(GH_MC_SAVE_PENDING);
+ C(checks->mode==0x10&&checks->subphase==2&&!save.choice&&!checks->done);
+ /* Other save errors retain their own unsupported frontier. */
+ checks->error=2;C(gh_mc_control_save_00003f78(&save,&call->display,&call->save,call->bindings,&memory,&providers,&frontier)==GH_MC_SAVE_UNSUPPORTED&&frontier==0x64f8&&!checks->done);
+ checks->error=1;
+ /* A failed cue cannot advance the choice or fabricate completion. */
+ providers.sound=NULL;NC_INPUT(0,0x04000000);
+ C(gh_mc_control_save_00003f78(&save,&call->display,&call->save,call->bindings,&memory,&providers,&frontier)==GH_MC_SAVE_UNSUPPORTED&&frontier==0x2cb8a0&&!save.choice&&!checks->done);
+ providers.sound=sound;NC_STEP(GH_MC_SAVE_PENDING);C(save.choice&&sounds.last==0x161&&sounds.calls==2);
+ NC_INPUT(0,0x08000000);NC_STEP(GH_MC_SAVE_PENDING);C(!save.choice&&sounds.last==0x161&&sounds.calls==3);
+ NC_INPUT(0x10000000,0x04000000);NC_STEP(GH_MC_SAVE_PENDING);
+ C(save.choice&&!checks->done&&sounds.last==0x161&&sounds.calls==4); /* repeat has original priority */
+ C(!gh_id_base_get_work_002aa410(call->bindings->id_runtime,&call->save.common.id_base,0x51,&target,NULL)&&
+   cursor->pos_x==target->pos_x&&cursor->pos_y==target->pos_y);
+ NC_INPUT(0x10000000,0);NC_STEP(GH_MC_SAVE_COMPLETE);
+ C(checks->done&&!save.complete&&sounds.last==0x160&&sounds.calls==5&&work->flags==flags&&
+   !memcmp(&random,&call->init.random,sizeof(random))&&
+   !memcmp(records,call->save.current_record.pointer,GH_MC_SAVE_RECORD_BYTES)&&
+   !memcmp(records+GH_MC_SAVE_RECORD_BYTES,call->save.previous_record.pointer,GH_MC_SAVE_RECORD_BYTES));
+ C(!gh_memory_card_ownership(call->bindings->card,&ownership)&&!ownership.pending&&!ownership.open_file&&!ownership.staged_write);
+ NC_INPUT(0,0);gh_audio_registry_destroy(sounds.registry);free(records);
+#undef NC_INPUT
+#undef NC_STEP
+ puts("PASS R022 genuinely absent card/40C0 error1->64F8 mode10 original200B/default-No retry/idle Sync/left-right Cross+Circle priority/real CORE UI cues/no save or MT mutation/native task exit");
+}
+
 static void verify_control(gh_disc *disc,save_call *call,saved_slot *slot,int decline)
 {
+    if(decline==2){verify_no_card_control(disc,call);return;}
     gh_mc_save_control control={0};
     gh_mc_load_menu_memory memory={-1,-1};
     gh_mc_boot_checks *checks=&call->save.common.checks;
@@ -304,7 +363,7 @@ static void save_entry_fixture(gh_disc *disc,gh_mc_task_bindings *bindings,saved
     C(gh_id_base_get_work_002aa410(bindings->id_runtime,&call->save.common.id_base,2,&heading,NULL)==GH_ID_OK);
     C(heading->message==0x20a4);
     verify_control(disc,call,slot,decline);
-    if(decline){
+    if(decline==1){
         /* No returns to the list. Release the reopened task through the host
          * abort path rather than pretending the Save operation completed. */
         C(gh_mc_task_abort_save(&call->save,bindings,call->room_heap)==GH_MC_TASK_OK);
@@ -387,6 +446,15 @@ int main(int argc,char **argv)
         .game_suspend_word=&suspend};
     const size_t baseline=gh_heap_used(heap);
     static saved_slot slot;
+    /* A path which was never created represents the original empty port. */
+    char absent_profile[1550];gh_memory_card*absent_card;
+    C(snprintf(absent_profile,sizeof(absent_profile),"%s\\absent-card",profile)>0&&
+      GetFileAttributesA(absent_profile)==INVALID_FILE_ATTRIBUTES);
+    C(!gh_memory_card_open(absent_profile,&absent_card));bindings.card=absent_card;
+    save_entry_fixture(disc,&bindings,&slot,2);
+    C(!suspend&&gh_heap_used(heap)==baseline&&!gh_heap_used(module_heap)&&
+      GetFileAttributesA(absent_profile)==INVALID_FILE_ATTRIBUTES);
+    gh_memory_card_close(absent_card);bindings.card=card;
     save_entry_fixture(disc,&bindings,&slot,0);
     C(!suspend&&gh_heap_used(heap)==baseline&&!gh_heap_used(module_heap));
     verify_disk(profile,&slot,0);
