@@ -5,6 +5,50 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="room-objects"></a>
+## Six rooms with all placed objects / 六间房保留全部场景物件
+
+Source `e7d1ebfd` passed 506 default and 20 optional native tests. All 11
+Windows targets built. Two private Windows CPU runs visited the same 86
+scenes in the [eight-stage route](#eight-stage-route). Neither run filtered
+individual object types in these six rooms. We compared the original
+placement counts by type with distinct live handles observed in each room.
+The two runs both accounted for all 91 objects. This checks presence during a visit.
+Breaking, picking up or using every object still needs play testing.
+
+| Room / 房间 | Objects / 物件数 | Observed behavior / 验证内容 |
+| --- | ---: | --- |
+| R203 | 17 | Original room setup with the intro marked watched and three enemies cleared / 使用已看剧情、已清敌状态，执行原房间初始化 |
+| R206 | 18 | Original setup with live enemies and puzzle pieces / 保留敌人和机关 |
+| R608 | 13 | Bridge participant retained, three moving platforms and 27 collision quads / 保留桥上角色和三座浮台，离场释放 27 个碰撞面 |
+| R601 | 13 | Cart and five doors present, door callback at tick 31 / 保留手推车和五扇门，第 31 帧调用门回调 |
+| R604 | 20 | Arm and lighter present, early exit through the door callback / 保留机械臂和打火机，通过门回调提前离开 |
+| R703 | 10 | Eight drums, chair and umbrella / 八个油桶、椅子和伞 |
+
+| Run / 路线 | Total ticks / 总逻辑帧 | Staff movie frames / 片尾视频帧 | Final R100 updates / 读档后连续逻辑帧 |
+| --- | ---: | ---: | ---: |
+| Skip staff roll / 跳过片尾 | 30,494 | 0 | 2,474 |
+| Decode staff roll / 解码片尾 | 35,755 | 5,260 | 2,533 |
+
+Both runs wrote 46,080 bytes in isolated slot 20, preserving the three
+existing saves. The files differed only in the real-time clock, accumulated
+gameplay time (six ticks at 30 Hz) and checksum. The route still uses
+checkpoint input, a health floor, reduced boss HP, forced doors, inventory
+and event or encounter skips. It bypasses R102 and R103, some puzzles,
+ambient effects, reverb, the gondola and the final fights. Longer holds
+still stop at a sound request in R601 and the required boss in R604.
+These runs had no graphics presentation. The unassisted New Game record
+remains the R103 twins.
+
+本次通过 506 项常规测试、20 项可选测试，11 个 Windows 目标均构建成功。
+两次测试都在隔离存档中写入第 20 槽，原有三个存档未变。两份文件均为
+46,080 字节，差异仅有存档时间、累计游戏时间（相差 0.2 秒）和校验值。
+按镜像中的物件类型逐间核对独立编号，六间房合计 91 件全部在场。
+物件的破坏、拾取和使用仍需逐项实测。路线使用检查点输入、锁血、
+削弱首领、补给、开门和跳事件，仍跳过 R102、R103、部分机关与环境效果、
+混响、缆车和最终战。延长停留时，R601 仍会停在声音请求，R604 仍需要
+首领在场。此次测试没有显示画面，普通新游戏最远仍验证到 R103 双首领战。
+
 <a id="eight-stage-route"></a>
 ## One assisted route across eight stages / 八章连续辅助测试
 

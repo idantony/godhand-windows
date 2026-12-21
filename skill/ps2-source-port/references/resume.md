@@ -1,5 +1,20 @@
 # God Hand — active native source-port checkpoint
 
+## Object coverage on the assisted route, 2026-12-21
+
+* Use source e7d1ebfd and docs/PROGRESS.md#room-objects as the baseline.
+  Run both the room visit comparison and the placement check. The latter
+  must reject a repeated handle counted twice and a missing return visit's
+  object even when the two room lists match.
+* Retain R608 enemy stamp zero on a fixed-open revisit. The bridge task
+  calls it directly. Test both movement and the room-wide death mark,
+  including shared player and enemy registries and quad cleanup before
+  prop destruction. Test holds separately from early transfers. R601's
+  next stop was an object sound and R604's boss was still required.
+* R203 can leave a live event behind on a forced transfer. Use a watched
+  intro checkpoint for the transfer branch. Keep the event branch for a
+  separate test. Keep test-only controls and all local assets private.
+
 ## Eight-stage assisted route, 2026-12-21
 
 * Build ed73c6e1 passed 519 native checks and 11 Windows builds. See

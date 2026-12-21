@@ -723,6 +723,17 @@ loading shifts frames, repeat with `--transitions-only --require-same` to
 check room order, phase changes and terminal stops. Verify live update
 counts and the final address separately with `check-room-window.py`.
 
+For a placement check, export an independent JSON array of
+`[room, kind, minimum]` integer rows from the local asset index. Run
+`scripts/check-room-objects.py counts.json first.log second.log`.
+Within the room delimited by `QA_NATIVE_STATE` rows, emit
+`LAB_KIND id=7 kind=310 actual=310 v=420010` for each resolved object.
+The handle is decimal and the other fields are hexadecimal. Use the
+declared placement kind, live type and original vtable identity. Count
+each handle once per visit. Every return to a listed room must satisfy
+its counts independently. Keep a separate route check. Counts alone
+cannot show that an object was used or its interaction finished.
+
 For long routes, keep the intended visits in a private text file, one
 hexadecimal room ID per line, including repeated hubs. Use
 `--live-route rooms.txt --min-final 300` with the comparison to require
