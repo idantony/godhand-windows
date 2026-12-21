@@ -1961,6 +1961,12 @@ static int r608_event_motion(const gh_actor_motion_bindings*b,size_t motion,size
  * This certificate does not select an attack or consume random numbers. */
 int gh_actor_motion_r203_em0b_owner(const gh_actor_motion_bindings *b)
 {
+ return gh_actor_motion_r203_em0b_binding(b)&&(int16_t)half(b->model->root.bytes+0x54a)>0;
+}
+
+/* An interrupted C1 remains bound after the last point of HP is lost. */
+int gh_actor_motion_r203_em0b_binding(const gh_actor_motion_bindings *b)
+{
  if(!b||!b->model||!b->work||b->work->room!=0x203||!b->resource||
     !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
  const gh_actor_model*m=b->model;const gh_enemy_entry*e=m->enemy_entry;const uint8_t*p=m->root.bytes;
@@ -1971,7 +1977,7 @@ int gh_actor_motion_r203_em0b_owner(const gh_actor_motion_bindings *b)
     e->request.dependency_flags||!gh_enemy_stage2_is_cem00_entry(&e->request,0x203)||
     e->initialize.model.occurrence!=2||half(p+0x2fe)!=0x206||rd(p+0x564)!=0x20b||
     rd(p+0x1644)!=0x80000||half(p+0x1648)!=0x20b||rd(p+0x164c)||p[0x1650]||p[0x1651]||
-    half(p+0x640)||rd(p+0x6ec)||(int16_t)half(p+0x54a)<=0||
+    half(p+0x640)||rd(p+0x6ec)||
     b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||
     b->resource_bytes<0x1e20||b->borrowed_resource_owner||b->borrowed_resource_entry||
     b->borrowed_resource_pools||b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
@@ -2018,6 +2024,19 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     half(b->model->root.bytes+0x2fe)==0x206&&rd(b->model->root.bytes+0x564)==0x20b&&
     (half(b->model->root.bytes+0x2f4)==0x1500||half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x1f00))
   return r203_em0b_attack_parameters(b,motion,candidate,start,blend,flags);
+ if(b->work&&b->work->room==0x203&&gh_actor_motion_r203_em0b_binding(b)){
+  const uint8_t *p=b->model->root.bytes;
+  const unsigned state=half(p+0x2f4);
+  if((state==1||state==2)&&p[0x2f6]<=1&&!p[0x2f7]){
+   const unsigned hp=half(p+0x54a),previous=rd(p+0x17ac);
+   if(start||p[0x17c3]>1||flags!=2u*p[0x17c3]||rd(p+0x17b4)!=3||
+      !previous||previous>=0x8000||hp!=(previous>3?previous-3:0)||
+      state!=(hp?1u:2u)||blend!=(hp?2u:5u))return 0;
+   for(size_t row=hp?0x9b0:0xacc;row<=(hp?0x9c0u:0xad4u);row+=8)
+    if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+   return 0;
+  }
+ }
  /* 276468 mirrors these MD3 C1 pairs independently of the prior clip.
   * The rear hit also passes bit 6, unlike the two frontal variants. */
  if(!start&&(flags==2||flags==0x42)&&b->work&&b->work->room==0x101&&

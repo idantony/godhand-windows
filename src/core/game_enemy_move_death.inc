@@ -1123,7 +1123,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             (p[0x2f5]==0||p[0x2f5]==2);
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
-        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&
+        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&
            !registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1187,7 +1187,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const int gate_em0a=arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p);
+            const int gate_em0a=arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p)||
+                r203_em0b_square_response(s,p);
             const size_t required=gate_em0a?0xadc:0x348;
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -1195,7 +1196,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 443AC0[dependency-205] selects 25E8D4 for 020A. */
+            /* 443AC0[dependency-205] selects 25E8D4 for 020A..020E. */
             if(gate_em0a)s->reaction_resource_offset=(draw&1u)?0xacc:0xad4;
             else s->reaction_resource_offset=(draw&1u)?0x340:0x338;
             s->death_phase=2;

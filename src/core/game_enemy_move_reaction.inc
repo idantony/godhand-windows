@@ -1477,10 +1477,11 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
        (!s->wait_resource.owner||!registered_card_stun_opening(s,p)))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
-    const int em0a_square=!triangle&&dependency==0x20a;
+    const int em0b_square=!triangle&&dependency==0x20b&&r203_em0b_square_response(s,p);
+    const int em0a_square=!triangle&&(dependency==0x20a||em0b_square);
     const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
         motion==&s->enemy->motion.motion&&motion->b.model==&owner->initialize.model.model&&
-        owner->object.view.bytes==p&&(gh_actor_motion_registered_em0a_resource(&motion->b)||
+        owner->object.view.bytes==p&&(em0b_square||gh_actor_motion_registered_em0a_resource(&motion->b)||
         (r103_arena_em0a(owner)&&arena_md2_front(s,p)));
     if(em0a_square&&work->room==0x103&&s->state1_phase<=16&&!registered_em0a_square)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1655,7 +1656,7 @@ resume_drop:
              * the fixed stronger pair without consuming a selection draw. */
             if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
             else if(registered_em0a_square||(r104&&!triangle)){
-                /* 43DB40[20A-200] -> 24C658 selects the same three rows as 250. */
+                /* 43DB40[20A..20E - 200] -> 24C658, the same three rows as 250. */
                 s->reaction_resource_offset=0x9b0u+(random%3u)*8u;
             }else if(r104||em0a_reaction){
                 /* dep0250 at 43E1F0 and EM0A at 43E0D8 select matching rows. */
@@ -1910,7 +1911,7 @@ rear_reaction:
      * probe is the ordinary one, with no 604 timer on this path. */
     if(strike&&s->state1_phase==16&&(half(p+0x3ac)&0x10u))put(p+0x5f4,0);
     if((strike||common_square_recovery)&&s->state1_phase==16&&!word(p+0x5f4)){
-        /* 20A, 214/215 and 220 take the default arm and one modulo-12 draw. */
+        /* 20A/20B, 214/215 and 220 take the default arm and one modulo-12 draw. */
         const float resistance=number(word(p+0x17cc)),distance=number(word(p+0x618));
         const float cooldown=number(word(p+0x1740));
         if(!isfinite(resistance)||!isfinite(distance)||!isfinite(cooldown))

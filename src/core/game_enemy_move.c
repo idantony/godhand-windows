@@ -3677,6 +3677,7 @@ static int registered_home_002112f0(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_r203_far_pair(const gh_enemy202_move *,const uint8_t *);
 static int r203_melee_pair(const gh_enemy202_move *,const uint8_t *);
+static int r203_em0b_square_response(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status r203_select_melee_0021d8d0(gh_enemy202_move *,uint8_t *);
 static void r203_give_parameters(uint8_t *,unsigned,unsigned);
 #include "game_enemy_move_r604.inc"
@@ -6184,6 +6185,10 @@ static int registered_r203_attack_choice(const gh_enemy202_move *s,const uint8_t
     if(!s->enemy||!s->runtime.motion||word(p+0x564)!=0x20b||s->enemy->timers.held||
        s->enemy->timers.room_weapon_handle||!gh_actor_motion_r203_em0b_owner(&s->runtime.motion->b)||
        !registered_own_motion_resource(s))return 0;
+    /* 24CF90 resumes the same near-choice routine after the hit timer. */
+    if(s->pending_ai_pc==0x24c3c8)
+        return s->state1_phase==26&&word(p+0x2f4)==0x10001&&!word(p+0x5f4)&&
+            r203_em0b_square_response(s,p);
     if(s->pending_ai_pc==0x211c08){
         /* Stage 45 may request a turn on the last idle sample. Stage
          * 50 may return to idle before 212670. Both retain the issued C1. */

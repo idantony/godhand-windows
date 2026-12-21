@@ -14,6 +14,7 @@
    C(!status&&move.original_returned&&move.death_effect_create.complete&&move.death_effect_create.request.bank==0x63&&move.death_effect_create.request.index==member&&move.death_effect_create.count==13);
    gh_game_mt expected=pending;for(unsigned row=0;row<13;row++)if(!move.death_effect_create.est.bytes[16+row*0x2f0+0x28e]){uint32_t raw=0;C(!gh_game_mt_next_0030f348(&expected,&raw));}C(!memcmp(&expected,&init->random,sizeof(expected)));
    unsigned count=0;for(unsigned i=0;i<256;i++){gh_effect_emitter_view v={0};if(!gh_effect_create_emitter_at(effects,i,&v)&&v.actor==&boss->view){C(gh_effect_em00_attack_emitter_is_bound(&v)&&word(v.payload+0x18c)==(member<<16|0x63));count++;}}C(count==13);
+   if(!hot)r203_square_cases(a,&player.view);
    r203_attack_probe_initializers(&update,model,&melee_types);put(p+0x2f4,0);r203_attack_stop_cold(&update,&boss->view);
   }
   /* These two authored siblings have no particle record in either C1.

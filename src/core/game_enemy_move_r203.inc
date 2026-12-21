@@ -292,14 +292,37 @@ static void r203_give_parameters(uint8_t *p,unsigned power,unsigned kind)
     }
 }
 
-static int r203_melee_pair(const gh_enemy202_move *s,const uint8_t *p)
+static int r203_melee_rows(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(!s->runtime.motion||!gh_actor_motion_r203_em0b_owner(&s->runtime.motion->b)||
-       !completed_registered_motion_call(s,0,10,p[0x17c3]?2:0))return 0;
+    if(!completed_registered_motion_call(s,0,10,p[0x17c3]?2:0))return 0;
     const uint16_t row=0x1dfc;
     const uint16_t normal[]={0x1db4,0x1e08};
     if(word(p+0x5f4)==1)return bound_attack_pair(s,&row,1);
     return !word(p+0x5f4)&&bound_attack_pair(s,normal,2);
+}
+
+static int r203_melee_pair(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->runtime.motion&&gh_actor_motion_r203_em0b_owner(&s->runtime.motion->b)&&r203_melee_rows(s,p);
+}
+
+/* The same interrupted melee hands off to 24C658 or 25E8D4. On
+ * later frames the incoming Take may be gone, verify the newly bound
+ * reaction and its saved, clamped damage instead. */
+static int r203_em0b_square_response(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    if(!s->enemy||!m||word(p+0x564)!=0x20b||m!=&s->enemy->motion.motion||
+       s->runtime.entry!=&s->enemy->entry||p!=s->enemy->entry.object.view.bytes||
+       !gh_actor_motion_r203_em0b_binding(&m->b)||p[0x17c3]>1||
+       p[0x2f6]>1||p[0x2f7]||word(p+0x17b4)!=3)return 0;
+    const unsigned before=word(p+0x17ac),hp=half(p+0x54a);
+    if(!before||before>=0x8000||hp!=(before>3?before-3:0)||
+       half(p+0x2f4)!=(hp?1:2))return 0;
+    if(!p[0x2f6]&&r203_melee_rows(s,p))return 1;
+    return gh_actor_motion_matches_enemy_call(s->runtime.entry,m,2,1,0)&&
+        gh_actor_motion_parameters_supported(&m->b,m->motion.offset,m->sequence_offset,
+            m->start_frame_bits,m->blend_frames,m->flags);
 }
 
 /* 437150[9]. Only the closer pair draws an MT word. Pick the SEQ

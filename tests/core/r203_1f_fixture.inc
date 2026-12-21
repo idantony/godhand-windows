@@ -1,3 +1,66 @@
+#include "game_hitarea_internal.h"
+#include "game_enemy_damage.h"
+
+/* Reuse a real C1 and the registered EMS body. Feed the same Give07 to
+ * a survivor and a lethal receiver, and keep a malformed contact as control. */
+static void r203_square_cases(gh_enemy_actor *enemy,gh_title_player_view *player)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];
+ gh_game_init_state *init=entry->b.init;
+ uint8_t *p=entry->object.view.bytes,*saved=malloc(entry->object.view.size);
+ uint8_t take[0x64],heat[sizeof(init->heat)];
+ C(saved&&body->size>=sizeof(take)&&init->hitarea_native);
+ const gh_game_mt before=init->random;
+ gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*prior=*source;
+ const uint32_t action=word(player->bytes+0x2f4),kind=word(player->bytes+0x2fe);
+ memcpy(saved,p,entry->object.view.size);memcpy(take,body->bytes,sizeof(take));memcpy(heat,init->heat,sizeof(heat));
+ put(player->bytes+0x2fe,(kind&0xffff0000u)|0x100u);put(player->bytes+0x2f4,0x10b00);*source=player;
+ put(body->bytes+0x40,0);put(body->bytes+0x44,0x70064);put(body->bytes+0x4c,3);put(body->bytes+0x60,3);
+ for(unsigned trial=0;trial<4;trial++){
+  memcpy(p,saved,entry->object.view.size);memcpy(init->heat,heat,sizeof(heat));
+  const unsigned hp=trial==2?861:1;
+  put(p+0x548,hp<<16|861);put(p+0x54c,0);put(p+0x5a8,0x3f800000);put(p+0x760,0);
+  put(p+0x16d0,0x24200002);put(p+0x16d4,0x08001400);
+  put(p+0x5b4,0);p[0x17bf]=0;p[0x17c1]=0;
+  gh_game_mt_seed_0030f2b0(&init->random,10);
+  gh_game_mt expected=init->random;
+  gh_enemy202_hit_call hit={0};uint32_t pc=0;
+  if(trial==0)p[0x17b9]=1;
+  if(trial==1)put(body->bytes+0x4c,4);
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc);
+  if(trial<2){
+   C(status&&pc==0x20a178&&!hit.phase&&word(p+0x548)==(hp<<16|861)&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&!memcmp(heat,init->heat,sizeof(heat)));
+   put(body->bytes+0x4c,3);continue;
+  }
+  C(!status&&hit.phase==5&&hit.reacted&&word(p+0x17ac)==hp&&word(p+0x17b4)==3&&
+    word(p+0x548)==(trial==2?(858u<<16|861u):861u)&&word(p+0x2f4)==(trial==2?1u:2u));
+  if(trial==2){
+   uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw)&&(draw&31)!=3);
+   C(!gh_game_mt_next_0030f348(&expected,&draw)&&p[0x17bf]==1);
+  }
+  C(!memcmp(&init->random,&expected,sizeof(expected)));
+  C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==10&&word(p+0x5b8)==0x42b40000);
+  const gh_actor_motion_bindings *binding=&enemy->motion.motion.b;
+  C(gh_actor_motion_r203_em0b_binding(binding)&&gh_actor_motion_r203_em0b_owner(binding)==(trial==2));
+  const size_t first=trial==2?0x9b0u:0xaccu;
+  const unsigned blend=trial==2?2u:5u;
+  for(unsigned i=0;i<(trial==2?3u:2u);i++){
+   const uint8_t *row=binding->resource+first+8*i;
+   C(gh_actor_motion_parameters_supported(binding,word(row),word(row+4),0,blend,0));
+   C(!gh_actor_motion_parameters_supported(binding,word(row),word(row+4),0,blend,2));
+   C(!gh_actor_motion_parameters_supported(binding,word(row),word(row+4),0,7-blend,0));
+   C(!gh_actor_motion_parameters_supported(binding,word(row),word(row+4)+4,0,blend,0));
+  }
+  hit.phase=9;
+  C(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10);
+ }
+ memcpy(p,saved,entry->object.view.size);free(saved);
+ memcpy(body->bytes,take,sizeof(take));memcpy(init->heat,heat,sizeof(heat));init->random=before;
+ put(player->bytes+0x2fe,kind);put(player->bytes+0x2f4,action);*source=prior;
+}
+
 /* Enter the original 225E30 component with an actual R203 EMS/MD2 owner.
  * With the original impact factory unbound this fixture deliberately stops: no
  * effect or sound is accepted synthetically beyond the real first-frame queue. */

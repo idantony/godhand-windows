@@ -62,6 +62,7 @@ typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion
  * with blend3/zero respectively. Flags and blend remain separate arguments. */
 /* Registered EM06/R203 leader identity for shared224A28/225E30 C1 calls. */
 int gh_actor_motion_r203_em0b_owner(const gh_actor_motion_bindings *);
+int gh_actor_motion_r203_em0b_binding(const gh_actor_motion_bindings *);
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t motion,
  size_t raw_a2_candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags);
 /* 23F118 divides the unsigned serial by three before the 41C call. */
