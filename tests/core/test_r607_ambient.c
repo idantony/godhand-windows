@@ -40,9 +40,9 @@ static void check_r607_ambient(gh_disc*d,const uint8_t *elf,size_t en,unsigned r
  if(yard){
   for(unsigned i=0;i<2;i++){
    C(!gh_effect_create_emitter_at(effects,i+1,radial+i));
-   C(gh_effect_ambient_position_bound(effects,radial[i].record));
+   C(gh_effect_ambient_position_bound(effects,w(radial[i].payload+0x18c),radial[i].record));
    uint8_t copy[0x2f0];memcpy(copy,radial[i].record.bytes,sizeof copy);
-   C(!gh_effect_ambient_position_bound(effects,(gh_effect_view){copy,sizeof copy}));
+   C(!gh_effect_ambient_position_bound(effects,w(radial[i].payload+0x18c),(gh_effect_view){copy,sizeof copy}));
   }
  }else{
  for(unsigned i=0;i<4;i++){C(!gh_effect_create_emitter_at(effects,radial_index[i],radial+i)&&w(radial[i].payload+0xf0)==0x44fc98&&w(radial[i].payload+0x240)==radius[i]&&radial[i].record.bytes[0xbc]==2&&gh_effect_ambient_radial_row_is_bound(effects,0,radial[i].record));}
@@ -56,7 +56,7 @@ static void check_r607_ambient(gh_disc*d,const uint8_t *elf,size_t en,unsigned r
   e=gh_game_effects_frame_update_0030f228(&frame,&b);if(e)fprintf(stderr,"R607 tick%u e%d PC%X emit%u/%u esp%u\n",tick,e,frame.frontier,frame.emitter_index,frame.emitter_stage,frame.esp_index);C(!e&&!frame.stage);
   for(unsigned slot=0;slot<1024;slot++){gh_effect_esp_view v;if(gh_effect_create_esp_at(effects,slot,&v)||seen[slot]==v.serial)continue;seen[slot]=v.serial;births++;uint32_t draw;if(!v.record.bytes[0x28e])C(!gh_game_mt_next_0030f348(&expected,&draw));
    if(yard&&v.emitter_slot>=1&&v.emitter_slot<=2&&v.emitter_serial==radial[v.emitter_slot-1].serial){
-    C(!v.type&&v.initialized&&gh_effect_ambient_position_bound(effects,v.record));
+    C(!v.type&&v.initialized&&gh_effect_ambient_position_bound(effects,w(v.payload+0x23a),v.record));
     float pos[4];C(!gh_effect_node_world_position_native(effects,0,slot,v.serial,pos,GH_STATIC_BINARY32_REFERENCE,&frontier));
     for(unsigned k=0;k<3;k++)C(isfinite(pos[k]));
     geometry|=1u<<(v.emitter_slot-1);

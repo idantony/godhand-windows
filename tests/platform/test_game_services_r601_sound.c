@@ -133,19 +133,23 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
   fx.storage.emitters=emitters;step=gh_om_frame_move(&frame,&s->om_factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc);fprintf(stderr,"350 resumed move%d pc%x effect%u/%u count%u sub%u timer%u\n",step,pc,t->effect.stage,t->effect.complete,t->effect.count,o->view.bytes[0x2f5],o->view.bytes[0x628]);C(!step&&frame.complete&&t->effect.complete&&t->effect.count==7);
   const gh_game_mt after_effect=init->random;
   unsigned ticks=1;gh_voice_status updated=GH_VOICE_OK;
-  while(ticks<100){C(!gh_om_frame_next_call(&frame));step=gh_om_frame_move(&frame,&s->om_factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc);ticks++;if(step)break;C(frame.complete);updated=gh_se_voice_update(voices);if(updated)break;}
+  while(ticks<19){C(!gh_om_frame_next_call(&frame));step=gh_om_frame_move(&frame,&s->om_factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc);ticks++;if(step)break;C(frame.complete);updated=gh_se_voice_update(voices);if(updated)break;}
   fprintf(stderr,"350 actualphase1 ticks%u Move%d SEupdate%d pc%x sub%u timer%u calls%u\n",ticks,step,updated,gh_se_voice_frontier(voices),o->view.bytes[0x2f5],o->view.bytes[0x628],provider.calls);
-  C(ticks==19&&!step&&frame.complete&&updated==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2ce588&&provider.calls==2*(n+1)&&o->view.bytes[0x2f5]==2&&o->view.bytes[0x628]==52);
+  C(ticks==19&&!step&&frame.complete&&updated==GH_VOICE_OK&&!gh_se_voice_frontier(voices)&&provider.calls==2*(n+1)&&o->view.bytes[0x2f5]==2&&o->view.bytes[0x628]==52);
   gh_se_voice_info pcm_voice,adx_voice;const uint32_t pcm_handle=provider.handles[2*n],adx_handle=provider.handles[2*n+1];
-  C(pcm_handle&&adx_handle&&!gh_se_voice_query(voices,pcm_handle,&pcm_voice)&&pcm_voice.bank==2&&pcm_voice.program==0x91&&pcm_voice.pending&&!pcm_voice.native_voice&&pcm_voice.frames&&pcm_voice.attached_part==1&&pcm_voice.attached_model==&t->common.model);
+  C(pcm_handle&&adx_handle&&!gh_se_voice_query(voices,pcm_handle,&pcm_voice)&&pcm_voice.bank==2&&pcm_voice.program==0x91&&!pcm_voice.pending&&pcm_voice.native_voice&&pcm_voice.channel<48&&pcm_voice.frames&&pcm_voice.attached_part==1&&pcm_voice.attached_model==&t->common.model);
   C(!gh_se_voice_query(voices,adx_handle,&adx_voice)&&adx_voice.bank==2&&adx_voice.program==0x92&&!adx_voice.pending&&adx_voice.native_voice&&adx_voice.frames==62531&&adx_voice.rate==48000&&adx_voice.attached_part==1&&adx_voice.attached_model==&t->common.model&&adx_voice.channel>=48&&adx_voice.channel<50);
   uint64_t played=0;int active=0;for(unsigned wait=0;wait<50&&!played;wait++){Sleep(2);C(!gh_audio_output_active(output,adx_voice.native_voice,&active,&played));}C(played&&active);
   uint8_t descriptor[48],selected_seh=0;gh_audio_reverb_selection wet;
   C(!gh_audio_get_program(audio,2,0x91,0,descriptor)&&!gh_actor_sound_reverb_002cae10(&sound_scene.seh,pcm_voice.source_position,&selected_seh)&&selected_seh==1&&!gh_audio_reverb_select_002ce618(descriptor,5,u32((const uint8_t*)&work+0x5e4),selected_seh,&wet)&&wet.seh_selected&&wet.pcm_wet&&!wet.external);
-  const gh_game_mt pending_mt=init->random;uint16_t pending_pitch;C(!gh_se_voice_pitch_state(voices,&pending_pitch));const unsigned pending_nodes=gh_se_voice_active_nodes(voices);
-  for(unsigned retry=0;retry<2;retry++){uint16_t pitch;C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2ce588&&!gh_se_voice_pitch_state(voices,&pitch)&&pitch==pending_pitch&&gh_se_voice_active_nodes(voices)==pending_nodes&&!memcmp(&pending_mt,&init->random,sizeof(pending_mt)));gh_se_voice_info again;C(!gh_se_voice_query(voices,pcm_handle,&again)&&again.pending&&!again.native_voice&&again.frames==pcm_voice.frames);}
-  /* Independent real spawn31/spawn310 audio components end at the actual
-   * unsupported wet renderer. Cancel their native voices before the next case. */
+  /* At tick 19 both the wet PCM and the external ADX have native voices.
+   * Verify progression before cancelling this independent spawn. */
+  uint64_t pcm_played=0;
+  for(unsigned wait=0;wait<50&&!pcm_played;wait++){
+   Sleep(2);
+   C(!gh_audio_output_active(output,pcm_voice.native_voice,&active,&pcm_played));
+  }
+  C(pcm_played&&pcm_voice.native_voice!=adx_voice.native_voice);
   C(!gh_se_voice_abort_attached_owner(voices,&attached)&&!t->common.model.sound_borrowers&&!gh_se_voice_active_nodes(voices));
   C(!memcmp(&after_effect,&init->random,sizeof(after_effect)));
 
