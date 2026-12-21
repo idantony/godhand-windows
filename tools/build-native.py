@@ -1076,6 +1076,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("adx-mono", "tests/assets/test_adx_mono.c", "iso"),
         ("adx-core-stereo", "tests/assets/test_adx_core_stereo.c", "iso"),
         ("se-adx-sequence", "tests/core/test_se_adx_sequence.c", "iso"),
+        ("r8-boss-audio", "tests/core/test_r8_boss_audio.c", "iso"),
         ("adx-stream", "tests/platform/test_adx_stream.c", "iso"),
         ("sound-scene-tick", "tests/core/test_sound_scene_tick.c", "iso"),
         ("game-world-light", "tests/core/test_game_world_light.c", "iso"),
@@ -1146,6 +1147,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-om-damage-frame", "tests/core/test_game_om_damage_frame.c", "iso"),
         ("game-object-opacity", "tests/core/test_game_object_opacity.c", "none"),
         ("game-effects-frame", "tests/core/test_game_effects_frame.c", "both"),
+        ("r607-ambient", "tests/core/test_r607_ambient.c", "both"),
         ("game-esp07", "tests/core/test_game_esp07.c", "iso"),
         ("game-esp14", "tests/core/test_game_esp14.c", "iso"),
         ("game-effect-exp", "tests/core/test_game_effect_exp.c", "none"),
@@ -1299,6 +1301,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     }
     # Select, compile and archive the same audio recorder for each fixture.
     sequence_transport_tests = {
+        "r8-boss-audio",
         "se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice", "game-r500-drinking-voice",
         "game-services-r407-shutter",
         "game-services-r600-slide",

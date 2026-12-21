@@ -2100,7 +2100,8 @@ int gh_effect_ambient_radial_row_is_bound(gh_game_effects *e,uint32_t index,gh_e
  return w(r)==0x1e300010u&&w(r+4)==0x00800000u&&(int8_t)r[0xbc]>0&&r[0xbd]<=1&&
   r[0xbe]==0xff&&!r[0xbf]&&w(r+0xc0)==0x00010000u&&w(r+0x128)==0xff000102u&&
   w(r+0x130)==1&&!r[0x136]&&!r[0x137]&&w(r+0x1c0)==0x3f800000u&&
-  !w(r+0x1c4)&&!w(r+0x1c8)&&!w(r+0x1cc)&&isfinite(radius)&&radius>=0&&
+  !w(r+0x1c4)&&!w(r+0x1c8)&&!w(r+0x1cc)&&isfinite(radius)&&
+  /* Original30433C..360/3046xx retains a signed radius; R607 uses -0.9/-1/-1.5. */
   !w(r+0x24c)&&!w(r+0x250)&&!w(r+0x254)&&!w(r+0x258)&&!r[0x27c]&&!w(r+0x2a0);
 }
 

@@ -24,7 +24,7 @@ static void check_ssd_radial_room(gh_disc*d,const uint8_t *elf,size_t en,unsigne
  C(w(radial.payload+0x240)==(room_id==0x600?0x40a00000u:0x3f000000u)&&radial.record.bytes[0xbc]==(room_id==0x600?35:15));
  uint8_t copy[0x2f0];memcpy(copy,radial.record.bytes,sizeof(copy));C(!gh_effect_ambient_radial_row_is_bound(effects,0,(gh_effect_view){copy,sizeof(copy)}));
  const unsigned offsets[]={0x128,0xbc,0xbe,0x248,0x248,0x1c4,0x24c,0x27c};
- const uint32_t wrong[]={0,0,0,0x7fc00000,0xbf800000,0x3f800000,0x3f800000,1};
+ const uint32_t wrong[]={0,0,0,0x7fc00000,0xff800000,0x3f800000,0x3f800000,1};
  for(unsigned i=0;i<sizeof(offsets)/sizeof(*offsets);i++){
   uint8_t *p=(uint8_t*)radial.record.bytes+offsets[i];const uint32_t saved=w(p);put(p,wrong[i]);
   C(!gh_effect_ambient_radial_row_is_bound(effects,0,radial.record));put(p,saved);
