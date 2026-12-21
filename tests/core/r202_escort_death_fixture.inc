@@ -74,6 +74,11 @@ static void verify_r202_escort_death(gh_enemy_actor *leader,const gh_title_playe
   C(attack||before_death>=1);
   const size_t row=r202_ed_choice?0x1768:0x1760;gh_enemy202_move move={0};unsigned frames=0;r202_ed_cues=r202_ed_core=0;r202_ed_remove=(gh_enemy_manager_remove){0};
   m->b.sound=NULL;
+  /* Reach the real pity-success branch after Give07/3 and death C1;
+   * no synthetic EMS, copied resources or successful dummy item spawn. */
+  if (r202_ed_force_drop)
+    put(init->enemies + 0x534, 50);
+  unsigned fallback_checked = 0;
   for(;frames<180;frames++){
    if(frames)move=(gh_enemy202_move){0};C(!gh_enemy202_move_bind_impact(&move,&impact)&&!gh_enemy202_move_bind_room_state(&move,r202_ed_room)&&!gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy204_move_bind_springs(&move,cloth,pivot)&&!gh_enemy202_move_bind_targets(&move,targets)&&!gh_enemy202_move_bind_death_release(&move,r202_ed_release,NULL));
    status=gh_enemy202_move_00208be0(&move,enemy,pl,elf,elf_size);
@@ -82,9 +87,43 @@ static void verify_r202_escort_death(gh_enemy_actor *leader,const gh_title_playe
     uint8_t paused[0x1980];memcpy(paused,raw,actor->view.size);C(gh_enemy202_move_00208be0(&move,enemy,pl,elf,elf_size)==status&&!memcmp(paused,raw,actor->view.size)&&!memcmp(&selected,&init->random,sizeof(selected)));
     m->b.sound=r202_ed_sound;m->b.sound_context=NULL;status=gh_enemy202_move_00208be0(&move,enemy,pl,elf,elf_size);
    }
+   if (r202_ed_force_drop && status && move.frontier == 0x30fa98) {
+     C(move.death_fade_phase == 13 && move.death_drop_registered && move.death_item &&
+       move.death_drop.selected_kind == move.death_item &&
+       gh_enemy202_move_has_selected_fallback_drop(&move, enemy, move.death_item));
+     const gh_game_mt drawn = init->random;
+     const uint16_t item = move.death_item;
+     uint8_t frozen[0x1980];
+     memcpy(frozen, raw, actor->view.size);
+     C(gh_enemy202_move_00208be0(&move, enemy, pl, elf, elf_size) == status && move.frontier == 0x30fa98 &&
+       item == move.death_item && !memcmp(&drawn, &init->random, sizeof(drawn)) &&
+       !memcmp(frozen, raw, actor->view.size));
+     const uint64_t epoch = enemy->entry.resource.source.generation;
+     enemy->entry.resource.source.generation--;
+     C(!gh_enemy202_move_has_selected_fallback_drop(&move, enemy, item));
+     C(gh_enemy202_move_00208be0(&move, enemy, pl, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+       move.frontier == 0x30fa98 && !memcmp(&drawn, &init->random, sizeof(drawn)));
+     enemy->entry.resource.source.generation = epoch;
+     const uint32_t old_item = word(raw + 0x560);
+     put(raw + 0x560, 0x3c4);
+     C(!gh_enemy202_move_has_selected_fallback_drop(&move, enemy, item));
+     put(raw + 0x560, old_item);
+     C(gh_enemy202_move_has_selected_fallback_drop(&move, enemy, item));
+     fprintf(
+         stderr,
+         "PASS R202 EM05 stamp%u death row%zX pity50/fallback%X stable factory pause/stale-resource+authored-item refusal\n",
+         stamp, row, item);
+     fallback_checked = 1;
+     break;
+   }
    if(status)fprintf(stderr,"ED Move stamp%u choice%u frame%u e%u pc%X state%X d%u row%X ledger%d bound%d C1%u mot%zX seq%zX raw531%u 62c%X 570%X 574%X flags%X/%X end%u bound%u/%u owner%u\n",stamp,r202_ed_choice,frames,status,move.frontier,word(raw+0x2f4),move.death_phase,move.reaction_resource_offset,gh_r202_escort_death_ledger(m),gh_r202_escort_bound_death(m),m->original_call.complete,m->motion.offset,m->sequence_offset,raw[0x531],r202_opening_half(raw+0x62c),r202_opening_half(raw+0x570),word(raw+0x574),word(raw+0x16d0),word(raw+0x16d4),raw[0x436],m->bound,m->complete,m->b.model->motion_owner==m);
    C(!status&&move.original_returned);gh_game_effects_frame fx={0};gh_effect_status effect=gh_game_effects_frame_update_0030f228(&fx,&update);if(effect)fprintf(stderr,"ED FX age%u e%u pc%X\n",frames,effect,fx.frontier);C(!effect);
    if(!enemy->entry.published)break;
+  }
+  if (r202_ed_force_drop) {
+    C(fallback_checked && frames < 180 && r202_ed_cues == 1 && r202_ed_core == 1 && enemy->entry.published);
+    r202_melee_next_audio_close();
+    continue;
   }
   C(frames<180&&r202_ed_cues==1&&r202_ed_core==1&&r202_ed_remove.stage==2&&word(raw+0x2f4)==0x40202u&&r202_pcm_count==before_death+1);
   fprintf(stderr,"PASS R202205 stamp%u row%zX trueGive7/3 HP1->0,8deny,soundpause/1MT/full%uMoves/COREB4PCM/root58:2/ordinaryfade/290770\n",stamp,row,frames+1);
