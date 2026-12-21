@@ -42,7 +42,7 @@ static void verify_r203_core36_continue(gh_om_frame_state*frame,const gh_om_fact
  C(gh_om_frame_move(frame,factory,request,b->entry.work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x147c88&&call->stage==3&&!probe->calls);
  const uint64_t pending_emitters=hash(effects->emitter_storage,effects->emitter_storage_bytes),pending_particles=hash(effects->esp_storage,effects->esp_storage_bytes);uint8_t position[12];memcpy(position,object->view.alias_f0,12);
  C(gh_om_frame_move(frame,factory,request,b->entry.work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x147c88&&pending_emitters==hash(effects->emitter_storage,effects->emitter_storage_bytes)&&pending_particles==hash(effects->esp_storage,effects->esp_storage_bytes)&&!memcmp(position,object->view.alias_f0,12)&&!memcmp(&mt,&b->entry.init->random,sizeof(mt)));
- probe->bindings.atan_coeff=atan;C(!gh_om_frame_move(frame,factory,request,b->entry.work,GH_STATIC_BINARY32_REFERENCE,&pc)&&frame->complete&&probe->calls==1&&word(bytes+0x61c)==9&&!state->em0b_trail_frame);
+ probe->bindings.atan_coeff=atan;C(!gh_om_frame_move(frame,factory,request,b->entry.work,GH_STATIC_BINARY32_REFERENCE,&pc)&&frame->complete&&probe->calls==1&&word(bytes+0x61c)==9&&!state->projectile_effect_frame);
  C(!memcmp(position,object->view.alias_f0,12)&&!gh_om3be_em0b_trail_request(&state->common.model,call));
  gh_effects_frame_globals globals={0};gh_display_state display={0};gh_game_scene_aux profile={0};uint32_t clock=0;
  C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size)&&!gh_display_state_from_elf(&display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff));

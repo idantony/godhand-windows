@@ -14,10 +14,13 @@ for(unsigned choice=0;choice<6;choice++){
  late_put((uint8_t*)&work+0x210,1000+choice);
  gh_actor_motion_status result=gh_enemy202_move_00208be0(&a,&native_enemy,&player.view,elf,elf_bytes);
  unsigned row=choice==4&&hi<2?0x2aa4:rows[choice];gh_actor_motion*m=&native_enemy.motion.motion;
- /* The first draw chooses the row. The entire Move call advances MT
-  * twice, including the update after the choice. Check both results. */
+ /* 21EEEC consumes the selector word. The spring update at 2714E8
+  * draws once at 10420C with the EM56 flags set to 0x100. */
  uint32_t following;
  C(!result&&!gh_game_mt_next_0030f348(&expected,&following));
+ C(a.spring_frame.finish.complete&&a.spring_frame.prefix.operands.config&&
+   late_word(a.spring_frame.prefix.operands.config+0x5c)==0x100u&&
+   a.spring_frame.prefix.random_words[0]==following&&!a.spring_frame.prefix.random_words[1]);
  C(a.reaction_resource_offset==row&&!memcmp(&expected,&init->random,sizeof(expected)));
  C(m->bound&&m->complete&&m->sequence_valid&&m->original_call.complete&&m->original_call.release_previous&&m->original_call.blend_frames==10&&!m->original_call.start_frame_bits&&m->original_call.flags==2u*mirror&&m->motion.offset==late_word(native_enemy.entry.resource.bytes+row)&&m->sequence_offset==late_word(native_enemy.entry.resource.bytes+row+(alt?8:4)));
  C(late_word(p+0x1874)==40&&late_word(p+0x1888)==40&&late_word(p+0x1870)==(choice==4&&hi>=2?0x11u:0u));
