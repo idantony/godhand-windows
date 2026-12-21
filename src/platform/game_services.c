@@ -16686,12 +16686,9 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(!e)e=gh_enemy202_move_bind_opacity(move,&s->enemy_opacity);
   if(!e)e=gh_enemy202_move_bind_near_sound(move,enemy_ema2_near_sound,s);
   if(!e)e=gh_enemy202_move_bind_room_state(move,&s->room_state);
-  /* 274150 uses the active damage regions in both R200 and R204.
-   * Use the live scene owner for the periodic 24BDA0 jump lookup too. */
-  if(!e&&((s->b.work->room>=0x101&&s->b.work->room<=0x105)||
-          (s->b.work->room>=0x200&&s->b.work->room<=0x207)||
-          (s->b.work->room>=0x300&&s->b.work->room<=0x305)||s->b.work->room==0x400||s->b.work->room==0x402||s->b.work->room==0x404||
-          s->b.work->room==0x500||s->b.work->room==0x604)){
+  /* 274150 and the periodic 24BDA0 query both use the active scene.
+   * Bind its units and JMP table together, including late boss rooms. */
+  if(!e&&s->scene_at.ready){
    gh_bundle room;
    if(gh_game_room_pack_bundle(&s->room_pack,&room)){*f=0x31ccf0;return GH_SERVICES_ASSET;}
    e=gh_enemy202_move_bind_scene_jump(move,&s->scene_at,&room);

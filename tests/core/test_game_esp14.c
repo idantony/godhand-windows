@@ -1,5 +1,6 @@
 #include "disc.h"
 #include "game_esp14.h"
+#include "game_actor_model_nodes.h"
 #include "game_esp_create.h"
 #include "game_esp_update.h"
 #include "game_effects_frame.h"
@@ -377,7 +378,22 @@ int main(int argc,char **argv) {
         status=gh_game_esp_update_002fbed0(&update,&update_bind,create.slot,create.serial);
         printf("update frame=%u status=%d frontier=%08X stage=%u retired=%u\n",frame,status,update.frontier,update.stage,update.retired);
         CHECK(!status&&update.complete&&!update.retired);
-        CHECK(!gh_esp14_move_after_base_002f2250(&instance,&ib,&view,1,&frontier));
+        if (frame == 1) {
+            const gh_actor_node_packets *packet;
+            CHECK(!gh_actor_model_packet_at(&instance.child.model,0,&packet)&&packet->node);
+            uint8_t saved[32];
+            memcpy(saved,view.payload+0x2bc,sizeof(saved));
+            /* Zero phase gives sin(0) = 0 and cos(0) = 1. Exercise
+             * scrolling, both phase increments and wrapping independently. */
+            const float settings[]={0.25f,0.25f,0.5f,0.5f,0.125f,-0.125f,0,0};
+            const float initial[]={1.875f,1.5f}, expected[]={0.125f,0.25f};
+            memcpy(view.payload+0x2bc,settings,sizeof(settings));
+            memcpy(packet->node+0x38c,initial,sizeof(initial));
+            CHECK(!gh_esp14_move_after_base_002f2250(&instance,&ib,&view,1,&frontier));
+            CHECK(!memcmp(view.payload+0x2d4,settings+4,8));
+            CHECK(!memcmp(packet->node+0x38c,expected,8));
+            memcpy(view.payload+0x2bc,saved,sizeof(saved));
+        } else CHECK(!gh_esp14_move_after_base_002f2250(&instance,&ib,&view,1,&frontier));
         CHECK(!gh_esp14_model_move_002b8850(&instance.child,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
         CHECK(!gh_esp14_trans_002f2758(&instance,&view,&frontier));
     }

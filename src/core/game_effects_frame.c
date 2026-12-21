@@ -1,4 +1,5 @@
 #include "game_effects_frame.h"
+#include "game_effect_em6a.h"
 #include "game_esp14.h"
 #include "game_esp03.h"
 #include "game_actor_matrix.h"
@@ -109,7 +110,7 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
     gh_effect_r101_weapon_emitter_is_bound(v)||
     (gh_effect_player_attachment_emitter_is_bound(v))||
     gh_effect_devil_emitter_is_bound(s->b.storage.effects,v)||
-    (gh_effect_emad_emitter_is_bound(s->b.storage.effects,v)||((gh_effect_em03_emitter_is_bound(s->b.storage.effects,v)||gh_effect_r500_drinking_emitter_is_bound(s->b.storage.effects,v))||gh_effect_registered_object_emitter_is_bound(s->b.storage.effects,v)))){
+    (gh_effect_emad_emitter_is_bound(s->b.storage.effects,v)||((gh_effect_em03_emitter_is_bound(s->b.storage.effects,v)||(gh_effect_r500_drinking_emitter_is_bound(s->b.storage.effects,v)||gh_effect_em6a_entry_emitter_is_bound(v)))||gh_effect_registered_object_emitter_is_bound(s->b.storage.effects,v)))){
   if(w(p+4)||w(p+8)||w(p+0x10)||(root?(v->model||v->part):
      (!v->model||!v->part||v->model->root.bytes!=v->actor->bytes||!v->part->bytes)))
    return fail(s,0x302b58,GH_EFFECT_UNSUPPORTED);
@@ -396,7 +397,7 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
     !gh_effect_event_part_is_bound(current.record,current.actor,current.selector)&&!gh_effect_stamp19_death_part_is_bound(&current)&&!gh_effect_knockdown_emitter_is_bound(&current)&&!gh_effect_enemy_light_emitter_is_bound(s->b.storage.effects,&current)&&!gh_effect_em00_attack_emitter_is_bound(&current)&&
     !gh_effect_stamp19_attack_part_is_bound(&current)&&!gh_effect_r200_attack_emitter_is_bound(s->b.storage.effects,&current)&&!gh_effect_r101_weapon_emitter_is_bound(&current)&&
     !gh_effect_player_attachment_emitter_is_bound(&current)&&!gh_effect_devil_emitter_is_bound(s->b.storage.effects,&current)&&
-  (!gh_effect_emad_emitter_is_bound(s->b.storage.effects,&current)&&!((gh_effect_em03_emitter_is_bound(s->b.storage.effects,&current)||gh_effect_r500_drinking_emitter_is_bound(s->b.storage.effects,&current))||gh_effect_registered_object_emitter_is_bound(s->b.storage.effects,&current)))&&
+  (!gh_effect_emad_emitter_is_bound(s->b.storage.effects,&current)&&!((gh_effect_em03_emitter_is_bound(s->b.storage.effects,&current)||(gh_effect_r500_drinking_emitter_is_bound(s->b.storage.effects,&current)||gh_effect_em6a_entry_emitter_is_bound(&current)))||gh_effect_registered_object_emitter_is_bound(s->b.storage.effects,&current)))&&
   !gh_effect_registered_object_root_emitter_is_bound(s->b.storage.effects,&current)&&
   !gh_effect_transform_root_emitter_is_bound(s->b.storage.effects,&current)&&
   !gh_effect_player_heat_root_emitter_is_bound(&current)&&!gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects,&current)&&
@@ -510,7 +511,7 @@ static gh_effect_status esps(gh_game_effects_frame*s){uint8_t*base=s->b.storage.
   status=provider->destroy_hidden(provider->context,&hidden,i,&f);
  }else status=gh_effect_create_esp_destroy_hidden_native(s->b.storage.effects,i,hidden.serial,&f);if(status)return fail(s,f?f:0x2fb0e8,status);put(base+0x100000+off,w(base+0x100000+off)&~mask);continue;}if(w(base+0x100080+off)&mask){put(base+0x100100+off,w(base+0x100100+off)|mask);continue;}gh_effect_esp_view v={0};if(gh_effect_create_esp_at(s->b.storage.effects,i,&v)||v.payload!=base+(size_t)i*0x400||!v.initialized||v.globals!=s->b.globals||!esp_update_class(s->b.storage.effects,&v))return fail(s,0x2fb2b0,GH_EFFECT_UNSUPPORTED);if(!s->esp_stage){/* Original2FB0E8 gate precedes VT+24=2FBE88; native pointer
  * tokens are resolved only through SAME creator metadata. */
- if(((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&!(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector))&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,&v)&&!gh_effect_knockdown_esp_is_bound(s->b.storage.effects,&v)&&!gh_effect_player_attachment_esp_is_bound(s->b.storage.effects,&v)&&!gh_effect_devil_esp_is_bound(s->b.storage.effects,&v)&&!gh_effect_enemy_light_esp_is_bound(s->b.storage.effects,&v)&&(!gh_effect_emad_esp_is_bound(s->b.storage.effects,&v)&&!((gh_effect_em03_esp_is_bound(s->b.storage.effects,&v)||gh_effect_r500_drinking_esp_is_bound(s->b.storage.effects,&v))||gh_effect_registered_object_esp_is_bound(s->b.storage.effects,&v))))||w(v.payload+0x114))
+ if(((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&!(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector))&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,&v)&&!gh_effect_knockdown_esp_is_bound(s->b.storage.effects,&v)&&!gh_effect_player_attachment_esp_is_bound(s->b.storage.effects,&v)&&!gh_effect_devil_esp_is_bound(s->b.storage.effects,&v)&&!gh_effect_enemy_light_esp_is_bound(s->b.storage.effects,&v)&&(!gh_effect_emad_esp_is_bound(s->b.storage.effects,&v)&&!((gh_effect_em03_esp_is_bound(s->b.storage.effects,&v)||(gh_effect_r500_drinking_esp_is_bound(s->b.storage.effects,&v)||gh_effect_em6a_entry_esp_is_bound(s->b.storage.effects,&v)))||gh_effect_registered_object_esp_is_bound(s->b.storage.effects,&v))))||w(v.payload+0x114))
  {
 #ifdef GH_NATIVE_STARTUP_QA
     const uint8_t *a=v.actor&&v.actor->size>=0x642?v.actor->bytes:NULL;

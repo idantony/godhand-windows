@@ -29,13 +29,26 @@ static void check_ssd_radial_room(gh_disc*d,const uint8_t *elf,size_t en,unsigne
   uint8_t *p=(uint8_t*)radial.record.bytes+offsets[i];const uint32_t saved=w(p);put(p,wrong[i]);
   C(!gh_effect_ambient_radial_row_is_bound(effects,0,radial.record));put(p,saved);
  }
+ gh_heap *heap=NULL;
+ gh_room_pools pools={0};
  for(unsigned tick=0;tick<10;tick++){
   e=gh_game_effects_frame_update_0030f228(&frame,&b);
   fprintf(stderr,"SSD%X tick%u status%d PC%X emit%u/%u esp%u MT%u\n",room_id,tick,e,frame.frontier,frame.emitter_index,frame.emitter_stage,frame.esp_index,init->random.index);
   if(e){
-   C(room_id==0x801&&!tick&&e==GH_EFFECT_UNSUPPORTED&&frame.frontier==0x301c20&&frame.emitter_index==5);
+   C(room_id==0x801&&!tick&&e==GH_EFFECT_UNSUPPORTED&&frame.frontier==0x2ebd10&&frame.emitter_index==5);
    const gh_game_mt paused=init->random;const gh_esp_create_call pending=frame.esp_call;
-   for(unsigned retry=0;retry<2;retry++)C(gh_game_effects_frame_update_0030f228(&frame,&b)==e&&frame.frontier==0x301c20&&!memcmp(&paused,&init->random,sizeof(paused))&&!memcmp(&pending,&frame.esp_call,sizeof(pending)));
+   for(unsigned retry=0;retry<2;retry++)C(gh_game_effects_frame_update_0030f228(&frame,&b)==e&&frame.frontier==0x2ebd10&&!memcmp(&paused,&init->random,sizeof(paused))&&!memcmp(&pending,&frame.esp_call,sizeof(pending)));
+   C(!gh_heap_create(16*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
+   C(!gh_effect_create_bind_trail_pools(effects,&pools));
+   e=gh_game_effects_frame_update_0030f228(&frame,&b);
+   if(e)fprintf(stderr,"SSD801 resuming after pool bind status%d PC%X emitter%u esp%u\n",e,frame.frontier,frame.emitter_index,frame.esp_index);
+   C(!e&&!frame.stage);
+   gh_effect_esp_view trail;
+   const float *edge1,*edge2;
+   unsigned length;
+   C(!gh_effect_create_esp_at(effects,pending.slot,&trail)&&trail.serial==pending.serial&&trail.initialized&&trail.type==0x20);
+   C(!gh_effect_create_esp_trail_view_edges(effects,pending.slot,trail.serial,&edge1,&edge2,&length));
+   C(length==16&&edge1&&edge2&&w(trail.payload+0x2e0)==4&&w(trail.payload+0x2e4)==1);
   }
   if(!tick){
    unsigned samples=0;const float radius=room_id==0x600?5.0f:.5f;
@@ -49,9 +62,10 @@ static void check_ssd_radial_room(gh_disc*d,const uint8_t *elf,size_t en,unsigne
    }
    C(samples==(room_id==0x600?35u:15u));
   }
-  if(e)break;
+  C(!e);
  }
  C(!gh_effect_create_begin_native_shutdown(effects));gh_effect_create_forget_on_owner_destroy(effects);
+ if(heap)C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  free(init);free(effects);free(emit);free(esp);free(core);free(raw);
 }
 static void check_ssd_radial(gh_disc*d,const uint8_t *elf,size_t en){check_ssd_radial_room(d,elf,en,0x600);check_ssd_radial_room(d,elf,en,0x801);}

@@ -1,4 +1,5 @@
 #include "game_enemy_actor.h"
+#include "game_actor_motion_r406_ranged.h"
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
 #include "game_enemy_late_choice.h"
@@ -18,6 +19,7 @@
 static uint32_t late_word(const void *p){uint32_t n;memcpy(&n,p,4);return n;}
 static void late_put(void *p,uint32_t n){memcpy(p,&n,4);}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
+static unsigned r406_ranged_case;
 static unsigned direct_cues,paused_once,pause_pending;static gh_game_mt pause_random;
 static gh_actor_motion_status quiet_seq(void*ctx,const gh_motion_sound_request*q,uint32_t*h,uint32_t*pc)
 {
@@ -137,6 +139,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   C(move.original_returned);returned++;
  }
  fprintf(stderr,"WALK R%X moves%u return%u boundary%X state%X\n",room_id,walks,walk_return,boundary,late_word(p+0x2f4));C(returned&&walks>=1&&chosen_idle==1);if(room_id==0x406)C(walk_return&&!boundary&&late_word(p+0x2f4)==0x2300&&late_word(p+0x16e0)==450);if(room_id==0x602)C(walks==4&&boundary==0x14fb48&&!walk_return);if(room_id==0x504)C(walks==10&&boundary==0x14fb48&&!walk_return);if(room_id==0x406)C(direct_cues>cues_before);
+ #include "r406_ranged_fixture.inc"
  init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);
  C(!gh_enemy_actor_shutdown_native(&native_enemy)&&!gh_game_title_player_release(&player));
  C(!gh_scene_actors_reset_0012e800(&actors)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs)&&!gh_game_cockpit_destroy(cockpit));
@@ -285,4 +288,4 @@ const gh_game_mt after_moves=init->random;const size_t used=gh_heap_used(heap);g
  puts("PASS R504 actual EM50 retirement→SetEm stamp0 flags40080000/EM60 MD0 dualA8+B8/HP/body0.6+0.3/actual boss registration/7Entry+3body negatives/10noSPR frames/fullEntry idempotence/native cleanup heap0");
 }
 
-int main(int argc,char **argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(n);C(elf&&!gh_disc_read_boot_elf(d,0,elf,n));check(d,elf,n,0x406,0x256);check(d,elf,n,0x602,0x264);check_260(d,elf,n);free(elf);gh_disc_close(d);return 0;}
+int main(int argc,char **argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(n);C(elf&&!gh_disc_read_boot_elf(d,0,elf,n));for(r406_ranged_case=0;r406_ranged_case<6;r406_ranged_case++)check(d,elf,n,0x406,0x256);check(d,elf,n,0x602,0x264);check_260(d,elf,n);free(elf);gh_disc_close(d);return 0;}

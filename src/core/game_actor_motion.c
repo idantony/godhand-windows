@@ -2111,10 +2111,13 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
  return 0;
 }
 
+#include "game_actor_motion_r406_ranged.h"
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(gh_r406_ranged_binding(b)&&(rd(b->model->root.bytes+0x2f4)&0xffffu)==0x2300)
+  return gh_r406_ranged_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x6b)
   return gh_r801_wait_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r401_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x96)

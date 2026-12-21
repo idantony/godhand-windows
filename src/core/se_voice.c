@@ -29,6 +29,7 @@
 #include "game_effect_attack.h"
 #include "enemy_se_banks.h"
 #include "game_actor_motion_r801_wait.h"
+#include "game_enemy_late_boss.h"
 #include "game_enemy_move.h"
 #include "native_frontier_summary.h"
 #include "game_om_frame.h"
@@ -90,7 +91,7 @@ struct voice {
  uint32_t roulette_item_handle;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
- uint8_t registered_r801_wait;
+ uint8_t registered_r801_wait,registered_boss_step;
  uint8_t r202_take;
  size_t finite_resource_bytes,finite_sample_tail_bytes;
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
@@ -3575,6 +3576,40 @@ static int r202_motion_six_voice(const struct voice *v,const gh_sequence_sound_p
     m->motion.offset==w(r+0x1934)&&m->sequence_offset==w(r+0x1938)&&
     !memcmp(m->pending_sound.sequence_record,(const uint8_t[]){4,0,6,0,0,0,0,0,1,0,0,0},12);
 }
+/* 2C85BC replaces CORE AA with local program 11 for EM60 and EM64.
+ * Bind at the SEQ request. The sound can outlive the approach animation. */
+static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof *origin)
+{
+ const gh_actor_model *model=v->model;
+ const gh_actor_motion *m=model?model->motion_owner:NULL;
+ if(!m||!model->work||!origin||origin->source_program!=0xaa||v->part_index!=-1||
+    v->request_key!=&m->pending_sound||!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ const gh_late_boss *b=gh_late_boss_placement(&e->request,model->work->room);
+ if(!b||model->root.size<0x568||w(model->root.bytes+0x564)!=b->dependency||
+    w(model->root.bytes+0x2f4)!=0x10600||m->blend_frames!=10||
+    !gh_actor_motion_matches_enemy_call(e,m,0,1,0))return 0;
+ const size_t row=b->dependency==0x260?0x3050:b->dependency==0x264?0x3274:0;
+ return row&&origin->resource==e->resource.bytes&&origin->resource_bytes==e->resource.file_extent&&
+    origin->resource_bytes>=row+8&&m->motion.offset==w(origin->resource+row)&&
+    origin->sequence_offset==w(origin->resource+row+4);
+}
+
+/* EM64's mode-zero program retains a curve index. The original
+ * centered mix bypasses both the distance curve and positional pan. */
+static int boss_step_parameters(const struct voice *v,const uint8_t *sample)
+{
+ if(!v->registered_boss_step||!v->model||!v->model->work||!v->model->enemy_entry||
+    v->requested_program!=0x11||v->info.program!=0x11||v->variants||v->direct_request)return 0;
+ const gh_late_boss *b=gh_late_boss_placement(&v->model->enemy_entry->request,v->model->work->room);
+ if(!b||(b->dependency!=0x260&&b->dependency!=0x264))return 0;
+ const int centered=b->dependency==0x264;
+ const uint8_t *p=v->descriptor;
+ if(w(p+4)!=(centered?0x03200007u:0x02240010u)||w(p+8)!=(centered?0x50u:0x246u)||
+    w(p+12)!=0x200000u||w(p+16)!=(centered?0x5a005au:0x640064u)||
+    w(p+24)!=(centered?0x0080ff00u:0x01000100u)||w(p+28)||w(p+32)!=5||w(p+36)!=0x300)return 0;
+ return !sample||(w(sample)==(centered?0x2adb0u:0x1c290u)&&w(sample+4)==20000&&w(sample+8)==0x5fcb80ffu);
+}
 static int r202_locomotion_step(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
  const gh_actor_motion *m=v->model?v->model->motion_owner:NULL;
@@ -3837,7 +3872,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   * pending ray query. Keep direct requests on their existing contracts. */
  const int centered_ray=!v->direct_request&&h(p+14)==0x21&&p[0x24]==1;
  const int r203_impact=r203_em0b_impact_finite(v,NULL);
-  const int finite_centered=p[9]==0&&p[30]==0xff&&(h(p+14)==0x23||centered_ray||r203_impact);
+ const int boss_step=boss_step_parameters(v,NULL);
+ if(v->registered_boss_step&&!boss_step)return 0;
+ const int finite_centered=p[9]==0&&(boss_step||(p[30]==0xff&&(h(p+14)==0x23||centered_ray||r203_impact)));
  if(h(p)!=(uint16_t)v->info.bank||h(p+2)!=(uint16_t)v->info.program||
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
@@ -3848,6 +3885,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
     w(sample->data+4)>48000||h(sample->data+8)!=0x80ff||
     (h(sample->data+10)!=0x5fc0&&h(sample->data+10)!=0x5fcb)||w(sample->data+12))return 0;
+ if(boss_step&&!boss_step_parameters(v,sample->data))return 0;
  if(r203_ground&&(w(sample->data)!=0xcde10||w(sample->data+4)!=16000||w(sample->data+8)!=0x5fc080ffu))return 0;
  if(sequence_age_one&&(w(sample->data)!=(local40?0x3430u:offset16)||w(sample->data+4)!=11025||
     w(sample->data+8)!=0x5fcb80ffu))return 0;
@@ -3948,6 +3986,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
   const int mapped_core=normalized>=0&&normalized==origin->program;
   const gh_actor_motion *step_owner=v->model?v->model->motion_owner:NULL;
   const int r202_run_step=r202_locomotion_step(v,origin);
+  const int boss_step=boss_step_origin(v,origin);
   const int r202_step=origin->source_program==0xae&&step_owner&&v->request_key==&step_owner->pending_sound&&
     ((origin->record_index==3&&gh_actor_motion_bound_r202_entry(step_owner)&&
       v->model->root.bytes[0x2f6]!=3&&h(step_owner->pending_sound.sequence_record)==24)||
@@ -3955,12 +3994,13 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
   const int local_step=origin->model==v->model&&!origin->source_bank&&origin->bank==1&&
     (origin->source_program==0xaa||origin->source_program==0xae)&&
     v->model&&v->model->work&&v->model->root.bytes&&v->model->root.size>=0x568&&
-    (r202_step||r202_run_step||(v->model->work->room==0x203&&h(v->model->root.bytes+0x2fe)==0x206&&
+    (r202_step||r202_run_step||boss_step||(v->model->work->room==0x203&&h(v->model->root.bytes+0x2fe)==0x206&&
                 w(v->model->root.bytes+0x564)==0x20b))&&
     !h(v->model->root.bytes+0x424)&&origin->program==0x11&&v->info.bank!=0;
   if((origin->source_bank!=0&&origin->source_bank!=1)||origin->source_flags||origin->variations||
      (!literal&&!mapped_core&&!local_step)||origin->program!=v->requested_program||
      (origin->source_bank==1?origin->bank!=1:(!local_step&&(origin->bank!=0||v->info.bank!=0))))return;
+  v->registered_boss_step=(uint8_t)(boss_step&&local_step);
   FINITE_STAGE(3);
   const gh_actor_motion *motion=v->model->motion_owner;gh_motion_view view;
   resource=origin->resource;bytes=origin->resource_bytes;

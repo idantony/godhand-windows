@@ -3709,6 +3709,7 @@ static int escort11_return(const gh_enemy202_move*,const uint8_t*);
 static int r202_ai_return(const gh_enemy202_move *,const uint8_t *);
 
 static int late_boss_wait_return(const gh_enemy202_move *,const uint8_t *);
+static gh_actor_motion_status r801_choose_002705d8(gh_enemy202_move *,uint8_t *);
 static int late_boss_approach_return(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
@@ -3716,6 +3717,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     gh_boot_work *work=enemy->b.entry.work;
     if(word(p+0x738))return stop(s,0x1d0408,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t dependency=word(p+0x564);
+    /* Original270628 handles EM6A before escape/hazard/angle selection. */
+    if(dependency==0x26a)return r801_choose_002705d8(s,p);
     const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)||
         gh_enemy205_is_r204_entry(&enemy->entry.request,work->room);
     const int r101_box=r101_scenery_enemy(work,p)&&
@@ -17499,6 +17502,19 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
     return advance_state0_tail(s,p);
 }
 
+#include "game_actor_motion_r406_ranged.h"
+static int r406_ranged_owner(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    s->runtime.timers!=&s->enemy->timers||invalid_registered_motion_witness(s)||!registered_own_motion_resource(s)||
+    !gh_r406_ranged_binding(&s->runtime.motion->b)||!positive_hp(p)||s->runtime.timers->held||
+    s->runtime.timers->room_weapon_factory||half(p+0x2f4)!=0x2300)return 0;
+ if(p[0x2f6]==1)return gh_actor_motion_bound_r406_ranged(s->runtime.motion);
+ if(p[0x2f6])return 0;
+ if(s->substate67_stage==200&&s->reaction_resource_offset)return gh_r406_ranged_row(p[0x2f7])==s->reaction_resource_offset;
+ return !p[0x2f7]&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+   (bound_recovery_row(s,0x25ac)||bound_recovery_row(s,0x25dc)||bound_recovery_row(s,0x25ec)||bound_recovery_row(s,0x25f4));
+}
 /* Selector 23 shares its turning and motion update between EM20 and EM03. */
 static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_t *p)
 {
@@ -17533,7 +17549,8 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
          (s->substate67_stage>=ROTATE&&
           (gh_actor_motion_bound_r202_ranged(motion,0)||gh_actor_motion_bound_r202_ranged(motion,1))));
     const int em03=r202||(s->enemy&&p[0x2f7]<=1&&gh_enemy203_is_r104_entry(&entry->request,work->room));
-    if((!devil&&!em03)||!runtime->bindings->canonical_rate)
+    const int em56=r406_ranged_owner(s,p);
+    if((!devil&&!em03&&!em56)||!runtime->bindings->canonical_rate)
         return stop(s,0x2269f0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         p[0x186a]=2;
@@ -17548,7 +17565,21 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
         if(!call->active){
             const int maximum=(int16_t)half(p+0x548);
             const int current=(int16_t)half(p+0x54a);
-            const size_t row=em03?(p[0x2f7]?0x19a4:0x19c8):
+            if(em56&&!s->reaction_resource_offset){
+                gh_game_mt random=s->enemy->b.entry.init->random;uint32_t draw=0;unsigned variant=6;
+                if(p[0x186b]!=4){
+                    if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+                    if(draw&1u)variant=9;
+                }
+                if(variant!=9){
+                    if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+                    if(!(draw&1u)&&heat>=2)variant=7;
+                }
+                s->enemy->b.entry.init->random=random;p[0x2f7]=(uint8_t)variant;
+                s->reaction_resource_offset=gh_r406_ranged_row(variant);
+                put(p+0x5f4,variant==9?80:30);put(p+0x5f0,variant==9?80:25);
+            }
+            const size_t row=em56?s->reaction_resource_offset:em03?(p[0x2f7]?0x19a4:0x19c8):
                 (current>maximum/2?0x1cd0:0x1cdc);
             const size_t sequence=row+(devil&&heat==5?8u:4u);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<sequence+4||
@@ -17556,8 +17587,7 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
                 return stop(s,0x226b10,GH_ACTOR_MOTION_BOUNDS);
 
             p[0x1864]=0;
-            put(p+0x5f4,em03?60u:0u);
-            put(p+0x5f0,em03?50u:25u);
+            if(!em56){put(p+0x5f4,em03?60u:0u);put(p+0x5f0,em03?50u:25u);}
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),
                 0,10,p[0x17c3]?2:0,1);
@@ -17566,13 +17596,13 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         static const uint32_t devil_turns[]={0,18,20,22,22,25};
-        if(em03){
-            /* The original rank table scales the 50-tick turning period. */
+        if(em03||em56){
+            /* 226F04 scales the selected turning period by heat. */
             static const uint32_t multiplier[]={0,0x3f400000,0x3f4ccccd,0x3f666666,
                                                0x3f666666,0x3f800000};
             fenv_t env;
             if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x226f84,GH_ACTOR_MOTION_UNSUPPORTED);
-            const float turns=mul(50.0f,number(multiplier[heat]));
+            const float turns=mul(em56?(float)word(p+0x5f0):50.0f,number(multiplier[heat]));
             if(fesetenv(&env))return stop(s,0x226f84,GH_ACTOR_MOTION_UNSUPPORTED);
             put(p+0x5f0,(uint32_t)turns);
         }else put(p+0x5f0,devil_turns[heat]);
@@ -17585,6 +17615,7 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
         s->substate67_stage=TURN;
     }
     if(s->substate67_stage==TURN){
+        if(em56)put(p+0x16d4,word(p+0x16d4)|0x00400000u);
         const uint32_t remaining=word(p+0x5f0);
         if(remaining){
             float origin[3],target[3],turn;
@@ -17623,6 +17654,7 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
         s->substate67_stage=ended?CHOOSE:ROTATE;
     }
     if(s->substate67_stage==CHOOSE){
+        if(em56)return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_actor_motion_status status=em03?choose_after_substate_002705d8(s,p):
             choose_devil_002705d8(s,p);
         if(status)return status;
@@ -17640,7 +17672,11 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
     }
     if(s->substate67_stage==MARKERS){
         const unsigned marks=half(p+0x3ac)&3u;
-        if(em03){
+        if(em56){
+            /* 227300/227364/2273B4 launch distinct 0E/0F/17 projectiles.
+             * Keep the pending arming bit until that producer is restored. */
+            if((marks&1u)&&word(p+0x5f8))return stop(s,0x26bef0,GH_ACTOR_MOTION_UNSUPPORTED);
+        }else if(em03){
             /* 227130/227158 consume the shared arming bit before 26BEF0. */
             if(((marks&1u)&&word(p+0x5f8))||s->projectile_create[0].bound){
                 gh_actor_motion_status launch=launch_em03_projectile_0026bef0(s,p);

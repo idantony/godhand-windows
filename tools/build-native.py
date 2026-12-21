@@ -1065,6 +1065,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-enemy-r200-alias", "tests/core/test_game_enemy_r200_alias.c", "iso"),
         ("game-r102-hold-voice", "tests/core/test_game_r102_hold_voice.c", "iso"),
         ("game-registered-seq-sound", "tests/core/test_game_registered_seq_sound.c", "iso"),
+        ("r801-next", "tests/core/test_r801_next.c", "iso"),
         ("r801-wait-audio", "tests/core/test_r801_wait_audio.c", "iso"),
         ("game-r302-attack-voice", "tests/core/test_game_r302_attack_voice.c", "iso"),
         ("game-r302-death", "tests/core/test_game_r302_death.c", "iso"),
@@ -1608,7 +1609,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
 
     def compile_extra_test(test):
         name, source, _ = test
-        if name == "r801-wait-audio":
+        if name in ("r801-wait-audio", "r801-next"):
             transport = [r801_wait_voice_object]
         elif name in sequence_transport_tests:
             transport = [recording_sequence_voice_object]
@@ -1650,7 +1651,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
 
     def extra_test_command(test):
         name, _, inputs = test
-        requires_audio = name in ("game-event-create", "startup-event-stage2", "se-voice", "se-stop", "se-bank2", "se-voice-stop-bank", "se-reverb-consumer", "r801-wait-audio",
+        requires_audio = name in ("game-event-create", "startup-event-stage2", "se-voice", "se-stop", "se-bank2", "se-voice-stop-bank", "se-reverb-consumer", "r801-wait-audio", "r801-next",
                                   "mc-control-flow", "bgm-requests", "bgm-automatic", "adx-stream", "video-pause", "r020-title",
                                   "game-services", "game-scene-exit", "scene-exit-cleanup", "game-object-sound", "sound-scene-exit")
         if ((requires_audio and not args.hardware_audio) or (inputs == "movie" and not args.movie_codec)
@@ -1705,7 +1706,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 manifest.setdefault("response_files", []).append(response)
                 run("archive-native-modules", [compiler, "ar", "@" + response["path"]])
                 fresh_archive.replace(native_archive)
-        if any(case[0] == "r801-wait-audio" for case in (focused or extra_tests)):
+        if any(case[0] in ("r801-wait-audio", "r801-next") for case in (focused or extra_tests)):
             compile_object("compile-se-voice-r801-wait-audio", "src/core/se_voice.c",
                            r801_wait_voice_object,
                            ["-Dgh_audio_output_play=r801_wait_record_play",

@@ -26,6 +26,10 @@ static gh_actor_motion_status advance_r801_wait_0023b968(gh_enemy202_move *s,uin
  const int after=(s->substate67_stage>=ROTATE&&s->substate67_stage<=CUE_SOUND)||(s->substate67_stage>=5&&s->substate67_stage<SELECT);
  if(after&&!r801_wait_selected_clip(s,m))return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
  if(!after&&((word(p+0x2f4)&0xff00ffffu)!=0x6b00u||p[0x2f6]>1))return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
+ /* Move's continuation is new each frame. Recover the already issued own
+  * pair from its completed C1, never draw/select it a second time. */
+ if(!s->substate67_stage&&p[0x2f6]==1&&!s->reaction_resource_offset&&gh_actor_motion_bound_r801_wait(m))
+  s->reaction_resource_offset=(uint16_t)(m->motion.offset==word(m->b.resource+0x3d54)?0x3d54:0x3d5c);
  put(p+0x16d0,word(p+0x16d0)|0x400u);
  if(!s->substate67_stage){if(!p[0x2f6])p[0x1864]=0;s->substate67_stage=p[0x2f6]?SAMPLE:SELECT;}
  if(s->substate67_stage==SELECT){uint32_t random;
@@ -67,4 +71,20 @@ static gh_actor_motion_status advance_r801_wait_0023b968(gh_enemy202_move *s,uin
   if(x)return stop(s,pc?pc:0x2cba48,x);s->substate67_stage=5;
  }
  return advance_state0_tail(s,p);
+}
+
+/* Original270628 ->270654/270644 ->270C5C. Both wait clips end here;
+ * EM6A does not evaluate the ordinary escape/hazard/target-angle branches. */
+static inline gh_actor_motion_status r801_choose_002705d8(gh_enemy202_move *s,uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||m!=&s->enemy->motion.motion||
+    s->runtime.entry->object.view.bytes!=p||s->pending_ai_pc!=0x23b968||
+    s->substate67_stage!=113||word(p+0x2f4)!=0x16b00u||(int16_t)half(p+0x54a)<=0||
+    !r801_wait_selected_clip(s,m)||!m->motion.frames||!p[0x436]||m->step_stage||
+    m->sequence_stage||m->sequence_pending||m->sequence_time!=(float)(m->motion.frames-1))
+  return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
+ p[0x2f4]=0;p[0x2f5]=(word(p+0x16d0)&0x01000000u)?0xa5:0xa1;
+ p[0x2f6]=0;p[0x2f7]=0;
+ return GH_ACTOR_MOTION_OK;
 }

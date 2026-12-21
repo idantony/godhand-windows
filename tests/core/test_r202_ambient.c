@@ -12,10 +12,11 @@ static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(void*p,uint32_t n){memcpy(p,&n,4);}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
 static uint32_t tick(void*opaque){return ++*(uint32_t*)opaque;}
-static void check_r504(gh_disc *d,uint8_t *core,size_t cn)
+static void check_ambient(gh_disc *d,uint8_t *core,size_t cn,const char *path,
+                          unsigned count,unsigned first,unsigned last,uint32_t tag)
 {
  size_t rn;
- uint8_t *raw=load(d,"st5/r504.dat",&rn);
+ uint8_t *raw=load(d,path,&rn);
  gh_bundle room;
  C(!gh_bundle_open(raw,rn,&room));
  gh_game_effects *effects=calloc(1,sizeof(*effects));
@@ -23,22 +24,22 @@ static void check_r504(gh_disc *d,uint8_t *core,size_t cn)
  C(effects&&esp&&emit&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,cn,&room));
  gh_effect_view ssd=effects->ssd;
  unsigned found=0;
- for(size_t off=0;off+16+59*0x2f0<=ssd.size;off+=4){
+ for(size_t off=0;off+16+count*0x2f0<=ssd.size;off+=4){
   const uint8_t *est=ssd.bytes+off;
-  if(w(est)!=0x545345||w(est+4)!=59)continue;
-  for(unsigned i=25;i<=28;i+=3){
+  if(w(est)!=0x545345||w(est+4)!=count)continue;
+  for(unsigned i=first;i<=last;i+=3){
    gh_effect_view row={est+16+i*0x2f0,0x2f0};
-   C(gh_effect_ambient_position_bound(effects,0x10003u,row));
-   C(!gh_effect_ambient_position_bound(effects,3u,row));
-   C(!gh_effect_ambient_position_bound(effects,0x10002u,row));
+   C(gh_effect_ambient_position_bound(effects,tag,row));
+   C(!gh_effect_ambient_position_bound(effects,tag^0x10000u,row));
+   C(!gh_effect_ambient_position_bound(effects,tag^1u,row));
    uint8_t *amp=(uint8_t *)row.bytes+0x2a4;
    *amp^=1;
-   C(!gh_effect_ambient_position_bound(effects,0x10003u,row));
+   C(!gh_effect_ambient_position_bound(effects,tag,row));
    *amp^=1;
    ++found;
   }
  }
- C(found==2);
+ C(found==(last-first)/3+1);
  gh_effect_create_forget_on_owner_destroy(effects);
  free(effects);free(esp);free(emit);free(raw);
 }
@@ -70,5 +71,8 @@ int main(int argc,char**argv)
  C(radial_born&&all_born>radial_born);fprintf(stderr,"R20240frames all%u radial%u\n",all_born,radial_born);
  unsigned stopped=0;C(!gh_game_effect_release_00306200(&b.storage,NULL,0x2200,2,&pc,&stopped));unsigned drain=0;
  for(;drain<10;drain++){C(!gh_game_effects_frame_update_0030f228(&frame,&b));int live=0;for(unsigned i=0;i<8;i++)live|=w(emit+0x26000+4*i)!=0;for(unsigned i=0;i<32;i++)live|=w(esp+0x100000+4*i)!=0;if(!live)break;}
- C(drain<10&&!gh_effect_create_begin_native_shutdown(effects));gh_effect_create_forget_on_owner_destroy(effects);free(init);free(effects);free(emit);free(esp);check_r504(d,core,cn);free(core);free(raw);free(elf);gh_disc_close(d);puts("PASS realR202 ownedSSD0 radial3rdrow/native3emitters+40FXframes/copiedrow+schema refusal+samecursor resume/exactglobalMT/native mode2 drain");return 0;
+ C(drain<10&&!gh_effect_create_begin_native_shutdown(effects));gh_effect_create_forget_on_owner_destroy(effects);free(init);free(effects);free(emit);free(esp);
+ check_ambient(d,core,cn,"st5/r504.dat",59,25,28,0x10003u);
+ check_ambient(d,core,cn,"st8/r801.dat",34,5,5,3u);
+ free(core);free(raw);free(elf);gh_disc_close(d);puts("PASS realR202 ownedSSD0 radial3rdrow/native3emitters+40FXframes/copiedrow+schema refusal+samecursor resume/exactglobalMT/native mode2 drain");return 0;
 }

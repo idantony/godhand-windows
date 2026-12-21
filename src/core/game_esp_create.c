@@ -1,4 +1,5 @@
 #include "game_esp_create.h"
+#include "game_effect_em6a.h"
 #include "game_effect_event_ev14.h"
 #include "game_effect_event_curve.h"
 #include "game_esp14.h"
@@ -55,7 +56,7 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
     gh_effect_player_attachment_emitter_is_bound(&emitter)||
     gh_effect_enemy_light_emitter_is_bound(c->b.storage.effects,&emitter)||
     gh_effect_devil_emitter_is_bound(c->b.storage.effects,&emitter)||
-    (gh_effect_registered_object_root_emitter_is_bound(c->b.storage.effects,&emitter)||(gh_effect_em03_emitter_is_bound(c->b.storage.effects,&emitter)||gh_effect_r500_drinking_emitter_is_bound(c->b.storage.effects,&emitter))||gh_effect_registered_object_emitter_is_bound(c->b.storage.effects,&emitter));
+    (gh_effect_registered_object_root_emitter_is_bound(c->b.storage.effects,&emitter)||(gh_effect_em03_emitter_is_bound(c->b.storage.effects,&emitter)||(gh_effect_r500_drinking_emitter_is_bound(c->b.storage.effects,&emitter)||gh_effect_em6a_entry_emitter_is_bound(&emitter)))||gh_effect_registered_object_emitter_is_bound(c->b.storage.effects,&emitter));
 }
 static gh_effect_status initial_scale(gh_esp_create_call*c,uint8_t*p,const gh_effect_emitter_view *emitter){
  const uint8_t *r=emitter->record.bytes,*source=emitter->payload;

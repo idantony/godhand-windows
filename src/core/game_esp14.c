@@ -885,6 +885,12 @@ static int ambient_position_profile(gh_effect_view record)
 {
     const uint8_t*r=record.bytes;
     if(!r||record.size!=0x2f0)return 0;
+    /* R801 SSD0 row 5 applies the radial position to its ESP20 trail. */
+    if(word(r)==0x1e3e0010u&&word(r+4)==0xa00000u&&r[0x133]==0x20){
+        uint64_t hash=UINT64_C(14695981039346656037);
+        for(unsigned i=0;i<0x2f0;i++)hash=(hash^r[i])*UINT64_C(1099511628211);
+        return hash==UINT64_C(0xa7a900a7218a9170);
+    }
     /* R504 SSD1 rows 25 and 28 have the same 301C20 position
      * operation with two different initial centers. */
     if(word(r)==0x1e36c010u&&word(r+4)==0xa00000u&&word(r+0xbc)==0xff0801u){
@@ -1088,6 +1094,8 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         (scaled != 0 && scaled != 1) || !isfinite(factor)) return GH_EFFECT_ARGUMENT;
     const uint8_t *r = v->record.bytes;
     const uint32_t flags = word(r + 4);
+    const int trail=v->type==0x20&&r[0x133]==0x20&&!v->actor&&!v->selector&&
+        gh_effect_ambient_position_bound(effects,word(v->payload+0x23a),v->record);
     const int collateral=v->type==0&&!v->actor&&!v->selector&&
         (gh_effect_core_radial_record_bound(effects,v->record)||
          gh_effect_event_radial_record_bound(effects,v->record)||
@@ -1100,7 +1108,7 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const int fade=v->type==0&&word(v->payload+0x23a)==0x003d0058u&&
         gh_effect_devil_esp_is_bound(effects,v)&&transform_fade_radial(v->record);
     const int event_spark=gh_effect_event_ev14_el5a_esp_bound(effects,v);
-    int supported=v->type==0x14||collateral||roulette||wall||fade||event_spark||
+    int supported=v->type==0x14||trail||collateral||roulette||wall||fade||event_spark||
         (v->type==0&&gh_effect_player_stun_row(v->record)&&gh_effect_player_attachment_esp_is_bound(effects,v))||(v->type==9&&gh_effect_esp_trail_is_bound(effects,v))||
         (v->type==8&&gh_effect_esp08_screen_row(v->record)&&!v->actor&&!v->selector&&v->parent_emitter==-1);
     if (!supported || (flags & 0x10200000u) != 0x00200000u || (flags & 0x100000u))
@@ -1195,8 +1203,7 @@ static gh_effect_status move_after_base(gh_esp14_instance *s,
         *frontier = 0x307118;
         return GH_EFFECT_UNSUPPORTED;
     }
-    if (p[0x2e9] || (word(p + 0x2cc) & 0x7fffffffu) ||
-        (word(p + 0x2d0) & 0x7fffffffu)) {
+    if (p[0x2e9]) {
         *frontier = 0x1491d0;
         return GH_EFFECT_UNSUPPORTED;
     }
@@ -1213,7 +1220,25 @@ static gh_effect_status move_after_base(gh_esp14_instance *s,
         add(number(word(packets[0]->node + 0x38c)), number(word(p + 0x2bc))),
         add(number(word(packets[0]->node + 0x390)), number(word(p + 0x2c0)))
     };
+    /* 2F2460..2F24F4 adds the waves to the scrolling first packet.
+     * Delay both phase writes until model_pose succeeds on this invocation. */
+    float next_phase[2];
     for (unsigned i = 0; i < 2; ++i) {
+        const float speed = number(word(p + 0x2cc + i * 4));
+        if (speed != 0.0f) {
+            const float phase = number(word(p + 0x2d4 + i * 4));
+            float value, unused;
+            if (i ? gh_id_cos_reference_001f7fb8(phase, &value) :
+                    gh_id_sincos_reference(phase, &value, &unused)) {
+                *frontier = i ? 0x1f7fb8 : 0x1f7ef0;
+                return GH_EFFECT_UNSUPPORTED;
+            }
+            uv[i] = add(uv[i], multiply(value, number(word(p + 0x2c4 + i * 4))));
+            if (gh_id_angle_reference_001f7d48(add(phase, speed), &next_phase[i])) {
+                *frontier = 0x1f7d48;
+                return GH_EFFECT_UNSUPPORTED;
+            }
+        }
         if (!isfinite(uv[i])) return GH_EFFECT_UNSUPPORTED;
         if (uv[i] > 2) uv[i] = add(uv[i], -2);
         if (uv[i] < -2) uv[i] = add(uv[i], 2);
@@ -1224,6 +1249,9 @@ static gh_effect_status move_after_base(gh_esp14_instance *s,
     gh_effect_status status = model_pose(b, s, p, frontier);
     if (status) return status;
     store(child + 0x24c, alpha);
+    for (unsigned i = 0; i < 2; ++i)
+        if (word(p + 0x2cc + i * 4) & 0x7fffffffu)
+            store(p + 0x2d4 + i * 4, next_phase[i]);
     for (unsigned i = 0; i < count; ++i) memcpy(packets[i]->node + 0x38c, uv, 8);
     *frontier = 0;
     return GH_EFFECT_OK;

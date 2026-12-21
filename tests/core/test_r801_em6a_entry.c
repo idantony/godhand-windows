@@ -11,6 +11,7 @@
 static uint32_t late_word(const void *p){uint32_t n;memcpy(&n,p,4);return n;}
 static void late_put(void *p,uint32_t n){memcpy(p,&n,4);}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
+#include "r801_entry_fx_fixture.inc"
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned missing)
 {
  const unsigned room_id=0x801,row=0,kind=0x26a;
@@ -73,6 +74,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned mis
  C(actor.spawn_effect.original_return==1&&actor.spawn_effect.count==1&&actor.spawn_effect.row==1);
  gh_game_mt expected=before;uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
  gh_effect_emitter_view view;C(!gh_effect_create_emitter_at(effects,actor.spawn_effect.slot,&view)&&view.initialized&&view.record.bytes==actor.spawn_effect.est.bytes+16&&view.actor==&entry->object.view&&late_word(view.payload+0x18c)==0x000c00c2&&late_word(view.payload+0x110)==1&&late_word(view.payload+0x220)==draw);
+ check_r801_entry_fx(effects,(gh_effect_release_bindings){effects,esp,emit,0x100180,0x26060,gh_effect_create_actor_match,effects},model,init,&work,elf,elf_bytes,actor.spawn_effect.slot);
  C(gh_enemy204_release_effect_bank_00305778(&entry->initialize)==GH_ACTOR_MODEL_BUSY&&entry->initialize.frontier==0x305778&&entry->initialize.effect_bank.bytes);
  }
  C(late_word(entry->object.view.bytes+0x2f4)==0x6b00);
