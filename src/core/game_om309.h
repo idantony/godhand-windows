@@ -5,6 +5,8 @@
 extern "C" {
 #endif
 typedef gh_om303_state gh_om309_state;
+gh_scene_placement_status gh_om301_construct_00186998(void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_om301_initialize_00186a80(gh_om309_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_om308_construct_0018a598(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om308_initialize_0018a680(gh_om309_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_om309_construct_0018b290(void *,size_t,gh_title_player_view *);

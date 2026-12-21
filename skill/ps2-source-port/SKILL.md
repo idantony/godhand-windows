@@ -722,6 +722,12 @@ native state logs. The default compares visit timing too. When asynchronous
 loading shifts frames, repeat with `--transitions-only --require-same` to
 check room order, phase changes and terminal stops. Verify live update
 counts and the final address separately with `check-room-window.py`.
+For a map that preloads the final destination, explicitly include that
+room with `--preload-room`. Verify the 2 → 3 load sequence even when the
+run stops before the first update. For a developer replay, confirm only
+when the tally and destination prompts are ready. Record the number of
+updates saved separately from any gameplay verification.
+
 Keep prompt skips local to the target room. A global skip can consume the
 next recorded confirmation and divert a later route. Preserve one control
 with the fight or prop enabled, then use a separate assisted run to advance.

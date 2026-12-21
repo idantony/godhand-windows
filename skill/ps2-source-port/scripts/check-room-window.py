@@ -95,17 +95,18 @@ def check_handoffs(lines, via, last, frontier, tag="QA_NATIVE_STATE", minimum=1,
     chain = visits[-len(via):]
     if end_tick != last or stopped == live or [v["room"] for v in chain] != list(via):
         raise ValueError("incorrect endpoint or room order")
-    if set(preload_rooms) - set(via[:-1]):
-        raise ValueError("each preload room must be a completed leg")
+    if set(preload_rooms) - set(via):
+        raise ValueError("each preload room must occur on the route")
     for visit in chain[:-1]:
         expected = [2, 3, 4, 5] if visit["room"] in preload_rooms else [3, 4, 5]
         if visit["states"] != expected or visit["updates"] < minimum:
             raise ValueError(f"incomplete handoff in room {visit['room']:#x}")
+    start = [2, 3] if via[-1] in preload_rooms else [3]
     if live:
-        if chain[-1]["states"] != [3, 4] or chain[-1]["updates"] < final_updates:
+        if chain[-1]["states"] != start + [4] or chain[-1]["updates"] < final_updates:
             raise ValueError("missing or incomplete final room updates")
         return dict(visits=chain, last=last, final_updates=chain[-1]["updates"])
-    if chain[-1]["states"] != [3]:
+    if chain[-1]["states"] != start:
         raise ValueError("the final room must stop during loading")
     return dict(visits=chain, last=last, loading_frontier=hex(frontier))
 
@@ -125,7 +126,7 @@ def main():
     endpoint.add_argument("--loading-stop", type=number,
                         help="Check state 3/4/5 handoffs ending at this loading frontier")
     parser.add_argument("--preload-room", type=number, action="append", default=[],
-                        help="Require state 2 before 3/4/5 for this room in a handoff check")
+                        help="Require state 2 before loading each visit to this room, including the destination")
     args = parser.parse_args()
     handoffs = args.loading_stop is not None or args.final_updates is not None
     if args.preload_room and not handoffs:

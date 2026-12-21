@@ -316,8 +316,51 @@ static void em03_pending_footstep(gh_disc *disc,gh_audio_registry *registry,gh_h
  puts("PASS R104 EM03 pending footstep after approach changes to attack");
 }
 
+static void check_seh_volumes(gh_disc *disc)
+{
+ const float zero[3]={0},outside[3]={1000,0,1000};
+ uint8_t reverb=2;
+ size_t size;
+ uint8_t *room=read_file(disc,"st6/r602.dat",&size);
+ gh_bundle bundle;gh_bundle_entry entry;
+ C(!gh_bundle_open(room,size,&bundle)&&!gh_bundle_find(&bundle,"SEH",0,&entry));
+ C(!gh_actor_sound_reverb_002cae10(&entry,zero,&reverb)&&reverb==1);
+ C(!gh_actor_sound_reverb_002cae10(&entry,outside,&reverb)&&!reverb);
+ const float edge[]={0,-14,0},below[]={0,-14.001f,0};
+ C(!gh_actor_sound_reverb_002cae10(&entry,edge,&reverb)&&reverb==1);
+ C(!gh_actor_sound_reverb_002cae10(&entry,below,&reverb)&&!reverb);
+ uint8_t data[0x90];
+ memcpy(data,entry.bytes,0x58);memcpy(data+0x58,data+0x20,0x38);
+ free(room);
+ data[8]=2;entry.bytes=data;entry.size=sizeof(data);
+ data[0x58+0x2c]=0;
+ C(!gh_actor_sound_reverb_002cae10(&entry,zero,&reverb)&&!reverb);
+ data[0x58+0x34]=1;
+ C(!gh_actor_sound_reverb_002cae10(&entry,zero,&reverb)&&reverb==1);
+ data[0x20+0x29]=0;
+ C(!gh_actor_sound_reverb_002cae10(&entry,zero,&reverb)&&!reverb);
+ memset(data+0x20,0,0x38);data[0x49]=3;data[0x4c]=1;
+ store(data+0x28,5);store(data+0x44,2);
+ const float radius[]={3,2,4};
+ const int modes[]={FE_UPWARD,FE_DOWNWARD,FE_TOWARDZERO,FE_TONEAREST};
+ for(unsigned i=0;i<4;i++){
+  C(!fesetround(modes[i])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
+  C(!gh_actor_sound_reverb_002cae10(&entry,radius,&reverb)&&reverb==1);
+  C(fegetround()==modes[i]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+ }
+ C(!feclearexcept(FE_ALL_EXCEPT));data[0x49]=5;
+ C(!gh_actor_sound_reverb_002cae10(&entry,radius,&reverb)&&!reverb);
+ C(!gh_actor_sound_reverb_002cae10(&entry,zero,&reverb)&&reverb==1);
+ data[0x49]=7;
+ C(!gh_actor_sound_reverb_002cae10(&entry,zero,&reverb)&&!reverb);
+ entry.size--;reverb=3;
+ C(gh_actor_sound_reverb_002cae10(&entry,zero,&reverb)==GH_VOICE_BOUNDS&&reverb==3);
+ data[4]=0;
+ C(!gh_actor_sound_reverb_002cae10(&entry,zero,&reverb)&&!reverb&&!entry.bytes&&!entry.size);
+}
+
 int main(int argc,char**argv){
- C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));gh_audio_registry*r;C(!gh_audio_registry_create(&r)&&!gh_audio_startup_load(r,d));gh_sound_control control={0};C(!gh_sound_control_from_startup(&control,d,r));gh_sound_scene scene={0};C(!gh_sound_scene_from_startup(&scene,&control,r));
+ C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));check_seh_volumes(d);gh_audio_registry*r;C(!gh_audio_registry_create(&r)&&!gh_audio_startup_load(r,d));gh_sound_control control={0};C(!gh_sound_control_from_startup(&control,d,r));gh_sound_scene scene={0};C(!gh_sound_scene_from_startup(&scene,&control,r));
  size_t room_size,n;uint8_t*room=read_file(d,"st1/r100.dat",&room_size);gh_bundle bundle;C(!gh_bundle_open(room,room_size,&bundle));gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,d);gh_task_record32 records[4]={0};gh_task_manager manager={.records=records,.capacity=4,.count=4,.current_index=-1};gh_task_threads*threads;C(!gh_task_threads_create(&manager,&threads));gh_boot_work work={0};work.room=0x100;loader l={&scene,&bundle,&work,&dvd,heap,threads,0};int32_t slot;C(!gh_task_threads_start(threads,2,load,&l,0,&slot));for(unsigned i=0;!l.done&&i<16;i++){C(!gh_tasks_run_matching_002d52a0(&manager).status&&!gh_dvd_pump(&dvd));}C(l.done&&scene.ready&&!scene.seh.bytes&&!scene.seh.size);
  gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));uint8_t*resource=read_file(d,"pl/pl00.dat",&n);gh_bundle data;gh_bundle_entry md,texture;C(!gh_bundle_open(resource,n,&data)&&!gh_bundle_find(&data,"MD",0,&md)&&!gh_bundle_find(&data,"TM3",0,&texture));_Alignas(16) uint8_t object[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player;C(!gh_title_player_construct_00107e40(object,sizeof(object),&player));gh_actor_model model={0};int original;C(gh_actor_model_initialize_00149738(&model,&player,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);store(object+0x5a8,1);store(player.alias_f0,3);store(player.alias_f0+4,4);store(player.alias_f0+8,5);store(player.alias_f0+12,1);
  gh_audio_output*output;int32_t native;C(!gh_audio_output_create(&output,&native)&&!gh_audio_output_set_gain(output,0));gh_se_mix mix;C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE));gh_se_voice_engine*voices;C(!gh_se_voice_create(r,output,&mix,&voices));gh_game_mt mt;gh_game_mt_seed_0030f2b0(&mt,1);gh_actor_attached_sound source={0};gh_actor_attached_sound_bindings bindings={voices,&control,&scene,&work,&mt};C(!gh_actor_attached_sound_bind(&source,&bindings));gh_motion_sound_request request={.model=&model,.actor=&player,.bank=0,.program=0x1e};uint32_t handle,f;gh_se_voice_info info;

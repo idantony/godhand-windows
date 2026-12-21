@@ -1,4 +1,5 @@
 #include "game_effects_frame.h"
+#include "game_esp14.h"
 static gh_object_step_status r500_ema2_fx_destroy(void *opaque,const gh_object_trans_request *request,const gh_boot_work *work,uint32_t *pc)
 {r206_ems_retire_context *c=opaque;(void)work;c->invokes++;C(request->kind==GH_OBJECT_TRANS_DESTROY&&request->argument==3&&!request->this_delta&&request->original_vtable==0x448ca0&&request->original_entry==0x284a90);return gh_enemy_ems_destroy_detached_mode3(c->owner,&c->call,request->handle,&request->actor,&c->bindings,pc)?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_OK;}
 static uint32_t r500_ema2_fx_clock(void *opaque){uint32_t *clock=opaque;return ++*clock;}
@@ -126,6 +127,21 @@ static void verify_r500_ema2_effects(gh_disc *disc,const gh_enemy_actor_bindings
   for(unsigned slot=0;slot<1024;slot++)if(word(esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31))){
    gh_effect_esp_view v;C(!gh_effect_create_esp_at(effects,slot,&v)&&v.initialized&&v.type==0x1a&&gh_effect_r500_drinking_esp_is_bound(effects,&v));
    gh_effect_esp_view wrong=v;wrong.serial++;C(!gh_effect_r500_drinking_esp_is_bound(effects,&wrong));
+   if(!tick&&slot==0){
+    float alpha=0;uint32_t alpha_pc=0;C(!gh_effect_actor_sprite_alpha_002fec38(effects,&v,128,.25f,&alpha,&alpha_pc)&&!alpha_pc&&isfinite(alpha));
+    gh_effect_esp_view invalid=v;invalid.serial++;alpha=-1;C(gh_effect_actor_sprite_alpha_002fec38(effects,&invalid,128,.25f,&alpha,&alpha_pc)==GH_EFFECT_UNSUPPORTED&&alpha_pc==0x2ff1f0&&alpha==-1);
+    const uint32_t flags=word(ha->view.bytes+0x250),tint=word(ha->view.bytes+0x24c),particle_flags=word(v.payload+0x11c);
+    const uint8_t opacity[]={ha->view.bytes[0x2b6],ha->view.bytes[0x2b7],ha->view.bytes[0x2bc]};
+    put(ha->view.bytes+0x250,flags&~2u);put(ha->view.bytes+0x24c,0x3f000000);ha->view.bytes[0x2b6]=128;ha->view.bytes[0x2b7]=64;ha->view.bytes[0x2bc]=255;
+    put(v.payload+0x11c,particle_flags&~0x80u);C(!gh_effect_actor_sprite_alpha_002fec38(effects,&v,128,.25f,&alpha,&alpha_pc)&&word((const uint8_t*)&alpha)==0x41010183u);
+    /* Original attached branch uses actor tint and all three opacities,
+     * independently of distance fade; bit80 changes to alpha*fade. */
+    C(!gh_effect_actor_sprite_alpha_002fec38(effects,&v,128,.75f,&alpha,&alpha_pc)&&word((const uint8_t*)&alpha)==0x41010183u);
+    put(ha->view.bytes+0x250,flags|2u);C(!gh_effect_actor_sprite_alpha_002fec38(effects,&v,128,.25f,&alpha,&alpha_pc)&&alpha==0);
+    put(v.payload+0x11c,particle_flags|0x80u);C(!gh_effect_actor_sprite_alpha_002fec38(effects,&v,128,.25f,&alpha,&alpha_pc)&&alpha==32);
+    put(ha->view.bytes+0x250,flags);put(ha->view.bytes+0x24c,tint);put(v.payload+0x11c,particle_flags);ha->view.bytes[0x2b6]=opacity[0];ha->view.bytes[0x2b7]=opacity[1];ha->view.bytes[0x2bc]=opacity[2];
+   }
+
    if(v.serial>last_serial){spawned++;last_serial=v.serial;}active++;
   }
   if(active>maximum)maximum=active;

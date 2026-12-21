@@ -59,6 +59,11 @@ static gh_scene_placement_status construct_layered_fragments(void *data,size_t s
  return GH_PLACE_OK;
 }
 
+gh_scene_placement_status gh_om301_construct_00186998(void *data,size_t size,gh_title_player_view *out)
+{
+ return construct_layered_fragments(data,size,out,0x423078);
+}
+
 gh_scene_placement_status gh_om30b_construct_0018cea0(void *data,size_t size,gh_title_player_view *out)
 {
  return construct_layered_fragments(data,size,out,0x4239c8);
@@ -84,7 +89,7 @@ static gh_scene_placement_status initialize_fragment_cylinder(gh_om309_state*s,g
  if(s->stage==2){
   half(p,0x548,1);half(p,0x54a,1);
   gh_actor_model *model=&s->common.model;
-  const int layered=kind==0x30b||kind==0x30c||kind==0x332;
+  const int layered=kind==0x301||kind==0x30b||kind==0x30c||kind==0x332;
   if(layered){
    for(unsigned i=0;i<model->script.mesh_count;++i){
     const gh_actor_node_packets *node;
@@ -110,6 +115,13 @@ static gh_scene_placement_status initialize_fragment_cylinder(gh_om309_state*s,g
   s->segments=p+segment_offset;s->stage=5;
  }
  *out=1;return GH_PLACE_OK;}
+gh_scene_placement_status gh_om301_initialize_00186a80(gh_om309_state *s,gh_om_object *o,
+ const gh_om_initializer_bindings *b,int *out)
+{
+ /* 186A80 uses the same six-fragment layer setup and 1FDC00 cylinder. */
+ return initialize_fragment_cylinder(s,o,b,out,0x301,0x650,0x660);
+}
+
 gh_scene_placement_status gh_om308_initialize_0018a680(gh_om309_state *s,gh_om_object *o,
  const gh_om_initializer_bindings *b,int *out)
 {

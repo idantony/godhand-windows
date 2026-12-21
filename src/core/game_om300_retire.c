@@ -96,6 +96,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x354)return 0x427690;
  if(om_kind(actor)==0x35d)return 0x428090;
  if(om_kind(actor)==0x308)return 0x423700;
+ if(om_kind(actor)==0x301)return 0x423078;
  if(om_kind(actor)==0x309)return 0x4237e8;
  if(om_kind(actor)==0x325)return 0x4250f0;
  if(om_kind(actor)==0x30b)return 0x4239c8;
@@ -260,7 +261,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  case 0x308:extent=0x910;break;
  case 0x309:case 0x325:extent=0x9c0;break;
  case 0x31a:extent=GH_OM31A_BYTES;break;
- case 0x30b:case 0x30c:case 0x332:extent=0x8a0;break;
+ case 0x301:case 0x30b:case 0x30c:case 0x332:extent=0x8a0;break;
  case 0x317:case 0x318:extent=0x860;break;
  case 0x319:extent=0x800;break;
  case 0x338:extent=GH_OM338_BYTES;break;
@@ -310,6 +311,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x425:return 0x17ec40;
  case 0x41b:return 0x17ac30;
  case 0x300:return 0x1867c0;
+ case 0x301:return 0x186a20;
  case 0x30f:return 0x18ef30;
  case 0x303:return 0x187a50;
  case 0x304:return 0x187d10;
@@ -561,7 +563,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   switch(om_kind(object)){
   case 0x304:box_field=0x604;break;
   case 0x41b:box_field=0x60c;break;
-  case 0x410:case 0x419:case 0x41a:case 0x41f:case 0x411:case 0x30a:case 0x33f:case 0x309:case 0x325:case 0x30b:case 0x30c:case 0x332:box_field=0x650;break;
+  case 0x410:case 0x419:case 0x41a:case 0x41f:case 0x411:case 0x30a:case 0x33f:case 0x301:case 0x309:case 0x325:case 0x30b:case 0x30c:case 0x332:box_field=0x650;break;
   case 0x351:box_field=0x608;break;
   case 0x34f:box_field=0x764;break;
   case 0x35a:box_field=0x624;break;
@@ -821,7 +823,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
     plank->a_created=0;
    }
   }else if(om_kind(object)==0x41f||om_kind(object)==0x41a||om_kind(object)==0x410||om_kind(object)==0x419||om_kind(object)==0x411||om_kind(object)==0x30a||om_kind(object)==0x33f||om_kind(object)==0x309||om_kind(object)==0x325||
-           om_kind(object)==0x30b||om_kind(object)==0x30c||om_kind(object)==0x332){
+           om_kind(object)==0x301||om_kind(object)==0x30b||om_kind(object)==0x30c||om_kind(object)==0x332){
    put(actor+0x214,0x429dd8); /* 1C7DE0 */
   }else if(gh_om_simple_box_kind(om_kind(object))||om_kind(object)==0x30e||om_kind(object)==0x324||om_kind(object)==0x326){
    put(actor+0x214,0x4297d8); /* 1BFB00 */
@@ -968,7 +970,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  if(kind==0x30b||kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;
  /* R200 OM325 inherits the pushable destructor. 199074 releases its
   * +650 box before 199084 calls the 1C7DE0 base. */
- if(kind==0x325)return factory->bindings.work!=NULL;
+ if(kind==0x301||kind==0x325)return factory->bindings.work!=NULL;
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
  return kind==0x425||gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||gh_om_simple_box_kind(kind)||kind==0x3b4||kind==0x3a9||kind==0x3aa||kind==0x35a||kind==0x34f||kind==0x40a||kind==0x40d;

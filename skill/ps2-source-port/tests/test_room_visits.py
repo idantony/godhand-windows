@@ -12,6 +12,32 @@ def record(tick, room, state=4, stop=0):
     return b"QA_NATIVE_STATE " + json.dumps(row).encode()
 
 
+handoff = run_path(str(Path(__file__).resolve().parents[1] / "scripts" /
+                       "check-room-window.py"))["check_handoffs"]
+
+
+class HandoffTests(unittest.TestCase):
+    start = [record(1, 1, 3), record(2, 1), record(3, 1, 5)]
+
+    def test_final_preload_must_be_explicit(self):
+        log = self.start + [record(4, 2, 2), record(5, 2, 3, 123)]
+        result = handoff(log, [1, 2], 5, 123, preload_rooms=[2])
+        self.assertEqual(result["visits"][-1]["states"], [2, 3])
+        with self.assertRaises(ValueError):
+            handoff(log, [1, 2], 5, 123)
+        with self.assertRaises(ValueError):
+            handoff(log, [1, 2], 5, 123, preload_rooms=[2, 3])
+
+    def test_final_preload_does_not_count_as_an_update(self):
+        log = self.start + [record(4, 2, 2), record(5, 2, 3), record(6, 2)]
+        result = handoff(log, [1, 2], 6, None, preload_rooms=[2], final_updates=1)
+        self.assertEqual(result["final_updates"], 1)
+        with self.assertRaises(ValueError):
+            handoff(log, [1, 2], 6, None, preload_rooms=[2], final_updates=2)
+        with self.assertRaises(ValueError):
+            handoff(self.start + [record(4, 2, 3, 123)], [1, 2], 4, 123, preload_rooms=[2])
+
+
 class VisitTests(unittest.TestCase):
     def test_reentry_and_suffix(self):
         log = [record(1, 1), record(2, 2), record(3, 1)]
