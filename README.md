@@ -9,15 +9,16 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**A Stage 2 test now runs from the trio fight into the R202 intro.**
-In Windows CPU tests the player defeated three bosses at 1 HP each,
-punched two stones onto pressure plates, climbed two ledges and
-pulled a lever to open the door. All four runs entered R202 and stopped
-at a nested effect in the intro. The tests placed the player and stones,
-skipped some enemies and suppressed selected sounds and effects.
-They ran without graphics. Ordinary New Game remains verified through
+**Four assisted Stage 2 runs now finish the R202 intro.**
+In Windows CPU tests the player defeated three 1 HP bosses, solved the
+stone and lever puzzle and entered R202 with the leader and two escorts.
+The first escort's decision stops the group. With the escorts omitted,
+the leader jumps down, lands and faces the player. A separate test
+skips the fight and reaches R021 through the exit event.
+These tests use scripted input, placement and encounter controls, with
+no graphics presentation. Ordinary New Game remains verified through
 the R103 twin fight.
-[Switch, gate and room transition checks](docs/PROGRESS.md#stage2-switches)
+[Stage 2 entrance and exit checks](docs/PROGRESS.md#stage2-entrance)
 
 ### Earlier builds
 
@@ -652,13 +653,14 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**第二章的短测已从三人战连续跑到 R202 开场。**
-在 Windows 逻辑测试中，玩家击败三名各剩 1 点血的首领后进入 R206，
-出拳把两块石头推上压板，跳上两层平台，拉动开关并开门。
-四组测试都进入了 R202，随后在开场的一处嵌套特效停下。
-测试程序会摆放玩家和石头，跳过部分敌人、声音和特效。本轮没有显示画面。
+**第二章的四组辅助测试都已跑完 R202 开场。**
+Windows 逻辑测试中，玩家击败三名各剩 1 点血的首领，解开石块和拉杆机关，
+进入 R202。首领和两名随从均已登场，目前停在第一名随从的行动判断。
+单独保留首领时，他会跳下、落地并面向玩家。另一组跳过战斗的测试
+完整跑过离场事件并进入 R021。
+测试使用脚本输入、定位和战斗辅助，没有显示画面。
 普通新游戏无辅助路线仍验证到 R103 双首领战。
-[机关、升门与换房验证](docs/PROGRESS.md#stage2-switches)
+[第二章登场与离场验证](docs/PROGRESS.md#stage2-entrance)
 
 ### 历史版本
 

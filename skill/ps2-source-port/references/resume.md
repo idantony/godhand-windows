@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## R202 entrance and exit, 2026-12-21
+
+* Baseline 206d2281, docs/PROGRESS.md#stage2-entrance. Preserve the
+  three original spawns and event effects when testing EV09. Expect
+  stamp 1, dependency 0205, at 0020FBB8. Remove only the escorts to
+  check dependency 0251, states 77h and 75h, the landing cue on
+  frame 1 and the C1 idle pair before 00262AA8. From R101 with the
+  intro marked viewed this takes 947 ticks instead of 6,218 via R206.
+* Freeze just that decision in private tests. Set 1 HP after landing,
+  place the player in range and press Square for four ticks from 942.
+  Keep the natural-HP and no-input controls. Both strikes should touch
+  the same receiver at tick 954. Check the saved HP, power, resulting
+  state and sound separately. Re-enable the decision before testing
+  unassisted attacks. Verify stopped attachments before actor removal.
+  Exercise EV10 with no fight separately from a genuine defeat.
+
 ## R206 mechanisms and R202 entry, 2026-12-21
 
 * Baseline bdaaac23, docs/PROGRESS.md#stage2-switches. Start with

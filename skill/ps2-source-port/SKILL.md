@@ -780,6 +780,15 @@ its live selection and phase. Require the room change and fresh player
 input in the destination. A direct transfer can test the destination
 in isolation but cannot verify the door.
 
+For a fight behind a long event, compare the full approach, direct
+entry and a watched intro. Match the live dependency, state and first
+decision before using the short run. Omit one role at a time to
+separate an escort failure from the leader's own behavior. After
+landing, hold just the idle decision and compare a 1 HP strike with
+an untouched HP strike and no input. Check the original damage and
+death paths. Keep a separate fight-free exit for event teardown.
+A forced exit never proves a win. See references/resume.md.
+
 For a physics puzzle, seed movable objects a little outside each
 trigger. Wait for floor and wall correction, then aim from the settled
 positions. Keep the solution flags untouched. Run once without input

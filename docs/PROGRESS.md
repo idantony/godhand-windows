@@ -5,6 +5,34 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage2-entrance"></a>
+## 2026-12-21 · R202 entrance and exit / R202 登场和离场
+
+Revision `206d2281` passed 514 default and 20 optional native tests.
+All 11 Windows targets built. Four Windows CPU runs repeated the
+[assisted trio and puzzle route](#stage2-switches). All finished EV09
+with the R202 effects enabled and three live enemies. Stamp 1 stopped at
+`0020FBB8` on tick 6,142. Entering from R101 reached the same actor and
+decision on tick 2,766.
+
+| R202 test / 测试 | Result / 结果 |
+| --- | --- |
+| Omit both escorts / 仅保留首领 | The leader ran 77 → 75 → idle and reached `00262AA8` on tick 6,218 after the lever, 2,842 with direct entry, or 947 with EV09 marked viewed. / 三种入口均到达落地后的同一决策点 |
+| Hold the idle decision and place the player / 暂停决策并定位玩家 | Square reached `0020A178` on tick 954 with either 1 or 1,583 HP. Damage remained unverified at this revision. / 两种血量都能命中，扣血待验证 |
+| Skip the fight and mark EV09 viewed / 跳过战斗和开场 | EV10 completed with event effects enabled. R021 began at tick 2,237. / 离场事件结束并进入 R021 |
+
+Separate checks covered the entry sounds, camera lock and projected
+effect quads. The CPU routes ran without presentation. Two assisted
+campaign runs again visited 86 rooms (62 distinct), then ran 2,472
+and 2,473 live updates in R100. Slot 20 differed only in its clock
+and checksum. Three other slots stayed intact.
+
+四次辅助测试沿用上次的三人战和机关路线，完整运行 R202 开场特效并生成
+三名敌人，停在第一名随从的行动判断。直达测试复现了同一处停顿。
+登场音效、镜头锁定和特效投影分别经过检查。两条辅助长路线均访问 86 次
+房间，覆盖 62 个不同房间，回到 R100。第 20 槽存档仅时钟和校验字段不同，
+其余三个存档保持原样。逻辑测试未显示画面，普通新游戏仍验证到 R103 双首领战。
+
 <a id="stage2-switches"></a>
 ## Stage 2 stones, ledges and lever / 第二章压板、平台与拉杆
 
