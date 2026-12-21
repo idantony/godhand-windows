@@ -39,3 +39,42 @@ static int r604_walk_wall_jump(const gh_enemy202_move*s,const uint8_t*p)
   r604_mode2_walk_owner(s,p)&&number(word(p+0x16c0))>0&&
   completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xc0);
 }
+/* Original2405DC subtracts205;204 takes default240604:104/108,
+ * then the default landing at240974:10C/110, both start0/mix3/flags0. */
+static int r604_jump75_owner(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(s->pending_ai_pc!=0x240548||half(p+0x2f4)!=0x7500||p[0x2f6]>3||p[0x2f7]||
+    !r604_mode2_walk_owner(s,p))return 0;
+ const gh_actor_motion_call*c=&s->substate67_motion;
+ if(c->active&&((!p[0x2f6]&&s->substate67_stage==60&&gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0x104,0x108,0,3,0,1))||
+    (p[0x2f6]==2&&s->substate67_stage==67&&gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0x10c,0x110,0,3,0,1))))return 1;
+ if(!p[0x2f6])return completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xc0);
+ return completed_registered_motion_call(s,0,3,0)&&
+  bound_recovery_row(s,p[0x2f6]==3?0x10c:0x104);
+}
+/* Own10C/110 emits one frame-zero58:02 explicitpart0/mode-1.
+ * Authenticate both its authored record and the exact queue being consumed. */
+static int r604_jump_landing_root(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(s->substate67_stage!=9||word(p+0x2f4)!=0x37500u||
+    !r604_jump75_owner(s,p)||!bound_recovery_row(s,0x10c)||half(p+0x3ae)!=1)return 0;
+ const gh_actor_motion*m=s->runtime.motion;const uint8_t*r=m->b.resource;
+ const size_t seq=m->sequence_offset,n=m->b.resource_bytes;
+ if(m->sequence_time!=0||seq>n||n-seq<0x20||memcmp(r+seq,"SEQ",4)||
+    r[seq+0x1c]!=1||half(r+seq+0x16)!=1)return 0;
+ const size_t at=half(r+seq+0x14);if(at>n-seq||n-seq-at<12)return 0;
+ const uint8_t*record=r+seq+at,*queued=p+0x3b0;
+ return word(record)==UINT32_MAX&&!half(record+4)&&!record[6]&&record[7]==0x58&&
+  record[8]==2&&!record[9]&&record[10]==1&&!record[11]&&
+  queued[0]==0x58&&queued[1]==2&&word(queued+4)==UINT32_MAX&&!queued[8]&&queued[9]==1;
+}
+/* Original240A9C..240AD0 draws landing delay once before2705D8.
+ * The still-positive scripted timer uses the same270668 state13 branch. */
+static int r604_jump_goto_return(const gh_enemy202_move*s,const uint8_t*p)
+{
+ const gh_actor_motion*m=s->runtime.motion;const float timer=number(word(p+0x16c0));
+ const float delay=number(word(p+0x16e4));
+ return s->substate67_stage==70&&word(p+0x2f4)==0x37500u&&r604_jump75_owner(s,p)&&
+  bound_recovery_row(s,0x10c)&&m->motion.frames&&card_attack_ended(m,p,m->motion.frames,0)&&
+  isfinite(timer)&&timer>0&&timer<=number(0x497423feu)&&isfinite(delay)&&delay>=150&&delay<300;
+}

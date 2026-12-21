@@ -68,6 +68,21 @@ static int enemy_camera_method(const gh_player_target_bindings *targets,
                  method,sizeof(method))&&method[0]==0&&method[1]==0x275978;
 }
 
+/* 2022D0 copies the placement into 1634..1651. Recover the same
+ * identity used by the cEm00 factory and verify the actual +68 method
+ * before following an additional enemy class. */
+static int placed_enemy_target(const gh_player_target_bindings *targets,
+ const gh_title_player_view *target,const gh_actor_model *player,unsigned kind)
+{
+ if(!player||!player->work||!enemy_camera_method(targets,target))return 0;
+ const uint8_t *p=target->bytes;
+ const gh_enemy_request request={.object_kind=kind,.flags=word(p+0x1644),
+    .dependency_kind=word(p+0x1648),.dependency_flags=word(p+0x164c),
+    .appearance=p[0x1650],.entry_number=p[0x1651]};
+ return word(p+0x564)==request.dependency_kind&&(word(p+0x640)&0xffffu)==request.entry_number&&
+    gh_enemy_is_cem00_placement(&request,player->work->room);
+}
+
 static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
  const gh_player_target_bindings *targets,const gh_game_init_state *init,
  gh_frame_random *random,uint32_t*f){
@@ -127,7 +142,8 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
         (word(target.bytes+0x564)==0x21a&&!(word(target.bytes+0x640)&0xffffu))||
         (word(target.bytes+0x564)==0x201&&!target.bytes[0x1650]&&
          ((word(target.bytes+0x640)&0xffffu)==6||(word(target.bytes+0x640)&0xffffu)==7)));
-    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!devil&&!r104&&!r200)
+    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!devil&&!r104&&!r200&&
+       !placed_enemy_target(targets,&target,s->player_model,kind))
      return fail(f,0x13a73c,GH_CAMERA_UNSUPPORTED);
     float point[3];
     /* Original13A73C/13A78C call the same target214+68 virtual.
