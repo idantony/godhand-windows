@@ -31,6 +31,29 @@ gh_game_scene_tables actors={0};C(!gh_scene_actors_0012e670(&actors,&room));gh_e
 /* Independent binary64 geometric oracle on actual nativecamera/localmatrix;
  * finite binary32 order may differ by <=2 GS subpixels, not hardwareclaim. */
 double world[4]={value(v.payload+0xb0+48),value(v.payload+0xb0+52),value(v.payload+0xb0+56),1},camera_position[4];apply_double(camera_position,camera.fields+0x140,world);float aspect=value(v.payload+0x210),ax=value(v.payload+0x214),ay=value(v.payload+0x218);uint32_t flags=w(v.payload+0x11c);if(flags&0x10000000u)ax=1-ax;if(flags&0x8000000u)ay=1-ay;double points[4][4]={{aspect*ax,ay,0,1},{-aspect*(1-ax),ay,0,1},{aspect*ax,-(1-ay),0,1},{-aspect*(1-ax),-(1-ay),0,1}};for(unsigned k=0;k<4;k++){double position[4],clip[4];apply_double(position,v.payload+0x50,points[k]);for(unsigned j=0;j<3;j++)position[j]+=camera_position[j]-value(v.payload+0x50+48+j*4);position[3]=1;apply_double(clip,camera.fields+0x100,position);for(unsigned j=0;j<3;j++)C(fabs((double)baseline.xyz_fixed4[k][j]-trunc(clip[j]/clip[3]*16))<=2);C(fabs((double)baseline.q[k]-1/clip[3])<0.000001);}C(abs(baseline.original_depth-((int)(camera_position[2]*10)+50))<=1);
+if(row==2){
+ /* Fixed pixel dimensions around a projected anchor. Under a quarter turn
+  * the corners swap axes, with the same Q and depth at all four vertices. */
+ uint8_t saved_node[32],saved_shape[12];
+ memcpy(saved_node,v.payload+0x20,sizeof(saved_node));memcpy(saved_shape,v.payload+0x210,12);
+ const float geometry[8]={32,12,1,1,0,0,1.57079632679f,0},shape[3]={3,.25f,.75f};
+ memcpy(v.payload+0x20,geometry,sizeof(geometry));memcpy(v.payload+0x210,shape,12);
+ for(unsigned flip=0;flip<4;flip++){
+  put(v.payload+0x11c,(flags&~0x18000000u)|0x200u|(flip<<27));
+  gh_effect_sprite_projection screen={0};float scratch[4]={0};
+  C(!gh_effect_sprite_project_track_uv_002fe0d8(e,particle.slot,particle.serial,&config,&screen,scratch,&f));
+  C(screen.visible&&screen.center_q==baseline.center_q);
+  for(unsigned k=0;k<4;k++){
+   const int dx=(k&2?-12:0)+(flip&1?3:9),dy=(k&1?32:0)-(flip&2?24:8);
+   C(abs(screen.xyz_fixed4[k][0]-baseline.center_fixed4[0]-16*dx)<=1);
+   C(abs(screen.xyz_fixed4[k][1]-baseline.center_fixed4[1]-16*dy)<=1);
+   C(screen.xyz_fixed4[k][2]==baseline.center_fixed4[2]);
+   C(screen.q[k]==screen.center_q&&scratch[k]==screen.q[k]);
+  }
+ }
+ memcpy(v.payload+0x20,saved_node,sizeof(saved_node));memcpy(v.payload+0x210,saved_shape,12);
+ put(v.payload+0x11c,flags);
+}
 if(row==2){uint32_t original_flags=w(v.payload+0x11c);put(v.payload+0x11c,original_flags&~0x40000000u);gh_effect_sprite_projection world_aligned;C(!gh_effect_sprite_project_002fe0d8(e,particle.slot,particle.serial,&config,&world_aligned,&f)&&world_aligned.visible);for(unsigned k=0;k<4;k++){double world_point[4],clip[4];apply_double(world_point,v.payload+0xb0,points[k]);apply_double(clip,camera.fields,world_point);for(unsigned j=0;j<3;j++)C(fabs((double)world_aligned.xyz_fixed4[k][j]-trunc(clip[j]/clip[3]*16))<=2);}put(v.payload+0x11c,original_flags&~0x80000000u);
 const float angles[]={.2f,.45f,-.1f},changed_yaw=1.1f;
 float saved_angles[3];
