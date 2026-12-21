@@ -2,6 +2,103 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-21T20:45:24.476059+00:00",
+    "full_verification_source": "8ef63ad9d8294a10d78118ff8c652a6bda074b45",
+    "replay_source": "ddea9d2ba0f58999bd18e758ef228cfbcd2a4f3e",
+    "native_tests_passed": 549,
+    "native_steps_passed": 1588,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 572,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Full test and Windows build counts refer to the earlier snapshot. The replay source adds missing-card handling and live display timing recovery. Four focused checks passed on those changes. All 11 Windows targets were also verified on the replay revision. Private development controls are excluded from the public build.",
+    "ordinary_new_game": "Earlier inputs reached R103 on one build and ended in R102 on another. Ordinary play through the game remains unverified.",
+    "assisted_route": {
+      "start": "New Game, no profile, empty test card inserted in Stage 2",
+      "native_window": [
+        35500,
+        97994
+      ],
+      "r200_to_end_visits": 79,
+      "consecutive_zero_hp": 20,
+      "premarked_room_rows": 344,
+      "masked_by_room": {
+        "R600": 31,
+        "R700": 29,
+        "R206": 24,
+        "R606": 23,
+        "R701": 23,
+        "R601": 22,
+        "R802": 17,
+        "R501": 16,
+        "R507": 15,
+        "R402": 14,
+        "R405": 13,
+        "R409": 13,
+        "R702": 12,
+        "R607": 11,
+        "R508": 10,
+        "R503": 10,
+        "R604": 9,
+        "R400": 7,
+        "R408": 7,
+        "R500": 7,
+        "R407": 6,
+        "R608": 5,
+        "R603": 5,
+        "R506": 4,
+        "R805": 3,
+        "R803": 3,
+        "R505": 1,
+        "R605": 1,
+        "R703": 1,
+        "R704": 1,
+        "R804": 1
+      },
+      "last_two_zero_hp_ticks": [
+        90557,
+        93680
+      ],
+      "clear_slot_1_based": 20,
+      "save_verified_tick": 93987,
+      "save_bytes": 46080,
+      "soft_reset_tick": 94030,
+      "display": "live Windows DWM sample",
+      "final_live_r100_updates": 3537,
+      "cap": 97994,
+      "final_frontier": "00000000",
+      "presentation": false,
+      "assistance": [
+        "recorded controls, positioning and warps",
+        "HP, enemy timing, rank and attack controls",
+        "enemy pre-defeats, event and gate shortcuts",
+        "skipped bombs, selected audio and effects, ending and credits shortcuts"
+      ]
+    },
+    "graphics": {
+      "source_base": "ddea9d2ba0f58999bd18e758ef228cfbcd2a4f3e",
+      "scope": "Separate Windows graphics process loading the single clear record made in this run.",
+      "slots_present": [
+        20
+      ],
+      "r100_entry": 519,
+      "cap": 1720,
+      "presentations": 1421,
+      "hidden": true,
+      "muted": true
+    },
+    "open": [
+      "Ordinary combat and encounters bypassed by the route",
+      "Continuous Windows rendering, sound, gameplay and save coverage",
+      "Unassisted play through all stages"
+    ]
+  },
+  "milestone_62940d1f": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-21T19:56:56.643557+00:00",
     "full_verification_source": "62940d1f701f72788fd53e83fa9e54d1612a2793",
     "replay_source": "62940d1f701f72788fd53e83fa9e54d1612a2793",

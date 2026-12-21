@@ -5,6 +5,64 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="campaign-clear"></a>
+## 2026-12-22 · New Game through the clear save / 新游戏到通关存档
+
+A Windows CPU test based on `ddea9d2b` started New Game without an existing
+profile. We inserted an empty test card in Stage 2. One process followed the
+route through the final fights, saved in R022, reset using a live Windows
+display sample and ran another 3,537 active updates in R100. The run used
+no checkpoint restore. Native state logging covers updates 35,500 to 97,994.
+Earlier room and input observations cover startup. Graphics were off.
+
+基于 `ddea9d2b` 的 Windows CPU 测试从无存档的新游戏开始，第二关插入空测试卡。
+同一进程经过最终两场战斗，在 R022 存档，使用 Windows 实时显示计数完成重启，
+随后在 R100 又运行了 3,537 次有效更新。全程没有从检查点恢复，关闭画面显示。
+第 35,500 至 97,994 次更新有连续状态记录，更早的启动过程以房间和输入记录核对。
+
+| Event / 事件 | Update / 更新序号 |
+| --- | --- |
+| R200 / 第二关 | 60991 |
+| Final two HP transitions / 最后两场首领体力归零 | 90557, 93680 |
+| Slot 20 write verified / 第 20 格写入校验完成 | 93987 |
+| Soft reset / 软重启 | 94030 |
+| R100 / 回到开场 | 94431 |
+
+The private harness positioned the player, prevented lethal damage, lowered
+enemy HP and rank, controlled some enemy decisions and skipped encounters,
+gates, bombs, selected effects and sounds, and the credits. It supplied a
+separate recorded controller poll during reset. The trace contains 20
+consecutive positive-to-zero HP transitions. The harness pre-marked 344
+placement rows as defeated. Some placements are conditional. These counts
+cannot establish how many fights are playable without assistance.
+
+私有测试工具调整站位、锁血、降低敌人体力和难度，控制部分敌人决策，并跳过部分
+战斗、门锁、炸弹、音效、特效和片尾。重启时单独提供了一次录制的手柄采样。
+日志中有 20 次连续更新间从正体力到零的变化。工具提前将 344 条配置记录标成已击败，
+其中有条件触发的配置。仅凭这些数字无法判断普通玩法可以打完多少场战斗。
+
+The 46,080-byte record passed the original format and checksum checks and
+points from R022 to R100. An earlier run on `8ef63ad9` created a valid
+record before a discontinuous desktop refresh counter interrupted its reset.
+In a separate, hidden and muted Windows graphics test on `ddea9d2b`, the
+only slot was a copy of the new record from the completed run. R100 loaded at update 519.
+By the cap of 1,720 updates, the program had presented 1,421 scene frames.
+
+通关记录共 46,080 字节，原格式和校验和均通过，记录从 R022 指向 R100。
+前一版 `8ef63ad9` 也写出了有效记录，随后因桌面刷新计数跳变在重启时中断。
+本次测试用 `ddea9d2b` 的 Windows 图形程序，只放入最新通关档的副本，隐藏窗口并静音，
+第 519 次更新进入 R100，到第 1,720 次更新共呈现 1,421 帧场景画面。
+
+Full regression on `8ef63ad9` covered 549 default and 23 additional native
+tests plus 11 Windows build targets. The changes in `ddea9d2b` passed four
+focused card and display checks. All 11 Windows targets were also rebuilt
+and verified on `ddea9d2b`. The public executable omits private route
+controls. Normal combat and continuous rendered play still need work.
+
+全量回归以 `8ef63ad9` 为准，覆盖常规 549 项、附加 23 项和 11 个 Windows
+构建目标。`ddea9d2b` 的记忆卡与显示改动另通过四项定向测试，11 个 Windows 目标也已重新构建并核验。
+公开程序不含私有路线控制，普通战斗和连续画面仍需完善。
+
 <a id="new-game-stage-two"></a>
 ## 2026-12-22 · New Game to Stage 2 / 从新游戏进入第二关
 
