@@ -41,6 +41,7 @@
 #include "../core/game_om35ef.h"
 #include "../core/game_om_plank.h"
 #include "../core/game_om382.h"
+#include "../core/game_om_r202_dagger.h"
 #include "../core/game_player_factory.h"
 #include "../core/game_actor_scroll_links.h"
 #include "../core/game_ray_static.h"
@@ -15062,7 +15063,8 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
     !model->parts_ready||((!call->request.actor||call->request.actor->bytes!=model->root.bytes)&&
       !(call->configuration_positioned&&!call->request.actor&&!call->request.bank&&call->request.index==0x36&&
         call->request.mode==-1&&call->request.selector==-1&&!call->configuration_positioned_yaw&&
-        gh_om3be_em0b_registered_owner(model,NULL))))
+        gh_om3be_em0b_registered_owner(model,NULL))&&
+      !gh_om_r202_dagger_impact_request(model,call)))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
      .random=&s->b.init->random,.model=model,.atan_coeff=s->b.camera_envelope->atan_coeff};

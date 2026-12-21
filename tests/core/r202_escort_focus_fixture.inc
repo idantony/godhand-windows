@@ -1,3 +1,6 @@
+#ifdef GH_TEST_R202_ESCORT29
+#include "r202_escort29_fixture.inc"
+#endif
 static gh_player_target_status r202_escort_focus_misdirect(void*context,uint32_t handle,gh_title_player_view*out,uint32_t*pc)
 {(void)handle;*out=*(const gh_title_player_view*)context;*pc=0;return GH_PLAYER_TARGET_OK;}
 /* Enter the original 0D through the self-target choice, preserving
@@ -72,6 +75,9 @@ static void check_r202_escort_focus(gh_enemy_actor*a,gh_game_title_player*player
   if(!foreign&&seed==9)check_r202_escort_0d_fx(a,player,room,opacity,elf,elf_size);
 #endif
   C(word(p+0x2f4)==(foreign?((last&1)?0x600u:0x500u):((last&1)?0x2900u:0xd00u))&&word(p+0x16dc)==(foreign?0u:50u)&&word(p+0x16e0)==(foreign?30u:0u));
+#ifdef GH_TEST_R202_ESCORT29
+  if(!foreign&&seed==3)check_r202_escort29(a,player,room,opacity,elf,elf_size);
+#endif
   if(word(p+0x2f4)==0xd00)check_r202_escort_0d(a,player,room,opacity,elf,elf_size,&targets);
  }
  memcpy(p,saved,bytes);*init=*saved_init;a->motion.motion=idle;a->timers=timers;memcpy(player->view.bytes,player_saved,sizeof(player_saved));free(saved);free(saved_init);

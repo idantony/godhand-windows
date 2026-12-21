@@ -49,16 +49,31 @@ static inline int gh_r202_escort_combo(const gh_actor_model*m,const gh_title_pla
    t->b.resource_bytes>=row+12&&t->motion.offset==gh_r202_entry_word(r+row)&&
    (t->sequence_offset==gh_r202_entry_word(r+row+4)||t->sequence_offset==gh_r202_entry_word(r+row+8));
 }
-/* Both calls attach CORE58:2 to part zero. 15A8 schedules the dust
- * at frame 19 and 15C8 starts it on the first recovery sample. */
+/* The Take overwrites 2F4 before the death or hurt motion binds.
+ * Keep checking the actual interrupted MD2 call after that write. */
+static inline int gh_r202_escort_attack_clip(const gh_actor_model *model,const gh_title_player_view *actor,int post)
+{
+ if(!gh_r202_escort_model(model,actor))return 0;
+ const gh_actor_motion *m=model->motion_owner;
+ const gh_enemy_entry *e=model->enemy_entry;
+ const uint32_t mode=gh_r202_entry_word(actor->bytes+0x2f4);
+ if(!m||m->b.model!=model||m->start_frame_bits||m->flags||
+    !gh_actor_motion_matches_enemy_call(e,m,0,1,0))return 0;
+ if((post||mode==0x11500)&&m->blend_frames==10&&m->b.resource_bytes>=0x15e4&&
+    m->motion.offset==gh_r202_entry_word(e->resource.bytes+0x15dc)&&
+    m->sequence_offset==gh_r202_entry_word(e->resource.bytes+0x15e0))return 1;
+ return (post||mode==0x12b00)&&gh_r202_escort_combo(model,actor,0);
+}
+/* CORE58:2 attaches to part zero at frame 19 of 15A8 or the first
+ * recovery sample of 15C8 (rush) and 1630 (knife throw). */
 static inline int gh_r202_escort_evade_root(const gh_actor_model*m,const gh_title_player_view*a)
 {
  if(!gh_r202_escort_model(m,a))return 0;
  const gh_actor_motion*t=m->motion_owner;const gh_enemy_entry*e=m->enemy_entry;const gh_object_view*r=&e->resource;const uint8_t*p=a->bytes;
  const uint32_t state=gh_r202_entry_word(p+0x2f4);
- const int recovery=state==0x70d00u;
+ const int recovery=state==0x70d00u||state==0x50c00u;
  if(!recovery&&state!=0x01010a00u&&state!=0x10a00u)return 0;
- const size_t row=recovery?0x15c4:0x15a4;
+ const size_t row=state==0x50c00u?0x162c:recovery?0x15c4:0x15a4;
  const unsigned flags=recovery?0u:0x40u;
  const float frame=recovery?0.0f:19.0f;
  if(!t||t->b.model!=m||t->b.work!=e->b.work||!t->bound||!t->complete||!t->sequence_valid||

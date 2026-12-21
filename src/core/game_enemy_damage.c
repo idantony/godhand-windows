@@ -5876,7 +5876,7 @@ static int escort_square_take(const gh_enemy_actor *enemy,const gh_title_player_
  if(!gh_r202_escort_model(m->b.model,a)||!registered_player_take(enemy,body,player,0x203)||
     p[0x17b8]!=2||p[0x17b9]!=2||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
     !owned_reaction_invocation(enemy)||!square_combo_packet(body)||word(body->bytes+0x4c)!=3||
-    word(player->bytes+0x2f4)!=0x10b00||half(p+0x3ac)||p[0x17c3]||word(p+0x6ec)||word(p+0x6f0)||
+    word(player->bytes+0x2f4)!=0x10b00||p[0x17c3]||word(p+0x6ec)||word(p+0x6f0)||
     (word(p+0x16d0)&0x46020u)||(word(p+0x16d4)&0x180040u)||
     !(number(p+0x1740)<=0)||!(number(p+0x1734)<=0)||!(number(p+0x17cc)<=0))return 0;
  const uint32_t state=word(p+0x2f4);
@@ -5884,9 +5884,13 @@ static int escort_square_take(const gh_enemy_actor *enemy,const gh_title_player_
     const uint32_t saved=word(p+0x17ac);
     if(!saved||saved>0x7fff||word(p+0x17b4)!=3||half(p+0x54a)!=(saved>3?saved-3:0)||
        state!=(saved>3?1u:2u))return 0;
- }else if(state!=0x16b00u&&state!=0x16c00u)return 0;
- return m->b.resource_bytes>=0x1800&&m->motion.offset==word(m->b.resource+0x17f8)&&
-    m->sequence_offset==word(m->b.resource+0x17fc)&&!m->start_frame_bits&&m->blend_frames==10&&
+ }
+ const unsigned flags=half(p+0x3ac);
+ const int standing=(post||state==0x16b00u||state==0x16c00u)&&!flags&&
+    m->b.resource_bytes>=0x1800&&m->motion.offset==word(m->b.resource+0x17f8)&&
+    m->sequence_offset==word(m->b.resource+0x17fc)&&!m->start_frame_bits&&m->blend_frames==10;
+ const int strike=flags==0x800&&gh_r202_escort_attack_clip(m->b.model,a,post);
+ return (standing||strike)&&
     !m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&m->sequence_time>=0&&
     m->sequence_time<(float)m->motion.frames;
 }

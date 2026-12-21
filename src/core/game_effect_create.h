@@ -134,6 +134,7 @@ gh_effect_status gh_effect_create_enemy_impact_begin_00306838(gh_effect_create_c
  const uint32_t world_xyz[3]);
 /* Original 109928 part4 impact, bank0/index3, unit scale and zero Euler. */
 /* Original grounded item sparkle, bank 0 and index 1B. */
+gh_effect_status gh_effect_create_om365_impact_begin_00306838(gh_effect_create_call *,const uint32_t world_xyz[3]);
 gh_effect_status gh_effect_create_om364_blast_begin_00306838(gh_effect_create_call *,const uint32_t world_xyz[3]);
 gh_effect_status gh_effect_create_om_sparkle_begin_00306838(gh_effect_create_call *,const uint32_t world_xyz[3]);
 gh_effect_status gh_effect_create_om30a_break_begin_0018c580(gh_effect_create_call *,const uint32_t[3]);

@@ -24,5 +24,7 @@ static int r202_escort_death_owner(const gh_enemy202_move *s,const uint8_t *p)
     half(p+0x570)==0xffff&&word(p+0x574)==2&&!m->original_call.complete;
  }
  return mode==2&&!p[0x2f6]&&(s->death_phase==0||s->death_phase==1)&&
-  completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x17f8)&&!m->step_stage&&!m->sequence_stage&&!m->sequence_pending;
+  ((completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x17f8))||
+   gh_r202_escort_attack_clip(m->b.model,&a->entry.object.view,1))&&
+  !m->step_stage&&!m->sequence_stage&&!m->sequence_pending;
 }

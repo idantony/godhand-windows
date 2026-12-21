@@ -10,6 +10,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
+#include "game_actor_motion_r202_escort29.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_r202_charge.h"
 #include "game_actor_motion_r202_grab_receiver.h"
@@ -28,6 +29,7 @@
 #include "enemy_se_banks.h"
 #include "native_frontier_summary.h"
 #include "game_om_frame.h"
+#include "game_om_r202_dagger.h"
 #include "game_om3bb.h"
 #include "game_om31f.h"
 #include "game_om35ef.h"
@@ -65,6 +67,7 @@ struct voice {
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_em0b_projectile,em0b_projectile_detached;gh_object_view em0b_projectile_resource;
  uint8_t registered_r204_fire;gh_object_view r204_fire_resource;
+ uint8_t registered_r202_dagger;gh_object_view r202_dagger_resource;
  uint8_t registered_r404_press;gh_object_view r404_press_resource;
  uint8_t registered_r202_reaction;gh_object_view r202_reaction_resource;
  uint8_t registered_r206_rock;gh_object_view r206_rock_resource;
@@ -3731,6 +3734,7 @@ static int r202_escort_cue(const struct voice *v,const gh_sequence_sound_proof *
  const uint8_t *p=model->root.bytes,*r=origin->resource;
  if(!gh_r202_escort_model(model,&e->object.view)||p[0x17c3])return 0;
  const uint32_t state=w(p+0x2f4);
+ if(leap&&state==0x12900)return gh_r202_escort29_clip(model,&e->object.view);
  if(attack&&(state==0x12b00||state==0x32b00))
   return gh_r202_escort_combo(model,&e->object.view,state==0x32b00);
  if(state==0x50d00||(attack&&state==0x11500))return gh_r202_escort_strike(model,&e->object.view);
@@ -5353,9 +5357,26 @@ static int r101_om364_fuse_loop(const struct voice *v,int16_t bank,int16_t progr
     w(p+36)==0x402u&&w(p+40)==0xffffu&&!w(p+44);
 }
 
+static int r202_dagger_voice_live(const struct voice *v)
+{
+ if(!v->registered_r202_dagger||!v->model||!v->source_owner||v->part_index!=-1)return 0;
+ const gh_om_factory *factory=NULL;const gh_om_object *o=gh_om_r202_dagger_owner(v->model,&factory);
+ const gh_object_view *r=&v->r202_dagger_resource;
+ return o&&factory==v->object_factory&&o->handle==v->object_handle&&o->resource.bytes==r->bytes&&o->resource.file_extent==r->file_extent&&
+  o->resource.source.owner==r->source.owner&&o->resource.source.owner_identity==r->source.owner_identity&&o->resource.source.generation==r->source.generation&&
+  !gh_game_objects_validate_source(o->resource_manager,&r->source,r->bytes,r->file_extent);
+}
+static int r202_dagger_voice_profile(const struct voice *v,int16_t bank,int16_t program,const uint8_t *p,const uint8_t *sample)
+{
+ if(!r202_dagger_voice_live(v)||bank||(program!=0x101&&program!=0x102)||v->requested_bank||v->requested_program!=0x101)return 0;
+ return w(p)==((uint32_t)(uint16_t)program<<16)&&w(p+4)==0x0406007fu+(unsigned)(program-0x101)&&w(p+8)==0x250&&w(p+12)==0x00200000u&&w(p+16)==0x006e006eu&&
+  w(p+20)==0x005a0040u&&w(p+24)==0x0080ff00u&&w(p+28)==0x00060000u&&w(p+32)==(program==0x101?0x00040104u:0x00040004u)&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44)&&
+  (!sample||(w(sample)==0x794e0u&&w(sample+4)==14000u&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+}
 static int radial_or_om364_one_shot(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *row,const uint8_t *sample)
 {
+ if(v->registered_r202_dagger)return r202_dagger_voice_profile(v,bank,program,row,sample);
  const gh_actor_model *model=v->model;
  if(!v->source_owner||!model||!model->work||v->part_index!=-1||bank||
     v->requested_program!=program||!model->root.bytes)return 0;
@@ -7157,7 +7178,7 @@ gh_voice_status gh_se_voice_update_ts_002cbf48(gh_se_voice_engine *s,uint32_t ha
 }
 
 static int source_inside(const uint8_t*base,size_t bytes,const uint8_t*ptr,size_t n){return base&&ptr&&(uintptr_t)ptr>=(uintptr_t)base&&(uintptr_t)ptr-(uintptr_t)base<=bytes&&n<=bytes-((uintptr_t)ptr-(uintptr_t)base);}
-static gh_voice_status source_position(struct voice*v,int offset){const uint8_t*p;if(v->registered_r202_reaction&&!r202_reaction_voice_live(v))return GH_VOICE_ARGUMENT;if(v->registered_r407_scroll==1){const gh_scene_mesh_object*o=NULL;gh_title_player_view root;if(!r407_scroll_live(v)||gh_scene_meshes_registered_root(v->scroll_meshes,v->scroll_handle,&o,&root))return GH_VOICE_ARGUMENT;float position[4];memcpy(position,root.alias_f0,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}if(!v->model)return GH_VOICE_ARGUMENT;if(v->model->native_identity!=v->model||!v->model->bound)return GH_VOICE_ARGUMENT;if(v->object_handle){if(v->finite_source_known&&v->finite_source.kind==0x350){if(!om350_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_finite_voice&&v->requested_bank==2&&v->requested_program==0xc8){if(!r305_bark_live(v,v->finite_resource,v->finite_resource_bytes))return GH_VOICE_ARGUMENT;}else if(v->registered_em0b_projectile){if(!r203_em0b_projectile_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r204_fire){if(!r204_3bb_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r404_press){if(!r404_press_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r206_rock==1){if(!r206_rock_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_ol29){if(!ol29_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_om363_ground){if(!om363_ground_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_item_spawn){if(!registered_item_spawn_live(v))return GH_VOICE_ARGUMENT;}else{const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);if(!object||object->handle!=v->object_handle||factory!=v->object_factory)return GH_VOICE_ARGUMENT;}}if(v->part_index<0){p=v->model->root.alias_f0;if(!source_inside(v->model->root.bytes,v->model->root.size,p,16))return GH_VOICE_BOUNDS;}else{if((unsigned)v->part_index>=v->model->part_count)return GH_VOICE_BOUNDS;gh_actor_part*part=v->model->parts+v->part_index;p=part->alias_f0;if(!source_inside(part->bytes,0x220,p,16))return GH_VOICE_BOUNDS;}float position[4];memcpy(position,p,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;if(!isfinite(position[1]))return GH_VOICE_UNSUPPORTED;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}
+static gh_voice_status source_position(struct voice*v,int offset){const uint8_t*p;if(v->registered_r202_reaction&&!r202_reaction_voice_live(v))return GH_VOICE_ARGUMENT;if(v->registered_r407_scroll==1){const gh_scene_mesh_object*o=NULL;gh_title_player_view root;if(!r407_scroll_live(v)||gh_scene_meshes_registered_root(v->scroll_meshes,v->scroll_handle,&o,&root))return GH_VOICE_ARGUMENT;float position[4];memcpy(position,root.alias_f0,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}if(!v->model)return GH_VOICE_ARGUMENT;if(v->model->native_identity!=v->model||!v->model->bound)return GH_VOICE_ARGUMENT;if(v->object_handle){if(v->finite_source_known&&v->finite_source.kind==0x350){if(!om350_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_finite_voice&&v->requested_bank==2&&v->requested_program==0xc8){if(!r305_bark_live(v,v->finite_resource,v->finite_resource_bytes))return GH_VOICE_ARGUMENT;}else if(v->registered_em0b_projectile){if(!r203_em0b_projectile_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r204_fire){if(!r204_3bb_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r202_dagger){if(!r202_dagger_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r404_press){if(!r404_press_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r206_rock==1){if(!r206_rock_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_ol29){if(!ol29_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_om363_ground){if(!om363_ground_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_item_spawn){if(!registered_item_spawn_live(v))return GH_VOICE_ARGUMENT;}else{const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);if(!object||object->handle!=v->object_handle||factory!=v->object_factory)return GH_VOICE_ARGUMENT;}}if(v->part_index<0){p=v->model->root.alias_f0;if(!source_inside(v->model->root.bytes,v->model->root.size,p,16))return GH_VOICE_BOUNDS;}else{if((unsigned)v->part_index>=v->model->part_count)return GH_VOICE_BOUNDS;gh_actor_part*part=v->model->parts+v->part_index;p=part->alias_f0;if(!source_inside(part->bytes,0x220,p,16))return GH_VOICE_BOUNDS;}float position[4];memcpy(position,p,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;if(!isfinite(position[1]))return GH_VOICE_UNSUPPORTED;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}
 static int remap_bank_program(int16_t program){int p=program;return (p>=200&&p<=232)||(p>=0xee&&p<=0xef)||(p>=0xf2&&p<=0xf3)||(p>=0xf8&&p<=0xf9)||p==0xea||p==0x109||p==0x10b;}
 static int scene_door_open_profile(const struct voice *v)
 {
@@ -7705,6 +7726,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     w(model->root.bytes+0x2f4)==0x0701&&!h(model->root.bytes+0x54a)&&(h(model->root.bytes+0x3ac)&0x100u)&&
     w(model->root.bytes+0x17b4)==24&&(part!=-1||!registered_opening_lethal_critical(model)))
     return unsupported(s,0x2cbf78);
+ const gh_om_object *dagger_impact=NULL;const gh_om_factory *dagger_factory=NULL;
+ if(index==64&&!bank&&program==0x101&&h(model->root.bytes+0x2fe)==0x365){
+  if(origin||part!=-1||!gh_om_r202_dagger_sound_request(model,(const gh_motion_sound_request*)key)||
+    !(dagger_impact=gh_om_r202_dagger_owner(model,&dagger_factory)))return unsupported(s,0x2cbf78);
+ }
  const gh_om_object*em0b_projectile=NULL;const gh_om_factory*em0b_factory=NULL;
  if(index==64&&model->root.original_vtable214==0x4290c8){
   if(origin||part!=-1||!gh_om3be_em0b_sound_request(model,(const gh_motion_sound_request*)key)||
@@ -7761,6 +7787,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;v->attached_room=model->work?model->work->room:0;if((!bank&&(program==0x106||program==0x107)&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
   if(!origin&&owner&&part==-1&&bank==1&&program==0x2a)v->r202_take=(uint8_t)r202_take_start(model);
   if(r202_reaction_birth){v->registered_r202_reaction=1;v->r202_reaction_resource=model->enemy_entry->resource;}
+  if(dagger_impact){v->registered_r202_dagger=1;v->object_factory=dagger_factory;v->object_handle=dagger_impact->handle;v->r202_dagger_resource=dagger_impact->resource;}
   if(em0b_projectile){v->registered_em0b_projectile=1;v->object_factory=em0b_factory;v->object_handle=em0b_projectile->handle;
    v->em0b_projectile_resource=em0b_projectile->resource;}
   if(falling350){v->info.bank=bank;v->info.program=program;v->object_factory=falling350_factory;v->object_handle=falling350->handle;v->finite_source=falling350->resource.source;v->finite_source_known=1;}

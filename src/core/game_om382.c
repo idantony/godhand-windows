@@ -948,6 +948,26 @@ int gh_om_r202_dagger_effect_request(const gh_actor_model *model,const gh_effect
  return index<2&&s->dagger_setup==index&&!p[0x2f4]&&p[0x2f5]==3&&!p[0x2f6]&&!p[0x2f7]&&
   call->request.bank==0x58&&call->request.index==(index?0x53:0x51)&&call->request.actor==&o->view&&call->request.mode==8&&call->request.selector==-1&&!call->configuration_model&&!call->attachment_selector&&!call->configuration_positioned;
 }
+/* 1CA524/1CA544: the detached effect and attached CORE101 retain
+ * distinct stable calls while either real consumer is suspended. */
+int gh_om_r202_dagger_impact_request(const gh_actor_model *model,const gh_effect_create_call *call)
+{
+ const gh_om_object *o=gh_om_r202_dagger_owner(model,NULL);if(!o||!call)return 0;
+ const gh_om382_state *s=(const gh_om382_state*)o->initialization;const uint8_t *p=o->view.bytes;
+ return call==&s->landing_effect&&call->active&&call->identity==call&&s->dagger_impact_stage==1&&
+  !p[0x2f4]&&p[0x2f5]==3&&p[0x2f6]==2&&!p[0x2f7]&&call->request.bank==0x58&&call->request.index==0x52&&
+  !call->request.actor&&call->request.mode==-1&&call->request.selector==-1&&call->configuration_positioned&&
+  !call->configuration_positioned_yaw&&!call->configuration_model&&!call->attachment_selector&&
+  !memcmp(call->configuration_positioned_position,o->view.alias_f0,12);
+}
+int gh_om_r202_dagger_sound_request(const gh_actor_model *model,const gh_motion_sound_request *q)
+{
+ const gh_om_object *o=gh_om_r202_dagger_owner(model,NULL);if(!o||!q)return 0;
+ const gh_om382_state *s=(const gh_om382_state*)o->initialization;const uint8_t *p=o->view.bytes;
+ return q==&s->landing_sound&&s->dagger_impact_stage==2&&s->landing_effect.complete&&
+  !p[0x2f4]&&p[0x2f5]==3&&p[0x2f6]==2&&!p[0x2f7]&&q->model==model&&q->actor==&o->view&&
+  !q->bank&&q->program==0x101&&!q->part&&!q->other_actor&&!q->argument7&&!q->argument8&&!q->sequence_owner&&!q->sequence_record_index&&!q->sequence_surface&&!memcmp(q->sequence_record,(uint8_t[12]){0},12);
+}
 static gh_object_step_status dagger_warning(gh_om382_state *s,const gh_om_frame_runtime *runtime,const gh_object_opacity_environment *env,uint32_t *pc)
 {
  const gh_title_player_view *player=env&&env->player_binding_known?env->current_player:NULL;
@@ -965,11 +985,28 @@ static gh_object_step_status dagger_flight(gh_om382_state *s,const gh_om_frame_r
 {
  const gh_om_object *o=gh_om_r202_dagger_owner(&s->common.model,NULL);if(o!=s->common.object)return stop(pc,0x1ca238,GH_OBJSTEP_UNSUPPORTED);
  uint8_t *p=o->view.bytes;
- if(p[0x2f4]||p[0x2f5]!=3||p[0x2f7]||p[0x2f6]>2)return stop(pc,0x1ca238,GH_OBJSTEP_UNSUPPORTED);
+ if(p[0x2f4]||p[0x2f5]!=3||p[0x2f7]||p[0x2f6]>3)return stop(pc,0x1ca238,GH_OBJSTEP_UNSUPPORTED);
  if(p[0x2f6]==2){
   if(!s->dagger_impact_stage){if(!runtime->release_effect)return stop(pc,0x306200,GH_OBJSTEP_UNSUPPORTED);
    gh_actor_motion_status status=runtime->release_effect(runtime->context,&o->view,8,2,pc);if(status)return stop(pc,*pc?*pc:0x306200,GH_OBJSTEP_UNSUPPORTED);s->dagger_impact_stage=1;}
-  return stop(pc,0x306838,GH_OBJSTEP_UNSUPPORTED); /*1CA524:positionedCORE58:52, thenCORE101.*/
+  if(s->dagger_impact_stage==1){
+   if(!s->landing_effect.active){uint32_t position[3];memcpy(position,o->view.alias_f0,12);
+    if(gh_effect_create_om365_impact_begin_00306838(&s->landing_effect,position))return stop(pc,0x306838,GH_OBJSTEP_ARGUMENT);}
+   if(!gh_om_r202_dagger_impact_request(&s->common.model,&s->landing_effect))return stop(pc,0x306838,GH_OBJSTEP_UNSUPPORTED);
+   if(!runtime->create_effect)return stop(pc,0x306838,GH_OBJSTEP_UNSUPPORTED);
+   gh_object_step_status status=runtime->create_effect(runtime->context,&s->landing_effect,&s->common.model,pc);if(status)return status;
+   if(!s->landing_effect.complete)return stop(pc,0x306838,GH_OBJSTEP_CALLEE);s->dagger_impact_stage=2;
+   s->landing_sound=(gh_motion_sound_request){.model=&s->common.model,.actor=&o->view,.program=0x101};
+  }
+  if(s->dagger_impact_stage==2){uint32_t handle=0;
+   if(!gh_om_r202_dagger_sound_request(&s->common.model,&s->landing_sound))return stop(pc,0x2cba48,GH_OBJSTEP_UNSUPPORTED);
+   if(!runtime->break_sound)return stop(pc,0x2cba48,GH_OBJSTEP_UNSUPPORTED);
+   if(runtime->break_sound(runtime->context,&s->landing_sound,&handle,pc))return stop(pc,*pc?*pc:0x2cba48,GH_OBJSTEP_UNSUPPORTED);
+   s->dagger_impact_stage=3;put_half(p+0x568,30);p[0x2f6]=3;
+  }
+ }
+ if(p[0x2f6]==3){const int16_t timer=(int16_t)((uint16_t)(p[0x568]|(uint16_t)p[0x569]<<8)-1u);put_half(p+0x568,(uint16_t)timer);
+  if(timer<=0){p[0x2f4]=1;p[0x2f5]=p[0x2f6]=p[0x2f7]=0;}*phase=6;return GH_OBJSTEP_OK;
  }
  if(*phase==1&&!p[0x2f6]){
   while(s->dagger_setup<2){const unsigned i=s->dagger_setup;gh_effect_create_call *call=&s->dagger_effect[i];

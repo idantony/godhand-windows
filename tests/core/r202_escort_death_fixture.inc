@@ -1,7 +1,7 @@
 #include "game_actor_motion_r202_escort_death.h"
 #include "game_hitarea_internal.h"
 #include "game_hitarea_frame.h"
-static gh_enemy_ems *r202_ed_owner;static const gh_room_state *r202_ed_room;static unsigned r202_ed_choice,r202_ed_stamp,r202_ed_cues,r202_ed_core;
+static gh_enemy_ems *r202_ed_owner;static const gh_room_state *r202_ed_room;static unsigned r202_ed_choice,r202_ed_stamp,r202_ed_cues,r202_ed_core,r202_ed_interrupt;
 static gh_enemy_manager_remove r202_ed_remove;
 static gh_actor_motion_status r202_ed_sound(void *context,const gh_motion_sound_request *q,uint32_t *handle,uint32_t *pc)
 {
@@ -38,10 +38,20 @@ static void verify_r202_escort_death(gh_enemy_actor *leader,const gh_title_playe
   gh_enemy_actor *enemy=live.enemy202;gh_actor_motion *m=&enemy->motion.motion;uint8_t *raw=actor->view.bytes;
   C(word(raw+0x548)==0x00940094&&enemy->entry.initialize.model.occurrence==2&&word(raw+0x564)==0x205);
   r202_next_release_storage=b->spawn_effect->storage;m->b.effect=r202_melee_next_release;m->b.context=&r202_next_release_storage;
-  m->b.sound=r202_ed_sound;m->b.sound_context=NULL;put(raw+0x2f4,0x6b00);gh_actor_motion_call wait={0};C(!gh_actor_motion_call_open_parameters_002a8578(&wait,m,&m->b,word(m->b.resource+0x17f8),word(m->b.resource+0x17fc),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&wait)&&wait.complete);raw[0x2f6]=1;
-  for(unsigned tick=0;tick<(stamp==1?18u:17u);tick++){int ended=0;gh_actor_motion_status st=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);if(!st)st=gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc);if(st)fprintf(stderr,"ED source stamp%u tick%u e%u pc%X\n",stamp,tick,st,pc);C(!st&&!ended);}
-  C(!r202_opening_half(raw+0x3ac)&&m->original_call.complete&&m->original_call.blend_frames==10&&m->original_call.release_previous);
-  put(raw+0x548,0x10094);put(raw+0x16d0,0x04008000);put(raw+0x16d4,0x08000000);put(raw+0x54c,0);put(raw+0x770,0);put(raw+0x1740,0);put(raw+0x1734,0);put(raw+0x17cc,0);
+  /* The two incoming hits interrupt different attacks at the same SEQ flag.
+   * Both retain a real invocation until the death call takes ownership. */
+  const unsigned attack=r202_ed_interrupt;
+  const size_t incoming=attack?(stamp==1?0x15f8:0x15dc):0x17f8;
+  const unsigned blend=attack&&stamp==1?3:10;
+  m->b.sound=r202_ed_sound;m->b.sound_context=NULL;
+  put(raw+0x2f4,attack?(stamp==1?0x2b00:0x1500):0x6b00);
+  gh_actor_motion_call wait={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&wait,m,&m->b,word(m->b.resource+incoming),
+    word(m->b.resource+incoming+4),0,blend,0,1)&&!gh_actor_motion_call_step_002a8578(&wait)&&wait.complete);
+  raw[0x2f6]=1;
+  for(unsigned tick=0;tick<(attack?12u:stamp==1?18u:17u);tick++){int ended=0;gh_actor_motion_status st=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);if(!st)st=gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc);if(st)fprintf(stderr,"ED source stamp%u tick%u e%u pc%X\n",stamp,tick,st,pc);C(!st&&!ended);if(attack&&r202_opening_half(raw+0x3ac)==0x800)break;}
+  C(r202_opening_half(raw+0x3ac)==(attack?0x800u:0u)&&m->original_call.complete&&m->original_call.blend_frames==blend&&m->original_call.release_previous);
+  put(raw+0x548,0x10094);put(raw+0x16d0,attack?0x04200002:0x04008000);put(raw+0x16d4,attack?0x08000400:0x08000000);put(raw+0x54c,0);put(raw+0x770,0);put(raw+0x1740,0);put(raw+0x1734,0);put(raw+0x17cc,0);
   raw[0x17b8]=2;raw[0x17b9]=2;raw[0x17ba]=0;raw[0x17bb]=1;raw[0x17bc]=0;raw[0x17bd]=1;
   gh_hitarea_object *body=&enemy->hitareas.units[0];init->hitarea_native->last_hit_actors[body->index]=pl;put(body->bytes+0x40,0);put(body->bytes+0x44,0x70064);put(body->bytes+0x4c,3);put(body->bytes+0x60,3);
   const gh_game_mt before=init->random;gh_enemy202_hit_call hit={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,pl,1,&pc);
@@ -58,6 +68,10 @@ static void verify_r202_escort_death(gh_enemy_actor *leader,const gh_title_playe
    if(bad==2)enemy->entry.resource.source.generation=epoch+1;enemy->entry.initialize.model.occurrence=2;*m=saved_motion;memcpy(raw,saved,actor->view.size);
   }
   unsigned seed=r202_ed_choice?5:2;gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt selected=init->random;uint32_t draw=0;C(!gh_game_mt_next_0030f348(&selected,&draw)&&!!(draw&1u)==r202_ed_choice);
+  /* Only the long waiting clip has played CORE82 before Take. Check
+   * the death cue against its own baseline in either case. */
+  const unsigned before_death=r202_pcm_count;
+  C(attack||before_death>=1);
   const size_t row=r202_ed_choice?0x1768:0x1760;gh_enemy202_move move={0};unsigned frames=0;r202_ed_cues=r202_ed_core=0;r202_ed_remove=(gh_enemy_manager_remove){0};
   m->b.sound=NULL;
   for(;frames<180;frames++){
@@ -72,7 +86,7 @@ static void verify_r202_escort_death(gh_enemy_actor *leader,const gh_title_playe
    C(!status&&move.original_returned);gh_game_effects_frame fx={0};gh_effect_status effect=gh_game_effects_frame_update_0030f228(&fx,&update);if(effect)fprintf(stderr,"ED FX age%u e%u pc%X\n",frames,effect,fx.frontier);C(!effect);
    if(!enemy->entry.published)break;
   }
-  C(frames<180&&r202_ed_cues==1&&r202_ed_core==1&&r202_ed_remove.stage==2&&word(raw+0x2f4)==0x40202u&&r202_pcm_count>=2);
+  C(frames<180&&r202_ed_cues==1&&r202_ed_core==1&&r202_ed_remove.stage==2&&word(raw+0x2f4)==0x40202u&&r202_pcm_count==before_death+1);
   fprintf(stderr,"PASS R202205 stamp%u row%zX trueGive7/3 HP1->0,8deny,soundpause/1MT/full%uMoves/COREB4PCM/root58:2/ordinaryfade/290770\n",stamp,row,frames+1);
   #ifdef GH_TEST_R202_ESCORT_RETIRE
   verify_r202_escort_retire(enemy,b,elf,elf_size,&update);
