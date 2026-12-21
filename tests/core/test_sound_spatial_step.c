@@ -94,5 +94,33 @@ int main(int argc,char**argv){C(argc==2||(argc==3&&!strcmp(argv[2],"--hardware-a
   gh_audio_output_destroy(output);
   puts("PASS real R102 bank 2 TS loop, mode 3 distance update and 30-frame fade");
  }
+ /* Real R604 TS[0], then axis-aligned boundary controls. */
+ size_t stage_size;uint8_t *stage=read_file(d,"st6/r604.dat",&stage_size);gh_bundle_entry ts;
+ C(!gh_bundle_open(stage,stage_size,&bundle)&&!gh_bundle_find(&bundle,"TS",0,&ts)&&ts.size>=0x60);
+ uint8_t segment[0x50];memcpy(segment,ts.bytes+16,sizeof segment);
+ C(!segment[0xd]&&segment[0xe]==2&&segment[0x24]==5);
+ scene.ts.bytes=segment;scene.ts.size=sizeof segment;scene.ts_count=1;control.ts_head2c=source;
+ work.room=0x604;
+ for(unsigned i=0;i<3;i++){
+  float a,b;memcpy(&a,segment+0x30+4*i,4);memcpy(&b,segment+0x40+4*i,4);
+  position[i]=(a+b)*.5f;
+ }
+ for(unsigned test=0;test<7;test++){
+  if(test==1){
+   float end[3]={0,0,8};memset(segment+0x30,0,12);memcpy(segment+0x40,end,12);
+  }
+  if(test){
+   const float points[][3]={{0,0,0},{0,0,8},{0,6.5f,4},{3,4,4},{0,0,4},{0,0,4}};
+   memcpy(position,points[test-1],12);
+  }
+  if(test==5)memset(segment+0x40,0,12);
+  if(test==6)scene.ts.size--;
+  *source=(gh_sound_ts_row){.flags0c=1};scene.ts_update_remaining=0;memcpy(player.alias_f0,position,12);
+  gh_sound_scene_status rc=gh_sound_spatial_step_002ca518(&scene,NULL,&work,&init,&camera,&player,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&frontier);
+  if(test==6){C(rc==GH_SOUND_SCENE_ASSET&&frontier==0x2c8ad8);break;}
+  C(!rc&&source->state13==(test==0||test==4)&&!!(source->flags0c&2u)==source->state13);
+  if(test==4)C(source->volume10==5);
+ }
+ free(stage);
  C(!gh_task_threads_destroy(threads)&&!gh_heap_used(h)&&!gh_heap_destroy(h));free(room);free(pack);gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS original R020 listener and R102 authored TS sphere, boundary, suspend gate and voice-start frontier");return 0;}

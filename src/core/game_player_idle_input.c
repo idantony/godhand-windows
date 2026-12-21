@@ -283,6 +283,23 @@ static gh_player_frame_status r700_area(gh_player_idle_input *s,int *found)
  return GH_PLAYER_FRAME_OK;
 }
 
+/* Original12C758 is shared by all three transcribed124370 input paths.
+ * A false type13 query returns normally. The genuine hit calls2DBE98;
+ * that active jump-prompt producer remains its exact next frontier. */
+gh_player_frame_status gh_game_player_area13_input_0012c758(
+ const gh_player_frame_bindings*b,uint32_t*pc)
+{
+ if(!b||!pc||!b->work||!b->player||!b->player->view.bytes||b->player->view.size<0x6a4)return GH_PLAYER_FRAME_ARGUMENT;
+ *pc=0;const uint8_t*p=b->player->view.bytes;
+ if(h((const uint8_t*)b->work+0x5b0)!=0x608||w(p+0x698)||w(p+0x6a0))return GH_PLAYER_FRAME_OK;
+ if(!b->auxiliary_bindings_known||b->aux_698||b->aux_6a0){*pc=0x12c758;return GH_PLAYER_FRAME_UNSUPPORTED;}
+ if(!b->scene_at||!b->player->view.alias_f0){*pc=0x2c2568;return GH_PLAYER_FRAME_UNSUPPORTED;}
+ int hit=0;const gh_scene_at_status e=gh_scene_at_type13_region_002c2568(b->scene_at,(const float*)b->player->view.alias_f0,NULL,&hit,pc);
+ if(e)return e==GH_AT_ARGUMENT?GH_PLAYER_FRAME_ARGUMENT:GH_PLAYER_FRAME_UNSUPPORTED;
+ if(hit){*pc=0x2dbe98;return GH_PLAYER_FRAME_UNSUPPORTED;}
+ return GH_PLAYER_FRAME_OK;
+}
+
 static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_input_mode mode){gh_player_frame_bindings*b=&s->b.frame;uint8_t*p=b->player->view.bytes,*heat=b->init->heat;const uint8_t*work=(const uint8_t*)b->work;uint32_t pc=0,flags;
  if(!s->phase&&mode!=REACTION_INPUT){
   int expired;
@@ -459,7 +476,7 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
   if(e)return fail(s,pc?pc:0x2dc108,e);
   s->phase=11;
  }
- if(s->phase==11){if(h(work+0x5b0)==0x608)return fail(s,0x2c2568,GH_PLAYER_FRAME_UNSUPPORTED);s->phase=12;}
+ if(s->phase==11){const gh_player_frame_status e=gh_game_player_area13_input_0012c758(b,&pc);if(e)return fail(s,pc?pc:0x12c758,e);s->phase=12;}
  if(s->phase==12){if(!p[0x61f]){if(mode==DODGE_INPUT)return done(s,out,0);if((int8_t)p[0x1601]>0||(int8_t)p[0x1602]>0)return done(s,out,0);if(!p[0x2f4]&&!p[0x2f5])return done(s,out,0);gh_player_frame_status e=cleanup(s);if(e)return e;return transition(s,out,0,0);}float angle=num(p+0x608),magnitude=num(p+0x60c);if(!isfinite(angle)||!isfinite(magnitude))return fail(s,0x1243a0,GH_PLAYER_FRAME_NUMERIC);unsigned next=angle<1.2217305f?(magnitude>=10000?2:1):angle>2.0943952f?3:0;if(!p[0x2f4]&&p[0x2f5]==next)return done(s,out,0);gh_player_frame_status e=cleanup(s);if(e)return e;return transition(s,out,next,next==2&&(w(p+0x15f4)&0x4000)?1:0);}
  return fail(s,0x123938,GH_PLAYER_FRAME_ARGUMENT);
 }

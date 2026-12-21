@@ -1262,6 +1262,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("static-mesh-program10-packets", "tests/assets/test_static_mesh_program10_packets.c", "iso"),
         ("game-object-static", "tests/core/test_game_object_static.c", "iso"),
         ("scene-at-units", "tests/core/test_scene_at_units.c", "iso"),
+        ("r608-area", "tests/core/test_r608_area.c", "iso"),
         ("game-collision-scroll", "tests/core/test_game_collision_scroll.c", "iso"),
         ("game-scenario-exec", "tests/core/test_game_scenario_exec.c", "none"),
         ("game-scenario-soft-event", "tests/core/test_game_scenario_soft_event.c", "none"),

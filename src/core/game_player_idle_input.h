@@ -36,6 +36,10 @@ gh_player_frame_status gh_game_player_idle_input_00123938(gh_player_idle_input *
 /* Original 123938(player,1), ordinary evade cancel windows. */
 gh_player_frame_status gh_game_player_dodge_input_00123938(gh_player_idle_input *,
  const gh_player_idle_input_bindings *,int *original_return);
+/* Shared12C758 type13 input query; no-hit continues, positive jump prompt
+ * retains its original2DBE98 entry until that producer is recovered. */
+gh_player_frame_status gh_game_player_area13_input_0012c758(
+ const gh_player_frame_bindings *,uint32_t *frontier);
 /* Original mode1's SEQ bit10 window shares 123ACC's neutral target queries. */
 gh_player_frame_status gh_game_player_reaction_input_active_00123acc(
  gh_player_idle_input *,const gh_player_idle_input_bindings *,int *original_return);

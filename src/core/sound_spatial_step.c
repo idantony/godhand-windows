@@ -40,18 +40,49 @@ gh_sound_scene_status gh_sound_listener_update_002cc150(gh_sound_control*s,const
  if(fesetenv(&env))return fail(f,0x2cc150,GH_SOUND_SCENE_UNSUPPORTED);if(!good)return fail(f,0x30a8c8,GH_SOUND_SCENE_UNSUPPORTED);
  for(unsigned i=0;i<4;i++)s->listener_position_c0[i]=bits(position[i]);for(unsigned i=0;i<16;i++)s->listener_matrix_d0[i]=bits(matrix[i]);return GH_SOUND_SCENE_OK;
 }
+/* 2DAA40 rotates into the segment frame. Project onto its open axis
+ * directly and reconstruct the nearest point for the moving TS source.
+ * The two end planes and the radial boundary are excluded. */
+static gh_sound_scene_status ts_segment(const uint8_t *record,const float player[3],
+    gh_sound_ts_row *row,float source[4],uint32_t *frontier)
+{
+    float axis[3],relative[3],length2=0,dot=0;
+    for(unsigned i=0;i<3;i++){
+        float end=number(word(record+0x40+4*i));
+        if(!isfinite(end)||!isfinite(source[i])||!isfinite(player[i]))
+            return fail(frontier,0x2c8cf8,GH_SOUND_SCENE_ASSET);
+        axis[i]=sub(end,source[i]);
+        relative[i]=sub(player[i],source[i]);
+        length2=add(length2,mul(axis[i],axis[i]));
+        dot=add(dot,mul(relative[i],axis[i]));
+    }
+    if(!isfinite(length2)||!isfinite(dot))return fail(frontier,0x2c8cf8,GH_SOUND_SCENE_ASSET);
+    row->flags0c&=(uint8_t)~2u;
+    if(!(dot>0&&dot<length2))return GH_SOUND_SCENE_OK;
+    const float t=divide(dot,length2);
+    float distance2=0,point[3];
+    for(unsigned i=0;i<3;i++){
+        const float along=mul(axis[i],t);
+        const float delta=sub(relative[i],along);
+        point[i]=add(source[i],along);
+        distance2=add(distance2,mul(delta,delta));
+    }
+    const float distance=sqrtf(distance2);
+    if(distance<add((float)half(record+0x24),1.5f)){
+        row->flags0c|=2u;
+        row->volume10=(uint16_t)(uint32_t)distance;
+        memcpy(source,point,sizeof(point));
+    }
+    return GH_SOUND_SCENE_OK;
+}
+
 /* Original 2C8CF8 dispatches TS type 2 to the sphere check and type 3
  * to the bounded cylinder. Both require a strict radial intersection. */
 static gh_sound_scene_status ts_proximity(const uint8_t *record,const float player[3],
-    gh_sound_ts_row *row,uint32_t *frontier)
+    gh_sound_ts_row *row,float source[4],uint32_t *frontier)
 {
     const unsigned kind=record[0x0d];
-    if(kind==0&&record[0x0e]==2&&!memcmp(record+0x30,record+0x40,16)){
-        /* 2DAA40 needs 0 < longitudinal position < segment length.
-         * The authored duplicate endpoints give an empty open interval. */
-        row->flags0c&=(uint8_t)~2u;
-        return GH_SOUND_SCENE_OK;
-    }
+    if(kind==0&&record[0x0e]==2)return ts_segment(record,player,row,source,frontier);
     if((kind!=2&&kind!=3)||!record[0x0e])
         return fail(frontier,0x2c8cf8,GH_SOUND_SCENE_UNSUPPORTED);
 
@@ -104,10 +135,10 @@ static gh_sound_scene_status update_ts_row(gh_sound_ts_row *row,const uint8_t *r
         return GH_SOUND_SCENE_OK;
     }
     if(row->disabled12)return GH_SOUND_SCENE_OK;
-    const gh_sound_scene_status proximity=ts_proximity(record,position,row,frontier);
-    if(proximity)return proximity;
     float source[4];
     memcpy(source,record+0x30,sizeof(source));
+    const gh_sound_scene_status proximity=ts_proximity(record,position,row,source,frontier);
+    if(proximity)return proximity;
     switch(row->state13){
     case 0:
         if(row->flags0c&2u)row->state13=1;
@@ -169,6 +200,9 @@ static gh_sound_scene_status update_ts_rows(gh_sound_scene *scene,gh_se_voice_en
     while(scene->ts_update_remaining){
         gh_sound_ts_row *row=&scene->ts_rows[scene->ts_update_remaining-1];
         if(row->offset>scene->ts.size||scene->ts.size-row->offset<0x40)
+            return fail(frontier,0x2c8ad8,GH_SOUND_SCENE_ASSET);
+        const uint8_t *record=scene->ts.bytes+row->offset;
+        if(!record[0x0d]&&record[0x0e]==2&&scene->ts.size-row->offset<0x50)
             return fail(frontier,0x2c8ad8,GH_SOUND_SCENE_ASSET);
         gh_sound_ts_row next=*row;
         const gh_sound_scene_status status=update_ts_row(&next,scene->ts.bytes+row->offset,

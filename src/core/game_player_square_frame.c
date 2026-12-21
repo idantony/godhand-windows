@@ -217,7 +217,7 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
         f->idle_input_bindings,&found,&pc);
     if(prompt)return stop(s,pc?pc:0x2dc108,prompt);
    }
-   if(half(work+0x5b0)==0x608)return stop(s,0x2c2568,GH_PLAYER_FRAME_UNSUPPORTED);
+   {uint32_t at=0;const gh_player_frame_status area=gh_game_player_area13_input_0012c758(f,&at);if(area)return stop(s,at?at:0x12c758,area);}
   }
   if(p[0x61f]){
    const float angle=value(p+0x608),magnitude=value(p+0x60c);

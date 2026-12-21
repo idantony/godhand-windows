@@ -485,7 +485,7 @@ static gh_player_frame_status hurt_input_00123938(gh_game_player_frame *s)
    gh_player_frame_status prompt=gh_game_player_interact_prompt_002dc108(b->idle_input_bindings,&found,&pc);
    if(prompt)return fail(s,pc?pc:0x2dc108,prompt);
    put(p+0x6a4,0);
-   if(half(work+0x5b0)==0x608)return fail(s,0x2c2568,GH_PLAYER_FRAME_UNSUPPORTED);
+   {const gh_player_frame_status area=gh_game_player_area13_input_0012c758(b,&pc);if(area)return fail(s,pc?pc:0x12c758,area);}
   }
   if(p[0x61f]){
    /* Original 124378 dispatches movement directly after the hurt

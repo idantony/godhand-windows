@@ -1,4 +1,5 @@
 #include "scene_at_units.h"
+#include "game_scene_at_geometry.h"
 #include <stdlib.h>
 #include <string.h>
 #include <fenv.h>
@@ -239,6 +240,29 @@ gh_scene_at_status gh_scene_at_add_boss_message_002c2f90(gh_scene_at_manager *s,
  if(room!=0x605&&room!=0x803&&room!=0x804&&room!=0x805)return GH_AT_UNSUPPORTED;
  float xyz[1][3];memcpy(xyz,position,sizeof(xyz));
  return add_message_areas(s,room,memory,xyz,output,1,room==0x605?0x1001:0x1000);
+}
+
+/* Original2C2568 does NOT test the unit's enabled bit. It selects only
+ * kind13 in canonical tagged order, uses2C1D68's unattached shape copy,
+ * and writes exactlyXYZ of5C only after a genuine hit. */
+gh_scene_at_status gh_scene_at_type13_region_002c2568(gh_scene_at_manager*s,
+ const float point[3],float output[3],int*hit,uint32_t*pc)
+{
+ if(pc)*pc=0x2c2568;
+ if(!s||!s->ready||!point||!hit)return GH_AT_ARGUMENT;
+ *hit=0;gh_at_native_unit unit;gh_scene_at_status e=gh_scene_at_first_unit_002c30c0(s,&unit);
+ if(e){if(pc)*pc=0x2c30c0;return e;}
+ size_t seen=0,limit=gh_scene_at_native_unit_count(s);
+ while(unit.bytes){if(++seen>limit||unit.size!=0x9c){if(pc)*pc=0x2c30c8;return GH_AT_BOUNDS;}
+  if(unit.bytes[0x35]==13){
+   if(w(unit.bytes+0x48)){if(pc)*pc=0x2c1d68;return GH_AT_UNSUPPORTED;}
+   int inside;e=gh_scene_at_region_contains_001f83e8(unit.bytes+4,point,&inside);
+   if(e){if(pc)*pc=0x1f83e8;return e;}
+   if(inside){if(output)memcpy(output,unit.bytes+0x5c,12);*hit=1;if(pc)*pc=0;return GH_AT_OK;}
+  }
+  e=gh_scene_at_next_unit_002c30c8(s,unit,&unit);if(e){if(pc)*pc=0x2c30c8;return e;}
+ }
+ if(pc)*pc=0;return GH_AT_OK;
 }
 
 static float center_scalar(const void *p)

@@ -500,6 +500,9 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
     (!gh_om_placed_item_class(o,w->room)||o->initialization->stage!=4||
      (word(o->view.bytes+0x560)!=(word(o->source.bytes+0x20)?word(o->source.bytes+0x20)+0x300u:0xffffu)&&
       /* Room scripts assign these item IDs after OMS Init. */
+      !(w->room==0x604&&!word(o->source.bytes+0x20)&&
+        ((o->source.type==0x3da&&!memcmp(o->source.bytes+0x30,"CasketR",8)&&word(o->view.bytes+0x560)==0xa3a)||
+         (o->source.type==0x3dc&&!memcmp(o->source.bytes+0x30,"CasketG",8)&&word(o->view.bytes+0x560)==0x3d0)))&&
       !(w->room==0x600&&o->source.type==0x3dd&&!word(o->source.bytes+0x20)&&
         !memcmp(o->source.bytes+0x30,"pan001",7)&&word(o->view.bytes+0x560)==0xa50)&&
       !(o->source.type==0x3da&&!word(o->source.bytes+0x20)&&
