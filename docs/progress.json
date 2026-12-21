@@ -2,6 +2,336 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-21",
+    "native_receipt_created_utc": "2026-12-21T00:48:18.350236+00:00",
+    "full_verification_source": "19af47df836d5c3148bea71fce88d1382ad73003",
+    "native_tests_passed": 471,
+    "native_steps_passed": 1401,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 491,
+    "native_modules_prepared": 401,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Separate assisted Windows CPU runs with a private test overlay. No graphics presentation. Unassisted evidence remains scoped to earlier builds.",
+    "assisted_handoffs": {
+      "source": "19af47df",
+      "assisted": true,
+      "graphics_presented": false,
+      "via": [
+        "R101",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501",
+        "R503",
+        "R506",
+        "R505",
+        "R504",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R600"
+      ],
+      "controls": [
+        "Travel to R300 from R101",
+        "Fresh in-memory destination pages, health floor, keys, door callbacks and confirmations",
+        "R302 boss movement held and defeat marked",
+        "Selected enemies marked defeated, boss, lift and switch presets, R508 bridge ready and timed boarding trigger",
+        "Inject the authored exit pose after 16 R501 updates, preset R506, take the R505 JMP1 door callback, start at the R504 checkpoint and auto-confirm results"
+      ],
+      "skipped": [
+        "R303 intro",
+        "R302 boss motion and story beats",
+        "Selected events, including the R405 scripted exit",
+        "Ordinary fights, puzzle timing, R508 bridge closing and selected save prompts",
+        "R501 cannon logic, R505 room and rolling ball updates, R504 events 22-24 and R504 reverb request, R600 enemy placements"
+      ],
+      "states_before_final_room": [
+        3,
+        4,
+        5
+      ],
+      "preload_state_2": [
+        "R002"
+      ],
+      "completed_room_updates": [
+        103,
+        376,
+        376,
+        382,
+        376,
+        64,
+        227,
+        2,
+        189,
+        2,
+        367,
+        360,
+        361,
+        367,
+        376,
+        337,
+        372,
+        370,
+        372,
+        34,
+        1206,
+        2,
+        189,
+        2,
+        378,
+        369,
+        226,
+        16,
+        226,
+        226,
+        195,
+        32,
+        160,
+        2,
+        150,
+        2
+      ],
+      "loading_stop": {
+        "room": "R600",
+        "state": 3,
+        "first_tick": 10493,
+        "tick": 10501,
+        "frontier": "0x0030FE68",
+        "object": "0x41D"
+      }
+    },
+    "assisted_room_updates": {
+      "source": "19af47df",
+      "assisted": true,
+      "graphics_presented": false,
+      "state": 4,
+      "runs": [
+        {
+          "room": "R500",
+          "via": [
+            "R101",
+            "R500"
+          ],
+          "last_tick": 1643,
+          "updates": 759,
+          "enemy_rows": "all seven",
+          "enemies_cleared": false
+        },
+        {
+          "room": "R806",
+          "via": [
+            "R101",
+            "R806"
+          ],
+          "last_tick": 1843,
+          "updates": 979,
+          "trigger": "waiting for AT0"
+        }
+      ]
+    },
+    "stage5_control_runs": [
+      {
+        "room": "R504",
+        "stop_tick": 10074,
+        "frontier": "0x002CE588",
+        "control": "Long assisted route with the R504 reverb request enabled"
+      }
+    ],
+    "other_assisted_routes": [
+      {
+        "source": "19af47df",
+        "assisted": true,
+        "graphics_presented": false,
+        "via": [
+          "R101",
+          "R602",
+          "R021",
+          "R002",
+          "R021",
+          "R004",
+          "R700"
+        ],
+        "controls": "Direct R602 checkpoint with enemies defeated, skip events 26-28 and confirm results and map",
+        "completed_room_updates": [
+          103,
+          2,
+          204,
+          2,
+          150,
+          2
+        ],
+        "preload_state_2": [
+          "R002"
+        ],
+        "loading_stop": {
+          "room": "R700",
+          "state": 3,
+          "first_tick": 1319,
+          "tick": 1331,
+          "frontier": "0x002C3440"
+        }
+      },
+      {
+        "source": "19af47df",
+        "assisted": true,
+        "graphics_presented": false,
+        "via": [
+          "R101",
+          "R704",
+          "R021",
+          "R802"
+        ],
+        "controls": "Direct R704 checkpoint with enemies defeated, skip events 29-30 and confirm results. R802 enemy placements disabled",
+        "completed_room_updates": [
+          103,
+          34,
+          353
+        ],
+        "preload_state_2": [
+          "R802"
+        ],
+        "loading_stop": {
+          "room": "R802",
+          "state": 3,
+          "first_tick": 1294,
+          "tick": 1309,
+          "frontier": "0x002C3440"
+        }
+      },
+      {
+        "source": "19af47df",
+        "assisted": true,
+        "graphics_presented": false,
+        "via": [
+          "R101",
+          "R806",
+          "R801",
+          "R023",
+          "R022"
+        ],
+        "controls": "Direct R806, force AT0, skip event 32 and battle, mark enemies defeated, jump to R801, preset checkpoint, skip ambient effects and event 34. Decode the staff roll to EOF in the CPU sink",
+        "completed_room_updates": [
+          103,
+          2,
+          2,
+          5265
+        ],
+        "preload_state_2": [],
+        "loading_stop": {
+          "room": "R022",
+          "state": 3,
+          "first_tick": 6197,
+          "tick": 6204,
+          "frontier": "0x002C3440"
+        },
+        "movie_frames_decoded": 5350,
+        "staff_frames": 5260,
+        "cpu_replay_seconds": 6.11
+      },
+      {
+        "source": "19af47df",
+        "assisted": true,
+        "graphics_presented": false,
+        "via": [
+          "R101",
+          "R806",
+          "R801",
+          "R023",
+          "R022"
+        ],
+        "controls": "Direct R806, force AT0, skip event 32 and battle, mark enemies defeated, jump to R801, preset checkpoint, skip ambient effects and event 34. Skip the staff roll, retain the fades and room handoff",
+        "completed_room_updates": [
+          103,
+          2,
+          2,
+          4
+        ],
+        "preload_state_2": [],
+        "loading_stop": {
+          "room": "R022",
+          "state": 3,
+          "first_tick": 936,
+          "tick": 943,
+          "frontier": "0x002C3440"
+        },
+        "movie_frames_decoded": 90,
+        "staff_frames": 0,
+        "cpu_replay_seconds": 1.039
+      }
+    ],
+    "ending_control_runs": [
+      {
+        "room": "R802",
+        "control": "enemy 23A",
+        "frontier": "0x002905D0"
+      },
+      {
+        "room": "R806",
+        "control": "AT0 event 32",
+        "frontier": "0x000004D0"
+      },
+      {
+        "room": "R806",
+        "control": "enemy 256",
+        "frontier": "0x002905D0"
+      },
+      {
+        "room": "R801",
+        "control": "enemy 26A",
+        "frontier": "0x002905D0"
+      },
+      {
+        "room": "R801",
+        "control": "ambient ESP20",
+        "frontier": "0x00301C20"
+      },
+      {
+        "room": "R801",
+        "control": "queued scroll after event 33 bypass",
+        "frontier": "0x00146A18"
+      }
+    ],
+    "staff_us_codec_check": {
+      "source": "efe59ebe",
+      "muted": true,
+      "device": "waveOut",
+      "audio_sample_frames": 8249504,
+      "video_frames": 5260,
+      "elapsed_ms": 175437,
+      "video_eof": true,
+      "audio_done": true,
+      "graphics_presented": false
+    }
+  },
+  "milestone_7d6c77d8": {
+    "date": "2026-12-21",
     "native_receipt_created_utc": "2026-12-20T23:59:32.585047+00:00",
     "full_verification_source": "7d6c77d83231258d27ca5931fe1f7dc4ab7ba1fb",
     "native_tests_passed": 463,

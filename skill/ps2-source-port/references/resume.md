@@ -1,5 +1,18 @@
 # God Hand — active native source-port checkpoint
 
+## Final arenas and movie handoff, 2026-12-21
+
+* Source 19af47df passed 491 native checks and built 11 Windows targets.
+  Read docs/progress.json for assisted handoffs and matching controls.
+* R806 waits for AT0. Enabling the bosses still stops at 256 or 26A.
+  With battles, story events and R801 ambient effects suppressed and the
+  checkpoint set, R023 selects Movie 1 and reaches R022 initialization.
+  Keep both the full decode and skip variants. They differ by 5,261 ticks
+  and 5,260 pictures. The CPU sink completes PCM synchronously.
+* R600 object 41D, R700 Init and R802 Init are independent loading stops.
+  Keep the R504 reverb-enabled control and R500 all seven rows. R802
+  enters via a preload. R022 follows R023, independently of R021.
+
 ## Stage 5 branches, 2026-12-21
 
 * Source 7d6c77d8 passed 483 native checks and built 11 Windows targets.

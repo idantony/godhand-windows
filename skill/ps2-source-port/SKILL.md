@@ -732,6 +732,22 @@ Keep prompt skips local to the target room. A global skip can consume the
 next recorded confirmation and divert a later route. Preserve one control
 with the fight or prop enabled, then use a separate assisted run to advance.
 
+## Verify movies on an assisted route
+
+Use three checks when a long movie blocks repeated testing.
+
+1. Decode from the supplied media at normal speed with muted audio. Check
+   the sample count, picture count, real video EOF and device completion.
+2. In the CPU harness, keep one counter per clip and a separate total.
+   Reset the clip counter on the first timestamp. A clock or poll tape for
+   the opening logo cannot drive later clips. Fast decoding still has to
+   consume each picture and the real EOF before resuming the room task.
+3. In a private test build, skip only the movie and retain the original
+   fades, waits and room handoff. Compare the next room, its first state
+   and the actual stop with the full decode. Record skipped events,
+   checkpoint flags and enemy overrides separately from media timing.
+   Never infer visible playback or combat completion from a CPU sink.
+
 ## Shorten the verification loop
 
 * For each blocked encounter, run three variants from the same entry.

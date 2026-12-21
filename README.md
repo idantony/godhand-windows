@@ -9,12 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**An assisted test reached Stage 6 loading from the Stage 5 boss room.**
-It skipped combat and story events, used the results screen and map, then
-stopped at an R600 object. A separate run crossed all ten Stage 4 rooms
-and continued through R500, R507 and R508 to R501 loading. Both runs
-were headless. A continuous Stage 5 clear remains unverified.
-[Routes, test controls and remaining work](docs/PROGRESS.md#stage5-routes)
+**A Windows CPU test decoded the full staff roll and reached the final results room.**
+It used a direct jump to R806, skipped both boss fights and story events,
+and reached R022 loading. Separate tests reached Stage 6, 7 and 8 loading.
+These runs used a headless test harness. Normal campaign play, final scoring
+and a clear save remain unverified.
+[Routes and test controls](docs/PROGRESS.md#staff-roll)
 
 ### Earlier builds
 
@@ -649,11 +649,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**Windows 辅助测试已从第五关 Boss 房经结算和地图进入第六关加载。**
-这条独立测试跳过了战斗和剧情，在 R600 创建物件时停止。另一条长路线
-穿过第四关全部十个房间，经过 R500、R507 和 R508，抵达 R501 加载。
-两条测试均未显示画面，尚未验证第五关连续通关。
-[路线、辅助条件和待完成项](docs/PROGRESS.md#stage5-routes)
+**Windows CPU 回放已完整解码片尾，进入最终结算房间加载。**
+这次测试直达 R806，跳过两场 Boss 战和剧情，抵达 R022。另有三条独立路线
+分别进入第六、七、八关加载。测试没有显示画面，正常通关、最终计分和通关
+存档仍待验证。
+[测试路线与辅助条件](docs/PROGRESS.md#staff-roll)
 
 ### 历史版本
 

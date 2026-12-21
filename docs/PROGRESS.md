@@ -5,6 +5,46 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="staff-roll"></a>
+## Staff roll and late stages / 片尾与后期关卡
+
+Source `19af47df` passed 471 standard and 20 optional native tests.
+All 11 Windows targets built. The runs below used private developer controls,
+a local disc and the Windows CPU replay harness. No graphics were presented.
+
+* **Ending.** Direct travel to R806, force the trigger and skip the first fight.
+  Take the native transition to R801, suppress ambient effects, start with its
+  checkpoint set, mark placements defeated and skip the closing event. R023
+  selected the staff movie, waited for EOF, faded and handed off to R022.
+  The test decoded 90 logo frames and 5,260 staff frames in 6.11 s. A second
+  run skipped the reel and reached the same stop in 1.04 s. Both stop at
+  R022 initialization (0x002C3440). CPU timing excludes actual playback.
+* **Playback.** On `efe59ebe` the muted US staff reel delivered 5,260
+  pictures to a test callback and 8,249,504 stereo sample frames to waveOut
+  in 175.44 s. Video EOF and device completion were both observed.
+* **Stage 5.** The R101 to R600 route now covers 36 completed visits,
+  including repeated results rooms. It bypasses the cannon and rolling-ball
+  sequences, selects doors and suppresses an R504 reverb request. Restoring
+  that request can stop at 0x002CE588. R600 stops on object 41D.
+  A separate R500 run kept all seven enemy rows for 759 room updates.
+* **Stage 6 and 7 exits.** From an R602 checkpoint, the results and map
+  path reaches R700. From R704 the short results path reaches R802 through
+  the preload state. Both use defeated placements and skip story events.
+  Keeping R802 enemies stops at type 23A.
+* **Battle controls.** R806 waited 979 room updates for its trigger.
+  Active enemy creation still stops at type 256 in R806 and 26A in R801.
+  These tests establish neither playable final fights nor a continuous clear.
+
+在 Windows 无画面回放中，测试从 R806 直达终盘，跳过两场战斗和剧情，
+预置 R801 检查点并关闭该房间环境效果。R023 完整解码片尾后淡出，进入
+R022 的初始化入口。完整解码用时 6.11 秒，跳过影片用时 1.04 秒。独立的
+美版静音播放耗时 175.44 秒，视频与音频均正常结束。
+
+第五关长路线跳过大炮、滚石和一次混响请求，在 R600 物件 41D 处停止。
+第六、七关的独立检查点分别经结算进入 R700 和 R802。恢复敌人后仍有
+创建缺口，尚未验证正常 Boss 战、连续通关或通关存档。详细条件和逐房间
+更新次数见 [progress.json](progress.json)。
+
 <a id="stage5-routes"></a>
 ## Stage 5 routes and Stage 6 loading / 第五关路线与第六关加载
 
