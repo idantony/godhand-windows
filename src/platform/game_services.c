@@ -219,6 +219,7 @@ struct gh_game_services {
  uint32_t r206_task_frontier;
  gh_r207_allocation r304_work;gh_om_runtime_create r304_mount;
  uint8_t r304_init_stage;uint32_t r304_task_frontier;
+ gh_r207_allocation r607_work;gh_enemy_ems_set_call r607_set;uint8_t r607_stage,r607_cursor,r607_spawn_phase,r607_door_cursor;
  gh_r207_allocation r606_work;uint32_t r606_frontier;uint8_t r606_stage,r606_cursor;
  gh_r207_allocation r600_work;gh_om_runtime_create r600_mount;uint32_t r600_frontier;uint8_t r600_stage,r600_cursor;
  gh_r207_allocation r300_work;
@@ -491,6 +492,9 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  if(s->r606_work.pointer&&gh_heap_release(s->b.assets->heap,s->r606_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
  s->r606_work=(gh_r207_allocation){0};s->r606_frontier=0;s->r606_stage=s->r606_cursor=0;
+ if(s->r607_work.pointer&&gh_heap_release(s->b.assets->heap,s->r607_work)!=GH_MEM_OK)
+  return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
+ s->r607_work=(gh_r207_allocation){0};s->r607_set=(gh_enemy_ems_set_call){0};s->r607_stage=s->r607_cursor=s->r607_spawn_phase=s->r607_door_cursor=0;
  s->r300_load=(gh_object_resource_load){0};
  s->r300_init_stage=0;s->r300_task_frontier=0;
  if(s->r304_work.pointer&&gh_heap_release(s->b.assets->heap,s->r304_work)!=GH_MEM_OK)
@@ -4038,6 +4042,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
  }
  if(exit_index>=0){
   switch(room){
+  case 0x607:if(services->r607_stage!=8||!services->r607_work.pointer)return GH_AT_UNSUPPORTED;break;
   case 0x503:if(services->r503_stage!=5||!services->r503_work.pointer)return GH_AT_UNSUPPORTED;break;
   case 0x509:if(services->side_encounter_stage!=2||!services->side_encounter_work.pointer)return GH_AT_UNSUPPORTED;break;
   case 0x802:if(services->side_encounter_stage!=2||!services->side_encounter_work.pointer)return GH_AT_UNSUPPORTED;break;
@@ -9390,6 +9395,48 @@ static gh_scene_status room_final_arena_init(void *context,uint32_t *pc)
 /* R606 REL1A0/2B8/2C0, original allocation32C and task graph.
  * Move/End are genuinely empty; original attached HmMess and UpCut calls
  * remain explicit frontiers instead of unbound area/message substitutes. */
+/* R607 REL1A0/318/320. Post-puzzle10000000 still issues the nine
+ * original SetEm/StartAction calls; genuine killed rows return NULL. */
+static int room_r607_open_doors(gh_game_services*s,uint32_t*pc)
+{
+ gh_om_object*door[2];if(room_r206_find(s,"DoorL",0x420,door,pc)||room_r206_find(s,"DoorR",0x420,door+1,pc))return 1;
+ if(!door[0]||!door[1]){s->r607_door_cursor=5;return 0;}
+ for(unsigned i=0;i<2;i++)if(door[i]->view.size!=0x6b0||door[i]->view.original_vtable214!=0x421e38||u32(door[i]->view.bytes+0x214)!=0x421e38||!door[i]->initialization||gh_ol20_registered_owner(&door[i]->initialization->model,NULL)!=door[i]||door[i]->initialization->geometry_state.object!=door[i]){*pc=0x14fd98;return 1;}
+ while(s->r607_door_cursor<4){const unsigned n=s->r607_door_cursor&1;
+  gh_scene_placement_status e=s->r607_door_cursor<2?gh_om_door_set_open_001bcfb0(&door[n]->initialization->geometry_state,n?0:1,1):gh_om_door_set_lock_001bd178(&door[n]->initialization->geometry_state,1);
+  if(e){*pc=s->r607_door_cursor<2?0x1bcfb0:0x1bd178;return 1;}s->r607_door_cursor++;
+ }
+ if(s->r607_door_cursor==4){uint32_t changed;if(gh_collision_scroll_set_enabled_001332d0(&s->scene_tables,&s->r100.collision,"EX_DOOR",0,&changed)){*pc=0x1332d0;return 1;}s->r607_door_cursor=5;}
+ return 0;
+}
+static gh_scene_status room_r607_exit(void*context,uint32_t*pc)
+{const gh_game_services*s=context;if(!s||!pc||s->module.room!=0x607||s->module.end_offset!=0x320)return GH_SCENE_ARGUMENT;*pc=0;return GH_SCENE_OK;}
+static gh_scene_status room_r607_init(void*context,uint32_t*pc)
+{
+ gh_game_services*s=context;if(!s||!pc||!s->b.work||s->b.work->room!=0x607||!s->module.bound||s->module.room!=0x607||s->module.init_offset!=0x1a0||!s->b.assets||!s->b.assets->heap||!s->b.init||!s->room_state.active||s->room_state.size<8)return GH_SCENE_ARGUMENT;
+ *pc=0;if(!s->r607_work.pointer){if(gh_heap_allocate(s->b.assets->heap,0x38,16,&s->r607_work)){*pc=0x30f550;return GH_SCENE_CALLEE;}s->r607_stage=1;}
+ if(s->r607_stage==1){
+  if(!(u32(s->room_state.active+4)&0x10000000u)){
+   uint8_t*w=s->r607_work.pointer;w32(w+8,0);w32(w+0x18,0);w32(w+0x10,0x43e10000);w32(w,0);w32(w+0xc,13);
+   /* REL0B7C ->04A0 draws MT and constructs an inline242. No copied
+    * placement or empty callback stands in for that real item/spawn path. */
+   *pc=0x4a0;s->frontier_module_code=57;return GH_SCENE_UNSUPPORTED;
+  }
+  static const uint8_t stamps[]={0,2,4,6,7,8,10,11,12};
+  while(s->r607_cursor<9){const uint8_t stamp=s->r607_cursor==5&&(u32(s->room_state.active+4)&0x08000000u)?9:stamps[s->r607_cursor];
+   if(!s->r607_spawn_phase){gh_game_title_player*actor=NULL;gh_scene_placement_status e=gh_enemy_ems_set_002952d0(s->enemies,&s->r607_set,stamp,&actor,pc);if(e){if(!*pc)*pc=0x2952d0;return GH_SCENE_CALLEE;}s->r607_spawn_phase=1;}
+   if(gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,stamp,pc))return GH_SCENE_CALLEE;
+   s->r607_cursor++;s->r607_spawn_phase=0;s->r607_set=(gh_enemy_ems_set_call){0};
+  }s->r607_stage=2;
+ }
+ if(s->r607_stage==2){if(room_r607_open_doors(s,pc))return GH_SCENE_CALLEE;s->r607_stage=3;}
+ while(s->r607_stage<7){if(room_set_area_enabled(s,(uint8_t)(s->r607_stage-1),0,pc))return GH_SCENE_CALLEE;s->r607_stage++;}
+ if(s->r607_stage==7){s->scenario_exit=(gh_scene_hook){GH_SCENE_HOOK_NATIVE,room_r607_exit,s};w32(s->scenario_scalar+0xec,0x320);w32(s->scenario_scalar+0xf0,0);s->r607_stage=8;}
+ return GH_SCENE_OK;
+}
+static gh_scene_status room_r607_move(void*context,uint32_t*pc)
+{const gh_game_services*s=context;if(!s||!pc||!s->module.bound||s->module.room!=0x607||s->module.move_offset!=0x318||s->r607_stage!=8||!s->r607_work.pointer)return GH_SCENE_ARGUMENT;*pc=0;return GH_SCENE_OK;}
+
 static int room_r606_actor(gh_game_services*s,uint8_t stamp,gh_game_title_player**out,uint32_t*pc)
 {if(gh_enemy_manager_get_00290868(s->b.init,stamp,out)){*pc=0x295978;return 1;}return 0;}
 static int room_r606_drop(gh_game_services*s,uint8_t stamp,uint32_t kind,uint32_t*pc)
@@ -13296,6 +13343,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
    case 0x803:case 0x804:case 0x805:init=room_side_boss_init;move=room_side_boss_move;break;
    case 0x800:init=room_r800_init;move=room_side_encounter_move;break;
    case 0x802:init=room_r802_init;move=room_side_encounter_move;break;
+   case 0x607:init=room_r607_init;move=room_r607_move;break;
    case 0x606:init=room_r606_init;move=room_r606_move;break;
    case 0x600:init=room_r600_init;move=room_r600_move;break;
    case 0x801:case 0x806:init=room_final_arena_init;move=room_side_encounter_move;break;
@@ -13405,6 +13453,7 @@ const char *gh_game_services_frontier_module(const gh_game_services*s)
  case 39:return "r509.rel";
  case 40:return "r504.rel";
  case 41:return "r503.rel";
+ case 57:return "r607.rel";
  case 55:return "r606.rel";
  case 53:return "r600.rel";
  case 43:return "r602.rel";

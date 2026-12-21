@@ -237,6 +237,7 @@ static inline int gh_room_exit_jump_index(unsigned room)
  switch(room){
  case 0x803:case 0x804:case 0x805:return 1;
  case 0x802:return 0;
+ case 0x607:return 1; /* Original generated JMP1 ->R608. */
  case 0x606:return 1; /* Generated JMP1 ->R607; authored JMP4 is the key gate. */
  case 0x600:return 0; /* R600 SCA9/JMP0 ->R606 after its original task reset. */
  case 0x400:case 0x500:case 0x503:case 0x507:return 0;
