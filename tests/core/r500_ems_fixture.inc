@@ -160,7 +160,8 @@ static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_b
 static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
 #ifdef GH_TEST_R500_EMA2_FX
- verify_r500_ema2_effects(disc,parent);
+ verify_r500_ema2_effects(disc,parent,0);
+ verify_r500_ema2_effects(disc,parent,1);
 #endif
  for(unsigned mode=0;mode<3;mode++)verify_r500_ema2_drinking_entry(disc,parent,mode);
  const uint16_t target=0x500;const int common3=0;
@@ -308,7 +309,7 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));const gh_game_mt retirement_mt=init->random;
  for(unsigned row=0;row<6;row++){
-  gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
+  gh_enemy_manager_remove remove={.r200_release_all=gh_enemy_room_releases_placements(work.room)};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
   r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));
   const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_bytes};const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&context,.erase=r206_ems_erase};C(!gh_game_object_step_bind_live(&trans,&resolver)&&!gh_game_object_step_bind_trans(&trans,&destroy));int erased=0;
   C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)&&!erased&&!context.invokes);C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)&&!erased&&!context.invokes);

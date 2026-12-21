@@ -99,7 +99,7 @@ static void verify_r402_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
   !gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));
  const gh_game_mt retire_rng=init->random;
  for(unsigned row=0;row<3;row++){
-  gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
+  gh_enemy_manager_remove remove={.r200_release_all=gh_enemy_room_releases_placements(work.room)};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
   r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};gh_game_object_step trans={0};
   C(!gh_game_object_step_construct_002c53a8(&trans,init));const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_bytes};
   const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&context,.erase=r206_ems_erase};C(!gh_game_object_step_bind_live(&trans,&resolver)&&!gh_game_object_step_bind_trans(&trans,&destroy));int erased=0;
@@ -125,10 +125,35 @@ static void verify_r402_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
   gh_game_mt expected=before;unsigned words=0;uint32_t draw;while(memcmp(&expected,&init->random,sizeof(expected))&&words<16){C(!gh_game_mt_next_0030f348(&expected,&draw));words++;}
   fprintf(stderr,"R402 direct row%u MT%u\n",row,words);C(words==6+(row==5));
   const unsigned runtime=word(bytes+0x564);
-  if(row<5){gh_game_title_player player={0};int present=0;C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);put(player.view.bytes+0x548,0x00640064);put(player.view.bytes+0x574,2);float xyz[3];memcpy(xyz,published->view.alias_f0,12);xyz[2]+=16;memcpy(player.view.alias_f0,xyz,12);memcpy(player.view.bytes+0x630,xyz,12);
+  {gh_game_title_player player={0};int present=0;C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);put(player.view.bytes+0x548,0x00640064);put(player.view.bytes+0x574,2);float xyz[3];memcpy(xyz,published->view.alias_f0,12);xyz[2]+=16;memcpy(player.view.alias_f0,xyz,12);memcpy(player.view.bytes+0x630,xyz,12);
    gh_bundle_entry pfd;gh_scene_nearcheck nav={0};gh_scene_at_manager at={0};C(!gh_bundle_find(&bundle,"PFD",0,&pfd)&&!gh_scene_nearcheck_bind_0031c1d0(&nav,&pfd)&&!gh_scene_at_initialize_units_002c0f90(&at,&bundle,heap,target,1));gh_game_pl_camera camera={0};gh_game_camera*prior=init->active_camera;C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));init->active_camera=camera.identity;memcpy(camera.fields+0x200,published->view.alias_f0,12);memcpy(camera.fields+0x210,xyz,12);gh_object_opacity_environment opacity={init,&camera,&player.view,1};gh_enemy202_move move={0};C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity));
-   if(!row){put(published->view.bytes+0x1860,1);gh_actor_motion_status denied=gh_enemy202_move_00208be0(&move,a,&player.view,elf,elf_bytes);if(denied!=GH_ACTOR_MOTION_UNSUPPORTED||move.frontier!=0x2714e8)fprintf(stderr,"R404 spring negative status%d pc%X stage%u\n",denied,move.frontier,move.stage);C(denied==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2714e8&&!move.original_returned);put(published->view.bytes+0x1860,0);}
-   gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,a,&player.view,elf,elf_bytes);if(moved)fprintf(stderr,"R404 firstMove row%u runtime%X pc%X status%d stage%u\n",row,runtime,move.frontier,moved,move.stage);C(!moved&&move.original_returned&&bytes[0x2f6]==1);init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
+   const gh_game_mt idle_mt=init->random;
+   for(unsigned tick=0;tick<(row==4?1u:3u);++tick){
+    if(tick){
+     move=(gh_enemy202_move){0};
+     C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&
+       !gh_enemy202_move_bind_opacity(&move,&opacity));
+    }
+    gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,a,&player.view,elf,elf_bytes);
+    if(moved)fprintf(stderr,"R402 firstMove row%u tick%u runtime%X pc%X status%d stage%u\n",
+                     row,tick,runtime,move.frontier,moved,move.stage);
+    C(!moved&&move.original_returned&&bytes[0x2f6]==1);
+    if(row>4){
+     const gh_actor_motion *m=&a->motion.motion;
+     C(word(bytes+0x2f4)==0x10200&&m->original_call.complete&&!m->original_call.release_previous&&
+       !m->original_call.blend_frames&&m->motion.offset==word(m->b.resource+0x98)&&
+       m->sequence_offset==word(m->b.resource+0x9c)&&!memcmp(&idle_mt,&init->random,sizeof(idle_mt)));
+    }
+   }
+   if(row>4){
+    gh_actor_motion *m=&a->motion.motion;
+    m->original_call.candidate_offset++;
+    gh_enemy202_move stale={.stage=10,.pending_ai_pc=0x210ee8};
+    C(gh_enemy202_move_00208be0(&stale,a,&player.view,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      stale.frontier==0x210ee8&&!memcmp(&idle_mt,&init->random,sizeof(idle_mt)));
+    m->original_call.candidate_offset--;
+   }
+   init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
   }
   C(!gh_enemy_actor_shutdown_native(a));free(a);
  }
@@ -138,5 +163,5 @@ static void verify_r402_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(room_hash==hash(rd,rn)&&em_hash==hash(em,en)&&shield_hash==hash(shield,sn));
  free(init);free(effects);free(esp);free(emit);free(rd);free(em);free(core);free(heavy);free(scenery);free(aux);free(weapon_b7);free(shield);
- puts("PASS R402 full14row EMS unchanged:3naturalCEM+4isolated originalEntry Init/18owner negatives,MD0/MD4/texture24A+24E,appearance6;4native firstMoves,3native mode3;authentic partialOM379 stop and unchanged page/native cleanup");
+ puts("PASS R402 full14row EMS unchanged:3naturalCEM+4isolated originalEntry Init/18owner negatives,MD0/MD4/texture24A+24E,appearance6;7native firstMoves and airborne resumes,3native mode3;authentic partialOM379 stop and unchanged page/native cleanup");
 }

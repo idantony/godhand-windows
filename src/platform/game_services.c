@@ -17678,9 +17678,7 @@ gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_servic
   int removed=0;
   /* The map save after JMP2 takes the same 2908C0 path as REL0830.
    * Save all live EMS rows before unlinking, including the second group. */
-  s->enemy_removal.r200_release_all=s->b.work->room==0x200||s->b.work->room==0x201||
-    s->b.work->room==0x203||s->b.work->room==0x204||s->b.work->room==0x205||s->b.work->room==0x206||
-    s->b.work->room==0x300||s->b.work->room==0x304||s->b.work->room==0x400||s->b.work->room==0x402||s->b.work->room==0x404||s->b.work->room==0x500;
+  s->enemy_removal.r200_release_all=gh_enemy_room_releases_placements(s->b.work->room);
   gh_actor_motion_status status=gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,
    handle,s->b.voices,&removed,frontier);
   if(status)return enemy_retire_status(status,0x290770,frontier);

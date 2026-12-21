@@ -9919,6 +9919,27 @@ static int r101_arena_em0f(const gh_enemy_actor *actor)
 
 static gh_actor_motion_status body_give_00262750(gh_enemy202_move *,uint8_t *,unsigned);
 
+/* The three appearance-6 EM0A rows above the R402 floor keep the
+ * same MD0 wait clips across the 240 -> 24A texture exchange. */
+static int r402_airborne_wait(const gh_enemy202_move *s, const uint8_t *p)
+{
+    const gh_enemy_actor *enemy=s->enemy;
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_enemy_request *r=&entry->request;
+    if (!entry->b.work || entry->b.work->room!=0x402 || r->appearance!=6 ||
+        !gh_enemy_stage4_is_cem00_entry(r,0x402) || r->dependency_kind!=0x240 ||
+        s->runtime.entry!=entry || s->runtime.motion!=&enemy->motion.motion ||
+        p!=entry->object.view.bytes || half(p+0x640)!=r->entry_number || p[0x1650]!=6 ||
+        word(p+0x564)!=(r->dependency_flags?0x24au:0x240u) || half(p+0x2f4)!=0x200 ||
+        p[0x2f6]>1 || p[0x2f7] || p[0x17c3]>1 || word(p+0x6ec) || word(p+0x6f0) ||
+        enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle ||
+        !registered_motion(&s->runtime) || !registered_own_motion_resource(s))
+        return 0;
+    if (!p[0x2f6])
+        return 1;
+    return registered_motion_invocation(s,0,0,p[0x17c3]?2:0,1,0) && bound_recovery_row(s,0x98);
+}
+
 static gh_actor_motion_status advance_airborne_wait_00210ee8(gh_enemy202_move *s,uint8_t *p)
 {
     enum {BIND=1,SAMPLE,ROTATE,TRANSLATE,FINISH=5,SET_START=6};
@@ -9927,7 +9948,7 @@ static gh_actor_motion_status advance_airborne_wait_00210ee8(gh_enemy202_move *s
     gh_title_player_view *view=&enemy->entry.object.view;
     gh_actor_motion *motion=&enemy->motion.motion;
     const gh_enemy_request *request=&enemy->entry.request;
-    if(!r102_mount_passenger(enemy)&&!r101_arena_airborne(enemy))
+    if(!r102_mount_passenger(enemy)&&!r101_arena_airborne(enemy)&&!r402_airborne_wait(s,p))
         return stop(s,0x210ee8,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     if(!s->substate67_stage){
@@ -9941,6 +9962,8 @@ static gh_actor_motion_status advance_airborne_wait_00210ee8(gh_enemy202_move *s
         size_t motion_row=0x648,sequence_row=0x9c;
         if(held){motion_row=0x44c;sequence_row=0x450;}
         else switch(request->dependency_kind){
+        /* 434470[240-202] and [24A-202] both point to 210F88. */
+        case 0x240:
         case 0x200: motion_row=0x98;break;
         case 0x20a: motion_row=0x828;sequence_row=0x82c;break;
         case 0x20f: motion_row=sequence_row=0xfbc;break;

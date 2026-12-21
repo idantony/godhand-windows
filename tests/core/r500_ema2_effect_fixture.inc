@@ -1,9 +1,10 @@
 #include "game_effects_frame.h"
+#include "game_scene_exit.h"
 #include "game_esp14.h"
 static gh_object_step_status r500_ema2_fx_destroy(void *opaque,const gh_object_trans_request *request,const gh_boot_work *work,uint32_t *pc)
 {r206_ems_retire_context *c=opaque;(void)work;c->invokes++;C(request->kind==GH_OBJECT_TRANS_DESTROY&&request->argument==3&&!request->this_delta&&request->original_vtable==0x448ca0&&request->original_entry==0x284a90);return gh_enemy_ems_destroy_detached_mode3(c->owner,&c->call,request->handle,&request->actor,&c->bindings,pc)?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_OK;}
 static uint32_t r500_ema2_fx_clock(void *opaque){uint32_t *clock=opaque;return ++*clock;}
-static void verify_r500_ema2_effects(gh_disc *disc,const gh_enemy_actor_bindings *parent)
+static void verify_r500_ema2_effects(gh_disc *disc,const gh_enemy_actor_bindings *parent,int room_exit)
 {
  const uint16_t target=0x500;const int common3=0;
  const int arms=target==0x201,street=target==0x205,bosses=target==0x203,heavy3=(target==0x300||target==0x304||target==0x305)&&!common3;
@@ -153,12 +154,35 @@ static void verify_r500_ema2_effects(gh_disc *disc,const gh_enemy_actor_bindings
  const gh_game_mt mark_mt=init->random;gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;
  C(!gh_enemy_ems_remove_00290770(owner,&remove,hh,voices,&removed,&pc)&&removed&&!word(hm->root.bytes+0x15ec)&&!cm->external_owner&&!cm->external_parent&&(word(o->view.bytes+0x250)&0x80000002u)==0x80000002u&&!memcmp(&mark_mt,&init->random,sizeof(mark_mt)));
  C(!gh_enemy2a2_drinking_mark_00285678(hv.enemy2a2,voices,&pc));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
- /* Explicit host-shutdown cleanup, not a native FX/Trans lifecycle claim. */
- unsigned drained=0;int live_fx=1;
- for(;drained<64&&live_fx;drained++){
-  C(!gh_game_effects_frame_update_0030f228(&frame,&fx));C(!gh_effect_create_actor_has_live_refs(effects,&ha->view,&live_fx));
+ if(room_exit){
+  /* A door stops EST1:2 before the actor can finish its usual FX drain. */
+  gh_game_loop loop={.work=&work,.game_state={5,1}};
+  gh_game_scene_exit exit_call={.phase=1,.operation=4};
+  gh_game_scene_exit_bindings exit_bind={.loop=&loop,.save=save,.effects=effects,
+   .scene_buffer_a=esp,.scene_buffer_a_size=0x100180,.scene_buffer_b=emit,.scene_buffer_b_size=0x26060};
+  int live=0;
+  C(!gh_effect_create_actor_has_live_refs(effects,&ha->view,&live)&&live);
+  C(gh_game_scene_exit_002a67d0(&exit_call,&exit_bind)==GH_SCENE_EXIT_ARGUMENT&&
+    exit_call.operation==5&&exit_call.frontier==0x2c3858);
+  C(gh_effect_create_quiesce_actor_room_exit(effects,&ha->view)==GH_EFFECT_ARGUMENT);
+  put(ha->view.bytes+0x250,word(ha->view.bytes+0x250)|0xe0000000u);
+  gh_effect_emitter_view first;
+  C(!gh_effect_create_emitter_at(effects,0,&first)&&first.actor==&ha->view);
+  const uint32_t tag=word(first.payload+0x18c);
+  put(first.payload+0x18c,tag^1u);
+  C(gh_effect_create_quiesce_actor_room_exit(effects,&ha->view)==GH_EFFECT_UNSUPPORTED);
+  put(first.payload+0x18c,tag);
+  C(!gh_effect_create_actor_has_live_refs(effects,&ha->view,&live)&&live);
+  C(!gh_effect_create_quiesce_actor_room_exit(effects,&ha->view)&&
+    !gh_effect_create_actor_has_live_refs(effects,&ha->view,&live)&&!live&&
+    !memcmp(&cold_fx_mt,&init->random,sizeof(cold_fx_mt)));
+ }else{
+  unsigned drained=0;int live_fx=1;
+  for(;drained<64&&live_fx;drained++){
+   C(!gh_game_effects_frame_update_0030f228(&frame,&fx));C(!gh_effect_create_actor_has_live_refs(effects,&ha->view,&live_fx));
+  }
+  fprintf(stderr,"R500_FX_NATIVE_DRAIN frames%u live%d\n",drained,live_fx);C(!live_fx&&drained<64&&!memcmp(&cold_fx_mt,&init->random,sizeof(cold_fx_mt)));
  }
- fprintf(stderr,"R500_FX_NATIVE_DRAIN frames%u live%d\n",drained,live_fx);C(!live_fx&&drained<64&&!memcmp(&cold_fx_mt,&init->random,sizeof(cold_fx_mt)));
  r206_ems_retire_context retirement={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};gh_game_object_step trans={0};
  C(!gh_game_object_step_construct_002c53a8(&trans,init));const gh_object_move_bindings resolve={r206_ems_resolve,r206_ems_unused_move,&retirement,elf,elf_bytes};
  const gh_object_trans_bindings destroy={.invoke=r500_ema2_fx_destroy,.context=&retirement,.erase=r206_ems_erase};
@@ -172,5 +196,5 @@ static void verify_r500_ema2_effects(gh_disc *disc,const gh_enemy_actor_bindings
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(room_hash==hash(rd,rn)&&em_hash==hash(em,en)&&shield_hash==hash(shield,sn));
  free(aux23);free(init);free(effects);free(esp);free(emit);free(rd);free(em);free(core);free(heavy);free(scenery);free(aux);free(weapon_b7);free(shield);
- puts("PASS real R500 seven-row attached emitter/ESP1A native cold frames/source retry, actor mark->nativeFX drain->EMA2 original mode3; hostcleanup only remaining CEM/cup");
+ puts(room_exit?"PASS R500 stopped drink emitters and particles, rejected bad tag, mode3 release":"PASS real R500 seven-row attached emitter/ESP1A native cold frames/source retry, actor mark->nativeFX drain->EMA2 original mode3; hostcleanup only remaining CEM/cup");
 }

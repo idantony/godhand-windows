@@ -117,6 +117,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
   const uint32_t handle=state->scan.blocked_handle;
   uint32_t kind=0,frontier=0;
   const gh_title_player_view *actor=NULL;
+  const gh_boot_work *enemy_work=NULL;
   gh_title_player_view om_view;
   if(b->player.factory&&handle==b->player.factory->handle){
    if(gh_game_player_factory_scalar_view(b->player.factory,handle,&actor))
@@ -138,6 +139,8 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
    if(gh_enemy_ems_live_at(b->enemies,handle,&live))return fail(state,handle,0x312708);
    if(live.actor){
     actor=&live.actor->view;
+    if(live.enemy202&&live.model&&live.model->root.bytes==actor->bytes&&live.model->pools==pools)
+     enemy_work=live.model->work;
     kind=live.held_weapon?0x363:live.devil?0x220:live.enemy202?0x202:live.enemy2a2?0x2a2:live.enemy2ad?0x2ad:0;
    }
   }
@@ -163,9 +166,9 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
     /* State5 visits the remaining registered actors even when the player
      * continued without writing a card. The mark validates the retained
      * placement and room independently of the prior 2908C0 pass. */
-    const unsigned room=b->player.model&&b->player.model->work?b->player.model->work->room:0;
+    const unsigned room=enemy_work?enemy_work->room:0;
     state->enemy_mark.r200_release_all=(uint8_t)(kind==0x202&&
-        ((room>>8)==2||room==0x300||room==0x304||room==0x404));
+        (gh_enemy_room_releases_placements(room)||(room>>8)==2));
     gh_actor_motion_status enemy=gh_enemy_death_mark_00312708(&state->enemy_mark,
      b->enemies,handle,b->voices,&frontier);
     if(enemy)return fail(state,handle,frontier?frontier:0x312708);
@@ -222,7 +225,24 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
        actor==&live.actor->view&&live.model&&live.model->work==work&&
        live.model->root.bytes==actor->bytes&&gh_enemy_entry_model_has_registered_resource(live.model);
   }
-  if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_jumper&&!exiting_player&&!exiting_object)||b->enemy.effects!=b->effects||
+  /* 285678 has already marked the cup. On a room change, the
+   * stopped EST1:2 emitters cannot wait for another normal FX frame.
+   * Match the original EMS owner before releasing any model borrow.
+   * Effects verifies each paused emitter and each unlinked particle. */
+  /* The player's model may have already been destroyed on this pass.
+   * Use the retained drinker's own work and resource identity. */
+  int exiting_drinker=0;
+  if(borrowed&&kind==0x2a2&&actor->size==0x1610&&
+     actor->original_vtable214==0x448ca0&&word(actor->bytes+0x214)==0x448ca0&&
+     !word(actor->bytes+0x15ec)&&(flags&0xe0000002u)==0xe0000002u){
+   gh_enemy_ems_live live={0};
+   exiting_drinker=b->enemies&&!gh_enemy_ems_live_at(b->enemies,handle,&live)&&live.actor&&
+       actor==&live.actor->view&&live.enemy2a2&&live.model==&live.enemy2a2->prefix.model.model&&
+       live.model->root.bytes==actor->bytes&&live.model->pools==pools&&live.model->work&&
+       live.enemy2a2->prefix.bindings.work==live.model->work&&
+       gh_enemy2a2_is_r500_entry(&live.enemy2a2->prefix.request,live.model->work->room);
+  }
+  if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_drinker&&!exiting_jumper&&!exiting_player&&!exiting_object)||b->enemy.effects!=b->effects||
      gh_effect_create_quiesce_actor_room_exit(b->enemy.effects,actor))){
 #ifdef GH_NATIVE_STARTUP_QA
    trace_retirement_refs(state,b,actor,handle,"death_dispatch_borrowed",closing);

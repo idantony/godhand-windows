@@ -10,6 +10,21 @@
 extern "C" {
 #endif
 
+/* The map-save loop and the room-closing pass must agree on which
+ * rooms can release the complete placement list. 312708 still checks
+ * each actor, its exact placement and the registered model separately. */
+static inline int gh_enemy_room_releases_placements(unsigned room)
+{
+    switch (room) {
+    case 0x200: case 0x201: case 0x203: case 0x204: case 0x205: case 0x206:
+    case 0x300: case 0x304:
+    case 0x400: case 0x402: case 0x404: case 0x500:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 /* A dropped EMS object has no parent left to issue 312708 on its behalf. */
 gh_actor_motion_status gh_enemy_ems_mark_loose_weapon_00312708(gh_enemy_ems *,
     uint32_t handle,gh_se_voice_engine *,uint32_t *frontier);
