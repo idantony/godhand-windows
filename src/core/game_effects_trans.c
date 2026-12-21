@@ -667,6 +667,8 @@ static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bind
    s->serial=s->call_stage=0;continue;
  }
  if(v.type==0x26){gh_effect_status e=shadow_002f9e80(s,&v);if(e)return e;continue;}
+ if(v.type==0x16&&word(v.payload+0xf0)==0x44efa0u)
+  return fail(s,0x2f3090,GH_EFFECT_UNSUPPORTED); /* original multi-copy graphics remains explicit */
  if(v.type==0x15){
   const gh_effect_status status=draw_sprite_copies_002f2a00(s,&v);
   if(status)return status;

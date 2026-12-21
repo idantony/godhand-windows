@@ -5246,6 +5246,7 @@ static uint32_t esp_vtable(unsigned type){
  case 0x13: return 0x44ec68u;
  case 0x14: return GH_ESP14_VTABLE;
  case 0x15: return 0x44ef08u;
+ case 0x16: return 0x44efa0u;
  case 0x18: return 0x44f078u;
  case 0x1a: return 0x44f270u;
  case 0x20: return 0x44f4f8u;
@@ -6493,6 +6494,11 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  if(type==1&&!grenade_gradient&&!catapult&&!catapult_impact_gradient&&!ambient_gradient){
   *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
  }
+ if(type==0x16&&(!gh_effect_ambient_row_is_bound(e,ambient_index,source.record)||
+    (attack_profile&0xffffu)!=3||w(source.payload+0x110)!=0x2200u+ambient_index||
+    source.actor||source.selector||source.part||source.model||r[0xbe]!=0xff)){
+  *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
+ }
  const int street_trail=devil&&(attack_profile&0xffffu)==0x58&&street_melee_rows(attack_profile>>16);
  if(!vtable||(type==0x26&&!((attack_profile==0x00030001u||attack_profile==0x00010001u)&&object_root))||(type==0x24&&!r200_attack&&!street_trail)||(type==3&&!player_heat_root)||(type==0x1f&&!devil&&!event_trail&&!(enemy_light&&attack_profile==0x00070058u)&&!(player_attachment&&attack_profile==0x00210000u&&
     (player_heat_active_row(r,8)||player_heat_active_row(r,9))))){*f=0x2faca8;return GH_EFFECT_UNSUPPORTED;}
@@ -6650,9 +6656,12 @@ gh_effect_status gh_effect_create_esp_commit_type5(gh_game_effects *e,unsigned s
 gh_effect_status gh_effect_create_esp_commit_base(gh_game_effects*e,unsigned slot,uint32_t serial){
  gh_effect_esp_view view;
  gh_effect_status status=gh_effect_create_esp_at(e,slot,&view);
- if(status||view.serial!=serial||view.type>1||view.initialized||
+ if(status||view.serial!=serial||(view.type>1&&view.type!=0x16)||view.initialized||
     w(view.payload+0xf0)!=esp_vtable(view.type)||!view.globals||!view.globals->initialized||
     (view.parent_emitter>=0&&!(w(view.payload+0x11c)&0x01000000u)))return GH_EFFECT_ARGUMENT;
+ if(view.type==0x16&&((w(view.payload+0x23a)&0xffffu)!=3||view.actor||view.selector||
+    w(view.payload+0x10c)!=0x2200u+(w(view.payload+0x23a)>>16)||
+    !gh_effect_ambient_row_is_bound(e,w(view.payload+0x23a)>>16,view.record)))return GH_EFFECT_UNSUPPORTED;
  if((view.actor||view.selector)&&!sprite_binding(view.record,view.actor,view.selector)&&!gh_effect_attack_esp_is_bound(e,&view)&&!gh_effect_knockdown_esp_is_bound(e,&view)&&!gh_effect_player_attachment_esp_is_bound(e,&view)&&!gh_effect_devil_esp_is_bound(e,&view)&&
     !gh_effect_enemy_light_esp_is_bound(e,&view)&&(!gh_effect_emad_esp_is_bound(e,&view)&&!((gh_effect_em03_esp_is_bound(e,&view)||gh_effect_r500_drinking_esp_is_bound(e,&view))||gh_effect_registered_object_esp_is_bound(e,&view))))
     return GH_EFFECT_UNSUPPORTED;

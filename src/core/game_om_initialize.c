@@ -157,7 +157,7 @@ gh_scene_placement_status gh_om_r101_item_initialize_001c0128(gh_om_init_state *
    put(actor,0x110,0x40000000);put(actor,0x114,0x40000000);put(actor,0x118,0x40000000);
   }
   if(kind==0x3e3||kind==0x3d9)actor[0x531]=1;
-  if(ticket){ /* 1C0128's item-ID class 3DA selects fixed scale and action kind 0. */
+  if(ticket||(placed&&kind>=0x3db&&kind<=0x3dd)){ /* Original4298C0 shared1C01D8: fixed1.5/action0. */
    for(size_t offset=0x110;offset<=0x118;offset+=4)put(actor,offset,0x3fc00000);
    put(actor,0x670,0);
    put(actor,0x5b8,w(actor+0x5b8)|8u);

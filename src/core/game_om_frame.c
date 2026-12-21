@@ -449,12 +449,12 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
  if(o->source.type==0x3b0&&gh_om3b0_registered_owner(&o->initialization->model,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if((o->source.type==0x35e||o->source.type==0x35f)&&gh_om35ef_registered_owner(&o->initialization->model,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if((o->source.type==0x40a||o->source.type==0x40d||o->source.type==0x41d)&&gh_om_door2_registered_owner(&o->initialization->model,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
- if((o->source.type==0x3da||o->source.type==0x3d9||o->source.type==0x3d0||o->source.type==0x3e1||o->source.type==0x3e2)&&
+ if((o->source.type==0x3da||(o->source.type>=0x3db&&o->source.type<=0x3dd)||o->source.type==0x3d9||o->source.type==0x3d0||o->source.type==0x3e1||o->source.type==0x3e2)&&
     (!gh_om_placed_item_class(o,w->room)||o->initialization->stage!=4||
      (word(o->view.bytes+0x560)!=(word(o->source.bytes+0x20)?word(o->source.bytes+0x20)+0x300u:0xffffu)&&
       /* R302 REL034C assigns the registered3DA treasure ID after OMS Init. */
       !(w->room==0x302&&o->source.type==0x3da&&!word(o->source.bytes+0x20)&&word(o->view.bytes+0x560)==0xa2a))||
-     word(o->view.bytes+0x670)!=(o->source.type==0x3da?0u:0x31u)||!(word(o->view.bytes+0x5b0)&0x20u)||
+     word(o->view.bytes+0x670)!=((o->source.type>=0x3da&&o->source.type<=0x3dd)?0u:0x31u)||!(word(o->view.bytes+0x5b0)&0x20u)||
      word(o->view.bytes+0x214)!=0x429b88||!o->resource_manager||
      gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent)||
      gh_om_registered_model_owner(&o->initialization->model,NULL)!=o))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);

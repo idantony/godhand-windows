@@ -477,6 +477,7 @@ static int esp_update_class(const gh_effect_esp_view *view)
  case 4: return vtable==GH_ESP04_VTABLE;
  case 0x14: return vtable==GH_ESP14_VTABLE;
  case 0x15: return vtable==0x44ef08u;
+ case 0x16: return vtable==0x44efa0u; /*2F3070 delegates to2FBED0*/
  case 0x18: return vtable==0x44f078;
  case 0x1a: return vtable==0x44f270;
  case 0x20: return vtable==0x44f4f8;

@@ -507,6 +507,18 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
   c->stage=12;c->complete=1;
   return GH_EFFECT_OK;
  }
+ if(view.type==0x16&&c->stage==10){
+  /* Original2F3020, ctor2FFE10/VT44EFA0: no additional random draw. */
+  const float size=add(floating(r+0x13c),.5f),gain=add(.7f,-floating(r+0x140));
+  if(w(p+0xf0)!=0x44efa0u||!isfinite(size)||!isfinite(gain)||view.actor||view.selector||
+     (w(p+0x23a)&0xffffu)!=3||!gh_effect_ambient_row_is_bound(b->storage.effects,w(p+0x23a)>>16,view.record))
+   return fail(c,0x2f3020,GH_EFFECT_UNSUPPORTED);
+  put(p+0x2b0,(uint32_t)r[0x18c]+1);put(p+0x2b4,w(p+0x220));
+  store_float(p+0x2b8,size);store_float(p+0x2bc,gain);
+  status=gh_effect_create_esp_commit_base(b->storage.effects,c->slot,c->serial);
+  if(status)return fail(c,0x2f3020,status);
+  c->stage=12;c->complete=1;return GH_EFFECT_OK;
+ }
  if(view.type==0x15&&c->stage==10){
   /* With authored detach delay zero, 2F2898 records the world position. */
   const unsigned count=gh_effect_esp_type15_copies(b->storage.effects,&view);
