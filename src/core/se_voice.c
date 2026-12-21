@@ -6305,6 +6305,14 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
   {0x39,16,8,1,48,100,1,62266,110561,0x0501bb80,0x02007f7f},
   {0x3a,18,9,1,49,100,1,52474,93153,0x0501bb80,0x02007f7f}
  };
+ /* R206's two plates, wave callouts and lever each use a distinct
+  * origin program. The plate cue starts on 49, the others on 48. */
+ static const sequence_clip r206_events[]={
+  {0x0e, 0,0,2,49,100,1,131386,116736,0x0901bb80,0x02007f7f},
+  {0x32, 6,3,2,48,100,1,102298, 90880,0x0901bb80,0x02007171},
+  {0x33, 8,4,2,48,100,1, 66298, 58880,0x0901bb80,0x02007171},
+  {0xba,10,5,1,48,100,1, 35068, 62221,0x0501bb80,0x02007f7f}
+ };
  /* Original R508 bridge global1F/20, AFD rows0/2 and real mono ADX0/1. */
  static const sequence_clip r508_bridge[]={
   {0x1f,0,0,1,48,100,1,78484,139403,0x0501bb80,0x02007f7f},
@@ -6332,6 +6340,11 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!strcmp(archive,"se/r803.afs"))return program==0x3c?r8_boss_intro:NULL;
  if(!strcmp(archive,"se/r804.afs"))return program==0x3c?r8_boss_intro+1:NULL;
  if(!strcmp(archive,"se/r805.afs"))return program==0x3c?r8_boss_intro+2:NULL;
+ if(!strcmp(archive,"se/r206.afs")){
+  for(unsigned i=0;i<sizeof r206_events/sizeof *r206_events;i++)
+   if(program==r206_events[i].program)return &r206_events[i];
+  return NULL;
+ }
  if(!strcmp(archive,"se/r508.afs"))return program>=0x1f&&program<=0x20?r508_bridge+(program-0x1f):NULL;
  if(!strcmp(archive,"se/r103.afs")){
   for(unsigned i=0;i<sizeof(r103_arena)/sizeof(r103_arena[0]);++i)

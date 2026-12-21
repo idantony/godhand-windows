@@ -1291,6 +1291,21 @@ int main(int argc,char **argv)
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_reaction_group(registry,disc,&control,elf,elf_bytes);
     check_ema2_poison_death(registry,disc,&control,elf,elf_bytes);
+    ses=read_asset(disc,"se/r206.ses",&ses_bytes);
+    CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
+        gh_audio_token_complete(registry,token));
+    free(ses);
+    const gate_clip_case r206_events[]={
+        {0x0e, 0,0,2,49,0x00800,131386,116736},
+        {0x32, 6,3,2,48,0x34000,102298, 90880},
+        {0x33, 8,4,2,48,0x4d000, 66298, 58880},
+        {0xba,10,5,1,48,0x5d800, 35068, 62221}
+    };
+    for(unsigned i=0;i<sizeof r206_events/sizeof *r206_events;i++){
+        voices=new_engine(registry,disc,&control,elf,elf_bytes);
+        check_gate_clip(voices,registry,disc,elf,elf_bytes,"se/r206.afs",&r206_events[i]);
+        gh_se_voice_destroy(voices);
+    }
     ses=read_asset(disc,"se/r802.ses",&ses_bytes);
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));
