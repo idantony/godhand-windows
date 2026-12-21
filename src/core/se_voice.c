@@ -3318,6 +3318,35 @@ static int card_swing_aged_voice(const struct voice *v,const gh_sequence_sound_p
  const gh_actor_motion *m=v->model->motion_owner;
  return v->request_key==&m->pending_sound&&h(m->pending_sound.sequence_record)==66;
 }
+/* 23FA88 uses two distinct local 4 families. Check the SEQ while
+ * reserving the voice. The entry can advance before PCM submission. */
+static int r203_arrival_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
+{
+ const uint8_t *p=v->descriptor;
+ if(v->direct_request||!v->model||!v->model->work||v->model->work->room!=0x203||
+    v->part_index!=-1||v->info.bank<1||v->requested_program!=4||
+    !v->model->root.bytes||v->model->root.size<0x642)return 0;
+ const uint8_t *actor=v->model->root.bytes;
+ const unsigned dep=w(actor+0x564),stamp=h(actor+0x640);
+ const int shield=dep==0x21c&&stamp==2;
+ if(h(actor+0x2fe)!=0x206||(!shield&&(dep!=0x208||stamp!=1)))return 0;
+ const unsigned program=(unsigned)v->info.program;
+ const unsigned family=shield?2u:3u;
+ const unsigned age=shield?1u:program==7?0u:3u;
+ if(v->variants!=family||program<4||program>4+family||
+    w(p+4)!=0x022a0000u+program||w(p+8)!=(program==7?0x255u:0x250u)||
+    w(p+12)!=0x00200000||w(p+16)!=0x007f007f||w(p+24)!=0x00c8ff38||
+    w(p+28)!=0x00060000||w(p+36)!=0x400||
+    w(p+32)!=((age<<16)|(program==4?family<<8:0)|0x85u))return 0;
+ if(v->registered_finite_voice)return 1;
+ const gh_actor_motion *motion=v->model->motion_owner;
+ const size_t row=shield?0x10fc:0x15ac;
+ return origin&&origin->source_bank==1&&origin->source_program==4&&
+    motion&&v->request_key==&motion->pending_sound&&w(actor+0x2f4)==0x01017400&&
+    origin->resource_bytes>=row+8&&motion->motion.offset==w(origin->resource+row)&&
+    motion->sequence_offset==w(origin->resource+row+4);
+}
+
 /* Local 4 selects 4 or 5 before 2CBF78's age-one duplicate check.
  * The two C5C grab sequences use fixed local 6. Certify the SEQ at
  * reservation, since the actor can change motion before submission. */
@@ -3387,6 +3416,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  /* Local 16 and 40 in EM00 use a one-tick duplicate window. Keep other
   * 85 callers (including MD0 combo 5) on their own birth checks. */
  const int local40=v->requested_program==40;
+ const int r203_arrival=flags==0x85&&r203_arrival_voice(v,origin);
  /* Local program 16 uses the normalized bank key, just like 2CB418.
   * In R500 the 24B dependency shares EM16's PCM, not EM4B's slot 11.
   * Both callers have verified the live entry and bank in finite_voice_owner. */
@@ -3423,7 +3453,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
     high-low<0||high-low>32767||h(p+28)||p[31]||
-    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
+    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r203_arrival&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
@@ -3434,7 +3464,11 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  if(sequence_age_one&&!local40&&(em03||em4b||em16)&&
     (w(p+4)!=(em4b?0x022b000bu:em16?0x022b000cu:0x022d000cu)||w(p+8)!=0x255||w(p+12)!=0x00200000||
      w(p+16)!=(em4b?0x00780078u:0x007d007du)||w(p+24)!=0x0064ff38||w(p+28)!=0x00030000))return 0;
- if(melee){
+ if(r203_arrival){
+    static const uint32_t offsets[][4]={{0x42b0,0x4b60,0x5140,0x5fd0},{0x67a0,0x7760,0x8280,0}};
+    if(w(sample->data)!=offsets[v->variants==2][v->info.program-4]||w(sample->data+4)!=11025||
+       w(sample->data+8)!=0x5fcb80ffu)return 0;
+ }else if(melee){
     if(!em0a_local_voice_pcm(v->info.program,p,sample->data)&&
 +       !(em52_attack_voice(v,origin)&&em52_attack_voice_pcm(v,sample->data)))return 0;
  }else if(flags==0x85&&!sequence_age_one&&(w(sample->data)||w(sample->data+4)!=16000||h(sample->data+10)!=0x5fcb))return 0;

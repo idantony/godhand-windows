@@ -9868,6 +9868,16 @@ gh_action_step_status gh_game_services_r606_area_action(void*context,uint32_t en
  if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r606_area_task,s,0xbd8,&slot,pc))return GH_ACTION_STEP_CALLEE;
  if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,u.handle);*pc=0;return GH_ACTION_STEP_OK;
 }
+/* Shared original cEmWrap::CkActive295F28 decoder is defined below. */
+static int room_r802_active(gh_game_services *,uint8_t,int *,uint32_t *);
+/* CoreSave1FABB0: inspect at most six enabled roulette slots. */
+static int room_script_god_item_num(const gh_game_services*s,unsigned*out,uint32_t*pc)
+{
+ if(!s->b.save.bytes||s->b.save.size<0x157){*pc=0x1fabb0;return 1;}
+ unsigned count=0,slots=s->b.save.bytes[0x156];if(slots>6)slots=6;
+ for(unsigned i=0;i<slots;i++)if(s->b.save.bytes[0xa8+i])count++;
+ *out=count;return 0;
+}
 /* R604 REL1A0/2C0/350. No substitute arm or Zippo object. */
 static void room_r604_boss(void*context,int32_t arg)
 {
@@ -9886,7 +9896,29 @@ static void room_r604_boss(void*context,int32_t arg)
  const gh_actor_model*model=gh_enemy_ems_cem00_take_model(s->enemies,&actor->view);
  if(!model||!gh_enemy225_is_r604_entry(&model->enemy_entry->request,0x604)||gh_enemy_set_no_lost_00274140(model,pc)){if(!*pc)*pc=0x274140;return;}
  if(room_script_wait_area(s,2,pc)||room_wait_event_start_ok_002c3e88(s,pc))return;
- *pc=0x930; /* Actual startSoftEvent; cameraA02 follows and remains pending. */
+ gh_soft_event_start start={0};
+ if(room_r100_start_soft(s,&start,0,pc))return;
+ if(!s->b.sound_control){*pc=0x2d0ab8;return;}s->b.sound_control->bgm_state_13c=1;
+ if(gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies,s->b.init,0,0,pc))return;
+ gh_room_camera_start camera={0};
+ /* Original REL23F8 contains A08, a 90-frame room camera motion. */
+ if(room_r100_set_camera(s,&camera,"A08",pc)||room_script_sleep(s,15,pc))return;
+ int active;if(room_r802_active(s,0,&active,pc))return;
+ if(!active){
+  static const uint32_t point_bits[3]={0xbd8f5c29u,0xc0c66666u,0xc3283333u};
+  float point[3];memcpy(point,point_bits,sizeof(point));
+  if(gh_enemy_ems_set_stamp_goto_timed_00295f80(s->enemies,s->b.init,0,point,2,0,0x497423feu,pc))return;
+ }
+ if(room_script_wait_camera(s,pc))return;
+ gh_soft_event_end end={0};if(room_r100_end_live_soft(s,&end,pc))return;
+ unsigned maximum;if(room_script_god_item_num(s,&maximum,pc))return;int used=0;
+ for(;;){
+  int dead;if(room_enemy_stamp_dead(s,0,&dead,pc))return;if(dead)break;
+  if(!used){unsigned current;if(room_script_god_item_num(s,&current,pc))return;
+   if(s->b.init->heat[0x10]||current<maximum)used=1;if(maximum<current)maximum=current;}
+  if(room_script_sleep(s,1,pc))return;
+ }
+ *pc=0xa60; /* Actual getPos and later dynamicAT4 registration remain pending. */
 }
 static void room_r604_message(void*context,int32_t arg)
 {

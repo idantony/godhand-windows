@@ -6,7 +6,7 @@
 #include "game_effects_frame.h"
 #include "game_dynamic_corners.h"
 #include "game_scene_dynamic_geometry.h"
-#define C(x) do{if(!(x)){fprintf(stderr,"R604room line%d %s\n",__LINE__,#x);exit(1);}}while(0)
+#define C(x) do{if(!(x)){fprintf(stderr,"R604soft line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
 static uint64_t hash(const void*v,size_t n){const uint8_t*p=v;uint64_t h=UINT64_C(14695981039346656037);while(n--)h=(h^*p++)*UINT64_C(1099511628211);return h;}
 typedef struct{gh_game_services*s;int done;gh_room_module_status e;gh_room_pack_status pack;}loader;
@@ -56,6 +56,9 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
   * two live3AE native206 effects and both actual casket models. */
  gh_game_mt mt=init->random;
  s->scenario=(gh_task_manager){.records=s->scenario_records,.capacity=16,.count=16,.current_index=-1};C(!gh_task_threads_create(&s->scenario,&s->scenario_threads));
+ gh_audio_registry*audio_registry;gh_sound_control sound={0};
+ C(!gh_audio_registry_create(&audio_registry));gh_audio_status audio_status=gh_audio_startup_load(audio_registry,disc);C(!audio_status);gh_voice_status sound_status=gh_sound_control_from_startup(&sound,disc,audio_registry);C(!sound_status);s->b.sound_control=&sound;
+ C(!u32(s->title_player.view.bytes+0x6a8));s->player_weapon=(gh_event_weapon_slot){.known=1};
  gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);assets.dvd=&dvd;s->module.input.dvd=&dvd;s->module.input.heap=heap;s->module.input.threads=s->scenario_threads;
  s->room_pack=(gh_room_pack){.dvd=&dvd,.heap=heap,.threads=s->scenario_threads};loader lc={.s=s};int32_t slot;C(!gh_task_threads_start(s->scenario_threads,1,module_load,&lc,0,&slot));for(unsigned i=0;!lc.done&&i<64;i++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!gh_dvd_pump(&dvd));
  C(lc.done&&!lc.pack&&!lc.e&&s->module.room==0x604&&s->module.init_offset==0x1a0&&s->module.move_offset==0x2c0&&s->module.end_offset==0x350&&!running(s));
@@ -128,18 +131,39 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
  for(unsigned n=0;n<100;n++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!s->r604_frontier&&!memcmp(&mt,&init->random,sizeof(mt))&&gh_heap_used(heap)==completed);
  C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_OK&&!pc);
  gh_dynamic_corner_tables corners={0};C(!gh_dynamic_corners_from_elf(&corners,elf,elf_size)&&!gh_dynamic_corners_initialize_00133670(&corners,1,0xffff)&&!gh_scene_dynamic_step_0012e840(&dynamic,&corners,&work,GH_STATIC_BINARY32_REFERENCE,&pc));
+ gh_game_motion_camera motion_camera={0};gh_camera_follow follow={0};gh_display_state entrance_display={0};
+ C(!gh_display_state_from_elf(&entrance_display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&entrance_display,1,0xffff));
+ C(!gh_game_camera_bind_default_00139db8(&follow,&camera,init,&s->title_player.view,&work,elf,elf_size,&pc));s->b.camera_follow=&follow;s->b.motion_camera=&motion_camera;s->b.display=&entrance_display;
+ const gh_camera_projection_display projection={&entrance_display.screen_width,&entrance_display.screen_height_bits,&entrance_display.pixel_aspect_bits,&entrance_display.initialized,GH_CAMERA_NATIVE_BINARY32_REFERENCE};
  gh_at_native_unit encounter_area;float center[3];C(!gh_scene_at_find_id_002c3118(&s->scene_at,2,&encounter_area)&&encounter_area.bytes&&!gh_scene_at_center_002c0e78(encounter_area,center));memcpy(s->title_player.view.alias_f0,center,12);
  int at_return;gh_scene_at_status at_status=gh_scene_at_step_native_002c1618(&s->scene_at,&s->scene_tables,&s->title_player.view,&work,NULL,&at_return,&pc);fprintf(stderr,"R604 realAT%d pc%X area2=%X kind%u mask%X center%f,%f,%f\n",at_status,pc,u32(encounter_area.bytes+0x50),encounter_area.bytes[0x35],encounter_area.bytes[0x3b],center[0],center[1],center[2]);
  C(!at_status&&!pc&&(u32(encounter_area.bytes+0x50)&0x80000000u));
- C(!gh_tasks_run_matching_002d52a0(&s->scenario).status);fprintf(stderr,"R604 afterArea pc%X\n",s->r604_frontier);C(s->r604_frontier==0x930&&gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==0x930);
+ C(!gh_tasks_run_matching_002d52a0(&s->scenario).status);fprintf(stderr,"R604 afterArea pc%X depth%u cameraFrames%u mode%u\n",s->r604_frontier,s->scenario_scalar[0xe8],motion_camera.motion.frames,init->camera.mode);C(!s->r604_frontier&&s->scenario_scalar[0xe8]==1&&motion_camera.motion.frames==90&&init->active_camera==&motion_camera.identity&&sound.bgm_state_13c==1);
+ unsigned entrance_frames=0;
+ C((u32((uint8_t*)&work+0x5d8)&0x2000000u)&&(u32(s->title_player.view.bytes+0x250)&0x8000u)&&!(u32(participant->view.bytes+0x250)&0x8000u)&&!u32(participant->view.bytes+0x16c0));
+ while(s->scenario_scalar[0xe8]&&entrance_frames++<100){
+  C(!gh_game_motion_camera_move_00138600(&motion_camera,init,&work,&projection,&pc));
+  C(!gh_tasks_run_matching_002d52a0(&s->scenario).status);if(s->r604_frontier)fprintf(stderr,"R604 entranceTick%u pc%X depth%u\n",entrance_frames,s->r604_frontier,s->scenario_scalar[0xe8]);C(!s->r604_frontier);
+  if(entrance_frames==14)C(!u32(participant->view.bytes+0x16c0));
+  if(entrance_frames==15)C(u32(participant->view.bytes+0x16c0)==0x497423feu&&s->scenario_scalar[0xe8]==1);
+  if(entrance_frames==88)C(s->scenario_scalar[0xe8]==1);
+ }
+ C(entrance_frames==89&&!s->scenario_scalar[0xe8]&&!(s->scenario.flags&1)&&!(u32((uint8_t*)&work+0x5d8)&0x2000000u)&&!(u32(s->title_player.view.bytes+0x250)&0x8000u)&&!(u32(participant->view.bytes+0x250)&0x8000u)&&init->active_camera==&init->camera&&init->camera.mode==1);
+ C(u32(participant->view.bytes+0x16b0)==0xbd8f5c29u&&u32(participant->view.bytes+0x16b4)==0xc0c66666u&&u32(participant->view.bytes+0x16b8)==0xc3283333u&&u32(participant->view.bytes+0x16c0)==0x497423feu&&u32(participant->view.bytes+0x16c4)==2);
+ /* Verify the original bounded slot counter without altering the live poll's
+  * saved maximum: restore canonical save bytes before resuming the task. */
+ uint8_t old_slots=save[0x156],old_items[6];memcpy(old_items,save+0xa8,6);save[0x156]=7;memcpy(save+0xa8,(uint8_t[]){1,0,2,0,1,1},6);unsigned item_count=99;C(!room_script_god_item_num(s,&item_count,&pc)&&item_count==4);save[0x156]=old_slots;memcpy(save+0xa8,old_items,6);
+ C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_OK&&!pc);
+ for(unsigned i=0;i<100;i++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!s->r604_frontier&&!s->scenario_scalar[0xe8]&&!memcmp(&mt,&init->random,sizeof(mt))&&gh_heap_used(heap)==completed);
+
 
  gh_menu_state menu={0};C(!gh_scene_message_initialize_002aea18(&s->scene_ui,&menu,&room,0));gh_display_state display={0};gh_screen_fade fade={0};C(!gh_display_state_from_elf(&display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff));gh_game_loop loop={.work=&work,.game_state={4}};gh_game_door_bindings db={.work=&work,.loop=&loop,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.messages=&s->scene_ui,.prepare=&s->prepare,.player=&s->title_player,.scene_step=&s->step,.fade=&fade,.display=&display,.external=null_aux,.context=s};C(!gh_game_door_from_elf(&s->door,elf,elf_size));gh_action_step_status action=gh_game_services_room_jump_action(s,&db,jump.bytes,&pc);fprintf(stderr,"R604 door action%d pc%x doorpc%x target%x point%u kind%u flags%u force%u fade%u\n",action,pc,s->door.frontier,s->door.target_room,s->door.point,s->door.kind,s->door.flags,s->door.force3a,fade.time);C(!action&&!pc&&s->door.target_room==0x602&&s->door.point==0&&s->door.kind==0&&s->door.flags==2&&!s->door.force3a&&fade.time==30);
 
- C(!gh_enemy_ems_release_native(&s->enemies,&pc));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(id_runtime);free(ids);free(language_core);for(unsigned i=0;i<16;i++)C(!gh_task_threads_cancel(s->scenario_threads,(int32_t)i));C(!gh_task_threads_destroy(s->scenario_threads));s->scenario_threads=NULL;
+ C(!gh_enemy_ems_release_native(&s->enemies,&pc));gh_audio_registry_destroy(audio_registry);C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(id_runtime);free(ids);free(language_core);for(unsigned i=0;i<16;i++)C(!gh_task_threads_cancel(s->scenario_threads,(int32_t)i));C(!gh_task_threads_destroy(s->scenario_threads));s->scenario_threads=NULL;
  C(!gh_scene_at_quit_002c1270(&s->scene_at,&pc)&&!gh_effect_create_begin_native_shutdown(effects)&&!gh_om_factory_release(&s->om_factory)&&!release_stage2_room_init(s)&&!s->r604_work.pointer&&!s->r604_stage&&!s->r604_frontier);C(!release_stage2_room_init(s));
  C(!gh_room_module_release(&s->module)&&!gh_scene_meshes_release_prefix(&s->meshes)&&!gh_scene_dynamic_release(&dynamic)&&!gh_collision_scroll_mutation_release(&s->r100.collision)&&!gh_scene_actors_reset_0012e800(&s->scene_tables));
  C(!gh_game_title_player_release(&s->title_player)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&s->pools)&&!gh_game_room_pack_release(&s->room_pack)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_stage_textures_destroy(textures);free(light);C(hash(raw,rn)==rh&&!memcmp(&mt,&init->random,sizeof(mt)));free(init);for(unsigned i=0;i<10;i++)free(files[i]);free(raw);free(save);free(stage);gh_effect_create_forget_on_owner_destroy(effects);free(core);free(s);
- printf("PASS R604 flags%08X actual20OMS+trueEM25/204 Entry/1500baseHP/scale1.2/NoLost/100room+100actor+100taskWait/realAT2-to-930/R602Door/9EMS-isolated/heap0\n",flags);
+ printf("PASS R604 flags%08X actual20OMS+trueEM25/204 Entry/1500baseHP/scale1.2/NoLost/100room+100actor+100taskWait/realAT2-A08-entrance-battleWait/R602Door/9EMS-isolated/heap0\n",flags);
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(n);C(elf&&!gh_disc_read_boot_elf(d,0,elf,n));check(d,elf,n,0x80000000u);check(d,elf,n,0xc0000000u);free(elf);gh_disc_close(d);return 0;}
