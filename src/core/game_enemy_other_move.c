@@ -1,5 +1,6 @@
 #include "game_enemy_other_move.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_row2.h"
 #include "game_om382.h"
 #include "registered_em27_room363.h"
 #include "game_model_texture_scroll.h"
@@ -1590,17 +1591,19 @@ static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
     put_float(p+0x5a8,rate);
     put_float(p+0x444,half(p+0x434)&4?-rate:rate);
     gh_actor_motion *motion=&owner->shield_motion;
-    if(p[0x2f6]==0||p[0x2f6]==8){
-        const int grab=p[0x2f6]==8;
+    if(p[0x2f6]==0||p[0x2f6]==8||p[0x2f6]==10){
+        const int captured=p[0x2f6]==10,grab=p[0x2f6]==8||captured;
         if(grab){
             gh_object_view certified;
             if(p[0x2f7]>1||!owner->parent_model||!owner->parent_model->enemy_entry||
                !gh_registered_equipment_owner(owner->parent_model->enemy_entry,owner,0x366)||
-               !gh_registered_equipment_resource(weapon,&certified)||resource->file_extent<0x3c)
+               !gh_registered_equipment_resource(weapon,&certified)||resource->file_extent<(captured?0x40u:0x3cu)||
+               (captured&&p[0x2f7]))
                 return stop(s,0x1cb24c,GH_ACTOR_MOTION_UNSUPPORTED);
         }else put(p+0x250,word(p+0x250)|0x40000u);
-        const size_t row=grab?0x34:0xc;
-        const size_t sequence=grab&&p[0x2f7]?word(resource->bytes+0x38):SIZE_MAX;
+        /* 42A2C0[10]=1CB2B4: own3C, NULL SEQ;11 shares1CB3DC. */
+        const size_t row=captured?0x3c:grab?0x34:0xc;
+        const size_t sequence=grab&&!captured&&p[0x2f7]?word(resource->bytes+0x38):SIZE_MAX;
         const gh_actor_motion_bindings binding={.model=&owner->model,.work=weapon->bindings.work,
             .resource=resource->bytes,.resource_bytes=resource->file_extent};
         if(!grab&&!motion->bound){
@@ -1619,19 +1622,19 @@ static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
         }
         ++p[0x2f6];
     }
-    const int grab=p[0x2f6]==9;
-    if((p[0x2f6]!=1&&!grab)||p[0x2f7]>1)return stop(s,0x1cb068,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int captured=p[0x2f6]==11,grab=p[0x2f6]==9||captured;
+    if((p[0x2f6]!=1&&!grab)||p[0x2f7]>1||(captured&&p[0x2f7]))return stop(s,0x1cb068,GH_ACTOR_MOTION_UNSUPPORTED);
     gh_object_view retained_resource;
     if(grab&&!gh_registered_equipment_resource(weapon,&retained_resource))return stop(s,0x1cb3dc,GH_ACTOR_MOTION_UNSUPPORTED);
     if(grab&&(!motion->bound||motion->b.model!=&owner->model||motion->b.resource!=resource->bytes||
-       motion->motion.offset!=word(resource->bytes+0x34)||motion->sequence_offset!=(p[0x2f7]?word(resource->bytes+0x38):SIZE_MAX)||
+       motion->motion.offset!=word(resource->bytes+(captured?0x3c:0x34))||motion->sequence_offset!=(!captured&&p[0x2f7]?word(resource->bytes+0x38):SIZE_MAX)||
        !motion->original_call.complete||!motion->original_call.release_previous||motion->original_call.start_frame_bits||
        motion->original_call.blend_frames||motion->original_call.flags))return stop(s,0x1cb3dc,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     int ended;
     const gh_actor_motion_status e=gh_actor_motion_step_00157c18(
         motion,weapon->bindings.work->canonical_rate574,weapon->bindings.policy,&ended,&pc);
-    if(!e&&grab&&ended)p[0x2f6]=0; /*1CB3E4/3E8, then next native call's idle. */
+    if(!e&&grab&&ended)p[0x2f6]=0; /*1CB3E4/3E8, shared9/11 then next native call's idle. */
     return e?stop(s,pc?pc:0x157c18,e):GH_ACTOR_MOTION_OK;
 }
 
@@ -1704,7 +1707,8 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
             gh_enemy_entry_model_requests_weapon(actor->parent_model,kind))||
             /* R206's real EMS/20C shield carriers use the same original
              * 3BDEC8 ->1CB030 PMF. Retain both registered generations. */
-            (work->room==0x206&&actor->parent_model&&actor->parent_model->enemy_entry&&
+            (actor->parent_model&&actor->parent_model->enemy_entry&&
+             (work->room==0x206||gh_enemy_stage6_is_cem00_entry(&actor->parent_model->enemy_entry->request,work->room))&&
              gh_enemy_entry_model_requests_weapon(actor->parent_model,kind)&&
              gh_registered_equipment_owner(actor->parent_model->enemy_entry,actor,kind)&&
              gh_registered_equipment_resource(actor->weapon,&(gh_object_view){0})))){

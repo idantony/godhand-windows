@@ -1,6 +1,7 @@
 #include "game_actor_sequence.h"
 #include "enemy_se_banks.h"
 #include "sound_control.h"
+#include "r400_wait_give07_fixture.inc"
 /* Original registered R400 EMS actors, real SE/PCM. Output is muted; CORE
  * footsteps also execute the original normalized request and real muted PCM. */
 typedef struct {gh_audio_registry*audio;gh_audio_output*output;gh_se_voice_engine*voices;gh_enemy_se_banks*banks;
@@ -109,6 +110,7 @@ static void verify_r400_wake_paths(gh_disc*disc,gh_enemy_actor*a,gh_title_player
     same==hash(p,a->entry.object.view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
    if(!bad)a->entry.resource.source.generation--;m->original_call.candidate_offset=candidate;m->original_call.release_previous=1;
   }
+  if(!a->entry.request.entry_number&&!six_c&&!bit)check_r400_wait_give07(a,player);
   unsigned frames=0;
   for(;frames<140&&p[0x2f5]==(six_c?0x6c:0x6b);frames++){
    gh_enemy202_move next={0};C(!gh_enemy202_move_bind_navigation(&next,nav)&&!gh_enemy202_move_bind_scene_jump(&next,at,room)&&

@@ -160,6 +160,20 @@ static void verify_r203_shield_grab_prefix(gh_enemy_ems_live live[2],const gh_en
    }
   }
   C(idle_returned&&shield_frames+1==(hot?44u:66u)&&!memcmp(&before,&init->random,sizeof(before)));
+  memcpy(wp+0x2f4,(const uint8_t[4]){0,6,10,0},4);
+  unsigned caught_frames=0;int caught_returned=0;
+  for(;caught_frames<80;caught_frames++){
+   gh_enemy_other_move caught={0};const gh_actor_motion_status next=gh_enemy363_move_001c9860(&caught,shield,NULL,NULL);
+   if(next)fprintf(stderr,"R203 shield10 tick%u e%d pc%X\n",caught_frames,next,caught.frontier);
+   C(!next&&caught.original_returned&&!memcmp(&before,&init->random,sizeof(before)));
+   if(!caught_frames)C(wp[0x2f6]==11&&!wp[0x2f7]&&shield->shield_motion.original_call.complete&&
+     shield->shield_motion.original_call.release_previous&&!shield->shield_motion.original_call.flags&&
+     !shield->shield_motion.original_call.start_frame_bits&&!shield->shield_motion.original_call.blend_frames&&
+     shield->shield_motion.motion.offset==word(shield->weapon->resource.bytes+0x3c)&&
+     shield->shield_motion.motion.frames==71&&shield->shield_motion.sequence_offset==SIZE_MAX);
+   if(!wp[0x2f6]){caught_returned=1;break;}
+  }
+  C(caught_returned&&caught_frames+1==71&&!memcmp(&before,&init->random,sizeof(before)));
   fprintf(stderr,"R203 real shield8 hot%u mirror%u frames%u ->idle1 sourceGen%llu\n",hot,mirror,shield_frames+1,(unsigned long long)shield->weapon->resource.source.generation);
  }
  m->b.effect=old_effect;m->b.context=old_effect_context; memcpy(p,saved,enemy->entry.object.view.size);free(saved);put(left->weapon->object.view.bytes+0x2f4,saved_shield);

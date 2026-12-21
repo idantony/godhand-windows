@@ -2088,7 +2088,11 @@ static int registered_state71_idle_seek(const gh_actor_motion_bindings *b,size_t
  const int placed=half(p+0x2fe)==0x20b&&rd(p+0x564)==0x200&&b->work->room==0x304&&
     e->request.appearance==2&&gh_enemy_stage3_is_cem00_entry(&e->request,b->work->room)&&
     e->request.entry_number==half(p+0x640);
- return (exchanged||placed)&&e->request.dependency_kind==0x200&&
+ const int stage6=half(p+0x2fe)==0x20d&&e->request.appearance==2&&p[0x1650]==2&&!p[0x17c3]&&
+    e->request.dependency_kind==0x21a&&gh_enemy_stage6_is_cem00_entry(&e->request,b->work->room)&&
+    e->request.entry_number==half(p+0x640)&&rd(p+0x1644)==e->request.flags&&
+    rd(p+0x564)==(e->request.dependency_flags?0x22cu:0x21au);
+ return (((exchanged||placed)&&e->request.dependency_kind==0x200)||stage6)&&
     b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
     motion==rd(b->resource+0x41c)&&candidate==rd(b->resource+0x420);
 }

@@ -7,6 +7,7 @@
 #include "../assets/adx.h"
 #include "game_actor_model.h"
 #include "game_actor_motion.h"
+#include "game_actor_motion_r203_shield_hold.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r406_ranged.h"
@@ -4492,6 +4493,37 @@ static int r801_aaab_local20_parameters(const struct voice*v,const uint8_t*sampl
  return !sample||(w(sample)==(second?0x3bf0u:0u)&&w(sample+4)==16000&&w(sample+8)==0x5fcb80ffu&&!w(sample+12));
 }
 #include "se_voice_r400_recovery.inc"
+/* 237E90's actual1550/1554 local cues. Keep raw age-one duplicate
+ * semantics and selected SES4..6 variants, with the real SYS PCM entry. */
+static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound_proof*o,const uint8_t*sample)
+{
+ if(v->direct_request||v->part_index!=-1||!v->model||v->info.bank<1||v->requested_bank!=v->info.bank||
+    !v->model->motion_owner||!gh_actor_motion_r203_em1c_binding(&v->model->motion_owner->b))return 0;
+ const unsigned selected=(uint16_t)v->info.program,base=(uint16_t)v->requested_program;
+ const int variation=base==4&&selected>=4&&selected<=6&&v->variants==2;
+ const int fixed=base==6&&selected==6&&!v->variants,shake=base==0x25&&selected==0x25&&!v->variants;
+ if(!variation&&!fixed&&!shake)return 0;
+ const uint8_t*d=v->descriptor;
+ if(w(d)!=((selected<<16)|(uint16_t)v->info.bank)||w(d+4)!=(shake?0x04210013u:0x022a0000u+selected)||
+    w(d+8)!=(shake?0x246u:0x250u)||w(d+12)!=0x200000u||w(d+16)!=(shake?0x005a005au:0x007f007fu)||
+    w(d+20)!=0x005a0040u||w(d+24)!=(shake?0x0100ff00u:0x00c8ff38u)||w(d+28)!=(shake?0x00010000u:0x00060000u)||
+    w(d+32)!=(shake?0x00010005u:selected==4?0x00010285u:0x00010085u)||
+    w(d+36)!=(shake?0x300u:0x400u)||w(d+40)!=0xffffu||w(d+44))return 0;
+ if(sample){static const uint32_t offsets[]={0x67a0,0x7760,0x8280};
+  if(w(sample)!=(shake?0x1e610u:offsets[selected-4])||w(sample+4)!=(shake?16000u:11025u)||
+     w(sample+8)!=0x5fcb80ffu||w(sample+12))return 0;}
+ if(v->registered_finite_voice)return 1;
+ const gh_actor_motion*m=v->model->motion_owner;const uint8_t*p=v->model->root.bytes,*r=m->b.resource;
+ if(!o||o->model!=v->model||o->source_bank!=1||o->bank!=1||o->source_program!=base||o->program!=(int16_t)base||
+    o->source_flags||o->variations||v->request_key!=&m->pending_sound||o->resource!=r||o->resource_bytes!=m->b.resource_bytes||
+    o->sequence_offset!=m->sequence_offset||w(p+0x2f4)!=0x15700u||
+    !gh_actor_motion_matches_enemy_call(v->model->enemy_entry,m,0,1,0)||m->blend_frames||
+    m->motion.offset!=w(r+0x1550)||m->sequence_offset!=w(r+0x1554))return 0;
+ const unsigned frame=h(m->pending_sound.sequence_record);
+ return variation?(o->record_index==0&&frame==3):fixed?(o->record_index==5&&frame==24):
+    ((o->record_index==1&&frame==12)||(o->record_index==2&&frame==34));
+}
+
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
@@ -4500,6 +4532,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
    sample->size==16&&tail->size>=16&&r400_recovery_voice(v,origin,sample->data);
  }
  const uint8_t *p=v->descriptor;
+ if(r203_shield_action_voice(v,origin,NULL)){
+  return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)&&sample->size==16&&tail->size>=16&&
+    r203_shield_action_voice(v,origin,sample->data);
+ }
  if(v->registered_r801_aaab_core||v->registered_r801_wait==13){
   const int core=v->registered_r801_aaab_core!=0;
   if(!(core?r801_aaab_core_parameters(v,NULL):r801_aaab_local20_parameters(v,NULL))||
@@ -5655,7 +5691,9 @@ static int core_ground_impact_profile(const struct voice *v,const uint8_t *p)
  if(v->requested_program!=0x11c)return 0;
  const uint8_t *em03=r104_em03_voice_actor(v);
  const int kick=em03&&h(em03+0x2f4)==0x4500&&em03[0x2f6]==1&&!em03[0x2f7];
- int throw_impact=v->sequence_borrowed_grab_impact||devil_held_player_voice(v);
+ int throw_impact=v->sequence_borrowed_grab_impact||devil_held_player_voice(v)||
+    (!v->direct_request&&player_fall_voice_model(v)&&v->part_index==-1&&
+     gh_r203_shield_hold_bound(v->model->motion_owner));
  if(player_fall_voice_model(v)&&v->model->work&&v->model->work->room==0x103){
   const uint8_t *actor=v->model->root.bytes;
   const int em0a=h(actor+0x2f4)==0x0801&&actor[0x2f6]==3&&!actor[0x2f7];
@@ -9435,6 +9473,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(v->setup_stage==1){if(v->variants){if(!v->random)return unsupported(s,0x31cfe0);uint32_t word;gh_voice_status e=v->random(v->random_context,&word,&s->frontier);if(e){if(!s->frontier)s->frontier=0x31cfe0;return e;}v->info.program=(int16_t)(v->info.program+(int32_t)(word%((uint32_t)v->variants+1)));v->setup_stage=2;/* DRAWcommitted BEFORElookup/retry. */}else v->setup_stage=3;}
  if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
  if(v->setup_stage==3){
+  /* The live237E90 producer uses this exact C1. Do not let an older
+   * generic local-descriptor admission bypass its original call proof. */
+  if(origin&&origin->source_bank==1&&v->model&&v->model->motion_owner&&
+     gh_actor_motion_r203_em1c_binding(&v->model->motion_owner->b)&&
+     w(v->model->root.bytes+0x2f4)==0x15700u&&
+     (v->requested_program==4||v->requested_program==6||v->requested_program==0x25)&&
+     !r203_shield_action_voice(v,origin,NULL))return unsupported(s,0x2cbf78);
   if(v->registered_transform_air&&!transform_air_voice(v))return unsupported(s,0x2cbf78);
   if(v->registered_transform_fade&&!transform_fade_voice(s,v))return unsupported(s,0x2cbf78);
   if(v->variants&&v->descriptor[0x23])return unsupported(s,0x2cbd10);

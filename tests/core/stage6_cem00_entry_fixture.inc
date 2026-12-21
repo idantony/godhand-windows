@@ -92,8 +92,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
     actor->entry.object.view.original_vtable214==0x4479c8&&object->view.size==GH_EM202_BYTES);
   const gh_game_mt stable=init->random;const size_t allocated=gh_heap_used(heap);const uint8_t stable_serial=serial;gh_game_title_player *again=NULL;
   C(!gh_enemy_actor_enter_002905d0(actor,&b,&request,0,0,&again)&&again==object&&stable_serial==serial&&allocated==gh_heap_used(heap)&&!memcmp(&stable,&init->random,sizeof(stable)));
-  if(!request.appearance&&(request.dependency_kind==0x201||request.dependency_kind==0x21a)&&
-     (!(request.flags&255u)||(request.flags&255u)==8)){
+  if(request.appearance==0||request.appearance==2||request.appearance==4||request.appearance==5||request.appearance==25){
    gh_game_title_player player={0};int present=0;C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);
    put(player.view.bytes+0x548,0x00640064);put(player.view.bytes+0x574,2);
    float xyz[3];memcpy(xyz,object->view.alias_f0,12);xyz[2]+=16;memcpy(player.view.alias_f0,xyz,12);memcpy(player.view.bytes+0x630,xyz,12);
@@ -107,21 +106,47 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    gh_actor_motion *motion=&actor->motion.motion;const gh_actor_motion valid_motion=*motion;
    for(unsigned bad=0;bad<2;bad++){
     if(!bad)motion->b.borrowed_resource_handle=1;else actor->entry.request.flags^=1;
-    gh_enemy202_move refused={.stage=10,.pending_ai_pc=0x20fbb8};
-    const gh_actor_motion_status status=gh_enemy202_move_00208be0(&refused,actor,&player.view,elf,elf_bytes);
-    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!refused.substate67_motion.active&&!memcmp(&before_move,&init->random,sizeof(before_move)));
+    if(request.appearance==2){
+     C(!gh_actor_motion_parameters_supported(&motion->b,word(resource+0x41c),word(resource+0x420),
+       gh_state71_start_bits(word(p+0x17d0)),10,0)&&!memcmp(&before_move,&init->random,sizeof(before_move)));
+    }else{
+     gh_enemy202_move refused={.stage=10,.pending_ai_pc=0x20fbb8};
+     const gh_actor_motion_status status=gh_enemy202_move_00208be0(&refused,actor,&player.view,elf,elf_bytes);
+     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!refused.substate67_motion.active&&!memcmp(&before_move,&init->random,sizeof(before_move)));
+    }
     *motion=valid_motion;actor->entry.request=request;
    }
    const gh_effect_release_bindings release={.effects=effects,.esp=esp,.emitters=emit,.esp_bytes=0x100180,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=effects};
    motion->b.effect=stage2_release_weapon_effect;motion->b.context=(void *)&release;
    gh_enemy202_move move={0};C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&areas,&bundle)&&
      !gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room));
+   const unsigned weapon=gh_enemy_timers_weapon_kind(&actor->timers);
+   const int tall=runtime==0x21a||runtime==0x22c||runtime==0x225;
+   const size_t wait_row=request.appearance==2?0x41c:(weapon&&weapon!=0x366)?0x44c:request.appearance==25?0x1458:
+      request.appearance==4?(tall?0x1418:0x40c):request.appearance==5?0x424:runtime==0x209?0x3418:
+      runtime==0x210?0xcf8:runtime==0x206?0x1560:runtime==0x225?0x3c88:tall?0x10a8:0x98;
    const gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,actor,&player.view,elf,elf_bytes);
    if(moved)fprintf(stderr,"R%03X firstwait stamp%u dep%X status%d pc%X stage%u\n",target,request.entry_number,runtime,moved,move.frontier,move.substate67_stage);
    C(!moved&&move.original_returned&&object->view.bytes[0x2f6]==1&&motion->original_call.complete&&motion->original_call.release_previous&&
-     !motion->original_call.start_frame_bits&&!motion->original_call.blend_frames&&!motion->original_call.flags&&
-     motion->motion.offset==word(resource+(runtime==0x21a||runtime==0x22c?0x10a8:0x98))&&!memcmp(&before_move,&init->random,sizeof(before_move)));
+     motion->original_call.start_frame_bits==(request.appearance==2?gh_state71_start_bits(word(p+0x17d0)):0)&&
+     motion->original_call.blend_frames==(request.appearance==2?10u:0u)&&!motion->original_call.flags&&
+     motion->motion.offset==word(resource+wait_row)&&!memcmp(&before_move,&init->random,sizeof(before_move)));
    init->active_camera=prior;C(!gh_scene_at_units_release(&areas));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
+  }
+  if((request.flags&255u)==8){
+   gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&actor->timers);C(held&&held->weapon&&held->weapon->kind==0x366);
+   const gh_enemy_weapon_init valid=*held;const gh_object_view resource=held->weapon->resource;const gh_game_mt before=init->random;
+   held->weapon->resource.source.generation++;
+   gh_enemy_other_move reject={.stage=4};C(gh_enemy363_move_001c9860(&reject,held,NULL,NULL)==GH_ACTOR_MOTION_UNSUPPORTED&&reject.frontier==0x1c9a50&&!reject.original_returned);
+   held->weapon->resource=resource;held->parent_model=NULL;
+   reject=(gh_enemy_other_move){.stage=4};C(gh_enemy363_move_001c9860(&reject,held,NULL,NULL)==GH_ACTOR_MOTION_ARGUMENT&&!reject.original_returned);*held=valid;
+   for(unsigned frame=0;frame<40;frame++){
+    gh_enemy_other_move move={0};const gh_actor_motion_status moved=gh_enemy363_move_001c9860(&move,held,NULL,NULL);
+    if(moved)fprintf(stderr,"R%03X shield stamp%u frame%u e%d pc%X stage%u\n",target,request.entry_number,frame,moved,move.frontier,move.stage);
+    C(!moved&&move.original_returned&&held->parent_model==&actor->entry.initialize.model.model&&
+      held->model.external_owner==held&&held->model.external_parent==held->parent_model&&held->model.external_parent_index==16);
+   }
+   C(!memcmp(&before,&init->random,sizeof(before)));
   }
   C(!gh_enemy_actor_shutdown_native(actor)&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));free(actor);entered++;total++;
  }

@@ -5979,6 +5979,43 @@ static int escort_square_take(const gh_enemy_actor *enemy,const gh_title_player_
     m->sequence_time<(float)m->motion.frames;
 }
 
+/* R400 stamp0's registered EM10/MD1 receives the published ordinary
+ * Give07 during 23B968's 13F0 wait. Keep its original 1/1/0/1/0/1
+ * probes; this is not the EM0B selector-three receiver. */
+static int r400_wait_square_take(const gh_enemy_actor *enemy,
+ const gh_title_player_view *player,int post)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const uint8_t *p=e->object.view.bytes;
+ const gh_actor_model *model=&e->initialize.model.model;
+ if(!e->b.work||e->b.work->room!=0x400||e->request.object_kind!=0x210||
+  e->request.entry_number||e->request.dependency_kind!=0x248||
+  e->request.flags||e->request.dependency_flags||e->initialize.model.occurrence!=1||
+  !gh_enemy_entry_model_has_registered_resource(model)||!owned_reaction_invocation(enemy)||
+  m->b.model!=model||m->b.resource!=e->resource.bytes||m->b.resource_bytes!=3634176u||
+  m->b.resource_bytes!=e->resource.file_extent||e->object.view.size<0x1898||
+  !registered_player_take(enemy,body,player,0x210)||!square_combo_packet(body)||
+  word(body->bytes+0x4c)!=3||word(player->bytes+0x2f4)!=0x10b00u||
+  word(p+0x564)!=0x248||half(p+0x640)||word(p+0x1644)||word(p+0x1648)!=0x248||
+  word(p+0x164c)||p[0x1650]||p[0x1651]||p[0x17c3]||
+  memcmp(p+0x17b8,(const uint8_t[]){1,1,0,1,0,1},6)||
+  enemy->timers.held||enemy->timers.loose||enemy->timers.room_weapon_handle||
+  word(p+0x6ec)||word(p+0x6f0)||half(p+0x3ac)||
+  (word(p+0x16d0)&0x806020u)||(word(p+0x16d4)&0x180040u)||
+  !isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
+  !(number(p+0x1740)<=0)||!(number(p+0x1734)<=0)||!(number(p+0x17cc)<=0))return 0;
+ const unsigned hp=half(p+0x54a);const uint32_t state=word(p+0x2f4);
+ if(post){
+  const unsigned saved=word(p+0x17ac);
+  if(!saved||saved>148||word(p+0x17b4)!=3||hp!=(saved>3?saved-3:0)||
+   (saved>3?(state!=1u&&state!=0x101u):state!=2u))return 0;
+ }else if(state!=0x16b00u||hp>148||(!hp&&
+  (!word(p+0x17ac)||word(p+0x17ac)>3||word(p+0x17b4)!=3)))return 0;
+ return arena_motion_sample_pair(m,p,0x13f0,0x13f4,10,0,0,0);
+}
+
 static int partner_square_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
 {
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
@@ -6161,6 +6198,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
              ((half(view->bytes+0x3ac)&0x100u)?2u:1u)))&&
          !(power==3&&late_square_take(enemy,player))&&!r104_player_punch(enemy,view->bytes,7)&&!(power==3&&(r202_idle_punch(enemy,view->bytes,7)||r202_attack_punch(enemy,view->bytes,7)))&&
          !(power==25&&back_circle_contact(enemy,player,0x0f))&&
+         !(power==3&&r400_wait_square_take(enemy,player,0))&&
          !(power==3&&em0b_melee_take(enemy,player,0))&&
          !(power==((half(view->bytes+0x3ac)&0x100u)?6:3)&&word(view->bytes+0x564)==0x252&&em52_wait_square(enemy,player,0))&&
          !(power==3&&word(view->bytes+0x564)==0x205&&escort_square_take(enemy,player,0))&&
@@ -11136,6 +11174,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int partner_square=escort_square||((dependency==0x208||dependency==0x21c)&&rank==1&&effect==7&&partner_square_take(enemy,player,0));
     const int em0b_square=dependency==0x20b&&rank==1&&effect==7&&em0b_melee_take(enemy,player,0);
     const int selector3_square=em0b_square||(dependency==0x252&&rank==1&&effect==7&&em52_wait_square(enemy,player,0));
+    const int r400_square=rank==1&&effect==7&&source==player&&r400_wait_square_take(enemy,player,0);
     const int r200_triangle=triangle&&r200_em02_triangle(enemy,p)&&
         word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==0xa&&rank==1&&
         word(player->bytes+0x2f4)==0x00010b00u;
@@ -11266,7 +11305,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r200_em1a=triangle&&r200_em1a_triangle(enemy,p)&&word(body->bytes+0x4c)==12&&
         half(body->bytes+0x44)==0xa&&rank==1&&word(player->bytes+0x2f4)==0x00010b00u&&
         (word(p+0x2f4)==0x00010900u||word(p+0x2f4)==0x00010101u);
-    const int counter_selector = opening_200 || (ordinary_punch && dependency==0x200) || boss_strike||r200_em1a;
+    const int counter_selector = r400_square || opening_200 || (ordinary_punch && dependency==0x200) || boss_strike||r200_em1a;
     const int arena_em0a=triangle&&r103_arena_em0a(enemy,p);
     const int arena_stun_airborne=arena_em0a&&effect==0x12&&number(p+0x17cc)>0;
     const int dead_airborne=triangle&&!half(p+0x54a)&&
@@ -11445,7 +11484,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
            !(hp&&rank==2&&registered_md2_exhaustion(enemy,p,player)&&word(p+0x17b4)==12&&
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))
             return stop(frontier,0x20a394);
-        if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike && !late_square && !r202_square && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && !selector3_square && !partner_square && dependency != 0x20a) ||
+        if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike && !late_square && !r202_square && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && !selector3_square && !partner_square && !r400_square && dependency != 0x20a) ||
             (effect==7&&dependency==0x20a&&enemy->entry.request.object_kind==0x204&&
              half(p+0x2f4)==0x1401&&hp<=opening_square_power&&md2_contact!=R103_MD2_FLIP) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
@@ -11531,7 +11570,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
         const int side_grab=triangle&&dependency==0x20f&&word(p+0x2f4)==0x14b00;
-        const int verified_motion = selector3_square || partner_square || balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = r400_square || selector3_square || partner_square || balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -12244,7 +12283,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int lethal_em0f=em0f_kick&&word(p+0x17ac)&&word(p+0x17ac)<=12&&word(p+0x17b4)==12;
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 ||
              lethal_em0f || r101_side_arena_punch(enemy, p, effect) || lethal_wave4 || lethal_area11_em02 ||
-             registered_square_lethal || flip_lethal || selector3_square || r202_square || partner_square ||
+             registered_square_lethal || flip_lethal || r400_square || selector3_square || r202_square || partner_square ||
              r104_short_lethal) &&
             !half(p + 0x54a) && rank && (triangle || rank < 3) &&
             (p[0x17bd] == 1 || lethal_wave4 || lethal_em27 || lethal_em0f || selector3_square ||
@@ -12887,7 +12926,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int partner=effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&
         (word(p+0x564)==0x205?escort_square_take(enemy,em0b_source,1):
          word(p+0x564)==0x252?em52_wait_square(enemy,em0b_source,1):
-         (word(p+0x564)==0x208||word(p+0x564)==0x21c)&&partner_square_take(enemy,em0b_source,1));
+         (word(p+0x564)==0x248?r400_wait_square_take(enemy,em0b_source,1):
+         (word(p+0x564)==0x208||word(p+0x564)==0x21c)&&partner_square_take(enemy,em0b_source,1)));
     if (!isfinite(timer) || (!partner && !em0b && !catapult && !grenade && !shockwave && !r202_punch && !r104_punch && !r105_square && !balcony_square && !body_collateral &&
          !registered_em02_combo_post(enemy,p,effect) && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
@@ -13449,7 +13489,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int partner=take_effect==7&&!call->effect&&
     (dependency==0x205?escort_square_take(enemy,player,1):
      dependency==0x252?em52_wait_square(enemy,player,1):
-     (dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1));
+     (dependency==0x248?r400_wait_square_take(enemy,player,1):
+     (dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1)));
     if (amplified && !manager_active && !partner &&
         (!(take_effect==0x2a&&gh_enemy_heat_exhaustion_post(enemy,p,player)&&wave4_attack_expiry(&enemy->entry.initialize.model.model))&&
          !r105_square && !attached19 && !registered_em00_amplified_post(enemy,p,take_effect) && !amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&

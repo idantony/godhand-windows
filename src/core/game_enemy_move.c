@@ -1451,8 +1451,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         const int native_spring_caller=s->enemy&&actor->entry==&s->enemy->entry&&
             actor->motion==&s->enemy->motion.motion&&
             (gh_late_boss_placement(&actor->entry->request,actor->entry->b.work->room)||
-             (gh_enemy_stage6_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
-              (actor->entry->request.dependency_kind==0x201||actor->entry->request.dependency_kind==0x21a)))&&
+             gh_enemy_stage6_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room))&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         if(s->enemy&&(native_spring_caller||((dependency==0x214||dependency==0x215)&&
             gh_enemy204_is_r103_entry(&actor->entry->request,actor->entry->b.work->room))||
@@ -8577,14 +8576,19 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int stage5=gh_enemy_stage5_is_cem00_entry(&enemy->entry.request,work->room);
     /* R600/R601 ordinary EM01/EM1A 433170[0] wait. The real EMS,
      * own motion resource and original left-hand attachment certify it. */
-    const int stage6=gh_enemy_stage6_is_cem00_entry(&enemy->entry.request,work->room)&&!appearance&&
-        (enemy->entry.request.dependency_kind==0x201||enemy->entry.request.dependency_kind==0x21a)&&
+    const int stage6=gh_enemy_stage6_is_cem00_entry(&enemy->entry.request,work->room)&&
+        (appearance==0||appearance==4||appearance==5||appearance==25)&&
+        word(p+0x1644)==enemy->entry.request.flags&&
+        (enemy->entry.request.dependency_kind==0x201||enemy->entry.request.dependency_kind==0x21a||
+         enemy->entry.request.dependency_kind==0x206||enemy->entry.request.dependency_kind==0x209||
+         enemy->entry.request.dependency_kind==0x210||enemy->entry.request.dependency_kind==0x225)&&
         registered_motion(&s->runtime)&&registered_own_motion_resource(s)&&
         motion->b.model==&enemy->entry.initialize.model.model&&motion->b.model->motion_owner==motion&&
         gh_enemy_entry_model_has_registered_resource(motion->b.model)&&!p[0x17c3]&&
         !enemy->timers.loose&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&
-        (!weapon||(weapon==0x366&&gh_registered_equipment_owner(&enemy->entry,
-          gh_enemy_timers_held_weapon(&enemy->timers),0x366)));
+        (!weapon||((weapon==0x366||weapon==0x363||weapon==0x368)&&
+          gh_enemy_entry_model_requests_weapon(motion->b.model,(uint16_t)weapon)&&
+          gh_registered_equipment_owner(&enemy->entry,gh_enemy_timers_held_weapon(&enemy->timers),weapon)));
     const int held=weapon!=0&&!((stage2||stage3||stage4||stage6)&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
@@ -8605,7 +8609,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     if(stage3||stage4||stage5||stage6)gh_enemy_texture_exchange_selection_002082c0(expected,enemy->entry.request.dependency_flags,
         &exchange,&expected);
     const int em0b=(stage3||stage4||stage5||stage6)&&appearance==enemy->entry.request.appearance&&
-        stamp==enemy->entry.request.entry_number&&expected==dependency&&!held&&
+        stamp==enemy->entry.request.entry_number&&expected==dependency&&(!held||stage6)&&
         registered_motion(&s->runtime)&&motion->b.model==&enemy->entry.initialize.model.model&&
         gh_enemy_entry_model_has_registered_resource(motion->b.model);
     if(enemy->entry.request.object_kind==0x20b&&!em0b)
@@ -8720,11 +8724,22 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                 offset=enter?(em03?0x648:0x828):(em03?0x7b4:0x414);
                 sequence=enter&&em03?0x9c:offset+4;
             }else if(stage6){
-                /* 4331E0[201/default,228]->20FCA8, [21A,22C]->20FCE8.
-                 * Phase2 uses433E70 ->210B04 or210B24, unchanged. */
-                const int tall=dependency==0x21a||dependency==0x22c;
-                offset=enter?(tall?0x10a8:0x98):(tall?0x1420:0x414);
+                /* Original433170 appearance and4331E0/433E70 dependency
+                 * rows. App25 uses433620 (index dep-205), not the Init row. */
+                const int tall=dependency==0x21a||dependency==0x22c||dependency==0x225;
+                if(!enter)offset=appearance==5?0x42c:dependency==0x209?0x3418:dependency==0x210?0xfcc:
+                    dependency==0x206?0x1808:tall?0x1420:0x414;
+                else if(appearance==25){
+                    static const unsigned samples[]={0,30,15,45,10,40,20,25};
+                    offset=tall?0x1458:dependency==0x209?0x3418:dependency==0x210?0xf94:
+                        dependency==0x206?0x1890:0x43c;
+                    start=bits((float)samples[stamp&7u]);
+                }else if(appearance==4)offset=tall?0x1418:0x40c;
+                else if(appearance==5)offset=0x424; /*R600 actual228,210478.*/
+                else offset=dependency==0x209?0x3418:dependency==0x210?0xcf8:
+                    dependency==0x206?0x1560:dependency==0x225?0x3c88:tall?0x10a8:0x98;
                 sequence=offset+4;
+                if(enter&&held){offset=0x44c;sequence=0x450;p[0x2f7]=0;} /*21058C override.*/
             }else if(em0b){
                 /* 433170 dispatches on appearance, then the live post-TXE
                  * dependency. EM05 appearance 5 does not reuse its Init pair. */
@@ -16941,6 +16956,8 @@ static gh_actor_motion_status advance_charge_00224090(gh_enemy202_move *s,uint8_
     return advance_state0_tail(s,p);
 }
 
+#include "game_enemy_move_r203_shield_catch.inc"
+
 /* EM15 throws from phase 0 while EM14 joins through phase 2. */
 static gh_actor_motion_status advance_boss_throw_00236ed0(gh_enemy202_move *s,uint8_t *p)
 {
@@ -17853,6 +17870,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x226450||s->pending_ai_pc==0x2266f0)return advance_em50_21_22(s,p);
     if(s->pending_ai_pc==0x2383d0)return advance_em56_hold_002383d0(s,p);
     if(s->pending_ai_pc==0x236ed0)return advance_boss_throw_00236ed0(s,p);
+    if(s->pending_ai_pc==0x237e90)return advance_r203_shield_catch_00237e90(s,p);
     if(s->pending_ai_pc==0x2236e8)return advance_em0a_slide_002236e8(s,p);
     if(s->pending_ai_pc==0x21a538||s->pending_ai_pc==0x231ac0||s->pending_ai_pc==0x232500)
         return advance_attack_0021a538(s,p);
