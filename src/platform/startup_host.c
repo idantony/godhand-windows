@@ -1598,10 +1598,11 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         const gh_scene_at_step_callbacks r606={.context=h->services,.dispatch=gh_game_services_r606_area_dispatch,.spawn=gh_game_services_r606_action_offer};
         const gh_scene_at_step_callbacks r802={.context=h->services,.dispatch=gh_game_services_r802_area_dispatch,.spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks r800={.context=h->services,.spawn=gh_game_services_r800_action_offer};
+        const gh_scene_at_step_callbacks r605={.context=h->services,.spawn=gh_game_services_r605_action_offer};
         const gh_scene_at_step_callbacks stage2_jump={.context=h->services,.spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks *callbacks=h->work.room==0x100?&r100:
             h->work.room==0x105?&r105:h->work.room==0x101?&r101:h->work.room==0x102?&r102:
-            (h->work.room==0x103||gh_room_side_boss_message(h->work.room))?&r103:h->work.room==0x200?&r200:
+            h->work.room==0x605?&r605:(h->work.room==0x103||gh_room_side_boss_message(h->work.room))?&r103:h->work.room==0x200?&r200:
             h->work.room==0x201?&r201:h->work.room==0x204?&r204:h->work.room==0x206?&r206:h->work.room==0x608?&r608:h->work.room==0x603?&r603:h->work.room==0x606?&r606:h->work.room==0x600?&r600:h->work.room==0x701?&r701:h->work.room==0x409?&r409:h->work.room==0x702?&r702:h->work.room==0x802?&r802:h->work.room==0x800?&r800:h->work.room==0x700?&r700:(h->work.room==0x203||h->work.room==0x205||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_room_exit_jump_index(h->work.room)>=0)?&stage2_jump:NULL;
         int original_return;
         gh_scene_at_status e=gh_scene_at_step_native_002c1618(s.scene_at,s.scene_tables,&s.title_player->view,
@@ -2302,7 +2303,7 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     uint32_t *frontier)
 {
     gh_startup_host *host=context;
-    if((host->work.room==0x303||gh_room_side_boss_message(host->work.room))&&entry==0x2c2330)
+    if((host->work.room==0x303||gh_room_boss_message(host->work.room))&&entry==0x2c2330)
         return gh_game_services_r103_message_action(host->services,argument,frontier);
     if(entry==0x2c2138)
         return gh_game_services_stage2_gate_action(host->services,entry,argument,frontier);
@@ -2317,6 +2318,12 @@ static gh_action_step_status room_r800_action(void *context,uint32_t entry,void 
     gh_startup_host *h=context;
     if(entry==0x2c2138)return gh_game_services_r800_gondola_action(h->services,entry,argument,frontier);
     return room_stage2_action(context,entry,argument,frontier);
+}
+
+static gh_action_step_status room_r605_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
+{
+ gh_startup_host *h=context;
+ return entry==0x2c2138?gh_game_services_r605_gate_action(h->services,entry,argument,frontier):room_stage2_action(context,entry,argument,frontier);
 }
 
 static int update_state4(void *context,gh_game_loop *loop)
@@ -2340,6 +2347,7 @@ static int update_state4(void *context,gh_game_loop *loop)
                   h->work.room==0x606?room_r606_action:
                   h->work.room==0x600?room_r600_action:
                   h->work.room==0x702?room_r702_action:
+                  h->work.room==0x605?room_r605_action:
                   h->work.room==0x800?room_r800_action:
                   h->work.room==0x700?room_r700_action:
                   (h->work.room==0x200||h->work.room==0x201||h->work.room==0x203||h->work.room==0x204||h->work.room==0x205||h->work.room==0x206||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_room_exit_jump_index(h->work.room)>=0)?room_stage2_action:NULL,
