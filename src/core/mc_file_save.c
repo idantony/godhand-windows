@@ -43,7 +43,8 @@ gh_mc_load_status gh_mc_save_serialize_00006758(gh_game_checkpoint *checkpoint,
     if(!frontier)return GH_MC_LOAD_ARGUMENT;
     *frontier=0;
     if(!checkpoint||!bind||!bind->work||!door||!meta||!out)return GH_MC_LOAD_ARGUMENT;
-    if(meta->mode==1){*frontier=0x2be998;return GH_MC_LOAD_UNSUPPORTED;}
+    if(meta->mode>1)return GH_MC_LOAD_ARGUMENT;
+    if(meta->mode==1&&!meta->room_jump){*frontier=0x2be998;return GH_MC_LOAD_UNSUPPORTED;}
     const int fallback=meta->clock_result==0||meta->clock[0]!=0;
     if(fallback&&(!meta->history||meta->history_bytes<20*GH_MC_SAVE_HEADER_BYTES||
                   (meta->history_mask&~UINT32_C(0xfffff))))return GH_MC_LOAD_ARGUMENT;
@@ -70,10 +71,26 @@ gh_mc_load_status gh_mc_save_serialize_00006758(gh_game_checkpoint *checkpoint,
     write_le(payload+0xe,(uint16_t)bind->work->room,2);
     memset(out,0,GH_MC_SAVE_RECORD_BYTES);
     memcpy(out+0x20,payload,GH_CHECKPOINT_BYTES);
+    if(meta->mode==1){
+        /* McPort REL 6860..697C. Preserve the live checkpoint, but reset
+         * both clocks in the copy and start the next cycle at R100 point 0. */
+        float position[3],yaw;
+        if(gh_game_room_jump_set_next_pose_002be998(bind->work,meta->room_jump,
+               meta->room_jump_size,0x100,0,position,&yaw)){
+            *frontier=0x2be998;return GH_MC_LOAD_UNSUPPORTED;
+        }
+        room=0x100;
+        write_le((uint8_t *)bind->work+0x5b4,room,2);
+        ((uint8_t *)bind->work)[0x5ba]=0;
+        memset(out+0x20,0,8);
+        write_le(out+0x2c,room,2);
+        memcpy(out+0xb0f0,position,12);
+        memcpy(out+0xb100,&yaw,4);
+    }
     write_le(out,UINT32_C(0x3dcccccd),4);
     write_le(out+4,meta->mode,4);
     write_le(out+8,save_unlocks(bind->work,out),4);
-    write_le(out+0xc,meta->event_room_override?meta->event_room:room,2);
+    write_le(out+0xc,!meta->mode&&meta->event_room_override?meta->event_room:room,2);
     write_le(out+0xe,read16(out+0x30),2);
     out[0x10]=out[0x3f];
 

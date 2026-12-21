@@ -889,7 +889,6 @@ static gh_mc_save_status save_write_step(gh_mc_save_control *control,gh_mc_save_
         if(!b->checkpoint||!b->checkpoint_bindings||!b->door||!b->metadata)
             return save_fail(frontier,0x6758,GH_MC_SAVE_UNSUPPORTED);
         gh_mc_save_metadata metadata=*b->metadata;
-        metadata.mode=0;
         metadata.history_mask=checks->present_mask;
         metadata.history=checks->icon_work.pointer;
         metadata.history_bytes=20*GH_MC_SAVE_HEADER_BYTES;

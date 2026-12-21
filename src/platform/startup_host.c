@@ -2813,7 +2813,9 @@ static gh_mc_save_metadata mc_save_metadata(const gh_startup_host *h)
 {
     SYSTEMTIME time;
     GetLocalTime(&time);
-    return (gh_mc_save_metadata){.output_mode=h->sound_control.output_mode,.clock_result=1,
+    return (gh_mc_save_metadata){.mode=(uint32_t)h->scene_aux.save_mode,
+        .room_jump=h->game_assets.room_jump.pointer,.room_jump_size=h->game_assets.room_jump_size,
+        .output_mode=h->sound_control.output_mode,.clock_result=1,
         .clock={0,clock_bcd(time.wSecond),clock_bcd(time.wMinute),clock_bcd(time.wHour),0,
             clock_bcd(time.wDay),clock_bcd(time.wMonth),clock_bcd(time.wYear%100u)}};
 }
@@ -2887,7 +2889,7 @@ static void mc_save_entry(void *context,int32_t argument)
 static gh_scene_aux_status scene_start_save(void *context,int32_t mode)
 {
     gh_startup_host *h=context;
-    if(!h||mode||h->mc_save_active||h->records[2].running||h->mc.stage!=5)return GH_AUX_UNSUPPORTED;
+    if(!h||(mode!=0&&mode!=1)||mode!=h->scene_aux.save_mode||h->mc_save_active||h->records[2].running||h->mc.stage!=5)return GH_AUX_UNSUPPORTED;
     int32_t slot;
     const gh_mc_task_status status=gh_mc_task_start_save_002ae740(&h->mc_bindings,mc_save_entry,h,&slot);
     if(status)return GH_AUX_UNSUPPORTED;

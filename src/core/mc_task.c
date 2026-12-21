@@ -244,7 +244,7 @@ gh_mc_task_status gh_mc_task_prepare_save_002ae788(gh_mc_save_task_state *save,
     if(!save||!bindings_valid(b)||!room_heap||(save->room_heap&&save->room_heap!=room_heap)||
        !(work_word(b->work,0x5e8)&UINT32_C(0x80000000)))return GH_MC_TASK_ARGUMENT;
     gh_mc_task_state *s=&save->common;
-    if(mode!=0)return frontier(s,GH_MC_TASK_UNSUPPORTED,0x3f78,"cMcSave mode");
+    if(mode!=0&&mode!=1)return frontier(s,GH_MC_TASK_UNSUPPORTED,0x3f78,"cMcSave mode");
     save->room_heap=room_heap;
     if(!s->stage){
         gh_mc_task_status status=load_module(s,b);

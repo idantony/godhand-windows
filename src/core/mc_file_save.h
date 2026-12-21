@@ -13,6 +13,8 @@ typedef struct {
     uint32_t history_mask;
     const uint8_t *history;
     size_t history_bytes; /* 20 original 0x400-byte slot records */
+    const uint8_t *room_jump; /* Original RoomJmpTbl, required at save point 1. */
+    size_t room_jump_size;
 } gh_mc_save_metadata;
 
 /* Original 6758 normal payload. Calls full checkpoint capture and updates

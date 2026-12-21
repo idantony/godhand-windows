@@ -180,6 +180,34 @@ int main(int argc,char **argv)
     CHECK(gh_mc_selected_load_step(&read,&frontier)==GH_MC_LOAD_VERIFIED&&!frontier);
     CHECK(!memcmp(read.record,record,sizeof(record)));
     check_file(path,record);
+    /* The final record starts a new cycle. Its header ignores a pending
+     * event destination and its pose comes from point zero, not Door. */
+    uint8_t jumps[0x50]={1,0,0,0,0x10,0,0,0,0x20};
+    const float first[4]={1.5f,-3.0f,8.5f,180.0f};
+    jumps[17]=1;jumps[18]=1;
+    memcpy(jumps+0x20,first,sizeof(first));
+    gh_mc_save_metadata clear=meta;
+    clear.mode=1;clear.room_jump=jumps;clear.room_jump_size=sizeof(jumps);
+    work.room=0x22;
+    ((uint8_t *)&work)[0x5ba]=7;
+    CHECK(gh_mc_save_serialize_00006758(&checkpoint,&bind,&door,&clear,record,&frontier)==
+          GH_MC_LOAD_VERIFIED&&!frontier);
+    CHECK(word(record+4)==1&&word(record+0xc)==0x00050100&&word(record+0x2c)==0x00220100);
+    CHECK(!word(record+0x20)&&!word(record+0x24)&&word(payload)==init.world_time&&
+          word(payload+4)==prepare.global_0061a994&&word(payload+0xc)==0x00220102);
+    CHECK(!memcmp(record+0xb0f0,first,12)&&word(record+0xb100)==0x40490fdb);
+    CHECK(!memcmp((const uint8_t *)&work+0x5c0,first,12)&&word((uint8_t*)&work+0x5d0)==0x40490fdb);
+    CHECK((word((uint8_t*)&work+0x5b4)&0xffff)==0x100&&!((uint8_t *)&work)[0x5ba]);
+    CHECK(word(payload+0xb0d0)==door.position_bits[0]&&word(payload+0xb0e0)==door.yaw_bits);
+    stage_write(card,19,record);
+    commit_write(card);
+    memset(&read,0,sizeof(read));
+    CHECK(gh_mc_selected_load_begin(&read,card,19)==GH_MC_LOAD_PENDING);
+    CHECK(gh_mc_selected_load_step(&read,&frontier)==GH_MC_LOAD_PENDING);
+    CHECK(gh_mc_selected_load_step(&read,&frontier)==GH_MC_LOAD_PENDING);
+    CHECK(gh_mc_selected_load_step(&read,&frontier)==GH_MC_LOAD_VERIFIED&&!frontier);
+    CHECK(!memcmp(read.record,record,sizeof(record)));
+    check_file(path,record);
     gh_memory_card_close(card);
     if(GetFileAttributesA(fresh_folder)!=INVALID_FILE_ATTRIBUTES)CHECK(RemoveDirectoryA(fresh_folder));
     CHECK(DeleteFileA(path)&&RemoveDirectoryA(folder)&&RemoveDirectoryA(profile));
