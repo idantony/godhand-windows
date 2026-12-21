@@ -60,7 +60,7 @@ typedef struct {gh_object_source_witness source;object_effect_owner object;const
  const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
- burst_owner burst;r500_drinking_effect_owner drinking;} emitter_metadata;
+ burst_owner burst;r500_drinking_effect_owner drinking;uint8_t stopped_pod;} emitter_metadata;
 typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,r100_slide_member,registered_em0a_melee,em02_capture,registered_roulette_light,arena_stun_stamp;uint16_t ground_dependency;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;r500_drinking_effect_owner drinking;} esp_metadata;
 struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*emitters;uint32_t serial;gh_room_pools *trail_pools;
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
@@ -3391,7 +3391,19 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
  c->complete=1;c->original_return=1;return GH_EFFECT_OK;
 }
 gh_effect_status gh_effect_create_actor_match(void*raw,int emitter,unsigned slot,const gh_title_player_view*a,int*match,uint32_t*f){
- gh_game_effects*e=raw;if(f)*f=0;if(!e||!match||!f||slot>=(emitter?256u:1024u))return GH_EFFECT_ARGUMENT;if(!emitter){gh_effect_esp_view v;gh_effect_status status=gh_effect_create_esp_at(e,slot,&v);if(status){*f=0x2feb80;return GH_EFFECT_UNSUPPORTED;}if(w(v.payload+0x108)){*f=0x2feb80;return GH_EFFECT_UNSUPPORTED;}*match=(!a&&!v.selector)||(a&&v.selector&&a->bytes==v.selector->bytes);return GH_EFFECT_OK;}if(!e->native){*f=0x3039e8;return GH_EFFECT_UNSUPPORTED;}if(e->native->owner!=e)return GH_EFFECT_ARGUMENT;emitter_metadata*m=&e->native->slots[slot];if(!m->associated||m->quiesced){*f=0x3039e8;return GH_EFFECT_UNSUPPORTED;}*match=(!a&&!m->actor)||(a&&m->actor&&a->bytes==m->actor->bytes);return GH_EFFECT_OK;
+ gh_game_effects*e=raw;if(f)*f=0;if(!e||!match||!f||slot>=(emitter?256u:1024u))return GH_EFFECT_ARGUMENT;if(!emitter){gh_effect_esp_view v;gh_effect_status status=gh_effect_create_esp_at(e,slot,&v);if(status){*f=0x2feb80;return GH_EFFECT_UNSUPPORTED;}if(w(v.payload+0x108)){*f=0x2feb80;return GH_EFFECT_UNSUPPORTED;}*match=(!a&&!v.selector)||(a&&v.selector&&a->bytes==v.selector->bytes);return GH_EFFECT_OK;}if(!e->native){*f=0x3039e8;return GH_EFFECT_UNSUPPORTED;}if(e->native->owner!=e)return GH_EFFECT_ARGUMENT;emitter_metadata*m=&e->native->slots[slot];
+ /* 1C921C scans all mode-8 emitters after 305B90. The native actor
+  * borrow has ended and the stop bit is already set. Do not inspect
+  * a retired pod's owner again when the next pod releases its bank. */
+ if(m->associated&&m->quiesced&&m->stopped_pod&&a){
+  const uint8_t *p=e->native->emitters+slot*0x260;
+  if(w(p+0x110)==8&&w(p+0x18c)==0x10206&&(w(p+0x114)&0x40000000u)){
+   *match=0;return GH_EFFECT_OK;
+  }
+ }
+ if(!m->associated||m->quiesced){*f=0x3039e8;return GH_EFFECT_UNSUPPORTED;}
+ *match=(!a&&!m->actor)||(a&&m->actor&&a->bytes==m->actor->bytes);
+ return GH_EFFECT_OK;
 }
 static gh_effect_status release_trail(esp_metadata *view)
 {
@@ -7742,7 +7754,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  /* The placed OM35D is shorter than an enemy. Only its own stopped
   * CORE4A/CORE50 emitters and unlinked children may release these borrows. */
  const unsigned kind=w(actor->bytes+0x2fc)>>16;
- const int om35d=kind==0x35d,om3be=kind==0x3be,om3bd=kind==0x3bd,om31f=kind==0x31f,om425=kind==0x425;
+ const int om35d=kind==0x35d,om3be=kind==0x3be,om3bd=kind==0x3bd,om31f=kind==0x31f,om425=kind==0x425,om3ae=kind==0x3ae;
+ gh_game_world_light *pod_light=NULL;
  if(om35d){
   if(actor->size<0xb00||actor->original_vtable214!=0x428090||w(actor->bytes+0x214)!=0x428090)
    return GH_EFFECT_ARGUMENT;
@@ -7753,6 +7766,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  }else if(om3bd){
   if(actor->size!=0x640||actor->original_vtable214!=0x428c20||w(actor->bytes+0x214)!=0x428c20)
    return GH_EFFECT_ARGUMENT;
+ }else if(om3ae){
+  if(actor->size!=0x790||actor->original_vtable214!=0x42aa98||w(actor->bytes+0x214)!=0x42aa98)return GH_EFFECT_ARGUMENT;
  }else if(om425){
   if(actor->size!=0x600||actor->original_vtable214!=0x422240||w(actor->bytes+0x214)!=0x422240)return GH_EFFECT_ARGUMENT;
  }else if(om31f){
@@ -7775,6 +7790,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     gh_effect_devil_emitter_is_bound(effects,&view);
   if(om3be&&(!devil||view.actor->bytes!=actor->bytes||view.part!=view.model->parts))
    return GH_EFFECT_UNSUPPORTED;
+  if(om3ae&&(w(view.payload+0x18c)!=0x00010206u||!view.actor||view.actor->bytes!=actor->bytes||
+      !gh_effect_registered_object_emitter_is_bound(effects,&view)))return GH_EFFECT_UNSUPPORTED;
   if(om425&&!om425_emitter_bound(effects,&view))return GH_EFFECT_UNSUPPORTED;
   if(om31f&&(!view.actor||view.actor->bytes!=actor->bytes||
       (!om31f_emitter_bound(effects,&view)&&!om31f_impact_emitter_bound(effects,&view))))return GH_EFFECT_UNSUPPORTED;
@@ -7810,6 +7827,16 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   const int devil=w(view.payload+0x23a)==(om3be?0x00400058u:0x00030058u)&&
     (!view.type||(!om3be&&view.type==0x1f))&&gh_effect_devil_esp_is_bound(effects,&view);
   if(om3be&&(!devil||view.actor->bytes!=actor->bytes))return GH_EFFECT_UNSUPPORTED;
+  if(om3ae){
+   if(w(view.payload+0x23a)!=0x00010206u||!view.actor||view.actor->bytes!=actor->bytes||
+      (view.type&&view.type!=5)||!gh_effect_registered_object_esp_is_bound(effects,&view))
+    return GH_EFFECT_UNSUPPORTED;
+   if(view.type==5){
+    if(!view.globals||!view.globals->world_light||w(view.payload+0x2b0)>>16!=200||
+       (pod_light&&pod_light!=view.globals->world_light))return GH_EFFECT_UNSUPPORTED;
+    pod_light=view.globals->world_light;
+   }
+  }
   if(om425&&!om425_particle_bound(effects,&view))return GH_EFFECT_UNSUPPORTED;
   /* Root26 retains its own captured OM1F owner after the old source
    * emitter has naturally expired or its slot has been reused. */
@@ -7846,11 +7873,15 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   esp_metadata *m=native->esps+particles[j];
   if((m->trail_pools||m->heat.pools)&&release_trail(m))return GH_EFFECT_ARGUMENT;
  }
+ /* No further 2E7750 update will remove this actor's type-5 light.
+  * Other OM3AE instances share ID 200, but have separate owner keys. */
+ if(pod_light&&gh_game_world_light_remove_owned_002d9158(pod_light,200,actor->bytes))
+  return GH_EFFECT_ARGUMENT;
  /* State5 destroys actors and their data before State3 resets these masks.
   * These companions may no longer resolve their former source or actor. */
  for(unsigned j=0;j<emitter_count;j++){
   emitter_metadata *m=native->slots+emitters[j];
-  *m=(emitter_metadata){.serial=m->serial,.associated=1,.quiesced=1,.first_esp_child=-1};
+  *m=(emitter_metadata){.serial=m->serial,.associated=1,.quiesced=1,.first_esp_child=-1,.stopped_pod=(uint8_t)om3ae};
  }
  for(unsigned j=0;j<particle_count;j++){
   esp_metadata *m=native->esps+particles[j];

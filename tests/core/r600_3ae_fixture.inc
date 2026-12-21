@@ -1,7 +1,8 @@
 #include "game_om382.h"
+#include "game_room_death_dispatch.h"
 #include "game_effect_node.h"
 static uint32_t r600_3ae_clock(void*p){return ++*(uint32_t*)p;}
-static void check_r600_3ae_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id)
+static void check_r600_3ae_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,int late_exit)
 {
  const unsigned kind=0x3ae,expected=2;
  char path[32];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);
@@ -95,7 +96,38 @@ static void check_r600_3ae_room(gh_disc *disc,const uint8_t *elf,size_t elf_size
  C(light_pause&&saw_sprite&&saw_light);
  fprintf(stderr,"OM3AE FXframe status%d PC%X stage%u emitter%u/%u esp%u MT%u\n",effect_status,frame.frontier,frame.stage,frame.emitter_index,frame.emitter_stage,frame.esp_index,hitstate->random.index);C(!effect_status&&!frame.stage);
  gh_collision_scroll_mutation scroll={0};gh_om300_retire_bindings rb={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,.effects=fx.storage};
- for(unsigned n=0;n<count;n++){
+ if(late_exit){
+  gh_om_object *a=factory.objects,*b=a+1;
+  const void *first=a->view.bytes,*second=b->view.bytes;
+  C(gh_game_world_light_find_owned_002d9038(world_light,200,first)&&
+    gh_game_world_light_find_owned_002d9038(world_light,200,second));
+  for(unsigned n=0;n<count;n++){
+   uint8_t *p=factory.objects[n].view.bytes+0x250;
+   const uint32_t flags=w(p)|0xe0000002u;memcpy(p,&flags,4);
+  }
+  C(gh_effect_create_quiesce_actor_room_exit(effects,&a->view)==GH_EFFECT_UNSUPPORTED);
+  unsigned sweep=0;C(!gh_game_effect_sweep_003062a8(&fx.storage,&sweep,0,-1,0,&frontier));
+  const gh_game_mt mt=hitstate->random;
+  int live=0;
+  a->resource.source.generation++;
+  C(gh_effect_create_quiesce_actor_room_exit(effects,&a->view)==GH_EFFECT_UNSUPPORTED&&
+    !gh_effect_create_actor_has_live_refs(effects,&a->view,&live)&&live&&
+    gh_game_world_light_find_owned_002d9038(world_light,200,first));
+  a->resource.source.generation--;
+  C(!gh_effect_create_quiesce_actor_room_exit(effects,&a->view)&&
+    !gh_effect_create_actor_has_live_refs(effects,&a->view,&live)&&!live&&
+    !gh_game_world_light_find_owned_002d9038(world_light,200,first)&&
+    gh_game_world_light_find_owned_002d9038(world_light,200,second));
+  gh_scene_meshes meshes={.pools=&pools,.heap=heap,.tables=&tables,.work=&work};
+  gh_room_death_bindings death={.scroll_meshes=&meshes,.door=rb,.hitarea=hitstate,
+   .pairs=&pairs,.dynamic=&dynamic,.effects=effects,.enemy={.effects=effects}};
+  gh_room_death_dispatch retired={0};
+  gh_room_pool_status status=gh_room_death_dispatch_0030f8b0(&retired,&death);
+  if(status)fprintf(stderr,"OM3AE late quit %d pc %X kind %X\n",status,retired.frontier,retired.retiring_kind);
+  C(!status&&!a->view.bytes&&!b->view.bytes&&!a->registered&&!b->registered&&
+    !gh_game_world_light_find_owned_002d9038(world_light,200,second)&&
+    !memcmp(&mt,&hitstate->random,sizeof(mt)));
+ }else for(unsigned n=0;n<count;n++){
   gh_om_object*o=factory.objects+n;const void *identity=o->view.bytes;gh_om382_state *state=(gh_om382_state*)o->initialization;
   const uint32_t flags=w(o->view.bytes+0x250)|0xa0000002u;memcpy(o->view.bytes+0x250,&flags,4);gh_om300_full_retirement retired={0};gh_room_pool_status e=gh_om_retire_0030f8b0(&retired,&rb,o->handle);
   C(e==GH_POOL_UNSUPPORTED&&retired.frontier==0x306200&&state->pod_registered&&state->common.model.ready);
@@ -116,4 +148,9 @@ static void check_r600_3ae_room(gh_disc *disc,const uint8_t *elf,size_t elf_size
  C(!gh_game_object_pool_release_001fdfa8(hitstate,&frontier)&&!gh_collision_pairs_release(&pairs));free(hitstate);gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);puts("PASS true OM3AE constructors/shared2sphere/60durability/206Init/two rooms coldMove/FX/mode3/heap0");
 }
-static void check_r600_3ae(gh_disc*disc,const uint8_t*elf,size_t bytes){check_r600_3ae_room(disc,elf,bytes,0x600);check_r600_3ae_room(disc,elf,bytes,0x604);}
+static void check_r600_3ae(gh_disc*disc,const uint8_t*elf,size_t bytes){
+ for(int quit=0;quit<2;quit++){
+  check_r600_3ae_room(disc,elf,bytes,0x600,quit);
+  check_r600_3ae_room(disc,elf,bytes,0x604,quit);
+ }
+}
