@@ -497,7 +497,9 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
  if((o->source.type==0x3da||(o->source.type>=0x3db&&o->source.type<=0x3dd)||o->source.type==0x3d9||o->source.type==0x3d0||o->source.type==0x3e1||o->source.type==0x3e2)&&
     (!gh_om_placed_item_class(o,w->room)||o->initialization->stage!=4||
      (word(o->view.bytes+0x560)!=(word(o->source.bytes+0x20)?word(o->source.bytes+0x20)+0x300u:0xffffu)&&
-      /* R302 and R700 assign an item ID after OMS Init. */
+      /* Room scripts assign these item IDs after OMS Init. */
+      !(w->room==0x600&&o->source.type==0x3dd&&!word(o->source.bytes+0x20)&&
+        !memcmp(o->source.bytes+0x30,"pan001",7)&&word(o->view.bytes+0x560)==0xa50)&&
       !(o->source.type==0x3da&&!word(o->source.bytes+0x20)&&
         ((w->room==0x302&&word(o->view.bytes+0x560)==0xa2a)||
          (w->room==0x700&&!memcmp(o->source.bytes+0x30,"omda",5)&&word(o->view.bytes+0x560)==0x908))))||

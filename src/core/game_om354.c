@@ -5,6 +5,7 @@
 #include "game_om_frame.h"
 #include "game_actor_model_nodes.h"
 #include <string.h>
+#include <math.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static void vf0(uint8_t*p,size_t o){memset(p+o,0,12);put(p,o+12,0x3f800000);}
@@ -91,6 +92,29 @@ const gh_om_object *gh_ol29_registered_owner(const gh_actor_model*m,const gh_om_
     (w(o->view.bytes+0x2fc)>>16)!=0x429||!o->resource_manager||
     gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;
  if(out)*out=f;return o;
+}
+gh_scene_placement_status gh_ol29_control(gh_om_object*o,unsigned command,uint32_t*pc)
+{
+ static const uint32_t entry[]={0x17f9b0,0x17f9d8,0x17fa00,0x17fa78};
+ if(!pc)return GH_PLACE_ARGUMENT;*pc=command<4?entry[command]:0x17f9b0;
+ if(command>3||!o||!o->initialization||gh_ol29_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;
+ uint8_t*p=o->view.bytes;const int opening=!(command&1);
+ if(p[0x764]!=(opening?0:1)){*pc=0;return GH_PLACE_OK;}
+ if(command>=2){
+  /* VT+80 ->2A9458 returns F0; VT+70 ->1B7E50 copies XYZ
+   * to490/F0 and sets dirty10. The original preserves both W lanes. */
+  float xyz[3];if(!o->view.alias_f0)return GH_PLACE_BOUNDS;memcpy(xyz,o->view.alias_f0,12);
+  for(unsigned i=0;i<3;i++)if(!isfinite(xyz[i]))return GH_PLACE_BOUNDS;
+  memcpy(p+0x490,xyz,12);memcpy(o->view.alias_f0,xyz,12);put(p,0x5b8,w(p+0x5b8)|0x10u);
+  p[0x764]=(uint8_t)opening;memset(p+0x2f4,0,4);
+ }else {memset(p+0x2f4,0,4);p[0x2f4]=(uint8_t)(opening?1:2);}
+ *pc=0;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol29_is_open_0017faf0(const gh_om_object*o,int*out,uint32_t*pc)
+{
+ if(!pc||!out)return GH_PLACE_ARGUMENT;*pc=0x17faf0;
+ if(!o||!o->initialization||gh_ol29_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;
+ *out=o->view.bytes[0x764];*pc=0;return GH_PLACE_OK;
 }
 const gh_om_object *gh_ol2d_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
 {

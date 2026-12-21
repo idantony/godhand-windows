@@ -109,16 +109,16 @@ static void check_r600_pans(gh_disc*disc,const uint8_t*elf,size_t elf_size)
    if(bad==2)bytes[0x214]^=1;if(bad==3)o->resource.source.generation--;if(bad==4)m->native_identity=m;
    if(bad==5)bytes[0x2fe]^=1;if(bad==6)bytes[0x560]^=1;if(bad==7)bytes[0x5b0]^=0x20;o->source=record;work.room=old_room;
   }
-  if(i==3){
-   /* Real R302 REL034C runs after OMS Init, before the first ordinary Move. */
-   const uint32_t treasure_id=0xa2a;memcpy(bytes+0x560,&treasure_id,4);
+  if(i==0){
+   /* R600 pan001 assignment runs after OMS Init, before the first ordinary Move. */
+   const uint32_t treasure_id=0xa50;memcpy(bytes+0x560,&treasure_id,4);
    for(unsigned bad=0;bad<3;bad++){
     const uint32_t old=w(bytes+0x560);const uint16_t old_room=work.room;const gh_game_mt mt=hitstate->random;
     if(!bad)bytes[0x560]^=1;if(bad==1)work.room=0x206;if(bad==2)o->source.type=0x3e1;
     uint8_t copy[0x690];memcpy(copy,bytes,sizeof(copy));const size_t used=gh_heap_used(heap);gh_om_frame_state denied={0};
     C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc)!=GH_OBJSTEP_OK&&!denied.bound&&
       !memcmp(&mt,&hitstate->random,sizeof(mt))&&used==gh_heap_used(heap)&&!memcmp(copy,bytes,sizeof(copy)));
-    memcpy(bytes+0x560,&old,4);work.room=old_room;o->source.type=0x3da;
+    memcpy(bytes+0x560,&old,4);work.room=old_room;o->source.type=0x3dd;
    }
   }
   gh_om_frame_state frame={0};C(!gh_om_frame_bind_environment(&frame,&environment)&&!gh_om_frame_bind_runtime(&frame,&runtime));
@@ -129,13 +129,13 @@ static void check_r600_pans(gh_disc*disc,const uint8_t*elf,size_t elf_size)
     C(gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x306838&&!frame.complete&&
       !memcmp(&paused,&hitstate->random,sizeof(paused))&&probe.calls==before_calls);probe.block=0;}
    gh_object_step_status result=gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc);
-   if(result)fprintf(stderr,"R302 item%u tick%u status%d pc%X phase%u\n",i,tick,result,pc,frame.phase);
+   if(result)fprintf(stderr,"R600 item%u tick%u status%d pc%X phase%u\n",i,tick,result,pc,frame.phase);
    C(!result&&frame.complete&&fegetround()==modes[tick/20]&&!memcmp(save,saved,sizeof(save))&&!memcmp(o->view.alias_f0,rows[i].bytes,12));
   }C(!fesetround(rounding)&&probe.calls==before_calls+2&&bytes[0x2f6]==3);
   /* New placed class grants neither a currency payout nor the old close pickup. */
   C(gh_om_r101_item_collect_001c24e8(o->initialization)==GH_PLACE_UNSUPPORTED);
  }
- /* The class extension never grants R302 currency. Keep the actual R101
+ /* The class extension never grants R600 currency. Keep the actual R101
   * currency rows and constructor qualified only for their existing payouts. */
  size_t money_size;uint8_t *money_raw=load(disc,"st1/r101.dat",&money_size);gh_bundle money_room;gh_bundle_entry money_oms;
  C(!gh_bundle_open(money_raw,money_size,&money_room)&&!gh_bundle_find(&money_room,"OMS",0,&money_oms));

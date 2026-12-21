@@ -428,7 +428,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int paper=kind==0x376&&gh_om376_paper_room_supported(room);
  const int room_weapon=(kind==0x363&&room==0x102)||(kind==0x3b1&&room==0x500);
  const int em0f_throw=kind==0x364&&room==0x101;
- const int mount=kind==0x353&&(room==0x102||room==0x304);
+ const int mount=kind==0x353&&(room==0x102||room==0x304||room==0x600);
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
  const int catapult=kind==0x3bd&&room==0x200;
  const int r204_fire=kind==0x3bb&&room==0x204;
