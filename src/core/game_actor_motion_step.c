@@ -2,6 +2,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
+#include "game_actor_motion_r302_death.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_om3bb.h"
 #include "game_enemy_row2.h"
@@ -303,6 +304,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0)&&
     gh_actor_motion_parameters_supported(&s->b,s->motion.offset,s->sequence_offset,
       s->start_frame_bits,s->blend_frames,s->flags))return admitted|8u;
+ if(gh_r302_bound_death(s)&&rd(p+0x2f4)==0x10002&&
+    gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0))return admitted|8u;
  /* 25EC50 sets bit 8 before advancing the bound standing death clip. */
  if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_paired_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s)||
     r102_seven_standing_death_sample(s)||registered_default_standing_death_sample(s))return admitted|8u;

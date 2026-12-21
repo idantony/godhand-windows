@@ -3,6 +3,9 @@
 #include "r202_escort_attack_fixture.inc"
 #include "r202_escort_0d_fx_fixture.inc"
 #include "r202_escort_focus_fixture.inc"
+#ifdef GH_TEST_R202_ESCORT11
+#include "r202_escort11_fixture.inc"
+#endif
 /* Continue the two registered escorts from their genuine211C08 idle C1. */
 static void check_r202_escort_choice(gh_enemy_actor*a,gh_game_title_player*player,
  gh_room_state*room,const gh_object_opacity_environment*opacity,const void*elf,size_t elf_size)
@@ -51,6 +54,9 @@ static void check_r202_escort_choice(gh_enemy_actor*a,gh_game_title_player*playe
   C(!status&&branch.original_returned);
 #ifndef GH_TEST_R202_OPENING_PCM
   if(!far&&seed==3)check_r202_escort_attack(a,player,room,opacity,elf,elf_size);
+#endif
+#ifdef GH_TEST_R202_ESCORT11
+  if(far&&seed==2)check_r202_escort11(a,player,room,opacity,elf,elf_size);
 #endif
   C(word(p+0x2f4)==selected);C(word(p+0x16dc)==((selected==0x1500||selected==0x2b00||selected==0xc00||selected==0x1100)?50u:0u));C(!memcmp(&expected,&init->random,sizeof(expected)));
 #ifndef GH_TEST_R202_OPENING_PCM

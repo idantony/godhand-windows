@@ -66,6 +66,24 @@ static int r202_escort_turn_choice(const gh_enemy202_move*s,const uint8_t*p)
  return (s->pending_ai_pc==0x214298&&(s->substate67_stage==52||s->substate67_stage==56||s->substate67_stage==59||s->substate67_stage==61)&&r202_escort_turn_owner(s,p,0x800))||
   (s->pending_ai_pc==0x2147d0&&s->substate67_stage==109&&r202_escort_turn_owner(s,p,0x900));
 }
+
+/* Original26E258's default goal7 uses436AE0[205-202]->219278.
+ * Keep the same registered MD2 across its first replacement and later steps. */
+static int r202_escort_escape_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(s->pending_ai_pc!=0x218c48||!r202_escort_owner(s,p)||word(p+0x16c4)!=7||p[0x2f7]>1||
+    !isfinite(number(word(p+0x16c0)))||number(word(p+0x16c0))<0||number(word(p+0x16c0))>60)return 0;
+ const gh_actor_motion *m=s->runtime.motion;const gh_actor_motion_call *call=&s->substate67_motion;
+ const int tail=s->substate67_stage>=5&&s->substate67_stage<=32;
+ if(!tail&&(half(p+0x2f4)!=0x1300||p[0x2f6]>1))return 0;
+ if(call->active&&!call->complete)return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,call,m,0x1578,0x157c,0,10,0,1);
+ if(m->step_stage||m->sequence_stage||m->sequence_pending)return 0;
+ if(!p[0x2f6]&&!s->substate67_stage)return !m->start_frame_bits&&!m->flags&&
+    completed_registered_motion_call(s,0,m->blend_frames,0);
+ return completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x1578);
+}
+static int r202_escort_escape_end(const gh_enemy202_move *s,const uint8_t *p)
+{return s->substate67_stage==104&&r202_escort_escape_owner(s,p);}
 static int r202_escort_turn_end(const gh_enemy202_move*s,const uint8_t*p)
 {
  return (s->pending_ai_pc==0x214298&&s->substate67_stage==60&&r202_escort_turn_owner(s,p,0x800))||

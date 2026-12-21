@@ -804,20 +804,22 @@ static int r202_dagger_source(const gh_enemy_entry *e,unsigned part)
  const gh_actor_model *model=&e->initialize.model.model;
  if(!gh_r202_escort_model(model,&e->object.view)||!model->motion_owner||e->resource.file_extent<0x163c)return 0;
  const gh_actor_motion *m=model->motion_owner;const uint8_t *p=e->object.view.bytes,*r=e->resource.bytes;
- const int admitted=half(p+0x2f4)==0xc00&&p[0x2f6]==7&&!p[0x2f7]&&(half(p+0x3ac)&(part==10?1u:2u))&&
+ const int thrown11=half(p+0x2f4)==0x1100&&p[0x2f6]==3&&!p[0x2f7]&&p[0x1864]==1&&(half(p+0x3ac)&3u);
+ if(thrown11&&e->resource.file_extent<0x1670)return 0;
+ const int admitted=(thrown11||(half(p+0x2f4)==0xc00&&p[0x2f6]==7&&!p[0x2f7]&&(half(p+0x3ac)&(part==10?1u:2u))))&&
   !p[0x17c3]&&!word(p+0x6ec)&&!word(p+0x6f0)&&(int16_t)half(p+0x54a)>0&&
   m->bound&&m->complete&&m->sequence_valid&&m->b.model==model&&m->b.resource==r&&
   m->b.resource_bytes==e->resource.file_extent&&m->motion.bytes==r&&m->motion.size==e->resource.file_extent&&
-  m->motion.offset==word(r+0x1634)&&m->sequence_offset==word(r+0x1638)&&!m->start_frame_bits&&
+  m->motion.offset==word(r+(thrown11?0x1668:0x1634))&&m->sequence_offset==word(r+(thrown11?0x166c:0x1638))&&!m->start_frame_bits&&
   m->blend_frames==3&&!m->flags&&gh_actor_motion_matches_enemy_call(e,m,0,1,0)&&!m->sequence_stage&&!m->sequence_pending&&
   !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&!m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known;
  if(!admitted||!isfinite(m->sequence_time)||!isfinite(m->sequence_window)||m->sequence_time<0||m->sequence_window<=0||
     m->sequence_offset>e->resource.file_extent||e->resource.file_extent-m->sequence_offset<0x20)return 0;
  const uint8_t *seq=r+m->sequence_offset;const unsigned count=half(seq+0x12),offset=half(seq+0x10);
- if(memcmp(seq,"SEQ\0",4)||seq[0x1b]!=1||count!=3||offset<0x20||offset>e->resource.file_extent-m->sequence_offset||
+ if(memcmp(seq,"SEQ\0",4)||seq[0x1b]!=1||count!=(thrown11?1u:3u)||offset<0x20||offset>e->resource.file_extent-m->sequence_offset||
     count*8u>e->resource.file_extent-m->sequence_offset-offset)return 0;
  const unsigned flags=gh_actor_sequence_interval_mask(seq+offset,count,m->sequence_time,m->sequence_window);
- return (flags&(part==10?1u:2u))&&((half(p+0x3ac)&~8u)==(flags&~8u));
+ return (flags&(thrown11?3u:part==10?1u:2u))&&((half(p+0x3ac)&~8u)==(flags&~8u));
 }
 
 gh_actor_motion_status gh_om_r202_escort_dagger_0026aa30(gh_om_r202_dagger_call *call,

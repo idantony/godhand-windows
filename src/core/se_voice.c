@@ -11,6 +11,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort29.h"
+#include "game_actor_motion_r202_escort11.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_r202_charge.h"
 #include "game_actor_motion_r202_grab_receiver.h"
@@ -3734,6 +3735,7 @@ static int r202_escort_cue(const struct voice *v,const gh_sequence_sound_proof *
  const uint8_t *p=model->root.bytes,*r=origin->resource;
  if(!gh_r202_escort_model(model,&e->object.view)||p[0x17c3])return 0;
  const uint32_t state=w(p+0x2f4);
+ if(leap&&state==0x31100)return gh_r202_escort11_clip(model,&e->object.view,3);
  if(leap&&state==0x12900)return gh_r202_escort29_clip(model,&e->object.view);
  if(attack&&(state==0x12b00||state==0x32b00))
   return gh_r202_escort_combo(model,&e->object.view,state==0x32b00);

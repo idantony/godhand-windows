@@ -87,8 +87,14 @@ static void r302_player_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
 }
 
 /* Original R302 whole EMS: row0 EM52 boss; rows1/2 remain deferred EM52/204,21E. */
+#ifdef GH_TEST_R302_DEATH
+#include "r302_death_fixture.inc"
+#endif
 static unsigned r302_bank_refs(const gh_game_effects *effects,int bank)
 {for(unsigned i=0;i<64;i++)if(effects->resources[i].kind==bank)return effects->resources[i].references;return 0;}
+#ifdef GH_TEST_R302_WALK05
+#include "r302_walk05_fixture.inc"
+#endif
 static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned attack15_case)
 {
  size_t rn,en,xn,cn,ln;uint8_t *rd=load(disc,"st3/r302.dat",&rn),*em=load(disc,"em/em52.dat",&en),
@@ -271,9 +277,16 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
  C(!moved&&move.original_returned&&word(p+0x430)==sample&&word(p+0x16e4)==timer);
  const uint64_t returned=hash(p,actor->view.size);
  C(!gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elf_bytes)&&returned==hash(p,actor->view.size));
+ #ifdef GH_TEST_R302_DEATH
+ (void)attack15_case;(void)r302_player_take;verify_r302_death(live.enemy202,&player.view,elf,elf_bytes,&room,&opacity,&cloth,&pivot,effects,esp,emit);
+ #else
  /* Start from the real first Move above. Only the original chooser's
   * published 1500 decision is staged; every attack C1 is opened/stepped
   * through 208BE0, with the actual player, room/nav and cloth owners. */
+#ifdef GH_TEST_R302_WALK05
+ check_r302_walk05(&live,&b,&player,&room,&opacity,&cloth,&pivot,&nav,&at,&room_bundle,elf,elf_bytes);
+ (void)attack15_case;
+#else
  unsigned attack15_cases=0;
  const uint16_t heat_before=(uint16_t)(saved[0x1c]|saved[0x1d]<<8);
  for(unsigned high=0;high<2;high++)for(unsigned activation=0;activation<2;activation++)for(unsigned variant=0;variant<4;variant++){
@@ -331,6 +344,8 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
  }
  saved[0x1c]=(uint8_t)heat_before;saved[0x1d]=(uint8_t)(heat_before>>8);put(player.view.bytes+0x15f4,32);
  C(attack15_cases==1);
+#endif
+ #endif
  init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!r302_bank_refs(effects,0x72)&&!r302_bank_refs(effects,0xaa)&&
    !effects->emd_tables[0x72].bytes&&!effects->emd_tables[0xaa].bytes&&!init->enemy_top&&!init->enemy_last&&

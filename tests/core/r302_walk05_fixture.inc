@@ -1,0 +1,22 @@
+static gh_actor_motion_status r302_walk05_cue(void*x,const gh_motion_sound_request*q,uint32_t*handle,uint32_t*pc)
+{
+ (void)x;C(q&&q->model&&q->actor&&q->model->enemy_entry&&gh_enemy252_is_r302_entry(&q->model->enemy_entry->request,0x302));
+ if(q->sequence_owner){const gh_actor_motion*m=q->sequence_owner;const uint8_t*seq=m->b.resource+m->sequence_offset;const size_t n=seq[14]|(unsigned)seq[15]<<8,off=seq[12]|(unsigned)seq[13]<<8;C(seq[0x1a]==1&&q->sequence_record_index<n&&off>=32&&m->sequence_offset+off+12*n<=m->b.resource_bytes&&!memcmp(seq+off+12*q->sequence_record_index,q->sequence_record,12));}
+ *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+static void check_r302_walk05(gh_enemy_ems_live*live,const gh_enemy_actor_bindings*b,gh_game_title_player*player,gh_room_state*room,const gh_object_opacity_environment*opacity,const gh_cloth_step_bindings*cloth,gh_player_shared_vector*pivot,const gh_scene_nearcheck*nav,gh_scene_at_manager*at,const gh_bundle*bundle,const uint8_t*elf,size_t elf_bytes)
+{
+ gh_enemy_actor*a=live->enemy202;uint8_t*p=a->entry.object.view.bytes;gh_game_init_state*init=b->entry.init;gh_boot_work*work=b->entry.work;const gh_actor_motion old=a->motion.motion;a->motion.motion.b.sound=r302_walk05_cue;
+ unsigned entered=0,walks=0,stopped=0;for(unsigned frame=0;frame<360;frame++){
+  float target[4];memcpy(target,live->actor->view.alias_f0,16);const float yaw=field(p+0x104),range=walks>=45?0.5f:2.1f;target[0]+=range*sinf(yaw);target[2]+=range*cosf(yaw);memcpy(player->view.alias_f0,target,16);memcpy(player->view.bytes+0x630,target,12);const float face=yaw+3.14159265358979323846f;memcpy(player->view.bytes+0x104,&face,4);put(p+0x16d0,word(p+0x16d0)|0x200000u);put((uint8_t*)work+0x210,frame+1);
+  const unsigned state=word(p+0x2f4)&0xffffu;if(!entered&&!state)gh_game_mt_seed_0030f2b0(&init->random,3);gh_enemy202_move move={0};const gh_player_target_bindings targets={.pools=b->entry.pools,.actors=b->actors,.player=&player->view,.resolve=r202_opening_resolve,.context=b->entry.pools,.elf=elf,.elf_bytes=elf_bytes,.init=init};C(!gh_enemy202_move_bind_navigation(&move,nav)&&!gh_enemy202_move_bind_scene_jump(&move,at,bundle)&&!gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy202_move_bind_room_state(&move,room)&&!gh_enemy204_move_bind_springs(&move,cloth,pivot)&&!gh_enemy202_move_bind_targets(&move,&targets)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
+  if(state==0x500&&!p[0x2f6]){const gh_actor_motion held=a->motion.motion;const gh_enemy_request request=a->entry.request;const gh_object_view resource=a->entry.resource;const gh_game_mt random=init->random;const uint32_t sample=word(p+0x430);
+   for(unsigned bad=0;bad<6;bad++){if(!bad)a->entry.request.flags^=1;if(bad==1)a->entry.resource.source.generation++;if(bad==2)a->motion.motion.original_call.candidate_offset++;if(bad==3)a->motion.motion.original_call.release_previous=0;if(bad==4)p[0x2f7]=1;if(bad==5)put(p+0x6f0,1);for(unsigned retry=0;retry<2;retry++){gh_enemy202_move denied={0};C(gh_enemy202_move_00208be0(&denied,a,&player->view,elf,elf_bytes)&&!denied.original_returned&&word(p+0x430)==sample&&!memcmp(&random,&init->random,sizeof(random)));}a->entry.request=request;a->entry.resource=resource;a->motion.motion=held;p[0x2f7]=0;put(p+0x6f0,0);}
+  }
+  gh_game_mt timer_random=init->random;uint32_t timer_draw=0;if(state==0x500&&!p[0x2f6])C(!gh_game_mt_next_0030f348(&timer_random,&timer_draw));
+  gh_actor_motion_status e=gh_enemy202_move_00208be0(&move,a,&player->view,elf,elf_bytes);fprintf(stderr,"R30205 frame%u e%u pc%X old%X state%X sub%u row%zX seq%zX sample%g timer%u rng%u\n",frame,e,move.frontier,state,word(p+0x2f4),move.substate67_stage,a->motion.motion.motion.offset,a->motion.motion.sequence_offset,field(p+0x430),word(p+0x5f4),init->random.index);
+  if(e){C(entered&&walks&&move.frontier!=0x2130c8);stopped=move.frontier;break;}C(move.original_returned);
+  if(state==0x500){entered=1;walks++;if(walks==1)C(word(p+0x5f4)==120+timer_draw%60u);C(a->motion.motion.motion.offset==word(a->entry.resource.bytes+0x10b0)&&a->motion.motion.sequence_offset==word(a->entry.resource.bytes+0x10b4)&&a->motion.motion.original_call.release_previous&&a->motion.motion.blend_frames==10);if((word(p+0x2f4)&0xffffu)!=0x500)break;}
+ }
+ C(entered&&walks>=46&&!stopped&&(word(p+0x2f4)&0xffffu)!=0x500);a->motion.motion.b=old.b;(void)r302_player_take;printf("PASS R302252 naturalentry-to05/fixed10B0/registeredidentity/sourceC1refusals/fullrootcloth walks%u boundary%X\n",walks,stopped);
+}

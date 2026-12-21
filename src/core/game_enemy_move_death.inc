@@ -1,6 +1,7 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_move_r202_escort_death.inc"
 #include "game_enemy_move_r202_death.inc"
+#include "game_enemy_move_r302_death.inc"
 
 static gh_actor_motion_status death_effect(gh_enemy202_move *s,int32_t effect,uint32_t mode)
 {
@@ -598,7 +599,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     const uint32_t flags=word(p+0x16d4);
     const int r104_boss=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         word(p+0x17b4)==80&&!positive_hp(p);
-    const int retained_boss=(flags&0x1000u)&&(r202_death_owner(s,p)||r103_arena_boss(entry)||r104_boss||r203_retained_boss(s,p));
+    const int retained_boss=(flags&0x1000u)&&(r302_death_owner(s,p)||r202_death_owner(s,p)||r103_arena_boss(entry)||r104_boss||r203_retained_boss(s,p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
         if(!registered_transform_fade(s,p))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1175,7 +1176,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             (p[0x2f5]==0||p[0x2f5]==2);
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
-        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&!r203_partner_death(s,p)&&!r203_retained_boss(s,p)&&!r202_death_owner(s,p)&&!r202_escort_death_owner(s,p)&&
+        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&!r203_partner_death(s,p)&&!r203_retained_boss(s,p)&&!r202_death_owner(s,p)&&!r202_escort_death_owner(s,p)&&!r302_death_owner(s,p)&&
            !registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1252,7 +1253,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             const int r202=r202_death_owner(s,p);
             const int gate_em0a=r202||arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p)||
                 r203_em0b_square_response(s,p);
-            const size_t partner=r202_escort_death_owner(s,p)?0x1760:r203_partner_death(s,p)?(word(p+0x564)==0x208?0x1760:0x1338):0;
+            const size_t partner=r302_death_owner(s,p)?0x1338:r202_escort_death_owner(s,p)?0x1760:r203_partner_death(s,p)?(word(p+0x564)==0x208?0x1760:0x1338):0;
             const size_t required=partner?partner+16:gate_em0a?0xadc:0x348;
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)

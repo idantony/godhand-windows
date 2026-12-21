@@ -49,6 +49,9 @@ int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_mot
   }
   const unsigned i=q==&s->dagger[1].sound;
   const gh_om_r202_dagger_call *shot=&s->dagger[i];
+  if(s->pending_ai_pc==0x217560&&word(p+0x2f4)==0x31100&&q->program==0x1e)
+   return shot->stage==3&&shot->object&&shot->source==&a->entry&&shot->part==(i?16u:10u)&&
+    (half(p+0x3ac)&3u)&&p[0x1864]==1&&completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x1668);
   return s->pending_ai_pc==0x216078&&word(p+0x2f4)==0x70c00&&q->program==0x1e&&
     shot->stage==3&&shot->object&&shot->source==&a->entry&&shot->part==(i?16u:10u)&&
     (half(p+0x3ac)&(1u<<i))&&!word(p+0x5f8+4*i)&&
