@@ -1,5 +1,17 @@
 # God Hand — active native source-port checkpoint
 
+## R203 relay and retry, 2026-12-21
+
+* Baseline 7c2ce1f8 and docs/PROGRESS.md#boss-relay. Check a normal
+  punch against 861 HP and repeat with only stamp 0 weakened to 1 HP.
+  For room 0x203, stamps 0 and 1, compare actions (0,117,0..3),
+  (0,0,0), (0,6,0..1). The reference offsets are 60, 61, 109, 110,
+  125, 126, 127. Confirm one currency drop and a waiting stamp 2.
+* The same melee contact gives 51 to 29, 1 to 1 with a floor or 1 to 0.
+  Replay retry with neutral, walk and punch. Separate the long grab
+  test, projectile contact and R604 post-landing movement. Preserve the
+  unsuppressed stops alongside the faster control variants.
+
 ## Live combatants, 2026-12-21
 
 * Baseline cf535bcc and docs/PROGRESS.md#live-bosses. Both 86-visit CPU

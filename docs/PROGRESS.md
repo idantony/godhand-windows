@@ -5,6 +5,49 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="boss-relay"></a>
+## Stage 2 boss relay and player retry / 第二章首领接战与玩家重试
+
+Source `7c2ce1f8` passed 509 default and 20 optional native tests.
+All 11 Windows targets built. A private CPU harness replayed short
+encounters from the same build with different inputs and HP settings.
+
+| R203 test / 测试 | Result / 结果 |
+| --- | --- |
+| Leader at full HP / 首领满血 | 861 → 858, hit reaction and counterattack / 受击后反击 |
+| Leader at 1 HP / 首领残血 | Death at tick 1,134 or 1,142, one drop per run / 两次击杀各掉落一次 |
+| Partner / 第二名 | Jump +60, idle +125, pursuit +127 / 击杀后第 60 帧起跳，第 125 帧待机，第 127 帧追击 |
+| Player hit at tick 1,145 / 玩家受击 | 51 → 29, 1 → 1 with floor, 1 → 0 without / 正常扣血、锁血、死亡 |
+| Retry / 重试 | 100 HP, 165 updates each with neutral, walk or punch input / 回满血后分三次验证待机、走路和出拳 |
+
+The lethal punches came from controller input. Both runs kept the first
+body and the third boss in the room. The partner's timing shifted by the
+same eight ticks as the hit. The player tests used the original continue
+menu with scripted confirmation. In R604 the boss now performs the wall
+jump and lands. The next movement decision remains open.
+
+The tests bypassed the introduction, selected effects, some audio and
+the leader's projectile in the melee cases. An assisted transfer ended
+the encounter early. Separate longer tests stopped on the partner's grab
+and on player damage from a live projectile. The three-boss fight is
+unfinished. Both [assisted routes](#eight-stage-route) kept the
+[91 objects](#room-objects) and [five tracked enemies](#live-bosses)
+across 86 visits. Both saved to slot 20, preserved three other slots
+and returned to R100 for 2,450 and 2,485 gameplay updates. No graphics
+were presented. Ordinary New Game still reaches the R103 twin fight.
+
+源码 `7c2ce1f8` 通过 509 项常规测试和 20 项可选测试，11 个 Windows 目标
+均构建成功。表中短测使用同一个测试程序。首领残血后由手柄输入出拳，
+两次命中相差 8 帧，第二名的动作也相应推迟 8 帧。首领遗体和第三名首领
+都留在房内。玩家死亡后，由测试脚本在原继续菜单确认重试。另测的 R604
+首领已完成墙跳和落地，后续移动选择待接入。
+
+近战测试跳过开场、部分特效与声音，关闭了首领的远程弹，并提前触发转场。
+延长战斗和开启远程弹的独立测试分别停在第二名抓人和玩家中弹处。
+三人战尚未打完。两条八章辅助路线均访问场景 86 次，核对了 91 件物件和
+五名敌人。两次都写入第 20 槽，保留其他三槽，读回 R100 后分别持续运行
+2,450 和 2,485 帧。本轮没有显示游戏画面。普通新游戏仍验证到 R103 双首领战。
+
 <a id="live-bosses"></a>
 ## Live bosses on the assisted route / 辅助路线中的首领
 

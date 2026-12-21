@@ -751,6 +751,16 @@ event execute. Remove the HP floor before testing a lethal hit. Check
 that the death, retry or reward happened through the original handlers.
 Keep test overrides out of release source and use isolated saves.
 
+To test a handoff after a lethal blow, repeat the input at a different
+tick with the same build and checkpoint. Use
+`scripts/check-combat-relay.py ROOM LEADER_STAMP PARTNER_STAMP A.log B.log --action MODE STATE PHASE`
+with one decimal triple per expected action (repeat `--action`). Supply
+one encounter per log. The script checks continuous identity, the HP
+edge and ordered action offsets. Separately verify a single reward,
+the actual input and a full-health control. Compare the live, HP-floor
+and lethal paths for a player hit. Confirm both menu button edges and
+control after the room reload before counting a retry.
+
 For long routes, keep the intended visits in a private text file, one
 hexadecimal room ID per line, including repeated hubs. Use
 `--live-route rooms.txt --min-final 300` with the comparison to require

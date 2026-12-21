@@ -9,14 +9,14 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**All three Stage 2 bosses are now present together on the assisted route.**
-Two Windows CPU runs kept them alive for 64 consecutive updates in R203.
-The Stage 6 bridge enemy stayed active for 127 updates and the R604 boss
-for 90. Both runs covered 86 visits across eight stages, saved in slot 20
-and reloaded R100. They skipped parts of the campaign and ran without
-graphics presentation. Unassisted New Game remains verified through
+**The first Stage 2 boss can fall and the next one jumps in.**
+In two Windows CPU tests, we set the leader to 1 HP, then punched at
+different times. Both runs produced the drop and the next attacker's
+jump and pursuit. A separate test covered player death, retry, walking
+and punching. The assisted route still skips fights and events. These
+checks ran without graphics. Ordinary New Game remains verified through
 the R103 twin fight.
-[Enemy checks and remaining combat work](docs/PROGRESS.md#live-bosses)
+[Combat checks and remaining work](docs/PROGRESS.md#boss-relay)
 
 ### Earlier builds
 
@@ -651,13 +651,12 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**第二章三名首领已在八章辅助路线中同时登场。**
-两次 Windows 逻辑测试中，三名首领在 R203 同时存活并连续更新了 64 帧。
-第六章桥上的敌人连续更新了 127 帧，R604 首领为 90 帧。
-两次都访问场景 86 次，写入第 20 槽并读回 R100。
-测试跳过部分战斗和事件，没有显示游戏画面。普通新游戏无辅助路线
-仍验证到 R103 双首领战。
-[敌人检查与剩余战斗工作](docs/PROGRESS.md#live-bosses)
+**第二章首名首领倒下后，第二名已能跳下接战。**
+两次 Windows 逻辑测试都将第一名首领预设为 1 点血，再在不同时刻出拳。
+两次都触发了掉落，第二名随后跳下并追击。另测了玩家死亡、重试、走路和出拳。
+辅助路线仍跳过部分战斗和事件，本轮没有显示游戏画面。
+普通新游戏无辅助路线仍验证到 R103 双首领战。
+[战斗验证与剩余工作](docs/PROGRESS.md#boss-relay)
 
 ### 历史版本
 
