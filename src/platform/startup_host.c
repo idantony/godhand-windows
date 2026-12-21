@@ -4101,7 +4101,10 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
     if(h->continuation.enabled&&h->services&&(h->game_loop.game_state[0]>=4||h->system_menu.task_live)){
         h->scene_frame_ready=0;
         if(h->scene_ui.begin){uint32_t frontier=0;gh_id_error id=h->scene_ui.begin(h->scene_ui.context,&frontier);
-            if(id){entry_frontier(h,frontier?frontier:0x31a338,0,id);h->phase=GH_HOST_FRONTIER;return h->phase;}}
+            if(id){entry_frontier(h,frontier?frontier:0x31a338,0,id);h->phase=GH_HOST_FRONTIER;return h->phase;}
+            /* begin reset every previous-frame render queue. Deferred decoded
+             * views from any same-frame asset retirement are now unborrowed. */
+            (void)gh_stage_texture_collect_retired(h->game_stage.textures);}
         h->scene_frame_open=1;
     }
     r=gh_tasks_run_matching_002d52a0(&h->manager);

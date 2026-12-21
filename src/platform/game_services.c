@@ -13427,6 +13427,10 @@ gh_game_services_status gh_game_services_create(const gh_game_services_bindings*
  oe=gh_game_objects_create(&b->stage->global_slots,0,&s->objects);if(oe)goto create_failure;
  oe=gh_game_objects_create(&b->stage->room_slots,1,&s->room_objects);if(oe)goto create_failure;
  gh_game_objects_bind_source_borrower(s->room_objects,event_effect_source_borrowed,&s->effects);
+ if(b->stage->textures){
+  oe=gh_game_objects_bind_texture_cache(s->objects,b->stage->textures);if(oe)goto create_failure;
+  oe=gh_game_objects_bind_texture_cache(s->room_objects,b->stage->textures);if(oe)goto create_failure;
+ }
  ce=gh_game_camera_construct_pl_00139bc8(&s->camera,&b->init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE);if(ce){result=GH_SERVICES_ASSET;goto create_failure;}
  if(gh_game_door_from_disc(&s->door,b->assets->dvd->disc)!=GH_DOOR_OK){result=GH_SERVICES_ASSET;goto create_failure;}
  s->scenario=(gh_task_manager){.records=s->scenario_records,.capacity=16,.count=16,.current_index=-1};
@@ -13522,6 +13526,9 @@ gh_game_services_status gh_game_services_state1(gh_game_services*s){
  }
  s->stage_attempted=1;s->frontier=0;s->detail=0;stage=s->b.stage;
  if(!stage->textures){e=gh_stage_textures_create(&stage->textures);if(e)return fail(s,GH_SERVICES_MEMORY,0x1508f8,e);s->owns_textures=1;s->created_textures=stage->textures;}
+ {const gh_object_status global_cache=gh_game_objects_bind_texture_cache(s->objects,stage->textures);
+  const gh_object_status room_cache=gh_game_objects_bind_texture_cache(s->room_objects,stage->textures);
+  if(global_cache||room_cache)return fail(s,GH_SERVICES_BUSY,0x151398,global_cache?global_cache:room_cache);}
  stage->assets=s->b.assets;stage->core_bin=s->b.core_bin;stage->core_bin_bytes=s->b.core_bin_size;stage->language=s->b.language;
  stage->font=s->b.font;stage->menu=s->b.menu;stage->id=s->b.id;stage->id_global=s->b.id_global;
  stage->game_state=&s->b.loop->game_state[0];stage->save=s->b.save;stage->room_heap=s->b.assets->heap;
@@ -14227,9 +14234,11 @@ gh_game_services_status gh_game_services_destroy(gh_game_services*s){
  if(s->owns_skills){gh_stage_skills_clear(&s->b.stage->skills);s->owns_skills=0;}
  if(s->cockpit){gh_id_error e=gh_game_cockpit_destroy(s->cockpit);s->cockpit=NULL;s->cockpit_snapshot=0;if(e)return fail(s,GH_SERVICES_BUSY,0x2aa078,e);}
  if(s->owns_children&&*s->b.children){gh_game_children_destroy(*s->b.children);*s->b.children=NULL;s->owns_children=0;}
- if(s->owns_textures){gh_stage_textures_destroy(s->b.stage->textures);s->b.stage->textures=NULL;s->owns_textures=0;}
+ /* Owned source managers revoke their decoded identities before the cache. */
  if(s->b.stage->context==s){s->b.stage->context=s->old_context;s->b.stage->init_children_15fd98=s->old_children;s->b.stage->init_cockpit_140c88=s->old_cockpit;}
- gh_game_objects_destroy(s->room_objects);gh_game_objects_destroy(s->objects);free(s);return GH_SERVICES_OK;
+ gh_game_objects_destroy(s->room_objects);gh_game_objects_destroy(s->objects);
+ if(s->owns_textures){gh_stage_textures_destroy(s->b.stage->textures);s->b.stage->textures=NULL;s->owns_textures=0;}
+ free(s);return GH_SERVICES_OK;
 }
 
 gh_game_event_status gh_game_services_bind_event_actor_roster(gh_game_services *s,

@@ -13,7 +13,7 @@
  * would invalidate queued materials. Grow until allocation/ID exhaustion. */
 typedef struct stage_material_node {gh_stage_material view;uint8_t *pixels;uint64_t vram_generation;struct stage_material_node *next;} stage_material_node;
 struct gh_stage_textures {uint8_t *vram;gh_stage_channel channel[256];gh_stage_texture_cursor cursor;
- stage_material_node *materials;size_t material_count;uint64_t next_material_id,vram_generation;size_t channel_bytes[256];};
+ stage_material_node *materials,*retired;size_t material_count;uint64_t next_material_id,vram_generation;size_t channel_bytes[256];};
 static uint16_t u16(const uint8_t *p){return (uint16_t)((unsigned)p[0]|(unsigned)p[1]<<8);}
 static uint32_t u32(const uint8_t *p){return (uint32_t)u16(p)|(uint32_t)u16(p+2)<<16;}
 static uint64_t u64(const uint8_t *p){return (uint64_t)u32(p)|(uint64_t)u32(p+4)<<32;}
@@ -32,7 +32,13 @@ gh_stage_status gh_stage_textures_create(gh_stage_textures **out){
  s->cursor.image_base=0x2600; /*1508F8 constructor, not guessed GPU heap*/
  *out=s;return GH_STAGE_OK;
 }
-void gh_stage_tm3_cache_clear(gh_stage_textures*s){if(s){stage_material_node*n=s->materials;while(n){stage_material_node*next=n->next;free(n->pixels);free(n);n=next;}s->materials=NULL;s->material_count=0;}}
+size_t gh_stage_texture_collect_retired(gh_stage_textures *s)
+{
+ if(!s)return 0;size_t count=0;stage_material_node *n=s->retired;
+ while(n){stage_material_node *next=n->next;free(n->pixels);free(n);n=next;count++;}
+ s->retired=NULL;return count;
+}
+void gh_stage_tm3_cache_clear(gh_stage_textures*s){if(s){stage_material_node*n=s->materials;while(n){stage_material_node*next=n->next;free(n->pixels);free(n);n=next;}s->materials=NULL;s->material_count=0;(void)gh_stage_texture_collect_retired(s);}}
 gh_stage_status gh_stage_texture_forget_source_range(gh_stage_textures*s,const void*base,size_t bytes){
  if(!s||(!base&&bytes))return GH_STAGE_ARGUMENT;uintptr_t start=(uintptr_t)base;
  if(bytes>UINTPTR_MAX-start)return GH_STAGE_BOUNDS;
@@ -40,7 +46,7 @@ gh_stage_status gh_stage_texture_forget_source_range(gh_stage_textures*s,const v
   if(s->channel[i].source&&p>=start&&p-start<bytes)memset(&s->channel[i],0,sizeof(s->channel[i]));}
  stage_material_node**link=&s->materials;
  while(*link){stage_material_node*n=*link;uintptr_t p=(uintptr_t)n->view.source;
-  if(p>=start&&p-start<bytes){*link=n->next;free(n->pixels);free(n);s->material_count--;}
+  if(p>=start&&p-start<bytes){*link=n->next;n->next=s->retired;s->retired=n;s->material_count--;}
   else link=&n->next;
  }
  return GH_STAGE_OK;

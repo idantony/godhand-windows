@@ -39,6 +39,8 @@ typedef gh_id_error (*gh_host_render_reset)(void *,const gh_host_render_reset_re
 typedef gh_id_error (*gh_host_fade_consumer)(void *,const gh_fade_draw *);
 typedef struct {
  void *context;
+ /* Success ends every prior-frame actor/static/shadow/effect material borrow,
+  * including abandoned partial builds. The host may then collect retired pixels. */
  gh_id_error (*begin)(void *,uint32_t *frontier);
  gh_id_error (*draw)(void *,const gh_id_base *,const gh_id_draw_job *,uint32_t *frontier);
  gh_id_error (*fan)(void *,const gh_cockpit_fan *,uint32_t *frontier);

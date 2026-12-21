@@ -1,4 +1,6 @@
 #include "game_objects.h"
+#include "game_enemy_model.h"
+#include "../assets/tm3.h"
 #include "disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,6 +75,46 @@ static gh_object_status release_owned_source(gh_game_objects *objects,
     return gh_game_objects_update_001fe748(objects, frontier); /* real source retirement */
 }
 
+static const gh_stage_material *warm_owned_texture(const task *t,gh_stage_textures *cache)
+{
+ gh_bundle_entry texture;const gh_stage_material *material=NULL;
+ C(!gh_enemy_bundle_find(t->view.bytes,t->view.file_extent,"TM3",0,&texture)&&
+  !gh_stage_tm3_resolve(cache,texture.bytes,texture.size,0,1,&material)&&material&&material->rgba_gs);
+ return material;
+}
+/* Exercise real DVD allocations and final native heap ownership, while a
+ * material/pixels view is still queued. Source identity is revoked on free;
+ * decoded pixels survive until the explicit next-frame queue-reset boundary. */
+static void verify_owned_texture_retirement(gh_disc *disc,gh_task_manager *manager,gh_task_threads *threads)
+{
+ gh_heap *heap=NULL;C(!gh_heap_create(1024*1024,&heap));gh_stage_textures *cache=NULL,*other=NULL;
+ C(!gh_stage_textures_create(&cache)&&!gh_stage_textures_create(&other));
+ gh_stage_slots slots={0};gh_game_objects *objects=NULL;gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);
+ C(!gh_game_objects_create(&slots,0,&objects)&&!gh_stage_slots_reset(&slots,heap));
+ C(gh_game_objects_bind_texture_cache(NULL,cache)==GH_OBJECT_ARGUMENT&&gh_game_objects_bind_texture_cache(objects,NULL)==GH_OBJECT_ARGUMENT);
+ C(!gh_game_objects_bind_texture_cache(objects,cache)&&!gh_game_objects_bind_texture_cache(objects,cache)&&gh_game_objects_bind_texture_cache(objects,other)==GH_OBJECT_BUSY);
+ gh_stage_textures_destroy(other);source_borrows borrows={0};gh_game_objects_bind_source_borrower(objects,source_borrowed,&borrows);
+ const gh_object_resource_bindings bindings={.dvd=&dvd,.heap=heap,.threads=threads};uint32_t frontier=0;
+ task first=load_owned_source(objects,bindings,manager,&borrows);const gh_stage_material *old=warm_owned_texture(&first,cache);
+ const uint64_t old_id=old->cache_id;const size_t rgba_bytes=old->rgba_bytes;uint8_t *expected=malloc(rgba_bytes);C(expected);memcpy(expected,old->rgba_gs,rgba_bytes);
+ borrows.held[0]=0;C(!release_owned_source(objects,&first,&borrows,&frontier)&&!gh_heap_used(heap));
+ C(old->cache_id==old_id&&old->rgba_bytes==rgba_bytes&&!memcmp(old->rgba_gs,expected,rgba_bytes));
+ task second=load_owned_source(objects,bindings,manager,&borrows);const gh_stage_material *live=warm_owned_texture(&second,cache);
+ C(live!=old&&live->cache_id>old_id&&second.view.source.generation>first.view.source.generation);
+ C(!memcmp(old->rgba_gs,expected,rgba_bytes)&&!memcmp(live->rgba_gs,expected,rgba_bytes));
+ C(gh_stage_texture_collect_retired(cache)==1&&gh_stage_texture_collect_retired(cache)==0);
+ C(!release_owned_source(objects,&second,&borrows,&frontier)&&gh_heap_used(heap)>0);
+ C(warm_owned_texture(&second,cache)==live&&gh_stage_texture_collect_retired(cache)==0);
+ borrows.held[1]=0;C(!gh_game_objects_update_001fe748(objects,&frontier)&&!gh_heap_used(heap));
+ C(live->rgba_bytes==rgba_bytes&&!memcmp(live->rgba_gs,expected,rgba_bytes));
+ C(gh_stage_texture_collect_retired(cache)==1&&gh_stage_texture_collect_retired(cache)==0);
+ task aborted=load_owned_source(objects,bindings,manager,&borrows);const gh_stage_material *last=warm_owned_texture(&aborted,cache);borrows.held[2]=0;
+ C(last->cache_id>old_id);gh_game_objects_destroy(objects);objects=NULL;C(!gh_heap_used(heap));
+ C(last->rgba_bytes==rgba_bytes&&!memcmp(last->rgba_gs,expected,rgba_bytes));
+ C(gh_stage_texture_collect_retired(cache)==1&&gh_stage_texture_collect_retired(cache)==0);
+ gh_stage_textures_destroy(cache);free(expected);C(!gh_heap_destroy(heap));
+ puts("PASS owned-source immediate/deferred/abort frees revoke texture identity, queued decoded pixels survive until explicit reset; monotonic reload and lease preservation");
+}
 static void verify_deferred_sources(gh_disc *disc, gh_task_manager *manager,
     gh_task_threads *threads)
 {
@@ -215,6 +257,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  gh_game_objects_destroy(objects);C(!gh_heap_used(heap));slots=(gh_stage_slots){0};C(!gh_game_objects_create(&slots,0,&objects)&&!gh_stage_slots_reset(&slots,heap));
  task abort={.manager=objects,.bindings=t.bindings,.reference=1};C(!gh_task_threads_start(threads,2,load,&abort,0x304,&slot));C(!gh_tasks_run_matching_002d52a0(&manager).status&&!abort.done&&gh_heap_used(heap)>0);
  C(!gh_task_threads_cancel(threads,2));uint32_t pending_job=dvd.id_counter;gh_game_objects_destroy(objects);objects=NULL;C(!gh_dvd_check(&dvd,pending_job)&&!gh_heap_used(heap));
+ verify_owned_texture_retirement(d,&manager,threads);
  verify_deferred_sources(d,&manager,threads);
  C(!gh_task_threads_destroy(threads));C(!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_disc_close(d);
  printf("PASS actual1FE8A0 om00/om03 DVD+fiber resources, fullsectorbytes/fileextent-capacity/state/ref/pinnedreuse/noIOshortcut/unknownsoundfrontier/ownedcleanup in%u visits; notmodelready\n",visits);return 0;

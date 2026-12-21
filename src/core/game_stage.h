@@ -53,6 +53,11 @@ void gh_stage_tm3_cache_clear(gh_stage_textures *);
  * Drops only identities inside [base,base+bytes), including decoded TM3 data;
  * preserves VRAM, global/core channels outside range and ID/cursor sequences. */
 gh_stage_status gh_stage_texture_forget_source_range(gh_stage_textures *,const void *base,size_t bytes);
+/* Forget removes source identity immediately, but queued material/pixel views
+ * remain readable until the next explicit consumer-quiescent boundary. The
+ * caller must reset all actor/static/shadow/effect queues before collection.
+ * Returns the retired native decoded-view count; never dereferences source. */
+size_t gh_stage_texture_collect_retired(gh_stage_textures *);
 /* Reads actual CT32-addressed native VRAM. Used for validating transfers,
  * not an approximation of the later PSMT4/PSMT8 texture sampling pipeline. */
 /* Original core.dat PSMT4/PSMT8, CSM1/CSA0, RGBA32 CLUT conversion for

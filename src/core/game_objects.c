@@ -5,6 +5,7 @@
 typedef struct {gh_r207_allocation allocation;size_t bytes,view_bytes;uint64_t generation;uint32_t kind;} gh_object_deferred_source;
 struct gh_game_objects {
  uint64_t identity,generation[80],next_generation;
+ gh_stage_textures *texture_cache;
  gh_object_source_borrowed source_borrowed;
  void *source_borrowed_context;
  gh_object_deferred_source deferred[32];
@@ -46,6 +47,23 @@ void gh_game_objects_bind_source_borrower(gh_game_objects *s,gh_object_source_bo
  s->source_borrowed_context=context;
 }
 
+gh_object_status gh_game_objects_bind_texture_cache(gh_game_objects *s,gh_stage_textures *cache)
+{
+ if(!manager_valid(s)||!cache)return GH_OBJECT_ARGUMENT;
+ if(s->texture_cache&&s->texture_cache!=cache)return GH_OBJECT_BUSY;
+ s->texture_cache=cache;return GH_OBJECT_OK;
+}
+/* The range is checked while the owning token is still live. Only a
+ * successful actual heap release revokes cache identity. Forget itself
+ * does not read the freed source, and retains pixels until queue reset. */
+static gh_object_status release_owned_source(gh_game_objects *s,gh_r207_allocation allocation,size_t bytes)
+{
+ const uintptr_t base=(uintptr_t)allocation.pointer;
+ if(bytes>UINTPTR_MAX-base)return GH_OBJECT_BOUNDS;
+ if(gh_heap_release(allocation.owner,allocation))return GH_OBJECT_BUSY;
+ if(s->texture_cache&&gh_stage_texture_forget_source_range(s->texture_cache,(const void*)base,bytes))return GH_OBJECT_BOUNDS;
+ return GH_OBJECT_OK;
+}
 static int source_contains(const uint8_t *,size_t,const void *,size_t);
 /* 1FECE0 can publish an embedded DAT in a second slot (e.g. EM52's
  * EM53 accessory). Unlinking the parent must not invalidate that view.
@@ -76,7 +94,7 @@ static gh_object_status retire_source(gh_game_objects *s,unsigned i)
  int borrowed=0;
  gh_object_status probe=source_in_use(s,allocation.pointer,size,&borrowed);
  if(probe)return probe;
- if(!borrowed)return gh_heap_release(s->source[i].heap,allocation)?GH_OBJECT_BUSY:GH_OBJECT_OK;
+ if(!borrowed)return release_owned_source(s,allocation,size);
  for(unsigned pass=0;pass<2;++pass){
   for(unsigned slot=0;slot<sizeof(s->deferred)/sizeof(s->deferred[0]);++slot){
    if(s->deferred[slot].allocation.pointer)continue;
@@ -108,7 +126,7 @@ static gh_object_status recycle_sources(gh_game_objects *s)
       source->allocation.pointer,source->bytes,&borrowed);
   if(status)return status;
   if(borrowed)continue;
-  if(gh_heap_release(source->allocation.owner,source->allocation))return GH_OBJECT_BUSY;
+  status=release_owned_source(s,source->allocation,source->bytes);if(status)return status;
   *source=(gh_object_deferred_source){0};
  }
  return GH_OBJECT_OK;
@@ -117,10 +135,10 @@ static gh_object_status recycle_sources(gh_game_objects *s)
 void gh_game_objects_destroy(gh_game_objects *s){if(!s)return;
  /* Native abort only: no async native DMA, cancel before actualownedfree.
   * Managers must be destroyed before their borrowed DVD/heap owners. */
- for(unsigned i=0;i<80;i++)if(s->source[i].allocation.pointer){if(s->source[i].dvd&&s->source[i].job)gh_dvd_cancel(s->source[i].dvd,s->source[i].job);(void)gh_heap_release(s->source[i].heap,s->source[i].allocation);}
+ for(unsigned i=0;i<80;i++)if(s->source[i].allocation.pointer){if(s->source[i].dvd&&s->source[i].job)gh_dvd_cancel(s->source[i].dvd,s->source[i].job);(void)release_owned_source(s,s->source[i].allocation,s->source[i].size);}
  for(unsigned i=0;i<sizeof(s->deferred)/sizeof(s->deferred[0]);++i){
   const gh_r207_allocation allocation=s->deferred[i].allocation;
-  if(allocation.pointer)(void)gh_heap_release(allocation.owner,allocation);
+  if(allocation.pointer)(void)release_owned_source(s,allocation,s->deferred[i].bytes);
  }
  if(s->slots->records==&s->records[0][0])memset(s->slots,0,sizeof(*s->slots));free(s);}
 gh_object_status gh_game_objects_add_pinned_001fece0(gh_game_objects *s,uint32_t kind,const void *bytes,size_t size,int *original){

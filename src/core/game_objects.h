@@ -25,6 +25,10 @@ gh_object_status gh_game_objects_create(gh_stage_slots *canonical_slots,int room
 void gh_game_objects_destroy(gh_game_objects *);
 typedef gh_object_status (*gh_object_source_borrowed)(void *,const void *,size_t,int *);
 void gh_game_objects_bind_source_borrower(gh_game_objects *,gh_object_source_borrowed,void *);
+/* Optional native decoded-cache owner, bound before resource loading. It must
+ * outlive this manager. The actual final owned allocation release invalidates
+ * its source range; deferred sources retain their cache identity until free. */
+gh_object_status gh_game_objects_bind_texture_cache(gh_game_objects *,gh_stage_textures *);
 /* Concrete1FECE0 ->1FEE00/1FEC90/1FEEA0/1FF470. Immutable asset source is
  * borrowed and must outlive registry. State2 is original holder readiness,
  * not model relocation, GPU upload or render completion. */
