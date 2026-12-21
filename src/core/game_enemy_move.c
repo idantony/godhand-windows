@@ -3436,6 +3436,7 @@ static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
 static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_r206_6b_recovery(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_attack_sample(const gh_enemy202_move *,const uint8_t *);
 static int registered_gate_unarmed(const gh_enemy202_move *,const uint8_t *);
@@ -3921,6 +3922,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         ((dependency==0x20b&&gh_actor_motion_r203_em0b_owner(&return_motion->b)&&
           (bound_recovery_row(s,0x1e4c)||bound_recovery_row(s,0x1e54)))||
          (dependency==0x208&&gh_actor_motion_r203_em08_owner(&return_motion->b)&&bound_recovery_row(s,0x1ea0)));
+    const int r206_wait_end=mode==0x6b00&&p[0x2f6]==1&&s->substate67_stage==105&&p[0x436]==1&&
+        registered_r206_6b_recovery(s,p)&&!return_motion->step_stage&&
+        !return_motion->sequence_stage&&!return_motion->sequence_pending;
     const int r203_far_end=s->pending_ai_pc==0x225e30&&mode==0x1f00&&p[0x2f6]==1&&
         !p[0x2f7]&&s->state71_exit&&registered_r203_far_pair(s,p)&&
         !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending;
@@ -3932,7 +3936,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         r203_jump75_owner(s,p)&&return_motion->motion.frames&&
         card_attack_ended(return_motion,p,return_motion->motion.frames,0)&&
         number(word(p+0x16e4))>=150&&number(word(p+0x16e4))<300;
-    if(!r203_run_end&&!r203_miss_end&&!r203_landed&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r604_jump_goto_return(s,p)&&!r604_arrival_return(s,p)&&!r604_near_return(s,p)&&!r604_turn_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r203_far_end&&!r203_wait_end&&!r203_step_end&&!em0b_attack_end&&
+    if(!r203_run_end&&!r203_miss_end&&!r203_landed&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r604_jump_goto_return(s,p)&&!r604_arrival_return(s,p)&&!r604_near_return(s,p)&&!r604_turn_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r203_far_end&&!r203_wait_end&&!r206_wait_end&&!r203_step_end&&!em0b_attack_end&&
         !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&!registered_counter_body_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
@@ -11493,6 +11497,8 @@ static int registered_em0a_wait(const gh_enemy202_move *s,const uint8_t *p)
     return 0;
 }
 
+#include "game_enemy_move_r206_recovery.inc"
+
 /* Shared 23B968/23C620 recovery dispatch, native phase 0/1. */
 static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8_t *p)
 {
@@ -11626,8 +11632,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         gh_enemy_stage2_is_cem00_entry(&runtime->entry->request,work->room)&&
         runtime->entry->request.dependency_kind==dependency&&registered_motion(runtime)&&
         registered_own_motion_resource(s);
+    const int r206_recovery=registered_r206_6b_recovery(s,p);
     const int known_recovery_variant =
-        r203_partner || r203_em0b || em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
+        r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
         r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery ||
         r105 || r102_em00_6b || r102_em03_6b || r104_em03_recovery ||
         em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c ||
@@ -11638,7 +11645,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int md2_wait=!known_recovery_variant&&dependency==0x20a&&registered_em0a_wait(s,p);
     if(!unarmed_em00 && !known_recovery_variant && !shared_recovery && !md2_wait)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(scenery_recovery||shared_recovery)s->substate67_phase=0x6b;
+    if(scenery_recovery||shared_recovery||r206_recovery)s->substate67_phase=0x6b;
     if(md2_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -11648,7 +11655,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     }
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
-        const size_t required=r203_partner?0x1ea8:r203_em0b?0x1e5c:em52_wait?0x24fc:r200_recovery&&dependency==0x20c?0x1fa8:
+        const size_t required=r203_partner?0x1ea8:r203_em0b?0x1e5c:em52_wait?0x24fc:(r200_recovery||r206_recovery)&&dependency==0x20c?0x1fa8:
             r200_recovery&&dependency==0x21a?0x13f8:devil?0x1d78:boss?0x1aa0:r104_em03_recovery?0x1a48:r101_em0f?0xf9c:
             (gate_em0a||arena_em0a||west_em0a||md2_wait)?(substate6c?0xbb4:0xbcc):0x3f4;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<required||
@@ -11676,7 +11683,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         }else if(r203_em0b){
             /* 23BDA0 and 23CC00 both use one low-bit draw. */
             s->reaction_resource_offset=(uint16_t)(0x1e4c+8*(random&1u));
-        }else if(r200_recovery&&dependency==0x20c){
+        }else if((r200_recovery||r206_recovery)&&dependency==0x20c){
             /* 43AC78 -> 23BDD8 draws the low bit once. */
             s->reaction_resource_offset=(uint16_t)(0x1f98+8*(random&1u));
         }else if(r200_recovery&&dependency==0x21a){

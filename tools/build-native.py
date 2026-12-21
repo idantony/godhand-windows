@@ -1016,6 +1016,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-services-r608-float", "tests/platform/test_game_services_r608_float.c", "both"),
         ("game-services-r608-bridge", "tests/platform/test_game_services_r608_bridge.c", "both"),
         ("r203-arrival", "tests/core/test_r203_arrival.c", "iso"),
+        ("r206-evade", "tests/core/test_r206_evade.c", "iso"),
         ("game-r206-stone-voice", "tests/core/test_r206_stone_voice.c", "iso"),
         ("game-services-r800", "tests/platform/test_game_services_r800.c", "both"),
         ("game-services-r804", "tests/platform/test_game_services_r804.c", "both"),

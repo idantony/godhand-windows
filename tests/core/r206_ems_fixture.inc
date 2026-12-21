@@ -1,5 +1,8 @@
 #include "game_enemy_retire.h"
 #include "game_object_live_trans.h"
+#ifdef GH_TEST_R206_EVADE
+#include "r206_evade_fixture.inc"
+#endif
 typedef struct {gh_enemy_ems*owner;gh_enemy_retire_bindings bindings;gh_enemy_full_retirement call;unsigned invokes,erases;} r206_ems_retire_context;
 static gh_object_step_status r206_ems_resolve(void*p,uint32_t handle,gh_title_player_view*out,uint32_t*pc){r206_ems_retire_context*c=p;gh_enemy_ems_live live;if(gh_enemy_ems_live_at(c->owner,handle,&live)||!live.actor){*pc=0x30f69c;return GH_OBJSTEP_POOLS;}*out=live.actor->view;return GH_OBJSTEP_OK;}
 static gh_object_step_status r206_ems_unused_move(void*p,const gh_object_move_request*r,const gh_boot_work*w,uint32_t*pc){(void)p;(void)r;(void)w;*pc=0x30f15c;return GH_OBJSTEP_UNSUPPORTED;}
@@ -71,6 +74,9 @@ static void verify_r206_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
   C((word(actor->view.bytes+0x2fc)>>16)==0x20c&&word(actor->view.bytes+0x564)==(row?0x201u:0x20cu)&&word(actor->view.bytes+0x2f4)==0x100u&&word(actor->view.bytes+0x548)==(row?96u:192u)*0x10001u);
  }
  C(initial_count==5);
+#ifdef GH_TEST_R206_EVADE
+ verify_r206_evade(live,&b,&bundle,elf,elf_bytes);
+#endif
  /* Genuine initial State5 manager-save/remove, then two ordinary native
   * Trans aging visits and the original202058 destructor on the third. */
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));
