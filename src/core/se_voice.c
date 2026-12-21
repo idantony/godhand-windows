@@ -4252,6 +4252,40 @@ static int r206_jump_voice(const struct voice *v, const gh_sequence_sound_proof 
                  (const uint8_t[]){frame, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}, 12);
 }
 
+/* Original247050 sweep11B4, frame13 local45. EM1A owns a finite
+ * 11025Hz age-one cue, independent of the earlier local4 jump family. */
+static int r601_shield_wait_voice(const struct voice *v, const gh_sequence_sound_proof *origin)
+{
+  const gh_actor_model *model = v->model;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const uint8_t *d = v->descriptor;
+  if (v->direct_request || v->part_index != -1 || v->requested_bank < 1 ||
+      v->requested_bank != v->info.bank || v->requested_program != 45 || v->info.program != 45 ||
+      v->variants || !e || !model->work || model->work->room != 0x601 || e->request.object_kind != 0x20d ||
+      e->request.dependency_kind != 0x21a || e->request.entry_number != 1 || e->request.appearance != 29 ||
+      !gh_enemy_stage6_is_cem00_entry(&e->request, model->work->room) ||
+      w(d) != ((45u << 16) | (uint16_t)v->info.bank) || w(d + 4) != 0x00280012u || w(d + 8) != 0x250 ||
+      w(d + 12) != 0x200000 || w(d + 16) != 0x7f007f || w(d + 20) != 0x5a0040 || w(d + 24) != 0xc8ff38 ||
+      w(d + 28) != 0x10000 || w(d + 32) != 0x10085 || w(d + 36) != 0x401 || w(d + 40) != 0xffff ||
+      w(d + 44))
+    return 0;
+  if (v->registered_finite_voice)
+    return 1;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = model->root.bytes;
+  return origin && m && p && model->root.size >= 0x17c4 && e->resource.file_extent >= 0x11b8 &&
+         gh_enemy_entry_model_has_registered_resource(model) && w(p + 0x2f4) == 0x39300 && !p[0x17c3] &&
+         w(p + 0x564) == 0x21a && origin->source_bank == 1 && origin->source_program == 45 &&
+         !origin->source_flags && !origin->variations && origin->record_index == 2 &&
+         origin->resource == e->resource.bytes && origin->resource_bytes == e->resource.file_extent &&
+         origin->sequence_offset == m->sequence_offset && v->request_key == &m->pending_sound &&
+         gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) && m->blend_frames == 10 && !m->flags &&
+         m->motion.offset == w(e->resource.bytes + 0x11a8) &&
+         m->sequence_offset == w(e->resource.bytes + 0x11b4) &&
+         !memcmp(m->pending_sound.sequence_record, (const uint8_t[]){13, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0},
+                 12);
+}
+
 static int r604_jump_voice(const struct voice*v,const gh_sequence_sound_proof*origin)
 {
  const uint8_t*d=v->descriptor;const unsigned program=(unsigned)v->info.program;
@@ -4643,6 +4677,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  const int r203_arrival=flags==0x85&&r203_arrival_voice(v,origin);
  const int r604_jump=flags==0x85&&r604_jump_voice(v,origin);
  const int r206_jump=flags==0x85&&r206_jump_voice(v,origin);
+ const int r601_shield=flags==0x85&&r601_shield_wait_voice(v,origin);
  const int r801_wait=flags==0x85&&r801_wait_finite(v,NULL);
  const int em60_wait=flags==0x85&&em60_wait_voice(v,origin,NULL);
  const int em56_wait=flags==0x85&&em56_wait_voice(v,origin,NULL);
@@ -4693,7 +4728,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
      h(p + 16) != h(p + 18) || h(p + 16) > 128 || h(p + 20) != 64 || h(p + 22) != 90 || high - low < 0 ||
      high - low > 32767 || h(p + 28) || p[31] ||
      ((flags & ~0x45u) && !melee && !sequence_age_one && !r202_entry && !r202_run && !escort_cue &&
-      !r203_combat && !r203_arrival && !r203_far && !r604_jump && !r206_jump && !r801_wait && !em60_wait && !em56_wait && !em56_ranged &&
+      !r203_combat && !r203_arrival && !r203_far && !r604_jump && !r206_jump && !r601_shield && !r801_wait && !em60_wait && !em56_wait && !em56_ranged &&
       !em56_phase && !em56_combo && !card_swing_aged_voice(v, origin)) ||
      (!(flags & 4u) && !dog) || p[0x23] || p[0x24] > 1 || gain_flags > 7 || p[0x26] || p[0x27] ||
      h(p + 40) != 0xffff || h(p + 42) || w(p + 44))
@@ -4718,7 +4753,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  if(sequence_age_one&&!local40&&(em03||em4b||em16)&&
     (w(p+4)!=(em4b?0x022b000bu:em16?0x022b000cu:0x022d000cu)||w(p+8)!=0x255||w(p+12)!=0x00200000||
      w(p+16)!=(em4b?0x00780078u:0x007d007du)||w(p+24)!=0x0064ff38||w(p+28)!=0x00030000))return 0;
- if (r206_jump) {
+ if(r601_shield){
+    if(w(sample->data)!=0x35c0||w(sample->data+4)!=11025||w(sample->data+8)!=0x5fcb80ff||w(sample->data+12))return 0;
+ }else if (r206_jump) {
    const unsigned dep = v->model->enemy_entry->request.dependency_kind;
    const int alternate = v->info.program == 5;
    const unsigned offset = dep == 0x201   ? (alternate ? 0x9570 : 0x8e00)

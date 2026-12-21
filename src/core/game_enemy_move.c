@@ -3742,6 +3742,7 @@ static int registered_em27_default_approach(const gh_enemy202_move *s,const uint
 
 static int registered_home_002112f0(const gh_enemy202_move *,const uint8_t *);
 static int registered_stage6_owner(const gh_enemy202_move *,const uint8_t *);
+static int r601_shield93_choose_return(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_r203_far_pair(const gh_enemy202_move *,const uint8_t *);
 static int r203_melee_pair(const gh_enemy202_move *,const uint8_t *);
@@ -4109,14 +4110,16 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !late_boss_sidestep_return(s, p) && !late_boss_approach_return(s, p) &&
         !late_boss_wait_return(s, p) && !r202_ai_return(s, p) && !r202_square_reaction(s, p) &&
         !r202_melee_return(s, p) && !r203_run_end && !r203_miss_end && !stage2_landed &&
-        !registered_r400_return(s,p) && dependency != 0x200 && dependency != 0x202 && dependency != 0x203 && dependency != 0x20a &&
-        !r604_entry_goto_return(s, p) && !r604_jump_goto_return(s, p) && !r604_arrival_return(s, p) &&
-        !r604_near_return(s, p) && !r604_turn_return(s, p) && !r101_em0f_return && !em52_wait_end &&
-        !em52_turn_end && !em52_attack_end && !em56_attack_end && !r302_square_reaction(s, p) && !r400_square_reaction(s,p) &&
-        !r203_far_end && !r202_wait_end && !r203_wait_end && !r206_wait_end && !r203_step_end &&
-        !(s->substate67_stage == 106 && r206_initial_step(s, p)) &&
-        !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home && !stage6_home &&
-        !linked_turn_return && !em27_roll_return && !registered_counter_body_return &&
+        !registered_r400_return(s, p) && dependency != 0x200 && dependency != 0x202 &&
+        dependency != 0x203 && dependency != 0x20a && !r604_entry_goto_return(s, p) &&
+        !r604_jump_goto_return(s, p) && !r604_arrival_return(s, p) && !r604_near_return(s, p) &&
+        !r604_turn_return(s, p) && !r101_em0f_return && !em52_wait_end && !em52_turn_end &&
+        !em52_attack_end && !em56_attack_end && !r302_square_reaction(s, p) &&
+        !r400_square_reaction(s, p) && !r203_far_end && !r202_wait_end && !r203_wait_end &&
+        !r206_wait_end && !r203_step_end && !(s->substate67_stage == 106 && r206_initial_step(s, p)) &&
+        !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home &&
+        !stage6_home && !r601_shield93_choose_return(s, p) && !linked_turn_return && !em27_roll_return &&
+        !registered_counter_body_return &&
         !(dependency == 0x227 && s->pending_ai_pc == 0x2311a8 && s->substate67_stage == PARTNER_CHOOSE &&
           word(p + 0x2f4) == 0x16500 && registered_linked_partner(s, p, 0)) &&
         !(s->pending_ai_pc == 0x2580b8 && p[0x2f6] == 9 && registered_card_stun_motion(s, p)) &&
@@ -4128,8 +4131,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !registered_hold_return && !registered_flip_return &&
         !registered_getup_return && !registered_chase_return && !registered_reaction_return &&
-        !em52_grab_attempt_return && !registered_counter_return && !registered_evade_return && !registered_grab_attempt_return &&
-        !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) && !r203_shield_guard_return(s,p) && !registered_pickup_return &&
+        !em52_grab_attempt_return && !registered_counter_return && !registered_evade_return &&
+        !registered_grab_attempt_return && !r203_shield_approach_return(s, p) &&
+        !r203_shield_grab_return(s, p) && !r203_shield_guard_return(s, p) && !registered_pickup_return &&
         !(s->pending_ai_pc == 0x23c620 && mode == 0x6c00 && p[0x2f6] == 1 &&
           registered_unarmed16_owner(s, p) && p[0x1864] <= 1) &&
         !(r101_arena_em27(work, p) && s->pending_ai_pc == 0x214de0 && !p[0x2f4]) && !balcony_return &&
@@ -17734,6 +17738,7 @@ static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_mov
 #include "game_enemy_move_r203_shield_guard.inc"
 #include "game_enemy_move_r202.inc"
 #include "game_enemy_move_r401_wait.inc"
+#include "game_enemy_move_r601_shield93.inc"
 
 #include "game_enemy_move_r202_escort_0c.inc"
 #include "game_enemy_move_r202_escort_2b.inc"
@@ -17803,6 +17808,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x242388)return advance_throw_wait_00242388(s,p);
     if(s->pending_ai_pc==0x2426a0)return advance_r103_boss_idle_002426a0(s,p);
     if(s->pending_ai_pc==0x246698)return advance_r500_appearance1a_00246698(s,p);
+    if(s->pending_ai_pc==0x247050)return advance_r601_shield93_00247050(s,p);
     if(s->pending_ai_pc==0x23f028)return advance_substate71_0023f028(s,p);
     if(s->pending_ai_pc==0x20fbb8)return advance_substate1_0020fbb8(s,p);
     if(s->pending_ai_pc==0x210ee8)return advance_airborne_wait_00210ee8(s,p);

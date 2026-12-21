@@ -1,4 +1,5 @@
 #include "game_enemy_other_move.h"
+#include "game_effect_shield_wait.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include "game_om382.h"
@@ -1579,6 +1580,77 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
     return heavy_move_tail(s,actor);
 }
 
+static gh_actor_motion_status shield_sweep_001cb338(gh_enemy_other_move *s, gh_enemy_weapon_init *owner,
+                                                    uint8_t *p)
+{
+  gh_object_view resource;
+  const gh_enemy_weapon *weapon = owner->weapon;
+  if (p[0x2f7] || !owner->parent_model || !owner->parent_model->enemy_entry ||
+      !gh_enemy_entry_model_requests_weapon(owner->parent_model, 0x366) ||
+      !gh_registered_equipment_owner(owner->parent_model->enemy_entry, owner, 0x366) ||
+      !gh_registered_equipment_resource(weapon, &resource) || resource.file_extent < 0x44 ||
+      !weapon->bindings.work || weapon->bindings.work->room != 0x601)
+    return stop(s, 0x1cb338, GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_actor_motion *motion = &owner->shield_motion;
+  if (p[0x2f6] == 14) {
+    const gh_actor_motion_bindings binding = {.model = &owner->model,
+                                              .work = weapon->bindings.work,
+                                              .resource = resource.bytes,
+                                              .resource_bytes = resource.file_extent};
+    if (!s->motion.active) {
+      const gh_actor_motion_status x = gh_actor_motion_call_open_parameters_002a8578(
+          &s->motion, motion, &binding, word(resource.bytes + 0x40), SIZE_MAX, 0, 0, 0, 1);
+      if (x)
+        return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, x);
+    }
+    const gh_actor_motion_status x = gh_actor_motion_call_step_002a8578(&s->motion);
+    if (x)
+      return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, x);
+    if (!s->landing_effect.active) {
+      put_half(p + 0x570, 0);
+      put(p + 0x574, 2);
+      const gh_effect_status e = gh_effect_create_shield_wait_002a8608(&s->landing_effect, &owner->model);
+      if (e)
+        return stop(s, 0x2a8608, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    gh_game_effects *effects = weapon->bindings.effects;
+    if (!effects || !weapon->bindings.init)
+      return stop(s, 0x306528, GH_ACTOR_MOTION_ARGUMENT);
+    const gh_effect_create_bindings b = {.storage = {.effects = effects,
+                                                     .esp = effects->esp_storage,
+                                                     .emitters = effects->emitter_storage,
+                                                     .esp_bytes = effects->esp_storage_bytes,
+                                                     .emitter_bytes = effects->emitter_storage_bytes,
+                                                     .actor_match = gh_effect_create_actor_match,
+                                                     .context = effects},
+                                         .work = weapon->bindings.work,
+                                         .random = &weapon->bindings.init->random,
+                                         .model = &owner->model};
+    const gh_effect_status e = gh_game_effect_create_00306528(&s->landing_effect, &b);
+    if (e)
+      return stop(s, s->landing_effect.frontier ? s->landing_effect.frontier : 0x306528,
+                  GH_ACTOR_MOTION_UNSUPPORTED);
+    if (!s->landing_effect.complete)
+      return stop(s, 0x306528, GH_ACTOR_MOTION_BUSY);
+    p[0x2f6] = 15;
+  }
+  if (p[0x2f6] != 15 || !motion->bound || !motion->complete || motion->b.model != &owner->model ||
+      motion->b.resource != resource.bytes || motion->motion.offset != word(resource.bytes + 0x40) ||
+      motion->sequence_valid || motion->sequence_offset != SIZE_MAX || !motion->original_call.complete ||
+      !motion->original_call.release_previous || motion->original_call.start_frame_bits ||
+      motion->original_call.blend_frames || motion->original_call.flags)
+    return stop(s, 0x1cb3dc, GH_ACTOR_MOTION_UNSUPPORTED);
+  uint32_t pc = 0;
+  int ended;
+  const gh_actor_motion_status x = gh_actor_motion_step_00157c18(
+      motion, weapon->bindings.work->canonical_rate574, weapon->bindings.policy, &ended, &pc);
+  if (x)
+    return stop(s, pc ? pc : 0x157c18, x);
+  if (ended)
+    p[0x2f6] = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
  gh_enemy_weapon_init *owner,uint8_t *p)
 {
@@ -1591,6 +1663,7 @@ static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
     put_float(p+0x5a8,rate);
     put_float(p+0x444,half(p+0x434)&4?-rate:rate);
     gh_actor_motion *motion=&owner->shield_motion;
+    if(p[0x2f6]==14||p[0x2f6]==15)return shield_sweep_001cb338(s,owner,p);
     if(p[0x2f6]==0||p[0x2f6]==8||p[0x2f6]==10){
         const int captured=p[0x2f6]==10,grab=p[0x2f6]==8||captured;
         if(grab){

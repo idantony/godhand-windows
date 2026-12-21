@@ -1,4 +1,5 @@
 #include "game_om354.h"
+#include "audio_startup.h"
 typedef struct {const char *room_asset,*object_asset;uint16_t room,kind;unsigned row,count;uint32_t move,destructor;int sphere;} r601_prop_fixture_config;
 static uint16_t r601_half(const uint8_t*p){uint16_t x;memcpy(&x,p,2);return x;}
 static void r601_put(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
@@ -39,6 +40,47 @@ static uint8_t *r601_load(gh_disc *disc,const char *path,size_t *size)
  return p;
 }
 
+typedef struct {
+  gh_se_voice_engine *voices;
+  unsigned calls, probes, draws;
+} r601_door_sound_probe;
+static gh_voice_status r601_door_audio_env(void *opaque, const float position[4], int update,
+                                           gh_se_attached_environment *environment, uint32_t *pc)
+{
+  r601_door_sound_probe *s = opaque;
+  (void)position;
+  (void)update;
+  (void)environment;
+  s->probes++;
+  *pc = 0x2cba48;
+  return GH_VOICE_UNSUPPORTED;
+}
+static gh_voice_status r601_door_audio_draw(void *opaque, uint32_t *word, uint32_t *pc)
+{
+  r601_door_sound_probe *s = opaque;
+  s->draws++;
+  *word = 0;
+  *pc = 0;
+  return GH_VOICE_OK;
+}
+static gh_actor_motion_status r601_door_sound(void *opaque, const gh_motion_sound_request *q,
+                                              uint32_t *handle, uint32_t *pc)
+{
+  r601_door_sound_probe *s = opaque;
+  const gh_om_object *o = gh_ol23_28_registered_owner(q->model, NULL);
+  C(o && q->actor == &o->view && !q->other_actor && !q->part && q->bank == 2 && q->program == 3 &&
+    !q->argument7 && !q->argument8 && !q->sequence_owner && !o->view.bytes[0x2f4] &&
+    (o->view.bytes[0x2f5] == 1 || o->view.bytes[0x2f5] == 2) && !o->view.bytes[0x2f6]);
+  const gh_voice_status e = gh_se_voice_request_attached(
+      s->voices, s, q, q->model, -1, 2, 3, 0, 0, r601_door_audio_env, s, r601_door_audio_draw, s, handle);
+  if (e)
+    fprintf(stderr, "R601 door sound %X status%d pc%X\n", o->source.type, e,
+            gh_se_voice_frontier(s->voices));
+  C(!e && !*handle && !s->probes && !s->draws);
+  s->calls++;
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
 static void check_r601_single_doors(char **argv,unsigned kind,unsigned row,uint32_t move,uint32_t destructor,uint32_t vtable){
  char resource_path[32];snprintf(resource_path,sizeof(resource_path),"ol/ol%02x.dat",kind&255);
  const r601_prop_fixture_config instance={"st6/r601.dat",resource_path,0x601,(uint16_t)kind,row,1,move,destructor,0};
@@ -127,6 +169,16 @@ static void check_r601_single_doors(char **argv,unsigned kind,unsigned row,uint3
  gh_audio_registry *audio;gh_se_voice_engine *voices;gh_se_mix mix;
  C(!gh_audio_registry_create(&audio)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
   !gh_se_voice_create(audio,(gh_audio_output*)(void*)&work,&mix,&voices));
+ size_t ses_size;
+ uint8_t *ses = r601_load(disc, "se/r601.ses", &ses_size);
+ gh_sound_bank sound_bank;
+ C(!gh_sound_bank_open(ses, ses_size, &sound_bank) && sound_bank.sections[0].data == ses + 0x70 &&
+   w(sound_bank.sections[0].data) == 0xbb && w(sound_bank.sections[0].data + 4) == 0x20 &&
+   w(ses + 0x120 + 12) == 0x80000000u);
+ gh_audio_token token;
+ C(!gh_audio_commit_se(audio, 2, ses, ses_size, &token));
+ free(ses);
+ r601_door_sound_probe sound = {.voices = voices};
  gh_object_opacity_environment environment={.init=hitareas};const float rate=1;
  gh_game_collision_solids solids={0};r601_put((uint8_t*)&work+0x574,0x3f800000);r601_put(hitareas->enemies+0x548,0x3f800000);
  for(unsigned i=0;i<placements;i++){
@@ -157,7 +209,42 @@ static void check_r601_single_doors(char **argv,unsigned kind,unsigned row,uint3
   C(gh_om_frame_move(&corrupted,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
   --o->resource.source.generation;
   C(!memcmp(&guard_mt,&hitareas->random,sizeof(guard_mt))&&gh_heap_used(heap)==guard_heap);
-  if(kind!=0x41e){C(!gh_om_door_set_close_001bd120(&o->initialization->geometry_state)&&o->view.bytes[0x2f5]==2);gh_om_frame_state pending={0};C(gh_om_frame_move(&pending,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1bc610);const size_t paused=gh_heap_used(heap);C(gh_om_frame_move(&pending,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1bc610&&gh_heap_used(heap)==paused&&!memcmp(&after_init,&hitareas->random,sizeof(after_init)));}
+  if (kind != 0x41e) {
+    C(!gh_om_door_set_close_001bd120(&o->initialization->geometry_state) && o->view.bytes[0x2f5] == 2);
+    gh_om_frame_state pending = {0};
+    C(gh_om_frame_move(&pending, &factory, &request, &work, GH_STATIC_BINARY32_REFERENCE, &frontier) ==
+          GH_OBJSTEP_UNSUPPORTED &&
+      frontier == 0x2cba48);
+    const size_t paused = gh_heap_used(heap);
+    C(gh_om_frame_move(&pending, &factory, &request, &work, GH_STATIC_BINARY32_REFERENCE, &frontier) ==
+          GH_OBJSTEP_UNSUPPORTED &&
+      frontier == 0x2cba48 && gh_heap_used(heap) == paused &&
+      !memcmp(&after_init, &hitareas->random, sizeof(after_init)));
+    runtime.break_sound = r601_door_sound;
+    runtime.context = &sound;
+    gh_om_frame_state active = {0};
+    C(!gh_om_frame_bind_environment(&active, &environment) && !gh_om_frame_bind_runtime(&active, &runtime));
+    for (unsigned cycle = 0; cycle < 4; cycle++) {
+      if (cycle) {
+        if (cycle & 1u)
+          C(!gh_om_door_set_open_001bcfb0(&o->initialization->geometry_state, 1, 0));
+        else
+          C(!gh_om_door_set_close_001bd120(&o->initialization->geometry_state));
+      }
+      unsigned elapsed = 0;
+      for (; elapsed < 60; elapsed++) {
+        C(!gh_om_frame_move(&active, &factory, &request, &work, GH_STATIC_BINARY32_REFERENCE, &frontier) &&
+          active.complete);
+        C(!gh_om_frame_next_call(&active));
+        if (!w(o->view.bytes + 0x2f4))
+          break;
+      }
+      C(elapsed < 60 && w(o->view.bytes + 0x104) == w(o->view.bytes + ((cycle & 1u) ? 0x640 : 0x638)) &&
+        !memcmp(&after_init, &hitareas->random, sizeof(after_init)));
+    }
+    C(sound.calls == 4 * (i + 1) && !sound.probes && !sound.draws &&
+      !gh_se_voice_attached_reservations(voices) && !gh_se_voice_update(voices));
+  }
   C(gh_om_retire_entry(cfg->kind)==cfg->destructor&&!gh_om_retire_mark_00312708(&factory,o->handle,voices,&frontier));
  }
  after_init=hitareas->random;

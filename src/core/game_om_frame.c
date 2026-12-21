@@ -5421,8 +5421,21 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
  if(s->phase==1&&s->object->source.type==0x429){
   gh_object_step_status e=slide29_move(s,f);if(e)return e;s->phase=4;
  }
- if(s->phase==1&&(s->object->source.type==0x420||s->object->source.type==0x42d||s->object->source.type==0x423||s->object->source.type==0x428)&&(p[0x2f4]||p[0x2f5])){
-  return fail(s,p[0x2f4]==1?0x1bc6e8:p[0x2f4]==2?0x1bc748:p[0x2f4]==3?0x1bcb18:p[0x2f5]==1?0x1bc1c8:0x1bc610,f,GH_OBJSTEP_UNSUPPORTED);
+ /* OL23/28 share original1BC1C8: ordinary open/close uses the existing
+  * contact, turning and CheckDamage path. Retain the unrecovered break states. */
+ if (s->phase == 1 &&
+     (s->object->source.type == 0x420 || s->object->source.type == 0x42d ||
+      s->object->source.type == 0x423 || s->object->source.type == 0x428) &&
+     (p[0x2f4] || p[0x2f5]) &&
+     !((s->object->source.type == 0x423 || s->object->source.type == 0x428) && !p[0x2f4] && p[0x2f5] <= 2 &&
+       gh_ol23_28_registered_owner(&c->model, NULL) == s->object)) {
+   return fail(s,
+               p[0x2f4] == 1   ? 0x1bc6e8
+               : p[0x2f4] == 2 ? 0x1bc748
+               : p[0x2f4] == 3 ? 0x1bcb18
+               : p[0x2f5] == 1 ? 0x1bc1c8
+                               : 0x1bc610,
+               f, GH_OBJSTEP_UNSUPPORTED);
  }
  if(s->phase==1&&(s->object->source.type==0x35f||s->object->source.type==0x40a||s->object->source.type==0x40d||s->object->source.type==0x41d||s->object->source.type==0x424)){
   const unsigned mode=p[0x2f4];

@@ -1,6 +1,7 @@
 /* Real unmodified st6 EMS rows, activated only through original295498.
  * Tests native cEm00 construction/Init and scoped shutdown, not room Move. */
 #include "stage6_home_fixture.inc"
+#include "r601_shield93_fixture.inc"
 
 static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
@@ -135,6 +136,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      motion->motion.offset==word(resource+wait_row)&&!memcmp(&before_move,&init->random,sizeof(before_move)));
    init->active_camera=prior;C(!gh_scene_at_units_release(&areas));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
   }
+  if(target==0x601&&request.entry_number==1)verify_r601_shield93(actor,&b,&bundle,&room,elf,elf_bytes);
   verify_stage6_home(actor,&bundle,&room,elf,elf_bytes);
   if((request.flags&255u)==8){
    gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&actor->timers);C(held&&held->weapon&&held->weapon->kind==0x366);
@@ -157,7 +159,20 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
  C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(room_hash==hash(rd,rn)&&em_hash==hash(em,en)&&em09_hash==hash(em09,e9n));
- free(init);free(effects);free(esp);free(emit);free(elf);free(rd);free(em);free(em09);free(core);free(weapon_b7);free(shield);free(om363);free(om368);
+ gh_effect_create_forget_on_owner_destroy(effects);
+ free(init);
+ free(effects);
+ free(esp);
+ free(emit);
+ free(elf);
+ free(rd);
+ free(em);
+ free(em09);
+ free(core);
+ free(weapon_b7);
+ free(shield);
+ free(om363);
+ free(om368);
  }
  C(total==43);puts("PASS real43 stage6 R600/R601 EM0D and R600/R604 EM09 EMS native constructor/Init, directory/C1/state/scales/258 strict entry refusals/retry/immutable resources/native shutdown");
 }
