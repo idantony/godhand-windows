@@ -2397,6 +2397,10 @@ static gh_actor_motion_status retire_backing(gh_enemy_ems *owner,gh_enemy_full_r
         call->stage=3;
     }
     if(call->stage==3){
+        if(entry&&entry->enemy202){
+            gh_actor_motion_status lights=gh_enemy_actor_release_lights_native(entry->enemy202);
+            if(lights)return retire_stop(frontier,entry->enemy202->frontier?entry->enemy202->frontier:0x2d9158);
+        }
         if(gh_collision_pair_shapes_retire_model_native(owner->bindings->actor.shapes.pairs,model)||
            gh_hitarea_forget_actor_native(actor->b.init,&actor->object.view))
             return retire_stop(frontier,0x1496c0);

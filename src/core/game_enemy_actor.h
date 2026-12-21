@@ -2,6 +2,7 @@
 #define GH_GAME_ENEMY_ACTOR_H
 #include "game_enemy_finalize.h"
 #include "game_actor_motion_ik.h"
+#include "game_world_light.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -9,7 +10,7 @@ typedef struct {gh_enemy_entry_bindings entry;gh_game_cockpit *cockpit;const gh_
  gh_game_scene_tables *actors;const float *atan_coeff,*canonical_rate;gh_motion_solve_ray ray;void *ray_context;
  gh_motion_effect_consumer effect;void *effect_context;
  const gh_effect_create_bindings *spawn_effect;gh_game_collision_solids *solids;gh_heap *default_heap;
- const gh_enemy_node_names *node_names;gh_hitarea_shape_bindings shapes;gh_em_numeric_policy numeric_policy;gh_collision_scroll_mutation *weapon_scroll;} gh_enemy_actor_bindings;
+ const gh_enemy_node_names *node_names;gh_hitarea_shape_bindings shapes;gh_em_numeric_policy numeric_policy;gh_collision_scroll_mutation *weapon_scroll;gh_game_world_light *world_light;} gh_enemy_actor_bindings;
 /* ONEoriginalEntryEm invocation anditsownedactor metadata. NOT a second
  * enemylist: canonicalinit64slots/top/last andpools remain authoritative.
  * Keepthisownerandallborrowedbindings alive after originalactor return. */
@@ -30,6 +31,8 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor *,const gh_e
 /* Nativecancel/shutdown only, after task/consumer cancellation, BEFORE
  * canonicalmanager reset/pools/solids/HitArea globalcleanup. Not290770 ack. */
 gh_actor_motion_status gh_enemy_actor_shutdown_native(gh_enemy_actor *);
+/* Native model lifetime detach; original lights never dereference a retired owner. */
+gh_actor_motion_status gh_enemy_actor_release_lights_native(gh_enemy_actor *);
 /* Exact original205368 pending producer; never a raw actor field passport. */
 int gh_enemy203_spawn_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 #ifdef __cplusplus

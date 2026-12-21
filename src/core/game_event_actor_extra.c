@@ -354,7 +354,7 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
     p[0x2fe] = (uint8_t)request->source_kind;
     p[0x2ff] = (uint8_t)(request->source_kind >> 8);
     const int prop = request->source_kind >= 0x300 && request->source_kind < 0x500;
-    put(p + 0x2d0, request->packed_resource ? 0x40000000 : prop ? 0x20000000 : 0x800000);
+    put(p + 0x2d0, gh_event_actor_category_0014e690(request->source_kind));
     if (prop) {
         if (frontier) *frontier = 0x14b6f8;
         for (unsigned i = 0; i < p[0x2b1]; ++i) {
@@ -667,6 +667,7 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
         if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
         if(request->source_kind==0x611||request->source_kind==0x612)return attach_el_pair(s,request,handle,original_success,frontier);
         if(request->source_kind==0x658||request->source_kind==0x663||request->source_kind==0x664||
+           request->source_kind==0x263||request->source_kind==0x264||
            request->source_kind==0x65c||request->source_kind==0x369||request->source_kind==0x380||
            request->source_kind==0x636||request->source_kind==0x637||request->source_kind==0x638||
            request->source_kind==0x676||request->source_kind==0x65a||request->source_kind==0x65d||request->source_kind==0x3a9||

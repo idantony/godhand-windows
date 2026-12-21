@@ -1,10 +1,47 @@
 #include "game_enemy_finalize.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
+#include "game_enemy_actor.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
-gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_hitareas*hitareas,int*original){
+static void final_fields_00207de0(gh_enemy_finalize *s,gh_enemy_entry *e)
+{
+ uint8_t *p=e->object.view.bytes;
+  memcpy(p+0x1660,e->object.view.alias_f0,12);put(p,0x1670,word(p,0x104));p[0x617]=0;put(p,0x1730,0);p[0x17c2]=0;put(p,0x1750,0);put(p,0x1754,0);put(p,0x1758,0);
+  put(p,0x16c8,0x41f00000);put(p,0x172c,0x43e10000);put(p,0x174c,0x43960000);s->stage=1;
+}
+
+static gh_light_status em6a_lights_002d98c0(gh_game_world_light *light,const gh_enemy_entry *e)
+{
+ if(!light||!light->constructed||!light->ready)return GH_LIGHT_ARGUMENT;
+ const unsigned count=word(light->scalar,0x78);if(count>256)return GH_LIGHT_BOUNDS;
+ /* SQC2 VF0 initializes the three vectors. Original unspecified stack padding
+  * is not consumed; no guest actor pointer is materialized at54. */
+ uint8_t records[3][0x70]={{0}};
+ static const uint32_t positions[][3]={{0xc018f53c,0x3fd99a6b,0x3dccc250},
+  {0xbf8004fb,0xc144cc23,0xc14e65a9},{0xc1a9990d,0xc0b9eb2b,0xc0dccb47}};
+ static const uint32_t colors[][3]={{0x3da3d70a,0x3d8f5c29,0x3da3d70a},
+  {0x3f19999a,0x3ca3d70a,0x3ca3d70a},{0,0x3f07ae14,0}};
+ static const uint32_t flags[]={0x05040000,0x04140000,0x04040000};
+ for(unsigned i=0;i<3;i++){
+  uint8_t *r=records[i];uint16_t kind=1,id=i?2:1;memcpy(r,&kind,2);memcpy(r+2,&id,2);
+  memcpy(r+0x10,positions[i],12);memcpy(r+0x30,colors[i],12);
+  for(unsigned v=0;v<3;v++)put(r,0x1c+v*0x10,0x3f800000);
+  put(r,0x44,i?0x3dcccccdu:0x3f4ccccdu);put(r,0x50,1);put(r,0x58,flags[i]);
+  if(i){uint16_t rate=0x5100,amount=30,jitter=0x3667;
+   memcpy(r+0x5c,&rate,2);memcpy(r+0x5e,&amount,2);r[0x60]=1;r[0x61]=50;memcpy(r+0x62,&jitter,2);}
+ }
+ /* Bounded preflight makes these three no-allocation inserts infallible.
+  * When the original table fills,2D90B0 returnsfalse and2D98C0 ignores it. */
+ for(unsigned i=0;i<3;i++){
+  gh_light_status status=gh_game_world_light_insert_owned_002d90b0(light,records[i],e->object.view.bytes);
+  if(status)return status;
+ }
+ return GH_LIGHT_OK;
+}
+
+gh_actor_motion_status gh_enemy_finalize_with_world_light_00207d40(gh_enemy_finalize*s,gh_enemy_hitareas*hitareas,gh_game_world_light *light,int*original){
  if(!s||!hitareas||hitareas->stage!=4||!hitareas->behavior||!original)return GH_ACTOR_MOTION_ARGUMENT;*original=0;
  if(s->stage&&s->hitareas!=hitareas)return GH_ACTOR_MOTION_BUSY;
  gh_enemy_entry*e=hitareas->behavior->timers->nodes->solids->shadow->pose->motion->hp->tail->entry;uint8_t*p=e->object.view.bytes;
@@ -41,8 +78,16 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
    s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);
    p[0x17be]=0;put(p,0x624,0);put(p,0x2d0,word(p,0x2d0)&~0x40000000u);s->stage=3;
   }
-  if(s->stage!=3)return GH_ACTOR_MOTION_BUSY;
-  s->frontier=e->frontier=0x2d98c0;return GH_ACTOR_MOTION_UNSUPPORTED;
+  if(s->stage==3){
+   /* Validate the typed EntryEm owner before consuming its captured global. */
+   const gh_enemy_actor *actor=(const gh_enemy_actor *)e;
+   if(!light||e->initialize.model.model.motion_owner!=&actor->motion.motion||
+      !actor->bound||actor->stage!=12||&actor->final!=s||actor->b.world_light!=light||
+      em6a_lights_002d98c0(light,e)){
+    s->frontier=e->frontier=0x2d98c0;return GH_ACTOR_MOTION_UNSUPPORTED;
+   }
+   final_fields_00207de0(s,e);
+  }else if(s->stage!=1&&s->stage!=2)return GH_ACTOR_MOTION_BUSY;
  }
  if(!s->stage){/* Actual26B9E8 only211 creates3B8;20Aguardreturnswithoutwrites. */
   s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);p[0x17be]=0;put(p,0x624,0);
@@ -52,8 +97,7 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
    e->exchange_item=(loot&1)?0x3c3:0x9c1;
    put(p,0x560,e->exchange_item);
   }
-  memcpy(p+0x1660,e->object.view.alias_f0,12);put(p,0x1670,word(p,0x104));p[0x617]=0;put(p,0x1730,0);p[0x17c2]=0;put(p,0x1750,0);put(p,0x1754,0);put(p,0x1758,0);
-  put(p,0x16c8,0x41f00000);put(p,0x172c,0x43e10000);put(p,0x174c,0x43960000);s->stage=1;
+  final_fields_00207de0(s,e);
  }
  if(s->stage==1&&gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){
   /* Original42FB70 ->207FA0 pins three embedded DATs in 5864E0 (room). */
@@ -70,6 +114,9 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
  }
  s->frontier=0;e->frontier=0;*original=1;return GH_ACTOR_MOTION_OK;
 }
+
+gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize *s,gh_enemy_hitareas *h,int *original)
+{return gh_enemy_finalize_with_world_light_00207d40(s,h,NULL,original);}
 
 static gh_actor_motion_status devil_finish_stop(gh_enemy_devil_finish *s,
  gh_enemy_entry *entry,uint32_t pc,gh_actor_motion_status status)

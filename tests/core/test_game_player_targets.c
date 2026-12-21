@@ -33,6 +33,12 @@ static gh_player_target_status query_part(void *ctx,const gh_title_player_view *
  memcpy(out,s->pos[i==37],12);
  return GH_PLAYER_TARGET_OK;
 }
+static gh_player_target_status query_em6a(void *ctx,const gh_title_player_view *v,unsigned i,float out[3]){
+ C(i<v->bytes[0x2b4]&&(i==16||i==9||i==14));
+ *(unsigned *)ctx=i;
+ out[0]=(float)i;out[1]=700;out[2]=1;
+ return GH_PLAYER_TARGET_OK;
+}
 static void test_em64_target(void){
  uint8_t pl[0x180]={0},enemy[0x186c]={0};
  gh_title_player_view player={.bytes=pl,.size=sizeof(pl),.alias_f0=pl+0xb0};
@@ -57,6 +63,21 @@ static void test_em64_target(void){
  C(!gh_enemy_target_position_bound(&b,&view,out)&&scene.calls==7&&!memcmp(out,root,12));
  b.enemy_joint=NULL;
  C(gh_enemy_target_position_bound(&b,&view,out)==GH_PLAYER_TARGET_UNSUPPORTED);
+ put(enemy+0x564,0x26a);
+ b.enemy_joint=query_em6a;
+ unsigned part=0;b.context=&part;
+ const unsigned expect[]={16,9,14,14};
+ enemy[0x2b4]=17;
+ for(unsigned i=0;i<4;i++){
+  put(enemy+0x16d0,i<<24);
+  C(!gh_enemy_target_position_bound(&b,&view,out)&&part==expect[i]);
+  C(out[0]==(float)part&&out[1]==origin[1]&&out[2]==1&&!memcmp(out,enemy+0x1680,12));
+ }
+ enemy[0x2b4]=14;
+ C(!gh_enemy_target_position_bound(&b,&view,out)&&part==9);
+ enemy[0x2b4]=9;
+ C(!gh_enemy_target_position_bound(&b,&view,out)&&!memcmp(out,root,12));
+ b.enemy_joint=NULL;
  put(enemy+0x564,0x202);
  C(!gh_enemy_target_position_bound(&b,&view,out)&&!memcmp(out,root,12));
 }

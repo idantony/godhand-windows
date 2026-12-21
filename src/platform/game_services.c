@@ -1887,7 +1887,7 @@ gh_game_services_status gh_game_services_enemy_set_all_00294ca0(gh_game_services
    .effect=enemy_motion_effect,.effect_context=s,.spawn_effect=&s->enemy_bindings.effects_2ad,
    .solids=&s->collision_solids,.default_heap=s->b.assets->heap,
    .node_names=&s->enemy_nodes,.shapes={&s->collision_pairs,s->b.math_globals,GH_STATIC_BINARY32_REFERENCE},
-   .numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&s->r100.collision},
+   .numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&s->r100.collision,.world_light=&s->world_light},
   .names_2a2=&s->enemy2a2_nodes,.action_buttons=&s->action_buttons,
   .projectile_factory=&s->om_factory,
   .devil_item_spawn=west_devil_drop_item_002923e8,.devil_item_context=s,
@@ -14445,8 +14445,9 @@ static gh_player_target_status player_enemy_joint(void *context,const gh_title_p
 {
  gh_game_services *s=context;gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};
  uint32_t handle=0;
- if(!s||!s->b.work||s->b.work->room!=0x602||!s->enemies||!out||!target||!target->bytes||
-    target->size<0x186c||target->bytes[0x1651]||u32(target->bytes+0x564)!=0x264||
+ if(!s||!s->b.work||(s->b.work->room!=0x602&&s->b.work->room!=0x801)||!s->enemies||!out||!target||!target->bytes||
+    target->size<0x186c||target->bytes[0x1651]||
+    u32(target->bytes+0x564)!=(s->b.work->room==0x801?0x26au:0x264u)||
     gh_enemy_manager_get_00290868(s->b.init,0,&actor)||!actor||
     actor->view.bytes!=target->bytes||actor->view.alias_f0!=target->alias_f0||
     gh_enemy_ems_handle_for_actor(s->enemies,actor,&handle)||!handle||
@@ -14454,8 +14455,17 @@ static gh_player_target_status player_enemy_joint(void *context,const gh_title_p
     live.model->root.bytes!=target->bytes||!gh_enemy_entry_model_has_registered_resource(live.model)||
     live.model->part_count!=target->bytes[0x2b4])return GH_PLAYER_TARGET_UNSUPPORTED;
  const gh_actor_part *part=NULL;
- if((index!=4&&index!=37)||gh_actor_model_part_at(live.model,index,&part)||!part||!part->alias_f0)
+ if(gh_actor_model_part_at(live.model,index,&part)||!part||!part->alias_f0)
   return GH_PLAYER_TARGET_UNSUPPORTED;
+ if(s->b.work->room==0x801){
+  if((index!=16&&index!=9&&index!=14)||!part->bytes)return GH_PLAYER_TARGET_UNSUPPORTED;
+  const float local[3]={0,index==16?.2f:.1f,0};
+  float matrix[16],world[4];
+  memcpy(matrix,part->bytes+0x80,sizeof(matrix));
+  if(gh_scene_at_apply_world_001508d8(matrix,local,world))return GH_PLAYER_TARGET_NUMERIC;
+  memcpy(out,world,3*sizeof(float));return GH_PLAYER_TARGET_OK;
+ }
+ if(index!=4&&index!=37)return GH_PLAYER_TARGET_UNSUPPORTED;
  memcpy(out,part->alias_f0,3*sizeof(float));return GH_PLAYER_TARGET_OK;
 }
 gh_player_target_bindings gh_game_services_scene_targets(gh_game_services *s){

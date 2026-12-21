@@ -13,7 +13,7 @@ static gh_player_target_status stop(uint32_t *f,uint32_t entry,gh_player_target_
     return status;
 }
 
-static gh_player_target_status height_vector(const gh_title_player_view *target,
+static gh_player_target_status height_vector(const gh_title_player_view *player,const gh_title_player_view *target,
     const uint8_t **position,uint32_t *f)
 {
     if(!target->alias_f0||target->size<0x568||
@@ -21,6 +21,13 @@ static gh_player_target_status height_vector(const gh_title_player_view *target,
         return stop(f,0x123c08,GH_PLAYER_TARGET_ARGUMENT);
     switch(target->original_vtable214){
     case 0x4479c8: {
+        /* 275BAC replaces head/arm point Y with the player's Y. */
+        if(word(target->bytes+0x564)==0x26a&&target->size>=0x16d4){
+            const unsigned n=target->bytes[0x2b4],flags=word(target->bytes+0x16d0);
+            *position=n>16||(n>9&&(flags&0x1000000u))||(n>14&&(flags&0x2000000u))?
+                player->alias_f0:target->alias_f0;
+            return GH_PLAYER_TARGET_OK;
+        }
         /* Both EM64 points inherit the root Y. No joint lookup is
          * needed for the vertical-only 123C20 test. */
         if(word(target->bytes+0x564)==0x264&&target->size>=0x168c&&
@@ -104,7 +111,7 @@ gh_player_target_status gh_player_idle_target_00123bf0(
        !nearby->view.bytes)return GH_PLAYER_TARGET_ARGUMENT;
 
     const uint8_t *height;
-    gh_player_target_status status=height_vector(&nearby->view,&height,f);
+    gh_player_target_status status=height_vector(player,&nearby->view,&height,f);
     if(status)return status;
     fenv_t env;
     if(feholdexcept(&env))return stop(f,0x123c20,GH_PLAYER_TARGET_NUMERIC);

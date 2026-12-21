@@ -5,7 +5,7 @@
 #include "game_effect_em6a.h"
 #include <string.h>
 static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
-static int same_bindings(const gh_enemy_actor_bindings*a,const gh_enemy_actor_bindings*b){return a->entry.init==b->entry.init&&a->entry.pools==b->entry.pools&&a->entry.global_objects==b->entry.global_objects&&a->entry.room_objects==b->entry.room_objects&&a->entry.work==b->entry.work&&a->entry.room_heap==b->entry.room_heap&&a->entry.packet_heap==b->entry.packet_heap&&a->entry.fog_rgb==b->entry.fog_rgb&&a->entry.save.bytes==b->entry.save.bytes&&a->entry.save.size==b->entry.save.size&&a->entry.scenario14==b->entry.scenario14&&a->entry.borrowed586aa4==b->entry.borrowed586aa4&&a->entry.factory_serial==b->entry.factory_serial&&a->entry.banks==b->entry.banks&&a->entry.resources.dvd==b->entry.resources.dvd&&a->entry.resources.heap==b->entry.resources.heap&&a->entry.resources.threads==b->entry.resources.threads&&a->entry.resources.sound_check==b->entry.resources.sound_check&&a->entry.resources.sound_context==b->entry.resources.sound_context&&a->entry.policy==b->entry.policy&&a->entry.effects==b->entry.effects&&a->entry.boot_elf==b->entry.boot_elf&&a->entry.boot_elf_bytes==b->entry.boot_elf_bytes&&a->cockpit==b->cockpit&&a->ik==b->ik&&a->actors==b->actors&&a->atan_coeff==b->atan_coeff&&a->canonical_rate==b->canonical_rate&&a->ray==b->ray&&a->ray_context==b->ray_context&&a->effect==b->effect&&a->effect_context==b->effect_context&&a->spawn_effect==b->spawn_effect&&a->solids==b->solids&&a->default_heap==b->default_heap&&a->node_names==b->node_names&&a->shapes.pairs==b->shapes.pairs&&a->shapes.math==b->shapes.math&&a->shapes.policy==b->shapes.policy&&a->numeric_policy==b->numeric_policy&&a->weapon_scroll==b->weapon_scroll;}
+static int same_bindings(const gh_enemy_actor_bindings*a,const gh_enemy_actor_bindings*b){return a->entry.init==b->entry.init&&a->entry.pools==b->entry.pools&&a->entry.global_objects==b->entry.global_objects&&a->entry.room_objects==b->entry.room_objects&&a->entry.work==b->entry.work&&a->entry.room_heap==b->entry.room_heap&&a->entry.packet_heap==b->entry.packet_heap&&a->entry.fog_rgb==b->entry.fog_rgb&&a->entry.save.bytes==b->entry.save.bytes&&a->entry.save.size==b->entry.save.size&&a->entry.scenario14==b->entry.scenario14&&a->entry.borrowed586aa4==b->entry.borrowed586aa4&&a->entry.factory_serial==b->entry.factory_serial&&a->entry.banks==b->entry.banks&&a->entry.resources.dvd==b->entry.resources.dvd&&a->entry.resources.heap==b->entry.resources.heap&&a->entry.resources.threads==b->entry.resources.threads&&a->entry.resources.sound_check==b->entry.resources.sound_check&&a->entry.resources.sound_context==b->entry.resources.sound_context&&a->entry.policy==b->entry.policy&&a->entry.effects==b->entry.effects&&a->entry.boot_elf==b->entry.boot_elf&&a->entry.boot_elf_bytes==b->entry.boot_elf_bytes&&a->cockpit==b->cockpit&&a->ik==b->ik&&a->actors==b->actors&&a->atan_coeff==b->atan_coeff&&a->canonical_rate==b->canonical_rate&&a->ray==b->ray&&a->ray_context==b->ray_context&&a->effect==b->effect&&a->effect_context==b->effect_context&&a->spawn_effect==b->spawn_effect&&a->solids==b->solids&&a->default_heap==b->default_heap&&a->node_names==b->node_names&&a->shapes.pairs==b->shapes.pairs&&a->shapes.math==b->shapes.math&&a->shapes.policy==b->shapes.policy&&a->numeric_policy==b->numeric_policy&&a->weapon_scroll==b->weapon_scroll&&a->world_light==b->world_light;}
 static uint32_t r202_spawn_word(const uint8_t *p){uint32_t value;memcpy(&value,p,4);return value;}
 int gh_enemy203_spawn_effect_request(const gh_actor_model *model,const gh_effect_create_call *call)
 {
@@ -162,13 +162,40 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
   }
   s->stage=11;}
  if(s->stage==11){gh_actor_motion_status status=gh_enemy_hitareas_initialize_00207018(&s->hitareas,&s->behavior,&s->b.shapes);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->hitareas.frontier!=0x26b9e8||s->hitareas.stage!=4)return stop(s,s->hitareas.frontier,status);s->stage=12;}
- if(s->stage==12){int result=0;gh_actor_motion_status status=gh_enemy_finalize_00207d40(&s->final,&s->hitareas,&result);if(status||result!=1||!s->final.complete)return stop(s,s->final.frontier,status?status:GH_ACTOR_MOTION_ARGUMENT);s->stage=13;}
+ if(s->stage==12){int result=0;gh_actor_motion_status status=gh_enemy_finalize_with_world_light_00207d40(&s->final,&s->hitareas,s->b.world_light,&result);if(status||result!=1||!s->final.complete)return stop(s,s->final.frontier,status?status:GH_ACTOR_MOTION_ARGUMENT);s->stage=13;}
  s->frontier=0;*original=&s->entry.object;return GH_ACTOR_MOTION_OK;
 }
+gh_actor_motion_status gh_enemy_actor_release_lights_native(gh_enemy_actor *s)
+{
+ if(!s)return GH_ACTOR_MOTION_ARGUMENT;
+ if(!s->bound||s->request.dependency_kind!=0x26a||!s->entry.object.view.bytes||
+    (s->final.stage!=1&&s->final.stage!=2))return GH_ACTOR_MOTION_OK;
+ gh_game_world_light *light=s->b.world_light;
+ if(!light||!light->constructed||!light->ready){s->frontier=0x2d9158;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ const unsigned count=r202_spawn_word(light->scalar+0x78);
+ if(count>256){s->frontier=0x2d9158;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ const void *owner=s->entry.object.view.bytes;
+ /* Keep the dense light order and every foreign owner. Repeated id2 is
+  * intentional in2D98C0. This is host borrow cleanup, not an invented cEm
+  * in-game destructor call (original lights only compare owner addresses). */
+ for(unsigned i=0;i<count;i++)if(light->native_light_owners[i]==owner){
+  const uint8_t *r=light->scalar+0x80+i*0x70;
+  const unsigned id=r[2]|(unsigned)r[3]<<8;
+  if(!id||(r[0]==0xff&&!r[1])){s->frontier=0x2d9158;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ }
+ for(unsigned i=0;i<r202_spawn_word(light->scalar+0x78);){
+  if(light->native_light_owners[i]!=owner){i++;continue;}
+  const uint8_t *r=light->scalar+0x80+i*0x70;const uint16_t id=(uint16_t)(r[2]|(unsigned)r[3]<<8);
+  if(gh_game_world_light_remove_owned_002d9158(light,id,owner)){s->frontier=0x2d9158;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ }
+ return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy_actor_shutdown_native(gh_enemy_actor*s){
  if(!s)return GH_ACTOR_MOTION_ARGUMENT;if(s->entry.published){unsigned index=(unsigned)s->entry.slot;if(index>=64||!s->entry.b.init||s->entry.b.init->enemy_actors[index]!=&s->entry.object)return GH_ACTOR_MOTION_BUSY;}
  uint32_t cancelled_at=0;gh_actor_motion_status cancelled=gh_enemy_d140_cancel_native(s,&cancelled_at);if(cancelled)return stop(s,cancelled_at,cancelled);
- gh_actor_motion_status status=gh_enemy_timers_release_native(&s->timers);if(status)return status;
+ gh_actor_motion_status status=gh_enemy_actor_release_lights_native(s);if(status)return status;
+ status=gh_enemy_timers_release_native(&s->timers);if(status)return status;
  status=gh_enemy_hitareas_abort_prefix(&s->hitareas);if(status)return status;status=gh_enemy_solids_abort_prefix(&s->solids);if(status)return status;
  gh_actor_model_status released=gh_enemy_entry_tail_abort(&s->tail);
  if(released)return GH_ACTOR_MOTION_BUSY;

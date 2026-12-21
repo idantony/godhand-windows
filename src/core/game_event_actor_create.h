@@ -81,6 +81,16 @@ int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_authored_03_09_10(int32_t,size_t,uint16_t,uint8_t);
 int gh_event_actor_el05_jacket(int32_t,size_t);
+/* setId 14E690 classifies the active id at each constructor, event
+ * assignment and release. The selected resource pack is independent. */
+static inline uint32_t gh_event_actor_category_0014e690(uint16_t kind)
+{
+    if(kind>=0x100&&kind<0x1ff)return 0x80000000u;
+    if(kind>=0x200&&kind<0x300)return 0x40000000u;
+    if(kind>=0x300&&kind<0x500)return 0x20000000u;
+    if(kind>=0x500&&kind<0x600)return 0x10000000u;
+    return kind>=0x600&&kind<0x700?0x800000u:0;
+}
 /* Shared REL accessory visibility and destruction. */
 static inline int gh_event_actor_uses_el_accessory(int event)
 {

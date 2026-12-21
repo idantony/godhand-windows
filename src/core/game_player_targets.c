@@ -199,10 +199,30 @@ gh_player_target_status gh_enemy_target_position_bound(const gh_player_target_bi
  const gh_title_player_view *view,float out[3])
 {
  if(!b||!b->enemy_joint||!view||!view->bytes||view->size<0x168c||!out||
-    view->original_vtable214!=0x4479c8||w(view->bytes+0x564)!=0x264)
+    view->original_vtable214!=0x4479c8||
+    (w(view->bytes+0x564)!=0x264&&w(view->bytes+0x564)!=0x26a))
   return gh_enemy_target_position_00275978(view,out);
  float player[3],selected[3];
  if(!b->player||!point(b->player,player)||!point(view,selected))return GH_PLAYER_TARGET_ARGUMENT;
+ /* 275BAC uses the head, then any flagged arm targets in order.
+  * The later valid point replaces the earlier one regardless of distance. */
+ if(w(view->bytes+0x564)==0x26a){
+  if(view->size<0x16d4)return GH_PLAYER_TARGET_ARGUMENT;
+  const uint32_t flags=w(view->bytes+0x16d0);
+  const unsigned count=view->bytes[0x2b4];
+  unsigned index=count>16?16:0;
+  if((flags&0x1000000u)&&count>9)index=9;
+  if((flags&0x2000000u)&&count>14)index=14;
+  if(index){
+   gh_player_target_status status=b->enemy_joint(b->context,view,index,selected);
+   if(status)return status;
+   selected[1]=player[1];
+   if(!isfinite(selected[0])||!isfinite(selected[2]))return GH_PLAYER_TARGET_NUMERIC;
+  }
+  memcpy(view->bytes+0x1680,selected,sizeof(selected));
+  memcpy(out,selected,sizeof(selected));
+  return GH_PLAYER_TARGET_OK;
+ }
  float best=number(w(view->bytes+0x618));
  for(unsigned i=0;i<2;++i){
   const unsigned index=i?37:4;

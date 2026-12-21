@@ -128,7 +128,9 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
  if(event==0x17||event==0x18)return row<(event==0x17?7u:6u)&&source==ev17[row]&&!code;
  if(event==0x21)return row<sizeof(ev21)/sizeof(*ev21)&&source==ev21[row]&&!code;
  if(event==0x22)return row<sizeof(ev22)/sizeof(*ev22)&&source==ev22[row]&&!code;
- if(event==0x25)return row<sizeof(ev25)/sizeof(*ev25)&&row!=7&&row!=8&&source==ev25[row]&&!code;
+ /* Event REL 0470 returns zero for 263..266, even though these
+  * IDs name enemies. Their own event resources bypass the EMS pack scan. */
+ if(event==0x25)return row<sizeof(ev25)/sizeof(*ev25)&&source==ev25[row]&&!code;
  if(event==0x26)return row<sizeof(ev26)/sizeof(*ev26)&&source==ev26[row]&&code==(row==12);
  if(event==0x14)return row<sizeof(ev14)/sizeof(*ev14)&&source==ev14[row]&&!code;
  if(event==0x13)return row<sizeof(ev13)/sizeof(*ev13)&&source==ev13[row]&&!code;
@@ -179,7 +181,6 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
     if(event==0x21)return row==7&&source==0x260&&!code;
-    if(event==0x25)return ((row==7&&source==0x263)||(row==8&&source==0x264))&&!code;
     if(event==0x3a)return row==5&&source==0x278&&!code;
     if((event==0x2a||event==0x2b)&&row>=3&&row<=5){
         static const uint16_t kinds[]={0x208,0x20b,0x21c};

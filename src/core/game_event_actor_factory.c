@@ -147,9 +147,7 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
         p[0x2fc] = (*b->factory_serial)++;
         memcpy(p + 0x2fe, &kind, sizeof(kind));
         memcpy(p + 0x300, &kind, sizeof(kind));
-        const uint32_t category = kind == 0x253 || packed_enemy ? 0x40000000 :
-            kind == 0x367 || ev1b_prop || ev2c_prop || r203_prop || (authored&&(source==0x460||source==0x3a9)) ? 0x20000000 : 0x800000;
-        put(p + 0x2d0, category);
+        put(p + 0x2d0, gh_event_actor_category_0014e690(kind));
         s->stage = 1;
     }
     if (s->stage == 1) {
@@ -226,10 +224,12 @@ gh_game_event_status gh_event_actor_factory_initialize_model(gh_event_actor_fact
     if (!s->init_stage) {
         if (frontier) *frontier = 0x31ccf0;
         gh_bundle_error geometry, texture;
-        if (request->packed_resource) {
+        /* EV25 loads EM63/64 directly. They still carry the large enemy
+         * directory, even though REL 0470 left the pack flag clear. */
+        if (request->packed_resource || s->kind==0x263 || s->kind==0x264) {
             const uint8_t *bytes = s->resource.bytes;
             const size_t size = s->resource.file_extent;
-            const unsigned index = request->pack_index;
+            const unsigned index = request->packed_resource ? request->pack_index : 0;
             geometry = gh_enemy_bundle_find(bytes, size, "MD", index, &s->geometry);
             texture = gh_enemy_bundle_find(bytes, size, "TM3", index, &s->texture);
             if (texture == GH_BUNDLE_NOT_FOUND) texture = gh_enemy_bundle_find(bytes, size, "T32", index, &s->texture);

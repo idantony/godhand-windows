@@ -788,6 +788,9 @@ static void check_late_boss_events(gh_disc *disc)
             unsigned kind=0;CHECK(sscanf((const char *)row+2,"%2x",&kind)==1);
             kind+=row[0]=='o'?0x300:row[1]=='m'?0x200:0x600;
             const int pack=gh_event_actor_packed_enemy(id,i,kind,row[4]);
+            CHECK(pack==(id==0x21&&i==7));
+            CHECK(gh_event_actor_category_0014e690((uint16_t)kind)==
+                  (row[0]=='o'?0x20000000u:row[1]=='m'?0x40000000u:0x800000u));
             CHECK(pack+gh_event_actor_authored_source_kind(id,i,kind,row[4])==1);
             CHECK(!gh_event_actor_packed_enemy(id,i,kind,row[4]^2)&&
                   !gh_event_actor_authored_source_kind(id,i,kind,row[4]^2)&&
