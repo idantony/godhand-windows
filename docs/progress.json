@@ -2,6 +2,100 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-21T19:56:56.643557+00:00",
+    "full_verification_source": "62940d1f701f72788fd53e83fa9e54d1612a2793",
+    "replay_source": "62940d1f701f72788fd53e83fa9e54d1612a2793",
+    "native_tests_passed": 549,
+    "native_steps_passed": 1588,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 572,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Windows builds and native tests use the frozen source. The New Game run adds private test controls and has no graphics presentation.",
+    "ordinary_new_game": "Earlier unassisted inputs reached R103 on one build and ended in R102 on another. The new Stage 2 result uses assistance.",
+    "assisted_route": {
+      "start": "New Game without a memory card profile",
+      "input_change_tick": 37815,
+      "r102_enemy_zero_hp_ticks": [
+        38451,
+        41256,
+        41422,
+        41502,
+        41582,
+        41662
+      ],
+      "twins_zero_hp_ticks": [
+        44865,
+        44945
+      ],
+      "r104_zero_hp_tick": 48207,
+      "via": [
+        "R102",
+        "R103",
+        "R102",
+        "R101",
+        "R104",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R200"
+      ],
+      "r200_entry_tick": 60985,
+      "r200_active_tick": 61022,
+      "cap": 61337,
+      "final_frontier": "00000000",
+      "assistance": [
+        "recorded inputs and positioning",
+        "protection against lethal hits",
+        "reduced enemy HP and rank",
+        "skipped R103 supporting waves",
+        "test gate cards"
+      ],
+      "forced_r104_attack": false
+    },
+    "graphics": {
+      "source_base": "ca2c3f1a1f95c68a2d8271e51cc9fb434cbce429",
+      "scope": "Earlier private checkpoint build with additional source fixes and test controls. Hidden and muted. No real-time claim.",
+      "first_compared_tick": 719,
+      "last_compared_tick": 19515,
+      "compared_updates": 18797,
+      "matched": [
+        "room",
+        "game state",
+        "RNG",
+        "player",
+        "position",
+        "input",
+        "frontier"
+      ],
+      "draw_skip_intervals": [
+        [
+          805,
+          3480
+        ],
+        [
+          4077,
+          4510
+        ]
+      ],
+      "skipped_draws": 3108,
+      "presentations": 16008,
+      "final_room": "R200",
+      "captures_in_r200": 4
+    },
+    "open": [
+      "Unassisted R103 combat, including turns and hit reactions",
+      "Room objects and alternate encounters in Stage 2",
+      "Continuous rendered play, audio timing and full save and load coverage"
+    ]
+  },
+  "milestone_a4c65f77": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-21T18:27:55.044836+00:00",
     "full_verification_source": "a4c65f77d6cada0bd6013354841d6c252931116a",
     "replay_source": "a4c65f77d6cada0bd6013354841d6c252931116a",

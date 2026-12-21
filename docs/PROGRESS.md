@@ -5,6 +5,61 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="new-game-stage-two"></a>
+## 2026-12-22 · New Game to Stage 2 / 从新游戏进入第二关
+
+A Windows CPU replay based on `62940d1f` started without a card profile.
+At update 37815 it switched to a recorded R102 input sequence. The six
+enemy deaths opened the exit. After the twins fell, the room script
+enabled the return to R102. The player went back through R101 and used
+the gate to R104. A Square attack ended the boss fight.
+
+Windows CPU 回放以 `62940d1f` 为基础，从没有记忆卡存档的新游戏开始。
+第 37815 次更新切换到录制的 R102 操作，六名敌人阵亡后出口开启。
+双首领倒下后，房间脚本允许玩家返回 R102，经 R101 开门进入 R104，
+最后用方块键出拳击倒首领。
+
+| Event / 事件 | Update / 更新序号 |
+| --- | --- |
+| R102 enemies reach zero HP / 六名敌人体力归零 | 38451, 41256, 41422, 41502, 41582, 41662 |
+| R103 twins reach zero HP / 双首领体力归零 | 44865, 44945 |
+| R104 boss reaches zero HP / 首领体力归零 | 48207 |
+| R021 → R002 → R021 → R003 | 49986, 54238, 57829, 59250 |
+| R200 load and active play / 开始加载与进入场景 | 60985, 61022 |
+| Scheduled stop in R200 / 按计划停止 | 61337 |
+
+The private test controls protected the player from lethal hits,
+positioned attacks, lowered HP and rank, skipped the supporting waves
+in R103 and supplied gate cards. The R104 boss chose its own attack.
+The CPU run stopped at its input limit with no unresolved call.
+It ran with presentation off. Other routes still stop during combat
+and object breakage. Ordinary play through Stage 2 remains unverified.
+
+测试工具会锁血、调整站位、降低敌人体力与难度等级、跳过 R103 的小怪并补门卡。
+R104 首领自行选招。CPU 回放关闭画面显示，到达输入上限时没有未处理的调用。
+其他路线仍会在战斗和物件破碎时中断，普通玩法能否完整通过第二关还有待验证。
+
+An earlier private Windows build based on `ca2c3f1a` included additional
+combat fixes and checkpoint controls. Starting in R103, it presented
+16,008 frames and captured four R200 frames. From updates 719 through
+19515, room, game state, RNG, player state, position, input and stop
+address matched the CPU reference at every update. The hidden, muted
+run skipped 3,108 draws in two intervals. The comparison covers game
+state only. Image fidelity and real-time performance require further checks.
+
+另一条 Windows 图形回放从 R103 检查点开始，使用基于 `ca2c3f1a` 并加上
+战斗修复和回放控制的早期测试版本。共显示 16,008 帧，在 R200 截取四帧。
+第 719 到 19515 次更新的房间、游戏状态、随机数、玩家状态、位置、输入和
+停机地址均与 CPU 回放一致。测试隐藏窗口并静音，两段共跳过 3,108 次绘制。
+这次对照验证了游戏状态，画面还原度和实时性能仍需另测。
+
+The frozen source passed 549 standard and 23 optional tests and built
+all 11 Windows targets. The private replay controls are excluded from
+the distributed program.
+
+冻结源码通过 549 项常规测试与 23 项可选测试，11 个 Windows 目标全部构建成功。
+公开程序不包含本次自动回放的私有控制代码。
+
 <a id="final-fights"></a>
 ## 2026-12-22 · Final hits and clear saves / 最后两场战斗与通关存档
 

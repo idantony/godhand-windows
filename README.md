@@ -9,6 +9,15 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**An assisted New Game now reaches Stage 2 without a starting save.**
+The player defeated six enemies in R102, both twins in R103 and the
+R104 boss. The boss chose its own attack. Tests protected the player,
+lowered enemy HP, skipped supporting waves and supplied gate cards.
+A separate Windows graphics run reached Stage 2 and captured R200.
+[Stage 1 route, controls and limits](docs/PROGRESS.md#new-game-stage-two)
+
+### Earlier builds
+
 **An assisted run now ends both final fights with player attacks, plays
 the ending and credits, writes a clear save and returns to R100.** Three
 Windows CPU runs followed the same 86 room and menu visits. The test
@@ -18,8 +27,6 @@ Graphics presentation was off. Earlier New Game
 runs reached the twins in R103. On a recent build the player died in R102
 when we replayed the same inputs.
 [Final fights, save checks and remaining work](docs/PROGRESS.md#final-fights)
-
-### Earlier builds
 
 **The Stage 5 and 6 bosses can now die from a player attack and hand
 control back to the room scripts.** In separate Windows CPU tests we set
@@ -696,13 +703,18 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**从空存档开始的辅助回放已进入第二关。** 玩家在 R102 击倒六名敌人，
+随后击败 R103 双首领和 R104 首领。R104 首领自行选招。测试使用了锁血、
+降血、跳过部分小怪和补门卡。另一次 Windows 图形回放也进入第二关，截到了 R200 的火场。
+[第一关路线、测试手段和限制](docs/PROGRESS.md#new-game-stage-two)
+
+### 历史版本
+
 **辅助测试已用玩家出拳结束最后两场战斗，走完结局和片尾，写入通关档后回到 R100。**
 三次 Windows CPU 回放都经过 86 段房间和菜单。测试使用锁血、定位、降血和自动按键，
 跳过了其他部分战斗，未显示画面。另有一次在 R806 切换招式时命中，回放中断。
 旧版普通新游戏曾到达 R103 双首领。近期重放同一套输入时，玩家在 R102 阵亡。
 [终战、存档验证和剩余工作](docs/PROGRESS.md#final-fights)
-
-### 历史版本
 
 **第五、六章首领现在能被玩家击倒，战斗结束后关卡脚本会继续执行。**
 两次独立的 Windows CPU 测试把首领降至 1 点体力，用方块键打出最后一击，
