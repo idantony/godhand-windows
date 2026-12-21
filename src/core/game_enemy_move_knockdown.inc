@@ -539,6 +539,20 @@ static int lethal_twin_pair_recovery(const gh_enemy202_move *s,const uint8_t *p)
         gh_twin_next_cursor(m,&next)&&word(p+0x430)==bits(next);
 }
 
+/* 21FF40 issues EM14's normal 1B24 combo before its first punch.
+ * A lethal Triangle changes only the action to 0701: retain the sampled
+ * SEQ800 and the completed original C1 until 253DE8 issues the fall.
+ * The fast adjacent SEQ and EM15's different combo remain separate. */
+static int lethal_twin_combo_windup(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_object_view *r = &s->runtime.entry->resource;
+  float next;
+  return !half(p + 0x640) && half(p + 0x3ac) == 0x800 && r->file_extent >= 0x1b30 &&
+         m->sequence_offset == word(r->bytes + 0x1b28) && m->step_dt == 1 &&
+         gh_twin_combo_sample(m, p, 0, 0) && gh_twin_next_cursor(m, &next) && word(p + 0x430) == bits(next);
+}
+
 /* 253EB8 XORs variant zero with the retained mirror. The two tables
  * select 253F04 (5E0, 58:2F) or 254080 (5E8, 58:30) for both twins.
  * The hit packet belongs to the transition only. Later ticks follow the
@@ -579,6 +593,23 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         if(half(p+0x3ac)==0x208&&word(p+0x17ac))
             return word(p+0x16d4)==0x08001000u&&completed_registered_motion_call(s,0,10,flags)&&
                 gh_twin_lethal_rise_sample(s->runtime.motion,p,word(p+0x16d0));
+        /* 214298's turn leaves status bit0 set and behavior bit1 clear.
+         * Take replaces only the action, so the same registered 10CC/10D4
+         * C1 certified by the counter path still precedes this lethal fall. */
+        /* 24C0F0 sets bit 1 before dispatching to 253DE8. Validate
+         * both sides of that transition against the same interrupted turn. */
+        const int dispatched = s->state1_phase == 6 && s->pending_ai_pc == 0x253de8;
+        if (word(p + 0x16d0) == (dispatched ? 0x04200002u : 0x04200000u) &&
+            word(p + 0x16d4) == 0x08001001u && !half(p + 0x3ac) && word(p + 0x17ac) &&
+            s->runtime.motion->blend_frames == 5) {
+          const gh_actor_motion *m = s->runtime.motion;
+          const size_t seq = m->sequence_offset;
+          const gh_object_view *r = &s->runtime.entry->resource;
+          return !word(p + 0x16ec) && !p[0x436] && r->file_extent >= 40 && seq <= r->file_extent - 40 &&
+                 word(r->bytes + seq + 8) == 0x00010020u && half(r->bytes + seq + 32) == 0 &&
+                 half(r->bytes + seq + 34) == 16 && word(r->bytes + seq + 36) == bits(m->step_dt) &&
+                 boss_counter_interrupted_motion(s, p, 0);
+        }
         /* 253EC0 still reads the mirror at zero HP. */
         if(word(p+0x16d4)!=0x08001000u)return 0;
         /* 20B798 restarts the fall after a published hit on 0102p1.
@@ -602,7 +633,8 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         if(!half(p+0x3ac))return heat_category(s)&&(lethal_twin_grab_windup(s,p)||lethal_twin_pair_recovery(s,p));
         return completed_registered_motion_call(s,0,10,flags)&&
             (gh_actor_motion_twin_attack_window(s->runtime.motion,p,0,0)||
-             gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,0));
+             gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,0)||
+             lethal_twin_combo_windup(s,p));
     }
     if(power==((half(p+0x3ac)&0x100u)?24u:12u)&&(half(p+0x3ac)&0x820u)==0x820u)
         return completed_registered_motion_call(s,0,5,flags)&&

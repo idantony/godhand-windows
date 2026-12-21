@@ -113,8 +113,25 @@ static int arena_pair_drop_domain(const gh_enemy202_move *s)
 
 /* 273D30's ordinary mode-one call uses the dying actor's F0 alias. Its
  * released clip is no longer a source of either the position or the item. */
+/* Like 25F1F0's currency branch, a successful pity roll keeps the R104
+ * boss in phase 5. Authenticate the final ACC/AD4 call through item spawn. */
+static int r104_retained_fallback_drop(const gh_enemy202_move *s)
+{
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion)
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!gh_actor_motion_r104_wall_call(m, 5) || m->b.resource_bytes < 0xadc ||
+      m->b.model != &s->enemy->entry.initialize.model.model)
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  return word(p + 0x2f4) == 0x50202u && !half(p + 0x54a) && p[0x436] &&
+         (word(p + 0x16d4) & 0x101002u) == 0x1002u && word(p + 0x560) == 0xffff &&
+         (gh_actor_motion_r104_wall_row(m, 0xacc) || gh_actor_motion_r104_wall_row(m, 0xad4));
+}
+
 static int registered_default_drop_owner(const gh_enemy202_move *s)
 {
+    if(r104_retained_fallback_drop(s))return 1;
     if(s->enemy&&late_death_owner(s,s->enemy->entry.object.view.bytes)){
         const uint8_t*p=s->enemy->entry.object.view.bytes;
         if(word(p+0x2f4)==0x50202u&&(word(p+0x16d4)&0x101002u)==0x1002u&&
@@ -216,6 +233,7 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
 static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
     if((s->runtime.entry&&s->runtime.entry->b.work&&gh_enemy252_is_r302_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room))||
+       r104_retained_fallback_drop(s)||
        late_death_owner(s,p)||s->death_drop_registered||registered_md2_drop_domain(s)||r101_md3_drop_domain(s)||arena_pair_drop_domain(s)||
        gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
         if(!registered_default_drop_owner(s))return 0;
@@ -1178,9 +1196,13 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int west=(r100_at2_formation(work,p)||r100_at2_enemy(work,p)||at3||
             r100_west_em03_patrol(work,p)||(r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80))&&!positive_hp(p)&&
             (p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
-        const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room)&&
-            !positive_hp(p)&&!p[0x2f7]&&((word(p+0x17b4)==80&&(p[0x2f5]==1||p[0x2f5]==2))||
-             (word(p+0x17b4)==6&&word(p+0x17ac)>0&&word(p+0x17ac)<=6&&p[0x2f5]<=2));
+        const int r104 = gh_enemy203_is_r104_entry(&entry->request, work->room) && !positive_hp(p) &&
+                         !p[0x2f7] &&
+                         ((word(p + 0x17b4) == 80 && (p[0x2f5] == 1 || p[0x2f5] == 2)) ||
+                          /* Give07 reaches 25E600 with its actual power. The short
+              * attack takes three, the amplified window takes six. */
+                          ((word(p + 0x17b4) == 3 || word(p + 0x17b4) == 6) && word(p + 0x17ac) > 0 &&
+                           word(p + 0x17ac) <= word(p + 0x17b4) && p[0x2f5] <= 2));
         const int side=r101_arena_airborne(enemy)&&
             ((dependency==0x200&&(stamp==0x16||stamp==0x18))||(dependency==0x202&&stamp==0x27)||
              (dependency==0x203&&(stamp==0x20||stamp==0x28)))&&

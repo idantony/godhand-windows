@@ -15,6 +15,7 @@
 #include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_home_rows.h"
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
@@ -500,8 +501,21 @@ int gh_actor_motion_bound_card_air(const gh_actor_motion *motion)
  return motion&&gh_actor_motion_registered_card_air(&motion->b)&&bound_default_air(motion);
 }
 
+/* R103 unarmed MD1 uses the same default5D0/5D8 air pair. */
+static int registered_r103_md1_air(const gh_actor_motion_bindings *b)
+{
+  if (!b || !b->work || b->work->room != 0x103 || !gh_actor_motion_registered_arena_deflect(b) ||
+      !gh_enemy_entry_model_has_registered_resource(b->model))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return (int16_t)half(p + 0x54a) > 0 && rd(p + 0x17ac) == half(p + 0x54a) && rd(p + 0x17b4) == 12 &&
+         p[0x17c3] <= 1 && !rd(p + 0x6e4) && !rd(p + 0x6e8) && !rd(p + 0x6ec) && !rd(p + 0x6f0) &&
+         !rd(p + 0x700) && !rd(p + 0x704) && !rd(p + 0x708) && !rd(p + 0x70c) && !rd(p + 0x730) &&
+         !rd(p + 0x738);
+}
 static int registered_attached_air(const gh_actor_motion_bindings *b)
 {
+ if(registered_r103_md1_air(b))return 1;
  return b->work&&b->work->room==0x101&&registered_unarmed_resource(b,0x203,1,0x5f0)&&
     gh_registered_em03_owner361(b->model->enemy_entry)&&b->model->external_borrowers&&
     !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_handle&&
@@ -1069,6 +1083,87 @@ static int registered_arena_md1_resource(const gh_actor_motion_bindings *b)
  const gh_enemy_entry *e=b->model->enemy_entry;
  return e->request.object_kind==0x204&&e->request.dependency_kind==0x203&&
     b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent;
+}
+
+/* EM04's original published MD1 keeps276468 across unarmed native
+ * calls. Model/resource registration is the capability, not the old hit
+ * ledger or the arena DAT holder's204 label. Callers still own row,
+ * sequence, mirror, phase and RNG selection. */
+static int registered_arena_md1_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                           size_t candidate, uint32_t start, uint32_t blend, uint16_t flags)
+{
+  if (!registered_arena_md1_resource(b) || !gh_enemy_entry_model_has_registered_resource(b->model) ||
+      b->model->root.size <= 0x17c3 || start)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (p[0x17c3] > 1 || flags != 2u * p[0x17c3] || (int16_t)half(p + 0x54a) <= 0 || rd(p + 0x564) != 0x203 ||
+      rd(p + 0x6ec) || rd(p + 0x6f0) || rd(p + 0x700) || rd(p + 0x704) || rd(p + 0x708) || rd(p + 0x70c) ||
+      rd(p + 0x730) || rd(p + 0x738))
+    return 0;
+  const unsigned state = half(p + 0x2f4), phase = p[0x2f6], variant = p[0x2f7];
+  size_t row = 0;
+  if (blend == 10) {
+    if (!state && !variant && phase <= 3)
+      row = phase < 2 ? 0x648u : 0x650u;
+    else if (state == 0x500 && !variant && phase <= 1)
+      row = 0x650;
+    else if (state == 0x600 && !variant && phase <= 1)
+      row = 0x660;
+    else if (state == 0x700 && variant <= 1 && phase <= 1)
+      row = 0x658;
+    else if (state == 0x1300 && !variant && phase <= 1) {
+      const unsigned mode = rd(p + 0x16c4);
+      if (mode != 0 && mode != 1 && mode != 2 && mode != 6)
+        return 0;
+      row = mode == 1 ? 0x650u : 0x660u;
+    } else if (state == 0x800 && variant <= 1 && phase <= 1) {
+      if (!span(b->resource_bytes, 0x67c, 16))
+        return 0;
+      return (motion == rd(b->resource + 0x67c) && candidate == rd(b->resource + 0x680)) ||
+             (motion == rd(b->resource + 0x684) && candidate == rd(b->resource + 0x688));
+    } else if (state == 0x900 && variant <= 2 && phase <= 1) {
+      /*2147D0 resolves variant2 once, then XORs17C3. Capability checks
+    * reuse the original side-row trait without drawing another MT. */
+      if (variant < 2)
+        row = gh_enemy_sidestep_row(0x203, (int)(variant ^ (p[0x17c3] != 0)), 0);
+      else {
+        for (unsigned side = 0; side < 2; ++side) {
+          const unsigned r = gh_enemy_sidestep_row(0x203, (int)side, 0);
+          if (span(b->resource_bytes, r, 8) && motion == rd(b->resource + r) &&
+              candidate == rd(b->resource + r + 4))
+            return 1;
+        }
+        return 0;
+      }
+    } else if (state == 0x1500 && !variant && phase <= 1) {
+      /*21A538's unarmed MD1 close/far set; rank5 uses the alternate
+    * SEQ only on6A4/6DC/6F4. Selection stays with21A538. */
+      static const uint16_t attacks[][2] = {{0x69c, 0x6a0}, {0x6a4, 0x6a8}, {0x6a4, 0x6ac}, {0x6b0, 0x6b4},
+                                            {0x6dc, 0x6e0}, {0x6dc, 0x6e4}, {0x6f4, 0x6f8}, {0x6f4, 0x6fc}};
+      for (unsigned i = 0; i < sizeof(attacks) / sizeof(*attacks); ++i)
+        if (span(b->resource_bytes, attacks[i][1], 4) && motion == rd(b->resource + attacks[i][0]) &&
+            candidate == rd(b->resource + attacks[i][1]))
+          return 1;
+      return 0;
+    } else if (state == 0x1600 && !variant && phase <= 1) {
+      /*437988/8C ->220408: both issued6C4 continuations. */
+      return span(b->resource_bytes, 0x6c4, 12) && motion == rd(b->resource + 0x6c4) &&
+             (candidate == rd(b->resource + 0x6c8) || candidate == rd(b->resource + 0x6cc));
+    } else if ((state == 0x6b00 || state == 0x6c00) && !variant && phase <= 1) {
+      /* Reuse the original recovery trait table, including6B's3E4 skip. */
+      const unsigned count = state == 0x6b00 ? DEFAULT_6C_COUNT - 1 : DEFAULT_6C_COUNT;
+      for (unsigned i = 0; i < count; ++i) {
+        const unsigned r = state == 0x6b00 ? default_6b_row(i) : default_6c_rows[i];
+        if (span(b->resource_bytes, r, 8) && motion == rd(b->resource + r) &&
+            candidate == rd(b->resource + r + 4))
+          return 1;
+      }
+      return 0;
+    }
+  } else if (blend == 3 && state == 0x6f00 && !phase && variant <= 1)
+    row = 0x3bc;
+  return row && span(b->resource_bytes, row, 8) && motion == rd(b->resource + row) &&
+         candidate == rd(b->resource + row + 4);
 }
 
 /* 236680 binds 7F0 when a lethal hold advances to phase 5.
@@ -2125,6 +2220,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(registered_arena_md1_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */

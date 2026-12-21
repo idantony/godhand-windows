@@ -1375,9 +1375,39 @@ static int player_square_cc_record(const gh_sequence_sound_proof *proof)
        proof->sequence_offset,proof->record_index,motion->pending_sound.sequence_record);
 }
 
+/* The synchronous2559F0 producer captures this MD1 source epoch before
+ * the four finite cues outlive0901. Authenticate that epoch independently
+ * from the later live AI state. */
+static int r103_md1_air_voice_owner(const struct voice *v)
+{
+  const gh_actor_model *m = v->model;
+  if (!v->registered_md1_air || !v->direct_request || v->part_index != -1 || !v->source_owner || !m ||
+      !m->work || m->work->room != 0x103 || !m->motion_owner ||
+      !gh_actor_motion_registered_arena_deflect(&m->motion_owner->b) ||
+      !gh_enemy_entry_model_has_registered_resource(m))
+    return 0;
+  const gh_object_view *now = &m->enemy_entry->resource, *birth = &v->parry_resource;
+  return now->kind == 0x204 && now->bytes == birth->bytes && now->file_extent == birth->file_extent &&
+         now->source.owner == birth->source.owner &&
+         now->source.owner_identity == birth->source.owner_identity &&
+         now->source.generation == birth->source.generation && now->source.bytes == birth->source.bytes &&
+         now->source.size == birth->source.size && now->source.kind == birth->source.kind;
+}
 static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
+  /* Actual EM03.SES program4/5, sample-table A50/A60. */
+  if (r103_md1_air_voice_owner(v) && v->requested_bank == bank && bank > 0 && v->requested_program == 4 &&
+      (program == 4 || program == 5)) {
+    const unsigned alternate = program - 4;
+    return w(p) == ((uint32_t)program << 16 | (unsigned)bank) && w(p + 4) == 0x022a0003u + alternate &&
+           w(p + 8) == 0x250 && w(p + 12) == 0x00200000 && w(p + 16) == 0x007d007d &&
+           w(p + 20) == 0x005a0040 && w(p + 24) == 0x00c8ff38 && w(p + 28) == 0x00060000 &&
+           w(p + 32) == (alternate ? 0x00010085u : 0x00010185u) && w(p + 36) == 0x400 &&
+           w(p + 40) == 0xffff && !w(p + 44) &&
+           (!sample || (w(sample) == (alternate ? 0x5280u : 0x4a20u) && w(sample + 4) == 11025 &&
+                        w(sample + 8) == 0x5fcb80ff && !w(sample + 12)));
+  }
  /* Direct 23C620 and 26B240 calls use the resolved MD2 bank. The
   * request was captured before the actor advanced to another clip. */
  if(v->registered_r202_reaction&&v->direct_request&&v->requested_bank==bank&&bank>0&&
@@ -2746,15 +2776,20 @@ static int enemy_pressure_cue_profile(const struct voice *v,int16_t bank,int16_t
     v->requested_bank!=bank)return 0;
  const gh_title_player_view *actor=&v->model->root;
  const int md2=v->registered_r103_md2_pressure||v->registered_r103_md2_air||v->registered_gate_md2_air,boss=v->registered_r103_boss_air;
- if(!actor->bytes||actor->size<=0x1650||actor->original_vtable214!=0x4479c8||
-    h(actor->bytes+0x2fe)!=((v->registered_r103_em27_pressure||v->registered_r103_md2_pressure||v->registered_r103_md2_air||boss)?0x204:0x202))return 0;
+ const int wave_md1=r103_md1_air_voice_owner(v);
+ if (!actor->bytes || actor->size <= 0x1650 || actor->original_vtable214 != 0x4479c8 ||
+     h(actor->bytes + 0x2fe) != ((v->registered_r103_em27_pressure || v->registered_r103_md2_pressure ||
+                                  v->registered_r103_md2_air || boss || wave_md1)
+                                     ? 0x204
+                                     : 0x202))
+   return 0;
  const uint32_t dependency=w(actor->bytes+0x564);
  const unsigned stamp=h(actor->bytes+0x640);
  const unsigned appearance=actor->bytes[0x1650];
  const int16_t room=v->model->work->room;
  const int em00=room==0x100&&dependency==0x200&&stamp==10&&appearance==5;
  const int em03=dependency==0x203&&
-    ((room==0x101&&stamp==13&&!appearance)||(room==0x100&&stamp==11&&appearance==5));
+    (wave_md1||(room==0x101&&stamp==13&&!appearance)||(room==0x100&&stamp==11&&appearance==5));
  const int em27=v->registered_r103_em27_pressure||(room==0x101&&dependency==0x227&&stamp==9&&appearance==4);
  if(!em00&&!em03&&!em27&&!md2&&!boss)return 0;
  if(h(p)!=(unsigned)bank||h(p+2)!=(unsigned)program||w(p+12)!=0x00200000||
@@ -5214,8 +5249,12 @@ static int registered_em00_parry_voice(const struct voice *v)
 {
  if(!v->direct_request||v->part_index!=-1)return 0;
  if(v->registered_md1_air){
-  if(!v->model||!gh_registered_em03_owner361(v->model->enemy_entry)||
-     v->model!=&v->model->enemy_entry->initialize.model.model)return 0;
+   if (!v->model || !v->model->enemy_entry ||
+       !(gh_registered_em03_owner361(v->model->enemy_entry) ||
+         (v->model->work && v->model->work->room == 0x103 && v->model->motion_owner &&
+          gh_actor_motion_registered_arena_deflect(&v->model->motion_owner->b))) ||
+       v->model != &v->model->enemy_entry->initialize.model.model)
+     return 0;
  }else if(v->registered_card_air){
   if(!v->model||!v->model->enemy_entry||
      !(gh_effect_registered_r101_em27_short_owner(v->model,&v->model->enemy_entry->object.view)||
@@ -5240,10 +5279,12 @@ static int air_recovery_cue(const gh_actor_model *model,int16_t bank,int16_t pro
  if(!m||model->root.size<0x17c4||!gh_enemy_entry_model_has_registered_resource(model)||
     w(p+0x2f4)!=0x0901||w(p+0x424)||p[0x17c3]>1||!(w(p+0x16d0)&0x1000u)||
     !h(p+0x54a)||w(p+0x17ac)!=h(p+0x54a)||w(p+0x17b4)!=12)return 0;
+ const int wave_md1=attached&&model->work&&model->work->room==0x103&&
+    gh_actor_motion_registered_arena_deflect(&m->b);
  int32_t local_bank=boss?1:8;
- if(attached&&(!model->external_borrowers||!gh_registered_em03_owner361(model->enemy_entry)||
+ if(attached&&!wave_md1&&(!model->external_borrowers||!gh_registered_em03_owner361(model->enemy_entry)||
     h(p+0x2fe)!=0x202||w(p+0x6f0)||w(p+0x700)||w(p+0x704)))return 0;
- if(!card&&!boss&&h(p+0x2fe)==0x202&&bank){
+ if(!card&&!boss&&(h(p+0x2fe)==0x202||wave_md1)&&bank){
   const gh_enemy_se_banks *banks=model->enemy_entry->b.banks;
   if(!gh_enemy_se_banks_uses_registry(banks,registry)||
      gh_enemy_se_resolve_002cb418(banks,attached?0x203:0x20a,&local_bank)||local_bank<=0)return 0;
@@ -8556,11 +8597,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      gh_enemy_entry_model_is_r103_balcony(model));
  const int gate_air=air_cue&&air_kind==0x20a&&model->work&&model->work->room==0x102&&
     h(model->root.bytes+0x2fe)==0x202;
- const int attached_air=air_cue&&air_kind==0x203&&model->work&&model->work->room==0x101;
+ const int attached_air=air_cue&&air_kind==0x203&&model->work&&
+    (model->work->room==0x101||(model->work->room==0x103&&model->motion_owner&&
+      gh_actor_motion_registered_arena_deflect(&model->motion_owner->b)));
  if((arena_air||gate_air||card_air||attached_air)&&(origin||part!=-1||
     !air_recovery_cue(model,bank,program,boss_air,card_air,attached_air,s->registry)))return unsupported(s,0x2cbf78);
  const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&
-    h(model->root.bytes+0x2fe)==0x204&&(air_kind==0x203||(air_kind==0x227&&!card_air)||(air_kind==0x20a&&!arena_air));
+    h(model->root.bytes+0x2fe)==0x204&&((air_kind==0x203&&!attached_air)||(air_kind==0x227&&!card_air)||(air_kind==0x20a&&!arena_air));
  const int md2_deflect=arena_deflect&&air_kind==0x20a;
  if(arena_deflect&&(origin||part!=-1||w(model->root.bytes+0x2f4)!=0x6f00||
     !model->motion_owner||model->motion_owner->b.model!=model||
@@ -9826,6 +9869,21 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  if(v->info.bank){
   const uint8_t *p=v->descriptor;
   const int row=v->info.program;
+  /* 1C1370's finite CORE DE pickup can still be playing when R102
+   * opens the pause/map fade. PCM preparation already authenticated the
+   * PL00 sample; retain that submitted voice through the original +64
+   * gain ramp. Neither a pending request nor another pickup is admitted. */
+  if (room == 0x102 && v->attached_room == 0x102 && row == 0x16 && !v->info.pending &&
+      v->info.native_voice && v->source_owner && kind == 0x100 &&
+      v->model->root.original_vtable214 == 0x41d220 && v->model->native_identity == v->model &&
+      v->model->bound && v->model->parts_ready && w(actor + 0x5a8) == 0x3f800000u && !v->requested_bank &&
+      v->requested_program == 0xde && v->info.bank == 3 && v->info.sample_slot == 20 &&
+      v->info.rate == 11025 && v->info.adsr1 == 0x80ff && v->info.adsr2 == 0x5fcb &&
+      !v->external_channels && !v->info.position_mode && v->flags18 == 5 && !v->flags1c &&
+      w(p) == 0x00160003u && w(p + 4) == 0x000f0014u && w(p + 8) == 0x55 && w(p + 12) == 0x00210000u &&
+      w(p + 16) == 0x00730073u && w(p + 20) == 0x005a0040u && !w(p + 24) && w(p + 28) == 0x00ff0000u &&
+      w(p + 32) == 5 && !w(p + 36) && w(p + 40) == 0xffff && !w(p + 44))
+    return 1;
   return !v->info.pending&&v->info.native_voice&&v->source_owner&&kind==0x100&&
     v->model->root.original_vtable214==0x41d220&&v->model->native_identity==v->model&&
     v->model->bound&&v->model->parts_ready&&w(actor+0x5a8)==0x3f800000u&&

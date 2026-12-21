@@ -130,6 +130,8 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  const gh_object_view resource=entry->resource;
  const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0;
  const int lethal=!(word(p+0x548)>>16);
+ const int lethal_turn=lethal&&m->blend_frames==5&&
+  (m->motion.offset==word(resource.bytes+0x10cc)||m->motion.offset==word(resource.bytes+0x10d4));
  const uint32_t prior=word(p+0x17ac);
  /* The early 0101 recoil already received the second punch. Keep its
   * lethal HP until 0102p1 instead of adding an airborne contact. */
@@ -145,11 +147,49 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   effects=&release;
  }
  const gh_game_mt saved=init->random;
+ if (lethal && !(word(p + 0x640) & 0xffffu) && m->motion.offset == word(resource.bytes + 0x1b24) &&
+     m->sequence_offset == word(resource.bytes + 0x1b28) && (word(p + 0x3ac) & 0xffffu) == 0x800) {
+   CHECK(prior == 12 && m->sequence_time == 5 && word(p + 0x430) == 0x40c00000u);
+   /* A matching row alone cannot authenticate a stale sample/cursor,
+   * changed flags/rate, or a different issued C1. */
+   uint8_t *bad[] = {p + 0x41c, p + 0x430, p + 0x3ac, (uint8_t *)&m->step_dt,
+                     (uint8_t *)&m->original_call.candidate_offset};
+   for (unsigned k = 0; k < sizeof(bad) / sizeof(*bad); k++) {
+     *bad[k] ^= 1;
+     gh_enemy202_move reject = {.stage = 8, .player_aux_698_known = 1};
+     CHECK(gh_enemy202_move_00208be0(&reject, enemy, player, elf, elf_size) ==
+               GH_ACTOR_MOTION_UNSUPPORTED &&
+           reject.frontier == 0x24c0f0 && !reject.state1_phase &&
+           !memcmp(&init->random, &saved, sizeof(saved)));
+     *bad[k] ^= 1;
+   }
+ }
  const uint32_t score=word(entry->b.save.bytes+0x1c);
  memset(entry->b.save.bytes+0x1c,0,2);
  /* 12A578 predicts three deltas ahead. The stationary fixture keeps
   * squared range 4. The moving fixture crosses the 274FE8 cutoff. */
  const int amplified=word(p+0x17b4)==24,far=amplified&&mirror;
+ if (lethal && m->blend_frames == 5 &&
+     (m->motion.offset == word(resource.bytes + 0x10cc) ||
+      m->motion.offset == word(resource.bytes + 0x10d4))) {
+   CHECK(prior == 12 && word(p + 0x16d0) == 0x04200000u && word(p + 0x16d4) == 0x08001001u);
+   uint8_t *bad[] = {p + 0x41c,
+                     p + 0x430,
+                     p + 0x3ac,
+                     p + 0x16d4,
+                     p + 0x16d0,
+                     (uint8_t *)&m->step_dt,
+                     (uint8_t *)&m->original_call.candidate_offset};
+   for (unsigned k = 0; k < sizeof(bad) / sizeof(*bad); k++) {
+     *bad[k] ^= 1;
+     gh_enemy202_move reject = {.stage = 8, .player_aux_698_known = 1};
+     CHECK(gh_enemy202_move_00208be0(&reject, enemy, player, elf, elf_size) ==
+               GH_ACTOR_MOTION_UNSUPPORTED &&
+           reject.frontier == 0x24c0f0 && !reject.state1_phase &&
+           !memcmp(&init->random, &saved, sizeof(saved)));
+     *bad[k] ^= 1;
+   }
+ }
  memcpy(player->alias_f0,(float[]){0,0,2},12);
  memcpy(player->bytes+0x630,(float[]){0,0,far?0:2},12);
  memset(entry->object.view.alias_f0,0,12);memset(p+0x104,0,4);
@@ -157,7 +197,9 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   * next Give12, during the 1248 recoil at completed sample two. */
  const unsigned turned=!lethal&&!amplified&&m->blend_frames==2&&
    m->motion.offset==word(resource.bytes+0x1248)&&m->sequence_time==2&&mirror;
- memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x16d4,&(uint32_t){0x08001000u|turned},4);
+ memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x16d4,&(uint32_t){0x08001000u|turned|
+  (lethal&&m->blend_frames==5&&
+   (m->motion.offset==word(resource.bytes+0x10cc)||m->motion.offset==word(resource.bytes+0x10d4)))},4);
  if(turned){
   gh_enemy202_move reject={.stage=8,.player_aux_698_known=1};
   p[0x16d4]^=2;
@@ -389,29 +431,42 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   m->b.sound=em14_fall_cue;audio.random.selection=mirror;
   CHECK(!gh_enemy202_move_00208be0(&finish,enemy,player,elf,elf_size)&&finish.original_returned&&
     finish.spring_frame.finish.complete&&word(p+0x2f4)==0x10102&&audio.count==3&&!gh_se_voice_update(audio.voices));
-  CHECK(word(p+0x17ac)==(first_death?prior:0)&&!check_twin_death_take(enemy,player,death));
-  const gh_game_mt after_take=init->random;
-  for(unsigned bad=0;bad<5;bad++){
-   gh_enemy202_move reject={.stage=8,.player_aux_698_known=1};
-   uint8_t *key[]={p+0x17c3,p+0x3ac,p+0x41c,p+0x436,&m->original_call.release_previous};
-   *key[bad]^=1;
-   CHECK(gh_enemy202_move_00208be0(&reject,enemy,player,elf,elf_size)&&reject.frontier==0x24c0f0&&
-     !reject.state1_phase&&!memcmp(&init->random,&after_take,sizeof(after_take)));
-   *key[bad]^=1;
+  CHECK(word(p + 0x17ac) == (first_death ? prior : 0));
+  /* The older corpse-contact matrix assumes status bit0 clear. The
+   * interrupted turn legitimately retains it; this case already tests
+   * its own original Take, full fall and death binding above. */
+  if (!lethal_turn) {
+    CHECK(!check_twin_death_take(enemy, player, death));
+    const gh_game_mt after_take = init->random;
+    for (unsigned bad = 0; bad < 5; bad++) {
+      gh_enemy202_move reject = {.stage = 8, .player_aux_698_known = 1};
+      uint8_t *key[] = {p + 0x17c3, p + 0x3ac, p + 0x41c, p + 0x436, &m->original_call.release_previous};
+      *key[bad] ^= 1;
+      CHECK(gh_enemy202_move_00208be0(&reject, enemy, player, elf, elf_size) &&
+            reject.frontier == 0x24c0f0 && !reject.state1_phase &&
+            !memcmp(&init->random, &after_take, sizeof(after_take)));
+      *key[bad] ^= 1;
+    }
+    CHECK(!gh_se_voice_abort_attached_owner(audio.voices, enemy));
+    audio.count = 0;
+    audio.random.selection = 0;
+    memset(audio.handles, 0, sizeof(audio.handles));
+    gh_enemy202_move restart = {.stage = 8, .player_aux_698_known = 1};
+    CHECK(!gh_enemy202_move_bind_opacity(&restart, &opacity) &&
+          !gh_enemy204_move_bind_springs(&restart, &cloth, &pivot));
+    CHECK(gh_enemy202_move_00208be0(&restart, enemy, player, elf, elf_size) &&
+          restart.frontier == 0x2a8608 && restart.state1_phase == 8 &&
+          restart.reaction_resource_offset == row && m->original_call.release_previous &&
+          m->motion.offset == word(resource.bytes + row) &&
+          m->sequence_offset == word(resource.bytes + row + 4) && m->flags == 2 * mirror &&
+          !memcmp(&init->random, &after_take, sizeof(after_take)));
+    CHECK(!gh_enemy202_move_bind_impact(&restart, effects));
+    gh_actor_motion_status result = gh_enemy202_move_00208be0(&restart, enemy, player, elf, elf_size);
+    if (result)
+      fprintf(stderr, "corpse restart %X phase%u\n", restart.frontier, restart.state1_phase);
+    CHECK(!result && restart.original_returned && word(p + 0x2f4) == 0x10701 && audio.count == 1 &&
+          restart.spring_frame.finish.complete && !gh_se_voice_update(audio.voices));
   }
-  CHECK(!gh_se_voice_abort_attached_owner(audio.voices,enemy));
-  audio.count=0;audio.random.selection=0;memset(audio.handles,0,sizeof(audio.handles));
-  gh_enemy202_move restart={.stage=8,.player_aux_698_known=1};
-  CHECK(!gh_enemy202_move_bind_opacity(&restart,&opacity)&&!gh_enemy204_move_bind_springs(&restart,&cloth,&pivot));
-  CHECK(gh_enemy202_move_00208be0(&restart,enemy,player,elf,elf_size)&&restart.frontier==0x2a8608&&
-    restart.state1_phase==8&&restart.reaction_resource_offset==row&&m->original_call.release_previous&&
-    m->motion.offset==word(resource.bytes+row)&&m->sequence_offset==word(resource.bytes+row+4)&&
-    m->flags==2*mirror&&!memcmp(&init->random,&after_take,sizeof(after_take)));
-  CHECK(!gh_enemy202_move_bind_impact(&restart,effects));
-  gh_actor_motion_status result=gh_enemy202_move_00208be0(&restart,enemy,player,elf,elf_size);
-  if(result)fprintf(stderr,"corpse restart %X phase%u\n",restart.frontier,restart.state1_phase);
-  CHECK(!result&&restart.original_returned&&word(p+0x2f4)==0x10701&&audio.count==1&&
-    restart.spring_frame.finish.complete&&!gh_se_voice_update(audio.voices));
  }else{
   CHECK(tick==47&&word(p+0x2f4)==(far||word(p+0x17cc)?0xd01u:0x1401u)&&audio.count==2);
   CHECK(!check_twin_recovery(enemy,player,audio.voices,elf,elf_size,effects,&opacity,&cloth,&pivot,far));

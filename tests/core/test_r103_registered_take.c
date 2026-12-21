@@ -813,6 +813,9 @@ static int check_r103_em27_pressure_pcm(gh_disc *,gh_enemy_actor *,const gh_moti
 #include "r103_md2_retire_stun_fixture.inc"
 #include "r103_boss_front_counter_fixture.inc"
 #include "r103_md0_guard_retake_fixture.inc"
+#include "r103_wave_em03_air_voice_fixture.inc"
+#include "r103_wave_em03_fall_fixture.inc"
+#include "r103_opening_md0_counter_rank2_fixture.inc"
 #include "r103_md1_critical_fixture.inc"
 #include "r103_md2_mirror_fixture.inc"
 #include "r103_boss_recovery_fixture.inc"
@@ -1649,6 +1652,9 @@ int main(int argc,char **argv)
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
     for(unsigned i=2;i<=7;i++)CHECK(!check_r103_melee_followup(owner,init,i));
     for(unsigned i=2;i<=3;i++)CHECK(!check_r103_md0_guard_retake(owner,init,i));
+    CHECK(!check_r103_wave_em03_air_pcm(owner,init,disc));
+    CHECK(!check_r103_wave_em03_fall_retake(owner,init,6));
+    for(unsigned i=2;i<=3;i++)CHECK(!check_r103_opening_md0_counter_rank2(owner,init,i));
     for(unsigned i=6;i<=7;i++)CHECK(!check_r103_md1_critical(owner,init,i,disc));
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
     for(unsigned i=0;i<2;i++)for(int swing=0;swing<=1;swing++)

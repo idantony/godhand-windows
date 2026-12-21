@@ -285,32 +285,49 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     /* Observe each 21A654 attack inside the authored amplification window.
      * The adjacent 144 cases include wake 5787 and flank09 6301. */
     typedef struct {unsigned row;float sample;unsigned flags,hp;} strike;
-    static const strike attacks[]={
-        {0x12c,16,0x940,448},{0x144,20,0x940,438},{0x144,22,0x941,335},
-        {0x150,18,0x980,448},{0x18c,14,0x900,448},{0x19c,18,0x900,448},{0x1ac,27,0x900,448},
+    static const strike attacks[] = {
+        {0x12c, 16, 0x940, 448},
+        {0x144, 20, 0x940, 438},
+        {0x144, 22, 0x941, 335},
+        {0x150, 18, 0x980, 448},
+        {0x18c, 14, 0x900, 448},
+        {0x19c, 18, 0x900, 448},
+        {0x1ac, 27, 0x900, 448},
         /* dodge48/back 6158: EM14's mirrored 1600 retains 1B24 and
          * SEQ900 at sample 15, cursor 16, when Give12 takes 424 to 400. */
-        {0x1b24,15,0x900,424},{0x138,46,0x9c0,462},
-        {0x1b24,28,0x900,459},
-        {0x19c,17,0x902,513},
+        {0x1b24, 15, 0x900, 424},
+        {0x138, 46, 0x9c0, 462},
+        {0x1b24, 28, 0x900, 459},
+        {0x19c, 17, 0x902, 513},
         /* The ordinary jab can publish Give before the incoming kick. */
-        {0x144,22,0x941,287},
+        {0x144, 22, 0x941, 287},
         /* heat50/late tick 6882: crossed strikes, player enters 0002p1. */
-        {0x1ac,28,0x902,196},{0x1ac,28,0x902,302},
+        {0x1ac, 28, 0x902, 196},
+        {0x1ac, 28, 0x902, 302},
         /* finish52/back at 7004. Give12 hits the last four HP before
          * the 150 amplification interval. Keep both C1 mirrors. */
-        {0x150,11,0x880,4},
+        {0x150, 11, 0x880, 4},
         /* cross52 at 7232 interrupts a 1250 front recoil after SEQ10. */
-        {0x1250,50,0x10,4},
+        {0x1250, 50, 0x10, 4},
         /* run57/left: second punch hits 0101 at 9 HP. Include the
          * minimum and exact-power lethal hits from the same early recoil. */
-        {0x1250,2,0,11},{0x1250,2,0,9},{0x1250,2,0,1},{0x1250,2,0,12},
-        {0x1248,2,0,1},
+        {0x1250, 2, 0, 11},
+        {0x1250, 2, 0, 9},
+        {0x1250, 2, 0, 1},
+        {0x1250, 2, 0, 12},
+        {0x1248, 2, 0, 1},
         /* run57/right 7930 interrupts EM15's 23566C grab before SEQ1. */
-        {0x1b4c,15,0,9},
+        {0x1b4c, 15, 0, 9},
         /* The surviving twin at 7448 has entered the 1B40 attack window.
          * +41C at 24, +430 at 25. Cover both sides of the SEQ1 edge. */
-        {0x1b40,18,0x900,177},{0x1b40,24,0x901,177},{0x1b40,29,0x901,177},
+        {0x1b40, 18, 0x900, 177},
+        {0x1b40, 24, 0x901, 177},
+        {0x1b40, 29, 0x901, 177},
+        /* s68: Triangle interrupts the normal 1B24 windup at HP12. */
+        {0x1b24, 5, 0x800, 12},
+        /* s74: an authored fractional 214298 turn can be interrupted. */
+        {0x10cc, 0x1.dffff4p+2f, 0, 12},
+        {0x10d4, 0x1.dffff4p+2f, 0, 12},
     };
     /* The selected SEQ survives both a rank change and Heat expiring. */
     static const struct {strike hit;unsigned rank,heat,variant;} fast[]={
@@ -412,6 +429,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             const float sample=test.sample;
             /* EM04 high-rank 1AC and 1B40 advance at different rates. */
             float rate=1;
+            if (row == 0x10cc || row == 0x10d4) {
+              const size_t seq = word(resource.bytes + row + 4);
+              memcpy(&rate, resource.bytes + seq + 36, 4);
+            }
             if(high){
                 const size_t seq=word(resource.bytes+row+8);
                 CHECK(seq<=resource.file_extent&&resource.file_extent-seq>=40&&word(resource.bytes+seq+8)==0x10020u);
@@ -423,14 +444,26 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             if(high&&fast[index].heat&&row==0x1b24)next=0x1.37fffcp+5f;
             gh_actor_motion_call attack={0};
             memcpy(p+0x2f4,&(uint32_t){row==0x1b4c?0x4b00:row==0x1b40?0x01001700:(row==0x1250||row==0x1248)?0x0101:(row==0x1b24||row==0x138)?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
+            if(row==0x10cc||row==0x10d4)memcpy(p+0x2f4,&(uint32_t){0x800},4);
             m->b.sound=row==0x150?twin_swing_150_sound:twin_attack_sample_sound;
             m->b.sound_context=live.model;
-            CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(resource.bytes+row),
-                word(resource.bytes+row+(high?8:4)),0,row==0x1b40?3:(row==0x1250||row==0x1248)?2:10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
+            CHECK(!gh_actor_motion_call_open_parameters_002a8578(
+                      &attack, m, &m->b, word(resource.bytes + row),
+                      word(resource.bytes + row + (high ? 8 : 4)), 0,
+                      (row == 0x10cc || row == 0x10d4)   ? 5
+                      : row == 0x1b40                    ? 3
+                      : (row == 0x1250 || row == 0x1248) ? 2
+                                                         : 10,
+                      2 * p[0x17c3], 1) &&
+                  !gh_actor_motion_call_step_002a8578(&attack) && attack.complete);
             p[0x2f6]=1;memcpy(p+0x430,&sample,4);
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
             memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
+            if (row == 0x10cc || row == 0x10d4) {
+              memcpy(p + 0x16d0, &(uint32_t){0x04200000}, 4);
+              memcpy(p + 0x16d4, &(uint32_t){0x08001001}, 4);
+            }
             if(!high&&((row==0x144&&test.hp==287)||(row==0x1ac&&test.hp==302))){
                 active_jab=1;
                 memcpy(p+0x16d0,&(uint32_t){0x04300002},4);

@@ -1332,8 +1332,23 @@ static int transform_air_entry(const gh_enemy202_move *s,const uint8_t *p)
 /* 2558BC and 255CC0 dispatch dep203 to the default 5D0/5D8
  * pair. The registered OM361 still occupies the original +6EC even
  * though its native pointer lives in the typed timer slot. */
+static int r103_wave_md1_air_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *enemy = s->enemy;
+  const gh_enemy_entry *entry = s->runtime.entry;
+  return enemy && entry == &enemy->entry && entry->object.view.bytes == p &&
+         s->runtime.motion == &enemy->motion.motion && s->runtime.timers == &enemy->timers &&
+         r103_arena_em03(entry) && gh_actor_motion_registered_arena_deflect(&s->runtime.motion->b) &&
+         !invalid_registered_motion_witness(s) && same_wait_resource(s, entry) &&
+         registered_own_motion_resource(s) && positive_hp(p) && word(p + 0x17ac) == half(p + 0x54a) &&
+         word(p + 0x17b4) == 12 && p[0x17c3] <= 1 && !word(p + 0x6e4) && !word(p + 0x6e8) &&
+         !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704) && !word(p + 0x708) &&
+         !word(p + 0x70c) && !word(p + 0x730) && !word(p + 0x738) && !enemy->timers.held &&
+         !enemy->timers.loose && !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory;
+}
 static int attached_air_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r103_wave_md1_air_owner(s,p))return 1;
     const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
     if(!enemy||entry!=&enemy->entry||s->runtime.motion!=&enemy->motion.motion||
@@ -1416,6 +1431,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     const int card=word(p+0x564)==0x227||
         (entry->request.dependency_kind==0x200&&entry->request.dependency_flags==1);
     const int attached=!devil&&word(p+0x564)==0x203;
+    const int wave_md1=attached&&r103_wave_md1_air_owner(s,p);
     const int checked=arena||twin||card||devil||attached;
     const unsigned lift_row=devil?0x1d10u:arena?0xa84u:0x5d0u;
     const unsigned land_row=arena?0xa8cu:0x5d8u;
@@ -1465,7 +1481,9 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     if(s->state1_phase==CHOOSE){
         /* 255884 calls 2740D8 before 255894. An attached room
          * pickup occupies the original +6EC and preserves the hand. */
-        if(!attached&&(!card||!r102_armed_em27(s->enemy,p))){
+        /* 2740D8 is true for dep203 with all four held slots empty;
+         * unlike the attached361 path it consumes the original mirror roll. */
+        if((!attached||wave_md1)&&(!card||!r102_armed_em27(s->enemy,p))){
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);

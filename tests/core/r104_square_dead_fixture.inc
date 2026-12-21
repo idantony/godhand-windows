@@ -1,4 +1,5 @@
 /* Genuine R104 EntryEm, original C1 and Take. Bounded post-clamp seam. */
+#include "r104_retained_drop_fixture.inc"
 static void check_r104_square_dead(gh_enemy_actor *enemy,const gh_title_player_view *player,
  const uint8_t *elf,size_t en)
 {
@@ -69,6 +70,7 @@ static void check_r104_square_dead(gh_enemy_actor *enemy,const gh_title_player_v
   r104_wall_put_half(p+0x434,r104_wall_short(p+0x434)|8);
   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
     !ended&&gh_actor_motion_bound_r104_square_death(m)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  check_r104_retained_pity(enemy,player,elf,en);
   free(snapshot);
  }
  wr(player->bytes+0x5e8,skill);r104_wall_put_half(player->bytes+0x2fe,player_kind);wr(player->bytes+0x2f4,player_mode);memcpy(p,saved,n);*m=old;e->resource=resource;init->random=random;

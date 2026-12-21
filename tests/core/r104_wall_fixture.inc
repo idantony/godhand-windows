@@ -33,6 +33,7 @@ static void r104_wall_put_half(uint8_t *p,unsigned v)
 {p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
 
 #include "r104_square_dead_fixture.inc"
+#include "r104_short_square_fixture.inc"
 static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_player_view *player,
  const gh_actor_motion_bindings *unused,bridge *previous,const gh_bundle *room,
  const uint8_t *elf,size_t en)
@@ -214,6 +215,7 @@ static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_pla
     !memcmp(&final_mt,&init->random,sizeof(final_mt)));
  }
  check_r104_square_dead(enemy,player,elf,en);
+ check_r104_short_square(enemy,player);
  free(saved);init->camera=saved_identity;init->active_camera=saved_camera;
  gh_actor_motion_call retire={0};
  C(!gh_actor_motion_call_open_release_002a84a8(&retire,m,release_effect,&release)&&

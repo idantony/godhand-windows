@@ -55,8 +55,8 @@ static inline int gh_actor_motion_bound_r104_square_death(const gh_actor_motion 
  if(!gh_actor_motion_r104_wall_call(m,5))return 0;
  const uint8_t *p=m->b.model->root.bytes;
  return gh_r104_wall_word(p+0x2f4)==0x10002&&!gh_r104_wall_half(p+0x54a)&&
-  gh_r104_wall_word(p+0x17b4)==6&&gh_r104_wall_word(p+0x17ac)>0&&
-  gh_r104_wall_word(p+0x17ac)<=6&&p[0x17c3]<=1&&
+  (gh_r104_wall_word(p+0x17b4)==3||gh_r104_wall_word(p+0x17b4)==6)&&gh_r104_wall_word(p+0x17ac)>0&&
+  gh_r104_wall_word(p+0x17ac)<=gh_r104_wall_word(p+0x17b4)&&p[0x17c3]<=1&&
   (gh_actor_motion_r104_wall_row(m,0xacc)||gh_actor_motion_r104_wall_row(m,0xad4));
 }
 

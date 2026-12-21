@@ -75,7 +75,8 @@ static gh_actor_motion_status registered_death_sound(gh_enemy202_move*s,uint8_t*
 {
  gh_actor_motion*m=s->runtime.motion;gh_enemy_actor*a=s->enemy;
  const int r104=(cue==0x23||cue==8)&&gh_actor_motion_r104_wall_resource(&m->b)&&
-   !half(p+0x54a)&&word(p+0x17b4)==6&&word(p+0x17ac)>0&&word(p+0x17ac)<=6;
+   !half(p+0x54a)&&(word(p+0x17b4)==3||word(p+0x17b4)==6)&&
+   word(p+0x17ac)>0&&word(p+0x17ac)<=word(p+0x17b4);
  if(!r104&&!r202_death_owner(s,p)&&!((cue==8||cue==0x23)&&late_death_owner(s,p))&&!(cue==8&&(r202_escort_death_owner(s,p)||r302_death_owner(s,p))))return stop(s,0x25e908,GH_ACTOR_MOTION_UNSUPPORTED);
  if(!s->reaction_sound.actor)s->reaction_sound=(gh_motion_sound_request){.model=m->b.model,
    .actor=&a->entry.object.view,.bank=1,.program=(int16_t)(half(p+0x424)+cue)};
