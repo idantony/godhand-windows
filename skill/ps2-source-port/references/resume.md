@@ -1,5 +1,19 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 1 defeats and the credits route, 2026-12-21
+
+* Replay source 42aad321, verification source 99a6b5ea. Start a separate
+  R103 checkpoint run for the twins and R104. Follow it to R200. The
+  longer credits route bypasses R103. Hold the player HP floor only
+  for the assisted checks. Confirm each last hit separately.
+* For the long route let EV07 retire its effects, keep environmental
+  reverb active and skip EV17 with input. Cover R406 with and without
+  holding the ranged cooldown. Compare the slot checksum, existing
+  slots and stage timer across full and skipped credits.
+* Next isolate low-HP hits in R504 and R602, the R406 ranged effect,
+  and R801's intro and first attack. Keep direct checkpoints and
+  forced state changes out of ordinary New Game coverage.
+
 ## R302 reload and R406 half-health sequence, 2026-12-21
 
 * Source f4582f07. Use the current milestone in docs/progress.json.

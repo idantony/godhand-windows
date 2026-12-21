@@ -795,6 +795,22 @@ fewer ticks alive than the minimum on an endurance test. Check an
 unbroken positive-to-zero transition on the same handle separately.
 A scene skip that loses the actor does not establish a defeat.
 
+Use private controls to reach the next untested transition quickly.
+Keep player HP above zero for action coverage, then turn that protection
+off for the player death test. Lower a target's HP just before a real hit,
+record the attack, HP change, death motion, removal, scene and destination.
+Record any direct zero, defeat flag, position change or cooldown hold as
+assistance. A forced zero can skip damage dispatch. Keep a separate run
+with the original cooldown to catch missing attack effects. Check the
+actor handle again after an intro and bind controls to the live actor.
+
+Before the full build, run
+`python -B skill/ps2-source-port/scripts/find-test-clients.py --base HEAD --pc 301c20`
+from the repository. Replace the old stop address or pass repeated
+`--symbol` options. Include direct clients and tests that expected the
+previous stop. When adding wet audio, check both music and wet PCM in
+the same frame. Repeat the full suite at the milestone.
+
 For an intro that removes an enemy and later recreates it, start the
 recording before the old handle disappears. In this project's
 `check-combat-outro.py`, use `--intro-reload` for the single-target

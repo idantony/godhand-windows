@@ -5,6 +5,49 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="chapter1-defeats"></a>
+## 2026-12-21 · Stage 1 defeats and later boss openings / 第一章击杀与后期首领开场
+
+At `99a6b5ea`, 547 standard and 23 optional native tests passed across
+402 modules. The Windows build verified 11 targets. The replays below ran
+on `42aad321` with private test controls and no graphics presentation.
+Only two tests changed between these revisions.
+
+* From a checkpoint in R103 the twins reappeared with 621 HP each.
+  After the harness lowered both to 12 HP, the game registered the two
+  defeats at ticks 2582 and 2676. The run continued through R102 and
+  R101. In R104, Square took a 1 HP boss through the standing death
+  sequence, EV06 and results. R200 ran for 458 updates. The harness
+  protected the player, positioned actors and skipped minor encounters.
+* Three separate runs used a shortcut from R101 to R104. They visited
+  the same 86 rooms in order, counting repeat visits and menus, across
+  62 distinct IDs. The runs tested both escort orders in R202, the
+  finishing punch after R302's intro and the R406 phase change at
+  1700 HP. One run held the ranged attack cooldown and played the full
+  credits. The other two skipped the credits. All three wrote a valid
+  46,080-byte save to slot 20, preserved the three existing slots and
+  returned to R100 for at least 2436 updates.
+* Separate tests ran over 2100 active updates each in R504 and R602.
+  R801 reached its first attack choice with the intro marked seen.
+  Late boss defeats, the final battle and uninterrupted play remain
+  open. Ordinary New Game is verified through the R103 twins.
+
+Windows 已构建并核验 11 个目标。402 个模块参与验证，547 项常规测试和
+23 项可选测试通过。以下辅助回放均未显示画面。
+
+* 从 R103 检查点进入，双首领重新出现时各有 621 点血。测试将两人调到
+  12 点血，游戏先后判定击倒。经 R102、R101 进入 R104 后，用方块键打掉
+  首领最后 1 点血，走完站立死亡、EV06 和结算流程，进入 R200 后又运行了
+  458 次更新。测试使用了锁血、调整站位和跳过部分小战斗的辅助。
+* 另三次回放从 R101 抄近路进入 R104。含菜单和重复进出共经过 86 个房间，
+  涉及 62 个不同编号。测试覆盖 R202 两种护卫击倒顺序、R302 过场后的
+  最后一拳和 R406 调至 1700 血后的阶段切换。一次延长了远程攻击冷却并
+  播完片尾，另两次跳过片尾。三次均向 20 号槽写入 46,080 字节并通过校验，
+  原有三份存档未变。回到 R100 后至少又运行了 2436 次更新。
+* 分开测试时，R504 和 R602 的战斗各运行超过 2100 次更新。R801 将开场标为
+  已看后，首领走到首次攻击选择。后期首领击杀、最终战和连续游玩仍需验证。
+  普通新游戏仍只验证到 R103 双首领战。
+
 <a id="stage4-transition"></a>
 ## 2026-12-21 · R302 and R406 / 第三章过场与第四章半血演出
 
