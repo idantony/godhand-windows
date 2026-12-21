@@ -5,6 +5,61 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="live-bosses"></a>
+## Live bosses on the assisted route / 辅助路线中的首领
+
+Source `cf535bcc` passed 509 default and 20 optional native tests.
+All 11 Windows targets built. Two private CPU runs followed the same
+[86 visits](#eight-stage-route). We checked enemy identity and positive
+HP on successive gameplay updates. A gap, a different handle or a room
+reload breaks the count. These are logic updates, independent of display
+refresh. Both runs also retained [91 placed objects](#room-objects).
+
+| Room / 房间 | Enemy / 敌人 | Stamp | Kind / Dependency | Consecutive updates in each run / 每次连续更新 |
+| --- | --- | ---: | --- | ---: |
+| R203 | Leader / 首领 | 0 | 0206 / 020B | 64 |
+| R203 | Second arrival / 同伴 | 1 | 0206 / 0208 | 64 |
+| R203 | Shield bearer / 持盾同伴 | 2 | 0206 / 021C | 64 |
+| R608 | Bridge enemy / 桥上敌人 | 0 | 0214 / 020A | 127 |
+| R604 | Boss / 首领 | 0 | 0225 / 0204 | 90 |
+
+The shorter run used 30,494 ticks. The other decoded all 5,260 staff
+movie frames and used 35,755 ticks. Both saved in slot 20. Only the
+timestamp and checksum differed in the 46,080 byte records. Three older
+slots stayed unchanged. After loading R100 the runs stayed in gameplay
+for 2,460 and 2,438 consecutive updates respectively.
+
+Separate tests covered the three R203 health bars, the two arrivals, the
+shield and cloth, the leader's charge and the start of its ranged attack.
+The evade effect creates ten emitters. Updating a collision particle still
+stops at `002E2800`. In R604 a test moved the player into the original
+trigger. The boss walked and selected a wall jump, stopping at `00240548`.
+The R601 moving object now issues its PCM and ADX cues. Some reverb paths
+remain incomplete.
+
+These runs used a checkpoint, health assistance, a weakened boss, scripted
+transitions and encounter skips. The R203 intro was marked watched and the
+test left before finishing the fight. The R604 entrance and wall test was
+separate from the traversal. The route still bypasses R102, R103, some
+puzzles, the gondola and the final battles. No images were presented.
+The unassisted New Game record remains the R103 twin fight.
+
+源码 `cf535bcc` 通过 509 项常规测试和 20 项可选测试，11 个 Windows 目标均构建
+成功。两次辅助测试都按相同顺序访问场景 86 次，保留六间房的 91 件
+场景物件。表中统计的是同一敌人在游戏逻辑中连续存活的帧数。中断、
+换对象或重新进房都会重新计数。两次分别运行 30,494 和 35,755 帧，
+后者解码全部 5,260 帧片尾。第 20 槽两份 46,080 字节的存档仅时间戳和
+校验值不同，原有三槽未变。读档回到 R100 后又分别运行 2,460 和 2,438 帧。
+
+独立测试覆盖了 R203 三条血条、两名同伴入场、盾牌与布料、首领冲刺和
+远程起手。闪避特效可创建十个发射器，粒子碰撞更新仍待接入。R604 单测和
+传送到原触发区的测试都走到了首领选中墙跳的时刻，跳跃本身待接入。
+R601 移动物件已有 PCM 与 ADX 音效，部分混响仍待处理。
+
+辅助路线使用检查点、保命、削弱首领、定时转场和跳事件。R203 开场设为
+已看，战斗结束前就离场。路线仍跳过 R102、R103、部分机关、缆车和最终战。
+本轮没有显示游戏画面。普通新游戏无辅助路线仍验证到 R103 双首领战。
+
 <a id="room-objects"></a>
 ## Six rooms with all placed objects / 六间房保留全部场景物件
 

@@ -2,6 +2,208 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-21",
+    "native_receipt_created_utc": "2026-12-21T04:18:43.116470+00:00",
+    "full_verification_source": "cf535bcc2ddbc50a8fc5a332ba91e03bb55f1b78",
+    "native_tests_passed": 509,
+    "native_steps_passed": 1504,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 529,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two private Windows CPU runs on an assisted route with isolated profiles. No graphics presentation or ordinary campaign completion was tested.",
+    "assisted_route": {
+      "via": [
+        "R020",
+        "R101",
+        "R104",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R200",
+        "R204",
+        "R201",
+        "R205",
+        "R203",
+        "R206",
+        "R202",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501",
+        "R503",
+        "R506",
+        "R505",
+        "R504",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R600",
+        "R606",
+        "R607",
+        "R608",
+        "R603",
+        "R601",
+        "R605",
+        "R604",
+        "R602",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R700",
+        "R702",
+        "R703",
+        "R701",
+        "R704",
+        "R021",
+        "R802",
+        "R800",
+        "R804",
+        "R800",
+        "R805",
+        "R800",
+        "R803",
+        "R800",
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "assisted": true,
+      "visits": 86,
+      "unique_room_ids": 62,
+      "minimum_updates_per_visit": 1,
+      "controls": [
+        "Checkpoint input, health floor, reduced boss HP, inventory, movement and timed doors, encounter and event skips",
+        "R101 to R104, puzzle and defeat flags, R203 intro marked viewed and EV2A bypassed after 64 live updates, early R601 and R604 departures, environmental and reverb bypasses, R800 direct JMP7 and final fights skipped",
+        "Event-relative warm poll, live DWM field, automated confirmations and accelerated decoding"
+      ],
+      "skip_ticks": 30494,
+      "full_ticks": 35755,
+      "final_r100_updates": {
+        "skip": 2460,
+        "full": 2438
+      },
+      "staff_movie_frames_decoded": 5260,
+      "staff_visit": 83,
+      "staff_updates": {
+        "skip": 4,
+        "full": 5265
+      },
+      "save": {
+        "slot": 20,
+        "bytes": 46080,
+        "target": "R100",
+        "unchanged_slots": 3,
+        "matching_except": [
+          "RTC",
+          "checksum"
+        ]
+      },
+      "match": "Room order and state transitions. Durations vary.",
+      "objects_by_room": {
+        "R203": 17,
+        "R206": 18,
+        "R608": 13,
+        "R601": 13,
+        "R604": 20,
+        "R703": 10
+      },
+      "placement_check": "Minimum unique live handles by authored type within each listed room visit, 91 total in each run. Interactions are not inferred.",
+      "live_enemies": [
+        {
+          "room": "R203",
+          "stamp": 0,
+          "kind": "0206",
+          "dependency": "020B",
+          "updates": 64
+        },
+        {
+          "room": "R203",
+          "stamp": 1,
+          "kind": "0206",
+          "dependency": "0208",
+          "updates": 64
+        },
+        {
+          "room": "R203",
+          "stamp": 2,
+          "kind": "0206",
+          "dependency": "021C",
+          "updates": 64
+        },
+        {
+          "room": "R608",
+          "stamp": 0,
+          "kind": "0214",
+          "dependency": "020A",
+          "updates": 127
+        },
+        {
+          "room": "R604",
+          "stamp": 0,
+          "kind": "0225",
+          "dependency": "0204",
+          "updates": 90
+        }
+      ]
+    },
+    "independent_stops": [
+      [
+        "R203 charge contact",
+        "00129718"
+      ],
+      [
+        "R203 ranged particle",
+        "0014FB48"
+      ],
+      [
+        "R203 evade ESP02 update",
+        "002E2800"
+      ],
+      [
+        "R604 wall jump",
+        "00240548"
+      ]
+    ]
+  },
+  "milestone_e7d1ebfd": {
+    "date": "2026-12-21",
     "native_receipt_created_utc": "2026-12-21T03:26:39.792114+00:00",
     "full_verification_source": "e7d1ebfd91ddea7a0564b484bc0e90df4b7cb4cd",
     "native_tests_passed": 506,

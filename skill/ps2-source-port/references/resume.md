@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## Live combatants, 2026-12-21
+
+* Baseline cf535bcc and docs/PROGRESS.md#live-bosses. Both 86-visit CPU
+  runs kept 91 objects and five enemies. Require R203 stamps 0/1/2 in
+  the same visit. Check R604 and R608 independently. Compare positive
+  HP intervals and handles for each visit with check-room-enemies.py.
+* Use short encounter replays for R203 charge/grab, ranged attack,
+  evade particle collision and R604 wall jump. For the latter, move
+  to the actual center of AT2 after stamp 0 spawns. Let the original
+  event, camera, walking and wall ray run. Compare the actor state
+  before changing jump or landing behavior.
+* Keep attack or death checks separate from assisted transfers. Record
+  whether each private override actually ran and which objects it
+  suppressed. Compare isolated save payloads and other slots.
+  Ordinary New Game still reaches the R103 twin fight.
+
 ## Object coverage on the assisted route, 2026-12-21
 
 * Use source e7d1ebfd and docs/PROGRESS.md#room-objects as the baseline.

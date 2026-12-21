@@ -743,6 +743,14 @@ Only consecutive state 4 samples with positive HP for the same handle
 and room epoch count. Count each visit separately. This proves presence.
 Keep attack, damage and death assertions in their own tests.
 
+For a blocked encounter, keep an unmodified replay to capture the first
+missing call. Use a private second run that changes only the relevant
+input, HP, cue or effect. Log each intervention when it fires. For a
+trigger, use its center from the game's own area data and let the normal
+event execute. Remove the HP floor before testing a lethal hit. Check
+that the death, retry or reward happened through the original handlers.
+Keep test overrides out of release source and use isolated saves.
+
 For long routes, keep the intended visits in a private text file, one
 hexadecimal room ID per line, including repeated hubs. Use
 `--live-route rooms.txt --min-final 300` with the comparison to require
