@@ -82,6 +82,16 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;size_t i;gh_disc_entry e;C(!g
  gh_game_pl_camera base_camera=c;gh_camera_follow base_follow=follow;gh_camera_envelope base_envelope=envelope;uint8_t completed[0x530];
  for(unsigned mode=0;mode<4;mode++){c=base_camera;follow=base_follow;envelope=base_envelope;C(!fesetround(modes[mode])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));C(!gh_game_camera_finish_follow_00139c88(&envelope,&follow,&f)&&!f&&!follow.stage&&!envelope.stage&&fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);if(!mode)memcpy(completed,c.fields,sizeof(completed));else C(!memcmp(completed,c.fields,sizeof(completed)));}
  C(!fesetround(FE_TONEAREST));double dx=(double)number(c.fields+0x210)-number(c.fields+0x200),dy=(double)number(c.fields+0x214)-number(c.fields+0x204),dz=(double)number(c.fields+0x218)-number(c.fields+0x208);C(fabs(number(c.fields+0x224)-atan2(dx,dz))<.001&&fabs(number(c.fields+0x220)+atan2(dy,sqrt(dx*dx+dz*dz)))<.001&&word(c.fields+0x228)==0);
+ /* Pitch easing toward zero must not leak a host subnormal into the
+  * next eye-position rotation. A normal result at FLT_MIN must survive. */
+ for(unsigned sign=0;sign<2;sign++)for(unsigned normal=0;normal<2;normal++){
+  c=base_camera;follow=base_follow;envelope=base_envelope;
+  put(c.fields+0x518,0);put(c.fields+0x51c,0);envelope.smoothing=.5f;
+  put(c.fields+0x410,(sign<<31)|(normal?0x01000000u:0x00f7ca88u));
+  put(c.fields+0x450,sign<<31);
+  C(!gh_game_camera_finish_follow_00139c88(&envelope,&follow,&f));
+  C(word(c.fields+0x410)==((sign<<31)|(normal?0x00800000u:0u)));
+ }
  /* Actualflags select preset4 after8/13 in source order, countdown1->0.
   * The expected preset fields come directly from independent ELF offsets. */
  c=base_camera;follow=base_follow;envelope=base_envelope;put(c.fields+0x518,0);put(p+0x15f4,0x1101000);uint32_t oldx=word(c.fields+0x400);C(!gh_game_camera_finish_follow_00139c88(&envelope,&follow,&f)&&envelope.mode==4&&word(c.fields+0x51c)==0&&word(c.fields+0x400)!=oldx);put(p+0x15f4,0);

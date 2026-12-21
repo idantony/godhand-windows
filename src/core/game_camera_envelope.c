@@ -13,7 +13,20 @@ static void store(uint8_t*p,float v){memcpy(p,&v,4);}
 static float add(float a,float b){volatile float v=a+b;return v;}
 static float mul(float a,float b){volatile float v=a*b;return v;}
 static float divide(float a,float b){volatile float v=a/b;return v;}
-static float blend(float a,float b,float w){return add(mul(a,w),mul(b,add(1,-w)));}
+/* The EE flushes a subnormal arithmetic result to signed zero. During a
+ * long R804 hold, pitch +410 decays below FLT_MIN and otherwise feeds a
+ * host-only denormal to 1F7D48. Keep the host FP mode and other lanes intact. */
+static float camera_result(float x)
+{
+ uint32_t raw;memcpy(&raw,&x,4);
+ return (raw&0x7f800000u)?x:bits(raw&0x80000000u);
+}
+static float blend(float a,float b,float w)
+{
+ float old=camera_result(mul(a,w));
+ float target=camera_result(mul(b,camera_result(add(1,-w))));
+ return camera_result(add(old,target));
+}
 static gh_camera_status fail(uint32_t*f,uint32_t pc,gh_camera_status e){if(f)*f=pc;return e;}
 static int read_elf(const uint8_t*b,size_t n,uint32_t va,void*out,size_t size){if(!b||n<52||memcmp(b,"\177ELF\1\1\1",7)||b[18]!=8||b[19])return 0;size_t table=word(b+28);unsigned step=b[42]|(unsigned)b[43]<<8,count=b[44]|(unsigned)b[45]<<8;if(step<32||count>128||table>n||(size_t)step*count>n-table)return 0;unsigned found=0;for(unsigned i=0;i<count;i++){const uint8_t*p=b+table+(size_t)i*step;if(word(p)!=1)continue;uint32_t off=word(p+4),base=word(p+8),files=word(p+16),mem=word(p+20);if(files>mem||off>n||files>n-off||(uint64_t)base+mem>UINT64_C(0x100000000))return 0;if(base<=va&&(uint64_t)va+size<=(uint64_t)base+files){if(found++)return 0;memcpy(out,b+off+(va-base),size);}}return found==1;}
 gh_camera_status gh_game_camera_envelope_from_elf(gh_camera_envelope*s,const void*raw,size_t n,uint32_t*f){if(f)*f=0;if(!s||!raw)return GH_CAMERA_ARGUMENT;if(s->loaded)return GH_CAMERA_BUSY;gh_camera_envelope e={0};const uint8_t*b=raw;
