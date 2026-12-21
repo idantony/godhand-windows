@@ -43,6 +43,14 @@ gh_hitarea_status gh_hitarea_pause_words_from_elf(const void *elf,size_t bytes,u
 static gh_hitarea_status actor_position(const gh_title_player_view*a,const gh_hitarea_frame_bindings*b,float*out,uint32_t*f){
  if(!a||!a->bytes||a->size<0x218)return fail(f,0x2a9468,GH_HITAREA_BOUNDS);uint32_t vt=w(a->bytes+0x214);if(vt!=a->original_vtable214)return fail(f,0x2a9468,GH_HITAREA_UNSUPPORTED);uint8_t d[8];
  if(!elf_read(b,vt+0x90,8,d))return fail(f,0x2a9468,GH_HITAREA_UNSUPPORTED);
+ /* The lever returns the world-space interaction point for the occlusion
+  * ray. Its +90 virtual does not call the base +80 position accessor. */
+ if(!d[0]&&!d[1]&&vt==0x427230&&w(d+4)==0x1a50f0){
+  if(a->size!=0x7a0||(w(a->bytes+0x2fc)>>16)!=0x34f)return fail(f,0x1a50f0,GH_HITAREA_UNSUPPORTED);
+  memcpy(out,a->bytes+0x780,16);
+  for(unsigned k=0;k<4;k++)if(!isfinite(out[k]))return fail(f,0x131e10,GH_HITAREA_UNSUPPORTED);
+  return GH_HITAREA_OK;
+ }
  if(d[0]||d[1]||w(d+4)!=0x2a9468)return fail(f,w(d+4)?w(d+4):0x2a9468,GH_HITAREA_UNSUPPORTED);
  if(!elf_read(b,vt+0x80,8,d))return fail(f,0x2a9458,GH_HITAREA_UNSUPPORTED);
  if(d[0]||d[1]||w(d+4)!=0x2a9458)return fail(f,w(d+4)?w(d+4):0x2a9458,GH_HITAREA_UNSUPPORTED);

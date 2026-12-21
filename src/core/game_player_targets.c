@@ -1,6 +1,7 @@
 #include "game_player_targets.h"
 #include "game_om359.h"
 #include "game_om31f.h"
+#include "game_om35ef.h"
 #include "game_scene_at_geometry.h"
 #include "game_camera.h"
 #include "game_actor_inverse.h"
@@ -97,13 +98,23 @@ static gh_player_target_status object_target_position(const gh_player_target_bin
  const uint8_t *method=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x68,8);
  if(!method||half(method))return fail(frontier,call_pc,GH_PLAYER_TARGET_UNSUPPORTED);
  const int press=w(method+4)==0x195850&&view->original_vtable214==0x424b68;
- if((press||(w(method+4)==0x1aa058&&view->original_vtable214==0x427cf0))&&b->pools&&handle){
+ const int lever=w(method+4)==0x1a50f8&&view->original_vtable214==0x427230;
+ if((lever||press||(w(method+4)==0x1aa058&&view->original_vtable214==0x427cf0))&&b->pools&&handle){
   for(size_t i=0;i<b->pools->object_slots;i++){
    const gh_room_object_binding *slot=b->pools->objects+i;
    if(slot->handle!=handle||slot->kind!=GH_ROOM_OBJECT_OM||!slot->object||!slot->owner)continue;
    gh_om_object *arm=slot->object;
    if(arm->view.bytes!=view->bytes||arm->view.size!=view->size||arm->view.alias_f0!=view->alias_f0||
-      arm->handle!=handle||(press?arm->source.type!=0x31f:arm->runtime_kind!=0x359)||!arm->initialization)break;
+      arm->handle!=handle||!arm->initialization)break;
+   if(lever){
+    const gh_om_factory *owner=NULL;
+    if(gh_om34f_registered_owner(&arm->initialization->model,&owner)!=arm||owner!=slot->owner)break;
+    float point34f[3];memcpy(point34f,view->bytes+0x780,12);
+    for(unsigned j=0;j<3;j++)if(!isfinite(point34f[j]))return fail(frontier,0x1a50f8,GH_PLAYER_TARGET_NUMERIC);
+    memcpy(position,point34f,12);
+    return GH_PLAYER_TARGET_OK;
+   }
+   if(press?arm->source.type!=0x31f:arm->runtime_kind!=0x359)break;
    if(press){
     gh_om_init_state *state=arm->initialization;
     const gh_om_factory *owner=NULL;

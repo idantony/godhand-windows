@@ -1464,6 +1464,11 @@ static void check_r205_34f(gh_disc *disc,const uint8_t *elf,size_t elf_size,uint
  C(!fesetround(FE_TONEAREST)&&!feclearexcept(FE_ALL_EXCEPT));
  float world[16],point[3],target[4];memcpy(world,o->view.bytes+0x80,64);memcpy(point,o->view.bytes+0x770,12);
  C(!gh_scene_at_apply_world_001508d8(world,point,target));target[1]-=1;C(!memcmp(o->view.bytes+0x780,target,12)&&w(o->view.bytes+0x78c)==0x3f800000);
+ const gh_player_target_bindings bindings34f={.elf=elf,.elf_bytes=elf_size,.pools=&pools,.player=&player};
+ gh_player_target target34f={.handle=o->handle,.view=o->view};float acquired[3];
+ C(!gh_player_throw_target_position(&bindings34f,&target34f,acquired,&frontier)&&!memcmp(acquired,target,12));
+ target34f.view.size--;
+ C(gh_player_throw_target_position(&bindings34f,&target34f,acquired,&frontier)==GH_PLAYER_TARGET_UNSUPPORTED&&frontier==0x1a50f8);
  /* Actual R0 prompt ABI, then exact height/radius/facing/disable gates. */
  for(unsigned variant=0;variant<6;variant++){
   gh_game_action_buttons_reset_001f72c0(&actions);float near_player[3]={target[0],target[1],target[2]+1};
