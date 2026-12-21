@@ -1022,6 +1022,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r202-brace-fx", "tests/core/test_r202_brace_fx.c", "iso"),
         ("r202-hold-fx", "tests/core/test_r202_hold_fx.c", "iso"),
         ("r202-selector22-fx", "tests/core/test_r202_selector22_fx.c", "iso"),
+        ("r202-ranged-fx", "tests/core/test_r202_ranged_fx.c", "iso"),
         ("r202-melee-fx", "tests/core/test_r202_melee_fx.c", "iso"),
         ("r202-run-fx", "tests/core/test_r202_run_fx.c", "iso"),
         ("r202-run-pcm", "tests/core/test_r202_run_pcm.c", "iso"),

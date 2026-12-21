@@ -1,6 +1,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_entry.h"
+#include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_model_material.h"
 #include "game_actor_sequence.h"
@@ -2548,7 +2549,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int em03_ranged=s->pending_ai_pc==0x2269f0&&p[0x2f6]==1&&!p[0x2f7]&&
         gh_enemy203_is_r104_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room);
     const uint8_t *r202_melee_record=(s->pending_ai_pc==0x21a538||s->pending_ai_pc==0x21fd50||
-        s->pending_ai_pc==0x226450||s->pending_ai_pc==0x2266f0)?
+        s->pending_ai_pc==0x226450||s->pending_ai_pc==0x2266f0||s->pending_ai_pc==0x2269f0)?
         gh_effect_registered_r202_melee_record(s->runtime.motion->b.model,&s->runtime.entry->object.view):NULL;
     const uint8_t *r202_run_record=s->pending_ai_pc==0x215d40?
         gh_effect_registered_r202_run_record(s->runtime.motion->b.model,&s->runtime.entry->object.view):NULL;
@@ -2728,7 +2729,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 #endif
     const uint8_t *transform_root=transform_root_record(s,p);
     const int partner_landing=registered_r303_partner_landing(s,p);
-    const int explicit_root=jump75_landing_root(s,p)||partner_landing||transform_root||landing||balcony_landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
+    const int explicit_root=((s->pending_ai_pc==0x214de0||s->pending_ai_pc==0x216760)&&gh_r202_escort_evade_root(s->runtime.motion->b.model,&s->runtime.entry->object.view))||jump75_landing_root(s,p)||partner_landing||transform_root||landing||balcony_landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
 #ifdef GH_NATIVE_STARTUP_QA
     if(work->room==0x100&&dependency==0x203&&half(p+0x640)==11&&
        s->pending_ai_pc==0x21a538&&half(p+0x3ae)){
@@ -3899,7 +3900,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /* 20FBB8 resolves the appearance-zero draw before calling 2705D8.
      * At stage 93 the entry 98/9C still owns the actor. Retrying here
      * must not repeat the draw or substitute the later 414 exit. */
-    const int exchanged_entry=r202_escort_turn_end(s,p)||r202_escort_locomotion_end(s,p)||r202_escort_wait_return(s,p)||r202_escort_entry_return(s,p)||registered_r206_entry_return(s,p)||(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
+    const int escort_0d_end=s->pending_ai_pc==0x216760&&s->substate67_stage==213&&
+        word(p+0x2f4)==0x70d00&&r202_escort_owner(s,p)&&
+        completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x15c4);
+    const int exchanged_entry=escort_0d_end||r202_escort_evade_end(s,p)||r202_escort_turn_end(s,p)||r202_escort_locomotion_end(s,p)||r202_escort_wait_return(s,p)||r202_escort_entry_return(s,p)||registered_r206_entry_return(s,p)||(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
         word(p+0x2f4)==(dependency==0x252?0x01020100u:0x20100u)&&completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&
         ((enemy->entry.request.object_kind==0x20a&&!enemy->entry.request.appearance&&
           gh_enemy_stage4_is_cem00_entry(&enemy->entry.request,work->room)&&
@@ -10441,7 +10445,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->substate67_stage=ended||(resistance<=0&&(half(p+0x3ac)&0x10u))?CHOOSE:ROTATE;
     }
-    if(r202_escort&&s->substate67_stage==CHOOSE)return stop(s,0x215460,GH_ACTOR_MOTION_UNSUPPORTED);
+    #include "game_enemy_move_r202_escort_evade_tail.inc"
     if(s->substate67_stage==CHOOSE&&r104){
         /* The dep0250 tail at 215960 draws only beyond the original radius. */
         const float distance=number(word(p+0x618));
@@ -17411,7 +17415,14 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
             return stop(s,0x2269f0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!s->wait_resource.owner)s->wait_resource=entry->resource.source;
     }
-    const int em03=s->enemy&&p[0x2f7]<=1&&gh_enemy203_is_r104_entry(&entry->request,work->room);
+    /* 226A8C..226B0C share this path for 250 and 251. Preserve the
+     * selected clip if 2705D8 changes the actor state before 22710C. */
+    const int r202=r202_ai_owner(s,p)&&
+        ((half(p+0x2f4)==0x2300&&p[0x2f7]<=1&&
+          (!p[0x2f6]||(p[0x2f6]==1&&gh_actor_motion_bound_r202_ranged(motion,p[0x2f7]))))||
+         (s->substate67_stage>=ROTATE&&
+          (gh_actor_motion_bound_r202_ranged(motion,0)||gh_actor_motion_bound_r202_ranged(motion,1))));
+    const int em03=r202||(s->enemy&&p[0x2f7]<=1&&gh_enemy203_is_r104_entry(&entry->request,work->room));
     if((!devil&&!em03)||!runtime->bindings->canonical_rate)
         return stop(s,0x2269f0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -18361,6 +18372,8 @@ static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_mov
 #include "game_enemy_move_r203.inc"
 #include "game_enemy_move_r202.inc"
 
+#include "game_enemy_move_r202_escort_0d.inc"
+
 static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     const float actor[3],const float player[3])
 {
@@ -18434,6 +18447,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x2130c8)return advance_substate5_002130c8(s,p);
     if(s->pending_ai_pc==0x213ea8)return advance_substate7_00213ea8(s,p);
     if(s->pending_ai_pc==0x213710)return advance_substate6_00213710(s,p);
+    if(s->pending_ai_pc==0x216760)return advance_escort_00216760(s,p);
     if(s->pending_ai_pc==0x218c48)return advance_substate13_00218c48(s,p);
     if(s->pending_ai_pc==0x23f970)return advance_ground_pickup_0023f970(s,p);
     if(s->pending_ai_pc==0x21a218&&r102_route_runner(s->enemy->b.entry.work,p))

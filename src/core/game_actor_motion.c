@@ -2142,6 +2142,11 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   if(state==0x4b00)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
     !p[0x2f6]&&!p[0x2f7]&&!rd(p+0x6ec)&&b->resource_bytes>=0x1a64&&motion==rd(b->resource+0x1a58)&&
     (candidate==rd(b->resource+0x1a5c)||candidate==rd(b->resource+0x1a60));
+  if(state==0x2300){
+   const size_t row=p[0x2f7]?0x19a4:0x19c8;
+   return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
+    !p[0x2f6]&&p[0x2f7]<=1&&!rd(p+0x6ec)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+  }
   if(state==0x2200)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
     !p[0x2f6]&&!p[0x2f7]&&!rd(p+0x6ec)&&motion==rd(b->resource+0x19ac)&&candidate==rd(b->resource+0x19b0);
   if(state==0x2100)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&

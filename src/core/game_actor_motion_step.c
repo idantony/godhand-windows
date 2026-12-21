@@ -258,6 +258,16 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     !half(p+0x54a)&&!rd(p+0x15b0)&&gh_actor_motion_bound_devil_hold(s))
   return admitted|8u;
  if(admitted&2u)return admitted|8u;
+ /* 216930 sets bit 8 on every sample of the second MD2 clip. */
+ if(s->b.work&&s->b.work->room==0x202&&model->enemy_entry&&model->root.size>=0x1898&&
+    rd(p+0x2f4)==0x30d00&&rd(p+0x564)==0x205&&
+    gh_enemy203_is_r202_entry(&model->enemy_entry->request,s->b.work->room)&&
+    model->enemy_entry->request.entry_number&&model->enemy_entry->initialize.model.occurrence==2&&
+    gh_enemy_entry_model_has_registered_resource(model)&&s->b.resource_bytes>=0x1658&&
+    gh_actor_motion_matches_enemy_call(model->enemy_entry,s,0,1,0)&&s->blend_frames==3&&
+    s->motion.offset==rd(s->b.resource+0x164c)&&
+    (s->sequence_offset==rd(s->b.resource+0x1650)||s->sequence_offset==rd(s->b.resource+0x1654)))
+  return admitted|8u;
  /* R202 marks both the standing hit and standing death with bit 8.
   * Verify the issued C1 and HP transition before sampling either clip. */
  if(s->b.work&&s->b.work->room==0x202&&gh_actor_motion_r202_entry_owner(&s->b)&&

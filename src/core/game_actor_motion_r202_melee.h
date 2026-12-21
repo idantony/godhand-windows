@@ -66,6 +66,16 @@ static inline int gh_actor_motion_bound_r202_hold(const gh_actor_motion *m,unsig
  const uint8_t *row=m->b.resource+0x1a64+4u*(phase-1);
  return m->motion.offset==gh_r202_entry_word(row)&&m->sequence_offset==gh_r202_entry_word(row+4);
 }
+/* 226AE0 selects the short or long ranged pair by variant, independent
+ * of rank. 226F00 releases the previous sequence. */
+static inline int gh_actor_motion_bound_r202_ranged(const gh_actor_motion *m,unsigned variant)
+{
+ if(!m||variant>1||!gh_actor_motion_r202_entry_owner(&m->b)||m->b.resource_bytes<0x19d0||
+    !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,2,1,0)||m->blend_frames!=10)return 0;
+ const uint8_t *p=m->b.model->root.bytes,*row=m->b.resource+(variant?0x19a4:0x19c8);
+ return p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&m->motion.offset==gh_r202_entry_word(row)&&
+    m->sequence_offset==gh_r202_entry_word(row+4);
+}
 /* 2264D4 uses the same EM50 brace row in R104 and R202.
  * 2264F4 and 22684C clear t1, so 2A85B8 releases the old SEQ. */
 static inline int gh_r202_em50_row(const gh_actor_motion *m,size_t offset)

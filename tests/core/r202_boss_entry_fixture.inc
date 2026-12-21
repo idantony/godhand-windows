@@ -165,7 +165,7 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  gh_effects_frame_globals *frame_globals=&r202_melee_fx_globals;
 #else
  gh_effects_frame_globals globals={0};C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
- gh_effects_frame_globals *frame_globals=&globals;
+ gh_effects_frame_globals *frame_globals=r202_escort_evade_fx_ran?&r202_escort_evade_fx_globals:&globals;
 #endif
  gh_game_scene_aux profile={0};uint32_t clock=0;
  const gh_effects_frame_bindings update={

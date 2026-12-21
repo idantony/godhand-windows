@@ -48,7 +48,9 @@ static void check_r202_escort_choice(gh_enemy_actor*a,gh_game_title_player*playe
   fprintf(stderr,"ESCORT BRANCH far%u stamp%u seed%u e%u pc%X state%X distance%g locks%u/%u RNG%u/%u angle%g flags%X\n",far,r202_opening_half(p+0x640),seed,status,branch.frontier,word(p+0x2f4),field(p+0x618),word(p+0x16dc),word(init->enemies+0x510),init->random.index,expected.index,field(p+0x768),word(p+0x16d0));
   C(!status&&branch.original_returned);
   C(word(p+0x2f4)==selected);C(word(p+0x16dc)==((selected==0x1500||selected==0x2b00||selected==0xc00||selected==0x1100)?50u:0u));C(!memcmp(&expected,&init->random,sizeof(expected)));
+#ifndef GH_TEST_R202_OPENING_PCM
   if(!far&&seed==2)check_r202_escort_evade(a,player,room,opacity,elf,elf_size);
+#endif
  }
  memcpy(p,saved,actor_bytes);*init=*saved_init;a->motion.motion=idle;a->timers=timers;memcpy(player->view.bytes,saved_player,sizeof(saved_player));free(saved);free(saved_init);
  check_r202_escort_focus(a,player,room,opacity,elf,elf_size);

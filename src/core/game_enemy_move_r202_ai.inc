@@ -26,6 +26,8 @@ static int r202_ai_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
     if((s->pending_ai_pc==0x226450||s->pending_ai_pc==0x2266f0)&&
        (s->substate67_stage==233||s->substate67_stage==237))
         return gh_r202_em50_row(m,s->pending_ai_pc==0x226450?0x19b4:0x19ac);
+    if(s->pending_ai_pc==0x2269f0&&s->substate67_stage==203)
+        return half(p+0x2f4)==0x2300&&p[0x2f6]==1&&gh_actor_motion_bound_r202_ranged(m,p[0x2f7]);
     /* 214058 selects the same unarmed chase for both EM50 partners.
      * 214184 can change the decision before the next distance check. */
     if(s->pending_ai_pc==0x213ea8)
@@ -54,6 +56,7 @@ static int r202_ai_return(const gh_enemy202_move *s,const uint8_t *p)
     if(s->pending_ai_pc==0x235db8&&s->substate67_stage==239)return word(p+0x2f4)==0x54c00;
     if(s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&s->state71_exit)
         return word(p+0x2f4)==0x14b00;
+    if(s->pending_ai_pc==0x2269f0&&s->substate67_stage==203)return 1;
     if(s->pending_ai_pc==0x2266f0&&s->substate67_stage==233)return word(p+0x2f4)==0x12200;
     if(s->pending_ai_pc==0x226450&&s->substate67_stage==233)
         return word(p+0x2f4)==0x12100;

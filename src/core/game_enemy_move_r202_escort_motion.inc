@@ -15,14 +15,25 @@ static int r202_escort_locomotion_owner(const gh_enemy202_move*s,const uint8_t*p
   return bound_recovery_row(s,0x1560)||bound_recovery_row(s,0x1568)||bound_recovery_row(s,0x1578);
  return bound_recovery_row(s,row);
 }
+/* 213EA8 selects 1570/1574 for MD2. The near check follows the
+ * completion callback, which may already have reset the action byte. */
+static int r202_escort_chase(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(s->pending_ai_pc!=0x213ea8||!r202_escort_owner(s,p)||
+    !completed_registered_motion_call(s,0,10,0)||!bound_recovery_row(s,0x1570))return 0;
+ return (half(p+0x2f4)==0x700&&p[0x2f6]==1&&p[0x2f7]<=1)||
+    (s->substate67_stage>=207&&!word(p+0x2f4));
+}
 static int r202_escort_locomotion_choice(const gh_enemy202_move*s,const uint8_t*p)
 {
- return (s->pending_ai_pc==0x2130c8&&s->substate67_stage==188&&r202_escort_locomotion_owner(s,p,0x500))||
+ return (s->substate67_stage==209&&r202_escort_chase(s,p))||
+  (s->pending_ai_pc==0x2130c8&&s->substate67_stage==188&&r202_escort_locomotion_owner(s,p,0x500))||
   (s->pending_ai_pc==0x213710&&s->substate67_stage==79&&r202_escort_locomotion_owner(s,p,0x600));
 }
 static int r202_escort_locomotion_end(const gh_enemy202_move*s,const uint8_t*p)
 {
- return (s->pending_ai_pc==0x2130c8&&s->substate67_stage==190&&r202_escort_locomotion_owner(s,p,0x500))||
+ return ((s->substate67_stage==203||s->substate67_stage==207)&&r202_escort_chase(s,p))||
+  (s->pending_ai_pc==0x2130c8&&s->substate67_stage==190&&r202_escort_locomotion_owner(s,p,0x500))||
   (s->pending_ai_pc==0x213710&&(s->substate67_stage==78||s->substate67_stage==79)&&r202_escort_locomotion_owner(s,p,0x600));
 }
 /* 435954/435B54 select159C/1594;435D6C selects1584/158C. */
