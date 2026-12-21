@@ -37,8 +37,8 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
     unsigned state, row, seq, phase, variant, mode, blend;
   } cases[48] = {{0, 0x648, 0x64c, 0, 0, 2, 10},      {0, 0x650, 0x654, 2, 0, 2, 10},
                  {0x500, 0x650, 0x654, 0, 0, 2, 10},  {0x600, 0x660, 0x664, 0, 0, 2, 10},
-                 {0x700, 0x658, 0x65c, 0, 0, 2, 10},  {0x800, 0x67c, 0x680, 0, 1, 2, 10},
-                 {0x800, 0x684, 0x688, 0, 1, 2, 10},  {0x1300, 0x660, 0x664, 0, 0, 2, 10},
+                 {0x700, 0x658, 0x65c, 0, 0, 2, 10},  {0x800, 0x67c, 0x680, 0, 1, 2, 5},
+                 {0x800, 0x684, 0x688, 0, 1, 2, 5},  {0x1300, 0x660, 0x664, 0, 0, 2, 10},
                  {0x1300, 0x650, 0x654, 0, 0, 1, 10}, {0x1500, 0x69c, 0x6a0, 0, 0, 2, 10},
                  {0x1500, 0x6a4, 0x6a8, 0, 0, 2, 10}, {0x1500, 0x6a4, 0x6ac, 0, 0, 2, 10},
                  {0x1500, 0x6b0, 0x6b4, 0, 0, 2, 10}, {0x1500, 0x6dc, 0x6e0, 0, 0, 2, 10},
@@ -46,8 +46,9 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
                  {0x1500, 0x6f4, 0x6fc, 0, 0, 2, 10}, {0x1600, 0x6c4, 0x6c8, 0, 0, 2, 10},
                  {0x1600, 0x6c4, 0x6cc, 0, 0, 2, 10}, {0x6f00, 0x3bc, 0x3c0, 0, 0, 2, 3},
                  {0x900, 0x66c, 0x670, 0, 0, 2, 10},  {0x900, 0x674, 0x678, 0, 1, 2, 10},
-                 {0x900, 0x66c, 0x670, 0, 2, 2, 10},  {0x900, 0x674, 0x678, 0, 2, 2, 10}};
-  unsigned count = 24;
+                 {0x900, 0x66c, 0x670, 0, 2, 2, 10},  {0x900, 0x674, 0x678, 0, 2, 2, 10},
+                 {0x800, 0x67c, 0x680, 0, 0, 2, 5}, {0x800, 0x684, 0x688, 0, 0, 2, 5}};
+  unsigned count = 26;
   for (unsigned wait = 0; wait < 2; wait++)
     for (unsigned i = 0; i < DEFAULT_6C_COUNT - wait; i++) {
       const unsigned row = wait ? default_6b_row(i) : default_6c_rows[i];
@@ -98,6 +99,12 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
         C(!gh_actor_motion_parameters_supported(&b, mot, seq, 0, 10, (uint16_t)(2 * mirror)));
         p[0x2f7] = (uint8_t)v->variant;
       }
+      if (v->state == 0x800 && mirror) {
+        /* Original2146BC passes5; idle-turn21225C's blend10 belongs
+         * to state0/phase2, not this0800 directional-turn caller. */
+        C(!gh_actor_motion_parameters_supported(&b, mot, seq, 0, 10, 2));
+        C(!gh_actor_motion_parameters_supported(&b, mot, seq, 0, 3, 2));
+      }
       if (mirror) {
         /* Foreign generation, unexpected flags/start/blend and weapon ownership
     * must fail capability admission, before any native pose mutation. */
@@ -118,15 +125,75 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
                                                    (uint16_t)(2 * mirror)) &&
         current.bound && current.complete && current.sequence_valid && current.flags == 2 * mirror &&
         (word(p + 0x434) & 0xffffu) == 2 * mirror && p[0x17c3] == mirror);
+      if (v->state == 0x800) {
+        const uint32_t duration = entry->b.work->phase569 == 1 ? 0x41200000u : 0x40a00000u;
+        C(current.blend_frames == 5 && word(p + 0x438) == duration && word(p + 0x43c) == duration);
+      }
       gh_actor_motion_call call = {0};
       C(!gh_actor_motion_call_open_parameters_002a8578(&call, &current, &b, mot, seq, 0, v->blend,
                                                        (uint16_t)(2 * mirror), 1) &&
         !gh_actor_motion_call_step_002a8578(&call) && call.complete &&
         current.original_call.release_previous && current.original_call.flags == 2 * mirror &&
         current.motion.offset == mot && current.sequence_offset == seq && p[0x17c3] == mirror);
+      if (v->state == 0x800)
+        C(current.original_call.blend_frames == 5 && current.blend_frames == 5);
       C(!memcmp(&random, &entry->b.init->random, sizeof(random)) &&
         ((unsigned)p[0x54a] | (unsigned)p[0x54b] << 8) == 62);
     }
+  /* Same genuine MD1, now cover representative native reaction C1s.
+   * The fixture tests the core bind, not a fabricated Take/death ledger. */
+  const struct {
+    unsigned action, row, blend, start, extra;
+  } reactions[] = {{1, 0x774, 2, 0, 0},
+                   {0x101, 0x78c, 2, 0, 0},
+                   {1, 0x540, 2, 0x41200000, 0x40},
+                   {0xd01, 0x360, 10, 0, 0}};
+  for (unsigned r = 0; r < sizeof(reactions) / sizeof(*reactions); r++)
+    for (unsigned mirror = 0; mirror < 2; mirror++) {
+      memcpy(p, saved, n);
+      model->motion_owner = old_owner;
+      model->blend_globals = NULL;
+      memcpy(p + 0x2f4, &reactions[r].action, 4);
+      p[0x17c3] = (uint8_t)mirror;
+      memcpy(p + 0x54a, &(uint16_t){50}, 2);
+      memcpy(p + 0x17ac, &(uint32_t){62}, 4);
+      memcpy(p + 0x17b4, &(uint32_t){12}, 4);
+      memcpy(p + 0x5a8, &(uint32_t){0x3f800000}, 4);
+      memcpy(p + 0x3a8, &(uint32_t){0x3f800000}, 4);
+      memcpy(p + 0x444, &(uint32_t){0x3f800000}, 4);
+      memset(p + 0x6ec, 0, 8);
+      memset(p + 0x700, 0, 16);
+      memset(p + 0x730, 0, 4);
+      memset(p + 0x738, 0, 4);
+      const size_t mot = word(resource.bytes + reactions[r].row),
+                   seq = word(resource.bytes + reactions[r].row + 4);
+      const uint16_t flags = (uint16_t)(reactions[r].extra | 2 * mirror);
+      C(gh_actor_motion_parameters_supported(&b, mot, seq, reactions[r].start, reactions[r].blend, flags));
+      C(!gh_actor_motion_parameters_supported(&b, mot, seq, reactions[r].start, reactions[r].blend,
+                                              (uint16_t)(flags | 0x80)));
+      if (mirror) {
+        ++entry->resource.source.generation;
+        C(!gh_actor_motion_parameters_supported(&b, mot, seq, reactions[r].start, reactions[r].blend,
+                                                flags));
+        entry->resource = resource;
+      }
+      gh_actor_motion current = {.stage = 1};
+      C(!gh_actor_motion_begin_parameters_002a8578(&current, &b, mot, seq, reactions[r].start,
+                                                   reactions[r].blend, flags) &&
+        current.bound && current.complete && current.sequence_valid && current.flags == flags &&
+        current.start_frame_bits == reactions[r].start);
+      gh_actor_motion_call call = {0};
+      C(!gh_actor_motion_call_open_parameters_002a8578(&call, &current, &b, mot, seq, reactions[r].start,
+                                                       reactions[r].blend, flags, 1) &&
+        !gh_actor_motion_call_step_002a8578(&call) && call.complete &&
+        current.original_call.release_previous &&
+        current.original_call.start_frame_bits == reactions[r].start &&
+        current.original_call.flags == flags && current.original_call.blend_frames == reactions[r].blend &&
+        p[0x17c3] == mirror && ((unsigned)p[0x54a] | (unsigned)p[0x54b] << 8) == 50 &&
+        !memcmp(&random, &entry->b.init->random, sizeof(random)));
+    }
+  puts(
+      "PASS real registered R103 MD1 front774/78C, rear540 start10+40, recovery360 C1 mirror0/1; foreign generation/unknownflags reject, unchangedHP/MT/17C3");
   memcpy(p, saved, n);
   model->motion_owner = old_owner;
   model->blend_globals = old_blend;

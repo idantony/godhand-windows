@@ -1674,7 +1674,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             arguments.append(wave_inputs[inputs].resolve())
         if name == "audio-session-volume" and args.hardware_audio:
             arguments.append("--device-muted")
-        if name in ("enemy-se-banks", "game-object-sounds", "game-enemy-resources", "game-event-audio", "sound-spatial-step", "audio-reverb-bus") and args.hardware_audio:
+        if name in ("enemy-se-banks", "game-object-sounds", "game-enemy-resources", "game-event-audio", "sound-spatial-step", "audio-reverb-bus", "game-om309", "game-om33f") and args.hardware_audio:
             arguments.append("--hardware-audio")
         return arguments
 

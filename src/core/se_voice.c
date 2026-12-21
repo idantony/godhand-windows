@@ -6702,7 +6702,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int cylinder_break=prop_break_room==0x101&&candidate->requested_program==0xf&&gh_om_r101_cylinder_break_factory(candidate->model,NULL);
  const uint32_t prop_sample=cylinder_break?0xb8f0u:prop_break_room==0x100?(candidate->requested_program==4?0x12bc0u:0xf630u):prop_break_room==0x102?0x113c0u:
-    prop_break_room==0x103?0x5570u:prop_break_room==0x104?
+    prop_break_room==0x103?0x5570u:prop_break_room==0x203?0x57e0u:prop_break_room==0x104?
      (candidate->requested_program==0x10?0x2d80u:candidate->requested_program==0x13?0u:0x5ba0u):
     prop_break_room==0x105?0xcab0u:prop_break_room==0x202?0u:0xe710u;
  if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
@@ -6907,10 +6907,16 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   return PCM_UNSUPPORTED();
  if(centered_motion&&!centered_enemy_motion_profile(candidate,bank,program,p,descriptor.data))
   return PCM_UNSUPPORTED();
- if(rock_cue||slide_cue||shutter_cue||press_cue||finite_sequence||roulette_windup||centered_motion||finish_voice||heat_aura||boosted_impact||impact_voice||reaction_voice||ema2_voice||ema2_timer_voice||timed_voice||footstep||sequence_voice||attack_core||evade_voice||
-    local_cue_voice||weapon_swing||weapon_contact||turn_core||attack_voice||death_voice||knockdown_core||player_hurt||recovery||
-    devil_spawn||devil_rise||devil_idle||devil_ranged||phase8d_core3f||devil_retreat||transform_recoil||em0a_attack_voice||
-    om410_cue||drinking_cue||fire_cue||close_impact||hurt5_impact||ground_impact||item_drop||player_weapon_impact||pressure_cue||area_cue||object_cue||om363_ground||ticket||mount_fall_sample)candidate->combat_profile=1;
+ if (rock_cue || slide_cue || shutter_cue || press_cue || finite_sequence || roulette_windup ||
+     centered_motion || finish_voice || heat_aura || boosted_impact || impact_voice || reaction_voice ||
+     ema2_voice || ema2_timer_voice || timed_voice || footstep || sequence_voice || attack_core ||
+     evade_voice || local_cue_voice || weapon_swing || weapon_contact || turn_core || attack_voice ||
+     death_voice || knockdown_core || player_hurt || recovery || devil_spawn || devil_rise || devil_idle ||
+     devil_ranged || phase8d_core3f || devil_retreat || transform_recoil || em0a_attack_voice ||
+     om410_cue || prop_break_room == 0x203 || drinking_cue || fire_cue || close_impact || hurt5_impact ||
+     ground_impact || item_drop || player_weapon_impact || pressure_cue || area_cue || object_cue ||
+     om363_ground || ticket || mount_fall_sample)
+   candidate->combat_profile = 1;
  /* The admitted cue keeps its spatial mix when 2CE488 detaches the actor. */
  candidate->door_spatial=(uint8_t)(door||prop_break_room||om_rocker);
  rate=w(descriptor.data+4);if(rate<1000 || rate>48000)return unsupported(s,0x38e4);
@@ -8161,6 +8167,17 @@ static unsigned room_prop_break_profile(const struct voice *v)
     w(p+16)==0x00780078u&&w(p+20)==0x005a0040u&&w(p+24)==0x0080fe00u&&
     !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
  }
+ /* 19F588 requests R203's own SES2:0. Its bit0 and sample57E0
+  * differ from R103's otherwise similar prop cue; authenticate all48 bytes. */
+ if (room == 0x203 && kind == 0x33f && v->requested_program == 0 && v->info.program == 0 &&
+     gh_om33f_break_factory(v->model)) {
+   return w(p) == 2 && w(p + 4) == 0x02170000u && w(p + 8) == 0x254u && w(p + 12) == 0x00200000u &&
+                  w(p + 16) == 0x007f007fu && w(p + 20) == 0x005a0040u && w(p + 24) == 0x0080ff00u &&
+                  !w(p + 28) && w(p + 32) == 0x00030005u && w(p + 36) == 0x300u && w(p + 40) == 0xffffu &&
+                  !w(p + 44)
+              ? room
+              : 0;
+ }
  if(v->requested_program||v->info.program)return 0;
  const int box=kind==0x30a&&vtable==0x4238d8;
  const int registered_fragment=(gh_om_is_ceramic_fragment(kind)&&gh_om_fragment_break_factory(v->model))||
@@ -8429,6 +8446,19 @@ static int retained_long_grab_death_proof(const gh_se_voice_engine *s,const void
 static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin,const gh_om_item_heat_benefit *roulette,const char **disposition){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
+ /* This recovered direct prop call cannot borrow another owner, part,
+  * SEQ source or stale resource to enter the shared duplicate/PCM path. */
+ if (bank == 2 && program == 0 && model->work && model->work->room == 0x203 && model->root.size >= 0x300 &&
+     h(model->root.bytes + 0x2fe) == 0x33f && (part != -1 || origin || !gh_om33f_break_factory(model)))
+   return unsupported(s, 0x2cbf78);
+
+ /* Original199580/199594 requests R200.SES2:2 on OM325's root.
+  * That authored row is disabled: the normal374CB8 lookup below must
+  * return handle0 without a variant draw, PCM decode or finite voice.
+  * Authenticate the real producer without substituting another break row. */
+ if (model->work && model->work->room == 0x200 && h(model->root.bytes + 0x2fe) == 0x325 && bank == 2 &&
+     program == 2 && (origin || part != -1 || !gh_om325_break_factory(model)))
+   return unsupported(s, 0x2cbf78);
  /* Authenticate this newly recovered caller before the shared variant draw. */
  if(program==4&&bank!=0&&bank!=2&&bank!=3&&model->enemy_entry&&model->work&&
     gh_enemy278_is_r303_partner(&model->enemy_entry->request,model->work->room)){

@@ -1085,6 +1085,63 @@ static int registered_arena_md1_resource(const gh_actor_motion_bindings *b)
     b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent;
 }
 
+/* Shared original MD1 reaction C1 capability. Take/Move own the hit
+ * ledger, row draw and phase transition;157568 consumes the registered
+ * skeleton, issued pair and mirror. Do not require an obsolete attack
+ * or reset17C3 simply because the actor entered a hurt state. */
+static int registered_arena_md1_reaction_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                                    size_t candidate, uint32_t start, uint32_t blend,
+                                                    uint16_t flags)
+{
+  if (!registered_arena_md1_resource(b) || !gh_enemy_entry_model_has_registered_resource(b->model) ||
+      b->model->root.size <= 0x17c3)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (p[0x17c3] > 1 || rd(p + 0x564) != 0x203 || (int16_t)half(p + 0x54a) <= 0 || rd(p + 0x6ec) ||
+      rd(p + 0x6f0) || rd(p + 0x700) || rd(p + 0x704) || rd(p + 0x708) || rd(p + 0x70c) || rd(p + 0x730) ||
+      rd(p + 0x738))
+    return 0;
+  const unsigned action = half(p + 0x2f4), phase = p[0x2f6], variant = p[0x2f7], mirror = 2u * p[0x17c3];
+  size_t row = 0, limit = 0;
+  if ((action == 1 || action == 0x101) && !variant && phase <= 3 && blend == 2) {
+    if (flags == (0x40u | mirror) && (start == 0 || start == 0x41200000u))
+      row = limit = 0x540;
+    else if (flags == mirror && !start) {
+      row = action == 0x101 ? 0x784u : 0x774u;
+      limit = row + 8;
+    }
+  } else {
+    if (start || flags != mirror)
+      return 0;
+    if (action == 0x701 && variant <= 1 && phase <= 1 && blend == 5)
+      row = limit = (variant ^ p[0x17c3]) ? 0x5e8u : 0x5e0u;
+    else if (action == 0x901 && !variant && ((!phase && blend == 3) || (phase == 2 && !blend)))
+      row = limit = phase ? 0x5d8u : 0x5d0u;
+    else if (action == 0xa01 && !variant && ((!phase && blend == 3) || (phase == 2 && !blend)))
+      row = limit = phase ? 0x630u : 0x628u;
+    else if (action == 0xd01 && !variant && phase <= 1 && blend == 10) {
+      row = 0x358;
+      limit = 0x368;
+    } else if (action == 0x1401 && !variant && phase <= 1 && blend == 3)
+      row = limit = (half(p + 0x3ac) & 0x200u) ? 0x618u : 0x620u;
+    else if (action == 0x301 && variant <= 1 && ((!phase && blend == 2) || (phase == 2 && blend == 5))) {
+      row = phase ? 0x560u : 0x548u;
+      limit = phase ? 0x568u : 0x558u;
+    } else if (action == 0x401 && variant <= 1 && (phase == 2 || phase == 4) && blend == 3)
+      row = limit = (variant ? 0x59cu : 0x578u) + (phase == 4 ? 12u : 0u);
+    else if (action == 0x801 && (variant == 1 || variant == 2) &&
+             (phase == 0 || phase == 2 || phase == 4) && blend == 3)
+      row = limit = phase == 0 ? 0x5b8u : phase == 2 ? 0x5c0u : 0x5c8u;
+  }
+  if (!row)
+    return 0;
+  for (size_t r = row; r <= limit; r += 8)
+    if (span(b->resource_bytes, r, 8) && motion == rd(b->resource + r) &&
+        candidate == rd(b->resource + r + 4))
+      return 1;
+  return 0;
+}
+
 /* EM04's original published MD1 keeps276468 across unarmed native
  * calls. Model/resource registration is the capability, not the old hit
  * ledger or the arena DAT holder's204 label. Callers still own row,
@@ -1102,6 +1159,14 @@ static int registered_arena_md1_parameters(const gh_actor_motion_bindings *b, si
     return 0;
   const unsigned state = half(p + 0x2f4), phase = p[0x2f6], variant = p[0x2f7];
   size_t row = 0;
+  /* 214298 picks a side from the facing delta before 2146C4 opens the
+   * turn with a five-frame blend. The two rows have distinct SEQs. */
+  if (state == 0x800 && variant <= 1 && phase <= 1 && blend == 5) {
+    if (!span(b->resource_bytes, 0x67c, 16))
+      return 0;
+    return (motion == rd(b->resource + 0x67c) && candidate == rd(b->resource + 0x680)) ||
+           (motion == rd(b->resource + 0x684) && candidate == rd(b->resource + 0x688));
+  }
   if (blend == 10) {
     if (!state && !variant && phase <= 3)
       row = phase < 2 ? 0x648u : 0x650u;
@@ -1116,11 +1181,6 @@ static int registered_arena_md1_parameters(const gh_actor_motion_bindings *b, si
       if (mode != 0 && mode != 1 && mode != 2 && mode != 6)
         return 0;
       row = mode == 1 ? 0x650u : 0x660u;
-    } else if (state == 0x800 && variant <= 1 && phase <= 1) {
-      if (!span(b->resource_bytes, 0x67c, 16))
-        return 0;
-      return (motion == rd(b->resource + 0x67c) && candidate == rd(b->resource + 0x680)) ||
-             (motion == rd(b->resource + 0x684) && candidate == rd(b->resource + 0x688));
     } else if (state == 0x900 && variant <= 2 && phase <= 1) {
       /*2147D0 resolves variant2 once, then XORs17C3. Capability checks
     * reuse the original side-row trait without drawing another MT. */
@@ -2220,6 +2280,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(registered_arena_md1_reaction_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2797,6 +2858,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
    return flags==0x40u&&gh_player_combo_motion_seek_supported(b,motion,candidate,
        start_bits,blend_frames);
  }
+ if(start_bits&&registered_arena_md1_reaction_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  return gh_actor_motion_seek_start(b,start_bits,blend_frames,flags);
 }
 

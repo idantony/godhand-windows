@@ -15311,6 +15311,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
    }
    opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
+      (kind==0x325&&gh_om325_break_factory(model)==&s->om_factory)||
       (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   else if((placed_item&&model->work==s->b.work&&
       gh_om_placed_item_class(placed_item,s->b.work->room))||

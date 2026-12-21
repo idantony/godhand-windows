@@ -800,6 +800,7 @@ static int check_r103_em27_pressure_pcm(gh_disc *,gh_enemy_actor *,const gh_moti
 #include "r103_md1_counter_retake_fixture.inc"
 #include "r103_md1_borrowed_sequence_fixture.inc"
 #include "r103_md1_ordinary_counter_fixture.inc"
+#include "r103_md1_front_wave_counter_fixture.inc"
 #include "r103_md2_slide_take_fixture.inc"
 #include "r103_md1_deflect_fixture.inc"
 #include "r103_md2_flip_lethal_fixture.inc"
@@ -1662,6 +1663,7 @@ int main(int argc,char **argv)
     CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,0,&deflect_effects,2));
     CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,0,&deflect_effects,3));
     CHECK(!check_r103_md1_ordinary_counter(owner,&bindings.actor));
+    CHECK(!check_r103_md1_front_wave_counter(owner,&bindings.actor,elf,elf_size));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,0));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,1));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,2));

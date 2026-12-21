@@ -5582,8 +5582,13 @@ static int registered_md1_rear_square(const gh_enemy202_move *s,const uint8_t *p
  * A stale C1 must be rejected before either consumer draws. */
 static int bound_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return positive_hp(p)&&(bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c))&&
-        completed_registered_motion_call(s,0,2,0);
+  /* 24E028 retained276468's side on the genuine EM04/MD1 recoil.
+     * 43B534 then selects23E7F0's fixed3AC C1 without the MD0 draw.
+     * Keep the same registered owner and completed front pair. */
+  const int arena = arena_unarmed_pair_owner(s, p, 1);
+  return (!arena || p[0x17c3] <= 1) && positive_hp(p) &&
+         (bound_recovery_row(s, 0x784) || bound_recovery_row(s, 0x78c)) &&
+         completed_registered_motion_call(s, 0, 2, arena ? 2u * p[0x17c3] : 0u);
 }
 
 static int registered_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
