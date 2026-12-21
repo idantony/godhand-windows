@@ -1587,13 +1587,15 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             .spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks r206={.context=h->services,.dispatch=gh_game_services_r206_area_dispatch,
             .spawn=gh_game_services_stage2_action_offer};
+        const gh_scene_at_step_callbacks r701={.context=h->services,.dispatch=gh_game_services_r701_area_dispatch,.spawn=gh_game_services_r701_action_offer};
         const gh_scene_at_step_callbacks r409={.context=h->services,.dispatch=gh_game_services_r409_area_dispatch,
             .spawn=gh_game_services_stage2_action_offer};
+        const gh_scene_at_step_callbacks r702={.context=h->services,.spawn=gh_game_services_r702_action_offer};
         const gh_scene_at_step_callbacks stage2_jump={.context=h->services,.spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks *callbacks=h->work.room==0x100?&r100:
             h->work.room==0x105?&r105:h->work.room==0x101?&r101:h->work.room==0x102?&r102:
             h->work.room==0x103?&r103:h->work.room==0x200?&r200:
-            h->work.room==0x201?&r201:h->work.room==0x204?&r204:h->work.room==0x206?&r206:h->work.room==0x409?&r409:(h->work.room==0x203||h->work.room==0x205||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_room_exit_jump_index(h->work.room)>=0)?&stage2_jump:NULL;
+            h->work.room==0x201?&r201:h->work.room==0x204?&r204:h->work.room==0x206?&r206:h->work.room==0x701?&r701:h->work.room==0x409?&r409:h->work.room==0x702?&r702:(h->work.room==0x203||h->work.room==0x205||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_room_exit_jump_index(h->work.room)>=0)?&stage2_jump:NULL;
         int original_return;
         gh_scene_at_status e=gh_scene_at_step_native_002c1618(s.scene_at,s.scene_tables,&s.title_player->view,
             &h->work,callbacks,&original_return,frontier);
@@ -2217,6 +2219,13 @@ static gh_scene_step_status scene_scenario_status(void *context,uint32_t *fronti
     }
     return gh_game_services_task_status(h->services,frontier);
 }
+static gh_action_step_status room_r701_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
+{
+ gh_startup_host *host=context;
+ if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(host->services,argument,frontier);
+ return gh_game_services_r701_area_action(host->services,entry,argument,frontier);
+}
+
 static gh_action_step_status room_r101_action(void *context,uint32_t entry,void *argument,
     uint32_t *frontier)
 {
@@ -2261,6 +2270,12 @@ static gh_action_step_status room_r102_r103_action(void *context,uint32_t entry,
     return gh_game_services_room_jump_action(host->services,&bindings,argument,frontier);
 }
 
+static gh_action_step_status room_r702_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
+{
+    gh_startup_host *h=context;
+    return gh_game_services_r702_area_action(h->services,entry,argument,frontier);
+}
+
 static gh_action_step_status room_stage2_action(void *context,uint32_t entry,void *argument,
     uint32_t *frontier)
 {
@@ -2289,8 +2304,10 @@ static int update_state4(void *context,gh_game_loop *loop)
         .init=&h->game_init,.auxiliary_binding_known=1,
         .callback=h->work.room==0x100?room_r100_action:
                   h->work.room==0x105?gh_game_services_r105_scenery_action:
+                  h->work.room==0x701?room_r701_action:
                   (h->work.room==0x102||h->work.room==0x103)?room_r102_r103_action:
                   h->work.room==0x101?room_r101_action:
+                  h->work.room==0x702?room_r702_action:
                   (h->work.room==0x200||h->work.room==0x201||h->work.room==0x203||h->work.room==0x204||h->work.room==0x205||h->work.room==0x206||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_room_exit_jump_index(h->work.room)>=0)?room_stage2_action:NULL,
         .context=h->work.room==0x105?(void *)h->services:(void *)h};
     gh_game_scene_step_bindings b={.work=&h->work,.init=&h->game_init,.prepare=s.prepare,
