@@ -78,7 +78,7 @@ int gh_event_actor_ev07_shared_source_kind(int32_t event,size_t row,uint16_t sou
 int gh_event_actor_ev04_source_kind(uint16_t);
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t code);
-int gh_event_actor_ev2a_prop(int32_t event,size_t row,uint16_t source,uint8_t code);
+int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_authored_03_09_10(int32_t,size_t,uint16_t,uint8_t);
 int gh_event_actor_el05_jacket(int32_t,size_t);
 int gh_event_actor_authored_source_kind(int32_t,size_t,uint16_t,uint8_t);

@@ -5689,6 +5689,9 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int heat_finish=entry[1]==0x28&&mode==0&&s->state_entry==0x1142e0;
      const int em0a_grab=s->state_entry==0x11baf8&&p[0x2f6]==3&&
        entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&em0a_grab_impact_source(b);
+     const int r203_hold=s->state_entry==0x120bc0&&entry[0]==0x63&&entry[1]==0x3c&&
+       entry[8]==0xff&&flags==1&&mode==UINT32_MAX&&b->model&&
+       b->model->root.bytes==b->player->view.bytes&&gh_actor_motion_bound_r203_hold(b->model->motion_owner);
      const int boss_throw=b->work->room==0x103&&s->state_entry==0x11d4b0&&
        p[0x2f6]==1&&p[0x2f7]<=1&&entry[0]==0x6c&&entry[1]==(p[0x2f7]?0x3b:1)&&
        mode==UINT32_MAX&&flags==1;
@@ -5713,7 +5716,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
          b->grab_attacker==&b->model->motion_owner->b.borrowed_resource_entry->object.view))&&
        half(b->grab_attacker->bytes+0x640)==0xff;
      if(!b->effect_create||(!held_impact&&(entry[8]!=0xff||
-        (!boss_throw&&(entry[0]!=0||(!(flags==7&&(rise||grab||heat_finish||roulette_launch||roulette_radial||forward_evade))&&!em0a_grab&&!heat&&!devil_grab)))||
+        (!(boss_throw||r203_hold)&&(entry[0]!=0||(!(flags==7&&(rise||grab||heat_finish||roulette_launch||roulette_radial||forward_evade))&&!em0a_grab&&!heat&&!devil_grab)))||
         (half(p+0x434)&2u))))
       return fail(s,entry[8]!=0xff?0x306900:(flags&8)?0x306838:0x306528,GH_PLAYER_FRAME_UNSUPPORTED);
      const gh_player_frame_effect_request request={.actor=&b->player->view,.kind=entry[1],

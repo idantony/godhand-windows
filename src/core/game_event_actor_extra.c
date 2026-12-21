@@ -365,13 +365,13 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
                 return GH_EVENT_CALLEE;
         }
     }
-    /* Original REL2820/2830, reached by these authored EV2A rows. */
+    /* REL2820/2830. EV2B inserts OM21 before the shield. */
     if(request->data&&request->data->components&&request->info&&
-       request->data->components->event_no==0x2a&&!request->info[4]){
+       (request->data->components->event_no==0x2a||request->data->components->event_no==0x2b)&&!request->info[4]){
         if(request->actor_index==5&&request->source_kind==0x21c){
             put(request->work+0x34,0x21c);p[0x2fa0]=1;request->work[0x24]|=8;
         }
-        if(request->actor_index==6&&request->source_kind==0x366)
+        if(request->actor_index==(request->data->components->event_no==0x2a?6u:7u)&&request->source_kind==0x366)
             put(p+0x250,word(p+0x250)|0x40000u);
     }
     /* Both EL50 and EV13 EL76 take REL252C before common REL284C. */
@@ -671,9 +671,9 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
            request->source_kind==0x668||request->source_kind==0x656||request->source_kind==0x63b||request->source_kind==0x460||request->source_kind==0x674||request->source_kind==0x657)
             return extra_standalone(s,request,handle,original_success,frontier);
     }
-    const int ev2a_prop=request->data&&request->data->components&&request->info&&
-        gh_event_actor_ev2a_prop(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
-    if (request->packed_resource || ev08_actor || ev2c_prop || ev2a_prop)
+    const int r203_prop=request->data&&request->data->components&&request->info&&
+        gh_event_actor_r203_prop(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
+    if (request->packed_resource || ev08_actor || ev2c_prop || r203_prop)
         return extra_standalone(s, request, handle, original_success, frontier);
     if (request->source_kind == 0x630 || request->source_kind == 0x631 ||
         request->source_kind == 0x634 || request->source_kind == 0x639 ||

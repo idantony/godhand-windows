@@ -6,7 +6,7 @@
  * track bodies consume the actual disc records after this closed admission. */
 typedef struct {uint8_t cut,mode,flags,kind,id;uint16_t frame;} gh_event_authored_key;
 static inline unsigned gh_event_authored_camera_count(unsigned event)
-{return event==3?23:event==9?18:(event==0x10||event==0x3a)?5:(event==0x11||event==0x12)?13:event==0x13?19:0;}
+{return event==3?23:event==9?18:(event==0x10||event==0x3a)?5:(event==0x11||event==0x12)?13:event==0x13?19:event==0x2b?6:0;}
 static inline uint32_t gh_event_authored_word(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
 static inline unsigned gh_event_authored_half(const uint8_t *p){return p[0]|(unsigned)p[1]<<8;}
 static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras,unsigned component,const gh_event_sequence_view *track)
@@ -305,6 +305,43 @@ static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras
     {17,0,1,2,1,0},{17,0,1,2,2,0},{17,0,1,2,3,0},{18,0,1,2,2,0},{18,0,1,2,3,0},
     {18,0,1,2,1,0},{18,0,5,2,2,122},{18,0,5,2,3,122},{18,0,5,2,1,122},{18,0,1,2,2,134},
     {18,0,1,2,3,134},{18,0,1,2,1,134},
+   };
+   keys=rows;count=sizeof(rows)/sizeof(*rows);
+   stride=68;
+  }
+ }
+ if(event==0x2b){
+  if(component==5){
+   stride=96;
+  }
+  if(component==6){
+   static const gh_event_authored_key rows[]={
+    {0,0,0,0,0,0},
+   };
+   keys=rows;count=sizeof(rows)/sizeof(*rows);
+   stride=28;
+  }
+  if(component==7){
+   static const gh_event_authored_key rows[]={
+    {0,0,0,0,0,0},{1,0,0,0,0,0},{2,0,0,0,0,0},{3,0,0,0,0,0},{4,0,0,0,0,0},
+   };
+   keys=rows;count=sizeof(rows)/sizeof(*rows);
+   stride=744;
+  }
+  if(component==10){
+   static const gh_event_authored_key rows[]={
+    {0,0,0,0,0,0},{5,0,0,0,0,0},
+   };
+   keys=rows;count=sizeof(rows)/sizeof(*rows);
+   stride=40;
+  }
+  if(component==14){
+   static const gh_event_authored_key rows[]={
+    {0,0,1,2,1,0},{0,0,1,2,2,0},{0,0,1,2,3,0},{1,0,5,2,1,0},{1,0,5,2,2,0},
+    {1,0,5,2,3,0},{1,0,1,2,1,125},{1,0,1,2,2,125},{1,0,1,2,3,125},{2,0,1,2,1,0},
+    {2,0,1,2,2,0},{2,0,1,2,3,0},{3,0,1,2,1,0},{3,0,1,2,2,0},{3,0,1,2,3,0},
+    {4,0,1,2,3,0},{4,0,1,2,1,0},{4,0,1,2,2,0},{5,0,1,2,3,0},{5,0,1,2,1,0},
+    {5,0,1,2,2,0},
    };
    keys=rows;count=sizeof(rows)/sizeof(*rows);
    stride=68;

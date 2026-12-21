@@ -150,13 +150,20 @@ int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 
 /* Authored EV2A rows 6/7 use Event.rel+1A30's ordinary prop tail.
  * The three preceding enemies are selected from the actual room pack below. */
-int gh_event_actor_ev2a_prop(int32_t event,size_t row,uint16_t source,uint8_t code)
-{ return event==0x2a&&!code&&((row==6&&source==0x366)||(row==7&&source==0x367)); }
+int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t code)
+{
+    if(code)return 0;
+    if(event==0x2b){
+        if(row==6)return source==0x321;
+        return (row==7&&source==0x366)||(row==8&&source==0x367);
+    }
+    return event==0x2a&&((row==6&&source==0x366)||(row==7&&source==0x367));
+}
 
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
     if(event==0x3a)return row==5&&source==0x278&&!code;
-    if(event==0x2a&&row>=3&&row<=5){
+    if((event==0x2a||event==0x2b)&&row>=3&&row<=5){
         static const uint16_t kinds[]={0x208,0x20b,0x21c};
         return source==kinds[row-3]&&!code;
     }
@@ -222,9 +229,9 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
     const int ev07_actor=gh_event_actor_ev07_shared_source_kind(b->components->event_no,index,source,info[4]);
     const int ev08_actor=gh_event_actor_ev08_el5b(b->components->event_no,index,source,info[4]);
     const int ev2c_prop=gh_event_actor_ev2c_prop(b->components->event_no,index,source,info[4]);
-    const int ev2a_prop=gh_event_actor_ev2a_prop(b->components->event_no,index,source,info[4]);
+    const int r203_prop=gh_event_actor_r203_prop(b->components->event_no,index,source,info[4]);
     const int authored=gh_event_actor_authored_source_kind(b->components->event_no,index,source,info[4]);
-    if (!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop && !ev2a_prop && !authored &&
+    if (!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop && !r203_prop && !authored &&
         (source < 0x600 || source > 0x602) && (source < 0x60a || source > 0x60c) &&
         (source < 0x605 || source > 0x607) && source != 0x630 && source != 0x631 && source != 0x634 && source != 0x639 &&
         source != 0x641 && source != 0x642 && source != 0x646 && source != 0x647 &&
