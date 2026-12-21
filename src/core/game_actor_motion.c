@@ -2224,6 +2224,11 @@ static int r203_partner_windup_parameters(const gh_actor_motion_bindings*b,size_
   return 0;
  }
  if((int16_t)half(p+0x54a)<=0)return 0;
+ if(shield&&(half(p+0x2f4)==0x6b00||half(p+0x2f4)==0x6c00)){
+  if(start||blend!=10||p[0x2f6]||p[0x2f7]||p[0x17c3]>1||flags!=2u*p[0x17c3]||b->resource_bytes<0x13f8)return 0;
+  return (motion==rd(b->resource+0x13e8)&&candidate==rd(b->resource+0x13ec))||
+    (motion==rd(b->resource+0x13f0)&&candidate==rd(b->resource+0x13f4));
+ }
  if(shield&&half(p+0x2f4)==0x4b00){
   if(start||blend!=10||p[0x2f6]||p[0x2f7]||p[0x17c3]>1||flags!=2u*p[0x17c3]||b->resource_bytes<0x1550)return 0;
   unsigned rank;const gh_enemy_entry*e=b->model->enemy_entry;
@@ -2368,7 +2373,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return gh_r401_wait_parameters(b,motion,candidate,start,blend,flags);
  if(b->work&&b->work->room==0x203&&b->model->root.bytes&&b->model->root.size>0x17c3&&
     half(b->model->root.bytes+0x2fe)==0x206&&
-    ((rd(b->model->root.bytes+0x564)==0x21c&&(half(b->model->root.bytes+0x2f4)==2||half(b->model->root.bytes+0x2f4)==0x4b00))||
+    ((rd(b->model->root.bytes+0x564)==0x21c&&(half(b->model->root.bytes+0x2f4)==2||half(b->model->root.bytes+0x2f4)==0x4b00||
+      half(b->model->root.bytes+0x2f4)==0x6b00||half(b->model->root.bytes+0x2f4)==0x6c00))||
     (rd(b->model->root.bytes+0x564)==0x208&&
     (half(b->model->root.bytes+0x2f4)==2||half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x6b00||
      half(b->model->root.bytes+0x2f4)==0x6c00))))

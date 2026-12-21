@@ -17,6 +17,9 @@ static void check_restored_currency(void)
  C(gh_om_runtime_pickup_supported(0x203,0x3c4)&&gh_om_runtime_pickup_supported(0x203,0x3c3)&&
    gh_om_runtime_pickup_supported(0x202,0x3c4)&&!gh_om_runtime_pickup_supported(0x202,0x3c3)&&
    !gh_om_runtime_pickup_supported(0x201,0x3c4));
+ C(gh_om_runtime_pickup_supported(0x400,0x3c4)&&
+   !gh_om_runtime_pickup_supported(0x400,0x3c3)&&
+   !gh_om_runtime_pickup_supported(0x401,0x3c4));
  C(gh_om_runtime_pickup_supported(0x806,0x3c4)&&
    !gh_om_runtime_pickup_supported(0x806,0x3c3)&&
    !gh_om_runtime_pickup_supported(0x805,0x3c4));

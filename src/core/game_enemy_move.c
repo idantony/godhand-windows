@@ -3498,6 +3498,7 @@ static int r206_initial_idle(const gh_enemy202_move *, const uint8_t *);
 static int r206_initial_step(const gh_enemy202_move *, const uint8_t *);
 static int registered_r206_walk_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_r206_turn_owner(const gh_enemy202_move *,const uint8_t *);
+static int r206_shield_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_attack_sample(const gh_enemy202_move *,const uint8_t *);
 static int registered_gate_unarmed(const gh_enemy202_move *,const uint8_t *);
@@ -3745,6 +3746,7 @@ static int r203_held_shield(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_grab_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_approach_return(const gh_enemy202_move *,const uint8_t *);
+static int registered_r203_shield_wait(const gh_enemy202_move *,const uint8_t *);
 static int r202_jump75_owner(const gh_enemy202_move *,const uint8_t *);
 static int r202_melee_owner(const gh_enemy202_move *,const uint8_t *,unsigned);
 static int r202_melee_return(const gh_enemy202_move *,const uint8_t *);
@@ -4048,7 +4050,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)&&
         ((dependency==0x20b&&gh_actor_motion_r203_em0b_owner(&return_motion->b)&&
           (bound_recovery_row(s,0x1e4c)||bound_recovery_row(s,0x1e54)))||
-         (dependency==0x208&&gh_actor_motion_r203_em08_owner(&return_motion->b)&&bound_recovery_row(s,0x1ea0)));
+         (dependency==0x208&&gh_actor_motion_r203_em08_owner(&return_motion->b)&&bound_recovery_row(s,0x1ea0))||
+         (dependency==0x21c&&r203_held_shield(s,p)&&
+          (bound_recovery_row(s,0x13e8)||bound_recovery_row(s,0x13f0))));
     const int r206_wait_end=mode==0x6b00&&p[0x2f6]==1&&s->substate67_stage==105&&p[0x436]==1&&
         registered_r206_6b_recovery(s,p)&&!return_motion->step_stage&&
         !return_motion->sequence_stage&&!return_motion->sequence_pending;
@@ -7453,7 +7457,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             if(!r400_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x10a8;break;
         case 0x21a:
-            if(!r200||half(p+0x640)||p[0x2f7])return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(p[0x2f7]||((!r200||half(p+0x640))&&!r206_shield_owner(s,p)))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x10a8;
             break;
         case 0x20f:
@@ -7938,8 +7942,9 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
             case 0x21a:
                 if(!r206_turn&&(work->room!=0x200||half(p+0x640)||p[0x2f7]>1))
                     return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                /* Original 4359A0/435BA0 share EM0A's turn motion rows. */
-                /* fall through */
+                /* 435940/435B40 are indexed by (emNo - 200). Both
+                 * 21A and 248 use 2143B8/214564, even with a left shield. */
+                offset=positive?0x10d4:0x10cc;break;
             case 0x20a:offset=positive?0x864:0x85c;break;
             case 0x248:case 0x24c:case 0x21d:case 0x22c:
                 if(!registered_r400_wake_owner(s,p))return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -9812,14 +9817,14 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
         const int held_b7=carrier&&held&&held->weapon&&held->weapon->kind==0x3b7&&
             held->parent_model==&enemy->entry.initialize.model.model;
-        if(word(p+0x6ec)||(held&&!registered_r400_wake_owner(s,p)&&!r203_shield&&!equipped_em02&&!held_b7&&(!held->weapon||(!r101&&!r100&&!(r200&&r200_em0c))||
+        if(word(p+0x6ec)||(held&&!registered_r400_wake_owner(s,p)&&!r203_shield&&!(r206_approach&&dependency==0x21a)&&!equipped_em02&&!held_b7&&(!held->weapon||(!r101&&!r100&&!(r200&&r200_em0c))||
            held->weapon->kind!=(r100?0x363:r200_em0c?0x366:0x361))))
             return stop(s,0x213a5c,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_object_view *resource=&enemy->entry.resource;
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             /* The original table selects 10C0/10C4 for both middle bosses. */
-            const size_t row=registered_r400_approach(s,p)?0x10c0:late_walk?late_boss_approach_row(s,p):r202_escort?0x1578:((held&&!r203_shield)||equipped_em27)?0x4b8:(r104||r202)?0x1908:
+            const size_t row=(registered_r400_approach(s,p)||(r206_approach&&dependency==0x21a))?0x10c0:late_walk?late_boss_approach_row(s,p):r202_escort?0x1578:((held&&!r203_shield)||equipped_em27)?0x4b8:(r104||r202)?0x1908:
                 r203_partner?(dependency==0x208?0x1578:0x10c0):(boss||em52||r200_em1a)?0x10c0:
                 (r200_em0c||(dependency==0x20c&&r206_approach))?0x1ec4:em0a?0x840:side_em0f?0xd10:
                 (dependency==0x202||dependency==0x203)?0x660:0xc0;

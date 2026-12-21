@@ -32,7 +32,7 @@ static int registered_r206_entry_return(const gh_enemy202_move*s,const uint8_t*p
   registered_motion_invocation(s,0,0,0,1,1)&&bound_recovery_row(s,0x10a8);
  if(s->pending_ai_pc==0x214298)return s->substate67_stage==60&&
   (word(p+0x2f4)==0x10800||word(p+0x2f4)==0x1010800)&&
-  registered_motion_invocation(s,0,5,0,1,1)&&(bound_recovery_row(s,0x85c)||bound_recovery_row(s,0x864));
+  registered_motion_invocation(s,0,5,0,1,1)&&(bound_recovery_row(s,0x10cc)||bound_recovery_row(s,0x10d4));
  return s->pending_ai_pc==0x218c48&&(s->substate67_stage==102||s->substate67_stage==104)&&
   word(p+0x16c4)==2&&word(p+0x2f4)==0x11300&&
   registered_motion_invocation(s,0,10,0,1,1)&&bound_recovery_row(s,0x10c0);
@@ -132,13 +132,15 @@ static int r206_creep_attack(const gh_enemy202_move *s, const uint8_t *p)
  * attack query at stage 79. The issued clip stays live for both. */
 static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (s->pending_ai_pc != 0x213710 || !r206_initial_owner(s, p) || !positive_hp(p) || word(p + 0x6f0) ||
-      s->runtime.timers->loose)
+  if (s->pending_ai_pc != 0x213710)
     return 0;
   const unsigned dep = word(p + 0x564), stage = s->substate67_stage;
-  if (dep != 0x201 && dep != 0x20c)
+  if (dep == 0x21a) {
+    if (!r206_shield_owner(s,p)) return 0;
+  } else if ((dep != 0x201 && dep != 0x20c) || !r206_initial_owner(s, p) ||
+             !positive_hp(p) || word(p+0x6f0) || s->runtime.timers->loose)
     return 0;
-  const unsigned row = dep == 0x201 ? 0xc0 : 0x1ec4;
+  const unsigned row = dep == 0x201 ? 0xc0 : dep == 0x21a ? 0x10c0 : 0x1ec4;
   const gh_actor_motion_call *call = &s->substate67_motion;
   if (call->active && !call->complete)
     return stage == 72 && word(p + 0x2f4) == 0x600 &&
@@ -173,11 +175,13 @@ static int registered_r206_walk_owner(const gh_enemy202_move*s,const uint8_t*p)
   registered_motion_invocation(s,0,10,0,1,1)&&bound_recovery_row(s,0x10c0);
  return word(p+0x2f4)==0x1300;
 }
-/* Mode2's95 turn issue uses the same unarmed21A table as R200. */
+/* 21A can enter the turn from the approach walk or from idle. */
 static int registered_r206_turn_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!r206_shield_owner(s,p)||word(p+0x16c4)!=2)return 0;
  if(s->substate67_stage>=55||p[0x2f6]==1)return
-  registered_motion_invocation(s,0,5,0,1,1)&&(bound_recovery_row(s,0x85c)||bound_recovery_row(s,0x864));
- return word(p+0x2f4)==0x1000800&&registered_motion_invocation(s,0,10,0,1,1)&&bound_recovery_row(s,0x10c0);
+  registered_motion_invocation(s,0,5,0,1,1)&&(bound_recovery_row(s,0x10cc)||bound_recovery_row(s,0x10d4));
+ return registered_motion_invocation(s,0,10,0,1,1)&&
+   ((word(p+0x2f4)==0x1000800&&bound_recovery_row(s,0x10c0))||
+    (word(p+0x2f4)==0x800&&bound_recovery_row(s,0x10a8)));
 }

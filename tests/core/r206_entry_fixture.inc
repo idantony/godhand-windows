@@ -79,11 +79,11 @@ static void verify_r206_shield_entry(gh_enemy_ems*owner,gh_enemy_ems_live*live,c
   gh_actor_motion_status e=gh_enemy202_move_00208be0(&turn,enemy,&player.view,elf,elf_size);
   if(e)fprintf(stderr,"R206 turn frame%u e%d pc%X ai%X stage%u state%X\n",turn_frames,e,turn.frontier,turn.pending_ai_pc,turn.substate67_stage,word(p+0x2f4));C(!e);
   C(turn.original_returned&&m->original_call.blend_frames==5&&m->original_call.release_previous&&
-   ((m->motion.offset==word(m->b.resource+0x85c)&&m->sequence_offset==word(m->b.resource+0x860))||
-    (m->motion.offset==word(m->b.resource+0x864)&&m->sequence_offset==word(m->b.resource+0x868))));
+   ((m->motion.offset==word(m->b.resource+0x10cc)&&m->sequence_offset==word(m->b.resource+0x10d0))||
+    (m->motion.offset==word(m->b.resource+0x10d4)&&m->sequence_offset==word(m->b.resource+0x10d8))));
  }
  fprintf(stderr,"R206 turn completed%u state%X\n",turn_frames,word(p+0x2f4));
- C(turn_frames==16&&word(p+0x2f4)==0x1300);
+ C(turn_frames==11&&word(p+0x2f4)==0x1300);
  unsigned walking=0;
  for(;walking<100;walking++){
   gh_enemy202_move walk={0};C(!gh_enemy202_move_bind_navigation(&walk,&nav)&&!gh_enemy202_move_bind_scene_jump(&walk,&areas,bundle)&&!gh_enemy202_move_bind_room_state(&walk,room)&&!gh_enemy202_move_bind_opacity(&walk,&opacity));
@@ -100,11 +100,11 @@ static void verify_r206_shield_entry(gh_enemy_ems*owner,gh_enemy_ems_live*live,c
  fprintf(stderr,"R206 arrival status%d pc%X stage%u state%X noExtraMT%d\n",result,arrived.frontier,arrived.substate67_stage,word(p+0x2f4),!memcmp(&expected,&init->random,sizeof(expected)));
  C(!result&&arrived.original_returned&&!word(p+0x16c0)&&!word(p+0x2f4)&&!memcmp(&expected,&init->random,sizeof(expected)));
  gh_enemy202_move idle={0};C(!gh_enemy202_move_bind_navigation(&idle,&nav)&&!gh_enemy202_move_bind_scene_jump(&idle,&areas,bundle)&&!gh_enemy202_move_bind_room_state(&idle,room)&&!gh_enemy202_move_bind_opacity(&idle,&opacity));
- for(unsigned retry=0;retry<2;retry++){
-  gh_actor_motion_status e=gh_enemy202_move_00208be0(&idle,enemy,&player.view,elf,elf_size);
-  fprintf(stderr,"R206 nextidle retry%u status%d pc%X ai%X state%X\n",retry,e,idle.frontier,idle.pending_ai_pc,word(p+0x2f4));
-  C(e==GH_ACTOR_MOTION_UNSUPPORTED&&idle.frontier==0x211c08&&!word(p+0x2f4)&&!memcmp(&expected,&init->random,sizeof(expected)));
- }
+ C(!gh_enemy202_move_bind_player_aux_698(&idle,NULL));
+ const gh_actor_motion_status resumed=gh_enemy202_move_00208be0(&idle,enemy,&player.view,elf,elf_size);
+ fprintf(stderr,"R206 idle %d pc%X state%X blend%u\n",resumed,idle.frontier,word(p+0x2f4),m->original_call.blend_frames);
+ C(!resumed&&idle.original_returned&&m->original_call.complete&&m->original_call.release_previous&&
+   m->motion.offset==word(m->b.resource+0x10a8)&&m->sequence_offset==word(m->b.resource+0x10ac));
  *m=original;init->random=initial;init->active_camera=prior_camera;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
- printf("PASS R206 actualSetEm7/left366 timedGoto2 entry/10C0walk/16turn/100walk/arrival->idle, oneMT/46negatives/samecursor retry; next211C08 state%X\n",word(p+0x2f4));
+ printf("PASS R206 actualSetEm7/left366 timedGoto2 entry/10C0walk/11turn/100walk/arrival->idle10A8, original211C08 state%X\n",word(p+0x2f4));
 }

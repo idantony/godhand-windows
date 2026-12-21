@@ -4524,9 +4524,39 @@ static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound
     ((o->record_index==1&&frame==12)||(o->record_index==2&&frame==34));
 }
 
+#include "game_enemy_r203_shield_wait.h"
+static int r203_shield_wait_voice(const struct voice*v,const gh_sequence_sound_proof*o,const uint8_t*sample)
+{
+ const gh_actor_model*m=v->model;const gh_actor_motion*c=m?m->motion_owner:NULL;
+ if(!c||!v->source_owner||v->part_index!=-1||v->requested_bank<1||v->requested_bank!=v->info.bank||
+    v->info.program!=v->requested_program||v->variants||!gh_actor_motion_r203_em1c_binding(&c->b))return 0;
+ const unsigned program=(uint16_t)v->info.program;const int direct=v->direct_request;
+ if(direct?(program!=10&&program!=11):program!=16)return 0;
+ const uint8_t*d=v->descriptor;const unsigned slot=program==16?14:program;
+ if(w(d)!=((program<<16)|(uint16_t)v->info.bank)||w(d+4)!=0x022b0000u+slot||w(d+8)!=0x255u||
+    w(d+12)!=0x00200000u||w(d+16)!=(program==10?0x00730073u:0x00780078u)||w(d+20)!=0x005a0040u||
+    w(d+24)!=0x0064ff38u||w(d+28)!=0x00080000u||w(d+32)!=0x00010085u||
+    w(d+36)!=(program==16?0x401u:0x400u)||w(d+40)!=0xffffu||w(d+44))return 0;
+ if(sample&&(w(sample)!=(program==10?0x15e60u:program==11?0x18d60u:0x1ad80u)||
+    w(sample+4)!=11025u||w(sample+8)!=0x5fcb80ffu||w(sample+12)))return 0;
+ if(v->registered_finite_voice)return 1;
+ if(direct)return !o&&gh_enemy_r203_shield_recovery_sound_request(m,(const gh_motion_sound_request*)v->request_key);
+ const uint8_t*p=m->root.bytes,*r=c->b.resource;
+ return o&&o->model==m&&o->source_bank==1&&o->bank==1&&o->source_program==16&&o->program==16&&
+    !o->source_flags&&!o->variations&&v->request_key==&c->pending_sound&&o->resource==r&&o->resource_bytes==c->b.resource_bytes&&
+    o->sequence_offset==c->sequence_offset&&!o->record_index&&h(c->pending_sound.sequence_record)==9&&
+    (h(p+0x2f4)==0x6b00||h(p+0x2f4)==0x6c00)&&p[0x2f6]==1&&!p[0x2f7]&&
+    gh_actor_motion_matches_enemy_call(m->enemy_entry,c,2,1,0)&&c->blend_frames==10&&c->flags==2u*p[0x17c3]&&
+    c->motion.offset==w(r+0x13f0)&&c->sequence_offset==w(r+0x13f4);
+}
+
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+ if(r203_shield_wait_voice(v,origin,NULL)){
+  return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&sample->size==16&&tail->size>=16&&
+    r203_shield_wait_voice(v,origin,sample->data);
+ }
  if(r400_recovery_voice(v,origin,NULL)){
   return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
    sample->size==16&&tail->size>=16&&r400_recovery_voice(v,origin,sample->data);

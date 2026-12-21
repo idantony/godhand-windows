@@ -66,6 +66,47 @@ static int r203_shield_grab_return(const gh_enemy202_move*s,const uint8_t*p)
   s->runtime.motion->motion.frames&&card_attack_ended(s->runtime.motion,p,s->runtime.motion->motion.frames,0);
 }
 
+#include "game_enemy_r203_shield_wait.h"
+/* 43ACB8/43AF48 select one original low-bit draw and13E8/13F0.
+ * These are the shield's own MD0 recovery rows, independent of EM08. */
+static int r203_shield_wait_pair(const gh_enemy202_move*s,size_t row)
+{
+ const gh_actor_motion*m=s->runtime.motion;const uint8_t*p=s->runtime.entry->object.view.bytes;
+ return bound_recovery_row(s,row)&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+   gh_actor_motion_matches_enemy_call(s->runtime.entry,m,2,1,0);
+}
+static int registered_r203_shield_wait(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(!r203_held_shield(s,p)||!positive_hp(p)||!registered_motion(&s->runtime)||
+    invalid_registered_motion_witness(s)||!registered_own_motion_resource(s)||p[0x2f7]||
+    (s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620))return 0;
+ const unsigned stage=s->substate67_stage;
+ if(s->substate67_phase==(s->pending_ai_pc==0x23b968?0x6b:0x6c)&&
+    ((stage>=106&&stage<=109)||(stage>=5&&stage<=32)))
+  return r203_shield_wait_pair(s,0x13e8)||r203_shield_wait_pair(s,0x13f0);
+ if(half(p+0x2f4)!=(s->pending_ai_pc==0x23b968?0x6b00:0x6c00)||p[0x2f6]>1)return 0;
+ if(p[0x2f6])return r203_shield_wait_pair(s,0x13e8)||r203_shield_wait_pair(s,0x13f0);
+ if(s->substate67_motion.active)return
+  (s->reaction_resource_offset==0x13e8||s->reaction_resource_offset==0x13f0)&&
+  gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,&s->substate67_motion,s->runtime.motion,
+    s->reaction_resource_offset,s->reaction_resource_offset+4,0,10,2u*p[0x17c3],1);
+ const gh_actor_motion*m=s->runtime.motion;
+ if(bound_recovery_row(s,0x1550)&&gh_actor_motion_matches_enemy_call(s->runtime.entry,m,0,1,0)&&
+    !m->blend_frames&&m->motion.frames==71&&card_attack_ended(m,p,71,0))return 1;
+ return r203_shield_wait_pair(s,0x10a8)||r203_shield_wait_pair(s,0x10b0)||r203_shield_wait_pair(s,0x10c0)||
+    r203_shield_wait_pair(s,0x13e8)||r203_shield_wait_pair(s,0x13f0);
+}
+int gh_enemy_r203_shield_recovery_sound_request(const gh_actor_model*m,const gh_motion_sound_request*q)
+{
+ if(!m||!q||m->native_identity!=m||!m->enemy_entry||!m->enemy_entry->reaction_move)return 0;
+ const gh_enemy202_move*s=m->enemy_entry->reaction_move;const uint8_t*p=m->root.bytes;
+ return s->runtime.entry==m->enemy_entry&&s->runtime.motion==m->motion_owner&&registered_r203_shield_wait(s,p)&&
+    r203_shield_wait_pair(s,0x13e8)&&s->substate67_stage==109&&q==&s->reaction_sound&&q->model==m&&
+    q->actor==&m->enemy_entry->object.view&&q->bank==1&&!q->other_actor&&!q->part&&!q->argument7&&!q->argument8&&
+    !q->sequence_owner&&!q->sequence_record_index&&!q->sequence_surface&&!memcmp(q->sequence_record,(const uint8_t[12]){0},12)&&
+    !word(p+0x424)&&(q->program==10||q->program==11);
+}
+
 /* 444770[8] -> 265808. 444BD0[3] -> 267538 does not use
  * EM0B's facing check before its first draw. The phase-zero guard
  * requires the original empty +700 slot, including on a retry. */
