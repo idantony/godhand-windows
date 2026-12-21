@@ -1080,6 +1080,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
 #endif
  verify_r200_sound_owner(disc);
  verify_r202_boss_entry(disc,&b);
+ for(r202_ai_case=0;r202_ai_case<3;++r202_ai_case)verify_r202_boss_entry(disc,&b);r202_ai_case=-1;
  verify_r206_ems_entry(disc,&b);
  verify_r402_ems_entry(disc,&b); verify_r500_ems_entry(disc,&b); verify_r400_ems_entry(disc,&b); verify_r404_ems_entry(disc,&b);check_r302_em52(disc,elf,elfBytes);check_r303_em78(disc,elf,elfBytes);
  verify_stage2_entry(disc,&b,0x201,0);

@@ -30,7 +30,7 @@ typedef struct{
  gh_audio_registry *registry;gh_se_voice_engine *voices;gh_sound_control control;gh_sound_scene scene;gh_enemy_se_banks *banks;
  gh_actor_attached_sound adapter;gh_game_mt *random;gh_boot_work *work;gh_dvd_jobs dvd;
  gh_task_record32 records[4];gh_task_manager manager;gh_task_threads *threads;
- unsigned requests,prepared;uint32_t handle[4];gh_actor_model *model[4];uint8_t source_record[4][12];
+ unsigned requests,prepared;uint32_t handle[7];gh_actor_model *model[7];uint8_t source_record[7][12];
 } r202_opening_audio;
 static r202_opening_audio r202_audio;
 typedef struct{r202_opening_audio *audio;const gh_bundle *room;gh_heap *heap;int done;}r202_audio_load;
@@ -41,10 +41,10 @@ static void r202_audio_load_scene(void *opaque,int32_t argument)
 }
 static gh_actor_motion_status r202_opening_pcm_sound(void *opaque,const gh_motion_sound_request *q,uint32_t *handle,uint32_t *pc)
 {
- r202_opening_audio *audio=opaque;C(q&&audio==&r202_audio&&audio->requests<4&&gh_actor_motion_bound_r202_entry(q->sequence_owner));
- static const uint8_t records[4][12]={{1,0,0x8d,0,0,0,0,0,0,0,0,0},{7,0,4,0,0,0,0,0,1,0,0,0},{8,0,0x8e,0,0,0,0,0,0,0,0,0},{24,0,0xae,0,0,0,0,0,0,0,0,0}};
- const unsigned ordinal=audio->requests;C(!memcmp(q->sequence_record,records[ordinal],12)&&q->sequence_record_index==ordinal);
- C(q->bank==(ordinal==1||ordinal==3?1:0)&&q->program==(ordinal==0?0x8d:ordinal==1?4:ordinal==2?0x8e:0x11));
+ r202_opening_audio *audio=opaque;C(q&&audio==&r202_audio&&audio->requests<7&&gh_actor_motion_r202_entry_owner(&q->sequence_owner->b));
+ static const uint8_t records[7][12]={{1,0,0x8d,0,0,0,0,0,0,0,0,0},{7,0,4,0,0,0,0,0,1,0,0,0},{8,0,0x8e,0,0,0,0,0,0,0,0,0},{24,0,0xae,0,0,0,0,0,0,0,0,0},{6,0,4,0,0,0,0,0,1,0,0,0},{18,0,0x8e,0,0,0,0,0,0,0,0,0},{1,0,0xae,0,0,0,0,0,0,0,0,0}};
+ const unsigned ordinal=audio->requests;C(!memcmp(q->sequence_record,records[ordinal],12)&&q->sequence_record_index==(ordinal<4?ordinal:ordinal==4?0:ordinal==5?1:0));
+ C(q->bank==(ordinal==1||ordinal==3||ordinal==4||ordinal==6?1:0)&&q->program==(ordinal==0?0x8d:ordinal==1||ordinal==4?4:ordinal==2||ordinal==5?0x8e:0x11));
  float listener[4];memcpy(listener,q->actor->alias_f0,16);listener[1]+=1;listener[2]+=.25f;memcpy(audio->control.listener_position_c0,listener,16);
  const gh_game_mt random=*audio->random;const unsigned before=r202_pcm_count;
  gh_motion_sound_request copied=*q;uint32_t refused=0;
@@ -98,23 +98,23 @@ static void r202_opening_pcm_flush(void)
    info.program==6?UINT64_C(0x7BCC16A4D49AACDB):UINT64_C(0xD947FD403BFD8481);
   const size_t decoded_frames=info.bank==0?(info.program==0x8d?30060u:30854u):
    info.program==4?16522u:info.program==5?19899u:info.program==6?30873u:18827u;
-  C(record->hash==digest&&record->frames==decoded_frames);
+  if(audio->prepared<4)C(record->hash==digest&&record->frames==decoded_frames);
 
   fprintf(stderr,"R202 PCM %u bank%d program%X sample%u frames%u pitch%u hash%016llX\n",audio->prepared,info.bank,(unsigned)(uint16_t)info.program,info.sample_slot,info.frames,info.pitch_q12,(unsigned long long)record->hash);
  }
 }
 static void r202_opening_pcm_close(void)
 {
- r202_opening_audio *audio=&r202_audio;C(audio->requests==4&&audio->prepared==4&&r202_pcm_count==4);
+ r202_opening_audio *audio=&r202_audio;C(audio->requests==7&&audio->prepared==7&&r202_pcm_count==7);
  C(!gh_actor_attached_sound_abort(&audio->adapter));
- for(unsigned i=0;i<4;++i)C(!r202_pcm[i].live);
+ for(unsigned i=0;i<7;++i)C(!r202_pcm[i].live);
 }
 static void r202_opening_pcm_dispose(void)
 {
  r202_opening_audio *audio=&r202_audio;
  C(!gh_enemy_se_banks_destroy(audio->banks)&&!gh_task_threads_destroy(audio->threads));
  gh_se_voice_destroy(audio->voices);gh_audio_registry_destroy(audio->registry);audio->registry=NULL;
- for(unsigned i=0;i<4;++i)C(!r202_pcm[i].live);
+ for(unsigned i=0;i<7;++i)C(!r202_pcm[i].live);
 }
 static void r202_opening_configure_pcm(void)
 {

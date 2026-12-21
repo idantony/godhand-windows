@@ -1,5 +1,8 @@
 #include "game_actor_motion_r202_entry.h"
 #include "game_player_factory.h"
+#ifdef GH_TEST_R202_OPENING_PCM
+static gh_game_title_player *r202_opening_live_player;
+#endif
 static unsigned r202_opening_half(const uint8_t *p){return p[0]|(unsigned)p[1]<<8;}
 /* Optional real sound provider: the default component preserves CORE8D's
  * genuine missing-consumer frontier. A provider can exercise all four cues. */
@@ -8,6 +11,7 @@ static void *r202_opening_real_context;
 static void (*r202_opening_voice_open)(gh_disc *,const gh_enemy_actor_bindings *,const gh_bundle *,const void *,size_t);
 static void (*r202_opening_voice_flush)(void);
 static void (*r202_opening_voice_close)(void);
+static void (*r202_opening_continue)(gh_enemy_actor*,const gh_title_player_view*,const gh_object_opacity_environment*,const gh_cloth_step_bindings*,gh_player_shared_vector*,const gh_player_target_bindings*,const gh_enemy_actor_bindings*,const void*,size_t);
 static gh_player_target_status r202_opening_resolve(void *opaque,uint32_t handle,gh_title_player_view *view,uint32_t *pc)
 {
  const gh_room_pools *pools=opaque;
@@ -19,11 +23,17 @@ static gh_player_target_status r202_opening_resolve(void *opaque,uint32_t handle
  }
  *pc=0x291518;return GH_PLAYER_TARGET_ARGUMENT;
 }
+#include "r202_ai_fixture.inc"
 static void verify_r202_boss_opening(gh_disc *disc,gh_enemy_ems *owner,const gh_enemy_actor_bindings *b,
  const gh_bundle *room,const void *elf,size_t elf_size)
 {
  gh_game_init_state *init=b->entry.init;gh_boot_work *work=b->entry.work;gh_room_pools *pools=b->entry.pools;uint32_t pc=0;
- gh_game_title_player player={0};int present=0;C(!gh_game_player_construct_00312f00(&player,pools,work,&present)&&present);
+#ifdef GH_TEST_R202_OPENING_PCM
+ static gh_game_title_player player;player=(gh_game_title_player){0};
+#else
+ gh_game_title_player player={0};
+#endif
+ int present=0;C(!gh_game_player_construct_00312f00(&player,pools,work,&present)&&present);
  put(player.view.bytes+0x548,0x00330064);const float player_xyz[]={0,0,-8};memcpy(player.view.alias_f0,player_xyz,12);memcpy(player.view.bytes+0x630,player_xyz,12);
  /* Actual R202 has no PFD and an empty SCA. No fabricated nav/area units. */
  gh_game_pl_camera camera={0};gh_game_camera *prior=init->active_camera;
@@ -44,7 +54,9 @@ static void verify_r202_boss_opening(gh_disc *disc,gh_enemy_ems *owner,const gh_
  const uint32_t flags=word((uint8_t*)work+0x5e4);put((uint8_t*)work+0x5e4,flags&~0x20000000u); /* Enable actual root motion. */
  if(r202_opening_voice_open)r202_opening_voice_open(disc,b,room,elf,elf_size);
  motion->b.sound=r202_opening_real_sound;motion->b.sound_context=r202_opening_real_context;
- unsigned frames=0,phases=0;gh_enemy202_move move={0};
+ unsigned frames=0,phases=0;
+ if(r202_ai_case>=0){verify_r202_ai(enemy,&player,room,elf,elf_size,&opacity,&cloth,&pivot,&targets);goto r202_ai_done;}
+ gh_enemy202_move move={0};
  for(;frames<240;++frames){
   if(frames)move=(gh_enemy202_move){0};
   C(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_targets(&move,&targets));
@@ -65,8 +77,14 @@ static void verify_r202_boss_opening(gh_disc *disc,gh_enemy_ems *owner,const gh_
   if(raw[0x2f6]==3&&frames>140){C(r202_opening_half(raw+0x568)==10);C(!gh_enemy_ems_start_stamp_action_00295ce8(owner,init,0,&pc));}
  }
  if(r202_opening_real_sound)C(frames<240&&word(raw+0x2f4)==0x7500u&&(phases&0xf)==0xf);
+ if(r202_opening_continue)r202_opening_continue(enemy,&player.view,&opacity,&cloth,&pivot,&targets,b,elf,elf_size);
+r202_ai_done:
  if(r202_opening_voice_close)r202_opening_voice_close();motion->b.sound=old_sound;motion->b.sound_context=old_context;
  put((uint8_t*)work+0x5e4,flags);init->active_camera=prior;
+#ifdef GH_TEST_R202_OPENING_PCM
+ r202_opening_live_player=&player;
+#else
  C(!gh_game_title_player_release(&player));
+#endif
  printf("PASS R202 real77 initial C1/root physical step%s; phases%X frames%u\n",r202_opening_real_sound?"/all4 real sounds/wait/StartAction-to75":"/authentic CORE8D missing-consumer and same-cursor retry",phases,frames);
 }

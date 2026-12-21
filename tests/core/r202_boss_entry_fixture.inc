@@ -1,9 +1,12 @@
 #include "game_effects_frame.h"
 #include "r202_boss_opening_fixture.inc"
+#include "r202_escort_fixture.inc"
 #ifdef GH_TEST_R202_OPENING_PCM
 #include "r202_boss_opening_voice_fixture.inc"
-#endif
+#include "r202_boss_jump_fixture.inc"
+#else
 static uint32_t r202_entry_clock(void *opaque){uint32_t *value=opaque;return ++*value;}
+#endif
 static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
  size_t room_size=0,em_size=0,core_size=0,aux_size=0;uint8_t *room_data=load(disc,"st2/r202.dat",&room_size),
@@ -49,7 +52,7 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  gh_em_resource_bindings rb={.em=&placements,.room=&room,.room_objects=objects,.work=&work,.scenario14=&scenario};
 #ifdef GH_TEST_R202_OPENING_PCM
  r202_opening_configure_pcm();r202_opening_pcm_open(disc,&b,&bundle,elf,elf_size);
- b.entry.banks=r202_audio.banks;r202_opening_voice_open=NULL;
+ b.entry.banks=r202_audio.banks;r202_opening_continue=verify_r202_boss_jump;r202_opening_voice_open=NULL;
 #endif
  gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b};gh_enemy_ems *owner=NULL;int detail=0;
  C(gh_em_resources_00294ca0(&prefix,&rb)==GH_PLACE_UNSUPPORTED&&prefix.prefix_complete&&prefix.frontier==0x2905d0);
@@ -111,14 +114,26 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
    if(bad==3)wrong.object_kind=0x202;if(bad==4)wrong.entry_number=63;
    C(!gh_enemy203_is_r202_entry(&wrong,bad==5?0x104:0x202));}
  }
+ /* Keep the two escorts' random draws out of the independent leader cases. */
+ if(r202_ai_case<0)verify_r202_escort(owner,&b,&room,elf,elf_size);
  verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
  unsigned emitters=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v={0};if(gh_effect_create_emitter_at(effects,i,&v))continue;
+  if(!v.actor){C(!v.selector&&!v.model&&(word(v.payload+0x18c)&0xffffu)==3&&gh_effect_ambient_row_is_bound(effects,word(v.payload+0x18c)>>16,v.record));continue;}
+  if(word(v.payload+0x18c)==0x00020058u){C(gh_effect_stamp19_death_part_is_bound(&v));continue;}
   C(v.actor==&live[0].actor->view&&v.selector==v.actor&&v.model==live[0].model&&v.part==live[0].model->parts+29&&
     gh_effect_em03_emitter_is_bound(effects,&v));++emitters;}C(emitters==3);
+ gh_game_effects_frame fx_frame={0};
+#ifdef GH_TEST_R202_OPENING_PCM
+ gh_effects_frame_globals *globals=&r202_jump_fx_globals;
+
+ const gh_effects_frame_bindings update={.storage=storage,.work=&work,.init=init,.globals=globals,.profile=&r202_jump_fx_profile,
+   .current_player=&r202_opening_live_player->view,.clock=r202_jump_clock,.clock_context=&r202_jump_fx_clock,.atan_coeff=envelope.atan_coeff,.actors=&actors,.policy=GH_STATIC_BINARY32_REFERENCE};
+#else
  gh_effects_frame_globals globals={0};C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
- gh_game_scene_aux profile={0};uint32_t clock=0;gh_game_effects_frame fx_frame={0};
+ gh_game_scene_aux profile={0};uint32_t clock=0;
  const gh_effects_frame_bindings update={.storage=storage,.work=&work,.init=init,.globals=&globals,.profile=&profile,
    .clock=r202_entry_clock,.clock_context=&clock,.atan_coeff=envelope.atan_coeff,.actors=&actors,.policy=GH_STATIC_BINARY32_REFERENCE};
+#endif
  for(unsigned i=0;i<3;++i){gh_effect_status frame_status=gh_game_effects_frame_update_0030f228(&fx_frame,&update);
   if(frame_status)fprintf(stderr,"R202 FX step%u status%u pc%X emitter%u esp%u\n",i,frame_status,fx_frame.frontier,fx_frame.emitter_index,fx_frame.esp_index);C(!frame_status);}
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));
@@ -152,6 +167,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));
 #ifdef GH_TEST_R202_OPENING_PCM
  r202_opening_pcm_dispose();
+#endif
+#ifdef GH_TEST_R202_OPENING_PCM
+ C(!gh_game_title_player_release(r202_opening_live_player));r202_opening_live_player=NULL;
 #endif
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
