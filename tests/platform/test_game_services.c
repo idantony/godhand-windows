@@ -66,7 +66,12 @@ static void warm_stage_reentry(context *c){
  scene.effects->native_shutdown=1;scene.effects->event_registered_41c=1;
  CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY&&scene.effects->native_shutdown);
  scene.effects->event_registered_41c=0;
- CHECK(!gh_game_services_prepare_main_reentry(c->services)&&!scene.effects->native_shutdown);
+ gh_camera_envelope *camera=c->bindings.camera_envelope;
+ const gh_actor_model *original=camera->player_model;CHECK(original);
+ gh_actor_model other={0};camera->player_model=&other;
+ CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY&&camera->player_model==&other);
+ camera->player_model=NULL;
+ CHECK(!gh_game_services_prepare_main_reentry(c->services)&&!scene.effects->native_shutdown&&camera->player_model==original);
  c->bindings.assets->core_size--;
  CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY);
  c->bindings.assets->core_size=core_size;
@@ -188,7 +193,8 @@ int main(int argc,char**argv){
   if(borrowed){CHECK(gh_game_children_create(NULL,&children)==GH_CHILD_OK);original_child=children;}
   assets=(gh_game_assets){.work=&work,.dvd=&dvd,.heap=heap,.threads=threads};loop=(gh_game_loop){.work=&work,.threads=threads};
   uint8_t em_set_first_byte=0xa5;context c={.disc=disc};gh_movie_pool*movie_pool;CHECK(gh_movie_pool_create_002b4960(&movie_pool)==GH_MOVIE_OK);CHECK(gh_audio_registry_create(&c.audio)==GH_AUDIO_OK);assets.sound_context=&c;assets.sound_startup=sound;
-  c.bindings=(gh_game_services_bindings){.assets=&assets,.loop=&loop,.init=init,.stage=stage,.children=&children,.save=save,.rate=&rate,.work=&work,.threads=threads,.id=id,.id_global=&id_global,.runtime=&runtime,.font=&font,.menu=&menu,.core_bin=core,.core_bin_size=core_bytes,.language=&bundle,.sound_control=&c.sound_control,.movie_pool=movie_pool,.audio_registry=c.audio,.em_set_first_byte=&em_set_first_byte,.sound_scene=&c.sound_scene,.event=&c.event,.display=&c.display,.fade=&c.fade};
+  gh_camera_envelope camera={.loaded=1};
+  c.bindings=(gh_game_services_bindings){.camera_envelope=&camera,.assets=&assets,.loop=&loop,.init=init,.stage=stage,.children=&children,.save=save,.rate=&rate,.work=&work,.threads=threads,.id=id,.id_global=&id_global,.runtime=&runtime,.font=&font,.menu=&menu,.core_bin=core,.core_bin_size=core_bytes,.language=&bundle,.sound_control=&c.sound_control,.movie_pool=movie_pool,.audio_registry=c.audio,.em_set_first_byte=&em_set_first_byte,.sound_scene=&c.sound_scene,.event=&c.event,.display=&c.display,.fade=&c.fade};
   c.gate=(gh_game_gate){.work=&work,.dvd=&dvd,.threads=threads,.game_state=loop.game_state};int32_t slot;
   CHECK(gh_task_threads_start(threads,0,main_task,&c,0,&slot)==GH_THREAD_OK&&slot==0);
   CHECK(gh_task_threads_start(threads,2,assets_task,&c,0,&slot)==GH_THREAD_OK&&slot==2);

@@ -11965,6 +11965,9 @@ static gh_game_services_status stage_reentry_ready(gh_game_services *s){
  for(unsigned i=0;i<4;i++)if(s->pools.vectors[i].allocation.pointer)return fail(s,GH_SERVICES_BUSY,0x2a94f0,0);
  for(unsigned i=0;i<3;i++)if(s->pools.arenas[i].allocation.pointer)return fail(s,GH_SERVICES_BUSY,0x2a94f0,0);
  for(unsigned i=0;i<2;i++)if(s->pools.blocks[i].allocation.pointer)return fail(s,GH_SERVICES_BUSY,0x2a94f0,0);
+ const gh_camera_envelope *camera=s->b.camera_envelope;
+ if(camera&&(!camera->loaded||(camera->player_model&&camera->player_model!=&s->player_model)))
+  return fail(s,GH_SERVICES_BUSY,0x13a7d8,0);
  gh_id_error error=gh_game_cockpit_stage_reset_ready(s->cockpit,*s->b.runtime,s->b.id);
  if(error)return fail(s,GH_SERVICES_BUSY,0x2acc70,error);
  return GH_SERVICES_OK;
@@ -11982,6 +11985,10 @@ gh_game_services_status gh_game_services_prepare_main_reentry(gh_game_services *
    return fail(s,GH_SERVICES_BUSY,0x305a68,0);
   s->effects=(gh_game_effects){0};
  }
+ /* The envelope persists across Main. Reconnect the same model slot
+  * dropped by bulk retirement, without reloading the camera presets. */
+ if(s->b.camera_envelope&&gh_game_camera_envelope_bind_model(s->b.camera_envelope,&s->player_model))
+  return fail(s,GH_SERVICES_BUSY,0x13a7d8,0);
  s->stage_attempted=0;s->stage_completed=0;s->stage_reentry_armed=1;s->soft_reset_owners_stage=0;
  s->frontier=0;s->detail=0;s->status=GH_SERVICES_OK;return GH_SERVICES_OK;
 }
@@ -15616,6 +15623,8 @@ gh_game_services_status gh_game_services_soft_reset_owners_0030f5f0(gh_game_serv
   /* Authenticate the complete supported graph before dropping any borrow.
    * New actor families must supply their own native bulk-reset disposal. */
   if(s->b.init->enemy_top||s->deferred_enemies||s->om_factory.count||s->om_factory.runtime_pending||s->om_factory.placement_pending){*frontier=0x30f8b0;return GH_SERVICES_FRONTIER;}
+  if(s->b.camera_envelope&&s->b.camera_envelope->player_model&&
+     s->b.camera_envelope->player_model!=&s->player_model){*frontier=0x13a7d8;return GH_SERVICES_FRONTIER;}
   if((s->child_tail.complete||s->work5f8)&&
      (!s->child_tail.complete||s->child_tail.child!=&s->player_child||
       s->child_tail.work5f8!=&s->work5f8||s->work5f8!=&s->player_child)){
