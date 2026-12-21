@@ -885,6 +885,13 @@ static int ambient_position_profile(gh_effect_view record)
 {
     const uint8_t*r=record.bytes;
     if(!r||record.size!=0x2f0)return 0;
+    /* R504 SSD1 rows 25 and 28 have the same 301C20 position
+     * operation with two different initial centers. */
+    if(word(r)==0x1e36c010u&&word(r+4)==0xa00000u&&word(r+0xbc)==0xff0801u){
+        uint64_t hash=UINT64_C(14695981039346656037);
+        for(unsigned i=0;i<0x2f0;i++)hash=(hash^r[i])*UINT64_C(1099511628211);
+        return hash==UINT64_C(0x2677a651366b8be8)||hash==UINT64_C(0x361b798ce6af0709);
+    }
     /* R202 SSD0 row2: same original301C20 radial operation, type0,
      * X/Z amplitude9. The caller additionally proves canonical SSD ownership. */
     if(word(r)==0x1efe0010u&&word(r+4)==0x00a00000u&&word(r+0xbc)==0x00ff0801u&&
@@ -901,9 +908,10 @@ static int ambient_position_profile(gh_effect_view record)
         word(r+0x2ac)==0x40333333u&&word(r+0x2b0)==0x32000000u&&
         !word(r+0x2b4)&&word(r+0x2b8)==0x46u;
 }
-int gh_effect_ambient_position_bound(gh_game_effects *effects,gh_effect_view record)
+int gh_effect_ambient_position_bound(gh_game_effects *effects,uint32_t tag,gh_effect_view record)
 {
-    return ambient_position_profile(record)&&gh_effect_ambient_row_is_bound(effects,0,record);
+    return (tag&0xffffu)==3u&&ambient_position_profile(record)&&
+        gh_effect_ambient_row_is_bound(effects,tag>>16,record);
 }
 
 int gh_effect_event_radial_record_bound(const gh_game_effects *effects,gh_effect_view record)
@@ -1083,7 +1091,7 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const int collateral=v->type==0&&!v->actor&&!v->selector&&
         (gh_effect_core_radial_record_bound(effects,v->record)||
          gh_effect_event_radial_record_bound(effects,v->record)||
-         (word(v->payload+0x23a)==3&&gh_effect_ambient_position_bound(effects,v->record)));
+         gh_effect_ambient_position_bound(effects,word(v->payload+0x23a),v->record));
     const int roulette=word(v->payload+0x23a)==0x002e0000u&&
         gh_effect_roulette_release_radial_row(v->record)&&
         gh_effect_player_attachment_esp_is_bound(effects,v);

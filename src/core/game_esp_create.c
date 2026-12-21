@@ -143,7 +143,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      !emitter->model&&!emitter->part&&
      (gh_effect_core_radial_record_bound(c->b.storage.effects,emitter->record)||
       gh_effect_event_radial_record_bound(c->b.storage.effects,emitter->record)||
-      (w(source+0x18c)==3&&gh_effect_ambient_position_bound(c->b.storage.effects,emitter->record)));
+      gh_effect_ambient_position_bound(c->b.storage.effects,w(source+0x18c),emitter->record));
   const int event_spark=!r[0x133]&&h(source+0x18c)==6&&emitter->actor&&!emitter->selector&&
      gh_effect_event_ev14_el5a_row(emitter->record)&&
      (gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL)||

@@ -7951,11 +7951,23 @@ static int event_ev14_warp_row(uint32_t tag,gh_effect_view row)
  uint64_t h=UINT64_C(0xcbf29ce484222325);
  for(unsigned i=0;i<0x2f0;i++)h=(h^row.bytes[i])*UINT64_C(0x100000001b3);
  return (tag==0x60006u&&h==UINT64_C(0xfeec2ab8e637c2f3))||
-        (tag==0x90006u&&h==UINT64_C(0x3e23c9a188968517));
+        (tag==0x90006u&&h==UINT64_C(0x3e23c9a188968517))||
+        (tag==0x10006u&&h==UINT64_C(0xd8dbf88b7e943d09))||
+        (tag==0xf0006u&&h==UINT64_C(0x3e7bf25629860704));
 }
 int gh_effect_event_curve_bound(const gh_game_effects *e,uint32_t tag,uint32_t mode,gh_effect_view row)
 {
- if((tag!=0x60006u&&tag!=0x90006u)||mode!=0x24ffu+(tag>>16)||!row.bytes||!event_owns_row(e,tag,row))return 0;
+ if(mode!=0x24ffu+(tag>>16)||!row.bytes||!event_owns_row(e,tag,row))return 0;
+ /* EV25 indexes the displayed buffer directly. Its first row precedes
+  * the ESP08 sprites and never requests a 3C00 capture. */
+ if(tag==0x10006u||tag==0xf0006u){
+  gh_effect_view est;
+  const unsigned count=tag==0x10006u?5:18;
+  return row.bytes[0x133]==0x12&&event_ev14_warp_row(tag,row)&&
+     !gh_effect_est_at_00306030(e,6,tag>>16,&est)&&est.bytes&&
+     est.size>=16+count*0x2f0&&w(est.bytes+4)==count&&row.bytes==est.bytes+16;
+ }
+ if(tag!=0x60006u&&tag!=0x90006u)return 0;
  const uint8_t *r=row.bytes;
  if(r[0x133]==0x12){
   gh_effect_view est;
@@ -8320,7 +8332,7 @@ gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *e,unsigned slot
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
 }
-/* Registered parentless world warp keeps its original source/descriptor
+/* A registered parentless world warp keeps its original source/descriptor
  * through emitter unlink. It is not the attached EV09 EL12 producer. */
 int gh_effect_event_ev14_el5a_esp_bound(const gh_game_effects*e,const gh_effect_esp_view*v)
 {
@@ -9033,7 +9045,21 @@ gh_effect_status gh_effect_create_esp_trail_edges_002f6740(gh_game_effects *e,un
  return GH_EFFECT_OK;
 }
 
-gh_effect_status gh_effect_create_esp_pause_002fbe50(gh_game_effects*e,unsigned slot,uint32_t serial,uint32_t*f){if(!f)return GH_EFFECT_ARGUMENT;*f=0;gh_effect_esp_view v;gh_effect_status status=gh_effect_create_esp_at(e,slot,&v);if(status||v.serial!=serial||!v.initialized)return GH_EFFECT_ARGUMENT;if(!esp_vtable(v.type)||((v.actor||v.selector)&&!sprite_binding(v.record,v.actor,v.selector)&&!gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector)&&!gh_effect_attack_esp_is_bound(e,&v)&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!gh_effect_player_attachment_esp_is_bound(e,&v)&&!gh_effect_devil_esp_is_bound(e,&v)&&!gh_effect_enemy_light_esp_is_bound(e,&v)&&(!gh_effect_emad_esp_is_bound(e,&v)&&!((gh_effect_em03_esp_is_bound(e,&v)||gh_effect_r500_drinking_esp_is_bound(e,&v))||gh_effect_registered_object_esp_is_bound(e,&v))))){*f=0x2fbe50;return GH_EFFECT_UNSUPPORTED;}
+/* The EV07 erasure key releases mode 2 from the same EL10 attachment.
+ * The identical row layout in a different room bank is a different effect. */
+int gh_effect_el10_erase_bound(gh_game_effects *e,gh_effect_view row,
+ const gh_title_player_view *actor,const gh_title_player_view *selector)
+{
+ if(!e||!e->event_registered_41c||!actor||selector!=actor||
+    !gh_effect_event_part_is_bound(row,actor,selector)||
+    row.bytes[0xbe]!=29||w(row.bytes+0x2a0)!=0x06100000u)return 0;
+ gh_effect_view est;
+ if(gh_effect_est_at_00306030(e,1,2,&est)||!est.bytes||est.size<16+4*0x2f0||w(est.bytes+4)!=4)return 0;
+ const uint8_t *first=est.bytes+16;
+ return row.bytes==first||row.bytes==first+2*0x2f0||row.bytes==first+3*0x2f0;
+}
+
+gh_effect_status gh_effect_create_esp_pause_002fbe50(gh_game_effects*e,unsigned slot,uint32_t serial,uint32_t*f){if(!f)return GH_EFFECT_ARGUMENT;*f=0;gh_effect_esp_view v;gh_effect_status status=gh_effect_create_esp_at(e,slot,&v);if(status||v.serial!=serial||!v.initialized)return GH_EFFECT_ARGUMENT;if(!esp_vtable(v.type)||((v.actor||v.selector)&&!(w(v.payload+0x23a)==0x00020001u&&w(v.payload+0x10c)==2&&gh_effect_el10_erase_bound(e,v.record,v.actor,v.selector))&&!sprite_binding(v.record,v.actor,v.selector)&&!gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector)&&!gh_effect_attack_esp_is_bound(e,&v)&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!gh_effect_player_attachment_esp_is_bound(e,&v)&&!gh_effect_devil_esp_is_bound(e,&v)&&!gh_effect_enemy_light_esp_is_bound(e,&v)&&(!gh_effect_emad_esp_is_bound(e,&v)&&!((gh_effect_em03_esp_is_bound(e,&v)||gh_effect_r500_drinking_esp_is_bound(e,&v))||gh_effect_registered_object_esp_is_bound(e,&v))))){*f=0x2fbe50;return GH_EFFECT_UNSUPPORTED;}
  /* Supported constructors create no ESPchildren and the only supportedattach
   * API accepts emitterparents. Unknown rawchild/parent tokens remainstrict. */
  if(w(v.payload+4)||w(v.payload+8)||w(v.payload+0xc)||w(v.payload+0x10)){*f=0x2b5cf0;return GH_EFFECT_UNSUPPORTED;}status=gh_effect_create_esp_unlink_002b5ec0(e,slot,serial);if(status){*f=0x2b5ec0;return status;}unsigned off=(slot>>5)*4;uint32_t bit=UINT32_C(0x80000000)>>(slot&31);ww(e->native->esp+0x100080+off,w(e->native->esp+0x100080+off)|bit);return GH_EFFECT_OK;}

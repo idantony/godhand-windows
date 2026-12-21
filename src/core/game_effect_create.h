@@ -205,6 +205,8 @@ int gh_effect_r101_door_break_part_is_bound(gh_effect_view,const gh_title_player
  const gh_title_player_view *);
 int gh_effect_event_actor_root_is_bound(gh_effect_view,const gh_title_player_view *,const gh_title_player_view *);
 int gh_effect_event_without_part_is_bound(gh_effect_view,const gh_title_player_view *,const gh_title_player_view *);
+int gh_effect_el10_erase_bound(gh_game_effects *,gh_effect_view,
+ const gh_title_player_view *,const gh_title_player_view *);
 int gh_effect_event_part_is_bound(gh_effect_view,const gh_title_player_view *,
  const gh_title_player_view *);
 /* Actual1024-slot ESP companion. Verified type6/type1A constructors are admitted;

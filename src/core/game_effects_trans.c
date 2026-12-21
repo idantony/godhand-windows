@@ -598,7 +598,7 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
  if(projected){
     const int event=gh_effect_event_attached_child_is_bound(s->b.storage.effects,v);
     const int world_warp=gh_effect_event_ev14_warp_bound(s->b.storage.effects,v);
-    if(p[0x2e2]!=((event||world_warp)?1:0)||(!v->actor&&!world_warp)||(!event&&!world_warp&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v)&&
+    if(p[0x2e2]!=(world_warp?v->record.bytes[0x18e]:event?1:0)||(!v->actor&&!world_warp)||(!event&&!world_warp&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v)&&
        !gh_effect_player_attachment_esp_is_bound(s->b.storage.effects,v)&&
        !gh_effect_devil_esp_is_bound(s->b.storage.effects,v)))
        return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);

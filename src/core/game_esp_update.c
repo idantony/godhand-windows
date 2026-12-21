@@ -358,7 +358,8 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  if(v.type==2&&((!event_floor&&!gh_effect_attack_esp_is_bound(b->storage.effects,&v))||w(p+0x2c4)!=(event_floor?0u:2u)||w(p+0x2c8)||p[0x2d4]||
     (w(p+0x2cc)&~(event_floor?7u:5u))))return stop(c,0x2e2800,GH_EFFECT_UNSUPPORTED);
  /* 2F01B8 calls the base Move before three optional oscillations. */
- if(v.type==0x12&&(rf(p+0x2c8)!=0.0f||rf(p+0x2cc)!=0.0f||rf(p+0x2dc)!=0.0f))
+ const int oscillate=v.type==0x12&&(rf(p+0x2c8)!=0.0f||rf(p+0x2cc)!=0.0f||rf(p+0x2dc)!=0.0f);
+ if(oscillate&&!gh_effect_event_ev14_warp_bound(b->storage.effects,&v))
     return stop(c,0x2f01b8,GH_EFFECT_UNSUPPORTED);
  if(!c->identity&&v.type==0x26){
   uint32_t pc=0;gh_effect_status anchored=gh_effect_create_esp26_anchor_002f9dc8(b->storage.effects,slot,serial,&pc);
@@ -512,6 +513,26 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  if(c->stage==16&&v.type==0x13){
     gh_effect_status status=update_13(c,p);
     if(status)return status;
+ }
+ if(oscillate){
+    /* 2F01B8 samples the current angle, then advances it once. The
+     * second and third axes use the original scalar cosine path. */
+    const unsigned amplitude[]={0x2b0,0x2b4,0x2d0},output[]={0x2b8,0x2bc,0x2d4};
+    const unsigned phase[]={0x2c0,0x2c4,0x2d8},step[]={0x2c8,0x2cc,0x2dc};
+    float next[3],value[3];
+    for(unsigned i=0;i<3;i++){
+       const float speed=rf(p+step[i]),angle=rf(p+phase[i]);
+       if(!speed)continue;
+       float wave,unused;
+       if(i?gh_id_cos_reference_001f7fb8(angle,&wave):gh_id_sincos_reference(angle,&wave,&unused))
+          return stop(c,i?0x1f7fb8:0x1f7ef0,GH_EFFECT_UNSUPPORTED);
+       value[i]=mul(rf(p+amplitude[i]),wave);
+       if(!isfinite(value[i])||gh_id_angle_reference_001f7d48(add(angle,speed),&next[i]))
+          return stop(c,0x1f7d48,GH_EFFECT_UNSUPPORTED);
+    }
+    for(unsigned i=0;i<3;i++)if(rf(p+step[i])){
+       sf(p+output[i],value[i]);sf(p+phase[i],next[i]);
+    }
  }
  c->complete=1;
  return GH_EFFECT_OK;
