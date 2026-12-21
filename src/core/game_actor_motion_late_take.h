@@ -1,0 +1,49 @@
+#ifndef GH_GAME_ACTOR_MOTION_LATE_TAKE_H
+#define GH_GAME_ACTOR_MOTION_LATE_TAKE_H
+#include "game_enemy_late_boss.h"
+#include "game_enemy_actor.h"
+#include "game_actor_sequence.h"
+#include <math.h>
+#include <string.h>
+static inline uint32_t gh_late_take_word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
+static inline uint16_t gh_late_take_half(const uint8_t*p){uint16_t n;memcpy(&n,p,2);return n;}
+static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
+{
+ if(!m||m->native_identity!=m||!m->enemy_entry||!m->work||!gh_enemy_entry_model_has_registered_resource(m))return NULL;
+ const gh_enemy_entry*e=m->enemy_entry;const uint8_t*p=m->root.bytes;
+ const gh_late_boss*b=gh_late_boss_placement(&e->request,m->work->room);
+ if(!b||(b->kind!=0x260&&b->kind!=0x264)||(b->dependency!=0x260&&b->dependency!=0x250&&b->dependency!=0x264)||
+  m!=&e->initialize.model.model||m->root.bytes!=e->object.view.bytes||m->root.size<0x1944||
+  e->initialize.model.occurrence!=(b->dependency==0x250)||m->work!=e->b.work||m->pools!=e->b.pools||
+  gh_late_take_word(p+0x214)!=0x4479c8||e->object.view.original_vtable214!=0x4479c8||gh_late_take_half(p+0x2fe)!=b->kind||
+  gh_late_take_word(p+0x564)!=b->dependency||gh_late_take_word(p+0x1644)!=b->flags||
+  gh_late_take_word(p+0x1648)!=b->dependency||gh_late_take_word(p+0x164c)||
+  gh_late_take_half(p+0x640)!=b->stamp||p[0x1650]!=b->appearance||p[0x1651]!=b->stamp||
+  gh_late_take_word(p+0x118)!=b->scale||p[0x17c3]||memcmp(p+0x17b8,b->selectors,6)||
+  gh_late_take_word(p+0x6ec)||gh_late_take_word(p+0x6f0))return NULL;
+ return b;
+}
+/* The unchanged own C1 remains the impact/death producer after Take writes0200. */
+static inline int gh_late_square_call(const gh_actor_motion*m)
+{
+ if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
+ const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
+ const unsigned row=b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048,blend=b->dependency==0x250?0:10;
+ if(row+8>n||m->blend_frames!=blend||!gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)||
+  m->motion.offset!=gh_late_take_word(r+row)||m->sequence_offset!=gh_late_take_word(r+row+4)||
+  m->step_stage||m->sequence_stage||m->sequence_pending||gh_late_take_half(p+0x3ac)||
+  !isfinite(m->sequence_time)||m->sequence_time<0||m->sequence_time>=m->motion.frames||
+  !isfinite(m->sequence_window)||m->sequence_window<0)return 0;
+ const size_t seq=m->sequence_offset;if(seq>n||n-seq<32||memcmp(r+seq,"SEQ\0",4)||r[seq+0x1c]!=1)return 0;
+ const unsigned off=gh_late_take_half(r+seq+0x10),count=gh_late_take_half(r+seq+0x12);
+ return off>=32&&off<=n-seq&&count<=(n-seq-off)/8&&
+  !gh_actor_sequence_interval_mask(r+seq+off,count,m->sequence_time,m->sequence_window);
+}
+static inline int gh_late_square_post(const gh_actor_motion*m)
+{
+ if(!gh_late_square_call(m))return 0;const uint8_t*p=m->b.model->root.bytes;
+ const unsigned before=gh_late_take_word(p+0x17ac),hp=gh_late_take_half(p+0x54a);
+ return before&&before<=gh_late_take_half(p+0x548)&&gh_late_take_word(p+0x17b4)==3&&
+  hp==(before>3?before-3:0)&&gh_late_take_word(p+0x2f4)==(hp?1u:2u);
+}
+#endif

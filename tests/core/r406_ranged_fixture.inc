@@ -61,4 +61,18 @@ if(room_id==0x406){
 
  C(born==(v==6?17u:v==7?13u:21u));
  part_births+=born;
+ if(!r406_ranged_case){
+  for(unsigned age=0;age<12;age++)late_fx_step(&effect_frame,&frame_bind,&part_births);
+  gh_effect_emitter_view retained;C(!gh_effect_create_emitter_at(effects,0,&retained)&&gh_effect_registered_object_emitter_is_bound(effects,&retained));
+  C(native_enemy.entry.published&&init->enemy_actors[native_enemy.entry.slot]==&native_enemy.entry.object);
+  native_enemy.entry.published=0;init->enemy_actors[native_enemy.entry.slot]=NULL;init->enemies[native_enemy.entry.slot*20+16]=0;
+  C(!gh_effect_registered_object_emitter_is_bound(effects,&retained));
+  late_put(p+0x250,retire_flags|0x80000002u);
+  C(gh_enemy_entry_model_has_marked_resource(&native_enemy.entry.initialize.model.model)&&gh_effect_registered_object_emitter_is_bound(effects,&retained));
+  C(!gh_r406_attack_record(&native_enemy.entry.initialize.model.model));
+  const uint64_t epoch=native_enemy.entry.resource.source.generation;native_enemy.entry.resource.source.generation++;
+  C(!gh_effect_registered_object_emitter_is_bound(effects,&retained));native_enemy.entry.resource.source.generation=epoch;
+  for(unsigned slot=0;slot<1024;slot++)if(late_word(esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31))){gh_effect_esp_view child;C(!gh_effect_create_esp_at(effects,slot,&child));if((late_word(child.payload+0x23a)&0xffffu)==0xae)C(gh_effect_registered_object_esp_is_bound(effects,&child));}
+ }
+
 }

@@ -193,7 +193,9 @@ gh_effect_status gh_effect_sprite_project_002fe0d8(gh_game_effects *e,unsigned s
 {
  return gh_effect_sprite_project_track_uv_002fe0d8(e,slot,serial,b,out,NULL,f);
 }
-gh_effect_status gh_effect_sprite_material_00151398(gh_stage_textures*t,gh_effect_view source,unsigned mode,const gh_stage_material**out,uint32_t*f){if(!f||!out)return GH_EFFECT_ARGUMENT;*f=0;*out=NULL;if(!t||!source.bytes)return fail(f,0x151398,GH_EFFECT_ARGUMENT);if(mode!=1)return fail(f,0x151398,GH_EFFECT_UNSUPPORTED);if(source.size>=4&&!memcmp(source.bytes,"TIM2",4)){
+gh_effect_status gh_effect_sprite_material_00151398(gh_stage_textures*t,gh_effect_view source,unsigned mode,const gh_stage_material**out,uint32_t*f){if(!f||!out)return GH_EFFECT_ARGUMENT;*f=0;*out=NULL;if(!t||!source.bytes)return fail(f,0x151398,GH_EFFECT_ARGUMENT);const int tim2=source.size>=4&&!memcmp(source.bytes,"TIM2",4);
+ if(mode!=1&&mode!=2)return fail(f,0x151398,GH_EFFECT_UNSUPPORTED);
+ if(tim2){
  gh_stage_status result=gh_stage_tim2_sprite_resolve(t,source.bytes,source.size,mode,out);
  return result?fail(f,0x151990,result==GH_STAGE_BOUNDS?GH_EFFECT_BOUNDS:GH_EFFECT_UNSUPPORTED):GH_EFFECT_OK;
  }if(source.size<48)return fail(f,0x151688,GH_EFFECT_BOUNDS);if(word(source.bytes)!=1||word(source.bytes+24))return fail(f,0x151688,GH_EFFECT_UNSUPPORTED);uint32_t channel;gh_stage_status status=gh_stage_texture_load(t,source.bytes,source.size,&channel);if(status)return fail(f,0x151688,status==GH_STAGE_BOUNDS?GH_EFFECT_BOUNDS:GH_EFFECT_UNSUPPORTED);gh_stage_channel registered;status=gh_stage_texture_channel(t,channel,&registered);if(status||registered.source!=source.bytes)return fail(f,0x151368,GH_EFFECT_ARGUMENT);status=gh_stage_tex0_material(t,registered.tex0,out);if(status)return fail(f,0x151368,status==GH_STAGE_BOUNDS?GH_EFFECT_BOUNDS:GH_EFFECT_UNSUPPORTED);if((*out)->source!=source.bytes||(*out)->source_bytes!=source.size)return fail(f,0x151368,GH_EFFECT_ARGUMENT);return GH_EFFECT_OK;}

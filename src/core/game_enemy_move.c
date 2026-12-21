@@ -11500,6 +11500,7 @@ static int registered_em0a_wait(const gh_enemy202_move *s,const uint8_t *p)
 
 #include "game_enemy_move_wait.inc"
 #include "game_enemy_move_r801_wait.inc"
+#include "game_enemy_move_r801_a1.inc"
 
 static gh_actor_motion_status enemy_attack_record_contact_00262a10(gh_enemy202_move *s,uint8_t *p)
 {
@@ -17514,6 +17515,29 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
     return advance_state0_tail(s,p);
 }
 
+/* Original26CB8C/26CC4C/26D3D8 have no aiming or additional random draw. */
+static gh_actor_motion_status launch_r406_projectile_0026bef0(gh_enemy202_move*s,uint8_t*p)
+{
+ gh_enemy_entry*e=s->runtime.entry;gh_om_factory*f=s->projectile_factory;
+ if(!f||!gh_om3be_r406_launch_source(e))return stop(s,0x26bef0,GH_ACTOR_MOTION_UNSUPPORTED);
+ const unsigned heat=heat_category(s),variant=p[0x2f7],type=variant==6?24:variant==7?25:26;
+ if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+ put(p+0x5f8,0);gh_om_object*o=NULL;
+ gh_scene_placement_status made=gh_om_factory_create_r406_3be(f,&s->projectile_create[0],e,&o);
+ if(made)return stop(s,f->frontier?f->frontier:0x30fa98,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!o)return GH_ACTOR_MOTION_OK;
+ float matrix[16],origin[4],sine,cosine;const float local[3]={0,variant==6?number(0x3e99999a):number(0x3fa66666),number(0x3e99999a)};
+ memcpy(matrix,p+0x80,64);uint32_t pc=0;
+ if(gh_scene_at_apply_world_001508d8(matrix,local,origin))return stop(s,0x30a2b0,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(gh_sdk_rotation_sincos_reference_0030a5d0(number(word(p+0x104)),&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x147988,GH_ACTOR_MOTION_UNSUPPORTED);
+ const float speed=variant==9?number(0x3e99999a):heat==5?1.0f:number(0x3f4ccccd);
+ const float velocity[3]={mul(sine,speed),0,mul(cosine,speed)};
+ made=gh_om_factory_initialize_runtime_3be(f,o);if(made)return stop(s,f->frontier?f->frontier:0x1b90d0,GH_ACTOR_MOTION_UNSUPPORTED);
+ gh_om3be_state*state=(gh_om3be_state*)o->initialization;
+ made=gh_om3be_launch_r406_001bb548(state,e,origin,velocity,heat,type,&s->impact_bindings);
+ return made?stop(s,state->common.frontier?state->common.frontier:0x1bb548,GH_ACTOR_MOTION_UNSUPPORTED):GH_ACTOR_MOTION_OK;
+}
+
 #include "game_actor_motion_r406_ranged.h"
 static int r406_ranged_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
@@ -17685,9 +17709,10 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
     if(s->substate67_stage==MARKERS){
         const unsigned marks=half(p+0x3ac)&3u;
         if(em56){
-            /* 227300/227364/2273B4 launch distinct 0E/0F/17 projectiles.
-             * Keep the pending arming bit until that producer is restored. */
-            if((marks&1u)&&word(p+0x5f8))return stop(s,0x26bef0,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(((marks&1u)&&word(p+0x5f8))||s->projectile_create[0].bound){
+                gh_actor_motion_status launch=launch_r406_projectile_0026bef0(s,p);
+                if(launch)return launch;
+            }
         }else if(em03){
             /* 227130/227158 consume the shared arming bit before 26BEF0. */
             if(((marks&1u)&&word(p+0x5f8))||s->projectile_create[0].bound){
@@ -18638,6 +18663,8 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x241500)return advance_r203_arrival_wait_00241500(s,p);
     if(s->pending_ai_pc==0x23afd8)return advance_substate69_0023afd8(s,p);
     if(s->pending_ai_pc==0x23d7d0)return advance_boss_deflect_0023d7d0(s,p);
+    if(s->pending_ai_pc==0x249960&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)
+        return advance_r801_a1_00249960(s,p);
     if(s->pending_ai_pc==0x23b968&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)
         return advance_r801_wait_0023b968(s,p);
     if(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)

@@ -7,6 +7,7 @@
 #include "game_actor_motion_r302_square.h"
 #include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r801_wait.h"
+#include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
@@ -2118,6 +2119,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(!b||!b->model)return 0;
  if(gh_r406_ranged_binding(b)&&(rd(b->model->root.bytes+0x2f4)&0xffffu)==0x2300)
   return gh_r406_ranged_parameters(b,motion,candidate,start,blend,flags);
+ if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa1)
+  return gh_r801_a1_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x6b)
   return gh_r801_wait_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r401_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x96)

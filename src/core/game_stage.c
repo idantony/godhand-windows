@@ -86,7 +86,9 @@ gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures*s,const void*raw,
  unsigned mode,const gh_stage_material**out){
  if(!s||!raw||!out)return GH_STAGE_ARGUMENT;
  *out=NULL;
- if(mode!=1)return GH_STAGE_UNSUPPORTED;
+ /* Original 151398 scans mode 2 from the opposite end of the table.
+  * Both pools use the same TIM2 decoder at 151990. */
+ if(mode!=1&&mode!=2)return GH_STAGE_UNSUPPORTED;
  gh_tim2_picture picture;
  gh_tim2_error e=gh_tim2_first(raw,n,&picture);
  if(e)return e==GH_TIM2_BOUNDS?GH_STAGE_BOUNDS:GH_STAGE_UNSUPPORTED;
@@ -104,7 +106,7 @@ gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures*s,const void*raw,
     picture.clut_type==3&&picture.colors==256&&psm==19&&tw==6&&th==6;
  if(!indexed4&&!indexed8)return GH_STAGE_UNSUPPORTED;
  for(stage_material_node*p=s->materials;p;p=p->next)
-    if(p->view.source==raw&&p->view.cache_pool==1){*out=&p->view;return GH_STAGE_OK;}
+    if(p->view.source==raw&&p->view.cache_pool==mode){*out=&p->view;return GH_STAGE_OK;}
  if(s->material_count==SIZE_MAX||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
  stage_material_node*p=calloc(1,sizeof(*p));
  if(!p)return GH_STAGE_MEMORY;
@@ -122,7 +124,7 @@ gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures*s,const void*raw,
  uint64_t tex0=UINT64_C(0x2000000400000000)|format_bits|
     (picture.tex0&UINT64_C(0x00000001fc000000))|UINT64_C(2)<<14;
  p->view=(gh_stage_material){raw,p->pixels,n,bytes,++s->next_material_id,tex0,
-    picture.width,picture.height,1,1,(uint8_t)psm,1,0};
+    picture.width,picture.height,(uint8_t)mode,(uint8_t)mode,(uint8_t)psm,1,0};
  p->next=s->materials;
  s->materials=p;
  s->material_count++;

@@ -543,13 +543,40 @@ gh_scene_placement_status gh_om3be_launch_em0b_001bb548(gh_om3be_state*s,const g
  return gh_om3be_launch_001bb548(s,&e->object.view,origin,velocity,heat,4,NULL);
 }
 
+#include "game_actor_motion_r406_ranged.h"
+/* 227324/227400 issue only the completed authored interval, not a room grant. */
+int gh_om3be_r406_launch_source(const gh_enemy_entry*e)
+{
+ const gh_actor_motion*m=e?e->initialize.model.model.motion_owner:NULL;
+ if(!m||!gh_actor_motion_bound_r406_ranged(m)||e->object.view.bytes[0x2f6]!=1||
+    m->sequence_stage||m->sequence_pending||memcmp(e->object.view.bytes+0x41c,&m->sequence_time,4)||
+    !isfinite(m->sequence_time)||!isfinite(m->sequence_window)||m->sequence_window<=0||
+    m->sequence_time<0||m->sequence_time>=(float)m->motion.frames-1)return 0;
+ const size_t seq=m->sequence_offset,n=m->b.resource_bytes;if(seq>n||n-seq<32)return 0;
+ const uint8_t*s=m->b.resource+seq;uint16_t at,count;memcpy(&at,s+0x10,2);memcpy(&count,s+0x12,2);
+ if(memcmp(s,"SEQ",4)||s[0x1b]!=1||at<32||at>n-seq||count>(n-seq-at)/8)return 0;
+ const unsigned mask=gh_actor_sequence_interval_mask(s+at,count,m->sequence_time,m->sequence_window);
+ return (mask&1u)&&(w(e->object.view.bytes+0x3ac)&0xffffu)==mask;
+}
+gh_scene_placement_status gh_om3be_launch_r406_001bb548(gh_om3be_state*s,const gh_enemy_entry*e,
+ const float origin[3],const float velocity[3],unsigned heat,unsigned type,const gh_effect_create_bindings*effects)
+{
+ if(!s||!e||!effects||s->stage<6||s->stage>9||!gh_om3be_r406_launch_source(e)||
+    type!=(e->object.view.bytes[0x2f7]==6?24u:e->object.view.bytes[0x2f7]==7?25u:26u)||
+    s->common.model.work!=e->b.work||s->common.model.pools!=e->b.pools||
+    registered_3be_model(&s->common.model,NULL)!=s->common.object)return GH_PLACE_ARGUMENT;
+ if(!s->r406_issued){if(s->stage!=6)return GH_PLACE_ARGUMENT;s->r406_shooter=e;s->r406_resource=e->resource;s->r406_issued=1;}
+ else if(s->r406_shooter!=e||!s->r406_resource.source.owner||gh_game_objects_validate_source(s->r406_resource.source.owner,&s->r406_resource.source,s->r406_resource.bytes,s->r406_resource.file_extent))return GH_PLACE_ARGUMENT;
+ return gh_om3be_launch_001bb548(s,&e->object.view,origin,velocity,heat,type,effects);
+}
+
 /* Original 26BEF0 hands the positioned object to subtype dispatch 1BB548. */
 gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
  const gh_title_player_view *shooter,const float origin[3],const float velocity[3],
  unsigned heat,unsigned launch_type,const gh_effect_create_bindings *effects)
 {
  if(!s||!s->common.object||s->stage<6||!origin||!velocity||(!effects&&launch_type!=4)||
-    !shooter||!shooter->bytes||!heat||heat>5||(launch_type!=0&&launch_type!=3&&launch_type!=4)||
+    !shooter||!shooter->bytes||!heat||heat>5||(launch_type!=0&&launch_type!=3&&launch_type!=4&&!(s->r406_issued&&launch_type>=24&&launch_type<=26&&s->r406_shooter&&shooter==&s->r406_shooter->object.view))||
     (launch_type==4&&(!s->em0b_issued||!s->em0b_shooter||s->em0b_sound.other_actor!=shooter)))
   return GH_PLACE_ARGUMENT;
  gh_om_object *object=s->common.object;
@@ -573,6 +600,10 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
    return fail(&s->common,s->common.model.frontier? s->common.model.frontier:0x149eb8,GH_PLACE_UNSUPPORTED);
   put(raw,0x610,launch_type);
   s->stage=7;
+ }
+ if(s->stage==7&&launch_type>=24&&launch_type<=26){
+  if(launch_type==24){put(raw,0x61c,10);put(raw,0x618,0x40400000);s->stage=8;}
+  else return fail(&s->common,launch_type==25?0x1bb730:0x1bb914,GH_PLACE_UNSUPPORTED);
  }
  if(s->stage==7&&launch_type==4){
   uint32_t pc=0;

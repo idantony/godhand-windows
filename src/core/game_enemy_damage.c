@@ -17,6 +17,7 @@
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_melee.h"
+#include "game_actor_motion_late_take.h"
 #include "game_camera.h"
 #include "frame_state.h"
 #include "game_hitarea_frame.h"
@@ -6044,6 +6045,19 @@ static int em0b_melee_take(const gh_enemy_actor *enemy,const gh_title_player_vie
     return 0;
 }
 
+/* Original Give07 standing contact; no Heat/boost/amplification is inferred. */
+static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_view*player)
+{
+ if(!enemy||!player)return 0;const uint8_t*p=enemy->entry.object.view.bytes;const gh_actor_motion*m=&enemy->motion.motion;
+ const gh_hitarea_object*body=&enemy->hitareas.units[0];const gh_late_boss*b=gh_late_take_profile(m->b.model);
+ if(!b||!gh_late_square_call(m)||!registered_player_take(enemy,body,player,b->kind)||
+  word(body->bytes+0x44)!=0x70064||word(body->bytes+0x4c)!=3||word(player->bytes+0x2f4)!=0x10b00||
+  word(p+0x16d0)&0x846020u||word(p+0x16d4)&0x180040u||
+  !isfinite(number(p+0x1740))||number(p+0x1740)>0||!isfinite(number(p+0x1734))||number(p+0x1734)>0)return 0;
+ const unsigned state=word(p+0x2f4);
+ return state==(b->dependency==0x250?0x10100u:b->dependency==0x264?0x10900u:0x10700u);
+}
+
 gh_actor_motion_status gh_enemy202_damage_0028fb88(
     gh_enemy_actor *enemy, const gh_title_player_view *player, int32_t power, uint32_t *frontier) {
     if (!frontier) return GH_ACTOR_MOTION_ARGUMENT;
@@ -6062,7 +6076,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
            gh_enemy_em27_triangle_take(enemy,view->bytes))&&
          !(balcony_player_strike(enemy,player)&&power==(int32_t)(word(enemy->hitareas.units[0].bytes+0x4c)*
              ((half(view->bytes+0x3ac)&0x100u)?2u:1u)))&&
-         !r104_player_punch(enemy,view->bytes,7)&&!(power==3&&(r202_idle_punch(enemy,view->bytes,7)||r202_attack_punch(enemy,view->bytes,7)))&&
+         !(power==3&&late_square_take(enemy,player))&&!r104_player_punch(enemy,view->bytes,7)&&!(power==3&&(r202_idle_punch(enemy,view->bytes,7)||r202_attack_punch(enemy,view->bytes,7)))&&
          !(power==25&&back_circle_contact(enemy,player,0x0f))&&
          !(power==3&&em0b_melee_take(enemy,player,0))&&
          !(power==((half(view->bytes+0x3ac)&0x100u)?6:3)&&word(view->bytes+0x564)==0x252&&em52_wait_square(enemy,player,0))&&
@@ -11032,6 +11046,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(player->bytes+0x2f4)==0x00010b00u;
     const int hit_probe_selector = opening_pair || (ordinary_punch && !boss_strike) ||
         r102_at0b_em02_punch(enemy,p,effect)||r200_triangle||side_heat||default_activation;
+    const int late_square=effect==7&&rank==1&&source==player&&late_square_take(enemy,player);
     const int r202_square=(r202_idle_punch(enemy,p,effect)||r202_attack_punch(enemy,p,effect))&&word(body->bytes+0x4c)==3&&
         rank==1&&!body->state->heat[0x10]&&source==player&&!word(player->bytes+0x5fc);
     const int r104_punch=r104_player_punch(enemy,p,effect)&&
@@ -11334,7 +11349,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
            !(hp&&rank==2&&registered_md2_exhaustion(enemy,p,player)&&word(p+0x17b4)==12&&
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))
             return stop(frontier,0x20a394);
-        if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike && !r202_square && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && !selector3_square && !partner_square && dependency != 0x20a) ||
+        if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike && !late_square && !r202_square && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && !selector3_square && !partner_square && dependency != 0x20a) ||
             (effect==7&&dependency==0x20a&&enemy->entry.request.object_kind==0x204&&
              half(p+0x2f4)==0x1401&&hp<=opening_square_power&&md2_contact!=R103_MD2_FLIP) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
@@ -11511,6 +11526,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int r104_braced_triangle=r104_triangle&&(grab_windup||angry_grab_windup||brace_windup)&&
             (behavior&0x800000u)&&!body->state->heat[0x10];
         const int r104_braced_kick=r104_back_circle&&(behavior&0x800000u);
+        if(late_square){
+            /*20BB40 ->431620[Give07-1] ->20BB80/9C, before all live probes. */
+            if(!half(p+0x54a)){
+                put(p+0x2f4,2);call->reacted=1;call->phase=5;return GH_ACTOR_MOTION_OK;
+            }
+            /* Retain the committed debit at the exact unrecovered live branch. */
+            return stop(frontier,0x20bce8);
+        }
         if(r104_braced||r104_braced_triangle||r104_braced_kick){
             /* Original 20B394/20B8A8 calls 26A338 and preserves the live Move. */
             if((flags&0x12cu)||(status&0x04080040u)||!half(p+0x54a))
@@ -12677,7 +12700,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *catapult_source=NULL;
     const int catapult=effect==0x52&&!gh_hitarea_object_last_hit_actor(body,&catapult_source)&&
         r200_catapult_contact(enemy,body,catapult_source);
-    const int r202_punch=effect==7&&word(body->bytes+0x4c)==3&&gh_r202_square_result(&enemy->motion.motion,p);
+    const int r202_punch=effect==7&&word(body->bytes+0x4c)==3&&(gh_r202_square_result(&enemy->motion.motion,p)||gh_late_square_post(&enemy->motion.motion));
     const int r104_punch=effect==7&&word(body->bytes+0x4c)==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001||r104_critical_square_result(enemy,p,2))&&!p[0x2f6]&&!p[0x2f7])||
@@ -13251,7 +13274,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         reaction==0x1101&&!p[0x2f6]&&!p[0x2f7]&&(registered_zero_power_scenery(enemy,body,player)||
         (word(p+0x17b4)==20&&gh_enemy_devil_projectile_take(enemy)));
     const int boss_square=take_effect==7&&r103_boss_player_strike_target(enemy,p);
-    const int r202_punch=take_effect==7&&!call->effect&&take_power==3&&gh_r202_square_result(&enemy->motion.motion,p);
+    const int r202_punch=take_effect==7&&!call->effect&&take_power==3&&(gh_r202_square_result(&enemy->motion.motion,p)||gh_late_square_post(&enemy->motion.motion));
     const int r104_punch=take_effect==7&&!call->effect&&take_power==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         (((reaction==0x0101||reaction==0x0001||r104_critical_square_result(enemy,p,2))&&!p[0x2f6]&&!p[0x2f7])||
