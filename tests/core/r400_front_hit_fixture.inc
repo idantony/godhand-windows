@@ -168,7 +168,9 @@ static void check_r400_square_recovery(r400_wake_rig *rig, gh_enemy_actor *a, gh
                                               .policy = GH_STATIC_BINARY32_REFERENCE};
       int live = 1;
       for (unsigned j = 0; j < 4 && live; j++) {
-        gh_game_effects_frame frame = {0};
+        /* Only drain the strike here. Starting room emitters would leave
+         * them borrowing this isolated test's temporary frame globals. */
+        gh_game_effects_frame frame = {.region_stage = 4};
         gh_effect_status status = gh_game_effects_frame_update_0030f228(&frame, &frame_bind);
         if (status)
           fprintf(stderr, "R400 strike effects status%u pc%X slot%u\n", status, frame.frontier,

@@ -8880,6 +8880,11 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  const gh_title_player_view *actor=source->actor;
  if(!actor||actor!=source->selector)return 0;
  const emitter_metadata *issued=emitter_creator_record(source);
+ /* Capture at live birth. The original emitter slot may be reused before
+  * these unlinked58:02 particles finish; never reconstruct this at free. */
+ if (issued && issued->r206_jump_landing && r400_death_effect_owner(model, actor, 0) &&
+     gh_effect_stamp19_death_part_is_bound(source))
+   return 0x248;
  if(issued&&issued->late_death&&gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  if(issued&&issued->r302_death&&counter_emitter_actor_live(issued)&&model&&model->motion_owner&&
     gh_r302_death_binding(model->motion_owner)&&actor==&model->enemy_entry->object.view&&issued->provider_model==model&&
@@ -11533,7 +11538,16 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
       w(actor->bytes+0x2f4)==0x40202)||(w(actor->bytes+0x564)>=0x200&&w(actor->bytes+0x564)<=0x203))&&
     !(w(actor->bytes+0x548)>>16)&&actor->bytes[0x2f4]==2;
  const int legacy=opening||r102_ground||em03_retained||side_ground;
- const int retained_ground=r302_ground||r203_ground||r202_ground||r202_escort_ground;
+ /* Already-unpublished R400 stamp0: per-particle248 below is the
+  * immutable qualification captured from its registered MD1 at birth. */
+ const int r400_ground =
+     actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && h(actor->bytes + 0x2fe) == 0x210 &&
+     w(actor->bytes + 0x564) == 0x248 && !h(actor->bytes + 0x640) && !actor->bytes[0x1650] &&
+     !actor->bytes[0x1651] && !w(actor->bytes + 0x1644) && w(actor->bytes + 0x1648) == 0x248 &&
+     !w(actor->bytes + 0x164c) && w(actor->bytes + 0x2f4) == 0x40202u && !h(actor->bytes + 0x54a) &&
+     w(actor->bytes + 0x17ac) && w(actor->bytes + 0x17ac) <= 3 && w(actor->bytes + 0x17b4) == 3 &&
+     (w(actor->bytes + 0x250) & 0xe0010000u) == 0xe0010000u;
+ const int retained_ground = r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
  if((!legacy&&!registered_ground&&!retained_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
  gh_effect_view est={0};
@@ -11588,6 +11602,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * last 2FB0E8/2FEC38 actor inputs before 30F5A0 frees that actor. */
   if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
   if(r202_escort_ground){m->heat_model=NULL;m->r202_death_resource=(gh_object_view){0};}
+  if(r400_ground)m->heat_model=NULL;
 #ifdef GH_NATIVE_STARTUP_QA
   if(opening20){
    const uint8_t *p=actor->bytes;

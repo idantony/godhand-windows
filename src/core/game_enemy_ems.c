@@ -1,6 +1,7 @@
 #include "game_camera.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_ems.h"
+#include "game_enemy_r400_dead_retire.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_2ad.h"
 #include "game_effect_create.h"
@@ -2327,6 +2328,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const unsigned request_stamp=actor->request.entry_number;
         const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
             (request_stamp==0||request_stamp==11)&&gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
+        const int r400_dead=entry&&entry->enemy202&&gh_r400_dead_retirement_owner(entry->enemy202);
         const int r200_release_all=call->r200_release_all&&kind==actor->request.object_kind&&
             gh_enemy_is_cem00_placement(&actor->request,actor->b.work->room);
         const int street_devil=devil&&kind==0x220&&request_stamp==0xff&&
@@ -2349,8 +2351,9 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!ema3&&!r200_key&&!r200_release_all&&!r302&&!r303&&!late&&!retired_devil&&!street_devil)
-            return retire_stop(frontier,0x2956f0);
+        if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !r200_key &&
+            !r200_release_all && !r302 && !r303 && !late && !r400_dead && !retired_devil && !street_devil)
+          return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */
         unsigned stamp=bytes[0x640]|(unsigned)bytes[0x641]<<8;

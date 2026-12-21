@@ -16,6 +16,7 @@ static gh_object_step_status r400_ems_erase(void *opaque,const gh_object_trans_r
  if(r->original_vtable==0x42aa98){C(c->call.stage==7);c->erases++;*handled=1;*pc=0;return GH_OBJSTEP_OK;}
  return r206_ems_erase(opaque,r,owner,handled,pc);
 }
+#include "r400_dead_lifecycle_fixture.inc"
 static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
  const uint16_t target=0x400;const int common3=0;
@@ -44,6 +45,19 @@ static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  const unsigned kinds[]={(heavy3||common3)?0x20b:arms?0x208:street?0x201:bosses?0x206:0x210,0x2a2,0x2ad,0x220};const uint8_t *data[]={em,heavy,scenery,aux};const size_t sizes[]={en,hn,an,xn};
  for(unsigned i=0;i<4;i++)C(!gh_game_objects_add_pinned_001fece0(objects,kinds[i],data[i],sizes[i],&added)&&added&&
   !gh_game_objects_set_file_extent(objects,kinds[i],data[i],sizes[i]));
+ /* Borrow the pinned DAT as before, but give only EM10 an ordinary
+  * zero original slot count before Init. Native1FEA48 must acquire all
+  * seven references; native1FF0B0 must retire them one at a time. */
+ unsigned em10_slot = 0;
+ for (; em10_slot < rs.count; em10_slot++)
+   if (word(rs.records + em10_slot * 0x5c + 0x20) == 0x210)
+     break;
+ C(em10_slot < rs.count && word(rs.records + em10_slot * 0x5c + 4) == 0xffffff9cu);
+ put(rs.records + em10_slot * 0x5c + 4, 0);
+ /* One explicit fixture reference keeps this externally pinned payload
+  * alive through room teardown. The seven actors own seven further refs. */
+ gh_object_view fixture_hold = {0};
+ C(!gh_game_objects_acquire_001fea48(objects, 0x210, &fixture_hold) && fixture_hold.use_count == 1);
  C(!gh_game_objects_add_pinned_001fece0(global,0x3b7,weapon_b7,bn,&added)&&added&&
   !gh_game_objects_set_file_extent(global,0x3b7,weapon_b7,bn)&&
   !gh_game_objects_add_pinned_001fece0(global,0x366,shield,sn,&added)&&added&&
@@ -104,7 +118,20 @@ static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
   if(row<7){gh_game_title_player player={0};int present=0;C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);put(player.view.bytes+0x548,0x00640064);put(player.view.bytes+0x574,2);float xyz[3];memcpy(xyz,live[row].actor->view.alias_f0,12);xyz[2]+=16;memcpy(player.view.alias_f0,xyz,12);memcpy(player.view.bytes+0x630,xyz,12);
    gh_bundle_entry pfd;gh_scene_nearcheck nav={0};gh_scene_at_manager at={0};C(!gh_bundle_find(&bundle,"PFD",0,&pfd)&&!gh_scene_nearcheck_bind_0031c1d0(&nav,&pfd)&&!gh_scene_at_initialize_units_002c0f90(&at,&bundle,heap,target,1));gh_game_pl_camera camera={0};gh_game_camera*prior=init->active_camera;C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));init->active_camera=camera.identity;memcpy(camera.fields+0x200,live[row].actor->view.alias_f0,12);memcpy(camera.fields+0x210,xyz,12);gh_object_opacity_environment opacity={init,&camera,&player.view,1};gh_enemy202_move move={0};C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity));
    if(!row){put(live[row].actor->view.bytes+0x1860,1);gh_actor_motion_status denied=gh_enemy202_move_00208be0(&move,a,&player.view,elf,elf_bytes);if(denied!=GH_ACTOR_MOTION_UNSUPPORTED||move.frontier!=0x2714e8)fprintf(stderr,"R404 spring negative status%d pc%X stage%u\n",denied,move.frontier,move.stage);C(denied==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2714e8&&!move.original_returned);put(live[row].actor->view.bytes+0x1860,0);}
-   gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,a,&player.view,elf,elf_bytes);if(moved)fprintf(stderr,"R404 firstMove row%u runtime%X pc%X status%d stage%u\n",row,runtime,move.frontier,moved,move.stage);C(!moved&&move.original_returned&&bytes[0x2f6]==1&&a->motion.motion.motion.offset==word(em+0x10a8)&&a->motion.motion.sequence_offset==word(em+0x10ac));verify_r400_wake_paths(disc,a,&player.view,&bundle,&nav,&at,&opacity,elf,elf_bytes);init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
+   gh_actor_motion_status moved = gh_enemy202_move_00208be0(&move, a, &player.view, elf, elf_bytes);
+   if (moved)
+     fprintf(stderr, "R404 firstMove row%u runtime%X pc%X status%d stage%u\n", row, runtime, move.frontier,
+             moved, move.stage);
+   C(!moved && move.original_returned && bytes[0x2f6] == 1 &&
+     a->motion.motion.motion.offset == word(em + 0x10a8) &&
+     a->motion.motion.sequence_offset == word(em + 0x10ac));
+   verify_r400_wake_paths(disc, a, &player.view, &bundle, &nav, &at, &opacity, elf, elf_bytes);
+   if (!row)
+     r400_life_prepare(owner, a, &player.view, &bundle, &room, &nav, &at, &opacity, elf, elf_bytes);
+   init->active_camera = prior;
+   C(!gh_scene_at_units_release(&at));
+   gh_scene_nearcheck_release(&nav);
+   C(!gh_game_title_player_release(&player));
   }
  }
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
@@ -112,19 +139,33 @@ static void verify_r400_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  gh_effect_release_bindings release={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=effects};
  for(unsigned slot=0;slot<9;slot++){
   const unsigned row=slot<7?slot:slot==7?2:3;const uint32_t handle=slot<7?handles[row]:weapon_handles[row];C(handle);
-  if(slot<7){
+  if(slot<7&&slot){
   gh_enemy_manager_remove remove={.r200_release_all=gh_enemy_room_releases_placements(work.room)};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
   }
   r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic,.release_effect=stage2_release_weapon_effect,.effect_context=&release}};gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));
-  const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_bytes};const gh_object_trans_bindings destroy={.invoke=r400_ems_destroy,.context=&context,.erase=r400_ems_erase};C(!gh_game_object_step_bind_live(&trans,&resolver)&&!gh_game_object_step_bind_trans(&trans,&destroy));int erased=0;
+  const gh_object_move_bindings resolver = {r206_ems_resolve, r206_ems_unused_move, &context, elf,
+                                            elf_bytes};
+  const gh_object_trans_bindings destroy = {
+      .invoke = slot ? r400_ems_destroy : r400_life_destroy, .context = &context, .erase = r400_ems_erase};
+  C(!gh_game_object_step_bind_live(&trans, &resolver) && !gh_game_object_step_bind_trans(&trans, &destroy));
+  int erased = 0;
   C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!context.invokes);C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!context.invokes);
   if(row==1&&slot<7){C(!gh_actor_model_sound_borrow(live[row].model));C(gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1496c0&&!erased);C(!gh_actor_model_sound_return(live[row].model));}
-  gh_object_step_status result=gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc);if(result)fprintf(stderr,"R400 mode3 slot%u pc%X status%d stage%u\n",slot,pc,result,context.call.stage);C(!result&&erased&&context.call.stage==7&&context.erases==1);
+  gh_object_step_status result =
+      gh_object_live_trans_one_0030f650(&trans, &pools, &work, handle, &erased, &pc);
+  if (result)
+    fprintf(stderr, "R400 mode3 slot%u pc%X status%d stage%u\n", slot, pc, result, context.call.stage);
+  C(!result && erased && context.call.stage == 7 && context.erases == 1);
+  if (!slot)
+    r400_life_after_erase(live);
  }
  const int pair_first=gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc);
  const int pair_second=gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc);
  fprintf(stderr,"R400 final pair%d/%d live%d rngdiff%d\n",pair_first,pair_second,gh_collision_pair_shapes_have_live(&pairs),memcmp(&retirement_mt,&init->random,sizeof(retirement_mt)));
  C(!pair_first&&!pair_second&&!gh_collision_pair_shapes_have_live(&pairs)&&!memcmp(&retirement_mt,&init->random,sizeof(retirement_mt)));
+ r400_life_finish_extra();
+ gh_object_view final_em10={0};C(!gh_game_objects_find(objects,0x210,&final_em10)&&final_em10.use_count==1&&final_em10.bytes==fixture_hold.bytes);
+ C(!gh_game_objects_release_reference_001ff0b0(objects,0x210)&&!gh_game_objects_find(objects,0x210,&final_em10)&&!final_em10.use_count);
  gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids));C(!gh_scene_dynamic_release(&dynamic));
  bank_references=0;for(unsigned i=0;i<64;i++)if(effects->resources[i].kind==0x72)bank_references=effects->resources[i].references;C(!bank_references&&!effects->emd_tables[0x72].bytes);
  free(elf);
