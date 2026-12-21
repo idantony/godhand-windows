@@ -47,7 +47,10 @@ static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_li
  const uint8_t *node;gh_collision_pair_shape box;
  CHECK(!gh_hitarea_node_at(&live->devil_hitareas->units[4],0,&node,&box));
  float old_size[3];memcpy(old_size,box.record+0x1f0,12);
- b->entry.work->room=0x102;init->continue_count=0;
+ /* Mode2 reuses this real extra-EMS fixture for the consumer component:
+  * temporarily room400/attack scale1.6, fully restored below. It does not
+  * claim an authored R400 spawn/registration fixture. */
+ b->entry.work->room=boosted==2?0x400:0x102;init->continue_count=0;
  memset(init->heat,0,sizeof(init->heat));memcpy(init->heat,&(float){100},4);
  memcpy(b->entry.save.bytes+0x1c,&(uint16_t){900},2);b->entry.save.bytes[0x1f]=1;
  gh_game_title_player player={0};uint8_t p[GH_TITLE_PLAYER_BYTES];
@@ -55,10 +58,10 @@ static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_li
  memcpy(p+0x548,&(uint32_t){0x00640064},4);memset(p+0x54c,0,4);
  memcpy(player.view.alias_f0,entry->object.view.alias_f0,16);
  memcpy(a+0x2f4,&(uint32_t){0x00011500},4);memcpy(a+0x3ac,&(uint16_t){1},2);
- const uint32_t published_power=boosted?60:40,tail=boosted?15:10;
- const int32_t immediate=boosted?45:30;
- const uint32_t hurt_hp=boosted?0x00500064:0x00560064;
- memcpy(a+0x76c,&(uint32_t){0x3f800000},4);memcpy(a+0x16ec,&(uint32_t){boosted?150:0},4);
+ const uint32_t published_power=boosted==2?64:boosted?60:40,tail=boosted==2?16:boosted?15:10;
+ const int32_t immediate=boosted==2?48:boosted?45:30;
+ const uint32_t hurt_hp=boosted==2?0x004e0064:boosted?0x00500064:0x00560064;
+ memcpy(a+0x76c,&(uint32_t){boosted==2?0x3fcccccd:0x3f800000},4);memcpy(a+0x16ec,&(uint32_t){boosted==1?150:0},4);
  const uint32_t give[5]={0,40,0x3e,UINT32_MAX,0};
  memcpy(a+0x1870,give,18);memcpy(a+0x1884,give,18);
  gh_enemy202_move producer={.runtime={.entry=entry,.bindings=b,.hitareas=live->devil_hitareas,.motion=live->devil_motion},
@@ -101,7 +104,7 @@ static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_li
  const gh_enemy_devil_entry *transform=entry->transform_owner;const uint8_t publication=entry->published;
  size_t registry=0;while(registry<entry->b.pools->object_slots&&entry->b.pools->objects[registry].handle!=entry->handle)++registry;
  CHECK(registry<entry->b.pools->object_slots);const void *registry_owner=entry->b.pools->objects[registry].owner;
- for(unsigned wrong=0;wrong<20;++wrong){
+ for(unsigned wrong=0;wrong<(boosted==2?22u:20u);++wrong){
   if(wrong<3)memcpy(take.bytes+0x60,&(uint32_t){wrong},4);
   if(wrong==3)memset(take.bytes+0x40,0,4);
   if(wrong==4)memcpy(take.bytes+0x44,&(uint16_t){1},2);
@@ -120,6 +123,8 @@ static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_li
   if(wrong==17)entry->transform_owner=NULL;
   if(wrong==18)entry->request.dependency_kind=0x221;
   if(wrong==19)entry->resource.file_extent=0;
+  if(wrong==20)b->entry.work->room=0x102;
+  if(wrong==21){memcpy(take.bytes+0x4c,&(uint32_t){65},4);frame.pending_damage=49;}
   for(unsigned retry=0;retry<2;++retry){
    const gh_player_frame_status status=gh_game_player_frame_00108ab0(&frame,&pb);
    if(status!=GH_PLAYER_FRAME_UNSUPPORTED||frame.frontier!=0x12c0f8)fprintf(stderr,"TRANSFORM_TAKE reject%u retry%u status%u pc%08X\n",wrong,retry,status,frame.frontier);
@@ -130,6 +135,7 @@ static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_li
   memcpy(take.bytes+0x60,&(uint32_t){3},4);memcpy(take.bytes+0x40,&(uint32_t){UINT32_MAX},4);
   memcpy(take.bytes+0x44,&(uint32_t){0x003e0000},4);memcpy(take.bytes+0x4c,&published_power,4);
   frame.pending_damage=immediate;memcpy(p+0x160c,&tail,4);
+  b->entry.work->room=boosted==2?0x400:0x102;
   entry->resource=resource;entry->request=request;*live->model=model;entry->initialize.model.texture=texture;
   entry->transform_owner=transform;entry->published=publication;entry->initialize.model.resource=resource.bytes;
   init->enemy_actors[slot]=published;entry->b.pools->objects[registry].owner=registry_owner;
@@ -335,6 +341,7 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
 {
  CHECK(!registered_transform_strike(owner,live,b,elf,elf_size,1));
  CHECK(!registered_transform_strike(owner,live,b,elf,elf_size,0));
- puts("PASS extra EMS220 Give3E via collision, base 40 -> 30+10, boosted 60 -> 45+15 after expiry, HP/score once, 20 refusals x2 per strike and unchanged full MT");
+ CHECK(!registered_transform_strike(owner,live,b,elf,elf_size,2));
+ puts("PASS extra EMS220 Give3E via real collision,40/60 and room400 consumer64->48+16: original HP/score once, 20/22 refusals x2, full MT and fixture restored");
  return 0;
 }

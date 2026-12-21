@@ -1491,7 +1491,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int em20_heavy=s->pending_damage_kind==0x3e&&take_power<=75u&&
      residual==take_power/4u&&s->pending_damage==(int32_t)(take_power-residual);
    const int long_em20=source_kind==0x220&&dependency==0x220&&stamp==0xff&&
-     override_bank==UINT32_MAX&&!half(take+0x44)&&em20_heavy&&(take_power==40||take_power==60);
+     override_bank==UINT32_MAX&&!half(take+0x44)&&em20_heavy&&
+     (take_power==40||take_power==60||(b->work->room==0x400&&take_power==64));
    /* 23D9C4 joins 23DB24 after using the own220 row. Resolve its
     * deflection in the same extra EMS slot as the long attack. */
    const int deflect_em20=deflect_packet&&source_kind==0x220&&dependency==0x220&&stamp==0xff;

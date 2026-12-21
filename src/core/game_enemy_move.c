@@ -1098,6 +1098,7 @@ static int registered_arena_boss_owner(const gh_enemy202_move *s,const uint8_t *
 /* 2DCD50 checks the same manager, geometry and visibility gates for all
  * admitted recipients. The actor selects the prompt only after ChkLine. */
 static int registered_em27_stun_owner(const gh_enemy202_move *,const uint8_t *);
+static int r203_shield_guard_stun(const gh_enemy202_move *,const uint8_t *);
 static int registered_balcony_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
@@ -1124,7 +1125,8 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     const int em27=r101_arena_em27(work,p)||registered_em27_stun_owner(s,p);
     /* 44D49C -> 2DD168 always offers 2DD270, irrespective of side. */
     const int transformed=registered_transform_stun_owner(s,p);
-    if(!em0a&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!em27&&!boss&&!transformed&&
+    const int shield_guard=r203_shield_guard_stun(s,p);
+    if(!em0a&&!shield_guard&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!em27&&!boss&&!transformed&&
         !registered_r102_em03_context_owner(s,p)&&!registered_r102_area11_stun_owner(s,p))))
         return stop(s,0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->player||!s->player->bytes||s->player->size<0x15f8)
@@ -1163,8 +1165,8 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     if(hit)return GH_ACTOR_MOTION_OK;
     if(!s->grab_buttons)return stop(s,0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
     const int alternate=boss||transformed||(em27&&p[0x621]==1);
-    const gh_action_set_request offer={.priority=10,.life=em0a?0x10:alternate?0x12:0x0d,
-        .callback_id=em0a?0x2dd480:alternate?0x2dd270:0x2dd300,.argument=p};
+    const gh_action_set_request offer={.priority=10,.life=shield_guard?0x1a:em0a?0x10:alternate?0x12:0x0d,
+        .callback_id=shield_guard?0x2dd6c0:em0a?0x2dd480:alternate?0x2dd270:0x2dd300,.argument=p};
     int emitted;
     unsigned index;
     p[0x620]=1;
@@ -3748,6 +3750,7 @@ static int r203_held_shield(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_grab_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_approach_return(const gh_enemy202_move *,const uint8_t *);
+static int r203_shield_guard_return(const gh_enemy202_move *,const uint8_t *);
 static int registered_r203_shield_wait(const gh_enemy202_move *,const uint8_t *);
 static int r202_jump75_owner(const gh_enemy202_move *,const uint8_t *);
 static int r202_melee_owner(const gh_enemy202_move *,const uint8_t *,unsigned);
@@ -4126,7 +4129,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_triangle_rear_return && !registered_hold_return && !registered_flip_return &&
         !registered_getup_return && !registered_chase_return && !registered_reaction_return &&
         !em52_grab_attempt_return && !registered_counter_return && !registered_evade_return && !registered_grab_attempt_return &&
-        !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) && !registered_pickup_return &&
+        !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) && !r203_shield_guard_return(s,p) && !registered_pickup_return &&
         !(s->pending_ai_pc == 0x23c620 && mode == 0x6c00 && p[0x2f6] == 1 &&
           registered_unarmed16_owner(s, p) && p[0x1864] <= 1) &&
         !(r101_arena_em27(work, p) && s->pending_ai_pc == 0x214de0 && !p[0x2f4]) && !balcony_return &&
@@ -17728,6 +17731,7 @@ static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_mov
 
 #include "game_enemy_move_em56_hold.inc"
 #include "game_enemy_move_r203.inc"
+#include "game_enemy_move_r203_shield_guard.inc"
 #include "game_enemy_move_r202.inc"
 #include "game_enemy_move_r401_wait.inc"
 
@@ -17866,6 +17870,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x223470)return advance_formation_em02_00223470(s,p);
     if(s->pending_ai_pc==0x230f20)return advance_formation_00230f20(s,p);
     if(s->pending_ai_pc==0x2311a8)return advance_formation_partner_002311a8(s,p);
+    if(s->pending_ai_pc==0x231300)return advance_r203_shield_guard_00231300(s,p);
     if(s->pending_ai_pc==0x22ace0)return advance_em0f_substate34_0022ace0(s,p);
     if(s->pending_ai_pc==0x22b358)return advance_em0f_substate36_0022b358(s,p);
     if(s->pending_ai_pc==0x239b88)return advance_em0f_substate63_00239b88(s,p);
