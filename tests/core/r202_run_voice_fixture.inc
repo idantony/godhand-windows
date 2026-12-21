@@ -115,6 +115,17 @@ static void r202_run_continue(gh_enemy202_move *move,gh_enemy_actor *enemy,gh_ga
    if(!(negative_types&(1u<<v.type))){gh_effect_esp_view changed=v;changed.serial^=1;C(!gh_effect_em03_esp_is_bound(impact.storage.effects,&changed));
     changed=v;changed.actor=&player->view;C(!gh_effect_em03_esp_is_bound(impact.storage.effects,&changed));
     changed=v;changed.creator_identity^=1;C(!gh_effect_em03_esp_is_bound(impact.storage.effects,&changed));
+    /* A queued sprite from another family can outlast the room's A8
+     * mapping. Reject it from its identity before consulting that bank. */
+    if(v.type==7){
+     unsigned bank=0;while(bank<64&&impact.storage.effects->resources[bank].kind!=0xa8)++bank;C(bank<64);
+     gh_effect_view *table=&impact.storage.effects->resources[bank].tbl1;
+     const gh_effect_view saved=*table;C(saved.bytes&&saved.size>=4);
+     uint8_t other[0x400]={0};other[0x10c]=1;changed=v;changed.payload=other;changed.actor=changed.selector=NULL;
+     table->bytes=(const uint8_t *)(uintptr_t)1;
+     C(!gh_effect_em03_esp_is_bound(impact.storage.effects,&changed));
+     *table=saved;
+    }
     const uint64_t generation=enemy->entry.resource.source.generation;--enemy->entry.resource.source.generation;
     C(!gh_effect_em03_esp_is_bound(impact.storage.effects,&v));enemy->entry.resource.source.generation=generation;
     C(gh_effect_em03_esp_is_bound(impact.storage.effects,&v));negative_types|=1u<<v.type;}}

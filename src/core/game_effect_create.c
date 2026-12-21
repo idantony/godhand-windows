@@ -6530,15 +6530,18 @@ static int r202_run_emitter_bound(const gh_effect_emitter_view *v)
 }
 static int r202_run_esp_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
- if(!e||!e->native||e->native->owner!=e||!v||!v->payload||v->payload_size!=0x400||!r202_run_row(e,v->record))return 0;
+ if(!e||!e->native||e->native->owner!=e||!v||!v->payload||v->payload_size!=0x400||!v->record.bytes||v->record.size!=0x2f0)return 0;
  const uintptr_t base=(uintptr_t)e->native->esp,at=(uintptr_t)v->payload;if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
  const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata *m=e->native->esps+slot;
  return m->associated&&!m->quiesced&&m->r202_run&&m->serial==v->serial&&m->actor==v->actor&&m->selector==v->selector&&
-    v->actor==v->selector&&m->record.bytes==v->record.bytes&&m->type==v->type&&v->type==v->record.bytes[0x133]&&
+    v->actor==v->selector&&m->record.bytes==v->record.bytes&&m->type==v->type&&
     (!m->initialized||(w(v->payload+0x23a)==0x000b00a8u&&!w(v->payload+0x10c)))&&
     v->creator_identity==e->native->identity&&
     (w(e->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31)))&&
-    r202_run_captured(&m->r203_owner,&m->source,m->heat_model,v->actor);
+    /* Only this live emitter family owns the room-local A8 bank. Other
+     * sprites can still run while its source is being retired. */
+    r202_run_captured(&m->r203_owner,&m->source,m->heat_model,v->actor)&&
+    r202_run_row(e,v->record)&&v->type==v->record.bytes[0x133];
 }
 
 int gh_effect_em03_emitter_is_bound(const gh_game_effects *owner,const gh_effect_emitter_view *v)
