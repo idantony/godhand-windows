@@ -1,5 +1,24 @@
 # God Hand — active native source-port checkpoint
 
+## R202 combat, 2026-12-21
+
+* Baseline 2238a44f, docs/PROGRESS.md#stage2-contact. Use the
+  R101 jump, watched intro and no escorts for fast contact. Delay
+  the idle choice, set HP after landing and strike from the front.
+  The 1, 2 and 3 HP runs leave via EV10 at 1934. The 4 and 1583 HP
+  runs reach 21FD50. Move away after a full-HP hit for idle at 975.
+  Keep the no-input control at 1583. For the command below append
+  one or more `--case TICK HP LOG` triples and use damage 0 for no hit.
+  `python scripts/check-hit-window.py --room 0x202 --stamp 0 --damage 3 --case 954 4 LOG`
+* Contact is at 2849 through EV09, 6225 via the R203 shortcut and
+  17705 on the longer assisted route. The two longer runs returned
+  to R100. Keep checking the original near and mid-distance escorts
+  at 262AA8 and the leader's own attack at 21A538 separately.
+* During release, unrelated sprites can outlast a room effect bank.
+  Check slot, family, serial and live source before looking up the
+  table. A component with an inaccessible old mapping caught this
+  ordering error. Recheck the short lethal case and earlier R104.
+
 ## R202 entrance and exit, 2026-12-21
 
 * Baseline 206d2281, docs/PROGRESS.md#stage2-entrance. Preserve the

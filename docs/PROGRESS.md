@@ -5,6 +5,57 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage2-contact"></a>
+## 2026-12-21 · R202 combat and the return to R100 / R202 战斗与返回 R100
+
+Revision `2238a44f` passed 517 default and 20 optional native tests.
+All 11 Windows targets built. Two assisted Windows CPU replays now
+include three lethal hits in R203, the 1,700 reward, both stone
+switches, the climb and lever in R206 and the R202 fight exit.
+The leader lands after EV09. A frontal Square hit on tick 17,705
+reduces his last HP to zero. EV10 plays and R021 starts on tick 18,685.
+
+| Test / 测试 | Skip credits movie / 跳片尾 | Play movie / 播放片尾 |
+| --- | ---: | ---: |
+| Total ticks / 总帧数 | 36,629 | 41,890 |
+| Room visits / 访问次数 | 86 | 86 |
+| Unique rooms / 不同房间 | 62 | 62 |
+| Final R100 updates / 返回后运行帧数 | 2,520 | 2,519 |
+
+Slot 20 held a 46,080-byte R100 save in each isolated profile.
+Only the clock and checksum differed. Three other slots stayed unchanged.
+Both runs used private placement, input and health controls, a matched
+R203 random state, delayed attacks and 1 HP targets. They omitted
+R206 enemies and the R202 escorts, held the leader's idle decision
+and bypassed other encounters including the final fights. The runs
+did not present graphics. Ordinary New Game remains verified to R103.
+
+A short replay from R101 with EV09 marked viewed reached R021 at
+tick 1,934. Repeating the intro took 3,834 ticks. Entering through
+R203 and R206 took 7,210 ticks. Separate real-resource checks exercised
+the run effects, recoil, both death motions and PCM cues. The new
+regression test checks sprite ownership before reading a retired
+effect bank. An earlier unrelated R100 material failure at `00151398`
+did not recur in the paired runs. Its cause remains unknown.
+
+| R202 contact at tick 954 / 第 954 帧正面出拳 | Result / 结果 |
+| --- | --- |
+| 1, 2 or 3 HP / 剩 1、2 或 3 点 | Defeat and R021 at tick 1,934 / 击倒并进入 R021 |
+| 4 or 1,583 HP / 剩 4 点或满血 | 1 or 1,580 HP, counter at `0021FD50` / 扣 3 点后停在反击动作入口 |
+| 1,583 HP, retreat / 满血受击后拉开距离 | Idle by tick 975 / 第 975 帧恢复待机 |
+| No attack / 不出拳 | 1,583 HP unchanged / 血量不变 |
+
+两组辅助测试均击倒 R203 三名敌人并获得 1,700 奖励，操作 R206 双石机关，
+爬上平台拉动拉杆。R202 播完开场后，玩家在第 17,705 帧正面击倒首领，
+离场事件结束后于第 18,685 帧进入 R021。两份独立存档的第 20 槽均指向
+R100，只有时钟和校验值不同，另外三槽保持不变。
+
+测试使用定位、按键、保血、固定随机状态、延迟行动和降血等辅助。省去了
+R206 敌人和 R202 随从，短暂延迟首领待机决策，跳过了包括最终战在内的
+部分战斗。没有显示画面。普通新游戏仍只验证到 R103。这个版本在首领主动
+近战、随从选择攻击和背后受击处仍会停住。另有一次 R100 材质解析失败，
+本轮两条路线未复现，原因未定。
+
 <a id="stage2-entrance"></a>
 ## 2026-12-21 · R202 entrance and exit / R202 登场和离场
 

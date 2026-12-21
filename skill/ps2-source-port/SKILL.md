@@ -780,6 +780,15 @@ its live selection and phase. Require the room change and fresh player
 input in the destination. A direct transfer can test the destination
 in isolation but cannot verify the door.
 
+For a quick combat check, calibrate the hit tick once, then run
+below, at and one point above the damage threshold. Add a full-HP
+case and a no-input control. Use scripts/check-hit-window.py with
+one --case TICK HP LOG per replay. It checks the same enemy for
+three consecutive ticks, HP debit and the reaction state. A health
+write before the hit is setup. Keep it out of that window. Check
+retirement, reward, exit and normal combat separately. Keep cheats
+in private test controls and report them with the result.
+
 For a fight behind a long event, compare the full approach, direct
 entry and a watched intro. Match the live dependency, state and first
 decision before using the short run. Omit one role at a time to
