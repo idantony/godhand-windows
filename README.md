@@ -9,12 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**A Windows CPU test decoded the full staff roll and reached the final results room.**
-It used a direct jump to R806, skipped both boss fights and story events,
-and reached R022 loading. Separate tests reached Stage 6, 7 and 8 loading.
-These runs used a headless test harness. Normal campaign play, final scoring
-and a clear save remain unverified.
-[Routes and test controls](docs/PROGRESS.md#staff-roll)
+**The Windows CPU test now writes a clear save, returns to the title and reloads R100.**
+The test skipped the final fights and story events. Watching or skipping the
+staff roll produced matching records apart from the clock and checksum.
+A separate launch loaded the same record with no room shortcuts.
+These headless tests cover the save cycle. Normal campaign play and the
+rendered ending still need verification.
+[Routes and test controls](docs/PROGRESS.md#clear-save)
 
 ### Earlier builds
 
@@ -649,11 +650,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**Windows CPU 回放已完整解码片尾，进入最终结算房间加载。**
-这次测试直达 R806，跳过两场 Boss 战和剧情，抵达 R022。另有三条独立路线
-分别进入第六、七、八关加载。测试没有显示画面，正常通关、最终计分和通关
-存档仍待验证。
-[测试路线与辅助条件](docs/PROGRESS.md#staff-roll)
+**Windows 原生 CPU 测试已能写入通关档，返回标题并读档进入 R100。**
+测试跳过了最终战和剧情。完整播放片尾与快跳片尾生成的存档，除时间戳和校验值外，
+内容一致。另起进程关闭跳关辅助后，也能读取同一份通关档。这些测试没有显示画面，
+正常流程通关和片尾画面仍待验证。
+[测试路线与辅助条件](docs/PROGRESS.md#clear-save)
 
 ### 历史版本
 

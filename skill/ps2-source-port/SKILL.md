@@ -728,6 +728,15 @@ run stops before the first update. For a developer replay, confirm only
 when the tally and destination prompts are ready. Record the number of
 updates saved separately from any gameplay verification.
 
+For endings, run the same branch with the movie present and skipped. Compare
+a save and a decline separately. Anchor confirmations to the prompt opening,
+then budget equal updates after re-entry. Verify checksums on the unmodified
+records before excluding any clock or checksum fields. Compare all remaining
+bytes and protect existing slots. Load the new record both from the returned
+title and from a fresh process with only that record. Carry both runs past
+the first camera and actor updates. An input provider may need a separate
+sample for a reset poll between ordinary ticks.
+
 Keep prompt skips local to the target room. A global skip can consume the
 next recorded confirmation and divert a later route. Preserve one control
 with the fight or prop enabled, then use a separate assisted run to advance.

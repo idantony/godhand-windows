@@ -5,6 +5,57 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="clear-save"></a>
+## Clear saves and reloads / 通关存档与重新读档
+
+Source `fa25cfd4` passed 480 standard and 20 optional native tests. All
+11 Windows targets built. The independent R407 shutter test also passed.
+These are CPU replay results. No frames were presented to a player.
+
+| Check | Full staff roll | Staff roll skipped | Result |
+| --- | --- | --- | --- |
+| Write, return to title, load | 8,954 ticks | 3,693 ticks | 1,963 active updates in R100 |
+| Decline the save, return to title | 9,354 ticks | 4,093 ticks | 2,974 active title updates, no new record |
+
+Both pairs had the same order of rooms, states and update counts after
+accounting for 5,261 extra R023 updates. The test traveled from R101 to
+R806, passed through R801, R023 and R022, then returned to R020. Private
+controls skipped the bosses and story events, set triggers and checkpoints,
+disabled selected ambient effects and confirmed prompts. The reset included an
+explicit neutral pad poll and a Windows display field. Timed controller input
+selected the new save from the title screen.
+
+The two 46,080-byte records passed their individual checksums. Only the RTC
+and checksum differed. Both have mode 1, one clear, R022 as the prior room,
+R100 as the destination, reset timers and the disc's R100 starting pose.
+The test wrote to empty slot 20 in a private copy. The three existing records
+were unchanged. Separate runs of the stock CPU test each used one record and
+timed inputs. Slot 20 entered R100 for 1,967 active updates. An ordinary
+slot 1 control entered R102 for 1,355. Both runs reached their tick limits
+with the host still running.
+
+A different assisted run started at R602 after a direct jump. It continued
+through R021, R002, R021, R004, R700, R702, R703, R701, R704 and R021
+to R802 loading. Controls included enemy masks, tower and wave skips,
+scripted exits, prompt confirmations and suppression of selected props,
+effects and reverb. R700 and R702 still stop at effect drawing 2F3090
+with ambient effects enabled. R700 reaches reinforcement 1ED8 with them
+disabled. R704 with reverb stops at 2CE588. R802 with live enemies stops
+during 23A creation at 2905D0. R600's pan and both gate types now initialize,
+with the room script still pending in this build.
+
+### 中文记录
+
+在隔离存档目录中，R022 的结算分别走了保存和不保存两条分支。两条分支都经过
+原生资源释放、返回标题和输入轮询。播放完整片尾与快跳相比，只有 R023 多了
+5,261 次更新。第 20 槽的通关档通过校验，三个原有存档内容未变。选择不保存时没有
+新增存档。同进程读回通关档后在 R100 连续运行 1,963 次更新。另起进程只保留一个
+存档并关闭跳关辅助，通关档进入 R100，原普通档进入 R102。
+
+片尾测试直达 R806，跳过最终战及剧情，并自动确认结算。另一条测试从 R602 经
+第七关抵达 R802 加载，使用了跳过战斗、机关和部分特效、关闭混响等辅助。
+这些结果验证了特定流程的衔接，完整战斗、连续通关与画面仍待验证。
+
 <a id="staff-roll"></a>
 ## Staff roll and late stages / 片尾与后期关卡
 

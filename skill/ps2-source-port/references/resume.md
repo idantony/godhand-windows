@@ -1,5 +1,23 @@
 # God Hand — active native source-port checkpoint
 
+## Clear save and warm return, 2026-12-21
+
+* Source fa25cfd4 passed 500 native checks and 11 Windows builds. See
+  docs/progress.json for exact routes, private shortcuts and strict stops.
+* Relinquish the scene registries and retain the empty 754240 backing
+  through the preceding 754220 phase. Retire the stale R022 hook only
+  after its UI is gone. Retire the AT list, child completion state, effect
+  owner and audio publication. Reconnect the persistent camera to the same
+  player model slot. A menu that opens can still fail on the first camera
+  update after loading. Exercise both warm and cold loads.
+* Compare full and skipped R023 with --expect-skip 5 5261 --require-same.
+  Use matching post-load budgets, one explicit neutral peripheral poll
+  on the observed reset tick and a real display field. Run record_info in
+  tools/check-ordinary-save-reload.py on each isolated record, validate
+  save_clock in tools/replay_save_cards.py, then compare all bytes outside
+  [0x12,0x1a) and [0xb110,0xb118). Verify other slots and the no-save path.
+  Keep the card used for negative tests separate from ordinary play.
+
 ## Final arenas and movie handoff, 2026-12-21
 
 * Source 19af47df passed 491 native checks and built 11 Windows targets.

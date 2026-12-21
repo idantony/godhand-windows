@@ -2,6 +2,125 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-21",
+    "native_receipt_created_utc": "2026-12-21T01:30:20.046587+00:00",
+    "full_verification_source": "fa25cfd486406c9b8eee4e207024aa2e1143f88e",
+    "native_tests_passed": 480,
+    "native_steps_passed": 1427,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 500,
+    "native_modules_prepared": 401,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Separate assisted Windows CPU routes and unmodified CPU reload controls. No graphics presentation. All card writes used isolated profiles.",
+    "ending": {
+      "assisted": true,
+      "via": [
+        "R101",
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "controls": [
+        "Direct travel, boss and event skips, room flags, suppressed ambience, forced triggers and scripted confirmations",
+        "Explicit neutral extra input poll during reset, native Windows display field and timed pad inputs after returning to title"
+      ],
+      "full_updates": 8954,
+      "skip_updates": 3693,
+      "skipped_staff_updates": 5261,
+      "post_load_r100_updates": 1963,
+      "decline_save": {
+        "full_updates": 9354,
+        "skip_updates": 4093,
+        "title_updates": 2974,
+        "new_slot": false
+      },
+      "new_slot": {
+        "index": 19,
+        "bytes": 46080,
+        "mode": 1,
+        "clear_count": 1,
+        "target": "R100",
+        "previous": "R022",
+        "matched_except": [
+          "RTC",
+          "checksum"
+        ],
+        "original_records_preserved": 3
+      }
+    },
+    "separate_process_load": [
+      {
+        "slot": 19,
+        "only_record": true,
+        "room": "R100",
+        "active_updates": 1967,
+        "tick_limit": 2600
+      },
+      {
+        "slot": 0,
+        "only_record": true,
+        "room": "R102",
+        "active_updates": 1355,
+        "tick_limit": 2100
+      }
+    ],
+    "assisted_route": {
+      "via": [
+        "R101",
+        "R602",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R700",
+        "R702",
+        "R703",
+        "R701",
+        "R704",
+        "R021",
+        "R802"
+      ],
+      "frontier": "002C3440",
+      "controls": [
+        "Direct travel, health floor, fresh pages, defeated enemy masks and event skips",
+        "Tower and encounter shortcuts, door requests, prompt confirmations, suppressed props, ambient effects and reverb"
+      ]
+    },
+    "independent_stops": [
+      [
+        "R600",
+        "002C3440"
+      ],
+      [
+        "R700",
+        "002F3090"
+      ],
+      [
+        "R700",
+        "00001ED8"
+      ],
+      [
+        "R702",
+        "002F3090"
+      ],
+      [
+        "R704",
+        "002CE588"
+      ],
+      [
+        "R802",
+        "002905D0"
+      ]
+    ]
+  },
+  "milestone_19af47df": {
+    "date": "2026-12-21",
     "native_receipt_created_utc": "2026-12-21T00:48:18.350236+00:00",
     "full_verification_source": "19af47df836d5c3148bea71fce88d1382ad73003",
     "native_tests_passed": 471,
