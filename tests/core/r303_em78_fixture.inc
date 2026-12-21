@@ -64,12 +64,6 @@ static gh_actor_motion_status r303_partner_sound(void *context,const gh_motion_s
  a->core++;return GH_ACTOR_MOTION_OK;
 }
 
-static gh_id_error r303_hud_resolve(void *context,uint32_t handle,gh_title_player_view *view,uint32_t *frontier)
-{
- gh_enemy_ems_live live={0};
- if(gh_enemy_ems_live_at(context,handle,&live)||!live.enemy202){*frontier=0x143d20;return GH_ID_NOT_FOUND;}
- *view=live.enemy202->entry.object.view;return GH_ID_OK;
-}
 static unsigned r303_bank_refs(const gh_game_effects *effects,int bank)
 {for(unsigned i=0;i<64;i++)if(effects->resources[i].kind==bank)return effects->resources[i].references;return 0;}
 static void check_r303_em78_case(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned live_case)
@@ -242,7 +236,7 @@ static void check_r303_em78_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
   gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);
   C(!gh_game_cockpit_load_middle_boss_0013f330(cockpit,id,&dvd,heap));
   const gh_cockpit_gameplay_bindings hud={.init=init,.player=&player.view,.pools=&pools,.camera=&pl_camera,
-   .resolve_handle=r303_hud_resolve,.context=owner,.player_known=1,.room=&room};
+   .resolve_handle=enemy_hud_resolve,.context=owner,.player_known=1,.room=&room};
   C(!gh_game_cockpit_bind_gameplay(cockpit,&hud));
   const gh_cockpit_frame_callbacks callbacks={.save=save,.scenario_mode14=&scenario};
   const uint32_t real_dependency=word(p+0x564);put(p+0x564,0x279);

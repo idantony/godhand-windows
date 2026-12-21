@@ -6977,6 +6977,14 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             /* fall through */
         case 0x200:offset=0x98;break;
         case 0x202:case 0x203:offset=0x648;break;
+        case 0x20b:
+            /* 434C70[9] and 434E70[9] share EM0A's idle and turn clips. */
+            if(!room_work||room_work->room!=0x203||!s->enemy||held||
+               !gh_enemy_stage2_is_cem00_entry(&s->enemy->entry.request,room_work->room)||
+               s->enemy->entry.request.dependency_kind!=dependency||
+               !gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model))
+                return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* fall through */
         case 0x20a:offset=0x828;break;
         case 0x20c:
             if(!r200)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -7018,7 +7026,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             const int em02_turn=dependency==0x202||dependency==0x203;
             const int em0f_turn=s->enemy&&r101_arena_em0f(s->enemy);
             const int boss_turn=r103_arena_boss(actor_state->entry)||dependency==0x252; /* 434E70 -> 21228C */
-            if(dependency!=0x20a&&dependency!=0x200&&!em02_turn&&!devil&&
+            if(dependency!=0x20a&&dependency!=0x20b&&dependency!=0x200&&!em02_turn&&!devil&&
                dependency!=0x227&&!boss_turn&&!r104_boss&&!em0f_turn&&!(r200&&(dependency==0x201||dependency==0x20c||dependency==0x21a)))
                 return stop(s,0x2120e8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!s->substate67_motion.active){
@@ -9119,7 +9127,12 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int gate_em0a=r102_gate_em0a(work,p);
     const int arena_em0a=r103_arena_em0a(&enemy->entry);
     const int md2_approach=dependency==0x20a&&registered_em0a_approach(s,p,0x600);
-    const int em0a=md2_approach||arena_em0a||(dependency==0x20a&&!stamp&&p[0x1650]==3)||gate_em0a;
+    /* 435500[9] -> 213810. R203 stamp zero shares 840/844. */
+    const int r203_entry=dependency==0x20b&&work->room==0x203&&!stamp&&!p[0x1650]&&!p[0x2f7]&&
+        gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room)&&
+        enemy->entry.request.dependency_kind==dependency&&registered_motion(&s->runtime)&&
+        !enemy->timers.held&&!enemy->timers.room_weapon_handle;
+    const int em0a=r203_entry||md2_approach||arena_em0a||(dependency==0x20a&&!stamp&&p[0x1650]==3)||gate_em0a;
     const int r105=r105_opening_enemy(work,p)||r105_battle_enemy(work,p);
     const int r101=work->room==0x101&&dependency==0x203&&half(p+0x640)==13&&!p[0x1650];
     const int gate=r102_gate_reinforcement(work,p);
@@ -9178,7 +9191,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         gh_enemy_entry_model_requests_weapon(&enemy->entry.initialize.model.model,0x3b7);
     const int r200=carrier||(((dependency==0x202&&stamp==1)||r200_em1a||r200_wave_em01||r200_em0c||r200_em00)&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room));
-    if((!canonical_approach&&!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!released_formation&&!registered_destination&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!em52&&!r100_at2_enemy(work,p)&&
+    if((!canonical_approach&&!r203_entry&&!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!released_formation&&!registered_destination&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!em52&&!r100_at2_enemy(work,p)&&
         ((dependency!=0x200&&!r100_em03&&!r100_at2_formation(work,p)&&!em0a)||work->room!=0x100))||
        !isfinite(distance)||distance<0)
         return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11413,8 +11426,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         held->parent_model==motion->b.model && gh_enemy_entry_model_requests_weapon(held->parent_model,0x3b7);
     const int em52_wait=dependency==0x252&&registered_r302_em52_owner(runtime)&&
         !p[0x2f7]&&(!p[0x2f6]||bound_recovery_row(s,0x24f4));
+    const int r203_em0b=enemy&&dependency==0x20b&&work->room==0x203&&!stamp&&
+        !p[0x1650]&&!p[0x2f7]&&!held&&!room_weapon&&
+        gh_enemy_stage2_is_cem00_entry(&runtime->entry->request,work->room)&&
+        runtime->entry->request.dependency_kind==dependency&&registered_motion(runtime)&&
+        registered_own_motion_resource(s);
     const int known_recovery_variant =
-        em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
+        r203_em0b || em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
         r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery ||
         r105 || r102_em00_6b || r102_em03_6b || r104_em03_recovery ||
         em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c ||
@@ -11435,7 +11453,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     }
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
-        const size_t required=em52_wait?0x24fc:r200_recovery&&dependency==0x20c?0x1fa8:
+        const size_t required=r203_em0b?0x1e5c:em52_wait?0x24fc:r200_recovery&&dependency==0x20c?0x1fa8:
             r200_recovery&&dependency==0x21a?0x13f8:devil?0x1d78:boss?0x1aa0:r104_em03_recovery?0x1a48:r101_em0f?0xf9c:
             (gate_em0a||arena_em0a||west_em0a||md2_wait)?(substate6c?0xbb4:0xbcc):0x3f4;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<required||
@@ -11458,6 +11476,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             /* Dependency 0250 uses the same unsigned three-way draw
              * at 23BF50 for 6B and 23CDB0 for 6C. */
             s->reaction_resource_offset=(uint16_t)(0x1a30+8*(random%3u));
+        }else if(r203_em0b){
+            /* 23BDA0 and 23CC00 both use one low-bit draw. */
+            s->reaction_resource_offset=(uint16_t)(0x1e4c+8*(random&1u));
         }else if(r200_recovery&&dependency==0x20c){
             /* 43AC78 -> 23BDD8 draws the low bit once. */
             s->reaction_resource_offset=(uint16_t)(0x1f98+8*(random&1u));

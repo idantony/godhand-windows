@@ -3484,9 +3484,15 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
   const int literal=origin->source_program==origin->program;
   const int normalized=gh_actor_sequence_core_footstep_base(origin);
   const int mapped_core=normalized>=0&&normalized==origin->program;
+  const int local_step=origin->model==v->model&&!origin->source_bank&&origin->bank==1&&
+    (origin->source_program==0xaa||origin->source_program==0xae)&&
+    v->model&&v->model->work&&v->model->work->room==0x203&&
+    v->model->root.bytes&&v->model->root.size>=0x568&&
+    h(v->model->root.bytes+0x2fe)==0x206&&w(v->model->root.bytes+0x564)==0x20b&&
+    !h(v->model->root.bytes+0x424)&&origin->program==0x11&&v->info.bank!=0;
   if((origin->source_bank!=0&&origin->source_bank!=1)||origin->source_flags||origin->variations||
-     (!literal&&!mapped_core)||origin->program!=v->requested_program||
-     (origin->source_bank==1?origin->bank!=1:origin->bank!=0||v->info.bank!=0))return;
+     (!literal&&!mapped_core&&!local_step)||origin->program!=v->requested_program||
+     (origin->source_bank==1?origin->bank!=1:(!local_step&&(origin->bank!=0||v->info.bank!=0))))return;
   FINITE_STAGE(3);
   const gh_actor_motion *motion=v->model->motion_owner;gh_motion_view view;
   resource=origin->resource;bytes=origin->resource_bytes;

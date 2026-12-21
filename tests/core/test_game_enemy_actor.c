@@ -418,6 +418,64 @@ static gh_actor_motion_status stage2_release_weapon_effect(void *context,const g
     GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;
 }
 
+static gh_id_error enemy_hud_resolve(void *context,uint32_t handle,gh_title_player_view *view,uint32_t *frontier)
+{
+ gh_enemy_ems_live live={0};
+ if(!gh_enemy_ems_live_at(context,handle,&live)&&live.enemy202){
+  *view=live.enemy202->entry.object.view;return GH_ID_OK;
+ }
+ const gh_enemy_weapon_init *held=gh_enemy_ems_held_weapon(context,0,handle);
+ if(held&&held->weapon){*view=held->weapon->object.view;return GH_ID_OK;}
+ *frontier=0x143d20;return GH_ID_NOT_FOUND;
+}
+/* The EMS fixture suppresses HUD registration at spawn. Replay the real
+ * register calls in placement order once all three owners are live. */
+static void check_r203_bars(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,gh_enemy_ems *owner,
+ gh_game_init_state *init,gh_boot_work *work,gh_room_pools *pools,gh_room_state *room,
+ gh_heap *heap,gh_core_save_view save,uint8_t *scenario)
+{
+ const uint32_t flags=word((uint8_t *)work+0x5e4);
+ put((uint8_t *)work+0x5e4,flags&~0x20000000u);
+ size_t ln;uint8_t *language_data=load(disc,"etc/core_usa.bin",&ln);
+ gh_bundle language;gh_bundle_entry idd;gh_id_state *id=calloc(1,sizeof(*id));gh_id_runtime *runtime;gh_game_cockpit *cockpit;
+ C(id&&!gh_bundle_open(language_data,ln,&language)&&!gh_id_find_language_data(&language,&idd)&&!gh_id_system_init_002acc70(id,&idd)&&
+   !gh_id_runtime_create(id,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST)&&
+   !gh_game_cockpit_create(runtime,id,&init->random,&cockpit)&&!gh_game_cockpit_initialize_00140c88(cockpit,save)&&
+   !gh_game_cockpit_room_reset_00140de0(cockpit,save,work,init->heat)&&!gh_game_cockpit_bind_frame_elf(cockpit,elf,elf_bytes));
+ gh_game_title_player player={0};int present;
+ C(!gh_game_player_construct_00312f00(&player,pools,work,&present)&&present);
+ put(player.view.bytes+0x548,0x00330064);put(player.view.bytes+0x574,2);put(player.view.bytes+0x15f4,32);
+ gh_game_pl_camera camera={0};gh_game_camera *prior=init->active_camera;
+ C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);
+ C(!gh_game_cockpit_load_middle_boss_0013f330(cockpit,id,&dvd,heap));
+ const gh_cockpit_gameplay_bindings hud={.init=init,.player=&player.view,.pools=pools,.camera=&camera,
+   .resolve_handle=enemy_hud_resolve,.context=owner,.player_known=1,.room=room};
+ C(!gh_game_cockpit_bind_gameplay(cockpit,&hud));
+ const gh_cockpit_frame_callbacks callbacks={.save=save,.scenario_mode14=scenario};
+ size_t bytes;const uint8_t *fields=gh_game_cockpit_fields(cockpit,&bytes);C(fields&&bytes>0x21e8);
+ gh_game_title_player *actors[3];
+ for(unsigned i=0;i<3;i++){
+  actors[i]=init->enemy_actors[i];
+  C(actors[i]&&!gh_game_cockpit_register_middle_boss_0013f558(cockpit,work,&actors[i]->view));
+ }
+ C(fields[0x21e8]==3);
+ const gh_id_error status=gh_game_cockpit_move_00140e58(cockpit,work,&callbacks);
+ if(status)fprintf(stderr,"R203 HUD status%d pc%X\n",status,gh_game_cockpit_frontier(cockpit));
+ C(!status);
+ static const uint32_t top[]={0x3ecf5c29,0x3f028f5c,0x3f228f5c},bottom[]={0x3edc6a7f,0x3f0b645a,0x3f2be76d};
+ for(unsigned i=0;i<3;i++)C(word(fields+0x1f38+4*i)==0x40000000u&&
+   word(fields+0x219c+16*i)==top[i]&&word(fields+0x21a4+16*i)==bottom[i]);
+ uint8_t *hp=actors[2]->view.bytes+0x548;const uint32_t old=word(hp);
+ put(hp,old-0x10000u);
+ C(!gh_game_cockpit_move_00140e58(cockpit,work,&callbacks)&&fields[0x2190]==29&&fields[0x21e8]==3);
+ put(hp,old);put((uint8_t *)work+0x5e4,flags);
+ C(!gh_game_cockpit_move_00140e58(cockpit,work,&callbacks)&&!fields[0x21e8]);
+ C(!gh_game_cockpit_abort_middle_boss(cockpit)&&!gh_game_cockpit_destroy(cockpit)&&!gh_id_runtime_destroy(runtime));
+ init->active_camera=prior;C(!gh_game_title_player_release(&player));free(id);free(language_data);
+}
+
 /* R201 EM08, R205 EM01 and R204 EM05, including an initially deferred-only EMS owner.
  * The ordinary cEm00 virtual Init remains the sole implementation. */
 static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent,uint16_t target,int common3)
@@ -743,6 +801,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
    saved[0x156]=equipped_count;memcpy(saved+0xa8,equipped_bytes,6);put(init->heat+4,heat);
    free(copy);
   }
+  check_r203_bars(disc,elf,elf_bytes,owner,init,&work,&pools,&room,heap,save,&scenario);
   paused=init->random;
   C(!gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail)&&serial==4&&
     !memcmp(&paused,&init->random,sizeof(paused)));

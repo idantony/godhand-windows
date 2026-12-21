@@ -1716,6 +1716,23 @@ static gh_id_error middle_boss_cleanup_00140860(gh_game_cockpit *s,int clear_all
  return GH_ID_OK;
 }
 
+/* Table 41E1B0 selects a label texture and vertical UVs by the runtime
+ * dependency at +564. All six entries below share the same horizontal UVs. */
+typedef struct {uint32_t dependency,texture,top,bottom;} middle_boss_label;
+static const middle_boss_label *middle_boss_name(uint32_t dependency)
+{
+ static const middle_boss_label labels[]={
+  {0x214,2,0x3e1eb852,0x3e2f9db2},
+  {0x215,3,0x3e8f5c29,0x3e99db23},
+  {0x20b,4,0x3ecf5c29,0x3edc6a7f},
+  {0x208,5,0x3f028f5c,0x3f0b645a},
+  {0x21c,6,0x3f228f5c,0x3f2be76d},
+  {0x278,12,0x3f65a1cb,0x3f6ef9db},
+ };
+ for(size_t i=0;i<sizeof(labels)/sizeof(labels[0]);++i)
+  if(labels[i].dependency==dependency)return labels+i;
+ return NULL;
+}
 static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_work *work_state,
  const gh_cockpit_frame_callbacks *callbacks)
 {
@@ -1725,8 +1742,9 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
  if(!(s->hud_cold_known&2))return frame_stop(s,0x140860);
  if(!s->fields[widget+0x358]&&!u32(s->fields+widget+0xa0))return GH_ID_OK;
  /* Original13F5D0 is shared across rooms; only recovered name profiles
-  * below are admitted. Keep the verified two-bar layout bound. */
- if(s->fields[widget+0x358]>2||s->middle_boss.stage!=8||
+  * below are admitted. R203 registers three bars (20B, 208, 21C). */
+ const unsigned limit=work_state->room==0x203?3u:2u;
+ if(s->fields[widget+0x358]>limit||s->middle_boss.stage!=8||
     !s->gameplay.room||!u32(s->fields+widget+0xa0))return frame_stop(s,0x140860);
  TRY(middle_boss_cleanup_00140860(s,!!(u32(work_bytes+0x5e4)&0x20000000u)));
  const unsigned count=s->fields[widget+0x358];
@@ -1739,8 +1757,8 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   const unsigned bank=i*4,uv=i*16;
   const uint8_t *actor=s->middle_boss_actors[i]->bytes;
   const uint32_t dependency=u32(actor+0x564);
-  if(dependency!=0x214&&dependency!=0x215&&dependency!=0x278)return frame_stop(s,0x13ffd0);
-  const int em15=dependency==0x215,em78=dependency==0x278;
+  const middle_boss_label *label=middle_boss_name(dependency);
+  if(!label)return frame_stop(s,0x13ffd0);
   int16_t maximum,current,timer;
   memcpy(&maximum,actor+0x548,2);
   memcpy(&current,actor+0x54a,2);
@@ -1754,11 +1772,11 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   TRY(work(s,bar,1,0,&fill));
   TRY(work(s,bar,2,0,&lag));
   if(!(flags&0x40000000u)){
-   TRY(gh_id_texture_open(s->manager,0xd,em78?12u:2u+(unsigned)em15,s->middle_boss_names+i));
+   TRY(gh_id_texture_open(s->manager,0xd,label->texture,s->middle_boss_names+i));
    w32(s,widget+0x308+uv,0x3f200000u);
-   w32(s,widget+0x30c+uv,em78?0x3f65a1cbu:em15?0x3e8f5c29u:0x3e1eb852u);
+   w32(s,widget+0x30c+uv,label->top);
    w32(s,widget+0x310+uv,0x3f300000u);
-   w32(s,widget+0x314+uv,em78?0x3f6ef9dbu:em15?0x3e99db23u:0x3e2f9db2u);
+   w32(s,widget+0x314+uv,label->bottom);
    position->color_base=(position->color_base&0xffffffu)|(i?0x20000000u:0x80000000u);
    wf(s,widget+0x274+uv,root->pos_y);
    wf(s,widget+0x2e8+bank,hp);
