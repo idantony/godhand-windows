@@ -12,6 +12,7 @@ const gh_om_object *gh_ol29_registered_owner(const gh_actor_model *,const gh_om_
 /* Original17F9B0/D8/FA00/FA78; commands open/close/openFix/closeFix. */
 gh_scene_placement_status gh_ol29_control(gh_om_object *,unsigned,uint32_t *);
 gh_scene_placement_status gh_ol29_is_open_0017faf0(const gh_om_object *,int *,uint32_t *);
+const gh_om_object *gh_ol20_registered_owner(const gh_actor_model *,const gh_om_factory **);
 const gh_om_object *gh_ol2d_registered_owner(const gh_actor_model *,const gh_om_factory **);
 /* Original191FA0/192050 and1A8150/1A8200 share a single fragment. */
 gh_scene_placement_status gh_om_single_door_construct(unsigned,void *,size_t,gh_title_player_view *);
