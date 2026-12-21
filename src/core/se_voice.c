@@ -6021,6 +6021,12 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  static const sequence_clip devil_spawn={5,0,0,2,49,114,0,80734,71689,0x09015dc0,0x02007f7f};
  /* CORE06 selects a different AFD row and control word for the same ADX. */
  static const sequence_clip devil_fade={6,2,0,2,49,112,1,80734,71689,0x09015dc0,0x02007f7f};
+ /* R802 uses two stereo announcements and a mono gate cue. */
+ static const sequence_clip r802_gates[]={
+  {0x32,0,0,2,48,100,1,164290,145984,0x0901bb80,0x02007f7f},
+  {0x34,2,1,2,48,100,1,199930,177664,0x0901bb80,0x02007f7f},
+  {0x36,4,2,1,48,100,1,36814,65341,0x0501bb80,0x02007f7f}
+ };
  /* R201 REL179C calls room program 96 after releasing both guards. */
  static const sequence_clip r201_intro={0x96,8,4,2,48,100,1,288058,256000,0x0901bb80,0x02007f7f};
  static const sequence_clip r200_catapult={0x32,0,0,2,49,100,1,218578,194212,0x0901bb80,0x02007f7f};
@@ -6063,6 +6069,11 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!bank&&program==5&&!strcmp(archive,"se/core.afs"))return &devil_spawn;
  if(!bank&&program==6&&!strcmp(archive,"se/core.afs"))return &devil_fade;
  if(bank!=2)return NULL;
+ if(!strcmp(archive,"se/r802.afs")){
+  for(unsigned i=0;i<sizeof(r802_gates)/sizeof(r802_gates[0]);++i)
+   if(r802_gates[i].program==program)return r802_gates+i;
+  return NULL;
+ }
  if(!strcmp(archive,"se/r508.afs"))return program>=0x1f&&program<=0x20?r508_bridge+(program-0x1f):NULL;
  if(!strcmp(archive,"se/r103.afs")){
   for(unsigned i=0;i<sizeof(r103_arena)/sizeof(r103_arena[0]);++i)
@@ -6090,16 +6101,16 @@ static uint32_t sequence_clip_rate(const struct voice *v)
  return !v->info.bank&&(v->info.program==5||v->info.program==6)?24000u:48000u;
 }
 
-static int sequence_profile_mode(const sequence_clip *clip,const uint8_t p[48],unsigned position_mode)
+static int sequence_profile_mode(const sequence_clip *clip,const uint8_t p[48],unsigned position_mode,unsigned duplicate_age)
 {
  return w(p+4)==(((uint32_t)clip->group_size_minus_one<<24)|((uint32_t)clip->first_channel<<16))&&
   w(p+8)==(position_mode|clip->priority)&&w(p+0xc)==0x00220000&&
   w(p+0x10)==0x007f007f&&w(p+0x14)==0x005a0040&&!w(p+0x18)&&!w(p+0x1c)&&
-  w(p+0x20)==0x00030004&&!w(p+0x24)&&w(p+0x28)==clip->row&&!w(p+0x2c);
+  w(p+0x20)==((duplicate_age<<16)|4u)&&!w(p+0x24)&&w(p+0x28)==clip->row&&!w(p+0x2c);
 }
 
 static int sequence_profile(const sequence_clip *clip,const uint8_t p[48])
-{return sequence_profile_mode(clip,p,0x200u);}
+{return sequence_profile_mode(clip,p,0x200u,3);}
 
 /* R103 REL0448 attaches each original line to its authored arena stamp. */
 static const sequence_clip *r103_dialogue_clip(const gh_se_voice_engine *s,const struct voice *v)
@@ -6327,7 +6338,11 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
  if(sequence){
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
   const int bridge_sequence=archive&&!strcmp(archive,"se/r508.afs")&&(program==0x1f||program==0x20);
-  if(!sequence_profile_mode(sequence,p,bridge_sequence?0u:0x200u))return unsupported(s,0x2cdff0);
+  /* The three R802 AFD programs have centered mode and zero duplicate
+   * age. Leave the three-tick window on earlier sequences intact. */
+  const int tower=bank==2&&archive&&!strcmp(archive,"se/r802.afs");
+  if(!sequence_profile_mode(sequence,p,(bridge_sequence||tower)?0u:0x200u,tower?0:3))
+   return unsupported(s,0x2cdff0);
  }else if(bridge_wobble){
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
   if(w(p)!=0x001e0002u||w(p+4)!=0x02260002u||w(p+8)!=0x5au||w(p+12)!=0x00200000u||

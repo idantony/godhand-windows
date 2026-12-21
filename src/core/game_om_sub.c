@@ -304,25 +304,46 @@ static gh_actor_motion_status scroll_translation(gh_om_sub_scroll_binding*s,cons
  if(fesetenv(&env))return GH_ACTOR_MOTION_UNSUPPORTED;float saved_matrix[16];memcpy(saved_matrix,v.bytes+0x80,64);memcpy(v.alias_f0,position,12);
  if(gh_scene_meshes_root_refresh_00149eb8(s->meshes,s->handle,pc)){memcpy(v.bytes+0x80,saved_matrix,64);return GH_ACTOR_MOTION_CALLEE;}return GH_ACTOR_MOTION_OK;
 }
-gh_actor_motion_status gh_om_sub_scroll_init_position_001c6898(gh_om_sub_scroll_binding*s,uint8_t*record,size_t bytes,const gh_scene_meshes*meshes,uint32_t handle,unsigned count,const float offset[3],float in,float out,uint32_t*pc){
+static gh_actor_motion_status scroll_rotation(gh_om_sub_scroll_binding*s,const float value[3],int relative,uint32_t*pc){
+ gh_title_player_view v;gh_actor_motion_status e=scroll_target(s,&v,pc);if(e)return e;
+ for(unsigned k=0xc;k<=0x28;k+=4)if(word(s->record+k)){*pc=0x1c7310;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ float old[4],next[4],wrapped[4];memcpy(old,v.bytes+0x100,16);memcpy(next,old,16);
+ for(unsigned i=0;i<3;i++)if(!isfinite(old[i])||!isfinite(value[i]))return GH_ACTOR_MOTION_UNSUPPORTED;
+ fenv_t env;if(!gate_round(&env))return GH_ACTOR_MOTION_UNSUPPORTED;
+ for(unsigned i=0;i<3;i++){const float delta=relative?value[i]:gate_vector_add(value[i],-old[i]);next[i]=gate_vector_add(old[i],delta);}
+ if(fesetenv(&env))return GH_ACTOR_MOTION_UNSUPPORTED;
+ if(gh_actor_euler_adjust_001f7da0(next,wrapped,GH_STATIC_BINARY32_REFERENCE,pc))return GH_ACTOR_MOTION_UNSUPPORTED;
+ memcpy(v.bytes+0x100,wrapped,12);
+ if(gh_scene_meshes_root_refresh_00149eb8(s->meshes,s->handle,pc)){memcpy(v.bytes+0x100,old,12);return GH_ACTOR_MOTION_CALLEE;}
+ return GH_ACTOR_MOTION_OK;
+}
+static gh_actor_motion_status scroll_init(gh_om_sub_scroll_binding*s,uint8_t*record,size_t bytes,const gh_scene_meshes*meshes,uint32_t handle,unsigned count,const float offset[3],float in,float out,unsigned mode,uint32_t*pc){
  if(!s||!record||bytes<GH_OM_SUB_BYTES||!meshes||!offset||!pc||!count||count>0x1000000u||!isfinite(in)||!isfinite(out)||in<0||out<0||(double)in+(double)out>=1)return GH_ACTOR_MOTION_ARGUMENT;
- for(unsigned i=0;i<3;i++)if(!isfinite(offset[i]))return GH_ACTOR_MOTION_ARGUMENT;*pc=0x1c6898;
- if(s->stage){if(s->meshes!=meshes||s->handle!=handle||s->record!=record||s->record_bytes!=bytes||s->count!=count||memcmp(s->offset_bits,offset,12)||memcmp(s->ramp_bits,&in,4)||memcmp(s->ramp_bits+1,&out,4))return GH_ACTOR_MOTION_BUSY;gh_title_player_view v;gh_actor_motion_status e=scroll_target(s,&v,pc);if(e)return e;if(s->stage==2){*pc=0;return GH_ACTOR_MOTION_OK;}}
+ for(unsigned i=0;i<3;i++)if(!isfinite(offset[i]))return GH_ACTOR_MOTION_ARGUMENT;*pc=mode==2?0x1c6988:0x1c6898;
+ if(s->stage){if(s->meshes!=meshes||s->handle!=handle||s->record!=record||s->record_bytes!=bytes||s->count!=count||(record[3]&3u)!=mode||memcmp(s->offset_bits,offset,12)||memcmp(s->ramp_bits,&in,4)||memcmp(s->ramp_bits+1,&out,4))return GH_ACTOR_MOTION_BUSY;gh_title_player_view v;gh_actor_motion_status e=scroll_target(s,&v,pc);if(e)return e;if(s->stage==2){*pc=0;return GH_ACTOR_MOTION_OK;}}
  else{
   const gh_scene_mesh_object*o=NULL;gh_title_player_view v;if(gh_scene_meshes_registered_root(meshes,handle,&o,&v)||(word(v.bytes+0x250)&0x80000000u))return GH_ACTOR_MOTION_ARGUMENT;
   for(unsigned k=0x0c;k<=0x28;k+=4)if(word(record+k)){*pc=0x1c7310;return GH_ACTOR_MOTION_UNSUPPORTED;}
   float base[3],angles[3];memcpy(base,v.alias_f0,12);memcpy(angles,v.bytes+0x100,12);for(unsigned k=0;k<3;k++)if(!isfinite(base[k])||!isfinite(angles[k]))return GH_ACTOR_MOTION_UNSUPPORTED;
   *s=(gh_om_sub_scroll_binding){.meshes=meshes,.root_identity=v.bytes,.scp_identity=meshes->scp.bytes,.handle=handle,.record=record,.record_bytes=bytes,.count=count};memcpy(s->offset_bits,offset,12);memcpy(s->ramp_bits,&in,4);memcpy(s->ramp_bits+1,&out,4);
-  memcpy(record+0x70,base,12);memcpy(record+0x80,angles,12);memcpy(record+0x90,offset,12);memcpy(record+0xa0,angles,12);record[0]=record[2]=0;record[3]=1;
+  memcpy(record+0x70,base,12);memcpy(record+0x80,angles,12);memcpy(record+0x90,mode==2?base:offset,12);memcpy(record+0xa0,mode==2?offset:angles,12);record[0]=record[2]=0;record[3]=(uint8_t)mode;
   const float total=(float)count;memcpy(record+0x30,&total,4);memcpy(record+0x130,&in,4);memcpy(record+0x134,&out,4);memcpy(record+0x138,&in,4);memcpy(record+0x13c,&out,4);
   float initial[3];gh_actor_motion_status e=gh_om_sub_reverse_001c7ca0(record,bytes,0,initial,pc);if(e)return e;s->stage=1;
  }
- float initial[3];memcpy(initial,s->record+0xd0,12);gh_actor_motion_status e=scroll_translation(s,initial,0,pc);if(!e)s->stage=2;return e;
+ float initial[3];memcpy(initial,s->record+(mode==2?0xe0:0xd0),12);gh_actor_motion_status e=mode==2?scroll_rotation(s,initial,0,pc):scroll_translation(s,initial,0,pc);if(!e)s->stage=2;return e;
+}
+gh_actor_motion_status gh_om_sub_scroll_init_position_001c6898(gh_om_sub_scroll_binding*s,uint8_t*r,size_t n,const gh_scene_meshes*m,uint32_t h,unsigned count,const float offset[3],float in,float out,uint32_t*pc){return scroll_init(s,r,n,m,h,count,offset,in,out,1,pc);}
+gh_actor_motion_status gh_om_sub_scroll_init_rotation_001c6988(gh_om_sub_scroll_binding*s,uint8_t*r,size_t n,const gh_scene_meshes*m,uint32_t h,unsigned count,const float offset[3],float in,float out,uint32_t*pc){return scroll_init(s,r,n,m,h,count,offset,in,out,2,pc);}
+gh_actor_motion_status gh_om_sub_scroll_reverse_rotation_001c7ca0(gh_om_sub_scroll_binding*s,int reverse,uint32_t*pc){
+ if(!s||!pc||s->stage!=2||!s->record||(s->record[3]&3u)!=2)return GH_ACTOR_MOTION_ARGUMENT;
+ gh_title_player_view v;gh_actor_motion_status e=scroll_target(s,&v,pc);if(e)return e;
+ float initial[3];e=gh_om_sub_reverse_001c7ca0(s->record,s->record_bytes,reverse,initial,pc);if(e)return e;
+ return scroll_rotation(s,(const float*)(const void*)(s->record+0xe0),0,pc);
 }
 gh_actor_motion_status gh_om_sub_scroll_move_001c3f38(gh_om_sub_scroll_binding*s,float rate,gh_game_mt*random,int*moving,uint32_t*pc){
  if(!s||s->stage!=2||!random||!moving||!pc)return GH_ACTOR_MOTION_ARGUMENT;gh_title_player_view v;gh_actor_motion_status e=scroll_target(s,&v,pc);if(e)return e;
  if(!s->pending){e=gh_om_sub_step_001c3fc0(s->record,s->record_bytes,1,rate,random,&s->output,pc);if(e)return e;s->pending=1;s->applied=0;}
- while(s->applied<s->output.count){e=scroll_translation(s,s->output.value[s->applied],s->output.relative[s->applied],pc);if(e)return e;s->applied++;}
+ while(s->applied<s->output.count){e=(s->record[3]&3u)==2?scroll_rotation(s,s->output.value[s->applied],s->output.relative[s->applied],pc):scroll_translation(s,s->output.value[s->applied],s->output.relative[s->applied],pc);if(e)return e;s->applied++;}
  *moving=s->output.moving;s->pending=s->applied=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 

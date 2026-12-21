@@ -232,6 +232,7 @@ gh_action_step_status gh_game_services_stage2_gate_action(void *,uint32_t,void *
 static inline int gh_room_exit_jump_index(unsigned room)
 {
  switch(room){
+ case 0x802:return 0;
  case 0x400:case 0x500:case 0x503:case 0x507:return 0;
  case 0x402:case 0x403:case 0x406:case 0x407:case 0x408:case 0x409:case 0x506:case 0x509:return 1;
  case 0x404:return 5;
@@ -248,6 +249,7 @@ gh_action_step_status gh_game_services_r701_area_action(void *,uint32_t,void *,u
 gh_scene_at_status gh_game_services_r409_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r702_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
 gh_action_step_status gh_game_services_r702_area_action(void *,uint32_t,void *,uint32_t *);
+gh_scene_at_status gh_game_services_r802_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r700_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r700_action_offer(void *,const gh_scene_at_task_request *,uint32_t *);
 gh_action_step_status gh_game_services_r700_area_action(void *,uint32_t,void *,uint32_t *);

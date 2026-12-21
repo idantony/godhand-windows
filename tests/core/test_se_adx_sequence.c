@@ -29,7 +29,7 @@ typedef struct {
 } recorded_voice;
 
 static struct {
-    recorded_voice voices[160];
+    recorded_voice voices[192];
     unsigned count,fail_next;
 } transport;
 
@@ -306,8 +306,10 @@ static void check_gate_clip(gh_se_voice_engine *voices,gh_audio_registry *regist
     const uint32_t handle=request(voices,test->program);
     CHECK(voice_info(voices,handle).pending&&gh_se_voice_external_adx_nodes(voices)==1);
     CHECK(gh_se_voice_finish_external_adx(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x324ac8);
-    uint32_t duplicate=99;
-    CHECK(!gh_se_voice_request_origin(voices,2,test->program,-1,-1,0,0,&duplicate)&&!duplicate);
+    if(strcmp(archive,"se/r802.afs")){
+        uint32_t duplicate=99;
+        CHECK(!gh_se_voice_request_origin(voices,2,test->program,-1,-1,0,0,&duplicate)&&!duplicate);
+    }
     if(!strcmp(archive,"se/r100.afs")&&test->program==0x34){
         transport.fail_next=1;
         CHECK(gh_se_voice_update(voices)==GH_VOICE_PLATFORM&&transport.count==submitted&&
@@ -1289,6 +1291,23 @@ int main(int argc,char **argv)
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_reaction_group(registry,disc,&control,elf,elf_bytes);
     check_ema2_poison_death(registry,disc,&control,elf,elf_bytes);
+    ses=read_asset(disc,"se/r802.ses",&ses_bytes);
+    CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
+        gh_audio_token_complete(registry,token));
+    free(ses);
+    const gate_clip_case r802_gates[]={
+        {0x32,0,0,2,48,2048,164290,145984},
+        {0x34,2,1,2,48,167936,199930,177664},
+        {0x36,4,2,1,48,368640,36814,65341}
+    };
+    for(unsigned i=0;i<3;++i){
+        voices=new_engine(registry,disc,&control,elf,elf_bytes);
+        check_gate_clip(voices,registry,disc,elf,elf_bytes,"se/r802.afs",&r802_gates[i]);
+        gh_se_voice_destroy(voices);
+    }
+    voices=new_engine(registry,disc,&control,elf,elf_bytes);
+    CHECK(request(voices,0x36)&&request(voices,0x36)&&gh_se_voice_external_adx_nodes(voices)==2);
+    gh_se_voice_destroy(voices);
     ses=read_asset(disc,"se/r105.ses",&ses_bytes);
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));
