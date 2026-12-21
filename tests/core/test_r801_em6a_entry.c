@@ -76,6 +76,27 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned mis
  gh_effect_emitter_view view;C(!gh_effect_create_emitter_at(effects,actor.spawn_effect.slot,&view)&&view.initialized&&view.record.bytes==actor.spawn_effect.est.bytes+16&&view.actor==&entry->object.view&&late_word(view.payload+0x18c)==0x000c00c2&&late_word(view.payload+0x110)==1&&late_word(view.payload+0x220)==draw);
  check_r801_entry_fx(effects,(gh_effect_release_bindings){effects,esp,emit,0x100180,0x26060,gh_effect_create_actor_match,effects},model,init,&work,elf,elf_bytes,actor.spawn_effect.slot);
  C(gh_enemy204_release_effect_bank_00305778(&entry->initialize)==GH_ACTOR_MODEL_BUSY&&entry->initialize.frontier==0x305778&&entry->initialize.effect_bank.bytes);
+ /* Reproduce the later EV33 mark after the last child has unlinked.
+  * Slot identity survives bank retirement until 300628 destroys it. */
+ const unsigned slot=actor.spawn_effect.slot;
+ const unsigned off=4*(slot>>5);
+ const uint32_t actor_flags=late_word(model->root.bytes+0x250);
+ entry->published=0;
+ init->enemy_actors[entry->slot]=NULL;
+ late_put(model->root.bytes+0x250,actor_flags|0xe0000002u);
+ late_put(view.payload+0x114,late_word(view.payload+0x114)|0x40000000u);
+ C(!gh_effect_create_prepare_actor_retirement(effects,&entry->object.view));
+ C(gh_enemy204_release_effect_bank_00305778(&entry->initialize)==GH_ACTOR_MODEL_BUSY);
+ late_put(emit+0x26040+off,late_word(emit+0x26040+off)|(UINT32_C(0x80000000)>>(slot&31)));
+ C(!gh_effect_create_prepare_actor_retirement(effects,&entry->object.view));
+ gh_effect_emitter_view cleanup;
+ C(!gh_effect_create_emitter_at(effects,slot,&cleanup)&&cleanup.cleanup_only&&!cleanup.actor&&
+   !cleanup.model&&!cleanup.part&&cleanup.serial==view.serial&&cleanup.record.bytes!=view.record.bytes&&
+   !memcmp(cleanup.record.bytes,view.record.bytes,0x2f0));
+ C(!gh_enemy204_release_effect_bank_00305778(&entry->initialize)&&!entry->initialize.effect_bank.bytes);
+ late_put(model->root.bytes+0x250,actor_flags);
+ init->enemy_actors[entry->slot]=&entry->object;
+ entry->published=1;
  }
  C(late_word(entry->object.view.bytes+0x2f4)==0x6b00);
  gh_effect_create_forget_on_owner_destroy(effects);C(!gh_enemy_actor_shutdown_native(&actor)&&!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(id_runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(init);

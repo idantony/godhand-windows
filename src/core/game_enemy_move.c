@@ -34,6 +34,7 @@
 #include "game_om_initialize.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
+#include "game_effect_late_boss_part.h"
 #include "game_enemy_request.h"
 #include "game_model_texture_scroll.h"
 #include "game_ray_query.h"
@@ -2510,6 +2511,8 @@ static int registered_r303_partner_landing(const gh_enemy202_move *s,const uint8
 
 static int jump75_landing_root(const gh_enemy202_move *,const uint8_t *);
 
+#include "game_enemy_move_late_part.inc"
+
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -2518,6 +2521,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         return GH_ACTOR_MOTION_ARGUMENT;
     s->frontier=0;
     uint8_t *p=s->runtime.entry->object.view.bytes;
+    if(gh_late_boss_part_motion(s->runtime.motion->b.model)&&half(p+0x3ae))
+        return advance_late_boss_part_effect(s);
     if(s->pending_ai_pc==0x25bcc0&&invalid_registered_motion_witness(s))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const uint32_t dependency=word(p+0x564);

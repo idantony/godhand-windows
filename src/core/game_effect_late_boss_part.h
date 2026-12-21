@@ -1,0 +1,47 @@
+#ifndef GH_GAME_EFFECT_LATE_BOSS_PART_H
+#define GH_GAME_EFFECT_LATE_BOSS_PART_H
+#include "game_enemy_actor.h"
+#include "game_enemy_late_boss.h"
+#include "game_actor_motion.h"
+#include "game_effect_create.h"
+#include <string.h>
+static inline uint32_t gh_late_part_word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
+static inline uint16_t gh_late_part_half(const uint8_t*p){uint16_t n;memcpy(&n,p,2);return n;}
+/* Only the actual own-resource walking C1 which supplies these literal records. */
+static inline unsigned gh_late_boss_part_motion(const gh_actor_model*m)
+{
+ if(!m||m->native_identity!=m||!m->enemy_entry||!m->work||!gh_enemy_entry_model_has_registered_resource(m))return 0;
+ const gh_enemy_entry*e=m->enemy_entry;const gh_late_boss*b=gh_late_boss_placement(&e->request,m->work->room);
+ if(!b||(b->dependency!=0x260&&b->dependency!=0x264)||m!=&e->initialize.model.model||e->initialize.model.occurrence||
+    m->root.bytes!=e->object.view.bytes||gh_late_part_word(m->root.bytes+0x564)!=b->dependency)return 0;
+ const gh_actor_motion*c=m->motion_owner;const gh_object_view*r=&e->resource;
+ if(!c||c->b.model!=m||c->b.work!=m->work||c->b.resource!=r->bytes||c->b.resource_bytes!=r->file_extent||
+    c->motion.bytes!=r->bytes||c->motion.size!=r->file_extent||!c->bound||!c->complete||!c->sequence_valid||
+    !gh_actor_motion_matches_enemy_call(e,c,10,1,0))return 0;
+ const unsigned row=b->dependency==0x260?0x3050:0x3274;
+ if(row+8>r->file_extent||c->motion.offset!=gh_late_part_word(r->bytes+row)||
+    c->sequence_offset!=gh_late_part_word(r->bytes+row+4))return 0;
+ return b->dependency==0x264?1:2;
+}
+static inline const uint8_t*gh_late_boss_part_record(const gh_actor_model*m)
+{
+ const unsigned profile=gh_late_boss_part_motion(m);if(!profile)return NULL;
+ const gh_actor_motion*c=m->motion_owner;const uint8_t*p=m->root.bytes,*r=c->b.resource;
+ const size_t seq=c->sequence_offset,n=c->b.resource_bytes;
+ if(seq>n||n-seq<32||memcmp(r+seq,"SEQ\0",4)||r[seq+0x1c]!=1||gh_late_part_half(p+0x3ae)!=1)return NULL;
+ const unsigned off=gh_late_part_half(r+seq+0x14),count=gh_late_part_half(r+seq+0x16);
+ static const uint8_t em64[24]={255,255,255,255,4,0,0,188,1,35,1,0,255,255,255,255,32,0,0,188,1,25,1,0};
+ static const uint8_t em60[48]={255,255,255,255,10,0,0,184,29,25,1,0,255,255,255,255,20,0,0,184,29,21,1,0,255,255,255,255,30,0,0,184,29,25,1,0,255,255,255,255,40,0,0,184,29,21,1,0};
+ const size_t bytes=profile==1?sizeof(em64):sizeof(em60);
+ if(count!=(profile==1?2u:4u)||off<32||off>n-seq||bytes>n-seq-off||memcmp(r+seq+off,profile==1?em64:em60,bytes))return NULL;
+ const uint8_t*q=p+0x3b0;
+ for(unsigned i=0;i<count;i++){
+  const uint8_t*literal=r+seq+off+12*i;
+  if(q[0]==literal[7]&&q[1]==literal[8]&&!q[2]&&!q[3]&&
+     gh_late_part_word(q+4)==gh_late_part_word(literal)&&q[8]==literal[9]&&q[9]==literal[10]&&!q[10]&&!q[11])return literal;
+ }
+ return NULL;
+}
+int gh_enemy_late_boss_part_source(const gh_actor_model *,const gh_effect_create_call *,const gh_effect_create_request *,unsigned part);
+gh_effect_status gh_effect_create_late_boss_part_00306900(gh_effect_create_call *,const gh_effect_create_request *,const gh_actor_model *,unsigned part);
+#endif

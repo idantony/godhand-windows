@@ -32,7 +32,8 @@ typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_req
  uint32_t configuration_positioned_position[3],configuration_positioned_yaw;
  float configuration_esp10_rotation[3],configuration_esp10_color[4];
  uint8_t configuration_positioned,configuration_part4_stun,configuration_death_part_zero,configuration_05288;
- uint8_t configuration_held_impact_part_zero,configuration_esp10;} gh_effect_create_call;
+ uint8_t configuration_held_impact_part_zero,configuration_esp10;
+ uint8_t configuration_sequence_part_plus_one;} gh_effect_create_call;
 /* New original invocation only; same call must retain its cursor on error. */
 gh_effect_status gh_effect_create_ev07_nested_002effec(gh_effect_create_call *,uint32_t tag,const float position[3],
  const float rotation[3],const float color[4],float scale);
