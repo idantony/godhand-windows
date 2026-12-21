@@ -27,6 +27,7 @@ gh_scene_placement_status gh_ol29_is_open_0017faf0(const gh_om_object *,int *,ui
 const gh_om_object *gh_ol20_registered_owner(const gh_actor_model *,const gh_om_factory **);
 const gh_om_object *gh_ol2d_registered_owner(const gh_actor_model *,const gh_om_factory **);
 /* Original191FA0/192050 and1A8150/1A8200 share a single fragment. */
+const gh_om_object *gh_ol23_28_registered_owner(const gh_actor_model *,const gh_om_factory **);
 gh_scene_placement_status gh_om_single_door_construct(unsigned,void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om_single_door_initialize(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_om354_construct_001a8150(void *,size_t,gh_title_player_view *);

@@ -12,10 +12,10 @@ static void vf0(uint8_t*p,size_t o){memset(p+o,0,12);put(p,o+12,0x3f800000);}
 
 gh_scene_placement_status gh_om_single_door_construct(unsigned kind,void *data,size_t n,gh_title_player_view *out)
 {
- if(!data||!out||(kind!=0x314&&kind!=0x354&&kind!=0x420&&kind!=0x42d))return GH_PLACE_ARGUMENT;
+ if(!data||!out||(kind!=0x314&&kind!=0x354&&kind!=0x420&&kind!=0x42d&&kind!=0x423&&kind!=0x428))return GH_PLACE_ARGUMENT;
  if(n<0x6b0)return GH_PLACE_BOUNDS;
  gh_scene_placement_status e=gh_om_door_construct_001bbeb8(data,n,out);if(e)return e;
- uint8_t *p=data;out->original_vtable214=kind==0x314?0x4241f0:kind==0x420?0x421e38:kind==0x42d?0x422770:0x427690;
+ uint8_t *p=data;out->original_vtable214=kind==0x314?0x4241f0:kind==0x420?0x421e38:kind==0x42d?0x422770:kind==0x423?0x4220b0:kind==0x428?0x4223d0:0x427690;
  put(p,0x214,out->original_vtable214);for(unsigned j=0;j<5;j++)vf0(p,0x650+j*16);p[0x6a4]=0;
  return GH_PLACE_OK;
 }
@@ -27,14 +27,15 @@ static gh_scene_placement_status fail(gh_om_init_state*s,uint32_t pc,gh_scene_pl
 gh_scene_placement_status gh_om_single_door_initialize(gh_om_init_state *s,gh_om_object *o,
  const gh_om_initializer_bindings *b,int *out)
 {
- if(!s||!o||!b||!out||(o->source.type!=0x314&&o->source.type!=0x354&&o->source.type!=0x420&&o->source.type!=0x42d))return GH_PLACE_ARGUMENT;
+ if(!s||!o||!b||!out||(o->source.type!=0x314&&o->source.type!=0x354&&o->source.type!=0x420&&o->source.type!=0x42d&&o->source.type!=0x423&&o->source.type!=0x428))return GH_PLACE_ARGUMENT;
  *out=0;int original=0;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(s,o,b,&original);
  if(e)return e;if(!original)return fail(s,0x1b6fb8,GH_PLACE_UNSUPPORTED);
- uint8_t *p=o->view.bytes;const int hit_box=o->source.type==0x314;
+ uint8_t *p=o->view.bytes;const int r601=o->source.type==0x423||o->source.type==0x428;
+ const int hit_box=o->source.type==0x314||r601;
  /* OL20 17D488 stores the three dimensions before 1BD228. */
  const uint32_t size[3]={
-  hit_box?0x3fb9999au:o->source.type==0x420?0x3fe00000u:o->source.type==0x42d?0x3fd47ae1u:0x40200000u,
-  hit_box?0x40400000u:o->source.type==0x420?0x40466666u:o->source.type==0x42d?0x408f0a3du:0x406ccccdu,
+  r601?0x400851ecu:hit_box?0x3fb9999au:o->source.type==0x420?0x3fe00000u:o->source.type==0x42d?0x3fd47ae1u:0x40200000u,
+  r601?0x4071eb85u:hit_box?0x40400000u:o->source.type==0x420?0x40466666u:o->source.type==0x42d?0x408f0a3du:0x406ccccdu,
   0x3e4ccccd};
  const unsigned tail=hit_box?5u:3u;
  if(hit_box&&s->stage==3){
@@ -46,7 +47,7 @@ gh_scene_placement_status gh_om_single_door_initialize(gh_om_init_state *s,gh_om
  if(hit_box&&s->stage==4){
   if(s->hitarea_created){
    if(!b->shapes)return fail(s,0x1fd9d8,GH_PLACE_UNSUPPORTED);
-   const uint32_t offset[3]={0xbf39999a,0,0},rotation[3]={0};uint32_t pc=0;int index;
+   const uint32_t offset[3]={r601?0xbf8851ec:0xbf39999a,0,0},rotation[3]={0};uint32_t pc=0;int index;
    gh_hitarea_status h=gh_hitarea_add_box_001fd9d8(&s->hitarea,b->shapes,p+0x80,offset,rotation,size,&index,&pc);
    if(h)return fail(s,pc?pc:0x1fd9d8,h==GH_HITAREA_MEMORY?GH_PLACE_MEMORY:GH_PLACE_UNSUPPORTED);
   }s->stage=5;
@@ -186,4 +187,13 @@ const gh_om_object *gh_ol2d_registered_owner(const gh_actor_model*m,const gh_om_
 {return single_door_owner(m,out,0x42d,0x422770);}
 const gh_om_object *gh_ol20_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
 {return single_door_owner(m,out,0x420,0x421e38);}
+const gh_om_object *gh_ol23_28_registered_owner(const gh_actor_model*m,const gh_om_factory**out)
+{
+ if(out)*out=NULL;const gh_om_factory*f=NULL;const gh_om_object*o=gh_om_registered_model_owner(m,&f);
+ if(!o||!f||o->runtime_created||(o->source.type!=0x423&&o->source.type!=0x428)||o->stage!=7||o->view.size!=0x6b0||!o->initialization||o->initialization->stage!=8||&o->initialization->model!=m)return NULL;
+ const uint32_t vt=o->source.type==0x423?0x4220b0:0x4223d0;
+ if(o->view.original_vtable214!=vt||w(o->view.bytes+0x214)!=vt||!o->source.bytes||o->source.size!=64||gh_om_record_type(o->source.bytes,o->source.version)!=o->source.type||(w(o->view.bytes+0x2fc)>>16)!=o->source.type||!o->resource_manager||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return NULL;
+ if(out)*out=f;return o;
+}
+
 gh_scene_placement_status gh_om354_abort(gh_om354_state *s){return gh_om_initialize_abort(s);}

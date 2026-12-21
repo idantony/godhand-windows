@@ -22,6 +22,7 @@
 #include "game_om3b5.h"
 #include "game_om359.h"
 #include "game_om31f.h"
+#include "game_om354.h"
 #include "game_om371.h"
 #include "game_hitarea_internal.h"
 #include <string.h>
@@ -96,6 +97,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x354)return 0x427690;
  if(om_kind(actor)==0x421)return 0x421f20;if(om_kind(actor)==0x422)return 0x421fe8;
  if(om_kind(actor)==0x426)return 0x422308;
+ if(om_kind(actor)==0x423)return 0x4220b0;if(om_kind(actor)==0x424)return 0x422178;if(om_kind(actor)==0x428)return 0x4223d0;
  if(om_kind(actor)==0x429)return 0x422498;if(om_kind(actor)==0x420)return 0x421e38;if(om_kind(actor)==0x42d)return 0x422770;
  if(om_kind(actor)==0x35d)return 0x428090;
  if(om_kind(actor)==0x308)return 0x423700;
@@ -119,7 +121,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x355)return 0x4277b8;
  if(om_kind(actor)==0x356)return 0x427880;
  if(om_kind(actor)==0x358)return 0x427b20;
- if(om_kind(actor)==0x35b||om_kind(actor)==0x34e||om_kind(actor)==0x40b||om_kind(actor)==0x40f)return 0x428a20;
+ if(om_kind(actor)==0x35b||om_kind(actor)==0x34e||om_kind(actor)==0x40b||om_kind(actor)==0x40f||om_kind(actor)==0x41e)return 0x428a20;
  if(om_kind(actor)==0x3b5)return 0x428840;
  if(om_kind(actor)==0x3b6)return 0x428928;
  if(om_kind(actor)==0x34f)return 0x427230;
@@ -199,7 +201,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
   return actor->view.size==0x8f0&&actor->initialization->stage==7?actor:NULL;
  if(om_kind(actor)==0x333)
   return actor->view.size>=0x8f0&&actor->initialization->stage==7?actor:NULL;
- if(om_kind(actor)==0x358||om_kind(actor)==0x35b||om_kind(actor)==0x34e||om_kind(actor)==0x40b||om_kind(actor)==0x40f){
+ if(om_kind(actor)==0x358||om_kind(actor)==0x35b||om_kind(actor)==0x34e||om_kind(actor)==0x40b||om_kind(actor)==0x40f||om_kind(actor)==0x41e){
   const gh_actor_model *m=&actor->initialization->model;
   return !actor->runtime_created&&actor->view.size==0x600&&actor->initialization->stage==3&&
     m->native_identity==m&&m->root.bytes==actor->view.bytes&&actor->resource_manager&&
@@ -229,11 +231,12 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  if(om_kind(actor)==0x421||om_kind(actor)==0x422)return (om_kind(actor)==0x421?gh_ol21_registered_owner(&actor->initialization->model,NULL):gh_ol22_registered_owner(&actor->initialization->model,NULL))==actor?actor:NULL;
  if(om_kind(actor)==0x426)return actor->view.size==0x610&&actor->initialization->stage==3?actor:NULL;
  if(om_kind(actor)==0x429)return actor->view.size==0x770&&actor->initialization->stage==3?actor:NULL;
+ if(om_kind(actor)==0x423||om_kind(actor)==0x428)return gh_ol23_28_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x420||om_kind(actor)==0x42d)return actor->view.size==0x6b0&&actor->initialization->stage==6?actor:NULL;
  if(om_kind(actor)==0x354)
   return actor->view.size>=0x6b0&&actor->initialization->stage==6?actor:NULL;
  if(om_kind(actor)==0x35e||om_kind(actor)==0x35f)return actor->view.size==(om_kind(actor)==0x35e?0x630u:0x780u)&&((gh_om35ef_state*)actor->initialization)->stage==5?actor:NULL;
- if(om_kind(actor)==0x40a||om_kind(actor)==0x40d||om_kind(actor)==0x41d)return gh_om_door2_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
+ if(om_kind(actor)==0x40a||om_kind(actor)==0x40d||om_kind(actor)==0x41d||om_kind(actor)==0x424)return gh_om_door2_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x35d)
   return actor->view.size>=0xb00&&((gh_om35d_state *)actor->initialization)->stage==6?actor:NULL;
  if(om_kind(actor)==0x355)
@@ -353,7 +356,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x33f:return 0x19f130;
  case 0x346:return 0x1a0df0;
  case 0x314:return 0x192028;
- case 0x354:return 0x1a81d8;case 0x426:return 0x17ee78;case 0x429:return 0x17f5a8;case 0x420:return 0x17d460;case 0x42d:return 0x1816c0;
+ case 0x423:return 0x17e8b0;case 0x424:return 0x17ead0;case 0x428:return 0x17f2f8;case 0x354:return 0x1a81d8;case 0x426:return 0x17ee78;case 0x429:return 0x17f5a8;case 0x420:return 0x17d460;case 0x42d:return 0x1816c0;
  case 0x35d:return 0x1ae8b0;case 0x35e:return 0x1b02c8;case 0x35f:return 0x1b0ba8;case 0x40a:return 0x170f38;case 0x40d:return 0x171b48;case 0x41d:return 0x17c4e0;
  case 0x308:return 0x18a620;
  case 0x309:return 0x18b318;
@@ -376,7 +379,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x355:return 0x1a8380;
  case 0x356:return 0x1a8730;
  case 0x358:return 0x1a96c0;
- case 0x35b:case 0x34e:case 0x40b:case 0x40f:return 0x1b6f38;
+ case 0x35b:case 0x34e:case 0x40b:case 0x40f:case 0x41e:return 0x1b6f38;
  case 0x359:return 0x1a9938;
  case 0x35c:return 0x1adbc0;
  case 0x371:return 0x1b1b78;
@@ -496,7 +499,7 @@ static gh_om_object *door2_retire_resume(const gh_om300_retirement *state,
  if(!state||state->stage<2||state->stage>7||state->bindings.factory!=bindings->factory||state->handle!=handle||!state->object)return NULL;
  void *registered=NULL;gh_om_factory*f=bindings->factory;
  if(gh_room_object_lookup(f->bindings.pools,handle,GH_ROOM_OBJECT_OM,f,&registered)||registered!=state->object)return NULL;
- gh_om_object*o=registered;const unsigned kind=om_kind(o);if((kind!=0x40a&&kind!=0x40d&&kind!=0x41d)||o->runtime_created||!o->registered||o->handle!=handle||!o->initialization||!o->view.bytes||o->view.size!=0x780||o->view.original_vtable214!=class_vtable(o))return NULL;
+ gh_om_object*o=registered;const unsigned kind=om_kind(o);if((kind!=0x40a&&kind!=0x40d&&kind!=0x41d&&kind!=0x424)||o->runtime_created||!o->registered||o->handle!=handle||!o->initialization||!o->view.bytes||o->view.size!=0x780||o->view.original_vtable214!=class_vtable(o))return NULL;
  const gh_om_door2_state*s=(const gh_om_door2_state*)o->initialization;const gh_actor_model*m=&s->common.model;
  const uint32_t expected=state->stage==2?0x429420:state->stage<6?0x428a20:0x41eaf0;
  if(s->stage!=5||s->common.object!=o||m->native_identity!=m||m->root.bytes!=o->view.bytes||m->root.size!=o->view.size||m->pools!=f->bindings.pools||m->work!=f->bindings.work||word(o->view.bytes+0x214)!=expected||
@@ -567,7 +570,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
  state->frontier=0;
  if(state->stage==1){
   switch(om_kind(object)){
-  case 0x300:case 0x30f:case 0x314:case 0x333:case 0x354:case 0x420:case 0x42d:put(actor+0x214,0x4292f0);break;
+  case 0x300:case 0x30f:case 0x314:case 0x333:case 0x354:case 0x420:case 0x42d:case 0x423:case 0x428:put(actor+0x214,0x4292f0);break;
   case 0x303:put(actor+0x214,0x429c80);break;
   default:put(actor+0x214,class_vtable(object));break;
   }
@@ -679,7 +682,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
     fragment->anchor_created=0;
    }
-  }else if(om_kind(object)==0x40a||om_kind(object)==0x40d||om_kind(object)==0x41d){
+  }else if(om_kind(object)==0x40a||om_kind(object)==0x40d||om_kind(object)==0x41d||om_kind(object)==0x424){
    gh_om_door2_state *door=(gh_om_door2_state*)init;
    if(gh_om_door2_release_derived(door))return fail(&state->frontier,door->frontier?door->frontier:0x12ec58);
    put(actor+0x214,0x429420);
@@ -695,7 +698,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    /* 1C00C8 tests the original derived HitArea at +680. */
    if(word(actor+0x680))return fail(&state->frontier,0x1fe148);
   }else if(om_kind(object)!=0x426&&om_kind(object)!=0x429&&om_kind(object)!=0x3eb&&om_kind(object)!=0x353&&om_kind(object)!=0x356&&
-           om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x35c&&om_kind(object)!=0x371&&om_kind(object)!=0x34e&&om_kind(object)!=0x40b&&om_kind(object)!=0x40f&&om_kind(object)!=0x3b6&&word(actor+box_field))
+           om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x35c&&om_kind(object)!=0x371&&om_kind(object)!=0x34e&&om_kind(object)!=0x40b&&om_kind(object)!=0x40f&&om_kind(object)!=0x41e&&om_kind(object)!=0x3b6&&word(actor+box_field))
    return fail(&state->frontier,om_kind(object)==0x355?0x12ec58:0x1fe278);
   if((om_kind(object)==0x3eb||om_kind(object)==0x353)&&init->hitarea_created)return fail(&state->frontier,0x1b6f38);
   if(init->hitarea_created){
@@ -715,7 +718,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    gh_om371_state*dog=(gh_om371_state*)init;
    if(gh_collision_solid_release_unit_001347e8(bindings->solids,&object->view,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1347e8);
    dog->solid_created=0;dog->solid=NULL;dog->sphere=NULL;
-  }else if(om_kind(object)==0x300||om_kind(object)==0x30f||om_kind(object)==0x313||om_kind(object)==0x331||om_kind(object)==0x333||om_kind(object)==0x314||om_kind(object)==0x354||om_kind(object)==0x420||om_kind(object)==0x42d){
+  }else if(om_kind(object)==0x300||om_kind(object)==0x30f||om_kind(object)==0x313||om_kind(object)==0x331||om_kind(object)==0x333||om_kind(object)==0x314||om_kind(object)==0x354||om_kind(object)==0x420||om_kind(object)==0x42d||om_kind(object)==0x423||om_kind(object)==0x428){
    if(gh_om_door_release_collision_001bd3f0(&init->geometry_state))
     return fail(&state->frontier,0x1bd3f0);
   }else if(om_kind(object)==0x355){
@@ -794,7 +797,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
     *a_created=0;
    }
   }else if(om_kind(object)==0x426||om_kind(object)==0x429||om_kind(object)==0x3b0||om_kind(object)==0x425||om_kind(object)==0x353||om_kind(object)==0x356||om_kind(object)==0x358||
-           om_kind(object)==0x35b||om_kind(object)==0x34e||om_kind(object)==0x40b||om_kind(object)==0x40f||om_kind(object)==0x35e||om_kind(object)==0x35f||om_kind(object)==0x40a||om_kind(object)==0x40d||om_kind(object)==0x41d||om_kind(object)==0x3eb||
+           om_kind(object)==0x35b||om_kind(object)==0x34e||om_kind(object)==0x40b||om_kind(object)==0x40f||om_kind(object)==0x41e||om_kind(object)==0x35e||om_kind(object)==0x35f||om_kind(object)==0x40a||om_kind(object)==0x40d||om_kind(object)==0x41d||om_kind(object)==0x424||om_kind(object)==0x3eb||
            om_kind(object)==0x311||om_kind(object)==0x3bd||gh_om_runtime_field_item(om_kind(object))||
            om_kind(object)==0x3da||om_kind(object)==0x308||om_kind(object)==0x351||r101_currency_item(object)){
    /* These classes reach 1B6F38 without a remaining derived HitArea. */
@@ -1001,7 +1004,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  if(kind==0x301||kind==0x325)return factory->bindings.work!=NULL;
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
- return kind==0x421||kind==0x422||kind==0x426||kind==0x429||kind==0x420||kind==0x42d||kind==0x425||gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||gh_om_simple_box_kind(kind)||(gh_om_placed_weapon_kind(kind)&&kind!=0x382)||kind==0x35a||kind==0x34f||kind==0x40a||kind==0x40d||kind==0x41d;
+ return kind==0x421||kind==0x422||kind==0x426||kind==0x429||kind==0x420||kind==0x42d||kind==0x423||kind==0x428||kind==0x425||gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||gh_om_simple_box_kind(kind)||(gh_om_placed_weapon_kind(kind)&&kind!=0x382)||kind==0x35a||kind==0x34f||kind==0x40a||kind==0x40d||kind==0x41d||kind==0x424;
 }
 
 int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,
@@ -1036,7 +1039,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   if(!object||(!r101_placed&&!placed_fragment&&!placed_door&&om_kind(object)!=0x300&&om_kind(object)!=0x30f&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&om_kind(object)!=0x411&&om_kind(object)!=0x410&&om_kind(object)!=0x419&&om_kind(object)!=0x41a&&om_kind(object)!=0x41f&&om_kind(object)!=0x41b&&om_kind(object)!=0x430&&om_kind(object)!=0x412&&om_kind(object)!=0x413&&
       om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
      om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&
-     om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x34e&&om_kind(object)!=0x40b&&om_kind(object)!=0x40f&&om_kind(object)!=0x35e&&om_kind(object)!=0x35f&&om_kind(object)!=0x40a&&om_kind(object)!=0x40d&&om_kind(object)!=0x41d&&om_kind(object)!=0x35a&&om_kind(object)!=0x40c&&om_kind(object)!=0x359&&om_kind(object)!=0x35c&&om_kind(object)!=0x371&&om_kind(object)!=0x34f&&om_kind(object)!=0x363&&
+     om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x34e&&om_kind(object)!=0x40b&&om_kind(object)!=0x40f&&om_kind(object)!=0x41e&&om_kind(object)!=0x35e&&om_kind(object)!=0x35f&&om_kind(object)!=0x40a&&om_kind(object)!=0x40d&&om_kind(object)!=0x41d&&om_kind(object)!=0x424&&om_kind(object)!=0x35a&&om_kind(object)!=0x40c&&om_kind(object)!=0x359&&om_kind(object)!=0x35c&&om_kind(object)!=0x371&&om_kind(object)!=0x34f&&om_kind(object)!=0x363&&
      om_kind(object)!=0x3b0&&om_kind(object)!=0x3b1&&om_kind(object)!=0x376&&om_kind(object)!=0x382&&om_kind(object)!=0x3b4&&om_kind(object)!=0x3b5&&om_kind(object)!=0x3b6&&om_kind(object)!=0x3bd&&om_kind(object)!=0x364&&om_kind(object)!=0x3be&&!gh_om_runtime_field_item(om_kind(object)))||
      object->view.bytes!=actor->bytes||object->view.size!=actor->size||
      word(actor->bytes+0x214)!=class_vtable(object)||original!=gh_om_retire_entry(om_kind(object))||
