@@ -85,15 +85,15 @@ if(room_id==0x406){
   for(unsigned slot=0;slot<1024;slot++)if(late_word(esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31))){gh_effect_esp_view child;C(!gh_effect_create_esp_at(effects,slot,&child));if((late_word(child.payload+0x23a)&0xffffu)==0xae){C(!child.actor&&!child.selector&&child.type==0&&child.retired_actor.valid&&child.retired_actor.flags==late_word(p+0x250));retained_count++;}}
   C(retained_count);
   const gh_effect_view bank=native_enemy.entry.initialize.effect_bank;
-  C(gh_effect_r406_retired_bank_is_bound(effects,bank));
-  gh_effect_view wrong_bank=bank;wrong_bank.bytes+=16;wrong_bank.size-=16;C(!gh_effect_r406_retired_bank_is_bound(effects,wrong_bank));
+  C(gh_effect_retired_boss_bank_is_bound(effects,bank,0xae));
+  gh_effect_view wrong_bank=bank;wrong_bank.bytes+=16;wrong_bank.size-=16;C(!gh_effect_retired_boss_bank_is_bound(effects,wrong_bank,0xae));
   unsigned resource_slot=0;while(resource_slot<64&&effects->resources[resource_slot].kind!=0xae)resource_slot++;C(resource_slot<64);
-  effects->resources[resource_slot].references++;C(!gh_effect_r406_retired_bank_is_bound(effects,bank));effects->resources[resource_slot].references--;
+  effects->resources[resource_slot].references++;C(!gh_effect_retired_boss_bank_is_bound(effects,bank,0xae));effects->resources[resource_slot].references--;
   unsigned test_slot=0;while(test_slot<1024&&!(late_word(esp+0x100000+(test_slot>>5)*4)&(0x80000000u>>(test_slot&31))))test_slot++;C(test_slot<1024);
   gh_effect_esp_view test_child;C(!gh_effect_create_esp_at(effects,test_slot,&test_child));
-  late_put(test_child.payload+4,1);C(!gh_effect_r406_retired_bank_is_bound(effects,bank));late_put(test_child.payload+4,0);
+  late_put(test_child.payload+4,1);C(!gh_effect_retired_boss_bank_is_bound(effects,bank,0xae));late_put(test_child.payload+4,0);
   const gh_game_mt paused_random=init->random;uint8_t masks[0x180];memcpy(masks,esp+0x100000,sizeof(masks));
-  C(gh_effect_r406_release_retired_bank(effects,bank)==GH_EFFECT_UNSUPPORTED&&!memcmp(masks,esp+0x100000,sizeof(masks))&&!memcmp(&paused_random,&init->random,sizeof(paused_random)));
+  C(gh_effect_release_retired_boss_bank(effects,bank,0xae)==GH_EFFECT_UNSUPPORTED&&!memcmp(masks,esp+0x100000,sizeof(masks))&&!memcmp(&paused_random,&init->random,sizeof(paused_random)));
   C(!gh_enemy_actor_shutdown_native(&native_enemy)&&!native_enemy.bound&&!native_enemy.entry.object.view.bytes);
   C(!gh_effect_create_source_has_live_refs(effects,bank.bytes,bank.size,&borrowed)&&!borrowed);
   for(unsigned deferred=0;deferred<2;deferred++)late_fx_step(&effect_frame,&frame_bind,&part_births);

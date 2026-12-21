@@ -827,15 +827,18 @@ static void check_late_boss_events(gh_disc *disc)
     }
 }
 
+#include "ev26_release_fixture.inc"
 int main(int argc, char **argv) {
-    CHECK(argc == 2 || (argc == 3 && (!strcmp(argv[2], "--ev02")||!strcmp(argv[2],"--events")||!strcmp(argv[2],"--events11"))));
+    CHECK(argc == 2 || (argc == 3 && (!strcmp(argv[2], "--ev02")||!strcmp(argv[2],"--events")||!strcmp(argv[2],"--events11")||!strcmp(argv[2],"--ev26-release"))));
     const int ev02 = argc == 3&&!strcmp(argv[2],"--ev02");
     gh_disc *disc = NULL;
     CHECK(gh_disc_open(argv[1], &disc) == GH_DISC_OK);
     const size_t elf_bytes = (size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf = malloc(elf_bytes);
     CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, elf_bytes) == GH_DISC_OK);
+    if(argc==3&&!strcmp(argv[2],"--ev26-release")){check_ev26_release_roster(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
     if(argc==2){
+        check_ev26_release_roster(disc,elf,elf_bytes);
         check_late_boss_events(disc);
         check_03_09_10_rosters(disc,elf,elf_bytes);
         check_11_12_rosters(disc,elf,elf_bytes);

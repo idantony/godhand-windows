@@ -1,4 +1,5 @@
 #include "game_effect_create.h"
+#include "game_effect_em6a.h"
 #include <string.h>
 static uint32_t rd(const uint8_t*p){uint32_t x;memcpy(&x,p,4);return x;}
 /* EV25 issues Erase(NULL,0,2) on the free room flash. The first
@@ -62,13 +63,14 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
         ((kind==2&&profile==0x00020001u&&
            gh_effect_el10_erase_bound(b->effects,view.record,view.actor,view.selector))||
          (kind==2&&profile==0x00030001u&&gh_effect_el15_erase_bound(b->effects,view.record,view.actor,view.selector))||
+         (kind==1&&profile==0x00010001u&&gh_effect_r602_room1_erase_bound(b->effects,view.record,view.actor,view.selector))||
          gh_effect_stamp19_attack_part_is_bound(&view)||gh_effect_r200_attack_emitter_is_bound(b->effects,&view)||gh_effect_stamp19_death_part_is_bound(&view)||
          gh_effect_knockdown_emitter_is_bound(&view)||gh_effect_em00_attack_emitter_is_bound(&view)||
          gh_effect_devil_emitter_is_bound(b->effects,&view)||
          ((pressure||enemy_ambient)&&gh_effect_enemy_light_emitter_is_bound(b->effects,&view))||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
          ((om359||pod)&&(gh_effect_registered_object_emitter_is_bound(b->effects,&view)||gh_effect_registered_object_root_emitter_is_bound(b->effects,&view)))||
-         (kind==0&&((gh_effect_em03_emitter_is_bound(b->effects,&view)||gh_effect_r500_drinking_emitter_is_bound(b->effects,&view))||gh_effect_registered_object_emitter_is_bound(b->effects,&view)))||
+         (kind==0&&((gh_effect_em6a_entry_emitter_is_bound(&view)||gh_effect_em03_emitter_is_bound(b->effects,&view)||gh_effect_r500_drinking_emitter_is_bound(b->effects,&view))||gh_effect_registered_object_emitter_is_bound(b->effects,&view)))||
          (attached&&(gh_effect_player_attachment_emitter_is_bound(&view)||
           gh_effect_player_heat_root_emitter_is_bound(&view))))))){
     /* 302918 only sets the stop request. The Effects step owns child
@@ -94,12 +96,13 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
         ((kind==2&&profile==0x00020001u&&
            gh_effect_el10_erase_bound(b->effects,view.record,view.actor,view.selector))||
          (kind==2&&profile==0x00030001u&&gh_effect_el15_erase_bound(b->effects,view.record,view.actor,view.selector))||
+         (kind==1&&profile==0x00010001u&&gh_effect_r602_room1_erase_bound(b->effects,view.record,view.actor,view.selector))||
          (kind==0&&gh_effect_r200_attack_esp_is_bound(b->effects,&view))||
          gh_effect_devil_esp_is_bound(b->effects,&view)||
          ((pressure||enemy_ambient)&&gh_effect_enemy_light_esp_is_bound(b->effects,&view))||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
          ((om359||pod)&&gh_effect_registered_object_esp_is_bound(b->effects,&view))||
-         (kind==0&&((gh_effect_em03_esp_is_bound(b->effects,&view)||gh_effect_r500_drinking_esp_is_bound(b->effects,&view))||gh_effect_registered_object_esp_is_bound(b->effects,&view)))||
+         (kind==0&&((gh_effect_em6a_entry_esp_is_bound(b->effects,&view)||gh_effect_em03_esp_is_bound(b->effects,&view)||gh_effect_r500_drinking_esp_is_bound(b->effects,&view))||gh_effect_registered_object_esp_is_bound(b->effects,&view)))||
          (em03_effect&&gh_effect_attack_esp_is_bound(b->effects,&view))||
          ((kind==0||boss_strike)&&
           gh_effect_em00_attack_esp_is_bound(b->effects,&view))||
@@ -143,6 +146,31 @@ static int selected(const uint8_t *p, unsigned offset, uint32_t flags, int bank,
     unsigned tag_offset = offset == 0x104 ? 0x23a : 0x18c;
     unsigned tag = p[tag_offset] | (unsigned)p[tag_offset + 1] << 8;
     return (tag == (unsigned)bank) != exclude;
+}
+
+/* R806's typed KillEffect(bank1,id1,mode2) selects the exact profile;
+ * flags are not an actor token and are not the sweep bitmask. */
+gh_effect_status gh_effect_r806_kill_00306168(const gh_effect_release_bindings*b,unsigned*next_esp,uint32_t*f)
+{
+ if(!b||!b->effects||!b->effects->ready||!next_esp||*next_esp>1024||!f||
+  !b->esp||b->esp_bytes<0x100180||!b->emitters||b->emitter_bytes<0x26060)return GH_EFFECT_ARGUMENT;
+ for(;*next_esp<1024;(*next_esp)++){
+  const unsigned i=*next_esp;const uint8_t*p=b->esp+i*0x400;
+  if(!live(b->esp+0x100000,0x80,i)||rd(p+0x23a)!=0x10001u)continue;
+  gh_effect_esp_view v;if(gh_effect_create_esp_at(b->effects,i,&v)||v.actor||v.selector)return GH_EFFECT_UNSUPPORTED;
+  unsigned row=0;for(;row<40;row++)if(gh_effect_r806_row_is_bound(b->effects,v.record,row))break;
+  if(row==40)return GH_EFFECT_UNSUPPORTED;
+  gh_effect_status status=gh_effect_create_esp_pause_002fbe50(b->effects,i,v.serial,f);if(status)return status;
+ }
+ for(unsigned i=0;i<256;i++){
+  uint8_t*p=b->emitters+i*0x260;
+  if(!live(b->emitters+0x26000,0x20,i)||rd(p+0x18c)!=0x10001u)continue;
+  gh_effect_emitter_view v;if(gh_effect_create_emitter_at(b->effects,i,&v)||v.actor||v.selector)return GH_EFFECT_UNSUPPORTED;
+  unsigned row=0;for(;row<40;row++)if(gh_effect_r806_row_is_bound(b->effects,v.record,row))break;
+  if(row==40)return GH_EFFECT_UNSUPPORTED;
+  uint32_t flags=rd(p+0x114)|0x40000000u;memcpy(p+0x114,&flags,4);
+ }
+ *next_esp=0;*f=0;return GH_EFFECT_OK;
 }
 
 gh_effect_status gh_game_effect_sweep_003062a8(const gh_effect_release_bindings *storage, unsigned *next_esp,

@@ -18,6 +18,7 @@ gh_effect_status gh_game_effect_release_00306200(const gh_effect_release_binding
 /* Original 3062A8 mode2: increasing active/nonpaused/nonhidden ESP slots,
  * then emitter stop requests. Cursor resumes the first unsuccessful ESP;
  * storage and selected resource must remain bound across retries. */
+gh_effect_status gh_effect_r806_kill_00306168(const gh_effect_release_bindings *,unsigned *,uint32_t *);
 gh_effect_status gh_game_effect_sweep_003062a8(const gh_effect_release_bindings *,unsigned *next_esp,
  uint32_t flags,int bank,int exclude,uint32_t *frontier);
 #ifdef __cplusplus

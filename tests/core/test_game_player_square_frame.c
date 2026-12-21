@@ -234,6 +234,35 @@ int main(int argc,char**argv){
   memcpy(init->heat,saved_heat,sizeof(saved_heat));memset((uint8_t*)&work+8,0,4);
   work.room=circle_room;
   if(!mode)r102_square_triangle_target_fixture(&attack);
+  /* ISO123AA8/1244E4: modal Square retirement, including idle and retry.
+   * Run through the real stage15 input and stage16 camera consumer. */
+  {
+   gh_player_frame_bindings modal=live;gh_player_square_frame_bindings mb=attack;mb.frame=&modal;
+   const uint32_t old_work=word((uint8_t*)&work+0x5d8),old_enemies=word(init->enemies+0x514);
+   memcpy((uint8_t*)&work+0x5d8,&(uint32_t){old_work|0x2000000u},4);
+   memcpy(init->enemies+0x514,&(uint32_t){1},4);
+   for(unsigned test=0;test<5;test++){
+    const uint32_t initial=test==0?0u:test==1?0x01010000u:0x01010b00u;
+    memcpy(raw+0x2f4,&initial,4);memcpy(raw+0x3ac,&(uint16_t){0x40},2);
+    memcpy(raw+0x15f4,&(uint32_t){0x20},4);memset(raw+0x61e,0,10);
+    memcpy(raw+0x6a0,&(uint32_t){test==4?1u:0u},4);
+    modal.auxiliary_bindings_known=(uint8_t)(test!=0&&test!=3);
+    gh_player_square_frame stop_input={.stage=15};
+    if(test==3){
+     for(unsigned retry=0;retry<2;retry++)C(
+       gh_game_player_square_frame_0010d3a8(&stop_input,&mb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+       stop_input.frontier==0x12bfb8&&stop_input.stage==15&&word(raw+0x2f4)==initial&&word(raw+0x15f4)==0x20);
+     modal.auxiliary_bindings_known=1;
+    }
+    C(!gh_game_player_square_frame_0010d3a8(&stop_input,&mb)&&stop_input.stage==17&&
+      stop_input.input_result==(test>=2)&&word(raw+0x2f4)==(test>=2?0u:initial)&&
+      word(raw+0x15f4)==(test>=2&&test!=4?0x120u:0x20u)&&
+      word(raw+0x6a0)==(test==4?1u:0u));
+   }
+   memcpy((uint8_t*)&work+0x5d8,&old_work,4);memcpy(init->enemies+0x514,&old_enemies,4);
+   memset(raw+0x6a0,0,4);
+  }
+
   for(unsigned i=0;i<5;i++)C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&
                              !gh_hitarea_object_release_empty_001fe278(&give[i],&pc));
   C(!gh_collision_pairs_release(&pairs));

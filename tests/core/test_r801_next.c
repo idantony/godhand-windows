@@ -81,7 +81,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  const gh_cloth_step_bindings cloth={.templates=&templates,.globals=&globals,.random=&init->random,.actors=&actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
  const gh_player_target_bindings targets={.pools=&pools,.actors=&actors,.player=&player.view,.resolve=r801_native_resolve,.context=&pools,.elf=elf,.elf_bytes=elf_bytes,.init=init};
  gh_effect_create_bindings impact=fx;impact.atan_coeff=camera.atan_coeff;impact.model=&native_enemy.entry.initialize.model.model;
- if(r801_test_a9_fx)a9_fx_step(effects,fx.storage,init,&work,elf,elf_bytes,&player.view,1);
+ if(r801_test_a9_fx)a9_fx_step(effects,fx.storage,init,&work,elf,elf_bytes,&player.view,&native_enemy.entry.initialize.model.model,&actors,1);
  unsigned returned=0,boundary=0,cue_accounted=0,a2_phases=0,completed_a2=0;
  for(unsigned frame=0;frame<(pressure==7&&!seed?400u:200u);frame++){
   gh_enemy202_move move={0};C(!gh_enemy202_move_bind_impact(&move,&impact)&&!gh_enemy202_move_bind_targets(&move,&targets)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
@@ -134,7 +134,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
    fprintf(stderr,"A9 actualcreate error%u pc%X cstage%u row%u count%u ret%u complete%u cursor%u original%u live%u\n",moved,move.frontier,call->stage,call->row,call->count,call->original_return,call->complete,move.death_effect_cursor,move.original_returned,a9_emitters(effects));
    C(!moved&&move.original_returned&&move.death_effect_cursor==1&&call->complete&&call->count==10&&call->original_return==1&&a9_emitters(effects)==10);
    for(unsigned j=0;j<256;j++){gh_effect_emitter_view v;if(gh_effect_create_emitter_at(effects,j,&v))continue;C(gh_effect_em6a_entry_emitter_is_bound(&v));gh_effect_emitter_view bad=v;bad.creator_identity++;C(!gh_effect_em6a_entry_emitter_is_bound(&bad));bad=v;bad.record.size--;C(!gh_effect_em6a_entry_emitter_is_bound(&bad));}
-   a9_fx_step(effects,fx.storage,init,&work,elf,elf_bytes,&player.view,0);
+   a9_fx_step(effects,fx.storage,init,&work,elf,elf_bytes,&player.view,&native_enemy.entry.initialize.model.model,&actors,0);
    }
   }break;}
   C(move.original_returned);returned++;

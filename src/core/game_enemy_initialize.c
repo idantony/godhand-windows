@@ -116,7 +116,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
  if(!s->effect_bank.bytes&&!s->second_effect_bank.bytes)return GH_ACTOR_MODEL_OK;
  int borrowed;
  if(s->effect_bank.bytes&&(gh_effect_create_source_has_live_refs(s->effects,s->effect_bank.bytes,s->effect_bank.size,&borrowed)||
-    (borrowed&&!(s->request.dependency_kind==0x256&&gh_effect_r406_retired_bank_is_bound(s->effects,s->effect_bank)))||(s->request.object_kind==0x252?gh_game_effects_release_252_00305778(s->effects,0,s->effect_bank):s->request.object_kind==0x278?
+    (borrowed&&!(s->request.dependency_kind==0x256&&gh_effect_retired_boss_bank_is_bound(s->effects,s->effect_bank,0xae)))||(s->request.object_kind==0x252?gh_game_effects_release_252_00305778(s->effects,0,s->effect_bank):s->request.object_kind==0x278?
        gh_game_effects_release_278_00305778(s->effects,0,s->effect_bank):s->request.object_kind==0x206?
        gh_game_effects_release_em06_00305778(s->effects,s->effect_bank):
        (s->request.dependency_kind==0x256||s->request.dependency_kind==0x260||s->request.dependency_kind==0x264||s->request.dependency_kind==0x275)?
@@ -134,7 +134,9 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
  s->effect_bank=(gh_effect_view){0};
  if(s->second_effect_bank.bytes){
   if(gh_effect_create_source_has_live_refs(s->effects,s->second_effect_bank.bytes,s->second_effect_bank.size,&borrowed)||
-     borrowed||(s->request.object_kind==0x252?gh_game_effects_release_252_00305778(s->effects,1,s->second_effect_bank):s->request.object_kind==0x278?gh_game_effects_release_278_00305778(s->effects,1,s->second_effect_bank):
+     (borrowed&&!((s->request.dependency_kind==0x260||s->request.dependency_kind==0x264)&&
+       gh_effect_retired_boss_bank_is_bound(s->effects,s->second_effect_bank,s->request.dependency_kind==0x260?0xb8:0xbc)))||
+     (s->request.object_kind==0x252?gh_game_effects_release_252_00305778(s->effects,1,s->second_effect_bank):s->request.object_kind==0x278?gh_game_effects_release_278_00305778(s->effects,1,s->second_effect_bank):
       (s->request.dependency_kind==0x264||s->request.dependency_kind==0x260)?gh_game_effects_release_boss_00305778(s->effects,s->request.dependency_kind,1,s->second_effect_bank):
       gh_game_effects_release_21a_00305778(s->effects,s->second_effect_bank))){
    s->frontier=0x305778;return GH_ACTOR_MODEL_BUSY;

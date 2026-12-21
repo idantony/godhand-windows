@@ -1,5 +1,6 @@
 #include "game_effect_sprite.h"
 #include "game_effect_event_ev14.h"
+#include "game_effect_em6a.h"
 #include "game_esp14.h"
 #include "game_actor_matrix.h"
 #include "game_scene_at_geometry.h"
@@ -136,7 +137,7 @@ static gh_effect_status body(gh_game_effects*e,unsigned slot,uint32_t serial,con
     !gh_effect_event_attached_child_is_bound(e,&v)&&!gh_effect_event_ev14_warp_bound(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  if((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&
     !(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||
-      gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector))&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&!gh_effect_enemy_light_esp_is_bound(e,&v)&&!gh_effect_emad_esp_is_bound(e,&v)&&!((gh_effect_em03_esp_is_bound(e,&v)||gh_effect_r500_drinking_esp_is_bound(e,&v))||gh_effect_registered_object_esp_is_bound(e,&v)))
+      gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector))&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&!gh_effect_enemy_light_esp_is_bound(e,&v)&&!gh_effect_em6a_entry_esp_is_bound(e,&v)&&!gh_effect_emad_esp_is_bound(e,&v)&&!((gh_effect_em03_esp_is_bound(e,&v)||gh_effect_r500_drinking_esp_is_bound(e,&v))||gh_effect_registered_object_esp_is_bound(e,&v)))
     return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  uint8_t*p=v.payload;uint32_t flags=word(p+0x11c);float transform[16];
  gh_effect_sprite_projection result={0};int32_t depth_delta=0;

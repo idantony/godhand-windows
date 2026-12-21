@@ -209,6 +209,9 @@ int gh_effect_event_without_part_is_bound(gh_effect_view,const gh_title_player_v
 int gh_effect_el10_erase_bound(gh_game_effects *,gh_effect_view,
  const gh_title_player_view *,const gh_title_player_view *);
 /* Real EV25 EL15 mode2 erase, exact room EST3 membership. */
+int gh_effect_r806_row_is_bound(const gh_game_effects *,gh_effect_view,unsigned);
+int gh_effect_r602_room1_erase_bound(gh_game_effects *,gh_effect_view,
+ const gh_title_player_view *,const gh_title_player_view *);
 int gh_effect_el15_erase_bound(gh_game_effects *,gh_effect_view,
  const gh_title_player_view *,const gh_title_player_view *);
 int gh_effect_event_part_is_bound(gh_effect_view,const gh_title_player_view *,

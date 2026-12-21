@@ -23,6 +23,18 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
   gh_late_take_word(p+0x6ec)||gh_late_take_word(p+0x6f0))return NULL;
  return b;
 }
+/* Both wait selectors use the EM60 23BFB0 quartet or the EM64
+ * 23C018 fixed pair. Validate the live clip and sequence together. */
+static inline unsigned gh_late_wait_pair(const gh_actor_motion *m,unsigned dep)
+{
+ const uint8_t *r=m->b.resource;
+ if(!r||(dep!=0x260&&dep!=0x264))return 0;
+ const unsigned first=dep==0x264?0x33b8:0x31c4,end=dep==0x264?0x33c0:0x31e4;
+ if(m->b.resource_bytes<end)return 0;
+ for(unsigned i=first;i<end;i+=8)
+  if(m->motion.offset==gh_late_take_word(r+i)&&m->sequence_offset==gh_late_take_word(r+i+4))return i;
+ return 0;
+}
 /* The unchanged own C1 remains the impact/death producer after Take writes0200. */
 static inline int gh_late_square_call(const gh_actor_motion*m)
 {
@@ -30,10 +42,8 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
  unsigned row=b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048;
  const unsigned blend=b->dependency==0x250?0:10;
- if(b->dependency==0x260&&n>=0x31e4){
-  for(unsigned wait=0x31c4;wait<0x31e4;wait+=8)
-   if(m->motion.offset==gh_late_take_word(r+wait)&&m->sequence_offset==gh_late_take_word(r+wait+4)){row=wait;break;}
- }
+ const unsigned wait=gh_late_wait_pair(m,b->dependency);
+ if(wait)row=wait;
  if(row+8>n||m->blend_frames!=blend||!gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)||
   m->motion.offset!=gh_late_take_word(r+row)||m->sequence_offset!=gh_late_take_word(r+row+4)||
   m->step_stage||m->sequence_stage||m->sequence_pending||gh_late_take_half(p+0x3ac)||

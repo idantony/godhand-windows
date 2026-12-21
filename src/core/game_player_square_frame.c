@@ -75,7 +75,15 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
  if(heat_expired){s->input_result=1;return GH_PLAYER_FRAME_OK;}
  if(sequence&0x40){
   if(half(work+0x5b0)==0x700)return stop(s,0x1169d8,GH_PLAYER_FRAME_UNSUPPORTED);
-  if(word(work+0x5d8)&0x2000000)return stop(s,0x12bfb8,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(word(work+0x5d8)&0x2000000u){
+   /* 123AA8 ->1244E4 tests only state/substate (the low16 at2F4).
+    * Idle returns0 without cleanup; a live action cleans before state0. */
+   if(!half(p+0x2f4)){s->input_result=0;return GH_PLAYER_FRAME_OK;}
+   uint32_t pc=0;
+   const gh_player_frame_status status=gh_game_player_input_cleanup_0012bfb8(f,&pc);
+   if(status)return stop(s,pc?pc:0x12bfb8,status);
+   put(p+0x2f4,0);s->input_result=1;return GH_PLAYER_FRAME_OK;
+  }
  }
  if(!f->auxiliary_bindings_known||f->aux_698||f->aux_6a0||word(p+0x698)||word(p+0x6a0))
   return stop(s,0x123938,GH_PLAYER_FRAME_UNSUPPORTED);

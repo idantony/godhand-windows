@@ -6055,12 +6055,7 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
   word(p+0x16d0)&0x846020u||word(p+0x16d4)&0x180040u||
   !isfinite(number(p+0x1740))||number(p+0x1740)>0||!isfinite(number(p+0x1734))||number(p+0x1734)>0)return 0;
  const unsigned state=word(p+0x2f4);
- if(b->dependency==0x260&&(state==0x16b00u||state==0x16c00u)){
-  const uint8_t *r=m->b.resource;
-  for(unsigned i=0x31c4;i<0x31e4&&i+8<=m->b.resource_bytes;i+=8)
-   if(m->motion.offset==word(r+i)&&m->sequence_offset==word(r+i+4))return 1;
-  return 0;
- }
+ if(gh_late_wait_pair(m,b->dependency))return state==0x16b00u||state==0x16c00u;
  return state==(b->dependency==0x250?0x10100u:b->dependency==0x264?0x10900u:0x10700u);
 }
 
@@ -11052,7 +11047,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(player->bytes+0x2f4)==0x00010b00u;
     const int hit_probe_selector = opening_pair || (ordinary_punch && !boss_strike) ||
         r102_at0b_em02_punch(enemy,p,effect)||r200_triangle||side_heat||default_activation;
-    const int late_square=effect==7&&rank==1&&source==player&&late_square_take(enemy,player);
+    /* 20A7D0 adds pressure for selector 2 at rank two before the HP check. */
+    const int late_square=effect==7&&(rank==1||rank==2)&&source==player&&late_square_take(enemy,player);
     const int r202_square=(r202_idle_punch(enemy,p,effect)||r202_attack_punch(enemy,p,effect))&&word(body->bytes+0x4c)==3&&
         rank==1&&!body->state->heat[0x10]&&source==player&&!word(player->bytes+0x5fc);
     const int r104_punch=r104_player_punch(enemy,p,effect)&&
@@ -11481,7 +11477,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
         if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||street_expiry||md2_activation||arena_expiry||side_md2_expiry)&&p[0x17bd]==1&&rank>=3)||
-                            (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
+                            ((selector_two_pressure||late_square)&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
             if(increase)put(p+0x16e8,total);

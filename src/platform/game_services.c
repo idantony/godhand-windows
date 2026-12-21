@@ -2452,9 +2452,8 @@ static gh_r100_script_status room_r100_set_camera(void *context,gh_room_camera_s
  return !status?GH_R100_SCRIPT_OK:status==GH_CAMERA_UNSUPPORTED?GH_R100_SCRIPT_UNSUPPORTED:GH_R100_SCRIPT_CALLEE;
 }
 
-static gh_r100_script_status room_r100_program_se(void *context,int16_t program,uint32_t *frontier)
+static gh_r100_script_status room_program_se_handle(gh_game_services *s,int16_t program,uint32_t *out,uint32_t *frontier)
 {
- gh_game_services *s=context;
  *frontier=0x2cb8a0;
  const gh_sound_scene *scene=s->b.sound_scene;
  if(!s->b.voices||!scene||!scene->ready||scene->control!=s->b.sound_control||
@@ -2469,10 +2468,16 @@ static gh_r100_script_status room_r100_program_se(void *context,int16_t program,
  if(s->qa_r105_exit_fixture&&s->b.work->room==0x105)
   fprintf(stderr,"CPU_R105_NATIVE_SE program=%04x handle=%u status=%d\n",(unsigned)program,handle,status);
 #endif
- if(!status){*frontier=0;return GH_R100_SCRIPT_OK;}
+ if(!status){*out=handle;*frontier=0;return GH_R100_SCRIPT_OK;}
  const uint32_t original=gh_se_voice_frontier(s->b.voices);
  if(original)*frontier=original;
  return status==GH_VOICE_UNSUPPORTED?GH_R100_SCRIPT_UNSUPPORTED:GH_R100_SCRIPT_CALLEE;
+}
+
+static gh_r100_script_status room_r100_program_se(void *context,int16_t program,uint32_t *frontier)
+{
+ uint32_t handle=0;
+ return room_program_se_handle(context,program,&handle,frontier);
 }
 
 static gh_game_event_status room_soft_end_player(void *context,const gh_title_player_view *player,uint32_t *frontier)
@@ -9337,14 +9342,45 @@ static int room_r806_layers(gh_game_services *s,int visible,uint32_t *pc)
  return 0;
 }
 
+/* R806 REL 4F4/5CC. The room emitter and bank 2 loop start together,
+ * once on each side of EV8A. Only the first SeCall result is retained. */
+static int room_r806_start_loop(gh_game_services *s,uint32_t *handle,uint32_t *pc)
+{
+ gh_effect_create_call call={0};
+ const gh_effect_create_request request={.bank=1,.index=1,.mode=-1,.selector=-1};
+ const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),
+  .work=s->b.work,.random=&s->b.init->random,
+  .atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL};
+ if(gh_effect_create_begin(&call,&request)||gh_game_effect_create_00306528(&call,&bindings)||!call.complete){
+  *pc=call.frontier?call.frontier:0x306528;return 1;
+ }
+ return room_program_se_handle(s,0x109,handle,pc)!=GH_R100_SCRIPT_OK;
+}
+
 static void room_r806_battle(void *context,int32_t arg)
 {
  gh_game_services *s=context;uint32_t *pc=&s->side_encounter_frontier;
  if(arg!=-1||!s->side_encounter_work.pointer){*pc=0x458;return;}
  if(room_r806_layers(s,1,pc))return;
  s->b.sound_control->bgm_state_13c=1;
- /* REL 4F4 requests room effect 1:1 with no actor or parameter block. */
- *pc=0x306528;
+ uint32_t loop=0;
+ if(room_r806_start_loop(s,&loop,pc))return;
+ for(;;){
+  int hp,maximum;
+  if(room_boss_vital(s,0x54a,&hp,pc)||room_boss_vital(s,0x548,&maximum,pc))return;
+  if(hp<=maximum/2)break;
+  if(room_script_sleep(s,1,pc))return;
+ }
+ /* REL 588 KillEffect(1,1,2) precedes the sound stop and EV8A. */
+ const gh_effect_release_bindings storage=player_effect_storage(s);
+ unsigned next_esp=0;
+ if(gh_effect_r806_kill_00306168(&storage,&next_esp,pc)){
+  if(!*pc)*pc=0x306168;
+  return;
+ }
+ if(loop&&gh_se_voice_stop_actor_002cbba0(s->b.voices,loop)){*pc=0x2cbba0;return;}
+ if(room_play_event_wait(s,0x8a,pc)||room_r806_start_loop(s,&loop,pc))return;
+ *pc=0x5f8;
 }
 
 static void room_r806_intro(void *context,int32_t arg)

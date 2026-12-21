@@ -253,8 +253,8 @@ static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kin
         gh_effect_status status=gh_game_effect_sweep_003062a8(&storage,&resource->release_esp,
             0,(int)kind,0,&s->frontier);
         if(status)return status;
-        if(kind==0xae&&gh_effect_r406_retired_bank_is_bound(s,data)){
-            status=gh_effect_r406_release_retired_bank(s,data);if(status)return status;
+        if((kind==0xae||kind==0xb8||kind==0xbc)&&gh_effect_retired_boss_bank_is_bound(s,data,kind)){
+            status=gh_effect_release_retired_boss_bank(s,data,kind);if(status)return status;
         }
         *resource=(gh_effect_resource){.kind=5};
         return GH_EFFECT_OK;

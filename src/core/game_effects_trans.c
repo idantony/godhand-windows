@@ -282,11 +282,18 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
 {
  const uint8_t *p=v->payload;
  uint32_t flags=word(p+0x11c);
- const int world=gh_effect_event_esp08_is_bound(s->b.storage.effects,v);
- if(word(p+0xf0)!=0x44e820u||(!world&&(!gh_effect_esp08_screen_row(v->record)||v->actor||v->selector||
+ const int authored=gh_effect_event_esp08_is_bound(s->b.storage.effects,v);
+ /* R806 rows 5..7 use authored UV rates and alpha on a screen strip.
+  * Their -4 attachment disables the camera transform at 2EAB18. */
+ const int screen=authored&&!v->actor&&!v->selector&&v->record.bytes[0xbe]==0xfc&&
+    (gh_effect_r806_row_is_bound(s->b.storage.effects,v->record,5)||
+     gh_effect_r806_row_is_bound(s->b.storage.effects,v->record,6)||
+     gh_effect_r806_row_is_bound(s->b.storage.effects,v->record,7));
+ const int world=authored&&!screen;
+ if(word(p+0xf0)!=0x44e820u||(!authored&&(!gh_effect_esp08_screen_row(v->record)||v->actor||v->selector||
     v->parent_emitter!=-1)))return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);
  if(flags&0x800200u)return GH_EFFECT_OK;
- const unsigned side=world?2u+v->record.bytes[0x18c]:(gh_effect_esp08_grid_row(v->record)?4u:2u);
+ const unsigned side=authored?2u+v->record.bytes[0x18c]:(gh_effect_esp08_grid_row(v->record)?4u:2u);
  const unsigned edge=word(p+0x2cc);
  const int free_world=world&&!v->actor&&!v->selector&&v->record.bytes[0xbe]==0xff;
  /* Original2EB030 takes the complete camera/world basis when bits31/30/29
@@ -294,9 +301,9 @@ static gh_effect_status packet_type8(gh_game_effects_trans *s,const gh_effect_es
   * Its record and registered event owner were authenticated above. */
  const int root_world=world&&v->actor&&v->record.bytes[0xbe]==0xfe;
  if((world?((flags&0xe1006000u)!=((free_world||root_world)?0x01000000u:0xe1000000u)):(flags&0x01006000u)!=0)||
-    !v->target120_known_null||word(p+0x120)||(!world&&number(p+0x254)!=0)||
-    word(p+0x2c8)!=side||side<2||side>6||edge>3||edge!=(world?v->record.bytes[0x18f]:0u)||p[0x101]||p[0x247]!=(world?v->record.bytes[0x129]:0u)||p[0x247]>10||
-    p[0x24a]||p[0x24c]||half(p+0x276)!=(world?half(v->record.bytes+0x2ca):(side==4?0x8000:0))||s->b.cvt_policy!=GH_FRAME_CHOP_REFERENCE)
+    !v->target120_known_null||word(p+0x120)||(!authored&&number(p+0x254)!=0)||
+    word(p+0x2c8)!=side||side<2||side>6||edge>3||edge!=(authored?v->record.bytes[0x18f]:0u)||p[0x101]||p[0x247]!=(authored?v->record.bytes[0x129]:0u)||p[0x247]>10||
+    p[0x24a]||p[0x24c]||half(p+0x276)!=(authored?half(v->record.bytes+0x2ca):(side==4?0x8000:0))||s->b.cvt_policy!=GH_FRAME_CHOP_REFERENCE)
   return fail(s,0x2eaf70,GH_EFFECT_UNSUPPORTED);
  const gh_display_state *d=s->b.display;
  if(!d||!d->initialized||d->screen_width!=512||d->screen_lines!=448||d->gs_y_origin!=1824)
