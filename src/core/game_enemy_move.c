@@ -11461,6 +11461,7 @@ static int registered_em0a_wait(const gh_enemy202_move *s,const uint8_t *p)
 #include "game_enemy_move_r206_entry.inc"
 
 #include "game_enemy_move_wait.inc"
+#include "game_enemy_move_r801_wait.inc"
 
 static gh_actor_motion_status enemy_attack_record_contact_00262a10(gh_enemy202_move *s,uint8_t *p)
 {
@@ -18566,6 +18567,8 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x241500)return advance_r203_arrival_wait_00241500(s,p);
     if(s->pending_ai_pc==0x23afd8)return advance_substate69_0023afd8(s,p);
     if(s->pending_ai_pc==0x23d7d0)return advance_boss_deflect_0023d7d0(s,p);
+    if(s->pending_ai_pc==0x23b968&&s->enemy&&s->runtime.entry->b.work->room==0x801&&s->runtime.entry->request.object_kind==0x26a)
+        return advance_r801_wait_0023b968(s,p);
     if(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)
         return advance_substate6b_or_6c(s,p);
     if(s->pending_ai_pc==0x23e6b0)return advance_wave_counter_0023e6b0(s,p);
