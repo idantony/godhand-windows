@@ -6929,6 +6929,22 @@ gh_effect_status gh_effect_create_esp_commit_type7(gh_game_effects *e,unsigned s
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
 }
+/* Original ambient2F3020 produces r[18C]+1 copies for2F3090. */
+unsigned gh_effect_esp_type16_copies(gh_game_effects*e,const gh_effect_esp_view*v)
+{
+ if(!e||!v||!v->payload||!v->record.bytes||v->type!=0x16||v->payload_size!=0x400||v->record.size!=0x2f0||
+    v->actor||v->selector||w(v->payload+0xf0)!=0x44efa0u||
+    (w(v->payload+0x23a)&0xffffu)!=3||
+    !gh_effect_ambient_row_is_bound(e,w(v->payload+0x23a)>>16,v->record))return 0;
+ const uint8_t*p=v->payload,*r=v->record.bytes;
+ const unsigned count=(unsigned)r[0x18c]+1;
+ float raw_size,raw_gain;memcpy(&raw_size,r+0x13c,4);memcpy(&raw_gain,r+0x140,4);
+ volatile float size=raw_size+.5f,gain=.7f-raw_gain;
+ if(r[0x133]!=0x16||w(p+0x2b0)!=count||!isfinite(size)||!isfinite(gain)||
+    memcmp(p+0x2b8,(const void*)&size,4)||memcmp(p+0x2bc,(const void*)&gain,4))return 0;
+ return count;
+}
+
 unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(!v||v->type!=0x15||v->payload_size!=0x400||v->record.size!=0x2f0)return 0;
