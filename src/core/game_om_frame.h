@@ -122,6 +122,9 @@ int16_t gh_om_door_break_room(const gh_title_player_view *);
 const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
 /* 1C29D0 -> 1C2DA0 with the CORE 7 break effect. Live ownership
  * and the per-class segment count are verified separately. */
+/* Six original R202 graves inherit1C2DA0 with CORE11 / room2:2E. */
+static inline int gh_om_is_grave_fragment(unsigned kind)
+{return kind>=0x340&&kind<=0x345;}
 static inline int gh_om_is_ceramic_fragment(unsigned kind)
 {
  return kind==0x303||kind==0x317||kind==0x318||kind==0x319||kind==0x31a||kind==0x31b||

@@ -14992,6 +14992,9 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
         .actor=&model->root,.mode=0,.selector=-1};
     opened=gh_effect_create_begin(call,&catapult);
    }
+  }else if(gh_om_is_grave_fragment(kind)){
+   if(gh_om_fragment_break_factory(model)!=&s->om_factory){*frontier=0x306838;return GH_OBJSTEP_UNSUPPORTED;}
+   opened=gh_effect_create_om_grave_break_begin(call,model,position);
   }else if(gh_om_is_ceramic_fragment(kind)){
    /* VT+B0 uses the registered prop's +5EC positional CORE effect. */
    if(gh_om_fragment_break_factory(model)!=&s->om_factory||u32(model->root.bytes+0x5ec)!=7){

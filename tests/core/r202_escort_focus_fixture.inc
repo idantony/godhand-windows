@@ -68,6 +68,9 @@ static void check_r202_escort_focus(gh_enemy_actor*a,gh_game_title_player*player
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,a,&player->view,elf,elf_size);
   fprintf(stderr,"ESCORT FOCUS RESULT foreign%u seed%u e%u pc%X state%X distance%g delay%u lock%u rng%u/%u\n",foreign,seed,status,move.frontier,word(p+0x2f4),field(p+0x618),word(p+0x16e0),word(p+0x16dc),init->random.index,expected.index);
   C(!status&&move.original_returned&&!memcmp(&expected,&init->random,sizeof(expected)));
+#ifndef GH_TEST_R202_OPENING_PCM
+  if(!foreign&&seed==9)check_r202_escort_0d_fx(a,player,room,opacity,elf,elf_size);
+#endif
   C(word(p+0x2f4)==(foreign?((last&1)?0x600u:0x500u):((last&1)?0x2900u:0xd00u))&&word(p+0x16dc)==(foreign?0u:50u)&&word(p+0x16e0)==(foreign?30u:0u));
   if(word(p+0x2f4)==0xd00)check_r202_escort_0d(a,player,room,opacity,elf,elf_size,&targets);
  }

@@ -89,6 +89,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *,
  unsigned heat,unsigned launch_type,const gh_effect_create_bindings *);
 gh_scene_placement_status gh_om3be_launch_roulette_001bb548(gh_om3be_state *,
  const gh_title_player_view *shooter,const float origin[3],const float velocity[3],unsigned rank);
+int gh_om3be_r202_em50_launch_source(const struct gh_enemy_entry *);
 int gh_om3be_em0b_launch_source(const struct gh_enemy_entry *);
 const gh_om_object*gh_om3be_em0b_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om3be_em0b_sound_request(const gh_actor_model *,const gh_motion_sound_request *);

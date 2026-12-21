@@ -2,7 +2,7 @@
  * The actual idle C1 authenticates this newly recovered caller. */
 static int r202_escort_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
- return r202_escort_evade_choice(s,p)||r202_escort_turn_choice(s,p)||r202_escort_locomotion_choice(s,p)||(r202_escort_owner(s,p)&&s->pending_ai_pc==0x211c08&&s->substate67_stage==46&&
+ return r202_escort_attack_choice(s,p)||r202_escort_evade_choice(s,p)||r202_escort_turn_choice(s,p)||r202_escort_locomotion_choice(s,p)||(r202_escort_owner(s,p)&&s->pending_ai_pc==0x211c08&&s->substate67_stage==46&&
   !half(p+0x2f4)&&!p[0x2f7]&&completed_registered_motion_call(s,0,10,0)&&
   (bound_recovery_row(s,0x1560)||bound_recovery_row(s,0x1568)));
 }

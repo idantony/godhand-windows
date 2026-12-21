@@ -1,6 +1,8 @@
 #include "r202_escort_motion_fixture.inc"
-#include "r202_escort_focus_fixture.inc"
 #include "r202_escort_evade_fixture.inc"
+#include "r202_escort_attack_fixture.inc"
+#include "r202_escort_0d_fx_fixture.inc"
+#include "r202_escort_focus_fixture.inc"
 /* Continue the two registered escorts from their genuine211C08 idle C1. */
 static void check_r202_escort_choice(gh_enemy_actor*a,gh_game_title_player*player,
  gh_room_state*room,const gh_object_opacity_environment*opacity,const void*elf,size_t elf_size)
@@ -47,6 +49,9 @@ static void check_r202_escort_choice(gh_enemy_actor*a,gh_game_title_player*playe
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&branch,a,&player->view,elf,elf_size);
   fprintf(stderr,"ESCORT BRANCH far%u stamp%u seed%u e%u pc%X state%X distance%g locks%u/%u RNG%u/%u angle%g flags%X\n",far,r202_opening_half(p+0x640),seed,status,branch.frontier,word(p+0x2f4),field(p+0x618),word(p+0x16dc),word(init->enemies+0x510),init->random.index,expected.index,field(p+0x768),word(p+0x16d0));
   C(!status&&branch.original_returned);
+#ifndef GH_TEST_R202_OPENING_PCM
+  if(!far&&seed==3)check_r202_escort_attack(a,player,room,opacity,elf,elf_size);
+#endif
   C(word(p+0x2f4)==selected);C(word(p+0x16dc)==((selected==0x1500||selected==0x2b00||selected==0xc00||selected==0x1100)?50u:0u));C(!memcmp(&expected,&init->random,sizeof(expected)));
 #ifndef GH_TEST_R202_OPENING_PCM
   if(!far&&seed==2)check_r202_escort_evade(a,player,room,opacity,elf,elf_size);

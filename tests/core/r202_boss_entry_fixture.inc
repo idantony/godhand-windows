@@ -147,6 +147,9 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
  #ifdef GH_TEST_R202_MELEE_FX
  r202_grab_receiver_owner=owner;
 #endif
+#ifdef GH_TEST_R202_PROJECTILE
+ r202_projectile_room=&room;
+#endif
  verify_r202_boss_opening(disc,owner,&b,&bundle,elf,elf_size);
 #endif
  unsigned emitters=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v={0};if(gh_effect_create_emitter_at(effects,i,&v))continue;

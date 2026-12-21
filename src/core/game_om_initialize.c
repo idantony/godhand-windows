@@ -9,6 +9,7 @@
 #include "game_enemy_entry.h"
 #include "game_om_frame.h"
 #include "game_actor_motion_arena_boss.h"
+#include "game_actor_motion_r202_melee.h"
 #include "game_actor_sequence.h"
 #include "game_om_fragments.h"
 #include "game_actor_model_nodes.h"
@@ -405,6 +406,25 @@ gh_scene_placement_status gh_om3be_initialize_001b90d0(gh_om3be_state *s,gh_om_o
 
 /* This is a completed original225E30 marker sample, not merely a live
  * leader in the same room. Factory and launch share the issued-call proof. */
+/* 2269F0 invokes26BEF0 type0 during the original19C8 firing interval.
+ * Eligibility belongs to this issued call, never a room-wide OM allowlist. */
+int gh_om3be_r202_em50_launch_source(const gh_enemy_entry *entry)
+{
+ if(!entry)return 0;const gh_actor_model *model=&entry->initialize.model.model;
+ const gh_actor_motion *motion=model->motion_owner;const uint8_t *p=entry->object.view.bytes;
+ if(!motion||motion->b.model!=model||model->enemy_entry!=entry||p!=model->root.bytes||
+    !gh_actor_motion_bound_r202_ranged(motion,0)||w(p+0x2f4)!=0x12300u||
+    motion->sequence_stage||motion->sequence_pending||memcmp(p+0x41c,&motion->sequence_time,4)||
+    !isfinite(motion->sequence_time)||!isfinite(motion->sequence_window)||motion->sequence_time<0||
+    motion->sequence_time>=(float)motion->motion.frames-1||motion->sequence_window<=0)return 0;
+ const size_t seq=motion->sequence_offset,bytes=motion->b.resource_bytes;
+ if(seq>bytes||bytes-seq<0x20)return 0;const uint8_t *s=motion->b.resource+seq;
+ uint16_t at,count;memcpy(&at,s+0x10,2);memcpy(&count,s+0x12,2);
+ if(memcmp(s,"SEQ",4)||s[0x1b]!=1||at<0x20||at>bytes-seq||count>(bytes-seq-at)/8)return 0;
+ const unsigned mask=gh_actor_sequence_interval_mask(s+at,count,motion->sequence_time,motion->sequence_window);
+ return (mask&1u)&&(w(p+0x3ac)&0xffffu)==mask;
+}
+
 int gh_om3be_em0b_launch_source(const gh_enemy_entry*e)
 {
  const gh_actor_motion*m=e?e->initialize.model.model.motion_owner:NULL;

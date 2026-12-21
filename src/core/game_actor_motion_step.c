@@ -1,6 +1,6 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
-#include "game_actor_motion_r202_entry.h"
+#include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_om3bb.h"
@@ -258,16 +258,25 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     !half(p+0x54a)&&!rd(p+0x15b0)&&gh_actor_motion_bound_devil_hold(s))
   return admitted|8u;
  if(admitted&2u)return admitted|8u;
- /* 216930 sets bit 8 on every sample of the second MD2 clip. */
- if(s->b.work&&s->b.work->room==0x202&&model->enemy_entry&&model->root.size>=0x1898&&
-    rd(p+0x2f4)==0x30d00&&rd(p+0x564)==0x205&&
-    gh_enemy203_is_r202_entry(&model->enemy_entry->request,s->b.work->room)&&
-    model->enemy_entry->request.entry_number&&model->enemy_entry->initialize.model.occurrence==2&&
-    gh_enemy_entry_model_has_registered_resource(model)&&s->b.resource_bytes>=0x1658&&
-    gh_actor_motion_matches_enemy_call(model->enemy_entry,s,0,1,0)&&s->blend_frames==3&&
-    s->motion.offset==rd(s->b.resource+0x164c)&&
-    (s->sequence_offset==rd(s->b.resource+0x1650)||s->sequence_offset==rd(s->b.resource+0x1654)))
-  return admitted|8u;
+ /* The two aerial attacks set bit 8 on an active clip. Gravity or
+  * ground contact can advance 0C to its next phase before that sample. */
+ if(model->enemy_entry&&s->b.work&&s->b.work->room==0x202&&
+    (half(p+0x2f4)==0xc00||half(p+0x2f4)==0xd00)&&!p[0x2f7]&&
+    gh_r202_escort_model(model,&model->enemy_entry->object.view)&&
+    s->b.resource_bytes>=0x1658&&gh_actor_motion_matches_enemy_call(model->enemy_entry,s,0,1,0)&&
+    s->blend_frames==3){
+  const unsigned phase=p[0x2f6];
+  if(p[0x2f5]==0xd){
+   if(phase==3&&s->motion.offset==rd(s->b.resource+0x164c)&&
+      (s->sequence_offset==rd(s->b.resource+0x1650)||s->sequence_offset==rd(s->b.resource+0x1654)))
+    return admitted|8u;
+  }else{
+   if((phase==3||phase==4||phase==6)&&s->motion.offset==rd(s->b.resource+0x1624)&&
+      s->sequence_offset==rd(s->b.resource+0x1628))return admitted|8u;
+   if((phase==4||phase==7)&&s->motion.offset==rd(s->b.resource+0x1634)&&
+      s->sequence_offset==rd(s->b.resource+0x1638))return admitted|8u;
+  }
+ }
  /* R202 marks both the standing hit and standing death with bit 8.
   * Verify the issued C1 and HP transition before sampling either clip. */
  if(s->b.work&&s->b.work->room==0x202&&gh_actor_motion_r202_entry_owner(&s->b)&&

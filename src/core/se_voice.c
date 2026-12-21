@@ -9,7 +9,7 @@
 #include "game_actor_motion.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
-#include "game_actor_motion_r202_entry.h"
+#include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_actor_motion_arena_md2.h"
@@ -3683,15 +3683,18 @@ static int r604_jump_voice(const struct voice*v,const gh_sequence_sound_proof*or
     !memcmp(m->pending_sound.sequence_record,(const uint8_t[]){18,0,6,0,0,0,0,0,1,0,0,0},12);
 }
 
-/* 2168B8 gives MD2 its own bank. The cue is also a six but has
- * different gain, sample slot and offset from the leader. */
-static int r202_escort_six(const struct voice *v,const gh_sequence_sound_proof *origin)
+/* Escort MD2 uses its own samples for the short attack and two leaps.
+ * Check the issuing sequence only at birth, before its clip changes. */
+static int r202_escort_cue(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
  const uint8_t *d=v->descriptor;
- if(v->direct_request||v->part_index!=-1||v->info.bank<1||v->info.program!=6||
-    v->requested_program!=6||v->variants||w(d)!=((6u<<16)|(uint16_t)v->info.bank)||
-    w(d+4)!=0x022a0005u||w(d+8)!=0x250||w(d+12)!=0x200000||w(d+16)!=0x7f007f||
-    w(d+20)!=0x5a0040||w(d+24)!=0xc8ff38||w(d+28)!=0x60000||w(d+32)!=0x10085||
+ const unsigned program=(unsigned)v->info.program;
+ const int attack=v->requested_program==4&&v->variants==1&&(program==4||program==5);
+ const int leap=v->requested_program==6&&!v->variants&&program==6;
+ if(v->direct_request||v->part_index!=-1||v->info.bank<1||(!attack&&!leap)||
+    w(d)!=((program<<16)|(uint16_t)v->info.bank)||w(d+4)!=0x022a0000u+program-1||
+    w(d+8)!=0x250||w(d+12)!=0x200000||w(d+16)!=0x7f007f||
+    w(d+20)!=0x5a0040||w(d+24)!=0xc8ff38||w(d+28)!=0x60000||w(d+32)!=(program==4?0x10185u:0x10085u)||
     w(d+36)!=0x400||w(d+40)!=0xffff||w(d+44))return 0;
  const gh_actor_model *model=v->model;
  const gh_actor_motion *m=model?model->motion_owner:NULL;
@@ -3701,12 +3704,18 @@ static int r202_escort_six(const struct voice *v,const gh_sequence_sound_proof *
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  if(v->registered_finite_voice)return 1;
  if(!origin||!m||origin->source_bank!=1||
-    origin->source_program!=6||origin->source_flags||origin->variations||origin->resource!=e->resource.bytes||
+    origin->source_program!=v->requested_program||origin->source_flags||origin->variations||origin->resource!=e->resource.bytes||
     origin->resource_bytes!=e->resource.file_extent||origin->resource_bytes<0x1658||
     origin->sequence_offset!=m->sequence_offset||v->request_key!=&m->pending_sound||
-    !gh_actor_motion_matches_enemy_call(e,m,0,1,0)||m->blend_frames!=3)return 0;
+    !gh_actor_motion_matches_enemy_call(e,m,0,1,0)||m->start_frame_bits)return 0;
  const uint8_t *p=model->root.bytes,*r=origin->resource;
- return w(p+0x564)==0x205&&w(p+0x2f4)==0x30d00&&!p[0x17c3]&&
+ if(!gh_r202_escort_model(model,&e->object.view)||p[0x17c3])return 0;
+ const uint32_t state=w(p+0x2f4);
+ if(state==0x50d00||(attack&&state==0x11500))return gh_r202_escort_strike(model,&e->object.view);
+ if(m->blend_frames!=3)return 0;
+ if(!attack&&state==0x70c00)return m->motion.offset==w(r+0x1634)&&m->sequence_offset==w(r+0x1638);
+ if(attack)return state==0x30c00&&m->motion.offset==w(r+0x1624)&&m->sequence_offset==w(r+0x1628);
+ return state==0x30d00&&
     m->motion.offset==w(r+0x164c)&&(m->sequence_offset==w(r+0x1650)||m->sequence_offset==w(r+0x1654));
 }
 
@@ -3721,7 +3730,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  const int local40=v->requested_program==40;
  const int r202_entry=flags==0x85&&r202_entry_voice(v,origin);
  const int r202_run=flags==0x85&&r202_motion_six_voice(v,origin);
- const int escort_six=flags==0x85&&r202_escort_six(v,origin);
+ const int escort_cue=flags==0x85&&r202_escort_cue(v,origin);
  const int r203_arrival=flags==0x85&&r203_arrival_voice(v,origin);
  const int r604_jump=flags==0x85&&r604_jump_voice(v,origin);
  const int r203_far=flags==0x85&&r203_far_sequence_voice(v,origin);
@@ -3763,7 +3772,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
     high-low<0||high-low>32767||h(p+28)||p[31]||
-    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r202_entry&&!r202_run&&!escort_six&&!r203_arrival&&!r203_far&&!r604_jump&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
+    ((flags&~0x45u)&&!melee&&!sequence_age_one&&!r202_entry&&!r202_run&&!escort_cue&&!r203_arrival&&!r203_far&&!r604_jump&&!card_swing_aged_voice(v,origin))||(!(flags&4u)&&!dog)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
@@ -3775,8 +3784,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  if(sequence_age_one&&!local40&&(em03||em4b||em16)&&
     (w(p+4)!=(em4b?0x022b000bu:em16?0x022b000cu:0x022d000cu)||w(p+8)!=0x255||w(p+12)!=0x00200000||
      w(p+16)!=(em4b?0x00780078u:0x007d007du)||w(p+24)!=0x0064ff38||w(p+28)!=0x00030000))return 0;
- if(escort_six){
-    if(w(sample->data)!=0x39f0||w(sample->data+4)!=11025||
+ if(escort_cue){
+    static const uint32_t offsets[]={0x2980,0x3190,0x39f0};
+    if(w(sample->data)!=offsets[v->info.program-4]||w(sample->data+4)!=11025||
        w(sample->data+8)!=0x5fcb80ff||w(sample->data+12))return 0;
  }else if(r202_entry||r202_run){
     if(!em50_four_pcm(v->info.bank,v->info.program,p,sample->data))return 0;
@@ -4599,20 +4609,20 @@ static int registered_transform_deflect_voice(const struct voice *v)
 
 static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
 {
- /* 21DA9C publishes EM0C's CORE F0;109AA0 attaches that retained
-  * override to PL00. Original descriptor variation choosesF0/F1 once.
-  * Reuse the same native close-impact pitch/PCM path asF6, independently
-  * of the struck player's room or later AI state. */
+ /* PL00 receives the original Take sound override at 109AA0. Both
+  * 21DA9C (F0) and 21C124 (FF) select one of two CORE variants once. */
+ const int punch=v->requested_program==0xff;
  if(v->direct_request&&player_fall_voice_model(v)&&v->model->work&&
     v->model->native_identity==v->model&&v->model->bound&&v->model->ready&&v->model->parts_ready&&
     w(v->model->root.bytes+0x214)==0x41d220&&v->part_index==-1&&
-    !v->requested_bank&&!v->info.bank&&v->requested_program==0xf0&&v->variants==1&&
-    (v->info.program==0xf0||v->info.program==0xf1)){
-  const unsigned alternate=v->info.program==0xf1;
-  return w(p)==((uint32_t)(0xf0u+alternate)<<16)&&w(p+4)==0x04060075u+alternate&&
+    !v->requested_bank&&!v->info.bank&&(punch||v->requested_program==0xf0)&&v->variants==1&&
+    (v->info.program==v->requested_program||v->info.program==v->requested_program+1)){
+  const unsigned alternate=v->info.program!=v->requested_program;
+  const unsigned age=punch?0x40000u:0;
+  return w(p)==((uint32_t)v->info.program<<16)&&w(p+4)==(punch?0x0406007du:0x04060075u)+alternate&&
     w(p+8)==0x50u&&w(p+12)==0x00210000u&&w(p+16)==0x007f007fu&&
-    w(p+20)==0x005a0040u&&w(p+24)==0x0080ff80u&&w(p+28)==0x00ff0000u&&
-    w(p+32)==(alternate?4u:0x104u)&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44);
+    w(p+20)==0x005a0040u&&w(p+24)==(punch?0x0080ff00u:0x0080ff80u)&&w(p+28)==0x00ff0000u&&
+    w(p+32)==(age|(alternate?4u:0x104u))&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44);
  }
  if(v->part_index!=-1||v->requested_bank||v->info.bank||
     v->requested_program!=v->info.program)return 0;
@@ -5832,8 +5842,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+8)!=(bank?0x5fcb80ffu:0x5fc080ffu)||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int close_impact=core_close_impact_profile(candidate,p);
  if(close_impact&&(w(descriptor.data)!=(program==0xf0?0x5e830u:program==0xf1?0x60810u:
-    program==0xf5?0x20540u:485136u)||
-    w(descriptor.data+4)!=(program==0xf5?20000u:18000u)||
+    program==0xf5?0x20540u:candidate->requested_program==0xff?0x79ed0u:485136u)||
+    w(descriptor.data+4)!=(program==0xf5?20000u:candidate->requested_program==0xff?16000u:18000u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))
   return PCM_UNSUPPORTED();
  const int player_hurt=player_hurt_profile(candidate,bank,program,p,descriptor.data);
@@ -5849,7 +5859,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const uint32_t prop_sample=cylinder_break?0xb8f0u:prop_break_room==0x100?(candidate->requested_program==4?0x12bc0u:0xf630u):prop_break_room==0x102?0x113c0u:
     prop_break_room==0x103?0x5570u:prop_break_room==0x104?
      (candidate->requested_program==0x10?0x2d80u:candidate->requested_program==0x13?0u:0x5ba0u):
-    prop_break_room==0x105?0xcab0u:0xe710u;
+    prop_break_room==0x105?0xcab0u:prop_break_room==0x202?0u:0xe710u;
  if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
     w(descriptor.data+4)!=(prop_break_room==0x200?20000u:16000u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
@@ -7228,6 +7238,13 @@ static unsigned room_prop_break_profile(const struct voice *v)
     w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff00u&&
     !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
  }
+ /* Original1C2DA0 virtual C0: all six placed R202 graves use SES2:2E. */
+ if(room==0x202&&gh_om_is_grave_fragment(kind)&&gh_om_fragment_break_factory(v->model)&&
+    v->requested_program==0x2e&&v->info.program==0x2e&&root->size>=0x5f8&&h(root->bytes+0x5f6)==0x2e){
+  return w(p)==0x002e0002u&&w(p+4)==0x02250000u&&w(p+8)==0x256u&&w(p+12)==0x00200000u&&
+    w(p+16)==0x00780078u&&w(p+20)==0x005a0040u&&w(p+24)==0x0080fe00u&&
+    !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
+ }
  if(v->requested_program||v->info.program)return 0;
  const int box=kind==0x30a&&vtable==0x4238d8;
  const int registered_fragment=(gh_om_is_ceramic_fragment(kind)&&gh_om_fragment_break_factory(v->model))||
@@ -7369,6 +7386,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
      !core_fall_impact_profile(candidate,candidate->descriptor)&&
      !core_grab_impact_profile(candidate,candidate->descriptor)&&
      !core_ground_impact_profile(candidate,candidate->descriptor)&&
+     !(candidate->requested_program==0xff&&core_close_impact_profile(candidate,candidate->descriptor))&&
      !r103_hurt5_impact_profile(candidate,candidate->descriptor,NULL)&&
      !r102_ticket_spawn_profile(candidate,candidate->descriptor)&&
      !enemy_scene_motion_sample(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)&&

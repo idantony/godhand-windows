@@ -24,8 +24,11 @@ static int r202_escort_entry_return(const gh_enemy202_move*s,const uint8_t*p)
  * with no motion-selection MT draw. The common23C344/23D138 bind releases C1. */
 static int r202_escort_wait(const gh_enemy202_move*s,const uint8_t*p)
 {
- if(s->pending_ai_pc!=0x23b968||!r202_escort_owner(s,p))return 0;
- const unsigned mode=0x6b00;
+ /* 43AEEC points to 23CCD0. Both waits select 17F8/17FC directly
+  * for dependency 205 and reach the same turn, sample and cue path. */
+ const int after_hit=s->pending_ai_pc==0x23c620;
+ if((!after_hit&&s->pending_ai_pc!=0x23b968)||!r202_escort_owner(s,p))return 0;
+ const unsigned mode=after_hit?0x6c00:0x6b00;
  if(s->substate67_phase==0x6b&&((s->substate67_stage>=106&&s->substate67_stage<=109)||
     (s->substate67_stage>=5&&s->substate67_stage<=32)))return 1;
  if(half(p+0x2f4)!=mode||p[0x2f6]>1||p[0x2f7])return 0;

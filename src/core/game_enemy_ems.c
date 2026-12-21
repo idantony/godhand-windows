@@ -146,7 +146,7 @@ const gh_actor_model *gh_enemy_ems_cem00_take_model(const gh_enemy_ems *owner,co
  if(!enemy)return NULL;
  const gh_enemy_entry *e=&enemy->entry;const gh_actor_model *m=&e->initialize.model.model;
  return e->b.work&&(gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
-    (!e->request.entry_number&&gh_enemy203_is_r202_entry(&e->request,e->b.work->room)))&&
+    gh_enemy203_is_r202_entry(&e->request,e->b.work->room))&&
     gh_enemy_entry_model_has_registered_resource(m)&&m->motion_owner==&enemy->motion.motion?m:NULL;
 }
 

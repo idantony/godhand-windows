@@ -84,6 +84,9 @@ static void r202_melee_fx_after_pause(gh_enemy202_move *move,gh_enemy_actor *ene
  fprintf(stderr,"PASS R202 real melee A8:%X case%u emitters%u ESPtypes%X observations%u native-drain%u\n",member,r202_melee_case,found,types,births,drain);
 }
 
+#ifdef GH_TEST_R202_PROJECTILE
+#include "r202_projectile_fixture.inc"
+#endif
 static void verify_r202_melee(gh_enemy_actor *enemy,const gh_title_player_view *player,
  const gh_object_opacity_environment *opacity,const gh_cloth_step_bindings *cloth,
  gh_player_shared_vector *pivot,const gh_player_target_bindings *targets,
@@ -132,6 +135,9 @@ static void verify_r202_melee(gh_enemy_actor *enemy,const gh_title_player_view *
   move.frontier==(r202_melee_case==3?0x2cba48u:0x306528u)&&!memcmp(snapshot,raw,enemy->entry.object.view.size)&&!memcmp(&paused_mt,&b->entry.init->random,sizeof(paused_mt)));
  free(snapshot);
  if(r202_melee_case!=3){r202_melee_fx_after_pause(&move,enemy,player,opacity,b,&impact,elf,elf_size);
+#ifdef GH_TEST_R202_PROJECTILE
+ r202_projectile_after_fx(enemy,player,opacity,cloth,pivot,targets,b,elf,elf_size);
+#endif
 #ifdef GH_TEST_R202_ATTACK_CONTACT
  if(r202_attack_hp)r202_attack_contact(enemy,player,opacity,cloth,pivot,targets,b,elf,elf_size);
  else r202_melee_tail_probe(enemy,player,opacity,cloth,pivot,targets,b,elf,elf_size,action,expected_rows[r202_melee_case]);

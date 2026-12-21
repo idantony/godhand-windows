@@ -2680,7 +2680,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const uint8_t *registered_sequence_record=NULL;
     const int registered_sequence=registered_attack_sequence(s,&registered_sequence_record);
     const int om307_fall_root=r100_om307_fall_root_effect(s,p);
-    const uint8_t*r203_evade_record=(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620||s->pending_ai_pc==0x225e30||s->pending_ai_pc==0x224a28||s->pending_ai_pc==0x21a538)?
+    const uint8_t*r203_evade_record=(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620||s->pending_ai_pc==0x225e30||s->pending_ai_pc==0x224a28||s->pending_ai_pc==0x216760||s->pending_ai_pc==0x21a538)?
         gh_effect_registered_r203_evade_record(s->runtime.motion->b.model,&s->runtime.entry->object.view):NULL;
 #ifdef GH_NATIVE_STARTUP_QA
     if(!om307_fall_root&&s->pending_ai_pc==0x255eb0&&work->room==0x100&&half(p+0x640)==19){
@@ -3711,6 +3711,7 @@ static void r203_give_parameters(uint8_t *,unsigned,unsigned);
 #include "game_enemy_move_r202_escort.inc"
 #include "game_enemy_move_r202_escort_motion.inc"
 #include "game_enemy_move_r202_escort_evade.inc"
+#include "game_enemy_move_r202_escort_attack.inc"
 
 static int r202_ai_return(const gh_enemy202_move *,const uint8_t *);
 
@@ -3903,7 +3904,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int escort_0d_end=s->pending_ai_pc==0x216760&&s->substate67_stage==213&&
         word(p+0x2f4)==0x70d00&&r202_escort_owner(s,p)&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x15c4);
-    const int exchanged_entry=escort_0d_end||r202_escort_evade_end(s,p)||r202_escort_turn_end(s,p)||r202_escort_locomotion_end(s,p)||r202_escort_wait_return(s,p)||r202_escort_entry_return(s,p)||registered_r206_entry_return(s,p)||(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
+    const int escort_0c_end=s->pending_ai_pc==0x216078&&s->substate67_stage==224&&
+        word(p+0x2f4)==0x50c00&&r202_escort_owner(s,p)&&
+        completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x162c);
+    const int exchanged_entry=escort_0c_end||escort_0d_end||r202_escort_evade_end(s,p)||r202_escort_attack_end(s,p)||r202_escort_turn_end(s,p)||r202_escort_locomotion_end(s,p)||r202_escort_wait_return(s,p)||r202_escort_entry_return(s,p)||registered_r206_entry_return(s,p)||(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
         word(p+0x2f4)==(dependency==0x252?0x01020100u:0x20100u)&&completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&
         ((enemy->entry.request.object_kind==0x20a&&!enemy->entry.request.appearance&&
           gh_enemy_stage4_is_cem00_entry(&enemy->entry.request,work->room)&&
@@ -13706,6 +13710,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     /*After STEP_ATTACK has returned, the original C continuation reads
      * collision/actor fields and the model tail, never the old clip bind.
      * ATTACK_EFFECT is pre-sample despite its higher enum value. */
+    const int r202_escort=r202_escort_attack_owner(s,p);
     const int post_sample=s->substate67_stage==ATTACK_ROTATION||
         s->substate67_stage==ATTACK_TRANSLATION||s->substate67_stage==FINISH_ATTACK||
         s->substate67_stage==ATTACK_FOLLOWUP||
@@ -13751,7 +13756,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     if(registered_devil&&!s->wait_resource.owner)s->wait_resource=runtime->entry->resource.source;
     uint32_t pc=0;
     if((s->pending_ai_pc==0x231ac0&&!reverse)||(s->pending_ai_pc==0x232500&&!wide_kick&&!r104_wide&&!em03_45)||
-       (!em0b&&!em52&&!canonical_attack&&!md2_attack&&!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
+       (!r202_escort&&!em0b&&!em52&&!canonical_attack&&!md2_attack&&!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
         !r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&
         (work->room!=0x100||(!em00_family&&!em0a&&(dependency!=0x203||half(p+0x640)!=19))))||
         (!canonical_post_sample&&(word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))))
@@ -13827,6 +13832,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         }
         s->substate67_stage=OPEN_ATTACK;
     }
+    #include "game_enemy_move_r202_escort_attack_select.inc"
     if(s->substate67_stage==SELECT_ATTACK&&em0b){
         gh_actor_motion_status status=r203_select_melee_0021d8d0(s,p);
         if(status)return status;
@@ -14184,10 +14190,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 gh_effect_registered_em27_long_source(motion->b.model,&runtime->entry->object.view)&&
                 completed_interval_sample(motion,p,6);
             const int arena_melee=arena_melee_followup(s,p);
-            const int followup=(em0b&&r203_melee_pair(s,p))||(em52&&registered_r302_em52_attack_pair(s,p))||canonical_attack||registered_melee||long_em27||arena_melee||
+            const int followup=r202_escort||(em0b&&r203_melee_pair(s,p))||(em52&&registered_r302_em52_attack_pair(s,p))||canonical_attack||registered_melee||long_em27||arena_melee||
                 registered_em27_attack_sample(s,p)||
                 r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
-            if((timed&&((!default_attack&&!em0a&&!em0b&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&!registered_melee&&!arena_melee&&!em52&&!em0b&&word(p+0x5fc))||
+            if((timed&&((!default_attack&&!em0a&&!em0b&&!r200_em1a&&!r200_em0c)||timed!=1))||(!r202_escort&&!default_attack&&!west_em0a&&!registered_melee&&!arena_melee&&!em52&&!em0b&&word(p+0x5fc))||
                (heat_category(s)>=3&&(hit_flags&0x10u)&&!followup))
                 return stop(s,0x21f8f8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(timed&&em0b){
@@ -16853,8 +16859,9 @@ static gh_actor_motion_status launch_em03_projectile_0026bef0(gh_enemy202_move *
     if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
     put(p+0x5f8,0);
     gh_om_object *object=NULL;
-    gh_scene_placement_status placement=gh_om_factory_create_0030fa98(factory,
-        &s->projectile_create[0],0x3be,0xffff,&object);
+    gh_scene_placement_status placement=gh_om3be_r202_em50_launch_source(s->runtime.entry)?
+        gh_om_factory_create_r202_em50_3be(factory,&s->projectile_create[0],s->runtime.entry,&object):
+        gh_om_factory_create_0030fa98(factory,&s->projectile_create[0],0x3be,0xffff,&object);
     if(placement)return stop(s,factory->frontier?factory->frontier:0x30fa98,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!object)return GH_ACTOR_MOTION_OK;
 
@@ -17565,8 +17572,8 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
 
 /* Both the pincer approach and 242388 turn at pi/16 per local tick.
  * 2A7498 multiplies by the work rate before 2DA038 clamps the turn. */
-static gh_actor_motion_status turn_pi16_002a7498(gh_enemy202_move *s,uint8_t *p,
-    const float from[3],const float to[3])
+static gh_actor_motion_status turn_limited_002a7498(gh_enemy202_move *s,uint8_t *p,
+    const float from[3],const float to[3],uint32_t limit)
 {
     const gh_enemy_entry *entry=&s->enemy->entry;
     float turn;
@@ -17577,7 +17584,7 @@ static gh_actor_motion_status turn_pi16_002a7498(gh_enemy202_move *s,uint8_t *p,
     if(!isfinite(yaw)||!isfinite(rate)||!isfinite(work_rate)||
        !isfinite(to[0])||!isfinite(to[2])||!set_round(&env,FE_TOWARDZERO))
         return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-    const float cap=mul(mul(rate,number(0x3e490fdb)),work_rate);
+    const float cap=mul(mul(rate,number(limit)),work_rate);
     const gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
         from,to,yaw,cap,&turn,&pc);
     float next=status?0:add(yaw,turn);
@@ -17586,6 +17593,12 @@ static gh_actor_motion_status turn_pi16_002a7498(gh_enemy202_move *s,uint8_t *p,
         return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
     put(p+0x104,bits(next));
     return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status turn_pi16_002a7498(gh_enemy202_move *s,uint8_t *p,
+    const float from[3],const float to[3])
+{
+    return turn_limited_002a7498(s,p,from,to,0x3e490fdbu);
 }
 
 /* R201 EM08 appearance 14 uses the 7C wait/throw sequence. The timer
@@ -18372,6 +18385,7 @@ static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_mov
 #include "game_enemy_move_r203.inc"
 #include "game_enemy_move_r202.inc"
 
+#include "game_enemy_move_r202_escort_0c.inc"
 #include "game_enemy_move_r202_escort_0d.inc"
 
 static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
@@ -18447,6 +18461,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x2130c8)return advance_substate5_002130c8(s,p);
     if(s->pending_ai_pc==0x213ea8)return advance_substate7_00213ea8(s,p);
     if(s->pending_ai_pc==0x213710)return advance_substate6_00213710(s,p);
+    if(s->pending_ai_pc==0x216078)return advance_escort_00216078(s,p);
     if(s->pending_ai_pc==0x216760)return advance_escort_00216760(s,p);
     if(s->pending_ai_pc==0x218c48)return advance_substate13_00218c48(s,p);
     if(s->pending_ai_pc==0x23f970)return advance_ground_pickup_0023f970(s,p);

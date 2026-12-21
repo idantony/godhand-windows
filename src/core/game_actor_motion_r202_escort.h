@@ -17,6 +17,24 @@ static inline int gh_r202_escort_model(const gh_actor_model*m,const gh_title_pla
   !gh_r202_entry_word(p+0x164c)&&!p[0x1650]&&p[0x1651]==e->request.entry_number&&
   (uint16_t)gh_r202_entry_word(p+0x640)==e->request.entry_number;
 }
+/* MD2 uses the same local attack sound on the standing punch and the
+ * close finish of 216760. Both publish an unsplit Take through PL00. */
+static inline int gh_r202_escort_strike(const gh_actor_model*m,const gh_title_player_view*a)
+{
+ if(!gh_r202_escort_model(m,a))return 0;
+ const gh_enemy_entry*e=m->enemy_entry;
+ const gh_actor_motion*t=m->motion_owner;
+ const uint8_t*p=a->bytes;
+ const uint32_t state=gh_r202_entry_word(p+0x2f4);
+ const int punch=state==0x11500;
+ const size_t row=punch?0x15dc:0x1658;
+ const gh_object_view*r=&e->resource;
+ return (punch||state==0x50d00)&&!p[0x17c3]&&!gh_r202_entry_word(p+0x6ec)&&
+   t&&t->b.model==m&&t->b.work==m->work&&t->b.resource==r->bytes&&t->b.resource_bytes==r->file_extent&&
+   r->file_extent>=row+8&&t->motion.offset==gh_r202_entry_word(r->bytes+row)&&
+   t->sequence_offset==gh_r202_entry_word(r->bytes+row+4)&&!t->start_frame_bits&&
+   t->blend_frames==(punch?10:3)&&gh_actor_motion_matches_enemy_call(e,t,0,1,0);
+}
 /* Both calls attach CORE58:2 to part zero. 15A8 schedules the dust
  * at frame 19 and 15C8 starts it on the first recovery sample. */
 static inline int gh_r202_escort_evade_root(const gh_actor_model*m,const gh_title_player_view*a)

@@ -3,6 +3,7 @@
 #include "game_player_heat.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_r202_melee.h"
+#include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_om307.h"
 #include "game_om_frame.h"
@@ -1354,13 +1355,23 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int r104_close=r104_em03&&source->bytes[0x2f6]==1&&override_bank==1&&half(take+0x44)==0x28;
    /* EM50 is shared by dependencies 250 and 251. The 251 versions
     * publish the same 15/16 Give records against PL00. */
-   const gh_actor_model *r202_model=b->work->room==0x202&&source_kind==0x203&&dependency==0x251&&!stamp?
+   const int r202_leader=dependency==0x251&&!stamp;
+   const gh_actor_model *r202_model=b->work->room==0x202&&source_kind==0x203&&
+     (r202_leader||(dependency==0x205&&(stamp==1||stamp==2)))?
      gh_enemy_ems_cem00_take_model(b->enemies,source):NULL;
    gh_title_player_view *r202_receiver=NULL;
-   const int r202_contact=r202_model&&r202_model->work==b->work&&r202_model->enemy_entry->b.init==b->init&&
+   const int r202_take=r202_model&&r202_model->work==b->work&&r202_model->enemy_entry->b.init==b->init&&
      source==&r202_model->enemy_entry->object.view&&b->take_object->state==b->init&&
      !gh_hitarea_object_actor(b->take_object,&r202_receiver)&&r202_receiver==&b->player->view&&
-     w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7];
+     w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&!source->bytes[0x2f7];
+   const int r202_contact=r202_take&&r202_leader&&source->bytes[0x2f6]==1;
+   /* Use the scaled power committed by the hit, including the original
+    * difficulty adjustment. Neither 37 nor 3D retains fall damage. */
+   const int escort_strike=r202_take&&!r202_leader&&!override_bank&&!residual&&
+     take_power>0&&take_power<=INT32_MAX&&s->pending_damage==(int32_t)take_power&&
+     gh_r202_escort_strike(r202_model,source)&&
+     ((source->bytes[0x2f5]==0x15&&s->pending_damage_kind==0x37&&half(take+0x44)==0xff)||
+      (source->bytes[0x2f5]==0x0d&&s->pending_damage_kind==0x3d&&half(take+0x44)==0xf0));
    const int r202_close=r202_contact&&override_bank==1&&half(take+0x44)==0x28&&
      gh_actor_motion_bound_r202_melee(r202_model->motion_owner,source->bytes[0x2f5]);
    const unsigned source_move=half(source->bytes+0x2f4);
@@ -1448,7 +1459,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      (take_power==80||take_power==120||take_power==180)&&residual==take_power/4&&
      (uint32_t)s->pending_damage==take_power-residual;
-   const int em50_strike=em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace||r202_heavy;
+   const int em50_strike=escort_strike||em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace||r202_heavy;
    /* 260B30 adds power/2 before publication when +16EC is active.
     * 1099E0 retains power/4 for the fall. Check the issued split.
     * The attacker's timer may already have expired. */

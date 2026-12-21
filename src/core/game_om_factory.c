@@ -513,6 +513,16 @@ gh_scene_placement_status gh_om_factory_create_r203_em0b_3be(gh_om_factory*f,
  return create_runtime(f,c,0x3be,0xffff,out,1);
 }
 
+gh_scene_placement_status gh_om_factory_create_r202_em50_3be(gh_om_factory *factory,
+ gh_om_runtime_create *call,const gh_enemy_entry *entry,gh_om_object **out)
+{
+ if(!factory||!factory->bound||!call||!out)return GH_PLACE_ARGUMENT;
+ *out=NULL;
+ if(!gh_om3be_r202_em50_launch_source(entry)||entry->b.work!=factory->bindings.work||
+    entry->b.pools!=factory->bindings.pools)return fail(factory,0x26bef0,0x3be,GH_PLACE_UNSUPPORTED);
+ return create_runtime(factory,call,0x3be,0xffff,out,1);
+}
+
 gh_scene_placement_status gh_om_factory_create_transform_3be(gh_om_factory *f,
  gh_om_runtime_create *c,const gh_enemy_entry *entry,gh_om_object **out)
 {

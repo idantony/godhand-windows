@@ -868,6 +868,15 @@ gh_effect_status gh_effect_create_om30a_break_begin_0018c580(gh_effect_create_ca
 {
  return positioned_begin(call,0,7,world_xyz,0);
 }
+/*1C2DA0's virtual B0 consumes only the placed grave's fixed world position. */
+gh_effect_status gh_effect_create_om_grave_break_begin(gh_effect_create_call *call,
+ const gh_actor_model *model,const uint32_t position[3])
+{
+ if(!model||!position||!gh_om_fragment_break_factory(model)||model->root.size<0x5f8||
+    !gh_om_is_grave_fragment(w(model->root.bytes+0x2fc)>>16)||model->root.bytes[0x2f4]!=2||model->root.bytes[0x2f5]||w(model->root.bytes+0x5e8)||
+    w(model->root.bytes+0x5ec)!=0x11||!model->root.alias_f0||memcmp(position,model->root.alias_f0,12))return GH_EFFECT_UNSUPPORTED;
+ return positioned_begin(call,0,0x11,position,0);
+}
 gh_effect_status gh_effect_create_om331_break_begin_0019ca58(gh_effect_create_call *call,
  const uint32_t world_xyz[3])
 {
@@ -2090,8 +2099,31 @@ static int r203_em08_effect_owner(const gh_actor_model*m,const gh_title_player_v
    a->size>=0x1978&&(w(p+0x2fc)>>16)==0x206&&w(p+0x564)==0x208&&h(p+0x640)==1&&
    w(p+0x1644)==e->request.flags&&h(p+0x1648)==0x208&&!w(p+0x164c)&&p[0x1650]==12&&p[0x1651]==1;
 }
+/* 21C124 and216760 phase5 use the same original CORE58 attached
+ * emitter/particle machinery as EM06. Authenticate the actual issued MD2
+ * pair and frame-zero record, then capture the owner independently of C1. */
+static const uint8_t*r202_escort_sequence_record(const gh_actor_model*m,const gh_title_player_view*a)
+{
+ if(!gh_r202_escort_model(m,a))return NULL;
+ const gh_enemy_entry*e=m->enemy_entry;const gh_actor_motion*t=m->motion_owner;const gh_object_view*r=&e->resource;const uint8_t*p=a->bytes;
+ const unsigned state=w(p+0x2f4),phase=p[0x2f6];size_t row;unsigned blend,member;
+ if(state==0x11500){row=0x15dc;blend=10;member=0x6e;}
+ else if((state&0xff00ffffu)==0xd00u&&(phase==5||phase==6)){row=0x1658;blend=3;member=0x6f;}
+ else return NULL;
+ if(!t||!gh_actor_motion_matches_enemy_call(e,t,0,1,0)||t->blend_frames!=blend||r->file_extent<row+8||p[0x17c3]||
+  t->motion.offset!=w(r->bytes+row)||t->sequence_offset!=w(r->bytes+row+4)||t->sequence_offset>r->file_extent||r->file_extent-t->sequence_offset<0x20)return NULL;
+ const uint8_t*s=r->bytes+t->sequence_offset;const size_t off=h(s+0x14);
+ if(memcmp(s,"SEQ\0",4)||s[0x1c]!=1||h(s+0x16)!=1||off<0x20||off>r->file_extent-t->sequence_offset||r->file_extent-t->sequence_offset-off<12)return NULL;
+ const uint8_t*q=s+off;
+ if(w(q)||h(q+4)||q[6]||q[7]!=0x58||q[8]!=member||q[9]!=0xff||q[10]!=7||q[11]||
+  t->sequence_stage||!t->sequence_effect_gate||!(p[0x410]&0x80)||h(p+0x3ae)!=1||memcmp(p+0x41c,&t->sequence_time,4)||
+  !isfinite(t->sequence_time)||!isfinite(t->sequence_window)||t->sequence_window<=0||t->sequence_time<0||t->sequence_time>=t->sequence_window||
+  w(p+0x3b0)!=(member<<8|0x58)||w(p+0x3b4)||w(p+0x3b8)!=0x7ff)return NULL;
+ return q;
+}
 const uint8_t*gh_effect_registered_r203_evade_record(const gh_actor_model*m,const gh_title_player_view*a)
 {
+ const uint8_t*escort=r202_escort_sequence_record(m,a);if(escort)return escort;
  const int em08=r203_em08_effect_owner(m,a);
  if(!r203_evade_owner(m,a)&&!em08)return NULL;
  const uint8_t*p=a->bytes;const gh_enemy_entry*e=m->enemy_entry;const gh_object_view*r=&e->resource;const gh_actor_motion*t=m->motion_owner;
@@ -2362,11 +2394,11 @@ static int r203_hold_row(const gh_game_effects*owner,gh_effect_view row)
  return 0;
 }
 
-static unsigned r203_sequence_bank(unsigned member){return member==0x23?0x58u:0x63u;}
+static unsigned r203_sequence_bank(unsigned member){return member==0x23||member==0x6e||member==0x6f?0x58u:0x63u;}
 static int r203_evade_row(const gh_game_effects*e,unsigned member,gh_effect_view r)
 {
  if(!r.bytes||r.size!=0x2f0)return 0;
- static const struct{unsigned bank,member,count;uint64_t hashes[15];} profiles[]={{99,1,5,{UINT64_C(0xD8E362C7BE89D75B),UINT64_C(0x50B7FC0EADA6735A),UINT64_C(0x2C65DAAEB78CD569),UINT64_C(0xC243BE41F5A12A2A),UINT64_C(0x7DAAA62F11F3398C)}},{99,2,5,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x63639F8CE4AAE603),UINT64_C(0x353B6438607E618A),UINT64_C(0xB7028F6A411AA2EC)}},{99,3,13,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x7608F3D45EB27F93),UINT64_C(0x69B5FBAD88D763EA),UINT64_C(0x32A2F464AB61B59C),UINT64_C(0xE6E89A987AA3528D),UINT64_C(0x213BBFD82614801C),UINT64_C(0x64E22A8732B37A73),UINT64_C(0xC531C8EE63C19ACA),UINT64_C(0xF1290E99B7ED4C3C),UINT64_C(0x41CBF8619DDB5AC9),UINT64_C(0x067413D13AF09494),UINT64_C(0x794E3E4A59513CF8)}},{99,4,15,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x04121F8F8082BEB9),UINT64_C(0x1E9D75F546B191B4),UINT64_C(0x4510C670BCFADC64),UINT64_C(0xDFDAF994194B0331),UINT64_C(0x49DCEB511BDA16D8),UINT64_C(0x4788C4B932CB2849),UINT64_C(0xD01D25293170AD74),UINT64_C(0x720E0C7A9AFFEF18),UINT64_C(0xA36B86D58CF2EC4D),UINT64_C(0x3FC2024FE83DC02C),UINT64_C(0x9FED3452A02E9A89),UINT64_C(0xD65BE4FFB4857024),UINT64_C(0x71AA268889CEDCC8)}},{99,5,10,{UINT64_C(0xA84877895B5F5C46),UINT64_C(0x2F88E22139F7FFAA),UINT64_C(0xB217C2F45220690C),UINT64_C(0x9E540DA9469CE9FC),UINT64_C(0x998F38CE521B70EB),UINT64_C(0xAB825DAD712057DC),UINT64_C(0x009ABF82A04CC038),UINT64_C(0xAEA8C3584B27AC66),UINT64_C(0xD5EC166A3C7CAFED),UINT64_C(0xC663DD1E58435301)}},{99,6,10,{UINT64_C(0x491243A4B9FDAAE4),UINT64_C(0x0503D5B04C904500),UINT64_C(0x92BD3B43D7F649C6),UINT64_C(0xF2ED6E5FBCACA2F6),UINT64_C(0x74C55198DC9603C1),UINT64_C(0xBF84F5F29A1DF046),UINT64_C(0xB4E4E55FAC0073FA),UINT64_C(0x05DD3DE290E07CCC),UINT64_C(0xC28E4B02C8E59D28),UINT64_C(0x866BA259DD845C59)}},{99,7,13,{UINT64_C(0x6D746BA4525F305A),UINT64_C(0x464938754A3C3D38),UINT64_C(0x70328AA9D51ACC34),UINT64_C(0x92079ECB04E875F1),UINT64_C(0xAC98CAF8C2F9AC4B),UINT64_C(0x13C033AEFCEA4DA5),UINT64_C(0x06FCDFBD0BD8DB7D),UINT64_C(0x99DE71CDBA29DD47),UINT64_C(0xF0037AFF16E0676F),UINT64_C(0x96AF5561697CAACA),UINT64_C(0xECBE2E0F6E38972C),UINT64_C(0x80E9C8CCF49B12A7),UINT64_C(0xC193C40F2167C270)}},{99,8,13,{UINT64_C(0xB6A70D943512E5CA),UINT64_C(0xF015C0CA57D648D7),UINT64_C(0x42072A6B91A91A84),UINT64_C(0x7E6995B1AA43B3DE),UINT64_C(0x76E84CBB65F99955),UINT64_C(0xC6DD9DD2DFA29F2B),UINT64_C(0x1009344D9C36F1B7),UINT64_C(0xDD8B8D5B64985187),UINT64_C(0xE317EAB7DA60CF1E),UINT64_C(0x3628C42A2D8DFC8C),UINT64_C(0x13F3CFC03C6D3E07),UINT64_C(0x08970FE1979A90DF),UINT64_C(0xBD0F471CD7718FDC)}},{99,12,3,{UINT64_C(0xBABF2F3A66F29673),UINT64_C(0xFA33A7D21821F524),UINT64_C(0x57408A175F665C31)}},{88,35,1,{UINT64_C(0x8DEBB08DA1525498)}}};
+ static const struct{unsigned bank,member,count;uint64_t hashes[16];} profiles[]={{99,1,5,{UINT64_C(0xD8E362C7BE89D75B),UINT64_C(0x50B7FC0EADA6735A),UINT64_C(0x2C65DAAEB78CD569),UINT64_C(0xC243BE41F5A12A2A),UINT64_C(0x7DAAA62F11F3398C)}},{99,2,5,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x63639F8CE4AAE603),UINT64_C(0x353B6438607E618A),UINT64_C(0xB7028F6A411AA2EC)}},{99,3,13,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x7608F3D45EB27F93),UINT64_C(0x69B5FBAD88D763EA),UINT64_C(0x32A2F464AB61B59C),UINT64_C(0xE6E89A987AA3528D),UINT64_C(0x213BBFD82614801C),UINT64_C(0x64E22A8732B37A73),UINT64_C(0xC531C8EE63C19ACA),UINT64_C(0xF1290E99B7ED4C3C),UINT64_C(0x41CBF8619DDB5AC9),UINT64_C(0x067413D13AF09494),UINT64_C(0x794E3E4A59513CF8)}},{99,4,15,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x04121F8F8082BEB9),UINT64_C(0x1E9D75F546B191B4),UINT64_C(0x4510C670BCFADC64),UINT64_C(0xDFDAF994194B0331),UINT64_C(0x49DCEB511BDA16D8),UINT64_C(0x4788C4B932CB2849),UINT64_C(0xD01D25293170AD74),UINT64_C(0x720E0C7A9AFFEF18),UINT64_C(0xA36B86D58CF2EC4D),UINT64_C(0x3FC2024FE83DC02C),UINT64_C(0x9FED3452A02E9A89),UINT64_C(0xD65BE4FFB4857024),UINT64_C(0x71AA268889CEDCC8)}},{99,5,10,{UINT64_C(0xA84877895B5F5C46),UINT64_C(0x2F88E22139F7FFAA),UINT64_C(0xB217C2F45220690C),UINT64_C(0x9E540DA9469CE9FC),UINT64_C(0x998F38CE521B70EB),UINT64_C(0xAB825DAD712057DC),UINT64_C(0x009ABF82A04CC038),UINT64_C(0xAEA8C3584B27AC66),UINT64_C(0xD5EC166A3C7CAFED),UINT64_C(0xC663DD1E58435301)}},{99,6,10,{UINT64_C(0x491243A4B9FDAAE4),UINT64_C(0x0503D5B04C904500),UINT64_C(0x92BD3B43D7F649C6),UINT64_C(0xF2ED6E5FBCACA2F6),UINT64_C(0x74C55198DC9603C1),UINT64_C(0xBF84F5F29A1DF046),UINT64_C(0xB4E4E55FAC0073FA),UINT64_C(0x05DD3DE290E07CCC),UINT64_C(0xC28E4B02C8E59D28),UINT64_C(0x866BA259DD845C59)}},{99,7,13,{UINT64_C(0x6D746BA4525F305A),UINT64_C(0x464938754A3C3D38),UINT64_C(0x70328AA9D51ACC34),UINT64_C(0x92079ECB04E875F1),UINT64_C(0xAC98CAF8C2F9AC4B),UINT64_C(0x13C033AEFCEA4DA5),UINT64_C(0x06FCDFBD0BD8DB7D),UINT64_C(0x99DE71CDBA29DD47),UINT64_C(0xF0037AFF16E0676F),UINT64_C(0x96AF5561697CAACA),UINT64_C(0xECBE2E0F6E38972C),UINT64_C(0x80E9C8CCF49B12A7),UINT64_C(0xC193C40F2167C270)}},{99,8,13,{UINT64_C(0xB6A70D943512E5CA),UINT64_C(0xF015C0CA57D648D7),UINT64_C(0x42072A6B91A91A84),UINT64_C(0x7E6995B1AA43B3DE),UINT64_C(0x76E84CBB65F99955),UINT64_C(0xC6DD9DD2DFA29F2B),UINT64_C(0x1009344D9C36F1B7),UINT64_C(0xDD8B8D5B64985187),UINT64_C(0xE317EAB7DA60CF1E),UINT64_C(0x3628C42A2D8DFC8C),UINT64_C(0x13F3CFC03C6D3E07),UINT64_C(0x08970FE1979A90DF),UINT64_C(0xBD0F471CD7718FDC)}},{99,12,3,{UINT64_C(0xBABF2F3A66F29673),UINT64_C(0xFA33A7D21821F524),UINT64_C(0x57408A175F665C31)}},{88,110,4,{UINT64_C(0xAC445598B34DF0F0),UINT64_C(0x0EFA2C8FC7F0E1F3),UINT64_C(0xC3F3319BB4D1D1D7),UINT64_C(0xEB91712D6C08A6D8)}},{88,111,16,{UINT64_C(0x908F1BF526C52FF8),UINT64_C(0x6D328325285F4D59),UINT64_C(0x87E58E3BE3BFB0D8),UINT64_C(0xE6A2385250714E59),UINT64_C(0x7F8C1AA924FE2808),UINT64_C(0x789CC341F847ED69),UINT64_C(0xA105FF9FA13B054C),UINT64_C(0x64798867AAFC80DD),UINT64_C(0xA8DE38B810628022),UINT64_C(0xE052ABEE5AFFBA0F),UINT64_C(0x9554D3EDA8701214),UINT64_C(0x7943C9562CEE40A5),UINT64_C(0xDA7C733CFDACA0B8),UINT64_C(0x4D70B25CC646B059),UINT64_C(0x8E16052B3AD653E2),UINT64_C(0x752F1AEA3A744C7E)}},{88,35,1,{UINT64_C(0x8DEBB08DA1525498)}}};
  unsigned profile;for(profile=0;profile<sizeof(profiles)/sizeof(profiles[0]);profile++)if(profiles[profile].member==member)break;
  if(profile==sizeof(profiles)/sizeof(profiles[0]))return 0;const unsigned count=profiles[profile].count;
  gh_effect_view est;if(lookup_est(e,profiles[profile].bank,member,&est)||!est.bytes||est.size<16+count*0x2f0||w(est.bytes+4)!=count)return 0;
@@ -2374,7 +2406,7 @@ static int r203_evade_row(const gh_game_effects*e,unsigned member,gh_effect_view
  uint64_t hash=UINT64_C(14695981039346656037);for(unsigned k=0;k<0x2f0;k++)hash=(hash^r.bytes[k])*UINT64_C(1099511628211);
  return hash==profiles[profile].hashes[i];
 }
-static unsigned r203_sequence_rows(unsigned member){return member<=2?5:(member==3||member==7||member==8)?13:member==4?15:member==5||member==6?10:member==12?3:member==0x23?1:0;}
+static unsigned r203_sequence_rows(unsigned member){return member==0x6e?4:member==0x6f?16:member<=2?5:(member==3||member==7||member==8)?13:member==4?15:member==5||member==6?10:member==12?3:member==0x23?1:0;}
 
 gh_effect_status gh_effect_est_at_00306030(const gh_game_effects*owner,uint32_t bank,uint32_t index,
  gh_effect_view*out){
@@ -3199,6 +3231,12 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    for(unsigned byte=0;byte<0x2f0;byte++){hash^=record[byte];hash*=UINT64_C(1099511628211);}
    if(hash!=authored[row])return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   }
+ }
+ if(c->configuration_positioned&&c->request.bank==0&&c->request.index==0x11){
+  static const uint64_t hashes[]={UINT64_C(0x81530336d2bb8b33),UINT64_C(0x78ba1a110515a721),UINT64_C(0x40ca6769575c9790),UINT64_C(0x31e4bd09772bfc1c),UINT64_C(0xc306bcefaee80348)};
+  if(c->count!=5||c->request.actor||c->request.mode!=-1||c->request.selector!=-1||c->configuration_positioned_yaw)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<5;++i){const uint8_t *row=entry.bytes+16+i*0x2f0;uint64_t hash=UINT64_C(14695981039346656037);
+   for(unsigned j=0;j<0x2f0;++j)hash=(hash^row[j])*UINT64_C(1099511628211);if(hash!=hashes[i])return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);}
  }
  if(c->configuration_positioned&&c->request.bank==0&&c->request.index==7){
   static const uint8_t textures[]={0,0,2,5};
@@ -4771,7 +4809,7 @@ static int r203_evade_captured_owner(const burst_owner*b,const gh_object_source_
  if(!b->pools||!b->entry||!b->handle||!m||!a||!s->owner)return 0;void*object=NULL;
  if(gh_room_object_lookup(b->pools,b->handle,GH_ROOM_OBJECT_ENEMY,b->entry,&object)||object!=&b->entry->object)return 0;
  return m==&b->entry->initialize.model.model&&m->enemy_entry==b->entry&&b->entry->handle==b->handle&&
-  (r203_evade_owner(m,a)||r203_em08_effect_owner(m,a))&&!gh_game_objects_validate_source(s->owner,s,b->entry->resource.bytes,b->entry->resource.file_extent)&&
+  (r203_evade_owner(m,a)||r203_em08_effect_owner(m,a)||gh_r202_escort_model(m,a))&&!gh_game_objects_validate_source(s->owner,s,b->entry->resource.bytes,b->entry->resource.file_extent)&&
   s->generation==b->entry->resource.source.generation;
 }
 static int r203_evade_emitter_bound(const gh_effect_emitter_view*v)

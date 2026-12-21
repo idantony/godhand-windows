@@ -1295,13 +1295,14 @@ static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const 
  gh_om_object *object=s->object;
  gh_om_init_state *owner=common(s);
  uint8_t *actor=object->view.bytes;
- const int ceramic=gh_om_is_ceramic_fragment(object->source.type);
+ const int grave=gh_om_is_grave_fragment(object->source.type);
+ const int ceramic=grave||gh_om_is_ceramic_fragment(object->source.type);
  uint32_t entry=0;
  if(policy!=GH_STATIC_BINARY32_REFERENCE||!s->runtime_bound||!owner||!object->view.alias_f0)
   return fail(s,0x1c2da0,f,GH_OBJSTEP_UNSUPPORTED);
  if(!actor[0x2f5]&&s->special_phase!=8){
   if(!s->special_phase){
-   if(word(actor+0x5ec)!=(ceramic?7u:0xc9u)||!s->runtime.break_effect)
+   if(word(actor+0x5ec)!=(grave?0x11u:ceramic?7u:0xc9u)||!s->runtime.break_effect)
     return fail(s,0x306838,f,GH_OBJSTEP_UNSUPPORTED);
    uint32_t position[3];
    memcpy(position,object->view.alias_f0,sizeof(position));
@@ -5285,7 +5286,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    /* OL00/02 +C4 ->16F608/16FBF8. Attached effect on bank 258/25A.
     * Preserve the original call boundary until its real effect is restored. */
    return fail(s,0x306528,f,GH_OBJSTEP_UNSUPPORTED);
-  } else if((gh_om_is_ceramic_fragment(s->object->source.type)||s->object->source.type==0x305)&&
+  } else if((gh_om_is_ceramic_fragment(s->object->source.type)||gh_om_is_grave_fragment(s->object->source.type)||s->object->source.type==0x305)&&
        (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
    gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?fragment_break_001c2da0(s,w,policy,f):remove_object(s,f);
    if(status)return status;
@@ -5548,8 +5549,8 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
   const uint32_t vtable=profile?profile->vtable:kind==0x303?0x423230:kind==0x304?0x423338:kind==0x309?0x4237e8:
      kind==0x317?0x4243f0:kind==0x318?0x4244d8:kind==0x319?0x4245c0:kind==0x31a?0x4246a8:
      kind==0x339?0x426268:0x426180;
-  const int retiring=kind==0x309||kind==0x304;
-  if((!gh_om_is_ceramic_fragment(kind)&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
+  const int retiring=kind==0x309||kind==0x304||gh_om_is_grave_fragment(kind);
+  if((!gh_om_is_ceramic_fragment(kind)&&!gh_om_is_grave_fragment(kind)&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
      !object->registered||object->stage!=7||object->handle!=binding->handle||
      object->view.size!=bytes||object->view.original_vtable214!=vtable||
      !object->view.bytes||word(object->view.bytes+0x214)!=vtable||
@@ -5567,8 +5568,16 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
      (expected_model&&canonical!=expected_model))continue;
   /* 192EF8 and 193180 forward to 1C29D0 with the same break
    * callbacks as 1933F8. Require the original placed resource. */
-  if((kind==0x317||kind==0x318||kind==0x319||kind==0x31a||kind==0x31b||kind==0x32f||kind==0x337||kind==0x339)&&
+  if((gh_om_is_grave_fragment(kind)||kind==0x317||kind==0x318||kind==0x319||kind==0x31a||kind==0x31b||kind==0x32f||kind==0x337||kind==0x339)&&
      gh_om_registered_model_owner(canonical,NULL)!=object)continue;
+  if(gh_om_is_grave_fragment(kind)){
+   const gh_om303_state *grave=(const gh_om303_state*)object->initialization;
+   const uintptr_t base=(uintptr_t)object->resource.bytes,script=(uintptr_t)canonical->script.bytes;
+   if(!object->resource_manager||gh_game_objects_validate_source(object->resource_manager,&object->resource.source,
+      object->resource.bytes,object->resource.file_extent)||!grave||grave->stage!=5||
+      &grave->common.model!=canonical||grave->segments!=object->view.bytes+0x620||script<base||
+      canonical->script.size>object->resource.file_extent||script-base>object->resource.file_extent-canonical->script.size)continue;
+  }
   return binding;
  }
  return NULL;
