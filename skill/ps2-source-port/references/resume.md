@@ -1,5 +1,35 @@
 # God Hand — active native source-port checkpoint
 
+## Final battles, ending and clear saves, source a4c65f77
+
+* Run R806 from before EV32. Trigger EV8A with 1700 HP. For each
+  finishing blow, lower the live opponent to 1 HP and send Square.
+  In the short route the presses are on the 40th R806 update and
+  the fifth R801 update of the new actor after EV33. Match the
+  actor handle, hit 11 updates later, defeat and scene transition.
+  The R801 entrance actor is replaced. Never target its stale handle.
+* Check EV34 with and without Start, a full staff roll, both R202
+  escort defeat orders, slot 20 and the return to R100. Expect 49
+  kills in each assisted long run. Compare live uncollected items at
+  room exit with the room records in the clear save. The extra R801
+  pickup observed on 7d144dd3 was absent on a4c65f77. Compare the
+  active slot first, then the rest of the bytes in the save.
+* Keep the failed R806 contact as a regression. A reverse-order run
+  stopped in 20A178 with state 0x1500 and the 25AC idle pair still
+  active. The same inputs later completed with a different timeline.
+  Replay the contact at the decision boundary as well as during the
+  idle and the issued melee clip.
+* Reuse a short R102 admission when an ordinary New Game recording
+  dies early. On 7d144dd3 player control resumed three updates
+  earlier. Compare once by simulation tick and again by player move
+  plus repeat offset. Measure how many neutral samples are already
+  present in a raw tape before inserting any delay. Verify an input
+  change on a new blank profile before reporting ordinary progress.
+* Keep lock, strike assistance and door assistance independently
+  switchable. Exercise grabs once without input for the timer and
+  once with button pulses for escape. Check sound ownership of the
+  enemy motion borrowed by the player on both paths.
+
 ## R504, R602 and the final arenas, source 726817a5
 
 * Reproduce the R504 and R602 defeats in separate rooms with 1 HP,

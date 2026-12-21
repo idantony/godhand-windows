@@ -2,6 +2,247 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-21T18:27:55.044836+00:00",
+    "full_verification_source": "a4c65f77d6cada0bd6013354841d6c252931116a",
+    "replay_source": "a4c65f77d6cada0bd6013354841d6c252931116a",
+    "native_tests_passed": 549,
+    "native_steps_passed": 1588,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 572,
+    "native_modules_prepared": 402,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Private assisted Windows CPU replays without graphics presentation on the verified source.",
+    "ordinary_new_game": "Previous runs reached R103. On 7d144dd3 the same input recording led to a knockout in R102.",
+    "assisted_route": {
+      "via": [
+        "R020",
+        "R101",
+        "R104",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R200",
+        "R204",
+        "R201",
+        "R205",
+        "R203",
+        "R206",
+        "R202",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501",
+        "R503",
+        "R506",
+        "R505",
+        "R504",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R600",
+        "R606",
+        "R607",
+        "R608",
+        "R603",
+        "R601",
+        "R605",
+        "R604",
+        "R602",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R700",
+        "R702",
+        "R703",
+        "R701",
+        "R704",
+        "R021",
+        "R802",
+        "R800",
+        "R804",
+        "R800",
+        "R805",
+        "R800",
+        "R803",
+        "R800",
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "distinct_ids": 62,
+      "visits": 86,
+      "controls": [
+        "R101 to R104 shortcut",
+        "protected HP",
+        "scripted placement and inputs",
+        "puzzle and enemy flags",
+        "other fights skipped",
+        "R806 phase change at 1700 HP",
+        "player strikes at 1 HP in R504, R602, R806 and R801"
+      ],
+      "run_order": [
+        "skip EV34 and credits",
+        "play EV34 and credits",
+        "skip EV34 and credits with reversed escorts"
+      ],
+      "r202_defeat_orders": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          2,
+          1,
+          0
+        ]
+      ],
+      "r302_hit_zero_ticks": [
+        23013,
+        23013,
+        23013
+      ],
+      "staff_updates": [
+        19,
+        5280,
+        19
+      ],
+      "movie_frames_decoded": [
+        90,
+        5350,
+        90
+      ],
+      "slot": 20,
+      "bytes_written": 46080,
+      "unchanged_existing_slots": 3,
+      "slot_write_ticks": [
+        44272,
+        52540,
+        44320
+      ],
+      "saved_stage_ticks": [
+        51406,
+        54454,
+        51406
+      ],
+      "final_r100_updates": [
+        3472,
+        3404,
+        3424
+      ],
+      "boss_hp_zero": {
+        "r504": [
+          33055,
+          33074,
+          33091
+        ],
+        "r602": [
+          35046,
+          35017,
+          35081
+        ],
+        "r806": [
+          40821,
+          40780,
+          40869
+        ],
+        "r801": [
+          43942,
+          43901,
+          43990
+        ]
+      },
+      "saved_kills": [
+        49,
+        49,
+        49
+      ],
+      "saved_money": [
+        368650,
+        368650,
+        368650
+      ],
+      "saved_rank_kills": [
+        [
+          25,
+          12,
+          10,
+          0,
+          2
+        ],
+        [
+          25,
+          12,
+          10,
+          0,
+          2
+        ],
+        [
+          25,
+          12,
+          10,
+          0,
+          2
+        ]
+      ]
+    },
+    "additional_attempt": {
+      "room": "R806",
+      "pc": "0020A178",
+      "state": "0x1500",
+      "status": "stopped on a hit between attack selection and motion change"
+    },
+    "open": [
+      "Resolve R806 hits during attack selection",
+      "Replay ordinary inputs through R102 and continue past the R103 twins",
+      "Full-health encounters and optional branches",
+      "Continuous graphics, sound and campaign completion"
+    ]
+  },
+  "milestone_726817a5": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-21T16:02:53.231424+00:00",
     "full_verification_source": "726817a58c842ae36598461cf006bc269e63e468",
     "replay_source": "726817a58c842ae36598461cf006bc269e63e468",
@@ -4969,7 +5210,10 @@
     },
     "r205_load": {
       "assisted": true,
-      "skipped": ["R204 objective and intermediate triggers", "R201 machinery and area setup"],
+      "skipped": [
+        "R204 objective and intermediate triggers",
+        "R201 machinery and area setup"
+      ],
       "r201_enemies": 5,
       "r201_placed_objects": 30,
       "direct_exit_callback": true,

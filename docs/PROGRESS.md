@@ -5,6 +5,75 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="final-fights"></a>
+## 2026-12-22 · Final hits and clear saves / 最后两场战斗与通关存档
+
+The Windows CPU harness on `a4c65f77` entered R806 before EV32. After
+the arena loaded, it reduced the boss to 1700 HP to start the phase change.
+For each finishing blow the harness placed the player in range, set
+the opponent to 1 HP and pressed Square. The game processed the hit
+11 updates later. In R801 the target was the new actor created after
+EV33. That attack led into EV34 and the credits.
+
+在 `a4c65f77` 的 Windows CPU 回放中，测试工具从 EV32 之前进入 R806，
+把首领体力降到 1700 以触发阶段切换。最后两场战斗都将玩家移到攻击范围内，
+把对手体力调至 1，再按方块键。两次命中都在按键后第 11 次更新发生。
+R801 命中的是 EV33 结束后新建的首领，战后进入 EV34 和片尾。
+
+| Run / 回放 | R806 HP 0 | R801 HP 0 | Staff updates / 片尾更新 | Slot 20 write / 写档 | R100 updates / 返回后运行 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Skip / 跳过 | 40821 | 43942 | 19 | 44272 | 3472 |
+| Full / 完整 | 40780 | 43901 | 5280 | 52540 | 3404 |
+| Reverse / 逆序 | 40869 | 43990 | 19 | 44320 | 3424 |
+
+The hit and save columns use each replay's own update counter. All three
+long runs visited 62 distinct room and menu IDs in the same 86 visits.
+The middle run played EV34 and decoded 5350 movie frames in total.
+The other two used Start to skip EV34 and skipped the staff roll.
+The third run reversed the order of the two R202 escort defeats.
+
+表内命中和写档数字是各次回放的更新序号。三条长回放均经过 86 段房间和菜单，
+涵盖 62 个编号。第二条完整播放 EV34 和片尾，全程解码 5350 帧视频。
+另两条用 Start 跳过 EV34，并跳过片尾。第三条调换了 R202 两名随从的击败顺序。
+
+Each run wrote a checksummed 46,080-byte save to slot 20, preserved
+the three existing slots and recorded 49 kills. The recorded stage clocks
+were 51406, 54454, 51406. The game then returned through the title screen.
+All three saves held 368650 in currency. The full ending added 3048
+updates. Only the recorded clock, an inactive item slot, the calendar
+timestamp and the checksum differed from the two shorter runs.
+
+One additional reverse-order attempt stopped in R806 at 20A178.
+The boss had selected an attack while the idle animation was still
+active. Replaying the same input script succeeded with different timing.
+The table covers the three completed runs.
+
+三次都在第 20 格写入 46,080 字节，校验通过，原有三格存档不变。
+存档均记录 49 次击杀，累计关卡时间分别为 51406, 54454, 51406 次更新，随后经标题画面回到 R100。
+三份存档的金币均为 368650。完整结局多计 3048 次更新。
+与两次短回放相比，差异仅在计时、未使用的道具格、存档日期时间和校验值。
+
+另一次逆序测试在 R806 的 20A178 停下。当时首领已选好招式，待机动画还未切换。
+重放同一套输入时命中时机发生变化，成功走完全程。表格只列出三次完成的回放。
+
+This build passed 549 standard and 23 optional native checks across
+402 modules. All 11 Windows targets matched the frozen source.
+The diagnostic controls run separately from the game. They protect
+player HP, set positions, automate input, change encounter and puzzle
+flags, jump from R101 to R104 and skip other fights. These tests ran
+without graphics presentation. An ordinary New Game replay on
+`7d144dd3` reached R102. The player regained control three updates earlier
+than in the previous R103 recording and died before reaching the gate.
+Ordinary progression, full-health fights, and continuous graphics and
+sound remain open.
+
+此版本的 402 个模块通过 549 项常规检查和 23 项可选检查，
+11 个 Windows 目标均与同一份源码快照一致。独立测试工具使用锁血、
+定位、自动输入和机关与敌人标记，从 R101 跳到 R104，并跳过部分其他战斗。
+这些测试关闭了画面显示。使用旧版曾到达 R103 的输入在 `7d144dd3` 上
+重放普通新游戏时，玩家在 R102 提前三次更新恢复操作，随后在开门前阵亡。
+普通流程、满血战斗、连续画面与声音仍待验证。
+
 <a id="late-boss-exits"></a>
 ## 2026-12-22 · Stage 5 and 6 boss exits / 第五、六章首领战结算
 

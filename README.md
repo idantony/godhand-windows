@@ -9,6 +9,18 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**An assisted run now ends both final fights with player attacks, plays
+the ending and credits, writes a clear save and returns to R100.** Three
+Windows CPU runs followed the same 86 room and menu visits. The test
+harness protected the player, positioned attacks, lowered enemy HP and
+skipped other encounters. An extra attempt stopped on a hit during an R806 move change.
+Graphics presentation was off. Earlier New Game
+runs reached the twins in R103. On a recent build the player died in R102
+when we replayed the same inputs.
+[Final fights, save checks and remaining work](docs/PROGRESS.md#final-fights)
+
+### Earlier builds
+
 **The Stage 5 and 6 bosses can now die from a player attack and hand
 control back to the room scripts.** In separate Windows CPU tests we set
 each boss to 1 HP, used Square, let the exit scene finish and reached
@@ -17,8 +29,6 @@ Start and returned to R100 after saving. These runs used shortcuts,
 including a final battle skip, with graphics presentation disabled.
 Ordinary New Game is verified through the twins in R103.
 [What the tests cover](docs/PROGRESS.md#late-boss-exits)
-
-### Earlier builds
 
 **An assisted Stage 1 run defeated both twins and the R104 boss, then
 entered Stage 2.** The test started at a checkpoint, protected the player
@@ -686,14 +696,20 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**辅助测试已用玩家出拳结束最后两场战斗，走完结局和片尾，写入通关档后回到 R100。**
+三次 Windows CPU 回放都经过 86 段房间和菜单。测试使用锁血、定位、降血和自动按键，
+跳过了其他部分战斗，未显示画面。另有一次在 R806 切换招式时命中，回放中断。
+旧版普通新游戏曾到达 R103 双首领。近期重放同一套输入时，玩家在 R102 阵亡。
+[终战、存档验证和剩余工作](docs/PROGRESS.md#final-fights)
+
+### 历史版本
+
 **第五、六章首领现在能被玩家击倒，战斗结束后关卡脚本会继续执行。**
 两次独立的 Windows CPU 测试把首领降至 1 点体力，用方块键打出最后一击，
 完整播放战后过场并进入结算房间。另有三条长回放用 Start 跳过战后过场，
 存档后返回 R100。测试关闭了画面显示，部分战斗和最终战使用了跳过功能。
 普通新游戏目前验证到 R103 双首领。
 [验证范围和剩余问题](docs/PROGRESS.md#late-boss-exits)
-
-### 历史版本
 
 **第一章的辅助测试已击倒双首领和 R104 首领，进入第二章。**
 测试从检查点开始，给玩家锁血并调低敌人血量，最后一击和死亡流程由游戏处理。
