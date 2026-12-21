@@ -65,7 +65,8 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const unsigned timed_md2=in_arena&&(stamp==4||stamp==5)&&(kind==0x3d||kind==0x37);
   const unsigned arena_f6_md2=in_arena&&(stamp==4||stamp==5)&&!bank&&cue==0xf6&&
       (kind==0x3c||kind==0x3e);
-  const unsigned arena_md2=(in_arena&&kind==0x42)||timed_md2||arena_f6_md2;
+  const unsigned arena_default_md2=in_arena&&(stamp==4||stamp==5)&&kind==0x3e&&bank==UINT32_MAX&&!cue;
+  const unsigned arena_md2=(in_arena&&kind==0x42)||timed_md2||arena_f6_md2||arena_default_md2;
   const unsigned split=kind==0x3e||kind==0x3f||kind==0x42;
   const unsigned deflect=kind==0x49;
   const unsigned armed_md1=attach361&&!deflect;
@@ -402,14 +403,14 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
       if(wrong==34)memcpy(p+0x6f0,&(uint32_t){1},4);
       if(wrong==35)memcpy(p+0x708,&(uint32_t){1},4);
     }else if(wrong==26){
-      /* A complete default-bank 3E packet must not gain access through
-       * the new CORE F6 class. Keep its split internally consistent so
-       * only the unadmitted sound class can reject this mutation. */
+      /* Default-bank 3E is a real retained EM0A class. Keep its split
+       * internally consistent, but use an unadmitted cue to test the
+       * original sound-class boundary independently of source AI. */
       frame.pending_damage_kind=0x3e;
       frame.pending_damage=(int32_t)(take_power-take_power/4u);
       memcpy(raw+0x160c,&(uint32_t){take_power/4u},4);
       memcpy(take.bytes+0x40,&(uint32_t){UINT32_MAX},4);
-      memcpy(take.bytes+0x44,&(uint32_t){0x003e0000},4);
+      memcpy(take.bytes+0x44,&(uint32_t){0x003e0001},4);
     }
     for (unsigned retry = 0; retry < 2; ++retry) {
       const gh_player_frame_status result=gh_game_player_frame_00108ab0(&frame,&pb);

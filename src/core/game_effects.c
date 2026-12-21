@@ -151,6 +151,9 @@ static gh_effect_status register_embedded_effects(gh_game_effects *s,unsigned ki
     return reg(s,kind,&bundle);
 }
 
+gh_effect_status gh_game_effects_register_26a_00305758(gh_game_effects *s,gh_effect_view data)
+{return register_embedded_effects(s,0xc2,data);}
+
 gh_effect_status gh_game_effects_register_250_00305758(gh_game_effects *s,gh_effect_view data)
 {
     return register_embedded_effects(s,0xa8,data);
@@ -253,6 +256,33 @@ static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kin
         return GH_EFFECT_OK;
     }
     return GH_EFFECT_ARGUMENT;
+}
+
+gh_effect_status gh_game_effects_release_26a_00305778(gh_game_effects *s,gh_effect_view data)
+{return release_embedded_effects(s,0xc2,data);}
+
+static unsigned boss_effect_id(unsigned dependency,unsigned slot)
+{
+    if(slot)return dependency==0x264&&slot==1?0xbc:0;
+    switch(dependency){
+    case 0x250:return 0xa8;
+    case 0x256:return 0xae;
+    case 0x264:return 0xaa;
+    case 0x275:return 0xcd;
+    default:return 0;
+    }
+}
+
+gh_effect_status gh_game_effects_register_boss_00305758(gh_game_effects *s,unsigned dependency,unsigned slot,gh_effect_view data)
+{
+    const unsigned id=boss_effect_id(dependency,slot);
+    return id?register_embedded_effects(s,id,data):GH_EFFECT_ARGUMENT;
+}
+
+gh_effect_status gh_game_effects_release_boss_00305778(gh_game_effects *s,unsigned dependency,unsigned slot,gh_effect_view data)
+{
+    const unsigned id=boss_effect_id(dependency,slot);
+    return id?release_embedded_effects(s,id,data):GH_EFFECT_ARGUMENT;
 }
 
 gh_effect_status gh_game_effects_release_250_00305778(gh_game_effects *s,gh_effect_view data)

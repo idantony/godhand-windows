@@ -1,5 +1,6 @@
 #include "game_enemy_entry_tail.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
@@ -20,14 +21,15 @@ static gh_actor_model_status initialize_springs(gh_enemy_entry_tail *s)
   }
  }
  if(!s->spring_profile.loaded&&gh_actor_spring_profile_from_elf(&s->spring_profile,
-    (uint16_t)entry->request.dependency_kind,(uint16_t)entry->request.object_kind,entry->b.boot_elf,entry->b.boot_elf_bytes)){
+    (uint16_t)word(entry->object.view.bytes,0x564),(uint16_t)(word(entry->object.view.bytes,0x2fc)>>16),entry->b.boot_elf,entry->b.boot_elf_bytes)){
   s->frontier=0x2deaec;return GH_ACTOR_MODEL_UNSUPPORTED;
  }
  uint8_t *config=entry->object.view.bytes+0x17e0;
  memset(config,0,0x74); /* Original pointers are owned by the typed profile. */
  put(config,0,s->spring_profile.count);
- const int em52=entry->request.dependency_kind==0x252;
- put(config,0x38,em52?6:(entry->request.dependency_kind==0x250||entry->request.dependency_kind==0x251)?2:entry->request.dependency_kind==0x21c?5:4);put(config,0x3c,em52?0x3ba3d70a:0x3c75c28f);put(config,0x40,em52?0x3f000000:0x3f4ccccd);
+ const uint32_t dependency=word(entry->object.view.bytes,0x564);
+ const int em52=dependency==0x252;
+ put(config,0x38,em52?6:(dependency==0x250||dependency==0x251)?2:dependency==0x21c?5:4);put(config,0x3c,em52?0x3ba3d70a:0x3c75c28f);put(config,0x40,em52?0x3f000000:0x3f4ccccd);
  put(config,0x44,1);put(config,0x4c,0x3dcccccd);put(config,0x50,0x3f000000);
  put(config,0x5c,0x100);put(config,0x70,0x3f860a92);
  if(gh_event_spring_records_001038e0(&s->spring_profile,model,s->spring_records.pointer,
@@ -43,6 +45,62 @@ gh_actor_model_status gh_enemy_entry_tail_abort(gh_enemy_entry_tail *s)
  if(gh_heap_release(s->entry->b.room_heap,s->spring_records)!=GH_MEM_OK)return GH_ACTOR_MODEL_BUSY;
  s->spring_records=(gh_r207_allocation){0};s->springs_ready=0;
  return GH_ACTOR_MODEL_OK;
+}
+
+/* Original2DF950: native256 and eventEL26 share these four head
+ * spheres, while their eight spring-bone/weight profiles remain distinct. */
+static const gh_cloth_sphere native_256_spheres[]={
+ {0,4,4,1,.05f,0,{0,.12f,.08f,1},{0,.12f,.08f,1}},
+ {0,4,4,1,.06f,0,{0,.08f,.08f,1},{0,.08f,.08f,1}},
+ {0,4,4,1,.055f,0,{0,.03f,.08f,1},{0,.03f,.08f,1}},
+ {0,4,4,1,.08f,0,{0,.06f,.04f,1},{0,.06f,.04f,1}}
+};
+gh_cloth_status gh_enemy_spring_frame_002714e8(gh_enemy_entry_tail *tail,gh_cloth_frame *frame,
+ const gh_cloth_step_bindings *bindings,gh_player_shared_vector *pivot,uint32_t *frontier)
+{
+ if(!frontier)return GH_CLOTH_ARGUMENT;*frontier=0x2714e8;
+ gh_enemy_entry *entry=tail?tail->entry:NULL;gh_actor_model *model=entry?&entry->initialize.model.model:NULL;
+ if(!entry||!model||!model->work||model->root.bytes!=entry->object.view.bytes||model->root.size<0x1864||
+    !gh_enemy_entry_model_has_registered_resource(model))return GH_CLOTH_UNSUPPORTED;
+ uint8_t *p=model->root.bytes;const uint32_t dependency=word(p,0x564);int needed=0;
+ if(gh_actor_spring_allocation_00271410(dependency,entry->b.boot_elf,entry->b.boot_elf_bytes,&needed))return GH_CLOTH_UNSUPPORTED;
+ if(word(p,0x1860))return GH_CLOTH_UNSUPPORTED; /* host pointer has a typed owner */
+ if(!needed){
+  if(entry->object.view.initial_memory!=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO||tail->spring_records.pointer||tail->springs_ready)return GH_CLOTH_UNSUPPORTED;
+  *frontier=0;return GH_CLOTH_OK;
+ }
+ if(!frame||!bindings||!pivot||!tail->spring_records.pointer||!tail->springs_ready)return GH_CLOTH_UNSUPPORTED;
+ size_t allocation_bytes=0;if(gh_heap_allocation_bytes(entry->b.room_heap,tail->spring_records,&allocation_bytes)||allocation_bytes<0x1b80)return GH_CLOTH_UNSUPPORTED;
+ const gh_event_spring_profile *profile=&tail->spring_profile;gh_event_spring_profile expected={0};
+ if(gh_actor_spring_profile_from_elf(&expected,(uint16_t)dependency,(uint16_t)(word(p,0x2fc)>>16),entry->b.boot_elf,entry->b.boot_elf_bytes)||
+    memcmp(profile,&expected,sizeof(expected)))return GH_CLOTH_UNSUPPORTED;
+ static const gh_cloth_sphere spheres[]={
+  {0,18,18,1,.11f,0,{0,0,0,1},{0,0,0,1}},
+  {0,18,19,.33f,.11f,0,{0,0,0,1},{0,0,0,1}},
+  {0,18,19,.66f,.11f,0,{0,0,0,1},{0,0,0,1}},
+  {0,19,19,1,.11f,0,{0,0,0,1},{0,0,0,1}}
+ };
+ static const gh_cloth_sphere r203_spheres[]={
+  {0,3,2,.5f,.15f,0,{0,0,0,1},{0,0,0,1}},
+  {0,2,2,1,.15f,0,{0,0,0,1},{0,0,0,1}},
+  {0,1,1,1,.15f,0,{0,0,0,1},{0,0,0,1}},
+  {0,18,18,1,.15f,0,{0,0,0,1},{0,0,0,1}},
+  {0,22,22,1,.15f,0,{0,0,0,1},{0,0,0,1}}
+ };
+ const gh_cloth_sphere *body=NULL;unsigned count=0;
+ switch(profile->original_scratch){
+  case 0x61a9a0:body=gh_cloth_250_spheres;count=2;break;
+  case 0x61aa00:body=spheres;count=4;break;
+  case 0x61aac0:body=r203_spheres;count=5;break;
+  case 0x61ac10:case 0x61acd0:body=native_256_spheres;count=4;break;
+  case 0x61b030:body=gh_cloth_252_spheres;count=6;break;
+  default:return GH_CLOTH_UNSUPPORTED;
+ }
+ if(word(p,0x17e0)!=profile->count||word(p,0x1818)!=count){*frontier=0x2df860;return GH_CLOTH_UNSUPPORTED;}
+ const gh_cloth_operands operands={.model=model,.parent=model,.config=p+0x17e0,.records=tail->spring_records.pointer,
+  .indices=profile->indices,.coefficients={profile->coefficients[0],profile->coefficients[1],profile->coefficients[2]},
+  .spheres=body,.sphere_count=count,.count=profile->count,.tables=(1u<<0)|(1u<<5)|(1u<<6)|(1u<<7)|(1u<<8)|(1u<<9)};
+ return gh_cloth_frame_00104010(frame,&operands,bindings,pivot,frontier);
 }
 
 static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry*e,gh_game_cockpit*c,int devil){
@@ -112,12 +170,19 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
    else if(runtime_dependency==0x245||runtime_dependency==0x20a)scale=0x3f800000; /* 2029CC */
   }
   if(gh_enemy225_is_r604_entry(&e->request,e->b.work->room))scale=0x3f99999a; /*42CD00[204]->202A78.*/
+  const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
+  if(late)scale=late->scale;
   if(r302)scale=0x3f8ccccd; /* Original202B5C. */
   put(p,0x110,scale);put(p,0x118,scale);put(p,0x114,scale);s->stage=3;
  }
- /* Actual271410 dependency20A is another switchdefault with noallocations.
-  * Next actualinstruction begins HPlookup; wholevirtualInit remainspending. */
- if((r104||r302||(r103&&e->request.entry_number<2)||(r200&&e->b.work->room==0x203&&e->request.dependency_kind==0x21c))&&!s->springs_ready){
+ /* 271410 dispatches by live dependency, including EM50 inside EM60. */
+ int spring_allocation=r104||r302||(r103&&e->request.entry_number<2)||
+    (r200&&e->b.work->room==0x203&&e->request.dependency_kind==0x21c);
+ if(gh_late_boss_placement(&e->request,e->b.work->room)&&
+    gh_actor_spring_allocation_00271410(word(p,0x564),e->b.boot_elf,e->b.boot_elf_bytes,&spring_allocation)){
+  s->frontier=0x271410;e->frontier=s->frontier;return GH_ACTOR_MODEL_UNSUPPORTED;
+ }
+ if(spring_allocation&&!s->springs_ready){
   const gh_actor_model_status status=initialize_springs(s);
   if(status){e->frontier=s->frontier;return status;}
  }

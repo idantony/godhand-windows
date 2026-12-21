@@ -1344,7 +1344,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int arena_f6_take=!override_bank&&half(take+0x44)==0xf6&&
      (s->pending_damage_kind==0x3c||s->pending_damage_kind==0x3e);
    const gh_actor_model *em0a_source=source_kind==0x204&&dependency==0x20a&&
-     (s->pending_damage_kind==0x42||arena_timed_take||arena_f6_take)?
+     (s->pending_damage_kind==0x42||s->pending_damage_kind==0x3e||arena_timed_take||arena_f6_take)?
      gh_enemy_ems_r103_em0a_take_model(b->enemies,source):unarmed;
    int registered_em0a_take=0;
    if(em0a_source&&em0a_source->work==b->work&&em0a_source->enemy_entry->b.init==b->init&&
@@ -3481,7 +3481,7 @@ static gh_player_frame_status lateral_dodge_focus(gh_game_player_frame *s,int tu
    return fail(s,0x124e68,GH_PLAYER_FRAME_UNSUPPORTED);
   float origin[3],position[3],delta;
   memcpy(origin,b->player->view.alias_f0,sizeof origin);
-  status=gh_enemy_target_position_00275978(&target.view,position);
+  status=gh_enemy_target_position_bound(&input->targets,&target.view,position);
   if(status)return fail(s,0x275978,GH_PLAYER_FRAME_UNSUPPORTED);
   const float yaw=number(w(p+0x104));
   volatile float cap=number(0x3e490fdb)*number(w((const uint8_t*)b->work+0x55c));
@@ -4834,7 +4834,7 @@ static gh_player_frame_status interact_00115310(gh_game_player_frame *s)
   if(target.handle){
    float from[3],to[3],angle;
    memcpy(from,actor->alias_f0,12);
-   if(gh_enemy_target_position_00275978(&target.view,to))
+   if(gh_enemy_target_position_bound(targets,&target.view,to))
     return fail(s,0x275978,GH_PLAYER_FRAME_UNSUPPORTED);
    const gh_player_target_status angle_status=gh_player_target_angle_002da038(
      b->elf,b->elf_bytes,from,to,yaw,3.1415927f,&angle,&pc);

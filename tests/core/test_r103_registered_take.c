@@ -817,6 +817,7 @@ static int check_r103_em27_pressure_pcm(gh_disc *,gh_enemy_actor *,const gh_moti
 #include "r103_md2_mirror_fixture.inc"
 #include "r103_boss_recovery_fixture.inc"
 #include "r103_boss_knockdown_fixture.inc"
+#include "r103_pair_recovery_death_fixture.inc"
 #include "r103_boss_counter70_fixture.inc"
 #include "r103_boss_amplified_fixture.inc"
 #include "r103_boss_deflect_fixture.inc"
@@ -1631,6 +1632,8 @@ int main(int argc,char **argv)
      * Exercise both owners and their committed 1.5x power through real
      * Give/collision/Take, all refusals, sound retry and ELF reactions. */
     for(unsigned stamp=4;stamp<=5;++stamp){
+      /* R103 EM0A retained default3E, same 15+5 split after source AI advances. */
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,20,0x3e,UINT32_MAX,0,0x3f800000,20,93));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,20,0x3c,0,0xf6,0x3f800000,20,91));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,20,0x3c,0,0xf6,0x3fc00000,30,86));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,20,0x3e,0,0xf6,0x3f800000,20,93));

@@ -513,6 +513,23 @@ static int lethal_twin_grab_windup(const gh_enemy202_move *s,const uint8_t *p)
     return gh_twin_next_cursor(m,&next)&&word(p+0x430)==bits(next);
 }
 
+/* 230EC8 can leave the completed 1A98 recovery on C1 while the next
+ * selector changes to 4B00p0. 20B798 replaces only the action by0701;
+ * 253DE8 dispatches the same mirror at zero HP. */
+static int lethal_twin_pair_recovery(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    uint16_t count,flags;
+    const uint8_t *span=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    static const uint16_t interval[]={26,27,1,0};
+    float next;
+    return span&&count==1&&!flags&&!p[0x436]&&m->motion.frames==73&&
+        m->sequence_time>27&&m->sequence_time<72&&m->step_dt==1&&
+        !memcmp(span,interval,sizeof(interval))&&bound_recovery_row(s,0x1a98)&&
+        completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+        gh_twin_next_cursor(m,&next)&&word(p+0x430)==bits(next);
+}
+
 /* 253EB8 XORs variant zero with the retained mirror. The two tables
  * select 253F04 (5E0, 58:2F) or 254080 (5E8, 58:30) for both twins.
  * The hit packet belongs to the transition only. Later ticks follow the
@@ -573,7 +590,7 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             return !(word(p+0x16d0)&0x1000u)&&!word(p+0x16ec)&&
                 completed_registered_motion_call(s,0,3,0x40u|flags)&&
                 gh_twin_rear_evade_sample(s->runtime.motion,p);
-        if(!half(p+0x3ac))return heat_category(s)&&lethal_twin_grab_windup(s,p);
+        if(!half(p+0x3ac))return heat_category(s)&&(lethal_twin_grab_windup(s,p)||lethal_twin_pair_recovery(s,p));
         return completed_registered_motion_call(s,0,10,flags)&&
             (gh_actor_motion_twin_attack_window(s->runtime.motion,p,0,0)||
              gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,0));

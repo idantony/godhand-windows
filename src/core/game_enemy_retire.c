@@ -2,6 +2,7 @@
 #include "game_om_initialize.h"
 #include "game_enemy_2ad.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include "game_hitarea_internal.h"
 #include <string.h>
 
@@ -178,6 +179,14 @@ static int stage2_cem00(const gh_enemy_ems_live *entry,uint32_t kind)
         gh_enemy_is_cem00_placement(&enemy->entry.request,enemy->entry.b.work->room);
 }
 
+static int late_boss_owner(const gh_enemy_ems_live *entry,uint32_t kind)
+{
+    if(!stage2_cem00(entry,kind))return 0;
+    const gh_enemy_entry *e=&entry->enemy202->entry;
+    return gh_late_boss_placement(&e->request,e->b.work->room)&&
+        word(entry->actor->view.bytes+0x564)==e->request.dependency_kind;
+}
+
 static int r200_em201(const gh_enemy_ems_live *entry,uint32_t kind)
 {
     const gh_enemy_actor *enemy=entry->enemy202;
@@ -249,7 +258,7 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     const unsigned kind=(unsigned)view->bytes[0x2fe]|(unsigned)view->bytes[0x2ff]<<8;
     const int em202=(kind==0x202&&vtable==0x4479c8&&entry.enemy202&&view->size>=0x1978)||
         devil_220(&entry,kind)||r103_204(&entry,kind)||r104_203(&entry,kind)||
-        r200_key_carrier(&entry,kind)||
+        r200_key_carrier(&entry,kind)||late_boss_owner(&entry,kind)||
         /* R604 EM25 and the R608 bridge actor share 4479C8 +4C ->208858
          * with EM52 and EM78. Require the original placement and owner. */
         ((state->r200_release_all||kind==0x278||kind==0x252||kind==0x214||kind==0x225)&&
@@ -360,7 +369,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
             /* 42C800 selects the same EM1A effect-bank release for
              * runtime 21E and its exchanged 22F. 22B and 245 skip it. */
             const int em0b=r200_live&&kind==0x20b;
-            if(r200_live&&((kind==0x278&&dependency==0x278)||(kind==0x252&&dependency==0x252))){
+            if(late_boss_owner(&entry,kind)||(r200_live&&((kind==0x278&&dependency==0x278)||(kind==0x252&&dependency==0x252)))){
                 /* 42C928 ->2020F8 releases 72, then AA for EM52.
                  * 42C9C0 ->202250 releases D0, then9E, before208858.
                  * The shared helper records each completed release for retry. */

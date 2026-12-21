@@ -430,6 +430,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
   .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
  memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
+ if(!stamp)CHECK(!check_twin_pair_recovery_death(enemy,&player.view,disc,elf,elf_size,&effects));
  for(unsigned index=0;index<8;index++)for(unsigned mirror=0;mirror<2;mirror++){
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;

@@ -89,7 +89,12 @@ static gh_player_springs_status spring_profile_from_elf(gh_event_spring_profile 
   * without those runtime kinds retain the existing ten-point branch. */
  static const spring_source native_em52={0x252,6,0.06f,{0x3c39e0,0,0x3c39e8,0x3c39f0},
   {0x3c39f8,0x3c3a10,0x3c3a28},0x61b030};
- const spring_source *selected=kind==0x252&&(actor_kind==0x252||actor_kind==0x2a6)?&native_em52:profiles+p;
+ /* 2DEE64 separates the actual256/258/2A6 model from EL26.
+  * Both have8 points, but different bones/radius/coefficient tables. */
+ static const spring_source native_em56={0x256,8,0.1f,{0x3c3750,0,0x3c3758,0x3c3760},
+  {0x3c3768,0x3c3788,0x3c37a8},0x61ac10};
+ const spring_source *selected=kind==0x252&&(actor_kind==0x252||actor_kind==0x2a6)?&native_em52:
+  kind==0x256&&(actor_kind==0x256||actor_kind==0x258||actor_kind==0x2a6)?&native_em56:profiles+p;
  gh_event_spring_profile profile={0};
  profile.count=selected->count;
  profile.radius=selected->radius;
@@ -111,6 +116,18 @@ static gh_player_springs_status spring_profile_from_elf(gh_event_spring_profile 
  profile.loaded=1;
  *out=profile;
  return GH_SPRINGS_OK;
+}
+
+gh_player_springs_status gh_actor_spring_allocation_00271410(uint32_t dependency,const void *data,size_t bytes,int *needed)
+{
+ if(!needed)return GH_SPRINGS_ARGUMENT;
+ const uint32_t index=dependency-0x214u;
+ if(index>=0x61u){*needed=0;return GH_SPRINGS_OK;}
+ const uint8_t *entry=NULL;
+ if(!data||!span(data,bytes,0x4461d0u+4u*index,4,&entry,NULL))return GH_SPRINGS_BOUNDS;
+ const uint32_t leaf=u32(entry);
+ if(leaf!=0x27144cu&&leaf!=0x2714a0u)return GH_SPRINGS_FORMAT;
+ *needed=leaf==0x27144cu;return GH_SPRINGS_OK;
 }
 
 gh_player_springs_status gh_event_spring_profile_from_elf(gh_event_spring_profile *out,

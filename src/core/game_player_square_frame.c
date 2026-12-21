@@ -37,7 +37,7 @@ static gh_player_frame_status target_position(gh_player_square_frame *s,
  if(view->original_vtable214==0x4479c8){
   const unsigned kind=view->bytes&&view->size>=0x300?half(view->bytes+0x2fe):0;
   if(kind<0x200||kind>=0x300)return stop(s,0x124e68,GH_PLAYER_FRAME_UNSUPPORTED);
-  const gh_player_target_status status=gh_enemy_target_position_00275978(view,xyz);
+  const gh_player_target_status status=gh_enemy_target_position_bound(b->target_bindings,view,xyz);
   return status?target_error(s,0x275978,status):GH_PLAYER_FRAME_OK;
  }
  /* 124E68 also dispatches the original virtual for registered scene objects. */

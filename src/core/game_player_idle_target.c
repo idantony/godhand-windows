@@ -21,6 +21,14 @@ static gh_player_target_status height_vector(const gh_title_player_view *target,
         return stop(f,0x123c08,GH_PLAYER_TARGET_ARGUMENT);
     switch(target->original_vtable214){
     case 0x4479c8: {
+        /* Both EM64 points inherit the root Y. No joint lookup is
+         * needed for the vertical-only 123C20 test. */
+        if(word(target->bytes+0x564)==0x264&&target->size>=0x168c&&
+           (uintptr_t)target->alias_f0>=(uintptr_t)target->bytes&&
+           (uintptr_t)target->alias_f0-(uintptr_t)target->bytes<=target->size-12){
+            *position=target->alias_f0;
+            return GH_PLAYER_TARGET_OK;
+        }
         float xyz[3];
         gh_player_target_status result=gh_enemy_target_position_00275978(target,xyz);
         if(result)return stop(f,0x275978,result);

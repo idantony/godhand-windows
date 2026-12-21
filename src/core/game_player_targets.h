@@ -13,6 +13,8 @@ typedef gh_player_target_status (*gh_player_target_resolve)(void *,uint32_t hand
 typedef struct {gh_room_pools *pools;gh_game_scene_tables *actors;const gh_title_player_view *player;
  gh_player_target_resolve resolve;void *context;const void *elf;size_t elf_bytes;
  const gh_game_init_state *init; gh_game_action_buttons *actions;
+ /* Return a live part origin for dependency-specific virtual 275978. */
+ gh_player_target_status (*enemy_joint)(void *,const gh_title_player_view *,unsigned,float [3]);
 } gh_player_target_bindings;
 typedef struct {uint32_t handle;gh_title_player_view view;} gh_player_target;
 /* Same754C58 registry, source flags/ID filters BEFORE class-specific fields.
@@ -62,6 +64,8 @@ gh_player_target_status gh_player_dodge_target_00124540(const gh_player_target_b
 gh_player_target_status gh_player_check_attack_target_00124c30(const gh_player_target_bindings *,
  const gh_game_init_state *,uint32_t *frontier);
 /* The common cEm target position virtual, including its canonical scratch write. */
+gh_player_target_status gh_enemy_target_position_bound(const gh_player_target_bindings *,
+ const gh_title_player_view *,float [3]);
 gh_player_target_status gh_enemy_target_position_00275978(const gh_title_player_view *,float out[3]);
 int gh_player_target_object_eligible_001b79e0(const gh_title_player_view *);
 #ifdef __cplusplus

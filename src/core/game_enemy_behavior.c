@@ -1,5 +1,6 @@
 #include "game_enemy_behavior.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include <string.h>
 static uint32_t word(const uint8_t *p,size_t offset){uint32_t value;memcpy(&value,p+offset,4);return value;}
 gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s,gh_enemy_timers*timers){
@@ -64,6 +65,9 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
   if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){
    p[0x17b8]=p[0x17bd]=2;p[0x17b9]=3;p[0x17ba]=p[0x17bc]=0;
   }
+  /* 2064FC indexes six dependency switches, independent of MD occurrence. */
+  const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
+  if(late)memcpy(p+0x17b8,late->selectors,sizeof(late->selectors));
   if(gh_enemy278_is_r303_partner(&e->request,e->b.work->room))p[0x17b9]=0; /* Original20654C. */
   if(gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)){
    if(e->request.object_kind==0x210){
@@ -112,6 +116,17 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    unsigned normalized=(unsigned)(product>>47);
    speed=((((speed>>23)&0xffu)+normalized)<<23)|
        ((uint32_t)(product>>(23+normalized))&0x7fffff);
+  }
+  const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
+  if(late){
+   /* 206770 retains bosses except EM6A outside R803..805. These
+    * 42F5B0 arms skip the rank product. EM56 rank eight overrides it. */
+   if(dependency!=0x26a){
+    uint32_t flags=word(p,0x16d4)|0x1000u;
+    memcpy(p+0x16d4,&flags,4);
+   }
+   speed=dependency==0x275?0x3f99999a:
+         dependency==0x256?(level==8?0x3fc00000:0x3f4ccccd):0x3f800000;
   }
   if(room==0x801||r104_boss)speed=0x3f800000;
   if(r104_boss&&dependency==0x251&&!((const uint8_t *)e->b.work)[0x5b1])speed=0x40133333;memcpy(p+0x76c,&speed,4);s->stage=2;

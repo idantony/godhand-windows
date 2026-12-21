@@ -14374,10 +14374,28 @@ static gh_player_target_status player_target_view(void*p,uint32_t handle,gh_titl
  gh_game_services*s=p;gh_game_services_status e=gh_game_services_actor_view(s,handle,v);if(e&&f)*f=0x30f16c;
  return !e?GH_PLAYER_TARGET_OK:e==GH_SERVICES_FRONTIER?GH_PLAYER_TARGET_UNSUPPORTED:GH_PLAYER_TARGET_CALLEE;
 }
+static gh_player_target_status player_enemy_joint(void *context,const gh_title_player_view *target,
+ unsigned index,float out[3])
+{
+ gh_game_services *s=context;gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};
+ uint32_t handle=0;
+ if(!s||!s->b.work||s->b.work->room!=0x602||!s->enemies||!out||!target||!target->bytes||
+    target->size<0x186c||target->bytes[0x1651]||u32(target->bytes+0x564)!=0x264||
+    gh_enemy_manager_get_00290868(s->b.init,0,&actor)||!actor||
+    actor->view.bytes!=target->bytes||actor->view.alias_f0!=target->alias_f0||
+    gh_enemy_ems_handle_for_actor(s->enemies,actor,&handle)||!handle||
+    gh_enemy_ems_live_at(s->enemies,handle,&live)||live.actor!=actor||!live.model||
+    live.model->root.bytes!=target->bytes||!gh_enemy_entry_model_has_registered_resource(live.model)||
+    live.model->part_count!=target->bytes[0x2b4])return GH_PLAYER_TARGET_UNSUPPORTED;
+ const gh_actor_part *part=NULL;
+ if((index!=4&&index!=37)||gh_actor_model_part_at(live.model,index,&part)||!part||!part->alias_f0)
+  return GH_PLAYER_TARGET_UNSUPPORTED;
+ memcpy(out,part->alias_f0,3*sizeof(float));return GH_PLAYER_TARGET_OK;
+}
 gh_player_target_bindings gh_game_services_scene_targets(gh_game_services *s){
  if(!s)return (gh_player_target_bindings){0};
  return (gh_player_target_bindings){.pools=&s->pools,.actors=&s->scene_tables,.player=&s->title_player.view,
-  .resolve=player_target_view,.context=s,.elf=s->b.boot_elf,.elf_bytes=s->b.boot_elf_bytes,
+  .resolve=player_target_view,.context=s,.enemy_joint=player_enemy_joint,.elf=s->b.boot_elf,.elf_bytes=s->b.boot_elf_bytes,
   .init=s->b.init,.actions=&s->action_buttons};
 }
 static gh_player_frame_status player_square_hit_area(void *context,const gh_title_player_view *player,
@@ -16577,11 +16595,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   move->death_item_spawn=enemy_drop_item_002923e8;
   move->death_item_context=s;
   gh_actor_motion_status e=gh_enemy202_move_bind_navigation(move,&s->step.nearcheck);
-  if(!e&&((s->b.work->room==0x103&&enemy.enemy202->entry.request.object_kind==0x204&&
-     enemy.enemy202->entry.request.entry_number<2)||
-     gh_enemy203_is_boss_entry(&enemy.enemy202->entry.request,s->b.work->room)||
-     gh_enemy252_is_r302_entry(&enemy.enemy202->entry.request,s->b.work->room)||
-     (s->b.work->room==0x203&&enemy.enemy202->entry.request.dependency_kind==0x21c&&gh_enemy_stage2_is_cem00_entry(&enemy.enemy202->entry.request,0x203)))){
+  /* 271410 already selected and allocated the spring profile at Entry. */
+  if(!e&&enemy.enemy202->tail.springs_ready){
    const gh_cloth_step_bindings cloth={.templates=s->b.cloth_templates,.globals=s->b.cloth_globals,
     .random=&s->b.init->random,.actors=&s->scene_tables,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,
     .random_policy=GH_FRAME_CHOP_REFERENCE};
@@ -17375,11 +17390,10 @@ gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_servic
   if(!removed){*frontier=0x290770;return GH_SERVICES_FRONTIER;}
   s->enemy_removal=(gh_enemy_manager_remove){0};
  }
- /* EV1A retires the original room placements before its packed actors load.
-  * The second 294CA0 at 2972B0 must build a fresh pass from the saved rows. */
- if(s->b.work->room==0x103&&s->b.event&&s->b.event->fields.data_number==0x1a&&
-    s->em_resources.stage==9)
-  s->em_resources=(gh_em_resource_prefix){0};
+ /* 2908C0 ends the current placement pass. 2972B0 calls the original
+  *294CA0 again after event cleanup: reload surviving saved rows and retain
+  *the ordinary dead/deferred filters, rather than reuse a completed cursor. */
+ if(s->em_resources.stage==9)s->em_resources=(gh_em_resource_prefix){0};
  return GH_SERVICES_OK;
 }
 

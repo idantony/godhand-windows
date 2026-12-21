@@ -1,5 +1,6 @@
 #include "game_enemy_hp.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include <string.h>
 #include <math.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
@@ -62,13 +63,20 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   else if(e->request.dependency_kind==0x20a||r200_heavy||(r200&&runtime_dependency==0x245))hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
   uint32_t value=r604?1500u:r302_boss?(((const uint8_t *)e->b.work)[0x5b1]?1900u:3500u):r303_boss?1250u:r202_boss?(((const uint8_t *)e->b.work)[0x5b1]?1400u:3300u):r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
+  const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
+  if(late){
+   if(runtime_dependency!=late->dependency)return GH_ACTOR_MODEL_ARGUMENT;
+   /* 203054 picks the rank-eight value before the chapter-zero override. */
+   value=!((const uint8_t *)e->b.work)[0x5b1]?late->alternate_hp:
+      runtime_dependency==0x256&&level==8?5000u:late->base_hp;
+  }
   /* Original203108/20312C/203150 set fixed base HP before the2035CC bonus. */
   if(em06_boss)value=level==4?(runtime_dependency==0x208?1050u:runtime_dependency==0x20b?1220u:1000u):
       runtime_dependency==0x21c&&level==8?1000u:800u;
   /* Actual1FABB0 visits atmostsix equippedA8 bytes whenroomhigh!=0.
    * The 20A and 200 bonus-switch default is 0; no globalplayerHP read occurs. */
   uint8_t equipped=0;if(((uint16_t)e->b.work->room>>8)!=0){unsigned n=save.bytes[0x156];if(n>6)n=6;for(unsigned i=0;i<n;i++)if(save.bytes[0xa8+i])equipped++;}
-  if((r103_boss||r104_boss||em06_boss||r303_boss||r302_boss)&&((const uint8_t *)e->b.work)[0x5b1]){
+  if(((late&&late->bonus_divisor)||r103_boss||r104_boss||em06_boss||r303_boss||r302_boss)&&((const uint8_t *)e->b.work)[0x5b1]){
    /* 203604 applies the full equipped-slot and Heat bonus to 250. */
    static const unsigned per_move[]={35,45,50,60,67,75,87,100};
    static const uint32_t heat_factors[]={0x3f4ccccd,0x3f800000,0x3f99999a,0x3fb33333,
@@ -83,7 +91,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
     * Truncating here gives the same integer as EE ChopZero in this range. */
    const unsigned heat_bonus=(unsigned)((double)heat*(double)factor);
    const unsigned bonus=per_move[rank]*(equipped>1?equipped:0)+heat_bonus;
-   value+=r303_boss?bonus/2:em06_boss?bonus/3:(r104_boss||r302_boss)?bonus:bonus/4;
+   value+=late?bonus/late->bonus_divisor:r303_boss?bonus/2:em06_boss?bonus/3:(r104_boss||r302_boss)?bonus:bonus/4;
   }
   if(!(word(save.bytes,0x14)&0x4000000)){unsigned difficulty=save.bytes[0x1f];if(difficulty==0){if(policy!=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE){s->frontier=0x20367c;return GH_ACTOR_MODEL_UNSUPPORTED;}
     /* These supported HP values exactly convert tobinary32; factor3F4CCCCD is
@@ -92,9 +100,9 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
     value=(uint32_t)(((uint64_t)value*UINT64_C(13421773))>>24);
    }else if(difficulty==2)value+=20;
   }
-  if(devil||exchange||r103_boss||r104_boss||r200_heavy||em06||em06_boss||r303_boss||r302_boss||r604)p[0x17c1]=1;
+  if(late||devil||exchange||r103_boss||r104_boss||r200_heavy||em06||em06_boss||r303_boss||r302_boss||r604)p[0x17c1]=1;
   if(r104_boss){uint32_t timer=0x40a00000;memcpy(p+0x54c,&timer,4);}
-  p[0x622]=(uint8_t)(devil||r103_boss||r104_boss||em06||em06_boss||r303_boss||r302_boss);uint16_t small=(uint16_t)value;memcpy(p+0x548,&small,2);memcpy(p+0x54a,&small,2);
+  p[0x622]=(uint8_t)(late||devil||r103_boss||r104_boss||em06||em06_boss||r303_boss||r302_boss);uint16_t small=(uint16_t)value;memcpy(p+0x548,&small,2);memcpy(p+0x54a,&small,2);
   s->tail=t;s->hp=value;s->equipped_count=equipped;s->stage=1;
   if(devil){
    s->transform_entry=e;s->transform_resource=e->resource.bytes;

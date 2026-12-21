@@ -1,6 +1,8 @@
 #include "game_enemy_actor.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
+#include "game_effect_em6a.h"
 #include <string.h>
 static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
 static int same_bindings(const gh_enemy_actor_bindings*a,const gh_enemy_actor_bindings*b){return a->entry.init==b->entry.init&&a->entry.pools==b->entry.pools&&a->entry.global_objects==b->entry.global_objects&&a->entry.room_objects==b->entry.room_objects&&a->entry.work==b->entry.work&&a->entry.room_heap==b->entry.room_heap&&a->entry.packet_heap==b->entry.packet_heap&&a->entry.fog_rgb==b->entry.fog_rgb&&a->entry.save.bytes==b->entry.save.bytes&&a->entry.save.size==b->entry.save.size&&a->entry.scenario14==b->entry.scenario14&&a->entry.borrowed586aa4==b->entry.borrowed586aa4&&a->entry.factory_serial==b->entry.factory_serial&&a->entry.banks==b->entry.banks&&a->entry.resources.dvd==b->entry.resources.dvd&&a->entry.resources.heap==b->entry.resources.heap&&a->entry.resources.threads==b->entry.resources.threads&&a->entry.resources.sound_check==b->entry.resources.sound_check&&a->entry.resources.sound_context==b->entry.resources.sound_context&&a->entry.policy==b->entry.policy&&a->entry.effects==b->entry.effects&&a->entry.boot_elf==b->entry.boot_elf&&a->entry.boot_elf_bytes==b->entry.boot_elf_bytes&&a->cockpit==b->cockpit&&a->ik==b->ik&&a->actors==b->actors&&a->atan_coeff==b->atan_coeff&&a->canonical_rate==b->canonical_rate&&a->ray==b->ray&&a->ray_context==b->ray_context&&a->effect==b->effect&&a->effect_context==b->effect_context&&a->spawn_effect==b->spawn_effect&&a->solids==b->solids&&a->default_heap==b->default_heap&&a->node_names==b->node_names&&a->shapes.pairs==b->shapes.pairs&&a->shapes.math==b->shapes.math&&a->shapes.policy==b->shapes.policy&&a->numeric_policy==b->numeric_policy&&a->weapon_scroll==b->weapon_scroll;}
@@ -25,6 +27,55 @@ int gh_enemy203_spawn_effect_request(const gh_actor_model *model,const gh_effect
     actor->motion.motion.b.resource==entry->resource.bytes&&
     actor->motion.motion.motion.offset==r202_spawn_word(entry->resource.bytes+0x18f0)&&
     actor->motion.motion.sequence_offset==r202_spawn_word(entry->resource.bytes+0x18f4);
+}
+
+int gh_enemy26a_entry_effect_request(const gh_actor_model *model,const gh_effect_create_call *call)
+{
+ if(!model||!model->work||!call||!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ const gh_late_boss *late=gh_late_boss_placement(&e->request,model->work->room);
+ if(!late||late->dependency!=0x26a||model!=&e->initialize.model.model)return 0;
+ const gh_enemy_actor *a=(const gh_enemy_actor *)e;
+ if(model->motion_owner!=&a->motion.motion)return 0;
+ const uint8_t *p=e->object.view.bytes;
+ return a->bound&&a->stage==3&&a->motion.stage==2&&a->motion.hp==&a->hp&&
+  a->hp.tail==&a->tail&&a->tail.entry==e&&call==&a->spawn_effect&&call->identity==call&&
+  call->active&&!call->complete&&call->request.bank==0xc2&&call->request.index==0xc&&
+  call->request.actor==&e->object.view&&call->request.mode==1&&call->request.selector==-1&&
+  !call->configuration_model&&!call->configuration_positioned&&!call->configuration_nested_scale&&
+  !call->attachment_selector&&!call->event_row_actor&&!call->event_row_model&&
+  !call->configuration_305e88&&!call->configuration_2fa158&&!call->configuration_nested_flags&&
+  !call->configuration_part4_stun&&!call->configuration_death_part_zero&&!call->configuration_05288&&
+  !call->configuration_held_impact_part_zero&&!call->configuration_esp10&&
+  !call->configuration_nested_group&&!call->configuration_scale_explicit&&
+  r202_spawn_word(p+0x2f4)==0x6b00&&r202_spawn_word(p+0x564)==0x26a&&
+  r202_spawn_word(p+0x1648)==0x26a&&!r202_spawn_word(p+0x1644)&&!r202_spawn_word(p+0x164c)&&!p[0x1650]&&!p[0x1651]&&
+  a->motion.motion.b.resource==e->resource.bytes&&a->motion.motion.b.resource_bytes==e->resource.file_extent&&
+  a->motion.motion.motion.offset==r202_spawn_word(e->resource.bytes+0x3d34)&&
+  a->motion.motion.sequence_offset==r202_spawn_word(e->resource.bytes+0x3d38);
+}
+
+static gh_actor_motion_status em6a_entry_effect(gh_enemy_actor *actor)
+{
+ const gh_effect_create_bindings *b=actor->b.spawn_effect;
+ gh_enemy_entry *e=&actor->entry;gh_effect_create_call *call=&actor->spawn_effect;
+ if(!b||b->storage.effects!=e->b.effects||b->work!=e->b.work||b->random!=&e->b.init->random)
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+ if(!call->active){
+  const gh_effect_create_request request={.bank=0xc2,.index=0xc,.actor=&e->object.view,.mode=1,.selector=-1};
+  if(gh_effect_create_begin(call,&request))return GH_ACTOR_MOTION_ARGUMENT;
+ }
+ gh_effect_create_bindings bindings=*b;bindings.model=&e->initialize.model.model;
+ const gh_effect_status status=gh_game_effect_create_00306528(call,&bindings);
+ if(status)return status==GH_EFFECT_BOUNDS?GH_ACTOR_MOTION_BOUNDS:GH_ACTOR_MOTION_UNSUPPORTED;
+ /* 2049B4 joins204A88 even when306528 returns0 for an absent/invalid EST.
+  * The shared save/scenario action flag precedes the initial157C18. */
+ if((r202_spawn_word(e->b.save.bytes+0x14)&0x4000000)||*e->b.scenario14){
+  uint32_t flags=r202_spawn_word(e->object.view.bytes+0x16d4)|2u;
+  memcpy(e->object.view.bytes+0x16d4,&flags,4);
+ }
+ actor->motion.frontier=e->frontier=0x157c18;
+ return GH_ACTOR_MOTION_OK;
 }
 
 static gh_actor_motion_status em03_spawn_effect(gh_enemy_actor *actor)
@@ -67,7 +118,12 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
  }
  if(s->stage==1){gh_actor_model_status status=gh_enemy_entry_continue_002022d0(&s->tail,&s->entry,s->b.cockpit);if(status!=GH_ACTOR_MODEL_UNSUPPORTED||s->tail.frontier!=0x202b88||s->tail.stage!=3)return stop(s,s->tail.frontier,GH_ACTOR_MOTION_UNSUPPORTED);s->stage=2;}
  if(s->stage==2){gh_actor_model_status status=gh_enemy_hp_initialize_00202b88(&s->hp,&s->tail,s->b.numeric_policy);if(status!=GH_ACTOR_MODEL_UNSUPPORTED||s->hp.frontier!=0x2036b0||s->hp.stage!=1)return stop(s,s->hp.frontier,GH_ACTOR_MOTION_UNSUPPORTED);s->stage=3;}
- if(s->stage==3){gh_actor_motion_status status=gh_enemy_motion_initialize_002036b0(&s->motion,&s->hp,s->b.ik,s->b.effect,s->b.effect_context);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->motion.frontier!=0x157c18||s->motion.stage!=2)return stop(s,s->motion.frontier,status);s->stage=4;}
+ if(s->stage==3){gh_actor_motion_status status=gh_enemy_motion_initialize_002036b0(&s->motion,&s->hp,s->b.ik,s->b.effect,s->b.effect_context);
+  if(status==GH_ACTOR_MOTION_UNSUPPORTED&&s->motion.frontier==0x306528&&s->motion.stage==2&&s->request.dependency_kind==0x26a){
+   gh_actor_motion_status effect=em6a_entry_effect(s);
+   if(effect)return stop(s,s->spawn_effect.frontier?s->spawn_effect.frontier:0x306528,effect);
+  }
+  if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->motion.frontier!=0x157c18||s->motion.stage!=2)return stop(s,s->motion.frontier,status);s->stage=4;}
  if(s->stage==4){if(!s->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);int ended;gh_actor_motion_status status=gh_enemy_motion_initial_step_00204abc(&s->motion,*s->b.canonical_rate,s->b.entry.policy,&ended);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->motion.frontier!=0x152a20||s->motion.stage!=4)return stop(s,s->motion.frontier,status);s->stage=5;}
  if(s->stage==5){gh_motion_solve_bindings solve={.model=&s->entry.initialize.model.model,.work=s->b.entry.work,.actors=s->b.actors,.ray=s->b.ray,.context=s->b.ray_context,.ik_globals=s->b.ik,.atan_coeff=s->b.atan_coeff};gh_actor_motion_status status=gh_enemy_pose_initialize_00204af8(&s->pose,&s->motion,&solve,s->b.entry.policy);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->pose.frontier!=0x14ef50||s->pose.stage!=3)return stop(s,s->pose.frontier,status);s->stage=6;}
  if(s->stage==6){gh_actor_motion_status status=gh_enemy_shadow_initialize_00204b10(&s->shadow,&s->pose);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->shadow.frontier!=0x204b4c||s->shadow.stage!=1)return stop(s,s->shadow.frontier,status);s->stage=7;}
@@ -83,7 +139,9 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
  if(s->stage==8){if(!s->b.node_names)return stop(s,0x14b730,GH_ACTOR_MOTION_UNSUPPORTED);gh_player_nodes_status status=gh_enemy_node_cache_initialize_002055b8(&s->nodes,&s->solids,s->b.node_names);if(status!=GH_PLAYER_NODES_UNSUPPORTED||s->nodes.frontier!=0x205ae4||s->nodes.stage!=2)return stop(s,s->nodes.frontier,GH_ACTOR_MOTION_UNSUPPORTED);s->stage=9;}
  if(s->stage==9){gh_actor_motion_status status=gh_enemy_timers_with_weapon_00205ae4(&s->timers,&s->nodes,s->b.numeric_policy,s->b.actors,s->b.weapon_scroll,&s->b.shapes);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->timers.frontier!=0x2064fc||s->timers.stage!=2)return stop(s,s->timers.frontier,status);s->stage=10;}
  if(s->stage==10){gh_actor_motion_status status=gh_enemy_behavior_initialize_002064fc(&s->behavior,&s->timers);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->behavior.frontier!=0x1fe218||s->behavior.stage!=2)return stop(s,s->behavior.frontier,status);
-  if(gh_enemy252_is_r302_entry(&s->request,s->b.entry.work->room)){
+  const gh_late_boss *late=gh_late_boss_placement(&s->request,s->b.entry.work->room);
+  if((late&&(late->dependency==0x256||late->dependency==0x264))||
+     gh_enemy252_is_r302_entry(&s->request,s->b.entry.work->room)){
    if(gh_game_cockpit_register_boss_00206fc0(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
     return stop(s,0x206fc0,GH_ACTOR_MOTION_UNSUPPORTED);
    s->entry.object.view.bytes[0x615]=1;
@@ -96,7 +154,7 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
   const int em06_boss=gh_enemy_is_cem00_placement(&s->request,s->b.entry.work->room)&&
       s->request.object_kind==0x206&&
       (s->request.dependency_kind!=0x21c||((const uint8_t *)s->b.entry.work)[0x5b1]!=8);
-  if((gh_enemy204_is_r103_entry(&s->request,s->b.entry.work->room)&&s->request.entry_number<2)||em06_boss||
+  if((late&&late->dependency==0x275)||(gh_enemy204_is_r103_entry(&s->request,s->b.entry.work->room)&&s->request.entry_number<2)||em06_boss||
      gh_enemy278_is_r303_entry(&s->request,s->b.entry.work->room)){
    if(gh_game_cockpit_register_middle_boss_0013f558(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
     return stop(s,0x13f558,GH_ACTOR_MOTION_UNSUPPORTED);

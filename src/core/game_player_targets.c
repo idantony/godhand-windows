@@ -193,6 +193,33 @@ gh_player_target_status gh_enemy_target_position_00275978(const gh_title_player_
  return GH_PLAYER_TARGET_OK;
 }
 
+/* EM64 compares the horizontal squared distance to parts 4 and 37.
+ * Keep the root height. Strict OLT selects part 4 when distances tie. */
+gh_player_target_status gh_enemy_target_position_bound(const gh_player_target_bindings *b,
+ const gh_title_player_view *view,float out[3])
+{
+ if(!b||!b->enemy_joint||!view||!view->bytes||view->size<0x168c||!out||
+    view->original_vtable214!=0x4479c8||w(view->bytes+0x564)!=0x264)
+  return gh_enemy_target_position_00275978(view,out);
+ float player[3],selected[3];
+ if(!b->player||!point(b->player,player)||!point(view,selected))return GH_PLAYER_TARGET_ARGUMENT;
+ float best=number(w(view->bytes+0x618));
+ for(unsigned i=0;i<2;++i){
+  const unsigned index=i?37:4;
+  if(view->bytes[0x2b4]<=index)continue;
+  float joint[3];
+  gh_player_target_status status=b->enemy_joint(b->context,view,index,joint);
+  if(status)return status;
+  const float dx=sub(player[0],joint[0]),dz=sub(player[2],joint[2]);
+  const float d=add(mul(dx,dx),mul(dz,dz));
+  if(!isfinite(d)||!isfinite(joint[1]))return GH_PLAYER_TARGET_NUMERIC;
+  if(!i||d<best){selected[0]=joint[0];selected[2]=joint[2];best=d;}
+ }
+ memcpy(view->bytes+0x1680,selected,sizeof(selected));
+ memcpy(out,selected,sizeof(selected));
+ return GH_PLAYER_TARGET_OK;
+}
+
 static int om_class_001b7a78(unsigned id,uint32_t item)
 {
  if(item==0x9c3)return 0;
@@ -282,7 +309,7 @@ static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
   const int extended=dependency==0x260||dependency==0x264||dependency==0x265||dependency==0x26a;
   if(mode==FOCUS_DROP_NEARBY&&extended)continue;
   float candidate[3];
-  gh_player_target_status status=gh_enemy_target_position_00275978(view,candidate);
+  gh_player_target_status status=gh_enemy_target_position_bound(b,view,candidate);
   if(status)return fail(f,0x275978,status);
   const int ignores_height=p[0x2f4]==1||(p[0x2f4]==2&&p[0x2f5]!=2);
   if(mode==FOCUS_THROW||mode==FOCUS_ENTRY_WAIT){
@@ -473,7 +500,7 @@ static gh_player_target_status keep_attack_target(const gh_player_target_binding
  float origin[3],position[3];
  if(!point(player,origin))return fail(f,0x124d34,GH_PLAYER_TARGET_ARGUMENT);
  if(target->original_vtable214==0x4479c8){
-  gh_player_target_status status=gh_enemy_target_position_00275978(target,position);
+  gh_player_target_status status=gh_enemy_target_position_bound(b,target,position);
   if(status)return fail(f,0x275978,status);
  }else{
   gh_player_target_status status=object_target_position(b,current->handle,target,position,0x124d60,f);
@@ -587,7 +614,7 @@ gh_player_target_status gh_player_throw_target_position(const gh_player_target_b
   return fail(frontier,0x124e68,GH_PLAYER_TARGET_ARGUMENT);
  const gh_title_player_view *view=&target->view;
  if(view->original_vtable214==0x4479c8){
-  const gh_player_target_status status=gh_enemy_target_position_00275978(view,position);
+  const gh_player_target_status status=gh_enemy_target_position_bound(b,view,position);
   return status?fail(frontier,0x275978,status):GH_PLAYER_TARGET_OK;
  }
  return object_target_position(b,target->handle,view,position,0x124e68,frontier);

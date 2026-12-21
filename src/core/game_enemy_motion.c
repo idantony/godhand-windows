@@ -1,5 +1,6 @@
 #include "game_enemy_motion.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
@@ -56,9 +57,14 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     put(p,0x6d0,e->request.dependency_kind==0x208?0x4009db23:0xc01e147b);
     put(p,0x6d4,0x40900000);put(p,0x6d8,0xc1200000);put(p,0x6e0,0);detail=1;
    }
+   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
+   if(late){
+    if(word(p,0x564)!=late->dependency)return GH_ACTOR_MOTION_ARGUMENT;
+    first=late->first;
+   }
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);
-   substate=gh_enemy214_is_r608_entry(&e->request,e->b.work->room)?0x68:(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==0x1a)?0x90:gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
+   substate=late?late->state:gh_enemy214_is_r608_entry(&e->request,e->b.work->room)?0x68:(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==0x1a)?0x90:gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
@@ -107,6 +113,8 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
  if(s->stage==1){gh_actor_motion_bindings b={.model=&e->initialize.model.model,.resource=e->resource.bytes,.resource_bytes=e->resource.file_extent,.work=e->b.work,.effect=effects,.context=context,.ik_globals=ik};
   gh_actor_motion_status status=gh_actor_motion_begin_002a8578(&s->motion,&b,s->motion_offset,s->sequence_offset,0);if(status){s->frontier=s->motion.frontier;return status;}s->stage=2;
  }
+ /* EM6A attaches emitter C2:0C before the shared initial step. */
+ if(e->request.dependency_kind==0x26a){s->frontier=0x306528;return GH_ACTOR_MOTION_UNSUPPORTED;}
  if((word(e->b.save.bytes,0x14)&0x4000000)||*e->b.scenario14)put(p,0x16d4,word(p,0x16d4)|2);
  s->frontier=0x157c18;e->frontier=s->frontier;return GH_ACTOR_MOTION_UNSUPPORTED;
 }

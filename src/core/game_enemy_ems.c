@@ -8,6 +8,7 @@
 #include "game_enemy_retire.h"
 #include "game_om300_retire.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include "game_player_root_delta.h"
 #include <math.h>
 #include <stdlib.h>
@@ -2281,6 +2282,11 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             gh_enemy252_is_r302_entry(&actor->request,actor->b.work->room);
         const int r303=kind==0x278&&entry&&entry->enemy202&&
             gh_enemy278_is_r303_entry(&actor->request,actor->b.work->room);
+        uint32_t ems_dependency=0;
+        if(actor->object.view.size>=0x568)memcpy(&ems_dependency,bytes+0x564,4);
+        const int late=entry&&entry->enemy202&&actor==&entry->enemy202->entry&&
+            kind==actor->request.object_kind&&gh_late_boss_placement(&actor->request,actor->b.work->room)&&
+            ems_dependency==actor->request.dependency_kind;
         const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
         const unsigned hp=bytes[0x54a]|(unsigned)bytes[0x54b]<<8;
         const unsigned request_stamp=actor->request.entry_number;
@@ -2308,7 +2314,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!ema3&&!r200_key&&!r200_release_all&&!r302&&!r303&&!retired_devil&&!street_devil)
+        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!ema3&&!r200_key&&!r200_release_all&&!r302&&!r303&&!late&&!retired_devil&&!street_devil)
             return retire_stop(frontier,0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

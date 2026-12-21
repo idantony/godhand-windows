@@ -1,5 +1,6 @@
 #include "game_enemy_model.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include "game_actor_model_material.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
@@ -80,6 +81,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
           !(kind==0x20b&&(work->room==0x300||work->room==0x304))&&
           !(kind==0x278&&work->room==0x303&&(dependency==0x278||dependency==0x20f))&&
           !(kind==0x252&&work->room==0x302&&dependency==0x252)&&
+          !gh_late_boss_pair(work->room,kind,dependency)&&
           !(kind==0x20c&&work->room==0x206)&&
           !(kind==0x20a&&(work->room==0x402||work->room==0x404))&&
           !(kind==0x210&&work->room==0x400)&&

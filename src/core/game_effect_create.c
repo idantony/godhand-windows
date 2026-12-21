@@ -13,6 +13,7 @@
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
 #include "game_effect_create.h"
+#include "game_effect_em6a.h"
 #include "game_effect_event_curve.h"
 #include "game_player_heat.h"
 #include "game_effect_attack.h"
@@ -2704,6 +2705,12 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  gh_effect_view entry;gh_effect_status status=lookup_est(c->owner,c->request.bank,c->request.index,&entry);
  if(status)return fail(c,0x306030,status);
  if(entry.size<16||w(entry.bytes)!=0x545345){c->original_return=0;c->complete=1;return GH_EFFECT_OK;}
+ if(c->request.bank==0xc2&&c->request.index==0xc){
+  if(entry.size!=16+0x2f0||w(entry.bytes+4)!=1)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  uint64_t hash=UINT64_C(14695981039346656037);
+  for(unsigned i=0;i<0x2f0;i++)hash=(hash^entry.bytes[16+i])*UINT64_C(1099511628211);
+  if(hash!=UINT64_C(0x7CED1512B040506F))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }
  c->est=entry;c->count=w(c->est.bytes+4);if(c->count>(c->est.size-16)/0x2f0)return fail(c,0x3066d0,GH_EFFECT_BOUNDS);c->config_flags=(w((const uint8_t*)b->work+0x5e4)&0x40)?2:0;
  if(b->model&&b->model->root.original_vtable214==0x4272f8){
   if(!gh_om350_effect_request(b->model,c)||b->model->work!=b->work||c->count!=7)return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
@@ -3976,6 +3983,9 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
  c->frontier=0;if(c->complete)return GH_EFFECT_OK;
  if(b->work->room==0x202&&c->request.bank==0xa8&&c->request.index==1&&
     (!b->model||b->model->work!=b->work||!gh_enemy203_spawn_effect_request(b->model,c)))
+  return fail(c,0x306528,GH_EFFECT_UNSUPPORTED);
+ if(c->request.bank==0xc2&&c->request.index==0xc&&
+    (!b->model||b->model->work!=b->work||!gh_enemy26a_entry_effect_request(b->model,c)))
   return fail(c,0x306528,GH_EFFECT_UNSUPPORTED);
  if(c->request.bank==0xaa&&c->request.index>=0xd&&c->request.index<=0x10&&
     !r302_attack_request(c,b))return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);

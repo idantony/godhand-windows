@@ -1,4 +1,5 @@
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include <string.h>
 
 /* 2600E0 retains resource 220 but submits dependency 221 at rank five. */
@@ -568,7 +569,7 @@ int gh_enemy214_is_r608_entry(const gh_enemy_request*r,uint16_t room)
 
 int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 {
- return gh_enemy214_is_r608_entry(request,room)||gh_enemy225_is_r604_entry(request,room)||gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
+ return gh_late_boss_placement(request,room)||gh_enemy214_is_r608_entry(request,room)||gh_enemy225_is_r604_entry(request,room)||gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
 }
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
@@ -680,7 +681,8 @@ int gh_enemy204_is_r103_entry(const gh_enemy_request *request,uint16_t room)
 
 int gh_enemy202_body_radius_002070cc(uint32_t scale,uint32_t nominal,uint32_t *bits)
 {
-    if (!bits || ((scale<0x3f800000 || scale>0x3f8ccccd) && scale!=0x3f99999a && scale!=0x3f933333) ||
+    if (!bits || ((scale<0x3f800000 || scale>0x3f8ccccd) && scale!=0x3f99999a && scale!=0x3f933333 &&
+                  scale!=0x3fa66666 && scale!=0x3fc00000) ||
         (nominal!=0x3e99999a && nominal!=0x3ecccccd)) return 0;
     /* Binary32 exponents 0 and -2. Both finite positive operands are exact. */
     uint64_t product=(uint64_t)((scale&0x7fffff)|0x800000)*((nominal&0x7fffff)|0x800000);
@@ -693,6 +695,12 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
     uint32_t dependency, unsigned *occurrence)
 {
     if (!occurrence) return GH_ACTOR_MODEL_ARGUMENT;
+    /* 44D620 -> 2DE748/794/79C/7A4/7F4 each select MD0 on a match.
+     * EM60 also carries EM50 as MD1 (2DE780 -> 2DE95C). */
+    if((kind==0x256||kind==0x260||kind==0x264||kind==0x265||kind==0x26a||kind==0x275)&&kind==dependency){
+        *occurrence=0;return GH_ACTOR_MODEL_OK;
+    }
+    if(kind==0x260&&dependency==0x250){*occurrence=1;return GH_ACTOR_MODEL_OK;}
     /* 44D620[52] ->2DE71C: shared by live and cutscene resource readers. */
     if(kind==0x252&&(dependency==0x252||dependency==0x204||dependency==0x21e)){
         *occurrence=dependency==0x252?0u:dependency==0x204?1u:2u;

@@ -588,6 +588,10 @@ gh_id_error gh_game_cockpit_register_boss_00206fc0(gh_game_cockpit *s,
  if(!((work->room==0x202&&kind==0x203&&dependency==0x251&&
        !actor->bytes[0x1651]&&actor->bytes[0x1650]==11&&!u32(actor->bytes+0x1644)&&!u32(actor->bytes+0x164c))||
       (work->room==0x104&&kind==0x203&&dependency==0x250)||
+      (work->room==0x406&&kind==0x256&&dependency==kind&&!actor->bytes[0x1651]&&
+       !actor->bytes[0x1650]&&!u32(actor->bytes+0x1644)&&!u32(actor->bytes+0x164c))||
+      (work->room==0x602&&kind==0x264&&dependency==kind&&!actor->bytes[0x1651]&&
+       !actor->bytes[0x1650]&&u32(actor->bytes+0x1644)==0x440a0000u&&!u32(actor->bytes+0x164c))||
       (work->room==0x302&&kind==0x252&&dependency==0x252)))return GH_ID_ARGUMENT;
  if(s->single_boss_actor&&s->single_boss_actor!=actor)return GH_ID_BUSY;
  s->single_boss_actor=actor;return GH_ID_OK;
@@ -1733,18 +1737,19 @@ static gh_id_error middle_boss_cleanup_00140860(gh_game_cockpit *s,int clear_all
  return GH_ID_OK;
 }
 
-/* Table 41E1B0 selects a label texture and vertical UVs by the runtime
- * dependency at +564. All six entries below share the same horizontal UVs. */
-typedef struct {uint32_t dependency,texture,top,bottom;} middle_boss_label;
+/* Original41E1B0 selects the texture and both UV axes from runtime+564.
+ * EM75 uses the right column; prior native labels use the left column. */
+typedef struct {uint32_t dependency,texture,top,bottom,left,right;} middle_boss_label;
 static const middle_boss_label *middle_boss_name(uint32_t dependency)
 {
  static const middle_boss_label labels[]={
-  {0x214,2,0x3e1eb852,0x3e2f9db2},
-  {0x215,3,0x3e8f5c29,0x3e99db23},
-  {0x20b,4,0x3ecf5c29,0x3edc6a7f},
-  {0x208,5,0x3f028f5c,0x3f0b645a},
-  {0x21c,6,0x3f228f5c,0x3f2be76d},
-  {0x278,12,0x3f65a1cb,0x3f6ef9db},
+  {0x214,2,0x3e1eb852,0x3e2f9db2,0x3f200000,0x3f300000},
+  {0x215,3,0x3e8f5c29,0x3e99db23,0x3f200000,0x3f300000},
+  {0x20b,4,0x3ecf5c29,0x3edc6a7f,0x3f200000,0x3f300000},
+  {0x208,5,0x3f028f5c,0x3f0b645a,0x3f200000,0x3f300000},
+  {0x21c,6,0x3f228f5c,0x3f2be76d,0x3f200000,0x3f300000},
+  {0x278,12,0x3f65a1cb,0x3f6ef9db,0x3f200000,0x3f300000},
+  {0x275,13,0x3e1eb852,0x3e2f9db2,0x3f420c4a,0x3f500000},
  };
  for(size_t i=0;i<sizeof(labels)/sizeof(labels[0]);++i)
   if(labels[i].dependency==dependency)return labels+i;
@@ -1790,9 +1795,9 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   TRY(work(s,bar,2,0,&lag));
   if(!(flags&0x40000000u)){
    TRY(gh_id_texture_open(s->manager,0xd,label->texture,s->middle_boss_names+i));
-   w32(s,widget+0x308+uv,0x3f200000u);
+   w32(s,widget+0x308+uv,label->left);
    w32(s,widget+0x30c+uv,label->top);
-   w32(s,widget+0x310+uv,0x3f300000u);
+   w32(s,widget+0x310+uv,label->right);
    w32(s,widget+0x314+uv,label->bottom);
    position->color_base=(position->color_base&0xffffffu)|(i?0x20000000u:0x80000000u);
    wf(s,widget+0x274+uv,root->pos_y);

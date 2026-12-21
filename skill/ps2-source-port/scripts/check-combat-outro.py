@@ -49,7 +49,7 @@ def frames(lines):
 
 
 def check(lines, room, stamps=(0, 1, 2), money_delta=None,
-          idle_entry=0x10BE18, idle_state=(0, 0, 1), min_pause=2, exit_room=None, idle_before_exit=0):
+          idle_entry=0x10BE18, idle_state=(0, 0, 1), min_pause=2, exit_room=None, idle_before_exit=0, intro_reload=False):
     require(natural(room) and stamps and len(set(stamps)) == len(stamps) and
             all(natural(x) for x in stamps), "invalid room/stamps")
     require(money_delta is None or (natural(money_delta) and money_delta > 0),
@@ -61,6 +61,9 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
             "direct exit needs a different room and no reward assertion")
     require(natural(idle_before_exit) and (not idle_before_exit or exit_room is not None),
             "counting idle ticks requires a destination")
+    require(not intro_reload or len(stamps) == 1, "intro reload needs one tracked enemy")
+    saved_hp = missing_since = reload_info = None
+    suspended_ticks = 0
     teardown = unloaded = None
     identities, killed, retired = {}, {}, set()
     start = previous = pause = restored = None
@@ -138,8 +141,19 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
                 state.get("frontier") == "00000000", "player dead or frame incomplete at tick %s" % tick)
         require(natural(state.get("scene")), "invalid scene serial")
         if previous:
+            # During the final load the scheduler still ticks while the
+            # scene serial waits for actors. Only a contiguous tail of
+            # the empty intro is allowed to wait, never a combat frame.
+            actor_load = (intro_reload and missing_since is not None and
+                          reload_info is None and state["scene"] == previous["scene"]
+                          and not enemies and not player[2])
+            if actor_load:
+                suspended_ticks += 1
+            elif suspended_ticks and reload_info is None:
+                require(enemies, "actor load ended without a replacement")
             require(tick == previous["tick"] + 1 and
-                    state["scene"] == previous["scene"] + 1, "missing tick/scene update")
+                    (actor_load or state["scene"] == previous["scene"] + 1),
+                    "missing tick/scene update")
             require(player[1] >= previous["player"][1], "player update serial reversed")
         replay = group.get(REPLAY)
         require(replay is not None and natural(replay.get("continue_count")) and
@@ -159,6 +173,27 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
             handles.add(handle)
         for stamp in stamps:
             enemy = current.get(stamp)
+            if intro_reload and stamp not in killed and reload_info is None:
+                if enemy is None:
+                    require(stamp in identities and saved_hp and previous and
+                            player[2] == 0 and player[1] == previous["player"][1],
+                            "missing enemy outside the suspended intro")
+                    if missing_since is None:
+                        missing_since = tick
+                    continue
+                if missing_since is not None:
+                    old, kind, dependency = identities[stamp]
+                    require(enemy["handle"] != old and enemy["hp"] == saved_hp and
+                            enemy["kind"] == kind and enemy["dependency"] == dependency and
+                            player[2] == 0 and player[1] == previous["player"][1],
+                            "enemy reload changed HP, identity or callback phase")
+                    reload_info = {"removed": missing_since, "restored": tick,
+                                   "old_handle": old, "hp": saved_hp,
+                                   "load_ticks": suspended_ticks}
+                    del identities[stamp]
+                else:
+                    require(enemy["hp"] > 0, "defeat before intro reload")
+                    saved_hp = enemy["hp"]
             if enemy is None:
                 require(stamp in killed, "enemy missing before observed lethal transition")
                 retired.add(stamp)
@@ -218,10 +253,11 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
                     restored = tick
         previous, end = state, tick
     require(start is not None, "requested enemy group never observed")
+    require(not intro_reload or reload_info, "missing intro reload")
     require(len(killed) == len(stamps), "not all requested enemies reached zero HP")
     require(restored is not None, "no complete post-defeat callback pause/resume")
     require(exit_room is None or departure is not None, "truncated during teardown")
-    return {"room": room, "epoch": epoch, "first": start, "last": end,
+    return {"room": room, "epoch": epoch, "intro_reload": reload_info, "first": start, "last": end,
             "enemies": [{"stamp": s, "identity": list(identities[s]), "zero": killed[s]}
                         for s in stamps],
             "money": {"before": initial_money, "at_recovery": final_money,
@@ -311,6 +347,36 @@ def selftest():
         except ValueError:
             continue
         raise AssertionError("delayed exit mutation accepted: " + fault)
+    def reload_case(fault=""):
+        rows = sample()
+        for prefix, row in rows:
+            tick = row["tick"]
+            if prefix == ENEMY and row["stamp"] == 2 and tick == 3:
+                row["handle"] = 22 if fault == "reused" else 32
+                if fault == "hp":
+                    row["hp"] -= 1
+                if fault == "model":
+                    row["kind"] += 1
+            if prefix == ENEMY and row["stamp"] == 2 and tick == 4:
+                row["handle"] = 32
+            if prefix == ROSTER and tick == 2:
+                row["count"] -= 1
+            if prefix == NATIVE and tick in (2, 3):
+                row["player"][1:3] = [10, 0]
+                if fault == "serial" and tick == 3:
+                    row["scene"] -= 1
+                if fault == "advanced" and tick == 2:
+                    row["player"][1] = 11
+        return check((p + b" " + json.dumps(r).encode() for p, r in rows
+                      if not (p == ENEMY and r["stamp"] == 2 and r["tick"] == 2)),
+                     7, (2,), intro_reload=True)
+    require(reload_case()["intro_reload"]["restored"] == 3, "intro reload selftest failed")
+    for fault in ("hp", "model", "advanced", "reused", "serial"):
+        try:
+            reload_case(fault)
+        except ValueError:
+            continue
+        raise AssertionError("intro mutation accepted: " + fault)
     mutations = {
         "revived": lambda p, r: r.update(hp=5) if p == ENEMY and r["tick"] == 3 and r["stamp"] == 0 else None,
         "replaced": lambda p, r: r.update(handle=99) if p == ENEMY and r["tick"] == 3 and r["stamp"] == 0 else None,
@@ -336,7 +402,7 @@ def selftest():
         except ValueError:
             continue
         raise AssertionError("mutation accepted: " + name)
-    return {"selftest": "passed", "positive": 3, "rejected_mutations": len(cases) + 7}
+    return {"selftest": "passed", "positive": 4, "rejected_mutations": len(cases) + 12}
 
 
 def main():
@@ -355,13 +421,15 @@ def main():
     parser.add_argument("--min-pause", type=int, default=2)
     parser.add_argument("--idle-before-exit", type=int, default=0,
                         help="exact idle updates between callback recovery and teardown")
+    parser.add_argument("--intro-reload", action="store_true",
+                        help="require one pre-fight replacement at unchanged HP during a callback pause")
     args = parser.parse_args()
     results, rejected = [], False
     for path in args.logs:
         try:
             with path.open("rb") as log:
                 result = check(log, args.room, tuple(args.stamps), args.money_delta,
-                               args.idle_entry, tuple(args.idle_state), args.min_pause, args.exit_room, args.idle_before_exit)
+                               args.idle_entry, tuple(args.idle_state), args.min_pause, args.exit_room, args.idle_before_exit, args.intro_reload)
             results.append({"log": str(path), "status": "passed", **result})
         except (ValueError, KeyError, TypeError, OSError) as error:
             results.append({"log": str(path), "status": "rejected", "reason": str(error)})

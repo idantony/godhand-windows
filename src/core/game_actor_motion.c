@@ -5,6 +5,7 @@
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r302_square.h"
+#include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
@@ -2113,6 +2114,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(gh_r401_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x96)
+  return gh_r401_wait_parameters(b,motion,candidate,start,blend,flags);
  if(b->work&&b->work->room==0x203&&b->model->root.bytes&&b->model->root.size>0x17c3&&
     half(b->model->root.bytes+0x2fe)==0x206&&
     ((rd(b->model->root.bytes+0x564)==0x21c&&(half(b->model->root.bytes+0x2f4)==2||half(b->model->root.bytes+0x2f4)==0x4b00))||
