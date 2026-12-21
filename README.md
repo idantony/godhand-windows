@@ -9,6 +9,16 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Three assisted runs defeated the Stage 3 boss with a punch, reached results
+and saved after the credits.** The Windows CPU tests set the boss to
+1 HP, positioned the player and timed the attack. They skipped some
+events and other fights. A separate hit at full health took the boss
+from 2112 to 2109 HP. Ordinary New Game remains verified through the
+Stage 1 twins in R103. These checks ran without graphics presentation.
+[Combat, saves and open issues](docs/PROGRESS.md#stage3-contact)
+
+### Earlier builds
+
 **Stage 2 now ends with all three R202 opponents in the arena.**
 The Windows CPU test defeated both escorts, then the leader, and
 reached the results screen. Reversing the first two defeats also
@@ -17,8 +27,6 @@ saved and returned to R100. They used 1 HP targets, positioning,
 scripted attacks and skips in other rooms. They did not display
 graphics. Ordinary New Game is still verified through the R103 twins.
 [Combat, saves and remaining gaps](docs/PROGRESS.md#stage2-trio)
-
-### Earlier builds
 
 **The Stage 2 leader can grab the player, and the player can break free.**
 After a retry, the same grab led to a 23 HP loss, a lethal throw with
@@ -669,14 +677,20 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**三条辅助路线都已在第三章出拳击倒首领，进入结算并在片尾后存档。**
+Windows 逻辑测试把首领调至 1 点血，自动走位和出拳，跳过部分过场和其他战斗。
+另一次保留满血的短测中，一拳使首领从 2112 降至 2109。
+普通新游戏仍只验证到第一章 R103 双首领战。本轮未显示画面。
+[战斗与存档记录、未解决的问题](docs/PROGRESS.md#stage3-contact)
+
+### 历史版本
+
 **第二章末战已能同时加载两名随从和首领，击败三人后进入结算。**
 先打左边或右边的随从都能过。三次 Windows 辅助测试均走到片尾，
 存档后返回 R100。测试将目标调至 1 点血，自动走位和出拳，
 其他房间仍有跳战和跳关。本轮只测游戏逻辑，未显示画面。
 普通新游戏的无辅助路线仍验证到 R103 双首领战。
 [战斗、存档与剩余缺口](docs/PROGRESS.md#stage2-trio)
-
-### 历史版本
 
 **第二章首领能抓住玩家，玩家也能挣脱后再出拳。**
 从同一重试点出发，放任首领摔击会损失 23 点血，测试中把玩家调至 1 点血则会

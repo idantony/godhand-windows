@@ -5,6 +5,44 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage3-contact"></a>
+## 2026-12-21 · R302 combat and results / 第三章首领战与结算
+
+At `70d25526`, 536 standard and 20 optional tests passed.
+All 11 Windows targets built. Three assisted CPU replays completed
+86 room visits across 62 room IDs. They used the earlier shortcuts
+and skips, including a shortcut from R101 to R104 and skipped final
+battles. They produced no displayed frames.
+
+* Each run defeated all three opponents in R202. In R302, the intro
+  was marked viewed. The test moved the player and set the boss to
+  1 HP at tick 21311. Square started at 21317. The same enemy reached
+  zero at 21328. The test requested a skip in the outro.
+* The player resumed idle at 21467, stayed active for 29 updates
+  and entered R021 at 21514. The first check expected 50 live
+  updates. The kill came after 32. Rechecking the full logs verified
+  the HP transition, callback pause, recovery, teardown and arrival.
+* The routes ended at R100 after 37,093 or 42,373 ticks, including
+  one full credits playback. Slot 20 held 46,080 bytes with the same
+  stage time on all three runs. Only clock and checksum bytes differed.
+  The three pre-existing slots stayed unchanged.
+* A separate 2112 HP test landed a 3 HP hit. A run that skipped the
+  intro during playback reached results without an observed kill.
+  That transfer needs investigation. Uninterrupted intro and outro
+  playback still stop at `002E9BA0` and `002B61B0`. A second punch
+  can reach `0020A178`. Five direct room entries in later chapters
+  stop while spawning enemies at `002905D0`.
+
+三条 Windows 辅助测试都完成第二章三人战，接着在第三章将首领调到
+1 点血，自动走位并出拳，确认同一名敌人的血量归零。过场结束后玩家恢复
+29 帧，随后进入结算。三次都在片尾后存入第 20 槽并返回 R100，原有三份
+存档未变。另一次满血短测中，首领从 2112 降至 2109 点血。
+
+辅助路线共访问 86 次房间，涉及 62 个房间编号。途中多次跳关、跳战，
+包括最终战，本轮未显示画面。播放中跳过第三章开场的另一条短测直接
+进入结算，未观察到击杀，已单独列入待查项。完整过场、连续出拳及后续
+章节的部分敌人创建仍有缺口。普通新游戏只验证到 R103 双首领战。
+
 <a id="stage2-trio"></a>
 ## 2026-12-21 · R202 escorts and direct exit / 第二章末战与结算
 

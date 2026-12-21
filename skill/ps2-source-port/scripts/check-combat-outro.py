@@ -49,7 +49,7 @@ def frames(lines):
 
 
 def check(lines, room, stamps=(0, 1, 2), money_delta=None,
-          idle_entry=0x10BE18, idle_state=(0, 0, 1), min_pause=2, exit_room=None):
+          idle_entry=0x10BE18, idle_state=(0, 0, 1), min_pause=2, exit_room=None, idle_before_exit=0):
     require(natural(room) and stamps and len(set(stamps)) == len(stamps) and
             all(natural(x) for x in stamps), "invalid room/stamps")
     require(money_delta is None or (natural(money_delta) and money_delta > 0),
@@ -59,6 +59,9 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
             all(natural(x) and x <= 255 for x in idle_state), "invalid idle state")
     require(exit_room is None or (natural(exit_room) and exit_room != room and money_delta is None),
             "direct exit needs a different room and no reward assertion")
+    require(natural(idle_before_exit) and (not idle_before_exit or exit_room is not None),
+            "counting idle ticks requires a destination")
+    teardown = unloaded = None
     identities, killed, retired = {}, {}, set()
     start = previous = pause = restored = None
     epoch = initial_money = money = continues = None
@@ -89,20 +92,32 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
                     state.get("frontier") == "00000000" and replay.get("retry_ready") == 0 and
                     replay.get("continue_count") == continues, "gap, frontier or retry during exit")
             if state["room"] != room:
-                require(restored is not None and state["room"] == exit_room and state["state"] == 3,
+                require(teardown is not None and state["room"] == exit_room and state["state"] == 3,
                         "wrong destination or missing teardown")
                 departure = {"tick": tick, "room": exit_room, "state": state["state"]}
                 break
             player = state.get("player")
             require(isinstance(player, list) and len(player) == 6 and all(natural(x) for x in player) and
-                    player[0] > 0 and idle(player) and player[1] == pause["updates"] + 1 and
+                    player[1] == pause["updates"] + idle_before_exit + 1 and
                     tick - pause["tick"] >= min_pause, "incomplete or unstable teardown recovery")
-            if restored is None:
-                restored = tick
-                final_money = money
+            if teardown is None:
+                if idle_before_exit:
+                    require(restored is not None and tick == restored + idle_before_exit,
+                            "wrong number of idle updates before teardown")
+                else:
+                    restored, final_money = tick, money
+                teardown = tick
+            if idle_before_exit and tick > teardown and player[0] == 0:
+                require(player[2] == idle_entry and player[3:] == [0, 0, 0],
+                        "unexpected unloaded player state")
+                if unloaded is None:
+                    unloaded = tick
+            else:
+                require(unloaded is None and player[0] > 0 and idle(player),
+                        "unexpected player during teardown")
             previous, end = state, tick
             continue
-        require(exit_room is None or restored is None, "teardown reversed")
+        require(teardown is None, "teardown reversed")
         if state["room"] != room or state["state"] == 5:
             require(restored is not None, "left room before outro recovery")
             require(tick == previous["tick"] + 1, "missing tick before departure")
@@ -175,6 +190,10 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
             money = observed
         else:
             require(initial_money is None, "money observation became unknown")
+        if idle_before_exit and restored is not None:
+            require(idle(player) and tick - restored < idle_before_exit and
+                    player[1] == previous["player"][1] + 1,
+                    "broken idle run before teardown")
         if len(killed) == len(stamps) and restored is None:
             if pause is None and player[2] == 0:
                 require(previous is not None and idle(previous["player"]),
@@ -187,12 +206,12 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
                 if player[2] == 0:
                     require(player[1] == pause["updates"], "player advanced during callback pause")
                 else:
-                    require(exit_room is None, "expected direct exit, got playable recovery")
+                    require(exit_room is None or idle_before_exit, "expected direct exit, got playable recovery")
                     require(tick - pause["tick"] >= min_pause and idle(player) and
                             player[1] == pause["updates"] + 1,
                             "outro did not resume alive idle on the next player update")
                     final_money = money
-                    require(final_money is not None and final_money > initial_money,
+                    require(final_money is not None and (idle_before_exit or final_money > initial_money),
                             "no positive observed money increment")
                     require(money_delta is None or final_money - initial_money == money_delta,
                             "money delta differs")
@@ -209,7 +228,7 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
                       "delta": final_money - initial_money,
                       "increments": [x for x in increments if x["tick"] <= restored]},
             "pause": [pause["tick"], restored - 1], "recovered_idle": restored,
-            "departure": departure,
+            "departure": departure, "teardown": teardown, "unloaded": unloaded,
             "scope": "continuous logged CPU observations; callback suspension, not event ID/seen flag or reward causality"}
 
 
@@ -268,6 +287,30 @@ def selftest():
         except ValueError:
             continue
         raise AssertionError("exit mutation accepted: " + fault)
+    def delayed(fault=""):
+        rows = sample()
+        for prefix, row in rows:
+            if prefix != NATIVE:
+                continue
+            tick = row["tick"]
+            if tick == 8:
+                row["state"] = 5
+                if fault == "early_unload":
+                    row["player"][0] = 0
+                if fault == "skip_update":
+                    row["player"][1] += 1
+            if tick == 9:
+                row["state"] = 3
+        return check((p + b" " + json.dumps(r).encode() for p, r in rows), 7,
+                     exit_room=8, idle_before_exit=2 if fault == "count" else 1)
+
+    require(delayed()["teardown"] == 8, "delayed exit selftest failed")
+    for fault in ("count", "early_unload", "skip_update"):
+        try:
+            delayed(fault)
+        except ValueError:
+            continue
+        raise AssertionError("delayed exit mutation accepted: " + fault)
     mutations = {
         "revived": lambda p, r: r.update(hp=5) if p == ENEMY and r["tick"] == 3 and r["stamp"] == 0 else None,
         "replaced": lambda p, r: r.update(handle=99) if p == ENEMY and r["tick"] == 3 and r["stamp"] == 0 else None,
@@ -293,7 +336,7 @@ def selftest():
         except ValueError:
             continue
         raise AssertionError("mutation accepted: " + name)
-    return {"selftest": "passed", "positive": 2, "rejected_mutations": len(cases) + 4}
+    return {"selftest": "passed", "positive": 3, "rejected_mutations": len(cases) + 7}
 
 
 def main():
@@ -310,13 +353,15 @@ def main():
     parser.add_argument("--idle-entry", type=lambda x: int(x, 0), default=0x10BE18)
     parser.add_argument("--idle-state", type=int, nargs=3, default=[0, 0, 1])
     parser.add_argument("--min-pause", type=int, default=2)
+    parser.add_argument("--idle-before-exit", type=int, default=0,
+                        help="exact idle updates between callback recovery and teardown")
     args = parser.parse_args()
     results, rejected = [], False
     for path in args.logs:
         try:
             with path.open("rb") as log:
                 result = check(log, args.room, tuple(args.stamps), args.money_delta,
-                               args.idle_entry, tuple(args.idle_state), args.min_pause, args.exit_room)
+                               args.idle_entry, tuple(args.idle_state), args.min_pause, args.exit_room, args.idle_before_exit)
             results.append({"log": str(path), "status": "passed", **result})
         except (ValueError, KeyError, TypeError, OSError) as error:
             results.append({"log": str(path), "status": "rejected", "reason": str(error)})

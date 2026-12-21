@@ -1,5 +1,18 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 3 contact and results, 2026-12-21
+
+* Source 70d25526. See docs/progress.json for all three assisted runs.
+  Trigger the attack relative to the live enemy, keeping a positive
+  HP baseline before a lethal test. R302 uses stamp 0. Check its full
+  log with check-combat-outro.py 0x302 LOG --stamps 0 --exit-room 0x21
+  --idle-before-exit 29 --min-pause 10. Keep R202 on direct teardown.
+  A mid-intro skip can reach results without a logged kill. Investigate
+  actor restoration before counting it. Test uncut events independently.
+* Remaining first stops include 20A178 on a second hit, EV13 type 7,
+  EV14 type 0 and shared enemy entry at 2905D0 in later chapters.
+  Use distinct private profiles. Keep development controls out of builds.
+
 ## Direct results after a team fight, 2026-12-21
 
 * Source 3f62291b, matching runtime 0e96a517. The assisted route in

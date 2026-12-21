@@ -787,6 +787,14 @@ first idle update during teardown and an uninterrupted transfer. Keep
 money assertions on the separate playable recovery path. Swap defeat
 order in another run to exercise different attacks and retirement order.
 
+Some results sequences resume idle for a fixed interval before teardown.
+Use `--exit-room RESULTS --idle-before-exit N` to require that exact
+interval, a stable player update serial during teardown and the new
+room. Measure it from a continuous trace. A defeated enemy can spend
+fewer ticks alive than the minimum on an endurance test. Check an
+unbroken positive-to-zero transition on the same handle separately.
+A scene skip that loses the actor does not establish a defeat.
+
 When adding an encounter to a long replay, compare the first destination
 update to the previous recording. Shift only later absolute inputs,
 including extra polls. Convert the observed tick to the input tape's
