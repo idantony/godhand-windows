@@ -78,3 +78,17 @@ static int r604_jump_goto_return(const gh_enemy202_move*s,const uint8_t*p)
   bound_recovery_row(s,0x10c)&&m->motion.frames&&card_attack_ended(m,p,m->motion.frames,0)&&
   isfinite(timer)&&timer>0&&timer<=number(0x497423feu)&&isfinite(delay)&&delay>=150&&delay<300;
 }
+
+/* Original219E94..219F30 reaches2705D8 after the actual scripted
+ * destination is within1unit inXZ andY. The real C0/C4 remains bound. */
+static int r604_arrival_return(const gh_enemy202_move*s,const uint8_t*p)
+{
+ if(s->pending_ai_pc!=0x218c48||s->substate67_stage!=104||word(p+0x2f4)!=0x11300u||
+    !r604_mode2_walk_owner(s,p)||word(p+0x16c0)||!(word(p+0x16d4)&1u)||
+    !completed_registered_motion_call(s,0,10,0)||!bound_recovery_row(s,0xc0))return 0;
+ float actor[3],home[3];if(!position(&s->runtime.entry->object.view,actor))return 0;
+ memcpy(home,p+0x16b0,12);for(unsigned i=0;i<3;i++)if(!isfinite(home[i]))return 0;
+ fenv_t env;if(!set_round(&env,FE_TOWARDZERO))return 0;
+ const int arrived=distance_xz(home,actor)<1.0f&&ordered_abs(sub(home[1],actor[1]))<1.0f;
+ if(fesetenv(&env))return 0;return arrived;
+}

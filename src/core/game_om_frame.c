@@ -3047,6 +3047,49 @@ static gh_object_step_status om311_move(gh_om_frame_state *s,gh_static_transform
  return GH_OBJSTEP_OK;
 }
 
+/* Only the live original1B9CA8 caller may issue positioned CORE36.
+ * This birth witness is separate from the effect's detached lifetime. */
+int gh_om3be_em0b_trail_request(const gh_actor_model*m,const gh_effect_create_call*call)
+{
+ const gh_om_factory*factory=NULL;const gh_om_object*o=gh_om3be_em0b_registered_owner(m,&factory);
+ if(!o||!call)return 0;
+ const gh_om3be_state*state=(const gh_om3be_state*)o->initialization;
+ const gh_om_frame_state*f=state->em0b_trail_frame;const uint8_t*p=o->view.bytes;
+ return f&&f->bound&&f->runtime_bound&&!f->complete&&f->factory==factory&&f->object==o&&
+   f->handle==o->handle&&f->entry==0x1b92f0&&f->phase==1&&f->special_phase==11&&
+   f->runtime.init==state->common.bindings->init&&call==&f->activation_effect&&call->identity==call&&
+   call->active&&!call->complete&&state->stage==9&&!p[0x2f4]&&
+   isfinite(number(p+0x618))&&number(p+0x618)<=0&&word(p+0x61c)>=1&&word(p+0x61c)<=10&&
+   !call->request.bank&&call->request.index==0x36&&!call->request.actor&&
+   call->request.mode==-1&&call->request.selector==-1&&call->configuration_positioned==1&&
+   !call->configuration_positioned_yaw&&
+   !memcmp(call->configuration_positioned_position,f->projectile_impact,12);
+}
+
+/* The original hit links point to the projectile. Its shooter may have
+ * changed action or retired while it travelled. Use the issued object. */
+int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
+{
+ if(!p||!p->initialized||!work||!source||!p->objects||p->object_slots>p->object_capacity)return 0;
+ for(size_t i=0;i<p->object_slots;i++){
+  const gh_room_object_binding*slot=p->objects+i;
+  if(slot->kind!=GH_ROOM_OBJECT_OM||!slot->owner||!slot->object)continue;
+  const gh_om_object*o=slot->object;const gh_om_factory*factory=slot->owner;
+  if(&o->view!=source)continue;
+  gh_actor_model*model=NULL;
+  if(factory->bindings.pools!=p||factory->bindings.work!=work||o->handle!=slot->handle||
+     gh_om_factory_model_at(factory,slot->handle,&model)||
+     gh_om3be_em0b_registered_owner(model,NULL)!=o)return 0;
+  const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;
+  const gh_hitarea_object*give=&s->attack;
+  gh_title_player_view*owner=NULL;
+  return s->stage==9&&s->attack_created&&!give->fallback&&give->size>=0x50&&
+    !gh_hitarea_object_actor(give,&owner)&&owner==source&&
+    (word(give->bytes+0x44)>>16)==0x41&&word(give->bytes+0x4c)==40;
+ }
+ return 0;
+}
+
 /* 1B93E8 integrates stored velocity and checks the swept world segment
  * before publishing the subtype's attack and contact shapes. */
 static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
@@ -3148,8 +3191,11 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    memcpy(call->configuration_positioned_position,frame->projectile_impact,12);
    call->configuration_positioned=1;
   }
+  if(state->em0b_trail_frame&&state->em0b_trail_frame!=frame)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);
+  state->em0b_trail_frame=frame;
   gh_object_step_status status=frame->runtime.create_effect(frame->runtime.context,call,&state->common.model,&pc);
   if(status||!call->complete)return fail(frame,pc?pc:0x306838,frontier,status?status:GH_OBJSTEP_CALLEE);
+  state->em0b_trail_frame=NULL;
   put(p+0x61c,word(p+0x61c)-1);put(p+0x618,0x40400000);frame->special_phase=2;
  }
  if(frame->special_phase==8){

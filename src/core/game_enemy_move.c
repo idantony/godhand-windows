@@ -3914,7 +3914,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         r203_jump75_owner(s,p)&&return_motion->motion.frames&&
         card_attack_ended(return_motion,p,return_motion->motion.frames,0)&&
         number(word(p+0x16e4))>=150&&number(word(p+0x16e4))<300;
-    if(!r203_landed&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r604_jump_goto_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r203_far_end&&!r203_wait_end&&!r203_step_end&&!em0b_attack_end&&
+    if(!r203_landed&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r604_entry_goto_return(s,p)&&!r604_jump_goto_return(s,p)&&!r604_arrival_return(s,p)&&!r101_em0f_return&&!em52_wait_end&&!em52_turn_end&&!em52_attack_end&&!r203_far_end&&!r203_wait_end&&!r203_step_end&&!em0b_attack_end&&
         !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&!registered_counter_body_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&

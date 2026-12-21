@@ -604,7 +604,7 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   C(!gh_core_save_game_level_001fa010((gh_core_save_view){save,sizeof(save)},elf,elf_size,&rank));
   if(rank==2){rank2_points=points;break;}}
  C(rank==2);
- for(unsigned sample=0;sample<=44;++sample){
+ for(unsigned sample=0;sample<=45;++sample){
   const int om322=sample>30&&sample<40;
   const unsigned trial=om322?sample-9:sample;
   memset(player_raw,0,sizeof(player_raw));C(!gh_title_player_construct_00107e40(player_raw,sizeof(player_raw),&player.view));
@@ -638,10 +638,11 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
    work.room=0x105;
    C(!gh_om3be_construct_001b8ff8(source_raw,0x630,&source));
    memcpy(source_raw+0x2fe,&(uint16_t){0x3be},2);
-   put(source_raw+0x610,trial==41?0:trial==42?0x2c:3);
+   put(source_raw+0x610,trial==41?0:trial==42?0x2c:trial==45?4:3);
+   if(trial==45)work.room=0x203; /* Matching values without the registered Give. */
    if(trial==43)put(source_raw+0x214,0);
    memcpy(take.bytes+0x46,&(uint16_t){0x41},2);
-   put(take.bytes+0x4c,trial==44?31:30);
+   put(take.bytes+0x4c,trial==44?31:trial==45?40:30);
    put(player_raw+0x548,(9u<<16)|100u);
   }else if(trial>=22){
    if(om322)C(!gh_om322_construct_00196058(source_raw,0x9e0,&source));

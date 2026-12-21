@@ -79,6 +79,7 @@ typedef struct {
  gh_motion_sound_request em0b_sound;const struct gh_enemy_entry*em0b_shooter;
  uint32_t em0b_shooter_handle,em0b_sound_handle;uint8_t em0b_issued;
  gh_motion_sound_consumer em0b_sound_consumer;void*em0b_sound_context;
+ const struct gh_om_frame_state*em0b_trail_frame;
 } gh_om3be_state;
 gh_scene_placement_status gh_om3be_construct_001b8ff8(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om3be_initialize_001b90d0(gh_om3be_state *,gh_om_object *,

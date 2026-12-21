@@ -68,7 +68,7 @@ typedef struct gh_om_frame_runtime {
  gh_object_step_status (*throw_blast_effect)(void *,gh_om364_state *,uint32_t *);
  gh_object_step_status (*stop_throw_voice)(void *,uint32_t,uint32_t *);
 } gh_om_frame_runtime;
-typedef struct {const gh_om_factory *factory;gh_om_object *object;
+typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *object;
  const gh_title_player_view *contact634;uint32_t handle,entry,frontier;
  unsigned node_index;uint8_t phase,complete,bound;
  gh_object_opacity_environment environment;uint8_t environment_bound,opacity_complete;
@@ -94,7 +94,9 @@ gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *);
  * raw25C pointers or copy another actor/model. Output unchanged on failure. */
 gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_model **out);
 /* Borrow without requiring or executing original Move. */
+int gh_om3be_em0b_trail_request(const gh_actor_model *,const gh_effect_create_call *);
 const gh_om_object *gh_om35c_registered_owner(const gh_actor_model *,const gh_om_factory **);
+int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source);
 gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t handle,gh_actor_model **out);
 /* Canonical live non-runtime OMS owner; no Move or resource reconstruction. */
 const gh_om_object *gh_om_registered_model_owner(const gh_actor_model *,const gh_om_factory **);

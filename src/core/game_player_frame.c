@@ -3,6 +3,7 @@
 #include "game_player_heat.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_om307.h"
+#include "game_om_frame.h"
 #include "game_om_plank.h"
 #include "game_player_attack_hitarea.h"
 #include "game_action_button_set.h"
@@ -1202,6 +1203,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* The subtype 3 Give belongs to the launched OM3BE. Its owner
     * can be a registered transformation outside the opening room. */
    const int32_t power=launch_type==3?30:
+       launch_type==4&&w(take+0x60)==3u&&b->model&&
+         gh_om3be_em0b_give(b->model->pools,b->work,source)?40:
        b->work->room==0x104&&launch_type==0?60:0;
    const int32_t residual=power/4;
    /* 109928 derives the immediate damage and later falls from this Give. */

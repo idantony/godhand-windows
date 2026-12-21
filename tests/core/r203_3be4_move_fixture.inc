@@ -20,6 +20,12 @@ static void verify_r203_3be4_move(gh_om_factory*factory,gh_om_object*o,const gh_
   if(moved)fprintf(stderr,"3be4 step%u e%d pc%X phase%u special%u state%u count%u\n",step,moved,pc,frame.phase,frame.special_phase,p[0x2f4],word(p+0x61c));
   if(step<3){C(!moved&&frame.complete&&!p[0x2f4]&&word(s->attack.bytes+0x4c)==40&&
     (word(s->attack.bytes+0x44)>>16)==0x41);
+   C(gh_om3be_em0b_give(factory->bindings.pools,b->entry.work,&o->view));
+   gh_title_player_view copy=o->view;
+   C(!gh_om3be_em0b_give(factory->bindings.pools,b->entry.work,&copy));
+   s->attack.bytes[0x4c]^=1;
+   C(!gh_om3be_em0b_give(factory->bindings.pools,b->entry.work,&o->view));
+   s->attack.bytes[0x4c]^=1;
    for(unsigned k=0;k<3;k++){volatile float delta=velocity[k]*rate,next=initial[k]+delta;initial[k]=next;float actual;memcpy(&actual,o->view.alias_f0+4*k,4);C(actual==initial[k]);}
    C(!memcmp(&mt,&b->entry.init->random,sizeof(mt))&&!gh_om_frame_next_call(&frame));
   }else{
