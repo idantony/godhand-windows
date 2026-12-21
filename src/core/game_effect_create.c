@@ -2021,8 +2021,10 @@ const uint8_t*gh_effect_registered_r203_evade_record(const gh_actor_model*m,cons
  if(!r203_evade_owner(m,a))return NULL;
  const uint8_t*p=a->bytes;const gh_enemy_entry*e=m->enemy_entry;const gh_object_view*r=&e->resource;const gh_actor_motion*t=m->motion_owner;
  const unsigned action=h(p+0x2f4),phase=p[0x2f6];size_t row=0;unsigned blend=0,member=0,count=1,frame=0;
- if(action==0x6b00&&phase==1&&!p[0x2f7]&&p[0x17c3]<=1){blend=10;}
+ const int evade=action==0x6b00||action==0x6c00;
+ if(evade&&phase==1&&!p[0x2f7]&&p[0x17c3]<=1){blend=10;}
  else if(action==0x1f00&&phase==1&&!p[0x2f7]){blend=10;}
+ else if(action==0x1500&&phase==1&&!p[0x2f7]){blend=10;}
  else if(action==0x1b00&&(phase==3||phase==4)&&!p[0x2f7]){blend=3;row=0x1e20;count=2;frame=1;member=12;}
  else return NULL;
  const unsigned mirror=p[0x17c3]?2:0;
@@ -2030,8 +2032,9 @@ const uint8_t*gh_effect_registered_r203_evade_record(const gh_actor_model*m,cons
   t->b.resource!=r->bytes||t->b.resource_bytes!=r->file_extent||t->motion.bytes!=r->bytes||t->motion.size!=r->file_extent||
   r->file_extent<0x1e5c||t->start_frame_bits||t->blend_frames!=blend||t->flags!=mirror||
   t->b.borrowed_resource_owner||t->b.borrowed_resource_entry||t->b.borrowed_resource_pools||t->b.borrowed_resource_handle||t->b.borrowed_resource_snapshot_known)return NULL;
- if(action==0x6b00){for(unsigned i=0;i<2;i++){const size_t candidate=0x1e4c+8*i;if(t->motion.offset==w(r->bytes+candidate)&&t->sequence_offset==w(r->bytes+candidate+4)){row=candidate;member=5+i;}}}
+ if(evade){for(unsigned i=0;i<2;i++){const size_t candidate=0x1e4c+8*i;if(t->motion.offset==w(r->bytes+candidate)&&t->sequence_offset==w(r->bytes+candidate+4)){row=candidate;member=5+i;}}}
  else if(action==0x1f00){for(unsigned i=0;i<2;i++)for(unsigned heat=0;heat<2;heat++){const size_t candidate=0x1de4+12*i;if(t->motion.offset==w(r->bytes+candidate)&&t->sequence_offset==w(r->bytes+candidate+4+4*heat)){row=candidate;member=1+2*i+heat;}}}
+ else if(action==0x1500){for(unsigned heat=0;heat<2;heat++){const size_t candidate=0x1e08;if(t->motion.offset==w(r->bytes+candidate)&&t->sequence_offset==w(r->bytes+candidate+4+4*heat)){row=candidate;member=7+heat;}}}
  else if(t->motion.offset!=w(r->bytes+row)||(t->sequence_offset!=w(r->bytes+row+4)&&t->sequence_offset!=w(r->bytes+row+8)))return NULL;
  const gh_actor_motion_invocation*c=&t->original_call;
  if(!member||!c->complete||!c->release_previous||c->model!=m||c->work!=e->b.work||c->resource!=r->bytes||c->resource_bytes!=r->file_extent||
@@ -2129,7 +2132,7 @@ static unsigned r203_sequence_bank(unsigned member){return member==0x23?0x58u:0x
 static int r203_evade_row(const gh_game_effects*e,unsigned member,gh_effect_view r)
 {
  if(!r.bytes||r.size!=0x2f0)return 0;
- static const struct{unsigned bank,member,count;uint64_t hashes[15];} profiles[]={{99,1,5,{UINT64_C(0xD8E362C7BE89D75B),UINT64_C(0x50B7FC0EADA6735A),UINT64_C(0x2C65DAAEB78CD569),UINT64_C(0xC243BE41F5A12A2A),UINT64_C(0x7DAAA62F11F3398C)}},{99,2,5,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x63639F8CE4AAE603),UINT64_C(0x353B6438607E618A),UINT64_C(0xB7028F6A411AA2EC)}},{99,3,13,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x7608F3D45EB27F93),UINT64_C(0x69B5FBAD88D763EA),UINT64_C(0x32A2F464AB61B59C),UINT64_C(0xE6E89A987AA3528D),UINT64_C(0x213BBFD82614801C),UINT64_C(0x64E22A8732B37A73),UINT64_C(0xC531C8EE63C19ACA),UINT64_C(0xF1290E99B7ED4C3C),UINT64_C(0x41CBF8619DDB5AC9),UINT64_C(0x067413D13AF09494),UINT64_C(0x794E3E4A59513CF8)}},{99,4,15,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x04121F8F8082BEB9),UINT64_C(0x1E9D75F546B191B4),UINT64_C(0x4510C670BCFADC64),UINT64_C(0xDFDAF994194B0331),UINT64_C(0x49DCEB511BDA16D8),UINT64_C(0x4788C4B932CB2849),UINT64_C(0xD01D25293170AD74),UINT64_C(0x720E0C7A9AFFEF18),UINT64_C(0xA36B86D58CF2EC4D),UINT64_C(0x3FC2024FE83DC02C),UINT64_C(0x9FED3452A02E9A89),UINT64_C(0xD65BE4FFB4857024),UINT64_C(0x71AA268889CEDCC8)}},{99,5,10,{UINT64_C(0xA84877895B5F5C46),UINT64_C(0x2F88E22139F7FFAA),UINT64_C(0xB217C2F45220690C),UINT64_C(0x9E540DA9469CE9FC),UINT64_C(0x998F38CE521B70EB),UINT64_C(0xAB825DAD712057DC),UINT64_C(0x009ABF82A04CC038),UINT64_C(0xAEA8C3584B27AC66),UINT64_C(0xD5EC166A3C7CAFED),UINT64_C(0xC663DD1E58435301)}},{99,6,10,{UINT64_C(0x491243A4B9FDAAE4),UINT64_C(0x0503D5B04C904500),UINT64_C(0x92BD3B43D7F649C6),UINT64_C(0xF2ED6E5FBCACA2F6),UINT64_C(0x74C55198DC9603C1),UINT64_C(0xBF84F5F29A1DF046),UINT64_C(0xB4E4E55FAC0073FA),UINT64_C(0x05DD3DE290E07CCC),UINT64_C(0xC28E4B02C8E59D28),UINT64_C(0x866BA259DD845C59)}},{99,12,3,{UINT64_C(0xBABF2F3A66F29673),UINT64_C(0xFA33A7D21821F524),UINT64_C(0x57408A175F665C31)}},{88,35,1,{UINT64_C(0x8DEBB08DA1525498)}}};
+ static const struct{unsigned bank,member,count;uint64_t hashes[15];} profiles[]={{99,1,5,{UINT64_C(0xD8E362C7BE89D75B),UINT64_C(0x50B7FC0EADA6735A),UINT64_C(0x2C65DAAEB78CD569),UINT64_C(0xC243BE41F5A12A2A),UINT64_C(0x7DAAA62F11F3398C)}},{99,2,5,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x63639F8CE4AAE603),UINT64_C(0x353B6438607E618A),UINT64_C(0xB7028F6A411AA2EC)}},{99,3,13,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x7608F3D45EB27F93),UINT64_C(0x69B5FBAD88D763EA),UINT64_C(0x32A2F464AB61B59C),UINT64_C(0xE6E89A987AA3528D),UINT64_C(0x213BBFD82614801C),UINT64_C(0x64E22A8732B37A73),UINT64_C(0xC531C8EE63C19ACA),UINT64_C(0xF1290E99B7ED4C3C),UINT64_C(0x41CBF8619DDB5AC9),UINT64_C(0x067413D13AF09494),UINT64_C(0x794E3E4A59513CF8)}},{99,4,15,{UINT64_C(0x999872A5B5F5364B),UINT64_C(0x4AE8DC745DF6CE5A),UINT64_C(0x04121F8F8082BEB9),UINT64_C(0x1E9D75F546B191B4),UINT64_C(0x4510C670BCFADC64),UINT64_C(0xDFDAF994194B0331),UINT64_C(0x49DCEB511BDA16D8),UINT64_C(0x4788C4B932CB2849),UINT64_C(0xD01D25293170AD74),UINT64_C(0x720E0C7A9AFFEF18),UINT64_C(0xA36B86D58CF2EC4D),UINT64_C(0x3FC2024FE83DC02C),UINT64_C(0x9FED3452A02E9A89),UINT64_C(0xD65BE4FFB4857024),UINT64_C(0x71AA268889CEDCC8)}},{99,5,10,{UINT64_C(0xA84877895B5F5C46),UINT64_C(0x2F88E22139F7FFAA),UINT64_C(0xB217C2F45220690C),UINT64_C(0x9E540DA9469CE9FC),UINT64_C(0x998F38CE521B70EB),UINT64_C(0xAB825DAD712057DC),UINT64_C(0x009ABF82A04CC038),UINT64_C(0xAEA8C3584B27AC66),UINT64_C(0xD5EC166A3C7CAFED),UINT64_C(0xC663DD1E58435301)}},{99,6,10,{UINT64_C(0x491243A4B9FDAAE4),UINT64_C(0x0503D5B04C904500),UINT64_C(0x92BD3B43D7F649C6),UINT64_C(0xF2ED6E5FBCACA2F6),UINT64_C(0x74C55198DC9603C1),UINT64_C(0xBF84F5F29A1DF046),UINT64_C(0xB4E4E55FAC0073FA),UINT64_C(0x05DD3DE290E07CCC),UINT64_C(0xC28E4B02C8E59D28),UINT64_C(0x866BA259DD845C59)}},{99,7,13,{UINT64_C(0x6D746BA4525F305A),UINT64_C(0x464938754A3C3D38),UINT64_C(0x70328AA9D51ACC34),UINT64_C(0x92079ECB04E875F1),UINT64_C(0xAC98CAF8C2F9AC4B),UINT64_C(0x13C033AEFCEA4DA5),UINT64_C(0x06FCDFBD0BD8DB7D),UINT64_C(0x99DE71CDBA29DD47),UINT64_C(0xF0037AFF16E0676F),UINT64_C(0x96AF5561697CAACA),UINT64_C(0xECBE2E0F6E38972C),UINT64_C(0x80E9C8CCF49B12A7),UINT64_C(0xC193C40F2167C270)}},{99,8,13,{UINT64_C(0xB6A70D943512E5CA),UINT64_C(0xF015C0CA57D648D7),UINT64_C(0x42072A6B91A91A84),UINT64_C(0x7E6995B1AA43B3DE),UINT64_C(0x76E84CBB65F99955),UINT64_C(0xC6DD9DD2DFA29F2B),UINT64_C(0x1009344D9C36F1B7),UINT64_C(0xDD8B8D5B64985187),UINT64_C(0xE317EAB7DA60CF1E),UINT64_C(0x3628C42A2D8DFC8C),UINT64_C(0x13F3CFC03C6D3E07),UINT64_C(0x08970FE1979A90DF),UINT64_C(0xBD0F471CD7718FDC)}},{99,12,3,{UINT64_C(0xBABF2F3A66F29673),UINT64_C(0xFA33A7D21821F524),UINT64_C(0x57408A175F665C31)}},{88,35,1,{UINT64_C(0x8DEBB08DA1525498)}}};
  unsigned profile;for(profile=0;profile<sizeof(profiles)/sizeof(profiles[0]);profile++)if(profiles[profile].member==member)break;
  if(profile==sizeof(profiles)/sizeof(profiles[0]))return 0;const unsigned count=profiles[profile].count;
  gh_effect_view est;if(lookup_est(e,profiles[profile].bank,member,&est)||!est.bytes||est.size<16+count*0x2f0||w(est.bytes+4)!=count)return 0;
@@ -2137,7 +2140,7 @@ static int r203_evade_row(const gh_game_effects*e,unsigned member,gh_effect_view
  uint64_t hash=UINT64_C(14695981039346656037);for(unsigned k=0;k<0x2f0;k++)hash=(hash^r.bytes[k])*UINT64_C(1099511628211);
  return hash==profiles[profile].hashes[i];
 }
-static unsigned r203_sequence_rows(unsigned member){return member<=2?5:member==3?13:member==4?15:member==5||member==6?10:member==12?3:member==0x23?1:0;}
+static unsigned r203_sequence_rows(unsigned member){return member<=2?5:(member==3||member==7||member==8)?13:member==4?15:member==5||member==6?10:member==12?3:member==0x23?1:0;}
 
 gh_effect_status gh_effect_est_at_00306030(const gh_game_effects*owner,uint32_t bank,uint32_t index,
  gh_effect_view*out){
@@ -6977,6 +6980,7 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
  if(!v||!v->payload||v->payload_size!=0x400||v->type!=7||
     !v->record.bytes||v->record.size!=0x2f0||v->record.bytes[0x133]!=7)
     return 0;
+ if(r203_evade_esp_bound(e,v))return 1;
  const uint32_t tag=w(v->payload+0x23a);
  if(tag==0x003d0058u){
   /* 25F690's only distortion row. Reuse 2E9BA0 / 2E9C30 and the

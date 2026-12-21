@@ -60,8 +60,9 @@ static void verify_r203_far_attack(gh_enemy_ems*owner,const gh_enemy_actor_bindi
   }
   m->b.ik_globals=ik;
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,e,&player.view,elf,elf_bytes);
-  if(status&&move.frontier!=0x14fb48)fprintf(stderr,"R203 melee choice %u heat %u status %d frontier %x\n",choice,heat,status,move.frontier);
-  C(((!status&&move.original_returned)||(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x14fb48))&&
+  if(status&&move.frontier!=0x306528)fprintf(stderr,"R203 melee choice %u heat %u status %d frontier %x\n",choice,heat,status,move.frontier);
+  C((choice==2?(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x306528):
+       (!status&&move.original_returned))&&
     word(p+0x2f4)==0x11500&&word(p+0x5f0)==times[high][choice]-1&&m->original_call.complete&&
     m->original_call.motion_offset==word(m->b.resource+row)&&m->original_call.release_previous&&
     m->original_call.flags==2*high&&m->original_call.blend_frames==10&&

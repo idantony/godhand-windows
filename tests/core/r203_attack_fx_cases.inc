@@ -27,5 +27,6 @@
    C(!memcmp(&expected,&init->random,sizeof(expected)));r203_attack_probe_initializers(&update,model,&all_types);put(p+0x2f4,0);r203_attack_stop_cold(&update,&boss->view);
   }
   b->entry.save.bytes[0x1c]=(uint8_t)saved_heat;b->entry.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
+#include "r203_melee_fx_cases.inc"
   C((all_types&((1u<<0)|(1u<<0x1a)))==((1u<<0)|(1u<<0x1a)));puts("PASS R203 1F63:1..4+1B63:C/58:23 exactSEQ batches/trueemitters/shared12+15+18+00+1A Init/nativeStopDrain/strictESP14provider");
  }

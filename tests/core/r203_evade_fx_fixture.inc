@@ -19,11 +19,11 @@ static void verify_r203_evade_fx(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
  const gh_effect_create_bindings impact={.storage={effects,effects->esp_storage,effects->emitter_storage,effects->esp_storage_bytes,effects->emitter_storage_bytes,gh_effect_create_actor_match,effects},.work=work,.random=&init->random,.model=model,.atan_coeff=b->atan_coeff};
  gh_effects_frame_bindings update={.storage=impact.storage,.work=work,.init=init,.current_player=&player.view,.globals=&fg,.profile=&profile,.clock=r203_evade_clock,.clock_context=&clock,.atan_coeff=b->atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=b->actors,.camera=&camera,.display=&display};
  gh_motion_effect_consumer prior_effect=m->b.effect;void*prior_effect_context=m->b.context;m->b.effect=r203_evade_release;m->b.context=(void*)&impact.storage;unsigned observed=0;
- for(unsigned seed=0;seed<2;seed++){
-  gh_game_mt_seed_0030f2b0(&init->random,seed);put(p+0x2f4,0x6b00);put(p+0x6ec,0);p[0x17c3]=0;
+ for(unsigned action=0;action<2;action++)for(unsigned seed=0;seed<2;seed++){
+  gh_game_mt_seed_0030f2b0(&init->random,seed);put(p+0x2f4,action?0x6c00:0x6b00);put(p+0x6ec,0);p[0x17c3]=0;
   gh_enemy202_move move={0};C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&areas,room)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,&impact));
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,a,&player.view,elf,elf_size);if(status)fprintf(stderr,"R203 evade move seed%u status%d pc%X stage%u sample%X\n",seed,status,move.frontier,move.stage,word(p+0x440));C(!status&&move.original_returned);
-  unsigned member=move.reaction_resource_offset==0x1e4c?5:6;C(move.reaction_resource_offset==0x1e4c||move.reaction_resource_offset==0x1e54);observed|=1u<<(member-5);
+  unsigned member=move.reaction_resource_offset==0x1e4c?5:6;C(move.reaction_resource_offset==0x1e4c||move.reaction_resource_offset==0x1e54);observed|=1u<<(2*action+member-5);
   unsigned count=0;gh_effect_emitter_view first={0};for(unsigned i=0;i<256;i++){gh_effect_emitter_view v;if(!gh_effect_create_emitter_at(effects,i,&v)&&v.actor==&boss->view){C(gh_effect_em00_attack_emitter_is_bound(&v)&&word(v.payload+0x18c)==(member<<16|0x63)&&v.part==model->parts);if(!count)first=v;count++;}}fprintf(stderr,"R203 created seed%u member%u count%u queued%u p410%x gate%u time%g window%g call%u/%u/%u sample%x state%x\n",seed,member,count,(unsigned)(p[0x3ae]|p[0x3af]<<8),p[0x410],m->sequence_effect_gate,m->sequence_time,m->sequence_window,move.death_effect_create.active,move.death_effect_create.count,move.death_effect_create.complete,word(p+0x440),word(p+0x2f4));C(count==10&&!gh_effect_create_bind_trail_pools(effects,b->entry.pools));
   const gh_game_mt before=init->random;for(unsigned bad=0;bad<4;bad++){gh_effect_emitter_view changed=first;if(!bad)changed.serial++;if(bad==1)changed.part++;if(bad==2)a->entry.resource.source.generation++;if(bad==3)changed.record.bytes++;C(!gh_effect_em00_attack_emitter_is_bound(&changed));if(bad==2)a->entry.resource.source.generation--;C(!memcmp(&before,&init->random,sizeof(before)));}
   /* Following actor state is not an issuance certificate. Already-created
@@ -47,7 +47,7 @@ static void verify_r203_evade_fx(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
   C(stopped&&age<200&&children&&(types&((1u<<0)|(1u<<2)|(1u<<9)))==((1u<<0)|(1u<<2)|(1u<<9)));fprintf(stderr,"R203 evade63:%u ten emitters all00/02/09 realInit/strict02Move+stop lifetime complete%u\n",member,age);
  }
 #include "r203_attack_fx_cases.inc"
- C(observed==3);m->b.effect=prior_effect;m->b.context=prior_effect_context;m->b.sound=prior_sound;m->b.sound_context=prior_context;m->b.sequence_random=prior_random;
+ C(observed==15);m->b.effect=prior_effect;m->b.context=prior_effect_context;m->b.sound=prior_sound;m->b.sound_context=prior_context;m->b.sequence_random=prior_random;
  C(!gh_enemy_se_banks_destroy(banks));gh_audio_registry_destroy(audio);init->active_camera=prior;C(!gh_scene_at_quit_002c1270(&areas,&pc));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
- puts("PASS R203 actualEM06 both6B SEQ63:5/6 tenemitters/ESP00+02+09/strictESP02Move/originalPauseDrain/ownernegatives");
+ puts("PASS R203 actualEM06 6B/6C SEQ63:5/6 tenemitters/ESP00+02+09/strictESP02Move/originalPauseDrain/ownernegatives");
 }
