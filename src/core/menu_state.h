@@ -15,6 +15,7 @@ typedef struct gh_menu_state {
     int16_t timer;
     uint8_t state;
     uint8_t tables_bound;
+    uint16_t current_message; /* original cMessage+BEE, shared 9401 substitution */
 } gh_menu_state;
 typedef struct gh_id_pair {
     gh_bundle_entry data,texture_data;

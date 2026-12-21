@@ -86,6 +86,8 @@ int gh_bgm_requests_uses_owners(const gh_bgm_requests *,const gh_audio_registry 
 gh_bgm_status gh_bgm_requests_scene_exit_begin(gh_bgm_requests *);
 /* Original player-death BGM fade and controller gate. */
 gh_bgm_status gh_bgm_requests_death_fade_002ca718(gh_bgm_requests *);
+/* Original2D1498 ->2CD500, all unfinished linked nodes: pause at .01. */
+gh_bgm_status gh_bgm_requests_battle_pause_002d1498(gh_bgm_requests *,float frames);
 gh_bgm_status gh_bgm_requests_scene_exit_ready(const gh_bgm_requests *,int *);
 gh_bgm_status gh_bgm_requests_scene_exit_finalize(gh_bgm_requests *);
 gh_bgm_status gh_bgm_requests_release_linked_for_shutdown(gh_bgm_requests *);

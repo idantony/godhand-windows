@@ -120,6 +120,7 @@ typedef struct {
  gh_id_error (*game_over_retry)(void *,uint32_t *frontier);
   gh_id_error (*game_over_return_title)(void *,uint32_t *frontier);
  gh_id_error (*rank_sound)(void *,unsigned program,uint32_t *frontier);
+ gh_menu_state *menu; /* canonical cMessage owner used by scroll146C38 */
 } gh_cockpit_frame_callbacks;
 /* Loads original radar curves and mutable globals3BD6EC..F4/466440..447
  * from file-backed or zero-filled PT_LOAD. These persist across room reset. */
@@ -128,6 +129,8 @@ gh_id_error gh_game_cockpit_bind_frame_elf(gh_game_cockpit *,const void *,size_t
  * release alpha and the canonical readiness store. Stable level0..2.
  * Depleted upgrades, level changes and nonempty HUD SFX remain strict. */
 gh_id_error gh_game_cockpit_heat_move_00142060(gh_game_cockpit *,const gh_boot_work *,const gh_cockpit_frame_callbacks *);
+gh_id_error gh_game_cockpit_scroll_move_00146a18(gh_game_cockpit *,const gh_cockpit_frame_callbacks *);
+
 gh_id_error gh_game_cockpit_move_00140e58(gh_game_cockpit *,const gh_boot_work *,const gh_cockpit_frame_callbacks *);
 gh_id_error gh_game_cockpit_trans_001410a8(gh_game_cockpit *,const gh_boot_work *,const gh_cockpit_frame_callbacks *);
 /* Borrowed SAME original1414..1467 fields for actual1F75B0/1F7680.

@@ -94,6 +94,21 @@ static gh_id_error cache(gh_game_cockpit *s,unsigned o,unsigned count,unsigned f
  for(unsigned i=0;i<count;i++){gh_id_entry *e;TRY(work(s,o,(int)i,field+i*4,&e));
   if(restore_source)TRY(gh_id_entry_restore_source_002aa2d0(base(s,o),e));}return GH_ID_OK;
 }
+/* Actual1468B0 resets source fields on both ID bases. 2AA2D0 does not
+ * write message90; preserve that halfword around the shared source adapter. */
+static gh_id_error scroll_reset_entries_001468b0(gh_game_cockpit *s)
+{
+ const unsigned o=0x1cb0;memset(s->fields+o+0x79,0,4);
+ for(unsigned k=0;k<2;k++){
+  const unsigned b=o+k*0xa0;
+  for(unsigned id=0;id<4;id++){gh_id_entry*e;TRY(work(s,b,(int)id,0,&e));const uint16_t message=e->message;
+   TRY(gh_id_entry_restore_source_002aa2d0(base(s,b),e));e->message=message;
+  }
+  gh_id_entry*first;TRY(work(s,b,0,0,&first));first->pos_y=-50.0f;
+ }
+ w16(s,o+0x102,90);return GH_ID_OK;
+}
+
 /* Actual2ACDC8 pointer lookup, without assuming its texture format/decoding. */
 static gh_id_error texture(gh_game_cockpit *s,uint32_t n,gh_id_view *out){
  const gh_bundle_entry *t=&s->manager->pair[1].texture_data;uint32_t count,off;size_t end;
@@ -149,8 +164,7 @@ static gh_id_error widget(gh_game_cockpit *s,unsigned i,gh_core_save_view save){
  case 7:for(unsigned j=0;j<8;j++){unsigned p=o+0x90+j*0x50;uint32_t bits=0x3bed72ca;TRY(init(s,p,18));memcpy(&base(s,p)->f40,&bits,4);base(s,p)->h44=1;}break;
  case 8:
   TRY(init(s,o,29));TRY(init(s,o+0xa0,30));TRY(cache(s,o,4,o+0x90,0));w16(s,o+0x100,0);
-  memset(s->fields+o+0x79,0,4);for(unsigned j=0;j<4;j++)TRY(hide(s,o,(int)j));TRY(work(s,o,0,0,&e));e->pos_y=-50;
-  for(unsigned j=0;j<4;j++)TRY(hide(s,o+0xa0,(int)j));TRY(work(s,o+0xa0,0,0,&e));e->pos_y=-50;w16(s,o+0x102,90);break;
+  TRY(scroll_reset_entries_001468b0(s));break;
  case 9:TRY(init(s,o,31));TRY(cache(s,o,2,o+0x9c,0));w32(s,o+0x90,0);break;
  case 10:TRY(init(s,o,19));TRY(init(s,o+0xb0,24));break;
  default:return GH_ID_ARGUMENT;
@@ -241,14 +255,14 @@ gh_id_error gh_game_cockpit_on_scroll_00146978(gh_game_cockpit *s,uint16_t messa
  int16_t slot;memcpy(&slot,s->fields+widget+0x100,2);
  if(slot<0)return GH_ID_ARGUMENT;
  if(slot>=4)return GH_ID_OK;
+ w16(s,widget+0xf0+slot*2,(uint16_t)(message+(kind?0x304e:0x30d1)));
  uint8_t *flags=s->fields+widget+0x104;
  if(*flags&2){
   gh_id_entry *entry;
-  TRY(work(s,widget,0,0,&entry));
-  entry->pos_y+=50.0f;
+  TRY(gh_game_cockpit_entry_at(s,widget+0x90,&entry));
+  entry->pos_x=add(entry->pos_x,50.0f); /* original1469E0 writes38, not3C */
  }
  *flags&=(uint8_t)~2u;
- w16(s,widget+0xf0+slot*2,(uint16_t)(message+(kind?0x304e:0x30d1)));
  w16(s,widget+0xf8+slot*2,kind);w16(s,widget+0x100,(uint16_t)(slot+1));
  return GH_ID_OK;
 }
@@ -305,9 +319,8 @@ gh_id_error gh_game_cockpit_room_reset_00140de0(gh_game_cockpit*s,gh_core_save_v
  o=0x1470;w32(s,o+0x90,0);TRY(restart(s,o));TRY(cache(s,o,4,o+0x98,0));w32(s,o+0x94,0);
  o=0x1520;TRY(restart(s,o));TRY(cache(s,o,3,o+0x90,0));
  o=0x15c0;for(unsigned i=0;i<8;i++)TRY(restart(s,o+0x90+i*0x50));memset(s->fields+o+0x33c,255,8);
- /*146878->1468B0, sameoriginalfamilyhide semantics asinitialization. */
- o=0x1cb0;memset(s->fields+o+0x79,0,4);for(int id=0;id<4;id++)TRY(hide(s,o,id));TRY(work(s,o,0,0,&e));e->pos_y=-50;
- for(int id=0;id<4;id++)TRY(hide(s,o+0xa0,id));TRY(work(s,o+0xa0,0,0,&e));e->pos_y=-50;w16(s,o+0x102,90);w16(s,o+0x100,0);TRY(restart(s,o));
+ /*146878->1468B0 restores both actual source sets, retaining typed runs. */
+ o=0x1cb0;TRY(scroll_reset_entries_001468b0(s));w16(s,o+0x100,0);TRY(restart(s,o));
  s->fields[0x1910+0x104]=0;
  o=0x1ae0;TRY(restart(s,o));if(u32(wr+0x594)&0x2000000)for(unsigned i=0;i<4;i++)save.bytes[0x20+i]=(uint8_t)(999999u>>(8*i));
  uint32_t money=u32(save.bytes+0x20);w32(s,o+0x90,money);TRY(cache(s,o,4,o+0x94,0));memset(s->fields+o+0x1b0,0,16);TRY(flag_entry(s,o,2,0x8000000,0));TRY(work(s,o,0,0,&e));e->seed=money;memset(save.bytes+0x24,0,4);s->fields[o+0x1c0]=0;
@@ -764,6 +777,64 @@ static gh_id_error gameplay_move_base(gh_game_cockpit*s,unsigned o,const gh_cock
  if(s->gameplay_error){s->frontier=s->gameplay_error_frontier;return s->gameplay_error;}
  gh_id_error e=frame_move_base(s,o,c);if(e){s->gameplay_error=e;s->gameplay_error_frontier=s->frontier;}return e;
 }
+/* Original146A18 seven states and both real ID29/30 runs. The existing
+ * widget cursor retains state mutations before a suspended ID Move. */
+static gh_id_error scroll_move_reference(gh_game_cockpit*s,const gh_cockpit_frame_callbacks*c)
+{
+ const unsigned o=0x1cb0;uint8_t*p=s->fields+o;unsigned state=p[0x79];
+ int16_t queued;memcpy(&queued,p+0x100,2);
+ if(queued<0||queued>4||state>6)return frame_stop(s,0x146a18);
+ if(!s->widget_step){
+  if(state&&state!=6){const unsigned selected=(p[0xf8]|(unsigned)p[0xf9]<<8)?o+0xa0:o;
+   for(unsigned i=0;i<4;i++){gh_id_entry*e;TRY(work(s,selected,(int)i,o+0x90+i*4,&e));}
+  }
+  gh_id_entry*entry[4];for(unsigned i=0;i<4;i++)TRY(gh_game_cockpit_entry_at(s,o+0x90+i*4,entry+i));
+  const float shift=(p[0x104]&1u)?50.0f:0.0f;p[0x104]&=0xfeu;
+  switch(state){
+  case 0:if(queued)p[0x79]++;break;
+  case 1:{gh_id_entry*e=entry[0];if(!e->source)return frame_stop(s,0x146b64);
+   const float target=frame_number(e->source+0xc),y=add(e->pos_y,10.0f),denominator=add(target,50.0f);
+   if(!isfinite(target)||!isfinite(y)||denominator==0)return frame_stop(s,0x146b70);
+   volatile float quotient=add(target,-y)/denominator;float turn;uint32_t turn_bits=0x4116cbe2;memcpy(&turn,&turn_bits,4);
+   e->pos_y=y;e->rotation_speed=mul(add(1.0f,-quotient),turn);
+   if(y>add(target,shift)){e->rotation_speed=0;e->pos_y=add(target,shift);p[0x79]++;}
+   break;}
+  case 2:{gh_id_entry*e=entry[1];e->scale_x=add(e->scale_x,.3f);e->flags&=~0x08000000u;
+   if(e->scale_x>1.3f){e->scale_x=1.3f;w16(s,o+0x102,90);p[0x79]++;}break;}
+  case 3:{if(!c||!c->menu)return frame_stop(s,0x146c2c);
+   c->menu->current_message=(uint16_t)(p[0xf0]|(unsigned)p[0xf1]<<8);
+   entry[2]->message=0x30f0;entry[2]->flags&=~0x08000000u;
+   const uint16_t remaining=(uint16_t)((p[0x102]|(unsigned)p[0x103]<<8)-1u);w16(s,o+0x102,remaining);
+   if(remaining&0x8000u){entry[2]->flags|=0x08000000u;p[0x79]++;}break;}
+  case 4:{gh_id_entry*e=entry[1];e->scale_x=add(e->scale_x,-.3f);
+   if(e->scale_x<0){e->flags|=0x08000000u;e->scale_x=0;p[0x79]++;}break;}
+  case 5:{gh_id_entry*e=entry[0];e->pos_x=add(e->pos_x,-10.0f);
+   if(e->pos_x<-50.0f){e->pos_y=-50.0f;p[0x79]++;}break;}
+  case 6:
+   if(!queued)return frame_stop(s,0x146d2c);
+   for(unsigned i=0;i<(unsigned)queued-1;i++){
+    w16(s,o+0xf0+i*2,(uint16_t)(p[0xf2+i*2]|(unsigned)p[0xf3+i*2]<<8));
+    w16(s,o+0xf8+i*2,(uint16_t)(p[0xfa+i*2]|(unsigned)p[0xfb+i*2]<<8));
+   }
+   w16(s,o+0xf0+(queued-1)*2,0);w16(s,o+0xf8+(queued-1)*2,0);w16(s,o+0x100,(uint16_t)(queued-1));
+   TRY(scroll_reset_entries_001468b0(s));p[0x79]=0;break;
+  }
+  s->widget_step=1;
+ }
+ state=p[0x79];
+ if(state&&state!=6){gh_id_entry*header;TRY(gh_game_cockpit_entry_at(s,o+0x9c,&header));
+  const int alternate=(p[0xf8]|(unsigned)p[0xf9]<<8)!=0;header->message=(uint16_t)(alternate?0x30c5:0x30f1);
+  TRY(gameplay_move_base(s,alternate?o+0xa0:o,c));
+ }
+ s->widget_step=0;return GH_ID_OK;
+}
+gh_id_error gh_game_cockpit_scroll_move_00146a18(gh_game_cockpit*s,const gh_cockpit_frame_callbacks*c)
+{
+ if(!s||!s->ready||!s->room_ready)return GH_ID_ARGUMENT;fenv_t saved;if(feholdexcept(&saved))return GH_ID_UNSUPPORTED;
+ if(fesetround(FE_TONEAREST)){(void)fesetenv(&saved);return GH_ID_UNSUPPORTED;}
+ gh_id_error result=scroll_move_reference(s,c);if(fesetenv(&saved))return GH_ID_UNSUPPORTED;return result;
+}
+
 /* 143D20 uses an identity-seeded SDK Z,Y,X matrix and multiplies the
  * horizontal displacement as a column vector. Keep the original float
  * operation order under the surrounding binary32 reference environment. */
@@ -1495,8 +1566,7 @@ static gh_id_error gameplay_widget_body(gh_game_cockpit*s,unsigned index,const g
   list[0]=o;return widget_moves(s,c,list,1,0);
  case 7:/*13E0B0 all eight signedcounters-1 genuinely skip work. */
   for(unsigned i=0;i<8;i++)if(s->fields[o+0x33c+i]!=255)return frame_stop(s,0x13e0b0);return GH_ID_OK;
- case 8:/*146A18 coldstate0, no queueditem: clearactual104bit0. */
-  if(s->fields[o+0x79]||(s->fields[o+0x100]|s->fields[o+0x101]))return frame_stop(s,0x146a18);s->fields[o+0x104]&=0xfe;return GH_ID_OK;
+ case 8:return gh_game_cockpit_scroll_move_00146a18(s,c);
  case 9:/*13E4F0 cache9C is a nativeentry, never inferNULL fromraw0. */
   if((u32(w+0x584)&8)||(u32(w+0x58c)&0x80000000))return GH_ID_OK;
   if(!s->widget_step){

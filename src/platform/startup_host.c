@@ -1674,7 +1674,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             .scenario_mode14=s.scenario_bytes_size>0x14?s.scenario_bytes+0x14:NULL,
             .game_over_sound=scene_game_over_sound,.game_over_fade=scene_game_over_fade,
             .game_over_timeout=scene_game_over_timeout,.game_over_retry=scene_game_over_retry,
-            .game_over_return_title=scene_game_over_return_title,.rank_sound=scene_cockpit_rank_sound};
+            .game_over_return_title=scene_game_over_return_title,.rank_sound=scene_cockpit_rank_sound,.menu=&h->menu};
         gh_id_error e=address==0x140e58?gh_game_cockpit_move_00140e58(s.cockpit,&h->work,&callbacks):gh_game_cockpit_trans_001410a8(s.cockpit,&h->work,&callbacks);
         if(e&&frontier)*frontier=gh_game_cockpit_frontier(s.cockpit);
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
@@ -2152,6 +2152,7 @@ static int service_state(gh_startup_host *h,unsigned state)
         b.font=&h->font;b.menu=&h->menu;b.core_bin=h->bundles[0].allocation.pointer;
         b.core_bin_size=h->bundles[0].bytes;b.language=&language->view;
         b.sound_control=&h->sound_control;b.movie_pool=h->movies;
+        b.save_cursor=&h->scene_aux;
         b.room_movie=(gh_movie_platform){h,movie_start,movie_status,NULL,movie_stop,NULL};
         b.fade=&h->fade;b.audio_registry=h->audio;b.em_set_first_byte=&h->em_set_first_byte;
         b.bgm_requests=h->bgm;

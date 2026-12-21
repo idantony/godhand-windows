@@ -785,6 +785,18 @@ gh_bgm_status gh_bgm_requests_abort_pending(gh_bgm_requests*s){
 }
 void gh_bgm_requests_destroy(gh_bgm_requests*s){if(!own(s))return;for(unsigned i=0;i<16;i++)s->requests[i].linked=0;if(gh_bgm_requests_abort_pending(s)==GH_BGM_OK)free(s);}
 
+gh_bgm_status gh_bgm_requests_battle_pause_002d1498(gh_bgm_requests *s,float frames)
+{
+ if(!own(s))return GH_BGM_ARGUMENT;
+ if(!isfinite(frames)||frames<0)return fail(s,0x2cd500,GH_BGM_UNSUPPORTED);
+ for(int i=s->head;i>=0;i=s->requests[i].next){
+  request *q=&s->requests[i];
+  if(u32(q->scalar+0xb0)==2)continue;
+  putf(q->scalar+0xc8,frames);w32(q->scalar+0x98,u32(q->scalar+0x98)|0x100000u);fade(q,.01f,frames);
+ }
+ s->frontier=0;return GH_BGM_OK;
+}
+
 gh_bgm_status gh_bgm_requests_death_fade_002ca718(gh_bgm_requests *s)
 {
  if(!own(s))return GH_BGM_ARGUMENT;
