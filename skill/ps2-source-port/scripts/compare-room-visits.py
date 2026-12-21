@@ -50,6 +50,37 @@ def compare(before, after, transitions_only=False):
     return None
 
 
+def normalize_exit_waits(sequence, final_count):
+    """Keep the route and live timing, normalizing only terminal state 5 waits."""
+    if final_count < 1 or not sequence:
+        raise ValueError("give a positive final live window")
+    aligned = []
+    changes = []
+    offset = 0
+    for index, visit in enumerate(sequence, 1):
+        if "frontier" in visit or "phase" in visit:
+            raise ValueError(f"visit {index} did not complete")
+        states = [list(pair) for pair in visit["states"]]
+        item = dict(visit, states=states, first=visit["first"] - offset)
+        if index == len(sequence):
+            if states[-1][0] != 4 or states[-1][1] < final_count:
+                raise ValueError("missing final live updates")
+            extra = states[-1][1] - final_count
+            states[-1][1] = final_count
+            item["updates"] -= extra
+        elif len(states) >= 2 and states[-2][0] == 4 and states[-1][0] == 5:
+            extra = states[-1][1] - 1
+            states[-1][1] = 1
+        else:
+            extra = 0
+        if extra:
+            changes.append([index, extra])
+            offset += extra
+        item["last"] = visit["last"] - offset
+        aligned.append(item)
+    return aligned, changes
+
+
 def compare_skip(before, after, ordinal, updates):
     """Allow only an exact reduction in one visit's live update count."""
     if not 1 <= ordinal < len(before) or updates <= 0:
@@ -80,22 +111,36 @@ def main():
                         help="Shorten just one visit (numbered from 1) by this many live updates")
     timing.add_argument("--transitions-only", action="store_true",
                         help="Ignore timing but compare rooms, state order and terminal stops")
+    parser.add_argument("--allow-exit-jitter", type=int, metavar="FINAL_COUNT",
+                        help="Compare live timing through a fixed final window, allowing only "
+                             "different exit waits (state 4 then 5) and a longer final tail")
     parser.add_argument("--require-same", action="store_true",
                         help="Return a failure when any visit changes")
 
     args = parser.parse_args()
+    if args.allow_exit_jitter is not None and args.transitions_only:
+        parser.error("choose live timing or transitions only")
     changed = False
     try:
         with args.baseline.open("rb") as f:
             reference = visits(f, args.tag)
+        removed = None
+        if args.allow_exit_jitter is not None:
+            reference, removed = normalize_exit_waits(reference, args.allow_exit_jitter)
         for path in args.candidates:
             with path.open("rb") as f:
                 current = visits(f, args.tag)
+            actual_last = current[-1]
+            notes = {}
+            if args.allow_exit_jitter is not None:
+                current, trim = normalize_exit_waits(current, args.allow_exit_jitter)
+                notes.update(final_count=args.allow_exit_jitter,
+                             omitted_ticks_by_visit=dict(reference=removed, candidate=trim))
             delta = (compare_skip(reference, current, *args.expect_skip) if args.expect_skip
                      else compare(reference, current, args.transitions_only))
             changed |= delta is not None
             print(json.dumps(dict(log=str(path), visits=len(current), first_change=delta,
-                                  last=current[-1])))
+                                  last=actual_last, **notes)))
     except (OSError, KeyError, TypeError, ValueError) as exc:
         parser.error(str(exc))
     return int(args.require_same and changed)

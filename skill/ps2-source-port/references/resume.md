@@ -1,5 +1,23 @@
 # God Hand — active native source-port checkpoint
 
+## Side arenas and Stage 6 doors, 2026-12-21
+
+* Build 7eab6b3c passed 510 native tests and 11 Windows builds. The two
+  private routes and their controls are in docs/PROGRESS.md#boss-returns.
+  Both use local data and run without graphics presentation. Ordinary
+  New Game still reaches the R103 twins.
+* Middle route reached R608 loading. Test with the authored bridge first.
+  Isolate its creator, then the three floating platforms. Restore R607
+  ambient effects and the fresh puzzle branch separately. R600 also needs
+  the UpCut sequence after the short sliding-door completion pulse.
+* Late route reached R100 from R602 via all three R800 returns. Check
+  fresh 2:3C audio and live enemies before lifting the flags. The direct
+  JMP7 control bypasses the actual ride. Do not count it as a gondola run.
+* Exit waits varied even with identical input. Preserve strict comparisons
+  by default. For the paired 27-visit movie runs only, use
+  `--expect-skip 24 5261 --allow-exit-jitter 2500 --require-same`.
+  Keep raw tick totals and verify saves independently.
+
 ## Clear save and warm return, 2026-12-21
 
 * Source fa25cfd4 passed 500 native checks and 11 Windows builds. See

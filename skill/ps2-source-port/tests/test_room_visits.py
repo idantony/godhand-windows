@@ -16,6 +16,36 @@ handoff = run_path(str(Path(__file__).resolve().parents[1] / "scripts" /
                        "check-room-window.py"))["check_handoffs"]
 
 
+class ExitTimingTests(unittest.TestCase):
+    def sample(self, waits=2, final=4, intro=1, movie=5, stop=0):
+        states = [(1, 3)] * intro + [(1, 4)] * movie + [(1, 5)] * waits
+        states += [(2, 3)] + [(2, 4)] * final
+        return visits([record(n, r, s, stop if n == len(states) else 0)
+                       for n, (r, s) in enumerate(states, 1)])
+
+    def test_only_the_exit_wait_and_final_tail_are_trimmed(self):
+        align = tool["normalize_exit_waits"]
+        original = self.sample()
+        a, changes = align(original, 3)
+        self.assertEqual(changes, [[1, 1], [2, 1]])
+        self.assertIsNone(compare(a, align(self.sample(waits=9, final=6), 3)[0]))
+        self.assertIsNotNone(compare(a, align(self.sample(waits=0), 3)[0]))
+        self.assertIsNotNone(compare(a, align(self.sample(intro=2), 3)[0]))
+        self.assertEqual(original, self.sample())
+
+    def test_keep_exact_movie_delta(self):
+        align = tool["normalize_exit_waits"]
+        a, _ = align(self.sample(), 3)
+        b, _ = align(self.sample(waits=7, movie=2), 3)
+        self.assertIsNone(tool["compare_skip"](a, b, 1, 3))
+        self.assertIsNotNone(tool["compare_skip"](a, b, 1, 2))
+
+    def test_stops_and_short_tails_fail(self):
+        for log in [self.sample(stop=1), self.sample(final=0), self.sample(final=2)]:
+            with self.assertRaises(ValueError):
+                tool["normalize_exit_waits"](log, 3)
+
+
 class HandoffTests(unittest.TestCase):
     start = [record(1, 1, 3), record(2, 1), record(3, 1, 5)]
 

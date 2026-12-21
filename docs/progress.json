@@ -2,6 +2,161 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-21",
+    "native_receipt_created_utc": "2026-12-21T02:09:19.246708+00:00",
+    "full_verification_source": "7eab6b3c08b5974cf8f38245aba6afa9d361f52e",
+    "native_tests_passed": 490,
+    "native_steps_passed": 1449,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 510,
+    "native_modules_prepared": 401,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two separate routes on a private Windows CPU probe with development controls, no graphics presentation. All card writes used isolated profiles.",
+    "late_route": {
+      "assisted": true,
+      "via": [
+        "R020",
+        "R101",
+        "R602",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R700",
+        "R702",
+        "R703",
+        "R701",
+        "R704",
+        "R021",
+        "R802",
+        "R800",
+        "R804",
+        "R800",
+        "R805",
+        "R800",
+        "R803",
+        "R800",
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "controls": [
+        "Direct R101 to R602, health floor, defeated masks, encounter and story skips, selected object and ambient suppression, reverb bypass",
+        "Authored door requests on a timer, battle introductions bypassed, direct R800 JMP7 without the gondola event, final bosses skipped, scripted confirmations",
+        "Event-relative neutral reset poll with a live DWM field, accelerated movie decoding"
+      ],
+      "full_ticks": 12654,
+      "skip_ticks": 7393,
+      "staff_movie_frames_decoded": 5260,
+      "staff_update_delta": 5261,
+      "final_r100_updates": {
+        "full": 2546,
+        "skip": 2571
+      },
+      "room_comparison": "The 27 visits agree after accounting for variable exit waits, the staff roll and a shared 2500 update final window.",
+      "save": {
+        "slot": 20,
+        "bytes": 46080,
+        "target": "R100",
+        "unchanged_slots": 3,
+        "matching_except": [
+          "RTC",
+          "checksum"
+        ]
+      }
+    },
+    "middle_route": {
+      "assisted": true,
+      "via": [
+        "R020",
+        "R101",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408",
+        "R403",
+        "R404",
+        "R405",
+        "R409",
+        "R406",
+        "R407",
+        "R401",
+        "R021",
+        "R002",
+        "R021",
+        "R008",
+        "R500",
+        "R507",
+        "R508",
+        "R501",
+        "R503",
+        "R506",
+        "R505",
+        "R504",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R600",
+        "R606",
+        "R607",
+        "R608"
+      ],
+      "controls": [
+        "R101 direct to R300, health floor, defeated masks, scripted interactions and door requests, shortcuts through encounters, results, objectives and prompts",
+        "R600 exit before the cutscene, solved R606 and R607 flags, R607 ambient disabled, R608 bridge and floats suppressed"
+      ],
+      "last_tick": 11035,
+      "frontier": "002C3440",
+      "last_room_live_updates": 0
+    },
+    "independent_stops": [
+      [
+        "R606",
+        "002905D0"
+      ],
+      [
+        "R607",
+        "000004A0"
+      ],
+      [
+        "R607",
+        "00304DB0"
+      ],
+      [
+        "R608",
+        "0030FE68"
+      ],
+      [
+        "R803",
+        "002CB8A0"
+      ],
+      [
+        "R804",
+        "002CB8A0"
+      ],
+      [
+        "R805",
+        "002CB8A0"
+      ]
+    ]
+  },
+  "milestone_fa25cfd4": {
+    "date": "2026-12-21",
     "native_receipt_created_utc": "2026-12-21T01:30:20.046587+00:00",
     "full_verification_source": "fa25cfd486406c9b8eee4e207024aa2e1143f88e",
     "native_tests_passed": 480,

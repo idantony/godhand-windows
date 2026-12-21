@@ -737,6 +737,18 @@ title and from a fresh process with only that record. Carry both runs past
 the first camera and actor updates. An input provider may need a separate
 sample for a reset poll between ordinary ticks.
 
+For long routes, keep strict timing as the default. When asynchronous exit
+waits vary, `scripts/compare-room-visits.py --allow-exit-jitter N` compares
+through the first N consecutive live updates at the end. It reports every
+omitted tick count by visit, retaining one exit tick only for terminal
+4-to-5 transitions. Loading, other live updates, repeat visits and the
+order of transitions must still match. Use `--require-same` to fail on
+changes. A measured movie delta can be specified with `--expect-skip`.
+Check actor state, controls and save contents separately. A room match
+cannot verify those. In a private driver only, schedule an extra neutral
+sample at the observed reset request, log its original and actual tick,
+and move later title inputs by that difference. Reject unexpected polls.
+
 Keep prompt skips local to the target room. A global skip can consume the
 next recorded confirmation and divert a later route. Preserve one control
 with the fight or prop enabled, then use a separate assisted run to advance.

@@ -5,6 +5,66 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="boss-returns"></a>
+## Three arena returns and the R608 approach / 三座战斗房间与 R608 入口
+
+Source `7eab6b3c` passed 490 standard and 20 opt-in native tests. All 11
+Windows targets built. The following runs used a separate, assisted CPU
+probe. They checked state and packets without presenting graphics.
+
+* **Three doors and a clear save.** Starting at the title, the probe took
+  a shortcut from R101 to R602. It passed through the Stage 7 rooms and
+  R802, then went from R800 to R804, R805 and R803 in turn. Each branch
+  used the post-introduction flag with enemies suppressed. The room tasks
+  locked the exit, processed the no-live-enemy path, created message 1000
+  and reopened JMP1. The authored doors returned to points 2, 4 and 6 in
+  R800. The R803 object remained present. The probe used JMP7 directly
+  instead of running the gondola event and skipped the final fights and story.
+* **Two movie schedules.** Both runs wrote slot 20 and reloaded it from
+  the title. The longer run decoded all 5,260 staff movie frames on an
+  accelerated schedule. Its 12,654 ticks included 2,546 R100 updates.
+  Skipping the roll gave 7,393 ticks with 2,571 R100 updates. The 27 room
+  visits matched after allowing for variable exit waits, a difference of
+  5,261 R023 updates and a common final window of 2,500 updates.
+  Both 46,080-byte records passed validation and differed only at the
+  timestamp and checksum. Three earlier slots were unchanged.
+* **Stage 6.** A separate 41-visit route jumped from R101 to R300 and
+  later ran R600, R606 and R607. The R600 pods released their own lights
+  on exit. R607 loaded all 14 objects including both OL20 doors. With
+  the bridge and floats suppressed, R608 stopped during loading at
+  `0x002C3440`, tick 11,035. With the bridge present, object creation
+  stopped at `0x0030FE68`. R608 had no playable updates.
+* **Scope.** These routes use a health floor, enemy masks, event flags,
+  timed interactions and door requests, result confirmations and selected
+  audio, object and effect omissions. The long route skips the R600 exit
+  scene, uses completed gates in R606 and R607, and omits R607 ambience.
+  The arena route also omits three R703 prop types, selected ambience and
+  reverb. A neutral extra poll followed the actual title reset and the
+  display sampler used live DWM counters. The campaigns are separate.
+  Ordinary New Game play is still verified only through the R103 twins.
+
+### 中文记录
+
+源码 `7eab6b3c` 通过 490 项常规和 20 项可选原生测试，11 个 Windows 目标
+均构建成功。以下两条路线使用私有 CPU 测试程序，未显示游戏画面。
+
+* 第一条从 R101 跳至 R602，经第七关和 R802 抵达 R800。依次进入 R804、
+  R805 和 R803，使用演出后标记并清敌。脚本锁门、生成 1000 号提示、撤去
+  遮挡层，再通过原门回到 R800 的 2、4、6 号点。R803 的物件完整保留。
+  测试直接请求 7 号出口，跳过缆车演出、最终战及剧情。
+* 两次测试均写入第 20 槽，返回标题后读回 R100。加速解码全部 5,260 帧片尾
+  时共运行 12,654 帧，跳过时共 7,393 帧。逐次对照 27 次房间访问，扣除
+  退出等待差异、片尾的 5,261 次更新，并取读档后共同的前 2,500 次更新，
+  房间顺序与更新时长一致。两份 46,080 字节通关档均通过校验，仅时间与
+  校验字段不同。原有三份存档未改动。
+* 另一条从 R101 跳至 R300，累计访问 41 次房间。R600 的同类物件可独立
+  释放各自的灯光。R607 的 14 个物件全部加载，包括两扇门。测试跳过 R600
+  出口演出、预设 R606 和 R607 机关状态、关闭 R607 环境特效。R608 保留桥
+  时停在物件创建，跳过桥与浮台后停在初始化，尚未进入可操作状态。
+* 两条路线还使用锁血、清敌、事件标记、定时交互和门请求、自动确认以及部分
+  音效和物件跳过。重置时根据实际请求补一次中立输入并采样桌面刷新。普通新
+  游戏无辅助路线的验证点仍在 R103 双首领战。
+
 <a id="clear-save"></a>
 ## Clear saves and reloads / 通关存档与重新读档
 
