@@ -1,4 +1,4 @@
-"""Check continuous enemy defeats, money and an alive player callback pause/resume.
+"""Check continuous defeats followed by player recovery or a direct room exit.
 
 Only standard QA/native observations are consumed. A callback pause is evidence
 of an outro-shaped suspension, not proof of its event ID or first-view save bit.
@@ -49,7 +49,7 @@ def frames(lines):
 
 
 def check(lines, room, stamps=(0, 1, 2), money_delta=None,
-          idle_entry=0x10BE18, idle_state=(0, 0, 1), min_pause=2):
+          idle_entry=0x10BE18, idle_state=(0, 0, 1), min_pause=2, exit_room=None):
     require(natural(room) and stamps and len(set(stamps)) == len(stamps) and
             all(natural(x) for x in stamps), "invalid room/stamps")
     require(money_delta is None or (natural(money_delta) and money_delta > 0),
@@ -57,6 +57,8 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
     require(natural(min_pause) and min_pause >= 2, "minimum pause must be >=2")
     require(natural(idle_entry) and idle_entry > 0 and len(idle_state) == 3 and
             all(natural(x) and x <= 255 for x in idle_state), "invalid idle state")
+    require(exit_room is None or (natural(exit_room) and exit_room != room and money_delta is None),
+            "direct exit needs a different room and no reward assertion")
     identities, killed, retired = {}, {}, set()
     start = previous = pause = restored = None
     epoch = initial_money = money = continues = None
@@ -77,6 +79,30 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
         require(state is not None, "missing player state at tick %s" % tick)
         require(natural(state.get("room")) and natural(state.get("state")),
                 "invalid room/state at tick %s" % tick)
+        if exit_room is not None and (state["room"] != room or state["state"] == 5):
+            # Some outros return control on the first teardown update.
+            # Require a complete transition, even when the next room unloads PL.
+            require(len(killed) == len(stamps) and pause is not None and previous,
+                    "transition before the live group finished its outro")
+            replay = group.get(REPLAY) or {}
+            require(tick == previous["tick"] + 1 and state.get("scene") == previous["scene"] + 1 and
+                    state.get("frontier") == "00000000" and replay.get("retry_ready") == 0 and
+                    replay.get("continue_count") == continues, "gap, frontier or retry during exit")
+            if state["room"] != room:
+                require(restored is not None and state["room"] == exit_room and state["state"] == 3,
+                        "wrong destination or missing teardown")
+                departure = {"tick": tick, "room": exit_room, "state": state["state"]}
+                break
+            player = state.get("player")
+            require(isinstance(player, list) and len(player) == 6 and all(natural(x) for x in player) and
+                    player[0] > 0 and idle(player) and player[1] == pause["updates"] + 1 and
+                    tick - pause["tick"] >= min_pause, "incomplete or unstable teardown recovery")
+            if restored is None:
+                restored = tick
+                final_money = money
+            previous, end = state, tick
+            continue
+        require(exit_room is None or restored is None, "teardown reversed")
         if state["room"] != room or state["state"] == 5:
             require(restored is not None, "left room before outro recovery")
             require(tick == previous["tick"] + 1, "missing tick before departure")
@@ -161,6 +187,7 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
                 if player[2] == 0:
                     require(player[1] == pause["updates"], "player advanced during callback pause")
                 else:
+                    require(exit_room is None, "expected direct exit, got playable recovery")
                     require(tick - pause["tick"] >= min_pause and idle(player) and
                             player[1] == pause["updates"] + 1,
                             "outro did not resume alive idle on the next player update")
@@ -174,6 +201,7 @@ def check(lines, room, stamps=(0, 1, 2), money_delta=None,
     require(start is not None, "requested enemy group never observed")
     require(len(killed) == len(stamps), "not all requested enemies reached zero HP")
     require(restored is not None, "no complete post-defeat callback pause/resume")
+    require(exit_room is None or departure is not None, "truncated during teardown")
     return {"room": room, "epoch": epoch, "first": start, "last": end,
             "enemies": [{"stamp": s, "identity": list(identities[s]), "zero": killed[s]}
                         for s in stamps],
@@ -216,6 +244,30 @@ def selftest():
     good = run(sample())
     require(good["recovered_idle"] == 7 and good["departure"]["room"] == 8,
             "positive selftest failed")
+    def transfer(fault=""):
+        rows = sample()
+        for prefix, row in rows:
+            tick = row["tick"]
+            if prefix == NATIVE and tick >= 7:
+                row["state"] = 3 if tick == 9 else 5
+                row["player"][1] = 14
+                if fault == "wrong_room" and tick == 9:
+                    row["room"] = 12
+                if fault == "advanced" and tick == 8:
+                    row["player"][1] += 1
+            if prefix == REPLAY and fault == "retry" and tick == 8:
+                row["retry_ready"] = 1
+        return check((p + b" " + json.dumps(r).encode() for p, r in rows
+                      if fault != "truncated" or r["tick"] != 9), 7, exit_room=8)
+
+    require(transfer()["departure"] == {"tick": 9, "room": 8, "state": 3},
+            "direct exit selftest failed")
+    for fault in ("truncated", "retry", "wrong_room", "advanced"):
+        try:
+            transfer(fault)
+        except ValueError:
+            continue
+        raise AssertionError("exit mutation accepted: " + fault)
     mutations = {
         "revived": lambda p, r: r.update(hp=5) if p == ENEMY and r["tick"] == 3 and r["stamp"] == 0 else None,
         "replaced": lambda p, r: r.update(handle=99) if p == ENEMY and r["tick"] == 3 and r["stamp"] == 0 else None,
@@ -241,7 +293,7 @@ def selftest():
         except ValueError:
             continue
         raise AssertionError("mutation accepted: " + name)
-    return {"selftest": "passed", "positive": 1, "rejected_mutations": len(cases)}
+    return {"selftest": "passed", "positive": 2, "rejected_mutations": len(cases) + 4}
 
 
 def main():
@@ -253,6 +305,8 @@ def main():
     parser.add_argument("logs", type=Path, nargs="+")
     parser.add_argument("--stamps", type=int, nargs="+", default=[0, 1, 2])
     parser.add_argument("--money-delta", type=int)
+    parser.add_argument("--exit-room", type=lambda x: int(x, 0),
+                        help="check idle resumption on teardown and transfer into this room")
     parser.add_argument("--idle-entry", type=lambda x: int(x, 0), default=0x10BE18)
     parser.add_argument("--idle-state", type=int, nargs=3, default=[0, 0, 1])
     parser.add_argument("--min-pause", type=int, default=2)
@@ -262,7 +316,7 @@ def main():
         try:
             with path.open("rb") as log:
                 result = check(log, args.room, tuple(args.stamps), args.money_delta,
-                               args.idle_entry, tuple(args.idle_state), args.min_pause)
+                               args.idle_entry, tuple(args.idle_state), args.min_pause, args.exit_room)
             results.append({"log": str(path), "status": "passed", **result})
         except (ValueError, KeyError, TypeError, OSError) as error:
             results.append({"log": str(path), "status": "rejected", "reason": str(error)})

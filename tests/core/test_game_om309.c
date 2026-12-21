@@ -422,7 +422,10 @@ static void check_r204_scenery(gh_disc *disc,const uint8_t *elf,size_t elf_size)
  puts("PASS real R204 OMS16/17 OM358/35B: original600-byte constructors, packet Init, complete Move/no-MT, six ownership negatives each, class state dispatch distinction, full registry/resource/model retirement");
 }
 
+/* The stone voice target supplies its own recording backend. */
+#ifndef GH_TEST_R206_STONE_VOICE
 #include "r202_graves_break_fixture.inc"
+#endif
 static void check_stage2_static(gh_disc *disc,const uint8_t *elf,size_t elf_size,int graves)
 {
  const unsigned room_id=graves?0x202:0x201,object_count=graves?6:10,file_count=graves?6:4;
@@ -511,7 +514,9 @@ static void check_stage2_static(gh_disc *disc,const uint8_t *elf,size_t elf_size
    memset(player.alias_f0,0,12);
   }
  }
+#ifndef GH_TEST_R206_STONE_VOICE
  if(graves){const gh_effect_release_bindings storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emitters,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=effects};check_r202_graves_break(disc,elf,elf_size,&factory,&room,&env,runtime,storage,&tables,&camera);}
+#endif
  gh_collision_scroll_mutation scroll={0};gh_om300_retire_bindings rb={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,
   .effects={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emitters,.emitter_bytes=0x26060}};
  for(unsigned i=0;i<object_count;i++){

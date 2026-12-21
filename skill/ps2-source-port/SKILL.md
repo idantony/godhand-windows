@@ -780,6 +780,20 @@ its live selection and phase. Require the room change and fresh player
 input in the destination. A direct transfer can test the destination
 in isolation but cannot verify the door.
 
+If the fight hands off directly to results, use
+`scripts/check-combat-outro.py ROOM A.log B.log --exit-room RESULTS`.
+Require every live enemy to reach zero before the callback pause, the
+first idle update during teardown and an uninterrupted transfer. Keep
+money assertions on the separate playable recovery path. Swap defeat
+order in another run to exercise different attacks and retirement order.
+
+When adding an encounter to a long replay, compare the first destination
+update to the previous recording. Shift only later absolute inputs,
+including extra polls. Convert the observed tick to the input tape's
+origin before cutting. Leave earlier inputs and room-relative triggers
+unchanged. Require the first route divergence to fall inside the edited
+encounter. Replay both credits paths through a new room and a save.
+
 For a grab or unavoidable attack, replay the same checkpoint with
 no input, with an escape input, and with a lethal health setup.
 A health floor can keep a long test alive. Disable it in death and
