@@ -5,6 +5,43 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="six-rooms"></a>
+## 2026-12-22 · Enemy entry and combat / 敌人入场与战斗
+
+Revision `f576f74c` passed 555 standard and 23 optional native tests.
+All 11 Windows build targets passed verification. Two private CPU replays
+from an R200 checkpoint varied the exit timing in R600. Both reached the
+ending and returned to active R100 with 100 HP, at ticks 34,424 and 34,295.
+Both lost all HP while idle, reached tick 37,690 and released their resources.
+
+* Each run pre-marked 18 enemy placements as defeated, down from 35. The
+  first recorded four enemies updating in R407, 14 in R600, ten in R607
+  and five in R608. Neither replay exercised the R702 fight.
+* A separate test checked 23 placements in six rooms and rejected 138
+  altered configurations. Native initialization completed for 22. The R605
+  enemy still needs its OM3B8 child. An R607 grab reduced player HP from
+  100 to 60 in a focused replay.
+* When testing for active opponents, the native code recognizes the short
+  EM30 and EM31 objects by type, virtual table and size. It treats a missing
+  status field as inactive. The original access would exceed their allocation.
+* The replays used positioning, HP and attack controls, pre-marked defeats,
+  gate and event skips, selective effects and sound skips, and ending controls.
+  Ordinary progression and uninterrupted graphics and sound remain unverified.
+
+版本 `f576f74c` 通过 555 项常规测试、23 项可选测试和 11 个 Windows 构建目标的验证。
+两次无画面回放均从 R200 检查点出发，改变了 R600 的离场时机。到达结局后，
+分别在第 34,424 和 34,295 帧回到可操作的 R100，玩家生命均为 100。
+随后待机期间生命归零。两次都运行到第 37,690 帧并完成资源清理。
+
+* 每次预设击败从 35 条减到 18 条。第一次回放中，R407、R600、R607 和 R608
+  分别有 4、14、10 和 5 名敌人实际更新。两次都没有触发 R702 的战斗。
+* 独立测试核对了六个房间的 23 条配置，拒绝了 138 种改动。其中 22 条完成原生初始化，
+  R605 还缺关联物件 OM3B8。另一次 R607 专项回放中，敌人的抓技使玩家生命从 100 降到 60。
+* 原版检查敌人是否激活时，会读到 EM30、EM31 对象分配范围之外。
+  原生代码核对这两种短对象的类型、虚表和实际大小后，将缺失的状态字段按未激活处理。
+* 回放使用了定位、血量与攻击控制、预设击败、开门与事件跳过、部分特效和声音跳过，
+  以及结局控制。普通操作推进和连续画面、声音仍待验证。
+
 <a id="room-exits"></a>
 ## 2026-12-22 · Room exits and later encounters / 房间切换与后期战斗
 

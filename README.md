@@ -9,11 +9,11 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Two assisted replays from Stage 2 reached the ending and returned to R100 with 100 HP.**
-The runs used different R601 exit timings. Both pre-marked 35 enemy placements
-as defeated, down from 80. Nine enemies updated in R802. Neither run exercised
-the R702 encounter. Continuous play without shortcuts remains unverified.
-[Replay results and test scope](docs/PROGRESS.md#room-exits)
+**Two assisted Stage 2 replays reached the ending and returned to R100 with 100 HP.**
+Each run pre-marked 18 enemy placements as defeated, down from 35. The first
+recorded 14 enemies updating in R600 and ten in R607. Both runs used shortcuts
+and ran without graphics. Continuous play with ordinary controls remains unverified.
+[Replay results and test scope](docs/PROGRESS.md#six-rooms)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -718,9 +718,9 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **两次辅助回放都从第二关到达结局，并以 100 点生命返回 R100。**
-两次测试在 R601 的离场时机不同，预设击败均从 80 条减到 35 条。R802 有 9 名敌人实际更新，
-R702 的战斗尚未触发。无辅助连续通关仍待验证。
-[回放结果与测试范围](docs/PROGRESS.md#room-exits)
+每次预设击败从 35 条降到 18 条。第一次回放中，R600 和 R607 分别有 14 和 10 名敌人实际更新。
+两次测试都用了流程捷径，未开启画面。普通操作连续通关仍待验证。
+[回放结果与测试范围](docs/PROGRESS.md#six-rooms)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

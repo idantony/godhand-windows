@@ -2,6 +2,122 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T02:59:04.027256+00:00",
+    "full_verification_source": "f576f74cadec9d5ad09533e3f3f8e710a7270ed2",
+    "replay_source": "f576f74cadec9d5ad09533e3f3f8e710a7270ed2",
+    "native_tests_passed": 555,
+    "native_steps_passed": 1603,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 578,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "All build and test counts refer to the same source revision. Two private CPU replays from R200 to the ending and back used the assistance listed below. A removed pre-mark does not imply an enemy was activated or defeated.",
+    "ordinary_new_game": "Earlier inputs reached R103 on one build and ended in R102 on another. Ordinary play through the game remains unverified.",
+    "assisted_route": {
+      "start": "R200 checkpoint",
+      "premarked_room_rows": 18,
+      "masked_by_room": {
+        "R603": 5,
+        "R506": 4,
+        "R803": 3,
+        "R407": 1,
+        "R608": 1,
+        "R605": 1,
+        "R703": 1,
+        "R704": 1,
+        "R804": 1
+      },
+      "previous_premarked_room_rows": 35,
+      "observed_enemy_stamps": {
+        "R206": 9,
+        "R400": 7,
+        "R402": 14,
+        "R405": 8,
+        "R407": 4,
+        "R408": 2,
+        "R409": 0,
+        "R500": 7,
+        "R501": 1,
+        "R503": 7,
+        "R505": 0,
+        "R506": 0,
+        "R507": 6,
+        "R508": 10,
+        "R600": 14,
+        "R601": 16,
+        "R603": 0,
+        "R604": 6,
+        "R606": 18,
+        "R607": 10,
+        "R608": 5,
+        "R700": 5,
+        "R701": 5,
+        "R702": 0,
+        "R802": 9,
+        "R803": 0,
+        "R805": 0
+      },
+      "consecutive_zero_hp": 13,
+      "last_two_zero_hp_ticks": [
+        30531,
+        33652
+      ],
+      "cap": 37690,
+      "final_room": "R100",
+      "final_frontier": "00000000",
+      "presentation": false,
+      "assistance": [
+        "recorded controls, positioning and warps",
+        "HP, enemy timing, rank and attack controls",
+        "enemy pre-defeats, event and gate shortcuts",
+        "skipped bombs, selected audio and effects, ending and credits shortcuts",
+        "low HP for two R400 opponents and a shortened R702 visit"
+      ],
+      "return_to_active_r100_tick": 34424,
+      "return_hp": 100,
+      "hp_after_idle_at_cap": 0,
+      "second_run": {
+        "r600_exit_delay": 28,
+        "return_to_active_r100_tick": 34295,
+        "return_hp": 100,
+        "last_two_zero_hp_ticks": [
+          30402,
+          33523
+        ],
+        "hp_after_idle_at_cap": 0
+      }
+    },
+    "focused_checks": {
+      "removed_premarks_by_room": {
+        "R407": 5,
+        "R600": 5,
+        "R608": 4,
+        "R607": 3
+      },
+      "mixed_rooms": [
+        "R407",
+        "R506",
+        "R603",
+        "R605",
+        "R608",
+        "R803"
+      ],
+      "placements": 23,
+      "rejected_mutations": 138,
+      "native_initializations": 22,
+      "pending_child": "R605 OM3B8",
+      "r607_grab_hp": [
+        100,
+        60
+      ]
+    }
+  },
+  "milestone_122c1e29": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T01:57:42.529748+00:00",
     "full_verification_source": "122c1e29df576c6a946e1f64e18aa1bcec5fcf1a",
     "replay_source": "122c1e29df576c6a946e1f64e18aa1bcec5fcf1a",
