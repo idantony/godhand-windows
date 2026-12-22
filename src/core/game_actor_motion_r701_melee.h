@@ -10,8 +10,10 @@ static inline int gh_r701_melee_resource(const gh_actor_motion_bindings *b, unsi
   const gh_enemy_entry *e = b->model->enemy_entry;
   return (dep == 0x216 && e->request.dependency_kind == 0x216) ||
          (dep == 0x22a && e->request.dependency_kind == 0x203 && e->request.dependency_flags == 1) ||
-         (dep == 0x224 && e->request.entry_number == 2 && e->request.dependency_kind == 0x224 &&
-          e->request.dependency_flags == 1 && e->request.appearance == 4);
+         /* All original EM24 EMS2/3/12/19 use the same21C2A4 selector.
+          * gh_r701_em1d_binding already verifies each complete authored EMS
+          * row, TXE/MD selection, live registration and own resource epoch. */
+         (dep == 0x224 && e->request.dependency_kind == 0x224);
 }
 static inline int gh_r701_melee_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                            uint32_t start, unsigned blend, uint16_t flags)

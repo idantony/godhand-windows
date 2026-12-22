@@ -110,6 +110,7 @@ struct voice {
  const gh_enemy_entry *r804_player17_entry;gh_room_pools *r804_player17_pools;
  uint32_t r804_player17_handle;const uint8_t *r804_player17_root;
  uint8_t registered_r801_wait,registered_boss_step,registered_r801_a9,registered_r801_positioned,registered_r801_ac_core,registered_r801_aaab_core;
+ uint8_t registered_r701_entry_room;
  uint8_t r202_take;
  uint8_t registered_em56_adx,registered_r704_adx,registered_r704_periodic,registered_r704_fall;
  size_t finite_resource_bytes,finite_sample_tail_bytes;
@@ -3958,6 +3959,14 @@ static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  gh_bundle_entry md;int32_t bank=-1;
  if(gh_enemy_bundle_find(data,bytes,"MD",entry->initialize.model.occurrence,&md)||
     md.bytes!=v->model->script.bytes||md.size!=v->model->script.size)return 0;
+ /*Literal source-bank2 from a certified actor SEQ keeps the room archive,
+  *rather than being resolved as that actor's local SES bank. Native model,
+  *MD span and captured resource epoch were verified above. */
+ if (v->registered_r701_entry_room && v->requested_bank == 2 && v->info.bank == 2 &&
+     v->requested_program == 0xfa && v->model->work && v->model->work->room == 0x701) {
+   const char *archive = NULL;
+   return !gh_audio_external_path(s->registry, 2, &archive) && archive && !strcmp(archive, "se/r701.afs");
+ }
  if(!v->info.bank||v->registered_r801_a9)return gh_audio_startup_ready(s->registry,0,0,0);
  return gh_enemy_se_banks_uses_registry(entry->b.banks,s->registry)&&
     !gh_enemy_se_resolve_002cb418(entry->b.banks,w(v->model->root.bytes+0x564),&bank)&&bank==v->info.bank;
@@ -5147,6 +5156,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
            !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r703_em1f_melee_voice(v, origin, sample->data);
   }
+  if (r701_em26_entry_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r701_em26_entry_voice(v, origin, sample->data);
+  }
   if (r701_em03_recovery_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r701_em03_recovery_voice(v, origin, sample->data);
@@ -5586,6 +5599,8 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
    const int r202_run_step = r202_locomotion_step(v, origin);
    const int boss_step = boss_step_origin(v, origin);
    const int a9_ground = r801_a9_ground(v, origin);
+   const int r701_room_entry=origin->source_bank==2&&r701_em26_entry_voice(v,origin,NULL);
+   v->registered_r701_entry_room=(uint8_t)r701_room_entry;
    v->registered_r801_a9 = (uint8_t)a9_ground;
    const int r202_step =
        origin->source_program == 0xae && step_owner && v->request_key == &step_owner->pending_sound &&
@@ -5598,6 +5613,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
        (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model && v->model->work &&
        v->model->root.bytes && v->model->root.size >= 0x568 &&
        (r202_step || r202_run_step || boss_step || r508_arrival_local_step(v, origin) ||
+        r701_family_grab_voice(v, origin, NULL) ||
         r702_em01_family_voice(v, origin, NULL) || r702_em25_melee_voice(v, origin, NULL) ||
         r702_em24_melee_voice(v, origin, NULL) || r702_md2_melee_voice(v, origin, NULL) ||
         r702_ordinary_voice(v, origin, NULL) || r702_arrival_voice(v, origin, NULL) ||
@@ -5607,11 +5623,11 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
         (v->model->work->room == 0x203 && h(v->model->root.bytes + 0x2fe) == 0x206 &&
          w(v->model->root.bytes + 0x564) == 0x20b)) &&
        !h(v->model->root.bytes + 0x424) && origin->program == 0x11 && v->info.bank != 0;
-   if ((origin->source_bank != 0 && origin->source_bank != 1 && !a9_ground) || origin->source_flags ||
+   if ((origin->source_bank != 0 && origin->source_bank != 1 && !a9_ground && !r701_room_entry) || origin->source_flags ||
        origin->variations || (!literal && !mapped_core && !local_step) ||
        origin->program != v->requested_program ||
        (origin->source_bank == 1 ? origin->bank != 1
-                                 : (!local_step && !a9_ground && (origin->bank != 0 || v->info.bank != 0))))
+                                 : (!local_step && !a9_ground && !r701_room_entry && (origin->bank != 0 || v->info.bank != 0))))
      return;
    v->registered_boss_step = (uint8_t)(boss_step && local_step);
    FINITE_STAGE(3);

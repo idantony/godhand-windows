@@ -76,9 +76,19 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,uint32_t fla
   C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&s->r701_frontier==0x126770&&!running(s));
   C(u32(save.bytes+0x68)==2&&!u32(room_r701_free(s,4))&&u32(s->room_state.active+4)==flags);
  }else{
+  /* Bank 1 is unloaded in this fixture. The original nearest-point scan
+   * must reach the first effect request, without committing a spawn. */
+  C(!s->effects.resources[1].tbl0.bytes&&!s->effects.resources[1].tbl1.bytes);
+  uint32_t wave_pc=0;
+  w32(room_r701_free(s,5),6);
+  C(!room_r701_spawn_wave(s,s->module.vectors.r701_1a80[1],&wave_pc)&&!wave_pc);
+  w32(room_r701_free(s,5),0);
+  w32(room_r701_free(s,0),12);
+  C(room_r701_spawn_wave(s,s->module.vectors.r701_1a80[1],&wave_pc)&&wave_pc==0x7c0);
+  w32(room_r701_free(s,0),0);
   for(unsigned n=0;n<480&&!s->r701_frontier;n++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!room_r701_move(s,&pc));
-  C(s->r701_frontier==0x900&&u32(room_r701_free(s,3))==1&&!u32(room_r701_free(s,0))&&!u32(room_r701_free(s,1))&&!u32(room_r701_free(s,5)));
-  C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==0x900&&!strcmp(gh_game_services_frontier_module(s),"r701.rel"));
+  C(s->r701_frontier==0x306838&&u32(room_r701_free(s,3))==1&&!u32(room_r701_free(s,0))&&!u32(room_r701_free(s,1))&&!u32(room_r701_free(s,5)));
+  C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==0x306838&&!gh_game_services_frontier_module(s));
  }
  C(hash(raw,room_bytes)==source_hash&&!memcmp(&before,&init->random,sizeof(before)));
  C(!gh_scenario_quit_002c32c0((gh_scene_scenario_view){s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},s->scenario_threads,&pc)&&!gh_task_threads_destroy(s->scenario_threads));
@@ -86,6 +96,6 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,uint32_t fla
  C(!gh_om_factory_release(&s->om_factory)&&!gh_scene_dynamic_release(&s->dynamic_objects)&&!gh_scene_actors_reset_0012e800(&s->scene_tables)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&s->collision_pairs));
  gh_game_objects_destroy(s->room_objects);gh_game_objects_destroy(s->objects);free(weapon);
  C(!gh_game_title_player_release(&s->title_player)&&!gh_game_room_pools_release(&s->pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(init);free(raw);free(s);
- printf("PASS R701 flags%08X originalREL/AT/realom5a/Initretry/zeroMT/cleanup; %s\n",flags,(flags&0x80000000u)?"real AT3 button/action scheduled R704 jump":flags==0x08000000u?"real AT3 card entry/playerAbort frontier, no cards consumed":"scheduled nearest-wave original900 frontier");
+ printf("PASS R701 flags%08X originalREL/AT/realom5a/Initretry/zeroMT/cleanup; %s\n",flags,(flags&0x80000000u)?"real AT3 button/action scheduled R704 jump":flags==0x08000000u?"real AT3 card entry/playerAbort frontier, no cards consumed":"nearest-wave effect request without bank 1, counters unchanged");
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);check(d,elf,(size_t)n,0);check(d,elf,(size_t)n,0x08000000u);check(d,elf,(size_t)n,0x88000000u);free(elf);gh_disc_close(d);return 0;}

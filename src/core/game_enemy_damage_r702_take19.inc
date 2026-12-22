@@ -75,6 +75,13 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
   const int em24 = gh_r702_em24_binding(&m->b);
   if (!em24 && !gh_r702_em25_binding(&m->b))
     return 0;
+  /*211C08 leaves phase2 after the facing test, before the next
+   * turn C1 is issued. Take19 can interrupt the real retained1560
+   * idle at that boundary. The registered receiver and original
+   * interval/contact/power checks remain in gh_r702_hit19. */
+  if (incoming && em24 && word(incoming + 0x2f4) == 0x00020000u && m->blend_frames == 10 &&
+      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1560))
+    return 1;
   if (incoming && incoming[0x2f6] != 1)
     return 0;
   const unsigned state = incoming ? half(incoming + 0x2f4) : 0;

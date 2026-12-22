@@ -168,13 +168,13 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
             if(status)return status;
         }
     }
-    /*2147D0 still calls262AA8 after2705D8 has cleared the action.
-     * With PL00 dead,262BAC returns0 after the original home/timer
-     * checks. Keep the completed native CC/D4 C1 and its EMS generation;
-     * do not invent an attack or bypass those earlier checks. */
-    const int r702_dead_player_sidestep =
+    /*214D10 calls262AA8 after2705D8 has cleared the action, for
+     * both live and dead PL00. Authenticate the retained CC/D4 C1 and
+     * EMS generation here; the original common selector owns the HP
+     * check at262BAC and the live player's later attack decisions. */
+    const int r702_retained_sidestep =
         s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 109 && !word(p + 0x2f4) && s->player &&
-        s->player->size >= 0x54c && (int16_t)half(s->player->bytes + 0x54a) <= 0 && positive_hp(p) &&
+        s->player->bytes && s->player->size >= 0x54c && positive_hp(p) &&
         gh_r702_plain_binding(&s->runtime.motion->b) && registered_stage6_owner(s, p) &&
         registered_own_motion_resource(s) && !s->runtime.timers->held && !s->runtime.timers->loose &&
         !s->runtime.timers->room_weapon_handle && !s->runtime.timers->room_weapon_stage &&
@@ -182,7 +182,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
         (bound_recovery_row(s, 0xcc) || bound_recovery_row(s, 0xd4)) &&
         completed_interval_sample(s->runtime.motion, p, 0);
-    if (r702_dead_player_sidestep ||
+    if (r702_retained_sidestep ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||

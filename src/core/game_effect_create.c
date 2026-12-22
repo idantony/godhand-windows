@@ -6603,28 +6603,38 @@ static int r400_ambient_effect_owner(const gh_actor_model *model, const gh_title
 
 unsigned gh_effect_enemy_ambient_member(const gh_actor_model *model,const gh_title_player_view *actor)
 {
- if(!registered_enemy_resource_owner(model,actor))return 0;
- const gh_enemy_entry *entry=model->enemy_entry;
- /* 445000[248-200] ->268720 chooses CORE58:6D, retaining EM10/MD1. */
- if(r400_ambient_effect_owner(model,actor))return 0x6d;
- if (model->work && model->work->room == 0x702 && entry->request.object_kind == 0x21e &&
-     gh_enemy_stage7_is_cem00_entry(&entry->request, 0x702)) {
-   /* 445000 uses the exchanged dependency, not the original EMS model. */
-   switch (w(actor->bytes + 0x564)) {
-   case 0x201:
-   case 0x228:
-     return 0xb;
-   case 0x20d:
-     return 0xc;
-   /*445000[224-200] ->2686E4 passes CORE58:D. */
-   case 0x224:
-     return 0xd;
-   case 0x225:
-   case 0x24d:
-     return 0x6d;
-   default:
-     return 0;
-   }
+  /*290770 unlinks the manager before208BE0's final2685D0. The
+  * original ambient table still consumes that marked body. Its room
+  * object, MD and source generation survive until physical mode3;
+  * keep them via the existing mark-consumed death-tail capability. */
+  const int retained_r702_tail =
+      model && actor && model->enemy_entry && actor == &model->enemy_entry->object.view &&
+      actor->bytes == model->root.bytes && actor->size == model->root.size &&
+      actor->original_vtable214 == 0x4479c8 && gh_enemy_entry_model_has_r702_death_tail_resource(model);
+  if (!registered_enemy_resource_owner(model, actor) && !retained_r702_tail)
+    return 0;
+  const gh_enemy_entry *entry = model->enemy_entry;
+  /* 445000[248-200] ->268720 chooses CORE58:6D, retaining EM10/MD1. */
+  if (r400_ambient_effect_owner(model, actor))
+    return 0x6d;
+  if (model->work && model->work->room == 0x702 && entry->request.object_kind == 0x21e &&
+      gh_enemy_stage7_is_cem00_entry(&entry->request, 0x702)) {
+    /* 445000 uses the exchanged dependency, not the original EMS model. */
+    switch (w(actor->bytes + 0x564)) {
+    case 0x201:
+    case 0x228:
+      return 0xb;
+    case 0x20d:
+      return 0xc;
+    /*445000[224-200] ->2686E4 passes CORE58:D. */
+    case 0x224:
+      return 0xd;
+    case 0x225:
+    case 0x24d:
+      return 0x6d;
+    default:
+      return 0;
+    }
  }
  if(entry->request.object_kind!=0x202)return 0;
  /* The factory keeps the authored MD occurrence when +564 becomes 0227.

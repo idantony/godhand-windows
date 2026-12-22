@@ -163,9 +163,14 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
  const float scale = floating(source + 0x1e0);
  if (!authored_actor_scale(c, scale) ||
      (scale != 1.0f && part < 0 && !final_world_nested_scale(c, emitter) &&
-      !gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter)&&
-      !gh_effect_r704_esp10_nested_emitter_bound(c->b.storage.effects, emitter)&&
-      !gh_effect_r704_actor_root_emitter_bound(c->b.storage.effects, emitter)))
+      !gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter) &&
+      !gh_effect_r704_esp10_nested_emitter_bound(c->b.storage.effects, emitter) &&
+      !gh_effect_r704_actor_root_emitter_bound(c->b.storage.effects, emitter) &&
+      /*301D00..301D34 applies the original configuration scale to the
+       *actor-root FE row too.58:9A keeps its captured EST hashes and
+       *registered EM26 resource epoch through the common root owner. */
+      !(part == -2 && w(source + 0x18c) == 0x9a0058u &&
+        gh_effect_registered_object_root_emitter_is_bound(c->b.storage.effects, emitter))))
    return fail(c, 0x301cf4, GH_EFFECT_UNSUPPORTED);
  if (w(p + 8) || w(p + 0x10))
    return fail(c, 0x2b6370, GH_EFFECT_UNSUPPORTED);
