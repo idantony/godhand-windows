@@ -132,8 +132,11 @@ gh_actor_model_status gh_enemy_weapon_initialize_001c9268(gh_enemy_weapon_init *
     const int shield=kind==0x366;
     const int r200_weapon=kind==0x368;
     const int weapon3b7=kind==0x3b7;
-    if(((kind<0x361||kind>0x363)&&!shield&&!r200_weapon&&!weapon3b7)||object->size<GH_ENEMY_WEAPON_363_BYTES||object->original_vtable214!=0x42aa98||
-        (word(p+0x2fc)>>16)!=kind)return stop(s,0x1c9268,GH_ACTOR_MODEL_UNSUPPORTED);
+    const int weapon379 = kind == 0x379;
+    if (((kind < 0x361 || kind > 0x363) && !shield && !r200_weapon && !weapon3b7 && !weapon379) ||
+        object->size < GH_ENEMY_WEAPON_363_BYTES || object->original_vtable214 != 0x42aa98 ||
+        (word(p + 0x2fc) >> 16) != kind)
+      return stop(s, 0x1c9268, GH_ACTOR_MODEL_UNSUPPORTED);
     void *identity=NULL;
     if(gh_room_object_lookup(weapon->bindings.pools,weapon->handle,GH_ROOM_OBJECT_ENEMY_WEAPON,
         weapon,&identity)||identity!=&weapon->object)return GH_ACTOR_MODEL_BUSY;
@@ -188,7 +191,7 @@ gh_actor_model_status gh_enemy_weapon_initialize_001c9268(gh_enemy_weapon_init *
         put(p+0x630,0);
         /* 429FBC ->1C92E4 stores150 for0368; shared Init still runs fully. */
         /* 429FA0[3B7-361] ->1C92EC stores40. */
-        put(p+0x668,weapon3b7?40u:r200_weapon?150u:shield?100u:(uint32_t)(120-30*(kind-0x361)));
+        put(p+0x668,weapon379?90u:weapon3b7?40u:r200_weapon?150u:shield?100u:(uint32_t)(120-30*(kind-0x361)));
         s->stage=MODEL_READY;
     }
 
@@ -241,9 +244,9 @@ gh_actor_model_status gh_om_weapon_bind_0026ab20(const gh_event_weapon_attachmen
        a->weapon_model->root.bytes!=a->weapon->bytes||!a->parent||!a->parent_model||
        a->parent_model->root.bytes!=a->parent->bytes||!owner||!actors||!scroll||
        (a->parent_part!=10&&a->parent_part!=16)||
-       ((kind<0x361||kind>0x363)&&kind!=0x366&&kind!=0x368&&kind!=0x3b7)||*stage>5)
+       ((kind<0x361||kind>0x363)&&kind!=0x366&&kind!=0x368&&kind!=0x3b7&&kind!=0x379)||*stage>5)
         return GH_ACTOR_MODEL_ARGUMENT;
-    if(kind==0x3b7&&(!gh_enemy_entry_model_requests_weapon(a->parent_model,kind)||
+    if((kind==0x3b7||kind==0x379)&&(!gh_enemy_entry_model_requests_weapon(a->parent_model,kind)||
        a->parent!=&a->parent_model->enemy_entry->object.view))
         return GH_ACTOR_MODEL_ARGUMENT;
     if(kind==0x368&&!weapon_368_parent(a->parent_model,a->parent))
@@ -334,10 +337,10 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
           gh_enemy_entry_model_requests_weapon(parent_model,0x361)&&parent==&parent_model->enemy_entry->object.view));
     const int shield=s->weapon->kind==0x366&&(parent_kind==0x21a||parent_kind==0x21c||parent_kind==0x21e||parent_kind==0x22f||parent_kind==0x21d||parent_kind==0x22c)&&
         gh_enemy_entry_model_requests_weapon(parent_model,0x366)&&parent==&parent_model->enemy_entry->object.view;
-    const int weapon3b7=s->weapon->kind==0x3b7&&
+    const int weapon3b7=(s->weapon->kind==0x3b7||s->weapon->kind==0x379)&&
         s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
-        gh_enemy_entry_model_requests_weapon(parent_model,0x3b7)&&parent==&parent_model->enemy_entry->object.view;
-    if(s->weapon->kind==0x3b7&&!weapon3b7)return GH_ACTOR_MODEL_ARGUMENT;
+        gh_enemy_entry_model_requests_weapon(parent_model,s->weapon->kind)&&parent==&parent_model->enemy_entry->object.view;
+    if((s->weapon->kind==0x3b7||s->weapon->kind==0x379)&&!weapon3b7)return GH_ACTOR_MODEL_ARGUMENT;
     const int r200_weapon=s->weapon->kind==0x368&&
         s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
         weapon_368_parent(parent_model,parent);

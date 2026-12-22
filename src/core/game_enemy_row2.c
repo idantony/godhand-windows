@@ -483,6 +483,14 @@ int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request*r,uint16_t room){
    r->dependency_flags==rows[r->entry_number].exchange&&r->flags==rows[r->entry_number].flags;
  }
 
+ /* Original R408 EMS: four delayed240 rows, then two live21D/MD3
+  * actors in the same EM0A pack. The first2A3 row is a separate factory. */
+ if (r && room == 0x408 && r->object_kind == 0x20a && !r->appearance && !r->dependency_flags) {
+   return (r->entry_number >= 1 && r->entry_number <= 4 && r->dependency_kind == 0x240 &&
+           r->flags == 0xd4000000u) ||
+          (r->entry_number >= 5 && r->entry_number <= 6 && r->dependency_kind == 0x21d && !r->flags);
+ }
+
  /* R402 shares the original EM0A factory with R404. Its authored page
   * adds appearance6 but keeps the same 240/249 texture and Init selectors. */
  if(r&&room==0x402&&r->object_kind==0x20a){

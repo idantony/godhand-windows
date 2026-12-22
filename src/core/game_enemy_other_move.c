@@ -1820,7 +1820,7 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
             s->stage=7;
         }else{
         /* PMF 3BDEA0 selects 1CA040 for the ordinary held weapon kinds. */
-        const int carried_b7=kind==0x3b7&&actor->model.external_parent==actor->parent_model&&
+        const int carried_b7=(kind==0x3b7||kind==0x379)&&actor->model.external_parent==actor->parent_model&&
             gh_enemy_entry_model_requests_weapon(actor->parent_model,kind);
         if(p[0x2f5]!=1||((kind<0x361||kind>0x363)&&!(kind==0x368&&
            gh_enemy_entry_model_requests_weapon(actor->parent_model,kind))&&!carried_b7)||

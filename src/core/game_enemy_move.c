@@ -4096,7 +4096,12 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           (enemy->entry.request.object_kind == 0x20a && !enemy->entry.request.appearance &&
            gh_enemy_stage4_is_cem00_entry(&enemy->entry.request, work->room) &&
            gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model) &&
-           ((dependency == 0x240 && bound_recovery_row(s, 0x98)) ||
+           ((dependency == 0x240 &&
+             (bound_recovery_row(s, 0x98) ||
+              (gh_enemy_entry_model_requests_weapon(&enemy->entry.initialize.model.model, 0x379) &&
+               gh_registered_equipment_owner(&enemy->entry, gh_enemy_timers_held_weapon(&enemy->timers),
+                                             0x379) &&
+               bound_recovery_row(s, 0x44c)))) ||
             ((dependency == 0x249 || dependency == 0x24e) && bound_recovery_row(s, 0x10a8)))) ||
           (dependency == 0x252 && registered_r302_em52_owner(&s->runtime) &&
            bound_recovery_row(s, 0x24ec)) ||
@@ -7529,6 +7534,18 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     const int r200=gh_enemy_stage2_is_cem00_entry(&actor_state->entry->request,room_work->room);
     const unsigned weapon=gh_enemy_timers_weapon_kind(actor_state->timers);
     const int r400_idle=registered_r400_wake_owner(s,p);
+    const int stage4_md3 =
+        s->enemy && actor_state->entry == &s->enemy->entry && dependency == 0x21d &&
+        actor_state->entry->request.object_kind == 0x20a && room_work->room == 0x408 &&
+        gh_enemy_stage4_is_cem00_entry(&actor_state->entry->request, room_work->room) &&
+        gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model) &&
+        actor_state->entry->initialize.model.occurrence == 3;
+    const int stage4_379 =
+        s->enemy && actor_state->entry == &s->enemy->entry &&
+        gh_enemy_entry_model_requests_weapon(&actor_state->entry->initialize.model.model, 0x379) &&
+        gh_registered_equipment_owner(actor_state->entry, gh_enemy_timers_held_weapon(actor_state->timers),
+                                      0x379);
+
     const int r702_idle=gh_enemy_stage7_is_cem00_entry(&actor_state->entry->request,room_work->room)&&registered_stage6_owner(s,p);
     const unsigned held=(r200||r400_idle)&&weapon==0x366?0:weapon;
     uint32_t pc=0;
@@ -7590,7 +7607,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             offset=0x1eac;
             break;
         case 0x248:case 0x24c:case 0x21d:case 0x22c:
-            if(!r400_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+            if((!r400_idle&&!stage4_md3)||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x10a8;break;
         case 0x21a:
             if(p[0x2f7]||((!r200||half(p+0x640))&&!r206_shield_owner(s,p)))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -7607,7 +7624,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             break;
         case 0x240:case 0x24a:case 0x249:case 0x24e:
             /* 434C70 dispatches on the live post-exchange dependency. */
-            if(held||!s->enemy||actor_state->entry->request.object_kind!=0x20a||
+            if((held&&!stage4_379)||!s->enemy||actor_state->entry->request.object_kind!=0x20a||
                !gh_enemy_stage4_is_cem00_entry(&actor_state->entry->request,room_work->room)||
                !gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model))
                 return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -7632,7 +7649,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         if(turning){
             const int em02_turn=dependency==0x202||dependency==0x203;
             const int em0f_turn=s->enemy&&r101_arena_em0f(s->enemy);
-            const int boss_turn=r400_idle||r103_arena_boss(actor_state->entry)||dependency==0x252||dependency==0x21c; /* 434E70 -> 21228C */
+            const int boss_turn = r400_idle || stage4_md3 || stage4_379 ||
+                                  r103_arena_boss(actor_state->entry) || dependency == 0x252 ||
+                                  dependency == 0x21c; /* 434E70 -> 21228C */
             if(!r702_idle&&dependency!=0x205&&dependency!=0x208&&dependency!=0x20a&&dependency!=0x20b&&dependency!=0x200&&!em02_turn&&!devil&&
                dependency!=0x227&&!boss_turn&&!em50_idle&&!late_idle&&!r604_idle&&!em0f_turn&&!(r200&&(dependency==0x201||dependency==0x20c||dependency==0x21a)))
                 return stop(s,0x2120e8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -8786,8 +8805,11 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     unsigned exchange=0;
     if(stage3||stage4||stage5||stage6)gh_enemy_texture_exchange_selection_002082c0(expected,enemy->entry.request.dependency_flags,
         &exchange,&expected);
+    const int stage4_tool=stage4&&weapon==0x379&&
+        gh_enemy_entry_model_requests_weapon(&enemy->entry.initialize.model.model,0x379)&&
+        gh_registered_equipment_owner(&enemy->entry,gh_enemy_timers_held_weapon(&enemy->timers),0x379);
     const int em0b=(stage3||stage4||stage5||stage6)&&appearance==enemy->entry.request.appearance&&
-        stamp==enemy->entry.request.entry_number&&expected==dependency&&(!held||stage6)&&
+        stamp==enemy->entry.request.entry_number&&expected==dependency&&(!held||stage6||stage4_tool)&&
         registered_motion(&s->runtime)&&motion->b.model==&enemy->entry.initialize.model.model&&
         gh_enemy_entry_model_has_registered_resource(motion->b.model);
     if(enemy->entry.request.object_kind==0x20b&&!em0b)
@@ -8940,6 +8962,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                 else if(appearance==1)offset=0xbd8;
                 else offset=tall?0x10a8:dependency==0x205?0x1560:dependency==0x245?0x828:0x98;
                 sequence=offset+4;
+                if(enter&&stage4_tool){offset=0x44c;sequence=0x450;p[0x2f7]=0;} /* Original21058C. */
             }else if(stage2){
                 /* Appearance 0 uses 4331E0 on entry and 433E70 on phase 2. */
                 if(enter){
