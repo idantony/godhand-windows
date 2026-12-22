@@ -2039,6 +2039,7 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
             /* Original dependency020A dispatches to the AF4/AFC resource pairs. */
             /*442A60[21A-205] ->25904C selects1350/1358. */
             s->reaction_resource_offset=gh_r206_body_binding(&motion->b)?gh_jump_body_row(&motion->b)+((random&1u)?0:8):
+                gh_r803_em2c_take19_binding(&motion->b)?((random&1u)?0x1350:0x1358):
                 em0a?((random&1u)?0xaf4:0xafc):((random&1u)?0x5f8:0x600);
             s->state1_phase=7;
         }
@@ -2227,7 +2228,8 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
          s->pending_ai_pc == 0x24f638 && word(p + 0x2f4) == 0x30301u &&
          (((gh_r702_em09_binding(&s->runtime.motion->b) || gh_r701_take19_owner(&s->runtime.motion->b) ||
              gh_r805_em4f_attack_binding(&s->runtime.motion->b) ||
-             gh_r803_em2c_take19_binding(&s->runtime.motion->b)) &&
+             (gh_r803_em1c_take19_binding(&s->runtime.motion->b) || gh_r803_native_take19_binding(&s->runtime.motion->b)) ||
+             gh_r802_take19_binding(&s->runtime.motion->b)) &&
            gh_r702_19_bound_recoil(s->runtime.motion)) ||
           (gh_r804_entry_binding(&s->runtime.motion->b) && gh_late19_bound_recoil(s->runtime.motion))) &&
          gh_enemy_late_boss_19_retained(s->enemy, s->player) && !invalid_registered_motion_witness(s) &&
@@ -2238,7 +2240,8 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
          completed_interval_sample(s->runtime.motion, p,
                                    /* EM1D's 560, 16C8 and 1288 landing sequences also split an interval. */
                                    ((gh_r701_take19_owner(&s->runtime.motion->b) ||
-                                      gh_r803_em2c_take19_binding(&s->runtime.motion->b))
+                                      (gh_r803_em1c_take19_binding(&s->runtime.motion->b) || gh_r803_native_take19_binding(&s->runtime.motion->b)) ||
+                                      gh_r802_take19_binding(&s->runtime.motion->b))
                                         ? (bound_recovery_row(s, 0x560) || bound_recovery_row(s, 0x16c8) ||
                                            bound_recovery_row(s, 0x1288))
                                     : word(p + 0x564) == 0x209 ? bound_recovery_row(s, 0x16c8)

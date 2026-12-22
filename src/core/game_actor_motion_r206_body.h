@@ -4,6 +4,7 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
+#include "game_actor_motion_r803_em2c_take19.h"
 #include <string.h>
 static inline uint32_t gh_r206_body_word(const uint8_t *p)
 {
@@ -20,6 +21,8 @@ static inline unsigned gh_jump_body_row(const gh_actor_motion_bindings *b)
   const gh_enemy_entry *e = b->model->enemy_entry;
   /*442A60[24D-205] ->25904C is the same1350/1358 choice as21A.
    *R701's MD1 exchange must keep its canonical EM1D/native source. */
+  if (b->work->room == 0x803)
+    return gh_r803_native_take19_binding(b)&&gh_r702_word(b->model->root.bytes+0x564)==0x244?0x5f8:0;
   if (b->work->room == 0x701)
     return gh_r701_take19_owner(b) && e->request.dependency_kind == 0x225 &&
                    gh_r702_word(b->model->root.bytes + 0x564) == 0x24d
@@ -67,11 +70,16 @@ static inline int gh_r206_body_binding(const gh_actor_motion_bindings *b)
   return b->model == &e->initialize.model.model && gh_enemy_entry_model_has_registered_resource(b->model) &&
          b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent && p &&
          b->model->root.size >= 0x1944 && e->object.view.bytes == p && b->work == e->b.work &&
-         gh_r206_body_word(p + 0x214) == 0x4479c8 && (gh_r206_body_word(p + 0x2fc) >> 16) == e->request.object_kind &&
-         (b->work->room==0x607||b->work->room==0x701||gh_r206_body_word(p + 0x564)==0x21a) && (uint16_t)gh_r206_body_word(p + 0x54a) > 0 &&
-         gh_r206_body_word(p + 0x17b4) == (b->work->room==0x701?10u:1u) &&
-         gh_r206_body_word(p + 0x17ac) == (uint16_t)gh_r206_body_word(p + 0x54a) + (b->work->room==0x701?10u:1u) &&
-         e->resource.file_extent_known && e->resource.file_extent >= base+16 &&
+         gh_r206_body_word(p + 0x214) == 0x4479c8 &&
+         (gh_r206_body_word(p + 0x2fc) >> 16) == e->request.object_kind &&
+         (b->work->room == 0x607 || b->work->room == 0x701 || b->work->room == 0x803 ||
+          gh_r206_body_word(p + 0x564) == 0x21a) &&
+         (uint16_t)gh_r206_body_word(p + 0x54a) > 0 &&
+         gh_r206_body_word(p + 0x17b4) == ((b->work->room == 0x701 || b->work->room == 0x803) ? 10u : 1u) &&
+         gh_r206_body_word(p + 0x17ac) ==
+             (uint16_t)gh_r206_body_word(p + 0x54a) +
+                 ((b->work->room == 0x701 || b->work->room == 0x803) ? 10u : 1u) &&
+         e->resource.file_extent_known && e->resource.file_extent >= base + 16 &&
          e->resource.file_extent <= e->resource.size;
 }
 static inline unsigned gh_r206_body_pair(const gh_actor_motion *m)

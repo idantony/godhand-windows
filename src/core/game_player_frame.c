@@ -2781,13 +2781,30 @@ static int registered_md2_grab_attacker(const gh_player_frame_bindings *b)
 static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
 {
  if(r103_grab_attacker(b->work,b->grab_attacker,0x20a))return 1;
- if((b->work->room!=0x102&&!registered_md2_grab_attacker(b))||!b->grab_attacker||!b->grab_attacker->bytes||
-    b->grab_attacker->size<0x568||w(b->grab_attacker->bytes+0x564)!=0x20a)return 0;
+ const int registered = registered_md2_grab_attacker(b);
+ if ((b->work->room != 0x102 && !registered) || !b->grab_attacker || !b->grab_attacker->bytes ||
+     b->grab_attacker->size < 0x568)
+   return 0;
+ /* The original EM4F hold lends the same C88/C8C paired PL00
+  * impact motion. Keep the manager/resource authentication and exact
+  * borrowed motion/SEQ checks below for the player's effect35. */
+ const unsigned dependency = w(b->grab_attacker->bytes + 0x564);
+ if (dependency != 0x20a) {
+   gh_enemy_ems_live live = {0};
+   if (!registered || b->work->room != 0x805 ||
+       gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &live) || !live.enemy202 || !live.model ||
+       !live.model->motion_owner || !gh_r805_em4f_attack_binding(&live.model->motion_owner->b) ||
+       dependency != live.enemy202->entry.request.dependency_kind ||
+       b->grab_resource.kind != live.enemy202->entry.resource.kind)
+     return 0;
+ }
  /* The grab bound EM02's paired motion at C88 to the player model. The
   * player consumes its SEQ and owns the emitted effect attachments. */
  const gh_object_view *resource=&b->grab_resource;
  const gh_actor_motion *motion=b->model?b->model->motion_owner:NULL;
- return resource->kind==0x202&&resource->bytes&&resource->file_extent_known&&resource->file_extent>=0xc90&&
+ /* EM4F holds the same pair in its own registered archive. */
+ return resource->kind==(dependency==0x20a?0x202:0x24f)&&
+    resource->bytes&&resource->file_extent_known&&resource->file_extent>=0xc90&&
     resource->file_extent<=resource->size&&motion&&motion->b.model==b->model&&
     motion->b.work==b->work&&motion->bound&&motion->complete&&motion->sequence_valid&&
     motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->size&&
@@ -2843,7 +2860,7 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
     w(attacker->bytes+0x214)==0x4479c8&&half(attacker->bytes+0x2fe)==0x202&&
     !attacker->bytes[0x1650]&&!w(attacker->bytes+0x16c4);
  if(!em27&&!registered_card&&!r102_em00&&!arena&&!west31&&(b->work->room!=0x100||stamp!=20||dependency!=0x200)){
-   const gh_actor_model *owner = b->work->room == 0x402
+   const gh_actor_model *owner = (b->work->room == 0x402 || b->work->room == 0x802)
                                      ? gh_enemy_ems_default_short_grab_model(b->enemies, attacker)
                                      : gh_enemy_ems_unarmed_em00_take_model(b->enemies, attacker);
    if (!owner || owner->work != b->work || owner->enemy_entry->b.init != b->init ||

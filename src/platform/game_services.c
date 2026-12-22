@@ -2182,7 +2182,7 @@ static int registered_short_grab_owner(const gh_game_services *s,const gh_enemy_
  if(!enemy||enemy->entry.b.init!=s->b.init||enemy->entry.b.work!=s->b.work)return 0;
  return gh_enemy_ems_unarmed_em00_take_model(s->enemies,&enemy->entry.object.view)==
      &enemy->entry.initialize.model.model ||
-    (s->b.work->room==0x402&&gh_enemy_ems_default_short_grab_model(s->enemies,&enemy->entry.object.view)==
+    ((s->b.work->room==0x402||s->b.work->room==0x802)&&gh_enemy_ems_default_short_grab_model(s->enemies,&enemy->entry.object.view)==
      &enemy->entry.initialize.model.model);
 }
 
@@ -15396,7 +15396,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int owned_short =
      argument == 2 && registered_short_grab_owner(s, enemy) &&
      u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4d00 &&
-     ((s->b.work->room != 0x402 && s->b.work->room != 0x701) ||
+     ((s->b.work->room != 0x402 && s->b.work->room != 0x701 && s->b.work->room != 0x802) ||
       (gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
        enemy->motion.motion.blend_frames == 10 && !enemy->motion.motion.flags &&
        enemy->motion.motion.motion.offset == u32(enemy->entry.resource.bytes + 0x50c) &&
@@ -16839,7 +16839,7 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
  if((kind==0x3c2&&s->b.work->room==0x203)||
     (kind==0x3c4&&(live.move202->death_fade_phase==7||s->b.work->room==0x203))||
     (kind==0x3c3&&!live.move202->death_drop_registered&&
-     (s->b.work->room==0x102||s->b.work->room==0x105||s->b.work->room==0x203||
+     (s->b.work->room==0x102||s->b.work->room==0x105||s->b.work->room==0x203||s->b.work->room==0x803||
       gh_enemy_entry_model_is_r103_balcony(live.model))))
   return gh_enemy202_move_has_selected_currency_drop(live.move202,enemy,kind)?1:-1;
  /* The suspended move owns this exact selected item and its pending

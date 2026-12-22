@@ -3,10 +3,12 @@
 #include "game_actor_motion_r701_native.h"
 #include "game_actor_motion_r701_em26.h"
 #include "game_actor_motion_r805_arrival.h"
+#include "game_actor_motion_r802_take19.h"
+#include "game_enemy_recovery_rows.h"
 static inline int gh_r701_walk_binding(const gh_actor_motion_bindings *b)
 {
   /* 20C and 24F also select paired rows at 213218 and 213830. */
-  return gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) || gh_r805_arrival_row(b);
+  return gh_r802_take19_binding(b) || gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) || gh_r805_arrival_row(b);
 }
 static inline unsigned gh_r701_walk_row(uint32_t dep, unsigned state)
 {
@@ -33,5 +35,62 @@ static inline int gh_r701_walk_parameters(const gh_actor_motion_bindings *b, siz
   const unsigned state = gh_r701_word(p + 0x2f4) & 65535u;
   return p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && flags == 2u * p[0x17c3] &&
          gh_r701_walk_pair(b, mot, seq, gh_r701_walk_row(gh_r701_word(p + 0x564), state));
+}
+static inline int gh_r802_step_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                          uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r802_take19_binding(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r701_word(p + 0x2f4) & 65535u) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2 || p[0x17c3] > 1 ||
+      flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned dep = gh_r701_word(p + 0x564);
+  const unsigned side = (p[0x2f7] == 1) ^ p[0x17c3];
+  return gh_r701_walk_pair(b, mot, seq, gh_enemy_sidestep_row(dep, side, 0)) ||
+         (p[0x2f7] == 2 && gh_r701_walk_pair(b, mot, seq, gh_enemy_sidestep_row(dep, !side, 0)));
+}
+static inline int gh_r802_recovery_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                              uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r802_take19_binding(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned state = gh_r701_word(p + 0x2f4) & 65535u, dep = gh_r701_word(p + 0x564);
+  if ((state != 0x6b00 && state != 0x6c00) || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] > 1 ||
+      flags != 2u * p[0x17c3])
+    return 0;
+  if (dep == 0x242 || dep == 0x243)
+    return gh_r701_walk_pair(b, mot, seq, 0x36b8);
+  for (unsigned i = 0; i < (state == 0x6c00 ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); i++)
+    if (gh_r701_walk_pair(b, mot, seq, state == 0x6c00 ? default_6c_rows[i] : default_6b_row(i)))
+      return 1;
+  return 0;
+}
+static inline int gh_r802_grab_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                          uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r802_take19_binding(b) || start || gh_r701_word(b->model->root.bytes + 0x564) != 0x23a ||
+      b->model->enemy_entry->initialize.model.occurrence || b->model->part_count != 30)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned state = gh_r701_word(p + 0x2f4) & 65535u;
+  if (p[0x2f7] || p[0x2f6] > 1 || p[0x17c3] > 1)
+    return 0;
+  if (state == 0x4b00 && blend == 10 && flags == 2u * p[0x17c3])
+    return mot == gh_r701_word(b->resource + 0x50c) &&
+           (seq == gh_r701_word(b->resource + 0x510) || seq == gh_r701_word(b->resource + 0x514));
+  return state == 0x4d00 && !blend && !flags && gh_r701_walk_pair(b, mot, seq, 0x518);
+}
+static inline int gh_r802_pickup_walk_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                 uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r802_take19_binding(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned dep = gh_r701_word(p + 0x564);
+  return (dep == 0x242 || dep == 0x243) && gh_r701_word(p + 0x16c4) == 8 &&
+         (gh_r701_word(p + 0x2f4) & 65535u) == 0x1300 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 &&
+         flags == 2u * p[0x17c3] && gh_r701_walk_pair(b, mot, seq, 0x35e4);
 }
 #endif

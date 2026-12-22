@@ -60,6 +60,13 @@ static int r203_shield_grab_owner(const gh_enemy202_move*s,const uint8_t*p)
   if(stage==170&&c->active&&
      (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0x1544,0x1548,0,10,2u*p[0x17c3],1)||
       gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,0x1544,0x154c,0,10,2u*p[0x17c3],1)))return 1;
+  /*R803's211C08/262AA8 can select4B while retaining either
+   *issued10CC/10D4 turn.235670 installs1544 after this admission.
+   *The typed366/resource proof above is unchanged. */
+  if (gh_r803_shield_binding(&s->runtime.motion->b) &&
+      completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+      (bound_recovery_row(s, 0x10cc) || bound_recovery_row(s, 0x10d4)))
+    return 1;
   /* 262AA8 is called by both213E58 and211C08. The original
    * EM1C can select4B from its own10A8/10B0 idle, retaining that
    * preceding completed C1 until235670 installs1544. */

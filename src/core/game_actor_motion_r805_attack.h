@@ -54,6 +54,14 @@ static inline int gh_r805_em4f_attack_parameters(const gh_actor_motion_bindings 
       return blend == (p[0x2f6] < 2 ? 0u : 10u) && gh_r702_pair(b, mot, seq, row);
     }
   }
+  if (gh_r805_em4f_attack_binding(b) && !start && !flags) {
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned phase = p[0x2f6];
+    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x4c00 && phase <= 5 && !p[0x2f7] && !p[0x17c3]) {
+      const unsigned row = 0xc68u + 8u * (phase / 2u);
+      return blend == (phase < 2 ? 0u : 3u) && gh_r702_pair(b, mot, seq, row);
+    }
+  }
   if (!gh_r805_em4f_attack_binding(b) || start)
     return 0;
   const uint8_t *p = b->model->root.bytes;
@@ -71,9 +79,12 @@ static inline int gh_r805_em4f_attack_parameters(const gh_actor_motion_bindings 
   }
   if (p[0x2f7])
     return 0;
+  /*435500 selects the own1EC4 approach for both R805 roles. */
+  if(state==0x600)return gh_r702_pair(b,mot,seq,0x1ec4);
   if (state == 0x6b00 || state == 0x6c00)
     return gh_r702_pair(b, mot, seq, 0x1f98) || gh_r702_pair(b, mot, seq, 0x1fa0);
-  if(state==0x4b00&&gh_r702_word(p+0x564)==0x24f)
+  /*Both registered EM4F aliases use234EF0 C5C. */
+  if(state==0x4b00)
     return mot==gh_r702_word(b->resource+0xc5c)&&
       (seq==gh_r702_word(b->resource+0xc60)||seq==gh_r702_word(b->resource+0xc64));
   if (state != 0x1500)

@@ -26,12 +26,21 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
   const int em1d = e && e->b.work && e->b.work->room == 0x701 && e->request.object_kind == 0x21d &&
                    (e->request.dependency_kind == 0x203 || e->request.dependency_kind == 0x216 ||
                     e->request.dependency_kind == 0x224 || e->request.dependency_kind == 0x225);
+  const unsigned r802_dep = e && p ? word(p + 0x564) : 0;
+  const uint8_t *r802_selector =
+      (s && (r802_dep == 0x23a || r802_dep == 0x242 || r802_dep == 0x243))
+          ? elf_span(s->elf, s->elf_bytes, 0x446188 + 4u * (r802_dep - 0x202u), 4)
+          : NULL;
+  /*243 selects27144C allocation at Init.208858 has now released those
+   * spring records; the common zero-pointer checks below authenticate that. */
+  const int em802 = e && m && gh_enemy_entry_model_has_r802_death_tail_resource(m->b.model) &&
+                    r802_selector && word(r802_selector) == (r802_dep == 0x243 ? 0x27144cu : 0x2714a0u);
   if (!e || s->runtime.entry != e || m != &a->motion.motion || !e->b.work ||
-      (!em1d && e->b.work->room != 0x702) || s->stage != 8 || s->dispatch_pc != 0x25e600 ||
+      (!em802 && !em1d && e->b.work->room != 0x702) || s->stage != 8 || s->dispatch_pc != 0x25e600 ||
       s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 || s->death_fade_phase != 11 ||
-      s->substate67_stage != 17 || (!em1d && e->request.object_kind != 0x21e) ||
-      !gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) || e->object.view.bytes != p ||
-      (!em1d && e->request.dependency_kind != 0x201 && e->request.dependency_kind != 0x224 &&
+      s->substate67_stage != 17 || (!em802 && !em1d && e->request.object_kind != 0x21e) ||
+      (!em802&&!gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) || e->object.view.bytes != p ||
+      (!em802 && !em1d && e->request.dependency_kind != 0x201 && e->request.dependency_kind != 0x224 &&
        e->request.dependency_kind != 0x225 && !body_md2) ||
       !(gh_enemy_entry_model_has_marked_resource(&e->initialize.model.model) ||
         gh_enemy_entry_model_has_r702_death_tail_resource(&e->initialize.model.model)) ||
@@ -47,14 +56,17 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
       m->blend_frames != 5 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] || half(p + 0x434) != m->flags ||
       !p[0x436] || !m->motion.frames || number(word(p + 0x430)) != (float)(m->motion.frames - 1) ||
       m->motion.bytes != e->resource.bytes || m->motion.size != e->resource.file_extent ||
-      e->resource.file_extent != (em1d ? 5155392u : 5711488u))
+      e->resource.file_extent != (em802?5620864u:em1d ? 5155392u : 5711488u))
     return 0;
   const uint32_t dependency = word(p + 0x564);
   if (dependency >= 0x214) {
     if (dependency - 0x214u > 0x60u)
       return 0;
     const uint8_t *selector = elf_span(s->elf, s->elf_bytes, 0x4461d0 + 4u * (dependency - 0x214u), 4);
-    if (!selector || word(selector) != 0x2714a0)
+    /*243's original27144C Init allocated spring records. The R802
+     * retained-source and complete208858 zero-spring proof above covers
+     * their actual release; do not reclassify it as a2714A0 Init here. */
+    if (!selector || word(selector) != (em802 && dependency == 0x243 ? 0x27144cu : 0x2714a0u))
       return 0;
   } else {
     /*271424's unsigned underflow selects the same2714A0 return. */

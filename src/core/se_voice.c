@@ -2,6 +2,7 @@
  * MIT LICENSE.upstream. Actual ELF and user's snddrv.irx evidence:
  * analysis/se-voice-semantics.json. Native DSP adaptation is explicit. */
 #include "se_voice.h"
+#include "game_enemy_r402_short_grab.h"
 #include "game_player_heat.h"
 #include "sound_control.h"
 #include "../assets/adx.h"
@@ -5193,6 +5194,8 @@ static int late_wall_sequence_live(const struct voice *v)
 #include "se_voice_r803_em2c_grab.inc"
 #include "se_voice_r803_em2c_melee.inc"
 #include "se_voice_r803_recovery.inc"
+#include "game_enemy_recovery_rows.h"
+#include "se_voice_r802_recovery.inc"
 #include "se_voice_r607_recovery.inc"
 #include "se_voice_r607_jump75.inc"
 #include "se_voice_r703_em1f_melee.inc"
@@ -5345,6 +5348,14 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r803_em2c_melee_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r803_em2c_melee_voice(v, origin, sample->data);
+  }
+  if (r802_grab_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r802_grab_voice(v, origin, sample->data);
+  }
+  if (r802_recovery_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r802_recovery_voice(v, origin, sample->data);
   }
   if (r803_recovery_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -7845,10 +7856,21 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if(item_drop&&(w(descriptor.data)!=(program==0xfc?0x8a7c0u:0x7ad70u)||w(descriptor.data+4)!=16000||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int cylinder_break=prop_break_room==0x101&&candidate->requested_program==0xf&&gh_om_r101_cylinder_break_factory(candidate->model,NULL);
- const uint32_t prop_sample=cylinder_break?0xb8f0u:prop_break_room==0x100?(candidate->requested_program==4?0x12bc0u:0xf630u):prop_break_room==0x102?0x113c0u:
-    prop_break_room==0x103?0x5570u:prop_break_room==0x203?0x57e0u:prop_break_room==0x104?
-     (candidate->requested_program==0x10?0x2d80u:candidate->requested_program==0x13?0u:0x5ba0u):
-    prop_break_room==0x105?0xcab0u:prop_break_room==0x702?0x8890u:prop_break_room==0x202?0u:prop_break_room==0x703?0x2e20u:0xe710u;
+ const uint32_t prop_sample =
+     cylinder_break             ? 0xb8f0u
+     : prop_break_room == 0x100 ? (candidate->requested_program == 4 ? 0x12bc0u : 0xf630u)
+     : prop_break_room == 0x102 ? 0x113c0u
+     : prop_break_room == 0x103 ? 0x5570u
+     : prop_break_room == 0x203 ? 0x57e0u
+     : prop_break_room == 0x104 ? (candidate->requested_program == 0x10   ? 0x2d80u
+                                   : candidate->requested_program == 0x13 ? 0u
+                                                                          : 0x5ba0u)
+     : prop_break_room == 0x105 ? 0xcab0u
+     : prop_break_room == 0x702 ? 0x8890u
+     : prop_break_room == 0x202 ? 0u
+     : prop_break_room == 0x703 ? 0x2e20u
+     : prop_break_room == 0x803 ? 0x86d0u
+                                : 0xe710u;
  if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
     w(descriptor.data+4)!=(prop_break_room==0x200?20000u:16000u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
@@ -8071,7 +8093,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      evade_voice || local_cue_voice || weapon_swing || weapon_contact || turn_core || attack_voice ||
      death_voice || knockdown_core || player_hurt || recovery || devil_spawn || devil_rise || devil_idle ||
      devil_ranged || phase8d_core3f || devil_retreat || transform_recoil || em0a_attack_voice ||
-     om410_cue || prop_break_room == 0x203 || prop_break_room == 0x703 ||
+     om410_cue || prop_break_room == 0x203 || prop_break_room == 0x703 || prop_break_room == 0x803 ||
      prop_break_room == 0x702 || drinking_cue || fire_cue || close_impact || hurt5_impact ||
      ground_impact || item_drop || player_weapon_impact || pressure_cue || area_cue || object_cue ||
      om363_ground || ticket || mount_fall_sample)
@@ -8159,6 +8181,7 @@ static int default_grab_sequence_resource(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
  if(!model||(!gh_enemy_entry_model_is_default_counter(model)&&
+    !gh_r802_short_lender(model)&&
     !gh_enemy_entry_model_is_r103_balcony(model)&&
     !(r105_em27_voice_source(v)&&gh_enemy_entry_model_is_r105_em27(model))))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
@@ -8493,10 +8516,32 @@ static int core_critical_sequence(const struct voice *v)
                          w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
                          h(actor + 0x17ca) == 10 && w(actor + 0x54c) == 0x40400000u &&
                          w(actor + 0x17a4) >= 20 && w(actor + 0x17a8) >= 20;
- return (late_launch || registered_critical_live(v) || registered_room363_critical(v) ||
-         registered_amplified_recipient_voice(v) || registered_amplified || transform_amplified ||
-         room_actor || arena || r104 || r200 || r100_devil_scenery_voice_actor(v) ||
-         ((west_em02 || west_em03) && h(actor + 0x2fe) == 0x202)) &&
+ /* 271D5C queues the same authored CORE01 AFD26 after the shield's
+  * lethal Give19 Take. Authenticate the original recipient and C1;
+  * preserve the shared descriptor and critical-bit checks below. */
+ const int r803_shield_launch =
+     model->work->room == 0x803 && stamp == 2 && state == 0x0301 && model->root.size >= 0x17d0 &&
+     gh_enemy_entry_model_has_registered_resource(model) && model->enemy_entry &&
+     model->enemy_entry->request.object_kind == 0x244 &&
+     model->enemy_entry->request.dependency_kind == 0x21c && h(actor + 0x2fe) == 0x244 &&
+     w(actor + 0x564) == 0x21c && !h(actor + 0x54a) && !h(actor + 0x2f6) && w(actor + 0x17ac) > 0 &&
+     w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 && model->motion_owner &&
+     gh_actor_motion_matches_enemy_call(model->enemy_entry, model->motion_owner, 2, 1, 0) &&
+     model->motion_owner->blend_frames == 10 && !model->motion_owner->flags;
+ /* Same original271D5C CORE01/AFD26 after the genuine R802 Take19.
+  * Keep the 50C/navigation incoming C1 and exact lethal debit witness. */
+ const gh_actor_motion *r802_motion = model->motion_owner;
+ const int r802_launch =
+     state == 0x0301 && model->root.size >= 0x1978 && r802_motion &&
+     gh_r802_take19_binding(&r802_motion->b) && gh_r802_take19_pair(r802_motion, NULL) &&
+     r802_motion->b.model == model && model->enemy_entry && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
+     actor[0x17c3] <= 1 && w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
+     gh_actor_motion_matches_enemy_call(model->enemy_entry, r802_motion, 2, 1, 0) &&
+     r802_motion->flags == 2u * actor[0x17c3];
+ return (r802_launch || r803_shield_launch || late_launch || registered_critical_live(v) ||
+         registered_room363_critical(v) || registered_amplified_recipient_voice(v) ||
+         registered_amplified || transform_amplified || room_actor || arena || r104 || r200 ||
+         r100_devil_scenery_voice_actor(v) || ((west_em02 || west_em03) && h(actor + 0x2fe) == 0x202)) &&
         (registered_critical_live(v) || (h(actor + 0x3ac) & 0x100u)) && v->part_index == -1 &&
         !v->requested_bank && v->requested_program == 1 && !v->info.bank && v->info.program == 1 &&
         w(p) == 0x00010000u && w(p + 4) == 0x01310000u && w(p + 8) == 0x272u && w(p + 12) == 0x00220000u &&
@@ -9521,6 +9566,15 @@ static unsigned room_prop_break_profile(const struct voice *v)
               ? room
               : 0;
  }
+ /* Original1B22A8 delegates to1C2820. R803.SES2:0 is its own
+  * authored positional cue; retain the registered OM381 factory owner. */
+ if (room == 0x803 && kind == 0x381 && vtable == 0x4284a0u && root->size == 0x980 &&
+     w(root->bytes + 0x214) == vtable && v->direct_request && !v->requested_program && !v->info.program &&
+     !v->variants && gh_om_fragment_break_factory(v->model)) {
+   static const uint32_t authored[12] = {2,         0x02170000u, 0x254u,   0x200000u, 0x780078u, 0x5a0040u,
+                                         0x80ff00u, 0,           0x30005u, 0x300u,    0xffffu,   0};
+   return !memcmp(p, authored, sizeof(authored)) ? room : 0;
+ }
  if (room == 0x703 && kind == 0x42f && vtable == 0x422928u && root->size == 0x920 && v->direct_request &&
      !v->requested_program && !v->info.program && !v->variants && gh_om_fragment_break_factory(v->model)) {
    static const uint32_t authored[12] = {2,         0x02170000u, 0x254u,   0x200000u, 0x780078u, 0x5a0040u,
@@ -10264,7 +10318,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
         model->enemy_entry->request.dependency_kind<=0x203&&
         ((w(model->root.bytes+0x564)>=0x200&&w(model->root.bytes+0x564)<=0x203)||
          (r105_em27_voice_source(v)&&h(model->root.bytes+0x2f4)==0x1d01)))||
-       gh_enemy_entry_model_is_r103_balcony(model))){
+       gh_r802_short_lender(model)||gh_enemy_entry_model_is_r103_balcony(model))){
     /* The same completed caller authors CORE7 and134. Retain its exact
      * requested program as well as C1/source; it is not a model allowlist. */
     v->sequence_default_grab=2;v->counter_resource=origin->resource;

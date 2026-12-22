@@ -142,6 +142,21 @@ static inline int gh_mixed_803_em44_melee_parameters(const gh_actor_motion_bindi
 static inline int gh_mixed_803_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                           size_t candidate, uint32_t start, unsigned blend, uint16_t flags)
 {
+  if (b && b->model && b->model->enemy_entry && b->model->work && b->model->work->room == 0x803) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    if (p && b->model->root.size > 0x17c3 && gh_enemy_mixed_is_cem00_entry(&e->request, 0x803) &&
+        gh_enemy_mixed_matches_runtime(&e->request, 0x803, 0x21c) &&
+        gh_enemy_entry_model_has_registered_resource(b->model) && b->resource == e->resource.bytes &&
+        b->resource_bytes == e->resource.file_extent && b->resource_bytes >= 0x10e4 &&
+        !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+        p[0x2f4] == 0 && p[0x2f5] == 0xa && p[0x2f6] <= 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
+        blend == 3 && flags == (0x40u | 2u * p[0x17c3]) && start == (p[0x2f7] ? 0u : 0x40400000u)) {
+      uint32_t pair[2];
+      memcpy(pair, b->resource + 0x10dc, 8);
+      return motion == pair[0] && candidate == pair[1];
+    }
+  }
   if(gh_mixed_803_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
   if(gh_mixed_803_wide_parameters(b,motion,candidate,start,blend,flags))return 1;
   if(gh_mixed_803_em44_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -176,6 +191,31 @@ static inline int gh_mixed_803_parameters(const gh_actor_motion_bindings *b, siz
         return 0;
       memcpy(entry, b->resource + attack_rows[i], sizeof(entry));
       if (motion == entry[0] && (candidate == entry[1] || candidate == entry[2]))
+        return 1;
+    }
+    return 0;
+  }
+  /*258DF8 original EM44 body-reaction rows. */
+  if ((c & 0xffffu) == 0x1101 && dep == 0x244 && !p[0x2f7] && p[0x2f6] <= 1 && blend == 3) {
+    static const unsigned body_rows[] = {0x5f8, 0x600};
+    for (unsigned i = 0; i < 2; ++i) {
+      uint32_t pair[2];
+      if (b->resource_bytes < body_rows[i] + sizeof(pair))
+        return 0;
+      memcpy(pair, b->resource + body_rows[i], sizeof(pair));
+      if (motion == pair[0] && candidate == pair[1])
+        return 1;
+    }
+    return 0;
+  }
+  if ((c & 0xffffu) == 0x1101 && dep == 0x22c && !p[0x2f7] && p[0x2f6] <= 1 && blend == 3) {
+    static const unsigned body_rows[] = {0x1350, 0x1358};
+    for (unsigned i = 0; i < 2; i++) {
+      uint32_t pair[2];
+      if (b->resource_bytes < body_rows[i] + sizeof(pair))
+        return 0;
+      memcpy(pair, b->resource + body_rows[i], sizeof(pair));
+      if (motion == pair[0] && candidate == pair[1])
         return 1;
     }
     return 0;

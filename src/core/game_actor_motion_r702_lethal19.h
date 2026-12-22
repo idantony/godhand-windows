@@ -3,7 +3,9 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_em25.h"
+#include "game_actor_motion_r802_take19.h"
 #include "game_actor_motion_r803_em2c_take19.h"
+#include "game_actor_motion_r803_em1c_take19.h"
 #include "game_actor_motion_r805_attack.h"
 /* Both20C and24F use43E860->24FA18,43EA40->2502A8 and
  *443CA0->25EE6C. R805 keeps its own registered EM4F resource,
@@ -15,9 +17,11 @@ static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
 /* 24F638 and 25EA54 select by runtime emNo, independently of the room. */
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
+  if (gh_r802_take19_binding(b))
+    return 1;
   if (gh_r805_em4f_attack_binding(b))
     return 1;
-  if (gh_r803_em2c_take19_binding(b))
+  if (gh_r803_em1c_take19_binding(b) || gh_r803_native_take19_binding(b))
     return 1;
   if (b && b->work && b->work->room == 0x701)
     return gh_r701_take19_owner(b);
@@ -28,7 +32,7 @@ static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 }
 static inline int gh_stage7_take19_em25(const gh_actor_motion_bindings *b)
 {
-  return gh_r803_em2c_take19_binding(b) || gh_r702_em25_binding(b) ||
+  return gh_r803_em1c_take19_binding(b) || gh_r803_em2c_take19_binding(b) || gh_r702_em25_binding(b) ||
          (gh_r701_take19_owner(b) && gh_r702_word(b->model->root.bytes + 0x564) == 0x225);
 }
 static inline int gh_stage7_take19_em24(const gh_actor_motion_bindings *b)

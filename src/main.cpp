@@ -794,22 +794,23 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
     }
     ++app.effect_post_packets;app.world_frontier=0;return GH_ID_OK;
 }
-struct OrderedMarkerDraw {
+struct OrderedSpriteDraw {
     NativeApp &app;
+    WorldSampler sampler;
     uint32_t x, y;
 };
 
-static gh_id_error draw_ordered_marker(void *opaque,size_t index,uint8_t *rgba,size_t bytes,
+static gh_id_error draw_ordered_sprite(void *opaque,size_t index,uint8_t *rgba,size_t bytes,
     uint32_t *depth,size_t depth_count)
 {
-    auto &draw=*static_cast<OrderedMarkerDraw *>(opaque);
+    auto &draw=*static_cast<OrderedSpriteDraw *>(opaque);
     auto &app=draw.app;
     const auto &packet=app.effect_queue[index].packet;
     app.world_frontier=packet.original_callee;
     app.world_gpu_error=gh_model_renderer_replace_surface(app.world_renderer,rgba,bytes,depth,depth_count);
     if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
-    // 15BCF0 writes its own TEX1 and CLAMP. The draw inherits an unmasked scene target.
-    WorldSampler sampler;
+    // 15BCF0 writes TEX1. 2FEC38 inherits it across the cover strip.
+    WorldSampler &sampler=draw.sampler;
     PostFrame post;
     auto error=consume_effect(app,packet,sampler,post,draw.x,draw.y,0,true);
     if(error!=GH_ID_OK)return error;
@@ -849,8 +850,9 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     std::memcpy(&clear,(const unsigned char*)app.snapshot.work+0x60c,4);
     std::vector<size_t> ui_order,world_order;
     std::vector<uint32_t> world_depth;
-    std::vector<gh_mc_scene_draw> ordered_markers;
+    std::vector<gh_mc_scene_draw> ordered_sprites;
     size_t world_prefix_count=0;
+    bool only_covers=true;
 #ifdef GH_NATIVE_STARTUP_QA
     if(app.warp_trace.contains(app.snapshot.scene_frame_serial)){
         for(size_t rank=0;rank<order.size();++rank){
@@ -873,19 +875,23 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
                 if(!(encoded&effect_identity)||effect_index>=app.effect_queue.size())
                     return GH_ID_UNSUPPORTED;
                 const auto &packet=app.effect_queue[effect_index].packet;
-                if(packet.original_callee!=0x15bcf0||packet.kind!=GH_EFFECT_PASS_SPRITE){
+                const bool after_cover=only_covers && packet.original_callee==0x2fec38 &&
+                    packet.order.bank==6 && packet.order.depth==3;
+                if((packet.original_callee!=0x15bcf0&&!after_cover)||packet.kind!=GH_EFFECT_PASS_SPRITE){
                     app.world_frontier=packet.original_callee;
                     return GH_ID_UNSUPPORTED;
                 }
-                ordered_markers.push_back({ui_order.size(),effect_index});
+                ordered_sprites.push_back({ui_order.size(),effect_index});
             }
             world_order.push_back(encoded);
+        } else {
+          only_covers = only_covers && gh_mc_renderer_queued_is_cover(app.renderer, (size_t)g.identity);
+          ui_order.push_back((size_t)g.identity);
         }
-        else ui_order.push_back((size_t)g.identity);
     }
     if(world_order.size()!=gh_static_world_queue_count(app.world_queue)+app.shadow_queue.size()+
        gh_actor_world_queue_count(app.actor_queue)+app.effect_queue.size())return failure("world-count",GH_ID_ARGUMENT,world_order.size(),app.groups.size());
-    // Validate the entire ONEOT, including markers deferred to the UI traversal.
+    // Validate the entire ONEOT, including sprites deferred to the UI traversal.
     std::vector<unsigned char> world_seen(gh_static_world_queue_count(app.world_queue),0),shadow_seen(app.shadow_queue.size(),0),
         actor_seen(gh_actor_world_queue_count(app.actor_queue),0),effect_seen(app.effect_queue.size(),0),ui_seen(ui_order.size(),0);
     for(size_t encoded:world_order){
@@ -902,7 +908,7 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     // plane when the chapter map contributes only UI commands to the OT.
     const bool fade_depth=app.frame_fade_seen&&app.frame_fade.test==0x70000;
     const bool world_surface=!world_order.empty()||message_depth||fade_depth;
-    OrderedMarkerDraw marker_draw{app,0,0};
+    OrderedSpriteDraw sprite_draw{app,{},0,0};
     if(world_surface){
         {
         NativeStageTiming::Scope timing(app.timing,NativeStageTiming::WorldSubmit);
@@ -914,13 +920,13 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         gh_static_world_group setup={};bool has_setup=false;
         uint32_t fog_rgb=0;bool fog_known=false;
-        WorldSampler sampler;PostFrame post;
+        WorldSampler &sampler=sprite_draw.sampler;PostFrame post;
         const uint64_t scene_frame=0x70u|((uint64_t)(display->screen_width/64)<<16);
         uint32_t frame_mask=0;
         uint64_t gs_test=0,gs_alpha=0;bool tests_known=false;
         const uint32_t x=(2048-display->screen_width/2)*16,y=display->gs_y_origin*16;
-        marker_draw.x=x;
-        marker_draw.y=y;
+        sprite_draw.x=x;
+        sprite_draw.y=y;
         for(size_t wi=0;wi<world_prefix_count;++wi){
             size_t encoded=world_order[wi];
             if(encoded&effect_identity){
@@ -1090,7 +1096,7 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
         if(frame_mask){app.world_frontier=0x15b0f0;return GH_ID_UNSUPPORTED;}
         }
         app.world_pixels.resize(512*448*4);
-        if(message_depth||fade_depth||!ordered_markers.empty())world_depth.resize(512*448);
+        if(message_depth||fade_depth||!ordered_sprites.empty())world_depth.resize(512*448);
         gh_model_renderer_audit_context(app.world_renderer,app.snapshot.ticks,app.snapshot.scene_frame_serial,"world-final",0,0,0,0);
         app.world_gpu_error=app.timing.measure(NativeStageTiming::WorldReadback,[&]{return
             gh_model_renderer_readback(app.world_renderer,app.world_pixels.data(),app.world_pixels.size(),
@@ -1100,11 +1106,11 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     gh_id_error error;
     {
     NativeStageTiming::Scope timing(app.timing,NativeStageTiming::UiFlush);
-    if(!ordered_markers.empty()){
+    if(!ordered_sprites.empty()){
         app.world_frontier=0x15bcf0;
         error=gh_mc_renderer_flush_queued_with_scene_draws(app.renderer,ui_order.data(),ui_order.size(),
             app.world_pixels.data(),app.world_pixels.size(),world_depth.data(),world_depth.size(),
-            ordered_markers.data(),ordered_markers.size(),draw_ordered_marker,&marker_draw);
+            ordered_sprites.data(),ordered_sprites.size(),draw_ordered_sprite,&sprite_draw);
         if(error==GH_ID_OK)app.world_frontier=0;
     }else error=!world_surface?gh_mc_renderer_flush_queued(app.renderer,ui_order.data(),ui_order.size(),clear):
         world_depth.empty()?gh_mc_renderer_flush_queued_on_background(app.renderer,ui_order.data(),ui_order.size(),

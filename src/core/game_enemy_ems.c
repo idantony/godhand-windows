@@ -326,6 +326,7 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
  const gh_actor_model *model=gh_enemy_ems_unarmed_em00_take_model(owner,view);
  if (!model) {
    const gh_enemy_actor *enemy = registered_take_actor(owner, view, 0x20a);
+   if(!enemy)enemy=registered_take_actor(owner,view,0x23a);
    if (!enemy || enemy->timers.held || enemy->timers.loose ||
        !gh_r402_short_lender(&enemy->entry.initialize.model.model))
      return NULL;

@@ -198,7 +198,47 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                                  !p[0x2f7] && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
                                  bound_recovery_row(s, 0x1eb4) && !s->runtime.motion->step_stage &&
                                  !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
-    if (r805_idle_choice || r702_retained_sidestep ||
+    const int r805_chase_choice =
+        s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 &&
+        gh_r805_em4f_attack_binding(&s->runtime.motion->b) && registered_stage6_owner(s, p) &&
+        ((half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
+         (!word(p + 0x2f4) &&
+          (stride_wrapped(s->runtime.motion, p, s->runtime.motion->motion.frames) ||
+           ((s->runtime.motion->motion.flags & 1u) && s->runtime.motion->motion.frames == 31 &&
+            p[0x436] == 1 && !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+            !s->runtime.motion->sequence_pending && s->runtime.motion->sequence_time <= 30.0f &&
+            s->runtime.motion->sequence_time > 30.0f - s->runtime.motion->step_dt &&
+            number(word(p + 0x430)) > 0 && number(word(p + 0x430)) <= s->runtime.motion->step_dt &&
+            word(p + 0x41c) == bits(s->runtime.motion->sequence_time) && half(p + 0x3ac) == 0x10 &&
+            completed_interval_sample(s->runtime.motion, p, 1))))) &&
+        !s->runtime.timers->held && !s->runtime.timers->loose &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x1ebc) &&
+        !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+        !s->runtime.motion->sequence_pending;
+    /*2147D0 publishes idle before262AA8; retain the issued EM4F sidestep. */
+    const int r805_retained_sidestep =
+        s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 109 && !word(p + 0x2f4) && s->player &&
+        s->player->bytes && s->player->size >= 0x54c && positive_hp(p) &&
+        gh_r805_em4f_attack_binding(&s->runtime.motion->b) && registered_stage6_owner(s, p) &&
+        registered_own_motion_resource(s) && !s->runtime.timers->held && !s->runtime.timers->loose &&
+        !s->runtime.timers->room_weapon_handle && !s->runtime.timers->room_weapon_stage &&
+        !word(p + 0x6ec) && !word(p + 0x6f0) && p[0x17c3] <= 1 &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+        (bound_recovery_row(s, gh_enemy_sidestep_row(dependency, 0, 0)) ||
+         bound_recovery_row(s, gh_enemy_sidestep_row(dependency, 1, 0))) &&
+        completed_interval_sample(s->runtime.motion, p, 0);
+    const int r803_rear_choice =
+        s->pending_ai_pc == 0x214de0 && s->substate67_stage == 244 && room == 0x803 &&
+        dependency == 0x21c && gh_enemy_mixed_is_cem00_entry(&enemy->entry.request, room) &&
+        gh_enemy_mixed_matches_runtime(&enemy->entry.request, room, dependency) &&
+        registered_stage6_owner(s, p) && registered_own_motion_resource(s) && positive_hp(p) &&
+        half(p + 0x2f4) == 0xa00 && p[0x2f6] == 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
+        r203_held_shield(s, p) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+        completed_registered_motion_call(s, p[0x2f7] ? 0u : 0x40400000u, 3, 0x40u | 2u * p[0x17c3]) &&
+        bound_recovery_row(s, 0x10dc) && !s->runtime.motion->step_stage &&
+        !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
+    if (r803_rear_choice || r805_retained_sidestep || r805_chase_choice || r805_idle_choice ||
+        r702_retained_sidestep ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||
@@ -386,7 +426,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                 }
                 if(face>=1.3089969f&&(route&0x08000000u)){
                     uint32_t draw=0;
-                    if(heat<5&&face>1.3089969f){
+                    if(!s->selector_rear_pending&&heat<5&&face>1.3089969f){
                         if(gh_game_mt_next_0030f348(&init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
                         if(draw&1u){
                             put(p+0x16d4,route|1u);
@@ -395,9 +435,24 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                             return GH_ACTOR_MOTION_OK;
                         }
                     }
-                    if(p[0x17b9]>=2&&p[0x17b9]<4&&distance<6.25f){
-                        if(gh_game_mt_next_0030f348(&init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                        if((draw&3u)==1){s->substate67_stage=52;return stop(s,0x273c38,GH_ACTOR_MOTION_UNSUPPORTED);}
+                    if (s->selector_rear_pending || (p[0x17b9] >= 2 && p[0x17b9] < 4 && distance < 6.25f)) {
+                      if (!s->selector_rear_pending) {
+                        if (gh_game_mt_next_0030f348(&init->random, &draw))
+                          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+                        s->selector_rear_pending = (draw & 3u) == 1;
+                      }
+                      if (s->selector_rear_pending) {
+                        int clear;
+                        const gh_actor_motion_status status = triangle_rear_clear_00273c38(s, p, &clear);
+                        if (status)
+                          return status;
+                        s->selector_rear_pending = 0;
+                        if (clear) {
+                          enemy_decision(p, 0, 10, 1);
+                          *chosen = 1;
+                          return GH_ACTOR_MOTION_OK;
+                        }
+                      }
                     }
                     if(distance<=4&&!(route&0x10380u)){
                         enemy_decision(p,0,0x45,0);

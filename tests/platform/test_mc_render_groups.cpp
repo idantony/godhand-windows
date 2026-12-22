@@ -113,13 +113,33 @@ int main(int argc,char**argv){
  C(!gh_game_cockpit_move_00140e58(c,&work,&callbacks));gh_id_error result=gh_game_cockpit_trans_001410a8(c,&work,&callbacks);if(result)std::fprintf(stderr,"Cockpit %d frontier%08X\n",result,gh_game_cockpit_frontier(c));C(!result&&q.ids==49&&q.fans==1);
  gh_game_children*children;C(!gh_game_children_create(nullptr,&children)&&!gh_game_children_initialize_0015fd98(children)&&!gh_game_children_room_reset_0015fee0(children));gh_render_draw_env env={};C(!gh_render_draw_env_from_elf(&env,elf.data(),elf.size()));uint32_t cover_frontier;C(!gh_game_children_draw_00160b90(children,&work,&env,cover,&q,&cover_frontier));gh_game_children_destroy(children);C(q.cover.rgba==0&&q.cover.test_override==0x3001d);
  gh_screen_fade state={};gh_screen_fade_context context={512,1824,0,0};C(!gh_screen_fade_start_00307208(&state,&context,0,10,0,0xff000000,0xff000000,1));gh_fade_draw draw={};C(!gh_screen_fade_step_00307388(&state,&context,&draw)&&draw.visible);gh_ui_fade_context gpucontext={512,448,1824,448.0f/480.0f,1,1,0,0,0};gh_ui_ot_tag tag;C(!gh_mc_renderer_queue_fade(q.r,&draw,&gpucontext,&tag));q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});
+ C(!gh_mc_renderer_queued_is_cover(q.r,tag.index));
+ C(!gh_mc_renderer_queued_is_cover(q.r,SIZE_MAX));
  draw.rgba=0xffffffff;gpucontext.width=0; /* queued scalars/context are owned */
  size_t n,omitted;std::vector<size_t>order(q.groups.size());C(!gh_ui_order_indices(q.groups.data(),q.groups.size(),0,0,order.data(),order.size(),&n,&omitted)&&n==q.groups.size()&&!omitted);
  auto invalid=order;if(invalid.size()>1)invalid[1]=invalid[0];C(gh_mc_renderer_flush_queued(q.r,invalid.data(),invalid.size(),0x123456)==GH_ID_ARGUMENT);
  result=gh_mc_renderer_flush_queued(q.r,order.data(),order.size(),0x123456);gh_mc_render_status status={};gh_mc_renderer_inspect(q.r,&status);if(result)std::fprintf(stderr,"flush %d consumer%08X frontier%08X opcode%04X gpu%u doneGroups%zu\n",result,status.consumer,status.frontier,status.opcode,status.gpu_error,status.jobs);C(!result&&status.jobs==q.groups.size());
  size_t size;const unsigned char*pixels=gh_mc_renderer_pixels(q.r,&size);C(size==512*448*4);for(size_t k=0;k<size;k+=4)C(!pixels[k]&&!pixels[k+1]&&!pixels[k+2]&&pixels[k+3]==255);
  if(argc==3){FILE*out=std::fopen(argv[2],"wbx");C(out&&std::fwrite(pixels,1,size,out)==size&&!std::fclose(out));}
- gh_mc_renderer_begin(q.r);auto badcover=q.cover;badcover.rgba=0x02000000;C(gh_mc_renderer_queue_cover(q.r,&badcover,&tag)==GH_ID_UNSUPPORTED);badcover=q.cover;badcover.test_override=0x30000;C(gh_mc_renderer_queue_cover(q.r,&badcover,&tag)==GH_ID_UNSUPPORTED);C(!gh_mc_renderer_queue_cover(q.r,&q.cover,&tag)&&tag.index!=SIZE_MAX);badcover=q.cover;badcover.rgba=0x01000000;C(!gh_mc_renderer_queue_cover(q.r,&badcover,&tag));size_t one=0;size_t two[]={0,1};C(!gh_mc_renderer_flush_queued(q.r,two,2,0x654321));pixels=gh_mc_renderer_pixels(q.r,&size);for(size_t k=0;k<size;k+=4)C(pixels[k]==0x21&&pixels[k+1]==0x43&&pixels[k+2]==0x65&&pixels[k+3]==0);
+ gh_mc_renderer_begin(q.r);
+ auto badcover = q.cover;
+ badcover.rgba = 0x02000000;
+ C(gh_mc_renderer_queue_cover(q.r, &badcover, &tag) == GH_ID_UNSUPPORTED);
+ badcover = q.cover;
+ badcover.test_override = 0x30000;
+ C(gh_mc_renderer_queue_cover(q.r, &badcover, &tag) == GH_ID_UNSUPPORTED);
+ C(!gh_mc_renderer_queue_cover(q.r, &q.cover, &tag) && tag.index != SIZE_MAX);
+ badcover = q.cover;
+ badcover.rgba = 0x01000000;
+ C(!gh_mc_renderer_queue_cover(q.r, &badcover, &tag));
+ C(gh_mc_renderer_queued_is_cover(q.r, 0) && gh_mc_renderer_queued_is_cover(q.r, 1));
+ C(!gh_mc_renderer_queued_is_cover(q.r, 2));
+ size_t one = 0;
+ size_t two[] = {0, 1};
+ C(!gh_mc_renderer_flush_queued(q.r, two, 2, 0x654321));
+ pixels = gh_mc_renderer_pixels(q.r, &size);
+ for (size_t k = 0; k < size; k += 4)
+   C(pixels[k] == 0x21 && pixels[k + 1] == 0x43 && pixels[k + 2] == 0x65 && pixels[k + 3] == 0);
  // Actual TIM2 material accepts zero geometry and positive rectangles;
  // malformed f80/rotation and foreign materials must still be rejected.
  C(q.has_zero);gh_mc_renderer_begin(q.r);q.view.base=&q.zero_base;gh_id_entry z=q.zero;gh_id_draw_job job={z.source_index,&z,0x2aaef0};std::vector<unsigned char>before(gh_mc_renderer_pixels(q.r,&size),gh_mc_renderer_pixels(q.r,&size)+size);

@@ -651,6 +651,11 @@ static gh_id_error message_depth_unavailable(gh_mc_renderer *r)
     return r->status.id_error=GH_ID_UNSUPPORTED;
 }
 
+extern "C" int gh_mc_renderer_queued_is_cover(const gh_mc_renderer *r, size_t index)
+{
+  return r && r->begun && index < r->queued.size() && r->queued[index].kind == CommandKind::COVER;
+}
+
 extern "C" gh_id_error gh_mc_renderer_queued_message_depth(gh_mc_renderer *r,
     const size_t *order,size_t count,int *required)
 {

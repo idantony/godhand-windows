@@ -5,7 +5,8 @@ static inline int gh_r702_19_wall_scope(const gh_actor_motion_bindings *b)
 {
   /* 43F110 and its three companion tables select the same wall
    * clips for the two rooms. Preserve the original registered Take19. */
-  if (!gh_stage7_take19_em24(b) && !gh_stage7_take19_em25(b) &&
+  if (!gh_r803_native_take19_binding(b) && !gh_r802_take19_binding(b) &&
+      !gh_stage7_take19_em24(b) && !gh_stage7_take19_em25(b) &&
       !(gh_r702_native_binding(b) && (gh_r702_armed_binding(b) || gh_r702_plain_binding(b))))
     return 0;
   const uint8_t *p = b->model->root.bytes;

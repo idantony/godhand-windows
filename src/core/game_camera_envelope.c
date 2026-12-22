@@ -150,6 +150,18 @@ static int placed_enemy_target(const gh_player_target_bindings *targets,
      return 0;
    return word(p + 0x564) == runtime;
  }
+ /* R802 uses this same275978 virtual. Preserve its authored EMS
+  * dependency and exchange flags; only +564 holds the live243/24D. */
+ if (player->work->room == 0x802 && kind == 0x23a) {
+   if (!gh_enemy_stage8_is_cem00_entry(&request, 0x802))
+     return 0;
+   uint32_t runtime = request.dependency_kind;
+   unsigned texture = 0;
+   if (request.dependency_flags &&
+       !gh_enemy_texture_exchange_selection_002082c0(runtime, request.dependency_flags, &texture, &runtime))
+     return 0;
+   return word(p + 0x564) == runtime;
+ }
  if (player->work->room == 0x400 && kind == 0x210)
    return gh_enemy_r400_em10_model(&request, word(p + 0x564), NULL);
  return word(p + 0x564) == request.dependency_kind &&

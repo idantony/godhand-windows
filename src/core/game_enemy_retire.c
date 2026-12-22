@@ -2,6 +2,7 @@
 #include "game_enemy_em11_child.h"
 #include "game_enemy_3031.h"
 #include "game_enemy_r400_dead_retire.h"
+#include "game_actor_motion_r802_take19.h"
 #include "game_om_initialize.h"
 #include "game_enemy_2ad.h"
 #include "game_enemy_row2.h"
@@ -276,16 +277,23 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     if(flags&0x80000000u)return GH_ACTOR_MOTION_OK;
     const uint32_t vtable=word(view->bytes+0x214);
     const unsigned kind=(unsigned)view->bytes[0x2fe]|(unsigned)view->bytes[0x2ff]<<8;
-    const int em202=(kind==0x202&&vtable==0x4479c8&&entry.enemy202&&view->size>=0x1978)||
-        devil_220(&entry,kind)||r103_204(&entry,kind)||r104_203(&entry,kind)||
-        (kind==0x210&&gh_r400_dead_retirement_owner(entry.enemy202))||
-        (kind==0x21f&&gh_enemy_r703_lethal19_retirement_owner(entry.move202,entry.enemy202))||
-        ((kind==0x21e||kind==0x21d)&&gh_enemy_r702_take19_retirement_owner(entry.move202,entry.enemy202))||
-        r200_key_carrier(&entry,kind)||late_boss_owner(&entry,kind)||
+    const int em202 =
+        (kind == 0x202 && vtable == 0x4479c8 && entry.enemy202 && view->size >= 0x1978) ||
+        devil_220(&entry, kind) || r103_204(&entry, kind) || r104_203(&entry, kind) ||
+        (kind == 0x210 && gh_r400_dead_retirement_owner(entry.enemy202)) ||
+        (kind == 0x21f && gh_enemy_r703_lethal19_retirement_owner(entry.move202, entry.enemy202)) ||
+        ((kind == 0x21e || kind == 0x21d) &&
+         gh_enemy_r702_take19_retirement_owner(entry.move202, entry.enemy202)) ||
+        /* The real R80225F1F0 fade finished; preserve its release-phase
+         * retirement certificate before entering the shared208858 cleanup. */
+        (kind == 0x23a && entry.model && entry.model->motion_owner &&
+         gh_r802_take19_binding(&entry.model->motion_owner->b) &&
+         gh_enemy_r702_take19_retirement_owner(entry.move202, entry.enemy202)) ||
+        r200_key_carrier(&entry, kind) || late_boss_owner(&entry, kind) ||
         /* R604 EM25 and the R608 bridge actor share 4479C8 +4C ->208858
          * with EM52 and EM78. Require the original placement and owner. */
-        ((state->r200_release_all||kind==0x278||kind==0x252||kind==0x214||kind==0x225)&&
-         stage2_cem00(&entry,kind));
+        ((state->r200_release_all || kind == 0x278 || kind == 0x252 || kind == 0x214 || kind == 0x225) &&
+         stage2_cem00(&entry, kind));
     const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
     const int ema7=kind==0x2a7&&gh_enemy_ems_ema7_retirement_owner(owner,handle);
     const int ema4=kind==0x2a4&&gh_enemy_ems_ema4_retirement_owner(owner,handle);

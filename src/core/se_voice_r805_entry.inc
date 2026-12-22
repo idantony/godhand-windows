@@ -14,21 +14,6 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
     uint32_t descriptor[11], sample[4];
   } sounds[] = {
       {1,
-       4,
-       {0x22a0003u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0x0u, 0x60000u, 0x10185u, 0x400u, 0xffffu,
-        0x0u},
-       {0xb1c0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
-      {1,
-       5,
-       {0x22a0004u, 0x250u, 0x200000u, 0x7f007fu, 0x5a0040u, 0x0u, 0x60000u, 0x10085u, 0x400u, 0xffffu,
-        0x0u},
-       {0xb790u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
-      {1,
-       6,
-       {0x2a0005u, 0x250u, 0x200000u, 0x7f007fu, 0x5a0040u, 0x0u, 0x60000u, 0x10085u, 0x400u, 0xffffu,
-        0x0u},
-       {0xc060u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
-      {1,
        17,
        {0x223000au, 0x23cu, 0x200000u, 0x5a005au, 0x5a0040u, 0x80ff80u, 0x70000u, 0x50005u, 0x300u, 0xffffu,
         0x0u},
@@ -41,21 +26,43 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
        141,
        {0x20b005cu, 0x246u, 0x200000u, 0x500050u, 0x5a0040u, 0x800080u, 0x60000u, 0x30005u, 0x300u, 0xffffu,
         0x0u},
-       {0x95340u, 0x3e80u, 0x5fc080ffu, 0x0u}}};
+       {0x95340u, 0x3e80u, 0x5fc080ffu, 0x0u}},
+      {0,
+       0x29,
+       {0x020b001eu, 0x46u, 0x100000u, 0x500050u, 0x5a0040u, 0x800080u, 0x10000u, 5u, 0x300u, 0xffffu, 0u},
+       {0x95340u, 0x3e80u, 0x5fc080ffu, 0u}},
+      {0,
+       0x87,
+       {0x020b005au, 0x246u, 0x200000u, 0x5a005au, 0x5a0040u, 0x800080u, 0u, 4u, 0x301u, 0xffffu, 0u},
+       {0xa1ed0u, 0x3e80u, 0x5fc080ffu, 0u}},
+      {1,
+       0,
+       {0x02280000u, 0x255u, 0x200000u, 0x7d007du, 0x5a0040u, 0u, 0x10000u, 0x10145u, 0x400u, 0xffffu, 0u},
+       {0xce80u, 0x2b11u, 0x5fcb80ffu, 0u}},
+      {1,
+       1,
+       {0x02280001u, 0x255u, 0x200000u, 0x7d007du, 0x5a0040u, 0u, 0x10000u, 0x10045u, 0x400u, 0xffffu, 0u},
+       {0xdaa0u, 0x2b11u, 0x5fcb80ffu, 0u}}};
   const unsigned pr = (unsigned)v->requested_program, selected = (unsigned)v->info.program;
-  const unsigned variants = pr == 4 ? 1u : 0u;
+  const unsigned variants = (pr==4||(pr==0&&v->requested_bank>0)) ? 1u : 0u;
   if (v->variants != variants || selected < pr || selected > pr + variants)
     return 0;
   const unsigned bank = v->requested_bank > 0;
-  unsigned ix;
-  for (ix = 0; ix < sizeof(sounds) / sizeof(sounds[0]); ++ix)
-    if (sounds[ix].bank == bank && sounds[ix].program == selected)
-      break;
-  if (ix == sizeof(sounds) / sizeof(sounds[0]) ||
-      w(v->descriptor) != (selected << 16 | (uint16_t)v->requested_bank) ||
-      memcmp(v->descriptor + 4, sounds[ix].descriptor, 44) ||
-      (sample && memcmp(sample, sounds[ix].sample, 16)))
-    return 0;
+  if (bank && selected >= 4 && selected <= 6) {
+    const unsigned dep = v->model->enemy_entry->request.dependency_kind;
+    if ((dep != 0x24f && dep != 0x20c) || !r805_combat_sample(v, sample, dep == 0x20c, selected))
+      return 0;
+  } else {
+    unsigned ix;
+    for (ix = 0; ix < sizeof(sounds) / sizeof(sounds[0]); ++ix)
+      if (sounds[ix].bank == bank && sounds[ix].program == selected)
+        break;
+    if (ix == sizeof(sounds) / sizeof(sounds[0]) ||
+        w(v->descriptor) != (selected << 16 | (uint16_t)v->requested_bank) ||
+        memcmp(v->descriptor + 4, sounds[ix].descriptor, 44) ||
+        (sample && memcmp(sample, sounds[ix].sample, 16)))
+      return 0;
+  }
   if (v->registered_finite_voice)
     return 1;
   const gh_actor_model *model = v->model;
@@ -83,7 +90,7 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
     if (w(p + 0x564) != dep || h(p + 0x2fe) != 0x24f || w(p + 0x1648) != dep || w(p + 0x164c) ||
         h(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
         p[0x1651] != e->request.entry_number || p[0x17c3] > 1 || m->start_frame_bits ||
-        m->blend_frames != (state==0x800?5u:10u) || m->flags != 2u * p[0x17c3] ||
+        m->blend_frames != (state==0x4c00?(phase<2?0u:3u):state==0x800?5u:10u) || m->flags != 2u * p[0x17c3] ||
         !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || !o || v->request_key != &m->pending_sound ||
         o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
         o->sequence_offset != m->sequence_offset || o->source_flags || o->variations ||
@@ -102,7 +109,11 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
                  {0x85c, 0x800, 1, 3, {16, 26, 8}},
                  {0x864, 0x800, 1, 3, {15, 24, 6}},
                  {0x1eb4, 0x500, 1, 4, {9, 20, 33, 44}},
-                 {0xc5c, 0x4b00, 1, 7, {20, 32, 23, 40, 50, 75, 88}}};
+                 {0xc5c, 0x4b00, 1, 7, {20, 32, 23, 40, 50, 75, 88}},
+                 {0x1ebc, 0x700, 1, 4, {5, 17, 20, 10}},
+                 {0xc68, 0x4c00, 1, 2, {16, 16}},
+                 {0xc70, 0x4c00, 3, 2, {12, 18}},
+                 {0xc78, 0x4c00, 5, 5, {5, 14, 22, 32, 38}}};
     unsigned k;
     for (k = 0; k < sizeof(clips) / sizeof(clips[0]); k++)
       if ((state == clips[k].state || ((state == 0x6b00 || state == 0x6c00) &&
@@ -118,7 +129,7 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
         return 0;
       if (p[0x2f7] < 2 && clips[k].row != 0x1ed0u + 8u * (p[0x2f7] ^ p[0x17c3]))
         return 0;
-    } else if(state==0x6b00||state==0x6c00||state==0x800||state==0x4b00) {
+    } else if(state==0x6b00||state==0x6c00||state==0x800||state==0x4b00||state==0x700) {
       if(p[0x2f7]>1)return 0;
     } else if (p[0x2f7])
       return 0;
@@ -126,19 +137,26 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
     const uint8_t *record = m->pending_sound.sequence_record;
     const int recovery = state == 0x6b00 || state == 0x6c00;
     const int grab = state == 0x4b00;
-    const int local6 = (recovery && o->record_index == clips[k].count - 1) || (grab && !o->record_index);
-    const unsigned core = local6                           ? 6u
-                          : grab                           ? (o->record_index == 1 ? 0x8du : 0xaau)
-                          : recovery                       ? 0x8du
-                          : state == 0x800                 ? (o->record_index == 2 ? 0x8du : 0xaau)
-                          : k == 1 && o->record_index == 3 ? 0x8du
-                                                           : 0xaau;
+    const int hold = state == 0x4c00;
+    const int local6 =
+        (recovery && o->record_index == clips[k].count - 1) || ((grab || hold) && !o->record_index);
+    const unsigned core = local6           ? (hold ? (phase == 5 ? 0u : 4u) : 6u)
+                          : hold           ? (phase == 1   ? 0x29u
+                                              : phase == 3 ? 0x87u
+                                                           : 0xaau)
+                          : grab           ? (o->record_index == 1 ? 0x8du : 0xaau)
+                          : recovery       ? 0x8du
+                          : state == 0x800 ? (o->record_index == 2 ? 0x8du : 0xaau)
+                          : clips[k].row == 0x1ebc && o->record_index == 3 ? 0x8du
+                                                                           : 0xaau;
     if (!gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual) ||
         actual.record_index != o->record_index || h(record) != clips[k].frames[o->record_index] ||
-        h(record + 2) != core || w(record + 4) || w(record + 8)!=(unsigned)local6 || o->source_bank!=(int16_t)local6 ||
-        o->source_program != (int16_t)core)
+        h(record + 2) != core || w(record + 4) ||
+        w(record + 8) != (hold && phase == 3 && o->record_index == 1 ? 0x8000u : (unsigned)local6) ||
+        o->source_bank != (int16_t)local6 || o->source_program != (int16_t)core)
       return 0;
-    return local6 ? (bank&&o->bank==1&&pr==6) :
+    return local6 ? (bank&&o->bank==1&&pr==(hold?(phase==5?0u:4u):6u)) :
+           (core==0x29||core==0x87) ? (!bank&&!o->bank&&pr==core) :
            core == 0x8d ? (!bank && !o->bank && pr == 0x8d)
                         : (dep == 0x20c && bank && o->bank == 1 && pr == 17 && !h(p + 0x424));
   }

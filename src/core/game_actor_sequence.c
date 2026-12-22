@@ -1,4 +1,5 @@
 #include "game_actor_sequence.h"
+#include "game_actor_motion_r805_attack.h"
 #include "game_enemy_r402_short_grab.h"
 #include "game_actor_motion_r203_shield_hold.h"
 #include "game_actor_motion_r202_grab_receiver.h"
@@ -69,7 +70,9 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
           GH_ROOM_OBJECT_ENEMY,entry,&registered)||registered!=&entry->object)return 0;
    const gh_actor_model *owner=s->b.borrowed_resource_owner;
    if(owner!=&entry->initialize.model.model||owner->work!=m->work||
-      owner->pools!=s->b.borrowed_resource_pools||!gh_enemy_entry_model_is_registered(owner))return 0;
+      owner->pools!=s->b.borrowed_resource_pools||
+      (!gh_enemy_entry_model_is_registered(owner)&&
+       !(owner->motion_owner&&gh_r805_em4f_attack_binding(&owner->motion_owner->b))))return 0;
    const gh_object_view *resource=&entry->resource;
    if(entry->handle!=s->b.borrowed_resource_handle||
       !resource->file_extent_known||resource->file_extent>resource->size||
@@ -109,11 +112,18 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    /* 11BAF8 borrows MD2 C88 in phase 2 and C90 in phase 4. The phase
     * increments before sampling. Only C88 is the frame-25 ground impact.
     * EM04 is registered through the live lender, not the EM02 callback. */
-   const int md2_pair=(state==0x00030801u||state==0x00050801u)&&
-      entry->request.dependency_kind==0x20a&&entry->initialize.model.occurrence==2&&
-      ((gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
-        gh_enemy_entry_model_has_registered_resource(owner))||
-       gh_enemy_entry_model_is_md2_grab_lender(owner));
+   /* EM4F's original hold uses the same C88/C90 PL00 pair. The live
+    * registry above and exact EM4F archive binding authenticate its source;
+    * the common invocation, row, literal frame25 CORE11C proof stays below. */
+   const int em4f_pair = (state == 0x00030801u || state == 0x00050801u) &&
+                         !s->b.borrowed_resource_snapshot_known && owner->motion_owner &&
+                         gh_r805_em4f_attack_binding(&owner->motion_owner->b);
+   const int md2_pair =
+       em4f_pair || ((state == 0x00030801u || state == 0x00050801u) &&
+                     entry->request.dependency_kind == 0x20a && entry->initialize.model.occurrence == 2 &&
+                     ((gh_enemy204_is_r103_entry(&entry->request, m->work->room) &&
+                       gh_enemy_entry_model_has_registered_resource(owner)) ||
+                      gh_enemy_entry_model_is_md2_grab_lender(owner)));
    /* 11C608 uses the same four EM04 rows for the first twin and MD1.
     * The twin stays live and must still own boss slot zero. Unlike MD1,
     * there is no authority to use a retained clip after retirement. */

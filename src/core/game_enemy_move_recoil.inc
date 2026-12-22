@@ -8,7 +8,14 @@ static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint
       half(p + 0x2f4) != 0x301 || p[0x2f6] > 3 || p[0x2f7] ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player) || invalid_registered_motion_witness(s))
     return 0;
-  if (gh_r702_armed_binding(&s->runtime.motion->b)) {
+  /* The EM1C shield stays attached through 24C0F0. The separate
+   * 26A938 hand slots must still be empty for this recoil. */
+  if (gh_r803_em1c_take19_binding(&s->runtime.motion->b)) {
+    const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&s->enemy->timers);
+    if (!held || !gh_registered_equipment_owner(s->runtime.entry, held, 0x366) || s->enemy->timers.loose ||
+        word(p + 0x6e4) || word(p + 0x6e8))
+      return 0;
+  } else if (gh_r702_armed_binding(&s->runtime.motion->b)) {
     const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&s->enemy->timers);
     gh_object_view resource;
     if (!held || !gh_registered_equipment_owner(s->runtime.entry, held, 0x361) ||
@@ -2497,8 +2504,29 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
                               !p[0x2f7] && p[0x2f6] <= 1 &&
                               (!p[0x2f6] ? gh_enemy_registered_body_collateral_take(s->enemy)
                                          : gh_r206_body_pair(s->runtime.motion) != 0);
+        /*442A60[244-205] ->258DF8 selects the original5F8/600 rows. */
+        const int r803_body =
+            work->room == 0x803 && dependency == 0x244 && !half(p + 0x640) && positive_hp(p) &&
+            half(p + 0x2f4) == 0x1101 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 &&
+            gh_enemy_mixed_is_cem00_entry(&entry->request, 0x803) &&
+            gh_enemy_mixed_matches_runtime(&entry->request, 0x803, 0x244) &&
+            entry->request.appearance == 35 && entry->object.view.bytes == p &&
+            s->runtime.motion == &s->enemy->motion.motion &&
+            gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model) &&
+            !invalid_registered_motion_witness(s) &&
+            (!p[0x2f6] ? gh_enemy_registered_body_collateral_take(s->enemy)
+                       : (completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+                          (bound_recovery_row(s, 0x5f8) || bound_recovery_row(s, 0x600))));
+        const int r803_em2c_body =
+            work->room == 0x803 && dependency == 0x22c && half(p + 0x640) == 1 && positive_hp(p) &&
+            half(p + 0x2f4) == 0x1101 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 &&
+            gh_r803_em2c_take19_binding(&s->runtime.motion->b) && !invalid_registered_motion_witness(s) &&
+            word(p + 0x17b4) == 10 && word(p + 0x17ac) == half(p + 0x54a) + 10u &&
+            (!p[0x2f6] ? gh_enemy_registered_body_collateral_take(s->enemy)
+                       : (completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+                          (bound_recovery_row(s, 0x1350) || bound_recovery_row(s, 0x1358))));
         const int scenery =
-            p[0x2f5] == 0x11 && (r206_body || r101_slide_reaction(s, p) || balcony_body || charge ||
+            p[0x2f5] == 0x11 && (r803_em2c_body || r803_body || r206_body || r101_slide_reaction(s, p) || balcony_body || charge ||
                                  crossfire || twin_collateral || r101_scenery_enemy(work, p) ||
                                  r102_east_em27(work, p) || west_em0a_scenery);
         const int boss_getup=twin_recovery||

@@ -222,6 +222,11 @@ static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
     if (p[0x17c3]&&!(s->runtime.entry->b.work->room==0x803&&
         gh_enemy_mixed_is_cem00_entry(&s->runtime.entry->request,0x803)))
       return 0;
+  } else if ((dep == 0x20c || dep == 0x24f) && s->runtime.entry->b.work->room == 0x805) {
+    if (!gh_r805_em4f_attack_binding(&s->runtime.motion->b) || !registered_stage6_owner(s, p) ||
+        !positive_hp(p) || p[0x2f7] || s->runtime.timers->held || s->runtime.timers->loose ||
+        word(p + 0x6ec) || word(p + 0x6f0))
+      return 0;
   } else if (dep == 0x21a) {
     if (!r206_shield_owner(s,p)) return 0;
   } else if ((dep != 0x201 && dep != 0x20c) || !r206_initial_owner(s, p) || !positive_hp(p) ||

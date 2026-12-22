@@ -1787,6 +1787,31 @@ static int north_md2_grab_impact(const gh_actor_model *model,const gh_title_play
     m->motion.offset==w(m->b.resource+0xc88)&&m->sequence_offset==w(m->b.resource+0xc8c);
 }
 
+#include "game_actor_motion_r805_attack.h"
+/*11BAF8 uses the registered EM4F lender archive in R805 as well. */
+static int r805_em4f_grab_impact(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!m || !actor || !actor->bytes || actor->size < 0x300 || model->root.bytes != actor->bytes ||
+      w(actor->bytes + 0x2f4) != 0x30801u || !model->work || model->work->room != 0x805 ||
+      m->b.work != model->work || m->b.model != model || !m->bound || !m->complete || !m->sequence_valid)
+    return 0;
+  const gh_enemy_entry *entry = m->b.borrowed_resource_entry;
+  void *registered = NULL;
+  if (!entry || !m->b.borrowed_resource_pools || !m->b.borrowed_resource_handle ||
+      gh_room_object_lookup(m->b.borrowed_resource_pools, m->b.borrowed_resource_handle,
+                            GH_ROOM_OBJECT_ENEMY, entry, &registered) ||
+      registered != &entry->object)
+    return 0;
+  const gh_actor_model *owner = m->b.borrowed_resource_owner;
+  return owner == &entry->initialize.model.model && owner->work == model->work &&
+         owner->pools == m->b.borrowed_resource_pools && owner->motion_owner &&
+         gh_r805_em4f_attack_binding(&owner->motion_owner->b) && m->b.resource == entry->resource.bytes &&
+         m->b.resource_bytes == entry->resource.size && m->motion.bytes == entry->resource.bytes &&
+         m->motion.size == entry->resource.size && m->motion.offset == w(m->b.resource + 0xc88) &&
+         m->sequence_offset == w(m->b.resource + 0xc8c);
+}
+
 /* CORE035 is the original attached EM0A hold impact on PL00. */
 static int em0a_grab_impact_row(const uint8_t *row,unsigned index)
 {
@@ -2745,7 +2770,7 @@ static int r805_effect_owner(const gh_actor_model *m, const gh_title_player_view
   if (!e || !a || !m->work || m->work->room != 0x805 || e->b.work != m->work ||
       m != &e->initialize.model.model || a != &e->object.view || m->root.bytes != a->bytes ||
       m->root.size < 0x1978 || m->part_count != 33 || !gh_enemy_stage8_is_cem00_entry(&e->request, 0x805) ||
-      e->request.object_kind != 0x24f || e->request.appearance != 34 || e->request.dependency_flags ||
+      e->request.object_kind != 0x24f || (e->request.appearance != 34 && e->request.appearance != 0) || e->request.dependency_flags ||
       !gh_enemy_entry_model_has_registered_resource(m) || e->resource.kind != 0x24f ||
       !e->resource.file_extent_known || e->resource.file_extent != 5173952u ||
       e->resource.file_extent > e->resource.size)
@@ -2753,7 +2778,7 @@ static int r805_effect_owner(const gh_actor_model *m, const gh_title_player_view
   const uint8_t *p = a->bytes;
   return (e->request.dependency_kind == 0x24f || e->request.dependency_kind == 0x20c) &&
          w(p + 0x564) == e->request.dependency_kind && w(p + 0x1648) == e->request.dependency_kind &&
-         !w(p + 0x164c) && h(p + 0x640) == e->request.entry_number && p[0x1650] == 34 &&
+         !w(p + 0x164c) && h(p + 0x640) == e->request.entry_number && p[0x1650] == e->request.appearance &&
          p[0x1651] == e->request.entry_number;
 }
 static const uint8_t *r805_arrival_effect_record(const gh_actor_model *m, const gh_title_player_view *a)
@@ -4812,12 +4837,15 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0&&c->request.index==0x35&&c->configuration_nested_scale){
-  if((b->work->room!=0x100&&b->work->room!=0x102&&b->work->room!=0x103&&
-      !(b->work->room==0x101&&b->model&&b->model->work==b->work&&north_md2_grab_impact(b->model,c->request.actor)))||
-      c->count!=4)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  for(unsigned i=0;i<c->count;i++)
-   if(!em0a_grab_impact_row(entry.bytes+16+i*0x2f0,i))
-    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+   if ((b->work->room != 0x100 && b->work->room != 0x102 && b->work->room != 0x103 &&
+        !((b->work->room == 0x101 || b->work->room == 0x805) && b->model && b->model->work == b->work &&
+          (north_md2_grab_impact(b->model, c->request.actor) ||
+           r805_em4f_grab_impact(b->model, c->request.actor)))) ||
+       c->count != 4)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < c->count; i++)
+     if (!em0a_grab_impact_row(entry.bytes + 16 + i * 0x2f0, i))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0&&c->request.index==0x42&&c->configuration_nested_scale){
   static const uint32_t flags[]={0x00802000,0x00800000,0x00c00000,0x00c00000,0x00c00000};
@@ -5679,8 +5707,8 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  /* Preserve the specific 11BAF8 grant across PL00's release, without
   * retaining a pointer to the lender or accepting another room's 035. */
  if(!c->request.bank&&c->request.index==0x35&&c->request.mode==-1&&
-    c->configuration_nested_scale&&b->work&&b->work->room==0x101&&
-    north_md2_grab_impact(b->model,actor))
+    c->configuration_nested_scale&&b->work&&
+    (north_md2_grab_impact(b->model,actor)||r805_em4f_grab_impact(b->model,actor)))
   e->native->slots[slot].street_grab=1;
  if(c->attachment_selector&&w(c->attachment_selector->bytes+0x564)==0x227&&b->model&&
     weapon_effect_model(b->model,c->request.actor,c->attachment_selector)){
@@ -6497,9 +6525,10 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  if(w(payload+0x18c)==0x00350000u&&w(payload+0x110)==UINT32_MAX){
   const unsigned part=record[0xbe];
   const emitter_metadata *m=emitter_creator_record(view);
-  if(!view->model->work||((view->model->work->room==0x101)!=!!(m&&m->street_grab))||
+  if(!view->model->work||((view->model->work->room==0x101||view->model->work->room==0x805)!=!!(m&&m->street_grab))||
      (view->model->work->room!=0x100&&view->model->work->room!=0x101&&
-     view->model->work->room!=0x102&&view->model->work->room!=0x103)||
+     view->model->work->room!=0x102&&view->model->work->room!=0x103&&
+     view->model->work->room!=0x805)||
      part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<4;i++)if(em0a_grab_impact_row(record,i))return 1;
   return 0;

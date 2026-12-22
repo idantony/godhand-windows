@@ -333,8 +333,30 @@ int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *mode
 }
 /* The original mode3 mark has been consumed inside the final Move.
  * Preserve the same EMS/MD/source-generation checks with manager unlinked. */
+/* One retained-source certificate for authored MD0 and MD1/TXE0 R802.
+ * It validates the consumed mark, manager/registry/source/MD generation. */
+int gh_enemy_entry_model_has_r802_death_tail_resource(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x802 || !model->enemy_entry || !model->root.bytes ||
+      model->root.size < 0x1978)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  const unsigned dep = e->request.dependency_kind, before = word(p, 0x17ac), power = word(p, 0x17b4);
+  const unsigned md1 = dep == 0x242;
+  return (dep == 0x23a || md1) && e->request.object_kind == 0x23a && e->request.entry_number < 8 &&
+         !e->request.appearance && (!e->request.dependency_flags || md1) &&
+         gh_enemy_stage8_is_cem00_entry(&e->request, 0x802) && e->initialize.model.occurrence == md1 &&
+         model->part_count == (md1 ? 40u : 30u) &&
+         word(p, 0x564) == (md1 && e->request.dependency_flags ? 0x243u : dep) &&
+         e->resource.kind == 0x23a && e->resource.file_extent == 5620864u && word(p, 0x2f4) == 0x40202u &&
+         !(word(p, 0x548) >> 16) && before && before <= power && (power == 10 || power == 20) &&
+         entry_model_resource_matches(model, 2);
+}
 int gh_enemy_entry_model_has_r702_death_tail_resource(const gh_actor_model *model)
 {
+  if(model&&model->work&&model->work->room==0x802)
+    return gh_enemy_entry_model_has_r802_death_tail_resource(model);
   if (model && model->work && model->work->room == 0x701 && model->enemy_entry && model->root.bytes &&
       model->root.size >= 0x1978 && model->part_count == 30) {
     const gh_enemy_entry *e = model->enemy_entry;

@@ -145,7 +145,7 @@ static inline int gh_om_is_ceramic_fragment(unsigned kind)
  * This is a class lookup; registered factory ownership is checked separately. */
 static inline int gh_om_is_core7_fragment(unsigned kind)
 {
-  return gh_om_is_ceramic_fragment(kind) || kind == 0x42f;
+  return gh_om_is_ceramic_fragment(kind) || kind == 0x42f || kind == 0x381;
 }
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
 /* Resolve the registered OM338 owner from its canonical factory/model-root

@@ -5858,7 +5858,7 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
   const uint32_t vtable=profile?profile->vtable:kind==0x303?0x423230:kind==0x304?0x423338:kind==0x309?0x4237e8:
      kind==0x317?0x4243f0:kind==0x318?0x4244d8:kind==0x319?0x4245c0:kind==0x31a?0x4246a8:
      kind==0x339?0x426268:0x426180;
-  const int retiring=kind==0x309||kind==0x304||kind==0x42f||gh_om_is_grave_fragment(kind);
+  const int retiring=kind==0x309||kind==0x304||kind==0x42f||kind==0x381||gh_om_is_grave_fragment(kind);
   if((!gh_om_is_core7_fragment(kind)&&!gh_om_is_grave_fragment(kind)&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
      !object->registered||object->stage!=7||object->handle!=binding->handle||
      object->view.size!=bytes||object->view.original_vtable214!=vtable||
@@ -5879,15 +5879,17 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
    * callbacks as 1933F8. Require the original placed resource. */
   if((gh_om_is_grave_fragment(kind)||kind==0x317||kind==0x318||kind==0x319||kind==0x31a||kind==0x31b||kind==0x32f||kind==0x337||kind==0x339)&&
      gh_om_registered_model_owner(canonical,NULL)!=object)continue;
-  if (kind == 0x42f) {
-    const gh_om303_state *chair = (const gh_om303_state *)object->initialization;
-    if (canonical->work->room != 0x703 || object->resource.kind != 0x42f ||
+  /* 1B2478 and 182818 both enter 1C29D0. 1B2414 gives OM81
+   * nine fragments, the same CORE 7 break and room program zero. */
+  if (kind == 0x42f || kind == 0x381) {
+    const gh_om303_state *prop = (const gh_om303_state *)object->initialization;
+    if (canonical->work->room != (kind == 0x381 ? 0x803 : 0x703) || object->resource.kind != kind ||
         gh_om_registered_model_owner(canonical, NULL) != object || !object->resource_manager ||
         !object->resource.file_extent_known || !object->resource.file_extent ||
         gh_game_objects_validate_source(object->resource_manager, &object->resource.source,
                                         object->resource.bytes, object->resource.file_extent) ||
-        !chair || chair->stage != 5 || &chair->common.model != canonical ||
-        chair->segments != object->view.bytes + 0x620 || object->view.bytes[0x60c] != 8 ||
+        !prop || prop->stage != 5 || &prop->common.model != canonical ||
+        prop->segments != object->view.bytes + 0x620 || object->view.bytes[0x60c] != profile->fragments ||
         word(object->view.bytes + 0x5ec) != 7 || half(object->view.bytes + 0x5f6))
       continue;
   }

@@ -215,7 +215,7 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(!gh_om_fragment_break_factory(&copied_model));
    if (cfg->kind == 0x317 || cfg->kind == 0x318 || cfg->kind == 0x319 || cfg->kind == 0x31a ||
        cfg->kind == 0x31b || cfg->kind == 0x32f || cfg->kind == 0x337 || cfg->kind == 0x339 ||
-       cfg->kind == 0x42f) {
+       cfg->kind == 0x42f || cfg->kind == 0x381) {
      /* Same real OMS owner, independently corrupted identities. None may
      * borrow its positional effect or attached breaking voice. */
      gh_object_view saved_resource = object->resource;
@@ -247,12 +247,12 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
      CHECK(!gh_om_fragment_break_factory(&state->common.model));
      put_word(actor + 0x214, saved_vtable);
      put_word(actor + 0x2f4, 3);
-     if (cfg->kind == 0x42f)
+     if (cfg->kind == 0x42f || cfg->kind == 0x381)
        CHECK(gh_om_fragment_break_factory(&state->common.model) == &factory);
      else
        CHECK(!gh_om_fragment_break_factory(&state->common.model));
      put_word(actor + 0x2f4, 2);
-     if (cfg->kind == 0x42f) {
+     if (cfg->kind == 0x42f || cfg->kind == 0x381) {
        const uint16_t saved_room = work.room;
        work.room = 0x702;
        CHECK(!gh_om_fragment_break_factory(&state->common.model));
@@ -264,9 +264,9 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
        state->segments += 0x60;
        CHECK(!gh_om_fragment_break_factory(&state->common.model));
        state->segments = saved_segments;
-       actor[0x60c] = 9;
+       actor[0x60c] = (uint8_t)(cfg->count + 1);
        CHECK(!gh_om_fragment_break_factory(&state->common.model));
-       actor[0x60c] = 8;
+       actor[0x60c] = (uint8_t)cfg->count;
        put_word(actor + 0x5ec, 8);
        CHECK(!gh_om_fragment_break_factory(&state->common.model));
        put_word(actor + 0x5ec, 7);
