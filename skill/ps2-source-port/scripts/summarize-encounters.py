@@ -325,6 +325,7 @@ def audit(lines):
     hits = []
     jumps = []
     bypassed_modules, scripted_poses = [], []
+    room_flag_writes, forced_reinforcement_clears = [], []
     forced = []
     reductions = []
     waves = []
@@ -344,6 +345,17 @@ def audit(lines):
             if not match:
                 raise ValueError(f"invalid room module bypass on line {line_number}")
             bypassed_modules.append(f"R{int(match[1], 16):03X}")
+        elif line.startswith(b"LAB_FLAGS"):
+            match = re.fullmatch(rb"LAB_FLAGS room=([0-9a-fA-F]{1,4}) old=([0-9a-fA-F]{8}) flags=([0-9a-fA-F]{8})", line.rstrip())
+            if not match:
+                raise ValueError(f"invalid room flag write on line {line_number}")
+            room_flag_writes.append(dict(room=f"R{int(match[1], 16):03X}", before=match[2].decode().upper(),
+                                         after=match[3].decode().upper()))
+        elif line.startswith(b"QA_R600_FORCE_REINFORCEMENTS_CLEARED"):
+            match = re.fullmatch(rb"QA_R600_FORCE_REINFORCEMENTS_CLEARED flags=([0-9a-fA-F]{8})", line.rstrip())
+            if not match or int(match[1], 16) & 0x60000000 != 0x60000000:
+                raise ValueError(f"invalid reinforcement override on line {line_number}")
+            forced_reinforcement_clears.append(dict(room="R600", after=match[1].decode().upper()))
         elif line.startswith(b"QA_ROOM_POSE"):
             match = re.fullmatch(rb"QA_ROOM_POSE room=([0-9a-fA-F]{1,4}) t=(\d+) xyz=[^ ]+ yaw=[^ ]+", line.rstrip())
             if not match:
@@ -515,7 +527,8 @@ def audit(lines):
                 forced_live_finishes=forced, door_attempts=len(jumps),
                 indexed_jump_attempts=sum(bool(j.get("indexed")) for j in jumps),
                 door_observations=jumps, bypassed_modules=bypassed_modules,
-                scripted_poses=scripted_poses,
+                scripted_poses=scripted_poses, room_flag_writes=room_flag_writes,
+                forced_reinforcement_clears=forced_reinforcement_clears,
                 boss_hp_reductions=reductions,
                 transform_wait_controls=transform_wait_controls, input_stop_controls=input_stop_controls,
                 extra_input_retimings=extra_input_retimings, room_clock_edits=room_clock_edits,

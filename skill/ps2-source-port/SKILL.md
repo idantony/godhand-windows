@@ -738,6 +738,15 @@ empty list covers only the actors sampled on that frame. Check scenario
 flags too. Skipping an entrance can suppress all spawns even with a zero
 defeat mask. Verify the destination and resource teardown independently.
 
+Report `room_flag_writes` and `forced_reinforcement_clears` even when
+the defeat mask is zero. Restore one original trigger at a time. Compare
+the first visit and the return visit because a single saved bit can
+select a different cutscene. Test a short and a delayed attack against
+the same room checkpoint. A zero-HP frame can precede the drop, kill
+counter update and exit by many frames. Confirm the destination before
+crediting the exit. When extending a short replay, read the last recorded
+input index first and preserve any unused inputs beyond the old tick cap.
+
 Review `bypassed_modules` and `scripted_poses` separately. A successful
 door callback can still lead to a room whose initialization was replaced.
 For a lift or moving platform, place the player inside the authored

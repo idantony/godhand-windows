@@ -44,6 +44,21 @@ class DoorEvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit([marker])
 
+    def test_script_flags_are_reported_even_when_no_enemies_were_premarked(self):
+        report = audit([b"LAB_FLAGS room=603 old=00000000 flags=c0000000",
+                        b"LAB_FLAGS room=603 old=c0000000 flags=c0000000",
+                        b"QA_R600_FORCE_REINFORCEMENTS_CLEARED flags=60000080", self.jump, self.ok])
+        self.assertEqual(report["room_flag_writes"], [
+            dict(room="R603", before="00000000", after="C0000000"),
+            dict(room="R603", before="C0000000", after="C0000000")])
+        self.assertEqual(report["forced_reinforcement_clears"], [dict(room="R600", after="60000080")])
+        self.assertEqual(report["masked_rows"], 0)
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+        for marker in (b"LAB_FLAGS room=603 old=0 flags=00000000",
+                       b"QA_R600_FORCE_REINFORCEMENTS_CLEARED flags=20000000"):
+            with self.assertRaises(ValueError):
+                audit([marker])
+
     def test_do_not_carry_stale_samples_to_another_door(self):
         report = audit([actor(1, 10, room=0x803), self.sample(1), self.sample(2), self.jump, self.ok])
         self.assertNotIn("positive_hp_stamps", report["door_observations"][0])

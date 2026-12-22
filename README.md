@@ -10,12 +10,12 @@ the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
-Two assisted CPU runs from R702 now include the R802 eight-enemy fight
-and the R800 gondola. Both reached the ending and returned to R100 without
-direct jumps. A separate Windows test showed the player riding the lift.
-The longer R200 route still used five direct jumps and two substitute room
-scripts. Ordinary campaign play remains unverified.
-[Gondola, final arena and test limits](docs/PROGRESS.md#gondola)
+An assisted CPU replay from R200 ran the R505 electric chamber and reached
+the ending, returning to R100. Four direct jumps and one substitute room
+script remain on that route. A second run used the original stage six exits
+and stopped in R702. An earlier Windows test showed the R800 gondola ride.
+Ordinary campaign play remains unverified.
+[Room exits and test limits](docs/PROGRESS.md#room-exits) · [Gondola](docs/PROGRESS.md#gondola)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -720,10 +720,10 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
-从 R702 开始的两次无画面辅助回放都经过 R802 八人战、R800 缆车和结局，返回 R100，
-途中没有直接跳转。单独的 Windows 测试也确认角色随缆车上升。从 R200 开始的更长路线
-仍用了五次直接跳转，替换了两个房间的脚本。普通操作连续通关仍待验证。
-[缆车、最终战与测试范围](docs/PROGRESS.md#gondola)
+从 R200 开始的无画面辅助回放已跑过 R505 电击机关，经过结局返回 R100。
+这条路线仍用了四次直接跳转，替换了一个房间脚本。另一条路线接通第六关原出口，
+目前停在 R702。早前的 Windows 测试确认了 R800 缆车乘坐画面。普通操作连续通关仍待验证。
+[房间出口与测试范围](docs/PROGRESS.md#room-exits) · [缆车](docs/PROGRESS.md#gondola)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

@@ -5,6 +5,45 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="room-exits"></a>
+## R505 hazards and stage six exits / R505 机关与第六关出口
+
+At `a6ba5ea3`, the assisted CPU replay from R200 ran the R505 electric
+chamber script and used its original exit. The replay reached the ending
+and returned to R100 within 39,490 ticks. It recorded 45 positive-to-zero
+enemy HP transitions and 30 successful scripted door callbacks. Four were
+direct jumps at R405, R600, R603 and R605. Only R501 still used a substitute
+room script. The harness also wrote room flags 14 times.
+
+A second replay used the R600 gate, the R603 exit event and the R605 exit
+in one run. It had one direct jump at R405 and the R501 substitution.
+It wrote room flags nine times and separately marked the R600 reinforcements
+cleared. It stopped in R702 at `0020A178` on tick 26,572. In two shorter
+runs from R603 with different attack timings, the EM11 encounter and the
+route through R604 both reached R602. A separate R405 revisit used a story
+flag and reached R409.
+
+These CPU runs used test controls for health, input, positioning, selected
+fights and timing. Some exits occurred with live enemies. A callback may
+only display a message. HP changes can include repeated enemies. No new
+Windows graphics capture or ordinary campaign clear is claimed here.
+All 563 regular and 23 optional tests passed. All 11 Windows targets built.
+
+在 `a6ba5ea3` 上，从 R200 出发的无画面辅助回放运行了 R505 电击机关脚本，
+使用原出口，在 39,490 帧内经过结局并返回 R100。共记录到 45 次敌人生命值从正数降为零，
+30 次脚本触发的门回调都成功了。其中 R405、R600、R603 和 R605 使用了直接跳转。
+仅 R501 仍替换了房间脚本，测试工具还写入了 14 次房间标记。
+
+第二条路线把 R600 大门、R603 出口事件和 R605 出口串了起来，仅在 R405 直接跳转，
+仍替换了 R501 的脚本。这条路线写入了 9 次房间标记，另外预设了 R600 增援战完成，
+第 26,572 帧停在 R702 的 `0020A178`。从 R603 开始的两次短回放使用不同攻击时机，
+都经过 EM11 战斗和 R604 抵达 R602。另一次 R405 重访测试预设剧情标记后进入 R409。
+
+这些回放使用了血量、输入、定位、战斗选择和时序辅助。部分房间离开时仍有敌人存活，
+门回调可能只显示消息，生命值归零次数也可能包含重复敌人。此次未重新验证 Windows
+画面，普通操作连续通关仍待验证。563 项常规测试和 23 项可选测试全部通过，
+11 个 Windows 目标均构建成功。
+
 <a id="gondola"></a>
 ## Gondola and final arena / 缆车与最终战
 

@@ -2,6 +2,140 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T16:49:55.243277+00:00",
+    "full_verification_source": "a6ba5ea313aeeb1f693289703c73ff4a101840a0",
+    "replay_source": "a6ba5ea313aeeb1f693289703c73ff4a101840a0",
+    "native_tests_passed": 563,
+    "native_steps_passed": 1619,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 586,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Assisted CPU replays from private checkpoints. No new Windows graphics capture or ordinary campaign clear. A callback can be an interaction without a room transition. HP transitions count consecutive observations, not unique kills.",
+    "longer_route": {
+      "start": "R200",
+      "final_room": "R100",
+      "ticks": 39490,
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "door_callbacks": 30,
+      "rejected_or_missing_door_callbacks": [],
+      "direct_jumps": [
+        "R405",
+        "R600",
+        "R603",
+        "R605"
+      ],
+      "bypassed_modules": [
+        "R501"
+      ],
+      "room_flag_writes": 14,
+      "forced_reinforcement_clears": [],
+      "consecutive_zero_hp": 45,
+      "assistance": "HP and player protection controls, positioning and input scripts, selected encounters, RNG and timing controls, room flags, scripted exits."
+    },
+    "assisted_route": {
+      "start": "R200",
+      "final_room": "R702",
+      "ticks": 26572,
+      "final_frontier": "0020A178",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "door_callbacks": 22,
+      "rejected_or_missing_door_callbacks": [],
+      "direct_jumps": [
+        "R405"
+      ],
+      "bypassed_modules": [
+        "R501"
+      ],
+      "room_flag_writes": 9,
+      "forced_reinforcement_clears": [
+        {
+          "room": "R600",
+          "after": "60000000"
+        }
+      ],
+      "consecutive_zero_hp": 14,
+      "assistance": "HP and player protection controls, positioning and input scripts, selected encounters, RNG and timing controls, room flags, scripted exits."
+    },
+    "focused_checks": {
+      "r603_em11": [
+        {
+          "start": "R603",
+          "final_room": "R602",
+          "ticks": 2420,
+          "final_frontier": "00000000",
+          "presentation": "CPU only",
+          "premarked_room_rows": 0,
+          "door_callbacks": 3,
+          "rejected_or_missing_door_callbacks": [],
+          "direct_jumps": [],
+          "bypassed_modules": [],
+          "room_flag_writes": 5,
+          "forced_reinforcement_clears": [],
+          "consecutive_zero_hp": 2
+        },
+        {
+          "start": "R603",
+          "final_room": "R602",
+          "ticks": 2480,
+          "final_frontier": "00000000",
+          "presentation": "CPU only",
+          "premarked_room_rows": 0,
+          "door_callbacks": 3,
+          "rejected_or_missing_door_callbacks": [],
+          "direct_jumps": [],
+          "bypassed_modules": [],
+          "room_flag_writes": 5,
+          "forced_reinforcement_clears": [],
+          "consecutive_zero_hp": 2
+        }
+      ],
+      "r600_gate": {
+        "start": "R600",
+        "final_room": "R603",
+        "ticks": 1490,
+        "final_frontier": "00000000",
+        "presentation": "CPU only",
+        "premarked_room_rows": 0,
+        "door_callbacks": 5,
+        "rejected_or_missing_door_callbacks": [],
+        "direct_jumps": [],
+        "bypassed_modules": [],
+        "room_flag_writes": 4,
+        "forced_reinforcement_clears": [
+          {
+            "room": "R600",
+            "after": "60000000"
+          }
+        ],
+        "consecutive_zero_hp": 0
+      },
+      "r405_revisit": {
+        "start": "R405",
+        "final_room": "R409",
+        "ticks": 1300,
+        "final_frontier": "00000000",
+        "presentation": "CPU only",
+        "premarked_room_rows": 0,
+        "door_callbacks": 2,
+        "rejected_or_missing_door_callbacks": [],
+        "direct_jumps": [],
+        "bypassed_modules": [],
+        "room_flag_writes": 1,
+        "forced_reinforcement_clears": [],
+        "consecutive_zero_hp": 0
+      }
+    }
+  },
+  "milestone_a789bf25": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T15:35:20.409369+00:00",
     "full_verification_source": "a789bf25d3b94799e320282cede0610fd1362576",
     "replay_source": "a789bf25d3b94799e320282cede0610fd1362576",
