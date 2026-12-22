@@ -812,6 +812,14 @@ any adjustment to the random generator. Keep the actual hit, HP debit,
 reaction and death code active. If a counter controls a later transformation,
 test both counter states separately and label any forced value.
 
+When identical input tapes select different attacks, compare the first
+actor update that diverged. Check the host tick, room clock, random state,
+voice completion and input polling separately. Record any test clock change
+as `LAB_ROOM_CLOCK room=702 prior=85230 now=85231 epoch=24925` with the room
+in hex and the host tick in decimal. Keep a failing trace from an alternate
+timing. A successful assisted run proves reachability under those conditions.
+Use a local checkpoint to test other branches without repeating earlier stages.
+
 Run [compare-hit-branches.py](scripts/compare-hit-branches.py) with the
 normal and low-health logs, e.g. `normal.log low.log --room 0x400 --stamp 0
 --hp 148 --low-hp 1 --power 3`. It checks eight consecutive pre-hit

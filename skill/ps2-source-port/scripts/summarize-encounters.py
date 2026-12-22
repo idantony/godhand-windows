@@ -215,7 +215,7 @@ def audit(lines):
     forced = []
     reductions = []
     waves = []
-    rng_replays = []
+    rng_replays, room_clock_edits = [], []
     transform_wait_controls, input_stop_controls, extra_input_retimings = [], [], []
     repositioned = []
     pending_boss = None
@@ -251,6 +251,12 @@ def audit(lines):
                 raise ValueError(f"invalid extra input retiming on line {line_number}")
             ordinal, before, after = map(int, match.groups())
             extra_input_retimings.append(dict(ordinal=ordinal, from_tick=before, to_tick=after))
+        elif line.startswith(b"LAB_ROOM_CLOCK"):
+            match = re.fullmatch(rb"LAB_ROOM_CLOCK room=([0-9a-fA-F]{1,4}) prior=(\d+) now=(\d+) epoch=(\d+)", line.rstrip())
+            if not match or not int(match[1], 16) or any(int(v) > 0xffffffff for v in match.groups()[1:]):
+                raise ValueError(f"invalid room clock on line {line_number}")
+            before, after, epoch = map(int, match.groups()[1:])
+            room_clock_edits.append(dict(room=f"R{int(match[1], 16):03X}", before=before, after=after, host_tick=epoch))
         elif line.startswith(b"LAB_MT_REPLAY "):
             match = re.fullmatch(rb"LAB_MT_REPLAY ([0-9a-fA-F]{1,4}) (\d+)", line.rstrip())
             if not match or int(match[2]) > 624:
@@ -368,7 +374,7 @@ def audit(lines):
                 forced_live_finishes=forced, door_attempts=len(jumps),
                 boss_hp_reductions=reductions,
                 transform_wait_controls=transform_wait_controls, input_stop_controls=input_stop_controls,
-                extra_input_retimings=extra_input_retimings,
+                extra_input_retimings=extra_input_retimings, room_clock_edits=room_clock_edits,
                 r702_wave_visits=waves, rng_replays=rng_replays, approach_adjustments=repositioned,
                 final_live_controls=r702_live.controls, r702_live_visits=r702_live.report(),
                 player_hit_checks=player.hits,

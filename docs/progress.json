@@ -2,6 +2,919 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T10:40:21.585993+00:00",
+    "full_verification_source": "50dde9c49ff62c2d9e90eb72ff6179d219c20e61",
+    "replay_source": "50dde9c49ff62c2d9e90eb72ff6179d219c20e61",
+    "native_tests_passed": 562,
+    "native_steps_passed": 1617,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 585,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "The opening on GPU and the CPU runs share a source revision. Only the CPU runs use encounter assists.",
+    "ordinary_new_game": "The Windows QA build used a fresh profile and recorded controller input. Both opening enemies fell. The run stayed in R100. Continuous ordinary play remains unverified.",
+    "assisted_route": {
+      "start": "Private checkpoint from the R200 route",
+      "cap": 37690,
+      "final_room": "R100",
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "masked_by_room": {},
+      "door_callbacks": 30,
+      "rejected_or_missing_door_callbacks": [],
+      "consecutive_zero_hp": 28,
+      "r702_wave_visits": [
+        {
+          "natural_entry": true,
+          "room_epoch": 62,
+          "marked": [],
+          "reductions": [
+            {
+              "tick": 25033,
+              "stamp": 0,
+              "before": 222
+            },
+            {
+              "tick": 25033,
+              "stamp": 1,
+              "before": 222
+            },
+            {
+              "tick": 25033,
+              "stamp": 2,
+              "before": 222
+            },
+            {
+              "tick": 25477,
+              "stamp": 3,
+              "before": 766
+            },
+            {
+              "tick": 25477,
+              "stamp": 4,
+              "before": 222
+            },
+            {
+              "tick": 25477,
+              "stamp": 5,
+              "before": 222
+            },
+            {
+              "tick": 25744,
+              "stamp": 6,
+              "before": 222
+            },
+            {
+              "tick": 25744,
+              "stamp": 7,
+              "before": 222
+            },
+            {
+              "tick": 25744,
+              "stamp": 8,
+              "before": 222
+            },
+            {
+              "tick": 25744,
+              "stamp": 9,
+              "before": 766
+            },
+            {
+              "tick": 25744,
+              "stamp": 10,
+              "before": 222
+            },
+            {
+              "tick": 26144,
+              "stamp": 11,
+              "before": 222
+            }
+          ],
+          "exit_enabled": true,
+          "exit_handle": 4
+        }
+      ],
+      "rng_replays": [
+        {
+          "room": "R702",
+          "index": 14
+        },
+        {
+          "room": "R703",
+          "index": 413
+        },
+        {
+          "room": "R704",
+          "index": 518
+        },
+        {
+          "room": "R804",
+          "index": 580
+        }
+      ],
+      "approach_adjustments": [
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 205,
+          "target": 0,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 265,
+          "target": 0,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 325,
+          "target": 0,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 385,
+          "target": 0,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 404,
+          "target": 1,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 553,
+          "target": 3,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 613,
+          "target": 3,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 656,
+          "target": 4,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 657,
+          "target": 5,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 930,
+          "target": 6,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 936,
+          "target": 7,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 937,
+          "target": 8,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 938,
+          "target": 9,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 939,
+          "target": 10,
+          "distance": 1.25
+        },
+        {
+          "room": "R702",
+          "visit": 1,
+          "local_tick": 1220,
+          "target": 11,
+          "distance": 1.25
+        },
+        {
+          "room": "R703",
+          "distance": 5.1
+        },
+        {
+          "room": "R703",
+          "local_tick": 125,
+          "target": 0,
+          "distance": 1.25
+        },
+        {
+          "room": "R703",
+          "local_tick": 179,
+          "target": 0,
+          "distance": 1.25
+        },
+        {
+          "room": "R704",
+          "local_tick": 210,
+          "target": 0,
+          "distance": 1.3
+        },
+        {
+          "room": "R704",
+          "local_tick": 246,
+          "target": 0,
+          "distance": 1.3
+        }
+      ],
+      "r702_live_visits": [
+        {
+          "visit": 1,
+          "room_epoch": 62,
+          "observed_active_alive_stamps": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "native_alive_to_zero_stamps": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "missing_native_zero_stamps": [],
+          "forced_stamps": [],
+          "native_zero_events": [
+            {
+              "tick": 25328,
+              "stamp": 0,
+              "handle": 7707,
+              "dependency": 513,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25329,
+              "stamp": 1,
+              "handle": 7708,
+              "dependency": 589,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25329,
+              "stamp": 2,
+              "handle": 7709,
+              "dependency": 525,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25580,
+              "stamp": 3,
+              "handle": 7711,
+              "dependency": 552,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25581,
+              "stamp": 4,
+              "handle": 7713,
+              "dependency": 549,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25582,
+              "stamp": 5,
+              "handle": 7714,
+              "dependency": 548,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25860,
+              "stamp": 6,
+              "handle": 7722,
+              "dependency": 513,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25861,
+              "stamp": 7,
+              "handle": 7723,
+              "dependency": 549,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25862,
+              "stamp": 8,
+              "handle": 7724,
+              "dependency": 548,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25863,
+              "stamp": 9,
+              "handle": 7725,
+              "dependency": 552,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 25864,
+              "stamp": 10,
+              "handle": 7726,
+              "dependency": 589,
+              "before": 1,
+              "after": 0
+            },
+            {
+              "tick": 26170,
+              "stamp": 11,
+              "handle": 7743,
+              "dependency": 521,
+              "before": 1,
+              "after": 0
+            }
+          ]
+        }
+      ],
+      "final_live_controls": [
+        {
+          "visit": 1,
+          "flag": 0,
+          "offset": 2,
+          "repeat": 18,
+          "mode": "normal_entry",
+          "normal_entry_observed": true,
+          "forced_retirement_observed": false
+        }
+      ],
+      "forced_live_finishes": [],
+      "boss_hp_reductions": [
+        {
+          "room": "R703",
+          "before": 4000,
+          "applied": 1,
+          "observed_tick": 26448,
+          "zero_tick": 26641
+        },
+        {
+          "room": "R704",
+          "before": 4414,
+          "applied": 1,
+          "observed_tick": 27072,
+          "zero_tick": 27287
+        },
+        {
+          "room": "R804",
+          "before": 2732,
+          "applied": 1,
+          "observed_tick": 28116,
+          "zero_tick": 28425
+        }
+      ],
+      "extra_input_retimings": [
+        {
+          "ordinal": 0,
+          "from_tick": 44394,
+          "to_tick": 36108
+        }
+      ],
+      "input_stop_controls": [
+        {
+          "room": "R804",
+          "local_tick": 345
+        }
+      ],
+      "transform_wait_controls": [
+        {
+          "room": "R702",
+          "old": 0
+        },
+        {
+          "room": "R804",
+          "old": 0
+        }
+      ],
+      "room_clock_edits": [
+        {
+          "room": "R702",
+          "before": 85230,
+          "after": 85231,
+          "host_tick": 24925
+        }
+      ],
+      "assistance": [
+        "Recorded inputs, room shortcuts, scripted exits and a retimed neutral poll",
+        "Player HP lock, enemy HP reductions, automatic approach, RNG and transform timing controls",
+        "The R702 work clock advanced by one tick on entry. Other timings can stop on a grab or a body collision."
+      ],
+      "last_rooms": [
+        "R806",
+        "R801",
+        "R023",
+        "R022",
+        "R020",
+        "R100"
+      ],
+      "final_player_hp": 100
+    },
+    "focused_checks": {
+      "arena_through_reset": {
+        "start": "Private R702 checkpoint",
+        "cap": 14300,
+        "final_room": "R100",
+        "final_frontier": "00000000",
+        "presentation": "CPU only",
+        "premarked_room_rows": 46,
+        "masked_by_room": {
+          "R701": 23,
+          "R802": 17,
+          "R805": 3,
+          "R803": 3
+        },
+        "door_callbacks": 8,
+        "rejected_or_missing_door_callbacks": [],
+        "consecutive_zero_hp": 17,
+        "r702_wave_visits": [
+          {
+            "natural_entry": true,
+            "room_epoch": 2,
+            "marked": [],
+            "reductions": [
+              {
+                "tick": 823,
+                "stamp": 0,
+                "before": 222
+              },
+              {
+                "tick": 823,
+                "stamp": 1,
+                "before": 222
+              },
+              {
+                "tick": 823,
+                "stamp": 2,
+                "before": 222
+              },
+              {
+                "tick": 1288,
+                "stamp": 3,
+                "before": 766
+              },
+              {
+                "tick": 1288,
+                "stamp": 4,
+                "before": 222
+              },
+              {
+                "tick": 1288,
+                "stamp": 5,
+                "before": 222
+              },
+              {
+                "tick": 1552,
+                "stamp": 6,
+                "before": 222
+              },
+              {
+                "tick": 1552,
+                "stamp": 7,
+                "before": 222
+              },
+              {
+                "tick": 1552,
+                "stamp": 8,
+                "before": 222
+              },
+              {
+                "tick": 1552,
+                "stamp": 9,
+                "before": 766
+              },
+              {
+                "tick": 1552,
+                "stamp": 10,
+                "before": 222
+              },
+              {
+                "tick": 2738,
+                "stamp": 11,
+                "before": 222
+              }
+            ],
+            "exit_enabled": true,
+            "exit_handle": 4
+          }
+        ],
+        "rng_replays": [
+          {
+            "room": "R703",
+            "index": 413
+          },
+          {
+            "room": "R704",
+            "index": 518
+          },
+          {
+            "room": "R804",
+            "index": 580
+          }
+        ],
+        "approach_adjustments": [
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 205,
+            "target": 0,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 265,
+            "target": 0,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 325,
+            "target": 0,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 385,
+            "target": 0,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 405,
+            "target": 2,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 574,
+            "target": 3,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 634,
+            "target": 3,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 674,
+            "target": 4,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 675,
+            "target": 5,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 930,
+            "target": 6,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 936,
+            "target": 7,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 937,
+            "target": 8,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 938,
+            "target": 9,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 939,
+            "target": 10,
+            "distance": 1.25
+          },
+          {
+            "room": "R702",
+            "visit": 1,
+            "local_tick": 2024,
+            "target": 11,
+            "distance": 1.25
+          },
+          {
+            "room": "R703",
+            "distance": 5.1
+          },
+          {
+            "room": "R703",
+            "local_tick": 125,
+            "target": 0,
+            "distance": 1.25
+          },
+          {
+            "room": "R703",
+            "local_tick": 179,
+            "target": 0,
+            "distance": 1.25
+          },
+          {
+            "room": "R704",
+            "local_tick": 210,
+            "target": 0,
+            "distance": 1.3
+          },
+          {
+            "room": "R704",
+            "local_tick": 246,
+            "target": 0,
+            "distance": 1.3
+          }
+        ],
+        "r702_live_visits": [
+          {
+            "visit": 1,
+            "room_epoch": 2,
+            "observed_active_alive_stamps": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "native_alive_to_zero_stamps": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "missing_native_zero_stamps": [],
+            "forced_stamps": [],
+            "native_zero_events": [
+              {
+                "tick": 1119,
+                "stamp": 0,
+                "handle": 27,
+                "dependency": 513,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1119,
+                "stamp": 1,
+                "handle": 28,
+                "dependency": 589,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1120,
+                "stamp": 2,
+                "handle": 29,
+                "dependency": 525,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1388,
+                "stamp": 3,
+                "handle": 31,
+                "dependency": 552,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1389,
+                "stamp": 4,
+                "handle": 33,
+                "dependency": 549,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1390,
+                "stamp": 5,
+                "handle": 34,
+                "dependency": 548,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1650,
+                "stamp": 6,
+                "handle": 41,
+                "dependency": 513,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1651,
+                "stamp": 7,
+                "handle": 42,
+                "dependency": 549,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1652,
+                "stamp": 8,
+                "handle": 43,
+                "dependency": 548,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1653,
+                "stamp": 9,
+                "handle": 44,
+                "dependency": 552,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 1654,
+                "stamp": 10,
+                "handle": 45,
+                "dependency": 589,
+                "before": 1,
+                "after": 0
+              },
+              {
+                "tick": 2764,
+                "stamp": 11,
+                "handle": 86,
+                "dependency": 521,
+                "before": 1,
+                "after": 0
+              }
+            ]
+          }
+        ],
+        "final_live_controls": [
+          {
+            "visit": 1,
+            "flag": 0,
+            "offset": 2,
+            "repeat": 18,
+            "mode": "normal_entry",
+            "normal_entry_observed": true,
+            "forced_retirement_observed": false
+          }
+        ],
+        "forced_live_finishes": [],
+        "boss_hp_reductions": [
+          {
+            "room": "R703",
+            "before": 4000,
+            "applied": 1,
+            "observed_tick": 3040,
+            "zero_tick": 3233
+          },
+          {
+            "room": "R704",
+            "before": 4414,
+            "applied": 1,
+            "observed_tick": 3633,
+            "zero_tick": 3848
+          },
+          {
+            "room": "R804",
+            "before": 2732,
+            "applied": 1,
+            "observed_tick": 4654,
+            "zero_tick": 5036
+          }
+        ],
+        "extra_input_retimings": [
+          {
+            "ordinal": 0,
+            "from_tick": 44394,
+            "to_tick": 12645
+          }
+        ],
+        "input_stop_controls": [
+          {
+            "room": "R804",
+            "local_tick": 418
+          }
+        ],
+        "transform_wait_controls": [
+          {
+            "room": "R702",
+            "old": 0
+          },
+          {
+            "room": "R804",
+            "old": 0
+          }
+        ],
+        "room_clock_edits": []
+      },
+      "limits": "Independent CPU check with encounter assists and scripted exits. Other rooms had 46 premarked rows. No ordinary playthrough."
+    },
+    "gpu_opening": {
+      "room": "R100",
+      "ticks": 7842,
+      "presented_scene_frames": 7665,
+      "victory_scene": 3315,
+      "post_victory_frames": 4350,
+      "final_player_hp": 98,
+      "muted": true,
+      "hidden": true,
+      "input": "recorded controller",
+      "profile": "fresh"
+    }
+  },
+  "milestone_902c19fb": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T09:59:17.943101+00:00",
     "full_verification_source": "902c19fb19dacf3498ba71c655b4a78c80eda597",
     "replay_source": "902c19fb19dacf3498ba71c655b4a78c80eda597",

@@ -5,6 +5,45 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="arena-twelve"></a>
+## 2026-12-22 · All twelve arena enemies / 竞技场连续击倒十二人
+
+Revision `50dde9c4` passed 562 standard and 23 optional tests. All 11 Windows
+targets built. Recorded controller input defeated both opening opponents in
+a muted Windows run. Its 14 captures matched the previous opening check.
+
+A separate CPU replay started at an R200 checkpoint. It recorded 30 door
+callbacks and 28 positive-to-zero HP transitions over 37,690 ticks. All
+12 R702 enemies entered alive. This time the first wave fought as well.
+R703, R704 and R804 bosses took hits and reached zero HP in the same run.
+The route continued through R806, R801, R023, R022 and R020, then returned
+to active play in R100.
+
+No enemy rows were marked dead in advance on this route. Scripted exits
+still skipped encounters. Other assists included player HP lock, 1 HP
+targets, automatic positioning, random state restores, transformation
+delays, a one-tick adjustment to the R702 clock and a retimed neutral input
+poll. Alternate timings still stop on a grab (`00129718`) or a collision
+between enemies (`0020A178`). A shorter CPU replay from R702 repeated the
+12 defeats and the three boss fights with 46 premarked rows elsewhere.
+Neither replay tests continuous play with graphics and ordinary inputs.
+
+版本 `50dde9c4` 通过 562 项常规测试和 23 项可选测试，11 个 Windows 目标
+构建成功。静音运行 Windows 版时，录制的手柄输入击倒了开场两名敌人，
+14 张抓图与上次开场测试逐字节一致。
+
+另一次无画面测试从 R200 检查点开始。37,690 帧内记录到 30 次门回调和
+28 次敌人血量由正数降至零。R702 从第一波开始，12 名敌人全部活着登场，
+随后被击倒。同一轮还击倒了 R703、R704、R804 三名首领，经过 R806、
+R801、R023、R022、R020，回到 R100 的可操作状态。
+
+这条路线没有预先标记敌人死亡，但脚本开门仍跳过了部分战斗。测试还使用
+玩家锁血、敌人一血、自动贴近、恢复随机数状态和推迟变身等辅助，在进入
+R702 时将计时调快一帧，并调整了一次无按键输入的采样时机。其他时序仍
+可能停在抓技 `00129718` 或敌人互撞 `0020A178`。从 R702 出发的短路线也
+击倒了这 12 人和三名首领，其他房间预先标记了 46 行敌人。两次均未验证
+正常操作下的全程画面和通关。
+
 <a id="arena-nine"></a>
 ## 2026-12-22 · Nine arena defeats / 竞技场连续击倒九人
 

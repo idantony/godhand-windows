@@ -262,16 +262,18 @@ class EncounterSummaryTests(unittest.TestCase):
     def test_auxiliary_controls_are_not_encounter_results(self):
         controls = [b"LAB_TRANSFORM_WAIT room=702 old=0", b"LAB_STOP_INPUT room=804 t=345",
                     b"LAB_TRANSFORM_WAIT room=804 old=255",
+                    b"LAB_ROOM_CLOCK room=702 prior=85230 now=85231 epoch=24925",
                     b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=44394 to=37183"]
         baseline = audit([actor(1, 20)])
         report = audit([actor(1, 20), *controls])
         self.assertEqual(report["transform_wait_controls"], [dict(room="R702", old=0), dict(room="R804", old=255)])
         self.assertEqual(report["input_stop_controls"], [dict(room="R804", local_tick=345)])
+        self.assertEqual(report["room_clock_edits"], [dict(room="R702", before=85230, after=85231, host_tick=24925)])
         self.assertEqual(report["extra_input_retimings"], [dict(ordinal=0, from_tick=44394, to_tick=37183)])
         for key in ("transitions", "consecutive_zero_hp", "masked_rows", "forced_live_finishes",
                     "boss_hp_reductions", "r702_wave_visits", "final_live_controls", "r702_live_visits"):
             self.assertEqual(report[key], baseline[key])
-        for key in ("transform_wait_controls", "input_stop_controls", "extra_input_retimings"):
+        for key in ("transform_wait_controls", "input_stop_controls", "extra_input_retimings", "room_clock_edits"):
             self.assertEqual(baseline[key], [])
         # Assistance alone remains insufficient for an encounter report.
         with self.assertRaises(ValueError):
@@ -290,6 +292,9 @@ class EncounterSummaryTests(unittest.TestCase):
                    b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=4294967296 to=2",
                    b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=1 to=4294967296",
                    b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=4294967296 from=1 to=2",
+                   b"LAB_ROOM_CLOCK room=0 prior=3 now=4 epoch=2",
+                   b"LAB_ROOM_CLOCK room=701 prior=4294967296 now=4 epoch=2",
+                   b"LAB_ROOM_CLOCK room=701 prior=3 now=4",
                    b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=1"]
         valid = [b"LAB_TRANSFORM_WAIT room=702 old=0", b"LAB_STOP_INPUT room=804 t=345",
                  b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=44394 to=37183"]
