@@ -58,9 +58,20 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
   }
   if(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)){
    /* Six original selector tables, indexed by the runtime dependency. */
-   const int elite=runtime_dependency==0x22a||runtime_dependency==0x24b;
-   p[0x17b8]=p[0x17bd]=elite?2:1;p[0x17b9]=elite?2:runtime_dependency==0x216?1:0;
-   p[0x17ba]=p[0x17bc]=elite?2:(runtime_dependency==0x203||runtime_dependency==0x216);p[0x17bb]=1;
+   static const struct {
+     uint16_t dep;
+     uint8_t choice[6];
+   } rows[] = {
+       {0x201, {1, 1, 1, 1, 1, 1}}, {0x202, {1, 0, 1, 1, 1, 1}}, {0x203, {1, 0, 1, 1, 1, 1}},
+       {0x205, {2, 2, 0, 1, 0, 1}}, {0x216, {1, 1, 1, 1, 1, 1}}, {0x21b, {1, 1, 0, 1, 0, 1}},
+       {0x242, {1, 2, 2, 1, 1, 1}}, {0x245, {1, 0, 0, 1, 0, 1}}, {0x246, {1, 2, 0, 1, 0, 1}},
+       {0x248, {1, 1, 0, 1, 0, 1}}, {0x24c, {1, 1, 0, 1, 0, 1}}, {0x228, {2, 2, 2, 1, 2, 2}},
+       {0x229, {2, 2, 2, 1, 2, 2}}, {0x22a, {2, 2, 2, 1, 2, 2}}, {0x24b, {2, 2, 2, 1, 2, 2}},
+       {0x22d, {2, 2, 0, 1, 0, 2}},
+   };
+   for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i)
+     if (runtime_dependency == rows[i].dep)
+       memcpy(p + 0x17b8, rows[i].choice, 6);
   }
   if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){
    p[0x17b8]=p[0x17bd]=2;p[0x17b9]=3;p[0x17ba]=p[0x17bc]=0;
@@ -145,6 +156,14 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
       speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
               ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
     }
+  }
+  if (gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) &&
+      (runtime_dependency == 0x22d || runtime_dependency == 0x246)) {
+    /* Original206A38/206A18:1.5 before the same rank MUL.S. */
+    const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * UINT64_C(0xc00000);
+    const unsigned normalized = (unsigned)(product >> 47);
+    speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+            ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
   }
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late){

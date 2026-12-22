@@ -95,15 +95,15 @@ static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a)
   static const unsigned trigger[] = {14, 5, 7, 7, 14, 22, 2, 9, 17, 6, 7, 4};
   unsigned tested = 0;
   for (unsigned i = 0; i < 12; i++)
-    for (unsigned hot = 0; hot < (i < 6 ? 2u : 1u); hot++) {
+    for (unsigned hot = 0; hot < (i == 10 ? 1u : 2u); hot++) {
       *a = *old;
       memcpy(p, raw, a->entry.object.view.size);
       a->entry.b.banks = rig.banks;
       a->b.entry.banks = rig.banks;
-      put(p + 0x2f4, i < 6 ? 0x1500u : 0x6c00u);
+      put(p + 0x2f4, i < 6 ? 0x1500u : hot?0x6b00u:0x6c00u);
       p[0x17c3] = 0;
       const unsigned row = rows[i];
-      const size_t motion = word(b.resource + row), seq = word(b.resource + row + (hot ? 8 : 4));
+      const size_t motion = word(b.resource + row), seq = word(b.resource + row + (i<6 && hot ? 8 : 4));
       gh_actor_motion_call call = {0};
       const gh_actor_motion_status opened =
           gh_actor_motion_call_open_parameters_002a8578(&call, m, &b, motion, seq, 0, 10, 0, 1);
@@ -129,7 +129,7 @@ static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a)
       C(rig.pcm == before + 1);
       tested++;
     }
-  C(tested == 18 && rig.pcm == 18);
+  C(tested == 23 && rig.pcm == 23);
   C(!gh_enemy_se_banks_destroy(rig.banks));
   gh_se_voice_destroy(rig.voices);
   gh_audio_output_destroy(rig.output);
@@ -140,5 +140,5 @@ static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a)
   free(raw);
   free(old);
   puts(
-      "PASS R402 real EMS0 MD0 six attack pairs/twelve SEQs and six 6C SEQs native muted PCM, stale C1 and generation rejection, deferred playback");
+      "PASS R402 real EMS0 MD0 six attack pairs/twelve SEQs and five 6B plus six 6C SEQs native muted PCM, stale C1 and generation rejection, deferred playback");
 }

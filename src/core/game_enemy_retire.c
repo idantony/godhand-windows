@@ -207,6 +207,7 @@ static int r200_exchanged_destructor_owner(const gh_enemy_ems_live *live,uint32_
       candidate->b.work &&
       (((candidate->request.object_kind == 0x20d || candidate->request.object_kind == 0x225 || candidate->request.object_kind == 0x242) &&
         gh_enemy_stage6_is_cem00_entry(&candidate->request, candidate->b.work->room)) ||
+       gh_enemy_stage5_is_cem00_entry(&candidate->request,candidate->b.work->room) ||
        (candidate->request.object_kind == 0x21e &&
         gh_enemy_stage7_is_cem00_entry(&candidate->request, candidate->b.work->room)));
   if (!stage2_cem00(live, alias_family ? candidate->request.object_kind : 0x201))
@@ -406,17 +407,23 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
             /* 42C800 selects the same EM1A effect-bank release for
              * runtime 21E and its exchanged 22F. 22B and 245 skip it. */
             const int em0b=r200_live&&kind==0x20b;
-            if(late_boss_owner(&entry,kind)||(r200_live&&((kind==0x278&&dependency==0x278)||(kind==0x252&&dependency==0x252)))){
-                /* 42C928 ->2020F8 releases 72, then AA for EM52.
+            if (late_boss_owner(&entry, kind) ||
+                (r200_live && dependency == 0x246 &&
+                 entry.enemy202->entry.request.dependency_kind == 0x246 &&
+                 gh_enemy_stage5_is_cem00_entry(&entry.enemy202->entry.request,
+                                                entry.enemy202->entry.b.work->room)) ||
+                (r200_live &&
+                 ((kind == 0x278 && dependency == 0x278) || (kind == 0x252 && dependency == 0x252)))) {
+              /* 42C928 ->2020F8 releases 72, then AA for EM52.
                  * 42C9C0 ->202250 releases D0, then9E, before208858.
                  * The shared helper records each completed release for retry. */
-                if(gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
-                    return stop(frontier,0x305778);
-            }else if(r200_em0c){
-                gh_enemy_initialize *init=&entry.enemy202->entry.initialize;
-                /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
-                if(!init->effect_bank.bytes||gh_enemy204_release_effect_bank_00305778(init))
-                    return stop(frontier,0x305778);
+              if (gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
+                return stop(frontier, 0x305778);
+            } else if (r200_em0c) {
+              gh_enemy_initialize *init = &entry.enemy202->entry.initialize;
+              /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
+              if (!init->effect_bank.bytes || gh_enemy204_release_effect_bank_00305778(init))
+                return stop(frontier, 0x305778);
             } else if (r200_live && entry.enemy202->entry.request.dependency_kind == 0x242 &&
                        dependency ==
                            (entry.enemy202->entry.request.dependency_flags & 1u ? 0x243u : 0x242u)) {
@@ -439,6 +446,10 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 return stop(frontier, 0x305778);
             } else if ((r103 && (dependency == 0x214 || dependency == 0x215)) ||
                        (em0b && (dependency == 0x21e || dependency == 0x22f)) ||
+                       (r200_live &&
+                        gh_enemy_stage5_is_cem00_entry(&entry.enemy202->entry.request,
+                                                       entry.enemy202->entry.b.work->room) &&
+                        (dependency == 0x21b || dependency == 0x22d)) ||
                        (r200_live && (dependency == 0x21a || dependency == 0x208 || dependency == 0x20b ||
                                       dependency == 0x21c || dependency == 0x249 || dependency == 0x24e ||
                                       dependency == 0x22c || dependency == 0x248 || dependency == 0x24c ||

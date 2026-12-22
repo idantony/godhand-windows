@@ -184,7 +184,9 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
    else if(runtime_dependency==0x22c||runtime_dependency==0x22e)scale=0x3f933333; /* 202A9C */
   }
   if(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)){
-   if(runtime_dependency==0x22a||runtime_dependency==0x24b)scale=0x3f99999a; /* 202A78 */
+   if(runtime_dependency==0x246)scale=0x3f99999a; /*202B10.*/
+   else if(runtime_dependency==0x22d)scale=0x3f933333; /*202A9C.*/
+   else if(runtime_dependency==0x22a||runtime_dependency==0x24b)scale=0x3f99999a; /* 202A78 */
    else if(runtime_dependency==0x245||runtime_dependency==0x20a)scale=0x3f800000; /* 2029CC */
   }
   if(runtime_dependency==0x243)scale=0x3f99999a; /*202A78.*/

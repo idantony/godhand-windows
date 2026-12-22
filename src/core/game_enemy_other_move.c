@@ -1992,7 +1992,8 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
             /* R206's real EMS/20C shield carriers use the same original
              * 3BDEC8 ->1CB030 PMF. Retain both registered generations. */
             (actor->parent_model&&actor->parent_model->enemy_entry&&
-             (work->room==0x206||gh_enemy_stage6_is_cem00_entry(&actor->parent_model->enemy_entry->request,work->room))&&
+             (work->room==0x206||gh_enemy_stage6_is_cem00_entry(&actor->parent_model->enemy_entry->request,work->room)||
+              gh_enemy_stage5_is_cem00_entry(&actor->parent_model->enemy_entry->request,work->room))&&
              gh_enemy_entry_model_requests_weapon(actor->parent_model,kind)&&
              gh_registered_equipment_owner(actor->parent_model->enemy_entry,actor,kind)&&
              gh_registered_equipment_resource(actor->weapon,&(gh_object_view){0})))){

@@ -44,6 +44,21 @@ gh_bundle_error gh_enemy_bundle_find(const uint8_t*b,size_t n,const char*tag,uns
  for(uint32_t i=selected+1;i<count;i++){size_t next=word(b,4+4*(size_t)i);if(next){end=next;break;}}
  *out=(gh_bundle_entry){b+start,start,end-start,{0}};memcpy(out->tag,b+4+4*(size_t)count+4*(size_t)selected,4);return GH_BUNDLE_OK;
 }
+static int stage5_model_row(const gh_title_player_view *root, const gh_boot_work *work)
+{
+  if (!root || !root->bytes || root->size < 0x1652 || !work)
+    return 0;
+  const uint8_t *p = root->bytes;
+  gh_enemy_request r = {0};
+  r.object_kind = half(p, 0x2fe);
+  r.dependency_kind = word(p, 0x1648);
+  r.flags = word(p, 0x1644);
+  r.dependency_flags = word(p, 0x164c);
+  r.appearance = p[0x1650];
+  r.entry_number = p[0x1651];
+  return gh_enemy_stage5_is_cem00_entry(&r, work->room);
+}
+
 gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const gh_title_player_view*root,
  const gh_object_view*resource,gh_boot_work*work,gh_room_pools*pools,gh_heap*heap,const void*fog,
  gh_static_transform_policy policy,int*original){
@@ -58,7 +73,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
   (authored_dependency>=0x200&&authored_dependency<=0x202);
  const int stage3_exchange=kind==0x20b&&(work->room==0x300||work->room==0x304)&&
     (authored_dependency==0x204||authored_dependency==0x21e);
- const int later_exchange=(kind==0x20a&&work->room==0x405&&(authored_dependency==0x21d||
+ const int later_exchange=stage5_model_row(root,work)||(kind==0x20a&&work->room==0x405&&(authored_dependency==0x21d||
     authored_dependency==0x248||authored_dependency==0x249||authored_dependency==0x240))||
     (kind==0x20a&&(work->room==0x402||work->room==0x404)&&(authored_dependency==0x240||authored_dependency==0x249))||
     (kind==0x210&&work->room==0x400&&(authored_dependency==0x248||authored_dependency==0x21a||authored_dependency==0x21d))||
@@ -93,6 +108,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
           !(kind==0x20a&&(work->room==0x402||work->room==0x404||work->room==0x405||
              (work->room==0x408&&(dependency==0x240||dependency==0x21d))))&&
           !(kind==0x210&&work->room==0x400)&&
+          !stage5_model_row(root,work)&&
           !(kind==0x20e&&work->room==0x500)&&
           !(kind==0x20d&&(work->room==0x600||work->room==0x601))&&
           !(kind==0x209&&(work->room==0x600||work->room==0x604||work->room==0x702))&&

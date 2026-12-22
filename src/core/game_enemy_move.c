@@ -4306,7 +4306,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 && gh_r206_body_pair(return_motion) &&
           p[0x436] == 1 && return_motion->sequence_time >= return_motion->motion.frames - 1 &&
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) &&
-        !(s->pending_ai_pc == 0x23c620 && s->substate67_stage == 105 && r402_md0_recovery_owner(s, p)) &&
+        !(s->substate67_stage == 105 && r402_md0_recovery_owner(s, p)) &&
         !r206_wait_end && !r203_step_end &&
         !(s->substate67_stage == 106 && (r206_initial_step(s, p) || r203_shield_step(s, p))) &&
         !later_wait_end && !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home &&
@@ -8933,7 +8933,12 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
         (appearance==0||appearance==1||appearance==4||appearance==24)&&registered_stage6_owner(s,p);
     const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25||r701_wait||
         (enemy->entry.request.object_kind==0x225&&(appearance==1||appearance==9)))&&registered_stage6_owner(s,p);
-    const int held=weapon!=0&&!((stage2||stage3||stage4||stage6)&&weapon==0x366);
+    const int stage5_shield =
+        stage5 && weapon == 0x366 &&
+        gh_enemy_entry_model_requests_weapon(&enemy->entry.initialize.model.model, 0x366) &&
+        gh_registered_equipment_owner(&enemy->entry, gh_enemy_timers_held_weapon(&enemy->timers), 0x366);
+    const int held =
+        weapon != 0 && !((stage2 || stage3 || stage4 || stage6) && weapon == 0x366) && !stage5_shield;
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
     uint32_t pc=0;
@@ -9074,12 +9079,30 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
               /* Original4331E0 ->20FCB8 pairsMOT648 withSEQ9C;
                  * the Init's64C sequence is a different original argument.
                  * Exit433E70 ->210B14/210B34 returns7B4/7B8 or414/418. */
-              const int em03 =
-                  dependency == 0x203 || dependency == 0x216 || dependency == 0x22a || dependency == 0x24b;
-              if (appearance)
-                return stop(s, 0x20fbb8, GH_ACTOR_MOTION_UNSUPPORTED);
-              offset = enter ? (em03 ? 0x648 : 0x828) : (em03 ? 0x7b4 : 0x414);
-              sequence = enter && em03 ? 0x9c : offset + 4;
+              const int em03 = dependency == 0x202 || dependency == 0x203 || dependency == 0x216 ||
+                               dependency == 0x229 || dependency == 0x22a || dependency == 0x24b;
+              const int tall =
+                  dependency == 0x21b || dependency == 0x22d || dependency == 0x248 || dependency == 0x24c;
+              if (appearance == 24 && enter) {
+                offset = gh_enemy_appearance24_offset_0020fec8(dependency);
+                start = bits((float)(7u - (stamp & 7u)));
+                sequence = offset + 4;
+              } else {
+                if (appearance && appearance != 24)
+                  return stop(s, 0x20fbb8, GH_ACTOR_MOTION_UNSUPPORTED);
+                offset = enter ? (em03                                           ? 0x648
+                                  : tall                                         ? 0x10a8
+                                  : dependency == 0x205                          ? 0x1560
+                                  : (dependency == 0x201 || dependency == 0x228) ? 0x98
+                                  : (dependency == 0x242 || dependency == 0x243) ? 0x35cc
+                                                                                 : 0x828)
+                               : (em03                                           ? 0x7b4
+                                  : tall                                         ? 0x1420
+                                  : dependency == 0x205                          ? 0x1808
+                                  : (dependency == 0x242 || dependency == 0x243) ? 0x7b4
+                                                                                 : 0x414);
+                sequence = enter && em03 ? 0x9c : offset + 4;
+              }
             } else if (stage6) {
               /* Original433170 appearance and4331E0/433E70 dependency
                  * rows. App25 uses433620 (index dep-205), not the Init row. */
@@ -12232,7 +12255,8 @@ static int registered_em02_em03_6b_recovery(const gh_enemy202_move *s,const uint
  * recovery receipt survives the original2705D8/public tail. */
 static int r402_md0_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (s->pending_ai_pc != 0x23c620 || !stage4_md0_registered(s, p) ||
+  const int six_b = s->pending_ai_pc==0x23b968;
+  if ((!six_b && s->pending_ai_pc != 0x23c620) || !stage4_md0_registered(s, p) ||
       s->runtime.entry->b.work->room != 0x402 || s->runtime.entry->request.dependency_kind != 0x240 ||
       s->runtime.entry->request.entry_number || word(p + 0x564) != 0x240 || half(p + 0x640) || p[0x17c3] ||
       s->runtime.entry->resource.file_extent != 4351616u)
@@ -12240,19 +12264,22 @@ static int r402_md0_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   unsigned wait_pair = 0;
   for (unsigned i = 0; i < DEFAULT_6C_COUNT; i++)
-    wait_pair |= bound_recovery_row(s, default_6c_rows[i]);
+    wait_pair |= bound_recovery_row(s, six_b?default_6b_row(i):default_6c_rows[i]);
   const int call = completed_registered_motion_call(s, 0, 10, 0);
-  if (half(p + 0x2f4) == 0x6c00 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x1864] <= 1) {
+  if (half(p + 0x2f4) == (six_b?0x6b00:0x6c00) && p[0x2f6] <= 1 && !p[0x2f7] && p[0x1864] <= 1) {
     if (p[0x2f6])
       return call && wait_pair;
     if (s->substate67_stage == 102 && s->substate67_motion.active) {
       const size_t row = s->reaction_resource_offset;
       unsigned valid = 0;
       for (unsigned i = 0; i < DEFAULT_6C_COUNT; i++)
-        valid |= row == default_6c_rows[i];
+        valid |= row == (six_b?default_6b_row(i):default_6c_rows[i]);
       return valid && gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m,
                                                                  row, row + 4, 0, 10, 0, 1);
     }
+    /* 20FBB8 can enter 6B from the authored MD0 waiting pair. */
+    if(six_b&&!s->substate67_stage && completed_registered_motion_call(s,0,0,0) &&
+       bound_recovery_row(s,0x98))return 1;
     if (!call)
       return 0;
     if (wait_pair)

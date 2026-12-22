@@ -1,4 +1,4 @@
-/* Original23C6A4 MD0 recovery SEQs, real normalized EM40 SES. */
+/* Original23B9EC/23C6A4 MD0 recovery SEQs, real normalized EM40 SES. */
 static int r402_md0_recovery_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                    const uint8_t *sample)
 {
@@ -30,7 +30,7 @@ static int r402_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
     if (!m || !m->bound || !m->complete || !m->sequence_valid || m->b.model != model ||
         m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent || m->motion.bytes != r->bytes ||
         !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 10 || m->flags ||
-        p[0x17c3] || w(p + 0x2f4) != 0x16c00u || v->request_key != &m->pending_sound || o->model != model ||
+        p[0x17c3] || (w(p + 0x2f4) != 0x16c00u && w(p+0x2f4)!=0x16b00u) || v->request_key != &m->pending_sound || o->model != model ||
         o->resource != r->bytes || o->resource_bytes != r->file_extent ||
         o->sequence_offset != m->sequence_offset || o->source_bank != 1 || o->source_program != program ||
         o->source_flags || o->variations)
@@ -40,6 +40,7 @@ static int r402_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
                          indices[] = {0, 0, 1, 0, 0, 0};
     unsigned found = 0;
     for (unsigned i = 0; i < 6; i++) {
+      if(w(p+0x2f4)==0x16b00u && rows[i]==0x3e4) continue;
       const uint8_t *row = r->bytes + rows[i];
       if (m->motion.offset != w(row) || m->sequence_offset != w(row + 4) || program != programs[i] ||
           o->record_index != indices[i])

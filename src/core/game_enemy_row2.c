@@ -612,6 +612,7 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  case 0x21a:selected=5;runtime=0x22c;break; /* 208484: resource58 */
  case 0x242:selected=15;runtime=0x243;break; /*2086A4: DAT+80.*/
  case 0x225:selected=14;runtime=0x24d;break; /* 208660: resource7C */
+ case 0x21b:selected=13;runtime=0x22d;break; /*20861C: DAT+78.*/
  case 0x21d:selected=11;runtime=0x22e;break; /* 2084C8: resource70 */
  default:return 0;
  }
@@ -640,8 +641,10 @@ int gh_enemy225_is_r604_entry(const gh_enemy_request*r,uint16_t room)
 
 /* Original R500 EM0E placements share the cEm00 constructor and Init.
  * The seventh EMA2 row is a different native factory and stays separate. */
+#include "game_enemy_stage5_rows.inc"
 int gh_enemy_stage5_is_cem00_entry(const gh_enemy_request *r,uint16_t room)
 {
+ if(stage5_later_cem00_row(r,room))return 1;
  if(!r||room!=0x500||r->object_kind!=0x20e||r->entry_number>=6)return 0;
  static const struct{uint16_t dependency;uint8_t exchange;} rows[]={
   {0x203,1},{0x216,0},{0x245,0},{0x203,0},{0x216,1},{0x20a,0}
