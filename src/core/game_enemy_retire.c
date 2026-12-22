@@ -474,7 +474,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                         gh_enemy_stage7_is_cem00_entry(&entry.enemy202->entry.request,
                                                        entry.enemy202->entry.b.work->room)) &&
                        ((dependency == entry.enemy202->entry.request.dependency_kind &&
-                         (dependency == 0x225 || dependency == 0x209)) ||
+                         (dependency == 0x225 || dependency == 0x209 || dependency == 0x21f)) ||
                         ((kind == 0x225 || kind == 0x21e || kind == 0x21d || kind == 0x242) &&
                          dependency == 0x24d && entry.enemy202->entry.request.dependency_kind == 0x225 &&
                          entry.enemy202->entry.request.dependency_flags == 1))) {

@@ -63,6 +63,9 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   else if(e->request.dependency_kind==0x20a||r200_heavy||(r200&&runtime_dependency==0x245))hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
   uint32_t value=r604?1500u:r302_boss?(((const uint8_t *)e->b.work)[0x5b1]?1900u:3500u):r303_boss?1250u:r202_boss?(((const uint8_t *)e->b.work)[0x5b1]?1400u:3300u):r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
+  const int em1f = r200 && runtime_dependency == 0x21f;
+  /*42CEF0[1F] ->20339C ->20345C: fixed4000, elite/status;203578 no bonus.*/
+  if(em1f){value=4000;p[0x17c1]=1;}
   if (gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) {
     /* Original42CEF0,42D110/130/150, zero203578 bonus. */
     static const uint16_t hp225[] = {522, 588, 655, 744, 810, 877, 966, 1032};
@@ -144,7 +147,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   if(late||devil||exchange||r103_boss||r104_boss||r200_heavy||em06||em06_boss||r303_boss||r302_boss||r604)p[0x17c1]=1;
   if(r104_boss){uint32_t timer=0x40a00000;memcpy(p+0x54c,&timer,4);}
   p[0x622] = (uint8_t)(late || devil || r103_boss || r104_boss || em06 || em06_boss || r303_boss ||
-                       r302_boss || mixed_status);
+                       r302_boss || mixed_status || em1f);
   uint16_t small = (uint16_t)value;
   memcpy(p + 0x548, &small, 2);
   memcpy(p + 0x54a, &small, 2);

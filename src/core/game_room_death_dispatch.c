@@ -198,6 +198,39 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
 #endif
    return fail(state,handle,0x305b90);
   }
+  /* R605's EM11 owns bank 69. Its 3B8 child can still borrow the DAT
+   * when State5 retires the parent before reaching the child in the list.
+   * Resolve the actual slot again, as the mark dropped its typed parent. */
+  if (kind == 0x202 && enemy_work && enemy_work->room == 0x605 && actor->size >= 0x1978 &&
+      (word(actor->bytes + 0x2fc) >> 16) == 0x211) {
+    gh_enemy_ems_live live = {0};
+    if (!b->enemies || gh_enemy_ems_live_at(b->enemies, handle, &live) || !live.enemy202 || !live.actor ||
+        actor != &live.actor->view || live.enemy202->entry.handle != handle ||
+        !gh_enemy_mixed_matches_runtime(&live.enemy202->entry.request, 0x605, word(actor->bytes + 0x564)))
+      return fail(state, handle, 0x305778);
+    const gh_om_object *child = live.enemy202->em11_child.object;
+    if (child) {
+      if (!pools->objects || pools->object_slots > pools->object_capacity)
+        return fail(state, handle, 0x305b90);
+      for (size_t slot = 0; slot < pools->object_slots; slot++) {
+        const gh_room_object_binding *row = pools->objects + slot;
+        if (row->kind != GH_ROOM_OBJECT_OM || row->object != child)
+          continue;
+        int child_borrowed = 0;
+        if (!b->door.factory || row->owner != b->door.factory || child->em11_factory != row->owner ||
+            !child->registered || child->runtime_kind != 0x3b8 || child->handle != row->handle ||
+            child->em11_parent_handle != handle || child->em11_parent || !child->em11_bank_owner ||
+            child->em11_bank_resource.bytes != live.enemy202->entry.resource.bytes ||
+            child->em11_bank_resource.source.generation !=
+                live.enemy202->entry.resource.source.generation ||
+            gh_effect_create_prepare_actor_retirement(b->effects, &child->view) ||
+            gh_effect_create_actor_has_live_refs(b->effects, &child->view, &child_borrowed) ||
+            (child_borrowed && gh_effect_create_quiesce_actor_room_exit(b->effects, &child->view)))
+          return fail(state, handle, 0x305b90);
+        break;
+      }
+    }
+  }
   /* State5 phase1 stops these effects before the 30F8B0 retirement
    * passes. Either phase2 or the final phase5 owner release can reach
    * the last destruction bit, depending on the disk request's timing. */

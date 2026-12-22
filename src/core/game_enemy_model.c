@@ -128,6 +128,9 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
           !(kind==0x20d&&(work->room==0x600||work->room==0x601))&&
           !(kind==0x209&&(work->room==0x600||work->room==0x604||work->room==0x702))&&
           !(kind==0x21e&&work->room==0x702)&&
+          !(kind==0x21f&&dependency==0x21f&&work->room==0x703&&
+            !word(root->bytes,0x1644)&&!word(root->bytes,0x164c)&&
+            !root->bytes[0x1650]&&!root->bytes[0x1651])&&
           !(kind==0x276&&work->room==0x700)&&
           !(kind==0x242&&work->room==0x607)&&
           !(kind==0x21d&&work->room==0x701)&&

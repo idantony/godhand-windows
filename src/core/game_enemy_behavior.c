@@ -131,6 +131,13 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
       if (runtime_dependency == rows[i].dep)
         memcpy(p + 0x17b8, rows[i].choices, 6);
   }
+  if (r200 && runtime_dependency == 0x21f) {
+    /* Six original tables select the action-bit conditional arms. */
+    const int action = (word(p, 0x16d4) & 0x100000u) != 0;
+    p[0x17b8] = p[0x17b9] = p[0x17ba] = p[0x17bd] = action ? 0 : 2;
+    p[0x17bb] = action ? 0 : 1;
+    p[0x17bc] = 0;
+  }
   s->stage=1;
  }
  if (s->stage == 1) {
@@ -249,6 +256,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
              : dependency == 0x256 ? (level == 8 ? 0x3fc00000 : 0x3f4ccccd)
                                    : 0x3f800000;
    }
+   /*42F5B0[1F] ->206CC0 leaves a1=0:2.0 without rank multiplication.*/
+   if(r200 && runtime_dependency==0x21f)speed=0x40000000u;
    if (room == 0x801 || r104_boss)
      speed = 0x3f800000;
    if (r104_boss && dependency == 0x251 && !((const uint8_t *)e->b.work)[0x5b1])

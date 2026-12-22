@@ -127,7 +127,7 @@ typedef struct {
   uint32_t counter_handle;
   burst_owner burst;
   r500_drinking_effect_owner drinking;
-  uint8_t stopped_pod, ev09_final, sprite_projectile, particle_event;
+  uint8_t stopped_pod, stopped_em11, ev09_final, sprite_projectile, particle_event;
 } emitter_metadata;
 typedef struct {
   gh_object_source_witness source;
@@ -4984,6 +4984,16 @@ gh_effect_status gh_effect_create_actor_match(void*raw,int emitter,unsigned slot
  /* 1C921C scans all mode-8 emitters after 305B90. The native actor
   * borrow has ended and the stop bit is already set. Do not inspect
   * a retired pod's owner again when the next pod releases its bank. */
+ /* The same mode-8 scan runs when EM11 retires after unlinking its
+  * child. Only a validated, stopped 69:4 emitter is ownerless here. */
+ if (a && m->associated && m->quiesced && m->stopped_em11 && m->serial && !m->actor && !m->selector &&
+     !m->initialized && m->first_esp_child == -1) {
+   const uint8_t *p = e->native->emitters + slot * 0x260;
+   if (w(p + 0x110) == 8 && w(p + 0x18c) == 0x40069u && (w(p + 0x114) & 0x40000000u)) {
+     *match = 0;
+     return GH_EFFECT_OK;
+   }
+ }
  if(m->associated&&m->quiesced&&m->stopped_pod&&a){
   const uint8_t *p=e->native->emitters+slot*0x260;
   if(w(p+0x110)==8&&w(p+0x18c)==0x10206&&(w(p+0x114)&0x40000000u)){
@@ -11772,11 +11782,16 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  /* The placed OM35D is shorter than an enemy. Only its own stopped
   * CORE4A/CORE50 emitters and unlinked children may release these borrows. */
  const unsigned kind=w(actor->bytes+0x2fc)>>16;
- const int shield=kind==0x366,om350=kind==0x350;
+ const int shield=kind==0x366,om350=kind==0x350,om3b8=kind==0x3b8;
  const int om35d=kind==0x35d,om3be=kind==0x3be,om3bd=kind==0x3bd,om31f=kind==0x31f,om425=kind==0x425,om3ae=kind==0x3ae;
  gh_game_world_light *pod_light=NULL;
  if (shield) {
    if (actor->size < 0x790 || actor->original_vtable214 != 0x42aa98 || w(actor->bytes + 0x214) != 0x42aa98)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om3b8) {
+   /* R605's retained runtime child, before its registered native model is
+    * retired. Parent unlink does not replace its own69:4/9 source proof. */
+   if (actor->size != 0x790 || actor->original_vtable214 != 0x42aa98 || w(actor->bytes + 0x214) != 0x42aa98)
      return GH_EFFECT_ARGUMENT;
  } else if (om350) {
    if (actor->size != 0x8d0 || actor->original_vtable214 != 0x4272f8 || w(actor->bytes + 0x214) != 0x4272f8)
@@ -11828,6 +11843,10 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     return GH_EFFECT_UNSUPPORTED;
   if (om350 && (tag != 0x00020001u || !view.actor || view.actor->bytes != actor->bytes ||
                 !om350_emitter_bound(effects, &view)))
+    return GH_EFFECT_UNSUPPORTED;
+  if (om3b8 &&
+      (view.actor != actor || view.selector != actor || (tag != 0x00040069u && tag != 0x00090069u) ||
+       !om3b8_emitter_bound(effects, &view, view.record.bytes && view.record.bytes[0xbe] == 0xff)))
     return GH_EFFECT_UNSUPPORTED;
   const int melee = kind == 0x220 && view.actor == actor && view.selector == actor &&
                     (tag & 0xffffu) == 0x58 && devil_melee_effect_index(tag >> 16);
@@ -11896,6 +11915,11 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     return GH_EFFECT_UNSUPPORTED;
   if (om350 && (tag != 0x00020001u || !view.actor || view.actor->bytes != actor->bytes ||
                 !om350_particle_bound(effects, &view)))
+    return GH_EFFECT_UNSUPPORTED;
+  if (om3b8 &&
+      (view.actor != actor || view.selector != actor || (tag != 0x00040069u && tag != 0x00090069u) ||
+       (view.type != 0 && view.type != 0x14 && view.type != 0x1a && view.type != 0x26) ||
+       !om3b8_particle_bound(effects, &view)))
     return GH_EFFECT_UNSUPPORTED;
   const int melee = kind == 0x220 && view.actor == actor && view.selector == actor &&
                     (tag & 0xffffu) == 0x58 && devil_melee_effect_index(tag >> 16) &&
@@ -11992,7 +12016,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   * These companions may no longer resolve their former source or actor. */
  for(unsigned j=0;j<emitter_count;j++){
   emitter_metadata *m=native->slots+emitters[j];
-  *m=(emitter_metadata){.serial=m->serial,.associated=1,.quiesced=1,.first_esp_child=-1,.stopped_pod=(uint8_t)om3ae};
+  *m=(emitter_metadata){.serial=m->serial,.associated=1,.quiesced=1,.first_esp_child=-1,.stopped_pod=(uint8_t)om3ae,.stopped_em11=(uint8_t)om3b8};
  }
  for(unsigned j=0;j<particle_count;j++){
   esp_metadata *m=native->esps+particles[j];

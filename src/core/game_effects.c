@@ -222,6 +222,9 @@ gh_effect_status gh_game_effects_register_mixed_00305758(gh_game_effects *s, uns
   const unsigned id = mixed_effect_id(dependency, slot);
   return id ? register_embedded_effects(s, id, data) : GH_EFFECT_ARGUMENT;
 }
+gh_effect_status gh_game_effects_register_em1f_00305758(gh_game_effects *s,unsigned slot,gh_effect_view data)
+{ return slot<2?register_embedded_effects(s,slot?0x77:0x61,data):GH_EFFECT_ARGUMENT; }
+
 gh_effect_status gh_game_effects_register_21a_00305758(gh_game_effects *s,gh_effect_view data)
 {
     return register_embedded_effects(s,0x72,data);
@@ -347,6 +350,9 @@ gh_effect_status gh_game_effects_release_em42_00305778(gh_game_effects *s,gh_eff
 {return release_embedded_effects(s,0x9a,data);}
 gh_effect_status gh_game_effects_release_247_00305778(gh_game_effects *s,gh_effect_view data)
 {return release_embedded_effects(s,0x9f,data);}
+
+gh_effect_status gh_game_effects_release_em1f_00305778(gh_game_effects *s,unsigned slot,gh_effect_view data)
+{ return slot<2?release_embedded_effects(s,slot?0x77:0x61,data):GH_EFFECT_ARGUMENT; }
 
 gh_effect_status gh_game_effects_release_em09_00305778(gh_game_effects *s,gh_effect_view data)
 {return release_embedded_effects(s,0x61,data);}

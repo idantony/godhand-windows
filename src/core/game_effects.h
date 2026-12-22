@@ -47,6 +47,9 @@ gh_effect_status gh_game_effects_register_em42_00305758(gh_game_effects *,gh_eff
 gh_effect_status gh_game_effects_register_247_00305758(gh_game_effects *,gh_effect_view);
 
 gh_effect_status gh_game_effects_register_em09_00305758(gh_game_effects *,gh_effect_view);
+/* Original202628/2021B0: EM1F shares61, then its own77. */
+gh_effect_status gh_game_effects_register_em1f_00305758(gh_game_effects *,unsigned,gh_effect_view);
+gh_effect_status gh_game_effects_release_em1f_00305778(gh_game_effects *,unsigned,gh_effect_view);
 gh_effect_status gh_game_effects_release_em42_00305778(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_release_247_00305778(gh_game_effects *,gh_effect_view);
 

@@ -9165,7 +9165,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                 offset = enter ? 0x3fc : 0x404; /* EM01: 21037C and 210BEC. */
               else if (!enter)
                 offset = appearance == 5                                ? 0x42c
-                         : dependency == 0x209                          ? 0x3418
+                         : (dependency == 0x209 || dependency == 0x21f)                          ? 0x3418
                          : dependency == 0x210                          ? 0xfcc
                          : (dependency == 0x206 || dependency == 0x224) ? 0x1808
                          : tall                                         ? 0x1420
@@ -9173,7 +9173,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
               else if (appearance == 25) {
                 static const unsigned samples[] = {0, 30, 15, 45, 10, 40, 20, 25};
                 offset = tall                  ? 0x1458
-                         : dependency == 0x209 ? 0x3418
+                         : (dependency == 0x209 || dependency == 0x21f) ? 0x3418
                          : dependency == 0x210 ? 0xf94
                          : dependency == 0x206 ? 0x1890
                                                : 0x43c;
@@ -9184,7 +9184,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                 offset = 0x424; /*R600 actual228,210478.*/
               else
                 offset = dependency == 0x247                            ? 0x828 /* 20FD18 */
-                         : dependency == 0x209                          ? 0x3418
+                         : (dependency == 0x209 || dependency == 0x21f)                          ? 0x3418
                          : dependency == 0x210                          ? 0xcf8
                          : (dependency == 0x206 || dependency == 0x224) ? 0x1560
                          : (dependency == 0x225 || dependency == 0x24d) ? 0x3c88

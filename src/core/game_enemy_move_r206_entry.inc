@@ -96,7 +96,9 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s->runtime.entry;
   if (!e || !e->b.work ||
-      !((e->b.work->room == 0x607 && e->request.object_kind == 0x242) ||
+      !((e->b.work->room == 0x703 && e->request.object_kind == 0x21f &&
+         gh_enemy_stage7_is_cem00_entry(&e->request,0x703)) ||
+        (e->b.work->room == 0x607 && e->request.object_kind == 0x242) ||
         ((e->b.work->room == 0x506 || e->b.work->room == 0x603 || e->b.work->room == 0x803) &&
          gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room))) ||
       !registered_stage6_owner(s, p) ||
@@ -104,6 +106,9 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
        !(e->b.work->room == 0x803 && word(p + 0x564) == 0x21c && r203_held_shield(s, p))))
     return 0;
   switch (word(p + 0x564)) {
+  /* EM1F shares the original4352E0/435500 locomotion dispatch.
+   * 213248 uses3420/3424;213860 uses3430/3434, exactly+16. */
+  case 0x21f:return 0x3420;
   /* Actual4352E0/435500: R506213/217 use650/660,20E830/840. */
   /* Original4352E0 ->213310 usesD00,435500 ->2139D0 uses2154. */
   case 0x270:
@@ -141,7 +146,9 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (s->runtime.entry &&
-      (s->runtime.entry->request.object_kind == 0x242 ||
+      ((s->runtime.entry->b.work->room==0x703 &&
+        gh_enemy_stage7_is_cem00_entry(&s->runtime.entry->request,0x703)) ||
+       s->runtime.entry->request.object_kind == 0x242 ||
        ((s->runtime.entry->b.work->room == 0x506 || s->runtime.entry->b.work->room == 0x603 ||
          s->runtime.entry->b.work->room == 0x803) &&
         gh_enemy_mixed_is_cem00_entry(&s->runtime.entry->request, s->runtime.entry->b.work->room))))
