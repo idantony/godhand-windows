@@ -59,6 +59,14 @@ static int room_r501_cannon_ui_frame(gh_game_services *s, uint32_t *pc)
 {
   gh_id_frontier detail = {0};
   gh_id_base *base = &s->r501_cannon_base;
+  /* 2AEA5C publishes cMenu+4 before every original ID consumer. This
+   * task draws via title_callbacks, bypassing scene_cockpit_trans. Borrow
+   * the canonical current room table here too; never use the IDD as MSD. */
+  base->room_messages = (gh_id_view){0};
+  if (s->scene_ui.ready && s->scene_ui.root == s->b.menu) {
+    const gh_bundle_entry *bank = &s->scene_ui.room_data;
+    base->room_messages = (gh_id_view){bank->bytes, bank->size, bank->offset};
+  }
   if (gh_id_jobs_move_reference_rotation(base, NULL, NULL, &detail)) {
     *pc = detail.address ? detail.address : 0x2aaa40;
     return 1;

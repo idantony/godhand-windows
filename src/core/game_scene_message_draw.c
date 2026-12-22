@@ -459,7 +459,7 @@ static gh_scene_ui_status raster_glyph(const gh_id_text_glyph *glyph,
     const gh_font_quad *q = &glyph->quad;
     if (q->slot || q->palette_parity != (glyph->code & 1) ||
         q->x0 >= q->x1 || q->y0 >= q->y1 || q->u0 > q->u1 || q->v0 > q->v1 ||
-        q->u1 > 512u * 16u + 8u || q->v1 > 256u * 16u + 8u || q->z != 65535)
+        q->u1 > 512u * 16u + 8u || q->v1 > 256u * 16u + 8u || q->z > 65535)
         return GH_SCENE_UI_UNSUPPORTED;
 
     const int left = ((int)q->x0 - 28672 + 15) / 16;

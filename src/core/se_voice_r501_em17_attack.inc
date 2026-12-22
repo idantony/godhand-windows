@@ -10,9 +10,9 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
       v->part_index != -1 || v->requested_bank != v->info.bank || v->info.bank <= 0)
     return 0;
   const unsigned dep = e->request.dependency_kind;
-  if (dep != 0x217 && dep != 0x216)
+  if (dep != 0x217 && dep != 0x216 && dep != 0x202 && dep != 0x203)
     return 0;
-  const unsigned family = dep == 0x216, base = (uint16_t)v->requested_program,
+  const unsigned family = dep==0x217?0u:dep==0x216?1u:dep==0x202?2u:3u, base = (uint16_t)v->requested_program,
                  selected = (uint16_t)v->info.program;
   if ((base != 4 && base != 6) || v->variants != (base == 4 ? 1u : 0u) || selected < base ||
       selected > base + v->variants)
@@ -49,7 +49,37 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
                  6,
                  {0x22a0005u, 0x250u, 0x200000u, 0x7f007fu, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10085u,
                   0x400u, 0xffffu, 0x0u},
-                 {0x23c0u, 0x2b11u, 0x5fcb80ffu, 0x0u}}};
+                 {0x23c0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {2,
+                 4,
+                 {0x22a0003u, 0x250u, 0x200000u, 0x780078u, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10185u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x2c00u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {2,
+                 5,
+                 {0x22a0004u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10085u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x32a0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {2,
+                 6,
+                 {0x22a0005u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10085u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x3b80u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {3,
+                 4,
+                 {0x22a0003u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10185u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x4a20u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {3,
+                 5,
+                 {0x22a0004u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10085u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x5280u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {3,
+                 6,
+                 {0x22a0005u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10185u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x5b60u, 0x2b11u, 0x5fcb80ffu, 0x0u}}};
   unsigned i;
   for (i = 0; i < sizeof(sounds) / sizeof(sounds[0]); i++)
     if (sounds[i].family == family && sounds[i].program == selected)
@@ -68,7 +98,7 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
   /*437150[216-202] ->21B1C8 uses MD1's own distance-selected
    *69C/6A4/6B0/6DC/6F4 attacks. Their literal local4/6 calls
    *retain exactly the same authentic EM16 SES and finite lifecycle. */
-  if (dep == 0x216 && h(model->root.bytes + 0x2f4) == 0x1500 && model->root.bytes[0x2f6] <= 1 &&
+  if ((dep == 0x216 || dep == 0x202 || dep == 0x203) && h(model->root.bytes + 0x2f4) == 0x1500 && model->root.bytes[0x2f6] <= 1 &&
       !model->root.bytes[0x2f7]) {
     const unsigned rows[] = {0x69c, 0x6a4, 0x6b0, 0x6dc, 0x6f4};
     for (unsigned k = 0; k < sizeof(rows) / sizeof(rows[0]); k++)

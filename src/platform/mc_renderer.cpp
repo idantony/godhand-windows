@@ -366,23 +366,36 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
     if(group_count&&!tags)return GH_ID_ARGUMENT;
     const bool tutorial=view->base->resource_number==0x1d;
     const bool chapter_map=view->base->resource_number==7&&job->consumer_address==0x2ab0b8;
-    const uint32_t font_bank=tutorial?(view->base->mode==6?job->entry->b8d:view->base->mode):6;
+    const bool cannon=view->base->resource_number==0x18&&job->entry->message>=0x1002&&
+        job->entry->message<=0x1004&&job->consumer_address==0x2ab0b8;
+    const uint32_t font_bank=(tutorial||cannon)?(view->base->mode==6?job->entry->b8d:view->base->mode):6;
     if(font_bank>=10)return GH_ID_UNSUPPORTED;
     try {
         std::vector<QueuedCommand> groups;
         groups.reserve(group_count);
         if(has_font){
             QueuedCommand text;
-            text.kind=(tutorial||chapter_map)?CommandKind::DEPTH_TEXT:CommandKind::TITLE_TEXT;
+            text.kind=(tutorial||chapter_map||cannon)?CommandKind::DEPTH_TEXT:CommandKind::TITLE_TEXT;
             text.id={*view,*view->base,*job->entry,job->entry_index,job->consumer_address};
             text.title_glyphs.reserve(result.glyph_count-result.icon_count);
             for(size_t i=0;i<result.glyph_count;++i){
                 const auto &glyph=r->glyphs[i];
                 if(glyph.icon_extent)continue;
-                if(tutorial||chapter_map){
-                    status=append_tutorial_glyph(r,view->font->slots[0],glyph,text.tutorial_glyphs);
-                    if(status){r->status.frontier=0x2a53a8;return status;}
-                }else text.title_glyphs.push_back(glyph);
+                if (tutorial || chapter_map || cannon) {
+                  auto native_glyph = glyph;
+                  if (cannon) {
+                    if (job->entry->h8e < 0)
+                      return GH_ID_UNSUPPORTED;
+                    native_glyph.quad.z = (uint32_t)job->entry->h8e;
+                  }
+                  status =
+                      append_tutorial_glyph(r, view->font->slots[0], native_glyph, text.tutorial_glyphs);
+                  if (status) {
+                    r->status.frontier = 0x2a53a8;
+                    return status;
+                  }
+                } else
+                  text.title_glyphs.push_back(glyph);
             }
             groups.push_back(std::move(text));
         }
@@ -404,7 +417,7 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
         for(size_t i=0;i<groups.size();++i){
             const bool font_group=groups[i].kind==CommandKind::TITLE_TEXT||
                 groups[i].kind==CommandKind::DEPTH_TEXT;
-            const int32_t depth=font_group&&!tutorial?2:5;
+            const int32_t depth=font_group&&!tutorial&&!cannon?2:5;
             r->queued.push_back(std::move(groups[i]));
             tags[i]={font_group?font_bank:6,depth,first+i};
         }
@@ -419,6 +432,12 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_rende
     if(!r||!r->begun||!view||!view->base||!view->manager||!job||!job->entry||!count)return GH_ID_ARGUMENT;
     if(r->flushing||r->queue_failed||r->status.jobs)return GH_ID_BUSY;
     if(null_texture(view,job->entry)){*count=0;return GH_ID_OK;}
+    /* Original 2AB11C selects base mode/entry bank and depth5;
+     * 2AB154 supplies entry h8e as the font Z. Reuse the resident font
+     * atlas and depth-preserving native glyph consumer for room labels. */
+    if (job->entry->kind == 2 && view->base->resource_number == 0x18 && job->entry->message >= 0x1002 &&
+        job->entry->message <= 0x1004 && job->consumer_address == 0x2ab0b8)
+      return queue_text_groups(r, view, job, 0, tags, capacity, count);
     if(job->entry->kind==2&&view->base->resource_number==11&&
        (job->entry->message==0x20a4||job->entry->message==0x20a5))
         return queue_text_groups(r,view,job,0,tags,capacity,count);

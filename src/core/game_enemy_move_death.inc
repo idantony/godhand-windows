@@ -44,7 +44,10 @@ static int r802_body_default_death_owner(const gh_enemy202_move *s, const uint8_
 {
   return s && s->enemy && p && s->runtime.entry == &s->enemy->entry &&
          s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
-         s->runtime.entry->object.view.bytes == p && gh_r802_take19_binding(&s->runtime.motion->b) &&
+         s->runtime.entry->object.view.bytes == p &&
+         (gh_r802_take19_binding(&s->runtime.motion->b) ||
+          gh_r803_native_take19_binding(&s->runtime.motion->b) ||
+          gh_r803_em1c_take19_binding(&s->runtime.motion->b)) &&
          gh_enemy_r702_body_retained(s->enemy) && !p[0x2f7] && !positive_hp(p) &&
          (half(p + 0x2f4) == 2 || half(p + 0x2f4) == 0x202) && !invalid_registered_motion_witness(s);
 }

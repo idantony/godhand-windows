@@ -108,6 +108,12 @@ static int registered_r203_shield_wait(const gh_enemy202_move*s,const uint8_t*p)
   gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,&s->substate67_motion,s->runtime.motion,
     s->reaction_resource_offset,s->reaction_resource_offset+4,0,10,2u*p[0x17c3],1);
  const gh_actor_motion*m=s->runtime.motion;
+ /* 2705D8 may publish 6C after the short-blend EM44 combination
+  * reaches its terminal sample with SEQ10 still set. */
+ if (gh_r803_shield_binding(&m->b) && bound_recovery_row(s, 0x1200) &&
+     gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0) && m->blend_frames == 3 &&
+     m->flags == 2u * p[0x17c3] && m->motion.frames && card_attack_ended(m, p, m->motion.frames, 0x10))
+   return 1;
  if(bound_recovery_row(s,0x1550)&&gh_actor_motion_matches_enemy_call(s->runtime.entry,m,0,1,0)&&
     !m->blend_frames&&m->motion.frames==71&&card_attack_ended(m,p,71,0))return 1;
  /* R803232500's completed wide-kick can publish6C before recovery

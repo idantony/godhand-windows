@@ -40,6 +40,49 @@ int main(int argc,char**argv){
      C(result.glyph_count == 5 && result.line_count == 1 && !result.icon_count);
      C(glyphs[0].code == first[i] && glyphs[4].code == last[i]);
    }
+#ifdef GH_ID_TEXT_QUEUE_TEST
+   /* Actual room labels use the native depth-preserving glyph path.
+    * Their command owns its prepared glyphs even after the borrowed MSD
+    * view is cleared; all three original messages retain OT6:5 and Z5. */
+   gh_mc_renderer *room_renderer;
+   C(!gh_mc_renderer_create(elf, elfsize, 1, &room_renderer));
+   gh_mc_renderer_begin(room_renderer);
+   text.h8e = 5;
+   text.b8d = 6;
+   cannon.mode = 6;
+   const gh_id_render_view room_view = {&font, &menu, manager, &cannon, &packed};
+   for (unsigned i = 0; i < 3; i++) {
+     text.message = (uint16_t)(0x1002 + i);
+     gh_id_draw_job room_job = {14 + i, &text, 0x2ab0b8};
+     gh_ui_ot_tag room_tag;
+     size_t written = 99;
+     C(gh_mc_renderer_queue_view_groups(room_renderer, &room_view, &room_job, &room_tag, 0, &written) ==
+           GH_ID_CAPACITY &&
+       written == 99);
+     C(!gh_mc_renderer_queue_view_groups(room_renderer, &room_view, &room_job, &room_tag, 1, &written) &&
+       written == 1);
+     C(room_tag.bank == 6 && room_tag.depth == 5 && room_tag.index == i);
+   }
+   size_t room_order[] = {0, 1, 2};
+   int room_depth = 0;
+   C(!gh_mc_renderer_queued_message_depth(room_renderer, room_order, 3, &room_depth) && room_depth);
+   cannon.room_messages = (gh_id_view){0};
+   /* 2AB154 supplies the entry's numeric Z. TEST3001D uses ZTST ALWAYS and writes the supplied Z. Exercise
+    * the shared depth-aware consumer with the real room MSD/font. */
+   unsigned int *room_z = calloc(512 * 448, sizeof(*room_z));
+   C(room_z);
+   unsigned char *room_background = calloc(512 * 448, 4);
+   C(room_background);
+   C(!gh_mc_renderer_flush_queued_on_background_with_depth(room_renderer, room_order, 3, room_background,
+                                                           512 * 448 * 4, room_z, 512 * 448));
+   free(room_background);
+   gh_mc_render_status room_status = {0};
+   gh_mc_renderer_inspect(room_renderer, &room_status);
+   C(room_status.jobs == 3 && room_status.glyphs == 15 && !room_status.frontier);
+   free(room_z);
+   gh_mc_renderer_destroy(room_renderer);
+   cannon.room_messages = (gh_id_view){msd.bytes, msd.size, msd.offset};
+#endif
    text.message = 0x1006;
    C(gh_id_text_prepare(&cannon, &text, &menu, &packed, &font, &context, glyphs, 512, &result) ==
      GH_ID_NOT_FOUND);

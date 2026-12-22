@@ -2962,8 +2962,13 @@ static int r701_sequence_captured_owner(const gh_actor_model *m, const gh_title_
 {
   if (!m || !m->enemy_entry || !m->motion_owner || a != &m->enemy_entry->object.view)
     return 0;
-  if (member == 0x2d)
-    return gh_r701_melee_resource(&m->motion_owner->b, 0x216);
+  if (member == 0x2d) {
+    const unsigned dep = w(a->bytes + 0x564);
+    /* R501's own EM17 MD1..3 uses the identical original6B0
+     * frame1 CORE58:2D trail, including its captured-part lifetime. */
+    return gh_r701_melee_resource(&m->motion_owner->b, 0x216) ||
+           ((dep == 0x202 || dep == 0x203 || dep == 0x216) && gh_r501_em17_binding(&m->motion_owner->b));
+  }
   switch (member) {
   case 0xfb:
   case 0x71:

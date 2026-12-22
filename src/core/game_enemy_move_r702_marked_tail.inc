@@ -16,7 +16,10 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
   const int body_md2=e&&e->request.dependency_kind==0x20d&&e->request.entry_number==2;
   /*The plain MD0 standing Give2E death uses338/340, even when its
    *runtime TXE is228. Unlike falling Take19 it never binds370..388. */
-  const int body_plain = e && e->request.dependency_kind == 0x201 && !e->request.dependency_flags &&
+  /*Original EMS plain MD0 also has the DF1/TXE228 placement. The
+   *factory registration, marked resource and captured Give2E ledger below
+   *remain mandatory; DF1 is placement metadata, not a surviving weapon. */
+  const int body_plain = e && e->request.dependency_kind == 0x201 && e->request.dependency_flags <= 1 &&
                          !(e->request.flags & 1u) && e->initialize.model.occurrence == 2;
   const unsigned body_row = body_plain ? 0x338u : body_md2 ? 0xaccu : body25 ? 0x1338u : 0x1760u;
   const int r802_body = e && m && p && gh_enemy_entry_model_has_r802_death_tail_resource(m->b.model) &&

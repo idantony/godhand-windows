@@ -8028,8 +8028,9 @@ static int r803_shield_collateral_take(const gh_enemy_actor *enemy, const gh_hit
   const gh_enemy_entry *e = &enemy->entry;
   const uint8_t *p = e->object.view.bytes;
   if (!e->b.work || e->b.work->room != 0x803 || !p || e->object.view.size < 0x17b8 ||
-      !gh_r803_em2c_take19_binding(&enemy->motion.motion.b) ||
-      enemy->motion.motion.b.model != &e->initialize.model.model || half(p + 0x640) != 1 ||
+      (!gh_r803_native_take19_binding(&enemy->motion.motion.b) &&
+       !gh_r803_em1c_take19_binding(&enemy->motion.motion.b)) ||
+      enemy->motion.motion.b.model != &e->initialize.model.model || !owned_reaction_invocation(enemy) ||
       !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model))
     return 0;
   gh_title_player_view *owner = NULL;
@@ -8039,19 +8040,20 @@ static int r803_shield_collateral_take(const gh_enemy_actor *enemy, const gh_hit
     return 0;
   const gh_enemy_entry *sender = registered_body_sender(e, source);
   if (!sender || sender == e || sender->request.object_kind != 0x244 ||
-      sender->request.dependency_kind != 0x21c || sender->resource.bytes != e->resource.bytes ||
+      sender->resource.bytes != e->resource.bytes ||
       sender->resource.file_extent != e->resource.file_extent ||
       !gh_enemy_entry_model_has_registered_resource(&sender->initialize.model.model) ||
-      half(source->bytes + 0x640) != 2 || half(source->bytes + 0x2f4) != 0x301 ||
+      half(source->bytes + 0x2f4) != 0x301 ||
       source->bytes[0x2f6] != 1 || source->bytes[0x2f7] || half(source->bytes + 0x54a) ||
       (word(source->bytes + 0x17b4) != 10 && word(source->bytes + 0x17b4) != 20))
     return 0;
   const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
   const gh_actor_motion *m = &from->motion.motion;
-  if (!gh_r803_em1c_take19_binding(&m->b) || !gh_r702_19_bound_recoil(m) ||
-      !gh_enemy_late_boss_19_retained(from, from->late19.source) || !from->hitareas.created[5] ||
-      !gh_actor_motion_matches_enemy_call(sender, m, 2, 1, 0) || !m->bound || !m->complete ||
-      !m->sequence_valid)
+  if ((!gh_r803_native_take19_binding(&m->b) && !gh_r803_em1c_take19_binding(&m->b)) ||
+      !gh_r702_19_bound_recoil(m) ||
+      (!gh_enemy_late_boss_19_retained(from, from->late19.source) && !gh_enemy_r702_body_retained(from)) ||
+      !from->hitareas.created[5] || !gh_actor_motion_matches_enemy_call(sender, m, 2, 1, 0) || !m->bound ||
+      !m->complete || !m->sequence_valid)
     return 0;
   const gh_hitarea_object *give = &from->hitareas.units[5];
   gh_title_player_view *giver = NULL;
@@ -8406,7 +8408,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         put(p + 0x17a4, word(p + 0x17a4)+power);
         put(p + 0x17a8, word(p + 0x17a8)+power);
         put(p + 0x17b4, power);
-        if((r702_body||r802_falling_body_take(enemy,body,source))&&!half(p+0x54a))r702_body_capture(enemy,source);
+        if((r702_body||r803_body)&&!half(p+0x54a))r702_body_capture(enemy,source);
         if (barrel) {
             put(p + 0x17c4, 1);
             put_half(p + 0x17c8, 0x2a);
@@ -13678,7 +13680,8 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int amplified_triangle = enemy&&call->effect==0x12&&r100_amplified_triangle_receiver(enemy,p);
     const int armored_devil=devil&&amplified&&!manager_active&&
         (call->effect==0x2e||transform_critical_kick(entry,call,body,player));
-    if(amplified&&!armored_devil&&!transform_punch&&(!enemy||manager_active||
+    const int native_wake2a=enemy&&call->effect==0x2a&&call->reacted&&gh_r702_wake2a_post(enemy,player);
+    if(amplified&&!armored_devil&&!transform_punch&&!native_wake2a&&(!enemy||manager_active||
         (!amplified_triangle && !(registered_heat&&wave4_attack_expiry(&entry->initialize.model.model))&&
          !(half(body->bytes+0x46)==7&&!call->effect&&r105_combo_square(enemy,p,body,player,R105_DAMAGE)) &&
          !registered_em00_amplified_post(enemy,p,half(body->bytes+0x46)) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)))))
@@ -13687,7 +13690,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
                                       (word(p+0x16d4)&0x8000u));
     if(skip_critical&&!armored_devil&&!transform_punch)
         return stop(frontier, 0x271d7c);
-    if ((!heat_wave&&!registered_heat&&!transform_punch&&!devil&&(!enemy||(!thrown_box&&(call->effect==0x2e?!scenery_reaction_enemy(enemy,p):
+    if ((!native_wake2a&&!heat_wave&&!registered_heat&&!transform_punch&&!devil&&(!enemy||(!thrown_box&&(call->effect==0x2e?!scenery_reaction_enemy(enemy,p):
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy, p, call->effect) &&
             !room_unarmed_punch(enemy,p,half(body->bytes+0x46))))))||
@@ -14117,12 +14120,20 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
      dependency==0x252?em52_wait_square(enemy,player,1):
      (r400_wait_square_take(enemy,player,1)||
      ((dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1))));
-    if (amplified && !manager_active && !partner &&
-        (!(take_effect==0x2a&&gh_enemy_heat_exhaustion_post(enemy,p,player)&&wave4_attack_expiry(&enemy->entry.initialize.model.model))&&
-         !r105_square && !attached19 && !registered_em00_amplified_post(enemy,p,take_effect) && !amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
-         !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,take_effect)) &&
-         !r101_side_arena_punch(enemy,p,take_effect) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)) &&
-         !r102_stamp2_punch(enemy, p, half(body->bytes + 0x46)))){
+    /*271CF8 tests the retained SEQ100 even though Give2A deliberately
+     *keeps power10. Authenticate its committed native source/ledger;
+     *preserve the original CORE12/byte538 critical selection below. */
+    const int native_wake2a = call->effect == 0x2a && call->reacted && gh_r702_wake2a_post(enemy, player);
+    if (amplified && !manager_active && !partner && !native_wake2a &&
+        (!(take_effect == 0x2a && gh_enemy_heat_exhaustion_post(enemy, p, player) &&
+           wave4_attack_expiry(&enemy->entry.initialize.model.model)) &&
+         !r105_square && !attached19 && !registered_em00_amplified_post(enemy, p, take_effect) &&
+         !amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle &&
+         !r101_key_carrier_punch(enemy, p, take_effect) &&
+         !(enemy->entry.b.work->room == 0x101 && original_em27_punch(enemy, p, take_effect)) &&
+         !r101_side_arena_punch(enemy, p, take_effect) &&
+         !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)) &&
+         !r102_stamp2_punch(enemy, p, half(body->bytes + 0x46)))) {
 #ifdef GH_NATIVE_STARTUP_QA
         trace_impact_stop("QA_IMPACT_STOP",0x271cf8,call,enemy,player);
 #endif

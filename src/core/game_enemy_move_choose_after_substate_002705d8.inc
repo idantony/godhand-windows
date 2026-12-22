@@ -206,7 +206,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int r702_plain_grab_end =
         s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
-        !p[0x2f7] && s->state71_exit && gh_r702_plain_binding(&return_motion->b) &&
+        !p[0x2f7] && s->state71_exit && (gh_r702_plain_binding(&return_motion->b) || gh_r501_em17_binding(&return_motion->b)) &&
         registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
         bound_recovery_row(s, 0x7cc) && r702_issued_attack_ended_sample(return_motion, p);
     const int registered_grab_attempt_return=s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&

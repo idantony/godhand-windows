@@ -34,7 +34,10 @@ static int r600_em01_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
  *three-way melee selection, independently of pack217's MD registration. */
 static int r501_em16_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post_sample)
 {
-  if (s->pending_ai_pc != 0x21a538 || word(p + 0x564) != 0x216 ||
+  /*202/203/216 share the same original MD1 attack selector and
+   *completed648/650/658/660/66C/674 predecessors, independent of stamp. */
+  const unsigned dep = word(p + 0x564);
+  if (s->pending_ai_pc != 0x21a538 || (dep != 0x202 && dep != 0x203 && dep != 0x216) ||
       !gh_r501_em17_binding(&s->runtime.motion->b) || !registered_stage6_owner(s, p) || p[0x17c3] ||
       p[0x2f7] || word(p + 0x708) || word(p + 0x6ec) || gh_enemy_timers_weapon_kind(s->runtime.timers))
     return 0;

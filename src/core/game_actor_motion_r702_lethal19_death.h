@@ -9,6 +9,12 @@ static inline unsigned gh_r702_body_death_base(const gh_actor_motion_bindings *b
 {
   if (!b || !b->model || !b->model->enemy_entry)
     return 0;
+  /* 443AC0 routes both EM44 partners to 25EAF0.
+   * EM44's leader uses the default 25E8A0 pair. */
+  if (gh_r803_em1c_take19_binding(b) || gh_r803_em2c_take19_binding(b))
+    return 0x1338;
+  if (gh_r803_native_take19_binding(b))
+    return 0x338;
   const unsigned stamp = b->model->enemy_entry->request.entry_number;
   if ((stamp == 6 || stamp == 9) && gh_r702_plain_binding(b))
     return 0x338;
