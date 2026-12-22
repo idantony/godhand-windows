@@ -344,6 +344,27 @@ int gh_enemy3031_model_retained(const gh_actor_model *model)
 {
   return model_owner_mode(model, 1);
 }
+/* Original R608 EM30 first-loop 1:2, selected native part20. Lifetime proof
+ * stays valid while the real manager mark retains its model for Effects. */
+int gh_enemy3031_em30_emitter_bound(const gh_game_effects *effects, const gh_effect_emitter_view *v)
+{
+  if (!v || !v->initialized || !v->payload || v->payload_size != 0x260 ||
+      word(v->payload + 0x18c) != 0x20001u || word(v->payload + 0x110) || !v->model ||
+      !gh_enemy3031_model_retained(v->model) || !v->actor || v->actor != v->selector ||
+      v->model->work->room != 0x608 || v->model->root.bytes != v->actor->bytes ||
+      v->model->enemy_entry->request.object_kind != 0x230 || v->model->part_count <= 20 ||
+      v->part != v->model->parts + 20 || !v->record.bytes || v->record.size != 0x2f0)
+    return 0;
+  gh_effect_view est;
+  if (gh_effect_est_at_00306030(effects, 1, 2, &est) || !est.bytes || est.size != 0x300 ||
+      word(est.bytes + 4) != 1 || v->record.bytes != est.bytes + 16)
+    return 0;
+  const uint8_t *r = v->record.bytes;
+  return word(r) == 0x1e3e8010u && word(r + 4) == 0x00e00000u && word(r + 0xbc) == 0x00141401u &&
+         word(r + 0xc0) == 0xffff0000u && word(r + 0x128) == 0xff000100u &&
+         word(r + 0x12c) == 0xff000101u && word(r + 0x130) == 1 && !word(r + 0x134) && !r[0x28e];
+}
+
 gh_actor_motion_status gh_enemy3031_mark_solid(gh_enemy3031 *s, gh_game_collision_solids *solids,
                                                uint32_t *pc)
 {
@@ -389,8 +410,9 @@ int gh_enemy3031_motion_parameters(const gh_actor_motion_bindings *b, size_t mot
     return r->file_extent >= initial + 8 && motion == word(r->bytes + initial) &&
            candidate == word(r->bytes + initial + 4);
   }
-  if (e->request.object_kind != 0x231 || p[0x2f4] || p[0x2f7] > 1)
-    return 0;
+ if(e->request.object_kind==0x230&&word(p+0x2f4)==0x100&&!start&&blend==3)
+  return r->file_extent>=0x5c&&motion==word(r->bytes+0x54)&&candidate==word(r->bytes+0x58);
+ if(e->request.object_kind!=0x231||p[0x2f4]||p[0x2f7]>1)return 0;
   if (!p[0x2f5] && (!p[0x2f6] || p[0x2f6] == 2)) {
     row = p[0x2f6] ? 0x14 : 0xc;
     if (blend != 5 || !isfinite(frame) || frame < 0 || frame > 239 || floorf(frame) != frame ||
@@ -429,11 +451,258 @@ static int arithmetic_begin(fenv_t *env)
   (void)fesetenv(env);
   return 0;
 }
+
+/* Original14FBFC skips bit4 records after a completed motion loop (436). */
+static gh_actor_motion_status sequence_effects_gate(gh_enemy3031 *s, const gh_enemy_actor_bindings *b)
+{
+  const uint8_t *p = s->entry.object.view.bytes;
+  const unsigned count = word(p + 0x3ac) >> 16;
+  if (count > 8)
+    return move_stop(s, 0x14fb48);
+  for (unsigned i = 0; i < count; i++) {
+    const uint8_t *r = p + 0x3b0 + i * 12;
+    if ((r[9] & 4u) && p[0x436])
+      continue;
+    static const uint8_t record[12] = {1, 2, 0, 0, 0, 0, 0, 0, 255, 7, 0, 0};
+    const gh_actor_motion_invocation *call = &s->motion.original_call;
+    const gh_object_view *resource = &s->entry.resource;
+    if (count != 1 || i || s->entry.request.object_kind != 0x230 || s->entry.b.work->room != 0x608 ||
+        !gh_enemy3031_model_owner(&s->model.model) || memcmp(r, record, 12) || !call->complete ||
+        call->model != &s->model.model || call->resource != resource->bytes ||
+        call->resource_bytes != resource->file_extent ||
+        call->motion_offset != word(resource->bytes + 0x54) ||
+        call->candidate_offset != word(resource->bytes + 0x58) || !b->spawn_effect)
+      return move_stop(s, 0x14fb48);
+    if (s->sequence_effect_done)
+      continue;
+    gh_effect_status status = GH_EFFECT_OK;
+    if (!s->sequence_effect.active) {
+      const gh_effect_create_request request = {1, 2, &s->entry.object.view, 0, -1};
+      status = gh_effect_create_begin(&s->sequence_effect, &request);
+      if (!status) {
+        s->sequence_effect.configuration_nested_scale = word(p + 0x114);
+        s->sequence_effect.configuration_scale_explicit = 1;
+        s->sequence_effect.configuration_nested_flags = (p[0x434] & 2u) ? 0x80u : 0;
+      }
+    }
+    gh_effect_create_bindings bindings = *b->spawn_effect;
+    bindings.model = &s->model.model;
+    if (!status)
+      status = gh_game_effect_create_00306528(&s->sequence_effect, &bindings);
+    if (status || !s->sequence_effect.complete)
+      return move_stop(s, s->sequence_effect.frontier ? s->sequence_effect.frontier : 0x306528);
+    s->sequence_effect_done = 1;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* Actual277568 initial substate1 ->277A48, with its own solid and
+ * gravity tail. The231 flight class never enters these terrain helpers. */
+static gh_actor_motion_status move_230(gh_enemy3031 *s, const gh_enemy_actor_bindings *b,
+                                       const gh_title_player_view *player,
+                                       const gh_player_target_bindings *targets,
+                                       gh_motion_sound_consumer sound, void *sound_context)
+{
+  gh_enemy_entry *e = &s->entry;
+  gh_title_player_view *root = &e->object.view;
+  uint8_t *p = root->bytes;
+  gh_actor_model *m = &s->model.model;
+  uint32_t pc = 0;
+  const gh_static_transform_policy policy = e->b.policy;
+  if (!s->move_stage) {
+    s->call = (gh_actor_motion_call){0};
+    s->solve = (gh_motion_solve){0};
+    s->finish = (gh_actor_finish_model_call){0};
+    s->solid_frame = (gh_collision_solid_frame){0};
+    s->wall = (gh_player_terrain_call){0};
+    s->floor = (gh_player_terrain_call){0};
+    s->terrain_sphere = (gh_terrain_sphere_call){.work = e->b.work};
+    s->sequence_effect = (gh_effect_create_call){0};
+    s->sequence_effect_done = 0;
+    if (word((const uint8_t *)e->b.work + 0x5e4) & 0x40000000u) {
+      s->move_returned = 1;
+      return GH_ACTOR_MOTION_OK;
+    }
+    if (!root->alias_f0 || !player->alias_f0)
+      return move_stop(s, 0x1f7eb0);
+    fenv_t env;
+    if (!arithmetic_begin(&env))
+      return move_stop(s, 0x1f7eb0);
+    const float x = number(player->alias_f0) - number(root->alias_f0),
+                z = number(player->alias_f0 + 8) - number(root->alias_f0 + 8);
+    volatile float xx = x * x, zz = z * z;
+    const float distance = xx + zz;
+    if (fesetenv(&env) || !isfinite(distance))
+      return move_stop(s, 0x1f7eb0);
+    put_number(p + 0x618, distance);
+    put(p + 0x1560, word(p + 0x1560) & ~1u);
+    s->move_stage = 40;
+  }
+  if (s->move_stage == 40) {
+    if (gh_collision_solid_set_enabled_001351d8(b->solids, root, 0, &pc))
+      return move_stop(s, pc ? pc : 0x1351d8);
+    /* Original states1/2 point at JR RA/NOP277F08/277F10. */
+    if (p[0x2f4] == 1 || p[0x2f4] == 2)
+      s->move_stage = 46;
+    else if (p[0x2f4])
+      return move_stop(s, 0x277568);
+    else {
+      if (p[0x2f5] >= 5)
+        p[0x2f5] = 0;
+      if (p[0x2f5] != 1) {
+        static const uint32_t callee[] = {0x277858, 0x277a48, 0x277b18, 0x277c48, 0x277d38};
+        return move_stop(s, callee[p[0x2f5]]);
+      }
+      s->move_stage = p[0x2f6] == 0 ? 41 : p[0x2f6] == 1 ? 42 : 45;
+    }
+  }
+  if (s->move_stage == 41) {
+    if (!s->call.active) {
+      gh_actor_motion_bindings mb = s->motion.b;
+      mb.effect = b->effect;
+      mb.context = b->effect_context;
+      mb.sound = sound;
+      mb.sound_context = sound_context;
+      gh_actor_motion_status result = gh_actor_motion_call_open_parameters_002a8578(
+          &s->call, &s->motion, &mb, word(e->resource.bytes + 0x54), word(e->resource.bytes + 0x58), 0, 3,
+          0, 1);
+      if (result) {
+        s->frontier = s->call.frontier ? s->call.frontier : 0x2a8578;
+        return result;
+      }
+    }
+    gh_actor_motion_status result = gh_actor_motion_call_step_002a8578(&s->call);
+    if (result) {
+      s->frontier = s->call.frontier ? s->call.frontier : 0x2a8578;
+      return result;
+    }
+    ++p[0x2f6];
+    s->move_stage = 42;
+  }
+  if (s->move_stage == 42) {
+    int ended;
+    if (!b->canonical_rate)
+      return move_stop(s, 0x157c18);
+    gh_actor_motion_status result =
+        gh_actor_motion_step_00157c18(&s->motion, *b->canonical_rate, policy, &ended, &pc);
+    if (result) {
+      s->frontier = pc ? pc : 0x157c18;
+      return result;
+    }
+    s->move_stage = 43;
+  }
+  if (s->move_stage == 43) {
+    if (gh_player_root_rotation_0014f9f0(root, e->b.work, policy, &pc))
+      return move_stop(s, pc ? pc : 0x14f9f0);
+    s->move_stage = 44;
+  }
+  if (s->move_stage == 44) {
+    if (gh_player_root_translation_0014f928(root, e->b.work, policy, &pc))
+      return move_stop(s, pc ? pc : 0x14f928);
+    s->move_stage = 45;
+  }
+  if (s->move_stage == 45) {
+    if (!targets || targets->pools != e->b.pools || targets->actors != b->actors ||
+        targets->player != player)
+      return move_stop(s, 0x2ddab0);
+    float origin[3], target[3];
+    memcpy(origin, root->alias_f0, 12);
+    gh_player_target found = {0};
+    const gh_player_target_status queried =
+        gh_ground_weapon_from_002ddab0(targets, origin, 10, 0, &found, target, &pc);
+    if (queried)
+      return move_stop(s, pc ? pc : 0x2ddab0);
+    if (found.handle)
+      put(p + 0x2f4, 0x200);
+    s->move_stage = 46;
+  }
+  if (s->move_stage == 46) {
+    gh_actor_motion_status result = sequence_effects_gate(s, b);
+    if (result)
+      return result;
+    s->move_stage = 47;
+  }
+  if (s->move_stage == 47) {
+    gh_actor_model_status result = gh_actor_model_update_hierarchy_00149eb8(m, policy);
+    if (result)
+      return move_stop(s, m->frontier ? m->frontier : 0x149eb8);
+    s->move_stage = 48;
+  }
+  if (s->move_stage == 48) {
+    gh_motion_solve_bindings solve = {.model = m,
+                                      .work = e->b.work,
+                                      .actors = b->actors,
+                                      .ray = b->ray,
+                                      .context = b->ray_context,
+                                      .ik_globals = b->ik,
+                                      .atan_coeff = b->atan_coeff};
+    if (gh_actor_motion_solve_00152a20(&s->solve, &solve, policy, &pc))
+      return move_stop(s, pc ? pc : 0x152a20);
+    s->move_stage = 49;
+  }
+  if (s->move_stage == 49) {
+    if (gh_actor_finish_model_resume_0014a038(&s->finish, m, policy))
+      return move_stop(s, m->frontier ? m->frontier : 0x14a038);
+    s->move_stage = 50;
+  }
+  if (s->move_stage == 50) {
+    int hit;
+    if (gh_collision_solid_step_resume_001348e8(b->solids, root, policy, &s->solid_frame, &hit, &pc))
+      return move_stop(s, pc ? pc : 0x1348e8);
+    s->move_stage = (word(p + 0x1560) & 1u) ? 54 : 51;
+  }
+  gh_player_terrain_bindings terrain = {b->actors, root, gh_terrain_sphere_query_001321d8,
+                                        &s->terrain_sphere};
+  if (s->move_stage == 51) {
+    float result[3];
+    int hit;
+    if (gh_player_terrain_wall_00132da0(&s->wall, &terrain, .4f, 0, result, NULL, 0, NULL, &hit, &pc))
+      return move_stop(s, pc ? pc : 0x132da0);
+    if (hit) {
+      put_number(root->alias_f0, result[0]);
+      put_number(root->alias_f0 + 8, result[2]);
+    }
+    s->move_ground_y = number(root->alias_f0 + 4);
+    s->move_stage = 52;
+  }
+  if (s->move_stage == 52) {
+    float result[3], normal[3];
+    int hit;
+    if (gh_player_terrain_floor_001329c0(&s->floor, &terrain, 10, result, normal, NULL, &hit, &pc))
+      return move_stop(s, pc ? pc : 0x1329c0);
+    if (hit)
+      s->move_ground_y = result[1];
+    s->move_stage = 53;
+  }
+  if (s->move_stage == 53) {
+    fenv_t env;
+    if (!arithmetic_begin(&env))
+      return move_stop(s, 0x27771c);
+    volatile float velocity = number(p + 0x1568) - number(p + 0x1564);
+    float y = number(root->alias_f0 + 4) + velocity;
+    if (fesetenv(&env) || !isfinite(y) || !isfinite(velocity) || !isfinite(s->move_ground_y))
+      return move_stop(s, 0x27771c);
+    if (y < s->move_ground_y) {
+      y = s->move_ground_y;
+      velocity = 0;
+    }
+    put_number(p + 0x1568, velocity);
+    put_number(root->alias_f0 + 4, y);
+    s->move_stage = 54;
+  }
+  if (s->move_stage == 54) {
+    memcpy(p + 0x490, root->alias_f0, 12);
+    s->move_stage = 55;
+  }
+  s->move_returned = 1;
+  s->frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 /* First recovered 278390 invocation. Unknown flight/death/attachment paths
  * retain their real callee frontier instead of returning success. */
 gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_bindings *b,
-                                         const gh_title_player_view *player, gh_frame_random *random,
-                                         gh_motion_sound_consumer sound, void *sound_context)
+ const gh_title_player_view *player,gh_frame_random *random,const gh_player_target_bindings *targets,gh_motion_sound_consumer sound,void *sound_context)
 {
   if (!s || !b || !player)
     return GH_ACTOR_MOTION_ARGUMENT;
@@ -447,8 +716,7 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
   const gh_static_transform_policy policy = e->b.policy;
   if (!gh_enemy3031_model_owner(m))
     return move_stop(s, 0x278390);
-  if (e->request.object_kind != 0x231)
-    return move_stop(s, 0x277568);
+ if(e->request.object_kind==0x230)return move_230(s,b,player,targets,sound,sound_context);
   if (!s->move_stage) {
     s->move_ended = 0;
     s->call = (gh_actor_motion_call){0};
@@ -583,9 +851,8 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
       if (s->nodes[i].bytes && gh_actor_model_node_mask_flags(m, (unsigned)s->nodes[i].mesh_index, 0x380,
                                                               ~1u, (i == (unsigned)alternate) ? 1u : 0u))
         return move_stop(s, 0x278470);
-    if ((word(p + 0x3ac) >> 16) & 65535u)
-      return move_stop(s, 0x14fb48);
-    if (word(p + 0x1580))
+  gh_actor_motion_status gate=sequence_effects_gate(s,b);if(gate)return gate;
+  if(word(p+0x1580))
       return move_stop(s, 0x279b20);
     s->move_stage = 8;
   }

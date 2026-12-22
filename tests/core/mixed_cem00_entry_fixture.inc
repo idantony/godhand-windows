@@ -1,3 +1,4 @@
+#include "mixed_cem00_update_fixture.inc"
 static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindings *parent)
 {
   unsigned total = 0;
@@ -260,6 +261,16 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
       C(!gh_enemy_actor_enter_002905d0(actor, &b, &request, 0, 0, &again) && again == object &&
         stable_serial == serial && allocated == gh_heap_used(heap) &&
         !memcmp(&stable, &init->random, sizeof(stable)));
+      if ((target == 0x407 || target == 0x506 || target == 0x603) && request.appearance != 31) {
+        const gh_effect_release_bindings release = {.effects = effects,
+                                                    .esp = esp,
+                                                    .emitters = emit,
+                                                    .esp_bytes = 0x100180,
+                                                    .emitter_bytes = 0x26060,
+                                                    .actor_match = gh_effect_create_actor_match,
+                                                    .context = effects};
+        verify_mixed_update(actor, &b, &bundle, &room, elf, elf_bytes, &release);
+      }
       const gh_actor_motion_status retired = gh_enemy_actor_shutdown_native(actor);
       C(!retired && !init->enemy_top && !init->enemy_last && gh_collision_solid_units_empty(&solids) &&
         !gh_collision_pair_shapes_have_live(&pairs));

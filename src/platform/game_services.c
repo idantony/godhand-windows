@@ -16920,9 +16920,9 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if ((entry == 0x278390 || entry == 0x277568) && enemy.enemy3031) {
     if (actor_sound_prepare(s, &s->enemy_sound, f))
       return GH_SERVICES_ASSET;
-    const gh_actor_motion_status status =
-        gh_enemy_ems_move_3031(s->enemies, handle, &s->title_player.view, s->b.frame_random,
-                               s->enemy_sound.bound ? gh_actor_attached_sound_motion : NULL,
+   const gh_player_target_bindings targets=gh_game_services_scene_targets(s);
+   const gh_actor_motion_status status=gh_enemy_ems_move_3031(s->enemies,handle,&s->title_player.view,
+       s->b.frame_random,&targets,s->enemy_sound.bound?gh_actor_attached_sound_motion:NULL,
                                s->enemy_sound.bound ? &s->enemy_sound : NULL, f);
     return !status                                 ? GH_SERVICES_OK
            : status == GH_ACTOR_MOTION_UNSUPPORTED ? GH_SERVICES_FRONTIER
@@ -17356,7 +17356,9 @@ static int enemy_destroy_descriptor(const gh_object_trans_request *q)
  return q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
   ((q->original_entry==0x202058&&q->original_vtable==0x4479c8)||
    (q->original_entry==0x284a90&&q->original_vtable==0x448ca0)||
-   (q->original_entry==0x28e068&&q->original_vtable==0x44a528));
+   (q->original_entry==0x28e068&&q->original_vtable==0x44a528)||
+   (q->original_entry==0x2772f8&&q->original_vtable==0x447ba0)||
+   (q->original_entry==0x2780c0&&q->original_vtable==0x447d48));
 }
 static int registered_machine_destroy_descriptor(const gh_game_services *s,const gh_object_trans_request *q)
 {

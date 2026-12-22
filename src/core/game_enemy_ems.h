@@ -130,7 +130,7 @@ int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *,uint32_t,
 void gh_enemy_ems_end_em27_escape(gh_enemy_ems *,const gh_title_player_view *player);
 
 gh_actor_motion_status gh_enemy_ems_move_3031(gh_enemy_ems *,uint32_t,const gh_title_player_view *,
- gh_frame_random *,gh_motion_sound_consumer,void *,uint32_t *);
+ gh_frame_random *,const gh_player_target_bindings *,gh_motion_sound_consumer,void *,uint32_t *);
 gh_actor_motion_status gh_enemy_ems_move_2ad_0028e420(gh_enemy_ems *,uint32_t,
     const gh_object_opacity_environment *,const void *,size_t,const gh_se_voice_engine *,
     gh_motion_sound_consumer,void *,uint32_t *);

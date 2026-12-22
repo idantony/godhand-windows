@@ -1,4 +1,5 @@
 #include "game_effect_node.h"
+#include "game_enemy_3031.h"
 #include "game_effect_r702.h"
 #include "game_effect_em6a.h"
 #include "game_esp14.h"
@@ -25,7 +26,7 @@ static gh_effect_status node(gh_game_effects*e,int emitter,unsigned slot,uint32_
      return bad(f, 0x2b61b0, GH_EFFECT_ARGUMENT);
    if (v.cleanup_only)
      return bad(f, 0x2b61b0, GH_EFFECT_UNSUPPORTED);
-   int event_part =
+   int event_part = gh_enemy3031_em30_emitter_bound(e, &v) ||
        (gh_effect_event_part_is_bound(v.record, v.actor, v.selector) ||
         gh_effect_r101_door_break_part_is_bound(v.record, v.actor, v.selector) ||
         gh_effect_r200_catapult_part_is_bound(v.record, v.actor, v.selector)) ||

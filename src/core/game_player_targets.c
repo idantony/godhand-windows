@@ -177,6 +177,81 @@ static gh_player_target_status query(const gh_player_target_bindings*b,int kind,
   if(kind==1||lifted){if(!have_constants){if(!constants(b->elf,b->elf_bytes,table))return fail(f,0x3a1648,GH_PLAYER_TARGET_ARGUMENT);have_constants=1;}float delta;e=angle(table,player_point,target,number(w(b->player->bytes+0x104)),number(0x40490fdb),1,&delta);if(e)return fail(f,0x2da038,e);if(fabsf(delta)>(kind==0?number(0x3f060a92):number(0x3f860a92)))continue;}
   if(!b->actors)return fail(f,0x131e10,GH_PLAYER_TARGET_ARGUMENT);gh_scene_ray_request ray={.mask=7,.flags=kind==0?0x18:0x10};if(kind==0)memcpy(ray.from,player_point,12);else memcpy(ray.from,b->player->bytes+0x490,12);memcpy(ray.to,target,12);ray.from[1]=add(ray.from[1],.5f);ray.to[1]=add(ray.to[1],.5f);ray.from[3]=ray.to[3]=1;int hit;gh_scene_ray_status r=gh_scene_ray_query_00131e10(b->actors,&ray,&hit,f);if(r)return r==GH_RAY_UNSUPPORTED?GH_PLAYER_TARGET_UNSUPPORTED:GH_PLAYER_TARGET_CALLEE;if(hit)continue;selected=(gh_player_target){handle,candidate};if(kind==0){*out=selected;return GH_PLAYER_TARGET_OK;}nearest=squared;
  }*out=selected;return GH_PLAYER_TARGET_OK;}
+/* Same original2DDAB0 leaf, independent of the caller's C++ class. */
+gh_player_target_status gh_ground_weapon_from_002ddab0(const gh_player_target_bindings *b,
+                                                       const float origin[3], float max_range_sq,
+                                                       int pickup, gh_player_target *found, float target[3],
+                                                       uint32_t *frontier)
+{
+  if (frontier)
+    *frontier = 0;
+  const gh_room_vector *registry;
+  if (!b || !origin || !found || !target || !frontier || !b->pools || !b->resolve ||
+      !isfinite(max_range_sq) || max_range_sq < 0 || (pickup != 0 && pickup != 1) ||
+      gh_room_registry_view(b->pools, 0x754c58, &registry) || registry->count > registry->capacity ||
+      (registry->count && !registry->allocation.pointer))
+    return fail(frontier, 0x2ddab0, GH_PLAYER_TARGET_ARGUMENT);
+  for (unsigned k = 0; k < 3; k++)
+    if (!isfinite(origin[k]))
+      return fail(frontier, 0x2ddab0, GH_PLAYER_TARGET_NUMERIC);
+  *found = (gh_player_target){0};
+  for (uint32_t i = 0; i < registry->count; i++) {
+    const uint32_t handle = w((const uint8_t *)registry->allocation.pointer + i * 4);
+    gh_title_player_view view = {0};
+    uint32_t pc = 0;
+    if (b->resolve(b->context, handle, &view, &pc))
+      return fail(frontier, pc ? pc : 0x2ddab0, GH_PLAYER_TARGET_UNSUPPORTED);
+    if (!view.bytes || view.size < 0x300)
+      return fail(frontier, 0x2ddab0, GH_PLAYER_TARGET_NUMERIC);
+    uint8_t *object = view.bytes;
+    const unsigned kind = half(object + 0x2fe);
+    if (w(object + 0x250) & 0x80008000u)
+      continue;
+    if (kind != 0x361 && kind != 0x362 && kind != 0x363 && kind != 0x368 && kind != 0x379 &&
+        kind != 0x380 && kind != 0x3af && kind != 0x3b7)
+      continue;
+    if (view.size < 0x670)
+      return fail(frontier, 0x1d07e0, GH_PLAYER_TARGET_NUMERIC);
+    if (!object[0x664])
+      continue;
+    if (!pickup) {
+      const float timer = number(w(object + 0x66c));
+      if (!isfinite(timer))
+        return fail(frontier, 0x1d0ae0, GH_PLAYER_TARGET_NUMERIC);
+      if (timer > 0)
+        continue;
+    }
+    if (!point(&view, target))
+      return fail(frontier, 0x1f7eb0, GH_PLAYER_TARGET_NUMERIC);
+    fenv_t env;
+    if (feholdexcept(&env))
+      return fail(frontier, 0x1f7eb0, GH_PLAYER_TARGET_CALLEE);
+    if (fesetround(FE_TOWARDZERO)) {
+      (void)fesetenv(&env);
+      return fail(frontier, 0x1f7eb0, GH_PLAYER_TARGET_CALLEE);
+    }
+    const float x = sub(origin[0], target[0]), z = sub(origin[2], target[2]);
+    const float range = add(mul(x, x), mul(z, z)), height = sub(origin[1], target[1]);
+    gh_scene_ray_request ray = {.mask = 7,
+                                .segmented = 1,
+                                .from = {origin[0], add(origin[1], .5f), origin[2], 1},
+                                .to = {target[0], add(target[1], .5f), target[2], 1}};
+    if (fesetenv(&env) || !isfinite(range) || !isfinite(height))
+      return fail(frontier, 0x1f7eb0, GH_PLAYER_TARGET_CALLEE);
+    if (range > max_range_sq || height < -.5f || height > 1.7f)
+      continue;
+    int hit;
+    if (gh_scene_ray_query_00131e10(b->actors, &ray, &hit, &pc))
+      return fail(frontier, pc ? pc : 0x131e10, GH_PLAYER_TARGET_UNSUPPORTED);
+    if (!hit) {
+      found->handle = handle;
+      found->view = view;
+      return GH_PLAYER_TARGET_OK;
+    }
+  }
+  return GH_PLAYER_TARGET_OK;
+}
+
 static gh_player_target_status enter_query(const gh_player_target_bindings*b,int kind,gh_player_target*out,uint32_t*f){if(f)*f=0;if(!b||!out||!b->player||!b->player->bytes||b->player->size<0x4a0)return GH_PLAYER_TARGET_ARGUMENT;fenv_t env;if(feholdexcept(&env))return GH_PLAYER_TARGET_NUMERIC;if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_PLAYER_TARGET_NUMERIC;}gh_player_target result;gh_player_target_status e=query(b,kind,&result,f);if(fesetenv(&env))return GH_PLAYER_TARGET_NUMERIC;if(!e)*out=result;return e;}
 gh_player_target_status gh_player_pickup_target_0012a610(const gh_player_target_bindings*b,gh_player_target*out,uint32_t*f){return enter_query(b,0,out,f);}
 gh_player_target_status gh_player_interact_target_0012b328(const gh_player_target_bindings*b,gh_player_target*out,uint32_t*f){return enter_query(b,1,out,f);}

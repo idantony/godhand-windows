@@ -4825,70 +4825,28 @@ static gh_actor_motion_status attack_choice_ordinary_far(gh_enemy202_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
-static int enemy_pickup_kind(unsigned kind)
-{
-    switch(kind){
-    case 0x361:case 0x362:case 0x363:case 0x368:
-    case 0x379:case 0x380:case 0x3af:case 0x3b7:return 1;
-    default:return 0;
-    }
-}
-
 /* Original 2DDAB0 uses the room weapon list in insertion order. The
  * approach search skips weapons already reserved by another enemy; pickup
  * mode skips that timer gate while retaining the eligibility and ray tests. */
 static gh_actor_motion_status find_ground_weapon_002ddab0(gh_enemy202_move *s,
     float max_range_sq,int pickup,gh_player_target *found,float target[3])
 {
-    const gh_enemy_actor *enemy=s->enemy;
-    const gh_player_target_bindings *b=&s->targets;
-    const gh_room_vector *registry;
-    if(b->pools!=enemy->b.entry.pools||b->actors!=enemy->b.actors||b->player!=s->player||
-        !b->resolve||gh_room_registry_view(b->pools,0x754c58,&registry)||
-        registry->count>registry->capacity||(registry->count&&!registry->allocation.pointer))
-        return stop(s,0x2ddab0,GH_ACTOR_MOTION_UNSUPPORTED);
-
-    float origin[3];
-    if(!position(&enemy->entry.object.view,origin))
-        return stop(s,0x2ddab0,GH_ACTOR_MOTION_BOUNDS);
-    *found=(gh_player_target){0};
-    for(uint32_t i=0;i<registry->count;i++){
-        const uint32_t handle=word((const uint8_t *)registry->allocation.pointer+i*4);
-        gh_title_player_view view={0};
-        uint32_t pc=0;
-        if(b->resolve(b->context,handle,&view,&pc))
-            return stop(s,pc?pc:0x2ddab0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!view.bytes||view.size<0x300)return stop(s,0x2ddab0,GH_ACTOR_MOTION_BOUNDS);
-        uint8_t *object=view.bytes;
-        if((word(object+0x250)&0x80008000u)||!enemy_pickup_kind(half(object+0x2fe)))continue;
-        if(view.size<0x670)return stop(s,0x1d07e0,GH_ACTOR_MOTION_BOUNDS);
-        if(!object[0x664])continue;
-        if(!pickup){
-            const float timer=number(word(object+0x66c));
-            if(!isfinite(timer))return stop(s,0x1d0ae0,GH_ACTOR_MOTION_BOUNDS);
-            if(timer>0)continue;
-        }
-
-        if(!position(&view,target))return stop(s,0x1f7eb0,GH_ACTOR_MOTION_BOUNDS);
-        fenv_t env;
-        if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x1f7eb0,GH_ACTOR_MOTION_CALLEE);
-        const float range=distance_xz(origin,target),height=sub(origin[1],target[1]);
-        gh_scene_ray_request ray={.mask=7,.segmented=1,
-            .from={origin[0],add(origin[1],0.5f),origin[2],1},
-            .to={target[0],add(target[1],0.5f),target[2],1}};
-        if(fesetenv(&env)||!isfinite(range)||!isfinite(height))
-            return stop(s,0x1f7eb0,GH_ACTOR_MOTION_CALLEE);
-        if(range>max_range_sq||height<-.5f||height>1.7f)continue;
-        int hit;
-        if(gh_scene_ray_query_00131e10(b->actors,&ray,&hit,&pc))
-            return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!hit){
-            found->handle=handle;
-            found->view=view;
-            return GH_ACTOR_MOTION_OK;
-        }
-    }
-    return GH_ACTOR_MOTION_OK;
+  const gh_enemy_actor *enemy = s->enemy;
+  const gh_player_target_bindings *b = &s->targets;
+  if (b->pools != enemy->b.entry.pools || b->actors != enemy->b.actors || b->player != s->player ||
+      !b->resolve)
+    return stop(s, 0x2ddab0, GH_ACTOR_MOTION_UNSUPPORTED);
+  float origin[3];
+  if (!position(&enemy->entry.object.view, origin))
+    return stop(s, 0x2ddab0, GH_ACTOR_MOTION_BOUNDS);
+  uint32_t pc = 0;
+  const gh_player_target_status status =
+      gh_ground_weapon_from_002ddab0(b, origin, max_range_sq, pickup, found, target, &pc);
+  return !status ? GH_ACTOR_MOTION_OK
+                 : stop(s, pc ? pc : 0x2ddab0,
+                        status == GH_PLAYER_TARGET_NUMERIC  ? GH_ACTOR_MOTION_BOUNDS
+                        : status == GH_PLAYER_TARGET_CALLEE ? GH_ACTOR_MOTION_CALLEE
+                                                            : GH_ACTOR_MOTION_UNSUPPORTED);
 }
 
 /* Original 2DDAB0 mode zero, then 272588's player-distance gate and SetGoto. */

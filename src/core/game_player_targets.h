@@ -22,6 +22,12 @@ typedef struct {uint32_t handle;gh_title_player_view view;} gh_player_target;
 gh_player_target_status gh_player_pickup_target_0012a610(const gh_player_target_bindings *,gh_player_target *,uint32_t *frontier);
 gh_player_target_status gh_player_interact_target_0012b328(const gh_player_target_bindings *,gh_player_target *,uint32_t *frontier);
 gh_player_target_status gh_player_small_object_gate_00129cc8(const gh_player_target_bindings *,uint32_t *frontier);
+/* Original2DDAB0 insertion-order ground-weapon query from the caller point.
+ * Shared by CEM and the independent230 class; no actor-wrapper reads. */
+gh_player_target_status gh_ground_weapon_from_002ddab0(const gh_player_target_bindings *,
+                                                       const float origin[3], float max_range_sq,
+                                                       int pickup, gh_player_target *, float target[3],
+                                                       uint32_t *);
 /* Original2DA038 uses SDK3A1648 atan polynomial (ELF45EA08 tables), NOT
  *1F8180's VU approximation or hostlibc atan. Finite native nearest reference. */
 gh_player_target_status gh_player_target_angle_002da038(const void *elf,size_t,const float from[3],const float to[3],float heading,float limit,float *out,uint32_t *frontier);

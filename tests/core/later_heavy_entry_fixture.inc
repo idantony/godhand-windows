@@ -3,6 +3,7 @@
 #include "game_actor_model_trans.h"
 #include "game_actor_render.h"
 static unsigned later_special_kind;
+static uint32_t later_special_frame_clock(void *context){(void)context;return 0;}
 /* Four original Init lottery outcomes, chosen by seed rather than raw edits. */
 static unsigned later_heavy_offer_kind;
 static gh_actor_motion_status later_heavy_unexpected_offer(void *context, gh_om_box_item_drop *drop,
@@ -250,6 +251,13 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
                                                .work = &work,
                                                .random = &init->random,
                                                .atan_coeff = b.atan_coeff};
+  if (special) {
+    eb.actor.effect = stage2_release_weapon_effect;
+    eb.actor.effect_context = &eb.effects_2ad.storage;
+    eb.actor.spawn_effect = &eb.effects_2ad;
+    eb.effects_2ad.storage.actor_match = gh_effect_create_actor_match;
+    eb.effects_2ad.storage.context = effects;
+  }
   uint8_t original_page[64 * 24];
   const unsigned rows = room.active[8];
   C(rows <= 64);
@@ -348,7 +356,7 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
   C(!gh_game_camera_construct_pl_00139bc8(&camera, &init->camera, GH_CAMERA_NATIVE_BINARY32_REFERENCE));
   init->active_camera = camera.identity;
   gh_object_opacity_environment opacity = {init, &camera, &player.view, 1};
-  gh_player_target_bindings targets = {.pools = &pools,
+  gh_player_target_bindings targets = {.pools = &pools, .actors = &actors,
                                        .player = &player.view,
                                        .resolve = later_heavy_target,
                                        .context = owner,
@@ -485,9 +493,43 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
       uint8_t byte;
       C(!gh_frame_random_byte_0031cef8(&expected, &byte) && byte == 5);
       const gh_game_mt mt = init->random;
-      gh_actor_motion_status moved = gh_enemy3031_move(sp, &eb.actor, &player.view, &aux, NULL, NULL);
+      gh_actor_motion_status moved =
+          gh_enemy3031_move(sp, &eb.actor, &player.view, &aux, &targets, NULL, NULL);
       if (later_special_kind == 0x230) {
-        C(moved == GH_ACTOR_MOTION_UNSUPPORTED && sp->frontier == 0x277568 && aux.auxiliary_word == 257);
+        if (moved)
+          fprintf(stderr, "EM30 firstMove status%d pc%X stage%u\n", moved, sp->frontier, sp->move_stage);
+        C(!moved && sp->move_returned && aux.auxiliary_word == 257 && word(p + 0x2f4) == 0x10100u &&
+          sp->motion.original_call.complete && sp->motion.original_call.release_previous &&
+          sp->motion.blend_frames == 3 && !sp->motion.start_frame_bits &&
+          sp->motion.motion.offset == word(heavy + 0x54) &&
+          sp->motion.sequence_offset == word(heavy + 0x58));
+        C(sp->sequence_effect.complete && sp->sequence_effect.count == 1 && sp->sequence_effect.row == 1);
+        gh_effect_emitter_view emitted = {0};
+        C(!gh_effect_create_emitter_at(effects, sp->sequence_effect.slot, &emitted) &&
+          gh_enemy3031_em30_emitter_bound(effects, &emitted));
+        gh_effect_emitter_view wrong = emitted;
+        wrong.selector = NULL;
+        C(!gh_enemy3031_em30_emitter_bound(effects, &wrong));
+        wrong = emitted;
+        wrong.part = emitted.model->parts + 19;
+        C(!gh_enemy3031_em30_emitter_bound(effects, &wrong));
+        wrong = emitted;
+        wrong.record.bytes++;
+        C(!gh_enemy3031_em30_emitter_bound(effects, &wrong));
+        const gh_object_view original_resource = sp->entry.resource;
+        sp->entry.resource.source.generation++;
+        C(!gh_enemy3031_em30_emitter_bound(effects, &emitted));
+        sp->entry.resource = original_resource;
+        C(gh_enemy3031_em30_emitter_bound(effects, &emitted));
+        for (unsigned tick = 1; tick < 3; tick++) {
+          gh_actor_motion_status again =
+              gh_enemy_ems_move_3031(owner, handles[k], &player.view, &aux, &targets, NULL, NULL, &pc);
+          if (again)
+            fprintf(stderr, "EM30 continuous tick%u status%d pc%X stage%u\n", tick, again, pc,
+                    sp->move_stage);
+          C(!again && sp->move_returned && aux.auxiliary_word == 257 && word(p + 0x2f4) == 0x10100u);
+        }
+
       } else {
         if (moved)
           fprintf(stderr, "EM31 R600 stamp%u Move pc%X stage%u status%d\n", stamp, sp->frontier,
@@ -497,10 +539,14 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
           sp->motion.original_call.blend_frames == 5 && sp->motion.original_call.release_previous &&
           word(p + 0x2f4) == 0x1010000u);
         const uint32_t sample = word(p + 0x430);
-        C(!gh_enemy3031_move(sp, &eb.actor, &player.view, &aux, NULL, NULL) && word(p + 0x430) == sample &&
-          aux.auxiliary_word == expected.auxiliary_word);
+        C(!gh_enemy3031_move(sp, &eb.actor, &player.view, &aux, &targets, NULL, NULL) &&
+          word(p + 0x430) == sample && aux.auxiliary_word == expected.auxiliary_word);
       }
-      C(!memcmp(&mt, &init->random, sizeof(mt)));
+      gh_game_mt expected_mt = mt;
+      uint32_t original_seed;
+      if (later_special_kind == 0x230)
+        C(!gh_game_mt_next_0030f348(&expected_mt, &original_seed));
+      C(!memcmp(&expected_mt, &init->random, sizeof(mt)));
       continue;
     }
     gh_enemy2a2_virtual_init *hv = live[k].enemy2a2;
@@ -876,6 +922,33 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
     if (removed_status)
       fprintf(stderr, "later heavy remove R%X k%u pc%X status%d\n", target, k, pc, removed_status);
     C(!removed_status && removed);
+    if (later_special_kind == 0x230) {
+      gh_effects_frame_globals globals = {0};
+      gh_game_scene_aux profile = {0};
+      C(!gh_effects_frame_globals_from_elf(&globals, elf, elf_bytes));
+      gh_effects_frame_bindings fb = {.storage = eb.effects_2ad.storage,
+                                      .work = &work,
+                                      .init = init,
+                                      .current_player = &player.view,
+                                      .globals = &globals,
+                                      .profile = &profile,
+                                      .clock = later_special_frame_clock,
+                                      .atan_coeff = b.atan_coeff,
+                                      .actors = &actors,
+                                      .camera = &camera,
+                                      .policy = GH_STATIC_BINARY32_REFERENCE};
+      int borrowed = 1;
+      unsigned cleanup_ticks = 0;
+      for (; borrowed && cleanup_ticks < 120; cleanup_ticks++) {
+        gh_game_effects_frame frame = {0};
+        gh_effect_status result = gh_game_effects_frame_update_0030f228(&frame, &fb);
+        if (result)
+          fprintf(stderr, "EM30 FX retirement tick%u status%d pc%X stage%u emitter%u\n", cleanup_ticks,
+                  result, frame.frontier, frame.stage, frame.emitter_index);
+        C(!result && !gh_effect_create_actor_has_live_refs(effects, &live[k].actor->view, &borrowed));
+      }
+      C(!borrowed && cleanup_ticks == 3);
+    }
     if (offered) {
       C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]) &&
         gh_enemy_entry_later_offer_attached(live[k].model, handles[k], offered->handle));
@@ -950,7 +1023,7 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
   free(tool);
   if (special)
     printf(
-        "PASS real R%03X selected%u original3031 factories/fullInit, MD0+source+tuple negatives, suppressed nativeTrans, 231 auxiliary-byte seek+firstMove or explicit230 frontier, original mark+manager+mode3 and heap0\n",
+        "PASS real R%03X selected%u original3031 factories/fullInit, MD0+source+tuple negatives, suppressed nativeTrans, 231 auxiliary-byte seek+firstMove and230 three nativeMove+terrain+original one-seed effect+marked Effects cleanup, original mark+manager+mode3 and heap0\n",
         target, count);
   else
     printf(

@@ -2211,8 +2211,7 @@ static ems_entry *retire_find(gh_enemy_ems *owner,uint32_t handle)
 }
 
 gh_actor_motion_status gh_enemy_ems_move_3031(gh_enemy_ems *owner, uint32_t handle,
-                                              const gh_title_player_view *player, gh_frame_random *random,
-                                              gh_motion_sound_consumer sound, void *sound_context,
+ const gh_title_player_view *player,gh_frame_random *random,const gh_player_target_bindings *targets,gh_motion_sound_consumer sound, void *sound_context,
                                               uint32_t *frontier)
 {
   if (!owner || owner->running || owner->closing || !handle || !frontier)
@@ -2226,7 +2225,7 @@ gh_actor_motion_status gh_enemy_ems_move_3031(gh_enemy_ems *owner, uint32_t hand
     s->move_stage = 0;
   }
   const gh_actor_motion_status result =
-      gh_enemy3031_move(s, &owner->bindings->actor, player, random, sound, sound_context);
+      gh_enemy3031_move(s,&owner->bindings->actor,player,random,targets,sound,sound_context);
   *frontier = s->frontier;
   return result;
 }
