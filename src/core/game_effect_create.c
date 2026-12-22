@@ -4413,7 +4413,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   issued->counter_entry=entry;issued->counter_pools=entry->b.pools;issued->counter_handle=entry->handle;
  }
  if(c->configuration_death_part_zero==1&&c->request.bank==0x58&&c->request.index==2&&
-    c->request.mode==-1&&c->request.selector==-1&&b->model->work&&b->model->work->room==0x202&&
+    c->request.mode==-1&&c->request.selector==-1&&b->model&&b->model->work&&b->model->work->room==0x202&&
     (gh_r202_escort_evade_root(b->model,actor)||gh_r202_escort_death_root(b->model,actor))){
   emitter_metadata*issued=e->native->slots+slot;const gh_enemy_entry*entry=b->model->enemy_entry;
   issued->r202_escort_landing=1;issued->r202_escort_death=(uint8_t)gh_r202_escort_death_root(b->model,actor);issued->partner_resource=entry->resource;issued->provider_model=b->model;
