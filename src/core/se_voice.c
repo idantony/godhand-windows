@@ -1812,6 +1812,48 @@ static int heavy_turn_sound_live(const struct voice *v)
     v->model->enemy_entry->resource.bytes==v->sequence_resource;
 }
 
+/* Original286DD8/28696C shares the dependency2A2 SES for the authored A4
+ * resource. Authenticate the real native home/timer C1 before its PCM profile. */
+static int ema4_home_timer_source(const struct voice *v, int16_t bank)
+{
+  const gh_actor_model *model = v->model;
+  if (!model || !model->root.bytes || model->root.size < 0x1562 || h(model->root.bytes + 0x2fe) != 0x2a4 ||
+      w(model->root.bytes + 0x564) != 0x2a2 || v->requested_bank != bank || !model->work ||
+      !model->enemy_entry || !gh_enemy2a2_is_later_entry(&model->enemy_entry->request, model->work->room) ||
+      !gh_enemy_entry_model_is_registered_heavy(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_object_view *r = &e->resource;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *actor = model->root.bytes;
+  if (e->request.object_kind != 0x2a4 || r->kind != 0x2a4 || r->file_extent < 0xc0 ||
+      !r->file_extent_known || r->file_extent > r->size ||
+      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) || !m ||
+      m->b.model != model || m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent ||
+      !m->bound || !m->complete || !m->sequence_valid || m->b.borrowed_resource_owner ||
+      m->b.borrowed_resource_entry || m->b.borrowed_resource_pools || m->b.borrowed_resource_handle ||
+      m->b.borrowed_resource_snapshot_known || h(actor + 0x640) != e->request.entry_number ||
+      actor[0x1561] != e->request.entry_number || w(actor + 0x1554) != e->request.flags ||
+      w(actor + 0x1558) != e->request.dependency_kind || w(actor + 0x155c) != e->request.dependency_flags)
+    return 0;
+  const gh_actor_motion_invocation *c = &m->original_call;
+  if (!c->complete || !c->release_previous || c->model != model || c->resource != r->bytes ||
+      c->resource_bytes != r->file_extent || c->start_frame_bits || c->blend_frames != 10 || c->flags ||
+      m->motion.offset != c->motion_offset || m->sequence_offset != c->candidate_offset)
+    return 0;
+  const uint32_t state = w(actor + 0x2f4);
+  if (state == 0x400u) {
+    const size_t rows[] = {0x38, 0x40, 0xb8};
+    for (unsigned i = 0; i < 3; i++)
+      if (c->motion_offset == w(r->bytes + rows[i]) && c->candidate_offset == w(r->bytes + rows[i] + 4))
+        return 1;
+    return 0;
+  }
+  /* Timer's query may advance phase1 to2 before the already issued28 pair. */
+  return h(actor + 0x2f4) == 0x200 && actor[0x2f6] >= 1 && actor[0x2f6] <= 2 && actor[0x2f7] <= 1 &&
+         c->motion_offset == w(r->bytes + 0x28) && c->candidate_offset == w(r->bytes + 0x2c);
+}
+
 /* Actual 28696C requests EMA2 program 90 and one MT-selected alternate. */
 static int ema2_timer_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -1831,7 +1873,8 @@ static int ema2_timer_cue_profile(const struct voice *v,int16_t bank,int16_t pro
  const int shared=kind==0x2a2&&dependency==0x2a3&&v->requested_bank==bank&&
     gh_enemy_entry_model_is_registered_heavy(v->model)&&
     v->model->enemy_entry->resource.kind==kind;
- if(!ema7&&!shared&&(kind!=0x2a2||dependency!=0x2a2))return 0;
+ const int ema4=kind==0x2a4&&dependency==0x2a2&&ema4_home_timer_source(v,bank);
+ if(!ema7&&!shared&&!ema4&&(kind!=0x2a2||dependency!=0x2a2))return 0;
  const int alternate=program==0x5b;
  if(h(p+4)!=(unsigned)alternate||w(p+6)!=0x0250022d||h(p+0xe)!=0x20||
     w(p+0x10)!=0x00780078||w(p+0x14)!=0x005a0040||w(p+0x18)||
@@ -3999,6 +4042,41 @@ static int boss_step_parameters(const struct voice *v,const uint8_t *sample)
     w(p+24)!=(centered?0x0080ff00u:0x01000100u)||w(p+28)||w(p+32)!=5||w(p+36)!=0x300)return 0;
  return !sample||(w(sample)==(centered?0x2adb0u:0x1c290u)&&w(sample+4)==20000&&w(sample+8)==0x5fcb80ffu);
 }
+/* Original2C85BC dep245 converts authored CORE AA to local(424+11).
+ * R508 EMS2 app24 enters with a start5/BCC C1, not a literal local SEQ. */
+static int r508_arrival_local_step(const struct voice *v, const gh_sequence_sound_proof *o)
+{
+  const gh_actor_model *model = v->model;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!o || !m || !e || !model->work || model->work->room != 0x508 || model != &e->initialize.model.model ||
+      !gh_enemy_entry_model_has_registered_resource(model) || model->root.bytes != e->object.view.bytes ||
+      model->root.size < 0x186c || e->request.object_kind != 0x21b || e->request.dependency_kind != 0x245 ||
+      e->request.entry_number != 2 || e->request.appearance != 24 || e->request.flags ||
+      e->request.dependency_flags || !e->resource.file_extent_known ||
+      e->resource.file_extent != 4633792u || e->resource.file_extent > e->resource.size ||
+      v->direct_request || v->part_index != -1 || !v->source_owner || v->requested_program != 17 ||
+      v->info.program != 17 || v->variants || v->requested_bank < 1 || v->requested_bank != v->info.bank ||
+      v->request_key != &m->pending_sound)
+    return 0;
+  const uint8_t *p = model->root.bytes, *r = e->resource.bytes, *record = m->pending_sound.sequence_record,
+                *d = v->descriptor;
+  if (w(p + 0x564) != 0x245 || h(p + 0x640) != 2 || p[0x1650] != 24 || p[0x1651] != 2 || w(p + 0x1644) ||
+      w(p + 0x1648) != 0x245 || w(p + 0x164c) || w(p + 0x2f4) != 0x10100 || h(p + 0x424) || p[0x17c3] ||
+      m->blend_frames || m->flags || !m->sequence_valid ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0x40a00000) || m->motion.offset != w(r + 0xbcc) ||
+      m->sequence_offset != w(r + 0xbd0) || o->resource != r ||
+      o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
+      o->source_bank || o->source_program != 0xaa || o->source_flags || o->variations || o->bank != 1 ||
+      o->program != 17 || o->record_index > 1 || h(record) != (o->record_index ? 38 : 13) ||
+      h(record + 2) != 0xaa || w(record + 4) || w(record + 8))
+    return 0;
+  return w(d) == ((17u << 16) | (uint16_t)v->info.bank) && w(d + 4) == 0x021e000c && w(d + 8) == 0x23c &&
+         w(d + 12) == 0x200000 && w(d + 16) == 0x005a005a && w(d + 20) == 0x005a0040 &&
+         w(d + 24) == 0x0080ff80 && w(d + 28) == 0x70000 && w(d + 32) == 0x50005 && w(d + 36) == 0x300 &&
+         w(d + 40) == 0xffff && !w(d + 44);
+}
+
 static int r202_locomotion_step(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
  const gh_actor_motion *m=v->model?v->model->motion_owner:NULL;
@@ -5067,7 +5145,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
   const int local_step=origin->model==v->model&&!origin->source_bank&&origin->bank==1&&
     (origin->source_program==0xaa||origin->source_program==0xae)&&
     v->model&&v->model->work&&v->model->root.bytes&&v->model->root.size>=0x568&&
-    (r202_step||r202_run_step||boss_step||(v->model->work->room==0x203&&h(v->model->root.bytes+0x2fe)==0x206&&
+    (r202_step||r202_run_step||boss_step||r508_arrival_local_step(v,origin)||(v->model->work->room==0x203&&h(v->model->root.bytes+0x2fe)==0x206&&
                 w(v->model->root.bytes+0x564)==0x20b))&&
     !h(v->model->root.bytes+0x424)&&origin->program==0x11&&v->info.bank!=0;
   if((origin->source_bank!=0&&origin->source_bank!=1&&!a9_ground)||origin->source_flags||origin->variations||
