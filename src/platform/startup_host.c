@@ -467,7 +467,8 @@ static gh_game_door_bindings scene_door_bindings(gh_startup_host *h,const gh_gam
         .scenario={s->scenario_bytes,s->scenario_bytes_size,s->scenario},.messages=s->scene_ui,
         .prepare=s->prepare,.player=s->title_player,.scene_step=s->step,.fade=&h->fade,.display=&h->display,
         .external=scene_door_player_aux,.context=h,
-        .same_room=(h->work.room==0x101||h->work.room==0x200||h->work.room==0x204)?scene_door_same_room:NULL};
+        .same_room=(h->work.room==0x101||h->work.room==0x200||h->work.room==0x204||
+                    h->work.room==0x501)?scene_door_same_room:NULL};
     return b;
 }
 static gh_checkpoint_bindings scene_checkpoint_bindings(gh_startup_host *h,
@@ -2167,7 +2168,7 @@ static int service_state(gh_startup_host *h,unsigned state)
         gh_game_services_bindings b;
         if(!language)return (int)h->error;
         memset(&b,0,sizeof(b));b.assets=&h->game_assets;b.loop=&h->game_loop;b.init=&h->game_init;
-        b.stage=&h->game_stage;b.children=&h->game_children;
+        b.stage=&h->game_stage;b.children=&h->game_children;b.object_step=&h->object_step;
         b.save=(gh_core_save_view){h->save_bytes,sizeof(h->save_bytes)};b.rate=&h->game_rate;
         b.effects_globals=&h->effects_globals;
         b.work=&h->work;b.threads=h->threads;b.id=&h->id;b.id_global=&h->id_global;b.runtime=&h->id_runtime;
@@ -2580,7 +2581,7 @@ static gh_scene_exit_status scene_exit_consumer(void *context,uint32_t address,u
             detail=gh_game_children_save_map_quit_0015ff10(h->game_children,&bindings,&f);
             if(!detail)detail=gh_game_children_quit_001612a8(h->game_children,&h->work,&f);
         }
-        else if(address==0x2ad108){int ignored=0;detail=gh_id_pool_compact_002ad108(h->id_runtime,&ignored);}
+        else if(address==0x2ad108)detail=gh_game_services_compact_room_ids(h->services,h->id_runtime);
         else detail=gh_dvd_jobs_reset_00201018(&h->dvd);
         if(detail&&frontier)*frontier=f?f:address;
         return detail?GH_SCENE_EXIT_CALLEE:GH_SCENE_EXIT_OK;

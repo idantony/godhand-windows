@@ -37,6 +37,11 @@ typedef struct {
 gh_scene_placement_status gh_enemy_ems_spawn_00294ca0(gh_enemy_ems **,
     gh_em_resource_prefix *, const gh_room_state *, const gh_enemy_ems_bindings *,
     uint32_t *frontier, int *detail);
+/* Bind the original four deferred R501 rows after294B60 rewrite, without
+ * reinterpreting the previous completed16-row traversal cursor. */
+gh_scene_placement_status gh_enemy_ems_bind_r501_rewrite_native(gh_enemy_ems **, gh_em_resource_prefix *,
+                                                                const gh_room_state *,
+                                                                const gh_enemy_ems_bindings *, uint32_t *);
 typedef struct {
     const gh_enemy_ems *owner;
     const uint8_t *page;

@@ -428,7 +428,14 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
          return fail(s, 0x2b5e58, GH_EFFECT_UNSUPPORTED);
        return GH_EFFECT_OK;
      }
-     if (!gh_enemy3031_em30_emitter_bound(s->b.storage.effects, &current) &&
+     /* Same registered positive-part OM500 domain used by node transform
+      * and child allocation. Retire only this native model/part borrow;
+      * keep the original child/sibling checks and pending-free masks. */
+     const int nested_part =
+         current.record.bytes && (int8_t)current.record.bytes[0xbe] >= 0 &&
+         gh_esp14_nested_sprite_is_bound(current.record, current.actor, current.selector) &&
+         current.model && current.part && current.model->root.bytes == current.actor->bytes;
+     if (!nested_part && !gh_enemy3031_em30_emitter_bound(s->b.storage.effects, &current) &&
          !gh_effect_r101_door_break_part_is_bound(current.record, current.actor, current.selector) &&
          !gh_effect_r200_catapult_part_is_bound(current.record, current.actor, current.selector) &&
          !gh_effect_event_part_is_bound(current.record, current.actor, current.selector) &&

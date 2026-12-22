@@ -192,7 +192,9 @@ static void actual_ev04_waves(gh_disc *disc,gh_game_world_light *s,gh_boot_work 
  memset(state,0,GH_WORLD_LIGHT_WAVE_BYTES);
 
  C(gh_game_world_light_wave_002d9018(s,0)==state&&
-   gh_game_world_light_wave_002d9018(s,255)==state+47*GH_WORLD_LIGHT_WAVE_BYTES);
+   gh_game_world_light_wave_002d9018(s,255)==state+47*GH_WORLD_LIGHT_WAVE_BYTES&&
+   gh_game_world_light_wave_002d9018(s,-1)==state-GH_WORLD_LIGHT_WAVE_BYTES&&
+   !gh_game_world_light_wave_002d9018(s,-2));
  C(!gh_game_world_light_move_002d7560(s,work,pools,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
  C(state[0x12]==255&&!state[0x10]&&!word(state+4)&&!word(state+12));
  state[0x12]=1;

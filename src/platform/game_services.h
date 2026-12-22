@@ -109,6 +109,7 @@ typedef struct {
  const gh_actor_light_globals *actor_light_globals; /*RootONE3BD870/890, no permodel reset*/
  gh_frame_random *frame_random; /*same auxiliary 747B10 owner as the frame driver*/
  gh_game_motion_camera *motion_camera; /*RootONE CamManager+530, shared by EVT and room scripts*/
+ gh_game_object_step *object_step; /* Borrow original scrArray+10 owner. */
  gh_event_reserve_work *event_reserve; /* Original Event+38 record, held across room loads. */
  gh_door_status (*begin_event_room_jump)(void *,uint16_t,const float[3],float,
     uint8_t,uint32_t,uint8_t,uint32_t *);
@@ -158,6 +159,7 @@ gh_game_fixed_camera *gh_game_services_active_fixed_camera(gh_game_services *);
 gh_action_step_status gh_game_services_r804_prompt(void *,void *,uint32_t *);
 gh_action_step_status gh_game_services_om34f_action(void *,uint32_t,void *,uint32_t *);
 gh_game_services_status gh_game_services_get_scene_view(gh_game_services *,gh_game_services_scene_view *);
+gh_id_error gh_game_services_compact_room_ids(gh_game_services *s,gh_id_runtime *runtime);
 /* Bind the Event controller's factory roster to the live room and resolver. */
 gh_game_event_status gh_game_services_bind_event_actor_roster(gh_game_services *,
  gh_event_actor_roster *,gh_event_actor_factory *rows,size_t capacity);

@@ -376,7 +376,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_registered_motion_call(s,0,3,p[0x17c3]?2u:0u);
     /* 219EAC/219F20 return the issued destination walk; this does not
      * require an animation end because arrival/ray can interrupt it. */
-    const unsigned r600_walk_row = r600_reinforcement_walk_row(s, p);
+    const unsigned r600_walk_row = gh_r501_em17_binding(&return_motion->b)&&registered_stage6_owner(s,p)&&
+      (word(p+0x16c4)==2||word(p+0x16c4)==6)?0x660:r600_reinforcement_walk_row(s,p);
     const gh_actor_motion_call *r600_walk_call = &s->substate67_motion;
     const int r600_walk_return =
         r600_walk_row && s->pending_ai_pc == 0x218c48 &&
@@ -385,11 +386,19 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         ((mode == 0x1300 && p[0x2f6] == 1 && !p[0x2f7]) || (mode == 0x800 && !p[0x2f6] && p[0x2f7] <= 1)) &&
         word(p + 0x16c4) == 2 && (s->substate67_stage == 102 || s->substate67_stage == 104) &&
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-        bound_recovery_row(s, r600_walk_row) && r600_walk_call->active && r600_walk_call->complete &&
-        r600_walk_call->current == return_motion &&
-        r600_walk_call->next.resource == return_resource->bytes &&
-        r600_walk_call->motion_offset == return_motion->motion.offset &&
-        r600_walk_call->candidate_offset == return_motion->sequence_offset;
+        bound_recovery_row(s, r600_walk_row) &&
+        ((r600_walk_call->active && r600_walk_call->complete && r600_walk_call->current == return_motion &&
+          r600_walk_call->next.resource == return_resource->bytes &&
+          r600_walk_call->motion_offset == return_motion->motion.offset &&
+          r600_walk_call->candidate_offset == return_motion->sequence_offset) ||
+         /* A later218C48 frame retains the actual completed original_call
+          * but has no new Bind invocation. The canonical motion/resource,
+          * exact660 pair, parameters and102/104 ray/arrival receipts above
+          * still prove this return. Never require an invented second Bind. */
+         (gh_r501_em17_binding(&return_motion->b) && !r600_walk_call->active && !r600_walk_call->complete &&
+          !r600_walk_call->current && !r600_walk_call->next.resource && !r600_walk_call->motion_offset &&
+          !r600_walk_call->candidate_offset && !r600_walk_call->start_frame_bits &&
+          !r600_walk_call->blend_frames && !r600_walk_call->flags && !r600_walk_call->release_previous));
     const int registered_pickup_return=registered_exchanged_pickup_owner(s,p)&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&return_resource->file_extent>=0x490&&
         ((s->pending_ai_pc==0x218c48&&mode==0x1300&&
@@ -437,6 +446,12 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
          word(p + 0x2f4) == (dependency == 0x252 ? 0x01020100u : 0x20100u) &&
          completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) &&
          (late_home ||
+          /* Original4331E0 sends all four EM17 dependencies to20FCB8,
+           * MOT648 / SEQ9C. 648/64C is the Init/home pair, not this call. */
+          (gh_r501_em17_binding(&return_motion->b) && registered_stage6_owner(s, p) &&
+           return_resource->file_extent >= 0x64c &&
+           return_motion->motion.offset == word(return_resource->bytes + 0x648) &&
+           return_motion->sequence_offset == word(return_resource->bytes + 0x9c)) ||
           ((gh_enemy_stage7_is_cem00_entry(&enemy->entry.request, work->room) ||
             /* R600 REL13C8's actual six appearance-zero reinforcements
              * reach210A48 from20FBB8 while retaining the original home C1.

@@ -87,6 +87,26 @@ int main(int argc,char**argv){
   memset(s->scalar+0x10,0,0x70);putf(s->scalar+0x30,2);putf(s->scalar+0x34,3);putf(s->scalar+0x38,4);
   putf(s->scalar+0x40,8);putf(s->scalar+0x44,9);putf(s->scalar+0x48,10);put(bytes+0x254,0x20000000);
   C(!gh_actor_model_light_0014d828(&m,s,&b,GH_STATIC_BINARY32_REFERENCE,&pc));C(value(s->scalar+0x16200)==2&&value(s->scalar+0x16204)==3&&value(s->scalar+0x16208)==4&&!word(s->scalar+0x16210));
+  /* EV5A selected -1 reaches both 2D9000's owner+10 record and
+   * 2D9018's SIGNED owner+706C wave, not dense slot47. Use actual
+   * PL00 geometry above and explicit nonzero oscillators to distinguish. */
+  s->scalar[0x10] = 2;
+  put(s->scalar + 0x68, 0x100000u);
+  uint8_t *alias_wave = s->scalar + 0x706c, *last_wave = s->scalar + 0x7080 + 47 * 0x14;
+  memset(alias_wave, 0, 0x14);
+  alias_wave[0x10] = 192;
+  putf(alias_wave + 12, .25f);
+  memset(last_wave, 0, 0x14);
+  last_wave[0x10] = 192;
+  putf(last_wave + 12, 5.f);
+  uint8_t alias_before[0x14], last_before[0x14];
+  memcpy(alias_before, alias_wave, 0x14);
+  memcpy(last_before, last_wave, 0x14);
+  C(!gh_actor_model_light_0014d828(&m, s, &b, GH_STATIC_BINARY32_REFERENCE, &pc) && !pc &&
+    fegetround() == modes[mode] && bytes[0x2cd] == 255 && bytes[0x2ce] == 255 && bytes[0x2cf] == 255);
+  for (unsigned k = 0; k < 3; k++)
+    C(value(s->scalar + 0x16210 + 4 * k) == 7.75f + (float)k);
+  C(!memcmp(alias_before, alias_wave, 0x14) && !memcmp(last_before, last_wave, 0x14));
  }
  C(!fesetround(FE_TONEAREST));memcpy(s,saved,sizeof(*s));put(bytes+0x254,0);put(bytes+0x2d0,1);put(s->scalar+0x78,4);
  for(unsigned i=0;i<4;i++){uint8_t*r=s->scalar+0x80+i*0x70;memset(r,0,0x70);r[0]=2;put(r+0x58,1);for(unsigned k=0;k<3;k++){putf(r+0x20+k*4,(float)(i*3+k));putf(r+0x30+k*4,(float)(10+i*3+k));}}

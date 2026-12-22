@@ -68,6 +68,14 @@ gh_effect_status gh_effect_create_nested_begin_002f1d3c(gh_effect_create_call *,
  const gh_effect_create_request *,uint8_t group,uint32_t scale,uint32_t flags);
 gh_effect_status gh_effect_create_ambient_begin_00305e88(gh_effect_create_call *,uint32_t index);
 /* R701 REL908: original room1:1, NULL actor, unit scale and zero Euler. */
+/* R501 REL5190/51D8/5418: original CORE0:55 scale1,CORE0:12 scale2. */
+gh_effect_status gh_effect_create_r501_cannon_impact_begin_00306838(gh_effect_create_call *, unsigned,
+                                                                    const uint32_t position[3]);
+/* Original UFO7270 shares55 with explicit scale2. */
+gh_effect_status gh_effect_create_r501_cannon_impact_scaled_begin_00306838(gh_effect_create_call *,
+                                                                           unsigned,
+                                                                           const uint32_t position[3],
+                                                                           uint32_t scale);
 gh_effect_status gh_effect_create_r701_wave_begin_00306838(gh_effect_create_call *,const uint32_t position[3]);
 /* Parentless SSD class2 with constant scale, no linear or radial dynamics.
  * Authored positive signed counts and finite radius are original operands. */
@@ -319,6 +327,9 @@ int gh_effect_event_ev25_trail_row(gh_effect_view);
 int gh_effect_final_radial_bound(const gh_game_effects *,uint32_t,gh_effect_view,const gh_title_player_view *,const gh_title_player_view *);
 int gh_effect_event_ev25_trail_bound(const gh_game_effects *,gh_effect_view);
 int gh_effect_event_ev25_copies15_bound(const gh_game_effects *,const gh_effect_esp_view *);
+/* R501 CORE0:12/55 cold-authenticated actorless rows, native source lineage. */
+int gh_effect_r501_cannon_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+int gh_effect_r501_cannon_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 unsigned gh_effect_esp_type15_copies(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_type16_row_is_bound(gh_game_effects *,uint32_t tag,uint32_t mode,gh_effect_view);
 unsigned gh_effect_esp_type16_copies(gh_game_effects *,const gh_effect_esp_view *);

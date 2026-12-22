@@ -56,8 +56,8 @@ static gh_actor_model_status directional(const gh_actor_model *model,int index,c
  const uint32_t flags=word(r+0x58);
  float pulse=0;
  if(flags&0x100000u){
-  if(index<0)return stop(pc,0x2d9018,GH_ACTOR_MODEL_UNSUPPORTED);
-  const uint8_t *wave=gh_game_world_light_wave_002d9018(s,(unsigned)index);
+  const uint8_t *wave=gh_game_world_light_wave_002d9018(s,index);
+  if(!wave)return stop(pc,0x2d9018,GH_ACTOR_MODEL_UNSUPPORTED);
   const float amount=number(wave+12);
   if(amount!=0){
    float sine,cosine;

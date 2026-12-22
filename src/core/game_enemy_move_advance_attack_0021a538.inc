@@ -663,8 +663,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         uint32_t random=0;
         const int em79=em42_melee&&dependency==0x279;
         const int em79_far=em79&&!(number(word(p+0x618))<6.25f);
-        if(!recovered_selector&&!em79_far&&!(mixed_melee&&work->room==0x506&&dependency!=0x20e)&&gh_game_mt_next_0030f348(&init->random,&random))
-            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if (!recovered_selector && !em79_far &&
+            !(mixed_melee && (work->room == 0x506 || work->room == 0x501) && dependency != 0x20e) &&
+            gh_game_mt_next_0030f348(&init->random, &random))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
         const unsigned choice=random%3;
         unsigned row,power=20,shape=0,kind=0x37,tracking=15,timed=0;
         uint32_t target=UINT32_MAX;
@@ -679,7 +681,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
           tracking = choice == 0 ? 20 : choice == 1 ? 30 : 50;
         } else if (mixed_melee && work->room != 0x803) {
           shape = 2;
-          if (work->room == 0x506) {
+          if (work->room == 0x506 || work->room == 0x501) {
             row = 0x2f60;
             kind = 0x3e;
           } else if ((random & 1u) || p[0x186b] == 3) {

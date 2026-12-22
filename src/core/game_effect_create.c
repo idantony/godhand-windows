@@ -109,7 +109,7 @@ typedef struct {
   uint32_t part_index, part_handle;
   const uint8_t *record;
   uint32_t serial;
-  uint8_t associated, initialized, quiesced, r701_wave, r505_electric;
+  uint8_t associated, initialized, quiesced, r701_wave, r505_electric,r501_cannon;
   r601_shield_effect_owner shield_wait;
   uint8_t ambient_member, cleanup_stage, street_grab, arena_md2_recoil;
   gh_object_source_witness recoil_source;
@@ -147,7 +147,7 @@ typedef struct {
   const gh_actor_part *light_part;
   uint32_t serial, emitter_serial;
   unsigned emitter_slot;
-  uint8_t associated, initialized, type, quiesced, r701_wave, r505_electric;
+  uint8_t associated, initialized, type, quiesced, r701_wave, r505_electric,r501_cannon;
   r601_shield_effect_owner shield_wait;
   int32_t parent_emitter, previous, next;
   uint32_t parent_serial;
@@ -1244,6 +1244,29 @@ gh_effect_status gh_effect_create_r702_wave_begin_00306838(gh_effect_create_call
   call->configuration_nested_scale = 0x3fc00000u;
   call->configuration_scale_explicit = 1;
   return GH_EFFECT_OK;
+}
+
+gh_effect_status gh_effect_create_r501_cannon_impact_scaled_begin_00306838(gh_effect_create_call *call,
+                                                                           unsigned index,
+                                                                           const uint32_t position[3],
+                                                                           uint32_t scale)
+{
+  if ((index != 0x12 && index != 0x55) || (index == 0x12 && scale != 0x40000000u) ||
+      (index == 0x55 && scale != 0x3f800000u && scale != 0x40000000u))
+    return GH_EFFECT_ARGUMENT;
+  gh_effect_status status = positioned_begin(call, 0, index, position, 0);
+  if (!status) {
+    call->configuration_scale_explicit = 1;
+    call->configuration_nested_scale = scale;
+  }
+  return status;
+}
+gh_effect_status gh_effect_create_r501_cannon_impact_begin_00306838(gh_effect_create_call *call,
+                                                                    unsigned index,
+                                                                    const uint32_t position[3])
+{
+  return gh_effect_create_r501_cannon_impact_scaled_begin_00306838(
+      call, index, position, index == 0x12 ? 0x40000000u : 0x3f800000u);
 }
 
 gh_effect_status gh_effect_create_r701_wave_begin_00306838(gh_effect_create_call *call,
@@ -4217,6 +4240,20 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if(hash!=UINT64_C(0x7573b4b443638d20))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  c->est=entry;c->count=w(c->est.bytes+4);if(c->count>(c->est.size-16)/0x2f0)return fail(c,0x3066d0,GH_EFFECT_BOUNDS);c->config_flags=(w((const uint8_t*)b->work+0x5e4)&0x40)?2:0;
+ if (c->configuration_positioned && !c->request.bank &&
+     (c->request.index == 0x12 || c->request.index == 0x55) && b->work->room == 0x501) {
+   const uint32_t scale = c->configuration_nested_scale;
+   if (c->request.actor || c->request.mode != -1 || c->request.selector != -1 ||
+       !c->configuration_scale_explicit ||
+       (c->request.index == 0x12 ? scale != 0x40000000u : (scale != 0x3f800000u && scale != 0x40000000u)) ||
+       c->configuration_positioned_yaw || c->count != 8 || entry.size < 16 + 8 * 0x2f0)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   uint64_t hash = UINT64_C(14695981039346656037);
+   for (unsigned i = 0; i < 16 + 8 * 0x2f0; i++)
+     hash = (hash ^ entry.bytes[i]) * UINT64_C(1099511628211);
+   if (hash != (c->request.index == 0x12 ? UINT64_C(0x50f16f6abd78b864) : UINT64_C(0x07ab57e531b91e53)))
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ }
  if (c->request.bank == 0x58 && r607_attack_rows(c->request.index)) {
    const uint8_t *record = b->model ? gh_effect_r607_attack_record(b->model, c->request.actor) : NULL;
    if (!record || record[8] != c->request.index || c->configuration_model != b->model ||
@@ -5332,9 +5369,26 @@ static int ev4c_original_class2_record(const uint8_t *r)
       return 1;
   return 0;
 }
+/* EV5A cut3 EM02/03/16 and cut8 EM17 use the same native304DB0
+ * attached class2 emitter. All four immutable original EST rows are
+ * certified; cut/row membership and the live event model remain separate. */
+static unsigned ev5a_attached_class2_record(const uint8_t *r)
+{
+  if (!r || r[0x128] != 2 || r[0x136] || r[0x137])
+    return 0;
+  static const uint64_t hashes[] = {UINT64_C(0xa94894059b2cc96d), UINT64_C(0x43ca9c4a9fd2947b),
+                                    UINT64_C(0x1319e44b5f5b97bb), UINT64_C(0xd297f5f83ff1d909)};
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (unsigned i = 0; i < 0x2f0; i++)
+    hash = (hash ^ r[i]) * UINT64_C(1099511628211);
+  for (unsigned i = 0; i < sizeof(hashes) / sizeof(*hashes); i++)
+    if (hash == hashes[i])
+      return i + 1;
+  return 0;
+}
 static int event_attached_class2_record(const uint8_t*r)
 {
- if(ev4c_original_class2_record(r))return 1;
+ if(ev4c_original_class2_record(r)||ev5a_attached_class2_record(r))return 1;
  if(!r||r[0x128]!=2||r[0x136]||r[0x137]||(w(r+0x2a0)!=0x06100000u&&w(r+0x2a0)!=0x06160000u&&w(r+0x2a0)!=0x02640000u))return 0;
  static const uint64_t hashes[]={UINT64_C(0xe8024b928f6c4987),UINT64_C(0x39D0CAE0EA454156),UINT64_C(0xD8417790D2AD57B9),UINT64_C(0x7BBDA7B8A71B345A),UINT64_C(0x6e7f308228471fe6),UINT64_C(0x252B6A8A3A99B148),UINT64_C(0x9DE7E3278FEFD966),UINT64_C(0x8B2624BB5A9E20A9)};
  uint64_t value=UINT64_C(14695981039346656037);for(unsigned i=0;i<0x2f0;i++){value^=r[i];value*=UINT64_C(1099511628211);}
@@ -5347,6 +5401,12 @@ static int event_attached_class2_member(const gh_game_effects*e,unsigned index,g
  if(!e||!e->event_registered_41c||row.size!=0x2f0||!event_attached_class2_record(row.bytes))return 0;
  gh_effect_view group;if(lookup_est(e,6,index,&group)||!group.bytes||group.size<16)return 0;
  if(ev4c_original_class2_record(row.bytes)&&event_owns_row(e,(index<<16)|6u,row))return 1;
+ const unsigned ev5a = ev5a_attached_class2_record(row.bytes);
+ if (ev5a) {
+   const unsigned cut = ev5a <= 3 ? 3 : 8, count = ev5a <= 3 ? 5 : 6, ordinal = ev5a <= 3 ? ev5a + 1 : 0;
+   return index == cut && w(group.bytes + 4) == count && group.size >= 16 + count * 0x2f0 &&
+          row.bytes == group.bytes + 16 + ordinal * 0x2f0 && event_owns_row(e, (index << 16) | 6u, row);
+ }
  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++)if(index==cases[i].cut&&w(group.bytes+4)==cases[i].count&&
    group.size>=16+cases[i].count*0x2f0&&row.bytes==group.bytes+16+cases[i].row*0x2f0)return 1;
  return 0;
@@ -5358,7 +5418,9 @@ static int event_class2_model(const gh_actor_model*m,const gh_title_player_view*
       actor->size != GH_EVENT_ACTOR_BYTES || !actor->bytes || w(actor->bytes + 0x214) != 0x44b528u ||
       (h(actor->bytes + 0x2fe) != 0x610 && h(actor->bytes + 0x2fe) != 0x616 &&
        h(actor->bytes + 0x2fe) != 0x264 && h(actor->bytes + 0x2fe) != 0x641 &&
-       h(actor->bytes + 0x2fe) != 0x646 && h(actor->bytes + 0x2fe) != 0x64a))
+       h(actor->bytes + 0x2fe) != 0x646 && h(actor->bytes + 0x2fe) != 0x64a &&
+       h(actor->bytes + 0x2fe) != 0x202 && h(actor->bytes + 0x2fe) != 0x203 &&
+       h(actor->bytes + 0x2fe) != 0x216 && h(actor->bytes + 0x2fe) != 0x217))
     return 0;
   const uint16_t kind = h(actor->bytes + 0x2fe);
   for (size_t i = 0; i < m->pools->object_slots; i++) {
@@ -5367,9 +5429,22 @@ static int event_class2_model(const gh_actor_model*m,const gh_title_player_view*
       continue;
     const gh_event_actor_factory *owner = slot->owner;
     if (slot->object != &owner->object || &owner->model != m || owner->object.view.bytes != actor->bytes ||
-        owner->handle != slot->handle || owner->kind != kind)
+        owner->handle != slot->handle)
       continue;
-    return owner->resource.kind == kind && owner->resource.bytes && owner->resource.file_extent_known &&
+    /* ExtraInitialize changes the actor's logical kind to source EM02/03/
+     *16/17, while its factory and acquired file remain the original pack.
+     * Authenticate the actual SetPackIndex/MD occurrence, not kind equality. */
+    if (owner->kind != kind) {
+      unsigned occurrence = 0;
+      if ((kind != 0x202 && kind != 0x203 && kind != 0x216 && kind != 0x217) || actor->bytes[0x4d0] != 1 ||
+          owner->stage != 5 || owner->init_stage != 4 ||
+          gh_enemy_model_occurrence_002ddea0(owner->kind, kind, &occurrence) ||
+          w(actor->bytes + 0x4d4) != occurrence || owner->geometry.bytes != m->script.bytes ||
+          owner->geometry.size != m->script.size)
+        continue;
+    }
+    return owner->resource.kind == owner->kind && owner->resource.bytes &&
+           owner->resource.file_extent_known &&
            !gh_game_objects_validate_source(owner->resource.source.owner, &owner->resource.source,
                                             owner->resource.bytes, owner->resource.file_extent);
   }return 0;
@@ -5625,6 +5700,8 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
                             c->request.bank == 1 && c->request.index == 1),
      .r505_electric = (uint8_t)(b->work && b->work->room==0x505 && c->request.bank==1 &&
                               c->request.index>=1 && c->request.index<=3 ? c->request.index : 0),
+     .r501_cannon=(uint8_t)(c->configuration_positioned&&b->work&&b->work->room==0x501&&
+       !c->request.bank&&(c->request.index==0x12||c->request.index==0x55)&&c->configuration_scale_explicit?c->request.index:0),
      .first_esp_child = -1,
      .provider_model =
          (r100_slide_owner(c->configuration_model, actor, c->request.index) ||
@@ -8859,7 +8936,7 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
   * registered_knockdown_row still validates the live owner and generation. */
  const int r704_knockdown_owner = m->provider_model && m->r203_owner.handle &&
                                   w(payload + 0x18c) == 0x002f0058u && m->source.kind == 0x265;
- const int with_owner = r704_knockdown_owner ||
+ const int with_owner = m->r501_cannon || r704_knockdown_owner ||
                         (m->provider_model && m->r203_owner.handle && w(payload + 0x18c) == 0x000b0000u) ||
                         (m->shield_wait.handle && m->provider_model &&
                          (w(payload + 0x18c) == 0x00930058u || w(payload + 0x18c) == 0x00620058u ||
@@ -9846,37 +9923,118 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
       ((kind==0x64a||kind==0x646||kind==0x641) &&
        (w(row.bytes+4)==0xc80000u||w(row.bytes+4)==0xa80000u||w(row.bytes+4)==0xe80000u)))) {
    static const uint32_t profiles[][2] = {
+       /* EV5B and EV5A. Packed enemy sources use their live actor part transforms. */
+       {0x02170000u, 0x17091c43u},
+       {0x02170000u, 0x1a5a514cu},
+       {0x02170000u, 0xd7c0b666u},
+       {0x02170000u, 0x8ee404adu},
+       {0x02020000u, 0x527e590du},
+       {0x02030000u, 0x1eac45dbu},
+       {0x02160000u, 0x68fa21dbu},
+       {0x02170000u, 0x8a611614u},
+       {0x02170000u, 0x3eebc74fu},
+       {0x02170000u, 0x996db1deu},
+       {0x02170000u, 0x9ccdba70u},
+       {0x02170000u, 0xd0df26d6u},
+       {0x02170000u, 0x3d2c7e70u},
+       {0x02170000u, 0x525abc13u},
+       {0x02170000u, 0x610675e6u},
+       {0x02170000u, 0xfc833ac7u},
+       {0x02170000u, 0x4c0c0749u},
+       {0x02170000u, 0xb0b41ac6u},
+       {0x02170000u, 0x975d50e9u},
+       {0x02170000u, 0x714b3749u},
+       {0x02170000u, 0xb3f70a64u},
+       {0x02170000u, 0xdc7657d2u},
        /* EV4C cut 10. EL4A, EL46 and EL41 each have the same thirteen
         * attached rows. Only the verified actor byte at +2A2 differs. */
-       {0x064a0000u, 0x5624fcc8u}, {0x064a0000u, 0xa21c267fu}, {0x064a0000u, 0xc9373cd7u},
-       {0x064a0000u, 0xcabf16a5u}, {0x064a0000u, 0xbee64b97u}, {0x064a0000u, 0xc525e58du},
-       {0x064a0000u, 0x25ecdc96u}, {0x064a0000u, 0xfe413320u}, {0x064a0000u, 0x165fd557u},
-       {0x064a0000u, 0x1b51210bu}, {0x064a0000u, 0x8d0f72e5u}, {0x064a0000u, 0xed97b52cu},
-       {0x064a0000u, 0xf5bfea9au}, {0x06250000u, 0x772e30c1u}, {0x06250000u, 0x7f2c437cu},
-       {0x06250000u, 0x225b8656u}, {0x06250000u, 0x5a4d9558u}, {0x06250000u, 0x9ec56cdbu},
-       {0x06250000u, 0x5da0d64du}, {0x06250000u, 0x5e73b2e5u}, {0x06250000u, 0x2ec65e1eu},
-       {0x06250000u, 0x48472c82u}, {0x06250000u, 0x7f0abfefu}, {0x06250000u, 0xbd6bcecbu},
-       {0x06250000u, 0xf2fe17c6u}, {0x06250000u, 0x17bd6f1eu}, {0x064a0000u, 0x3e32c5cdu},
-       {0x06410000u, 0x6bb3ab71u}, {0x064a0000u, 0x781e1ba0u}, {0x064a0000u, 0x85dfb451u},
-       {0x064a0000u, 0x64b68750u}, {0x064a0000u, 0xf62d758fu}, {0x06410000u, 0x9b9460b7u},
-       {0x06410000u, 0x5045ceceu}, {0x06410000u, 0x5b8a2fe4u}, {0x06410000u, 0xa9fb76bcu},
-       {0x06250000u, 0xba182927u}, {0x06250000u, 0xa308cdd1u}, {0x06250000u, 0x8d834d93u},
-       {0x06250000u, 0xa1cee31cu}, {0x06250000u, 0x90e0774au}, {0x06250000u, 0x3dd67ae9u},
-       {0x06250000u, 0xae2b0da2u}, {0x06250000u, 0x6a161c60u}, {0x06250000u, 0x8455c1edu},
-       {0x06250000u, 0x8e111934u}, {0x06250000u, 0xb104534du}, {0x064a0000u, 0x63de89ddu},
-       {0x064a0000u, 0xcfb573f4u}, {0x064a0000u, 0x3db72785u}, {0x064a0000u, 0xd2625666u},
-       {0x064a0000u, 0x3d31658bu}, {0x064a0000u, 0xefc5cb27u}, {0x06410000u, 0xe0e5318au},
-       {0x06410000u, 0xd755724bu}, {0x06410000u, 0xf9cf43f7u}, {0x06410000u, 0x39ca161au},
-       {0x06410000u, 0xfbfe75fcu}, {0x06410000u, 0x3deed22au}, {0x06410000u, 0x60a4da61u},
-       {0x06250000u, 0xaf8528c5u}, {0x064a0000u, 0x2839fc21u}, {0x064a0000u, 0xa0332b2eu},
-       {0x06460000u, 0x7ebc4e75u}, {0x06410000u, 0xf9dc7a36u}, {0x064a0000u, 0x9021a1afu},
-       {0x064a0000u, 0xdcd5928au}, {0x064a0000u, 0x51b79871u}, {0x064a0000u, 0xb58f000cu},
-       {0x06410000u, 0x9769a4a8u}, {0x06410000u, 0x5601203du}, {0x06410000u, 0xf4432a3bu},
-       {0x06410000u, 0xacf39bd3u}, {0x06460000u, 0xf4124e07u}, {0x06460000u, 0x2227fd32u},
-       {0x06460000u, 0xaee1397bu}, {0x06460000u, 0x6fec0b44u}, {0x06000000u, 0x7f14e0a7u},
-       {0x06000000u, 0x2a9fa3e2u}, {0x06000000u, 0x5fddb9e3u}, {0x06150000u, 0x8f85364eu},
-       {0x06150000u, 0x1fbad8bcu}, {0x06000000u, 0xc125b509u}, {0x06000000u, 0xe57beba6u},
-       {0x06000000u, 0x7d22e5efu}, {0x06000000u, 0x21f5136cu}, {0x06150000u, 0xb1c83eadu}};
+       {0x064a0000u, 0x5624fcc8u},
+       {0x064a0000u, 0xa21c267fu},
+       {0x064a0000u, 0xc9373cd7u},
+       {0x064a0000u, 0xcabf16a5u},
+       {0x064a0000u, 0xbee64b97u},
+       {0x064a0000u, 0xc525e58du},
+       {0x064a0000u, 0x25ecdc96u},
+       {0x064a0000u, 0xfe413320u},
+       {0x064a0000u, 0x165fd557u},
+       {0x064a0000u, 0x1b51210bu},
+       {0x064a0000u, 0x8d0f72e5u},
+       {0x064a0000u, 0xed97b52cu},
+       {0x064a0000u, 0xf5bfea9au},
+       {0x06250000u, 0x772e30c1u},
+       {0x06250000u, 0x7f2c437cu},
+       {0x06250000u, 0x225b8656u},
+       {0x06250000u, 0x5a4d9558u},
+       {0x06250000u, 0x9ec56cdbu},
+       {0x06250000u, 0x5da0d64du},
+       {0x06250000u, 0x5e73b2e5u},
+       {0x06250000u, 0x2ec65e1eu},
+       {0x06250000u, 0x48472c82u},
+       {0x06250000u, 0x7f0abfefu},
+       {0x06250000u, 0xbd6bcecbu},
+       {0x06250000u, 0xf2fe17c6u},
+       {0x06250000u, 0x17bd6f1eu},
+       {0x064a0000u, 0x3e32c5cdu},
+       {0x06410000u, 0x6bb3ab71u},
+       {0x064a0000u, 0x781e1ba0u},
+       {0x064a0000u, 0x85dfb451u},
+       {0x064a0000u, 0x64b68750u},
+       {0x064a0000u, 0xf62d758fu},
+       {0x06410000u, 0x9b9460b7u},
+       {0x06410000u, 0x5045ceceu},
+       {0x06410000u, 0x5b8a2fe4u},
+       {0x06410000u, 0xa9fb76bcu},
+       {0x06250000u, 0xba182927u},
+       {0x06250000u, 0xa308cdd1u},
+       {0x06250000u, 0x8d834d93u},
+       {0x06250000u, 0xa1cee31cu},
+       {0x06250000u, 0x90e0774au},
+       {0x06250000u, 0x3dd67ae9u},
+       {0x06250000u, 0xae2b0da2u},
+       {0x06250000u, 0x6a161c60u},
+       {0x06250000u, 0x8455c1edu},
+       {0x06250000u, 0x8e111934u},
+       {0x06250000u, 0xb104534du},
+       {0x064a0000u, 0x63de89ddu},
+       {0x064a0000u, 0xcfb573f4u},
+       {0x064a0000u, 0x3db72785u},
+       {0x064a0000u, 0xd2625666u},
+       {0x064a0000u, 0x3d31658bu},
+       {0x064a0000u, 0xefc5cb27u},
+       {0x06410000u, 0xe0e5318au},
+       {0x06410000u, 0xd755724bu},
+       {0x06410000u, 0xf9cf43f7u},
+       {0x06410000u, 0x39ca161au},
+       {0x06410000u, 0xfbfe75fcu},
+       {0x06410000u, 0x3deed22au},
+       {0x06410000u, 0x60a4da61u},
+       {0x06250000u, 0xaf8528c5u},
+       {0x064a0000u, 0x2839fc21u},
+       {0x064a0000u, 0xa0332b2eu},
+       {0x06460000u, 0x7ebc4e75u},
+       {0x06410000u, 0xf9dc7a36u},
+       {0x064a0000u, 0x9021a1afu},
+       {0x064a0000u, 0xdcd5928au},
+       {0x064a0000u, 0x51b79871u},
+       {0x064a0000u, 0xb58f000cu},
+       {0x06410000u, 0x9769a4a8u},
+       {0x06410000u, 0x5601203du},
+       {0x06410000u, 0xf4432a3bu},
+       {0x06410000u, 0xacf39bd3u},
+       {0x06460000u, 0xf4124e07u},
+       {0x06460000u, 0x2227fd32u},
+       {0x06460000u, 0xaee1397bu},
+       {0x06460000u, 0x6fec0b44u},
+       {0x06000000u, 0x7f14e0a7u},
+       {0x06000000u, 0x2a9fa3e2u},
+       {0x06000000u, 0x5fddb9e3u},
+       {0x06150000u, 0x8f85364eu},
+       {0x06150000u, 0x1fbad8bcu},
+       {0x06000000u, 0xc125b509u},
+       {0x06000000u, 0xe57beba6u},
+       {0x06000000u, 0x7d22e5efu},
+       {0x06000000u, 0x21f5136cu},
+       {0x06150000u, 0xb1c83eadu}};
    uint32_t hash = 2166136261u;
    const int shared=w(row.bytes+4)==0xc80000u||w(row.bytes+4)==0xa80000u||w(row.bytes+4)==0xe80000u;
    for (size_t i = 0; i < row.size; i++)
@@ -11310,9 +11468,12 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int enemy_light=gh_effect_enemy_light_emitter_is_bound(e,&source);
  const int object_root=gh_effect_registered_object_root_emitter_is_bound(e,&source);
  const int registered_object=gh_effect_registered_object_emitter_is_bound(e,&source);
+ const int r501_cannon=gh_effect_r501_cannon_emitter_is_bound(e,&source);
  const unsigned late_profile=late_part_profile(w(source.payload+0x18c));
  const int late_death=late_profile>=3&&late_profile<=5&&late_part_emitter_bound(e,&source);
- const int event_part=registered_object||enemy_light||emad||stamp19||weapon||player_attachment||
+ const int nested_om500=gh_esp14_nested_sprite_is_bound(source.record,source.actor,source.selector);
+ const int nested_part=nested_om500&&(int8_t)r[0xbe]>=0;
+ const int event_part=registered_object||enemy_light||emad||stamp19||weapon||player_attachment||nested_part||
     attack||knock||death_ground||gh_effect_event_part_is_bound(source.record,source.actor,source.selector)||
     gh_effect_r101_door_break_part_is_bound(source.record,source.actor,source.selector)||
     gh_effect_r200_catapult_part_is_bound(source.record,source.actor,source.selector);
@@ -11353,8 +11514,11 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int r801_hit_gradient=type==1&&attack_profile==0x000e00c2u&&
     w(source.payload+0x110)==UINT32_MAX&&!source.actor&&!source.selector&&!source.model&&!source.part&&
     r801_hit_gradient_row(e,source.record);
- if(type==1&&!ev33_gradient(e,&source)&&!r801_hit_gradient&&!grenade_gradient&&!catapult&&!catapult_impact_gradient&&!ambient_gradient&&!gh_effect_em6a_entry_emitter_is_bound(&source)){
-  *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
+ if (type == 1 && !r501_cannon && !ev33_gradient(e, &source) && !r801_hit_gradient && !grenade_gradient &&
+     !catapult && !catapult_impact_gradient && !ambient_gradient &&
+     !gh_effect_em6a_entry_emitter_is_bound(&source)) {
+   *f = 0x2faca8;
+   return GH_EFFECT_UNSUPPORTED;
  }
  if(type==0x16&&(!gh_effect_type16_row_is_bound(e,attack_profile,w(source.payload+0x110),source.record)||
     source.actor||source.selector||source.part||source.model||r[0xbe]!=0xff)){
@@ -11418,7 +11582,9 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
     r104_em03_ground_record(e,source.record,4);
   const int r804_world=tag==0x000100d0u&&!mode&&mixed803_emitter_bound(e,&source)&&
       r804_world_sparks_row(e,source.record,1);
-  if (!r804_world && !late_death && !r704_fx_emitter(e, &source) && !gh_effect_em6a_entry_emitter_is_bound(&source) &&
+  const int nested_copies=tag==0x00050006u&&mode==UINT32_MAX&&nested_om500&&
+      (int8_t)r[0xbe]==-2&&r[0x133]==0x15&&!source.model&&!source.part;
+  if (!nested_copies && !r501_cannon && !r804_world && !late_death && !r704_fx_emitter(e, &source) && !gh_effect_em6a_entry_emitter_is_bound(&source) &&
       !r406_attack_emitter_bound(e, &source) && !r203_hold && !shield_player_hold && !r203_evade &&
       !em03_ground && !radial && !em79_hold17 && (!player_attachment || (!boost && !boss_throw && !heat_activation))) {
     *f = 0x2faca8;
@@ -11465,6 +11631,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
          (uint8_t)((!type || type == 0x1f) && enemy_light && !registered_object ? attack_profile >> 16 : 0),
      .r701_wave = e->native->slots[source_slot].r701_wave,
      .r505_electric = e->native->slots[source_slot].r505_electric,
+     .r501_cannon = e->native->slots[source_slot].r501_cannon,
      .record = source.record,
      .actor = source.actor,
      .selector = source.selector,
@@ -12039,6 +12206,7 @@ static int r505_electric_distortion_bound(const gh_game_effects *e, const gh_eff
 }
 int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
+ if(gh_effect_r501_cannon_esp_is_bound(e,v)&&v->type==7)return 1;
  if(ev32_special_esp(e,v,7))return 1;
  if(r505_electric_distortion_bound(e,v))return 1;
  if(v&&v->type==7&&r704_fx_esp(e,v))return 1;
@@ -12333,13 +12501,81 @@ int gh_effect_event_ev25_copies15_bound(const gh_game_effects*e,const gh_effect_
   event_owns_row(e,tag,v->record)&&
   (gh_effect_event_part_is_bound(v->record,v->actor,v->selector)||gh_effect_event_without_part_is_bound(v->record,v->actor,v->selector));
 }
+/* Issuance hashes all original CORE0 rows once in select_est. Native
+ * metadata carries that certificate into children after emitter retirement. */
+static int r501_cannon_owned_row(const gh_game_effects *e, unsigned index, gh_effect_view row)
+{
+  if (!e || (index != 0x12 && index != 0x55) || !row.bytes || row.size != 0x2f0)
+    return 0;
+  gh_effect_view group;
+  if (lookup_est(e, 0, index, &group) || !group.bytes || group.size < 16 + 8 * 0x2f0 ||
+      w(group.bytes + 4) != 8)
+    return 0;
+  uintptr_t first = (uintptr_t)(group.bytes + 16), at = (uintptr_t)row.bytes;
+  return at >= first && at - first < 8 * 0x2f0 && (at - first) % 0x2f0 == 0;
+}
+int gh_effect_r501_cannon_emitter_is_bound(const gh_game_effects *e, const gh_effect_emitter_view *v)
+{
+  if (!e || !e->native || e->native->owner != e || !v || !v->payload || v->payload_size != 0x260 ||
+      v->actor || v->selector || v->model || v->part || v->creator_identity != e->native->identity)
+    return 0;
+  uintptr_t base = (uintptr_t)e->native->emitters, at = (uintptr_t)v->payload;
+  if (at < base || at - base >= 256 * 0x260 || (at - base) % 0x260)
+    return 0;
+  unsigned slot = (unsigned)((at - base) / 0x260);
+  const emitter_metadata *m = e->native->slots + slot;
+  unsigned index = m->r501_cannon;
+  return m->associated && !m->quiesced && m->serial == v->serial && m->initialized == v->initialized &&
+         !m->actor && !m->selector && !m->model && !m->provider_model && m->record == v->record.bytes &&
+         w(v->payload + 0x18c) == (index << 16) && w(v->payload + 0x110) == UINT32_MAX &&
+         (w(e->native->emitters + 0x26000 + (slot >> 5) * 4) & (UINT32_C(0x80000000) >> (slot & 31))) &&
+         r501_cannon_owned_row(e, index, v->record);
+}
+int gh_effect_r501_cannon_esp_is_bound(const gh_game_effects *e, const gh_effect_esp_view *v)
+{
+  if (!e || !e->native || e->native->owner != e || !v || !v->payload || v->payload_size != 0x400 ||
+      v->actor || v->selector || v->creator_identity != e->native->identity)
+    return 0;
+  uintptr_t base = (uintptr_t)e->native->esp, at = (uintptr_t)v->payload;
+  if (at < base || at - base >= 1024 * 0x400 || (at - base) % 0x400)
+    return 0;
+  unsigned slot = (unsigned)((at - base) / 0x400);
+  const esp_metadata *m = e->native->esps + slot;
+  unsigned index = m->r501_cannon;
+  return m->associated && !m->quiesced && m->serial == v->serial && m->initialized == v->initialized &&
+         m->type == v->type && m->record.bytes == v->record.bytes && m->record.size == v->record.size &&
+         m->emitter_slot == v->emitter_slot && m->emitter_serial == v->emitter_serial &&
+         m->parent_emitter == v->parent_emitter && m->parent_serial == v->parent_serial && !m->actor &&
+         !m->selector && w(v->payload + 0x23a) == (index << 16) && w(v->payload + 0x10c) == UINT32_MAX &&
+         (w(e->native->esp + 0x100000 + (slot >> 5) * 4) & (UINT32_C(0x80000000) >> (slot & 31))) &&
+         r501_cannon_owned_row(e, index, v->record) && v->type == v->record.bytes[0x133];
+}
+
 unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(!v||v->type!=0x15||v->payload_size!=0x400||v->record.size!=0x2f0)return 0;
+ if(gh_effect_r501_cannon_esp_is_bound(e,v))return w(v->record.bytes+0x18c)+1;
  if(!w(v->payload+0x10c)&&!w(v->record.bytes+0x13c)&&!w(v->record.bytes+0x16c)&&!w(v->record.bytes+0x170)&&
     (((w(v->payload+0x23a)==0x001100bdu||w(v->payload+0x23a)==0x001200bdu)&&w(v->record.bytes+0x18c)==12)||
      (w(v->payload+0x23a)==0x001400bdu&&w(v->record.bytes+0x18c)==16))&&r704_fx_esp(e,v))return w(v->record.bytes+0x18c)+1;
  if(gh_effect_event_ev25_copies15_bound(e,v))return w(v->record.bytes+0x18c)+1;
+ /* Nested EV5B copies retain native issuance independently of emitter
+  * retirement or slot reuse. The row helper also authenticates the real
+  * signed-2 OM500 target; no substitute event actor or world origin. */
+ if (e && e->native && e->native->owner == e && v->creator_identity == e->native->identity &&
+     gh_esp14_nested_sprite_is_bound(v->record, v->actor, v->selector) &&
+     w(v->payload + 0x23a) == 0x00050006u && w(v->payload + 0x10c) == UINT32_MAX) {
+   const uintptr_t base = (uintptr_t)e->native->esp, at = (uintptr_t)v->payload;
+   if (at >= base && at - base < 0x100000 && (at - base) % 0x400 == 0) {
+     const unsigned slot = (unsigned)((at - base) / 0x400);
+     const esp_metadata *m = e->native->esps + slot;
+     if (m->associated && m->serial == v->serial && m->type == 0x15 && m->record.bytes == v->record.bytes &&
+         m->record.size == v->record.size && m->actor == v->actor && m->selector == v->selector &&
+         m->emitter_slot == v->emitter_slot && m->emitter_serial == v->emitter_serial &&
+         (w(e->native->esp + 0x100000 + (slot >> 5) * 4) & (UINT32_C(0x80000000) >> (slot & 31))))
+       return w(v->record.bytes + 0x18c) + 1; /* Authored12/15 =>13/16 copies. */
+   }
+ }
  if(gh_effect_em6a_entry_esp_is_bound(e,v)||r406_attack_esp_bound(e,v)||r203_evade_esp_bound(e,v))return w(v->record.bytes+0x18c)+1;
  if(late_part_profile(w(v->payload+0x23a))>=3&&late_part_esp_bound(e,v))return w(v->record.bytes+0x18c)+1;
  const uint32_t tag=w(v->payload+0x23a),mode=w(v->payload+0x10c);

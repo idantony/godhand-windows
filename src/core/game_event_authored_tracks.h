@@ -24,6 +24,8 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
 }
 static inline unsigned gh_event_authored_camera_count(unsigned event)
 {
+ if(event==0x5a)return 9;
+ if(event==0x5b)return 5;
  if(event==0x4c)return 10;
  if(event==0x6f)return 7;
  if(event==0x34)return 35;
@@ -441,14 +443,17 @@ static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras
  if(!track||!gh_event_authored_camera_count(event)||cameras!=gh_event_authored_camera_count(event))return 0;
  /* Exact fingerprints of the supplied original event records. Native
   * consumers still evaluate mounted light/filter payloads in order. */
- if (event == 0x4c || event == 0x6f) {
+ if (event == 0x4c || event == 0x6f || event == 0x5a || event == 0x5b) {
    static const struct {
      unsigned event, component, count, stride;
      uint32_t hash;
-   } rows[] = {{76, 5, 0, 0, 0x811c9dc5u},    {76, 6, 1, 28, 0x3ff5b4eau},   {76, 7, 9, 744, 0xcd9c840fu},
-               {76, 10, 0, 0, 0x811c9dc5u},   {76, 14, 31, 68, 0x4d87bcaau}, {111, 5, 0, 0, 0x811c9dc5u},
-               {111, 6, 1, 28, 0x2ba99e4au},  {111, 7, 0, 0, 0x811c9dc5u},   {111, 10, 0, 0, 0x811c9dc5u},
-               {111, 14, 21, 68, 0x76784be5u}};
+   } rows[] = {{76, 5, 0, 0, 0x811c9dc5u},     {76, 6, 1, 28, 0x3ff5b4eau},   {76, 7, 9, 744, 0xcd9c840fu},
+               {76, 10, 0, 0, 0x811c9dc5u},    {76, 14, 31, 68, 0x4d87bcaau}, {111, 5, 0, 0, 0x811c9dc5u},
+               {111, 6, 1, 28, 0x2ba99e4au},   {111, 7, 0, 0, 0x811c9dc5u},   {111, 10, 0, 0, 0x811c9dc5u},
+               {111, 14, 21, 68, 0x76784be5u}, {90, 5, 1, 96, 0x5a027550u},   {90, 6, 1, 28, 0xb6a0d7d4u},
+               {90, 7, 9, 744, 0xea7b8c9fu},   {90, 10, 1, 40, 0xc11cf463u},  {90, 14, 28, 68, 0x97608164u},
+               {91, 5, 0, 0, 0x811c9dc5u},     {91, 6, 1, 28, 0x3a9e5a1au},   {91, 7, 5, 744, 0xabc97e99u},
+               {91, 10, 1, 40, 0xc11cf463u},   {91, 14, 15, 68, 0x076b508eu}};
    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
      if (rows[i].event == event && rows[i].component == component) {
        if (track->count != rows[i].count || track->stride != rows[i].stride ||

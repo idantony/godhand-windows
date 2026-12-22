@@ -8045,6 +8045,21 @@ static int r803_shield_collateral_take(const gh_enemy_actor *enemy, const gh_hit
          word(give->bytes + 0x40) == UINT32_MAX && word(give->bytes + 0x44) == 0x002e0000u &&
          word(give->bytes + 0x4c) == 10;
 }
+/* The same authenticated R803 airborne Give2E has already passed
+ *20A178 and28FB88 before271810. Its power is10; HP loss is saturated,
+ *so previous HP1..10 selects the original death action2 with HP0. */
+static int r803_shield_collateral_post(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                       const gh_title_player_view *source)
+{
+  if (!r803_shield_collateral_take(enemy, body, source))
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const unsigned before = word(p + 0x17ac), after = half(p + 0x54a);
+  if (!before || before > half(p + 0x548) || word(p + 0x17b4) != 10 ||
+      after != (before > 10 ? before - 10 : 0))
+    return 0;
+  return word(p + 0x2f4) == (after ? 0x1101u : 2u);
+}
 static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                   const gh_title_player_view *source)
 {
@@ -13990,9 +14005,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
          r702_armed6c_body_take(enemy, body, recoil_source) ||
          /* Same original Give2E receipt already accepted by20A178.
           * Preserve271810's real position, CORE58 and costume branches. */
-         (call->reacted && word(p + 0x2f4) == 0x1101u && word(p + 0x17b4) == 10 &&
-          word(p + 0x17ac) == half(p + 0x54a) + 10u && half(p + 0x54a) &&
-          r803_shield_collateral_take(enemy, body, recoil_source)));
+         (call->reacted && r803_shield_collateral_post(enemy,body,recoil_source)));
     const gh_title_player_view *catapult_source=NULL;
     const int catapult=call->effect==0x52&&reaction==0x0801&&!p[0x2f6]&&p[0x2f7]==2&&
         !gh_hitarea_object_last_hit_actor(body,&catapult_source)&&

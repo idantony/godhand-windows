@@ -21,6 +21,12 @@ gh_actor_motion_status gh_actor_roll_euler_0015a590(const float angles[3],const 
 /* Same original148160 columnlength kernel; zero scales remain zero. */
 gh_actor_motion_status gh_actor_matrix_extract_scale_00148160(const float matrix[16],float out_xyz[3],gh_static_transform_policy,uint32_t *frontier);
 
+/* Actual15A878 shortest-vector quaternion then15A3E8 XYZ extraction.
+ * Uses the same original asin/atan kernels, including gimbal branches. */
+gh_actor_motion_status gh_actor_vector_rotation_euler_0015a878(const float from[3], const float to[3],
+                                                               const float atan_coeff[8], float out[3],
+                                                               gh_static_transform_policy,
+                                                               uint32_t *frontier);
 gh_actor_motion_status gh_actor_matrix_extract_euler_00147c88(const float matrix[16],const float atan_coeff[8],float out_xyz[3],gh_static_transform_policy,uint32_t *frontier);
 gh_actor_motion_status gh_actor_part_rebuild_00150138(gh_actor_model *,unsigned,gh_static_transform_policy,uint32_t *frontier);
 gh_actor_motion_status gh_actor_two_bone_00153158(gh_actor_model *,unsigned first_part,const gh_boot_work *,const gh_motion_ik_globals *,const float atan_coeff[8],gh_static_transform_policy,uint32_t *frontier);

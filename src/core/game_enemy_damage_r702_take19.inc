@@ -83,8 +83,30 @@ static int gh_r702_plain19_locomotion(const gh_actor_motion *m)
 static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *incoming)
 {
   const int em24 = gh_r702_em24_binding(&m->b);
-  if (!em24 && !gh_r702_em25_binding(&m->b))
+  if (!em24 && !gh_stage7_em25_paired_binding(&m->b))
     return 0;
+  /* Original EM25 2131E8/213800 and 213EA8 retain their issued
+   * home3C90, forward3CA0 and chase3C98 pairs through2705D8's idle
+   * publication. The model/resource/SEQ receipt remains the same even
+   * when the next AI state was cleared before2097E0 consumes Take19. */
+  if (!em24 && m->blend_frames == 10 && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+      isfinite(m->sequence_time) && m->sequence_time >= 0 && m->motion.frames &&
+      m->sequence_time < m->motion.frames) {
+    const unsigned dep = word(m->b.model->root.bytes + 0x564);
+    const unsigned chase = (unsigned)gh_enemy_chase_motion_row_00213ea8(dep);
+    const unsigned home = gh_enemy_home_row(dep, 1, 0, 0);
+    const unsigned state = incoming ? half(incoming + 0x2f4) : 0;
+    const int cleared = !incoming || (!word(incoming + 0x2f4) && word(incoming + 0x16c4) != 8);
+    const int active = incoming && incoming[0x2f6] == 1 && !incoming[0x2f7];
+    if ((!incoming || !memcmp(incoming + 0x41c, &m->sequence_time, 4)) &&
+        (((cleared || (active && state == 0x500)) &&
+          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, home)) ||
+         ((cleared || (active && state == 0x700)) &&
+          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, chase)) ||
+         ((cleared || (active && state == 0x600)) &&
+          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, chase + 8))))
+      return 1;
+  }
   /*218C48 mode8 uses EM25's own3CA0 until native ground pickup.
    * Keep the issued pair through the Take debit; check action only on entry. */
   if (!em24 && m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3ca0) &&
@@ -104,6 +126,15 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
       (word(incoming + 0x2f4) == 0x00020000u || word(incoming + 0x2f4) == 0x00000600u ||
        word(incoming + 0x2f4) == 0x00000700u) &&
       m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1560))
+    return 1;
+  /* Mode8 pickup218C48 clears state through2705D8 at its terminal
+   * sample, before the next211C08 C1. Preserve that completed native pair
+   * through2097E0's queued Take, just like the completed turn handoff. */
+  if (incoming && !em24 && !word(incoming + 0x2f4) && word(incoming + 0x16c4) == 8 &&
+      m->blend_frames == 10 && incoming[0x436] == 1 && !m->step_stage && !m->sequence_stage &&
+      !m->sequence_pending && m->motion.frames && isfinite(m->sequence_time) &&
+      m->sequence_time >= m->motion.frames - 1 &&
+      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3ca0))
     return 1;
   if (incoming && incoming[0x2f6] != 1)
     return 0;
@@ -175,7 +206,8 @@ static int gh_stage7_native19_receiver(const gh_enemy_actor *enemy)
   if (e->request.dependency_kind == 0x225)
     /*21BC74 publishes any of its four authored attack rows. Reuse the
      * issued EM25 invocation proof, including each high-heat candidate. */
-    return gh_r702_em25_pair(m) || (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3d10) ||
+    return gh_r702_em1e19_locomotion(m, NULL) || gh_r702_em25_pair(m) ||
+           (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3d10) ||
                                       (m->motion.offset == word(e->resource.bytes + 0x3d10) &&
                                        m->sequence_offset == word(e->resource.bytes + 0x3d18)))) ||
            r701_em25_sidestep(m) ||
@@ -452,7 +484,11 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3cc0))
         return 1;
       if(prior==0x11500u&&gh_r702_em25_pair(m))return 1;
-      return prior == 0x1500 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3c88);
+      /* The same registered EM25 owner also retains its native idle,
+       * turn and recovery pairs. Do not shadow their shared incoming proof
+       * merely because this owner reached the stage7 dispatch first. */
+      return (prior == 0x1500 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3c88)) ||
+             gh_r702_em1e19_locomotion(m, p);
     }
     if (word(p + 0x2f4) == 0x11500 && r701_em2a_punch_pair(m))
       return 1;
@@ -484,17 +520,22 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
    *is still bound. Take19 retains this issued pair after the debit; the
    *caller independently certifies the actual source SEQ interval. */
   if (gh_r702_plain_binding(&m->b) && (word(p + 0x2f4) == 0x1500u || word(p + 0x2f4) == 0x700u) &&
-      m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x98) &&
+      m->blend_frames == 10 &&
+      (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x98) ||
+       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xb0)) &&
       !m->step_stage && !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) &&
       m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
       !memcmp(p + 0x41c, &m->sequence_time, 4))
     return 1;
   /*211C08 publishes approach0600 before213710 replaces the issued828
    * idle. Keep the original C1 through the Take19 debit and receipt. */
-  if (gh_r702_md2_binding(&m->b) && word(p + 0x2f4) == 0x600u && m->blend_frames == 10 &&
-      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x828) && !m->step_stage &&
-      !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
-      m->sequence_time < m->motion.frames && !memcmp(p + 0x41c, &m->sequence_time, 4))
+  /*211D2C loads828/82C, then publishes idle phase1 at211F2C.
+   * The exact native C1 remains the real receiver during ordinary idle. */
+  if (gh_r702_md2_binding(&m->b) && (word(p + 0x2f4) == 0x600u || word(p + 0x2f4) == 0x10000u) &&
+      m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x828) &&
+      !m->step_stage && !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) &&
+      m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
+      !memcmp(p + 0x41c, &m->sequence_time, 4))
     return 1;
   if (r702_md2_take19_grab_pair(m))
     return word(p + 0x2f4) == 0x14b00u;

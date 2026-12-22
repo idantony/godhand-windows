@@ -41,7 +41,7 @@ gh_scene_at_status gh_scene_at_initialize_units_002c0f90(gh_scene_at_manager*s,c
  if(!s||!b||!heap||(reference!=0&&reference!=1))return GH_AT_ARGUMENT;
  struct gh_scene_at_units*t=s->native_units;
  if(!t){t=calloc(1,sizeof(*t));if(!t)return GH_AT_BOUNDS;t->heap=heap;t->source=b->bytes;t->room=room;t->reference=(uint8_t)reference;s->native_units=t;s->ready=0;s->frontier=0;s->detail=0;
-  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x603?13:room==0x103?10:room==0x303?9:8;
+  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x603?13:room==0x103?10:room==0x303||room==0x501?9:8;
   s->units[0]=(gh_at_unit_view){0};s->units[1]=(gh_at_unit_view){0};for(unsigned g=0;g<16;g++)s->heads[g]=(gh_at_link){g?GH_AT_LINK_SLOT:GH_AT_LINK_END,g?g-1:0};
   for(unsigned g=0;g<4;g++){gh_bundle_entry e={0};gh_bundle_error be=gh_bundle_find(b,names[g],0,&e);if(be&&be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,g,GH_AT_BOUNDS);s->headers[g]=e;if(!e.bytes||e.size<8||h(e.bytes+4)!=0x100)continue;unsigned n=h(e.bytes+6);if(e.size<16||(size_t)n>(e.size-16)/0x9c)return fail(s,0x2c0f90,g,GH_AT_BOUNDS);count+=n;}
   t->nodes=calloc(count,sizeof(*t->nodes));if(!t->nodes)return GH_AT_BOUNDS;t->capacity=count;
@@ -232,6 +232,81 @@ gh_scene_at_status gh_scene_at_add_r303_message_002c2f90(gh_scene_at_manager *s,
 gh_scene_at_status gh_scene_at_add_r603_messages_002c2f90(gh_scene_at_manager*s,
  gh_r207_allocation memory,const float positions[5][3],gh_at_native_unit output[5])
 {return add_message_areas(s,0x603,memory,positions,output,5,0x1002);}
+
+gh_scene_at_status gh_scene_at_add_r501_villager_002c2f90(gh_scene_at_manager *s, gh_r207_allocation memory,
+                                                          const float position[3], gh_at_native_unit *out)
+{
+  if (!position)
+    return GH_AT_ARGUMENT;
+  float xyz[1][3];
+  memcpy(xyz, position, sizeof(xyz));
+  gh_scene_at_status status = add_message_areas(s, 0x501, memory, xyz, out, 1, 0x1005);
+  if (!status) {
+    out->bytes[0x38] = 1;
+    out->bytes[0x3a] = 14;
+  }
+  return status;
+}
+static int r501_villager_area(gh_scene_at_manager *s, gh_at_native_unit v)
+{
+  return s && s->native_units && s->native_units->room == 0x501 && own(s, v) && v.bytes[0x35] == 4 &&
+         v.bytes[0x3a] == 14 && h(v.bytes + 0x5e) == 0x1005;
+}
+gh_scene_at_status gh_scene_at_move_r501_villager_002c0da8(gh_scene_at_manager *s, gh_at_native_unit v,
+                                                           const float position[3])
+{
+  if (!position || !r501_villager_area(s, v) || !resolve(s->native_units, v.handle)->linked)
+    return GH_AT_ARGUMENT;
+  float p[3];
+  memcpy(p, position, sizeof(p));
+  fenv_t prior;
+  if (feholdexcept(&prior))
+    return GH_AT_BOUNDS;
+  if (fesetround(FE_TONEAREST)) {
+    (void)fesetenv(&prior);
+    return GH_AT_BOUNDS;
+  }
+  volatile float left = p[0] - 1, right = p[0] + 1, near = p[2] - 1, far = p[2] + 1;
+  int finite = isfinite(left) && isfinite(right) && isfinite(near) && isfinite(far) && isfinite(p[1]);
+  if (fesetenv(&prior) || !finite)
+    return GH_AT_BOUNDS;
+  uint8_t *row = v.bytes;
+  wf(row + 8, p[1]);
+  wf(row + 20, left);
+  wf(row + 24, near);
+  wf(row + 28, left);
+  wf(row + 32, far);
+  wf(row + 36, right);
+  wf(row + 40, far);
+  wf(row + 44, right);
+  wf(row + 48, near);
+  return GH_AT_OK;
+}
+gh_scene_at_status gh_scene_at_unlink_r501_villager_002c2fd8(gh_scene_at_manager *s, gh_at_native_unit v)
+{
+  if (!r501_villager_area(s, v))
+    return GH_AT_ARGUMENT;
+  node *n = resolve(s->native_units, v.handle);
+  if (!n->linked)
+    return GH_AT_OK;
+  gh_at_link *link = &s->heads[1];
+  size_t visited = 0;
+  while (link->kind == GH_AT_LINK_UNIT) {
+    if (++visited > s->native_units->count)
+      return GH_AT_BOUNDS;
+    node *current = resolve(s->native_units, link->index);
+    if (!current || !current->linked)
+      return GH_AT_BOUNDS;
+    if (current == n) {
+      *link = n->next;
+      n->linked = 0;
+      n->next = (gh_at_link){GH_AT_LINK_END, 0};
+      return GH_AT_OK;
+    }
+    link = &current->next;
+  }
+  return GH_AT_BOUNDS;
+}
 
 gh_scene_at_status gh_scene_at_add_boss_message_002c2f90(gh_scene_at_manager *s,
  uint16_t room,gh_r207_allocation memory,const float position[3],gh_at_native_unit *output)

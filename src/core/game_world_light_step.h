@@ -20,8 +20,9 @@ gh_light_status gh_game_set_background_0030e5c0(gh_boot_work *,unsigned mode,uin
 gh_light_status gh_game_world_light_move_002d7560(gh_game_world_light *,gh_boot_work *,
  const gh_room_pools *,gh_camera_numeric_policy);
 enum { GH_WORLD_LIGHT_WAVE_SLOTS=48, GH_WORLD_LIGHT_WAVE_BYTES=0x14 };
-/* Scalar oscillator state is selected by dense light index, clamped at 47. */
-const uint8_t *gh_game_world_light_wave_002d9018(const gh_game_world_light *,unsigned index);
+/* Original signed SLTI only caps indices >=48 at47. The selected default
+ * light -1 aliases owner+706C; lower native indices remain unsupported. */
+const uint8_t *gh_game_world_light_wave_002d9018(const gh_game_world_light *,int32_t index);
 typedef gh_light_status (*gh_light_actor_view)(void *,uint32_t handle,gh_title_player_view *,uint32_t *frontier);
 typedef struct {const gh_scene_at_manager *scene_at;gh_light_actor_view actor_view;void *context;
  const gh_title_player_view *player;gh_game_mt *world_random;

@@ -120,46 +120,64 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
  if(frontier)*frontier=0;
  if(!model||!state||(state->owner&&state->owner!=model))return GH_ACTOR_MODEL_ARGUMENT;
  if(state->stage==4)return GH_ACTOR_MODEL_OK;
- if(model->native_identity!=model||!model->root.bytes||(model->root.original_vtable214!=0x41d220&&model->root.original_vtable214!=0x41b6a0&&model->root.original_vtable214!=0x422f90&&model->root.original_vtable214!=0x423230&&model->root.original_vtable214!=0x423338&&
-     model->root.original_vtable214!=0x423400&&model->root.original_vtable214!=0x423608&&
-     model->root.original_vtable214!=0x420fe0&&model->root.original_vtable214!=0x421848&&model->root.original_vtable214!=0x421938&&model->root.original_vtable214!=0x422858&&model->root.original_vtable214!=0x421d68&&model->root.original_vtable214!=0x421a08&&model->root.original_vtable214!=0x422a80&&model->root.original_vtable214!=0x4210d0&&model->root.original_vtable214!=0x4211d8&&model->root.original_vtable214!=0x4212e8&&
-     model->root.original_vtable214!=0x4205e0&&model->root.original_vtable214!=0x4206b0&&
-     model->root.original_vtable214!=0x420780&&model->root.original_vtable214!=0x420850&&
-     model->root.original_vtable214!=0x4238d8&&model->root.original_vtable214!=0x423c70&&
-     model->root.original_vtable214!=0x423d40&&
-     model->root.original_vtable214!=0x423e48&&model->root.original_vtable214!=0x423f58&&
-     model->root.original_vtable214!=0x424128&&model->root.original_vtable214!=0x4241f0&&!fragment_root(&model->root)&&
-     model->root.original_vtable214!=0x425c78&&model->root.original_vtable214!=0x425d48&&
-     model->root.original_vtable214!=0x424b68&&model->root.original_vtable214!=0x424c30&&
-     model->root.original_vtable214!=0x424e18&&model->root.original_vtable214!=0x424f28&&
-     model->root.original_vtable214!=0x425000&&model->root.original_vtable214!=0x4250f0&&
-     model->root.original_vtable214!=0x4251c0&&
-     model->root.original_vtable214!=0x4479c8&&
-     model->root.original_vtable214!=0x448ca0&&
-     !gh_enemy3031_model_retained(model)&&
-     model->root.original_vtable214!=0x44a528&&
-     model->root.original_vtable214!=0x4267f8&&
-     model->root.original_vtable214!=0x426e78&&
-     model->root.original_vtable214!=0x4275c8&&
-     model->root.original_vtable214!=0x427690&&
-     model->root.original_vtable214!=0x428090&&model->root.original_vtable214!=0x428588&&model->root.original_vtable214!=0x428160&&model->root.original_vtable214!=0x428228&&model->root.original_vtable214!=0x420ef0&&model->root.original_vtable214!=0x420920&&model->root.original_vtable214!=0x420d68&&model->root.original_vtable214!=0x421c80&&model->root.original_vtable214!=0x422308&&model->root.original_vtable214!=0x422498&&model->root.original_vtable214!=0x422770&&
-     model->root.original_vtable214!=0x4226a8&&model->root.original_vtable214!=0x422560&&model->root.original_vtable214!=0x4220b0&&model->root.original_vtable214!=0x422178&&model->root.original_vtable214!=0x4223d0&&model->root.original_vtable214!=0x421e38&&model->root.original_vtable214!=0x421f20&&model->root.original_vtable214!=0x421fe8&&
-     model->root.original_vtable214!=0x4237e8&&model->root.original_vtable214!=0x423700&&
-     model->root.original_vtable214!=0x423078&&model->root.original_vtable214!=0x4239c8&&model->root.original_vtable214!=0x423ab8&&
-     model->root.original_vtable214!=0x4243f0&&model->root.original_vtable214!=0x4244d8&&model->root.original_vtable214!=0x4245c0&&
-     model->root.original_vtable214!=0x425ac0&&model->root.original_vtable214!=0x425b90&&
-     model->root.original_vtable214!=0x427400&&
-     model->root.original_vtable214!=0x427a58&&
-     model->root.original_vtable214!=0x428c20&&model->root.original_vtable214!=0x4282f0&&model->root.original_vtable214!=0x4290c8&&
-     model->root.original_vtable214!=0x4296f0&&
-     model->root.original_vtable214!=0x429b88&&
-     model->root.original_vtable214!=0x420ca0&&model->root.original_vtable214!=0x421bb8&&model->root.original_vtable214!=0x4246a8&&
-     model->root.original_vtable214!=0x426180&&model->root.original_vtable214!=0x426268&&
-     model->root.original_vtable214!=0x422240&&model->root.original_vtable214!=0x4277b8&&
-     model->root.original_vtable214!=0x427880&&model->root.original_vtable214!=0x427b20&&
-     model->root.original_vtable214!=0x4272f8&&model->root.original_vtable214!=0x4283d8&&model->root.original_vtable214!=0x427cf0&&model->root.original_vtable214!=0x427f48&&model->root.original_vtable214!=0x427230&&model->root.original_vtable214!=0x427e60&&model->root.original_vtable214!=0x428a20&&model->root.original_vtable214!=0x428840&&model->root.original_vtable214!=0x428928&&model->root.original_vtable214!=0x42aa98)||
-    model->external_owner||model->external_parts||model->external_borrowers||model->sound_borrowers)
-  return retirement_error(frontier,0x1496c0);
+ if (model->native_identity != model || !model->root.bytes ||
+     (model->root.original_vtable214 != 0x41d220 && model->root.original_vtable214 != 0x41b6a0 &&
+      model->root.original_vtable214 != 0x422f90 && model->root.original_vtable214 != 0x423230 &&
+      model->root.original_vtable214 != 0x423338 && model->root.original_vtable214 != 0x423400 &&
+      model->root.original_vtable214 != 0x423608 && model->root.original_vtable214 != 0x420fe0 &&
+      model->root.original_vtable214 != 0x421848 && model->root.original_vtable214 != 0x421938 &&
+      model->root.original_vtable214 != 0x422858 && model->root.original_vtable214 != 0x421d68 &&
+      model->root.original_vtable214 != 0x421a08 && model->root.original_vtable214 != 0x422a80 &&
+      model->root.original_vtable214 != 0x4210d0 && model->root.original_vtable214 != 0x4211d8 &&
+      model->root.original_vtable214 != 0x4212e8 && model->root.original_vtable214 != 0x4205e0 &&
+      model->root.original_vtable214 != 0x4206b0 && model->root.original_vtable214 != 0x420780 &&
+      model->root.original_vtable214 != 0x420850 && model->root.original_vtable214 != 0x4238d8 &&
+      model->root.original_vtable214 != 0x423c70 && model->root.original_vtable214 != 0x423d40 &&
+      model->root.original_vtable214 != 0x423e48 && model->root.original_vtable214 != 0x423f58 &&
+      /* OM3B2 uses the same model retirement after its class destructor.
+      * Verify the factory allocation and kind, as the live vtable has changed. */
+      !(model->root.original_vtable214 == 0x428650u && model->root.size == 0x770u &&
+        (w(model->root.bytes + 0x2fc) >> 16) == 0x3b2u) &&
+      model->root.original_vtable214 != 0x424128 && model->root.original_vtable214 != 0x4241f0 &&
+      !fragment_root(&model->root) && model->root.original_vtable214 != 0x425c78 &&
+      model->root.original_vtable214 != 0x425d48 && model->root.original_vtable214 != 0x424b68 &&
+      model->root.original_vtable214 != 0x424c30 && model->root.original_vtable214 != 0x424e18 &&
+      model->root.original_vtable214 != 0x424f28 && model->root.original_vtable214 != 0x425000 &&
+      model->root.original_vtable214 != 0x4250f0 && model->root.original_vtable214 != 0x4251c0 &&
+      model->root.original_vtable214 != 0x4479c8 && model->root.original_vtable214 != 0x448ca0 &&
+      !gh_enemy3031_model_retained(model) && model->root.original_vtable214 != 0x44a528 &&
+      model->root.original_vtable214 != 0x4267f8 && model->root.original_vtable214 != 0x426e78 &&
+      model->root.original_vtable214 != 0x4275c8 && model->root.original_vtable214 != 0x427690 &&
+      model->root.original_vtable214 != 0x428090 && model->root.original_vtable214 != 0x428588 &&
+      model->root.original_vtable214 != 0x428160 && model->root.original_vtable214 != 0x428228 &&
+      model->root.original_vtable214 != 0x420ef0 && model->root.original_vtable214 != 0x420920 &&
+      model->root.original_vtable214 != 0x420d68 && model->root.original_vtable214 != 0x421c80 &&
+      model->root.original_vtable214 != 0x422308 && model->root.original_vtable214 != 0x422498 &&
+      model->root.original_vtable214 != 0x422770 && model->root.original_vtable214 != 0x4226a8 &&
+      model->root.original_vtable214 != 0x422560 && model->root.original_vtable214 != 0x4220b0 &&
+      model->root.original_vtable214 != 0x422178 && model->root.original_vtable214 != 0x4223d0 &&
+      model->root.original_vtable214 != 0x421e38 && model->root.original_vtable214 != 0x421f20 &&
+      model->root.original_vtable214 != 0x421fe8 && model->root.original_vtable214 != 0x4237e8 &&
+      model->root.original_vtable214 != 0x423700 && model->root.original_vtable214 != 0x423078 &&
+      model->root.original_vtable214 != 0x4239c8 && model->root.original_vtable214 != 0x423ab8 &&
+      model->root.original_vtable214 != 0x4243f0 && model->root.original_vtable214 != 0x4244d8 &&
+      model->root.original_vtable214 != 0x4245c0 && model->root.original_vtable214 != 0x425ac0 &&
+      model->root.original_vtable214 != 0x425b90 && model->root.original_vtable214 != 0x427400 &&
+      model->root.original_vtable214 != 0x427a58 && model->root.original_vtable214 != 0x428c20 &&
+      model->root.original_vtable214 != 0x4282f0 && model->root.original_vtable214 != 0x4290c8 &&
+      model->root.original_vtable214 != 0x4296f0 && model->root.original_vtable214 != 0x429b88 &&
+      model->root.original_vtable214 != 0x420ca0 && model->root.original_vtable214 != 0x421bb8 &&
+      model->root.original_vtable214 != 0x4246a8 && model->root.original_vtable214 != 0x426180 &&
+      model->root.original_vtable214 != 0x426268 && model->root.original_vtable214 != 0x422240 &&
+      model->root.original_vtable214 != 0x4277b8 && model->root.original_vtable214 != 0x427880 &&
+      model->root.original_vtable214 != 0x427b20 && model->root.original_vtable214 != 0x4272f8 &&
+      model->root.original_vtable214 != 0x4283d8 && model->root.original_vtable214 != 0x427cf0 &&
+      model->root.original_vtable214 != 0x427f48 && model->root.original_vtable214 != 0x427230 &&
+      model->root.original_vtable214 != 0x427e60 && model->root.original_vtable214 != 0x428a20 &&
+      model->root.original_vtable214 != 0x428840 && model->root.original_vtable214 != 0x428928 &&
+      model->root.original_vtable214 != 0x42aa98) ||
+     model->external_owner || model->external_parts || model->external_borrowers || model->sound_borrowers)
+   return retirement_error(frontier, 0x1496c0);
  struct gh_actor_model_nodes *nodes=model->nodes;
  if(!state->stage){
   if(!model->ready||!nodes||nodes->allocated!=nodes->complete||

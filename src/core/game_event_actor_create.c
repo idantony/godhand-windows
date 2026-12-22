@@ -218,6 +218,12 @@ int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
     if(code)return 0;
+    /*EV5B row2 is the original OM6F prop, Event.rel1A30 category0.
+     * Reuse the same native prop factory/ExtraInitialize path as EV2A/B. */
+    if (event == 0x5a)
+      return row == 8 && source == 0x36f;
+    if (event == 0x5b)
+      return row == 2 && source == 0x36f;
     if(event==0x2b){
         if(row==6)return source==0x321;
         return (row==7&&source==0x366)||(row==8&&source==0x367);
@@ -227,12 +233,23 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
-    if(event==0x21)return row==7&&source==0x260&&!code;
-    if(event==0x3a)return row==5&&source==0x278&&!code;
-    if((event==0x2a||event==0x2b)&&row>=3&&row<=5){
-        static const uint16_t kinds[]={0x208,0x20b,0x21c};
-        return source==kinds[row-3]&&!code;
-    }
+  /* Original EV5B actor-info has two EM17 instances, codes0/1.
+     * The selected EmdManager pack supplies the real model occurrence;
+     * retain the existing room-source capture and complete actor lifecycle. */
+  if (event == 0x5a && row >= 3 && row <= 7) {
+    static const uint16_t kinds[] = {0x202, 0x203, 0x216, 0x217, 0x217};
+    return source == kinds[row - 3] && code == (row == 7);
+  }
+  if (event == 0x5b)
+    return row < 2 && source == 0x217 && code == row;
+  if (event == 0x21)
+    return row == 7 && source == 0x260 && !code;
+  if (event == 0x3a)
+    return row == 5 && source == 0x278 && !code;
+  if ((event == 0x2a || event == 0x2b) && row >= 3 && row <= 5) {
+    static const uint16_t kinds[] = {0x208, 0x20b, 0x21c};
+    return source == kinds[row - 3] && !code;
+  }
     if(event==0x2c&&row<4){
         static const uint16_t kinds[]={0x200,0x202,0x20a,0x2a2};
         return source==kinds[row]&&!code;

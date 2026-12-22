@@ -13,7 +13,17 @@ gh_scene_placement_status gh_om3eb_initialize_001bf4e0(gh_om_init_state*s,gh_om_
  uint32_t flags=word(o->view.bytes+0x5b8)&~0x40u;memcpy(o->view.bytes+0x5b8,&flags,4);*out=1;return GH_PLACE_OK;
 }
 gh_scene_placement_status gh_om3eb_set_position_001b7e50(gh_om_object*o,const float pos[4]){
- if(!o||!pos||!o->runtime_created||o->runtime_kind!=0x3eb||!o->view.bytes||o->view.size<0x5bc||!o->view.alias_f0)return GH_PLACE_ARGUMENT;
- uint8_t*p=o->view.bytes;uintptr_t a=(uintptr_t)o->view.alias_f0,base=(uintptr_t)p;if(a<base||a-base>o->view.size||12>o->view.size-(a-base))return GH_PLACE_BOUNDS;
- memmove(p+0x490,pos,12);memmove(o->view.alias_f0,p+0x490,12);uint32_t flags=word(p+0x5b8)|0x10u;memcpy(p+0x5b8,&flags,4);return GH_PLACE_OK;
+  if (!o || !pos || !o->runtime_created ||
+      (o->runtime_kind != 0x3eb && !(o->runtime_kind == 0x3b2 && o->view.original_vtable214 == 0x428650)) ||
+      !o->view.bytes || o->view.size < 0x5bc || !o->view.alias_f0)
+    return GH_PLACE_ARGUMENT;
+  uint8_t *p = o->view.bytes;
+  uintptr_t a = (uintptr_t)o->view.alias_f0, base = (uintptr_t)p;
+  if (a < base || a - base > o->view.size || 12 > o->view.size - (a - base))
+    return GH_PLACE_BOUNDS;
+  memmove(p + 0x490, pos, 12);
+  memmove(o->view.alias_f0, p + 0x490, 12);
+  uint32_t flags = word(p + 0x5b8) | 0x10u;
+  memcpy(p + 0x5b8, &flags, 4);
+  return GH_PLACE_OK;
 }

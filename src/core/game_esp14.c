@@ -1329,10 +1329,32 @@ gh_effect_status gh_esp14_move_after_base_002f2250(gh_esp14_instance *s,
     return fesetenv(&env) ? GH_EFFECT_UNSUPPORTED : status;
 }
 
+/* EV5A EST9 group1 has seven true OM500 part0 rows; group2 has seven
+ * root(-2) rows. Full original payloads keep this separate from arbitrary
+ * nested part selectors while sharing the native OM500 lifetime proof. */
+static int ev5a_nested_om500_record(gh_effect_view record)
+{
+  if (!record.bytes || record.size != 0x2f0)
+    return 0;
+  static const uint64_t hashes[] = {
+      UINT64_C(0xaada3c151e239f42), UINT64_C(0x2279a9ccf807905e), UINT64_C(0xae23e43f26202577),
+      UINT64_C(0xb3581c696dfc091f), UINT64_C(0xe8690b7d9fe06101), UINT64_C(0x0ffc5378be1e6514),
+      UINT64_C(0x74a8ace7d989758a), UINT64_C(0x17905a79c3abae5c), UINT64_C(0x884b4c948786a1ad),
+      UINT64_C(0x8d3c92c213fdf6f0), UINT64_C(0xa7e589d1705d17b7), UINT64_C(0xea3ac456032be88f),
+      UINT64_C(0x7dae839b175ab587), UINT64_C(0xf8c789f1d5182fb2)};
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (unsigned i = 0; i < 0x2f0; i++)
+    hash = (hash ^ record.bytes[i]) * UINT64_C(1099511628211);
+  for (unsigned i = 0; i < sizeof(hashes) / sizeof(*hashes); i++)
+    if (hash == hashes[i])
+      return 1;
+  return 0;
+}
 int gh_esp14_nested_sprite_is_bound(gh_effect_view record, const gh_title_player_view *actor,
     const gh_title_player_view *selector) {
     if (!record.bytes || record.size < 0x2f0 ||
-        record.bytes[0x136] != 1 || record.bytes[0xbe] != 0xfe ||
+        (!ev5a_nested_om500_record(record) &&
+         (record.bytes[0x136] != 1 || record.bytes[0xbe] != 0xfe)) ||
         !actor || !selector || actor != selector || !actor->bytes || actor->size < 0x4e0)
         return 0;
     const uint8_t *r=record.bytes;
@@ -1340,7 +1362,18 @@ int gh_esp14_nested_sprite_is_bound(gh_effect_view record, const gh_title_player
      * before their own original ground projection. */
     const int ground_splash=r[0x133]==0x1a&&r[0x12e]==132&&
         word(r)==0x1efe0010u&&word(r+4)==0x00802000u;
-    if(r[0x133]&&!ground_splash)return 0;
+    /* EV5B EST5 rows3/4 are original nested copies15. They inherit
+     * the real ESP14 OM500 target through signed part -2, including the
+     * retained44B840->41ECA0 lifetime, just like nested sprite0. */
+    int event_copies15 = 0;
+    if (record.size == 0x2f0 && r[0x133] == 0x15) {
+      uint64_t hash = UINT64_C(14695981039346656037);
+      for (unsigned i = 0; i < 0x2f0; i++)
+        hash = (hash ^ r[i]) * UINT64_C(1099511628211);
+      event_copies15 = hash == UINT64_C(0x8e58ff447ac20305) || hash == UINT64_C(0x389b083a51cec900);
+    }
+    if (r[0x133] && !ground_splash && !event_copies15)
+      return 0;
     const uint32_t vtable = word(actor->bytes + 0x214);
     const int retained = vtable == 0x41eca0 && (word(actor->bytes + 0x250) & 0x80000000u);
     return actor->original_vtable214 == 0x44b840 && (vtable == 0x44b840 || retained) &&
@@ -1360,18 +1393,34 @@ gh_effect_status gh_esp14_nested_emitter_pose_00302bb4(gh_game_effects *effects,
         canonical.serial != v->serial || canonical.payload != v->payload ||
         canonical.actor != v->actor || canonical.record.bytes != v->record.bytes)
         return GH_EFFECT_ARGUMENT;
-    /* 302B44 selects the other actor/translation branch when record bit22
-     * is set. 302BC8 and 302BDC append the explicit config pose to +80. */
-    if (word(v->record.bytes + 4) & 0x400000u) return GH_EFFECT_UNSUPPORTED;
-    for (unsigned i = 0; i < 3; ++i) {
-        if ((word(v->payload + 0x1b0 + i * 4) & 0x7fffffffu) ||
-            (word(v->payload + 0x1c0 + i * 4) & 0x7fffffffu)) {
-            *frontier = 0x147728;
-            return GH_EFFECT_UNSUPPORTED;
-        }
-    }
-    float matrix[16], angles[3];
-    memcpy(matrix, v->actor->bytes + 0x80, sizeof(matrix));
+    /* Original302B58 takes root orientation and selected-source B0
+     * translation when bit22 is set. 302BB4 copies the selected source's
+     * full matrix otherwise. For -2 both sources are the true OM500 root;
+     * EV5A group1 selects its actual part0, not a root substitute. */
+    const int part = (int8_t)v->record.bytes[0xbe];
+    const uint8_t *selected = v->actor->bytes;
+    if (part >= 0) {
+      const gh_actor_part *actual = NULL;
+      if (!v->model || !v->part || v->model != canonical.model || v->part != canonical.part ||
+          !v->model->ready || !v->model->parts_ready || v->model->root.bytes != v->actor->bytes ||
+          gh_actor_model_part_at(v->model, (unsigned)part, &actual) || actual != v->part || !actual->bytes)
+        return GH_EFFECT_ARGUMENT;
+      selected = actual->bytes;
+    } else if (part != -2 || v->model || v->part)
+      return GH_EFFECT_ARGUMENT;
+    float matrix[16], angles[3], offset[16], translation[3], rotation[3];
+    if (word(v->record.bytes + 4) & 0x400000u) {
+      memcpy(matrix, v->actor->bytes + 0x80, sizeof(matrix));
+      memcpy(matrix + 12, selected + 0xb0, 12);
+      matrix[15] = 1;
+    } else
+      memcpy(matrix, selected + 0x80, sizeof(matrix));
+    memcpy(rotation, v->payload + 0x1b0, 12);
+    memcpy(translation, v->payload + 0x1c0, 12);
+    static const float unit[3] = {1, 1, 1};
+    if (gh_actor_matrix_compose_00147a48(translation, rotation, unit, 0, offset, policy, frontier) ||
+        gh_actor_matrix_product_00147548(matrix, offset, matrix, policy, frontier))
+      return GH_EFFECT_UNSUPPORTED;
     *frontier = 0x147c88;
     if (gh_actor_matrix_extract_euler_00147c88(matrix, atan_coeff, angles, policy, frontier))
         return GH_EFFECT_UNSUPPORTED;

@@ -177,7 +177,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                  * the Init's64C sequence is a different original argument.
                  * Exit433E70 ->210B14/210B34 returns7B4/7B8 or414/418. */
               const int em03 = dependency == 0x202 || dependency == 0x203 || dependency == 0x216 ||
-                               dependency == 0x229 || dependency == 0x22a || dependency == 0x24b;
+                               dependency == 0x229 || dependency == 0x22a || dependency == 0x24b ||
+                               (dependency == 0x217 && gh_r501_em17_binding(&motion->b));
               const int tall =
                   dependency == 0x21b || dependency == 0x22d || dependency == 0x248 || dependency == 0x24c;
               if (appearance == 24 && enter) {

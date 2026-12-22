@@ -69,7 +69,8 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
  /* 2A86A0 carries the original actor scale for each mirrored knockdown row. */
  const int mirrored_knockdown=(w(emitter.payload+0x1e8)&0x80u)&&
     gh_effect_knockdown_emitter_is_bound(&emitter);
- return gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, &emitter) ||
+ return gh_effect_r501_cannon_emitter_is_bound(c->b.storage.effects,&emitter) ||
+        gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, &emitter) ||
         final_world_nested_scale(c, &emitter) || mirrored_knockdown ||
         gh_effect_em00_attack_emitter_is_bound(&emitter) ||
         gh_effect_stamp19_attack_part_is_bound(&emitter) ||
@@ -163,6 +164,8 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
  const float scale = floating(source + 0x1e0);
  if (!authored_actor_scale(c, scale) ||
      (scale != 1.0f && part < 0 && !final_world_nested_scale(c, emitter) &&
+      /* R501 5418 supplies a world-space impact at twice the authored size. */
+      !(part == -1 && scale == 2.0f && gh_effect_r501_cannon_emitter_is_bound(c->b.storage.effects, emitter)) &&
       !gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter) &&
       !gh_effect_r704_esp10_nested_emitter_bound(c->b.storage.effects, emitter) &&
       !gh_effect_r704_actor_root_emitter_bound(c->b.storage.effects, emitter) &&
@@ -600,16 +603,29 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
  }
  if(view.type==0x15&&c->stage==10){
   /* With authored detach delay zero, 2F2898 records the world position. */
+  /* Stage 2 can attach the new sprite to a parent on this same tick.
+   * A type 15 child checks both serials, so refresh the view before validating it. */
+  if (gh_effect_create_esp_at(b->storage.effects, c->slot, &view) || view.serial != c->serial ||
+      view.emitter_slot != c->emitter_slot || view.emitter_serial != c->emitter_serial ||
+      view.payload != p || view.type != 0x15)
+    return fail(c, 0x2f2898, GH_EFFECT_ARGUMENT);
   const unsigned count=gh_effect_esp_type15_copies(b->storage.effects,&view);
   if (!count || w(p + 0xf0) != 0x44ef08u ||
-      (p[0x103] && !(p[0x103] == 255 && gh_effect_r406_attack_esp_is_bound(b->storage.effects, &view))) ||
+      /* Child+103 is EST+BF, not its parent's part selector EST+BE.
+       * EV5B has BE=-2 (real OM500), BF=-1 (original local detach). */
+      (p[0x103] &&
+       !(p[0x103] == 255 && (gh_effect_r406_attack_esp_is_bound(b->storage.effects, &view) ||
+                             gh_effect_r501_cannon_esp_is_bound(b->storage.effects, &view) ||
+                             gh_esp14_nested_sprite_is_bound(view.record, view.actor, view.selector)))) ||
       w(r + 0x16c) || w(r + 0x170) || w(r + 0x18c) != count - 1 ||
       (w(p + 0x23a) != 0x00240000u && w(r + 0x13c) != 0x3e4ccccdu &&
        !gh_effect_em6a_entry_esp_is_bound(b->storage.effects, &view) &&
        !gh_effect_r406_attack_esp_is_bound(b->storage.effects, &view) &&
        !gh_effect_event_ev25_copies15_bound(b->storage.effects, &view) &&
-       !(((count==13&&(w(p+0x23a)==0x001100bdu||w(p+0x23a)==0x001200bdu))||(count==17&&w(p+0x23a)==0x001400bdu))&&!w(p+0x10c)&&
-         gh_effect_registered_object_esp_is_bound(b->storage.effects, &view))))
+       !gh_effect_r501_cannon_esp_is_bound(b->storage.effects, &view) &&
+       !(((count == 13 && (w(p + 0x23a) == 0x001100bdu || w(p + 0x23a) == 0x001200bdu)) ||
+          (count == 17 && w(p + 0x23a) == 0x001400bdu)) &&
+         !w(p + 0x10c) && gh_effect_registered_object_esp_is_bound(b->storage.effects, &view))))
     return fail(c, 0x2f2898, GH_EFFECT_UNSUPPORTED);
   uint32_t pc=0;
   float origin[4];

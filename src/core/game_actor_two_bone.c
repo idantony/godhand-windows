@@ -70,6 +70,81 @@ static float asin_original(float x){
  else{uint32_t bitsroot;memcpy(&bitsroot,&root,4);float truncated=bits(bitsroot&0xfffff000u),correction=divide(sub(t,mul(truncated,truncated)),add(root,truncated));float v=sub(mul(add(root,root),divide(p,q)),sub(lo,add(correction,correction)));float w=sub(bits(0x3f490fdb),add(truncated,truncated));result=sub(bits(0x3f490fdb),sub(v,w));}
  return raw&0x80000000u?-result:result;
 }
+/* Source15A878 and15A3E8. Inputs are the caller's already-normalized
+ * vectors; the original clamps the dot but does not renormalize them. */
+gh_actor_motion_status gh_actor_vector_rotation_euler_0015a878(const float *a, const float *b,
+                                                               const float *coeff, float *out,
+                                                               gh_static_transform_policy policy,
+                                                               uint32_t *frontier)
+{
+  if (!a || !b || !coeff || !out || !frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = 0;
+  if (policy != GH_STATIC_BINARY32_REFERENCE) {
+    *frontier = 0x15a878;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  for (unsigned i = 0; i < 3; i++)
+    if (!isfinite(a[i]) || !isfinite(b[i])) {
+      *frontier = 0x15a878;
+      return GH_ACTOR_MOTION_BOUNDS;
+    }
+  fenv_t env;
+  if (feholdexcept(&env))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  if (fesetround(FE_TONEAREST)) {
+    (void)fesetenv(&env);
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  gh_actor_motion_status status = GH_ACTOR_MOTION_UNSUPPORTED;
+  float result[3], q[4];
+  float dot = add(add(mul(a[0], b[0]), mul(a[1], b[1])), mul(a[2], b[2]));
+  if (dot < -1)
+    dot = -1;
+  if (dot > 1)
+    dot = 1;
+  float t = add(dot, 1), root = sqrtf(add(t, t));
+  if (!(root > 0) || !isfinite(root)) {
+    *frontier = 0x15a954;
+    goto done;
+  }
+  float inverse = divide(1, root);
+  q[0] = mul(sub(mul(a[1], b[2]), mul(a[2], b[1])), inverse);
+  q[1] = mul(sub(mul(a[2], b[0]), mul(a[0], b[2])), inverse);
+  q[2] = mul(sub(mul(a[0], b[1]), mul(a[1], b[0])), inverse);
+  q[3] = mul(root, .5f);
+  float xx = add(q[0], q[0]), yy = add(q[1], q[1]), zz = add(q[2], q[2]);
+  float pitch = -sub(mul(q[0], zz), mul(q[3], yy));
+  if (pitch > 1)
+    pitch = 1;
+  if (pitch < -1)
+    pitch = -1;
+  result[1] = asin_original(pitch);
+  if (result[1] < bits(0x3fc90fdb) && result[1] > bits(0xbfc90fdb)) {
+    result[0] =
+        atan_original(add(mul(q[1], zz), mul(q[3], xx)), sub(1, add(mul(q[0], xx), mul(q[1], yy))), coeff);
+    result[2] =
+        atan_original(add(mul(q[0], yy), mul(q[3], zz)), sub(1, add(mul(q[1], yy), mul(q[2], zz))), coeff);
+  } else {
+    result[0] =
+        atan_original(sub(mul(q[0], yy), mul(q[3], zz)), sub(1, add(mul(q[0], xx), mul(q[2], zz))), coeff);
+    if (result[1] <= bits(0xbfc90fdb))
+      result[0] = -result[0];
+    result[2] = 0;
+  }
+  for (unsigned i = 0; i < 3; i++)
+    if (!isfinite(result[i])) {
+      *frontier = 0x15a3e8;
+      goto done;
+    }
+  status = GH_ACTOR_MOTION_OK;
+done:
+  if (fesetenv(&env))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  if (!status)
+    memcpy(out, result, 12);
+  return status;
+}
 /* Actual15A590 ->15A040 ->15A3E8, bounded original small-angle arm.
  * Share the same original sine/asin/atan kernels as native two-bone math. */
 static int roll_cosine_003a18f0(float x,float *out)

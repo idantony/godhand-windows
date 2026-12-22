@@ -15,10 +15,13 @@ static gh_light_status fail(gh_game_world_light*s,uint32_t pc,int detail,gh_ligh
 typedef struct {uint8_t *bytes;uint32_t flags;uint8_t write_flags,write_area,area;} model_plan;
 typedef struct {uint32_t area,cached_area,cached_row;const uint8_t *fog;} fog_plan;
 
-const uint8_t *gh_game_world_light_wave_002d9018(const gh_game_world_light *s,unsigned index)
+const uint8_t *gh_game_world_light_wave_002d9018(const gh_game_world_light *s,int32_t index)
 {
+ if(!s||index < -1)return NULL;
  if(index>=GH_WORLD_LIGHT_WAVE_SLOTS)index=GH_WORLD_LIGHT_WAVE_SLOTS-1;
- return s->scalar+0x7080+(size_t)index*GH_WORLD_LIGHT_WAVE_BYTES;
+ /* 2D9018 uses signed SLTI, so -1 is not clamped to slot47. */
+ return s->scalar+(index<0?0x7080-GH_WORLD_LIGHT_WAVE_BYTES:
+                          0x7080+(size_t)index*GH_WORLD_LIGHT_WAVE_BYTES);
 }
 
 typedef struct {

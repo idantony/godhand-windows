@@ -28,6 +28,7 @@
 #include "game_actor_sequence.h"
 #include "game_player_square_attack.h"
 #include "game_actor_motion_step.h"
+#include "game_actor_motion_r701_walk.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_r704.h"
@@ -5178,6 +5179,7 @@ static int late_wall_sequence_live(const struct voice *v)
 }
 #include "se_voice_r804_entry.inc"
 #include "se_voice_r805_attack.inc"
+#include "se_voice_r501_em17_attack.inc"
 #include "se_voice_r701_em26_attack.inc"
 #include "se_voice_r605_attack.inc"
 #include "se_voice_r805_entry.inc"
@@ -5205,6 +5207,9 @@ static int late_wall_sequence_live(const struct voice *v)
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if(r501_em17_attack_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r501_em17_attack_voice(v,origin,sample->data);
   if (r804_hold54_voice(v, origin, NULL) || r804_player17_pcm_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 &&
@@ -8358,13 +8363,32 @@ static int r702_take19_critical_birth(const struct voice *v)
          w(p + 0x17b4) == 20 && h(p + 0x17ca) == 10 && w(p + 0x54c) == 0x40400000u;
 }
 
+#include "game_actor_motion_r803_em2c_take19.h"
+/*20BCE8 retains the registered1134 attack while the amplified Take19
+ * survives.271D5C issues the same CORE01/121 pair as the lethal path;
+ * the subsequent 24C0F0 reaction will replace this C1. */
+static int r803_surviving_amplified_critical(const struct voice *v)
+{
+  const gh_actor_model *model = v ? v->model : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (!e || !m || !v->direct_request || !v->source_owner || v->part_index != -1 || v->requested_bank ||
+      (v->requested_program != 1 && v->requested_program != 0x121) || !gh_r803_em2c_take19_binding(&m->b) ||
+      m->b.model != model)
+    return 0;
+  const uint8_t *a = model->root.bytes;
+  return w(a + 0x2f4) == 0x0101u && (h(a + 0x3ac) & 0x100u) && h(a + 0x54a) > 0 && h(a + 0x54a) < 0x8000u &&
+         w(a + 0x17b4) == 20 && w(a + 0x17ac) == h(a + 0x54a) + 20u && w(a + 0x17ac) <= h(a + 0x548) &&
+         a[0x17c3] == 1 && !m->start_frame_bits && m->blend_frames == 10 && m->flags == 2 &&
+         gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) && gh_r803_em2c_take19_pair(m, NULL);
+}
 static int registered_critical_birth(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
- if(registered_r104_lethal_critical(v)||r702_take19_critical_birth(v))return 1;
+ if(registered_r104_lethal_critical(v)||r702_take19_critical_birth(v)||r803_surviving_amplified_critical(v))return 1;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
  if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m)||gh_enemy_r302_critical_post(m)||
     (r103_em0a_voice_actor(v)&&(gh_enemy_md2_charge_critical_post(m)||gh_enemy_md2_heat_critical_post(m))))return 1;
@@ -9075,6 +9099,11 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
  if(rock_origin){candidate.registered_r206_rock=2;candidate.requested_bank=2;candidate.requested_program=program;}
  const int r806=bank==2&&program==0x109&&!archive&&r806_internal_bank(s->registry);
  const int empty_load=bank==0&&program==0x122;
+ const char *ship_path = NULL;
+ const int ship_cue = ((bank == 0 && (program == 0x104 || program == 0x5b)) ||
+                       (bank == 2 && (program == 0x50 || program == 0xf0 || program == 0xf1))) &&
+                      !gh_audio_external_path(s->registry, 2, &ship_path) && ship_path &&
+                      !strcmp(ship_path, "se/r501.afs");
  const int results_count=bank==0&&program==0x165;
  const int r101_side_door=bank==2&&program==3&&archive&&!strcmp(archive,"se/r101.afs");
  const int r204_unlock=bank==2&&program==0x14&&!archive&&r204_internal_bank(s->registry);
@@ -9089,7 +9118,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
  const int stage2_unlock=r206_lever||r204_unlock||r205_unlock||r300_unlock||r303_unlock||r304_unlock||r600_unlock||
    (bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r200.afs"));
  if ((!r806 && !rock_origin && !title && !sequence && !empty_load && !results_count && !gate_loop &&
-      !gate_close && !r101_side_door && !stage2_unlock && !wave_arrival && !bridge_wobble &&
+      !gate_close && !r101_side_door && !stage2_unlock && !wave_arrival && !bridge_wobble && !ship_cue &&
       (bank || (program != 0x2d && program != 0x15e && program != 0x15f && program != 0x160 &&
                 program != 0x161))) ||
      arg3 != -1 || arg4 != -1 || flags || delay)
@@ -9132,25 +9161,59 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
     return unsupported(s, 0x2cdff0);
  }else if(r806){
   if(!s->origin_scene_bound||!r806_origin_loop(s->registry,bank,program,p))return unsupported(s,0x2cdff0);
- }else if(bridge_wobble){
-  if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
-  if(w(p)!=0x001e0002u||w(p+4)!=0x02260002u||w(p+8)!=0x5au||w(p+12)!=0x00200000u||
-     w(p+16)!=0x00780078u||w(p+20)!=0x005a0040u||w(p+24)!=0x0080ff80u||w(p+28)||
-     w(p+32)!=0x00030004u||w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))return unsupported(s,0x2cdff0);
-  gh_sound_span sample,tail;
-  if(gh_audio_sample_at(s->registry,2,2,&sample,&tail)||sample.size!=16||w(sample.data)!=0x2b80u||
-     w(sample.data+4)!=16000u||w(sample.data+8)!=0x5fc080ffu||w(sample.data+12))return unsupported(s,0x35fc);
- }else if(r101_side_door){
-  if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
-  if(w(p)!=0x00030002u||w(p+4)!=0x02170001u||w(p+8)!=0x250u||
-     w(p+12)!=0x00200000u||w(p+16)!=0x007f007fu||w(p+20)!=0x005a0040u||
-     w(p+24)!=0x0080ff00u||w(p+28)!=0x00070000u||w(p+32)!=0x000a0004u||
-     w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))return unsupported(s,0x2cdff0);
-  gh_sound_span descriptor,tail;
-  if(gh_audio_sample_at(s->registry,bank,1,&descriptor,&tail)!=GH_AUDIO_OK||
-     descriptor.size!=16||w(descriptor.data)!=0x1e00||w(descriptor.data+4)!=14000||
-     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))
-   return unsupported(s,0x35fc);
+ } else if (ship_cue) {
+   /* REL 6218 fires CORE:104. 5154/52B8 choose a splash or a solid impact.
+   * These are program descriptors. Sample data remains in the loaded banks. */
+   static const uint32_t cue[][12] = {
+       {0x01040000, 0x02000081, 0x264, 0x00230000, 0x007f007f, 0x005a0040, 0, 0x00ff0000, 0x00060005, 0,
+        0xffff, 0},
+       {0x005b0000, 0x04020040, 0x278, 0x00200000, 0x007f007f, 0x005a0040, 0x0100ff00, 0x00050000, 4, 0,
+        0xffff, 0},
+       {0x00500002, 0x02170001, 0x254, 0x00200000, 0x00780078, 0x005a0040, 0x0080ff00, 0, 0x00030004, 0x300,
+        0xffff, 0},
+       /* Actual get_program(bank2,F0/F1); first word is stamped bank/program.
+    * F0 sample3 has SDK pitch offset range[0,512], F1 sample4 has none. */
+       {0x00f00002, 0x021e0003, 0x5a, 0x00230000, 0x00780078, 0x005a0040, 0x02000000, 0x00ff0000,
+        0x00030004, 0, 0xffff, 0},
+       {0x00f10002, 0x02200004, 0x64, 0x00230000, 0x00640064, 0x005a0040, 0, 0x00ff0000, 4, 0, 0xffff, 0}};
+   static const unsigned address[] = {0x32030, 0x436f0, 0x5140, 0x3480, 0x11e0},
+                         rate[] = {20000, 18000, 16000, 16000, 16000};
+   unsigned row = bank == 2 ? (program == 0x50 ? 2 : program == 0xf0 ? 3 : 4) : program == 0x104 ? 0 : 1;
+   if (!s->origin_scene_bound || s->origin_seh || s->origin_seh_size)
+     return unsupported(s, 0x2cae10);
+   for (unsigned j = 0; j < 12; j++)
+     if (w(p + 4 * j) != cue[row][j])
+       return unsupported(s, 0x2cdff0);
+   gh_sound_span sample, tail;
+   if (gh_audio_sample_at(s->registry, bank, h(p + 4), &sample, &tail) || sample.size != 16 ||
+       w(sample.data) != address[row] || w(sample.data + 4) != rate[row] ||
+       w(sample.data + 8) != 0x5fc080ffu || w(sample.data + 12))
+     return unsupported(s, 0x35fc);
+ } else if (bridge_wobble) {
+   if (!s->origin_scene_bound || s->origin_seh || s->origin_seh_size)
+     return unsupported(s, 0x2cae10);
+   if (w(p) != 0x001e0002u || w(p + 4) != 0x02260002u || w(p + 8) != 0x5au || w(p + 12) != 0x00200000u ||
+       w(p + 16) != 0x00780078u || w(p + 20) != 0x005a0040u || w(p + 24) != 0x0080ff80u || w(p + 28) ||
+       w(p + 32) != 0x00030004u || w(p + 36) != 0x300u || w(p + 40) != 0xffffu || w(p + 44))
+     return unsupported(s, 0x2cdff0);
+   gh_sound_span sample, tail;
+   if (gh_audio_sample_at(s->registry, 2, 2, &sample, &tail) || sample.size != 16 ||
+       w(sample.data) != 0x2b80u || w(sample.data + 4) != 16000u || w(sample.data + 8) != 0x5fc080ffu ||
+       w(sample.data + 12))
+     return unsupported(s, 0x35fc);
+ } else if (r101_side_door) {
+   if (!s->origin_scene_bound || s->origin_seh || s->origin_seh_size)
+     return unsupported(s, 0x2cae10);
+   if (w(p) != 0x00030002u || w(p + 4) != 0x02170001u || w(p + 8) != 0x250u || w(p + 12) != 0x00200000u ||
+       w(p + 16) != 0x007f007fu || w(p + 20) != 0x005a0040u || w(p + 24) != 0x0080ff00u ||
+       w(p + 28) != 0x00070000u || w(p + 32) != 0x000a0004u || w(p + 36) != 0x300u ||
+       w(p + 40) != 0xffffu || w(p + 44))
+     return unsupported(s, 0x2cdff0);
+   gh_sound_span descriptor, tail;
+   if (gh_audio_sample_at(s->registry, bank, 1, &descriptor, &tail) != GH_AUDIO_OK ||
+       descriptor.size != 16 || w(descriptor.data) != 0x1e00 || w(descriptor.data + 4) != 14000 ||
+       w(descriptor.data + 8) != 0x5fc080ffu || w(descriptor.data + 12))
+     return unsupported(s, 0x35fc);
  } else if (wave_arrival) {
    const int second = program == 0xc1;
    if (!s->origin_scene_bound || w(p) != ((uint32_t)program << 16 | 2u) ||
@@ -9252,9 +9315,14 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
      return unsupported(s, 0x2cae10);
  } else if (p[6] || p[7] != 4 || p[8] != 120 || p[9] || h(p + 0xe) != 0x23 || w(p + 0x20))
    return unsupported(s, 0x2cdff0);
- if(!rock_origin&&!sequence&&!gate_close&&!r101_side_door&&!stage2_unlock&&!bridge_wobble&&(h(p+0x10)!=h(p+0x12)||h(p+0x14)!=64||h(p+0x16)!=90||(!empty_load&&!results_count&&w(p+0x18))||h(p+0x1c)||h(p+0x28)!=65535||h(p+0x2a)||w(p+0x2c)))return unsupported(s,0x2cdff0);
+ if (!rock_origin && !sequence && !gate_close && !r101_side_door && !stage2_unlock && !bridge_wobble &&
+     !ship_cue &&
+     (h(p + 0x10) != h(p + 0x12) || h(p + 0x14) != 64 || h(p + 0x16) != 90 ||
+      (!empty_load && !results_count && w(p + 0x18)) || h(p + 0x1c) || h(p + 0x28) != 65535 ||
+      h(p + 0x2a) || w(p + 0x2c)))
+   return unsupported(s, 0x2cdff0);
  if (!r806 && !rock_origin && !title && !sequence && !gate_loop && !gate_close && !r101_side_door &&
-     !stage2_unlock && !wave_arrival && !bridge_wobble && (h(p + 0x1e) != 255 || w(p + 0x24)))
+     !stage2_unlock && !wave_arrival && !bridge_wobble && !ship_cue && (h(p + 0x1e) != 255 || w(p + 0x24)))
    return unsupported(s, 0x2cdff0);
  if(bank==0&&program==0x15f&&(h(p+4)!=171||h(p+0x10)!=75))
   return unsupported(s,0x2cdff0);
@@ -9269,9 +9337,19 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
    .sample_slot=h(p+0x28),.rate=48000,.pitch_q12=4096,.pending=1,.channel=NONE,.stop_current=0x7f00};
  }else{
   result=prepare_pcm(s,bank,program,p,&candidate);if(result)return result;
-  if (r600_unlock) {
+  if (r600_unlock || ship_cue) {
     memcpy(candidate.descriptor, p, sizeof(candidate.descriptor));
     candidate.flags18 = p[0x20];
+    if (ship_cue) {
+      /* Same2CBF78/2CE588 field construction as attached voices.
+       * CORE104 retains flags5; others4. Only room50 carries flags1C=3.
+       * Authenticated R501 has no SEH, so flag1 has no wet-area send.
+       * Preserve the descriptor:37D760/38E4 performs the REAL pending
+       * random pitch for5B[-256,256],50[-256,128],F0[0,512], once. */
+      candidate.flags1c = (unsigned)p[0x25] | (unsigned)p[0x26] << 8;
+      if (candidate.flags1c & 6u)
+        candidate.flags1c |= 1u;
+    }
   }
   if(gate_close||r101_side_door){
    memcpy(candidate.descriptor,p,sizeof(candidate.descriptor));

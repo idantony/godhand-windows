@@ -6,6 +6,37 @@
 #include "game_actor_motion_r805_arrival.h"
 #include "game_actor_motion_r802_take19.h"
 #include "game_enemy_recovery_rows.h"
+/* R501's original rewritten EMS[1] four, owning EM17 MD0..3.
+ * This certificate authenticates the actual resource, registration and row;
+ * each behavior still proves its original state/call and motion selectors. */
+static inline int gh_r501_em17_binding(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work->room != 0x501 || e->b.work != b->work || m->work != b->work ||
+      e->request.object_kind != 0x217 || e->request.entry_number > 3 || e->request.appearance ||
+      e->request.flags != 0x44080000u || e->request.dependency_flags ||
+      !gh_enemy_stage5_is_cem00_entry(&e->request, 0x501) || m != &e->initialize.model.model ||
+      !m->root.bytes || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
+      m->part_count != 30 || e->resource.kind != 0x217 || !e->resource.file_extent_known ||
+      e->resource.file_extent != 4801920u || e->resource.file_extent > e->resource.size ||
+      !gh_enemy_entry_model_has_registered_resource(m) || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
+      b->borrowed_resource_entry || b->borrowed_resource_handle || b->borrowed_resource_pools ||
+      b->borrowed_resource_snapshot_known)
+    return 0;
+  static const uint16_t dependencies[4] = {0x217, 0x202, 0x203, 0x216};
+  const unsigned stamp = e->request.entry_number, dep = dependencies[stamp];
+  unsigned md = 0;
+  if (e->request.dependency_kind != dep || gh_enemy_model_occurrence_002ddea0(0x217, dep, &md) ||
+      e->initialize.model.occurrence != md)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  return gh_r701_word(p + 0x564) == dep && (gh_r701_word(p + 0x2fc) >> 16) == 0x217 && p[0x640] == stamp &&
+         !p[0x641] && !p[0x1650] && p[0x1651] == stamp && !p[0x17c3] &&
+         gh_r701_word(p + 0x1644) == e->request.flags && gh_r701_word(p + 0x1648) == dep &&
+         !gh_r701_word(p + 0x164c);
+}
 /* Original R600 REL13C8 six retain EM0D MD0/MD4, including21A TXE22C. */
 static inline int gh_r600_reinforcement_binding(const gh_actor_motion_bindings *b)
 {
@@ -47,7 +78,7 @@ static inline unsigned gh_r600_turn_row(unsigned dep, int positive)
 static inline int gh_r701_walk_binding(const gh_actor_motion_bindings *b)
 {
   /* 20C and 24F also select paired rows at 213218 and 213830. */
-  return gh_r605_em11_resource(b) || gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) ||
+  return gh_r501_em17_binding(b) || gh_r605_em11_resource(b) || gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) ||
          gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) || gh_r805_arrival_row(b);
 }
 static inline unsigned gh_r701_walk_row(uint32_t dep, unsigned state)
@@ -79,6 +110,17 @@ static inline int gh_r600_jump75_parameters(const gh_actor_motion_bindings *b, s
     return 0;
   const unsigned base = gh_r701_word(p + 0x564) == 0x201 ? 0x104u : 0x110cu;
   return gh_r701_walk_pair(b, mot, seq, base + (p[0x2f6] >= 2 ? 8u : 0u));
+}
+/* 435940/435B40 send all four real EM17 dependencies to214388/214534,
+ * the684/67C pair; the original2146C4 call is start0/blend5/flags0. */
+static inline int gh_r501_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                          uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r501_em17_binding(b) || start || blend != 5 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return (gh_r701_word(p + 0x2f4) & 65535u) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 &&
+         (gh_r701_walk_pair(b, mot, seq, 0x67c) || gh_r701_walk_pair(b, mot, seq, 0x684));
 }
 static inline int gh_r600_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)

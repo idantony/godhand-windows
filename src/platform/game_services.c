@@ -128,6 +128,36 @@ typedef struct gh_services_esp14_slot {
 #include "game_services_deferred_types.inc"
 #include "game_services_r101_deferred_types.inc"
 
+typedef struct {
+  uint32_t model, scrolls[8], count, state;
+  float base_position[3], offset[3], initial_position[3], vertical_wave, opacity, scale, target_offset[3],
+      rotation[3], speed;
+  int32_t timer;
+  uint8_t published, initial_bit, finished99, dead9a, complete9b, battle_ended98, cannon_enabled_a0;
+  int32_t destroyed94;
+} gh_r501_first_ship_state;
+typedef struct {
+  uint32_t model, state, mesh_sequence;
+  int32_t mesh_cursor;
+  float base_position[3], offset[3], yaw_phase, roll_phase, bob_phase, opacity, scale, ship_depth10,
+      velocity[3], escape_velocity[3], timer70;
+  uint8_t published, stop91, random90, dead92;
+  int32_t escape_count60;
+} gh_r501_first_ufo_state;
+
+typedef struct {
+  gh_soft_event_start soft_start;
+  gh_soft_event_end soft_end;
+  gh_id_entry *aim[3], *hud[15], *base0;
+  gh_r207_allocation projectile[15];
+  uint32_t cannon, dai;
+  float pitch, yaw, pitch_speed, yaw_speed, aim_scale[2], aim_step, aim_alpha;
+  int32_t cooldown, shot_delay, selected, result_score, input_state;
+  uint8_t outcome, started, stage, shake60;
+  float number_speed, number_offset;
+  gh_effect_create_call impact_effect;
+} gh_r501_cannon_task;
+
 struct gh_game_services {
  gh_game_services_bindings b;gh_game_cockpit *cockpit;
  gh_game_objects *objects,*room_objects;gh_game_prepare prepare;
@@ -196,7 +226,24 @@ struct gh_game_services {
  gh_r207_allocation r507_work;uint32_t r507_frontier;uint8_t r507_stage;gh_r507_wind r507_wind;
  gh_r207_allocation r700_work;uint32_t r700_frontier,r700_fake_mask;uint8_t r700_stage;
  gh_r207_allocation side_encounter_work;uint32_t side_encounter_frontier;uint8_t side_encounter_stage;
+ gh_r207_allocation r501_work;
+ gh_om_runtime_create r501_spawn[16];
+ uint32_t r501_frontier;
+ uint8_t r501_cursor, r501_stage;
+ uint8_t r501_move_stage, r501_revisit_stage, r501_spawn_stage;
+ gh_enemy_ems_set_call r501_spawn_call[4];
+ uint32_t r501_battle_frontier;
+ gh_r501_first_ship_state r501_first_ship;
+ gh_r501_first_ufo_state r501_first_ufo;
+ uint32_t r501_ship_task_slot68; /* Native retained task-local word; calloc first value=0. */
+ gh_r501_cannon_task r501_cannon;
  gh_r207_allocation r505_work;
+ gh_r207_allocation r501_cannon_idd;
+ gh_id_base r501_cannon_base;
+ gh_id_pair r501_cannon_pair;
+ size_t r501_cannon_id_bytes;
+ uint32_t r501_cannon_id_job;
+ uint8_t r501_cannon_id_stage, r501_cannon_pair_bound;
  uint32_t r505_frontier,r505_scroll[4];
  uint8_t r505_stage;
  gh_r207_allocation r503_work;uint32_t r503_frontier;uint8_t r503_stage;
@@ -455,12 +502,60 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  if(s->r701_work.pointer&&gh_heap_release(s->b.assets->heap,s->r701_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
  s->r701_work=(gh_r207_allocation){0};s->r701_frontier=0;s->r701_stage=s->r701_cursor=0;
+ if (s->r501_work.pointer && gh_heap_release(s->b.assets->heap, s->r501_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r501_work = (gh_r207_allocation){0};
+ memset(&s->r501_first_ship, 0, sizeof(s->r501_first_ship));
+ memset(&s->r501_first_ufo, 0, sizeof(s->r501_first_ufo));
+ /* Retain r501_ship_task_slot68 across scenario stack-slot reuse. */
+ for (unsigned i = 0; i < 15; i++)
+   if (s->r501_cannon.projectile[i].pointer) {
+     if (gh_heap_release(s->b.assets->heap, s->r501_cannon.projectile[i]))
+       return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+     s->r501_cannon.projectile[i] = (gh_r207_allocation){0};
+   }
+ memset(&s->r501_cannon, 0, sizeof(s->r501_cannon));
+ s->r501_cursor = s->r501_stage = 0;
+ s->r501_frontier = 0;
+ memset(s->r501_spawn, 0, sizeof(s->r501_spawn));
  if (s->r505_work.pointer && gh_heap_release(s->b.assets->heap, s->r505_work) != GH_MEM_OK)
    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
  s->r505_work = (gh_r207_allocation){0};
+ s->r501_move_stage=s->r501_revisit_stage=s->r501_spawn_stage=0;
+ memset(s->r501_spawn_call,0,sizeof(s->r501_spawn_call));
+ s->r501_battle_frontier=0;
  s->r505_stage = 0;
  s->r505_frontier = 0;
  memset(s->r505_scroll, 0, sizeof(s->r505_scroll));
+ /* R501's original Base borrower must retire before its bank18 IDD. */
+ if (s->r501_cannon_base.entries || s->r501_cannon_base.owns_run) {
+   int original = 0, reclaimed = 0;
+   if (!s->b.runtime || !*s->b.runtime ||
+       gh_id_base_release_002aa078(*s->b.runtime, &s->r501_cannon_base, &original, &reclaimed))
+     return fail(s, GH_SERVICES_ASSET, 0x2aa078, 0);
+ }
+ if (s->r501_cannon_pair_bound) {
+   const gh_id_pair *bound = &s->b.id->pair[0x18], *owner = &s->r501_cannon_pair;
+   if (!bound->bound || bound->data.bytes != owner->data.bytes || bound->data.size != owner->data.size ||
+       bound->texture_data.bytes != owner->texture_data.bytes ||
+       bound->texture_data.size != owner->texture_data.size)
+     return fail(s, GH_SERVICES_ASSET, 0x2accf8, 0);
+   s->b.id->pair[0x18] = (gh_id_pair){0};
+   s->r501_cannon_pair_bound = 0;
+ }
+ if (s->r501_cannon_idd.pointer) {
+   if (gh_dvd_check(s->b.assets->dvd, s->r501_cannon_id_job))
+     return fail(s, GH_SERVICES_ASSET, 0x201160, 0);
+   if (gh_heap_release(s->b.assets->heap, s->r501_cannon_idd) != GH_MEM_OK)
+     return fail(s, GH_SERVICES_ASSET, 0x2a9680, 0);
+ }
+ s->r501_cannon_idd = (gh_r207_allocation){0};
+ gh_id_base_clear_002a9df8(&s->r501_cannon_base);
+ s->r501_cannon_pair = (gh_id_pair){0};
+ s->r501_cannon_id_job = 0;
+ s->r501_cannon_id_bytes = 0;
+ s->r501_cannon_id_stage = 0;
+
  if(s->r503_work.pointer&&gh_heap_release(s->b.assets->heap,s->r503_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
  s->r503_work=(gh_r207_allocation){0};s->r503_frontier=0;s->r503_stage=0;
@@ -2667,7 +2762,7 @@ static gh_r100_script_status room_r100_start_soft(void *context,gh_soft_event_st
  gh_game_services *s=context;
  if(!s||!state||!frontier)return GH_R100_SCRIPT_ARGUMENT;
  *frontier=0x2c39b0;
- if(kind!=0)return GH_R100_SCRIPT_UNSUPPORTED;
+ if(kind!=0&&kind!=4)return GH_R100_SCRIPT_UNSUPPORTED;
  const gh_event_start_bindings objects=room_soft_objects(s);
  const gh_soft_event_kind0_bindings kind0={.room_objects=&objects,.suspend_enemies=room_soft_start_enemies,
   .suspend_effects=room_soft_start_effects,.suspend_player=room_soft_start_player};
@@ -10964,6 +11059,14 @@ static int gh_om3b0_release_collision_001b3628(gh_om_object *o, uint32_t *pc)
   *pc = 0;
   return 0;
 }
+#include "game_services_r501_id.inc"
+static int room_r501_cannon_12a0(gh_game_services *, uint32_t *);
+#include "game_services_r501_scroll.inc"
+static int room_stamp_pose(gh_game_services *, uint8_t, float[3], float *, uint32_t *);
+#include "game_services_r501_first.inc"
+#include "game_services_r501_cannon.inc"
+#include "game_services_r501_move.inc"
+#include "game_services_r501_entry.inc"
 #include "game_services_r505_move.inc"
 #include "game_services_r505_electric.inc"
 #include "game_services_r505_hole.inc"
@@ -14266,18 +14369,39 @@ gh_door_status gh_game_services_same_room_door_step(gh_game_services *s,const gh
   if(entry!=0x1490||(argument!=2&&argument!=3)||door->point!=5-argument)
    return GH_DOOR_UNSUPPORTED;
   if(address==0x2c4de0)return room_r101_side_entry_00001490(s,argument,frontier);
- }else if(s->b.work->room==0x606){
-  gh_at_native_unit unit,checked;uint32_t pc;
-  if(gh_scene_at_get_jump_002c2ae0(&s->scene_at,4,&unit)||!unit.bytes||room_action_jump_unit(s,unit.bytes,&checked,&pc)||door->kind||door->point!=5||door->flags!=2||entry)return GH_DOOR_UNSUPPORTED;
-  if(address==0x2c4de0){*frontier=0;return GH_DOOR_OK;}
- }else if(s->b.work->room==0x200||s->b.work->room==0x204){
-  gh_at_native_unit unit;
-  uint32_t pc;
-  const int point=s->b.work->room==0x204?3:1;
-  if(room_action_jump_unit(s,NULL,&unit,&pc)||door->kind!=0||door->point!=point||
-     door->flags!=2||entry)return GH_DOOR_UNSUPPORTED;
-  if(address==0x2c4de0){*frontier=0;return GH_DOOR_OK;}
- }else return GH_DOOR_UNSUPPORTED;
+ } else if (s->b.work->room == 0x501) {
+   const uint8_t *control = s->r501_work.pointer;
+   if (!control || s->r501_stage != 5 || u32(control + 0x340) != 2 || entry || door->point != 0xff ||
+       door->kind || !door->force3a || door->flags != (control[0x399] ? 0 : 0x80000002u))
+     return GH_DOOR_UNSUPPORTED;
+   if (address == 0x2c4de0) {
+     *frontier = 0;
+     return GH_DOOR_OK;
+   }
+ } else if (s->b.work->room == 0x606) {
+   gh_at_native_unit unit, checked;
+   uint32_t pc;
+   if (gh_scene_at_get_jump_002c2ae0(&s->scene_at, 4, &unit) || !unit.bytes ||
+       room_action_jump_unit(s, unit.bytes, &checked, &pc) || door->kind || door->point != 5 ||
+       door->flags != 2 || entry)
+     return GH_DOOR_UNSUPPORTED;
+   if (address == 0x2c4de0) {
+     *frontier = 0;
+     return GH_DOOR_OK;
+   }
+ } else if (s->b.work->room == 0x200 || s->b.work->room == 0x204) {
+   gh_at_native_unit unit;
+   uint32_t pc;
+   const int point = s->b.work->room == 0x204 ? 3 : 1;
+   if (room_action_jump_unit(s, NULL, &unit, &pc) || door->kind != 0 || door->point != point ||
+       door->flags != 2 || entry)
+     return GH_DOOR_UNSUPPORTED;
+   if (address == 0x2c4de0) {
+     *frontier = 0;
+     return GH_DOOR_OK;
+   }
+ } else
+   return GH_DOOR_UNSUPPORTED;
  if(address!=0x2c4440)return GH_DOOR_UNSUPPORTED;
  return room_same_door_pose(s,door,frontier);
 }
@@ -15156,6 +15280,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
    case 0x703:case 0x704:init=room_stage7_arena_init;move=room_side_encounter_move;break;
    case 0x504:case 0x509:case 0x602:init=room_side_encounter_init;move=room_side_encounter_move;break;
    case 0x503:init=room_r503_init;move=room_r503_move;break;
+   case 0x501:init=room_r501_init;move=room_r501_move;break;
    case 0x505:init=room_r505_init;move=room_r505_move;break;
    case 0x506:init=room_r506_init;move=room_r506_move;break;
    case 0x508:init=room_r508_init;move=room_r508_move;break;
@@ -15257,6 +15382,7 @@ const char *gh_game_services_frontier_module(const gh_game_services*s)
  case 38:return "r506.rel";
  case 39:return "r509.rel";
  case 40:return "r504.rel";
+ case 66:return "r501.rel";
  case 65:return "r505.rel";
  case 41:return "r503.rel";
  case 60:return "r608.rel";
@@ -15308,6 +15434,14 @@ gh_game_services_status gh_game_services_destroy(gh_game_services*s){
  /* Native Scenario entries borrow room/model state; cancel before freeing it. */
  if(s->scenario_threads){for(unsigned i=0;i<16;i++){gh_thread_status e=gh_task_threads_cancel(s->scenario_threads,(int32_t)i);if(e)return fail(s,GH_SERVICES_THREAD,0x2d59f0,e);}
   gh_thread_status e=gh_task_threads_destroy(s->scenario_threads);if(e)return fail(s,GH_SERVICES_THREAD,0x2d56a8,e);s->scenario_threads=NULL;}
+ /* The R501 cannon ID is allocated before the middle-boss HUD. During
+  * interrupted startup, pop the newer HUD runs first. Normal room exit
+  * already detaches the HUD during 141628. */
+ if (s->r501_cannon_base.owns_run && s->cockpit) {
+   gh_id_error boss = gh_game_cockpit_abort_middle_boss(s->cockpit);
+   if (boss)
+     return fail(s, GH_SERVICES_BUSY, gh_game_cockpit_frontier(s->cockpit), boss);
+ }
  if(release_r103_room_init(s)||release_r104_room_init(s)||release_stage2_room_init(s))return s->status;
  if(s->r003.work.pointer){
   gh_r003_status status=gh_r003_event_release(&s->r003);
@@ -19009,6 +19143,7 @@ gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh
  if(registered_weapon_destroy_descriptor(s,q))return destroy_ems_weapon(s,q,f);
  if(q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
     (registered_machine_destroy_descriptor(s,q)||
+     gh_om_r501_runtime_destroy_descriptor(&s->om_factory,q->handle,&q->actor,q->original_entry,q->original_vtable)||
      (gh_om_fragment_destroy_descriptor(&s->om_factory,q->handle,&q->actor,q->original_entry,q->original_vtable))||
      (q->original_entry==0x1867c0&&q->original_vtable==0x422f90)||
      (q->original_entry==0x1c00c8&&q->original_vtable==0x429b88)||
@@ -19214,6 +19349,12 @@ gh_scene_step_status gh_game_services_task_status(gh_game_services*s,uint32_t*fr
  }
  if(s->r600_frontier){
   *frontier=s->r600_frontier;s->frontier=*frontier;s->frontier_module_code=*frontier<0x100000?53:0;return GH_SCENE_STEP_UNSUPPORTED;
+ }
+ if (s->r501_frontier) {
+   *frontier = s->r501_frontier;
+   s->frontier = *frontier;
+   s->frontier_module_code = *frontier < 0x100000 ? 66 : 0;
+   return GH_SCENE_STEP_UNSUPPORTED;
  }
  if (s->r505_frontier) {
    *frontier = s->r505_frontier;
@@ -19437,6 +19578,33 @@ gh_game_services_status gh_game_services_update_diagnostic(const gh_game_service
 }
 #include "game_services_observation.inc"
 
+/* SceneExit has stopped the scenario and detached the cockpit before
+ * 2AD108 discards non-system entries. Retire the cannon's native views
+ * here, keeping the actual IDD alive until the room releases its bank. */
+gh_id_error gh_game_services_compact_room_ids(gh_game_services *s, gh_id_runtime *runtime)
+{
+  if (!s || !runtime)
+    return GH_ID_ARGUMENT;
+  gh_id_base *base = &s->r501_cannon_base;
+  if (base->entries || base->owns_run) {
+    if (!s->b.runtime || *s->b.runtime != runtime || !s->b.work || s->b.work->room != 0x501 || !s->b.id ||
+        !s->r501_cannon_pair_bound || base->resource_number != 0x18 || base->id)
+      return GH_ID_FORMAT;
+    const gh_id_pair *bound = &s->b.id->pair[0x18], *owner = &s->r501_cannon_pair;
+    if (!bound->bound || bound->data.bytes != owner->data.bytes || bound->data.size != owner->data.size ||
+        bound->texture_data.bytes != owner->texture_data.bytes ||
+        bound->texture_data.size != owner->texture_data.size)
+      return GH_ID_FORMAT;
+    gh_id_error err = gh_id_base_detach_for_compaction(runtime, base);
+    if (err)
+      return err;
+    memset(s->r501_cannon.aim, 0, sizeof(s->r501_cannon.aim));
+    memset(s->r501_cannon.hud, 0, sizeof(s->r501_cannon.hud));
+    s->r501_cannon.base0 = NULL;
+  }
+  int ignored = 0;
+  return gh_id_pool_compact_002ad108(runtime, &ignored);
+}
 gh_game_services_status gh_game_services_get_scene_view(gh_game_services*s,gh_game_services_scene_view*out){
  if(!s||!out)return GH_SERVICES_ARGUMENT;
  *out=(gh_game_services_scene_view){.root=&s->b,.prepare=&s->prepare,.scenario=&s->scenario,

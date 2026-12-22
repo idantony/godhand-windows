@@ -57,6 +57,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
      (kind == 0x3eb || kind == 0x376 || kind == 0x363 || (kind == 0x365 && b->work->room == 0x202) ||
       (kind == 0x3b1 && b->work->room == 0x500) || gh_om3b8_parent(o) || kind == 0x364 || kind == 0x353 ||
       kind == 0x3be || kind == 0x350 || kind == 0x371 || kind == 0x3b6 ||
+      ((kind==0x3b2||kind==0x427)&&b->work->room==0x501) ||
       (kind == 0x3bd && b->work->room == 0x200) || (kind == 0x3bb && b->work->room == 0x204) ||
       (kind == 0x359 && b->work->room == 0x201) || kind == 0x3da || kind == 0x35c || field_item ||
       gh_om_currency_item(o, b->work->room));

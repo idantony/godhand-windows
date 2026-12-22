@@ -192,7 +192,10 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
    }
    s->effect_bank = bank;
  }
- if (s->stage == 2 && gh_enemy_mixed_is_cem00_entry(r, work->room) &&
+ /* R501 EMS[1] stamp zero. 42CB3C -> 2026F0 loads DAT+2F10 into bank 6F. */
+ const int ship_guard = r200 && work->room == 0x501 && constructed_kind == 0x217 &&
+                        r->dependency_kind == 0x217 && gh_enemy_stage5_is_cem00_entry(r, work->room);
+ if (s->stage == 2 && (ship_guard || gh_enemy_mixed_is_cem00_entry(r, work->room)) &&
      (r->dependency_kind == 0x213 || r->dependency_kind == 0x217 || r->dependency_kind == 0x20e ||
       r->dependency_kind == 0x211 || (r->dependency_kind >= 0x270 && r->dependency_kind <= 0x274) ||
       r->dependency_kind == 0x244 || r->dependency_kind == 0x21c)) {
@@ -267,7 +270,8 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
           s->request.dependency_kind == 0x264 || s->request.dependency_kind == 0x275 || s->request.dependency_kind == 0x279)
            ? gh_game_effects_release_boss_00305778(s->effects, s->request.dependency_kind, 0,
                                                    s->effect_bank)
-       : (s->request.object_kind == 0x213 || s->request.object_kind == 0x270 ||
+       : ((s->request.object_kind == 0x217 && s->request.dependency_kind == 0x217) ||
+          s->request.object_kind == 0x213 || s->request.object_kind == 0x270 ||
           s->request.object_kind == 0x211 ||
           (s->request.object_kind == 0x244 &&
            (s->request.dependency_kind == 0x244 || s->request.dependency_kind == 0x21c)))

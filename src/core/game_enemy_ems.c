@@ -739,6 +739,52 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
     return GH_PLACE_OK;
 }
 
+/* R501 REL1AD0 rewrites the four-row deferred EMS page after the old
+ * native actors have retired. The previous completed traversal's cursor16
+ * is historical; it is not a cursor into this replacement four-row page.
+ * Bind an EMPTY owner for the original four subsequent2952D0 calls. */
+gh_scene_placement_status gh_enemy_ems_bind_r501_rewrite_native(gh_enemy_ems **slot,
+                                                                gh_em_resource_prefix *prefix,
+                                                                const gh_room_state *room,
+                                                                const gh_enemy_ems_bindings *bindings,
+                                                                uint32_t *frontier)
+{
+  if (!frontier)
+    return GH_PLACE_ARGUMENT;
+  *frontier = 0x2905d0;
+  if (!slot || *slot || !prefix || !room || !bindings || !bindings->actor.entry.work ||
+      !bindings->actor.entry.pools || !room->record || room->record->room != 0x501 ||
+      bindings->actor.entry.work->room != 0x501 || !valid_page(room) || room->active[8] != 4 ||
+      !(object_word(room->active) & 0x80000000u) || prefix->stage != 9 || !prefix->prefix_complete ||
+      prefix->page != room->active || prefix->spawn_cursor != 16 || !prefix->bindings ||
+      prefix->bindings->room != room || prefix->bindings->work != bindings->actor.entry.work ||
+      !prefix->bindings->em)
+    return GH_PLACE_BUSY;
+  const gh_em_scene_placements *em = prefix->bindings->em;
+  if (!em->file.bytes || em->file.size < 12 + 4 * 64 || object_word(em->file.bytes) != 0x534d45 ||
+      object_word(em->file.bytes + 4) != 4 || em->source_entries.bytes != em->file.bytes + 12 ||
+      em->source_entries.size != em->file.size - 12)
+    return GH_PLACE_BUSY;
+  static const uint8_t dependencies[4] = {0x17, 2, 3, 0x16};
+  for (unsigned i = 0; i < 4; i++) {
+    const uint8_t *r = room->active + 12 + i * 24, *source = em->source_entries.bytes + i * 64;
+    if (object_word(r + 8) != 0xc4080000u || object_word(r + 12) || r[16] || r[17] != dependencies[i] ||
+        r[18] != 0x17 || r[19] != i || r[20] || memcmp(r + 8, source + 0x20, 8) ||
+        memcmp(r + 16, source + 0x28, 4))
+      return GH_PLACE_BUSY;
+  }
+  gh_enemy_ems *owner = calloc(1, sizeof(*owner));
+  if (!owner)
+    return GH_PLACE_MEMORY;
+  owner->prefix = prefix;
+  owner->room = room;
+  owner->page = room->active;
+  owner->bindings = bindings;
+  *slot = owner;
+  *frontier = 0;
+  return GH_PLACE_OK;
+}
+
 gh_scene_placement_status gh_enemy_ems_spawn_00294ca0(gh_enemy_ems **slot,
     gh_em_resource_prefix *prefix,const gh_room_state *room,const gh_enemy_ems_bindings *bindings,
     uint32_t *frontier,int *detail)
