@@ -101,6 +101,7 @@ gh_actor_motion_status gh_enemy_ems_pickup_0026ab20(gh_enemy_ems *owner,gh_enemy
 /* Registered 284A28/448CA0 class with its original own EMA3 resource binding.
  * This remains valid after manager unlink until the native destructor frees it. */
 int gh_enemy_ems_ema3_retirement_owner(gh_enemy_ems *,uint32_t handle);
+int gh_enemy_ems_ema7_retirement_owner(gh_enemy_ems *,uint32_t handle);
 /* Registry-first identity check for the existing typed weapon destructor lane. */
 int gh_enemy_ems_registered_weapon_view(gh_enemy_ems *,uint32_t,const gh_title_player_view *);
 /* A room-owner witness minted only from the actual registered EM27 grab source.

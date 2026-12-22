@@ -1,0 +1,464 @@
+/* Real authored pages, explicitly isolate only the original heavy rows. */
+static gh_object_step_status later_heavy_destroy(void *opaque, const gh_object_trans_request *r,
+                                                 const gh_boot_work *work, uint32_t *pc)
+{
+  r206_ems_retire_context *c = opaque;
+  (void)work;
+  c->invokes++;
+  C(r->kind == GH_OBJECT_TRANS_DESTROY && r->argument == 3 && !r->this_delta &&
+    r->original_vtable == 0x448ca0 && r->original_entry == 0x284a90);
+  return gh_enemy_ems_destroy_detached_mode3(c->owner, &c->call, r->handle, &r->actor, &c->bindings, pc)
+             ? GH_OBJSTEP_UNSUPPORTED
+             : GH_OBJSTEP_OK;
+}
+/* Explicit native no-loaded-bank branch, not a PCM or bank-admission test. */
+static gh_actor_motion_status later_heavy_no_bank(void *context, const gh_motion_sound_request *q,
+                                                  uint32_t *handle, uint32_t *pc)
+{
+  int32_t bank = -2;
+  C(q && q->bank == 1 && q->program >= 0x5a && q->program <= 0x5f && q->actor && q->model &&
+    q->actor->bytes == q->model->root.bytes && gh_enemy_entry_model_is_registered_heavy(q->model) &&
+    word(q->actor->bytes + 0x564) == 0x2a2 && !q->other_actor && !q->part && !q->argument7 &&
+    !q->argument8);
+  C(!gh_enemy_se_resolve_002cb418(context, 0x2a2, &bank) && bank == -1);
+  *handle = *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+static gh_player_target_status later_heavy_target(void *context, uint32_t handle,
+                                                  gh_title_player_view *view, uint32_t *pc)
+{
+  gh_enemy_ems_live live = {0};
+  *pc = 0;
+  if (gh_enemy_ems_live_at(context, handle, &live) || !live.actor)
+    return GH_PLAYER_TARGET_UNSUPPORTED;
+  *view = live.actor->view;
+  return GH_PLAYER_TARGET_OK;
+}
+static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_bindings *parent, uint16_t target)
+{
+  const int common3 = 0;
+  const int arms = target == 0x201, street = target == 0x205, bosses = target == 0x203,
+            heavy3 = (target == 0x300 || target == 0x304 || target == 0x305) && !common3;
+  char room_path[24];
+  snprintf(room_path, sizeof(room_path), "st%u/r%03x.dat", target >> 8, target);
+  char stage3_path[24];
+  snprintf(stage3_path, sizeof(stage3_path), "st3/r%03x.dat", target);
+  size_t rn, en, cn, hn, an, xn, bn, sn;
+  uint8_t *rd = load(disc,
+                     (heavy3 || common3) ? stage3_path
+                     : arms              ? "st2/r201.dat"
+                     : street            ? "st2/r205.dat"
+                     : bosses            ? "st2/r203.dat"
+                                         : room_path,
+                     &rn),
+          *em = load(disc,
+                     (heavy3 || common3) ? "em/em0b.dat"
+                     : arms              ? "em/em08.dat"
+                     : street            ? "em/em01.dat"
+                     : bosses            ? "em/em06.dat"
+                                         : "em/em0a.dat",
+                     &en),
+          *core = load(disc, "etc/core.dat", &cn),
+          *heavy = load(disc, target == 0x402 ? "em/ema7.dat" : "em/ema2.dat", &hn),
+          *scenery = load(disc, "em/emad.dat", &an), *aux = load(disc, "em/em20.dat", &xn);
+  uint8_t *weapon_b7 = load(disc, "om/omb7.dat", &bn), *shield = load(disc, "om/om66.dat", &sn);
+  size_t tooln = 0;
+  uint8_t *tool = load(disc, "om/om79.dat", &tooln);
+  C(tooln == 15712);
+  const uint64_t room_hash = hash(rd, rn), em_hash = hash(em, en), shield_hash = hash(shield, sn),
+                 tool_hash = hash(tool, tooln);
+  gh_bundle bundle;
+  gh_bundle_entry ems;
+  C(!gh_bundle_open(rd, rn, &bundle) && !gh_bundle_find(&bundle, "EMS", 0, &ems) &&
+    ems.size == ((heavy3 || common3) ? (target == 0x300   ? 1536
+                                        : target == 0x304 ? 1600
+                                                          : 128)
+                 : arms              ? 1216
+                 : street            ? 832
+                 : bosses            ? 256
+                                     : (target == 0x402 ? 960 : 1536)) &&
+    ems.bytes[4] == ((heavy3 || common3) ? (target == 0x300   ? 23
+                                            : target == 0x304 ? 24
+                                                              : 1)
+                     : arms              ? 18
+                     : street            ? 12
+                     : bosses            ? 3
+                                         : (target == 0x402 ? 14 : 23)) &&
+    en == ((heavy3 || common3) ? 5366464
+           : arms              ? 4093120
+           : street            ? 5101120
+           : bosses            ? 3746112
+                               : 4351616));
+  gh_heap *heap = NULL;
+  gh_room_pools pools = {0};
+  gh_game_init_state *init = calloc(1, sizeof(*init));
+  C(init && !gh_heap_create(64 * 1024 * 1024, &heap) &&
+    !gh_game_room_pools_initialize_002a5d80(&pools, &bundle, heap));
+  gh_game_init_state_initialize(init);
+  uint32_t pc = 0;
+  C(!gh_hitarea_objects_construct_001fde00(init, &pc) && !gh_game_enemy_reset_00290230(init));
+  gh_boot_work work = {.room = target, .phase569 = 2, .canonical_rate574 = 1};
+  put((uint8_t *)&work + 0x5e4, 0x20000000);
+  uint8_t saved[GH_CORE_SAVE_BYTES], scenario = 0, serial = 0, stop = 0;
+  gh_core_save_view save = {saved, sizeof(saved)};
+  C(!gh_core_save_system_init(save));
+  gh_game_prepare prepare = {0};
+  uint8_t state = 0;
+  gh_room_state room = {0};
+  gh_em_scene_placements placements = {.stop_flag = &stop};
+  int loaded = 0;
+  float init_rate = 1;
+  C(!gh_game_init_002a5b18(init, &work, &state, &init_rate, save));
+  work.canonical_rate574 = 1;
+  C(!gh_game_prepare_002a5d40(&prepare, save, target, &state) &&
+    !gh_room_state_select_002bebc8(&prepare, target, 0, &room) &&
+    !gh_em_scene_load_native_00294b98(&placements, &room, &ems, &work, 0,
+                                      GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE, &loaded) &&
+    loaded && room.active[8] == ems.bytes[4]);
+  gh_stage_slots gs = {0}, rs = {0};
+  gh_game_objects *global = NULL, *objects = NULL;
+  int added = 0;
+  C(!gh_game_objects_create(&gs, 0, &global) && !gh_game_objects_create(&rs, 1, &objects) &&
+    !gh_stage_slots_reset(&gs, heap) && !gh_stage_slots_reset(&rs, heap));
+  const unsigned kinds[] = {(heavy3 || common3) ? 0x20b
+                            : arms              ? 0x208
+                            : street            ? 0x201
+                            : bosses            ? 0x206
+                                                : 0x20a,
+                            target == 0x402 ? 0x2a7 : 0x2a2, 0x2ad, 0x220};
+  const uint8_t *data[] = {em, heavy, scenery, aux};
+  const size_t sizes[] = {en, hn, an, xn};
+  for (unsigned i = 0; i < 4; i++)
+    C(!gh_game_objects_add_pinned_001fece0(objects, kinds[i], data[i], sizes[i], &added) && added &&
+      !gh_game_objects_set_file_extent(objects, kinds[i], data[i], sizes[i]));
+  C(!gh_game_objects_add_pinned_001fece0(global, 0x379, tool, tooln, &added) && added &&
+    !gh_game_objects_set_file_extent(global, 0x379, tool, tooln));
+  C(!gh_game_objects_add_pinned_001fece0(global, 0x3b7, weapon_b7, bn, &added) && added &&
+    !gh_game_objects_set_file_extent(global, 0x3b7, weapon_b7, bn) &&
+    !gh_game_objects_add_pinned_001fece0(global, 0x366, shield, sn, &added) && added &&
+    !gh_game_objects_set_file_extent(global, 0x366, shield, sn));
+  gh_game_effects *effects = calloc(1, sizeof(*effects));
+  uint8_t *esp = calloc(1, 0x100180), *emit = calloc(1, 0x26060);
+  C(effects && esp && emit &&
+    !gh_game_effects_initialize_00305a68(effects, esp, 0x100180, emit, 0x26060, core, cn, &bundle));
+  gh_game_scene_tables actors = {0};
+  C(!gh_scene_actors_0012e670(&actors, &bundle));
+  gh_game_math_globals math = *parent->shapes.math;
+  C(!gh_game_math_static_initialize_003079c8(&math, &work, 1, 0xffff));
+  gh_collision_pairs pairs = {0};
+  C(!gh_collision_pairs_construct_002b8ae0(&pairs, heap) &&
+    !gh_collision_pairs_initialize_002b8b50(&pairs));
+  gh_game_collision_solids solids = {0};
+  gh_game_collision_solids_reset_00134690(&solids);
+  gh_enemy_actor_bindings b = *parent;
+  uint32_t fog = 0;
+  b.entry = (gh_enemy_entry_bindings){.init = init,
+                                      .pools = &pools,
+                                      .global_objects = global,
+                                      .room_objects = objects,
+                                      .work = &work,
+                                      .room_heap = heap,
+                                      .packet_heap = heap,
+                                      .fog_rgb = &fog,
+                                      .save = save,
+                                      .scenario14 = &scenario,
+                                      .factory_serial = &serial,
+                                      .effects = effects,
+                                      .policy = GH_STATIC_BINARY32_REFERENCE};
+  b.actors = &actors;
+  b.canonical_rate = &work.canonical_rate574;
+  b.solids = &solids;
+  b.default_heap = heap;
+  b.shapes = (gh_hitarea_shape_bindings){&pairs, &math, GH_STATIC_BINARY32_REFERENCE};
+  size_t elf_bytes = (size_t)gh_disc_boot_elf_size(disc);
+  uint8_t *elf = malloc(elf_bytes);
+  C(elf && !gh_disc_read_boot_elf(disc, 0, elf, elf_bytes));
+  gh_enemy2a2_node_names names = {0};
+  C(!gh_enemy2a2_node_names_from_elf(&names, elf, elf_bytes));
+  C(word(elf + 0x28fe48 - 0xff000) == 0x03e00008u && !word(elf + 0x28fe4c - 0xff000));
+  gh_collision_scroll_mutation scroll = {0};
+  b.weapon_scroll = &scroll;
+  gh_em_resource_bindings rb = {
+      .em = &placements, .room = &room, .room_objects = objects, .work = &work, .scenario14 = &scenario};
+  gh_em_resource_prefix prefix = {0};
+  gh_enemy_ems_bindings eb = {.actor = b, .names_2a2 = &names};
+  gh_enemy_ems *owner = NULL;
+  int detail = 0;
+  b.entry.boot_elf = elf;
+  b.entry.boot_elf_bytes = elf_bytes;
+  eb.effects_2ad = (gh_effect_create_bindings){.storage = {.effects = effects,
+                                                           .esp = esp,
+                                                           .esp_bytes = 0x100180,
+                                                           .emitters = emit,
+                                                           .emitter_bytes = 0x26060},
+                                               .work = &work,
+                                               .random = &init->random,
+                                               .atan_coeff = b.atan_coeff};
+  uint8_t original_page[64 * 24];
+  const unsigned rows = room.active[8];
+  C(rows <= 64);
+  memcpy(original_page, room.active + 12, rows * 24);
+  unsigned selected[6], count = 0;
+  for (unsigned i = 0; i < rows; i++) {
+    gh_enemy_request request;
+    int spawn;
+    int16_t hp;
+    C(!gh_enemy_request_from_room_00294ca0(&room, i, b.numeric_policy, &request, &spawn, &hp, &pc));
+    if (spawn && gh_enemy2a2_is_later_entry(&request, target)) {
+      C(count < 6);
+      selected[count++] = i;
+    } else
+      room.active[12 + i * 24 + 0x14] = 1;
+  }
+  C(count == (target == 0x402 ? 6u : target == 0x606 ? 5u : 1u));
+  C(gh_em_resources_00294ca0(&prefix, &rb) == GH_PLACE_UNSUPPORTED && prefix.prefix_complete &&
+    prefix.frontier == 0x2905d0);
+  const gh_game_mt initial_rng = init->random;
+  gh_scene_placement_status status = gh_enemy_ems_spawn_00294ca0(&owner, &prefix, &room, &eb, &pc, &detail);
+  if (status)
+    fprintf(stderr, "later heavy R%X spawn status%d pc%X cursor%u serial%u\n", target, status, pc,
+            prefix.spawn_cursor, serial);
+  C(!status && owner && !pc && prefix.stage == 9 && prefix.spawn_cursor == rows && serial == count);
+  gh_game_mt expected = initial_rng;
+  unsigned draws = 0;
+  uint32_t value;
+  while (memcmp(&expected, &init->random, sizeof(expected)) && draws < 128) {
+    C(!gh_game_mt_next_0030f348(&expected, &value));
+    draws++;
+  }
+  fprintf(stderr, "later heavy R%X Init MT%u\n", target, draws);
+  C(draws == count * 3);
+  const gh_game_mt stable = init->random;
+  const size_t stable_used = gh_heap_used(heap);
+  C(!gh_enemy_ems_spawn_00294ca0(&owner, &prefix, &room, &eb, &pc, &detail) && serial == count &&
+    stable_used == gh_heap_used(heap) && !memcmp(&stable, &init->random, sizeof(stable)));
+  gh_audio_registry *bank_registry = NULL;
+  gh_sound_control control = {0};
+  gh_dvd_jobs dvd;
+  gh_dvd_jobs_init(&dvd, disc);
+  C(!gh_audio_registry_create(&bank_registry) && !gh_audio_startup_load(bank_registry, disc) &&
+    !gh_sound_control_from_startup(&control, disc, bank_registry));
+  gh_enemy_se_bindings bank_bindings = {.control = &control,
+                                        .registry = bank_registry,
+                                        .disc = disc,
+                                        .dvd = &dvd,
+                                        .default_heap = heap,
+                                        .room_heap = heap};
+  gh_enemy_se_banks *no_banks = NULL;
+  C(!gh_enemy_se_banks_from_startup(&bank_bindings, &no_banks));
+  gh_game_title_player player = {0};
+  int present = 0;
+  C(!gh_game_player_construct_00312f00(&player, &pools, &work, &present) && present);
+  put(player.view.bytes + 0x548, 0x00640064);
+  put(player.view.bytes + 0x574, 2);
+  gh_game_pl_camera camera = {0};
+  gh_game_camera *prior = init->active_camera;
+  C(!gh_game_camera_construct_pl_00139bc8(&camera, &init->camera, GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+  init->active_camera = camera.identity;
+  gh_object_opacity_environment opacity = {init, &camera, &player.view, 1};
+  gh_player_target_bindings targets = {.pools = &pools,
+                                       .player = &player.view,
+                                       .resolve = later_heavy_target,
+                                       .context = owner,
+                                       .elf = elf,
+                                       .elf_bytes = elf_bytes};
+  gh_scene_nearcheck navigation = {0};
+  gh_bundle_entry pfd;
+  C(!gh_bundle_find(&bundle, "PFD", 0, &pfd) && !gh_scene_nearcheck_bind_0031c1d0(&navigation, &pfd));
+  uint32_t handles[6] = {0};
+  gh_enemy_ems_live live[6] = {0};
+  for (unsigned k = 0; k < count; k++) {
+    const unsigned row = selected[k], stamp = room.active[12 + row * 24 + 19];
+    gh_game_title_player *actor = NULL;
+    C(!gh_enemy_manager_get_00290868(init, stamp, &actor) && actor &&
+      !gh_enemy_ems_handle_for_actor(owner, actor, handles + k) &&
+      !gh_enemy_ems_live_at(owner, handles[k], live + k) && live[k].actor == actor && live[k].enemy2a2);
+    gh_enemy2a2_virtual_init *hv = live[k].enemy2a2;
+    gh_enemy2a2_init *hp = &hv->prefix;
+    const gh_enemy_entry *entry = live[k].model->enemy_entry;
+    uint8_t *p = actor->view.bytes;
+    const gh_enemy_request request = hp->request;
+    const unsigned md = target == 0x402 ? (k == 1 ? 2 : k == 2 || k == 4 ? 1 : 0) : 0;
+    C(entry && hv->final.complete && gh_enemy2a2_is_later_entry(&request, target) &&
+      hp->model.occurrence == md && gh_enemy_entry_model_is_registered_heavy(live[k].model) &&
+      word(p + 0x2f4) == (target == 0x402           ? 0x900u
+                          : request.appearance == 5 ? 0x1000200u
+                                                    : 0x200u) &&
+      hp->motion_offset == word(heavy + (target == 0x402 ? 0x168 : 0x28)) &&
+      hp->sequence_offset == word(heavy + (target == 0x402 ? 0x16c : 0x2c)));
+    if (target == 0x402)
+      C(hp->motion.initial_zero_rate);
+    for (unsigned bad = 0; bad < 7; bad++) {
+      gh_enemy_request wrong = request;
+      uint16_t wrong_room = bad == 6 ? 0x608 : target;
+      if (!bad)
+        wrong.flags = 1;
+      if (bad == 1)
+        wrong.dependency_flags = 1;
+      if (bad == 2)
+        wrong.object_kind = 0x2ad;
+      if (bad == 3)
+        wrong.dependency_kind = 0x2ad;
+      if (bad == 4)
+        wrong.entry_number = 62;
+      if (bad == 5)
+        wrong.appearance = 10;
+      C(!gh_enemy2a2_is_later_entry(&wrong, wrong_room));
+      const gh_game_mt mt = init->random;
+      const size_t used = gh_heap_used(heap);
+      const uint8_t before_serial = serial;
+      work.room = wrong_room;
+      gh_enemy_entry refused = {0};
+      int returned = 1;
+      C(gh_enemy_entry_prepare_2a2_002905d0(&refused, &b.entry, &wrong, 0, 0, &returned) ==
+            GH_ACTOR_MODEL_UNSUPPORTED &&
+        !returned && !refused.published && !refused.object.allocation.pointer && serial == before_serial &&
+        gh_heap_used(heap) == used && !memcmp(&mt, &init->random, sizeof(mt)));
+      work.room = target;
+    }
+    gh_object_source_witness stale = entry->resource.source;
+    stale.generation++;
+    C(gh_game_objects_validate_source(stale.owner, &stale, entry->resource.bytes,
+                                      entry->resource.file_extent));
+    if (target == 0x402) {
+      C(gh_enemy_ems_ema7_retirement_owner(owner, handles[k]));
+      const uint8_t *script = live[k].model->script.bytes;
+      live[k].model->script.bytes++;
+      C(!gh_enemy_ems_ema7_retirement_owner(owner, handles[k]));
+      live[k].model->script.bytes = script;
+      C(gh_enemy_ems_ema7_retirement_owner(owner, handles[k]));
+    }
+    float xyz[3];
+    memcpy(xyz, actor->view.alias_f0, 12);
+    xyz[2] += 100;
+    memcpy(player.view.alias_f0, xyz, 12);
+    memcpy(player.view.bytes + 0x630, xyz, 12);
+    memcpy(camera.fields + 0x200, actor->view.alias_f0, 12);
+    memcpy(camera.fields + 0x210, xyz, 12);
+    const gh_game_mt move_mt = init->random;
+    unsigned ticks = 3;
+    for (unsigned tick = 0; tick < ticks; tick++) {
+      gh_enemy_other_move move = {0};
+      C(!gh_enemy_other_move_bind_targets(&move, &targets) &&
+        !gh_enemy_other_move_bind_2a2_services(&move, &opacity, NULL, NULL, later_heavy_no_bank,
+                                               no_banks) &&
+        !gh_enemy_other_move_bind_navigation(&move, &navigation));
+      gh_actor_motion_status moved = gh_enemy2a2_move_002856c0(&move, hv, &player.view);
+      if (moved)
+        fprintf(stderr, "later heavy R%X stamp%u tick%u state%X pc%X status%d stage%u\n", target, stamp,
+                tick, word(p + 0x2f4), move.frontier, moved, move.stage);
+      C(!moved && move.original_returned && !memcmp(&move_mt, &init->random, sizeof(move_mt)));
+      if (target == 0x402)
+        C(word(p + 0x2f4) == 0x10900u && hp->motion.motion.offset == word(heavy + 0x168) &&
+          hp->motion.sequence_offset == word(heavy + 0x16c) && hp->motion.original_call.complete &&
+          !hp->motion.original_call.release_previous && hp->motion.blend_frames == 3);
+
+      const uint32_t sample = word(p + 0x430);
+      C(!gh_enemy2a2_move_002856c0(&move, hv, &player.view) && word(p + 0x430) == sample);
+    }
+    if (target != 0x402) {
+      /* Explicit mode0 component invocation on the genuinely registered actor.
+    * This does not claim the wait clip/audio has naturally finished. */
+      put(p + 0x2f4, 0);
+      const gh_game_mt idle_mt = init->random;
+      for (unsigned tick = 0; tick < 3; tick++) {
+        gh_enemy_other_move idle = {0};
+        C(!gh_enemy_other_move_bind_targets(&idle, &targets) &&
+          !gh_enemy_other_move_bind_2a2_services(&idle, &opacity, NULL, NULL, later_heavy_no_bank,
+                                                 no_banks) &&
+          !gh_enemy_other_move_bind_navigation(&idle, &navigation));
+        gh_actor_motion_status moved = gh_enemy2a2_move_002856c0(&idle, hv, &player.view);
+        if (moved)
+          fprintf(stderr, "later heavy R%X idle component tick%u state%X pc%X status%d\n", target, tick,
+                  word(p + 0x2f4), idle.frontier, moved);
+        C(!moved && idle.original_returned && !p[0x2f5] &&
+          !memcmp(&idle_mt, &init->random, sizeof(idle_mt)));
+      }
+    }
+  }
+  C(!gh_enemy_se_banks_destroy(no_banks));
+  gh_audio_registry_destroy(bank_registry);
+  init->active_camera = prior;
+  gh_scene_nearcheck_release(&navigation);
+  C(!gh_game_title_player_release(&player));
+  gh_scene_dynamic_owner dynamic = {0};
+  C(!gh_scene_dynamic_bind(&dynamic, &actors, heap));
+  gh_audio_registry *registry;
+  gh_se_mix mix;
+  gh_se_voice_engine *voices;
+  max_align_t unused_output;
+  C(!gh_audio_registry_create(&registry) &&
+    !gh_se_mix_boot_defaults_002c9e78(&mix, 0, GH_SE_DSP_NATIVE_LINEAR_REFERENCE) &&
+    !gh_se_voice_create(registry, (gh_audio_output *)&unused_output, &mix, &voices));
+  const gh_game_mt retire_mt = init->random;
+  for (unsigned k = 0; k < count; k++) {
+    gh_enemy_manager_remove remove = {.r200_release_all = gh_enemy_room_releases_placements(work.room)};
+    int removed = 0;
+    gh_actor_motion_status removed_status =
+        gh_enemy_ems_remove_00290770(owner, &remove, handles[k], voices, &removed, &pc);
+    if (removed_status)
+      fprintf(stderr, "later heavy remove R%X k%u pc%X status%d\n", target, k, pc, removed_status);
+    C(!removed_status && removed);
+    r206_ems_retire_context context = {.owner = owner,
+                                       .bindings = {.effects = effects, .dynamic = &dynamic}};
+    gh_game_object_step trans = {0};
+    C(!gh_game_object_step_construct_002c53a8(&trans, init));
+    const gh_object_move_bindings resolver = {r206_ems_resolve, r206_ems_unused_move, &context, elf,
+                                              elf_bytes};
+    const gh_object_trans_bindings destroy = {
+        .invoke = later_heavy_destroy, .context = &context, .erase = r206_ems_erase};
+    C(!gh_game_object_step_bind_live(&trans, &resolver) &&
+      !gh_game_object_step_bind_trans(&trans, &destroy));
+    int erased = 0;
+    for (unsigned age = 0; age < 3; age++) {
+      gh_object_step_status result =
+          gh_object_live_trans_one_0030f650(&trans, &pools, &work, handles[k], &erased, &pc);
+      if (result)
+        fprintf(stderr, "later heavy mode3 R%X k%u age%u pc%X status%d\n", target, k, age, pc, result);
+      C(!result && erased == (age == 2));
+    }
+    C(context.call.stage == 7 && context.erases == 1);
+  }
+  C(!memcmp(&retire_mt, &init->random, sizeof(retire_mt)));
+  gh_se_voice_destroy(voices);
+  gh_audio_registry_destroy(registry);
+  C(!gh_enemy_ems_release_native(&owner, &pc) && !owner && !init->enemy_top && !init->enemy_last &&
+    gh_collision_solid_units_empty(&solids));
+  C(!gh_scene_dynamic_release(&dynamic));
+  for (unsigned i = 0; i < rows; i++) {
+    int chosen = 0;
+    for (unsigned k = 0; k < count; k++)
+      chosen |= selected[k] == i;
+    if (!chosen) {
+      C(room.active[12 + i * 24 + 0x14] == 1);
+      room.active[12 + i * 24 + 0x14] = original_page[i * 24 + 0x14];
+      C(!memcmp(room.active + 12 + i * 24, original_page + i * 24, 24));
+    }
+  }
+  memcpy(room.active + 12, original_page, rows * 24);
+  free(elf);
+  C(!gh_collision_scroll_mutation_release(&scroll));
+  gh_scene_ray_triangle_state_release(&actors);
+  C(!gh_game_object_pool_release_001fdfa8(init, &pc) && !gh_collision_pairs_release(&pairs));
+  gh_game_objects_destroy(objects);
+  gh_game_objects_destroy(global);
+  C(!gh_game_room_pools_release(&pools) && !gh_heap_used(heap) && !gh_heap_destroy(heap));
+  C(room_hash == hash(rd, rn) && em_hash == hash(em, en) && shield_hash == hash(shield, sn) &&
+    tool_hash == hash(tool, tooln));
+  free(init);
+  free(effects);
+  free(esp);
+  free(emit);
+  free(rd);
+  free(em);
+  free(core);
+  free(heavy);
+  free(scenery);
+  free(aux);
+  free(weapon_b7);
+  free(shield);
+  free(tool);
+  printf(
+      "PASS real R%03X selected%u original heavy EMS factories/MD/app pairs, source+generation+tuple negatives, native firstMoves and explicit mode0 component, manager+physical mode3 and heap0; excluded rows restored\n",
+      target, count);
+}

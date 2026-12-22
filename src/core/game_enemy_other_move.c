@@ -442,8 +442,15 @@ static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
             gh_enemy2a2_is_r102_entry(&prefix->request);
         const int street_reaction=room==0x304&&stamp==prefix->request.entry_number&&
             gh_enemy2a2_is_stage3_entry(&prefix->request,room);
-        if(word(p+0x564)!=0x2a2||p[0x2f5]!=1||(!opening_reaction&&!r102_reaction&&!street_reaction))
-            return stop(s,0x288570,GH_ACTOR_MOTION_UNSUPPORTED);
+        const int later_reaction =
+            (room == 0x606 || room == 0x701) && prefix->request.object_kind == 0x2a2 &&
+            stamp == prefix->request.entry_number && gh_enemy2a2_is_later_entry(&prefix->request, room) &&
+            gh_enemy_entry_model_is_registered_heavy(&prefix->model.model) &&
+            !gh_game_objects_validate_source(prefix->resource.source.owner, &prefix->resource.source,
+                                             prefix->resource.bytes, prefix->resource.file_extent);
+        if (word(p + 0x564) != 0x2a2 || p[0x2f5] != 1 ||
+            (!opening_reaction && !r102_reaction && !street_reaction && !later_reaction))
+          return stop(s, 0x288570, GH_ACTOR_MOTION_UNSUPPORTED);
         s->stage=HEAVY_REACTION_SOLID;
     }
     if(s->stage==HEAVY_REACTION_SOLID){
@@ -1162,6 +1169,66 @@ static uint32_t heavy_part_spring_002890a0(gh_enemy2a2_init *prefix)
  * original drinking idle alternates168/16C and170/174. Each external
  * call has a separate continuation: no repeated bind, HP debit or timer
  * decrement when an authored SEQ/voice consumer suspends. */
+enum { HEAVY_CHEER_BIND = 150, HEAVY_CHEER_STEP };
+static gh_actor_motion_status heavy_cheer_002880c8(gh_enemy_other_move *s, gh_enemy2a2_virtual_init *actor)
+{
+  gh_enemy2a2_init *pfx = &actor->prefix;
+  gh_title_player_view *root = pfx->root;
+  uint8_t *p = root->bytes;
+  uint32_t pc = 0;
+  if (s->stage == 5) {
+    const gh_object_view *r = &pfx->resource;
+    if (p[0x2f4] || p[0x2f5] != 9 || p[0x2f6] > 1 || p[0x2f7] || pfx->request.object_kind != 0x2a7 ||
+        !gh_enemy2a2_is_later_entry(&pfx->request, pfx->bindings.work->room) ||
+        !gh_enemy_entry_model_is_registered_heavy(&pfx->model.model) || !r->source.owner ||
+        gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
+      return stop(s, 0x2880c8, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (p[0x2f6]) {
+      const gh_actor_motion *m = &pfx->motion;
+      const gh_actor_motion_invocation *c = &m->original_call;
+      if (!c->complete || c->release_previous || c->model != &pfx->model.model || c->resource != r->bytes ||
+          c->resource_bytes != r->file_extent || c->start_frame_bits || c->blend_frames != 3 || c->flags ||
+          c->motion_offset != word(r->bytes + 0x168) || c->candidate_offset != word(r->bytes + 0x16c))
+        return stop(s, 0x2880c8, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    put(p + 0x15b0, word(p + 0x15b0) | 0x10020u);
+    put_float(p + 0x54c, 3.0f);
+    if (gh_collision_solid_set_enabled_001351d8(actor->pose.bindings.solids, root, 0, &pc))
+      return stop(s, pc ? pc : 0x1351d8, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->stage = p[0x2f6] ? HEAVY_CHEER_STEP : HEAVY_CHEER_BIND;
+  }
+  if (s->stage == HEAVY_CHEER_BIND) {
+    if (!s->motion.active) {
+      gh_actor_motion_bindings b = pfx->motion.b;
+      b.effect = s->effect;
+      b.context = s->effect_context;
+      b.sound = s->sound;
+      b.sound_context = s->sound_context;
+      const gh_object_view *r = &pfx->resource;
+      if (r->file_extent < 0x170)
+        return stop(s, 0x288128, GH_ACTOR_MOTION_BOUNDS);
+      gh_actor_motion_status e = gh_actor_motion_call_open_parameters_002a8578(
+          &s->motion, &pfx->motion, &b, word(r->bytes + 0x168), word(r->bytes + 0x16c), 0, 3, 0, 0);
+      if (e)
+        return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, e);
+    }
+    gh_actor_motion_status e = gh_actor_motion_call_step_002a8578(&s->motion);
+    if (e)
+      return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, e);
+    p[0x2f6]++;
+    s->stage = HEAVY_CHEER_STEP;
+  }
+  if (s->stage == HEAVY_CHEER_STEP) {
+    int ended;
+    gh_actor_motion_status e = gh_actor_motion_step_00157c18(&pfx->motion, *actor->pose.bindings.rate,
+                                                             pfx->bindings.policy, &ended, &pc);
+    if (e)
+      return stop(s, pc ? pc : 0x157c18, e);
+    s->stage = 12;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
 enum { HEAVY_DRINK_SOLID=130,HEAVY_DRINK_BIND,HEAVY_DRINK_STEP,
        HEAVY_DRINK_SINK,HEAVY_DRINK_TIMER_A,HEAVY_DRINK_VOICE_A,
        HEAVY_DRINK_RANDOM_A,HEAVY_DRINK_TIMER_B,HEAVY_DRINK_VOICE_B,
@@ -1551,31 +1618,49 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
              (s->stage>=HEAVY_HOME_ROUTE&&s->stage<=HEAVY_HOME_ARRIVAL)){
         gh_actor_motion_status status=heavy_walk_home_00286d10(s,actor);
         if(status)return status;
-    }else if((s->stage==5&&!half(p+0x2f4)&&work->room==0x101)||
-             (s->stage==5&&!half(p+0x2f4)&&work->room==0x100&&
-              ((word(p+0x564)==0x2a2&&half(p+0x640)==6)||
-               (word(p+0x564)==0x2a3&&half(p+0x640)==14&&
-                actor->prefix.request.object_kind==0x2a2&&
-                actor->prefix.request.dependency_kind==0x2a3&&actor->prefix.request.entry_number==14)))||
-             (s->stage>=HEAVY_IDLE_BIND&&s->stage<=HEAVY_IDLE_RECOVER_CUE)){
-        gh_actor_motion_status status=heavy_idle_00285f78(s,actor);
-        if(status)return status;
-    }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==3&&
-              ((work->room==0x200&&gh_enemy2a2_is_r200_entry(&actor->prefix.request))||
-               (work->room==0x304&&actor->prefix.request.appearance==10&&
-                gh_enemy2a2_is_stage3_entry(&actor->prefix.request,work->room))))||
-             (s->stage>=R200_EMA3_BIND&&s->stage<=R200_EMA3_TEST)){
-        gh_actor_motion_status status=r200_ema3_wait_00286aa8(s,actor);
-        if(status)return status;
-    }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==8&&
-              gh_enemy2a2_is_r500_entry(&actor->prefix.request,work->room))||
-             (s->stage>=HEAVY_DRINK_SOLID&&s->stage<=HEAVY_DRINK_RANDOM_B)){
-        gh_actor_motion_status status=heavy_drinking_00287e50(s,actor);
-        if(status)return status;
-    }else if(s->stage<12||(s->stage>=HEAVY_TIMER_CONVERT&&s->stage<=HEAVY_TIMER_DRAW)||
-             (s->stage>=HEAVY_LEAVE_BIND&&s->stage<=HEAVY_LEAVE_ROOT)){
-        gh_actor_motion_status status=heavy_move_substate_002866f8(s,actor);
-        if(status)return status;
+    } else if ((s->stage == 5 && !half(p + 0x2f4) && (work->room == 0x606 || work->room == 0x701) &&
+                actor->prefix.request.object_kind == 0x2a2 &&
+                gh_enemy2a2_is_later_entry(&actor->prefix.request, work->room) &&
+                gh_enemy_entry_model_is_registered_heavy(&actor->prefix.model.model) &&
+                !gh_game_objects_validate_source(
+                    actor->prefix.resource.source.owner, &actor->prefix.resource.source,
+                    actor->prefix.resource.bytes, actor->prefix.resource.file_extent)) ||
+               (s->stage == 5 && !half(p + 0x2f4) && work->room == 0x101) ||
+               (s->stage == 5 && !half(p + 0x2f4) && work->room == 0x100 &&
+                ((word(p + 0x564) == 0x2a2 && half(p + 0x640) == 6) ||
+                 (word(p + 0x564) == 0x2a3 && half(p + 0x640) == 14 &&
+                  actor->prefix.request.object_kind == 0x2a2 &&
+                  actor->prefix.request.dependency_kind == 0x2a3 &&
+                  actor->prefix.request.entry_number == 14))) ||
+               (s->stage >= HEAVY_IDLE_BIND && s->stage <= HEAVY_IDLE_RECOVER_CUE)) {
+      gh_actor_motion_status status = heavy_idle_00285f78(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 3 &&
+                ((work->room == 0x200 && gh_enemy2a2_is_r200_entry(&actor->prefix.request)) ||
+                 (work->room == 0x304 && actor->prefix.request.appearance == 10 &&
+                  gh_enemy2a2_is_stage3_entry(&actor->prefix.request, work->room)))) ||
+               (s->stage >= R200_EMA3_BIND && s->stage <= R200_EMA3_TEST)) {
+      gh_actor_motion_status status = r200_ema3_wait_00286aa8(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 9 && actor->prefix.request.object_kind == 0x2a7 &&
+                gh_enemy2a2_is_later_entry(&actor->prefix.request, work->room)) ||
+               s->stage == HEAVY_CHEER_BIND || s->stage == HEAVY_CHEER_STEP) {
+      gh_actor_motion_status status = heavy_cheer_002880c8(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 8 &&
+                gh_enemy2a2_is_r500_entry(&actor->prefix.request, work->room)) ||
+               (s->stage >= HEAVY_DRINK_SOLID && s->stage <= HEAVY_DRINK_RANDOM_B)) {
+      gh_actor_motion_status status = heavy_drinking_00287e50(s, actor);
+      if (status)
+        return status;
+    } else if (s->stage < 12 || (s->stage >= HEAVY_TIMER_CONVERT && s->stage <= HEAVY_TIMER_DRAW) ||
+               (s->stage >= HEAVY_LEAVE_BIND && s->stage <= HEAVY_LEAVE_ROOT)) {
+      gh_actor_motion_status status = heavy_move_substate_002866f8(s, actor);
+      if (status)
+        return status;
     }
     return heavy_move_tail(s,actor);
 }

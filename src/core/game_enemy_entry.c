@@ -265,7 +265,10 @@ static int registered_heavy_model(const gh_actor_model *model,unsigned kind,int 
 
 int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)
 {
- return registered_heavy_model(model,0x2a2,0);
+  return registered_heavy_model(model, 0x2a2, 0) ||
+         (model && model->enemy_entry && model->work &&
+          gh_enemy2a2_is_later_entry(&model->enemy_entry->request, model->work->room) &&
+          registered_heavy_model(model, 0x2a7, 0));
 }
 
 static int r101_ema3_model(const gh_actor_model *model,int unlinked)
@@ -385,9 +388,13 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
   const int entry_r102=b->work->room==0x102&&gh_enemy2a2_is_r102_entry(r);
   const int entry_r101=b->work->room==0x101&&gh_enemy2a2_is_r101_entry(r);
   const int entry_r200=b->work->room==0x200&&gh_enemy2a2_is_r200_entry(r);
-  if(!entry_r101&&!entry_r102&&!entry_r200&&!gh_enemy2a2_is_r500_entry(r,b->work->room)&&!gh_enemy2a2_is_r204_entry(r,b->work->room)&&!gh_enemy2a2_is_stage3_entry(r,b->work->room)&&(r->object_kind!=0x2a2||r->appearance||r->flags||r->dependency_flags||
-     !((r->dependency_kind==0x2a2&&r->entry_number==6)||
-       (r->dependency_kind==0x2a3&&r->entry_number==14))))return fail(s,0x2905d0);
+  if (!entry_r101 && !entry_r102 && !entry_r200 && !gh_enemy2a2_is_later_entry(r, b->work->room) &&
+      !gh_enemy2a2_is_r500_entry(r, b->work->room) && !gh_enemy2a2_is_r204_entry(r, b->work->room) &&
+      !gh_enemy2a2_is_stage3_entry(r, b->work->room) &&
+      (r->object_kind != 0x2a2 || r->appearance || r->flags || r->dependency_flags ||
+       !((r->dependency_kind == 0x2a2 && r->entry_number == 6) ||
+         (r->dependency_kind == 0x2a3 && r->entry_number == 14))))
+    return fail(s, 0x2905d0);
  }else if(profile==SCENERY_ENTRY){
   if(!gh_enemy2ad_is_room_supported_profile(r,b->work->room)||kind!=0||argument)
    return fail(s,0x2905d0);

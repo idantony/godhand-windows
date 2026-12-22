@@ -15,6 +15,26 @@ static uint32_t word(const uint8_t *bytes)
     return value;
 }
 
+int gh_enemy2a2_is_later_entry(const gh_enemy_request *r, uint16_t room)
+{
+  if (!r)
+    return 0;
+  if (room == 0x701 && r->object_kind == 0x2a2 && r->dependency_kind == 0x2a2 && !r->entry_number &&
+      !r->appearance && !r->flags && !r->dependency_flags)
+    return 1;
+  /* Actual R6062A2 rows retain the same default/appearance5 pair. */
+  if (room == 0x606 && r->object_kind == 0x2a2 && r->dependency_kind == 0x2a2 && !r->flags &&
+      !r->dependency_flags)
+    return ((r->entry_number == 2 || r->entry_number == 14) && !r->appearance) ||
+           ((r->entry_number == 10 || r->entry_number == 11 || r->entry_number == 12) &&
+            r->appearance == 5);
+  if (room != 0x402 || r->object_kind != 0x2a7 || r->appearance != 11 || r->flags || r->dependency_flags)
+    return 0;
+  static const uint16_t dependencies[] = {0x2a2, 0x2a5, 0x2a3, 0x2a2, 0x2a3, 0x2a2};
+  return r->entry_number >= 10 && r->entry_number <= 15 &&
+         r->dependency_kind == dependencies[r->entry_number - 10];
+}
+
 int gh_enemy2a2_is_r101_entry(const gh_enemy_request *r)
 {
     return r && r->object_kind==0x2a3 && r->dependency_kind==0x2a7 && !r->appearance && !r->flags &&
@@ -127,9 +147,16 @@ gh_actor_model_status gh_enemy2a2_model_00288da8(gh_enemy_model *state,
     uint16_t kind;
     memcpy(&kind,root->bytes+0x2fe,sizeof(kind));
     const int ema3=(work->room==0x101 || work->room==0x200) && kind==0x2a3 && word(root->bytes+0x564)==0x2a7;
-    if ((!ema3 && kind!=0x2a2) || root->original_vtable214!=0x448ca0) {
-        state->frontier=0x288da8;
-        return GH_ACTOR_MODEL_UNSUPPORTED;
+    const gh_enemy_request later = {.object_kind = kind,
+                                    .dependency_kind = word(root->bytes + 0x564),
+                                    .appearance = root->bytes[0x1560],
+                                    .entry_number = root->bytes[0x1561],
+                                    .flags = word(root->bytes + 0x1554),
+                                    .dependency_flags = word(root->bytes + 0x155c)};
+    const int ema7 = kind == 0x2a7 && gh_enemy2a2_is_later_entry(&later, work->room);
+    if ((!ema3 && !ema7 && kind != 0x2a2) || root->original_vtable214 != 0x448ca0) {
+      state->frontier = 0x288da8;
+      return GH_ACTOR_MODEL_UNSUPPORTED;
     }
     unsigned occurrence;
     gh_actor_model_status status=gh_enemy_model_occurrence_002ddea0(kind,
