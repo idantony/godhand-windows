@@ -948,7 +948,7 @@ gh_effect_status gh_effect_create_r203_shield_002a8608(gh_effect_create_call *c,
                                                        unsigned index)
 {
   r601_shield_effect_owner owner;
-  if (!r601_shield_effect_birth(m, &owner) || owner.parent->b.work->room != 0x203 ||
+  if (!r601_shield_effect_birth(m, &owner) || (owner.parent->b.work->room != 0x203&&owner.parent->b.work->room!=0x803) ||
       index != r203_shield_effect_index(m))
     return GH_EFFECT_UNSUPPORTED;
   const gh_effect_create_request request = {
@@ -1997,6 +1997,14 @@ static int r200_em1a_effect_actor(const gh_title_player_view *actor)
 }
 
 static int r400_ambient_effect_owner(const gh_actor_model *, const gh_title_player_view *);
+static int em2c_trail_actor(const gh_title_player_view *actor)
+{
+  if (!actor || !actor->bytes || actor->size < 0x1898 || actor->original_vtable214 != 0x4479c8)
+    return 0;
+  const uint8_t *p = actor->bytes;
+  return (w(p + 0x2fc) >> 16) == 0x244 && w(p + 0x564) == 0x22c && h(p + 0x640) == 1 && p[0x1650] == 35 &&
+         p[0x17c3] == 1 && w(p + 0x1644) == 0x64080000u && h(p + 0x1648) == 0x21a && w(p + 0x164c) == 1;
+}
 static int em10_trail_actor(const gh_title_player_view *actor)
 {
   if (!actor || !actor->bytes || actor->size < 0x1898 || actor->original_vtable214 != 0x4479c8 ||
@@ -2011,7 +2019,11 @@ static int strike_trail_owner(const gh_actor_model *model, const gh_title_player
   if (!model || !model->work)
     return 0;
   return (model->work->room == 0x200 && r200_em1a_effect_actor(actor)) ||
-         (em10_trail_actor(actor) && r400_ambient_effect_owner(model, actor));
+         (em10_trail_actor(actor) && r400_ambient_effect_owner(model, actor)) ||
+         (model->work->room == 0x803 && em2c_trail_actor(actor) && model->enemy_entry &&
+          gh_enemy_entry_model_has_registered_resource(model) &&
+          model->enemy_entry->object.view.bytes == actor->bytes &&
+          gh_enemy_mixed_matches_runtime(&model->enemy_entry->request, 0x803, 0x22c));
 }
 static int r200_em1a_melee_row(const uint8_t *row,unsigned index)
 {
@@ -2146,8 +2158,10 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
   if(em0f_route_effect_room(actor)!=0x101||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x63||
      actor->bytes[0x2f6]!=3||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&request->index==0x66&&!request->mode){
-  if((!r200_em1a_effect_actor(actor)&&!(work&&work->room==0x400&&em10_trail_actor(actor)))||w(actor->bytes+0x2f4)!=0x00011500u)
-   return GH_EFFECT_UNSUPPORTED;
+   if ((!r200_em1a_effect_actor(actor) && !(work && work->room == 0x400 && em10_trail_actor(actor)) &&
+        !(work && work->room == 0x803 && em2c_trail_actor(actor))) ||
+       w(actor->bytes + 0x2f4) != 0x00011500u)
+     return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&request->index==0x5d&&!request->mode){
   if(!em0f_route_effect_room(actor))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&request->index==0x3f&&!request->mode){
@@ -4183,7 +4197,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        !r601_shield_effect_birth(b->model, &owner) || c->request.actor != &owner.factory->object.view ||
        b->work != owner.parent->b.work || b->random != &owner.parent->b.init->random ||
        b->storage.effects != owner.factory->bindings.effects ||
-       (owner.parent->b.work->room==0x203?c->request.index != r203_shield_effect_index(owner.model):c->request.index!=0x93))
+       (owner.parent->b.work->room!=0x601?c->request.index != r203_shield_effect_index(owner.model):c->request.index!=0x93))
      return fail(c, 0x2a8608, GH_EFFECT_UNSUPPORTED);
    for (unsigned i = 0; i < c->count; i++)
      if (!r601_shield_effect_row(c->owner, (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
@@ -6008,13 +6022,27 @@ int gh_effect_r103_slide_camera_emitter_is_bound(const gh_effect_emitter_view *v
  return gh_effect_slide_camera_emitter_is_bound(NULL,v);
 }
 
-static int r203_evade_captured_owner(const burst_owner*b,const gh_object_source_witness*s,const gh_actor_model*m,const gh_title_player_view*a)
+/* A shield trail can outlive selector 48. Validate the still-registered
+ * carrier and its retained source without depending on the next C1. */
+static int r803_shield_trail_live(const gh_actor_model *m, const gh_title_player_view *a, unsigned member)
+{
+  const gh_enemy_entry *e = m->enemy_entry;
+  return (member == 0x91 || member == 0x92) && e && e->b.work && e->b.work->room == 0x803 &&
+         m->work == e->b.work && a->bytes && a->bytes == m->root.bytes && a->size == m->root.size &&
+         m->root.size >= 0x1978 && e->object.view.bytes == a->bytes && m->native_identity == m &&
+         gh_enemy_entry_model_has_registered_resource(m) &&
+         gh_enemy_mixed_matches_runtime(&e->request, 0x803, 0x21c) && h(a->bytes + 0x640) == 2 &&
+         a->bytes[0x1650] == 35 && w(a->bytes + 0x564) == 0x21c && (w(a->bytes + 0x2fc) >> 16) == 0x244;
+}
+static int r203_evade_captured_owner(const burst_owner *b, const gh_object_source_witness *s,
+                                     const gh_actor_model *m, const gh_title_player_view *a,
+                                     unsigned member)
 {
  if(!b->pools||!b->entry||!b->handle||!m||!a||!s->owner)return 0;void*object=NULL;
  if(gh_room_object_lookup(b->pools,b->handle,GH_ROOM_OBJECT_ENEMY,b->entry,&object)||object!=&b->entry->object)return 0;
  return m == &b->entry->initialize.model.model && m->enemy_entry == b->entry &&
         b->entry->handle == b->handle &&
-        (r203_evade_owner(m, a) || r203_em08_effect_owner(m, a) || gh_r202_escort_model(m, a) ||
+        (r803_shield_trail_live(m,a,member) || r203_evade_owner(m, a) || r203_em08_effect_owner(m, a) || gh_r202_escort_model(m, a) ||
          (m->motion_owner && a->bytes == m->root.bytes &&
           gh_actor_motion_r203_em1c_binding(&m->motion_owner->b))) &&
         !gh_game_objects_validate_source(s->owner, s, b->entry->resource.bytes,
@@ -6024,7 +6052,7 @@ static int r203_evade_captured_owner(const burst_owner*b,const gh_object_source_
 static int r203_evade_emitter_bound(const gh_effect_emitter_view*v)
 {
  const emitter_metadata*m=emitter_creator_record(v);if(!m||!m->r203_evade_member||!v->initialized||v->actor!=v->selector||
-  !r203_evade_captured_owner(&m->r203_owner,&m->source,m->provider_model,v->actor)||v->model!=m->provider_model||!v->part||
+  !r203_evade_captured_owner(&m->r203_owner,&m->source,m->provider_model,v->actor,m->r203_evade_member)||v->model!=m->provider_model||!v->part||
   w(v->payload+0x18c)!=((uint32_t)m->r203_evade_member<<16|r203_sequence_bank(m->r203_evade_member))||w(v->payload+0x110)||v->payload[0x1ec]!=0xff||
   !r203_evade_row(v->creator,m->r203_evade_member,v->record))return 0;
  const gh_actor_part*part=NULL;return !gh_actor_model_part_at(v->model,m->part_index,&part)&&part==v->part&&part->handle==m->part_handle&&m->part_index==v->record.bytes[0xbe];
@@ -6039,7 +6067,7 @@ static int r203_evade_esp_bound(const gh_game_effects*e,const gh_effect_esp_view
   (!m->initialized||w(v->payload+0x23a)==((uint32_t)m->r203_evade_member<<16|r203_sequence_bank(m->r203_evade_member)))&&
   (!v->creator_identity||v->creator_identity==e->native->identity)&&
   (w(e->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31)))&&
-  r203_evade_captured_owner(&m->r203_owner,&m->source,m->heat_model,v->actor)&&r203_evade_row(e,m->r203_evade_member,v->record);
+  r203_evade_captured_owner(&m->r203_owner,&m->source,m->heat_model,v->actor,m->r203_evade_member)&&r203_evade_row(e,m->r203_evade_member,v->record);
 }
 
 int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
@@ -9242,7 +9270,7 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
  if(!v||!v->payload||v->payload_size!=0x400||v->actor!=v->selector||
     !v->record.bytes||v->record.size!=0x2f0)return 0;
  const uint32_t profile=w(v->payload+0x23a);
- if(profile==0x00660058u&&(r200_em1a_effect_actor(v->actor)||em10_trail_actor(v->actor))){
+ if(profile==0x00660058u&&(r200_em1a_effect_actor(v->actor)||em10_trail_actor(v->actor)||em2c_trail_actor(v->actor))){
   gh_effect_view est;
   if(gh_effect_est_at_00306030(owner,0x58,0x66,&est)||!est.bytes||
      est.size<16+4*0x2f0||w(est.bytes+4)!=4)return 0;

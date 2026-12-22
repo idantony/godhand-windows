@@ -2,6 +2,7 @@
 #include "game_effect_shield_wait.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
+#include "game_actor_motion_r203_shield48.h"
 #include "game_om382.h"
 #include "registered_em27_room363.h"
 #include "game_model_texture_scroll.h"
@@ -2090,7 +2091,18 @@ static gh_actor_motion_status shield_sweep_001cb338(gh_enemy_other_move*s,gh_ene
   gh_object_view r;
   const gh_enemy_weapon *w = owner->weapon;
   gh_boot_work *work = w->bindings.work;
-  const int r203 = work && work->room == 0x203;
+  const gh_actor_model *parent = owner->parent_model;
+  const gh_enemy_entry *carrier = parent ? parent->enemy_entry : NULL;
+  /* A child sweep can finish after the carrier changes motion. Require
+   * the issuing pair on entry and the original equipment on every step. */
+  const int app35 =
+      work && work->room == 0x803 && carrier && carrier->b.work == work &&
+      gh_enemy_mixed_matches_runtime(&carrier->request, 0x803, 0x21c) &&
+      gh_enemy_entry_model_has_registered_resource(parent) && parent->root.size >= 0x1978 &&
+      word(parent->root.bytes + 0x564) == 0x21c &&
+      ((p[0x2f6] & 1u) || (parent->motion_owner && gh_r803_shield_binding(&parent->motion_owner->b) &&
+                           gh_r203_shield48_pair(parent->motion_owner)));
+  const int r203 = work && (work->room == 0x203 || app35);
   const unsigned phase = p[0x2f6] & ~1u;
   if (p[0x2f7] > 1 || !owner->parent_model || !owner->parent_model->enemy_entry ||
       !gh_enemy_entry_model_requests_weapon(owner->parent_model, 0x366) ||

@@ -5834,7 +5834,9 @@ static int r102_player_weapon_impact_source(const struct voice *v)
  const gh_title_player_view *root=&v->model->root;
  return v->model->work&&
     /* 221DD0 and 221E10 retain the weapon override on PL00. */
-    (v->model->work->room==0x102||(v->model->work->room==0x100&&
+    ((v->model->work->room==0x603&&v->direct_request&&v->requested_program==0x112&&
+       v->model->native_identity==v->model&&v->model->bound&&v->model->ready&&v->model->parts_ready&&
+       root->bytes&&root->size>=0x300&&w(root->bytes+0x214)==0x41d220)||v->model->work->room==0x102||(v->model->work->room==0x100&&
        (v->requested_program==0x112||v->requested_program==0x11d||
         v->requested_program==0x142||v->requested_program==0x137)))&&
     root->bytes&&root->size>=0x300&&root->original_vtable214==0x41d220&&
@@ -5842,9 +5844,11 @@ static int r102_player_weapon_impact_source(const struct voice *v)
 }
 
 /* OM362 selects CORE 112. OM363 selects 11D or 142 for the same ADPCM. */
+#include "se_voice_r603_player_take.inc"
 static int core_r102_weapon_contact(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
+ if(r603_player_take_local(v,bank,program,p,sample))return 1;
  if(bank||v->requested_bank||v->requested_program!=program||
     (program!=0x112&&program!=0x11d&&program!=0x142)||!r102_player_weapon_impact_source(v))return 0;
  if(program==0x112)
@@ -7325,6 +7329,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))
   return PCM_UNSUPPORTED();
  const int player_hurt=player_hurt_profile(candidate,bank,program,p,descriptor.data);
+ const int r603_take=r603_player_take_local(candidate,bank,program,p,descriptor.data);
  const int recovery=recovery_footing_profile(candidate,p,descriptor.data);
  const int door=scene_door_open_profile(candidate);
  const unsigned prop_break_room=room_prop_break_profile(candidate);
@@ -7490,7 +7495,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if (adsr1 != 0x80ff ||
      (adsr2 != 0x5fc0 && !finite_sequence && !evade_voice && !roulette_motion_voice && !pressure_cue &&
       !ema2_timer_voice && !square_voice && !back_circle_voice && !em56_release_voice && !triangle_voice &&
-      !escape_voice && !taunt_voice && !player_cc && !player_cd && !hurt_voice && !player_death &&
+      !r603_take && !escape_voice && !taunt_voice && !player_cc && !player_cd && !hurt_voice && !player_death &&
       !fall_grunt && !pickup_voice && !impact_voice && !em0a_attack_voice && !reaction_voice &&
       !timed_voice && !sequence_voice && !local_cue_voice && !attack_voice && !death_voice &&
       !mount_fall_sample) ||

@@ -37,8 +37,9 @@ static int r601_shield_effect_birth(const gh_actor_model *m, r601_shield_effect_
     return 0;
   const gh_enemy_entry *e = m->external_parent->enemy_entry;
   const gh_enemy_weapon_init *a = m->external_owner;
-  const int r203=e&&e->b.work&&e->b.work->room==0x203&&m->external_parent->motion_owner&&
-      gh_actor_motion_r203_em1c_binding(&m->external_parent->motion_owner->b);
+  const int r203=e&&e->b.work&&m->external_parent->motion_owner&&
+      (gh_actor_motion_r203_em1c_binding(&m->external_parent->motion_owner->b)||
+       gh_r803_shield_binding(&m->external_parent->motion_owner->b));
   if (!e || !e->b.work || (!r203&&(e->b.work->room != 0x601 || e->request.object_kind != 0x20d ||
       e->request.dependency_kind != 0x21a || e->request.appearance != 29 || e->request.entry_number != 1 ||
       !gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room))) ||
