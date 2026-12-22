@@ -775,6 +775,15 @@ retest. Check the reported actor stamps even at a clean time limit. A
 changed ready state or updates only in a later room cannot establish a
 matching encounter. Keep the raw logs and gameplay controls private.
 
+For an intermittent transition failure, set a gameplay RNG seed only in the
+private harness at room admission and log one `LAB_R60A_RNG 3` marker. Run both
+versions from the same checkpoint with the same masks, input and exit timing.
+Use `summarize-room-probes.py new/* --before old/* --ticks 965` with expanded
+folder lists to group seeds that recovered, regressed or lost actor coverage.
+Verify any changed ready state and confirm the fix with normal randomness.
+A sweep passing after a timing change alone can hide a dangling reference.
+Test both actor destruction orders, stopped emitters and surviving particles.
+
 For a blocked actor, pass `--stamps placements.json` with a private mapping
 such as `{"R60A": [4, 17, 0]}` in the disc's original row order. The tool
 reports the active dependency, AI address and matching sound diagnostic.

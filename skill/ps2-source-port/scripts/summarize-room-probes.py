@@ -31,7 +31,7 @@ def inspect_room(directory, placement_stamps=None):
     if not 0 <= frontier <= 0xffffffff or type(result["ticks"]) is not int:
         raise ValueError("invalid frontier or tick count")
     seen = set()
-    room = stop = blocked = None
+    room = stop = blocked = seed = seed_room = None
     mismatch = cleanup = False
     updates = last = premarked = 0
     first = None
@@ -41,7 +41,12 @@ def inspect_room(directory, placement_stamps=None):
     audio = None
     with (directory / "stderr.log").open("rb") as log:
         for line in log:
-            if line.startswith(b"LAB_DEFEATED ") and room is None:
+            if line.startswith(b"LAB_R") and b"_RNG " in line:
+                marker = re.fullmatch(rb"LAB_R([\da-fA-F]{1,4})_RNG (\d+)", line.rstrip())
+                if not marker or seed is not None or int(marker[2]) > 0xffffffff:
+                    raise ValueError("missing, invalid or repeated room seed")
+                seed_room, seed = int(marker[1], 16), int(marker[2])
+            elif line.startswith(b"LAB_DEFEATED ") and room is None:
                 match = MASK.fullmatch(line.rstrip())
                 if not match:
                     raise ValueError("malformed placement mask")
@@ -92,6 +97,8 @@ def inspect_room(directory, placement_stamps=None):
             int(audio["room"], 16) != terminal or
             (blocked is not None and int(audio["stamp"]) != blocked)):
         audio = None
+    if seed is not None and seed_room != room:
+        raise ValueError("seed belongs to a different room")
     retry = None
     if (placement_stamps and key in placement_stamps and frontier and
             room == stop_room == terminal and stop in ("QA_ENEMY_STOP", "QA_EMS_SPAWN_STOP")):
@@ -101,25 +108,76 @@ def inspect_room(directory, placement_stamps=None):
                 dependency=source, runtime_dependency=runtime, ai_pc=ai,
                 audio=audio, suggested_mask=retry,
                 ticks=result["ticks"], stop=stop, blocked_stamp=blocked,
+                seed=seed, placement_count=placement_count, mask=mask,
                 masked=premarked, active_stamps=sorted(seen), updates=updates,
                 first_update=first, last_update=last if updates else None,
                 changed_ready_state=mismatch, cleanup=cleanup)
+
+
+def compare_seeds(before, after, ticks):
+    """Compare matched interventions. Keep the seed of each failure for replay."""
+    if type(ticks) is not int or ticks <= 0:
+        raise ValueError("a positive --ticks cap is required")
+
+    def index(rows):
+        keyed = {}
+        for row in rows:
+            key = row["seed"]
+            if key is None or key in keyed:
+                raise ValueError("each run needs a unique room seed")
+            keyed[key] = row
+        return keyed
+
+    old, new = index(before), index(after)
+    if not old or old.keys() != new.keys():
+        raise ValueError("seed sets must be identical and nonempty")
+    controls = {(v["room"], v["placement_count"], v["mask"]) for v in before + after}
+    if len(controls) != 1:
+        raise ValueError("room, placement count or mask changed")
+
+    def reached(row):
+        return (row["status"] == "cap-with-updates" and row["ticks"] == ticks
+                and row["cleanup"] and row["updates"] > 0)
+
+    groups = {name: [] for name in ("recovered", "regressed", "still_blocked",
+                                    "both_at_cap", "lost_coverage")}
+    for seed in sorted(old):
+        a, b = old[seed], new[seed]
+        if reached(b) and not set(a["active_stamps"]).issubset(b["active_stamps"]):
+            group = "lost_coverage"
+        elif reached(a):
+            group = "both_at_cap" if reached(b) else "regressed"
+        else:
+            group = "recovered" if reached(b) else "still_blocked"
+        groups[group].append(seed)
+    return groups
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folders", type=Path, nargs="+")
     parser.add_argument("--stamps", type=Path, help="private JSON mapping room names to ordered EMS stamps")
+    parser.add_argument("--before", type=Path, nargs="+", help="baseline folders with matching seeds")
+    parser.add_argument("--ticks", type=int, help="expected cap when comparing seed sets")
     args = parser.parse_args()
     try:
         stamps = json.loads(args.stamps.read_bytes()) if args.stamps else {}
         if not isinstance(stamps, dict):
             raise ValueError("expected a room-to-stamps mapping")
         rows = [inspect_room(folder, stamps) for folder in args.folders]
+        comparison = None
+        if args.before:
+            baseline = [inspect_room(folder, stamps) for folder in args.before]
+            comparison = compare_seeds(baseline, rows, args.ticks)
+        elif args.ticks is not None:
+            raise ValueError("--ticks requires --before")
     except (OSError, KeyError, ValueError, IndexError, TypeError, AttributeError) as exc:
         parser.error(str(exc))
     counts = Counter(row["status"] for row in rows)
-    print(json.dumps({"groups": dict(counts.most_common()), "probes": rows}, indent=2))
+    report = {"groups": dict(counts.most_common()), "probes": rows}
+    if comparison is not None:
+        report.update(comparison=comparison, baseline=baseline)
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

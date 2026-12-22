@@ -5,8 +5,10 @@ import tempfile
 import unittest
 
 
-inspect_room = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" /
-                                  "summarize-room-probes.py"))["inspect_room"]
+helpers = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" /
+                                  "summarize-room-probes.py"))
+inspect_room = helpers["inspect_room"]
+compare_seeds = helpers["compare_seeds"]
 
 
 class RoomProbes(unittest.TestCase):
@@ -21,6 +23,26 @@ class RoomProbes(unittest.TestCase):
                 log += "CPU replay host cleanup complete\n"
             (p / "stderr.log").write_text(log)
             return inspect_room(p, stamps)
+
+    def test_seed_marker_binds_target(self):
+        row = self.read("LAB_R60A_RNG 0\n")
+        self.assertEqual((row["seed"], row["mask"], row["placement_count"]), (0, 2, 2))
+        for text in ("LAB_R600_RNG 1\n", "LAB_R60A_RNG 4294967296\n",
+                     "LAB_R60A_RNG 1\nLAB_R60A_RNG 2\n"):
+            with self.assertRaises(ValueError):
+                self.read(text)
+
+    def test_seed_pairing_is_order_independent(self):
+        seen = 'NATIVE_ENEMY_STATE {"room":1546,"stamp":9,"tick":44}\n'
+        a = self.read("LAB_R60A_RNG 3\n" + seen)
+        b = dict(a, seed=5)
+        failed = dict(a, status="00305B90", ticks=720)
+        result = compare_seeds([failed, b], [dict(b, ticks=750), a], 800)
+        self.assertEqual((result["recovered"], result["regressed"]), ([3], [5]))
+        self.assertEqual(compare_seeds([a], [dict(a, active_stamps=[8])], 800)["lost_coverage"], [3])
+        for other in ([b], [a, a], [dict(a, seed=None)], [dict(a, mask=1)]):
+            with self.assertRaises(ValueError):
+                compare_seeds([a], other, 800)
 
     def test_no_false_positive_from_next_room(self):
         row = self.read('LAB_DEFEATED room=500 count=8 mask=ff\n'
