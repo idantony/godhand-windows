@@ -5,6 +5,53 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="arena-nine"></a>
+## 2026-12-22 · Nine arena defeats / 竞技场连续击倒九人
+
+Revision `902c19fb` passed 562 standard tests and 23 optional tests. All
+11 Windows targets built. In the muted Windows opening test, recorded
+controller input defeated both opponents. All 14 captured images matched
+the previous opening check byte for byte.
+
+Three separate CPU tests used private checkpoint controls. They locked
+player HP, reduced enemy HP, repositioned the player and restored selected
+random states. Each skipped R702's first three enemies. The tests did
+not present graphics.
+
+- The longer route recorded 22 door callbacks and 20 changes from positive
+  HP to zero on consecutive ticks. In R702, placements 3 through 11 all
+  took damage and retired without scripted death flags. The last opponent
+  appeared after the voice cue. Attacks resumed when the camera returned
+  control. The route stopped at the R703 hit sound call `002CE588`.
+- Another run repeated those nine defeats and defeated the R703 boss.
+  It reached the R704 fight and stopped on contact at `0020A178`.
+- A separate route defeated placements 3 through 5, forced retirement of
+  6 through 11, then took the R703, R704 and R804 bosses to zero HP with
+  attacks. It reached R800 at the 4,750-tick limit.
+
+No run here demonstrates ordinary play from the first wave to the ending.
+The older ending and save results below refer to their own builds.
+
+版本 `902c19fb` 通过了 562 项常规测试和 23 项可选测试，11 个 Windows
+目标均构建成功。Windows 静音测试中，录制的手柄输入击败了开场两名敌人，
+14 张画面与上次开场测试逐字节一致。
+
+以下三次测试独立运行，均从私有检查点开始，不显示画面。测试锁定玩家生命、
+降低敌人生命、调整玩家位置，并恢复部分随机数状态。三次均跳过 R702 的
+第一波三名敌人。
+
+- 较长的一次记录到 22 次门回调和 20 次连续帧生命值从正数降至零。
+  R702 编号 3 至 11 的敌人均受击并正常退场，未写入脚本死亡标记。
+  最后一名敌人在语音结束后登场，镜头交还控制权后接受攻击。
+  流程停在 R703 的命中音效调用 `002CE588`。
+- 另一次连续击倒这 9 人后，又击败了 R703 首领。进入 R704 后，
+  在命中处理 `0020A178` 处停止。
+- 第三次击倒编号 3 至 5 的敌人，强制退场编号 6 至 11，随后通过攻击将
+  R703、R704、R804 三名首领打至零血。到第 4,750 帧时已进入 R800。
+
+以上记录尚不能证明从第一波开始可以正常操作通关。下文结局和存档记录
+各自对应当时的构建。
+
 <a id="arena-waves"></a>
 ## 2026-12-22 · Three boss fights and the R702 arena / 三场首领战和 R702 竞技场
 
