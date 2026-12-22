@@ -748,6 +748,15 @@ live HP edits. An enabled exit confirms the trigger flag. Verify the destination
 room separately. Report `rng_replays` and `approach_adjustments` alongside the
 other assists. Keep all checkpoint bytes, input tapes and RNG data private.
 
+For a crowded wave, use a private test switch to place the player within
+striking range of the next live target. Log every move, including repeated
+approaches to the same enemy. The R702 adapter records the room-local tick,
+target stamp and gap in hundredths of a world unit in `LAB_DEV_APPROACH`.
+Keep the hit source from the collision record. A falling enemy can defeat
+another enemy between two button presses. Preserve the debit and resource
+generation on the actor through the drop and removal callbacks. The original
+attacker and the temporary movement call may both be gone by that point.
+
 For a late boss, keep one room checkpoint and run three independent cases.
 Lock player HP for repeated hits, lower player HP for death and retry, then
 lower boss HP to one and send ordinary attack input. Time presses from active

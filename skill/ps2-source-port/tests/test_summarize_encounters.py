@@ -128,6 +128,19 @@ class EncounterSummaryTests(unittest.TestCase):
         self.assertEqual(report["rng_replays"], [dict(room="R703", index=413)])
         self.assertEqual(report["approach_adjustments"], [dict(room="R703", distance=5.1)])
 
+    def test_developer_approach_is_positioning_only(self):
+        approach = b"LAB_DEV_APPROACH t=820 target=6 gap=125"
+        wave = b"LAB_WAVE 1"
+        report = audit([wave, approach, approach, actor(1, 10), actor(2, 10)])
+        self.assertEqual(report["approach_adjustments"], [
+            dict(room="R702", visit=1, local_tick=820, target=6, distance=1.25)] * 2)
+        self.assertEqual(report["r702_wave_visits"][0]["marked"], [])
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+        for invalid in ([approach], [wave, approach.replace(b"=6", b"=12")],
+                        [wave, approach.replace(b"125", b"0")], [wave, approach + b" extra"]):
+            with self.assertRaises(ValueError):
+                audit(invalid)
+
     def test_wave_reductions_are_not_script_completions(self):
         edit = b"LAB_WAVE_HP tick=823 stamp=3 prev=766 applied=1"
         visits = audit([actor(1, 10), b"LAB_WAVE 1", edit, b"LAB_WAVE 2"])["r702_wave_visits"]

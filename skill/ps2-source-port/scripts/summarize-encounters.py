@@ -131,6 +131,15 @@ def audit(lines):
             if not match or int(match[2]) > 624:
                 raise ValueError(f"invalid RNG replay on line {line_number}")
             rng_replays.append(dict(room=f"R{int(match[1], 16):03X}", index=int(match[2])))
+        elif line.startswith(b"LAB_DEV_APPROACH "):
+            match = re.fullmatch(rb"LAB_DEV_APPROACH t=(\d+) target=(\d+) gap=(\d+)", line.rstrip())
+            if not match or not waves or "start" not in waves[-1]:
+                raise ValueError(f"invalid arena positioning on line {line_number}")
+            tick, stamp, gap = map(int, match.groups())
+            if tick < 1 or stamp > 11 or gap < 1:
+                raise ValueError(f"invalid arena positioning on line {line_number}")
+            repositioned.append(dict(room="R702", visit=len(waves), local_tick=tick,
+                                     target=stamp, distance=gap / 100))
         elif line.startswith(b"LAB_NEAR "):
             match = re.fullmatch(rb"LAB_NEAR room=([0-9a-fA-F]{1,4}) distance=(\d+(?:\.\d+)?)", line.rstrip())
             if not match:
