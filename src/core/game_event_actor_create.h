@@ -94,7 +94,7 @@ static inline uint32_t gh_event_actor_category_0014e690(uint16_t kind)
 /* Shared REL accessory visibility and destruction. */
 static inline int gh_event_actor_uses_el_accessory(int event)
 {
-    return event==4||event==7||event==0x11||event==0x13||event==0x14||
+    return event==0x4c||event==0x6f||event==4||event==7||event==0x11||event==0x13||event==0x14||
         event==0x17||event==0x18||event==0x25||event==0x26||event==0x32||event==0x33||event==0x34||event==0x8a;
 }
 int gh_event_actor_authored_source_kind(int32_t,size_t,uint16_t,uint8_t);

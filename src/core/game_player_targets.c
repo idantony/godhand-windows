@@ -257,6 +257,18 @@ gh_player_target_status gh_player_pickup_target_0012a610(const gh_player_target_
 gh_player_target_status gh_player_interact_target_0012b328(const gh_player_target_bindings*b,gh_player_target*out,uint32_t*f){return enter_query(b,1,out,f);}
 gh_player_target_status gh_player_small_object_gate_00129cc8(const gh_player_target_bindings*b,uint32_t*f){gh_player_target unused;return enter_query(b,2,&unused,f);}
 
+/* 447BA0/447D48 +6C call 2A93A8 -> +84 (2A9458, alias F0).
+ * Their +E4 is 28FE50 (false), not the 26F318 downed-state check. */
+int gh_enemy_target_is_3031(const gh_title_player_view *view)
+{
+  if (!view || !view->bytes || (view->size != 0x1570 && view->size != 0x15b0))
+    return 0;
+  unsigned kind = half(view->bytes + 0x2fe);
+  return ((kind == 0x230 && view->size == 0x1570 && view->original_vtable214 == 0x447ba0) ||
+          (kind == 0x231 && view->size == 0x15b0 && view->original_vtable214 == 0x447d48)) &&
+         w(view->bytes + 0x214) == view->original_vtable214 && w(view->bytes + 0x564) == kind;
+}
+
 gh_player_target_status gh_enemy_target_position_00275978(const gh_title_player_view *view,float out[3])
 {
  if(!view||!out||view->original_vtable214!=0x4479c8||view->size<0x168c)
@@ -273,6 +285,8 @@ gh_player_target_status gh_enemy_target_position_00275978(const gh_title_player_
 gh_player_target_status gh_enemy_target_position_bound(const gh_player_target_bindings *b,
  const gh_title_player_view *view,float out[3])
 {
+ if(gh_enemy_target_is_3031(view))
+  return out && point(view,out) ? GH_PLAYER_TARGET_OK : GH_PLAYER_TARGET_ARGUMENT;
  if(!b||!b->enemy_joint||!view||!view->bytes||view->size<0x168c||!out||
     view->original_vtable214!=0x4479c8||
     (w(view->bytes+0x564)!=0x264&&w(view->bytes+0x564)!=0x265&&w(view->bytes+0x564)!=0x26a))
@@ -417,8 +431,9 @@ static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
   const uint8_t *p=view->bytes;
   const unsigned kind=half(p+0x2fe);
   if(kind<0x200||kind>=0x280||(mode!=FOCUS_FALLBACK&&p[0x617]))continue;
-  if(view->original_vtable214!=0x4479c8)return fail(f,0x29117c,GH_PLAYER_TARGET_UNSUPPORTED);
-  if(mode!=FOCUS_FALLBACK&&(int16_t)half(p+0x54a)<1&&(mode==FOCUS_THROW||mode==FOCUS_ROULETTE||!(half(p+0x3ac)&4u)))continue;
+  const int root_only=gh_enemy_target_is_3031(view);
+  if(!root_only && view->original_vtable214!=0x4479c8)return fail(f,0x29117c,GH_PLAYER_TARGET_UNSUPPORTED);
+  if(mode!=FOCUS_FALLBACK&&(int16_t)half(p+0x54a)<1&&(root_only||mode==FOCUS_THROW||mode==FOCUS_ROULETTE||!(half(p+0x3ac)&4u)))continue;
 
   const unsigned dependency=w(p+0x564);
   const int extended=dependency==0x260||dependency==0x264||dependency==0x265||dependency==0x26a;
@@ -598,8 +613,9 @@ static gh_player_target_status keep_attack_target(const gh_player_target_binding
   if(target->size<0x618)return fail(f,0x124c30,GH_PLAYER_TARGET_ARGUMENT);
   if(target->bytes[0x617]){attack_target_clear(player,current);return GH_PLAYER_TARGET_OK;}
   if((int16_t)half(target->bytes+0x54a)<1){
-   if(target->original_vtable214!=0x4479c8)return fail(f,0x124ca8,GH_PLAYER_TARGET_UNSUPPORTED);
-   if(!(half(target->bytes+0x3ac)&4)){
+   const int root_only=gh_enemy_target_is_3031(target);
+   if(!root_only && target->original_vtable214!=0x4479c8)return fail(f,0x124ca8,GH_PLAYER_TARGET_UNSUPPORTED);
+   if(root_only || !(half(target->bytes+0x3ac)&4)){
     attack_target_clear(player,current);
     return GH_PLAYER_TARGET_OK;
    }
@@ -614,7 +630,7 @@ static gh_player_target_status keep_attack_target(const gh_player_target_binding
 
  float origin[3],position[3];
  if(!point(player,origin))return fail(f,0x124d34,GH_PLAYER_TARGET_ARGUMENT);
- if(target->original_vtable214==0x4479c8){
+ if(target->original_vtable214==0x4479c8 || gh_enemy_target_is_3031(target)){
   gh_player_target_status status=gh_enemy_target_position_bound(b,target,position);
   if(status)return fail(f,0x275978,status);
  }else{
@@ -728,7 +744,7 @@ gh_player_target_status gh_player_throw_target_position(const gh_player_target_b
  if(!b||!target||!target->view.bytes||!position)
   return fail(frontier,0x124e68,GH_PLAYER_TARGET_ARGUMENT);
  const gh_title_player_view *view=&target->view;
- if(view->original_vtable214==0x4479c8){
+ if(view->original_vtable214==0x4479c8 || gh_enemy_target_is_3031(view)){
   const gh_player_target_status status=gh_enemy_target_position_bound(b,view,position);
   return status?fail(frontier,0x275978,status):GH_PLAYER_TARGET_OK;
  }

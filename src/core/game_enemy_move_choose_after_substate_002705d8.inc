@@ -165,10 +165,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_registered_motion_call(s, 0, 3, 0) && return_motion->motion.frames &&
         card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10) &&
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
-    const int registered_evade_return=s->pending_ai_pc==0x214de0&&s->substate67_stage==245&&
-        p[0x1864]<=1&&(r702_armed_evade_call(s,p)||r702_md2_evade_return(s,p)||registered_md1_evade_exit(s,p)||(dependency==0x227&&
-        ((enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202)||
-         registered_balcony_unarmed(s,p))&&completed_default_evade(s)));
+    const int registered_evade_return =
+        s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && p[0x1864] <= 1 &&
+        (r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_md2_evade_return(s, p) ||
+         registered_md1_evade_exit(s, p) ||
+         (dependency == 0x227 &&
+          ((enemy->entry.request.object_kind == 0x202 && return_resource->kind == 0x202) ||
+           registered_balcony_unarmed(s, p)) &&
+          completed_default_evade(s)));
     /* Original2357D4 returns the ended default4B call to this same selector. */
     const int paired_grab_attempt_return =
         s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
@@ -418,8 +422,20 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
          completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) &&
          (late_home ||
           ((gh_enemy_stage7_is_cem00_entry(&enemy->entry.request, work->room) ||
-            (work->room==0x608&&dependency==0x247&&
-             gh_enemy_stage6_is_cem00_entry(&enemy->entry.request,work->room))) &&
+            /* R600 REL13C8's actual six appearance-zero reinforcements
+             * reach210A48 from20FBB8 while retaining the original home C1.
+             * The surrounding completed invocation and row checks still apply. */
+            (work->room == 0x600 && enemy->entry.request.object_kind == 0x20d &&
+             enemy->entry.request.entry_number >= 0x14 && enemy->entry.request.entry_number <= 0x19 &&
+             enemy->entry.request.flags == 0x44020000u &&
+             (dependency == 0x201 || dependency == 0x21a ||
+              /* Stamp16's original MD0/TXE maps authored21A to runtime22C.
+               * registered_stage6_owner below rederives the exact exchange. */
+              (dependency == 0x22c && enemy->entry.request.entry_number == 0x16 &&
+               enemy->entry.request.dependency_kind == 0x21a)) &&
+             gh_enemy_stage6_is_cem00_entry(&enemy->entry.request, work->room)) ||
+            (work->room == 0x608 && dependency == 0x247 &&
+             gh_enemy_stage6_is_cem00_entry(&enemy->entry.request, work->room))) &&
            !enemy->entry.request.appearance && registered_stage6_owner(s, p) &&
            bound_recovery_row(
                s, gh_enemy_home_row(dependency, 0, 1, gh_enemy_timers_weapon_kind(&enemy->timers) != 0))) ||
@@ -732,6 +748,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_flip_return && !registered_getup_return && !registered_chase_return && !r803_shield_chase_return &&
         !r804_chase_return && !r702_chase_return && !r702_armed_chase_return &&
         !registered_reaction_return && !paired_grab_attempt_return && !registered_counter_return &&
+        !(s->pending_ai_pc==0x21a538&&s->substate67_stage==166&&
+          r605_em11_attack_owner(s,p,1)&&return_motion->motion.frames&&
+          card_attack_ended(return_motion,p,return_motion->motion.frames,half(p+0x3ac))) &&
         !r803_reverse44_return && !r805_chase_return && !r805_rear_evade_return && !r803_rear_evade_return &&
         !registered_evade_return && !r702_em24_grab_end && !r701_em03_family_grab_end &&
         !r702_plain_grab_end && !registered_grab_attempt_return && !em79_grab_attempt_return &&

@@ -291,11 +291,25 @@ static gh_scene_ui_status advance_english(uint8_t *p, gh_scene_message_sources *
             continue;
         }
         const uint16_t message_id=half(p+0x64-0xc);
+        /* Original R600 ID9 captions use one zero-time A001 line break.
+         * Match the actual English room-MSD row, not another room's ID. */
+        int r600_notice = 0;
+        if (work->room == 0x600 && message_id >= 0x1000 && message_id <= 0x1002 && ui->room_data.bytes &&
+            source->bound) {
+          static const size_t starts[] = {52, 128, 200}, breaks[] = {52, 38, 56}, lengths[] = {76, 70, 92};
+          const unsigned row = message_id - 0x1000;
+          const size_t start = starts[row], length = lengths[row];
+          if (start <= ui->room_data.size && length <= ui->room_data.size - start &&
+              source->primary.bytes == ui->room_data.bytes + start && source->primary.size >= length &&
+              source->cursor_8c == breaks[row] && half(source->primary.bytes + length - 4) == 0xa301 &&
+              half(source->primary.bytes + length - 2) == 0x8001)
+            r600_notice = 1;
+        }
         const int key_notice=!p[0xa4-0xc]&&
             ((((work->room==0x200&&(message_id==0x1000||message_id==0x1002))||
               (work->room==0x205&&message_id==0x1000))&&source->cursor_8c==38)||
              (work->room==0x204&&message_id==0x1000&&source->cursor_8c==44));
-        if((r104_caption||key_notice)&&code==0xa001){source->cursor_8c+=2;continue;}
+        if((r104_caption||key_notice||r600_notice)&&code==0xa001){source->cursor_8c+=2;continue;}
         if (code == 0xa101) {
             /* 2B3A38 resets the page origin and timer, then 2B4768 advances
              * past A101 at zero cost. The next glyph can appear in this tick. */

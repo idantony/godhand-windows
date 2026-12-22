@@ -345,12 +345,29 @@ gh_scene_ui_status gh_scene_message_render_002af028(gh_game_scene_ui *ui,
        source->primary.bytes && source->primary.size>=2 && half(source->primary.bytes)==0xe705)
         return message_page(block,source,font,display,palette,emit,context,MESSAGE_TIMED_CAPTION,frontier);
     const uint16_t id=half(p+0x64-0xc);
+    /* R600 ID9 uses the original four English room-MSD captions.
+     * Keep the shared ROOM_TEXT parser and original glyph/line timing;
+     * only these canonical room-bank rows acquire the admission. */
+    int r600_text = 0;
+    if (work->room == 0x600 && id >= 0x1000 && id <= 0x1003 && ui->room_data.bytes) {
+      static const size_t offsets[] = {52, 128, 200, 292};
+      static const size_t lengths[] = {76, 70, 92, 66};
+      static const size_t breaks[] = {52, 38, 56, 0};
+      const unsigned row = id - 0x1000;
+      const size_t offset = offsets[row], length = lengths[row];
+      if (offset <= ui->room_data.size && length <= ui->room_data.size - offset &&
+          source->primary.bytes == ui->room_data.bytes + offset && source->primary.size >= length &&
+          half(source->primary.bytes + length - 4) == 0xa301 &&
+          half(source->primary.bytes + length - 2) == 0x8001 &&
+          (!breaks[row] || half(source->primary.bytes + breaks[row]) == 0xa001))
+        r600_text = 1;
+    }
     /* The three street doors share the same one-line MSD pair. */
     const int street=work->room==0x300||work->room==0x303||work->room==0x304;
     const size_t line_break=work->room==0x204?44u:38u;
     const size_t notice_end=street?24u:work->room==0x204?82u:id==0x1002?110u:106u;
     if(work->language&&block->next==-1&&!p[0xa4-0xc]&&
-       ((work->room==0x103&&(id==0x1000||id==0x1001))||
+       (r600_text||(work->room==0x103&&(id==0x1000||id==0x1001))||
         ((work->room==0x101||work->room==0x701)&&(id==0x3002||id==0x3003))||
         ((work->room==0x200||((work->room==0x204||work->room==0x205||street)&&id<=0x1001))&&source->primary.bytes&&
          (((id==0x1000||id==0x1002)&&source->primary.size>=notice_end+4&&

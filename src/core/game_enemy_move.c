@@ -4007,6 +4007,28 @@ static int completed_default_evade(const gh_enemy202_move *s)
         completed_registered_motion_call(s,call->start_frame_bits,3,call->flags)&&bound_recovery_row(s,0xec);
 }
 
+/* R701 TXE 22A takes 214EAC's EC/F0 pair and 215330 -> 215374.
+ * The launch follows 67C. Both selectors consume the completed call. */
+static int r701_em2a_evade_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  return s->pending_ai_pc == 0x214de0 && s->enemy && m == &s->enemy->motion.motion &&
+         s->runtime.entry == &s->enemy->entry && s->runtime.timers == &s->enemy->timers &&
+         gh_r701_melee_resource(&m->b, 0x22a) && m->b.model->root.bytes == p &&
+         registered_motion(&s->runtime) && positive_hp(p) && p[0x17c3] <= 1 && !s->runtime.timers->held &&
+         !s->runtime.timers->loose && !room_pickup_pending(s->runtime.timers) && !word(p + 0x6e4) &&
+         !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704) &&
+         !word(p + 0x708);
+}
+static int r701_em2a_evade_call(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  return s->substate67_stage >= 243 && s->substate67_stage <= 245 && r701_em2a_evade_owner(s, p) &&
+         completed_default_evade(s) && !m->start_frame_bits && completed_interval_sample(m, p, 1) &&
+         (m->sequence_time >= m->motion.frames ||
+          ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
+}
+
 /*436120[228-205] ->214EAC: own EC/F0, not MD2's86C.
  *215374/215984 and215C60 retain this invocation across selection. */
 static int r702_armed_evade_call(const gh_enemy202_move *s, const uint8_t *p)
@@ -4231,6 +4253,7 @@ static int registered_home_002112f0(const gh_enemy202_move *,const uint8_t *);
 static int stage4_md0_step(const gh_enemy202_move *,const uint8_t *);
 static int em42_attack_owner(const gh_enemy202_move *,const uint8_t *);
 static int mixed_attack_owner(const gh_enemy202_move *,const uint8_t *);
+static int r605_em11_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int r803_em1c_wide_owner(const gh_enemy202_move *,const uint8_t *);
 static int r402_md0_attack_owner(const gh_enemy202_move *,const uint8_t *);
 static int r703_em1f_give_is_bound(const gh_enemy202_move *,const uint8_t *,unsigned);
@@ -10667,13 +10690,20 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
                           !room_pickup_pending(&enemy->timers) && !word(p + 0x6ec) && !word(p + 0x6f0);
     const int r702_md2=r702_md2_evade_owner(s,p)&&half(p+0x2f4)==0xa00&&p[0x2f6]<=1&&variant<=1;
     const int r702_armed=r702_armed_owner(s,p)&&half(p+0x2f4)==0xa00&&p[0x2f6]<=1&&variant==1;
+    const int em2a_evade =
+        word(p + 0x564) == 0x22a && r701_em2a_evade_owner(s, p) &&
+        ((half(p + 0x2f4) == 0xa00 && variant == 1 &&
+          ((!p[0x2f6] && (s->substate67_motion.active || (completed_registered_motion_call(s, 0, 5, 0) &&
+                                                          bound_recovery_row(s, 0x67c)))) ||
+           (p[0x2f6] == 1 && completed_default_evade(s)))) ||
+         r701_em2a_evade_call(s, p));
     const int unarmed_evade=(word(p+0x564)==0x200||word(p+0x564)==0x203)&&registered_unarmed_evade(s,p,
         stage==BIND||(!stage&&!p[0x2f6]),stage==RESET||(stage>=5&&stage<=38));
     /* A 20CEE8 refund cannot become 24E524's variant-one recoil by
      * changing the variant byte. Keep the original registered binding. */
     const int restored_approach=opening&&stamp==8&&word(p+0x16c4)==3&&
         !p[0x2f6]&&word(p+0x17ac)==half(p+0x54a)&&(word(p+0x16d0)&~0x400u)==0x24200202u;
-    if (!r803_rear && !r805_em4f && !r702_md2 && !r702_armed && !r202_escort && !unarmed_evade &&
+    if (!em2a_evade && !r803_rear && !r805_em4f && !r702_md2 && !r702_armed && !r202_escort && !unarmed_evade &&
         (restored_approach ||
          (!opening && !arena && !boss && !r104 && !side_em00 && !side_em0f && !side_em27 &&
           !registered_em27 && !released_em02) ||
@@ -10695,7 +10725,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         if(boss&&!variant&&!registered_boss)
             return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
         if (p[0x17c3] && !side_em0f && !side_em27 && !r104 && !registered_boss && !registered_em27 &&
-            !released_em02 && !unarmed_evade && !r702_md2 && !r702_armed && !r702_em24 && !r805_em4f && !r803_rear)
+            !released_em02 && !em2a_evade && !unarmed_evade && !r702_md2 && !r702_armed && !r702_em24 && !r805_em4f && !r803_rear)
           return stop(s, 0x276468, GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
@@ -14013,6 +14043,37 @@ static int r805_em4f_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
 static void r805_em4f_timed_0021fb34(uint8_t *p, unsigned hit)
 {
   stamp19_attack_parameters(p, (hit & 2u) ? 20 : 15, 0, (hit & 2u) ? 0x37 : 0x3d);
+}
+#include "game_actor_motion_r605_em11.h"
+static int r605_em11_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!s->enemy || s->pending_ai_pc != 0x21a538 || !gh_r605_em11_binding(&m->b) ||
+      !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) || !positive_hp(p) ||
+      s->runtime.timers->held || s->runtime.timers->loose || word(p + 0x6ec) || word(p + 0x6f0))
+    return 0;
+  if (post || p[0x2f6])
+    return gh_r605_em11_attack_pair(m);
+  if (word(p + 0x2f4) != 0x1500)
+    return 0;
+  if (s->substate67_stage == 161 && s->substate67_motion.active) {
+    const unsigned row = s->reaction_resource_offset;
+    if (row != 0xdf4 && row != 0xe00 && row != 0xe24 && row != 0xe30)
+      return 0;
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
+                                                      row + s->substate67_phase, 0, 10, 0, 1);
+  }
+  if (gh_r605_em11_attack_pair(m))
+    return 1;
+  if (s->substate67_stage && s->substate67_stage != 160)
+    return 0;
+  if (!completed_registered_motion_call(s, 0, 10, 0))
+    return 0;
+  const unsigned prior[] = {0xcf8, 0xd00, 0xd08, 0xd18, 0xd20, 0xd38};
+  for (unsigned i = 0; i < 6; i++)
+    if (bound_recovery_row(s, prior[i]))
+      return 1;
+  return 0;
 }
 #include "game_enemy_move_advance_attack_0021a538.inc"
 

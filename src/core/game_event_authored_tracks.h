@@ -24,6 +24,8 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
 }
 static inline unsigned gh_event_authored_camera_count(unsigned event)
 {
+ if(event==0x4c)return 10;
+ if(event==0x6f)return 7;
  if(event==0x34)return 35;
  const gh_boss_track_profile *boss=gh_boss_track_lookup(event);
  if(boss)return boss->cuts;
@@ -437,6 +439,30 @@ static inline int gh_ev34_track_valid(unsigned component,const gh_event_sequence
 static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras,unsigned component,const gh_event_sequence_view *track)
 {
  if(!track||!gh_event_authored_camera_count(event)||cameras!=gh_event_authored_camera_count(event))return 0;
+ /* Exact fingerprints of the supplied original event records. Native
+  * consumers still evaluate mounted light/filter payloads in order. */
+ if (event == 0x4c || event == 0x6f) {
+   static const struct {
+     unsigned event, component, count, stride;
+     uint32_t hash;
+   } rows[] = {{76, 5, 0, 0, 0x811c9dc5u},    {76, 6, 1, 28, 0x3ff5b4eau},   {76, 7, 9, 744, 0xcd9c840fu},
+               {76, 10, 0, 0, 0x811c9dc5u},   {76, 14, 31, 68, 0x4d87bcaau}, {111, 5, 0, 0, 0x811c9dc5u},
+               {111, 6, 1, 28, 0x2ba99e4au},  {111, 7, 0, 0, 0x811c9dc5u},   {111, 10, 0, 0, 0x811c9dc5u},
+               {111, 14, 21, 68, 0x76784be5u}};
+   for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+     if (rows[i].event == event && rows[i].component == component) {
+       if (track->count != rows[i].count || track->stride != rows[i].stride ||
+           track->bytes != track->count * track->stride)
+         return 0;
+       if (track->bytes && !track->records)
+         return 0;
+       uint32_t hash = 2166136261u;
+       for (size_t j = 0; j < track->bytes; j++)
+         hash = (hash ^ track->records[j]) * 16777619u;
+       return hash == rows[i].hash;
+     }
+   return 0;
+ }
  if(event==0x21)return gh_ev21_track_valid(component,track);
  if(event==0x34)return gh_ev34_track_valid(component,track);
  const gh_boss_track_profile *boss=gh_boss_track_lookup(event);

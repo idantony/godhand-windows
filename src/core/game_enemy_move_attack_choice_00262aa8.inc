@@ -244,7 +244,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x10b8) &&
         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
         !s->runtime.motion->sequence_pending;
-    if (r803_shield_chase_choice || r803_rear_choice || r805_retained_sidestep || r805_chase_choice ||
+    if ((s->substate67_stage == MELEE_FOLLOWUP_STAGE && r605_em11_attack_owner(s, p, 1)) ||
+        r803_shield_chase_choice || r803_rear_choice || r805_retained_sidestep || r805_chase_choice ||
         r805_idle_choice || r702_retained_sidestep ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
@@ -269,7 +270,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
           r402_md0_attack_owner(s, p))) ||
         r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) || r702_step_choice ||
-        r702_armed_evade_call(s, p) ||
+        r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          gh_r702_em25_pair(s->runtime.motion)) ||
         (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||

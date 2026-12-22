@@ -3,15 +3,27 @@
 #include "game_actor_motion_r702_lethal19.h"
 /*443AC0[224-205]=25EA54: one draw selects1760/1768.
  *25EB20 binds blend five/raw t1 zero (release). */
+/* 25E790 uses the default 338/340 pair for the plain EM01
+ * receiver. MD2, EM25 and EM24 select their own two rows through 443AC0. */
+static inline unsigned gh_r702_body_death_base(const gh_actor_motion_bindings *b)
+{
+  if (!b || !b->model || !b->model->enemy_entry)
+    return 0;
+  const unsigned stamp = b->model->enemy_entry->request.entry_number;
+  if (stamp == 6 && gh_r702_plain_binding(b))
+    return 0x338;
+  if (gh_r702_md2_binding(b))
+    return 0xacc;
+  if ((stamp == 1 || stamp == 7 || stamp == 10) && gh_r702_em25_binding(b))
+    return 0x1338;
+  return gh_r702_em24_binding(b) ? 0x1760 : 0;
+}
 static inline int gh_r702_body_death_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                                 size_t sequence, uint32_t start, unsigned blend,
                                                 uint16_t flags)
 {
-  const int em25=b&&b->model&&b->model->enemy_entry&&gh_r702_em25_binding(b)&&
-      (b->model->enemy_entry->request.entry_number==1||b->model->enemy_entry->request.entry_number==7||b->model->enemy_entry->request.entry_number==10);
-  if ((!gh_r702_em24_binding(b)&&!em25&&!gh_r702_md2_binding(b)) || start || blend != 5)
-    return 0;
-  const unsigned base=gh_r702_md2_binding(b)?0xacc:em25?0x1338:0x1760;
+  const unsigned base=gh_r702_body_death_base(b);
+  if (!base || start || blend != 5)return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
   return (state == 2 || state == 0x202) && !p[0x2f7] && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&

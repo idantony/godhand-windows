@@ -52,6 +52,34 @@ static gh_player_target_status query_em65(void *ctx, const gh_title_player_view 
   out[2] = -8;
   return GH_PLAYER_TARGET_OK;
 }
+static void test_em3031_target(void)
+{
+  for (unsigned kind = 0x230; kind <= 0x231; ++kind) {
+    uint8_t raw[0x15b0] = {0};
+    const uint32_t vt = kind == 0x230 ? 0x447ba0u : 0x447d48u;
+    gh_title_player_view v = {.bytes = raw,
+                              .size = kind == 0x230 ? 0x1570u : 0x15b0u,
+                              .alias_f0 = raw + 0xb0,
+                              .original_vtable214 = vt};
+    put(raw + 0x214, vt);
+    sh(raw + 0x2fe, kind);
+    put(raw + 0x564, kind);
+    const float pos[3] = {-14, 6, 18};
+    memcpy(raw + 0xb0, pos, sizeof(pos));
+    float out[3];
+    C(gh_enemy_target_is_3031(&v));
+    C(!gh_enemy_target_position_bound(NULL, &v, out) && !memcmp(pos, out, sizeof(pos)));
+    C(gh_enemy_target_position_00275978(&v, out) == GH_PLAYER_TARGET_UNSUPPORTED);
+    v.alias_f0 = raw + v.size - 8;
+    C(gh_enemy_target_position_bound(NULL, &v, out) == GH_PLAYER_TARGET_ARGUMENT);
+    v.alias_f0 = raw + 0xb0;
+    put(raw + 0x214, 0x4479c8);
+    C(gh_enemy_target_position_bound(NULL, &v, out) == GH_PLAYER_TARGET_UNSUPPORTED);
+    put(raw + 0x214, vt);
+    put(raw + 0x564, kind ^ 1u);
+    C(!gh_enemy_target_is_3031(&v));
+  }
+}
 static void test_em64_target(void){
  uint8_t pl[0x180]={0},enemy[0x186c]={0};
  gh_title_player_view player={.bytes=pl,.size=sizeof(pl),.alias_f0=pl+0xb0};
@@ -345,4 +373,18 @@ int main(int argc,char**argv){C(argc==3);FILE*f=fopen(argv[2],"rb");C(f&&!fseek(
  const float out_of_reach[3]={10,0,10};
  memcpy(items[1].view.alias_f0,out_of_reach,sizeof(out_of_reach));
  C(!gh_player_small_object_gate_00129cc8(&b,&pc)&&!pc);
- test_em64_target();test_object_position_virtuals(&b);test_enemy_focus(&b,&items[2]);for(unsigned i=0;i<3;i++)C(!gh_room_object_unregister(&pools,items[i].handle,&resolver_state));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(data);free(elf);printf("PASS realR100 registry/LOS positiveblock,typedIDfilter/pickup/interact/tielater/flags/strict364; SDKatan12675 longdouble oracle max%.9g,4FEnv\n",maximum);return 0;}
+ test_em3031_target();
+ test_em64_target();
+ test_object_position_virtuals(&b);
+ test_enemy_focus(&b, &items[2]);
+ for (unsigned i = 0; i < 3; i++)
+   C(!gh_room_object_unregister(&pools, items[i].handle, &resolver_state));
+ gh_scene_ray_triangle_state_release(&actors);
+ C(!gh_game_room_pools_release(&pools) && !gh_heap_destroy(heap));
+ free(data);
+ free(elf);
+ printf(
+     "PASS realR100 registry/LOS positiveblock,typedIDfilter/pickup/interact/tielater/flags/strict364; SDKatan12675 longdouble oracle max%.9g,4FEnv\n",
+     maximum);
+ return 0;
+}

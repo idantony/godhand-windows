@@ -10,6 +10,7 @@
 #include "game_actor_motion_late19_death.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
+#include "game_actor_motion_r605_em11.h"
 #include "game_actor_motion_r703_recoil.h"
 #include "game_actor_motion_r804_recoil.h"
 #include "game_actor_motion_r702_em09.h"
@@ -2493,6 +2494,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_em16_long_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r605_em11_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_em26_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;

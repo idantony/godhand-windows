@@ -18,6 +18,13 @@ static inline int gh_r701_melee_resource(const gh_actor_motion_bindings *b, unsi
 static inline int gh_r701_melee_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                            uint32_t start, unsigned blend, uint16_t flags)
 {
+  if (b && b->model && !start && blend == 3 && gh_r701_melee_resource(b, 0x22a)) {
+    const uint8_t *root = b->model->root.bytes;
+    if (gh_r701_word(root + 0x2f4) == 0x01000a00u && root[0x17c3] <= 1 &&
+        flags == (0x40u | (root[0x17c3] ? 2u : 0u)) && mot == gh_r701_word(b->resource + 0xec) &&
+        seq == gh_r701_word(b->resource + 0xf0))
+      return 1;
+  }
   if (start || blend != 10 || !b || !b->model)
     return 0;
   const uint8_t *p = b->model->root.bytes;

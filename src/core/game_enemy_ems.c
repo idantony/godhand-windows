@@ -1714,6 +1714,18 @@ static gh_actor_motion_status set_entry_suspend(const ems_entry *entry, int susp
         set_enemy_suspend_flags(view, suspend);
         return GH_ACTOR_MOTION_OK;
     }
+    /*294934 dispatches the registered actor's VT+60/64, not every
+     *200..2FF kind to cEm00::275308. Both original EM30/31 VT slots
+     *447BA0/447D48 select2A9350 with zero this-adjustment. */
+    if (entry->enemy3031) {
+      const unsigned kind = entry->enemy3031->entry.request.object_kind;
+      *frontier = 0x2a9350;
+      if (entry->actor != &entry->enemy3031->entry.object || (kind != 0x230 && kind != 0x231) ||
+          !suspend_view(view, kind == 0x230 ? 0x447ba0u : 0x447d48u, kind == 0x230 ? 0x1570u : 0x15b0u))
+        return GH_ACTOR_MOTION_ARGUMENT;
+      set_enemy_suspend_flags(view, suspend);
+      return GH_ACTOR_MOTION_OK;
+    }
     *frontier = 0x275308;
     if (!entry->enemy202) return GH_ACTOR_MOTION_UNSUPPORTED;
     return set_ema202_suspend(view, gh_enemy_timers_held_weapon(&entry->enemy202->timers),

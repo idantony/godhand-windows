@@ -48,6 +48,15 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
 
 
  s->scenario=(gh_task_manager){.records=s->scenario_records,.capacity=16,.count=16,.current_index=-1};C(!gh_task_threads_create(&s->scenario,&s->scenario_threads));
+ /* These focused fixtures invoke room Init separately below. Run the real
+  * Scenario scalar prefix first and stop at its unresolved room callback;
+  * calloc is not the original message-id FFFF initialization. */
+ C(gh_scene_initialize_room_002c3440(
+       (gh_scene_scenario_view){s->scenario_scalar, sizeof(s->scenario_scalar), &s->scenario}, &work,
+       (gh_scene_hook){.kind = GH_SCENE_HOOK_UNRESOLVED}, &pc) == GH_SCENE_UNSUPPORTED &&
+   pc == 0x2c34d8);
+ C(s->scenario_scalar[0x112] == 255 && s->scenario_scalar[0x113] == 255);
+ pc = 0;
  gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);assets.dvd=&dvd;s->module.input.dvd=&dvd;s->module.input.heap=heap;s->module.input.threads=s->scenario_threads;
  loader lc={s,0,0};int32_t slot;C(!gh_task_threads_start(s->scenario_threads,1,module_load,&lc,0,&slot));for(unsigned i=0;!lc.done&&i<8;i++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!gh_dvd_pump(&dvd));
  C(lc.done&&!lc.e&&s->module.room==0x600&&s->module.init_offset==0x1a0&&s->module.move_offset==0x648&&s->module.end_offset==0x650&&!running(s));
@@ -98,12 +107,46 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
  C(!gh_ol29_is_open_0017faf0(slide,&open,&pc)&&!open);C(!gh_ol29_control(slide,0,&pc)&&u32(sp+0x2f4)==1&&!sp[0x764]);C(!gh_ol29_control(slide,2,&pc)&&sp[0x764]==1&&!u32(sp+0x2f4)&&u32(sp+0x49c)==sentinel&&!memcmp(pos,slide->view.alias_f0,16));
  C(!gh_ol29_control(slide,1,&pc)&&u32(sp+0x2f4)==2);C(!gh_ol29_control(slide,3,&pc)&&!sp[0x764]&&!u32(sp+0x2f4));
  slide->resource.source.generation++;uint8_t snapshot[0x770];memcpy(snapshot,sp,sizeof(snapshot));C(gh_ol29_control(slide,0,&pc)==GH_PLACE_ARGUMENT&&!memcmp(snapshot,sp,sizeof(snapshot)));slide->resource.source.generation--;
+ /* The original ID9 captions come from this exact room MSD bank.
+  * Opening/reopening them must retain the real source and free the slot. */
+ {
+   gh_menu_state menu = {0};
+   gh_game_scene_ui ui = {0};
+   C(!gh_menu_load_tables_002ae990(&menu, &ub) &&
+     !gh_scene_message_initialize_002aea18(&ui, &menu, &room, 1));
+   uint8_t scalar[0x114] = {0};
+   scalar[0x112] = scalar[0x113] = 255;
+   gh_scene_scenario_view scene = {scalar, sizeof(scalar), &s->scenario};
+   for (uint16_t message = 0x1000; message <= 0x1003; message++) {
+     C(!gh_scenario_message_open_002c42e0(scene, &ui, &work, message, &pc));
+     int active = 0;
+     C(!gh_scenario_message_active_002c4350(scene, &ui, &active, &pc) && active);
+     C(!gh_scenario_message_close_002c4390(scene, &ui, &pc) &&
+       !gh_scenario_message_close_002c4390(scene, &ui, &pc));
+     C(!gh_scenario_message_active_002c4350(scene, &ui, &active, &pc) && !active);
+   }
+ }
  /* Actual bound SCA9 action starts the registered OL29. Use its original
   * fixed-open API to isolate the subsequent original isOpen branch. This is
   * a component seam, not proof that its still-unported animated Move ran. */
  gh_scene_at_task_request lever={area[0],area[0].bytes[0x39],area[0].bytes[0x3a],0x2c2138,0,2};gh_game_action_buttons_reset_001f72c0(&s->action_buttons);C(!gh_game_services_r600_action_offer(s,&lever,&pc));
  C(!gh_game_services_r600_area_action(s,0x2c2138,area[0].bytes,&pc)&&!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!s->r600_frontier&&!(area[0].bytes[0x34]&1)&&sp[0x2f4]==1);
- C(!gh_ol29_control(slide,2,&pc)&&!gh_tasks_run_matching_002d52a0(&s->scenario).status&&s->r600_frontier==0x1724);s->r600_frontier=0;int enabled;C(!gh_scene_at_set_enabled(&s->scene_at,area[0],1,&enabled)&&enabled);
+ /* Without scene UI, stop at the real message-open dependency, before
+  * any reinforcement scheduling, branch flag or slide-close commit. */
+ const uint32_t before_upcut = u32((uint8_t *)&work + 0x5ec);
+ C(!gh_ol29_control(slide, 2, &pc) && !gh_tasks_run_matching_002d52a0(&s->scenario).status &&
+   s->r600_frontier == 0x2aeb68);
+ C(u32((uint8_t *)&work + 0x5ec) == before_upcut && sp[0x764] == 1 && !(area[0].bytes[0x34] & 1));
+ const uint16_t expected_message = (before_upcut & 0x20000000u)   ? 0x1002
+                                   : (before_upcut & 0x40000000u) ? 0x1001
+                                                                  : 0x1000;
+ uint16_t selected_message;
+ memcpy(&selected_message, s->scenario_scalar + 0xd8, 2);
+ C(selected_message == expected_message && !s->scene_ui.ready && s->scenario_scalar[0x112] == 255 &&
+   s->scenario_scalar[0x113] == 255);
+ s->r600_frontier = 0;
+ int enabled;
+ C(!gh_scene_at_set_enabled(&s->scene_at, area[0], 1, &enabled) && enabled);
  /* JMP0 is the sole actual departure; SCA1/JMP1 is the original 7A=1 arrival marker, never an action.
   * Decode both real table rows while refusing the arrival marker.
   * Request/pose decoding is tested without skipping the later native teardown. */

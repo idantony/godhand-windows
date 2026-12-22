@@ -149,12 +149,13 @@ static gh_actor_motion_status mode1_lookup_00291010(gh_enemy_other_move *s,
         uint8_t *p=view->bytes;
         const unsigned kind=half(p+0x2fe);
         if(kind<0x200||kind>=0x280||p[0x617])continue;
-        if(view->original_vtable214!=0x4479c8||view->size<0x168c)
+        const int root_only=gh_enemy_target_is_3031(view);
+        if(!root_only && (view->original_vtable214!=0x4479c8||view->size<0x168c))
             return stop(s,0x29117c,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((int16_t)half(p+0x54a)<1&&!(half(p+0x3ac)&4u))continue;
+        if((int16_t)half(p+0x54a)<1&&(root_only||!(half(p+0x3ac)&4u)))continue;
         unsigned dep=word(p+0x564);
         float target[3];
-        gh_player_target_status point_status=gh_enemy_target_position_00275978(view,target);
+        gh_player_target_status point_status=gh_enemy_target_position_bound(NULL,view,target);
         if(point_status)return stop(s,0x275978,point_status==GH_PLAYER_TARGET_UNSUPPORTED?
             GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_BOUNDS);
         int accepted;

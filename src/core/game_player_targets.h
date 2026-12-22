@@ -72,6 +72,7 @@ gh_player_target_status gh_player_check_attack_target_00124c30(const gh_player_t
 /* The common cEm target position virtual, including its canonical scratch write. */
 gh_player_target_status gh_enemy_target_position_bound(const gh_player_target_bindings *,
  const gh_title_player_view *,float [3]);
+int gh_enemy_target_is_3031(const gh_title_player_view *);
 gh_player_target_status gh_enemy_target_position_00275978(const gh_title_player_view *,float out[3]);
 int gh_player_target_object_eligible_001b79e0(const gh_title_player_view *);
 #ifdef __cplusplus

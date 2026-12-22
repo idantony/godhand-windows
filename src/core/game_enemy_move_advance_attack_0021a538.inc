@@ -124,13 +124,14 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         !runtime->timers->held&&!gh_enemy_timers_weapon_kind(runtime->timers);
     const int em1f=r703_em1f_attack_owner(s,p,post_sample);
     const int r701_em2a=r701_em2a_attack_owner(s,p,post_sample);
+    const int r605_attack=r605_em11_attack_owner(s,p,post_sample);
     const int r805_attack=r805_em4f_attack_owner(s,p,post_sample);
     const int r701_em26=r701_em26_attack_owner(s,p,post_sample);
     const int r702_em25=r702_em25_attack_owner(s,p,post_sample);
     const int r702_em24=r702_em24_attack_owner(s,p,post_sample);
     const int canonical_post_sample=s->pending_ai_pc==0x21a538&&post_sample&&
         registered_em00_motion_owner(s,p);
-    const int canonical_attack = r701_em26 || r805_attack || r702_em25 || r702_em24 || em1f ||
+    const int canonical_attack = r605_attack || r701_em26 || r805_attack || r702_em25 || r702_em24 || em1f ||
                                  mixed_melee || em42_melee || r402_melee || canonical_post_sample ||
                                  registered_unarmed_em00_attack(s, p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
@@ -274,6 +275,43 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             s->reaction_resource_offset=close?0x1c30:0x1c44;
         }
         s->substate67_stage = OPEN_ATTACK;
+    }
+    /*437150[211-202] ->21CAD4. Near and far each consume exactly
+     *one parity draw; rank5 changes only the authored sequence candidate. */
+    if (s->substate67_stage == SELECT_ATTACK && r605_attack) {
+      const float distance = number(word(p + 0x618));
+      const unsigned heat = heat_category(s);
+      uint32_t draw;
+      if (!isfinite(distance) || distance < 0 || !heat || heat > 5)
+        return stop(s, 0x21cad4, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (gh_game_mt_next_0030f348(&init->random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      const int near = distance < 4;
+      const unsigned row = near ? ((draw & 1u) ? 0xe24 : 0xe30) : ((draw & 1u) ? 0xe00 : 0xdf4);
+      stamp19_attack_parameters(p, near ? 15 : 5, near ? 2 : 0, 0x37);
+      if (!near)
+        put(p + 0x1884, 2);
+      put(p + 0x187c, 0);
+      put_half(p + 0x1880, 0xf0);
+      put(p + 0x1890, 0);
+      put_half(p + 0x1894, 0xf0);
+      static const float factor[] = {0, .75f, .8f, .9f, .9f, 1};
+      fenv_t env;
+      if (!set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      const unsigned tracking = (unsigned)mul(15, factor[heat]);
+      if (fesetenv(&env))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      put(p + 0x5f0, tracking);
+      put(p + 0x5f4, 0);
+      put(p + 0x5fc, 0);
+      put(p + 0x604, 0);
+      put(p + 0x608, 0x3f800000u);
+      put(p + 0x60c, 0);
+      p[0x1864] = 0;
+      s->reaction_resource_offset = (uint16_t)row;
+      s->substate67_phase = heat == 5 ? 8 : 4;
+      s->substate67_stage = OPEN_ATTACK;
     }
     if (s->substate67_stage == SELECT_ATTACK && r701_em2a) {
       const unsigned heat = heat_category(s), dep = word(p + 0x564);
@@ -909,7 +947,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                   (street_melee && (row == 0x1cb8 || row == 0x1cc4))));
             const size_t seq = (em42_melee && dependency == 0x279)
                                    ? gh_em79_attack_seq((unsigned)row) + (heat == 5 ? 4u : 0u)
-                                   : row + ((r701_em26 || r805_attack || r701_em2a || r702_em25 ||
+                                   : row + ((r605_attack || r701_em26 || r805_attack || r701_em2a || r702_em25 ||
                                              r702_em24 || em1f || em08_em60 || em0b || em52 || em56)
                                                 ? (s->substate67_phase & 15u)
                                             : (r104 || r104_wide) ? s->substate67_phase

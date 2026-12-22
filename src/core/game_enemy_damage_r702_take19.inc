@@ -268,9 +268,27 @@ static int r802_melee19_receiver(const gh_enemy_actor *enemy)
          !enemy->timers.loose && !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
          !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage;
 }
+#include "game_actor_motion_r605_em11.h"
+static int r605_em11_melee19_receiver(const gh_enemy_actor *enemy)
+{
+  if (!enemy || enemy->stage != 13 || !enemy->entry.b.init)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  /*EM11's authored622 is1. Original28FCC4 uses it only under active
+  *Heat:1.5 rather than2; ordinary Take19 retains its full base10/20.
+  *The shared prospective/debit helpers already implement that rule;
+  *do not reinterpret this resource flag as an unsupported armor value. */
+  return gh_r605_em11_attack_pair(m) && owned_reaction_invocation(enemy) && p[0x622] == 1 &&
+         p[0x17b8] >= 1 && p[0x17b8] <= 2 && p[0x17bd] >= 1 && p[0x17bd] <= 2 && !word(p + 0x6e4) &&
+         !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704) &&
+         !word(p + 0x708) && !enemy->timers.held && !enemy->timers.loose &&
+         !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+         !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage;
+}
 static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
 {
-  if (r802_melee19_receiver(enemy))return 1;
+  if (r605_em11_melee19_receiver(enemy)||r802_melee19_receiver(enemy))return 1;
   if (gh_stage7_native19_receiver(enemy) || r805_melee19_receiver(enemy) || r803_em2c_melee19_receiver(enemy))
     return 1;
   if (!enemy || enemy->stage != 13 || !enemy->entry.b.work || !enemy->entry.b.init)
@@ -375,6 +393,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
 }
 static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
 {
+  if(r605_em11_melee19_receiver(enemy))return word(enemy->entry.object.view.bytes+0x2f4)==0x11500u;
   if(r802_melee19_receiver(enemy))return gh_r802_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);
   if(r803_em1c_melee19_receiver(enemy))
     return gh_r803_em1c_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);
@@ -418,6 +437,23 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
   }
   if (gh_r702_em09_binding(&m->b))
     return word(p + 0x2f4) == (m->blend_frames ? 0x10700u : 0x10100u);
+  /*214D10 can publish idle at the exact original84C/854 wrap before
+   *the pending registered Take is consumed. Preserve the completed sample. */
+  if (gh_r702_md2_binding(&m->b) && !word(p + 0x2f4) && m->blend_frames == 10 &&
+      (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
+       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x854)) &&
+      (m->motion.flags & 1u) && m->motion.frames && p[0x436] && !m->step_stage && !m->sequence_stage &&
+      !m->sequence_pending && m->sequence_time <= (float)(m->motion.frames - 1) &&
+      m->sequence_time > (float)(m->motion.frames - 1) - m->step_dt && number(p + 0x430) > 0 &&
+      number(p + 0x430) <= m->step_dt && !memcmp(p + 0x41c, &m->sequence_time, 4) && !half(p + 0x3ac))
+    return 1;
+  /*211C08 has selected15 while the same native98 idle C1 is still
+   *bound. The caller independently certifies its actual SEQ interval. */
+  if (gh_r702_plain_binding(&m->b) && word(p + 0x2f4) == 0x1500u && m->blend_frames == 10 &&
+      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x98) && !m->step_stage &&
+      !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
+      m->sequence_time < m->motion.frames && !memcmp(p + 0x41c, &m->sequence_time, 4))
+    return 1;
   if (gh_r702_md2_binding(&m->b))
     return p[0x2f6] == 1 && ((word(p + 0x2f4) == 0x10600u &&
                               gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840)) ||
@@ -488,7 +524,8 @@ static int gh_r702_19_packet(const gh_enemy_actor *enemy, const gh_title_player_
     return 0;
   const gh_hitarea_object *b = &enemy->hitareas.units[0];
   return registered_player_take(enemy, b, player,
-                                r802_melee19_receiver(enemy)                     ? 0x23a
+                                r605_em11_melee19_receiver(enemy)                ? 0x211
+                              : r802_melee19_receiver(enemy)                     ? 0x23a
                               : r803_em2c_melee19_receiver(enemy)               ? 0x244
                                 : r805_melee19_receiver(enemy)                  ? 0x24f
                                 : gh_stage7_native19_receiver(enemy)            ? 0x21d

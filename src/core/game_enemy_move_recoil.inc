@@ -785,7 +785,9 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         }
         if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(r70219&&gh_stage7_take19_md2(&motion->b))
+        if(r70219&&gh_r605_em11_resource(&motion->b))
+            s->reaction_resource_offset=p[0x2f6]?0xe54u+8u*(draw&1u):0xe3cu+8u*(draw%3u);
+        else if(r70219&&gh_stage7_take19_md2(&motion->b))
             s->reaction_resource_offset=(p[0x2f6]?0xa10u:0x9f8u)+8u*(draw%3u);
         else if(r70219&&(gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b)))
             s->reaction_resource_offset=(p[0x2f6]?0x16c0u:0x16b0u)+8u*(draw&1u);

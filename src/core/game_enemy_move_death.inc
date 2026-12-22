@@ -5,9 +5,7 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       s->runtime.entry->object.view.bytes != p ||
-      (!gh_r702_md2_binding(&s->runtime.motion->b) && !gh_r702_em24_binding(&s->runtime.motion->b) &&
-       !(gh_r702_em25_binding(&s->runtime.motion->b) &&
-         (s->runtime.entry->request.entry_number == 1 || s->runtime.entry->request.entry_number == 7 || s->runtime.entry->request.entry_number == 10))) ||
+      !gh_r702_body_death_base(&s->runtime.motion->b) ||
       invalid_registered_motion_witness(s) || positive_hp(p) || p[0x2f7] ||
       (half(p + 0x2f4) != 2 && half(p + 0x2f4) != 0x202) || !word(p + 0x17ac) || word(p + 0x17ac) > 10 ||
       word(p + 0x17b4) != 10)
@@ -29,8 +27,8 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (s->death_phase == 2 && c->active && !c->complete &&
-      (s->reaction_resource_offset == (gh_r702_md2_binding(&m->b)?0xaccu:gh_r702_em25_binding(&m->b)?0x1338u:0x1760u) ||
-       s->reaction_resource_offset == (gh_r702_md2_binding(&m->b)?0xad4u:gh_r702_em25_binding(&m->b)?0x1340u:0x1768u)) &&
+      (s->reaction_resource_offset == gh_r702_body_death_base(&m->b) ||
+       s->reaction_resource_offset == gh_r702_body_death_base(&m->b)+8u) &&
       gh_actor_motion_matches_pending_enemy_call(
           s->runtime.entry, c, m, (unsigned)s->reaction_resource_offset,
           (unsigned)s->reaction_resource_offset + 4, 0, 5, 2u * p[0x17c3], 1))
@@ -1797,7 +1795,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
              * its original C1 is eventually released by25F1F0. */
             if (r702_body_death_owner(s, p))
               s->wait_resource = entry->resource.source;
-            const size_t partner = r702_body_death_owner(s, p) ? (gh_r702_md2_binding(&motion->b)?0xaccu:gh_r702_em25_binding(&motion->b)?0x1338u:0x1760u)
+            const size_t partner = r702_body_death_owner(s, p) ? gh_r702_body_death_base(&motion->b)
                                    : (late19_death_owner(s, p) && word(p + 0x564) == 0x21f) ? 0x1760
                                    : (r400_death_owner(s, p) || r302_death_owner(s, p))     ? 0x1338
                                    : r202_escort_death_owner(s, p)                          ? 0x1760

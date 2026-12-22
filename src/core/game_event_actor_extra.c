@@ -374,6 +374,18 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
         if(request->actor_index==(request->data->components->event_no==0x2a?6u:7u)&&request->source_kind==0x366)
             put(p+0x250,word(p+0x250)|0x40000u);
     }
+    /* Verified Event.rel2514 EL4A and2830 OM66. These are the
+     * EV4C native model's real associated-kind/bust and prop flags. */
+    if (request->data && request->data->components && request->info &&
+        request->data->components->event_no == 0x4c && !request->info[4]) {
+      if (request->actor_index == 7 && request->source_kind == 0x64a) {
+        put(request->work + 0x34, 0x21c);
+        p[0x2fa0] = 1;
+        request->work[0x24] |= 8;
+      }
+      if (request->actor_index == 8 && request->source_kind == 0x366)
+        put(p + 0x250, word(p + 0x250) | 0x40000u);
+    }
     /* Both EL50 and EV13 EL76 take REL252C before common REL284C. */
     if (request->source_kind == 0x650 || request->source_kind == 0x676) p[0x2b5] = (uint8_t)-10;
     if (request->packed_resource || request->source_kind == 0x61a || request->source_kind == 0x630 || request->source_kind == 0x631 ||
@@ -699,6 +711,11 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
         s->el03_jacket=(costume==4||costume==5)?NULL:b->child;
         return GH_EVENT_OK;
     }
+    if (authored && request->data->components->event_no == 0x4c &&
+        ((request->actor_index == 6 && request->source_kind == 0x648) ||
+         (request->actor_index == 7 && request->source_kind == 0x64a) ||
+         (request->actor_index == 8 && request->source_kind == 0x366)))
+      return extra_standalone(s, request, handle, original_success, frontier);
     if(authored){
         if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
         if(request->source_kind==0x611||request->source_kind==0x612)return attach_el_pair(s,request,handle,original_success,frontier);

@@ -79,6 +79,15 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
 
 
  s->scenario=(gh_task_manager){.records=s->scenario_records,.capacity=16,.count=16,.current_index=-1};C(!gh_task_threads_create(&s->scenario,&s->scenario_threads));
+ /* These focused fixtures invoke room Init separately below. Run the real
+  * Scenario scalar prefix first and stop at its unresolved room callback;
+  * calloc is not the original message-id FFFF initialization. */
+ C(gh_scene_initialize_room_002c3440(
+       (gh_scene_scenario_view){s->scenario_scalar, sizeof(s->scenario_scalar), &s->scenario}, &work,
+       (gh_scene_hook){.kind = GH_SCENE_HOOK_UNRESOLVED}, &pc) == GH_SCENE_UNSUPPORTED &&
+   pc == 0x2c34d8);
+ C(s->scenario_scalar[0x112] == 255 && s->scenario_scalar[0x113] == 255);
+ pc = 0;
  gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);assets.dvd=&dvd;s->module.input.dvd=&dvd;s->module.input.heap=heap;s->module.input.threads=s->scenario_threads;
  loader lc={s,0,0};int32_t slot;C(!gh_task_threads_start(s->scenario_threads,1,module_load,&lc,0,&slot));for(unsigned i=0;!lc.done&&i<8;i++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!gh_dvd_pump(&dvd));
  C(lc.done&&!lc.e&&s->module.room==0x600&&s->module.init_offset==0x1a0&&s->module.move_offset==0x648&&s->module.end_offset==0x650&&!running(s));
@@ -146,9 +155,21 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
   * the764 pulse before its next idle Move clears it. */
  gh_scene_at_task_request lever={area[0],area[0].bytes[0x39],area[0].bytes[0x3a],0x2c2138,0,2};gh_game_action_buttons_reset_001f72c0(&s->action_buttons);C(!gh_game_services_r600_action_offer(s,&lever,&pc));
  C(!gh_game_services_r600_area_action(s,0x2c2138,area[0].bytes,&pc)&&!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!s->r600_frontier&&!(area[0].bytes[0x34]&1)&&sp[0x2f4]==1);
+ const uint32_t before_upcut=u32((uint8_t*)&work+0x5ec);
  gh_om_frame_state action_move={0};C(!gh_om_frame_bind_environment(&action_move,&opacity)&&!gh_om_frame_bind_runtime(&action_move,&moving));unsigned action_ticks=0;
  while(!s->r600_frontier){if(action_ticks)C(!gh_om_frame_next_call(&action_move));C(!gh_om_frame_move(&action_move,&s->om_factory,&hq,&work,GH_STATIC_BINARY32_REFERENCE,&pc));slide_audio_flush(&audio);C(!gh_tasks_run_matching_002d52a0(&s->scenario).status);C(++action_ticks<=11);}
- C(action_ticks==11&&s->r600_frontier==0x1724&&sp[0x764]&&audio.accepted==3&&slide_pcm_count==3);
+ /* The 11th real Move reaches UpCut, then stops at the deliberately
+  * unavailable scene UI before reinforcement/close/area commits. */
+ C(action_ticks == 11 && s->r600_frontier == 0x2aeb68 && sp[0x764] && !sp[0x765] && audio.accepted == 3 &&
+   slide_pcm_count == 3);
+ C(u32((uint8_t *)&work + 0x5ec) == before_upcut && !(area[0].bytes[0x34] & 1));
+ const uint16_t expected_message = (before_upcut & 0x20000000u)   ? 0x1002
+                                   : (before_upcut & 0x40000000u) ? 0x1001
+                                                                  : 0x1000;
+ uint16_t selected_message;
+ memcpy(&selected_message, s->scenario_scalar + 0xd8, 2);
+ C(selected_message == expected_message && !s->scene_ui.ready && s->scenario_scalar[0x112] == 255 &&
+   s->scenario_scalar[0x113] == 255);
  C(!gh_om_frame_next_call(&action_move)&&!gh_om_frame_move(&action_move,&s->om_factory,&hq,&work,GH_STATIC_BINARY32_REFERENCE,&pc)&&!sp[0x764]&&!sp[0x765]);s->r600_frontier=0;int enabled;C(!gh_scene_at_set_enabled(&s->scene_at,area[0],1,&enabled)&&enabled);
  /* JMP0 is the sole actual departure; SCA1/JMP1 is the original 7A=1 arrival marker, never an action.
   * Decode both real table rows while refusing the arrival marker.

@@ -113,43 +113,72 @@ int gh_event_actor_authored_03_09_10(int32_t event,size_t row,uint16_t source,ui
 /* The same REL1A30 leaves are shared by the two R002 scenes. */
 int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
- static const uint16_t ev32[]={0x600,0x601,0x602,0x60a,0x60b,0x60c,0x625,0x626,0x627,0x67a};
- if(event==0x32)return row<10&&source==ev32[row]&&!code;
- static const uint16_t ev34[]={0x600,0x601,0x602,0x60a,0x60b,0x60c,0x625,0x659,0x26a,0x26b,0x26c,0x26c};
- if(event==0x34)return row<12&&source==ev34[row]&&code==(row==11);
- static const uint16_t ev11[]={0x610,0x611,0x612,0x615,0x616,0x617,0x618,0x620,0x621,0x622,0x625,0x626,0x627,0x660,0x660,0x661,0x662,0x674};
- static const uint16_t ev12[]={0x600,0x601,0x602,0x60a,0x60b,0x60c,0x657};
- /* EV13 reuses EV11 EL15..18, then three REL1E44 props and EL76. */
- static const uint16_t ev13[]={0x600,0x601,0x602,0x615,0x616,0x617,0x618,0x658,0x663,0x664,0x676};
- /* EV14 retains the first six rows and replaces EL18 and the props
+  /* Verified original ISO EV6F and EV4C actor-info tables; each row's
+  * occurrence byte is zero. Shared native factory/extra leaves retain
+  * their real resources and full create/initialize/retire operations. */
+  static const uint16_t ev6f[] = {0x600, 0x601, 0x602, 0x615, 0x616, 0x617};
+  static const uint16_t ev4c[] = {0x625, 0x626, 0x627, 0x641, 0x642, 0x646, 0x648, 0x64a, 0x366, 0x367};
+  if (event == 0x6f)
+    return row < sizeof(ev6f) / sizeof(*ev6f) && source == ev6f[row] && !code;
+  if (event == 0x4c)
+    return row < sizeof(ev4c) / sizeof(*ev4c) && source == ev4c[row] && !code;
+
+  static const uint16_t ev32[] = {0x600, 0x601, 0x602, 0x60a, 0x60b, 0x60c, 0x625, 0x626, 0x627, 0x67a};
+  if (event == 0x32)
+    return row < 10 && source == ev32[row] && !code;
+  static const uint16_t ev34[] = {0x600, 0x601, 0x602, 0x60a, 0x60b, 0x60c,
+                                  0x625, 0x659, 0x26a, 0x26b, 0x26c, 0x26c};
+  if (event == 0x34)
+    return row < 12 && source == ev34[row] && code == (row == 11);
+  static const uint16_t ev11[] = {0x610, 0x611, 0x612, 0x615, 0x616, 0x617, 0x618, 0x620, 0x621,
+                                  0x622, 0x625, 0x626, 0x627, 0x660, 0x660, 0x661, 0x662, 0x674};
+  static const uint16_t ev12[] = {0x600, 0x601, 0x602, 0x60a, 0x60b, 0x60c, 0x657};
+  /* EV13 reuses EV11 EL15..18, then three REL1E44 props and EL76. */
+  static const uint16_t ev13[] = {0x600, 0x601, 0x602, 0x615, 0x616, 0x617,
+                                  0x618, 0x658, 0x663, 0x664, 0x676};
+  /* EV14 retains the first six rows and replaces EL18 and the props
   * with a single EL5A. EL15 still owns its EM53 accessory. */
- static const uint16_t ev14[]={0x600,0x601,0x602,0x615,0x616,0x617,0x65a};
- static const uint16_t ev17[]={0x600,0x601,0x602,0x625,0x626,0x627,0x65c};
- /* EV33 repeats the first six EV17 actors and loads two more EL models.
+  static const uint16_t ev14[] = {0x600, 0x601, 0x602, 0x615, 0x616, 0x617, 0x65a};
+  static const uint16_t ev17[] = {0x600, 0x601, 0x602, 0x625, 0x626, 0x627, 0x65c};
+  /* EV33 repeats the first six EV17 actors and loads two more EL models.
   * Its final two EM6C instances have distinct occurrence codes. */
- static const uint16_t ev33[]={0x600,0x601,0x602,0x625,0x626,0x627,0x66f,0x67a,0x26a,0x26b,0x26c,0x26c};
- static const uint16_t ev8a[]={0x625,0x626,0x627,0x67a};
- if(event==0x8a)return row<4&&source==ev8a[row]&&!code;
- if(event==0x33)return row<sizeof(ev33)/sizeof(*ev33)&&source==ev33[row]&&code==(row==11);
- static const uint16_t ev21[]={0x600,0x601,0x602,0x603,0x610,0x611,0x612};
- static const uint16_t ev22[]={0x600,0x601,0x602,0x610,0x611,0x612};
- static const uint16_t ev25[]={0x600,0x601,0x602,0x615,0x616,0x617,0x618,0x263,0x264,0x369};
- static const uint16_t ev26[]={0x600,0x601,0x602,0x615,0x616,0x617,0x618,0x634,0x636,0x637,0x638,0x380,0x380};
- if(event==0x17||event==0x18)return row<(event==0x17?7u:6u)&&source==ev17[row]&&!code;
- if(event==0x21)return row<sizeof(ev21)/sizeof(*ev21)&&source==ev21[row]&&!code;
- if(event==0x22)return row<sizeof(ev22)/sizeof(*ev22)&&source==ev22[row]&&!code;
- /* Event REL 0470 returns zero for 263..266, even though these
+  static const uint16_t ev33[] = {0x600, 0x601, 0x602, 0x625, 0x626, 0x627,
+                                  0x66f, 0x67a, 0x26a, 0x26b, 0x26c, 0x26c};
+  static const uint16_t ev8a[] = {0x625, 0x626, 0x627, 0x67a};
+  if (event == 0x8a)
+    return row < 4 && source == ev8a[row] && !code;
+  if (event == 0x33)
+    return row < sizeof(ev33) / sizeof(*ev33) && source == ev33[row] && code == (row == 11);
+  static const uint16_t ev21[] = {0x600, 0x601, 0x602, 0x603, 0x610, 0x611, 0x612};
+  static const uint16_t ev22[] = {0x600, 0x601, 0x602, 0x610, 0x611, 0x612};
+  static const uint16_t ev25[] = {0x600, 0x601, 0x602, 0x615, 0x616, 0x617, 0x618, 0x263, 0x264, 0x369};
+  static const uint16_t ev26[] = {0x600, 0x601, 0x602, 0x615, 0x616, 0x617, 0x618,
+                                  0x634, 0x636, 0x637, 0x638, 0x380, 0x380};
+  if (event == 0x17 || event == 0x18)
+    return row < (event == 0x17 ? 7u : 6u) && source == ev17[row] && !code;
+  if (event == 0x21)
+    return row < sizeof(ev21) / sizeof(*ev21) && source == ev21[row] && !code;
+  if (event == 0x22)
+    return row < sizeof(ev22) / sizeof(*ev22) && source == ev22[row] && !code;
+  /* Event REL 0470 returns zero for 263..266, even though these
   * IDs name enemies. Their own event resources bypass the EMS pack scan. */
- if(event==0x25)return row<sizeof(ev25)/sizeof(*ev25)&&source==ev25[row]&&!code;
- if(event==0x26)return row<sizeof(ev26)/sizeof(*ev26)&&source==ev26[row]&&code==(row==12);
- if(event==0x14)return row<sizeof(ev14)/sizeof(*ev14)&&source==ev14[row]&&!code;
- if(event==0x13)return row<sizeof(ev13)/sizeof(*ev13)&&source==ev13[row]&&!code;
- /* EV3A EL5A/5D and OMA9 take REL1E44 and REL1C84 respectively. */
- if(event==0x3a)return !code&&((row==3&&source==0x65a)||(row==4&&source==0x65d)||
-    (row==6&&source==0x3a9));
- if(event==0x11)return row<sizeof(ev11)/sizeof(*ev11)&&source==ev11[row]&&code==(row==14);
- if(event==0x12)return row<sizeof(ev12)/sizeof(*ev12)&&source==ev12[row]&&!code;
- return gh_event_actor_authored_03_09_10(event,row,source,code);
+  if (event == 0x25)
+    return row < sizeof(ev25) / sizeof(*ev25) && source == ev25[row] && !code;
+  if (event == 0x26)
+    return row < sizeof(ev26) / sizeof(*ev26) && source == ev26[row] && code == (row == 12);
+  if (event == 0x14)
+    return row < sizeof(ev14) / sizeof(*ev14) && source == ev14[row] && !code;
+  if (event == 0x13)
+    return row < sizeof(ev13) / sizeof(*ev13) && source == ev13[row] && !code;
+  /* EV3A EL5A/5D and OMA9 take REL1E44 and REL1C84 respectively. */
+  if (event == 0x3a)
+    return !code && ((row == 3 && source == 0x65a) || (row == 4 && source == 0x65d) ||
+                     (row == 6 && source == 0x3a9));
+  if (event == 0x11)
+    return row < sizeof(ev11) / sizeof(*ev11) && source == ev11[row] && code == (row == 14);
+  if (event == 0x12)
+    return row < sizeof(ev12) / sizeof(*ev12) && source == ev12[row] && !code;
+  return gh_event_actor_authored_03_09_10(event, row, source, code);
 }
 int gh_event_actor_authored_accessory(const gh_event_actor_create_request *q)
 {
@@ -157,9 +186,12 @@ int gh_event_actor_authored_accessory(const gh_event_actor_create_request *q)
  if(!q||!q->data||!q->data->components||gh_event_actor_info_at(q->data,q->actor_index,&info)||info[4])return 0;
  const int32_t event=q->data->components->event_no;
  if(q->source_kind==0x253&&!memcmp(info,"el15",4))
-  return q->actor_index==3&&(event==0x11||event==0x13||event==0x14||event==0x25||event==0x26);
- return q->source_kind==0x628&&!memcmp(info,"el25",4)&&
-    (((event==0x32||event==0x34)&&q->actor_index==6)||(event==0x8a&&q->actor_index==0)||(event==0x11&&q->actor_index==10)||((event==0x17||event==0x18||event==0x33)&&q->actor_index==3));
+  return q->actor_index==3&&(event==0x6f||event==0x11||event==0x13||event==0x14||event==0x25||event==0x26);
+ return q->source_kind == 0x628 && !memcmp(info, "el25", 4) &&
+        ((event == 0x4c && q->actor_index == 0) ||
+         ((event == 0x32 || event == 0x34) && q->actor_index == 6) ||
+         (event == 0x8a && q->actor_index == 0) || (event == 0x11 && q->actor_index == 10) ||
+         ((event == 0x17 || event == 0x18 || event == 0x33) && q->actor_index == 3));
 }
 int gh_event_actor_el05_jacket(int32_t event,size_t row)
 {return (event==2&&row==3)||(event==3&&row==0);}

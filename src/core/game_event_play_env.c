@@ -384,6 +384,8 @@ static gh_game_event_status extra_play_init(gh_event_components *components,
     } else if (callback == 0x2991b0 && components->event_no == 0x8a &&
                config->record_address == 0x3c0bc8) {
         write_word(env.bytes + 0x34, 0x2991d8);
+    } else if(callback==0x298a50&&components->event_no==0x4c&&config->record_address==0x3c08e0){
+        write_word(env.bytes+0x34,0x298a78);
     } else if (callback == 0x298278 && components->event_no == 0x21 &&
                config->record_address == 0x3c06dc) {
         write_word(env.bytes + 0x34, 0x2982a0);
@@ -474,6 +476,35 @@ gh_game_event_status gh_event_env_extra_move_object_00006b08(
     if (status) return status;
     uint32_t callback = read_word(env.bytes + 0x34);
     if (callback) {
+      /* ActualELF298A78: EL25 andEL27 use the same LH00/LH01
+         * visibility override after motion, including the cut8/frame17 tail. */
+      if (callback == 0x298a78 && components->event_no == 0x4c) {
+        if (!model) {
+          *frontier = 0;
+          return GH_EVENT_OK;
+        }
+        if (!model->ready || model->native_identity != model || !model->root.bytes ||
+            model->root.size < 0x300)
+          return GH_EVENT_ARGUMENT;
+        const unsigned kind = (read_word(model->root.bytes + 0x2fc) >> 16) & 65535u;
+        if (kind == 0x625 || kind == 0x627) {
+          float frame;
+          const uint32_t bits = read_word(env.bytes + 0x14);
+          memcpy(&frame, &bits, 4);
+          if (!isfinite(frame))
+            return GH_EVENT_ARGUMENT;
+          const int32_t cut = (int32_t)read_word(env.bytes + 0x10);
+          const int switch_hand = cut >= 6 && cut <= 8 && (cut != 8 || frame < 17.0f);
+          static const uint8_t hand0[8] = "LH_00", hand1[8] = "LH_01";
+          int found;
+          *frontier = 0x14a338;
+          if (gh_actor_model_set_mesh_visible_0014a338(model, hand0, 8, !switch_hand, &found) ||
+              gh_actor_model_set_mesh_visible_0014a338(model, hand1, 8, switch_hand, &found))
+            return GH_EVENT_CALLEE;
+        }
+        *frontier = 0;
+        return GH_EVENT_OK;
+      }
         if (callback == 0x2991d8 && components->event_no == 0x8a) {
             float frame;const uint32_t bits=read_word(env.bytes+0x14);memcpy(&frame,&bits,4);
             *frontier=0;

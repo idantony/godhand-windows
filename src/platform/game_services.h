@@ -242,6 +242,7 @@ static inline int gh_room_boss_message(unsigned room)
 static inline int gh_room_exit_jump_index(unsigned room)
 {
  switch(room){
+ case 0x505:return 1; /* SCA2, authored electric chamber exit. */
  case 0x605:return 1;
  case 0x803:case 0x804:case 0x805:return 1;
  case 0x802:return 0;
@@ -254,6 +255,7 @@ static inline int gh_room_exit_jump_index(unsigned room)
  case 0x400:case 0x500:case 0x503:case 0x507:return 0;
  case 0x402:case 0x403:case 0x406:case 0x407:case 0x408:case 0x409:case 0x506:case 0x509:return 1;
  case 0x404:return 5;
+ case 0x405:return 1; /* SCA0 uses its event on the first exit. */
  default:return -1;
  }
 }
