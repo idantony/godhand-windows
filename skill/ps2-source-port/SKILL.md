@@ -775,6 +775,16 @@ retest. Check the reported actor stamps even at a clean time limit. A
 changed ready state or updates only in a later room cannot establish a
 matching encounter. Keep the raw logs and gameplay controls private.
 
+For a blocked actor, pass `--stamps placements.json` with a private mapping
+such as `{"R60A": [4, 17, 0]}` in the disc's original row order. The tool
+reports the active dependency, AI address and matching sound diagnostic.
+It can suggest low and high words for one follow-up probe. Stamp 17 in
+this example selects bit 1. Compare the suggestion with the original mask
+and use the changed words only in the private harness. Keep the unmodified
+failure as the regression case. A later room's stop, an ambiguous stamp
+or an already masked row produces no suggestion. Recheck any short run
+that changes random draws in a continuous replay before using it as evidence.
+
 Run `scripts/compare-room-visits.py baseline.log candidate.log` on private
 native state logs. The default compares visit timing too. When asynchronous
 loading shifts frames, repeat with `--transitions-only --require-same` to
