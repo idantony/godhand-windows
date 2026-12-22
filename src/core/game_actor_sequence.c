@@ -77,7 +77,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     * pairs share the full original record proof below; sound programs remain
     * subject to their existing native normalization and backend descriptors. */
    const uint32_t state=w(m->root.bytes+0x2f4);
-   const int short_grab=(entry->request.dependency_kind==0x200||gh_r402_short_lender(owner))&&state==0x00010a01;
+   const int r702_short=owner->motion_owner&&gh_r702_em24_binding(&owner->motion_owner->b);
+   const int short_grab=(entry->request.dependency_kind==0x200||gh_r402_short_lender(owner)||r702_short)&&state==0x00010a01;
    /* 11FD10/23A300 lends2C50/2C58 to PL00 phase3. Registry/source
     * validation above authenticates the live lender; CORE23/28 remain
     * literal original SEQ requests, not claimed PL00 resource rows. */
@@ -93,8 +94,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    const int exchanged_escape=state==0x00013900u&&w(owner->root.bytes+0x564)==0x227&&
       ((gh_enemy_entry_model_is_r105_em27(owner)&&h(owner->root.bytes+0x640)==2)||
        gh_enemy_entry_model_is_r103_balcony(owner));
-   const int escape=(entry->request.dependency_kind==0x200||gh_r402_short_lender(owner))&&state==0x00013900u&&
-      (!entry->request.dependency_flags||exchanged_escape||gh_enemy_entry_model_is_r103_balcony(owner)||
+   const int escape=(entry->request.dependency_kind==0x200||gh_r402_short_lender(owner)||r702_short)&&state==0x00013900u&&
+      (!entry->request.dependency_flags||r702_short||exchanged_escape||gh_enemy_entry_model_is_r103_balcony(owner)||
        gh_effect_registered_r101_em27_short_owner(owner,&entry->object.view));
    /* 11BAF8 borrows MD2 C88 in phase 2 and C90 in phase 4. The phase
     * increments before sampling. Only C88 is the frame-25 ground impact.
@@ -136,9 +137,10 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       entry->initialize.model.occurrence==4&&
       !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",4,&lender_md)&&
       lender_md.bytes==owner->script.bytes&&lender_md.size==owner->script.size;
+   const int r702_long=owner->motion_owner&&gh_r702_plain_binding(&owner->motion_owner->b);
    const int long_grab=twin_grab||(long_phase&&gh_enemy_entry_model_is_long_grab_lender(owner)&&
-      (entry->request.dependency_kind==0x203||canonical_md4)&&!entry->request.dependency_flags&&
-      !w(owner->root.bytes+0x6ec));
+      (entry->request.dependency_kind==0x203||canonical_md4||r702_long)&&
+      (!entry->request.dependency_flags||r702_long)&&!w(owner->root.bytes+0x6ec));
    /* Existing11D4B0 binds the registered EM15 lender's two original throw
     * rows before PL00 advances phase0 to1. The variant selects the row. */
    const int boss_throw=m->work->room==0x103&&

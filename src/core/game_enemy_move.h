@@ -203,6 +203,8 @@ gh_actor_motion_status gh_enemy202_move_bind_targets(gh_enemy202_move *,const gh
 /* Same actor-attached sound owner for original 292D18 -> 288F00. */
 gh_actor_motion_status gh_enemy202_move_bind_near_sound(gh_enemy202_move *,gh_enemy_ema2_hit_sound,void *);
 /* Borrow the selected RoomSave for original 2736F8 -> 295498. */
+int gh_enemy_r704_death_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
+int gh_enemy_r704_knockdown_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r704_periodic_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r801_wait_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r801_a6_sound_request(const gh_actor_model *,const gh_motion_sound_request *);

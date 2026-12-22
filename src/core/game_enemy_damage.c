@@ -10504,6 +10504,34 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return GH_ACTOR_MOTION_OK;
 
     const uint16_t effect = half(body->bytes + 0x46);
+    /* 20A340..20A3F0: the already bound fall rejects another Give12.
+     * Preserve the native critical-bit clear and ten-frame Take timer;
+     * do not restart the reaction, damage HP, award Heat or draw MT. */
+    if (!call->phase && rank == 1 && source == player && effect == 0x12 &&
+        gh_enemy_r704_model(&enemy->entry.initialize.model.model) && !half(p + 0x54a) &&
+        word(p + 0x2f4) == 0x10701u && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 12 &&
+        word(p + 0x17b4) == 12 && word(body->bytes + 0x60) == 3 && word(body->bytes + 0x4c) == 12 &&
+        !word(body->bytes + 0x40) && half(body->bytes + 0x44) == 10 &&
+        half(player->bytes + 0x2fe) == 0x100 && !enemy->entry.b.init->heat[0x10] &&
+        !word(player->bytes + 0x5fc) && !p[0x17c3] && !p[0x17b9] && !p[0x17ba] && !p[0x17bb] &&
+        !p[0x17bc] && p[0x17bd] == 2 && word(p + 0x16d0) == 0x24001002u &&
+        word(p + 0x16d4) == 0x20001000u && !half(p + 0x3ac) && isfinite(number(p + 0x770)) &&
+        number(p + 0x770) <= 0 && isfinite(number(p + 0x54c)) && number(p + 0x54c) <= 0 &&
+        isfinite(number(p + 0x1740)) && number(p + 0x1740) <= 0 && isfinite(number(p + 0x1734)) &&
+        number(p + 0x1734) <= 0) {
+      const gh_actor_motion *m = &enemy->motion.motion;
+      const gh_enemy_entry *e = &enemy->entry;
+      if (m == e->initialize.model.model.motion_owner && m->bound && m->complete && m->sequence_valid &&
+          !m->flags && m->blend_frames == 5 && m->b.resource == e->resource.bytes &&
+          m->b.resource_bytes == e->resource.file_extent &&
+          m->motion.offset == word(e->resource.bytes + 0x3818) &&
+          m->sequence_offset == word(e->resource.bytes + 0x381c) &&
+          gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0)) {
+        /* The admitted sequence flags are zero; 20A348's clear is a no-op. */
+        put_half(p + 0x17ca, 10);
+        return GH_ACTOR_MOTION_OK;
+      }
+    }
 #ifdef GH_NATIVE_STARTUP_QA
     if(!call->phase&&enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&
        half(p+0x640)==10){

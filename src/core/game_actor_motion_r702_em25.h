@@ -30,6 +30,9 @@ static inline int gh_r702_em25_parameters(const gh_actor_motion_bindings *b, siz
   if (!gh_r702_em25_binding(b) || start || blend != 10)
     return 0;
   const uint8_t *p = b->model->root.bytes;
+  if((gh_r702_word(p+0x2f4)&0xffffu)==0x4b00&&p[0x2f6]<=1&&p[0x2f7]==1&&!flags)
+    return motion==gh_r702_word(b->resource+0x1494)&&
+      (sequence==gh_r702_word(b->resource+0x1498)||sequence==gh_r702_word(b->resource+0x149c));
   if ((gh_r702_word(p + 0x2f4) & 0xffffu) != 0x1500 || p[0x2f6] > 1 || p[0x2f7] > 1 || p[0x17c3] > 1 ||
       flags != 2u * p[0x17c3])
     return 0;

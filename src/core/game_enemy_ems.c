@@ -342,9 +342,14 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
 const gh_actor_model *gh_enemy_ems_default_long_grab_model(
  const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
- const gh_actor_model *model=gh_enemy_ems_unarmed_take_model(owner,view);
- if(!model)model=registered_unarmed_take_model(owner,view,0x204);
- return gh_enemy_entry_model_is_long_grab_lender(model)?model:NULL;
+  const gh_enemy_actor *native = registered_unarmed_take_actor(owner, view, 0x21e);
+  if (native && gh_r702_plain_binding(&native->motion.motion.b) && !native->timers.loose &&
+      !native->timers.room_weapon_handle && !native->timers.room_weapon_stage)
+    return &native->entry.initialize.model.model;
+  const gh_actor_model *model = gh_enemy_ems_unarmed_take_model(owner, view);
+  if (!model)
+    model = registered_unarmed_take_model(owner, view, 0x204);
+  return gh_enemy_entry_model_is_long_grab_lender(model) ? model : NULL;
 }
 
 static gh_scene_placement_status motion_error(gh_actor_motion_status status)

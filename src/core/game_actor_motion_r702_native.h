@@ -102,6 +102,14 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
     return gh_r702_pair(b, motion, sequence, 0x86c);
   if(gh_r702_em24_binding(b)&&state==0x4d00&&phase<=1&&!variant&&!blend&&!flags)
     return gh_r702_pair(b,motion,sequence,0x518);
+  /*2363E8 binds each even phase, retaining its C1 for the odd phase. */
+  if (gh_r702_plain_binding(b) && state == 0x4e00 && phase <= 7 && !variant && !flags) {
+    const unsigned row = phase < 2 ? 0x7e8 : phase < 4 ? 0x7d8 : 0x7e0;
+    if (blend != (phase < 4 ? 0u : 3u))
+      return 0;
+    return gh_r702_pair(b, motion, sequence, row) ||
+           ((phase == 4 || phase == 5) && gh_r702_pair(b, motion, sequence, 0x7f0));
+  }
   if (p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
   if (gh_r702_md2_binding(b) && state == 0x1500 && phase <= 1 && !variant && blend == 10) {

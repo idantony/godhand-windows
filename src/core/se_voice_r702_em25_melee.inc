@@ -21,7 +21,9 @@ static int r702_em25_melee_voice(const struct voice *v, const gh_sequence_sound_
     uint8_t family, program;
     uint64_t hash;
     uint32_t pcm[4];
-  } descriptors[] = {{0, 4, UINT64_C(0x6721afa6ac569588), {0xf0d0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+  } descriptors[] = {
+ {0,0x8e,UINT64_C(0x7cec6230372c7280),{0x57420u,0x3e80u,0x5fc080ffu,0x0u}},
+ {1,0x8e,UINT64_C(0x7cec6230372c7280),{0x57420u,0x3e80u,0x5fc080ffu,0x0u}},{0, 4, UINT64_C(0x6721afa6ac569588), {0xf0d0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
                      {0, 5, UINT64_C(0xc09ad9d2543ad848), {0xf810u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
                      {0, 6, UINT64_C(0x83464212400a159f), {0x2640u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
                      {0, 131, UINT64_C(0xd8fd14e204d133ee), {0xa0690u, 0x3e80u, 0x5fc080ffu, 0x0u}},
@@ -46,7 +48,7 @@ static int r702_em25_melee_voice(const struct voice *v, const gh_sequence_sound_
   if (v->registered_finite_voice)
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
-  if (!o || (h(p + 0x2f4) != 0x1500 || p[0x2f6] != 1 || p[0x2f7] > 1) || p[0x17c3] > 1 || h(p + 0x424) ||
+  if (!o || ((h(p+0x2f4)!=0x1500&&(h(p+0x2f4)!=0x4b00||p[0x2f7]!=1))||p[0x2f6]!=1||p[0x2f7]>1) || p[0x17c3] > 1 || h(p + 0x424) ||
       v->request_key != &m->pending_sound || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
       m->flags != 2u * p[0x17c3] || m->blend_frames != 10 || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
@@ -62,6 +64,8 @@ static int r702_em25_melee_voice(const struct voice *v, const gh_sequence_sound_
     uint8_t index, program, hot;
     uint32_t tail;
   } records[] = {
+      {0x1494, 21, 0, 0x6, 0, 0x1u},  {0x1494, 2, 1, 0x4, 0, 0x1u},   {0x1494, 21, 2, 0x8e, 0, 0x0u},
+      {0x1494, 21, 0, 0x6, 1, 0x1u},  {0x1494, 2, 1, 0x4, 1, 0x1u},   {0x1494, 21, 2, 0x8e, 1, 0x0u},
       {0x3cc8, 10, 0, 0x6, 0, 0x1u},  {0x3cc8, 19, 1, 0x84, 0, 0x0u}, {0x3cc8, 31, 2, 0x84, 0, 0x0u},
       {0x3cc8, 31, 3, 0x4, 0, 0x1u},  {0x3cc8, 10, 0, 0x6, 1, 0x1u},  {0x3cc8, 19, 1, 0x84, 1, 0x0u},
       {0x3cc8, 31, 2, 0x84, 1, 0x0u}, {0x3cc8, 31, 3, 0x4, 1, 0x1u},  {0x3cd4, 10, 0, 0x6, 0, 0x1u},

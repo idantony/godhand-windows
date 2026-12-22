@@ -17,6 +17,18 @@ static int registered_r704_zero_hp_fall(const gh_enemy202_move *s, const uint8_t
           (m->blend_frames == 5 && bound_recovery_row(s, 0x3818)));
 }
 
+int gh_enemy_r704_knockdown_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  return s && q && s->state1_phase == 9 && s->pending_ai_pc == 0x253de8 &&
+         s->runtime.motion == m->motion_owner && registered_r704_zero_hp_fall(s, m->root.bytes) &&
+         m->motion_owner->blend_frames == 5 && bound_recovery_row(s, 0x3818) && q == &s->reaction_sound &&
+         q->model == m && q->actor == &e->object.view && !q->other_actor && !q->part && q->bank == 1 &&
+         !q->program && !half(m->root.bytes + 0x424) && !q->argument7 && !q->argument8 &&
+         !q->sequence_owner;
+}
+
 static int registered_unarmed_fall(const gh_enemy202_move *,const uint8_t *);
 
 /* 20B798 restarts a fall after landing. Only the original 25EDF4
@@ -900,7 +912,19 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         const gh_motion_sound_request request={.model=motion->b.model,.actor=actor,
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
-        const gh_actor_motion_status result=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        const gh_motion_sound_request *sound = &request;
+        const gh_enemy202_move *previous = entry->reaction_move;
+        if (em65) {
+          if (previous && previous != s)
+            return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+          if (!s->reaction_sound.model)
+            s->reaction_sound = request;
+          sound = &s->reaction_sound;
+          entry->reaction_move = s;
+        }
+        const gh_actor_motion_status result = motion->b.sound(motion->b.sound_context, sound, &handle, &pc);
+        if (em65)
+          entry->reaction_move = previous;
         if(result)return stop(s,pc?pc:0x2cba48,result);
         put(p+0x5f0,1);
         p[0x2f6]=1;

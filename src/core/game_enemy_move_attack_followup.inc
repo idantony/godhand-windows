@@ -550,7 +550,7 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
                 put(p+offset+4,row==0x474?60:40);
                 put(p+offset+8,row==0x474?0x3b:0x3a);
                 put(p+offset+12,0);
-                put_half(p+offset+16,equipped==0x362?0x141:(equipped||r102)?0x142:0x140);
+                put_half(p+offset+16,equipped==0x361?0x140:equipped==0x362?0x141:(equipped||r102)?0x142:0x140);
             }
             s->substate67_stage=ARMED_EFFECT;
         }

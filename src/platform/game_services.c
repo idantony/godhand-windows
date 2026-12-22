@@ -1,4 +1,5 @@
 #include "../core/game_enemy_entry.h"
+#include "../core/game_actor_motion_r702_native.h"
 #include "../core/game_enemy_r704.h"
 #include "../core/game_actor_motion_r406_ranged.h"
 #include "../core/game_actor_motion_r804_entry.h"
@@ -16,6 +17,7 @@
 #include "../core/game_enemy_move.h"
 #include "../core/room_save_reset.h"
 #include "game_services.h"
+#include "../core/game_actor_motion_r702_em25.h"
 #include "../core/game_player_carry.h"
 #include "../core/game_effects_frame.h"
 #include "../core/game_enemy_2ad.h"
@@ -2111,7 +2113,7 @@ static int registered_default_long_grab_attacker(const gh_game_services *s,const
  if(!model||model!=&enemy->entry.initialize.model.model||!gh_enemy_entry_model_is_long_grab_lender(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  return entry==&enemy->entry&&entry->b.work==s->b.work&&entry->b.init==s->b.init&&
-    !entry->request.dependency_flags&&
+    (!entry->request.dependency_flags||gh_r702_plain_binding(&model->motion_owner->b))&&
     !u32(model->root.bytes+0x6e4)&&!u32(model->root.bytes+0x6e8)&&
     u32(model->root.bytes+0x214)==model->root.original_vtable214;
 }
@@ -2180,9 +2182,9 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
     r->sequence_candidate_offset==u32(resource->bytes+0x1da4)&&!r->start_frame_bits&&
     !r->blend_frames&&!r->flags&&r->release_previous_sequence==1;
  }
- if (selector == 0x13 && p[0x2f4] == 1 && !p[0x2f7] && live.enemy202) {
+ if ((selector == 0x13 || selector == 0x11) && p[0x2f4] == 1 && !p[0x2f7] && live.enemy202) {
    const gh_enemy_entry *e = &live.enemy202->entry;
-   const size_t row = gh_em79_hold_row(phase);
+   const size_t row = selector==0x11?gh_em79_hold17_row(phase):gh_em79_hold_row(phase);
    const gh_object_view *o = &e->resource;
    return row && e->handle == s->player_grab_attacker && live.actor == &e->object &&
           e->b.init == s->b.init && gh_em79_lender(e, s->b.work) && r->resource == o->bytes &&
@@ -15070,6 +15072,26 @@ static int r804_grab_lender(const gh_game_services *s, const gh_enemy_actor *ene
   }
   return 0;
 }
+/*41CE10[17] ->129800 writes PL00 class1/16. The two actual R702
+ * original225/TXE24D owners share235B88's far59 capture. */
+static int r702_far_grab_lender(const gh_game_services *s, const gh_enemy_actor *enemy, unsigned argument)
+{
+  if (argument != 17 || !enemy || enemy->entry.b.work != s->b.work || enemy->entry.b.init != s->b.init ||
+      !enemy->entry.published || !enemy->entry.handle)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  gh_enemy_ems_live live = {0};
+  return gh_r702_em25_binding(&m->b) && m->b.model == &enemy->entry.initialize.model.model &&
+         u32(p + 0x2f4) == 0x5900 && !enemy->timers.held && !enemy->timers.loose &&
+         !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_stage &&
+         gh_actor_motion_matches_enemy_call(&enemy->entry, m, 0, 1, 0) && m->blend_frames == 10 &&
+         m->motion.offset == u32(m->b.resource + 0x1494) &&
+         (m->sequence_offset == u32(m->b.resource + 0x1498) ||
+          m->sequence_offset == u32(m->b.resource + 0x149c)) &&
+         (u32(p + 0x3ac) & 1u) && !gh_enemy_ems_live_at(s->enemies, enemy->entry.handle, &live) &&
+         live.enemy202 == enemy && live.model == m->b.model && live.actor == &enemy->entry.object;
+}
 static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_actor *enemy,unsigned argument,uint32_t *frontier)
 {
  gh_game_services*s=context;
@@ -15152,6 +15174,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x2bdc) ||
       enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x2be0)) &&
      enemy->entry.object.view.bytes[0x2f7] <= 1;
+ const int em25_far=r702_far_grab_lender(s,enemy,argument);
  const int em79_grab=r804_grab_lender(s,enemy,argument);
  const int shield=argument==15&&gh_r203_shield_catch(enemy)&&
      enemy->entry.b.init==s->b.init&&enemy->entry.b.work==s->b.work;
@@ -15160,7 +15183,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int r104=enemy&&gh_enemy203_is_r104_entry(&enemy->entry.request,s->b.work->room);
  if(!p||s->title_player.view.size<0x1660||
     (s->b.work->room!=0x100&&!em27&&!r102_em00&&!east_em00&&!west_em00&&!owned_short&&!owned_escape&&!long_grab&&!arena&&!arena_em03&&
-     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!r202&&!em42_grab&&!em56_grab&&!em79_grab&&!charge&&!shield)||
+     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!r202&&!em42_grab&&!em56_grab&&!em79_grab&&!em25_far&&!charge&&!shield)||
     !enemy||enemy->entry.b.init!=s->b.init||!enemy->entry.published||
     (s->b.work->room==0x100&&enemy->entry.request.entry_number==31&&!west_stamp31)){
   *frontier=0x129718;
@@ -15181,6 +15204,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  else if(shield)selector=0x14;
  /* 41CE10[12,14] ->1297C4,1297DC. */
  else if(em79_grab)selector=argument==14?0x13:0x11;
+ else if(em25_far)selector=0x16;
  /*41CE10[19] ->129818: PL00 state01/18;235938 copies variant. */
  else if(em56_grab)selector=0x18;
  /* 41CE10[20] ->129824 writes state01/19. */
@@ -15484,7 +15508,7 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
  const int r202_hold=request.bank==0xa8&&request.index==0x19&&request.mode==-1&&
     r->actor==&s->title_player.view&&gh_actor_motion_bound_r202_pair(model->motion_owner);
  const int paired_hold = ((!request.bank&&(request.index==0x59||request.index==0x5a))||
-    (request.bank==0xd0&&(request.index==0x78||request.index==0x79))) && !request.mode &&
+    (request.bank==0xd0&&(request.index==0x46||request.index==6||request.index==0x78||request.index==0x79))) && !request.mode &&
                        r->actor == &s->title_player.view;
  if (!c->active || c->complete) {
    e = paired_hold ? gh_effect_create_paired_hold_0014fb48(c, &request, r->sequence_scale, model)
@@ -17340,7 +17364,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  } else if (s->player_grab_attacker &&
             ((v->bytes[0x2f4] == 1 &&
               (v->bytes[0x2f5] == 8 || v->bytes[0x2f5] == 9 || v->bytes[0x2f5] == 0xa ||
-               v->bytes[0x2f5] == 0xb || (v->bytes[0x2f5] == 0x13 && s->b.work->room == 0x804) ||
+               v->bytes[0x2f5] == 0xb || ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
                v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
                v->bytes[0x2f5] == 0x1b || v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19)) ||
              (v->bytes[0x2f4] == 0 && v->bytes[0x2f5] == 0x39))) {
@@ -17432,9 +17456,17 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
      gh_enemy_ems_em27_escape_motion(s->enemies,s->player_grab_attacker,&s->title_player.view,NULL)!=0);
  /* The paired receiver checks the live EMS actor, handle, MD2 and
   * resource before borrowing C80. Preserve the captured handle here. */
+ gh_enemy_ems_live r702_pair_live = {0};
+ const int r702_far_pair = grab_attacker && !grab_attacker_retired && s->b.work->room == 0x702 &&
+                           v->bytes[0x2f4] == 1 && v->bytes[0x2f5] == 0x16 && s->player_grab_attacker &&
+                           !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r702_pair_live) &&
+                           r702_pair_live.enemy202 &&
+                           r702_pair_live.model == &r702_pair_live.enemy202->entry.initialize.model.model &&
+                           &r702_pair_live.enemy202->entry.object.view == grab_attacker &&
+                           gh_r702_em25_binding(&r702_pair_live.enemy202->motion.motion.b);
  const int paired_grab=grab_attacker&&!grab_attacker_retired&&
-    v->bytes[0x2f4]==1&&(v->bytes[0x2f5]==8||
-      (v->bytes[0x2f5]==0x13&&s->b.work->room==0x804&&grab_attacker->size>=0x186c&&
+    v->bytes[0x2f4]==1&&(r702_far_pair||v->bytes[0x2f5]==8||
+      ((v->bytes[0x2f5]==0x13||v->bytes[0x2f5]==0x11)&&s->b.work->room==0x804&&grab_attacker->size>=0x186c&&
        u32(grab_attacker->bytes+0x564)==0x279u)||
       (v->bytes[0x2f5]==0x19&&s->b.work->room==0x607&&grab_attacker->size>=0x1944&&
        (u32(grab_attacker->bytes+0x564)==0x242u||u32(grab_attacker->bytes+0x564)==0x243u))||

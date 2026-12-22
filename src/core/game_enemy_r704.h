@@ -30,7 +30,7 @@ static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, si
     memcpy(&hp, p + 0x54a, 2);
     memcpy(&previous, p + 0x17ac, 4);
     memcpy(&power, p + 0x17b4, 4);
-    if (state == 0x701 && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !hp && previous && previous <= 12 &&
+    if ((state == 0x701 || state == 0x102) && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !hp && previous && previous <= 12 &&
         power == 12 && b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent) {
       uint32_t pair[2];
       memcpy(pair, b->resource + 0x3818, sizeof(pair));

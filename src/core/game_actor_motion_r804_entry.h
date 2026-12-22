@@ -34,6 +34,8 @@ static inline unsigned gh_em79_hold_row(unsigned phase)
 {
   return phase == 0 ? 0x2138 : phase == 2 ? 0x2140 : 0;
 }
+static inline unsigned gh_em79_hold17_row(unsigned phase)
+{ return phase==0?0x20e0:phase==2?0x20e8:0; }
 static inline int gh_em79_lender(const gh_enemy_entry *e, const gh_boot_work *work)
 {
   if (!e || !work || e->b.work != work || !e->published || !e->handle)

@@ -108,7 +108,7 @@ struct voice {
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
  uint8_t registered_r801_wait,registered_boss_step,registered_r801_a9,registered_r801_positioned,registered_r801_ac_core,registered_r801_aaab_core;
  uint8_t r202_take;
- uint8_t registered_em56_adx,registered_r704_adx,registered_r704_periodic;
+ uint8_t registered_em56_adx,registered_r704_adx,registered_r704_periodic,registered_r704_fall;
  size_t finite_resource_bytes,finite_sample_tail_bytes;
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
  gh_object_source_witness finite_source;
@@ -5003,6 +5003,7 @@ static int late_wall_sequence_live(const struct voice *v)
 }
 #include "se_voice_r804_entry.inc"
 #include "se_voice_r804_melee.inc"
+#include "se_voice_r804_attack17_core11c.inc"
 #include "se_voice_r804_hold56.inc"
 #include "se_voice_r804_locomotion.inc"
 #include "se_voice_r702_arrival.inc"
@@ -5023,6 +5024,10 @@ static int late_wall_sequence_live(const struct voice *v)
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (r804_attack17_core11c_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r804_attack17_core11c_voice(v, origin, sample->data);
+  }
   if (r703_em1f_recovery_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r703_em1f_recovery_voice(v, origin, sample->data);
@@ -10286,6 +10291,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
 #endif
  if(!origin&&v->direct_request&&gh_enemy_r704_periodic_sound_request(v->model,(const gh_motion_sound_request*)v->request_key))
   v->registered_r704_periodic=1;
+ if (!origin && v->direct_request &&
+     gh_enemy_r704_knockdown_sound_request(v->model, (const gh_motion_sound_request *)v->request_key))
+   v->registered_r704_fall = 1;
+ if (!origin && v->direct_request &&
+     gh_enemy_r704_death_sound_request(v->model, (const gh_motion_sound_request *)v->request_key))
+   v->registered_r704_fall = 2;
  const int r704_adx_origin=origin&&(resolved_origin||!origin->source_bank)?r704_adx_birth(v,origin):0;
  if(r704_adx_origin){
   v->registered_r704_adx=(uint8_t)r704_adx_origin;v->finite_resource=origin->resource;v->finite_resource_bytes=origin->resource_bytes;

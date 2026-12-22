@@ -83,10 +83,12 @@ static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proo
 static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                               const uint8_t *sample)
 {
-  if (!v || !v->source_owner || (v->direct_request&&!v->registered_r704_periodic) || v->part_index != -1 || v->requested_bank != 1 ||
-      v->info.bank != 1 || !gh_enemy_r704_model(v->model))
+  if (!v || !v->source_owner ||
+      (v->direct_request && !v->registered_r704_periodic && !v->registered_r704_fall) ||
+      v->part_index != -1 || v->requested_bank != 1 || v->info.bank != 1 || !gh_enemy_r704_model(v->model))
     return 0;
   if(v->registered_r704_periodic&&(o||!v->direct_request||(v->requested_program!=0x1e&&v->requested_program!=0x1f)))return 0;
+  if(v->registered_r704_fall&&(o||!v->direct_request||v->requested_program!=(v->registered_r704_fall==2?8:0)))return 0;
   unsigned variation;
   switch (v->requested_program) {
   case 0x0:
@@ -194,7 +196,7 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     }
     if (!found)
       return 0;
-  } else if (!v->registered_finite_voice&&!v->registered_r704_periodic)
+  } else if (!v->registered_finite_voice&&!v->registered_r704_periodic&&!v->registered_r704_fall)
     return 0;
   static const struct {
     uint16_t program;
@@ -212,6 +214,14 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
        {0x1f0001u, 0x21e0019u, 0x264u, 0x200000u, 0x410041u, 0x5a0040u, 0x64ff9cu, 0x0u, 0x5u, 0x400u,
         0xffffu, 0x0u},
        {0xd1f0u, 0x5622u, 0x5fcb80ffu, 0x0u}},
+      {0x8,
+       {0x80001u, 0x12e0008u, 0x25fu, 0x200000u, 0x7f007fu, 0x5a0040u, 0x64ff38u, 0, 0x145u, 0x400u,
+        0xffffu, 0},
+       {0x51f30u, 0x3e80u, 0x5fcb80ffu, 0}},
+      {0x9,
+       {0x90001u, 0x12e0009u, 0x25fu, 0x200000u, 0x7f007fu, 0x5a0040u, 0x64ff38u, 0, 0x45u, 0x400u, 0xffffu,
+        0},
+       {0x51f30u, 0x3e80u, 0x5fcb80ffu, 0}},
       {0x0,
        {0x1u, 0x2280000u, 0x255u, 0x200000u, 0x7f007fu, 0x5a0040u, 0xc8ff38u, 0x10000u, 0x245u, 0x400u,
         0xffffu, 0x0u},

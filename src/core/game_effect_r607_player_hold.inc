@@ -7,12 +7,12 @@ static unsigned player_hold_count(unsigned bank, unsigned member)
   if (!bank)
     return member == 0x59 ? 8u : member == 0x5a ? 6u : 0u;
   if (bank == 0xd0)
-    return member == 0x78 ? 6u : member == 0x79 ? 4u : 0u;
+    return member == 0x46 ? 22u : member == 6 ? 2u : member == 0x78 ? 6u : member == 0x79 ? 4u : 0u;
   return 0;
 }
 static unsigned player_hold_bank(unsigned member)
 {
-  return member == 0x78 || member == 0x79 ? 0xd0 : 0;
+  return member == 6 || member == 0x46 || member == 0x78 || member == 0x79 ? 0xd0 : 0;
 }
 /* 23A5B0/23A5D0 lend 36D8/36E8 to PL00 01/19. The two frame-zero
  * C2 records are CORE0:59 and 5A, not the enemy CORE58:59 family. */
@@ -32,10 +32,11 @@ static const uint8_t *paired_hold_record(const gh_actor_model *m, const gh_title
   const gh_enemy_entry *e = x->b.borrowed_resource_entry;
   const int em79 = m->work->room == 0x804;
   const unsigned phase = p[0x2f6];
-  const unsigned row = phase == 1 ? (em79 ? 0x2138 : 0x36d8) : phase == 3 ? (em79 ? 0x2140 : 0x36e8) : 0;
-  const unsigned member = em79 ? (phase == 1 ? 0x78 : 0x79) : (phase == 1 ? 0x59 : 0x5a);
+  const int hold17=em79&&h(p+0x2f4)==0x1101;
+  const unsigned row = phase == 1 ? (em79 ? (hold17?0x20e0:0x2138) : 0x36d8) : phase == 3 ? (em79 ? (hold17?0x20e8:0x2140) : 0x36e8) : 0;
+  const unsigned member = em79 ? (hold17?(phase==1?0x46:6):(phase == 1 ? 0x78 : 0x79)) : (phase == 1 ? 0x59 : 0x5a);
   const unsigned bank = player_hold_bank(member);
-  if (!row || h(p + 0x2f4) != (em79 ? 0x1301 : 0x1901) || p[0x2f7] || !e ||
+  if (!row || h(p + 0x2f4) != (em79 ? (hold17?0x1101:0x1301) : 0x1901) || p[0x2f7] || !e ||
       !(em79 ? gh_em79_lender(e, m->work) : gh_em42_lender(e, m->work)) || x->b.model != m ||
       x->b.work != m->work || x->b.borrowed_resource_owner != &e->initialize.model.model ||
       x->b.borrowed_resource_handle != e->handle || x->b.borrowed_resource_pools != e->b.pools ||
@@ -84,6 +85,20 @@ static int paired_hold_row(const uint8_t *r, unsigned member, unsigned ordinal)
   uint64_t value = UINT64_C(0xcbf29ce484222325);
   for (unsigned j = 0; j < 0x2f0; j++)
     value = (value ^ r[j]) * UINT64_C(0x100000001b3);
+  static const uint64_t hold17_6[] = {UINT64_C(0x3b833477ff832577), UINT64_C(0xcfeba556a0dfea40)};
+  static const uint64_t hold17_46[] = {
+      UINT64_C(0x9f9b8706706711ca), UINT64_C(0xca1ba14e2bdf5e94), UINT64_C(0x84a66dcb4c081225),
+      UINT64_C(0xd3c003f0a9466842), UINT64_C(0x5134c8ab4be4574e), UINT64_C(0xc0d32a316a029045),
+      UINT64_C(0xafa513758e8c3482), UINT64_C(0x3b09cf2b6c2406b1), UINT64_C(0xe04cab0279ddfa0e),
+      UINT64_C(0xa3592aa5039e81f6), UINT64_C(0x96b7d507c51f15a9), UINT64_C(0x76a59bf0ee96e862),
+      UINT64_C(0x6564d5dcd632bcee), UINT64_C(0x05aa57770d8cbcfa), UINT64_C(0x6a411e996a03e585),
+      UINT64_C(0xdb5a00e5e4a39030), UINT64_C(0x46b5f21f7e8439a3), UINT64_C(0xbf965b25a83e22bc),
+      UINT64_C(0x1038ef5ce1aa2304), UINT64_C(0xc94394f78399f1c7), UINT64_C(0xd5725ae9a151df84),
+      UINT64_C(0xf0f06998a2f3ac80)};
+  if (member == 6)
+    return value == hold17_6[ordinal];
+  if (member == 0x46)
+    return value == hold17_46[ordinal];
   return value == (player_hold_bank(member)?em79[member-0x78][ordinal]:hashes[member-0x59][ordinal]);
 }
 gh_effect_status gh_effect_create_paired_hold_0014fb48(gh_effect_create_call *c,

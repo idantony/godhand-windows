@@ -1,4 +1,5 @@
 #include "sdk_rotation_trig.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_player_frame.h"
 #include "game_enemy_r704.h"
 #include "frame_state.h"
@@ -1798,6 +1799,16 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 21D8D0 and 21F9D8 publish CORE 111 from the R203 leader.
     * 260B30 has already scaled the power. 109928 retains a quarter
     * only for 3E. The producer can change clips before PL00 sees Take. */
+   gh_title_player_view *r702_weapon_receiver = NULL;
+   const int r702_weapon_take =
+       registered_r200 && take_model->motion_owner && gh_r702_armed_binding(&take_model->motion_owner->b) &&
+       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+       b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r702_weapon_receiver) &&
+       r702_weapon_receiver == &b->player->view && !override_bank &&
+       (half(take + 0x44) == 0x111 || half(take + 0x44) == 0x140) && w(take + 0x60) == 3 &&
+       (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b) &&
+       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+       !residual && s->pending_damage == (int32_t)take_power;
    const uint32_t em0b_residual=(s->pending_damage_kind==0x3e||(dependency==0x21c&&s->pending_damage_kind==0x45))?take_power/4u:0;
    gh_title_player_view *em0b_receiver=NULL;
    /* 220788/2207A8 publish EM1C's Give3D/3E with CORE F5.
@@ -1821,7 +1832,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
           s->pending_damage_kind == 0x45))) &&
        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
        residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual);
-   if (!r203_melee && source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
+   if (!r203_melee && !r702_weapon_take && source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
        !registered_em20_take && !devil_melee && !devil_combo && !em50_strike && !r200_short && !r200_em0c &&
        !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take) {
 #ifdef GH_NATIVE_STARTUP_QA
@@ -1900,9 +1911,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
-   if(override_bank!=UINT32_MAX&&!r203_melee&&!devil_combo&&!registered_em20_take&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
-      !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!armed16&&!em50_strike&&!r200_em0c&&!mixed_take&&!em1f_take&&!em79_take&&!r704_take)
-    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
+   if (override_bank != UINT32_MAX && !r702_weapon_take && !r203_melee && !devil_combo &&
+       !registered_em20_take && !registered_em0a_take && !boss_melee && !em0a_override && !arena_slide &&
+       !arena_em0a_f6 && !em0a_wide && !west_em0a_face_kick && !r101_weapon && !armed47 && !armed16 &&
+       !em50_strike && !r200_em0c && !mixed_take && !em1f_take && !em79_take && !r704_take)
+     return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
      source->size>0x1650&&source->bytes[0x1650]==5&&source->bytes[0x2f4]==0&&
      source->bytes[0x2f5]==0x15&&source->bytes[0x2f6]==1;
@@ -2150,7 +2163,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      take_power>0&&take_power<=INT32_MAX&&
      half(take+0x46)==s->pending_damage_kind&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
-   if (!r203_melee && !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take &&
+   if (!r203_melee && !r702_weapon_take && !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take &&
        !ordinary_unarmed_fall && !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall &&
        !r200_short && !r200_em0c && !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short && !r101_weapon &&
        !armed47 && !armed16 && !r102_short_hit && !original_em27_short_hit && !registered_em20_take &&
@@ -2626,7 +2639,7 @@ static int registered_default_long_grab_attacker(const gh_player_frame_bindings 
     live.enemy202&&live.model==model&&live.actor==&live.enemy202->entry.object&&
     &live.actor->view==b->grab_attacker&&entry==&live.enemy202->entry;
  return entry->b.work==b->work&&entry->b.init==b->init&&
-    canonical&&!entry->request.dependency_flags&&
+    canonical&&(!entry->request.dependency_flags||gh_r702_plain_binding(&model->motion_owner->b))&&
     !w(model->root.bytes+0x6e4)&&!w(model->root.bytes+0x6e8)&&
     w(model->root.bytes+0x214)==model->root.original_vtable214&&
     entry->resource.bytes==b->grab_resource.bytes&&b->grab_resource.file_extent_known&&
@@ -3239,6 +3252,7 @@ static int r203_grab_lender(const gh_player_frame_bindings*b)
 #include "game_player_frame_em42_hold.inc"
 #include "game_actor_motion_r804_entry.h"
 #include "game_player_frame_em79_hold.inc"
+#include "game_player_frame_em79_hold17.inc"
 static gh_player_frame_status hurt_boss_throw(gh_game_player_frame *s)
 {
  enum { PREPARE=1, PLACE, BIND, SCORE, CAMERA, SAMPLE, EXIT_CAMERA, ROTATE,
@@ -5460,6 +5474,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   uint32_t method,descriptor;
   const unsigned selector=p[0x2f5];
   const int em79_hold=selector==0x13&&em79_hold_owner(b);
+  const int em79_hold17=selector==0x11&&em79_hold_owner(b);
   const int em42_hold=selector==0x19&&em42_hold_owner(b);
   const int em56_hold=selector==0x18&&b->grab_attacker&&b->grab_attacker->bytes&&w(b->grab_attacker->bytes+0x564)==0x256u;
   const int charge=selector==0x1b&&r203_grab_lender(b);
@@ -5469,7 +5484,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
    (b->grab_attacker&&b->enemies&&w(p+0x694)&&
     gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
   if (selector != 0 && selector != 1 && selector != 2 && selector != 3 && selector != 4 && selector != 5 &&
-      selector != 6 && selector != 8 && !em42_hold && !em79_hold && !em56_hold && !r104_grab &&
+      selector != 6 && selector != 8 && !em42_hold && !em79_hold && !em79_hold17 && !em56_hold && !r104_grab &&
       selector != 0xa && selector != 0xb && !devil_grab && !charge && !shield && selector != 0xf)
     return fail(s, 0x11a820, GH_PLAYER_FRAME_UNSUPPORTED);
   p[0x648]=0;put(p+0x640,0);
@@ -5486,6 +5501,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
                             : selector == 6   ? 0x11b5f8
                             : selector == 8   ? 0x11baf8
                             : r104_grab       ? 0x11bf20
+                            : em79_hold17     ? 0x11de30
                             : em79_hold       ? 0x11e748
                             : em42_hold       ? 0x1205d8
                             : em56_hold       ? 0x11fd10
@@ -5511,6 +5527,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   s->stage=16;
  }
  if(s->stage==15&&s->state_entry==0x11ecb0){const gh_player_frame_status z=hurt_r203_shield_0011ecb0(s);if(z)return z;s->stage=16;}
+ if(s->stage==15&&s->state_entry==0x11de30){const gh_player_frame_status z=hurt_em79_0011de30(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11e748){const gh_player_frame_status z=hurt_em79_0011e748(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x1205d8){const gh_player_frame_status z=hurt_em42_001205d8(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11fd10){const gh_player_frame_status z=hurt_em56_hold_0011fd10(s);if(z)return z;s->stage=16;}
@@ -5977,8 +5994,9 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int grab=entry[1]==0x42&&mode==0&&s->state_entry==0x11c348;
      const int heat_finish=entry[1]==0x28&&mode==0&&s->state_entry==0x1142e0;
      const uint8_t *em42_record=s->state_entry==0x1205d8&&b->model?gh_effect_r607_player_hold_record(b->model,&b->player->view):NULL;
-     const int em79_hold=s->state_entry==0x11e748&&entry[0]==0xd0&&!mode&&entry[8]==0xff&&flags==7&&
-       (entry[1]==0x78||entry[1]==0x79)&&em79_hold_owner(b);
+     const int em79_hold=entry[0]==0xd0&&!mode&&entry[8]==0xff&&flags==7&&em79_hold_owner(b)&&
+       ((s->state_entry==0x11e748&&(entry[1]==0x78||entry[1]==0x79))||
+        (s->state_entry==0x11de30&&(entry[1]==0x46||entry[1]==6)));
      const int em42_hold=em42_record&&!entry[0]&&entry[1]==em42_record[8]&&!mode&&entry[8]==0xff&&flags==7;
      const int em0a_grab=s->state_entry==0x11baf8&&p[0x2f6]==3&&
        entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&em0a_grab_impact_source(b);

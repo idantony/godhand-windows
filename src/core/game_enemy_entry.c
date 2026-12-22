@@ -1,4 +1,5 @@
 #include "game_enemy_entry.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_enemy_3031.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_2a2.h"
@@ -401,6 +402,9 @@ int gh_enemy_entry_model_is_default_counter(const gh_actor_model *model)
 
 int gh_enemy_entry_model_is_long_grab_lender(const gh_actor_model *model)
 {
+ /* Original201/228 uses235354's MD1 grab and2363E8, with the same
+  * registered acquired EM1E source through the paired player loan. */
+ if(model&&model->motion_owner&&gh_r702_plain_binding(&model->motion_owner->b))return 1;
  if(!gh_enemy_entry_model_is_registered(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_object_view *r=&entry->resource;const unsigned occurrence=entry->initialize.model.occurrence;

@@ -2430,11 +2430,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */
  if (b->borrowed_resource_owner && b->borrowed_resource_entry && b->borrowed_resource_pools &&
      b->borrowed_resource_handle && b->model->root.bytes && b->model->root.size > 0x2f7 &&
-     b->model->root.bytes[0x2f4] == 1 && b->model->root.bytes[0x2f5] == 0x13 &&
+     b->model->root.bytes[0x2f4] == 1 &&
+     (b->model->root.bytes[0x2f5] == 0x13 || b->model->root.bytes[0x2f5] == 0x11) &&
      !b->model->root.bytes[0x2f7]) {
    const gh_enemy_entry *e = b->borrowed_resource_entry;
    void *registered = NULL;
-   const size_t row = gh_em79_hold_row(b->model->root.bytes[0x2f6]);
+   const size_t row = b->model->root.bytes[0x2f5]==0x11 ?
+       gh_em79_hold17_row(b->model->root.bytes[0x2f6]) : gh_em79_hold_row(b->model->root.bytes[0x2f6]);
    return row &&
           !gh_room_object_lookup(b->borrowed_resource_pools, b->borrowed_resource_handle,
                                  GH_ROOM_OBJECT_ENEMY, e, &registered) &&
