@@ -48,6 +48,18 @@ class CheckpointInput(unittest.TestCase):
                 self.assertFalse(self.out.exists())
             path.write_bytes(data)
 
+    def test_both_clocks_and_unused_source_tail_must_fit_host(self):
+        def bounded(limit):
+            return prepare(self.local, self.source, self.out, cap=6, admission=(1, 6),
+                           ready=(3, 11), max_rows=limit)
+        with self.assertRaisesRegex(ValueError, "requested local 6 and source 14"):
+            bounded(13)
+        self.source.write_bytes(self.rows(15))
+        with self.assertRaisesRegex(ValueError, "Source tape exceeds 14"):
+            bounded(14)
+        self.assertFalse(self.out.exists())
+        self.assertEqual(bounded(15)["required_source_rows"], 14)
+
     def test_rejects_bad_anchors(self):
         for ready in ((6, 12), (0, 6), (3, 5)):
             with self.assertRaises(ValueError):

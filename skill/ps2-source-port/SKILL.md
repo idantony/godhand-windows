@@ -823,6 +823,11 @@ separately. This helper uses God Hand's native log fields and reaction IDs.
 
 Before shortening a replay, check the source timeline and create a separate
 local tape with [clip-checkpoint-input.py](scripts/clip-checkpoint-input.py).
+Check the loader's row limit on both clocks, including unused source rows.
+For a run crossing the ending, retain the separate reset input poll and the
+host display timing source. If a shortcut shifts the reset, record the old
+and new poll ticks and its ordinal. Keep any synthetic neutral tail in a
+separate test copy and disclose its start tick.
 Use [compare-replay-window.py](scripts/compare-replay-window.py) to
 check the same continuous segment of two native runs with different
 starting ticks. Add `--enemies` for ordered actor comparisons across rebuilt

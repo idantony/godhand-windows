@@ -176,7 +176,7 @@ class R702LiveChecks:
         visit["room_epoch"] = epoch
         flags = row.get("actor_flags")
         known = type(flags) is int and 0 <= flags <= 0xffffffff
-        eligible = (0 <= hp <= 65535 and row["handle"] > 0 and 3 <= stamp <= 11 and not visit["force_all"] and stamp not in visit["forced"]
+        eligible = (0 <= hp <= 65535 and row["handle"] > 0 and 0 <= stamp <= 11 and not visit["force_all"] and stamp not in visit["forced"]
                     and not ((visit["mask"] >> stamp) & 1))
         active = known and 0 < hp <= 65535 and row["handle"] > 0 and not (flags & 0x80008002)  # 295BC0 suspends with250.bit15.
         key = (epoch, row["handle"], stamp, row["dependency"])
@@ -197,7 +197,7 @@ class R702LiveChecks:
         return [dict(visit=v["visit"], room_epoch=v["room_epoch"],
                      observed_active_alive_stamps=sorted(v["alive"]),
                      native_alive_to_zero_stamps=sorted({r["stamp"] for r in v["zero"]}),
-                     missing_native_zero_stamps=sorted(set(range(3, 12)) - {r["stamp"] for r in v["zero"]}),
+                     missing_native_zero_stamps=sorted(set(range(12)) - {r["stamp"] for r in v["zero"]}),
                      forced_stamps=sorted(v["forced"]), native_zero_events=v["zero"])
                 for v in self.visits]
 
@@ -216,6 +216,7 @@ def audit(lines):
     reductions = []
     waves = []
     rng_replays = []
+    transform_wait_controls, input_stop_controls, extra_input_retimings = [], [], []
     repositioned = []
     pending_boss = None
     tracking = {}
@@ -233,6 +234,23 @@ def audit(lines):
                                   marked=[], reductions=[]))
         elif line.startswith((b"LAB_WAVE ", b"LAB_WAVE_", b"LAB_702_ACTION ", b"LAB_SHORT_702 ")):
             wave_event(line.rstrip(), waves, line_number)
+        elif line.startswith(b"LAB_TRANSFORM_WAIT"):
+            match = re.fullmatch(rb"LAB_TRANSFORM_WAIT room=([0-9a-fA-F]{1,4}) old=(\d+)", line.rstrip())
+            if not match or not 0 < int(match[1], 16) <= 0xffff or int(match[2]) > 255:
+                raise ValueError(f"invalid transform wait control on line {line_number}")
+            # This developer manager edit proves neither a transform nor a kill.
+            transform_wait_controls.append(dict(room=f"R{int(match[1], 16):03X}", old=int(match[2])))
+        elif line.startswith(b"LAB_STOP_INPUT"):
+            match = re.fullmatch(rb"LAB_STOP_INPUT room=([0-9a-fA-F]{1,4}) t=(\d+)", line.rstrip())
+            if not match or not 0 < int(match[1], 16) <= 0xffff or int(match[2]) > 0xffffffff:
+                raise ValueError(f"invalid input stop control on line {line_number}")
+            input_stop_controls.append(dict(room=f"R{int(match[1], 16):03X}", local_tick=int(match[2])))
+        elif line.startswith(b"LAB_RETIME_RECORDED_EXTRA_INPUT"):
+            match = re.fullmatch(rb"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=(\d+) from=(\d+) to=(\d+)", line.rstrip())
+            if not match or any(int(v) > 0xffffffff for v in match.groups()):
+                raise ValueError(f"invalid extra input retiming on line {line_number}")
+            ordinal, before, after = map(int, match.groups())
+            extra_input_retimings.append(dict(ordinal=ordinal, from_tick=before, to_tick=after))
         elif line.startswith(b"LAB_MT_REPLAY "):
             match = re.fullmatch(rb"LAB_MT_REPLAY ([0-9a-fA-F]{1,4}) (\d+)", line.rstrip())
             if not match or int(match[2]) > 624:
@@ -349,6 +367,8 @@ def audit(lines):
                 masked_by_room={f"R{k:03X}": v for k, v in rows.most_common()},
                 forced_live_finishes=forced, door_attempts=len(jumps),
                 boss_hp_reductions=reductions,
+                transform_wait_controls=transform_wait_controls, input_stop_controls=input_stop_controls,
+                extra_input_retimings=extra_input_retimings,
                 r702_wave_visits=waves, rng_replays=rng_replays, approach_adjustments=repositioned,
                 final_live_controls=r702_live.controls, r702_live_visits=r702_live.report(),
                 player_hit_checks=player.hits,

@@ -195,6 +195,19 @@ class EncounterSummaryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit([line])
 
+    def test_all_placements_require_observed_hp_transitions(self):
+        rows = [b"LAB_DEFEATED room=702 count=12 mask=0"]
+        for stamp in range(12):
+            for tick, hp in [(2, 1), (3, 0)]:
+                rows.append(actor(tick, hp, room=0x702, stamp=stamp,
+                                  handle=20+stamp, actor_flags=0x20))
+        visit, = audit(rows)["r702_live_visits"]
+        self.assertEqual(visit["native_alive_to_zero_stamps"], list(range(12)))
+        self.assertEqual(visit["missing_native_zero_stamps"], [])
+        rows[0] = b"LAB_DEFEATED room=702 count=12 mask=7"
+        visit, = audit(rows)["r702_live_visits"]
+        self.assertEqual(visit["missing_native_zero_stamps"], [0, 1, 2])
+
     def test_r702_native_zero_requires_unassisted_instance(self):
         def pair(**changes):
             return [actor(1, 3, room=0x702, stamp=3, **changes),
@@ -222,7 +235,7 @@ class EncounterSummaryTests(unittest.TestCase):
         report = audit(records)
         self.assertEqual(report["consecutive_zero_hp"], 9)
         self.assertEqual(report["r702_live_visits"][0]["native_alive_to_zero_stamps"], list(range(3, 12)))
-        self.assertEqual(report["r702_live_visits"][0]["missing_native_zero_stamps"], [])
+        self.assertEqual(report["r702_live_visits"][0]["missing_native_zero_stamps"], [0, 1, 2])
         visits = audit([actor(1, 3, room=0x702, stamp=3, actor_flags=0x20),
                         actor(2, 0, room=0x702, stamp=3, actor_flags=0x22),
                         actor(3, 3, room=0x702, stamp=4, actor_flags=0x20, room_epoch=20),
@@ -245,6 +258,45 @@ class EncounterSummaryTests(unittest.TestCase):
                       [mask, roster, trigger.replace(b"z=10", b"z=11")]):
             with self.assertRaises(ValueError):
                 audit([*wrong, edit])
+
+    def test_auxiliary_controls_are_not_encounter_results(self):
+        controls = [b"LAB_TRANSFORM_WAIT room=702 old=0", b"LAB_STOP_INPUT room=804 t=345",
+                    b"LAB_TRANSFORM_WAIT room=804 old=255",
+                    b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=44394 to=37183"]
+        baseline = audit([actor(1, 20)])
+        report = audit([actor(1, 20), *controls])
+        self.assertEqual(report["transform_wait_controls"], [dict(room="R702", old=0), dict(room="R804", old=255)])
+        self.assertEqual(report["input_stop_controls"], [dict(room="R804", local_tick=345)])
+        self.assertEqual(report["extra_input_retimings"], [dict(ordinal=0, from_tick=44394, to_tick=37183)])
+        for key in ("transitions", "consecutive_zero_hp", "masked_rows", "forced_live_finishes",
+                    "boss_hp_reductions", "r702_wave_visits", "final_live_controls", "r702_live_visits"):
+            self.assertEqual(report[key], baseline[key])
+        for key in ("transform_wait_controls", "input_stop_controls", "extra_input_retimings"):
+            self.assertEqual(baseline[key], [])
+        # Assistance alone remains insufficient for an encounter report.
+        with self.assertRaises(ValueError):
+            audit(controls)
+        bounded = audit([actor(1, 20), b"LAB_STOP_INPUT room=ffff t=4294967295",
+                         b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=4294967295 from=0 to=4294967295"])
+        self.assertEqual(bounded["input_stop_controls"][0]["local_tick"], 0xffffffff)
+
+    def test_auxiliary_controls_reject_bad_fields(self):
+        invalid = [b"LAB_TRANSFORM_WAIT room=702 old=-1", b"LAB_TRANSFORM_WAIT room=702 old=256",
+                   b"LAB_TRANSFORM_WAIT room=0 old=0", b"LAB_TRANSFORM_WAIT room=10000 old=0",
+                   b"LAB_TRANSFORM_WAIT room=702", b"LAB_TRANSFORM_WAIT room=XYZ old=0",
+                   b"LAB_STOP_INPUT room=804 t=-1", b"LAB_STOP_INPUT room=804 t=4294967296",
+                   b"LAB_STOP_INPUT room=804 time=345", b"LAB_STOP_INPUT room=0 t=345",
+                   b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=-1 from=1 to=2",
+                   b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=4294967296 to=2",
+                   b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=1 to=4294967296",
+                   b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=4294967296 from=1 to=2",
+                   b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=1"]
+        valid = [b"LAB_TRANSFORM_WAIT room=702 old=0", b"LAB_STOP_INPUT room=804 t=345",
+                 b"LAB_RETIME_RECORDED_EXTRA_INPUT ordinal=0 from=44394 to=37183"]
+        for line in invalid + [v + b" extra=1" for v in valid] + [v.split(b" ")[0] for v in valid]:
+            with self.subTest(line=line):
+                with self.assertRaises(ValueError):
+                    audit([actor(1, 20), line])
 
     def test_rejects_unusable_logs(self):
         for case in ([], [b"LAB_DEFEATED room=2 count=1 mask=XX"], [actor(1, True)],
