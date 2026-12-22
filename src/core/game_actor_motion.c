@@ -2881,20 +2881,31 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  /* 4333E0/433600 stagger groups 24 and 25 by the original EMS stamp.
   * Check the active MD pair here as well as the requested sample. */
  if(start_bits&&b&&b->model&&b->model->root.bytes&&b->model->root.size>0x17c3&&
-    half(b->model->root.bytes+0x2fe)==0x20b&&rd(b->model->root.bytes+0x2f4)==0x100){
+    (half(b->model->root.bytes+0x2fe)==0x20b||
+     (b->work&&b->work->room==0x405&&half(b->model->root.bytes+0x2fe)==0x20a))&&
+    rd(b->model->root.bytes+0x2f4)==0x100){
   const gh_enemy_entry *e=b->model->enemy_entry;
   const uint8_t *p=b->model->root.bytes;
   if(!b->work||!e||e->b.work!=b->work||e->object.view.bytes!=p||flags||blend_frames||
      p[0x17c3]||p[0x1650]!=e->request.appearance||half(p+0x640)!=e->request.entry_number||
-     !gh_enemy_stage3_is_cem00_entry(&e->request,b->work->room)||
+     !(gh_enemy_stage3_is_cem00_entry(&e->request,b->work->room)||
+       (b->work->room==0x405&&gh_enemy_stage4_is_cem00_entry(&e->request,b->work->room)))||
      !gh_enemy_entry_model_has_registered_resource(b->model)||
      b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent)return 0;
   const uint32_t dep=rd(p+0x564);
   size_t row;
   float sample;
   if(p[0x1650]==24){
-   row=dep==0x21e?0x13f8:dep==0x245?0xbcc:0x3f4;
-   sample=(float)(7u-(e->request.entry_number&7u));
+    if (b->work->room == 0x405) {
+      unsigned txe = 0;
+      uint32_t expected = e->request.dependency_kind;
+      gh_enemy_texture_exchange_selection_002082c0(expected, e->request.dependency_flags, &txe, &expected);
+      if (dep != expected)
+        return 0;
+      row = (dep == 0x240 || dep == 0x24a) ? 0x3f4 : 0x13f8; /*433400. */
+    } else
+      row = dep == 0x21e ? 0x13f8 : dep == 0x245 ? 0xbcc : 0x3f4;
+    sample = (float)(7u - (e->request.entry_number & 7u));
   }else if(p[0x1650]==25&&e->request.entry_number==7){row=0x43c;sample=25;}
   else return 0;
   uint32_t bits;memcpy(&bits,&sample,4);

@@ -1806,7 +1806,7 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
             s->stage=7;
         /* Stage 2 shield carriers use PMF 3BDEC8. */
         }else if(kind==0x366&&kind==actor->weapon->kind&&p[0x2f5]==6&&
-            (work->room==0x200||((work->room==0x203||work->room==0x204||work->room==0x205||work->room==0x400)&&
+            (work->room==0x200||((work->room==0x203||work->room==0x204||work->room==0x205||work->room==0x400||work->room==0x405)&&
             gh_enemy_entry_model_requests_weapon(actor->parent_model,kind))||
             /* R206's real EMS/20C shield carriers use the same original
              * 3BDEC8 ->1CB030 PMF. Retain both registered generations. */

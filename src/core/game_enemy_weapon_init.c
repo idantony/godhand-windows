@@ -335,8 +335,12 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
         (parent_kind==0x200||parent_kind==0x203||
          (s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
           gh_enemy_entry_model_requests_weapon(parent_model,0x361)&&parent==&parent_model->enemy_entry->object.view));
-    const int shield=s->weapon->kind==0x366&&(parent_kind==0x21a||parent_kind==0x21c||parent_kind==0x21e||parent_kind==0x22f||parent_kind==0x21d||parent_kind==0x22c)&&
-        gh_enemy_entry_model_requests_weapon(parent_model,0x366)&&parent==&parent_model->enemy_entry->object.view;
+    const int shield =
+        s->weapon->kind == 0x366 &&
+        (parent_kind == 0x21a || parent_kind == 0x21c || parent_kind == 0x21e || parent_kind == 0x22f ||
+         parent_kind == 0x21d || parent_kind == 0x22c || parent_kind == 0x24c) &&
+        gh_enemy_entry_model_requests_weapon(parent_model, 0x366) &&
+        parent == &parent_model->enemy_entry->object.view;
     const int weapon3b7=(s->weapon->kind==0x3b7||s->weapon->kind==0x379)&&
         s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
         gh_enemy_entry_model_requests_weapon(parent_model,s->weapon->kind)&&parent==&parent_model->enemy_entry->object.view;

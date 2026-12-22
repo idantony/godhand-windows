@@ -1089,7 +1089,8 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  verify_stage6_cem00_entries(disc,&b);
  verify_r206_ems_entry(disc,&b);
  verify_r402_ems_entry(disc, &b);
- verify_r408_ems_entry(disc, &b);
+ verify_stage4_em0a(disc, &b, 0x405);
+ verify_stage4_em0a(disc, &b, 0x408);
  verify_r500_ems_entry(disc, &b);
  verify_r400_ems_entry(disc, &b);
  verify_r404_ems_entry(disc, &b);

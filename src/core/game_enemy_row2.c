@@ -491,6 +491,34 @@ int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request*r,uint16_t room){
           (r->entry_number >= 5 && r->entry_number <= 6 && r->dependency_kind == 0x21d && !r->flags);
  }
 
+ /* R405 EM0A: the first eight wait at staggered samples. SetEm consumes
+  * bit 31 before publishing the remaining five. */
+ if (r && room == 0x405 && r->object_kind == 0x20a) {
+   static const struct {
+     uint8_t dependency, exchange;
+   } wave[] = {
+       {0x49, 0}, /* stamp 0 */
+       {0x1D, 1}, /* stamp 1 */
+       {0x49, 1}, /* stamp 2 */
+       {0x48, 0}, /* stamp 3 */
+       {0x40, 1}, /* stamp 4 */
+       {0x49, 0}, /* stamp 5 */
+       {0x49, 1}, /* stamp 6 */
+       {0x48, 1}, /* stamp 7 */
+       {0x48, 0}, /* stamp 8 */
+       {0x49, 0}, /* stamp 9 */
+       {0x49, 1}, /* stamp 10 */
+       {0x1D, 1}, /* stamp 11 */
+       {0, 0},    /* unused stamp 12 */
+       {0x48, 1},
+   };
+   const unsigned i = r->entry_number;
+   return i < sizeof(wave) / sizeof(*wave) && wave[i].dependency &&
+          r->dependency_kind == 0x200u + wave[i].dependency && r->dependency_flags == wave[i].exchange &&
+          r->appearance == (i < 8 ? 24 : 0) &&
+          r->flags == (i < 8 ? (0x50120000u | (i == 7 ? 8u : 0u)) : 0x40020000u);
+ }
+
  /* R402 shares the original EM0A factory with R404. Its authored page
   * adds appearance6 but keeps the same 240/249 texture and Init selectors. */
  if(r&&room==0x402&&r->object_kind==0x20a){
