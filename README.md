@@ -10,11 +10,11 @@ the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
-A separate CPU test reached the ending and returned to R100 from an R200
-checkpoint. All 12 R702 enemies and three later bosses took hits and reached
-zero HP. This run used combat assists and scripted exits. Ordinary play
-through the full game remains unverified.
-[Route, assists and remaining failures](docs/PROGRESS.md#arena-twelve)
+A separate assisted Windows test collected all three cards in R701 and
+removed the door seal. A CPU replay followed the same door into R704,
+went through the ending and returned to R100. Ordinary play through
+the campaign remains unverified.
+[Gate captures, retry and test assists](docs/PROGRESS.md#three-cards)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -719,10 +719,10 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
-一次独立的无画面测试从 R200 检查点经过结局回到 R100。R702 全部 12 名敌人
-和后面三名首领都在受击后降至零血。测试使用了战斗辅助和脚本开门，
+另一次 Windows 辅助测试在 R701 收齐三张卡并解除门上的封印。
+无画面回放通过这扇门进入 R704，经过结局回到 R100。
 目前仍未验证普通操作连续通关。
-[测试路线、辅助条件和剩余问题](docs/PROGRESS.md#arena-twelve)
+[画面核对、死亡重试与辅助条件](docs/PROGRESS.md#three-cards)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

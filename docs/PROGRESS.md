@@ -5,6 +5,47 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="three-cards"></a>
+## 2026-12-22 · Three cards and a retry / 三卡门与死亡重试
+
+On `61273a9b`, 562 standard tests and 23 optional tests passed. All 11
+Windows targets built. A fresh profile and recorded input reproduced the
+opening victory. All 14 opening captures matched the preceding run.
+
+In a separate assisted Windows test, three enemies in R701 dropped cards.
+Pickup increased the inventory from zero to three. Circle spent all three
+and cleared the red seal. Pressing Circle again started the exit fade.
+The graphics test matched every recorded state field against the CPU
+reference for 1,193 ticks and stopped during the fade. The CPU run entered
+R704. A separate test let the player take a lethal hit in R701 and confirmed
+a retry from zero HP to 100 HP in a new room instance.
+
+The longer CPU run started at an R200 checkpoint. Over 39,490 ticks it
+recorded 30 door callbacks and 31 enemy HP transitions from positive to
+zero, including all 12 R702 enemies and the R703, R704 and R804 bosses.
+It reached the ending and returned to R100. The test premarked 20 R701
+placement rows to isolate the three card carriers. Other assists included
+player protection, reduced enemy HP, automatic positioning, input and RNG
+adjustments, delayed transformations, a shortened voice wait and scripted
+exits. Other timings can still stop in R702 when an enemy falls into
+another. Normal continuous play remains unverified.
+
+`61273a9b` 通过 562 项常规测试和 23 项可选测试，11 个 Windows 目标
+构建成功。使用新档和录制的按键再次打赢开场战斗，14 份画面采样与上次一致。
+
+另一次 Windows 辅助测试中，R701 的三名敌人分别掉卡。拾取后背包从零张
+增加到三张，按圆圈交卡，红色封印消失，再按一次开始淡出。图形测试在
+淡出时结束，连续 1,193 帧的全部已记录状态字段与无画面回放一致。
+无画面回放继续进入 R704。另一次测试让主角在 R701 受致命伤，确认重试
+后重新加载房间，生命值从零恢复到 100。
+
+从 R200 检查点出发的长回放共 39,490 帧，记录到 30 次门回调和 31 次敌人
+生命值由正数降至零，包括 R702 全部 12 名敌人和 R703、R704、R804 三名
+首领。经过结局后回到 R100。为单独测试三名持卡者，R701 的其他 20 行敌人
+配置预先标记为已击倒。辅助还包括锁血、降低敌人血量、自动靠近、调整输入
+和随机数状态、推迟变身、缩短语音等待和脚本开门。换一组时序，R702 的敌人
+倒地撞到同伴时仍可能中断。普通操作连续通关仍待验证。
+
 <a id="arena-twelve"></a>
 ## 2026-12-22 · All twelve arena enemies / 竞技场连续击倒十二人
 
