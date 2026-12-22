@@ -730,6 +730,20 @@ separately from adjacent positive-to-zero HP transitions. The masks refer
 to placement rows. A room can contain dormant or optional placements.
 Neither number measures how many fights a player can finish.
 
+When a route needs a collected item, let the enemy drop it and let the
+normal pickup code update inventory. A private test can move the player
+to the settled item and face them toward the interaction. Track the
+inventory, acceptance of the action, the debit, the gate state and the
+next loaded room separately. In God Hand, `key_gate_visits` checks the
+three-card door log. A deposit alone leaves travel unconfirmed.
+
+Pair a protected traversal with a lethal hit from the same situation.
+Record the computed and applied damage. Follow zero HP through the
+retry prompt, confirm input, reload, restored HP and a new playable room
+epoch. Stop replaying the long route while a short checkpoint reproduces
+the same failure. Use the longer path again after integration. A test
+that shortens a sound wait does not validate the original timing.
+
 For a group encounter, keep each actor updating until all targeted HP
 values reach zero. Freezing the first victim early can interrupt recoil
 or change which actor the next hit reaches. If a test then forces retirement,

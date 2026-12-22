@@ -13,6 +13,88 @@ def actor(tick, hp, **changes):
     return b"NATIVE_ENEMY_STATE " + json.dumps(data).encode("ascii")
 
 
+
+
+class KeyGateSummaryTests(unittest.TestCase):
+    @staticmethod
+    def native(tick, room=0x701, state=4):
+        return b"QA_NATIVE_STATE " + json.dumps(dict(tick=tick, room=room, state=state)).encode()
+
+    def prefix(self, keys=3):
+        return [self.native(1), f"LAB_KEY_LEDGER item=3e3 offset=68 now={keys}".encode(),
+                f"LAB_GATE_PROGRESS tick=50 keys={keys} deposited=0 flags=0".encode(),
+                f"LAB_GATE_PRESSED keys={keys}".encode()]
+
+    def exit(self, start=3, room=0x704):
+        return [self.native(start, state=5), self.native(start+1, room, 3), self.native(start+2, room)]
+
+    def report(self, lines):
+        return audit(lines)["key_gate_visits"]
+
+    def test_deposit_and_later_native_exit_are_separate(self):
+        deposited=b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=3 flags=f0000000"
+        lines=self.prefix()+[self.native(2), deposited]
+        row=self.report(lines)[0]
+        self.assertTrue(row["deposit_confirmed"])
+        self.assertNotIn("subsequent_native_room_change",row)
+        row=self.report(lines+self.exit())[0]
+        self.assertEqual(row["subsequent_native_room_change"],dict(room="R704",tick=5))
+        self.assertEqual([r["now"] for r in row["ledger"]],[3])
+
+    def test_partial_deposit_missing_press_or_ready_bit_never_pass(self):
+        for lines in [self.prefix(2)+[b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=2 flags=30000000"],
+                      self.prefix()[:-1]+[b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=3 flags=f0000000"],
+                      self.prefix()+[b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=3 flags=70000000"],
+                      self.prefix()+[b"LAB_GATE_PROGRESS tick=100 keys=1 deposited=3 flags=f0000000"],
+                      [self.native(1),b"LAB_GATE_PRESSED keys=3",b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=3 flags=f0000000"]]:
+            row=self.report(lines+self.exit())[0]
+            self.assertFalse(row["deposit_confirmed"])
+            self.assertNotIn("subsequent_native_room_change",row)
+
+    def test_duplicates_do_not_count_pickups_or_consume_receipt(self):
+        progress=b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=3 flags=f0000000"
+        prefix=self.prefix();lines=prefix+[prefix[1],prefix[-1],self.native(2),progress,progress,
+               b"LAB_GATE_PRESSED keys=0",b"LAB_GATE_PRESSED keys=0"]+self.exit()
+        row=self.report(lines)[0]
+        self.assertEqual(len(row["ledger"]),1)
+        self.assertEqual(len(row["presses"]),2)
+        self.assertEqual(len(row["progress"]),2)
+        self.assertTrue(row["deposit_confirmed"])
+        self.assertIn("subsequent_native_room_change",row)
+
+    def test_same_room_reload_and_second_visit_do_not_inherit(self):
+        lines=self.prefix()+[self.native(2),b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=3 flags=f0000000"]
+        lines+=self.exit(room=0x701)+[b"LAB_GATE_PRESSED keys=0"]+self.exit(start=6)
+        rows=self.report(lines)
+        self.assertEqual(len(rows),2)
+        self.assertTrue(rows[0]["deposit_confirmed"])
+        self.assertFalse(rows[1]["deposit_confirmed"])
+        self.assertTrue(all("subsequent_native_room_change" not in r for r in rows))
+
+    def test_progress_clock_conflict_and_tick_rewind_break_continuity(self):
+        for suffix in [[b"LAB_GATE_PROGRESS tick=50 keys=0 deposited=3 flags=f0000000"],
+                       [self.native(0),b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=3 flags=f0000000"]]:
+            rows=self.report(self.prefix()+suffix+self.exit())
+            self.assertTrue(all(not r["deposit_confirmed"] for r in rows))
+
+    def test_room_switch_without_native_load_does_not_claim_gate_exit(self):
+        lines=self.prefix()+[self.native(2),b"LAB_GATE_PROGRESS tick=100 keys=0 deposited=3 flags=f0000000",
+                             self.native(3,0x704)]
+        self.assertNotIn("subsequent_native_room_change",self.report(lines)[0])
+
+    def test_gate_fields_are_strict_and_other_items_do_not_become_keys(self):
+        for bad in [b"LAB_KEY_LEDGER item=3e3 offset=68 now=-1",
+                    b"LAB_KEY_LEDGER item=3e3 offset=68 now=65536",
+                    b"LAB_GATE_PROGRESS tick=10 keys=3 deposited=4 flags=f0000000",
+                    b"LAB_GATE_PROGRESS tick=10 keys=3 deposited=0 flags=100000000",
+                    b"LAB_GATE_PRESSED keys=3 extra=1",
+                    b"LAB_GATE_PRESSED keys=True"]:
+            with self.assertRaises(ValueError): audit([self.native(1),bad])
+        rows=self.report([self.native(1),b"LAB_KEY_LEDGER item=3e2 offset=68 now=3",b"LAB_GATE_PRESSED keys=3"])
+        self.assertEqual(rows[0]["ledger"],[])
+        self.assertFalse(rows[0]["deposit_confirmed"])
+
+
 class EncounterSummaryTests(unittest.TestCase):
     lethal = b"LAB_PL_HP room=203 mode=2 before=1 damage=18 after=0 applied=0"
 

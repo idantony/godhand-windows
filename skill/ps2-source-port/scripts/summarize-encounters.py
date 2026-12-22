@@ -202,7 +202,119 @@ class R702LiveChecks:
                 for v in self.visits]
 
 
+class KeyGateChecks:
+    """Keep ledger/deposit evidence apart from a later native room transition.
+
+    These private markers have no room/epoch. Bind them only to the latest
+    active native state; never carry a deposit across a same-room reload.
+    Counts are observations, not inferred pickups or combat achievements.
+    """
+    def __init__(self):
+        self.state_row = None
+        self.visits = []
+        self.current = None
+        self.departing = None
+        self.destination = None
+
+    def event(self, line, number):
+        line = line.rstrip()
+        if line.startswith(STATE):
+            row = json.loads(line[len(STATE):])
+            if (not isinstance(row, dict) or any(type(row.get(k)) is not int for k in ("tick", "room", "state"))
+                    or not 0 <= row["tick"] <= 0xffffffff or not 0 <= row["room"] <= 0xffff
+                    or not 0 <= row["state"] <= 255):
+                raise ValueError(f"invalid gate native state on line {number}")
+            old = self.state_row
+            if old and row["tick"] <= old["tick"]:
+                if row == old:
+                    return
+                self.current = self.departing = self.destination = None
+                self.state_row = row
+                return
+            if self.departing:
+                if row["room"] != self.departing["room_value"] and row["state"] == 3:
+                    self.destination = row["room"]
+                elif row["state"] == 4:
+                    if row["room"] == self.destination:
+                        self.departing["subsequent_native_room_change"] = dict(
+                            room=f"R{row['room']:03X}", tick=row["tick"])
+                    self.departing = self.destination = None
+            if old and old["state"] == 4 and self.current and row["state"] == 5 and row["room"] == old["room"]:
+                if self.current["deposit_confirmed"]:
+                    self.departing = self.current
+                self.current = None
+            elif row["state"] != 4 or (old and old["room"] != row["room"]):
+                self.current = None
+            self.state_row = row
+            return
+        prefixes = (b"LAB_KEY_LEDGER", b"LAB_GATE_PROGRESS", b"LAB_GATE_PRESSED")
+        if not line.startswith(prefixes):
+            return
+        if line.startswith(b"LAB_KEY_LEDGER"):
+            match = re.fullmatch(rb"LAB_KEY_LEDGER item=([a-fA-F0-9]{1,4}) offset=(\d+) now=(\d+)", line)
+            if not match or int(match[2]) > 0xffffffff or int(match[3]) > 65535:
+                raise ValueError(f"invalid key ledger on line {number}")
+            if int(match[1], 16) != 0x3e3:
+                return
+            kind, values = "ledger", (int(match[2]), int(match[3]))
+        elif line.startswith(b"LAB_GATE_PROGRESS"):
+            match = re.fullmatch(rb"LAB_GATE_PROGRESS tick=(\d+) keys=(\d+) deposited=(\d+) flags=([a-fA-F0-9]{1,8})", line)
+            if (not match or int(match[1]) > 0xffffffff or int(match[2]) > 65535
+                    or int(match[3]) > 3):
+                raise ValueError(f"invalid gate progress on line {number}")
+            kind, values = "progress", tuple(int(v, 16 if i == 3 else 10) for i, v in enumerate(match.groups()))
+        else:
+            match = re.fullmatch(rb"LAB_GATE_PRESSED keys=(\d+)", line)
+            if not match or int(match[1]) > 65535:
+                raise ValueError(f"invalid gate press on line {number}")
+            kind, values = "press", (int(match[1]),)
+        state = self.state_row
+        if not state or state["state"] != 4:
+            return  # Untagged markers cannot establish a room visit on their own.
+        if self.current is None:
+            self.current = dict(visit=len(self.visits)+1, room=f"R{state['room']:03X}",
+                room_value=state["room"], ledger=[], presses=[], progress=[], deposit_confirmed=False,
+                last_progress=-1, press=None, consistent=True)
+            self.visits.append(self.current)
+        v = self.current
+        if kind == "ledger":
+            record = dict(offset=values[0], now=values[1])
+            if not v["ledger"] or v["ledger"][-1] != record:
+                v["ledger"].append(record)
+        elif kind == "press":
+            record = dict(after_native_tick=state["tick"], keys=values[0])
+            if record not in v["presses"]:
+                v["presses"].append(record)
+            if v["progress"] and not v["deposit_confirmed"]:
+                prior = v["progress"][-1]
+                if prior["keys"] == values[0]:
+                    v["press"] = (values[0], prior["deposited"])
+        else:
+            tick, keys, deposited, flags = values
+            record = dict(local_tick=tick, keys=keys, deposited=deposited, flags=f"{flags:08X}")
+            if record in v["progress"]:
+                return
+            if tick <= v["last_progress"]:
+                v["consistent"] = False
+                v["press"] = None
+                v["deposit_confirmed"] = False
+            v["last_progress"] = tick
+            v["progress"].append(record)
+            if v["press"] and v["consistent"]:
+                before, old_deposit = v["press"]
+                # Three authored gate slots, plus the original ready bit.
+                # Partial deposits (e.g.30000000/two keys) never prove readiness.
+                if (deposited == 3 and (flags & 0xf0000000) == 0xf0000000
+                        and before + old_deposit == keys + deposited and deposited > old_deposit):
+                    v["deposit_confirmed"] = True
+
+    def report(self):
+        hidden = {"room_value", "last_progress", "press", "consistent"}
+        return [{k: value for k, value in v.items() if k not in hidden} for v in self.visits]
+
+
 def audit(lines):
+    key_gates = KeyGateChecks()
     r702_live = R702LiveChecks()
     rows = Counter()
     placements = Counter()
@@ -223,6 +335,7 @@ def audit(lines):
     player = PlayerChecks()
     pending = None
     for line_number, line in enumerate(lines, 1):
+        key_gates.event(line, line_number)
         r702_live.event(line.rstrip(), line_number)
         if line.rstrip() == b"LAB_TRIGGER room=702 z=10":
             visit = r702_live.current
@@ -362,7 +475,7 @@ def audit(lines):
                         tracking.pop(key)["zero_tick"] = tick
                     hits.append(dict(room=f"R{room:03X}", tick=tick, stamp=stamp, dependency=dep))
             previous[key] = (tick, hp)
-    if not previous and not seen and not jumps and not forced and not player.hits and not r702_live.controls:
+    if not previous and not seen and not jumps and not forced and not player.hits and not r702_live.controls and not key_gates.visits:
         raise ValueError("no enemy or pre-defeat records")
     coverage = {}
     for room in sorted(placements.keys() | observed.keys()):
@@ -377,6 +490,7 @@ def audit(lines):
                 extra_input_retimings=extra_input_retimings, room_clock_edits=room_clock_edits,
                 r702_wave_visits=waves, rng_replays=rng_replays, approach_adjustments=repositioned,
                 final_live_controls=r702_live.controls, r702_live_visits=r702_live.report(),
+                key_gate_visits=key_gates.report(),
                 player_hit_checks=player.hits,
                 same_room_restarts=sum("new_epoch" in hit for hit in player.hits),
                 failed_or_unanswered_doors=[row for row in jumps if row["result"] != 0],
