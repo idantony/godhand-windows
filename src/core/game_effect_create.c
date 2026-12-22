@@ -3357,7 +3357,10 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
 {
   if (request && request->bank == 0x64 && (request->index == 4 || request->index == 5))
     return gh_effect_create_r203_evade_0014fb48(call, request, scale, model);
-  if (request && request->bank == 0x58 && request->index >= 0x68 && request->index <= 0x6b)
+  /* CORE 58:68..6B is also used by the street EM0C. Only R805
+   * binds the trails to EM4F's native captured parts. */
+  if (request && request->bank == 0x58 && request->index >= 0x68 && request->index <= 0x6b &&
+      r805_effect_owner(model, request->actor))
     return gh_effect_create_r203_evade_0014fb48(call, request, scale, model);
   if (entrance_effect_request(model, request)) {
     if (scale != w(model->root.bytes + 0x114) || !scale || (scale & 0x80000000u) ||
