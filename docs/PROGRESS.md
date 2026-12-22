@@ -5,6 +5,39 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="later-enemies"></a>
+## 2026-12-22 · Later encounters / 中后期敌人
+
+Revision `10198b51` passed 552 standard and 23 optional native tests, plus
+verification of all 11 Windows build targets. A private CPU replay from the
+R200 checkpoint reached the ending and returned to active R100 with 100 HP
+at tick 34,408. HP fell to zero while idle. The run stopped at its 37,690-tick
+limit and released its resources.
+
+* We removed 167 pre-marked defeats across 12 rooms, leaving 80. Some
+  placements require events that the replay skips. The trace showed 13
+  distinct enemy stamps updating in R402, 10 in R508 and 18 in R606.
+  Across the run, enemy HP fell from a positive value to zero 13 times.
+  That count can include transformations.
+* Separate tests covered entry and cleanup for 47 Stage 5 placements,
+  four shield cases over 160 updates each and 23 R402 sound cases.
+* The replay no longer needed the early R206 exit. It still ran without
+  graphics and used positioning, HP and attack controls, event and gate
+  shortcuts, selected audio and effects skips, a shorter R702 visit and
+  ending controls. Normal play and uninterrupted presentation are unverified.
+
+版本 `10198b51` 通过了 552 项常规测试、23 项可选测试和全部 11 个 Windows 构建目标的验证。
+无画面回放从 R200 检查点出发，到达结局后于第 34,408 帧回到 R100，玩家生命为 100。
+随后待机期间生命归零。回放到第 37,690 帧上限时结束，资源清理成功。
+
+* 12 个房间共撤掉 167 条预设击败，还剩 80 条。部分敌人要触发特定事件才会出现。
+  R402、R508 和 R606 分别记录到 13、10 和 18 名敌人实际更新。
+  全程观察到 13 次敌人生命从正值归零，其中可能包含变身。
+* 独立测试覆盖第五关 47 条敌人配置的出场与回收、4 个盾牌用例各 160 次更新，
+  以及 R402 的 23 个声音用例。
+* 本轮已撤掉 R206 的提前离场，仍使用定位、血量与攻击控制、部分开门和事件跳过、
+  部分音效与特效跳过、缩短 R702 流程和结局控制。无辅助游玩和连续演出仍待验证。
+
 <a id="stage-two-replay"></a>
 ## 2026-12-22 · Stage 2 replay / 第二关起点的流程回放
 
