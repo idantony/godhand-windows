@@ -2110,3 +2110,15 @@ For God Hand CPU-only reuse across two freezes, use
 `tools/verify-cpu-execution-equivalence.py`: it requires equal actual EXE bytes
 and complete CPU compile inputs, preserves the original launch/source identity,
 and claims no new run or upgrade of an earlier failed suite.
+
+### Match an effect table to a live instance
+
+A single container can hold several bundles with identical tags. Log the live
+bank, registered table byte length, capacity, member and row count before
+interpreting an empty slot. For the TBL/TBL/EMD layout with 0x2F0-byte EST
+records, use `scripts/locate-effect-bank.py` on the local asset, or pass an
+image plus `--offset` and `--length` for just that asset. Supply `--member`
+and any observed `--table-bytes`, `--capacity` and `--rows`. The tool reports
+asset-relative offsets and fails on ambiguity or absence. Check the owning
+actor, generation and actual registration path before binding a candidate.
+A missing match alone cannot establish that the original effect was empty.
