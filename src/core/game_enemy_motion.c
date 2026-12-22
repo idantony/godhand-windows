@@ -43,12 +43,16 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    const int r700_app7=e->b.work->room==0x700&&e->request.object_kind==0x276&&
       e->request.appearance==7&&word(p,0x564)==0x20d&&gh_enemy_stage7_is_cem00_entry(&e->request,0x700);
    if(r700_app7)first=0x1eac; /*42D6DC ->203DC4:20D selects1EAC/1EB0.*/
+   const int stage7=gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room);
+   if(stage7&&word(p,0x564)==0x226)first=0xfbc; /*203854.*/
+   if(stage7&&e->b.work->room==0x701&&e->request.appearance==1){first=0x3fc;detail=2;} /*42D9F0 ->203A78.*/
    /* 20394C indexes the runtime dependency, then 203A20 sets detail 1.
     * Appearance 2 instead takes the independent 203C38 selector. */
    if(e->request.appearance==4){
     first=(word(p,0x564)==0x21a||word(p,0x564)==0x21e||word(p,0x564)==0x22f)?0x1418:0x40c;
     detail=1;
    }else if(e->request.appearance==2)first=0x41c;
+   if(stage7&&e->request.appearance==4&&word(p,0x564)==0x224)first=0x1800; /*42D7D8 ->2039F4.*/
    if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)){
     if(e->request.appearance==1){first=0xbd8;detail=2;} /* 203A9C */
     if(e->request.appearance==5){first=word(p,0x564)==0x205?0x1560:0x1438;detail=3;} /* 203B8C/203BE0 */
@@ -76,11 +80,13 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     if(word(p,0x564)!=late->dependency)return GH_ACTOR_MOTION_ARGUMENT;
     first=late->first;
    }
+   if(stage7&&e->request.appearance==17)first=0xd78; /*203F94: NULL SEQ, state87.*/
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
-   a=word(r->bytes,first);b=word(r->bytes,first+4);
+   a=word(r->bytes,first);b=stage7&&e->request.appearance==17?SIZE_MAX:stage7&&word(p,0x564)==0x226?a:word(r->bytes,first+4);
    if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x210)b=a; /*203864 delay-slot copies s0 to s1.*/
    substate =
        r700_app7                                                                                     ? 0x26
+       : stage7&&e->request.appearance==17 ? 0x87
        : gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room) && e->request.appearance == 29 ? 0x93
        : late                                                    ? late->state
        : gh_enemy214_is_r608_entry(&e->request, e->b.work->room) ? 0x68

@@ -65,6 +65,20 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
   if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){
    p[0x17b8]=p[0x17bd]=2;p[0x17b9]=3;p[0x17ba]=p[0x17bc]=0;
   }
+  if (gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) {
+    /* 42E8C0/EAC0/ECB0/EEB0/F0A0/F240 use the live dependency.
+    * Keep the six separate original selector results, including225/226. */
+    static const struct {
+      uint16_t dependency;
+      uint8_t selectors[6];
+    } rows[] = {{0x201, {1, 1, 1, 1, 1, 1}}, {0x216, {1, 1, 1, 1, 1, 1}}, {0x209, {2, 2, 0, 1, 0, 2}},
+                {0x20d, {2, 2, 0, 1, 0, 2}}, {0x20f, {0, 0, 0, 0, 0, 2}}, {0x224, {2, 2, 0, 1, 0, 1}},
+                {0x225, {1, 2, 0, 1, 2, 2}}, {0x24d, {1, 2, 0, 1, 2, 2}}, {0x226, {2, 2, 0, 0, 0, 1}},
+                {0x228, {2, 2, 2, 1, 2, 2}}, {0x22a, {2, 2, 2, 1, 2, 2}}};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+      if (runtime_dependency == rows[i].dependency)
+        memcpy(p + 0x17b8, rows[i].selectors, 6);
+  }
   /* 2064FC indexes six dependency switches, independent of MD occurrence. */
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late)memcpy(p+0x17b8,late->selectors,sizeof(late->selectors));
@@ -105,17 +119,32 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    speed=((((speed>>23)&0xffu)+1u+normalized)<<23)|((uint32_t)(product>>(23+normalized))&0x7fffff);
   }
   const uint32_t runtime_dependency=word(p,0x564);
-  if((gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x22a||runtime_dependency==0x24b))||
-     (gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x24a||runtime_dependency==0x22c||runtime_dependency==0x22e))||
-     (runtime_dependency>=0x227&&runtime_dependency<=0x229)||(r200&&dependency==0x20c)||
-     (gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x22b||runtime_dependency==0x22f))){
-   /* Original 227/228/229 branches206828/2068B8/206838 each select1.5
+  if (((gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) ||
+        gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) &&
+       (runtime_dependency == 0x22a || runtime_dependency == 0x24b)) ||
+      (gh_enemy_stage4_is_cem00_entry(&e->request, e->b.work->room) &&
+       (runtime_dependency == 0x24a || runtime_dependency == 0x22c || runtime_dependency == 0x22e)) ||
+      (gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) && runtime_dependency == 0x24d) ||
+      (runtime_dependency >= 0x227 && runtime_dependency <= 0x229) || (r200 && dependency == 0x20c) ||
+      (gh_enemy_stage3_is_cem00_entry(&e->request, e->b.work->room) &&
+       (runtime_dependency == 0x22b || runtime_dependency == 0x22f))) {
+    /* Original 227/228/229 branches206828/2068B8/206838 each select1.5
     * before the same rank MUL.S. Preserve the existing explicit integer
     * binary32 reference, including its significand truncation. */
-   uint64_t product=(uint64_t)((speed&0x7fffff)|0x800000)*UINT64_C(0xc00000);
-   unsigned normalized=(unsigned)(product>>47);
-   speed=((((speed>>23)&0xffu)+normalized)<<23)|
-       ((uint32_t)(product>>(23+normalized))&0x7fffff);
+    uint64_t product = (uint64_t)((speed & 0x7fffff) | 0x800000) * UINT64_C(0xc00000);
+    unsigned normalized = (unsigned)(product >> 47);
+    speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+            ((uint32_t)(product >> (23 + normalized)) & 0x7fffff);
+  }
+  if (gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) {
+    if (runtime_dependency == 0x209)
+      speed = 0x3fc00000u;                  /*206BDC skips the rank product.*/
+    else if (runtime_dependency == 0x225) { /*206A78:1.65 times the original rank factor.*/
+      const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * UINT64_C(0xd33333);
+      const unsigned normalized = (unsigned)(product >> 47);
+      speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+              ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
+    }
   }
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late){

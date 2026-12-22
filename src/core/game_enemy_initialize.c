@@ -138,7 +138,9 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
            ? gh_game_effects_release_20c_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x209 && s->request.object_kind == 0x209)
            ? gh_game_effects_release_em09_00305778(s->effects, s->effect_bank)
-       : (s->request.dependency_kind==0x225&&(s->request.object_kind==0x20d||s->request.object_kind==0x21e||s->request.object_kind==0x225))
+       : (s->request.dependency_kind == 0x225 &&
+          (s->request.object_kind == 0x20d || s->request.object_kind == 0x21e ||
+           s->request.object_kind == 0x225 || s->request.object_kind == 0x21d))
            ? gh_game_effects_release_21a_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x21a || s->request.dependency_kind == 0x21e ||
           s->request.dependency_kind == 0x249 || s->request.dependency_kind == 0x248 ||

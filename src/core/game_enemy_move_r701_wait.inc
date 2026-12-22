@@ -1,0 +1,63 @@
+/* R701's authored appearance1/4/24 and ordinary waits use the same
+ * original20FBB8 controller, with its exact mixed MOT/SEQ selectors. */
+static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, unsigned *mot, unsigned *seq)
+{
+  if (appearance == 1) {
+    if (dependency != 0x22a)
+      return 1;
+    *mot = enter ? 0x3fc : 0x404;
+  } else if (appearance == 4) {
+    if (dependency != 0x224)
+      return 1;
+    *mot = enter ? 0x1800 : 0x1808;
+  } else if (appearance == 24) {
+    if (dependency != 0x225 && dependency != 0x24d)
+      return 1;
+    *mot = enter ? 0x1450 : 0x1420;
+  } else if (!appearance) {
+    switch (dependency) {
+    case 0x216:
+    case 0x22a:
+      *mot = enter ? 0x648 : 0x7b4;
+      break;
+    case 0x224:
+      *mot = enter ? 0x1560 : 0x1808;
+      break;
+    case 0x225:
+    case 0x24d:
+      *mot = enter ? 0x3c88 : 0x1420;
+      break;
+    case 0x226:
+      *mot = enter ? 0xcf8 : 0xfcc;
+      break;
+    default:
+      return 1;
+    }
+  } else
+    return 1;
+  *seq = enter && !appearance && (dependency == 0x216 || dependency == 0x22a) ? 0x9c : *mot + 4;
+  return 0;
+}
+static int r701_wait_return_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *a = s ? s->enemy : NULL;
+  if (!a || a->entry.b.work->room != 0x701 || s->pending_ai_pc != 0x20fbb8 || half(p + 0x2f4) != 0x100 ||
+      !registered_stage6_owner(s, p))
+    return 0;
+  const unsigned appearance = a->entry.request.appearance;
+  if (p[0x2f7] != (appearance == 1 ? 2u : appearance == 4 ? 1u : 0u))
+    return 0;
+  const int enter = s->substate67_stage == 93 && p[0x2f6] == 2;
+  if (!enter && !(s->substate67_stage == 77 && p[0x2f6] == 3))
+    return 0;
+  unsigned mot = 0, seq = 0;
+  if (r701_wait_rows(word(p + 0x564), appearance, enter, &mot, &seq))
+    return 0;
+  const uint32_t start =
+      enter && appearance == 24 ? bits((float)(7u - (a->entry.request.entry_number & 7u))) : 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_object_view *r = &a->entry.resource;
+  return completed_registered_motion_call(s, start, enter ? 0 : 10, 0) && r->file_extent > mot + 4 &&
+         r->file_extent > seq + 4 && m->motion.bytes == r->bytes &&
+         m->motion.offset == word(r->bytes + mot) && m->sequence_offset == word(r->bytes + seq);
+}

@@ -4742,9 +4742,14 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
   return !sample || (w(sample) == offsets[id] && w(sample + 4) == 11025u && w(sample + 8) == 0x5fcb80ffu &&
                      !w(sample + 12));
 }
+#include "se_voice_r701_arrival.inc"
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (r701_arrival_local40(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, 17, sample, tail) && sample->size == 16 &&
+           tail->size >= 16 && r701_arrival_local40(v, origin, sample->data);
+  }
   if (r400_strike_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r400_strike_voice(v, origin, sample->data);

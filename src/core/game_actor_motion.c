@@ -2319,10 +2319,29 @@ static int em10_strike_parameters(const gh_actor_motion_bindings *b, size_t moti
   return 0;
 }
 
+static int r701_appearance24_motion(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
+                                    uint32_t start, unsigned blend, uint16_t flags)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work->room != 0x701 || m->work != b->work || m != &e->initialize.model.model ||
+      !gh_enemy_entry_model_has_registered_resource(m) ||
+      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) || e->request.object_kind != 0x21d ||
+      e->request.dependency_kind != 0x225 || e->request.appearance != 24 ||
+      e->object.view.bytes != m->root.bytes || rd(m->root.bytes + 0x2f4) != 0x100 ||
+      b->borrowed_resource_handle || b->borrowed_resource_owner || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || e->resource.file_extent < 0x1458 || blend || flags)
+    return 0;
+  const float sample = (float)(7u - (e->request.entry_number & 7u));
+  return start == rd((const uint8_t *)&sample) && motion == rd(b->resource + 0x1450) &&
+         sequence == rd(b->resource + 0x1454);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(r701_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_step_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r206_body_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2864,6 +2883,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(r701_appearance24_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 2151E8 seeks four samples into 205's variant-zero rear evade. */
  if(start_bits==0x40800000u&&blend_frames==3&&flags==0x40&&b&&b->model&&b->model->enemy_entry&&
     b->work&&b->work->room==0x202&&b->model->work==b->work&&

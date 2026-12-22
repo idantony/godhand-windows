@@ -3869,6 +3869,8 @@ static int late_boss_sidestep_return(const gh_enemy202_move *,const uint8_t *);
 static int late_boss_ranged_return(const gh_enemy202_move *,const uint8_t *);
 static int r806_phase8d_return(const gh_enemy202_move *,const uint8_t *);
 static unsigned em08_em60_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
+#include "game_enemy_move_r701_wait.inc"
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -4216,7 +4218,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           completed_registered_motion_call(s,0,3,2u*p[0x17c3])) &&
         !r206_wait_end && !r203_step_end && !(s->substate67_stage == 106 && (r206_initial_step(s, p)||r203_shield_step(s,p))) &&
         !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home &&
-        !stage6_home && !r601_shield93_choose_return(s, p) && !linked_turn_return && !em27_roll_return &&
+        !r701_wait_return_owner(s,p)&&!stage6_home && !r601_shield93_choose_return(s, p) && !linked_turn_return && !em27_roll_return &&
         !registered_counter_body_return &&
         !(dependency == 0x227 && s->pending_ai_pc == 0x2311a8 && s->substate67_stage == PARTNER_CHOOSE &&
           word(p + 0x2f4) == 0x16500 && registered_linked_partner(s, p, 0)) &&
@@ -8784,7 +8786,9 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int stage5=gh_enemy_stage5_is_cem00_entry(&enemy->entry.request,work->room);
     /* R600/R601 ordinary EM01/EM1A 433170[0] wait. The real EMS,
      * own motion resource and original left-hand attachment certify it. */
-    const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25||
+    const int r701_wait=work->room==0x701&&(appearance==0||appearance==1||appearance==4||appearance==24)&&
+        gh_enemy_stage7_is_cem00_entry(&enemy->entry.request,work->room)&&registered_stage6_owner(s,p);
+    const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25||r701_wait||
         (enemy->entry.request.object_kind==0x225&&(appearance==1||appearance==9)))&&registered_stage6_owner(s,p);
     const int held=weapon!=0&&!((stage2||stage3||stage4||stage6)&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
@@ -8899,131 +8903,196 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             const gh_object_view *resource=&enemy->entry.resource;
             unsigned offset,sequence;
             uint32_t start=0;
-            if(later_wait){
-                /* R504 20FD48 changes the opening pair only. */
-                offset=dependency==0x250?0x1a48:late->first;
-                sequence=offset+4;
-            }else if(r302_em52){
-                /* 4331E0[252-202] ->20FD08, shared 210584 motion call. */
-                offset=0x24ec;sequence=0x24f0;
-            }else if(r303_em78){
-                /* 4331E0[278-202] ->20FD28, before the shared210584 call. */
-                offset=0x1fb0;sequence=0x1fb4;
-            }else if(r202_escort){
-                /* 4331E0[3]->20FDB4;433E70[3]->210B84. */
-                offset=enter?0x1560:0x1808;sequence=offset+4;
-            }else if(r104_boss){
-                offset=0x18f0;
-                sequence=0x18f4;
-            }else if(stage5){
-                /* Original4331E0 ->20FCB8 pairsMOT648 withSEQ9C;
+            if (r701_wait) {
+              if (r701_wait_rows(dependency, appearance, enter, &offset, &sequence))
+                return stop(s, 0x20fbb8, GH_ACTOR_MOTION_UNSUPPORTED);
+              if (enter && appearance == 24)
+                start = bits((float)(7u - (stamp & 7u))); /*4333E0 ->20FE94/A4.*/
+            } else if (later_wait) {
+              /* R504 20FD48 changes the opening pair only. */
+              offset = dependency == 0x250 ? 0x1a48 : late->first;
+              sequence = offset + 4;
+            } else if (r302_em52) {
+              /* 4331E0[252-202] ->20FD08, shared 210584 motion call. */
+              offset = 0x24ec;
+              sequence = 0x24f0;
+            } else if (r303_em78) {
+              /* 4331E0[278-202] ->20FD28, before the shared210584 call. */
+              offset = 0x1fb0;
+              sequence = 0x1fb4;
+            } else if (r202_escort) {
+              /* 4331E0[3]->20FDB4;433E70[3]->210B84. */
+              offset = enter ? 0x1560 : 0x1808;
+              sequence = offset + 4;
+            } else if (r104_boss) {
+              offset = 0x18f0;
+              sequence = 0x18f4;
+            } else if (stage5) {
+              /* Original4331E0 ->20FCB8 pairsMOT648 withSEQ9C;
                  * the Init's64C sequence is a different original argument.
                  * Exit433E70 ->210B14/210B34 returns7B4/7B8 or414/418. */
-                const int em03=dependency==0x203||dependency==0x216||dependency==0x22a||dependency==0x24b;
-                if(appearance)return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
-                offset=enter?(em03?0x648:0x828):(em03?0x7b4:0x414);
-                sequence=enter&&em03?0x9c:offset+4;
-            }else if(stage6){
-                /* Original433170 appearance and4331E0/433E70 dependency
+              const int em03 =
+                  dependency == 0x203 || dependency == 0x216 || dependency == 0x22a || dependency == 0x24b;
+              if (appearance)
+                return stop(s, 0x20fbb8, GH_ACTOR_MOTION_UNSUPPORTED);
+              offset = enter ? (em03 ? 0x648 : 0x828) : (em03 ? 0x7b4 : 0x414);
+              sequence = enter && em03 ? 0x9c : offset + 4;
+            } else if (stage6) {
+              /* Original433170 appearance and4331E0/433E70 dependency
                  * rows. App25 uses433620 (index dep-205), not the Init row. */
-                const int tall=dependency==0x21a||dependency==0x22c||dependency==0x225||dependency==0x24d;
-                if(appearance==1)offset=enter?0x3fc:0x404; /* EM01: 21037C and 210BEC. */
-                else if(!enter)offset=appearance==5?0x42c:dependency==0x209?0x3418:dependency==0x210?0xfcc:
-                    (dependency==0x206||dependency==0x224)?0x1808:tall?0x1420:0x414;
-                else if(appearance==25){
-                    static const unsigned samples[]={0,30,15,45,10,40,20,25};
-                    offset=tall?0x1458:dependency==0x209?0x3418:dependency==0x210?0xf94:
-                        dependency==0x206?0x1890:0x43c;
-                    start=bits((float)samples[stamp&7u]);
-                }else if(appearance==4)offset=tall?0x1418:0x40c;
-                else if(appearance==5)offset=0x424; /*R600 actual228,210478.*/
-                else offset=dependency==0x209?0x3418:dependency==0x210?0xcf8:
-                    (dependency==0x206||dependency==0x224)?0x1560:(dependency==0x225||dependency==0x24d)?0x3c88:tall?0x10a8:0x98;
-                sequence=offset+4;
-                if(enter&&held){offset=0x44c;sequence=0x450;p[0x2f7]=0;} /*21058C override.*/
-            }else if(em0b){
-                /* 433170 dispatches on appearance, then the live post-TXE
+              const int tall =
+                  dependency == 0x21a || dependency == 0x22c || dependency == 0x225 || dependency == 0x24d;
+              if (appearance == 1)
+                offset = enter ? 0x3fc : 0x404; /* EM01: 21037C and 210BEC. */
+              else if (!enter)
+                offset = appearance == 5                                ? 0x42c
+                         : dependency == 0x209                          ? 0x3418
+                         : dependency == 0x210                          ? 0xfcc
+                         : (dependency == 0x206 || dependency == 0x224) ? 0x1808
+                         : tall                                         ? 0x1420
+                                                                        : 0x414;
+              else if (appearance == 25) {
+                static const unsigned samples[] = {0, 30, 15, 45, 10, 40, 20, 25};
+                offset = tall                  ? 0x1458
+                         : dependency == 0x209 ? 0x3418
+                         : dependency == 0x210 ? 0xf94
+                         : dependency == 0x206 ? 0x1890
+                                               : 0x43c;
+                start = bits((float)samples[stamp & 7u]);
+              } else if (appearance == 4)
+                offset = tall ? 0x1418 : 0x40c;
+              else if (appearance == 5)
+                offset = 0x424; /*R600 actual228,210478.*/
+              else
+                offset = dependency == 0x209                            ? 0x3418
+                         : dependency == 0x210                          ? 0xcf8
+                         : (dependency == 0x206 || dependency == 0x224) ? 0x1560
+                         : (dependency == 0x225 || dependency == 0x24d) ? 0x3c88
+                         : tall                                         ? 0x10a8
+                                                                        : 0x98;
+              sequence = offset + 4;
+              if (enter && held) {
+                offset = 0x44c;
+                sequence = 0x450;
+                p[0x2f7] = 0;
+              } /*21058C override.*/
+            } else if (em0b) {
+              /* 433170 dispatches on appearance, then the live post-TXE
                  * dependency. EM05 appearance 5 does not reuse its Init pair. */
-                const int tall=dependency==0x21e||dependency==0x22f||dependency==0x249||dependency==0x24e||
-                    dependency==0x21a||dependency==0x248||dependency==0x24c||dependency==0x21d||dependency==0x22c||dependency==0x22e;
-                if(!enter){
-                    /* 434070, 434270 and the shared 433E70 exit table. */
-                    if(appearance==1)offset=0xbe0;
-                    else if(appearance==5)offset=dependency==0x205?0x1818:0x1440;
-                    else offset=tall?0x1420:dependency==0x205?0x1808:0x414;
-                }else if(appearance==24){
-                    offset=tall?0x13f8:dependency==0x245?0xbcc:0x3f4;
-                    start=bits((float)(7u-(stamp&7u)));
-                }else if(appearance==25){
-                    offset=0x43c;
-                    start=bits(stamp==7?25.0f:0.0f); /* 433600[7,0] */
-                }else if(appearance==5)offset=dependency==0x205?0x1810:0x1438;
-                else if(appearance==4)offset=0x1418;
-                else if(appearance==1)offset=0xbd8;
-                else offset=tall?0x10a8:dependency==0x205?0x1560:dependency==0x245?0x828:0x98;
-                sequence=offset+4;
-                if(enter&&stage4_tool){offset=0x44c;sequence=0x450;p[0x2f7]=0;} /* Original21058C. */
-            }else if(stage2){
-                /* Appearance 0 uses 4331E0 on entry and 433E70 on phase 2. */
-                if(enter){
-                    offset=0x98;
-                    switch(dependency){
-                    case 0x202:offset=0x648;break;
-                    case 0x21a:offset=0x10a8;break;
-                    case 0x20c:offset=0x1eac;break;
-                    case 0x206:offset=0x1560;break; /* 20FDB4 */
-                    case 0x20a:case 0x20b:offset=0x828;break;  /* 4331E0[dep-202] -> 20FD18 */
-                    }
-                    sequence=dependency==0x202?0x9c:offset+4;
-                }else{
-                    /* 433E70[20B-202] also uses the common 210B34 pair. */
-                    offset=dependency==0x202?0x7b4:dependency==0x21a?0x1420:dependency==0x206?0x1808:0x414;
-                    sequence=offset+4;
+              const int tall = dependency == 0x21e || dependency == 0x22f || dependency == 0x249 ||
+                               dependency == 0x24e || dependency == 0x21a || dependency == 0x248 ||
+                               dependency == 0x24c || dependency == 0x21d || dependency == 0x22c ||
+                               dependency == 0x22e;
+              if (!enter) {
+                /* 434070, 434270 and the shared 433E70 exit table. */
+                if (appearance == 1)
+                  offset = 0xbe0;
+                else if (appearance == 5)
+                  offset = dependency == 0x205 ? 0x1818 : 0x1440;
+                else
+                  offset = tall ? 0x1420 : dependency == 0x205 ? 0x1808 : 0x414;
+              } else if (appearance == 24) {
+                offset = tall ? 0x13f8 : dependency == 0x245 ? 0xbcc : 0x3f4;
+                start = bits((float)(7u - (stamp & 7u)));
+              } else if (appearance == 25) {
+                offset = 0x43c;
+                start = bits(stamp == 7 ? 25.0f : 0.0f); /* 433600[7,0] */
+              } else if (appearance == 5)
+                offset = dependency == 0x205 ? 0x1810 : 0x1438;
+              else if (appearance == 4)
+                offset = 0x1418;
+              else if (appearance == 1)
+                offset = 0xbd8;
+              else
+                offset = tall ? 0x10a8 : dependency == 0x205 ? 0x1560 : dependency == 0x245 ? 0x828 : 0x98;
+              sequence = offset + 4;
+              if (enter && stage4_tool) {
+                offset = 0x44c;
+                sequence = 0x450;
+                p[0x2f7] = 0;
+              } /* Original21058C. */
+            } else if (stage2) {
+              /* Appearance 0 uses 4331E0 on entry and 433E70 on phase 2. */
+              if (enter) {
+                offset = 0x98;
+                switch (dependency) {
+                case 0x202:
+                  offset = 0x648;
+                  break;
+                case 0x21a:
+                  offset = 0x10a8;
+                  break;
+                case 0x20c:
+                  offset = 0x1eac;
+                  break;
+                case 0x206:
+                  offset = 0x1560;
+                  break; /* 20FDB4 */
+                case 0x20a:
+                case 0x20b:
+                  offset = 0x828;
+                  break; /* 4331E0[dep-202] -> 20FD18 */
                 }
-            }else if(!enter){
-                if(em0a_entry)offset=appearance==0?0x414:0xbe0;
-                else if(common_appearance1)offset=0x404;
-                else if(em0a_appearance5)offset=0xbe0;
-                else if(em0f_appearance0)offset=0xfcc;
-                else if(appearance==5)offset=dependency==0x203?0x7bc:0x42c;
-                else if(r103_minion)offset=dependency==0x203?0x7b4:0x414;
-                else offset=dependency==0x200||em27_appearance0?0x414:0x7b4;
-                sequence=offset+4;
-            }else if(held){
-                offset=appearance==9?0x490:0x44c;
-                sequence=offset+4;
-                p[0x2f7]=0;
-            }else if(appearance==5){
-                /* The 20A row selects its own pair in the appearance-5 table. */
-                offset=em0a_appearance5?0xbd8:0x424;
-                sequence=offset+4;
-            }else if(em0f_appearance0){
-                /* The initial 20F row uses the ordinary pair unless bit 21
+                sequence = dependency == 0x202 ? 0x9c : offset + 4;
+              } else {
+                /* 433E70[20B-202] also uses the common 210B34 pair. */
+                offset = dependency == 0x202   ? 0x7b4
+                         : dependency == 0x21a ? 0x1420
+                         : dependency == 0x206 ? 0x1808
+                                               : 0x414;
+                sequence = offset + 4;
+              }
+            } else if (!enter) {
+              if (em0a_entry)
+                offset = appearance == 0 ? 0x414 : 0xbe0;
+              else if (common_appearance1)
+                offset = 0x404;
+              else if (em0a_appearance5)
+                offset = 0xbe0;
+              else if (em0f_appearance0)
+                offset = 0xfcc;
+              else if (appearance == 5)
+                offset = dependency == 0x203 ? 0x7bc : 0x42c;
+              else if (r103_minion)
+                offset = dependency == 0x203 ? 0x7b4 : 0x414;
+              else
+                offset = dependency == 0x200 || em27_appearance0 ? 0x414 : 0x7b4;
+              sequence = offset + 4;
+            } else if (held) {
+              offset = appearance == 9 ? 0x490 : 0x44c;
+              sequence = offset + 4;
+              p[0x2f7] = 0;
+            } else if (appearance == 5) {
+              /* The 20A row selects its own pair in the appearance-5 table. */
+              offset = em0a_appearance5 ? 0xbd8 : 0x424;
+              sequence = offset + 4;
+            } else if (em0f_appearance0) {
+              /* The initial 20F row uses the ordinary pair unless bit 21
                  * selects the shared-motion branch at 21000C. */
-                if(word(p+0x1644)&0x200000u)
-                    return stop(s,0x21000c,GH_ACTOR_MOTION_UNSUPPORTED);
-                offset=0xcf8;
-                sequence=0xcfc;
-            }else if(em0a_entry){
-                /* Appearance 0:20FD18; appearance 1:2103BC. */
-                offset=appearance==0?0x828:0xbd8;
-                sequence=offset+4;
-            }else if(appearance4_entry){
-                /* Original 20FBB8 appearance 4 entry rows. */
-                offset=0x40c;
-                sequence=0x410;
-            }else if(common_appearance1){
-                /* Dependencies 200 and 203 share the appearance-1 entry pair. */
-                offset=0x3fc;
-                sequence=0x400;
-            }else if(r103_minion){
-                offset=dependency==0x20a?0xbcc:0x3f4;
-                sequence=offset+4;
-                start=bits((float)(7u-(stamp&7u)));
-            }else{
-                /* Original 227 uses 20FCA8's ordinary entry pair as well. */
-                offset=dependency==0x200||em27_appearance0||r604_entry?0x98:0x648;
-                sequence=0x9c;
+              if (word(p + 0x1644) & 0x200000u)
+                return stop(s, 0x21000c, GH_ACTOR_MOTION_UNSUPPORTED);
+              offset = 0xcf8;
+              sequence = 0xcfc;
+            } else if (em0a_entry) {
+              /* Appearance 0:20FD18; appearance 1:2103BC. */
+              offset = appearance == 0 ? 0x828 : 0xbd8;
+              sequence = offset + 4;
+            } else if (appearance4_entry) {
+              /* Original 20FBB8 appearance 4 entry rows. */
+              offset = 0x40c;
+              sequence = 0x410;
+            } else if (common_appearance1) {
+              /* Dependencies 200 and 203 share the appearance-1 entry pair. */
+              offset = 0x3fc;
+              sequence = 0x400;
+            } else if (r103_minion) {
+              offset = dependency == 0x20a ? 0xbcc : 0x3f4;
+              sequence = offset + 4;
+              start = bits((float)(7u - (stamp & 7u)));
+            } else {
+              /* Original 227 uses 20FCA8's ordinary entry pair as well. */
+              offset = dependency == 0x200 || em27_appearance0 || r604_entry ? 0x98 : 0x648;
+              sequence = 0x9c;
             }
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+4||
                 resource->file_extent<sequence+4||
