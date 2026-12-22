@@ -6,7 +6,7 @@ static int r703_em1f_recovery_voice(const struct voice *v, const gh_sequence_sou
   const gh_actor_model *m = v->model;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   if (o || !e || !m->work || m->work->room != 0x703 || e->request.object_kind != 0x21f ||
-      e->request.dependency_kind != 0x21f || e->request.entry_number || m != &e->initialize.model.model ||
+      e->request.dependency_kind != 0x21f || !gh_enemy_entry_is_em1f_combatant(e) || m != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(m) || e->resource.file_extent != 1312256u ||
       m->root.bytes != e->object.view.bytes || m->part_count != 29 || !v->direct_request ||
       !v->source_owner || v->part_index != -1 || v->requested_bank < 1 ||

@@ -7,14 +7,19 @@ static inline int gh_r702_body_death_parameters(const gh_actor_motion_bindings *
                                                 size_t sequence, uint32_t start, unsigned blend,
                                                 uint16_t flags)
 {
-  if (!gh_r702_em24_binding(b) || start || blend != 5)
+  const int em25=b&&b->model&&b->model->enemy_entry&&gh_r702_em25_binding(b)&&
+      (b->model->enemy_entry->request.entry_number==7||b->model->enemy_entry->request.entry_number==10);
+  if ((!gh_r702_em24_binding(b)&&!em25) || start || blend != 5)
     return 0;
+  const unsigned base=em25?0x1338:0x1760;
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
   return (state == 2 || state == 0x202) && !p[0x2f7] && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&
          flags == 2u * p[0x17c3] && gh_r702_word(p + 0x17ac) > 0 && gh_r702_word(p + 0x17ac) <= 10 &&
          gh_r702_word(p + 0x17b4) == 10 &&
-         (gh_r702_pair(b, motion, sequence, 0x1760) || gh_r702_pair(b, motion, sequence, 0x1768));
+         /*443AC0[225-205]->25EAF0 selects1338/1340 with one MT.
+          * Both native standing-death arms bind blend5/release1. */
+         (gh_r702_pair(b, motion, sequence, base) || gh_r702_pair(b, motion, sequence, base+8));
 }
 /*443CA0:225->25F02C,228->25EDF4. Own EM1E rows, not boss death clips. */
 static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b, size_t motion,

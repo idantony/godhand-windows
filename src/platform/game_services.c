@@ -41,6 +41,7 @@
 #include "../core/game_ol1b.h"
 #include "../core/game_om_sub.h"
 #include "../core/game_actor_model_nodes.h"
+#include "../core/registered_em27_room363.h"
 #include "../core/game_om35a.h"
 #include "../core/game_om354.h"
 #include "../core/game_om359.h"
@@ -15706,7 +15707,8 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
       !gh_om3be_r801_hit_effect_request(model,call)&&
       !(call->configuration_positioned&&!call->request.actor&&!call->request.bank&&call->request.index==0xcb&&
         call->request.mode==-1&&call->request.selector==-1&&!call->configuration_positioned_yaw&&
-        gh_om410_r801_break_factory(model)==&s->om_factory)&&
+        (gh_om410_r801_break_factory(model)==&s->om_factory ||
+         gh_om42e_r703_break_factory(model)==&s->om_factory))&&
       !gh_om_r202_dagger_impact_request(model,call)))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
@@ -17220,9 +17222,20 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
     }
 #endif
    }else if(entry==0x1c9860&&enemy.weapon){
+     /*3BDE94 ->1CF140 runs on the frame after the original fade reaches0. */
+     if (gh_r804_broken362_model(enemy.model) && u32(enemy.actor->view.bytes + 0x2f4) == 1) {
+       if (u32(enemy.actor->view.bytes + 0x250) & 0x80000000u)
+         return GH_SERVICES_OK;
+       enemy.actor->view.bytes[0x531] = 0xff;
+       status = gh_enemy_ems_mark_loose_weapon_00312708(s->enemies, handle, s->b.voices, f);
+       return !status                                 ? GH_SERVICES_OK
+              : status == GH_ACTOR_MOTION_UNSUPPORTED ? GH_SERVICES_FRONTIER
+                                                      : GH_SERVICES_ASSET;
+     }
     if(!enemy.weapon->parent&&!enemy.weapon->parent_model){
      const gh_om_frame_runtime ground={.init=s->b.init,.scene_tables=&s->scene_tables,.context=s,
-         .break_effect=om_break_effect,.create_effect=om_create_effect,.break_sound=om_break_sound};
+         .break_effect=om_break_effect,.create_effect=om_create_effect,.break_sound=om_break_sound,
+         .release_effect=om_motion_effect};
      status=gh_enemy363_ground_move_001c9860(move,enemy.weapon,&ground);
     }else{
      gh_held_weapon_effect_context effects={s,&enemy.actor->view};

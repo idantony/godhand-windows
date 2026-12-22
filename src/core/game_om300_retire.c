@@ -1030,13 +1030,15 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  /* R200 OM325 inherits the pushable destructor. 199074 releases its
   * +650 box before 199084 calls the 1C7DE0 base. */
  if(kind==0x301||kind==0x325)return factory->bindings.work!=NULL;
- /* 173A78 releases OL10's +650, then calls the existing1C7DE0 chain.
-  * Keep its immutable placed owner across prefix vtable rewrites on retry. */
- if(kind==0x410){
-  const gh_om303_state*owner=(const gh_om303_state*)object->initialization;
-  return factory->bindings.work&&factory->bindings.work->room==0x801&&owner&&
-   object->view.size==0x8a0&&object->view.original_vtable214==0x420fe0&&
-   object->view.bytes[0x2f4]==3&&owner->stage==5&&owner->segments==object->view.bytes+0x660;
+ /* 173A78 and 1818C0 release the +650 box before calling 1C7DE0.
+  * Check the original vtable since the destructor rewrites the live one. */
+ if (kind == 0x410 || kind == 0x42e) {
+   const gh_om303_state *owner = (const gh_om303_state *)object->initialization;
+   return factory->bindings.work && factory->bindings.work->room == (kind == 0x410 ? 0x801 : 0x703) &&
+          owner && object->view.size == 0x8a0 &&
+          object->view.original_vtable214 == (kind == 0x410 ? 0x420fe0 : 0x422858) &&
+          object->view.bytes[0x2f4] == 3 && owner->stage == 5 &&
+          owner->segments == object->view.bytes + 0x660;
  }
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */

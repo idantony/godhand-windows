@@ -104,7 +104,7 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
   const gh_enemy_entry *e = s->runtime.entry;
   if (!e || !e->b.work ||
       !((e->b.work->room == 0x703 && e->request.object_kind == 0x21f &&
-         gh_enemy_stage7_is_cem00_entry(&e->request,0x703)) ||
+         gh_enemy_entry_is_em1f_combatant(e)) ||
         (e->b.work->room == 0x607 && e->request.object_kind == 0x242) ||
         (e->b.work->room==0x702 && e->request.object_kind==0x21e &&
          gh_enemy_stage7_is_cem00_entry(&e->request,0x702)) ||
@@ -161,7 +161,7 @@ static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p
   if (s->runtime.entry &&
       ((s->runtime.entry->b.work->room==0x702&&gh_enemy_stage7_is_cem00_entry(&s->runtime.entry->request,0x702)) ||
        (s->runtime.entry->b.work->room==0x703 &&
-        gh_enemy_stage7_is_cem00_entry(&s->runtime.entry->request,0x703)) ||
+        gh_enemy_entry_is_em1f_combatant(s->runtime.entry)) ||
        s->runtime.entry->request.object_kind == 0x242 ||
        ((s->runtime.entry->b.work->room == 0x506 || s->runtime.entry->b.work->room == 0x603 ||
          s->runtime.entry->b.work->room == 0x803) &&

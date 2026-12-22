@@ -10,7 +10,7 @@ static int r703_em1f_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
 {
   const gh_enemy_entry *e = s ? s->runtime.entry : NULL;
   if (!e || !e->b.work || e->b.work->room != 0x703 || e->request.object_kind != 0x21f ||
-      word(p + 0x564) != 0x21f || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) ||
+      word(p + 0x564) != 0x21f || !gh_enemy_entry_is_em1f_combatant(e) ||
       !registered_stage6_owner(s, p) || s->pending_ai_pc != 0x21a538 || p[0x17c3] > 1 || word(p + 0x6ec) ||
       word(p + 0x6f0) || word(p + 0x704) || s->runtime.timers->held || s->runtime.timers->loose ||
       e->initialize.model.occurrence || !e->initialize.effect_bank.bytes ||
@@ -129,6 +129,7 @@ static unsigned r703_em1f_effect_group(const gh_enemy202_move *s, const uint8_t 
 }
 int gh_enemy_r703_attack_effect_request(const gh_actor_model *model, const gh_effect_create_call *c)
 {
+  if(r703_phase4_effect_request(model,c))return 1;
   if(r703_em1f_split_effect_request(model,c))return 1;
   if (!model || !gh_enemy_entry_model_has_registered_resource(model) || !model->enemy_entry)
     return 0;
@@ -154,6 +155,38 @@ int gh_enemy_r703_attack_effect_request(const gh_actor_model *model, const gh_ef
  * default Give box. Authenticate both authored hand records on birth. */
 static int r703_em1f_give_is_bound(const gh_enemy202_move *s, const uint8_t *p, unsigned params)
 {
+  /*245E24 binds3544 without rewriting1870/1884;246024 consumes
+   * those retained records through the same original260B30 dispatch.
+   * Admit only complete pairs actually authored by21C7B8/22116C.
+   * In particular do not substitute a new profile or normalize its damage. */
+  if ((params == 0x1870 || params == 0x1884) && s->substate67_stage == 247 && word(p + 0x2f4) == 0x58b00u &&
+      !p[0x1864] && r703_phase4_pair(s, p)) {
+    static const struct {
+      uint8_t profile[2], power[2], give[2];
+      uint32_t target[2];
+      uint16_t cue[2];
+    } retained[] = {{{0x16, 0x16}, {50, 50}, {0x37, 0x37}, {0, 0}, {0xf0, 0xf0}},
+                    {{0x16, 0x1a}, {35, 35}, {0x37, 0x37}, {0, 0}, {0xf0, 0xf0}},
+                    {{0, 0x1a}, {20, 40}, {0x37, 0x37}, {UINT32_MAX, 0}, {0, 0xf0}},
+                    {{0x1a, 0x1a}, {20, 20}, {0x37, 0x37}, {0, 0}, {0xf0, 0xf0}},
+                    {{0x18, 0x18}, {20, 30}, {0x37, 0x3e}, {0, 0}, {0xf0, 0xf0}},
+                    {{0x16, 0x17}, {20, 30}, {0x37, 0x3e}, {0, 0}, {0xf0, 0xf0}}};
+    for (unsigned row = 0; row < sizeof(retained) / sizeof(*retained); row++) {
+      unsigned matched = 0;
+      for (unsigned hand = 0; hand < 2; hand++) {
+        const unsigned off = 0x1870 + 20 * hand;
+        matched += word(p + off) == retained[row].profile[hand] &&
+                   word(p + off + 4) == retained[row].power[hand] &&
+                   word(p + off + 8) == retained[row].give[hand] &&
+                   word(p + off + 12) == retained[row].target[hand] &&
+                   half(p + off + 16) == retained[row].cue[hand];
+      }
+      if (matched == 2)
+        return 1;
+    }
+    return 0;
+  }
+
   if ((params == 0x1870 || params == 0x1884) && word(p + 0x2f4) == 0x11600u &&
       r703_em1f_combo_owner(s, p)) {
     const gh_object_view *r = &s->runtime.entry->resource;

@@ -1718,8 +1718,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    gh_title_player_view *em1f_receiver = NULL;
    const int em1f_take =
        registered_r200 &&
-       ((b->work->room == 0x703 && source_kind == 0x21f && dependency == 0x21f && !stamp &&
-         gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x703)) ||
+       ((b->work->room == 0x703 && source_kind == 0x21f && dependency == 0x21f &&
+         stamp == take_model->enemy_entry->request.entry_number &&
+         gh_enemy_entry_is_em1f_combatant(take_model->enemy_entry)) ||
         /*21BC74 publishes the same CORE F0 class with a real EM1E/225 owner. */
         (b->work->room == 0x702 && source_kind == 0x21e && (dependency == 0x225 || dependency == 0x24d) &&
          take_model->enemy_entry->request.object_kind == 0x21e &&

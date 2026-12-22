@@ -25,8 +25,14 @@ gh_actor_motion_status gh_enemy_hitareas_initialize_00207018(gh_enemy_hitareas*s
     word(p,0x564)!=0x26a||!gh_enemy_entry_model_has_registered_resource(m))){
   s->frontier=0x207914;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- if(scale!=0x3f800000&&!devil&&!gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&!(gh_enemy203_is_r104_entry(&e->request,e->b.work->room)||gh_enemy203_is_r202_entry(&e->request,e->b.work->room))&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)){
-  s->frontier=0x2070cc;return GH_ACTOR_MOTION_UNSUPPORTED;
+ if (scale != 0x3f800000 && !devil && !gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model) &&
+     !gh_enemy_is_cem00_placement(&e->request, e->b.work->room) &&
+     !(gh_enemy203_is_r104_entry(&e->request, e->b.work->room) ||
+       gh_enemy203_is_r202_entry(&e->request, e->b.work->room)) &&
+     !gh_enemy204_is_r103_entry(&e->request, e->b.work->room) &&
+     !gh_enemy202_is_room_supported_profile(&e->request, e->b.work->room)) {
+   s->frontier = 0x2070cc;
+   return GH_ACTOR_MOTION_UNSUPPORTED;
  }
  if(!s->stage){s->behavior=behavior;s->b=*b;for(unsigned i=0;i<9;i++)s->indices[i]=-1;s->stage=1;}
  if(s->stage==1){int original=0;gh_hitarea_status status=gh_hitarea_object_create_001fe218(e->b.init,&e->object.view,1,&s->units[0],&original,&s->frontier);if(status)return GH_ACTOR_MOTION_UNSUPPORTED;s->created[0]=1;put(p,0x698,0);if(original)put(p,0x6ac,UINT32_MAX);else s->body_cursor=4;s->stage=2;}

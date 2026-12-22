@@ -2411,9 +2411,13 @@ gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *s,
     return weapon_move_001c9860(s,actor,effect,effect_context,NULL);
 }
 
+#include "game_enemy_other_move_r804_break.inc"
+
 gh_actor_motion_status gh_enemy363_ground_move_001c9860(gh_enemy_other_move *s,
     gh_enemy_weapon_init *actor,const gh_om_frame_runtime *runtime)
 {
+    if(s&&actor&&runtime&&gh_r804_broken362_model(&actor->model))
+      return r804_broken362_move(s,actor,runtime);
     void *registered=NULL;
     gh_enemy_weapon *w=actor?actor->weapon:NULL;
     if(!s||!w||!runtime||runtime->scene_tables!=actor->actors||!actor->actors||

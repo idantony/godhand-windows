@@ -125,6 +125,38 @@ static inline int gh_registered_em02_loose363(const gh_enemy_entry *entry,const 
     entry->object.view.bytes&&entry->object.view.size>=0x6f0&&
     gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&!gh_pickup_word(entry->object.view.bytes+0x6ec);
 }
+/* Native source certificate for the original279 detached362 fade. */
+static inline const gh_enemy_weapon *gh_r804_broken362_factory(const gh_actor_model *m)
+{
+  if (!m || m->native_identity != m || !m->ready || !m->parts_ready || !m->work || m->work->room != 0x804 ||
+      !m->root.bytes || m->root.size != GH_ENEMY_WEAPON_363_BYTES || m->external_owner ||
+      m->external_parent || gh_pickup_word(m->root.bytes + 0x214) != 0x42aa98 ||
+      (gh_pickup_word(m->root.bytes + 0x2fc) >> 16) != 0x362 || !m->pools)
+    return NULL;
+  const gh_room_pools *p = m->pools;
+  if (!p->initialized || !p->objects || p->object_slots > p->object_capacity)
+    return NULL;
+  for (size_t i = 0; i < p->object_slots; i++) {
+    const gh_room_object_binding *b = p->objects + i;
+    if (b->kind != GH_ROOM_OBJECT_ENEMY_WEAPON || !b->owner)
+      continue;
+    const gh_enemy_weapon *f = b->owner;
+    if (b->object != &f->object || f->object.view.bytes != m->root.bytes)
+      continue;
+    gh_object_view r;
+    return f->kind == 0x362 && f->handle == b->handle && f->r804_break_stage >= 3 &&
+                   f->r804_break_stage <= 5 && f->loose_source_handle && f->loose_model == m &&
+                   f->bindings.work == m->work && f->bindings.pools == p &&
+                   gh_registered_equipment_resource(f, &r)
+               ? f
+               : NULL;
+  }
+  return NULL;
+}
+static inline int gh_r804_broken362_model(const gh_actor_model *m)
+{
+  return gh_r804_broken362_factory(m) != NULL;
+}
 /* Resolve a retained EMS registration before touching its borrowed model.
  * 1C9D24 samples the landing pose only once. Pending clients recheck
  * registration and generation, as the live actor may have reached phase2. */
@@ -134,7 +166,8 @@ static inline int gh_ems_weapon_live(const gh_room_pools *pools,const gh_enemy_w
  void *object=NULL;
  if(!pools||!item||!handle||!model||
     gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_ENEMY_WEAPON,item,&object)||
-    object!=&item->object||item->handle!=handle||item->kind!=kind||(kind!=0x363&&kind!=0x361)||
+    object!=&item->object||item->handle!=handle||item->kind!=kind||(kind!=0x363&&kind!=0x361&&
+      !(kind==0x362&&gh_r804_broken362_factory(model)==item))||
     item->bindings.pools!=pools||!item->resource_owner||
     (item->resource_owner!=item->bindings.global_objects&&item->resource_owner!=item->bindings.room_objects))return 0;
  /* Existing positional sound and EST clients keep the same object

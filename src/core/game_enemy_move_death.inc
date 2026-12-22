@@ -4,7 +4,10 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
-      s->runtime.entry->object.view.bytes != p || !gh_r702_em24_binding(&s->runtime.motion->b) ||
+      s->runtime.entry->object.view.bytes != p ||
+      (!gh_r702_em24_binding(&s->runtime.motion->b) &&
+       !(gh_r702_em25_binding(&s->runtime.motion->b) &&
+         (s->runtime.entry->request.entry_number == 7 || s->runtime.entry->request.entry_number == 10))) ||
       invalid_registered_motion_witness(s) || positive_hp(p) || p[0x2f7] ||
       (half(p + 0x2f4) != 2 && half(p + 0x2f4) != 0x202) || !word(p + 0x17ac) || word(p + 0x17ac) > 10 ||
       word(p + 0x17b4) != 10)
@@ -12,7 +15,7 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   /*25F1F0 clears original_call at2A84A8. Preserve the previously captured
    * resource witness and exact completed1760/1768 corpse, not a live call. */
-  if (half(p + 0x2f4) == 0x202 && same_wait_resource(s, s->runtime.entry) && !m->original_call.complete &&
+  if(half(p+0x2f4)==0x202&&s->wait_resource.owner&&same_wait_resource(s,s->runtime.entry)&& !m->original_call.complete &&
       m->bound && m->complete && m->sequence_valid && (word(p + 0x16d4) & 0x101002u) == 2u &&
       p[0x531] == 0xff && (half(p + 0x62c) & 4u) && p[0x436] && m->motion.frames &&
       !(m->motion.flags & 1u) && number(word(p + 0x430)) == (float)(m->motion.frames - 1) &&
@@ -25,7 +28,8 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (s->death_phase == 2 && c->active && !c->complete &&
-      (s->reaction_resource_offset == 0x1760 || s->reaction_resource_offset == 0x1768) &&
+      (s->reaction_resource_offset == (gh_r702_em25_binding(&m->b)?0x1338u:0x1760u) ||
+       s->reaction_resource_offset == (gh_r702_em25_binding(&m->b)?0x1340u:0x1768u)) &&
       gh_actor_motion_matches_pending_enemy_call(
           s->runtime.entry, c, m, (unsigned)s->reaction_resource_offset,
           (unsigned)s->reaction_resource_offset + 4, 0, 5, 2u * p[0x17c3], 1))
@@ -34,8 +38,10 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
          gh_enemy_r702_em24_body_death_entry(s->enemy);
 }
 
+#include "game_enemy_move_r702_armed_body_death.inc"
 static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r702_armed_body_death_owner(s,p))return 1;
   if(r702_body_death_owner(s,p))return 1;
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
@@ -319,7 +325,12 @@ static int r702_take19_corpse(const gh_enemy202_move *s, const uint8_t *p)
 }
 static int r702_take19_authored_currency(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return r702_take19_corpse(s, p) && gh_r702_armed_binding(&s->runtime.motion->b) &&
+  return r702_take19_corpse(s, p) &&
+         (gh_r702_armed_binding(&s->runtime.motion->b) ||
+          /* The native24D stamp10 retains its authored3C3 currency;
+           * it is not a held weapon. Keep the completed body-death proof. */
+          (s->runtime.entry->request.entry_number == 10 && gh_r702_em25_binding(&s->runtime.motion->b) &&
+           r702_body_death_owner(s, p))) &&
          s->enemy->entry.exchange_item == 0x3c3 && gh_enemy_entry_has_exchange_item(&s->enemy->entry) &&
          word(p + 0x560) == 0x3c3;
 }
@@ -893,7 +904,8 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
          r202_death_owner(s, p) || r704_death_owner(s,p) || r103_arena_boss(entry) || r104_boss || r203_retained_boss(s, p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
-        if(!registered_transform_fade(s,p)&&!(r704_death_owner(s,p)&&!special)&&
+        if(!(r702_armed_body_death_owner(s,p)&&!special)&&
+           !registered_transform_fade(s,p)&&!(r704_death_owner(s,p)&&!special)&&
            !(r702_body_death_owner(s,p)&&!special))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
         s->wait_resource=entry->resource.source;
     }
@@ -1416,6 +1428,8 @@ static int arena_md2_standing_death_retry(const gh_enemy202_move *s,const uint8_
  * fall. The typed drop validates the live attachment again on resume. */
 static int registered_equipped_death(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r702_armed_body_death_owner(s,p)&&s->runtime.timers==&s->enemy->timers&&
+       bound_recovery_row(s,0x3e4)&&completed_registered_motion_call(s,0,10,0))return 1;
     if(r702_take19_death_owner(s,p)&&gh_r702_armed_binding(&s->runtime.motion->b)&&
        s->runtime.timers==&s->enemy->timers&&(gh_r702_19_landing_tail(s->runtime.motion)||gh_r702_19_wall_tail(s->runtime.motion)))return 1;
     if(!registered_default_death_owner(s,p)||s->runtime.timers!=&s->enemy->timers||
@@ -1577,6 +1591,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             !registered_em0a_death_owner(s, p) && !gh_actor_motion_bound_em00_death(motion) &&
             !(devil && (p[0x2f5] == 1 || p[0x2f5] == 2) && !p[0x2f7]))
           return stop(s, 0x25e600, GH_ACTOR_MOTION_UNSUPPORTED);
+        if(r702_armed_body_death_owner(s,p))s->wait_resource=entry->resource.source;
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 25E630 unconditionally calls 26B1E8. The live room object has
          * no guest 6EC pointer. A retry after detach must finish 1CF4A8. */
@@ -1670,7 +1685,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
              * its original C1 is eventually released by25F1F0. */
             if (r702_body_death_owner(s, p))
               s->wait_resource = entry->resource.source;
-            const size_t partner = r702_body_death_owner(s, p)                              ? 0x1760
+            const size_t partner = r702_body_death_owner(s, p) ? (gh_r702_em25_binding(&motion->b)?0x1338u:0x1760u)
                                    : (late19_death_owner(s, p) && word(p + 0x564) == 0x21f) ? 0x1760
                                    : (r400_death_owner(s, p) || r302_death_owner(s, p))     ? 0x1338
                                    : r202_escort_death_owner(s, p)                          ? 0x1760

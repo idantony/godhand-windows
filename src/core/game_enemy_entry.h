@@ -3,6 +3,7 @@
 #include "game_enemy_initialize.h"
 #include "game_enemy_manager.h"
 #include "game_object_sounds.h"
+#include "game_enemy_em1f_clone.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -18,6 +19,7 @@ typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request reques
  /* Separate virtual Init owns the heavy model; never the ordinary initialize member. */
  const gh_actor_model *heavy_model;
  const struct gh_enemy_devil_entry *transform_owner;
+ gh_enemy_em1f_parent em1f_parent;
  gh_enemy_initialize initialize;
  /* Set only during a synchronous native hit or death sound callback. */
  const struct gh_enemy202_move *reaction_move;

@@ -20,7 +20,7 @@ typedef struct {gh_enemy_entry_bindings entry;gh_game_cockpit *cockpit;const gh_
 /* ONEoriginalEntryEm invocation anditsownedactor metadata. NOT a second
  * enemylist: canonicalinit64slots/top/last andpools remain authoritative.
  * Keepthisownerandallborrowedbindings alive after originalactor return. */
-typedef struct {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_enemy_hp hp;gh_enemy_motion motion;gh_enemy_pose pose;
+typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_enemy_hp hp;gh_enemy_motion motion;gh_enemy_pose pose;
  gh_enemy_shadow shadow;gh_enemy_solids solids;gh_effect_create_call spawn_effect;gh_enemy_node_cache nodes;gh_enemy_timers timers;gh_enemy_behavior behavior;
  gh_enemy_hitareas hitareas;gh_enemy_finalize final;gh_enemy_actor_bindings b;gh_enemy_request request;
  gh_om_runtime_create em11_child;uint8_t em11_child_stage;
@@ -35,7 +35,12 @@ typedef struct {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_enemy_hp hp;gh_
    uint32_t before, power;
    uint8_t valid;
  } late19;
+ /* Native receipt for20A178 on the already dead0102 owner. The original
+  * lethal producer remains immutable when17AC is correctly overwritten0. */
+ struct {uint32_t ledger_a,ledger_b,counter_draw;uint8_t stage;} r702_corpse19;
 
+ /* Committed non-player Give2E receipt. It never impersonates late19. */
+ struct {gh_object_source_witness resource;uint32_t sender_handle,before,power,ledger_a,ledger_b;uint8_t valid;} r702_armed_body;
  int32_t manager_kind;uint32_t argument,stage,frontier;uint8_t bound,null_request,original_null;} gh_enemy_actor;
 int gh_enemy_r202_reaction_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r302_square_sound_request(const gh_actor_model *,const gh_motion_sound_request *);

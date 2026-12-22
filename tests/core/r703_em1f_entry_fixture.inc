@@ -1,4 +1,5 @@
 #include "r703_em1f_update_fixture.inc"
+#include "r703_em1f_clone_fixture.inc"
 #ifdef GH_TEST_MIXED_AUDIO
 #include "r703_em1f_melee_audio_fixture.inc"
 #endif
@@ -227,6 +228,7 @@ static void verify_r703_em1f_entry(gh_disc *disc, const gh_enemy_actor_bindings 
       C(!gh_enemy_actor_enter_002905d0(actor, &b, &request, 0, 0, &again) && again == object &&
         stable_serial == serial && allocated == gh_heap_used(heap) &&
         !memcmp(&stable, &init->random, sizeof(stable)));
+      verify_r703_em1f_clone_entry(actor, &b);
       if (target == 0x703) {
         const gh_effect_release_bindings release = {.effects = effects,
                                                     .esp = esp,

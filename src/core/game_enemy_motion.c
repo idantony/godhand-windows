@@ -15,7 +15,8 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
  gh_enemy_entry*e=hp->tail->entry;uint8_t*p=e->object.view.bytes;
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r104=gh_enemy203_is_boss_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
+ const int em1f_clone=gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model);
+ const int r200=em1f_clone||gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
     (gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number);
  if(!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room))))return GH_ACTOR_MOTION_ARGUMENT;
  if(!s->stage){const gh_object_view*r=&e->resource;if(!r->bytes||!r->file_extent_known||r->file_extent>r->size||r->file_extent<0xc10)return GH_ACTOR_MOTION_BOUNDS;
@@ -129,12 +130,17 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     if(word(p,0x564)!=late->dependency)return GH_ACTOR_MOTION_ARGUMENT;
     first=late->first;
    }
+   if(em1f_clone){first=0x3538;detail=(uint8_t)(e->request.appearance-18u);}
    if(stage7&&e->request.appearance==17)first=0xd78; /*203F94: NULL SEQ, state87.*/
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
-   a=word(r->bytes,first);b=stage7&&e->request.appearance==17?SIZE_MAX:stage7&&word(p,0x564)==0x226?a:word(r->bytes,first+4);
+   a = word(r->bytes, first);
+   b = em1f_clone                              ? word(r->bytes, first + 8)
+       : stage7 && e->request.appearance == 17 ? SIZE_MAX
+       : stage7 && word(p, 0x564) == 0x226     ? a
+                                               : word(r->bytes, first + 4);
    if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x210)b=a; /*203864 delay-slot copies s0 to s1.*/
    if(gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&(word(p,0x564)==0x211||(word(p,0x564)>=0x270&&word(p,0x564)<=0x274)))b=a;
-   substate =
+   substate = em1f_clone ? 0x8b :
        gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==31?0x97:
        gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==35?0x95:
        r700_app7                                                                                     ? 0x26
@@ -194,10 +200,22 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    if(a>=r->file_extent||b>=r->file_extent)return GH_ACTOR_MOTION_BOUNDS;
   }
   put(p,0x54c,0x40a00000);p[0x2f4]=0;p[0x2f5]=substate;p[0x2f6]=0;p[0x2f7]=detail;
+  if (em1f_clone) {
+    /*203FB0..2040AC: all five real appearances enter8B phase2,
+    * with their authored ordinal. Both current and max HP become50. */
+    const uint16_t fifty = 50;
+    p[0x2f6] = 2;
+    memcpy(p + 0x548, &fifty, 2);
+    memcpy(p + 0x54a, &fifty, 2);
+    put(p, 0x16d4, word(p, 0x16d4) | 0x100002u);
+    put(p, 0x4a8, word(p, 0x4a8) | 0x80000000u);
+  }
   s->hp=hp;s->motion_offset=a;s->sequence_offset=b;s->stage=1;
  }
  if(s->stage==1){gh_actor_motion_bindings b={.model=&e->initialize.model.model,.resource=e->resource.bytes,.resource_bytes=e->resource.file_extent,.work=e->b.work,.effect=effects,.context=context,.ik_globals=ik};
-  gh_actor_motion_status status=gh_actor_motion_begin_002a8578(&s->motion,&b,s->motion_offset,s->sequence_offset,0);if(status){s->frontier=s->motion.frontier;return status;}s->stage=2;
+  gh_actor_motion_status status=em1f_clone?
+    gh_actor_motion_begin_parameters_002a8578(&s->motion,&b,s->motion_offset,s->sequence_offset,0x42200000u,0,0):
+    gh_actor_motion_begin_002a8578(&s->motion,&b,s->motion_offset,s->sequence_offset,0);if(status){s->frontier=s->motion.frontier;return status;}s->stage=2;
  }
  /* EM6A attaches emitter C2:0C before the shared initial step. */
  if(e->request.dependency_kind==0x26a){s->frontier=0x306528;return GH_ACTOR_MOTION_UNSUPPORTED;}
@@ -212,7 +230,8 @@ gh_actor_motion_status gh_enemy_motion_initial_step_00204abc(gh_enemy_motion*s,f
  *ended=s->initial_ended;
  if(s->stage==3){if(word(p,0x1644)&0x80000){
    if(!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&
-      !gh_enemy_is_cem00_placement(&e->request,e->b.work->room)){
+      !gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&
+      !gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model)){
     s->frontier=0x204ae8;return GH_ACTOR_MOTION_UNSUPPORTED;
    }
    gh_enemy_start_action_00272570(p);

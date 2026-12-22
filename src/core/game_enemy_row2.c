@@ -11,8 +11,20 @@ int gh_enemy221_transform_profile(uint16_t room,uint32_t flags)
 
 int gh_enemy220_transform_request(const gh_enemy_request *r,uint16_t room)
 {
-    return r&&r->object_kind==0x220&&r->entry_number==0xff&&!r->appearance&&!r->dependency_flags&&
-        (r->dependency_kind==0x220||(r->dependency_kind==0x221&&gh_enemy221_transform_profile(room,r->flags)));
+  return r && r->object_kind == 0x220 && r->entry_number == 0xff && !r->appearance &&
+         !r->dependency_flags &&
+         (r->dependency_kind == 0x220 ||
+          (r->dependency_kind == 0x221 && gh_enemy221_transform_profile(room, r->flags)) ||
+          (room == 0x804 && (r->dependency_kind == 0x221 || r->dependency_kind == 0x222) &&
+           (r->flags == 0x01000000u || r->flags == 0x02000000u)));
+}
+
+/*260890 builds this exact dynamic SET_EM_DATA, outside RoomSave. */
+int gh_enemy_em1f_clone_request(const gh_enemy_request *r, uint16_t room)
+{
+  return r && room == 0x703 && r->object_kind == 0x21f && r->dependency_kind == 0x21f &&
+         r->flags == 0x040c0000u && !r->dependency_flags && r->entry_number == 0xff &&
+         r->appearance >= 18 && r->appearance <= 22;
 }
 
 /* The matched 213EA8 dependency switch returns adjacent motion and sequence words. */

@@ -155,7 +155,7 @@ const gh_actor_model *gh_enemy_ems_cem00_take_model(const gh_enemy_ems *owner,co
  if(!enemy)return NULL;
  const gh_enemy_entry *e=&enemy->entry;const gh_actor_model *m=&e->initialize.model.model;
  return e->b.work&&(gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
-    gh_enemy203_is_r202_entry(&e->request,e->b.work->room))&&
+    gh_enemy_entry_model_is_em1f_clone(m)||gh_enemy203_is_r202_entry(&e->request,e->b.work->room))&&
     gh_enemy_entry_model_has_registered_resource(m)&&m->motion_owner==&enemy->motion.motion?m:NULL;
 }
 
@@ -621,6 +621,8 @@ static gh_actor_motion_status enter_202(ems_entry *entry,const gh_enemy_ems_bind
     }
     return status;
 }
+
+#include "game_enemy_ems_em1f_clone.inc"
 
 static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,int *detail)
 {
@@ -1511,6 +1513,11 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
         if(!held&&entry->entered&&entry->enemy202&&actor_registered(owner,entry)){
             held=gh_enemy_timers_held_weapon_runtime(&entry->enemy202->timers);
             if(!held)held=gh_enemy_timers_loose_weapon_runtime(&entry->enemy202->timers);
+        }
+        if (held && held->weapon && held->weapon->handle != handle && entry->entered && entry->enemy202) {
+          gh_enemy_weapon_init *old = gh_enemy_timers_loose_weapon_runtime(&entry->enemy202->timers);
+          if (old && old->weapon && old->weapon->handle == handle && gh_r804_broken362_model(&old->model))
+            held = old;
         }
         if(!held||!held->weapon||held->weapon->handle!=handle)continue;
         void *registered=NULL;
@@ -2941,7 +2948,7 @@ gh_actor_motion_status gh_enemy_ems_mark_loose_weapon_00312708(gh_enemy_ems *own
     gh_enemy_timers *from=retiring->loose?retiring:entry->enemy202?&entry->enemy202->timers:NULL;
     gh_enemy_weapon_init *item=live.weapon;
     gh_enemy_weapon *factory=item->weapon;
-    if(!from||retiring->held||from->held||from->room_weapon_drop_stage||
+    if(!from||retiring->held||(from->held&&!gh_r804_broken362_model(&item->model))||from->room_weapon_drop_stage||
        gh_enemy_timers_loose_weapon_runtime(from)!=item||item->attach_stage!=5||
        !gh_ems_dropped_live(owner->bindings->actor.entry.pools,factory,handle,&item->model,factory->kind)||
        !factory->loose_source_handle||(from!=retiring&&factory->loose_source_handle!=entry->handle))

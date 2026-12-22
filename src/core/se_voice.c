@@ -2934,8 +2934,10 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
        *00 reactions, including original129928 variant2. */
                           (((h(actor->bytes + 0x2f4) == 0x101 || h(actor->bytes + 0x2f4) == 0) &&
                             actor->bytes[0x2f6] == 1 && actor->bytes[0x2f7] <= 2) ||
-                           /* A second OM361 hit can arrive during PL00 stagger. */
-                           (program == 0x111 && w(actor->bytes + 0x2f4) == 0x00020601u));
+                           /* OM361 can hit PL00 during stagger or an active attack. */
+                           (program == 0x111 && (w(actor->bytes + 0x2f4) == 0x00020601u ||
+                                                 w(actor->bytes + 0x2f4) == 0x00030601u ||
+                                                 w(actor->bytes + 0x2f4) == 0x00010b00u)));
   if (v->model->work->room != 0x101 && !(gene && v->model->work->room == 0x203 && program == 0x111) &&
       !r702_player)
     return 0;
@@ -3013,9 +3015,23 @@ static int enemy_pressure_cue_profile(const struct voice *v,int16_t bank,int16_t
                    w(sample+8)==0x5fcb80ff&&!w(sample+12)));
 }
 
+static int r804_362_break_voice(const struct voice *v, int16_t bank, int16_t program, const uint8_t *d,
+                                const uint8_t *sample)
+{
+  const gh_enemy_weapon *f = v->model ? gh_r804_broken362_factory(v->model) : NULL;
+  return f && v->source_owner && v->direct_request && v->part_index == -1 && !v->requested_bank && !bank &&
+         v->requested_program == 0x116 && program == 0x116 && v->request_key == &f->r804_break_sound &&
+         w(d) == 0x01160000u && w(d + 4) == 0x020b0089u && w(d + 8) == 0x248 && w(d + 12) == 0x200000 &&
+         w(d + 16) == 0x780078 && w(d + 20) == 0x5a0040 && w(d + 24) == 0xff00fe70u &&
+         w(d + 28) == 0x60000 && w(d + 32) == 5 && w(d + 36) == 0x300 && w(d + 40) == 0xffff &&
+         !w(d + 44) &&
+         (!sample || (w(sample) == 0x7eca0 && w(sample + 4) == 16000 && w(sample + 8) == 0x5fc080ff &&
+                      !w(sample + 12)));
+}
 static int weapon_swing_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
+ if(r804_362_break_voice(v,bank,program,p,sample))return 1;
  if(!v->source_owner||v->requested_bank||bank||v->requested_program!=program||
     (program!=0x113&&program!=0x114&&program!=0x11d)||v->part_index!=-1)return 0;
  if(program==0x114){
@@ -7719,7 +7735,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int door=scene_door_open_profile(candidate);
  const unsigned prop_break_room=room_prop_break_profile(candidate);
  const int om_rocker=om_rocker_profile(candidate,bank,program,p,NULL);
- const int om410_cue=om_rocker&&bank==2&&program==15&&gh_om410_r801_break_factory(candidate->model);
+ const int om410_cue=om_rocker&&bank==2&&
+    ((program==15&&gh_om410_r801_break_factory(candidate->model))||
+     (program==6&&gh_om42e_r703_break_factory(candidate->model)));
  if(om_rocker&&!om_rocker_profile(candidate,bank,program,p,descriptor.data))return PCM_UNSUPPORTED();
  const int item_drop=item_drop_profile(candidate);
  if(item_drop&&(w(descriptor.data)!=(program==0xfc?0x8a7c0u:0x7ad70u)||w(descriptor.data+4)!=16000||
@@ -9231,6 +9249,17 @@ static int om_rocker_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
  if(!v||!v->source_owner||!v->model||!v->model->work||!v->model->root.bytes||v->part_index!=-1)return 0;
+ /*181DE8 requests direct2:6. OriginalR703.SES row6 is one PCM,
+  * not OL2F's2:0 descriptor/sample. Retained voices keep their own owner. */
+ if (bank == 2 && program == 6 && v->requested_bank == 2 && v->requested_program == 6 &&
+     v->info.bank == 2 && v->info.program == 6 && !v->variants && gh_om42e_r703_break_factory(v->model)) {
+   static const uint32_t authored[12] = {0x00060002u, 0x02170001u, 0x254u,      0x200000u,
+                                         0x780078u,   0x5a0040u,   0x03000200u, 0,
+                                         0x30005u,    0x300u,      0xffffu,     0};
+   return !memcmp(p, authored, sizeof(authored)) &&
+          (!sample || (w(sample) == 0x2e20u && w(sample + 4) == 16000u && w(sample + 8) == 0x5fc080ffu &&
+                       !w(sample + 12)));
+ }
  if(bank==2&&program==0xf&&v->requested_bank==2&&v->requested_program==0xf&&v->info.bank==2&&v->info.program==0xf&&
     !v->variants&&gh_om410_r801_break_factory(v->model))
   return w(p)==0x000f0002u&&w(p+4)==0x02170000u&&w(p+8)==0x254u&&w(p+12)==0x200000u&&
@@ -9607,6 +9636,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   * SEQ source or stale resource to enter the shared duplicate/PCM path. */
  if (bank == 2 && program == 0 && model->work && model->work->room == 0x203 && model->root.size >= 0x300 &&
      h(model->root.bytes + 0x2fe) == 0x33f && (part != -1 || origin || !gh_om33f_break_factory(model)))
+   return unsupported(s, 0x2cbf78);
+
+ /* Only the direct root producer in181DE8 can request this row. */
+ if (bank == 2 && program == 6 && model->work && model->work->room == 0x703 && model->root.size >= 0x300 &&
+     h(model->root.bytes + 0x2fe) == 0x42e &&
+     (part != -1 || origin || model->root.bytes[0x2f5] || !gh_om42e_r703_break_factory(model)))
    return unsupported(s, 0x2cbf78);
 
  /* Original199580/199594 requests R200.SES2:2 on OM325's root.

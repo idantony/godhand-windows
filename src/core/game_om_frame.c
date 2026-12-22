@@ -2236,8 +2236,12 @@ static gh_object_step_status om410_break_00173ec0(gh_om_frame_state*s,const gh_b
 {
  gh_om303_state*owner=(gh_om303_state*)s->object->initialization;gh_actor_model*m=&owner->common.model;
  uint8_t*p=s->object->view.bytes;uint32_t pc=0;
- if(gh_om410_r801_break_factory(m)!=s->factory||!s->runtime_bound||!s->runtime.init||
-  policy!=GH_STATIC_BINARY32_REFERENCE||p[0x2f4]!=2||p[0x2f5]>3)return fail(s,0x173ec0,f,GH_OBJSTEP_UNSUPPORTED);
+ const int ol2e = gh_om42e_r703_break_factory(m) == s->factory;
+ /*181CF8/182280 share OL10's exact five-child mesh/physics and30+15
+  * fade. Keep OL2F on its existing1C29D0 eight-piece implementation. */
+ if ((!ol2e && gh_om410_r801_break_factory(m) != s->factory) || !s->runtime_bound || !s->runtime.init ||
+     policy != GH_STATIC_BINARY32_REFERENCE || p[0x2f4] != 2 || p[0x2f5] > 3)
+   return fail(s, ol2e ? 0x181cf8 : 0x173ec0, f, GH_OBJSTEP_UNSUPPORTED);
  if(!p[0x2f5]){
   if(!s->special_phase){
    if(!s->runtime.create_effect)return fail(s,0x306838,f,GH_OBJSTEP_UNSUPPORTED);
@@ -2246,7 +2250,7 @@ static gh_object_step_status om410_break_00173ec0(gh_om_frame_state*s,const gh_b
     if(gh_effect_create_begin(c,&q))return fail(s,0x306838,f,GH_OBJSTEP_ARGUMENT);
     memcpy(c->configuration_positioned_position,s->object->view.alias_f0,12);c->configuration_positioned=1;}
    gh_object_step_status x=s->runtime.create_effect(s->runtime.context,c,m,&pc);if(x||!c->complete)return fail(s,pc?pc:0x306838,f,x?x:GH_OBJSTEP_CALLEE);
-   s->break_sound=(gh_motion_sound_request){.model=m,.actor=&s->object->view,.bank=2,.program=0xf};s->special_phase=1;
+   s->break_sound=(gh_motion_sound_request){.model=m,.actor=&s->object->view,.bank=2,.program=ol2e?6:0xf};s->special_phase=1;
   }
   if(s->special_phase==1){if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);uint32_t handle=0;
    gh_actor_motion_status x=s->runtime.break_sound(s->runtime.context,&s->break_sound,&handle,&pc);if(x)return fail(s,pc?pc:0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=2;}
@@ -5603,7 +5607,9 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
     if (result)
       return result;
     s->phase = 4;
-  } else if (s->object->source.type == 0x410 && w->room == 0x801 && p[0x2f4] >= 2 && p[0x2f4] <= 3) {
+  } else if (((s->object->source.type == 0x410 && w->room == 0x801)||
+              (s->object->source.type==0x42e&&gh_om42e_r703_break_factory(&c->model)==s->factory))&&
+             p[0x2f4] >= 2 && p[0x2f4] <= 3) {
     gh_object_step_status x = p[0x2f4] == 2 ? om410_break_00173ec0(s, w, policy, f) : remove_object(s, f);
     if (x)
       return x;
@@ -5982,6 +5988,35 @@ const gh_om_factory *gh_om_r101_cylinder_break_factory(const gh_actor_model *mod
  const gh_om_factory *owner=r101_cylinder_factory(model,2);
  if(owner&&effect)*effect=half(model->root.bytes+0x2fe)==0x30b?0xcbu:0xccu;
  return owner;
+}
+
+/* R703's eight authored OL2E barrels. Unlike OL2F's eight common
+ * records at620,182280 splits only children1..5 of six records at660. */
+const gh_om_factory *gh_om42e_r703_break_factory(const gh_actor_model *m)
+{
+  const gh_om_factory *f = NULL;
+  const gh_om_object *o = gh_om_registered_model_owner(m, &f);
+  if (!o || !f || !m->work || m->work->room != 0x703 || o->runtime_created || o->source.type != 0x42e ||
+      o->view.size != 0x8a0 || m->root.size != 0x8a0 || o->view.original_vtable214 != 0x422858 ||
+      m->root.original_vtable214 != 0x422858 || !o->initialization || &o->initialization->model != m ||
+      !m->parts_ready || !m->part_count || m->part_count > 6 || m->script.mesh_count < 2 ||
+      !o->source.bytes || o->source.size != 64 ||
+      gh_om_record_type(o->source.bytes, o->source.version) != 0x42e || word(o->source.bytes + 0x20) ||
+      !o->resource_manager || o->resource.kind != 0x42e || !o->resource.bytes ||
+      !o->resource.file_extent_known || o->resource.file_extent > o->resource.size ||
+      gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
+                                      o->resource.file_extent))
+    return NULL;
+  const uint8_t *p = o->view.bytes;
+  const gh_om303_state *owner = (const gh_om303_state *)o->initialization;
+  const uintptr_t base = (uintptr_t)o->resource.bytes, script = (uintptr_t)m->script.bytes;
+  return p == m->root.bytes && word(p + 0x214) == 0x422858 && half(p + 0x2fe) == 0x42e && p[0x2f4] >= 2 &&
+                 p[0x2f4] <= 3 && p[0x2f5] <= 3 && word(p + 0x560) == 0xffffu && owner->stage == 5 &&
+                 owner->segments == p + 0x660 && p[0x2b4] == m->part_count && script >= base &&
+                 m->script.size <= o->resource.file_extent &&
+                 script - base <= o->resource.file_extent - m->script.size
+             ? f
+             : NULL;
 }
 
 const gh_om_factory *gh_om410_r801_break_factory(const gh_actor_model*model)

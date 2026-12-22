@@ -24,6 +24,9 @@ typedef struct {
     uint32_t handle, frontier;
     uint8_t stage;
     uint16_t kind;
+    /* Native retry cursors for original1D0818; not guest pointers. */
+    uint8_t r804_break_stage,r804_break_part,r804_break_component;
+    gh_motion_sound_request r804_break_sound;
     uint32_t loose_source_handle; /* EMS owner before 26B228 clears +6EC */
     const gh_actor_model *loose_model; /* published only after 1CF4A8 */
 } gh_enemy_weapon;

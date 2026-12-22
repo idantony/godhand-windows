@@ -72,9 +72,17 @@ gh_actor_motion_status gh_enemy_finalize_with_world_light_00207d40(gh_enemy_fina
      (runtime_dependency==0x227&&
       (gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)||
        gh_enemy204_is_r103_entry(&e->request,e->b.work->room)))));
- if((!exchange&&word(p,0x564)!=e->request.dependency_kind)||!e->published||!e->object.view.alias_f0||
-    (!devil&&!gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&!(gh_enemy203_is_r104_entry(&e->request,e->b.work->room)||gh_enemy203_is_r202_entry(&e->request,e->b.work->room))&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&
-      !gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))return GH_ACTOR_MOTION_ARGUMENT;
+ if ((!exchange && word(p, 0x564) != e->request.dependency_kind) || !e->published ||
+     !e->object.view.alias_f0 ||
+     (!devil && !gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model) &&
+      !gh_enemy_is_cem00_placement(&e->request, e->b.work->room) &&
+      !(gh_enemy203_is_r104_entry(&e->request, e->b.work->room) ||
+        gh_enemy203_is_r202_entry(&e->request, e->b.work->room)) &&
+      !gh_enemy204_is_r103_entry(&e->request, e->b.work->room) &&
+      (e->request.object_kind != 0x202 ||
+       (e->request.dependency_kind != 0x20a &&
+        !gh_enemy202_is_room_supported_profile(&e->request, e->b.work->room)))))
+   return GH_ACTOR_MOTION_ARGUMENT;
  if(runtime_dependency==0x26a){
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(!late||late->dependency!=0x26a||!gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model))

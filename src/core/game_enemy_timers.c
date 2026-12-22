@@ -1,4 +1,6 @@
 #include "game_enemy_timers.h"
+#include "frame_state.h"
+#include "game_actor_model_nodes.h"
 #include "game_enemy_row2.h"
 #include "game_actor_external_parent.h"
 #include "game_om_initialize.h"
@@ -110,7 +112,8 @@ gh_actor_motion_status gh_enemy_timers_r804_362_0026aa30(gh_enemy_timers *s, gh_
   gh_actor_model *m = &e->initialize.model.model;
   if (!m->motion_owner || !gh_r804_side4a_pair(m->motion_owner) || m->enemy_entry != e ||
       word(p, 0x2f4) != 0x14a00u || !(word(p, 0x3ac) & 2u) || word(p, 0x5f4) || word(p, 0x6ec) ||
-      word(p, 0x6f0) || (s->held && s->held->factory.kind && s->held->factory.kind != 0x362) || s->loose ||
+      word(p, 0x6f0) || (s->held && s->held->factory.kind && s->held->factory.kind != 0x362) ||
+      (s->loose&&!gh_r804_broken362_model(&s->loose->init.model)) ||
       s->room_weapon_factory || s->room_weapon_handle || s->room_weapon_stage || s->room_weapon_drop_stage)
     return GH_ACTOR_MOTION_UNSUPPORTED;
   gh_actor_motion_status z = equip_weapon(s, e, 0x362, actors, scroll, shapes);
@@ -440,6 +443,8 @@ gh_actor_motion_status gh_enemy_timers_release_native(gh_enemy_timers *s)
  detached=release_factory_native(s,&s->loose);
  return detached?detached:release_factory_native(s,&s->held);
 }
+
+#include "game_enemy_timers_r804_break.inc"
 
 gh_actor_motion_status gh_enemy_timers_with_weapon_00205ae4(gh_enemy_timers*s,
  gh_enemy_node_cache*nodes,gh_em_numeric_policy policy,gh_game_scene_tables *actors,

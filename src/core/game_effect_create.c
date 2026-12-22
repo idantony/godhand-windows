@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_enemy_em1f_clone.h"
 #include "game_effect_event_ev14.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_entry.h"
@@ -748,7 +749,10 @@ static int late19_wall_effect_owner(const gh_actor_model *m, const gh_title_play
 static int r702_body_death_root_birth(const gh_actor_model *model, const gh_title_player_view *actor)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!m || m->b.model != model || !gh_r702_em24_binding(&m->b) ||
+  if (!m || m->b.model != model ||
+      (!gh_r702_em24_binding(&m->b) &&
+       !(gh_r702_em25_binding(&m->b) && (model->enemy_entry->request.entry_number == 7 ||
+                                         model->enemy_entry->request.entry_number == 10))) ||
       actor != &model->enemy_entry->object.view || model->root.bytes != actor->bytes ||
       w(actor->bytes + 0x2f4) != 0x10002u || m->flags != 2u * actor->bytes[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2, 1, 0))
@@ -2725,7 +2729,7 @@ static int r703_attack_request(const gh_effect_create_call *c, const gh_effect_c
  * Bind updates to the same group and live EST that were validated on creation. */
 static const uint64_t *r703_attack_hashes(unsigned member)
 {
-  static const uint8_t groups[] = {2, 3, 4, 5, 6, 7, 15, 16, 25, 26, 12, 13, 17, 18, 8};
+  static const uint8_t groups[] = {2, 3, 4, 5, 6, 7, 15, 16, 25, 26, 12, 13, 17, 18, 8, 9, 10};
   static const uint64_t hashes[][2] = {{UINT64_C(0x6370C41FF382005B), UINT64_C(0xCC671CC24595E2D9)},
                                        {UINT64_C(0x8EA51FB17A8E1003), UINT64_C(0xD0E8AF64EEC8FDF1)},
                                        {UINT64_C(0x51723AC9B59B5322), UINT64_C(0x1A5160E5D73F6A18)},
@@ -2740,7 +2744,9 @@ static const uint64_t *r703_attack_hashes(unsigned member)
                                        {UINT64_C(0xB04083C9277A474A), UINT64_C(0x2C85EFC47C487472)},
                                        {UINT64_C(0x655CDD5691C23CB1), UINT64_C(0x68AB880CE32079D1)},
                                        {UINT64_C(0x5878D8753D19752D), UINT64_C(0x821F02B174B90285)},
-                                       {UINT64_C(0xa40dc2b5016f3b2c), UINT64_C(0xf24fd9cbc66a1fd3)}};
+                                       {UINT64_C(0xa40dc2b5016f3b2c), UINT64_C(0xf24fd9cbc66a1fd3)},
+      {UINT64_C(0x43ab8ace2c445a82),UINT64_C(0x1c0fd78dc084f0ad)},
+      {UINT64_C(0x241e1e4a8295bf9d),UINT64_C(0x96aa47e376887185)}};
   for (unsigned i = 0; i < sizeof(groups); ++i)
     if (groups[i] == member)
       return hashes[i];
@@ -4313,8 +4319,11 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   uint32_t expected;
   const int gong=c->request.index==0xcc&&b->model->root.original_vtable214==0x425c78u&&
       (b->work->room==0x104&&kind==0x332);
-  if(!gong&&!(c->request.index==0xcb&&gh_om410_r801_break_factory(b->model))&&(!gh_om_r101_cylinder_break_factory(b->model,&expected)||expected!=c->request.index))
-   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  if (!gong &&
+      !(c->request.index == 0xcb &&
+        (gh_om410_r801_break_factory(b->model) || gh_om42e_r703_break_factory(b->model))) &&
+      (!gh_om_r101_cylinder_break_factory(b->model, &expected) || expected != c->request.index))
+    return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<sizeof(textures);++i){
    const uint8_t *row=entry.bytes+16+i*0x2f0;
    if(w(row)!=(i==3?0x1ef46010u:0x1efee010u)||w(row+4)!=0x00c00000u||
@@ -9474,7 +9483,7 @@ static int r703_attack_captured(const burst_owner *owner, const gh_object_source
   const gh_object_source_witness *live = &entry->resource.source;
   return model == &entry->initialize.model.model && entry->handle == owner->handle &&
          registered_enemy_resource_owner(model, actor) && model->work && model->work->room == 0x703 &&
-         entry->request.object_kind == 0x21f && gh_enemy_stage7_is_cem00_entry(&entry->request, 0x703) &&
+         entry->request.object_kind == 0x21f && (gh_enemy_stage7_is_cem00_entry(&entry->request, 0x703) || gh_enemy_entry_model_is_em1f_clone(model)) &&
          model->part_count == 29 && entry->initialize.model.occurrence == 0 &&
          live->owner == source->owner && live->owner_identity == source->owner_identity &&
          live->generation == source->generation && live->bytes == source->bytes &&
@@ -11961,13 +11970,15 @@ gh_effect_status gh_effect_create_esp24_initialize_002f7240(gh_game_effects *e,u
  /* CORE58:39/3A/AE/AF sample 25 positions on part 29. The shorter
   * 68..6B trails use the same two edges with no other model provider. */
  const int street = street_melee_rows(w(p + 0x23a) >> 16) != 0 || em1f;
- /* The two authenticated 77:8 trails have different authored lengths. */
+ /* 77:8 and 77:9 use 50/45 samples. 77:A uses 25/20. */
  unsigned samples = 25;
- if (em1f && e->native->esps[slot].r703_attack == 8) {
+ if (em1f && (e->native->esps[slot].r703_attack == 8 || e->native->esps[slot].r703_attack == 9 || e->native->esps[slot].r703_attack == 10)) {
    gh_effect_view est;
-   if (gh_effect_est_at_00306030(e, 0x77, 8, &est) || !est.bytes || est.size < 16 + 2 * 0x2f0)
+   if (gh_effect_est_at_00306030(e, 0x77, e->native->esps[slot].r703_attack, &est) || !est.bytes || est.size < 16 + 2 * 0x2f0)
      return GH_EFFECT_UNSUPPORTED;
-   samples = r == est.bytes + 16 ? 50u : 45u;
+   if (r!=est.bytes+16 && r!=est.bytes+16+0x2f0)return GH_EFFECT_UNSUPPORTED;
+   samples = e->native->esps[slot].r703_attack == 10 ? (r==est.bytes+16 ? 25u : 20u)
+                                                    : (r==est.bytes+16 ? 50u : 45u);
  }
  if ((street ? count != samples : (count != 15 && count != 20)) || r[0x18c] != 3 || w(r + 0x16c) ||
      (em1f ? w(r + 0x170) != 4u : w(r + 0x170) != 0u) || w(r + 0x148) || w(p + 0x2dc) || w(p + 0x2e0) ||
@@ -12087,7 +12098,9 @@ gh_effect_status gh_effect_create_esp_trail_edges_002f62f8(gh_game_effects *e,un
  const uint32_t trail_fields=w(r+0x18c);
  if(w(r+0x16c)||(em1f?w(r+0x170)!=4u:w(r+0x170)!=0u)||w(r+0x148)||p[0x245]!=1||
     (final_last?(p[0x246]!=2||trail_fields!=2):
-     em1f?(p[0x246]!=2||(trail_fields!=0xf03&&trail_fields!=0x1403)):
+     em1f?(p[0x246]!=2||
+       (e->native->esps[slot].r703_attack==10?(trail_fields!=0x1903 && trail_fields!=0x1403):
+        (trail_fields!=0xf03&&trail_fields!=0x1403))):
      ambient?(p[0x246]!=1||trail_fields):
      r607_strike?(p[0x246]!=1||(trail_fields!=0x901&&trail_fields!=0xf01)):
      em1a?(p[0x246]!=1||trail_fields!=0x801):

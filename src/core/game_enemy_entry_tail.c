@@ -143,13 +143,14 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r104=gh_enemy203_is_boss_entry(&e->request,e->b.work->room);
  const int r302=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
+ const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||gh_enemy_em1f_clone_request(&e->request,e->b.work->room)||
     (gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number);
  if(!devil&&!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))){s->frontier=0x2022d0;return GH_ACTOR_MODEL_UNSUPPORTED;}
  if(!s->stage){s->entry=e;s->stage=1;}
  uint8_t*p=e->object.view.bytes;
- if(devil){
-  if(!e->initialize.entry_parent)return GH_ACTOR_MODEL_ARGUMENT;
+ if(devil||gh_enemy_em1f_clone_request(&e->request,e->b.work->room)){
+  if(!e->initialize.entry_parent||
+     (!devil&&gh_enemy_em1f_clone_parent(e)!=e->initialize.entry_parent))return GH_ACTOR_MODEL_ARGUMENT;
   if(s->base.entry_parent&&s->base.entry_parent!=e->initialize.entry_parent)return GH_ACTOR_MODEL_BUSY;
   /* Typed native counterpart of original SW parent,+628. Guest bytes contain
    * opaque32-bit tokens, never a truncated64-bit host pointer. */

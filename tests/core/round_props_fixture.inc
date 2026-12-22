@@ -71,7 +71,19 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
    for(unsigned state=1;state<=3;state++){
     gh_om_frame_state denied={0};o->view.bytes[0x2f4]=(uint8_t)state;
     C(!gh_om_frame_bind_runtime(&denied,&runtime)&&!gh_om_frame_bind_environment(&denied,&env));
-    C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==entries[state]&&!denied.complete&&denied.phase==2);
+    /* The fixture omits effect and sound callbacks. A real 42E must
+     * enter those callbacks only with a registered owner. */
+    uint32_t boundary = entries[state];
+    if (kind == 0x42e) {
+      C(gh_om42e_r703_break_factory(m) == (state >= 2 ? &factory : NULL));
+      if (state == 2)
+        boundary = 0x306838;
+      if (state == 3)
+        boundary = 0x2cbe18;
+    }
+    C(gh_om_frame_move(&denied, &factory, &q, &work, GH_STATIC_BINARY32_REFERENCE, &frontier) ==
+          GH_OBJSTEP_UNSUPPORTED &&
+      frontier == boundary && !denied.complete && denied.phase == 2);
    }
    o->view.bytes[0x2f4]=0;
    const uint32_t saved=w(o->view.bytes+0x5b0),physics=saved|4u;memcpy(o->view.bytes+0x5b0,&physics,4);

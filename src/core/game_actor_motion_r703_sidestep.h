@@ -15,7 +15,7 @@ static inline int gh_r703_sidestep_resource(const gh_actor_motion_bindings *b)
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   return e && b->work && b->work == e->b.work && b->work == m->work && b->work->room == 0x703 &&
-         gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) && e->request.object_kind == 0x21f &&
+         gh_enemy_entry_is_em1f_combatant(e) && e->request.object_kind == 0x21f &&
          e->request.dependency_kind == 0x21f && m == &e->initialize.model.model &&
          m->native_identity == m && gh_enemy_entry_model_has_registered_resource(m) &&
          !e->initialize.model.occurrence && m->part_count == 29 && m->root.bytes == e->object.view.bytes &&
@@ -23,8 +23,9 @@ static inline int gh_r703_sidestep_resource(const gh_actor_motion_bindings *b)
          e->resource.file_extent == 1312256u && b->resource == e->resource.bytes &&
          b->resource_bytes == e->resource.file_extent && !b->borrowed_resource_owner &&
          !b->borrowed_resource_entry && !b->borrowed_resource_pools && !b->borrowed_resource_handle &&
-         !b->borrowed_resource_snapshot_known && e->b.init && e->b.init->enemy_em1f_primary == &e->object &&
-         m->root.bytes[0x615] == 1 && (gh_r703_step_word(m->root.bytes + 0x2fc) >> 16) == 0x21f &&
+         !b->borrowed_resource_snapshot_known && e->b.init &&
+         ((e->b.init->enemy_em1f_primary == &e->object && m->root.bytes[0x615]==1) ||
+          (gh_enemy_entry_model_is_em1f_clone(m) && gh_enemy_em1f_clone_parent(e))) && (gh_r703_step_word(m->root.bytes + 0x2fc) >> 16) == 0x21f &&
          e->object.view.original_vtable214 == 0x4479c8u &&
          gh_r703_step_word(m->root.bytes + 0x214) == 0x4479c8u &&
          gh_r703_step_word(m->root.bytes + 0x564) == 0x21f;

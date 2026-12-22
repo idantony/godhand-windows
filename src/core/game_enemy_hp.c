@@ -28,7 +28,8 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
  const int r202_boss=r104_boss&&e->request.dependency_kind==0x251;
  const int r303_boss=gh_enemy278_is_r303_entry(&e->request,e->b.work->room);
  const int r302_boss=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
+ const int em1f_clone=gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model);
+ const int r200=em1f_clone||gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
     (gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number);
  const int r200_heavy=r200&&e->request.dependency_kind==0x20c;
  const int r604=gh_enemy225_is_r604_entry(&e->request,e->b.work->room);
@@ -40,6 +41,10 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   /* Actual42CEF0[220] ->203174, then42D230. 220 takes the zero
    * bonus branch203578; flags1644 belong to the following motion selector. */
   static const uint16_t hp220[]={330,370,420,460,500,540,580,620};
+  /*42CEF0[221/222-200]->2031D4/20324C,42D250/270.
+   * Their zero-bonus203578 branch rejoins the same difficulty product. */
+  static const uint16_t hp221[] = {380, 420, 480, 510, 550, 590, 630, 670};
+  static const uint16_t hp222[] = {430, 470, 520, 560, 600, 640, 680, 720};
   /* Original 42CEF0 sends runtime227/228/229 to202C04, then the same
    * 42D110 rank table and elite17C1 flag. Bonus table42D2F0 defaults to0. */
   const uint32_t runtime_dependency=word(p,0x564);
@@ -58,7 +63,8 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   const int em06=r200&&runtime_dependency==0x206;
   const int em06_boss=r200&&(runtime_dependency==0x208||runtime_dependency==0x20b||runtime_dependency==0x21c);
   const uint16_t *hp=hp200;
-  if(devil)hp=hp220;
+  if(devil)hp=e->b.work->room==0x804&&runtime_dependency==0x221?hp221:
+               e->b.work->room==0x804&&runtime_dependency==0x222?hp222:hp220;
   else if(exchange)hp=hp227;
   else if(em06)hp=hp206;
   else if(r200&&runtime_dependency==0x205)hp=hp205;

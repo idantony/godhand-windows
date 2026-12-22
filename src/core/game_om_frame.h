@@ -122,6 +122,7 @@ const gh_om_factory *gh_om325_break_factory(const gh_actor_model *);
 int gh_om410_r801_configured_drop_owner(const gh_om_frame_state *,const gh_om_box_item_drop *,const gh_title_player_view *);
 const gh_om_factory *gh_om30a_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om33f_break_factory(const gh_actor_model *);
+const gh_om_factory *gh_om42e_r703_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om305_break_factory(const gh_actor_model *,int retained);
 const gh_om_factory *gh_om304_break_factory(const gh_actor_model *);

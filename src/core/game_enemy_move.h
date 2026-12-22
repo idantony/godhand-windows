@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ENEMY_MOVE_H
 #define GH_GAME_ENEMY_MOVE_H
 #include "game_enemy_damage.h"
+#include "game_enemy_em1f_clone.h"
 #include "game_camera_follow.h"
 /* Caller must resolve the live EMS model before passing the raw action argument. */
 int gh_enemy_r804_hold56_prompt_002376c0(const gh_actor_model *,const void *argument);
@@ -97,6 +98,8 @@ typedef struct gh_enemy202_move {
     gh_motion_sound_request r704_periodic_sound;
     uint8_t r704_periodic_stage,r704_periodic_delay;
     struct gh_enemy_ems *enemies;
+    gh_enemy_em1f_clone_call split_spawn;
+    uint8_t split_count, split_cursor;
     gh_om_runtime_create projectile_create[2];
     float r801_a6_velocity[3];
     uint8_t r801_a6_variants[4],r801_a6_shot_index,r801_a6_shot_count,r801_a6_rank_checked,r801_a6_choice_drawn,r801_a6_choice_bit;

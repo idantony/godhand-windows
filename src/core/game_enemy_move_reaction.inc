@@ -2145,9 +2145,16 @@ static gh_actor_motion_status prepare_street_transform(gh_enemy202_move *s,const
     /* 260054..8C: ordinary chapters >=3 keep all three original
      * remainder choices. The early street override does not apply R400. */
     if (!dependency) {
-      if (entry->b.work->room != 0x400 || heat_category(s) != 1 || !r400_death_owner(s, p))
+      const int em79_wall = entry->b.work->room == 0x804 && s->pending_ai_pc == 0x2508d8 &&
+                            half(p + 0x2f4) == 0x401 && p[0x2f6] == 5 && !half(p + 0x54a) &&
+                            gh_r804_entry_binding(&s->runtime.motion->b) && registered_late19_wall(s, p);
+      if (!em79_wall && (entry->b.work->room != 0x400 || heat_category(s) != 1 || !r400_death_owner(s, p)))
         return stop(s, 0x260014, GH_ACTOR_MOTION_UNSUPPORTED);
+      /*260054..8C: the resource remains220; its three MD dependencies
+       * come from this one original draw.2600C0 only downgrades222 in
+       * chapters below three; R804's native chapter byte is eight. */
       dependency = 0x220u + draw % 3u;
+      if(((const uint8_t *)entry->b.work)[0x5b1]<3&&dependency==0x222)dependency=0x221;
     }
     s->death_transform_request=(gh_enemy_request){
         .object_kind=0x220,.dependency_kind=(uint16_t)dependency,.yaw_bits=word(p+0x104),
@@ -2214,6 +2221,9 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     gh_game_init_state *manager=entry->b.init;
+    const int em79_wall=caller_flags==0x01000000u&&s->pending_ai_pc==0x2508d8&&
+        half(p+0x2f4)==0x401&&p[0x2f6]==5&&!half(p+0x54a)&&word(p+0x564)==0x279&&
+        gh_r804_entry_binding(&s->runtime.motion->b)&&registered_late19_wall(s,p);
     *original_return=0;
     if(!s->pending_transform_resource){
         /* 25FE70..90 allows one live devil through rank two, then two. 25FEC0
@@ -2230,9 +2240,10 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
               registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
         if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
            entry->object.view.bytes!=p||!entry->published||!registered_motion(&s->runtime)||
-           entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2&&!md1&&!(caller_flags==0&&r400_death_owner(s,p)))||
+           entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2&&!md1&&!em79_wall&&!(caller_flags==0&&r400_death_owner(s,p)))||
            !(word(p+0x16d0)&0x200u)||(word(p+0x16d4)&0x1000000u)||
-           manager->enemies[0x53e]||(rank!=1&&rank!=2&&rank!=3&&!(md2&&rank==5&&entry->b.work->room==0x101)))
+           manager->enemies[0x53e]||(rank!=1&&rank!=2&&rank!=3&&
+             !(em79_wall&&rank>=1&&rank<=5)&&!(md2&&rank==5&&entry->b.work->room==0x101)))
             return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t total=0;
         for(uint32_t dep=0x220;dep<=0x223;++dep){
@@ -2256,12 +2267,12 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         const unsigned rank=heat_category(s);
         const int top=rank==5&&entry->b.work->room==0x101&&
             (md2_exhaustion_landed(s,p)||carrier_landed(s,p));
-        if(!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
+        if(!em79_wall&&!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
            (entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3&&!top)))
             return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t flags=caller_flags;
         if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
-        const gh_actor_motion_status status=prepare_street_transform(s,p,flags,entry->b.work->room==0x400?0u:top?0x221:0x220);
+        const gh_actor_motion_status status=prepare_street_transform(s,p,flags,(em79_wall||entry->b.work->room==0x400)?0u:top?0x221:0x220);
         if(status)return status;
         s->transform_submit_stage=1;
     }

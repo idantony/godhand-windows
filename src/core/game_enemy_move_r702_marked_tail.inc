@@ -1,11 +1,25 @@
 /*2714E8 follows290770 in the SAME Move. The registered predicate is
  * correctly false now; only the original marked/unlinked zero-spring tail
  * is valid until physical mode3 destruction. */
+#include "game_enemy_move_r702_armed_body_marked.inc"
 static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r702_armed_body_marked_no_spring(s,p))return 1;
   const gh_enemy_actor *a = s ? s->enemy : NULL;
   const gh_enemy_entry *e = a ? &a->entry : NULL;
   const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  /* The standing-body death has no player Take19 ledger. Its own source
+  * witness was captured at25EA54 before1760/1768 C1 and native release. */
+  const int body25 = e && e->request.dependency_kind == 0x225 &&
+                     (e->request.entry_number == 7 || e->request.entry_number == 10);
+  const unsigned body_row = body25 ? 0x1338u : 0x1760u;
+  const int body = e && m && p && s->wait_resource.owner &&
+                   (e->request.dependency_kind == 0x224 || body25) && e->resource.bytes &&
+                   e->resource.file_extent >= body_row + 16 && m->b.resource == e->resource.bytes &&
+                   m->b.resource_bytes == e->resource.file_extent && word(p + 0x17ac) > 0 &&
+                   word(p + 0x17ac) <= 10 && word(p + 0x17b4) == 10 &&
+                   (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, body_row) ||
+                    gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, body_row + 8));
   if (!e || s->runtime.entry != e || m != &a->motion.motion || !e->b.work || e->b.work->room != 0x702 ||
       s->stage != 8 || s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
       s->death_fade_phase != 11 || s->substate67_stage != 17 || e->request.object_kind != 0x21e ||
@@ -17,10 +31,11 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
       word(p + 0x2f4) != 0x40202u || !(word(p + 0x250) & 0x80000000u) || half(p + 0x54a) ||
       (word(p + 0x16d4) & 0x101002u) != 2u || p[0x531] != 0xff || !(half(p + 0x62c) & 4u) ||
       a->hitareas.created[0] || word(p + 0x698) || a->solids.unit || a->tail.springs_ready ||
-      a->tail.spring_records.pointer || word(p + 0x1860) || !a->late19.valid || !s->player ||
-      a->late19.source != s->player || a->late19.source_bytes != s->player->bytes ||
-      a->late19.before != word(p + 0x17ac) || a->late19.power != word(p + 0x17b4) || !a->late19.before ||
-      a->late19.before > a->late19.power || (a->late19.power != 10 && a->late19.power != 20) ||
+      a->tail.spring_records.pointer || word(p + 0x1860) ||
+      (!body && (!a->late19.valid || !s->player || a->late19.source != s->player ||
+                 a->late19.source_bytes != s->player->bytes || a->late19.before != word(p + 0x17ac) ||
+                 a->late19.power != word(p + 0x17b4) || !a->late19.before ||
+                 a->late19.before > a->late19.power || (a->late19.power != 10 && a->late19.power != 20))) ||
       m->original_call.complete || !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits ||
       m->blend_frames != 5 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] || half(p + 0x434) != m->flags ||
       !p[0x436] || !m->motion.frames || number(word(p + 0x430)) != (float)(m->motion.frames - 1) ||
@@ -41,16 +56,15 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
         word(branch + 8) != 0x1060001cu)
       return 0;
   }
-  const gh_object_source_witness *x = &a->late19.resource, *y = &e->resource.source;
+ const gh_object_source_witness *x=body?&s->wait_resource:&a->late19.resource,*y=&e->resource.source;
   if (!x->owner || x->owner != y->owner || x->owner_identity != y->owner_identity ||
       x->generation != y->generation || x->bytes != y->bytes || x->size != y->size || x->kind != y->kind ||
       gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))
     return 0;
   if (e->request.dependency_kind == 0x224)
-    return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x17b0) ||
-           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x17b8);
+  return body||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x17b0)||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x17b8);
   if (e->request.dependency_kind == 0x225)
-    return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1390) ||
+    return body || gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1390) ||
            gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1398);
   return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x370) ||
          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x378) ||

@@ -9,7 +9,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
  gh_enemy_entry*e=timers->nodes->solids->shadow->pose->motion->hp->tail->entry;uint8_t*p=e->object.view.bytes;
  const int r104_boss=gh_enemy203_is_boss_entry(&e->request,e->b.work->room);
  const int r103_boss=gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2;
- const int r200=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
+ const int em1f_clone=gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model);
+ const int r200=em1f_clone||gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
     (gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number);
  const uint32_t dependency=e->request.dependency_kind;
  const int devil=gh_enemy_entry_has_registered_transform_resource(e);
@@ -148,8 +149,23 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
  }
  if (s->stage == 1) {
    unsigned room = (uint16_t)e->b.work->room;
-   if (room >= 0x803 && room <= 0x805 && !gh_enemy_mixed_is_cem00_entry(&e->request, room) &&
-       !(room==0x804&&dependency==0x279&&gh_late_boss_placement(&e->request,room))) {
+   const gh_enemy_entry *parent = e->transform_owner ? e->transform_owner->parent : NULL;
+   const int r804_child = room == 0x804 && devil && dependency >= 0x220 && dependency <= 0x222 &&
+                          gh_enemy_entry_is_registered_transform(e) && parent &&
+                          parent->request.object_kind == 0x279 &&
+                          gh_late_boss_placement(&parent->request, room);
+   if (r804_child) {
+     /*42F3D0[220/221/222-200]->206778;206794 calls274140
+      * only in rooms803..805, before the original speed selection. */
+     uint32_t pc = 0;
+     const gh_actor_model_status status = gh_enemy_set_no_lost_00274140(&e->initialize.model.model, &pc);
+     if (status) {
+       s->frontier = pc ? pc : 0x274140;
+       return GH_ACTOR_MOTION_UNSUPPORTED;
+     }
+   }
+   if (room >= 0x803 && room <= 0x805 && !r804_child && !gh_enemy_mixed_is_cem00_entry(&e->request, room) &&
+       !(room == 0x804 && dependency == 0x279 && gh_late_boss_placement(&e->request, room))) {
      s->frontier = 0x274140;
      return GH_ACTOR_MOTION_UNSUPPORTED;
    }
@@ -274,6 +290,15 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
      uint32_t flags = word(p, 0x16d4) | 0x1000u;
      memcpy(p + 0x16d4, &flags, 4);
      speed = 0x3f800000u; /*42F5B0[265-200]->206C50, no rank product.*/
+   }
+   if (devil && e->b.work->room == 0x804 && (dependency == 0x221 || dependency == 0x222)) {
+     /*42F5B0:206B4C/206B5C select1.25/1.5, then206CC8
+      * multiplies the existing rank factor with EE ChopZero. */
+     const uint64_t factor = dependency == 0x221 ? UINT64_C(0xa00000) : UINT64_C(0xc00000);
+     const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * factor;
+     const unsigned normalized = (unsigned)(product >> 47);
+     speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+             ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
    }
    memcpy(p + 0x76c, &speed, 4);
    s->stage = 2;

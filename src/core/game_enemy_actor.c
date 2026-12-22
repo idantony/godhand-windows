@@ -119,12 +119,25 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
  }
  if(s->stage==1){gh_actor_model_status status=gh_enemy_entry_continue_002022d0(&s->tail,&s->entry,s->b.cockpit);if(status!=GH_ACTOR_MODEL_UNSUPPORTED||s->tail.frontier!=0x202b88||s->tail.stage!=3)return stop(s,s->tail.frontier,GH_ACTOR_MOTION_UNSUPPORTED);s->stage=2;}
  if(s->stage==2){gh_actor_model_status status=gh_enemy_hp_initialize_00202b88(&s->hp,&s->tail,s->b.numeric_policy);if(status!=GH_ACTOR_MODEL_UNSUPPORTED||s->hp.frontier!=0x2036b0||s->hp.stage!=1)return stop(s,s->hp.frontier,GH_ACTOR_MOTION_UNSUPPORTED);s->stage=3;}
- if(s->stage==3){gh_actor_motion_status status=gh_enemy_motion_initialize_002036b0(&s->motion,&s->hp,s->b.ik,s->b.effect,s->b.effect_context);
-  if(status==GH_ACTOR_MOTION_UNSUPPORTED&&s->motion.frontier==0x306528&&s->motion.stage==2&&s->request.dependency_kind==0x26a){
-   gh_actor_motion_status effect=em6a_entry_effect(s);
-   if(effect)return stop(s,s->spawn_effect.frontier?s->spawn_effect.frontier:0x306528,effect);
-  }
-  if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->motion.frontier!=0x157c18||s->motion.stage!=2)return stop(s,s->motion.frontier,status);s->stage=4;}
+ if (s->stage == 3) {
+   if (!s->motion.stage && gh_enemy_entry_model_is_em1f_clone(&s->entry.initialize.model.model)) {
+     uint32_t pc = 0;
+     if (!s->b.solids ||
+         gh_collision_solid_set_enabled_001351d8(s->b.solids, &s->entry.object.view, 0, &pc))
+       return stop(s, pc ? pc : 0x1351d8, GH_ACTOR_MOTION_UNSUPPORTED);
+   }
+   gh_actor_motion_status status =
+       gh_enemy_motion_initialize_002036b0(&s->motion, &s->hp, s->b.ik, s->b.effect, s->b.effect_context);
+   if (status == GH_ACTOR_MOTION_UNSUPPORTED && s->motion.frontier == 0x306528 && s->motion.stage == 2 &&
+       s->request.dependency_kind == 0x26a) {
+     gh_actor_motion_status effect = em6a_entry_effect(s);
+     if (effect)
+       return stop(s, s->spawn_effect.frontier ? s->spawn_effect.frontier : 0x306528, effect);
+   }
+   if (status != GH_ACTOR_MOTION_UNSUPPORTED || s->motion.frontier != 0x157c18 || s->motion.stage != 2)
+     return stop(s, s->motion.frontier, status);
+   s->stage = 4;
+ }
  if(s->stage==4){if(!s->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);int ended;gh_actor_motion_status status=gh_enemy_motion_initial_step_00204abc(&s->motion,*s->b.canonical_rate,s->b.entry.policy,&ended);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->motion.frontier!=0x152a20||s->motion.stage!=4)return stop(s,s->motion.frontier,status);s->stage=5;}
  if(s->stage==5){gh_motion_solve_bindings solve={.model=&s->entry.initialize.model.model,.work=s->b.entry.work,.actors=s->b.actors,.ray=s->b.ray,.context=s->b.ray_context,.ik_globals=s->b.ik,.atan_coeff=s->b.atan_coeff};gh_actor_motion_status status=gh_enemy_pose_initialize_00204af8(&s->pose,&s->motion,&solve,s->b.entry.policy);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->pose.frontier!=0x14ef50||s->pose.stage!=3)return stop(s,s->pose.frontier,status);s->stage=6;}
  if(s->stage==6){gh_actor_motion_status status=gh_enemy_shadow_initialize_00204b10(&s->shadow,&s->pose);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->shadow.frontier!=0x204b4c||s->shadow.stage!=1)return stop(s,s->shadow.frontier,status);s->stage=7;}
@@ -164,7 +177,8 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
   /*42F830[dep-208]:21F->206F78,279->206F40. The original
    * clone bit skips only21F's HUD call;616 is set in both branches. */
   const int em1f_middle = s->request.object_kind == 0x21f && s->request.dependency_kind == 0x21f &&
-                          gh_enemy_stage7_is_cem00_entry(&s->request, s->b.entry.work->room) &&
+                          (gh_enemy_stage7_is_cem00_entry(&s->request, s->b.entry.work->room)||
+                           gh_enemy_entry_model_is_em1f_clone(&s->entry.initialize.model.model)) &&
                           s->b.entry.work->room == 0x703;
   const int em79_middle = late && late->dependency == 0x279 && s->b.entry.work->room == 0x804;
   if (em1f_middle || em79_middle) {

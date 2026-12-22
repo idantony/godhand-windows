@@ -20,6 +20,8 @@
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r702_lethal19_death.h"
+#include "game_actor_motion_r702_armed_body_death.h"
+#include "game_actor_motion_r702_corpse19.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
@@ -269,6 +271,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
  if(gh_late19_bound_death(s))return admitted|8u;
+ if(gh_r702_corpse19_bound(s))return admitted|8u;
+ if(gh_r702_armed_body_bound_death(s))return admitted|8u;
  if(gh_r702_19_bound_death(s))return admitted|8u;
  if(gh_r702_19_bound_wall(s)||gh_r702_19_wall_tail(s))return admitted|8u;
  if(gh_r702_19_bound_recoil(s)||gh_r702_19_landing_tail(s))return admitted|8u;

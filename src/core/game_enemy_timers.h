@@ -51,6 +51,8 @@ gh_actor_motion_status gh_enemy_timers_drop_room_weapon_0026b1e8(gh_enemy_timers
 gh_actor_motion_status gh_enemy_timers_release_room_weapon(gh_enemy_timers *);
 /* Drop only a previously transferred and fully retired weapon companion. */
 gh_actor_motion_status gh_enemy_timers_finish_held_retirement(gh_enemy_timers *);
+gh_actor_motion_status gh_enemy_timers_break_r804_362_001d0818(gh_enemy_timers *,gh_enemy_entry *,
+ gh_motion_sound_consumer,void *,uint32_t *);
 gh_actor_motion_status gh_enemy_timers_release_native(gh_enemy_timers *);
 #ifdef __cplusplus
 }

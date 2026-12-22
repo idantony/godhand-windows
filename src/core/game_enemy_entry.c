@@ -205,11 +205,28 @@ int gh_enemy_entry_model_is_r105_em27(const gh_actor_model *model)
  return model&&model->work&&model->work->room==0x105&&gh_enemy_entry_model_is_placed_em27(model);
 }
 
+static int em1f_same_source(const gh_object_source_witness *a, const gh_object_source_witness *b)
+{
+  return a->owner && a->owner == b->owner && a->owner_identity == b->owner_identity &&
+         a->generation == b->generation && a->bytes == b->bytes && a->size == b->size && a->kind == b->kind;
+}
+static int em1f_clone_resource(const gh_enemy_entry *e)
+{
+  const gh_enemy_em1f_parent *p = &e->em1f_parent;
+  return p->entry && p->object && p->view && p->handle && p->pools == e->b.pools && p->work == e->b.work &&
+         p->init == e->b.init && e->argument == p->handle && e->initialize.entry_parent == p->view &&
+         e->resource.kind == 0x21f && e->resource.file_extent_known &&
+         e->resource.file_extent == 1312256u && em1f_same_source(&p->source, &e->resource.source) &&
+         !gh_game_objects_validate_source(p->source.owner, &p->source, e->resource.bytes,
+                                          e->resource.file_extent);
+}
+
 static int entry_model_resource_matches(const gh_actor_model *model,int unlinked)
 {
  if(!entry_model_matches(model,unlinked))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_object_view *resource=&entry->resource;
+ if(gh_enemy_em1f_clone_request(&entry->request,entry->b.work->room)&&!em1f_clone_resource(entry))return 0;
  gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
  if(!holder||!resource->bytes||!resource->file_extent_known||!resource->file_extent||
     resource->file_extent>resource->size||resource->kind!=entry->request.object_kind||
@@ -225,6 +242,59 @@ static int entry_model_resource_matches(const gh_actor_model *model,int unlinked
 int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
 {
  return entry_model_resource_matches(model,0);
+}
+
+int gh_enemy_entry_is_em1f_primary(const gh_enemy_entry *e)
+{
+  if (!e || !e->b.work || e->b.work->room != 0x703 || !e->b.init || e->request.object_kind != 0x21f ||
+      e->request.dependency_kind != 0x21f || e->request.flags || e->request.dependency_flags ||
+      e->request.appearance || e->request.entry_number || e->initialize.model.occurrence ||
+      e->initialize.model.model.part_count != 29 || e->resource.file_extent != 1312256u ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model))
+    return 0;
+  const uint8_t *p = e->object.view.bytes;
+  return p[0x615] && !(word(p, 0x16d4) & 0x100000u) && e->b.init->enemy_em1f_primary == &e->object;
+}
+const gh_title_player_view *gh_enemy_em1f_clone_parent(const gh_enemy_entry *e)
+{
+  if (!e || !e->b.work || !gh_enemy_em1f_clone_request(&e->request, e->b.work->room))
+    return NULL;
+  const gh_enemy_em1f_parent *p = &e->em1f_parent;
+  if (!p->entry || !p->object || !p->view || !p->handle || p->pools != e->b.pools || p->init != e->b.init ||
+      p->work != e->b.work || e->argument != p->handle)
+    return NULL;
+  void *registered = NULL;
+  /* Resolve before touching a parent owner which may have retired. */
+  if (gh_room_object_lookup(e->b.pools, p->handle, GH_ROOM_OBJECT_ENEMY, p->entry, &registered) ||
+      registered != p->object)
+    return NULL;
+  const gh_enemy_entry *parent = p->entry;
+  if (&parent->object != p->object || &parent->object.view != p->view || parent->handle != p->handle ||
+      parent->b.pools != p->pools || parent->b.init != p->init || parent->b.work != p->work ||
+      !gh_enemy_entry_is_em1f_primary(parent) || !em1f_same_source(&p->source, &parent->resource.source))
+    return NULL;
+  return p->view;
+}
+/* Movement, attack and cue tables run on the primary and its registered
+ * 260890 children. Creation and damage retain separate rules. */
+int gh_enemy_entry_is_em1f_combatant(const gh_enemy_entry *e)
+{
+  if (!e || !e->b.work || e->b.work->room != 0x703 || e->request.object_kind != 0x21f)
+    return 0;
+  return gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) ||
+         (gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model) && gh_enemy_em1f_clone_parent(e));
+}
+int gh_enemy_entry_model_is_em1f_clone(const gh_actor_model *model)
+{
+  if (!model || !model->enemy_entry || !model->work || model->work->room != 0x703 ||
+      !gh_enemy_em1f_clone_request(&model->enemy_entry->request, 0x703) || model->part_count != 29 ||
+      model->enemy_entry->initialize.model.occurrence ||
+      !gh_enemy_entry_model_has_registered_resource(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  return word(p, 0x1644) == e->request.flags && !word(p, 0x164c) && p[0x1650] == e->request.appearance &&
+         p[0x1651] == 0xff && word(p, 0x628) == e->em1f_parent.handle;
 }
 
 int gh_enemy_entry_model_has_r400_death_tail_resource(const gh_actor_model *model)
@@ -470,6 +540,9 @@ typedef enum { ORDINARY_ENTRY, HEAVY_ENTRY, DEVIL_ENTRY, SCENERY_ENTRY, EM3031_E
 static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry_bindings*b,const gh_enemy_request*r,int32_t kind,uint32_t argument,int*ready,entry_profile profile){
  if(!s||!b||!ready||!b->init||!b->pools||!b->room_objects||!b->global_objects||!b->work||!b->room_heap||!b->packet_heap||!b->fog_rgb||!b->factory_serial||!b->scenario14||!b->save.bytes)return GH_ACTOR_MODEL_ARGUMENT;
  *ready=0;if(!r||kind< -1)return GH_ACTOR_MODEL_OK;
+ if(gh_enemy_em1f_clone_request(r,b->work->room)&&
+    (profile!=ORDINARY_ENTRY||kind||argument!=s->em1f_parent.handle||
+     !gh_enemy_em1f_clone_parent(s)))return fail(s,0x2905d0);
  if(profile==HEAVY_ENTRY){
   if((b->work->room==0x300||b->work->room==0x304||b->work->room==0x305)&&
      !gh_enemy2a2_is_stage3_entry(r,b->work->room))return fail(s,0x2905d0);
@@ -493,6 +566,7 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
  }else if(!gh_enemy204_is_r103_entry(r,b->work->room)&&
      !gh_enemy203_is_r104_entry(r,b->work->room)&&!gh_enemy203_is_r202_entry(r,b->work->room)&&
      !gh_enemy_is_cem00_placement(r,b->work->room)&&
+     !gh_enemy_em1f_clone_request(r,b->work->room)&&
      (r->object_kind!=0x202||(r->dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(r,b->work->room))))
   return fail(s,0x2905d0);
  if(s->stage&&(s->b.init!=b->init||s->b.pools!=b->pools||s->b.work!=b->work||s->b.room_objects!=b->room_objects||s->b.global_objects!=b->global_objects||s->manager_kind!=kind||s->argument!=argument||s->b.room_heap!=b->room_heap||s->b.packet_heap!=b->packet_heap||s->b.factory_serial!=b->factory_serial||!same_request(&s->request,r)))return GH_ACTOR_MODEL_BUSY;

@@ -2136,8 +2136,10 @@ static gh_actor_motion_status advance_devil_wait_00257e90(gh_enemy202_move *s,ui
 
 /* 431244 -> 20B778 selects this flinch even at zero HP. The landed
  * MD2 keeps the 200 side of 259630, with its own new mirror draw. */
+#include "game_enemy_move_r702_corpse19.inc"
 static int arena_landed_wave(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r702_corpse19_landed(s,p))return 1;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *m=s->runtime.motion;
     if(!s->enemy||entry!=&s->enemy->entry||entry->object.view.bytes!=p||
@@ -2175,13 +2177,20 @@ static gh_actor_motion_status advance_landed_wave_00259548(gh_enemy202_move *s,u
     if(s->state1_phase<TAIL&&!arena_landed_wave(s,p))return stop(s,0x259548,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==ENTER){
         if(!p[0x2f6]){
+          const int corpse = r702_corpse19_landed(s, p);
+          /*446F50[224-209] ->274108 returns0: the real EM24 keeps
+             * its current mirror. Do not consume the MD0/MD2 mirror draw. */
+          if (!corpse) {
             uint32_t draw;
-            if(gh_game_mt_next_0030f348(&s->enemy->entry.b.init->random,&draw))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            p[0x17c3]=(uint8_t)(draw&1);
+            if (gh_game_mt_next_0030f348(&s->enemy->entry.b.init->random, &draw))
+              return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+            p[0x17c3] = (uint8_t)(draw & 1);
+          }
             /* 2595E8 defaults to 608/60C for the MD0 SEQ200 landing.
              * 259630 selects B1C/B20 for the MD2 instead. */
-            s->reaction_resource_offset=word(p+0x564)==0x200?0x608:0xb1c;
+            /*442E30[224-205] ->25973C: original EM24 pair. */
+            s->reaction_resource_offset=corpse?((half(p+0x3ac)&0x200u)?0x1798:0x17a0):
+                word(p+0x564)==0x200?0x608:0xb1c;
             s->state1_phase=BIND;
         }else s->state1_phase=DISABLE;
     }

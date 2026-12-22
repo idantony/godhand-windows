@@ -16,6 +16,7 @@ static inline int gh_enemy_em27_ordinary_sweep_flags(unsigned flags)
 size_t gh_enemy_chase_motion_row_00213ea8(uint32_t dependency);
 int gh_enemy221_transform_profile(uint16_t room,uint32_t flags);
 int gh_enemy220_transform_request(const gh_enemy_request *,uint16_t room);
+int gh_enemy_em1f_clone_request(const gh_enemy_request *,uint16_t room);
 
 /* Bounded actual R100 row2 profile for shared EM202 initialization. */
 int gh_enemy202_is_row2_profile(const gh_enemy_request *);

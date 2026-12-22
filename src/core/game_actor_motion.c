@@ -16,6 +16,8 @@
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r702_lethal19_death.h"
+#include "game_actor_motion_r702_armed_body_death.h"
+#include "game_actor_motion_r702_corpse19.h"
 #include "game_actor_motion_r801_wait.h"
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a29.h"
@@ -1285,6 +1287,7 @@ int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
 
 int gh_actor_motion_bound_landed_wave(const gh_actor_motion *m)
 {
+ if(gh_r702_corpse19_bound(m))return 1;
  if(!m)return 0;
  const int side=gh_actor_motion_registered_md0_wave_counter(&m->b)&&
     m->b.work->room==0x101&&m->b.model->root.bytes[0x1650]==6;
@@ -2371,6 +2374,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_mixed_app35.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
+#include "game_actor_motion_em1f_clone.h"
 
 static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
                                        uint32_t start, unsigned blend, uint16_t flags)
@@ -2378,7 +2382,7 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   if (!e || !b->work || b->work->room != 0x703 || m->work != b->work ||
-      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) || e->request.dependency_kind != 0x21f ||
+      !gh_enemy_entry_is_em1f_combatant(e) || e->request.dependency_kind != 0x21f ||
       m != &e->initialize.model.model || !gh_enemy_entry_model_has_registered_resource(m) ||
       !m->root.bytes || m->root.size < 0x17c4 || e->object.view.bytes != m->root.bytes ||
       (half(m->root.bytes + 0x2f4) != 0x1500 && half(m->root.bytes + 0x2f4) != 0x1600) || m->root.bytes[0x2f6] > 1 || m->root.bytes[0x2f7] ||
@@ -2399,6 +2403,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(gh_em1f_clone_initial_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em1f_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (b->model->root.bytes && b->model->root.size > 0x17c3 && b->model->root.bytes[0x2f4] == 1 &&
      b->model->root.bytes[0x2f5] == 4) {
@@ -2418,11 +2423,44 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      !b->model->root.bytes[0x2f7] && !b->model->root.bytes[0x17c3] && !start && blend == 3 && !flags &&
      motion == rd(b->resource + 0x3538) && candidate == rd(b->resource + 0x353c))
    return 1;
+ /* 245DB8: 8B scatter settles into the common idle row. */
+ if (b && b->model && b->model->root.bytes && b->model->root.size > 0x17c3 &&
+     (gh_em1f_recoil_effect_resource(b->model) || gh_enemy_entry_model_is_em1f_clone(b->model)) &&
+     b->work == b->model->work && b->model->enemy_entry &&
+     b->resource == b->model->enemy_entry->resource.bytes && b->resource_bytes == 1312256u &&
+     !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&
+     !b->borrowed_resource_handle && half(b->model->root.bytes + 0x2f4) == 0x8b00 &&
+     b->model->root.bytes[0x2f6] == 3 && b->model->root.bytes[0x2f7] < 5 && !b->model->root.bytes[0x17c3] &&
+     !start && blend == 3 && !flags && motion == rd(b->resource + 0x3418) &&
+     candidate == rd(b->resource + 0x341c))
+   return 1;
+ if (b && b->model && gh_em1f_recoil_effect_resource(b->model) && b->work == b->model->work &&
+     b->resource == b->model->enemy_entry->resource.bytes && b->resource_bytes == 1312256u &&
+     !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&
+     !b->borrowed_resource_handle && half(b->model->root.bytes + 0x2f4) == 0x8b00 &&
+     (b->model->root.bytes[0x2f6] == 4 || b->model->root.bytes[0x2f6] == 5) &&
+     !b->model->root.bytes[0x2f7] && !b->model->root.bytes[0x17c3] && !start && blend == 3 && !flags &&
+     motion == rd(b->resource + 0x3544) &&
+     (candidate == rd(b->resource + 0x3548) || candidate == rd(b->resource + 0x354c)))
+   return 1;
+ if (b && b->model && gh_enemy_entry_model_is_em1f_clone(b->model) && b->work == b->model->work &&
+     b->model->enemy_entry && b->resource == b->model->enemy_entry->resource.bytes &&
+     b->resource_bytes == 1312256u && !b->borrowed_resource_owner && !b->borrowed_resource_entry &&
+     !b->borrowed_resource_pools && !b->borrowed_resource_handle && !start && blend == 10 && !flags) {
+   const uint8_t *p = b->model->root.bytes;
+   if (!half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] && !p[0x17c3]) {
+     const unsigned off = gh_enemy_home_row(0x21f, p[0x2f6] >= 2, 1, 0);
+     if (motion == rd(b->resource + off) && candidate == rd(b->resource + off + 4))
+       return 1;
+   }
+ }
  if(r703_em1f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r702_corpse19_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r702_armed_body_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_wall_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3064,6 +3102,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(gh_em1f_clone_initial_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 2151E8 seeks four samples into 205's variant-zero rear evade. */

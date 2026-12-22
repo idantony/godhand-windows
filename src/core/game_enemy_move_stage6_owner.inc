@@ -7,6 +7,7 @@ static int registered_stage6_owner(const gh_enemy202_move *s,const uint8_t *p)
  if (!e || !e->b.work || e->object.view.bytes != p || e->object.view.size < 0x1978 ||
      !(gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room) ||
        gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
+       gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model) ||
        gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room) ||
        gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)) ||
      s->runtime.entry != e || s->runtime.motion != m || !registered_motion(&s->runtime) ||

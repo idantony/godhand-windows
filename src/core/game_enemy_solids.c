@@ -16,7 +16,8 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
  if(gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2)
   boss_slot=e->b.init->enemy_r103_boss+e->request.entry_number;
  const int em1f=e->request.object_kind==0x21f&&e->request.dependency_kind==0x21f&&
-  gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room);
+  (gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room)||
+   gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model));
  const int r303_boss=gh_enemy278_is_r303_entry(&e->request,e->b.work->room);
  const int r302_boss=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
  const int em06_boss=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&

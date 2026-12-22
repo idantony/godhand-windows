@@ -56,7 +56,8 @@ static int stage5_model_row(const gh_title_player_view *root, const gh_boot_work
   r.dependency_flags = word(p, 0x164c);
   r.appearance = p[0x1650];
   r.entry_number = p[0x1651];
-  return gh_enemy_stage5_is_cem00_entry(&r, work->room)||gh_enemy_stage8_is_cem00_entry(&r,work->room)||gh_enemy_mixed_is_cem00_entry(&r,work->room);
+  return gh_enemy_stage5_is_cem00_entry(&r, work->room) || gh_enemy_stage8_is_cem00_entry(&r, work->room) ||
+         gh_enemy_mixed_is_cem00_entry(&r, work->room) || gh_enemy_em1f_clone_request(&r, work->room);
 }
 
 static int model_texture_exchange_supported(uint32_t dependency,uint32_t flags)

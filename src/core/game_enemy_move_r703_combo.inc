@@ -3,7 +3,7 @@ static int r703_em1f_combo_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s ? s->runtime.entry : NULL;
   if (!e || !s->enemy || s->pending_ai_pc != 0x21fd50 || !e->b.work || e->b.work->room != 0x703 ||
-      e->request.object_kind != 0x21f || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) ||
+      e->request.object_kind != 0x21f || !gh_enemy_entry_is_em1f_combatant(e) ||
       word(p + 0x564) != 0x21f || !registered_stage6_owner(s, p) || e->initialize.model.occurrence ||
       e->resource.file_extent != 1312256u || !positive_hp(p) || p[0x17c3] > 1 || p[0x2f7] ||
       word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x704) || s->runtime.timers->held ||

@@ -42,11 +42,11 @@ static int r703_em1f_melee_voice(const struct voice *v, const gh_sequence_sound_
   const gh_enemy_entry *e = model->enemy_entry;
   const gh_actor_motion *m = model->motion_owner;
   const uint8_t *a=model->root.bytes;
-  const int split=e&&a&&w(a+0x2f4)==0x18b00u&&!a[0x17c3]&&a[0x615]&&
+  const int split=e&&a&&(w(a+0x2f4)==0x18b00u||w(a+0x2f4)==0x58b00u)&&!a[0x17c3]&&a[0x615]&&
     e->b.init&&e->b.init->enemy_em1f_primary==&e->object;
   if (!e || !m || !o || model != &e->initialize.model.model || !model->work || model->work != e->b.work ||
       model->work->room != 0x703 || e->request.object_kind != 0x21f || model->part_count != 29 ||
-      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) || e->initialize.model.occurrence ||
+      !gh_enemy_entry_is_em1f_combatant(e) || e->initialize.model.occurrence ||
       !gh_enemy_entry_model_has_registered_resource(model) || e->resource.file_extent != 1312256u ||
       model->root.bytes != e->object.view.bytes || w(model->root.bytes + 0x564) != 0x21f ||
       (!split && w(model->root.bytes + 0x2f4) != 0x11500u && w(model->root.bytes + 0x2f4) != 0x11600u) || model->root.bytes[0x17c3] > 1 ||
@@ -63,18 +63,20 @@ static int r703_em1f_melee_voice(const struct voice *v, const gh_sequence_sound_
   static const struct {
     uint16_t row;
     uint8_t program, index, frame;
-  } calls[] = {{0x3538,6,0,3},{0x3538,30,1,1},{0x3538,31,2,1},{0x3514, 4, 0, 9},    {0x3514, 37, 1, 13},  {0x3520, 4, 0, 9},    {0x3520, 37, 1, 13},
-               {0x352c, 6, 0, 9},    {0x352c, 37, 1, 13},  {0x352c, 4, 2, 36},   {0x352c, 37, 3, 36},
-               {0x3564, 4, 0, 8},    {0x3564, 6, 1, 25},   {0x3564, 37, 3, 27},  {0x35ac, 4, 0, 11},
-               {0x35ac, 37, 1, 12},  {0x35ac, 4, 2, 25},   {0x35ac, 37, 3, 26},  {0x3550, 4, 0, 14},
-               {0x3550, 4, 1, 27},   {0x3550, 4, 2, 34},   {0x3550, 4, 3, 44},   {0x3550, 4, 4, 52},
-               {0x3550, 4, 5, 60},   {0x3550, 6, 6, 70},   {0x3550, 37, 7, 18},  {0x3550, 37, 8, 28},
-               {0x3550, 37, 9, 36},  {0x3550, 37, 10, 44}, {0x3550, 37, 11, 53}, {0x3550, 37, 12, 61},
-               {0x3550, 37, 13, 71}, {0x3570, 4, 0, 13},   {0x3570, 4, 1, 30},   {0x3570, 4, 2, 46},
-               {0x3570, 4, 3, 65},   {0x3570, 6, 4, 83},   {0x3570, 37, 5, 14},  {0x3570, 37, 6, 32},
-               {0x3570, 37, 7, 47},  {0x3570, 37, 8, 65},  {0x3570, 37, 9, 84}};
+  } calls[] = {{0x3544, 4, 1, 15},   {0x3544, 37, 2, 18},  {0x3538, 6, 0, 3},    {0x3538, 30, 1, 1},
+               {0x3538, 31, 2, 1},   {0x3514, 4, 0, 9},    {0x3514, 37, 1, 13},  {0x3520, 4, 0, 9},
+               {0x3520, 37, 1, 13},  {0x352c, 6, 0, 9},    {0x352c, 37, 1, 13},  {0x352c, 4, 2, 36},
+               {0x352c, 37, 3, 36},  {0x3564, 4, 0, 8},    {0x3564, 6, 1, 25},   {0x3564, 37, 3, 27},
+               {0x35ac, 4, 0, 11},   {0x35ac, 37, 1, 12},  {0x35ac, 4, 2, 25},   {0x35ac, 37, 3, 26},
+               {0x3550, 4, 0, 14},   {0x3550, 4, 1, 27},   {0x3550, 4, 2, 34},   {0x3550, 4, 3, 44},
+               {0x3550, 4, 4, 52},   {0x3550, 4, 5, 60},   {0x3550, 6, 6, 70},   {0x3550, 37, 7, 18},
+               {0x3550, 37, 8, 28},  {0x3550, 37, 9, 36},  {0x3550, 37, 10, 44}, {0x3550, 37, 11, 53},
+               {0x3550, 37, 12, 61}, {0x3550, 37, 13, 71}, {0x3570, 4, 0, 13},   {0x3570, 4, 1, 30},
+               {0x3570, 4, 2, 46},   {0x3570, 4, 3, 65},   {0x3570, 6, 4, 83},   {0x3570, 37, 5, 14},
+               {0x3570, 37, 6, 32},  {0x3570, 37, 7, 47},  {0x3570, 37, 8, 65},  {0x3570, 37, 9, 84}};
   for (unsigned i = 0; i < sizeof(calls) / sizeof(*calls); i++)
-    if (((calls[i].row==0x3550||calls[i].row==0x3570)==(w(model->root.bytes+0x2f4)==0x11600u)) &&
+    if ((calls[i].row==0x3544)==(w(model->root.bytes+0x2f4)==0x58b00u) &&
+        ((calls[i].row==0x3550||calls[i].row==0x3570)==(w(model->root.bytes+0x2f4)==0x11600u)) &&
         base == calls[i].program && o->record_index == calls[i].index && h(record) == calls[i].frame &&
         m->motion.offset == w(e->resource.bytes + calls[i].row) &&
         (m->sequence_offset == w(e->resource.bytes + calls[i].row + 4) ||

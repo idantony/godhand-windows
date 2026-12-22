@@ -3,13 +3,14 @@ static gh_actor_motion_status advance_r804_side4a_002349f8(gh_enemy202_move *s, 
 {
   enum { BIND = 210, PARAMS, TURN, SAMPLE, ROTATE, TRANSLATE, CHOOSE, WEAPON, CREATE, GIVE, FOLLOW };
   gh_enemy_actor *e = s->enemy;
+  const gh_enemy_weapon_init*broken=e?gh_enemy_timers_loose_weapon_runtime(&e->timers):NULL;
   gh_actor_motion *m = s->runtime.motion;
   uint32_t pc = 0;
   if (!e || s->runtime.entry != &e->entry || m != &e->motion.motion || s->runtime.timers != &e->timers ||
       e->entry.object.view.bytes != p || !gh_r804_entry_binding(&m->b) ||
       !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
       half(p + 0x2f4) != 0x4a00 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] > 1 || word(p + 0x6f0) ||
-      e->timers.loose || e->timers.room_weapon_handle)
+      (e->timers.loose&&(!broken||!gh_r804_broken362_model(&broken->model))) || e->timers.room_weapon_handle)
     return stop(s, 0x2349f8, GH_ACTOR_MOTION_UNSUPPORTED);
   gh_title_player_view *a = &e->entry.object.view;
   if (!s->substate67_stage) {
@@ -129,8 +130,7 @@ static gh_actor_motion_status advance_r804_side4a_002349f8(gh_enemy202_move *s, 
         put(p + 0x5f4, 0);
         s->substate67_phase = (uint8_t)((s->substate67_phase & 0x7fu) | (breaking ? 0x80u : 0u));
         s->substate67_stage = CREATE;
-        if (breaking)
-          return stop(s, 0x1d0818, GH_ACTOR_MOTION_UNSUPPORTED);
+        /* CREATE resumes the original1D0818 or26AA30 transaction below. */
       }
     } else
       put(p + 0x5f4, 1);
@@ -140,10 +140,13 @@ static gh_actor_motion_status advance_r804_side4a_002349f8(gh_enemy202_move *s, 
     }
   }
   if (s->substate67_stage == CREATE) {
+    gh_actor_motion_status z;
     if (s->substate67_phase & 0x80u)
-      return stop(s, 0x1d0818, GH_ACTOR_MOTION_UNSUPPORTED);
-    gh_actor_motion_status z = gh_enemy_timers_r804_362_0026aa30(&e->timers, &e->entry, e->b.actors,
-                                                                 e->b.weapon_scroll, &e->b.shapes);
+      z = gh_enemy_timers_break_r804_362_001d0818(&e->timers, &e->entry, m->b.sound, m->b.sound_context,
+                                                  &pc);
+    else
+      z = gh_enemy_timers_r804_362_0026aa30(&e->timers, &e->entry, e->b.actors, e->b.weapon_scroll,
+                                            &e->b.shapes);
     if (z)
       return stop(s, e->timers.frontier ? e->timers.frontier : 0x26aa30, z);
     put_half(p + 0x3ac, half(p + 0x3ac) & ~2u);
