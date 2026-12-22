@@ -114,9 +114,10 @@ static void verify_r206_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  }
  C(serial==37);
  verify_r206_shield_idle(live,&b);
- verify_r206_shield_landing(live,&b,&bundle,core,cn,elf,elf_bytes,0);
- verify_r206_shield_landing(live,&b,&bundle,core,cn,elf,elf_bytes,1);
- verify_r206_shield_landing(live,&b,&bundle,core,cn,elf,elf_bytes,2);
+ verify_r206_landing(live, &b, &bundle, core, cn, elf, elf_bytes, 7, 0x37500, 0);
+ verify_r206_landing(live, &b, &bundle, core, cn, elf, elf_bytes, 7, 0x37500, 1);
+ verify_r206_landing(live, &b, &bundle, core, cn, elf, elf_bytes, 7, 0x57400, 1);
+ verify_r206_landing(live, &b, &bundle, core, cn, elf, elf_bytes, 4, 0x37500, 0);
 #ifdef GH_TEST_R206_ENTRY
  verify_r206_shield_entry(owner,live,&b,&bundle,&room,elf,elf_bytes);
  verify_r206_body_collateral(owner,live,&b,&bundle,elf,elf_bytes);

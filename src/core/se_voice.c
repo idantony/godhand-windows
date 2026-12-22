@@ -4216,7 +4216,12 @@ static int r206_jump_voice(const struct voice *v, const gh_sequence_sound_proof 
   const unsigned dep = e ? e->request.dependency_kind : 0;
   const int shield = dep == 0x21a;
   const int drop = dep == 0x205;
-  const unsigned level = (shield || drop) ? 0x7f007f : dep == 0x20c && program == 5 ? 0x730073 : 0x7d007d;
+  /* EM01 jump 75 uses local 6 on frame 18, not jump 74's local 4. */
+  const int wall = dep == 0x201 && v->requested_program == 6;
+  const unsigned request = wall ? 6 : 4;
+  const unsigned level = (shield || drop)                                           ? 0x7f007f
+                         : (dep == 0x20c && program == 5) || (wall && program == 7) ? 0x730073
+                                                                                    : 0x7d007d;
   if (!model || !e || !model->work || model->work->room != 0x206 ||
       !gh_enemy_stage2_is_cem00_entry(&e->request, model->work->room) || e->request.object_kind != 0x20c ||
       (shield ? !gh_enemy_entry_model_requests_weapon(model, 0x366)
@@ -4224,11 +4229,11 @@ static int r206_jump_voice(const struct voice *v, const gh_sequence_sound_proof 
               : ((dep != 0x201 && dep != 0x20c) || e->request.appearance || e->request.entry_number > 5 ||
                  e->request.entry_number == 3 || (e->request.flags & 8u))) ||
       v->direct_request || v->part_index != -1 || v->requested_bank < 1 ||
-      v->requested_bank != v->info.bank || v->requested_program != 4 || v->variants != 1 ||
-      (program != 4 && program != 5) || w(d) != ((program << 16) | (uint16_t)v->info.bank) ||
+      v->requested_bank != v->info.bank || (unsigned)v->requested_program != request || v->variants != 1 ||
+      (program != request && program != request + 1) || w(d) != ((program << 16) | (uint16_t)v->info.bank) ||
       w(d + 4) != 0x022a0003u + program - 4 || w(d + 8) != 0x250 || w(d + 12) != 0x200000 ||
       w(d + 16) != level || w(d + 20) != 0x5a0040 || w(d + 24) != (dep == 0x20c ? 0u : 0xc8ff38u) ||
-      w(d + 28) != 0x60000 || w(d + 32) != (program == 4 ? 0x10185u : 0x10085u) || w(d + 36) != 0x400 ||
+      w(d + 28) != 0x60000 || w(d + 32) != (program == request ? 0x10185u : 0x10085u) || w(d + 36) != 0x400 ||
       w(d + 40) != 0xffff || w(d + 44))
     return 0;
   if (v->registered_finite_voice)
@@ -4237,21 +4242,22 @@ static int r206_jump_voice(const struct voice *v, const gh_sequence_sound_proof 
   const uint8_t *a = model->root.bytes;
   if (!origin || !m || !a || model->root.size < 0x17c4 ||
       e->resource.file_extent < (drop ? 0x15c4u : 0x1114u) || origin->source_bank != 1 ||
-      origin->source_program != 4 || origin->source_flags || origin->variations || origin->record_index ||
+      (unsigned)origin->source_program != request || origin->source_flags || origin->variations || origin->record_index ||
       origin->resource != e->resource.bytes || origin->resource_bytes != e->resource.file_extent ||
       origin->sequence_offset != m->sequence_offset || v->request_key != &m->pending_sound ||
       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 3 || m->flags ||
-      (w(a + 0x2f4) != ((drop || shield) ? 0x17500u : 0x17400u) &&
-       !(drop && w(a+0x2f4)==0x17400 && w(a+0x16c4)==2)) || a[0x1650] != e->request.appearance ||
+      (w(a + 0x2f4) != ((drop || shield || wall) ? 0x17500u : 0x17400u) &&
+       !((drop || shield) && w(a+0x2f4)==0x17400 && (shield || w(a+0x16c4)==2))) || a[0x1650] != e->request.appearance ||
       a[0x17c3] || h(a + 0x424) || w(a + 0x564) != dep || w(a + 0x6ec) || w(a + 0x6f0))
     return 0;
   const int return_jump=drop && w(a+0x2f4)==0x17400;
-  const unsigned row = return_jump ? 0x15ac : drop ? 0x15bc : shield ? 0x110c : dep == 0x201 ? 0xf4 : 0x874;
-  const uint8_t frame = return_jump ? 6 : (drop || shield) ? 18 : dep == 0x201 ? 6 : 12;
+  const int shield_jump = shield && w(a+0x2f4)==0x17400;
+  const unsigned row = wall ? 0x104 : shield_jump ? 0x10fc : return_jump ? 0x15ac : drop ? 0x15bc : shield ? 0x110c : dep == 0x201 ? 0xf4 : 0x874;
+  const uint8_t frame = wall ? 18 : shield_jump ? 3 : return_jump ? 6 : (drop || shield) ? 18 : dep == 0x201 ? 6 : 12;
   return m->motion.offset == w(origin->resource + row) &&
          m->sequence_offset == w(origin->resource + row + 4) &&
          !memcmp(m->pending_sound.sequence_record,
-                 (const uint8_t[]){frame, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}, 12);
+                 (const uint8_t[]){frame, 0, (uint8_t)request, 0, 0, 0, 0, 0, 1, 0, 0, 0}, 12);
 }
 
 /* Original247050 sweep11B4, frame13 local45. EM1A owns a finite
@@ -4886,7 +4892,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  }else if (r206_jump) {
    const unsigned dep = v->model->enemy_entry->request.dependency_kind;
    const int alternate = v->info.program == 5;
-   const unsigned offset = dep == 0x201   ? (alternate ? 0x9570 : 0x8e00)
+   const unsigned offset = dep == 0x201 && v->requested_program == 6
+                               ? (v->info.program == 7 ? 0xaba0 : 0x9db0)
+                           : dep == 0x201   ? (alternate ? 0x9570 : 0x8e00)
                            : dep == 0x20c ? (alternate ? 0xc660 : 0xbbd0)
                            : dep == 0x205 ? (alternate ? 0x3190 : 0x2980)
                                           : (alternate ? 0x2a10 : 0x2240);

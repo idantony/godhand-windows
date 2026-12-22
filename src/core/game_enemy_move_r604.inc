@@ -72,10 +72,11 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (s->pending_ai_pc != 0x240548 || half(p + 0x2f4) != 0x7500 || p[0x2f6] > 3 || p[0x2f7])
     return 0;
   const size_t idle = airborne_wait_row(s, p);
-  if (!idle && !shield_wall_owner(s, p))
+  const int em01=word(p+0x564)==0x201&&r206_initial_owner(s,p)&&positive_hp(p);
+  if (!idle && !em01 && !shield_wall_owner(s, p))
     return 0;
   const unsigned dep = word(p + 0x564);
-  const size_t base = dep == 0x205 ? 0x15bc : dep == 0x240 ? 0x104 : 0x110c;
+  const size_t base = dep == 0x205 ? 0x15bc : (em01||dep == 0x240) ? 0x104 : 0x110c;
   const unsigned flags = p[0x17c3] ? 2 : 0;
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (c->active &&
@@ -90,7 +91,7 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   if (!p[0x2f6])
     return completed_registered_motion_call(s, 0, idle ? 0 : 10, flags) &&
-           bound_recovery_row(s, idle ? idle : 0x10c0);
+           bound_recovery_row(s, idle ? idle : em01 ? 0xc0 : 0x10c0);
   return completed_registered_motion_call(s, 0, 3, flags) &&
          bound_recovery_row(s, base + (p[0x2f6] == 3 ? 8 : 0));
 }

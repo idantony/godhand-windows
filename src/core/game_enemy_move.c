@@ -3805,6 +3805,49 @@ static int r203_em0b_square_response(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status r203_select_melee_0021d8d0(gh_enemy202_move *,uint8_t *);
 static void r203_give_parameters(uint8_t *,unsigned,unsigned);
 static int registered_own_motion_resource(const gh_enemy202_move *);
+static int r206_initial_owner(const gh_enemy202_move *, const uint8_t *);
+/* 435940 and 435B40 use the live dependency after texture exchange.
+ * 209 reverses row order. 21C keeps its own pair with the left shield. */
+static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int positive)
+{
+  if (!s->enemy || s->pending_ai_pc != 0x214298 || !positive_hp(p) || p[0x17c3] > 1)
+    return 0;
+  const gh_enemy_entry *e = &s->enemy->entry;
+  const uint32_t dep = word(p + 0x564);
+  if (dep == 0x21c && r203_held_shield(s, p) && !word(p + 0x6ec) && registered_motion(&s->runtime) &&
+      registered_own_motion_resource(s))
+    return positive ? 0x10d4 : 0x10cc;
+  if (dep == 0x201 && p[0x2f7] <= 1 && r206_initial_owner(s, p))
+    return positive ? 0xe4 : 0xdc;
+  if (!e->b.work || !gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
+      !registered_stage6_owner(s, p))
+    return 0;
+  switch (dep) {
+  case 0x201:
+  case 0x228:
+    return positive ? 0xe4 : 0xdc;
+  case 0x209:
+    return positive ? 0x344c : 0x3454;
+  case 0x224:
+    return positive ? 0x159c : 0x1594;
+  case 0x225:
+    return positive ? 0x3cc0 : 0x3cb8;
+  default:
+    return 0;
+  }
+}
+static int stage_turn_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  unsigned row = stage_turn_row(s, p, 0);
+  return row && registered_motion_invocation(s, 0, 5, 2u * p[0x17c3], 1, word(p + 0x564) != 0x201) &&
+         (bound_recovery_row(s, row) || bound_recovery_row(s, stage_turn_row(s, p, 1)));
+}
+static int stage_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s->pending_ai_pc == 0x214298 &&
+         (s->substate67_stage == 56 || s->substate67_stage == 59 || s->substate67_stage == 61) &&
+         stage_turn_sample(s, p);
+}
 #include "game_enemy_move_r604.inc"
 
 #include "game_enemy_move_r202_charge.inc"
@@ -4156,7 +4199,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !late_boss_sidestep_return(s, p) && !late_boss_approach_return(s, p) &&
         !late_boss_wait_return(s, p) && !r202_ai_return(s, p) && !r202_square_reaction(s, p) &&
         !r202_melee_return(s, p) && !r203_run_end && !r203_miss_end && !stage2_landed &&
-        !registered_r400_return(s, p) && dependency != 0x200 && dependency != 0x202 &&
+        !registered_r400_return(s, p) && !(s->substate67_stage==60&&stage_turn_sample(s,p)) && dependency != 0x200 && dependency != 0x202 &&
         dependency != 0x203 && dependency != 0x20a && !r604_entry_goto_return(s, p) &&
         !r604_jump_goto_return(s, p) && !r604_arrival_return(s, p) && !r604_near_return(s, p) &&
         !r604_turn_return(s, p) && !r101_em0f_return && !em52_wait_end && !em52_turn_end &&
@@ -6764,7 +6807,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_r302_em52_owner(&s->runtime) || r103_arena_boss(&enemy->entry) ||
         (s->substate67_stage==79 && r206_approach_sample(s,p)) ||
         registered_creep_attack(s,p) || r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
-        r702_idle_choice_owner(s,p) || ordinary_approach_range(s, p, distance) || ordinary || r101_em02_stamp5(room, p) ||
+        r702_idle_choice_owner(s,p) || (word(p+0x564)!=0x21c&&stage_turn_choice(s,p)) ||
+        ordinary_approach_range(s, p, distance) || ordinary || r101_em02_stamp5(room, p) ||
         r101_em03_stamp0(room, p) || r101_box || r101_arena_em0f(enemy) || r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
          distance <= 144.0f) ||
@@ -6838,10 +6882,11 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         half(p+0x2f4)==0x700&&p[0x2f6]==1&&p[0x2f7]<=1&&r203_arrival_owner(s,p)&&
         completed_registered_motion_call(s,0,10,2*p[0x17c3])&&
         bound_recovery_row(s,gh_enemy_chase_motion_row_00213ea8(dependency));
-    const int em0b = registered_r400_choice(s,p) || (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x208) ||
+    const int em0b = registered_r400_choice(s, p) || (dependency == 0x21c && stage_turn_choice(s, p)) ||
+                     (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x208) ||
                      r202_escort_choice_owner(s, p) || registered_r203_attack_choice(s, p) ||
-                     (s->substate67_stage == 79 && r203_shield_approach_return(s, p)) ||
-                     partner_walk || partner_chase;
+                     (s->substate67_stage == 79 && r203_shield_approach_return(s, p)) || partner_walk ||
+                     partner_chase;
     if(!em0b&&(dependency!=0x20a||(room!=0x100&&!gate_em0a&&!arena_em0a&&!md2_owner)))
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==52||s->substate67_stage==61)return stop(s,0x273c38,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -8024,7 +8069,9 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
             put(p+0x600,bits(scale));
             int positive=p[0x17c3]?turn<=0:turn>0;
             size_t offset;
-            switch(word(p+0x564)){
+            const unsigned stage_turn=stage_turn_row(s,p,positive);
+            if(stage_turn)offset=stage_turn;
+            else switch(word(p+0x564)){
             case 0x227:
                 /* Original 4359DC/435BDC select the default turn rows. */
                 offset=positive?0xe4:0xdc;

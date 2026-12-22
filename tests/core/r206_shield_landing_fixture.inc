@@ -13,15 +13,16 @@ static gh_actor_motion_status r206_landing_test_release(void *opaque, const gh_t
 }
 /* A component test of the original1114 C1 ->58:2 native producer.
  * The full wall query/airborne Move is exercised by the s188 replay. */
-static void verify_r206_shield_landing(gh_enemy_ems_live live[24], const gh_enemy_actor_bindings *b,
+static void verify_r206_landing(gh_enemy_ems_live live[24], const gh_enemy_actor_bindings *b,
                                        const gh_bundle *room, const uint8_t *core, size_t core_bytes,
-                                       const void *elf, size_t elf_bytes, int early_door)
+                                       const void *elf, size_t elf_bytes, unsigned stamp, uint32_t state, int early_door)
 {
   gh_enemy_actor *enemy = NULL;
-  for (unsigned i = 5; i < 24; i++)
-    if (live[i].enemy202->entry.request.entry_number == 7)
+  for (unsigned i = 0; i < 24; i++)
+    if (live[i].enemy202->entry.request.entry_number == stamp)
       enemy = live[i].enemy202;
-  C(enemy && enemy->entry.request.dependency_kind == 0x21a);
+  C(enemy && enemy->entry.request.dependency_kind == (stamp == 7 ? 0x21a : 0x201));
+  const unsigned landing = stamp == 7 ? 0x1114 : 0x10c;
   gh_actor_model *model = &enemy->entry.initialize.model.model;
   gh_actor_motion *motion = &enemy->motion.motion;
   uint8_t *actor = model->root.bytes;
@@ -47,13 +48,13 @@ static void verify_r206_shield_landing(gh_enemy_ems_live live[24], const gh_enem
   gh_actor_motion_bindings binding = motion->b;
   binding.effect = r206_landing_test_release;
   binding.context = (void *)&storage;
-  put(actor + 0x2f4, early_door==2?0x57400u:0x37500u);
+  put(actor + 0x2f4, state);
   actor[0x1650] = actor[0x17c3] = 0;
   put(actor + 0x6ec, 0);
   put(actor + 0x6f0, 0);
   gh_actor_motion_call call = {0};
-  C(!gh_actor_motion_call_open_parameters_002a8578(&call, motion, &binding, word(binding.resource + 0x1114),
-                                                   word(binding.resource + 0x1118), 0, 3, 0, 1) &&
+  C(!gh_actor_motion_call_open_parameters_002a8578(&call, motion, &binding, word(binding.resource + landing),
+                                                   word(binding.resource + landing + 4), 0, 3, 0, 1) &&
     !gh_actor_motion_call_step_002a8578(&call) && call.complete &&
     gh_actor_motion_matches_enemy_call(&enemy->entry, motion, 0, 1, 0));
   const gh_effect_create_bindings producer = {.storage = storage,
@@ -135,5 +136,5 @@ static void verify_r206_shield_landing(gh_enemy_ems_live live[24], const gh_enem
   b->entry.init->random = random;
   free(saved);
   puts(
-      "PASS R206 real stamp7 shield1114 C1/58:2 native ESP1A movement, serial/generation negatives and retained C1 lifetime");
+      "PASS R206 real landing C1/58:2 native ESP1A movement, serial/generation negatives and retained C1 lifetime");
 }

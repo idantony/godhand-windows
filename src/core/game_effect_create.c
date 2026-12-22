@@ -234,7 +234,8 @@ static int r206_jump_landing_source(const gh_actor_model *model, const gh_title_
   return m && r && e->resource.file_extent >= row + 8 && w(a + 0x564) == dep &&
          (w(a + 0x2f4) == (wall ? 0x57400u : 0x37500u) ||
           (dep==0x205 && w(a+0x2f4)==0x57400 && w(a+0x16c4)==2 && e->request.appearance==6) ||
-          (dep==0x21a && w(a+0x2f4)==0x57400)) && a[0x1650] == e->request.appearance && !a[0x17c3] &&
+          (dep==0x21a && w(a+0x2f4)==0x57400) ||
+          (dep==0x201 && w(a+0x2f4)==0x37500)) && a[0x1650] == e->request.appearance && !a[0x17c3] &&
          !h(a + 0x424) && !w(a + 0x6ec) && !w(a + 0x6f0) &&
          gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) && m->blend_frames == 3 && !m->flags &&
          m->motion.offset == w(r + row) && m->sequence_offset == w(r + row + 4);
