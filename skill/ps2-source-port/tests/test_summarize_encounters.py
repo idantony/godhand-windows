@@ -14,6 +14,25 @@ def actor(tick, hp, **changes):
 
 
 class EncounterSummaryTests(unittest.TestCase):
+    def test_rejected_and_missing_callbacks_survive_later_success(self):
+        jump = b"LAB_JMP room=804 jump=1 t=65 hdr=00000102"
+        summary = audit([jump, b"LAB_4 door callback ret=3 pc=2c2078", jump, jump,
+                         b"LAB_4 door callback ret=0 pc=0"])
+        self.assertEqual(summary["door_attempts"], 3)
+        self.assertEqual([r["result"] for r in summary["failed_or_unanswered_doors"]], [3, None])
+        self.assertEqual(summary["failed_or_unanswered_doors"][0]["pc"], "002C2078")
+
+    def test_forcing_live_result_is_recorded_separately(self):
+        summary = audit([actor(1, 4000), b"LAB_FINISH_LIVE room=203 frames=26 hp=4000 state=10100"])
+        self.assertEqual(summary["forced_live_finishes"],
+                         [dict(room="R203", frames=26, hp=4000, state="00010100")])
+        self.assertEqual((summary["masked_rows"], summary["consecutive_zero_hp"]), (0, 0))
+
+    def test_disallow_malformed_control_records(self):
+        for line in (b"LAB_JMP room=20", b"LAB_FINISH_LIVE room=703", b"LAB_4 door callback ret=0 pc=0"):
+            with self.assertRaises(ValueError):
+                audit([actor(1, 100), line])
+
     def test_masks_count_only_present_slots(self):
         first = b"LAB_DEFEATED room=206 count=24 mask=ffffffffffffffff\r\n"
         other = b"LAB_DEFEATED room=400 count=7 mask=7e\n"

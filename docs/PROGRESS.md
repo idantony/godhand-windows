@@ -5,6 +5,45 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="opening-and-route"></a>
+## 2026-12-22 · Opening fight and assisted route / 开场战斗与辅助回放
+
+Revision `327a62fd` passed 556 standard tests, 23 optional tests and
+verification of all 11 Windows build targets.
+
+* The hidden, muted Windows QA build loaded a fresh profile and replayed
+  controller input. It drew 7,665 scene frames in R100. Both opening enemies
+  were down by frame 3,315. The player had 98 HP after 4,350 more frames.
+* The separate CPU run started at an R200 checkpoint. It reached the ending,
+  returned to active R100 at tick 33,996 with 100 HP and cleaned up after
+  37,690 ticks. The player had zero HP after idling at the cap.
+* Three placements were marked defeated in advance, one each in R703, R704
+  and R804. Previously there were 18. The log showed five distinct enemy
+  stamps in R407, two in R506, five in R603, one in R605, six in R608 and
+  three in R803. R702 still had no enemy updates. A stamp indicates activity,
+  which by itself cannot establish a combat victory.
+* The CPU route used HP and attack controls, scripted positioning, direct
+  room jumps, event and gate skips, and selected sound, effect and ending
+  shortcuts. All 30 door callbacks returned success. Full gameplay with
+  ordinary controls, graphics and sound remains unverified.
+* Focused tests covered 14 first moves and 42 altered inputs, the R605
+  companion's first 32 follow updates, an independent R703 enemy entry
+  and nine live enemy audio owners across R506 and R603.
+
+版本 `327a62fd` 通过 556 项常规测试、23 项可选测试和全部 11 个 Windows 构建目标的验证。
+
+* Windows 图形测试使用隐藏窗口、静音、空白存档和录制的手柄输入，在 R100
+  渲染了 7,665 个场景帧。第 3,315 帧时已击败两名开场敌人。再过 4,350 帧，玩家有 98 点生命。
+* 无画面回放从 R200 检查点出发，到达结局后在第 33,996 帧返回 R100，玩家生命为 100。
+  继续待机到第 37,690 帧时生命为零，退出时完成资源清理。
+* 提前标记击败的配置从 18 条减至 3 条，分别位于 R703、R704 和 R804。
+  R407、R506、R603、R605、R608 和 R803 各观察到 5、2、5、1、6、3 个敌人编号更新。
+  R702 仍未触发战斗。这些记录只能确认敌人活动，无法据此判定战斗胜利。
+* 辅助回放使用调血、攻击控制、定位、直接切房、开门与事件跳过，并简化了部分声音、
+  特效和结局流程。30 次门回调均返回成功。普通操作、连续画面和声音仍待全程验证。
+* 专项覆盖 14 个敌人的首次动作和 42 项错误输入、R605 关联物件的前 32 帧跟随、
+  R703 独立入场，以及 R506 和 R603 共 9 个敌人的声音资源绑定。
+
 <a id="six-rooms"></a>
 ## 2026-12-22 · Enemy entry and combat / 敌人入场与战斗
 

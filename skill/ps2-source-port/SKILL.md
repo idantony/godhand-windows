@@ -738,6 +738,14 @@ sample counts over visits and deduplicates stamps within each room.
 Placement indices and stamp IDs can differ. Revisit the room with its
 activation event enabled before claiming combat coverage.
 
+Check `failed_or_unanswered_doors` before trusting a long replay. Stop
+a disposable run on a rejected callback and retry from the nearest room.
+After a successful callback, confirm the destination in a later native
+state sample. A failed exit can leave the old scene updating until the cap.
+Report `forced_live_finishes` separately when a test changes the result
+after a live enemy has spawned. Keep the actor's HP at intervention time.
+Count an ordinary victory only after an independent controls-only run.
+
 For a repeated obstacle, keep one fast route with positioning and damage
 controls. Branch a second run before contact and remove one class of
 assistance. Check the first missing operation and whether the room script
