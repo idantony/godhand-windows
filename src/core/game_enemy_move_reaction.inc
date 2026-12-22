@@ -2037,7 +2037,9 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* Original dependency020A dispatches to the AF4/AFC resource pairs. */
-            s->reaction_resource_offset=em0a?((random&1u)?0xaf4:0xafc):((random&1u)?0x5f8:0x600);
+            /*442A60[21A-205] ->25904C selects1350/1358. */
+            s->reaction_resource_offset=gh_r206_body_binding(&motion->b)?((random&1u)?0x1350:0x1358):
+                em0a?((random&1u)?0xaf4:0xafc):((random&1u)?0x5f8:0x600);
             s->state1_phase=7;
         }
     }

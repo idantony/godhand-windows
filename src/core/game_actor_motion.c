@@ -2289,6 +2289,7 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
 #include "game_actor_motion_r203_shield_guard.h"
 #include "game_actor_motion_r203_shield_combo.h"
 #include "game_actor_motion_r203_shield48.h"
+#include "game_actor_motion_r206_body.h"
 #include "game_actor_motion_r203_shield_step.h"
 /* 21BA1C opens the same four EM10 strikes on either side. The
  * mirrored invocation starts at frame zero and carries flag 2. */
@@ -2324,6 +2325,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(!b||!b->model)return 0;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_step_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r206_body_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield15_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield48_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_combo_parameters(b,motion,candidate,start,blend,flags))return 1;

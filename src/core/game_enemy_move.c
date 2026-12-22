@@ -3789,6 +3789,7 @@ static int r203_shield_guard_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield48_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield48_give(const gh_enemy202_move *,const uint8_t *,size_t,unsigned);
 #include "game_actor_motion_r203_shield48.h"
+#include "game_actor_motion_r206_body.h"
 #include "game_actor_motion_r203_shield_step.h"
 static int r203_shield_step(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_combo_return(const gh_enemy202_move *,const uint8_t *);
@@ -4161,6 +4162,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r604_turn_return(s, p) && !r101_em0f_return && !em52_wait_end && !em52_turn_end &&
         !em52_attack_end && !em56_attack_end && !r302_square_reaction(s, p) &&
         !r400_square_reaction(s, p) && !r203_far_end && !r202_wait_end && !r203_wait_end &&
+        !(s->pending_ai_pc==0x258d80&&s->state1_phase==12&&gh_r206_body_pair(return_motion)&&
+          p[0x436]==1&&return_motion->sequence_time>=return_motion->motion.frames-1&&
+          completed_registered_motion_call(s,0,3,2u*p[0x17c3])) &&
         !r206_wait_end && !r203_step_end && !(s->substate67_stage == 106 && (r206_initial_step(s, p)||r203_shield_step(s,p))) &&
         !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home &&
         !stage6_home && !r601_shield93_choose_return(s, p) && !linked_turn_return && !em27_roll_return &&

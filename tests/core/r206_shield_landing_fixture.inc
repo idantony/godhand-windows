@@ -47,7 +47,7 @@ static void verify_r206_shield_landing(gh_enemy_ems_live live[24], const gh_enem
   gh_actor_motion_bindings binding = motion->b;
   binding.effect = r206_landing_test_release;
   binding.context = (void *)&storage;
-  put(actor + 0x2f4, 0x37500);
+  put(actor + 0x2f4, early_door==2?0x57400u:0x37500u);
   actor[0x1650] = actor[0x17c3] = 0;
   put(actor + 0x6ec, 0);
   put(actor + 0x6f0, 0);

@@ -2386,8 +2386,14 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             (!p[0x2f6]?gh_enemy_registered_charge_body_take(s->enemy):
              (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
               (bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc))));
-        const int scenery=p[0x2f5]==0x11&&(r101_slide_reaction(s,p)||balcony_body||charge||crossfire||twin_collateral||r101_scenery_enemy(work,p)||
-            r102_east_em27(work,p)||west_em0a_scenery);
+        const int r206_body = p[0x2f5] == 0x11 && gh_r206_body_binding(&s->runtime.motion->b) &&
+                              !p[0x2f7] && p[0x2f6] <= 1 &&
+                              (!p[0x2f6] ? gh_enemy_registered_body_collateral_take(s->enemy)
+                                         : gh_r206_body_pair(s->runtime.motion) != 0);
+        const int scenery =
+            p[0x2f5] == 0x11 && (r206_body || r101_slide_reaction(s, p) || balcony_body || charge ||
+                                 crossfire || twin_collateral || r101_scenery_enemy(work, p) ||
+                                 r102_east_em27(work, p) || west_em0a_scenery);
         const int boss_getup=twin_recovery||
             (p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p)));
         const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room)&&

@@ -6656,6 +6656,8 @@ static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
           word(source->bytes+0x2f4)==0x10901&&!word(source->bytes+0x6ec)));
 }
 
+#include "game_enemy_damage_r206_body.inc"
+
 static int registered_r102_recoil_response(const gh_enemy_actor *enemy)
 {
     if(!enemy)return 0;
@@ -7077,8 +7079,11 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
  * 208E84 draw as the registered R102 response. */
 int gh_enemy_registered_body_collateral_take(const gh_enemy_actor *enemy)
 {
-    return registered_em0a_body_take(enemy,0x2e)||registered_r102_recoil_response(enemy)||
-        registered_recoil_take(enemy,1);
+  const gh_title_player_view *source = NULL;
+  const int r206 = enemy && !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) &&
+                   r206_jump_body_take(enemy, &enemy->hitareas.units[0], source);
+  return r206 || registered_em0a_body_take(enemy, 0x2e) || registered_r102_recoil_response(enemy) ||
+         registered_recoil_take(enemy, 1);
 }
 
 int gh_enemy_registered_charge_body_take(const gh_enemy_actor *enemy)
@@ -7809,7 +7814,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         entry->b.work&&entry->b.work->room==0x101&&registered_em0a_body_take(enemy,0x2e);
     const int landed_counter=!call->phase&&body_source&&source_kind==0x204&&
         registered_counter_landed_take(enemy,body,source);
-    const int recoil = body_recoil || landed_counter || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
+    const int r206_body=r206_jump_body_take(enemy,body,source);
+    const int recoil = r206_body || body_recoil || landed_counter || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power)));
     const int arena_counter = recoil || arena_charge || (enemy && r103_counter_collateral(enemy,source,power));
     const int recoil_body=source_kind==0x202&&source!=player&&registered_r102_recoil_take(enemy,body,source);
@@ -7861,11 +7867,11 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int devil_recoil=!enemy&&r100_devils_stamp10_recoil(entry,body,source)&&
         (call->phase||(!receiver_state&&p[0x2f6]==1&&!p[0x2f7]&&rank==5));
     const uint32_t source_vtable = om307 ? 0x423608u : catapult ? 0x428c20u : grenade ? 0x4282f0u : barrel ? 0x423e48u :
-        source_kind == 0x202 || arena_counter ? 0x4479c8u : devil_contact ? 0x4290c8u : scenery_hit_vtable(source_kind);
+        source_kind == 0x202 || arena_counter || r206_body ? 0x4479c8u : devil_contact ? 0x4290c8u : scenery_hit_vtable(source_kind);
     if ((effect != 0x2e && !charge_body && !explosive && !catapult && !om307) || !source_vtable || source->original_vtable214 != source_vtable ||
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
-        (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
+        (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult && !r206_body) ||
           (!explosive && !catapult && !recoil && !arena_charge && !crossfire && !west_em0a && !registered_om307 && !protected_body && !slide_body && !carrier_scenery && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
         return guarded_damage_stop(frontier,0x20a178,"environment_hit.source_or_receiver",
@@ -7875,7 +7881,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!side_bump&&!standing_body&&!body_recoil)))
             return guarded_damage_stop(frontier,0x20a178,"environment_hit.body_source",
                 __func__,__LINE__,call,entry,body,source,player,rank);
-    } else if (power && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
+    } else if (power && !r206_body && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
         return stop(frontier, 0x20a178);
     }
 
@@ -8045,7 +8051,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         if ((status & (grounded_barrel?0x180040u:0x80040u)) ||
             (behavior & ((om307||scenery_counter||r102_rear_body)?0x804020u:0x806020u)) ||
-            (flags & ((grounded_barrel||charge_ground)?0x24u:om_fall_retake?0x28u:0x2cu)) || early_reaction){
+            (flags & ((grounded_barrel||charge_ground)?0x24u:om_fall_retake?0x28u:r206_body?0x8u:0x2cu)) || early_reaction){
 #ifdef GH_NATIVE_STARTUP_QA
             if(enemy&&effect==0x2e&&source_kind==0x303){
                 gh_title_player_view *qa_owner=NULL;const int owner_status=gh_hitarea_object_actor(body,&qa_owner);
@@ -8076,6 +8082,19 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
             if(result)return result;
             if(recovered){call->reacted=0;call->phase=5;return GH_ACTOR_MOTION_OK;}
+        }
+
+        if (r206_body && (flags & 0x24u)) {
+          /* 20B960 sees SEQ24,20DA18's Give2E arm returns false;
+             * 4314C0[2E-1] ->20B9F0 is the default0801/variant1.
+             * It precedes20CAC8, so this arm consumes no counter draw. */
+          p[0x2f4] = 1;
+          p[0x2f5] = 8;
+          p[0x2f6] = 0;
+          p[0x2f7] = 1;
+          call->reacted = 1;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
         }
 
         if(om_fall_retake&&(flags&4u)){
@@ -13445,7 +13464,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *recoil_source=NULL;
     const int recoil=call->effect==0x2e&&word(body->bytes+0x40)==UINT32_MAX&&
         !gh_hitarea_object_last_hit_actor(body,&recoil_source)&&
-        ((recoil_source!=player&&registered_recoil_take(enemy,1))||
+        ((recoil_source!=player&&(registered_recoil_take(enemy,1)||r206_jump_body_take(enemy,body,recoil_source)))||
          r103_heavy_recoil_collateral(enemy,recoil_source,word(body->bytes+0x4c))||
          r200_heavy_recoil_collateral(call,enemy,recoil_source,word(body->bytes+0x4c)));
     const gh_title_player_view *catapult_source=NULL;

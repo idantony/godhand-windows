@@ -222,6 +222,9 @@ static unsigned r206_jump74_row(const gh_enemy202_move *s, const uint8_t *p)
    * the takeoff and landing sequences when returning to the wall. */
   if (s->pending_ai_pc == 0x23fa88 && !p[0x2f7] && r206_landed_em05(s, p))
     return 0x15ac;
+  /*43BC70[21A-205] uses the shared10FC/1104/1114 jump74 rows.
+   * Native left366 does not populate the original right-hand6EC. */
+  if(s->pending_ai_pc==0x23fa88&&!p[0x2f7]&&r206_shield_owner(s,p))return 0x10fc;
   if (s->pending_ai_pc != 0x23fa88 || !r206_initial_owner(s, p) || p[0x2f7] || !positive_hp(p) ||
       word(p + 0x6f0) || s->runtime.timers->loose)
     return 0;

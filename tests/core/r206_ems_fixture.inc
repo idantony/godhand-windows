@@ -7,6 +7,7 @@
 #endif
 #ifdef GH_TEST_R206_ENTRY
 #include "r206_entry_fixture.inc"
+#include "r206_body_collateral_fixture.inc"
 #endif
 typedef struct {gh_enemy_ems*owner;gh_enemy_retire_bindings bindings;gh_enemy_full_retirement call;unsigned invokes,erases;} r206_ems_retire_context;
 static gh_object_step_status r206_ems_resolve(void*p,uint32_t handle,gh_title_player_view*out,uint32_t*pc){r206_ems_retire_context*c=p;gh_enemy_ems_live live;if(gh_enemy_ems_live_at(c->owner,handle,&live)||!live.actor){*pc=0x30f69c;return GH_OBJSTEP_POOLS;}*out=live.actor->view;return GH_OBJSTEP_OK;}
@@ -115,8 +116,10 @@ static void verify_r206_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  verify_r206_shield_idle(live,&b);
  verify_r206_shield_landing(live,&b,&bundle,core,cn,elf,elf_bytes,0);
  verify_r206_shield_landing(live,&b,&bundle,core,cn,elf,elf_bytes,1);
+ verify_r206_shield_landing(live,&b,&bundle,core,cn,elf,elf_bytes,2);
 #ifdef GH_TEST_R206_ENTRY
  verify_r206_shield_entry(owner,live,&b,&bundle,&room,elf,elf_bytes);
+ verify_r206_body_collateral(owner,live,&b,&bundle,elf,elf_bytes);
 #endif
  for(unsigned row=0;row<24;++row){const gh_enemy_request request=live[row].enemy202->entry.request;C(gh_enemy_is_cem00_placement(&request,target));
   for(unsigned bad=0;bad<6;++bad){gh_enemy_request wrong=request;const uint16_t wrong_room=bad==5?0x205:target;if(!bad)wrong.appearance^=1;if(bad==1)wrong.flags|=0x80000000u;if(bad==2)wrong.dependency_flags=1;if(bad==3)wrong.object_kind=0x202;if(bad==4)wrong.entry_number=63;C(!gh_enemy_is_cem00_placement(&wrong,wrong_room));}
