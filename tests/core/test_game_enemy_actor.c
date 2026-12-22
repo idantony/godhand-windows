@@ -1042,6 +1042,9 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
 #include "r400_ems_fixture.inc"
 #include "stage6_cem00_entry_fixture.inc"
 #include "r500_ems_fixture.inc"
+#ifdef GH_TEST_R402_MELEE
+#include "r402_melee_audio_fixture.inc"
+#endif
 #include "r402_ems_fixture.inc"
 #include "later_heavy_entry_fixture.inc"
 #include "later_emad_entry_fixture.inc"

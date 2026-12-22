@@ -164,6 +164,9 @@ static void verify_r402_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
       fprintf(stderr, "R404 firstMove row%u runtime%X pc%X status%d stage%u\n", row, runtime, move.frontier,
               moved, move.stage);
     C(!moved && move.original_returned && bytes[0x2f6] == 1);
+#ifdef GH_TEST_R402_MELEE
+    if(!row)verify_r402_melee_audio(disc,a);
+#endif
     if (row >= 5) {
       const gh_game_mt idle_mt = init->random;
       for (unsigned tick = 0; tick < 2; tick++) {
