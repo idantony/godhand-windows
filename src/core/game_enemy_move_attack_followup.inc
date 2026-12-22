@@ -270,7 +270,9 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
     gh_game_init_state *init=enemy->entry.b.init;
     uint32_t pc=0;
     const int em56=gh_r406_ranged_binding(&motion->b)&&registered_own_motion_resource(s)&&!invalid_registered_motion_witness(s);
-    if((!em56&&!r103_arena_boss(&enemy->entry))||p[0x2f7]>1||p[0x2f6]>1||word(p+0x6ec))
+    const int em79=gh_r804_entry_binding(&motion->b)&&registered_own_motion_resource(s)&&
+      !invalid_registered_motion_witness(s)&&positive_hp(p)&&!word(p+0x6f0)&&!p[0x2f7]&&p[0x17c3]<=1;
+    if((!em56&&!em79&&!r103_arena_boss(&enemy->entry))||p[0x2f7]>1||p[0x2f6]>1||word(p+0x6ec))
         return stop(s,0x22fae0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         p[0x186a]=2;
@@ -293,7 +295,26 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x1b4c||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x230ce0,GH_ACTOR_MOTION_BOUNDS);
-            if (em56) {
+            if (em79) {
+              /* 438E90[279-209] -> 22FEC0. Three MD0 pairs, each has
+               * its own heat-5 track. All publish the F5 hit sound. */
+              uint32_t draw;
+              if (gh_game_mt_next_0030f348(&init->random, &draw))
+                return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+              const unsigned pick = draw % 3u;
+              const uint16_t rows[] = {0x2054, 0x203c, 0x2048};
+              s->reaction_resource_offset = rows[pick];
+              s->substate67_phase = rank == 5 ? 8 : 4;
+              put(p + 0x5f0, pick == 2 ? 15 : pick == 1 ? (rank == 5 ? 22 : 25) : (rank == 5 ? 12 : 15));
+              stamp19_attack_parameters(p, 40, pick ? 10 : 27, pick == 1 ? 0x43 : 0x3e);
+              for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
+                put(p + off + 12, 0);
+                put_half(p + off + 16, 0xf5);
+              }
+              put(p + 0x604, 0);
+              p[0x1864] = 0;
+              s->substate67_stage = BIND;
+            } else if (em56) {
               /*438FC4 ->230104: one MT%3, not the EM14 thrust draw. */
               uint32_t draw;
               if (gh_game_mt_next_0030f348(&init->random, &draw))
@@ -340,7 +361,7 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         put(p+0x5fc,0);
         put(p+0x600,word(p+0x104));
-        if (em56) {
+        if (em56||em79) {
           static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
           const unsigned rank = heat_category(s);
           volatile float value = (float)word(p + 0x5f0) * factors[rank];

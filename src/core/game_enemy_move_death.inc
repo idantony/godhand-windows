@@ -1,4 +1,44 @@
 #include "game_actor_motion_arena_md2.h"
+#include "game_actor_motion_late19_death.h"
+static int late19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || !gh_late19_death_binding(&s->runtime.motion->b) ||
+      !gh_enemy_late_boss_19_retained(s->enemy, s->player))
+    return 0;
+  if (gh_late19_bound_death(s->runtime.motion))
+    return 1;
+  /*25F1F0 releases the terminal C1 before ordinary alpha/timer fade.
+  * The native producer receipt and exact terminal death row survive. */
+  const gh_actor_motion *m = s->runtime.motion;
+  if (half(p + 0x2f4) == 0x202 && p[0x2f6] >= 1 && p[0x2f6] <= 4 && !(word(p + 0x16d4) & 0x1000u) &&
+      p[0x531] == 0xff && (half(p + 0x62c) & 4u) && !m->original_call.complete &&
+      m->flags == 2u * p[0x17c3] && !m->start_frame_bits && m->blend_frames == 5 && m->bound &&
+      m->complete && m->sequence_valid && half(p + 0x434) == m->flags && p[0x436] &&
+      !(m->motion.flags & 1u) && m->motion.bytes == s->runtime.entry->resource.bytes &&
+      m->motion.size == s->runtime.entry->resource.file_extent &&
+      number(word(p + 0x430)) == (float)(m->motion.frames - 1) &&
+      (word(p + 0x564) == 0x21f ? (bound_recovery_row(s, 0x17b0) || bound_recovery_row(s, 0x17b8))
+                                : (bound_recovery_row(s, 0xb3c) || bound_recovery_row(s, 0xb44))))
+    return 1;
+  if (s->death_phase == 2 && s->substate67_motion.active) {
+    const unsigned row = (unsigned)s->reaction_resource_offset;
+    const int em1f = word(p + 0x564) == 0x21f;
+    if ((em1f ? (row == 0x17b0 || row == 0x17b8) : (row == 0xb3c || row == 0xb44)) &&
+        gh_actor_motion_matches_pending_enemy_call(&s->enemy->entry, &s->substate67_motion,
+                                                   s->runtime.motion, row, row + 4, 0, 5, 2u * p[0x17c3],
+                                                   1))
+      return 1;
+  }
+  if (half(p + 0x2f4) != 0x102 || p[0x2f6] || s->death_phase > 2 ||
+      !completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) ||
+      (!(half(p + 0x3ac) & 0x10u) && !p[0x436]))
+    return 0;
+  return word(p + 0x564) == 0x21f ? (bound_recovery_row(s, 0x16c0) || bound_recovery_row(s, 0x16c8))
+                                  : (bound_recovery_row(s, 0xa10) || bound_recovery_row(s, 0xa18) ||
+                                     bound_recovery_row(s, 0xa20));
+}
+
 #include "game_enemy_move_r202_escort_death.inc"
 #include "game_enemy_move_r302_death.inc"
 #include "game_enemy_move_late_death.inc"
@@ -386,7 +426,8 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
   * 2925EC selects exactly the same currency as for an ordinary corpse. */
  const int retained=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
  if(retained&&(!(word(p+0x16d4)&0x1000u)||word(p+0x564)!=0x250))return 0;
- const int leader=late_death_owner(s,p)||r302_death_owner(s,p)||(e->b.work->room==0x202&&r202_death_owner(s,p));
+ const int leader = (late19_death_owner(s, p) && (word(p + 0x16d4) & 0x1000u)) || late_death_owner(s, p) ||
+                    r302_death_owner(s, p) || (e->b.work->room == 0x202 && r202_death_owner(s, p));
  return word(p+0x2f4)==(retained||leader?0x50202u:0x0202u)&&
     !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&
     gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model);
@@ -682,7 +723,10 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     const uint32_t flags=word(p+0x16d4);
     const int r104_boss=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         !positive_hp(p);
-    const int retained_boss=(flags&0x1000u)&&(late_death_owner(s,p)||r302_death_owner(s,p)||r202_death_owner(s,p)||r103_arena_boss(entry)||r104_boss||r203_retained_boss(s,p));
+    const int retained_boss =
+        (flags & 0x1000u) &&
+        (late19_death_owner(s, p) || late_death_owner(s, p) || r302_death_owner(s, p) ||
+         r202_death_owner(s, p) || r103_arena_boss(entry) || r104_boss || r203_retained_boss(s, p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
         if(!registered_transform_fade(s,p))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -948,36 +992,42 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     /* Actual 25ED00 default dependency203 keeps276468's mirror bit and
      * selects the original 370/378 or380/388 pair with one irand. */
     const int om307_death=r100_om307_knockdown_death_owner(s,p);
+    const int late19=late19_death_owner(s,p);
     const int twin=r103_arena_boss(entry)&&(p[0x17c3]||word(p+0x17b4)==12);
     const int balcony=gh_enemy_entry_model_is_r103_balcony(motion->b.model);
     if((twin||balcony)&&!registered_arena_landing_death(s,p))
         return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->death_phase==1){
-        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!md3&&!r200_stamp0&&!west&&!devil&&!om307_death&&!twin&&!balcony&&p[0x17c3]))
+        if(p[0x2f6]>1||positive_hp(p)||(!late19&&!em0a&&!em03&&!md3&&!r200_stamp0&&!west&&!devil&&!om307_death&&!twin&&!balcony&&p[0x17c3]))
             return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const size_t required=r200_stamp0?0x13a0:md3?0xf74:(em0a||em03)?0xb4c:0x390;
+            const size_t required=late19?(word(p+0x564)==0x21f?0x17c0:0xb4c):r200_stamp0?0x13a0:md3?0xf74:(em0a||em03)?0xb4c:0x390;
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x25ed00,GH_ACTOR_MOTION_BOUNDS);
-            if(md3){
-                /* 25ED00 selects one of the original 020F rows without a draw. */
-                s->reaction_resource_offset=half(p+0x3ac)&0x200u?0xf6c:0xf64;
-            }else if(r200_stamp0){
-                /* Dependency 021A uses 25F02C and EM1A's death row pair. */
-                s->reaction_resource_offset=half(p+0x3ac)&0x200u?0x1398:0x1390;
-            }else if(em0a||em03){
-                /* 020A uses 25EE6C. 0250 uses 25EE9C and adds a
+            if (late19) {
+              /*443CA0[279-205]->25EE6C, [21F-205]->25EFCC.
+                 * Read the completed landing's200 before replacing C1. */
+              s->reaction_resource_offset =
+                  (word(p + 0x564) == 0x21f ? 0x17b0u : 0xb3cu) + ((half(p + 0x3ac) & 0x200u) ? 8u : 0u);
+            } else if (md3) {
+              /* 25ED00 selects one of the original 020F rows without a draw. */
+              s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0xf6c : 0xf64;
+            } else if (r200_stamp0) {
+              /* Dependency 021A uses 25F02C and EM1A's death row pair. */
+              s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0x1398 : 0x1390;
+            } else if (em0a || em03) {
+              /* 020A uses 25EE6C. 0250 uses 25EE9C and adds a
                  * local voice before binding the same offset pair. */
-                s->reaction_resource_offset=half(p+0x3ac)&0x200u?0xb44:0xb3c;
-            }else{
-                uint32_t draw;
-                if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                const uint32_t offset=half(p+0x3ac)&0x200u?0x380u:0x370u;
-                s->reaction_resource_offset=offset+((draw&1u)?0u:8u);
+              s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0xb44 : 0xb3c;
+            } else {
+              uint32_t draw;
+              if (gh_game_mt_next_0030f348(&entry->b.init->random, &draw))
+                return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+              const uint32_t offset = half(p + 0x3ac) & 0x200u ? 0x380u : 0x370u;
+              s->reaction_resource_offset = offset + ((draw & 1u) ? 0u : 8u);
             }
             s->death_phase=em03?3:2;
         }
@@ -1317,7 +1367,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
         if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!md3&&!wave4&&!r200&&!r203_em0b_square_response(s,p)&&!r203_partner_death(s,p)&&!r203_retained_boss(s,p)&&!r202_death_owner(s,p)&&!r202_escort_death_owner(s,p)&&!r302_death_owner(s,p)&&!late_death_owner(s,p)&&
-           !r400_death_owner(s,p)&&!registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
+           !late19_death_owner(s,p)&&!r400_death_owner(s,p)&&!registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1406,9 +1456,11 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             const gh_object_view *resource=&entry->resource;
             const int r202=r202_death_owner(s,p);
             const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room);
-            const int gate_em0a=r104||r202||arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p)||
-                r203_em0b_square_response(s,p);
-            const size_t partner = (r400_death_owner(s, p) || r302_death_owner(s, p)) ? 0x1338
+            const int gate_em0a = (late19_death_owner(s, p) && word(p + 0x564) == 0x279) || r104 || r202 ||
+                                  arena_md2 || r102_gate_em0a(work, p) ||
+                                  registered_em0a_death_owner(s, p) || r203_em0b_square_response(s, p);
+            const size_t partner = (late19_death_owner(s,p)&&word(p+0x564)==0x21f)?0x1760:
+                                   (r400_death_owner(s, p) || r302_death_owner(s, p)) ? 0x1338
                                    : r202_escort_death_owner(s, p)                    ? 0x1760
                                    : r203_partner_death(s, p) ? (word(p + 0x564) == 0x208 ? 0x1760 : 0x1338)
                                                               : 0;

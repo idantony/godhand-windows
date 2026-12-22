@@ -7,6 +7,7 @@
 #include "game_actor_motion_r302_square.h"
 #include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r804_entry.h"
+#include "game_actor_motion_late19_death.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r703_recoil.h"
 #include "game_actor_motion_r804_recoil.h"
@@ -888,6 +889,7 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
  return (((gh_actor_motion_registered_em0a_recoil(b)||gh_actor_motion_registered_em0a_fall(b)||
       gh_actor_motion_registered_em0a_recover(b)||gh_actor_motion_registered_arena_recoil(b))&&p[0x17c3])||r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
       (gh_r804_lethal_recoil_binding(b)&&p[0x17c3])||
+      (gh_late19_death_binding(b)&&p[0x17c3])||
       gh_actor_motion_mirror_supported(b->model))?0x42u:0x40u;
 }
 
@@ -2392,6 +2394,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
 {
  if(!b||!b->model)return 0;
  if(gh_em1f_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_late19_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(r703_em1f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;

@@ -21,9 +21,9 @@ static int r804_locomotion_voice(const struct voice *v, const gh_sequence_sound_
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned state = h(p + 0x2f4), phase = p[0x2f6];
-  if (!o || p[0x2f7] || p[0x17c3] || h(p + 0x424) || phase < 1 || phase > (state ? 1u : 3u) ||
-      v->request_key != &m->pending_sound || !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) ||
-      m->flags || m->start_frame_bits || m->blend_frames != (state == 0x800 ? 5u : 10u) ||
+  if (!o || p[0x2f7] || p[0x17c3] > (state==0x1401?1:0) || h(p + 0x424) || phase < 1 || phase > (state ? 1u : 3u) ||
+      v->request_key != &m->pending_sound || !gh_actor_motion_matches_enemy_call(e, m, state==0x1401?2u:0u, 1, 0) ||
+      m->flags != 2u*p[0x17c3] || m->start_frame_bits || m->blend_frames != (state==0x1401?3u:state == 0x800 ? 5u : 10u) ||
       o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
       o->sequence_offset != m->sequence_offset || o->source_bank || o->source_program != 0xaa ||
       o->source_flags || o->variations || o->bank != 1 || o->program != 17)
@@ -31,6 +31,17 @@ static int r804_locomotion_voice(const struct voice *v, const gh_sequence_sound_
   const uint8_t *record = m->pending_sound.sequence_record;
   if (h(record + 2) != 0xaa || w(record + 4))
     return 0;
+  if (state == 0x1401) {
+    const size_t i = o->record_index;
+    if (w(record + 8))
+      return 0;
+    if (m->motion.offset == w(r + 0xb2c) && m->sequence_offset == w(r + 0xb30)) {
+      static const uint8_t steps[] = {0, 43, 56, 65};
+      return i > 0 && i < 4 && h(record) == steps[i];
+    }
+    return m->motion.offset == w(r + 0xb34) && m->sequence_offset == w(r + 0xb38) && i < 2 &&
+           h(record) == (i ? 66u : 51u);
+  }
   static const unsigned rows[] = {0x1fb8, 0x1fc0, 0x1fc8},
                         frames[3][4] = {{13, 32, 52, 72}, {15, 23, 0, 0}, {6, 18, 24, 38}};
   for (unsigned i = 0; i < 3; i++)

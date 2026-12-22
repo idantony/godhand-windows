@@ -61,6 +61,17 @@ static inline int gh_r702_em24_binding(const gh_actor_motion_bindings *b)
          b->model->part_count == 30 && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
          !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
 }
+static inline int gh_r702_plain_binding(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r702_native_binding(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  return e->request.dependency_kind == 0x201 && !(e->request.flags & 1u) &&
+         e->initialize.model.occurrence == 2 && b->model->part_count == 30 && !gh_r702_word(p + 0x6e4) &&
+         !gh_r702_word(p + 0x6e8) && !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) &&
+         !gh_r702_word(p + 0x708);
+}
 static inline int gh_r702_armed_binding(const gh_actor_motion_bindings *b)
 {
   if (!gh_r702_native_binding(b))
@@ -89,6 +100,8 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
   if (gh_r702_md2_binding(b) && state == 0xa00 && phase <= 1 && variant <= 1 && blend == 3 &&
       p[0x17c3] <= 1 && flags == (0x40u | 2u * p[0x17c3]))
     return gh_r702_pair(b, motion, sequence, 0x86c);
+  if(gh_r702_em24_binding(b)&&state==0x4d00&&phase<=1&&!variant&&!blend&&!flags)
+    return gh_r702_pair(b,motion,sequence,0x518);
   if (p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
   if (gh_r702_md2_binding(b) && state == 0x1500 && phase <= 1 && !variant && blend == 10) {
@@ -134,7 +147,32 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
            sequence == gh_r702_word(b->resource + rows[i] + 8)))
         return 1;
   }
+  /*213198..213310 selects each dependency's own unarmed4352E0 row. */
+  if (state == 0x500 && phase <= 1 && !variant && blend == 10 &&
+      !(b->model->enemy_entry->request.flags & 1u) && !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0))
+    return gh_r702_pair(b, motion, sequence, gh_enemy_home_row(gh_r702_word(p + 0x564), 1, 0, 0));
+  /*201 underflows21A628;4371E8 aliases228 to the same21A654 arm. */
+  if (gh_r702_plain_binding(b) && state == 0x1500 && phase <= 1 && !variant && blend == 10) {
+    const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
+    for (unsigned i = 0; i < 9; i++)
+      if (motion == gh_r702_word(b->resource + rows[i]) &&
+          (sequence == gh_r702_word(b->resource + rows[i] + 4) ||
+           sequence == gh_r702_word(b->resource + rows[i] + 8)))
+        return 1;
+  }
   if (gh_r702_armed_binding(b)) {
+    /*221E94 OM361 combo: phases2/3,4/5,6/7 retain5/2/2 blends. */
+    if (state == 0x1600 && !variant) {
+      if ((phase == 2 || phase == 3) && blend == 5)
+        return motion == gh_r702_word(b->resource + 0x4c0) &&
+               (sequence == gh_r702_word(b->resource + 0x4c4) ||
+                sequence == gh_r702_word(b->resource + 0x4c8));
+      if ((phase == 4 || phase == 5) && blend == 2)
+        return gh_r702_pair(b, motion, sequence, 0x4cc);
+      if ((phase == 6 || phase == 7) && blend == 2)
+        return gh_r702_pair(b, motion, sequence, 0x4e0);
+    }
+
     if (state == 0 && !variant && phase <= 3 && blend == 10)
       return gh_r702_pair(b, motion, sequence, 0x44c) || gh_r702_pair(b, motion, sequence, 0x454);
     if (phase > 1)

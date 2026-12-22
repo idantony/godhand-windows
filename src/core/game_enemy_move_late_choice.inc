@@ -136,6 +136,46 @@ static gh_actor_motion_status late_boss_unarmed_choice(gh_enemy202_move*s,uint8_
  float distance,float height,unsigned heat,gh_game_mt random,int*chosen)
 {
  uint32_t draw;gh_game_init_state*init=s->enemy->b.entry.init;
+ /* 444770[279-200] -> 264F68. 12C4F0 tests 501/601, 10B670 tests 700.
+  * Only the grab and 15 take 267C4C's 100/30 attack timers. */
+ if (word(p + 0x564) == 0x279) {
+   const int near = distance < (heat < 2 ? 6.25f : 9.0f);
+   if (!near && !(distance > 9.0f && distance < 20.25f)) {
+     init->random = random;
+     return GH_ACTOR_MOTION_OK;
+   }
+   if (gh_game_mt_next_0030f348(&random, &draw))
+     return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+   int grab = draw % 6u == 0;
+   if (near && !grab) {
+     const unsigned state = half(s->player->bytes + 0x2f4);
+     grab = state == 0x501 || state == 0x601;
+     if (state == 0x700) {
+       if (gh_game_mt_next_0030f348(&random, &draw))
+         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+       grab = (draw & 1u) != 0;
+     }
+   }
+   if (grab && height <= number(0x3dcccccdu))
+     return commit_attack_0026ee40(s, p, random, heat, 0x4b, 100, 30, chosen);
+   unsigned next = 0x17;
+   if (near) {
+     if (gh_game_mt_next_0030f348(&random, &draw))
+       return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+     next = 0x4a;
+     if (draw % 3u) {
+       if (gh_game_mt_next_0030f348(&random, &draw))
+         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+       if (!(draw & 1u))
+         return commit_attack_0026ee40(s, p, random, heat, 0x15, 100, 30, chosen);
+       next = 0x16;
+     }
+   }
+   init->random = random;
+   enemy_decision(p, 0, (uint8_t)next, 0);
+   *chosen = 1;
+   return GH_ACTOR_MOTION_OK;
+ }
  if(word(p+0x564)==0x256){
   if(distance<(heat<2?4.0f:6.25f)){
    if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);

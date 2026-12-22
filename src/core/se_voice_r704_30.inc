@@ -1,3 +1,80 @@
+/* R704 state30 original CORE11C/123: exact SEQ records and real CORE.SES samples. */
+static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
+{
+  if (!v || !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank ||
+      v->info.bank || v->requested_program != v->info.program || v->variants ||
+      !gh_enemy_r704_model(v->model))
+    return 0;
+  if (o) {
+    const gh_enemy_entry *e = v->model->enemy_entry;
+    const gh_actor_motion *m = v->model->motion_owner;
+    const uint8_t *r = e->resource.bytes, *p = v->model->root.bytes;
+    if (!m || o->model != v->model || o->source_bank || o->bank ||
+        o->source_program != v->requested_program || o->program != v->requested_program ||
+        o->source_flags || o->variations || o->resource != r ||
+        o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
+        v->request_key != &m->pending_sound || h(p + 0x2f4) != 0x3000 || p[0x2f7] || p[0x17c3] ||
+        m->flags || m->blend_frames != 3 || !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0))
+      return 0;
+    static const struct {
+      uint16_t motion, seq;
+      uint8_t phase, index;
+      uint16_t program;
+      uint8_t record[12];
+    } rows[] = {
+        {0x3758, 0x375c, 1, 0, 0x11c, {54, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x3758, 0x375c, 1, 1, 0x123, {54, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37ac, 0x37b0, 3, 0, 0x11c, {13, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37ac, 0x37b0, 3, 1, 0x123, {13, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37ac, 0x37b0, 3, 2, 0x11c, {25, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37ac, 0x37b0, 3, 3, 0x123, {25, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37ac, 0x37b4, 3, 0, 0x11c, {13, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37ac, 0x37b4, 3, 1, 0x123, {13, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37ac, 0x37b4, 3, 2, 0x11c, {25, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37ac, 0x37b4, 3, 3, 0x123, {25, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+    };
+    int found = 0;
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++) {
+      if (rows[i].phase != p[0x2f6] || rows[i].program != o->source_program ||
+          rows[i].index != o->record_index || m->motion.offset != w(r + rows[i].motion) ||
+          m->sequence_offset != w(r + rows[i].seq))
+        continue;
+      const size_t seq = m->sequence_offset, n = e->resource.file_extent;
+      if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ", 4))
+        return 0;
+      const size_t off = h(r + seq + 12), count = h(r + seq + 14);
+      if (o->record_index >= count || off < 32 || off > n - seq || count > (n - seq - off) / 12)
+        return 0;
+      const uint8_t *rec = r + seq + off + 12 * o->record_index;
+      if (memcmp(rec, rows[i].record, 12) || memcmp(m->pending_sound.sequence_record, rec, 12))
+        return 0;
+      found = 1;
+      break;
+    }
+    if (!found)
+      return 0;
+  } else if (!v->registered_finite_voice)
+    return 0;
+  static const struct {
+    uint16_t program;
+    uint32_t descriptor[12], sample[4];
+  } programs[] = {
+      {0x11c,
+       {0x11c0000u, 0x100008eu, 0x264u, 0x220000u, 0x6e006eu, 0x5a0040u, 0x0u, 0x0u, 0x60005u, 0x0u,
+        0xffffu, 0x0u},
+       {0xcde10u, 0x3e80u, 0x5fc080ffu, 0x0u}},
+      {0x123,
+       {0x1230000u, 0x1000095u, 0x64u, 0x230000u, 0x780078u, 0x5a0040u, 0x80ff80u, 0xff0000u, 0x60005u,
+        0x0u, 0xffffu, 0x0u},
+       {0x35460u, 0x4650u, 0x5fc080ffu, 0x0u}},
+  };
+  for (unsigned i = 0; i < sizeof(programs) / sizeof(*programs); i++)
+    if (programs[i].program == v->info.program)
+      return !memcmp(v->descriptor, programs[i].descriptor, 48) &&
+             (!sample || !memcmp(sample, programs[i].sample, 16));
+  return 0;
+}
+
 /* Actual EM65.SES ADPCM and state30's authored local records.
  * CORE-normalized footsteps and ADX program2B keep separate contracts. */
 static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -18,6 +95,15 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     variation = 2;
     break;
   case 0x6:
+    variation = 0;
+    break;
+  case 0x7:
+    variation = 0;
+    break;
+  case 0x1e:
+    variation = 0;
+    break;
+  case 0x1f:
     variation = 0;
     break;
   case 0x1a:
@@ -46,13 +132,26 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
         o->bank != 1 || o->source_program != v->requested_program || o->program != v->requested_program ||
         o->source_flags || o->variations || o->resource != r ||
         o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
-        h(p + 0x2f4) != 0x3000 || p[0x2f7] || p[0x17c3] || m->blend_frames != 3 || m->flags ||
+     ((h(p+0x2f4)!=0x3000||m->blend_frames!=3)&&
+      (h(p+0x2f4)!=0x9a00||p[0x2f6]>3||m->blend_frames!=(p[0x2f6]<2?0u:3u)))||
+     p[0x2f7]||p[0x17c3]||m->flags||
         !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0))
       return 0;
     static const struct {
       uint16_t motion, seq, index, program;
       uint8_t record[12];
     } authored[] = {
+        {0x38b0, 0x38b4, 0, 0x0, {5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38b0, 0x38b4, 1, 0x2, {30, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38b0, 0x38b4, 2, 0x7, {76, 0, 7, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38b0, 0x38b4, 4, 0x21, {90, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38b0, 0x38b4, 5, 0x1f, {126, 0, 31, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38b0, 0x38b4, 6, 0x1e, {158, 0, 30, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38b0, 0x38b4, 7, 0x21, {10, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38b0, 0x38b4, 8, 0x21, {36, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38b0, 0x38b4, 9, 0x21, {76, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3778, 0x377c, 0, 0x21, {1, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3778, 0x377c, 1, 0x1a, {1, 0, 26, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x3758, 0x375c, 2, 0x4, {4, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x3758, 0x375c, 3, 0x6, {34, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x3758, 0x375c, 5, 0x2a, {34, 0, 42, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
@@ -70,6 +169,10 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     };
     int found = 0;
     for (unsigned i = 0; i < sizeof(authored) / sizeof(*authored); i++) {
+      const int split_row = authored[i].motion == 0x38b0 || authored[i].motion == 0x3778;
+      if (split_row != (h(p + 0x2f4) == 0x9a00) ||
+          (split_row && authored[i].motion != (p[0x2f6] < 2 ? 0x38b0 : 0x3778)))
+        continue;
       if (authored[i].program != o->source_program || authored[i].index != o->record_index ||
           m->motion.offset != w(r + authored[i].motion) || m->sequence_offset != w(r + authored[i].seq))
         continue;
@@ -93,6 +196,18 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     uint16_t program;
     uint32_t descriptor[12], sample[4];
   } programs[] = {
+      {0x7,
+       {0x70001u, 0x22a0007u, 0x250u, 0x200000u, 0x7f007fu, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x85u, 0x400u,
+        0xffffu, 0x0u},
+       {0x48d10u, 0x3e80u, 0x5fcb80ffu, 0x0u}},
+      {0x1e,
+       {0x1e0001u, 0x21e0018u, 0x264u, 0x200000u, 0x410041u, 0x5a0040u, 0x64ff9cu, 0x0u, 0x5u, 0x400u,
+        0xffffu, 0x0u},
+       {0x6a60u, 0x5622u, 0x5fcb80ffu, 0x0u}},
+      {0x1f,
+       {0x1f0001u, 0x21e0019u, 0x264u, 0x200000u, 0x410041u, 0x5a0040u, 0x64ff9cu, 0x0u, 0x5u, 0x400u,
+        0xffffu, 0x0u},
+       {0xd1f0u, 0x5622u, 0x5fcb80ffu, 0x0u}},
       {0x0,
        {0x1u, 0x2280000u, 0x255u, 0x200000u, 0x7f007fu, 0x5a0040u, 0xc8ff38u, 0x10000u, 0x245u, 0x400u,
         0xffffu, 0x0u},

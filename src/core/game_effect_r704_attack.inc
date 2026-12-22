@@ -140,6 +140,14 @@ static int r704_fx_emitter(const gh_game_effects *e, const gh_effect_emitter_vie
   }
   return !!(w(e->native->emitters + 0x26000 + (slot >> 5) * 4) & (0x80000000u >> (slot & 31)));
 }
+int gh_effect_r704_split_class2_emitter_bound(const gh_game_effects *e, const gh_effect_emitter_view *v)
+{
+  if (!v || !v->payload || !v->record.bytes || v->record.bytes[0x133] != 0x1a ||
+      v->record.bytes[0x128] != 2 || v->record.bytes[0xbe] || v->record.bytes[0x136])
+    return 0;
+  const uint32_t tag = w(v->payload + 0x18c);
+  return (tag == 0x001800bdu || tag == 0x001900bdu) && r704_fx_emitter(e, v);
+}
 static int r704_fx_esp(const gh_game_effects *e, const gh_effect_esp_view *v)
 {
   if (!e || !e->native || e->native->owner != e || !v || !v->payload || v->payload_size != 0x400 ||

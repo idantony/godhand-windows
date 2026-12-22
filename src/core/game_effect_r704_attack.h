@@ -78,7 +78,8 @@ int gh_enemy_r704_effect_source(const gh_actor_model *, const gh_effect_create_c
                                 const gh_effect_create_request *);
 gh_effect_status gh_effect_create_r704_attack(gh_effect_create_call *, const gh_effect_create_request *,
                                               const gh_actor_model *);
-int gh_effect_r704_esp10_bound(const gh_game_effects *, const gh_effect_esp_view *);
+int gh_effect_r704_esp10_bound(const gh_game_effects*,const gh_effect_esp_view*);
+int gh_effect_r704_split_class2_emitter_bound(const gh_game_effects*,const gh_effect_emitter_view*);
 int gh_effect_r704_esp10_nested_emitter_bound(const gh_game_effects *, const gh_effect_emitter_view *);
 gh_effect_status gh_effect_create_r704_esp10_nested(gh_effect_create_call *, gh_game_effects *, unsigned,
                                                     uint32_t, const float[3], const float[3],

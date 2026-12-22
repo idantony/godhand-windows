@@ -1,5 +1,6 @@
 #include "sdk_rotation_trig.h"
 #include "game_player_frame.h"
+#include "game_enemy_r704.h"
 #include "frame_state.h"
 #include "game_actor_motion_r406_ranged.h"
 #include "game_player_heat.h"
@@ -1713,8 +1714,14 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * Take ledger outlives the attacker's mutable C1 and hand parameters. */
    gh_title_player_view *em1f_receiver = NULL;
    const int em1f_take =
-       registered_r200 && b->work->room == 0x703 && source_kind == 0x21f && dependency == 0x21f && !stamp &&
-       gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x703) &&
+       registered_r200 &&
+       ((b->work->room == 0x703 && source_kind == 0x21f && dependency == 0x21f && !stamp &&
+         gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x703)) ||
+        /*21BC74 publishes the same CORE F0 class with a real EM1E/225 owner. */
+        (b->work->room == 0x702 && source_kind == 0x21e && (dependency == 0x225 || dependency == 0x24d) &&
+         take_model->enemy_entry->request.object_kind == 0x21e &&
+         take_model->enemy_entry->request.dependency_kind == 0x225 &&
+         gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x702))) &&
        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em1f_receiver) &&
        em1f_receiver == &b->player->view && w(take + 0x60) == 3 &&
@@ -1736,6 +1743,14 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind == 0x3e && !override_bank && half(take + 0x44) == 0xf6 && take_power > 0 &&
        take_power <= INT32_MAX && residual == take_power / 4u &&
        s->pending_damage == (int32_t)(take_power - take_power / 4u);
+   gh_title_player_view *r704_receiver = NULL;
+   const int r704_take =
+       registered_r200 && gh_enemy_r704_model(take_model) &&
+       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+       b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r704_receiver) &&
+       r704_receiver == &b->player->view && w(take + 0x60) == 3 && half(take + 0x46) == 0x3e &&
+       s->pending_damage_kind == 0x3e && !override_bank && half(take + 0x44) == 0xf0 && take_power == 40 &&
+       residual == 10 && s->pending_damage == 30;
    const int r200_em0c=registered_r200&&
      take_model->enemy_entry->request.dependency_kind==0x20c&&take_power>0&&take_power<=INT32_MAX&&
      (w(take+0x60)&1u)&&half(take+0x46)==s->pending_damage_kind&&
@@ -1803,7 +1818,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual);
    if (!r203_melee && source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
        !registered_em20_take && !devil_melee && !devil_combo && !em50_strike && !r200_short && !r200_em0c &&
-       !r200_default_take && !mixed_take && !em1f_take && !em79_take) {
+       !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take) {
 #ifdef GH_NATIVE_STARTUP_QA
     fprintf(stderr,"QA_PLAYER_TAKE_REJECT {\"pc\":\"0012C0F8\",\"room\":%u,\"stamp\":%u,"
         "\"source_kind\":%u,\"dependency\":%u,\"source_move\":%u,\"phase\":%u,"
@@ -1881,7 +1896,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
    if(override_bank!=UINT32_MAX&&!r203_melee&&!devil_combo&&!registered_em20_take&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
-      !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!armed16&&!em50_strike&&!r200_em0c&&!mixed_take&&!em1f_take&&!em79_take)
+      !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!armed16&&!em50_strike&&!r200_em0c&&!mixed_take&&!em1f_take&&!em79_take&&!r704_take)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
      source->size>0x1650&&source->bytes[0x1650]==5&&source->bytes[0x2f4]==0&&

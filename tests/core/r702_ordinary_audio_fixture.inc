@@ -110,7 +110,7 @@ static void r702_audio_case(r400_wake_rig *r, const gh_actor_motion_bindings *b,
 static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
 {
   const unsigned room = a->entry.b.work->room, dep = word(a->entry.object.view.bytes + 0x564);
-  C(room == 0x702 && (dep == 0x20d || dep == 0x224 || dep == 0x228 || dep == 0x24d));
+  C(room == 0x702 && (dep == 0x20d || dep == 0x224 || dep == 0x225 || dep == 0x228 || dep == 0x24d));
   gh_enemy_actor *old = malloc(sizeof(*old));
   uint8_t *p = a->entry.object.view.bytes, *raw = malloc(a->entry.object.view.size);
   C(old && raw);
@@ -207,6 +207,19 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
         const unsigned before = rig.pcm;
         r702_audio_case(&rig, &b, row, six_c ? 0x6c00 : 0x6b00, 10, 1, 0, 150);
         C(row == 0x13e8 ? rig.pcm == before : rig.pcm > before);
+      }
+  }
+  if (dep == 0x225 || dep == 0x24d) {
+    static const unsigned rows[] = {0x3cc8, 0x3cd4, 0x3d10, 0x3d1c};
+    for (unsigned hot = 0; hot < 2; hot++)
+      for (unsigned i = 0; i < 4; i++) {
+        *a = *old;
+        memcpy(p, raw, a->entry.object.view.size);
+        a->entry.b.banks = rig.banks;
+        a->b.entry.banks = rig.banks;
+        const unsigned before = rig.pcm;
+        r702_audio_case(&rig, &b, rows[i], 0x1500, 10, 1, hot, 125);
+        C(rig.pcm > before);
       }
   }
   C(!gh_enemy_se_banks_destroy(rig.banks));

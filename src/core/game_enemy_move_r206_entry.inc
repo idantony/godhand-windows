@@ -159,7 +159,8 @@ static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p
 {
   if(word(p+0x564)==0x279)return em42_walk_row(s,p);
   if (s->runtime.entry &&
-      ((s->runtime.entry->b.work->room==0x703 &&
+      ((s->runtime.entry->b.work->room==0x702&&gh_enemy_stage7_is_cem00_entry(&s->runtime.entry->request,0x702)) ||
+       (s->runtime.entry->b.work->room==0x703 &&
         gh_enemy_stage7_is_cem00_entry(&s->runtime.entry->request,0x703)) ||
        s->runtime.entry->request.object_kind == 0x242 ||
        ((s->runtime.entry->b.work->room == 0x506 || s->runtime.entry->b.work->room == 0x603 ||

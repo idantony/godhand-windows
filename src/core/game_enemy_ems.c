@@ -13,6 +13,7 @@
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
 #include "game_actor_motion_r801_wait.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_enemy_r801_ac_summon.h"
 #include "game_player_root_delta.h"
 #include <math.h>
@@ -296,9 +297,19 @@ const gh_actor_model *gh_enemy_ems_r103_em0a_take_model(
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
     const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
- const gh_actor_model *model=gh_enemy_ems_unarmed_take_model(owner,view);
- return model&&model->enemy_entry->request.dependency_kind==0x200&&
-     object_word(view->bytes+0x564)==0x200?model:NULL;
+  /*439E48/43A068 use the original default short grab for EM1E/224.
+  * Keep the real EMS publication and acquired MD3 resource through520. */
+  const gh_enemy_actor *em24 = registered_unarmed_take_actor(owner, view, 0x21e);
+  if (em24 && gh_r702_em24_binding(&em24->motion.motion.b) &&
+      em24->motion.motion.b.model == &em24->entry.initialize.model.model &&
+      em24->entry.initialize.model.model.motion_owner == &em24->motion.motion)
+    return &em24->entry.initialize.model.model;
+
+  const gh_actor_model *model = gh_enemy_ems_unarmed_take_model(owner, view);
+  return model && model->enemy_entry->request.dependency_kind == 0x200 &&
+                 object_word(view->bytes + 0x564) == 0x200
+             ? model
+             : NULL;
 }
 
 const gh_actor_model *gh_enemy_ems_default_short_grab_model(
@@ -312,6 +323,7 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
      return NULL;
    model = &enemy->entry.initialize.model.model;
  }
+ if(model&&model->motion_owner&&gh_r702_em24_binding(&model->motion_owner->b))return model;
  const int r402 = gh_r402_short_lender(model);
  if (!model || (!r402 && !gh_enemy_entry_model_is_default_counter(model)))
    return NULL;

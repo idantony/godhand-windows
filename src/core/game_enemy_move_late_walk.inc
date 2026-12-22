@@ -33,7 +33,7 @@ static int late_boss_approach_choice(const gh_enemy202_move*s,const uint8_t*p)
   if (s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 && s->enemy &&
       s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
       gh_r804_entry_binding(&s->runtime.motion->b) && s->runtime.entry->object.view.bytes == p &&
-      !word(p + 0x6ec) && !word(p + 0x6f0) && word(p + 0x2f4) == 0x10700u && !p[0x17c3] && positive_hp(p) &&
+      !word(p + 0x6ec) && !word(p + 0x6f0) && half(p+0x2f4)==0x700u&&p[0x2f6]==1&&p[0x2f7]<=1&& !p[0x17c3] && positive_hp(p) &&
       completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x1fc0) &&
       completed_interval_sample(s->runtime.motion, p, 0))
     return 1;
