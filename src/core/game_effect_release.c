@@ -192,6 +192,64 @@ static int selected(const uint8_t *p, unsigned offset, uint32_t flags, int bank,
 
 /* R806's typed KillEffect(bank1,id1,mode2) selects the exact profile;
  * flags are not an actor token and are not the sweep bitmask. */
+/* R702 REL4E8 KillEffect(1,1,2), separate from R806's forty-row EST. */
+gh_effect_status gh_effect_r702_kill_00306168(const gh_effect_release_bindings *b, unsigned *next_esp,
+                                              uint32_t *f)
+{
+  if (!b || !b->effects || !b->effects->ready || !next_esp || *next_esp > 1024 || !f || !b->esp ||
+      b->esp_bytes < 0x100180 || !b->emitters || b->emitter_bytes < 0x26060)
+    return GH_EFFECT_ARGUMENT;
+  gh_effect_view est;
+  if (gh_effect_est_at_00306030(b->effects, 1, 1, &est) || !est.bytes || est.size != 16 + 4 * 0x2f0 ||
+      rd(est.bytes + 4) != 4)
+    return GH_EFFECT_UNSUPPORTED;
+  const uint32_t headers[] = {0x1efe8010u, 0x1efe8010u, 0x1e300010u, 0x1efe8010u};
+  const uint8_t parts[] = {0xfc, 0xfc, 0xff, 0xff}, texture[] = {43, 14, 15, 1};
+  for (unsigned k = 0; k < 4; k++) {
+    const uint8_t *r = est.bytes + 16 + k * 0x2f0;
+    if (rd(r) != headers[k] || rd(r + 4) != 0x800000u || r[0xbe] != parts[k] || r[0x133] ||
+        r[0x128] != (k < 2 ? 0 : 2) || r[0x136] || r[0x12e] != texture[k])
+      return GH_EFFECT_UNSUPPORTED;
+  }
+  for (; *next_esp < 1024; (*next_esp)++) {
+    const unsigned i = *next_esp;
+    const uint8_t *p = b->esp + i * 0x400;
+    if (!live(b->esp + 0x100000, 0x80, i) || rd(p + 0x23a) != 0x10001u)
+      continue;
+    gh_effect_esp_view v;
+    if (gh_effect_create_esp_at(b->effects, i, &v) || v.actor || v.selector)
+      return GH_EFFECT_UNSUPPORTED;
+    unsigned k = 0;
+    for (; k < 4; k++)
+      if (v.record.bytes == est.bytes + 16 + k * 0x2f0)
+        break;
+    if (k == 4)
+      return GH_EFFECT_UNSUPPORTED;
+    gh_effect_status status = gh_effect_create_esp_pause_002fbe50(b->effects, i, v.serial, f);
+    if (status)
+      return status;
+  }
+  for (unsigned i = 0; i < 256; i++) {
+    uint8_t *p = b->emitters + i * 0x260;
+    if (!live(b->emitters + 0x26000, 0x20, i) || rd(p + 0x18c) != 0x10001u)
+      continue;
+    gh_effect_emitter_view v;
+    if (gh_effect_create_emitter_at(b->effects, i, &v) || v.actor || v.selector)
+      return GH_EFFECT_UNSUPPORTED;
+    unsigned k = 0;
+    for (; k < 4; k++)
+      if (v.record.bytes == est.bytes + 16 + k * 0x2f0)
+        break;
+    if (k == 4)
+      return GH_EFFECT_UNSUPPORTED;
+    const uint32_t flags = rd(p + 0x114) | 0x40000000u;
+    memcpy(p + 0x114, &flags, 4);
+  }
+  *next_esp = 0;
+  *f = 0;
+  return GH_EFFECT_OK;
+}
+
 gh_effect_status gh_effect_r806_kill_00306168(const gh_effect_release_bindings*b,unsigned*next_esp,uint32_t*f)
 {
  if(!b||!b->effects||!b->effects->ready||!next_esp||*next_esp>1024||!f||

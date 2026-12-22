@@ -3,6 +3,7 @@
 #include "stage6_home_fixture.inc"
 #include "r702_idle_fixture.inc"
 #include "r601_shield93_fixture.inc"
+#include "r702_room_effect_fixture.inc"
 
 static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
@@ -369,6 +370,8 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
        gh_scene_nearcheck_release(&nav);
        C(!gh_game_title_player_release(&player));
      }
+     if (target == 0x702 && request.entry_number == 3)
+       verify_r702_room_fx(actor,&b,elf,elf_bytes);
      if (target == 0x601 && request.entry_number == 1)
        verify_r601_shield93(actor, &b, &bundle, &room, elf, elf_bytes);
      verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);

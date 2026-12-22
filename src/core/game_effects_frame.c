@@ -1,4 +1,5 @@
 #include "game_effects_frame.h"
+#include "game_effect_r702.h"
 #include "game_effect_em6a.h"
 #include "game_esp14.h"
 #include "game_esp03.h"
@@ -134,7 +135,7 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
      gh_actor_matrix_product_00147548(world,offset,world,s->b.policy,&pc))
     return fail(s,pc?pc:0x302bc8,GH_EFFECT_UNSUPPORTED);
  }else{
-  if((v->actor&&!gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects,v)&&
+  if((v->actor&&!gh_effect_r702_wave_emitter_is_bound(s->b.storage.effects,v)&&!gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects,v)&&
       !gh_effect_transform_root_emitter_is_bound(s->b.storage.effects,v)&&
       !gh_effect_player_heat_root_emitter_is_bound(v)&&
       !gh_effect_registered_object_root_emitter_is_bound(s->b.storage.effects,v)&&
@@ -239,6 +240,12 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const uint32_t profile=w(p+0x18c);
  const int event_radial=gh_effect_event_radial_emitter_is_bound(effects,current);
  const int ev32_free=gh_effect_ev32_free_class2_bound(effects,current);
+ const int r702_ring =
+     room == 0x702 && !current->actor && !current->selector && !current->model && !current->part &&
+     w(p + 0x110) == UINT32_MAX &&
+     ((profile == 0x10001u && (gh_effect_r702_row_is_bound(effects, current->record, 1, 2) ||
+                               gh_effect_r702_row_is_bound(effects, current->record, 1, 3))) ||
+      (profile == 0x20001u && gh_effect_r702_row_is_bound(effects, current->record, 2, 0)));
  float event_parent[16];
  if(event_radial){
   float parent[16],scale[3],inverse[16]={0};uint32_t frontier=0;
@@ -257,12 +264,16 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
     gh_effect_ambient_row_is_bound(effects,0,current->record);
  const int r506_ring=room==0x506&&w(p+0x18c)==0x10003&&w(r+0xbc)==0xff030cu&&
     w(r+0x248)==0x3fcccccdu&&gh_effect_ambient_row_is_bound(effects,1,current->record);
- if((!burst&&!event_radial&&(current->actor||current->selector||current->part||current->model))||p[0x254]||
-    r[0x128]!=2||(!event_radial&&r[0x133]!=0)||r[0x137]||(!r506_ring&&!event_radial&&r[0xbd]>1)||(!event_radial&&!small&&!ambient_radial&&r[0xbc]<9)||(!ambient_radial&&!ev32_free&&r[0xbc]>16&&!(event_radial&&profile==0x120006u&&w(r+0xbc)==0x612u&&r[0x133]==0x1a))||
-    w(r+0x258)||(w(r)&0x10000u)||w(r+0x1c0)!=0x3f800000u||
-    w(r+0x1c4)||w(r+0x1c8)||w(r+0x1cc)||
-    w(p+0x11c)||w(p+0x120)||w(p+0x124)||w(p+0x178)!=0x80000000u)
-  return fail(s,0x3041b8,GH_EFFECT_UNSUPPORTED);
+ if ((!burst && !event_radial &&
+      (current->actor || current->selector || current->part || current->model)) ||
+     p[0x254] || r[0x128] != 2 || (!event_radial && r[0x133] != 0) || r[0x137] ||
+     (!r506_ring && !event_radial && r[0xbd] > 1) ||
+     (!event_radial && !small && !ambient_radial && r[0xbc] < 9) ||
+     (!ambient_radial && !ev32_free && !r702_ring && r[0xbc] > 16 &&
+      !(event_radial && profile == 0x120006u && w(r + 0xbc) == 0x612u && r[0x133] == 0x1a)) ||
+     w(r + 0x258) || (w(r) & 0x10000u) || w(r + 0x1c0) != 0x3f800000u || w(r + 0x1c4) || w(r + 0x1c8) ||
+     w(r + 0x1cc) || w(p + 0x11c) || w(p + 0x120) || w(p + 0x124) || w(p + 0x178) != 0x80000000u)
+   return fail(s, 0x3041b8, GH_EFFECT_UNSUPPORTED);
  if(s->emitter_stage==1){
   const uint32_t flags=w(p+0x114);
   if(flags&0x04000000u)return GH_EFFECT_OK;
@@ -399,6 +410,7 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
     !gh_effect_stamp19_attack_part_is_bound(&current)&&!gh_effect_r200_attack_emitter_is_bound(s->b.storage.effects,&current)&&!gh_effect_r101_weapon_emitter_is_bound(&current)&&
     !gh_effect_player_attachment_emitter_is_bound(&current)&&!gh_effect_devil_emitter_is_bound(s->b.storage.effects,&current)&&
   (!gh_effect_emad_emitter_is_bound(s->b.storage.effects,&current)&&!((gh_effect_em03_emitter_is_bound(s->b.storage.effects,&current)||(gh_effect_r500_drinking_emitter_is_bound(s->b.storage.effects,&current)||gh_effect_em6a_entry_emitter_is_bound(&current)))||gh_effect_registered_object_emitter_is_bound(s->b.storage.effects,&current)))&&
+  !gh_effect_r702_wave_emitter_is_bound(s->b.storage.effects,&current)&&
   !gh_effect_registered_object_root_emitter_is_bound(s->b.storage.effects,&current)&&
   !gh_effect_transform_root_emitter_is_bound(s->b.storage.effects,&current)&&
   !gh_effect_player_heat_root_emitter_is_bound(&current)&&!gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects,&current)&&

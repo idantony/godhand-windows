@@ -10407,6 +10407,7 @@ static int room_r702_outer(gh_game_services *s,int *outer,uint32_t *pc)
 /* REL2F0 states0..2. Later states run the 0..2,3..5,6..10 waves and
  * stamp11; the first real dependency is room SetEffect(1,1,NULL,NULL,-1,-1).
  * Preserve all native waits before that request, without acknowledging it. */
+#include "room_r702_performance.inc"
 static void room_r702_performance(void *context,int32_t arg)
 {
  gh_game_services *s=context;uint32_t *pc=&s->side_encounter_frontier;
@@ -10432,7 +10433,7 @@ static void room_r702_performance(void *context,int32_t arg)
     room_script_sleep(s,1,pc))return;
  gh_room_camera_start camera={0};
  if(room_r100_set_camera(s,&camera,"A01",pc))return;
- *pc=0x306528;
+ room_r702_performance_tail(s,pc);
 }
 static void room_r702_entry(void *context,int32_t arg)
 {
