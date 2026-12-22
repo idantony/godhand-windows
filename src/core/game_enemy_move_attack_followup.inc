@@ -7,6 +7,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const gh_boot_work *work=enemy->entry.b.work;
     if(gh_r406_ranged_binding(&motion->b)&&work->room==0x806)return advance_r806_combo16_0021fd50(s,p);
     const uint32_t dependency=word(p+0x564);
+    const int em1f_combo=r703_em1f_combo_owner(s,p);
     const int west_em03=dependency==0x203&&work->room==0x100&&
         half(p+0x640)==19&&!p[0x1650];
     /* 437988 and 43798C -> 220408 both bind 6C4. At level five the
@@ -39,7 +40,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const int registered_default=(registered_unarmed16_owner(s,p)&&
         (half(p+0x2f4)==0x1600||(s->substate67_stage>=5&&s->substate67_stage<=32)))||
         (dependency==0x200&&registered_em00_deflect_combo(s,p));
-    if((!registered_default&&!r104&&!twin&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
+    if((!em1f_combo&&!registered_default&&!r104&&!twin&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!west_6c4&&!north&&!r101_arena_em27(work,p)&&!shield_combo)||word(p+0x6ec)||
        (!shield_combo&&gh_enemy_timers_weapon_kind(&enemy->timers))||p[0x2f6]>1)
         return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -80,6 +81,27 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                 put(p+0x1890,1);
                 put_half(p+0x1894,0x28);
             }
+            if (em1f_combo) {
+              uint32_t draw = 0;
+              const unsigned heat = heat_category(s);
+              if (!heat || heat > 5)
+                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+              if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+                return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+              s->reaction_resource_offset = (draw & 1u) ? 0x3550 : 0x3570;
+              s->substate67_phase = heat == 5 ? 8 : 4;
+              put(p + 0x5f0, 90);
+              put(p + 0x1870, (draw & 1u) ? 0x18 : 0x16);
+              put(p + 0x1874, 20);
+              put(p + 0x1878, 0x37);
+              put(p + 0x187c, 0);
+              put_half(p + 0x1880, 0xf0);
+              put(p + 0x1884, (draw & 1u) ? 0x18 : 0x17);
+              put(p + 0x1888, 30);
+              put(p + 0x188c, 0x3e);
+              put(p + 0x1890, 0);
+              put_half(p + 0x1894, 0xf0);
+            }
             if(boss){
                 put(p+0x1890,0);
                 put_half(p+0x1894,0xf6);
@@ -116,8 +138,8 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         if(!call->active){
             const unsigned heat=heat_category(s);
             if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t row=shield_combo?s->reaction_resource_offset:r104?0x19bc:boss?0x1b24:west_6c4?0x6c4:0x138;
-            const size_t sequence=row+(r104?s->substate67_phase:heat==5?8:4);
+            const size_t row=(em1f_combo||shield_combo)?s->reaction_resource_offset:r104?0x19bc:boss?0x1b24:west_6c4?0x6c4:0x138;
+            const size_t sequence=row+((em1f_combo||r104)?s->substate67_phase:heat==5?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x21ff40,GH_ACTOR_MOTION_BOUNDS);
@@ -129,9 +151,23 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        put(p+0x600,word(p+0x104));
-        p[0x2f6]=1;
-        s->substate67_stage=TRACK;
+        if (em1f_combo)
+          s->substate67_stage = 219;
+        else {
+          put(p + 0x600, word(p + 0x104));
+          p[0x2f6] = 1;
+          s->substate67_stage = TRACK;
+        }
+    }
+    if (s->substate67_stage == 219) {
+      if (!em1f_combo)
+        return stop(s, 0x221720, GH_ACTOR_MOTION_UNSUPPORTED);
+      const gh_actor_motion_status st = r703_em1f_combo_effect(s, p);
+      if (st)
+        return st;
+      put(p + 0x600, word(p + 0x104));
+      p[0x2f6] = 1;
+      s->substate67_stage = TRACK;
     }
     if(s->substate67_stage==TRACK){
         const uint32_t remaining=word(p+0x5f0);
@@ -204,7 +240,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     }
     if(s->substate67_stage==FOLLOWUP){
         const gh_actor_motion_status status=finish_attack_followup(s,p,
-            west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
+            em1f_combo||west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
         if(status)return status;
     }
     return advance_state0_tail(s,p);

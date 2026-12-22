@@ -19,6 +19,26 @@ static inline int gh_enemy_r704_model(const gh_actor_model *m)
 static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                            size_t candidate, uint32_t start, unsigned blend, uint16_t flags)
 {
+  if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && blend == 3 && !flags &&
+      !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+      !b->borrowed_resource_pools && !b->borrowed_resource_snapshot_known) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    uint16_t state;
+    memcpy(&state, p + 0x2f4, 2);
+    if (state == 0x3000 && p[0x2f6] <= 11 && !p[0x2f7] && !p[0x17c3] && b->resource == e->resource.bytes &&
+        b->resource_bytes == e->resource.file_extent) {
+      const unsigned phase = p[0x2f6], row = phase <= 1   ? 0x3758
+                                             : phase <= 3 ? 0x37ac
+                                             : phase <= 5 ? 0x37b8
+                                             : phase <= 7 ? 0x37c0
+                                             : phase <= 9 ? 0x37c8
+                                                          : 0x3760;
+      uint32_t pair[3];
+      memcpy(pair, b->resource + row, sizeof(pair));
+      return motion == pair[0] && (candidate == pair[1] || (row == 0x37ac && candidate == pair[2]));
+    }
+  }
   if (!b || !gh_enemy_r704_model(b->model) || b->work != b->model->work || start ||
       (blend != 0 && blend != 10) || flags || b->borrowed_resource_owner || b->borrowed_resource_handle ||
       b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_snapshot_known)

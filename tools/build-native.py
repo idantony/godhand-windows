@@ -1050,6 +1050,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r607-melee-fx", "tests/core/test_r607_melee_fx.c", "iso"),
         ("r607-recovery-audio", "tests/core/test_r607_recovery_audio.c", "iso"),
         ("mixed-audio", "tests/core/test_mixed_audio.c", "iso"),
+        ("r702-ordinary-audio", "tests/core/test_r702_ordinary_audio.c", "iso"),
         ("r703-em1f-audio", "tests/core/test_r703_em1f_audio.c", "iso"),
         ("r804-entry-audio", "tests/core/test_r804_entry_audio.c", "iso"),
         ("game-r206-stone-voice", "tests/core/test_r206_stone_voice.c", "iso"),

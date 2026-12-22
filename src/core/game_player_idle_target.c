@@ -28,9 +28,9 @@ static gh_player_target_status height_vector(const gh_title_player_view *player,
                 player->alias_f0:target->alias_f0;
             return GH_PLAYER_TARGET_OK;
         }
-        /* Both EM64 points inherit the root Y. No joint lookup is
-         * needed for the vertical-only 123C20 test. */
-        if(word(target->bytes+0x564)==0x264&&target->size>=0x168c&&
+        /* EM64's parts4/37 and EM65's own/child target both inherit
+         * the actor root Y (275AC0..275BA8). This123C20 test reads Y only. */
+        if((word(target->bytes+0x564)==0x264||word(target->bytes+0x564)==0x265)&&target->size>=0x168c&&
            (uintptr_t)target->alias_f0>=(uintptr_t)target->bytes&&
            (uintptr_t)target->alias_f0-(uintptr_t)target->bytes<=target->size-12){
             *position=target->alias_f0;

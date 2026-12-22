@@ -1,4 +1,4 @@
-/* EM79 original15: 2018/CC8/908 normal/Heat and their typed local calls. */
+/* EM79 original 15 and the four 6B/6C recovery sequences use SE78. */
 static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
 {
   const gh_actor_model *model = v->model;
@@ -9,25 +9,30 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
       v->requested_bank < 1 || v->requested_bank != v->info.bank)
     return 0;
   const unsigned base = (unsigned)v->requested_program, selected = (unsigned)v->info.program;
+  const int recovery=base==10||base==11||base==13||base==15||base==47;
   if (!((base == 4 && v->variants == 1 && selected >= 4 && selected <= 5) ||
         (base == 44 && v->variants == 2 && selected >= 44 && selected <= 46) ||
-        ((base == 6 || base == 17 || base == 46) && !v->variants && selected == base)))
+        ((base == 6 || base == 17 || base == 46 || recovery) && !v->variants && selected == base)))
     return 0;
-  static const unsigned programs[] = {4, 5, 6, 17, 44, 45, 46};
-  unsigned which = 0;
-  while (which < 7 && programs[which] != selected)
-    which++;
-  if (which == 7)
-    return 0;
-  static const uint64_t fingerprints[] = {UINT64_C(0x4041A925E9F4A678), UINT64_C(0x9CE0AE028FCDE838),
-                                          UINT64_C(0x29A9FDDD4F13B681), UINT64_C(0xA7FC42EACAE7E090),
-                                          UINT64_C(0x2671206B99D255D3), UINT64_C(0xC6FC3AEE8A23E2D8),
-                                          UINT64_C(0x4D523FFAF09B00F2)};
-  static const uint32_t samples[7][4] = {
+  static const unsigned programs[] = {4, 5, 6, 17, 44, 45, 46, 10, 11, 13, 15, 47};
+  static const uint64_t fingerprints[] = {
+      UINT64_C(0x4041A925E9F4A678), UINT64_C(0x9CE0AE028FCDE838), UINT64_C(0x29A9FDDD4F13B681),
+      UINT64_C(0xA7FC42EACAE7E090), UINT64_C(0x2671206B99D255D3), UINT64_C(0xC6FC3AEE8A23E2D8),
+      UINT64_C(0x4D523FFAF09B00F2), UINT64_C(0x39B4BD6D9A14490E), UINT64_C(0x567B850C4D8F777F),
+      UINT64_C(0x48BF81ECE0F16B0A), UINT64_C(0x9201EB7364E470A7), UINT64_C(0x6B7BE4BA71DCBA0D)};
+  static const uint32_t samples[][4] = {
       {0xa100u, 0x2b11u, 0x5fcb80ffu, 0x0u},  {0xa940u, 0x2b11u, 0x5fcb80ffu, 0x0u},
       {0xb380u, 0x2b11u, 0x5fcb80ffu, 0x0u},  {0x5be0u, 0x3e80u, 0x5fcb80ffu, 0x0u},
       {0x153e0u, 0x3e80u, 0x5fcb80ffu, 0x0u}, {0x16900u, 0x3e80u, 0x5fcb80ffu, 0x0u},
-      {0x182d0u, 0x3e80u, 0x5fcb80ffu, 0x0u}};
+      {0x182d0u, 0x3e80u, 0x5fcb80ffu, 0x0u}, {0x19ee0u, 0x2b11u, 0x5fcb80ffu, 0x0u},
+      {0x19470u, 0x2b11u, 0x5fcb80ffu, 0x0u}, {0x15230u, 0x2b11u, 0x5fcb80ffu, 0x0u},
+      {0x1afe0u, 0x2b11u, 0x5fcb80ffu, 0x0u}, {0x11c00u, 0x3e80u, 0x5fcb80ffu, 0x0u}};
+  const unsigned count = sizeof(programs) / sizeof(*programs);
+  unsigned which = 0;
+  while (which < count && programs[which] != selected)
+    ++which;
+  if (which == count)
+    return 0;
   const uint8_t *d = v->descriptor;
   uint64_t hash = UINT64_C(0xcbf29ce484222325);
   for (unsigned i = 4; i < 48; i++)
@@ -38,7 +43,9 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
   if (v->registered_finite_voice)
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
-  if (!o || w(p + 0x2f4) != 0x11500u || p[0x17c3] || h(p + 0x424) || v->request_key != &m->pending_sound ||
+  const unsigned state=w(p+0x2f4);
+  const int grab=state==0x14b00u;
+  if (!o || (recovery?(state!=0x16b00u&&state!=0x16c00u):(!grab&&state!=0x11500u)) || p[0x17c3] || h(p + 0x424) || v->request_key != &m->pending_sound ||
       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 10 || m->flags ||
       o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
       o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->bank != 1 ||
@@ -49,6 +56,42 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
       w(record + 8) != (base == 17 ? 0u : 1u) || o->source_program != (base == 17 ? 0xaau : base) ||
       o->source_bank != (base == 17 ? 0u : 1u))
     return 0;
+  if (grab) {
+    /* 234F38 chooses three grab motions. Both heat tracks preserve
+     * the local cry and authored footfall indices on each clip. */
+    static const unsigned rows[] = {0x20cc, 0x20f0, 0x210c};
+    static const uint8_t feet[3][6] = {{0, 0, 13}, {0, 0, 19, 24, 29, 52}, {0, 0, 0, 0, 29, 51}};
+    const size_t k = o->record_index;
+    if (k >= 6)
+      return 0;
+    for (unsigned i = 0; i < 3; i++) {
+      const unsigned row = rows[i];
+      if (m->motion.offset == w(r + row) &&
+          (m->sequence_offset == w(r + row + 4) || m->sequence_offset == w(r + row + 8))) {
+        if (base == 4)
+          return k == 1 && h(record) == (i == 2 ? 10 : 8);
+        return base == 17 && feet[i][k] && h(record) == feet[i][k];
+      }
+    }
+    return 0;
+  }
+  if (recovery) {
+    /* 23BD38 / 23CB98. Check the exact frame and ordinal, including
+     * the two simultaneous voices on the first and third clips. */
+    static const uint8_t programs_by_row[4][7] = {
+        {10, 13, 13, 13, 13, 13, 13}, {11}, {47, 47, 47, 11, 11, 11}, {15}};
+    static const uint8_t frames_by_row[4][7] = {
+        {15, 15, 17, 20, 24, 28, 31}, {11}, {12, 27, 42, 12, 27, 42}, {1}};
+    const size_t k = o->record_index;
+    if (k >= 7)
+      return 0;
+    for (unsigned i = 0; i < 4; i++) {
+      const unsigned row = 0x2084 + 8 * i;
+      if (m->motion.offset == w(r + row) && m->sequence_offset == w(r + row + 4))
+        return base == programs_by_row[i][k] && h(record) == frames_by_row[i][k];
+    }
+    return 0;
+  }
   static const unsigned rows[] = {0x2018, 0xcc8, 0x908};
   for (unsigned i = 0; i < 3; i++)
     for (unsigned hot = 0; hot < 2; hot++)

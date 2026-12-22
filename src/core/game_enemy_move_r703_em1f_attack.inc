@@ -35,7 +35,7 @@ static int r703_em1f_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
     return (half(p + 0x3ac) & 0x10u) != 0;
   return (!s->substate67_stage || s->substate67_stage == 160) &&
          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-         (bound_recovery_row(s, 0x3418) || bound_recovery_row(s, 0x3430));
+         (bound_recovery_row(s, 0x3418) || bound_recovery_row(s, 0x3420) || bound_recovery_row(s, 0x3430));
 }
 static void r703_em1f_hand(uint8_t *p, unsigned off, unsigned power, unsigned shape, int special,
                            unsigned timer)
@@ -132,10 +132,11 @@ int gh_enemy_r703_attack_effect_request(const gh_actor_model *model, const gh_ef
   const gh_enemy202_move *s = e->reaction_move;
   const uint8_t *p = e->object.view.bytes;
   if (!s || s->runtime.entry != e || s->runtime.motion != model->motion_owner ||
-      s->substate67_stage != 168 || !r703_em1f_attack_owner(s, p, 0) || &s->death_effect_create != c ||
+      !((s->substate67_stage == 168 && r703_em1f_attack_owner(s,p,0)) ||
+        (s->substate67_stage == 219 && r703_em1f_combo_owner(s,p))) || &s->death_effect_create != c ||
       !c->active || c->identity != c)
     return 0;
-  const unsigned group = r703_em1f_effect_group(s, p);
+  const unsigned group = s->substate67_stage==219?r703_em1f_combo_group(s,p):r703_em1f_effect_group(s, p);
   return group && c->request.bank == 0x77 && c->request.index == group &&
          c->request.actor == &e->object.view && !c->request.mode && c->request.selector == -1 &&
          c->configuration_model == model &&
@@ -149,6 +150,19 @@ int gh_enemy_r703_attack_effect_request(const gh_actor_model *model, const gh_ef
  * default Give box. Authenticate both authored hand records on birth. */
 static int r703_em1f_give_is_bound(const gh_enemy202_move *s, const uint8_t *p, unsigned params)
 {
+  if ((params == 0x1870 || params == 0x1884) && word(p + 0x2f4) == 0x11600u &&
+      r703_em1f_combo_owner(s, p)) {
+    const gh_object_view *r = &s->runtime.entry->resource;
+    const gh_actor_motion *m = s->runtime.motion;
+    const int first = m->motion.offset == word(r->bytes + 0x3550);
+    for (unsigned hand = 0; hand < 2; hand++) {
+      const unsigned off = 0x1870 + 20 * hand, profile = first ? 0x18 : (hand ? 0x17 : 0x16);
+      if (word(p + off) != profile || word(p + off + 4) != (hand ? 30u : 20u) ||
+          word(p + off + 8) != (hand ? 0x3eu : 0x37u) || word(p + off + 12) || half(p + off + 16) != 0xf0)
+        return 0;
+    }
+    return 1;
+  }
   if ((params != 0x1870 && params != 0x1884) || !r703_em1f_attack_owner(s, p, 1) ||
       word(p + 0x2f4) != 0x11500u)
     return 0;

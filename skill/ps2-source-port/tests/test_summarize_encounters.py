@@ -14,6 +14,34 @@ def actor(tick, hp, **changes):
 
 
 class EncounterSummaryTests(unittest.TestCase):
+    lethal = b"LAB_PL_HP room=203 mode=2 before=1 damage=18 after=0 applied=0"
+
+    @staticmethod
+    def state(tick, phase, hp):
+        return b"QA_NATIVE_STATE " + json.dumps(
+            dict(tick=tick, room=0x203, state=phase, player=[hp])).encode("ascii")
+
+    def test_restart_requires_reload_and_fresh_enemy(self):
+        rows = [actor(1, 88), self.lethal, self.state(2, 4, 0), self.state(3, 5, 0),
+                self.state(4, 3, 100), self.state(5, 4, 100)]
+        self.assertEqual(audit(rows)["same_room_restarts"], 0)
+        self.assertEqual(audit(rows + [actor(5, 88)])["same_room_restarts"], 0)
+        report = audit(rows + [actor(5, 88, room_epoch=20)])
+        self.assertEqual(report["same_room_restarts"], 1)
+        self.assertEqual(report["player_hit_checks"][0]["restored_hp"], 100)
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+        for interruption in (self.state(3, 4, 1), b"LAB_JMP room=203 jump=1 t=65"):
+            trace = rows[:3] + [interruption] + rows[3:] + [actor(5, 88, room_epoch=20)]
+            self.assertEqual(audit(trace)["same_room_restarts"], 0)
+
+    def test_locked_damage_keeps_computed_result_separate(self):
+        hit = b"LAB_PL_HP room=804 mode=1 before=100 damage=41 after=59 applied=100"
+        report = audit([hit])
+        self.assertEqual(report["player_hit_checks"][0]["computed"], 59)
+        self.assertEqual(report["same_room_restarts"], 0)
+        with self.assertRaises(ValueError):
+            audit([hit.replace(b"applied=100", b"applied=59")])
+
     def test_rejected_and_missing_callbacks_survive_later_success(self):
         jump = b"LAB_JMP room=804 jump=1 t=65 hdr=00000102"
         summary = audit([jump, b"LAB_4 door callback ret=3 pc=2c2078", jump, jump,

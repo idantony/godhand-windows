@@ -10,6 +10,60 @@ ACTOR = b"NATIVE_ENEMY_STATE "
 JUMP = re.compile(rb"LAB_JMP room=([0-9a-fA-F]{1,4}) jump=(\d+) t=(\d+)(?: .*)?")
 DOOR = re.compile(rb"LAB_4 door callback ret=(-?\d+) pc=([a-fA-F0-9]{1,8})")
 FINISH = re.compile(rb"LAB_FINISH_LIVE room=([0-9a-fA-F]{1,4}) frames=(\d+) hp=(\d+) state=([a-fA-F0-9]{1,8})")
+PLAYER_HIT = re.compile(rb"LAB_PL_HP room=([0-9a-fA-F]{1,4}) mode=([12]) before=(\d+) damage=(\d+) after=(\d+) applied=(\d+)")
+STATE = b"QA_NATIVE_STATE "
+
+
+class PlayerChecks:
+    """Follow an assisted hit through observed death, teardown and same-room restart."""
+
+    def __init__(self):
+        self.hits = []
+        self.pending = None
+        self.epoch = {}
+
+    def hit(self, line, number):
+        match = PLAYER_HIT.fullmatch(line.rstrip())
+        if not match:
+            raise ValueError(f"invalid assisted hit on line {number}")
+        room = int(match[1], 16)
+        mode, before, damage, after, applied = map(int, match.groups()[1:])
+        if applied != (before if mode == 1 else after):
+            raise ValueError(f"inconsistent assisted hit on line {number}")
+        hit = dict(room=f"R{room:03X}", mode="locked" if mode == 1 else "low_hp",
+                   before=before, damage=damage, computed=after, applied=applied)
+        self.hits.append(hit)
+        self.pending = None
+        if mode == 2 and before and damage and not applied:
+            self.pending = (room, self.epoch.get(room), hit)
+
+    def state(self, line):
+        room, _, hit = self.pending
+        sample = json.loads(line[len(STATE):])
+        tick, phase, hp = sample["tick"], sample["state"], sample["player"][0]
+        if sample["room"] != room or tick <= hit.get("last_tick", -1):
+            self.pending = None
+            return
+        hit["last_tick"] = tick
+        if phase == 4 and not hp and "teardown" not in hit:
+            hit.setdefault("zero_hp", tick)
+        elif phase == 5 and "zero_hp" in hit and "reload" not in hit:
+            hit.setdefault("teardown", tick)
+        elif phase == 3 and "teardown" in hit:
+            hit.setdefault("reload", tick)
+        elif phase == 4 and hp > 0 and "reload" in hit:
+            hit.setdefault("restored", tick)
+            hit.setdefault("restored_hp", hp)
+            self.confirm(room)
+        else:
+            self.pending = None
+
+    def confirm(self, room):
+        if self.pending and self.pending[0] == room:
+            _, old, hit = self.pending
+            if old is not None and self.epoch.get(room, old) > old and "restored" in hit:
+                hit["new_epoch"] = self.epoch[room]
+                self.pending = None
 
 
 def audit(lines):
@@ -22,9 +76,14 @@ def audit(lines):
     hits = []
     jumps = []
     forced = []
+    player = PlayerChecks()
     pending = None
     for line_number, line in enumerate(lines, 1):
-        if line.startswith(b"LAB_DEFEATED "):
+        if line.startswith(b"LAB_PL_HP "):
+            player.hit(line, line_number)
+        elif player.pending and line.startswith(STATE):
+            player.state(line)
+        elif line.startswith(b"LAB_DEFEATED "):
             match = MASK.fullmatch(line.rstrip())
             if not match:
                 raise ValueError(f"invalid encounter mask on line {line_number}")
@@ -37,6 +96,7 @@ def audit(lines):
                     rows[room] += 1
                     seen.add((room, bit))
         elif line.startswith(b"LAB_JMP "):
+            player.pending = None
             match = JUMP.fullmatch(line.rstrip())
             if not match:
                 raise ValueError(f"invalid door attempt on line {line_number}")
@@ -51,6 +111,7 @@ def audit(lines):
             pending.update(result=int(match[1]), pc=f"{int(match[2], 16):08X}")
             pending = None
         elif line.startswith(b"LAB_FINISH_LIVE "):
+            player.pending = None
             match = FINISH.fullmatch(line.rstrip())
             if not match:
                 raise ValueError(f"invalid assisted finish on line {line_number}")
@@ -62,6 +123,8 @@ def audit(lines):
             if not isinstance(record, dict) or any(type(record.get(k)) is not int for k in keys):
                 raise ValueError(f"invalid enemy state on line {line_number}")
             tick, room, epoch, handle, stamp, dep, hp = (record[k] for k in keys)
+            player.epoch[room] = epoch
+            player.confirm(room)
             key = (room, epoch, handle, stamp, dep)
             observed.setdefault(room, set()).add(stamp)
             samples[room] += 1
@@ -72,7 +135,7 @@ def audit(lines):
                 if tick == last + 1 and old_hp > 0 and hp == 0:
                     hits.append(dict(room=f"R{room:03X}", tick=tick, stamp=stamp, dependency=dep))
             previous[key] = (tick, hp)
-    if not previous and not seen and not jumps and not forced:
+    if not previous and not seen and not jumps and not forced and not player.hits:
         raise ValueError("no enemy or pre-defeat records")
     coverage = {}
     for room in sorted(placements.keys() | observed.keys()):
@@ -82,6 +145,8 @@ def audit(lines):
     return dict(masked_rows=sum(rows.values()), distinct_room_rows=len(seen),
                 masked_by_room={f"R{k:03X}": v for k, v in rows.most_common()},
                 forced_live_finishes=forced, door_attempts=len(jumps),
+                player_hit_checks=player.hits,
+                same_room_restarts=sum("new_epoch" in hit for hit in player.hits),
                 failed_or_unanswered_doors=[row for row in jumps if row["result"] != 0],
                 observed_by_room=coverage,
                 unmasked_without_samples=[name for name, data in coverage.items()

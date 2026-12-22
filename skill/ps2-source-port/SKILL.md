@@ -746,6 +746,17 @@ Report `forced_live_finishes` separately when a test changes the result
 after a live enemy has spawned. Keep the actor's HP at intervention time.
 Count an ordinary victory only after an independent controls-only run.
 
+For a long fight, replay the same checkpoint with health locked and
+with one HP before the next hit. Keep hit reactions, native damage,
+sound and movement active. Disable any earlier survival clamp on the
+lethal branch. Record the computed and applied HP separately. Confirm
+retry through normal controller input with forced exits disabled.
+The encounter summary reads `LAB_PL_HP` and reports `player_hit_checks`.
+Its God Hand adapter counts `same_room_restarts` after zero HP, phases
+4 → 5 → 3 → 4, restored HP and a new enemy room epoch. A forced door
+or result ends that observation. Translate the phases for another game.
+Keep visual confirmation of the game-over screen as a separate check.
+
 For a repeated obstacle, keep one fast route with positioning and damage
 controls. Branch a second run before contact and remove one class of
 assistance. Check the first missing operation and whether the room script

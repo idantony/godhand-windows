@@ -2363,15 +2363,15 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
       !gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) || e->request.dependency_kind != 0x21f ||
       m != &e->initialize.model.model || !gh_enemy_entry_model_has_registered_resource(m) ||
       !m->root.bytes || m->root.size < 0x17c4 || e->object.view.bytes != m->root.bytes ||
-      half(m->root.bytes + 0x2f4) != 0x1500 || m->root.bytes[0x2f6] > 1 || m->root.bytes[0x2f7] ||
+      (half(m->root.bytes + 0x2f4) != 0x1500 && half(m->root.bytes + 0x2f4) != 0x1600) || m->root.bytes[0x2f6] > 1 || m->root.bytes[0x2f7] ||
       m->root.bytes[0x17c3] > 1 || flags != 2u * m->root.bytes[0x17c3] || start || blend != 10 ||
       b->borrowed_resource_owner || b->borrowed_resource_handle || b->resource != e->resource.bytes ||
       b->resource_bytes != e->resource.file_extent || b->resource_bytes < 0x35b8)
     return 0;
-  static const unsigned rows[] = {0x3514, 0x3520, 0x352c, 0x3564, 0x35ac};
-  for (unsigned i = 0; i < 5; i++) {
+  static const unsigned rows[] = {0x3514, 0x3520, 0x352c, 0x3564, 0x35ac,0x3550,0x3570};
+  for (unsigned i = 0; i < 7; i++) {
     const uint8_t *r = b->resource + rows[i];
-    if (motion == rd(r) && (sequence == rd(r + 4) || sequence == rd(r + 8)))
+    if ((i>=5)==(half(m->root.bytes+0x2f4)==0x1600) && motion == rd(r) && (sequence == rd(r + 4) || sequence == rd(r + 8)))
       return 1;
   }
   return 0;

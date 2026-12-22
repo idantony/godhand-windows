@@ -1,6 +1,7 @@
 #include "../core/game_enemy_entry.h"
 #include "../core/game_enemy_r704.h"
 #include "../core/game_actor_motion_r406_ranged.h"
+#include "../core/game_actor_motion_r804_entry.h"
 #include "../core/game_actor_motion_r203_shield_catch.h"
 #include "../core/game_enemy_row2.h"
 #include "roulette_r103_command7.h"
@@ -14927,6 +14928,30 @@ static int r203_charge_grab(const gh_game_services *s,const gh_enemy_actor *enem
 }
 
 /* Original 129718's paired attacks share the same cleanup and borrow. */
+/* 235AFC keeps the EM79 lender for the native PL00 response.
+ * 20CC enters 54. 20F0 and 210C enter 56 via 235040. */
+static int r804_grab_lender(const gh_game_services *s, const gh_enemy_actor *enemy, unsigned argument)
+{
+  if (!enemy || (argument != 12 && argument != 14) || enemy->entry.b.work != s->b.work ||
+      enemy->entry.b.init != s->b.init || !enemy->entry.published)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (!gh_r804_entry_binding(&m->b) || m->b.model != &enemy->entry.initialize.model.model ||
+      !gh_actor_motion_matches_enemy_call(&enemy->entry, m, 0, 1, 0) || m->flags || m->blend_frames != 10)
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes, *r = m->b.resource;
+  const int alt = argument == 14;
+  if (u32(p + 0x2f4) != (alt ? 0x5600u : 0x5400u) || u32(p + 0x5f8) != (unsigned)alt)
+    return 0;
+  static const unsigned rows[] = {0x20cc, 0x20f0, 0x210c};
+  for (unsigned i = alt ? 1 : 0; i < (alt ? 3u : 1u); i++) {
+    const unsigned row = rows[i];
+    if (m->motion.offset == u32(r + row) &&
+        (m->sequence_offset == u32(r + row + 4) || m->sequence_offset == u32(r + row + 8)))
+      return 1;
+  }
+  return 0;
+}
 static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_actor *enemy,unsigned argument,uint32_t *frontier)
 {
  gh_game_services*s=context;
@@ -15002,6 +15027,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x2bdc) ||
       enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x2be0)) &&
      enemy->entry.object.view.bytes[0x2f7] <= 1;
+ const int em79_grab=r804_grab_lender(s,enemy,argument);
  const int shield=argument==15&&gh_r203_shield_catch(enemy)&&
      enemy->entry.b.init==s->b.init&&enemy->entry.b.work==s->b.work;
  const int charge=argument==10&&r203_charge_grab(s,enemy);
@@ -15009,7 +15035,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int r104=enemy&&gh_enemy203_is_r104_entry(&enemy->entry.request,s->b.work->room);
  if(!p||s->title_player.view.size<0x1660||
     (s->b.work->room!=0x100&&!em27&&!r102_em00&&!east_em00&&!west_em00&&!owned_short&&!owned_escape&&!long_grab&&!arena&&!arena_em03&&
-     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!r202&&!em42_grab&&!em56_grab&&!charge&&!shield)||
+     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!r202&&!em42_grab&&!em56_grab&&!em79_grab&&!charge&&!shield)||
     !enemy||enemy->entry.b.init!=s->b.init||!enemy->entry.published||
     (s->b.work->room==0x100&&enemy->entry.request.entry_number==31&&!west_stamp31)){
   *frontier=0x129718;
@@ -15028,6 +15054,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  /* 41CE10[15] ->1297E8 writes PL00 class1/14, then uses the same
   *126770 abort/cooldown/manager minimum and native attacker handle. */
  else if(shield)selector=0x14;
+ /* 41CE10[12,14] ->1297C4,1297DC. */
+ else if(em79_grab)selector=argument==14?0x13:0x11;
  /*41CE10[19] ->129818: PL00 state01/18;235938 copies variant. */
  else if(em56_grab)selector=0x18;
  /* 41CE10[20] ->129824 writes state01/19. */

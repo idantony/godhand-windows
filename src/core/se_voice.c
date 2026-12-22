@@ -4965,15 +4965,21 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_r804_melee.inc"
 #include "se_voice_r804_locomotion.inc"
 #include "se_voice_r702_arrival.inc"
+#include "se_voice_r702_ordinary.inc"
 #include "se_voice_r803_em2c_grab.inc"
 #include "se_voice_r803_em2c_melee.inc"
 #include "se_voice_r803_recovery.inc"
 #include "se_voice_r607_recovery.inc"
 #include "se_voice_r607_jump75.inc"
 #include "se_voice_r703_em1f_melee.inc"
+#include "se_voice_r703_recovery.inc"
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (r703_em1f_recovery_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r703_em1f_recovery_voice(v, origin, sample->data);
+  }
   if (r703_em1f_voice_claimed(v) || r703_em1f_melee_voice(v, origin, NULL)) {
     return r703_em1f_melee_voice(v, origin, NULL) &&
            !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -5034,6 +5040,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r702_arrival_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r702_arrival_voice(v, origin, sample->data);
+  }
+  if (r702_ordinary_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r702_ordinary_voice(v, origin, sample->data);
   }
   if (r803_em2c_grab_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -5358,9 +5368,11 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
   const int local_step = origin->model == v->model && !origin->source_bank && origin->bank == 1 &&
                          (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model &&
                          v->model->work && v->model->root.bytes && v->model->root.size >= 0x568 &&
-                         (r202_step || r202_run_step || boss_step || r508_arrival_local_step(v, origin) || r702_arrival_voice(v, origin, NULL) ||
+                         (r202_step || r202_run_step || boss_step || r508_arrival_local_step(v, origin) ||
+                          r702_ordinary_voice(v, origin, NULL) || r702_arrival_voice(v, origin, NULL) ||
                           r506_family_voice(v, origin, NULL) || r506_turn_local17(v, origin, NULL) ||
-                          r804_entry_voice(v, origin, NULL) || r804_melee_voice(v, origin, NULL) || r804_locomotion_voice(v, origin, NULL) ||
+                          r804_entry_voice(v, origin, NULL) || r804_melee_voice(v, origin, NULL) ||
+                          r804_locomotion_voice(v, origin, NULL) ||
                           (v->model->work->room == 0x203 && h(v->model->root.bytes + 0x2fe) == 0x206 &&
                            w(v->model->root.bytes + 0x564) == 0x20b)) &&
                          !h(v->model->root.bytes + 0x424) && origin->program == 0x11 && v->info.bank != 0;

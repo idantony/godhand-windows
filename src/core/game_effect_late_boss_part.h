@@ -2,6 +2,7 @@
 #define GH_GAME_EFFECT_LATE_BOSS_PART_H
 #include "game_enemy_actor.h"
 #include "game_enemy_late_boss.h"
+#include "game_enemy_r704.h"
 #include "game_enemy_late_death.h"
 #include "game_actor_motion.h"
 #include "game_effect_create.h"
@@ -12,7 +13,21 @@ static inline uint16_t gh_late_part_half(const uint8_t*p){uint16_t n;memcpy(&n,p
 static inline unsigned gh_late_boss_part_motion(const gh_actor_model*m)
 {
  if(!m||m->native_identity!=m||!m->enemy_entry||!m->work||!gh_enemy_entry_model_has_registered_resource(m))return 0;
- const gh_enemy_entry*e=m->enemy_entry;const gh_late_boss*b=gh_late_boss_placement(&e->request,m->work->room);
+ const gh_enemy_entry *e = m->enemy_entry;
+ if (gh_enemy_r704_model(m)) {
+   const gh_actor_motion *c = m->motion_owner;
+   const uint8_t *r = e->resource.bytes;
+   return c && gh_late_part_word(m->root.bytes + 0x2f4) == 0x10600 && c->bound && c->complete &&
+                  c->sequence_valid && c->b.model == m && c->b.work == m->work && c->b.resource == r &&
+                  c->b.resource_bytes == e->resource.file_extent && !c->flags && c->blend_frames == 10 &&
+                  gh_actor_motion_matches_enemy_call(e, c, 0, 1, 0) &&
+                  c->motion.offset == gh_late_part_word(r + 0x3734) &&
+                  (c->sequence_offset == gh_late_part_word(r + 0x3738) ||
+                   c->sequence_offset == gh_late_part_word(r + 0x373c))
+              ? 6u
+              : 0u;
+ }
+ const gh_late_boss *b = gh_late_boss_placement(&e->request, m->work->room);
  if(!b||(b->dependency!=0x260&&b->dependency!=0x264)||m!=&e->initialize.model.model||e->initialize.model.occurrence||
     m->root.bytes!=e->object.view.bytes||gh_late_part_word(m->root.bytes+0x564)!=b->dependency)return 0;
  const gh_actor_motion*c=m->motion_owner;const gh_object_view*r=&e->resource;
@@ -49,9 +64,17 @@ static inline const uint8_t*gh_late_boss_part_record(const gh_actor_model*m)
  static const uint8_t death64alt[24]={255,255,255,255,20,0,0,188,1,25,1,0,255,255,255,255,35,0,0,188,1,35,1,0};
  static const uint8_t em64[24]={255,255,255,255,4,0,0,188,1,35,1,0,255,255,255,255,32,0,0,188,1,25,1,0};
  static const uint8_t em60[48]={255,255,255,255,10,0,0,184,29,25,1,0,255,255,255,255,20,0,0,184,29,21,1,0,255,255,255,255,30,0,0,184,29,25,1,0,255,255,255,255,40,0,0,184,29,21,1,0};
- const uint8_t*expected=profile==1?em64:profile==2?em60:profile==4?death60:profile==5?wait60:
-  c->sequence_offset==gh_late_part_word(r+0x33ac)?death64alt:death64;
- const size_t bytes = profile == 1             ? sizeof(em64)
+ static const uint8_t em65[48] = {
+     255, 255, 255, 255, 14, 0, 0, 189, 40, 24, 1, 0, 255, 255, 255, 255, 38, 0, 0, 189, 40, 18, 1, 0,
+     255, 255, 255, 255, 59, 0, 0, 189, 40, 28, 1, 0, 255, 255, 255, 255, 79, 0, 0, 189, 40, 14, 1, 0};
+ const uint8_t *expected = profile == 6                                          ? em65
+                           : profile == 1                                        ? em64
+                           : profile == 2                                        ? em60
+                           : profile == 4                                        ? death60
+                           : profile == 5                                        ? wait60
+                           : c->sequence_offset == gh_late_part_word(r + 0x33ac) ? death64alt
+                                                                                 : death64;
+ const size_t bytes = profile == 6 ? sizeof(em65) : profile == 1             ? sizeof(em64)
                       : profile == 2           ? sizeof(em60)
                       : profile == 4           ? sizeof(death60)
                       : profile == 5           ? sizeof(wait60)

@@ -1717,9 +1717,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x703) &&
        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em1f_receiver) &&
-       em1f_receiver == &b->player->view && w(take + 0x60) == 3 && half(take + 0x46) == 0x37 &&
-       s->pending_damage_kind == 0x37 && !override_bank && half(take + 0x44) == 0xf0 && take_power > 0 &&
-       take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power;
+       em1f_receiver == &b->player->view && w(take + 0x60) == 3 &&
+       half(take + 0x46) == s->pending_damage_kind &&
+       (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e) && !override_bank &&
+       half(take + 0x44) == 0xf0 && take_power > 0 && take_power <= INT32_MAX &&
+       residual == (s->pending_damage_kind == 0x3e ? take_power / 4u : 0u) &&
+       s->pending_damage == (int32_t)(take_power - residual);
    /* 21D75C/21D828 publish the EM79 short right-hand Give3E.
     * 109928 retains a quarter of the scaled, committed Take power. */
    gh_title_player_view *em79_receiver = NULL;

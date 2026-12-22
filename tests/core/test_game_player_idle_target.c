@@ -45,6 +45,22 @@ int main(int argc,char **argv)
     CHECK(!gh_player_idle_target_00123bf0(&player,&enemy,init,&buttons,0,0,&result,&frontier)&&
           !result.transitioned&&!result.prompt_emitted&&!frontier&&
           !memcmp(enemy_bytes+0x1680,enemy.view.alias_f0,12));
+    /* Original275B18/275BA0 both restore EM65's root Y, including
+     * the non-null child branch. The vertical-only test needs no joints. */
+    memcpy(enemy_bytes + 0x564, &(uint32_t){0x265}, 4);
+    memcpy(enemy_bytes + 0x744, &(uint32_t){123}, 4);
+    memcpy(enemy_bytes + 0x1684, &(float){100}, 4);
+    CHECK(!gh_player_idle_target_00123bf0(&player, &enemy, init, &buttons, 0, 0, &result, &frontier) &&
+          !result.transitioned && !result.prompt_emitted && !frontier);
+    uint8_t *root_alias = enemy.view.alias_f0;
+    float outside[3] = {4, .5f, 5};
+    enemy.view.alias_f0 = (uint8_t *)outside;
+    CHECK(gh_player_idle_target_00123bf0(&player, &enemy, init, &buttons, 0, 0, &result, &frontier) ==
+              GH_PLAYER_TARGET_ARGUMENT &&
+          frontier == 0x275978);
+    enemy.view.alias_f0 = root_alias;
+    memcpy(enemy_bytes + 0x564, &(uint32_t){0x202}, 4);
+    memcpy(enemy_bytes + 0x744, &(uint32_t){0}, 4);
     memcpy(enemy.view.alias_f0+4,&(float){.499f},4);
     memcpy(enemy_bytes+0x2f4,&(uint16_t){0x202},2);
     CHECK(!gh_player_idle_target_00123bf0(&player,&enemy,init,&buttons,0,0,&result,&frontier)&&
