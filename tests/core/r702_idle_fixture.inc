@@ -88,7 +88,7 @@ static void verify_r702_idle(gh_enemy_actor *actor, const gh_bundle *room, const
                                                                      : vector == 1 ? 0xd20
                                                                                    : 0xd18)
                          : (runtime == 0x206 || runtime == 0x224) ? (vector ? 0x1568 : 0x1560)
-                         : runtime == 0x225                       ? (vector ? 0x3c90 : 0x3c88)
+                         : (runtime == 0x225 || runtime == 0x24d)                       ? (vector ? 0x3c90 : 0x3c88)
                          : tall                                   ? (vector ? 0x10b0 : 0x10a8)
                                                                   : (vector ? 0xb0 : 0x98);
     const gh_actor_motion_status status =

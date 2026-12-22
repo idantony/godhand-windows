@@ -8868,6 +8868,11 @@ static int room_script_release_stamp(gh_game_services *s,uint8_t stamp,uint32_t 
  if(!actor)return 0;
  uint32_t handle;int removed;
  if(gh_enemy_ems_handle_for_actor(s->enemies,actor,&handle)||!handle){*pc=0x295b38;return 1;}
+ /* The R604 boss entry and R606 reentry release earlier placements. The manager
+  * still checks the live owner against the authored placement. */
+ if ((s->b.work->room == 0x604 && s->r604_stage == 12 && stamp >= 1 && stamp <= 3) ||
+     (s->b.work->room == 0x606 && s->r606_stage == 1 && stamp < 14))
+   s->enemy_removal.r200_release_all = 1;
  if(gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,handle,s->b.voices,&removed,pc)){
   if(!*pc)*pc=0x290770;
   return 1;

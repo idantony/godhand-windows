@@ -43,7 +43,7 @@ static void verify_stage6_home(gh_enemy_actor *actor,
   const int tall=runtime==0x21a||runtime==0x22c;
   const unsigned row=attached?(vector?0x454:0x44c):runtime==0x209?(vector?0x3420:0x3418):
     runtime==0x210?(!vector?0xcf8:vector==1?0xd20:0xd18):(runtime==0x206||runtime==0x224)?(vector?0x1568:0x1560):
-    runtime==0x225?(vector?0x3c90:0x3c88):tall?(vector?0x10b0:0x10a8):(vector?0xb0:0x98);
+    (runtime==0x225||runtime==0x24d)?(vector?0x3c90:0x3c88):tall?(vector?0x10b0:0x10a8):(vector?0xb0:0x98);
   const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,actor,&player.view,elf,elf_bytes);
   if(status)fprintf(stderr,"R%03X home stamp%u dep%X weapon%X v%u e%d pc%X stage%u\n",e->b.work->room,e->request.entry_number,runtime,weapon,vector,status,move.frontier,move.substate67_stage);
   C(!status&&move.original_returned&&motion->motion.offset==word(e->resource.bytes+row)&&motion->sequence_offset==word(e->resource.bytes+row+4)&&

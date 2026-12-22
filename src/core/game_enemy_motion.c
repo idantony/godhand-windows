@@ -35,7 +35,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x20c:first=0x1eac;break;
    case 0x209:first=0x3418;break; /*203840.*/
    case 0x210:first=0xfbc;break; /*203854: same MOT candidate, no SEQ.*/
-   case 0x225:first=0x3c88;break; /*203750.*/
+   case 0x225:case 0x24d:first=0x3c88;break; /*203750.*/
    case 0x252:first=0x24ec;break; /* Original203764. */
    case 0x278:first=0x1fb0;break; /* 42D4C0 ->20378C */
    }
@@ -50,6 +50,9 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     if(e->request.appearance==1){first=0xbd8;detail=2;} /* 203A9C */
     if(e->request.appearance==5){first=word(p,0x564)==0x205?0x1560:0x1438;detail=3;} /* 203B8C/203BE0 */
    }
+   /* 42D6C0[1] -> 203A40: EM01 uses the 203A6C default, detail 2.
+    * Appearances 9 and 24 go to 20393C and retain the dependency pair. */
+   if(e->request.object_kind==0x225&&e->request.appearance==1){first=0x3fc;detail=2;}
    if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==5){
     first=word(p,0x564)==0x21a?0x1438:0x3fc;detail=3; /*203B3C/default or203B8C.*/
    }

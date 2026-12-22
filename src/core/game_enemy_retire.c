@@ -205,7 +205,7 @@ static int r200_exchanged_destructor_owner(const gh_enemy_ems_live *live,uint32_
   const gh_enemy_entry *candidate = &live->enemy202->entry;
   const int alias_family =
       candidate->b.work &&
-      ((candidate->request.object_kind == 0x20d &&
+      (((candidate->request.object_kind == 0x20d || candidate->request.object_kind == 0x225) &&
         gh_enemy_stage6_is_cem00_entry(&candidate->request, candidate->b.work->room)) ||
        (candidate->request.object_kind == 0x21e &&
         gh_enemy_stage7_is_cem00_entry(&candidate->request, candidate->b.work->room)));
@@ -394,10 +394,16 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
                 if(!init->effect_bank.bytes||gh_enemy204_release_effect_bank_00305778(init))
                     return stop(frontier,0x305778);
-            }else if(r200_live&&(gh_enemy_stage6_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room)||
-                gh_enemy_stage7_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room))&&
-                       dependency == entry.enemy202->entry.request.dependency_kind &&
-                       (dependency == 0x225 || dependency == 0x209)) {
+            } else if (r200_live &&
+                       (gh_enemy_stage6_is_cem00_entry(&entry.enemy202->entry.request,
+                                                       entry.enemy202->entry.b.work->room) ||
+                        gh_enemy_stage7_is_cem00_entry(&entry.enemy202->entry.request,
+                                                       entry.enemy202->entry.b.work->room)) &&
+                       ((dependency == entry.enemy202->entry.request.dependency_kind &&
+                         (dependency == 0x225 || dependency == 0x209)) ||
+                        ((kind == 0x225 || kind == 0x21e) && dependency == 0x24d &&
+                         entry.enemy202->entry.request.dependency_kind == 0x225 &&
+                         entry.enemy202->entry.request.dependency_flags == 1))) {
               /* 42C874 ->202278 releases72;42C804 ->202194 releases61. */
               if (gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
                 return stop(frontier, 0x305778);

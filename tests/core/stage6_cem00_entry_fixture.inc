@@ -8,8 +8,8 @@
 static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
  unsigned total=0;
- for (unsigned sample = 0; sample < 4; sample++) {
-   const uint16_t target = sample == 0 ? 0x600 : sample == 1 ? 0x601 : sample == 2 ? 0x604 : 0x702;
+ for (unsigned sample = 0; sample < 5; sample++) {
+   const uint16_t target = sample == 0 ? 0x600 : sample == 1 ? 0x601 : sample == 2 ? 0x604 : sample == 3 ? 0x702 : 0x606;
    char path[24];
    snprintf(path, sizeof(path), "st%u/r%03x.dat", target >> 8, target);
    size_t rn, en, e9n, cn, bn, sn, c3n, c8n, e1n, c1n;
@@ -69,6 +69,15 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      !gh_game_objects_set_file_extent(global, 0x368, om368, c8n));
    C(!gh_game_objects_add_pinned_001fece0(global, 0x361, om361, c1n, &added) && added &&
      !gh_game_objects_set_file_extent(global, 0x361, om361, c1n));
+   size_t e25n = 0;
+   uint8_t *em25 = NULL;
+   uint64_t em25_hash = 0;
+   if (target == 0x604 || target == 0x606) {
+     em25 = load(disc, "em/em25.dat", &e25n);
+     em25_hash = hash(em25, e25n);
+     C(!gh_game_objects_add_pinned_001fece0(objects, 0x225, em25, e25n, &added) && added &&
+       !gh_game_objects_set_file_extent(objects, 0x225, em25, e25n));
+   }
    gh_game_effects *effects = calloc(1, sizeof(*effects));
    uint8_t *esp = calloc(1, 0x100180), *emit = calloc(1, 0x26060);
    C(effects && esp && emit &&
@@ -119,7 +128,8 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    for (unsigned row = 0; row < room.active[8]; row++) {
      const uint8_t *raw = room.active + 12 + 24 * row;
      const unsigned kind = raw[18] + 0x200u;
-     if (kind != 0x20d && kind != 0x209 && kind != 0x21e)
+     const int em25_wave = kind == 0x225 && (target == 0x606 || (target == 0x604 && raw[19]));
+     if (!em25_wave && kind != 0x20d && kind != 0x209 && kind != 0x21e)
        continue;
      if (target == 0x702 && raw[16] != 0)
        continue;
@@ -167,7 +177,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      gh_game_title_player *object = NULL;
      C(actor);
      gh_actor_motion_status status = gh_enemy_actor_enter_002905d0(actor, &b, &request, 0, 0, &object);
-     if (status)
+     if (status || !object || !actor->final.complete || !gh_enemy_entry_model_has_registered_resource(&actor->entry.initialize.model.model))
        fprintf(stderr, "R%03X init stamp%u kind%X dep%X app%u flags%X exchange%u status%d pc%X stage%u\n",
                target, request.entry_number, kind, request.dependency_kind, request.appearance,
                request.flags, request.dependency_flags, status, actor->frontier, actor->stage);
@@ -198,13 +208,28 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
        actor->entry.initialize.model.occurrence == occurrence);
      const uint8_t *p = object->view.bytes, *resource = actor->entry.resource.bytes;
      const unsigned runtime = word(p + 0x564);
+     if(target==0x702 && request.entry_number==10)
+       C(request.dependency_kind==0x225 && request.dependency_flags==1 && runtime==0x24d);
      size_t first = runtime == 0x21a || runtime == 0x22c     ? 0x10a8
                     : (runtime == 0x206 || runtime == 0x224) ? 0x1560
-                    : runtime == 0x225                       ? 0x3c88
+                    : runtime == 0x225 || runtime == 0x24d                       ? 0x3c88
                     : runtime == 0x209                       ? 0x3418
                     : runtime == 0x210                       ? 0xfbc
                                                              : 0x98;
      unsigned detail = 0, state = 0x100;
+     if (em25_wave) {
+       const unsigned authored = request.dependency_kind;
+       unsigned expected = authored;
+       if (request.dependency_flags & 1u)
+         expected = authored == 0x225 ? 0x24d : 0x228;
+       C(runtime == expected && resource == em25);
+       if (runtime == 0x24d)
+         first = 0x3c88;
+       if (request.appearance == 1) {
+         first = 0x3fc;
+         detail = 2;
+       }
+     }
      if (request.appearance == 4) {
        first = runtime == 0x21a ? 0x1418 : 0x40c;
        detail = 1;
@@ -225,7 +250,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      }
      const uint32_t scale = runtime == 0x209 || runtime == 0x206 || runtime == 0x224 ? 0x3f800000
                             : runtime == 0x210                                       ? 0x3fa00000
-                            : runtime == 0x225 || runtime == 0x228                   ? 0x3f99999a
+                            : runtime == 0x225 || runtime == 0x228 || runtime == 0x24d || runtime == 0x204                   ? 0x3f99999a
                             : runtime == 0x22c                                       ? 0x3f933333
                                                                                      : scales[entered & 7];
      C(actor->motion.motion_offset == word(resource + first) &&
@@ -240,7 +265,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      C(!gh_enemy_actor_enter_002905d0(actor, &b, &request, 0, 0, &again) && again == object &&
        stable_serial == serial && allocated == gh_heap_used(heap) &&
        !memcmp(&stable, &init->random, sizeof(stable)));
-     if ((request.appearance == 0 || request.appearance == 2 || request.appearance == 4 ||
+     if (!em25_wave && (request.appearance == 0 || request.appearance == 2 || request.appearance == 4 ||
           request.appearance == 5 || request.appearance == 25)) {
        gh_game_title_player player = {0};
        int present = 0;
@@ -305,7 +330,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
          !gh_enemy202_move_bind_opacity(&move, &opacity) &&
          !gh_enemy202_move_bind_room_state(&move, &room));
        const unsigned weapon = gh_enemy_timers_weapon_kind(&actor->timers);
-       const int tall = runtime == 0x21a || runtime == 0x22c || runtime == 0x225;
+       const int tall = runtime == 0x21a || runtime == 0x22c || runtime == 0x225 || runtime == 0x24d;
        const size_t wait_row = request.appearance == 2                  ? 0x41c
                                : (weapon && weapon != 0x366)            ? 0x44c
                                : request.appearance == 25               ? 0x1458
@@ -314,7 +339,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
                                : runtime == 0x209                       ? 0x3418
                                : runtime == 0x210                       ? 0xcf8
                                : (runtime == 0x206 || runtime == 0x224) ? 0x1560
-                               : runtime == 0x225                       ? 0x3c88
+                               : runtime == 0x225 || runtime == 0x24d                       ? 0x3c88
                                : tall                                   ? 0x10a8
                                                                         : 0x98;
        const gh_actor_motion_status moved =
@@ -374,7 +399,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
        verify_r702_room_fx(actor,&b,elf,elf_bytes);
      if (target == 0x601 && request.entry_number == 1)
        verify_r601_shield93(actor, &b, &bundle, &room, elf, elf_bytes);
-     verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);
+     if (!em25_wave) verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);
      if(target==0x702)verify_r702_idle(actor,&bundle,&room,elf,elf_bytes);
      if ((request.flags & 255u) == 8) {
        gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon_runtime(&actor->timers);
@@ -412,7 +437,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      entered++;
      total++;
    }
-   C(entered == (target == 0x600 ? 23u : target == 0x601 ? 19u : target == 0x702 ? 9u : 1u));
+   C(entered == (target == 0x600 ? 23u : target == 0x601 ? 19u : target == 0x702 ? 9u : target == 0x606 ? 18u : 9u));
    C(!gh_collision_scroll_mutation_release(&scroll));
    gh_scene_ray_triangle_state_release(&actors);
    C(!gh_game_object_pool_release_001fdfa8(init, &pc) && !gh_collision_pairs_release(&pairs));
@@ -428,6 +453,8 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    free(elf);
    free(rd);
    free(em);
+   if(em25) C(hash(em25,e25n) == em25_hash);
+   free(em25);
    free(em09);
    free(core);
    free(weapon_b7);
@@ -437,7 +464,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    free(em1e);
    free(om361);
  }
- C(total == 52);
+ C(total == 78);
  puts(
-     "PASS real52 stage6 + R702 nine ordinary EM1E/EM09 EMS native constructor/Init, directory/C1/state/scales/312 strict entry refusals/retry/immutable resources/native shutdown");
+     "PASS 78 real stage 6 and R702 placements including 26 EM25 wave actors, original C1 and scales, 468 invalid entry requests, retry and shutdown");
 }

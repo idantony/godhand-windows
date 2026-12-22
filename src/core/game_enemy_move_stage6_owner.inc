@@ -23,7 +23,7 @@ static int registered_stage6_owner(const gh_enemy202_move *s,const uint8_t *p)
  const unsigned kind=gh_enemy_timers_weapon_kind(&enemy->timers);
  if(!kind)return !enemy->timers.held;
  const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);gh_object_view resource;
- return (kind==0x366||kind==0x363||kind==0x368||(kind==0x361&&gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room)))&&
+ return (kind==0x366||kind==0x363||kind==0x368||kind==0x361)&&
     gh_enemy_entry_model_requests_weapon(m->b.model,(uint16_t)kind)&&
     gh_registered_equipment_owner(e,held,kind)&&gh_registered_equipment_resource(held->weapon,&resource);
 }

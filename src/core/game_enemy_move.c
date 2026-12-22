@@ -3831,6 +3831,7 @@ static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int 
   case 0x224:
     return positive ? 0x159c : 0x1594;
   case 0x225:
+  case 0x24d:
     return positive ? 0x3cc0 : 0x3cb8;
   default:
     return 0;
@@ -8764,7 +8765,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int stage5=gh_enemy_stage5_is_cem00_entry(&enemy->entry.request,work->room);
     /* R600/R601 ordinary EM01/EM1A 433170[0] wait. The real EMS,
      * own motion resource and original left-hand attachment certify it. */
-    const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25)&&registered_stage6_owner(s,p);
+    const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25||
+        (enemy->entry.request.object_kind==0x225&&(appearance==1||appearance==9)))&&registered_stage6_owner(s,p);
     const int held=weapon!=0&&!((stage2||stage3||stage4||stage6)&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
@@ -8902,8 +8904,9 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             }else if(stage6){
                 /* Original433170 appearance and4331E0/433E70 dependency
                  * rows. App25 uses433620 (index dep-205), not the Init row. */
-                const int tall=dependency==0x21a||dependency==0x22c||dependency==0x225;
-                if(!enter)offset=appearance==5?0x42c:dependency==0x209?0x3418:dependency==0x210?0xfcc:
+                const int tall=dependency==0x21a||dependency==0x22c||dependency==0x225||dependency==0x24d;
+                if(appearance==1)offset=enter?0x3fc:0x404; /* EM01: 21037C and 210BEC. */
+                else if(!enter)offset=appearance==5?0x42c:dependency==0x209?0x3418:dependency==0x210?0xfcc:
                     (dependency==0x206||dependency==0x224)?0x1808:tall?0x1420:0x414;
                 else if(appearance==25){
                     static const unsigned samples[]={0,30,15,45,10,40,20,25};
@@ -8913,7 +8916,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                 }else if(appearance==4)offset=tall?0x1418:0x40c;
                 else if(appearance==5)offset=0x424; /*R600 actual228,210478.*/
                 else offset=dependency==0x209?0x3418:dependency==0x210?0xcf8:
-                    (dependency==0x206||dependency==0x224)?0x1560:dependency==0x225?0x3c88:tall?0x10a8:0x98;
+                    (dependency==0x206||dependency==0x224)?0x1560:(dependency==0x225||dependency==0x24d)?0x3c88:tall?0x10a8:0x98;
                 sequence=offset+4;
                 if(enter&&held){offset=0x44c;sequence=0x450;p[0x2f7]=0;} /*21058C override.*/
             }else if(em0b){

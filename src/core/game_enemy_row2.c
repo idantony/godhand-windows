@@ -540,6 +540,7 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  case 0x249:selected=17;runtime=0x24e;break; /* 208594: resource88 */
  case 0x248:selected=12;runtime=0x24c;break; /* 208550: resource74 */
  case 0x21a:selected=5;runtime=0x22c;break; /* 208484: resource58 */
+ case 0x225:selected=14;runtime=0x24d;break; /* 208660: resource7C */
  case 0x21d:selected=11;runtime=0x22e;break; /* 2084C8: resource70 */
  default:return 0;
  }
