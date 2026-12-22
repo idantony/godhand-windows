@@ -10,7 +10,7 @@ int gh_enemy_r704_effect_source(const gh_actor_model *m, const gh_effect_create_
       m->motion_owner->sequence_valid && !m->motion_owner->flags && !m->motion_owner->blend_frames &&
       m->motion_owner->motion.offset == word(m->enemy_entry->resource.bytes + 0x38b0) &&
       m->motion_owner->sequence_offset == word(m->enemy_entry->resource.bytes + 0x38b4) &&
-      gh_actor_motion_matches_enemy_call(m->enemy_entry, m->motion_owner, 0, 0, 0) &&
+      gh_actor_motion_matches_enemy_call(m->enemy_entry, m->motion_owner, 0, 1, 0) &&
       c == &s->death_effect_create && q && q->actor == &m->enemy_entry->object.view && q->bank == 0xbd &&
       q->index == 0x19 && q->mode == 1 && q->selector == -1)
     return 1;

@@ -1,9 +1,49 @@
+/*435D60[265-202]->214AD4: both sides use3724/3728.
+ * 214BD8 supplies raw t1=0. The incoming20FBB8 turn still has
+ * release1, as does the new sidestep C1 (raw t1 is inverted). */
+static int r704_turn_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->pending_ai_pc != 0x214298 ||
+      (s->substate67_stage != 56 && s->substate67_stage != 60) || half(p + 0x2f4) != 0x800 ||
+      p[0x2f6] != 1 || p[0x2f7] > 1 || p[0x17c3] || word(p + 0x744) || word(p + 0x6ec) || !positive_hp(p) ||
+      !gh_enemy_r704_model(s->runtime.motion->b.model) || invalid_registered_motion_witness(s) ||
+      !registered_own_motion_resource(s) || !registered_motion_invocation(s, 0, 5, 0, 1, 1))
+    return 0;
+  const unsigned row = (word(p + 0x16d4) & 0x20000000u) ? 0x38d0 : 0x3748;
+  return bound_recovery_row(s, row) || bound_recovery_row(s, row + 8);
+}
+
+static int r704_sidestep_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !s->runtime.entry || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || !gh_enemy_r704_model(s->runtime.motion->b.model) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
+      p[0x17c3] || word(p + 0x744) || word(p + 0x6ec) || gh_enemy_timers_weapon_kind(&s->enemy->timers) ||
+      (word(p + 0x16d4) & ~1u) != 0x08001000u || !bound_recovery_row(s, 0x3724))
+    return 0;
+  if (half(p + 0x2f4) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2)
+    return 0;
+  return registered_motion_invocation(s, 0, 10, 0, 1, 1);
+}
+static int r704_sidestep_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || s->pending_ai_pc != 0x2147d0 || (s->substate67_stage != 106 && s->substate67_stage != 109))
+    return 0;
+  if (r704_sidestep_owner(s, p) && p[0x2f6] == 1)
+    return 1;
+  /*2705D8 commits idle/turn before the enclosing2147D0 root tail.*/
+  return (!word(p + 0x2f4) || word(p + 0x2f4) == 0x800) &&
+         gh_enemy_r704_model(s->runtime.motion->b.model) && !invalid_registered_motion_witness(s) &&
+         registered_own_motion_resource(s) && registered_motion_invocation(s, 0, 10, 0, 1, 1) &&
+         bound_recovery_row(s, 0x3724) && !p[0x17c3] && !word(p + 0x744) && positive_hp(p);
+}
+
 static int r704_float_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   return s && p && s->runtime.motion && s->runtime.entry && s->pending_ai_pc == 0x248058 &&
          s->substate67_stage == 239 && half(p + 0x2f4) == 0x9c00 && p[0x2f6] <= 5 && p[0x2f7] <= 1 &&
          !p[0x17c3] && !word(p + 0x744) && gh_enemy_r704_model(s->runtime.motion->b.model) &&
-         registered_own_motion_resource(s) && registered_motion_invocation(s, 0, 10, 0, 1, 0) &&
+         registered_own_motion_resource(s) && registered_motion_invocation(s, 0, 10, 0, 1, 1) &&
          bound_recovery_row(s, 0x38b8) && !s->runtime.motion->step_stage &&
          !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
 }

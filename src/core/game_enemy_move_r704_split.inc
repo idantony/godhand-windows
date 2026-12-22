@@ -8,7 +8,7 @@ static gh_actor_motion_status advance_r704_split_00247b18(gh_enemy202_move *s, u
                                       ((s->substate67_stage >= 5 && s->substate67_stage < 240) ||
                                        s->substate67_stage == 244 || s->substate67_stage == 245) &&
                                       m->blend_frames == 3 && bound_recovery_row(s, 0x3778) &&
-                                      gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0))) ||
+                                      gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))) ||
       p[0x2f6] > 3 || p[0x2f7] || p[0x17c3] || !s->runtime.bindings->canonical_rate)
     return stop(s, 0x247b18, GH_ACTOR_MOTION_UNSUPPORTED);
   put(p + 0x250, word(p + 0x250) | 0x40000u);
@@ -27,7 +27,7 @@ static gh_actor_motion_status advance_r704_split_00247b18(gh_enemy202_move *s, u
         memset(c, 0, sizeof(*c));
         status = gh_actor_motion_call_open_parameters_002a8578(c, m, &m->b, word(e->resource.bytes + row),
                                                                word(e->resource.bytes + row + 4), 0,
-                                                               p[0x2f6] ? 3 : 0, 0, 0);
+                                                               p[0x2f6] ? 3 : 0, 0, 1);
         if (status)
           return stop(s, c->frontier ? c->frontier : 0x2a8578, status);
       }

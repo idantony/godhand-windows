@@ -27,9 +27,15 @@ static inline int gh_r702_em25_pair(const gh_actor_motion *m)
 static inline int gh_r702_em25_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (!gh_r702_em25_binding(b) || start || blend != 10)
+  if (!gh_r702_em25_binding(b) || start)
     return 0;
   const uint8_t *p = b->model->root.bytes;
+  if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x5900 && p[0x2f6] <= 3 && !p[0x2f7] && !flags && !blend) {
+    const unsigned row = p[0x2f6] < 2 ? 0x14a0 : 0x14a8;
+    return motion == gh_r702_word(b->resource + row) && sequence == gh_r702_word(b->resource + row + 4);
+  }
+  if (blend != 10)
+    return 0;
   if((gh_r702_word(p+0x2f4)&0xffffu)==0x4b00&&p[0x2f6]<=1&&p[0x2f7]==1&&!flags)
     return motion==gh_r702_word(b->resource+0x1494)&&
       (sequence==gh_r702_word(b->resource+0x1498)||sequence==gh_r702_word(b->resource+0x149c));
@@ -43,5 +49,37 @@ static inline int gh_r702_em25_parameters(const gh_actor_motion_bindings *b, siz
          sequence == gh_r702_word(b->resource + rows[i] + 8)))
       return 1;
   return 0;
+}
+/*11F438/23A300 selectors30/31 borrow the live225 source on PL00. */
+static inline int gh_r702_em25_player16_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                                   size_t sequence, uint32_t start, unsigned blend,
+                                                   uint16_t flags)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = b ? b->borrowed_resource_entry : NULL;
+  void *registered = NULL;
+  if (!m || m->enemy_entry || m->native_identity != m || m->work != b->work || !m->root.bytes ||
+      m->root.size < GH_TITLE_PLAYER_BYTES || m->root.original_vtable214 != 0x41d220 ||
+      gh_r702_word(m->root.bytes + 0x214) != 0x41d220 ||
+      (gh_r702_word(m->root.bytes + 0x2fc) >> 16) != 0x100 || !e || !b->borrowed_resource_owner ||
+      !b->borrowed_resource_pools || !b->borrowed_resource_handle ||
+      gh_room_object_lookup(b->borrowed_resource_pools, b->borrowed_resource_handle, GH_ROOM_OBJECT_ENEMY,
+                            e, &registered) ||
+      registered != &e->object)
+    return 0;
+  const gh_actor_model *owner = b->borrowed_resource_owner;
+  const gh_object_view *r = &e->resource;
+  if (owner != &e->initialize.model.model || !owner->motion_owner ||
+      e->handle != b->borrowed_resource_handle || e->b.work != b->work ||
+      e->b.pools != b->borrowed_resource_pools || !gh_r702_em25_binding(&owner->motion_owner->b) ||
+      b->resource != r->bytes || b->resource_bytes != r->size || !r->file_extent_known ||
+      r->file_extent > r->size || r->file_extent < 0x14c0 || start || blend || flags)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  const unsigned phase = p[0x2f6];
+  if ((gh_r702_word(p + 0x2f4) & 0xffffu) != 0x1601 || phase > 3 || p[0x2f7])
+    return 0;
+  const unsigned row = phase < 2 ? 0x14b0 : 0x14b8;
+  return motion == gh_r702_word(r->bytes + row) && sequence == gh_r702_word(r->bytes + row + 4);
 }
 #endif

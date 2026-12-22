@@ -10,7 +10,7 @@ static int r702_em25_melee_voice(const struct voice *v, const gh_sequence_sound_
       v->direct_request || v->part_index != -1)
     return 0;
   const unsigned base = (unsigned)v->requested_program, selected = (unsigned)v->info.program;
-  const int core = base >= 0x80;
+  const int core = base >= 0x80 || base == 0x24;
   const unsigned family = w(model->root.bytes + 0x564) == 0x24d;
   if (core ? (v->requested_bank || v->info.bank || v->variants || selected != base)
            : (v->requested_bank < 1 || v->requested_bank != v->info.bank ||
@@ -22,6 +22,8 @@ static int r702_em25_melee_voice(const struct voice *v, const gh_sequence_sound_
     uint64_t hash;
     uint32_t pcm[4];
   } descriptors[] = {
+ {0,0x24,UINT64_C(0xa1e797f8d64c6519),{0x9e9a0u,0x3e80u,0x5fc080ffu,0}},
+ {1,0x24,UINT64_C(0xa1e797f8d64c6519),{0x9e9a0u,0x3e80u,0x5fc080ffu,0}},
  {0,0x8e,UINT64_C(0x7cec6230372c7280),{0x57420u,0x3e80u,0x5fc080ffu,0x0u}},
  {1,0x8e,UINT64_C(0x7cec6230372c7280),{0x57420u,0x3e80u,0x5fc080ffu,0x0u}},{0, 4, UINT64_C(0x6721afa6ac569588), {0xf0d0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
                      {0, 5, UINT64_C(0xc09ad9d2543ad848), {0xf810u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
@@ -48,9 +50,10 @@ static int r702_em25_melee_voice(const struct voice *v, const gh_sequence_sound_
   if (v->registered_finite_voice)
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
-  if (!o || ((h(p+0x2f4)!=0x1500&&(h(p+0x2f4)!=0x4b00||p[0x2f7]!=1))||p[0x2f6]!=1||p[0x2f7]>1) || p[0x17c3] > 1 || h(p + 0x424) ||
+  const int far59=h(p+0x2f4)==0x5900&&(p[0x2f6]==1||p[0x2f6]==3)&&!p[0x2f7];
+  if (!o || (!far59&&((h(p+0x2f4)!=0x1500&&(h(p+0x2f4)!=0x4b00||p[0x2f7]!=1))||p[0x2f6]!=1||p[0x2f7]>1)) || p[0x17c3] > 1 || h(p + 0x424) ||
       v->request_key != &m->pending_sound || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
-      m->flags != 2u * p[0x17c3] || m->blend_frames != 10 || o->model != model || o->resource != r ||
+      m->flags != (far59 ? 0 : 2u * p[0x17c3]) || m->blend_frames != (far59 ? 0u : 10u) || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
       o->source_flags || o->variations || o->bank != (core ? 0 : 1) || o->program != v->requested_program)
     return 0;
@@ -64,6 +67,8 @@ static int r702_em25_melee_voice(const struct voice *v, const gh_sequence_sound_
     uint8_t index, program, hot;
     uint32_t tail;
   } records[] = {
+ {0x14a0,7,1,6,0,1},{0x14a0,35,2,0x83,0,0},{0x14a0,35,5,4,0,1},
+ {0x14a8,5,0,4,0,1},{0x14a8,5,1,0x83,0,0},{0x14a8,8,2,0x24,0,0},
       {0x1494, 21, 0, 0x6, 0, 0x1u},  {0x1494, 2, 1, 0x4, 0, 0x1u},   {0x1494, 21, 2, 0x8e, 0, 0x0u},
       {0x1494, 21, 0, 0x6, 1, 0x1u},  {0x1494, 2, 1, 0x4, 1, 0x1u},   {0x1494, 21, 2, 0x8e, 1, 0x0u},
       {0x3cc8, 10, 0, 0x6, 0, 0x1u},  {0x3cc8, 19, 1, 0x84, 0, 0x0u}, {0x3cc8, 31, 2, 0x84, 0, 0x0u},

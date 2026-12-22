@@ -13,7 +13,7 @@ static int r704_adx_birth(const struct voice *v, const gh_sequence_sound_proof *
     if (o->resource == r && o->resource_bytes == e->resource.file_extent &&
         o->sequence_offset == m->sequence_offset && w(model->root.bytes + 0x2f4) == 0x53000 &&
         m->motion.offset == w(r + 0x37b8) && m->sequence_offset == w(r + 0x37bc) && m->blend_frames == 3 &&
-        !m->flags && gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) &&
+        !m->flags && gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
         !memcmp(m->pending_sound.sequence_record, record, 12))
       return 3;
   }
@@ -28,7 +28,7 @@ static int r704_adx_birth(const struct voice *v, const gh_sequence_sound_proof *
     if (o->resource == r && o->resource_bytes == e->resource.file_extent &&
         o->sequence_offset == m->sequence_offset && w(model->root.bytes + 0x2f4) == 0x19a00 &&
         m->motion.offset == w(r + 0x38b0) && m->sequence_offset == w(r + 0x38b4) && !m->blend_frames &&
-        !m->flags && gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) &&
+        !m->flags && gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
         !memcmp(m->pending_sound.sequence_record, record, 12))
       return 2;
   }
@@ -44,7 +44,7 @@ static int r704_adx_birth(const struct voice *v, const gh_sequence_sound_proof *
   return o->resource == r && o->resource_bytes == e->resource.file_extent &&
          o->sequence_offset == m->sequence_offset && w(model->root.bytes + 0x2f4) == 0x13000 &&
          m->motion.offset == w(r + 0x3758) && m->sequence_offset == w(r + 0x375c) && m->blend_frames == 3 &&
-         !m->flags && gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) &&
+         !m->flags && gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
          !memcmp(m->pending_sound.sequence_record, record, 12);
 }
 static const sequence_clip*r704_adx_clip(const gh_se_voice_engine*s,const struct voice*v)

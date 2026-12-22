@@ -89,6 +89,57 @@ static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, si
       return motion == pair[0] && (candidate == pair[1] || (row == 0x37ac && candidate == pair[2]));
     }
   }
+  if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && !flags && blend == 3 &&
+      !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+      !b->borrowed_resource_pools && !b->borrowed_resource_snapshot_known) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    uint16_t state;
+    memcpy(&state, p + 0x2f4, 2);
+    if (state == 0x9f00 && p[0x2f6] <= 3 && p[0x2f7] <= 1 && !p[0x17c3] &&
+        b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent) {
+      const unsigned row = p[0x2f6] < 2 ? (p[0x2f7] ? 0x3978 : 0x3990) : (p[0x2f7] ? 0x3980 : 0x3998);
+      uint32_t pair[2];
+      memcpy(pair, b->resource + row, sizeof(pair));
+      return motion == pair[0] && candidate == pair[1];
+    }
+  }
+  if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && !flags && blend == 5 &&
+      !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+      !b->borrowed_resource_pools && !b->borrowed_resource_snapshot_known) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    uint16_t state, hp;
+    uint32_t status;
+    memcpy(&state, p + 0x2f4, 2);
+    memcpy(&hp, p + 0x54a, 2);
+    memcpy(&status, p + 0x16d4, 4);
+    if (state == 0x800 && hp && p[0x2f6] <= 1 && p[0x2f7] <= 1 && !p[0x17c3] &&
+        b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent) {
+      const unsigned base = (status & 0x20000000u) ? 0x38d0 : 0x3748;
+      for (unsigned i = 0; i < 2; i++) {
+        uint32_t pair[2];
+        memcpy(pair, b->resource + base + 8 * i, sizeof(pair));
+        if (motion == pair[0] && candidate == pair[1])
+          return 1;
+      }
+    }
+  }
+  if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && !flags && blend == 10 &&
+      !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+      !b->borrowed_resource_pools && !b->borrowed_resource_snapshot_known) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    uint16_t state, hp;
+    memcpy(&state, p + 0x2f4, 2);
+    memcpy(&hp, p + 0x54a, 2);
+    if (state == 0x900 && hp && p[0x2f6] <= 1 && p[0x2f7] <= 2 && !p[0x17c3] &&
+        b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent) {
+      uint32_t pair[2];
+      memcpy(pair, b->resource + 0x3724, sizeof(pair));
+      return motion == pair[0] && candidate == pair[1];
+    }
+  }
   if (!b || !gh_enemy_r704_model(b->model) || b->work != b->model->work || start ||
       (blend != 0 && blend != 10) || flags || b->borrowed_resource_owner || b->borrowed_resource_handle ||
       b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_snapshot_known)

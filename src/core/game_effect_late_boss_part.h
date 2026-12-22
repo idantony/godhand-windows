@@ -17,10 +17,21 @@ static inline unsigned gh_late_boss_part_motion(const gh_actor_model*m)
  if (gh_enemy_r704_model(m)) {
    const gh_actor_motion *c = m->motion_owner;
    const uint8_t *r = e->resource.bytes;
+   /* The two ground turns use the same BD:28 foot emitters as the
+    * approach. The alternate airborne pair has no part events. */
+   const uint8_t *p = m->root.bytes;
+   if (c && gh_late_part_half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1 && !p[0x17c3] &&
+       !(gh_late_part_word(p + 0x16d4) & 0x20000000u) && c->blend_frames == 5 &&
+       gh_actor_motion_matches_enemy_call(e, c, 0, 1, 0)) {
+     for (unsigned row = 0x3748; row <= 0x3750; row += 8)
+       if (c->motion.offset == gh_late_part_word(r + row) &&
+           c->sequence_offset == gh_late_part_word(r + row + 4))
+         return 6;
+   }
    if (c && gh_late_part_word(m->root.bytes + 0x2f4) == 0x93000 && !m->root.bytes[0x17c3] && c->bound &&
        c->complete && c->sequence_valid && c->b.model == m && c->b.work == m->work && c->b.resource == r &&
        c->b.resource_bytes == e->resource.file_extent && !c->flags && c->blend_frames == 3 &&
-       gh_actor_motion_matches_enemy_call(e, c, 0, 0, 0) &&
+       gh_actor_motion_matches_enemy_call(e, c, 0, 1, 0) &&
        c->motion.offset == gh_late_part_word(r + 0x37c8) &&
        c->sequence_offset == gh_late_part_word(r + 0x37cc))
      return 6;
@@ -89,7 +100,20 @@ static inline const uint8_t*gh_late_boss_part_record(const gh_actor_model*m)
                       : profile == 5           ? sizeof(wait60)
                       : expected == death64alt ? sizeof(death64alt)
                                                : sizeof(death64);
- if(count!=bytes/12||off<32||off>n-seq||bytes>n-seq-off||memcmp(r+seq+off,expected,bytes))return NULL;
+ if (count != bytes / 12 || off < 32 || off > n - seq || bytes > n - seq - off)
+   return NULL;
+ if (profile == 6 && gh_late_part_half(p + 0x2f4) == 0x800) {
+   static const uint8_t frame[2][4] = {{11, 14, 21, 24}, {11, 14, 21, 22}};
+   static const uint8_t part[2][4] = {{24, 18, 14, 28}, {28, 14, 18, 24}};
+   const unsigned side = seq == gh_late_part_word(r + 0x3754);
+   for (unsigned i = 0; i < 4; i++) {
+     const uint8_t *a = r + seq + off + 12 * i;
+     if (gh_late_part_word(a) != UINT32_MAX || gh_late_part_half(a + 4) != frame[side][i] || a[6] ||
+         a[7] != 0xbd || a[8] != 0x28 || a[9] != part[side][i] || gh_late_part_half(a + 10) != 1)
+       return NULL;
+   }
+ } else if (memcmp(r + seq + off, expected, bytes))
+   return NULL;
  const uint8_t*q=p+0x3b0;
  for(unsigned i=0;i<count;i++){
   const uint8_t*literal=r+seq+off+12*i;

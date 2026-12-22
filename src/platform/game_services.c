@@ -2192,6 +2192,17 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
           r->sequence_candidate_offset == u32(o->bytes + row + 4) && !r->start_frame_bits &&
           !r->blend_frames && !r->flags && r->release_previous_sequence == 1;
  }
+ if (selector == 0x16 && p[0x2f4] == 1 && !p[0x2f7] && (phase == 0 || phase == 2) && live.enemy202) {
+   const gh_enemy_entry *e = &live.enemy202->entry;
+   const gh_object_view *o = &e->resource;
+   const size_t row = phase ? 0x14b8 : 0x14b0;
+   return gh_r702_em25_binding(&live.enemy202->motion.motion.b) && e->handle == s->player_grab_attacker &&
+          live.model == &e->initialize.model.model && live.actor == &e->object && e->b.init == s->b.init &&
+          r->resource == o->bytes && r->resource_bytes == o->size &&
+          r->motion_offset == u32(o->bytes + row) &&
+          r->sequence_candidate_offset == u32(o->bytes + row + 4) && !r->start_frame_bits &&
+          !r->blend_frames && !r->flags && r->release_previous_sequence == 1;
+ }
  if (selector == 0x19 && p[0x2f4] == 1 && !p[0x2f7] && live.enemy202) {
    const gh_enemy_entry *e = &live.enemy202->entry;
    const size_t row = gh_em42_hold_row(phase);
@@ -15508,7 +15519,8 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
  const int r202_hold=request.bank==0xa8&&request.index==0x19&&request.mode==-1&&
     r->actor==&s->title_player.view&&gh_actor_motion_bound_r202_pair(model->motion_owner);
  const int paired_hold = ((!request.bank&&(request.index==0x59||request.index==0x5a))||
-    (request.bank==0xd0&&(request.index==0x46||request.index==6||request.index==0x78||request.index==0x79))) && !request.mode &&
+    (request.bank==0xd0&&(request.index==0x46||request.index==6||request.index==0x78||request.index==0x79))||
+    (request.bank==0x72&&request.index==1)) && !request.mode &&
                        r->actor == &s->title_player.view;
  if (!c->active || c->complete) {
    e = paired_hold ? gh_effect_create_paired_hold_0014fb48(c, &request, r->sequence_scale, model)
@@ -17366,6 +17378,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
               (v->bytes[0x2f5] == 8 || v->bytes[0x2f5] == 9 || v->bytes[0x2f5] == 0xa ||
                v->bytes[0x2f5] == 0xb || ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
                v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
+               (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) ||
                v->bytes[0x2f5] == 0x1b || v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19)) ||
              (v->bytes[0x2f4] == 0 && v->bytes[0x2f5] == 0x39))) {
    gh_enemy_ems_live grab = {0};

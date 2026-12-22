@@ -18,8 +18,8 @@ static int r704_death_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0x3818,
-                                                    0x381c, 0, 5, 0, 0) ||
-         (bound_recovery_row(s, 0x3818) && registered_motion_invocation(s, 0, 5, 0, 1, 0));
+                                                    0x381c, 0, 5, 0, 1) ||
+         (bound_recovery_row(s, 0x3818) && registered_motion_invocation(s, 0, 5, 0, 1, 1));
 }
 
 static int late19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -469,7 +469,8 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
  const int retained=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
  if(retained&&(!(word(p+0x16d4)&0x1000u)||word(p+0x564)!=0x250))return 0;
  const int leader = (late19_death_owner(s, p) && (word(p + 0x16d4) & 0x1000u)) || late_death_owner(s, p) ||
-                    r302_death_owner(s, p) || (e->b.work->room == 0x202 && r202_death_owner(s, p));
+                    r302_death_owner(s, p) || r704_death_owner(s,p) ||
+                    (e->b.work->room == 0x202 && r202_death_owner(s, p));
  return word(p+0x2f4)==(retained||leader?0x50202u:0x0202u)&&
     !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&
     gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model);
@@ -1104,7 +1105,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             if(devil){bindings.effect=runtime->bindings->effect;bindings.context=runtime->bindings->effect_context;}
             const gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(
                 /* Added west identity: 25F07C raw t1=0. */
-                call,motion,&bindings,word(row),word(row+4),0,5,p[0x17c3]?2:0,em65?0:west?1:!em03);
+                call,motion,&bindings,word(row),word(row+4),0,5,p[0x17c3]?2:0,em65?1:west?1:!em03);
             if(result)return stop(s,call->frontier?call->frontier:0x2a8578,result);
         }
         const gh_actor_motion_status result=gh_actor_motion_call_step_002a8578(call);

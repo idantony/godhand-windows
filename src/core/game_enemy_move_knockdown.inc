@@ -9,10 +9,10 @@ static int registered_r704_zero_hp_fall(const gh_enemy202_move *s, const uint8_t
     return 0;
   const gh_enemy_entry *e = s->runtime.entry;
   const gh_actor_motion *m = s->runtime.motion;
-  if (gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, 0x3818, 0x381c, 0, 5, 0, 0))
+  if (gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, 0x3818, 0x381c, 0, 5, 0, 1))
     return 1;
   return m->bound && m->complete && m->sequence_valid && !m->flags &&
-         gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) &&
+         gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
          ((m->blend_frames == 10 && bound_recovery_row(s, 0x38b8)) ||
           (m->blend_frames == 5 && bound_recovery_row(s, 0x3818)));
 }
@@ -875,7 +875,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         if(!call->active){
             const uint8_t *row=resource->bytes+s->reaction_resource_offset;
             const gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(row),word(row+4),0,5,mirror?2:0,!em03&&!em65);
+                call,motion,&motion->b,word(row),word(row+4),0,5,mirror?2:0,em65||!em03);
             if(result)return stop(s,call->frontier?call->frontier:0x2a8578,result);
         }
         const gh_actor_motion_status result=gh_actor_motion_call_step_002a8578(call);

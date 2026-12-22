@@ -17,6 +17,9 @@ static void check_restored_currency(void)
  C(gh_om_runtime_pickup_supported(0x203,0x3c4)&&gh_om_runtime_pickup_supported(0x203,0x3c3)&&
    gh_om_runtime_pickup_supported(0x202,0x3c4)&&!gh_om_runtime_pickup_supported(0x202,0x3c3)&&
    !gh_om_runtime_pickup_supported(0x201,0x3c4));
+ /* R704 phase 7 may select the same large drop at 2925EC. */
+ C(gh_om_runtime_pickup_supported(0x704,0x3c4)&&!gh_om_runtime_pickup_supported(0x704,0x3c3)&&
+   !gh_om_runtime_pickup_supported(0x705,0x3c4));
  /* R801 can have a saved currency drop on return from R806. */
  C(gh_om_runtime_pickup_supported(0x801,0x3c4)&&
    !gh_om_runtime_pickup_supported(0x801,0x3c3)&&

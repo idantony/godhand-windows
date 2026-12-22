@@ -2,6 +2,7 @@
 #include "r704_periodic_source_fixture.inc"
 #include "r704_float_parameters_fixture.inc"
 #include "r704_split_parameters_fixture.inc"
+#include "r704_release_semantics_fixture.inc"
 static void verify_r704_em65_entry(gh_disc *disc, const gh_enemy_actor_bindings *parent)
 {
   unsigned total = 0;
@@ -221,6 +222,7 @@ static void verify_r704_em65_entry(gh_disc *disc, const gh_enemy_actor_bindings 
           bank_count++;
         }
       C(bank_count == 1 && !actor->tail.springs_ready && !actor->tail.spring_records.pointer);
+      verify_r704_release_semantics(actor,elf,elf_bytes);
       verify_r704_periodic_source(actor,init);
       verify_r704_float_parameters(actor);
       verify_r704_split_parameters(actor);

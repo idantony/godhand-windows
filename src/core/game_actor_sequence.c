@@ -6,6 +6,7 @@
 #include "game_actor_motion_r804_entry.h"
 #include "registered_em27_room363.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r702_em25.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include "game_om350.h"
@@ -82,8 +83,12 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    /* 11FD10/23A300 lends2C50/2C58 to PL00 phase3. Registry/source
     * validation above authenticates the live lender; CORE23/28 remain
     * literal original SEQ requests, not claimed PL00 resource rows. */
-   const int em79_hold = (state==0x11301u||state==0x31301u) &&
-      gh_em79_lender(entry,m->work)&&!s->b.borrowed_resource_snapshot_known;
+   const int em25_hold = (state == 0x00011601u || state == 0x00031601u) && owner->motion_owner &&
+                         gh_r702_em25_binding(&owner->motion_owner->b);
+   const int em79_hold17 = (state == 0x11101u || state == 0x31101u) && gh_em79_lender(entry, m->work) &&
+                           !s->b.borrowed_resource_snapshot_known;
+   const int em79_hold = (state == 0x11301u || state == 0x31301u || em79_hold17) &&
+                         gh_em79_lender(entry, m->work) && !s->b.borrowed_resource_snapshot_known;
    const int em56_hold = h(m->root.bytes + 0x2f4) == 0x1801 && m->root.bytes[0x2f6] == 3 &&
                          m->root.bytes[0x2f7] <= 1 && entry->published && owner->motion_owner &&
                          !s->b.borrowed_resource_snapshot_known &&
@@ -120,7 +125,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    if((state==0x00010901u||state==0x00030901u||state==0x00050901u)&&
       (gh_enemy203_is_r104_entry(&entry->request,m->work->room)||gh_actor_motion_bound_r202_pair(s))&&
       gh_enemy_entry_model_has_registered_resource(owner))r104_pair_phase=m->root.bytes[0x2f6];
-   if(md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold||em79_hold){
+   if(md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold||em79_hold||em25_hold){
     const gh_actor_motion_invocation *call=&s->original_call;
     if(!call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
        call->resource!=data||call->resource_bytes!=n||call->motion_offset!=s->motion.offset||
@@ -158,7 +163,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
         owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
    const size_t row = r104_pair_phase       ? 0x1a7cu + 4u * (r104_pair_phase - 1u)
                       : borrowed            ? 0xc88
-                      : em79_hold ? gh_em79_hold_row(m->root.bytes[0x2f6]-1u)
+                      : em25_hold ? (m->root.bytes[0x2f6]==1?0x14b0:0x14b8)
+                      : em79_hold ? (em79_hold17?gh_em79_hold17_row(m->root.bytes[0x2f6]-1u):gh_em79_hold_row(m->root.bytes[0x2f6]-1u))
                       : em56_hold           ? (m->root.bytes[0x2f7] ? 0x2c50u : 0x2c58u)
                       : shield_hold         ? 0x1558
                       : devil_hold          ? 0x1da0
@@ -171,7 +177,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
                       : state == 0x00030b01 ? 0x7f8
                                             : 0x808;
    if ((!borrowed && !short_grab && !long_grab && !escape && !paired_release && !boss_throw &&
-        !devil_hold && !shield_hold && !r104_pair_phase && !em56_hold && !em79_hold) ||
+        !devil_hold && !shield_hold && !r104_pair_phase && !em56_hold && !em79_hold && !em25_hold) ||
        !span(resource->file_extent, row, 8) || s->motion.offset != w(data + row) ||
        s->sequence_offset != w(data + row + 4) || s->start_frame_bits || s->flags ||
        s->blend_frames != ((r104_pair_phase && r104_pair_phase != 1) ||

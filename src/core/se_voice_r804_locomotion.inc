@@ -21,8 +21,9 @@ static int r804_locomotion_voice(const struct voice *v, const gh_sequence_sound_
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned state = h(p + 0x2f4), phase = p[0x2f6];
-  if (!o || p[0x2f7] || p[0x17c3] > (state==0x1401?1:0) || h(p + 0x424) || phase < 1 || phase > (state ? 1u : 3u) ||
-      v->request_key != &m->pending_sound || !gh_actor_motion_matches_enemy_call(e, m, state==0x1401?2u:0u, 1, 0) ||
+  const int mirrored=state==0x1401||!state||state==0x700;
+  if (!o || p[0x2f7] > (state==0x700) || p[0x17c3] > mirrored || h(p + 0x424) || phase < 1 || phase > (state ? 1u : 3u) ||
+      v->request_key != &m->pending_sound || !gh_actor_motion_matches_enemy_call(e, m, mirrored?2u:0u, 1, 0) ||
       m->flags != 2u*p[0x17c3] || m->start_frame_bits || m->blend_frames != (state==0x1401?3u:state == 0x800 ? 5u : 10u) ||
       o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
       o->sequence_offset != m->sequence_offset || o->source_bank || o->source_program != 0xaa ||

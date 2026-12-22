@@ -4999,7 +4999,7 @@ static int r704_float_lethal_triangle(const gh_enemy_actor *enemy, const gh_titl
       m->b.resource_bytes != e->resource.file_extent ||
       m->motion.offset != word(e->resource.bytes + 0x38b8) ||
       m->sequence_offset != word(e->resource.bytes + 0x38bc) ||
-      !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0))
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
     return 0;
   const unsigned hp = half(p + 0x54a);
   if (hp)
@@ -10526,7 +10526,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           m->b.resource_bytes == e->resource.file_extent &&
           m->motion.offset == word(e->resource.bytes + 0x3818) &&
           m->sequence_offset == word(e->resource.bytes + 0x381c) &&
-          gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0)) {
+          gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0)) {
         /* The admitted sequence flags are zero; 20A348's clear is a no-op. */
         put_half(p + 0x17ca, 10);
         return GH_ACTOR_MOTION_OK;

@@ -126,6 +126,7 @@ static unsigned r703_em1f_effect_group(const gh_enemy202_move *s, const uint8_t 
 }
 int gh_enemy_r703_attack_effect_request(const gh_actor_model *model, const gh_effect_create_call *c)
 {
+  if(r703_em1f_split_effect_request(model,c))return 1;
   if (!model || !gh_enemy_entry_model_has_registered_resource(model) || !model->enemy_entry)
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;

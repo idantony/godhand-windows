@@ -2702,6 +2702,7 @@ static int r703_attack_request(const gh_effect_create_call *c, const gh_effect_c
 static int r703_attack_member(unsigned member)
 {
   switch (member) {
+  case 8:
   case 2:
   case 3:
   case 4:
@@ -3606,7 +3607,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        return fail(c, 0x306900, GH_EFFECT_UNSUPPORTED);
    c->config_flags = 0;
  } else if (r703_attack_request(c, b)) {
-   static const uint8_t groups[] = {2, 3, 4, 5, 6, 7, 15, 16, 25, 26,12,13,17,18};
+   static const uint8_t groups[] = {2, 3, 4, 5, 6, 7, 15, 16, 25, 26,12,13,17,18,8};
    static const uint64_t hashes[][2] = {{UINT64_C(0x6370C41FF382005B), UINT64_C(0xCC671CC24595E2D9)},
                                         {UINT64_C(0x8EA51FB17A8E1003), UINT64_C(0xD0E8AF64EEC8FDF1)},
                                         {UINT64_C(0x51723AC9B59B5322), UINT64_C(0x1A5160E5D73F6A18)},
@@ -3620,7 +3621,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
                                         {UINT64_C(0xC95EB523B49A1947), UINT64_C(0x321D60DD7E9E2037)},
                                         {UINT64_C(0xB04083C9277A474A), UINT64_C(0x2C85EFC47C487472)},
                                         {UINT64_C(0x655CDD5691C23CB1), UINT64_C(0x68AB880CE32079D1)},
-                                        {UINT64_C(0x5878D8753D19752D), UINT64_C(0x821F02B174B90285)}};
+                                        {UINT64_C(0x5878D8753D19752D), UINT64_C(0x821F02B174B90285)},
+                                        {UINT64_C(0xa40dc2b5016f3b2c), UINT64_C(0xf24fd9cbc66a1fd3)}};
    unsigned group = 0;
    while (group < sizeof(groups) && groups[group] != c->request.index)
      group++;
@@ -5604,7 +5606,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
     !record[0x128]&&!record[0x136]&&(record[0x133]==0||record[0x133]==9);
  }
  if(player_hold_count(profile&65535u,profile>>16)&&!w(payload+0x110)&&
-     paired_hold_owner(view->model,actor)&&view->model->work->room==((profile&65535u)?0x804:0x607)) {
+     paired_hold_owner(view->model,actor)&&view->model->work->room==((profile&65535u)==0x72?0x702:(profile&65535u)?0x804:0x607)) {
    const unsigned member = profile >> 16, part = record[0xbe], count = player_hold_count(profile&65535u,member);
    if (part >= view->model->part_count || view->part != view->model->parts + part)
      return 0;
@@ -6015,7 +6017,8 @@ static int registered_enemy_effect_owner(const gh_actor_model *model,
 
 static int registered_em0a_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
- return registered_enemy_effect_owner(model,actor,0x20a,2,0x8e0);
+ return (model&&model->motion_owner&&gh_r702_md2_binding(&model->motion_owner->b)&&
+    actor==&model->enemy_entry->object.view)||registered_enemy_effect_owner(model,actor,0x20a,2,0x8e0);
 }
 
 static int registered_em00_owner(const gh_actor_model *model,const gh_title_player_view *actor)
@@ -6039,12 +6042,20 @@ int gh_effect_registered_em0a_melee_owner(const gh_actor_model *model,
 static int registered_em0a_trail_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
- if(member==0x26)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8e4)&&
-    gh_enemy_entry_model_is_r101_slide_owner(model);
- if(member==0x22||member==0x24)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8f0)&&
-    gh_enemy_entry_model_is_r101_slide_owner(model);
- if(member==0x20)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8ec);
- return gh_effect_registered_em0a_melee_owner(model,actor,member);
+  /*EM1E MD4 executes the same21CD78 track and real58 EST members. */
+  if ((member == 0x20 || member == 0x22 || member == 0x24 || member == 0x26) && model &&
+      model->motion_owner && gh_r702_md2_binding(&model->motion_owner->b) &&
+      actor == &model->enemy_entry->object.view)
+    return 1;
+  if (member == 0x26)
+    return registered_enemy_effect_owner(model, actor, 0x20a, 2, 0x8e4) &&
+           gh_enemy_entry_model_is_r101_slide_owner(model);
+  if (member == 0x22 || member == 0x24)
+    return registered_enemy_effect_owner(model, actor, 0x20a, 2, 0x8f0) &&
+           gh_enemy_entry_model_is_r101_slide_owner(model);
+  if (member == 0x20)
+    return registered_enemy_effect_owner(model, actor, 0x20a, 2, 0x8ec);
+  return gh_effect_registered_em0a_melee_owner(model, actor, member);
 }
 
 static int registered_arena_em0a(const gh_actor_model *model,const gh_title_player_view *actor)

@@ -9,7 +9,7 @@ static int r704_knockdown_birth(const gh_actor_model *m, const gh_title_player_v
          w(p + 0x17b4) == 12 && (w(p + 0x16d4) & 0x20000000u) && !p[0x17c3] && c->bound && c->complete &&
          c->sequence_valid && !c->flags && c->blend_frames == 5 && c->motion.offset == w(r + 0x3818) &&
          c->sequence_offset == w(r + 0x381c) &&
-         gh_actor_motion_matches_enemy_call(m->enemy_entry, c, 0, 0, 0);
+         gh_actor_motion_matches_enemy_call(m->enemy_entry, c, 0, 1, 0);
 }
 
 static unsigned r704_fx_count(unsigned member)
@@ -187,6 +187,14 @@ static int r704_fx_esp(const gh_game_effects *e, const gh_effect_esp_view *v)
                                                                      : (tag >> 16) == 0x19 ? 1u
                                                                                            : 0u))) &&
          (w(e->native->esp + 0x100000 + (slot >> 5) * 4) & (0x80000000u >> (slot & 31)));
+}
+int gh_effect_r704_native_emitter_is_bound(const gh_game_effects *e, const gh_effect_emitter_view *v)
+{
+  return r704_fx_emitter(e, v);
+}
+int gh_effect_r704_native_esp_is_bound(const gh_game_effects *e, const gh_effect_esp_view *v)
+{
+  return r704_fx_esp(e, v);
 }
 int gh_effect_r704_actor_root_emitter_bound(const gh_game_effects*e,const gh_effect_emitter_view*v)
 {return v&&v->record.bytes&&v->record.bytes[0xbe]==254&&v->payload&&

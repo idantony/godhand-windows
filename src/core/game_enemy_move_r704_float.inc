@@ -6,7 +6,7 @@ static gh_actor_motion_status advance_r704_float_00248058(gh_enemy202_move *s, u
   if (!s->enemy || !e || !m || !gh_enemy_r704_model(m->b.model) || e != &s->enemy->entry ||
       (half(p + 0x2f4) != 0x9c00 &&
        !(s->substate67_stage >= 5 && s->substate67_stage < 230 && bound_recovery_row(s, 0x38b8) &&
-         registered_motion_invocation(s, 0, 10, 0, 1, 0))) ||
+         registered_motion_invocation(s, 0, 10, 0, 1, 1))) ||
       p[0x2f6] > 5 || p[0x2f7] > 1 || p[0x17c3] || word(p + 0x744) || !s->runtime.bindings->canonical_rate)
     return stop(s, 0x248058, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage >= 5 && s->substate67_stage < 230)
@@ -30,7 +30,7 @@ static gh_actor_motion_status advance_r704_float_00248058(gh_enemy202_move *s, u
         if (!c->active || c->complete) {
           memset(c, 0, sizeof(*c));
           status = gh_actor_motion_call_open_parameters_002a8578(
-              c, m, &m->b, word(e->resource.bytes + 0x38b8), word(e->resource.bytes + 0x38bc), 0, 10, 0, 0);
+              c, m, &m->b, word(e->resource.bytes + 0x38b8), word(e->resource.bytes + 0x38bc), 0, 10, 0, 1);
           if (status)
             return stop(s, c->frontier ? c->frontier : 0x2a8578, status);
         }

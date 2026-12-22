@@ -27,6 +27,13 @@ static int gh_late_boss_19_receiver(const gh_enemy_actor *enemy)
       if (c->motion.offset == word(r + rows[i]) &&
           (c->sequence_offset == word(r + rows[i] + 4) || c->sequence_offset == word(r + rows[i] + 8)))
         return 1;
+    /* 23BF24/23CD84 select a single SEQ pair while recovering.
+     * The same issued pair survives the lethal Take up to phase 5. */
+    if ((word(p + 0x2f4) == 0x16b00u || word(p + 0x2f4) == 0x16c00u || word(p + 0x2f4) == 0x301u) &&
+        e->b.init->enemy_em1f_primary == &e->object &&
+        ((c->motion.offset == word(r + 0x34fc) && c->sequence_offset == word(r + 0x3500)) ||
+         (c->motion.offset == word(r + 0x35c0) && c->sequence_offset == word(r + 0x35c4))))
+      return 1;
     /*265A48 publishes1600 before21FD50 replaces the issued3418 wait.
    * HitArea is consumed before the next AI tick, so the previous ownC1
    * is the legitimate receiver.0301 retains it for the phase5 proof. */

@@ -122,6 +122,12 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
         return 1;
   }
   if (gh_r702_md2_binding(b)) {
+    /*43AC7C/43AF0C map20D to23BC30/23C9F8, the real MD2 tables. */
+    if ((state == 0x6b00 || state == 0x6c00) && phase <= 1 && !variant && blend == 10 && p[0x17c3] <= 1 &&
+        flags == 2u * p[0x17c3])
+      for (unsigned row = 0xb84; row < (state == 0x6c00 ? 0xbb4u : 0xbccu); row += 8)
+        if (gh_r702_pair(b, motion, sequence, row))
+          return 1;
     if (state == 0 && !variant && phase <= 3 && blend == 10)
       return gh_r702_pair(b, motion, sequence, 0x828) || gh_r702_pair(b, motion, sequence, 0x830);
     if (phase <= 1) {
@@ -169,6 +175,9 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
         return 1;
   }
   if (gh_r702_armed_binding(b)) {
+    /*23D0F4: default draw precedes the real +6EC weapon override. */
+    if((state==0x6b00||state==0x6c00)&&phase<=1&&!variant&&blend==10)
+      return gh_r702_pair(b,motion,sequence,0x3e4);
     /*221E94 OM361 combo: phases2/3,4/5,6/7 retain5/2/2 blends. */
     if (state == 0x1600 && !variant) {
       if ((phase == 2 || phase == 3) && blend == 5)

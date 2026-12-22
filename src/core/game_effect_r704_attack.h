@@ -16,7 +16,7 @@ static inline const uint8_t *gh_r704_split_effect_record(const gh_actor_model *m
   const gh_actor_motion *m = model->motion_owner;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   if (gh_r704_fxword(p + 0x2f4) != 0x19a00 || p[0x17c3] || !m->sequence_valid || !m->bound ||
-      !m->complete || m->flags || m->blend_frames || !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) ||
+      !m->complete || m->flags || m->blend_frames || !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) ||
       m->motion.offset != gh_r704_fxword(r + 0x38b0) || m->sequence_offset != gh_r704_fxword(r + 0x38b4) ||
       (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 || !(p[0x410] & 0x80))
     return NULL;
@@ -49,7 +49,7 @@ static inline const uint8_t *gh_r704_effect_record(const gh_actor_model *model)
   if (gh_r704_fxword(p + 0x2f4) != 0x3000u + ((uint32_t)p[0x2f6] << 16) ||
       (p[0x2f6] != 1 && p[0x2f6] != 3 && p[0x2f6] != 5) || p[0x2f7] || p[0x17c3] || !m->sequence_valid ||
       !m->bound || !m->complete || m->flags || m->blend_frames != 3 ||
-      !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) || (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 ||
       !(p[0x410] & 0x80))
     return NULL;
   const unsigned row = p[0x2f6] == 1 ? 0x3758 : p[0x2f6] == 3 ? 0x37ac : 0x37b8;
@@ -84,5 +84,7 @@ int gh_effect_r704_esp10_nested_emitter_bound(const gh_game_effects *, const gh_
 gh_effect_status gh_effect_create_r704_esp10_nested(gh_effect_create_call *, gh_game_effects *, unsigned,
                                                     uint32_t, const float[3], const float[3],
                                                     const float[4], float);
+int gh_effect_r704_native_emitter_is_bound(const gh_game_effects*,const gh_effect_emitter_view*);
+int gh_effect_r704_native_esp_is_bound(const gh_game_effects*,const gh_effect_esp_view*);
 int gh_effect_r704_actor_root_emitter_bound(const gh_game_effects*,const gh_effect_emitter_view*);
 #endif

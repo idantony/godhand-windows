@@ -2367,6 +2367,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 
 #include "game_actor_motion_mixed_app35.h"
 #include "game_enemy_r704.h"
+#include "game_actor_motion_r703_sidestep.h"
 
 static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
                                        uint32_t start, unsigned blend, uint16_t flags)
@@ -2406,13 +2407,23 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
             candidate == gh_em1f_recoil_word(b->resource + row + 4);
  }
  if(gh_late19_death_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (b && b->model && gh_em1f_recoil_effect_resource(b->model) && b->work == b->model->work &&
+     b->resource == b->model->enemy_entry->resource.bytes && b->resource_bytes == 1312256u &&
+     !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&
+     !b->borrowed_resource_handle && b->model->root.size > 0x17c3 &&
+     half(b->model->root.bytes + 0x2f4) == 0x8b00 && b->model->root.bytes[0x2f6] <= 1 &&
+     !b->model->root.bytes[0x2f7] && !b->model->root.bytes[0x17c3] && !start && blend == 3 && !flags &&
+     motion == rd(b->resource + 0x3538) && candidate == rd(b->resource + 0x353c))
+   return 1;
  if(r703_em1f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_native_parameters(b,motion,candidate,start,blend,flags))return 1;
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em25_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r702_em25_player16_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_app35_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2555,8 +2566,14 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      return motion == gh_r804_entry_word(b->resource + row) &&
             candidate == gh_r804_entry_word(b->resource + row + 4);
    }
-   if (!p[0x2f4] && !p[0x2f5] && p[0x2f6] <= 3 && !p[0x2f7] && !p[0x17c3] && !start && blend == 10 &&
-       !flags) {
+   /* 21413C uses the retained 17C3 mirror on both chase variants. */
+   if (half(p + 0x2f4) == 0x700 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 && !rd(p + 0x6ec) &&
+       !rd(p + 0x6f0) && !start && blend == 10 && flags == 2u * p[0x17c3])
+     return motion == rd(b->resource + 0x1fc0) && candidate == rd(b->resource + 0x1fc4);
+   /* 211C84/211F10 carries the retained 276468 mirror into both
+    * EM79 idle1FB0 and turn1FB8 after its backwards flip. */
+   if (!p[0x2f4] && !p[0x2f5] && p[0x2f6] <= 3 && !p[0x2f7] && p[0x17c3] <= 1 && !start && blend == 10 &&
+       flags == 2u * p[0x17c3]) {
      for (size_t row = 0x1fb0; row <= 0x1fb8; row += 8)
        if (motion == gh_r804_entry_word(b->resource + row) &&
            candidate == gh_r804_entry_word(b->resource + row + 4))

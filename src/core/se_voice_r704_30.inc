@@ -14,7 +14,7 @@ static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proo
         o->source_flags || o->variations || o->resource != r ||
         o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
         v->request_key != &m->pending_sound || h(p + 0x2f4) != 0x3000 || p[0x2f7] || p[0x17c3] ||
-        m->flags || m->blend_frames != 3 || !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0))
+        m->flags || m->blend_frames != 3 || !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
       return 0;
     static const struct {
       uint16_t motion, seq;
@@ -138,15 +138,18 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
         o->bank != 1 || o->source_program != v->requested_program || o->program != v->requested_program ||
         o->source_flags || o->variations || o->resource != r ||
         o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
-     ((h(p+0x2f4)!=0x3000||m->blend_frames!=3)&&
-      (h(p+0x2f4)!=0x9a00||p[0x2f6]>3||m->blend_frames!=(p[0x2f6]<2?0u:3u)))||
-     p[0x2f7]||p[0x17c3]||m->flags||
-        !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0))
+        ((h(p + 0x2f4) != 0x3000 || m->blend_frames != 3) &&
+         (h(p + 0x2f4) != 0x9a00 || p[0x2f6] > 3 || m->blend_frames != (p[0x2f6] < 2 ? 0u : 3u)) &&
+         (h(p + 0x2f4) != 0x9f00 || p[0x2f6] != 1 || m->blend_frames != 3)) ||
+        (h(p + 0x2f4) == 0x9f00 ? p[0x2f7] > 1 : p[0x2f7] != 0) || p[0x17c3] || m->flags ||
+        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
       return 0;
     static const struct {
       uint16_t motion, seq, index, program;
       uint8_t record[12];
     } authored[] = {
+        {0x3978,0x397c,0,0x21,{2,0,0x21,0,0,0,0,0,1,0,0,0}},
+        {0x3990,0x3994,0,0x21,{1,0,0x21,0,0,0,0,0,1,0,0,0}},
         {0x38b0, 0x38b4, 0, 0x0, {5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x38b0, 0x38b4, 1, 0x2, {30, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x38b0, 0x38b4, 2, 0x7, {76, 0, 7, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
