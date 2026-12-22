@@ -258,7 +258,7 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         "\"pc\":\"%08X\",\"status\":%u,\"stage\":%u,\"ai_pc\":\"%08X\","
         "\"room\":%u,\"stamp\":%u,\"dependency\":%u,\"runtime_dependency\":%u,"
         "\"state\":%u,\"phase\":%u,\"variant\":%u,\"resource_row\":%u,"
-        "\"effect_cursor\":%u,\"death_phase\":%u,\"drop_kind\":%u,"
+        "\"effect_cursor\":%u,\"death_phase\":%u,\"death_fade_phase\":%u,\"drop_kind\":%u,"
         "\"hp\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
         "\"move_context\":{\"stage\":%u,\"known\":%u,\"home_mode\":%u,\"timer_bits\":%u,\"distance_bits\":%u},"
         "\"decision_context\":{\"known\":%u,\"pair_request_5a5\":%u,\"pair_signal_5a2\":%u,"
@@ -273,7 +273,7 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         entry?entry->request.dependency_kind:0,p?word(p+0x564):0,
         p?half(p+0x2f4):0,p?p[0x2f6]:0,p?p[0x2f7]:0,
         s->reaction_resource_offset,s->death_effect_cursor,
-        (unsigned)s->death_fade_phase,(unsigned)s->death_item,p?half(p+0x54a):0,
+        (unsigned)s->death_phase,(unsigned)s->death_fade_phase,(unsigned)s->death_item,p?half(p+0x54a):0,
         p&&view->size>=0x16d8?word(p+0x16d0):0,p&&view->size>=0x16d8?word(p+0x16d4):0,
         (unsigned)s->substate67_stage,(unsigned)(p&&view->size>=0x16c8),
         p&&view->size>=0x16c8?word(p+0x16c4):0,p&&view->size>=0x16c8?word(p+0x16c0):0,

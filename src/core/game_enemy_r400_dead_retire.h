@@ -18,8 +18,9 @@ static inline unsigned gh_r400_retire_half(const uint8_t *p)
  * Same original standing death for the canonical unarmed R400 resource class. */
 static inline int gh_r400_dead_retirement_phase(const gh_enemy_actor *enemy, int marked)
 {
-  if (!enemy)
+  if (!enemy || marked<0 || marked>2)
     return 0;
+  const int dropping=marked==2, retired=marked==1;
   const gh_enemy_entry *e = &enemy->entry;
   const gh_actor_model *model = &e->initialize.model.model;
   const gh_actor_motion *m = &enemy->motion.motion;
@@ -29,7 +30,7 @@ static inline int gh_r400_dead_retirement_phase(const gh_enemy_actor *enemy, int
       !gh_enemy_r400_em10_model(&e->request, gh_r400_retire_word(p + 0x564), &native_model) ||
       e->request.flags || e->initialize.model.occurrence != native_model ||
       !gh_enemy_stage4_is_cem00_entry(&e->request, 0x400) ||
-      !(marked ? (gh_enemy_entry_model_has_marked_resource(model) ||
+      !(retired ? (gh_enemy_entry_model_has_marked_resource(model) ||
                   gh_enemy_entry_model_has_r400_death_tail_resource(model))
                : gh_enemy_entry_model_has_registered_resource(model)) ||
       model->root.bytes != p || model->motion_owner != m || m->b.model != model ||
@@ -40,7 +41,7 @@ static inline int gh_r400_dead_retirement_phase(const gh_enemy_actor *enemy, int
       gh_r400_retire_word(p + 0x1648) != e->request.dependency_kind ||
       gh_r400_retire_word(p + 0x164c) != e->request.dependency_flags || p[0x1650] ||
       p[0x1651] != e->request.entry_number ||
-      gh_r400_retire_word(p + 0x2f4) != (marked ? 0x40202u : 0x30202u) || gh_r400_retire_half(p + 0x54a) ||
+      gh_r400_retire_word(p + 0x2f4) != (dropping?0x202u:retired?0x40202u:0x30202u) || gh_r400_retire_half(p + 0x54a) ||
       p[0x531] != 0xff || (gh_r400_retire_word(p + 0x16d4) & 0x101002u) != 2u ||
       !(gh_r400_retire_half(p + 0x62c) & 4u) || !gh_r400_retire_word(p + 0x17ac) ||
       gh_r400_retire_word(p + 0x17ac) > 3 || gh_r400_retire_word(p + 0x17b4) != 3 ||
@@ -60,6 +61,16 @@ static inline int gh_r400_dead_retirement_phase(const gh_enemy_actor *enemy, int
            m->sequence_offset == gh_r400_retire_word(r + 0x133c)) ||
           (m->motion.offset == gh_r400_retire_word(r + 0x1340) &&
            m->sequence_offset == gh_r400_retire_word(r + 0x1344)));
+}
+/* 25F1F0 releases C1 before2923E8, and only increments phase0 after
+ * the selected item factory returns. Reuse the same corpse/resource proof. */
+static inline int gh_r400_dead_drop_owner(const gh_enemy_actor *enemy)
+{
+  if (!gh_r400_dead_retirement_phase(enemy, 2))
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  return gh_r400_retire_word(p + 0x560) == 0xffffu && gh_r400_retire_half(p + 0x570) == 0xffffu &&
+         gh_r400_retire_word(p + 0x574) == 2;
 }
 static inline int gh_r400_dead_retirement_owner(const gh_enemy_actor *enemy)
 {

@@ -153,14 +153,27 @@ static int r202_escort_fallback_drop(const gh_enemy202_move *s)
          half(p + 0x570) == 0xffff && word(p + 0x574) == 2 && !m->original_call.complete;
 }
 
+static int r400_registered_fallback_drop(const gh_enemy202_move *s)
+{
+  return s && s->enemy && s->stage == 8 && s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25f1f0 &&
+         s->death_phase == 1 && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         gh_r400_dead_drop_owner(s->enemy);
+}
 static int registered_default_drop_owner(const gh_enemy202_move *s)
 {
+    if(s->runtime.entry&&s->runtime.entry->b.work&&s->runtime.entry->b.work->room==0x400)
+        return r400_registered_fallback_drop(s);
     if(r202_escort_drop_domain(s))return r202_escort_fallback_drop(s);
     if(r104_retained_fallback_drop(s))return 1;
-    if(s->enemy&&late_death_owner(s,s->enemy->entry.object.view.bytes)){
-        const uint8_t*p=s->enemy->entry.object.view.bytes;
-        if(word(p+0x2f4)==0x50202u&&(word(p+0x16d4)&0x101002u)==0x1002u&&
-           word(p+0x560)==0xffff&&p[0x436])return 1;
+    /* R202 and late bosses retain their original model through the 273D30
+     * fallback draw. Verify the completed death and retained flag first. */
+    if (s->enemy && (late_death_owner(s, s->enemy->entry.object.view.bytes) ||
+                     r202_death_owner(s, s->enemy->entry.object.view.bytes))) {
+      const uint8_t *p = s->enemy->entry.object.view.bytes;
+      if (word(p + 0x2f4) == 0x50202u && (word(p + 0x16d4) & 0x101002u) == 0x1002u &&
+          word(p + 0x560) == 0xffff && p[0x436])
+        return 1;
     }
     /* Retained R302 uses the same273D30 fallback before REL observes phase6.
      * Its1000 bit deliberately survives; ordinary corpse rules below do not. */
@@ -257,9 +270,15 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
 
 static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
+  if (s->runtime.entry && s->runtime.entry->b.work && s->runtime.entry->b.work->room == 0x400) {
+    if (!r400_registered_fallback_drop(s))
+      return 0;
+    s->death_drop_registered = 1;
+    return 1;
+  }
   if ((s->runtime.entry && s->runtime.entry->b.work &&
        gh_enemy252_is_r302_entry(&s->runtime.entry->request, s->runtime.entry->b.work->room)) ||
-      r104_retained_fallback_drop(s) || late_death_owner(s, p) || r202_escort_drop_domain(s) ||
+      r104_retained_fallback_drop(s) || late_death_owner(s, p) || r202_death_owner(s,p) || r202_escort_drop_domain(s) ||
       s->death_drop_registered || registered_md2_drop_domain(s) || r101_md3_drop_domain(s) ||
       arena_pair_drop_domain(s) ||
       gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)) {

@@ -1044,6 +1044,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r202-charge", "tests/core/test_r202_charge.c", "iso"),
         ("r202-death", "tests/core/test_r202_death.c", "iso"),
         ("r206-entry", "tests/core/test_r206_entry.c", "iso"),
+        ("r400-drop", "tests/core/test_r400_drop.c", "iso"),
         ("game-r206-stone-voice", "tests/core/test_r206_stone_voice.c", "iso"),
         ("game-services-r800", "tests/platform/test_game_services_r800.c", "both"),
         ("game-services-r804", "tests/platform/test_game_services_r804.c", "both"),

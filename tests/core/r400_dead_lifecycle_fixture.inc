@@ -106,6 +106,9 @@ static void r400_life_frame(void)
     fprintf(stderr, "R400 LIFE FX pc%X stage%u status%u\n", f.frontier, f.stage, status);
   C(!status);
 }
+#ifdef GH_TEST_R400_DROP
+#include "r400_fallback_drop_fixture.inc"
+#endif
 static void r400_life_prepare(gh_enemy_ems *owner, gh_enemy_actor *a, gh_title_player_view *player,
                               const gh_bundle *room, const gh_room_state *room_state,
                               gh_scene_nearcheck *nav, gh_scene_at_manager *at,
@@ -139,6 +142,9 @@ static void r400_life_prepare(gh_enemy_ems *owner, gh_enemy_actor *a, gh_title_p
                                   .atan_coeff = a->b.atan_coeff};
   a->motion.motion.b.effect = stage2_release_weapon_effect;
   a->motion.motion.b.context = &fx.storage;
+#ifdef GH_TEST_R400_DROP
+  r400_drop_seeded=r400_drop_allow=0;r400_drop_tries=r400_drop_spawns=0;a->motion.motion.b.effect=r400_drop_release;
+#endif
   r400_life_globals = (gh_effects_frame_globals){0};
   r400_life_profile = (gh_game_scene_aux){0};
   C(!gh_effects_frame_globals_from_elf(&r400_life_globals, elf, elf_bytes));
@@ -217,7 +223,15 @@ static void r400_life_prepare(gh_enemy_ems *owner, gh_enemy_actor *a, gh_title_p
       !gh_enemy202_move_bind_player_aux_698(&move, NULL) &&
       !gh_enemy202_move_bind_room_state(&move, room_state) &&
       !gh_enemy202_move_bind_death_release(&move, r400_life_remove, NULL));
+
+#ifdef GH_TEST_R400_DROP
+    r400_drop_active = &move;
+    move.death_item_spawn = r400_drop_factory;
+#endif
     gh_actor_motion_status status = gh_enemy202_move_00208be0(&move, a, player, elf, elf_bytes);
+#ifdef GH_TEST_R400_DROP
+    if(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x30fa98){r400_drop_validate_pause(&move,a,player,elf,elf_bytes);status=GH_ACTOR_MOTION_OK;}
+#endif
     if (status)
       fprintf(stderr, "R400 LIFE MOVE age%u pc%X stage%u death%u state%X\n", age, move.frontier, move.stage,
               move.death_phase, word(p + 0x2f4));

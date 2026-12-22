@@ -38,6 +38,7 @@ static void r202_death_pcm_flush(void)
  gh_voice_status status=gh_se_voice_update(r202_audio.voices);
  if(status)fprintf(stderr,"R202 death flush status%u pc%X\n",status,gh_se_voice_frontier(r202_audio.voices));C(!status&&!memcmp(&mt,r202_audio.random,sizeof(mt)));
 }
+#include "r202_fallback_drop_fixture.inc"
 static void verify_r202_death(gh_enemy_actor*enemy,gh_game_title_player*player,const gh_bundle*room,const void*elf,size_t elf_size,
  const gh_object_opacity_environment*opacity,const gh_cloth_step_bindings*cloth,gh_player_shared_vector*pivot,const gh_player_target_bindings*targets)
 {
@@ -101,5 +102,6 @@ static void verify_r202_death(gh_enemy_actor*enemy,gh_game_title_player*player,c
  C(r202_pcm_count>=2&&r202_death_epoch_checked);
  C(!gh_scene_at_units_release(&areas));C(!gh_actor_attached_sound_abort(&r202_audio.adapter));
  r202_opening_voice_close=NULL;r202_opening_voice_flush=NULL;
+ check_r202_fallback_drop(enemy,&player->view,elf,elf_size);
  printf("PASS R202 death hp%u row%zX realGive07/zeroTakeMT/160fullMoves/retained60202/twoPCM/producer+pendingEpochNegatives/real58:2\n",r202_death_start_hp,expected_row);
 }
