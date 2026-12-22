@@ -56,8 +56,9 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
  if(word(p+0x11c)&0x800000u){*out=(gh_effect_trans_packet){0};return GH_EFFECT_OK;}
  const unsigned stride=word(p+0x2e4);
  const uint32_t pc=stride==1?0x2ec398:0x2edf70,flags=word(p+0x11c),mode=word(p+0x2e0);
- /* The two short EV09 chains use 2ECF70's single-step 1x2 atlas. */
- const int short_chain=devil&&word(p+0x23a)==0x00060006u&&p[0x249]==4&&stride==1;
+ /* EV09 and EV6C use 2ECF70's single-step 1x2 atlas. */
+ const int short_chain=devil&&(word(p+0x23a)==0x00060006u||word(p+0x23a)==0x000c0006u)&&
+    p[0x249]==4&&stride==1;
  const int atlas_ribbon=((v->type==9&&stride>1)||short_chain)&&mode==1;
  const gh_display_state*d=b->display;
  if(!d||!d->initialized||!b->camera||!b->init||!b->camera->constructed||

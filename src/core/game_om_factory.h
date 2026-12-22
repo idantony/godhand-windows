@@ -2,6 +2,7 @@
 #define GH_GAME_OM_FACTORY_H
 #include "game_scene_placements.h"
 #include "game_objects.h"
+#include "game_effects.h"
 #include "game_title_player.h"
 #ifdef __cplusplus
 extern "C" {
@@ -33,6 +34,8 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  uint32_t item_creator,item_constructor;uint16_t item_kind;
  const struct gh_enemy_entry *em11_parent;struct gh_om_factory *em11_factory;uint32_t em11_parent_handle;
  gh_game_objects *em11_bank_owner;gh_object_view em11_bank_resource;
+ /* Retain the parent bank registration until its actual child dtor. */
+ gh_game_effects *em11_deferred_effects;gh_effect_view em11_deferred_bank;unsigned em11_deferred_esp;
 } gh_om_object;
 typedef struct gh_om_factory {gh_om_factory_bindings bindings;gh_om_object *objects;size_t capacity,count;
  uint32_t frontier,detail;uint8_t bound;void *runtime_pending;

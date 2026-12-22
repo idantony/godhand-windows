@@ -174,6 +174,13 @@ static gh_scene_placement_status abort_class(gh_om_object*o){if(o->source.type==
  if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
  if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
  if(o->runtime_kind==0x376||o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x3b1||o->runtime_kind==0x3b8){
+   /* Host owner cleanup may follow an already completed original mark. End
+   * the pending bank only while the real child model is still registered. */
+   if (o->runtime_kind == 0x3b8 && o->em11_deferred_effects) {
+     uint32_t at = 0;
+     if (gh_om3b8_finish_deferred_bank(o, o->em11_deferred_effects, &at))
+       return GH_PLACE_BUSY;
+   }
   if(o->initialization->model.external_owner&&gh_actor_model_clear_external_parent(&o->initialization->model,o))return GH_PLACE_BUSY;
   gh_scene_placement_status status=gh_om382_abort((gh_om382_state *)o->initialization);
   if(status)return status;

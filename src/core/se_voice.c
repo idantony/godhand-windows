@@ -7288,6 +7288,23 @@ static int registered_object_core_cue(const struct voice *v,int16_t bank,int16_t
     (!sample||(w(sample)==0x40b70&&w(sample+4)==18000&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
+/* R601 REL1810 starts the cart's room-bank loop on its root. Keep
+ * the object identity through each spatial update and the final stop. */
+static int r601_handcart_loop(const struct voice *v, int16_t bank, int16_t program, const uint8_t *p)
+{
+  const gh_actor_model *m = v->model;
+  if (bank != 2 || program != 0x94 || v->requested_bank != 2 || v->requested_program != 0x94 ||
+      !v->source_owner || v->part_index != -1 || !m || !m->work || m->work->room != 0x601 ||
+      !m->root.bytes || m->root.size != 0x600 || h(m->root.bytes + 0x2fe) != 0x41e)
+    return 0;
+  const gh_om_object *o = gh_om_registered_model_owner(m, NULL);
+  if (!o || o->source.type != 0x41e || o->view.bytes != m->root.bytes)
+    return 0;
+  return w(p) == 0x940002u && w(p + 4) == 0x2190004u && w(p + 8) == 0x254u && w(p + 12) == 0x200000u &&
+         w(p + 16) == 0x6e006eu && w(p + 20) == 0x5a0040u && w(p + 24) == 0xfe00fe00u &&
+         w(p + 28) == 0x40000u && w(p + 32) == 0x30005u && w(p + 36) == 0x300u && w(p + 40) == 0xffffu &&
+         !w(p + 44);
+}
 static int r101_om364_fuse_loop(const struct voice *v,int16_t bank,int16_t program,const uint8_t *p)
 {
  const gh_actor_model *model=v->model;
@@ -7910,6 +7927,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
                                    : candidate->requested_program == 0x13 ? 0u
                                                                           : 0x5ba0u)
      : prop_break_room == 0x105 ? 0xcab0u
+     : prop_break_room == 0x701 ? 0xd460u
      : prop_break_room == 0x702 ? 0x8890u
      : prop_break_room == 0x202 ? 0u
      : prop_break_room == 0x703 ? 0x2e20u
@@ -7972,6 +7990,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int gate_loop=!candidate->source_owner&&bank==2&&program==0x10&&r105_gate_loop_descriptor(p);
  const int r806_loop=!candidate->source_owner&&r806_origin_loop(s->registry,bank,program,p);
  const int ts_loop=candidate->ts_environment&&(candidate->flags18&0x20000u);
+ const int cart_loop=r601_handcart_loop(candidate,bank,program,p);
  const int fuse_loop=r101_om364_fuse_loop(candidate,bank,program,p);
  const int fire_cue=r204_3bb_voice_profile(candidate,bank,program,p,descriptor.data);
  if(candidate->registered_r204_fire&&(!fire_cue||!r204_internal_bank(s->registry)))return PCM_UNSUPPORTED();
@@ -7985,7 +8004,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int rock_cue=r206_rock_profile(candidate,bank,program,p,descriptor.data);
  if(candidate->registered_r206_rock&&(!rock_cue||!r206_rock_bank(s->registry)))return PCM_UNSUPPORTED();
  const int press_loop=press_cue&&program==0xb5;
- if(emad_loop||gate_loop||r806_loop||ts_loop||fuse_loop||fire_loop||press_loop){
+ if(emad_loop||gate_loop||r806_loop||ts_loop||fuse_loop||fire_loop||press_loop||cart_loop){
   const int r506=ts_loop&&bank==2&&program==0x73;
   const int r702=ts_loop&&bank==2&&program==0x100;
   const int r206=ts_loop&&bank==2&&program==0x22&&w(p+4)==0x08100006u;
@@ -7997,6 +8016,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
                         : (r206||r804) ? 723u * 16u
                         : r506       ? 0x23a0u
                         : r702       ? 369u * 16u
+                        : cart_loop  ? 967u * 16u
                         : press_loop ? 4640u
                         : fire_loop  ? 15312u
                         : lava       ? (program == 0x18 ? 14080u : 17872u)
@@ -8007,8 +8027,18 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   /* Both Stage 2 loops use identical ADPCM blocks, shifted by the
    * R204 internal sample table. The loop endpoints remain unchanged. */
   const uint32_t shift=lava&&r204_internal_bank(s->registry)?0x970u:0;
-  const uint32_t offset=r806_loop?0u:r206?0xac60u:r804?0x2b80u:(r506||r702)?0u:press_loop?0x11b70u:fire_loop?0u:lava?(program==0x18?0x8cf0u:0xc3f0u)+shift:
-    ts_loop?0xdf40u:emad_loop?0:fuse_loop?0x2f0c0u:0x2b80u;
+  const uint32_t offset = r806_loop        ? 0u
+                          : r206           ? 0xac60u
+                          : r804           ? 0x2b80u
+                          : (r506 || r702) ? 0u
+                          : cart_loop      ? 0xd950u
+                          : press_loop     ? 0x11b70u
+                          : fire_loop      ? 0u
+                          : lava           ? (program == 0x18 ? 0x8cf0u : 0xc3f0u) + shift
+                          : ts_loop        ? 0xdf40u
+                          : emad_loop      ? 0
+                          : fuse_loop      ? 0x2f0c0u
+                                           : 0x2b80u;
   if(w(descriptor.data)!=offset||w(descriptor.data+4)!=rate||
      adsr1!=0x80ff||adsr2!=(emad_loop?0x5fcb:0x5fc0)||w(descriptor.data+12)!=1||
      (emad_loop?tail.size!=extent:tail.size<extent))return PCM_UNSUPPORTED();
@@ -8016,6 +8046,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   if(result){s->frontier=0x35fc;return result;}
   if((r806_loop&&(candidate->pcm.source_bytes!=15744u||candidate->pcm.loop_first!=984u*28u||
        candidate->pcm.loop_frames!=793u*28u))||
+     /* Source block 279 begins the repeating span. Block 966 ends it. */
+     (cart_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=967u*28u||
+       candidate->pcm.loop_frames!=688u*28u))||
      (press_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=290u*28u||
        candidate->pcm.loop_frames!=213u*28u))||
      (fire_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=957u*28u||
@@ -8048,7 +8081,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   for(size_t i=candidate->pcm.loop_first;i<candidate->pcm.frames;i++)
    candidate->pcm.samples[i]=(int16_t)floor_shift((int64_t)candidate->pcm.samples[i]*env.level,15);
   candidate->emad_loop=(uint8_t)emad_loop;
-  if(fuse_loop||fire_loop||press_loop)candidate->combat_profile=1;
+  if(fuse_loop||fire_loop||press_loop||cart_loop)candidate->combat_profile=1;
   candidate->info.pitch_q12=pitch;
   candidate->info.stop_current=0x7f00;
   candidate->base_gain=(gate_loop||r806_loop)?(uint16_t)((uint64_t)s->mix.se_level_q8*(h(p+0x10)<<8)/0x7f00u):0;
@@ -8138,7 +8171,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      death_voice || knockdown_core || player_hurt || recovery || devil_spawn || devil_rise || devil_idle ||
      devil_ranged || phase8d_core3f || devil_retreat || transform_recoil || em0a_attack_voice ||
      om410_cue || prop_break_room == 0x203 || prop_break_room == 0x703 || prop_break_room == 0x803 ||
-     prop_break_room == 0x702 || drinking_cue || fire_cue || close_impact || hurt5_impact ||
+     prop_break_room == 0x701 || prop_break_room == 0x702 || drinking_cue || fire_cue || close_impact || hurt5_impact ||
      ground_impact || item_drop || player_weapon_impact || pressure_cue || area_cue || object_cue ||
      om363_ground || ticket || mount_fall_sample)
    candidate->combat_profile = 1;
@@ -9679,6 +9712,16 @@ static unsigned room_prop_break_profile(const struct voice *v)
     w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080fe80u&&
     !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
  }
+ if (room == 0x701 && kind == 0x301 && gh_om301_r702_break_factory(v->model) && v->direct_request &&
+     !v->variants && v->requested_program == 0xf && v->info.program == 0xf) {
+   /* R701.SES uses the same 186E68 cue with sample 2. */
+   return w(p) == 0x000f0002u && w(p + 4) == 0x02170002u && w(p + 8) == 0x254u &&
+                  w(p + 12) == 0x00200000u && w(p + 16) == 0x00780078u && w(p + 20) == 0x005a0040u &&
+                  w(p + 24) == 0x0080ff00u && !w(p + 28) && w(p + 32) == 0x00030004u &&
+                  w(p + 36) == 0x300u && w(p + 40) == 0xffffu && !w(p + 44)
+              ? room
+              : 0;
+ }
  if (room == 0x702 && kind == 0x301 && gh_om301_r702_break_factory(v->model) && v->direct_request &&
      !v->variants && v->requested_program == 0xf && v->info.program == 0xf) {
    /* R702.SES section0+20+15*30, sample1 at section2+10. */
@@ -9862,6 +9905,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
   if(!om363_ground_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !registered_object_core_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !radial_or_om364_one_shot(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
+     !r601_handcart_loop(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)&&
      !r101_om364_fuse_loop(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)&&
      !enemy_reaction_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !enemy_state71_sequence_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
@@ -11574,9 +11618,13 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
  }
  gh_voice_status wet=select_attached_reverb(s,v,env);if(wet)return wet;
  int occluded=0;
- if((v->registered_r204_fire||v->registered_r404_press||v->emad_loop||r101_om364_fuse_loop(v,v->info.bank,v->info.program,v->descriptor))&&(v->flags18&0x200u)){
-  gh_voice_status status=sound_occluded(s,v,env,&occluded);
-  if(status)return status;
+ if ((v->registered_r204_fire || v->registered_r404_press || v->emad_loop ||
+      r601_handcart_loop(v, v->info.bank, v->info.program, v->descriptor) ||
+      r101_om364_fuse_loop(v, v->info.bank, v->info.program, v->descriptor)) &&
+     (v->flags18 & 0x200u)) {
+   gh_voice_status status = sound_occluded(s, v, env, &occluded);
+   if (status)
+     return status;
  }
  unsigned distance=0,angle=0;
  int gain=(int)h(v->descriptor+0x10),pitch=0;

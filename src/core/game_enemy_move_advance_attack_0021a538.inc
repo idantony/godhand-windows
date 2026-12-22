@@ -170,7 +170,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int reverse = (em0a || r803_reverse) && s->pending_ai_pc == 0x231ac0;
     const int r104_wide=s->pending_ai_pc==0x232500&&dependency==0x250&&p[0x2f5]==0x45&&
         !p[0x2f7]&&gh_enemy203_is_r104_entry(&runtime->entry->request,work->room);
-    const int wide_kick=(registered_em0a_wide_owner(runtime,p)||gate_em0a||arena_em0a)&&s->pending_ai_pc==0x232500;
+    const int r702_wide=r702_md2_wide_owner(s,p);
+    const int wide_kick=(registered_em0a_wide_owner(runtime,p)||gate_em0a||arena_em0a||r702_wide)&&s->pending_ai_pc==0x232500;
     const int em03_45=s->pending_ai_pc==0x232500&&registered_em03_45_owner(s,p);
     const int r803_wide=r803_em1c_wide_owner(s,p);
     const int west_patrol=r100_west_em03_patrol(work,p);
@@ -242,13 +243,16 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     uint32_t pc=0;
     if ((s->pending_ai_pc == 0x231ac0 && !reverse) ||
         (s->pending_ai_pc == 0x232500 && !wide_kick && !r104_wide && !em03_45 && !r803_wide) ||
-        (!r600_em01_attack && !r803_reverse && !r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 && !em56 && !canonical_attack && !md2_attack &&
-         !unarmed_attack && !released_attack && !r101 && !r102 && !r105 && !r200 && !r400_melee && !r203_shield15 && !arena && !arena_em0a &&
-         !arena_em27 && !em0f && !boss && !devil && !r104 && !r104_wide && !em03_45 && !r803_wide && !west_patrol &&
-         !r100_at2_formation(work, p) && !r100_at2_enemy(work, p) && !r100_at3_enemy(work, p) &&
+        (!r600_em01_attack && !r803_reverse && !r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 &&
+         !em56 && !r702_wide && !canonical_attack && !md2_attack && !unarmed_attack && !released_attack &&
+         !r101 && !r102 && !r105 && !r200 && !r400_melee && !r203_shield15 && !arena && !arena_em0a &&
+         !arena_em27 && !em0f && !boss && !devil && !r104 && !r104_wide && !em03_45 && !r803_wide &&
+         !west_patrol && !r100_at2_formation(work, p) && !r100_at2_enemy(work, p) &&
+         !r100_at3_enemy(work, p) &&
          (work->room != 0x100 ||
           (!em00_family && !em0a && (dependency != 0x203 || half(p + 0x640) != 19)))) ||
-        (!canonical_post_sample && !r803_reverse && !r203_shield15 && !r803_wide && (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
+        (!canonical_post_sample && !r803_reverse && !r203_shield15 && !r803_wide &&
+         (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
       return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1||(em0a&&p[0x2f7]))
@@ -1026,7 +1030,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 (em27 && row == 0x6b8) ||
                 (heat == 5 &&
                  (r803_reverse || r803_wide || mixed_melee || em42_melee || r200_em0c || group_21ba1c || default_attack ||
-                  em0a || em0f || row == 0x6a4 || row == 0x6dc || row == 0x6f4 || row == 0x1c30 ||
+                  em0a || em0f || r702_wide || row == 0x6a4 || row == 0x6dc || row == 0x6f4 || row == 0x1c30 ||
                   (street_melee && (row == 0x1cb8 || row == 0x1cc4))));
             const size_t seq = (em42_melee && dependency == 0x279)
                                    ? gh_em79_attack_seq((unsigned)row) + (heat == 5 ? 4u : 0u)
@@ -1240,7 +1244,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 gh_effect_registered_em27_long_source(motion->b.model,&runtime->entry->object.view)&&
                 completed_interval_sample(motion,p,6);
             const int arena_melee=arena_melee_followup(s,p);
-            const int followup = r600_em01_attack || r803_wide || r203_shield15 || em08_em60 || r202_escort || (em0b && r203_melee_pair(s, p)) ||
+            const int followup = r600_em01_attack || r803_wide || r702_wide || r203_shield15 || em08_em60 ||
+                                 r202_escort || (em0b && r203_melee_pair(s, p)) ||
                                  (em52 && registered_r302_em52_attack_pair(s, p)) || canonical_attack ||
                                  registered_melee || long_em27 || arena_melee ||
                                  registered_em27_attack_sample(s, p) || r100_at3_enemy(work, p) ||
@@ -1248,7 +1253,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             if ((timed &&
                  ((!r805_attack && !default_attack && !em0a && !em0b && !group_21ba1c && !r200_em0c) || timed != 1)) ||
                 (!r805_attack && !r702_em25 && !r702_em24 && !em08_em60 && !r202_escort && !default_attack && !west_em0a && !registered_melee &&
-                 !arena_melee && !em52 && !em0b && !r203_shield15 && !r803_wide && word(p + 0x5fc)) ||
+                 !arena_melee && !em52 && !em0b && !r203_shield15 && !r803_wide && !r702_wide && word(p + 0x5fc)) ||
                 (heat_category(s) >= 3 && (hit_flags & 0x10u) && !followup))
               return stop(s, 0x21f8f8, GH_ACTOR_MOTION_UNSUPPORTED);
             if(timed&&em0b){
@@ -1278,8 +1283,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         if(heat_category(s)>=3&&(half(p+0x3ac)&0x10u)){
             /* 233184 uses 26F1D8's timer before the selector. The
              * activation interrupt belongs to the 21FC4C attack. */
-            if((wide_kick&&arena_em0a)||r803_wide){
-                if(!r803_wide&&!arena_melee_followup(s,p))return stop(s,0x233184,GH_ACTOR_MOTION_UNSUPPORTED);
+            if((wide_kick&&(arena_em0a||r702_wide))||r803_wide){
+                if(!r803_wide&&!r702_wide&&!arena_melee_followup(s,p))return stop(s,0x233184,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(!(number(word(p+0x17cc))>0.0f)&&!p[0x1864]){
                     gh_actor_motion_status status=attack_choice_00262aa8(s,p,&left_attack);
                     if(status)return status;

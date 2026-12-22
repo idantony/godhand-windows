@@ -276,6 +276,14 @@ gh_actor_motion_status gh_enemy_actor_release_lights_native(gh_enemy_actor *s)
 gh_actor_motion_status gh_enemy_actor_shutdown_native(gh_enemy_actor*s){
  if(!s)return GH_ACTOR_MOTION_ARGUMENT;if(s->entry.published){unsigned index=(unsigned)s->entry.slot;if(index>=64||!s->entry.b.init||s->entry.b.init->enemy_actors[index]!=&s->entry.object)return GH_ACTOR_MOTION_BUSY;}
  uint32_t cancelled_at=0;gh_actor_motion_status cancelled=gh_enemy_d140_cancel_native(s,&cancelled_at);if(cancelled)return stop(s,cancelled_at,cancelled);
+ /* Manager/event teardown can reach the native abort after the original
+  * 312708 mark, without invoking the full 202058 wrapper a second time. */
+ if (s->em11_child.object && s->em11_child.object->view.bytes &&
+     (r202_spawn_word(s->em11_child.object->view.bytes + 0x250) & 0x80000000u)) {
+   gh_actor_motion_status bank = gh_enemy211_child_defer_bank(s, &cancelled_at);
+   if (bank)
+     return stop(s, cancelled_at ? cancelled_at : 0x305778, bank);
+ }
  gh_enemy211_child_cancel_native(s);
  gh_actor_motion_status status=gh_enemy_actor_release_lights_native(s);if(status)return status;
  status=gh_enemy_timers_release_native(&s->timers);if(status)return status;

@@ -123,10 +123,13 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
 {
   /*214EAC's228 branch: variant-one rear evade uses original
    * EC/F0, zero start, blend3 and40|mirror. Other starts stay denied. */
-  if (gh_r702_armed_binding(b) && !start && blend == 3 && b->model->root.bytes[0x17c3] <= 1 &&
+  if ((gh_r702_armed_binding(b)||gh_r702_plain_binding(b)) && blend == 3 &&
+      b->model->root.bytes[0x17c3] <= 1 &&
       flags == (0x40u | 2u * b->model->root.bytes[0x17c3])) {
     const uint8_t *p = b->model->root.bytes;
-    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] == 1)
+    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0xa00 && p[0x2f6] <= 1 &&
+        (gh_r702_armed_binding(b)?p[0x2f7]==1:p[0x2f7]<=1) &&
+        start==(p[0x2f7]?0u:0x40a00000u))
       return gh_r702_pair(b, motion, sequence, 0xec);
   }
   /*236208:518/51C, no blend/mirror/start, originalT1=0/release1. */
@@ -163,6 +166,11 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
   }
   if (p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
+  /*232A3C/232A78 selects8F0/8F4 (rank5:8F8), with raw start0,
+   * blend10 and the same mirror bit as the normal21CD78 caller. */
+  if (gh_r702_md2_binding(b) && state == 0x4500 && phase <= 1 && !variant && blend == 10)
+    return motion == gh_r702_word(b->resource + 0x8f0) &&
+           (sequence == gh_r702_word(b->resource + 0x8f4) || sequence == gh_r702_word(b->resource + 0x8f8));
   if (gh_r702_md2_binding(b) && state == 0x1500 && phase <= 1 && !variant && blend == 10) {
     /*437150[20D-202] ==437150[20A-202] ==21CD78. EM1E has the same eight tracks. */
     static const unsigned rows[] = {0x93c, 0x8d8, 0x918, 0x8cc, 0x924, 0x930, 0x8f0, 0x8e4};

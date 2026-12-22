@@ -418,7 +418,23 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
   if(current.actor){if(!current.actor->bytes||current.actor->size<0x254)return fail(s,0x3029c0,GH_EFFECT_BOUNDS);if(((w(r+4)&0x48000)&&current.actor->size>0x2f4&&current.actor->bytes[0x2f4]==2)||(w(current.actor->bytes+0x250)&0x80000000u)){if(w(current.actor->bytes+0x250)&0x80000000u){uint16_t z=0;memcpy(p+0x18a,&z,2);}put(p+0x114,w(p+0x114)|0x40000000u);}}
   s->emitter_stage=2;
  }
- if(s->emitter_stage==2){float time=number(p+0x180);if(!isfinite(time))return fail(s,0x302ab0,GH_EFFECT_UNSUPPORTED);if((float)(int16_t)h(p+0x186)<=time){e=emitter_transform(s,p,r);if(e)return e;}s->emitter_stage=3;}
+ if (s->emitter_stage == 2) {
+   float time = number(p + 0x180);
+   if (!isfinite(time))
+     return fail(s, 0x302ab0,
+                 GH_EFFECT_UNSUPPORTED); /* A detached, already stopped emitter has no remaining transform
+   * consumer. Its original Move must still set pause before destruction. */
+   if (current.cleanup_only) {
+     if (!(w(p + 0x114) & 0x40000000u) || current.actor || current.selector || current.model ||
+         current.part || current.first_esp_child != -1)
+       return fail(s, 0x3029c0, GH_EFFECT_UNSUPPORTED);
+   } else if ((float)(int16_t)h(p + 0x186) <= time) {
+     e = emitter_transform(s, p, r);
+     if (e)
+       return e;
+   }
+   s->emitter_stage = 3;
+ }
  if(s->emitter_stage==3){
    if (w(p + 0x114) & 0x40000000u) {
      if (current.first_esp_child >= 0) {

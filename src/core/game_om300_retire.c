@@ -798,6 +798,11 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,state->frontier?state->frontier:0x306200);
     state->weapon_effect_released=1;
    }
+   /* Complete the parent's retained registration after real 1C91B0 Kill8,
+    * before cOm changes this model and before releasing its DAT pin. */
+   if (om_kind(object) == 0x3b8 &&
+       gh_om3b8_finish_deferred_bank(object, bindings->effects.effects, &state->frontier))
+     return fail(&state->frontier, state->frontier ? state->frontier : 0x305778);
    if(om_kind(object)==0x3ae){
     gh_om382_state *pod=(gh_om382_state*)init;
     if(pod->pod_effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;

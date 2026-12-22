@@ -6191,8 +6191,8 @@ const gh_om_factory *gh_om301_r702_break_factory(const gh_actor_model *m)
 {
   const gh_om_factory *f = NULL;
   const gh_om_object *o = gh_om_registered_model_owner(m, &f);
-  if (!o || !f || !m->work || m->work->room != 0x702 || o->runtime_created || o->stage != 7 ||
-      o->source.type != 0x301 || !o->source.bytes || o->source.size != 64 ||
+  if (!o || !f || !m->work || (m->work->room != 0x702 && m->work->room != 0x701) ||
+      o->runtime_created || o->stage != 7 || o->source.type != 0x301 || !o->source.bytes || o->source.size != 64 ||
       gh_om_record_type(o->source.bytes, o->source.version) != 0x301 || o->view.size != 0x8a0 ||
       m->root.size != 0x8a0 || m->native_identity != m || o->view.original_vtable214 != 0x423078 ||
       m->root.original_vtable214 != 0x423078 || !o->initialization || &o->initialization->model != m ||

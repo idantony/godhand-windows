@@ -5,7 +5,8 @@ static int r804_combo16_owner(const gh_enemy202_move *s, const uint8_t *p)
       m != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
       !gh_r804_entry_binding(&m->b) || !registered_own_motion_resource(s) ||
       invalid_registered_motion_witness(s) || !positive_hp(p) || p[0x2f7] || p[0x17c3] > 1 ||
-      word(p + 0x6ec) || word(p + 0x6f0) || s->enemy->timers.held || s->enemy->timers.loose)
+      word(p + 0x6ec) || word(p + 0x6f0) || s->enemy->timers.held ||
+      (s->enemy->timers.loose && !gh_enemy_timers_loose_chain_is_registered(&s->enemy->timers)))
     return 0;
   if (half(p + 0x2f4) != 0x1600 || p[0x2f6] > 1)
     return 0;

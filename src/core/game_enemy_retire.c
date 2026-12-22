@@ -472,6 +472,9 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
               /* 42C928 ->2020F8 releases 72, then AA for EM52.
                  * 42C9C0 ->202250 releases D0, then9E, before208858.
                  * The shared helper records each completed release for retry. */
+              if (dependency==0x211&&entry.enemy202->entry.b.work->room==0x605&&
+                  gh_enemy211_child_defer_bank(entry.enemy202,frontier))
+                return stop(frontier,*frontier?*frontier:0x305778);
               if (gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
                 return stop(frontier, 0x305778);
             } else if (r200_live && kind == 0x214 && entry.enemy202->entry.b.work->room == 0x608 &&

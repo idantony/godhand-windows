@@ -15,8 +15,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int stage5=gh_enemy_stage5_is_cem00_entry(&enemy->entry.request,work->room);
     /* R600/R601 ordinary EM01/EM1A 433170[0] wait. The real EMS,
      * own motion resource and original left-hand attachment certify it. */
-    const int r701_wait = (work->room == 0x607 || work->room == 0x701 ||
-                           (work->room==0x702&&appearance==24) ||
+    const int r701_wait = !gh_r607_lighter_resource(&motion->b) && (work->room == 0x607 || work->room == 0x701 ||
+                           ((work->room==0x702||work->room==0x604)&&appearance==24) ||
                            gh_enemy_stage8_is_cem00_entry(&enemy->entry.request, work->room) ||
                            gh_enemy_mixed_is_cem00_entry(&enemy->entry.request, work->room)) &&
                           (appearance == 0 || appearance == 1 || appearance == 4 || appearance == 24) &&

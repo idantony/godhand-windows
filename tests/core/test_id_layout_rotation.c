@@ -31,6 +31,13 @@ int main(int argc,char**argv){
    C(u(s)==overshoot[i][1]&&u(c)==overshoot[i][2]);
    C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==flags);
   }
+  /* The standalone cosine accepts unreduced inputs, while the two-lane
+   * sine/cosine entry retains its separate reduced-domain contract. */
+  C(gh_id_cos_reference_001f7fb8(4.0f, &c) == GH_ID_OK && isfinite(c));
+  C(gh_id_cos_reference_001f7fb8(-4.0f, &a) == GH_ID_OK && u(c) == u(a));
+  C(fegetround() == modes[mode] && fetestexcept(FE_ALL_EXCEPT) == flags);
+  c = 19;
+  C(gh_id_cos_reference_001f7fb8(f(0x7f800000), &c) == GH_ID_UNSUPPORTED && c == 19);
   s=17;c=19;
   C(gh_id_sincos_reference(f(0x40490fdc),&s,&c)==GH_ID_UNSUPPORTED&&s==17&&c==19);
   C(gh_id_angle_reference_001f7d48(2.35318f,&a)==GH_ID_OK&&u(a)==u(2.35318f));

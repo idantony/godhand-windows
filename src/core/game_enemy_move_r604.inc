@@ -1,3 +1,37 @@
+#include "game_actor_motion_r607_lighter.h"
+/* REL4A0's inline Zippo holder retains its genuine EM42 MD0, while
+ * runtime201 selects the original default C0,104,10C directory rows. */
+static int r607_lighter_wall_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->object.view.bytes == p && gh_r607_lighter_resource(&s->runtime.motion->b) &&
+         registered_stage6_owner(s, p) && registered_own_motion_resource(s) && positive_hp(p) &&
+         !p[0x2f7] && !word(p + 0x6ec) && !word(p + 0x6f0) && !s->runtime.timers->loose &&
+         /* 24BB68 does not test the old supplied weapon. The same original
+   * inline actor can reach its C0 wall ray after losing the Zippo. The
+   * stage6 certificate above still rejects unresolved/foreign equipment. */
+         (!gh_enemy_timers_weapon_kind(s->runtime.timers) ||
+          gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x3b7);
+}
+/*219360..219394 first substitutes4B8 for an attached right hand,
+ * then specifically selects4F4 for OM3B7. The native typed hand must
+ * drive the same override; it cannot be reduced to a held boolean. */
+static unsigned r607_lighter_goto_row(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r607_lighter_wall_owner(s, p))
+    return 0;
+  return gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x3b7 ? 0x4f4 : 0xc0;
+}
+static int r607_lighter_walk_wall_jump(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const float timer = number(word(p + 0x16c0));
+  return s->pending_ai_pc == 0x218c48 && s->substate67_stage == 100 && word(p + 0x2f4) == 0x11300u &&
+         word(p + 0x16c4) == 2 && isfinite(timer) && timer > 0 && timer <= number(0x497423feu) &&
+         r607_lighter_wall_owner(s, p) && completed_registered_motion_call(s, 0, 10, 0) &&
+         bound_recovery_row(s, r607_lighter_goto_row(s, p));
+}
+
 /* R604225/204: real registered unarmed owner and its own file/epoch.
  * Original204 uses the common positive16C0 branch270668 and C0/C4 walk.
  * No combat, borrowed weapon or generic room admission is inferred. */
@@ -71,7 +105,8 @@ static size_t airborne_wait_row(const gh_enemy202_move *, const uint8_t *);
  * consecutive takeoff and landing pairs in the EM42 directory. */
 static unsigned em42_jump75_row(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!em42_walk_row(s, p)&&!gh_r600_reinforcement_binding(&s->runtime.motion->b))
+  if (!em42_walk_row(s, p)&&!gh_r600_reinforcement_binding(&s->runtime.motion->b)&&
+      !r607_lighter_wall_owner(s,p))
     return 0;
   switch (word(p + 0x564)) {
   case 0x206:
@@ -94,6 +129,23 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (s->pending_ai_pc != 0x240548 || half(p + 0x2f4) != 0x7500 || p[0x2f6] > 3 || p[0x2f7])
     return 0;
+  /* The held OM3B7 does not change 240548's default dependency201
+   * rows. Prove the incoming C0 call, both issued jump calls and each
+   * completed phase against the same registered native resource. */
+  if (r607_lighter_wall_owner(s, p)) {
+    const gh_actor_motion_call *c = &s->substate67_motion;
+    if (c->active &&
+        ((!p[0x2f6] && s->substate67_stage == 60) || (p[0x2f6] == 2 && s->substate67_stage == 67))) {
+      const unsigned row = p[0x2f6] ? 0x10c : 0x104;
+      return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row,
+                                                        row + 4, 0, 3, 0, 1);
+    }
+    if (!p[0x2f6])
+      return word(p + 0x16c4) == 2 && completed_registered_motion_call(s, 0, 10, 0) &&
+             bound_recovery_row(s, r607_lighter_goto_row(s, p));
+    return completed_registered_motion_call(s, 0, 3, 0) &&
+           bound_recovery_row(s, p[0x2f6] == 3 ? 0x10c : 0x104);
+  }
   const size_t idle = airborne_wait_row(s, p);
   const int em01=word(p+0x564)==0x201&&r206_initial_owner(s,p)&&positive_hp(p);
   const unsigned em42=em42_jump75_row(s,p);

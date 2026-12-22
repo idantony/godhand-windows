@@ -3,6 +3,7 @@
 #include "game_actor_sequence.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
+#include "game_actor_motion_r702_md0_transition.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_player_frame.h"
@@ -7833,16 +7834,18 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
    *the other registered receivers. The collateral Give itself stays10. */
   const int check_give = 1;
   if ((!em24 && !em25 && !md2 && !plain6) || m->b.model != &e->initialize.model.model ||
-      e->initialize.model.model.motion_owner != m || !owned_reaction_invocation(enemy) ||
-      m->start_frame_bits || m->flags != 2u * p[0x17c3] || enemy->timers.held || enemy->timers.loose ||
-      enemy->timers.room_weapon_handle)
+      e->initialize.model.model.motion_owner != m ||
+      (!owned_reaction_invocation(enemy) && !(plain6 && gh_r702_md0_evade_pair(m))) ||
+      ((m->start_frame_bits || m->flags != 2u * p[0x17c3]) && !(plain6 && gh_r702_md0_evade_pair(m))) ||
+      enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle)
     return 0;
   /* 20A178 sees the live state. The death entry still has the same C1,
    * but the state word is already 2 by then. Verify both at admission. */
   const unsigned state = word(p + 0x2f4);
   const int retired = state == 2;
   const size_t mot = m->motion.offset, seq = m->sequence_offset;
-  int matched = 0;
+  int matched = plain6&&(gh_r702_md0_queued_pair(m,retired?NULL:p)||
+                         gh_r702_md0_evade_incoming(m,retired?NULL:p));
   if (m->blend_frames == 10) {
     if (em24)
       matched = ((retired || state == 0x10700u) && gh_r702_pair(&m->b, mot, seq, 0x1570)) ||
@@ -8304,11 +8307,25 @@ static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_
                                       receiver_motion->sequence_offset, chase) ||
                          gh_r702_pair(&receiver_motion->b, receiver_motion->motion.offset,
                                       receiver_motion->sequence_offset, walk));
+  /*20A3D8 returns for HP0 before consulting a new reaction table.
+   * Keep the corpse's issued C1 and lethal receipt; do not debit again. */
+  int retained_corpse = 0;
+  if (p && word(p + 0x2f4) == 0x10102u && !half(p + 0x54a) && receiver_motion->bound &&
+      receiver_motion->complete && receiver_motion->sequence_valid && receiver_motion->blend_frames == 5 &&
+      !receiver_motion->start_frame_bits &&
+      gh_actor_motion_matches_enemy_call(e, receiver_motion, 2, 1, 0) &&
+      (gh_enemy_r702_body_retained(enemy) || gh_enemy_late_boss_19_retained(enemy, enemy->late19.source))) {
+    static const unsigned rows[] = {0x370, 0x378, 0x380, 0x388};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+      if (gh_r702_pair(&receiver_motion->b, receiver_motion->motion.offset,
+                       receiver_motion->sequence_offset, rows[i]))
+        retained_corpse = 1;
+  }
   if (!p || !gh_r802_take19_binding(&receiver_motion->b) ||
       receiver_motion->b.model != &e->initialize.model.model || !owned_reaction_invocation(enemy) ||
       receiver_motion->flags != 2u * p[0x17c3] || p[0x17c3] > 1 || enemy->timers.held ||
       enemy->timers.loose || enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0) ||
-      !((state == 0 && p[0x2f6] <= 1 && !p[0x2f7] && idle_pair) ||
+      !(retained_corpse || (state == 0 && p[0x2f6] <= 1 && !p[0x2f7] && idle_pair) ||
         /* The chase state is written before it replaces the idle C1. */
         (word(p+0x2f4)==0x700u && idle_pair &&
          gh_r702_pair(&receiver_motion->b,receiver_motion->motion.offset,receiver_motion->sequence_offset,idle)) ||
@@ -8333,16 +8350,19 @@ static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_
       sender->resource.bytes != e->resource.bytes ||
       sender->resource.file_extent != e->resource.file_extent ||
       !gh_enemy_entry_model_has_registered_resource(&sender->initialize.model.model) ||
-      half(source->bytes + 0x2f4) != 0x301 || source->bytes[0x2f6] != 1 || source->bytes[0x2f7] ||
+      !((half(source->bytes+0x2f4)==0x301&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7]) ||
+        (half(source->bytes+0x2f4)==0x401&&source->bytes[0x2f6]>=3&&source->bytes[0x2f6]<=5&&source->bytes[0x2f7]<=1)) ||
       half(source->bytes + 0x54a) ||
       (word(source->bytes + 0x17b4) != 10 && word(source->bytes + 0x17b4) != 20))
     return 0;
   const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
   const gh_actor_motion *m = &from->motion.motion;
-  if (!gh_r802_take19_binding(&m->b) || !gh_r702_19_bound_recoil(m) ||
-      !gh_enemy_late_boss_19_retained(from, from->late19.source) || !from->hitareas.created[5] ||
-      !gh_actor_motion_matches_enemy_call(sender, m, 2, 1, 0) || !m->bound || !m->complete ||
-      !m->sequence_valid)
+  const int source_motion =
+      half(source->bytes + 0x2f4) == 0x401 ? gh_r702_19_bound_wall(m) : gh_r702_19_bound_recoil(m);
+  if (!gh_r802_take19_binding(&m->b) || !source_motion ||
+      (!gh_enemy_late_boss_19_retained(from, from->late19.source) && !gh_enemy_r702_body_retained(from)) ||
+      !from->hitareas.created[5] || !gh_actor_motion_matches_enemy_call(sender, m, 2, 1, 0) || !m->bound ||
+      !m->complete || !m->sequence_valid)
     return 0;
   const gh_hitarea_object *give = &from->hitareas.units[5];
   gh_title_player_view *giver = NULL;

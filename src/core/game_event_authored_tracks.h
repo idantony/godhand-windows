@@ -11,16 +11,24 @@ typedef struct {uint8_t cut,mode,flags,kind,id;uint16_t frame;} gh_event_authore
 typedef struct {uint8_t event,cuts,counts[5];} gh_boss_track_profile;
 static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
 {
- static const gh_boss_track_profile profiles[]={
-  {0x17,13,{5,5,11,2,45}},{0x18,8,{0,3,8,1,39}},
-  {0x22,10,{2,2,9,0,30}},
-  {0x25,18,{1,4,21,2,68}},{0x26,9,{4,1,9,0,27}},
-  {0x32,17,{1,1,17,2,86}},
-  {0x33,18,{5,9,23,2,78}},
-  {0x8a,4,{1,1,3,1,12}}
- };
- for(unsigned i=0;i<sizeof(profiles)/sizeof(*profiles);i++)if(profiles[i].event==event)return profiles+i;
- return NULL;
+  static const gh_boss_track_profile profiles[] = {
+      {0x17, 13, {5, 5, 11, 2, 45}},
+      {0x18, 8, {0, 3, 8, 1, 39}},
+      {0x22, 10, {2, 2, 9, 0, 30}},
+      {0x25, 18, {1, 4, 21, 2, 68}},
+      {0x26, 9, {4, 1, 9, 0, 27}},
+      {0x32, 17, {1, 1, 17, 2, 86}},
+      {0x33, 18, {5, 9, 23, 2, 78}},
+      {0x8a, 4, {1, 1, 3, 1, 12}},
+      /* EV6C: absent scroll-light; one object origin; filter per camera;
+   * one original layer28 mask; three ordinary lights per cut. */
+      {0x6c, 12, {0, 1, 12, 1, 36}},
+      {0x8b, 2, {0, 1, 2, 0, 6}},
+      {0x6b, 13, {0, 1, 13, 1, 29}}};
+  for (unsigned i = 0; i < sizeof(profiles) / sizeof(*profiles); i++)
+    if (profiles[i].event == event)
+      return profiles + i;
+  return NULL;
 }
 static inline unsigned gh_event_authored_camera_count(unsigned event)
 {
@@ -45,7 +53,8 @@ static inline int gh_boss_track_light(unsigned event,const uint8_t *p)
   return id%3 ? (flag==1||flag==5) : (flag==0||flag==1||flag==4);
  }
  if(p[12]||p[15]||!id||id>4)return 0;
- if(event==0x22||event==0x8a)return !mode&&id<=3&&type==2&&!flag;
+ if(event==0x6b)return !mode&&id<=3&&type<=2&&flag==1;
+ if(event==0x22||event==0x8a||event==0x6c||event==0x8b)return !mode&&id<=3&&type==2&&!flag;
  if(event==0x32)return !mode&&type==2&&(id==4?(flag==2||flag==6):(flag==0||flag==4));
  if(event==0x25){
   if(id==4)return !mode&&!type&&(flag==2||flag==3);
@@ -79,23 +88,60 @@ static inline int gh_boss_track_valid(const gh_boss_track_profile *profile,unsig
   if(gh_event_authored_word(p)!=(0xffffu|((unsigned)p[3]<<24))||p[3]>=profile->cuts||
      gh_event_authored_half(p+4)||time<previous||frame>INT16_MAX)return 0;
   previous=time;
+  if (profile->event == 0x6b) {
+    if (component == 6 && p[3])
+      return 0;
+    if (component == 7 && p[3] != i)
+      return 0;
+    if (component == 14) {
+      /* Camera cut, light type, light ID. The seventh cut sends ID 2 first. */
+      static const uint16_t light[] = {0x021, 0x022, 0x023, 0x121, 0x221, 0x222, 0x223, 0x321, 0x421, 0x422,
+                                       0x423, 0x511, 0x512, 0x611, 0x612, 0x712, 0x711, 0x821, 0x822, 0x823,
+                                       0x921, 0x922, 0xa21, 0xa22, 0xa23, 0xb11, 0xb22, 0xc21, 0xc02};
+      if (frame || i >= sizeof(light) / sizeof(*light) ||
+          light[i] != ((unsigned)p[3] << 8 | (unsigned)p[14] << 4 | gh_event_authored_half(p + 16)))
+        return 0;
+    }
+  }
+  if (profile->event == 0x6c || profile->event == 0x8b) {
+    if (component == 6 && p[3])
+      return 0;
+    if (component == 7 && p[3] != i)
+      return 0;
+    if (component == 14 && (p[3] != i / 3 || gh_event_authored_half(p + 16) != i % 3 + 1))
+      return 0;
+  }
   unsigned mode=gh_event_authored_word(p+8);
   if(component==14){
    if(!gh_boss_track_light(profile->event,p))return 0;
   }else if(component==10){
-   if(profile->event==0x32){
-    if(p[3]!=(i?4:0)||frame||mode!=(i?2u:0x00200002u))return 0;
-   }else if(profile->event==0x8a){
-    if(p[3]||frame||mode!=2u)return 0;
-   }else if(profile->event==0x33){
-    if(p[3]!=(i?13:0)||frame!=(i?101:0)||mode!=(i?0x50000002u:0x30000002u))return 0;
-   }else if(profile->event==0x25){
-    if(p[3]||frame!=i*75||mode!=(i<<30))return 0;
-   }else if(frame||p[3]!=(i?10:0)||mode!=(i||profile->event==0x18?0x60000000u:0x20000000u))return 0;
+    if (profile->event == 0x6b) {
+      if (p[3] != 12 || frame || mode != 0x200000u)
+        return 0;
+    } else if (profile->event == 0x6c) {
+      if (p[3] || frame || mode != 0x10000000u)
+        return 0;
+    } else if (profile->event == 0x32) {
+      if (p[3] != (i ? 4 : 0) || frame || mode != (i ? 2u : 0x00200002u))
+        return 0;
+    } else if (profile->event == 0x8a) {
+      if (p[3] || frame || mode != 2u)
+        return 0;
+    } else if (profile->event == 0x33) {
+      if (p[3] != (i ? 13 : 0) || frame != (i ? 101 : 0) || mode != (i ? 0x50000002u : 0x30000002u))
+        return 0;
+    } else if (profile->event == 0x25) {
+      if (p[3] || frame != i * 75 || mode != (i << 30))
+        return 0;
+    } else if (frame || p[3] != (i ? 10 : 0) ||
+               mode != (i || profile->event == 0x18 ? 0x60000000u : 0x20000000u))
+      return 0;
   }else if(profile->event==0x33){
    if(mode>1&&!(component==7&&mode==2&&p[3]==12&&!frame))return 0;
   }else if(profile->event==0x25&&component==7){
    if(mode>1)return 0;
+  }else if(profile->event==0x8b&&component==7){
+   if(mode!=i||frame)return 0;
   }else if(mode||frame)return 0;
  }
  return 1;

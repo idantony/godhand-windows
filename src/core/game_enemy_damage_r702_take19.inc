@@ -1,4 +1,5 @@
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r702_md0_transition.h"
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
@@ -68,6 +69,7 @@ static int gh_r702_plain19_navigation(const gh_actor_motion *m, const uint8_t *i
     return 0;
   const size_t mot = m->motion.offset, seq = m->sequence_offset;
   const unsigned state = incoming ? half(incoming + 0x2f4) : 0;
+  if(incoming&&gh_r702_md0_queued_pair(m,incoming))return 1;
   if (incoming && incoming[0x2f6] != 1)
     return 0;
   if ((!incoming || (state == 0x700 && !incoming[0x2f7])) && gh_r702_pair(&m->b, mot, seq, 0xb8))
@@ -617,11 +619,13 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
           ((gh_r702_em25_binding(&m->b) || (gh_r702_plain_binding(&m->b) && word(p + 0x564) == 0x201))
                ? 1u
                : 2u) ||
-      p[0x17bd] < 1 || p[0x17bd] > 2 || p[0x17c3] > 1 || !owned_reaction_invocation(enemy) ||
-      m->start_frame_bits || m->flags != 2u * p[0x17c3] || word(p + 0x6e4) || word(p + 0x6e8) ||
-      word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704) || word(p + 0x708) ||
-      enemy->timers.loose || enemy->timers.room_weapon_handle || enemy->timers.room_weapon_factory ||
-      enemy->timers.room_weapon_stage || enemy->timers.room_weapon_drop_stage)
+      p[0x17bd] < 1 || p[0x17bd] > 2 || p[0x17c3] > 1 ||
+      (!owned_reaction_invocation(enemy) && !gh_r702_md0_evade_pair(m)) ||
+      ((m->start_frame_bits || m->flags != 2u * p[0x17c3]) && !gh_r702_md0_evade_pair(m)) ||
+      word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) ||
+      word(p + 0x704) || word(p + 0x708) || enemy->timers.loose || enemy->timers.room_weapon_handle ||
+      enemy->timers.room_weapon_factory || enemy->timers.room_weapon_stage ||
+      enemy->timers.room_weapon_drop_stage)
     return 0;
   if (gh_r702_md2_binding(&m->b))
     return !enemy->timers.held &&
@@ -685,6 +689,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
   }
   if (!gh_r702_plain_binding(&m->b) || enemy->timers.held)
     return 0;
+  if(gh_r702_md0_evade_pair(m))return 1;
   if(gh_r702_plain19_locomotion(m))return 1;
   if(m->blend_frames!=10)return 0;
   static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
@@ -693,6 +698,29 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
         (m->sequence_offset == word(r + rows[i] + 4) || m->sequence_offset == word(r + rows[i] + 8)))
       return 1;
   return 0;
+}
+/* R803's exchanged MD2 shares the queued navigation handoff, but
+ * keeps its EM44 occurrence/mirror and10A8/10B0 native receipt. */
+static int r803_em2c_queued_idle19(const gh_enemy_actor *enemy)
+{
+  if (!enemy)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (!gh_r803_em2c_take19_binding(&m->b) || m->b.model != &enemy->entry.initialize.model.model ||
+      !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits || m->blend_frames != 10 ||
+      !owned_reaction_invocation(enemy))
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const unsigned state = half(p + 0x2f4);
+  if (p[0x17c3] != 1 || m->flags != 2 || p[0x2f6] ||
+      !(((state == 0x500 || state == 0x600 || state == 0x700 || state == 0x1500) && !p[0x2f7]) ||
+        (state == 0x800 && p[0x2f7] <= 1) || (state == 0x900 && p[0x2f7] <= 2)) ||
+      m->step_stage || m->sequence_stage || m->sequence_pending || !m->motion.frames ||
+      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+      memcmp(p + 0x41c, &m->sequence_time, 4))
+    return 0;
+  return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x10a8) ||
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x10b0);
 }
 static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
 {
@@ -724,7 +752,8 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
   if(r803_em1c_melee19_receiver(enemy))
     return gh_r803_em1c_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);
   if (r803_em2c_melee19_receiver(enemy))
-    return gh_r803_em2c_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);
+    return r803_em2c_queued_idle19(enemy)||
+           gh_r803_em2c_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);
   if (!gh_r702_19_receiver(enemy))
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes, *r = enemy->entry.resource.bytes;
@@ -897,6 +926,7 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
       m->sequence_time > (float)(m->motion.frames - 1) - m->step_dt && number(p + 0x430) > 0 &&
       number(p + 0x430) <= m->step_dt && !memcmp(p + 0x41c, &m->sequence_time, 4) && !half(p + 0x3ac))
     return 1;
+  if(gh_r702_md0_queued_pair(m,p)||gh_r702_md0_evade_incoming(m,p))return 1;
   if (gh_r702_plain19_navigation(m, p) || gh_r702_plain19_forward_grab(m, p))
     return 1;
   /*211C08's complete four-stage native idle/turn cycle retains98 at

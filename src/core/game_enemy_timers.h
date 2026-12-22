@@ -32,6 +32,16 @@ gh_actor_motion_status gh_enemy_timers_r804_362_0026aa30(gh_enemy_timers *,gh_en
 const gh_enemy_weapon_init *gh_enemy_timers_held_weapon(const gh_enemy_timers *);
 gh_enemy_weapon_init *gh_enemy_timers_held_weapon_runtime(gh_enemy_timers *);
 gh_enemy_weapon_init *gh_enemy_timers_loose_weapon_runtime(const gh_enemy_timers *);
+/* Original objects remain individually registered after repeated detach.
+ * Native chains retain allocations; lookup/transfer always uses the real handle. */
+gh_enemy_weapon_init *gh_enemy_timers_loose_weapon_runtime_at(const gh_enemy_timers *, uint32_t);
+int gh_enemy_timers_loose_chain_is_registered(const gh_enemy_timers *);
+gh_enemy_weapon_init *gh_enemy_timers_held_weapon_runtime_at(const gh_enemy_timers *, uint32_t);
+gh_actor_motion_status gh_enemy_timers_transfer_loose_factory(gh_enemy_timers *, gh_enemy_timers *,
+                                                              uint32_t);
+gh_actor_motion_status gh_enemy_timers_queue_held_retirement(gh_enemy_timers *, gh_enemy_timers *,
+                                                             uint32_t);
+gh_actor_motion_status gh_enemy_timers_finish_weapon_retirement(gh_enemy_timers *, gh_enemy_weapon_init *);
 gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *,
     gh_enemy_entry *,gh_game_scene_tables *,uint32_t *frontier);
 /* Pick up the existing EMS allocation, including after its first owner retires. */

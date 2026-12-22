@@ -41,6 +41,7 @@ typedef struct gh_enemy3031 {
 gh_actor_model_status gh_enemy3031_initialize(gh_enemy3031 *, const gh_enemy_actor_bindings *, int *);
 gh_actor_model_status gh_enemy3031_abort_native(gh_enemy3031 *, const gh_enemy_actor_bindings *);
 int gh_enemy3031_model_owner(const gh_actor_model *);
+int gh_enemy3031_em30_effect_row_bound(const gh_game_effects *,gh_effect_view);
 int gh_enemy3031_em30_emitter_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_enemy3031_model_retained(const gh_actor_model *);
 gh_actor_motion_status gh_enemy3031_mark_solid(gh_enemy3031 *, gh_game_collision_solids *, uint32_t *);

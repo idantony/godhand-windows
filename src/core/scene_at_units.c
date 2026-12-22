@@ -1,10 +1,19 @@
 #include "scene_at_units.h"
+#include "scene_at_units_r606.h"
 #include "game_scene_at_geometry.h"
 #include <stdlib.h>
 #include <string.h>
 #include <fenv.h>
 #include <math.h>
-typedef struct {gh_at_native_unit view;gh_at_link next;gh_r207_allocation owned;uint32_t door_entry,door_argument;uint8_t linked;} node;
+typedef struct {
+  gh_at_native_unit view;
+  gh_at_link next;
+  gh_r207_allocation owned;
+  uint32_t door_entry, door_argument;
+  uint8_t linked;
+  void *parent_context;
+  gh_at_parent_matrix parent_matrix;
+} node;
 struct gh_scene_at_units {gh_heap*heap;const void*source;node*nodes;size_t count,capacity;uint8_t*copies[4];uint32_t phase,jump_index,jump_slot,pending_handle;uint16_t room;uint8_t reference;};
 static uint16_t h(const uint8_t*p){return (uint16_t)(p[0]|(unsigned)p[1]<<8);}
 static uint32_t w(const uint8_t*p){return (uint32_t)h(p)|(uint32_t)h(p+2)<<16;}
@@ -315,6 +324,93 @@ gh_scene_at_status gh_scene_at_add_boss_message_002c2f90(gh_scene_at_manager *s,
  if(room!=0x605&&room!=0x803&&room!=0x804&&room!=0x805)return GH_AT_UNSUPPORTED;
  float xyz[1][3];memcpy(xyz,position,sizeof(xyz));
  return add_message_areas(s,room,memory,xyz,output,1,room==0x605?0x1001:0x1000);
+}
+
+/* R606 REL1428: ZeroVec area2x2, kind4/hit1/trigger8/action14;
+ * addUnitData(priority1,GetEm(14),part=-1) binds the actor root. */
+gh_scene_at_status
+gh_scene_at_add_r606_hm_message_002c2f90(gh_scene_at_manager *s, gh_r207_allocation memory,
+                                         const gh_title_player_view *actor, uint32_t handle, void *context,
+                                         gh_at_parent_matrix resolve, gh_at_native_unit *out)
+{
+  if (!s || !s->ready || !s->native_units || !out || !memory.pointer || !memory.owner || !actor ||
+      !actor->bytes || actor->size < 0x642 || !handle || !context || !resolve)
+    return GH_AT_ARGUMENT;
+  struct gh_scene_at_units *t = s->native_units;
+  size_t bytes = 0;
+  if (t->room != 0x606 || !t->reference || t->count >= t->capacity ||
+      gh_heap_allocation_bytes(t->heap, memory, &bytes) || bytes != 0x32c ||
+      h(actor->bytes + 0x2fe) != 0x2a2 || h(actor->bytes + 0x640) != 14)
+    return fail(s, 0x2c2f90, 0, GH_AT_UNSUPPORTED);
+  uint8_t *p = (uint8_t *)memory.pointer + 8;
+  for (size_t i = 0; i < t->count; i++)
+    if (t->nodes[i].view.bytes == p)
+      return fail(s, 0x2c2f90, 0, GH_AT_UNSUPPORTED);
+  memset(p, 0, 0x9c);
+  p[4] = 1;
+  p[5] = 1;
+  wf(p + 12, 2);
+  wf(p + 16, 1);
+  wf(p + 20, -1);
+  wf(p + 24, -1);
+  wf(p + 28, -1);
+  wf(p + 32, 1);
+  wf(p + 36, 1);
+  wf(p + 40, 1);
+  wf(p + 44, 1);
+  wf(p + 48, -1);
+  p[0x34] = 3;
+  p[0x35] = 4;
+  wh(p + 0x36, 0xffff);
+  p[0x38] = 1;
+  p[0x39] = 1;
+  p[0x3a] = 14;
+  p[0x3b] = 8;
+  ww(p + 0x48, handle);
+  wh(p + 0x4c, 0xffff);
+  p[0x54] = 0x31;
+  wh(p + 0x5e, 0x1002);
+  node *n = &t->nodes[t->count++];
+  memset(n, 0, sizeof(*n));
+  n->parent_context = context;
+  n->parent_matrix = resolve;
+  n->view = (gh_at_native_unit){p, 0x9c, (uint32_t)t->count};
+  insert(s, n, 1);
+  *out = n->view;
+  return GH_AT_OK;
+}
+
+/* 2C1D68 copies the local shape, then applies the current root matrix
+ * to its four XZ vertices. Y comes from the first transformed point. */
+gh_scene_at_status gh_scene_at_attached_shape_002c1d68(gh_scene_at_manager *s, gh_at_native_unit u,
+                                                       uint8_t out[0x30])
+{
+  if (!s || !s->native_units || !out || !u.bytes || u.size < 0x50 || !u.handle ||
+      u.handle > s->native_units->count)
+    return GH_AT_ARGUMENT;
+  const node *n = &s->native_units->nodes[u.handle - 1];
+  const uint8_t *p = u.bytes;
+  if (n->view.bytes != p || n->view.size != u.size || !n->linked || !n->parent_matrix || !w(p + 0x48) ||
+      h(p + 0x4c) != 0xffff || (p[0x34] & 0x30) || p[5] != 1)
+    return GH_AT_UNSUPPORTED;
+  float matrix[16], point[3], world[4];
+  gh_scene_at_status st = n->parent_matrix(n->parent_context, w(p + 0x48), matrix);
+  if (st)
+    return st;
+  memcpy(out, p + 4, 0x30);
+  memcpy(point + 1, p + 8, 4);
+  for (size_t i = 0; i < 4; i++) {
+    memcpy(point, p + 0x14 + i * 8, 4);
+    memcpy(point + 2, p + 0x18 + i * 8, 4);
+    st = gh_scene_at_apply_world_001508d8(matrix, point, world);
+    if (st)
+      return st;
+    if (!i)
+      memcpy(out + 4, world + 1, 4);
+    memcpy(out + 0x10 + i * 8, world, 4);
+    memcpy(out + 0x14 + i * 8, world + 2, 4);
+  }
+  return GH_AT_OK;
 }
 
 /* Original2C2568 does NOT test the unit's enabled bit. It selects only

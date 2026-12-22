@@ -52,6 +52,14 @@ typedef struct {
  * One zero-initialized cursor per invocation, retained across suspension. */
 gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *,gh_enemy_ems_set_call *,
     uint8_t stamp,gh_game_title_player **original,uint32_t *frontier);
+/* R607 REL4A0's actual stampFF EntryEm. The cursor owns a free native
+ * canonical actor slot beyond saved rows; it never edits the RoomSave page. */
+gh_scene_placement_status gh_enemy_ems_r607_inline_002905d0(gh_enemy_ems *, gh_enemy_ems_set_call *,
+                                                            const gh_enemy_request *,
+                                                            gh_game_title_player **, uint32_t *);
+/* Original virtual272570 then26E988 mode2, raw range497423FE. */
+gh_actor_motion_status gh_enemy_ems_r607_inline_goto(const gh_enemy_ems *, uint32_t,
+                                                     const float destination[3], uint32_t *);
 /* Resolve a completed actor only while the same canonical registry still owns it. */
 gh_game_title_player *gh_enemy_ems_lookup(const gh_enemy_ems *, uint32_t handle);
 /* Reverse lookup of a canonical entered enemy. A missing actor yields zero. */

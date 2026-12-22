@@ -18,7 +18,7 @@ gh_actor_motion_status gh_enemy_timers_break_r804_362_001d0818(gh_enemy_timers *
   uint8_t *p = w->object.view.bytes;
   if (!w->r804_break_stage) {
     gh_object_view r;
-    if (s->loose || !gh_registered_equipment_owner(e, h, 0x362) ||
+    if ((s->loose&&!r804_loose_chain_bound(s,e)) || !gh_registered_equipment_owner(e, h, 0x362) ||
         !gh_registered_equipment_resource(w, &r) || !m->part_count || m->part_count > 8 ||
         !m->parts[0].bytes || !m->parts[0].alias_d0 || !m->root.alias_f0)
       return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -43,6 +43,7 @@ gh_actor_motion_status gh_enemy_timers_break_r804_362_001d0818(gh_enemy_timers *
     h->parent_model = NULL;
     w->loose_model = m;
     w->loose_source_handle = e->handle;
+    s->held->next_factory=s->loose;
     s->loose = s->held;
     s->held = NULL;
     put(p, 0x2f4, 0xb00u);

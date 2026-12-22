@@ -1,6 +1,7 @@
 #include "game_effect_em6a.h"
 #include "game_effect_r702.h"
 #include "game_esp14.h"
+#include "game_enemy_3031.h"
 #include "game_effect_event_ev14.h"
 #include "game_actor_motion_step.h"
 #include "game_actor_inverse.h"
@@ -1058,8 +1059,9 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
          v->record.bytes==ev22_est.bytes+16+24*0x2f0);
     const int ev33=gh_effect_final_radial_bound(effects,tag,v->record,v->actor,v->selector);
     const int r702=gh_effect_r702_wave_emitter_is_bound(effects,v);
-    if((!wall&&!fade&&!em6a&&!ev22&&!ev33&&!r702)||(scale!=1.0f&&!em6a&&!r702)||
-       ((em6a||r702)&&scale!=number(word(v->payload+0x1e0))))return GH_EFFECT_UNSUPPORTED;
+    const int em30=gh_enemy3031_em30_emitter_bound(effects,v);
+    if((!wall&&!fade&&!em6a&&!ev22&&!ev33&&!r702&&!em30)||(scale!=1.0f&&!em6a&&!r702&&!em30)||
+       ((em6a||r702||em30)&&scale!=number(word(v->payload+0x1e0))))return GH_EFFECT_UNSUPPORTED;
     return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
 
@@ -1153,9 +1155,14 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const int ev33=(part_wave||v->type==0x20||v->type==1||v->type==0x1a)&&word(v->payload+0x104)==6&&
         word(v->payload+0x10c)==0x24ffu+(word(v->payload+0x23a)>>16)&&
         gh_effect_final_radial_bound(effects,word(v->payload+0x23a),v->record,v->actor,v->selector);
-    int supported=gh_effect_r702_wave_esp_is_bound(effects,v)||ev33||ev21||ev22||em6a||v->type==0x14||trail||collateral||roulette||wall||fade||event_spark||
-        (v->type==0&&gh_effect_player_stun_row(v->record)&&gh_effect_player_attachment_esp_is_bound(effects,v))||(v->type==9&&gh_effect_esp_trail_is_bound(effects,v))||
-        (v->type==8&&gh_effect_esp08_screen_row(v->record)&&!v->actor&&!v->selector&&v->parent_emitter==-1);
+    int supported = gh_effect_em30_esp_is_bound(effects, v) ||
+                    gh_effect_r702_wave_esp_is_bound(effects, v) || ev33 || ev21 || ev22 || em6a ||
+                    v->type == 0x14 || trail || collateral || roulette || wall || fade || event_spark ||
+                    (v->type == 0 && gh_effect_player_stun_row(v->record) &&
+                     gh_effect_player_attachment_esp_is_bound(effects, v)) ||
+                    (v->type == 9 && gh_effect_esp_trail_is_bound(effects, v)) ||
+                    (v->type == 8 && gh_effect_esp08_screen_row(v->record) && !v->actor && !v->selector &&
+                     v->parent_emitter == -1);
     gh_effect_view accumulating_est;
     const uint32_t accumulating_tag=word(v->payload+0x23a);
     const unsigned accumulating_index=accumulating_tag>>16;

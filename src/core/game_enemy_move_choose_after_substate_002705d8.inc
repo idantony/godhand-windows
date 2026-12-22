@@ -167,7 +167,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int registered_evade_return =
         s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && p[0x1864] <= 1 &&
-        (r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_md2_evade_return(s, p) ||
+        (r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s,p) || r702_md2_evade_return(s, p) ||
          registered_md1_evade_exit(s, p) ||
          (dependency == 0x227 &&
           ((enemy->entry.request.object_kind == 0x202 && return_resource->kind == 0x202) ||
@@ -546,6 +546,18 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         registered_stage6_owner(s, p) && p[0x17c3] == (dependency == 0x22c) &&
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
         mixed_sidestep_bound(s, p, dependency);
+    /*214700 returns an ended turn to the same2705D8 selector.
+     * The issued C1, native owner and end sample survive until that call. */
+    const int r203_turn_end =
+        dependency == 0x20b && s->pending_ai_pc == 0x214298 && s->substate67_stage == 60 && mode == 0x800 &&
+        p[0x2f6] == 1 && p[0x2f7] <= 1 && gh_actor_motion_r203_em0b_owner(&return_motion->b) &&
+        registered_motion(&s->runtime) && registered_own_motion_resource(s) && !word(p + 0x6ec) &&
+        !enemy->timers.held && !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
+        p[0x17c3] <= 1 && completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+        (bound_recovery_row(s, 0x85c) || bound_recovery_row(s, 0x864)) &&
+        return_motion->motion.frames == 31 && p[0x436] == 1 && !return_motion->step_stage &&
+        !return_motion->sequence_stage && !return_motion->sequence_pending &&
+        return_motion->sequence_time >= return_motion->motion.frames - 1;
     const int r203_step_end=dependency==0x20b&&s->pending_ai_pc==0x2147d0&&
         s->substate67_stage==106&&mode==0x900&&p[0x2f6]==1&&p[0x2f7]<2&&
         gh_actor_motion_r203_em0b_owner(&return_motion->b)&&
@@ -623,6 +635,12 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending &&
         card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac));
     /*21F8B8 returns the actual ended EM1E/MD4 attack to2705D8. */
+    /*2330B4 returns this real51-frame wide C1 to2705D8 after root
+     * rotation/translation. It is independent of the21A538 attack selector. */
+    const int r702_md2_wide_end = s->pending_ai_pc == 0x232500 && s->substate67_stage == 166 &&
+                                  s->state71_exit && r702_md2_wide_owner(s, p) &&
+                                  return_motion->motion.frames == 51 && p[0x436] == 1 &&
+                                  card_attack_ended(return_motion, p, 51, 0x10);
     const int r702_md2_attack_end =
         dependency == 0x20d && s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&
         s->state71_exit && mode == 0x1500 && p[0x2f6] == 1 && !p[0x2f7] &&
@@ -746,7 +764,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10u) &&
           completed_interval_sample(return_motion, p, 2)) &&
         !em52_turn_end && !em52_attack_end && !late_attack_end && !r702_em25_attack_end &&
-        !r702_md2_attack_end && !r701_melee_end && !r701_em26_attack_end && !r805_em4f_attack_end &&
+        !r702_md2_attack_end && !r702_md2_wide_end && !r701_melee_end && !r701_em26_attack_end && !r805_em4f_attack_end &&
         !r702_em24_attack_end && !r702_md2_locomotion_return && !r702_plain_attack_end &&
         !em56_attack_end && !r302_square_reaction(s, p) && !r400_square_reaction(s, p) && !r203_far_end &&
         !r702_armed_wait_end && !r202_wait_end && !r203_wait_end &&
@@ -754,7 +772,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           p[0x436] == 1 && return_motion->sequence_time >= return_motion->motion.frames - 1 &&
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) &&
         !(s->substate67_stage == 105 && r402_md0_recovery_owner(s, p)) && !r206_wait_end &&
-        !r702_armed_creep_return && !r702_armed_step_return && !r702_armed_walk_return && !r203_step_end &&
+        !r702_armed_creep_return && !r702_armed_step_return && !r702_armed_walk_return && !r203_step_end && !r203_turn_end &&
         !mixed_step_end && !mixed_walk_end &&
         !(s->substate67_stage == 106 && (r206_initial_step(s, p) || r203_shield_step(s, p))) &&
         !later_wait_end && !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !r702_far59_end &&

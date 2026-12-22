@@ -76,6 +76,9 @@ int gh_event_actor_ev05_ev06_source_kind(int32_t event,size_t row,uint16_t sourc
 int gh_event_actor_ev08_el5b(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_ev07_shared_source_kind(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_ev04_source_kind(uint16_t);
+/* Original event REL7B8 maps71..73 to70 for model-pack lookup only.
+ * The authored actor source ID and per-row lifetime remain distinct. */
+uint16_t gh_event_actor_pack_dependency(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t code);

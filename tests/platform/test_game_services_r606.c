@@ -66,8 +66,24 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
  C(u32(key.bytes+0x3c)==(flags?0:0xbd8)&&u32(checkpoint.bytes+0x3c)==(flags?0:0xd00));
  if(!flags){
   gh_scene_at_task_request q={key,key.bytes[0x39],key.bytes[0x3a],0x2c2138,0,2};gh_game_action_buttons_reset_001f72c0(&s->action_buttons);C(!gh_game_services_r606_action_offer(s,&q,&pc));uint8_t copy[0x9c];memcpy(copy,key.bytes,sizeof(copy));q.unit.bytes=copy;C(gh_game_services_r606_action_offer(s,&q,&pc)==GH_AT_UNSUPPORTED);C(gh_game_services_r606_area_action(s,0x2c2138,copy,&pc)==GH_ACTION_STEP_UNSUPPORTED);
-  C(!gh_game_services_r606_area_action(s,0x2c2138,key.bytes,&pc)&&!gh_tasks_run_matching_002d52a0(&s->scenario).status&&s->r606_frontier==0xc4c&&!u32(save+0x6c)&&!u32(s->room_state.active+4)&&u32(key.bytes+0x3c)==0xbd8);
-  C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==0xc4c&&!strcmp(gh_game_services_frontier_module(s),"r606.rel"));s->r606_frontier=0;
+  /* The no-key branch now calls real UpCut1000. This OMS-only
+   * fixture has no message UI owner: use the native empty message ID,
+   * then require the actual CreateMessage dependency refusal, without
+   * consuming a key, opening the gate or resetting its callback. */
+  C(!s->scene_ui.ready);
+  s->scenario_scalar[0x112] = s->scenario_scalar[0x113] = 0xff;
+  const gh_game_mt no_key_mt = init->random;
+  const size_t no_key_heap = gh_heap_used(heap);
+  C(!gh_game_services_r606_area_action(s, 0x2c2138, key.bytes, &pc) &&
+    !gh_tasks_run_matching_002d52a0(&s->scenario).status && s->r606_frontier == 0x2aeb68 &&
+    !u32(save + 0x6c) && !u32(s->room_state.active + 4) && u32(key.bytes + 0x3c) == 0xbd8);
+  C(s->scenario_scalar[0xd8] == 0 && s->scenario_scalar[0xd9] == 0x10 && !u32(s->scenario_scalar + 0xdc) &&
+    !s->scenario_scalar[0xe4] && !s->scenario_scalar[0xe5] && s->scenario_scalar[0x112] == 0xff &&
+    s->scenario_scalar[0x113] == 0xff && gh_heap_used(heap) == no_key_heap &&
+    !memcmp(&no_key_mt, &init->random, sizeof(no_key_mt)));
+  C(gh_game_services_task_status(s, &pc) == GH_SCENE_STEP_UNSUPPORTED && pc == 0x2aeb68 &&
+    !gh_game_services_frontier_module(s));
+  s->r606_frontier = 0;
   /* Isolated original completion seam: reset cannot open the gate before
    * the exact saved key-gate bit, and a different unit cannot substitute it. */
   gh_at_native_unit checked;C(room_action_jump_unit(s,key.bytes,&checked,&pc)==GH_AT_UNSUPPORTED);C(!gh_scene_at_reset_unit_002c2808(&s->scene_at,key));C(room_action_jump_unit(s,key.bytes,&checked,&pc)==GH_AT_UNSUPPORTED);w32(s->room_state.active+4,0x80000000u);

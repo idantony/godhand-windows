@@ -95,7 +95,7 @@ static int r701_wait_return_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_enemy_actor *a = s ? s->enemy : NULL;
   if (!a || !a->entry.b.work ||
       (a->entry.b.work->room != 0x607 && a->entry.b.work->room != 0x701 &&
-       !(a->entry.b.work->room==0x702&&a->entry.request.appearance==24) &&
+       !((a->entry.b.work->room==0x702||a->entry.b.work->room==0x604)&&a->entry.request.appearance==24) &&
        !gh_enemy_stage8_is_cem00_entry(&a->entry.request, a->entry.b.work->room) &&
        !gh_enemy_mixed_is_cem00_entry(&a->entry.request,a->entry.b.work->room)) ||
       s->pending_ai_pc != 0x20fbb8 || half(p + 0x2f4) != 0x100 || !registered_stage6_owner(s, p))
@@ -109,6 +109,13 @@ static int r701_wait_return_owner(const gh_enemy202_move *s, const uint8_t *p)
   unsigned mot = 0, seq = 0;
   if (r701_wait_rows(word(p + 0x564), appearance, enter, &mot, &seq))
     return 0;
+  /* Original21058C uses a live right-hand OM3B7 exactly like the other
+   * real held weapons. Its exit433E70 remains the normal414/418 pair. */
+  if (enter && gh_r607_lighter_resource(&s->runtime.motion->b) &&
+      gh_enemy_timers_weapon_kind(&a->timers) == 0x3b7) {
+    mot = 0x44c;
+    seq = 0x450;
+  }
   const uint32_t start =
       enter && appearance == 24 ? bits((float)(7u - (a->entry.request.entry_number & 7u))) : 0;
   const gh_actor_motion *m = s->runtime.motion;

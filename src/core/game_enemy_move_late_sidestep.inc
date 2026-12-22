@@ -1,6 +1,50 @@
+/* R804's own EM79 MD0. The registered idle1FB0/1FB8 or issued
+ * locomotion predecessor remains current when2147D0 selects state0900. */
+static int r804_sidestep_native_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r804_entry_binding(&s->runtime.motion->b) ||
+      s->runtime.motion->b.model->part_count != 30 || s->runtime.entry->resource.file_extent != 2034944u ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
+      p[0x17c3] > 1 || word(p + 0x6ec) || word(p + 0x6f0) || s->runtime.timers->held ||
+      s->runtime.timers->loose || s->runtime.timers->room_weapon_factory ||
+      s->runtime.timers->room_weapon_handle || s->runtime.timers->room_weapon_stage ||
+      s->runtime.timers->room_weapon_drop_stage)
+    return 0;
+  return 1;
+}
+static int r804_sidestep_native_call(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r804_sidestep_native_owner(s, p) || !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
+    return 0;
+  return bound_recovery_row(s, 0x1ff4) || bound_recovery_row(s, 0x1ffc);
+}
+static int r804_sidestep_native_entry(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r804_sidestep_native_owner(s, p) || s->pending_ai_pc != 0x2147d0 || p[0x2f7] > 2)
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (half(p + 0x2f4) == 0x900 && !p[0x2f6]) {
+    if (c->active && !c->complete)
+      return s->substate67_stage == 103 &&
+             (s->reaction_resource_offset == 0x1ff4 || s->reaction_resource_offset == 0x1ffc) &&
+             gh_actor_motion_matches_pending_enemy_call(
+                 s->runtime.entry, c, s->runtime.motion, s->reaction_resource_offset,
+                 s->reaction_resource_offset + 4, 0, 10, 2u * p[0x17c3], 1);
+    return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, 0x1fb0) || bound_recovery_row(s, 0x1fb8) ||
+            bound_recovery_row(s, 0x1fc0) || bound_recovery_row(s, 0x1fc8));
+  }
+  return ((half(p + 0x2f4) == 0x900 && p[0x2f6] == 1) ||
+          (s->substate67_stage >= 106 && s->substate67_stage <= 109)) &&
+         r804_sidestep_native_call(s, p);
+}
+
 /*2147D0/435D60: EM60 selects3058/3060; EM64 both sides326C. */
 static int late_boss_sidestep_call(const gh_enemy202_move*s,const uint8_t*p)
 {
+ if(r804_sidestep_native_call(s,p))return 1;
  const gh_late_boss*b=late_boss_choice_family(s,p);
  return b&&(b->dependency==0x260||b->dependency==0x264)&&
   completed_registered_motion_call(s,0,10,0)&&
@@ -9,6 +53,7 @@ static int late_boss_sidestep_call(const gh_enemy202_move*s,const uint8_t*p)
 }
 static int late_boss_sidestep_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+ if(r804_sidestep_native_entry(s,p))return 1;
  const gh_late_boss*b=late_boss_choice_family(s,p);
  if(!b||(b->dependency!=0x260&&b->dependency!=0x264)||s->pending_ai_pc!=0x2147d0||p[0x2f7]>2)return 0;
  const gh_actor_motion_call*c=&s->substate67_motion;

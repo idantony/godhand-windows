@@ -816,8 +816,29 @@ static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bind
   s->serial=s->call_stage=0;
   continue;
  }
- if(v.type==0x1a||v.type==0||v.type==1||v.type==2){gh_effect_status status=packet_sprite(s,&v);if(status)return status;if(s->pending){if(!b->emit)return fail(s,s->packet.original_callee,GH_EFFECT_UNSUPPORTED);status=b->emit(b->context,&s->packet);if(status)return fail(s,s->packet.original_callee,status);s->pending=0;s->enqueued++;}s->serial=s->call_stage=0;s->sprite_material=NULL;continue;}if((v.type==0x13&&word(v.payload+0xf0)==0x44ec68u)||
-    (v.type==0x18&&word(v.payload+0xf0)==0x44f078u)){s->serial=s->call_stage=0;continue;}
+ if (v.type == 0x1a || v.type == 0 || v.type == 1 || v.type == 2) {
+   gh_effect_status status = packet_sprite(s, &v);
+   if (status)
+     return status;
+   if (s->pending) {
+     if (!b->emit)
+       return fail(s, s->packet.original_callee, GH_EFFECT_UNSUPPORTED);
+     status = b->emit(b->context, &s->packet);
+     if (status)
+       return fail(s, s->packet.original_callee, status);
+     s->pending = 0;
+     s->enqueued++;
+   }
+   s->serial = s->call_stage = 0;
+   s->sprite_material = NULL;
+   continue;
+ }
+ if ((v.type == 0x10 && word(v.payload + 0xf0) == 0x44eab8u) || /*VT+2C=2F0058, real no-op Trans.*/
+     (v.type == 0x13 && word(v.payload + 0xf0) == 0x44ec68u) ||
+     (v.type == 0x18 && word(v.payload + 0xf0) == 0x44f078u)) {
+   s->serial = s->call_stage = 0;
+   continue;
+ }
  if(v.type==5&&word(v.payload+0xf0)==0x44e640u&&
      !v.payload[0x2cb]&&gh_effect_enemy_light_esp_is_bound(b->storage.effects,&v)){
   s->serial=s->call_stage=0;continue;

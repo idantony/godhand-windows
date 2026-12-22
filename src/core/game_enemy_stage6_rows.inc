@@ -47,6 +47,8 @@ int gh_enemy_stage6_is_cem00_entry(const gh_enemy_request *r,uint16_t room)
      {0x0607, 0x242, 0x201, 0x08, 24, 1, 0x40020000u}, {0x0607, 0x242, 0x206, 0x09, 0, 0, 0x40020000u},
      {0x0607, 0x242, 0x201, 0x0A, 0, 0, 0x40020000u},  {0x0607, 0x242, 0x21A, 0x0B, 0, 0, 0x40020000u},
      {0x0607, 0x242, 0x201, 0x0C, 0, 0, 0x40020000u},
+     /* REL4A0 inline EntryEm, not an EMS/RoomSave row. */
+     {0x0607, 0x242, 0x201, 0xFF, 0, 0, 0x44000020u},
  };
  for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++)if(rows[i].room==room&&rows[i].kind==r->object_kind&&rows[i].stamp==r->entry_number)
   return r->dependency_kind==rows[i].dependency&&r->appearance==rows[i].appearance&&

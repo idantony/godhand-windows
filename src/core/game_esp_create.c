@@ -7,6 +7,7 @@
 #include "game_effect_event_ev14.h"
 #include "game_effect_event_curve.h"
 #include "game_esp14.h"
+#include "game_enemy_3031.h"
 #include "game_effects_frame.h"
 #include "game_effect_exp.h"
 #include "game_effect_node.h"
@@ -199,7 +200,8 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
   const int ev22_radial=w(source+0x18c)==0x000a0006u&&part>=0&&!r[0x133]&&
      w(r+0x2a0)==0x06100000u&&emitter->actor&&!emitter->selector&&
      gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL);
-  const int transform =
+  /* EM30 room2 uses the same original bit21 position wave on part20. */
+  const int transform = gh_enemy3031_em30_emitter_bound(c->b.storage.effects, emitter) ||
       gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter) || ev22_radial ||
       gh_effect_final_radial_bound(c->b.storage.effects, w(source + 0x18c), emitter->record, emitter->actor,
                                    emitter->selector) ||

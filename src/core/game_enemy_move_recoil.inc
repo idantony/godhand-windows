@@ -1150,7 +1150,8 @@ static int registered_r702_take19_wall(const gh_enemy202_move *s, const uint8_t 
                                                       2u * p[0x17c3], 1);
   }
   if (p[0x2f6] == 2) {
-    const unsigned base = gh_stage7_take19_em24(&m->b)   ? 0x16b0
+    const unsigned base = gh_r702_md2_binding(&m->b) ? 0x9f8
+                          : gh_stage7_take19_em24(&m->b) ? 0x16b0
                           : (gh_stage7_take19_em25(&m->b)||gh_r600_md4_take19(&m->b)) ? 0x1270
                                                         : 0x548;
     return completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
@@ -1315,7 +1316,8 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
          * discard only that completed cursor before the genuine release/
          * bind. Keep suspended recovery calls and completed retries intact. */
         if (r702_wall &&
-            (gh_r803_native_take19_binding(&motion->b) || gh_r803_em1c_take19_binding(&motion->b)) &&
+            (gh_r702_md2_binding(&motion->b) || gh_r803_native_take19_binding(&motion->b) ||
+             gh_r803_em1c_take19_binding(&motion->b)) &&
             call->active && call->complete &&
             (call->motion_offset != word(resource->bytes + row) ||
              call->candidate_offset != word(resource->bytes + row + 4))) {

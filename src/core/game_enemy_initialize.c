@@ -259,15 +259,18 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
  if (s->effect_bank.bytes &&
      (gh_effect_create_source_has_live_refs(s->effects, s->effect_bank.bytes, s->effect_bank.size,
                                             &borrowed) ||
-      (borrowed && !(s->request.dependency_kind == 0x256 &&
-                     gh_effect_retired_boss_bank_is_bound(s->effects, s->effect_bank, 0xae))) ||
+      (borrowed && !((s->request.dependency_kind == 0x256 &&
+                      gh_effect_retired_boss_bank_is_bound(s->effects, s->effect_bank, 0xae)) ||
+                     (s->request.object_kind == 0x211 && s->request.dependency_kind == 0x211 &&
+                      gh_effect_retired_em11_bank_is_bound(s->effects, s->effect_bank)))) ||
       (s->request.object_kind == 0x252 ? gh_game_effects_release_252_00305778(s->effects, 0, s->effect_bank)
        : s->request.object_kind == 0x278
            ? gh_game_effects_release_278_00305778(s->effects, 0, s->effect_bank)
        : s->request.object_kind == 0x206 ? gh_game_effects_release_em06_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x256 || s->request.dependency_kind == 0x260 ||
-          (s->request.object_kind==0x265&&s->request.dependency_kind==0x265) ||
-          s->request.dependency_kind == 0x264 || s->request.dependency_kind == 0x275 || s->request.dependency_kind == 0x279)
+          (s->request.object_kind == 0x265 && s->request.dependency_kind == 0x265) ||
+          s->request.dependency_kind == 0x264 || s->request.dependency_kind == 0x275 ||
+          s->request.dependency_kind == 0x279)
            ? gh_game_effects_release_boss_00305778(s->effects, s->request.dependency_kind, 0,
                                                    s->effect_bank)
        : ((s->request.object_kind == 0x217 && s->request.dependency_kind == 0x217) ||
@@ -284,7 +287,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
        : s->request.dependency_kind == 0x26a
            ? gh_game_effects_release_26a_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x20c ||
-          (s->request.object_kind==0x24f&&s->request.dependency_kind==0x24f))
+          (s->request.object_kind == 0x24f && s->request.dependency_kind == 0x24f))
            ? gh_game_effects_release_20c_00305778(s->effects, s->effect_bank)
        : s->request.dependency_kind == 0x242
            ? gh_game_effects_release_em42_00305778(s->effects, s->effect_bank)
@@ -296,7 +299,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
            s->request.object_kind == 0x242 || s->request.object_kind == 0x23a))
            ? gh_game_effects_release_21a_00305778(s->effects, s->effect_bank)
        : s->request.dependency_kind == 0x21f
-           ? gh_game_effects_release_em1f_00305778(s->effects,0,s->effect_bank)
+           ? gh_game_effects_release_em1f_00305778(s->effects, 0, s->effect_bank)
        : (s->request.dependency_kind == 0x21a || s->request.dependency_kind == 0x21e ||
           s->request.dependency_kind == 0x249 || s->request.dependency_kind == 0x248 ||
           s->request.dependency_kind == 0x21b || s->request.dependency_kind == 0x21d)

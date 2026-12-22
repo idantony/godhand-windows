@@ -2369,7 +2369,9 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   if (!e || !b->work || m->work != b->work || m != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(m) ||
-      !((b->work->room==0x702&&e->request.object_kind==0x21e&&
+      !((b->work->room==0x604&&e->request.object_kind==0x225&&
+         gh_enemy_stage6_is_cem00_entry(&e->request,0x604)) ||
+        (b->work->room==0x702&&e->request.object_kind==0x21e&&
          gh_enemy_stage7_is_cem00_entry(&e->request,0x702)) ||
         (b->work->room == 0x701 && e->request.object_kind == 0x21d && e->request.dependency_kind == 0x225 &&
          gh_enemy_stage7_is_cem00_entry(&e->request, 0x701)) ||
@@ -2395,6 +2397,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_r805_arrival.h"
 #include "game_actor_motion_r701_walk.h"
 #include "game_actor_motion_r600_mount.h"
+#include "game_actor_motion_r607_lighter.h"
 #include "game_actor_motion_r701_em26_pair.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
@@ -2426,6 +2429,7 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+ if(gh_r607_lighter_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(!b||!b->model)return 0;
  /* R701 PL00 selector0C owns one exclusive borrowed-resource route.
   * Failed lender identity/handle checks must never reach legacy defaults. */
@@ -2658,6 +2662,18 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return gh_r804_lethal_recoil_parameters(b,motion,candidate,start,blend,flags);
  if (gh_r804_entry_binding(b)) {
    const uint8_t *p = b->model->root.bytes;
+   /*435D60 ->2149BC: EM79's actual1FF4/1FF8 and1FFC/2000.
+    *2147D0 retains276468 mirror and binds start0/blend10/release1. */
+   if (half(p + 0x2f4) == 0x900 && p[0x2f6] <= 1 && p[0x2f7] <= 2 && p[0x17c3] <= 1 && !start &&
+       blend == 10 && flags == 2u * p[0x17c3]) {
+     const unsigned first = (p[0x2f7] ^ p[0x17c3]) & 1u;
+     for (unsigned i = 0; i < (p[0x2f7] == 2 ? 2u : 1u); i++) {
+       const unsigned row = 0x1ff4 + 8u * (first ^ i);
+       if (motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4))
+         return 1;
+     }
+     return 0;
+   }
    if (half(p + 0x2f4) == 0x4a00 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && !start && blend == 10 &&
        flags == 2u * p[0x17c3])
      return motion == rd(b->resource + 0x2030) &&
@@ -2798,6 +2814,17 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     half(b->model->root.bytes+0x2fe)==0x206&&rd(b->model->root.bytes+0x564)==0x20b&&
     (half(b->model->root.bytes+0x2f4)==0x1500||half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x1f00))
   return r203_em0b_attack_parameters(b,motion,candidate,start,blend,flags);
+ /*2146C0 start0/blend5, with the same original mirror bit in t0.
+  * Include both exact EM06 pairs; a prior attack C1 is not interchangeable. */
+ if (gh_actor_motion_r203_em0b_owner(b)) {
+   const uint8_t *p = b->model->root.bytes;
+   if (half(p + 0x2f4) == 0x800 && !p[0x2f6] && p[0x2f7] <= 1 && p[0x17c3] <= 1 && !start && blend == 5 &&
+       flags == 2u * p[0x17c3])
+     for (size_t row = 0x85c; row <= 0x864; row += 8)
+       if (row + 8 <= b->resource_bytes && motion == rd(b->resource + row) &&
+           candidate == rd(b->resource + row + 4))
+         return 1;
+ }
  if(b->work&&b->work->room==0x203&&gh_actor_motion_r203_em0b_binding(b)){
   const uint8_t *p=b->model->root.bytes;
   const unsigned state=half(p+0x2f4);

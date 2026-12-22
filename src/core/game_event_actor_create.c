@@ -113,7 +113,13 @@ int gh_event_actor_authored_03_09_10(int32_t event,size_t row,uint16_t source,ui
 /* The same REL1A30 leaves are shared by the two R002 scenes. */
 int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
-  /* Original R603 first-visit EV6C, preceding the laterEV6F exit. */
+  if (event == 0x6b) {
+    static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x211, 0x3b8, 0x3b8, 0x3b9, 0x3b9, 0x3ba};
+    return row < sizeof(kinds) / sizeof(*kinds) && source == kinds[row] && code == (row == 5 || row == 7);
+  }
+  if (event == 0x8b)
+    return row < 3 && source == 0x600u + row && !code;
+  /* Original R603 first-visit EV6C, preceding the later EV6F exit. */
   static const uint16_t ev6c[] = {0x600, 0x601, 0x602, 0x270, 0x271, 0x272, 0x273, 0x274};
   if (event == 0x6c)
     return row < sizeof(ev6c) / sizeof(*ev6c) && source == ev6c[row] && !code;
@@ -231,8 +237,20 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
     return event==0x2a&&((row==6&&source==0x366)||(row==7&&source==0x367));
 }
 
+uint16_t gh_event_actor_pack_dependency(int32_t event, size_t row, uint16_t source, uint8_t code)
+{
+  if (event == 0x6c && row >= 3 && row <= 7 && source == 0x270 + row - 3 && !code)
+    return source >= 0x271 && source <= 0x273 ? 0x270 : source;
+  return source;
+}
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
+  /* REL470 includes70..74 in the room EmdManager pack branch.
+   * REL7B8 has already normalized71/72/73 before GetEm00CharIndex. */
+  if (event == 0x6b && row == 3 && source == 0x211 && !code)
+    return 1;
+  if (event == 0x6c && row >= 3 && row <= 7 && source == 0x270 + row - 3 && !code)
+    return 1;
   /* Original EV5B actor-info has two EM17 instances, codes0/1.
      * The selected EmdManager pack supplies the real model occurrence;
      * retain the existing room-source capture and complete actor lifecycle. */
@@ -349,6 +367,8 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
     if (packed_enemy) {
         /* REL+0EA8 selects the first room EmdManager pack whose
          * GetEm00CharIndex can supply this actor's model occurrence. */
+        const uint16_t pack_dependency=gh_event_actor_pack_dependency(
+            b->components->event_no,index,source,info[4]);
         const gh_stage_slots *slots = b->room_enemy_slots;
         s->frontier = 0x2ddea0;
         s->frontier_rel = 0;
@@ -356,7 +376,7 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
             slots->bytes < (size_t)slots->count * 0x5c) return GH_EVENT_ARGUMENT;
         for (uint32_t i = 0; i < slots->count; ++i) {
             const uint32_t pack = word(slots->records + (size_t)i * 0x5c + 0x20);
-            if (pack != 0xffff && !gh_enemy_model_occurrence_002ddea0(pack, source, &request.pack_index)) {
+            if (pack != 0xffff && !gh_enemy_model_occurrence_002ddea0(pack, pack_dependency, &request.pack_index)) {
                 request.packed_resource = 1;
                 /* Original REL0EDC/0F48 uses selected pack s1 as the
                  * CreateEventObj resource/class argument, not source s0. */

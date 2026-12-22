@@ -93,7 +93,9 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
     const int packed_enemy = request->packed_resource && request->info && request->data &&
         request->data->components && gh_event_actor_packed_enemy(request->data->components->event_no,
             request->actor_index,source,request->info[4]) &&
-        !gh_enemy_model_occurrence_002ddea0(kind,source,&occurrence)&&occurrence==request->pack_index;
+        !gh_enemy_model_occurrence_002ddea0(kind,
+            gh_event_actor_pack_dependency(request->data->components->event_no,
+                request->actor_index,source,request->info[4]),&occurrence)&&occurrence==request->pack_index;
     const int ev1b_prop = ((request->actor_index == 5 && source == 0x338) ||
         (request->actor_index == 6 && source == 0x3bc)) && request->data &&
         request->data->components && request->data->components->event_no == 0x1b;
@@ -221,6 +223,9 @@ gh_game_event_status gh_event_actor_factory_initialize_model(gh_event_actor_fact
     if (p[0x4d0] != request->packed_resource ||
         (request->packed_resource && word(p + 0x4d4) != request->pack_index)) return GH_EVENT_UNSUPPORTED;
 
+    /* EV6C EM70..74 use the original canonical room pack and the
+     * normalized dependency's occurrence. The packed-resource branch
+     * below retains wide-directory lookup, shadow and resource lifetime. */
     if (!s->init_stage) {
         if (frontier) *frontier = 0x31ccf0;
         gh_bundle_error geometry, texture;

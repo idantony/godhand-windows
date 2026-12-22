@@ -355,7 +355,8 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
     p[0x2ff] = (uint8_t)(request->source_kind >> 8);
     const int prop = request->source_kind >= 0x300 && request->source_kind < 0x500;
     put(p + 0x2d0, gh_event_actor_category_0014e690(request->source_kind));
-    if (prop) {
+    /* Event.rel 1C8C clears the layer-hide request for OM B8 through BA. */
+    if (prop && !(request->source_kind>=0x3b8&&request->source_kind<=0x3ba)) {
         if (frontier) *frontier = 0x14b6f8;
         for (unsigned i = 0; i < p[0x2b1]; ++i) {
             const uint8_t *node;
@@ -716,6 +717,8 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
          (request->actor_index == 7 && request->source_kind == 0x64a) ||
          (request->actor_index == 8 && request->source_kind == 0x366)))
       return extra_standalone(s, request, handle, original_success, frontier);
+    if (authored && request->data->components->event_no == 0x6b && request->actor_index >= 3)
+      return extra_standalone(s,request,handle,original_success,frontier);
     if (authored && request->data->components->event_no == 0x6c && request->actor_index >= 3 &&
         request->actor_index <= 7 && request->source_kind == 0x270 + request->actor_index - 3)
       return extra_standalone(s, request, handle, original_success, frontier);

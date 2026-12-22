@@ -47,7 +47,7 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
 
 
 
- const gh_game_mt mt=init->random;
+ const gh_game_mt mt=init->random;gh_game_mt expected_mt=mt;
  s->scenario=(gh_task_manager){.records=s->scenario_records,.capacity=16,.count=16,.current_index=-1};C(!gh_task_threads_create(&s->scenario,&s->scenario_threads));
  gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);assets.dvd=&dvd;s->module.input.dvd=&dvd;s->module.input.heap=heap;s->module.input.threads=s->scenario_threads;
  loader lc={s,0,0};int32_t slot;C(!gh_task_threads_start(s->scenario_threads,1,module_load,&lc,0,&slot));
@@ -82,8 +82,26 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
   const unsigned arrivals[]={2,4,6};for(unsigned n=0;n<3;n++){gh_at_native_unit u;C(!gh_scene_at_get_jump_002c2ae0(&s->scene_at,arrivals[n],&u)&&u.bytes&&u.bytes[0x7a]==1);q.unit=u;C(gh_game_services_stage2_action_offer(s,&q,&pc)==GH_AT_UNSUPPORTED);}
   gh_bundle_entry jmp;C(!gh_bundle_find(&room,"JMP",0,&jmp));gh_game_loop loop={0};gh_game_door_bindings db={.work=&work,.loop=&loop,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.prepare=&s->prepare,.player=&s->title_player};gh_game_door door={0};C(!gh_game_door_from_elf(&door,elf,elf_size));C(gh_game_door_request_jump_002004c8(&door,&db,&jmp,1,0,2,0)==GH_DOOR_UNSUPPORTED&&door.frontier==0x2aecd0&&door.target_room==0x608&&door.point==0);
  }else{
-  for(unsigned i=0;i<3;i++){C(room_r607_init(s,&pc)==GH_SCENE_UNSUPPORTED&&pc==0x4a0&&s->r607_stage==1&&!s->r607_cursor&&!running(s));const uint8_t*w=s->r607_work.pointer;C(!u32(w)&&!u32(w+8)&&u32(w+0xc)==13&&u32(w+0x10)==0x43e10000&&!u32(w+0x18));}
-  C(!memcmp(&mt,&init->random,sizeof(mt))&&gh_game_services_frontier_module(s)&&!strcmp(gh_game_services_frontier_module(s),"r607.rel"));
+   /* Fresh4A0 now executes its real MT&1 prefix. The fixture has
+   * deliberately not initialized AT units: stop at native getCenterPos,
+   * retain its selected side, and consume exactly ONE draw over retries. */
+   uint32_t draw;
+   C(!gh_game_mt_next_0030f348(&expected_mt, &draw));
+   size_t paused = 0;
+   for (unsigned i = 0; i < 3; i++) {
+     C(room_r607_init(s, &pc) == GH_SCENE_UNSUPPORTED && pc == 0x2c0e78 && s->r607_stage == 1 &&
+       !s->r607_cursor && !running(s));
+     const uint8_t *w = s->r607_work.pointer;
+     C(!u32(w) && !u32(w + 8) && u32(w + 0xc) == 13 && u32(w + 0x10) == 0x43e10000 && !u32(w + 0x18));
+     C(s->r607_inline242.stage == 1 && s->r607_inline242.side == (draw & 1u) &&
+       !s->r607_inline_enter.stage && !s->enemies && !s->r607_inline242.request.object_kind &&
+       !memcmp(&expected_mt, &init->random, sizeof(expected_mt)));
+     if (!i)
+       paused = gh_heap_used(heap);
+     else
+       C(gh_heap_used(heap) == paused);
+   }
+   C(!gh_game_services_frontier_module(s));
  }
  C(!gh_enemy_ems_release_native(&s->enemies,&pc));
  for(unsigned i=0;i<16;i++)C(!gh_task_threads_cancel(s->scenario_threads,(int32_t)i));
@@ -91,7 +109,24 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
  C(!gh_scene_at_quit_002c1270(&s->scene_at,&pc)&&!gh_effect_create_begin_native_shutdown(effects)&&!gh_om_factory_release(&s->om_factory)&&!release_stage2_room_init(s)&&!s->r607_work.pointer&&!s->r607_stage);C(!release_stage2_room_init(s));
  C(!gh_room_module_release(&s->module)&&!gh_scene_meshes_release_prefix(&s->meshes)&&!gh_scene_dynamic_release(&dynamic)&&!gh_collision_scroll_mutation_release(&s->r100.collision)&&!gh_scene_actors_reset_0012e800(&s->scene_tables));
  C(!gh_game_title_player_release(&s->title_player)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));gh_game_objects_destroy(local);gh_game_objects_destroy(global);
- C(!gh_game_room_pools_release(&s->pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_stage_textures_destroy(textures);free(light);C(hash(raw,rn)==rh&&!memcmp(&mt,&init->random,sizeof(mt)));free(init);for(unsigned i=0;i<4;i++)free(files[i]);free(raw);free(save);free(stage);gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(esp);free(emitters);free(core);free(s);
- printf("PASS R607 flags%08X actual14OMS/SCP/SCA/REL, real11-killed-EMS owner,Init/retry/100room+200doorMove/R608/arrivalreject/fresh4A0/heap0\n",flags);
+ C(!gh_game_room_pools_release(&s->pools) && !gh_heap_used(heap) && !gh_heap_destroy(heap));
+ gh_stage_textures_destroy(textures);
+ free(light);
+ C(hash(raw, rn) == rh && !memcmp(&expected_mt, &init->random, sizeof(expected_mt)));
+ free(init);
+ for (unsigned i = 0; i < 4; i++)
+   free(files[i]);
+ free(raw);
+ free(save);
+ free(stage);
+ gh_effect_create_forget_on_owner_destroy(effects);
+ free(effects);
+ free(esp);
+ free(emitters);
+ free(core);
+ free(s);
+ printf(
+     "PASS R607 flags%08X actual14OMS/SCP/SCA/REL, real11-killed-EMS owner,Init/retry/100room+200doorMove/R608/arrivalreject/fresh4A0-one-draw-AT-refusal/heap0\n",
+     flags);
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(n);C(elf&&!gh_disc_read_boot_elf(d,0,elf,n));check(d,elf,n,0);check(d,elf,n,0x10000000u);check(d,elf,n,0x18000000u);free(elf);gh_disc_close(d);return 0;}

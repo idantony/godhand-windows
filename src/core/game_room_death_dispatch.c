@@ -1,5 +1,6 @@
 #include "game_room_death_dispatch.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_em11_child.h"
 #include <string.h>
 #ifdef GH_NATIVE_STARTUP_QA
 #include <stdio.h>
@@ -190,6 +191,18 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
    ++state->scan.cursor;
    continue;
   }
+  /* A parent can transfer its registered EM11 bank before this child is
+   * visited. Execute the child's original Kill8 while its model is intact,
+   * then let the existing strict room-exit detach admit physical retirement. */
+  if (kind == 0x3b8 && actor == &om_view && b->door.factory) {
+    void *registered = NULL;
+    if (gh_room_object_lookup(pools, handle, GH_ROOM_OBJECT_OM, b->door.factory, &registered))
+      return fail(state, handle, 0x312708);
+    gh_om_object *child = registered;
+    if (child && child->em11_deferred_effects &&
+        gh_om3b8_prepare_deferred_retirement(child, b->effects, &frontier))
+      return fail(state, handle, frontier ? frontier : 0x305b90);
+  }
   int borrowed;
   if(gh_effect_create_prepare_actor_retirement(b->effects,actor)||
      gh_effect_create_actor_has_live_refs(b->effects,actor,&borrowed)){
@@ -289,6 +302,16 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
    * Effects verifies each paused emitter and each unlinked particle. */
   /* The player's model may have already been destroyed on this pass.
    * Use the retained drinker's own work and resource identity. */
+  int exiting_em30 = 0;
+  if (borrowed && kind == 0x230 && actor->size == 0x1570 && actor->original_vtable214 == 0x447ba0 &&
+      (flags & 0xe0000002u) == 0xe0000002u) {
+    gh_enemy_ems_live live = {0};
+    exiting_em30 =
+        b->enemies && !gh_enemy_ems_live_at(b->enemies, handle, &live) && live.enemy3031 && live.actor &&
+        actor == &live.actor->view && live.model && live.model->work && live.model->work->room == 0x608 &&
+        live.model->pools == pools && live.model->root.bytes == actor->bytes && live.model->enemy_entry &&
+        live.model->enemy_entry->handle == handle && live.model->enemy_entry->request.object_kind == 0x230;
+  }
   int exiting_drinker=0;
   if(borrowed&&kind==0x2a2&&actor->size==0x1610&&
      actor->original_vtable214==0x448ca0&&word(actor->bytes+0x214)==0x448ca0&&
@@ -308,7 +331,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
                              word(actor->bytes + 0x214) == 0x42aa98;
   if (borrowed && !(kind == 0x2ad && b->defer_2ad) &&
       ((kind != 0x2ad && kind != 0x202 && kind != 0x220 && !exiting_drinker && !exiting_jumper &&
-        !exiting_player && !exiting_object && !exiting_shield) ||
+        !exiting_player && !exiting_object && !exiting_shield && !exiting_em30) ||
        b->enemy.effects != b->effects ||
        gh_effect_create_quiesce_actor_room_exit(b->enemy.effects, actor))) {
 #ifdef GH_NATIVE_STARTUP_QA

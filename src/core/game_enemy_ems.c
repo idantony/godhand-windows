@@ -986,6 +986,79 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
     return GH_PLACE_OK;
 }
 
+gh_scene_placement_status gh_enemy_ems_r607_inline_002905d0(gh_enemy_ems *owner,
+                                                            gh_enemy_ems_set_call *call,
+                                                            const gh_enemy_request *request,
+                                                            gh_game_title_player **original,
+                                                            uint32_t *frontier)
+{
+  if (!owner || !call || !request || !original || !frontier)
+    return GH_PLACE_ARGUMENT;
+  *original = NULL;
+  *frontier = 0x2905d0;
+  if (owner->running || owner->closing)
+    return GH_PLACE_BUSY;
+  if (!owner->room || !owner->bindings->actor.entry.work ||
+      owner->bindings->actor.entry.work->room != 0x607 || !owner->page || owner->page[8] >= EMS_ROWS ||
+      request->object_kind != 0x242 || request->dependency_kind != 0x201 || request->dependency_flags ||
+      request->appearance || request->entry_number != 255 || request->flags != 0x44000020u ||
+      !gh_enemy_stage6_is_cem00_entry(request, 0x607))
+    return GH_PLACE_UNSUPPORTED;
+  if (!call->stage) {
+    unsigned index = EMS_ROWS;
+    for (unsigned i = EMS_ROWS; i > owner->page[8]; --i) {
+      ems_entry *slot = owner->entries + i - 1;
+      if (!slot->enemy202 && !slot->enemy2a2 && !slot->enemy2ad && !slot->enemy3031 && !slot->actor &&
+          !slot->entered) {
+        index = i - 1;
+        break;
+      }
+    }
+    if (index == EMS_ROWS)
+      return GH_PLACE_MEMORY;
+    call->owner = owner;
+    call->page = owner->page;
+    call->request = *request;
+    call->index = (uint8_t)index;
+    call->stamp = 255;
+    call->stage = 1;
+  }
+  if (call->owner != owner || call->page != owner->page || call->index >= EMS_ROWS ||
+      call->index < owner->page[8] || call->stamp != 255 ||
+      call->request.object_kind != request->object_kind ||
+      memcmp(call->request.position_xyz, request->position_xyz, 12) ||
+      call->request.yaw_bits != request->yaw_bits || call->request.flags != request->flags ||
+      call->request.dependency_kind != request->dependency_kind ||
+      call->request.dependency_flags != request->dependency_flags ||
+      call->request.appearance != request->appearance ||
+      call->request.entry_number != request->entry_number)
+    return GH_PLACE_BUSY;
+  ems_entry *slot = owner->entries + call->index;
+  if (call->stage == 1) {
+    gh_actor_motion_status status = enter_202(slot, owner->bindings, &call->request, frontier);
+    if (status)
+      return motion_error(status);
+    if (slot->actor && !actor_registered(owner, slot))
+      return GH_PLACE_BUSY;
+    if (!slot->actor && slot->enemy202) {
+      status = gh_enemy_actor_shutdown_native(slot->enemy202);
+      if (status)
+        return motion_error(status);
+      free(slot->enemy202);
+      slot->enemy202 = NULL;
+    }
+    slot->entered = slot->actor != NULL;
+    call->stage = 2;
+  }
+  if (call->stage != 2)
+    return GH_PLACE_BUSY;
+  if (slot->actor && !actor_registered(owner, slot))
+    return GH_PLACE_BUSY;
+  *original = slot->actor;
+  *frontier = 0;
+  return GH_PLACE_OK;
+}
+
 static int devil_registered(const gh_enemy_ems *owner)
 {
     const gh_enemy_entry *entry=&owner->devil->factory.entry;
@@ -1606,16 +1679,11 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
     }
     for(unsigned i=0;i<EMS_ROWS;i++){
         ems_entry *entry=&owner->entries[i];
-        gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&entry->retiring_weapon);
-        if(!held)held=gh_enemy_timers_loose_weapon_runtime(&entry->retiring_weapon);
+        gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime_at(&entry->retiring_weapon,handle);
+        if(!held)held=gh_enemy_timers_loose_weapon_runtime_at(&entry->retiring_weapon,handle);
         if(!held&&entry->entered&&entry->enemy202&&actor_registered(owner,entry)){
-            held=gh_enemy_timers_held_weapon_runtime(&entry->enemy202->timers);
-            if(!held)held=gh_enemy_timers_loose_weapon_runtime(&entry->enemy202->timers);
-        }
-        if (held && held->weapon && held->weapon->handle != handle && entry->entered && entry->enemy202) {
-          gh_enemy_weapon_init *old = gh_enemy_timers_loose_weapon_runtime(&entry->enemy202->timers);
-          if (old && old->weapon && old->weapon->handle == handle && gh_r804_broken362_model(&old->model))
-            held = old;
+            held=gh_enemy_timers_held_weapon_runtime_at(&entry->enemy202->timers,handle);
+            if(!held)held=gh_enemy_timers_loose_weapon_runtime_at(&entry->enemy202->timers,handle);
         }
         if(!held||!held->weapon||held->weapon->handle!=handle)continue;
         void *registered=NULL;
@@ -1652,7 +1720,7 @@ gh_actor_motion_status gh_enemy_ems_pickup_0026ab20(gh_enemy_ems *owner,gh_enemy
     if(row->retiring_weapon.loose)from=&row->retiring_weapon;
     else if(row->enemy202&&gh_registered_em03_loose361(&row->enemy202->entry,weapon.weapon))
        from=&row->enemy202->timers;
-    if(!from||gh_enemy_timers_loose_weapon_runtime(from)!=weapon.weapon)return GH_ACTOR_MOTION_UNSUPPORTED;
+    if(!from||gh_enemy_timers_loose_weapon_runtime_at(from,handle)!=weapon.weapon)return GH_ACTOR_MOTION_UNSUPPORTED;
  }else if(row!=target||gh_enemy_timers_held_weapon_runtime(to)!=weapon.weapon)return GH_ACTOR_MOTION_BUSY;
  return gh_enemy_timers_pickup_loose361(to,&actor->entry,from,handle,actor->b.actors,actor->b.weapon_scroll);
 }
@@ -1977,11 +2045,40 @@ gh_actor_motion_status gh_enemy_ems_set_stamp_pose_00295a08(const gh_enemy_ems *
     if(!entry){*frontier=0;return GH_ACTOR_MOTION_OK;}
     const int update_yaw=call->stage<5;
     if(!call->stage)call->yaw=yaw;
-    status=set_em00_position_00276228(entry,call,position,frontier);
-    if(status)return status;
-    gh_enemy_actor *enemy=entry->enemy202;
-    gh_actor_model *model=&enemy->entry.initialize.model.model;
-    const gh_static_transform_policy policy=enemy->b.entry.policy;
+    gh_actor_model *model;
+    gh_static_transform_policy policy;
+    /* 295A08 calls the position and angle setters at vtable slots 70/78.
+     * Handcart riders use 2A93D0 then 2A9420 and the final hierarchy update. */
+    if (entry->enemy2a2) {
+      gh_enemy2a2_init *rider = &entry->enemy2a2->init.prefix;
+      const gh_title_player_view *view = &entry->actor->view;
+      model = &rider->model.model;
+      policy = rider->bindings.policy;
+      if (!suspend_view(view, 0x448ca0, GH_EM2A2_BYTES) || rider->root != view || !view->alias_f0 ||
+          !rider->bindings.work || rider->bindings.work->room != 0x601 ||
+          rider->request.entry_number != stamp || rider->request.object_kind != 0x2a8 ||
+          !gh_enemy2a2_is_later_entry(&rider->request, 0x601) ||
+          !gh_enemy_entry_model_is_registered_heavy(model) || model->root.bytes != view->bytes ||
+          model->root.alias_f0 != view->alias_f0 || !model->parts_ready)
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+      if (!call->stage) {
+        call->actor = entry->actor;
+        memcpy(call->position, position, sizeof(call->position));
+        memcpy(view->bytes + 0x490, call->position, sizeof(call->position));
+        if ((void *)view->alias_f0 != (void *)(view->bytes + 0x490))
+          memcpy(view->alias_f0, call->position, sizeof(call->position));
+        call->stage = 5;
+      }
+      if (call->stage != 5 && call->stage != 6)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    } else {
+      status = set_em00_position_00276228(entry, call, position, frontier);
+      if (status)
+        return status;
+      gh_enemy_actor *enemy = entry->enemy202;
+      model = &enemy->entry.initialize.model.model;
+      policy = enemy->b.entry.policy;
+    }
     if(update_yaw){
         const float angles[3]={0.0f,call->yaw,0.0f};
         memcpy(entry->actor->view.bytes+0x100,angles,sizeof(angles));
@@ -2008,6 +2105,40 @@ static gh_actor_motion_status set_enemy_goto(const gh_title_player_view *view,
     if(immediate)memcpy(bytes+0x2f4,(const uint8_t[]){0,0x13,0,0},4);
     if(object_word(bytes+0x738)){*frontier=0x1d0408;return GH_ACTOR_MOTION_UNSUPPORTED;}
     return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_enemy_ems_r607_inline_goto(const gh_enemy_ems *owner, uint32_t handle,
+                                                     const float destination[3], uint32_t *frontier)
+{
+  if (!owner || !destination || !frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = 0x26e988;
+  if (owner->running || owner->closing || owner->bindings->actor.entry.work->room != 0x607)
+    return GH_ACTOR_MOTION_BUSY;
+  if (!isfinite(destination[0]) || !isfinite(destination[1]) || !isfinite(destination[2]))
+    return GH_ACTOR_MOTION_ARGUMENT;
+  for (unsigned i = owner->page[8]; i < EMS_ROWS; i++) {
+    const ems_entry *slot = owner->entries + i;
+    if (!slot->entered || slot->handle != handle)
+      continue;
+    if (!slot->enemy202 || !actor_registered(owner, slot))
+      return GH_ACTOR_MOTION_BUSY;
+    const gh_enemy_request *r = &slot->enemy202->entry.request;
+    if (r->entry_number != 255 || r->object_kind != 0x242 || r->flags != 0x44000020u ||
+        !gh_enemy_stage6_is_cem00_entry(r, 0x607))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    if (object_word(slot->actor->view.bytes + 0x738)) {
+      *frontier = 0x1d0408;
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
+    gh_enemy_start_action_00272570(slot->actor->view.bytes);
+    gh_actor_motion_status status =
+        set_enemy_goto(&slot->actor->view, destination, 2, 0, 0x497423feu, frontier);
+    if (!status)
+      *frontier = 0;
+    return status;
+  }
+  return GH_ACTOR_MOTION_UNSUPPORTED;
 }
 
 gh_actor_motion_status gh_enemy_ems_set_stamp_goto_00295f80(const gh_enemy_ems *owner,
@@ -2878,8 +3009,8 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
     ems_entry *entry=retire_find(owner,handle);
     gh_enemy_entry *actor=entry?retire_entry(entry):NULL;
     if(entry&&entry->enemy202&&entry->enemy202->timers.loose&&
-       (entry->retiring_weapon.held||entry->retiring_weapon.loose||
-        !gh_enemy_timers_loose_weapon_runtime(&entry->enemy202->timers)))
+       (entry->retiring_weapon.loose||
+        !gh_enemy_timers_loose_chain_is_registered(&entry->enemy202->timers)))
         return retire_stop(frontier,0x1c91b0);
     if(!actor||actor->published||!registry_owner||entry->registry_owner!=registry_owner||
        gh_room_object_unregister(actor->b.pools,handle,registry_owner))
@@ -2896,8 +3027,12 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
     }
     /* A previously dropped 363 remains in the original object pool with
      * its own handle after this EMS actor leaves. Never mark it as held. */
-    if(entry->enemy202&&entry->enemy202->timers.loose)
+    if(entry->enemy202&&entry->enemy202->timers.loose){
+        /* Detached native factories own their own resources. Preserve both
+         * the already-marked held queue and every still-loose registration. */
         entry->retiring_weapon.loose=entry->enemy202->timers.loose;
+        entry->enemy202->timers.loose=NULL;
+    }
     free(entry->enemy202);
     free(entry->enemy2a2);
     free(entry->enemy2ad);
@@ -3055,11 +3190,13 @@ gh_actor_motion_status gh_enemy_ems_mark_loose_weapon_00312708(gh_enemy_ems *own
        !live.weapon->weapon||live.physical_row>=EMS_ROWS)return retire_stop(frontier,0x312708);
     ems_entry *entry=owner->entries+live.physical_row;
     gh_enemy_timers *retiring=&entry->retiring_weapon;
-    gh_enemy_timers *from=retiring->loose?retiring:entry->enemy202?&entry->enemy202->timers:NULL;
     gh_enemy_weapon_init *item=live.weapon;
+    gh_enemy_timers *from=gh_enemy_timers_loose_weapon_runtime_at(retiring,handle)==item?retiring:
+        entry->enemy202&&gh_enemy_timers_loose_weapon_runtime_at(&entry->enemy202->timers,handle)==item?
+            &entry->enemy202->timers:NULL;
     gh_enemy_weapon *factory=item->weapon;
-    if(!from||retiring->held||(from->held&&!gh_r804_broken362_model(&item->model))||from->room_weapon_drop_stage||
-       gh_enemy_timers_loose_weapon_runtime(from)!=item||item->attach_stage!=5||
+    if(!from||(from->held&&!gh_r804_broken362_model(&item->model))||from->room_weapon_drop_stage||
+       gh_enemy_timers_loose_weapon_runtime_at(from,handle)!=item||item->attach_stage!=5||
        !gh_ems_dropped_live(owner->bindings->actor.entry.pools,factory,handle,&item->model,factory->kind)||
        !factory->loose_source_handle||(from!=retiring&&factory->loose_source_handle!=entry->handle))
         return retire_stop(frontier,0x312708);
@@ -3069,8 +3206,8 @@ gh_actor_motion_status gh_enemy_ems_mark_loose_weapon_00312708(gh_enemy_ems *own
         return retire_stop(frontier,pc?pc:0x2ce488);
     }
     retire_put_word(actor+0x250,object_word(actor+0x250)|0x80000002u);
-    retiring->held=from->loose;
-    from->loose=NULL;
+    gh_actor_motion_status moved=gh_enemy_timers_transfer_loose_factory(from,retiring,handle);
+    if(moved)return retire_stop(frontier,0x312708);
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -3079,7 +3216,7 @@ gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *owne
 {
     if(!owner||!voices||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
     ems_entry *entry=retire_find(owner,enemy_handle);
-    if(!entry||!entry->enemy202||entry->retiring_weapon.held)
+    if(!entry||!entry->enemy202)
         return retire_stop(frontier,0x1b79b0);
     gh_enemy_timers *timers=&entry->enemy202->timers;
     const gh_om_object *room_weapon=gh_enemy_timers_room_weapon(timers);
@@ -3128,8 +3265,8 @@ gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *owne
     held->parent=NULL;
     held->parent_model=NULL;
     entry->mixed_shield_retire_room=mixed_shield;
-    entry->retiring_weapon.held=timers->held;
-    timers->held=NULL;
+    gh_actor_motion_status moved=gh_enemy_timers_queue_held_retirement(timers,&entry->retiring_weapon,held->weapon->handle);
+    if(moved)return retire_stop(frontier,0x312708);
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -3158,7 +3295,7 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
     gh_enemy_timers *timers=NULL;
     gh_enemy_weapon_init *held=NULL;
     for(unsigned i=0;i<EMS_ROWS;i++){
-        gh_enemy_weapon_init *candidate=gh_enemy_timers_held_weapon_runtime(&owner->entries[i].retiring_weapon);
+        gh_enemy_weapon_init *candidate=gh_enemy_timers_held_weapon_runtime_at(&owner->entries[i].retiring_weapon,handle);
         if(candidate&&candidate->weapon->handle==handle){
             held=candidate;
             timers=&owner->entries[i].retiring_weapon;
@@ -3181,7 +3318,7 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
       (room==0x407||room==0x803)&&retiring_entry->mixed_shield_retire_room==room;
     const int room_weapon=mixed_shield||(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
         room==0x206||room==0x300||room==0x304||room==0x400||room==0x405||room==0x503||room==0x508||room==0x600||room==0x601||room==0x604||room==0x606))||
-        (kind==0x368&&(room==0x200||room==0x205||room==0x601||room==0x606))||(kind==0x3b7&&room==0x204)||(kind==0x379&&room==0x402);
+        (kind==0x368&&(room==0x200||room==0x205||room==0x601||room==0x606))||(kind==0x3b7&&(room==0x204||room==0x607))||(kind==0x379&&room==0x402);
     if((kind<0x361||kind>0x363)&&!room_weapon)
         return retire_stop(frontier,0x1c91b0);
     if(!call->stage){
@@ -3266,7 +3403,7 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
         return retire_stop(frontier,0x30f5a0);
     if(gh_room_object_unregister(pools,handle,weapon))return retire_stop(frontier,0x30fa08);
     weapon->handle=0;
-    gh_actor_motion_status status=gh_enemy_timers_finish_held_retirement(timers);
+    gh_actor_motion_status status=gh_enemy_timers_finish_weapon_retirement(timers,held);
     if(status)return retire_stop(frontier,0x1c91b0);
     if(retiring_entry)retiring_entry->mixed_shield_retire_room=0;
     call->stage=7;

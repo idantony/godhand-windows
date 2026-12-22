@@ -42,7 +42,9 @@ static int r702_md2_melee_voice(const struct voice *v, const gh_sequence_sound_p
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const int rear = h(p + 0x2f4) == 0xa00 && p[0x2f6] == 1 && p[0x2f7] <= 1;
-  if (!o || (!rear && w(p + 0x2f4) != 0x11500u) || p[0x17c3] > 1 || h(p + 0x424) ||
+  /*232F90 issues the same own8F0 SEQ as the21CD78 attack. */
+  const int wide=w(p+0x2f4)==0x14500u;
+  if (!o || (!rear && !wide && w(p + 0x2f4) != 0x11500u) || p[0x17c3] > 1 || h(p + 0x424) ||
       v->request_key != &m->pending_sound ||
       !gh_actor_motion_matches_enemy_call(e, m, rear ? 0x42 : 2, 1, 0) ||
       m->flags != ((rear ? 0x40u : 0u) | 2u * p[0x17c3]) || m->blend_frames != (rear ? 3u : 10u) ||
@@ -87,7 +89,7 @@ static int r702_md2_melee_voice(const struct voice *v, const gh_sequence_sound_p
       {0x8e4, 9, 1, 0x6, 1, 0x1u},   {0x8e4, 28, 2, 0x2c, 1, 0x1u},    {0x8e4, 13, 3, 0xaa, 1, 0x0u},
       {0x8e4, 28, 4, 0xaa, 1, 0x0u}, {0x8e4, 49, 5, 0xaa, 1, 0x0u},    {0x8e4, 62, 6, 0xaa, 1, 0x0u}};
   for (unsigned i = 0; i < sizeof(records) / sizeof(*records); i++)
-    if (records[i].program == source && records[i].index == o->record_index &&
+    if ((!wide || records[i].row==0x8f0) && records[i].program == source && records[i].index == o->record_index &&
         records[i].frame == h(record) && records[i].tail == w(record + 8) &&
         m->motion.offset == w(r + records[i].row) &&
         m->sequence_offset == w(r + records[i].row + 4 + 4 * records[i].hot))

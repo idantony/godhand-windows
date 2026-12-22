@@ -5,8 +5,9 @@ static inline int gh_r702_19_wall_scope(const gh_actor_motion_bindings *b)
 {
   /* The EM0D reinforcements share the wall selector. MD0 enters from
    * 548/550/558 and MD4 retains its own flight rows before the handoff. */
-  if (!gh_r501_em17_resource(b) && !gh_r600_reinforcement_resource(b) && !gh_r803_native_take19_binding(b) && !gh_r802_take19_binding(b) &&
-      !gh_stage7_take19_em24(b) && !gh_stage7_take19_em25(b) &&
+  if (!gh_r702_md2_binding(b) && !gh_r501_em17_resource(b) && !gh_r600_reinforcement_resource(b) &&
+      !gh_r803_native_take19_binding(b) && !gh_r802_take19_binding(b) && !gh_stage7_take19_em24(b) &&
+      !gh_stage7_take19_em25(b) &&
       !(gh_r702_native_binding(b) && (gh_r702_armed_binding(b) || gh_r702_plain_binding(b))))
     return 0;
   const uint8_t *p = b->model->root.bytes;
@@ -23,6 +24,9 @@ static inline unsigned gh_r702_19_wall_row(const gh_actor_motion_bindings *b, in
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r702_word(p + 0x2f4) & 0xffffu) != 0x401 || p[0x2f6] < 2 || p[0x2f6] > 5 || p[0x2f7] > 1)
     return 0;
+  /*43F110/310/510/710[20D-205] select2512C8/25144C/25176C/2518C8.
+   * Native MD2 keeps A30/A50 primary and A38/A58 recovery rows. */
+  if(gh_r702_md2_binding(b))return (p[0x2f7]?0xa50u:0xa30u)+(recovery?8u:0u);
   if (gh_stage7_take19_em24(b))
     return (p[0x2f7] ? 0x16f8u : 0x16d8u) + (recovery ? 8u : 0u);
   if (gh_stage7_take19_em25(b))
@@ -57,8 +61,14 @@ static inline int gh_r702_19_wall_tail(const gh_actor_motion *m)
       m->start_frame_bits || m->flags != 2u * p[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
-  const unsigned a = gh_stage7_take19_em24(&m->b) ? 0x16e0 : gh_stage7_take19_em25(&m->b) ? 0x12a8 : 0x584;
-  const unsigned b = gh_stage7_take19_em24(&m->b) ? 0x1700 : gh_stage7_take19_em25(&m->b) ? 0x12c8 : 0x5a8;
+  const unsigned a = gh_r702_md2_binding(&m->b)     ? 0xa38
+                     : gh_stage7_take19_em24(&m->b) ? 0x16e0
+                     : gh_stage7_take19_em25(&m->b) ? 0x12a8
+                                                    : 0x584;
+  const unsigned b = gh_r702_md2_binding(&m->b)     ? 0xa58
+                     : gh_stage7_take19_em24(&m->b) ? 0x1700
+                     : gh_stage7_take19_em25(&m->b) ? 0x12c8
+                                                    : 0x5a8;
   return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, a) ||
          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, b);
 }

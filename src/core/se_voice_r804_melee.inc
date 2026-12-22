@@ -49,6 +49,31 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
   }
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned state=w(p+0x2f4);
+  /*2147D0's two own sidesteps carry CORE AA -> local SE78:17. */
+  if (state == 0x10900u && base == 17) {
+    if (!o || o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
+        o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->bank != 1 ||
+        o->program != 17 || o->source_program != 0xaa || o->source_bank ||
+        v->request_key != &m->pending_sound || h(p + 0x424) || p[0x17c3] > 1 ||
+        !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->blend_frames != 10 ||
+        m->flags != 2u * p[0x17c3] || o->record_index >= 2)
+      return 0;
+    const unsigned rows[] = {0x1ff4, 0x1ffc};
+    for (unsigned i = 0; i < 2; ++i) {
+      if (m->motion.offset != w(r + rows[i]) || m->sequence_offset != w(r + rows[i] + 4))
+        continue;
+      const size_t at = m->sequence_offset, n = o->resource_bytes;
+      if (at > n || n - at < 32 || memcmp(r + at, "SEQ", 4) || h(r + at + 14) != 2)
+        return 0;
+      const size_t off = h(r + at + 12) + 12u * o->record_index;
+      if (off > n - at || n - at - off < 12)
+        return 0;
+      const uint8_t *cue = r + at + off;
+      return !memcmp(cue, m->pending_sound.sequence_record, 12) && !w(cue + 4) && !w(cue + 8) &&
+             h(cue + 2) == 0xaa && h(cue) == (o->record_index ? (i ? 18u : 17u) : 5u);
+    }
+    return 0;
+  }
   if (state == 0x11700u || state == 0x14a00u || state==0x11600u) {
     /* EM79 22FEC0 and 2349F8 read SE78 through the same owner as 21D75C.
      * Authenticate the live SEQ record before accepting a variation. */

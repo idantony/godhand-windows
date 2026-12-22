@@ -40,11 +40,12 @@ static inline int gh_r802_take19_pair(const gh_actor_motion *m, const uint8_t *i
   if (incoming && (incoming != m->b.model->root.bytes || incoming[0x2f6] > 3 ||
                    incoming[0x2f7] > (state == 0x900 ? 2u : state == 0x800 ? 1u : 0u)))
     return 0;
-  /* 2705D8 can queue0800/1500 before replacing the live navigation
-   * C1. Preserve the native idle/wait or chase/forward pair on exactly
-   * phase0, with the same sampled SEQ and no pending motion work. */
+  /*211C08/2705D8 can publish home/approach/chase/turn/melee before
+   * phase0 replaces the live idle/wait C1. The issued pair and sampled
+   * SEQ remain the receiver; no new motion is fabricated for a selector. */
   if (incoming && !incoming[0x2f6] && m->blend_frames == 10 &&
-      ((state == 0x800 && incoming[0x2f7] <= 1) || (state == 0x1500 && !incoming[0x2f7])) && m->bound &&
+      (((state==0x500||state==0x600||state==0x700||state==0x1500)&&!incoming[0x2f7]) ||
+       (state==0x800&&incoming[0x2f7]<=1) || (state==0x900&&incoming[0x2f7]<=2)) && m->bound &&
       m->complete && m->sequence_valid && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
       m->motion.frames && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
       m->sequence_time < m->motion.frames && !memcmp(incoming + 0x41c, &m->sequence_time, 4)) {

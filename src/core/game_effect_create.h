@@ -269,7 +269,10 @@ gh_effect_status gh_effect_create_esp_devil_trail_move_002f5bf8(gh_game_effects 
  const gh_boot_work *,gh_static_transform_policy,uint32_t *);
 int gh_effect_devil_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_enemy_light_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_em30_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_em03_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_retired_em11_bank_is_bound(const gh_game_effects *,gh_effect_view);
+gh_effect_status gh_effect_release_retired_em11_bank(gh_game_effects *,gh_effect_view);
 int gh_effect_r500_drinking_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_emad_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_r100_om307_esp04_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
@@ -336,6 +339,7 @@ unsigned gh_effect_esp_type16_copies(gh_game_effects *,const gh_effect_esp_view 
 gh_effect_status gh_effect_create_esp_commit_15(gh_game_effects *,unsigned slot,uint32_t serial);
 gh_effect_status gh_effect_create_esp_commit_14(gh_game_effects *,unsigned,uint32_t);
 int gh_effect_event_world_esp10_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_event_ev6c_esp10_bound(const gh_game_effects *,const gh_effect_esp_view *);
 gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_create_esp_commit_12(gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_create_esp_commit_13(gh_game_effects *,unsigned,uint32_t);

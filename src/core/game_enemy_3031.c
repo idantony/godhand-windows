@@ -346,6 +346,19 @@ int gh_enemy3031_model_retained(const gh_actor_model *model)
 }
 /* Original R608 EM30 first-loop 1:2, selected native part20. Lifetime proof
  * stays valid while the real manager mark retains its model for Effects. */
+int gh_enemy3031_em30_effect_row_bound(const gh_game_effects *effects, gh_effect_view row)
+{
+  if (!row.bytes || row.size != 0x2f0)
+    return 0;
+  gh_effect_view est;
+  if (gh_effect_est_at_00306030(effects, 1, 2, &est) || !est.bytes || est.size != 0x300 ||
+      word(est.bytes + 4) != 1 || row.bytes != est.bytes + 16)
+    return 0;
+  const uint8_t *r = row.bytes;
+  return word(r) == 0x1e3e8010u && word(r + 4) == 0x00e00000u && word(r + 0xbc) == 0x00141401u &&
+         word(r + 0xc0) == 0xffff0000u && word(r + 0x128) == 0xff000100u &&
+         word(r + 0x12c) == 0xff000101u && word(r + 0x130) == 1 && !word(r + 0x134) && !r[0x28e];
+}
 int gh_enemy3031_em30_emitter_bound(const gh_game_effects *effects, const gh_effect_emitter_view *v)
 {
   if (!v || !v->initialized || !v->payload || v->payload_size != 0x260 ||
@@ -355,14 +368,7 @@ int gh_enemy3031_em30_emitter_bound(const gh_game_effects *effects, const gh_eff
       v->model->enemy_entry->request.object_kind != 0x230 || v->model->part_count <= 20 ||
       v->part != v->model->parts + 20 || !v->record.bytes || v->record.size != 0x2f0)
     return 0;
-  gh_effect_view est;
-  if (gh_effect_est_at_00306030(effects, 1, 2, &est) || !est.bytes || est.size != 0x300 ||
-      word(est.bytes + 4) != 1 || v->record.bytes != est.bytes + 16)
-    return 0;
-  const uint8_t *r = v->record.bytes;
-  return word(r) == 0x1e3e8010u && word(r + 4) == 0x00e00000u && word(r + 0xbc) == 0x00141401u &&
-         word(r + 0xc0) == 0xffff0000u && word(r + 0x128) == 0xff000100u &&
-         word(r + 0x12c) == 0xff000101u && word(r + 0x130) == 1 && !word(r + 0x134) && !r[0x28e];
+  return gh_enemy3031_em30_effect_row_bound(effects, v->record);
 }
 
 gh_actor_motion_status gh_enemy3031_mark_solid(gh_enemy3031 *s, gh_game_collision_solids *solids,

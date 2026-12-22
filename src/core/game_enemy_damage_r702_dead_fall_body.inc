@@ -51,11 +51,22 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
       gh_hitarea_object_last_hit_actor(body, &published) || published != source)
     return 0;
   const gh_enemy_entry *sender = registered_body_sender(e, source);
-  if (!sender || sender == e || sender->resource.bytes != e->resource.bytes ||
-      sender->resource.file_extent != e->resource.file_extent)
+  if (!sender || sender == e)
     return 0;
   const gh_actor_model *model = &sender->initialize.model.model;
   const gh_actor_motion *a = model->motion_owner;
+  /* EV6E/room owners can hold distinct EM44 DAT allocations. Each exact
+   * native MD0/MD2/shield binding proves its own source, generation,
+   * registered model and directory. Pointer equality between two valid
+   * resources is not an original 20A3D8 zero-HP collision requirement. */
+  const int r803_native_pair =
+      a && (gh_r803_native_take19_binding(&m->b) || gh_r803_em1c_take19_binding(&m->b)) &&
+      (gh_r803_native_take19_binding(&a->b) || gh_r803_em1c_take19_binding(&a->b)) && model == a->b.model &&
+      model->root.bytes == source->bytes && sender->resource.kind == 0x244 && e->resource.kind == 0x244 &&
+      sender->resource.file_extent == 5387008u && e->resource.file_extent == 5387008u;
+  if (!r803_native_pair && (sender->resource.bytes != e->resource.bytes ||
+                            sender->resource.file_extent != e->resource.file_extent))
+    return 0;
   if (gh_r802_take19_binding(&m->b) || gh_r803_native_take19_binding(&m->b) ||
       gh_r803_em1c_take19_binding(&m->b)||(gh_r501_em17_resource(&m->b)||gh_r600_reinforcement_resource(&m->b))) {
     /* R802's real Give5/2E remains a typed physical sender. A dead
@@ -88,9 +99,12 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
      * receiver's already registered Take. This zero-HP branch may only
      * refresh the contact timer and must retain the old death ledger. */
     const int retired_r600_landing =
-        gh_r600_reinforcement_resource(&a->b) && give->bytes && give->size >= 0x50 && source->bytes &&
-        source->size >= 0x17b8 && word(source->bytes + 0x2f4) == 0x30301u && !half(source->bytes + 0x54a) &&
-        a->blend_frames == 5 && gh_r702_19_bound_recoil(a) &&
+        /* The original2501D8 landing also applies to EM44's runtime22C
+         * and shield21C. Their real Give5 may already be cleared when
+         * this previously published Take is consumed. */
+        (gh_r600_reinforcement_resource(&a->b) || r803_native_pair) && give->bytes && give->size >= 0x50 &&
+        source->bytes && source->size >= 0x17b8 && word(source->bytes + 0x2f4) == 0x30301u &&
+        !half(source->bytes + 0x54a) && a->blend_frames == 5 && gh_r702_19_bound_recoil(a) &&
         (gh_enemy_late_boss_19_retained(from, player) || gh_enemy_r702_body_retained(from)) &&
         word(body->bytes + 0x4c) == 10 && !word(give->bytes + 0x44) && !word(give->bytes + 0x4c);
     if (!give->bytes || give->size < 0x50 || give->fallback || give->group != 1 ||

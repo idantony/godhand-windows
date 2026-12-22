@@ -33,7 +33,11 @@ static gh_id_error cosine_polynomial(float theta,float*out){
   * Polynomial sum order is cubic, quintic, septic, nonic, exactly as VU. */
  static const uint32_t coeff[4]={0x362e9c14,0xb94fb21f,0x3c08873e,0xbe2aaaa4};
  float t,t2,p,v[4];unsigned i;
- if(!normal(theta)||fabsf(theta)>bits(0x40491000))return GH_ID_UNSUPPORTED;
+ /* 1F7FB8 branches only on the sign of its argument, then evaluates
+  * the polynomial. It has no +/-pi domain check or range reduction.
+  * Retain finite/reference arithmetic checks, including the result check. */
+ if (!normal(theta))
+   return GH_ID_UNSUPPORTED;
  t=theta<0?add(bits(0x3fc90fdb),theta):add(bits(0x3fc90fdb),-theta);t2=mul(t,t);
  for(i=0;i<4;i++)v[i]=mul(mul(bits(coeff[i]),t),t2);
  for(i=0;i<3;i++)v[i]=mul(v[i],t2);p=add(t,v[3]);

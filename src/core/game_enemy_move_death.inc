@@ -706,8 +706,30 @@ static int r203_retained_drop(const gh_enemy202_move *s,const uint8_t *p,unsigne
     kind==0x3c4u-half(p+0x640)&&word(p+0x560)==kind;
 }
 
+/*25FE30 can publish0202 before replacing EM11's E54/E5C landing C1.
+ * Original25F260 selects retained phase5 by1000, without requesting F64.
+ * Preserve that separate issued call through the existing reward/phase6 tail. */
+static int r605_retained_landing_death(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !p || s->stage != 8 || s->dispatch_pc != 0x25e600 || s->death_phase > 1 ||
+      (s->pending_ai_pc && s->pending_ai_pc != 0x25f1f0) || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r605_em11_resource(&s->runtime.motion->b) ||
+      !gh_enemy_late_boss_19_retained(s->enemy, s->player) || invalid_registered_motion_witness(s) ||
+      (s->wait_resource.owner && !same_wait_resource(s, s->runtime.entry)) || half(p + 0x2f4) != 0x202 ||
+      (p[0x2f6] != 0 && p[0x2f6] != 5 && p[0x2f6] != 6) || p[0x2f7] || positive_hp(p) ||
+      (word(p + 0x16d4) & 0x101000u) != 0x1000u || (word(p + 0x16d0) & 0x200u) ||
+      (!(half(p + 0x3ac) & 0x10u) && !p[0x436]) ||
+      !completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  return m->bound && m->complete && m->sequence_valid &&
+         (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xe54) ||
+          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xe5c));
+}
 static int stage8_retained_death(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r605_retained_landing_death(s,p))return 1;
   if (!s || !s->runtime.motion)
     return 0;
   const gh_actor_motion_bindings *b = &s->runtime.motion->b;
@@ -1103,7 +1125,8 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     if(special||s->wait_resource.owner){
         if(!(r702_armed_body_death_owner(s,p)&&!special)&&
            !registered_transform_fade(s,p)&&!(r704_death_owner(s,p)&&!special)&&
-           !(r702_body_death_owner(s,p)&&!special))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
+           !(r702_body_death_owner(s,p)&&!special)&&
+           !(r605_retained_landing_death(s,p)&&!special))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
         s->wait_resource=entry->resource.source;
     }
     if(!s->death_fade_phase){
@@ -1804,7 +1827,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if (!opening && !r102 && !arena && !west && !r104 && !side && !md3 && !wave4 && !r200 &&
             !r203_em0b_square_response(s, p) && !r203_partner_death(s, p) && !r203_retained_boss(s, p) &&
             !r202_death_owner(s, p) && !r202_escort_death_owner(s, p) && !r302_death_owner(s, p) &&
-            !r702_take19_death_owner(s,p) && !late_death_owner(s, p) && !late19_death_owner(s, p) && !r400_death_owner(s, p) &&
+            !r702_take19_death_owner(s,p) && !stage8_retained_death(s,p) &&
+            !late_death_owner(s, p) && !late19_death_owner(s, p) && !r400_death_owner(s, p) &&
             !r704_death_owner(s, p) && !registered_default_death_owner(s, p) &&
             !registered_em0a_death_owner(s, p) && !gh_actor_motion_bound_em00_death(motion) &&
             !(devil && (p[0x2f5] == 1 || p[0x2f5] == 2) && !p[0x2f7]))
