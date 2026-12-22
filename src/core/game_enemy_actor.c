@@ -1,10 +1,62 @@
 #include "game_enemy_actor.h"
+#include "game_actor_motion_r701_walk.h"
 #include "game_enemy_em11_child.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
 #include "game_effect_em6a.h"
 #include <string.h>
+/* Receipt is written only by original209E10's own<playerY-50 branch. */
+int gh_enemy_r600_void_death(const gh_actor_model *m)
+{
+  if (!m || !m->enemy_entry || !m->work || m->work->room != 0x600 ||
+      m != &m->enemy_entry->initialize.model.model || m->native_identity != m ||
+      m->root.bytes != m->enemy_entry->object.view.bytes || !m->motion_owner ||
+      m->motion_owner->b.model != m ||
+      (!gh_r600_reinforcement_resource(&m->motion_owner->b) &&
+       !gh_r600_reinforcement_marked_resource(&m->motion_owner->b)))
+    return 0;
+  const gh_enemy_actor *a = (const gh_enemy_actor *)m->enemy_entry;
+  const gh_object_source_witness *x = &a->r600_void_death.resource, *y = &a->entry.resource.source;
+  return a->r600_void_death.valid && x->owner && x->owner == y->owner &&
+         x->owner_identity == y->owner_identity && x->generation == y->generation && x->bytes == y->bytes &&
+         x->size == y->size && x->kind == y->kind &&
+         !gh_game_objects_validate_source(x->owner, x, a->entry.resource.bytes,
+                                          a->entry.resource.file_extent);
+}
+/* Only the original251614 elapsed>60 producer publishes this receipt.
+ * It remains valid across the real death C1 release and marked registry. */
+int gh_enemy_r600_wall_timeout_death(const gh_actor_model *m)
+{
+  if (!m || !m->enemy_entry || !m->motion_owner || m->native_identity != m ||
+      m != &m->enemy_entry->initialize.model.model || m->root.bytes != m->enemy_entry->object.view.bytes ||
+      m->motion_owner->b.model != m ||
+      (!gh_r600_reinforcement_resource(&m->motion_owner->b) &&
+       !gh_r600_reinforcement_marked_resource(&m->motion_owner->b)))
+    return 0;
+  const gh_enemy_actor *a = (const gh_enemy_actor *)m->enemy_entry;
+  const gh_object_source_witness *x = &a->r600_wall_timeout_death.resource, *y = &a->entry.resource.source;
+  const uint32_t from = a->r600_wall_timeout_death.from_state, phase = (from >> 16) & 255u,
+                 face = from >> 24;
+  const unsigned row = face ? 0x59cu : 0x578u;
+  return a->stage == 13 && !m->root.bytes[0x54a] && !m->root.bytes[0x54b] &&
+         a->r600_wall_timeout_death.valid && (from & 65535u) == 0x401u && phase >= 3 && phase <= 4 &&
+         face <= 1 && a->r600_wall_timeout_death.elapsed > 0x42700000u &&
+         a->r600_wall_timeout_death.elapsed < 0x7f800000u && !a->r600_wall_timeout_death.start &&
+         a->r600_wall_timeout_death.blend == 3 &&
+         a->r600_wall_timeout_death.flags == 2u * m->root.bytes[0x17c3] &&
+         a->r600_wall_timeout_death.motion == gh_r701_word(a->entry.resource.bytes + row) &&
+         a->r600_wall_timeout_death.sequence == gh_r701_word(a->entry.resource.bytes + row + 4) &&
+         a->late19.valid && a->late19.source && a->late19.source_bytes == a->late19.source->bytes &&
+         a->late19.before == a->r600_wall_timeout_death.before &&
+         a->late19.power == a->r600_wall_timeout_death.power && a->late19.before &&
+         a->late19.before <= a->late19.power && (a->late19.power == 10 || a->late19.power == 20) &&
+         x->owner && x->owner == y->owner && x->owner_identity == y->owner_identity &&
+         x->generation == y->generation && x->bytes == y->bytes && x->size == y->size &&
+         x->kind == y->kind &&
+         !gh_game_objects_validate_source(x->owner, x, a->entry.resource.bytes,
+                                          a->entry.resource.file_extent);
+}
 static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
 static int same_bindings(const gh_enemy_actor_bindings*a,const gh_enemy_actor_bindings*b){return a->entry.init==b->entry.init&&a->entry.pools==b->entry.pools&&a->entry.global_objects==b->entry.global_objects&&a->entry.room_objects==b->entry.room_objects&&a->entry.work==b->entry.work&&a->entry.room_heap==b->entry.room_heap&&a->entry.packet_heap==b->entry.packet_heap&&a->entry.fog_rgb==b->entry.fog_rgb&&a->entry.save.bytes==b->entry.save.bytes&&a->entry.save.size==b->entry.save.size&&a->entry.scenario14==b->entry.scenario14&&a->entry.borrowed586aa4==b->entry.borrowed586aa4&&a->entry.factory_serial==b->entry.factory_serial&&a->entry.banks==b->entry.banks&&a->entry.resources.dvd==b->entry.resources.dvd&&a->entry.resources.heap==b->entry.resources.heap&&a->entry.resources.threads==b->entry.resources.threads&&a->entry.resources.sound_check==b->entry.resources.sound_check&&a->entry.resources.sound_context==b->entry.resources.sound_context&&a->entry.policy==b->entry.policy&&a->entry.effects==b->entry.effects&&a->entry.boot_elf==b->entry.boot_elf&&a->entry.boot_elf_bytes==b->entry.boot_elf_bytes&&a->cockpit==b->cockpit&&a->ik==b->ik&&a->actors==b->actors&&a->atan_coeff==b->atan_coeff&&a->canonical_rate==b->canonical_rate&&a->ray==b->ray&&a->ray_context==b->ray_context&&a->effect==b->effect&&a->effect_context==b->effect_context&&a->spawn_effect==b->spawn_effect&&a->solids==b->solids&&a->default_heap==b->default_heap&&a->node_names==b->node_names&&a->shapes.pairs==b->shapes.pairs&&a->shapes.math==b->shapes.math&&a->shapes.policy==b->shapes.policy&&a->numeric_policy==b->numeric_policy&&a->weapon_scroll==b->weapon_scroll&&a->world_light==b->world_light;}
 static uint32_t r202_spawn_word(const uint8_t *p){uint32_t value;memcpy(&value,p,4);return value;}

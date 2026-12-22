@@ -9,14 +9,16 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
       invalid_registered_motion_witness(s) || positive_hp(p) || p[0x2f7] ||
       (half(p + 0x2f4) != 2 && half(p + 0x2f4) != 0x202) || !word(p + 0x17ac) || word(p + 0x17ac) > 10 ||
       (word(p + 0x17b4) != 10 &&
-       !(gh_r600_reinforcement_resource(&s->runtime.motion->b)&&word(p+0x17b4)==1&&word(p+0x17ac)==1)&&
+       !(gh_r600_reinforcement_resource(&s->runtime.motion->b)&&
+         (word(p+0x17b4)==1||word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))&&
        !(gh_r501_em17_resource(&s->runtime.motion->b)&&(word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   /*25F1F0 clears original_call at2A84A8. Preserve the previously captured
    * resource witness and exact completed1760/1768 corpse, not a live call. */
   if(half(p+0x2f4)==0x202 && (gh_enemy_r702_body_retained(s->enemy)||
-      (gh_r600_reinforcement_resource(&m->b)&&word(p+0x17b4)==1&&word(p+0x17ac)==1)||
+      (gh_r600_reinforcement_resource(&m->b)&&
+       (word(p+0x17b4)==1||word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))||
       (gh_r501_em17_resource(&m->b)&&(word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))) &&
       same_wait_resource(s,s->runtime.entry)&& !m->original_call.complete &&
       m->bound && m->complete && m->sequence_valid && (word(p + 0x16d4) & 0x101002u) == 2u &&
@@ -42,10 +44,11 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
           (gh_r600_reinforcement_resource(&m->b) && word(p + 0x17b4) == 1 && word(p + 0x17ac) == 1 &&
            word(p + 0x17a4) >= 1 && word(p + 0x17a8) >= 1 &&
            completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-           (bound_recovery_row(s, word(p + 0x564) == 0x201 ? 0x98 : 0x10a8) ||
-            bound_recovery_row(s, word(p + 0x564) == 0x201 ? 0x414 : 0x1420))) ||
+           (bound_recovery_row(s, gh_r600_md0_dependency(word(p+0x564)) ? 0x98 : 0x10a8) ||
+            bound_recovery_row(s, gh_r600_md0_dependency(word(p+0x564)) ? 0x414 : 0x1420))) ||
           gh_r501_square_result(m) || gh_enemy_r702_em24_body_death_entry(s->enemy) ||
-          ((gh_r803_em1c_take19_binding(&m->b) || gh_r803_native_take19_binding(&m->b)) &&
+          ((gh_r803_em1c_take19_binding(&m->b) || gh_r803_native_take19_binding(&m->b) ||
+            gh_r600_reinforcement_resource(&m->b)) &&
            gh_enemy_r702_body_retained(s->enemy)));
 }
 
@@ -60,12 +63,69 @@ static int r802_body_default_death_owner(const gh_enemy202_move *s, const uint8_
          (gh_r802_take19_binding(&s->runtime.motion->b) ||
           gh_r803_native_take19_binding(&s->runtime.motion->b) ||
           gh_r803_em1c_take19_binding(&s->runtime.motion->b) ||
-          gh_r501_em17_resource(&s->runtime.motion->b)) &&
+          gh_r501_em17_resource(&s->runtime.motion->b) ||
+          gh_r600_reinforcement_resource(&s->runtime.motion->b)) &&
          gh_enemy_r702_body_retained(s->enemy) && !p[0x2f7] && !positive_hp(p) &&
          (half(p + 0x2f4) == 2 || half(p + 0x2f4) == 0x202) && !invalid_registered_motion_witness(s);
 }
+static int r600_wall_timeout_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !p || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || half(p + 0x2f4) != 0x202 || p[0x2f7] > 1 ||
+      positive_hp(p) || invalid_registered_motion_witness(s) ||
+      !gh_enemy_r600_wall_timeout_death(s->runtime.motion->b.model) || s->enemy->late19.source != s->player)
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (gh_r702_19_bound_death(m))
+    return 1;
+  if (s->death_phase == 2 && c->active && !c->complete &&
+      gh_actor_motion_matches_pending_enemy_call(
+          s->runtime.entry, c, m, (unsigned)s->reaction_resource_offset,
+          (unsigned)s->reaction_resource_offset + 4, 0, 5, 2u * p[0x17c3], 1) &&
+      gh_r702_19_death_parameters(&c->next, c->motion_offset, c->candidate_offset, c->start_frame_bits,
+                                  c->blend_frames, c->flags))
+    return 1;
+  return !p[0x2f6] && p[0x2f7] == 1 && s->death_phase <= 2 && m->bound && m->complete &&
+         m->sequence_valid && m->motion.offset == s->enemy->r600_wall_timeout_death.motion &&
+         m->sequence_offset == s->enemy->r600_wall_timeout_death.sequence &&
+         m->start_frame_bits == s->enemy->r600_wall_timeout_death.start &&
+         m->blend_frames == s->enemy->r600_wall_timeout_death.blend &&
+         m->flags == s->enemy->r600_wall_timeout_death.flags &&
+         gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0);
+}
 static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if (r600_exit_released_motion(s, p))
+    return 1;
+  if (r600_wall_timeout_death_owner(s, p))
+    return 1;
+  /* Native0202 variant1 is a genuine209E10 out-of-world death. */
+  if (s && s->enemy && p && s->runtime.entry == &s->enemy->entry &&
+      s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+      s->runtime.entry->object.view.bytes == p && half(p + 0x2f4) == 0x202 && p[0x2f7] <= 1 &&
+      !positive_hp(p) && !invalid_registered_motion_witness(s) &&
+      gh_enemy_r600_void_death(s->runtime.motion->b.model)) {
+    const gh_actor_motion *m = s->runtime.motion;
+    const gh_actor_motion_call *c = &s->substate67_motion;
+    if (gh_r702_19_bound_death(m))
+      return 1;
+    if (s->death_phase == 2 && c->active && !c->complete &&
+        gh_actor_motion_matches_pending_enemy_call(
+            s->runtime.entry, c, m, (unsigned)s->reaction_resource_offset,
+            (unsigned)s->reaction_resource_offset + 4, 0, 5, 2u * p[0x17c3], 1) &&
+        gh_r702_19_death_parameters(&c->next, c->motion_offset, c->candidate_offset, c->start_frame_bits,
+                                    c->blend_frames, c->flags))
+      return 1;
+    return !p[0x2f6] && p[0x2f7] == 1 && s->death_phase <= 2 && m->bound && m->complete &&
+           m->sequence_valid && m->motion.offset == s->enemy->r600_void_death.motion &&
+           m->sequence_offset == s->enemy->r600_void_death.sequence &&
+           m->start_frame_bits == s->enemy->r600_void_death.start &&
+           m->blend_frames == s->enemy->r600_void_death.blend &&
+           m->flags == s->enemy->r600_void_death.flags &&
+           gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0);
+  }
   if(r802_body_default_death_owner(s,p))return 1;
   if(r702_armed_body_death_owner(s,p))return 1;
   if(r702_body_death_owner(s,p))return 1;
@@ -388,6 +448,10 @@ static int r702_take19_authored_currency(const gh_enemy202_move *s, const uint8_
 {
   return r702_take19_corpse(s, p) &&
          (gh_r702_armed_binding(&s->runtime.motion->b) ||
+          /* 207DE0 gives the exchanged R600 entries the same
+           * 3C3 / 9C1 draw. Keep the item selected at creation. */
+          (gh_r600_reinforcement_resource(&s->runtime.motion->b) &&
+           (word(p + 0x564) == 0x228 || word(p + 0x564) == 0x22c)) ||
           /* The second TXE228 placement carries no weapon. Its entry can
            * select the same authored item as the armed placement. */
           (s->runtime.entry->request.entry_number == 9 && word(p + 0x564) == 0x228 &&
@@ -721,6 +785,7 @@ int gh_enemy_r702_take19_selected_drop(const gh_enemy202_move *s, const gh_enemy
 }
 int gh_enemy_r702_take19_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
 {
+  if(r600_exit_retirement_owner(s,a))return 1;
   if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry || s->runtime.timers != &a->timers ||
       s->stage != 8 || s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
       s->death_fade_phase != DEATH_FADE_RELEASE_ACTOR)
@@ -1049,8 +1114,14 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
         put(p+0x16d0,word(p+0x16d0)|0x20000u);
         put(p+0x250,word(p+0x250)|0x10000u);
         p[0x617]=1;
-        if(p[0x2f7]||number(word(p+0x770))!=0)
-            return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* 209E10 or 251614 selected 0202 variant 1 before reaching 25F1F0.
+         * Only the ordinary placed-enemy, non-transforming exit is covered. */
+        const int fell_out = p[0x2f7] == 1 && !special && !retained_boss && enemy &&
+                             half(p + 0x640) != 0xff && half(p + 0x2f4) == 0x202 && !positive_hp(p) &&
+                             (gh_enemy_r600_void_death(&entry->initialize.model.model) ||
+                              gh_enemy_r600_wall_timeout_death(&entry->initialize.model.model));
+        if ((p[0x2f7] && !fell_out) || number(word(p + 0x770)) != 0)
+          return stop(s, 0x25f1f0, GH_ACTOR_MOTION_UNSUPPORTED);
         if(retained_boss){
             /* 25F900 records the defeat and leaves the body for the room outro. */
             if(p[0x2f6]==6)s->death_fade_phase=DEATH_FADE_TAIL;
@@ -1087,7 +1158,14 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
         put_half(p+0x54a,0);p[0x531]=0xff;
         put(p+0x600,special?0x41700000:0);put(p+0x604,special?0x41900000:0);
         put_half(p+0x62c,half(p+0x62c)|4u);
-        s->death_fade_phase=DEATH_DROP_BEGIN;
+        if (p[0x2f7] == 1) {
+          /* 25F488 branches to 25F53C. For a non-FF stamp it also
+             * skips the defeat count and RoomSave mark at 25F4EC. */
+          put(p + 0x608, 0);
+          ++p[0x2f6];
+          s->death_fade_phase = DEATH_FADE_ADVANCE;
+        } else
+          s->death_fade_phase = DEATH_DROP_BEGIN;
     }
     const int deferred=special&&p[0x2f6]==3;
     const int dropping=(s->death_fade_phase>=DEATH_DROP_BEGIN&&s->death_fade_phase<=DEATH_DROP_COMPLETE)||

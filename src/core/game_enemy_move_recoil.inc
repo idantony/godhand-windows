@@ -5,7 +5,8 @@ static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
       !gh_stage7_take19_owner(&s->runtime.motion->b) ||
-      half(p + 0x2f4) != 0x301 || p[0x2f6] > 3 || p[0x2f7] ||
+      half(p + 0x2f4) != 0x301 ||
+      (p[0x2f6]>3&&!(gh_r600_reinforcement_resource(&s->runtime.motion->b)&&p[0x2f6]<=5)) || p[0x2f7] ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player) || invalid_registered_motion_witness(s))
     return 0;
   /* The EM1C shield stays attached through 24C0F0. The separate
@@ -662,7 +663,8 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
 {
     enum { START=6, SCREEN_EFFECT, IMPACT, CORE_SWING, CORE_RECOIL,
            CHOOSE_MOTION, PRE_BIND_VOICE, BIND_MOTION, VOICE, ATTACH_DUST, ATTACH_TRAIL, ADVANCE,
-           ROOT_ROTATE, ROOT_TRANSLATE, BODY_GIVE, WALL_CHECK, TAIL, DROP_361 };
+           ROOT_ROTATE, ROOT_TRANSLATE, BODY_GIVE, WALL_CHECK, TAIL, DROP_361,
+           AIR_BEGIN, AIR_ADVANCE, AIR_ROTATE, AIR_TRANSLATE, AIR_GIVE, AIR_WALL, AIR_TIMER };
     const gh_enemy_entry *entry=s->runtime.entry;
     gh_actor_motion *motion=s->runtime.motion;
     const gh_title_player_view *actor=&entry->object.view;
@@ -699,6 +701,86 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     put(p+0x16d0,word(p+0x16d0)|0x1000u);
     /* 24F664..24F6F4 tests ground before opening the landing clip.
      * The flight and landing samples keep their current C1 off ground. */
+    if (s->state1_phase == START && r70219 && gh_r600_reinforcement_resource(&motion->b)) {
+      /* Original normalization is a real4/5 dispatch, not a rejected
+         * landing or a fabricated ground contact. */
+      if (p[0x2f6] == 2 && !(word(p + 0x16d0) & 0x04000000u))
+        p[0x2f6] = 4;
+      if (p[0x2f6] >= 4 && (word(p + 0x16d0) & 0x04000000u))
+        p[0x2f6] = 2;
+      if (p[0x2f6] == 4)
+        s->state1_phase = AIR_BEGIN;
+      else if (p[0x2f6] == 5)
+        s->state1_phase = AIR_ADVANCE;
+    }
+    if (s->state1_phase == AIR_BEGIN) {
+      put(p + 0x600, 0);
+      p[0x2f6] = 5;
+      s->state1_phase = AIR_ADVANCE;
+    }
+    if (s->state1_phase == AIR_ADVANCE) {
+      put_half(p + 0x434, half(p + 0x434) | 8u);
+      int ended = 0;
+      const gh_actor_motion_status st = gh_actor_motion_step_00157c18(
+          motion, *s->runtime.bindings->canonical_rate, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+      if (st)
+        return stop(s, pc ? pc : 0x157c18, st);
+      fenv_t env;
+      if (!set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x2507b4, GH_ACTOR_MOTION_CALLEE);
+      const float speed = number(word(p + 0x5a8));
+      for (unsigned i = 0; i < 3; i++)
+        put(p + 0x330 + i * 4, bits(mul(number(word(p + 0x5c0 + i * 4)), speed)));
+      if (fesetenv(&env))
+        return stop(s, 0x2507b4, GH_ACTOR_MOTION_CALLEE);
+      s->state1_phase = AIR_ROTATE;
+    }
+    if (s->state1_phase == AIR_ROTATE) {
+      if (gh_player_root_rotation_0014f9f0(actor, entry->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
+        return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
+      s->state1_phase = AIR_TRANSLATE;
+    }
+    if (s->state1_phase == AIR_TRANSLATE) {
+      if (gh_player_root_translation_0014f928(actor, entry->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
+        return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
+      s->state1_phase = AIR_GIVE;
+    }
+    if (s->state1_phase == AIR_GIVE) {
+      put(p + 0x54c, 0x40400000u);
+      const gh_actor_motion_status st = body_give_00262750(s, p, 0);
+      if (st)
+        return st;
+      s->state1_phase = AIR_WALL;
+    }
+    if (s->state1_phase == AIR_WALL) {
+      const gh_actor_motion_status st = enemy_recoil_clear_wall_00271eb0(s, p);
+      if (st)
+        return st;
+      /*271EB0 return1/2 already published the original wall reaction. */
+      if (half(p + 0x2f4) != 0x301) {
+        s->state1_phase = TAIL;
+        return state1_recoil_tail(s, p);
+      }
+      s->state1_phase = AIR_TIMER;
+    }
+    if (s->state1_phase == AIR_TIMER) {
+      fenv_t env;
+      if (!set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x250870, GH_ACTOR_MOTION_CALLEE);
+      const float timer = add(number(word(p + 0x600)), number(word(p + 0x5a8)));
+      if (fesetenv(&env) || !isfinite(timer))
+        return stop(s, 0x250870, GH_ACTOR_MOTION_CALLEE);
+      put(p + 0x600, bits(timer));
+      /*250894..2508A8 publishes the actual knocked-down death variant. */
+      if (timer > 60.0f) {
+        p[0x2f4] = 2;
+        p[0x2f5] = 2;
+        p[0x2f6] = 0;
+        p[0x2f7] = 1;
+      }
+      s->state1_phase = TAIL;
+      return state1_recoil_tail(s, p);
+    }
     if(s->state1_phase==START&&p[0x2f6]){
         if((p[0x2f7]&&!flank)||p[0x2f6]>3||(!em03&&!r200&&!west&&!exhausted&&!late19&&!positive_hp(p))||
            (p[0x2f6]==2&&!(word(p+0x16d0)&0x4000000u)))return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1189,6 +1271,20 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         if(fesetenv(&env))return stop(s,0x251614,GH_ACTOR_MOTION_CALLEE);
         put(p+0x600,bits(elapsed));
         if(elapsed>60.0f){
+          if (s->enemy && r702_wall && gh_r600_reinforcement_resource(&motion->b) && !positive_hp(p) &&
+              gh_enemy_late_boss_19_retained(s->enemy, s->player)) {
+            s->enemy->r600_wall_timeout_death.resource = entry->resource.source;
+            s->enemy->r600_wall_timeout_death.motion = motion->motion.offset;
+            s->enemy->r600_wall_timeout_death.sequence = motion->sequence_offset;
+            s->enemy->r600_wall_timeout_death.start = motion->start_frame_bits;
+            s->enemy->r600_wall_timeout_death.blend = motion->blend_frames;
+            s->enemy->r600_wall_timeout_death.flags = motion->flags;
+            s->enemy->r600_wall_timeout_death.from_state = word(p + 0x2f4);
+            s->enemy->r600_wall_timeout_death.elapsed = bits(elapsed);
+            s->enemy->r600_wall_timeout_death.before = s->enemy->late19.before;
+            s->enemy->r600_wall_timeout_death.power = s->enemy->late19.power;
+            s->enemy->r600_wall_timeout_death.valid = 1;
+          }
             p[0x2f4]=2;
             p[0x2f5]=2;
             p[0x2f6]=0;

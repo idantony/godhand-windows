@@ -87,6 +87,10 @@ extern "C" gh_ui_error gh_ui_polygon_upload(gh_ui_polygon_renderer*r,const gh_id
  // The cockpit's rotated radar may also use the original T32 atlas.
  if(t&&t->tex0==GH_ID_RADAR_TEX0)
   return upload(r,t,p,n,h,128,256,19);
+ // Original2AAEF0 also rotates language TBL1 item16, the same
+ // T32/PSMT8 128x128 atlas already decoded by the ID texture layer.
+ if (t && t->tex0 == GH_ID_PAD_ICON_TEX0)
+   return upload(r, t, p, n, h, 128, 128, 19);
  // Cockpit radar arrows use language TBL1 item20 on this shared path.
  if(t&&t->tex0==GH_ID_TIM2_64X32_PSMT8_TEX0)
   return upload(r,t,p,n,h,64,32,19);

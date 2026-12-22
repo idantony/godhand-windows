@@ -1,5 +1,6 @@
 #include "game_enemy_entry.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r701_walk.h"
 #include "game_enemy_3031.h"
 #include "game_enemy_row2.h"
@@ -73,6 +74,18 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
  * including the room's actual MD bytes, across C80, C88 and C90. */
 int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
 {
+  /* R702 EMS2 owns original EM1E MD2, the same23566C/11BAF8
+  * C5C/C80/C88/C90 capture family. Keep its actual registered lender. */
+  if (model && model->enemy_entry && model->work) {
+    const gh_enemy_entry *e = model->enemy_entry;
+    const gh_actor_motion_bindings own = {.model = (gh_actor_model *)model,
+                                          .work = model->work,
+                                          .resource = e->resource.bytes,
+                                          .resource_bytes = e->resource.file_extent};
+    if (gh_r702_md2_binding(&own))
+      return 1;
+  }
+
  if(!model||!model->work||model->root.size<=0x1650||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
@@ -416,11 +429,16 @@ int gh_enemy_entry_model_has_r600_death_tail_resource(const gh_actor_model *mode
   const gh_enemy_entry *e = model->enemy_entry;
   const uint8_t *p = model->root.bytes;
   const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
-  return e->request.object_kind == 0x20d && e->request.entry_number >= 20 &&
-         e->request.entry_number <= 25 && e->request.flags == 0x44020000u && !e->request.appearance &&
-         gh_enemy_stage6_is_cem00_entry(&e->request, 0x600) && e->resource.kind == 0x20d &&
-         e->resource.file_extent == 5121344u && word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) &&
-         before && before <= power && (power == 1 || power == 10 || power == 20) &&
+  return e->request.object_kind == 0x20d &&
+         ((e->request.entry_number >= 20 && e->request.entry_number <= 25 && !e->request.appearance) ||
+          (e->request.entry_number >= 27 && e->request.entry_number <= 30 && e->request.appearance == 6)) &&
+         e->request.flags == 0x44020000u && gh_enemy_stage6_is_cem00_entry(&e->request, 0x600) &&
+         e->resource.kind == 0x20d && e->resource.file_extent == 5121344u && !(word(p, 0x548) >> 16) &&
+         ((word(p, 0x2f4) == 0x40202u && before && before <= power &&
+           (power == 1 || power == 3 || power == 4 || power == 10 || power == 20)) ||
+          /*Resource identity only; the variant1 consumer separately proves
+           * its real209E10/251614 source and released captured C1. */
+          word(p, 0x2f4) == 0x1040202u) &&
          entry_model_resource_matches(model, 2);
 }
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)

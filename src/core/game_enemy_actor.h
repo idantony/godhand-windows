@@ -35,6 +35,19 @@ typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_
    uint32_t before, power;
    uint8_t valid;
  } late19;
+ struct {
+   gh_object_source_witness resource;
+   size_t motion, sequence;
+   uint32_t start, blend, flags, from_state, own_y, limit;
+   uint8_t valid;
+ } r600_void_death;
+ /*251614's actual wall timeout has a separate origin from209E10. */
+ struct {
+   gh_object_source_witness resource;
+   size_t motion, sequence;
+   uint32_t start, blend, flags, from_state, elapsed, before, power;
+   uint8_t valid;
+ } r600_wall_timeout_death;
  /* Native receipt for20A178 on the already dead0102 owner. The original
   * lethal producer remains immutable when17AC is correctly overwritten0. */
  struct {uint32_t ledger_a,ledger_b,counter_draw;uint8_t stage;} r702_corpse19;
@@ -58,6 +71,8 @@ gh_actor_motion_status gh_enemy_actor_shutdown_native(gh_enemy_actor *);
 gh_actor_motion_status gh_enemy_actor_release_lights_native(gh_enemy_actor *);
 /* Exact original205368 pending producer; never a raw actor field passport. */
 int gh_enemy203_spawn_effect_request(const gh_actor_model *,const gh_effect_create_call *);
+int gh_enemy_r600_void_death(const gh_actor_model *);
+int gh_enemy_r600_wall_timeout_death(const gh_actor_model *);
 #ifdef __cplusplus
 }
 #endif

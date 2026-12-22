@@ -7152,13 +7152,15 @@ static int r803_shield_collateral_take(const gh_enemy_actor *,const gh_hitarea_o
 static int r802_falling_body_take(const gh_enemy_actor *,const gh_hitarea_object *,const gh_title_player_view *);
 static int r701_em25_body_take(const gh_enemy_actor *,const gh_hitarea_object *,
                                const gh_title_player_view *);
+static int r600_native_falling_body_take(const gh_enemy_actor *,const gh_hitarea_object *,const gh_title_player_view *);
 int gh_enemy_registered_body_collateral_take(const gh_enemy_actor *enemy)
 {
   const gh_title_player_view *source = NULL;
   const int r206 = enemy && !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) &&
                    r206_jump_body_take(enemy, &enemy->hitareas.units[0], source);
   return (enemy && source &&
-          (r802_falling_body_take(enemy, &enemy->hitareas.units[0], source) ||
+          (r600_native_falling_body_take(enemy, &enemy->hitareas.units[0], source) ||
+           r802_falling_body_take(enemy, &enemy->hitareas.units[0], source) ||
            r803_shield_collateral_take(enemy, &enemy->hitareas.units[0], source))) ||
          (enemy && source &&
           (r701_em25_body_take(enemy, &enemy->hitareas.units[0], source) ||
@@ -8037,6 +8039,80 @@ static int r803_em44_body_take(const gh_enemy_actor *enemy, const gh_hitarea_obj
 /* R501's four original EMS[1] actors share actual Give5 collision
  * publication. A wall transition may advance the sender before the
  * previous falling Take is consumed; certify both native C1 forms. */
+static int r600_em01_take19_navigation(const gh_actor_motion *, const uint8_t *);
+static int r600_md4_take19_navigation(const gh_actor_motion *, const uint8_t *);
+/*13C8 body contacts retain the real native C1 independently of the
+ *player counter/dodge selectors, including the MD4 authored zero. */
+static int r600_native_body_receiver_call(const gh_enemy_actor *a)
+{
+  const gh_actor_motion *m = a ? &a->motion.motion : NULL;
+  if (!m || a->stage != 13 || !gh_r600_reinforcement_resource(&m->b) || !owned_reaction_invocation(a) ||
+      !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits ||
+      m->flags != 2u * m->b.model->root.bytes[0x17c3])
+    return 0;
+  if (r600_em01_take19_navigation(m, NULL) || r600_md4_take19_navigation(m, NULL))
+    return 1;
+  const int md0 = gh_r600_md0_dependency(word(m->b.model->root.bytes + 0x564));
+  if (m->blend_frames == 3) {
+    const unsigned base = md0 ? 0x104u : 0x110cu;
+    return (md0 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xf4) ||
+                    gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xfc))) ||
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, base) ||
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, base + 8);
+  }
+  if (m->blend_frames != 10)
+    return 0;
+  static const unsigned plain[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc, 0x50c};
+  static const unsigned tall[] = {0x1134, 0x114c, 0x1158, 0x1164};
+  const unsigned *rows = md0 ? plain : tall;
+  const unsigned count = md0 ? sizeof(plain) / sizeof(*plain) : sizeof(tall) / sizeof(*tall);
+  for (unsigned i = 0; i < count; i++)
+    if (m->motion.offset == word(m->b.resource + rows[i]) &&
+        (m->sequence_offset == word(m->b.resource + rows[i] + 4) ||
+         m->sequence_offset == word(m->b.resource + rows[i] + 8)))
+      return 1;
+  return 0;
+}
+static int r600_native_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                         const gh_title_player_view *source)
+{
+  if (!enemy || !source || !source->bytes || source->size < 0x1978 || !body ||
+      body != &enemy->hitareas.units[0] || !enemy->hitareas.created[0] || !body->bytes ||
+      body->size < 0x64 || body->fallback || body->group != 2 || body->state != enemy->entry.b.init ||
+      word(body->bytes + 0x40) != UINT32_MAX || word(body->bytes + 0x44) != 0x002e0000u ||
+      word(body->bytes + 0x4c) != 10 || word(body->bytes + 0x60) != 3)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *receiver = &enemy->motion.motion;
+  if (!gh_r600_reinforcement_resource(&receiver->b) || receiver->b.model != &e->initialize.model.model ||
+      !owned_reaction_invocation(enemy) || !r600_native_body_receiver_call(enemy))
+    return 0;
+  gh_title_player_view *owner = NULL;
+  const gh_title_player_view *published = NULL;
+  if (gh_hitarea_object_actor(body, &owner) || owner != &e->object.view ||
+      gh_hitarea_object_last_hit_actor(body, &published) || published != source)
+    return 0;
+  const gh_enemy_entry *sender = registered_body_sender(e, source);
+  if (!sender || sender == e || sender->resource.bytes != e->resource.bytes ||
+      sender->resource.file_extent != e->resource.file_extent)
+    return 0;
+  const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
+  const gh_actor_motion *m = &from->motion.motion;
+  const uint32_t state = word(source->bytes + 0x2f4);
+  const int falling = (state & 65535u) == 0x301u && gh_r702_19_bound_recoil(m);
+  const int wall = (state & 65535u) == 0x401u && gh_r702_19_bound_wall(m);
+  if (!gh_r600_reinforcement_resource(&m->b) || m->b.model != &sender->initialize.model.model ||
+      half(source->bytes + 0x54a) || (!falling && !wall) || !m->bound || !m->complete ||
+      !m->sequence_valid || !gh_actor_motion_matches_enemy_call(sender, m, 2, 1, 0) ||
+      !from->hitareas.created[5])
+    return 0;
+  const gh_hitarea_object *give = &from->hitareas.units[5];
+  gh_title_player_view *giver = NULL;
+  return give->bytes && give->size >= 0x50 && !give->fallback && give->group == 1 &&
+         give->state == body->state && !gh_hitarea_object_actor(give, &giver) && giver == source &&
+         word(give->bytes + 0x40) == UINT32_MAX && word(give->bytes + 0x44) == 0x002e0000u &&
+         (word(give->bytes + 0x4c) == 10 || (wall && word(give->bytes + 0x4c) == 1));
+}
 static int r501_native_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                          const gh_title_player_view *source)
 {
@@ -8130,7 +8206,10 @@ static int r803_shield_collateral_take(const gh_enemy_actor *enemy, const gh_hit
 static int r803_shield_collateral_post(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                        const gh_title_player_view *source)
 {
-  if (!r803_shield_collateral_take(enemy, body, source))
+  /* Same real saturated Give2E debit on13C8's MD0/MD4 receivers.
+   * Keep the common before/after HP and native reaction checks below. */
+  if (!r803_shield_collateral_take(enemy, body, source) &&
+      !r600_native_falling_body_take(enemy, body, source))
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes;
   const unsigned before = word(p + 0x17ac), after = half(p + 0x54a);
@@ -8366,7 +8445,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int r702_body=r702_em24_falling_body_take(enemy,body,source)||r702_armed_body;
     const int r702_dead_fall = r702_dead_fall_body_take(enemy, body, source, player)||
       r701_em25_body_take(enemy,body,source);
-    const int r803_body=r802_falling_body_take(enemy,body,source)||r803_shield_collateral_take(enemy,body,source);
+    const int r803_body=r600_native_falling_body_take(enemy,body,source)||
+        r802_falling_body_take(enemy,body,source)||r803_shield_collateral_take(enemy,body,source);
     const int recoil = r803_body || r702_dead_fall || r702_body || r206_body || body_recoil || landed_counter ||
                        (enemy && (r103_heavy_recoil_collateral(enemy, source, power) ||
                                   r200_heavy_recoil_collateral(call, enemy, source, power)));
@@ -10098,8 +10178,10 @@ static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,
     if(block>0||word(player->bytes+0x5fc))return GH_ACTOR_MOTION_OK;
     const unsigned selector=p[0x17b8];
     /* 20DB24/28 heads directly to 20DC54 with a zero choice. */
-    if(!selector&&enemy&&(registered_room363_fall_contact(enemy,p)||registered_em00_square_owner(enemy,p,7)))
-        return GH_ACTOR_MOTION_OK;
+    if (!selector && enemy &&
+        (registered_room363_fall_contact(enemy, p) || registered_em00_square_owner(enemy, p, 7) ||
+         gh_r600_reinforcement_resource(&enemy->motion.motion.b)))
+      return GH_ACTOR_MOTION_OK;
     if(selector!=1&&selector!=2)return stop(frontier,0x20db14);
     uint32_t draw;
     if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))

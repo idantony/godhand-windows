@@ -294,7 +294,9 @@ struct gh_game_services {
  gh_r207_allocation r601_work;gh_object_resource_load r601_load;gh_enemy_ems_set_call r601_set;gh_om_runtime_create r601_spawner;uint32_t r601_frontier;uint8_t r601_stage,r601_route,r601_release_cursor,r601_spawn_cursor;
  gh_r207_allocation r603_work;gh_om_box_item_drop r603_item;gh_at_native_unit r603_messages[5];uint32_t r603_frontier;uint8_t r603_stage,r603_battle_phase,r603_cursor,r603_seen,r603_last,r603_intro_pending,r603_start_done;
  gh_r207_allocation r606_work;uint32_t r606_frontier;uint8_t r606_stage,r606_cursor;
- gh_r207_allocation r600_work;gh_om_runtime_create r600_mount;uint32_t r600_frontier;uint8_t r600_stage,r600_cursor;
+ gh_r207_allocation r600_work;gh_om_runtime_create r600_mount;
+ gh_enemy_ems_set_call r600_mount_spawn;gh_game_title_player *r600_mount_enemy;uint8_t r600_mount_step;
+ uint32_t r600_frontier;uint8_t r600_stage,r600_cursor;
  gh_r207_allocation r604_work;gh_enemy_ems_set_call r604_set;uint32_t r604_frontier;uint8_t r604_stage,r604_release_cursor;
  gh_r207_allocation r300_work;
  gh_object_resource_load r300_load;
@@ -616,7 +618,9 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  s->r300_work=(gh_r207_allocation){0};
  if(s->r600_work.pointer&&gh_heap_release(s->b.assets->heap,s->r600_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
- s->r600_work=(gh_r207_allocation){0};s->r600_mount=(gh_om_runtime_create){0};s->r600_frontier=0;s->r600_stage=s->r600_cursor=0;
+ s->r600_work=(gh_r207_allocation){0};s->r600_mount=(gh_om_runtime_create){0};
+ s->r600_mount_spawn=(gh_enemy_ems_set_call){0};s->r600_mount_enemy=NULL;s->r600_mount_step=0;
+ s->r600_frontier=0;s->r600_stage=s->r600_cursor=0;
  if(s->r606_work.pointer&&gh_heap_release(s->b.assets->heap,s->r606_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_MEMORY,0x30ee08,0);
  s->r606_work=(gh_r207_allocation){0};s->r606_frontier=0;s->r606_stage=s->r606_cursor=0;
@@ -3347,24 +3351,31 @@ static void room_r102_mount_2868(void *context,int32_t argument)
  (void)gh_r102_room_mount_reinforcements_00002900(&s->r102,&s->r102.task_frontier);
 }
 
-static gh_object_step_status room_r102_mount_spawn(gh_game_services *s,uint8_t stamp,
+static int room_r600_mount_registered(gh_game_services *,gh_om_object *);
+static gh_object_step_status room_mount_spawn(gh_game_services *s,uint8_t stamp,
  const float position[3],const float ground[3],uint32_t *frontier)
 {
- gh_r102_room *room=&s->r102;
- if(!room->mount_spawn_step){
-  gh_game_title_player *spawned;
-  if(gh_enemy_ems_set_002952d0(s->enemies,&room->mount_spawn,stamp,&spawned,frontier)){
-   if(!*frontier)*frontier=0x2952d0;
-   return GH_OBJSTEP_UNSUPPORTED;
+  /* Both rooms use 1A7F58. Keep resumable EMS work with the owner of the queue. */
+  const int reinforcement = s->b.work->room == 0x600;
+  gh_enemy_ems_set_call *spawn = reinforcement ? &s->r600_mount_spawn : &s->r102.mount_spawn;
+  gh_game_title_player **pending = reinforcement ? &s->r600_mount_enemy : &s->r102.mount_enemy;
+  uint8_t *step = reinforcement ? &s->r600_mount_step : &s->r102.mount_spawn_step;
+  if (!*step) {
+    gh_game_title_player *spawned;
+    if (gh_enemy_ems_set_002952d0(s->enemies, spawn, stamp, &spawned, frontier)) {
+      if (!*frontier)
+        *frontier = 0x2952d0;
+      return GH_OBJSTEP_UNSUPPORTED;
+    }
+    if (gh_enemy_manager_get_00290868(s->b.init, stamp, pending)) {
+      *frontier = 0x290868;
+      return GH_OBJSTEP_UNSUPPORTED;
+    }
+    *step = 1;
   }
-  if(gh_enemy_manager_get_00290868(s->b.init,stamp,&room->mount_enemy)){
-   *frontier=0x290868;return GH_OBJSTEP_UNSUPPORTED;
-  }
-  room->mount_spawn_step=1;
- }
- if(room->mount_spawn.stamp!=stamp){*frontier=0x1a7f58;return GH_OBJSTEP_ARGUMENT;}
- gh_game_title_player *actor=room->mount_enemy;
- if(room->mount_spawn_step==1){
+ if(spawn->stamp!=stamp){*frontier=0x1a7f58;return GH_OBJSTEP_ARGUMENT;}
+ gh_game_title_player *actor=*pending;
+ if(*step==1){
   if(actor){
    uint32_t handle=0;
    if(gh_enemy_ems_handle_for_actor(s->enemies,actor,&handle)||!handle){
@@ -3377,17 +3388,17 @@ static gh_object_step_status room_r102_mount_spawn(gh_game_services *s,uint8_t s
     *frontier=0x149eb8;return GH_OBJSTEP_UNSUPPORTED;
    }
   }
-  room->mount_spawn_step=2;
+  *step=2;
  }
- if(room->mount_spawn_step==2){
+ if(*step==2){
   if(gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,stamp,frontier))
    return GH_OBJSTEP_UNSUPPORTED;
-  room->mount_spawn_step=3;
+  *step=3;
  }
- if(room->mount_spawn_step==3){
+ if(*step==3){
   if(gh_enemy_ems_set_stamp_keep_00296070(s->enemies,s->b.init,stamp,ground,frontier))
    return GH_OBJSTEP_UNSUPPORTED;
-  room->mount_spawn_step=4;
+  *step=4;
  }
  if(actor){
   if(!actor->view.bytes||actor->view.size<0x550){*frontier=0x295b80;return GH_OBJSTEP_ARGUMENT;}
@@ -3399,19 +3410,23 @@ static gh_object_step_status room_r102_mount_spawn(gh_game_services *s,uint8_t s
  if(gh_enemy_set_data_appearance_00295458(&s->room_state,stamp,0)){
   *frontier=0x295458;return GH_OBJSTEP_UNSUPPORTED;
  }
- room->mount_spawn=(gh_enemy_ems_set_call){0};
- room->mount_enemy=NULL;
- room->mount_spawn_step=0;
+ *spawn=(gh_enemy_ems_set_call){0};
+ *pending=NULL;
+ *step=0;
  return GH_OBJSTEP_OK;
 }
 
-static gh_object_step_status room_r102_mount_release_001a7f58(void *context,gh_om_object *mount,
+static gh_object_step_status room_mount_release_001a7f58(void *context,gh_om_object *mount,
  uint8_t *stage,uint32_t *frontier)
 {
  gh_game_services *s=context;
  *frontier=0;
- if(s->b.work->room!=0x102||s->r102.mount.object!=mount||!mount->view.alias_f0){
-  *frontier=0x1a7f58;return GH_OBJSTEP_ARGUMENT;
+ const int reinforcement = s->b.work->room == 0x600;
+ if (!mount || !mount->view.alias_f0 ||
+     (reinforcement ? !room_r600_mount_registered(s, mount)
+                    : (s->b.work->room != 0x102 || s->r102.mount.object != mount))) {
+   *frontier = 0x1a7f58;
+   return GH_OBJSTEP_ARGUMENT;
  }
  uint8_t *bytes=mount->view.bytes;
  const unsigned first=bytes[0x611];
@@ -3429,8 +3444,13 @@ static gh_object_step_status room_r102_mount_release_001a7f58(void *context,gh_o
   const unsigned index=(first+i)%16;
   uint8_t *stamp=bytes+0x600+index;
   if(*stamp==UINT8_MAX)continue;
-  if(*stamp<0x20||*stamp>0x22){*frontier=0x2952d0;return GH_OBJSTEP_UNSUPPORTED;}
-  const gh_object_step_status status=room_r102_mount_spawn(s,*stamp,position,ground,frontier);
+  /* REL1578 queues four passes over stamps 1B..1E. Do not collapse
+   * duplicates here. 2952D0 decides whether the actor already exists. */
+  if (reinforcement ? (*stamp < 0x1b || *stamp > 0x1e) : (*stamp < 0x20 || *stamp > 0x22)) {
+    *frontier = 0x2952d0;
+    return GH_OBJSTEP_UNSUPPORTED;
+  }
+  const gh_object_step_status status = room_mount_spawn(s, *stamp, position, ground, frontier);
   if(status)return status;
   *stamp=UINT8_MAX;
   bytes[0x611]=(uint8_t)index;
@@ -10800,18 +10820,26 @@ static int room_r600_escaping(gh_game_services *s, unsigned *count, uint32_t *pc
 }
 /* Original OM53 1A7EC0/1A7F20 are queue leaves. The real mount Move,
  * not this task, consumes these stamps and creates the actual passengers. */
-static int room_r600_mount_queue(gh_game_services *s, unsigned stamp, int release, uint32_t *pc)
+static int room_r600_mount_registered(gh_game_services *s, gh_om_object *o)
 {
-  gh_om_object *o = s->r600_mount.object;
   void *registered = NULL;
-  if (!s->r600_work.pointer || !o || !o->runtime_created || o->runtime_kind != 0x353 || o->stage != 4 ||
+  if (s->r600_mount.object != o || !s->r600_work.pointer || !o || !o->runtime_created || o->runtime_kind != 0x353 || o->stage != 4 ||
       !o->registered || !o->initialization || o->initialization->stage != 4 || !o->view.bytes ||
-      o->view.size < 0x616 || o->view.original_vtable214 != 0x4275c8 ||
+      o->view.size < 0x62a || o->view.original_vtable214 != 0x4275c8 ||
       u32(o->view.bytes + 0x214) != 0x4275c8 || u32((uint8_t *)s->r600_work.pointer + 0x14c) != o->handle ||
       gh_room_object_lookup(&s->pools, o->handle, GH_ROOM_OBJECT_OM, &s->om_factory, &registered) ||
       registered != o || !o->resource_manager || !o->resource.file_extent_known ||
       gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
                                       o->resource.file_extent)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int room_r600_mount_queue(gh_game_services *s, unsigned stamp, int release, uint32_t *pc)
+{
+  gh_om_object *o = s->r600_mount.object;
+  if (!room_r600_mount_registered(s, o)) {
     *pc = release ? 0x1a7f20 : 0x1a7ec0;
     return 1;
   }
@@ -16100,7 +16128,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
   *The caught actor retains the originalC5C C1 until4C initialization. */
  const int em4f_grab = argument == 0 && enemy && enemy->entry.b.work == s->b.work &&
                        enemy->entry.b.init == s->b.init && enemy->stage == 13 && enemy->entry.published &&
-                       gh_r805_em4f_attack_binding(&enemy->motion.motion.b) &&
+                       (gh_r805_em4f_attack_binding(&enemy->motion.motion.b) ||
+                        gh_r702_md2_binding(&enemy->motion.motion.b)) &&
                        u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4c00u &&
                        gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
                        enemy->motion.motion.blend_frames == 10 &&
@@ -17501,7 +17530,9 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     live.actor!=&entry->object||!live.move202||live.move202->enemy!=enemy||
     &live.move202->death_drop!=drop||live.move202->death_item!=kind||
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
- if((s->b.work->room==0x702&&entry->request.object_kind==0x21e)||
+ if((s->b.work->room==0x600&&entry->request.object_kind==0x20d&&
+     gh_enemy_stage6_is_cem00_entry(&entry->request,0x600))||
+    (s->b.work->room==0x702&&entry->request.object_kind==0x21e)||
     (s->b.work->room==0x701&&entry->request.object_kind==0x21d))
   return gh_enemy_r702_take19_selected_drop(live.move202,enemy,kind)?1:-1;
  /* 2925EC..292610 chooses currency independently of room/dependency.
@@ -18088,7 +18119,7 @@ static gh_om_frame_runtime room_om_runtime(gh_game_services *s)
    .fragment_atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL,
    .action_buttons=&s->action_buttons,.resolve_actor=om_canopy_actor,.scene_tables=&s->scene_tables,
    .drop_item=om_box_drop_item_002923e8,.award_item=om_item_award_001c2408,
-   .mount_release=room_r102_mount_release_001a7f58};
+   .mount_release=room_mount_release_001a7f58};
 }
 
 gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services*s,uint32_t handle,

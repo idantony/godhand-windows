@@ -15,6 +15,43 @@ int main(int argc,char**argv){
  C(argc==2&&manager);C(gh_disc_open(argv[1],&d)==GH_DISC_OK);language=asset(d,"etc/core_usa.bin",&n);C(gh_bundle_open(language,n,&lang)==GH_BUNDLE_OK);C(gh_font_initialize(&font,&lang,1)==GH_FONT_OK);C(gh_menu_load_tables_002ae990(&menu,&lang)==GH_MENU_OK);C(gh_id_find_language_data(&lang,&idd)==GH_MENU_OK);C(gh_id_system_init_002acc70(manager,&idd)==GH_MENU_OK);
  save=asset(d,"id/local/US/idsavecore_US.idd",&n);idd.bytes=save;idd.size=n;C(gh_id_set_data_002accf8(manager,11,&idd)==GH_MENU_OK);C(gh_id_runtime_create(manager,1,&runtime)==GH_ID_OK);C(gh_id_base_initialize_002a9ea0(runtime,&object,11,0,NULL,NULL,&original)==GH_ID_OK);C(gh_packed_message_bind(&object,manager,&font,&packed,&lang,1,11,1,&original)==GH_ID_OK);
  elfsize=(size_t)gh_disc_boot_elf_size(d);C(elfsize>0&&elfsize<8*1024*1024);elf=malloc(elfsize);C(elf);C(gh_disc_read_boot_elf(d,0,elf,elfsize)==GH_DISC_OK);C(gh_id_text_palette_from_elf(elf,elfsize,&context.palette)==GH_ID_OK);
+ /* 146978 supplies a live bank3 name for 30F0. The inner B602
+  * run restores the original palette before the suffix. */
+ {
+   gh_id_base scroll = {0};
+   scroll.resource_number = 1;
+   gh_id_entry text = {0};
+   text.kind = 2;
+   text.message = 0x30f0;
+   text.b89 = 1;
+   text.b8b = 4;
+   text.draw_x = 56;
+   text.draw_y = 45;
+   text.draw_scale_x = .8f;
+   text.draw_scale_y = 1;
+   menu.current_message = 0x30ed;
+   C(gh_id_text_prepare(&scroll, &text, &menu, &packed, &font, &context, glyphs, 512, &result) == GH_ID_OK);
+   C(result.glyph_count == 20 && result.icon_count == 0 && result.line_count == 1);
+   uint32_t highlight, ordinary;
+   memcpy(&highlight, context.palette.bytes + 6 * 20 + 3 * 4, 4);
+   memcpy(&ordinary, context.palette.bytes + 6 * 20, 4);
+   C(glyphs[0].code == 0x4b && glyphs[9].code == 0x38 && glyphs[10].code == 0x35);
+   for (size_t i = 0; i < 20; i++) {
+     C(glyphs[i].quad.rgba == (i < 10 ? highlight : ordinary));
+     if (i)
+       C(glyphs[i].x > glyphs[i - 1].x);
+   }
+   menu.current_message = 0x30e9;
+   C(gh_id_text_prepare(&scroll, &text, &menu, &packed, &font, &context, glyphs, 512, &result) == GH_ID_OK);
+   C(result.glyph_count == 24 && glyphs[0].code == 0x43 && glyphs[13].code == 0x4d &&
+     glyphs[14].code == 0x35);
+   menu.current_message = 0x30f0;
+   C(gh_id_text_prepare(&scroll, &text, &menu, &packed, &font, &context, glyphs, 512, &result) ==
+     GH_ID_UNSUPPORTED);
+   menu.current_message = 0;
+   C(gh_id_text_prepare(&scroll, &text, &menu, &packed, &font, &context, glyphs, 512, &result) ==
+     GH_ID_UNSUPPORTED);
+ }
  /* Real R501 ID18 text uses the room bank1, never the MC packed cursor. */
  {
    size_t room_bytes;

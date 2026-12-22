@@ -615,6 +615,13 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
                                 p[0x2f6] == 1 && !p[0x2f7] && (dependency==0x21f?r703_em1f_attack_owner(s,p,1):em42_attack_owner(s,p)) &&
                                 return_motion->motion.frames &&
                                 card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10);
+    /*21F878 ->21F8B8 returns every ended native201 default melee row.
+     * Reuse the same R600 resource/call owner as21A538, not a stamp list. */
+    const int r600_melee_end =
+        s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && s->state71_exit && mode == 0x1500 &&
+        p[0x2f6] == 1 && !p[0x2f7] && r600_em01_attack_owner(s, p) && return_motion->motion.frames &&
+        !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac));
     /*21F8B8 returns the actual ended EM1E/MD4 attack to2705D8. */
     const int r702_md2_attack_end =
         dependency == 0x20d && s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&
@@ -682,10 +689,15 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         gh_r806_melee_parameters(&return_motion->b, return_motion->motion.offset,
                                  return_motion->sequence_offset, return_motion->start_frame_bits,
                                  return_motion->blend_frames, return_motion->flags);
-    const int stage2_landed=s->substate67_stage==70&&word(p+0x2f4)==0x37500u&&
-        (wall_jump75_owner(s,p)||r203_jump75_owner(s,p)||r202_jump75_owner(s,p))&&return_motion->motion.frames&&
-        card_attack_ended(return_motion,p,return_motion->motion.frames,0)&&
-        number(word(p+0x16e4))>=150&&number(word(p+0x16e4))<300;
+    const int stage2_landed =
+        s->substate67_stage == 70 && word(p + 0x2f4) == 0x37500u &&
+        (wall_jump75_owner(s, p) || r203_jump75_owner(s, p) || r202_jump75_owner(s, p) ||
+         (s->pending_ai_pc == 0x240548 && r600_mount_passenger(enemy) &&
+          completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+          bound_recovery_row(s, dependency == 0x21a ? 0x1114 : 0x10c))) &&
+        return_motion->motion.frames &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames, 0) &&
+        number(word(p + 0x16e4)) >= 150 && number(word(p + 0x16e4)) < 300;
     if (!(s->pending_ai_pc == 0x22fae0 && s->substate67_stage == 204 &&
           gh_enemy_r704_model(s->runtime.motion->b.model) && completed_registered_motion_call(s, 0, 3, 0) &&
           !p[0x17c3] && bound_attack_pair(s, (const uint16_t[]){0x3908, 0x380c}, 2)) &&
@@ -795,7 +807,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_rear_return &&
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !r805_em4f_hold_escape_return && !registered_hold_return &&
-        !r600_walk_return && !registered_flip_return && !registered_getup_return &&
+        !r600_melee_end && !r600_walk_return && !registered_flip_return && !registered_getup_return &&
         !registered_chase_return && !r803_shield_chase_return && !r804_chase_return && !r702_chase_return &&
         !r702_armed_chase_return && !registered_reaction_return && !paired_grab_attempt_return &&
         !registered_counter_return &&

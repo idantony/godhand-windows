@@ -3,6 +3,7 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r802_take19.h"
+#include "game_actor_motion_r701_walk.h"
 #include <string.h>
 static inline uint32_t gh_r402_short_word(const uint8_t *p)
 {
@@ -26,6 +27,35 @@ static inline int gh_r802_short_lender(const gh_actor_model *m)
 static inline int gh_r402_short_lender(const gh_actor_model *m)
 {
   if(gh_r802_short_lender(m))return 1;
+  /*439DC0[228-202]=234DE0, matching201's original MD0 underflow. */
+  if (m && m->enemy_entry && m->motion_owner && m->motion_owner->b.model == m &&
+      gh_r600_reinforcement_resource(&m->motion_owner->b) &&
+      gh_r600_md0_dependency(gh_r402_short_word(m->root.bytes + 0x564)) && !m->root.bytes[0x17c3])
+    return 1;
+  /* R600 REL13C8 runtime201 underflows234DA8 to the same MD0
+   * 50C/518/520/538 family. Validate its actual acquired lender. */
+  if (m && m->enemy_entry && m->motion_owner && m->motion_owner->b.model == m && m->work &&
+      m->work->room == 0x600) {
+    const gh_enemy_entry *r = m->enemy_entry;
+    gh_bundle_entry native_md;
+    const uint8_t *p = m->root.bytes;
+    if (r->b.work == m->work && m == &r->initialize.model.model && m->native_identity == m &&
+        r->request.object_kind == 0x20d && r->request.dependency_kind == 0x201 &&
+        !r->request.dependency_flags && r->request.entry_number >= 0x14 &&
+        r->request.entry_number <= 0x19 && !r->request.appearance && r->request.flags == 0x44020000u &&
+        gh_enemy_stage6_is_cem00_entry(&r->request, 0x600) && !r->initialize.model.occurrence &&
+        m->part_count == 30 && p && m->root.size >= 0x1978 && p == r->object.view.bytes &&
+        gh_r402_short_word(p + 0x564) == 0x201 && (gh_r402_short_word(p + 0x2fc) >> 16) == 0x20d &&
+        p[0x640] == r->request.entry_number && !p[0x641] && !p[0x1650] &&
+        p[0x1651] == r->request.entry_number && !p[0x17c3] &&
+        gh_r402_short_word(p + 0x1644) == r->request.flags && gh_r402_short_word(p + 0x1648) == 0x201 &&
+        !gh_r402_short_word(p + 0x164c) && gh_enemy_entry_model_has_registered_resource(m) &&
+        r->resource.kind == 0x20d && r->resource.file_extent_known && r->resource.file_extent == 5121344u &&
+        r->resource.file_extent <= r->resource.size &&
+        !gh_enemy_bundle_find(r->resource.bytes, r->resource.file_extent, "MD", 0, &native_md) &&
+        native_md.bytes == m->script.bytes && native_md.size == m->script.size)
+      return 1;
+  }
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   gh_bundle_entry md;
   if (!e || !m->work || m->work->room != 0x402 || e->b.work != m->work || m != &e->initialize.model.model ||

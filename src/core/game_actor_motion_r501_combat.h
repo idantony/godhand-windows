@@ -67,7 +67,7 @@ static inline int gh_r501_combat_pair(const gh_actor_motion *m, const uint8_t *i
 }
 static inline int gh_r501_square_result(const gh_actor_motion *m)
 {
-  if (!gh_r501_combat_pair(m, NULL))
+  if (!gh_r501_combat_pair(m, NULL)&&!gh_r600_square_call(m))
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
   return gh_r701_word(p + 0x2f4) == 2 && !p[0x54a] && !p[0x54b] && gh_r701_word(p + 0x17ac) > 0 &&

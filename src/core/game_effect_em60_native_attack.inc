@@ -1,0 +1,102 @@
+/* Original EM60 second EFF at own directory3030, canonical B8:6..15.
+ * Capture native provenance once; later AI changes do not invent a row. */
+static unsigned em60_attack_count(unsigned index)
+{
+  static const uint8_t counts[] = {8, 8, 4, 4, 21, 21, 14, 14, 3, 3};
+  return index >= 6 && index <= 15 ? counts[index - 6] : 0;
+}
+static int em60_attack_row(const gh_game_effects *owner, unsigned index, gh_effect_view row)
+{
+  unsigned count = em60_attack_count(index);
+  if (!count || !row.bytes || row.size != 0x2f0)
+    return 0;
+  gh_effect_view est;
+  if (lookup_est(owner, 0xb8, index, &est) || !est.bytes || est.size != 16 + count * 0x2f0 ||
+      w(est.bytes + 4) != count)
+    return 0;
+  unsigned j = 0;
+  for (; j < count; j++)
+    if (row.bytes == est.bytes + 16 + j * 0x2f0)
+      break;
+  if (j == count)
+    return 0;
+  static const uint64_t hashes[10][21] = {
+      {UINT64_C(0x4725d6dfc6e131ca), UINT64_C(0x77f871a433f7b57a), UINT64_C(0x228363ce3448fba),
+       UINT64_C(0xa167e5031e087453), UINT64_C(0x58aba4de640166d1), UINT64_C(0xc6ae765190872827),
+       UINT64_C(0xfa3d44c85a72b053), UINT64_C(0x3bff5a01c8910c0f)},
+      {UINT64_C(0x12672fd864fd5e7e), UINT64_C(0x568dc53ebf559586), UINT64_C(0xffd36c2ed7c665d6),
+       UINT64_C(0x8b472524ba252006), UINT64_C(0x78d1dea73d24fc4a), UINT64_C(0x4fe27fb5c70d94ef),
+       UINT64_C(0x90bb29397004b1e3), UINT64_C(0x756a516413979287)},
+      {UINT64_C(0xf37bc8ebdfe5c22f), UINT64_C(0x35114d55da08b33d), UINT64_C(0xc93e483cb682d91),
+       UINT64_C(0xdd308bbabb930c22)},
+      {UINT64_C(0x75c0892584cd6f7d), UINT64_C(0x35114d55da08b33d), UINT64_C(0x5d85076cc3885b28),
+       UINT64_C(0x39f3a68d1417c79a)},
+      {UINT64_C(0x634a494b8d120601), UINT64_C(0xd0ef4b5613957fca), UINT64_C(0x86db35669a80d2db),
+       UINT64_C(0x76d4021359579ffa), UINT64_C(0x8f9fb4ff1c920051), UINT64_C(0xef33f948d04b59dc),
+       UINT64_C(0x5199352323249676), UINT64_C(0x472ba8c05895cd3d), UINT64_C(0xfad798e2f8d25adf),
+       UINT64_C(0x9c003c6e431442cc), UINT64_C(0xd3eb7be0852f1df6), UINT64_C(0x6b7d63b44b714f78),
+       UINT64_C(0xaeda2b857fee8cd8), UINT64_C(0x4f2bdc6aa2056419), UINT64_C(0xaa0f0a7a360121e3),
+       UINT64_C(0x78029447d173774),  UINT64_C(0x707ce6612f4e372d), UINT64_C(0xcd0fe9fe77faf6da),
+       UINT64_C(0x1edd5536d80f7025), UINT64_C(0x550e0d1e1838b18c), UINT64_C(0x4876d5f8511ecf47)},
+      {UINT64_C(0x634a494b8d120601), UINT64_C(0xd0ef4b5613957fca), UINT64_C(0x86db35669a80d2db),
+       UINT64_C(0x76d4021359579ffa), UINT64_C(0x8f9fb4ff1c920051), UINT64_C(0xef33f948d04b59dc),
+       UINT64_C(0x5199352323249676), UINT64_C(0x472ba8c05895cd3d), UINT64_C(0x6c4402cb0c9ffd2f),
+       UINT64_C(0x16602ff9ce7d691c), UINT64_C(0xf72ac3e816fc7f46), UINT64_C(0x37e67f5a84971e68),
+       UINT64_C(0x2aea99b1cc220c18), UINT64_C(0x3cb4f2406376adf1), UINT64_C(0xd6ac54634093a313),
+       UINT64_C(0xf991685af1ff0ac4), UINT64_C(0x1517927d023f5eb9), UINT64_C(0x118a2a25552f6f4a),
+       UINT64_C(0x495cbb49387fb761), UINT64_C(0x9e22cb9d947a136c), UINT64_C(0xe24bc767e620dabf)},
+      {UINT64_C(0x8ff5775a9bf1d0fc), UINT64_C(0x7f18e8b1d63f7a4c), UINT64_C(0x5201b415015f3e19),
+       UINT64_C(0x59d7d77327cf1dce), UINT64_C(0x4448bb8cb9531271), UINT64_C(0x3fe1eae24041936b),
+       UINT64_C(0xcdfe3e71dbe031c2), UINT64_C(0x772eab3b262e1712), UINT64_C(0x1f905edd20b4a711),
+       UINT64_C(0xa549978d11328000), UINT64_C(0x4eb627bafd706863), UINT64_C(0x1a99f6cbc5d6270),
+       UINT64_C(0x761f214e01049d65), UINT64_C(0xcc5d783c113aa8db)},
+      {UINT64_C(0xfcb20dca8a8a923b), UINT64_C(0x46a729eebb64d66e), UINT64_C(0xf547ea488a363ad5),
+       UINT64_C(0x59d7d77327cf1dce), UINT64_C(0x7611333017085a11), UINT64_C(0xe1403dc18470ff0b),
+       UINT64_C(0xe26c20fda1279a86), UINT64_C(0x6c06fe014a85f968), UINT64_C(0x9040ccdcb595acb1),
+       UINT64_C(0x6c810b7e0f88bdc2), UINT64_C(0x84112cea81eba9a9), UINT64_C(0xdd0b1220f0483966),
+       UINT64_C(0xcbb04310401f17d5), UINT64_C(0xe44ed2931dc8b1b5)},
+      {UINT64_C(0x9b356223eea4a63c), UINT64_C(0x21362c79c12fb80a), UINT64_C(0xe55eb4c9e8cf0715)},
+      {UINT64_C(0xcb845a15b0447256), UINT64_C(0xf65e62ea74d4f5a3), UINT64_C(0x8406d8e5a35f50a)}};
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (unsigned k = 0; k < 0x2f0; k++)
+    hash = (hash ^ row.bytes[k]) * UINT64_C(1099511628211);
+  return hash == hashes[index - 6][j];
+}
+static int em60_attack_emitter_bound(const gh_game_effects *e, const gh_effect_emitter_view *v)
+{
+  if (!e || !e->native || e->native->owner != e || !v || !v->initialized || !v->payload ||
+      v->payload_size != 0x260 || v->creator != e || v->creator_identity != e->native->identity ||
+      v->actor != v->selector || !v->model || !v->part || !v->record.bytes || v->record.size != 0x2f0)
+    return 0;
+  unsigned tag = w(v->payload + 0x18c);
+  if ((tag & 65535u) != 0xb8 || !em60_attack_count(tag >> 16))
+    return 0;
+  uintptr_t at = (uintptr_t)v->payload, base = (uintptr_t)e->native->emitters;
+  if (at < base || at - base >= 256u * 0x260u || (at - base) % 0x260u)
+    return 0;
+  const emitter_metadata *m = e->native->slots + (at - base) / 0x260u;
+  return m->associated && m->initialized && !m->quiesced && m->serial == v->serial &&
+         m->record == v->record.bytes && m->actor == v->actor && m->selector == v->selector &&
+         m->model == v->model && m->provider_model == v->model &&
+         late_part_owner_live(&m->r203_owner, &m->source, m->provider_model, v->actor, 4) &&
+         m->part_index == v->record.bytes[0xbe] && m->part_index < v->model->part_count &&
+         v->part == v->model->parts + m->part_index && v->part->handle == m->part_handle &&
+         em60_attack_row(e, tag >> 16, v->record);
+}
+static int em60_attack_esp_bound(const gh_game_effects *e, const gh_effect_esp_view *v)
+{
+  if (!e || !e->native || e->native->owner != e || !v || !v->payload || v->payload_size != 0x400 ||
+      v->creator_identity != e->native->identity)
+    return 0;
+  uintptr_t at = (uintptr_t)v->payload, base = (uintptr_t)e->native->esp;
+  if (at < base || at - base >= 1024u * 0x400u || (at - base) % 0x400u)
+    return 0;
+  const esp_metadata *m = e->native->esps + (at - base) / 0x400u;
+  unsigned tag = m->object_profile;
+  return (tag & 65535u) == 0xb8 && em60_attack_count(tag >> 16) && m->associated && !m->quiesced &&
+         m->serial == v->serial && m->actor == v->actor && m->selector == v->selector &&
+         v->actor == v->selector && m->record.bytes == v->record.bytes && m->type == v->type &&
+         v->record.bytes && v->type == v->record.bytes[0x133] &&
+         late_part_owner_live(&m->r203_owner, &m->source, m->heat_model, v->actor, 4) &&
+         em60_attack_row(e, tag >> 16, v->record) && (!m->initialized || w(v->payload + 0x23a) == tag);
+}

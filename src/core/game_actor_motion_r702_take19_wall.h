@@ -3,9 +3,9 @@
 #include "game_actor_motion_r702_lethal19.h"
 static inline int gh_r702_19_wall_scope(const gh_actor_motion_bindings *b)
 {
-  /* 43F110 and its three companion tables select the same wall
-   * clips for the two rooms. Preserve the original registered Take19. */
-  if (!gh_r501_em17_resource(b) && !gh_r600_md4_take19(b) && !gh_r803_native_take19_binding(b) && !gh_r802_take19_binding(b) &&
+  /* The EM0D reinforcements share the wall selector. MD0 enters from
+   * 548/550/558 and MD4 retains its own flight rows before the handoff. */
+  if (!gh_r501_em17_resource(b) && !gh_r600_reinforcement_resource(b) && !gh_r803_native_take19_binding(b) && !gh_r802_take19_binding(b) &&
       !gh_stage7_take19_em24(b) && !gh_stage7_take19_em25(b) &&
       !(gh_r702_native_binding(b) && (gh_r702_armed_binding(b) || gh_r702_plain_binding(b))))
     return 0;

@@ -45,18 +45,20 @@ static int r600_reinforcement_owner(const gh_enemy202_move *s, const uint8_t *p)
       !registered_stage6_owner(s, p) || !registered_own_motion_resource(s))
     return 0;
   const gh_enemy_request *r = &s->enemy->entry.request;
-  if (r->object_kind != 0x20d || r->entry_number < 0x14 || r->entry_number > 0x19 || r->appearance ||
+  if (r->object_kind != 0x20d ||
+      !((r->entry_number>=20&&r->entry_number<=25&&!r->appearance)||
+        (r->entry_number>=27&&r->entry_number<=30&&r->appearance==6)) ||
       r->flags != 0x44020000u || s->enemy->timers.held || word(p + 0x6ec) || word(p + 0x6f0))
     return 0;
   const unsigned dep = word(p + 0x564);
-  return dep == 0x201 || dep == 0x21a || dep == 0x22c;
+  return gh_r600_md0_dependency(dep) || dep == 0x21a || dep == 0x22c;
 }
 static unsigned r600_reinforcement_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r600_reinforcement_owner(s, p) || (word(p + 0x16c4) != 2 && word(p + 0x16c4) != 6))
     return 0;
   switch (word(p + 0x564)) {
-  case 0x201:
+  case 0x201:case 0x228:
     return 0xc0;
   case 0x21a:
   case 0x22c:

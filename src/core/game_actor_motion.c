@@ -2394,6 +2394,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_mixed_app35.h"
 #include "game_actor_motion_r805_arrival.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r600_mount.h"
 #include "game_actor_motion_r701_em26_pair.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
@@ -2526,6 +2527,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
    return 1;
  if (gh_r802_step_parameters(b, motion, candidate, start, blend, flags))
    return 1;
+ if(gh_r600_mount_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r501_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;

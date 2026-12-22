@@ -1,6 +1,7 @@
 #ifndef GH_R702_LETHAL19_DEATH_H
 #define GH_R702_LETHAL19_DEATH_H
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_enemy_actor.h"
 /*443AC0[224-205]=25EA54: one draw selects1760/1768.
  *25EB20 binds blend five/raw t1 zero (release). */
 /* 25E790 uses the default 338/340 pair for the plain EM01
@@ -20,7 +21,7 @@ static inline unsigned gh_r702_body_death_base(const gh_actor_motion_bindings *b
     return 0x338;
   /*443AC0:201 defaults25E8A0;21A/22C select25EAF0. */
   if (gh_r600_reinforcement_resource(b))
-    return gh_r702_word(b->model->root.bytes + 0x564) == 0x201 ? 0x338 : 0x1338;
+    return gh_r600_md0_dependency(gh_r702_word(b->model->root.bytes + 0x564)) ? 0x338 : 0x1338;
   const unsigned stamp = b->model->enemy_entry->request.entry_number;
   if ((stamp == 6 || stamp == 9) && gh_r702_plain_binding(b))
     return 0x338;
@@ -41,8 +42,9 @@ static inline int gh_r702_body_death_parameters(const gh_actor_motion_bindings *
   return (state == 2 || state == 0x202) && !p[0x2f7] && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&
          flags == 2u * p[0x17c3] && gh_r702_word(p + 0x17ac) > 0 && gh_r702_word(p + 0x17ac) <= 10 &&
          (gh_r702_word(p + 0x17b4) == 10 ||
-          (gh_r600_reinforcement_resource(b) && gh_r702_word(p + 0x17b4) == 1 &&
-           gh_r702_word(p + 0x17ac) == 1) ||
+          (gh_r600_reinforcement_resource(b) &&
+           (gh_r702_word(p + 0x17b4) == 1 || gh_r702_word(p + 0x17b4) == 3 || gh_r702_word(p + 0x17b4) == 4) &&
+           gh_r702_word(p + 0x17ac) <= gh_r702_word(p + 0x17b4)) ||
           (gh_r501_em17_resource(b) && (gh_r702_word(p + 0x17b4) == 3 || gh_r702_word(p + 0x17b4) == 4) &&
            gh_r702_word(p + 0x17ac) <= gh_r702_word(p + 0x17b4))) &&
          /*443AC0[225-205]->25EAF0 selects1338/1340 with one MT.
@@ -55,6 +57,26 @@ static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b,
                                               uint16_t flags)
 {
   if(gh_r702_body_death_parameters(b,motion,sequence,start,blend,flags))return 1;
+  if (b && b->model && gh_enemy_r600_wall_timeout_death(b->model)) {
+    const uint8_t *p = b->model->root.bytes;
+    if ((gh_r702_word(p + 0x2f4) & 65535u) == 0x202u && p[0x2f7] <= 1 && !p[0x54a] && !p[0x54b] && !start &&
+        blend == 5 && p[0x17c3] <= 1 && flags == 2u * p[0x17c3]) {
+      if (gh_r600_md0_dependency(gh_r702_word(p + 0x564)))
+        return gh_r702_pair(b, motion, sequence, 0x370) || gh_r702_pair(b, motion, sequence, 0x378) ||
+               gh_r702_pair(b, motion, sequence, 0x380) || gh_r702_pair(b, motion, sequence, 0x388);
+      return gh_r702_pair(b, motion, sequence, 0x1390) || gh_r702_pair(b, motion, sequence, 0x1398);
+    }
+  }
+  if (b && b->model && gh_enemy_r600_void_death(b->model)) {
+    const uint8_t *p = b->model->root.bytes;
+    if ((gh_r702_word(p + 0x2f4) & 65535u) == 0x202u && p[0x2f7] <= 1 && !p[0x54a] && !p[0x54b] && !start &&
+        blend == 5 && p[0x17c3] <= 1 && flags == 2u * p[0x17c3]) {
+      if (gh_r702_word(p + 0x564) == 0x201)
+        return gh_r702_pair(b, motion, sequence, 0x370) || gh_r702_pair(b, motion, sequence, 0x378) ||
+               gh_r702_pair(b, motion, sequence, 0x380) || gh_r702_pair(b, motion, sequence, 0x388);
+      return gh_r702_pair(b, motion, sequence, 0x1390) || gh_r702_pair(b, motion, sequence, 0x1398);
+    }
+  }
   if (!gh_stage7_take19_owner(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;

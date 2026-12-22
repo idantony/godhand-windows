@@ -60,11 +60,20 @@ static inline int gh_r702_19_recoil_parameters(const gh_actor_motion_bindings *b
   if (!gh_stage7_take19_owner(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;
-  if (gh_r702_word(p + 0x2f4) % 0x10000u != 0x301 || p[0x2f6] > 3 || p[0x2f7] || p[0x54a] || p[0x54b] ||
+  if (gh_r702_word(p + 0x2f4) % 0x10000u != 0x301 ||
+      (p[0x2f6]>3&&!(gh_r600_reinforcement_resource(b)&&p[0x2f6]<=5)) || p[0x2f7] || p[0x54a] || p[0x54b] ||
       !gh_r702_word(p + 0x17ac) || (gh_r702_word(p + 0x17b4) != 10 && gh_r702_word(p + 0x17b4) != 20) ||
       gh_r702_word(p + 0x17ac) > gh_r702_word(p + 0x17b4) || p[0x17c3] > 1 || start ||
       flags != 2u * p[0x17c3])
     return 0;
+  /*24F690..24F6CC: off-ground phase2 retains its flight C1 as4/5.
+   *2507A4/B4 never binds a landing until the actual ground bit returns. */
+  if (gh_r600_reinforcement_resource(b) && p[0x2f6] >= 4) {
+    const unsigned base = gh_r600_md4_take19(b) ? 0x1270u : 0x548u;
+    return blend == 2 &&
+           (gh_r702_pair(b, motion, sequence, base) || gh_r702_pair(b, motion, sequence, base + 8) ||
+            gh_r702_pair(b, motion, sequence, base + 16));
+  }
   if (gh_r605_em11_resource(b)) {
     if (blend == 2 && p[0x2f6] <= 2)
       return gh_r702_pair(b, motion, sequence, 0xe3c) || gh_r702_pair(b, motion, sequence, 0xe44) ||

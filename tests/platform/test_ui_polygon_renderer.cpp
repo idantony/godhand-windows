@@ -65,6 +65,38 @@ int main(int argc,char**argv){C(argc==2||argc==3);gh_disc*d;C(gh_disc_open(argv[
  std::vector<unsigned char> clear(512*448*4);const size_t recovery_fragments=oracle(clear,recovery.polygon,recovery_texture);
  C(recovery_fragments>100);
  C(gh_id_base_release_002aa078(r,&action,&ret,&reclaimed)==GH_ID_OK&&reclaimed);
+ // R600 observed2AAEF0, base29/resource1: actual item16 T32 atlas.
+ // Keep the live offscreen geometry, then translate a second fixture only
+ // to exercise positive coverage against the existing independent oracle.
+ gh_id_base limb = {};
+ C(gh_id_base_initialize_002a9ea0(r, &limb, 1, 29, nullptr, nullptr, &ret) == GH_ID_OK && ret == 1 &&
+   limb.entry_count);
+ gh_id_entry limb_entry = limb.entries[0];
+ C(limb_entry.source_index == 0 && limb_entry.kind == 0 && limb_entry.b8a == 1 && limb_entry.b8b == 15 &&
+   limb_entry.b89 == 0 && limb_entry.f68 == 18 && limb_entry.f6c == 90);
+ limb_entry.draw_x = 35;
+ limb_entry.draw_y = -40;
+ limb_entry.draw_scale_x = limb_entry.draw_scale_y = 1;
+ limb_entry.draw_rotation = .864658296f;
+ limb_entry.f80 = 1;
+ limb_entry.color = 0x80808080;
+ limb_entry.f70[0] = limb_entry.f70[1] = 0;
+ limb_entry.f70[2] = .139999956f;
+ limb_entry.f70[3] = .696250558f;
+ gh_ui_polygon_item limb_offscreen = {}, limb_visible = {};
+ C(gh_id_texture_polygon_prepare(manager.get(), &limb, &limb_entry, &limb_offscreen.polygon) == GH_ID_OK);
+ const gh_id_texture &limb_atlas = limb_offscreen.polygon.texture;
+ C(limb_atlas.width == 128 && limb_atlas.height == 128 && limb_atlas.tex0 == GH_ID_PAD_ICON_TEX0 &&
+   limb_atlas.source.offset == 0x1fd20 && limb_atlas.source.size == 0x45e0);
+ std::vector<unsigned char> limb_pixels(128 * 128 * 4), limb_clear(512 * 448 * 4);
+ C(gh_id_polygon_texture_rgba(&limb_atlas, limb_pixels.data(), limb_pixels.size()) == GH_ID_OK);
+ C(oracle(limb_clear, limb_offscreen.polygon, limb_pixels) == 0);
+ limb_entry.draw_x += 200;
+ limb_entry.draw_y += 220;
+ C(gh_id_texture_polygon_prepare(manager.get(), &limb, &limb_entry, &limb_visible.polygon) == GH_ID_OK);
+ const size_t limb_fragments = oracle(limb_clear, limb_visible.polygon, limb_pixels);
+ C(limb_fragments > 0);
+ C(gh_id_base_release_002aa078(r, &limb, &ret, &reclaimed) == GH_ID_OK && reclaimed);
  if(argc==3&&!std::strcmp(argv[2],"--cpu-only")){
   C(gh_id_base_release_002aa078(r,&b,&ret,&reclaimed)==GH_ID_OK&&reclaimed&&gh_id_runtime_destroy(r)==GH_ID_OK);
   std::printf("PASS actual rotated recovery prompt 128x64 PSMT8 CPU packet and %zu oracle fragments\n",recovery_fragments);
@@ -77,6 +109,35 @@ int main(int argc,char**argv){C(argc==2||argc==3);gh_disc*d;C(gh_disc_open(argv[
  C(gh_ui_polygon_upload(renderer,&atlas,recovery_texture.data(),recovery_texture.size(),&recovery.texture)==GH_UI_OK);
  auto recovery_expected=back;C(oracle(recovery_expected,recovery.polygon,recovery_texture)==recovery_fragments);
  C(gh_ui_polygon_batch(renderer,&state,&recovery,1,back.data(),output.data(),output.size())==GH_UI_OK&&output==recovery_expected);
+ C(gh_ui_polygon_upload(renderer, &limb_atlas, limb_pixels.data(), limb_pixels.size(),
+                        &limb_offscreen.texture) == GH_UI_OK);
+ limb_visible.texture = limb_offscreen.texture;
+ C(gh_ui_polygon_batch(renderer, &state, &limb_offscreen, 1, back.data(), output.data(), output.size()) ==
+       GH_UI_OK &&
+   output == back);
+ auto limb_expected = back;
+ C(oracle(limb_expected, limb_visible.polygon, limb_pixels) == limb_fragments);
+ C(gh_ui_polygon_batch(renderer, &state, &limb_visible, 1, back.data(), output.data(), output.size()) ==
+       GH_UI_OK &&
+   output == limb_expected);
+ {
+   uint32_t rejected = 0;
+   auto wrong = limb_atlas;
+   wrong.width = 64;
+   C(gh_ui_polygon_upload(renderer, &wrong, limb_pixels.data(), limb_pixels.size(), &rejected) ==
+     GH_UI_UNSUPPORTED);
+   C(gh_ui_polygon_upload(renderer, &limb_atlas, limb_pixels.data(), limb_pixels.size() - 1, &rejected) ==
+     GH_UI_UNSUPPORTED);
+   wrong = limb_atlas;
+   wrong.tex0 ^= UINT64_C(1) << 35;
+   C(gh_ui_polygon_upload(renderer, &wrong, limb_pixels.data(), limb_pixels.size(), &rejected) ==
+     GH_UI_UNSUPPORTED);
+   unsigned char saved = limb_pixels[3];
+   limb_pixels[3] = 3;
+   C(gh_ui_polygon_upload(renderer, &limb_atlas, limb_pixels.data(), limb_pixels.size(), &rejected) ==
+     GH_UI_UNSUPPORTED);
+   limb_pixels[3] = saved;
+ }
  auto bad=items[0];bad.polygon.x[0]=2000;C(gh_ui_polygon_batch(renderer,&state,&bad,1,back.data(),output.data(),output.size())==GH_UI_UNSUPPORTED);state.test=0x70000;C(gh_ui_polygon_batch(renderer,&state,items,2,back.data(),output.data(),output.size())==GH_UI_UNSUPPORTED);unsigned h;texture[3]=3;C(gh_ui_polygon_upload(renderer,&items[0].polygon.texture,texture.data(),texture.size(),&h)==GH_UI_UNSUPPORTED);
  if(argc==3){FILE*f=std::fopen(argv[2],"wbx");C(f&&std::fwrite(expected.data(),1,expected.size(),f)==expected.size()&&std::fclose(f)==0);}
  gh_ui_polygon_destroy(renderer);C(gh_id_base_release_002aa078(r,&b,&ret,&reclaimed)==GH_ID_OK&&reclaimed&&gh_id_runtime_destroy(r)==GH_ID_OK);std::printf("PASS actualHUD64TIM2 angle2.35318/anchor3 andzeroangle0: %zu fragments,4*229376 GPU pixels exactindependentCPU; bounds/oddalpha reject\n",count);return 0;

@@ -42,7 +42,7 @@ def prepare_windows_step(name, command, project, build):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=("mc-frame", "title-ui", "native", "startup-qa", "startup-cpu-qa", "startup-waypoint-qa",
-                        "model-qa", "world-qa", "scene-message-qa", "save-map-qa", "window-qa"), default="mc-frame")
+                        "model-qa", "world-qa", "scene-message-qa", "polygon-qa", "save-map-qa", "window-qa"), default="mc-frame")
     parser.add_argument("--scratch", type=Path, default=DEFAULT_SCRATCH)
     parser.add_argument("--jobs", type=int, default=4, help="Independent C compiler processes (1..16)")
     parser.add_argument("--compiler-cache", type=Path, default=DEFAULT_SCRATCH / "cache/zig-global",
@@ -111,6 +111,8 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
         modules = [("disc", "src/platform/disc.c"), ("native_input", "src/platform/native_input.c"),
                    ("game_pad_analog", "src/core/game_pad_analog.c")]
         cpp_sources = ["src/platform/window_host.cpp", "tests/platform/test_window_host.cpp"]
+    elif args.target == "polygon-qa":
+        cpp_sources = ["src/platform/ui_polygon_renderer.cpp", "tests/platform/test_ui_polygon_renderer.cpp"]
     elif args.target == "scene-message-qa":
         cpp_sources += ["tests/platform/test_scene_message_depth.cpp"]
     elif args.target == "save-map-qa":
@@ -228,6 +230,7 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
                    "startup-cpu-qa": "probe-startup-cpu.exe", "startup-waypoint-qa": "probe-startup-waypoint.exe", "mc-frame": "probe-mc-frame.exe",
                    "title-ui": "probe-title-ui.exe", "model-qa": "test-model-renderer.exe",
                    "world-qa": "test-world-composition.exe", "scene-message-qa": "test-scene-message-depth.exe",
+                   "polygon-qa": "test-ui-polygon-renderer.exe",
                    "save-map-qa": "test-save-map-chapter.exe", "window-qa": "test-window-host.exe"}[args.target]
     if args.target in ("startup-qa", "startup-cpu-qa", "startup-waypoint-qa"):
         flags.append("-DGH_NATIVE_STARTUP_QA=1")

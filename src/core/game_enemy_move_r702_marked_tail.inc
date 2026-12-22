@@ -2,6 +2,7 @@
  * correctly false now; only the original marked/unlinked zero-spring tail
  * is valid until physical mode3 destruction. */
 #include "game_enemy_move_r702_armed_body_marked.inc"
+#include "game_enemy_move_r600_exit_release.inc"
 /* 290770 unlinks the original quartet only after312708 has released
  * hitareas/solid/spring records. Resume this same Move's2714E8 tail using
  * the marked registry and captured death resource; no fresh live C1 exists. */
@@ -29,11 +30,22 @@ static int r501_four_marked_no_spring(const gh_enemy202_move *s, const uint8_t *
     return 0;
   const unsigned before = word(p + 0x17ac), power = word(p + 0x17b4);
   const int r600 = gh_r600_reinforcement_marked_resource(&m->b);
-  const unsigned base = r600 && word(p + 0x564) != 0x201 ? 0x1338u : 0x338u;
+  const unsigned base = r600 && !gh_r600_md0_dependency(word(p + 0x564)) ? 0x1338u : 0x338u;
   const int standing = gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, base) ||
                        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, base + 8);
   if (r600 && power == 1)
     return standing && before == 1 && word(p + 0x17a4) >= 1 && word(p + 0x17a8) >= 1;
+  /* Collateral Give2E keeps its own actual source receipt, not late19. */
+  if (r600 && standing && power == 10 && before && before <= 10 && a->r702_body_hit.valid &&
+      a->r702_body_hit.sender_handle && a->r702_body_hit.before == before && a->r702_body_hit.power == 10 &&
+      a->r702_body_hit.ledger_a == word(p + 0x17a4) && a->r702_body_hit.ledger_b == word(p + 0x17a8)) {
+    const gh_object_source_witness *x = &a->r702_body_hit.resource, *y = &e->resource.source;
+    if (x->owner && x->owner == y->owner && x->owner_identity == y->owner_identity &&
+        x->generation == y->generation && x->bytes == y->bytes && x->size == y->size &&
+        x->kind == y->kind &&
+        !gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))
+      return 1;
+  }
   /* The EMS clears the per-invocation Move cursor after each returned
   * fade frame. Its optional wait_resource need not survive until retirement.
   * The common guard above validates the real marked registry/resource and
@@ -49,6 +61,12 @@ static int r501_four_marked_no_spring(const gh_enemy202_move *s, const uint8_t *
       x->bytes != y->bytes || x->size != y->size || x->kind != y->kind ||
       gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))
     return 0;
+  /*443CA0 keeps the MD4 falling-corpse1390/1398 family through25F1F0.
+   * The common source, terminal sample and actual cleanup proofs above
+   * apply equally to both native occurrences. */
+  if (r600 && !gh_r600_md0_dependency(word(p + 0x564)))
+    return standing || gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1390) ||
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1398);
   return standing || gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x370) ||
          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x378) ||
          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x380) ||
@@ -56,7 +74,7 @@ static int r501_four_marked_no_spring(const gh_enemy202_move *s, const uint8_t *
 }
 static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if(r501_four_marked_no_spring(s,p)||r702_armed_body_marked_no_spring(s,p))return 1;
+  if(r600_exit_marked_no_spring(s,p)||r501_four_marked_no_spring(s,p)||r702_armed_body_marked_no_spring(s,p))return 1;
   const gh_enemy_actor *a = s ? s->enemy : NULL;
   const gh_enemy_entry *e = a ? &a->entry : NULL;
   const gh_actor_motion *m = s ? s->runtime.motion : NULL;

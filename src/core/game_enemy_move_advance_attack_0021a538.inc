@@ -2,8 +2,11 @@
  * to21A654, with the original default melee resource rows. */
 static int r600_em01_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!s || !s->enemy || s->pending_ai_pc != 0x21a538 || word(p + 0x564) != 0x201 ||
-      !gh_r600_reinforcement_binding(&s->runtime.motion->b) || !r600_reinforcement_owner(s, p) ||
+  const int mount = s && s->enemy && gh_r600_mount_resource(&s->runtime.motion->b) &&
+                    (word(p + 0x564) == 0x201 || word(p + 0x564) == 0x228) && registered_stage6_owner(s, p);
+  if (!s || !s->enemy || s->pending_ai_pc != 0x21a538 ||
+      (!mount && (word(p + 0x564) != 0x201 || !gh_r600_reinforcement_binding(&s->runtime.motion->b) ||
+                  !r600_reinforcement_owner(s, p))) ||
       !positive_hp(p) || p[0x17c3] || p[0x2f7] || word(p + 0x6e4) || word(p + 0x6e8))
     return 0;
   const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
@@ -28,7 +31,8 @@ static int r600_em01_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   return completed_registered_motion_call(s, 0, 10, 0) &&
          (bound_recovery_row(s, gh_enemy_home_row(0x201, 0, 0, 0)) ||
-          bound_recovery_row(s, gh_enemy_home_row(0x201, 1, 0, 0)) || bound_recovery_row(s, 0xc0));
+          bound_recovery_row(s, gh_enemy_home_row(0x201, 1, 0, 0)) || bound_recovery_row(s, 0xc0) ||
+          (mount&&bound_recovery_row(s,0xb8)));
 }
 /*437150[216-202]=21B1C8: EM16 uses the existing MD1 distance/
  *three-way melee selection, independently of pack217's MD registration. */
@@ -112,7 +116,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
            s->substate67_stage == ATTACK_FOLLOWUP ||
            (s->substate67_stage >= 5 && s->substate67_stage <= 38)) &&
           gh_r203_shield15_pair(motion)));
-    const int group_21ba1c = (work->room==0x803&&dependency==0x22c&&mixed_attack_owner(s,p))||r200_em1a || r400_melee || r203_shield15;
+    const int group_21ba1c = (((work->room==0x803||work->room==0x600)&&dependency==0x22c&&mixed_attack_owner(s,p)) ||
+        (work->room==0x600&&dependency==0x21a&&gh_r600_mount_resource(&motion->b)&&mixed_attack_owner(s,p)))||r200_em1a || r400_melee || r203_shield15;
     /* dep0201 underflows 21A628 to the original default attack at 21A654. */
     const unsigned stamp=half(p+0x640);
     const int r200_wave=dependency==0x201&&(stamp==6||stamp==7)&&
@@ -755,7 +760,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
           power = choice == 0 ? 30 : choice == 1 ? 10 : 20;
           kind = choice == 1 ? 0x37 : 0x3e;
           tracking = choice == 0 ? 20 : choice == 1 ? 30 : 50;
-        } else if (mixed_melee && work->room != 0x803) {
+        } else if (mixed_melee && !group_21ba1c && work->room != 0x803) {
           shape = 2;
           if (work->room == 0x506 || work->room == 0x501) {
             row = 0x2f60;
