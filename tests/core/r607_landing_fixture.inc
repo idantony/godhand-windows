@@ -150,6 +150,9 @@ static void verify_r607_landing(gh_disc *disc, const gh_enemy_actor_bindings *pa
                                         .emitter_bytes = 0x26060,
                                         .actor_match = gh_effect_create_actor_match,
                                         .context = effects};
+#ifdef GH_TEST_R607_MELEE
+ verify_r607_melee_fx(owner,&b,&storage,elf,elf_bytes);
+#endif
   for (unsigned i = 0; i < 3; i++) {
     gh_game_title_player *body = NULL;
     uint32_t handle = 0;

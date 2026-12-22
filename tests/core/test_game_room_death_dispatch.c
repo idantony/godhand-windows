@@ -396,6 +396,7 @@ gh_game_title_player player={0};gh_game_player_factory factory={0};c.factory=&fa
  puts("PASS retired PL00/PL01 cursors accept a fresh actual PL00 constructor");
  test_player_heat_retirement(&c,fb,&bindings,0x101);
  test_player_heat_retirement(&c,fb,&bindings,0x003);
+ test_player_heat_retirement(&c,fb,&bindings,0x607);
  test_r204_runtime_3bb_v2(&c,fb,&bindings,&om_bindings);
  test_r200_catapult_retirement(&c,fb,&bindings,&om_bindings,0);
  test_r200_catapult_retirement(&c,fb,&bindings,&om_bindings,1);

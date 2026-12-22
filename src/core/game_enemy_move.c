@@ -1901,6 +1901,12 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(!entry||!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
        !entry->object.view.bytes)return 0;
     const uint8_t *actor=entry->object.view.bytes;
+    if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
+        s->pending_ai_pc == 0x21a538 && entry->b.work && entry->b.work->room == 0x607 &&
+        entry->request.object_kind == 0x242 && entry->request.dependency_kind == 0x242) {
+      *effect_record = gh_effect_r607_attack_record(&entry->initialize.model.model, &entry->object.view);
+      return *effect_record != NULL;
+    }
     if(s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
        s->pending_ai_pc==0x21a538&&motion->b.model==&entry->initialize.model.model&&
        motion->b.model->motion_owner==motion&&(gh_enemy_entry_model_is_r105_em27(motion->b.model)||

@@ -30,30 +30,79 @@ static int r607_jump75_voice(const struct voice *v, const gh_sequence_sound_proo
                                                        : 99;
   if (kind == 99)
     return 0;
-  const unsigned base = (kind == 0 || kind == 3 || kind == 5) ? 6 : 4,
-                 variants = (kind == 3 || kind == 5) ? 0 : 1, program = (unsigned)v->info.program;
+  /* 234D30's same EM42/43 36C4 C1 authors local6 at2 and local4 at23.
+   * Their native SES operation is shared with jump75, including 4/5. */
+  const int em42 = kind == 3 || kind == 5;
+  const unsigned base = em42        ? (unsigned)v->requested_program
+                        : kind == 0 ? 6u
+                                    : 4u,
+                 variants = em42 && base == 6 ? 0 : 1, program = (unsigned)v->info.program;
+  if (base != 4 && base != 6)
+    return 0;
   if (v->requested_program != (int16_t)base || v->variants != variants || program < base ||
       program > base + variants)
     return 0;
   if (!v->registered_finite_voice) {
     const gh_actor_motion *m = model->motion_owner;
-    const unsigned row = base == 6 ? 0x104 : kind == 6 ? 0x15bc : 0x110c;
     if (!o || !m || v->request_key != &m->pending_sound ||
-        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 3 || m->flags ||
-        p[0x17c3] || h(p + 0x424) || w(p + 0x2f4) != 0x17500u || o->model != model || o->resource != r ||
-        o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
-        o->source_bank != 1 || o->source_program != base || o->source_flags || o->variations ||
-        o->record_index || m->motion.offset != w(r + row) || m->sequence_offset != w(r + row + 4))
+        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->flags || p[0x17c3] || h(p + 0x424) ||
+        o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
+        o->sequence_offset != m->sequence_offset || o->source_bank != 1 || o->source_program != base ||
+        o->source_flags || o->variations)
+      return 0;
+    const uint32_t state = w(p + 0x2f4);
+    unsigned row = 0, frame = 0;
+    const size_t index = o->record_index;
+    if (state == 0x17500u && m->blend_frames == 3 && (!em42 || base == 6)) {
+      row = base == 6 ? 0x104 : kind == 6 ? 0x15bc : 0x110c;
+      if (index)
+        return 0;
+      frame = 18;
+      if (m->motion.offset != w(r + row) || m->sequence_offset != w(r + row + 4))
+        return 0;
+    } else if (em42 && state == 0x14b00u && m->blend_frames == 10) {
+      row = 0x36c4;
+      frame = base == 4 ? 23u : 2u;
+      if (index != (base == 4 ? 5u : 0u) || m->motion.offset != w(r + row) ||
+          m->sequence_offset != w(r + row + 4))
+        return 0;
+    } else if (em42 && state == 0x11500u && m->blend_frames == 10) {
+      static const unsigned rows[] = {0x3604, 0x365c, 0x3678};
+      unsigned which = 99;
+      for (unsigned i = 0; i < (dep == 0x243 ? 3u : 2u); i++)
+        for (unsigned hot = 0; hot < 2; hot++)
+          if (m->motion.offset == w(r + rows[i]) && m->sequence_offset == w(r + rows[i] + 4 + 4 * hot)) {
+            row = rows[i];
+            which = i;
+          }
+      if (which == 0) {
+        static const unsigned frames[] = {11, 22, 40};
+        if (base == 4 && index >= 4 && index <= 6)
+          frame = frames[index - 4];
+        else if (base == 6 && index == 7)
+          frame = 50;
+      } else if (which == 1) {
+        static const unsigned frames[] = {16, 29, 41, 57};
+        if (base == 4 && index < 4)
+          frame = frames[index];
+        else if (base == 6 && index == 4)
+          frame = 76;
+      } else if (which == 2 && base == 6 && index == 2)
+        frame = 16;
+      if (!frame)
+        return 0;
+    } else
       return 0;
     const uint8_t *record = m->pending_sound.sequence_record;
-    if (h(record) != 18 || h(record + 2) != base || w(record + 4) || w(record + 8) != 1)
+    if (h(record) != frame || h(record + 2) != base || w(record + 4) || w(record + 8) != 1)
       return 0;
   }
   static const uint8_t volume[7][2] = {{125, 115}, {127, 127}, {120, 120}, {127, 0},
                                        {125, 127}, {125, 0},   {127, 127}};
   static const uint32_t offsets[7][2] = {{0x9db0, 0xaba0}, {0x2240, 0x2a10}, {0x2150, 0x2800}, {0x3710, 0},
                                          {0x2510, 0x30d0}, {0x3630, 0},      {0x4250, 0x49e0}};
-  const unsigned alt = program - base, level = volume[kind][alt];
+  const unsigned alt = program - base, level = em42&&base==4?127u:volume[kind][alt];
+  const uint32_t offset=em42&&base==4?(kind==3?(alt?0x3010u:0x2090u):(alt?0x25c0u:0x1e30u)):offsets[kind][alt];
   if (w(d) != ((program << 16) | (uint16_t)v->info.bank) ||
       w(d + 4) != (0x022a0000u | ((program - 1u) & 0xffffu)) || w(d + 8) != 0x250 ||
       w(d + 12) != 0x200000 || w(d + 16) != (level | (level << 16)) || w(d + 20) != 0x5a0040 ||
@@ -61,6 +110,6 @@ static int r607_jump75_voice(const struct voice *v, const gh_sequence_sound_proo
       w(d + 32) != (variants && !alt ? 0x10185u : 0x10085u) || w(d + 36) != 0x400 || w(d + 40) != 0xffff ||
       w(d + 44))
     return 0;
-  return !sample || (w(sample) == offsets[kind][alt] && w(sample + 4) == 11025 &&
+  return !sample || (w(sample) == offset && w(sample + 4) == 11025 &&
                      w(sample + 8) == 0x5fcb80ff && !w(sample + 12));
 }
