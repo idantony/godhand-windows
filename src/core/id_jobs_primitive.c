@@ -16,7 +16,6 @@ gh_id_error gh_id_texture_quad_prepare(const gh_id_state *manager,const gh_id_ba
  const gh_id_entry *e,gh_id_texture_quad *out){
  gh_id_texture_quad q;gh_id_error error;float width,height,cx,cy;
  if(!manager||!o||!e||!out)return GH_ID_ARGUMENT;
- const int timer=o->resource_number==1&&o->id==26&&e->b8a==1&&e->b8b==1&&e->b89==0;
  const int tutorial=o->resource_number==0x1d&&
     (e->b8a==0x1d||(e->b8a==1&&e->b8b==1));
  if(e->kind!=0||e->b89>4||e->draw_rotation!=0||
@@ -40,7 +39,7 @@ gh_id_error gh_id_texture_quad_prepare(const gh_id_state *manager,const gh_id_ba
  if(error)return error;
  width=e->f68*e->draw_scale_x;height=e->f6c*e->draw_scale_y;cx=e->draw_x+1;cy=e->draw_y+1;
  if(!isfinite(width)||!isfinite(height)||!isfinite(cx)||!isfinite(cy)||width==0||height==0||
-    (!timer&&(width<0||height<0)))return GH_ID_UNSUPPORTED;
+    e->f68<0||e->f6c<0)return GH_ID_UNSUPPORTED;
  switch(e->b89){
  case 0:q.x0=cx-width*0.5f;q.x1=cx+width*0.5f;q.y0=cy-height*0.5f;q.y1=cy+height*0.5f;break;
  case 1:q.x0=cx;q.x1=cx+width;q.y0=cy;q.y1=cy+height;break;
@@ -56,8 +55,8 @@ gh_id_error gh_id_texture_quad_prepare(const gh_id_state *manager,const gh_id_ba
  }
  q.u0=e->f70[0];q.v0=e->f70[1];q.u1=e->f70[2];q.v1=e->f70[3];
  if(!isfinite(q.u0)||!isfinite(q.v0)||!isfinite(q.u1)||!isfinite(q.v1))return GH_ID_UNSUPPORTED;
- /* The authored timer sprite reverses both axes. Keep its UV orientation
-  * when normalizing the rectangle for the host sprite renderer. */
+ /* The timer and cannon reticle can reverse the axes independently.
+  * Carry each UV edge with its corner when ordering the host rectangle. */
  if(width<0){
   float v=q.x0;q.x0=q.x1;q.x1=v;
   v=q.u0;q.u0=q.u1;q.u1=v;

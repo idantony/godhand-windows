@@ -20,6 +20,20 @@ int main(int argc,char**argv){gh_disc*d;C(argc==2&&!gh_disc_open(argv[1],&d));si
   C(q.x0==expected[a][0]&&q.y0==expected[a][1]&&q.x1==expected[a][2]&&q.y1==expected[a][3]);
   C(q.texture.width==32&&q.texture.height==16&&q.color==e.color&&q.u0==0&&q.v0==0&&q.u1==1&&q.v1==1);
  }
+ /* Mirroring exchanges ST endpoints with their screen corners. The
+  * R501 reticle crosses zero on both axes during the hit animation. */
+ for(unsigned axes=1;axes<4;++axes){
+  e.b89=0;e.draw_scale_x=(axes&1)?-1.0f:1.0f;e.draw_scale_y=(axes&2)?-1.0f:1.0f;
+  C(!gh_id_texture_quad_prepare(m,&base,&e,&q));
+  C(q.x0==expected[0][0]&&q.x1==expected[0][2]&&q.y0==expected[0][1]&&q.y1==expected[0][3]);
+  C(q.u0==((axes&1)!=0)&&q.u1==((axes&1)==0)&&q.v0==((axes&2)!=0)&&q.v1==((axes&2)==0));
+ }
+ e.draw_x=177.412842f;e.draw_y=265.506836f;e.f68=50;e.f6c=55;
+ e.draw_scale_x=e.draw_scale_y=-2.16066837e-7f;
+ C(!gh_id_texture_quad_prepare(m,&base,&e,&q)&&q.x0==q.x1&&q.y0==q.y1);
+ e.draw_scale_x=e.draw_scale_y=-.0500002168f;
+ C(!gh_id_texture_quad_prepare(m,&base,&e,&q)&&q.x0<q.x1&&q.y0<q.y1&&q.u0==1&&q.v0==1);
+ e.draw_scale_x=e.draw_scale_y=1;
  gh_id_texture_quad before=q;e.b89=5;C(gh_id_texture_quad_prepare(m,&base,&e,&q)==GH_ID_UNSUPPORTED&&!memcmp(&q,&before,sizeof(q)));
  e.b89=1;e.draw_rotation=1;C(gh_id_texture_quad_prepare(m,&base,&e,&q)==GH_ID_UNSUPPORTED&&!memcmp(&q,&before,sizeof(q)));
  /* Windows title Load resource11 source43 uses the ordinary sprite
