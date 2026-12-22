@@ -2,6 +2,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
+#include "game_enemy_r402_short_grab.h"
 #include "game_actor_motion_r302_death.h"
 #include "game_enemy_late_death.h"
 #include "game_actor_motion_r202_grab_receiver.h"
@@ -14,6 +15,7 @@
 #include "game_enemy_model.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
+#include "game_actor_motion_late19_recoil.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
@@ -123,7 +125,8 @@ static int bound_grab_death(const gh_actor_motion *s,int paired)
  const gh_actor_model *owner=s->b.borrowed_resource_owner;
  if(owner!=&entry->initialize.model.model||owner->work!=model->work||
     owner->pools!=s->b.borrowed_resource_pools||!gh_enemy_entry_model_is_registered(owner)||
-    entry->handle!=s->b.borrowed_resource_handle||entry->request.dependency_kind!=(paired?0x20au:0x200u))return 0;
+    entry->handle!=s->b.borrowed_resource_handle||(entry->request.dependency_kind!=(paired?0x20au:0x200u)&&
+       (paired||!gh_r402_short_lender(owner))))return 0;
  const gh_object_view *resource=&entry->resource;
  if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(paired?0xc90u:0x528u)||
     resource->file_extent>resource->size||resource->bytes!=s->b.resource||
@@ -261,6 +264,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
+ if(gh_late19_bound_recoil(s))return admitted|8u;
  if(s->b.borrowed_resource_snapshot_known&&model->root.size>=GH_TITLE_PLAYER_BYTES&&
     half(p+0x2f4)==0x0b01u&&p[0x2f6]==5)
   return admitted|(gh_actor_motion_bound_long_grab_death(s)?8u:0u);

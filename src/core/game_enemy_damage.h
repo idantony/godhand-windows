@@ -182,6 +182,9 @@ gh_actor_motion_status gh_enemy202_hit_rank_points_001fa280(
     gh_enemy_actor *, const uint8_t *thresholds, unsigned points, uint32_t *frontier);
 unsigned gh_enemy_stun_base_00208e08(uint32_t dependency,int variable);
 gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *, uint32_t *frontier);
+/* Retained original Take19 source and completed damage ledger. */
+int gh_enemy_late_boss_19_post(const gh_enemy_actor *,const gh_title_player_view *);
+int gh_enemy_late_boss_19_retained(const gh_enemy_actor *,const gh_title_player_view *);
 /* Position and stage the original unattached 306838 request. The effect
  * consumer owns allocation. A pending request keeps the three MT draws. */
 gh_actor_motion_status gh_enemy202_impact_position_00271518(gh_enemy_actor *, float result[4], uint32_t *frontier);

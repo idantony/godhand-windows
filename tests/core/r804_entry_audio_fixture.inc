@@ -101,7 +101,7 @@ static void r804_audio_case(r400_wake_rig *r, const gh_actor_motion_bindings *b,
     fprintf(stderr, "R804 bind R%X dep%X row%X state%X hot%u release%u pc%X status%d/%d\n",
             a->entry.b.work->room, word(p + 0x564), row, state, hot, release, c.frontier, opened, stepped);
   C(!opened && !stepped && c.complete);
-  p[0x2f6] = 1;
+  p[0x2f6] = row==0x2120?3:1;
   for (unsigned frame = 0; frame < frame_limit; frame++) {
     int ended = 0;
     uint32_t pc = 0;
@@ -201,6 +201,17 @@ static void verify_r804_audio_run(gh_disc *disc, gh_enemy_actor *a)
     r804_audio_case(&rig, &b, 0x2018, 0x1500, 10, 1, 0, 160);
   }
   C(r804_four_seen == 3u && r804_44_seen == 7u);
+  /* Both paired clips. The footstep uses CORE AA and resolves to SE78 local17.
+   * r804_audio_voice also probes stale calls and owner generations. */
+  for (unsigned phase = 0; phase < 2; phase++) {
+    *a = *old;
+    memcpy(p, raw, a->entry.object.view.size);
+    a->entry.b.banks = rig.banks;
+    a->b.entry.banks = rig.banks;
+    const unsigned before = rig.pcm;
+    r804_audio_case(&rig, &b, phase ? 0x2120 : 0x2118, phase ? 0x25600 : 0x5600, 0, 1, 0, 190);
+    C(rig.pcm - before == (phase ? 2 : 6));
+  }
   C(!gh_enemy_se_banks_destroy(rig.banks));
 
   gh_se_voice_destroy(rig.voices);

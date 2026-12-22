@@ -2705,14 +2705,16 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
     w(attacker->bytes+0x214)==0x4479c8&&half(attacker->bytes+0x2fe)==0x202&&
     !attacker->bytes[0x1650]&&!w(attacker->bytes+0x16c4);
  if(!em27&&!registered_card&&!r102_em00&&!arena&&!west31&&(b->work->room!=0x100||stamp!=20||dependency!=0x200)){
-  const gh_actor_model *owner=gh_enemy_ems_unarmed_em00_take_model(b->enemies,attacker);
-  if(!owner||owner->work!=b->work||owner->enemy_entry->b.init!=b->init||
-     owner->enemy_entry->resource.bytes!=b->grab_resource.bytes||
-     !owner->enemy_entry->resource.file_extent_known||!b->grab_resource.file_extent_known||
-     b->grab_resource.file_extent<0x528||b->grab_resource.file_extent>b->grab_resource.size||
-     b->grab_resource.file_extent!=owner->enemy_entry->resource.file_extent||
-     b->grab_resource.size!=owner->enemy_entry->resource.size)
-   return fail(s,0x11c348,GH_PLAYER_FRAME_UNSUPPORTED);
+   const gh_actor_model *owner = b->work->room == 0x402
+                                     ? gh_enemy_ems_default_short_grab_model(b->enemies, attacker)
+                                     : gh_enemy_ems_unarmed_em00_take_model(b->enemies, attacker);
+   if (!owner || owner->work != b->work || owner->enemy_entry->b.init != b->init ||
+       owner->enemy_entry->resource.bytes != b->grab_resource.bytes ||
+       !owner->enemy_entry->resource.file_extent_known || !b->grab_resource.file_extent_known ||
+       b->grab_resource.file_extent < 0x528 || b->grab_resource.file_extent > b->grab_resource.size ||
+       b->grab_resource.file_extent != owner->enemy_entry->resource.file_extent ||
+       b->grab_resource.size != owner->enemy_entry->resource.size)
+     return fail(s, 0x11c348, GH_PLAYER_FRAME_UNSUPPORTED);
  }
  if(!s->hurt_phase){
   put(p+0x54c,0x40a00000);
@@ -3215,6 +3217,8 @@ static int r203_grab_lender(const gh_player_frame_bindings*b)
 #include "game_player_frame_em56_hold.inc"
 #include "game_actor_motion_em42_hold.h"
 #include "game_player_frame_em42_hold.inc"
+#include "game_actor_motion_r804_entry.h"
+#include "game_player_frame_em79_hold.inc"
 static gh_player_frame_status hurt_boss_throw(gh_game_player_frame *s)
 {
  enum { PREPARE=1, PLACE, BIND, SCORE, CAMERA, SAMPLE, EXIT_CAMERA, ROTATE,
@@ -5435,6 +5439,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==14&&s->state_entry==0x11a820){
   uint32_t method,descriptor;
   const unsigned selector=p[0x2f5];
+  const int em79_hold=selector==0x13&&em79_hold_owner(b);
   const int em42_hold=selector==0x19&&em42_hold_owner(b);
   const int em56_hold=selector==0x18&&b->grab_attacker&&b->grab_attacker->bytes&&w(b->grab_attacker->bytes+0x564)==0x256u;
   const int charge=selector==0x1b&&r203_grab_lender(b);
@@ -5443,17 +5448,33 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const int devil_grab=selector==0xd&&(b->work->room==0x100||
    (b->grab_attacker&&b->enemies&&w(p+0x694)&&
     gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
-  if(selector!=0&&selector!=1&&selector!=2&&selector!=3&&selector!=4&&
-     selector!=5&&selector!=6&&selector!=8&&!em42_hold&&!em56_hold&&!r104_grab&&selector!=0xa&&selector!=0xb&&!devil_grab&&!charge&&!shield&&selector!=0xf)
-   return fail(s,0x11a820,GH_PLAYER_FRAME_UNSUPPORTED);
+  if (selector != 0 && selector != 1 && selector != 2 && selector != 3 && selector != 4 && selector != 5 &&
+      selector != 6 && selector != 8 && !em42_hold && !em79_hold && !em56_hold && !r104_grab &&
+      selector != 0xa && selector != 0xb && !devil_grab && !charge && !shield && selector != 0xf)
+    return fail(s, 0x11a820, GH_PLAYER_FRAME_UNSUPPORTED);
   p[0x648]=0;put(p+0x640,0);
   sh(p+0x5e0,0);sh(p+0x5e2,0);p[0x1603]=0;sh(p+0x1618,0);
   const gh_player_frame_status drop_status=drop_carried_prop_0012b928(s);
   if(drop_status)return drop_status;
   const uint32_t slot=0x3bd328+8*selector;
-  const uint32_t expected=selector==0?0x11a8f8:selector==1?0x11aaa0:selector==2?0x11ac80:selector==3?0x11add8:selector==4?0x11b280:
-     selector==5?0x11b3e8:selector==6?0x11b5f8:selector==8?0x11baf8:r104_grab?0x11bf20:
-     em42_hold?0x1205d8:em56_hold?0x11fd10:selector==0xa?0x11c348:selector==0xb?0x11c608:devil_grab?0x11cee8:charge?0x120bc0:shield?0x11ecb0:0x11d4b0;
+  const uint32_t expected = selector == 0     ? 0x11a8f8
+                            : selector == 1   ? 0x11aaa0
+                            : selector == 2   ? 0x11ac80
+                            : selector == 3   ? 0x11add8
+                            : selector == 4   ? 0x11b280
+                            : selector == 5   ? 0x11b3e8
+                            : selector == 6   ? 0x11b5f8
+                            : selector == 8   ? 0x11baf8
+                            : r104_grab       ? 0x11bf20
+                            : em79_hold       ? 0x11e748
+                            : em42_hold       ? 0x1205d8
+                            : em56_hold       ? 0x11fd10
+                            : selector == 0xa ? 0x11c348
+                            : selector == 0xb ? 0x11c608
+                            : devil_grab      ? 0x11cee8
+                            : charge          ? 0x120bc0
+                            : shield          ? 0x11ecb0
+                                              : 0x11d4b0;
   if(!elf_word(b,slot,&descriptor)||!elf_word(b,slot+4,&method)||
      descriptor!=0xffff0000u||method!=expected)
    return fail(s,0x11a820,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -5470,6 +5491,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   s->stage=16;
  }
  if(s->stage==15&&s->state_entry==0x11ecb0){const gh_player_frame_status z=hurt_r203_shield_0011ecb0(s);if(z)return z;s->stage=16;}
+ if(s->stage==15&&s->state_entry==0x11e748){const gh_player_frame_status z=hurt_em79_0011e748(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x1205d8){const gh_player_frame_status z=hurt_em42_001205d8(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11fd10){const gh_player_frame_status z=hurt_em56_hold_0011fd10(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&(s->state_entry==0x11d4b0||s->state_entry==0x120bc0)){
@@ -5935,6 +5957,8 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int grab=entry[1]==0x42&&mode==0&&s->state_entry==0x11c348;
      const int heat_finish=entry[1]==0x28&&mode==0&&s->state_entry==0x1142e0;
      const uint8_t *em42_record=s->state_entry==0x1205d8&&b->model?gh_effect_r607_player_hold_record(b->model,&b->player->view):NULL;
+     const int em79_hold=s->state_entry==0x11e748&&entry[0]==0xd0&&!mode&&entry[8]==0xff&&flags==7&&
+       (entry[1]==0x78||entry[1]==0x79)&&em79_hold_owner(b);
      const int em42_hold=em42_record&&!entry[0]&&entry[1]==em42_record[8]&&!mode&&entry[8]==0xff&&flags==7;
      const int em0a_grab=s->state_entry==0x11baf8&&p[0x2f6]==3&&
        entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&em0a_grab_impact_source(b);
@@ -5969,7 +5993,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      if (!b->effect_create ||
          (!held_impact &&
           (entry[8] != 0xff ||
-           (!(boss_throw || r203_hold) &&
+           (!(boss_throw || r203_hold || em79_hold) &&
             (entry[0] != 0 ||
              (!(flags == 7 && (rise || takeoff || grab || heat_finish || roulette_launch ||
                                roulette_radial || forward_evade || shield_hold || em42_hold)) &&

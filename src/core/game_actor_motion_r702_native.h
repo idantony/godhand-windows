@@ -1,0 +1,166 @@
+#ifndef GH_GAME_ACTOR_MOTION_R702_NATIVE_H
+#define GH_GAME_ACTOR_MOTION_R702_NATIVE_H
+#include "game_actor_motion.h"
+#include "game_enemy_entry.h"
+#include "game_enemy_row2.h"
+#include "game_enemy_home_rows.h"
+#include <string.h>
+static inline uint32_t gh_r702_word(const uint8_t *p)
+{
+  uint32_t v;
+  memcpy(&v, p, 4);
+  return v;
+}
+/* One original EMS/EM1E identity, independent of current action. */
+static inline int gh_r702_native_binding(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work != e->b.work || m->work != b->work || b->work->room != 0x702 ||
+      e->request.object_kind != 0x21e || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x702) ||
+      m != &e->initialize.model.model || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
+      !gh_enemy_entry_model_has_registered_resource(m) || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5711488u || e->resource.file_extent > e->resource.size ||
+      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
+      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  unsigned txe = 0;
+  uint32_t runtime = e->request.dependency_kind;
+  gh_enemy_texture_exchange_selection_002082c0(runtime, e->request.dependency_flags, &txe, &runtime);
+  return (gh_r702_word(p + 0x2fc) >> 16) == 0x21e && gh_r702_word(p + 0x564) == runtime &&
+         gh_r702_word(p + 0x1648) == e->request.dependency_kind &&
+         gh_r702_word(p + 0x164c) == e->request.dependency_flags &&
+         (gh_r702_word(p + 0x1644) == e->request.flags ||
+          gh_r702_word(p + 0x1644) == (e->request.flags & 0xefff7fffu)) &&
+         p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == e->request.appearance &&
+         p[0x1651] == e->request.entry_number;
+}
+static inline int gh_r702_md2_binding(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r702_native_binding(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  return e->request.dependency_kind == 0x20d && !e->request.dependency_flags &&
+         e->request.entry_number == 2 && e->request.appearance == 24 && e->request.flags == 0x54000000u &&
+         e->initialize.model.occurrence == 4 && b->model->part_count == 32 && !gh_r702_word(p + 0x6e4) &&
+         !gh_r702_word(p + 0x6e8) && !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) &&
+         !gh_r702_word(p + 0x708);
+}
+static inline int gh_r702_em24_binding(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r702_native_binding(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  return e->request.dependency_kind == 0x224 && !e->request.dependency_flags &&
+         (e->request.entry_number == 5 || e->request.entry_number == 8) && !e->request.appearance &&
+         e->request.flags == 0x54000000u && e->initialize.model.occurrence == 3 &&
+         b->model->part_count == 30 && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
+         !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
+}
+static inline int gh_r702_armed_binding(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r702_native_binding(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  return e->request.dependency_kind == 0x201 && e->request.dependency_flags == 1 &&
+         e->request.entry_number == 3 && !e->request.appearance && e->request.flags == 0x54000001u &&
+         e->initialize.model.occurrence == 2 && gh_r702_word(p + 0x564) == 0x228 &&
+         b->model->part_count == 30 && gh_enemy_entry_model_requests_weapon(b->model, 0x361) &&
+         !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0);
+}
+static inline int gh_r702_pair(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
+                               unsigned row)
+{
+  return motion == gh_r702_word(b->resource + row) && sequence == gh_r702_word(b->resource + row + 4);
+}
+static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                            size_t sequence, uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r702_native_binding(b) || start)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu, phase = p[0x2f6], variant = p[0x2f7];
+  /*2150A0 leaves duration zero, selects86C/870 and uses40|mirror. */
+  if (gh_r702_md2_binding(b) && state == 0xa00 && phase <= 1 && variant <= 1 && blend == 3 &&
+      p[0x17c3] <= 1 && flags == (0x40u | 2u * p[0x17c3]))
+    return gh_r702_pair(b, motion, sequence, 0x86c);
+  if (p[0x17c3] > 1 || flags != 2u * p[0x17c3])
+    return 0;
+  if (gh_r702_md2_binding(b) && state == 0x1500 && phase <= 1 && !variant && blend == 10) {
+    /*437150[20D-202] ==437150[20A-202] ==21CD78. EM1E has the same eight tracks. */
+    static const unsigned rows[] = {0x93c, 0x8d8, 0x918, 0x8cc, 0x924, 0x930, 0x8f0, 0x8e4};
+    for (unsigned i = 0; i < 8; i++)
+      if (motion == gh_r702_word(b->resource + rows[i]) &&
+          (sequence == gh_r702_word(b->resource + rows[i] + 4) ||
+           sequence == gh_r702_word(b->resource + rows[i] + 8)))
+        return 1;
+  }
+  if (gh_r702_md2_binding(b)) {
+    if (state == 0 && !variant && phase <= 3 && blend == 10)
+      return gh_r702_pair(b, motion, sequence, 0x828) || gh_r702_pair(b, motion, sequence, 0x830);
+    if (phase <= 1) {
+      if (state == 0x800 && variant <= 1 && blend == 5)
+        return gh_r702_pair(b, motion, sequence, 0x85c) || gh_r702_pair(b, motion, sequence, 0x864);
+      if (blend == 10) {
+        if (state == 0x500 && !variant)
+          return gh_r702_pair(b, motion, sequence, 0x830);
+        if (state == 0x600 && !variant)
+          return gh_r702_pair(b, motion, sequence, 0x840);
+        if (state == 0x700 && variant <= 1)
+          return gh_r702_pair(b, motion, sequence, 0x838);
+        if (state == 0x900 && variant <= 2)
+          return gh_r702_pair(b, motion, sequence, 0x84c) || gh_r702_pair(b, motion, sequence, 0x854);
+      }
+    }
+  }
+  if (gh_r702_em24_binding(b) && state == 0x4b00 && phase <= 1 && !variant && blend == 10)
+    return motion == gh_r702_word(b->resource + 0x50c) &&
+           (sequence == gh_r702_word(b->resource + 0x510) || sequence == gh_r702_word(b->resource + 0x514));
+  if (gh_r702_em24_binding(b) && (state == 0x6b00 || state == 0x6c00) && phase <= 1 && !variant &&
+      blend == 10)
+    return gh_r702_pair(b, motion, sequence, 0x18dc) || gh_r702_pair(b, motion, sequence, 0x18e4);
+  if (gh_r702_em24_binding(b) && state == 0x900 && phase <= 1 && variant <= 2 && blend == 10)
+    return gh_r702_pair(b, motion, sequence, 0x1584) || gh_r702_pair(b, motion, sequence, 0x158c);
+  if (gh_r702_em24_binding(b) && state == 0x1500 && phase <= 1 && variant <= 1 && blend == 10) {
+    const unsigned rows[] = {0x1610, 0x18c4, 0x18d0};
+    for (unsigned i = 0; i < 3; i++)
+      if ((variant ? (i == 2) : (i < 2)) && motion == gh_r702_word(b->resource + rows[i]) &&
+          (sequence == gh_r702_word(b->resource + rows[i] + 4) ||
+           sequence == gh_r702_word(b->resource + rows[i] + 8)))
+        return 1;
+  }
+  if (gh_r702_armed_binding(b)) {
+    if (state == 0 && !variant && phase <= 3 && blend == 10)
+      return gh_r702_pair(b, motion, sequence, 0x44c) || gh_r702_pair(b, motion, sequence, 0x454);
+    if (phase > 1)
+      return 0;
+    if (state == 0x800 && variant <= 1 && blend == 5)
+      return gh_r702_pair(b, motion, sequence, 0xdc) || gh_r702_pair(b, motion, sequence, 0xe4);
+    if (blend != 10)
+      return 0;
+    if (state == 0x500 && !variant)
+      return gh_r702_pair(b, motion, sequence, 0x454);
+    if (state == 0x600 && !variant)
+      return gh_r702_pair(b, motion, sequence, 0x4b8);
+    if (state == 0x700 && variant <= 1)
+      return gh_r702_pair(b, motion, sequence, 0x45c);
+    if (state == 0x900 && variant <= 2)
+      return gh_r702_pair(b, motion, sequence, 0x464) || gh_r702_pair(b, motion, sequence, 0x46c);
+  }
+  const unsigned dep = gh_r702_word(p + 0x564);
+  if ((dep == 0x225 || dep == 0x24d) && state == 0x900 && phase <= 1 && variant <= 2 && blend == 10 &&
+      !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0)) {
+    const unsigned mirror = p[0x17c3] != 0;
+    return ((variant == 0 || variant == 2) &&
+            gh_r702_pair(b, motion, sequence, gh_enemy_sidestep_row(dep, mirror, 0))) ||
+           ((variant == 1 || variant == 2) &&
+            gh_r702_pair(b, motion, sequence, gh_enemy_sidestep_row(dep, !mirror, 0)));
+  }
+  return 0;
+}
+#endif

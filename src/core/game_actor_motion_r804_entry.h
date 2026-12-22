@@ -29,6 +29,19 @@ static inline int gh_r804_entry_binding(const gh_actor_motion_bindings *b)
          gh_r804_entry_word(p + 0x1644) == e->request.flags && !gh_r804_entry_word(p + 0x164c) &&
          !p[0x640] && !p[0x641] && p[0x1650] == 32 && !p[0x1651];
 }
+/* 43A4A0[19,1A] selects the two PL00 clips in the R804 attacker's MD0. */
+static inline unsigned gh_em79_hold_row(unsigned phase)
+{
+  return phase == 0 ? 0x2138 : phase == 2 ? 0x2140 : 0;
+}
+static inline int gh_em79_lender(const gh_enemy_entry *e, const gh_boot_work *work)
+{
+  if (!e || !work || e->b.work != work || !e->published || !e->handle)
+    return 0;
+  const gh_actor_model *model = &e->initialize.model.model;
+  const gh_actor_motion *m = model->motion_owner;
+  return m && m->b.model == model && model->enemy_entry == e && gh_r804_entry_binding(&m->b);
+}
 /* 21D75C selects two consecutive SEQ offsets. Only the short
  * close-range strike has them directly after the motion offset. */
 static inline unsigned gh_em79_attack_seq(unsigned row)

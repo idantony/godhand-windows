@@ -1,5 +1,5 @@
 /* R402 EMS0 uses real EM0A MD0 and normalized EM40 SES. The six
- * 21A654 C1s and 234DE0 grab publish local4 or local6. */
+ * 21A654 C1s, grab and paired hold publish local4 or local6. */
 static int r402_md0_strike_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                  const uint8_t *sample)
 {
@@ -28,10 +28,11 @@ static int r402_md0_strike_voice(const struct voice *v, const gh_sequence_sound_
   if (o) {
     const gh_actor_motion *m = model->motion_owner;
     const gh_object_view *r = &e->resource;
+    const int hold = w(p + 0x2f4) == 0x14d00u;
     if (!m || !m->bound || !m->complete || !m->sequence_valid || m->b.model != model ||
         m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent || m->motion.bytes != r->bytes ||
-        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 10 || m->flags ||
-        p[0x17c3] || (w(p+0x2f4)!=0x11500u&&w(p+0x2f4)!=0x14b00u) || v->request_key != &m->pending_sound || o->model != model ||
+        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != (hold ? 0 : 10) || m->flags ||
+        p[0x17c3] || (!hold && w(p+0x2f4)!=0x11500u&&w(p+0x2f4)!=0x14b00u) || v->request_key != &m->pending_sound || o->model != model ||
         o->resource != r->bytes || o->resource_bytes != r->file_extent ||
         o->sequence_offset != m->sequence_offset || o->source_bank != 1 ||
         o->source_program != v->requested_program || o->source_flags || o->variations)
@@ -39,7 +40,15 @@ static int r402_md0_strike_voice(const struct voice *v, const gh_sequence_sound_
     static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x50c};
     static const uint8_t frames[] = {14, 5, 7, 7, 14, 22, 6}, indices[] = {2, 2, 1, 3, 1, 2, 0};
     unsigned found = 0;
-    for (unsigned i = 0; i < sizeof(rows)/sizeof(rows[0]); i++) {
+    if (hold) {
+      const uint8_t *record = m->pending_sound.sequence_record;
+      if (m->motion.offset != w(r->bytes + 0x518) || m->sequence_offset != w(r->bytes + 0x51c) ||
+          o->record_index != (kick ? 2u : 1u) || h(record) != (kick ? 25u : 2u) ||
+          h(record + 2) != (kick ? 6u : 4u) || w(record + 4) || w(record + 8) != 1u)
+        return 0;
+      found = 1;
+    }
+    for (unsigned i = 0; !hold && i < sizeof(rows) / sizeof(rows[0]); i++) {
       if((i==6)!=(p[0x2f5]==0x4b))continue;
       const uint8_t *row = r->bytes + rows[i];
       const int hot = m->sequence_offset == w(row + 8);

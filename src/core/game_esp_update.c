@@ -1,5 +1,6 @@
 #include "game_esp_update.h"
 #include "game_effect_em6a.h"
+#include "game_effect_r704_attack.h"
 #include "game_effect_event_ev14.h"
 #include "game_effect_event_curve.h"
 #include "game_esp14.h"
@@ -319,10 +320,11 @@ static gh_effect_status update_10(gh_esp_update_call *c,const gh_effect_esp_view
  const gh_esp_update_bindings *b=&c->b;
  const uint8_t *p=v->payload;
  const uint32_t tag=w(p+0x23a);
+ const int r704=gh_effect_r704_esp10_bound(b->storage.effects,v);
  const int cut_tag=tag==0x000d0006u||tag==0x00070006u||tag==0x000b0006u||tag==0x000e0006u;
  if(w(p+0x2b0)!=UINT32_MAX||w(p+0x2b4)!=1||w(p+0x2b8)||uh(p+0x2bc)||
-    p[0x2be]||p[0x2bf]||p[0x2c0]||w(p+0x104)!=(cut_tag?6u:2u)||(!cut_tag&&tag!=0x00020001u&&tag!=0x00010001u)||
-    (!gh_effect_event_part_is_bound(v->record,v->actor,v->selector)&&!gh_effect_event_world_esp10_bound(b->storage.effects,v)))
+    p[0x2be]||p[0x2bf]||p[0x2c0]||w(p+0x104)!=(r704?0u:cut_tag?6u:2u)||(!r704&&!cut_tag&&tag!=0x00020001u&&tag!=0x00010001u)||
+    (!r704&&!gh_effect_event_part_is_bound(v->record,v->actor,v->selector)&&!gh_effect_event_world_esp10_bound(b->storage.effects,v)))
   return stop(c,0x2efd20,GH_EFFECT_UNSUPPORTED);
  if(!c->nested.active){
   float world[16],rotation[3],color[4];
@@ -333,10 +335,13 @@ static gh_effect_status update_10(gh_esp_update_call *c,const gh_effect_esp_view
   if(!b->atan_coeff||gh_actor_matrix_extract_euler_00147c88(world,b->atan_coeff,rotation,b->policy,&frontier))
    return stop(c,frontier?frontier:0x147c88,GH_EFFECT_UNSUPPORTED);
   memcpy(color,p+0x188,sizeof(color));
-  status=gh_effect_create_ev07_nested_002effec(&c->nested,tag,world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20)));
+  status=r704?gh_effect_create_r704_esp10_nested(&c->nested,b->storage.effects,c->slot,c->serial,
+      world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20))):
+    gh_effect_create_ev07_nested_002effec(&c->nested,tag,world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20)));
   if(status)return stop(c,0x2effec,status);
  }
- const gh_effect_create_bindings nested={.storage=b->storage,.work=b->work,.random=b->random,.atan_coeff=b->atan_coeff};
+ const gh_effect_create_bindings nested={.storage=b->storage,.work=b->work,.random=b->random,
+   .model=r704?c->nested.configuration_model:NULL,.atan_coeff=b->atan_coeff};
  gh_effect_status status=gh_game_effect_create_00306528(&c->nested,&nested);
  if(status)return stop(c,c->nested.frontier?c->nested.frontier:0x306528,status);
  if(!c->nested.complete)return stop(c,0x306528,GH_EFFECT_ARGUMENT);

@@ -6271,7 +6271,13 @@ static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *a
     const gh_game_init_state *init,int32_t power,int ignore_heat,int32_t *result,uint32_t *frontier)
 {
     const uint32_t kind = word(actor + 0x564);
-    if (kind == 0x21f || kind == 0x23b) return stop(frontier, 0x28fd38);
+    /*28FD48 bypasses the half-power alias only for the primary615.
+     * A real clone is not silently treated as an absent peer: its
+     * shared-HP branch remains explicitly unsupported until restored. */
+    if (kind == 0x23b || (kind == 0x21f && (!actor[0x615] || !init->enemy_em1f_primary ||
+                                            init->enemy_em1f_primary->view.bytes != actor ||
+                                            init->enemy_em1f_primary->view.size < 0x186c)))
+      return stop(frontier, 0x28fd38);
     fenv_t saved;
     if (feholdexcept(&saved)) return stop(frontier, 0x28fcf8);
     if (fesetround(FE_TOWARDZERO)) {
@@ -10390,6 +10396,8 @@ static int twin_command_sample(const gh_enemy_actor *enemy,const uint8_t *p,int 
          arena_motion_sample_pair(m,p,0x1b40,0x1b48,3,2u*p[0x17c3],4,flags));
 }
 
+#include "game_enemy_damage_late19.inc"
+
 gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_enemy202_hit_call *call, gh_enemy_actor *enemy, const gh_title_player_view *player,
     unsigned rank, uint32_t *frontier) {
@@ -10416,6 +10424,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(status)return status;
         return selected?GH_ACTOR_MOTION_OK:stop(frontier,0x20d140);
     }
+    if(half(body->bytes+0x46)==0x19&&gh_late_boss_19_receiver(enemy))
+        return gh_late_boss_hit19(call,enemy,player,rank,frontier);
     enum { amplified_power_ready = 16, stamp2_counter_cue = 18, stamp2_counter_reset = 19 };
     if(call->phase==55)return stop(frontier,0x20d140);
     /* 20D348 already refunded HP and installed 69 before a paused
@@ -12921,7 +12931,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
           activation_wave_source(&enemy->entry,body,source,source)));
     const int back_circle=has_source&&back_circle_contact(enemy,source,effect);
     /* 42FFF0[18-2] and 4302B0[214/215-204] both reach 208E84. */
-    const int attached19=has_source&&effect==0x19&&registered_em03_attached19(enemy,source,ATTACHED19_HIT);
+    const int attached19=has_source&&effect==0x19&&(registered_em03_attached19(enemy,source,ATTACHED19_HIT)||gh_late_boss_19_post(enemy,source));
     const int standing=attached19||(has_source&&(effect==0x18?twin_evade_strike_post(enemy,source):
         (effect==0x19||effect==0x1c||effect==0x22)&&r103_standing_post(enemy,source,effect)));
     const int grenade=has_source&&r101_grenade_contact(enemy,source,effect,word(body->bytes+0x4c));
@@ -13450,7 +13460,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         call->phase=10;
         return GH_ACTOR_MOTION_OK;
     }
-    const int attached19=call->effect==0x19&&registered_em03_attached19(enemy,player,ATTACHED19_HIT);
+    const int attached19=call->effect==0x19&&(registered_em03_attached19(enemy,player,ATTACHED19_HIT)||gh_late_boss_19_post(enemy,player));
     const int standing=attached19||(call->effect==0x18?twin_evade_strike_post(enemy,player):
         (call->effect==0x19||call->effect==0x1c||call->effect==0x22)&&r103_standing_post(enemy,player,call->effect));
     const int roulette=standing&&(call->effect==0x22||call->effect==0x1c);

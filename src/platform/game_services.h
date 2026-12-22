@@ -155,6 +155,7 @@ typedef struct {
 } gh_game_services_scene_view;
 gh_game_devil_camera *gh_game_services_active_devil_camera(gh_game_services *);
 gh_game_fixed_camera *gh_game_services_active_fixed_camera(gh_game_services *);
+gh_action_step_status gh_game_services_r804_prompt(void *,void *,uint32_t *);
 gh_action_step_status gh_game_services_om34f_action(void *,uint32_t,void *,uint32_t *);
 gh_game_services_status gh_game_services_get_scene_view(gh_game_services *,gh_game_services_scene_view *);
 /* Bind the Event controller's factory roster to the live room and resolver. */

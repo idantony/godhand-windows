@@ -115,4 +115,44 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  }
  memcpy(model.parts[1].bytes,savedPart,sizeof(savedPart));
  uint8_t guardA[64],guardB[64];memcpy(guardA,model.parts[18].bytes+0x80,64);memcpy(guardB,model.parts[19].bytes+0x80,64);float originalC[4];memcpy(originalC,model.parts[20].alias_f0,16);float folded[4];memcpy(folded,model.parts[18].alias_f0,16);folded[0]+=.0001f;memcpy(model.parts[20].alias_f0,folded,16);
- C(gh_actor_two_bone_00153158(&model,18,&work,&globals,envelope.atan_coeff,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&frontier==0x3a19f8&&!memcmp(guardA,model.parts[18].bytes+0x80,64)&&!memcmp(guardB,model.parts[19].bytes+0x80,64));memcpy(model.parts[20].alias_f0,originalC,16); C(!gh_scene_actors_reset_0012e800(&actors)); free(elf); C(!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(r);free(data);puts("PASS realPL00 two153158 chains +complete152A20, originalacos/quat/Euler/asinf/local rebuild, trueR100 rays, independentlengthoracle,4FEnv/strictmissingdependency retry; nativefixture notbootclaim");return 0;}
+ /* The nearly folded leg must keep the upper segment length and both
+  * orthonormal bases even beyond the small-angle approximation. */
+ C(!gh_actor_two_bone_00153158(&model, 18, &work, &globals, envelope.atan_coeff,
+                               GH_STATIC_BINARY32_REFERENCE, &frontier));
+ float segment[2][16];
+ long double upper = 0;
+ for (unsigned k = 0; k < 2; k++) {
+   memcpy(segment[k], model.parts[18 + k].bytes + 0x80, 64);
+   for (unsigned j = 0; j < 16; j++)
+     C(isfinite(segment[k][j]));
+   for (unsigned i = 0; i < 3; i++)
+     for (unsigned j = 0; j < 3; j++) {
+       long double dot = 0;
+       for (unsigned r = 0; r < 3; r++)
+         dot += (long double)segment[k][i * 4 + r] * segment[k][j * 4 + r];
+       C(fabsl(dot - (i == j)) < 0.001L);
+     }
+ }
+ for (unsigned i = 12; i < 15; i++) {
+   long double delta = (long double)segment[1][i] - segment[0][i];
+   upper += delta * delta;
+ }
+ C(fabsl(sqrtl(upper) - la) < 0.001L);
+ /* No direction exists at zero distance. Reject it without a partial pose. */
+ memcpy(model.parts[18].bytes + 0x80, guardA, 64);
+ memcpy(model.parts[19].bytes + 0x80, guardB, 64);
+ memcpy(model.parts[20].alias_f0, model.parts[18].alias_f0, 16);
+ C(gh_actor_two_bone_00153158(&model, 18, &work, &globals, envelope.atan_coeff,
+                              GH_STATIC_BINARY32_REFERENCE, &frontier) == GH_ACTOR_MOTION_UNSUPPORTED &&
+   frontier == 0x153158 && !memcmp(guardA, model.parts[18].bytes + 0x80, 64) &&
+   !memcmp(guardB, model.parts[19].bytes + 0x80, 64));
+ memcpy(model.parts[20].alias_f0, originalC, 16);
+ C(!gh_scene_actors_reset_0012e800(&actors));
+ free(elf);
+ C(!gh_actor_model_release(&model) && !gh_game_room_pools_release(&pools) && !gh_heap_destroy(heap));
+ free(r);
+ free(data);
+ puts(
+     "PASS realPL00 two153158 chains +complete152A20, originalacos/quat/Euler/asinf/local rebuild, trueR100 rays, independentlengthoracle,4FEnv/strictmissingdependency retry; nativefixture notbootclaim");
+ return 0;
+}

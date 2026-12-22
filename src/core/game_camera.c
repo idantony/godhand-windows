@@ -92,6 +92,13 @@ gh_camera_status gh_game_camera_construct_motion_00138be8(gh_game_pl_camera*s,gh
 gh_camera_status gh_game_devil_camera_bind_00138e38(gh_game_devil_camera *s,
  gh_game_init_state *init,const gh_actor_model *model,uint32_t *frontier)
 {
+  return gh_game_devil_camera_bind_parts_00139b68(s, init, model, 27, 28, frontier);
+}
+
+gh_camera_status gh_game_devil_camera_bind_parts_00139b68(gh_game_devil_camera *s, gh_game_init_state *init,
+                                                          const gh_actor_model *model, unsigned eye_index,
+                                                          unsigned look_index, uint32_t *frontier)
+{
  if(!s||!init||!model||!frontier)return GH_CAMERA_ARGUMENT;
  *frontier=0x138e38;
  if(!model->ready||!model->root.bytes||model->root.size<0x2b5||s->move_stage)
@@ -107,8 +114,8 @@ gh_camera_status gh_game_devil_camera_bind_00138e38(gh_game_devil_camera *s,
  *frontier=0x139b68;
  const gh_actor_part *eye=NULL,*look_at=NULL;
  const unsigned parts=model->root.bytes[0x2b4];
- if((parts>=28&&gh_actor_model_part_at(model,27,&eye))||
-    (parts>=29&&gh_actor_model_part_at(model,28,&look_at)))return GH_CAMERA_ARGUMENT;
+ if((parts>eye_index&&gh_actor_model_part_at(model,eye_index,&eye))||
+    (parts>look_index&&gh_actor_model_part_at(model,look_index,&look_at)))return GH_CAMERA_ARGUMENT;
  if(init->camera.mode!=0x40&&init->camera.mode!=0x10){
   init->camera.previous_mode=init->camera.mode;
   init->camera.previous=init->active_camera;

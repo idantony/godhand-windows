@@ -1,6 +1,7 @@
 #include "game_effect_r406_attack.h"
 #include "game_effect_em6a.h"
 #include "game_esp_create.h"
+#include "game_effect_r704_attack.h"
 #include "game_effect_r702.h"
 #include "game_effect_em6a.h"
 #include "game_effect_event_ev14.h"
@@ -162,7 +163,8 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
  const float scale = floating(source + 0x1e0);
  if (!authored_actor_scale(c, scale) ||
      (scale != 1.0f && part < 0 && !final_world_nested_scale(c, emitter) &&
-      !gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter)))
+      !gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter)&&
+      !gh_effect_r704_esp10_nested_emitter_bound(c->b.storage.effects, emitter)))
    return fail(c, 0x301cf4, GH_EFFECT_UNSUPPORTED);
  if (w(p + 8) || w(p + 0x10))
    return fail(c, 0x2b6370, GH_EFFECT_UNSUPPORTED);
@@ -593,9 +595,16 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
  if(view.type==0x15&&c->stage==10){
   /* With authored detach delay zero, 2F2898 records the world position. */
   const unsigned count=gh_effect_esp_type15_copies(b->storage.effects,&view);
-  if(!count||w(p+0xf0)!=0x44ef08u||(p[0x103]&&!(p[0x103]==255&&gh_effect_r406_attack_esp_is_bound(b->storage.effects,&view)))||w(r+0x16c)||w(r+0x170)||
-     w(r+0x18c)!=count-1||(w(p+0x23a)!=0x00240000u&&w(r+0x13c)!=0x3e4ccccdu&&!gh_effect_em6a_entry_esp_is_bound(b->storage.effects,&view)&&!gh_effect_r406_attack_esp_is_bound(b->storage.effects,&view)&&!gh_effect_event_ev25_copies15_bound(b->storage.effects,&view)))
-   return fail(c,0x2f2898,GH_EFFECT_UNSUPPORTED);
+  if (!count || w(p + 0xf0) != 0x44ef08u ||
+      (p[0x103] && !(p[0x103] == 255 && gh_effect_r406_attack_esp_is_bound(b->storage.effects, &view))) ||
+      w(r + 0x16c) || w(r + 0x170) || w(r + 0x18c) != count - 1 ||
+      (w(p + 0x23a) != 0x00240000u && w(r + 0x13c) != 0x3e4ccccdu &&
+       !gh_effect_em6a_entry_esp_is_bound(b->storage.effects, &view) &&
+       !gh_effect_r406_attack_esp_is_bound(b->storage.effects, &view) &&
+       !gh_effect_event_ev25_copies15_bound(b->storage.effects, &view) &&
+       !(count == 13 && w(p + 0x23a) == 0x001100bdu && !w(p + 0x10c) &&
+         gh_effect_registered_object_esp_is_bound(b->storage.effects, &view))))
+    return fail(c, 0x2f2898, GH_EFFECT_UNSUPPORTED);
   uint32_t pc=0;
   float origin[4];
   /* Original2F2934 chooses local2B6310 for signed part=-1. */

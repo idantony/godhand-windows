@@ -1,6 +1,9 @@
 #ifndef GH_GAME_ENEMY_MOVE_H
 #define GH_GAME_ENEMY_MOVE_H
 #include "game_enemy_damage.h"
+#include "game_camera_follow.h"
+/* Caller must resolve the live EMS model before passing the raw action argument. */
+int gh_enemy_r804_hold56_prompt_002376c0(const gh_actor_model *,const void *argument);
 #include "game_enemy_counter_timer.h"
 #include "game_action_button_set.h"
 #include "game_enemy_near.h"
@@ -89,6 +92,8 @@ typedef struct gh_enemy202_move {
     gh_enemy_devil_selector devil_selector;
     void *devil_selector_context;
     gh_om_factory *projectile_factory;
+    gh_game_devil_camera *r704_split_camera;
+    gh_camera_follow *r704_split_follow;
     struct gh_enemy_ems *enemies;
     gh_om_runtime_create projectile_create[2];
     float r801_a6_velocity[3];

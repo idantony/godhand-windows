@@ -222,6 +222,7 @@ gh_init_status gh_game_enemy_reset_00290230(gh_game_init_state*s){
  s->enemy_top=s->enemy_last=0;memset(s->enemy_kept,0,sizeof(s->enemy_kept));
  memset(s->enemy_r103_boss,0,sizeof(s->enemy_r103_boss));
  memset(s->enemy_r203_boss,0,sizeof(s->enemy_r203_boss));
+ s->enemy_em1f_primary=NULL;
  memset(s->enemy_rate_receivers,0,sizeof(s->enemy_rate_receivers));
  for(unsigned off=0x500;off<=0x50c;off+=4)w32(em,off,0);w32(em,0x55c,0);w32(em,0x548,0x3f800000);
  e=gh_game_mt_next_0030f348(&s->random,&random);if(e)return e;

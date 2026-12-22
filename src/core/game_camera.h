@@ -20,6 +20,9 @@ typedef struct {
  uint8_t move_stage;
 } gh_game_devil_camera;
 /* Original 138E38 argument zero and 139B68 typed target writes. */
+/* Explicit original139B68 part arguments; existing Devil callers retain27/28. */
+gh_camera_status gh_game_devil_camera_bind_parts_00139b68(gh_game_devil_camera *,
+ gh_game_init_state *,const gh_actor_model *,unsigned,unsigned,uint32_t *);
 gh_camera_status gh_game_devil_camera_bind_00138e38(gh_game_devil_camera *,
  gh_game_init_state *,const gh_actor_model *,uint32_t *);
 /* Native lifetime detach before the room destroys the borrowed model. */

@@ -110,7 +110,7 @@ static void r702_audio_case(r400_wake_rig *r, const gh_actor_motion_bindings *b,
 static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
 {
   const unsigned room = a->entry.b.work->room, dep = word(a->entry.object.view.bytes + 0x564);
-  C(room == 0x702 && (dep == 0x20d || dep == 0x228 || dep == 0x24d));
+  C(room == 0x702 && (dep == 0x20d || dep == 0x224 || dep == 0x228 || dep == 0x24d));
   gh_enemy_actor *old = malloc(sizeof(*old));
   uint8_t *p = a->entry.object.view.bytes, *raw = malloc(a->entry.object.view.size);
   C(old && raw);
@@ -158,7 +158,19 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
   b.sound_context = &rig;
   b.effect = stage2_release_weapon_effect;
   b.context = (void *)&release;
-  if (dep == 0x20d) {
+  if (dep == 0x224) {
+    static const unsigned attack_rows[] = {0x1610, 0x18c4, 0x18d0};
+    for (unsigned hot = 0; hot < 2; hot++)
+      for (unsigned i = 0; i < 3; i++) {
+        *a = *old;
+        memcpy(p, raw, a->entry.object.view.size);
+        a->entry.b.banks = rig.banks;
+        a->b.entry.banks = rig.banks;
+        const unsigned before = rig.pcm;
+        r702_audio_case(&rig, &b, attack_rows[i], i == 2 ? 0x1001500 : 0x1500, 10, 1, hot, 125);
+        C(rig.pcm > before);
+      }
+  } else if (dep == 0x20d) {
     static const unsigned rows[] = {0x830, 0x838, 0x840, 0x84c, 0x854, 0x85c, 0x864},
                           states[] = {0x500, 0x700, 0x600, 0x900, 0x900, 0x800, 0x800};
     for (unsigned i = 0; i < 7; i++) {
@@ -170,6 +182,18 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
       r702_audio_case(&rig, &b, rows[i], states[i], i > 4 ? 5 : 10, 1, 0, 110);
       C(rig.pcm > before);
     }
+    /* Same real MD4 model as the seven locomotion calls, all authored attacks. */
+    static const unsigned attacks[] = {0x93c, 0x8d8, 0x918, 0x8cc, 0x924, 0x930, 0x8f0, 0x8e4};
+    for (unsigned hot = 0; hot < 2; hot++)
+      for (unsigned i = 0; i < 8; i++) {
+        *a = *old;
+        memcpy(p, raw, a->entry.object.view.size);
+        a->entry.b.banks = rig.banks;
+        a->b.entry.banks = rig.banks;
+        const unsigned before = rig.pcm;
+        r702_audio_case(&rig, &b, attacks[i], 0x1500, 10, 1, hot, 125);
+        C(rig.pcm > before);
+      }
   } else {
     const unsigned first = dep == 0x228 ? 0x3c4 : 0x13e8, last = dep == 0x228 ? 0x3ec : 0x13f0;
     for (unsigned six_c = 0; six_c < 2; six_c++)

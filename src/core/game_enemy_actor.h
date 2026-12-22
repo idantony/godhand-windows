@@ -26,6 +26,16 @@ typedef struct {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_enemy_hp hp;gh_
  gh_om_runtime_create em11_child;uint8_t em11_child_stage;
  struct gh_enemy_d140_invocation *d140_invocation;
  uint8_t d140_cancelled; /* Native abort barrier; cleared by owner teardown. */
+ /* Real lethalTake19 producer receipt. HitArea clears its packet next frame;
+  * this native owner retains values/resource identity until its teardown. */
+ struct {
+   const gh_title_player_view *source;
+   const uint8_t *source_bytes;
+   gh_object_source_witness resource;
+   uint32_t before, power;
+   uint8_t valid;
+ } late19;
+
  int32_t manager_kind;uint32_t argument,stage,frontier;uint8_t bound,null_request,original_null;} gh_enemy_actor;
 int gh_enemy_r202_reaction_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r302_square_sound_request(const gh_actor_model *,const gh_motion_sound_request *);

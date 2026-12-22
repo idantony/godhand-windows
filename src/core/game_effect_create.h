@@ -24,7 +24,16 @@ typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_req
  gh_effect_view est;uint32_t stage,row,count,slot,serial,frontier,config_flags;gh_game_mt *random_identity;int original_return;
  const gh_actor_model *configuration_model; /* borrowed SAME original sequence owner across retry */
  const gh_title_player_view *attachment_selector;
- const gh_title_player_view *event_row_actor;const gh_actor_model *event_row_model;
+ union {
+   struct {
+     const gh_title_player_view *event_row_actor;
+     const gh_actor_model *event_row_model;
+   };
+   struct {
+     const gh_game_effects *configuration_esp10_parent;
+     uint32_t configuration_esp10_parent_slot, configuration_esp10_parent_serial;
+   };
+ };
  uint8_t active,complete,configuration_305e88,configuration_2fa158,configuration_nested_group;
  uint32_t configuration_nested_scale,configuration_nested_flags;
  uint8_t configuration_scale_explicit;
@@ -98,6 +107,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
 /* Original 14FB48 -> 306900, attached 58:02 with explicit part0
  * and otherwise identity configuration. */
 const uint8_t *gh_effect_r607_player_hold_record(const gh_actor_model *,const gh_title_player_view *);
+gh_effect_status gh_effect_create_paired_hold_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 gh_effect_status gh_effect_create_r607_player_hold_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 gh_effect_status gh_effect_create_player_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_em00_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *);

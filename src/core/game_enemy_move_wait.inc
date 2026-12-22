@@ -178,6 +178,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         const size_t required =
             fixed_row        ? fixed_row + 8
             : later_recovery ? (dependency == 0x279 ? 0x20a4
+                                : dependency == 0x224 ? 0x18ec
+                                : dependency == 0x209 ? 0x3504
                                 : dependency == 0x21f ? 0x35c8
                                 : dependency == 0x20e                                       ? 0x2fd4
                                 : (dependency == 0x213 || dependency == 0x217)            ? 0x2fb4

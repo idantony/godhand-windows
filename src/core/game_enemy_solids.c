@@ -15,6 +15,8 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
  void **boss_slot=NULL;
  if(gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2)
   boss_slot=e->b.init->enemy_r103_boss+e->request.entry_number;
+ const int em1f=e->request.object_kind==0x21f&&e->request.dependency_kind==0x21f&&
+  gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room);
  const int r303_boss=gh_enemy278_is_r303_entry(&e->request,e->b.work->room);
  const int r302_boss=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
  const int em06_boss=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&
@@ -25,6 +27,14 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
   if(boss_slot){
    if(*boss_slot&&*boss_slot!=&e->object){s->frontier=0x204b4c;return GH_ACTOR_MOTION_BUSY;}
    *boss_slot=&e->object;
+  }
+  /*204C8C..CA4 publishes only the primary, before the solids. */
+  if (em1f && !(word(p, 0x16d4) & 0x100000u)) {
+    if (e->b.init->enemy_em1f_primary && e->b.init->enemy_em1f_primary != &e->object) {
+      s->frontier = 0x204ca4;
+      return GH_ACTOR_MOTION_BUSY;
+    }
+    e->b.init->enemy_em1f_primary = &e->object;
   }
   s->shadow=shadow;s->manager=manager;s->heap=heap;put(p,0x16cc,0x3ecccccd);s->stage=1;
  }
@@ -52,6 +62,15 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
   s->frontier=e->frontier=0x306528;
   return GH_ACTOR_MOTION_UNSUPPORTED;
  }
+ if (s->stage == 3 && em1f) {
+   /*42E2E0[21F-208] ->2053E0, NOT the later HUD616 selector.
+   * Primary keeps615=1; clones carrying100000 clear it at20540C. */
+   p[0x615] = (word(p, 0x16d4) & 0x100000u) ? 0 : 1;
+   p[0x531] = 6;
+   p[0x1868] = 0;
+   put(p, 0x16f0, 0x3f800000);
+   s->stage = 4;
+ }
  if(s->stage==3&&(boss_slot||r303_boss||r302_boss)){
   /* 20542C sets the middle boss's own collision priority and suppresses the random check. */
   if(em06_boss&&e->request.dependency_kind==0x21c&&((const uint8_t *)e->b.work)[0x5b1]==8)
@@ -76,6 +95,7 @@ gh_actor_motion_status gh_enemy_solids_abort_prefix(gh_enemy_solids*s){
   if(*slot==&e->object)*slot=NULL;
  }
  for(unsigned i=0;i<3;i++)if(e->b.init->enemy_r203_boss[i]==&e->object)e->b.init->enemy_r203_boss[i]=NULL;
+ if(e->b.init->enemy_em1f_primary==&e->object)e->b.init->enemy_em1f_primary=NULL;
  *s=(gh_enemy_solids){0};return GH_ACTOR_MOTION_OK;
 }
 

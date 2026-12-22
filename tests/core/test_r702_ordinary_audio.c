@@ -13,6 +13,8 @@ int main(int argc, char **argv)
   verify_r702_audio_fixture(disc, elf, bytes, 0x702, 0x21e, 2);
   verify_r702_audio_fixture(disc, elf, bytes, 0x702, 0x21e, 9);
   verify_r702_audio_fixture(disc, elf, bytes, 0x702, 0x21e, 1);
+  verify_r702_audio_fixture(disc, elf, bytes, 0x702, 0x21e, 5);
+  verify_r702_audio_fixture(disc, elf, bytes, 0x702, 0x21e, 8);
   free(elf);
   gh_disc_close(disc);
   return 0;

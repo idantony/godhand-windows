@@ -2315,6 +2315,7 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     uint32_t *frontier)
 {
     gh_startup_host *host=context;
+    if(entry==0x2376c0&&host->work.room==0x804)return gh_game_services_r804_prompt(host->services,argument,frontier);
     if(entry==0x1a4b90||entry==0x1a4bb0)return gh_game_services_om34f_action(host->services,entry,argument,frontier);
 
     if(entry==0x2dca58&&host->work.room==0x206&&!argument){
@@ -2356,24 +2357,35 @@ static int update_state4(void *context,gh_game_loop *loop)
         .work=&h->work,.room=s.room_state,.at=s.scene_at,.buttons=s.action_buttons,
         .scenario={s.scenario_bytes,s.scenario_bytes_size,s.scenario},.threads=s.scenario_threads,
         .event_work=&h->event_reserve,.begin_room=scene_request_room_jump,.context=h};
-    if(!s.step->action_frame.active||s.step->action_frame.complete)h->action_bindings=(gh_action_step_bindings){
-        .roulette_language=&language_bundle(h,&h->task)->view,
-        .buttons=s.action_buttons,.work=&h->work,.cockpit=s.cockpit,.current_player=&s.title_player->view,
-        .init=&h->game_init,.auxiliary_binding_known=1,
-        .callback=h->work.room==0x100?room_r100_action:
-                  h->work.room==0x105?gh_game_services_r105_scenery_action:
-                  h->work.room==0x701?room_r701_action:
-                  (h->work.room==0x102||h->work.room==0x103)?room_r102_r103_action:
-                  h->work.room==0x101?room_r101_action:
-                  h->work.room==0x603?room_r603_action:
-                  h->work.room==0x606?room_r606_action:
-                  h->work.room==0x600?room_r600_action:
-                  h->work.room==0x702?room_r702_action:
-                  h->work.room==0x605?room_r605_action:
-                  h->work.room==0x800?room_r800_action:
-                  h->work.room==0x700?room_r700_action:
-                  (h->work.room==0x200||h->work.room==0x201||h->work.room==0x203||h->work.room==0x204||h->work.room==0x205||h->work.room==0x206||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_room_exit_jump_index(h->work.room)>=0)?room_stage2_action:NULL,
-        .context=h->work.room==0x105?(void *)h->services:(void *)h};
+    if(!s.step->action_frame.active||s.step->action_frame.complete)
+      h->action_bindings = (gh_action_step_bindings){
+          .roulette_language = &language_bundle(h, &h->task)->view,
+          .buttons = s.action_buttons,
+          .work = &h->work,
+          .cockpit = s.cockpit,
+          .current_player = &s.title_player->view,
+          .init = &h->game_init,
+          .auxiliary_binding_known = 1,
+          .callback = h->work.room == 0x100   ? room_r100_action
+                      : h->work.room == 0x105 ? gh_game_services_r105_scenery_action
+                      : h->work.room == 0x701 ? room_r701_action
+                      : (h->work.room == 0x102 || h->work.room == 0x103) ? room_r102_r103_action
+                      : h->work.room == 0x101                            ? room_r101_action
+                      : h->work.room == 0x603                            ? room_r603_action
+                      : h->work.room == 0x606                            ? room_r606_action
+                      : h->work.room == 0x600                            ? room_r600_action
+                      : h->work.room == 0x702                            ? room_r702_action
+                      : h->work.room == 0x605                            ? room_r605_action
+                      : h->work.room == 0x800                            ? room_r800_action
+                      : h->work.room == 0x700                            ? room_r700_action
+                      : (h->work.room == 0x200 || h->work.room == 0x201 || h->work.room == 0x203 ||
+                         h->work.room == 0x204 || h->work.room == 0x205 || h->work.room == 0x206 ||
+                         h->work.room == 0x300 || h->work.room == 0x303 || h->work.room == 0x304 ||
+                         h->work.room == 0x804 || h->work.room == 0x305 ||
+                         gh_room_exit_jump_index(h->work.room) >= 0)
+                          ? room_stage2_action
+                          : NULL,
+          .context = h->work.room == 0x105 ? (void *)h->services : (void *)h};
     gh_game_scene_step_bindings b={.work=&h->work,.init=&h->game_init,.prepare=s.prepare,
         .save={h->save_bytes,sizeof(h->save_bytes)},.collision=s.collision_pairs,.actors=s.scene_tables,
         .scenario={s.scenario_bytes,s.scenario_bytes_size,s.scenario},.main_threads=h->threads,

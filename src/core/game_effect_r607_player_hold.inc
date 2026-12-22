@@ -1,26 +1,42 @@
 #include "game_actor_motion_em42_hold.h"
+#include "game_actor_motion_r804_entry.h"
+/* 23A4FC/23A50C similarly lend EM79 rows 2138/2140 to PL00 in R804.
+ * Both pairs issue frame-zero actor effects with an explicit bank. */
+static unsigned player_hold_count(unsigned bank, unsigned member)
+{
+  if (!bank)
+    return member == 0x59 ? 8u : member == 0x5a ? 6u : 0u;
+  if (bank == 0xd0)
+    return member == 0x78 ? 6u : member == 0x79 ? 4u : 0u;
+  return 0;
+}
+static unsigned player_hold_bank(unsigned member)
+{
+  return member == 0x78 || member == 0x79 ? 0xd0 : 0;
+}
 /* 23A5B0/23A5D0 lend 36D8/36E8 to PL00 01/19. The two frame-zero
  * C2 records are CORE0:59 and 5A, not the enemy CORE58:59 family. */
-static int r607_player_hold_owner(const gh_actor_model *m, const gh_title_player_view *a)
+static int paired_hold_owner(const gh_actor_model *m, const gh_title_player_view *a)
 {
   return m && a && a->bytes && a->size >= GH_TITLE_PLAYER_BYTES && m->root.bytes == a->bytes &&
          m->native_identity == m && m->ready && m->parts_ready && m->part_count && m->work &&
-         m->work->room == 0x607 && a->original_vtable214 == 0x41d220 && w(a->bytes + 0x214) == 0x41d220 &&
+         (m->work->room == 0x607 || m->work->room==0x804) && a->original_vtable214 == 0x41d220 && w(a->bytes + 0x214) == 0x41d220 &&
          w(a->bytes + 0x2fc) >> 16 == 0x100;
 }
-const uint8_t *gh_effect_r607_player_hold_record(const gh_actor_model *m, const gh_title_player_view *a)
+static const uint8_t *paired_hold_record(const gh_actor_model *m, const gh_title_player_view *a)
 {
-  if (!r607_player_hold_owner(m, a) || !m->motion_owner)
+  if (!paired_hold_owner(m, a) || !m->motion_owner)
     return NULL;
   const gh_actor_motion *x = m->motion_owner;
   const uint8_t *p = a->bytes;
   const gh_enemy_entry *e = x->b.borrowed_resource_entry;
-  const unsigned phase = p[0x2f6],
-                 row = phase == 1   ? 0x36d8
-                       : phase == 3 ? 0x36e8
-                                    : 0,
-                 member = phase == 1 ? 0x59 : 0x5a;
-  if (!row || h(p + 0x2f4) != 0x1901 || p[0x2f7] || !e || !gh_em42_lender(e, m->work) || x->b.model != m ||
+  const int em79 = m->work->room == 0x804;
+  const unsigned phase = p[0x2f6];
+  const unsigned row = phase == 1 ? (em79 ? 0x2138 : 0x36d8) : phase == 3 ? (em79 ? 0x2140 : 0x36e8) : 0;
+  const unsigned member = em79 ? (phase == 1 ? 0x78 : 0x79) : (phase == 1 ? 0x59 : 0x5a);
+  const unsigned bank = player_hold_bank(member);
+  if (!row || h(p + 0x2f4) != (em79 ? 0x1301 : 0x1901) || p[0x2f7] || !e ||
+      !(em79 ? gh_em79_lender(e, m->work) : gh_em42_lender(e, m->work)) || x->b.model != m ||
       x->b.work != m->work || x->b.borrowed_resource_owner != &e->initialize.model.model ||
       x->b.borrowed_resource_handle != e->handle || x->b.borrowed_resource_pools != e->b.pools ||
       x->b.resource != e->resource.bytes || x->b.resource_bytes != e->resource.size ||
@@ -34,7 +50,7 @@ const uint8_t *gh_effect_r607_player_hold_record(const gh_actor_model *m, const 
       x->sequence_offset != w(e->resource.bytes + row + 4) || !x->sequence_valid ||
       !x->sequence_effect_gate || x->sequence_stage || !isfinite(x->sequence_time) ||
       !isfinite(x->sequence_window) || x->sequence_time < 0 || x->sequence_time >= x->sequence_window ||
-      h(p + 0x3ae) != 1 || w(p + 0x3b0) != (member << 8) || w(p + 0x3b4) || w(p + 0x3b8) != 0x7ff)
+      h(p + 0x3ae) != 1 || w(p + 0x3b0) != ((member << 8) | bank) || w(p + 0x3b4) || w(p + 0x3b8) != 0x7ff)
     return NULL;
   const size_t seq = x->sequence_offset;
   if (seq > e->resource.file_extent || e->resource.file_extent - seq < 24)
@@ -46,11 +62,11 @@ const uint8_t *gh_effect_r607_player_hold_record(const gh_actor_model *m, const 
     return NULL;
   const uint8_t *r = s + offset;
   static const uint8_t prefix[8] = {0};
-  if (memcmp(r, prefix, 8) || r[8] != member || r[9] != 0xff || r[10] != 7 || r[11])
+  if (memcmp(r, prefix, 7) || r[7]!=bank || r[8] != member || r[9] != 0xff || r[10] != 7 || r[11])
     return NULL;
   return r;
 }
-static int r607_player_hold_row(const uint8_t *r, unsigned member, unsigned ordinal)
+static int paired_hold_row(const uint8_t *r, unsigned member, unsigned ordinal)
 {
   static const uint64_t hashes[2][8] = {
       {UINT64_C(0xF52250944D035206), UINT64_C(0x4E065B2A5C660BB3), UINT64_C(0x45F2F7CCCC5268AA),
@@ -58,19 +74,24 @@ static int r607_player_hold_row(const uint8_t *r, unsigned member, unsigned ordi
        UINT64_C(0x4EE2DE7E6F25723B), UINT64_C(0x81A7EEA3C6423339)},
       {UINT64_C(0x0A24B19F234B4153), UINT64_C(0xB9206B913557650D), UINT64_C(0x28646EC6180F3229),
        UINT64_C(0x41906E79138F9DAD), UINT64_C(0x6F1D2EE42EB335A3), UINT64_C(0xB25B690948F8BD67)}};
-  if (!r || (member != 0x59 && member != 0x5a) || ordinal >= (member == 0x59 ? 8u : 6u))
+  static const uint64_t em79[2][6] = {{UINT64_C(0xD4F3D543539D0607), UINT64_C(0xE0BFA0F89F28B4E1),
+                                       UINT64_C(0x2308241A0D8B99D0), UINT64_C(0xB330896EC5EEB552),
+                                       UINT64_C(0x53E627D9369A34B6), UINT64_C(0x1036DF385E40EAEB)},
+                                      {UINT64_C(0xD4F3D543539D0607), UINT64_C(0xE0BFA0F89F28B4E1),
+                                       UINT64_C(0x54CDEAA3E3599373), UINT64_C(0xB330896EC5EEB552)}};
+  if (!r || ordinal >= player_hold_count(player_hold_bank(member), member))
     return 0;
   uint64_t value = UINT64_C(0xcbf29ce484222325);
   for (unsigned j = 0; j < 0x2f0; j++)
     value = (value ^ r[j]) * UINT64_C(0x100000001b3);
-  return value == hashes[member - 0x59][ordinal];
+  return value == (player_hold_bank(member)?em79[member-0x78][ordinal]:hashes[member-0x59][ordinal]);
 }
-gh_effect_status gh_effect_create_r607_player_hold_0014fb48(gh_effect_create_call *c,
+gh_effect_status gh_effect_create_paired_hold_0014fb48(gh_effect_create_call *c,
                                                             const gh_effect_create_request *r,
                                                             uint32_t scale, const gh_actor_model *m)
 {
-  const uint8_t *record = r ? gh_effect_r607_player_hold_record(m, r->actor) : NULL;
-  if (!record || r->bank || r->index != record[8] || r->mode || r->selector != -1 || !scale ||
+  const uint8_t *record = r ? paired_hold_record(m, r->actor) : NULL;
+  if (!record || r->bank != record[7] || r->index != record[8] || r->mode || r->selector != -1 || !scale ||
       scale != w(r->actor->bytes + 0x114) || (scale & 0x80000000u) || (scale & 0x7f800000u) == 0x7f800000u)
     return GH_EFFECT_UNSUPPORTED;
   gh_effect_status status = gh_effect_create_begin(c, r);
@@ -80,29 +101,42 @@ gh_effect_status gh_effect_create_r607_player_hold_0014fb48(gh_effect_create_cal
   }
   return status;
 }
-static int r607_player_hold_request(const gh_effect_create_call *c, const gh_effect_create_bindings *b)
+static int paired_hold_request(const gh_effect_create_call *c, const gh_effect_create_bindings *b)
 {
-  if (!c || !b || c->request.bank || c->request.mode || c->request.selector != -1 ||
-      (c->request.index != 0x59 && c->request.index != 0x5a) || !c->configuration_nested_scale ||
+  if (!c || !b || c->request.mode || c->request.selector != -1 ||
+      !player_hold_count(c->request.bank,c->request.index) || !c->configuration_nested_scale ||
       c->configuration_model != b->model || !b->model || b->work != b->model->work)
     return 0;
-  const uint8_t *r = gh_effect_r607_player_hold_record(b->model, c->request.actor);
-  return r && r[8] == c->request.index &&
+  const uint8_t *r = paired_hold_record(b->model, c->request.actor);
+  return r && r[7]==c->request.bank && r[8] == c->request.index &&
          c->configuration_nested_scale == w(c->request.actor->bytes + 0x114);
 }
 /* Canonical pointer/ordinal survives original emitter expiry and slot reuse. */
-static int r607_player_hold_registered_row(const gh_game_effects *owner, gh_effect_view row,
+static int paired_hold_registered_row(const gh_game_effects *owner, gh_effect_view row,
                                            unsigned member)
 {
-  if ((member != 0x59 && member != 0x5a) || !row.bytes || row.size != 0x2f0)
+  if (!player_hold_count(player_hold_bank(member),member) || !row.bytes || row.size != 0x2f0)
     return 0;
   gh_effect_view est;
-  const unsigned count = member == 0x59 ? 8u : 6u;
-  if (gh_effect_est_at_00306030(owner, 0, member, &est) || !est.bytes || est.size != 16 + count * 0x2f0 ||
+  const unsigned count = player_hold_count(player_hold_bank(member),member);
+  if (gh_effect_est_at_00306030(owner, player_hold_bank(member), member, &est) || !est.bytes || est.size != 16 + count * 0x2f0 ||
       w(est.bytes + 4) != count)
     return 0;
   const uintptr_t base = (uintptr_t)est.bytes + 16, at = (uintptr_t)row.bytes;
   if (at < base || at - base >= count * 0x2f0 || (at - base) % 0x2f0)
     return 0;
-  return r607_player_hold_row(row.bytes, member, (unsigned)((at - base) / 0x2f0));
+  return paired_hold_row(row.bytes, member, (unsigned)((at - base) / 0x2f0));
+}
+
+const uint8_t *gh_effect_r607_player_hold_record(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  return m && m->work && m->work->room == 0x607 ? paired_hold_record(m, a) : NULL;
+}
+gh_effect_status gh_effect_create_r607_player_hold_0014fb48(gh_effect_create_call *c,
+                                                            const gh_effect_create_request *r,
+                                                            uint32_t scale, const gh_actor_model *m)
+{
+  if (!m || !m->work || m->work->room != 0x607)
+    return GH_EFFECT_UNSUPPORTED;
+  return gh_effect_create_paired_hold_0014fb48(c, r, scale, m);
 }

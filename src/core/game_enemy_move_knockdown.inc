@@ -1407,6 +1407,30 @@ static int registered_md2_flip_retry(const gh_enemy202_move *s,const uint8_t *p)
     recovery_call_has_row(s,half(p+0x3ac)&0x200u?0xb2c:0xb34);
 }
 
+/* After a successful 2376C0 escape the last 2118 sample selects the
+ * backwards rise. 443170[279-205] resolves to 259C08, B2C/B34. */
+static int r804_hold_flip(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->enemy->entry.object.view.bytes != p || !gh_r804_entry_binding(&s->runtime.motion->b) ||
+      !positive_hp(p) || p[0x17c3] > 1 || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) ||
+      word(p + 0x704) || s->enemy->timers.held || s->enemy->timers.loose ||
+      s->enemy->timers.room_weapon_handle)
+    return 0;
+  if (word(p + 0x2f4) == 0x1401u) {
+    if (s->substate67_motion.active && s->pending_ai_pc == 0x259a88) {
+      const gh_actor_motion_call *call = &s->substate67_motion;
+      const uint8_t *r = s->enemy->entry.resource.bytes;
+      const unsigned row = (half(p + 0x3ac) & 0x200u) ? 0xb2c : 0xb34;
+      return call->motion_offset == word(r + row) && call->candidate_offset == word(r + row + 4) &&
+             call->blend_frames == 3 && call->flags == 2u * p[0x17c3] && !call->start_frame_bits;
+    }
+    return completed_registered_motion_call(s, 0, 0, 0) && bound_recovery_row(s, 0x2118) &&
+           (half(p + 0x3ac) & 8u);
+  }
+  return word(p + 0x2f4) == 0x11401u && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+         (bound_recovery_row(s, 0xb2c) || bound_recovery_row(s, 0xb34));
+}
 static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=230, WAKE, SAMPLE, CHOOSE, ROTATE, TRANSLATE, ATTACK, SELECT, VOICE, FLIP_SELECT };
@@ -1441,7 +1465,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         ((entry->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(motion->b.model))||
          r102_gate_em0a(work,p)||r103_arena_em0a(entry));
     const int arena_flip=!devil&&s->pending_ai_pc==0x259a88&&
-        (md2_retry?registered_md2_flip_retry(s,p):arena_md2_flip(s,p,0));
+        (r804_hold_flip(s,p)||(md2_retry?registered_md2_flip_retry(s,p):arena_md2_flip(s,p,0)));
     const int flip=(devil||wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!devil&&!canonical_getup&&!opening&&!r103_arena_em00(entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&

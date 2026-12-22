@@ -1,0 +1,86 @@
+#ifndef GH_EFFECT_R704_ATTACK_H
+#define GH_EFFECT_R704_ATTACK_H
+#include "game_enemy_r704.h"
+#include "game_effect_create.h"
+static inline uint32_t gh_r704_fxword(const uint8_t *p)
+{
+  uint32_t v;
+  memcpy(&v, p, 4);
+  return v;
+}
+static inline const uint8_t *gh_r704_split_effect_record(const gh_actor_model *model)
+{
+  if (!gh_enemy_r704_model(model) || !model->motion_owner)
+    return NULL;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+  if (gh_r704_fxword(p + 0x2f4) != 0x19a00 || p[0x17c3] || !m->sequence_valid || !m->bound ||
+      !m->complete || m->flags || m->blend_frames || !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) ||
+      m->motion.offset != gh_r704_fxword(r + 0x38b0) || m->sequence_offset != gh_r704_fxword(r + 0x38b4) ||
+      (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 || !(p[0x410] & 0x80))
+    return NULL;
+  const size_t seq = m->sequence_offset, n = e->resource.file_extent;
+  if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ", 4) || r[seq + 0x1c] != 1)
+    return NULL;
+  uint16_t off, count;
+  memcpy(&off, r + seq + 20, 2);
+  memcpy(&count, r + seq + 22, 2);
+  if (count != 1 || off < 32 || off > n - seq || n - seq - off < 12)
+    return NULL;
+  const uint8_t *record = r + seq + off, *pending = p + 0x3b0;
+  static const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0xbd, 0x18, 0xff, 7, 0};
+  return !memcmp(record, literal, 12) && pending[0] == 0xbd && pending[1] == 0x18 && !pending[2] &&
+                 !pending[3] && !gh_r704_fxword(pending + 4) && pending[8] == 255 && pending[9] == 7 &&
+                 !pending[10] && !pending[11]
+             ? record
+             : NULL;
+}
+static inline const uint8_t *gh_r704_effect_record(const gh_actor_model *model)
+{
+  const uint8_t *split = gh_r704_split_effect_record(model);
+  if (split)
+    return split;
+  if (!gh_enemy_r704_model(model) || !model->motion_owner)
+    return NULL;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+  if (gh_r704_fxword(p + 0x2f4) != 0x3000u + ((uint32_t)p[0x2f6] << 16) ||
+      (p[0x2f6] != 1 && p[0x2f6] != 3 && p[0x2f6] != 5) || p[0x2f7] || p[0x17c3] || !m->sequence_valid ||
+      !m->bound || !m->complete || m->flags || m->blend_frames != 3 ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) || (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 ||
+      !(p[0x410] & 0x80))
+    return NULL;
+  const unsigned row = p[0x2f6] == 1 ? 0x3758 : p[0x2f6] == 3 ? 0x37ac : 0x37b8;
+  const unsigned member = p[0x2f6] == 1 ? 0x11 : p[0x2f6] == 3 ? 0x12 : 0x14;
+  if (m->motion.offset != gh_r704_fxword(r + row) ||
+      (m->sequence_offset != gh_r704_fxword(r + row + 4) &&
+       !(row == 0x37ac && m->sequence_offset == gh_r704_fxword(r + row + 8))))
+    return NULL;
+  const size_t seq = m->sequence_offset, n = e->resource.file_extent;
+  if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ", 4) || r[seq + 0x1c] != 1)
+    return NULL;
+  uint16_t off, count;
+  memcpy(&off, r + seq + 20, 2);
+  memcpy(&count, r + seq + 22, 2);
+  if (count != 1 || off < 32 || off > n - seq || n - seq - off < 12)
+    return NULL;
+  const uint8_t *a = r + seq + off, *b = p + 0x3b0;
+  const unsigned flags = member == 0x12 ? 3 : 7;
+  return !gh_r704_fxword(a) && !a[4] && !a[5] && !a[6] && a[7] == 0xbd && a[8] == member && a[9] == 255 &&
+                 a[10] == flags && !a[11] && b[0] == 0xbd && b[1] == member && !b[2] && !b[3] &&
+                 !gh_r704_fxword(b + 4) && b[8] == 255 && b[9] == flags && !b[10] && !b[11]
+             ? a
+             : NULL;
+}
+int gh_enemy_r704_effect_source(const gh_actor_model *, const gh_effect_create_call *,
+                                const gh_effect_create_request *);
+gh_effect_status gh_effect_create_r704_attack(gh_effect_create_call *, const gh_effect_create_request *,
+                                              const gh_actor_model *);
+int gh_effect_r704_esp10_bound(const gh_game_effects *, const gh_effect_esp_view *);
+int gh_effect_r704_esp10_nested_emitter_bound(const gh_game_effects *, const gh_effect_emitter_view *);
+gh_effect_status gh_effect_create_r704_esp10_nested(gh_effect_create_call *, gh_game_effects *, unsigned,
+                                                    uint32_t, const float[3], const float[3],
+                                                    const float[4], float);
+#endif

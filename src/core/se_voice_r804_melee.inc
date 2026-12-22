@@ -45,9 +45,11 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned state=w(p+0x2f4);
   const int grab=state==0x14b00u;
-  if (!o || (recovery?(state!=0x16b00u&&state!=0x16c00u):(!grab&&state!=0x11500u)) || p[0x17c3] || h(p + 0x424) || v->request_key != &m->pending_sound ||
-      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 10 || m->flags ||
-      o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
+  const int hold = base == 17 && (state == 0x15600u || state == 0x35600u);
+  if (!o || (recovery ? (state != 0x16b00u && state != 0x16c00u) : (!grab && !hold && state != 0x11500u)) ||
+      p[0x17c3] || h(p + 0x424) || v->request_key != &m->pending_sound ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != (hold ? 0 : 10) ||
+      m->flags || o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
       o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->bank != 1 ||
       o->program != v->requested_program)
     return 0;
@@ -56,6 +58,12 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
       w(record + 8) != (base == 17 ? 0u : 1u) || o->source_program != (base == 17 ? 0xaau : base) ||
       o->source_bank != (base == 17 ? 0u : 1u))
     return 0;
+  if (hold) {
+    const int exit = state == 0x35600u;
+    const unsigned row = exit ? 0x2120 : 0x2118;
+    return m->motion.offset == w(r + row) && m->sequence_offset == w(r + row + 4) && o->record_index == 3 &&
+           h(record) == (exit ? 53u : 64u);
+  }
   if (grab) {
     /* 234F38 chooses three grab motions. Both heat tracks preserve
      * the local cry and authored footfall indices on each clip. */

@@ -108,7 +108,7 @@ struct voice {
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
  uint8_t registered_r801_wait,registered_boss_step,registered_r801_a9,registered_r801_positioned,registered_r801_ac_core,registered_r801_aaab_core;
  uint8_t r202_take;
- uint8_t registered_em56_adx;
+ uint8_t registered_em56_adx,registered_r704_adx;
  size_t finite_resource_bytes,finite_sample_tail_bytes;
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
  gh_object_source_witness finite_source;
@@ -4958,14 +4958,21 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_r603_recovery.inc"
 #include "se_voice_r506_turn.inc"
 #include "se_voice_mixed_melee.inc"
+#include "se_voice_r704_30.inc"
 #include "se_voice_r803_em1c_grab.inc"
 #include "se_voice_r506_family.inc"
 #include "se_voice_r803_em44_melee.inc"
 #include "se_voice_r804_entry.inc"
 #include "se_voice_r804_melee.inc"
+#include "se_voice_r804_hold56.inc"
 #include "se_voice_r804_locomotion.inc"
 #include "se_voice_r702_arrival.inc"
 #include "se_voice_r702_ordinary.inc"
+#include "se_voice_r702_md2_melee.inc"
+#include "se_voice_r702_em24_melee.inc"
+#include "se_voice_r702_em09_wait.inc"
+#include "se_voice_r702_em24_wait.inc"
+#include "se_voice_r702_em25_melee.inc"
 #include "se_voice_r803_em2c_grab.inc"
 #include "se_voice_r803_em2c_melee.inc"
 #include "se_voice_r803_recovery.inc"
@@ -5029,6 +5036,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r804_locomotion_voice(v, origin, sample->data);
   }
+  if (r804_hold56_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r804_hold56_voice(v, origin, sample->data);
+  }
   if (r804_melee_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r804_melee_voice(v, origin, sample->data);
@@ -5045,9 +5056,33 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r702_ordinary_voice(v, origin, sample->data);
   }
+  if (r702_md2_melee_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r702_md2_melee_voice(v, origin, sample->data);
+  }
+  if (r702_em24_melee_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r702_em24_melee_voice(v, origin, sample->data);
+  }
+  if (r702_em09_wait_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r702_em09_wait_voice(v, origin, sample->data);
+  }
+  if (r702_em24_wait_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r702_em24_wait_voice(v, origin, sample->data);
+  }
+  if (r702_em25_melee_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r702_em25_melee_voice(v, origin, sample->data);
+  }
   if (r803_em2c_grab_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r803_em2c_grab_voice(v, origin, sample->data);
+  }
+  if (r704_literal_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r704_literal_voice(v, origin, sample->data);
   }
   if (r803_em2c_melee_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -5365,17 +5400,19 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
     ((origin->record_index==3&&gh_actor_motion_bound_r202_entry(step_owner)&&
       v->model->root.bytes[0x2f6]!=3&&h(step_owner->pending_sound.sequence_record)==24)||
      (!origin->record_index&&r202_jump_cue(step_owner,1)&&h(step_owner->pending_sound.sequence_record)==1));
-  const int local_step = origin->model == v->model && !origin->source_bank && origin->bank == 1 &&
-                         (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model &&
-                         v->model->work && v->model->root.bytes && v->model->root.size >= 0x568 &&
-                         (r202_step || r202_run_step || boss_step || r508_arrival_local_step(v, origin) ||
-                          r702_ordinary_voice(v, origin, NULL) || r702_arrival_voice(v, origin, NULL) ||
-                          r506_family_voice(v, origin, NULL) || r506_turn_local17(v, origin, NULL) ||
-                          r804_entry_voice(v, origin, NULL) || r804_melee_voice(v, origin, NULL) ||
-                          r804_locomotion_voice(v, origin, NULL) ||
-                          (v->model->work->room == 0x203 && h(v->model->root.bytes + 0x2fe) == 0x206 &&
-                           w(v->model->root.bytes + 0x564) == 0x20b)) &&
-                         !h(v->model->root.bytes + 0x424) && origin->program == 0x11 && v->info.bank != 0;
+  const int local_step =
+      origin->model == v->model && !origin->source_bank && origin->bank == 1 &&
+      (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model && v->model->work &&
+      v->model->root.bytes && v->model->root.size >= 0x568 &&
+      (r202_step || r202_run_step || boss_step || r508_arrival_local_step(v, origin) ||
+       r702_em25_melee_voice(v, origin, NULL) || r702_em24_melee_voice(v, origin, NULL) ||
+       r702_md2_melee_voice(v, origin, NULL) || r702_ordinary_voice(v, origin, NULL) ||
+       r702_arrival_voice(v, origin, NULL) || r506_family_voice(v, origin, NULL) ||
+       r506_turn_local17(v, origin, NULL) || r804_entry_voice(v, origin, NULL) ||
+       r804_melee_voice(v, origin, NULL) || r804_locomotion_voice(v, origin, NULL) ||
+       (v->model->work->room == 0x203 && h(v->model->root.bytes + 0x2fe) == 0x206 &&
+        w(v->model->root.bytes + 0x564) == 0x20b)) &&
+      !h(v->model->root.bytes + 0x424) && origin->program == 0x11 && v->info.bank != 0;
   if((origin->source_bank!=0&&origin->source_bank!=1&&!a9_ground)||origin->source_flags||origin->variations||
      (!literal&&!mapped_core&&!local_step)||origin->program!=v->requested_program||
      (origin->source_bank==1?origin->bank!=1:(!local_step&&!a9_ground&&(origin->bank!=0||v->info.bank!=0))))return;
@@ -6201,14 +6238,48 @@ static int registered_amplified_recipient_voice(const struct voice *v)
         (h(actor+0x2f4)==0x0101&&w(actor+0x17b4)==6);
 }
 
+/* PL00 borrows the R804 paired throw, including CORE121 at frame 28. */
+static int em79_throw_player_impact(const struct voice *v)
+{
+  if (!player_fall_voice_model(v) || v->part_index != -1 || !v->model->work ||
+      v->model->work->room != 0x804 || w(v->model->root.bytes + 0x2f4) != 0x11301u)
+    return 0;
+  const gh_actor_motion *m = v->model->motion_owner;
+  const gh_enemy_entry *e = m ? m->b.borrowed_resource_entry : NULL;
+  if (!m || !m->complete || !m->bound || !m->sequence_valid || m->b.model != v->model ||
+      !gh_em79_lender(e, v->model->work) || m->b.borrowed_resource_owner != &e->initialize.model.model ||
+      m->b.borrowed_resource_handle != e->handle || m->b.resource != e->resource.bytes ||
+      m->motion.offset != w(e->resource.bytes + 0x2138) ||
+      m->sequence_offset != w(e->resource.bytes + 0x213c) || m->sequence_offset > e->resource.file_extent ||
+      e->resource.file_extent - m->sequence_offset < 56)
+    return 0;
+  const uint8_t *s = e->resource.bytes + m->sequence_offset;
+  return w(s) == 0x00514553u && h(s + 12) == 32 && h(s + 14) == 7 && h(s + 44) == 28 &&
+         h(s + 46) == 0x121 && !w(s + 48) && !w(s + 52);
+}
+static int em79_hold_impact(const struct voice *v)
+{
+  const gh_actor_model *model = v->model;
+  const gh_actor_motion *c = model ? model->motion_owner : NULL;
+  if (!c || !c->bound || !c->complete || !c->sequence_valid || c->b.model != model ||
+      !gh_r804_entry_binding(&c->b) || !v->source_owner || v->part_index != -1 ||
+      !gh_actor_motion_matches_enemy_call(model->enemy_entry, c, 0, 1, 0) || c->blend_frames || c->flags ||
+      c->start_frame_bits)
+    return 0;
+  const unsigned state = w(model->root.bytes + 0x2f4);
+  const unsigned row = state == 0x15600u ? 0x2118 : state == 0x35600u ? 0x2120 : 0;
+  return row && c->motion.offset == w(c->b.resource + row) &&
+         c->sequence_offset == w(c->b.resource + row + 4) &&
+         ((v->info.program == 0x121) || (v->info.program == 0x123 && row == 0x2120));
+}
 static int core_fall_impact_profile(const struct voice *v,const uint8_t *p)
 {
  const int16_t program=v->info.program;
- const int throw_impact=program==0x121&&(r103_boss_throw_player_voice_model(v)||
+ const int throw_impact=program==0x121&&(r103_boss_throw_player_voice_model(v)||em79_throw_player_impact(v)||
     registered_amplified_recipient_voice(v)||v->registered_critical);
- return (throw_impact||(program==0x123&&(player_fall_voice_model(v)||em00_counter_voice_model(v))))&&
+ return (throw_impact||em79_hold_impact(v)||(program==0x123&&(player_fall_voice_model(v)||em00_counter_voice_model(v))))&&
     !v->requested_bank&&v->requested_program==program&&!v->info.bank&&
-    h(p+4)==(throw_impact?147u:149u)&&w(p+6)==0x00640100u&&
+    h(p+4)==(program==0x121?147u:149u)&&w(p+6)==0x00640100u&&
     h(p+0xe)==0x23&&w(p+0x10)==0x00780078u&&w(p+0x14)==0x005a0040u&&
     w(p+0x18)==0x0080ff80u&&w(p+0x1c)==0x00ff0000u&&w(p+0x20)==0x00060005u&&
     !w(p+0x24)&&w(p+0x28)==0xffffu&&!w(p+0x2c);
@@ -8061,13 +8132,27 @@ static int core_critical_sequence(const struct voice *v)
       (w(actor+0x2f4)==0x0101u||gh_enemy_transform_takeoff_hit(model))&&
       w(actor+0x17b4)==24&&h(actor+0x54a)&&
       w(actor+0x17ac)==h(actor+0x54a)+24u));
- return (registered_critical_live(v)||registered_room363_critical(v)||registered_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
-    ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
-    (registered_critical_live(v)||(h(actor+0x3ac)&0x100u))&&v->part_index==-1&&
-    !v->requested_bank&&v->requested_program==1&&!v->info.bank&&v->info.program==1&&
-    w(p)==0x00010000u&&w(p+4)==0x01310000u&&w(p+8)==0x272u&&w(p+12)==0x00220000u&&
-    w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&!w(p+24)&&!w(p+28)&&
-    w(p+32)==4&&!w(p+36)&&w(p+40)==26&&!w(p+44);
+ /* 20BC2C selects 0301 for the lethal Give19 launch before 271D5C
+  * queues CORE01. The retained debit and current C1 identify this hit. */
+ const int late_launch = state == 0x0301 && !stamp && model->root.size >= 0x17d0 &&
+                         ((model->work->room == 0x703 && dependency == 0x21f) ||
+                          (model->work->room == 0x804 && dependency == 0x279)) &&
+                         gh_enemy_entry_model_has_registered_resource(model) && model->enemy_entry &&
+                         gh_late_boss_placement(&model->enemy_entry->request, model->work->room) &&
+                         model->enemy_entry->request.object_kind == dependency &&
+                         h(actor + 0x2fe) == dependency && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
+                         w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
+                         h(actor + 0x17ca) == 10 && w(actor + 0x54c) == 0x40400000u &&
+                         w(actor + 0x17a4) >= 20 && w(actor + 0x17a8) >= 20;
+ return (late_launch || registered_critical_live(v) || registered_room363_critical(v) ||
+         registered_amplified_recipient_voice(v) || registered_amplified || transform_amplified ||
+         room_actor || arena || r104 || r200 || r100_devil_scenery_voice_actor(v) ||
+         ((west_em02 || west_em03) && h(actor + 0x2fe) == 0x202)) &&
+        (registered_critical_live(v) || (h(actor + 0x3ac) & 0x100u)) && v->part_index == -1 &&
+        !v->requested_bank && v->requested_program == 1 && !v->info.bank && v->info.program == 1 &&
+        w(p) == 0x00010000u && w(p + 4) == 0x01310000u && w(p + 8) == 0x272u && w(p + 12) == 0x00220000u &&
+        w(p + 16) == 0x007f007fu && w(p + 20) == 0x005a0040u && !w(p + 24) && !w(p + 28) &&
+        w(p + 32) == 4 && !w(p + 36) && w(p + 40) == 26 && !w(p + 44);
 }
 /* The cEm00 blade impact in 109928 queues the original mono CORE AFD row 40. */
 static int core_r102_sword_sequence(const struct voice *v)
@@ -8151,6 +8236,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  /* CORE06 selects a different AFD row and control word for the same ADX. */
  static const sequence_clip devil_fade={6,2,0,2,49,112,1,80734,71689,0x09015dc0,0x02007f7f};
  static const sequence_clip em56_adx={0x10f,18,1,2,48,110,1,141322,125551,0x09015dc0,0x02007f7f};
+ static const sequence_clip em65_adx={0x2b,2,1,2,48,100,0,80338,71345,0x0901bb80,0x02004865};
  /* R702 original REL938/730: AFD6/8 select stereo AFS3/4. */
  static const sequence_clip r702_calls[] = {
      {0xbe, 0, 0, 1, 48, 100, 1, 41620, 73870, 0x0501bb80, 0x0200717f},
@@ -8224,6 +8310,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!bank&&program==6&&!strcmp(archive,"se/core.afs"))return &devil_fade;
  if(!bank&&program==0x10f&&!strcmp(archive,"se/core.afs"))return &em56_adx;
  if(bank>0&&program==0x23&&!strcmp(archive,"se/em0b.afs"))return &em0b_projectile;
+ if(bank==1&&program==0x2b&&!strcmp(archive,"se/em65.afs"))return &em65_adx;
  if(bank!=2)return NULL;
  if(!strcmp(archive,"se/r601.afs"))return program==0x92?&om350_burst:NULL;
  if (!strcmp(archive, "se/r702.afs")) {
@@ -8262,6 +8349,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
   if(program==0x33)return r102_gate+2;
   return NULL;
  }
+
  if(strcmp(archive,"se/r100.afs"))return NULL;
  for(unsigned i=0;i<sizeof(clips)/sizeof(clips[0]);i++)if(clips[i].program==program)return clips+i;
  return NULL;
@@ -8319,6 +8407,8 @@ static const sequence_clip*r203_em0b_shot_clip(const gh_se_voice_engine*s,const 
     w(d+32)!=5||w(d+36)||w(d+40)||w(d+44))return NULL;
  return find_sequence_clip(path,v->info.bank,0x23);
 }
+
+#include "se_voice_r704_adx.inc"
 
 static const sequence_clip*om350_adx_clip(const gh_se_voice_engine*s,const struct voice*v)
 {
@@ -9135,7 +9225,7 @@ static int r103_roulette_windup_cue(const struct voice *voice)
 static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct voice *candidate)
 {
  if(r206_rock_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&r206_rock_bank(s->registry))return 1;
- if(r203_em0b_shot_clip(s,candidate))return 1;
+ if(r203_em0b_shot_clip(s,candidate)||r704_adx_clip(s,candidate))return 1;
  if(om350_adx_clip(s,candidate))return 1;
  if(r407_shutter_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL))return 1;
  if(r500_drinking_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&r500_drinking_bank(s->registry))return 1;
@@ -10130,6 +10220,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(origin){v->qa_origin_bank=origin->source_bank;v->qa_origin_program=origin->source_program;
   v->qa_origin_flags=origin->source_flags;v->qa_origin_variations=origin->variations;}
 #endif
+ if(resolved_origin&&r704_adx_birth(v,origin)){
+  v->registered_r704_adx=1;v->finite_resource=origin->resource;v->finite_resource_bytes=origin->resource_bytes;
+ }
  if(!v->setup_stage){v->info.bank=bank;v->info.program=program;if(bank==0&&remap_bank_program(program)){v->info.bank=3;v->info.program=(int16_t)(program-200);}gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->variants=v->descriptor[0x21];v->setup_stage=1;}
  if(v->setup_stage==1){if(v->variants){if(!v->random)return unsupported(s,0x31cfe0);uint32_t word;gh_voice_status e=v->random(v->random_context,&word,&s->frontier);if(e){if(!s->frontier)s->frontier=0x31cfe0;return e;}v->info.program=(int16_t)(v->info.program+(int32_t)(word%((uint32_t)v->variants+1)));v->setup_stage=2;/* DRAWcommitted BEFORElookup/retry. */}else v->setup_stage=3;}
  if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
@@ -10189,6 +10282,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   clip=r103_dialogue_clip(s,v);
   if(!clip)clip=om350_adx_clip(s,v);
   if(!clip)clip=r203_em0b_shot_clip(s,v);
+  if(!clip)clip=r704_adx_clip(s,v);
   if(v->registered_transform_fade&&v->info.program==6){
    if(!transform_fade_voice(s,v))return unsupported(s,0x2ce588);
    clip=find_sequence_clip("se/core.afs",0,6);
@@ -10198,8 +10292,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  if(clip){
   if(!s->sequence.disc)return unsupported(s,0x2ca34c);
-  if((v->flags18!=4&&!(v->flags18==5&&r203_em0b_shot_clip(s,v)))||v->flags1c||v->info.position_mode!=((v->info.program==0x137||om350_adx_clip(s,v))?0u:2u))
-   return unsupported(s,0x2ce588);
+  if ((v->flags18 != 4 && !(v->flags18 == 5 && (r203_em0b_shot_clip(s, v) || r704_adx_clip(s, v)))) ||
+      v->flags1c || v->info.position_mode != ((v->info.program == 0x137 || om350_adx_clip(s, v)) ? 0u : 2u))
+    return unsupported(s, 0x2ce588);
   v->external_channels=clip->channels;
   v->combat_profile=1;
   v->info.sample_slot=clip->row;
@@ -10360,6 +10455,17 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
  int valid=(retained>0||(!retained&&gh_actor_motion_sequence_sound_proof(request,&proof)))&&proof.model==model&&
     proof.program==program&&request&&
     ((part==-1&&!request->part)||(part>=0&&(uint32_t)part<model->part_count&&request->part==model->parts+part));
+ /* The actual R702 MD4/MD3 SEQ request must own its issued C1 before
+  * any independent duplicate/legacy PCM admission can accept the descriptor. */
+ if (valid && !retained && model && model->enemy_entry && model->enemy_entry->b.work &&
+     model->enemy_entry->b.work->room == 0x702 && model->enemy_entry->request.object_kind == 0x21e &&
+     (model->enemy_entry->request.dependency_kind == 0x20d ||
+      model->enemy_entry->request.dependency_kind == 0x224) &&
+     gh_enemy_stage7_is_cem00_entry(&model->enemy_entry->request, 0x702) &&
+     (!gh_r702_native_binding(&request->sequence_owner->b) ||
+      !gh_actor_motion_matches_enemy_call(model->enemy_entry, request->sequence_owner, 0x42, 1,
+                                          request->sequence_owner->start_frame_bits)))
+   valid = 0;
  if(valid&&!retained&&request->sequence_owner->b.borrowed_resource_snapshot_known&&
     !proof.source_bank&&(proof.source_program==0xd6||proof.source_program==0xb4)&&
     (key!=request||!long_grab_death_record(model,request,&proof,proof.source_program)))valid=0;
@@ -10602,18 +10708,21 @@ static gh_voice_status select_attached_reverb(gh_se_voice_engine *s,struct voice
    * Authenticate both rows and the issuing projectile before retaining
    * this invocation-local selection; do not rewrite its source descriptor. */
    const sequence_clip *clip = r203_em0b_shot_clip(s, v);
+   const int r704=!clip&&r704_adx_clip(s,v)!=NULL;
+   if(r704)clip=r704_adx_clip(s,v);
+   const unsigned base=r704?2u:0u;
    gh_sound_span dry, alternate;
    uint64_t dry_offset, dry_bytes, wet_offset, wet_bytes;
-   if (!clip || !selected.seh_selected || selected.external_index28 != 1 || clip->row ||
-       gh_audio_external_sample(s->registry, v->info.bank, 0, &dry, &dry_offset, &dry_bytes) ||
-       gh_audio_external_sample(s->registry, v->info.bank, 1, &alternate, &wet_offset, &wet_bytes) ||
-       dry.size != 32 || alternate.size != 32 || h(dry.data) || h(alternate.data) != 1 ||
+   if (!clip || !selected.seh_selected || selected.external_index28 != base + 1 || clip->row != base ||
+       gh_audio_external_sample(s->registry, v->info.bank, base, &dry, &dry_offset, &dry_bytes) ||
+       gh_audio_external_sample(s->registry, v->info.bank, base + 1, &alternate, &wet_offset, &wet_bytes) ||
+       dry.size != 32 || alternate.size != 32 || h(dry.data) != base || h(alternate.data) != base + 1 ||
        memcmp(dry.data + 2, alternate.data + 2, 30) || dry_offset != wet_offset || dry_bytes != wet_bytes ||
        dry_bytes != clip->bytes)
      return unsupported(s, 0x2ce588);
    v->wet_selection = selected;
    v->wet_selection_known = 1;
-   v->info.sample_slot = 1;
+   v->info.sample_slot = (uint16_t)(base+1);
    return GH_VOICE_OK;
  }
  if(!selected.pcm_wet)return GH_VOICE_OK;
@@ -10798,6 +10907,24 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  const uint8_t *actor=v->model->root.bytes;
  const unsigned kind=h(actor+0x2fe);
  const unsigned room=v->model->work->room;
+ /* The lender's CORE1D tail can cross the same room fade. */
+ if (room == 0x402 && v->attached_room == 0x402 && kind == 0x20a && !v->info.pending &&
+     v->info.native_voice && v->source_owner && !v->external_channels && !v->info.position_mode &&
+     v->flags18 == 4 && v->flags1c == 3 && v->model->native_identity == v->model && v->model->bound &&
+     v->model->parts_ready && v->info.sample_slot == 22 && v->info.frames == 19432 &&
+     v->info.rate == 16000 && v->requested_program == 0x1d && v->info.program == 0x1d && !v->info.bank &&
+     !v->requested_bank && v->model->root.size >= 0x186c && h(v->descriptor + 6) == 0x020b &&
+     w(actor + 0x564) == 0x240 && !h(actor + 0x640) && v->model->enemy_entry &&
+     gh_enemy_entry_model_has_registered_resource(v->model) &&
+     gh_enemy_stage4_is_cem00_entry(&v->model->enemy_entry->request, 0x402))
+   return 1;
+ /* R402 can start the room fade while the paired PL00 slam is audible. */
+ if (room == 0x402 && v->attached_room == 0x402 && kind == 0x100 && !v->info.pending &&
+     v->info.native_voice && v->source_owner && !v->external_channels && !v->info.position_mode &&
+     v->flags18 == 5 && !v->flags1c && v->model->native_identity == v->model && v->model->bound &&
+     v->model->parts_ready && v->info.sample_slot == 163 && v->info.frames == 49029 &&
+     v->info.rate == 18000 && paired_grab_player_voice_model(v))
+   return core_grab_impact_profile(v, v->descriptor);
  /* Already-submitted CORE29 from the canonical EM10 recovery family
   * remains a mono command while door fade changes64. No new SEQ/C1 is
   * issued here; validate the original CORE descriptor and decoded PCM. */

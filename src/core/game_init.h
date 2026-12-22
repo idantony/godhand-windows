@@ -58,6 +58,8 @@ typedef struct gh_game_init_state {
  const gh_title_player_view *enemy_rate_receivers[2];
  /* Original cEmManage +568/+56C/+570, dependencies208/20B/21C. */
  void *enemy_r203_boss[3];
+ /* Original EmManage+590: live primary EM1F, never a guest pointer. */
+ gh_game_title_player *enemy_em1f_primary;
 } gh_game_init_state;
 /* Host storage initialization, not the earlier complete PS2 boot. Existing
  * save data must separately be system-initialized or loaded by its owner. */

@@ -1,4 +1,5 @@
 #include "game_enemy_r704.h"
+#include "r704_split_parameters_fixture.inc"
 static void verify_r704_em65_entry(gh_disc *disc, const gh_enemy_actor_bindings *parent)
 {
   unsigned total = 0;
@@ -218,6 +219,7 @@ static void verify_r704_em65_entry(gh_disc *disc, const gh_enemy_actor_bindings 
           bank_count++;
         }
       C(bank_count == 1 && !actor->tail.springs_ready && !actor->tail.spring_records.pointer);
+      verify_r704_split_parameters(actor);
       const gh_object_source_witness witness = actor->entry.resource.source;
       actor->entry.resource.source.generation++;
       C(!gh_enemy_r704_model(&actor->entry.initialize.model.model));

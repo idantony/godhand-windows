@@ -1,4 +1,5 @@
 #include "game_actor_two_bone.h"
+#include "sdk_sine.h"
 #include "id_layout_rotation.h"
 #include "game_actor_matrix.h"
 #include <string.h>
@@ -22,7 +23,20 @@ static void rotate(float*out,const float*q,const float*v){float vq[]={v[0],v[1],
 static float atan_original(float y,float x,const float*c){float ay=fabsf(y),ax=fabsf(x),pi=bits(0x40490fdb);if(ax<bits(0x3727c5ac))return ay<bits(0x3727c5ac)?0:(y<0?bits(0xbfc90fdb):bits(0x3fc90fdb));if(ay<bits(0x3727c5ac))return x<0?(y<0?-pi:pi):0;float r=divide(sub(ay,ax),add(ay,ax)),r2=mul(r,r),p=r,result=mul(r,c[0]);for(unsigned i=1;i<8;i++){p=mul(p,r2);result=add(result,mul(p,c[i]));}result=add(result,bits(0x3f490fdb));return x<0?(y<0?sub(result,pi):sub(pi,result)):(y<0?-result:result);}
 static float acos_original(float x,const float*c){volatile float root=sqrtf(sub(1,mul(x,x)));return atan_original(root,x,c);}
 static float sine_fast(float x){float z=mul(x,x),v=mul(z,x),r=bits(0x2f2ec9d3);r=add(mul(z,r),bits(0xb2d72f34));r=add(mul(z,r),bits(0x3638ef1b));r=add(mul(z,r),bits(0xb9500d01));r=add(mul(z,r),bits(0x3c088889));return add(x,mul(v,add(mul(z,r),bits(0xbe2aaaab))));}
-static int axis_angle(float*q,float angle,const float*axis){float half=mul(angle,.5f);if(fabsf(half)>bits(0x3f490fd8))return 0;float sine=sine_fast(half),unused,cosine;if(gh_id_sincos_reference(half,&unused,&cosine))return 0;for(unsigned i=0;i<3;i++)q[i]=mul(axis[i],sine);q[3]=cosine;return 1;}
+/* The cosine law allows an angle up to pi. Folded limbs can put the
+ * quaternion half-angle into the second SDK sine interval. */
+static int axis_angle(float *q, float angle, const float *axis)
+{
+  float half = mul(angle, .5f), sine, unused, cosine;
+  uint32_t pc = 0;
+  if (gh_sdk_sine_003a19f8(half, &sine, GH_STATIC_BINARY32_REFERENCE, &pc) ||
+      gh_id_sincos_reference(half, &unused, &cosine))
+    return 0;
+  for (unsigned i = 0; i < 3; i++)
+    q[i] = mul(axis[i], sine);
+  q[3] = cosine;
+  return 1;
+}
 static void quat_matrix(float*m,const float*q){float x=q[0],y=q[1],z=q[2],w=q[3];float xx=add(mul(x,x),mul(x,x)),yy=add(mul(y,y),mul(y,y)),zz=add(mul(z,z),mul(z,z)),xy=add(mul(x,y),mul(x,y)),yz=add(mul(y,z),mul(y,z)),zx=add(mul(z,x),mul(z,x)),xw=add(mul(x,w),mul(x,w)),yw=add(mul(y,w),mul(y,w)),zw=add(mul(z,w),mul(z,w));memset(m,0,64);m[0]=sub(sub(1,yy),zz);m[5]=sub(sub(1,zz),xx);m[10]=sub(sub(1,xx),yy);m[1]=add(xy,zw);m[4]=sub(xy,zw);m[2]=sub(zx,yw);m[8]=add(zx,yw);m[6]=add(yz,xw);m[9]=sub(yz,xw);m[15]=1;}
 gh_actor_motion_status gh_actor_two_bone_00153158(gh_actor_model*m,unsigned index,const gh_boot_work*work,const gh_motion_ik_globals*g,const float*coeff,gh_static_transform_policy policy,uint32_t*f){
  if(!m||!m->parts_ready||!work||!g||!g->initialized||!coeff||!f||index>=m->part_count||m->part_count-index<3)return GH_ACTOR_MOTION_ARGUMENT;*f=0;

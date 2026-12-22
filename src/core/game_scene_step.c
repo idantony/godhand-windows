@@ -92,6 +92,14 @@ static gh_scene_step_status enemies(gh_game_scene_step*s,const gh_game_scene_ste
     return fail(s,0x2904b0,GH_SCENE_STEP_ARGUMENT,(int)i);
    if(w(boss->view.bytes+0x250)&0x80000000u)b->init->enemy_r103_boss[i]=NULL;
   }
+  /*290438..44C clears the native +590 alias before any later use. */
+  if (b->init->enemy_em1f_primary) {
+    const gh_game_title_player *boss = b->init->enemy_em1f_primary;
+    if (!boss->view.bytes || boss->view.size < 0x568)
+      return fail(s, 0x290438, GH_SCENE_STEP_ARGUMENT, 0x590);
+    if (w(boss->view.bytes + 0x250) & 0x80000000u)
+      b->init->enemy_em1f_primary = NULL;
+  }
   const int pair_live=b->init->enemy_r103_boss[0]&&b->init->enemy_r103_boss[1];
   e[0x5a0]=(uint8_t)(pair_live&&e[0x5a3]==3);
   e[0x5a1]=(uint8_t)(pair_live&&e[0x5a4]==3);

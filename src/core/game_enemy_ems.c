@@ -1,4 +1,5 @@
 #include "game_camera.h"
+#include "game_enemy_r402_short_grab.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_ems.h"
 #include "game_enemy_r400_dead_retire.h"
@@ -304,12 +305,21 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
  const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
  const gh_actor_model *model=gh_enemy_ems_unarmed_em00_take_model(owner,view);
- if(!model||!gh_enemy_entry_model_is_default_counter(model))return NULL;
+ if (!model) {
+   const gh_enemy_actor *enemy = registered_take_actor(owner, view, 0x20a);
+   if (!enemy || enemy->timers.held || enemy->timers.loose ||
+       !gh_r402_short_lender(&enemy->entry.initialize.model.model))
+     return NULL;
+   model = &enemy->entry.initialize.model.model;
+ }
+ const int r402 = gh_r402_short_lender(model);
+ if (!model || (!r402 && !gh_enemy_entry_model_is_default_counter(model)))
+   return NULL;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_object_view *r=&entry->resource;const gh_actor_motion *motion=model->motion_owner;
  gh_bundle_entry md;
  return !entry->request.dependency_flags&&entry->initialize.model.occurrence==0&&
-    r->kind==0x202&&r->bytes&&r->file_extent_known&&r->file_extent>=0x540&&r->file_extent<=r->size&&
+    (r402||r->kind==0x202)&&r->bytes&&r->file_extent_known&&r->file_extent>=0x540&&r->file_extent<=r->size&&
     !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",0,&md)&&md.bytes==model->script.bytes&&md.size==model->script.size&&
     motion&&motion->b.model==model&&motion->b.work==entry->b.work&&
     motion->b.resource==r->bytes&&motion->b.resource_bytes==r->file_extent&&
