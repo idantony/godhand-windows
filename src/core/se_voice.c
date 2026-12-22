@@ -4724,10 +4724,11 @@ static int r801_aaab_local20_parameters(const struct voice*v,const uint8_t*sampl
 /* 237E90's actual1550/1554 local cues. Keep raw age-one duplicate
  * semantics and selected SES4..6 variants, with the real SYS PCM entry. */
 #include "game_actor_motion_r203_shield48.h"
+#include "se_voice_r803_shield_owner.inc"
 static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound_proof*o,const uint8_t*sample)
 {
  if(v->direct_request||v->part_index!=-1||!v->model||v->info.bank<1||v->requested_bank!=v->info.bank||
-    !v->model->motion_owner||!gh_actor_motion_r203_em1c_binding(&v->model->motion_owner->b))return 0;
+    !v->model->motion_owner||(!gh_actor_motion_r203_em1c_binding(&v->model->motion_owner->b)&&!r803_shield_voice_owner(v->model)))return 0;
  const unsigned selected=(uint16_t)v->info.program,base=(uint16_t)v->requested_program;
  const int variation=base==4&&selected>=4&&selected<=6&&v->variants==2;
  const int fixed=base==6&&selected==6&&!v->variants,shake=base==0x25&&selected==0x25&&!v->variants;
@@ -4750,13 +4751,13 @@ static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound
    return 0;
  const unsigned frame = h(m->pending_sound.sequence_record);
  if (w(p + 0x2f4) == 0x11500u) {
-   const unsigned row = gh_r203_shield15_pair(m), i = o->record_index;
+   const unsigned row = r803_shield_voice_owner(v->model)?r803_shield_voice_pair(m,0x11500):gh_r203_shield15_pair(m), i = o->record_index;
    return variation &&
           ((row == 0x114c && i == 0 && frame == 12) || (row == 0x1158 && i == 0 && frame == 6) ||
            (row == 0x1164 && ((i == 0 && frame == 14) || (i == 1 && frame == 30))));
  }
  if (w(p + 0x2f4) == 0x14800u) {
-   const unsigned row = gh_r203_shield48_pair(m), i = o->record_index;
+   const unsigned row = r803_shield_voice_owner(v->model)?r803_shield_voice_pair(m,0x14800):gh_r203_shield48_pair(m), i = o->record_index;
    if (row == 0x1188)
      return variation ? (i == 0 && frame == 9) : fixed ? (i == 3 && frame == 24) : (i == 1 && frame == 25);
    if (row == 0x11a8)
@@ -4770,7 +4771,7 @@ static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound
    return 0;
  }
  if (w(p + 0x2f4) == 0x11600u) {
-   const int row = gh_r203_shield_combo_pair(m);
+   const int row = r803_shield_voice_owner(v->model)?(int)r803_shield_voice_pair(m,0x11600):gh_r203_shield_combo_pair(m);
    if (!row)
      return 0;
    const unsigned i = o->record_index;
@@ -4924,6 +4925,14 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_r701_arrival.inc"
 #include "se_voice_r402_md0.inc"
 #include "se_voice_r402_recovery.inc"
+#include "se_voice_r603_recovery.inc"
+#include "se_voice_r506_turn.inc"
+#include "se_voice_mixed_melee.inc"
+#include "se_voice_r803_em1c_grab.inc"
+#include "se_voice_r506_family.inc"
+#include "se_voice_r803_em2c_grab.inc"
+#include "se_voice_r803_em2c_melee.inc"
+#include "se_voice_r803_recovery.inc"
 #include "se_voice_r607_recovery.inc"
 #include "se_voice_r607_jump75.inc"
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
@@ -4944,6 +4953,38 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r607_jump75_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r607_jump75_voice(v, origin, sample->data);
+  }
+  if (r603_recovery_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r603_recovery_voice(v, origin, sample->data);
+  }
+  if (r506_turn_local17(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r506_turn_local17(v, origin, sample->data);
+  }
+  if (mixed_melee_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && mixed_melee_voice(v, origin, sample->data);
+  }
+  if (r803_em1c_grab_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r803_em1c_grab_voice(v, origin, sample->data);
+  }
+  if (r506_family_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r506_family_voice(v, origin, sample->data);
+  }
+  if (r803_em2c_grab_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r803_em2c_grab_voice(v, origin, sample->data);
+  }
+  if (r803_em2c_melee_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r803_em2c_melee_voice(v, origin, sample->data);
+  }
+  if (r803_recovery_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r803_recovery_voice(v, origin, sample->data);
   }
   if (r607_recovery_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -5253,12 +5294,14 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
     ((origin->record_index==3&&gh_actor_motion_bound_r202_entry(step_owner)&&
       v->model->root.bytes[0x2f6]!=3&&h(step_owner->pending_sound.sequence_record)==24)||
      (!origin->record_index&&r202_jump_cue(step_owner,1)&&h(step_owner->pending_sound.sequence_record)==1));
-  const int local_step=origin->model==v->model&&!origin->source_bank&&origin->bank==1&&
-    (origin->source_program==0xaa||origin->source_program==0xae)&&
-    v->model&&v->model->work&&v->model->root.bytes&&v->model->root.size>=0x568&&
-    (r202_step||r202_run_step||boss_step||r508_arrival_local_step(v,origin)||(v->model->work->room==0x203&&h(v->model->root.bytes+0x2fe)==0x206&&
-                w(v->model->root.bytes+0x564)==0x20b))&&
-    !h(v->model->root.bytes+0x424)&&origin->program==0x11&&v->info.bank!=0;
+  const int local_step = origin->model == v->model && !origin->source_bank && origin->bank == 1 &&
+                         (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model &&
+                         v->model->work && v->model->root.bytes && v->model->root.size >= 0x568 &&
+                         (r202_step || r202_run_step || boss_step || r508_arrival_local_step(v, origin) ||
+                          r506_family_voice(v, origin, NULL) || r506_turn_local17(v, origin, NULL) ||
+                          (v->model->work->room == 0x203 && h(v->model->root.bytes + 0x2fe) == 0x206 &&
+                           w(v->model->root.bytes + 0x564) == 0x20b)) &&
+                         !h(v->model->root.bytes + 0x424) && origin->program == 0x11 && v->info.bank != 0;
   if((origin->source_bank!=0&&origin->source_bank!=1&&!a9_ground)||origin->source_flags||origin->variations||
      (!literal&&!mapped_core&&!local_step)||origin->program!=v->requested_program||
      (origin->source_bank==1?origin->bank!=1:(!local_step&&!a9_ground&&(origin->bank!=0||v->info.bank!=0))))return;

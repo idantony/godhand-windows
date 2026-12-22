@@ -3,6 +3,9 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
 {
   unsigned total = 0;
   for (unsigned sample = 0; sample < 6; sample++) {
+#ifdef GH_TEST_MIXED_AUDIO
+    if(sample!=1&&sample!=2)continue;
+#endif
     const uint16_t rooms[] = {0x407, 0x506, 0x603, 0x605, 0x803, 0x608};
     const unsigned own_kinds[] = {0x216, 0x213, 0x270, 0x211, 0x244, 0x214};
     const uint16_t target = rooms[sample];
@@ -25,6 +28,11 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
     snprintf(own_path, sizeof(own_path), "em/em%02x.dat", own_kind & 255u);
     uint8_t *own = load(disc, own_path, &own_n);
     const uint64_t own_hash = hash(own, own_n);
+#ifdef GH_TEST_MIXED_AUDIO
+    size_t mixed_pl_size = 0;
+    uint8_t *mixed_pl = target == 0x603 ? load(disc, "pl/pl00.dat", &mixed_pl_size) : NULL;
+    const uint64_t mixed_pl_hash = mixed_pl ? hash(mixed_pl, mixed_pl_size) : 0;
+#endif
     const uint64_t room_hash = hash(rd, rn), em_hash = hash(em, en), em09_hash = hash(em09, e9n);
     gh_bundle bundle;
     gh_bundle_entry ems;
@@ -60,6 +68,11 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
     int added = 0;
     C(!gh_game_objects_create(&gs, 0, &global) && !gh_game_objects_create(&rs, 1, &objects) &&
       !gh_stage_slots_reset(&gs, heap) && !gh_stage_slots_reset(&rs, heap));
+#ifdef GH_TEST_MIXED_AUDIO
+    if (mixed_pl)
+      C(!gh_game_objects_add_pinned_001fece0(global, 0x100, mixed_pl, mixed_pl_size, &added) && added &&
+        !gh_game_objects_set_file_extent(global, 0x100, mixed_pl, mixed_pl_size));
+#endif
     const unsigned kinds[] = {0x20d, 0x209, 0x21e, 0x276, 0x21d};
     const uint8_t *data[] = {em, em09, em1e, em76, em1d};
     const size_t sizes[] = {en, e9n, e1n, e76n, e1dn};
@@ -274,6 +287,9 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
                                                     .context = effects};
         verify_mixed_update(actor, &b, &bundle, &room, elf, elf_bytes, &release);
       }
+#ifdef GH_TEST_MIXED_AUDIO
+      verify_mixed_audio(disc,actor,elf,elf_bytes);
+#endif
       const gh_actor_motion_status retired = gh_enemy_actor_shutdown_native(actor);
       C(!retired && !init->enemy_top && !init->enemy_last && gh_collision_solid_units_empty(&solids) &&
         !gh_collision_pair_shapes_have_live(&pairs));
@@ -294,6 +310,9 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
     C(!gh_game_object_pool_release_001fdfa8(init, &pc) && !gh_collision_pairs_release(&pairs));
     gh_game_objects_destroy(objects);
     gh_game_objects_destroy(global);
+#ifdef GH_TEST_MIXED_AUDIO
+    C(!mixed_pl||hash(mixed_pl,mixed_pl_size)==mixed_pl_hash);free(mixed_pl);
+#endif
     C(!gh_game_room_pools_release(&pools) && !gh_heap_used(heap) && !gh_heap_destroy(heap));
     C(room_hash == hash(rd, rn) && em_hash == hash(em, en) && em09_hash == hash(em09, e9n));
     gh_effect_create_forget_on_owner_destroy(effects);
@@ -323,7 +342,14 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
     C(hash(em1d, e1dn) == em1d_hash);
     free(em1d);
   }
+#ifdef GH_TEST_MIXED_AUDIO
+  C(total == 9);
+  puts("PASS 9 genuine R506/R603 EMS placements, original MD/C1 and balanced sound/effect owners.");
+#else
   C(total == 23);
+#endif
+  #ifndef GH_TEST_MIXED_AUDIO
   puts(
       "PASS 23 placements in six rooms, 138 rejected mutations, 22 native initializations with original models, motions and balanced effect banks. R605 full child Init/retirement covered by the independent R605 fixture.");
+  #endif
 }

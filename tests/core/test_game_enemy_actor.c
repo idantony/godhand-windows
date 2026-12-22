@@ -1046,6 +1046,9 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
 #include "stage6_cem00_entry_fixture.inc"
 #include "stage5_cem00_entry_fixture.inc"
 #include "r802_cem00_entry_fixture.inc"
+#ifdef GH_TEST_MIXED_AUDIO
+#include "mixed_audio_fixture.inc"
+#endif
 #include "mixed_cem00_entry_fixture.inc"
 #include "r703_em1f_entry_fixture.inc"
 #include "r605_em11_3b8_fixture.inc"
