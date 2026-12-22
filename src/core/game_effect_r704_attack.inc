@@ -106,18 +106,20 @@ static int r704_fx_emitter(const gh_game_effects *e, const gh_effect_emitter_vie
   if (!e || !e->native || e->native->owner != e || !v || !v->payload || v->payload_size != 0x260 ||
       !v->initialized || v->creator != e || v->creator_identity != e->native->identity)
     return 0;
-  const uint32_t tag = w(v->payload + 0x18c);
-  if ((tag & 65535u) != 0xbd || !r704_fx_count(tag >> 16))
-    return 0;
   const uintptr_t at = (uintptr_t)v->payload, base = (uintptr_t)e->native->emitters;
   if (at < base || at - base >= 256u * 0x260u || (at - base) % 0x260u)
     return 0;
   const unsigned slot = (unsigned)((at - base) / 0x260u);
   const emitter_metadata *m = e->native->slots + slot;
+  if (!m->associated || !m->initialized || m->quiesced || m->serial != v->serial || !m->record ||
+      m->record != v->record.bytes || v->record.size != 0x2f0)
+    return 0;
+  const uint32_t tag = w(v->payload + 0x18c);
+  if ((tag & 65535u) != 0xbd || !r704_fx_count(tag >> 16))
+    return 0;
   const int world = tag == 0x001100bdu && w(v->payload + 0x110) == UINT32_MAX && !v->actor &&
                     !v->selector && v->record.bytes[0x136] == 1;
-  if (!m->associated || !m->initialized || m->quiesced || m->serial != v->serial ||
-      m->record != v->record.bytes || m->actor != v->actor || m->selector != v->selector ||
+  if (m->actor != v->actor || m->selector != v->selector ||
       v->actor != v->selector || m->model != v->model ||
       !r704_fx_owner(&m->r203_owner, &m->source, m->provider_model,
                      world && m->r203_owner.entry ? &m->r203_owner.entry->object.view : v->actor) ||
@@ -132,8 +134,8 @@ static int r704_fx_emitter(const gh_game_effects *e, const gh_effect_emitter_vie
   } else {
     const gh_actor_part *part = NULL;
     if (m->provider_model != v->model || m->part_index != v->record.bytes[0xbe] || !v->part ||
-        m->part_handle != v->part->handle || gh_actor_model_part_at(v->model, m->part_index, &part) ||
-        part != v->part)
+        gh_actor_model_part_at(v->model, m->part_index, &part) ||
+        part != v->part || m->part_handle != part->handle)
       return 0;
   }
   return !!(w(e->native->emitters + 0x26000 + (slot >> 5) * 4) & (0x80000000u >> (slot & 31)));

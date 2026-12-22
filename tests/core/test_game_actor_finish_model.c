@@ -152,7 +152,21 @@ int main(int argc,char**argv){C(argc==2);test_world_axis();gh_disc*d;C(!gh_disc_
  }
  memcpy(model.parts[1].bytes,savedPart,sizeof(savedPart));
  uint8_t guardA[64],guardB[64];memcpy(guardA,model.parts[18].bytes+0x80,64);memcpy(guardB,model.parts[19].bytes+0x80,64);float originalC[4];memcpy(originalC,model.parts[20].alias_f0,16);float folded[4];memcpy(folded,model.parts[18].alias_f0,16);folded[0]+=.0001f;memcpy(model.parts[20].alias_f0,folded,16);
- C(gh_actor_two_bone_00153158(&model,18,&work,&globals,envelope.atan_coeff,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&frontier==0x3a19f8&&!memcmp(guardA,model.parts[18].bytes+0x80,64)&&!memcmp(guardB,model.parts[19].bytes+0x80,64));memcpy(model.parts[20].alias_f0,originalC,16); uint8_t local_before[32][64],world_golden[32][64];for(unsigned i=0;i<32;i++)memcpy(local_before[i],model.parts[i].bytes,64);
+ /* A finite, nearly folded leg now solves. The exact zero direction
+  * remains a transactional failure before the full model pass. */
+ C(!gh_actor_two_bone_00153158(&model, 18, &work, &globals, envelope.atan_coeff,
+                               GH_STATIC_BINARY32_REFERENCE, &frontier));
+ memcpy(model.parts[18].bytes + 0x80, guardA, 64);
+ memcpy(model.parts[19].bytes + 0x80, guardB, 64);
+ memcpy(model.parts[20].alias_f0, model.parts[18].alias_f0, 16);
+ C(gh_actor_two_bone_00153158(&model, 18, &work, &globals, envelope.atan_coeff,
+                              GH_STATIC_BINARY32_REFERENCE, &frontier) == GH_ACTOR_MOTION_UNSUPPORTED &&
+   frontier == 0x153158 && !memcmp(guardA, model.parts[18].bytes + 0x80, 64) &&
+   !memcmp(guardB, model.parts[19].bytes + 0x80, 64));
+ memcpy(model.parts[20].alias_f0, originalC, 16);
+ uint8_t local_before[32][64], world_golden[32][64];
+ for (unsigned i = 0; i < 32; i++)
+   memcpy(local_before[i], model.parts[i].bytes, 64);
  C(rd(model.root.bytes+0x250)&0x20);for(unsigned rounding=0;rounding<4;rounding++){
   C(!fesetround(modes[rounding]));C(!gh_actor_finish_model_0014a038(&model,GH_STATIC_BINARY32_REFERENCE)&&fegetround()==modes[rounding]);for(unsigned i=0;i<32;i++){C(!memcmp(local_before[i],model.parts[i].bytes,64));if(!rounding)memcpy(world_golden[i],model.parts[i].bytes+0x80,64);else C(!memcmp(world_golden[i],model.parts[i].bytes+0x80,64));}}
  C(!fesetround(FE_TONEAREST));for(unsigned i=0;i<32;i++){gh_actor_part*part=&model.parts[i];const uint8_t*parent=part->parent_is_model?raw:model.parts[part->parent].bytes;

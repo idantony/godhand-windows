@@ -95,7 +95,7 @@ gh_actor_motion_status gh_enemy_solids_abort_prefix(gh_enemy_solids*s){
   if(*slot==&e->object)*slot=NULL;
  }
  for(unsigned i=0;i<3;i++)if(e->b.init->enemy_r203_boss[i]==&e->object)e->b.init->enemy_r203_boss[i]=NULL;
- if(e->b.init->enemy_em1f_primary==&e->object)e->b.init->enemy_em1f_primary=NULL;
+ if(e->b.init&&e->b.init->enemy_em1f_primary==&e->object)e->b.init->enemy_em1f_primary=NULL;
  *s=(gh_enemy_solids){0};return GH_ACTOR_MOTION_OK;
 }
 

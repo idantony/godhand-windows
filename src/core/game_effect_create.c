@@ -7514,7 +7514,7 @@ static int om3b8_particle_bound(const gh_game_effects *e, const gh_effect_esp_vi
 }
 
 int gh_effect_registered_object_emitter_is_bound(const gh_game_effects *effects,const gh_effect_emitter_view *v){
- if(v&&v->record.bytes&&v->record.bytes[0xbe]!=255&&r704_fx_emitter(effects,v))return 1;
+ if(r704_fx_emitter(effects,v)&&v->record.bytes[0xbe]!=255)return 1;
  if(om3b8_emitter_bound(effects,v,0))return 1;
  if(mixed803_emitter_bound(effects,v))return 1;
  if(r406_attack_emitter_bound(effects,v))return 1;
@@ -7543,7 +7543,7 @@ int gh_effect_registered_object_emitter_is_bound(const gh_game_effects *effects,
 /* CORE2D row0 is the original unattached cNode, not a part binding.
  * Keep its creating registered object as a lifetime certificate only. */
 int gh_effect_registered_object_root_emitter_is_bound(const gh_game_effects *effects,const gh_effect_emitter_view *v){
- if(v&&v->record.bytes&&v->record.bytes[0xbe]==255&&r704_fx_emitter(effects,v))return 1;
+ if(r704_fx_emitter(effects,v)&&v->record.bytes[0xbe]==255)return 1;
  if(om3b8_emitter_bound(effects,v,1))return 1;
  if(om359_emitter_bound(effects,v,1)||om31f_emitter_bound(effects,v))return 1;
  if(!effects||!effects->native||effects->native->owner!=effects||!v||!v->initialized||
