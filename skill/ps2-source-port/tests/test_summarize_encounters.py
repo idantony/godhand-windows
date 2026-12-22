@@ -15,6 +15,36 @@ def actor(tick, hp, **changes):
 
 
 
+class DoorEvidenceTests(unittest.TestCase):
+    jump = b"LAB_JMP room=803 jump=1 t=195 hdr=00000102"
+    direct = b"LAB: direct 2C4510->1FFE60 indexed transition, no event"
+    ok = b"LAB_4 door callback ret=0 pc=0"
+
+    def sample(self, tick, room=0x803):
+        return b"QA_NATIVE_STATE " + json.dumps(dict(tick=tick, room=room, state=4)).encode()
+
+    def test_indexed_jump_tracks_live_slots_even_with_zero_predefeats(self):
+        result = audit([b"LAB_DEFEATED room=803 count=3 mask=0",
+                        actor(1, 70, room=0x803, stamp=2), self.sample(1),
+                        actor(2, 1, room=0x803), actor(2, 0, room=0x803, stamp=2, handle=101),
+                        self.sample(2), self.jump, self.direct, self.ok])
+        self.assertEqual(result["indexed_jump_attempts"], 1)
+        self.assertEqual(result["masked_rows"], 0)
+        row, = result["door_observations"]
+        self.assertEqual((row["sample_tick"], row["room_epoch"], row["positive_hp_stamps"]), (2, 19, [1]))
+        self.assertEqual(result["consecutive_zero_hp"], 0)
+
+    def test_do_not_carry_stale_samples_to_another_door(self):
+        report = audit([actor(1, 10, room=0x803), self.sample(1), self.sample(2), self.jump, self.ok])
+        self.assertNotIn("positive_hp_stamps", report["door_observations"][0])
+        self.assertEqual(report["indexed_jump_attempts"], 0)
+
+    def test_unpaired_or_duplicate_indexed_jump_is_invalid(self):
+        for lines in ([self.direct], [self.jump, self.direct, self.direct], [self.jump, self.ok, self.direct]):
+            with self.assertRaises(ValueError):
+                audit(lines)
+
+
 class KeyGateSummaryTests(unittest.TestCase):
     @staticmethod
     def native(tick, room=0x701, state=4):

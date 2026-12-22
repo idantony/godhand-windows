@@ -333,6 +333,7 @@ def audit(lines):
     pending_boss = None
     tracking = {}
     player = PlayerChecks()
+    sample_key, live_stamps = None, set()
     pending = None
     for line_number, line in enumerate(lines, 1):
         key_gates.event(line, line_number)
@@ -427,7 +428,19 @@ def audit(lines):
             room, jump, delay = match.groups()
             pending = dict(room=f"R{int(room, 16):03X}", jump=int(jump), delay=int(delay),
                            result=None, pc=None)
+            # Only include actor samples from the last observed active tick.
+            # Missing evidence and an observed frame with no positive HP differ.
+            state = key_gates.state_row
+            if (state and state["room"] == int(room, 16) and state["state"] == 4 and sample_key
+                    and sample_key[:2] == (state["room"], state["tick"])):
+                pending.update(sample_tick=sample_key[1], room_epoch=sample_key[2],
+                               positive_hp_stamps=sorted(live_stamps))
             jumps.append(pending)
+        elif line.startswith(b"LAB: direct 2C4510->1FFE60"):
+            if (pending is None or pending.get("indexed") or
+                    line.rstrip() != b"LAB: direct 2C4510->1FFE60 indexed transition, no event"):
+                raise ValueError(f"unpaired or invalid indexed jump on line {line_number}")
+            pending["indexed"] = True
         elif line.startswith(b"LAB_4 door callback"):
             match = DOOR.fullmatch(line.rstrip())
             if not match or pending is None:
@@ -452,6 +465,10 @@ def audit(lines):
             r702_live.sample(record)
             player.epoch[room] = epoch
             player.confirm(room)
+            if sample_key != (room, tick, epoch):
+                sample_key, live_stamps = (room, tick, epoch), set()
+            if hp > 0 and handle > 0:
+                live_stamps.add(stamp)
             key = (room, epoch, handle, stamp, dep)
             # This hook changes slot zero. Require an observed before/after pair,
             # then an unbroken sequence for the same live instance.
@@ -485,6 +502,8 @@ def audit(lines):
     return dict(masked_rows=sum(rows.values()), distinct_room_rows=len(seen),
                 masked_by_room={f"R{k:03X}": v for k, v in rows.most_common()},
                 forced_live_finishes=forced, door_attempts=len(jumps),
+                indexed_jump_attempts=sum(bool(j.get("indexed")) for j in jumps),
+                door_observations=jumps,
                 boss_hp_reductions=reductions,
                 transform_wait_controls=transform_wait_controls, input_stop_controls=input_stop_controls,
                 extra_input_retimings=extra_input_retimings, room_clock_edits=room_clock_edits,

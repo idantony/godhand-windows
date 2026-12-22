@@ -1,6 +1,20 @@
 # God Hand — active native source-port checkpoint
 
-## Boss retirement tests, source e2b302e0
+## Stage 7 roster and Stage 8 entrances, source 8c1db026
+
+The R701 test now loads the room without pre-marking any of its 23 rows.
+Separate assisted Windows runs matched the CPU state over 1,203 ticks,
+including the card gate. An artificial position change briefly occluded
+the camera. Ordinary progression still needs verification.
+
+Prioritize live exits in R805 and R803. A zero placement mask alone can
+hide missing actors in R805 when the test sets the intro-complete flag.
+Check for three distinct actors and confirm the room actually releases
+their effect banks. Test melee and death from the same short checkpoint.
+Keep the R200 EM0C producer and ESP24 regressions alongside any R805
+CORE58 edits. Both users share trail numbers 68 through 6B.
+
+## Historical boss retirement tests, source e2b302e0
 
 The frozen revision passed 561 standard tests, 23 optional tests and all
 11 Windows targets. The fresh-profile GPU run won the opening fight.

@@ -730,6 +730,19 @@ separately from adjacent positive-to-zero HP transitions. The masks refer
 to placement rows. A room can contain dormant or optional placements.
 Neither number measures how many fights a player can finish.
 
+On every assisted exit, review `door_observations` and
+`unmasked_without_samples`. An indexed jump can bypass a locked gate.
+`positive_hp_stamps` describes the last sampled active tick before the
+request. An absent field means the trace lacks a matching frame. An
+empty list covers only the actors sampled on that frame. Check scenario
+flags too. Skipping an entrance can suppress all spawns even with a zero
+defeat mask. Verify the destination and resource teardown independently.
+
+For a shared sound or effect number, identify both the actor and its
+resource before choosing a specialized handler. Add the existing owner
+and the new one to the same short regression run. Compare the actual PCM
+or sequence and attachment records even if the descriptor fields match.
+
 When a route needs a collected item, let the enemy drop it and let the
 normal pickup code update inventory. A private test can move the player
 to the settled item and face them toward the interaction. Track the
