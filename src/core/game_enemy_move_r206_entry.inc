@@ -90,8 +90,35 @@ static int r206_initial_step(const gh_enemy202_move *s, const uint8_t *p)
 }
 /* Original213170: dep201 underflows to B0;4352E0[emNo-202]
  * selects 1EB4 for 20C and 10B0 for 21A and R400. Left-hand366 does not satisfy right-hand6EC. */
+/* In R607 the approach MOT is always the creep pair plus 16 bytes
+ * (4352E0 and 435500, indexed by runtime dependency minus 202). */
+static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s->runtime.entry;
+  if (!e || !e->b.work || e->b.work->room != 0x607 || e->request.object_kind != 0x242 ||
+      !registered_stage6_owner(s, p) || s->enemy->timers.held)
+    return 0;
+  switch (word(p + 0x564)) {
+  case 0x242:
+  case 0x243:
+    return 0x35d4;
+  case 0x201:
+  case 0x228:
+    return 0xb0;
+  case 0x21a:
+  case 0x22c:
+    return 0x10b0;
+  case 0x24d:
+    return 0x3c90;
+  case 0x206:
+    return 0x1568;
+  default:
+    return 0;
+  }
+}
 static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if (s->runtime.entry && s->runtime.entry->request.object_kind==0x242)return em42_walk_row(s,p);
   if (r206_shield_owner(s, p) || registered_r400_wake_owner(s,p))
     return 0x10b0;
   if (!r206_initial_owner(s, p) || !positive_hp(p) || word(p + 0x6f0) || s->runtime.timers->loose)
@@ -142,12 +169,16 @@ static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
   if (s->pending_ai_pc != 0x213710)
     return 0;
   const unsigned dep = word(p + 0x564), stage = s->substate67_stage;
-  if (dep == 0x21a) {
+  const unsigned em42 = em42_walk_row(s, p);
+  if (em42) {
+    if (p[0x17c3])
+      return 0;
+  } else if (dep == 0x21a) {
     if (!r206_shield_owner(s,p)) return 0;
-  } else if ((dep != 0x201 && dep != 0x20c) || !r206_initial_owner(s, p) ||
-             !positive_hp(p) || word(p+0x6f0) || s->runtime.timers->loose)
+  } else if ((dep != 0x201 && dep != 0x20c) || !r206_initial_owner(s, p) || !positive_hp(p) ||
+             word(p + 0x6f0) || s->runtime.timers->loose)
     return 0;
-  const unsigned row = dep == 0x201 ? 0xc0 : dep == 0x21a ? 0x10c0 : 0x1ec4;
+  const unsigned row = em42?em42+16:dep == 0x201 ? 0xc0 : dep == 0x21a ? 0x10c0 : 0x1ec4;
   const gh_actor_motion_call *call = &s->substate67_motion;
   if (call->active && !call->complete)
     return stage == 72 && word(p + 0x2f4) == 0x600 &&

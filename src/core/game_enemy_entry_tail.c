@@ -28,8 +28,15 @@ static gh_actor_model_status initialize_springs(gh_enemy_entry_tail *s)
  memset(config,0,0x74); /* Original pointers are owned by the typed profile. */
  put(config,0,s->spring_profile.count);
  const uint32_t dependency=word(entry->object.view.bytes,0x564);
- const int em52=dependency==0x252;
- put(config,0x38,em52?6:(dependency==0x250||dependency==0x251)?2:dependency==0x21c?5:4);put(config,0x3c,em52?0x3ba3d70a:0x3c75c28f);put(config,0x40,em52?0x3f000000:0x3f4ccccd);
+ const int em52 = dependency == 0x252 || dependency == 0x243;
+ put(config, 0x38,
+     dependency == 0x243                            ? 8
+     : em52                                         ? 6
+     : (dependency == 0x250 || dependency == 0x251) ? 2
+     : dependency == 0x21c                          ? 5
+                                                    : 4);
+ put(config, 0x3c, em52 ? 0x3ba3d70a : 0x3c75c28f);
+ put(config, 0x40, em52 ? 0x3f000000 : 0x3f4ccccd);
  put(config,0x44,1);put(config,0x4c,0x3dcccccd);put(config,0x50,0x3f000000);
  put(config,0x5c,0x100);put(config,0x70,0x3f860a92);
  if(gh_event_spring_records_001038e0(&s->spring_profile,model,s->spring_records.pointer,
@@ -87,12 +94,23 @@ gh_cloth_status gh_enemy_spring_frame_002714e8(gh_enemy_entry_tail *tail,gh_clot
   {0,18,18,1,.15f,0,{0,0,0,1},{0,0,0,1}},
   {0,22,22,1,.15f,0,{0,0,0,1},{0,0,0,1}}
  };
+ /* 2E0174..2E0440, eight body spheres for the 10-point EM43 spring set. */
+ static const gh_cloth_sphere em43_spheres[] = {
+     {0, 4, 4, 1, .10f, 0, {0, .10f, .10f, 1}, {0, .01f, .01f, 1}},
+     {0, 3, 3, 1, .10f, 0, {0, .10f, .04f, 1}, {0, .10f, .04f, 1}},
+     {0, 3, 3, 1, .10f, 0, {0, 0, .01f, 1}, {0, 0, .01f, 1}},
+     {0, 2, 2, 1, .19f, 0, {0, .03f, .02f, 1}, {0, .03f, .02f, 1}},
+     {0, 5, 5, 1, .18f, 0, {0, -.01f, .01f, 1}, {0, -.01f, .01f, 1}},
+     {0, 11, 11, 1, .18f, 0, {0, -.01f, .01f, 1}, {0, -.01f, .01f, 1}},
+     {0, 6, 6, 1, .13f, 0, {0, -.03f, .03f, 1}, {0, -.03f, .03f, 1}},
+     {0, 12, 12, 1, .13f, 0, {0, -.03f, .03f, 1}, {0, -.03f, .03f, 1}}};
  const gh_cloth_sphere *body=NULL;unsigned count=0;
  switch(profile->original_scratch){
   case 0x61a9a0:body=gh_cloth_250_spheres;count=2;break;
   case 0x61aa00:body=spheres;count=4;break;
   case 0x61aac0:body=r203_spheres;count=5;break;
   case 0x61ac10:case 0x61acd0:body=native_256_spheres;count=4;break;
+  case 0x61ad90:body=em43_spheres;count=8;break;
   case 0x61b030:body=gh_cloth_252_spheres;count=6;break;
   default:return GH_CLOTH_UNSUPPORTED;
  }
@@ -169,6 +187,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
    if(runtime_dependency==0x22a||runtime_dependency==0x24b)scale=0x3f99999a; /* 202A78 */
    else if(runtime_dependency==0x245||runtime_dependency==0x20a)scale=0x3f800000; /* 2029CC */
   }
+  if(runtime_dependency==0x243)scale=0x3f99999a; /*202A78.*/
   if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)){
    if(runtime_dependency==0x22c)scale=0x3f933333; /*202A9C.*/
    else if(runtime_dependency==0x209)scale=0x3f800000; /*2029CC.*/
@@ -192,7 +211,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  /* 271410 dispatches by live dependency, including EM50 inside EM60. */
  int spring_allocation=r104||r302||(r103&&e->request.entry_number<2)||
     (r200&&e->b.work->room==0x203&&e->request.dependency_kind==0x21c);
- if(gh_late_boss_placement(&e->request,e->b.work->room)&&
+ if((word(p,0x564)==0x243||gh_late_boss_placement(&e->request,e->b.work->room))&&
     gh_actor_spring_allocation_00271410(word(p,0x564),e->b.boot_elf,e->b.boot_elf_bytes,&spring_allocation)){
   s->frontier=0x271410;e->frontier=s->frontier;return GH_ACTOR_MODEL_UNSUPPORTED;
  }

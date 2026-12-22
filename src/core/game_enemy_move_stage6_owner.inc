@@ -12,7 +12,7 @@ static int registered_stage6_owner(const gh_enemy202_move *s,const uint8_t *p)
      (int16_t)half(p + 0x54a) <= 0 || p[0x17c3] || half(p + 0x2fe) != e->request.object_kind ||
      half(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
      (word(p + 0x1644) != e->request.flags &&
-      !(gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) &&
+      !((e->b.work->room==0x607 || gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) &&
         word(p + 0x1644) == (e->request.flags & 0xefff7fffu))) ||
      word(p + 0x164c) != e->request.dependency_flags)
    return 0;

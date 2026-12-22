@@ -1,4 +1,4 @@
-/* R701's authored appearance1/4/24 and ordinary waits use the same
+/* R607 and R701 authored appearance1/4/24 and ordinary waits use the same
  * original20FBB8 controller, with its exact mixed MOT/SEQ selectors. */
 static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, unsigned *mot, unsigned *seq)
 {
@@ -11,11 +11,16 @@ static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, u
       return 1;
     *mot = enter ? 0x1800 : 0x1808;
   } else if (appearance == 24) {
-    if (dependency != 0x225 && dependency != 0x24d)
+    const unsigned initial = gh_enemy_appearance24_offset_0020fec8(dependency);
+    if (!initial)
       return 1;
-    *mot = enter ? 0x1450 : 0x1420;
+    const int em42 = dependency == 0x242 || dependency == 0x243;
+    *mot = enter ? initial : em42 ? 0x7b4 : dependency == 0x228 ? 0x414 : 0x1420;
   } else if (!appearance) {
     switch (dependency) {
+    case 0x201:*mot=enter?0x98:0x414;break;
+    case 0x206:*mot=enter?0x1560:0x1808;break;
+    case 0x21a:*mot=enter?0x10a8:0x1420;break;
     case 0x216:
     case 0x22a:
       *mot = enter ? 0x648 : 0x7b4;
@@ -41,8 +46,8 @@ static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, u
 static int r701_wait_return_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_actor *a = s ? s->enemy : NULL;
-  if (!a || a->entry.b.work->room != 0x701 || s->pending_ai_pc != 0x20fbb8 || half(p + 0x2f4) != 0x100 ||
-      !registered_stage6_owner(s, p))
+  if (!a || !a->entry.b.work || (a->entry.b.work->room != 0x607 && a->entry.b.work->room != 0x701) ||
+      s->pending_ai_pc != 0x20fbb8 || half(p + 0x2f4) != 0x100 || !registered_stage6_owner(s, p))
     return 0;
   const unsigned appearance = a->entry.request.appearance;
   if (p[0x2f7] != (appearance == 1 ? 2u : appearance == 4 ? 1u : 0u))

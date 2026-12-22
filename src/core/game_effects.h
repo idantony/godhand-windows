@@ -43,7 +43,11 @@ gh_effect_status gh_game_effects_release_204_00305778(gh_game_effects *,gh_effec
 gh_effect_status gh_game_effects_register_20c_00305758(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_em06_00305758(gh_game_effects *,gh_effect_view);
 /* EM09 original202610/202194 owns bank61 from directory340C. */
+gh_effect_status gh_game_effects_register_em42_00305758(gh_game_effects *,gh_effect_view);
+
 gh_effect_status gh_game_effects_register_em09_00305758(gh_game_effects *,gh_effect_view);
+gh_effect_status gh_game_effects_release_em42_00305778(gh_game_effects *,gh_effect_view);
+
 gh_effect_status gh_game_effects_release_em09_00305778(gh_game_effects *,gh_effect_view);
 /* EM78 original202750/202250 registers/releases D0 then9E. */
 gh_effect_status gh_game_effects_register_278_00305758(gh_game_effects *,unsigned slot,gh_effect_view);

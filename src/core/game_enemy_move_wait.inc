@@ -139,21 +139,22 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     if(late_wait&&dependency==0x264&&word(p+0x740))return stop(s,0x27daf0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r202_wait=r202_escort_wait(s,p);
     const int r206_recovery=registered_r206_6b_recovery(s,p);
+    const int later_recovery=later_recovery_owner(s,p);
     const int known_recovery_variant =
-        late_wait || r202_wait || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
-        r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery ||
-        r105 || r102_em00_6b || r102_em03_6b || em50_recovery ||
-        em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c ||
-        r100_armed_6c || attached_362 || gate_em0a || west_em0a || arena ||
-        west_step || formation_em00_6c ||
-        (work->room==0x100 && ((opening_actor&&!p[0x1650]) || common_6b || stamp8_6c));
+        later_recovery || late_wait || r202_wait || r206_recovery || r203_partner || r203_em0b ||
+        em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
+        r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery || r105 ||
+        r102_em00_6b || r102_em03_6b || em50_recovery || em27_recovery || r102_em00_6c || r102_armed_6c ||
+        r102_area11_6c || r100_armed_6c || attached_362 || gate_em0a || west_em0a || arena || west_step ||
+        formation_em00_6c ||
+        (work->room == 0x100 && ((opening_actor && !p[0x1650]) || common_6b || stamp8_6c));
     const int shared_recovery=!known_recovery_variant&&registered_em02_em03_6b_recovery(s,p);
     const int md2_wait=!known_recovery_variant&&dependency==0x20a&&registered_em0a_wait(s,p);
     if(!unarmed_em00 && !known_recovery_variant && !shared_recovery && !md2_wait && !r400_wait && !shield_wait)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     if(scenery_recovery||shared_recovery||r206_recovery||r202_wait)s->substate67_phase=0x6b;
     if(md2_wait)s->substate67_phase=substate6c?0x6c:0x6b;
-    if(r400_wait||shield_wait)s->substate67_phase=substate6c?0x6c:0x6b;
+    if(later_recovery||r400_wait||shield_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         if(p[0x2f6]>1)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -162,9 +163,29 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     }
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
-        const size_t required=(r400_wait||shield_wait)?0x13f8:late_wait?(dependency==0x264?0x33c0u:dependency==0x260?0x31e4u:0x2becu):r202_wait?0x1800:r203_partner?0x1ea8:r203_em0b?0x1e5c:em52_wait?0x24fc:(r200_recovery||r206_recovery)&&dependency==0x20c?0x1fa8:
-            r200_recovery&&dependency==0x21a?0x13f8:devil?0x1d78:boss?0x1aa0:em50_recovery?0x1a48:r101_em0f?0xf9c:
-            (gate_em0a||arena_em0a||west_em0a||md2_wait)?(substate6c?0xbb4:0xbcc):0x3f4;
+        const unsigned fixed_row =
+            later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206)
+                ? later_recovery_row(dependency, substate6c, 0)
+                : 0;
+        const size_t required =
+            fixed_row        ? fixed_row + 8
+            : later_recovery ? (later_recovery_row(dependency, substate6c, 0) == 0x13f0 ? 0x13f8 : 0x3f4)
+            : (r400_wait || shield_wait)                              ? 0x13f8
+            : late_wait                                               ? (dependency == 0x264   ? 0x33c0u
+                                                                         : dependency == 0x260 ? 0x31e4u
+                                                                                               : 0x2becu)
+            : r202_wait                                               ? 0x1800
+            : r203_partner                                            ? 0x1ea8
+            : r203_em0b                                               ? 0x1e5c
+            : em52_wait                                               ? 0x24fc
+            : (r200_recovery || r206_recovery) && dependency == 0x20c ? 0x1fa8
+            : r200_recovery && dependency == 0x21a                    ? 0x13f8
+            : devil                                                   ? 0x1d78
+            : boss                                                    ? 0x1aa0
+            : em50_recovery                                           ? 0x1a48
+            : r101_em0f                                               ? 0xf9c
+            : (gate_em0a || arena_em0a || west_em0a || md2_wait)      ? (substate6c ? 0xbb4 : 0xbcc)
+                                                                      : 0x3f4;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<required||
             resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,gate_em0a?(substate6c?0x23c9f8:0x23bc70):substate6c?0x23c6a4:0x23ba2c,
@@ -173,9 +194,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
            !bound_recovery_row(s,0x4e0)||!card_attack_ended(motion,p,65,0x10)))
             return stop(s,0x23d0f4,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t random=0;
-        if(!(late_wait&&dependency==0x264)&&!boss&&!r203_partner&&!r202_wait&&!em52_wait&&!r101_em0f&&gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
-            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(r400_wait||shield_wait){s->reaction_resource_offset=(uint16_t)((random&1u)?0x13e8:0x13f0);}
+        if (!fixed_row && !(late_wait && dependency == 0x264) && !boss && !r203_partner && !r202_wait &&
+            !em52_wait && !r101_em0f && gh_game_mt_next_0030f348(&runtime->entry->b.init->random, &random))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+        if(later_recovery)s->reaction_resource_offset=(uint16_t)later_recovery_row(dependency,substate6c,random);
+        else if(r400_wait||shield_wait){s->reaction_resource_offset=(uint16_t)((random&1u)?0x13e8:0x13f0);}
         else if(late_wait){
             /* EM60, 23BFB0/23CE38. Both tables use two low bits of one draw. */
             s->reaction_resource_offset=dependency==0x264?0x33b8:

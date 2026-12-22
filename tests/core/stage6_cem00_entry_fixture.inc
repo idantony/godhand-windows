@@ -8,14 +8,14 @@
 static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
  unsigned total=0;
- for (unsigned sample = 0; sample < 7; sample++) {
+ for (unsigned sample = 0; sample < 8; sample++) {
    const uint16_t target = sample == 0   ? 0x600
                            : sample == 1 ? 0x601
                            : sample == 2 ? 0x604
                            : sample == 3 ? 0x702
                            : sample == 4 ? 0x606
                            : sample == 5 ? 0x700
-                                         : 0x701;
+                           : sample == 6 ? 0x701 : 0x607;
    char path[24];
    snprintf(path, sizeof(path), "st%u/r%03x.dat", target >> 8, target);
    size_t rn, en, e9n, cn, bn, sn, c3n, c8n, e1n, c1n, e76n;
@@ -61,10 +61,13 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    int added = 0;
    C(!gh_game_objects_create(&gs, 0, &global) && !gh_game_objects_create(&rs, 1, &objects) &&
      !gh_stage_slots_reset(&gs, heap) && !gh_stage_slots_reset(&rs, heap));
-   const unsigned kinds[] = {0x20d, 0x209, 0x21e, 0x276, 0x21d};
-   const uint8_t *data[] = {em, em09, em1e, em76, em1d};
-   const size_t sizes[] = {en, e9n, e1n, e76n, e1dn};
-   for (unsigned i = 0; i < 5; i++)
+   size_t e42n = 0;
+   uint8_t *em42 = target == 0x607 ? load(disc, "em/em42.dat", &e42n) : NULL;
+   const uint64_t em42_hash = em42 ? hash(em42, e42n) : 0;
+   const unsigned kinds[] = {0x20d, 0x209, 0x21e, 0x276, 0x21d, 0x242};
+   const uint8_t *data[] = {em, em09, em1e, em76, em1d, em42};
+   const size_t sizes[] = {en, e9n, e1n, e76n, e1dn, e42n};
+   for (unsigned i = 0; i < (em42 ? 6u : 5u); i++)
      C(!gh_game_objects_add_pinned_001fece0(objects, kinds[i], data[i], sizes[i], &added) && added &&
        !gh_game_objects_set_file_extent(objects, kinds[i], data[i], sizes[i]));
    C(!gh_game_objects_add_pinned_001fece0(global, 0x3b7, weapon_b7, bn, &added) && added &&
@@ -137,7 +140,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      const uint8_t *raw = room.active + 12 + 24 * row;
      const unsigned kind = raw[18] + 0x200u;
      const int em25_wave = kind == 0x225 && (target == 0x606 || (target == 0x604 && raw[19]));
-     if (!em25_wave && kind != 0x20d && kind != 0x209 && kind != 0x21e && kind != 0x276 && kind != 0x21d)
+     if (!em25_wave && kind != 0x20d && kind != 0x209 && kind != 0x21e && kind != 0x276 && kind != 0x21d && kind!=0x242)
        continue;
      if (target == 0x700 && (raw[19]<1 || raw[19]>6)) continue;
      if (target == 0x702 && raw[16] != 0)
@@ -192,9 +195,9 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
                request.flags, request.dependency_flags, status, actor->frontier, actor->stage);
      C(!status && object == &actor->entry.object && actor->final.complete &&
        gh_enemy_entry_model_has_registered_resource(&actor->entry.initialize.model.model));
-     if (request.dependency_kind == 0x225 || request.dependency_kind == 0x209) {
-       const unsigned bank = request.dependency_kind == 0x225 ? 0x72 : 0x61;
-       const size_t directory = request.dependency_kind == 0x225 ? 0x10a4 : 0x340c;
+     if (request.dependency_kind == 0x225 || request.dependency_kind == 0x209 || request.dependency_kind==0x242) {
+       const unsigned bank = request.dependency_kind == 0x225 ? 0x72 : request.dependency_kind==0x242?0x9a:0x61;
+       const size_t directory = request.dependency_kind == 0x225 ? 0x10a4 : request.dependency_kind==0x242?0x35c8:0x340c;
        gh_bundle_entry eff;
        C(!gh_enemy_resource_directory_entry(&actor->entry.resource, directory, "EFF", &eff) &&
          actor->entry.initialize.effect_bank.bytes == eff.bytes &&
@@ -226,6 +229,29 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
                     : runtime == 0x210                       ? 0xfbc
                                                              : 0x98;
      unsigned detail = 0, state = 0x100;
+     if (target == 0x607) {
+       const unsigned dep = request.dependency_kind;
+       const unsigned expected = !request.dependency_flags ? dep
+                                 : dep == 0x242            ? 0x243
+                                 : dep == 0x225            ? 0x24d
+                                 : dep == 0x21a            ? 0x22c
+                                                           : 0x228;
+       C(resource == em42 && runtime == expected);
+       if (request.appearance == 24) {
+         unsigned offset = runtime == 0x22c ? 0x13f8 : runtime == 0x24d ? 0x1450 : 0x3f4;
+         C(gh_enemy_appearance24_offset_0020fec8(runtime) == offset && word(resource + offset) < e42n &&
+           word(resource + offset + 4) < e42n);
+       }
+       C(actor->tail.springs_ready == (runtime == 0x243));
+       if (runtime == 0x243) {
+         C(actor->tail.spring_records.pointer && actor->tail.spring_profile.loaded &&
+           actor->tail.spring_profile.original_scratch == 0x61ad90 &&
+           actor->tail.spring_profile.count == 10 && word(p + 0x17e0) == 10 && word(p + 0x1818) == 8 &&
+           word(p + 0x181c) == 0x3ba3d70a && word(p + 0x1820) == 0x3f000000);
+       }
+       if (dep == 0x242)
+         first = 0x35cc;
+     }
      if (em25_wave) {
        const unsigned authored = request.dependency_kind;
        unsigned expected = authored;
@@ -279,7 +305,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      }
      const uint32_t scale = runtime == 0x20d || runtime == 0x209 || runtime == 0x206 || runtime == 0x224 ? 0x3f800000
                             : runtime == 0x210 || runtime == 0x226 ? 0x3fa00000
-                            : runtime == 0x225 || runtime == 0x228 || runtime == 0x24d || runtime == 0x204 || runtime == 0x22a                   ? 0x3f99999a
+                            : runtime == 0x225 || runtime == 0x228 || runtime == 0x24d || runtime == 0x204 || runtime == 0x22a || runtime==0x243 ? 0x3f99999a
                             : runtime == 0x22c                                       ? 0x3f933333
                                                                                      : scales[entered & 7];
      C(actor->motion.motion_offset == word(resource + first) &&
@@ -297,7 +323,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      C(!gh_enemy_actor_enter_002905d0(actor, &b, &request, 0, 0, &again) && again == object &&
        stable_serial == serial && allocated == gh_heap_used(heap) &&
        !memcmp(&stable, &init->random, sizeof(stable)));
-     if (target != 0x701 && !em25_wave && (request.appearance == 0 || request.appearance == 2 || request.appearance == 4 ||
+     if (target!=0x607 && target != 0x701 && !em25_wave && (request.appearance == 0 || request.appearance == 2 || request.appearance == 4 ||
           request.appearance == 5 || request.appearance == 25 || (target == 0x700 && request.appearance == 7))) {
        gh_game_title_player player = {0};
        int present = 0;
@@ -462,7 +488,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
        verify_r702_room_fx(actor,&b,elf,elf_bytes);
      if (target == 0x601 && request.entry_number == 1)
        verify_r601_shield93(actor, &b, &bundle, &room, elf, elf_bytes);
-     if (!em25_wave && target != 0x700 && target != 0x701) verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);
+     if (target!=0x607 && !em25_wave && target != 0x700 && target != 0x701) verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);
      if(target==0x702)verify_r702_idle(actor,&bundle,&room,elf,elf_bytes);
      if ((request.flags & 255u) == 8) {
        gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon_runtime(&actor->timers);
@@ -505,7 +531,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
                  : target == 0x702 ? 9u
                  : target == 0x606 ? 18u
                  : target == 0x700 ? 6u
-                 : target == 0x701 ? 21u
+                 : target == 0x607 ? 10u : target == 0x701 ? 21u
                                    : 9u));
    C(!gh_collision_scroll_mutation_release(&scroll));
    gh_scene_ray_triangle_state_release(&actors);
@@ -524,6 +550,8 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    free(em);
    if(em25) C(hash(em25,e25n) == em25_hash);
    free(em25);
+   if(em42)C(hash(em42,e42n)==em42_hash);
+   free(em42);
    free(em09);
    free(core);
    free(weapon_b7);
@@ -535,7 +563,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    C(hash(em76,e76n)==em76_hash);free(em76);
    C(hash(em1d,e1dn)==em1d_hash);free(em1d);
  }
- C(total == 105);
+ C(total == 115);
  puts(
-     "PASS 105 real stage 6/7 placements including 21 R701 originals, C1, geometry, scale, 630 invalid entries, retry and shutdown");
+     "PASS 115 real stage 6/7 placements including 10 R607 originals, C1, geometry, scale, 690 invalid entries, retry and shutdown");
 }

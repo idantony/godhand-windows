@@ -559,6 +559,40 @@ int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request*r,uint16_t room){
 
 /* Pure supported subset of original42FD60. Authored model admission remains
  * separate; a set bit on dependency205 deliberately performs no exchange. */
+/* 433400 selects the MOT/SEQ pair after the stamp-dependent seek. */
+unsigned gh_enemy_appearance24_offset_0020fec8(unsigned dependency)
+{
+  switch (dependency) {
+  case 0x201:
+  case 0x202:
+  case 0x203:
+  case 0x216:
+  case 0x228:
+  case 0x229:
+  case 0x22a:
+  case 0x22b:
+  case 0x242:
+  case 0x243:
+  case 0x24b:
+    return 0x3f4;
+  case 0x21a:
+  case 0x22c:
+  case 0x248:
+  case 0x24c:
+    return 0x13f8;
+  case 0x21b:
+    return 0x1448;
+  case 0x225:
+  case 0x24d:
+    return 0x1450;
+  case 0x245:
+  case 0x246:
+    return 0xbcc;
+  default:
+    return 0;
+  }
+}
+
 int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t flags,
  unsigned *occurrence,uint32_t *runtime_dependency)
 {
@@ -576,6 +610,7 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  case 0x249:selected=17;runtime=0x24e;break; /* 208594: resource88 */
  case 0x248:selected=12;runtime=0x24c;break; /* 208550: resource74 */
  case 0x21a:selected=5;runtime=0x22c;break; /* 208484: resource58 */
+ case 0x242:selected=15;runtime=0x243;break; /*2086A4: DAT+80.*/
  case 0x225:selected=14;runtime=0x24d;break; /* 208660: resource7C */
  case 0x21d:selected=11;runtime=0x22e;break; /* 2084C8: resource70 */
  default:return 0;
