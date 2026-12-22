@@ -1385,6 +1385,7 @@ int main(int argc,char **argv)
     check_r102_em0a_charge_start_voice(registry,disc,&control,elf,elf_bytes);
     check_player_charge_impact(registry,disc,&control,elf,elf_bytes);
     check_r702_origin_adx(registry,disc,&control,elf,elf_bytes);
+    check_r800_gondola_adx(registry,disc,&control,elf,elf_bytes);
     free(elf);
     gh_audio_registry_destroy(registry);
     gh_disc_close(disc);

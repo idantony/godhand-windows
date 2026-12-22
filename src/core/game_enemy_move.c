@@ -1986,6 +1986,7 @@ static int registered_linked_turn_effect(const gh_enemy202_move *,const uint8_t 
 #include "game_actor_motion_mixed_app35.h"
 #include "game_actor_motion_r805_arrival.h"
 
+static int r203_held_shield(const gh_enemy202_move *,const uint8_t *);
 static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect_record)
 {
     *effect_record=NULL;
@@ -1996,7 +1997,9 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
        !entry->object.view.bytes)return 0;
     const uint8_t *actor=entry->object.view.bytes;
     if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
-        (s->pending_ai_pc == 0x21a538 || s->pending_ai_pc == 0x213ea8)) {
+        (s->pending_ai_pc == 0x21a538 || s->pending_ai_pc == 0x213ea8 ||
+         (s->pending_ai_pc==0x214de0&&s->substate67_stage==9&&entry->b.work->room==0x803&&
+          r203_held_shield(s,entry->object.view.bytes)))) {
       const uint8_t *r = gh_effect_r701_native_sequence_record(motion->b.model, &entry->object.view, 0);
       if (r) {
         *effect_record = r;
@@ -9344,8 +9347,13 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
         gh_enemy201_is_r200_entry(&runtime->entry->request,work->room);
     /* The supplied 213EA8 selects an unarmed motion from the dependency.
      * A published source supplies both the original actor and its resource. */
-    const int registered_unarmed=s->enemy&&!word(p+0x6ec)&&!held&&!room_weapon&&
-        !runtime->timers->room_weapon_stage&&registered_motion(runtime);
+    const int shield_chase = work->room == 0x803 && dependency == 0x21c && r203_held_shield(s, p) &&
+                             registered_own_motion_resource(s) && positive_hp(p) &&
+                             half(p + 0x2f4) == 0x700 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
+                             !room_pickup_pending(runtime->timers);
+    const int registered_unarmed = s->enemy && !word(p + 0x6ec) && (!held || shield_chase) &&
+                                   !room_weapon && !runtime->timers->room_weapon_stage &&
+                                   registered_motion(runtime);
     const size_t chase_row=gh_enemy_chase_motion_row_00213ea8(dependency);
     if((!registered_unarmed&&!equipped_em02&&!r100&&!r101&&!equipped_em03&&!r102&&!r104&&!r200&&!r105_opening_enemy(work,p)&&
         !r103_arena_jumper(runtime->entry)&&!arena_em0a&&!boss)||
@@ -9368,7 +9376,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
             const size_t row=(registered_unarmed||devil)?chase_row:(r102_armed||equipped_em03||equipped_em02)?0x45c:r104?0x1900:
                 (boss||r200_em1a)?0x10b8:(em0a||arena_em0a)?0x838:
                 (dependency==0x202||dependency==0x203)?0x658:0xb8;
-            if(word(p+0x6ec)||(!r102_armed&&!equipped_em03&&!equipped_em02&&gh_enemy_timers_weapon_kind(runtime->timers)))
+            if(word(p+0x6ec)||(!shield_chase&&!r102_armed&&!equipped_em03&&!equipped_em02&&gh_enemy_timers_weapon_kind(runtime->timers)))
                 return stop(s,0x2140e8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -13728,6 +13736,13 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
                          : strike  ? 1
                          : kick    ? 3
                                    : 4;
+  /*2147AC can publish15 while the outgoing mirrored10CC/10D4
+   * turn still owns its original blend5 C1. Authenticate it before release. */
+  if (high && word(p + 0x2f4) == 0x1500u && (!s->substate67_stage || s->substate67_stage == 160) &&
+      completed_registered_motion_call(s, 0, 5, flags) &&
+      (bound_recovery_row(s, 0x10cc) || bound_recovery_row(s, 0x10d4)) && !s->runtime.motion->step_stage &&
+      !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending)
+    return 1;
   const int complete = completed_registered_motion_call(s, 0, 10, flags);
   const int pair = complete && bound_attack_pair(s, rows + first, count);
   if (half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7]) {
@@ -14743,8 +14758,13 @@ static int r805_em4f_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
       bound_attack_pair(s, (const uint16_t[]){0xc5c}, 1))
     return 1;
-  return word(p + 0x2f4) == 0x4b00 && (!s->substate67_stage || s->substate67_stage == 170) &&
-         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+  if (word(p + 0x2f4) != 0x4b00 || (s->substate67_stage && s->substate67_stage != 170))
+    return 0;
+  /* 214298 can hand off directly from a completed MD2 turn. */
+  if (completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+      (bound_recovery_row(s, 0x85c) || bound_recovery_row(s, 0x864)))
+    return 1;
+  return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          /* The state06 approach can publish4B00 before replacing its
           * original1EC4 C1. Preserve that completed owned call at entry. */
          (bound_recovery_row(s, 0x1ed0) || bound_recovery_row(s, 0x1eb4) || bound_recovery_row(s, 0x1ec4));

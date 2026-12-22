@@ -14,15 +14,27 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
                      (e->request.entry_number == 1 || e->request.entry_number == 7 || e->request.entry_number == 10);
   const int body_md2=e&&e->request.dependency_kind==0x20d&&e->request.entry_number==2;
   const unsigned body_row = body_md2?0xaccu:body25 ? 0x1338u : 0x1760u;
-  const int body = e && m && p && a->r702_body_hit.valid && a->r702_body_hit.sender_handle &&
-                   a->r702_body_hit.before==word(p+0x17ac) && a->r702_body_hit.power==10 &&
-                   a->r702_body_hit.ledger_a==word(p+0x17a4) && a->r702_body_hit.ledger_b==word(p+0x17a8) &&
-                   (e->request.dependency_kind == 0x224 || body25 || body_md2) && e->resource.bytes &&
-                   e->resource.file_extent >= body_row + 16 && m->b.resource == e->resource.bytes &&
-                   m->b.resource_bytes == e->resource.file_extent && word(p + 0x17ac) > 0 &&
-                   word(p + 0x17ac) <= 10 && word(p + 0x17b4) == 10 &&
-                   (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, body_row) ||
-                    gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, body_row + 8));
+  const int r802_body = e && m && p && gh_enemy_entry_model_has_r802_death_tail_resource(m->b.model) &&
+                        a->r702_body_hit.valid && a->r702_body_hit.sender_handle &&
+                        a->r702_body_hit.before == word(p + 0x17ac) && a->r702_body_hit.power == 10 &&
+                        a->r702_body_hit.ledger_a == word(p + 0x17a4) &&
+                        a->r702_body_hit.ledger_b == word(p + 0x17a8) && word(p + 0x17ac) > 0 &&
+                        word(p + 0x17ac) <= 10 && word(p + 0x17b4) == 10 &&
+                        /*25E790's standing death keeps338/340 through25F1F0 fade.
+     * It never becomes the Take19 falling-corpse370..388 family. */
+                        (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x338) ||
+                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x340));
+  const int body =
+      r802_body ||
+      (e && m && p && a->r702_body_hit.valid && a->r702_body_hit.sender_handle &&
+       a->r702_body_hit.before == word(p + 0x17ac) && a->r702_body_hit.power == 10 &&
+       a->r702_body_hit.ledger_a == word(p + 0x17a4) && a->r702_body_hit.ledger_b == word(p + 0x17a8) &&
+       (e->request.dependency_kind == 0x224 || body25 || body_md2) && e->resource.bytes &&
+       e->resource.file_extent >= body_row + 16 && m->b.resource == e->resource.bytes &&
+       m->b.resource_bytes == e->resource.file_extent && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 10 &&
+       word(p + 0x17b4) == 10 &&
+       (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, body_row) ||
+        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, body_row + 8)));
   const int em1d = e && e->b.work && e->b.work->room == 0x701 && e->request.object_kind == 0x21d &&
                    (e->request.dependency_kind == 0x203 || e->request.dependency_kind == 0x216 ||
                     e->request.dependency_kind == 0x224 || e->request.dependency_kind == 0x225);
@@ -80,6 +92,7 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
       x->generation != y->generation || x->bytes != y->bytes || x->size != y->size || x->kind != y->kind ||
       gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))
     return 0;
+  if(r802_body)return 1;
   if(body_md2)return body||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xb3c)||
     gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xb44);
   if (e->request.dependency_kind == 0x224)

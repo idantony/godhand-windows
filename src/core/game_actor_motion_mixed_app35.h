@@ -231,7 +231,8 @@ static inline int gh_mixed_803_parameters(const gh_actor_motion_bindings *b, siz
     count = 2;
   } else if ((c & 0xffffu) == 0x1300 && p[0x2f6] <= 1 && dep == 0x244) {
     rows[0] = 0x35d4;
-  } else if ((c & 0xffffu) == 0x700 && p[0x2f6] <= 1 && dep == 0x22c && p[0x17c3] == 1) {
+  } else if ((c & 0xffffu) == 0x700 && p[0x2f6] <= 1 &&
+             ((dep == 0x22c && p[0x17c3] == 1) || (dep == 0x21c && !p[0x17c3]))) {
     rows[0] = (unsigned)gh_enemy_chase_motion_row_00213ea8(dep);
   } else if ((c & 0xffffu) == 0x900 && p[0x2f6] <= 1 && dep == 0x22c) {
     rows[0] = 0x10e4;

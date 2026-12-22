@@ -10976,10 +10976,43 @@ static int room_r800_mount_prefix(gh_game_services *s,uint32_t *pc)
  const float offset[]={0,6,0};
  if(gh_om_sub_scroll_init_position_001c6898(&motion,record,sizeof(record),&s->meshes,handles[0],90,offset,.2f,.2f,pc)||
     gh_om_sub_vibration_001c7d50(record,sizeof(record),6,6,1,.3f,1,pc))return 1;
- /* REL750..8D8 mounts the real player followed by five canonical scrolls.
-  * The current adapter has no typed multi-target Move consumer. No guest
-  * pointers are fabricated, no primary-only ride/MT draw is acknowledged. */
- *pc=0x1c3f38;return 1;
+ /* REL750..8D8 mounts the real player followed by the five original
+  * canonical scrolls. The child shares pl00 script-position refresh. */
+ const gh_title_player_view *child = s->player_tail.active_child && s->player_tail.child_original_return
+                                         ? &s->player_child.object.view
+                                         : NULL;
+ /* Original8DC..908 always performs sixty Move/sleep calls, independent
+  * of the Move return. The fade then overlaps thirty further calls. */
+ for (unsigned frame = 0; frame < 60; frame++) {
+   int moving;
+   if (gh_om_sub_scroll_ride_001c3f38(&motion, &s->title_player.view, child, handles + 1,
+                                      s->b.work->canonical_rate574, &s->b.init->random, &moving, pc))
+     return 1;
+   if (room_script_sleep(s, 1, pc))
+     return 1;
+ }
+ if (!s->b.fade || !s->b.display) {
+   *pc = 0x307208;
+   return 1;
+ }
+ const uint8_t *work = (const uint8_t *)s->b.work;
+ const gh_screen_fade_context fade = {s->b.display->screen_width, s->b.display->gs_y_origin,
+                                      u32(work + 0x564), u32(work + 0x5e0)};
+ if (gh_screen_fade_start_00307208(s->b.fade, &fade, 0, 10, 0, 0, 0xff000000u, 30)) {
+   *pc = 0x307208;
+   return 1;
+ }
+ for (unsigned frame = 0; frame < 30; frame++) {
+   int moving;
+   if (gh_om_sub_scroll_ride_001c3f38(&motion, &s->title_player.view, child, handles + 1,
+                                      s->b.work->canonical_rate574, &s->b.init->random, &moving, pc))
+     return 1;
+   if (room_script_sleep(s, 1, pc))
+     return 1;
+ }
+ /* REL95C..984: the caller ends the same live soft event and begins
+  * the original room21 jump after these ninety scheduled updates. */
+ return 0;
 }
 static void room_r800_gondola(void *context,int32_t arg)
 {
@@ -16839,7 +16872,7 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
  if((kind==0x3c2&&s->b.work->room==0x203)||
     (kind==0x3c4&&(live.move202->death_fade_phase==7||s->b.work->room==0x203))||
     (kind==0x3c3&&!live.move202->death_drop_registered&&
-     (s->b.work->room==0x102||s->b.work->room==0x105||s->b.work->room==0x203||s->b.work->room==0x803||
+     (s->b.work->room==0x102||s->b.work->room==0x105||s->b.work->room==0x203||s->b.work->room==0x802||s->b.work->room==0x803||
       gh_enemy_entry_model_is_r103_balcony(live.model))))
   return gh_enemy202_move_has_selected_currency_drop(live.move202,enemy,kind)?1:-1;
  /* The suspended move owns this exact selected item and its pending

@@ -39,6 +39,19 @@ static inline int gh_r802_take19_pair(const gh_actor_motion *m, const uint8_t *i
   if (incoming && (incoming != m->b.model->root.bytes || incoming[0x2f6] > 3 ||
                    incoming[0x2f7] > (state == 0x900 ? 2u : 0u)))
     return 0;
+  /* MD0 original21A654 attack C1 remains bound across Take19;
+   * use its exact normal/Heat pair after state replacement as well. */
+  if (dep == 0x23a && m->blend_frames == 10 && (!incoming || state == 0x1500) &&
+      (!incoming || incoming[0x2f6] <= 1)) {
+    static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++) {
+      const unsigned row = rows[i];
+      if (m->motion.offset == gh_r702_word(m->b.resource + row) &&
+          (m->sequence_offset == gh_r702_word(m->b.resource + row + 4) ||
+           m->sequence_offset == gh_r702_word(m->b.resource + row + 8)))
+        return 1;
+    }
+  }
   /* The real235670 grab C1 survives a Take debit before reaction setup.
   * A paired capture (+53C) belongs to the separate player path. */
   if (m->blend_frames == 10 && (!incoming || state == 0x4b00) && (!incoming || incoming[0x2f6] <= 1) &&
@@ -76,7 +89,23 @@ static inline int gh_r802_take19_pair(const gh_actor_motion *m, const uint8_t *i
   if ((!incoming || state == 0x100 || !state || state == 0x500) && m->blend_frames == 10 &&
       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, wait))
     return 1;
-  return (!incoming || state == 0x600 || state == 0x1300) && m->blend_frames == 10 &&
-         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, walk);
+  /* The original chooser can publish idle before the next C1 replaces
+   * the registered walking C0. Take still consumes that same live pair. */
+  return (!incoming || state == 0x600 || state == 0x1300 ||
+          (!state && dep == 0x23a && incoming && gh_r702_word(incoming + 0x2f4) == 0 &&
+           gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))) &&
+         m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, walk);
+}
+static inline int gh_r802_body_recoil_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                 uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r802_take19_binding(b) || start || blend != 3)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned hp = (unsigned)p[0x54a] | (unsigned)p[0x54b] << 8;
+  return gh_r702_word(p + 0x564) == 0x23a && (gh_r702_word(p + 0x2f4) & 65535u) == 0x1101 &&
+         p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && flags == 2u * p[0x17c3] && hp &&
+         gh_r702_word(p + 0x17b4) == 10 && gh_r702_word(p + 0x17ac) == hp + 10u &&
+         (gh_r702_pair(b, mot, seq, 0x5f8) || gh_r702_pair(b, mot, seq, 0x600));
 }
 #endif

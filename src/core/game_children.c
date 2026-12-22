@@ -354,11 +354,17 @@ static void map_variant1_position(gh_id_entry *marker,float cursor)
 }
 
 /* 1645E0's target selection uses the contiguous cleared-stage bits. */
-static unsigned save_map_stage(uint32_t mask)
+static unsigned save_map_stage(const gh_save_map_bindings *b)
 {
-    unsigned stage=0;
-    while(stage<8&&(mask&(1u<<stage)))++stage;
-    return stage;
+  /* 16460C starts the 1FBFD0 query at one. Bit zero is the
+     * starting stage and never advances the results destination. */
+  const uint32_t mask = r32(b->save.bytes + 0xa4);
+  if (r32((const uint8_t *)b->work + 0x59c) & 0x80000u)
+    return 8;
+  unsigned stage = 0;
+  while (stage < 8 && (mask & (2u << stage)))
+    ++stage;
+  return stage;
 }
 
 static uint16_t save_map_next_room(unsigned stage)
@@ -404,7 +410,7 @@ static void save_map_init_variant1(gh_game_children *s,const gh_save_map_binding
     static const float start[]={0,0,1,3,6,8,11.1f,14,15};
     static const float end[]={0,1,3,6,8,11.1f,14,15,15};
     uint8_t *p=s->bytes+0x730;
-    unsigned stage=save_map_stage(r32(b->save.bytes+0xa4));
+    unsigned stage=save_map_stage(b);
     w16(p,0x134,save_map_next_room(stage));
     if(stage>7)stage=7;
     p[0xf0]=(uint8_t)stage;
@@ -616,15 +622,19 @@ static gh_child_status save_map_input(gh_game_children *s,const gh_save_map_bind
     else if(selection>3)selection=first_selection;
     w16(p,0x130,(uint16_t)selection);
     if(!(r32(w+0x1a0)&0x10000000u))return GH_CHILD_OK;
-    if(selection==1&&p[0x64]!=1&&b->work->room==0x21)
-        return child_stop(frontier,0x1645e0,GH_CHILD_UNSUPPORTED);
     if((status=save_map_sound(b,0x15e,frontier)))return status;
     w32(p,0x60,selection==0?0xc:UINT32_MAX);
     if(selection==0)w16(p,0x134,0xffff);
     else if(selection==1){
-        const unsigned stage=save_map_stage(r32(b->save.bytes+0xa4));
-        if(p[0x64]!=1)w16(p,0x134,s->save_map_target);
-        else if(stage)w16(p,0x134,save_map_next_room(stage));
+      /* The short R021 results menu calls 1645E0 too (1645A4).
+         * Ordinary room doors retain their backed-up destination. */
+      if (p[0x64] != 1 && b->work->room != 0x21)
+        w16(p, 0x134, s->save_map_target);
+      else {
+        const unsigned stage = save_map_stage(b);
+        if (stage)
+          w16(p, 0x134, save_map_next_room(stage));
+      }
     }
     else{
         w16(p,0x134,0);

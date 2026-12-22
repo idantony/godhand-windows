@@ -29,7 +29,69 @@ static void check(gh_disc*d,const uint8_t*elf,size_t en,uint32_t flags,unsigned 
   C(aux_calls==2&&s->step.cooldown_1b0==30&&fade.time==30);C(gh_game_services_room_jump_action(s,&b,gondola.bytes,&pc)==GH_ACTION_STEP_UNSUPPORTED);
  }
  if(exercise==2){C(!scheduled&&!gh_game_services_r800_gondola_action(s,0x2c2138,gondola.bytes,&pc)&&running()==1);C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!running()&&s->side_encounter_frontier==0x126770);}
- if(exercise==3){C(!scheduled);C(room_r800_mount_prefix(s,&pc)==1&&pc==0x1c3f38);C(!memcmp(&mt,&init->random,sizeof(mt)));}
- C(!memcmp(&mt,&init->random,sizeof(mt))&&hash(room.bytes,room.size)==original_hash);C(!gh_scenario_quit_002c32c0((gh_scene_scenario_view){s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},s->scenario_threads,&pc)&&!gh_task_threads_destroy(s->scenario_threads));C(!gh_heap_release(heap,s->side_encounter_work)&&!gh_scene_at_quit_002c1270(&s->scene_at,&pc)&&!gh_room_module_release(&s->module)&&!gh_collision_scroll_mutation_release(&s->r100.collision)&&!gh_scene_actors_reset_0012e800(&s->scene_tables)&&!gh_scene_meshes_release_prefix(&s->meshes)&&!gh_game_world_light_release_presets(light));gh_stage_textures_destroy(textures);free(light);C(!gh_game_title_player_release(&s->title_player)&&!gh_game_room_pools_release(&s->pools)&&!gh_game_room_pack_release(&s->room_pack)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(init);free(s);s=NULL;printf("PASS R800 %08x exercise%u trueREL/pack/meshes/SCA/600Moves/poseflag/JMP1,3,5/gondola7/0MT/heap0\n",flags,exercise);
+ if (exercise == 3) {
+   C(!scheduled);
+   /* Real R800 SCP roots. Focus on the typed six-scroll/player move;
+   * omit vibration so the exact authored six-unit translation is visible. */
+   static const char *const names[] = {"_8a", "_8b", "_8d", "_8e", "_8f", "_8g"};
+   uint32_t handles[6] = {0};
+   gh_title_player_view roots[6];
+   float before[7][3];
+   for (unsigned i = 0; i < 6; i++) {
+     uint8_t *bytes = NULL;
+     C(!room_scroll_by_name(s, names[i], &bytes, &pc) && bytes);
+     for (size_t j = 0; j < s->meshes.constructed_count; j++) {
+       const gh_scene_mesh_object *o = NULL;
+       C(!gh_scene_meshes_object_at(&s->meshes, j, &o));
+       if (o->allocation.pointer == bytes) {
+         handles[i] = o->handle;
+         break;
+       }
+     }
+     const gh_scene_mesh_object *o = NULL;
+     C(handles[i] && !gh_scene_meshes_registered_root(&s->meshes, handles[i], &o, roots + i));
+     memcpy(before[i], roots[i].alias_f0, 12);
+   }
+   memcpy(before[6], s->title_player.view.alias_f0, 12);
+   uint8_t record[0x160] = {0};
+   gh_om_sub_scroll_binding motion = {0};
+   for (unsigned off = 0x50; off <= 0x120; off += 16)
+     w32(record + off + 12, 0x3f800000);
+   const float offset[] = {0, 6, 0};
+   C(!gh_om_sub_scroll_init_position_001c6898(&motion, record, sizeof(record), &s->meshes, handles[0], 90,
+                                              offset, .2f, .2f, &pc));
+   for (unsigned tick = 0; tick < 90; tick++) {
+     int moving = -1;
+     C(!gh_om_sub_scroll_ride_001c3f38(&motion, &s->title_player.view, NULL, handles + 1,
+                                       work.canonical_rate574, &init->random, &moving, &pc) &&
+       !pc);
+   }
+   for (unsigned i = 0; i < 7; i++) {
+     float after[3];
+     memcpy(after, i < 6 ? roots[i].alias_f0 : s->title_player.view.alias_f0, 12);
+     C(fabsf(after[0] - before[i][0]) < .0001f && fabsf(after[2] - before[i][2]) < .0001f &&
+       fabsf((after[1] - before[i][1]) - 6.0f) < .0001f);
+   }
+   C(!memcmp(&mt, &init->random, sizeof(mt)));
+ }
+ C(!memcmp(&mt, &init->random, sizeof(mt)) && hash(room.bytes, room.size) == original_hash);
+ C(!gh_scenario_quit_002c32c0(
+       (gh_scene_scenario_view){s->scenario_scalar, sizeof(s->scenario_scalar), &s->scenario},
+       s->scenario_threads, &pc) &&
+   !gh_task_threads_destroy(s->scenario_threads));
+ C(!gh_heap_release(heap, s->side_encounter_work) && !gh_scene_at_quit_002c1270(&s->scene_at, &pc) &&
+   !gh_room_module_release(&s->module) && !gh_collision_scroll_mutation_release(&s->r100.collision) &&
+   !gh_scene_actors_reset_0012e800(&s->scene_tables) && !gh_scene_meshes_release_prefix(&s->meshes) &&
+   !gh_game_world_light_release_presets(light));
+ gh_stage_textures_destroy(textures);
+ free(light);
+ C(!gh_game_title_player_release(&s->title_player) && !gh_game_room_pools_release(&s->pools) &&
+   !gh_game_room_pack_release(&s->room_pack) && !gh_heap_used(heap) && !gh_heap_destroy(heap));
+ free(init);
+ free(s);
+ s = NULL;
+ printf(
+     "PASS R800 %08x exercise%u trueREL/pack/meshes/SCA/600Moves/poseflag/JMP1,3,5/gondola7/ride6units/0MT/heap0\n",
+     flags, exercise);
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc(n);C(elf&&fread(elf,1,n,f)==(size_t)n);fclose(f);check(d,elf,n,0,0);check(d,elf,n,0x60000000u,0);for(unsigned i=1;i<=3;i++)check(d,elf,n,0x80000000u,i);free(elf);gh_disc_close(d);return 0;}

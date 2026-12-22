@@ -40,8 +40,19 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 
 #include "game_enemy_move_r702_armed_body_death.inc"
+/* Give2E retains its actual non-player receipt; use the same original
+ * MD0/MD1 default death tables without inventing a player Take19 ledger. */
+static int r802_body_default_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && p && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->object.view.bytes == p && gh_r802_take19_binding(&s->runtime.motion->b) &&
+         gh_enemy_r702_body_retained(s->enemy) && !p[0x2f7] && !positive_hp(p) &&
+         (half(p + 0x2f4) == 2 || half(p + 0x2f4) == 0x202) && !invalid_registered_motion_witness(s);
+}
 static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r802_body_default_death_owner(s,p))return 1;
   if(r702_armed_body_death_owner(s,p))return 1;
   if(r702_body_death_owner(s,p))return 1;
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -407,7 +418,12 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
                      r704_death_owner(s, s->enemy->entry.object.view.bytes))) {
       const uint8_t *p = s->enemy->entry.object.view.bytes;
       if (word(p + 0x2f4) == 0x50202u && (word(p + 0x16d4) & 0x101002u) == 0x1002u &&
-          word(p + 0x560) == 0xffff && p[0x436])
+          (word(p + 0x560) == 0xffff ||
+           /* Original9C1 sentinel skips292620's direct factory and
+            * rejoins292650's ordinary lottery on this retained corpse. */
+           (word(p + 0x560) == 0x9c1 && s->runtime.motion &&
+            gh_r803_native_take19_binding(&s->runtime.motion->b))) &&
+          p[0x436])
         return 1;
     }
     /* Retained R302 uses the same273D30 fallback before REL observes phase6.
@@ -625,6 +641,12 @@ static int r803_retained_currency(const gh_enemy202_move *s, const uint8_t *p)
          word(p + 0x2f4) == 0x50202u && !half(p + 0x54a) && (word(p + 0x16d4) & 2u) &&
          gh_r803_native_take19_binding(&s->runtime.motion->b) && stage8_retained_death(s, p);
 }
+/* R802's TXE placement keeps the authored EM42 bank and runs as EM43. */
+static int r802_exchanged_currency(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return p && word(p + 0x560) == 0x3c3 && word(p + 0x564) == 0x243 && r702_take19_corpse(s, p) &&
+         gh_r802_take19_binding(&s->runtime.motion->b);
+}
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     const gh_enemy_actor *enemy,uint16_t kind)
 {
@@ -632,8 +654,10 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     s->stage!=8||s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25f1f0||
     s->death_item!=kind||(s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
  if(s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind)
-  return (kind==0x3c3&&(exchanged_authored_currency(enemy)||r803_retained_currency(s,enemy->entry.object.view.bytes)))||
-      r203_retained_drop(s,enemy->entry.object.view.bytes,kind);
+   return (kind == 0x3c3 && (exchanged_authored_currency(enemy) ||
+                             r803_retained_currency(s, enemy->entry.object.view.bytes) ||
+                             r802_exchanged_currency(s, enemy->entry.object.view.bytes))) ||
+          r203_retained_drop(s, enemy->entry.object.view.bytes, kind);
  if(s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4)return 0;
  const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
  if(!p||e->object.view.size<0x16d8||!e->b.work)return 0;
@@ -719,9 +743,11 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if (r101_key_card || (item==0x3e3 && r701_take19_key(s,p)) || r200_key || r203_retained_drop(s, p, item) ||
+        else if (r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
+                 r203_retained_drop(s, p, item) ||
                  (item == 0x3c3 &&
-                  (r702_take19_authored_currency(s, p) || r803_retained_currency(s,p) || r101_arena_em27(s->enemy->b.entry.work, p) ||
+                  (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||
+                   r803_retained_currency(s, p) || r101_arena_em27(s->enemy->b.entry.work, p) ||
                    exchanged_authored_currency(s->enemy))) ||
                  (r103_arena_boss(&s->enemy->entry) && item == (stamp == 0 ? 0x3d1u : 0x3d7u))) {
           s->death_item = (uint16_t)item;
@@ -1143,6 +1169,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
  * same registered MD owner after releasing the previous motion. */
 static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r802_body_default_death_owner(s,p))return 1;
     if(!s->enemy||!registered_motion(&s->runtime)||!p||positive_hp(p)||p[0x2f7])return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_model *model=&entry->initialize.model.model;

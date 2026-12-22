@@ -110,6 +110,18 @@ static int registered_r203_shield_wait(const gh_enemy202_move*s,const uint8_t*p)
  const gh_actor_motion*m=s->runtime.motion;
  if(bound_recovery_row(s,0x1550)&&gh_actor_motion_matches_enemy_call(s->runtime.entry,m,0,1,0)&&
     !m->blend_frames&&m->motion.frames==71&&card_attack_ended(m,p,71,0))return 1;
+ /* R803232500's completed wide-kick can publish6C before recovery
+  * replaces its original1134/1158 normal or high-heat SEQ. */
+ if (gh_r803_shield_binding(&m->b) && !p[0x2f6] && m->blend_frames == 10 && m->flags == 2u * p[0x17c3] &&
+     gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0) && m->motion.frames &&
+     card_attack_ended(m, p, m->motion.frames, 0x10)) {
+   const uint8_t *r = s->runtime.entry->resource.bytes;
+   static const unsigned rows[] = {0x1134, 0x1158};
+   for (unsigned i = 0; i < 2; i++)
+     if (m->motion.offset == word(r + rows[i]) &&
+         (m->sequence_offset == word(r + rows[i] + 4) || m->sequence_offset == word(r + rows[i] + 8)))
+       return 1;
+ }
  /* 2705D8 can publish6C while the completed16/43 C1 remains bound.
   * Preserve the authored terminal10 on both combination pairs. */
  static const struct {

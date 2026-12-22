@@ -219,6 +219,48 @@ int main(int argc,char **argv)
         C(gh_game_children_save_map_view(children,&view)==GH_CHILD_OK);
     }
     C(!view.active&&!manager->pair[7].bound&&view.target==0x101);
+    /*1645A4 calls1645E0 on the short R021 result menu too. Exercise
+     * the real USA ID/font/audio menu through open/input/fade/quit. */
+    static const struct {
+      uint32_t mask, unlock;
+      uint16_t room, target;
+    } routes[] = {
+        {1, 0, 0x21, 0}, /*bit0 alone never advances*/
+        {2, 0, 0x21, 0x200},       {3, 0, 0x21, 0x200},
+        {6, 0, 0x21, 0x300},       {0xa, 0, 0x21, 0x200}, /*stop at first gap*/
+        {0x1fe, 0, 0x21, 0x806},   {0x1ff, 0, 0x21, 0x806},
+        {0, 0x80000, 0x21, 0x806}, {0x1ff, 0, 0x100, 0x101} /*ordinary door keeps backed-up target*/
+    };
+    for (unsigned trial = 0; trial < sizeof(routes) / sizeof(*routes); trial++) {
+      work.room = routes[trial].room;
+      work.flags = 0x40;
+      fade = (gh_screen_fade){0};
+      cursor = (gh_game_scene_aux){0};
+      memcpy(save_bytes + 0xa4, &routes[trial].mask, 4);
+      set(&work, 0x59c, routes[trial].unlock);
+      set(&work, 0x5e4, 0);
+      set(&work, 0x5e8, 0);
+      set(&work, 0x5dc, 0);
+      set(&work, 0x1a0, 0);
+      set(&work, 0x1b0, 0);
+      C(gh_game_children_save_map_open_00160020(children, &b, &started, &frontier) == GH_CHILD_OK &&
+        started);
+      for (unsigned frame = 0; frame < 30 && state[0x50] != 5; frame++)
+        TICK();
+      C(state[0x50] == 5 && gh_game_children_save_map_view(children, &view) == GH_CHILD_OK &&
+        view.selected == 1);
+      set(&work, 0x1a0, 0x10000000);
+      TICK();
+      set(&work, 0x1a0, 0);
+      C(gh_game_children_save_map_view(children, &view) == GH_CHILD_OK &&
+        view.target == routes[trial].target);
+      for (unsigned frame = 0; frame < 30 && view.active; frame++) {
+        TICK();
+        C(gh_game_children_save_map_view(children, &view) == GH_CHILD_OK);
+      }
+      C(!view.active && view.target == routes[trial].target && !manager->pair[7].bound);
+      C(gh_game_children_save_map_quit_0015ff10(children, &b, &frontier) == GH_CHILD_OK);
+    }
     C(gh_game_cockpit_destroy(cockpit)==GH_ID_OK);
 #undef TICK
     C(gh_task_threads_destroy(threads)==GH_THREAD_OK);

@@ -237,8 +237,15 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         completed_registered_motion_call(s, p[0x2f7] ? 0u : 0x40400000u, 3, 0x40u | 2u * p[0x17c3]) &&
         bound_recovery_row(s, 0x10dc) && !s->runtime.motion->step_stage &&
         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
-    if (r803_rear_choice || r805_retained_sidestep || r805_chase_choice || r805_idle_choice ||
-        r702_retained_sidestep ||
+    const int r803_shield_chase_choice =
+        s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 && room == 0x803 &&
+        dependency == 0x21c && r203_held_shield(s, p) && positive_hp(p) &&
+        registered_own_motion_resource(s) && half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x10b8) &&
+        !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+        !s->runtime.motion->sequence_pending;
+    if (r803_shield_chase_choice || r803_rear_choice || r805_retained_sidestep || r805_chase_choice ||
+        r805_idle_choice || r702_retained_sidestep ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||

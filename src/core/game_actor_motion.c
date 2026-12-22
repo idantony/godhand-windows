@@ -2510,6 +2510,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r702_em25_player16_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_arrival_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_app35_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (gh_r802_body_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r802_pickup_walk_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if (gh_r802_grab_parameters(b, motion, candidate, start, blend, flags))

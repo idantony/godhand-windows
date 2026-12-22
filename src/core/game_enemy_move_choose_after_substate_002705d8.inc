@@ -50,6 +50,18 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /* 25915C's ended37-frame scenery recoil calls2705D8 at2591AC.
      * The sender/Take may already have expired; the issued C1 and its
      * committed10-point ledger authenticate this registered MD0 return. */
+    /*The real non-player10-power receipt completed258D80's own
+     *5F8/600 front recoil.2705D8 retains its original decision order. */
+    const int r802_body_recoil_return =
+        s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 && word(p + 0x2f4) == 0x11101u &&
+        positive_hp(p) && dependency == 0x23a &&
+        gh_r802_body_recoil_parameters(&return_motion->b, return_motion->motion.offset,
+                                       return_motion->sequence_offset, return_motion->start_frame_bits,
+                                       return_motion->blend_frames, return_motion->flags) &&
+        !invalid_registered_motion_witness(s) &&
+        completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) && return_motion->motion.frames &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames, 0) &&
+        !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int registered_counter_body_return=s->pending_ai_pc==0x258d80&&s->state1_phase==12&&
         word(p+0x2f4)==0x11101u&&!p[0x1864]&&!p[0x17c3]&&positive_hp(p)&&
         registered_balcony_unarmed(s,p)&&!invalid_registered_motion_witness(s)&&
@@ -112,6 +124,24 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_counter_return=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
         mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
         completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u);
+    /*215800 may already publish16 or0A/variant1 before215C60.
+     * Authenticate the outgoing10DC C1 from its issued invocation, rather
+     * than reinterpreting the new variant as its original start frame. */
+    const gh_actor_motion_invocation *rear_call = &return_motion->original_call;
+    const int r803_rear_evade_return =
+        s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && work->room == 0x803 &&
+        dependency == 0x21c && p[0x1864] <= 1 && positive_hp(p) &&
+        (mode == 0xa00 || mode == 0x1600 || mode == 0x1500) && r203_held_shield(s, p) &&
+        registered_stage6_owner(s, p) && registered_own_motion_resource(s) &&
+        !invalid_registered_motion_witness(s) && bound_recovery_row(s, 0x10dc) &&
+        (rear_call->start_frame_bits == 0 || rear_call->start_frame_bits == 0x40400000u) &&
+        rear_call->flags == (0x40u | 2u * p[0x17c3]) &&
+        completed_registered_motion_call(s, rear_call->start_frame_bits, 3, rear_call->flags) &&
+        return_motion->motion.frames && !return_motion->step_stage && !return_motion->sequence_stage &&
+        !return_motion->sequence_pending &&
+        (card_attack_ended(return_motion, p, return_motion->motion.frames, 0x20) ||
+         return_motion->sequence_time >= return_motion->motion.frames ||
+         ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
     const int r805_rear_evade_return =
         s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && mode == 0xa00 && p[0x2f6] == 1 &&
         p[0x2f7] <= 1 && p[0x1864] <= 1 && gh_r805_em4f_attack_binding(&return_motion->b) &&
@@ -315,6 +345,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
            (s->substate67_stage == 207 && !p[0x2f7] && number(word(p + 0x618)) > 9.0f))) ||
          (!word(p + 0x2f4) && s->substate67_stage == 207 &&
           stride_wrapped(return_motion, p, return_motion->motion.frames)));
+    const int r803_shield_chase_return =
+        s->pending_ai_pc == 0x213ea8 && work->room == 0x803 && dependency == 0x21c &&
+        r203_held_shield(s, p) && registered_own_motion_resource(s) && positive_hp(p) && mode == 0x700 &&
+        p[0x2f6] == 1 && p[0x2f7] <= 1 && p[0x1864] <= 1 &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x10b8) &&
+        ((s->substate67_stage == 203 && return_motion->motion.frames &&
+          card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) ||
+         (s->substate67_stage == 207 && !p[0x2f7] && number(word(p + 0x618)) > 9.0f));
     const int registered_chase_return=s->pending_ai_pc==0x213ea8&&
         ((mode==0x0700&&p[0x2f6]==1&&p[0x1864]<=1&&
           (p[0x2f7]==1||(!p[0x2f7]&&
@@ -669,6 +707,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, return_motion->motion.frames, 0) &&
           !return_motion->step_stage && !return_motion->sequence_stage &&
           !return_motion->sequence_pending) &&
+        !r802_body_recoil_return &&
         !registered_counter_body_return &&
         !(dependency == 0x227 && s->pending_ai_pc == 0x2311a8 && s->substate67_stage == PARTNER_CHOOSE &&
           word(p + 0x2f4) == 0x16500 && registered_linked_partner(s, p, 0)) &&
@@ -690,10 +729,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_rear_return &&
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !r805_em4f_hold_escape_return && !registered_hold_return &&
-        !registered_flip_return && !registered_getup_return && !registered_chase_return &&
+        !registered_flip_return && !registered_getup_return && !registered_chase_return && !r803_shield_chase_return &&
         !r804_chase_return && !r702_chase_return && !r702_armed_chase_return &&
         !registered_reaction_return && !paired_grab_attempt_return && !registered_counter_return &&
-        !r803_reverse44_return && !r805_chase_return && !r805_rear_evade_return &&
+        !r803_reverse44_return && !r805_chase_return && !r805_rear_evade_return && !r803_rear_evade_return &&
         !registered_evade_return && !r702_em24_grab_end && !r701_em03_family_grab_end &&
         !r702_plain_grab_end && !registered_grab_attempt_return && !em79_grab_attempt_return &&
         !r402_grab_attempt_return && !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&

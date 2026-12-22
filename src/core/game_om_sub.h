@@ -27,6 +27,8 @@ gh_actor_motion_status gh_om_sub_scroll_init_position_001c6898(gh_om_sub_scroll_
 gh_actor_motion_status gh_om_sub_scroll_init_rotation_001c6988(gh_om_sub_scroll_binding *,uint8_t *,size_t,const gh_scene_meshes *,uint32_t,unsigned,const float[3],float,float,uint32_t *);
 gh_actor_motion_status gh_om_sub_scroll_reverse_rotation_001c7ca0(gh_om_sub_scroll_binding *,int,uint32_t *);
 gh_actor_motion_status gh_om_sub_scroll_reverse_position_001c7ca0(gh_om_sub_scroll_binding *,int,uint32_t *);
+gh_actor_motion_status gh_om_sub_scroll_ride_001c3f38(gh_om_sub_scroll_binding *, const gh_title_player_view *,
+    const gh_title_player_view *, const uint32_t[5], float, gh_game_mt *, int *,uint32_t *);
 gh_actor_motion_status gh_om_sub_scroll_move_001c3f38(gh_om_sub_scroll_binding *,float,gh_game_mt *,int *,uint32_t *);
 /* Part>=0 selects its original D0 alias; -1 selects the model's F0 alias.
  * Host ownership is retained semantically, never stored as guest pointers.

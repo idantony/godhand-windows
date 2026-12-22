@@ -22,7 +22,8 @@ static void check_restored_currency(void)
    !gh_om_runtime_pickup_supported(0x705,0x3c4));
  /* R801 can have a saved currency drop on return from R806. */
  C(gh_om_runtime_pickup_supported(0x801, 0x3c4) && !gh_om_runtime_pickup_supported(0x801, 0x3c3) &&
-   gh_om_runtime_pickup_supported(0x802, 0x3c4) && !gh_om_runtime_pickup_supported(0x802, 0x3c3) &&
+   gh_om_runtime_pickup_supported(0x802, 0x3c4) && gh_om_runtime_pickup_supported(0x802, 0x3c3) &&
+   !gh_om_runtime_pickup_supported(0x802, 0x3c2) &&
    !gh_om_runtime_pickup_supported(0x803, 0x3c2) && gh_om_runtime_pickup_supported(0x803, 0x3c3));
  C(gh_om_runtime_pickup_supported(0x400,0x3c4)&&
    !gh_om_runtime_pickup_supported(0x400,0x3c3)&&

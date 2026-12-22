@@ -8027,14 +8027,35 @@ static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_
   const uint8_t *p = e->object.view.bytes;
   const gh_actor_motion *receiver_motion = &enemy->motion.motion;
   const unsigned state = p ? half(p + 0x2f4) : 0;
+  /*The original chooser can zero the action while retaining the issued
+   *idle/home/chase C1. Both phase0 B8 and phase1 98 are observed sources
+   *of the same ordinary Give2E receipt; keep exact resource pairs. */
+  const unsigned dep = p ? word(p + 0x564) : 0;
+  const unsigned idle = dep == 0x23a ? 0x98 : 0x35cc;
+  const unsigned wait = dep == 0x23a ? 0xb0 : 0x35d4;
+  const unsigned chase = dep == 0x23a ? 0xb8 : 0x35dc;
+  const unsigned walk = dep == 0x23a ? 0xc0 : 0x35e4;
+  const int idle_pair = p && dep == 0x23a && gh_r802_take19_binding(&receiver_motion->b) &&
+                        receiver_motion->blend_frames == 10 &&
+                        (gh_r702_pair(&receiver_motion->b, receiver_motion->motion.offset,
+                                      receiver_motion->sequence_offset, idle) ||
+                         gh_r702_pair(&receiver_motion->b, receiver_motion->motion.offset,
+                                      receiver_motion->sequence_offset, wait) ||
+                         gh_r702_pair(&receiver_motion->b, receiver_motion->motion.offset,
+                                      receiver_motion->sequence_offset, chase) ||
+                         gh_r702_pair(&receiver_motion->b, receiver_motion->motion.offset,
+                                      receiver_motion->sequence_offset, walk));
   if (!p || !gh_r802_take19_binding(&receiver_motion->b) ||
       receiver_motion->b.model != &e->initialize.model.model || !owned_reaction_invocation(enemy) ||
       receiver_motion->flags != 2u * p[0x17c3] || p[0x17c3] > 1 || enemy->timers.held ||
       enemy->timers.loose || enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0) ||
-      !((state == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2 && gh_r802_take19_pair(receiver_motion, p)) ||
+      !((state == 0 && p[0x2f6] <= 1 && !p[0x2f7] && idle_pair) ||
+        (state == 2 && !p[0x2f6] && !p[0x2f7] && gh_enemy_r702_body_retained(enemy) &&
+         (gh_r802_take19_pair(receiver_motion, NULL) || idle_pair)) ||
+        (state == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2 && gh_r802_take19_pair(receiver_motion, p)) ||
         (word(p + 0x17b4) == 10 && word(p + 0x17ac) == half(p + 0x54a) + 10u &&
          ((state == 0x900 && gh_r802_take19_pair(receiver_motion, p)) ||
-          (state == 0x1101 && gh_r702_19_bound_recoil(receiver_motion))))))
+          (state == 0x1101 && (idle_pair || gh_r702_19_bound_recoil(receiver_motion)))))))
     return 0;
   gh_title_player_view *owner = NULL;
   const gh_title_player_view *published = NULL;
@@ -8317,7 +8338,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         put(p + 0x17a4, word(p + 0x17a4)+power);
         put(p + 0x17a8, word(p + 0x17a8)+power);
         put(p + 0x17b4, power);
-        if(r702_body&&!half(p+0x54a))r702_body_capture(enemy,source);
+        if((r702_body||r802_falling_body_take(enemy,body,source))&&!half(p+0x54a))r702_body_capture(enemy,source);
         if (barrel) {
             put(p + 0x17c4, 1);
             put_half(p + 0x17c8, 0x2a);
@@ -13926,6 +13947,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
          r103_heavy_recoil_collateral(enemy, recoil_source, word(body->bytes + 0x4c)) ||
          r200_heavy_recoil_collateral(call, enemy, recoil_source, word(body->bytes + 0x4c)) ||
          r702_em24_falling_body_take(enemy, body, recoil_source) ||
+         (call->reacted&&r802_falling_body_take(enemy,body,recoil_source))||
          /*The authenticated R701 Take2E has already debited HP and
           *selected1101; retain its actual Give and source receipt for271810. */
          r701_em25_body_take(enemy, body, recoil_source) ||

@@ -2525,8 +2525,17 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             (!p[0x2f6] ? gh_enemy_registered_body_collateral_take(s->enemy)
                        : (completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
                           (bound_recovery_row(s, 0x1350) || bound_recovery_row(s, 0x1358))));
+        const int r802_body =
+            dependency == 0x23a && positive_hp(p) && half(p + 0x2f4) == 0x1101 && p[0x2f6] <= 1 &&
+            !p[0x2f7] && p[0x17c3] <= 1 && gh_r802_take19_binding(&s->runtime.motion->b) &&
+            s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+            word(p + 0x17b4) == 10 && word(p + 0x17ac) == half(p + 0x54a) + 10u &&
+            !invalid_registered_motion_witness(s) &&
+            (!p[0x2f6] ? gh_enemy_registered_body_collateral_take(s->enemy)
+                       : (completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+                          (bound_recovery_row(s, 0x5f8) || bound_recovery_row(s, 0x600))));
         const int scenery =
-            p[0x2f5] == 0x11 && (r803_em2c_body || r803_body || r206_body || r101_slide_reaction(s, p) || balcony_body || charge ||
+            p[0x2f5] == 0x11 && (r802_body || r803_em2c_body || r803_body || r206_body || r101_slide_reaction(s, p) || balcony_body || charge ||
                                  crossfire || twin_collateral || r101_scenery_enemy(work, p) ||
                                  r102_east_em27(work, p) || west_em0a_scenery);
         const int boss_getup=twin_recovery||

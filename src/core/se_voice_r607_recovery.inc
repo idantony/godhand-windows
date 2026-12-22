@@ -5,10 +5,17 @@ static int r607_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
 {
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!e || !model->work || model->work->room != 0x607 || model != &e->initialize.model.model ||
-      !gh_enemy_stage6_is_cem00_entry(&e->request, 0x607) || e->request.object_kind != 0x242 ||
+  /* R802 uses EM3A MD1 with the same direct 23B968/23C620 call,
+   * 36B8 motion pair and runtime EM42/43 sound banks. */
+  const int r802 = e && model->work && model->work->room == 0x802 && !o && v->direct_request &&
+                   e->request.dependency_kind == 0x242 && model->motion_owner &&
+                   gh_r802_take19_binding(&model->motion_owner->b);
+  const int r607 = e && model->work && model->work->room == 0x607 &&
+                   gh_enemy_stage6_is_cem00_entry(&e->request, 0x607) && e->request.object_kind == 0x242 &&
+                   e->resource.file_extent == 4803968u;
+  if ((!r607 && !r802) || model != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(model) || model->root.bytes != e->object.view.bytes ||
-      model->root.size < 0x1978 || !e->resource.file_extent_known || e->resource.file_extent != 4803968u ||
+      model->root.size < 0x1978 || !e->resource.file_extent_known ||
       e->resource.file_extent > e->resource.size || !v->source_owner || v->part_index != -1 ||
       v->requested_bank < 1 || v->requested_bank != v->info.bank || v->variants ||
       v->requested_program != v->info.program)

@@ -391,7 +391,7 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
  /* The currency sizes share a constructor. Track pickup coverage separately. */
  if(kind==0x3c2)return room==0x203;
- if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105||room==0x203||room==0x302||room==0x702||room==0x803;
+ if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105||room==0x203||room==0x302||room==0x702||room==0x802||room==0x803;
  if(kind==0x3c4)
    return (room >= 0x100 && room <= 0x105) || room == 0x202 || room == 0x203 || room == 0x302 ||
           room == 0x400 || room == 0x504 || room == 0x602 || room == 0x701 || room == 0x702 ||

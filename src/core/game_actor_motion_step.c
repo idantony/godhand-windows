@@ -231,16 +231,21 @@ static int registered_default_standing_death_sample(const gh_actor_motion *s)
                        gh_enemy_entry_has_exchange_item(entry) && rd(p + 0x564) == 0x227 &&
                        p[0x17c3] <= 1 && rd(p + 0x17ac) && rd(p + 0x17ac) <= rd(p + 0x17b4) &&
                        (rd(p + 0x17b4) == 3 || rd(p + 0x17b4) == 4 || rd(p + 0x17b4) == 6);
- if((!exchanged&&(!gh_enemy_entry_model_is_default_counter(m)||entry->request.dependency_flags))||
-    rd(p+0x2f4)!=0x00010002u||half(p+0x54a)||
-    r->file_extent<0x348||s->b.work!=m->work||s->b.resource!=r->bytes||
-    s->b.resource_bytes!=r->file_extent||!s->bound||!s->complete||!s->sequence_valid||
-    s->start_frame_bits||s->blend_frames!=5||s->flags!=(p[0x17c3]?2u:0u)||
-    s->motion.bytes!=r->bytes||s->motion.size!=r->file_extent||s->motion.flags||
-    !call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
-    call->resource!=r->bytes||call->resource_bytes!=r->file_extent||
-    call->motion_offset!=s->motion.offset||call->candidate_offset!=s->sequence_offset||
-    call->start_frame_bits||call->blend_frames!=5||call->flags!=s->flags)return 0;
+ /*R802's genuine Give2E lethal receipt uses the same original
+  *25E790338/340 table. Preserve all completed-call/clip checks below. */
+ const int r802_body = gh_r802_take19_binding(&s->b) && entry->request.dependency_kind == 0x23a &&
+                       gh_enemy_r702_body_retained((const gh_enemy_actor *)entry);
+ if ((!exchanged && !r802_body &&
+      (!gh_enemy_entry_model_is_default_counter(m) || entry->request.dependency_flags)) ||
+     rd(p + 0x2f4) != 0x00010002u || half(p + 0x54a) || r->file_extent < 0x348 || s->b.work != m->work ||
+     s->b.resource != r->bytes || s->b.resource_bytes != r->file_extent || !s->bound || !s->complete ||
+     !s->sequence_valid || s->start_frame_bits || s->blend_frames != 5 ||
+     s->flags != (p[0x17c3] ? 2u : 0u) || s->motion.bytes != r->bytes || s->motion.size != r->file_extent ||
+     s->motion.flags || !call->complete || !call->release_previous || call->model != m ||
+     call->work != m->work || call->resource != r->bytes || call->resource_bytes != r->file_extent ||
+     call->motion_offset != s->motion.offset || call->candidate_offset != s->sequence_offset ||
+     call->start_frame_bits || call->blend_frames != 5 || call->flags != s->flags)
+   return 0;
  int row_known=0;
  for(size_t row=0x338;row<=0x340;row+=8)
   if(s->motion.offset==rd(r->bytes+row)&&s->sequence_offset==rd(r->bytes+row+4))row_known=1;

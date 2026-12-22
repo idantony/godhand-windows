@@ -5349,6 +5349,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r803_em2c_melee_voice(v, origin, sample->data);
   }
+  if (r802_md0_attack5_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r802_md0_attack5_voice(v, origin, sample->data);
+  }
   if (r802_grab_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r802_grab_voice(v, origin, sample->data);
@@ -8423,6 +8427,7 @@ static int registered_critical_live(const struct voice *v)
  return r->bytes==saved->bytes&&r->file_extent==saved->file_extent&&
     same_finite_source(&r->source,&saved->source);
 }
+#include "game_actor_motion_r803_em2c_take19.h"
 static int core_critical_sequence(const struct voice *v)
 {
  const uint8_t *p=v->descriptor;
@@ -8538,10 +8543,21 @@ static int core_critical_sequence(const struct voice *v)
      actor[0x17c3] <= 1 && w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
      gh_actor_motion_matches_enemy_call(model->enemy_entry, r802_motion, 2, 1, 0) &&
      r802_motion->flags == 2u * actor[0x17c3];
- return (r802_launch || r803_shield_launch || late_launch || registered_critical_live(v) ||
-         registered_room363_critical(v) || registered_amplified_recipient_voice(v) ||
-         registered_amplified || transform_amplified || room_actor || arena || r104 || r200 ||
-         r100_devil_scenery_voice_actor(v) || ((west_em02 || west_em03) && h(actor + 0x2fe) == 0x202)) &&
+ /* Same271D5C producer on EM44's exchanged22C receiver. Its
+  * mirrored114C C1 remains bound across the authenticated lethal debit. */
+ const gh_actor_motion *em2c_motion = model->motion_owner;
+ const int r803_em2c_launch =
+     state == 0x0301 && model->root.size >= 0x1978 && em2c_motion &&
+     gh_r803_em2c_take19_binding(&em2c_motion->b) && gh_r803_em2c_take19_pair(em2c_motion, NULL) &&
+     em2c_motion->b.model == model && model->enemy_entry && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
+     actor[0x17c3] == 1 && w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
+     gh_actor_motion_matches_enemy_call(model->enemy_entry, em2c_motion, 2, 1, 0) &&
+     em2c_motion->flags == 2;
+ return (r803_em2c_launch || r802_launch || r803_shield_launch || late_launch ||
+         registered_critical_live(v) || registered_room363_critical(v) ||
+         registered_amplified_recipient_voice(v) || registered_amplified || transform_amplified ||
+         room_actor || arena || r104 || r200 || r100_devil_scenery_voice_actor(v) ||
+         ((west_em02 || west_em03) && h(actor + 0x2fe) == 0x202)) &&
         (registered_critical_live(v) || (h(actor + 0x3ac) & 0x100u)) && v->part_index == -1 &&
         !v->requested_bank && v->requested_program == 1 && !v->info.bank && v->info.program == 1 &&
         w(p) == 0x00010000u && w(p + 4) == 0x01310000u && w(p + 8) == 0x272u && w(p + 12) == 0x00220000u &&
@@ -8722,6 +8738,11 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
      if (r702_calls[i].program == program)
        return r702_calls + i;
    return NULL;
+ }
+ /* R800 REL 328 starts the gondola with a centered mono ADX call. */
+ if (!strcmp(archive, "se/r800.afs")) {
+   static const sequence_clip gondola = {0x10e, 0, 0, 1, 48, 100, 1, 48442, 86016, 0x0501bb80, 0x02007f7f};
+   return program == 0x10e ? &gondola : NULL;
  }
  if(!strcmp(archive,"se/r802.afs")){
   for(unsigned i=0;i<sizeof(r802_gates)/sizeof(r802_gates[0]);++i)
@@ -9067,14 +9088,15 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   /* The three R802 AFD programs have centered mode and zero duplicate
    * age. Leave the three-tick window on earlier sequences intact. */
   const int tower=bank==2&&archive&&!strcmp(archive,"se/r802.afs");
+  const int gondola=bank==2&&program==0x10e&&archive&&!strcmp(archive,"se/r800.afs");
   const int r702=bank==2&&archive&&!strcmp(archive,"se/r702.afs")&&(program==0xbe||program==0xbf||program==0x104||program==0x106);
   const int r701=bank==2&&(program==0x104||program==0x28||program==0x29)&&
       archive&&!strcmp(archive,"se/r701.afs");
   const int boss=archive&&(!strcmp(archive,"se/r803.afs")||!strcmp(archive,"se/r804.afs")||!strcmp(archive,"se/r805.afs"));
   /* 2CE324 combines request flags with SES[20] and SES[24]<<8.
-   * For the exact 2:3C entries checked below this yields 4. 2CE618
+   * For the verified boss and gondola entries this yields 4. 2CE618
    * skips 2CAE10 when bit 0 is clear even with a room SEH table. */
-  if(!s->origin_scene_bound||(!boss&&!r702&&!r701&&(s->origin_seh||s->origin_seh_size)))
+  if(!s->origin_scene_bound||(!boss&&!gondola&&!r702&&!r701&&(s->origin_seh||s->origin_seh_size)))
    return unsupported(s,0x2cae10);
   uint8_t selected[48];
   const uint8_t *profile = p;
@@ -9087,7 +9109,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
     profile = selected;
   }
   if (boss ? !r8_boss_origin_profile(archive, p)
-           : !sequence_profile_mode(sequence, profile, (bridge_sequence || tower || r702 || r701) ? 0u : 0x200u,
+           : !sequence_profile_mode(sequence, profile, (bridge_sequence || tower || gondola || r702 || r701) ? 0u : 0x200u,
                                     tower ? 0 : 3))
     return unsupported(s, 0x2cdff0);
  }else if(r806){

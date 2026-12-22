@@ -2,6 +2,7 @@
  * wrappers and the existing verified R1051C3FC0 path; original zero-ramp
  * guards1C4418/4510. No actor lookup, invented trajectory or device work. */
 #include "game_om_sub.h"
+#include "game_title_player.h"
 #include "game_actor_matrix.h"
 #include "game_actor_light_normalize.h"
 #include <math.h>
@@ -361,9 +362,128 @@ gh_actor_motion_status gh_om_sub_scroll_reverse_rotation_001c7ca0(gh_om_sub_scro
  float initial[3];e=gh_om_sub_reverse_001c7ca0(s->record,s->record_bytes,reverse,initial,pc);if(e)return e;
  return scroll_rotation(s,(const float*)(const void*)(s->record+0xe0),0,pc);
 }
+/* 1C7310 passes the primary delta to every mount. Keep both binary32
+ * additions (absolute reset and relative vibration) but draw MT only once. */
+gh_actor_motion_status gh_om_sub_scroll_ride_001c3f38(gh_om_sub_scroll_binding *s,
+                                                      const gh_title_player_view *player,
+                                                      const gh_title_player_view *child,
+                                                      const uint32_t followers[5], float rate,
+                                                      gh_game_mt *random, int *moving, uint32_t *pc)
+{
+  if (!s || s->stage != 2 || !s->record || s->record_bytes < GH_OM_SUB_BYTES || !player || !player->bytes ||
+      !player->alias_f0 || !followers || !moving || !random || !pc)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *pc = 0x1c7310;
+  if ((s->record[3] & 3u) != 1 || (s->pending && s->pending != 2))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  for (unsigned k = 0xc; k <= 0x28; k += 4)
+    if (word(s->record + k))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+  gh_title_player_view roots[6];
+  gh_actor_motion_status status = scroll_target(s, roots, pc);
+  if (status)
+    return status;
+  for (unsigned i = 1; i < 6; ++i) {
+    const gh_scene_mesh_object *obj = NULL;
+    if (gh_scene_meshes_registered_root(s->meshes, followers[i - 1], &obj, roots + i) ||
+        (word(roots[i].bytes + 0x250) & 0x80000000u))
+      return GH_ACTOR_MOTION_ARGUMENT;
+    for (unsigned j = 0; j < i; ++j)
+      if (roots[i].bytes == roots[j].bytes)
+        return GH_ACTOR_MOTION_ARGUMENT;
+  }
+  float pos[7][3];
+  for (unsigned i = 0; i < 7; ++i) {
+    if (i < 6 && player->bytes == roots[i].bytes)
+      return GH_ACTOR_MOTION_ARGUMENT;
+    memcpy(pos[i], i < 6 ? roots[i].alias_f0 : player->alias_f0, 12);
+    for (unsigned k = 0; k < 3; ++k)
+      if (!isfinite(pos[i][k]))
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  if (!s->pending) {
+    status = gh_om_sub_step_001c3fc0(s->record, s->record_bytes, 1, rate, random, &s->output, pc);
+    if (status)
+      return status;
+    s->pending = 2;
+  }
+  if (s->output.count) {
+    *pc = 0x1c7310;
+    fenv_t env;
+    if (!gate_round(&env))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    for (unsigned n = 0; n < s->output.count; ++n) {
+      for (unsigned axis = 0; axis < 3; ++axis) {
+        const float value = s->output.value[n][axis];
+        const float delta = s->output.relative[n] ? value : gate_vector_add(value, -pos[0][axis]);
+        for (unsigned i = 0; i < 7; ++i)
+          pos[i][axis] = gate_vector_add(pos[i][axis], delta);
+      }
+    }
+    if (fesetenv(&env))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    for (unsigned i = 0; i < 7; ++i)
+      for (unsigned axis = 0; axis < 3; ++axis)
+        if (!isfinite(pos[i][axis]))
+          return GH_ACTOR_MOTION_UNSUPPORTED;
+
+    /* Preserve each mesh's matrix (including F0), scale cache and flags
+    * so a rejected placement can retry the pending output intact. */
+    struct {
+      uint8_t matrix[64], scale[12];
+      uint32_t flags;
+    } saved[6];
+    unsigned changed = 0;
+    uint32_t xyz[3];
+    memcpy(xyz, pos[6], sizeof(xyz));
+    for (unsigned i = 0; i < 6; ++i) {
+      uint8_t *p = roots[i].bytes;
+      memcpy(saved[i].matrix, p + 0x80, 64);
+      memcpy(saved[i].scale, p + 0x120, 12);
+      saved[i].flags = word(p + 0x250);
+      ++changed;
+      memcpy(roots[i].alias_f0, pos[i], 12);
+      if (gh_scene_meshes_root_refresh_00149eb8(s->meshes, i ? followers[i - 1] : s->handle, pc)) {
+        if (!*pc)
+          *pc = 0x149eb8;
+        goto rollback;
+      }
+    }
+    if (gh_title_player_set_script_position_0012ce60(player, child, xyz)) {
+      *pc = 0x12ce60;
+      goto rollback;
+    }
+    goto complete;
+  rollback:
+    for (unsigned i = 0; i < changed; ++i) {
+      uint8_t *p = roots[i].bytes;
+      memcpy(p + 0x80, saved[i].matrix, 64);
+      memcpy(p + 0x120, saved[i].scale, 12);
+      put_word(p + 0x250, saved[i].flags);
+    }
+    return GH_ACTOR_MOTION_CALLEE;
+  }
+complete:
+  *moving = s->output.moving;
+  s->pending = s->applied = 0;
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_om_sub_scroll_move_001c3f38(gh_om_sub_scroll_binding*s,float rate,gh_game_mt*random,int*moving,uint32_t*pc){
- if(!s||s->stage!=2||!random||!moving||!pc)return GH_ACTOR_MOTION_ARGUMENT;gh_title_player_view v;gh_actor_motion_status e=scroll_target(s,&v,pc);if(e)return e;
- if(!s->pending){e=gh_om_sub_step_001c3fc0(s->record,s->record_bytes,1,rate,random,&s->output,pc);if(e)return e;s->pending=1;s->applied=0;}
+  if (!s || s->stage != 2 || s->pending > 1 || !random || !moving || !pc)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  gh_title_player_view v;
+  gh_actor_motion_status e = scroll_target(s, &v, pc);
+  if (e)
+    return e;
+  if (!s->pending) {
+    e = gh_om_sub_step_001c3fc0(s->record, s->record_bytes, 1, rate, random, &s->output, pc);
+    if (e)
+      return e;
+    s->pending = 1;
+    s->applied = 0;
+  }
  while(s->applied<s->output.count){e=(s->record[3]&3u)==2?scroll_rotation(s,s->output.value[s->applied],s->output.relative[s->applied],pc):scroll_translation(s,s->output.value[s->applied],s->output.relative[s->applied],pc);if(e)return e;s->applied++;}
  *moving=s->output.moving;s->pending=s->applied=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }

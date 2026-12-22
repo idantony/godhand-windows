@@ -43,6 +43,7 @@ static int event_owns_row(const gh_game_effects *,uint32_t,gh_effect_view);
 #include "game_om31f.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_actor.h"
+#include "game_enemy_damage.h"
 #include "game_enemy_2a2.h"
 #include "game_actor_motion.h"
 #include "game_enemy_row2.h"
@@ -160,7 +161,12 @@ typedef struct {
   uint8_t r202_escort_death;
   gh_object_view r202_death_resource;
   uint16_t ground_dependency;
-  uint8_t r702_ground;
+  uint8_t r702_ground, r802_ground;
+  /*R802 dust belongs to the part-emitter model, not provider_model.
+   * Retain its actual birth identity across emitter release/slot reuse. */
+  const gh_actor_model *r802_ground_model;
+  burst_owner r802_ground_owner;
+  gh_object_view r802_ground_resource;
   gh_object_view r607_ground_resource;
   gh_effect_retired_actor retired_actor;
   gh_room_pools *trail_pools;
@@ -756,6 +762,17 @@ static int r702_body_death_root_birth(const gh_actor_model *model, const gh_titl
    * while0002 is in phase one; retain its source just like1760/1338.
    * The bound-death certificate includes the registered armed EMS, exact
    * native C1, completed invocation and immutable depleted-body receipt. */
+  /* 25E790 also emits 58:02 when a falling actor kills another MD0.
+   * The impact ledger distinguishes it from a player Take19. */
+  if (m && m->b.model == model && gh_r802_take19_binding(&m->b) &&
+      model->enemy_entry->request.dependency_kind == 0x23a && actor == &model->enemy_entry->object.view &&
+      actor->size >= 0x1978 && w(actor->bytes + 0x2f4) == 0x10002u && !h(actor->bytes + 0x54a) &&
+      gh_enemy_r702_body_retained((const gh_enemy_actor *)model->enemy_entry) && !m->start_frame_bits &&
+      m->blend_frames == 5 && m->flags == 2u * actor->bytes[0x17c3] &&
+      gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2, 1, 0) &&
+      (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x338) ||
+       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x340)))
+    return 1;
   if (m && m->b.model == model && model->enemy_entry && actor &&
       actor == &model->enemy_entry->object.view && model->root.bytes == actor->bytes &&
       actor->size >= 0x1978 && w(actor->bytes + 0x2f4) == 0x10002u && gh_r702_armed_body_bound_death(m))
@@ -2910,6 +2927,29 @@ const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, co
   const gh_enemy_entry *e = m->enemy_entry;
   const gh_actor_motion *t = m->motion_owner;
   const uint8_t *p = a->bytes, *r = e->resource.bytes;
+  /* EM44/MD2 rear10DC emits the same authored CORE58:2 root dust
+   * at frame19, even after2705D8 has published idle. Reuse the root
+   * emission/captured-parts lifecycle rather than replacing the effect. */
+  if (!queued && m->work && m->work->room == 0x803 && e->request.appearance == 35 &&
+      gh_enemy_mixed_is_cem00_entry(&e->request, 0x803) &&
+      gh_enemy_mixed_matches_runtime(&e->request, 0x803, 0x21c) &&
+      gh_enemy_entry_model_has_registered_resource(m) && t->b.model == m && a == &e->object.view &&
+      m->root.bytes == p && t->b.resource == r && e->resource.file_extent_known &&
+      t->b.resource_bytes == e->resource.file_extent && t->bound && t->complete && t->sequence_valid &&
+      !t->start_frame_bits && t->blend_frames == 3 && t->flags == 0x40 &&
+      gh_actor_motion_matches_enemy_call(e, t, 0x40, 1, 0) && t->motion.offset == w(r + 0x10dc) &&
+      t->sequence_offset == w(r + 0x10e0) && !t->b.borrowed_resource_owner &&
+      !t->b.borrowed_resource_entry && !t->b.borrowed_resource_handle && h(p + 0x3ae) == 1 &&
+      w(p + 0x3b0) == 0x258 && w(p + 0x3b4) == UINT32_MAX && w(p + 0x3b8) == 0x100 &&
+      t->sequence_offset <= t->b.resource_bytes && t->b.resource_bytes - t->sequence_offset >= 0x20) {
+    const uint8_t *seq = r + t->sequence_offset;
+    const size_t at = h(seq + 0x14);
+    static const uint8_t source[12] = {255, 255, 255, 255, 19, 0, 128, 0x58, 2, 0, 1, 0};
+    if (!memcmp(seq, "SEQ", 4) && seq[0x1c] == 1 && h(seq + 0x16) == 1 &&
+        at <= t->b.resource_bytes - t->sequence_offset &&
+        t->b.resource_bytes - t->sequence_offset - at >= 12 && !memcmp(seq + at, source, 12))
+      return seq + at;
+  }
   const int strike = r701_sequence_captured_owner(m, a, 0x2d);
   if (!strike && !r701_sequence_captured_owner(m, a, 0xfb))
     return NULL;
@@ -7103,7 +7143,10 @@ static int r803_shield_trail_live(const gh_actor_model *m, const gh_title_player
   /*The same original EM1C carrier publishes58:66 from114C/1150
    *as well as58:91/92 from1194. Birth already captures the exact SEQ,
    *EST row, native part and resource epoch; retain all three until release. */
-  return (member == 0x66 || member == 0x91 || member == 0x92) && e && e->b.work &&
+  /*FB is the exact explicit-part-zero58:2 rear dust. Birth certifies
+   *10DC's authored frame19 record; keep its captured owner/epoch and row
+   *through emitter/ESP rebind and retirement after the actor changes C1. */
+  return (member == 0xfb || member == 0x66 || member == 0x91 || member == 0x92) && e && e->b.work &&
          e->b.work->room == 0x803 && m->work == e->b.work && a->bytes && a->bytes == m->root.bytes &&
          a->size == m->root.size && m->root.size >= 0x1978 && e->object.view.bytes == a->bytes &&
          m->native_identity == m && gh_enemy_entry_model_has_registered_resource(m) &&
@@ -10809,7 +10852,8 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
   * these unlinked58:02 particles finish; never reconstruct this at free. */
  if(issued&&issued->r206_jump_landing&&(r400_death_effect_owner(model,actor,0)||r607_jump_landing_source(model,actor,0))&&
     gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
- if(issued && issued->arena_md2_recoil==3 && model && model->work && model->work->room==0x702 &&
+ if(issued && issued->arena_md2_recoil==3 && model && model->work &&
+    (model->work->room==0x702 || model->work->room==0x802) &&
     model->enemy_entry && actor==&model->enemy_entry->object.view &&
     gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  if(issued&&issued->late_death&&gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
@@ -11264,6 +11308,23 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
                    source.model->work->room == 0x100 && r100_stamp20_dead_actor(source.actor)),
      /* 58:02 can survive manager unlink and reuse of its emitter slot.
    * Capture the registered dependency while the source is still live. */
+     .r802_ground_model =
+         source.model && source.model->work && source.model->work->room == 0x802 ? source.model : NULL,
+     .r802_ground_owner = source.model && source.model->work && source.model->work->room == 0x802 &&
+                                  source.model->enemy_entry
+                              ? (burst_owner){source.model->pools, source.model->enemy_entry,
+                                              source.model->enemy_entry->handle}
+                              : (burst_owner){0},
+     .r802_ground_resource = source.model && source.model->work && source.model->work->room == 0x802 &&
+                                     source.model->enemy_entry
+                                 ? source.model->enemy_entry->resource
+                                 : (gh_object_view){0},
+     .r802_ground =
+         (uint8_t)(death_ground && source.model && source.model->motion_owner &&
+                   gh_r802_take19_binding(&source.model->motion_owner->b) &&
+                   e->native->slots[source_slot].arena_md2_recoil == 3 && source.actor == source.selector &&
+                   source.actor == &source.model->enemy_entry->object.view &&
+                   w(source.actor->bytes + 0x564) == 0x23a),
      .r702_ground =
          (uint8_t)(death_ground && source.model && source.model->work &&
                    source.model->work->room == 0x702 &&
@@ -13853,8 +13914,18 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
                          h(actor->bytes + 0x2fe) == 0x21e && w(actor->bytes + 0x2f4) == 0x40202 &&
                          !h(actor->bytes + 0x54a) && (w(actor->bytes + 0x16d4) & 0x101002u) == 2u &&
                          actor->bytes[0x531] == 0xff && (h(actor->bytes + 0x62c) & 4u);
+ /* R802 standing deaths release the emitter before its unlinked dust.
+  * Validate the live MD0 source at birth and the final actor at teardown. */
+ const int r802_ground =
+     actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && h(actor->bytes + 0x2fe) == 0x23a &&
+     w(actor->bytes + 0x564) == 0x23a && !h(actor->bytes + 0x54a) &&
+     ((w(actor->bytes + 0x2f4) == 0x40202 && actor->bytes[0x531] == 0xff &&
+       (h(actor->bytes + 0x62c) & 4u)) ||
+      /*Room-death dispatch can retire the real falling corpse
+                           *before fade: actual state10102, actor markE0000022. */
+      (w(actor->bytes + 0x2f4) == 0x10102u && (w(actor->bytes + 0x250) & 0xe0000022u) == 0xe0000022u));
  const int retained_ground =
-     r702_ground || r607_ground || r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
+     r802_ground || r702_ground || r607_ground || r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
  if((!legacy&&!registered_ground&&!retained_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
  gh_effect_view est={0};
@@ -13869,6 +13940,32 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * the immutable birth qualification from the live MD/resource owner;
    * never query a reused emitter slot or reinterpret a raw actor as native. */
   if(retained_ground&&m->parent_serial)continue;
+  if (r802_ground && (!m->r802_ground || m->ground_dependency != 0x23a))
+    continue;
+  if (r802_ground && w(actor->bytes + 0x2f4) == 0x10102u) {
+    const burst_owner *saved = &m->r802_ground_owner;
+    void *registered = NULL;
+    if (!saved->pools || !saved->entry || !saved->handle ||
+        gh_room_object_lookup(saved->pools, saved->handle, GH_ROOM_OBJECT_ENEMY, saved->entry, &registered))
+      continue;
+    const gh_enemy_entry *entry = saved->entry;
+    const gh_actor_model *model = m->r802_ground_model;
+    const gh_object_view *r = &m->r802_ground_resource;
+    gh_bundle_entry md;
+    if (registered != &entry->object || actor != &entry->object.view ||
+        model != &entry->initialize.model.model || !model->work || model->work->room != 0x802 ||
+        model->pools != saved->pools || model->root.bytes != actor->bytes ||
+        entry->handle != saved->handle || entry->request.object_kind != 0x23a ||
+        entry->request.dependency_kind != 0x23a ||
+        !gh_enemy_stage8_is_cem00_entry(&entry->request, 0x802) || entry->initialize.model.occurrence ||
+        model->part_count != 30 || !r->source.owner || !r->file_extent_known ||
+        r->file_extent != 5620864u || r->file_extent > r->size || r->bytes != entry->resource.bytes ||
+        r->file_extent != entry->resource.file_extent ||
+        gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) ||
+        gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) || model->script.bytes != md.bytes ||
+        model->script.size != md.size)
+      continue;
+  }
   if(r702_ground && (!m->r702_ground||!m->ground_dependency))continue;
   if (r607_ground) {
     const gh_actor_model *model = m->heat_model;
@@ -13943,7 +14040,13 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * last 2FB0E8/2FEC38 actor inputs before 30F5A0 frees that actor. */
   if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
   if(r202_escort_ground){m->heat_model=NULL;m->r202_death_resource=(gh_object_view){0};}
-  if(r400_ground||r607_ground||r702_ground)m->heat_model=NULL;
+  if (r400_ground || r607_ground || r702_ground || r802_ground)
+    m->heat_model = NULL;
+  if (r802_ground) {
+    m->r802_ground_model = NULL;
+    m->r802_ground_owner = (burst_owner){0};
+    m->r802_ground_resource = (gh_object_view){0};
+  }
   if(r607_ground)m->r607_ground_resource=(gh_object_view){0};
 #ifdef GH_NATIVE_STARTUP_QA
   if(opening20){

@@ -1,3 +1,36 @@
+/* Actual R802 EM3A MD0 attack local4 selects SES8:5. Retain the
+ * original sampled PCM, authored duplicate age and emitted SEQ owner. */
+static int r802_md0_attack5_voice(const struct voice *v, const gh_sequence_sound_proof *o,
+                                  const uint8_t *sample)
+{
+  const gh_actor_model *model = v->model;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!e || !m || !gh_r802_take19_binding(&m->b) || w(model->root.bytes + 0x564) != 0x23a ||
+      !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank != 8 ||
+      v->info.bank != 8 || v->requested_program != 4 || v->info.program != 5 || v->variants != 1)
+    return 0;
+  const uint32_t descriptor[] = {0x00050008, 0x022a0004, 0x250,   0x200000, 0x7f007f, 0x5a0040,
+                                 0xc8ff38,   0x60000,    0x10085, 0x400,    0xffff,   0};
+  const uint32_t pcm[] = {0x3000, 0x2b11, 0x5fcb80ff, 0};
+  if (memcmp(v->descriptor, descriptor, 48) || (sample && memcmp(sample, pcm, 16)))
+    return 0;
+  if (v->registered_finite_voice)
+    return 1;
+  const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+  if (w(p + 0x2f4) != 0x11500u || p[0x17c3] || m->flags || m->start_frame_bits || m->blend_frames != 10 ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || !o || o->model != model || o->resource != r ||
+      o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
+      o->source_bank != 1 || o->bank != 1 || o->source_program != 4 || o->program != 4 || o->source_flags ||
+      o->variations || v->request_key != &m->pending_sound)
+    return 0;
+  static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+    if (m->motion.offset == w(r + rows[i]) &&
+        (m->sequence_offset == w(r + rows[i] + 4) || m->sequence_offset == w(r + rows[i] + 8)))
+      return 1;
+  return 0;
+}
 /* EM3A recovery sequences select bank 1 programs 10 and 11 in SES bank 8.
  * Authenticate the literal original descriptor and sample before finite PCM. */
 static int r802_recovery_voice(const struct voice *v, const gh_sequence_sound_proof *o,

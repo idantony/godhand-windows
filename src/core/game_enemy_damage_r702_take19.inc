@@ -180,6 +180,10 @@ static int r805_pre_hit_motion(const gh_actor_motion *m, const uint8_t *incoming
 {
   if (!gh_r805_em4f_attack_binding(&m->b) || m->blend_frames != 10)
     return 0;
+  /* Original EM4F C5C grab attempt is interruptible before the paired
+   * player capture. Retain the issued C1 through the later Take receipt. */
+  if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xc5c) && !m->b.model->root.bytes[0x53c])
+    return !incoming || word(incoming + 0x2f4) == 0x14b00u;
   if (gh_r805_em4f_attack_pair(m))
     return !incoming || word(incoming + 0x2f4) == 0x11500u;
   if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1ec4))
@@ -500,6 +504,11 @@ static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_vi
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes;
   const unsigned power = word(p + 0x17b4), before = word(p + 0x17ac);
+  if (r803_em2c_melee19_receiver(enemy) && !r803_em1c_melee19_receiver(enemy) &&
+      word(p + 0x2f4) == 0x0101u && (half(p + 0x3ac) & 0x100u) && power == 20 && before > power &&
+      before <= half(p + 0x548) && half(p + 0x54a) == before - power && half(p + 0x17ca) == 10 &&
+      word(p + 0x54c) == 0x40400000u && word(p + 0x17a4) >= power && word(p + 0x17a8) >= power)
+    return 1;
   return word(p + 0x2f4) == 0x301u && !half(p + 0x54a) && before > 0 && before <= half(p + 0x548) &&
          before <= power && power == ((half(p + 0x3ac) & 0x100u) ? 20u : 10u) &&
          word(p + 0x17a4) >= power && word(p + 0x17a8) >= power && half(p + 0x17ca) == 10 &&
@@ -520,16 +529,24 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     return call->effect == 0x19 && call->reacted && gh_r702_19_post(enemy, player)
                ? GH_ACTOR_MOTION_OK
                : stop(frontier, 0x20a178);
-  if (call->phase > 3 || call->reacted || (call->phase && call->effect != 0x19))
+  if (call->phase > 4 || call->reacted || (call->phase && call->effect != 0x19))
     return stop(frontier, 0x20a178);
   if (!call->phase) {
     uint16_t count = 0, flags = 0;
     const uint8_t *records = gh_twin_sample_intervals(m, p, 1, &count, &flags);
+    /* The original angry C5C grab keeps behavior800000 while its
+     * unamplified Take19 still debits ten. It is not armor40000;
+     * preserve the shared forced100 and later clear behavior separately. */
+    const int r805_angry_grab = word(p + 0x2f4) == 0x14b00u && !p[0x53c] &&
+                                gh_r805_em4f_attack_binding(&m->b) && m->blend_frames == 10 && !m->flags &&
+                                owned_reaction_invocation(enemy) &&
+                                gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xc5c) &&
+                                (word(p + 0x16d0) & 0x846020u) == 0x800000u;
     if (!gh_r702_19_incoming(enemy) || !records || !isfinite(m->sequence_time) ||
         !isfinite(m->sequence_window) || m->sequence_window < 0 ||
         gh_actor_sequence_interval_mask(records, count, m->sequence_time, m->sequence_window) != flags ||
         (flags & 0x2cu) || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
-        (word(p + 0x16d0) & 0x846020u) || (word(p + 0x16d4) & 0x04140040u) ||
+        (word(p + 0x16d0) & (r805_angry_grab?0x046020u:0x846020u)) || (word(p + 0x16d4) & 0x04140040u) ||
         !isfinite(number(p + 0x770)) || number(p + 0x770) > 0 || !isfinite(number(p + 0x54c)) ||
         number(p + 0x54c) > 0 || !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0 ||
         !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 || !isfinite(number(p + 0x17cc)) ||
@@ -545,7 +562,11 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
         prospective_player_power_0028fb88(p, player, enemy->entry.b.init, power, 0, &prospective, frontier);
     if (st)
       return st;
-    if (prospective < (int32_t)half(p + 0x54a))
+    /*20BCE8 amplified100 makes D398/CD00/D140 decline before MT.
+     * Retain the exact registered EM44/22C Take19 certificate above. */
+    if (prospective < (int32_t)half(p + 0x54a) &&
+        !(r803_em2c_melee19_receiver(enemy) && !r803_em1c_melee19_receiver(enemy) && (flags & 0x100u) &&
+          p[0x17bc] <= 2))
       return stop(frontier, 0x20bce8);
     /* 20A78C..20A818. This family uses dependencies below 270 and
      * committed powers of 10 or 20. Stop before consuming a hit if
@@ -598,15 +619,39 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     if (((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2)) && (int32_t)word(p + 0x16ec) <= 0)
       put(p + 0x16e8, word(p + 0x16e8) + 20);
     /* DeadHP dispatch431620[19-1] ->20BC2C ->20CA90 writes0301. */
-    if (half(p + 0x54a))
+    if (half(p + 0x54a)) {
+      if (!r803_em2c_melee19_receiver(enemy) || r803_em1c_melee19_receiver(enemy) ||
+          !(half(p + 0x3ac) & 0x100u) || p[0x17bc] > 2)
+        return stop(frontier, 0x20bce8);
+      /*20CAC8 selector1 draws before rejecting;100 suppresses the
+       * later dodge/counter/threshold probes. Original20BDDC selects01/01. */
+      if (p[0x17bc] == 1) {
+        uint32_t draw;
+        if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+          return stop(frontier, 0x31cfe0);
+      }
+      call->phase = 4;
+    } else {
+      enemy->late19.source = player;
+      enemy->late19.source_bytes = player->bytes;
+      enemy->late19.resource = enemy->entry.resource.source;
+      enemy->late19.before = word(p + 0x17ac);
+      enemy->late19.power = power;
+      enemy->late19.valid = 1;
+      put(p + 0x2f4, 0x0301u);
+      call->reacted = 1;
+      call->phase = 5;
+    }
+  }
+  if (call->phase == 4) {
+    if (!r803_em2c_melee19_receiver(enemy) || r803_em1c_melee19_receiver(enemy) ||
+        !(half(p + 0x3ac) & 0x100u) || !half(p + 0x54a) || word(p + 0x17b4) != 20 ||
+        word(p + 0x17ac) != half(p + 0x54a) + 20u)
       return stop(frontier, 0x20bce8);
-    enemy->late19.source = player;
-    enemy->late19.source_bytes = player->bytes;
-    enemy->late19.resource = enemy->entry.resource.source;
-    enemy->late19.before = word(p + 0x17ac);
-    enemy->late19.power = power;
-    enemy->late19.valid = 1;
-    put(p + 0x2f4, 0x0301u);
+    const gh_actor_motion_status st = first_punch_wall(enemy->b.actors, p, frontier);
+    if (st)
+      return st;
+    put(p + 0x2f4, 0x0101u);
     call->reacted = 1;
     call->phase = 5;
   }
