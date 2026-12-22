@@ -62,6 +62,30 @@ static inline int gh_em79_attack_pair(const gh_actor_motion_bindings *b, size_t 
   }
   return 0;
 }
+/*221684: own2024, both heat SEQs, original221718 blend10/release1. */
+static inline int gh_r804_combo16_pair(const gh_actor_motion *m)
+{
+  if (!m || !gh_r804_entry_binding(&m->b) || m->blend_frames != 10 ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  return p[0x17c3] <= 1 && m->flags == 2u * p[0x17c3] &&
+         m->motion.offset == gh_r804_entry_word(r + 0x2024) &&
+         (m->sequence_offset == gh_r804_entry_word(r + 0x2028) ||
+          m->sequence_offset == gh_r804_entry_word(r + 0x202c));
+}
+/*234A6C/AB4: real2030/2034/2038, both heat SEQs and retained mirror. */
+static inline int gh_r804_side4a_pair(const gh_actor_motion *m)
+{
+  if (!m || !gh_r804_entry_binding(&m->b) || m->blend_frames != 10 ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  return p[0x17c3] <= 1 && m->flags == 2u * p[0x17c3] &&
+         m->motion.offset == gh_r804_entry_word(r + 0x2030) &&
+         (m->sequence_offset == gh_r804_entry_word(r + 0x2034) ||
+          m->sequence_offset == gh_r804_entry_word(r + 0x2038));
+}
 /* 247764..247794 supplies own2148/214C, start0/blend0/mirror2. */
 static inline int gh_r804_entry_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t seq,
                                            uint32_t start, uint32_t blend, uint16_t flags)

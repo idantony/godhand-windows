@@ -14,6 +14,7 @@
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r702_lethal19_death.h"
 #include "game_actor_motion_r801_wait.h"
 #include "game_actor_motion_r801_a1.h"
@@ -2423,6 +2424,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_death_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r702_19_wall_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_native_parameters(b,motion,candidate,start,blend,flags))return 1;
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2555,6 +2557,14 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return gh_r804_lethal_recoil_parameters(b,motion,candidate,start,blend,flags);
  if (gh_r804_entry_binding(b)) {
    const uint8_t *p = b->model->root.bytes;
+   if (half(p + 0x2f4) == 0x4a00 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && !start && blend == 10 &&
+       flags == 2u * p[0x17c3])
+     return motion == rd(b->resource + 0x2030) &&
+            (candidate == rd(b->resource + 0x2034) || candidate == rd(b->resource + 0x2038));
+   if (half(p + 0x2f4) == 0x1600 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && !start && blend == 10 &&
+       flags == 2u * p[0x17c3])
+     return motion == rd(b->resource + 0x2024) &&
+            (candidate == rd(b->resource + 0x2028) || candidate == rd(b->resource + 0x202c));
    /*438E90[279-209] ->22FEC0, three own MD0 pairs.230CE0
     *retains276468 mirror and binds blend3, release_previous1. */
    if (half(p + 0x2f4) == 0x1700 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && !start && blend == 3 &&

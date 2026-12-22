@@ -2932,8 +2932,10 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
                           v->model->parts_ready && w(actor->bytes + 0x214) == 0x41d220 &&
                           /*109A80 forwards the same committed CORE cue for01 and ordinary
        *00 reactions, including original129928 variant2. */
-                          (h(actor->bytes + 0x2f4) == 0x101 || h(actor->bytes + 0x2f4) == 0) &&
-                          actor->bytes[0x2f6] == 1 && actor->bytes[0x2f7] <= 2;
+                          (((h(actor->bytes + 0x2f4) == 0x101 || h(actor->bytes + 0x2f4) == 0) &&
+                            actor->bytes[0x2f6] == 1 && actor->bytes[0x2f7] <= 2) ||
+                           /* A second OM361 hit can arrive during PL00 stagger. */
+                           (program == 0x111 && w(actor->bytes + 0x2f4) == 0x00020601u));
   if (v->model->work->room != 0x101 && !(gene && v->model->work->room == 0x203 && program == 0x111) &&
       !r702_player)
     return 0;
@@ -3020,7 +3022,14 @@ static int weapon_swing_profile(const struct voice *v,int16_t bank,int16_t progr
   const gh_actor_motion *motion=v->model?v->model->motion_owner:NULL;
   if(v->direct_request||!motion||!gh_registered_em02_swing362(v->model,motion->sequence_held_weapon,NULL))return 0;
   const uint8_t phase=v->model->root.bytes[0x2f5];
-  if(phase!=0x16&&phase!=0x47)return 0;
+  const int em79 = phase == 0x4a && gh_r804_side4a_pair(motion);
+  if (phase != 0x16 && phase != 0x47 && !em79)
+    return 0;
+  if (em79 &&
+      (v->request_key != &motion->pending_sound || motion->pending_sound.sequence_record_index ||
+       w(motion->pending_sound.sequence_record) != 0x01130018u ||
+       w(motion->pending_sound.sequence_record + 4) || w(motion->pending_sound.sequence_record + 8)))
+    return 0;
   return w(p)==0x01140000&&w(p+4)==0x020b0087&&w(p+8)==0x246&&w(p+12)==0x00200000&&
          w(p+16)==0x005a005a&&w(p+20)==0x005a0040&&w(p+24)==0x00800080&&
          w(p+28)==0x00060000&&w(p+32)==5&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44)&&
@@ -5065,6 +5074,7 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_r506_family.inc"
 #include "se_voice_r803_em44_melee.inc"
 #include "game_actor_motion_late19_recoil.h"
+#include "game_actor_motion_r702_take19_wall.h"
 static int late_wall_sequence_live(const struct voice *v)
 {
   const gh_actor_model *m = v->model;
@@ -5072,7 +5082,11 @@ static int late_wall_sequence_live(const struct voice *v)
          gh_enemy_entry_model_has_registered_resource(m) &&
          v->sequence_resource == m->enemy_entry->resource.bytes &&
          (gh_em1f_recoil_effect_resource(m) ||
-          (m->motion_owner && gh_r804_entry_binding(&m->motion_owner->b)));
+          (m->motion_owner && gh_r804_entry_binding(&m->motion_owner->b)) ||
+          (m->motion_owner && gh_r702_19_wall_scope(&m->motion_owner->b) &&
+           (!v->registered_finite_voice ||
+            (v->finite_source_known &&
+             same_finite_source(&m->enemy_entry->resource.source, &v->finite_source)))));
 }
 #include "se_voice_r804_entry.inc"
 #include "se_voice_r804_melee.inc"
@@ -6158,6 +6172,15 @@ static int r102_player_weapon_impact_source(const struct voice *v)
  if(!v->source_owner||v->part_index!=-1)return 0;
  if(!v->model)return v->combat_profile;
  const gh_title_player_view *root=&v->model->root;
+ /*109A80 forwards the authenticated EM79 OM362 Take on native PL00.
+  *Keep it a direct CORE112 cue and reuse the existing descriptor/PCM. */
+ if (v->requested_program == 0x112 && v->direct_request && v->model->work &&
+     v->model->work->room == 0x804 && v->model->native_identity == v->model && v->model->bound &&
+     v->model->ready && v->model->parts_ready && root->bytes && root->size >= 0x300 &&
+     root->original_vtable214 == 0x41d220 && w(root->bytes + 0x214) == 0x41d220 &&
+     h(root->bytes + 0x2fe) == 0x100 && (h(root->bytes + 0x2f4) == 0x101 || h(root->bytes + 0x2f4) == 0) &&
+     root->bytes[0x2f6] == 1 && root->bytes[0x2f7] <= 2)
+   return 1;
  return v->model->work&&
     /* 221DD0 and 221E10 retain the weapon override on PL00. */
     ((v->model->work->room==0x603&&v->direct_request&&v->requested_program==0x112&&
@@ -10122,7 +10145,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     const int r104=!bank&&origin->model==model&&birth_source_known&&
         h(wall->pending_sound.sequence_record)==1&&gh_actor_motion_bound_r104_wall(wall);
     const int late = !bank && origin->model == model && birth_source_known &&
-                     h(wall->pending_sound.sequence_record) == 1 && gh_late19_bound_wall(wall);
+                     h(wall->pending_sound.sequence_record) == 1 &&
+                     (gh_late19_bound_wall(wall)||gh_r702_19_bound_wall(wall));
     if (transform || arena || north || r104 || late || gh_actor_motion_bound_em00_wall(wall)) {
       v->sequence_late_wall = (uint8_t)late;
       v->sequence_r104_wall = (uint8_t)r104;

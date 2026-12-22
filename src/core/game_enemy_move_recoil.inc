@@ -1,4 +1,5 @@
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r702_take19_wall.h"
 static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -460,7 +461,7 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
             const int late = enemy && s->pending_ai_pc == 0x24f638 && s->runtime.entry == &enemy->entry &&
                              s->runtime.motion == &enemy->motion.motion &&
                              enemy->entry.object.view.bytes == p && half(p + 0x2f4) == 0x301 &&
-                             !positive_hp(p) && gh_late19_bound_recoil(s->runtime.motion) &&
+                             !positive_hp(p) && (gh_late19_bound_recoil(s->runtime.motion)||gh_r702_19_bound_recoil(s->runtime.motion)) &&
                              gh_enemy_late_boss_19_retained(enemy, s->player);
             if ((!transform && !r103_arena_boss(&enemy->entry) &&
                  !r200_shockwave_recoil_actor(&enemy->entry, p) && !west && !em0a && !live_default &&
@@ -1044,6 +1045,30 @@ static int registered_em00_wall_motion(const gh_enemy202_move *s,const uint8_t *
         gh_actor_motion_bound_em00_wall(s->runtime.motion);
 }
 
+static int registered_r702_take19_wall(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.entry->object.view.bytes != p || !gh_r702_19_wall_row(&s->runtime.motion->b, 0) ||
+      !gh_enemy_late_boss_19_retained(s->enemy, s->player) || invalid_registered_motion_witness(s))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete) {
+    const unsigned row = gh_r702_19_wall_row(&m->b, p[0x2f6] >= 4);
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, row, row + 4, 0, 3,
+                                                      2u * p[0x17c3], 1);
+  }
+  if (p[0x2f6] == 2) {
+    const unsigned base = gh_r702_em24_binding(&m->b)   ? 0x16b0
+                          : gh_r702_em25_binding(&m->b) ? 0x1270
+                                                        : 0x548;
+    return completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, base) || bound_recovery_row(s, base + 8) ||
+            (!gh_r702_em24_binding(&m->b) && bound_recovery_row(s, base + 16)));
+  }
+  return gh_r702_19_bound_wall(m);
+}
+
 static int registered_late19_wall(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s->enemy || s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry != &s->enemy->entry ||
@@ -1076,7 +1101,8 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     const int r104=registered_r104_wall_motion(s,p);
     if(gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&half(p+0x2f4)==0x0401&&!r104)
         return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int late_wall=registered_late19_wall(s,p);
+    const int r702_wall=registered_r702_take19_wall(s,p);
+    const int late_wall=registered_late19_wall(s,p)||r702_wall;
     const int default_lethal=late_wall||registered_arena_wall_motion(s,p)||street_md2_wall(s,p)||(enemy&&r100_west_em00_patrol(entry->b.work,p)&&
         !positive_hp(p)&&word(p+0x17b4)==80&&p[0x2f7]<2);
     const int em0a=registered_r100_em0a_wall_motion(s,p);
@@ -1106,7 +1132,8 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         gh_actor_motion_call *call=&s->substate67_motion;
         if(word(p+0x6f4))return stop(s,0x251570,GH_ACTOR_MOTION_UNSUPPORTED);
         /* Dependency 021A uses 43F170 / 43F370 for the two wall faces. */
-        const size_t row = late_wall                ? gh_late19_wall_row(&motion->b, 0)
+        const size_t row = r702_wall                ? gh_r702_19_wall_row(&motion->b, 0)
+                           : late_wall                ? gh_late19_wall_row(&motion->b, 0)
                            : r104                   ? (p[0x2f7] ? 0xa50 : 0xa30)
                            : r200                   ? (p[0x2f7] ? 0x12c0 : 0x12a0)
                            : both_faces && p[0x2f7] ? 0x59c
@@ -1168,7 +1195,8 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     if(s->state1_phase==RECOVER_BIND){
         const gh_object_view *resource=&entry->resource;
         gh_actor_motion_call *call=&s->substate67_motion;
-        const size_t row = late_wall                ? gh_late19_wall_row(&motion->b, 1)
+        const size_t row = r702_wall                ? gh_r702_19_wall_row(&motion->b, 1)
+                           : late_wall                ? gh_late19_wall_row(&motion->b, 1)
                            : r104                   ? (p[0x2f7] ? 0xa58 : 0xa38)
                            : r200                   ? (p[0x2f7] ? 0x12c8 : 0x12a8)
                            : both_faces && p[0x2f7] ? 0x5a8
@@ -2489,7 +2517,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if (!(registered_r702_lethal19_recoil(s,p) || registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
+        if (!(registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
+              registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
               (dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
               r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
               registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||

@@ -280,6 +280,7 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
         devil_220(&entry,kind)||r103_204(&entry,kind)||r104_203(&entry,kind)||
         (kind==0x210&&gh_r400_dead_retirement_owner(entry.enemy202))||
         (kind==0x21f&&gh_enemy_r703_lethal19_retirement_owner(entry.move202,entry.enemy202))||
+        (kind==0x21e&&gh_enemy_r702_take19_retirement_owner(entry.move202,entry.enemy202))||
         r200_key_carrier(&entry,kind)||late_boss_owner(&entry,kind)||
         /* R604 EM25 and the R608 bridge actor share 4479C8 +4C ->208858
          * with EM52 and EM78. Require the original placement and owner. */

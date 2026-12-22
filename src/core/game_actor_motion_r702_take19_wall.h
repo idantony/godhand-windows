@@ -1,0 +1,62 @@
+#ifndef GH_R702_TAKE19_WALL_H
+#define GH_R702_TAKE19_WALL_H
+#include "game_actor_motion_r702_lethal19.h"
+static inline int gh_r702_19_wall_scope(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r702_native_binding(b) || (!gh_r702_armed_binding(b) && !gh_r702_plain_binding(b) &&
+                                     !gh_r702_em25_binding(b) && !gh_r702_em24_binding(b)))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned power = gh_r702_word(p + 0x17b4), before = gh_r702_word(p + 0x17ac);
+  return !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 && (power == 10 || power == 20) && before &&
+         before <= power && gh_r702_word(p + 0x17a4) >= power && gh_r702_word(p + 0x17a8) >= power;
+}
+/*43F110/310/510/710:224->16D8/16F8/16E0/1700;
+ *225->12A0/12C0/12A8/12C8;228/default->578/59C/584/5A8. */
+static inline unsigned gh_r702_19_wall_row(const gh_actor_motion_bindings *b, int recovery)
+{
+  if (!gh_r702_19_wall_scope(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r702_word(p + 0x2f4) & 0xffffu) != 0x401 || p[0x2f6] < 2 || p[0x2f6] > 5 || p[0x2f7] > 1)
+    return 0;
+  if (gh_r702_em24_binding(b))
+    return (p[0x2f7] ? 0x16f8u : 0x16d8u) + (recovery ? 8u : 0u);
+  if (gh_r702_em25_binding(b))
+    return (p[0x2f7] ? 0x12c0u : 0x12a0u) + (recovery ? 8u : 0u);
+  return (p[0x2f7] ? 0x59cu : 0x578u) + (recovery ? 12u : 0u);
+}
+static inline int gh_r702_19_wall_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                             size_t sequence, uint32_t start, unsigned blend,
+                                             uint16_t flags)
+{
+  const unsigned row = gh_r702_19_wall_row(b, b && b->model && b->model->root.bytes[0x2f6] >= 4);
+  return row && !start && blend == 3 && flags == 2u * b->model->root.bytes[0x17c3] &&
+         gh_r702_pair(b, motion, sequence, row);
+}
+static inline int gh_r702_19_bound_wall(const gh_actor_motion *m)
+{
+  if (!m || !m->b.model)
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  const unsigned row = gh_r702_19_wall_row(&m->b, p[0x2f6] == 5);
+  return row && p[0x2f6] >= 3 && m->blend_frames == 3 && !m->start_frame_bits &&
+         m->flags == 2u * p[0x17c3] &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) &&
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row);
+}
+static inline int gh_r702_19_wall_tail(const gh_actor_motion *m)
+{
+  if (!m || !gh_r702_19_wall_scope(&m->b))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  if (gh_r702_word(p + 0x2f4) != 0x102u || (!(p[0x3ac] & 0x10u) && !p[0x436]) || m->blend_frames != 3 ||
+      m->start_frame_bits || m->flags != 2u * p[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const unsigned a = gh_r702_em24_binding(&m->b) ? 0x16e0 : gh_r702_em25_binding(&m->b) ? 0x12a8 : 0x584;
+  const unsigned b = gh_r702_em24_binding(&m->b) ? 0x1700 : gh_r702_em25_binding(&m->b) ? 0x12c8 : 0x5a8;
+  return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, a) ||
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, b);
+}
+#endif

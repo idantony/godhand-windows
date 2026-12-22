@@ -5,6 +5,7 @@
 #include "registered_exchanged_pickup.h"
 #include "registered_em27_room363.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r804_entry.h"
 #include "game_om_frame.h"
 #include <string.h>
 #include <stdlib.h>
@@ -97,6 +98,26 @@ static gh_actor_motion_status equip_weapon(gh_enemy_timers *s,gh_enemy_entry *e,
  return GH_ACTOR_MOTION_OK;
 }
 
+gh_actor_motion_status gh_enemy_timers_r804_362_0026aa30(gh_enemy_timers *s, gh_enemy_entry *e,
+                                                         gh_game_scene_tables *actors,
+                                                         gh_collision_scroll_mutation *scroll,
+                                                         const gh_hitarea_shape_bindings *shapes)
+{
+  if (!s || !e || !e->object.view.bytes || !shapes)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  s->frontier = 0x26aa30;
+  const uint8_t *p = e->object.view.bytes;
+  gh_actor_model *m = &e->initialize.model.model;
+  if (!m->motion_owner || !gh_r804_side4a_pair(m->motion_owner) || m->enemy_entry != e ||
+      word(p, 0x2f4) != 0x14a00u || !(word(p, 0x3ac) & 2u) || word(p, 0x5f4) || word(p, 0x6ec) ||
+      word(p, 0x6f0) || (s->held && s->held->factory.kind && s->held->factory.kind != 0x362) || s->loose ||
+      s->room_weapon_factory || s->room_weapon_handle || s->room_weapon_stage || s->room_weapon_drop_stage)
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  gh_actor_motion_status z = equip_weapon(s, e, 0x362, actors, scroll, shapes);
+  if (!z)
+    s->frontier = 0;
+  return z;
+}
 static gh_enemy_weapon_init *registered_factory(gh_enemy_held_weapon *held)
 {
  if(!held||!held->finished||!held->present)return NULL;

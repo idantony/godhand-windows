@@ -258,11 +258,22 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
    * Resolve the same live EMS slot before handing its references to Effects. */
   int exiting_jumper=0;
   if(borrowed&&work&&((kind==0x206&&work->room==0x203)||(kind==0x225&&work->room==0x604)||
-      (kind==0x20c&&work->room==0x206)||(kind==0x210&&work->room==0x400))){
+      (kind==0x20c&&work->room==0x206)||(kind==0x210&&work->room==0x400)||
+      (kind==0x21e&&work->room==0x702))){
    gh_enemy_ems_live live={0};
    exiting_jumper=b->enemies&&!gh_enemy_ems_live_at(b->enemies,handle,&live)&&live.actor&&
        actor==&live.actor->view&&live.model&&live.model->work==work&&
        live.model->root.bytes==actor->bytes&&gh_enemy_entry_model_has_registered_resource(live.model);
+   if (exiting_jumper && kind == 0x21e) {
+     const gh_enemy_entry *e = live.model->enemy_entry;
+     /* The exit camera can leave suspended landing dust in the final EMS pass. */
+     const uint32_t dep = actor->size >= 0x1978 ? word(actor->bytes + 0x564) : 0;
+     exiting_jumper = e && live.enemy202 && e == &live.enemy202->entry && e->handle == handle &&
+                      live.model == &e->initialize.model.model && actor == &e->object.view &&
+                      live.model->pools == pools && e->request.object_kind == kind &&
+                      gh_enemy_stage7_is_cem00_entry(&e->request, 0x702) &&
+                      (dep == 0x228 || dep == 0x224 || dep == 0x225 || dep == 0x201);
+   }
    if (exiting_jumper && (kind == 0x20c || kind == 0x210)) {
      const gh_enemy_entry *e = live.model->enemy_entry;
      /* A jump or a fatal hit can leave 58:2 dust on the last EMS frame. */

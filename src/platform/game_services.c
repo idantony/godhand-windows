@@ -16522,6 +16522,8 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     live.actor!=&entry->object||!live.move202||live.move202->enemy!=enemy||
     &live.move202->death_drop!=drop||live.move202->death_item!=kind||
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
+ if(s->b.work->room==0x702&&entry->request.object_kind==0x21e)
+  return gh_enemy_r702_take19_selected_drop(live.move202,enemy,kind)?1:-1;
  /* 2925EC..292610 chooses currency independently of room/dependency.
   * Only this exact live death cursor may extend the native item domain. */
  if((kind==0x3c2&&s->b.work->room==0x203)||

@@ -7722,6 +7722,53 @@ static int r101_carrier_brace_scenery(const gh_enemy_actor *enemy,const uint8_t 
         (int16_t)half(p+0x54a)>0&&!body->state->heat[0x10];
 }
 
+#include "game_actor_motion_r702_lethal19.h"
+/*262750's falling body Give survives the sender's HP debit. Both typed
+ * actors and the retained dead sender C1 must still belong to this room. */
+static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                       const gh_title_player_view *source)
+{
+  if (!enemy || !source || body != &enemy->hitareas.units[0] || !enemy->hitareas.created[0] ||
+      !body->bytes || body->size < 0x64 || body->fallback || body->group != 2 ||
+      body->state != enemy->entry.b.init || half(body->bytes + 0x46) != 0x2e ||
+      word(body->bytes + 0x4c) != 10 || word(body->bytes + 0x40) != UINT32_MAX ||
+      half(body->bytes + 0x44) || word(body->bytes + 0x60) != 3)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  if (!gh_r702_em24_binding(&m->b) || m->b.model != &e->initialize.model.model ||
+      e->initialize.model.model.motion_owner != m || !owned_reaction_invocation(enemy) ||
+      m->start_frame_bits || m->blend_frames != 10 || m->flags != 2u * p[0x17c3] ||
+      !gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1570) ||
+      !((word(p + 0x2f4) == 0x10700u && half(p + 0x54a) > 0 && half(p + 0x54a) <= 10) ||
+        (word(p + 0x2f4) == 2 && !half(p + 0x54a) && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 10 &&
+         word(p + 0x17b4) == 10)))
+    return 0;
+  gh_title_player_view *owner = NULL;
+  const gh_title_player_view *retained = NULL;
+  if (gh_hitarea_object_actor(body, &owner) || owner != &e->object.view ||
+      gh_hitarea_object_last_hit_actor(body, &retained) || retained != source)
+    return 0;
+  const gh_enemy_entry *sender = registered_body_sender(e, source);
+  if (!sender || sender == e || sender->resource.bytes != e->resource.bytes)
+    return 0;
+  const gh_actor_model *model = &sender->initialize.model.model;
+  const gh_actor_motion *a = model->motion_owner;
+  return a && a->b.model == model && gh_r702_armed_binding(&a->b) && gh_r702_19_bound_recoil(a) &&
+         source->bytes && source->size >= 0x1978 && half(source->bytes + 0x2f4) == 0x301 &&
+         source->bytes[0x2f6] == 1 && !source->bytes[0x2f7] && !half(source->bytes + 0x54a) &&
+         word(source->bytes + 0x17ac) > 0 && word(source->bytes + 0x17ac) <= 10 &&
+         word(source->bytes + 0x17b4) == 10 && gh_actor_motion_matches_enemy_call(sender, a, 2, 1, 0);
+}
+
+int gh_enemy_r702_em24_body_death_entry(const gh_enemy_actor *enemy)
+{
+  const gh_title_player_view *source = NULL;
+  return enemy && !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) &&
+         r702_em24_falling_body_take(enemy, &enemy->hitareas.units[0], source);
+}
+
 static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry, const gh_hitarea_object *body, gh_enemy_actor *enemy,
     const gh_title_player_view *source, const gh_title_player_view *player,
@@ -7867,7 +7914,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int landed_counter=!call->phase&&body_source&&source_kind==0x204&&
         registered_counter_landed_take(enemy,body,source);
     const int r206_body=r206_jump_body_take(enemy,body,source);
-    const int recoil = r206_body || body_recoil || landed_counter || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
+    const int r702_body=r702_em24_falling_body_take(enemy,body,source);
+    const int recoil = r702_body || r206_body || body_recoil || landed_counter || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power)));
     const int arena_counter = recoil || arena_charge || (enemy && r103_counter_collateral(enemy,source,power));
     const int recoil_body=source_kind==0x202&&source!=player&&registered_r102_recoil_take(enemy,body,source);
@@ -13568,7 +13616,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         !gh_hitarea_object_last_hit_actor(body,&recoil_source)&&
         ((recoil_source!=player&&(registered_recoil_take(enemy,1)||r206_jump_body_take(enemy,body,recoil_source)))||
          r103_heavy_recoil_collateral(enemy,recoil_source,word(body->bytes+0x4c))||
-         r200_heavy_recoil_collateral(call,enemy,recoil_source,word(body->bytes+0x4c)));
+         r200_heavy_recoil_collateral(call,enemy,recoil_source,word(body->bytes+0x4c))||
+         r702_em24_falling_body_take(enemy,body,recoil_source));
     const gh_title_player_view *catapult_source=NULL;
     const int catapult=call->effect==0x52&&reaction==0x0801&&!p[0x2f6]&&p[0x2f7]==2&&
         !gh_hitarea_object_last_hit_actor(body,&catapult_source)&&

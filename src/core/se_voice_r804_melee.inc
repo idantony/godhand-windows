@@ -49,19 +49,19 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
   }
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned state=w(p+0x2f4);
-  if (state == 0x11700u || state == 0x14a00u) {
+  if (state == 0x11700u || state == 0x14a00u || state==0x11600u) {
     /* EM79 22FEC0 and 2349F8 read SE78 through the same owner as 21D75C.
      * Authenticate the live SEQ record before accepting a variation. */
-    const int side = state == 0x14a00u;
+    const int side = state == 0x14a00u,combo=state==0x11600u;
     if (!o || o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
         o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->bank != 1 ||
         o->program != v->requested_program || v->request_key != &m->pending_sound || h(p + 0x424) ||
         p[0x17c3] > 1 || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
-        m->blend_frames != (side ? 10 : 3) || m->flags != 2u * p[0x17c3])
+        m->blend_frames != (side||combo ? 10 : 3) || m->flags != 2u * p[0x17c3])
       return 0;
-    static const uint16_t rows[] = {0x2030, 0x203c, 0x2048, 0x2054};
-    static const uint8_t counts[] = {3, 14, 6, 11};
-    for (unsigned j = side ? 0 : 1; j < (side ? 1u : 4u); ++j) {
+    static const uint16_t rows[] = {0x2030, 0x203c, 0x2048, 0x2054,0x2024};
+    static const uint8_t counts[] = {3, 14, 6, 11,25};
+    for (unsigned j = combo?4u:side ? 0 : 1; j < (combo?5u:side ? 1u : 4u); ++j) {
       if (m->motion.offset != w(r + rows[j]) ||
           (m->sequence_offset != w(r + rows[j] + 4) && m->sequence_offset != w(r + rows[j] + 8)))
         continue;

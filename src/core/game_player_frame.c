@@ -2,6 +2,7 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_player_frame.h"
 #include "game_actor_motion_r702_em25.h"
+#include "game_actor_motion_r804_entry.h"
 #include "game_enemy_r704.h"
 #include "frame_state.h"
 #include "game_actor_motion_r406_ranged.h"
@@ -1735,21 +1736,36 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 21D75C/21D828 publish the EM79 short right-hand Give3E.
     * 109928 retains a quarter of the scaled, committed Take power. */
    gh_title_player_view *em79_receiver = NULL;
-   const int em79_take =
+   const int em79_ordinary_take =
        registered_r200 && b->work->room == 0x804 && source_kind == 0x279 && dependency == 0x279 && !stamp &&
        take_model->enemy_entry->request.object_kind == 0x279 &&
        take_model->enemy_entry->request.dependency_kind == 0x279 &&
        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em79_receiver) &&
-       em79_receiver == &b->player->view && w(take + 0x60) == 3 && !override_bank &&
+       em79_receiver == &b->player->view && w(take + 0x60) == 3 &&
        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
        /* 21D75C/828 use F6, 22FEC0 uses F5. Profile 1B's third Give
         * publishes 45. 109928 retains no power for a 37 Take. */
-       ((half(take + 0x44) == 0xf6 && (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e)) ||
-        (half(take + 0x44) == 0xf5 && (s->pending_damage_kind == 0x43 || s->pending_damage_kind == 0x45 ||
-                                       s->pending_damage_kind == 0x3e))) &&
+       /*221684's37/3E gives use default bank and no impact override. */
+       ((override_bank == UINT32_MAX && !half(take + 0x44) &&
+         (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e)) ||
+        (!override_bank &&
+         ((half(take + 0x44) == 0xf6 &&
+           (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e)) ||
+          (half(take + 0x44) == 0xf5 && (s->pending_damage_kind == 0x43 || s->pending_damage_kind == 0x45 ||
+                                         s->pending_damage_kind == 0x3e))))) &&
        residual == (s->pending_damage_kind == 0x37 ? 0u : take_power / 4u) &&
        s->pending_damage == (int32_t)(take_power - residual);
+   /*234AC8's real2030 Give40/12/3A uses CORE112. 260B30 has
+    *already committed the scaled power;3A is unsplit in109928. */
+   const int em79_take =
+       em79_ordinary_take ||
+       (registered_r200 && take_model->motion_owner && gh_r804_side4a_pair(take_model->motion_owner) &&
+        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em79_receiver) &&
+        em79_receiver == &b->player->view && !override_bank && half(take + 0x44) == 0x112 &&
+        w(take + 0x60) == 3 && half(take + 0x46) == 0x3a && s->pending_damage_kind == 0x3a &&
+        take_power > 0 && take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power);
    gh_title_player_view *r704_receiver = NULL;
    const int r704_take =
        registered_r200 && gh_enemy_r704_model(take_model) &&
@@ -1810,6 +1826,24 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b) &&
        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
        !residual && s->pending_damage == (int32_t)take_power;
+   /* 21A538 delivers scaled 37 from EM24. 109928 keeps no residual. */
+   int r702_em24_take = 0;
+   if (registered_r200 && take_model->motion_owner && gh_r702_em24_binding(&take_model->motion_owner->b) &&
+       source == &take_model->enemy_entry->object.view && source_move == 0x1500 &&
+       source->bytes[0x2f6] == 1 && b->take_object->state == b->init && b->take_object->group == 2 &&
+       !gh_hitarea_object_actor(b->take_object, &r702_weapon_receiver) &&
+       r702_weapon_receiver == &b->player->view && w(take + 0x60) == 3 && s->pending_damage_kind == 0x37 &&
+       half(take + 0x46) == 0x37 && take_power > 0 && take_power <= INT32_MAX && !residual &&
+       s->pending_damage == (int32_t)take_power) {
+     const gh_actor_motion *motion = take_model->motion_owner;
+     const int hand = !override_bank && half(take + 0x44) == 0xff;
+     const uint8_t *raw = motion->b.resource;
+     const unsigned row = hand ? (source->bytes[0x2f7] ? 0x18d0u : 0x18c4u) : 0x1610u;
+     r702_em24_take =
+         (hand || (override_bank == UINT32_MAX && !half(take + 0x44))) &&
+         motion->motion.offset == w(raw + row) &&
+         (motion->sequence_offset == w(raw + row + 4) || motion->sequence_offset == w(raw + row + 8));
+   }
    int r702_md2_take = 0;
    gh_title_player_view *r702_md2_receiver = NULL;
    /*MD4's20D shares21CD78 with20A. 260B30 already committed scaled
@@ -1850,7 +1884,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
           s->pending_damage_kind == 0x45))) &&
        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
        residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual);
-   if (!r203_melee && !r702_md2_take && !r702_weapon_take && source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
+   if (!r203_melee && !r702_md2_take && !r702_weapon_take && !r702_em24_take && source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
        !registered_em20_take && !devil_melee && !devil_combo && !em50_strike && !r200_short && !r200_em0c &&
        !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take) {
 #ifdef GH_NATIVE_STARTUP_QA
@@ -1929,7 +1963,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
-   if (override_bank != UINT32_MAX && !r702_md2_take && !r702_weapon_take && !r203_melee && !devil_combo &&
+   if (override_bank != UINT32_MAX && !r702_md2_take && !r702_weapon_take && !r702_em24_take && !r203_melee && !devil_combo &&
        !registered_em20_take && !registered_em0a_take && !boss_melee && !em0a_override && !arena_slide &&
        !arena_em0a_f6 && !em0a_wide && !west_em0a_face_kick && !r101_weapon && !armed47 && !armed16 &&
        !em50_strike && !r200_em0c && !mixed_take && !em1f_take && !em79_take && !r704_take)
@@ -2181,7 +2215,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      take_power>0&&take_power<=INT32_MAX&&
      half(take+0x46)==s->pending_damage_kind&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
-   if (!r203_melee && !r702_md2_take && !r702_weapon_take && !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take &&
+   if (!r203_melee && !r702_md2_take && !r702_weapon_take && !r702_em24_take && !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take &&
        !ordinary_unarmed_fall && !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall &&
        !r200_short && !r200_em0c && !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short && !r101_weapon &&
        !armed47 && !armed16 && !r102_short_hit && !original_em27_short_hit && !registered_em20_take &&

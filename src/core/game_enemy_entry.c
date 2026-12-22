@@ -257,6 +257,24 @@ int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *mode
          p[0x615] == 1 && before > 0 && before <= power && (power == 10 || power == 20) &&
          entry_model_resource_matches(model, 2);
 }
+/* The original mode3 mark has been consumed inside the final Move.
+ * Preserve the same EMS/MD/source-generation checks with manager unlinked. */
+int gh_enemy_entry_model_has_r702_death_tail_resource(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x702 || !model->enemy_entry || !model->root.bytes ||
+      model->root.size < 0x1978 || model->part_count != 30)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
+  return e->request.object_kind == 0x21e && gh_enemy_stage7_is_cem00_entry(&e->request, 0x702) &&
+         (e->request.dependency_kind == 0x201 || e->request.dependency_kind == 0x224 ||
+          e->request.dependency_kind == 0x225) &&
+         e->resource.file_extent == 5711488u && word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) &&
+         before && before <= power && (power == 10 || power == 20) &&
+         entry_model_resource_matches(model, 2);
+}
+
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)
 {
  return entry_model_resource_matches(model,1);

@@ -22,6 +22,10 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
   if (gh_r702_em24_binding(&m->b)) {
     if (enemy->timers.held || m->blend_frames != 10)
       return 0;
+    /*234DF8: the registered EM24 grab retains its50C C1. */
+    if (m->motion.offset == word(r + 0x50c) &&
+        (m->sequence_offset == word(r + 0x510) || m->sequence_offset == word(r + 0x514)))
+      return 1;
     static const unsigned rows[] = {0x1560, 0x1568, 0x1578, 0x1610, 0x18c4, 0x18d0};
     for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
       if (m->motion.offset == word(r + rows[i]) &&
@@ -31,13 +35,22 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
     return 0;
   }
   if (gh_r702_em25_binding(&m->b))
-    return !enemy->timers.held && gh_r702_em25_pair(m);
+    return !enemy->timers.held &&
+           (gh_r702_em25_pair(m) ||
+            (m->blend_frames == 5 &&
+             ((m->motion.offset == word(r + 0x3cb8) && m->sequence_offset == word(r + 0x3cbc)) ||
+              (m->motion.offset == word(r + 0x3cc0) && m->sequence_offset == word(r + 0x3cc4)))));
   if (gh_r702_armed_binding(&m->b)) {
     const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&enemy->timers);
     gh_object_view weapon;
     if (p[0x17bd] != 2 || !enemy->timers.held || !gh_registered_equipment_owner(e, held, 0x361) ||
         !gh_registered_equipment_resource(held->weapon, &weapon))
       return 0;
+    /*2147D0: keep the genuine OM361 owner and its side-step pair. */
+    if (m->blend_frames == 10 &&
+        ((m->motion.offset == word(r + 0x464) && m->sequence_offset == word(r + 0x468)) ||
+         (m->motion.offset == word(r + 0x46c) && m->sequence_offset == word(r + 0x470))))
+      return 1;
     return (m->blend_frames == 5 && m->motion.offset == word(r + 0x4c0) &&
             (m->sequence_offset == word(r + 0x4c4) || m->sequence_offset == word(r + 0x4c8))) ||
            (m->blend_frames == 2 &&
@@ -59,7 +72,12 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes, *r = enemy->entry.resource.bytes;
   const gh_actor_motion *m = &enemy->motion.motion;
+  if (gh_r702_em25_binding(&m->b) && half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1)
+    return m->blend_frames == 5 &&
+           (m->motion.offset == word(r + 0x3cb8) || m->motion.offset == word(r + 0x3cc0));
   if (gh_r702_em24_binding(&m->b)) {
+    if (word(p + 0x2f4) == 0x14b00u)
+      return m->blend_frames == 10 && m->motion.offset == word(r + 0x50c);
     if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7] > 1)
       return 0;
     if (!p[0x2f6])
@@ -68,6 +86,9 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
            m->motion.offset == word(r + 0x18d0);
   }
   if (gh_r702_armed_binding(&m->b)) {
+    if (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2)
+      return m->blend_frames == 10 &&
+             (m->motion.offset == word(r + 0x464) || m->motion.offset == word(r + 0x46c));
     if (half(p + 0x2f4) != 0x1600 || p[0x2f7])
       return 0;
     const unsigned phase = p[0x2f6];

@@ -229,6 +229,8 @@ gh_actor_motion_status gh_enemy202_move_bind_player_grab(gh_enemy202_move *,gh_e
 int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 int gh_enemy_r703_lethal19_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
+int gh_enemy_r702_take19_selected_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
+int gh_enemy_r702_take19_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
 
 gh_actor_motion_status gh_enemy202_move_00208be0(gh_enemy202_move *,
     gh_enemy_actor *, const gh_title_player_view *player, const void *elf, size_t elf_bytes);

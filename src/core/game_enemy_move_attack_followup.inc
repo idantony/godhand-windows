@@ -1,3 +1,26 @@
+static int r804_combo16_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!s->enemy || s->pending_ai_pc != 0x21fd50 || s->runtime.entry != &s->enemy->entry ||
+      m != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      !gh_r804_entry_binding(&m->b) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !positive_hp(p) || p[0x2f7] || p[0x17c3] > 1 ||
+      word(p + 0x6ec) || word(p + 0x6f0) || s->enemy->timers.held || s->enemy->timers.loose)
+    return 0;
+  if (half(p + 0x2f4) != 0x1600 || p[0x2f6] > 1)
+    return 0;
+  if (p[0x2f6])
+    return gh_r804_combo16_pair(m);
+  if (s->substate67_stage == 200 && s->substate67_motion.active)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0x2024,
+                                                      0x2024 + (heat_category(s) == 5 ? 8u : 4u), 0, 10,
+                                                      2u * p[0x17c3], 1);
+  return (!s->substate67_stage || s->substate67_stage == 200) &&
+         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+         (bound_recovery_row(s, 0x1fb0) || bound_recovery_row(s, 0x1fb8) || bound_recovery_row(s, 0x1fc8) ||
+          bound_recovery_row(s, 0x1fc0) ||
+          gh_em79_attack_pair(&m->b, m->motion.offset, m->sequence_offset));
+}
 static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uint8_t *p)
 {
     enum { MOTION=200, TRACK, STEP, ROTATE, TRANSLATE, FINISH, FOLLOWUP };
@@ -8,6 +31,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     if(gh_r406_ranged_binding(&motion->b)&&work->room==0x806)return advance_r806_combo16_0021fd50(s,p);
     const uint32_t dependency=word(p+0x564);
     const int em1f_combo=r703_em1f_combo_owner(s,p);
+    const int em79_combo=r804_combo16_owner(s,p);
     const int west_em03=dependency==0x203&&work->room==0x100&&
         half(p+0x640)==19&&!p[0x1650];
     /* 437988 and 43798C -> 220408 both bind 6C4. At level five the
@@ -40,7 +64,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const int registered_default=(registered_unarmed16_owner(s,p)&&
         (half(p+0x2f4)==0x1600||(s->substate67_stage>=5&&s->substate67_stage<=32)))||
         (dependency==0x200&&registered_em00_deflect_combo(s,p));
-    if((!em1f_combo&&!registered_default&&!r104&&!twin&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
+    if((!em79_combo&&!em1f_combo&&!registered_default&&!r104&&!twin&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!west_6c4&&!north&&!r101_arena_em27(work,p)&&!shield_combo)||word(p+0x6ec)||
        (!shield_combo&&gh_enemy_timers_weapon_kind(&enemy->timers))||p[0x2f6]>1)
         return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -64,10 +88,10 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
             p[0x1864]=0;
             put(p+0x604,0);
             put(p+0x5f4,1);
-            put(p+0x5f0,r104?70:50);
-            stamp19_attack_parameters(p,r104?30:5,0,0x3d);
+            put(p+0x5f0,em79_combo?100:r104?70:50);
+            stamp19_attack_parameters(p,em79_combo?10:r104?30:5,0,em79_combo?0x37:0x3d);
             put(p+0x1888,r104?40:10);
-            put(p+0x188c,(r104||west_6c4)?0x3e:0x37);
+            put(p+0x188c,(em79_combo||r104||west_6c4)?0x3e:0x37);
             if(r104){
                 const unsigned heat=heat_category(s);
                 uint32_t draw=0;
@@ -138,7 +162,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         if(!call->active){
             const unsigned heat=heat_category(s);
             if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t row=(em1f_combo||shield_combo)?s->reaction_resource_offset:r104?0x19bc:boss?0x1b24:west_6c4?0x6c4:0x138;
+            const size_t row=em79_combo?0x2024:(em1f_combo||shield_combo)?s->reaction_resource_offset:r104?0x19bc:boss?0x1b24:west_6c4?0x6c4:0x138;
             const size_t sequence=row+((em1f_combo||r104)?s->substate67_phase:heat==5?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -240,7 +264,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     }
     if(s->substate67_stage==FOLLOWUP){
         const gh_actor_motion_status status=finish_attack_followup(s,p,
-            em1f_combo||west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
+            em79_combo||em1f_combo||west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
         if(status)return status;
     }
     return advance_state0_tail(s,p);

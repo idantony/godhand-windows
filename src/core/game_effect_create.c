@@ -128,7 +128,7 @@ typedef struct {
   uint32_t counter_handle;
   burst_owner burst;
   r500_drinking_effect_owner drinking;
-  uint32_t stopped_r704_tag;
+  uint32_t stopped_stage7_tag;
   uint8_t stopped_pod, stopped_em11, stopped_em79, ev09_final, sprite_projectile, particle_event;
 } emitter_metadata;
 typedef struct {
@@ -741,11 +741,28 @@ static int late19_wall_effect_owner(const gh_actor_model *m, const gh_title_play
 }
 /* 2515DC and 2519DC bind the actor's own C1. The first face uses the
  * four root emitters of 58:1, while the other face and landings use 58:2. */
+#include "game_actor_motion_r702_take19_wall.h"
+#include "game_actor_motion_r702_lethal19_death.h"
+/*25E790's1760/1768 death touches down in0002 phase one. Capture
+ * the real released C1 and retain its existing generation lifetime proof. */
+static int r702_body_death_root_birth(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!m || m->b.model != model || !gh_r702_em24_binding(&m->b) ||
+      actor != &model->enemy_entry->object.view || model->root.bytes != actor->bytes ||
+      w(actor->bytes + 0x2f4) != 0x10002u || m->flags != 2u * actor->bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  return gh_r702_body_death_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                       m->blend_frames, m->flags);
+}
 static int transform_root_source(const gh_actor_model *model,const gh_effect_create_request *request)
 {
  if(!request||request->bank!=0x58||request->mode!=-1||request->selector!=-1||!model)return 0;
  const gh_actor_motion *motion=model->motion_owner;
- if((late19_wall_effect_owner(model,request->actor)&&motion&&motion->b.model==model&&gh_late19_bound_wall(motion))||
+ if((motion&&motion->b.model==model&&gh_r702_19_bound_wall(motion)&&
+     request->actor==&model->enemy_entry->object.view)||
+    (late19_wall_effect_owner(model,request->actor)&&motion&&motion->b.model==model&&gh_late19_bound_wall(motion))||
     (street_md2_root_owner(model,request->actor)&&motion&&motion->b.model==model&&
      gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset))||
     (registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion))||
@@ -827,6 +844,7 @@ static int r103_md2_exhaustion_recoil_birth(const gh_actor_model *model,const gh
 #include "game_actor_motion_late19_death.h"
 #include "game_actor_motion_r703_recoil.h"
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r702_take19_wall.h"
 static int r804_recoil_effect_birth(const gh_actor_model *model, const gh_title_player_view *actor)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
@@ -4875,6 +4893,13 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    issued->source = entry->resource.source;
    issued->provider_model = b->model;
  }
+ if (c->configuration_death_part_zero == 3 && c->request.bank == 0x58 &&
+     (c->request.index == 1 || c->request.index == 2) && c->request.mode == -1 &&
+     c->request.selector == -1 && b->model && b->model->motion_owner &&
+     gh_r702_19_bound_wall(b->model->motion_owner) && actor == &b->model->enemy_entry->object.view) {
+   e->native->slots[slot].arena_md2_recoil = 4;
+   e->native->slots[slot].recoil_source = b->model->enemy_entry->resource.source;
+ }
  if(c->configuration_death_part_zero==2&&c->request.bank==0x58&&
     (c->request.index==4||c->request.index==8)&&!c->request.mode&&c->request.selector==-1&&
     (r103_md2_exhaustion_recoil_birth(b->model,actor)||r804_recoil_effect_birth(b->model,actor))){
@@ -4886,7 +4911,8 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
      b->model->root.bytes == actor->bytes && b->model->motion_owner &&
      ((actor->bytes[0x2f6] == 3 && (gh_late19_bound_recoil(b->model->motion_owner) ||
                                     gh_r702_19_bound_recoil(b->model->motion_owner))) ||
-      gh_r702_19_landing_tail(b->model->motion_owner) ||
+      gh_r702_19_wall_tail(b->model->motion_owner)||gh_r702_19_bound_wall(b->model->motion_owner)||gh_r702_19_landing_tail(b->model->motion_owner) ||
+      r702_body_death_root_birth(b->model,actor) ||
       gh_late19_bound_landing_tail(b->model->motion_owner) ||
       gh_late19_bound_wall_tail(b->model->motion_owner))) {
    e->native->slots[slot].arena_md2_recoil = 3;
@@ -5289,16 +5315,16 @@ gh_effect_status gh_effect_create_actor_match(void*raw,int emitter,unsigned slot
    }
  }
  /* This receipt is minted only after the full room-exit preflight,
-  * while the registered EM65 resource and authored row are still live.
+  * while the registered Stage 7 resource and authored row are still live.
   * Later3039E8 scans must not resolve its retired actor or DAT again. */
- if (a && m->associated && m->quiesced && m->stopped_r704_tag && m->serial && !m->actor && !m->selector &&
+ if (a && m->associated && m->quiesced && m->stopped_stage7_tag && m->serial && !m->actor && !m->selector &&
      !m->model && !m->provider_model && !m->initialized && m->first_esp_child == -1) {
    const uint8_t *p = e->native->emitters + slot * 0x260;
    const uint32_t tag = w(p + 0x18c);
-   if (tag == m->stopped_r704_tag &&
+   if (tag == m->stopped_stage7_tag &&
        (((tag & 65535u) == 0xbd && r704_fx_count(tag >> 16) &&
          w(p + 0x110) == ((tag >> 16) == 0x19 ? 1u : 0u)) ||
-        (tag == 0x002f0058u && !w(p + 0x110)) || (tag == 0x002800bdu && w(p + 0x110) == UINT32_MAX)) &&
+        ((tag == 0x002f0058u || tag == 0x00040058u || tag == 0x00080058u) && !w(p + 0x110)) || (tag == 0x002800bdu && w(p + 0x110) == UINT32_MAX)) &&
        (w(p + 0x114) & 0x40000000u) && !w(p + 4) && !w(p + 8) && !w(p + 0x10)) {
      *match = 0;
      return GH_EFFECT_OK;
@@ -6784,13 +6810,31 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
 }
 
 /* Once published, the EST row stays bound to this model across C1 changes. */
+/* Issued original58:1 wall-root particles retain their actual R702
+ * source generation after the native wall C1 advances into death. */
+static int r702_wall_root_issued(const gh_effect_emitter_view *v)
+{
+  if (!v || !v->model || !v->actor || !v->model->motion_owner ||
+      !gh_r702_19_wall_scope(&v->model->motion_owner->b) || v->model->root.bytes != v->actor->bytes)
+    return 0;
+  const emitter_metadata *m = emitter_creator_record(v);
+  if (!m || m->arena_md2_recoil != 4 || m->model != v->model || m->actor != v->actor ||
+      m->selector != v->selector)
+    return 0;
+  const gh_object_view *r = &v->model->enemy_entry->resource;
+  const gh_object_source_witness *a = &m->recoil_source, *b = &r->source;
+  return a->owner && a->owner == b->owner && a->owner_identity == b->owner_identity &&
+         a->generation == b->generation && a->bytes == b->bytes && a->size == b->size &&
+         a->kind == b->kind && !gh_game_objects_validate_source(a->owner, a, r->bytes, r->file_extent);
+}
+
 static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index)
 {
  if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
     v->actor!=v->selector||(!transform_recoil_effect_owner(v->model,v->actor,0)&&
        !registered_twin_effect_actor(v->model,v->actor)&&
        !registered_arena_wall_owner(v->model,v->actor)&&!registered_r104_wall_owner(v->model,v->actor)&&
-       !late19_wall_effect_owner(v->model,v->actor)&&
+       !late19_wall_effect_owner(v->model,v->actor)&&!r702_wall_root_issued(v)&&
        !street_md2_root_owner(v->model,v->actor)&&
        !north_recoil_owner(v->model,v->actor,0)&&
        !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||
@@ -12357,7 +12401,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  } else if (actor->size < 0x1560)
    return GH_EFFECT_ARGUMENT;
  struct gh_effect_native *native=effects->native;
- const int jumper=(kind==0x206||kind==0x225||kind==0x20c||kind==0x210||kind==0x242)&&actor->original_vtable214==0x4479c8&&
+ const int jumper=(kind==0x206||kind==0x225||kind==0x20c||kind==0x210||kind==0x242||
+    (kind==0x21e&&actor->size>=0x1978))&&actor->original_vtable214==0x4479c8&&
     w(actor->bytes+0x214)==0x4479c8;
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
  unsigned emitters[256],particles[1024],emitter_count=0,particle_count=0;
@@ -12422,15 +12467,19 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
       (profile & 0xffffu) == 0x58 &&
       ((r103_pincer_effect_rows(profile >> 16) && gh_effect_em00_attack_emitter_is_bound(&view)) ||
        (r607_attack_rows(profile >> 16) && gh_effect_r200_attack_emitter_is_bound(effects, &view)));
-  if (!paired_hold && !stun && !dust && !rise && !gh_effect_registered_object_root_emitter_is_bound(effects, &view) &&
-      !catapult && !devil && !heat_ready && !heat_active &&
+  const int arena_recoil = kind == 0x21e && jumper && view.actor == actor && view.selector == actor &&
+                           (profile == 0x00040058u || profile == 0x00080058u) &&
+                           gh_effect_knockdown_emitter_is_bound(&view);
+  if (!paired_hold && !stun && !arena_recoil && !dust && !rise &&
+      !gh_effect_registered_object_root_emitter_is_bound(effects, &view) && !catapult && !devil &&
+      !heat_ready && !heat_active &&
       (!gh_effect_emad_emitter_is_bound(effects, &view) &&
        !((gh_effect_em03_emitter_is_bound(effects, &view) ||
           (gh_effect_r500_drinking_emitter_is_bound(effects, &view) ||
            gh_effect_em6a_entry_emitter_is_bound(&view))) ||
          gh_effect_registered_object_emitter_is_bound(effects, &view))) &&
       !gh_effect_enemy_light_emitter_is_bound(effects, &view) && !pincer && !shield && !om350 &&
-      !(kind==0x21f&&view.actor==actor&&r703_attack_emitter_bound(&view)))
+      !(kind == 0x21f && view.actor == actor && r703_attack_emitter_bound(&view)))
     return GH_EFFECT_UNSUPPORTED;
   emitters[emitter_count++]=i;
  }
@@ -12522,20 +12571,26 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     gh_effect_player_attachment_esp_is_bound(effects,&view);
   const int pincer=(profile&0xffffu)==0x58&&((r103_pincer_effect_rows(profile>>16)&&
     gh_effect_attack_esp_is_bound(effects,&view))||(r607_attack_rows(profile>>16)&&gh_effect_r200_attack_esp_is_bound(effects,&view)));
-  if (!paired_hold && !stun && !dust && !rise && !catapult && !devil && !heat_ready && !heat_active &&
+  /* 24F638 may leave both stopped dust and unlinked type 9 trails on a room exit. */
+  const int arena_recoil =
+      kind == 0x21e && jumper && view.actor == actor && view.selector == actor &&
+      ((profile == 0x00040058u && view.type == 0x1a) || (profile == 0x00080058u && view.type == 9)) &&
+      gh_effect_knockdown_esp_is_bound(effects, &view);
+  if (!paired_hold && !stun && !arena_recoil && !dust && !rise && !catapult && !devil && !heat_ready &&
+      !heat_active &&
       (!gh_effect_emad_esp_is_bound(effects, &view) &&
        !((gh_effect_em03_esp_is_bound(effects, &view) ||
           (gh_effect_r500_drinking_esp_is_bound(effects, &view) ||
            gh_effect_em6a_entry_esp_is_bound(effects, &view))) ||
          gh_effect_registered_object_esp_is_bound(effects, &view))) &&
       !gh_effect_enemy_light_esp_is_bound(effects, &view) && !pincer && !shield && !om350 &&
-      !(kind==0x21f&&view.actor==actor&&r703_attack_esp_bound(effects,&view)))
+      !(kind == 0x21f && view.actor == actor && r703_attack_esp_bound(effects, &view)))
     return GH_EFFECT_UNSUPPORTED;
   const int known_trail =
       (kind==0x21f&&(view.type==0x20||view.type==0x24)&&r703_attack_esp_bound(effects,&view))||
       ((profile&0xffffu)==0x58&&r607_attack_rows(profile>>16)&&gh_effect_r200_attack_esp_is_bound(effects,&view)&&(view.type==0x12||view.type==0x20))||
       ((devil || heat_active || gh_effect_enemy_light_esp_is_bound(effects, &view)) && view.type == 0x1f) ||
-      ((shield || stun || heat_ready || r302_attack_esp_bound(effects, &view)) && view.type == 9);
+      ((arena_recoil || shield || stun || heat_ready || r302_attack_esp_bound(effects, &view)) && view.type == 9);
   if(m->trail_pools&&(!known_trail||m->trail_pools!=native->trail_pools))
    return GH_EFFECT_UNSUPPORTED;
   if(m->heat.pools&&(!heat_active||view.type!=3||m->heat.pools!=native->trail_pools))
@@ -12557,7 +12612,12 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   * These companions may no longer resolve their former source or actor. */
  for(unsigned j=0;j<emitter_count;j++){
   emitter_metadata *m=native->slots+emitters[j];
-  uint32_t r704_tag = 0;
+  uint32_t stage7_tag = 0;
+  if (kind == 0x21e && jumper) {
+    const uint32_t stopped = w(native->emitters + emitters[j] * 0x260 + 0x18c);
+    if (stopped == 0x00040058u || stopped == 0x00080058u)
+      stage7_tag = stopped;
+  }
   if (kind == 0x265 && m->provider_model && m->r203_owner.handle &&
       r704_fx_owner(&m->r203_owner, &m->source, m->provider_model, actor)) {
     gh_effect_emitter_view v;
@@ -12565,13 +12625,13 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
         (r704_fx_emitter(effects, &v) ||
          (w(v.payload + 0x18c) == 0x002f0058u && gh_effect_knockdown_emitter_is_bound(&v)) ||
          (w(v.payload + 0x18c) == 0x002800bdu && late_part_emitter_bound(effects, &v))))
-      r704_tag = w(v.payload + 0x18c);
+      stage7_tag = w(v.payload + 0x18c);
   }
   *m = (emitter_metadata){.serial = m->serial,
                           .associated = 1,
                           .quiesced = 1,
                           .first_esp_child = -1,
-                          .stopped_r704_tag = r704_tag,
+                          .stopped_stage7_tag = stage7_tag,
                           .stopped_pod = (uint8_t)om3ae,
                           .stopped_em11 = (uint8_t)om3b8,
                           .stopped_em79 =

@@ -2486,6 +2486,8 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const int r400_dead=entry&&entry->enemy202&&gh_r400_dead_retirement_owner(entry->enemy202);
         const int r703_dead=entry&&entry->enemy202&&
             gh_enemy_r703_lethal19_retirement_owner(&entry->move202,entry->enemy202);
+        const int r702_dead=entry&&entry->enemy202&&
+            gh_enemy_r702_take19_retirement_owner(&entry->move202,entry->enemy202);
         const int r200_release_all=call->r200_release_all&&kind==actor->request.object_kind&&
             gh_enemy_is_cem00_placement(&actor->request,actor->b.work->room);
         const int street_devil=devil&&kind==0x220&&request_stamp==0xff&&
@@ -2509,7 +2511,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
         if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 && !ema8 && !em3031 && !r200_key &&
-            !r200_release_all && !r302 && !r303 && !late && !r400_dead && !r703_dead && !retired_devil && !street_devil)
+            !r200_release_all && !r302 && !r303 && !late && !r400_dead && !r703_dead && !r702_dead && !retired_devil && !street_devil)
           return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

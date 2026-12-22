@@ -64,6 +64,13 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
     /* 254264 and 254308 both enter 25FE30. A nonzero manager wait
      * returns zero at 25FEB0 before transform choice or factory work.
      * The caller advances to phase 14 before the next suspendible step. */
+    if (s->pending_ai_pc == 0x2508d8 && !s->pending_transform_resource && half(p + 0x2f4) == 0x401 &&
+        p[0x2f6] == 5 && !half(p + 0x54a) && !(word(p + 0x16d4) & 0x1100000u) &&
+        !(word(p + 0x1644) & 0x8000000u) && registered_late19_wall(s, p) &&
+        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)) {
+      enemy_decision(p, 2, 1, 0);
+      return GH_ACTOR_MOTION_OK;
+    }
     if(s->pending_ai_pc==0x253de8&&!s->pending_transform_resource&&
        !(word(p+0x16d4)&0x1100000u)&&!(word(p+0x1644)&0x800000u)&&
        !half(p+0x54a)&&p[0x2f6]==1&&

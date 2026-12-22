@@ -287,7 +287,7 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
  const gh_title_player_view *actor=&s->b.model->root;
  const uint8_t *p=actor->bytes;
  if(s->pending_sound.bank||!s->b.work||actor->size<=0x1650||
-    (w(p+0x4ac)!=0x42c7f0&&!gh_r702_armed_binding(&s->b))||!weapon||!weapon->bytes||weapon->size<0x300)
+    (w(p+0x4ac)!=0x42c7f0&&!gh_r702_armed_binding(&s->b)&&!gh_r804_side4a_pair(s))||!weapon||!weapon->bytes||weapon->size<0x300)
   return 0;
  const unsigned kind=h(weapon->bytes+0x2fe);
  const uint32_t dependency=w(p+0x564);
@@ -303,7 +303,7 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
  /* 44C974 -> 2C8614. In the equipped combination and both sweep
   * variants, the registered 362 rows carry 113 or 114, never 111. */
  if(kind==0x362&&(program==0x113||program==0x114)&&
-    (p[0x2f5]==0x16||p[0x2f5]==0x47)&&
+    (p[0x2f5]==0x16||p[0x2f5]==0x47||gh_r804_side4a_pair(s))&&
     gh_registered_em02_swing362(s->b.model,weapon,NULL)){
   s->pending_sound.program=0x114;
   return 1;

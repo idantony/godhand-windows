@@ -25,6 +25,9 @@ gh_actor_motion_status gh_enemy_timers_initialize_00205ae4(gh_enemy_timers *,gh_
 gh_actor_motion_status gh_enemy_timers_with_weapon_00205ae4(gh_enemy_timers *,
     gh_enemy_node_cache *, gh_em_numeric_policy, gh_game_scene_tables *, gh_collision_scroll_mutation *,
     const gh_hitarea_shape_bindings *);
+/*234C48 dynamic362: same factory, Init and26AB20 chain. */
+gh_actor_motion_status gh_enemy_timers_r804_362_0026aa30(gh_enemy_timers *,gh_enemy_entry *,
+ gh_game_scene_tables *,gh_collision_scroll_mutation *,const gh_hitarea_shape_bindings *);
 /* Typed original enemy +6EC. A partial factory never appears as an attached weapon. */
 const gh_enemy_weapon_init *gh_enemy_timers_held_weapon(const gh_enemy_timers *);
 gh_enemy_weapon_init *gh_enemy_timers_held_weapon_runtime(gh_enemy_timers *);

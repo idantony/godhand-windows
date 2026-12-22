@@ -1,6 +1,7 @@
 /* Original 001C9268, bounded to the original 361–363 weapon class. */
 #include "game_enemy_weapon.h"
 #include "game_enemy_row2.h"
+#include "game_actor_motion_r804_entry.h"
 #include "game_actor_model_nodes.h"
 #include "game_actor_external_parent.h"
 #include "game_event_player_reset.h"
@@ -332,6 +333,9 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
     const int stage6_weapon=s->weapon->kind==0x363&&
         s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
         gh_enemy_entry_model_requests_weapon(parent_model,0x363)&&parent==&parent_model->enemy_entry->object.view;
+    const int em79_blade=s->weapon->kind==0x362&&parent_model->motion_owner&&
+        gh_r804_side4a_pair(parent_model->motion_owner)&&parent==&parent_model->enemy_entry->object.view&&
+        s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools;
     const int standard_weapon=s->weapon->kind==0x361&&
         (parent_kind==0x200||parent_kind==0x203||
          (s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
@@ -356,7 +360,7 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
         weapon_368_parent(parent_model,parent);
     if(s->weapon->kind==0x368&&!r200_weapon)
         return GH_ACTOR_MODEL_ARGUMENT;
-    if((parent_kind!=0x202&&!standard_weapon&&!shield&&!r200_weapon&&!weapon3b7&&!stage6_weapon)||
+    if((parent_kind!=0x202&&!standard_weapon&&!shield&&!r200_weapon&&!weapon3b7&&!stage6_weapon&&!em79_blade)||
         (s->weapon->kind==0x363&&parent->bytes[0x17c3]))
         return stop(s,0x26acdc,GH_ACTOR_MODEL_UNSUPPORTED);
 

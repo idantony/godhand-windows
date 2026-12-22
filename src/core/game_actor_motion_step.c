@@ -18,6 +18,7 @@
 #include "game_actor_motion_late19_death.h"
 #include "game_actor_motion_late19_recoil.h"
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r702_lethal19_death.h"
 #include <string.h>
 #include <math.h>
@@ -269,6 +270,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
  if(gh_late19_bound_death(s))return admitted|8u;
  if(gh_r702_19_bound_death(s))return admitted|8u;
+ if(gh_r702_19_bound_wall(s)||gh_r702_19_wall_tail(s))return admitted|8u;
  if(gh_r702_19_bound_recoil(s)||gh_r702_19_landing_tail(s))return admitted|8u;
  if(gh_late19_bound_recoil(s)||gh_late19_bound_wall(s))return admitted|8u;
  if(s->b.borrowed_resource_snapshot_known&&model->root.size>=GH_TITLE_PLAYER_BYTES&&

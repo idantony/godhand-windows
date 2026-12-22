@@ -1,11 +1,27 @@
 #ifndef GH_R702_LETHAL19_DEATH_H
 #define GH_R702_LETHAL19_DEATH_H
 #include "game_actor_motion_r702_lethal19.h"
+/*443AC0[224-205]=25EA54: one draw selects1760/1768.
+ *25EB20 binds blend five/raw t1 zero (release). */
+static inline int gh_r702_body_death_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                                size_t sequence, uint32_t start, unsigned blend,
+                                                uint16_t flags)
+{
+  if (!gh_r702_em24_binding(b) || start || blend != 5)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
+  return (state == 2 || state == 0x202) && !p[0x2f7] && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&
+         flags == 2u * p[0x17c3] && gh_r702_word(p + 0x17ac) > 0 && gh_r702_word(p + 0x17ac) <= 10 &&
+         gh_r702_word(p + 0x17b4) == 10 &&
+         (gh_r702_pair(b, motion, sequence, 0x1760) || gh_r702_pair(b, motion, sequence, 0x1768));
+}
 /*443CA0:225->25F02C,228->25EDF4. Own EM1E rows, not boss death clips. */
 static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                               size_t sequence, uint32_t start, unsigned blend,
                                               uint16_t flags)
 {
+  if(gh_r702_body_death_parameters(b,motion,sequence,start,blend,flags))return 1;
   if (!gh_r702_native_binding(b) || (!gh_r702_armed_binding(b) && !gh_r702_plain_binding(b) &&
                                      !gh_r702_em25_binding(b) && !gh_r702_em24_binding(b)))
     return 0;
