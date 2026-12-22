@@ -4,7 +4,7 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
   unsigned total = 0;
   for (unsigned sample = 0; sample < 6; sample++) {
 #ifdef GH_TEST_MIXED_AUDIO
-    if(sample!=1&&sample!=2)continue;
+    if(sample!=1&&sample!=2&&sample!=4)continue;
 #endif
     const uint16_t rooms[] = {0x407, 0x506, 0x603, 0x605, 0x803, 0x608};
     const unsigned own_kinds[] = {0x216, 0x213, 0x270, 0x211, 0x244, 0x214};
@@ -343,8 +343,8 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
     free(em1d);
   }
 #ifdef GH_TEST_MIXED_AUDIO
-  C(total == 9);
-  puts("PASS 9 genuine R506/R603 EMS placements, original MD/C1 and balanced sound/effect owners.");
+  C(total == 12);
+  puts("PASS 12 genuine R506/R603/R803 EMS placements, original MD/C1 and balanced sound/effect owners.");
 #else
   C(total == 23);
 #endif

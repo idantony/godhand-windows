@@ -4930,6 +4930,7 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_mixed_melee.inc"
 #include "se_voice_r803_em1c_grab.inc"
 #include "se_voice_r506_family.inc"
+#include "se_voice_r803_em44_melee.inc"
 #include "se_voice_r803_em2c_grab.inc"
 #include "se_voice_r803_em2c_melee.inc"
 #include "se_voice_r803_recovery.inc"
@@ -4973,6 +4974,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r506_family_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r506_family_voice(v, origin, sample->data);
+  }
+  if (r803_em44_melee_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r803_em44_melee_voice(v, origin, sample->data);
   }
   if (r803_em2c_grab_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&

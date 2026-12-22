@@ -1,13 +1,10 @@
 /* Native mixed EMS fixture supplies the genuine actor/resource/MD owner. */
-static gh_voice_status mixed_audio_request(r400_wake_rig *r, const gh_motion_sound_request *q,
-                                           uint32_t *handle)
+static gh_voice_status mixed_audio_request(r400_wake_rig*r,const gh_motion_sound_request*q,uint32_t*handle)
 {
-  return gh_se_voice_request_attached_sequence_resolved(
-      r->voices, r, q, q->model, -1, (int16_t)r->bank, q->program, q->argument7, (int32_t)q->argument8,
-      r400_wake_env, r, r400_wake_draw, r, handle, q, r->banks);
+ return gh_se_voice_request_attached_sequence_resolved(r->voices,r,q,q->model,-1,(int16_t)r->bank,q->program,
+   q->argument7,(int32_t)q->argument8,r400_wake_env,r,r400_wake_draw,r,handle,q,r->banks);
 }
-static gh_actor_motion_status mixed_audio_voice(void *opaque, const gh_motion_sound_request *q,
-                                                uint32_t *handle, uint32_t *pc)
+static gh_actor_motion_status mixed_audio_voice(void*opaque,const gh_motion_sound_request*q,uint32_t*handle,uint32_t*pc)
 {
   r400_wake_rig *r = opaque;
   *handle = 0;
@@ -24,7 +21,9 @@ static gh_actor_motion_status mixed_audio_voice(void *opaque, const gh_motion_so
   const size_t candidate = m->original_call.candidate_offset;
   const uint32_t generation = r->actor->entry.resource.source.generation;
   const unsigned dep = word(r->actor->entry.object.view.bytes + 0x564);
-  const int legacy_direct = direct && r->actor->entry.b.work->room == 0x603 && dep >= 0x270 && dep <= 0x273;
+  const int legacy_direct =
+      (direct && r->actor->entry.b.work->room == 0x603 && dep >= 0x270 && dep <= 0x273) ||
+      (r->actor->entry.b.work->room == 0x803 && dep == 0x21c && q->program == 37);
   for (unsigned bad = 0; bad < (legacy_direct ? 0u : 2u); bad++) {
     if (!bad)
       m->original_call.candidate_offset++;
@@ -79,7 +78,7 @@ static void mixed_audio_case(r400_wake_rig *r, const gh_actor_motion_bindings *b
 {
   gh_enemy_actor *a = r->actor;
   uint8_t *p = a->entry.object.view.bytes;
-  const unsigned mirror = 0; /* Mirror admission is covered by the motion registry fixture. */
+  const unsigned mirror = a->entry.b.work->room == 0x803 ? ((a->entry.request.flags >> 29) & 1u) : 0;
   put(p + 0x2f4, state);
   p[0x17c3] = (uint8_t)mirror;
   gh_actor_motion_call c = {0};
@@ -105,16 +104,16 @@ static void mixed_audio_case(r400_wake_rig *r, const gh_actor_motion_bindings *b
       break;
   }
 }
-static int mixed_audio_cue(r400_wake_rig *r, const gh_actor_motion_bindings *b, unsigned row,
-                           unsigned state, unsigned release, const uint8_t *elf, size_t elf_bytes)
+static int mixed_audio_cue(r400_wake_rig*r,const gh_actor_motion_bindings*b,unsigned row,unsigned state,unsigned release,const uint8_t*elf,size_t elf_bytes)
 {
   gh_enemy_actor *a = r->actor;
   uint8_t *p = a->entry.object.view.bytes;
   put(p + 0x2f4, state);
-  p[0x17c3] = 0;
+  p[0x17c3] = (uint8_t)(a->entry.b.work->room == 0x803 ? ((a->entry.request.flags >> 29) & 1u) : 0);
   gh_actor_motion_call c = {0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&c, &a->motion.motion, b, word(b->resource + row),
-                                                   word(b->resource + row + 4), 0, 10, 0, (int)release) &&
+                                                   word(b->resource + row + 4), 0, 10, 2u * p[0x17c3],
+                                                   (int)release) &&
     !gh_actor_motion_call_step_002a8578(&c) && c.complete);
   p[0x2f6] = 1;
   unsigned frame = 0;
@@ -146,14 +145,9 @@ static int mixed_audio_cue(r400_wake_rig *r, const gh_actor_motion_bindings *b, 
   return 1;
 }
 
-typedef struct {
-  gh_game_player_factory *factory;
-  gh_actor_model model;
-} mixed_audio_player_context;
-static gh_player_init_status mixed_audio_player_model(void *opaque, gh_game_title_player *player,
-                                                      gh_boot_work *work, const gh_bundle_entry *md,
-                                                      const gh_bundle_entry *tm, uint32_t mode,
-                                                      int *original, uint32_t *pc)
+typedef struct{gh_game_player_factory*factory;gh_actor_model model;} mixed_audio_player_context;
+static gh_player_init_status mixed_audio_player_model(void*opaque,gh_game_title_player*player,gh_boot_work*work,
+ const gh_bundle_entry*md,const gh_bundle_entry*tm,uint32_t mode,int*original,uint32_t*pc)
 {
   mixed_audio_player_context *c = opaque;
   const gh_actor_model_status status =
@@ -164,7 +158,7 @@ static gh_player_init_status mixed_audio_player_model(void *opaque, gh_game_titl
 }
 /* Direct Take sound unit seam: native PL00 factory/model prefix and genuine
  * attacker SeBank. 109AA0's Give37/38 wiring is exercised by real replay. */
-static void mixed_audio_player_take(r400_wake_rig *r, gh_disc *disc)
+static void mixed_audio_player_take(r400_wake_rig*r,gh_disc*disc)
 {
   gh_enemy_actor *a = r->actor;
   gh_game_title_player player = {0};
@@ -249,10 +243,11 @@ static void mixed_audio_player_take(r400_wake_rig *r, gh_disc *disc)
       "PASS R603 native PL00 factory/model prefix, CORE112 and both banked20h/21h samples, wrong room/class, positional owner checks and deferred PCM");
 }
 
-static void verify_mixed_audio(gh_disc *disc, gh_enemy_actor *a, const uint8_t *elf, size_t elf_bytes)
+static void verify_mixed_audio(gh_disc*disc,gh_enemy_actor*a,const uint8_t*elf,size_t elf_bytes)
 {
   const unsigned room = a->entry.b.work->room, dep = word(a->entry.object.view.bytes + 0x564);
-  if ((room != 0x506 && room != 0x603 && room != 0x803) || (room == 0x803 && dep != 0x22c && dep != 0x21c))
+  if ((room != 0x506 && room != 0x603 && room != 0x803) ||
+      (room == 0x803 && dep != 0x22c && dep != 0x21c && dep != 0x244))
     return;
   gh_enemy_actor *old = malloc(sizeof(*old));
   uint8_t *p = a->entry.object.view.bytes, *raw = malloc(a->entry.object.view.size);
@@ -355,6 +350,16 @@ static void verify_mixed_audio(gh_disc *disc, gh_enemy_actor *a, const uint8_t *
         cases += (unsigned)mixed_audio_cue(&rig, &b, recovery[dep - 0x270], six_c ? 0x6c00 : 0x6b00, 0, elf,
                                            elf_bytes);
       }
+  } else if (dep == 0x244) {
+    static const unsigned rows44[] = {0x365c, 0x366c, 0x3684};
+    for (unsigned i = 0; i < 3; i++)
+      for (unsigned hot = 0; hot < 2; hot++) {
+        MIXED_RESTORE();
+        unsigned before = rig.pcm;
+        mixed_audio_case(&rig, &b, rows44[i], 0x1500, 10, 1, hot, 130);
+        C(rig.pcm > before);
+        cases++;
+      }
   } else {
     static const unsigned rows1a[] = {0x1134, 0x114c, 0x1158, 0x1164},
                           rows1c[] = {0x114c, 0x1158, 0x1164, 0x1188, 0x11a8, 0x1194, 0x117c, 0x1140};
@@ -371,6 +376,15 @@ static void verify_mixed_audio(gh_disc *disc, gh_enemy_actor *a, const uint8_t *
         C(rig.pcm > before);
         cases++;
       }
+    if (dep == 0x22c)
+      for (unsigned variant = 0; variant < 2; variant++)
+        for (unsigned hot = 0; hot < 2; hot++) {
+          MIXED_RESTORE();
+          unsigned before = rig.pcm;
+          mixed_audio_case(&rig, &b, variant ? 0x1494 : 0x1460, 0x4b00 | (variant << 24), 10, 1, hot, 110);
+          C(rig.pcm >= before + 2);
+          cases++;
+        }
     if (dep == 0x21c) {
       MIXED_RESTORE();
       unsigned before = rig.pcm;
