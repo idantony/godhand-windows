@@ -9,11 +9,11 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**The latest assisted replay reached the ending from Stage 2 and returned
-to R100.** We reduced pre-marked enemy defeats from 307 to 288. Thirteen
-enemy slots were active in R601. A separate Stage 4 test replayed one punch
-with normal and reduced enemy HP to check damage, death and transformation.
-[Combat tests and remaining shortcuts](docs/PROGRESS.md#combat-branches)
+**An assisted replay from Stage 2 reached the ending and returned to R100.**
+We reduced pre-marked enemy defeats from 288 to 247. Nine enemies updated
+in R206. Two opponents in R400 reached zero HP after separate attacks.
+The replay used reduced enemy HP, early gates and other shortcuts.
+[Replay evidence and limits](docs/PROGRESS.md#stage-two-replay)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -717,10 +717,10 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**最新辅助回放从第二关跑到结局并返回 R100。** 提前标记为已击败的敌人配置从
-307 条降到 288 条，R601 实际记录到 13 个敌人编号。第四关另从同一位置出拳，
-分别用正常血量和低血量验证受伤、死亡与变身。
-[战斗测试和仍需跳过的部分](docs/PROGRESS.md#combat-branches)
+**辅助回放已从第二关跑到结局并返回 R100。** 预设击败从 288 条减到 247 条。
+R206 有 9 名敌人实际参与更新。R400 两名敌人先后受击，血量归零。
+这次测试使用了降低敌人血量、提前开门等辅助。
+[回放结果与测试范围](docs/PROGRESS.md#stage-two-replay)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

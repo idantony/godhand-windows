@@ -5,6 +5,37 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage-two-replay"></a>
+## 2026-12-22 · Stage 2 replay / 第二关起点的流程回放
+
+On `7e50d31b`, 550 standard and 23 optional native tests passed. All 11 Windows
+build targets passed verification. The private CPU replay ran without graphics
+from an R200 checkpoint. It returned to active R100 at tick 34,167 with 100 HP.
+The player later lost all HP while idle. The run stopped at its 37,690-tick
+limit and released its resources.
+
+* Removing 24 pre-marks in R206 let nine enemies update before an early
+  exit. Removing another 17 in R409, R505 and R805 brought the total to
+  247. Some placements depend on events that the replay may never trigger.
+* Two R400 opponents started the attacks at one HP and reached zero on
+  ticks 14,094 and 14,141. We counted 13 positive-to-zero enemy HP changes
+  across the replay. Transformations can also follow zero HP.
+* The replay still used positioning, event shortcuts, selected sound and
+  effect skips, a shortened R702 visit and ending controls. Separate R702
+  tests covered task scheduling and room and actor effects. Continuous
+  playback and unaided progression remain unverified.
+
+在 `7e50d31b` 上，550 项常规测试、23 项可选测试和 11 个 Windows 构建目标均通过验证。
+无画面的辅助回放从 R200 检查点开始，第 34,167 帧回到 R100 时玩家有 100 点生命。
+之后待机期间生命归零。回放在 37,690 帧上限结束，资源清理成功。
+
+* R206 取消 24 条预设击败，提前离场前有 9 名敌人实际更新。R409、R505、R805
+  另撤 17 条，共剩 247 条。部分敌人需要特定事件才会出现。
+* R400 两名敌人的生命调为 1，分别在第 14,094 和 14,141 帧受击归零。
+  整段回放观察到 13 次敌人生命由正值归零，其中可能包含变身。
+* 测试仍用了定位、事件跳过、部分音效和特效跳过、缩短 R702 流程和结局控制。
+  R702 的任务调度、房间与敌人特效有独立测试，完整演出和无辅助流程仍待验证。
+
 <a id="combat-branches"></a>
 ## 2026-12-22 · Combat branches / 受击与死亡分支
 
