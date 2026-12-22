@@ -104,6 +104,17 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    if(runtime_dependency==0x24a){p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;}
    else if(runtime_dependency==0x249||runtime_dependency==0x24e){p[0x17ba]=p[0x17bc]=0;}
   }
+  if (gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) {
+    static const struct {
+      uint16_t dependency;
+      uint8_t choices[6];
+    } rows[] = {{0x23a, {2, 2, 2, 1, 2, 2}}, {0x204, {2, 3, 3, 1, 2, 2}}, {0x22b, {2, 2, 2, 1, 2, 2}},
+                {0x242, {1, 2, 2, 1, 1, 1}}, {0x243, {1, 2, 2, 1, 0, 1}}, {0x225, {1, 2, 0, 1, 2, 2}},
+                {0x24d, {1, 2, 0, 1, 2, 2}}};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i)
+      if (runtime_dependency == rows[i].dependency)
+        memcpy(p + 0x17b8, rows[i].choices, 6);
+  }
   s->stage=1;
  }
  if(s->stage==1){unsigned room=(uint16_t)e->b.work->room;if(room>=0x803&&room<=0x805){s->frontier=0x274140;return GH_ACTOR_MOTION_UNSUPPORTED;}
@@ -164,6 +175,18 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
     const unsigned normalized = (unsigned)(product >> 47);
     speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
             ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
+  }
+  if (gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) {
+    /* 42F5B0:204 is2.0;23A/22B/243/24D 1.5;225 1.65;242 1.0 times rank. */
+    if (runtime_dependency == 0x204)
+      speed += 0x800000u;
+    else if (runtime_dependency != 0x242) {
+      const uint64_t factor = runtime_dependency == 0x225 ? UINT64_C(0xd33333) : UINT64_C(0xc00000);
+      const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * factor;
+      const unsigned normalized = (unsigned)(product >> 47);
+      speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+              ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
+    }
   }
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late){

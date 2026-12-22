@@ -1940,6 +1940,16 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
     uint8_t *p=root->bytes;
     const gh_boot_work *work=actor->weapon->bindings.work;
     const gh_static_transform_policy policy=actor->weapon->bindings.policy;
+    /* The new R802/OM379 carrier retains both registry generations at Move,
+     * before texture traversal or external-parent following. */
+    if (!ground && work->room == 0x802 && actor->weapon->kind == 0x379) {
+      gh_object_view source;
+      if (!actor->parent_model->enemy_entry ||
+          !gh_enemy_stage8_is_cem00_entry(&actor->parent_model->enemy_entry->request, work->room) ||
+          !gh_registered_equipment_owner(actor->parent_model->enemy_entry, actor, 0x379) ||
+          !gh_registered_equipment_resource(actor->weapon, &source))
+        return stop(s, 0x1c9a50, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     if(!s->stage){
         if(word((const uint8_t*)work+0x5d8)&0x20000000u)return finished(s);
         put(p+0x5b4,0);

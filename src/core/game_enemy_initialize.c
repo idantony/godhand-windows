@@ -37,7 +37,9 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
      r200 && ((gh_enemy_stage5_is_cem00_entry(r, work->room) && r->dependency_kind == 0x21b) ||
               r->dependency_kind == 0x21a || r->dependency_kind == 0x21e || r->dependency_kind == 0x249 ||
               r->dependency_kind == 0x248 || r->dependency_kind == 0x21d);
- const int stage6=r200&&(gh_enemy_stage6_is_cem00_entry(r,work->room)||gh_enemy_stage7_is_cem00_entry(r,work->room));
+ const int stage6 = r200 && (gh_enemy_stage6_is_cem00_entry(r, work->room) ||
+                             gh_enemy_stage7_is_cem00_entry(r, work->room) ||
+                             gh_enemy_stage8_is_cem00_entry(r, work->room));
  const int em42=r200&&r->dependency_kind==0x242; /* 42CB00 ->2027B4. */
  const int em09=stage6&&r->dependency_kind==0x209;
  const int em25=stage6&&r->dependency_kind==0x225;
@@ -170,7 +172,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
            ? gh_game_effects_release_em09_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x225 &&
           (s->request.object_kind == 0x20d || s->request.object_kind == 0x21e ||
-           s->request.object_kind == 0x225 || s->request.object_kind == 0x21d || s->request.object_kind == 0x242))
+           s->request.object_kind == 0x225 || s->request.object_kind == 0x21d || s->request.object_kind == 0x242 || s->request.object_kind==0x23a))
            ? gh_game_effects_release_21a_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x21a || s->request.dependency_kind == 0x21e ||
           s->request.dependency_kind == 0x249 || s->request.dependency_kind == 0x248 ||

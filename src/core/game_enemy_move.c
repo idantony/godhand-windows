@@ -1464,7 +1464,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             (gh_late_boss_placement(&actor->entry->request,actor->entry->b.work->room)||
              (actor->entry->b.work->room!=0x500&&gh_enemy_stage5_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room))||
              gh_enemy_stage6_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)||
-             gh_enemy_stage7_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room))&&
+             gh_enemy_stage7_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)||
+             gh_enemy_stage8_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room))&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         if(s->enemy&&(native_spring_caller||((dependency==0x214||dependency==0x215)&&
             gh_enemy204_is_r103_entry(&actor->entry->request,actor->entry->b.work->room))||
@@ -3824,11 +3825,14 @@ static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int 
     return positive ? 0x10d4 : 0x10cc;
   if (dep == 0x201 && p[0x2f7] <= 1 && r206_initial_owner(s, p))
     return positive ? 0xe4 : 0xdc;
-  if (!e->b.work || (e->b.work->room!=0x607 && !gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) ||
+  if (!e->b.work ||
+      (e->b.work->room != 0x607 && !gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) &&
+       !gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) ||
       !registered_stage6_owner(s, p))
     return 0;
   switch (dep) {
   case 0x201:
+  case 0x23a:case 0x204:case 0x22b:
   case 0x242:case 0x243:
   case 0x228:
     return positive ? 0xe4 : 0xdc;
@@ -6733,7 +6737,9 @@ static int r702_idle_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_enemy_actor *a = s ? s->enemy : NULL;
   if (!a || s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 || half(p + 0x2f4) || p[0x2f6] < 1 ||
       p[0x2f6] > 3 || p[0x2f7] ||
-      (a->entry.b.work->room!=0x607 && !gh_enemy_stage7_is_cem00_entry(&a->entry.request, a->entry.b.work->room)) ||
+      (a->entry.b.work->room != 0x607 &&
+       !gh_enemy_stage7_is_cem00_entry(&a->entry.request, a->entry.b.work->room) &&
+       !gh_enemy_stage8_is_cem00_entry(&a->entry.request, a->entry.b.work->room)) ||
       !registered_stage6_owner(s, p) || !completed_registered_motion_call(s, 0, 10, 0))
     return 0;
   const int attached = gh_enemy_timers_weapon_kind(&a->timers) != 0;
@@ -7688,7 +7694,10 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         gh_registered_equipment_owner(actor_state->entry, gh_enemy_timers_held_weapon(actor_state->timers),
                                       0x379);
 
-    const int r702_idle=(room_work->room==0x607||gh_enemy_stage7_is_cem00_entry(&actor_state->entry->request,room_work->room))&&registered_stage6_owner(s,p);
+    const int r702_idle = (room_work->room == 0x607 ||
+                           gh_enemy_stage7_is_cem00_entry(&actor_state->entry->request, room_work->room) ||
+                           gh_enemy_stage8_is_cem00_entry(&actor_state->entry->request, room_work->room)) &&
+                          registered_stage6_owner(s, p);
     const unsigned held=(r200||r400_idle)&&weapon==0x366?0:weapon;
     uint32_t pc=0;
     if(!s->substate67_stage){
@@ -8674,7 +8683,8 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
     const gh_enemy_timers *t=&s->enemy->timers;
     if(t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_handle)return 0;
     if(gh_enemy_stage6_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room)||
-       gh_enemy_stage7_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room))
+       gh_enemy_stage7_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room)||
+       gh_enemy_stage8_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room))
         return registered_stage6_owner(s,p);
     if(t->held){
         if(!registered_em02_equipped_owner(s,p))return 0;
@@ -8929,7 +8939,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int stage5=gh_enemy_stage5_is_cem00_entry(&enemy->entry.request,work->room);
     /* R600/R601 ordinary EM01/EM1A 433170[0] wait. The real EMS,
      * own motion resource and original left-hand attachment certify it. */
-    const int r701_wait=(work->room==0x607 || work->room==0x701) &&
+    const int r701_wait=(work->room==0x607 || work->room==0x701||gh_enemy_stage8_is_cem00_entry(&enemy->entry.request,work->room)) &&
         (appearance==0||appearance==1||appearance==4||appearance==24)&&registered_stage6_owner(s,p);
     const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25||r701_wait||
         (enemy->entry.request.object_kind==0x225&&(appearance==1||appearance==9)))&&registered_stage6_owner(s,p);
@@ -10437,6 +10447,17 @@ static size_t airborne_wait_row(const gh_enemy202_move *s, const uint8_t *p)
     if (!entry->b.work || r->appearance != 6)
       return 0;
     const uint32_t room = entry->b.work->room;
+    if (gh_enemy_stage8_is_cem00_entry(r, room) && registered_stage6_owner(s, p) && !p[0x2f7] &&
+        !p[0x17c3]) {
+      const unsigned runtime = word(p + 0x564);
+      if (gh_enemy_timers_weapon_kind(&enemy->timers) == 0x379)
+        return 0x44c;
+      if (runtime == 0x23a)
+        return 0x98;
+      if (runtime == 0x225 || runtime == 0x24d)
+        return 0x3c88;
+      return 0;
+    }
     const int wall =
         room == 0x206 && gh_enemy_stage2_is_cem00_entry(r, room) && r->dependency_kind == 0x205;
     const int street =
@@ -10496,8 +10517,10 @@ static gh_actor_motion_status advance_airborne_wait_00210ee8(gh_enemy202_move *s
         if(held){motion_row=0x44c;sequence_row=0x450;}
         else switch(request->dependency_kind){
         /* 434470[240-202] and [24A-202] both point to 210F88. */
+        case 0x23a: /*434470[23A-202] ->210F88.*/
         case 0x240:
         case 0x200: motion_row=0x98;break;
+        case 0x225:case 0x24d:motion_row=0x3c88;sequence_row=0x3c8c;break; /*210FD8.*/
         case 0x205: motion_row=0x1560;sequence_row=0x1564;break; /* 211098 */
         case 0x20a: motion_row=0x828;sequence_row=0x82c;break;
         case 0x20f: motion_row=sequence_row=0xfbc;break;

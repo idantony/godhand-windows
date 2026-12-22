@@ -204,6 +204,9 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
       scale = 0x3f99999a; /*42CD84/202AD8 and42CD98/202A78.*/
     else if(runtime_dependency==0x226)scale=0x3fa00000; /*42CD88/202A04.*/
   }
+  if(gh_enemy_stage8_is_cem00_entry(&e->request,e->b.work->room)&&
+     (runtime_dependency==0x23a||runtime_dependency==0x204||runtime_dependency==0x22b||
+      runtime_dependency==0x225||runtime_dependency==0x24d))scale=0x3f99999a; /*42CD00.*/
   if(gh_enemy225_is_r604_entry(&e->request,e->b.work->room))scale=0x3f99999a; /*42CD00[204]->202A78.*/
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late)scale=late->scale;

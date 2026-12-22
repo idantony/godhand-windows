@@ -1045,6 +1045,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
 #endif
 #include "stage6_cem00_entry_fixture.inc"
 #include "stage5_cem00_entry_fixture.inc"
+#include "r802_cem00_entry_fixture.inc"
 #include "r500_ems_fixture.inc"
 #ifdef GH_TEST_R402_MELEE
 #include "r402_melee_audio_fixture.inc"
@@ -1097,6 +1098,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  for(r202_ai_case=0;r202_ai_case<3;++r202_ai_case)verify_r202_boss_entry(disc,&b);r202_ai_case=-1;
  verify_stage6_cem00_entries(disc,&b);
  verify_stage5_cem00_entries(disc,&b);
+ verify_r802_cem00_entries(disc,&b);
  verify_r206_ems_entry(disc,&b);
  verify_r402_ems_entry(disc, &b);
  verify_later_heavy_entry(disc, &b, 0x402);

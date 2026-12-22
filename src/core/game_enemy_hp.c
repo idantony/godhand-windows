@@ -63,6 +63,19 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   else if(e->request.dependency_kind==0x20a||r200_heavy||(r200&&runtime_dependency==0x245))hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
   uint32_t value=r604?1500u:r302_boss?(((const uint8_t *)e->b.work)[0x5b1]?1900u:3500u):r303_boss?1250u:r202_boss?(((const uint8_t *)e->b.work)[0x5b1]?1400u:3300u):r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
+  if (gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) {
+    /* Original42CEF0,42D110/130/150, zero203578 bonus. */
+    static const uint16_t hp225[] = {522, 588, 655, 744, 810, 877, 966, 1032};
+    const unsigned rank = level >= 1 && level <= 8 ? level - 1 : 0;
+    if (runtime_dependency == 0x225)
+      value = hp225[rank];
+    else if (runtime_dependency == 0x204)
+      value = 1500;
+    else if (runtime_dependency != 0x242)
+      value = hp227[rank];
+    if (runtime_dependency != 0x242)
+      p[0x17c1] = 1;
+  }
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late){
    if(runtime_dependency!=late->dependency)return GH_ACTOR_MODEL_ARGUMENT;

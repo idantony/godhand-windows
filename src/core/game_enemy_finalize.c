@@ -58,7 +58,8 @@ gh_actor_motion_status gh_enemy_finalize_with_world_light_00207d40(gh_enemy_fina
  const int later_exchange=(gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)||
     gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)||
     gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)||
-    gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room))&&
+    gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room)||
+    gh_enemy_stage8_is_cem00_entry(&e->request,e->b.work->room))&&
     gh_enemy_texture_exchange_selection_002082c0(e->request.dependency_kind,e->request.dependency_flags,
       &selected_txe,&selected_runtime)&&runtime_dependency==selected_runtime;
  const int exchange=later_exchange||stage3_exchange||(runtime_dependency>=0x227&&runtime_dependency<=0x229&&

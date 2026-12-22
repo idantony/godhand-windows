@@ -427,6 +427,9 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
               /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
               if (!init->effect_bank.bytes || gh_enemy204_release_effect_bank_00305778(init))
                 return stop(frontier, 0x305778);
+            } else if(r200_live&&gh_enemy_stage8_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room)&&
+                      entry.enemy202->entry.request.dependency_kind==0x225&&(dependency==0x225||dependency==0x24d)){
+                if(gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))return stop(frontier,0x305778);
             } else if (r200_live && entry.enemy202->entry.request.dependency_kind == 0x242 &&
                        dependency ==
                            (entry.enemy202->entry.request.dependency_flags & 1u ? 0x243u : 0x242u)) {
@@ -472,6 +475,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                                                         entry.enemy202->entry.b.work->room) &&
                          (dependency == 0x20d || dependency == 0x20f || dependency == 0x216 ||
                           dependency == 0x224 || dependency == 0x226 || dependency == 0x22a)) &&
+                       !(r200_live&&gh_enemy_stage8_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room)&&
+                         (dependency==0x23a||dependency==0x22b||dependency==0x204)) &&
                        !(em0b && (dependency == 0x22b || dependency == 0x245)) &&
                        !(r200_live &&
                          gh_enemy_stage5_is_cem00_entry(&entry.enemy202->entry.request,
