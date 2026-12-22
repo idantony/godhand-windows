@@ -898,6 +898,7 @@ static void check_fall_clip_rows(uint8_t *elf,size_t elf_bytes)
 /* Resume the real hurt caller at its input phase through the public frame API.
  * A missing post-frame node cache catches the selected state before any next
  * dodge motion can execute; this is not a direct private-helper invocation. */
+#include "r400_hurt_door_input_fixture.inc"
 static void check_hurt_buffered_evade(const void *elf,size_t elf_bytes)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
@@ -952,6 +953,7 @@ static void check_hurt_buffered_evade(const void *elf,size_t elf_bytes)
 
 int main(int argc,char**argv){C(argc==2||argc==3);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(f,0,SEEK_END));long bytes=ftell(f);C(bytes>52&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)bytes);C(elf&&fread(elf,1,(size_t)bytes,f)==(size_t)bytes);fclose(f);
 check_hurt_buffered_evade(elf,(size_t)bytes);
+check_hurt_door_input(elf,(size_t)bytes);
 test_shot_evade(elf,(size_t)bytes);
 check_fall_clip_rows(elf,(size_t)bytes);
 check_rise_attack_bind(elf,(size_t)bytes);

@@ -422,6 +422,21 @@ static gh_player_frame_status hurt_input_00123938(gh_game_player_frame *s)
    return GH_PLAYER_FRAME_OK;
   }
  }
+ /* Original123A9C/123AA8 branches directly to1244E4 while the
+  * global door/input inhibit is set. It skips the active-input and
+  * auxiliary/dodge reads; a non-idle state executes12BFB8 then clears. */
+ if ((animation & 0x40u) && (w(work + 0x5d8) & 0x02000000u)) {
+   if (w(p + 0x2f4)) {
+     uint32_t pc = 0;
+     const gh_player_frame_status status = gh_game_player_input_cleanup_0012bfb8(b, &pc);
+     if (status)
+       return fail(s, pc ? pc : 0x12bfb8, status);
+     put(p + 0x2f4, 0);
+     s->input_result = 1;
+   } else
+     s->input_result = 0;
+   return GH_PLAYER_FRAME_OK;
+ }
  if(animation&0x10u){
   if(!b->idle_input||!b->idle_input_bindings||
      (!(animation&0x40u)&&(w(work+0x5d8)&0x02000000u)))

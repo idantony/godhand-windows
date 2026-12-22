@@ -10231,9 +10231,25 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
   * distance enabled, 375248/4C write the same attenuated +10 to both
   * levels before 2CE6D0 applies +68. Bypassed curves retain both levels. */
  const int fade_start=v->info.pending&&(env->system_flags_5e4&0x08000000u);
+ /* The original EM10 local attack/recovery SES uses85, not04. Its
+  * captured native SEQ/resource and bank still own a newly queued cue
+  * when a door starts fading. Preserve the authored flags and +68 mix. */
+ const int r400_local_fade =
+     v->registered_finite_voice && v->finite_source_known && v->model && v->model->work &&
+     v->model->work->room == 0x400 && v->attached_room == 0x400 && v->requested_bank > 0 &&
+     v->requested_bank == v->info.bank &&
+     ((v->requested_program == 4 || v->requested_program == 6) ||
+      (v->requested_program == 16 || v->requested_program == 10 || v->requested_program == 11)) &&
+     gh_enemy_entry_model_has_registered_resource(v->model) &&
+     gh_enemy_r400_em10_model(&v->model->enemy_entry->request, w(v->model->root.bytes + 0x564), NULL) &&
+     finite_voice_owner(s, v, v->finite_resource, v->finite_resource_bytes) &&
+     /* 2CBF78 consumed the first descriptor's variation bit100. */
+     (w(v->descriptor + 32) & 0xfeffu) == (v->flags18 & ~0x80100u);
+
  if(fade_start&&(!combat||!v->source_owner||!v->model||v->model->native_identity!=v->model||
     !v->model->bound||!env->gain68_known||v->external_channels||v->info.position_mode!=2||
-    (v->flags18&~0x80101u)!=4u||
+    ((v->flags18&~0x80101u)!=4u&&
+     !(r400_local_fade&&(v->flags18&~0x80101u)==0x84u))||
     ((h(v->descriptor+0xe)&1u)&&h(v->descriptor+0x10)!=h(v->descriptor+0x12))))
   return unsupported(s,entry);
  if((!combat&&!v->emad_loop&&!v->ts_environment&&(v->flags18!=4||v->flags1c!=3))||
@@ -10352,6 +10368,24 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  const uint8_t *actor=v->model->root.bytes;
  const unsigned kind=h(actor+0x2fe);
  const unsigned room=v->model->work->room;
+ /* Already-submitted CORE29 from the canonical EM10 recovery family
+  * remains a mono command while door fade changes64. No new SEQ/C1 is
+  * issued here; validate the original CORE descriptor and decoded PCM. */
+ if (room == 0x400 && v->attached_room == 0x400 && kind == 0x210 && !v->info.pending &&
+     v->info.native_voice && v->source_owner && !v->requested_bank && !v->info.bank &&
+     v->requested_program == 0x29 && v->info.program == 0x29 && v->part_index == -1 &&
+     !v->external_channels && !v->info.position_mode && v->flags18 == 5 && v->flags1c == 3 &&
+     v->model->native_identity == v->model && v->model->bound && v->model->parts_ready &&
+     gh_enemy_entry_model_has_registered_resource(v->model) &&
+     gh_enemy_r400_em10_model(&v->model->enemy_entry->request, w(actor + 0x564), NULL)) {
+   const uint8_t *p = v->descriptor;
+   return v->info.sample_slot == 30 && v->info.frames == 30060 && v->info.rate == 16000 &&
+          v->info.adsr1 == 0x80ff && v->info.adsr2 == 0x5fc0 && w(p) == 0x00290000u &&
+          w(p + 4) == 0x020b001eu && w(p + 8) == 0x46u && w(p + 12) == 0x00100000u &&
+          w(p + 16) == 0x00500050u && w(p + 20) == 0x005a0040u && w(p + 24) == 0x00800080u &&
+          w(p + 28) == 0x00010000u && w(p + 32) == 5u && w(p + 36) == 0x300u && w(p + 40) == 0xffffu &&
+          !w(p + 44);
+ }
  /* 2CE588 may run on the door fade's first queued walk. Keep this
   * separate from the active 2CEA00 and detach cases. */
  /* A pending R206 step can cross the JMP1 save prompt after climbing.

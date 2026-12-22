@@ -6,13 +6,21 @@
 /* Original registered R400 EMS actors, real SE/PCM. Output is muted; CORE
  * footsteps also execute the original normalized request and real muted PCM. */
 typedef struct {gh_audio_registry*audio;gh_audio_output*output;gh_se_voice_engine*voices;gh_enemy_se_banks*banks;
- gh_sound_control control;gh_dvd_jobs dvd;gh_enemy_actor*actor;unsigned draws,pcm,foot,local16,direct,attacks;int32_t bank;} r400_wake_rig;
+ gh_sound_control control;gh_dvd_jobs dvd;gh_enemy_actor*actor;unsigned draws,pcm,foot,local16,direct,attacks;int32_t bank;int fade_probe;} r400_wake_rig;
 static gh_voice_status r400_wake_env(void*opaque,const float position[4],int update,gh_se_attached_environment*env,uint32_t*pc)
 {
  r400_wake_rig*r=opaque;(void)update;*pc=0;
- *env=(gh_se_attached_environment){.output_mode=1,.gain64_bits=0x3f800000,.gain68_bits=0x3f800000,.gain68_known=1,
-  .se_level_q8=0x5a00,.scene_tables=r->actor->b.actors,.sound_flags_ac=&r->control.flags_ac,.sound_flags_b0=&r->control.flags_b0,
-  .listener_matrix_d0={0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000}};
+ *env = (gh_se_attached_environment){.output_mode = 1,
+                                     .gain64_bits = r->fade_probe ? 0x3f666666 : 0x3f800000,
+                                     .gain68_bits = r->fade_probe ? 0x3f666666 : 0x3f800000,
+                                     .gain68_known = 1,
+                                     .system_flags_5e4 = r->fade_probe ? 0x08000000u : 0,
+                                     .se_level_q8 = 0x5a00,
+                                     .scene_tables = r->actor->b.actors,
+                                     .sound_flags_ac = &r->control.flags_ac,
+                                     .sound_flags_b0 = &r->control.flags_b0,
+                                     .listener_matrix_d0 = {0x3f800000, 0, 0, 0, 0, 0x3f800000, 0, 0, 0, 0,
+                                                            0x3f800000, 0, 0, 0, 0, 0x3f800000}};
  float listener[4]={position[0],position[1]+0.5f,position[2],1};memcpy(env->listener_position_c0,listener,16);return GH_VOICE_OK;
 }
 static gh_voice_status r400_wake_draw(void*opaque,uint32_t*out,uint32_t*pc)
@@ -86,11 +94,16 @@ static gh_actor_motion_status r400_wake_voice(void*opaque,const gh_motion_sound_
   if(invalidated==GH_VOICE_OK)fprintf(stderr,"R400 pending epoch accepted core%d direct%d program%d stamp%u\n",core,direct,request->program,r->actor->entry.request.entry_number);
   C(invalidated!=GH_VOICE_OK);r->actor->entry.resource.source.generation--;
  }
+ const int old_fade = r->fade_probe;
+ r->fade_probe = !core && (request->program == 4 || request->program == 6 || request->program == 10 ||
+                           request->program == 11 || request->program == 16);
  const uint32_t state=word(p+0x2f4);put(p+0x2f4,0);
  C(!gh_se_voice_update(r->voices)&&!gh_se_voice_query(r->voices,*handle,&info)&&!info.pending&&info.native_voice&&info.attached_model==request->model);
+ r->fade_probe=old_fade;
  put(p+0x2f4,state);r->pcm++;if(direct)r->direct++;else if(!core&&request->program==16)r->local16++;else if(!core)r->attacks++;
  C(!gh_se_voice_abort_attached_owner(r->voices,r));return GH_ACTOR_MOTION_OK;
 }
+#include "r400_core29_door_fade_fixture.inc"
 #include "r400_front_hit_fixture.inc"
 static void verify_r400_wake_paths(gh_disc*disc,gh_enemy_actor*a,gh_title_player_view*player,const gh_bundle*room,
  gh_scene_nearcheck*nav,gh_scene_at_manager*at,const gh_object_opacity_environment*opacity,const uint8_t*elf,size_t elf_bytes)
@@ -108,6 +121,7 @@ static void verify_r400_wake_paths(gh_disc*disc,gh_enemy_actor*a,gh_title_player
  C(!gh_enemy_se_banks_from_startup(&sb,&rig.banks));gh_boot_work loading=*work;put((uint8_t*)&loading+0x5e4,word((uint8_t*)&loading+0x5e4)&~0x20000000u);
  int ready=0;C(!gh_enemy_se_request_002cb278(rig.banks,&loading,(int32_t)word(p+0x564),&rig.bank)&&rig.bank>0);
  for(unsigned poll=0;poll<32&&!ready;poll++)C(!gh_dvd_pump(&rig.dvd)&&!gh_enemy_se_banks_update_002cf440(rig.banks)&&!gh_enemy_se_ready_002cb778(rig.banks,rig.bank,&ready));C(ready);
+ check_r400_core29_door_fade(&rig);
  for(unsigned six_c=0;six_c<2;six_c++)for(unsigned bit=0;bit<2;bit++){
   *a=*old_actor;*init=*old_init;*work=old_work;memcpy(p,old_raw,a->entry.object.view.size);memcpy(player->bytes,old_player,player->size);
   a->entry.b.banks=rig.banks;a->b.entry.banks=rig.banks;m->b.sound=r400_wake_voice;m->b.sound_context=&rig;
