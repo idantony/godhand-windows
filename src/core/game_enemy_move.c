@@ -17864,6 +17864,7 @@ static gh_actor_motion_status advance_throw_wait_00242388(gh_enemy202_move *s,ui
 }
 
 #include "game_enemy_move_r103_pincer.inc"
+#include "game_enemy_move_r700_em0d.inc"
 
 /* Actual23ADB8. R608's authored appearance23 enters68/0;2761B0
  * selects68/4 on a genuine existing actor during fixed-open reentry. */
@@ -18070,6 +18071,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x242388)return advance_throw_wait_00242388(s,p);
     if(s->pending_ai_pc==0x2426a0)return advance_r103_boss_idle_002426a0(s,p);
     if(s->pending_ai_pc==0x246698)return advance_r500_appearance1a_00246698(s,p);
+    if(s->pending_ai_pc==0x227bb0)return advance_r700_em0d_wait_00227bb0(s,p);
     if(s->pending_ai_pc==0x247050)return advance_r601_shield93_00247050(s,p);
     if(s->pending_ai_pc==0x23f028)return advance_substate71_0023f028(s,p);
     if(s->pending_ai_pc==0x20fbb8)return advance_substate1_0020fbb8(s,p);

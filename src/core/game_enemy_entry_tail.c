@@ -177,7 +177,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
    else if(runtime_dependency==0x204)scale=0x3f99999a; /*202A78.*/
   }
   if (gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) {
-    if (runtime_dependency == 0x224 || runtime_dependency == 0x209)
+    if (runtime_dependency == 0x224 || runtime_dependency == 0x209 || runtime_dependency == 0x20d)
       scale = 0x3f800000; /*42CD80/2029CC.*/
     else if (runtime_dependency == 0x225 || runtime_dependency == 0x24d)
       scale = 0x3f99999a; /*42CD84/202AD8.*/

@@ -423,6 +423,11 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                        !(r200_live && kind == 0x225 && dependency == 0x204) &&
                        !(r200_live && (dependency == 0x201 || dependency == 0x205 || dependency == 0x206 ||
                                        dependency == 0x240 || dependency == 0x24a)) &&
+                       !(r200_live &&
+                         gh_enemy_stage7_is_cem00_entry(&entry.enemy202->entry.request,
+                                                        entry.enemy202->entry.b.work->room) &&
+                         (dependency == 0x20d || dependency == 0x20f || dependency == 0x216 ||
+                          dependency == 0x224 || dependency == 0x226 || dependency == 0x22a)) &&
                        !(em0b && (dependency == 0x22b || dependency == 0x245)) &&
                        !(r200_live &&
                          gh_enemy_stage5_is_cem00_entry(&entry.enemy202->entry.request,

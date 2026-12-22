@@ -40,6 +40,9 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x278:first=0x1fb0;break; /* 42D4C0 ->20378C */
    }
    if(gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x224)first=0x1560; /*42D548->203818.*/
+   const int r700_app7=e->b.work->room==0x700&&e->request.object_kind==0x276&&
+      e->request.appearance==7&&word(p,0x564)==0x20d&&gh_enemy_stage7_is_cem00_entry(&e->request,0x700);
+   if(r700_app7)first=0x1eac; /*42D6DC ->203DC4:20D selects1EAC/1EB0.*/
    /* 20394C indexes the runtime dependency, then 203A20 sets detail 1.
     * Appearance 2 instead takes the independent 203C38 selector. */
    if(e->request.appearance==4){
@@ -76,7 +79,19 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);
    if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x210)b=a; /*203864 delay-slot copies s0 to s1.*/
-   substate=gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==29?0x93:late?late->state:gh_enemy214_is_r608_entry(&e->request,e->b.work->room)?0x68:(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==0x1a)?0x90:gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
+   substate =
+       r700_app7                                                                                     ? 0x26
+       : gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room) && e->request.appearance == 29 ? 0x93
+       : late                                                    ? late->state
+       : gh_enemy214_is_r608_entry(&e->request, e->b.work->room) ? 0x68
+       : (gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) && e->request.appearance == 0x1a)
+           ? 0x90
+       : gh_enemy278_is_r303_partner(&e->request, e->b.work->room) ? 0x7b
+       : e->request.appearance == 6                                ? 2
+       : e->request.appearance == 12                               ? 0x74
+       : e->request.appearance == 14                               ? 0x7c
+       : e->request.appearance == 2                                ? 0x71
+                                                                   : 1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
