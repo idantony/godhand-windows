@@ -10,11 +10,11 @@ the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
-A separate assisted Windows test collected all three cards in R701 and
-removed the door seal. A CPU replay followed the same door into R704,
-went through the ending and returned to R100. Ordinary play through
-the campaign remains unverified.
-[Gate captures, retry and test assists](docs/PROGRESS.md#three-cards)
+An assisted Windows test now shows all three opponents in R805 taking
+lethal hits. The CPU replay followed the unlocked door into R800. A longer
+test reached R100 with three direct jumps. Ordinary play through the
+campaign remains unverified.
+[Trio fight, retry and route limits](docs/PROGRESS.md#trio-door)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -719,10 +719,9 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
-另一次 Windows 辅助测试在 R701 收齐三张卡并解除门上的封印。
-无画面回放通过这扇门进入 R704，经过结局回到 R100。
-目前仍未验证普通操作连续通关。
-[画面核对、死亡重试与辅助条件](docs/PROGRESS.md#three-cards)
+Windows 辅助测试已验证 R805 三名对手受击倒地，无画面回放通过解锁的房门进入 R800。
+另一趟长回放借助三处直接跳转抵达 R100。普通操作连续通关仍待验证。
+[三人战、续关与测试范围](docs/PROGRESS.md#trio-door)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

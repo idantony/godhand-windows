@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 8 trio and live exits, source dd28227d
+
+Reproduce R805 with a protected player and low enemy HP, then run the
+same checkpoint with player HP at one and protection off. Separate
+the first lethal hit, the continue debit and the first post-retry move.
+Test the original door callback before and after the seal drops. A
+scripted request at room tick 486 failed and one at 548 reached R800.
+The Windows state comparison ends before unload.
+
+For the R702 route, prioritize R803 and R802. These exits still had
+three and eight live opponents respectively. Record premarked rows,
+HP transitions, missing samples, indexed jumps and living actors at
+exit separately. Replay a second timing to expose incidental body hits.
+Keep debug assists in the private harness and verify the production
+build independently.
+
 ## Stage 7 roster and Stage 8 entrances, source 8c1db026
 
 The R701 test now loads the room without pre-marking any of its 23 rows.

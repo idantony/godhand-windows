@@ -2,6 +2,372 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T13:36:28.523649+00:00",
+    "full_verification_source": "dd28227d48469e4614a9287db3fe6bed0a81285c",
+    "replay_source": "dd28227d48469e4614a9287db3fe6bed0a81285c",
+    "native_tests_passed": 562,
+    "native_steps_passed": 1617,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 585,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "The R805 CPU and Windows samples and the R702 route used this source with private test controls. The earlier R701 graphics run is separate.",
+    "ordinary_new_game": "Recorded input reproduced the opening fight on a fresh profile. Ordinary play through the campaign remains unverified.",
+    "assisted_route": {
+      "start": "Private R702 checkpoint",
+      "cap": 14300,
+      "final_room": "R100",
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "door_callbacks": 8,
+      "rejected_or_missing_door_callbacks": [],
+      "assistance": "Player protection, enemy HP edits, positioning, input and timing controls, RNG replay, selected waves, shortened waits and scripted exits. Enemies were still alive at the R802 and R803 exits.",
+      "masked_by_room": {},
+      "indexed_jump_attempts": 3,
+      "door_observations": [
+        {
+          "room": "R802",
+          "jump": 0,
+          "delay": 96,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 4567,
+          "room_epoch": 7,
+          "positive_hp_stamps": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "room": "R800",
+          "jump": 1,
+          "delay": 96,
+          "result": 0,
+          "pc": "00000000"
+        },
+        {
+          "room": "R804",
+          "jump": 1,
+          "delay": 740,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 5522,
+          "room_epoch": 9,
+          "positive_hp_stamps": [],
+          "indexed": true
+        },
+        {
+          "room": "R800",
+          "jump": 3,
+          "delay": 320,
+          "result": 0,
+          "pc": "00000000"
+        },
+        {
+          "room": "R805",
+          "jump": 1,
+          "delay": 548,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 6356,
+          "room_epoch": 11,
+          "positive_hp_stamps": []
+        },
+        {
+          "room": "R800",
+          "jump": 5,
+          "delay": 544,
+          "result": 0,
+          "pc": "00000000"
+        },
+        {
+          "room": "R803",
+          "jump": 1,
+          "delay": 174,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 6851,
+          "room_epoch": 13,
+          "positive_hp_stamps": [
+            0,
+            1,
+            2
+          ],
+          "indexed": true
+        },
+        {
+          "room": "R800",
+          "jump": 7,
+          "delay": 768,
+          "result": 0,
+          "pc": "00000000",
+          "indexed": true
+        }
+      ],
+      "consecutive_zero_hp": 23,
+      "unmasked_without_samples": [],
+      "observed_by_room": {
+        "R701": {
+          "placements": 23,
+          "masked": 0,
+          "samples": 6588,
+          "stamps": [
+            0,
+            1,
+            2,
+            4,
+            5,
+            6,
+            10,
+            11,
+            63
+          ]
+        },
+        "R702": {
+          "placements": 12,
+          "masked": 0,
+          "samples": 3950,
+          "stamps": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        "R703": {
+          "placements": 1,
+          "masked": 0,
+          "samples": 374,
+          "stamps": [
+            0
+          ]
+        },
+        "R704": {
+          "placements": 1,
+          "masked": 0,
+          "samples": 323,
+          "stamps": [
+            0
+          ]
+        },
+        "R800": {
+          "placements": 0,
+          "masked": 0,
+          "samples": 0,
+          "stamps": []
+        },
+        "R801": {
+          "placements": null,
+          "masked": 0,
+          "samples": 40,
+          "stamps": [
+            0
+          ]
+        },
+        "R802": {
+          "placements": 17,
+          "masked": 0,
+          "samples": 1242,
+          "stamps": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            63
+          ]
+        },
+        "R803": {
+          "placements": 3,
+          "masked": 0,
+          "samples": 537,
+          "stamps": [
+            0,
+            1,
+            2
+          ]
+        },
+        "R804": {
+          "placements": 1,
+          "masked": 0,
+          "samples": 744,
+          "stamps": [
+            0
+          ]
+        },
+        "R805": {
+          "placements": 3,
+          "masked": 0,
+          "samples": 1566,
+          "stamps": [
+            0,
+            1,
+            2
+          ]
+        },
+        "R806": {
+          "placements": null,
+          "masked": 0,
+          "samples": 587,
+          "stamps": [
+            0
+          ]
+        }
+      },
+      "key_gate_visits": [
+        {
+          "visit": 1,
+          "room": "R701",
+          "ledger": [
+            {
+              "offset": 68,
+              "now": 1
+            },
+            {
+              "offset": 68,
+              "now": 2
+            },
+            {
+              "offset": 68,
+              "now": 3
+            }
+          ],
+          "presses": [
+            {
+              "after_native_tick": 3423,
+              "keys": 3
+            },
+            {
+              "after_native_tick": 3663,
+              "keys": 0
+            }
+          ],
+          "progress": [
+            {
+              "local_tick": 750,
+              "keys": 3,
+              "deposited": 0,
+              "flags": "00000000"
+            },
+            {
+              "local_tick": 800,
+              "keys": 3,
+              "deposited": 0,
+              "flags": "00000000"
+            },
+            {
+              "local_tick": 850,
+              "keys": 3,
+              "deposited": 0,
+              "flags": "00000000"
+            }
+          ],
+          "deposit_confirmed": false
+        }
+      ]
+    },
+    "focused_checks": {
+      "r805": {
+        "gpu_matched": {
+          "start": 705,
+          "end": 1283,
+          "ticks": 579,
+          "ignored_fields": []
+        },
+        "captures": 8,
+        "renderer_errors": {
+          "host_error": 0,
+          "renderer_error": 0,
+          "world_gpu_error": 0,
+          "effect_post_error": 0,
+          "window_error": 0
+        },
+        "transitions": [
+          {
+            "room": "R805",
+            "tick": 1000,
+            "stamp": 1,
+            "dependency": 524
+          },
+          {
+            "room": "R805",
+            "tick": 1001,
+            "stamp": 2,
+            "dependency": 524
+          },
+          {
+            "room": "R805",
+            "tick": 1002,
+            "stamp": 0,
+            "dependency": 591
+          }
+        ],
+        "early_request": {
+          "room": "R805",
+          "jump": 1,
+          "delay": 486,
+          "result": 3,
+          "pc": "002C2078",
+          "sample_tick": 1190,
+          "room_epoch": 2,
+          "positive_hp_stamps": []
+        },
+        "late_request": {
+          "room": "R805",
+          "jump": 1,
+          "delay": 548,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 1252,
+          "room_epoch": 2,
+          "positive_hp_stamps": []
+        },
+        "cpu_final_room": "R800",
+        "assistance": "Moved the player between targets, set each target to 1 HP and injected attack input. Invoked the room door callback on a schedule. The GPU run stopped before unloading."
+      },
+      "r805_retry": {
+        "player_start_hp": 1,
+        "restored_hp": 100,
+        "continue_count": 1,
+        "first_unhandled_pc": "00213710",
+        "tick": 1506
+      }
+    },
+    "gpu_opening": {
+      "room": "R100",
+      "ticks": 7842,
+      "presented_scene_frames": 7665,
+      "muted": true,
+      "hidden": true,
+      "input": "recorded controller",
+      "profile": "fresh",
+      "identical_capture_files": 14
+    }
+  },
+  "milestone_61273a9b": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T11:56:23.109736+00:00",
     "full_verification_source": "61273a9b9346d5521cf6985bdb307119844e7539",
     "replay_source": "61273a9b9346d5521cf6985bdb307119844e7539",

@@ -5,6 +5,51 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="trio-door"></a>
+## 2026-12-22 · R805 trio and door / R805 三人战与房门
+
+On `dd28227d`, 562 standard and 23 optional tests passed. All 11 Windows
+targets built. A fresh profile reproduced the opening fight with recorded
+input. All 14 capture files matched the previous run byte for byte.
+
+**R805.** A private test moved the protected player between the three
+opponents, lowered each target to 1 HP and supplied attack input. The game
+registered the hits. HP fell to zero on ticks 1000, 1001 and 1002. The
+script requested the normal door callback in two runs. At room tick 486
+the door still refused entry. At 548 it opened and the CPU run entered
+R800. Eight Windows captures cover the encounter. All recorded fields
+matched the CPU replay for ticks 705–1283, ending before room unload.
+
+**Retry.** With protection off and the player at 1 HP, a hit led to
+a restart in R805 with 100 HP and one continue. This build stopped at
+`00213710` on tick 1506, just after control returned.
+
+**Route limits.** A separate 14,300-tick CPU replay from R702 reached
+R100 with 23 observed enemy HP transitions to zero. No enemy placements
+were marked dead in advance. The R701 sample included nine distinct
+actors from 23 placement rows. Of eight scripted exits, three selected a
+destination directly. Eight opponents still had HP in R802 and three in
+R803. This route used health, positioning, timing, random state and wave
+controls. Ordinary play through the campaign remains unverified.
+
+`dd28227d` 通过 562 项常规测试和 23 项选测，11 个 Windows 目标构建成功。
+使用新档和录制输入复跑开场战斗，14 份画面文件与上次逐字节一致。
+
+**R805 三人战。** 测试脚本锁住玩家血量，依次将玩家移动到三名对手身边，
+把目标降到 1 HP 并输入攻击。游戏判定命中，三名敌人在第 1000、1001、
+1002 帧先后归零。两次测试都调用原开门流程，房间第 486 帧仍拒绝开门，
+第 548 帧放行，无画面回放随后进入 R800。Windows 版共截取 8 个画面，
+第 705 至 1283 帧的全部记录字段与无画面回放一致，图形测试止于卸载房间前。
+
+**战败续关。** 关闭锁血并把玩家降至 1 HP 后，玩家受击死亡，续关计数加一，
+在原房间恢复到 100 HP。该版本在恢复控制后的第 1506 帧停于 `00213710`。
+
+**测试范围。** 从 R702 出发的另一趟无画面回放运行 14,300 帧后抵达 R100，
+共记录到 23 次敌人血量归零。没有预先把敌人标为死亡。R701 有 23 条配置，
+实际采样到 9 名不同角色。脚本触发 8 次出口，其中 3 次直接选择目的地。
+离开 R802 时仍有 8 名敌人存活，R803 还有 3 名。回放使用了血量、位置、
+时序、随机状态和出敌控制。普通操作连续通关仍待验证。
+
 <a id="three-cards"></a>
 ## 2026-12-22 · Three cards and a retry / 三卡门与死亡重试
 
