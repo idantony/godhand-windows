@@ -58,6 +58,126 @@ static uint32_t authored_award(const uint8_t *rel, unsigned stage, unsigned coun
   T(0);
   return 0;
 }
+/* Oracle reads the actual REL records, independently of the native payout. */
+static uint32_t authored_time_award(const uint8_t *rel, unsigned stage, uint32_t ticks, unsigned variant)
+{
+  const uint8_t *r = rel + 0x2cf8 + stage * 0x54;
+  const uint32_t minutes = ticks / 30 / 60;
+  for (unsigned i = 0; i < 4; ++i)
+    if (i == 3 || (int32_t)minutes < (int16_t)count_half(r + 8 * i))
+      return u32(r + 4 + 8 * i) * variant;
+  T(0);
+  return 0;
+}
+static gh_r020_status time_draw(void *context, const gh_id_base *base, const gh_id_draw_job *job,
+                                uint32_t *pc)
+{
+  (void)context;
+  (void)base;
+  (void)job;
+  (void)pc;
+  return GH_R020_OK;
+}
+static void time_confirm_case(gh_game_services *s, count_probe *p, const uint8_t *rel, unsigned stage,
+                              uint32_t ticks, unsigned phase, int pause)
+{
+  uint8_t *w = (uint8_t *)s->b.work, *save = s->b.save.bytes;
+  s->results_state = 1;
+  s->results_phase = (uint16_t)phase;
+  s->results_count_skip_pending = 0;
+  s->results_clear_variant = 2;
+  s->results_time_bonus = 0;
+  s->prepare.global_0061a994 = ticks;
+  w[0x5b7] = (uint8_t)stage;
+  w32(w + 0x1a0, 0x10000000u);
+  w32(save + 0xbbc, 0x12345678u);
+  for (unsigned i = 7; i <= 15; ++i)
+    s->results_entries[i]->seed = 0xfeed0000u + i;
+  float origin;
+  memcpy(&origin, s->results_entries[1]->source + 8, 4);
+  s->results_entries[1]->pos_x = origin + 532.0f;
+  *p = (count_probe){.fail_confirm = (unsigned)pause};
+  const gh_game_mt before = s->b.init->random;
+  const uint32_t money = u32(save + 0x20);
+  uint32_t pc = 0;
+  gh_scene_status status = room_results_confirm_time(s, &pc);
+  if (pause) {
+    T(status == GH_SCENE_UNSUPPORTED && pc == 0x2cb8a0 && s->results_state == 1 &&
+      s->results_phase == phase && s->results_count_skip_pending == 2);
+    T(!s->results_time_bonus && s->results_entries[8]->seed == 0xfeed0008u &&
+      s->results_entries[15]->seed == 0xfeed000fu && u32(save + 0xbbc) == 0x12345678u);
+    w32(w + 0x1a0, 0);
+    status = room_results_confirm_time(s, &pc);
+  }
+  T(!status && s->results_state == 2 && !s->results_phase && !s->results_count_skip_pending);
+  T(p->confirm == (pause ? 2u : 1u) && !p->prefix && !p->tally);
+  T(s->results_entries[8]->seed == ticks / 30 % 60 && s->results_entries[9]->seed == ticks / 30 / 60 % 60 &&
+    s->results_entries[10]->seed == ticks / 30 / 3600);
+  T(s->results_time_bonus == authored_time_award(rel, stage, ticks, 2) &&
+    s->results_entries[15]->seed == s->results_time_bonus);
+  /* REL04D8 stores entry i at +60+4*i; REL0E9C loads +9C: entry15, not7. */
+  T(s->results_entries[7]->seed == 0xfeed0007u);
+  for (unsigned i = 11; i <= 14; ++i)
+    T(s->results_entries[i]->seed == 0xfeed0000u + i);
+  T(s->results_entries[1]->pos_x == origin && u32(save + 0xbbc) == 0x12345678u &&
+    u32(save + 0x20) == money && !memcmp(&before, &s->b.init->random, sizeof(before)));
+}
+static void time_cases(gh_game_services *s, count_probe *p, const uint8_t *rel)
+{
+  /* All nine original records, immediately below/at/above each strict boundary. */
+  const unsigned minutes[] = {0, 29, 30, 31, 59, 60, 61, 89, 90, 91};
+  for (unsigned stage = 0; stage < 9; ++stage)
+    for (unsigned i = 0; i < sizeof(minutes) / sizeof(*minutes); ++i)
+      time_confirm_case(s, p, rel, stage, (minutes[i] * 60 + 59) * 30 + 29, 1, i == 2);
+  time_confirm_case(s, p, rel, 8, UINT32_MAX, 2, 1);
+  time_confirm_case(s, p, rel, 7, 0, 3, 1);
+  /* Exercise actual phase0 -> heading/phase1 -> paused cue dispatch, then retry
+   * without Cross. The pending branch must not replay prefix or slide again. */
+  uint16_t screen = 15;
+  s->b.screen_state_5cae40 = &screen;
+  s->b.title_callbacks.draw_entry = time_draw;
+  s->results_state = 1;
+  s->results_phase = s->results_count_skip_pending = 0;
+  s->prepare.global_0061a994 = 123456;
+  ((uint8_t *)s->b.work)[0x5b7] = 7;
+  w32((uint8_t *)s->b.work + 0x1a0, 0x10000000u);
+  w32(s->b.save.bytes + 0xbbc, 55);
+  float origin;
+  memcpy(&origin, s->results_entries[1]->source + 8, 4);
+  s->results_entries[1]->pos_x = origin + 532.0f;
+  *p = (count_probe){.fail_confirm = 1};
+  uint32_t pc = 0;
+  T(room_results_move(s, &pc) == GH_SCENE_UNSUPPORTED && pc == 0x2cb8a0 && s->results_phase == 1 &&
+    s->results_count_skip_pending == 2 && p->prefix == 1 &&
+    s->results_entries[1]->pos_x == origin + 452.0f);
+  w32((uint8_t *)s->b.work + 0x1a0, 0);
+  T(!room_results_move(s, &pc) && s->results_state == 2 && !s->results_phase &&
+    !s->results_count_skip_pending && p->prefix == 1 && p->confirm == 2 &&
+    u32(s->b.save.bytes + 0xbbc) == 55);
+  /* Natural completion alone adds raw ticks once; a later confirm in phase3
+   * may finalize the display but must not add them again. */
+  s->results_state = 1;
+  s->results_phase = 2;
+  s->prepare.global_0061a994 = 30 * 5 + 17;
+  s->results_entries[8]->seed = 0;
+  s->results_entries[9]->seed = 0;
+  s->results_entries[10]->seed = 0;
+  room_results_count_time(s);
+  T(s->results_phase == 2 && s->results_entries[8]->seed == 5 && u32(s->b.save.bytes + 0xbbc) == 55);
+  room_results_count_time(s);
+  T(s->results_phase == 3 && u32(s->b.save.bytes + 0xbbc) == 55 + 30 * 5 + 17);
+  w32((uint8_t *)s->b.work + 0x1a0, 0x10000000u);
+  *p = (count_probe){0};
+  T(!room_results_confirm_time(s, &pc) && s->results_state == 2 &&
+    u32(s->b.save.bytes + 0xbbc) == 55 + 30 * 5 + 17 && p->confirm == 1);
+  /* Phase4 has finished naturally and ignores Cross. */
+  s->results_state = 1;
+  s->results_phase = 4;
+  *p = (count_probe){0};
+  T(!room_results_confirm_time(s, &pc) && s->results_state == 1 && s->results_phase == 4 && !p->calls &&
+    !s->results_count_skip_pending);
+  s->b.screen_state_5cae40 = NULL;
+}
 static void confirm_case(gh_game_services *s, count_probe *p, const uint8_t *rel, int npc, unsigned count,
                          unsigned phase, int pause)
 {
@@ -191,6 +311,7 @@ int main(int argc, char **argv)
   for (unsigned i = 0; i < 34; i++)
     T(!gh_id_base_get_work_002aa410(runtime, &s->results_base, i, s->results_entries + i, &original) &&
       !original);
+  time_cases(s, &probe, rel);
   const unsigned thresholds[] = {0, 1, 3, 4, 9, 10, 15, 16, 65535};
   for (unsigned i = 0; i < sizeof(thresholds) / sizeof(*thresholds); i++)
     confirm_case(s, &probe, rel, 0, thresholds[i], 1, 0);

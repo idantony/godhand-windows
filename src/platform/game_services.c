@@ -965,11 +965,10 @@ static gh_scene_status room_results_init(void *context,uint32_t *frontier)
  * The nine 0x54-byte award records at REL2CF8 are identical. */
 static void room_results_time_award(gh_game_services *s)
 {
- const uint32_t ticks=s->prepare.global_0061a994;
  const uint32_t minutes=s->results_entries[9]->seed+60*s->results_entries[10]->seed;
  const uint32_t payout=minutes<30?10000u:minutes<60?5000u:minutes<90?3000u:0;
  s->results_time_bonus=payout*s->results_clear_variant;
- w32(s->b.save.bytes+0xbbc,u32(s->b.save.bytes+0xbbc)+ticks);
+
 }
 
 static void room_results_count_time(gh_game_services *s)
@@ -985,6 +984,8 @@ static void room_results_count_time(gh_game_services *s)
  }
  if(completed){
   room_results_time_award(s);
+  /* Only natural completion reaches REL D5C (addAllStageTime). */
+  w32(s->b.save.bytes+0xbbc,u32(s->b.save.bytes+0xbbc)+s->prepare.global_0061a994);
   s->results_phase=3;
  }
 }
@@ -1358,6 +1359,34 @@ static gh_scene_status room_results_finish_save(gh_game_services *s,uint32_t *fr
  return GH_SCENE_OK;
 }
 
+/* R021 REL D98..EC0. A confirm during the heading or count fills in
+ * the final time. Preserve a pending sound without advancing the count twice. */
+static gh_scene_status room_results_confirm_time(gh_game_services *s, uint32_t *frontier)
+{
+  const uint8_t *work = (const uint8_t *)s->b.work;
+  if (s->results_count_skip_pending != 2) {
+    if (s->results_state != 1 || !s->results_phase || s->results_phase >= 4 ||
+        !(u32(work + 0x1a0) & 0x10000000u))
+      return GH_SCENE_OK;
+    s->results_count_skip_pending = 2;
+  }
+  const gh_scene_status status = room_results_effect(s, 0x15e, frontier);
+  if (status)
+    return status;
+  const uint32_t seconds = s->prepare.global_0061a994 / 30;
+  s->results_entries[8]->seed = seconds % 60;
+  s->results_entries[9]->seed = seconds / 60 % 60;
+  s->results_entries[10]->seed = seconds / 3600;
+  room_results_time_award(s);
+  s->results_entries[15]->seed = s->results_time_bonus;
+  gh_id_entry *heading = s->results_entries[1];
+  memcpy(&heading->pos_x, heading->source + 8, sizeof(heading->pos_x));
+  s->results_count_skip_pending = 0;
+  s->results_phase = 0;
+  s->results_state = 2;
+  return GH_SCENE_OK;
+}
+
 static gh_scene_status room_results_move(void *context,uint32_t *frontier)
 {
  gh_game_services *s=context;
@@ -1373,6 +1402,9 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
   if(!clears&&(u32(work+0x59c)&0x40000u))clears=1;
   s->results_clear_variant=clears?2:1;
   s->results_state=1;
+ }else if(s->results_state==1&&s->results_count_skip_pending==2){
+  const gh_scene_status status=room_results_confirm_time(s,frontier);
+  if(status)return status;
  }else if(s->results_state==1&&s->results_phase<2){
   if(s->results_phase==0){
    *frontier=0x2cb8a0;
@@ -1382,6 +1414,8 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
    s->results_phase=1;
   }
   room_results_slide_heading(s,1);
+  const gh_scene_status status=room_results_confirm_time(s,frontier);
+  if(status)return status;
  }else if(s->results_state==1){
   const uint8_t *work=(const uint8_t *)s->b.work;
   if(!gh_game_stage_route(work[0x5b7])){
@@ -1393,9 +1427,8 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
   case 4:++s->results_state;s->results_phase=0;break;
   default:*frontier=0x0b38;s->frontier_module_code=1;return GH_SCENE_UNSUPPORTED;
   }
-  if(u32(work+0x1a0)&0x10000000u){
-   *frontier=0x0d98;s->frontier_module_code=1;return GH_SCENE_UNSUPPORTED;
-  }
+  const gh_scene_status status=room_results_confirm_time(s,frontier);
+  if(status)return status;
  }else if(s->results_state==2||s->results_state==3){
   const gh_scene_status status=room_results_count_continue_or_npc(s,frontier);
   if(status)return status;

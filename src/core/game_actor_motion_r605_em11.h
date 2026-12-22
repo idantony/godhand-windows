@@ -76,7 +76,7 @@ static inline int gh_r605_em11_bound_air(const gh_actor_motion *m)
   return m && m->bound && m->complete && m->sequence_valid &&
          gh_r605_em11_air_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
                                      m->blend_frames, m->flags) &&
-         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, m->flags);
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0);
 }
 /*23C1A4/23CF90 select the fixed F94 pair without MT. */
 static inline int gh_r605_em11_wait_pair(const gh_actor_motion *m)
