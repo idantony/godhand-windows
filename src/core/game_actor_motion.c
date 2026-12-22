@@ -19,6 +19,7 @@
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
+#include "game_enemy_3031.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_card_air.h"
@@ -2350,6 +2351,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(gh_enemy3031_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_step_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2892,6 +2894,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(gh_enemy3031_motion_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 2151E8 seeks four samples into 205's variant-zero rear evade. */
  if(start_bits==0x40800000u&&blend_frames==3&&flags==0x40&&b&&b->model&&b->model->enemy_entry&&

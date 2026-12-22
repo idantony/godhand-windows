@@ -1,4 +1,5 @@
 #include "game_actor_model_trans.h"
+#include "game_enemy_3031.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
@@ -49,7 +50,9 @@ static gh_actor_model_status suppress(gh_actor_trans_call*c,uint32_t entry,int*o
   entry=0x14b470;
  }
  else if(entry==0x2684a0||entry==0x288d40||
-         (entry==0x28e9d0&&word(p+0x214)==0x44a528u)){
+         (entry==0x28e9d0&&word(p+0x214)==0x44a528u)||
+         (((entry==0x2798d0&&word(p+0x214)==0x447d48u)||
+           (entry==0x277f18&&word(p+0x214)==0x447ba0u))&&gh_enemy3031_model_owner(c->model))){
   /* cEmAD's +30 predicate uses the enemy gate sequence in 28E9D0. */
   if(flags&0x40000000u){*out=1;return GH_ACTOR_MODEL_OK;}
   enemy_debug_hidden=(word(w+0x58c)&0x00400000u)!=0;
@@ -69,6 +72,9 @@ static gh_actor_model_status shadow_prefix(gh_actor_trans_call*c,uint32_t*f){
  const uint8_t*p=c->model->root.bytes;const gh_boot_work*w=c->bindings.work;if(word((const uint8_t*)w+0x5e0)&0x400000u)return GH_ACTOR_MODEL_OK;
  if(c->model->root.size<0x4ac)return GH_ACTOR_MODEL_BOUNDS;
  if((word(p+0x4a8)&0x80000000u)!=0||(word(p+0x250)&2u))return GH_ACTOR_MODEL_OK;float alpha=value(p+0x24c);if(!isfinite(alpha))return stop(f,0x14efa8,GH_ACTOR_MODEL_UNSUPPORTED);if(alpha<=.3f)return GH_ACTOR_MODEL_OK;
+ /* Original14F054/14F060 return for NULL shadow packets. The3031
+  * factory/Init captures that constructor branch as a native companion. */
+ if(gh_enemy3031_shadow_absent(c->model))return GH_ACTOR_MODEL_OK;
  /* 44C/450 removedguestwords are not NULL evidence. */
  const gh_player_shadow*s=c->bindings.shadow;if(!s||!s->initialized||!s->object||s->object->bytes!=p||!s->packets[0]||!s->packets[1]||!s->pattern_original)return stop(f,0x14efa8,GH_ACTOR_MODEL_UNSUPPORTED);
  uintptr_t base=(uintptr_t)p,first=(uintptr_t)s->packets[0],second=(uintptr_t)s->packets[1];size_t size=c->model->root.size;

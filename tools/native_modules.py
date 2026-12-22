@@ -277,6 +277,7 @@ NATIVE_MODULES = [("qa_cpu_actor_timing", "src/core/qa_cpu_actor_timing.c"), ("r
                ("game_enemy_retire", "src/core/game_enemy_retire.c"),
                ("game_enemy_entry", "src/core/game_enemy_entry.c"),
                ("game_enemy_2ad", "src/core/game_enemy_2ad.c"),
+               ("game_enemy_3031", "src/core/game_enemy_3031.c"),
                ("game_enemy_entry_tail", "src/core/game_enemy_entry_tail.c"),
                ("game_enemy_factory", "src/core/game_enemy_factory.c"),
                ("game_enemy_finalize", "src/core/game_enemy_finalize.c"),

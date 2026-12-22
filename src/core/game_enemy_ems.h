@@ -15,6 +15,7 @@ extern "C" {
 
 typedef struct gh_enemy_ems gh_enemy_ems;
 struct gh_enemy2ad_init_tail;
+struct gh_enemy3031;
 
 typedef struct {
     gh_enemy_actor_bindings actor;
@@ -60,6 +61,7 @@ typedef struct {
     unsigned physical_row;
     uint8_t held_weapon,devil;
     gh_enemy2a2_virtual_init *enemy2a2;
+    struct gh_enemy3031 *enemy3031;
     gh_enemy_weapon_init *weapon;
     gh_enemy_other_move *other_move;
     gh_id_base **marker_id;
@@ -127,6 +129,8 @@ int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *,uint32_t,
  const gh_object_view *resource);
 void gh_enemy_ems_end_em27_escape(gh_enemy_ems *,const gh_title_player_view *player);
 
+gh_actor_motion_status gh_enemy_ems_move_3031(gh_enemy_ems *,uint32_t,const gh_title_player_view *,
+ gh_frame_random *,gh_motion_sound_consumer,void *,uint32_t *);
 gh_actor_motion_status gh_enemy_ems_move_2ad_0028e420(gh_enemy_ems *,uint32_t,
     const gh_object_opacity_environment *,const void *,size_t,const gh_se_voice_engine *,
     gh_motion_sound_consumer,void *,uint32_t *);

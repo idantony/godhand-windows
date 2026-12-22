@@ -1,4 +1,5 @@
 #include "game_actor_render.h"
+#include "game_enemy_3031.h"
 #include "game_enemy_marker_quad.h"
 #include <string.h>
 #include <math.h>
@@ -293,7 +294,8 @@ static gh_actor_model_status invoke(void *context,const gh_actor_trans_request *
    .camera=b->camera,.world_light=b->light,.actors=b->actors,.up_owner=b->up_owner,
    .pivot_owner=b->pivot_owner,.templates=b->templates,.emit=b->emit_shadow,
    .emit_context=b->emit_context,.ray=b->ray,.ray_context=b->ray_context,.policy=b->policy};
-  gh_actor_model_status status=gh_actor_shadow_draw_0014efa8(&c->shadow,&shadow,f);
+  gh_actor_model_status status=gh_enemy3031_shadow_absent(c->model)?GH_ACTOR_MODEL_OK:
+      gh_actor_shadow_draw_0014efa8(&c->shadow,&shadow,f);
   if(status||r->entry==0x14efa8)return status;
   return gh_enemy_marker_after_shadow_0028edd0(c,f);
  }

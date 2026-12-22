@@ -4,6 +4,7 @@
 #include "game_enemy_r400_dead_retire.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_2ad.h"
+#include "game_enemy_3031.h"
 #include "game_effect_create.h"
 #include "game_actor_external_parent.h"
 #include "game_enemy_retire.h"
@@ -42,6 +43,7 @@ typedef struct {
     gh_enemy_timers retiring_weapon;
     ems_2a2 *enemy2a2;
     ems_2ad *enemy2ad;
+    gh_enemy3031 *enemy3031;
     gh_game_title_player *actor;
     uint32_t handle;
     const void *registry_owner;
@@ -415,6 +417,37 @@ static gh_actor_motion_status enter_2a2(ems_entry *slot,const gh_enemy_ems_bindi
     return GH_ACTOR_MOTION_OK;
 }
 
+static gh_actor_motion_status enter_3031(ems_entry *slot, const gh_enemy_ems_bindings *b,
+                                         const gh_enemy_request *request, uint32_t *frontier)
+{
+  gh_enemy3031 *s = slot->enemy3031;
+  int ready = 0;
+  gh_actor_model_status status =
+      gh_enemy_entry_prepare_3031_002905d0(&s->entry, &b->actor.entry, request, &ready);
+  if (status) {
+    *frontier = s->entry.frontier;
+    return model_error(status);
+  }
+  if (!ready)
+    return GH_ACTOR_MOTION_OK;
+  if (!s->stage)
+    s->shadow_constructor_empty = 1; /*14EA10 NULL44C; neither derivedInit calls14EF50.*/
+  int returned = 0;
+  status = gh_enemy3031_initialize(s, &b->actor, &returned);
+  if (status) {
+    *frontier = s->frontier;
+    return model_error(status);
+  }
+  if (!returned) {
+    *frontier = 0x290770;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  slot->actor = &s->entry.object;
+  slot->handle = s->entry.handle;
+  slot->registry_owner = &s->entry;
+  return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status enter_2ad(ems_entry *slot,const gh_enemy_ems_bindings *bindings,
     const gh_enemy_request *request,uint32_t *frontier)
 {
@@ -577,7 +610,7 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
             room,index,bindings->actor.numeric_policy,&request,&spawn_row,&saved,frontier);
         if(error)return error;
         if(!spawn_row){
-            if(entry->enemy202||entry->enemy2a2||entry->enemy2ad)return GH_PLACE_BUSY;
+            if(entry->enemy202||entry->enemy2a2||entry->enemy2ad||entry->enemy3031)return GH_PLACE_BUSY;
             prefix->spawn_cursor++;
             continue;
         }
@@ -609,11 +642,20 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
                 if(!entry->enemy2a2)entry->enemy2a2=calloc(1,sizeof(*entry->enemy2a2));
                 if(!entry->enemy2a2)return GH_PLACE_MEMORY;
                 status=enter_2a2(entry,bindings,&request,frontier);
-            }else if(gh_enemy2ad_is_room_supported_profile(&request,bindings->actor.entry.work->room)){
-                if(!entry->enemy2ad)entry->enemy2ad=calloc(1,sizeof(*entry->enemy2ad));
-                if(!entry->enemy2ad)return GH_PLACE_MEMORY;
-                status=enter_2ad(entry,bindings,&request,frontier);
-            }else return GH_PLACE_UNSUPPORTED;
+            } else if (gh_enemy3031_is_entry(&request, bindings->actor.entry.work->room)) {
+              if (!entry->enemy3031)
+                entry->enemy3031 = calloc(1, sizeof(*entry->enemy3031));
+              if (!entry->enemy3031)
+                return GH_PLACE_MEMORY;
+              status = enter_3031(entry, bindings, &request, frontier);
+            } else if (gh_enemy2ad_is_room_supported_profile(&request, bindings->actor.entry.work->room)) {
+              if (!entry->enemy2ad)
+                entry->enemy2ad = calloc(1, sizeof(*entry->enemy2ad));
+              if (!entry->enemy2ad)
+                return GH_PLACE_MEMORY;
+              status = enter_2ad(entry, bindings, &request, frontier);
+            } else
+              return GH_PLACE_UNSUPPORTED;
             if(status){*detail=status;return motion_error(status);}
             entry->entered=1;
         }
@@ -743,7 +785,7 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
         if(existing){call->stage=2;return GH_PLACE_OK;}
         ems_entry *entry=&owner->entries[index];
         unsigned slot=index;
-        if(entry->enemy202||entry->enemy2a2||entry->enemy2ad||entry->entered){
+        if(entry->enemy202||entry->enemy2a2||entry->enemy2ad||entry->enemy3031||entry->entered){
             /* REL0828 unlinks EM08 stamps 2 and 3 and immediately replaces
              * them. The old objects still occupy their original 30F650
              * nodes until Trans. Keep them intact and allocate the new
@@ -1418,13 +1460,19 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
             out->enemy2a2=&entry->enemy2a2->init;
             out->marker_id=&entry->enemy2a2->init.prefix.base.cockpit_base;
             out->other_move=&entry->other_move;
-        }else if(entry->enemy2ad){
-            out->enemy2ad=&entry->enemy2ad->tail;
-            out->init=entry->enemy2ad->entry.b.init;
-            out->solids=owner->bindings->actor.solids;
-            out->model=&entry->enemy2ad->init.model.model;
-            out->shadow=&entry->enemy2ad->tail.shadow;
-            out->marker_id=&entry->enemy2ad->init.base.cockpit_base;
+        } else if (entry->enemy3031) {
+          out->enemy3031 = entry->enemy3031;
+          out->model = &entry->enemy3031->model.model;
+          out->init = entry->enemy3031->entry.b.init;
+          out->solids = owner->bindings->actor.solids;
+          out->marker_id = &entry->enemy3031->base.cockpit_base;
+        } else if (entry->enemy2ad) {
+          out->enemy2ad = &entry->enemy2ad->tail;
+          out->init = entry->enemy2ad->entry.b.init;
+          out->solids = owner->bindings->actor.solids;
+          out->model = &entry->enemy2ad->init.model.model;
+          out->shadow = &entry->enemy2ad->tail.shadow;
+          out->marker_id = &entry->enemy2ad->init.base.cockpit_base;
         }
         return out->model?GH_PLACE_OK:GH_PLACE_UNSUPPORTED;
     }
@@ -2119,6 +2167,16 @@ gh_actor_motion_status gh_enemy_ems_release_native(gh_enemy_ems **slot,uint32_t 
             gh_actor_motion_status status=gh_enemy_timers_release_native(&entry->retiring_weapon);
             if(status){*frontier=entry->retiring_weapon.frontier;return status;}
         }
+        if (entry->enemy3031) {
+          gh_actor_model_status status =
+              gh_enemy3031_abort_native(entry->enemy3031, &owner->bindings->actor);
+          if (status) {
+            *frontier = entry->enemy3031->frontier;
+            return model_error(status);
+          }
+          free(entry->enemy3031);
+          entry->enemy3031 = NULL;
+        }
         if(entry->enemy2ad){
             gh_actor_motion_status status=release_2ad(entry,owner->bindings->effects_2ad.storage.effects,frontier);
             if(status)return status;
@@ -2149,6 +2207,27 @@ static ems_entry *retire_find(gh_enemy_ems *owner,uint32_t handle)
     for(unsigned i=0;i<EMS_ROWS;i++)
         if(owner->entries[i].entered&&owner->entries[i].handle==handle)return &owner->entries[i];
     return NULL;
+}
+
+gh_actor_motion_status gh_enemy_ems_move_3031(gh_enemy_ems *owner, uint32_t handle,
+                                              const gh_title_player_view *player, gh_frame_random *random,
+                                              gh_motion_sound_consumer sound, void *sound_context,
+                                              uint32_t *frontier)
+{
+  if (!owner || owner->running || owner->closing || !handle || !frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  ems_entry *slot = retire_find(owner, handle);
+  if (!slot || !slot->enemy3031 || !actor_registered(owner, slot))
+    return GH_ACTOR_MOTION_ARGUMENT;
+  gh_enemy3031 *s = slot->enemy3031;
+  if (s->move_returned) {
+    s->move_returned = 0;
+    s->move_stage = 0;
+  }
+  const gh_actor_motion_status result =
+      gh_enemy3031_move(s, &owner->bindings->actor, player, random, sound, sound_context);
+  *frontier = s->frontier;
+  return result;
 }
 
 gh_actor_motion_status gh_enemy_ems_move_2ad_0028e420(gh_enemy_ems *owner,uint32_t handle,
@@ -2186,7 +2265,7 @@ gh_actor_motion_status gh_enemy_ems_2ad_dtor_motion_0028e068(gh_enemy_ems *owner
 static gh_enemy_entry *retire_entry(ems_entry *entry)
 {
     return entry->enemy202?&entry->enemy202->entry:entry->enemy2a2?&entry->enemy2a2->entry:
-        entry->enemy2ad?&entry->enemy2ad->entry:NULL;
+        entry->enemy2ad?&entry->enemy2ad->entry:entry->enemy3031?&entry->enemy3031->entry:NULL;
 }
 
 static gh_actor_motion_status retire_stop(uint32_t *frontier,uint32_t pc)
@@ -2372,6 +2451,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const int ema7=kind==0x2a7&&gh_enemy_ems_ema7_retirement_owner(owner,handle);
         const int ema4=kind==0x2a4&&gh_enemy_ems_ema4_retirement_owner(owner,handle);
         const int ema8=kind==0x2a8&&gh_enemy_ems_ema8_retirement_owner(owner,handle);
+        const int em3031=entry&&entry->enemy3031&&gh_enemy3031_model_retained(&entry->enemy3031->model.model);
         const unsigned hp=bytes[0x54a]|(unsigned)bytes[0x54b]<<8;
         const unsigned request_stamp=actor->request.entry_number;
         const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
@@ -2399,7 +2479,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 && !ema8 && !r200_key &&
+        if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 && !ema8 && !em3031 && !r200_key &&
             !r200_release_all && !r302 && !r303 && !late && !r400_dead && !retired_devil && !street_devil)
           return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
@@ -2555,7 +2635,7 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
     gh_room_pools *pools=actor->b.pools;
     gh_actor_model *model=devil?&actor->initialize.model.model:
         entry->enemy202?&entry->enemy202->entry.initialize.model.model:
-        entry->enemy2a2?&entry->enemy2a2->init.prefix.model.model:&entry->enemy2ad->init.model.model;
+        entry->enemy2a2?&entry->enemy2a2->init.prefix.model.model:entry->enemy3031?&entry->enemy3031->model.model:&entry->enemy2ad->init.model.model;
     if(!call->stage){
         const gh_room_vector *primary,*secondary;
         if(!actor->object.view.bytes||actor->object.view.size<0x300||
@@ -2673,6 +2753,7 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
     free(entry->enemy202);
     free(entry->enemy2a2);
     free(entry->enemy2ad);
+    free(entry->enemy3031);
     gh_enemy_timers retiring_weapon=entry->retiring_weapon;
     *entry=(ems_entry){.retiring_weapon=retiring_weapon};
     call->stage=7;

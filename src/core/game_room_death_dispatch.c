@@ -21,7 +21,7 @@ static gh_room_pool_status fail(gh_room_death_dispatch *state,uint32_t handle,ui
 
 static int enemy_kind(uint32_t kind)
 {
- return kind==0x202||kind==0x220||kind==0x2a2||kind==0x2ad;
+ return kind==0x202||kind==0x220||kind==0x2a2||kind==0x2ad||kind==0x230||kind==0x231;
 }
 
 #ifdef GH_NATIVE_STARTUP_QA
@@ -142,7 +142,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
     actor=&live.actor->view;
     if(live.enemy202&&live.model&&live.model->root.bytes==actor->bytes&&live.model->pools==pools)
      enemy_work=live.model->work;
-    kind=live.held_weapon?0x363:live.devil?0x220:live.enemy202?0x202:live.enemy2a2?0x2a2:live.enemy2ad?0x2ad:0;
+    kind=live.held_weapon?0x363:live.devil?0x220:live.enemy202?0x202:live.enemy2a2?0x2a2:live.enemy2ad?0x2ad:live.enemy3031?(word(actor->bytes+0x2fc)>>16):0;
    }
   }
   if(!actor&&b->retire_effect_model){

@@ -94,6 +94,13 @@ static gh_actor_motion_status eligible(enum near_kind kind,const gh_title_player
         *accept=(id<0x2a0||id>=0x300)&&(p[0x2f4]==1||p[0x2f5]==2);
     }else if(kind==OTHER_NEAR){
         if((skip&&p==skip->bytes)||id<0x200||id>=0x250)return GH_ACTOR_MOTION_OK;
+        /* 291B10 tests the broad kind range before looking for the
+         * cEm00 active flag. The two smaller objects have no such
+         * field. Never read an adjacent allocation to decide a match. */
+        if (((id == 0x230 && view->size == 0x1570 && view->original_vtable214 == 0x447ba0) ||
+             (id == 0x231 && view->size == 0x15b0 && view->original_vtable214 == 0x447d48)) &&
+            word(p + 0x214) == view->original_vtable214)
+          return GH_ACTOR_MOTION_OK;
         if(view->size<0x16d4)return stop(frontier,0x26ecc0,GH_ACTOR_MOTION_BOUNDS);
         *accept=(word(p+0x16d0)&2u)!=0;
     }else{

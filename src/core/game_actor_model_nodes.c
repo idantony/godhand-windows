@@ -1,6 +1,7 @@
 /* Original149738 whole ordered node loop,14B640 boxunion and14BFE0.
  * Native semantic packetrefs replace PS2 DMA addresses; no skin execution. */
 #include "game_actor_model_nodes.h"
+#include "game_enemy_3031.h"
 #include "game_om_fragments.h"
 #include <stdlib.h>
 #include <string.h>
@@ -135,6 +136,7 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
      model->root.original_vtable214!=0x4251c0&&
      model->root.original_vtable214!=0x4479c8&&
      model->root.original_vtable214!=0x448ca0&&
+     !gh_enemy3031_model_retained(model)&&
      model->root.original_vtable214!=0x44a528&&
      model->root.original_vtable214!=0x4267f8&&
      model->root.original_vtable214!=0x426e78&&

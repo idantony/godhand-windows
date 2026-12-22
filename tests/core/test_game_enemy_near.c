@@ -143,6 +143,33 @@ int main(int argc,char **argv)
     CHECK(!gh_enemy_active_near_002919f8(manager,&source.view,5,&near,&frontier)&&near);
     CHECK(!gh_enemy_other_near_00291ac8(manager,&source.view,&source.view,4,&near,&frontier)&&!near);
     CHECK(!gh_enemy_other_near_00291ac8(manager,&source.view,&source.view,5,&near,&frontier)&&near);
+    /* Only known short factory layouts are excluded from the cEm00 test.
+     * A matching class ID alone must not hide truncated storage. */
+    const gh_title_player_view saved_other = other.view;
+    uint32_t old_dispatch = 0;
+    memcpy(&old_dispatch, other_bytes + 0x214, 4);
+    for (unsigned i = 0; i < 2; i++) {
+      const uint16_t id = (uint16_t)(0x230 + i);
+      const uint32_t table = i ? 0x447d48 : 0x447ba0;
+      memcpy(other_bytes + 0x2fe, &id, 2);
+      memcpy(other_bytes + 0x214, &table, 4);
+      other.view.original_vtable214 = table;
+      other.view.size = i ? 0x15b0 : 0x1570;
+      CHECK(!gh_enemy_other_near_00291ac8(manager, &source.view, &source.view, 5, &near, &frontier) &&
+            !near);
+      other.view.size--;
+      CHECK(gh_enemy_other_near_00291ac8(manager, &source.view, &source.view, 5, &near, &frontier) ==
+                GH_ACTOR_MOTION_BOUNDS &&
+            frontier == 0x26ecc0);
+      other.view.size++;
+      other_bytes[0x214] ^= 1;
+      CHECK(gh_enemy_other_near_00291ac8(manager, &source.view, &source.view, 5, &near, &frontier) ==
+                GH_ACTOR_MOTION_BOUNDS &&
+            frontier == 0x26ecc0);
+    }
+    other.view = saved_other;
+    memcpy(other_bytes + 0x214, &old_dispatch, 4);
+    memcpy(other_bytes + 0x2fe, &(uint16_t){0x202}, 2);
     CHECK(!gh_enemy_other_near_00291ac8(manager,&source.view,NULL,1,&near,&frontier)&&near);
     CHECK(fegetround()==FE_UPWARD&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
 

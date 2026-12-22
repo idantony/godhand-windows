@@ -16847,6 +16847,17 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
        &s->title_player.view,s->b.boot_elf,s->b.boot_elf_bytes,f);
    return !status?GH_SERVICES_OK:status==GH_ACTOR_MOTION_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
   }
+  if ((entry == 0x278390 || entry == 0x277568) && enemy.enemy3031) {
+    if (actor_sound_prepare(s, &s->enemy_sound, f))
+      return GH_SERVICES_ASSET;
+    const gh_actor_motion_status status =
+        gh_enemy_ems_move_3031(s->enemies, handle, &s->title_player.view, s->b.frame_random,
+                               s->enemy_sound.bound ? gh_actor_attached_sound_motion : NULL,
+                               s->enemy_sound.bound ? &s->enemy_sound : NULL, f);
+    return !status                                 ? GH_SERVICES_OK
+           : status == GH_ACTOR_MOTION_UNSUPPORTED ? GH_SERVICES_FRONTIER
+                                                   : GH_SERVICES_ASSET;
+  }
   if(entry==0x28e420){
    const gh_object_opacity_environment opacity={s->b.init,enemy_scene_camera(s),&s->title_player.view,1};
    const gh_actor_motion_status status=gh_enemy_ems_move_2ad_0028e420(s->enemies,handle,

@@ -1,4 +1,5 @@
 #include "game_enemy_entry.h"
+#include "game_enemy_3031.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_2a2.h"
 #include "game_enemy_2ad.h"
@@ -425,7 +426,7 @@ int gh_enemy_entry_model_requests_weapon(const gh_actor_model *model,uint16_t ki
     (kind==0x363&&items==4&&gh_enemy_stage6_is_cem00_entry(&model->enemy_entry->request,model->work->room));
 }
 
-typedef enum { ORDINARY_ENTRY, HEAVY_ENTRY, DEVIL_ENTRY, SCENERY_ENTRY } entry_profile;
+typedef enum { ORDINARY_ENTRY, HEAVY_ENTRY, DEVIL_ENTRY, SCENERY_ENTRY, EM3031_ENTRY } entry_profile;
 static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry_bindings*b,const gh_enemy_request*r,int32_t kind,uint32_t argument,int*ready,entry_profile profile){
  if(!s||!b||!ready||!b->init||!b->pools||!b->room_objects||!b->global_objects||!b->work||!b->room_heap||!b->packet_heap||!b->fog_rgb||!b->factory_serial||!b->scenario14||!b->save.bytes)return GH_ACTOR_MODEL_ARGUMENT;
  *ready=0;if(!r||kind< -1)return GH_ACTOR_MODEL_OK;
@@ -442,6 +443,8 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
        !((r->dependency_kind == 0x2a2 && r->entry_number == 6) ||
          (r->dependency_kind == 0x2a3 && r->entry_number == 14))))
     return fail(s, 0x2905d0);
+ }else if(profile==EM3031_ENTRY){
+  if(!gh_enemy3031_is_entry(r,b->work->room)||kind||argument)return fail(s,0x2905d0);
  }else if(profile==SCENERY_ENTRY){
   if(!gh_enemy2ad_is_room_supported_profile(r,b->work->room)||kind!=0||argument)
    return fail(s,0x2905d0);
@@ -462,16 +465,19 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
   int present;
   gh_title_player_status e;
   uint32_t factory;
-  if(profile==SCENERY_ENTRY){
-   factory=0x313970;
-   e=gh_enemy2ad_allocate_00313970(&s->object,s->b.room_heap,s->b.work,&present);
-  }else if(profile==HEAVY_ENTRY){
-   factory=0x313820;
-   e=gh_enemy2a2_allocate_00313820(&s->object,s->b.room_heap,s->b.work,&present);
-  }else{
-   /* Original 30FEB8 sends 201, 202, 203 and 204 to the same cEm00 factory. */
-   factory=0x3130e0;
-   e=gh_enemy202_allocate_003130e0(&s->object,s->b.room_heap,s->b.work,&present);
+  if (profile == EM3031_ENTRY) {
+    factory = r->object_kind == 0x230 ? 0x313510 : 0x313580;
+    e = gh_enemy3031_allocate(&s->object, s->b.room_heap, s->b.work, r->object_kind, &present);
+  } else if (profile == SCENERY_ENTRY) {
+    factory = 0x313970;
+    e = gh_enemy2ad_allocate_00313970(&s->object, s->b.room_heap, s->b.work, &present);
+  } else if (profile == HEAVY_ENTRY) {
+    factory = 0x313820;
+    e = gh_enemy2a2_allocate_00313820(&s->object, s->b.room_heap, s->b.work, &present);
+  } else {
+    /* Original 30FEB8 sends 201, 202, 203 and 204 to the same cEm00 factory. */
+    factory = 0x3130e0;
+    e = gh_enemy202_allocate_003130e0(&s->object, s->b.room_heap, s->b.work, &present);
   }
   if(e)return fail(s,factory);if(!present)return GH_ACTOR_MODEL_OK;
   uint8_t*p=s->object.view.bytes;p[0x2fc]=*s->b.factory_serial;*s->b.factory_serial=(uint8_t)(*s->b.factory_serial+1);half(p,0x2fe,(uint16_t)r->object_kind);put(p,0x2d0,0x40000000);half(p,0x300,(uint16_t)r->object_kind);s->stage=4;
@@ -490,6 +496,13 @@ gh_actor_model_status gh_enemy_entry_prepare_2a2_002905d0(gh_enemy_entry*s,
  const gh_enemy_entry_bindings*b,const gh_enemy_request*r,int32_t kind,uint32_t argument,int*ready)
 {
  return prepare_entry(s,b,r,kind,argument,ready,HEAVY_ENTRY);
+}
+
+gh_actor_model_status gh_enemy_entry_prepare_3031_002905d0(gh_enemy_entry *state,
+                                                           const gh_enemy_entry_bindings *bindings,
+                                                           const gh_enemy_request *request, int *ready)
+{
+  return prepare_entry(state, bindings, request, 0, 0, ready, EM3031_ENTRY);
 }
 
 gh_actor_model_status gh_enemy_entry_prepare_2ad_002905d0(gh_enemy_entry *state,

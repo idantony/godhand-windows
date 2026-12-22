@@ -1,4 +1,5 @@
 #include "game_enemy_retire.h"
+#include "game_enemy_3031.h"
 #include "game_enemy_r400_dead_retire.h"
 #include "game_om_initialize.h"
 #include "game_enemy_2ad.h"
@@ -287,7 +288,8 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     const int ema8=kind==0x2a8&&gh_enemy_ems_ema8_retirement_owner(owner,handle);
     const int em2a2=(kind==0x2a2||ema3||ema7||ema4||ema8)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
     const int em2ad=scenery_2ad(&entry,kind);
-    if(view->original_vtable214!=vtable||(!em202&&!em2a2&&!em2ad))return stop(frontier,0x312748);
+    const int em3031=entry.enemy3031&&gh_enemy3031_model_retained(entry.model);
+    if(view->original_vtable214!=vtable||(!em202&&!em2a2&&!em2ad&&!em3031))return stop(frontier,0x312748);
     if(!state->stage){
         if(gh_se_voice_detach_actor_002ce488(voices,entry.model)){
             const uint32_t failure=gh_se_voice_frontier(voices);
@@ -300,7 +302,7 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     }
     /* 44A528's +4C target 28E418 returns directly. */
     gh_actor_motion_status result=em202?mark_202(state,owner,&entry,frontier):
-        em2a2?mark_2a2(state,&entry,frontier):GH_ACTOR_MOTION_OK;
+        em2a2?mark_2a2(state,&entry,frontier):em3031?gh_enemy3031_mark_solid(entry.enemy3031,entry.solids,frontier):GH_ACTOR_MOTION_OK;
     if(result)return result;
     put(view->bytes+0x250,word(view->bytes+0x250)|0x80000002u);
     state->stage=3;
@@ -377,17 +379,19 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
     const int ema8=kind==0x2a8&&gh_enemy_ems_ema8_retirement_owner(owner,handle);
     const int heavy=(kind==0x2a2||ema3||ema7||ema4||ema8)&&entry.enemy2a2&&view->size>=0x15f0&&view->original_vtable214==0x448ca0;
     const int scenery=scenery_2ad(&entry,kind);
-    if(!standard&&!heavy&&!scenery)return stop(frontier,0x30fa00);
+    const int em3031=entry.enemy3031&&gh_enemy3031_model_retained(entry.model);
+    if(!standard&&!heavy&&!scenery&&!em3031)return stop(frontier,0x30fa00);
     if(!state->stage){
         const uint32_t vtable=view->original_vtable214;
         if(word(bytes+0x214)!=vtable)return stop(frontier,0x30fa00);
         gh_actor_motion *motion=devil?entry.devil_motion:standard?&entry.enemy202->motion.motion:
-            heavy?&entry.enemy2a2->prefix.motion:&entry.enemy2ad->motion;
+            heavy?&entry.enemy2a2->prefix.motion:em3031?&entry.enemy3031->motion:&entry.enemy2ad->motion;
         gh_actor_motion_status status=gh_actor_motion_call_open_release_002a84a8(
             &state->motion,motion,effect,effect_context);
         if(status){*frontier=0x2a84a8;return status;}
         state->owner=owner;state->handle=handle;state->effect=effect;state->effect_context=effect_context;
-        state->entry=standard?0x202058:heavy?0x284a90:0x28e068;
+        if(em3031)entry.enemy3031->retirement_started=1;
+        state->entry=standard?0x202058:heavy?0x284a90:em3031?(kind==0x230?0x2772f8:0x2780c0):0x28e068;
         put(bytes+0x214,vtable);
         state->stage=1;
     }
@@ -493,7 +497,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 const gh_actor_motion_status status=gh_enemy_detach_offer_001c2370(entry.model,frontier);
                 if(status)return status;
             }
-        }else{
+        }else if(!em3031){
             gh_actor_motion_status status=gh_enemy_ems_2ad_dtor_bank_00305778(owner,handle,frontier);
             if(status)return status;
             if(word(bytes+0x1550)&&
@@ -505,7 +509,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
     }
     if(state->stage==3){
         gh_actor_motion_status status=standard?mark_202(&state->virtual_mark,owner,&entry,frontier):
-            heavy?mark_2a2(&state->virtual_mark,&entry,frontier):GH_ACTOR_MOTION_OK;
+            heavy?mark_2a2(&state->virtual_mark,&entry,frontier):em3031?gh_enemy3031_mark_solid(entry.enemy3031,entry.solids,frontier):GH_ACTOR_MOTION_OK;
         if(status)return status;
         put(bytes+0x214,0x44a660);
         state->stage=4;
@@ -516,6 +520,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
         gh_actor_motion_status status=release_actor_hitareas(state,init,view,frontier);
         if(status)return status;
         if(heavy)entry.enemy2a2->pose.hitarea_created=0;
+        if(em3031)entry.enemy3031->hitarea_created=0;
         state->stage=5;
     }
     if(state->stage==5){
