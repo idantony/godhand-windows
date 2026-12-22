@@ -752,6 +752,12 @@ For a crowded wave, use a private test switch to place the player within
 striking range of the next live target. Log every move, including repeated
 approaches to the same enemy. The R702 adapter records the room-local tick,
 target stamp and gap in hundredths of a world unit in `LAB_DEV_APPROACH`.
+For a wave gated by a camera, arm the attack when the script returns
+control. Record forced retirement separately even when the actor appeared
+and ran its intro. Use `r702_live_visits` to identify which individual
+placements reached zero on consecutive ticks. Check `final_live_controls`
+before claiming a full wave. Track any boss repositioning after the initial
+approach with `LAB_DEV_FOLLOW`, including each repeat and the room clock.
 Keep the hit source from the collision record. A falling enemy can defeat
 another enemy between two button presses. Preserve the debit and resource
 generation on the actor through the drop and removal callbacks. The original

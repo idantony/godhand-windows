@@ -128,6 +128,16 @@ class EncounterSummaryTests(unittest.TestCase):
         self.assertEqual(report["rng_replays"], [dict(room="R703", index=413)])
         self.assertEqual(report["approach_adjustments"], [dict(room="R703", distance=5.1)])
 
+    def test_boss_follow_logs_assistance_only(self):
+        move = b"LAB_DEV_FOLLOW room=703 t=122 gap=125"
+        report = audit([actor(1, 10), move, move])
+        self.assertEqual(report["approach_adjustments"], [
+            dict(room="R703", local_tick=122, target=0, distance=1.25)] * 2)
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+        for bad in (b"room=702 t=122 gap=120", b"room=704 t=0 gap=120", b"room=804 t=89 gap=601"):
+            with self.assertRaises(ValueError):
+                audit([actor(1, 10), b"LAB_DEV_FOLLOW " + bad])
+
     def test_developer_approach_is_positioning_only(self):
         approach = b"LAB_DEV_APPROACH t=820 target=6 gap=125"
         wave = b"LAB_WAVE 1"
@@ -164,6 +174,77 @@ class EncounterSummaryTests(unittest.TestCase):
         for changes, count in [({}, 1), (dict(handle=101), 0), (dict(room_epoch=20), 0)]:
             row = actor(21, 0, room=0x702, stamp=4, **changes)
             self.assertEqual(audit([*records, row])["consecutive_zero_hp"], count)
+
+    def test_final_live_policy_needs_observations(self):
+        final = b"LAB_FINAL_LIVE flag=0 offset=0 repeat=18"
+        live = actor(1, 1, room=0x702, stamp=11, actor_flags=0x420)
+        zero = actor(2, 0, room=0x702, stamp=11, actor_flags=0x422)
+        report = audit([final, live, zero])
+        self.assertTrue(report["final_live_controls"][0]["normal_entry_observed"])
+        self.assertEqual(report["r702_live_visits"][0]["native_alive_to_zero_stamps"], [11])
+        forced = audit([b"LAB_WAVE 1", final.replace(b"flag=0", b"flag=1"),
+                        b"LAB_WAVE_END 11 suspended=1", live, zero])
+        control = forced["final_live_controls"][0]
+        self.assertEqual(control["mode"], "forced_retire")
+        self.assertTrue(control["forced_retirement_observed"])
+        self.assertFalse(control["normal_entry_observed"])
+        self.assertEqual(forced["r702_live_visits"][0]["native_alive_to_zero_stamps"], [])
+        self.assertEqual(audit([final])["r702_live_visits"][0]["observed_active_alive_stamps"], [])
+        for line in (final.replace(b"flag=0", b"flag=2"), final.replace(b"18", b"0"),
+                     final.replace(b"offset=0", b"offset=4294967296"), final + b" extra"):
+            with self.assertRaises(ValueError):
+                audit([line])
+
+    def test_r702_native_zero_requires_unassisted_instance(self):
+        def pair(**changes):
+            return [actor(1, 3, room=0x702, stamp=3, **changes),
+                    actor(2, 0, room=0x702, stamp=3, **changes)]
+        for records in (pair(), pair(actor_flags=0x8020), pair(actor_flags=True),
+                        [b"LAB_DEFEATED room=702 count=12 mask=8", *pair(actor_flags=0x20)],
+                        [b"LAB_WAVE 1", b"LAB_WAVE_LIVE 3 1", *pair(actor_flags=0x20)],
+                        [b"LAB_FINISH_LIVE room=702 frames=2 hp=1 state=600", *pair(actor_flags=0x20)]):
+            self.assertEqual(audit(records)["r702_live_visits"][0]["native_alive_to_zero_stamps"], [])
+        live, zero = pair(actor_flags=0x20)
+        for bad in (actor(3, 0, room=0x702, stamp=3, actor_flags=0x20),
+                    actor(2, 0, room=0x702, stamp=3, actor_flags=0x20, handle=101),
+                    actor(2, 0, room=0x702, stamp=3, actor_flags=0x20, dependency=521)):
+            self.assertEqual(audit([live, bad])["r702_live_visits"][0]["native_alive_to_zero_stamps"], [])
+        marked_after_hit = audit([live, b"LAB_WAVE 1", b"LAB_WAVE_LIVE 3 0", zero])
+        self.assertEqual(marked_after_hit["r702_live_visits"][0]["native_alive_to_zero_stamps"], [3])
+        huge = actor(1, 65536, room=0x702, stamp=3, actor_flags=0x20)
+        self.assertEqual(audit([huge, zero])["r702_live_visits"][0]["native_alive_to_zero_stamps"], [])
+
+    def test_r702_all_indices_and_visit_boundaries(self):
+        records = [b"LAB_DEFEATED room=702 count=12 mask=0"]
+        for stamp in range(3, 12):
+            records += [actor(1, 10, room=0x702, stamp=stamp, handle=100+stamp, actor_flags=0x20),
+                        actor(2, 0, room=0x702, stamp=stamp, handle=100+stamp, actor_flags=0x22)]
+        report = audit(records)
+        self.assertEqual(report["consecutive_zero_hp"], 9)
+        self.assertEqual(report["r702_live_visits"][0]["native_alive_to_zero_stamps"], list(range(3, 12)))
+        self.assertEqual(report["r702_live_visits"][0]["missing_native_zero_stamps"], [])
+        visits = audit([actor(1, 3, room=0x702, stamp=3, actor_flags=0x20),
+                        actor(2, 0, room=0x702, stamp=3, actor_flags=0x22),
+                        actor(3, 3, room=0x702, stamp=4, actor_flags=0x20, room_epoch=20),
+                        actor(4, 0, room=0x702, stamp=4, actor_flags=0x22, room_epoch=20)])["r702_live_visits"]
+        self.assertEqual([v["native_alive_to_zero_stamps"] for v in visits], [[3], [4]])
+
+    def test_natural_r702_trigger_requires_room_and_zero_mask(self):
+        mask = b"LAB_DEFEATED room=702 count=12 mask=0"
+        roster = b'NATIVE_ENEMY_ROSTER {"room":1794,"room_epoch":2,"count":0}'
+        trigger = b"LAB_TRIGGER room=702 z=10"
+        edit = b"LAB_WAVE_HP tick=823 stamp=0 prev=222 applied=1"
+        evidence = [mask, roster, trigger]
+        report = audit([*evidence, actor(1, 2, room=0x702), edit])
+        self.assertEqual(report["r702_wave_visits"][0]["natural_entry"], True)
+        self.assertNotIn("start", report["r702_wave_visits"][0])
+        self.assertEqual(report["r702_wave_visits"][0]["reductions"][0]["stamp"], 0)
+        for wrong in ([roster, trigger], [mask, trigger], [mask, roster],
+                      [mask.replace(b"mask=0", b"mask=1"), roster, trigger],
+                      [mask, roster.replace(b"1794", b"1793"), trigger],
+                      [mask, roster, trigger.replace(b"z=10", b"z=11")]):
+            with self.assertRaises(ValueError):
+                audit([*wrong, edit])
 
     def test_rejects_unusable_logs(self):
         for case in ([], [b"LAB_DEFEATED room=2 count=1 mask=XX"], [actor(1, True)],

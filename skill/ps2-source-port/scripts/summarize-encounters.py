@@ -76,11 +76,15 @@ def wave_event(line, visits, number):
         return
     match = re.fullmatch(rb"LAB_WAVE ([0-3])", line)
     if match:
+        # An explicit private start supersedes an unused natural trigger.
+        if (visits and visits[-1].get("natural_entry")
+                and not visits[-1]["marked"] and not visits[-1]["reductions"]):
+            visits.pop()
         visits.append(dict(start=int(match[1]), marked=[], reductions=[]))
         return
     if line.startswith(b"LAB_WAVE_ADX "):
         return
-    if not visits or "start" not in visits[-1]:
+    if not visits or not ("start" in visits[-1] or visits[-1].get("natural_entry")):
         raise ValueError(f"wave event without start on line {number}")
     visit = visits[-1]
     live = re.fullmatch(rb"LAB_WAVE_LIVE (\d+) (\d+)", line)
@@ -105,7 +109,101 @@ def wave_event(line, visits, number):
         raise ValueError(f"invalid wave event on line {number}")
 
 
+class R702LiveChecks:
+    """Actor observations prove HP changes; developer marks only prove assistance."""
+
+    def __init__(self):
+        self.visits, self.controls, self.previous = [], [], {}
+        self.current = None
+
+    def start(self, epoch=None, mask=0):
+        self.current = dict(visit=len(self.visits) + 1, room_epoch=epoch, mask=mask,
+                            alive=set(), zero=[], forced=set(), force_all=False)
+        self.visits.append(self.current)
+        return self.current
+
+    def event(self, line, number):
+        if line.startswith(b"LAB_DEFEATED "):
+            match = MASK.fullmatch(line)
+            if match and int(match[1], 16) == 0x702:
+                self.start(mask=int(match[3], 16) & ((1 << min(int(match[2]), 64)) - 1))["declared_mask"] = True
+            return
+        if line.startswith(b"NATIVE_ENEMY_ROSTER "):
+            row = json.loads(line[len(b"NATIVE_ENEMY_ROSTER "):])
+            if (isinstance(row, dict) and type(row.get("room")) is int
+                    and row["room"] == 0x702 and type(row.get("room_epoch")) is int
+                    and self.current and self.current.get("declared_mask")):
+                self.current["room_epoch"] = row["room_epoch"]
+            elif isinstance(row, dict) and row.get("room") != 0x702:
+                self.current = None
+            return
+        final = line.startswith(b"LAB_FINAL_LIVE ")
+        wave = line.startswith((b"LAB_WAVE ", b"LAB_WAVE_LIVE ", b"LAB_WAVE_END ", b"LAB_SHORT_702 "))
+        finish = FINISH.fullmatch(line) if line.startswith(b"LAB_FINISH_LIVE ") else None
+        if not (final or wave or (finish and int(finish[1], 16) == 0x702)):
+            return
+        visit = self.current or self.start()
+        if final:
+            match = re.fullmatch(rb"LAB_FINAL_LIVE flag=([01]) offset=(\d+) repeat=(\d+)", line)
+            if not match or int(match[2]) > 0xffffffff or not 0 < int(match[3]) <= 0xffffffff:
+                raise ValueError(f"invalid final live control on line {number}")
+            flag, offset, repeat = map(int, match.groups())
+            row = dict(visit=visit["visit"], flag=flag, offset=offset, repeat=repeat,
+                       mode="forced_retire" if flag else "normal_entry",
+                       normal_entry_observed=False, forced_retirement_observed=False)
+            self.controls.append(row)
+            if flag:
+                visit["forced"].add(11)  # Request alone is not proof that retirement completed.
+        elif line.startswith(b"LAB_WAVE_LIVE "):
+            match = re.fullmatch(rb"LAB_WAVE_LIVE (\d+) (\d+)", line)
+            if match and int(match[2]) > 0:
+                visit["forced"].add(int(match[1]))
+        elif line.startswith(b"LAB_WAVE_END "):
+            visit["forced"].add(11)
+            if self.controls and self.controls[-1]["visit"] == visit["visit"]:
+                self.controls[-1]["forced_retirement_observed"] = True
+        elif finish or line.startswith(b"LAB_SHORT_702 "):
+            visit["force_all"] = True
+
+    def sample(self, row):
+        if row["room"] != 0x702:
+            self.current = None
+            return
+        epoch, stamp, tick, hp = (row[k] for k in ("room_epoch", "stamp", "tick", "hp"))
+        visit = self.current
+        if visit is None or visit["room_epoch"] not in (None, epoch):
+            visit = self.start(epoch)
+        visit["room_epoch"] = epoch
+        flags = row.get("actor_flags")
+        known = type(flags) is int and 0 <= flags <= 0xffffffff
+        eligible = (0 <= hp <= 65535 and row["handle"] > 0 and 3 <= stamp <= 11 and not visit["force_all"] and stamp not in visit["forced"]
+                    and not ((visit["mask"] >> stamp) & 1))
+        active = known and 0 < hp <= 65535 and row["handle"] > 0 and not (flags & 0x80008002)  # 295BC0 suspends with250.bit15.
+        key = (epoch, row["handle"], stamp, row["dependency"])
+        prior = self.previous.get(key)
+        if eligible and hp > 0 and active:
+            visit["alive"].add(stamp)
+            if stamp == 11 and self.controls:
+                control = self.controls[-1]
+                if control["visit"] == visit["visit"] and not control["flag"]:
+                    control["normal_entry_observed"] = True
+        if (eligible and hp == 0 and known and not (flags & 0x8000) and prior
+                and prior[0] == visit["visit"] and prior[1] == tick - 1 and prior[2] > 0 and prior[3]):
+            visit["zero"].append(dict(tick=tick, stamp=stamp, handle=row["handle"],
+                                      dependency=row["dependency"], before=prior[2], after=0))
+        self.previous[key] = (visit["visit"], tick, hp, active)
+
+    def report(self):
+        return [dict(visit=v["visit"], room_epoch=v["room_epoch"],
+                     observed_active_alive_stamps=sorted(v["alive"]),
+                     native_alive_to_zero_stamps=sorted({r["stamp"] for r in v["zero"]}),
+                     missing_native_zero_stamps=sorted(set(range(3, 12)) - {r["stamp"] for r in v["zero"]}),
+                     forced_stamps=sorted(v["forced"]), native_zero_events=v["zero"])
+                for v in self.visits]
+
+
 def audit(lines):
+    r702_live = R702LiveChecks()
     rows = Counter()
     placements = Counter()
     observed = {}
@@ -124,7 +222,16 @@ def audit(lines):
     player = PlayerChecks()
     pending = None
     for line_number, line in enumerate(lines, 1):
-        if line.startswith((b"LAB_WAVE ", b"LAB_WAVE_", b"LAB_702_ACTION ", b"LAB_SHORT_702 ")):
+        r702_live.event(line.rstrip(), line_number)
+        if line.rstrip() == b"LAB_TRIGGER room=702 z=10":
+            visit = r702_live.current
+            # Natural room trigger is not a private LAB_WAVE start. Require an
+            # explicit zero pre-defeat mask plus an observed R702 room epoch.
+            if (visit and visit.get("declared_mask") and visit["mask"] == 0
+                    and visit["room_epoch"] is not None and not visit["force_all"] and not waves):
+                waves.append(dict(natural_entry=True, room_epoch=visit["room_epoch"],
+                                  marked=[], reductions=[]))
+        elif line.startswith((b"LAB_WAVE ", b"LAB_WAVE_", b"LAB_702_ACTION ", b"LAB_SHORT_702 ")):
             wave_event(line.rstrip(), waves, line_number)
         elif line.startswith(b"LAB_MT_REPLAY "):
             match = re.fullmatch(rb"LAB_MT_REPLAY ([0-9a-fA-F]{1,4}) (\d+)", line.rstrip())
@@ -133,13 +240,19 @@ def audit(lines):
             rng_replays.append(dict(room=f"R{int(match[1], 16):03X}", index=int(match[2])))
         elif line.startswith(b"LAB_DEV_APPROACH "):
             match = re.fullmatch(rb"LAB_DEV_APPROACH t=(\d+) target=(\d+) gap=(\d+)", line.rstrip())
-            if not match or not waves or "start" not in waves[-1]:
+            if not match or not waves or not ("start" in waves[-1] or waves[-1].get("natural_entry")):
                 raise ValueError(f"invalid arena positioning on line {line_number}")
             tick, stamp, gap = map(int, match.groups())
             if tick < 1 or stamp > 11 or gap < 1:
                 raise ValueError(f"invalid arena positioning on line {line_number}")
             repositioned.append(dict(room="R702", visit=len(waves), local_tick=tick,
                                      target=stamp, distance=gap / 100))
+        elif line.startswith(b"LAB_DEV_FOLLOW "):
+            match = re.fullmatch(rb"LAB_DEV_FOLLOW room=(703|704|804) t=(\d+) gap=(\d+)", line.rstrip())
+            if not match or int(match[2]) < 45 or not 0 < int(match[3]) <= 600:
+                raise ValueError(f"invalid boss positioning on line {line_number}")
+            repositioned.append(dict(room="R" + match[1].decode("ascii"), local_tick=int(match[2]),
+                                     target=0, distance=int(match[3]) / 100))
         elif line.startswith(b"LAB_NEAR "):
             match = re.fullmatch(rb"LAB_NEAR room=([0-9a-fA-F]{1,4}) distance=(\d+(?:\.\d+)?)", line.rstrip())
             if not match:
@@ -199,6 +312,7 @@ def audit(lines):
             if not isinstance(record, dict) or any(type(record.get(k)) is not int for k in keys):
                 raise ValueError(f"invalid enemy state on line {line_number}")
             tick, room, epoch, handle, stamp, dep, hp = (record[k] for k in keys)
+            r702_live.sample(record)
             player.epoch[room] = epoch
             player.confirm(room)
             key = (room, epoch, handle, stamp, dep)
@@ -224,7 +338,7 @@ def audit(lines):
                         tracking.pop(key)["zero_tick"] = tick
                     hits.append(dict(room=f"R{room:03X}", tick=tick, stamp=stamp, dependency=dep))
             previous[key] = (tick, hp)
-    if not previous and not seen and not jumps and not forced and not player.hits:
+    if not previous and not seen and not jumps and not forced and not player.hits and not r702_live.controls:
         raise ValueError("no enemy or pre-defeat records")
     coverage = {}
     for room in sorted(placements.keys() | observed.keys()):
@@ -236,6 +350,7 @@ def audit(lines):
                 forced_live_finishes=forced, door_attempts=len(jumps),
                 boss_hp_reductions=reductions,
                 r702_wave_visits=waves, rng_replays=rng_replays, approach_adjustments=repositioned,
+                final_live_controls=r702_live.controls, r702_live_visits=r702_live.report(),
                 player_hit_checks=player.hits,
                 same_room_restarts=sum("new_epoch" in hit for hit in player.hits),
                 failed_or_unanswered_doors=[row for row in jumps if row["result"] != 0],
