@@ -1097,10 +1097,15 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  verify_later_heavy_entry(disc, &b, 0x402);
  verify_later_heavy_entry(disc, &b, 0x606);
  verify_later_heavy_entry(disc, &b, 0x701);
+ verify_later_heavy_entry(disc,&b,0x501); verify_later_heavy_entry(disc,&b,0x503); verify_later_heavy_entry(disc,&b,0x508);
  verify_later_emad_entry(disc, &b, 0x607, 0);
  verify_later_emad_entry(disc, &b, 0x607, 1);
  verify_later_emad_entry(disc, &b, 0x701, 0);
  verify_later_emad_entry(disc, &b, 0x701, 1);
+ verify_later_emad_entry(disc, &b, 0x503, 0);
+ verify_later_emad_entry(disc, &b, 0x503, 1);
+ verify_later_emad_entry(disc, &b, 0x802, 0);
+ verify_later_emad_entry(disc, &b, 0x802, 1);
  verify_stage4_em0a(disc, &b, 0x405);
  verify_stage4_em0a(disc, &b, 0x408);
  verify_r500_ems_entry(disc, &b);

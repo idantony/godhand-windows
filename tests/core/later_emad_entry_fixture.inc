@@ -60,14 +60,14 @@ static void verify_later_emad_entry(gh_disc *disc, const gh_enemy_actor_bindings
                  : arms              ? 1216
                  : street            ? 832
                  : bosses            ? 256
-                                     : (target == 0x607 ? 768 : 1536)) &&
+                                     : (target==0x503?704:target==0x802?1152:target == 0x607 ? 768 : 1536)) &&
     ems.bytes[4] == ((heavy3 || common3) ? (target == 0x300   ? 23
                                             : target == 0x304 ? 24
                                                               : 1)
                      : arms              ? 18
                      : street            ? 12
                      : bosses            ? 3
-                                         : (target == 0x607 ? 11 : 23)) &&
+                                         : (target==0x503?10:target==0x802?17:target == 0x607 ? 11 : 23)) &&
     en == ((heavy3 || common3) ? 5366464
            : arms              ? 4093120
            : street            ? 5101120
@@ -86,7 +86,7 @@ static void verify_later_emad_entry(gh_disc *disc, const gh_enemy_actor_bindings
   uint8_t saved[GH_CORE_SAVE_BYTES], scenario = 0, serial = 0, stop = 0;
   gh_core_save_view save = {saved, sizeof(saved)};
   C(!gh_core_save_system_init(save));
-  const uint32_t complete_mask = target == 0x607 ? 0x100u : 0x80u;
+  const uint32_t complete_mask = target==0x503?0x200u:target==0x802?0x40u:target == 0x607 ? 0x100u : 0x80u;
   put(saved + 0x14, completed ? complete_mask : 0x4000u);
   gh_game_prepare prepare = {0};
   uint8_t state = 0;
@@ -182,7 +182,7 @@ static void verify_later_emad_entry(gh_disc *disc, const gh_enemy_actor_bindings
                                                .atan_coeff = b.atan_coeff};
   uint8_t original_page[64 * 24];
   const unsigned rows = room.active[8];
-  C(rows == (target == 0x607 ? 11u : 23u));
+  C(rows == (target==0x503?10u:target==0x802?17u:target == 0x607 ? 11u : 23u));
   memcpy(original_page, room.active + 12, rows * 24);
   unsigned selected = ~0u;
   for (unsigned i = 0; i < rows; i++) {

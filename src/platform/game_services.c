@@ -1879,6 +1879,17 @@ gh_game_services_status gh_game_services_enemy_set_all_00294ca0(gh_game_services
  if(!s->enemy2a2_nodes.initialized&&gh_enemy2a2_node_names_from_elf(&s->enemy2a2_nodes,s->b.boot_elf,s->b.boot_elf_bytes)){
   *f=0x14b730;return GH_SERVICES_FRONTIER;
  }
+ /* EMS retirement forgets the actor's dynamic sphere bindings even in
+  * rooms such as R402 where no OM factory has initialized the owner. */
+ if (!s->enemy_bindings.actor.entry.init) {
+   gh_scene_dynamic_status dynamic =
+       gh_scene_dynamic_bind(&s->dynamic_objects, &s->scene_tables, s->b.assets->heap);
+   if (dynamic) {
+     *f = 0x12ead8;
+     *detail = dynamic;
+     return GH_SERVICES_ASSET;
+   }
+ }
  if(!s->enemy_bindings.actor.entry.init)s->enemy_bindings=(gh_enemy_ems_bindings){
   .actor={.entry={.init=s->b.init,.pools=&s->pools,.room_objects=s->room_objects,.global_objects=s->objects,
     .work=s->b.work,.room_heap=s->b.assets->heap,.packet_heap=s->b.assets->heap,.fog_rgb=s->world_light.scalar+4,

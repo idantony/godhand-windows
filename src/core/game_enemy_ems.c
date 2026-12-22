@@ -2257,6 +2257,17 @@ int gh_enemy_ems_ema7_retirement_owner(gh_enemy_ems *owner, uint32_t handle)
   return heavy_retirement_owner(owner, handle, 0x2a7);
 }
 
+int gh_enemy_ems_ema4_retirement_owner(gh_enemy_ems *owner, uint32_t handle)
+{
+  gh_enemy_ems_live live = {0};
+  if (gh_enemy_ems_live_at(owner, handle, &live) || !live.enemy2a2 ||
+      !live.enemy2a2->prefix.bindings.work ||
+      !gh_enemy2a2_is_later_entry(&live.enemy2a2->prefix.request,
+                                  live.enemy2a2->prefix.bindings.work->room))
+    return 0;
+  return heavy_retirement_owner(owner, handle, 0x2a4);
+}
+
 static int slot_index(const gh_game_init_state *manager,const void *slot)
 {
     if(!slot)return -1;
@@ -2348,6 +2359,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             ems_dependency==actor->request.dependency_kind;
         const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
         const int ema7=kind==0x2a7&&gh_enemy_ems_ema7_retirement_owner(owner,handle);
+        const int ema4=kind==0x2a4&&gh_enemy_ems_ema4_retirement_owner(owner,handle);
         const unsigned hp=bytes[0x54a]|(unsigned)bytes[0x54b]<<8;
         const unsigned request_stamp=actor->request.entry_number;
         const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
@@ -2375,7 +2387,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !r200_key &&
+        if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 && !r200_key &&
             !r200_release_all && !r302 && !r303 && !late && !r400_dead && !retired_devil && !street_devil)
           return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
@@ -2913,7 +2925,7 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
      * 03AE takes its extra bank branch in 1C91B0. */
     const unsigned room=weapon->bindings.work->room;
     const int room_weapon=(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
-        room==0x206||room==0x300||room==0x304||room==0x400||room==0x405||room==0x600||room==0x601||room==0x604||room==0x606))||
+        room==0x206||room==0x300||room==0x304||room==0x400||room==0x405||room==0x503||room==0x508||room==0x600||room==0x601||room==0x604||room==0x606))||
         (kind==0x368&&(room==0x200||room==0x205||room==0x601||room==0x606))||(kind==0x3b7&&room==0x204)||(kind==0x379&&room==0x402);
     if((kind<0x361||kind>0x363)&&!room_weapon)
         return retire_stop(frontier,0x1c91b0);

@@ -279,7 +279,8 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
          stage2_cem00(&entry,kind));
     const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
     const int ema7=kind==0x2a7&&gh_enemy_ems_ema7_retirement_owner(owner,handle);
-    const int em2a2=(kind==0x2a2||ema3||ema7)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
+    const int ema4=kind==0x2a4&&gh_enemy_ems_ema4_retirement_owner(owner,handle);
+    const int em2a2=(kind==0x2a2||ema3||ema7||ema4)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
     const int em2ad=scenery_2ad(&entry,kind);
     if(view->original_vtable214!=vtable||(!em202&&!em2a2&&!em2ad))return stop(frontier,0x312748);
     if(!state->stage){
@@ -367,7 +368,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
         devil||r103||r104||r200_key||r200_live;
     const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
     const int ema7=kind==0x2a7&&gh_enemy_ems_ema7_retirement_owner(owner,handle);
-    const int heavy=(kind==0x2a2||ema3||ema7)&&entry.enemy2a2&&view->size>=0x15f0&&view->original_vtable214==0x448ca0;
+    const int ema4=kind==0x2a4&&gh_enemy_ems_ema4_retirement_owner(owner,handle);
+    const int heavy=(kind==0x2a2||ema3||ema7||ema4)&&entry.enemy2a2&&view->size>=0x15f0&&view->original_vtable214==0x448ca0;
     const int scenery=scenery_2ad(&entry,kind);
     if(!standard&&!heavy&&!scenery)return stop(frontier,0x30fa00);
     if(!state->stage){

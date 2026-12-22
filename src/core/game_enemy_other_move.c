@@ -1169,6 +1169,95 @@ static uint32_t heavy_part_spring_002890a0(gh_enemy2a2_init *prefix)
  * original drinking idle alternates168/16C and170/174. Each external
  * call has a separate continuation: no repeated bind, HP debit or timer
  * decrement when an authored SEQ/voice consumer suspends. */
+enum { HEAVY_LOOK_BIND = 160, HEAVY_LOOK_STEP, HEAVY_LOOK_WORLD, HEAVY_LOOK_QUERY };
+static gh_actor_motion_status heavy_lookout_00288350(gh_enemy_other_move *s,
+                                                     gh_enemy2a2_virtual_init *actor)
+{
+  gh_enemy2a2_init *prefix = &actor->prefix;
+  uint8_t *p = prefix->root->bytes;
+  uint32_t pc = 0;
+  if (s->stage == 5) {
+    if (p[0x2f4] || p[0x2f5] != 11 || p[0x2f6] > 3 || p[0x2f7] || prefix->request.object_kind != 0x2a4 ||
+        !gh_enemy2a2_is_later_entry(&prefix->request, prefix->bindings.work->room) ||
+        !gh_enemy_entry_model_is_registered_heavy(&prefix->model.model) ||
+        gh_game_objects_validate_source(prefix->resource.source.owner, &prefix->resource.source,
+                                        prefix->resource.bytes, prefix->resource.file_extent))
+      return stop(s, 0x288350, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (p[0x2f6] == 1 || p[0x2f6] == 3) {
+      const gh_actor_motion *m = &prefix->motion;
+      const gh_actor_motion_invocation *c = &m->original_call;
+      const size_t row = p[0x2f6] == 1 ? 0x140 : 0x48;
+      const gh_object_view *r = &prefix->resource;
+      if (r->file_extent < row + 8 || !c->complete || !c->release_previous ||
+          c->model != &prefix->model.model || c->resource != r->bytes ||
+          c->resource_bytes != r->file_extent || c->start_frame_bits || c->blend_frames != 10 || c->flags ||
+          c->motion_offset != word(r->bytes + row) || c->candidate_offset != word(r->bytes + row + 4) ||
+          m->motion.offset != c->motion_offset || m->sequence_offset != c->candidate_offset)
+        return stop(s, 0x288350, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    s->stage = (p[0x2f6] == 0 || p[0x2f6] == 2) ? HEAVY_LOOK_BIND : HEAVY_LOOK_STEP;
+  }
+  if (s->stage == HEAVY_LOOK_BIND) {
+    const size_t row = p[0x2f6] == 2 ? 0x48 : 0x140;
+    const gh_object_view *r = &prefix->resource;
+    if (r->file_extent < row + 8)
+      return stop(s, 0x2883a0, GH_ACTOR_MOTION_BOUNDS);
+    if (!p[0x2f6])
+      p[0x1560] = 5;
+    if (!s->motion.active) {
+      gh_actor_motion_bindings b = prefix->motion.b;
+      b.effect = s->effect;
+      b.context = s->effect_context;
+      b.sound = s->sound;
+      b.sound_context = s->sound_context;
+      gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
+          &s->motion, &prefix->motion, &b, word(r->bytes + row), word(r->bytes + row + 4), 0, 10, 0, 1);
+      if (status)
+        return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, status);
+    }
+    gh_actor_motion_status status = gh_actor_motion_call_step_002a8578(&s->motion);
+    if (status)
+      return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, status);
+    if (p[0x2f6] == 2)
+      put(p + 0x15b0, word(p + 0x15b0) | 2u);
+    ++p[0x2f6];
+    s->stage = HEAVY_LOOK_STEP;
+  }
+  if (s->stage == HEAVY_LOOK_STEP) {
+    const unsigned phase = p[0x2f6];
+    if (phase == 3)
+      put(p + 0x15b0, word(p + 0x15b0) | 1u);
+    int ended;
+    gh_actor_motion_status status = gh_actor_motion_step_00157c18(
+        &prefix->motion, *actor->pose.bindings.rate, prefix->bindings.policy, &ended, &pc);
+    if (status)
+      return stop(s, pc ? pc : 0x157c18, status);
+    if (phase == 3 && ended) {
+      p[0x2f4] = 0;
+      p[0x2f5] = 2;
+      p[0x2f6] = p[0x2f7] = 0;
+    }
+    s->nearby = (uint8_t)(phase == 1);
+    s->stage = HEAVY_LOOK_WORLD;
+  }
+  if (s->stage == HEAVY_LOOK_WORLD) {
+    gh_actor_motion_status status = heavy_root_motion_002da9b8(s, prefix);
+    if (status)
+      return status;
+    s->stage = s->nearby ? HEAVY_LOOK_QUERY : 12;
+  }
+  if (s->stage == HEAVY_LOOK_QUERY) {
+    int found;
+    gh_actor_motion_status status = mode1_lookup_00291010(s, actor, &found);
+    if (status)
+      return status;
+    if (found)
+      ++p[0x2f6];
+    s->stage = 12;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
 enum { HEAVY_CHEER_BIND = 150, HEAVY_CHEER_STEP };
 static gh_actor_motion_status heavy_cheer_002880c8(gh_enemy_other_move *s, gh_enemy2a2_virtual_init *actor)
 {
@@ -1618,8 +1707,8 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
              (s->stage>=HEAVY_HOME_ROUTE&&s->stage<=HEAVY_HOME_ARRIVAL)){
         gh_actor_motion_status status=heavy_walk_home_00286d10(s,actor);
         if(status)return status;
-    } else if ((s->stage == 5 && !half(p + 0x2f4) && (work->room == 0x606 || work->room == 0x701) &&
-                actor->prefix.request.object_kind == 0x2a2 &&
+    } else if ((s->stage == 5 && !half(p + 0x2f4) && ((actor->prefix.request.object_kind == 0x2a2 && (work->room == 0x606 || work->room == 0x701)) ||
+                 actor->prefix.request.object_kind == 0x2a4) &&
                 gh_enemy2a2_is_later_entry(&actor->prefix.request, work->room) &&
                 gh_enemy_entry_model_is_registered_heavy(&actor->prefix.model.model) &&
                 !gh_game_objects_validate_source(
@@ -1642,6 +1731,13 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
                   gh_enemy2a2_is_stage3_entry(&actor->prefix.request, work->room)))) ||
                (s->stage >= R200_EMA3_BIND && s->stage <= R200_EMA3_TEST)) {
       gh_actor_motion_status status = r200_ema3_wait_00286aa8(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 11 &&
+                actor->prefix.request.object_kind == 0x2a4 &&
+                gh_enemy2a2_is_later_entry(&actor->prefix.request, work->room)) ||
+               (s->stage >= HEAVY_LOOK_BIND && s->stage <= HEAVY_LOOK_QUERY)) {
+      gh_actor_motion_status status = heavy_lookout_00288350(s, actor);
       if (status)
         return status;
     } else if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 9 && actor->prefix.request.object_kind == 0x2a7 &&

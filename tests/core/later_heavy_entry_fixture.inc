@@ -59,7 +59,7 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
                                          : "em/em0a.dat",
                      &en),
           *core = load(disc, "etc/core.dat", &cn),
-          *heavy = load(disc, target == 0x402 ? "em/ema7.dat" : "em/ema2.dat", &hn),
+          *heavy = load(disc, target == 0x402 ? "em/ema7.dat" : (target==0x501||target==0x503||target==0x508)?"em/ema4.dat":"em/ema2.dat", &hn),
           *scenery = load(disc, "em/emad.dat", &an), *aux = load(disc, "em/em20.dat", &xn);
   uint8_t *weapon_b7 = load(disc, "om/omb7.dat", &bn), *shield = load(disc, "om/om66.dat", &sn);
   size_t tooln = 0;
@@ -76,14 +76,14 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
                  : arms              ? 1216
                  : street            ? 832
                  : bosses            ? 256
-                                     : (target == 0x402 ? 960 : 1536)) &&
+                                     : (target==0x501?1088:target==0x503||target==0x508?704:target==0x402?960:1536)) &&
     ems.bytes[4] == ((heavy3 || common3) ? (target == 0x300   ? 23
                                             : target == 0x304 ? 24
                                                               : 1)
                      : arms              ? 18
                      : street            ? 12
                      : bosses            ? 3
-                                         : (target == 0x402 ? 14 : 23)) &&
+                                         : (target==0x501?16:target==0x503||target==0x508?10:target==0x402?14:23)) &&
     en == ((heavy3 || common3) ? 5366464
            : arms              ? 4093120
            : street            ? 5101120
@@ -125,7 +125,7 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
                             : street            ? 0x201
                             : bosses            ? 0x206
                                                 : 0x20a,
-                            target == 0x402 ? 0x2a7 : 0x2a2, 0x2ad, 0x220};
+                            target==0x402?0x2a7:(target==0x501||target==0x503||target==0x508)?0x2a4:0x2a2, 0x2ad, 0x220};
   const uint8_t *data[] = {em, heavy, scenery, aux};
   const size_t sizes[] = {en, hn, an, xn};
   for (unsigned i = 0; i < 4; i++)
@@ -204,21 +204,36 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
     int spawn;
     int16_t hp;
     C(!gh_enemy_request_from_room_00294ca0(&room, i, b.numeric_policy, &request, &spawn, &hp, &pc));
-    if (spawn && gh_enemy2a2_is_later_entry(&request, target)) {
+    const uint8_t *raw_row = room.active + 12 + i * 24;
+    const int deferred = target == 0x503 && i == 8 && raw_row[16] == 5 && raw_row[17] == 0xa2 &&
+                         raw_row[18] == 0xa4 && raw_row[19] == 22 && word(raw_row + 8) == 0x80000000u &&
+                         !word(raw_row + 12);
+    if ((spawn && gh_enemy2a2_is_later_entry(&request, target)) || deferred) {
       C(count < 6);
       selected[count++] = i;
     } else
       room.active[12 + i * 24 + 0x14] = 1;
   }
   C(count == (target == 0x402 ? 6u : target == 0x606 ? 5u : 1u));
-  C(gh_em_resources_00294ca0(&prefix, &rb) == GH_PLACE_UNSUPPORTED && prefix.prefix_complete &&
-    prefix.frontier == 0x2905d0);
+  const gh_scene_placement_status resources=gh_em_resources_00294ca0(&prefix,&rb);
+  C(prefix.prefix_complete&&(target==0x503?!resources&&prefix.stage==9:resources==GH_PLACE_UNSUPPORTED&&prefix.frontier==0x2905d0));
   const gh_game_mt initial_rng = init->random;
   gh_scene_placement_status status = gh_enemy_ems_spawn_00294ca0(&owner, &prefix, &room, &eb, &pc, &detail);
   if (status)
     fprintf(stderr, "later heavy R%X spawn status%d pc%X cursor%u serial%u\n", target, status, pc,
             prefix.spawn_cursor, serial);
-  C(!status && owner && !pc && prefix.stage == 9 && prefix.spawn_cursor == rows && serial == count);
+  C(!status && owner && !pc && prefix.stage == 9 && prefix.spawn_cursor == rows &&
+    serial == (target == 0x503 ? 0 : count));
+  if (target == 0x503) {
+    gh_enemy_ems_set_call set = {0};
+    gh_game_title_player *made = NULL;
+    C(!gh_enemy_ems_set_002952d0(owner, &set, 22, &made, &pc) && made && set.stage == 2 && serial == 1 &&
+      !word(room.active + 12 + 8 * 24 + 8));
+    const gh_game_mt done = init->random;
+    gh_game_title_player *again = NULL;
+    C(!gh_enemy_ems_set_002952d0(owner, &set, 22, &again, &pc) && again == made && serial == 1 &&
+      !memcmp(&done, &init->random, sizeof(done)));
+  }
   gh_game_mt expected = initial_rng;
   unsigned draws = 0;
   uint32_t value;
@@ -281,13 +296,14 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
     const unsigned md = target == 0x402 ? (k == 1 ? 2 : k == 2 || k == 4 ? 1 : 0) : 0;
     C(entry && hv->final.complete && gh_enemy2a2_is_later_entry(&request, target) &&
       hp->model.occurrence == md && gh_enemy_entry_model_is_registered_heavy(live[k].model) &&
-      word(p + 0x2f4) == (target == 0x402           ? 0x900u
+      word(p + 0x2f4) == (target == 0x501 ? 0xb00u : target == 0x402           ? 0x900u
                           : request.appearance == 5 ? 0x1000200u
                                                     : 0x200u) &&
-      hp->motion_offset == word(heavy + (target == 0x402 ? 0x168 : 0x28)) &&
-      hp->sequence_offset == word(heavy + (target == 0x402 ? 0x16c : 0x2c)));
-    if (target == 0x402)
+      hp->motion_offset == word(heavy + (target==0x501?0x140:target == 0x402 ? 0x168 : 0x28)) &&
+      hp->sequence_offset == word(heavy + (target==0x501?0x144:target == 0x402 ? 0x16c : 0x2c)));
+    if (target == 0x402||target==0x501)
       C(hp->motion.initial_zero_rate);
+    if(target==0x501)C(word(p+0x15b0)&0x40u);
     for (unsigned bad = 0; bad < 7; bad++) {
       gh_enemy_request wrong = request;
       uint16_t wrong_room = bad == 6 ? 0x608 : target;
@@ -328,6 +344,14 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
       live[k].model->script.bytes = script;
       C(gh_enemy_ems_ema7_retirement_owner(owner, handles[k]));
     }
+    if (request.object_kind == 0x2a4) {
+      C(gh_enemy_ems_ema4_retirement_owner(owner, handles[k]));
+      const uint8_t *script = live[k].model->script.bytes;
+      live[k].model->script.bytes++;
+      C(!gh_enemy_ems_ema4_retirement_owner(owner, handles[k]));
+      live[k].model->script.bytes = script;
+      C(gh_enemy_ems_ema4_retirement_owner(owner, handles[k]));
+    }
     float xyz[3];
     memcpy(xyz, actor->view.alias_f0, 12);
     xyz[2] += 100;
@@ -353,8 +377,42 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
           hp->motion.sequence_offset == word(heavy + 0x16c) && hp->motion.original_call.complete &&
           !hp->motion.original_call.release_previous && hp->motion.blend_frames == 3);
 
+      if (target == 0x501)
+        C(word(p + 0x2f4) == 0x10b00u && p[0x1560] == 5 &&
+          hp->motion.motion.offset == word(heavy + 0x140) &&
+          hp->motion.sequence_offset == word(heavy + 0x144) && hp->motion.original_call.complete &&
+          hp->motion.original_call.release_previous && hp->motion.blend_frames == 10);
       const uint32_t sample = word(p + 0x430);
       C(!gh_enemy2a2_move_002856c0(&move, hv, &player.view) && word(p + 0x430) == sample);
+    }
+    if (target == 0x501) {
+      /* Explicit continuation components retain the real factory/resource.
+       * No claim that another EMS actor has triggered the proximity branch. */
+      const uint32_t sample = word(p + 0x430);
+      hp->motion.original_call.candidate_offset++;
+      gh_enemy_other_move denied = {0};
+      C(!gh_enemy_other_move_bind_targets(&denied, &targets) &&
+        !gh_enemy_other_move_bind_2a2_services(&denied, &opacity, NULL, NULL, later_heavy_no_bank,
+                                               no_banks));
+      C(gh_enemy2a2_move_002856c0(&denied, hv, &player.view) == GH_ACTOR_MOTION_UNSUPPORTED &&
+        denied.frontier == 0x288350 && word(p + 0x430) == sample &&
+        !memcmp(&move_mt, &init->random, sizeof(move_mt)));
+      hp->motion.original_call.candidate_offset--;
+      put(p + 0x2f4, 0x20b00u);
+      for (unsigned tick = 0; tick < 2; tick++) {
+        gh_enemy_other_move leave = {0};
+        C(!gh_enemy_other_move_bind_targets(&leave, &targets) &&
+          !gh_enemy_other_move_bind_2a2_services(&leave, &opacity, NULL, NULL, later_heavy_no_bank,
+                                                 no_banks) &&
+          !gh_enemy_other_move_bind_navigation(&leave, &navigation));
+        gh_actor_motion_status moved = gh_enemy2a2_move_002856c0(&leave, hv, &player.view);
+        if (moved)
+          fprintf(stderr, "R501 leave component tick%u pc%X status%d\n", tick, leave.frontier, moved);
+        C(!moved && leave.original_returned && hp->motion.motion.offset == word(heavy + 0x48) &&
+          hp->motion.sequence_offset == word(heavy + 0x4c) && hp->motion.original_call.complete &&
+          hp->motion.original_call.release_previous && hp->motion.blend_frames == 10 &&
+          (word(p + 0x15b0) & 3u) == (tick ? 1u : 3u) && !memcmp(&move_mt, &init->random, sizeof(move_mt)));
+      }
     }
     if (target != 0x402) {
       /* Explicit mode0 component invocation on the genuinely registered actor.
