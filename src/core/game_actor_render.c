@@ -304,7 +304,8 @@ static gh_actor_model_status invoke(void *context,const gh_actor_trans_request *
   gh_actor_draw_bindings draw={.camera=b->camera,.light=b->light,
    .callee=b->draw_callee,.context=b->draw_context,.policy=b->policy,.textures=b->textures,
    .emit=b->actor_emit,.emit_context=b->actor_emit_context,
-   .light_globals=b->light_globals,.pivot_owner=b->pivot_owner};
+   .light_globals=b->light_globals,.pivot_owner=b->pivot_owner,
+   .environment=b->actors?&b->actors->environment:NULL};
   return gh_actor_model_draw_0014ac90(&c->draw,c->model,(uint16_t)r->depth,r->far_mode,&draw,f);
  }
  if(!b->other_callee){if(f)*f=r->entry;return GH_ACTOR_MODEL_UNSUPPORTED;}

@@ -27,10 +27,44 @@ static void oracle(const gh_tm3_picture*p,unsigned char*out){
  }else for(size_t i=0;i<pixels;i++){unsigned index=p->image[i/2]>>(i%2?4:0)&15;memcpy(out+i*4,p->clut+index*4,4);}
  free(seen);free(vram);
 }
+#include "r407_environment_material_fixture.inc"
 int main(int argc,char**argv){
- C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t size;uint8_t*room=load(d,"st1/r100.dat",&size);gh_bundle rb;C(!gh_bundle_open(room,size,&rb));size_t es=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(es);C(elf&&!gh_disc_read_boot_elf(d,0,elf,es));uint8_t*data=load(d,"pl/pl00.dat",&size);gh_disc_close(d);gh_bundle bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(data,size,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));gh_heap*heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&rb,heap));
- _Alignas(16)uint8_t bytes[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(bytes,sizeof(bytes),&view));gh_boot_work work={0};gh_actor_model model={0};uint32_t fog=0;int original;C(!gh_actor_model_bind_packet_inputs(&model,heap,&fog)&&!gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)&&original&&model.ready);
- gh_game_pl_camera camera={.constructed=1};for(unsigned k=0;k<4;k++){putf(camera.fields+k*20,1);putf(camera.fields+0x80+k*20,k==3?1:.1f);}uint8_t shift=0;gh_game_world_light*light=calloc(1,sizeof(*light));C(light);light->constructed=light->ready=1;putf(light->scalar+0x14,1000);/* Explicitnumericpose/lightfixture, notoriginalbootglobals. */
+  C(argc == 2);
+  gh_disc *d;
+  C(!gh_disc_open(argv[1], &d));
+  check_r407_environment_material(d);
+  size_t size;
+  uint8_t *room = load(d, "st1/r100.dat", &size);
+  gh_bundle rb;
+  C(!gh_bundle_open(room, size, &rb));
+  size_t es = (size_t)gh_disc_boot_elf_size(d);
+  uint8_t *elf = malloc(es);
+  C(elf && !gh_disc_read_boot_elf(d, 0, elf, es));
+  uint8_t *data = load(d, "pl/pl00.dat", &size);
+  gh_disc_close(d);
+  gh_bundle bundle;
+  gh_bundle_entry md, texture;
+  C(!gh_bundle_open(data, size, &bundle) && !gh_bundle_find(&bundle, "MD", 0, &md) &&
+    !gh_bundle_find(&bundle, "TM3", 0, &texture));
+  gh_heap *heap;
+  gh_room_pools pools = {0};
+  C(!gh_heap_create(32 * 1024 * 1024, &heap) && !gh_game_room_pools_initialize_002a5d80(&pools, &rb, heap));
+  _Alignas(16) uint8_t bytes[GH_TITLE_PLAYER_BYTES] = {0};
+  gh_title_player_view view;
+  C(!gh_title_player_construct_00107e40(bytes, sizeof(bytes), &view));
+  gh_boot_work work = {0};
+  gh_actor_model model = {0};
+  uint32_t fog = 0;
+  int original;
+  C(!gh_actor_model_bind_packet_inputs(&model, heap, &fog) &&
+    !gh_actor_model_initialize_00149738(&model, &view, &work, &pools, &md, &texture, 0, 0,
+                                        GH_STATIC_BINARY32_REFERENCE, &original) &&
+    original && model.ready);
+  gh_game_pl_camera camera = {.constructed = 1};
+  for (unsigned k = 0; k < 4; k++) {
+    putf(camera.fields + k * 20, 1);
+    putf(camera.fields + 0x80 + k * 20, k == 3 ? 1 : .1f);
+  }uint8_t shift=0;gh_game_world_light*light=calloc(1,sizeof(*light));C(light);light->constructed=light->ready=1;putf(light->scalar+0x14,1000);/* Explicitnumericpose/lightfixture, notoriginalbootglobals. */
  gh_player_shadow shadow={0};C(!gh_game_player_shadow_initialize_0014ef50(&shadow,&view));
  (void)shift;(void)shadow;
 

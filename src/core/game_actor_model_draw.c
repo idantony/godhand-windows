@@ -324,16 +324,26 @@ static gh_actor_model_status draw(gh_actor_draw_call *call,uint32_t *frontier) {
    }
    call->phase=4;
   }
-  if(call->phase==4) {if(!(actor_flags&0x80)){e=call->bindings.textures?gh_actor_materials_0014b4d0(model,(unsigned)call->node_index,call->bindings.textures,&call->materials,frontier):invoke(call,0x14b4d0,frontier);if(e)return e;}call->phase=5;}
+  if (call->phase == 4) {
+    if (!(actor_flags & 0x80)) {
+      e = call->bindings.textures
+              ? gh_actor_materials_environment_00148bd8(model, (unsigned)call->node_index,
+                                                        call->bindings.textures, call->bindings.environment,
+                                                        &call->materials, frontier)
+              : invoke(call, 0x14b4d0, frontier);
+      if (e)
+        return e;
+    }
+    call->phase = 5;
+  }
   if(call->phase==5) {if(actor_flags&0x400000){e=invoke(call,0x14b5d8,frontier);if(e)return e;}call->phase=6;}
   if(call->phase==6) {
    float alpha=number(root+0x24c);alpha=product(alpha,quotient((float)root[0x2b6],255));alpha=product(alpha,quotient((float)root[0x2b7],255));alpha=product(alpha,quotient((float)root[0x2bc],255));
    if(!isfinite(alpha))return fail(frontier,0x14be38,GH_ACTOR_MODEL_UNSUPPORTED);
    uint32_t program=(actor_flags&0x2000)?20:2;if((flags&0x20000000)&&alpha==1)program=30;if((flags&0x40000000)&&word((uint8_t*)model->work+0x608))program=32;
    call->selected_program=program;
-   /* Identity is recovered for all four selectors; only actual program2/30's
-    * raster algorithms are implemented. Others never route to a static kernel. */
-   if(program!=2&&program!=30)return fail(frontier,0x155ae8,GH_ACTOR_MODEL_UNSUPPORTED);
+   /* Program 20 has a separate packet layout. */
+   if(program!=2&&program!=30&&program!=32)return fail(frontier,0x155ae8,GH_ACTOR_MODEL_UNSUPPORTED);
    if(!call->materials.ready)return fail(frontier,0x151368,GH_ACTOR_MODEL_UNSUPPORTED);
    if(gh_actor_model_node_program_set(model,(unsigned)call->node_index,call->parity,program|UINT32_C(0x80000000)))return fail(frontier,0x155ae8,GH_ACTOR_MODEL_UNSUPPORTED);
    if(call->has_previous&&call->previous_program!=program&&gh_actor_model_node_program_set(model,(unsigned)call->previous_node,call->parity,call->previous_program))return fail(frontier,0x155ae8,GH_ACTOR_MODEL_UNSUPPORTED);
@@ -342,6 +352,14 @@ static gh_actor_model_status draw(gh_actor_draw_call *call,uint32_t *frontier) {
    if(word(root+0x2c0)==10){command.bank=(flags&0x4080)?2:1;command.depth=(flags&0x4080)?call->depth:13;}else{command.bank=word(root+0x2c0);uint16_t depth;memcpy(&depth,root+0x2ac,2);command.depth=depth;}
    memcpy(&command.test,node+call->parity*0xb0+0x30,8);memcpy(&command.tex1,node+call->parity*0xb0+0x40,8);memcpy(&command.alpha,node+call->parity*0xb0+0x50,8);memcpy(&command.clamp,node+call->parity*0xb0+0x60,8);
    if(program==30){gh_skinned_program30_inputs highlighted;e=gh_actor_model_program30_inputs(model,(unsigned)call->node_index,&highlighted,frontier);if(e)return e;command.inputs=highlighted.base;memcpy(command.specular_half,highlighted.half_vector,12);command.specular_squarings=highlighted.squarings;}else{e=gh_actor_model_program2_inputs(model,(unsigned)call->node_index,&command.inputs,frontier);if(e)return e;}
+   if (program == 32) {
+     /* Read the vector actually issued to VU constant 208. The light
+      * setup can override the eye position with a halfway vector. */
+     const uint8_t *constants = node + 0x160 + call->parity * 0xd0;
+     memcpy(command.environment_origin, constants + 0x90, 12);
+     if (!call->materials.environment.bytes || !call->materials.environment.size)
+       return fail(frontier, 0x148bd8, GH_ACTOR_MODEL_UNSUPPORTED);
+   }
    call->pending=command;call->phase=7;
   }
   if(call->phase==7) {
@@ -381,8 +399,33 @@ gh_actor_model_status GH_QA_TIMED_FUNCTION(gh_actor_draw_call *call,gh_actor_mod
  uint32_t local=0;if(!frontier)frontier=&local;*frontier=0;
  if(!call||!model||!model->ready||model->native_identity!=model||!bindings||!bindings->camera||!bindings->camera->constructed||bindings->policy!=GH_STATIC_BINARY32_REFERENCE||far_mode>1)return GH_ACTOR_MODEL_ARGUMENT;
  if(call->active) {
-  if(call->identity!=call||call->model!=model||call->root_identity!=model->root.bytes||call->work_identity!=model->work||call->frame_counter!=word((uint8_t*)model->work+0x210)||call->depth!=depth||call->far_mode!=far_mode||call->bindings.camera!=bindings->camera||call->bindings.light!=bindings->light||call->bindings.callee!=bindings->callee||call->bindings.context!=bindings->context||call->bindings.policy!=bindings->policy||call->bindings.textures!=bindings->textures||call->bindings.emit!=bindings->emit||call->bindings.emit_context!=bindings->emit_context||call->bindings.light_globals!=bindings->light_globals||call->bindings.pivot_owner!=bindings->pivot_owner)return GH_ACTOR_MODEL_BUSY;
- } else {*call=(gh_actor_draw_call){.model=model,.bindings=*bindings,.identity=call,.root_identity=model->root.bytes,.parity=word((uint8_t*)model->work+0x210)&1u,.depth=depth,.far_mode=far_mode,.active=1,.work_identity=model->work,.frame_counter=word((uint8_t*)model->work+0x210)};}
+   if (call->identity != call || call->model != model || call->root_identity != model->root.bytes ||
+       call->work_identity != model->work || call->frame_counter != word((uint8_t *)model->work + 0x210) ||
+       call->depth != depth || call->far_mode != far_mode || call->bindings.camera != bindings->camera ||
+       call->bindings.light != bindings->light || call->bindings.callee != bindings->callee ||
+       call->bindings.context != bindings->context || call->bindings.policy != bindings->policy ||
+       call->bindings.textures != bindings->textures || call->bindings.emit != bindings->emit ||
+       call->bindings.emit_context != bindings->emit_context ||
+       call->bindings.light_globals != bindings->light_globals ||
+       call->bindings.pivot_owner != bindings->pivot_owner ||
+       call->bindings.environment != bindings->environment ||
+       (bindings->environment && (call->environment_snapshot.bytes != bindings->environment->bytes ||
+                                  call->environment_snapshot.size != bindings->environment->size)))
+     return GH_ACTOR_MODEL_BUSY;
+ } else {
+   *call = (gh_actor_draw_call){.model = model,
+                                .bindings = *bindings,
+                                .identity = call,
+                                .root_identity = model->root.bytes,
+                                .parity = word((uint8_t *)model->work + 0x210) & 1u,
+                                .depth = depth,
+                                .far_mode = far_mode,
+                                .active = 1,
+                                .work_identity = model->work,
+                                .frame_counter = word((uint8_t *)model->work + 0x210),
+                                .environment_snapshot = bindings->environment ? *bindings->environment
+                                                                              : (gh_scene_table_view){0}};
+ }
  if(call->complete)return GH_ACTOR_MODEL_OK;
  fenv_t env;if(feholdexcept(&env))return GH_ACTOR_MODEL_UNSUPPORTED;if(fesetround(FE_TONEAREST)){fesetenv(&env);return GH_ACTOR_MODEL_UNSUPPORTED;}
  gh_actor_model_status e=draw(call,frontier);if(fesetenv(&env))return GH_ACTOR_MODEL_UNSUPPORTED;return e;

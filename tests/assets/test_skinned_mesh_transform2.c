@@ -25,5 +25,40 @@ int main(int argc,char**argv){
  in.normal_light[15]=-1.5f/first.color[3];
  C(!gh_skinned_transform_program2_batch(&s,0,&in,GH_STATIC_BINARY32_REFERENCE,out,26,indices,72,&result,&frontier));
  C(out[0].rgba[3]==255);
+ /* Controlled palette on an actual PL00 stream. A zero normal reflects
+  * the entire view back. Neither texture offsets nor perspective W enter STQ. */
+ float flat[42][16] = {0};
+ gh_skinned_program2_inputs env = in;
+ env.palette = (const uint8_t *)flat;
+ env.screen[15] = 4;
+ env.uv[0] = NAN;
+ env.uv[1] = NAN;
+ env.normal_light[15] = 256.0f;
+ const float eye[3] = {3, -4, 0};
+ const float zero[3] = {0};
+ for (unsigned m = 0; m < 4; m++) {
+   C(!fesetround(modes[m]));
+   C(!feclearexcept(FE_ALL_EXCEPT) && !feraiseexcept(FE_DIVBYZERO));
+   C(!gh_skinned_transform_program32_batch(&s, 0, &env, eye, GH_STATIC_BINARY32_REFERENCE, out, 26, indices,
+                                           72, &result, &frontier));
+   C(fegetround() == modes[m] && fetestexcept(FE_ALL_EXCEPT) == FE_DIVBYZERO);
+   C(result.vertices > 0 && out[0].rgba[3] == 128);
+   for (size_t i = 0; i < result.vertices; i++)
+     C(fabsf(out[i].stq[0] - .2f) < .000001f && fabsf(out[i].stq[1] + .9f) < .000001f &&
+       out[i].stq[2] == 1);
+ }
+ C(!fesetround(FE_TONEAREST));
+ memcpy(before, out, sizeof(out));
+ C(gh_skinned_transform_program32_batch(&s, 0, &env, zero, GH_STATIC_BINARY32_REFERENCE, out, 26, indices,
+                                        72, &result, &frontier) == GH_STATIC_UNSUPPORTED &&
+   frontier.vu_byte_pc == 0x4b8 && !memcmp(out, before, sizeof(out)));
+ C(gh_skinned_transform_program32_batch(&s, 0, &env, NULL, GH_STATIC_BINARY32_REFERENCE, out, 26, indices,
+                                        72, &result, &frontier) == GH_STATIC_ARGUMENT);
+ env.normal_light[15] = -1;
+ C(!gh_skinned_transform_program32_batch(&s, 0, &env, eye, GH_STATIC_BINARY32_REFERENCE, out, 26, indices,
+                                         72, &result, &frontier) &&
+   !out[0].rgba[3]);
+ puts(
+     "PASS program32 reflected STQ, finite eye and zero-length handling, alpha bounds and four rounding modes");
  free(bytes);printf("PASS actual PL00 %zu batch vertices/%zu triangles, program2 skin+light/STQ/XYZF2/fog/ADC, vertex-first longdouble oracle, fourFEnv/atomic errors; explicit numeric pose only, no GPU/frame claim\n",vertices,triangles);return 0;
 }

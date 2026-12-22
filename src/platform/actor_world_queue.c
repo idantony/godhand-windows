@@ -37,7 +37,7 @@ gh_actor_world_status gh_actor_world_queue_append(gh_actor_world_queue *q,const 
       command->tex1!=UINT64_C(0xffffff3800000360)))
    return GH_ACTOR_WORLD_ARGUMENT;
  }else if(command->kind==GH_ACTOR_DRAW_GEOMETRY||command->kind==GH_ACTOR_DRAW_OPACITY_GEOMETRY){
-  if(command->selected_program!=2&&command->selected_program!=30)return fail(frontier,0x155ae8,GH_ACTOR_WORLD_UNSUPPORTED);
+  if(command->selected_program!=2&&command->selected_program!=30&&command->selected_program!=32)return fail(frontier,0x155ae8,GH_ACTOR_WORLD_UNSUPPORTED);
   if(command->kind==GH_ACTOR_DRAW_OPACITY_GEOMETRY&&
      (command->selected_program!=2||command->frame!=UINT64_C(0xffffffff00080070)||
       command->test!=UINT64_C(0x507fd)||command->alpha!=UINT64_C(0x8000000044)||
@@ -47,6 +47,18 @@ gh_actor_world_status gh_actor_world_queue_append(gh_actor_world_queue *q,const 
   const gh_actor_node_packets *packet;if(gh_actor_model_packet_at(model,(unsigned)command->node_index,&packet)||packet!=command->packet||!packet->ready)return GH_ACTOR_WORLD_ARGUMENT;
   uint32_t node_flags;memcpy(&node_flags,packet->node+0x380,4);if(command->selected_program==30&&!(node_flags&0x20000000u))return fail(frontier,0x155ae8,GH_ACTOR_WORLD_UNSUPPORTED);
   const gh_actor_materials *materials=&command->materials;
+  const int environment = command->selected_program == 32;
+  if (environment) {
+    uint32_t address = 0;
+    if (model->work)
+      memcpy(&address, (const uint8_t *)model->work + 0x608, 4);
+    if (!(node_flags & 0x40000000u) || !address || !materials->environment.bytes ||
+        materials->environment.size != 0x1440 || packet->node[0x387] ||
+        memcmp(command->environment_origin, packet->node + 0x1f0 + command->parity * 0xd0, 12))
+      return fail(frontier, 0x155ae8, GH_ACTOR_WORLD_UNSUPPORTED);
+  } else if (materials->environment.bytes || materials->environment.size) {
+    return fail(frontier, 0x155ae8, GH_ACTOR_WORLD_UNSUPPORTED);
+  }
   if(!materials->ready||materials->model!=model||materials->node_index!=command->node_index||materials->parity!=command->parity||!materials->textures||materials->count!=packet->stream_count||!materials->count||materials->count>16)return fail(frontier,0x151368,GH_ACTOR_WORLD_UNSUPPORTED);
   const gh_actor_object_packets *object;uint8_t *palette;if(gh_actor_model_object_packet(model,&object)||gh_actor_model_object_span(model,object->palette_offset[command->parity]+16,model->part_count*64,&palette))return GH_ACTOR_WORLD_BOUNDS;
   if(command->inputs.palette!=palette||command->inputs.part_count!=model->part_count||command->inputs.palette_bytes!=model->part_count*64)return GH_ACTOR_WORLD_ARGUMENT;
@@ -71,12 +83,23 @@ gh_actor_world_status gh_actor_world_queue_append(gh_actor_world_queue *q,const 
     if(material->written||image||material->tex0||(!empty_constructor&&
        (source->input.material!=255||source->material_slot!=255||
         material->source_member!=255||material->selected_member!=255))||
-       packet->node[0x384]||command->selected_program!=2||command->clamp){
+       packet->node[0x384]||(command->selected_program!=2&&!environment)||command->clamp){
      status=fail(frontier,0x154da0,GH_ACTOR_WORLD_UNSUPPORTED);goto failed;
     }
    }else{
     if(!material->written||!image){status=fail(frontier,0x151368,GH_ACTOR_WORLD_UNSUPPORTED);goto failed;}
-    if(((material->tex0>>35)&3)!=(command->selected_program==30?3u:0u)){status=fail(frontier,0x148690,GH_ACTOR_WORLD_UNSUPPORTED);goto failed;}
+    const unsigned tfx = (unsigned)((material->tex0 >> 35) & 3);
+    if (environment &&
+        (image->source != materials->environment.bytes ||
+         image->source_bytes != materials->environment.size || image->width != 64 || image->height != 64 ||
+         source->input.material == 255 || material->source_member != source->input.material)) {
+      status = fail(frontier, 0x148bd8, GH_ACTOR_WORLD_UNSUPPORTED);
+      goto failed;
+    }
+    if (environment ? (tfx != 0 && tfx != 3) : tfx != (command->selected_program == 30 ? 3u : 0u)) {
+      status = fail(frontier, 0x148690, GH_ACTOR_WORLD_UNSUPPORTED);
+      goto failed;
+    }
     if(!((material->tex0>>34)&1)||!image->rgba_gs||!image->width||!image->height||image->rgba_bytes!=(size_t)image->width*image->height*4){status=fail(frontier,0x151398,GH_ACTOR_WORLD_UNSUPPORTED);goto failed;}
    }
    size_t batches;if(gh_skinned_mesh_batch_count(&source->input,&batches)||batches!=source->batches){status=GH_ACTOR_WORLD_BOUNDS;goto failed;}
@@ -84,6 +107,8 @@ gh_actor_world_status gh_actor_world_queue_append(gh_actor_world_queue *q,const 
     gh_static_gs_vertex vertices[26];uint32_t indices[72];gh_static_geometry_result result;
     gh_static_mesh_status e;
     if(command->selected_program==30){gh_skinned_program30_inputs highlighted={.base=command->inputs,.squarings=command->specular_squarings};memcpy(highlighted.half_vector,command->specular_half,12);e=gh_skinned_transform_program30_batch(&source->input,batch,&highlighted,GH_STATIC_BINARY32_REFERENCE,vertices,26,indices,72,&result,frontier);}
+    else if(environment)e=gh_skinned_transform_program32_batch(&source->input,batch,&command->inputs,
+        command->environment_origin,GH_STATIC_BINARY32_REFERENCE,vertices,26,indices,72,&result,frontier);
     else e=gh_skinned_transform_program2_batch(&source->input,batch,&command->inputs,GH_STATIC_BINARY32_REFERENCE,vertices,26,indices,72,&result,frontier);
     if(e){status=e==GH_STATIC_UNSUPPORTED?GH_ACTOR_WORLD_UNSUPPORTED:GH_ACTOR_WORLD_BOUNDS;goto failed;}
     if(material->samples_display_base0&&result.primitive!=0x7c&&result.primitive!=0x7d){
