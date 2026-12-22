@@ -49,6 +49,8 @@ static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, u
     case 0x274:
       *mot = enter ? 0xcf8 : 0xfcc;
       break;
+    /*4331E0 ->20FDA4;433E70 ->210B34.*/
+    case 0x20c:case 0x24f:*mot=enter?0x1eac:0x414;break;
     case 0x201:*mot=enter?0x98:0x414;break;
     case 0x206:*mot=enter?0x1560:0x1808;break;
     case 0x21a:*mot=enter?0x10a8:0x1420;break;

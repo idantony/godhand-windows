@@ -1,5 +1,6 @@
 #include "game_actor_motion_r701_melee.h"
 #include "game_actor_motion_r701_em26.h"
+#include "r701_em26_player_pair_fixture.inc"
 #include "game_actor_motion_r702_em25.h"
 /* These tests change only a saved state word for public parameter-predicate
  * contracts, restoring it fully before lifecycle checks. The actor/resource
@@ -240,6 +241,7 @@ static void verify_stage78_native_entry_fixture(gh_disc *disc, const uint8_t *el
       }
     } else {
       stage78_check_r701_parameters(a);
+      stage78_check_em26_player_pair(disc,a,&ik);
     }
   }
   /* Non-LIFO release must leave each remaining real resource reference live. */

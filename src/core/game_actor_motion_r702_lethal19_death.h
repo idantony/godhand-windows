@@ -36,7 +36,7 @@ static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b,
       (gh_r702_word(p + 0x17b4) != 10 && gh_r702_word(p + 0x17b4) != 20) || start || blend != 5 ||
       p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
-  if(gh_r702_md2_binding(b))return gh_r702_pair(b,motion,sequence,0xb3c)||gh_r702_pair(b,motion,sequence,0xb44);
+  if(gh_stage7_take19_md2(b))return gh_r702_pair(b,motion,sequence,0xb3c)||gh_r702_pair(b,motion,sequence,0xb44);
   if ((gh_stage7_take19_em24(b)||gh_r702_em09_binding(b)))
     return gh_r702_pair(b, motion, sequence, 0x17b0) || gh_r702_pair(b, motion, sequence, 0x17b8);
   if (gh_stage7_take19_em25(b))

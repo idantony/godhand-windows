@@ -3,7 +3,7 @@ int gh_enemy_stage8_is_cem00_entry(const gh_enemy_request *r, uint16_t room)
 {
   /* Original R805 REL2F0 calls SetEm for all three real EMS rows.
    * The loader consumes bit31, preserving44080000/44000000. */
-  if (r && room == 0x805 && r->object_kind == 0x24f && r->appearance == 34 && !r->dependency_flags)
+  if (r && room == 0x805 && r->object_kind == 0x24f && (r->appearance == 34 || r->appearance == 0) && !r->dependency_flags)
     return (r->entry_number == 0 && r->dependency_kind == 0x24f && r->flags == 0x44080000u) ||
            ((r->entry_number == 1 || r->entry_number == 2) && r->dependency_kind == 0x20c &&
             r->flags == 0x44000000u);

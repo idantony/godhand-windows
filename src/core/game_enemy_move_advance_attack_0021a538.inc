@@ -77,7 +77,17 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int legacy_em0a=(dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||gate_em0a||arena_em0a;
     const int md2_attack=!legacy_em0a&&(dependency==0x20a||r702_md2_owner(s,p))&&registered_unarmed_em0a_attack(s,p);
     const int em0a=legacy_em0a||md2_attack;
-    const int reverse=em0a&&s->pending_ai_pc==0x231ac0;
+    /*4398E0[21C-209] ->232010, own shield reverse1200. */
+    const int r803_reverse =
+        s->pending_ai_pc == 0x231ac0 && dependency == 0x21c && r203_held_shield(s, p) &&
+        gh_r803_shield_binding(&motion->b) && positive_hp(p) && registered_own_motion_resource(s) &&
+        !p[0x2f7] &&
+        ((!s->substate67_stage && half(p + 0x2f4) == 0x4400 && p[0x2f6] <= 1 &&
+          (!p[0x2f6] || (completed_registered_motion_call(s, 0, 3, 0) &&
+                         bound_attack_pair(s, (const uint16_t[]){0x1200}, 1)))) ||
+         (s->substate67_stage >= SELECT_ATTACK && s->substate67_stage <= FINISH_ATTACK) ||
+         s->substate67_stage == CHOOSE_REVERSE || (s->substate67_stage >= 5 && s->substate67_stage <= 38));
+    const int reverse = (em0a || r803_reverse) && s->pending_ai_pc == 0x231ac0;
     const int r104_wide=s->pending_ai_pc==0x232500&&dependency==0x250&&p[0x2f5]==0x45&&
         !p[0x2f7]&&gh_enemy203_is_r104_entry(&runtime->entry->request,work->room);
     const int wide_kick=(registered_em0a_wide_owner(runtime,p)||gate_em0a||arena_em0a)&&s->pending_ai_pc==0x232500;
@@ -150,13 +160,13 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     uint32_t pc=0;
     if ((s->pending_ai_pc == 0x231ac0 && !reverse) ||
         (s->pending_ai_pc == 0x232500 && !wide_kick && !r104_wide && !em03_45 && !r803_wide) ||
-        (!r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 && !em56 && !canonical_attack && !md2_attack &&
+        (!r803_reverse && !r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 && !em56 && !canonical_attack && !md2_attack &&
          !unarmed_attack && !released_attack && !r101 && !r102 && !r105 && !r200 && !r400_melee && !r203_shield15 && !arena && !arena_em0a &&
          !arena_em27 && !em0f && !boss && !devil && !r104 && !r104_wide && !em03_45 && !r803_wide && !west_patrol &&
          !r100_at2_formation(work, p) && !r100_at2_enemy(work, p) && !r100_at3_enemy(work, p) &&
          (work->room != 0x100 ||
           (!em00_family && !em0a && (dependency != 0x203 || half(p + 0x640) != 19)))) ||
-        (!canonical_post_sample && !r203_shield15 && !r803_wide && (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
+        (!canonical_post_sample && !r803_reverse && !r203_shield15 && !r803_wide && (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
       return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1||(em0a&&p[0x2f7]))
@@ -501,8 +511,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         p[0x1864]=0;
         /* 4398E4 selects 231BB0 for dependency 20A. 2609A8 writes
          * a1 to power and a2 to the shape in both attack records. */
-        stamp19_attack_parameters(p,20,0,0x3e);
-        s->reaction_resource_offset=0x8fc;
+        stamp19_attack_parameters(p,20,r803_reverse?9u:0u,0x3e);
+        if(r803_reverse)put(p+0x604,0x41f00000u);
+        s->reaction_resource_offset=r803_reverse?0x1200:0x8fc;
         s->substate67_stage=OPEN_ATTACK;
     }
     if (s->substate67_stage == SELECT_ATTACK && r701_em26) {
@@ -893,7 +904,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             const int long_sequence =
                 (em27 && row == 0x6b8) ||
                 (heat == 5 &&
-                 (r803_wide || mixed_melee || em42_melee || r200_em0c || group_21ba1c || default_attack ||
+                 (r803_reverse || r803_wide || mixed_melee || em42_melee || r200_em0c || group_21ba1c || default_attack ||
                   em0a || em0f || row == 0x6a4 || row == 0x6dc || row == 0x6f4 || row == 0x1c30 ||
                   (street_melee && (row == 0x1cb8 || row == 0x1cc4))));
             const size_t seq = (em42_melee && dependency == 0x279)
@@ -1010,7 +1021,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         const float rate=number(word(p+0x5a8));
         /* 21F7D4..21F804 runs again on every tracking frame. The
          * original EM60 choices also set a positive brace timer. */
-        const int timed_brace = r104_wide || em08_em60 == 0x260;
+        const int timed_brace = r803_reverse || r104_wide || em08_em60 == 0x260;
         const float brace = number(word(p + 0x604));
         if ((!timed_brace && word(p + 0x604)) || !isfinite(brace) || !isfinite(rate))
           return stop(s, 0x21f7d8, GH_ACTOR_MOTION_UNSUPPORTED);

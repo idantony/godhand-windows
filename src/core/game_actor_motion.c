@@ -2256,6 +2256,18 @@ static int r203_partner_windup_parameters(const gh_actor_motion_bindings*b,size_
   return (motion==rd(b->resource+0x13e8)&&candidate==rd(b->resource+0x13ec))||
     (motion==rd(b->resource+0x13f0)&&candidate==rd(b->resource+0x13f4));
  }
+ /*232010 uses the same original EM1C/EM44 reverse1200 pair. */
+ if (gh_r803_shield_binding(b) && half(p + 0x2f4) == 0x4400) {
+   if (start || blend != 3 || p[0x2f6] || p[0x2f7] || flags || b->resource_bytes < 0x120c)
+     return 0;
+   unsigned rank;
+   const gh_enemy_entry *e = b->model->enemy_entry;
+   if (gh_core_save_game_level_001fa010(e->b.save, e->b.boot_elf, e->b.boot_elf_bytes, &rank) || !rank ||
+       rank > 5)
+     return 0;
+   return motion == rd(b->resource + 0x1200) &&
+          candidate == rd(b->resource + (rank == 5 ? 0x1208 : 0x1204));
+ }
  if((shield||gh_r803_shield_binding(b))&&half(p+0x2f4)==0x4b00){
   if(start||blend!=10||p[0x2f6]||p[0x2f7]||p[0x17c3]>1||flags!=2u*p[0x17c3]||b->resource_bytes<0x1550)return 0;
   unsigned rank;const gh_enemy_entry*e=b->model->enemy_entry;
@@ -2379,6 +2391,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_mixed_app35.h"
 #include "game_actor_motion_r805_arrival.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r701_em26_pair.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
 #include "game_actor_motion_em1f_clone.h"
@@ -2410,6 +2423,14 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ /* R701 PL00 selector0C owns one exclusive borrowed-resource route.
+  * Failed lender identity/handle checks must never reach legacy defaults. */
+ if (b->work && b->work->room == 0x701 && b->model->root.bytes &&
+     b->model->root.size >= GH_TITLE_PLAYER_BYTES && !b->model->enemy_entry &&
+     (rd(b->model->root.bytes + 0x2f4) & 65535u) == 0xc01u)
+   return gh_r701_em26_pair_parameters(b, motion, candidate, start, blend, flags);
+ if (gh_r701_em26_pair_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
  if(gh_em1f_clone_initial_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em1f_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (b->model->root.bytes && b->model->root.size > 0x17c3 && b->model->root.bytes[0x2f4] == 1 &&

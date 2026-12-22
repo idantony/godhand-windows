@@ -135,6 +135,14 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
     if ((gh_r702_word(raw + 0x2f4) & 65535u) == 0x4d00 && raw[0x2f6] <= 1 && !raw[0x2f7])
       return gh_r702_pair(b, motion, sequence, 0x518);
   }
+  /*215124: EM24's own15A4 C1. Variant0 seeks to4; variant1
+   *starts at0. Both use blend3,40|mirror and original release1. */
+  if (gh_r702_em24_binding(b)) {
+    const uint8_t *p = b->model->root.bytes;
+    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
+        blend == 3 && flags == (0x40u | 2u * p[0x17c3]) && start == (p[0x2f7] ? 0u : 0x40800000u))
+      return gh_r702_pair(b, motion, sequence, 0x15a4);
+  }
   if (!gh_r702_native_binding(b) || start)
     return 0;
   const uint8_t *p = b->model->root.bytes;

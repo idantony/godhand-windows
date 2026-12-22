@@ -3,9 +3,22 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_em25.h"
+#include "game_actor_motion_r803_em2c_take19.h"
+#include "game_actor_motion_r805_attack.h"
+/* Both20C and24F use43E860->24FA18,43EA40->2502A8 and
+ *443CA0->25EE6C. R805 keeps its own registered EM4F resource,
+ *occurrence and EMS certificate; only the original row family is shared. */
+static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
+{
+  return gh_r702_md2_binding(b) || gh_r805_em4f_attack_binding(b);
+}
 /* 24F638 and 25EA54 select by runtime emNo, independently of the room. */
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
+  if (gh_r805_em4f_attack_binding(b))
+    return 1;
+  if (gh_r803_em2c_take19_binding(b))
+    return 1;
   if (b && b->work && b->work->room == 0x701)
     return gh_r701_take19_owner(b);
   return gh_r702_em09_binding(b) ||
@@ -15,7 +28,7 @@ static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 }
 static inline int gh_stage7_take19_em25(const gh_actor_motion_bindings *b)
 {
-  return gh_r702_em25_binding(b) ||
+  return gh_r803_em2c_take19_binding(b) || gh_r702_em25_binding(b) ||
          (gh_r701_take19_owner(b) && gh_r702_word(b->model->root.bytes + 0x564) == 0x225);
 }
 static inline int gh_stage7_take19_em24(const gh_actor_motion_bindings *b)
@@ -37,7 +50,7 @@ static inline int gh_r702_19_recoil_parameters(const gh_actor_motion_bindings *b
       gh_r702_word(p + 0x17ac) > gh_r702_word(p + 0x17b4) || p[0x17c3] > 1 || start ||
       flags != 2u * p[0x17c3])
     return 0;
-  if (gh_r702_md2_binding(b)) {
+  if (gh_stage7_take19_md2(b)) {
     /*24F638 advances phase1 to2 after the last9F8/A00/A08 sample.
      * The next Move still owns that completed blend2 C1; phase2 then
      * issues the distinct A10/A18/A20 landing with blend5. Keep the
@@ -88,7 +101,7 @@ static inline int gh_r702_19_landing_tail(const gh_actor_motion *m)
   return gh_r702_word(p + 0x2f4) == 0x102u && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&
          !m->start_frame_bits && m->blend_frames == 5 && m->flags == 2u * p[0x17c3] && m->bound &&
          m->complete && m->sequence_valid &&
-         (gh_r702_md2_binding(&m->b) ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa10) ||
+         (gh_stage7_take19_md2(&m->b) ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa10) ||
                                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa18) ||
                                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa20))
           : (gh_stage7_take19_em24(&m->b) || gh_r702_em09_binding(&m->b))

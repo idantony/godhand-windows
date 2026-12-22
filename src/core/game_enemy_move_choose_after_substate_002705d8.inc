@@ -112,6 +112,29 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_counter_return=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
         mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
         completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u);
+    const int r805_rear_evade_return =
+        s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && mode == 0xa00 && p[0x2f6] == 1 &&
+        p[0x2f7] <= 1 && p[0x1864] <= 1 && gh_r805_em4f_attack_binding(&return_motion->b) &&
+        registered_stage6_owner(s, p) && bound_recovery_row(s, 0x1ebc) &&
+        completed_registered_motion_call(s, p[0x2f7] ? 0 : 0x40e00000u, 3,
+                                         (uint16_t)(0x40u | 2u * p[0x17c3])) &&
+        return_motion->motion.frames && !return_motion->step_stage && !return_motion->sequence_stage &&
+        !return_motion->sequence_pending &&
+        (return_motion->sequence_time >= return_motion->motion.frames ||
+         ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
+    /*231AC0 ended its own EM44-resource reverse kick. The original
+     *2705D8 return retains1200/1204 or1208 and the completedC1 receipt. */
+    const int r803_reverse44_return =
+        s->pending_ai_pc == 0x231ac0 && s->substate67_stage == 167 && word(p + 0x2f4) == 0x14400u &&
+        !p[0x17c3] && p[0x1864] <= 1 && positive_hp(p) && work->room == 0x803 &&
+        gh_enemy_mixed_matches_runtime(&enemy->entry.request, 0x803, 0x21c) && dependency == 0x21c &&
+        registered_stage6_owner(s, p) && registered_own_motion_resource(s) &&
+        !invalid_registered_motion_witness(s) && return_resource->file_extent == 5387008u &&
+        gh_enemy_entry_model_has_registered_resource(return_motion->b.model) &&
+        bound_attack_pair(s, (const uint16_t[]){0x1200}, 1) &&
+        completed_registered_motion_call(s, 0, 3, 0) && return_motion->motion.frames &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10) &&
+        !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int registered_evade_return=s->pending_ai_pc==0x214de0&&s->substate67_stage==245&&
         p[0x1864]<=1&&(r702_armed_evade_call(s,p)||r702_md2_evade_return(s,p)||registered_md1_evade_exit(s,p)||(dependency==0x227&&
         ((enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202)||
@@ -137,6 +160,16 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int em79_grab_attempt_return = s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
                                          mode == 0x4b00 && p[0x2f6] == 1 && !p[0x2f7] && s->state71_exit &&
                                          r804_em79_grab_owner(s, p);
+    /*2357D4: registered R701 EM03/EM16 retains its own7CC C1
+     *after the no-capture attempt ends. Use the same native return,
+     *without admitting a borrowed player or a still-running approach. */
+    const int r701_em03_family_grab_end =
+        s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
+        !p[0x2f7] && p[0x1864] <= 1 && s->state71_exit && r701_em03_family_grab_owner(s, p) &&
+        registered_default_grab_motion(s) && completed_registered_motion_call(s, 0, 10, 0) &&
+        return_motion->motion.frames &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10) &&
+        !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int r702_plain_grab_end =
         s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
         !p[0x2f7] && s->state71_exit && gh_r702_plain_binding(&return_motion->b) &&
@@ -242,7 +275,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         stride_wrapped(return_motion, p, return_motion->motion.frames);
     const int r702_chase_return =
         s->pending_ai_pc == 0x213ea8 &&
-        (gh_r702_native_binding(&return_motion->b) || gh_r702_em09_binding(&return_motion->b) || gh_r701_walk_binding(&return_motion->b)) &&
+        (gh_r702_native_binding(&return_motion->b) || gh_r702_em09_binding(&return_motion->b) ||
+         gh_r701_walk_binding(&return_motion->b) ||
+         (work->room == 0x803 && gh_enemy_mixed_is_cem00_entry(&enemy->entry.request, 0x803) &&
+          gh_enemy_mixed_matches_runtime(&enemy->entry.request, 0x803, dependency) &&
+          gh_enemy_entry_model_has_registered_resource(return_motion->b.model))) &&
         registered_stage6_owner(s, p) && !(enemy->entry.request.flags & 1u) && positive_hp(p) &&
         p[0x17c3] <= 1 && p[0x1864] <= 1 && !s->runtime.timers->held && !s->runtime.timers->loose &&
         !word(p + 0x6ec) && !word(p + 0x6f0) &&
@@ -613,8 +650,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_triangle_rear_return && !registered_hold_return && !registered_flip_return &&
         !registered_getup_return && !registered_chase_return && !r804_chase_return && !r702_chase_return &&
         !r702_armed_chase_return && !registered_reaction_return && !paired_grab_attempt_return &&
-        !registered_counter_return && !registered_evade_return && !r702_em24_grab_end &&
-        !r702_plain_grab_end && !registered_grab_attempt_return && !em79_grab_attempt_return &&
+        !registered_counter_return && !r803_reverse44_return && !r805_rear_evade_return && !registered_evade_return && !r702_em24_grab_end &&
+        !r701_em03_family_grab_end && !r702_plain_grab_end && !registered_grab_attempt_return && !em79_grab_attempt_return &&
         !r402_grab_attempt_return && !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&
         !r203_shield_guard_return(s, p) && !r203_shield_combo_return(s, p) && !r203_shield48_return(s, p) &&
         !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && word(p + 0x2f4) == 0x11500u &&

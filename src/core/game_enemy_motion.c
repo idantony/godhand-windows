@@ -56,7 +56,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
      break;
    case 0x207:
    case 0x205:case 0x206:case 0x208:first=0x1560;break; /* 203818 */
-   case 0x20c:first=0x1eac;break;
+   case 0x20c:case 0x24f:first=0x1eac;break; /*42D4C0 ->203804.*/
    case 0x209:case 0x21f:first=0x3418;break; /*203840.*/
    case 0x265:first=0x3724;break; /*42D64C ->2037DC.*/
    case 0x210:first=0xfbc;break; /*203854: same MOT candidate, no SEQ.*/
@@ -133,7 +133,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    if(em1f_clone){first=0x3538;detail=(uint8_t)(e->request.appearance-18u);}
    /*42D6C0[34] ->20417C: initial1F70/1F74 for BOTH24F and20C,
     *independent of247218's later runtime-dependent Move selection. */
-   const int r805_app34 = gh_enemy_stage8_is_cem00_entry(&e->request, 0x805) && e->b.work->room == 0x805;
+   const int r805_app34 = e->request.appearance==34 && gh_enemy_stage8_is_cem00_entry(&e->request, 0x805) && e->b.work->room == 0x805;
    if (r805_app34) {
      first = 0x1f70;
      detail = 0;

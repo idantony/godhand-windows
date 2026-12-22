@@ -1,6 +1,7 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_em25.h"
+#include "game_actor_motion_r805_attack.h"
 /* The unarmed201 placements retain their own rest, turn or6B/6C C1.
  * State eligibility is checked independently before the real Take debit. */
 static int gh_r702_201_recovery_pair(const gh_actor_motion *m, unsigned state)
@@ -160,11 +161,54 @@ static int gh_stage7_native19_receiver(const gh_enemy_actor *enemy)
   return (!m->blend_frames && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1800)) ||
          (m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1808));
 }
+/* EM4F and both EM0C escorts retain their punch C1 through the HP debit.
+ * Validate the interrupted action before 20CA90 replaces it with 0301. */
+static int r805_pre_hit_motion(const gh_actor_motion *m, const uint8_t *incoming)
+{
+  if (!gh_r805_em4f_attack_binding(&m->b) || m->blend_frames != 10)
+    return 0;
+  if (gh_r805_em4f_attack_pair(m))
+    return !incoming || word(incoming + 0x2f4) == 0x11500u;
+  if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1ec4))
+    return !incoming || word(incoming + 0x2f4) == 0x10600u;
+  for (unsigned side = 0; side < 2; ++side)
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1ed0 + side * 8))
+      return !incoming || word(incoming + 0x2f4) == (0x10900u | (side << 24));
+  return 0;
+}
+static int r805_melee19_receiver(const gh_enemy_actor *enemy)
+{
+  if (!enemy || enemy->stage != 13 || !enemy->entry.b.init)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  return m->b.model == &enemy->entry.initialize.model.model && m->b.model->motion_owner == m &&
+         r805_pre_hit_motion(m, NULL) && owned_reaction_invocation(enemy) && !m->start_frame_bits &&
+         !m->flags && !p[0x17c3] && !p[0x622] && p[0x17bd] >= 1 && p[0x17bd] <= 2 && !word(p + 0x6e4) &&
+         !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x708) &&
+         !enemy->timers.held && !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
+         !enemy->timers.room_weapon_factory && !enemy->timers.room_weapon_stage &&
+         !enemy->timers.room_weapon_drop_stage;
+}
 /* Real R702 EM1E/MD2 receiver. Keep the typed OM361 attached through
  * the original HP debit; 24F638's 26B1E8 owns the later weapon drop. */
+static int r803_em2c_melee19_receiver(const gh_enemy_actor *enemy)
+{
+  if (!enemy || enemy->stage != 13 || !enemy->entry.b.init)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *a = enemy->entry.object.view.bytes;
+  return m->b.model == &enemy->entry.initialize.model.model && m->b.model->motion_owner == m &&
+         gh_r803_em2c_take19_pair(m, NULL) && owned_reaction_invocation(enemy) && a[0x17c3] <= 1 &&
+         m->flags == 2u * a[0x17c3] && !a[0x622] && a[0x17b8] >= 1 && a[0x17b8] <= 2 && a[0x17bd] >= 1 &&
+         a[0x17bd] <= 2 && !word(a + 0x6e4) && !word(a + 0x6e8) && !word(a + 0x6ec) && !word(a + 0x6f0) &&
+         !word(a + 0x700) && !word(a + 0x704) && !word(a + 0x708) && !enemy->timers.held &&
+         !enemy->timers.loose && !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+         !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage;
+}
 static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
 {
-  if (gh_stage7_native19_receiver(enemy))
+  if (gh_stage7_native19_receiver(enemy) || r805_melee19_receiver(enemy) || r803_em2c_melee19_receiver(enemy))
     return 1;
   if (!enemy || enemy->stage != 13 || !enemy->entry.b.work || !enemy->entry.b.init)
     return 0;
@@ -176,12 +220,14 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
   if (gh_r702_em09_binding(&m->b)) {
     return p && e->object.view.size >= 0x1978 && m->b.model == model && model->motion_owner == m &&
            !p[0x622] && p[0x17b8] == 2 && p[0x17bd] >= 1 && p[0x17bd] <= 2 && !p[0x17c3] &&
-           owned_reaction_invocation(enemy) && !m->start_frame_bits && !m->flags && !m->blend_frames &&
-           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3418) && !word(p + 0x6e4) &&
-           !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) &&
-           !word(p + 0x704) && !word(p + 0x708) && !enemy->timers.held && !enemy->timers.loose &&
-           !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
-           !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage;
+           owned_reaction_invocation(enemy) && !m->start_frame_bits && !m->flags &&
+           ((!m->blend_frames && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3418)) ||
+            (m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3428))) &&
+           !word(p + 0x6e4) && !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+           !word(p + 0x700) && !word(p + 0x704) && !word(p + 0x708) && !enemy->timers.held &&
+           !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
+           !enemy->timers.room_weapon_factory && !enemy->timers.room_weapon_stage &&
+           !enemy->timers.room_weapon_drop_stage;
   }
   if (!p || e->object.view.size < 0x1978 || m->b.model != model || model->motion_owner != m ||
       !gh_r702_native_binding(&m->b) || p[0x622] ||
@@ -266,10 +312,14 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
 }
 static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
 {
+  if (r803_em2c_melee19_receiver(enemy))
+    return gh_r803_em2c_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);
   if (!gh_r702_19_receiver(enemy))
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes, *r = enemy->entry.resource.bytes;
   const gh_actor_motion *m = &enemy->motion.motion;
+  if (r805_melee19_receiver(enemy))
+    return r805_pre_hit_motion(m, p);
   if (gh_stage7_native19_receiver(enemy)) {
     if (enemy->entry.request.dependency_kind == 0x225) {
       unsigned prior = word(p + 0x2f4);
@@ -300,7 +350,8 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
     return half(p + 0x2f4) == 0x100 && p[0x2f7] == 1 &&
            ((p[0x2f6] == 1 && !m->blend_frames) || (p[0x2f6] == 3 && m->blend_frames == 10));
   }
-  if(gh_r702_em09_binding(&m->b))return word(p+0x2f4)==0x00010100u;
+  if (gh_r702_em09_binding(&m->b))
+    return word(p + 0x2f4) == (m->blend_frames ? 0x10700u : 0x10100u);
   if (gh_r702_md2_binding(&m->b))
     return p[0x2f6] == 1 && ((word(p + 0x2f4) == 0x10600u &&
                               gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840)) ||
@@ -370,9 +421,14 @@ static int gh_r702_19_packet(const gh_enemy_actor *enemy, const gh_title_player_
   if (!gh_r702_19_receiver(enemy) || !player || !player->bytes || player->size < 0x15f8)
     return 0;
   const gh_hitarea_object *b = &enemy->hitareas.units[0];
-  return registered_player_take(enemy, b, player,gh_stage7_native19_receiver(enemy)?0x21d:
-      gh_r702_em09_binding(&enemy->motion.motion.b)?0x209:0x21e) && word(player->bytes + 0x5e8) == 37 &&
-         half(b->bytes + 0x46) == 0x19 && half(b->bytes + 0x44) == 10 && word(b->bytes + 0x4c) == 10;
+  return registered_player_take(enemy, b, player,
+                                r803_em2c_melee19_receiver(enemy)               ? 0x244
+                                : r805_melee19_receiver(enemy)                  ? 0x24f
+                                : gh_stage7_native19_receiver(enemy)            ? 0x21d
+                                : gh_r702_em09_binding(&enemy->motion.motion.b) ? 0x209
+                                                                                : 0x21e) &&
+         word(player->bytes + 0x5e8) == 37 && half(b->bytes + 0x46) == 0x19 &&
+         half(b->bytes + 0x44) == 10 && word(b->bytes + 0x4c) == 10;
 }
 static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_view *player)
 {

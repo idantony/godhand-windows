@@ -159,7 +159,13 @@ static inline int gh_mixed_803_parameters(const gh_actor_motion_bindings *b, siz
   memcpy(&c, p + 0x2f4, 4);
   memcpy(&dep, p + 0x564, 4);
   if (!gh_enemy_mixed_matches_runtime(&e->request, 0x803, dep) || p[0x1650] != 35 ||
-      p[0x17c3] != ((e->request.flags >> 29) & 1u) || flags != 2u * p[0x17c3] || (p[0x2f7]&&((c&0xffffu)!=0x900||dep!=0x22c||p[0x2f7]>2)))
+      p[0x17c3] != ((e->request.flags >> 29) & 1u) || flags != 2u * p[0x17c3])
+    return 0;
+  /* Original214298 chooses435940/435B40 before inspecting variant at214724.
+   * Variant1 suppresses only the trailing rank-based attack retry, not the
+   * turn C1. Both native22C turn directions retain start0/blend5/mirror2. */
+  if (p[0x2f7] && !((c & 0xffffu) == 0x900 && dep == 0x22c && p[0x2f7] <= 2) &&
+      !((c & 0xffffu) == 0x800 && dep == 0x22c && p[0x2f7] == 1))
     return 0;
   if ((c & 0xffffu) == 0x1500 && p[0x2f6] <= 1 && dep == 0x22c && p[0x17c3] == 1 && blend == 10) {
     /* 21BA1C selects the row, 21F5A4 selects its normal or high-heat sequence. */

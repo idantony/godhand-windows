@@ -1,0 +1,50 @@
+#ifndef GH_R803_EM2C_TAKE19_H
+#define GH_R803_EM2C_TAKE19_H
+#include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_mixed_app35.h"
+/*Canonical EM44 MD1,21A exchanged to22C; state-independent receipt owner. */
+static inline int gh_r803_em2c_take19_binding(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work->room != 0x803 || e->b.work != b->work || m->work != b->work ||
+      m != &e->initialize.model.model || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
+      m->part_count != 30 || e->initialize.model.occurrence != 1 || e->resource.kind != 0x244 ||
+      !gh_enemy_mixed_is_cem00_entry(&e->request, 0x803) ||
+      !gh_enemy_mixed_matches_runtime(&e->request, 0x803, 0x22c) ||
+      !gh_enemy_entry_model_has_registered_resource(m) || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5387008u || e->resource.file_extent > e->resource.size ||
+      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
+      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *a = m->root.bytes;
+  return (gh_r702_word(a + 0x2fc) >> 16) == 0x244 && gh_r702_word(a + 0x564) == 0x22c &&
+         gh_r702_word(a + 0x1644) == e->request.flags && gh_r702_word(a + 0x1648) == 0x22c &&
+         !gh_r702_word(a + 0x164c) && a[0x1650] == 35 && a[0x1651] == e->request.entry_number &&
+         a[0x640] == e->request.entry_number && !a[0x641];
+}
+static inline int gh_r803_em2c_take19_pair(const gh_actor_motion *m, const uint8_t *incoming)
+{
+  if (!m || !gh_r803_em2c_take19_binding(&m->b) || m->start_frame_bits)
+    return 0;
+  if (incoming)
+    return incoming == m->b.model->root.bytes &&
+           gh_mixed_803_parameters(&m->b, m->motion.offset, m->sequence_offset, 0, m->blend_frames,
+                                   m->flags);
+  static const unsigned rows[] = {0x10a8, 0x10b0, 0x10b8, 0x10c0, 0x10cc, 0x10d4, 0x10e4, 0x10ec,
+                                  0x1134, 0x114c, 0x1158, 0x1164, 0x13e8, 0x13f0, 0x1460, 0x1494};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i) {
+    unsigned row = rows[i];
+    if (m->blend_frames != (row == 0x10cc || row == 0x10d4 ? 5u : 10u))
+      continue;
+    if (m->motion.offset == gh_r702_word(m->b.resource + row) &&
+        (m->sequence_offset == gh_r702_word(m->b.resource + row + 4) ||
+         ((row == 0x1134 || row == 0x114c || row == 0x1158 || row == 0x1164 || row == 0x1460 ||
+           row == 0x1494) &&
+          m->sequence_offset == gh_r702_word(m->b.resource + row + 8))))
+      return 1;
+  }
+  return 0;
+}
+#endif

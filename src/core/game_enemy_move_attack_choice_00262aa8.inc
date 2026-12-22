@@ -190,7 +190,15 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
         (bound_recovery_row(s, 0xcc) || bound_recovery_row(s, 0xd4)) &&
         completed_interval_sample(s->runtime.motion, p, 0);
-    if (r702_retained_sidestep ||
+    /*211C08 re-enters262AA8 after sampling the real1EB4 idle turn. */
+    const int r805_idle_choice = s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
+                                 !word(p + 0x2f4) && gh_r805_em4f_attack_binding(&s->runtime.motion->b) &&
+                                 registered_stage6_owner(s, p) && registered_own_motion_resource(s) &&
+                                 positive_hp(p) && !s->runtime.timers->held && !s->runtime.timers->loose &&
+                                 !p[0x2f7] && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+                                 bound_recovery_row(s, 0x1eb4) && !s->runtime.motion->step_stage &&
+                                 !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
+    if (r805_idle_choice || r702_retained_sidestep ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||

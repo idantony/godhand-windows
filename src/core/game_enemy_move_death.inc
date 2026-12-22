@@ -370,6 +370,7 @@ static int r702_take19_authored_currency(const gh_enemy202_move *s, const uint8_
          word(p + 0x560) == 0x3c3;
 }
 
+static int r805_retained_death(const gh_enemy202_move *, const uint8_t *);
 static int registered_default_drop_owner(const gh_enemy202_move *s)
 {
   /* An ordinary0202 primary21F has no1000 bit. Its released corpse
@@ -399,7 +400,8 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     if(r104_retained_fallback_drop(s))return 1;
     /* R202 and late bosses retain their original model through the 273D30
      * fallback draw. Verify the completed death and retained flag first. */
-    if (s->enemy && (late19_death_owner(s,s->enemy->entry.object.view.bytes) ||
+    if (s->enemy && (r805_retained_death(s, s->enemy->entry.object.view.bytes) ||
+                     late19_death_owner(s,s->enemy->entry.object.view.bytes) ||
                      late_death_owner(s, s->enemy->entry.object.view.bytes) ||
                      r202_death_owner(s, s->enemy->entry.object.view.bytes) ||
                      r704_death_owner(s, s->enemy->entry.object.view.bytes))) {
@@ -604,6 +606,13 @@ static int r203_retained_drop(const gh_enemy202_move *s,const uint8_t *p,unsigne
     kind==0x3c4u-half(p+0x640)&&word(p+0x560)==kind;
 }
 
+static int r805_retained_death(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->runtime.motion && gh_r805_em4f_attack_binding(&s->runtime.motion->b) &&
+         half(p + 0x2f4) == 0x202 && (p[0x2f6] == 0 || p[0x2f6] == 5 || p[0x2f6] == 6) &&
+         (word(p + 0x16d4) & 0x101000u) == 0x1000u && r702_take19_death_owner(s, p) &&
+         gh_r702_19_bound_death(s->runtime.motion);
+}
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     const gh_enemy_actor *enemy,uint16_t kind)
 {
@@ -620,7 +629,8 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
   * 2925EC selects exactly the same currency as for an ordinary corpse. */
  const int retained=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
  if(retained&&(!(word(p+0x16d4)&0x1000u)||word(p+0x564)!=0x250))return 0;
- const int leader = (late19_death_owner(s, p) && (word(p + 0x16d4) & 0x1000u)) || late_death_owner(s, p) ||
+ const int leader = r805_retained_death(s, p) ||
+                    (late19_death_owner(s, p) && (word(p + 0x16d4) & 0x1000u)) || late_death_owner(s, p) ||
                     r302_death_owner(s, p) || r704_death_owner(s,p) ||
                     (e->b.work->room == 0x202 && r202_death_owner(s, p));
  return word(p+0x2f4)==(retained||leader?0x50202u:0x0202u)&&
@@ -952,8 +962,11 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
         !positive_hp(p);
     const int retained_boss =
         (flags & 0x1000u) &&
-        (late19_death_owner(s, p) || late_death_owner(s, p) || r302_death_owner(s, p) ||
-         r202_death_owner(s, p) || r704_death_owner(s,p) || r103_arena_boss(entry) || r104_boss || r203_retained_boss(s, p));
+        /* 25F260 and 443E80[5] send a retained EM4F/EM0C to 25F900.
+         * Count the defeat once and leave the sampled actor for the room script. */
+        (r805_retained_death(s, p) || late19_death_owner(s, p) || late_death_owner(s, p) ||
+         r302_death_owner(s, p) || r202_death_owner(s, p) || r704_death_owner(s, p) ||
+         r103_arena_boss(entry) || r104_boss || r203_retained_boss(s, p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
         if(!(r702_armed_body_death_owner(s,p)&&!special)&&
@@ -1244,7 +1257,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const size_t required = r70219&&gh_r702_md2_binding(&motion->b)?0xb4c:
+            const size_t required = r70219&&gh_stage7_take19_md2(&motion->b)?0xb4c:
                                     r70219 && (gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b))   ? 0x17c0
                                     : r70219 && gh_stage7_take19_em25(&motion->b) ? 0x13a0
                                     : em65                                       ? 0x3820
@@ -1256,7 +1269,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x25ed00,GH_ACTOR_MOTION_BOUNDS);
-            if(r70219&&gh_r702_md2_binding(&motion->b)){
+            if(r70219&&gh_stage7_take19_md2(&motion->b)){
               s->reaction_resource_offset=(half(p+0x3ac)&0x200u)?0xb44:0xb3c;
             }else if (r70219 && (gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b))) {
               /*443CA0[224-205]=25EF9C: the sampled200 bit, no draw. */

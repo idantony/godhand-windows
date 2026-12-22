@@ -2558,6 +2558,7 @@ static gh_player_frame_status place_grab_001299f0(gh_game_player_frame *s,
 
 /* Actual class1/selector0D ->11CEE8. The successful Devil keeps the real
  * player owner and lends its EM20 row1DA0; +694 is a canonical EMS token. */
+#include "game_player_r701_em26_hold.inc"
 static gh_player_frame_status hurt_devil_grab_0011cee8(gh_game_player_frame *s)
 {
  enum { PLACE=1, BIND, SCORE, FOLLOW, CAMERA, SAMPLE, EXIT_CAMERA, ROTATE,
@@ -2769,7 +2770,9 @@ static int registered_md2_grab_attacker(const gh_player_frame_bindings *b)
     gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&live)||!live.enemy202||
     live.actor!=&live.enemy202->entry.object||b->grab_attacker!=&live.actor->view||
     live.model!=&live.enemy202->entry.initialize.model.model||live.model->work!=b->work||
-    live.enemy202->entry.b.init!=b->init||!gh_enemy_entry_model_is_md2_grab_lender(live.model))return 0;
+    live.enemy202->entry.b.init!=b->init||
+    (!gh_enemy_entry_model_is_md2_grab_lender(live.model)&&
+     !(live.model->motion_owner&&gh_r805_em4f_attack_binding(&live.model->motion_owner->b))))return 0;
  const gh_object_view *r=&live.enemy202->entry.resource;
  return b->grab_resource.bytes==r->bytes&&b->grab_resource.file_extent_known&&
     b->grab_resource.file_extent==r->file_extent&&b->grab_resource.size==r->size;
@@ -3102,9 +3105,19 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
  uint32_t pc=0;
  const int r104=s->state_entry==0x11bf20;
  const int r202=r104&&registered_r202_paired_attacker(b);
- if(!actor->alias_f0||!attacker||!attacker->bytes||attacker->size<=0x1650||
-    attacker->original_vtable214!=0x4479c8||w(attacker->bytes+0x564)!=(r104?(r202?0x251u:0x250u):0x20au))
-  return fail(s,s->state_entry,GH_PLAYER_FRAME_UNSUPPORTED);
+ gh_enemy_ems_live em4f_live = {0};
+ const int em4f =
+     !r104 && b->work->room == 0x805 && b->enemies && b->grab_attacker_handle &&
+     !b->grab_attacker_retired && !gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &em4f_live) &&
+     em4f_live.enemy202 && em4f_live.model && em4f_live.model->motion_owner &&
+     &em4f_live.enemy202->entry.object.view == attacker &&
+     gh_r805_em4f_attack_binding(&em4f_live.model->motion_owner->b) && registered_md2_grab_attacker(b);
+ if (!actor->alias_f0 || !attacker || !attacker->bytes || attacker->size <= 0x1650 ||
+     attacker->original_vtable214 != 0x4479c8 ||
+     w(attacker->bytes + 0x564) != (r104   ? (r202 ? 0x251u : 0x250u)
+                                    : em4f ? em4f_live.enemy202->entry.request.dependency_kind
+                                           : 0x20au))
+   return fail(s, s->state_entry, GH_PLAYER_FRAME_UNSUPPORTED);
  const uint8_t *source=attacker->bytes;
  const int md2=(b->work->room==0x100&&!half(source+0x640)&&source[0x1650]==3)||
     registered_md2_grab_attacker(b);
@@ -5576,6 +5589,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==14&&s->state_entry==0x11a820){
   uint32_t method,descriptor;
   const unsigned selector=p[0x2f5];
+  const int em26_hold=selector==0xc&&r701_em26_player_lender(b)!=NULL;
   const int em79_hold=selector==0x13&&em79_hold_owner(b);
   const int em79_hold17=selector==0x11&&em79_hold_owner(b);
   const int em42_hold=selector==0x19&&em42_hold_owner(b);
@@ -5587,7 +5601,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const int devil_grab=selector==0xd&&(b->work->room==0x100||
    (b->grab_attacker&&b->enemies&&w(p+0x694)&&
     gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
-  if (selector != 0 && selector != 1 && selector != 2 && selector != 3 && selector != 4 && selector != 5 &&
+  if (!em26_hold && selector != 0 && selector != 1 && selector != 2 && selector != 3 && selector != 4 && selector != 5 &&
       selector != 6 && selector != 8 && !em42_hold && !em79_hold && !em25_far && !em79_hold17 && !em56_hold && !r104_grab &&
       selector != 0xa && selector != 0xb && !devil_grab && !charge && !shield && selector != 0xf)
     return fail(s, 0x11a820, GH_PLAYER_FRAME_UNSUPPORTED);
@@ -5604,6 +5618,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
                             : selector == 5   ? 0x11b3e8
                             : selector == 6   ? 0x11b5f8
                             : selector == 8   ? 0x11baf8
+                            : em26_hold      ? 0x11c988
                             : r104_grab       ? 0x11bf20
                             : em79_hold17     ? 0x11de30
                             : em79_hold       ? 0x11e748
@@ -5641,6 +5656,9 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const gh_player_frame_status status=hurt_boss_throw(s);
   if(status)return status;
   s->stage=16;
+ }
+ if(s->stage==15&&s->state_entry==0x11c988){
+  const gh_player_frame_status st=hurt_r701_em26_0011c988(s);if(st)return st;s->stage=16;
  }
  if(s->stage==15&&s->state_entry==0x11cee8){
   const gh_player_frame_status status=hurt_devil_grab_0011cee8(s);

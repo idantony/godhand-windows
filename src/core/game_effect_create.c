@@ -6228,16 +6228,24 @@ static int registered_counter_emitter_bound(const gh_effect_emitter_view *v,cons
 }
 static int r203_hold_emitter(const gh_effect_emitter_view*v,const emitter_metadata*m)
 {
- if(!m||!m->r203_hold||!v->initialized||v->actor!=v->selector||!v->actor||!v->model||v->model!=m->provider_model||
-  v->model->native_identity!=v->model||!v->model->bound||!v->model->parts_ready||v->model->root.bytes!=v->actor->bytes||
-  v->actor->original_vtable214!=0x41d220||!v->model->work||v->model->work->room!=0x203||!v->part||
-  w(v->payload+0x18c)!=(m->r203_hold==2?0x00450000u:0x003c0063u)||
-  w(v->payload+0x110)!=(m->r203_hold==2?0:UINT32_MAX)||v->payload[0x1ec]!=0xff||
-  !(m->r203_hold==2?r203_shield_row(v->creator,v->record):r203_hold_row(v->creator,v->record)))return 0;
- const gh_object_view*resource=&m->r203_hold_resource;const gh_actor_part*part=NULL;
- return resource->file_extent_known&&resource->file_extent<=resource->size&&resource->source.owner&&
-  !gh_game_objects_validate_source(resource->source.owner,&resource->source,resource->bytes,resource->file_extent)&&
-  !gh_actor_model_part_at(v->model,m->part_index,&part)&&part==v->part&&part->handle==m->part_handle&&m->part_index==v->record.bytes[0xbe];
+  if (!m || !m->r203_hold || !v->initialized || v->actor != v->selector || !v->actor || !v->model ||
+      v->model != m->provider_model || v->model->native_identity != v->model || !v->model->bound ||
+      !v->model->parts_ready || v->model->root.bytes != v->actor->bytes ||
+      v->actor->original_vtable214 != 0x41d220 || !v->model->work ||
+      !(v->model->work->room == 0x203 ||
+        (v->model->work->room == 0x803 && m->r203_hold == 2 && m->r203_hold_resource.source.kind == 0x244 &&
+         m->r203_hold_resource.file_extent == 5387008u)) ||
+      !v->part || w(v->payload + 0x18c) != (m->r203_hold == 2 ? 0x00450000u : 0x003c0063u) ||
+      w(v->payload + 0x110) != (m->r203_hold == 2 ? 0 : UINT32_MAX) || v->payload[0x1ec] != 0xff ||
+      !(m->r203_hold == 2 ? r203_shield_row(v->creator, v->record) : r203_hold_row(v->creator, v->record)))
+    return 0;
+  const gh_object_view *resource = &m->r203_hold_resource;
+  const gh_actor_part *part = NULL;
+  return resource->file_extent_known && resource->file_extent <= resource->size && resource->source.owner &&
+         !gh_game_objects_validate_source(resource->source.owner, &resource->source, resource->bytes,
+                                          resource->file_extent) &&
+         !gh_actor_model_part_at(v->model, m->part_index, &part) && part == v->part &&
+         part->handle == m->part_handle && m->part_index == v->record.bytes[0xbe];
 }
 static int r202_hold_resource_live(const gh_object_view *resource)
 {

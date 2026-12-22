@@ -4960,6 +4960,16 @@ static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound
      o->sequence_offset != m->sequence_offset)
    return 0;
  const unsigned frame = h(m->pending_sound.sequence_record);
+ /*4398E0 ->232010: R803 shield reverse1200, both heat SEQs
+  *begin with the actual frame5 local6. This is blend3, not15/48's10. */
+ if (w(p + 0x2f4) == 0x14400u && r803_shield_voice_owner(v->model)) {
+   const uint8_t *record = m->pending_sound.sequence_record;
+   return fixed && m->blend_frames == 3 && p[0x17c3] <= 1 && m->flags == 2u * p[0x17c3] &&
+          gh_actor_motion_matches_enemy_call(v->model->enemy_entry, m, 2, 1, 0) &&
+          m->b.resource_bytes >= 0x120c && m->motion.offset == w(r + 0x1200) &&
+          (m->sequence_offset == w(r + 0x1204) || m->sequence_offset == w(r + 0x1208)) &&
+          o->record_index == 0 && frame == 5 && h(record + 2) == 6 && !w(record + 4) && w(record + 8) == 1;
+ }
  /*232648 selects1134 or1158. Both original/heat SEQs request
   *local4 with its authored4..6 MT variants; reuse the same SES/PCM. */
  if (w(p + 0x2f4) == 0x14500u && r803_shield_voice_owner(v->model)) {
@@ -9201,7 +9211,11 @@ static int room_ts_voice_program(const gh_audio_registry *registry,int16_t progr
 {
  const char *archive=NULL;
  if(program==0x22){
-   if (!gh_audio_external_path(registry, 2, &archive) && !strcmp(archive, "se/r804.afs"))
+   /*R803/R804 original SES22 share this exact descriptor, including
+    *sample4 and the5-channel authored loop. Native PCM validation remains
+    *in prepare_pcm; matching a program number alone is insufficient. */
+   if (!gh_audio_external_path(registry, 2, &archive) &&
+       (!strcmp(archive, "se/r803.afs") || !strcmp(archive, "se/r804.afs")))
      return w(p) == 0x00220002u && w(p + 4) == 0x04100004u && w(p + 8) == 0x27au &&
             w(p + 12) == 0x00200000u && w(p + 16) == 0x00780078u && w(p + 20) == 0x005a0040u &&
             !w(p + 24) && w(p + 28) == 0x00040000u && w(p + 32) == 5 && w(p + 36) == 0x300u &&

@@ -415,8 +415,13 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 entry.model->work->room==0x101&&gh_enemy202_is_r101_em0f_defeat(view);
             /* 0200/0202/0203 lie below the switch; 020A/0227 jump to 2022A0.
              * R104's kind0203 also branches directly there at 202094. */
-            const int r200_em0c=r200_live&&dependency==0x20c&&
-                entry.enemy202->entry.request.dependency_kind==dependency;
+            /* 42C800[20C-208] and [24F-208] both reach 2020C8.
+             * Release the original 64 bank once for each registered owner. */
+            const int r200_em0c =
+                r200_live && entry.enemy202->entry.request.dependency_kind == dependency &&
+                (dependency == 0x20c ||
+                 (dependency == 0x24f && kind == 0x24f && entry.enemy202->entry.b.work->room == 0x805 &&
+                  gh_enemy_stage8_is_cem00_entry(&entry.enemy202->entry.request, 0x805)));
             /* 42C800 selects the same EM1A effect-bank release for
              * runtime 21E and its exchanged 22F. 22B and 245 skip it. */
             const int em0b=r200_live&&kind==0x20b;

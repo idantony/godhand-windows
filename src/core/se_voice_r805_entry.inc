@@ -63,7 +63,7 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   if (!m || !e || !model->work || model->work->room != 0x805 || e->b.work != model->work ||
       !gh_enemy_stage8_is_cem00_entry(&e->request, 0x805) || e->request.object_kind != 0x24f ||
-      e->request.appearance != 34 || e->request.dependency_flags ||
+      (e->request.appearance != 34 && e->request.appearance != 0) || e->request.dependency_flags ||
       (e->request.dependency_kind != 0x24f && e->request.dependency_kind != 0x20c) ||
       model != &e->initialize.model.model || model->root.bytes != e->object.view.bytes ||
       model->root.size < 0x1978 || !gh_enemy_entry_model_has_registered_resource(model) ||
@@ -81,9 +81,9 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
   if ((w(p + 0x2f4) & 65535u) != 0x9400u) {
     const unsigned state = h(p + 0x2f4), phase = p[0x2f6], dep = e->request.dependency_kind;
     if (w(p + 0x564) != dep || h(p + 0x2fe) != 0x24f || w(p + 0x1648) != dep || w(p + 0x164c) ||
-        h(p + 0x640) != e->request.entry_number || p[0x1650] != 34 ||
+        h(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
         p[0x1651] != e->request.entry_number || p[0x17c3] > 1 || m->start_frame_bits ||
-        m->blend_frames != 10 || m->flags != 2u * p[0x17c3] ||
+        m->blend_frames != (state==0x800?5u:10u) || m->flags != 2u * p[0x17c3] ||
         !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || !o || v->request_key != &m->pending_sound ||
         o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
         o->sequence_offset != m->sequence_offset || o->source_flags || o->variations ||
@@ -91,16 +91,25 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
       return 0;
     static const struct {
       unsigned row, state, phase, count;
-      uint8_t frames[4];
+      uint8_t frames[7];
     } clips[] = {{0x1eb4, 0, 3, 4, {9, 20, 33, 44}},
                  {0x1ebc, 0x500, 1, 4, {5, 17, 20, 10}},
                  {0x1ec4, 0x600, 1, 4, {7, 14, 21, 27}},
                  {0x1ed0, 0x900, 1, 4, {11, 17, 24, 28}},
-                 {0x1ed8, 0x900, 1, 4, {11, 17, 23, 26}}};
+                 {0x1ed8, 0x900, 1, 4, {11, 17, 23, 26}},
+                 {0x1f98, 0x6b00, 1, 4, {14, 22, 32, 34}},
+                 {0x1fa0, 0x6c00, 1, 3, {8, 30, 31}},
+                 {0x85c, 0x800, 1, 3, {16, 26, 8}},
+                 {0x864, 0x800, 1, 3, {15, 24, 6}},
+                 {0x1eb4, 0x500, 1, 4, {9, 20, 33, 44}},
+                 {0xc5c, 0x4b00, 1, 7, {20, 32, 23, 40, 50, 75, 88}}};
     unsigned k;
     for (k = 0; k < sizeof(clips) / sizeof(clips[0]); k++)
-      if (state == clips[k].state && phase == clips[k].phase && m->motion.offset == w(r + clips[k].row) &&
-          m->sequence_offset == w(r + clips[k].row + 4))
+      if ((state == clips[k].state || ((state == 0x6b00 || state == 0x6c00) &&
+                                       (clips[k].state == 0x6b00 || clips[k].state == 0x6c00))) &&
+          phase == clips[k].phase && m->motion.offset == w(r + clips[k].row) &&
+          (m->sequence_offset == w(r + clips[k].row + 4) ||
+           (clips[k].row == 0xc5c && m->sequence_offset == w(r + 0xc64))))
         break;
     if (k == sizeof(clips) / sizeof(clips[0]) || o->record_index >= clips[k].count)
       return 0;
@@ -109,17 +118,28 @@ static int r805_entry_voice(const struct voice *v, const gh_sequence_sound_proof
         return 0;
       if (p[0x2f7] < 2 && clips[k].row != 0x1ed0u + 8u * (p[0x2f7] ^ p[0x17c3]))
         return 0;
+    } else if(state==0x6b00||state==0x6c00||state==0x800||state==0x4b00) {
+      if(p[0x2f7]>1)return 0;
     } else if (p[0x2f7])
       return 0;
     gh_sequence_sound_proof actual;
     const uint8_t *record = m->pending_sound.sequence_record;
-    const unsigned core = k == 1 && o->record_index == 3 ? 0x8du : 0xaau;
+    const int recovery = state == 0x6b00 || state == 0x6c00;
+    const int grab = state == 0x4b00;
+    const int local6 = (recovery && o->record_index == clips[k].count - 1) || (grab && !o->record_index);
+    const unsigned core = local6                           ? 6u
+                          : grab                           ? (o->record_index == 1 ? 0x8du : 0xaau)
+                          : recovery                       ? 0x8du
+                          : state == 0x800                 ? (o->record_index == 2 ? 0x8du : 0xaau)
+                          : k == 1 && o->record_index == 3 ? 0x8du
+                                                           : 0xaau;
     if (!gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual) ||
         actual.record_index != o->record_index || h(record) != clips[k].frames[o->record_index] ||
-        h(record + 2) != core || w(record + 4) || w(record + 8) || o->source_bank ||
+        h(record + 2) != core || w(record + 4) || w(record + 8)!=(unsigned)local6 || o->source_bank!=(int16_t)local6 ||
         o->source_program != (int16_t)core)
       return 0;
-    return core == 0x8d ? (!bank && !o->bank && pr == 0x8d)
+    return local6 ? (bank&&o->bank==1&&pr==6) :
+           core == 0x8d ? (!bank && !o->bank && pr == 0x8d)
                         : (dep == 0x20c && bank && o->bank == 1 && pr == 17 && !h(p + 0x424));
   }
   const unsigned dep = e->request.dependency_kind, row = dep == 0x24f ? 0x1f70 : 0x1f78;

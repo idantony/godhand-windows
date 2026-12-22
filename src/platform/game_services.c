@@ -1,6 +1,8 @@
 #include "../core/game_enemy_entry.h"
+#include "../core/game_actor_motion_r805_attack.h"
 #include "../core/game_actor_motion_r701_long.h"
 #include "../core/game_actor_motion_r702_native.h"
+#include "../core/game_actor_motion_r701_em26_pair.h"
 #include "../core/game_enemy_r704.h"
 #include "../core/game_actor_motion_r406_ranged.h"
 #include "../core/game_actor_motion_r804_entry.h"
@@ -2195,6 +2197,22 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
  if(!p||!s->player_grab_attacker||
     gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&live))return 0;
  const unsigned selector=p[0x2f5],phase=p[0x2f6];
+ if (selector == 0xc && p[0x2f4] == 1 && !p[0x2f7] && live.enemy202) {
+   const gh_enemy_entry *e = &live.enemy202->entry;
+   gh_actor_motion_bindings pair = {.model = r->model,
+                                    .work = r->work,
+                                    .resource = r->resource,
+                                    .resource_bytes = r->resource_bytes,
+                                    .borrowed_resource_owner = live.model,
+                                    .borrowed_resource_entry = e,
+                                    .borrowed_resource_pools = e->b.pools,
+                                    .borrowed_resource_handle = e->handle};
+   return e->b.init == s->b.init && live.actor == &e->object && e->handle == s->player_grab_attacker &&
+          r->release_previous_sequence == 1 &&
+          gh_r701_em26_pair_parameters(&pair, r->motion_offset, r->sequence_candidate_offset,
+                                       r->start_frame_bits, r->blend_frames, r->flags);
+ }
+
  if(live.devil){
   const gh_enemy_entry *entry=live.devil_entry;
   if(!gh_enemy_entry_devil_hold_source(entry)||p[0x2f4]!=1||selector!=0xd||phase||p[0x2f7]||
@@ -2298,9 +2316,13 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
      (original_em27_grab_attacker(s,live.enemy202)||r102_em00_grab_attacker(s,live.enemy202)||
       r102_east_grab_attacker(s,live.enemy202)||r102_area11_short_grab_attacker(s,live.enemy202)||arena||west_short_grab);
  const int owned_short=selector==0xa&&!short_grab&&registered_short_grab_owner(s,live.enemy202);
- const int em0a_grab=selector==8&&(gh_enemy_entry_model_is_md2_grab_lender(live.model)||
-     r102_gate_em0a_grab_attacker(s,live.enemy202)||
-     r103_grab_attacker(s,live.enemy202,0x20a));
+ const int em4f_borrow =
+     selector == 8 && live.model && live.model->motion_owner && live.enemy202->entry.b.work == s->b.work &&
+     live.enemy202->entry.b.init == s->b.init && gh_r805_em4f_attack_binding(&live.model->motion_owner->b);
+ const int em0a_grab =
+     selector == 8 &&
+     (em4f_borrow || gh_enemy_entry_model_is_md2_grab_lender(live.model) ||
+      r102_gate_em0a_grab_attacker(s, live.enemy202) || r103_grab_attacker(s, live.enemy202, 0x20a));
  const int r202_grab=selector==9&&live.model&&live.enemy202->entry.b.work==s->b.work&&live.enemy202->entry.b.init==s->b.init&&
      live.enemy202->entry.handle==s->player_grab_attacker&&gh_actor_motion_r202_paired_lender(live.model);
  const int r104_grab=selector==9&&
@@ -2321,7 +2343,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
   const gh_title_player_view *attacker=&live.enemy202->entry.object.view;
   const gh_object_view *resource=&live.enemy202->entry.resource;
   return attacker->bytes&&attacker->size>0x1650&&attacker->original_vtable214==0x4479c8&&
-     u32(attacker->bytes+0x564)==(r104_grab?(r202_grab?0x251u:0x250u):0x20au)&&
+     u32(attacker->bytes+0x564)==(r104_grab?(r202_grab?0x251u:0x250u):em4f_borrow?live.enemy202->entry.request.dependency_kind:0x20au)&&
      (r104_grab||em0a_grab||(!attacker->bytes[0x640]&&!attacker->bytes[0x641]&&attacker->bytes[0x1650]==3))&&
      resource->bytes&&resource->file_extent_known&&
      resource->file_extent>=row+8&&resource->file_extent<=resource->size&&
@@ -15404,10 +15426,22 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
     (enemy->entry.handle||enemy->entry.initialize.model.model.enemy_entry)&&!canonical_long){
   *frontier=0x129718;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- const int em0a_grab=r102_gate_em0a_grab_attacker(s,enemy)||r103_grab_attacker(s,enemy,0x20a)||
-     (argument==0&&enemy&&enemy->entry.b.work==s->b.work&&
-      gh_enemy_entry_model_is_md2_grab_lender(&enemy->entry.initialize.model.model)&&
-      u32(enemy->entry.object.view.bytes+0x2f4)==0x4c00);
+ /*439FE0[24F/20C-202]->23593C: argument0 uses PL00 class1/08.
+  *The caught actor retains the originalC5C C1 until4C initialization. */
+ const int em4f_grab = argument == 0 && enemy && enemy->entry.b.work == s->b.work &&
+                       enemy->entry.b.init == s->b.init && enemy->stage == 13 && enemy->entry.published &&
+                       gh_r805_em4f_attack_binding(&enemy->motion.motion.b) &&
+                       u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4c00u &&
+                       gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
+                       enemy->motion.motion.blend_frames == 10 &&
+                       enemy->motion.motion.motion.offset == u32(enemy->entry.resource.bytes + 0xc5c) &&
+                       (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0xc60) ||
+                        enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0xc64));
+ const int em0a_grab = em4f_grab || r102_gate_em0a_grab_attacker(s, enemy) ||
+                       r103_grab_attacker(s, enemy, 0x20a) ||
+                       (argument == 0 && enemy && enemy->entry.b.work == s->b.work &&
+                        gh_enemy_entry_model_is_md2_grab_lender(&enemy->entry.initialize.model.model) &&
+                        u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4c00);
  const int em42_grab = argument == 20 && enemy && enemy->entry.b.work == s->b.work &&
                        s->b.work->room == 0x607 && enemy->entry.request.object_kind == 0x242 &&
                        gh_enemy_stage6_is_cem00_entry(&enemy->entry.request, s->b.work->room) &&
@@ -15457,7 +15491,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  }
  unsigned selector;
  const uint32_t dependency=u32(attacker+0x564);
- if(argument==0&&dependency==0x20a&&enemy->entry.object.view.size>0x1650&&
+ if(argument==0&&(dependency==0x20a||em4f_grab)&&enemy->entry.object.view.size>0x1650&&
     (em0a_grab||(!attacker[0x640]&&attacker[0x1650]==3))&&
     !attacker[0x2f4]&&attacker[0x2f5]==0x4c)selector=8;
  /* 41CE10[15] ->1297E8 writes PL00 class1/14, then uses the same
@@ -17674,7 +17708,9 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  } else if (s->player_grab_attacker &&
             ((v->bytes[0x2f4] == 1 &&
               (v->bytes[0x2f5] == 8 || v->bytes[0x2f5] == 9 || v->bytes[0x2f5] == 0xa ||
-               v->bytes[0x2f5] == 0xb || ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
+               v->bytes[0x2f5] == 0xb ||
+               (v->bytes[0x2f5] == 0xc && s->b.work->room == 0x701) ||
+               ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
                v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
                (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) ||
                v->bytes[0x2f5] == 0x1b || v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19)) ||
@@ -17684,6 +17720,13 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
        gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &grab);
    if (!lookup && grab.enemy202) {
      grab_attacker = &grab.enemy202->entry.object.view;
+     /*129788 wrote class1/0C and the canonical EMS handle. Resolve it
+      *before paired_grab's certificate and handle publication; the general
+      *class1 allowlist previously omitted0C entirely. */
+     if (v->bytes[0x2f4] == 1 && v->bytes[0x2f5] == 0xc && !r701_em26_player_pair(s, grab_attacker)) {
+       *f = 0x11c988;
+       return GH_SERVICES_FRONTIER;
+     }
      grab_resource = grab.enemy202->entry.resource;
      /* The exchanged EM04 keeps PL00+694 for its 520/538 borrow, too. */
      balcony_grab = ((v->bytes[0x2f4] == 1 && v->bytes[0x2f5] == 0xa) ||

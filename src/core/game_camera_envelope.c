@@ -82,7 +82,7 @@ static int em1f_camera_target(const gh_player_target_bindings *targets, const gh
 {
   const gh_room_pools *pools = targets ? targets->pools : NULL;
   if (!pools || !pools->initialized || !pools->objects || pools->object_slots > pools->object_capacity ||
-      !player || !player->work || player->work->room != 0x703 || player->pools != pools || !target ||
+      !player || !player->work || (player->work->room != 0x703 && player->work->room != 0x803) || player->pools != pools || !target ||
       !target->bytes)
     return 0;
   for (size_t i = 0; i < pools->object_slots; i++) {
@@ -99,6 +99,18 @@ static int em1f_camera_target(const gh_player_target_bindings *targets, const gh
         target->original_vtable214 != object->view.original_vtable214)
       return 0;
     const gh_actor_model *model = &e->initialize.model.model;
+    if (player->work->room == 0x803) {
+      const uint8_t *p = target->bytes;
+      return model->root.bytes == p && model->enemy_entry == e && model->work == player->work &&
+             gh_enemy_entry_model_has_registered_resource(model) &&
+             gh_enemy_mixed_is_cem00_entry(&e->request, 0x803) &&
+             gh_enemy_mixed_matches_runtime(&e->request, 0x803, word(p + 0x564)) &&
+             word(p + 0x1644) == e->request.flags && word(p + 0x1648) == e->request.dependency_kind &&
+             word(p + 0x164c) == e->request.dependency_flags && p[0x1650] == e->request.appearance &&
+             p[0x1651] == e->request.entry_number &&
+             (word(p + 0x640) & 0xffffu) == e->request.entry_number &&
+             (word(p + 0x2fc) >> 16) == e->request.object_kind;
+    }
     return model->root.bytes == target->bytes &&
            (gh_enemy_entry_is_em1f_primary(e) || gh_enemy_entry_model_is_em1f_clone(model));
   }
@@ -109,6 +121,11 @@ static int placed_enemy_target(const gh_player_target_bindings *targets,
  const gh_title_player_view *target,const gh_actor_model *player,unsigned kind)
 {
  if(!player||!player->work||!enemy_camera_method(targets,target))return 0;
+ /* R8032082C0 installs a live dependency different from the authored
+  * EMS. Follow the same275978 virtual only through its retained native
+  * registration, own resource and original mixed-family mapping. */
+ if (player->work->room == 0x803)
+   return em1f_camera_target(targets, target, player);
  if(player->work->room==0x703&&kind==0x21f)
   return em1f_camera_target(targets,target,player);
  const uint8_t *p=target->bytes;
