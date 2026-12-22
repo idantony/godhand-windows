@@ -1,6 +1,8 @@
 #include "game_room_death_dispatch.h"
 #include "game_effects_frame.h"
 #include "game_effect_node.h"
+#include "game_enemy_damage.h"
+#include "r607_jump_contact_fixture.inc"
 static uint32_t r607_landing_clock(void *opaque)
 {
   uint32_t *n = opaque;
@@ -137,6 +139,7 @@ static void verify_r607_landing(gh_disc *disc, const gh_enemy_actor_bindings *pa
     fprintf(stderr, "R607 EMS spawn status%d pc%X detail%d serial%u cursor%u stage%u owner%u\n", spawned,
             pc, detail, serial, prefix.spawn_cursor, prefix.stage, owner != NULL);
   C(!spawned && owner && serial == 10);
+  verify_r607_jump_contact(owner,init,&pools,&work);
   const unsigned stamps[] = {4, 6, 12};
   gh_enemy_actor *selected[3] = {0};
   gh_effect_create_call created[3] = {0};

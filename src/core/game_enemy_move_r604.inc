@@ -67,16 +67,40 @@ static size_t airborne_wait_row(const gh_enemy202_move *, const uint8_t *);
 
 /* 43C240 and 43C420 select the drop and landing pairs. Waiting
  * actors retain their last idle pair until the first drop bind. */
+/* 43C240 / 43C420 both use the live dependency after TXE, with
+ * consecutive takeoff and landing pairs in the EM42 directory. */
+static unsigned em42_jump75_row(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!em42_walk_row(s, p))
+    return 0;
+  switch (word(p + 0x564)) {
+  case 0x206:
+    return 0x15bc;
+  case 0x21a:
+  case 0x22c:
+  case 0x24d:
+    return 0x110c;
+  case 0x201:
+  case 0x228:
+  case 0x242:
+  case 0x243:
+    return 0x104;
+  default:
+    return 0;
+  }
+}
+
 static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (s->pending_ai_pc != 0x240548 || half(p + 0x2f4) != 0x7500 || p[0x2f6] > 3 || p[0x2f7])
     return 0;
   const size_t idle = airborne_wait_row(s, p);
   const int em01=word(p+0x564)==0x201&&r206_initial_owner(s,p)&&positive_hp(p);
-  if (!idle && !em01 && !shield_wall_owner(s, p))
+  const unsigned em42=em42_jump75_row(s,p);
+  if (!em42 && !idle && !em01 && !shield_wall_owner(s, p))
     return 0;
   const unsigned dep = word(p + 0x564);
-  const size_t base = dep == 0x205 ? 0x15bc : (em01||dep == 0x240) ? 0x104 : 0x110c;
+  const size_t base = em42?em42:dep == 0x205 ? 0x15bc : (em01||dep == 0x240) ? 0x104 : 0x110c;
   const unsigned flags = p[0x17c3] ? 2 : 0;
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (c->active &&
@@ -85,6 +109,8 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
     return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
                                                       0, 3, flags, 1);
   }
+  if(em42&&!p[0x2f6])
+    return completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,em42_walk_row(s,p)+16);
   /* 24BB68 schedules the same jump from a moving 213710 call. */
   if (!p[0x2f6] && dep == 0x205 && r206_landed_em05(s, p) &&
       completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x1578))

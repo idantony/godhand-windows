@@ -54,7 +54,8 @@ static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s
         /* Original 240548 selects the EM0A obstacle-jump pair at 884/88C. */
         const unsigned dependency=word(p+0x564);
         /* 43C240 and 43C420 dispatch the two app12 entrants separately. */
-        const size_t base=work->room==0x202&&dependency==0x251?0x1964u:
+        const unsigned em42=work->room==0x607?em42_jump75_row(s,p):0;
+        const size_t base=em42?em42:work->room==0x202&&dependency==0x251?0x1964u:
             ((work->room==0x203&&dependency==0x208)||dependency==0x205)?0x15bcu:
             (dependency==0x21a||dependency==0x21c||dependency==0x24a)?0x110cu:
             dependency==0x20a?0x884u:dependency==0x20f?0xd60u:0x104u;

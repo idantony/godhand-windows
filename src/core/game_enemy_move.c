@@ -6774,7 +6774,8 @@ static int stage4_md0_registered(const gh_enemy202_move *s, const uint8_t *p)
  * Both return through 435F60[dependency-214] -> 214C94 after the root step. */
 static int stage4_md0_step(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (s->pending_ai_pc != 0x2147d0 || !stage4_md0_registered(s, p) || half(p + 0x2f4) != 0x900 ||
+  if (s->pending_ai_pc != 0x2147d0 || (!stage4_md0_registered(s, p) &&
+      !(em42_walk_row(s,p)==0xb0)) || half(p + 0x2f4) != 0x900 ||
       p[0x2f6] > 1 || p[0x2f7] > 2 || !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
     return 0;
   if (!p[0x2f6])
@@ -6784,7 +6785,7 @@ static int stage4_md0_step(const gh_enemy202_move *s, const uint8_t *p)
 
 static int stage4_md0_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!stage4_md0_registered(s, p) || half(p + 0x2f4) || p[0x2f6] > 3 || p[0x2f7] ||
+  if ((!stage4_md0_registered(s, p) && !(em42_walk_row(s,p)==0xb0)) || half(p + 0x2f4) || p[0x2f6] > 3 || p[0x2f7] ||
       s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 ||
       !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) ||
       !completed_interval_sample(s->runtime.motion, p, 0))

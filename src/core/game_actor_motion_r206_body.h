@@ -10,22 +10,60 @@ static inline uint32_t gh_r206_body_word(const uint8_t *p)
   memcpy(&v, p, 4);
   return v;
 }
+/* 442A60 dispatches on the exchanged dependency. Each of these
+ * choices is a pair of adjacent MOT/SEQ records. */
+static inline unsigned gh_jump_body_row(const gh_actor_motion_bindings *b)
+{
+  if (!b || !b->model || !b->model->enemy_entry || !b->work)
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  if (b->work->room == 0x206)
+    return gh_enemy_is_cem00_placement(&e->request, 0x206) && e->request.object_kind == 0x20c &&
+                   e->request.dependency_kind == 0x21a && e->initialize.model.occurrence == 3
+               ? 0x1350
+               : 0;
+  if (b->work->room != 0x607 || !gh_enemy_stage6_is_cem00_entry(&e->request, 0x607) ||
+      e->request.object_kind != 0x242 || b->model->root.size < 0x1944 || !b->model->root.bytes)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  unsigned exchange = 0;
+  uint32_t dep = e->request.dependency_kind;
+  gh_enemy_texture_exchange_selection_002082c0(dep, e->request.dependency_flags, &exchange, &dep);
+  if (gh_r206_body_word(p + 0x564) != dep ||
+      (uint16_t)gh_r206_body_word(p + 0x640) != e->request.entry_number ||
+      gh_r206_body_word(p + 0x164c) != e->request.dependency_flags || p[0x1650] != e->request.appearance)
+    return 0;
+  switch (dep) {
+  case 0x206:
+    return 0x1778;
+  case 0x21a:
+  case 0x22c:
+  case 0x24d:
+    return 0x1350;
+  case 0x242:
+  case 0x243:
+  case 0x201:
+  case 0x228:
+    return 0x5f8;
+  default:
+    return 0;
+  }
+}
 static inline int gh_r206_body_binding(const gh_actor_motion_bindings *b)
 {
-  if (!b || !b->model || !b->model->enemy_entry || !b->work || b->work->room != 0x206)
+  const unsigned base=gh_jump_body_row(b);
+  if (!base)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
   const uint8_t *p = b->model->root.bytes;
-  return gh_enemy_is_cem00_placement(&e->request, 0x206) && e->request.object_kind == 0x20c &&
-         e->request.dependency_kind == 0x21a && e->initialize.model.occurrence == 3 &&
-         b->model == &e->initialize.model.model && gh_enemy_entry_model_has_registered_resource(b->model) &&
+  return b->model == &e->initialize.model.model && gh_enemy_entry_model_has_registered_resource(b->model) &&
          b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent && p &&
          b->model->root.size >= 0x1944 && e->object.view.bytes == p && b->work == e->b.work &&
-         gh_r206_body_word(p + 0x214) == 0x4479c8 && (gh_r206_body_word(p + 0x2fc) >> 16) == 0x20c &&
-         gh_r206_body_word(p + 0x564) == 0x21a && (uint16_t)gh_r206_body_word(p + 0x54a) > 0 &&
+         gh_r206_body_word(p + 0x214) == 0x4479c8 && (gh_r206_body_word(p + 0x2fc) >> 16) == e->request.object_kind &&
+         (b->work->room==0x607||gh_r206_body_word(p + 0x564)==0x21a) && (uint16_t)gh_r206_body_word(p + 0x54a) > 0 &&
          gh_r206_body_word(p + 0x17b4) == 1 &&
          gh_r206_body_word(p + 0x17ac) == (uint16_t)gh_r206_body_word(p + 0x54a) + 1u &&
-         e->resource.file_extent_known && e->resource.file_extent >= 0x1360 &&
+         e->resource.file_extent_known && e->resource.file_extent >= base+16 &&
          e->resource.file_extent <= e->resource.size;
 }
 static inline unsigned gh_r206_body_pair(const gh_actor_motion *m)
@@ -36,7 +74,8 @@ static inline unsigned gh_r206_body_pair(const gh_actor_motion *m)
   const uint8_t *p = m->b.model->root.bytes;
   if (p[0x17c3] > 1 || m->flags != 2u * p[0x17c3])
     return 0;
-  for (unsigned row = 0x1350; row <= 0x1358; row += 8)
+  const unsigned base=gh_jump_body_row(&m->b);
+  for (unsigned row=base;row<=base+8;row+=8)
     if (m->motion.offset == gh_r206_body_word(m->b.resource + row) &&
         m->sequence_offset == gh_r206_body_word(m->b.resource + row + 4))
       return row;
@@ -51,7 +90,8 @@ static inline int gh_r206_body_parameters(const gh_actor_motion_bindings *b, siz
   if ((uint16_t)gh_r206_body_word(p + 0x2f4) != 0x1101 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] > 1 ||
       flags != 2u * p[0x17c3])
     return 0;
-  for (unsigned row = 0x1350; row <= 0x1358; row += 8)
+  const unsigned base=gh_jump_body_row(b);
+  for (unsigned row=base;row<=base+8;row+=8)
     if (motion == gh_r206_body_word(b->resource + row) && seq == gh_r206_body_word(b->resource + row + 4))
       return 1;
   return 0;
