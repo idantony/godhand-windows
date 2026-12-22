@@ -309,6 +309,52 @@ int gh_enemy_entry_r101_offer_owner(const gh_actor_model *model,uint32_t handle)
     model->enemy_entry->handle==handle&&word(model->root.bytes,0x560)==0x3c8;
 }
 
+/* Shared28645C, exact authored A4 owner; existing attached items retain
+ * the source after manager unlink until the original destructor detaches them. */
+static int later_offer_model(const gh_actor_model *model, uint32_t handle)
+{
+  if (!model || !model->enemy_entry || !model->work || model->root.size < 0x15c8)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_object_view *r = &e->resource;
+  if (e->handle != handle || e->request.object_kind != 0x2a4 ||
+      !gh_enemy2a2_is_later_entry(&e->request, model->work->room) ||
+      !registered_heavy_model(model, 0x2a4, !e->published) || r->kind != 0x2a4 || !r->file_extent_known ||
+      r->file_extent > r->size || r->file_extent < 0x100 ||
+      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
+    return 0;
+  const uint32_t chosen = word(model->root.bytes, 0x560);
+  if (chosen != 0x3c1 && chosen != 0x3c8 && chosen != 0x3d0 && chosen != 0x3d1)
+    return 0;
+  gh_bundle_entry md;
+  return !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) && model->script.bytes == md.bytes &&
+         model->script.size == md.size;
+}
+int gh_enemy_entry_later_offer_owner(const gh_actor_model *model, uint32_t handle)
+{
+  if (!later_offer_model(model, handle) || !model->enemy_entry->published)
+    return 0;
+  const uint8_t *p = model->root.bytes;
+  const gh_object_view *r = &model->enemy_entry->resource;
+  const gh_actor_motion *m = model->motion_owner;
+  if (!m)
+    return 0;
+  const gh_actor_motion_invocation *c = &m->original_call;
+  return word(p, 0x2f4) == 0x90000u && (word(p, 0x3ac) & 1u) && !word(p, 0x15c4) && m->bound &&
+         m->complete && m->sequence_valid && m->b.model == model && m->b.resource == r->bytes &&
+         m->b.resource_bytes == r->file_extent && !m->b.borrowed_resource_owner &&
+         !m->b.borrowed_resource_entry && !m->b.borrowed_resource_pools && !m->b.borrowed_resource_handle &&
+         !m->b.borrowed_resource_snapshot_known && c->complete && c->release_previous &&
+         c->model == model && c->resource == r->bytes && c->resource_bytes == r->file_extent &&
+         !c->start_frame_bits && c->blend_frames == 10 && !c->flags &&
+         c->motion_offset == word(r->bytes, 0xf8) && c->candidate_offset == word(r->bytes, 0xfc) &&
+         m->motion.offset == c->motion_offset && m->sequence_offset == c->candidate_offset;
+}
+int gh_enemy_entry_later_offer_attached(const gh_actor_model *model, uint32_t handle, uint32_t item)
+{
+  return item && later_offer_model(model, handle) && word(model->root.bytes, 0x15c4) == item;
+}
+
 int gh_enemy_entry_is_released_formation(const gh_enemy_entry *entry)
 {
  if(!entry||!gh_enemy_entry_model_is_registered(&entry->initialize.model.model))return 0;

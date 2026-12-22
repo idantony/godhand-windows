@@ -1,3 +1,5 @@
+#include "r507_throw_wait_fixture.inc"
+
 static void verify_stage5_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindings *parent)
 {
   unsigned total = 0;
@@ -364,6 +366,7 @@ static void verify_stage5_cem00_entries(gh_disc *disc, const gh_enemy_actor_bind
         gh_scene_nearcheck_release(&nav);
         C(!gh_game_title_player_release(&player));
       }
+      if(target==0x507&&request.entry_number==9)verify_r507_throw_wait(actor,&b,&bundle,&room,elf,elf_bytes);
       const gh_actor_motion_status retired = gh_enemy_actor_shutdown_native(actor);
       C(!retired && !init->enemy_top && !init->enemy_last && gh_collision_solid_units_empty(&solids) &&
         !gh_collision_pair_shapes_have_live(&pairs));

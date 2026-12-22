@@ -4823,6 +4823,8 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_r701_arrival.inc"
 #include "se_voice_r402_md0.inc"
 #include "se_voice_r402_recovery.inc"
+#include "se_voice_r607_recovery.inc"
+#include "se_voice_r607_jump75.inc"
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
@@ -4837,6 +4839,14 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r402_md0_strike_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r402_md0_strike_voice(v, origin, sample->data);
+  }
+  if (r607_jump75_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r607_jump75_voice(v, origin, sample->data);
+  }
+  if (r607_recovery_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r607_recovery_voice(v, origin, sample->data);
   }
   if (r400_strike_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&

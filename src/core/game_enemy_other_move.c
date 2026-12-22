@@ -716,7 +716,9 @@ static gh_actor_motion_status heavy_idle_00285f78(gh_enemy_other_move *s,
                GH_ROOM_OBJECT_OM,s->offer_factory,&object)||!object)
                 return stop(s,0x1c2490,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_om_object *item=object;
-            if(!item->runtime_created||item->runtime_kind!=0x3c8||!item->view.bytes||
+            const int later=gh_enemy_entry_later_offer_attached(&prefix->model.model,s->actor_handle,held)&&
+                item->runtime_kind==word(p+0x560)&&gh_om_runtime_item_resource(item);
+            if(!item->runtime_created||(!later&&(prefix->request.object_kind==0x2a4||item->runtime_kind!=0x3c8))||!item->view.bytes||
                item->view.size<0x690)
                 return stop(s,0x286044,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 1C2490 tests the item collection flag. 28FB08 re-marks the

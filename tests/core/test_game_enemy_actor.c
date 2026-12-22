@@ -1040,6 +1040,9 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
 #include "r202_boss_entry_fixture.inc"
 #include "r404_ems_fixture.inc"
 #include "r400_ems_fixture.inc"
+#ifdef GH_TEST_R607_AUDIO
+#include "r607_recovery_audio_fixture.inc"
+#endif
 #include "stage6_cem00_entry_fixture.inc"
 #include "stage5_cem00_entry_fixture.inc"
 #include "r500_ems_fixture.inc"
@@ -1100,6 +1103,12 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  verify_later_heavy_entry(disc, &b, 0x606);
  verify_later_heavy_entry(disc, &b, 0x701);
  verify_later_heavy_entry(disc,&b,0x501); verify_later_heavy_entry(disc,&b,0x503); verify_later_heavy_entry(disc,&b,0x508);
+ for (unsigned offer = 0; offer < 4; offer++) {
+   static const unsigned kinds[] = {0x3c1, 0x3c8, 0x3d0, 0x3d1};
+   later_heavy_offer_kind = kinds[offer];
+   verify_later_heavy_entry(disc, &b, 0x503);
+ }
+ later_heavy_offer_kind = 0;
  verify_later_emad_entry(disc, &b, 0x607, 0);
  verify_later_emad_entry(disc, &b, 0x607, 1);
  verify_later_emad_entry(disc, &b, 0x701, 0);

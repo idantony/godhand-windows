@@ -16095,12 +16095,15 @@ static gh_actor_motion_status heavy_offer_item_0028645c(void *context,gh_om_box_
  const int street=s->b.work->room==0x101&&owner->work==s->b.work&&
     gh_enemy_entry_r101_offer_owner(owner,handle)&&u32(p+0x2f4)==0x90000&&
     (u32(p+0x3ac)&1u)&&!u32(p+0x15c4);
- if((!opening&&!street)||!actor->alias_f0||!handle||
-    actor->original_vtable214!=0x448ca0||u32(p+0x560)!=0x3c8||
-    !room->active||room->size<12u||12u+24u*room->active[8]>room->size){
-  *frontier=0x2923e8;return GH_ACTOR_MOTION_UNSUPPORTED;
+ const int later = owner->work == s->b.work && gh_enemy_entry_later_offer_owner(owner, handle);
+ const uint16_t chosen = later ? (uint16_t)u32(p + 0x560) : 0x3c8;
+ if ((!opening && !street && !later) || !actor->alias_f0 || !handle ||
+     actor->original_vtable214 != 0x448ca0 || u32(p + 0x560) != chosen || !room->active ||
+     room->size < 12u || 12u + 24u * room->active[8] > room->size) {
+   *frontier = 0x2923e8;
+   return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,actor,0x3c8,0,frontier);
+ const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,actor,chosen,0,frontier);
  gh_om_object *item=drop->create.object;
  if(status&&(drop->stage!=4||item))
   return status==GH_OBJSTEP_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;

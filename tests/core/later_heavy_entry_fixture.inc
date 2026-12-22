@@ -1,3 +1,16 @@
+/* Four original Init lottery outcomes, chosen by seed rather than raw edits. */
+static unsigned later_heavy_offer_kind;
+static gh_actor_motion_status later_heavy_unexpected_offer(void *context, gh_om_box_item_drop *drop,
+                                                           const gh_actor_model *model, uint32_t handle,
+                                                           uint32_t *pc)
+{
+  (void)context;
+  (void)drop;
+  (void)model;
+  (void)handle;
+  *pc = 0x2923e8;
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+}
 /* Real authored pages, explicitly isolate only the original heavy rows. */
 static gh_object_step_status later_heavy_destroy(void *opaque, const gh_object_trans_request *r,
                                                  const gh_boot_work *work, uint32_t *pc)
@@ -217,6 +230,27 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
   C(count == (target == 0x402 ? 6u : target == 0x606 ? 5u : 1u));
   const gh_scene_placement_status resources=gh_em_resources_00294ca0(&prefix,&rb);
   C(prefix.prefix_complete&&(target==0x503?!resources&&prefix.stage==9:resources==GH_PLACE_UNSUPPORTED&&prefix.frontier==0x2905d0));
+  if (later_heavy_offer_kind) {
+    C(target == 0x503);
+    unsigned seed;
+    gh_game_mt candidate;
+    uint32_t timer, loot, bonus;
+    for (seed = 1; seed < 4096; seed++) {
+      gh_game_mt_seed_0030f2b0(&candidate, seed);
+      C(!gh_game_mt_next_0030f348(&candidate, &timer) && !gh_game_mt_next_0030f348(&candidate, &loot) &&
+        !gh_game_mt_next_0030f348(&candidate, &bonus));
+      const uint32_t low = loot & 15u;
+      const unsigned chosen = !(bonus & 7u) ? 0x3d8
+                              : low < 7     ? 0x3c1
+                              : low < 13    ? 0x3c8
+                              : low < 15    ? 0x3d1
+                                            : 0x3d0;
+      if (chosen == later_heavy_offer_kind)
+        break;
+    }
+    C(seed < 4096);
+    gh_game_mt_seed_0030f2b0(&init->random, seed);
+  }
   const gh_game_mt initial_rng = init->random;
   gh_scene_placement_status status = gh_enemy_ems_spawn_00294ca0(&owner, &prefix, &room, &eb, &pc, &detail);
   if (status)
@@ -280,6 +314,15 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
   gh_scene_nearcheck navigation = {0};
   gh_bundle_entry pfd;
   C(!gh_bundle_find(&bundle, "PFD", 0, &pfd) && !gh_scene_nearcheck_bind_0031c1d0(&navigation, &pfd));
+  gh_om_factory offer_factory = {0};
+  gh_om_initializer_bindings offer_initializer = {0};
+  gh_object_resource_bindings offer_resources = {0};
+  gh_scene_dynamic_owner offer_dynamic = {0};
+  uint8_t *offer_asset = NULL;
+  size_t offer_asset_size = 0;
+  uint64_t offer_asset_hash = 0;
+  gh_om_runtime_create offer_create = {0};
+  gh_om_object *offered = NULL;
   uint32_t handles[6] = {0};
   gh_enemy_ems_live live[6] = {0};
   for (unsigned k = 0; k < count; k++) {
@@ -414,7 +457,143 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
           (word(p + 0x15b0) & 3u) == (tick ? 1u : 3u) && !memcmp(&move_mt, &init->random, sizeof(move_mt)));
       }
     }
-    if (target != 0x402) {
+    if (later_heavy_offer_kind) {
+      C(target == 0x503 && count == 1 && word(p + 0x560) == later_heavy_offer_kind);
+      /* Explicit genuine F8/FC birth component. The native SEQ reaches its
+       * authored frame33 bit1; this is not a room-script replay assertion. */
+      put(p + 0x2f4, 0x90000);
+      gh_actor_motion_call offer_call = {0};
+      gh_actor_motion_bindings mb = hp->motion.b;
+      C(!gh_actor_motion_call_open_parameters_002a8578(&offer_call, &hp->motion, &mb, word(heavy + 0xf8),
+                                                       word(heavy + 0xfc), 0, 10, 0, 1) &&
+        !gh_actor_motion_call_step_002a8578(&offer_call));
+      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      unsigned sample;
+      for (sample = 0; sample < 64 && !(word(p + 0x3ac) & 1u); sample++) {
+        int ended;
+        C(!gh_actor_motion_step_00157c18(&hp->motion, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc));
+      }
+      fprintf(
+          stderr,
+          "EMA4 offer birth kind%X steps%u owner%d MTsame%d state%X seqflags%X time%f clip%zX seq%zX call%u release%u blend%u\n",
+          later_heavy_offer_kind, sample, gh_enemy_entry_later_offer_owner(live[k].model, handles[k]),
+          !memcmp(&move_mt, &init->random, sizeof(move_mt)), word(p + 0x2f4), word(p + 0x3ac),
+          hp->motion.sequence_time, hp->motion.motion.offset, hp->motion.sequence_offset,
+          hp->motion.original_call.complete, hp->motion.original_call.release_previous,
+          hp->motion.original_call.blend_frames);
+      C(sample == 34 && hp->motion.sequence_time == 33.0f &&
+        gh_enemy_entry_later_offer_owner(live[k].model, handles[k]) &&
+        !memcmp(&move_mt, &init->random, sizeof(move_mt)));
+      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k] + 1));
+      hp->motion.original_call.candidate_offset++;
+      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      hp->motion.original_call.candidate_offset--;
+      const uint32_t borrow = hp->motion.b.borrowed_resource_handle;
+      hp->motion.b.borrowed_resource_handle = handles[k];
+      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      hp->motion.b.borrowed_resource_handle = borrow;
+      const gh_object_view resource = entry->resource;
+      ((gh_enemy_entry *)entry)->resource.source.generation++;
+      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      ((gh_enemy_entry *)entry)->resource = resource;
+      const uint8_t *script = live[k].model->script.bytes;
+      live[k].model->script.bytes++;
+      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      live[k].model->script.bytes = script;
+      C(gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      C(!gh_actor_model_update_hierarchy_00149eb8(live[k].model, GH_STATIC_BINARY32_REFERENCE));
+      char item_path[24];
+      snprintf(item_path, sizeof(item_path), "om/om%02x.dat", later_heavy_offer_kind & 255u);
+      offer_asset = load(disc, item_path, &offer_asset_size);
+      offer_asset_hash = hash(offer_asset, offer_asset_size);
+      C(!gh_game_objects_add_pinned_001fece0(global, later_heavy_offer_kind, offer_asset, offer_asset_size,
+                                             &added) &&
+        added &&
+        !gh_game_objects_set_file_extent(global, later_heavy_offer_kind, offer_asset, offer_asset_size) &&
+        !gh_scene_dynamic_bind(&offer_dynamic, &actors, heap));
+      offer_initializer = (gh_om_initializer_bindings){.work = &work,
+                                                       .packet_heap = heap,
+                                                       .fog_rgb = &fog,
+                                                       .init = init,
+                                                       .shapes = &b.shapes,
+                                                       .dynamic = &offer_dynamic,
+                                                       .solids = &solids,
+                                                       .elf = elf,
+                                                       .elf_bytes = elf_bytes,
+                                                       .save = save,
+                                                       .room_state = &room};
+      const gh_om_factory_bindings ob = {.pools = &pools,
+                                         .work = &work,
+                                         .room_state = &room,
+                                         .objects = global,
+                                         .room_objects = objects,
+                                         .factory_serial = &serial,
+                                         .resources = &offer_resources,
+                                         .initializer = &offer_initializer};
+      C(!gh_om_factory_bind(&offer_factory, &ob, 8) &&
+        !gh_om_factory_create_0030fa98(&offer_factory, &offer_create, (uint16_t)later_heavy_offer_kind,
+                                       UINT16_MAX, &offered) &&
+        offered);
+      int ready = 0;
+      C(!gh_om_factory_initialize_runtime_item_001c0128(&offer_factory, offered, &ready) && ready &&
+        gh_om_runtime_item_resource(offered));
+      put(offered->view.bytes + 0x630, handles[k]);
+      put(offered->view.bytes + 0x634, 10);
+      memset(offered->view.bytes + 0x640, 0, 12);
+      memset(offered->view.bytes + 0x650, 0, 12);
+      offered->view.bytes[0x2f6] = 2;
+      offered->initialization->item_attachment_owner = live[k].model;
+      put(p + 0x15c4, offered->handle);
+      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]) &&
+        gh_enemy_entry_later_offer_attached(live[k].model, handles[k], offered->handle) &&
+        !gh_enemy_entry_later_offer_attached(live[k].model, handles[k] + 1, offered->handle) &&
+        !gh_enemy_entry_later_offer_attached(live[k].model, handles[k], offered->handle + 1) &&
+        !gh_om_r101_item_follow_001c2378(offered->initialization));
+      r206_ems_retire_context resolver_context = {.owner = owner};
+      gh_om_frame_state item_frame = {0};
+      const gh_om_frame_runtime rt = {.init = init,
+                                      .canonical_rate = &work.canonical_rate574,
+                                      .solids = &solids,
+                                      .context = &resolver_context,
+                                      .resolve_actor = r206_ems_resolve,
+                                      .scene_tables = &actors};
+      C(!gh_om_frame_bind_environment(&item_frame, &opacity) &&
+        !gh_om_frame_bind_runtime(&item_frame, &rt));
+      const gh_object_move_request request = {
+          .handle = offered->handle, .original_entry = 0x1c0378, .actor = offered->view};
+      gh_object_step_status moved =
+          gh_om_frame_move(&item_frame, &offer_factory, &request, &work, GH_STATIC_BINARY32_REFERENCE, &pc);
+      if (moved)
+        fprintf(stderr, "EMA4 offer%X itemMove status%d pc%X phase%u\n", later_heavy_offer_kind, moved, pc,
+                item_frame.phase);
+      C(!moved && item_frame.complete && word(offered->view.bytes + 0x630) == handles[k] &&
+        offered->initialization->item_attachment_owner == live[k].model);
+      r500_ema2_targets combined = {owner, &offer_factory};
+      gh_player_target_bindings offered_targets = targets;
+      offered_targets.resolve = r500_ema2_target;
+      offered_targets.context = &combined;
+      const uint16_t real_kind = offered->runtime_kind;
+      offered->runtime_kind = (uint16_t)(real_kind == 0x3c8 ? 0x3c1 : 0x3c8);
+      gh_enemy_other_move wrong_kind = {0};
+      C(!gh_enemy_other_move_bind_targets(&wrong_kind, &offered_targets) &&
+        !gh_enemy_other_move_bind_2a2_services(&wrong_kind, &opacity, NULL, NULL, later_heavy_no_bank,
+                                               no_banks) &&
+        !gh_enemy_other_move_bind_2a2_offer(&wrong_kind, later_heavy_unexpected_offer, &offer_factory,
+                                            handles[k]));
+      C(gh_enemy2a2_move_002856c0(&wrong_kind, hv, &player.view) == GH_ACTOR_MOTION_UNSUPPORTED &&
+        wrong_kind.frontier == 0x286044 && word(p + 0x15c4) == offered->handle);
+      offered->runtime_kind = real_kind;
+      gh_enemy_other_move held_move = {0};
+      C(!gh_enemy_other_move_bind_targets(&held_move, &offered_targets) &&
+        !gh_enemy_other_move_bind_2a2_services(&held_move, &opacity, NULL, NULL, later_heavy_no_bank,
+                                               no_banks) &&
+        !gh_enemy_other_move_bind_2a2_offer(&held_move, later_heavy_unexpected_offer, &offer_factory,
+                                            handles[k]));
+      C(!gh_enemy2a2_move_002856c0(&held_move, hv, &player.view) && held_move.original_returned &&
+        word(p + 0x15c4) == offered->handle);
+      C(!memcmp(&move_mt, &init->random, sizeof(move_mt)));
+    }
+    if (target != 0x402 && !later_heavy_offer_kind) {
       /* Explicit mode0 component invocation on the genuinely registered actor.
     * This does not claim the wait clip/audio has naturally finished. */
       put(p + 0x2f4, 0);
@@ -439,8 +618,8 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
   init->active_camera = prior;
   gh_scene_nearcheck_release(&navigation);
   C(!gh_game_title_player_release(&player));
-  gh_scene_dynamic_owner dynamic = {0};
-  C(!gh_scene_dynamic_bind(&dynamic, &actors, heap));
+  gh_scene_dynamic_owner dynamic = {0};gh_scene_dynamic_owner *retire_dynamic=&dynamic;
+  if(offered)retire_dynamic=&offer_dynamic;else C(!gh_scene_dynamic_bind(&dynamic, &actors, heap));
   gh_audio_registry *registry;
   gh_se_mix mix;
   gh_se_voice_engine *voices;
@@ -457,8 +636,12 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
     if (removed_status)
       fprintf(stderr, "later heavy remove R%X k%u pc%X status%d\n", target, k, pc, removed_status);
     C(!removed_status && removed);
+    if (offered) {
+      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]) &&
+        gh_enemy_entry_later_offer_attached(live[k].model, handles[k], offered->handle));
+    }
     r206_ems_retire_context context = {.owner = owner,
-                                       .bindings = {.effects = effects, .dynamic = &dynamic}};
+                                       .bindings = {.effects = effects, .dynamic = retire_dynamic}};
     gh_game_object_step trans = {0};
     C(!gh_game_object_step_construct_002c53a8(&trans, init));
     const gh_object_move_bindings resolver = {r206_ems_resolve, r206_ems_unused_move, &context, elf,
@@ -477,12 +660,19 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
     }
     C(context.call.stage == 7 && context.erases == 1);
   }
+  if (offered) {
+    C(!word(offered->view.bytes + 0x630) && !offered->initialization->item_attachment_owner &&
+      !offered->view.bytes[0x660] && gh_om_runtime_item_resource(offered));
+    C(!gh_om_factory_release(&offer_factory) && !gh_scene_dynamic_release(&offer_dynamic) &&
+      offer_asset_hash == hash(offer_asset, offer_asset_size));
+    free(offer_asset);
+  }
   C(!memcmp(&retire_mt, &init->random, sizeof(retire_mt)));
   gh_se_voice_destroy(voices);
   gh_audio_registry_destroy(registry);
   C(!gh_enemy_ems_release_native(&owner, &pc) && !owner && !init->enemy_top && !init->enemy_last &&
     gh_collision_solid_units_empty(&solids));
-  C(!gh_scene_dynamic_release(&dynamic));
+  if(!offered)C(!gh_scene_dynamic_release(&dynamic));
   for (unsigned i = 0; i < rows; i++) {
     int chosen = 0;
     for (unsigned k = 0; k < count; k++)

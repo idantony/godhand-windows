@@ -43,6 +43,8 @@ int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *);
 int gh_enemy_entry_model_is_r101_ema3(const gh_actor_model *);
 int gh_enemy_entry_r101_offer_owner(const gh_actor_model *,uint32_t);
 int gh_enemy_entry_r101_offer_attached(const gh_actor_model *,uint32_t handle,uint32_t item);
+int gh_enemy_entry_later_offer_owner(const gh_actor_model *,uint32_t handle);
+int gh_enemy_entry_later_offer_attached(const gh_actor_model *,uint32_t handle,uint32_t item);
 /* Canonical released unarmed EM02/EM03 formation descriptor, independent of
  * placement and room. Timers and the current producer remain caller-owned. */
 int gh_enemy_entry_is_released_formation(const gh_enemy_entry *);

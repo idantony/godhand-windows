@@ -8,7 +8,11 @@
 static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
  unsigned total=0;
+ #ifdef GH_TEST_R607_AUDIO
+ for (unsigned sample = 7; sample < 8; sample++) {
+#else
  for (unsigned sample = 0; sample < 8; sample++) {
+#endif
    const uint16_t target = sample == 0   ? 0x600
                            : sample == 1 ? 0x601
                            : sample == 2 ? 0x604
@@ -488,6 +492,9 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
        verify_r702_room_fx(actor,&b,elf,elf_bytes);
      if (target == 0x601 && request.entry_number == 1)
        verify_r601_shield93(actor, &b, &bundle, &room, elf, elf_bytes);
+#ifdef GH_TEST_R607_AUDIO
+     if(target==0x607)verify_r607_recovery_audio(disc,actor,elf,elf_bytes);
+#endif
      if (target!=0x607 && !em25_wave && target != 0x700 && target != 0x701) verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);
      if(target==0x702)verify_r702_idle(actor,&bundle,&room,elf,elf_bytes);
      if ((request.flags & 255u) == 8) {
@@ -563,7 +570,11 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
    C(hash(em76,e76n)==em76_hash);free(em76);
    C(hash(em1d,e1dn)==em1d_hash);free(em1d);
  }
+#ifdef GH_TEST_R607_AUDIO
+ C(total==10);
+#else
  C(total == 115);
+#endif
  puts(
      "PASS 115 real stage 6/7 placements including 10 R607 originals, C1, geometry, scale, 690 invalid entries, retry and shutdown");
 }

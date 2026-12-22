@@ -2996,10 +2996,13 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
   const gh_actor_model *carrier=init->item_attachment_owner;
   const int street=room==0x101&&word(p+0x634)==10&&
      gh_enemy_entry_r101_offer_attached(carrier,attached,s->object->handle);
-  if((room!=0x100&&!street)||kind!=0x3c8||!carrier||!s->runtime.resolve_actor||
-     s->runtime.resolve_actor(s->runtime.context,attached,&owner,&pc)||
-     owner.bytes!=carrier->root.bytes)
-   return fail(s,pc?pc:0x1c2378,f,GH_OBJSTEP_UNSUPPORTED);
+  const int later = carrier && word(p + 0x634) == 10 &&
+                    gh_enemy_entry_later_offer_attached(carrier, attached, s->object->handle) &&
+                    kind == word(carrier->root.bytes + 0x560) && gh_om_runtime_item_resource(s->object);
+  if ((!later && ((room != 0x100 && !street) || kind != 0x3c8)) || !carrier || !s->runtime.resolve_actor ||
+      s->runtime.resolve_actor(s->runtime.context, attached, &owner, &pc) ||
+      owner.bytes != carrier->root.bytes)
+    return fail(s, pc ? pc : 0x1c2378, f, GH_OBJSTEP_UNSUPPORTED);
  }
  if(p[0x2f6]==0){
   if(p[0x676]&2u){

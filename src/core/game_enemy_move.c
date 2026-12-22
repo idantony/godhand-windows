@@ -18135,9 +18135,19 @@ static gh_actor_motion_status advance_throw_wait_00242388(gh_enemy202_move *s,ui
     enum {BIND=40,TURN,SAMPLE,CHECK,MARKS};
     gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=&enemy->entry;
-    if(entry->request.object_kind!=0x208||entry->request.appearance!=14||
-       !gh_enemy_stage2_is_cem00_entry(&entry->request,entry->b.work->room))
-        return stop(s,0x242388,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int r507_throw = entry->b.work && entry->b.work->room == 0x507 &&
+                           entry->request.object_kind == 0x21a && entry->request.dependency_kind == 0x205 &&
+                           gh_enemy_stage5_is_cem00_entry(&entry->request, entry->b.work->room) &&
+                           half(p + 0x2f4) == 0x7c00 && p[0x2f6] <= 3 && !p[0x2f7] && !p[0x17c3] &&
+                           !word(p + 0x6ec) && !word(p + 0x6f0) && half(p + 0x2fe) == 0x21a &&
+                           word(p + 0x564) == 0x205 && half(p + 0x640) == entry->request.entry_number &&
+                           p[0x1650] == 14 && word(p + 0x1644) == entry->request.flags &&
+                           word(p + 0x164c) == entry->request.dependency_flags &&
+                           registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+                           gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
+    if (!r507_throw && (entry->request.object_kind != 0x208 || entry->request.appearance != 14 ||
+                        !gh_enemy_stage2_is_cem00_entry(&entry->request, entry->b.work->room)))
+      return stop(s, 0x242388, GH_ACTOR_MOTION_UNSUPPORTED);
     gh_actor_motion *motion=&enemy->motion.motion;
     uint32_t pc=0;
     if(!s->substate67_stage){
