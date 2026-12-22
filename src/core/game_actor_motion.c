@@ -2521,6 +2521,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
    return 1;
  if (gh_r802_step_parameters(b, motion, candidate, start, blend, flags))
    return 1;
+ if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;

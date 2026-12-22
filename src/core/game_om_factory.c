@@ -337,7 +337,7 @@ int gh_om_runtime_field_item(uint32_t kind)
 {
  switch(kind){
  case 0x3c1: case 0x3c2: case 0x3c3: case 0x3c4: case 0x3c8:
- case 0x3d0: case 0x3d1: case 0x3d6: case 0x3d7: case 0x3d8: case 0x3d9:
+ case 0x3d0: case 0x3d1: case 0x3d2: case 0x3d6: case 0x3d7: case 0x3d8: case 0x3d9:
  case 0x3df: case 0x3e2: case 0x3e3:
   return 1;
  default:
@@ -348,7 +348,7 @@ int gh_om_runtime_field_item(uint32_t kind)
 int gh_om_item_factory_class(uint16_t kind)
 {
  /* The registered 316540 / 1C0068 factory supplies these global DATs. */
- return kind==0x3c1||kind==0x3c8||kind==0x3d0||kind==0x3d1||
+ return kind==0x3c1||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3d2||
         kind==0x3c2||kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7||kind==0x3e2||gh_om_roulette_orbs(kind);
 }
 

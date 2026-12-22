@@ -14,7 +14,7 @@ static inline unsigned gh_r702_body_death_base(const gh_actor_motion_bindings *b
     return 0x338;
   if (gh_r702_md2_binding(b))
     return 0xacc;
-  if ((stamp == 1 || stamp == 7 || stamp == 10) && gh_r702_em25_binding(b))
+  if ((stamp == 1 || stamp == 4 || stamp == 7 || stamp == 10) && gh_r702_em25_binding(b))
     return 0x1338;
   return gh_r702_em24_binding(b) ? 0x1760 : 0;
 }
@@ -48,6 +48,8 @@ static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b,
       (gh_r702_word(p + 0x17b4) != 10 && gh_r702_word(p + 0x17b4) != 20) || start || blend != 5 ||
       p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
+  /*443CA0[211-205]->25EFFC selects EM11 F64/F6C from sampled200. */
+  if(gh_r605_em11_resource(b))return gh_r702_pair(b,motion,sequence,0xf64)||gh_r702_pair(b,motion,sequence,0xf6c);
   if(gh_stage7_take19_md2(b))return gh_r702_pair(b,motion,sequence,0xb3c)||gh_r702_pair(b,motion,sequence,0xb44);
   if ((gh_stage7_take19_em24(b)||gh_r702_em09_binding(b)))
     return gh_r702_pair(b, motion, sequence, 0x17b0) || gh_r702_pair(b, motion, sequence, 0x17b8);

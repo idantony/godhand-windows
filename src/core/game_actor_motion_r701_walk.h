@@ -2,13 +2,53 @@
 #define GH_GAME_ACTOR_MOTION_R701_WALK_H
 #include "game_actor_motion_r701_native.h"
 #include "game_actor_motion_r701_em26.h"
+#include "game_actor_motion_r605_em11.h"
 #include "game_actor_motion_r805_arrival.h"
 #include "game_actor_motion_r802_take19.h"
 #include "game_enemy_recovery_rows.h"
+/* Original R600 REL13C8 six retain EM0D MD0/MD4, including21A TXE22C. */
+static inline int gh_r600_reinforcement_binding(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work->room != 0x600 || e->b.work != b->work || m->work != b->work ||
+      e->request.object_kind != 0x20d || e->request.appearance || e->request.entry_number < 0x14 ||
+      e->request.entry_number > 0x19 || e->request.flags != 0x44020000u ||
+      !gh_enemy_stage6_is_cem00_entry(&e->request, 0x600) || m != &e->initialize.model.model ||
+      !m->root.bytes || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
+      m->part_count != 30 || e->resource.kind != 0x20d || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5121344u || e->resource.file_extent > e->resource.size ||
+      !gh_enemy_entry_model_has_registered_resource(m) || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
+      b->borrowed_resource_entry || b->borrowed_resource_handle || b->borrowed_resource_pools ||
+      b->borrowed_resource_snapshot_known)
+    return 0;
+  /* 44D620 EM0D uses MD0 for201 and MD4 for21A. TXE changes the
+  * live dependency to22C while retaining the authored MD4 selection. */
+  unsigned occurrence = 0;
+  if (gh_enemy_model_occurrence_002ddea0(e->request.object_kind, e->request.dependency_kind, &occurrence) ||
+      e->initialize.model.occurrence != occurrence)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  unsigned txe = 0;
+  uint32_t runtime = e->request.dependency_kind;
+  gh_enemy_texture_exchange_selection_002082c0(runtime, e->request.dependency_flags, &txe, &runtime);
+  return (runtime == 0x201 || runtime == 0x21a || runtime == 0x22c) && gh_r701_word(p + 0x564) == runtime &&
+         (gh_r701_word(p + 0x2fc) >> 16) == 0x20d && p[0x640] == e->request.entry_number && !p[0x641] &&
+         !p[0x1650] && p[0x1651] == e->request.entry_number && !p[0x17c3] &&
+         gh_r701_word(p + 0x1644) == e->request.flags &&
+         gh_r701_word(p + 0x1648) == e->request.dependency_kind &&
+         gh_r701_word(p + 0x164c) == e->request.dependency_flags;
+}
+static inline unsigned gh_r600_turn_row(unsigned dep, int positive)
+{
+  return dep == 0x201 ? (positive ? 0xe4u : 0xdcu) : (positive ? 0x10d4u : 0x10ccu);
+}
 static inline int gh_r701_walk_binding(const gh_actor_motion_bindings *b)
 {
   /* 20C and 24F also select paired rows at 213218 and 213830. */
-  return gh_r802_take19_binding(b) || gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) || gh_r805_arrival_row(b);
+  return gh_r605_em11_resource(b) || gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) ||
+         gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) || gh_r805_arrival_row(b);
 }
 static inline unsigned gh_r701_walk_row(uint32_t dep, unsigned state)
 {
@@ -16,6 +56,8 @@ static inline unsigned gh_r701_walk_row(uint32_t dep, unsigned state)
   *225/24D ->2131E8/213800. Reuse home/chase selectors for all pairs. */
   /*4352E0[226-202]->213310 uses D00.435500[226-202]
    *->213974 emits local6, then binds D38/D3C, not chase+8. */
+  /*4352E0[211-202]->213310 selects EM11 D00 slow walk. */
+  if(dep==0x211)return state==0x500?0xd00u:0;
   if(dep==0x226)return state==0x500?0xd00u:state==0x600?0xd38u:0;
   return state == 0x500   ? gh_enemy_home_row(dep, 1, 0, 0)
          : state == 0x600 ? (unsigned)gh_enemy_chase_motion_row_00213ea8(dep) + 8u
@@ -25,6 +67,17 @@ static inline int gh_r701_walk_pair(const gh_actor_motion_bindings *b, size_t mo
 {
   return row && row + 8 <= b->resource_bytes && mot == gh_r701_word(b->resource + row) &&
          seq == gh_r701_word(b->resource + row + 4);
+}
+static inline int gh_r600_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                          uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r600_reinforcement_binding(b) || start || blend != 5 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned dep = gh_r701_word(p + 0x564);
+  return (gh_r701_word(p + 0x2f4) & 65535u) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 &&
+         (gh_r701_walk_pair(b, mot, seq, gh_r600_turn_row(dep, 0)) ||
+          gh_r701_walk_pair(b, mot, seq, gh_r600_turn_row(dep, 1)));
 }
 static inline int gh_r701_walk_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)

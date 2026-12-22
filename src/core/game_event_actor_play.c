@@ -207,10 +207,16 @@ static gh_game_event_status actor_tint_track(const gh_event_data_prefix *data,
 {
     /* EV33 cut 10, EL6F uses the same secondary MTB3 tint sampler. */
     const int event=data->components->event_no;
-    if (!(event==6 && (row->secondary_offset==0x87090 || row->secondary_offset==0xa4d30)) &&
-        !(event==0x33 && row->secondary_offset==0x179630 && (word(actor+0x2fc)>>16)==0x66f)&&
-        !(event==0x34 && row->secondary_offset==0x1ba230 && (word(actor+0x2fc)>>16)==0x625))
-        return GH_EVENT_UNSUPPORTED;
+    if (!(event == 6 && (row->secondary_offset == 0x87090 || row->secondary_offset == 0xa4d30)) &&
+        !(event == 0x33 && row->secondary_offset == 0x179630 && (word(actor + 0x2fc) >> 16) == 0x66f) &&
+        !(event == 0x34 && row->secondary_offset == 0x1ba230 && (word(actor + 0x2fc) >> 16) == 0x625) &&
+        !(event == 0x4c && ((row->secondary_offset == 0x5dcf0 && (word(actor + 0x2fc) >> 16) == 0x641) ||
+                            (row->secondary_offset == 0x83680 && (word(actor + 0x2fc) >> 16) == 0x646) ||
+                            (row->secondary_offset == 0x87600 && (word(actor + 0x2fc) >> 16) == 0x648) ||
+                            (row->secondary_offset == 0xbc6d0 && (word(actor + 0x2fc) >> 16) == 0x64a) ||
+                            (row->secondary_offset == 0xc0420 && (word(actor + 0x2fc) >> 16) == 0x366) ||
+                            (row->secondary_offset == 0xc37c0 && (word(actor + 0x2fc) >> 16) == 0x367))))
+      return GH_EVENT_UNSUPPORTED;
     gh_motion_view motion;
     if (gh_motion_open_mtb3(data->data,data->bytes,row->secondary_offset,&motion))
         return GH_EVENT_FORMAT;
@@ -229,7 +235,11 @@ static gh_game_event_status actor_tint_track(const gh_event_data_prefix *data,
             return GH_EVENT_UNSUPPORTED;
         present |= 1u << track.channel;
     }
-    if (value[3] < 0.0f || value[3] > 1.0f) return GH_EVENT_UNSUPPORTED;
+    /* Original REL3258 passes the sampled alpha to157498 RoundFloat
+     * at step1/128 before comparing opacity. Hermite interpolation can
+     * overshoot1 slightly; no pre-round unit-range rejection exists. */
+    if (!isfinite(value[3]))
+      return GH_EVENT_UNSUPPORTED;
     for (unsigned i=0;i<3;++i) value[i] = fmaxf(1.0f-value[i],0.0f);
     value[3] = floorf(value[3]*128.0f+0.5f)/128.0f;
     memcpy(actor+0x240,value,sizeof(value));

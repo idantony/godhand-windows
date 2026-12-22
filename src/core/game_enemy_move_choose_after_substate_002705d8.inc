@@ -374,6 +374,22 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         dependency==0x227&&((enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202)||
          (registered_balcony_unarmed(s,p)&&registered_rise_flip_owner(s,p)))&&
         completed_registered_motion_call(s,0,3,p[0x17c3]?2u:0u);
+    /* 219EAC/219F20 return the issued destination walk; this does not
+     * require an animation end because arrival/ray can interrupt it. */
+    const unsigned r600_walk_row = r600_reinforcement_walk_row(s, p);
+    const gh_actor_motion_call *r600_walk_call = &s->substate67_motion;
+    const int r600_walk_return =
+        r600_walk_row && s->pending_ai_pc == 0x218c48 &&
+        /* 218C48's facing test may already select 0800/phase0/side
+         * before the same walk C1 reaches the arrival chooser. */
+        ((mode == 0x1300 && p[0x2f6] == 1 && !p[0x2f7]) || (mode == 0x800 && !p[0x2f6] && p[0x2f7] <= 1)) &&
+        word(p + 0x16c4) == 2 && (s->substate67_stage == 102 || s->substate67_stage == 104) &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+        bound_recovery_row(s, r600_walk_row) && r600_walk_call->active && r600_walk_call->complete &&
+        r600_walk_call->current == return_motion &&
+        r600_walk_call->next.resource == return_resource->bytes &&
+        r600_walk_call->motion_offset == return_motion->motion.offset &&
+        r600_walk_call->candidate_offset == return_motion->sequence_offset;
     const int registered_pickup_return=registered_exchanged_pickup_owner(s,p)&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&return_resource->file_extent>=0x490&&
         ((s->pending_ai_pc==0x218c48&&mode==0x1300&&
@@ -682,6 +698,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         dependency != 0x202 && dependency != 0x203 && dependency != 0x20a &&
         !r604_entry_goto_return(s, p) && !r604_jump_goto_return(s, p) && !r604_arrival_return(s, p) &&
         !r604_near_return(s, p) && !r604_turn_return(s, p) && !r101_em0f_return && !r702_md2_wait_end &&
+        !(s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && mode == 0xa00 && p[0x2f6] == 1 &&
+          p[0x2f7] == 1 && gh_r605_em11_resource(&s->runtime.motion->b) &&
+          completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]) &&
+          bound_recovery_row(s, 0xd08) && !s->runtime.motion->step_stage &&
+          !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending) &&
         !em52_wait_end &&
         !(s->pending_ai_pc == 0x259a88 && s->substate67_stage == 233 && word(p + 0x2f4) == 0x11401u &&
           r804_hold_flip(s, p) && return_motion->motion.frames &&
@@ -723,8 +744,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, return_motion->motion.frames, 0) &&
           !return_motion->step_stage && !return_motion->sequence_stage &&
           !return_motion->sequence_pending) &&
-        !r802_body_recoil_return &&
-        !registered_counter_body_return &&
+        !r802_body_recoil_return && !registered_counter_body_return &&
         !(dependency == 0x227 && s->pending_ai_pc == 0x2311a8 && s->substate67_stage == PARTNER_CHOOSE &&
           word(p + 0x2f4) == 0x16500 && registered_linked_partner(s, p, 0)) &&
         !(s->pending_ai_pc == 0x2580b8 && p[0x2f6] == 9 && registered_card_stun_motion(s, p)) &&
@@ -745,16 +765,18 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_rear_return &&
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !r805_em4f_hold_escape_return && !registered_hold_return &&
-        !registered_flip_return && !registered_getup_return && !registered_chase_return && !r803_shield_chase_return &&
-        !r804_chase_return && !r702_chase_return && !r702_armed_chase_return &&
-        !registered_reaction_return && !paired_grab_attempt_return && !registered_counter_return &&
-        !(s->pending_ai_pc==0x21a538&&s->substate67_stage==166&&
-          r605_em11_attack_owner(s,p,1)&&return_motion->motion.frames&&
-          card_attack_ended(return_motion,p,return_motion->motion.frames,half(p+0x3ac))) &&
-        !r803_reverse44_return && !r805_chase_return && !r805_rear_evade_return && !r803_rear_evade_return &&
-        !registered_evade_return && !r702_em24_grab_end && !r701_em03_family_grab_end &&
-        !r702_plain_grab_end && !registered_grab_attempt_return && !em79_grab_attempt_return &&
-        !r402_grab_attempt_return && !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&
+        !r600_walk_return && !registered_flip_return && !registered_getup_return &&
+        !registered_chase_return && !r803_shield_chase_return && !r804_chase_return && !r702_chase_return &&
+        !r702_armed_chase_return && !registered_reaction_return && !paired_grab_attempt_return &&
+        !registered_counter_return &&
+        !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && r605_em11_attack_owner(s, p, 1) &&
+          return_motion->motion.frames &&
+          card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) &&
+        !r803_reverse44_return && !r805_chase_return && !r702_em25_rear_end(s, p) &&
+        !r805_rear_evade_return && !r803_rear_evade_return && !registered_evade_return &&
+        !r702_em24_grab_end && !r701_em03_family_grab_end && !r702_plain_grab_end &&
+        !registered_grab_attempt_return && !em79_grab_attempt_return && !r402_grab_attempt_return &&
+        !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&
         !r203_shield_guard_return(s, p) && !r203_shield_combo_return(s, p) && !r203_shield48_return(s, p) &&
         !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && word(p + 0x2f4) == 0x11500u &&
           r203_held_shield(s, p) && gh_r203_shield15_pair(return_motion) && return_motion->motion.frames &&

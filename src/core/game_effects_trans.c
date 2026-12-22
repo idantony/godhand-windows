@@ -601,6 +601,23 @@ static gh_effect_status packet_type7(gh_game_effects_trans *s,const gh_effect_es
 
 static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_esp_view*v)
 {
+  /* Original EV6F bank6:4 free ESP12 uses the authored mask2 without
+  * a parent actor. Authenticate its actual registered EST before drawing. */
+  int ev6f_free = 0;
+  if (v && !v->actor && !v->selector && v->parent_emitter == -1 && v->record.bytes &&
+      v->record.size == 0x2f0 && word(v->payload + 0x23a) == 0x40006u) {
+    gh_effect_view est;
+    if (!gh_effect_est_at_00306030(s->b.storage.effects, 6, 4, &est) && est.bytes && est.size >= 16) {
+      for (unsigned i = 0; i < word(est.bytes + 4) && 16 + (size_t)(i + 1) * 0x2f0 <= est.size; i++)
+        if (v->record.bytes == est.bytes + 16 + (size_t)i * 0x2f0) {
+          uint32_t hash = 2166136261u;
+          for (size_t j = 0; j < 0x2f0; j++)
+            hash = (hash ^ v->record.bytes[j]) * 16777619u;
+          ev6f_free = hash == 0x29abf944u;
+        }
+    }
+  }
+
  const uint8_t*p=v->payload;
  const gh_display_state*d=s->b.display;
  const uint32_t flags=word(p+0x11c);
@@ -610,7 +627,7 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
  if(d->screen_width!=512||d->screen_lines!=448||d->gs_y_origin!=1824||
     s->b.policy!=GH_STATIC_BINARY32_REFERENCE||s->b.cvt_policy!=GH_FRAME_CHOP_REFERENCE||
     word(p+0xf0)!=0x44eb70u||!v->target120_known_null||word(p+0x120)||
-    p[0x24a]||(far&&(!projected||p[0x24b]))||p[0x24c]||p[0x2e0])
+    p[0x24a]||(far&&(!projected||p[0x24b]))||p[0x24c]||(p[0x2e0]&&!(ev6f_free&&word(p+0x2e0)==2u)))
     return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
  if(projected){
     const int event=gh_effect_event_attached_child_is_bound(s->b.storage.effects,v);
@@ -628,7 +645,7 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
     /* 2F03E8 uses original projected depth and doubles the far limit. */
     if(!s->sprite.visible||(far&&s->sprite.original_depth>(int)(far*2u)))return GH_EFFECT_OK;
  }else if(v->parent_emitter!=-1||(p[0x2e2]!=1&&
-    !(p[0x2e2]==0&&gh_effect_event_ev14_warp_bound(s->b.storage.effects,v)))){
+    !(p[0x2e2]==0&&(ev6f_free||gh_effect_event_ev14_warp_bound(s->b.storage.effects,v))))){
     return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
  }
 

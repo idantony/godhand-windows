@@ -2276,7 +2276,8 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
               registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
         if (!s->enemy || entry != &s->enemy->entry || !manager || !entry->b.work ||
             entry->object.view.bytes != p || !entry->published || !registered_motion(&s->runtime) ||
-            entry->request.dependency_kind != word(p + 0x564) ||
+            (entry->request.dependency_kind != word(p + 0x564) &&
+             !(take19_landed && gh_r701_melee_resource(&s->runtime.motion->b,0x22a))) ||
             (word(p + 0x564) != 0x200 && !md2 && !md1 && !em79_wall && !take19_landed &&
              !(caller_flags == 0 && r400_death_owner(s, p))) ||
             !(word(p + 0x16d0) & 0x200u) || (word(p + 0x16d4) & 0x1000000u) || manager->enemies[0x53e] ||

@@ -35,3 +35,33 @@ static int registered_stage6_owner(const gh_enemy202_move *s,const uint8_t *p)
     gh_enemy_entry_model_requests_weapon(m->b.model,(uint16_t)kind)&&
     gh_registered_equipment_owner(e,held,kind)&&gh_registered_equipment_resource(held->weapon,&resource);
 }
+
+/* R600 REL13C8's real appearance-zero six. 436690 modes2/6 use
+ * 218D30 C0/C4 for201, and4366E0->218E00 10C0/10C4 for21A/TXE22C.
+ * Do not certify the previous generic660 fallback against this owner. */
+static int r600_reinforcement_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !s->enemy->entry.b.work || s->enemy->entry.b.work->room != 0x600 ||
+      !registered_stage6_owner(s, p) || !registered_own_motion_resource(s))
+    return 0;
+  const gh_enemy_request *r = &s->enemy->entry.request;
+  if (r->object_kind != 0x20d || r->entry_number < 0x14 || r->entry_number > 0x19 || r->appearance ||
+      r->flags != 0x44020000u || s->enemy->timers.held || word(p + 0x6ec) || word(p + 0x6f0))
+    return 0;
+  const unsigned dep = word(p + 0x564);
+  return dep == 0x201 || dep == 0x21a || dep == 0x22c;
+}
+static unsigned r600_reinforcement_walk_row(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r600_reinforcement_owner(s, p) || (word(p + 0x16c4) != 2 && word(p + 0x16c4) != 6))
+    return 0;
+  switch (word(p + 0x564)) {
+  case 0x201:
+    return 0xc0;
+  case 0x21a:
+  case 0x22c:
+    return 0x10c0;
+  default:
+    return 0;
+  }
+}

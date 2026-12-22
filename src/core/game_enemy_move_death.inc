@@ -626,10 +626,18 @@ static int stage8_retained_death(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   const gh_actor_motion_bindings *b = &s->runtime.motion->b;
   return (gh_r805_em4f_attack_binding(b) || gh_r803_native_take19_binding(b) ||
-          gh_r803_em1c_take19_binding(b)) &&
+          gh_r803_em1c_take19_binding(b) || gh_r605_em11_resource(b)) &&
          half(p + 0x2f4) == 0x202 && (p[0x2f6] == 0 || p[0x2f6] == 5 || p[0x2f6] == 6) &&
          (word(p + 0x16d4) & 0x101000u) == 0x1000u && r702_take19_death_owner(s, p) &&
          gh_r702_19_bound_death(s->runtime.motion);
+}
+/* R605 REL assigns OM3D2 before its battle wait. Preserve the native
+ * EM11 lethal receipt and completed own death C1 through273D30. */
+static int r605_retained_reward(const gh_enemy202_move *s, const uint8_t *p, unsigned kind)
+{
+  return kind == 0x3d2 && p && word(p + 0x560) == kind && word(p + 0x2f4) == 0x50202u && !half(p + 0x54a) &&
+         (word(p + 0x16d4) & 2u) && gh_r605_em11_resource(&s->runtime.motion->b) &&
+         stage8_retained_death(s, p);
 }
 /* The two EM44 currency assignments survive the room's retained
  * death. 292048 maps their 3C3 directly, ahead of the pity draw. */
@@ -652,7 +660,8 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     s->stage!=8||s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25f1f0||
     s->death_item!=kind||(s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
  if(s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind)
-   return (kind == 0x3c3 && (exchanged_authored_currency(enemy) ||
+   return r605_retained_reward(s,enemy->entry.object.view.bytes,kind) ||
+          (kind == 0x3c3 && (exchanged_authored_currency(enemy) ||
                              r803_retained_currency(s, enemy->entry.object.view.bytes) ||
                              r802_exchanged_currency(s, enemy->entry.object.view.bytes))) ||
           r203_retained_drop(s, enemy->entry.object.view.bytes, kind);
@@ -741,7 +750,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if (r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
+        else if (r605_retained_reward(s,p,item) || r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
                  r203_retained_drop(s, p, item) ||
                  (item == 0x3c3 &&
                   (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||
@@ -1294,7 +1303,8 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const size_t required = r70219&&gh_stage7_take19_md2(&motion->b)?0xb4c:
+            const size_t required = r70219&&gh_r605_em11_resource(&motion->b)?0xf74:
+                                    r70219&&gh_stage7_take19_md2(&motion->b)?0xb4c:
                                     r70219 && (gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b))   ? 0x17c0
                                     : r70219 && gh_stage7_take19_em25(&motion->b) ? 0x13a0
                                     : em65                                       ? 0x3820
@@ -1306,9 +1316,12 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x25ed00,GH_ACTOR_MOTION_BOUNDS);
-            if(r70219&&gh_stage7_take19_md2(&motion->b)){
+            if (r70219 && gh_r605_em11_resource(&motion->b)) {
+              /*443CA0[211-205]->25EFFC, no random draw. */
+              s->reaction_resource_offset = (half(p + 0x3ac) & 0x200u) ? 0xf6c : 0xf64;
+            } else if (r70219 && gh_stage7_take19_md2(&motion->b)) {
               s->reaction_resource_offset=(half(p+0x3ac)&0x200u)?0xb44:0xb3c;
-            }else if (r70219 && (gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b))) {
+            } else if (r70219 && (gh_stage7_take19_em24(&motion->b) || gh_r702_em09_binding(&motion->b))) {
               /*443CA0[224-205]=25EF9C: the sampled200 bit, no draw. */
               s->reaction_resource_offset = (half(p + 0x3ac) & 0x200u) ? 0x17b8 : 0x17b0;
             } else if (em65) {

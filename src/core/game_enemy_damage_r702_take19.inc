@@ -2,6 +2,15 @@
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
+/*234D30 keeps native MD2 C5C until player capture. The issued
+ * call authenticates either normal or rank-five sequence candidate. */
+static int r702_md2_take19_grab_pair(const gh_actor_motion *m)
+{
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  return gh_r702_md2_binding(&m->b) && !p[0x53c] && m->blend_frames == 10 &&
+         m->motion.offset == word(r + 0xc5c) &&
+         (m->sequence_offset == word(r + 0xc60) || m->sequence_offset == word(r + 0xc64));
+}
 /* The unarmed201 placements retain their own rest, turn or6B/6C C1.
  * State eligibility is checked independently before the real Take debit. */
 static int gh_r702_201_recovery_pair(const gh_actor_motion *m, unsigned state)
@@ -82,6 +91,9 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
    * interval/contact/power checks remain in gh_r702_hit19. */
   /* A queued 213710 approach can be interrupted before phase zero
    * replaces this same idle C1. Keep the active walk distinct. */
+  if (incoming && !em24 && word(incoming + 0x2f4) == 0x00020000u &&
+      m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3c88))
+    return 1;
   if (incoming && em24 &&
       (word(incoming + 0x2f4) == 0x00020000u || word(incoming + 0x2f4) == 0x00000600u) &&
       m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1560))
@@ -303,7 +315,10 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
            !p[0x622] && p[0x17b8] == 2 && p[0x17bd] >= 1 && p[0x17bd] <= 2 && !p[0x17c3] &&
            owned_reaction_invocation(enemy) && !m->start_frame_bits && !m->flags &&
            ((!m->blend_frames && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3418)) ||
-            (m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3428))) &&
+            (m->blend_frames == 10 &&
+             (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3428) ||
+              gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x34f4) ||
+              gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x34fc)))) &&
            !word(p + 0x6e4) && !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
            !word(p + 0x700) && !word(p + 0x704) && !word(p + 0x708) && !enemy->timers.held &&
            !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
@@ -323,10 +338,12 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
       enemy->timers.room_weapon_stage || enemy->timers.room_weapon_drop_stage)
     return 0;
   if (gh_r702_md2_binding(&m->b))
-    return !enemy->timers.held && m->blend_frames == 10 &&
-           (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840) ||
-            gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
-            gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x854));
+    return !enemy->timers.held &&
+           (r702_md2_take19_grab_pair(m) ||
+            (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x828) ||
+                                       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840) ||
+                                       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
+                                       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x854))));
   if(!enemy->timers.held && gh_r702_em1e19_locomotion(m,NULL))return 1;
   const uint8_t *r = e->resource.bytes;
   if (gh_r702_em24_binding(&m->b)) {
@@ -435,8 +452,13 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
     return half(p + 0x2f4) == 0x100 && p[0x2f7] == 1 &&
            ((p[0x2f6] == 1 && !m->blend_frames) || (p[0x2f6] == 3 && m->blend_frames == 10));
   }
-  if (gh_r702_em09_binding(&m->b))
-    return word(p + 0x2f4) == (m->blend_frames ? 0x10700u : 0x10100u);
+  if (gh_r702_em09_binding(&m->b)) {
+    if (!m->blend_frames)
+      return word(p + 0x2f4) == 0x10100u;
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3428))
+      return word(p + 0x2f4) == 0x10700u;
+    return word(p + 0x2f4) == 0x16b00u || word(p + 0x2f4) == 0x16c00u;
+  }
   /*214D10 can publish idle at the exact original84C/854 wrap before
    *the pending registered Take is consumed. Preserve the completed sample. */
   if (gh_r702_md2_binding(&m->b) && !word(p + 0x2f4) && m->blend_frames == 10 &&
@@ -447,13 +469,24 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
       m->sequence_time > (float)(m->motion.frames - 1) - m->step_dt && number(p + 0x430) > 0 &&
       number(p + 0x430) <= m->step_dt && !memcmp(p + 0x41c, &m->sequence_time, 4) && !half(p + 0x3ac))
     return 1;
-  /*211C08 has selected15 while the same native98 idle C1 is still
-   *bound. The caller independently certifies its actual SEQ interval. */
-  if (gh_r702_plain_binding(&m->b) && word(p + 0x2f4) == 0x1500u && m->blend_frames == 10 &&
-      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x98) && !m->step_stage &&
+  /*211C08 may publish15 or0700 while the same native98 idle C1
+   *is still bound. Take19 retains this issued pair after the debit; the
+   *caller independently certifies the actual source SEQ interval. */
+  if (gh_r702_plain_binding(&m->b) && (word(p + 0x2f4) == 0x1500u || word(p + 0x2f4) == 0x700u) &&
+      m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x98) &&
+      !m->step_stage && !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) &&
+      m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
+      !memcmp(p + 0x41c, &m->sequence_time, 4))
+    return 1;
+  /*211C08 publishes approach0600 before213710 replaces the issued828
+   * idle. Keep the original C1 through the Take19 debit and receipt. */
+  if (gh_r702_md2_binding(&m->b) && word(p + 0x2f4) == 0x600u && m->blend_frames == 10 &&
+      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x828) && !m->step_stage &&
       !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
       m->sequence_time < m->motion.frames && !memcmp(p + 0x41c, &m->sequence_time, 4))
     return 1;
+  if (r702_md2_take19_grab_pair(m))
+    return word(p + 0x2f4) == 0x14b00u;
   if (gh_r702_md2_binding(&m->b))
     return p[0x2f6] == 1 && ((word(p + 0x2f4) == 0x10600u &&
                               gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840)) ||
@@ -494,6 +527,18 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
            ((phase == 6 || phase == 7) && m->motion.offset == word(r + 0x4e0));
   }
   if (gh_r702_plain19_navigation(m, p) || gh_r702_plain19_forward_grab(m, p))
+    return 1;
+  /*211C08's complete four-stage native idle/turn cycle retains98 at
+   * phases1/2 andB0 at phases0/3. Phase2 precedes the turn bind; phase0
+   * follows its return. Authenticate the same issued C1 and SEQ sample,
+   * independently of the next AI selector, before the real Take debit. */
+  if (gh_r702_plain_binding(&m->b) && !half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] &&
+      m->blend_frames == 10 &&
+      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset,
+                   p[0x2f6] == 1 || p[0x2f6] == 2 ? 0x98 : 0xb0) &&
+      !m->step_stage && !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) &&
+      m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
+      !memcmp(p + 0x41c, &m->sequence_time, 4))
     return 1;
   /*2705D8 can publish idle before2097E0 completes the preceding
    * attack's body/Take work. Receiver admission above restricts the
@@ -546,6 +591,13 @@ static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_vi
       before <= half(p + 0x548) && half(p + 0x54a) == before - power && half(p + 0x17ca) == 10 &&
       word(p + 0x54c) == 0x40400000u && word(p + 0x17a4) >= power && word(p + 0x17a8) >= power)
     return 1;
+  /*20DA18 can restore EM11's just-debited HP and publish0901.
+   * Retain the real Take ledger, issued attack and exact counter writes. */
+  if (r605_em11_melee19_receiver(enemy) && word(p + 0x2f4) == 0x901u && half(p + 0x3ac) == 0x20u &&
+      before > 0 && before <= power && power == 10 && half(p + 0x54a) == before &&
+      word(p + 0x54c) == 0x40000000u && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) && !p[0x1867] &&
+      half(p + 0x17ca) == 10 && word(p + 0x17a4) >= power && word(p + 0x17a8) >= power)
+    return 1;
   return word(p + 0x2f4) == 0x301u && !half(p + 0x54a) && before > 0 && before <= half(p + 0x548) &&
          before <= power && power == ((half(p + 0x3ac) & 0x100u) ? 20u : 10u) &&
          word(p + 0x17a4) >= power && word(p + 0x17a8) >= power && half(p + 0x17ca) == 10 &&
@@ -575,14 +627,16 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
      * unamplified Take19 still debits ten. It is not armor40000;
      * preserve the shared forced100 and later clear behavior separately. */
     const int r805_angry_grab = word(p + 0x2f4) == 0x14b00u && !p[0x53c] &&
-                                gh_r805_em4f_attack_binding(&m->b) && m->blend_frames == 10 && !m->flags &&
-                                owned_reaction_invocation(enemy) &&
-                                gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xc5c) &&
+                                (gh_r805_em4f_attack_binding(&m->b) || gh_r702_md2_binding(&m->b)) &&
+                                m->blend_frames == 10 && !m->flags && owned_reaction_invocation(enemy) &&
+                                m->motion.offset == word(m->b.resource + 0xc5c) &&
+                                (m->sequence_offset == word(m->b.resource + 0xc60) ||
+                                 m->sequence_offset == word(m->b.resource + 0xc64)) &&
                                 (word(p + 0x16d0) & 0x846020u) == 0x800000u;
     if (!gh_r702_19_incoming(enemy) || !records || !isfinite(m->sequence_time) ||
         !isfinite(m->sequence_window) || m->sequence_window < 0 ||
         gh_actor_sequence_interval_mask(records, count, m->sequence_time, m->sequence_window) != flags ||
-        (flags & 0x2cu) || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
+        (flags & (r605_em11_melee19_receiver(enemy)&&flags==0x20u?0x0cu:0x2cu)) || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
         (word(p + 0x16d0) & (r805_angry_grab?0x046020u:0x846020u)) || (word(p + 0x16d4) & 0x04140040u) ||
         !isfinite(number(p + 0x770)) || number(p + 0x770) > 0 || !isfinite(number(p + 0x54c)) ||
         number(p + 0x54c) > 0 || !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0 ||
@@ -655,6 +709,22 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     put(p + 0x16dc, 0);
     if (((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2)) && (int32_t)word(p + 0x16ec) <= 0)
       put(p + 0x16e8, word(p + 0x16e8) + 20);
+    /*20B960 sees the real SEQ20 and calls20DA18 after Take19.
+     *432420[19-1]->20DB14 shares the established one-in-four selector2
+     *counter. A successful roll restoresHP and0901; a failed roll keeps
+     *the lethal debit and proceeds through the original deadHP table. */
+    if (r605_em11_melee19_receiver(enemy) && half(p + 0x3ac) == 0x20u) {
+      int recovered = 0;
+      const gh_actor_motion_status counter =
+          fall_counter_0020da18(&enemy->entry, enemy, player, &recovered, frontier);
+      if (counter)
+        return counter;
+      if (recovered) {
+        call->reacted = 1;
+        call->phase = 5;
+        return GH_ACTOR_MOTION_OK;
+      }
+    }
     /* DeadHP dispatch431620[19-1] ->20BC2C ->20CA90 writes0301. */
     if (half(p + 0x54a)) {
       if (!r803_em2c_melee19_receiver(enemy) || r803_em1c_melee19_receiver(enemy) ||

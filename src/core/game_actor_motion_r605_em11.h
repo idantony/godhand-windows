@@ -41,6 +41,11 @@ static inline int gh_r605_em11_attack_parameters(const gh_actor_motion_bindings 
                                                  size_t sequence, uint32_t start, unsigned blend,
                                                  uint16_t flags)
 {
+  if (!start && blend == 3 && gh_r605_em11_resource(b)) {
+    const uint8_t *root = b->model->root.bytes;
+    return gh_r702_word(root + 0x2f4) == 0x01000a00u && flags == (0x40u | 2u * root[0x17c3]) &&
+           motion == gh_r702_word(b->resource + 0xd08) && sequence == gh_r702_word(b->resource + 0xd0c);
+  }
   if (!gh_r605_em11_binding(b) || start || blend != 10 || flags)
     return 0;
   const uint8_t *p = b->model->root.bytes;

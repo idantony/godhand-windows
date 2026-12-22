@@ -47,6 +47,13 @@ static inline int gh_r702_em25_pair(const gh_actor_motion *m)
 static inline int gh_r702_em25_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
+  if (blend == 3 && gh_r702_em25_binding(b)) {
+    const uint8_t *p = b->model->root.bytes;
+    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
+        flags == (0x40u | 2u * p[0x17c3]) && start == (p[0x2f7] ? 0u : 0x40400000u) &&
+        gh_r702_pair(b, motion, sequence, 0x10dc))
+      return 1;
+  }
   if ((!gh_r702_em25_binding(b) && !gh_r701_em25_attack_binding(b)) || start)
     return 0;
   if (gh_r701_em25_attack_binding(b)) {

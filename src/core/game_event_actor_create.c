@@ -113,6 +113,11 @@ int gh_event_actor_authored_03_09_10(int32_t event,size_t row,uint16_t source,ui
 /* The same REL1A30 leaves are shared by the two R002 scenes. */
 int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
+  /* Original R603 first-visit EV6C, preceding the laterEV6F exit. */
+  static const uint16_t ev6c[] = {0x600, 0x601, 0x602, 0x270, 0x271, 0x272, 0x273, 0x274};
+  if (event == 0x6c)
+    return row < sizeof(ev6c) / sizeof(*ev6c) && source == ev6c[row] && !code;
+
   /* Verified original ISO EV6F and EV4C actor-info tables; each row's
   * occurrence byte is zero. Shared native factory/extra leaves retain
   * their real resources and full create/initialize/retire operations. */

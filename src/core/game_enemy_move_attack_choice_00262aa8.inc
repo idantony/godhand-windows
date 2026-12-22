@@ -245,7 +245,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
         !s->runtime.motion->sequence_pending;
     if ((s->substate67_stage == MELEE_FOLLOWUP_STAGE && r605_em11_attack_owner(s, p, 1)) ||
-        r803_shield_chase_choice || r803_rear_choice || r805_retained_sidestep || r805_chase_choice ||
+        r702_em25_rear_end(s,p) || r803_shield_chase_choice || r803_rear_choice || r805_retained_sidestep || r805_chase_choice ||
         r805_idle_choice || r702_retained_sidestep ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
@@ -353,7 +353,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 &&
         /* 2141C0 can run after 2705D8 returned the actor to idle at the wrap. */
         ((half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
-         (!word(p + 0x2f4) && gh_r701_walk_binding(&s->runtime.motion->b) &&
+         (!word(p + 0x2f4) && (gh_r701_walk_binding(&s->runtime.motion->b) ||
+           gh_r702_plain_binding(&s->runtime.motion->b)) &&
           stride_wrapped(s->runtime.motion, p, s->runtime.motion->motion.frames))) &&
         p[0x17c3] <= 1 &&
         (gh_r702_native_binding(&s->runtime.motion->b) || gh_r701_walk_binding(&s->runtime.motion->b)) &&

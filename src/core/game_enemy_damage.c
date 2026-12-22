@@ -7760,11 +7760,13 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
   const int em24 = gh_r702_em24_binding(&m->b);
   const int em25 =
       gh_r702_em25_binding(&m->b) &&
-      (e->request.entry_number == 1 || e->request.entry_number == 7 || e->request.entry_number == 10);
+      (e->request.entry_number == 1 || e->request.entry_number == 4 ||
+       e->request.entry_number == 7 || e->request.entry_number == 10);
   const int md2 = gh_r702_md2_binding(&m->b);
   const int plain6=e->request.entry_number==6 && gh_r702_plain_binding(&m->b);
   const int first_wave = md2 || (em25 && e->request.entry_number == 1);
-  const unsigned paired_sender = plain6 ? 7u : first_wave                              ? 0u
+  const unsigned paired_sender = plain6 ? 7u : first_wave ? 0u
+                                 : em25 && e->request.entry_number == 4 ? 3u
                                  : em25 && e->request.entry_number == 7  ? 6u
                                  : em25 && e->request.entry_number == 10 ? 9u
                                                                          : UINT32_MAX;
@@ -7785,14 +7787,22 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
                 ((retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x1560)) ||
                 ((retired || state == 0x14b00u) && gh_r702_pair(&m->b, mot, seq, 0x50c));
     if (em25)
-      matched = ((retired || state == 0x16b00u) &&
+      matched = ((retired || state == 0x16b00u || state == 0x16c00u) &&
                  (gh_r702_pair(&m->b, mot, seq, 0x13e8) || gh_r702_pair(&m->b, mot, seq, 0x13f0))) ||
                 /*Original210FD8 wait3C88 can take the same falling Give2E.
                  *The paired sender0/6/9 and its real Give5/retained receipt
                  *remain mandatory below, including after the HP debit. */
-                ((retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x3c88));
-    if (em25 && e->request.entry_number == 1 && word(p + 0x564) == 0x24d &&
-        (retired || state == 0x11500u) && gh_r702_pair(&m->b, mot, seq, 0x3d10))
+                ((retired || (!half(p + 0x2f4) && p[0x2f6] <= 2 && !p[0x2f7])) &&
+                 gh_r702_pair(&m->b, mot, seq, 0x3c88));
+    /* In waves two and four the preceding EM01 can fall into the
+     * following EM25 during 213EA8 or before it replaces the idle C1. */
+    if (em25 && (e->request.entry_number == 4 || e->request.entry_number == 10) &&
+        (((retired || state == 0x10700u) && gh_r702_pair(&m->b, mot, seq, 0x3c98)) ||
+         ((retired || state == 0x700u) && gh_r702_pair(&m->b, mot, seq, 0x3c88))))
+      matched = 1;
+    /* Both members of the original 21BC74 attack family retain their
+     * selected normal or high sequence until the damage handoff. */
+    if (em25 && (retired || state == 0x11500u) && gh_r702_em25_pair(m))
       matched = 1;
     /* R702 wave1 owner1 can receive owner0's real Give2E while its
      * original2131E8 home walk3C90 is still active. Same10-power body
@@ -7804,13 +7814,16 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
       /* Original chooser can clear the state to idle before this same
        * registered828 C1's collision work. Keep the existing paired
        * EM25 sender, actual Give5 and retained lethal receipt below. */
-      matched = ((retired || state == 0x10000u || state == 0) && gh_r702_pair(&m->b, mot, seq, 0x828)) ||
+      matched = ((retired || (!half(p+0x2f4) && p[0x2f6]<=2 && !p[0x2f7])) &&
+                 gh_r702_pair(&m->b, mot, seq, 0x828)) ||
                 /*2147D0's MD2 left/right evade shares the ordinary Take2E path.
                  *ISO EM1E84C/850 is2DC740/2DE1C0, not an EM25 motion. */
                 ((retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&
                  (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)));
     /* MD2 has published 45 while the sidestep C1 still owns its
      * hitareas. The new attack is only bound in phase one. */
+    if (md2 && (retired || state==0x10700u) && gh_r702_pair(&m->b,mot,seq,0x838))
+      matched=1;
     if (md2 && (retired || state == 0x4500u) &&
         (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)))
       matched = 1;
@@ -7821,6 +7834,9 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
       const unsigned row = em24 ? 0x1584 : 0x3ca8;
       matched = gh_r702_pair(&m->b, mot, seq, row) || gh_r702_pair(&m->b, mot, seq, row + 8);
     }
+  } else if(em24 && m->blend_frames==5 &&
+            (retired || (half(p+0x2f4)==0x800 && p[0x2f6]==1 && p[0x2f7]<=1))){
+    matched=gh_r702_pair(&m->b,mot,seq,0x1594)||gh_r702_pair(&m->b,mot,seq,0x159c);
   } else if (em25 && m->blend_frames == 5 &&
              (retired || (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
     matched = gh_r702_pair(&m->b, mot, seq, 0x3cb8) || gh_r702_pair(&m->b, mot, seq, 0x3cc0);
@@ -7848,6 +7864,7 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
                                 gh_r702_em25_binding(&a->b) && word(source->bytes + 0x564) == 0x24d;
     if ((sender->request.entry_number != paired_sender && !first_wave_em25) || !a ||
         (plain6 ? (!gh_r702_em25_binding(&a->b) || word(source->bytes+0x564)!=0x225) :
+         paired_sender==3 ? !gh_r702_armed_binding(&a->b) :
          (!gh_r702_plain_binding(&a->b) && !first_wave_em25)) || from->stage != 13 ||
         &from->motion.motion != a || !gh_enemy_late_boss_19_retained(from, from->late19.source) ||
         !from->hitareas.created[5])
@@ -8063,6 +8080,9 @@ static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_
       receiver_motion->flags != 2u * p[0x17c3] || p[0x17c3] > 1 || enemy->timers.held ||
       enemy->timers.loose || enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0) ||
       !((state == 0 && p[0x2f6] <= 1 && !p[0x2f7] && idle_pair) ||
+        /* The chase state is written before it replaces the idle C1. */
+        (word(p+0x2f4)==0x700u && idle_pair &&
+         gh_r702_pair(&receiver_motion->b,receiver_motion->motion.offset,receiver_motion->sequence_offset,idle)) ||
         (state == 2 && !p[0x2f6] && !p[0x2f7] && gh_enemy_r702_body_retained(enemy) &&
          (gh_r802_take19_pair(receiver_motion, NULL) || idle_pair)) ||
         (state == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2 && gh_r802_take19_pair(receiver_motion, p)) ||
