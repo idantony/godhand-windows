@@ -77,6 +77,23 @@ static int r400_chase_sample(const gh_enemy202_move *s, const uint8_t *p)
   const size_t row = gh_enemy_chase_motion_row_00213ea8(word(p + 0x564));
   return row && half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 && r400_wake_pair(s, row, 10);
 }
+/* 435D60[dep - 202] selects 10E4/10EC, mirrored after the optional
+ * random draw. 435F60[dep - 214] then returns at 214DC0 for these EM10 entries. */
+static int r400_sidestep(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x2147d0 || !registered_r400_wake_owner(s, p))
+    return 0;
+  const unsigned dep = word(p + 0x564), variant = p[0x2f7];
+  if ((dep != 0x248 && dep != 0x24c && dep != 0x21d && dep != 0x22c) || half(p + 0x2f4) != 0x900 ||
+      variant > 2 || p[0x2f6] > 1)
+    return 0;
+  if (!p[0x2f6])
+    return !s->substate67_stage;
+  if (s->substate67_stage == 106 && (variant == 2 || p[0x436] != 1))
+    return 0;
+  return r400_wake_pair(s, gh_enemy_sidestep_row(dep, (variant == 1) ^ p[0x17c3], 0), 10) ||
+         (variant == 2 && r400_wake_pair(s, gh_enemy_sidestep_row(dep, 1 ^ p[0x17c3], 0), 10));
+}
 static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!registered_r400_wake_owner(s,p))return 0;
@@ -100,6 +117,7 @@ static int registered_r400_return(const gh_enemy202_move*s,const uint8_t*p)
    return r400_chase_sample(s, p);
  if(s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&word(p+0x2f4)==0x20100)
    return r400_wake_pair(s,0x10a8,0);
+ if(s->pending_ai_pc==0x2147d0&&s->substate67_stage==106)return r400_sidestep(s,p);
  if(s->pending_ai_pc==0x213710&&(s->substate67_stage==78||s->substate67_stage==79))return registered_r400_approach(s,p);
  if(s->pending_ai_pc==0x214298&&s->substate67_stage==60)return r400_wake_pair(s,0x10cc,5)||r400_wake_pair(s,0x10d4,5);
  return (s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)&&s->substate67_stage==105&&p[0x436]&&

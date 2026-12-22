@@ -19,6 +19,7 @@ static gh_actor_motion_status r203_tail_sound(void*opaque,const gh_motion_sound_
 #include "r203_shield_wait_s236_fixture.inc"
 #include "r203_shield48_fixture.inc"
 #include "r203_shield15_fixture.inc"
+#include "r203_shield_step_fixture.inc"
 #include "r203_shield_take_s334_fixture.inc"
 #include "r203_shield_guard_s273_fixture.inc"
 #include "r203_shield_combo_s273_fixture.inc"
@@ -51,6 +52,7 @@ static void verify_r203_far_tail(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_
  verify_r203_shield_wait(owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);
  verify_r203_shield48(disc,owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);
  verify_r203_shield15(disc,owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);
+ verify_r203_shield_step(disc,owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);
  verify_r203_shield_take(owner,b,&player,elf,elf_bytes);
  verify_r203_shield_guard(owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);
  verify_r203_shield_combo(owner,b,room,&nav,&areas,&opacity,&player.view,elf,elf_bytes,&audio,&scene,banks);

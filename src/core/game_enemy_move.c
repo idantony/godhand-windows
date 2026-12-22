@@ -3789,6 +3789,8 @@ static int r203_shield_guard_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield48_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield48_give(const gh_enemy202_move *,const uint8_t *,size_t,unsigned);
 #include "game_actor_motion_r203_shield48.h"
+#include "game_actor_motion_r203_shield_step.h"
+static int r203_shield_step(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_combo_return(const gh_enemy202_move *,const uint8_t *);
 #include "game_actor_motion_r203_shield_combo.h"
 static int registered_r203_shield_wait(const gh_enemy202_move *,const uint8_t *);
@@ -4159,7 +4161,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r604_turn_return(s, p) && !r101_em0f_return && !em52_wait_end && !em52_turn_end &&
         !em52_attack_end && !em56_attack_end && !r302_square_reaction(s, p) &&
         !r400_square_reaction(s, p) && !r203_far_end && !r202_wait_end && !r203_wait_end &&
-        !r206_wait_end && !r203_step_end && !(s->substate67_stage == 106 && r206_initial_step(s, p)) &&
+        !r206_wait_end && !r203_step_end && !(s->substate67_stage == 106 && (r206_initial_step(s, p)||r203_shield_step(s,p))) &&
         !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !exchanged_entry && !street_home &&
         !stage6_home && !r601_shield93_choose_return(s, p) && !linked_turn_return && !em27_roll_return &&
         !registered_counter_body_return &&
@@ -6579,6 +6581,19 @@ static int em08_em60_attack_choice(const gh_enemy202_move *s, const uint8_t *p)
   return track && (mask & 0x10u) && completed_interval_sample(s->runtime.motion, p, count);
 }
 
+static int r702_idle_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *a = s ? s->enemy : NULL;
+  if (!a || s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 || half(p + 0x2f4) || p[0x2f6] < 1 ||
+      p[0x2f6] > 3 || p[0x2f7] ||
+      !gh_enemy_stage7_is_cem00_entry(&a->entry.request, a->entry.b.work->room) ||
+      !registered_stage6_owner(s, p) || !completed_registered_motion_call(s, 0, 10, 0))
+    return 0;
+  const int attached = gh_enemy_timers_weapon_kind(&a->timers) != 0;
+  return bound_recovery_row(s, gh_enemy_home_row(word(p + 0x564), 0, 1, attached)) ||
+         bound_recovery_row(s, gh_enemy_home_row(word(p + 0x564), 1, 1, attached));
+}
+
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
     if(invalid_registered_motion_witness(s))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -6745,7 +6760,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_r302_em52_owner(&s->runtime) || r103_arena_boss(&enemy->entry) ||
         (s->substate67_stage==79 && r206_approach_sample(s,p)) ||
         registered_creep_attack(s,p) || r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
-        ordinary_approach_range(s, p, distance) || ordinary || r101_em02_stamp5(room, p) ||
+        r702_idle_choice_owner(s,p) || ordinary_approach_range(s, p, distance) || ordinary || r101_em02_stamp5(room, p) ||
         r101_em03_stamp0(room, p) || r101_box || r101_arena_em0f(enemy) || r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
          distance <= 144.0f) ||
@@ -7734,29 +7749,43 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                 const int r100_far_em03=room_work->room==0x100&&dependency==0x203&&
                     ((stamp==19&&!p[0x1650])||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6))&&
                     isfinite(distance)&&distance>144.0f;
-                if(registered_r400_choice(s,p)||late_boss_choice_owner(s,p)||r202_escort_choice_owner(s,p)||r604_idle_owner(s,p)||registered_r203_attack_choice(s,p)||registered_unarmed_em00_choice_owner(s,p)||registered_em02_destination_idle(s,p)||registered_em0a_locomotion_choice(s,p)||em50_idle||registered_r302_em52_owner(actor_state)||r101_em00_stamp12(room_work->room,p)||r101_em00_stamp15(room_work->room,p)||
-                    r101_em02_stamp5(room_work->room,p)||r101_em03_stamp0(room_work->room,p)||r101_em03_stamp13(room_work->room,p)||r102_em00||r103_arena_jumper(actor_state->entry)||r103_arena_boss(actor_state->entry)||
-                    r103_arena_em0a(actor_state->entry)||r100_em0a||r102_gate_em0a(room_work,p)||
-                    registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p)||
-                    r100_stamp18_armed_approach(s->enemy,p)||r100_far_stamp18(s->enemy,p,distance)||
-                    r100_far_em03||(distance>144.0f&&r100_at2_released_em02(actor_state->entry,p))||
-                    (r200&&(distance>144.0f||(dependency==0x200&&stamp==2&&!p[0x1650])||
-                    dependency==0x202||dependency==0x21a||(dependency==0x201&&(stamp==6||stamp==7))||
-                    (dependency==0x20c&&stamp==12)))||ordinary_approach_range(s,p,distance)||
-                    (r101_arena_airborne(s->enemy)&&(dependency==0x200||dependency==0x203||(dependency==0x202&&stamp==0x27)))||
-                    r101_arena_em0f(s->enemy)||
-                    r100_at2_formation(room_work,p)||r100_at2_enemy(room_work,p)||r100_at3_enemy(room_work,p)||
-                    r101_scenery_enemy(room_work,p)||r101_gate_exchanged_enemy(room_work,p)||r102_area11_em02(room_work,p)||
-                    r102_gate_reinforcement(room_work,p)||
-                    r105_opening_enemy(room_work,p)||r102_east_em27(room_work,p)||r101_arena_em27(room_work,p)||r103_balcony_movement(s,p)||
-                    r206_initial_idle(s,p)||
-                    (dependency==0x227&&registered_em27_default_idle(s,p))||
-                    r105_gate_approach(actor_state->entry->b.work,p)||
-                    (dependency==0x200&&actor_state->entry->b.work->room==0x100&&distance<=144.0f)){
-                    status=continue_ordinary_00212670(s,p,distance);
-                    if(status)return status;
-                    if(s->substate67_stage!=101)s->substate67_stage=5;
-                    goto close_tail;
+                if (r702_idle || registered_r400_choice(s, p) || late_boss_choice_owner(s, p) ||
+                    r202_escort_choice_owner(s, p) || r604_idle_owner(s, p) ||
+                    registered_r203_attack_choice(s, p) || registered_unarmed_em00_choice_owner(s, p) ||
+                    registered_em02_destination_idle(s, p) || registered_em0a_locomotion_choice(s, p) ||
+                    em50_idle || registered_r302_em52_owner(actor_state) ||
+                    r101_em00_stamp12(room_work->room, p) || r101_em00_stamp15(room_work->room, p) ||
+                    r101_em02_stamp5(room_work->room, p) || r101_em03_stamp0(room_work->room, p) ||
+                    r101_em03_stamp13(room_work->room, p) || r102_em00 ||
+                    r103_arena_jumper(actor_state->entry) || r103_arena_boss(actor_state->entry) ||
+                    r103_arena_em0a(actor_state->entry) || r100_em0a || r102_gate_em0a(room_work, p) ||
+                    registered_em02_equipped_choice(s, p) || registered_em02_pursuit_choice(s, p) ||
+                    r100_stamp18_armed_approach(s->enemy, p) || r100_far_stamp18(s->enemy, p, distance) ||
+                    r100_far_em03 || (distance > 144.0f && r100_at2_released_em02(actor_state->entry, p)) ||
+                    (r200 && (distance > 144.0f || (dependency == 0x200 && stamp == 2 && !p[0x1650]) ||
+                              dependency == 0x202 || dependency == 0x21a ||
+                              (dependency == 0x201 && (stamp == 6 || stamp == 7)) ||
+                              (dependency == 0x20c && stamp == 12))) ||
+                    ordinary_approach_range(s, p, distance) ||
+                    (r101_arena_airborne(s->enemy) && (dependency == 0x200 || dependency == 0x203 ||
+                                                       (dependency == 0x202 && stamp == 0x27))) ||
+                    r101_arena_em0f(s->enemy) || r100_at2_formation(room_work, p) ||
+                    r100_at2_enemy(room_work, p) || r100_at3_enemy(room_work, p) ||
+                    r101_scenery_enemy(room_work, p) || r101_gate_exchanged_enemy(room_work, p) ||
+                    r102_area11_em02(room_work, p) || r102_gate_reinforcement(room_work, p) ||
+                    r105_opening_enemy(room_work, p) || r102_east_em27(room_work, p) ||
+                    r101_arena_em27(room_work, p) || r103_balcony_movement(s, p) ||
+                    r206_initial_idle(s, p) ||
+                    (dependency == 0x227 && registered_em27_default_idle(s, p)) ||
+                    r105_gate_approach(actor_state->entry->b.work, p) ||
+                    (dependency == 0x200 && actor_state->entry->b.work->room == 0x100 &&
+                     distance <= 144.0f)) {
+                  status = continue_ordinary_00212670(s, p, distance);
+                  if (status)
+                    return status;
+                  if (s->substate67_stage != 101)
+                    s->substate67_stage = 5;
+                  goto close_tail;
                 }
 #ifdef GH_NATIVE_STARTUP_QA
                 if(dependency==0x202&&s->enemy&&registered_motion(actor_state)){
@@ -8116,7 +8145,22 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
     return advance_state0_tail(s,p);
 }
 
-
+/* Retain only the actual left366 owner and issued C1 through the 2705D8 choice. */
+static int r203_shield_step(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x2147d0 || !r203_held_shield(s, p) || !positive_hp(p) || p[0x17c3] > 1 ||
+      word(p + 0x6ec) || !registered_motion(&s->runtime) || !registered_own_motion_resource(s))
+    return 0;
+  if (!s->substate67_stage && half(p + 0x2f4) == 0x900 && p[0x2f6] <= 1 && p[0x2f7] <= 2)
+    return !p[0x2f6] || gh_r203_shield_step_pair(s->runtime.motion) != 0;
+  if (!gh_r203_shield_step_pair(s->runtime.motion))
+    return 0;
+  if (s->substate67_stage == 106)
+    return half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] < 2 &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && p[0x436] == 1 &&
+           completed_interval_sample(s->runtime.motion, p, 0);
+  return 0;
+}
 static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { SELECT=102, BIND, TURN, STEP, CHOOSE, ROTATE, TRANSLATE, ATTACK };
@@ -8139,6 +8183,7 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
     const int r200_wave=work->room==0x200&&dependency==0x201&&(wave_stamp==6||wave_stamp==7)&&!p[0x1650];
     const int r202_escort=r202_escort_turn_owner(s,p,0x900);
     const int late_sidestep=late_boss_sidestep_owner(s,p);
+    const int em10_step=r400_sidestep(s,p);
     const int em0c_sidestep=dependency==0x20c&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
     if(em0c_sidestep&&(motion->b.work!=work||!registered_motion(&s->runtime)))
@@ -8157,7 +8202,7 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
             (!p[0x2f6]||registered_em0a_locomotion_call(s,0x2147d0,p[0x17c3]?2:0));
         const int r202=r202_ai_owner(s,p)&&half(p+0x2f4)==0x900&&p[0x2f6]<=1&&p[0x2f7]<=2&&
             (!p[0x2f6]||r202_ai_choice_owner(s,p));
-        if (!r206_initial_step(s, p) && !late_sidestep && !r202 && !r202_escort && !boss && !em27 &&
+        if (!r206_initial_step(s, p) && !em10_step && !r203_shield_step(s,p) && !late_sidestep && !r202 && !r202_escort && !boss && !em27 &&
             !em0a && !em0b && !em0f && !r104 && !r200 && !r200_wave && !em0c_sidestep &&
             dependency != 0x200 && dependency != 0x202 && dependency != 0x203)
           return stop(s, 0x2147d0, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -8175,7 +8220,9 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
         }
         if(p[0x17c3])variant^=1u;
         s->reaction_resource_offset=gh_enemy_sidestep_row(dependency,variant!=0,
-            gh_enemy_timers_weapon_kind(&enemy->timers)!=0);
+            /* 214BA0 inspects the right hand. The two EM10 shields
+             * occupy the left hand only. */
+            !em10_step&&!r203_held_shield(s,p)&&gh_enemy_timers_weapon_kind(&enemy->timers)!=0);
         s->substate67_stage=BIND;
     }
     if(s->substate67_stage==BIND){
@@ -8240,7 +8287,7 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
         s->substate67_stage=ATTACK;
     }
     /* Both slots at 435F60 return from this move before the ordinary chooser. */
-    if(s->substate67_stage==ATTACK&&boss)s->substate67_stage=5;
+    if(s->substate67_stage==ATTACK&&(boss||dependency==0x21c||em10_step))s->substate67_stage=5;
     if(s->substate67_stage==ATTACK){
         const unsigned heat=heat_category(s);
         if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);

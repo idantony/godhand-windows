@@ -40,11 +40,13 @@ static void verify_r702_idle(gh_enemy_actor *actor, const gh_bundle *room, const
                                               .emitter_bytes = e->b.effects->emitter_storage_bytes,
                                               .actor_match = gh_effect_create_actor_match,
                                               .context = e->b.effects};
-  for (unsigned vector = 0; vector < 3; vector++) {
+  for (unsigned trial = 0; trial < 4; trial++) {
+    const unsigned vector = trial < 3 ? trial : 0;
+    e->b.init->enemies[0x5b5] = trial == 3 ? 0 : 1;
     memcpy(p, saved, bytes);
     *motion = original;
     put(p + 0x2f4, vector ? 0x20000 : 0);
-    put(p + 0x16c0, 0);
+    put(p + 0x16c0, trial == 3 ? 0x42c80000u : 0);
     put(p + 0x16ec, 0);
     float xyz[3], yaw;
     memcpy(xyz, e->object.view.alias_f0, 12);
@@ -100,6 +102,9 @@ static void verify_r702_idle(gh_enemy_actor *actor, const gh_bundle *room, const
       motion->original_call.release_previous && !motion->original_call.start_frame_bits &&
       motion->original_call.blend_frames == 10 && !motion->original_call.flags &&
       !memcmp(&random, &e->b.init->random, sizeof(random)));
+
+    if (trial == 3)
+      C(word(p + 0x2f4) == 0x1300u);
   }
   e->b.init->enemies[0x5b5] = attack_inhibit;
   memcpy(p, saved, bytes);

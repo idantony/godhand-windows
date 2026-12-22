@@ -7804,6 +7804,10 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  /* CORE06 selects a different AFD row and control word for the same ADX. */
  static const sequence_clip devil_fade={6,2,0,2,49,112,1,80734,71689,0x09015dc0,0x02007f7f};
  static const sequence_clip em56_adx={0x10f,18,1,2,48,110,1,141322,125551,0x09015dc0,0x02007f7f};
+ /* R702 original REL938/730: AFD6/8 select stereo AFS3/4. */
+ static const sequence_clip r702_calls[] = {
+     {0x104, 6, 3, 2, 48, 100, 1, 105178, 93409, 0x0901bb80, 0x0200657f},
+     {0x106, 8, 4, 2, 48, 100, 1, 136138, 120930, 0x0901bb80, 0x0200657f}};
  /* R802 uses two stereo announcements and a mono gate cue. */
  static const sequence_clip r802_gates[]={
   {0x32,0,0,2,48,100,1,164290,145984,0x0901bb80,0x02007f7f},
@@ -7873,6 +7877,12 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(bank>0&&program==0x23&&!strcmp(archive,"se/em0b.afs"))return &em0b_projectile;
  if(bank!=2)return NULL;
  if(!strcmp(archive,"se/r601.afs"))return program==0x92?&om350_burst:NULL;
+ if (!strcmp(archive, "se/r702.afs")) {
+   for (unsigned i = 0; i < sizeof(r702_calls) / sizeof(*r702_calls); i++)
+     if (r702_calls[i].program == program)
+       return r702_calls + i;
+   return NULL;
+ }
  if(!strcmp(archive,"se/r802.afs")){
   for(unsigned i=0;i<sizeof(r802_gates)/sizeof(r802_gates[0]);++i)
    if(r802_gates[i].program==program)return r802_gates+i;
@@ -8208,13 +8218,14 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   /* The three R802 AFD programs have centered mode and zero duplicate
    * age. Leave the three-tick window on earlier sequences intact. */
   const int tower=bank==2&&archive&&!strcmp(archive,"se/r802.afs");
+  const int r702=bank==2&&archive&&!strcmp(archive,"se/r702.afs")&&(program==0x104||program==0x106);
   const int boss=archive&&(!strcmp(archive,"se/r803.afs")||!strcmp(archive,"se/r804.afs")||!strcmp(archive,"se/r805.afs"));
   /* 2CE324 combines request flags with SES[20] and SES[24]<<8.
    * For the exact 2:3C entries checked below this yields 4. 2CE618
    * skips 2CAE10 when bit 0 is clear even with a room SEH table. */
-  if(!s->origin_scene_bound||(!boss&&(s->origin_seh||s->origin_seh_size)))
+  if(!s->origin_scene_bound||(!boss&&!r702&&(s->origin_seh||s->origin_seh_size)))
    return unsupported(s,0x2cae10);
-  if(boss?!r8_boss_origin_profile(archive,p):!sequence_profile_mode(sequence,p,(bridge_sequence||tower)?0u:0x200u,tower?0:3))
+  if(boss?!r8_boss_origin_profile(archive,p):!sequence_profile_mode(sequence,p,(bridge_sequence||tower||r702)?0u:0x200u,tower?0:3))
    return unsupported(s,0x2cdff0);
  }else if(r806){
   if(!s->origin_scene_bound||!r806_origin_loop(s->registry,bank,program,p))return unsupported(s,0x2cdff0);
