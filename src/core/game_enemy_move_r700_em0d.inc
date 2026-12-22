@@ -5,7 +5,8 @@ static gh_actor_motion_status advance_r700_em0d_wait_00227bb0(gh_enemy202_move *
   enum { BIND = 120, SAMPLE, ROTATE, TRANSLATE, SELECT };
   gh_enemy_actor *a = s->enemy;
   uint32_t pc = 0;
-  if (!a || a->entry.b.work->room != 0x700 || a->entry.request.object_kind != 0x276 ||
+  if (!a || !((a->entry.b.work->room == 0x700 && a->entry.request.object_kind == 0x276) ||
+      (a->entry.b.work->room==0x407 && gh_enemy_mixed_is_cem00_entry(&a->entry.request,0x407))) ||
       a->entry.request.dependency_kind != 0x20d || a->entry.request.appearance != 7 ||
       !registered_stage6_owner(s, p) || !bound_recovery_row(s, 0x1eac) ||
       (half(p + 0x2f4) != 0x2600 &&

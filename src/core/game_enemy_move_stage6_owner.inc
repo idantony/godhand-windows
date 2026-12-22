@@ -7,14 +7,18 @@ static int registered_stage6_owner(const gh_enemy202_move *s,const uint8_t *p)
  if (!e || !e->b.work || e->object.view.bytes != p || e->object.view.size < 0x1978 ||
      !(gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room) ||
        gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
-       gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) ||
+       gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room) ||
+       gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)) ||
      s->runtime.entry != e || s->runtime.motion != m || !registered_motion(&s->runtime) ||
      !registered_own_motion_resource(s) || m->b.model != &e->initialize.model.model ||
-     (int16_t)half(p + 0x54a) <= 0 || p[0x17c3] || half(p + 0x2fe) != e->request.object_kind ||
+     (int16_t)half(p + 0x54a) <= 0 ||
+     p[0x17c3] != ((e->b.work->room==0x803 && e->request.appearance==35 &&
+       gh_enemy_mixed_is_cem00_entry(&e->request,0x803)) ? ((e->request.flags>>29)&1u) : 0u) || half(p + 0x2fe) != e->request.object_kind ||
      half(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
      (word(p + 0x1644) != e->request.flags &&
       !((e->b.work->room == 0x607 || gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
-         gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) &&
+         gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room) ||
+         gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)) &&
         word(p + 0x1644) == (e->request.flags & 0xefff7fffu))) ||
      word(p + 0x164c) != e->request.dependency_flags)
    return 0;

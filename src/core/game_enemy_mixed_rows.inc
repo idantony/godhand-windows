@@ -1,0 +1,45 @@
+/* Real3130E0 placements, after native SetEm consumes deferred bit31. */
+int gh_enemy_mixed_is_cem00_entry(const gh_enemy_request *r, uint16_t room)
+{
+  if (!r)
+    return 0;
+  static const struct {
+    uint16_t room, kind, dependency;
+    uint8_t stamp, appearance;
+    uint32_t flags, exchange;
+  } rows[] = {
+      {0x0407, 0x216, 0x20D, 0x00, 7, 0x04000000u, 0x00000000},
+      {0x0407, 0x216, 0x21D, 0x01, 0, 0x04000000u, 0x00000000},
+      {0x0407, 0x216, 0x21D, 0x02, 0, 0x04000008u, 0x00000001},
+      {0x0407, 0x216, 0x207, 0x03, 0, 0x04000000u, 0x00000001},
+      {0x0407, 0x216, 0x20D, 0x04, 7, 0x44000000u, 0x00000000},
+      {0x0407, 0x216, 0x21D, 0x05, 0, 0x04000000u, 0x00000000},
+      {0x0506, 0x213, 0x217, 0x00, 0, 0x440A0000u, 0x00000000},
+      {0x0506, 0x213, 0x20E, 0x01, 0, 0x440A0000u, 0x00000000},
+      {0x0506, 0x213, 0x213, 0x02, 31, 0x440A0000u, 0x00000000},
+      {0x0506, 0x213, 0x213, 0x03, 0, 0x440A0000u, 0x00000000},
+      {0x0603, 0x270, 0x274, 0x00, 0, 0x00000000u, 0x00000000},
+      {0x0603, 0x270, 0x270, 0x01, 0, 0x00000000u, 0x00000000},
+      {0x0603, 0x270, 0x270, 0x02, 0, 0x00000000u, 0x00000001},
+      {0x0603, 0x270, 0x270, 0x03, 0, 0x00000000u, 0x00000002},
+      {0x0603, 0x270, 0x270, 0x04, 0, 0x00000000u, 0x00000004},
+      {0x0605, 0x211, 0x211, 0x00, 0, 0x00000000u, 0x00000000},
+      {0x0803, 0x244, 0x244, 0x00, 35, 0x44008000u, 0x00000000},
+      {0x0803, 0x244, 0x21A, 0x01, 35, 0x64080000u, 0x00000001},
+      {0x0803, 0x244, 0x21C, 0x02, 35, 0x44080008u, 0x00000000},
+  };
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i)
+    if (room == rows[i].room && r->object_kind == rows[i].kind && r->entry_number == rows[i].stamp)
+      return r->dependency_kind == rows[i].dependency && r->appearance == rows[i].appearance &&
+             r->flags == rows[i].flags && r->dependency_flags == rows[i].exchange;
+  return 0;
+}
+int gh_enemy_mixed_matches_runtime(const gh_enemy_request *r, uint16_t room, uint32_t runtime)
+{
+  if (!gh_enemy_mixed_is_cem00_entry(r, room))
+    return 0;
+  unsigned texture = 0;
+  uint32_t expected = r->dependency_kind;
+  gh_enemy_texture_exchange_selection_002082c0(expected, r->dependency_flags, &texture, &expected);
+  return runtime == expected;
+}

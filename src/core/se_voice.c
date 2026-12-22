@@ -1839,11 +1839,12 @@ static int heavy_turn_sound_live(const struct voice *v)
 
 /* Original286DD8/28696C shares the dependency2A2 SES for the authored A4
  * resource. Authenticate the real native home/timer C1 before its PCM profile. */
-static int ema4_home_timer_source(const struct voice *v, int16_t bank)
+static int later_heavy_home_timer_source(const struct voice *v, int16_t bank)
 {
   const gh_actor_model *model = v->model;
-  if (!model || !model->root.bytes || model->root.size < 0x1562 || h(model->root.bytes + 0x2fe) != 0x2a4 ||
-      w(model->root.bytes + 0x564) != 0x2a2 || v->requested_bank != bank || !model->work ||
+  if (!model || !model->root.bytes || model->root.size < 0x1610 ||
+      (h(model->root.bytes + 0x2fe) != 0x2a4 && h(model->root.bytes + 0x2fe) != 0x2a8) ||
+      v->requested_bank != bank || !model->work ||
       !model->enemy_entry || !gh_enemy2a2_is_later_entry(&model->enemy_entry->request, model->work->room) ||
       !gh_enemy_entry_model_is_registered_heavy(model))
     return 0;
@@ -1851,7 +1852,9 @@ static int ema4_home_timer_source(const struct voice *v, int16_t bank)
   const gh_object_view *r = &e->resource;
   const gh_actor_motion *m = model->motion_owner;
   const uint8_t *actor = model->root.bytes;
-  if (e->request.object_kind != 0x2a4 || r->kind != 0x2a4 || r->file_extent < 0xc0 ||
+  const unsigned kind=h(actor+0x2fe);
+  if (e->request.object_kind != kind || r->kind != kind || w(actor+0x564)!=e->request.dependency_kind ||
+      (kind==0x2a4&&e->request.dependency_kind!=0x2a2) || r->file_extent < 0xc0 ||
       !r->file_extent_known || r->file_extent > r->size ||
       gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) || !m ||
       m->b.model != model || m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent ||
@@ -1898,8 +1901,11 @@ static int ema2_timer_cue_profile(const struct voice *v,int16_t bank,int16_t pro
  const int shared=kind==0x2a2&&dependency==0x2a3&&v->requested_bank==bank&&
     gh_enemy_entry_model_is_registered_heavy(v->model)&&
     v->model->enemy_entry->resource.kind==kind;
- const int ema4=kind==0x2a4&&dependency==0x2a2&&ema4_home_timer_source(v,bank);
- if(!ema7&&!shared&&!ema4&&(kind!=0x2a2||dependency!=0x2a2))return 0;
+ /* Original28696C also serves registered A8 MD0/1/2. All three
+  * dependencies resolve the same authored EMA2 SES through3C3080. */
+ const int later = (kind == 0x2a4 || kind == 0x2a8) && later_heavy_home_timer_source(v, bank);
+ if (!ema7 && !shared && !later && (kind != 0x2a2 || dependency != 0x2a2))
+   return 0;
  const int alternate=program==0x5b;
  if(h(p+4)!=(unsigned)alternate||w(p+6)!=0x0250022d||h(p+0xe)!=0x20||
     w(p+0x10)!=0x00780078||w(p+0x14)!=0x005a0040||w(p+0x18)||

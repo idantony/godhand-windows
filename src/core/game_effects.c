@@ -172,6 +172,8 @@ gh_effect_status gh_game_effects_register_20c_00305758(gh_game_effects *s,gh_eff
 
 gh_effect_status gh_game_effects_register_em42_00305758(gh_game_effects *s,gh_effect_view data)
 {return register_embedded_effects(s,0x9a,data);}
+gh_effect_status gh_game_effects_register_247_00305758(gh_game_effects *s,gh_effect_view data)
+{return register_embedded_effects(s,0x9f,data);}
 
 gh_effect_status gh_game_effects_register_em09_00305758(gh_game_effects *s,gh_effect_view data)
 {return register_embedded_effects(s,0x61,data);}
@@ -189,6 +191,37 @@ gh_effect_status gh_game_effects_register_278_00305758(gh_game_effects *s,unsign
     return slot<2?register_embedded_effects(s,slot?0x9e:0xd0,data):GH_EFFECT_ARGUMENT;
 }
 
+static unsigned mixed_effect_id(unsigned dependency, unsigned slot)
+{
+  if (slot)
+    return dependency == 0x21c && slot == 1 ? 0x72 : 0;
+  switch (dependency) {
+  case 0x213:
+  case 0x217:
+  case 0x20e:
+    return 0x6f;
+  case 0x211:
+    return 0x69;
+  case 0x270:
+  case 0x271:
+  case 0x272:
+  case 0x273:
+  case 0x274:
+    return 0xc8;
+  case 0x244:
+    return 0x9a;
+  case 0x21c:
+    return 0x63;
+  default:
+    return 0;
+  }
+}
+gh_effect_status gh_game_effects_register_mixed_00305758(gh_game_effects *s, unsigned dependency,
+                                                         unsigned slot, gh_effect_view data)
+{
+  const unsigned id = mixed_effect_id(dependency, slot);
+  return id ? register_embedded_effects(s, id, data) : GH_EFFECT_ARGUMENT;
+}
 gh_effect_status gh_game_effects_register_21a_00305758(gh_game_effects *s,gh_effect_view data)
 {
     return register_embedded_effects(s,0x72,data);
@@ -312,6 +345,8 @@ gh_effect_status gh_game_effects_release_20c_00305778(gh_game_effects *s,gh_effe
 
 gh_effect_status gh_game_effects_release_em42_00305778(gh_game_effects *s,gh_effect_view data)
 {return release_embedded_effects(s,0x9a,data);}
+gh_effect_status gh_game_effects_release_247_00305778(gh_game_effects *s,gh_effect_view data)
+{return release_embedded_effects(s,0x9f,data);}
 
 gh_effect_status gh_game_effects_release_em09_00305778(gh_game_effects *s,gh_effect_view data)
 {return release_embedded_effects(s,0x61,data);}
@@ -329,6 +364,8 @@ gh_effect_status gh_game_effects_release_278_00305778(gh_game_effects *s,unsigne
     return slot<2?release_embedded_effects(s,slot?0x9e:0xd0,data):GH_EFFECT_ARGUMENT;
 }
 
+gh_effect_status gh_game_effects_release_mixed_00305778(gh_game_effects *s,unsigned dependency,unsigned slot,gh_effect_view data)
+{const unsigned id=mixed_effect_id(dependency,slot);return id?release_embedded_effects(s,id,data):GH_EFFECT_ARGUMENT;}
 gh_effect_status gh_game_effects_release_21a_00305778(gh_game_effects *s,gh_effect_view data)
 {
     return release_embedded_effects(s,0x72,data);

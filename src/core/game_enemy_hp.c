@@ -76,6 +76,34 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
     if (runtime_dependency != 0x242)
       p[0x17c1] = 1;
   }
+  const int mixed = gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room);
+  const int mixed_status = mixed && (runtime_dependency == 0x213 || runtime_dependency == 0x217 ||
+                                     runtime_dependency == 0x20e || runtime_dependency == 0x211 ||
+                                     (runtime_dependency >= 0x270 && runtime_dependency <= 0x274));
+  const int mixed_244 = mixed && runtime_dependency == 0x244;
+  if (mixed) {
+    const unsigned rank = level >= 1 && level <= 8 ? level - 1 : 0;
+    if (runtime_dependency == 0x20d)
+      value = hp20a[rank];
+    else if (runtime_dependency == 0x207)
+      value = hp205[rank];
+    else if (runtime_dependency == 0x22e || runtime_dependency == 0x22c) {
+      value = hp227[rank];
+      p[0x17c1] = 1;
+    } else if (runtime_dependency == 0x213 || runtime_dependency == 0x217 || runtime_dependency == 0x20e) {
+      value = 1250;
+      p[0x17c1] = 1;
+    } else if (runtime_dependency == 0x211) {
+      value = 1660;
+      p[0x17c1] = 1;
+    } else if (runtime_dependency >= 0x270 && runtime_dependency <= 0x274) {
+      static const uint16_t low[] = {530, 600, 420, 350, 660}, high[] = {750, 850, 600, 480, 900};
+      value = (level >= 5 ? high : low)[runtime_dependency - 0x270];
+    } else if (runtime_dependency == 0x244) {
+      value = 1500;
+      p[0x17c1] = 1;
+    }
+  }
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late){
    if(runtime_dependency!=late->dependency)return GH_ACTOR_MODEL_ARGUMENT;
@@ -89,7 +117,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   /* Actual1FABB0 visits atmostsix equippedA8 bytes whenroomhigh!=0.
    * The 20A and 200 bonus-switch default is 0; no globalplayerHP read occurs. */
   uint8_t equipped=0;if(((uint16_t)e->b.work->room>>8)!=0){unsigned n=save.bytes[0x156];if(n>6)n=6;for(unsigned i=0;i<n;i++)if(save.bytes[0xa8+i])equipped++;}
-  if(((late&&late->bonus_divisor)||r103_boss||r104_boss||em06_boss||r303_boss||r302_boss)&&((const uint8_t *)e->b.work)[0x5b1]){
+  if(((late&&late->bonus_divisor)||r103_boss||r104_boss||em06_boss||r303_boss||r302_boss||mixed_244)&&((const uint8_t *)e->b.work)[0x5b1]){
    /* 203604 applies the full equipped-slot and Heat bonus to 250. */
    static const unsigned per_move[]={35,45,50,60,67,75,87,100};
    static const uint32_t heat_factors[]={0x3f4ccccd,0x3f800000,0x3f99999a,0x3fb33333,
@@ -104,7 +132,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
     * Truncating here gives the same integer as EE ChopZero in this range. */
    const unsigned heat_bonus=(unsigned)((double)heat*(double)factor);
    const unsigned bonus=per_move[rank]*(equipped>1?equipped:0)+heat_bonus;
-   value+=late?bonus/late->bonus_divisor:r303_boss?bonus/2:em06_boss?bonus/3:(r104_boss||r302_boss)?bonus:bonus/4;
+   value+=late?bonus/late->bonus_divisor:(r303_boss||mixed_244)?bonus/2:em06_boss?bonus/3:(r104_boss||r302_boss)?bonus:bonus/4;
   }
   if(!(word(save.bytes,0x14)&0x4000000)){unsigned difficulty=save.bytes[0x1f];if(difficulty==0){if(policy!=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE){s->frontier=0x20367c;return GH_ACTOR_MODEL_UNSUPPORTED;}
     /* These supported HP values exactly convert tobinary32; factor3F4CCCCD is
@@ -115,7 +143,11 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   }
   if(late||devil||exchange||r103_boss||r104_boss||r200_heavy||em06||em06_boss||r303_boss||r302_boss||r604)p[0x17c1]=1;
   if(r104_boss){uint32_t timer=0x40a00000;memcpy(p+0x54c,&timer,4);}
-  p[0x622]=(uint8_t)(late||devil||r103_boss||r104_boss||em06||em06_boss||r303_boss||r302_boss);uint16_t small=(uint16_t)value;memcpy(p+0x548,&small,2);memcpy(p+0x54a,&small,2);
+  p[0x622] = (uint8_t)(late || devil || r103_boss || r104_boss || em06 || em06_boss || r303_boss ||
+                       r302_boss || mixed_status);
+  uint16_t small = (uint16_t)value;
+  memcpy(p + 0x548, &small, 2);
+  memcpy(p + 0x54a, &small, 2);
   s->tail=t;s->hp=value;s->equipped_count=equipped;s->stage=1;
   if(devil){
    s->transform_entry=e;s->transform_resource=e->resource.bytes;

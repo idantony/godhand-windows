@@ -41,6 +41,7 @@ typedef struct {
     gh_enemy202_move move202;
     gh_enemy_other_move other_move;
     gh_enemy_timers retiring_weapon;
+    uint16_t mixed_shield_retire_room; /* Captured while the original parent borrow is live. */
     ems_2a2 *enemy2a2;
     ems_2ad *enemy2ad;
     gh_enemy3031 *enemy3031;
@@ -2755,7 +2756,8 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
     free(entry->enemy2ad);
     free(entry->enemy3031);
     gh_enemy_timers retiring_weapon=entry->retiring_weapon;
-    *entry=(ems_entry){.retiring_weapon=retiring_weapon};
+    const uint16_t mixed_shield_retire_room=entry->mixed_shield_retire_room;
+    *entry=(ems_entry){.retiring_weapon=retiring_weapon,.mixed_shield_retire_room=mixed_shield_retire_room};
     call->stage=7;
     return GH_ACTOR_MOTION_OK;
 }
@@ -2966,10 +2968,19 @@ gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *owne
     }
     /* 208858 clears +6EC. End only the corresponding native hierarchy
      * borrow; the same registered weapon survives to its own 30F8B0 visit. */
+    const gh_enemy_entry *parent = &entry->enemy202->entry;
+    const unsigned parent_room = parent->b.work->room;
+    const uint16_t mixed_shield =
+        (held->weapon->kind == 0x366 && (parent_room == 0x407 || parent_room == 0x803) &&
+         gh_enemy_mixed_matches_runtime(&parent->request, (uint16_t)parent_room,
+                                        object_word(parent->object.view.bytes + 0x564)))
+            ? (uint16_t)parent_room
+            : 0;
     if(gh_actor_model_clear_external_parent(&held->model,held))
         return retire_stop(frontier,0x1cf160);
     held->parent=NULL;
     held->parent_model=NULL;
+    entry->mixed_shield_retire_room=mixed_shield;
     entry->retiring_weapon.held=timers->held;
     timers->held=NULL;
     return GH_ACTOR_MOTION_OK;
@@ -3008,6 +3019,8 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
         }
     }
     if(!held||!timers)return retire_stop(frontier,0x1c91b0);
+    ems_entry *retiring_entry=NULL;
+    for(unsigned i=0;i<EMS_ROWS;i++)if(timers==&owner->entries[i].retiring_weapon){retiring_entry=&owner->entries[i];break;}
     gh_enemy_weapon *weapon=held->weapon;
     gh_title_player_view *view=&weapon->object.view;
     uint8_t *actor=view->bytes;
@@ -3017,7 +3030,9 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
      * parent borrow. 366/368 use the same original 42AA98 destructor; only
      * 03AE takes its extra bank branch in 1C91B0. */
     const unsigned room=weapon->bindings.work->room;
-    const int room_weapon=(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
+    const int mixed_shield=retiring_entry&&kind==0x366&&
+      (room==0x407||room==0x803)&&retiring_entry->mixed_shield_retire_room==room;
+    const int room_weapon=mixed_shield||(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
         room==0x206||room==0x300||room==0x304||room==0x400||room==0x405||room==0x503||room==0x508||room==0x600||room==0x601||room==0x604||room==0x606))||
         (kind==0x368&&(room==0x200||room==0x205||room==0x601||room==0x606))||(kind==0x3b7&&room==0x204)||(kind==0x379&&room==0x402);
     if((kind<0x361||kind>0x363)&&!room_weapon)
@@ -3106,6 +3121,7 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
     weapon->handle=0;
     gh_actor_motion_status status=gh_enemy_timers_finish_held_retirement(timers);
     if(status)return retire_stop(frontier,0x1c91b0);
+    if(retiring_entry)retiring_entry->mixed_shield_retire_room=0;
     call->stage=7;
     return GH_ACTOR_MOTION_OK;
 }

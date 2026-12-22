@@ -596,6 +596,13 @@ unsigned gh_enemy_appearance24_offset_0020fec8(unsigned dependency)
 int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t flags,
  unsigned *occurrence,uint32_t *runtime_dependency)
 {
+  /* 2086E8/208728/208768 use three rows of the SAME DAT+5C TXE.
+  * The last selected row replaces the complete16-entry material map. */
+  if (dependency == 0x270 && occurrence && runtime_dependency && (flags & 7u)) {
+    *occurrence = 6;
+    *runtime_dependency = (flags & 4u) ? 0x273 : (flags & 2u) ? 0x272 : 0x271;
+    return 1;
+  }
  if(!occurrence||!runtime_dependency||!(flags&1u))return 0;
  unsigned selected;uint32_t runtime;
  switch(dependency){
@@ -662,10 +669,12 @@ int gh_enemy214_is_r608_entry(const gh_enemy_request*r,uint16_t room)
 
 #include "game_enemy_stage7_rows.inc"
 #include "game_enemy_stage8_rows.inc"
+#include "game_enemy_mixed_rows.inc"
 
 int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 {
-  return gh_enemy_stage8_is_cem00_entry(request,room) || gh_enemy_stage7_is_cem00_entry(request, room) || gh_late_boss_placement(request, room) ||
+  return gh_enemy_mixed_is_cem00_entry(request, room) || gh_enemy_stage8_is_cem00_entry(request, room) ||
+         gh_enemy_stage7_is_cem00_entry(request, room) || gh_late_boss_placement(request, room) ||
          gh_enemy214_is_r608_entry(request, room) || gh_enemy225_is_r604_entry(request, room) ||
          gh_enemy_stage6_is_cem00_entry(request, room) || gh_enemy_stage5_is_cem00_entry(request, room) ||
          gh_enemy_stage2_is_cem00_entry(request, room) || gh_enemy_stage3_is_cem00_entry(request, room) ||

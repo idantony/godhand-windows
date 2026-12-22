@@ -95,10 +95,32 @@ static int r206_initial_step(const gh_enemy202_move *s, const uint8_t *p)
 static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s->runtime.entry;
-  if (!e || !e->b.work || e->b.work->room != 0x607 || e->request.object_kind != 0x242 ||
-      !registered_stage6_owner(s, p) || s->enemy->timers.held)
+  if (!e || !e->b.work ||
+      !((e->b.work->room == 0x607 && e->request.object_kind == 0x242) ||
+        ((e->b.work->room == 0x506 || e->b.work->room == 0x603 || e->b.work->room == 0x803) &&
+         gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room))) ||
+      !registered_stage6_owner(s, p) ||
+      (s->enemy->timers.held &&
+       !(e->b.work->room == 0x803 && word(p + 0x564) == 0x21c && r203_held_shield(s, p))))
     return 0;
   switch (word(p + 0x564)) {
+  /* Actual4352E0/435500: R506213/217 use650/660,20E830/840. */
+  /* Original4352E0 ->213310 usesD00,435500 ->2139D0 uses2154. */
+  case 0x270:
+  case 0x271:
+  case 0x272:
+  case 0x273:
+  case 0x274:
+    return 0xd00;
+  case 0x244:
+    return 0x35d4;
+  case 0x21c:
+    return 0x10b0;
+  case 0x213:
+  case 0x217:
+    return 0x650;
+  case 0x20e:
+    return 0x830;
   case 0x242:
   case 0x243:
     return 0x35d4;
@@ -118,7 +140,12 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 }
 static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (s->runtime.entry && s->runtime.entry->request.object_kind==0x242)return em42_walk_row(s,p);
+  if (s->runtime.entry &&
+      (s->runtime.entry->request.object_kind == 0x242 ||
+       ((s->runtime.entry->b.work->room == 0x506 || s->runtime.entry->b.work->room == 0x603 ||
+         s->runtime.entry->b.work->room == 0x803) &&
+        gh_enemy_mixed_is_cem00_entry(&s->runtime.entry->request, s->runtime.entry->b.work->room))))
+    return em42_walk_row(s, p);
   if (r206_shield_owner(s, p) || registered_r400_wake_owner(s,p))
     return 0x10b0;
   if (!r206_initial_owner(s, p) || !positive_hp(p) || word(p + 0x6f0) || s->runtime.timers->loose)
@@ -171,22 +198,23 @@ static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
   const unsigned dep = word(p + 0x564), stage = s->substate67_stage;
   const unsigned em42 = em42_walk_row(s, p);
   if (em42) {
-    if (p[0x17c3])
+    if (p[0x17c3]&&!(s->runtime.entry->b.work->room==0x803&&
+        gh_enemy_mixed_is_cem00_entry(&s->runtime.entry->request,0x803)))
       return 0;
   } else if (dep == 0x21a) {
     if (!r206_shield_owner(s,p)) return 0;
   } else if ((dep != 0x201 && dep != 0x20c) || !r206_initial_owner(s, p) || !positive_hp(p) ||
              word(p + 0x6f0) || s->runtime.timers->loose)
     return 0;
-  const unsigned row = em42?em42+16:dep == 0x201 ? 0xc0 : dep == 0x21a ? 0x10c0 : 0x1ec4;
+  const unsigned row = em42?(dep>=0x270&&dep<=0x274?0x2154:em42+16):dep == 0x201 ? 0xc0 : dep == 0x21a ? 0x10c0 : 0x1ec4;
   const gh_actor_motion_call *call = &s->substate67_motion;
   if (call->active && !call->complete)
     return stage == 72 && word(p + 0x2f4) == 0x600 &&
            gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, call, s->runtime.motion, row,
-                                                      row + 4, 0, 10, 0, 1);
+                                                      row + 4, 0, 10, 2u*p[0x17c3], 1);
   if (!stage && word(p + 0x2f4) == 0x600)
     return 1;
-  if (!registered_motion_invocation(s, 0, 10, 0, 1, 1) || !bound_recovery_row(s, row))
+  if (!registered_motion_invocation(s, 0, 10, 2u*p[0x17c3], 1, 1) || !bound_recovery_row(s, row))
     return 0;
   if (stage >= 5 && stage <= 38)
     return 1;

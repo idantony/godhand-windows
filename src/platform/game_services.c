@@ -9747,11 +9747,42 @@ static void room_r608_checkpoint(void*context,int32_t arg)
  }
  (void)room_set_area_enabled(s,14,0,pc);
 }
+static int room_r802_active(gh_game_services *,uint8_t,int *,uint32_t *);
+/* R608 REL 0290. Until the checkpoint at AT14, the bridge group
+ * cannot be targeted. Once 2..4 fall, order 5 to its own position. */
 static void room_r608_enemies(void*context,int32_t arg)
 {
  gh_game_services*s=context;uint32_t*pc=&s->r608_frontier;
  if(arg!=-1||!s->r608_work.pointer){*pc=0x290;return;}
- for(unsigned stamp=2;stamp<=5;stamp++){int dead;if(room_enemy_stamp_dead(s,(uint8_t)stamp,&dead,pc))return;if(!dead){*pc=0x2e8;return;}}
+ for (;;) {
+   uint8_t alive = 0;
+   for (uint8_t stamp = 2; stamp <= 5; stamp++) {
+     int dead;
+     if (room_enemy_stamp_dead(s, stamp, &dead, pc))
+       return;
+     if (!dead)
+       alive |= (uint8_t)(1u << stamp);
+   }
+   if (!alive)
+     return;
+   const int hold = !(u32(s->room_state.active + 4) & 0x40000000u);
+   for (uint8_t stamp = 2; stamp <= 5; stamp++) {
+     if (hold && room_stamp_muteki(s, stamp, 0x40000000u, pc))
+       return;
+     if (gh_enemy_ems_set_stamp_lock_off_00295c10(s->b.init, stamp, hold, pc)) {
+       if (!*pc)
+         *pc = 0x295c10;
+       return;
+     }
+   }
+   int active;
+   if (room_r802_active(s, 5, &active, pc))
+     return;
+   if (!active && alive == (1u << 5) && room_r500_goto_self(s, 5, pc))
+     return;
+   if (room_script_sleep(s, 1, pc))
+     return;
+ }
 }
 /* Shared original12BF50 eligibility, also used by R600's action task. */
 static int room_player_attack_action_enabled(gh_game_services*s,int*out,uint32_t*pc)
@@ -10100,7 +10131,6 @@ gh_action_step_status gh_game_services_r606_area_action(void*context,uint32_t en
  if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,u.handle);*pc=0;return GH_ACTION_STEP_OK;
 }
 /* Shared original cEmWrap::CkActive295F28 decoder is defined below. */
-static int room_r802_active(gh_game_services *,uint8_t,int *,uint32_t *);
 /* CoreSave1FABB0: inspect at most six enabled roulette slots. */
 static int room_script_god_item_num(const gh_game_services*s,unsigned*out,uint32_t*pc)
 {

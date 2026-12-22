@@ -59,7 +59,7 @@ gh_actor_motion_status gh_enemy_finalize_with_world_light_00207d40(gh_enemy_fina
     gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)||
     gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)||
     gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room)||
-    gh_enemy_stage8_is_cem00_entry(&e->request,e->b.work->room))&&
+    gh_enemy_stage8_is_cem00_entry(&e->request,e->b.work->room)||gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room))&&
     gh_enemy_texture_exchange_selection_002082c0(e->request.dependency_kind,e->request.dependency_flags,
       &selected_txe,&selected_runtime)&&runtime_dependency==selected_runtime;
  const int exchange=later_exchange||stage3_exchange||(runtime_dependency>=0x227&&runtime_dependency<=0x229&&
@@ -92,9 +92,17 @@ gh_actor_motion_status gh_enemy_finalize_with_world_light_00207d40(gh_enemy_fina
    final_fields_00207de0(s,e);
   }else if(s->stage!=1&&s->stage!=2)return GH_ACTOR_MOTION_BUSY;
  }
+ if (!s->stage && runtime_dependency == 0x211 &&
+     gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) {
+   /* Original26B9E8 must create/init/attach3B8. Do not skip this dependent factory. */
+   s->frontier = e->frontier = 0x26b9e8;
+   return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
  if(!s->stage){/* Actual26B9E8 only211 creates3B8;20Aguardreturnswithoutwrites. */
   s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);p[0x17be]=0;put(p,0x624,0);
-  if(exchange&&runtime_dependency!=0x24e&&runtime_dependency!=0x24c){ /* 42FA10[24C] ->207DAC, no loot draw. */
+  if((exchange&&runtime_dependency!=0x24e&&runtime_dependency!=0x24c&&
+      !(runtime_dependency>=0x271&&runtime_dependency<=0x273))||
+     (runtime_dependency==0x244&&gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room))){ /* 42FA10[24C] ->207DAC, no loot draw. */
    uint32_t loot;
    if(gh_game_mt_next_0030f348(&e->b.init->random,&loot)){s->frontier=0x31cfe0;return GH_ACTOR_MOTION_ARGUMENT;}
    e->exchange_item=(loot&1)?0x3c3:0x9c1;

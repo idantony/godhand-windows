@@ -2348,12 +2348,16 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
          sequence == rd(b->resource + offset + 4);
 }
 
+#include "game_actor_motion_mixed_app35.h"
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_mixed_app35_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_step_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r206_body_parameters(b,motion,candidate,start,blend,flags))return 1;

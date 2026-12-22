@@ -27,12 +27,15 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    /* Runtime aliases use the original 42D4C0 selector: 227/228 retain
     * the +98 rest pair, 229 selects the +648 pair. */
    switch(word(p,0x564)){
+   case 0x213:case 0x217:
    case 0x203:case 0x216:case 0x22a:case 0x24b:
    case 0x202:case 0x229:first=0x648;break;
    case 0x20a:
+   case 0x20e:
    case 0x20b:
    case 0x245:
    case 0x246:
+   case 0x247:
      first = 0x828;
      break; /* 42D4C0[20A-202] -> 203778 */
    case 0x21a:
@@ -50,6 +53,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x22e:
      first = 0x10a8;
      break;
+   case 0x207:
    case 0x205:case 0x206:case 0x208:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
    case 0x209:first=0x3418;break; /*203840.*/
@@ -60,8 +64,11 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x278:first=0x1fb0;break; /* 42D4C0 ->20378C */
    }
    if(gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x224)first=0x1560; /*42D548->203818.*/
-   const int r700_app7=e->b.work->room==0x700&&e->request.object_kind==0x276&&
-      e->request.appearance==7&&word(p,0x564)==0x20d&&gh_enemy_stage7_is_cem00_entry(&e->request,0x700);
+   const int r700_app7 =
+       (e->b.work->room == 0x700 && e->request.object_kind == 0x276 && e->request.appearance == 7 &&
+        word(p, 0x564) == 0x20d && gh_enemy_stage7_is_cem00_entry(&e->request, 0x700)) ||
+       (gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room) && e->request.appearance == 7 &&
+        word(p, 0x564) == 0x20d);
    if(r700_app7)first=0x1eac; /*42D6DC ->203DC4:20D selects1EAC/1EB0.*/
    const int stage7=gh_enemy_stage7_is_cem00_entry(&e->request,e->b.work->room);
    if(stage7&&word(p,0x564)==0x226)first=0xfbc; /*203854.*/
@@ -86,6 +93,11 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==29)first=0x10a8; /*20415C.*/
    if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){first=0x1418;detail=1;} /* 203978 ->203A20. */
    if(gh_enemy278_is_r303_partner(&e->request,e->b.work->room))first=0xcf8; /* 203F08. */
+   /* 42D6C0[3] -> 203C58 selects C08/C0C and state 00/67. */
+   const int bridge_wait = e->b.work->room == 0x608 && e->request.appearance == 3 &&
+                           gh_enemy_stage6_is_cem00_entry(&e->request, 0x608);
+   if (bridge_wait)
+     first = 0xc08;
    if(gh_enemy214_is_r608_entry(&e->request,e->b.work->room)){
     /* 42D6C0[23] ->2040E4: explicit BE8 pair and event marker. */
     first=0xbe8;put(p,0x16d0,word(p,0x16d0)|0x400000u);
@@ -94,6 +106,22 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     /* 203E6C: retain the dependency motion and authored airborne offset. */
     put(p,0x6d0,e->request.dependency_kind==0x208?0x4009db23:0xc01e147b);
     put(p,0x6d4,0x40900000);put(p,0x6d8,0xc1200000);put(p,0x6e0,0);detail=1;
+   }
+   if (gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) {
+     const unsigned dep = word(p, 0x564);
+     if (dep == 0x211 || (dep >= 0x270 && dep <= 0x274))
+       first = 0xfbc; /*203854.*/
+     if (e->request.appearance == 35)
+       first = dep == 0x21c ? 0x3708 : dep == 0x22c ? 0x3710 : 0x36f0;
+     if (e->request.appearance == 31) {
+       static const uint32_t xyz[] = {0x40ece560, 0x40e420c5, 0x4158cd9f};
+       if (!e->object.view.alias_f0)
+         return GH_ACTOR_MOTION_ARGUMENT;
+       memcpy(e->object.view.alias_f0, xyz, 12);
+       memmove(p + 0x490, e->object.view.alias_f0, 12);
+       put(p, 0x104, 0x40490fdb);
+       first = 0x2fb4; /*204204..204298.*/
+     }
    }
    const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
    if(late){
@@ -104,10 +132,14 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=stage7&&e->request.appearance==17?SIZE_MAX:stage7&&word(p,0x564)==0x226?a:word(r->bytes,first+4);
    if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x210)b=a; /*203864 delay-slot copies s0 to s1.*/
+   if(gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&(word(p,0x564)==0x211||(word(p,0x564)>=0x270&&word(p,0x564)<=0x274)))b=a;
    substate =
+       gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==31?0x97:
+       gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==35?0x95:
        r700_app7                                                                                     ? 0x26
        : stage7&&e->request.appearance==17 ? 0x87
        : gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room) && e->request.appearance == 29 ? 0x93
+       : bridge_wait ? 0x67
        : late                                                    ? late->state
        : gh_enemy214_is_r608_entry(&e->request, e->b.work->room) ? 0x68
        : (gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) && e->request.appearance == 0x1a)

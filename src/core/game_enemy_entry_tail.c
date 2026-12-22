@@ -29,16 +29,18 @@ static gh_actor_model_status initialize_springs(gh_enemy_entry_tail *s)
  put(config,0,s->spring_profile.count);
  const uint32_t dependency=word(entry->object.view.bytes,0x564);
  const int em52 = dependency == 0x252 || dependency == 0x243;
- put(config, 0x38,
-     dependency == 0x243                            ? 8
+ const int ghost=dependency>=0x270&&dependency<=0x274;
+ put(config,0x38,ghost?2:dependency==0x244?0:(dependency == 0x243                            ? 8
      : em52                                         ? 6
      : (dependency == 0x250 || dependency == 0x251) ? 2
      : dependency == 0x21c                          ? 5
-                                                    : 4);
+                                                    : 4));
  put(config, 0x3c, em52 ? 0x3ba3d70a : 0x3c75c28f);
  put(config, 0x40, em52 ? 0x3f000000 : 0x3f4ccccd);
  put(config,0x44,1);put(config,0x4c,0x3dcccccd);put(config,0x50,0x3f000000);
- put(config,0x5c,0x100);put(config,0x70,0x3f860a92);
+ put(config,0x5c,0x100);
+ if(ghost){put(config,0x5c,0x500);put(config,0x64,0x3ca3d70a);put(config,0x68,0xbca3d70a);}
+put(config,0x70,0x3f860a92);
  if(gh_event_spring_records_001038e0(&s->spring_profile,model,s->spring_records.pointer,
      0x1b80,entry->b.policy,&s->frontier))return GH_ACTOR_MODEL_UNSUPPORTED;
  s->springs_ready=1;
@@ -62,6 +64,8 @@ static const gh_cloth_sphere native_256_spheres[]={
  {0,4,4,1,.055f,0,{0,.03f,.08f,1},{0,.03f,.08f,1}},
  {0,4,4,1,.08f,0,{0,.06f,.04f,1},{0,.06f,.04f,1}}
 };
+#include "game_enemy_mixed_springs.inc"
+
 gh_cloth_status gh_enemy_spring_frame_002714e8(gh_enemy_entry_tail *tail,gh_cloth_frame *frame,
  const gh_cloth_step_bindings *bindings,gh_player_shared_vector *pivot,uint32_t *frontier)
 {
@@ -87,6 +91,9 @@ gh_cloth_status gh_enemy_spring_frame_002714e8(gh_enemy_entry_tail *tail,gh_clot
   {0,18,19,.66f,.11f,0,{0,0,0,1},{0,0,0,1}},
   {0,19,19,1,.11f,0,{0,0,0,1},{0,0,0,1}}
  };
+ /* Actual2DFDF4..2DFE8C, the two61ABB0 collision records. */
+ static const gh_cloth_sphere ghost_spheres[] = {{0, 3, 2, .7f, .13f, 0, {0, 0, 0, 1}, {0, 0, 0, 1}},
+                                                 {0, 2, 2, .33f, .15f, 0, {0, 0, 0, 1}, {0, 0, 0, 1}}};
  static const gh_cloth_sphere r203_spheres[]={
   {0,3,2,.5f,.15f,0,{0,0,0,1},{0,0,0,1}},
   {0,2,2,1,.15f,0,{0,0,0,1},{0,0,0,1}},
@@ -105,7 +112,15 @@ gh_cloth_status gh_enemy_spring_frame_002714e8(gh_enemy_entry_tail *tail,gh_clot
      {0, 6, 6, 1, .13f, 0, {0, -.03f, .03f, 1}, {0, -.03f, .03f, 1}},
      {0, 12, 12, 1, .13f, 0, {0, -.03f, .03f, 1}, {0, -.03f, .03f, 1}}};
  const gh_cloth_sphere *body=NULL;unsigned count=0;
+ if (dependency >= 0x270 && dependency <= 0x274 && !frame->prefix.stage) {
+   const gh_cloth_status status =
+       rotate_mixed_spring_bias(p, p + 0x17e0, bindings->matrix_policy, frontier);
+   if (status)
+     return status;
+ }
  switch(profile->original_scratch){
+  case 0:if(dependency!=0x244)return GH_CLOTH_UNSUPPORTED;body=NULL;count=0;break;
+  case 0x61abb0:body=ghost_spheres;count=2;break;
   case 0x61a9a0:body=gh_cloth_250_spheres;count=2;break;
   case 0x61aa00:body=spheres;count=4;break;
   case 0x61aac0:body=r203_spheres;count=5;break;
@@ -207,6 +222,17 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
   if(gh_enemy_stage8_is_cem00_entry(&e->request,e->b.work->room)&&
      (runtime_dependency==0x23a||runtime_dependency==0x204||runtime_dependency==0x22b||
       runtime_dependency==0x225||runtime_dependency==0x24d))scale=0x3f99999a; /*42CD00.*/
+  if (gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) {
+    if (runtime_dependency == 0x213 || runtime_dependency == 0x217)
+      scale = 0x3f8ccccd;
+    else if (runtime_dependency == 0x22e)
+      scale = 0x3f933333;
+    else if (runtime_dependency == 0x244)
+      scale = 0x3f99999a;
+    else if (runtime_dependency == 0x20d || runtime_dependency == 0x20e || runtime_dependency == 0x207 ||
+             runtime_dependency == 0x211 || (runtime_dependency >= 0x270 && runtime_dependency <= 0x274))
+      scale = 0x3f800000;
+  }
   if(gh_enemy225_is_r604_entry(&e->request,e->b.work->room))scale=0x3f99999a; /*42CD00[204]->202A78.*/
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late)scale=late->scale;
@@ -216,7 +242,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  /* 271410 dispatches by live dependency, including EM50 inside EM60. */
  int spring_allocation=r104||r302||(r103&&e->request.entry_number<2)||
     (r200&&e->b.work->room==0x203&&e->request.dependency_kind==0x21c);
- if((word(p,0x564)==0x243||gh_late_boss_placement(&e->request,e->b.work->room))&&
+ if((gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)||word(p,0x564)==0x243||gh_late_boss_placement(&e->request,e->b.work->room))&&
     gh_actor_spring_allocation_00271410(word(p,0x564),e->b.boot_elf,e->b.boot_elf_bytes,&spring_allocation)){
   s->frontier=0x271410;e->frontier=s->frontier;return GH_ACTOR_MODEL_UNSUPPORTED;
  }

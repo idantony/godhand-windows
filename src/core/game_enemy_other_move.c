@@ -2320,27 +2320,38 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
             if(fesetenv(&env)||status)return stop(s,pc?pc:0x1c9af0,GH_ACTOR_MOTION_UNSUPPORTED);
             s->stage=7;
         /* Stage 2 shield carriers use PMF 3BDEC8. */
-        }else if(kind==0x366&&kind==actor->weapon->kind&&p[0x2f5]==6&&
-            (work->room==0x200||((work->room==0x203||work->room==0x204||work->room==0x205||work->room==0x400||work->room==0x405)&&
-            gh_enemy_entry_model_requests_weapon(actor->parent_model,kind))||
-            /* R206's real EMS/20C shield carriers use the same original
+        } else if (kind == 0x366 && kind == actor->weapon->kind && p[0x2f5] == 6 &&
+                   (work->room == 0x200 ||
+                    ((work->room == 0x203 || work->room == 0x204 || work->room == 0x205 ||
+                      work->room == 0x400 || work->room == 0x405) &&
+                     gh_enemy_entry_model_requests_weapon(actor->parent_model, kind)) ||
+                    /* R206's real EMS/20C shield carriers use the same original
              * 3BDEC8 ->1CB030 PMF. Retain both registered generations. */
-            (actor->parent_model&&actor->parent_model->enemy_entry&&
-             (work->room==0x206||gh_enemy_stage6_is_cem00_entry(&actor->parent_model->enemy_entry->request,work->room)||
-              gh_enemy_stage5_is_cem00_entry(&actor->parent_model->enemy_entry->request,work->room))&&
-             gh_enemy_entry_model_requests_weapon(actor->parent_model,kind)&&
-             gh_registered_equipment_owner(actor->parent_model->enemy_entry,actor,kind)&&
-             gh_registered_equipment_resource(actor->weapon,&(gh_object_view){0})))){
-            const gh_actor_motion_status status=shield_idle_001cb030(s,actor,p);
-            if(status)return status;
-            s->stage=7;
-        }else{
-        /* PMF 3BDEA0 selects 1CA040 for the ordinary held weapon kinds. */
-        const int carried_b7=(kind==0x3b7||kind==0x379)&&actor->model.external_parent==actor->parent_model&&
-            gh_enemy_entry_model_requests_weapon(actor->parent_model,kind);
-        if(p[0x2f5]!=1||((kind<0x361||kind>0x363)&&!(kind==0x368&&
-           gh_enemy_entry_model_requests_weapon(actor->parent_model,kind))&&!carried_b7)||
-           kind!=actor->weapon->kind)
+                    (actor->parent_model && actor->parent_model->enemy_entry &&
+                     (work->room == 0x206 ||
+                      gh_enemy_stage6_is_cem00_entry(&actor->parent_model->enemy_entry->request,
+                                                     work->room) ||
+                      gh_enemy_stage5_is_cem00_entry(&actor->parent_model->enemy_entry->request,
+                                                     work->room) ||
+                      gh_enemy_mixed_is_cem00_entry(&actor->parent_model->enemy_entry->request,
+                                                    work->room)) &&
+                     gh_enemy_entry_model_requests_weapon(actor->parent_model, kind) &&
+                     gh_registered_equipment_owner(actor->parent_model->enemy_entry, actor, kind) &&
+                     gh_registered_equipment_resource(actor->weapon, &(gh_object_view){0})))) {
+          const gh_actor_motion_status status = shield_idle_001cb030(s, actor, p);
+          if (status)
+            return status;
+          s->stage = 7;
+        } else {
+          /* PMF 3BDEA0 selects 1CA040 for the ordinary held weapon kinds. */
+          const int carried_b7 = (kind == 0x3b7 || kind == 0x379) &&
+                                 actor->model.external_parent == actor->parent_model &&
+                                 gh_enemy_entry_model_requests_weapon(actor->parent_model, kind);
+          if (p[0x2f5] != 1 ||
+              ((kind < 0x361 || kind > 0x363) &&
+               !(kind == 0x368 && gh_enemy_entry_model_requests_weapon(actor->parent_model, kind)) &&
+               !carried_b7) ||
+              kind != actor->weapon->kind)
             return stop(s,0x1c9a50,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f6]==0){
             p[0x531]=0xff;

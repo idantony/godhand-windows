@@ -80,7 +80,7 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
   gh_effect_view bank={resource->bytes+offset,resource->file_extent-offset};
   if (r->object_kind == 0x20b || r->object_kind == 0x20a || r->object_kind == 0x210 ||
       r->object_kind == 0x20d || r->object_kind == 0x225 || r->object_kind == 0x242 || em42 || em09 ||
-      em25 || gh_enemy_stage5_is_cem00_entry(r,work->room)) {
+      em25 || gh_enemy_stage5_is_cem00_entry(r,work->room)||gh_enemy_mixed_is_cem00_entry(r,work->room)) {
     gh_bundle_entry member;
     if (gh_enemy_resource_directory_entry(resource, directory, "EFF", &member)) {
       s->frontier = 0x2027a0;
@@ -101,6 +101,23 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
   }
   s->effect_bank = bank;
  }
+ /* 42CBFC -> 202720. EM14's fourth model takes its own 9F bank. */
+ if (s->stage == 2 && r200 && r->dependency_kind == 0x247 && work->room == 0x608 &&
+     gh_enemy_stage6_is_cem00_entry(r, work->room) && !s->effect_bank.bytes) {
+   gh_bundle_entry member;
+   if (!s->effects || resource->kind != constructed_kind ||
+       gh_enemy_resource_directory_entry(resource, 0x3c34, "EFF", &member)) {
+     s->frontier = 0x202720;
+     return GH_ACTOR_MODEL_BOUNDS;
+   }
+   const gh_effect_view data = {member.bytes, member.size};
+   const gh_effect_status err = gh_game_effects_register_247_00305758(s->effects, data);
+   if (err) {
+     s->frontier = s->effects->frontier ? s->effects->frontier : 0x305758;
+     return err == GH_EFFECT_UNSUPPORTED ? GH_ACTOR_MODEL_UNSUPPORTED : GH_ACTOR_MODEL_BOUNDS;
+   }
+   s->effect_bank = data;
+ }
  /* Original42CBF8->202738:246 registers9E from DAT+3BF8.
   * This disc's EM1A/EM78 9E EFF members are byte-identical (11904 bytes).
   * Reuse the established9E register/release backend; no D0 registration. */
@@ -119,6 +136,39 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
      return error == GH_EFFECT_UNSUPPORTED ? GH_ACTOR_MODEL_UNSUPPORTED : GH_ACTOR_MODEL_BOUNDS;
    }
    s->effect_bank = bank;
+ }
+ if (s->stage == 2 && gh_enemy_mixed_is_cem00_entry(r, work->room) &&
+     (r->dependency_kind == 0x213 || r->dependency_kind == 0x217 || r->dependency_kind == 0x20e ||
+      r->dependency_kind == 0x211 || (r->dependency_kind >= 0x270 && r->dependency_kind <= 0x274) ||
+      r->dependency_kind == 0x244 || r->dependency_kind == 0x21c)) {
+   if (!s->effects) {
+     s->frontier = 0x305758;
+     return GH_ACTOR_MODEL_UNSUPPORTED;
+   }
+   for (unsigned slot = 0; slot < (r->dependency_kind == 0x21c ? 2u : 1u); ++slot) {
+     gh_effect_view *view = slot ? &s->second_effect_bank : &s->effect_bank;
+     if (view->bytes)
+       continue;
+     const size_t directory = r->dependency_kind == 0x211   ? 0x2448
+                              : r->dependency_kind == 0x244 ? 0x35c8
+                              : r->dependency_kind == 0x21c
+                                  ? (slot ? 0x10a4 : 0x1db0)
+                                  : (r->dependency_kind >= 0x270 ? 0x2150 : 0x2f10);
+     gh_bundle_entry member;
+     if (resource->kind != constructed_kind ||
+         gh_enemy_resource_directory_entry(resource, directory, "EFF", &member)) {
+       s->frontier = 0x2027a0;
+       return GH_ACTOR_MODEL_BOUNDS;
+     }
+     const gh_effect_view bank = {member.bytes, member.size};
+     const gh_effect_status error =
+         gh_game_effects_register_mixed_00305758(s->effects, r->dependency_kind, slot, bank);
+     if (error) {
+       s->frontier = s->effects->frontier ? s->effects->frontier : 0x305758;
+       return error == GH_EFFECT_UNSUPPORTED ? GH_ACTOR_MODEL_UNSUPPORTED : GH_ACTOR_MODEL_BOUNDS;
+     }
+     *view = bank;
+   }
  }
  if(s->stage==2&&r200&&(r->object_kind==0x206||r303||r302)){
   /* 20268C registers63;21C adds72;202750 registers D0 then9E for278. */
@@ -161,23 +211,32 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
           s->request.dependency_kind == 0x264 || s->request.dependency_kind == 0x275)
            ? gh_game_effects_release_boss_00305778(s->effects, s->request.dependency_kind, 0,
                                                    s->effect_bank)
+       : (s->request.object_kind == 0x213 || s->request.object_kind == 0x270 ||
+          s->request.object_kind == 0x211 ||
+          (s->request.object_kind == 0x244 &&
+           (s->request.dependency_kind == 0x244 || s->request.dependency_kind == 0x21c)))
+           ? gh_game_effects_release_mixed_00305778(s->effects, s->request.dependency_kind, 0,
+                                                    s->effect_bank)
+       : s->request.dependency_kind == 0x247 && s->request.object_kind == 0x214
+           ? gh_game_effects_release_247_00305778(s->effects, s->effect_bank)
        : s->request.dependency_kind == 0x246
-           ? gh_game_effects_release_278_00305778(s->effects,1,s->effect_bank)
+           ? gh_game_effects_release_278_00305778(s->effects, 1, s->effect_bank)
        : s->request.dependency_kind == 0x26a
            ? gh_game_effects_release_26a_00305778(s->effects, s->effect_bank)
        : s->request.dependency_kind == 0x20c
            ? gh_game_effects_release_20c_00305778(s->effects, s->effect_bank)
-       : s->request.dependency_kind == 0x242 ? gh_game_effects_release_em42_00305778(s->effects, s->effect_bank)
+       : s->request.dependency_kind == 0x242
+           ? gh_game_effects_release_em42_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x209 && s->request.object_kind == 0x209)
            ? gh_game_effects_release_em09_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x225 &&
           (s->request.object_kind == 0x20d || s->request.object_kind == 0x21e ||
-           s->request.object_kind == 0x225 || s->request.object_kind == 0x21d || s->request.object_kind == 0x242 || s->request.object_kind==0x23a))
+           s->request.object_kind == 0x225 || s->request.object_kind == 0x21d ||
+           s->request.object_kind == 0x242 || s->request.object_kind == 0x23a))
            ? gh_game_effects_release_21a_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x21a || s->request.dependency_kind == 0x21e ||
           s->request.dependency_kind == 0x249 || s->request.dependency_kind == 0x248 ||
-          s->request.dependency_kind == 0x21b ||
-          s->request.dependency_kind == 0x21d)
+          s->request.dependency_kind == 0x21b || s->request.dependency_kind == 0x21d)
            ? gh_game_effects_release_21a_00305778(s->effects, s->effect_bank)
        : (s->request.dependency_kind == 0x250 || s->request.dependency_kind == 0x251)
            ? gh_game_effects_release_250_00305778(s->effects, s->effect_bank)

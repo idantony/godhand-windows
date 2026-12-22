@@ -1,4 +1,5 @@
 #include "game_enemy_3031.h"
+#include "ema8_timer_cue_fixture.inc"
 #include "game_actor_model_trans.h"
 #include "game_actor_render.h"
 static unsigned later_special_kind;
@@ -624,6 +625,7 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
         C(word(p + 0x2f4) == 0x10c00u && hp->motion.blend_frames == 10 &&
           hp->motion.motion.offset == word(heavy + 0xd8) &&
           hp->motion.sequence_offset == word(heavy + 0xdc));
+      check_ema8_timer_cue(disc,hv,&eb.effects_2ad.storage);
       /* Explicit reaction components on each true MD0/1/2 actor. The last
        * attacker is genuinely empty; no fake player/contact is inserted. */
       for (unsigned sub = 0; sub < 2; sub++) {

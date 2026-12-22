@@ -164,12 +164,16 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
         const unsigned fixed_row =
-            later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206)
+            later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206 ||
+                               (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207)
                 ? later_recovery_row(dependency, substate6c, 0)
                 : 0;
         const size_t required =
             fixed_row        ? fixed_row + 8
-            : later_recovery ? (later_recovery_row(dependency, substate6c, 0) == 0x13f0 ? 0x13f8 : 0x3f4)
+            : later_recovery ? (dependency == 0x20e                                       ? 0x2fd4
+                                : (dependency == 0x213 || dependency == 0x217)            ? 0x2fb4
+                                : later_recovery_row(dependency, substate6c, 0) == 0x13f0 ? 0x13f8
+                                                                                          : 0x3f4)
             : (r400_wait || shield_wait)                              ? 0x13f8
             : late_wait                                               ? (dependency == 0x264   ? 0x33c0u
                                                                          : dependency == 0x260 ? 0x31e4u
@@ -281,12 +285,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 /* Arena EM03 and the twins (43AF28/2C -> 23C92C) reach
                  * 23D134 with t1=0. 2A85B8 releases the old SEQ. */
                 /* 23C348 and23D13C both pass t1=0 for dep0250/0251. */
-                em50_recovery || boss || (arena && r103_arena_em03(runtime->entry)) || unarmed_em00 ||
+                !(later_recovery && gh_enemy_mixed_is_cem00_entry(&runtime->entry->request,work->room)) &&
+                (em50_recovery || boss || (arena && r103_arena_em03(runtime->entry)) || unarmed_em00 ||
                     em0c_6c || devil || md2_wait || exchanged_6c ||
                     !(r200_recovery || r204_carrier || common_6b || r101_em00_recovery || r101_em02_6b ||
                       r101_em0f || r101_side_unarmed_6c || r101_em03_recovery || r102_em00_6b ||
                       r102_em03_6b || em50_recovery || em27_recovery || gate_em0a || r105 || stamp8_6c ||
-                      r102_em00_6c || r102_armed_6c || r102_area11_6c || arena || west_step));
+                      r102_em00_6c || r102_armed_6c || r102_area11_6c || arena || west_step)));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

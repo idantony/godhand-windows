@@ -11,10 +11,17 @@ static int r203_arrival_owner(const gh_enemy202_move*s,const uint8_t*p)
 }
 static int r203_held_shield(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(word(p+0x564)!=0x21c||!r203_arrival_owner(s,p)||half(p+0x640)!=2)return 0;
- const gh_enemy_timers *t=&s->enemy->timers;
- return !word(p+0x6f0)&&!t->loose&&!t->room_weapon_handle&&gh_enemy_entry_model_requests_weapon(s->runtime.motion->b.model,0x366)&&
-    gh_registered_equipment_owner(&s->enemy->entry,gh_enemy_timers_held_weapon(t),0x366);
+  if (word(p + 0x564) != 0x21c || half(p + 0x640) != 2)
+    return 0;
+  const gh_enemy_entry *e = s->enemy ? &s->enemy->entry : NULL;
+  const int mixed = e && e->b.work->room == 0x803 && gh_enemy_mixed_is_cem00_entry(&e->request, 0x803) &&
+                    registered_stage6_owner(s, p);
+  if (!r203_arrival_owner(s, p) && !mixed)
+    return 0;
+  const gh_enemy_timers *t = &s->enemy->timers;
+  return !word(p + 0x6f0) && !t->loose && !t->room_weapon_handle &&
+         gh_enemy_entry_model_requests_weapon(s->runtime.motion->b.model, 0x366) &&
+         gh_registered_equipment_owner(&s->enemy->entry, gh_enemy_timers_held_weapon(t), 0x366);
 }
 /*213C74 and213E48 return the same issued EM1C approach to2705D8.
  * 435568 ->2137F0 selects EM06's10C0/10C4. The left

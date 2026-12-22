@@ -340,8 +340,11 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
         s->weapon->kind == 0x366 &&
         (parent_kind == 0x21a || parent_kind == 0x21c || parent_kind == 0x21e || parent_kind == 0x22f ||
          parent_kind == 0x21d || parent_kind == 0x22c || parent_kind == 0x24c ||
-         ((parent_kind==0x21b||parent_kind==0x22d)&&parent_model->work&&parent_model->enemy_entry&&
-          gh_enemy_stage5_is_cem00_entry(&parent_model->enemy_entry->request,parent_model->work->room))) &&
+         (parent_kind == 0x22e && parent_model->enemy_entry && parent_model->work &&
+          gh_enemy_mixed_is_cem00_entry(&parent_model->enemy_entry->request, parent_model->work->room)) ||
+         ((parent_kind == 0x21b || parent_kind == 0x22d) && parent_model->work &&
+          parent_model->enemy_entry &&
+          gh_enemy_stage5_is_cem00_entry(&parent_model->enemy_entry->request, parent_model->work->room))) &&
         gh_enemy_entry_model_requests_weapon(parent_model, 0x366) &&
         parent == &parent_model->enemy_entry->object.view;
     const int weapon3b7=(s->weapon->kind==0x3b7||s->weapon->kind==0x379)&&

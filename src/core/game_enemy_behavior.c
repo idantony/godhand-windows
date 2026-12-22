@@ -115,92 +115,146 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
       if (runtime_dependency == rows[i].dependency)
         memcpy(p + 0x17b8, rows[i].choices, 6);
   }
+  if (gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) {
+    static const struct {
+      uint16_t dep;
+      uint8_t choices[6];
+    } rows[] = {
+        {0x20d, {2, 2, 0, 1, 0, 2}}, {0x21d, {1, 1, 0, 1, 0, 1}}, {0x22e, {2, 2, 0, 1, 0, 2}},
+        {0x207, {2, 2, 0, 1, 0, 1}}, {0x217, {2, 2, 2, 1, 2, 2}}, {0x20e, {2, 1, 0, 1, 0, 2}},
+        {0x213, {2, 3, 2, 1, 2, 2}}, {0x211, {2, 2, 0, 0, 0, 2}}, {0x244, {1, 3, 2, 1, 0, 1}},
+        {0x21a, {1, 1, 0, 1, 0, 1}}, {0x22c, {2, 2, 0, 1, 0, 2}}, {0x21c, {2, 3, 0, 1, 0, 2}},
+        {0x270, {0, 0, 0, 0, 0, 1}}, {0x271, {0, 0, 0, 0, 0, 1}}, {0x272, {0, 0, 0, 0, 0, 1}},
+        {0x273, {0, 0, 0, 0, 0, 1}}, {0x274, {0, 0, 0, 0, 0, 1}},
+    };
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i)
+      if (runtime_dependency == rows[i].dep)
+        memcpy(p + 0x17b8, rows[i].choices, 6);
+  }
   s->stage=1;
  }
- if(s->stage==1){unsigned room=(uint16_t)e->b.work->room;if(room>=0x803&&room<=0x805){s->frontier=0x274140;return GH_ACTOR_MOTION_UNSUPPORTED;}
-  static const uint32_t factors[]={0x3f800000,0x3f99999a,0x3fb33333,0x3fcccccd,0x3ff33333,0x40066666,0x40133333,0x40200000};unsigned level=p[0x186b];
-  uint32_t speed=level>=2&&level<=8?factors[level-1]:factors[0];
-  if(r103_boss||r104_boss){
-   uint32_t flags=word(p,0x16d4)|0x1000u; /* 274140 */
-   memcpy(p+0x16d4,&flags,4);
-   if(e->request.dependency_kind==0x214){
-    /* R103 cold setup uses the first rank. Other rank products remain explicit. */
-    if(level!=1){s->frontier=0x2068a8;return GH_ACTOR_MOTION_UNSUPPORTED;}
-    speed=0x3fc00000;
+ if (s->stage == 1) {
+   unsigned room = (uint16_t)e->b.work->room;
+   if (room >= 0x803 && room <= 0x805 && !gh_enemy_mixed_is_cem00_entry(&e->request, room)) {
+     s->frontier = 0x274140;
+     return GH_ACTOR_MOTION_UNSUPPORTED;
    }
-  }
-  if(r200&&(dependency==0x208||dependency==0x20b||dependency==0x21c||dependency==0x278)){
-   /* 42F3D0 selects274140; 42F5B0 selects2.0 before the rank product. */
-   uint32_t flags=word(p,0x16d4)|0x1000u;memcpy(p+0x16d4,&flags,4);
-   speed+=0x00800000u; /* Exact positive finite binary32 multiplication by2. */
-  }
-  if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){
-   uint32_t flags=word(p,0x16d4)|0x1000u;memcpy(p+0x16d4,&flags,4);
-   const uint64_t product=(uint64_t)((speed&0x7fffff)|0x800000)*UINT64_C(0xa00000);
-   const unsigned normalized=(unsigned)(product>>47);
-   speed=((((speed>>23)&0xffu)+1u+normalized)<<23)|((uint32_t)(product>>(23+normalized))&0x7fffff);
-  }
-  const uint32_t runtime_dependency=word(p,0x564);
-  if (((gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) ||
-        gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) &&
-       (runtime_dependency == 0x22a || runtime_dependency == 0x24b)) ||
-      (gh_enemy_stage4_is_cem00_entry(&e->request, e->b.work->room) &&
-       (runtime_dependency == 0x24a || runtime_dependency == 0x22c || runtime_dependency == 0x22e)) ||
-      (gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) && runtime_dependency == 0x24d) ||
-      (runtime_dependency >= 0x227 && runtime_dependency <= 0x229) || (r200 && dependency == 0x20c) ||
-      (gh_enemy_stage3_is_cem00_entry(&e->request, e->b.work->room) &&
-       (runtime_dependency == 0x22b || runtime_dependency == 0x22f))) {
-    /* Original 227/228/229 branches206828/2068B8/206838 each select1.5
+   static const uint32_t factors[] = {0x3f800000, 0x3f99999a, 0x3fb33333, 0x3fcccccd,
+                                      0x3ff33333, 0x40066666, 0x40133333, 0x40200000};
+   unsigned level = p[0x186b];
+   uint32_t speed = level >= 2 && level <= 8 ? factors[level - 1] : factors[0];
+   if (r103_boss || r104_boss) {
+     uint32_t flags = word(p, 0x16d4) | 0x1000u; /* 274140 */
+     memcpy(p + 0x16d4, &flags, 4);
+     if (e->request.dependency_kind == 0x214) {
+       /* R103 cold setup uses the first rank. Other rank products remain explicit. */
+       if (level != 1) {
+         s->frontier = 0x2068a8;
+         return GH_ACTOR_MOTION_UNSUPPORTED;
+       }
+       speed = 0x3fc00000;
+     }
+   }
+   if (r200 && (dependency == 0x208 || dependency == 0x20b || dependency == 0x21c || dependency == 0x278)) {
+     /* 42F3D0 selects274140; 42F5B0 selects2.0 before the rank product. */
+     uint32_t flags = word(p, 0x16d4) | 0x1000u;
+     memcpy(p + 0x16d4, &flags, 4);
+     speed += 0x00800000u; /* Exact positive finite binary32 multiplication by2. */
+   }
+   if (gh_enemy252_is_r302_entry(&e->request, e->b.work->room)) {
+     uint32_t flags = word(p, 0x16d4) | 0x1000u;
+     memcpy(p + 0x16d4, &flags, 4);
+     const uint64_t product = (uint64_t)((speed & 0x7fffff) | 0x800000) * UINT64_C(0xa00000);
+     const unsigned normalized = (unsigned)(product >> 47);
+     speed = ((((speed >> 23) & 0xffu) + 1u + normalized) << 23) |
+             ((uint32_t)(product >> (23 + normalized)) & 0x7fffff);
+   }
+   const uint32_t runtime_dependency = word(p, 0x564);
+   if (((gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) ||
+         gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) &&
+        (runtime_dependency == 0x22a || runtime_dependency == 0x24b)) ||
+       (gh_enemy_stage4_is_cem00_entry(&e->request, e->b.work->room) &&
+        (runtime_dependency == 0x24a || runtime_dependency == 0x22c || runtime_dependency == 0x22e)) ||
+       (gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) && runtime_dependency == 0x24d) ||
+       (runtime_dependency >= 0x227 && runtime_dependency <= 0x229) || (r200 && dependency == 0x20c) ||
+       (gh_enemy_stage3_is_cem00_entry(&e->request, e->b.work->room) &&
+        (runtime_dependency == 0x22b || runtime_dependency == 0x22f))) {
+     /* Original 227/228/229 branches206828/2068B8/206838 each select1.5
     * before the same rank MUL.S. Preserve the existing explicit integer
     * binary32 reference, including its significand truncation. */
-    uint64_t product = (uint64_t)((speed & 0x7fffff) | 0x800000) * UINT64_C(0xc00000);
-    unsigned normalized = (unsigned)(product >> 47);
-    speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
-            ((uint32_t)(product >> (23 + normalized)) & 0x7fffff);
-  }
-  if (gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) {
-    if (runtime_dependency == 0x209)
-      speed = 0x3fc00000u;                  /*206BDC skips the rank product.*/
-    else if (runtime_dependency == 0x225) { /*206A78:1.65 times the original rank factor.*/
-      const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * UINT64_C(0xd33333);
-      const unsigned normalized = (unsigned)(product >> 47);
-      speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
-              ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
-    }
-  }
-  if (gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) &&
-      (runtime_dependency == 0x22d || runtime_dependency == 0x246)) {
-    /* Original206A38/206A18:1.5 before the same rank MUL.S. */
-    const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * UINT64_C(0xc00000);
-    const unsigned normalized = (unsigned)(product >> 47);
-    speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
-            ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
-  }
-  if (gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) {
-    /* 42F5B0:204 is2.0;23A/22B/243/24D 1.5;225 1.65;242 1.0 times rank. */
-    if (runtime_dependency == 0x204)
-      speed += 0x800000u;
-    else if (runtime_dependency != 0x242) {
-      const uint64_t factor = runtime_dependency == 0x225 ? UINT64_C(0xd33333) : UINT64_C(0xc00000);
-      const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * factor;
-      const unsigned normalized = (unsigned)(product >> 47);
-      speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
-              ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
-    }
-  }
-  const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
-  if(late){
-   /* 206770 retains bosses except EM6A outside R803..805. These
-    * 42F5B0 arms skip the rank product. EM56 rank eight overrides it. */
-   if(dependency!=0x26a){
-    uint32_t flags=word(p,0x16d4)|0x1000u;
-    memcpy(p+0x16d4,&flags,4);
+     uint64_t product = (uint64_t)((speed & 0x7fffff) | 0x800000) * UINT64_C(0xc00000);
+     unsigned normalized = (unsigned)(product >> 47);
+     speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+             ((uint32_t)(product >> (23 + normalized)) & 0x7fffff);
    }
-   speed=dependency==0x275?0x3f99999a:
-         dependency==0x256?(level==8?0x3fc00000:0x3f4ccccd):0x3f800000;
-  }
-  if(room==0x801||r104_boss)speed=0x3f800000;
-  if(r104_boss&&dependency==0x251&&!((const uint8_t *)e->b.work)[0x5b1])speed=0x40133333;memcpy(p+0x76c,&speed,4);s->stage=2;
+   if (gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room)) {
+     if (runtime_dependency == 0x209)
+       speed = 0x3fc00000u;                  /*206BDC skips the rank product.*/
+     else if (runtime_dependency == 0x225) { /*206A78:1.65 times the original rank factor.*/
+       const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * UINT64_C(0xd33333);
+       const unsigned normalized = (unsigned)(product >> 47);
+       speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+               ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
+     }
+   }
+   if (gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) &&
+       (runtime_dependency == 0x22d || runtime_dependency == 0x246)) {
+     /* Original206A38/206A18:1.5 before the same rank MUL.S. */
+     const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * UINT64_C(0xc00000);
+     const unsigned normalized = (unsigned)(product >> 47);
+     speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+             ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
+   }
+   if (gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) {
+     /* 42F5B0:204 is2.0;23A/22B/243/24D 1.5;225 1.65;242 1.0 times rank. */
+     if (runtime_dependency == 0x204)
+       speed += 0x800000u;
+     else if (runtime_dependency != 0x242) {
+       const uint64_t factor = runtime_dependency == 0x225 ? UINT64_C(0xd33333) : UINT64_C(0xc00000);
+       const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * factor;
+       const unsigned normalized = (unsigned)(product >> 47);
+       speed = ((((speed >> 23) & 0xffu) + normalized) << 23) |
+               ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
+     }
+   }
+   if (gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) {
+     if (room == 0x803 || runtime_dependency == 0x213 || runtime_dependency == 0x217 ||
+         runtime_dependency == 0x20e || runtime_dependency == 0x211 ||
+         (runtime_dependency >= 0x270 && runtime_dependency <= 0x274)) {
+       uint32_t flags = word(p, 0x16d4) | 0x1000u;
+       memcpy(p + 0x16d4, &flags, 4); /*274140 is exactly OR1000.*/
+     }
+     if (runtime_dependency == 0x211)
+       speed = 0x3f800000u; /*206BCC leaves a1=0.*/
+     else if (runtime_dependency == 0x244)
+       speed += 0x1000000u;
+     else if (runtime_dependency == 0x20e || runtime_dependency == 0x217)
+       speed += 0x800000u;
+     else if (runtime_dependency == 0x213 || runtime_dependency == 0x22e || runtime_dependency == 0x22c) {
+       const uint64_t product = (uint64_t)((speed & 0x7fffffu) | 0x800000u) * UINT64_C(0xc00000);
+       const unsigned normalized = (unsigned)(product >> 47);
+       speed = ((((speed >> 23) & 0xffu) + normalized + (runtime_dependency == 0x213 ? 1u : 0u)) << 23) |
+               ((uint32_t)(product >> (23 + normalized)) & 0x7fffffu);
+     }
+   }
+   const gh_late_boss *late = gh_late_boss_placement(&e->request, e->b.work->room);
+   if (late) {
+     /* 206770 retains bosses except EM6A outside R803..805. These
+    * 42F5B0 arms skip the rank product. EM56 rank eight overrides it. */
+     if (dependency != 0x26a) {
+       uint32_t flags = word(p, 0x16d4) | 0x1000u;
+       memcpy(p + 0x16d4, &flags, 4);
+     }
+     speed = dependency == 0x275   ? 0x3f99999a
+             : dependency == 0x256 ? (level == 8 ? 0x3fc00000 : 0x3f4ccccd)
+                                   : 0x3f800000;
+   }
+   if (room == 0x801 || r104_boss)
+     speed = 0x3f800000;
+   if (r104_boss && dependency == 0x251 && !((const uint8_t *)e->b.work)[0x5b1])
+     speed = 0x40133333;
+   memcpy(p + 0x76c, &speed, 4);
+   s->stage = 2;
  }
  /* 20A skips theoriginalspecialboss Cockpitregistration switch. */
  s->frontier=0x1fe218;e->frontier=s->frontier;return GH_ACTOR_MOTION_UNSUPPORTED;

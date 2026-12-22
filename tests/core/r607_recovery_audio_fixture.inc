@@ -187,6 +187,50 @@ static void verify_r607_recovery_audio(gh_disc *disc, gh_enemy_actor *a, const u
     C(rig.pcm == before + 1);
   }
   C(trials && trials < 32 && (rig.attacks & expected_mask) == expected_mask);
+  if (md2) {
+    static const struct {
+      unsigned row, state, blend, release, voices;
+    } clips[] = {{0x36c4, 0x14b00, 10, 1, 2},
+                 {0x3604, 0x11500, 10, 1, 4},
+                 {0x365c, 0x11500, 10, 1, 5},
+                 {0x3678, 0x11500, 10, 1, 1},
+                 {0x36d0, 0x15b00, 0, 0, 2}};
+    unsigned combat_cases = 0;
+    for (unsigned clip = 0; clip < 5; clip++)
+      for (unsigned hot = 0; hot < (clip == 1 || clip == 2 || clip == 3 ? 2u : 1u); hot++) {
+        if (clip == 3 && dep != 0x243)
+          continue;
+        *a = *old;
+        memcpy(p, raw, a->entry.object.view.size);
+        a->entry.b.banks = rig.banks;
+        a->b.entry.banks = rig.banks;
+        put(p + 0x2f4, clips[clip].state & 0xffffu);
+        p[0x17c3] = 0;
+        gh_actor_motion_call call = {0};
+        const unsigned row = clips[clip].row;
+        C(!gh_actor_motion_call_open_parameters_002a8578(&call, m, &b, word(b.resource + row),
+                                                         word(b.resource + row + 4 + 4 * hot), 0,
+                                                         clips[clip].blend, 0, clips[clip].release) &&
+          !gh_actor_motion_call_step_002a8578(&call) && call.complete);
+        p[0x2f6] = 1;
+        const unsigned before = rig.pcm;
+        for (unsigned frame = 0; frame < 160 && rig.pcm - before < clips[clip].voices; frame++) {
+          int ended = 0;
+          uint32_t pc = 0;
+          const gh_actor_motion_status status =
+              gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+          if (status)
+            fprintf(stderr, "R607 combat dep%X row%X hot%u frame%u pcm%u status%d pc%X\n", dep, row, hot,
+                    frame, rig.pcm - before, status, pc);
+          C(!status);
+        }
+        C(rig.pcm - before == clips[clip].voices);
+        combat_cases++;
+      }
+    C(combat_cases == (dep == 0x243 ? 8u : 6u));
+    printf("PASS R607 EM42/43 grab4B/5B and normal/Heat 15 real C1/SEQ local voices (%u cases)\n",
+           combat_cases);
+  }
   C(!gh_enemy_se_banks_destroy(rig.banks));
   gh_se_voice_destroy(rig.voices);
   gh_audio_output_destroy(rig.output);
