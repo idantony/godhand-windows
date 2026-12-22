@@ -791,7 +791,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
             s->reaction_resource_offset=(p[0x2f6]?0xa10u:0x9f8u)+8u*(draw%3u);
         else if(r70219&&(gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b)))
             s->reaction_resource_offset=(p[0x2f6]?0x16c0u:0x16b0u)+8u*(draw&1u);
-        else if(r70219&&gh_stage7_take19_em25(&motion->b))
+        else if(r70219&&(gh_stage7_take19_em25(&motion->b)||gh_r600_md4_take19(&motion->b)))
             s->reaction_resource_offset=p[0x2f6]?(draw%3u==1?0x1290:0x1288):0x1270+8u*(draw%3u);
         else if(late19&&word(p+0x564)==0x21f)
             s->reaction_resource_offset=(p[0x2f6]?0x16c0:0x16b0)+8u*(draw&1u);
@@ -1069,7 +1069,7 @@ static int registered_r702_take19_wall(const gh_enemy202_move *s, const uint8_t 
   }
   if (p[0x2f6] == 2) {
     const unsigned base = gh_stage7_take19_em24(&m->b)   ? 0x16b0
-                          : gh_stage7_take19_em25(&m->b) ? 0x1270
+                          : (gh_stage7_take19_em25(&m->b)||gh_r600_md4_take19(&m->b)) ? 0x1270
                                                         : 0x548;
     return completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
            (bound_recovery_row(s, base) || bound_recovery_row(s, base + 8) ||
@@ -1213,6 +1213,28 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x2519bc,GH_ACTOR_MOTION_BOUNDS);
+        /* R803's phase4 follows the completed primary wall call in this
+         * same native continuation. 2519DC issues a NEW recovery C1.
+         * A completed primary call is a receipt, not the next invocation:
+         * discard only that completed cursor before the genuine release/
+         * bind. Keep suspended recovery calls and completed retries intact. */
+        if (r702_wall &&
+            (gh_r803_native_take19_binding(&motion->b) || gh_r803_em1c_take19_binding(&motion->b)) &&
+            call->active && call->complete &&
+            (call->motion_offset != word(resource->bytes + row) ||
+             call->candidate_offset != word(resource->bytes + row + 4))) {
+          const size_t prior = gh_r702_19_wall_row(&motion->b, 0);
+          if (!prior || p[0x2f6] != 4 || call->current != motion ||
+              !completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) ||
+              !gh_r702_pair(&motion->b, motion->motion.offset, motion->sequence_offset, prior) ||
+              call->next.model != motion->b.model || call->next.resource != resource->bytes ||
+              call->next.resource_bytes != resource->file_extent ||
+              call->motion_offset != motion->motion.offset ||
+              call->candidate_offset != motion->sequence_offset || call->start_frame_bits ||
+              call->blend_frames != 3 || call->flags != 2u * p[0x17c3] || !call->release_previous)
+            return stop(s, 0x2519bc, GH_ACTOR_MOTION_UNSUPPORTED);
+          *call = (gh_actor_motion_call){0};
+        }
         if(!call->active){
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),

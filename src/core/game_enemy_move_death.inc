@@ -34,7 +34,9 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
           (unsigned)s->reaction_resource_offset + 4, 0, 5, 2u * p[0x17c3], 1))
     return 1;
   return half(p + 0x2f4) == 2 && !p[0x2f6] && s->death_phase <= 2 &&
-         gh_enemy_r702_em24_body_death_entry(s->enemy);
+         (gh_enemy_r702_em24_body_death_entry(s->enemy) ||
+          ((gh_r803_em1c_take19_binding(&m->b) || gh_r803_native_take19_binding(&m->b)) &&
+           gh_enemy_r702_body_retained(s->enemy)));
 }
 
 #include "game_enemy_move_r702_armed_body_death.inc"
@@ -1309,7 +1311,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             const size_t required = r70219&&gh_r605_em11_resource(&motion->b)?0xf74:
                                     r70219&&gh_stage7_take19_md2(&motion->b)?0xb4c:
                                     r70219 && (gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b))   ? 0x17c0
-                                    : r70219 && gh_stage7_take19_em25(&motion->b) ? 0x13a0
+                                    : r70219 && (gh_stage7_take19_em25(&motion->b)||gh_r600_md4_take19(&motion->b)) ? 0x13a0
                                     : em65                                       ? 0x3820
                                     : late19         ? (word(p + 0x564) == 0x21f ? 0x17c0 : 0xb4c)
                                     : r200_stamp0    ? 0x13a0
@@ -1337,7 +1339,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             } else if (md3) {
               /* 25ED00 selects one of the original 020F rows without a draw. */
               s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0xf6c : 0xf64;
-            } else if (r200_stamp0 || (r70219 && gh_stage7_take19_em25(&motion->b))) {
+            } else if (r200_stamp0 || (r70219 && (gh_stage7_take19_em25(&motion->b)||gh_r600_md4_take19(&motion->b)))) {
               /* Dependency 021A uses 25F02C and EM1A's death row pair. */
               s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0x1398 : 0x1390;
             } else if (em0a || em03) {

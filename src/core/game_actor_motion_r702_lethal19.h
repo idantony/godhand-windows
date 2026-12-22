@@ -12,6 +12,13 @@
 /* Both20C and24F use43E860->24FA18,43EA40->2502A8 and
  *443CA0->25EE6C. R805 keeps its own registered EM4F resource,
  *occurrence and EMS certificate; only the original row family is shared. */
+/* REL13C8 EM0D MD4 keeps21A or its real TXE22C, separate from
+ *the MD0/201 reinforcement. Original recoil/death tables share EM1A rows. */
+static inline int gh_r600_md4_take19(const gh_actor_motion_bindings *b)
+{
+  return gh_r600_reinforcement_resource(b) && (gh_r702_word(b->model->root.bytes + 0x564) == 0x21a ||
+                                               gh_r702_word(b->model->root.bytes + 0x564) == 0x22c);
+}
 static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
 {
   return gh_r702_md2_binding(b) || gh_r805_em4f_attack_binding(b);
@@ -20,7 +27,7 @@ static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
   if (gh_r605_em11_resource(b)||gh_r802_take19_binding(b)||
-      (gh_r600_reinforcement_resource(b)&&gh_r702_word(b->model->root.bytes+0x564)==0x201))
+      gh_r600_reinforcement_resource(b))
     return 1;
   if (gh_r805_em4f_attack_binding(b))
     return 1;
@@ -87,7 +94,7 @@ static inline int gh_r702_19_recoil_parameters(const gh_actor_motion_bindings *b
       return gh_r702_pair(b, motion, sequence, 0x16c0) || gh_r702_pair(b, motion, sequence, 0x16c8);
     return 0;
   }
-  if (gh_stage7_take19_em25(b)) {
+  if (gh_stage7_take19_em25(b) || gh_r600_md4_take19(b)) {
     if (blend == 2 && p[0x2f6] <= 2)
       return gh_r702_pair(b, motion, sequence, 0x1270) || gh_r702_pair(b, motion, sequence, 0x1278) ||
              gh_r702_pair(b, motion, sequence, 0x1280);
@@ -124,7 +131,7 @@ static inline int gh_r702_19_landing_tail(const gh_actor_motion *m)
           : (gh_stage7_take19_em24(&m->b) || gh_r702_em09_binding(&m->b))
               ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x16c0) ||
                  gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x16c8))
-          : gh_stage7_take19_em25(&m->b)
+          : (gh_stage7_take19_em25(&m->b) || gh_r600_md4_take19(&m->b))
               ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1288) ||
                  gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1290))
               : (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x560) ||

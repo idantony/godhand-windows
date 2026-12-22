@@ -104,9 +104,12 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
   /*338/340 is also the original standing death after an authenticated
    *player Take. The common guard above already requires either the body
    *receipt or the retained player ledger and matching resource witness. */
-  if (body_plain)
-    return body || gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x338) ||
-           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x340);
+  /*Standing338/340 is an additional terminal pair. Do not return false
+   *here for the same MD0's falling370..388 family: it must reach the
+   *original shared terminal pair test below (s4188/4198:388). */
+  if (body_plain && (body || gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x338) ||
+                     gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x340)))
+    return 1;
   if(body_md2)return body||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xb3c)||
     gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xb44);
   if (e->request.dependency_kind == 0x224)

@@ -7749,6 +7749,7 @@ static int gh_r702_plain19_forward_grab(const gh_actor_motion *m, const uint8_t 
 #include "game_enemy_damage_r702_armed_body_retained.inc"
 /*262750's falling body Give survives the sender's HP debit. Both typed
  * actors and the retained dead sender C1 must still belong to this room. */
+static int gh_r702_em1e19_locomotion(const gh_actor_motion *, const uint8_t *);
 static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                        const gh_title_player_view *source)
 {
@@ -7795,6 +7796,9 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
                  *remain mandatory below, including after the HP debit. */
                 ((retired || (!half(p + 0x2f4) && p[0x2f6] <= 2 && !p[0x2f7])) &&
                  gh_r702_pair(&m->b, mot, seq, 0x3c88));
+    /*Falling Give2E can interrupt the same registered home/forward/
+     *chase C1 as Take19. Full emitted Give5/source/ledger checks follow. */
+    if((em24||em25)&&gh_r702_em1e19_locomotion(m,retired?NULL:p))matched=1;
     /* In waves two and four the preceding EM01 can fall into the
      * following EM25 during 213EA8 or before it replaces the idle C1. */
     if (em25 && (e->request.entry_number == 4 || e->request.entry_number == 10) &&

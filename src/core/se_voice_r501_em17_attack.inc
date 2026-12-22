@@ -14,7 +14,7 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
     return 0;
   const unsigned family = dep==0x217?0u:dep==0x216?1u:dep==0x202?2u:3u, base = (uint16_t)v->requested_program,
                  selected = (uint16_t)v->info.program;
-  if ((base != 4 && base != 6) || v->variants != (base == 4 ? 1u : 0u) || selected < base ||
+  if ((base != 4 && base != 6) || v->variants != (base == 4 || dep == 0x203 ? 1u : 0u) || selected < base ||
       selected > base + v->variants)
     return 0;
   static const struct {
@@ -79,7 +79,12 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
                  6,
                  {0x22a0005u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10185u,
                   0x400u, 0xffffu, 0x0u},
-                 {0x5b60u, 0x2b11u, 0x5fcb80ffu, 0x0u}}};
+                 {0x5b60u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {3,
+                 7,
+                 {0x22a0006u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10085u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x7700u, 0x2b11u, 0x5fcb80ffu, 0x0u}}};
   unsigned i;
   for (i = 0; i < sizeof(sounds) / sizeof(sounds[0]); i++)
     if (sounds[i].family == family && sounds[i].program == selected)

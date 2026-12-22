@@ -304,12 +304,15 @@ extern "C" gh_id_error gh_mc_renderer_queue_view(gh_mc_renderer *r,const gh_id_r
             command.id.z_known=true;
         }
         const bool single_boss=view->base->resource_number==3&&view->base->id==0&&bank==6&&depth==5;
-        if((view->base->resource_number==7||single_boss)&&job->entry->kind==0&&
-           job->consumer_address==0x2aaef0){
-            // Chapter map 1640E8 and single-boss Trans 13CF20 call 2AAC28,
-            // which writes zero to its local draw environment +30.
-            command.id.z=0;
-            command.id.z_known=true;
+        // R501's resource 18h submits sprites, digits and room labels together.
+        // 2AAC78 clears local +30 before 2AAEF0 and 2AAFF0 share it.
+        const bool cannon = view->base->resource_number == 0x18;
+        if ((view->base->resource_number == 7 || single_boss || cannon) && job->entry->kind == 0 &&
+            job->consumer_address == 0x2aaef0) {
+          // Chapter map 1640E8 and single-boss Trans 13CF20 call 2AAC28,
+          // which writes zero to its local draw environment +30.
+          command.id.z = 0;
+          command.id.z_known = true;
         }
         if(job->entry->kind==1){gh_id_texture_quad digits[10];size_t n=0;gh_id_error e=gh_id_number_prepare(view->manager,view->base,job->entry,digits,10,&n,&r->status.frontier);if(e)return e;
             if(n!=1){r->status.frontier=0x2c70a8;return GH_ID_UNSUPPORTED;}command.kind=CommandKind::NUMBER;command.number=digits[0];}
@@ -457,7 +460,8 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_rende
         for(size_t i=0;i<n;i++){
             QueuedCommand command;command.kind=CommandKind::NUMBER;command.number=digits[i];
             command.id={*view,*view->base,*job->entry,job->entry_index,job->consumer_address};
-            if(view->base->resource_number==7&&job->consumer_address==0x2aaff0)
+            if ((view->base->resource_number==7 || view->base->resource_number==0x18) &&
+                job->consumer_address==0x2aaff0)
                 command.id.z_known=true; /* Same local +30 through 2AAFF0. */
             r->queued.push_back(command);
         }

@@ -8361,6 +8361,12 @@ static int r702_take19_critical_birth(const struct voice *v)
   const gh_actor_motion *motion = m ? m->motion_owner : NULL;
   const int r702 = motion && gh_r702_native_binding(&motion->b);
   const int em09 = motion && gh_r702_em09_binding(&motion->b);
+  /*Give2A retains SEQ100 with original power10. Same271D5C phase17
+   *producer and retained source/resource ledger own the CORE01 sequence. */
+  const int wake2a = s && r702 && gh_r702_plain_binding(&motion->b) && s->damage.effect == 0x2a &&
+                     s->player && s->player->bytes && s->player->size >= 0x1685 &&
+                     w(s->player->bytes + 0x2f4) == 0x01010401u && w(s->player->bytes + 0x15f4) == 0x20u;
+
   const int em1f =
       e && m->work && m->work->room == 0x703 && gh_enemy_entry_is_em1f_combatant(e) &&
       m == &e->initialize.model.model && !e->initialize.model.occurrence && m->part_count == 29 &&
@@ -8370,13 +8376,13 @@ static int r702_take19_critical_birth(const struct voice *v)
       v->requested_program != 1 || !v->direct_request || !v->source_owner || v->part_index != -1 ||
       s->runtime.entry != e || s->runtime.motion != motion || !s->enemy || &s->enemy->entry != e ||
       motion->b.model != m || !gh_enemy_entry_model_has_registered_resource(m) || s->stage != 2 ||
-      s->damage.phase != 17 || !s->damage.reacted || s->damage.effect != 0x19 ||
+      s->damage.phase != 17 || !s->damage.reacted || (s->damage.effect != 0x19 && !wake2a) ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player) ||
       !gh_actor_motion_matches_enemy_call(e, motion, 2, 1, 0))
     return 0;
   const uint8_t *p = m->root.bytes;
   return w(p + 0x2f4) == 0x301u && !h(p + 0x54a) && !h(p + 0x2f6) && (h(p + 0x3ac) & 0x100u) &&
-         w(p + 0x17b4) == 20 && h(p + 0x17ca) == 10 && w(p + 0x54c) == 0x40400000u;
+         w(p + 0x17b4) == (wake2a?10u:20u) && h(p + 0x17ca) == 10 && w(p + 0x54c) == 0x40400000u;
 }
 
 #include "game_actor_motion_r803_em2c_take19.h"
