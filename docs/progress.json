@@ -2,6 +2,92 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T19:40:59.028966+00:00",
+    "full_verification_source": "9e9bf62323514ebad1368b6dbe7daf0276400e98",
+    "replay_source": "9e9bf62323514ebad1368b6dbe7daf0276400e98",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Full checks and two CPU replays on the same revision. Separate private Windows captures cover the cannon result and the R803 battle. Interaction callbacks include doors. HP transitions may count the same enemy several times.",
+    "assisted_route": {
+      "start": "R200",
+      "final_room": "R100",
+      "runs": 2,
+      "ticks": 48000,
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "door_callbacks": 30,
+      "rejected_or_missing_door_callbacks": [],
+      "direct_jumps": [],
+      "bypassed_modules": [],
+      "room_flag_writes": 15,
+      "forced_reinforcement_clears": [
+        {
+          "room": "R600",
+          "after": "60000000"
+        }
+      ],
+      "consecutive_zero_hp": 43,
+      "projectile_placements": 0,
+      "room_resets": 28,
+      "r702_hp_reductions": 12,
+      "r803_hp_reductions": 3,
+      "forced_clears": {
+        "R501": 4
+      },
+      "cannon": {
+        "fire_requests": 18,
+        "hits": 15,
+        "award": 2500
+      },
+      "audio_exit_prefix": 529,
+      "assistance": "Scripted input, positioning and player protection, task and lever setup, HP edits, room controls, timing and RNG controls, suppressed transformations in R504, R702 and R804, four guards cleared in R501 and reinforcement clear in R600."
+    },
+    "focused_checks": {
+      "windows_cannon": {
+        "verified_ticks": [
+          725,
+          3352
+        ],
+        "award_on_screen": 2500,
+        "capture_count": 8
+      },
+      "windows_r803": {
+        "verified_ticks": [
+          709,
+          1289
+        ],
+        "capture_count": 8,
+        "enemy_hp": 1
+      },
+      "longer_windows_probe": {
+        "source": "9e9bf62323514ebad1368b6dbe7daf0276400e98",
+        "room": "R501",
+        "tick": 4146,
+        "renderer_frontier": "0015C928",
+        "phase": "fade"
+      },
+      "windows_panel_depth_fix": {
+        "verified_ticks": [
+          725,
+          4632
+        ],
+        "capture_count": 8,
+        "forced_guards": 4,
+        "scope": "Follow-up renderer change after the full suite on 9e9bf623. Rebuilt the main executable and ran a matched Windows/CPU replay."
+      }
+    }
+  },
+  "milestone_697ecf3b": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T18:47:08.951206+00:00",
     "full_verification_source": "697ecf3b234f6b86017b4b68b8c7bdd30407fe3f",
     "replay_source": "697ecf3b234f6b86017b4b68b8c7bdd30407fe3f",

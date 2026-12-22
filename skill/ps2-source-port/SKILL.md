@@ -730,6 +730,19 @@ separately from adjacent positive-to-zero HP transitions. The masks refer
 to placement rows. A room can contain dormant or optional placements.
 Neither number measures how many fights a player can finish.
 
+For progression, run short checkpoint variants with 1 HP on live enemies
+and scripted attacks. Keep separate full-HP samples for surviving hits.
+Verify who took the final hit and watch the actual death, cleanup and gate
+callback. Record each edit by actor and match adjacent samples in the same
+room visit. A forced clear invalidates previous observations. Test alternate
+timings from the same checkpoint before launching an entire route.
+
+If replays diverge, compare the first changed frame and the preceding audio
+exit samples. A voice that ends a frame later can shift a later encounter.
+For private tests, replay a recorded exit schedule only while the real device
+is ready at the required tick. Fail on an unready device. Keep fades in the
+trace and capture readable frames on both sides of the transition.
+
 On every assisted exit, review `door_observations` and
 `unmasked_without_samples`. An indexed jump can bypass a locked gate.
 `positive_hp_stamps` describes the last sampled active tick before the

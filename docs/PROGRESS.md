@@ -6,6 +6,57 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="cannon"></a>
+## Cannon results and the R803 fight / 炮战结算与 R803 三人战
+
+Two 48,000-tick CPU replays at `9e9bf623` ran from R200 through the
+ending and back to R100. They used different combat inputs at R803.
+Each recorded 30 successful door or interaction callbacks, no direct door
+jumps, no replacement room scripts and no enemy rows marked dead in
+advance. Both recorded 43 positive-to-zero HP transitions. Repeated
+enemies can contribute more than once.
+
+In each run, a controller script sent 18 fire requests. Original projectiles
+scored 15 hits and the game awarded 2,500 GOLD. The tests set up the ship
+and lever, then forced the four guards out after the battle. At R803 they
+reduced three live opponents to 1 HP. Hits and death processing ran for
+all three. Neither replay forced that encounter to end.
+
+The runs also used positioning, player protection, HP reductions for the
+12 R702 enemies, a reinforcement clear in R600, 15 room flag writes,
+28 resets and three controls to suppress random transformations. They
+replayed 529 audio exit observations through the approach to R702.
+
+Separate muted Windows captures on development builds showed the
+cannon tally and cutscene, with matching CPU state at ticks 725–3352,
+and the R803 encounter at ticks 709–1289. The R803 capture ends before
+unloading. A longer Windows run at `9e9bf623` rendered through the cannon
+cutscene and stopped during a fade at tick 4146 (`0015C928`). After restoring
+depth for the middle-boss panel, the follow-up Windows build matched
+the CPU from tick 725 through tick 4632 and presented all eight captures.
+That graphics test still forced the four guards out.
+These runs do not establish continuous Windows play through the game.
+
+在 `9e9bf623` 上，两条从 R200 开始的无画面辅助回放各运行 48,000 帧，
+经过结局返回 R100。两条路线在 R803 采用不同的战斗输入，各完成 30 次门和机关回调，
+没有直接跳门、替换房间脚本或提前标记敌人死亡。各记录到 43 次血量从正数降至零，
+同一名敌人可能重复计入。
+
+两条路线都通过控制器脚本发出 18 次开火指令，原弹道命中 15 次，结算 2500 GOLD。
+测试设置了船和拉杆状态，在炮战后强制清掉四名守卫。R803 的三名敌人登场后被降到
+1 血，随后通过命中和死亡流程结束战斗，未在该房间强制清敌。
+
+其他辅助包括定位、玩家保护、给 R702 的 12 名敌人降血、清掉 R600 增援、
+改写 15 次房间标记、重置 28 次房间状态和 3 次抑制随机变身。进入 R702 前，
+两次回放均匹配了 529 条音频退出时序记录。
+
+单独的 Windows 静音测试已显示炮战结算、过场和 R803 三人战。炮战第 725–3352 帧、
+三人战第 709–1289 帧的状态与各自的无画面对照一致。三人战截图测试在卸载房间前结束。
+在 `9e9bf623` 上延长炮战回放后，画面在过场后的第 4146 帧淡出时停下
+（`0015C928`）。补齐小头目血条的绘制深度后，后续 Windows 构建从第 725 帧到
+第 4632 帧与无画面对照一致，8 个截图点都通过。这条图形测试仍强制清除了四名守卫。
+完整 Windows 连续通关仍待验证。
+
+<a id="cannon-previous"></a>
 ## R501 cannon and assisted campaign / R501 炮战与辅助通关测试
 
 The R200 replay at `697ecf3b` ran through the ending and returned to R100

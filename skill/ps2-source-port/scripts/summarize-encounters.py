@@ -321,8 +321,8 @@ class PrivateAssistanceChecks:
         self.rows = {key: [] for key in (
             "checkpoint_join_controls", "room_reset_controls", "private_action_dispatches",
             "r501_cannon_inputs", "r501_cannon_hits", "r501_cannon_results",
-            "r501_cannon_assists",
-            "checkpoint_ready_mismatches", "r803_battle_clear_controls",
+            "r501_cannon_assists", "r501_hp_controls", "r501_zero_alive_observations",
+            "checkpoint_ready_mismatches", "r803_battle_clear_controls", "r803_hp_controls",
             "r501_battle_clear_controls", "r501_victory_controls", "r501_lever_controls",
             "r501_event_skip_controls", "r501_task_slot_controls", "scripted_room_inputs",
             "scripted_rel_inputs", "sweep_hp_controls", "sweep_aim_controls",
@@ -383,6 +383,33 @@ class PrivateAssistanceChecks:
             return emit("checkpoint_ready_mismatches", tick=bounded(m[1]), source=bounded(m[2]),
                         rng=bounded(m[3]), expected_rng=bounded(m[4]),
                         clock=bounded(m[5]), expected_clock=bounded(m[6]))
+        if line.startswith((b"QA_R501_ENEMY_HP1", b"QA_R501_BATTLE_NATIVE_CLEAR")):
+            name, _, payload = line.partition(b" ")
+            obj = json.loads(payload)
+            clear = name == b"QA_R501_BATTLE_NATIVE_CLEAR"
+            fields = {"room", "work_clock"}
+            fields.update({"native_alive"} if clear else {"stamp", "dependency", "before", "after", "state"})
+            if (not isinstance(obj, dict) or set(obj) != fields or
+                    not all(type(v) is int and 0 <= v <= 0xffffffff for v in obj.values()) or
+                    obj["room"] != 0x501):
+                raise ValueError(f"invalid R501 battle control on line {number}")
+            if clear:
+                if obj["native_alive"] != 0:
+                    raise ValueError(f"live enemies at R501 clear on line {number}")
+                return emit("r501_zero_alive_observations", room="R501", clock=obj["work_clock"])
+            deps = (0x217, 0x202, 0x203, 0x216)
+            if (obj["stamp"] >= len(deps) or obj["dependency"] != deps[obj["stamp"]] or
+                    not 1 <= obj["before"] <= 0x7fff or obj["after"] != 1):
+                raise ValueError(f"invalid R501 spawn edit on line {number}")
+            # The guards can be assigned 1 HP before their first sampled frame.
+            # Their stamps are reused across events. Never infer a kill or attach
+            # a prior handle from the earlier group on the strength of this edit.
+            return emit("r501_hp_controls", room="R501", stamp=obj["stamp"], clock=obj["work_clock"],
+                        before=obj["before"], applied=1, dependency=obj["dependency"])
+        if line.startswith(b"QA_R803_LOW_HP"):
+            m = match(rb"QA_R803_LOW_HP id=(\d+) before=(\d+) applied=1")
+            return emit("r803_hp_controls", room="R803", stamp=bounded(m[1], 2),
+                        before=bounded(m[2], 5000, 1), applied=1)
         if line.startswith(b"QA_R803_FORCE_BATTLE_CLEAR"):
             m = match(rb"QA_R803_FORCE_BATTLE_CLEAR count=(\d+)")
             return emit("r803_battle_clear_controls", room="R803", live_before=bounded(m[1], 64))
@@ -483,6 +510,7 @@ def audit(lines):
     previous = {}
     hits = []
     hp_assisted_instances, hp_assisted_transitions = set(), []
+    pending_spawn_hp = {}
     jumps = []
     bypassed_modules, scripted_poses = [], []
     room_flag_writes, forced_reinforcement_clears = [], []
@@ -507,17 +535,28 @@ def audit(lines):
                 previous.clear()
                 tracking.clear()
                 hp_assisted_instances.clear()
+                pending_spawn_hp.clear()
                 sample_key, live_stamps = None, set()
                 player.pending = None
             elif kind in ("room_reset_controls", "r501_battle_clear_controls",
                           "r501_victory_controls", "r803_battle_clear_controls"):
                 # Resets and forced clears invalidate the prior HP samples in this room.
                 target = int(row["room"][1:], 16)
+                pending_spawn_hp = {key: value for key, value in pending_spawn_hp.items() if key[0] != target}
                 previous = {key: sample for key, sample in previous.items() if key[0] != target}
                 tracking = {key: edit for key, edit in tracking.items() if key[0] != target}
                 hp_assisted_instances = {key for key in hp_assisted_instances if key[0] != target}
                 if sample_key and sample_key[0] == target:
                     sample_key, live_stamps = None, set()
+            elif kind == "r803_hp_controls" and row["before"] > row["applied"]:
+                # HUD setup edits three actors before any one of them is sampled again.
+                if sample_key and sample_key[0] == 0x803:
+                    _, prior_tick, epoch = sample_key
+                    candidates = [key for key, value in previous.items()
+                                  if key[:2] == (0x803, epoch) and key[3] == row["stamp"]
+                                  and value == (prior_tick, row["before"])]
+                    if len(candidates) == 1:
+                        pending_spawn_hp[candidates[0]] = prior_tick + 1, row
             elif kind == "sweep_hp_controls" and row["before"] > row["applied"]:
                 candidates = [key for key, (tick, hp) in previous.items()
                               if f"R{key[0]:03X}" == row["room"] and key[3] == row["stamp"]
@@ -690,6 +729,11 @@ def audit(lines):
                     edit["observed_tick"] = tick
                     tracking[key] = edit
                     hp_assisted_instances.add(key)
+            if key in pending_spawn_hp:
+                expected_tick, edit = pending_spawn_hp.pop(key)
+                if tick == expected_tick and hp == edit["applied"]:
+                    edit["observed_tick"] = tick
+                    hp_assisted_instances.add(key)
             observed.setdefault(room, set()).add(stamp)
             samples[room] += 1
             if key in previous:
@@ -698,6 +742,7 @@ def audit(lines):
                     raise ValueError(f"out-of-order enemy on line {line_number}")
                 if tick != last + 1 or hp > old_hp:
                     tracking.pop(key, None)
+                    hp_assisted_instances.discard(key)
                 if tick == last + 1 and old_hp > 0 and hp == 0:
                     if key in tracking:
                         tracking.pop(key)["zero_tick"] = tick

@@ -303,11 +303,15 @@ extern "C" gh_id_error gh_mc_renderer_queue_view(gh_mc_renderer *r,const gh_id_r
             command.id.z=65535;
             command.id.z_known=true;
         }
-        const bool single_boss=view->base->resource_number==3&&view->base->id==0&&bank==6&&depth==5;
+        // 1406C4 and 1406F4 draw the middle-boss bars and backdrop
+        // through 2AAC28. Its local +30 is zeroed at 2AAC78 before
+        // 2C5EA8 fetches Z for each vertex of the textured strip.
+        const bool boss_panel=(view->base->resource_number==3 || view->base->resource_number==0x0d) &&
+            view->base->id==0 && bank==6 && depth==5;
         // R501's resource 18h submits sprites, digits and room labels together.
         // 2AAC78 clears local +30 before 2AAEF0 and 2AAFF0 share it.
         const bool cannon = view->base->resource_number == 0x18;
-        if ((view->base->resource_number == 7 || single_boss || cannon) && job->entry->kind == 0 &&
+        if ((view->base->resource_number == 7 || boss_panel || cannon) && job->entry->kind == 0 &&
             job->consumer_address == 0x2aaef0) {
           // Chapter map 1640E8 and single-boss Trans 13CF20 call 2AAC28,
           // which writes zero to its local draw environment +30.

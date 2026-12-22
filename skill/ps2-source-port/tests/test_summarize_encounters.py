@@ -70,6 +70,39 @@ class PrivateR501AssistanceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit([invalid])
 
+    def test_simultaneous_hp_edits_require_a_matching_live_instance(self):
+        before = [actor(1, 100 + i, room=0x803, stamp=i, handle=i + 1) for i in range(3)]
+        edits = [f"QA_R803_LOW_HP id={i} before={100+i} applied=1".encode() for i in range(3)]
+        def frame(tick, hp):
+            return [actor(tick, hp, room=0x803, stamp=i, handle=i + 1) for i in range(3)]
+        report = audit(before + edits + frame(2, 1) + frame(3, 0))
+        self.assertEqual(len(report["hp_assisted_transitions"]), 3)
+        self.assertEqual([v["observed_tick"] for v in report["r803_hp_controls"]], [2] * 3)
+        self.assertFalse(report["r803_battle_clear_controls"])
+        for rows in (frame(3, 1) + frame(4, 0), frame(2, 1) + frame(3, 20) + frame(4, 0),
+                     frame(2, 1) + frame(4, 1) + frame(5, 0)):
+            self.assertFalse(audit(before + edits + rows)["hp_assisted_transitions"])
+        for bad in (b"id=3 before=1 applied=1", b"id=1 before=0 applied=1", b"id=2 before=20 applied=0"):
+            with self.assertRaises(ValueError):
+                audit([b"QA_R803_LOW_HP " + bad])
+
+    def test_guard_spawn_and_zero_alive_events_are_not_kills_or_door_callbacks(self):
+        def edit(**changes):
+            obj = dict(room=1281, work_clock=83804, stamp=1, dependency=514, before=170, after=1, state=256)
+            obj.update(changes)
+            return b"QA_R501_ENEMY_HP1 " + json.dumps(obj).encode()
+        clear = b'QA_R501_BATTLE_NATIVE_CLEAR {"room":1281,"work_clock":84104,"native_alive":0}'
+        rows = [actor(1, 170, room=0x501), edit(), actor(2, 0, room=0x501, handle=101), clear]
+        report = audit(rows)
+        self.assertEqual(report["r501_hp_controls"][0]["before"], 170)
+        self.assertEqual(report["r501_zero_alive_observations"][0]["clock"], 84104)
+        self.assertFalse(report["r501_battle_clear_controls"])
+        self.assertEqual((report["consecutive_zero_hp"], report["door_attempts"]), (0, 0))
+        for bad in (edit(stamp=4), edit(dependency=535), edit(before=False), edit(after=0),
+                    clear.replace(b'":0}', b'":1}')):
+            with self.assertRaises(ValueError):
+                audit([bad])
+
     def test_clear_cannot_lend_stale_live_samples_to_a_door(self):
         state = b"QA_NATIVE_STATE " + json.dumps(dict(tick=1, room=0x501, state=4)).encode()
         report = audit([actor(1, 170, room=0x501), state,
