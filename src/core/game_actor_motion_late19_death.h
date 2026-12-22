@@ -5,7 +5,7 @@ static inline int gh_late19_death_binding(const gh_actor_motion_bindings *b)
 {
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  if (!e || (!gh_r804_entry_binding(b) && !gh_em1f_recoil_effect_resource(m)) ||
+  if (!e || !m->root.bytes || m->root.size <= 0x17c3 || (!gh_r804_entry_binding(b) && !gh_em1f_recoil_effect_resource(m)) ||
       b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
       b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
       b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)

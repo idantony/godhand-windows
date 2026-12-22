@@ -9,9 +9,33 @@
 #include <stdlib.h>
 #include <string.h>
 #include <fenv.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t rd(const uint8_t*p){uint32_t x;memcpy(&x,p,4);return x;}
 static void wr(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
+static void check_short_actor_flags(void)
+{
+#ifdef _WIN32
+  SYSTEM_INFO info;
+  GetSystemInfo(&info);
+  const size_t page = info.dwPageSize;
+  C(page >= 0x1000);
+  uint8_t *region = VirtualAlloc(NULL, 2 * page, MEM_RESERVE, PAGE_NOACCESS);
+  C(region && VirtualAlloc(region, page, MEM_COMMIT, PAGE_READWRITE) == region);
+  gh_actor_model model = {0};
+  gh_boot_work work = {0};
+  work.room = 0x606;
+  model.root.bytes = region + page - 0x1000;
+  model.root.size = 0x1000;
+  gh_actor_motion_bindings binding = {.model = &model, .work = &work};
+  /* The next page is inaccessible. Reading the enemy mirror at +17C3
+  * on an unrelated model must fail this test even on a clean heap. */
+  C(gh_actor_motion_begin_flags(&binding) == 0x40u);
+  C(VirtualFree(region, 0, MEM_RELEASE));
+#endif
+}
 static void check_forward_evade_seek(void){
  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;
  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));
@@ -247,15 +271,70 @@ static void em02_zero_blend(const gh_bundle *room,const uint8_t *data,size_t n,c
  }
  puts("PASS original EM02 MD1 rows630/5C0/370/378/380/388 flags0/2: zero-blend recoil, HP0 landing blend3 and four death blend5 poses, real mirrored root/paired rotations, mirror bit retained");
 }
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n,em_n;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*em=load(d,"em/em02.dat",&em_n);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t *elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_disc_close(d);gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));
- check_forward_evade_seek();em02_zero_blend(&room,em,em_n,elf,en);em02_bit8_steps(&room,em,em_n,elf,en);em00_stamp8_bit8_steps(&room,em,em_n,elf,en);free(em);free(elf);
- gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));gh_boot_work work={0};gh_actor_model model={0};int original;
- C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready&&model.part_count==32); /* realmodel constructor prefix, not animation */
- gh_actor_motion_bindings b={.model=&model,.resource=data,.resource_bytes=n,.work=&work};gh_actor_motion state={0};size_t motion=rd(data+0x28),seq=rd(data+0x2c);
- C(gh_actor_motion_begin_002a8578(&state,&b,motion,seq,0)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x306200); /* cold570 zero genuinely needs effectservice */
- raw[0x570]=raw[0x571]=255;wr(model.parts[0].bytes+0x100,0x3f800000);wr(model.parts[0].bytes+0x154,0);wr(model.parts[0].alias_d0,0x42c80000);
- C(gh_actor_motion_begin_002a8578(&state,&b,motion,seq,0)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x152448&&state.detail==18&&state.stage==5&&!state.complete);
- C(!rd(model.parts[0].bytes+0x100)&&rd(model.parts[0].bytes+0x110)==0x3f800000&&rd(model.parts[0].alias_d0)!=0x42c80000&&rd(raw+0x444)==rd(raw+0x5a8)&&!rd(raw+0x428)&&!rd(raw+0x42c));
- C(state.caches[0].method==1&&state.caches[0].next_frame>0&&state.caches[0].first_value!=0);uint32_t before=rd(model.parts[0].alias_d0);wr(model.parts[0].alias_d0,0x42c80000);C(gh_actor_motion_begin_002a8578(&state,&b,motion,seq,0)==GH_ACTOR_MOTION_UNSUPPORTED&&state.detail==18&&rd(model.parts[0].alias_d0)==0x42c80000);wr(model.parts[0].alias_d0,before);
- gh_actor_motion_bindings foreign=b;foreign.resource=data+1;C(gh_actor_motion_begin_002a8578(&state,&foreign,motion,seq,0)==GH_ACTOR_MOTION_BUSY);
- C(!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(r);free(data);puts("PASS actualPL00 motionbinding same32parts, trueeffect306200 frontier, real158198 pose reset/1595F8 decodedcaches/152448 flags then actualIKpart18 frontier; no sampledpose completion claim");return 0;}
+int main(int argc, char **argv)
+{
+  check_short_actor_flags();
+  C(argc == 2);
+  gh_disc *d;
+  C(!gh_disc_open(argv[1], &d));
+  size_t rn, n, em_n;
+  uint8_t *r = load(d, "st1/r100.dat", &rn), *data = load(d, "pl/pl00.dat", &n),
+          *em = load(d, "em/em02.dat", &em_n);
+  size_t en = (size_t)gh_disc_boot_elf_size(d);
+  uint8_t *elf = malloc(en);
+  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
+  gh_disc_close(d);
+  gh_bundle room, bundle;
+  gh_bundle_entry md, texture;
+  C(!gh_bundle_open(r, rn, &room) && !gh_bundle_open(data, n, &bundle) &&
+    !gh_bundle_find(&bundle, "MD", 0, &md) && !gh_bundle_find(&bundle, "TM3", 0, &texture));
+  check_forward_evade_seek();
+  em02_zero_blend(&room, em, em_n, elf, en);
+  em02_bit8_steps(&room, em, em_n, elf, en);
+  em00_stamp8_bit8_steps(&room, em, em_n, elf, en);
+  free(em);
+  free(elf);
+  gh_heap *heap;
+  C(!gh_heap_create(16 * 1024 * 1024, &heap));
+  gh_room_pools pools = {0};
+  C(!gh_game_room_pools_initialize_002a5d80(&pools, &room, heap));
+  uint8_t raw[GH_TITLE_PLAYER_BYTES] = {0};
+  gh_title_player_view view;
+  C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &view));
+  gh_boot_work work = {0};
+  gh_actor_model model = {0};
+  int original;
+  C(gh_actor_model_initialize_00149738(&model, &view, &work, &pools, &md, &texture, 0, 0,
+                                       GH_STATIC_BINARY32_REFERENCE,
+                                       &original) == GH_ACTOR_MODEL_UNSUPPORTED &&
+    model.parts_ready && model.part_count == 32); /* realmodel constructor prefix, not animation */
+  gh_actor_motion_bindings b = {.model = &model, .resource = data, .resource_bytes = n, .work = &work};
+  gh_actor_motion state = {0};
+  size_t motion = rd(data + 0x28), seq = rd(data + 0x2c);
+  C(gh_actor_motion_begin_002a8578(&state, &b, motion, seq, 0) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    state.frontier == 0x306200); /* cold570 zero genuinely needs effectservice */
+  raw[0x570] = raw[0x571] = 255;
+  wr(model.parts[0].bytes + 0x100, 0x3f800000);
+  wr(model.parts[0].bytes + 0x154, 0);
+  wr(model.parts[0].alias_d0, 0x42c80000);
+  C(gh_actor_motion_begin_002a8578(&state, &b, motion, seq, 0) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    state.frontier == 0x152448 && state.detail == 18 && state.stage == 5 && !state.complete);
+  C(!rd(model.parts[0].bytes + 0x100) && rd(model.parts[0].bytes + 0x110) == 0x3f800000 &&
+    rd(model.parts[0].alias_d0) != 0x42c80000 && rd(raw + 0x444) == rd(raw + 0x5a8) && !rd(raw + 0x428) &&
+    !rd(raw + 0x42c));
+  C(state.caches[0].method == 1 && state.caches[0].next_frame > 0 && state.caches[0].first_value != 0);
+  uint32_t before = rd(model.parts[0].alias_d0);
+  wr(model.parts[0].alias_d0, 0x42c80000);
+  C(gh_actor_motion_begin_002a8578(&state, &b, motion, seq, 0) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    state.detail == 18 && rd(model.parts[0].alias_d0) == 0x42c80000);
+  wr(model.parts[0].alias_d0, before);
+  gh_actor_motion_bindings foreign = b;
+  foreign.resource = data + 1;
+  C(gh_actor_motion_begin_002a8578(&state, &foreign, motion, seq, 0) == GH_ACTOR_MOTION_BUSY);
+  C(!gh_actor_model_release(&model) && !gh_game_room_pools_release(&pools) && !gh_heap_destroy(heap));
+  free(r);
+  free(data);
+  puts(
+      "PASS actualPL00 motionbinding same32parts, trueeffect306200 frontier, real158198 pose reset/1595F8 decodedcaches/152448 flags then actualIKpart18 frontier; no sampledpose completion claim");
+  return 0;
+}

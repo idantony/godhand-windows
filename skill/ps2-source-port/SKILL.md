@@ -730,6 +730,16 @@ separately from adjacent positive-to-zero HP transitions. The masks refer
 to placement rows. A room can contain dormant or optional placements.
 Neither number measures how many fights a player can finish.
 
+For a late boss, keep one room checkpoint and run three independent cases.
+Lock player HP for repeated hits, lower player HP for death and retry, then
+lower boss HP to one and send ordinary attack input. Time presses from active
+room entry so earlier changes in RNG or load time do not shift the fight.
+Keep all adjustments in the private harness. Check `boss_hp_reductions` for
+the observed edit and a later zero on the same continuously sampled slot-zero
+actor. Verify retirement, room change and the next active frame separately.
+A forced result, an HP change and a successful door callback each establish
+different facts. Stop injecting input after the intended attack window.
+
 Review `unmasked_without_samples` before reporting an encounter. A fast
 exit can skip its activation even when the mask is zero. Check
 `observed_by_room` for actual stamp IDs and sample counts. Count visits

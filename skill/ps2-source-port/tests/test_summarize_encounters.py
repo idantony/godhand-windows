@@ -21,6 +21,24 @@ class EncounterSummaryTests(unittest.TestCase):
         return b"QA_NATIVE_STATE " + json.dumps(
             dict(tick=tick, room=0x203, state=phase, player=[hp])).encode("ascii")
 
+    def test_boss_reduction_requires_a_continuous_instance(self):
+        edit = b"LAB_BOSS_HP room=203 before=4000 applied=1"
+        prefix = [actor(1, 4000, stamp=0), edit, actor(2, 1, stamp=0)]
+        good = audit(prefix + [actor(3, 1, stamp=0), actor(4, 0, stamp=0)])
+        self.assertEqual(good["boss_hp_reductions"], [
+            dict(room="R203", before=4000, applied=1, observed_tick=2, zero_tick=4)])
+        self.assertEqual(good["forced_live_finishes"], [])
+        for suffix in ([actor(4, 0, stamp=0)], [actor(3, 0, stamp=0, handle=101)],
+                       [actor(3, 0, stamp=0, room_epoch=20)],
+                       [actor(3, 6, stamp=0), actor(4, 0, stamp=0)],
+                       [b"LAB_FINISH_LIVE room=203 frames=4 hp=1 state=001",
+                        actor(3, 0, stamp=0)]):
+            self.assertNotIn("zero_tick", audit(prefix + suffix)["boss_hp_reductions"][0])
+        mismatch = audit([actor(1, 3999, stamp=0), edit, actor(2, 1, stamp=0)])
+        self.assertNotIn("observed_tick", mismatch["boss_hp_reductions"][0])
+        with self.assertRaises(ValueError):
+            audit([actor(1, 4000), edit.replace(b"applied=1", b"applied=0")])
+
     def test_restart_requires_reload_and_fresh_enemy(self):
         rows = [actor(1, 88), self.lethal, self.state(2, 4, 0), self.state(3, 5, 0),
                 self.state(4, 3, 100), self.state(5, 4, 100)]

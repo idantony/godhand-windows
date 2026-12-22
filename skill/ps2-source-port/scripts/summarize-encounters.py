@@ -14,6 +14,9 @@ PLAYER_HIT = re.compile(rb"LAB_PL_HP room=([0-9a-fA-F]{1,4}) mode=([12]) before=
 STATE = b"QA_NATIVE_STATE "
 
 
+LOW_BOSS = re.compile(rb"LAB_BOSS_HP room=([0-9a-fA-F]{1,4}) before=(\d+) applied=(\d+)")
+
+
 class PlayerChecks:
     """Follow an assisted hit through observed death, teardown and same-room restart."""
 
@@ -76,10 +79,21 @@ def audit(lines):
     hits = []
     jumps = []
     forced = []
+    reductions = []
+    pending_boss = None
+    tracking = {}
     player = PlayerChecks()
     pending = None
     for line_number, line in enumerate(lines, 1):
-        if line.startswith(b"LAB_PL_HP "):
+        if line.startswith(b"LAB_BOSS_HP "):
+            match = LOW_BOSS.fullmatch(line.rstrip())
+            if not match or not 0 < int(match[3]) < int(match[2]) <= 65535:
+                raise ValueError(f"invalid boss HP reduction on line {line_number}")
+            pending_boss = dict(room=f"R{int(match[1], 16):03X}", before=int(match[2]),
+                                applied=int(match[3]))
+            reductions.append(pending_boss)
+            tracking.clear()
+        elif line.startswith(b"LAB_PL_HP "):
             player.hit(line, line_number)
         elif player.pending and line.startswith(STATE):
             player.state(line)
@@ -111,6 +125,8 @@ def audit(lines):
             pending.update(result=int(match[1]), pc=f"{int(match[2], 16):08X}")
             pending = None
         elif line.startswith(b"LAB_FINISH_LIVE "):
+            pending_boss = None
+            tracking.clear()
             player.pending = None
             match = FINISH.fullmatch(line.rstrip())
             if not match:
@@ -126,13 +142,26 @@ def audit(lines):
             player.epoch[room] = epoch
             player.confirm(room)
             key = (room, epoch, handle, stamp, dep)
+            # This hook changes slot zero. Require an observed before/after pair,
+            # then an unbroken sequence for the same live instance.
+            if pending_boss and stamp == 0:
+                edit = pending_boss
+                pending_boss = None
+                if (edit["room"] == f"R{room:03X}" and hp == edit["applied"] and
+                        previous.get(key) == (tick - 1, edit["before"])):
+                    edit["observed_tick"] = tick
+                    tracking[key] = edit
             observed.setdefault(room, set()).add(stamp)
             samples[room] += 1
             if key in previous:
                 last, old_hp = previous[key]
                 if tick <= last:
                     raise ValueError(f"out-of-order enemy on line {line_number}")
+                if tick != last + 1 or hp > old_hp:
+                    tracking.pop(key, None)
                 if tick == last + 1 and old_hp > 0 and hp == 0:
+                    if key in tracking:
+                        tracking.pop(key)["zero_tick"] = tick
                     hits.append(dict(room=f"R{room:03X}", tick=tick, stamp=stamp, dependency=dep))
             previous[key] = (tick, hp)
     if not previous and not seen and not jumps and not forced and not player.hits:
@@ -145,6 +174,7 @@ def audit(lines):
     return dict(masked_rows=sum(rows.values()), distinct_room_rows=len(seen),
                 masked_by_room={f"R{k:03X}": v for k, v in rows.most_common()},
                 forced_live_finishes=forced, door_attempts=len(jumps),
+                boss_hp_reductions=reductions,
                 player_hit_checks=player.hits,
                 same_room_restarts=sum("new_epoch" in hit for hit in player.hits),
                 failed_or_unanswered_doors=[row for row in jumps if row["result"] != 0],

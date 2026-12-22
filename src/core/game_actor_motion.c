@@ -871,7 +871,7 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
      (half(p+0x2f4)==0x0900&&p[0x2f7]<=2)||
      ((half(p+0x2f4)==0x0500||half(p+0x2f4)==0x0700||half(p+0x2f4)==0x1500)&&!p[0x2f7]));
  const unsigned stamp=p&&root->size>0x1650?half(p+0x640):0;
- const int r101_grenade=p&&root->size>0x17b7&&b->work&&b->work->room==0x101&&
+ const int r101_grenade=p&&root->size>0x17c3&&b->work&&b->work->room==0x101&&
     root->original_vtable214==0x4479c8&&half(p+0x2fe)==0x202&&rd(p+0x564)==0x20f&&p[0x1650]==6&&
     gh_enemy202_is_r101_em0f_stamp(stamp)&&!half(p+0x54a)&&rd(p+0x17b4)==50&&
     ((half(p+0x2f4)==0x0801&&p[0x2f7]==2)||
@@ -889,7 +889,9 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
  return (((gh_actor_motion_registered_em0a_recoil(b)||gh_actor_motion_registered_em0a_fall(b)||
       gh_actor_motion_registered_em0a_recover(b)||gh_actor_motion_registered_arena_recoil(b))&&p[0x17c3])||r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
       (gh_r804_lethal_recoil_binding(b)&&p[0x17c3])||
-      (gh_late19_death_binding(b)&&p[0x17c3])||(p[0x17c3]&&gh_late19_wall_row(b,0))||
+      /* Short actors also enter here. Authenticate a full enemy before reading
+       * its mirror byte, including during 284AF8 scenery setup. */
+      (p&&root->size>0x17c3&&p[0x17c3]&&(gh_late19_death_binding(b)||gh_late19_wall_row(b,0)))||
       gh_actor_motion_mirror_supported(b->model))?0x42u:0x40u;
 }
 
@@ -2394,7 +2396,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
 {
  if(!b||!b->model)return 0;
  if(gh_em1f_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
- if (b && b->model && b->model->root.bytes && b->model->root.bytes[0x2f4] == 1 &&
+ if (b->model->root.bytes && b->model->root.size > 0x17c3 && b->model->root.bytes[0x2f4] == 1 &&
      b->model->root.bytes[0x2f5] == 4) {
    const uint8_t *p = b->model->root.bytes;
    unsigned row = gh_late19_wall_row(b, p[0x2f6] >= 4);
