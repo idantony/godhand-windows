@@ -5,6 +5,55 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="cannon"></a>
+## R501 cannon and assisted campaign / R501 炮战与辅助通关测试
+
+The R200 replay at `697ecf3b` ran through the ending and returned to R100
+in 45,900 ticks. The route used the original R501 script, including the
+ship battle, events 5A and 5B and the exit to R503. All 30 door and
+interaction callbacks returned successfully. The trace recorded zero
+direct door jumps, substitute room scripts or placement rows marked
+defeated in advance. It recorded 40 positive-to-zero enemy HP transitions.
+A repeated enemy can contribute more than once.
+
+This CPU run used 15 projectile placements, 15 room flag writes and 28
+room resets. It also used scripted input and positioning, player protection,
+enemy HP edits, timing and encounter controls, forced clears in R501 and
+R803 and a reinforcement clear in R600. All 12 R702 opponents had their
+HP reduced during play. Ordinary play through the campaign remains unverified.
+
+A separate R501 checkpoint test aimed by computing stick and fire inputs.
+The game handled trajectories, collision and scoring. The trace recorded
+17 fire requests, 15 hits and a 2,500-point win. The test set up the ship
+and lever, then cleared four enemies after the win and reached R602 by
+tick 8,400. It kept the game's firing interval and projectile positions.
+
+The full checks on `697ecf3b` passed for 564 native tests, 23 optional
+tests and 11 Windows build targets. A Windows run then exposed an error
+when the reticle scale crossed zero. Revision `8c4597b2` keeps the texture
+coordinates attached to their corners as the reticle flips. Three focused
+tests passed. A muted Windows capture showed all 15 hits on the counter.
+A longer run stopped at tick 2,878 on a result message (`002AEAD0`).
+
+在 `697ecf3b` 版本中，从 R200 开始的辅助回放运行了 45,900 帧，经过结局回到 R100。
+R501 已执行原房间脚本，包括炮战、5A 和 5B 两段过场，以及通往 R503 的出口。
+30 次门和机关回调全部成功，没有直接跳门、替换房间脚本或预先标记敌人已死。
+日志记录到 40 次敌人血量从正数降至零，同一名敌人可能被重复统计。
+
+这次无画面测试移动了 15 次炮弹，改写了 15 次房间标记，重置了 28 次房间状态。
+测试还用了脚本输入、定位、玩家保护、敌人血量修改、时序和战斗控制，
+在 R501 和 R803 强制清敌，并清掉 R600 增援。R702 的 12 名敌人都在出场后被降血。
+普通操作连续通关仍待验证。
+
+单独从 R501 检查点测试时，工具只通过计算摇杆和开火输入来瞄准。
+原程序按原射速计算弹道、碰撞与得分。17 次开火指令带来 15 次命中，判胜并结算 2,500 分。
+这次测试设置了船和拉杆状态，胜利后强制清掉四名敌人，到第 8,400 帧已进入 R602。
+
+`697ecf3b` 通过了 564 项常规测试、23 项可选测试和 11 个 Windows 构建目标。
+Windows 测试随后发现准星缩放经过零点时会报错。`8c4597b2` 修复了翻转时的纹理坐标，
+通过了 3 项专项测试。Windows 静音测试画面已显示第 15 次命中，继续运行到
+第 2,878 帧时停在结算文字读取处（`002AEAD0`）。
+
 <a id="room-exits"></a>
 ## R505 hazards and stage six exits / R505 机关与第六关出口
 
@@ -524,7 +573,7 @@ Both lost all HP while idle, reached tick 37,690 and released their resources.
 * 回放使用了定位、血量与攻击控制、预设击败、开门与事件跳过、部分特效和声音跳过，
   以及结局控制。普通操作推进和连续画面、声音仍待验证。
 
-<a id="room-exits"></a>
+<a id="room-exits-122c1e29"></a>
 ## 2026-12-22 · Room exits and later encounters / 房间切换与后期战斗
 
 Revision `122c1e29` passed 554 standard and 23 optional native tests. All

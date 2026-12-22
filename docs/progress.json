@@ -2,6 +2,101 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T18:47:08.951206+00:00",
+    "full_verification_source": "697ecf3b234f6b86017b4b68b8c7bdd30407fe3f",
+    "replay_source": "697ecf3b234f6b86017b4b68b8c7bdd30407fe3f",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "The full suite and CPU route use the recorded full verification revision. A focused Windows replay includes the subsequent signed sprite fix. Door callbacks include interactions. HP transitions can include repeated actors.",
+    "assisted_route": {
+      "start": "R200",
+      "final_room": "R100",
+      "ticks": 45900,
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "door_callbacks": 30,
+      "rejected_or_missing_door_callbacks": [],
+      "direct_jumps": [],
+      "bypassed_modules": [],
+      "room_flag_writes": 15,
+      "forced_reinforcement_clears": [
+        {
+          "room": "R600",
+          "after": "60000000"
+        }
+      ],
+      "consecutive_zero_hp": 40,
+      "projectile_placements": 15,
+      "room_resets": 28,
+      "r702_hp_reductions": 12,
+      "forced_clears": {
+        "R501": 4,
+        "R803": 3
+      },
+      "assistance": "Scripted inputs and positioning, enemy HP changes, player protection, encounter and event controls, RNG and timing controls, room flags, lever activation, projectile placement, reinforcement and battle clears."
+    },
+    "focused_checks": {
+      "cannon": {
+        "start": "R501",
+        "final_room": "R602",
+        "ticks": 8400,
+        "final_frontier": "00000000",
+        "presentation": "CPU only",
+        "premarked_room_rows": 0,
+        "door_callbacks": 11,
+        "rejected_or_missing_door_callbacks": [],
+        "direct_jumps": [],
+        "bypassed_modules": [],
+        "room_flag_writes": 8,
+        "forced_reinforcement_clears": [
+          {
+            "room": "R600",
+            "after": "60000000"
+          }
+        ],
+        "consecutive_zero_hp": 3,
+        "fire_inputs": 17,
+        "hits": 15,
+        "award": 2500,
+        "forced_victory": false,
+        "projectile_placements": 0,
+        "assistance": "Private checkpoint, lever and slot controls, computed stick and fire inputs, forced post-battle clear of four enemies, R600 reinforcement clear and later room controls."
+      },
+      "windows_cannon": {
+        "room": "R501",
+        "renderer_source": "8c4597b24a5c1d3c510231770f067a28c38b1778",
+        "tests_passed": 3,
+        "muted": true,
+        "first_compared_tick": 725,
+        "final_compared_tick": 2802,
+        "capture_ticks": [
+          974,
+          1530,
+          1947,
+          2296,
+          2606,
+          2800
+        ],
+        "hits": 15,
+        "continued_run_stop": {
+          "tick": 2878,
+          "renderer_frontier": "002AEAD0",
+          "operation": "results text"
+        }
+      }
+    }
+  },
+  "milestone_a6ba5ea3": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T16:49:55.243277+00:00",
     "full_verification_source": "a6ba5ea313aeeb1f693289703c73ff4a101840a0",
     "replay_source": "a6ba5ea313aeeb1f693289703c73ff4a101840a0",

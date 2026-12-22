@@ -738,6 +738,53 @@ empty list covers only the actors sampled on that frame. Check scenario
 flags too. Skipping an entrance can suppress all spawns even with a zero
 defeat mask. Verify the destination and resource teardown independently.
 
+Record each intervention separately. For example, in God Hand R501
+`r501_battle_clear_controls` counts the actors alive just before a forced
+clear. `r501_victory_controls` records a forced ship victory. Use
+`r501_lever_controls`, `r501_event_skip_controls` and
+`r501_task_slot_controls` to disclose lever activation, skipped scenes
+and task initialization. Review the QA source for writes without a unique
+marker. Keep the original sequence of visits and interventions.
+
+A checkpoint join breaks HP continuity. Reset the affected room's HP
+history on a room reset or forced clear. Count original door callbacks
+separately from checkpoint joins, scripted inputs and private dispatches.
+Check the actual arrival and resource cleanup. A zero defeat mask can
+coexist with enemy HP reductions. Keep `hp_assisted_transitions` visible
+alongside the observed `consecutive_zero_hp` and review unmatched edits.
+
+For controller-only aiming, solve the flight from the live muzzle with
+the game's own velocity and gravity steps. Recompute against the moving
+target every frame. Drive the stick and fire input through the usual
+cooldown. Count fire requests, collision increments and awarded points
+separately. The last request can precede the winning hit by many frames.
+Check the log for forced outcomes or projectile edits before attributing
+a result to controller inputs. Record other room assists separately.
+
+A moved projectile can exercise the real collision, hit counter, end state
+and results screen. Group FIRE, PLACE and HIT by clock, slot and handle.
+Report placements as assisted. Verify unmodified trajectories separately.
+A wave triggered after a nonzero defeat mask remains an assisted visit.
+
+Treat any `checkpoint_ready_mismatches` entry as a timing or RNG change.
+Restart from the last unchanged room or an earlier full route. Extend both
+controller tapes together. Schedule confirm inputs by the age of the results
+screen when room timing can vary. Report a forced boss clear separately
+from lethal combat. After an object is detached or retired, refresh any
+borrowed views before later effects read them in the same tick.
+
+For a bounded replay, remove a copied peripheral tape only when all
+its events occur beyond the local stop tick. Keep original recordings
+intact. Check the process exit code, host report, first divergent tick,
+frame counts and renderer errors. An image can be valid even if a later
+frame or cleanup fails. When comparing a graphics run to a CPU run,
+record the exact source delta and compare all sampled game fields.
+
+In God Hand, `LAB_EVENT_CUT` identifies a table entry. Use the specific
+skip markers `LAB_SKIP_CUT_FX` and `LAB_AMBIENT_SKIP` to count bypassed
+effects. Review `unclassified_private_assistance` with the manifest to
+identify other controls and any mutations that lack trace markers.
+
 Report `room_flag_writes` and `forced_reinforcement_clears` even when
 the defeat mask is zero. Restore one original trigger at a time. Compare
 the first visit and the return visit because a single saved bit can

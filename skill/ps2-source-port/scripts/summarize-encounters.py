@@ -84,7 +84,7 @@ def wave_event(line, visits, number):
         return
     if line.startswith(b"LAB_WAVE_ADX "):
         return
-    if not visits or not ("start" in visits[-1] or visits[-1].get("natural_entry")):
+    if not visits or not ("start" in visits[-1] or "room_epoch" in visits[-1]):
         raise ValueError(f"wave event without start on line {number}")
     visit = visits[-1]
     live = re.fullmatch(rb"LAB_WAVE_LIVE (\d+) (\d+)", line)
@@ -98,7 +98,8 @@ def wave_event(line, visits, number):
         # normal death sequence. Only actor samples can establish a hit.
         if int(live[2]) == 0:
             visit.setdefault("marked_at_zero", []).append(stamp)
-    elif edit and int(edit[2]) < 12 and 1 < int(edit[3]) <= 65535:
+    elif (edit and int(edit[2]) < 12 and 1 < int(edit[3]) <= 65535
+          and not (visit.get("premarked_mask", 0) & (1 << int(edit[2])))):
         visit["reductions"].append(dict(tick=int(edit[1]), stamp=int(edit[2]), before=int(edit[3])))
     elif end:
         visit["marked"].append(11)
@@ -313,7 +314,165 @@ class KeyGateChecks:
         return [{k: value for k, value in v.items() if k not in hidden} for v in self.visits]
 
 
+class PrivateAssistanceChecks:
+    """Explicit private controls, distinct from HP observations and door attempts."""
+
+    def __init__(self):
+        self.rows = {key: [] for key in (
+            "checkpoint_join_controls", "room_reset_controls", "private_action_dispatches",
+            "r501_cannon_inputs", "r501_cannon_hits", "r501_cannon_results",
+            "r501_cannon_assists",
+            "checkpoint_ready_mismatches", "r803_battle_clear_controls",
+            "r501_battle_clear_controls", "r501_victory_controls", "r501_lever_controls",
+            "r501_event_skip_controls", "r501_task_slot_controls", "scripted_room_inputs",
+            "scripted_rel_inputs", "sweep_hp_controls", "sweep_aim_controls",
+            "player_health_assists", "effect_skip_controls", "ambient_skip_controls",
+            "event_effect_cut_observations", "unclassified_private_assistance")}
+
+    def event(self, line, number):
+        line = line.rstrip()
+        def emit(key, **row):
+            self.rows[key].append(row)
+            return key, row
+        def match(pattern):
+            value = re.fullmatch(pattern, line)
+            if not value:
+                raise ValueError(f"invalid private assistance on line {number}")
+            return value
+        def bounded(value, high=0xffffffff, low=0):
+            result = int(value)
+            if not low <= result <= high:
+                raise ValueError(f"private assistance out of range on line {number}")
+            return result
+        def room(value):
+            result = int(value, 16)
+            if not 0 < result <= 0xffff:
+                raise ValueError(f"invalid assistance room on line {number}")
+            return f"R{result:03X}"
+        if line.startswith(b"LAB_LONG103_STAGE2_JOIN"):
+            m = match(rb"LAB_LONG103_STAGE2_JOIN tick=(\d+) room=([0-9a-fA-F]{1,4})")
+            return emit("checkpoint_join_controls", tick=bounded(m[1]), reported_room=room(m[2]))
+        if line.startswith(b"LAB_RESET"):
+            m = match(rb"LAB_RESET target=([0-9a-fA-F]{1,4}) handle=(\d+) bytes=(\d+) old_enemies=(\d+)")
+            return emit("room_reset_controls", room=room(m[1]), handle=bounded(m[2]),
+                        bytes=bounded(m[3]), old_enemies=bounded(m[4], 64))
+        if line.startswith(b"QA_R501_BLIND_FIRE"):
+            m = match(rb"QA_R501_BLIND_FIRE clock=(\d+) hits=(\d+) flight=(\d+) "
+                      rb"error=\S+ pitch=\S+ yaw=\S+ stick=(\d+),(\d+)")
+            return emit("r501_cannon_inputs", clock=bounded(m[1]), hits=bounded(m[2], 15),
+                        flight=bounded(m[3]), x=bounded(m[4], 255), y=bounded(m[5], 255))
+        if line.startswith(b"QA_R501_BLIND_HIT"):
+            m = match(rb"QA_R501_BLIND_HIT clock=(\d+) before=(\d+) after=(\d+) handle=(\d+)")
+            before, after = bounded(m[2], 14), bounded(m[3], 15)
+            if after != before + 1:
+                raise ValueError(f"invalid cannon increment on line {number}")
+            return emit("r501_cannon_hits", clock=bounded(m[1]), before=before,
+                        after=after, handle=bounded(m[4]))
+        if line.startswith(b"QA_R501_BLIND_SCORE"):
+            m = match(rb"QA_R501_BLIND_SCORE clock=(\d+) hits=(\d+) won=(\d+) result=(\d+) award=(\d+)")
+            return emit("r501_cannon_results", clock=bounded(m[1]), hits=bounded(m[2], 15),
+                        won=bool(bounded(m[3], 1)), score=bounded(m[4]), award=bounded(m[5]))
+        if line.startswith(b"QA_R501_AUTO_CANNON_"):
+            m = match(rb"QA_R501_AUTO_CANNON_(FIRE|PLACE|HIT|BATTLE_END|CONFIRM) (\{.*\})")
+            data = json.loads(m[2])
+            if data.get("room") != 0x501 or type(data.get("work_clock")) is not int:
+                raise ValueError(f"invalid cannon control on line {number}")
+            return emit("r501_cannon_assists", stage=m[1].decode("ascii"), observation=data)
+        if line.startswith(b"PRIVATE_SIDE_READY_MISMATCH"):
+            m = match(rb"PRIVATE_SIDE_READY_MISMATCH local=(\d+) source=(\d+) mt=(\d+)/(\d+) clock=(\d+)/(\d+)")
+            return emit("checkpoint_ready_mismatches", tick=bounded(m[1]), source=bounded(m[2]),
+                        rng=bounded(m[3]), expected_rng=bounded(m[4]),
+                        clock=bounded(m[5]), expected_clock=bounded(m[6]))
+        if line.startswith(b"QA_R803_FORCE_BATTLE_CLEAR"):
+            m = match(rb"QA_R803_FORCE_BATTLE_CLEAR count=(\d+)")
+            return emit("r803_battle_clear_controls", room="R803", live_before=bounded(m[1], 64))
+        if line.startswith(b"QA_R501_FORCE_BATTLE_CLEAR"):
+            m = match(rb"QA_R501_FORCE_BATTLE_CLEAR count=(\d+)")
+            return emit("r501_battle_clear_controls", room="R501", live_before=bounded(m[1], 64))
+        if line.startswith(b"PRIVATE_R501_WIN"):
+            match(rb"PRIVATE_R501_WIN ship clear 15")
+            # The same marker also covers the later terminal-state override.
+            # It proves neither 15 cannon hits nor a native victory predicate.
+            return emit("r501_victory_controls", room="R501", forced_ship_count=15)
+        if line.startswith(b"PRIVATE_R501_PULL"):
+            match(rb"PRIVATE_R501_PULL open lever through original 1A4E00")
+            return emit("r501_lever_controls", room="R501", entry="001A4E00")
+        if line.startswith(b"QA_R501_SKIP_EVENT"):
+            m = match(rb"QA_R501_SKIP_EVENT (5[aAbB])")
+            return emit("r501_event_skip_controls", room="R501", event=m[1].decode().upper())
+        if line.startswith(b"PRIVATE_R501_SHIP_BIT"):
+            m = match(rb"PRIVATE_R501_SHIP_BIT bit=([01])")
+            return emit("r501_task_slot_controls", room="R501", word="task_slot68", value=int(m[1]))
+        if line.startswith((b"LAB_ROOM_PAD", b"LAB_REL_INPUT")):
+            m = match(rb"LAB_(ROOM_PAD|REL_INPUT) room=([0-9a-fA-F]{1,4}) tick=(\d+) (offset|age)=(\d+) mask=([0-9a-fA-F]{1,4})")
+            expected = b"offset" if m[1] == b"ROOM_PAD" else b"age"
+            if m[4] != expected:
+                raise ValueError(f"mismatched scripted input on line {number}")
+            key = "scripted_room_inputs" if m[1] == b"ROOM_PAD" else "scripted_rel_inputs"
+            return emit(key, room=room(m[2]), tick=bounded(m[3]),
+                        **{expected.decode(): bounded(m[5]), "mask": int(m[6], 16)})
+        if line.startswith(b"LAB_SWEEP_HP"):
+            m = match(rb"LAB_SWEEP_HP room=([0-9a-fA-F]{1,4}) t=(\d+) id=(\d+) hp=(\d+) set=1")
+            return emit("sweep_hp_controls", room=room(m[1]), tick=bounded(m[2]),
+                        stamp=bounded(m[3], 62), before=bounded(m[4], 5000, 1), applied=1)
+        if line.startswith(b"LAB_SWEEP_AIM"):
+            m = match(rb"LAB_SWEEP_AIM room=([0-9a-fA-F]{1,4}) t=(\d+) id=(\d+) gap=(\d+) attempt=(\d+)")
+            return emit("sweep_aim_controls", room=room(m[1]), tick=bounded(m[2]),
+                        stamp=bounded(m[3], 62), gap=bounded(m[4], 500), attempt=bounded(m[5], low=1))
+        if line.startswith(b"PRIVATE_ASSIST_HP"):
+            m = match(rb"PRIVATE_ASSIST_HP (\{.*\})")
+            row = json.loads(m[1])
+            keys = ("work_clock", "room", "hp_before", "hp_stock", "hp_after")
+            if (not isinstance(row, dict) or any(type(row.get(k)) is not int for k in keys)
+                    or row["hp_stock"] != 0 or row["hp_after"] != 1
+                    or not 0 < row["room"] <= 0xffff or not 0 <= row["hp_before"] <= 65535
+                    or not 0 <= row["work_clock"] <= 0xffffffff):
+                raise ValueError(f"invalid private health assist on line {number}")
+            return emit("player_health_assists", **row)
+        if line.startswith(b"LAB_SKIP_CUT_FX"):
+            m = match(rb"LAB_SKIP_CUT_FX room=([0-9a-fA-F]{1,4}) cut=(\d+) row=(\d+) class=([0-9a-fA-F]{1,2})")
+            kind = int(m[4], 16)
+            if kind >= 64:
+                raise ValueError(f"invalid skipped effect class on line {number}")
+            return emit("effect_skip_controls", room=room(m[1]), cut=bounded(m[2]),
+                        row=bounded(m[3]), effect_class=kind)
+        if line.startswith(b"LAB_AMBIENT_SKIP"):
+            m = match(rb"LAB_AMBIENT_SKIP room=([0-9a-fA-F]{1,4})")
+            return emit("ambient_skip_controls", room=room(m[1]))
+        if line.startswith(b"QA_GONDOLA_ACTION"):
+            match(rb"QA_GONDOLA_ACTION room=800 jump=7 event=328 handler=2c2138")
+            return emit("private_action_dispatches", room="R800", jump=7,
+                        event="0328", handler="002C2138")
+        if line.startswith(b"LAB_EVENT_CUT"):
+            m = match(rb"LAB_EVENT_CUT (\d+) rows=(\d+)")
+            # This is an observed effect-table index, NOT an event skip.
+            return emit("event_effect_cut_observations", cut=bounded(m[1]), rows=bounded(m[2]))
+        # Surface additional known control families and future AGENT helpers
+        # for review. Do not guess their effects or count them as victories.
+        suspicious = (b"AGENT_", b"LAB_SKIP_", b"LAB_FORCE_", b"LAB_ALL_CLEAR", b"LAB_CHEAT",
+                      b"LAB_FACTORY_BOSS_CLEAR", b"LAB_CLEAR_", b"LAB_ESCORT_HP", b"LAB_REPATH_HP",
+                      b"LAB_STOCK", b"LAB_REFILL_", b"LAB_RNG_ADVANCE", b"LAB_REL_MT", b"LAB_DEV_MT",
+                      b"LAB_MT203", b"LAB_MT_AFTER_EV07", b"LAB_FREEZE_POST", b"LAB_FROZEN_MOVE",
+                      b"LAB_SHIFT_INPUT", b"LAB_SHORT_700", b"LAB_EARLY_BOSS_WAIT", b"LAB_EM60_WAIT",
+                      b"PRIVATE_R103_BOSS_HP", b"PRIVATE_R104_BOSS_HP", b"PRIVATE_R104_RANK",
+                      b"PRIVATE_R104_ATTACK_POSE", b"PRIVATE_R101_SPAWN_SHIFT", b"PRIVATE_R101_WORD",
+                      b"PRIVATE_R102_WORD", b"PRIVATE_R103_WORD", b"LAB_NO203_", b"LAB_NO_203_",
+                      b"LAB_OM_SKIPPED", b"LAB_PL_CAPTURE_FX", b"LAB_HOLD_KO", b"LAB_HIT ",
+                      b"LAB_GRAB_DROP", b"LAB_R104_OVERRIDE", b"LAB_R104_CHOICE", b"LAB_R203_COOL",
+                      b"LAB_ALIGN_", b"LAB_AIM ", b"LAB_TARGET", b"LAB_WARP ", b"LAB_POS ",
+                      b"LAB_SELECT ", b"LAB_DIRECT ", b"LAB_MOVE_604_AT2", b"LAB_LEGACY_ROOM_AGE",
+                      b"LAB_HOME68_", b"LAB_HOME71_", b"LAB_QA_FADE", b"LAB_CHOOSE_NEXT")
+        if line.startswith(suspicious):
+            return emit("unclassified_private_assistance", marker=line.split(b" ", 1)[0].decode(),
+                        raw=line.decode("utf-8", errors="replace"))
+        return None
+
+    def has_records(self):
+        return any(self.rows.values())
+
+
 def audit(lines):
+    private_assistance = PrivateAssistanceChecks()
     key_gates = KeyGateChecks()
     r702_live = R702LiveChecks()
     rows = Counter()
@@ -323,6 +482,7 @@ def audit(lines):
     seen = set()
     previous = {}
     hits = []
+    hp_assisted_instances, hp_assisted_transitions = set(), []
     jumps = []
     bypassed_modules, scripted_poses = [], []
     room_flag_writes, forced_reinforcement_clears = [], []
@@ -340,6 +500,34 @@ def audit(lines):
     for line_number, line in enumerate(lines, 1):
         key_gates.event(line, line_number)
         r702_live.event(line.rstrip(), line_number)
+        assistance = private_assistance.event(line, line_number)
+        if assistance:
+            kind, row = assistance
+            if kind in ("checkpoint_join_controls", "checkpoint_ready_mismatches"):
+                previous.clear()
+                tracking.clear()
+                hp_assisted_instances.clear()
+                sample_key, live_stamps = None, set()
+                player.pending = None
+            elif kind in ("room_reset_controls", "r501_battle_clear_controls",
+                          "r501_victory_controls", "r803_battle_clear_controls"):
+                # Resets and forced clears invalidate the prior HP samples in this room.
+                target = int(row["room"][1:], 16)
+                previous = {key: sample for key, sample in previous.items() if key[0] != target}
+                tracking = {key: edit for key, edit in tracking.items() if key[0] != target}
+                hp_assisted_instances = {key for key in hp_assisted_instances if key[0] != target}
+                if sample_key and sample_key[0] == target:
+                    sample_key, live_stamps = None, set()
+            elif kind == "sweep_hp_controls" and row["before"] > row["applied"]:
+                candidates = [key for key, (tick, hp) in previous.items()
+                              if f"R{key[0]:03X}" == row["room"] and key[3] == row["stamp"]
+                              and tick <= row["tick"] <= tick + 1 and hp == row["before"]]
+                if candidates:
+                    latest = max(previous[key][0] for key in candidates)
+                    exact = [key for key in candidates if previous[key][0] == latest]
+                    if len(exact) == 1:
+                        hp_assisted_instances.add(exact[0])
+            continue
         if line.startswith(b"LAB_BYPASS_REL"):
             match = re.fullmatch(rb"LAB_BYPASS_REL ([0-9a-fA-F]{1,4})", line.rstrip())
             if not match:
@@ -363,12 +551,11 @@ def audit(lines):
             scripted_poses.append(dict(room=f"R{int(match[1], 16):03X}", tick=int(match[2])))
         elif line.rstrip() == b"LAB_TRIGGER room=702 z=10":
             visit = r702_live.current
-            # Natural room trigger is not a private LAB_WAVE start. Require an
-            # explicit zero pre-defeat mask plus an observed R702 room epoch.
-            if (visit and visit.get("declared_mask") and visit["mask"] == 0
-                    and visit["room_epoch"] is not None and not visit["force_all"] and not waves):
-                waves.append(dict(natural_entry=True, room_epoch=visit["room_epoch"],
-                                  marked=[], reductions=[]))
+            # A trigger following a pre-defeat mask is an assisted visit.
+            if (visit and visit.get("declared_mask") and visit["room_epoch"] is not None
+                    and not visit["force_all"] and not waves):
+                waves.append(dict(natural_entry=visit["mask"] == 0, room_epoch=visit["room_epoch"],
+                                  premarked_mask=visit["mask"], marked=[], reductions=[]))
         elif line.startswith((b"LAB_WAVE ", b"LAB_WAVE_", b"LAB_702_ACTION ", b"LAB_SHORT_702 ")):
             wave_event(line.rstrip(), waves, line_number)
         elif line.startswith(b"LAB_TRANSFORM_WAIT"):
@@ -401,7 +588,7 @@ def audit(lines):
             rng_replays.append(dict(room=f"R{int(match[1], 16):03X}", index=int(match[2])))
         elif line.startswith(b"LAB_DEV_APPROACH "):
             match = re.fullmatch(rb"LAB_DEV_APPROACH t=(\d+) target=(\d+) gap=(\d+)", line.rstrip())
-            if not match or not waves or not ("start" in waves[-1] or waves[-1].get("natural_entry")):
+            if not match or not waves or not ("start" in waves[-1] or "room_epoch" in waves[-1]):
                 raise ValueError(f"invalid arena positioning on line {line_number}")
             tick, stamp, gap = map(int, match.groups())
             if tick < 1 or stamp > 11 or gap < 1:
@@ -502,6 +689,7 @@ def audit(lines):
                         previous.get(key) == (tick - 1, edit["before"])):
                     edit["observed_tick"] = tick
                     tracking[key] = edit
+                    hp_assisted_instances.add(key)
             observed.setdefault(room, set()).add(stamp)
             samples[room] += 1
             if key in previous:
@@ -514,8 +702,10 @@ def audit(lines):
                     if key in tracking:
                         tracking.pop(key)["zero_tick"] = tick
                     hits.append(dict(room=f"R{room:03X}", tick=tick, stamp=stamp, dependency=dep))
+                    if key in hp_assisted_instances:
+                        hp_assisted_transitions.append(dict(hits[-1]))
             previous[key] = (tick, hp)
-    if not previous and not seen and not jumps and not forced and not player.hits and not r702_live.controls and not key_gates.visits:
+    if not previous and not seen and not jumps and not forced and not player.hits and not r702_live.controls and not key_gates.visits and not private_assistance.has_records():
         raise ValueError("no enemy or pre-defeat records")
     coverage = {}
     for room in sorted(placements.keys() | observed.keys()):
@@ -524,6 +714,8 @@ def audit(lines):
                                        samples=samples[room], stamps=stamps)
     return dict(masked_rows=sum(rows.values()), distinct_room_rows=len(seen),
                 masked_by_room={f"R{k:03X}": v for k, v in rows.most_common()},
+                **private_assistance.rows,
+                hp_assisted_transitions=hp_assisted_transitions,
                 forced_live_finishes=forced, door_attempts=len(jumps),
                 indexed_jump_attempts=sum(bool(j.get("indexed")) for j in jumps),
                 door_observations=jumps, bypassed_modules=bypassed_modules,

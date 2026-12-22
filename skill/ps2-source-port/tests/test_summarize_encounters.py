@@ -15,6 +15,179 @@ def actor(tick, hp, **changes):
 
 
 
+
+
+class PrivateR501AssistanceTests(unittest.TestCase):
+    def test_checkpoint_join_and_room_reset_are_not_doors_or_hp_defeats(self):
+        rows = [actor(1, 50, room=0x501), b"LAB_LONG103_STAGE2_JOIN tick=686 room=20",
+                actor(2, 0, room=0x501), b"LAB_RESET target=501 handle=3 bytes=5712 old_enemies=0"]
+        report = audit(rows)
+        self.assertEqual(report["checkpoint_join_controls"], [dict(tick=686, reported_room="R020")])
+        self.assertEqual(report["room_reset_controls"], [dict(room="R501", handle=3, bytes=5712, old_enemies=0)])
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+        self.assertEqual(report["door_attempts"], 0)
+        for bad in (b"LAB_RESET target=0 handle=3 bytes=5712 old_enemies=0",
+                    b"LAB_LONG103_STAGE2_JOIN tick=4294967296 room=20"):
+            with self.assertRaises(ValueError):
+                audit([bad])
+
+    def test_controller_fire_hit_and_settlement_have_separate_evidence(self):
+        fire = (b"QA_R501_BLIND_FIRE clock=83123 hits=14 flight=52 error=0.4 "
+                b"pitch=-0.128 yaw=0.05 stick=128,128")
+        hit = b"QA_R501_BLIND_HIT clock=83175 before=14 after=15 handle=224"
+        score = b"QA_R501_BLIND_SCORE clock=83620 hits=15 won=1 result=2500 award=2500"
+        report = audit([fire, hit, score])
+        self.assertFalse(report["r501_cannon_assists"])
+        self.assertEqual(report["r501_cannon_inputs"][0]["hits"], 14)
+        self.assertEqual(report["r501_cannon_hits"][0]["after"], 15)
+        self.assertEqual(report["r501_cannon_results"][0]["score"], 2500)
+        self.assertFalse(audit([fire])["r501_cannon_hits"])
+        self.assertFalse(audit([hit])["r501_cannon_results"])
+        for invalid in (fire.replace(b"128,128", b"256,0"), hit.replace(b"14", b"13"),
+                        score.replace(b"won=1", b"won=2")):
+            with self.assertRaises(ValueError):
+                audit([invalid])
+
+    def test_assisted_cannon_placement_stays_distinct_from_victory(self):
+        marker = (b'QA_R501_AUTO_CANNON_PLACE {"room":1281,"work_clock":82160,"slot":0,'
+                  b'"handle":224,"before":0,"ship_state":2,"position_bits":[10,11,12]}')
+        report = audit([marker])
+        self.assertEqual(report["r501_cannon_assists"][0]["stage"], "PLACE")
+        self.assertFalse(report["r501_victory_controls"])
+        with self.assertRaises(ValueError):
+            audit([marker.replace(b"1281", b"1282")])
+
+    def test_forced_boss_clear_and_drift_cannot_count_as_damage(self):
+        marker = b"QA_R803_FORCE_BATTLE_CLEAR count=3"
+        drift = b"PRIVATE_SIDE_READY_MISMATCH local=695 source=93128 mt=459/507 clock=93114/93128"
+        for control in (marker, drift):
+            report = audit([actor(1, 100, room=0x803), control, actor(2, 0, room=0x803)])
+            self.assertEqual(report["consecutive_zero_hp"], 0)
+        report = audit([marker, drift])
+        self.assertEqual(report["r803_battle_clear_controls"], [dict(room="R803", live_before=3)])
+        self.assertEqual(report["checkpoint_ready_mismatches"][0]["expected_clock"], 93128)
+        for invalid in (marker + b"00", marker + b" trailing", drift[:-5] + b"bad"):
+            with self.assertRaises(ValueError):
+                audit([invalid])
+
+    def test_clear_cannot_lend_stale_live_samples_to_a_door(self):
+        state = b"QA_NATIVE_STATE " + json.dumps(dict(tick=1, room=0x501, state=4)).encode()
+        report = audit([actor(1, 170, room=0x501), state,
+                        b"QA_R501_FORCE_BATTLE_CLEAR count=1",
+                        b"LAB_JMP room=501 jump=1 t=1", b"LAB_4 door callback ret=0 pc=0"])
+        self.assertEqual(report["door_attempts"], 1)
+        self.assertNotIn("positive_hp_stamps", report["door_observations"][0])
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+
+    def test_reference_r501_sample_marker_matrix(self):
+        # Reduced marker fixtures from3995/3996/4002/4003/4004; no private paths.
+        slot0 = b"PRIVATE_R501_SHIP_BIT bit=0"
+        slot1 = b"PRIVATE_R501_SHIP_BIT bit=1"
+        win = b"PRIVATE_R501_WIN ship clear 15"
+        pull = b"PRIVATE_R501_PULL open lever through original 1A4E00"
+        clear = b"QA_R501_FORCE_BATTLE_CLEAR count=4"
+        cases = [
+            (3995, [slot1, pull, win], 3, 2, (1, 0, 0)),
+            (3996, [slot0, clear, b"LAB_EVENT_CUT 2 rows=2"], 0, 0, (0, 1, 0)),
+            (4002, [slot1, pull, win, b"LAB_EVENT_CUT 3 rows=5"], 8, 7, (1, 0, 0)),
+            (4003, [slot0, clear, b"LAB_EVENT_CUT 2 rows=2", b"LAB_EVENT_CUT 5 rows=11"], 0, 0, (0, 1, 0)),
+            (4004, [slot1, pull, win, clear, b"QA_R501_SKIP_EVENT 5a", b"QA_R501_SKIP_EVENT 5b"], 4, 3, (1, 1, 2)),
+        ]
+        for sample, controls, pads, rels, counts in cases:
+            with self.subTest(sample=sample):
+                controls = controls + [b"LAB_ROOM_PAD room=501 tick=1047 offset=360 mask=1000"] * pads
+                controls += [b"LAB_REL_INPUT room=501 tick=1085 age=360 mask=1000"] * rels
+                report = audit(controls)
+                self.assertEqual(tuple(len(report[key]) for key in (
+                    "r501_victory_controls", "r501_battle_clear_controls", "r501_event_skip_controls")), counts)
+                self.assertEqual(len(report["r501_task_slot_controls"]), 1)
+                self.assertEqual((len(report["scripted_room_inputs"]), len(report["scripted_rel_inputs"])), (pads, rels))
+                self.assertEqual((report["consecutive_zero_hp"], report["door_attempts"]), (0, 0))
+
+    def test_each_override_is_separate_and_does_not_create_hp_or_doors(self):
+        report = audit([b"PRIVATE_R501_SHIP_BIT bit=1",
+                        b"PRIVATE_R501_PULL open lever through original 1A4E00",
+                        b"PRIVATE_R501_WIN ship clear 15", b"QA_R501_FORCE_BATTLE_CLEAR count=4",
+                        b"QA_R501_SKIP_EVENT 5a", b"QA_R501_SKIP_EVENT 5b"])
+        self.assertEqual(report["r501_task_slot_controls"], [dict(room="R501", word="task_slot68", value=1)])
+        self.assertEqual(report["r501_lever_controls"], [dict(room="R501", entry="001A4E00")])
+        self.assertEqual(report["r501_victory_controls"], [dict(room="R501", forced_ship_count=15)])
+        self.assertEqual(report["r501_battle_clear_controls"], [dict(room="R501", live_before=4)])
+        self.assertEqual([x["event"] for x in report["r501_event_skip_controls"]], ["5A", "5B"])
+        for key in ("masked_rows", "consecutive_zero_hp", "door_attempts", "indexed_jump_attempts"):
+            self.assertEqual(report[key], 0)
+        self.assertEqual(report["transitions"], [])
+
+    def test_forced_clear_breaks_hp_chain_but_other_rooms_still_count(self):
+        report = audit([actor(1, 10, room=0x501), actor(1, 10, room=0x203),
+                        b"QA_R501_FORCE_BATTLE_CLEAR count=1",
+                        actor(2, 0, room=0x501), actor(2, 0, room=0x203)])
+        self.assertEqual(report["consecutive_zero_hp"], 1)
+        self.assertEqual(report["transitions"][0]["room"], "R203")
+
+    def test_private_gondola_dispatch_is_not_a_second_door_attempt(self):
+        report = audit([b"QA_GONDOLA_ACTION room=800 jump=7 event=328 handler=2c2138"])
+        self.assertEqual(report["private_action_dispatches"],
+                         [dict(room="R800", jump=7, event="0328", handler="002C2138")])
+        self.assertEqual(report["door_attempts"], 0)
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+
+    def test_effect_cut_observation_is_not_a_skip_or_door(self):
+        report = audit([b"LAB_EVENT_CUT 5 rows=11", b"LAB_SKIP_CUT_FX room=501 cut=5 row=2 class=12",
+                        b"LAB_AMBIENT_SKIP room=501",
+                        b"PRIVATE_INDEXED room=501 jump=1 status=0 frontier=0"])
+        self.assertEqual(report["event_effect_cut_observations"], [dict(cut=5, rows=11)])
+        self.assertEqual(report["effect_skip_controls"], [dict(room="R501", cut=5, row=2, effect_class=0x12)])
+        self.assertEqual(report["ambient_skip_controls"], [dict(room="R501")])
+        self.assertEqual(report["r501_event_skip_controls"], [])
+        self.assertEqual(report["door_attempts"], 0)
+
+    def test_scripted_inputs_remain_separate_from_scripted_doors(self):
+        report = audit([b"LAB_ROOM_PAD room=501 tick=1047 offset=360 mask=1000",
+                        b"LAB_REL_INPUT room=501 tick=1085 age=360 mask=1000"])
+        self.assertEqual(report["scripted_room_inputs"], [dict(room="R501", tick=1047, offset=360, mask=4096)])
+        self.assertEqual(report["scripted_rel_inputs"], [dict(room="R501", tick=1085, age=360, mask=4096)])
+        self.assertEqual(report["door_attempts"], 0)
+
+    def test_sweep_hp_and_aim_are_explicit_and_keep_instance_provenance(self):
+        hp = b"LAB_SWEEP_HP room=501 t=2 id=0 hp=170 set=1"
+        aim = b"LAB_SWEEP_AIM room=501 t=2 id=0 gap=40 attempt=1"
+        report = audit([actor(1, 170, room=0x501, stamp=0), hp, aim,
+                        actor(2, 1, room=0x501, stamp=0), actor(3, 0, room=0x501, stamp=0)])
+        self.assertEqual(len(report["sweep_hp_controls"]), 1)
+        self.assertEqual(len(report["sweep_aim_controls"]), 1)
+        self.assertEqual(report["hp_assisted_transitions"], report["transitions"])
+        changed = audit([actor(1, 170, room=0x501, stamp=0), hp,
+                         actor(2, 1, room=0x501, stamp=0, handle=101),
+                         actor(3, 0, room=0x501, stamp=0, handle=101)])
+        self.assertEqual(changed["hp_assisted_transitions"], [])
+
+    def test_player_health_lock_and_unclassified_helpers_are_not_natural_hits(self):
+        data = dict(room=0x501, work_clock=5, hp_before=1, hp_stock=0, hp_after=1)
+        report = audit([b"PRIVATE_ASSIST_HP " + json.dumps(data).encode(),
+                        b"AGENT_FORCE_EXIT room=501", b"LAB_SKIP_SOUND room=501"])
+        self.assertEqual(report["player_health_assists"], [data])
+        self.assertEqual(len(report["unclassified_private_assistance"]), 2)
+        self.assertEqual(report["player_hit_checks"], [])
+        self.assertEqual(report["door_attempts"], 0)
+
+    def test_repeated_markers_are_preserved_and_malformed_controls_rejected(self):
+        marker = b"QA_R501_FORCE_BATTLE_CLEAR count=0"
+        self.assertEqual(len(audit([marker, marker])["r501_battle_clear_controls"]), 2)
+        invalid = [b"QA_R501_FORCE_BATTLE_CLEAR count=65", b"QA_R501_FORCE_BATTLE_CLEAR count=-1",
+                   b"PRIVATE_R501_WIN ship clear 14", b"PRIVATE_R501_PULL open lever",
+                   b"PRIVATE_R501_SHIP_BIT bit=2", b"QA_R501_SKIP_EVENT 5c",
+                   b"LAB_ROOM_PAD room=501 tick=1 age=3 mask=1000",
+                   b"LAB_REL_INPUT room=0 tick=1 age=3 mask=1000",
+                   b"LAB_SWEEP_HP room=501 t=1 id=63 hp=10 set=1",
+                   b"LAB_SWEEP_AIM room=501 t=1 id=0 gap=501 attempt=1",
+                   b"LAB_SKIP_CUT_FX room=501 cut=0 row=0 class=40",
+                   b"LAB_EVENT_CUT 2 rows=4294967296"]
+        for line in invalid + [marker + b" extra=1", b"QA_R501_SKIP_EVENT"]:
+            with self.subTest(line=line), self.assertRaises(ValueError):
+                audit([line])
+
+
 class DoorEvidenceTests(unittest.TestCase):
     jump = b"LAB_JMP room=803 jump=1 t=195 hdr=00000102"
     direct = b"LAB: direct 2C4510->1FFE60 indexed transition, no event"
@@ -384,6 +557,10 @@ class EncounterSummaryTests(unittest.TestCase):
         roster = b'NATIVE_ENEMY_ROSTER {"room":1794,"room_epoch":2,"count":0}'
         trigger = b"LAB_TRIGGER room=702 z=10"
         edit = b"LAB_WAVE_HP tick=823 stamp=0 prev=222 applied=1"
+        assisted = audit([mask.replace(b"mask=0", b"mask=7ff"), roster, trigger,
+                          edit.replace(b"stamp=0", b"stamp=11")])["r702_wave_visits"][0]
+        self.assertFalse(assisted["natural_entry"])
+        self.assertEqual(assisted["premarked_mask"], 2047)
         evidence = [mask, roster, trigger]
         report = audit([*evidence, actor(1, 2, room=0x702), edit])
         self.assertEqual(report["r702_wave_visits"][0]["natural_entry"], True)
