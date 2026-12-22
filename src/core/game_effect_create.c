@@ -11335,6 +11335,29 @@ static int stopped_catapult_particle(const gh_game_effects *effects,
    source.record.bytes==v->record.bytes&&source.record.size==v->record.size;
 }
 
+/* The parent may have left the registry before its 366 is scanned.
+ * In that order the weapon is still a registered object. Check its own
+ * resource generation and the immutable 58:93 row without dereferencing
+ * any pointer to the former parent, attachment, model or part. */
+static int stopped_shield93(const gh_game_effects *effects, const r601_shield_effect_owner *o,
+                            const gh_title_player_view *actor, gh_effect_view row)
+{
+  void *weapon = NULL, *parent = NULL;
+  if (!o->pools || !o->factory || !o->parent || !o->parent_handle || !o->handle ||
+      gh_room_object_lookup(o->pools, o->handle, GH_ROOM_OBJECT_ENEMY_WEAPON, o->factory, &weapon) ||
+      weapon != &o->factory->object || actor != &o->factory->object.view || o->factory->kind != 0x366 ||
+      o->factory->handle != o->handle || o->factory->bindings.pools != o->pools ||
+      o->factory->bindings.effects != effects ||
+      !r601_shield_resource_same(&o->resource, &o->factory->resource) ||
+      r203_shield_effect_row_index(effects, row) != 0x93)
+    return 0;
+  const gh_room_pool_status st =
+      gh_room_object_lookup(o->pools, o->parent_handle, GH_ROOM_OBJECT_ENEMY, o->parent, &parent);
+  if (st == GH_POOL_OK)
+    return r601_shield_effect_live(o);
+  return st == GH_POOL_BOUNDS && o->factory->bindings.work && o->factory->bindings.work->room == 0x601;
+}
+
 gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effects,
  const gh_title_player_view *actor)
 {
@@ -11344,25 +11367,37 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  /* The placed OM35D is shorter than an enemy. Only its own stopped
   * CORE4A/CORE50 emitters and unlinked children may release these borrows. */
  const unsigned kind=w(actor->bytes+0x2fc)>>16;
+ const int shield=kind==0x366,om350=kind==0x350;
  const int om35d=kind==0x35d,om3be=kind==0x3be,om3bd=kind==0x3bd,om31f=kind==0x31f,om425=kind==0x425,om3ae=kind==0x3ae;
  gh_game_world_light *pod_light=NULL;
- if(om35d){
-  if(actor->size<0xb00||actor->original_vtable214!=0x428090||w(actor->bytes+0x214)!=0x428090)
-   return GH_EFFECT_ARGUMENT;
- }else if(om3be){
-  /* Only subtype 3 publishes 58:40 via 1BB548. The four stopped
+ if (shield) {
+   if (actor->size < 0x790 || actor->original_vtable214 != 0x42aa98 || w(actor->bytes + 0x214) != 0x42aa98)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om350) {
+   if (actor->size != 0x8d0 || actor->original_vtable214 != 0x4272f8 || w(actor->bytes + 0x214) != 0x4272f8)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om35d) {
+   if (actor->size < 0xb00 || actor->original_vtable214 != 0x428090 || w(actor->bytes + 0x214) != 0x428090)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om3be) {
+   /* Only subtype 3 publishes 58:40 via 1BB548. The four stopped
    * emitters and all remaining children must refer to this actor. */
-  if(!devil_projectile_effect_actor(actor)||w(actor->bytes+0x214)!=0x4290c8)return GH_EFFECT_ARGUMENT;
- }else if(om3bd){
-  if(actor->size!=0x640||actor->original_vtable214!=0x428c20||w(actor->bytes+0x214)!=0x428c20)
+   if (!devil_projectile_effect_actor(actor) || w(actor->bytes + 0x214) != 0x4290c8)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om3bd) {
+   if (actor->size != 0x640 || actor->original_vtable214 != 0x428c20 || w(actor->bytes + 0x214) != 0x428c20)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om3ae) {
+   if (actor->size != 0x790 || actor->original_vtable214 != 0x42aa98 || w(actor->bytes + 0x214) != 0x42aa98)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om425) {
+   if (actor->size != 0x600 || actor->original_vtable214 != 0x422240 || w(actor->bytes + 0x214) != 0x422240)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om31f) {
+   if (actor->size != 0xb30 || actor->original_vtable214 != 0x424b68 || w(actor->bytes + 0x214) != 0x424b68)
+     return GH_EFFECT_ARGUMENT;
+ } else if (actor->size < 0x1560)
    return GH_EFFECT_ARGUMENT;
- }else if(om3ae){
-  if(actor->size!=0x790||actor->original_vtable214!=0x42aa98||w(actor->bytes+0x214)!=0x42aa98)return GH_EFFECT_ARGUMENT;
- }else if(om425){
-  if(actor->size!=0x600||actor->original_vtable214!=0x422240||w(actor->bytes+0x214)!=0x422240)return GH_EFFECT_ARGUMENT;
- }else if(om31f){
-  if(actor->size!=0xb30||actor->original_vtable214!=0x424b68||w(actor->bytes+0x214)!=0x424b68)return GH_EFFECT_ARGUMENT;
- }else if(actor->size<0x1560)return GH_EFFECT_ARGUMENT;
  struct gh_effect_native *native=effects->native;
  const int jumper=(kind==0x206||kind==0x225||kind==0x20c||kind==0x210)&&actor->original_vtable214==0x4479c8&&
     w(actor->bytes+0x214)==0x4479c8;
@@ -11381,6 +11416,14 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   /* EM20's 58:4C..4E swings can overlap the door fade. They own
    * two part-bound emitters alongside the persistent 58:03 aura. */
   const uint32_t tag = w(view.payload + 0x18c);
+  if (shield &&
+      (tag != 0x00930058u || view.actor != actor || view.selector != actor || !m->associated ||
+       m->quiesced || m->serial != view.serial || m->record != view.record.bytes ||
+       w(view.payload + 0x110) || !stopped_shield93(effects, &m->shield_wait, actor, view.record)))
+    return GH_EFFECT_UNSUPPORTED;
+  if (om350 && (tag != 0x00020001u || !view.actor || view.actor->bytes != actor->bytes ||
+                !om350_emitter_bound(effects, &view)))
+    return GH_EFFECT_UNSUPPORTED;
   const int melee = kind == 0x220 && view.actor == actor && view.selector == actor &&
                     (tag & 0xffffu) == 0x58 && devil_melee_effect_index(tag >> 16);
   const int devil = (melee || tag == (om3be ? 0x00400058u : 0x00030058u)) &&
@@ -11410,7 +11453,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   const int pincer=(profile&0xffffu)==0x58&&r103_pincer_effect_rows(profile>>16)&&
     gh_effect_em00_attack_emitter_is_bound(&view);
   if(!dust&&!rise&&!gh_effect_registered_object_root_emitter_is_bound(effects,&view)&&!catapult&&!devil&&!heat_ready&&!heat_active&&(!gh_effect_emad_emitter_is_bound(effects,&view)&&!((gh_effect_em03_emitter_is_bound(effects,&view)||(gh_effect_r500_drinking_emitter_is_bound(effects,&view)||gh_effect_em6a_entry_emitter_is_bound(&view)))||gh_effect_registered_object_emitter_is_bound(effects,&view)))&&
-     !gh_effect_enemy_light_emitter_is_bound(effects,&view)&&!pincer)
+     !gh_effect_enemy_light_emitter_is_bound(effects,&view)&&!pincer&&!shield&&!om350)
    return GH_EFFECT_UNSUPPORTED;
   emitters[emitter_count++]=i;
  }
@@ -11427,6 +11470,14 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
      w(view.payload+4)||w(view.payload+8)||w(view.payload+0xc)||w(view.payload+0x10))
    return GH_EFFECT_UNSUPPORTED;
   const uint32_t tag = w(view.payload + 0x23a);
+  if (shield && (tag != 0x00930058u || view.actor != actor || view.selector != actor ||
+                 (view.type != 9 && view.type != 0x1a) || !m->associated || m->quiesced ||
+                 m->serial != view.serial || m->record.bytes != view.record.bytes ||
+                 !stopped_shield93(effects, &m->shield_wait, actor, view.record)))
+    return GH_EFFECT_UNSUPPORTED;
+  if (om350 && (tag != 0x00020001u || !view.actor || view.actor->bytes != actor->bytes ||
+                !om350_particle_bound(effects, &view)))
+    return GH_EFFECT_UNSUPPORTED;
   const int melee = kind == 0x220 && view.actor == actor && view.selector == actor &&
                     (tag & 0xffffu) == 0x58 && devil_melee_effect_index(tag >> 16) &&
                     (!view.type || view.type == 0x12);
@@ -11474,9 +11525,17 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     gh_effect_player_attachment_esp_is_bound(effects,&view);
   const int pincer=(profile&0xffffu)==0x58&&r103_pincer_effect_rows(profile>>16)&&
     gh_effect_attack_esp_is_bound(effects,&view);
-  if(!dust&&!rise&&!catapult&&!devil&&!heat_ready&&!heat_active&&(!gh_effect_emad_esp_is_bound(effects,&view)&&!((gh_effect_em03_esp_is_bound(effects,&view)||(gh_effect_r500_drinking_esp_is_bound(effects,&view)||gh_effect_em6a_entry_esp_is_bound(effects,&view)))||gh_effect_registered_object_esp_is_bound(effects,&view)))&&
-     !gh_effect_enemy_light_esp_is_bound(effects,&view)&&!pincer)return GH_EFFECT_UNSUPPORTED;
-  const int known_trail=((devil||heat_active||gh_effect_enemy_light_esp_is_bound(effects,&view))&&view.type==0x1f)||((heat_ready||r302_attack_esp_bound(effects,&view))&&view.type==9);
+  if (!dust && !rise && !catapult && !devil && !heat_ready && !heat_active &&
+      (!gh_effect_emad_esp_is_bound(effects, &view) &&
+       !((gh_effect_em03_esp_is_bound(effects, &view) ||
+          (gh_effect_r500_drinking_esp_is_bound(effects, &view) ||
+           gh_effect_em6a_entry_esp_is_bound(effects, &view))) ||
+         gh_effect_registered_object_esp_is_bound(effects, &view))) &&
+      !gh_effect_enemy_light_esp_is_bound(effects, &view) && !pincer && !shield && !om350)
+    return GH_EFFECT_UNSUPPORTED;
+  const int known_trail =
+      ((devil || heat_active || gh_effect_enemy_light_esp_is_bound(effects, &view)) && view.type == 0x1f) ||
+      ((shield || heat_ready || r302_attack_esp_bound(effects, &view)) && view.type == 9);
   if(m->trail_pools&&(!known_trail||m->trail_pools!=native->trail_pools))
    return GH_EFFECT_UNSUPPORTED;
   if(m->heat.pools&&(!heat_active||view.type!=3||m->heat.pools!=native->trail_pools))

@@ -490,8 +490,23 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
      }
      if (target == 0x702 && request.entry_number == 3)
        verify_r702_room_fx(actor,&b,elf,elf_bytes);
-     if (target == 0x601 && request.entry_number == 1)
-       verify_r601_shield93(actor, &b, &bundle, &room, elf, elf_bytes);
+     if (target == 0x601 && request.entry_number == 1) {
+       verify_r601_shield93(actor, &b, &bundle, &room, elf, elf_bytes, 0);
+       gh_game_effects *temporary = calloc(1, sizeof(*temporary));
+       uint8_t *particles = calloc(1, 0x100180), *emitters = calloc(1, 0x26060);
+       C(temporary && particles && emitters &&
+         !gh_game_effects_initialize_00305a68(temporary, particles, 0x100180, emitters, 0x26060, core, cn,
+                                              &bundle));
+       gh_enemy_weapon_init *shield = gh_enemy_timers_held_weapon_runtime(&actor->timers);
+       C(shield && shield->weapon && shield->weapon->bindings.effects == effects);
+       actor->entry.b.effects = shield->weapon->bindings.effects = temporary;
+       verify_r601_shield93(actor, &b, &bundle, &room, elf, elf_bytes, 1);
+       actor->entry.b.effects = shield->weapon->bindings.effects = effects;
+       gh_effect_create_forget_on_owner_destroy(temporary);
+       free(temporary);
+       free(particles);
+       free(emitters);
+     }
 #ifdef GH_TEST_R607_AUDIO
      if(target==0x607)verify_r607_recovery_audio(disc,actor,elf,elf_bytes);
 #endif

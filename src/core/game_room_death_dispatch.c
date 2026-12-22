@@ -213,10 +213,14 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
       actor->original_vtable214==0x41d220&&word(actor->bytes+0x214)==0x41d220&&
       (flags&0xe0000000u)==0xe0000000u;
   gh_actor_model *object_model=NULL;
-  const int exiting_object=borrowed&&(kind==0x31f||kind==0x35d||kind==0x3be||kind==0x3bd||kind==0x425||kind==0x3ae)&&actor==&om_view&&b->door.factory&&
-      !gh_om_factory_model_at(b->door.factory,handle,&object_model)&&object_model&&
-      object_model->pools==pools&&object_model->native_identity==object_model&&object_model->ready&&
-      object_model->root.bytes==actor->bytes;
+  const int exiting_object = borrowed &&
+                             (kind == 0x350 || kind == 0x31f || kind == 0x35d || kind == 0x3be ||
+                              kind == 0x3bd || kind == 0x425 || kind == 0x3ae) &&
+                             actor == &om_view && b->door.factory &&
+                             !gh_om_factory_model_at(b->door.factory, handle, &object_model) &&
+                             object_model && object_model->pools == pools &&
+                             object_model->native_identity == object_model && object_model->ready &&
+                             object_model->root.bytes == actor->bytes;
   /* Landing dust may be paused before the next enemy enters.
    * Resolve the same live EMS slot before handing its references to Effects. */
   int exiting_jumper=0;
@@ -252,8 +256,17 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
        live.enemy2a2->prefix.bindings.work==live.model->work&&
        gh_enemy2a2_is_r500_entry(&live.enemy2a2->prefix.request,live.model->work->room);
   }
-  if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_drinker&&!exiting_jumper&&!exiting_player&&!exiting_object)||b->enemy.effects!=b->effects||
-     gh_effect_create_quiesce_actor_room_exit(b->enemy.effects,actor))){
+  /* Registered enemy weapons share the 363 dispatch class. A 366
+   * shield can still own 58:93 particles during a door transition. */
+  const int exiting_shield = borrowed && kind == 0x363 && actor != &om_view && actor->size >= 0x790 &&
+                             word(actor->bytes + 0x2fc) >> 16 == 0x366 &&
+                             actor->original_vtable214 == 0x42aa98 &&
+                             word(actor->bytes + 0x214) == 0x42aa98;
+  if (borrowed && !(kind == 0x2ad && b->defer_2ad) &&
+      ((kind != 0x2ad && kind != 0x202 && kind != 0x220 && !exiting_drinker && !exiting_jumper &&
+        !exiting_player && !exiting_object && !exiting_shield) ||
+       b->enemy.effects != b->effects ||
+       gh_effect_create_quiesce_actor_room_exit(b->enemy.effects, actor))) {
 #ifdef GH_NATIVE_STARTUP_QA
    trace_retirement_refs(state,b,actor,handle,"death_dispatch_borrowed",closing);
 #endif

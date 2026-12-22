@@ -37,7 +37,7 @@ static gh_effect_status r601_shield93_emit(void *p, const gh_effect_trans_packet
  * through exact SEQ proofs; timing, FX random, native camera Draw and teardown
  * all remain real. The ordinary fixture performs actual scoped actor shutdown. */
 static void verify_r601_shield93(gh_enemy_actor *a, const gh_enemy_actor_bindings *b, const gh_bundle *room,
-                                 const gh_room_state *room_state, const void *elf, size_t elf_bytes)
+                                 const gh_room_state *room_state, const void *elf, size_t elf_bytes, int early_exit)
 {
   gh_enemy_entry *e = &a->entry;
   gh_actor_motion *m = &a->motion.motion;
@@ -103,7 +103,7 @@ static void verify_r601_shield93(gh_enemy_actor *a, const gh_enemy_actor_binding
                                             .random = &e->b.init->random,
                                             .model = &e->initialize.model.model,
                                             .atan_coeff = b->atan_coeff};
-  static gh_effects_frame_globals globals;
+  gh_effects_frame_globals globals = {0};
   C(!gh_effects_frame_globals_from_elf(&globals, elf, elf_bytes));
   gh_game_scene_aux profile = {0};
   uint32_t clock = 0;
@@ -213,6 +213,23 @@ static void verify_r601_shield93(gh_enemy_actor *a, const gh_enemy_actor_binding
       stale.serial++;
       C(!gh_effect_weapon_esp_is_bound(e->b.effects, &stale));
     }
+    if (early_exit && saw1a) {
+      const gh_title_player_view *shield = &held->weapon->object.view;
+      int borrowed = 0;
+      unsigned cursor = 0;
+      uint32_t frontier = 0;
+      C(gh_effect_create_quiesce_actor_room_exit(e->b.effects, shield) == GH_EFFECT_ARGUMENT);
+      put(wp + 0x250, word(wp + 0x250) | 0xe0000000u);
+      C(gh_effect_create_quiesce_actor_room_exit(e->b.effects, shield) == GH_EFFECT_UNSUPPORTED);
+      C(!gh_game_effect_sweep_003062a8(&storage, &cursor, 0, -1, 0, &frontier) && !cursor);
+      held->weapon->resource.source.generation++;
+      C(gh_effect_create_quiesce_actor_room_exit(e->b.effects, shield) == GH_EFFECT_UNSUPPORTED);
+      C(!gh_effect_create_actor_has_live_refs(e->b.effects, shield, &borrowed) && borrowed);
+      held->weapon->resource = weapon_resource;
+      C(!gh_effect_create_quiesce_actor_room_exit(e->b.effects, shield));
+      C(!gh_effect_create_actor_has_live_refs(e->b.effects, shield, &borrowed) && !borrowed);
+      break;
+    }
     const gh_game_mt before_draw = e->b.init->random;
     gh_game_effects_trans trans = {0};
     const gh_effect_status rendered = gh_game_effects_trans_002fb310(&trans, &draw);
@@ -231,7 +248,8 @@ static void verify_r601_shield93(gh_enemy_actor *a, const gh_enemy_actor_binding
     if (finished && !live)
       break;
   }
-  C(frames < 700 && swept && finished && saw9 && saw1a && packets && r601_shield93_sounds[0] == 1 &&
+  if (early_exit) C(frames<700&&saw1a);
+  else C(frames < 700 && swept && finished && saw9 && saw1a && packets && r601_shield93_sounds[0] == 1 &&
     r601_shield93_sounds[1] == 1 && r601_shield93_sounds[2] == 1);
   gh_stage_textures_destroy(textures);
   e->b.init->active_camera = previous;
@@ -245,6 +263,7 @@ static void verify_r601_shield93(gh_enemy_actor *a, const gh_enemy_actor_binding
   e->b.init->random = random;
   put((uint8_t *)e->b.work + 0x210, tick);
   free(saved);
-  puts(
+  if(early_exit)puts("PASS R601 shield93 stopped particles on room exit, generation mismatch refused");
+  else puts(
       "PASS real R601 EMS1 shield93 timed one-MT rest/full sweep and OM66 phase14/15/native58:93 09+1A FX/real camera Draw/natural destruction/three original sound proofs and narrow refusals");
 }
