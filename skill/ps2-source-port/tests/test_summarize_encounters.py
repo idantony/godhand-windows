@@ -112,6 +112,33 @@ class EncounterSummaryTests(unittest.TestCase):
         self.assertEqual(result["unmasked_without_samples"], ["R702"])
         self.assertEqual(result["observed_by_room"]["R702"]["stamps"], [])
 
+    def test_wave_marks_are_separate_from_defeats_and_door_callbacks(self):
+        rows = [b"LAB_SHORT_702 skip waves and invoke F58", b"LAB_WAVE 0",
+                b"LAB_WAVE_LIVE 0 222", b"LAB_WAVE_LIVE 1 766",
+                b"LAB_WAVE_ADX 25 fast 1", b"LAB_WAVE_END 11 suspended=1",
+                b"LAB_702_ACTION enabled=1 handle=4", b"LAB_MT_REPLAY 703 413",
+                b"LAB_NEAR room=703 distance=5.10", actor(1, 10), actor(2, 10)]
+        report = audit(rows)
+        skipped, assisted = report["r702_wave_visits"]
+        self.assertTrue(skipped["shortcut"])
+        self.assertEqual(assisted["marked"], [0, 1, 11])
+        self.assertTrue(assisted["exit_enabled"])
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+        self.assertEqual(report["door_attempts"], 0)
+        self.assertEqual(report["rng_replays"], [dict(room="R703", index=413)])
+        self.assertEqual(report["approach_adjustments"], [dict(room="R703", distance=5.1)])
+
+    def test_wave_reductions_are_not_script_completions(self):
+        edit = b"LAB_WAVE_HP tick=823 stamp=3 prev=766 applied=1"
+        visits = audit([actor(1, 10), b"LAB_WAVE 1", edit, b"LAB_WAVE 2"])["r702_wave_visits"]
+        self.assertEqual(visits[0]["reductions"], [dict(tick=823, stamp=3, before=766)])
+        self.assertEqual(visits[0]["marked"], [])
+        self.assertNotIn("exit_enabled", visits[1])
+        for invalid in ([edit], [b"LAB_WAVE 0", b"LAB_WAVE_LIVE 11 10"],
+                        [b"LAB_WAVE 1", edit.replace(b"766", b"1")], [b"LAB_MT_REPLAY 703 625"]):
+            with self.assertRaises(ValueError):
+                audit([actor(1, 10), *invalid])
+
     def test_rejects_unusable_logs(self):
         for case in ([], [b"LAB_DEFEATED room=2 count=1 mask=XX"], [actor(1, True)],
                      [actor(1, 2), actor(1, 0)], [b"NATIVE_ENEMY_STATE {}"]):

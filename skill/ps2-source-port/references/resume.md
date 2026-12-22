@@ -4159,3 +4159,19 @@ REA7unsupported; standaloneGhidraworks. InstalledskillreceiptP/skill-sync3.json
 records its actualhead (predecessorae776e7); sync onlyGit-changedfiles since thathead,
 preserve independent installedgodhand-case.md and runquick_validate. Older detail:
 [ceac history](resume-history-through-ceac10a.md), then[c7](resume-history-through-c7f1ea6.md).
+
+## Verifying motion replacement and room-relative replay
+
+For the supported God Hand executable, read the branch in 002A8578 before
+mapping its last argument to the native call. At 002A85B0 a nonzero t1 skips
+002A84A8. The call with t1 equal to zero releases the old sequence. Test the
+same polarity at motion creation, interrupted movement, effect teardown and
+sound creation. Keep a negative test for the opposite polarity and for stale
+ownership. Check each new executable independently.
+
+For a sequence of late encounters, cache a checkpoint for each possible
+start room. Try the shortest case first and then add one preceding room.
+Time inputs from room entry. Record the preceding action as well as the RNG
+index when paths diverge. Use the full campaign replay to verify a successful
+combination. Record forced marks and skipped fights even when all door
+callbacks succeed.

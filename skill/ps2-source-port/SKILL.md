@@ -730,6 +730,16 @@ separately from adjacent positive-to-zero HP transitions. The masks refer
 to placement rows. A room can contain dormant or optional placements.
 Neither number measures how many fights a player can finish.
 
+On long routes, keep overlapping checkpoints one room apart. Reuse the same
+room-relative inputs on each suffix. If a failure appears only after a longer
+prefix, compare the incoming player state, enemy action, position and random
+index before changing gameplay. A restored random stream alone may leave a
+different enemy action in progress. For the R702 fixture, inspect
+`r702_wave_visits` to distinguish a skipped room, scripted defeat marks and
+live HP edits. An enabled exit confirms the trigger flag. Verify the destination
+room separately. Report `rng_replays` and `approach_adjustments` alongside the
+other assists. Keep all checkpoint bytes, input tapes and RNG data private.
+
 For a late boss, keep one room checkpoint and run three independent cases.
 Lock player HP for repeated hits, lower player HP for death and retry, then
 lower boss HP to one and send ordinary attack input. Time presses from active

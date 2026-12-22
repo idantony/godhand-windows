@@ -69,6 +69,37 @@ class PlayerChecks:
                 self.pending = None
 
 
+def wave_event(line, visits, number):
+    """Keep each private wave shortcut separate from actor HP observations."""
+    if line.startswith(b"LAB_SHORT_702 "):
+        visits.append(dict(shortcut=True))
+        return
+    match = re.fullmatch(rb"LAB_WAVE ([0-3])", line)
+    if match:
+        visits.append(dict(start=int(match[1]), marked=[], reductions=[]))
+        return
+    if line.startswith(b"LAB_WAVE_ADX "):
+        return
+    if not visits or "start" not in visits[-1]:
+        raise ValueError(f"wave event without start on line {number}")
+    visit = visits[-1]
+    live = re.fullmatch(rb"LAB_WAVE_LIVE (\d+) (\d+)", line)
+    edit = re.fullmatch(rb"LAB_WAVE_HP tick=(\d+) stamp=(\d+) prev=(\d+) applied=1", line)
+    end = re.fullmatch(rb"LAB_WAVE_END 11(?: suspended=[01])?", line)
+    action = re.fullmatch(rb"LAB_702_ACTION enabled=([01]) handle=(\d+)", line)
+    if live and 0 <= int(live[1]) < 11 and 0 < int(live[2]) <= 65535:
+        visit["marked"].append(int(live[1]))
+    elif edit and int(edit[2]) < 12 and 1 < int(edit[3]) <= 65535:
+        visit["reductions"].append(dict(tick=int(edit[1]), stamp=int(edit[2]), before=int(edit[3])))
+    elif end:
+        visit["marked"].append(11)
+    elif action and "exit_enabled" not in visit:
+        visit["exit_enabled"] = bool(int(action[1]))
+        visit["exit_handle"] = int(action[2])
+    else:
+        raise ValueError(f"invalid wave event on line {number}")
+
+
 def audit(lines):
     rows = Counter()
     placements = Counter()
@@ -80,12 +111,27 @@ def audit(lines):
     jumps = []
     forced = []
     reductions = []
+    waves = []
+    rng_replays = []
+    repositioned = []
     pending_boss = None
     tracking = {}
     player = PlayerChecks()
     pending = None
     for line_number, line in enumerate(lines, 1):
-        if line.startswith(b"LAB_BOSS_HP "):
+        if line.startswith((b"LAB_WAVE ", b"LAB_WAVE_", b"LAB_702_ACTION ", b"LAB_SHORT_702 ")):
+            wave_event(line.rstrip(), waves, line_number)
+        elif line.startswith(b"LAB_MT_REPLAY "):
+            match = re.fullmatch(rb"LAB_MT_REPLAY ([0-9a-fA-F]{1,4}) (\d+)", line.rstrip())
+            if not match or int(match[2]) > 624:
+                raise ValueError(f"invalid RNG replay on line {line_number}")
+            rng_replays.append(dict(room=f"R{int(match[1], 16):03X}", index=int(match[2])))
+        elif line.startswith(b"LAB_NEAR "):
+            match = re.fullmatch(rb"LAB_NEAR room=([0-9a-fA-F]{1,4}) distance=(\d+(?:\.\d+)?)", line.rstrip())
+            if not match:
+                raise ValueError(f"invalid positioning on line {line_number}")
+            repositioned.append(dict(room=f"R{int(match[1], 16):03X}", distance=float(match[2])))
+        elif line.startswith(b"LAB_BOSS_HP "):
             match = LOW_BOSS.fullmatch(line.rstrip())
             if not match or not 0 < int(match[3]) < int(match[2]) <= 65535:
                 raise ValueError(f"invalid boss HP reduction on line {line_number}")
@@ -175,6 +221,7 @@ def audit(lines):
                 masked_by_room={f"R{k:03X}": v for k, v in rows.most_common()},
                 forced_live_finishes=forced, door_attempts=len(jumps),
                 boss_hp_reductions=reductions,
+                r702_wave_visits=waves, rng_replays=rng_replays, approach_adjustments=repositioned,
                 player_hit_checks=player.hits,
                 same_room_restarts=sum("new_epoch" in hit for hit in player.hits),
                 failed_or_unanswered_doors=[row for row in jumps if row["result"] != 0],
