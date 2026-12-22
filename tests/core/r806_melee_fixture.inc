@@ -1,5 +1,9 @@
 /* EM56 attack rows from 4374C0, dispatched by 21EEEC. */
 C(room_id==0x406&&kind==0x256);
+/* The 25AC idle is still current on the update that chooses a grab.
+ * Its first 2BD8 sample and the 5A capture belong to separate handlers. */
+C(gh_em56_square_state(0x4b00,0)&&!gh_em56_square_state(0x4b00,1)&&
+  !gh_em56_square_state(0x14b00,0)&&!gh_em56_square_state(0x5a00,0));
 C(gh_em56_square_state(0x10000, 0) && gh_em56_square_state(0x1500, 0) && gh_em56_square_state(0x1600, 0));
 C(!gh_em56_square_state(0x11500, 0) && !gh_em56_square_state(0x11600, 0) &&
   !gh_em56_square_state(0x1700, 0));
