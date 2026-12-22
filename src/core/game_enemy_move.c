@@ -4156,6 +4156,13 @@ static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int 
   if (dep == 0x21c && r203_held_shield(s, p) && !word(p + 0x6ec) && registered_motion(&s->runtime) &&
       registered_own_motion_resource(s))
     return positive ? 0x10d4 : 0x10cc;
+  /*435940[1F]->214418,435B40[1F]->2145C4. Dynamic
+   * clones use the same own MD0; their typed parent must still resolve. */
+  if (dep == 0x21f && p[0x2f7] <= 1 && gh_r703_sidestep_resource(&s->runtime.motion->b) &&
+      registered_stage6_owner(s, p) && registered_own_motion_resource(s) && !s->runtime.timers->held &&
+      !s->runtime.timers->loose && !s->runtime.timers->room_weapon_factory &&
+      !s->runtime.timers->room_weapon_handle && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x708))
+    return positive ? 0x344c : 0x3454;
   if (dep == 0x201 && p[0x2f7] <= 1 && r206_initial_owner(s, p))
     return positive ? 0xe4 : 0xdc;
   if (!e->b.work ||
@@ -6000,6 +6007,10 @@ static int r703_em1f_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
       !registered_stage6_owner(s, p) || p[0x17c3] > 1 || word(p + 0x6ec) || word(p + 0x6f0) ||
       s->runtime.timers->held || s->runtime.timers->room_weapon_handle)
     return 0;
+  /*2146F4's ended turn and214758's variant-zero opportunity retain
+   * the exact344C/3454 invocation through the existing stage selector. */
+  if (stage_turn_choice(s, p))
+    return 1;
   if (s->pending_ai_pc == 0x2147d0 && (s->substate67_stage == 106 || s->substate67_stage == 109) &&
       completed_registered_motion_call(s, 0, 10, 0) && !p[0x17c3] &&
       (bound_recovery_row(s, 0x343c) || bound_recovery_row(s, 0x3444)) &&
@@ -9256,6 +9267,15 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy)return 0;
     const gh_enemy_timers *t=&s->enemy->timers;
     if(t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_handle)return 0;
+    /* Dynamic EM1F clones are absent from authored EMS. Resolve the
+     * live typed parent and own registered resource before their native
+     * mode6 return/home; an orphan must keep failing this certificate. */
+    if (s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+        s->runtime.timers == t && s->runtime.entry->object.view.bytes == p && word(p + 0x16c4) == 6 &&
+        positive_hp(p) && !t->held && !t->loose && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+        !word(p + 0x708) && !p[0x17c3] && gh_enemy_entry_model_is_em1f_clone(s->runtime.motion->b.model) &&
+        gh_enemy_entry_is_em1f_combatant(s->runtime.entry))
+      return registered_stage6_owner(s, p) && registered_own_motion_resource(s);
     if(gh_enemy_stage6_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room)||
        gh_enemy_stage7_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room)||
        gh_enemy_stage8_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room))
@@ -10811,7 +10831,12 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                               p[0x1650] == 35 && !p[0x17c3] && !word(p + 0x6ec) && !word(p + 0x6f0) &&
                               gh_enemy_mixed_matches_runtime(&enemy->entry.request, 0x803, dependency) &&
                               registered_stage6_owner(s, p);
-    const size_t destination_row = mixed_pursuit                      ? 0x35d4
+    const int em1f_clone_home =
+        mode == 6 && walk_owner && gh_enemy_entry_model_is_em1f_clone(motion->b.model);
+    /*436690[6]->218D04,4366E0[21F-202]->218F48.
+     * The original home walk is3430/3434, never default660/664. */
+    const size_t destination_row = em1f_clone_home                    ? 0x3430
+                                   : mixed_pursuit                    ? 0x35d4
                                    : em05_walk                        ? 0x1578
                                    : r206_walk                        ? 0x10c0
                                    : r604_walk                        ? 0xc0

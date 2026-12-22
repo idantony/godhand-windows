@@ -7747,8 +7747,15 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
   const uint8_t *p = e->object.view.bytes;
   const int em24 = gh_r702_em24_binding(&m->b);
   const int em25 =
-      gh_r702_em25_binding(&m->b) && (e->request.entry_number == 7 || e->request.entry_number == 10);
-  if ((!em24 && !em25) || m->b.model != &e->initialize.model.model ||
+      gh_r702_em25_binding(&m->b) &&
+      (e->request.entry_number == 1 || e->request.entry_number == 7 || e->request.entry_number == 10);
+  const int md2 = gh_r702_md2_binding(&m->b);
+  const int first_wave = md2 || (em25 && e->request.entry_number == 1);
+  const unsigned paired_sender = first_wave                              ? 0u
+                                 : em25 && e->request.entry_number == 7  ? 6u
+                                 : em25 && e->request.entry_number == 10 ? 9u
+                                                                         : UINT32_MAX;
+  if ((!em24 && !em25 && !md2) || m->b.model != &e->initialize.model.model ||
       e->initialize.model.model.motion_owner != m || !owned_reaction_invocation(enemy) ||
       m->start_frame_bits || m->flags != 2u * p[0x17c3] || enemy->timers.held || enemy->timers.loose ||
       enemy->timers.room_weapon_handle)
@@ -7765,8 +7772,14 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
                 ((retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x1560)) ||
                 ((retired || state == 0x14b00u) && gh_r702_pair(&m->b, mot, seq, 0x50c));
     if (em25)
-      matched = (retired || state == 0x16b00u) && gh_r702_pair(&m->b, mot, seq, 0x13e8);
-    if (!matched && (retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
+      matched = (retired || state == 0x16b00u) &&
+                (gh_r702_pair(&m->b, mot, seq, 0x13e8) || gh_r702_pair(&m->b, mot, seq, 0x13f0));
+    if (em25 && e->request.entry_number == 1 && word(p + 0x564) == 0x24d &&
+        (retired || state == 0x11500u) && gh_r702_pair(&m->b, mot, seq, 0x3d10))
+      matched = 1;
+    if (md2)
+      matched = (retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x828);
+    if (!md2 && !matched && (retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
       const unsigned row = em24 ? 0x1584 : 0x3ca8;
       matched = gh_r702_pair(&m->b, mot, seq, row) || gh_r702_pair(&m->b, mot, seq, row + 8);
     }
@@ -7788,13 +7801,29 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
     return 0;
   const gh_actor_model *model = &sender->initialize.model.model;
   const gh_actor_motion *a = model->motion_owner;
+  if (paired_sender != UINT32_MAX) {
+    const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
+    if (sender->request.entry_number != paired_sender || !a || !gh_r702_plain_binding(&a->b) ||
+        from->stage != 13 || &from->motion.motion != a ||
+        !gh_enemy_late_boss_19_retained(from, from->late19.source) || !from->hitareas.created[5])
+      return 0;
+    const gh_hitarea_object *give = &from->hitareas.units[5];
+    gh_title_player_view *giver = NULL;
+    if (!give->bytes || give->size < 0x50 || give->fallback || give->group != 1 ||
+        give->state != body->state || gh_hitarea_object_actor(give, &giver) || giver != source ||
+        word(give->bytes + 0x44) != 0x002e0000u || word(give->bytes + 0x4c) != 10 ||
+        word(give->bytes + 0x40) != UINT32_MAX)
+      return 0;
+  }
   return a && a->b.model == model &&
-         (gh_r702_plain_binding(&a->b)||gh_r702_armed_binding(&a->b)||gh_r702_em25_binding(&a->b)) &&
-         gh_r702_19_bound_recoil(a) &&
-         source->bytes && source->size >= 0x1978 && half(source->bytes + 0x2f4) == 0x301 &&
-         source->bytes[0x2f6] == 1 && !source->bytes[0x2f7] && !half(source->bytes + 0x54a) &&
-         word(source->bytes + 0x17ac) > 0 && word(source->bytes + 0x17ac) <= 10 &&
-         word(source->bytes + 0x17b4) == 10 && gh_actor_motion_matches_enemy_call(sender, a, 2, 1, 0);
+         (gh_r702_plain_binding(&a->b) || gh_r702_armed_binding(&a->b) || gh_r702_em25_binding(&a->b)) &&
+         gh_r702_19_bound_recoil(a) && source->bytes && source->size >= 0x1978 &&
+         half(source->bytes + 0x2f4) == 0x301 && source->bytes[0x2f6] == 1 && !source->bytes[0x2f7] &&
+         !half(source->bytes + 0x54a) && word(source->bytes + 0x17ac) > 0 &&
+         word(source->bytes + 0x17ac) <= (paired_sender != UINT32_MAX ? 20u : 10u) &&
+         (word(source->bytes + 0x17b4) == 10 ||
+          (paired_sender != UINT32_MAX && word(source->bytes + 0x17b4) == 20)) &&
+         gh_actor_motion_matches_enemy_call(sender, a, 2, 1, 0);
 }
 
 int gh_enemy_r702_em24_body_death_entry(const gh_enemy_actor *enemy)

@@ -7,6 +7,11 @@ static int gh_r702_201_recovery_pair(const gh_actor_motion *m, unsigned state)
 {
   if (m->blend_frames != 10 || (state != 0x6b00 && state != 0x6c00))
     return 0;
+  /* The registered OM361 carrier uses fixed3E4 in both23B968 and23C620.
+   * Plain6B's five-way table deliberately skips that armed-only row. */
+  if (state == 0x6b00 && gh_r702_armed_binding(&m->b) &&
+      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3e4))
+    return 1;
   const unsigned count = state == 0x6b00 ? DEFAULT_6C_COUNT - 1 : DEFAULT_6C_COUNT;
   for (unsigned i = 0; i < count; ++i) {
     unsigned row = state == 0x6b00 ? default_6b_row(i) : default_6c_rows[i];
@@ -15,7 +20,7 @@ static int gh_r702_201_recovery_pair(const gh_actor_motion *m, unsigned state)
   }
   return 0;
 }
-/*2130C8/2147D0 retain real unarmed B8/C4/D4 C1s during Take19.
+/*2130C8/2147D0 retain real unarmed B8/CC/D4 C1s during Take19.
  * Post-debit checks use the issued pair without re-reading the new0301. */
 static int gh_r702_plain19_navigation(const gh_actor_motion *m, const uint8_t *incoming)
 {
@@ -28,7 +33,7 @@ static int gh_r702_plain19_navigation(const gh_actor_motion *m, const uint8_t *i
   if ((!incoming || (state == 0x700 && !incoming[0x2f7])) && gh_r702_pair(&m->b, mot, seq, 0xb8))
     return 1;
   return (!incoming || (state == 0x900 && incoming[0x2f7] <= 2)) &&
-         (gh_r702_pair(&m->b, mot, seq, 0xc4) || gh_r702_pair(&m->b, mot, seq, 0xd4));
+         (gh_r702_pair(&m->b, mot, seq, 0xcc) || gh_r702_pair(&m->b, mot, seq, 0xd4));
 }
 static int gh_r702_plain19_locomotion(const gh_actor_motion *m)
 {
@@ -63,6 +68,12 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
     return (!incoming || (state == 0x800 && variant <= 1)) &&
            (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row) ||
             gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row + 8));
+  if (m->blend_frames == 10 && (!incoming || (state == 0x900 && variant <= 2))) {
+    const unsigned side = em24 ? 0x1584u : 0x3ca8u;
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, side) ||
+        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, side + 8))
+      return 1;
+  }
   if (m->blend_frames != 10 || variant)
     return 0;
   if (!state && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, em24 ? 0x1560 : 0x3c88))
@@ -106,6 +117,11 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
       enemy->timers.loose || enemy->timers.room_weapon_handle || enemy->timers.room_weapon_factory ||
       enemy->timers.room_weapon_stage || enemy->timers.room_weapon_drop_stage)
     return 0;
+  if (gh_r702_md2_binding(&m->b))
+    return !enemy->timers.held && m->blend_frames == 10 &&
+           (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840) ||
+            gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
+            gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x854));
   if(!enemy->timers.held && gh_r702_em1e19_locomotion(m,NULL))return 1;
   const uint8_t *r = e->resource.bytes;
   if (gh_r702_em24_binding(&m->b)) {
@@ -170,6 +186,12 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
   const uint8_t *p = enemy->entry.object.view.bytes, *r = enemy->entry.resource.bytes;
   const gh_actor_motion *m = &enemy->motion.motion;
   if(gh_r702_em09_binding(&m->b))return word(p+0x2f4)==0x00010100u;
+  if (gh_r702_md2_binding(&m->b))
+    return p[0x2f6] == 1 && ((word(p + 0x2f4) == 0x10600u &&
+                              gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840)) ||
+                             (half(p + 0x2f4) == 0x900 && p[0x2f7] <= 2 &&
+                              (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
+                               gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x854))));
   if (gh_r702_em1e19_locomotion(m, p))
     return 1;
   if (gh_r702_em25_binding(&m->b) && word(p + 0x2f4) == 0x01014b00u)

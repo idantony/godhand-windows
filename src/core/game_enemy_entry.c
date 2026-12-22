@@ -282,7 +282,11 @@ int gh_enemy_entry_is_em1f_combatant(const gh_enemy_entry *e)
   if (!e || !e->b.work || e->b.work->room != 0x703 || e->request.object_kind != 0x21f)
     return 0;
   return gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) ||
-         (gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model) && gh_enemy_em1f_clone_parent(e));
+         /* The child owns its actor and shared DAT epoch after the primary
+          * retires. model_is_em1f_clone verifies the captured birth parent
+          * token and source without dereferencing a retired parent entry.
+          * Init/appearance still use clone_parent's live-parent resolution. */
+         gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model);
 }
 int gh_enemy_entry_model_is_em1f_clone(const gh_actor_model *model)
 {
@@ -332,14 +336,18 @@ int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *mode
 int gh_enemy_entry_model_has_r702_death_tail_resource(const gh_actor_model *model)
 {
   if (!model || !model->work || model->work->room != 0x702 || !model->enemy_entry || !model->root.bytes ||
-      model->root.size < 0x1978 || model->part_count != 30)
+      model->root.size < 0x1978 || (model->part_count != 30 &&
+        !(model->part_count==32&&model->enemy_entry->request.dependency_kind==0x20d&&
+          model->enemy_entry->request.entry_number==2&&model->enemy_entry->initialize.model.occurrence==4)))
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
   const uint8_t *p = model->root.bytes;
   const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
   return e->request.object_kind == 0x21e && gh_enemy_stage7_is_cem00_entry(&e->request, 0x702) &&
          (e->request.dependency_kind == 0x201 || e->request.dependency_kind == 0x224 ||
-          e->request.dependency_kind == 0x225) &&
+          e->request.dependency_kind == 0x225 ||
+          (e->request.dependency_kind==0x20d&&e->request.entry_number==2&&model->part_count==32&&
+           e->initialize.model.occurrence==4)) &&
          e->resource.file_extent == 5711488u && word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) &&
          before && before <= power && (power == 10 || power == 20) &&
          entry_model_resource_matches(model, 2);

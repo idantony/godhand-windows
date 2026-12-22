@@ -44,4 +44,20 @@ static inline int gh_r703_sidestep_parameters(const gh_actor_motion_bindings *b,
   return p[0x2f7] == 2 && mot == gh_r703_step_word(b->resource + 0x343c) &&
          seq == gh_r703_step_word(b->resource + 0x3440);
 }
+/* Original214298 uses these two own EM1F turn rows for both primary
+ * and children. Authentication above resolves the current resource and
+ * typed parent generation; no new idle or foreign MOT is admitted. */
+static inline int gh_r703_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                          uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r703_sidestep_resource(b) || start || blend != 5)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r703_step_word(p + 0x2f4) & 0xffffu) != 0x800 || p[0x2f6] > 1 || p[0x2f7] > 1 || p[0x17c3] > 1 ||
+      flags != 2u * p[0x17c3])
+    return 0;
+  return (mot == gh_r703_step_word(b->resource + 0x344c) &&
+          seq == gh_r703_step_word(b->resource + 0x3450)) ||
+         (mot == gh_r703_step_word(b->resource + 0x3454) && seq == gh_r703_step_word(b->resource + 0x3458));
+}
 #endif

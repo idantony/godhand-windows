@@ -2934,10 +2934,12 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
        *00 reactions, including original129928 variant2. */
                           (((h(actor->bytes + 0x2f4) == 0x101 || h(actor->bytes + 0x2f4) == 0) &&
                             actor->bytes[0x2f6] == 1 && actor->bytes[0x2f7] <= 2) ||
-                           /* OM361 can hit PL00 during stagger or an active attack. */
-                           (program == 0x111 && (w(actor->bytes + 0x2f4) == 0x00020601u ||
-                                                 w(actor->bytes + 0x2f4) == 0x00030601u ||
-                                                 w(actor->bytes + 0x2f4) == 0x00010b00u)));
+                           /*109A80 forwards the committed Take cue before the reaction
+                            *changes the player's action. OM361's original111 and140
+                            *can both arrive during0601 phases1..3 or0B00 phase1. */
+                           ((h(actor->bytes + 0x2f4) == 0x0601 && actor->bytes[0x2f6] >= 1 &&
+                             actor->bytes[0x2f6] <= 3 && !actor->bytes[0x2f7]) ||
+                            w(actor->bytes + 0x2f4) == 0x00010b00u));
   if (v->model->work->room != 0x101 && !(gene && v->model->work->room == 0x203 && program == 0x111) &&
       !r702_player)
     return 0;

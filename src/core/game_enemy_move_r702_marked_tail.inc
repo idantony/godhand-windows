@@ -11,12 +11,13 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
   /* The standing-body death has no player Take19 ledger. Its own source
   * witness was captured by the Give2E debit before the death animation. */
   const int body25 = e && e->request.dependency_kind == 0x225 &&
-                     (e->request.entry_number == 7 || e->request.entry_number == 10);
-  const unsigned body_row = body25 ? 0x1338u : 0x1760u;
+                     (e->request.entry_number == 1 || e->request.entry_number == 7 || e->request.entry_number == 10);
+  const int body_md2=e&&e->request.dependency_kind==0x20d&&e->request.entry_number==2;
+  const unsigned body_row = body_md2?0xaccu:body25 ? 0x1338u : 0x1760u;
   const int body = e && m && p && a->r702_body_hit.valid && a->r702_body_hit.sender_handle &&
                    a->r702_body_hit.before==word(p+0x17ac) && a->r702_body_hit.power==10 &&
                    a->r702_body_hit.ledger_a==word(p+0x17a4) && a->r702_body_hit.ledger_b==word(p+0x17a8) &&
-                   (e->request.dependency_kind == 0x224 || body25) && e->resource.bytes &&
+                   (e->request.dependency_kind == 0x224 || body25 || body_md2) && e->resource.bytes &&
                    e->resource.file_extent >= body_row + 16 && m->b.resource == e->resource.bytes &&
                    m->b.resource_bytes == e->resource.file_extent && word(p + 0x17ac) > 0 &&
                    word(p + 0x17ac) <= 10 && word(p + 0x17b4) == 10 &&
@@ -27,7 +28,7 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
       s->death_fade_phase != 11 || s->substate67_stage != 17 || e->request.object_kind != 0x21e ||
       !gh_enemy_stage7_is_cem00_entry(&e->request, 0x702) || e->object.view.bytes != p ||
       (e->request.dependency_kind != 0x201 && e->request.dependency_kind != 0x224 &&
-       e->request.dependency_kind != 0x225) ||
+       e->request.dependency_kind != 0x225 && !body_md2) ||
       !(gh_enemy_entry_model_has_marked_resource(&e->initialize.model.model) ||
         gh_enemy_entry_model_has_r702_death_tail_resource(&e->initialize.model.model)) ||
       word(p + 0x2f4) != 0x40202u || !(word(p + 0x250) & 0x80000000u) || half(p + 0x54a) ||
@@ -54,7 +55,7 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
   } else {
     /*271424's unsigned underflow selects the same2714A0 return. */
     const uint8_t *branch = elf_span(s->elf, s->elf_bytes, 0x271424, 12);
-    if (dependency != 0x201 || !branch || word(branch) != 0x2444fdecu || word(branch + 4) != 0x2c830061u ||
+    if ((dependency != 0x201 && !body_md2) || !branch || word(branch) != 0x2444fdecu || word(branch + 4) != 0x2c830061u ||
         word(branch + 8) != 0x1060001cu)
       return 0;
   }
@@ -63,6 +64,8 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
       x->generation != y->generation || x->bytes != y->bytes || x->size != y->size || x->kind != y->kind ||
       gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))
     return 0;
+  if(body_md2)return body||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xb3c)||
+    gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xb44);
   if (e->request.dependency_kind == 0x224)
   return body||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x17b0)||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x17b8);
   if (e->request.dependency_kind == 0x225)

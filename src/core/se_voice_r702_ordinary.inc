@@ -98,25 +98,64 @@ static int r702_ordinary_voice(const struct voice *v, const gh_sequence_sound_pr
   const uint8_t *record = m->pending_sound.sequence_record;
   if (w(record + 4))
     return 0;
+  /*234D30's EM0D grab binds C5C/C60,blend10/release1.
+   *ISO em1e SEQ3AB7C0 record0:frame20,local6,flags0,tail1.
+   *Use the same authenticated EM0D descriptor/sample as its recovery6. */
+  if (family == 3 && state == 0x4b00 && !p[0x2f7] && m->blend_frames == 10 && base == 6 &&
+      o->source_bank == 1 && o->source_program == 6 && !o->record_index &&
+      m->motion.offset == w(r + 0xc5c) && m->sequence_offset == w(r + 0xc60) && w(record) == 0x00060014u &&
+      w(record + 8) == 1u)
+    return 1;
   static const struct {
     uint16_t row, frame;
     uint8_t families, index, program, foot;
     uint32_t tail;
-  } records[] = {
-      {0x3c4, 2, 1, 0, 0xa, 0, 0x1u},   {0x3cc, 9, 1, 0, 0xb, 0, 0x1u},   {0x3d4, 17, 1, 1, 0xa, 0, 0x1u},
-      {0x3dc, 6, 1, 0, 0xb, 0, 0x1u},   {0x3e4, 7, 1, 0, 0x10, 0, 0x1u},  {0x3ec, 4, 1, 0, 0xa, 0, 0x1u},
-      {0x13f0, 9, 6, 0, 0x10, 0, 0x1u}, {0xb84, 20, 8, 0, 0xb, 0, 0x1u},  {0xb8c, 20, 8, 0, 0xa, 0, 0x1u},
-      {0xb94, 17, 8, 2, 0xa, 0, 0x1u},  {0xb9c, 41, 8, 0, 0x4, 0, 0x1u},  {0xb9c, 69, 8, 1, 0x4, 0, 0x1u},
-      {0xba4, 30, 8, 0, 0xb, 0, 0x1u},  {0xba4, 34, 8, 1, 0x2a, 0, 0x1u}, {0xba4, 97, 8, 2, 0x2a, 0, 0x1u},
-      {0xbac, 38, 8, 0, 0x6, 0, 0x1u},  {0x830, 12, 8, 0, 0xaa, 1, 0x0u}, {0x830, 31, 8, 1, 0xaa, 1, 0x0u},
-      {0x830, 51, 8, 2, 0xaa, 1, 0x0u}, {0x830, 70, 8, 3, 0xaa, 1, 0x0u}, {0x838, 11, 8, 0, 0xaa, 1, 0x0u},
-      {0x838, 28, 8, 1, 0xaa, 1, 0x0u}, {0x838, 43, 8, 2, 0xaa, 1, 0x0u}, {0x838, 59, 8, 3, 0xaa, 1, 0x0u},
-      {0x840, 8, 8, 0, 0xaa, 1, 0x0u},  {0x840, 20, 8, 1, 0xaa, 1, 0x0u}, {0x840, 31, 8, 2, 0xaa, 1, 0x0u},
-      {0x840, 43, 8, 3, 0xaa, 1, 0x0u}, {0x84c, 10, 8, 0, 0xaa, 1, 0x0u}, {0x84c, 21, 8, 1, 0xaa, 1, 0x0u},
-      {0x84c, 35, 8, 2, 0xaa, 1, 0x0u}, {0x84c, 46, 8, 3, 0xaa, 1, 0x0u}, {0x854, 6, 8, 0, 0xaa, 1, 0x0u},
-      {0x854, 18, 8, 1, 0xaa, 1, 0x0u}, {0x854, 31, 8, 2, 0xaa, 1, 0x0u}, {0x854, 45, 8, 3, 0xaa, 1, 0x0u},
-      {0x85c, 16, 8, 0, 0xaa, 1, 0x0u}, {0x85c, 26, 8, 1, 0xaa, 1, 0x0u}, {0x864, 15, 8, 0, 0xaa, 1, 0x0u},
-      {0x864, 24, 8, 1, 0xaa, 1, 0x0u}};
+  } records[] = {{0x3c4, 2, 1, 0, 0xa, 0, 0x1u},
+                 {0x3cc, 9, 1, 0, 0xb, 0, 0x1u},
+                 {0x3d4, 17, 1, 1, 0xa, 0, 0x1u},
+                 {0x3dc, 6, 1, 0, 0xb, 0, 0x1u},
+                 {0x3e4, 7, 1, 0, 0x10, 0, 0x1u},
+                 {0x3ec, 4, 1, 0, 0xa, 0, 0x1u},
+                 {0x13f0, 9, 6, 0, 0x10, 0, 0x1u},
+                 {0xb84, 20, 8, 0, 0xb, 0, 0x1u},
+                 {0xb8c, 20, 8, 0, 0xa, 0, 0x1u},
+                 {0xb94, 17, 8, 2, 0xa, 0, 0x1u},
+                 {0xb9c, 41, 8, 0, 0x4, 0, 0x1u},
+                 {0xb9c, 69, 8, 1, 0x4, 0, 0x1u},
+                 {0xba4, 30, 8, 0, 0xb, 0, 0x1u},
+                 {0xba4, 34, 8, 1, 0x2a, 0, 0x1u},
+                 {0xba4, 97, 8, 2, 0x2a, 0, 0x1u},
+                 {0xbac, 38, 8, 0, 0x6, 0, 0x1u},
+                 {0x830, 12, 8, 0, 0xaa, 1, 0x0u},
+                 {0x830, 31, 8, 1, 0xaa, 1, 0x0u},
+                 {0x830, 51, 8, 2, 0xaa, 1, 0x0u},
+                 {0x830, 70, 8, 3, 0xaa, 1, 0x0u},
+                 {0x838, 11, 8, 0, 0xaa, 1, 0x0u},
+                 {0x838, 28, 8, 1, 0xaa, 1, 0x0u},
+                 {0x838, 43, 8, 2, 0xaa, 1, 0x0u},
+                 {0x838, 59, 8, 3, 0xaa, 1, 0x0u},
+                 {0x840, 8, 8, 0, 0xaa, 1, 0x0u},
+                 {0x840, 20, 8, 1, 0xaa, 1, 0x0u},
+                 {0x840, 31, 8, 2, 0xaa, 1, 0x0u},
+                 {0x840, 43, 8, 3, 0xaa, 1, 0x0u},
+                 {0x84c, 10, 8, 0, 0xaa, 1, 0x0u},
+                 {0x84c, 21, 8, 1, 0xaa, 1, 0x0u},
+                 {0x84c, 35, 8, 2, 0xaa, 1, 0x0u},
+                 {0x84c, 46, 8, 3, 0xaa, 1, 0x0u},
+                 {0x854, 6, 8, 0, 0xaa, 1, 0x0u},
+                 {0x854, 18, 8, 1, 0xaa, 1, 0x0u},
+                 {0x854, 31, 8, 2, 0xaa, 1, 0x0u},
+                 {0x854, 45, 8, 3, 0xaa, 1, 0x0u},
+                 {0x85c, 16, 8, 0, 0xaa, 1, 0x0u},
+                 {0x85c, 26, 8, 1, 0xaa, 1, 0x0u},
+                 {0x864, 15, 8, 0, 0xaa, 1, 0x0u},
+                 {0x864, 24, 8, 1, 0xaa, 1, 0x0u},
+                 /*Original C5C grab SEQ: AA uses the same EM0D local17 mapping. */
+                 {0xc5c, 23, 8, 2, 0xaa, 1, 0},
+                 {0xc5c, 40, 8, 3, 0xaa, 1, 0},
+                 {0xc5c, 50, 8, 4, 0xaa, 1, 0},
+                 {0xc5c, 75, 8, 5, 0xaa, 1, 0},
+                 {0xc5c, 88, 8, 6, 0xaa, 1, 0}};
   for (unsigned i = 0; i < sizeof(records) / sizeof(*records); i++) {
     if (!(records[i].families & (1u << family)) || records[i].index != o->record_index ||
         records[i].frame != h(record) || records[i].program != h(record + 2) ||
@@ -131,7 +170,8 @@ static int r702_ordinary_voice(const struct voice *v, const gh_sequence_sound_pr
       return (row == 0x830 && (state == 0x300 || state == 0x500)) || (row == 0x838 && state == 0x700) ||
              (row == 0x840 && (state == 0x600 || state == 0x1300)) ||
              ((row == 0x84c || row == 0x854) && state == 0x900) ||
-             ((row == 0x85c || row == 0x864) && state == 0x800);
+             ((row == 0x85c || row == 0x864) && state == 0x800) ||
+             (row == 0xc5c && state == 0x4b00 && !p[0x2f7]);
     }
     return recovery && o->source_bank == 1 && o->source_program == base && records[i].program == base &&
            !(family == 3 && state == 0x6c00 && records[i].row >= 0xbb4);

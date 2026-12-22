@@ -8,10 +8,10 @@ static inline int gh_r702_body_death_parameters(const gh_actor_motion_bindings *
                                                 uint16_t flags)
 {
   const int em25=b&&b->model&&b->model->enemy_entry&&gh_r702_em25_binding(b)&&
-      (b->model->enemy_entry->request.entry_number==7||b->model->enemy_entry->request.entry_number==10);
-  if ((!gh_r702_em24_binding(b)&&!em25) || start || blend != 5)
+      (b->model->enemy_entry->request.entry_number==1||b->model->enemy_entry->request.entry_number==7||b->model->enemy_entry->request.entry_number==10);
+  if ((!gh_r702_em24_binding(b)&&!em25&&!gh_r702_md2_binding(b)) || start || blend != 5)
     return 0;
-  const unsigned base=em25?0x1338:0x1760;
+  const unsigned base=gh_r702_md2_binding(b)?0xacc:em25?0x1338:0x1760;
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
   return (state == 2 || state == 0x202) && !p[0x2f7] && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&
@@ -28,7 +28,7 @@ static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b,
 {
   if(gh_r702_body_death_parameters(b,motion,sequence,start,blend,flags))return 1;
   if ((!gh_r702_native_binding(b)&&!gh_r702_em09_binding(b)) || (!gh_r702_armed_binding(b) && !gh_r702_plain_binding(b) &&
-                                     !gh_r702_em25_binding(b) && !gh_r702_em24_binding(b) && !gh_r702_em09_binding(b)))
+                                     !gh_r702_em25_binding(b) && !gh_r702_em24_binding(b) && !gh_r702_em09_binding(b) && !gh_r702_md2_binding(b)))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
@@ -37,6 +37,7 @@ static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b,
       (gh_r702_word(p + 0x17b4) != 10 && gh_r702_word(p + 0x17b4) != 20) || start || blend != 5 ||
       p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
+  if(gh_r702_md2_binding(b))return gh_r702_pair(b,motion,sequence,0xb3c)||gh_r702_pair(b,motion,sequence,0xb44);
   if ((gh_r702_em24_binding(b)||gh_r702_em09_binding(b)))
     return gh_r702_pair(b, motion, sequence, 0x17b0) || gh_r702_pair(b, motion, sequence, 0x17b8);
   if (gh_r702_em25_binding(b))

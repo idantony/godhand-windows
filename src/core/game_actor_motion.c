@@ -2448,7 +2448,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      b->resource_bytes == 1312256u && !b->borrowed_resource_owner && !b->borrowed_resource_entry &&
      !b->borrowed_resource_pools && !b->borrowed_resource_handle && !start && blend == 10 && !flags) {
    const uint8_t *p = b->model->root.bytes;
-   if (!half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] && !p[0x17c3]) {
+   if (half(p + 0x2f4) == 0x1300 && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && rd(p + 0x16c4) == 6 &&
+       gh_enemy_entry_is_em1f_combatant(b->model->enemy_entry) && motion == rd(b->resource + 0x3430) &&
+       candidate == rd(b->resource + 0x3434))
+     return 1;
+   if ((!half(p + 0x2f4) || (half(p + 0x2f4) == 0x300 && rd(p + 0x16c4) == 6 &&
+                             gh_enemy_entry_is_em1f_combatant(b->model->enemy_entry))) &&
+       p[0x2f6] <= 3 && !p[0x2f7] && !p[0x17c3]) {
      const unsigned off = gh_enemy_home_row(0x21f, p[0x2f6] >= 2, 1, 0);
      if (motion == rd(b->resource + off) && candidate == rd(b->resource + off + 4))
        return 1;
@@ -2458,6 +2464,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r703_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_corpse19_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_armed_body_death_parameters(b,motion,candidate,start,blend,flags))return 1;

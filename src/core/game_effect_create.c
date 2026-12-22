@@ -761,8 +761,8 @@ static int r702_body_death_root_birth(const gh_actor_model *model, const gh_titl
       actor->size >= 0x1978 && w(actor->bytes + 0x2f4) == 0x10002u && gh_r702_armed_body_bound_death(m))
     return 1;
   if (!m || m->b.model != model ||
-      (!gh_r702_em24_binding(&m->b) &&
-       !(gh_r702_em25_binding(&m->b) && (model->enemy_entry->request.entry_number == 7 ||
+      (!gh_r702_md2_binding(&m->b) && !gh_r702_em24_binding(&m->b) &&
+       !(gh_r702_em25_binding(&m->b) && (model->enemy_entry->request.entry_number == 1 || model->enemy_entry->request.entry_number == 7 ||
                                          model->enemy_entry->request.entry_number == 10))) ||
       actor != &model->enemy_entry->object.view || model->root.bytes != actor->bytes ||
       w(actor->bytes + 0x2f4) != 0x10002u || m->flags != 2u * actor->bytes[0x17c3] ||
@@ -866,7 +866,7 @@ static int r804_recoil_effect_birth(const gh_actor_model *model, const gh_title_
   if (!m || m->b.model != model || !actor || model->root.bytes != actor->bytes ||
       (!gh_r804_lethal_recoil_binding(&m->b) && !gh_em1f_recoil_binding(&m->b) &&
        !gh_r702_armed_binding(&m->b) && !gh_r702_plain_binding(&m->b) && !gh_r702_em25_binding(&m->b) &&
-       !gh_r702_em24_binding(&m->b) && !gh_r702_em09_binding(&m->b)) ||
+       !gh_r702_em24_binding(&m->b) && !gh_r702_em09_binding(&m->b) && !gh_r702_md2_binding(&m->b)) ||
       actor->bytes[0x2f6] || !model->parts_ready || !model->part_count ||
       model->part_count != model->parts_allocated || !m->bound || !m->complete || !m->sequence_valid ||
       !m->original_call.complete || !m->original_call.release_previous || m->original_call.model != model ||
@@ -6906,7 +6906,12 @@ static int r804_recoil_effect_emitter(const gh_effect_emitter_view *v, unsigned 
       (!gh_r804_entry_binding(&motion->b) && !gh_em1f_recoil_effect_resource(v->model) &&
        !gh_r702_armed_binding(&motion->b) && !gh_r702_plain_binding(&motion->b) &&
        !gh_r702_em25_binding(&motion->b) && !gh_r702_em24_binding(&motion->b) &&
-       !gh_r702_em09_binding(&motion->b)) ||
+       /* First-wave MD2 ACC/AD4 standing death issues the same58:02.
+        * Birth already captured recoil=3 only from its exact registered
+        * body-death C1; retain that resource/creator certificate here.
+        * This does not admit MD2 recoil58:04/08. */
+       !(index == 2 && gh_r702_md2_binding(&motion->b)) && !gh_r702_em09_binding(&motion->b) &&
+       !gh_r702_md2_binding(&motion->b)) ||
       v->model->root.bytes != v->actor->bytes || v->part != v->model->parts || v->payload[0x1ec] ||
       (w(v->payload + 0x1e8) & ~0x80u))
     return 0;

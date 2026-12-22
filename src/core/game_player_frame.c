@@ -1773,8 +1773,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r704_receiver) &&
        r704_receiver == &b->player->view && w(take + 0x60) == 3 && half(take + 0x46) == 0x3e &&
-       s->pending_damage_kind == 0x3e && !override_bank && half(take + 0x44) == 0xf0 && take_power == 40 &&
-       residual == 10 && s->pending_damage == 30;
+       s->pending_damage_kind == 0x3e && !override_bank &&
+       /*230B90 publishes Give3E power80:3908 uses CORE123,380C COREF0.
+        *1099E0 retains power/4 in160C and passes the remainder to12C0F8.
+        *Authenticate the published Take; the producer may have advanced C1. */
+       ((half(take + 0x44) == 0xf0 && take_power == 40 && residual == 10 && s->pending_damage == 30) ||
+        ((half(take + 0x44) == 0x123 || half(take + 0x44) == 0xf0) && take_power == 80 && residual == 20 &&
+         s->pending_damage == 60));
    const int r200_em0c=registered_r200&&
      take_model->enemy_entry->request.dependency_kind==0x20c&&take_power>0&&take_power<=INT32_MAX&&
      (w(take+0x60)&1u)&&half(take+0x46)==s->pending_damage_kind&&
