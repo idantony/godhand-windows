@@ -30,6 +30,23 @@ class EncounterSummaryTests(unittest.TestCase):
             self.assertFalse(result["transitions"])
         self.assertFalse(audit([actor(1, 1), actor(3, 0)])["transitions"])
 
+    def test_observations_survive_repeated_visits_and_sparse_stamps(self):
+        mask = b"LAB_DEFEATED room=203 count=4 mask=0"
+        result = audit([mask, actor(1, 4, stamp=63), actor(2, 3, stamp=63), mask,
+                        actor(3, 3, stamp=63, room_epoch=20), actor(3, 1, stamp=7),
+                        actor(4, 1, room=0x608)])
+        visits = result["observed_by_room"]
+        self.assertEqual(visits["R203"], dict(placements=8, masked=0, samples=4, stamps=[7, 63]))
+        self.assertIsNone(visits["R608"]["placements"])
+        self.assertEqual(result["unmasked_without_samples"], [])
+
+    def test_open_visit_with_no_enemy_samples_is_visible(self):
+        result = audit([b"LAB_DEFEATED room=702 count=12 mask=0",
+                        b"LAB_DEFEATED room=701 count=0 mask=0",
+                        b"LAB_DEFEATED room=703 count=1 mask=1"])
+        self.assertEqual(result["unmasked_without_samples"], ["R702"])
+        self.assertEqual(result["observed_by_room"]["R702"]["stamps"], [])
+
     def test_rejects_unusable_logs(self):
         for case in ([], [b"LAB_DEFEATED room=2 count=1 mask=XX"], [actor(1, True)],
                      [actor(1, 2), actor(1, 0)], [b"NATIVE_ENEMY_STATE {}"]):

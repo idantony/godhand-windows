@@ -730,6 +730,14 @@ separately from adjacent positive-to-zero HP transitions. The masks refer
 to placement rows. A room can contain dormant or optional placements.
 Neither number measures how many fights a player can finish.
 
+Review `unmasked_without_samples` before reporting an encounter. A fast
+exit can skip its activation even when the mask is zero. Check
+`observed_by_room` for actual stamp IDs and sample counts. Count visits
+separately if you need per-visit evidence. The report sums placement and
+sample counts over visits and deduplicates stamps within each room.
+Placement indices and stamp IDs can differ. Revisit the room with its
+activation event enabled before claiming combat coverage.
+
 For a repeated obstacle, keep one fast route with positioning and damage
 controls. Branch a second run before contact and remove one class of
 assistance. Check the first missing operation and whether the room script
