@@ -751,6 +751,22 @@ empty list covers only the actors sampled on that frame. Check scenario
 flags too. Skipping an entrance can suppress all spawns even with a zero
 defeat mask. Verify the destination and resource teardown independently.
 
+For private combat QA, reuse a checkpoint with several controller inputs.
+When a long run stops, replay the most recent matching room entry using the
+same build, inputs and device settings. Confirm actor identity, state, phase,
+variant, animation, sequence, failing call and frames since entry. Keep the
+long run for cross-room checks. If several call sites report the same address,
+log the function and line on the failing branch in the private build.
+
+In God Hand R600, keep HP edits, player protection, idle holds, scripted aim,
+landings and forced reinforcement clears separate. Group hold markers by
+actor and dependency. Count HP reaching zero only on adjacent samples of
+the same actor instance during one room visit. Local marker clocks can
+differ from replay ticks. Verify both waves across all ten expected stamps.
+Check death animation, rewards, teardown and the exit independently.
+Replay audio waits only while the real device is ready at each release.
+Keep the first timing mismatch and test the remaining route with live audio.
+
 Record each intervention separately. For example, in God Hand R501
 `r501_battle_clear_controls` counts the actors alive just before a forced
 clear. `r501_victory_controls` records a forced ship victory. Use

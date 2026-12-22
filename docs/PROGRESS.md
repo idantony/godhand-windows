@@ -5,6 +5,49 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="reinforcements"></a>
+## Ship guards and both reinforcement waves / 甲板守卫与两波增援
+
+Three 52,000-tick assisted CPU runs went from R200 through the ending
+and back to R100. One used the code at `afa6579a` with private test controls.
+The other two used development builds based on `5cd1aa17` and `c991f50a`
+with additional combat changes. Each recorded 31 door or interaction
+callbacks and 57 positive-to-zero HP transitions. One opponent can
+contribute several transitions across visits.
+
+* The cannon scored 15 hits from 18 fire requests and awarded 2,500 GOLD.
+  All four guards then reached zero HP in combat.
+* R600 recorded six opponents in the first wave and four in the second.
+  Each had adjacent positive and zero HP samples for the same actor in
+  one visit. The tests used no forced clear in either encounter.
+* A separate Windows run matched the CPU state for 429 consecutive ticks
+  (729–1157). Eight captured scenes show the item notice, drops and the
+  second wave. The comparison covers recorded gameplay fields. The
+  pictures were inspected separately.
+
+The long runs used a checkpoint, scripted inputs and positioning, ship
+and lever setup, player protection, enemy HP changes, held AI actions,
+28 room resets, 15 room flag writes, three suppressed transformations and
+timing controls. They recorded no pre-defeated placement rows, direct
+door jumps or replacement room modules. An alternate timing stopped on
+an opponent changing actions in R702. Full graphics playback and ordinary progression
+remain open.
+
+三次 52,000 帧的辅助回放都从 R200 经过结局回到 R100。一次使用 `afa6579a` 加本地测试控制，
+另两次使用基于 `5cd1aa17` 和 `c991f50a` 的战斗开发版。每次都记录到 31 次开门或
+互动回调、57 次血量从正数降到零。重复进房可能多次统计同一名敌人。
+
+* 炮战发出 18 次开火请求，命中 15 次，获得 2500 GOLD。随后 4 名守卫在战斗中耗尽血量。
+* R600 第一波 6 人，第二波 4 人。10 名敌人在同一次进房内都有各自连续两帧的扣血归零
+  记录。这两场战斗均未使用强制清敌。
+* 单独的 Windows 测试在第 729 至 1157 帧连续 429 帧与 CPU 的已记录游戏状态一致。
+  另行检查了 8 个场景画面，确认了物品提示、掉落物和第二波增援。
+
+长测使用检查点、脚本输入和定位、船与拉杆设置、玩家保护、敌人降血、限制敌人行动、
+28 次房间重置、15 次房间标记修改、3 次抑制变身和时序控制。未预设敌人已被击败，
+也没有直接跳门或替换房间脚本。另一种时序在 R702 的敌人切换动作受击时中断。
+完整画面回放和普通操作连续通关仍待验证。
+
 <a id="cannon"></a>
 ## Cannon results and the R803 fight / 炮战结算与 R803 三人战
 

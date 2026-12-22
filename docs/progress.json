@@ -2,6 +2,70 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T22:04:22.407918+00:00",
+    "full_verification_source": "afa6579a4d668ee7900b7d33e8faecfe3f06838a",
+    "replay_source": "afa6579a4d668ee7900b7d33e8faecfe3f06838a",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Full Windows and native checks on the listed revision. One private assisted CPU run on that revision and two on earlier development builds with additional combat changes. A separate Windows build captured R600. The counts cover observed HP transitions. An enemy can appear on several visits.",
+    "assisted_route": {
+      "start": "R200",
+      "final_room": "R100",
+      "runs": 1,
+      "earlier_development_runs": 2,
+      "ticks": 52000,
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "door_callbacks": 31,
+      "rejected_or_missing_door_callbacks": [],
+      "direct_jumps": [],
+      "bypassed_modules": [],
+      "room_flag_writes": 15,
+      "forced_reinforcement_clears": [],
+      "consecutive_zero_hp": 57,
+      "room_resets": 28,
+      "forced_clears": {},
+      "cannon": {
+        "fire_requests": 18,
+        "hits": 15,
+        "award": 2500
+      },
+      "ship_guard_zero_hp": 4,
+      "r600_zero_hp_by_wave": [
+        6,
+        4
+      ],
+      "r600_enemy_hp_edits": 10,
+      "audio_exit_prefix": 403,
+      "assistance": "Checkpoint, scripted input and positioning, player protection, ship and lever setup, HP edits, AI action holds, room controls, timing and RNG controls, three suppressed transformations."
+    },
+    "focused_checks": {
+      "windows_r600": {
+        "verified_ticks": [
+          729,
+          1157
+        ],
+        "scene_count": 8,
+        "ignored_fields": [],
+        "development_base": "5cd1aa177933c06c2859f3e6ac09340ef1914378"
+      },
+      "alternate_timing_stop": {
+        "room": "R702",
+        "frontier": "0020A394"
+      }
+    }
+  },
+  "milestone_9e9bf623": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T19:40:59.028966+00:00",
     "full_verification_source": "9e9bf62323514ebad1368b6dbe7daf0276400e98",
     "replay_source": "9e9bf62323514ebad1368b6dbe7daf0276400e98",

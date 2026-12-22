@@ -10,12 +10,13 @@ the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
-Two assisted CPU runs from R200 reached the ending and returned to R100.
-Both won the cannon battle using stick and fire inputs. Windows captures
-show the 2,500 GOLD result, the cutscene and the R803 fight. The tests
-still use positioning, HP edits and forced clears. Ordinary play through
-the campaign remains unverified.
-[Replay details and limits](docs/PROGRESS.md#cannon) · [Gondola](docs/PROGRESS.md#gondola)
+Three assisted CPU replays went from R200 through the ending and back to
+R100. The four guards after the cannon battle and all ten reinforcements
+in R600 took damage in combat. Windows captures show both waves, an item
+notice and drops. The replays used lower enemy HP, scripted controls and
+room flags. Other combat timings can still stop in R702. Ordinary play
+through the campaign remains unverified.
+[Combat and Windows checks](docs/PROGRESS.md#reinforcements) · [Cannon](docs/PROGRESS.md#cannon) · [Gondola](docs/PROGRESS.md#gondola)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -720,10 +721,10 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
-两次从 R200 开始的无画面辅助回放都经过结局回到 R100。炮战通过摇杆和开火输入取胜。
-Windows 已显示 2500 GOLD 结算、后续过场和 R803 三人战。测试仍使用定位、改血和强制清敌，
-普通操作连续通关仍待验证。
-[回放结果与限制](docs/PROGRESS.md#cannon) · [缆车](docs/PROGRESS.md#gondola)
+三次无画面辅助回放都从 R200 经过结局回到 R100。炮战后的 4 名守卫和 R600 两波共 10 名增援
+都在战斗中受伤并耗尽血量。Windows 画面已确认增援、获得物品提示和掉落物。测试仍使用降血、
+脚本输入和房间标记修改。换一种受击时机仍可能在 R702 中断，普通操作连续通关仍待验证。
+[战斗与画面验证](docs/PROGRESS.md#reinforcements) · [炮战](docs/PROGRESS.md#cannon) · [缆车](docs/PROGRESS.md#gondola)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，
