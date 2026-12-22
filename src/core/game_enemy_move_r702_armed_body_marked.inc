@@ -16,11 +16,11 @@ static int r702_armed_body_marked_no_spring(const gh_enemy202_move *s, const uin
       word(p + 0x2f4) != 0x40202u || !(word(p + 0x250) & 0x80000000u) || half(p + 0x54a) ||
       (word(p + 0x16d4) & 0x101002u) != 2u || p[0x531] != 0xff || !(half(p + 0x62c) & 4u) ||
       a->hitareas.created[0] || word(p + 0x698) || a->solids.unit || a->tail.springs_ready ||
-      a->tail.spring_records.pointer || word(p + 0x1860) || !a->r702_armed_body.valid ||
-      !a->r702_armed_body.sender_handle || !a->r702_armed_body.before || a->r702_armed_body.before > 10 ||
-      a->r702_armed_body.power != 10 || a->r702_armed_body.before != word(p + 0x17ac) ||
-      word(p + 0x17b4) != 10 || a->r702_armed_body.ledger_a != word(p + 0x17a4) ||
-      a->r702_armed_body.ledger_b != word(p + 0x17a8) || m->original_call.complete || !m->bound ||
+      a->tail.spring_records.pointer || word(p + 0x1860) || !a->r702_body_hit.valid ||
+      !a->r702_body_hit.sender_handle || !a->r702_body_hit.before || a->r702_body_hit.before > 10 ||
+      a->r702_body_hit.power != 10 || a->r702_body_hit.before != word(p + 0x17ac) ||
+      word(p + 0x17b4) != 10 || a->r702_body_hit.ledger_a != word(p + 0x17a4) ||
+      a->r702_body_hit.ledger_b != word(p + 0x17a8) || m->original_call.complete || !m->bound ||
       !m->complete || !m->sequence_valid || m->start_frame_bits || m->blend_frames != 5 || p[0x17c3] > 1 ||
       m->flags != 2u * p[0x17c3] || half(p + 0x434) != m->flags || !p[0x436] || !m->motion.frames ||
       number(word(p + 0x430)) != (float)(m->motion.frames - 1) || m->motion.bytes != e->resource.bytes ||
@@ -40,7 +40,7 @@ static int r702_armed_body_marked_no_spring(const gh_enemy202_move *s, const uin
         word(branch + 8) != 0x1060001cu)
       return 0;
   }
-  const gh_object_source_witness *x = &a->r702_armed_body.resource, *y = &e->resource.source;
+  const gh_object_source_witness *x = &a->r702_body_hit.resource, *y = &e->resource.source;
   if (!x->owner || x->owner != y->owner || x->owner_identity != y->owner_identity ||
       x->generation != y->generation || x->bytes != y->bytes || x->size != y->size || x->kind != y->kind ||
       gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))

@@ -160,6 +160,7 @@ typedef struct {
   uint8_t r202_escort_death;
   gh_object_view r202_death_resource;
   uint16_t ground_dependency;
+  uint8_t r702_ground;
   gh_object_view r607_ground_resource;
   gh_effect_retired_actor retired_actor;
   gh_room_pools *trail_pools;
@@ -1262,7 +1263,8 @@ gh_effect_status gh_effect_create_r101_cylinder_break(gh_effect_create_call *cal
  const gh_actor_model *model,const uint32_t world_xyz[3])
 {
  uint32_t index;
- if(!gh_om_r101_cylinder_break_factory(model,&index))return GH_EFFECT_UNSUPPORTED;
+ if(gh_om301_r702_break_factory(model))index=0xcc;
+ else if(!gh_om_r101_cylinder_break_factory(model,&index))return GH_EFFECT_UNSUPPORTED;
  return positioned_begin(call,0,index,world_xyz,0);
 }
 
@@ -4322,6 +4324,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if (!gong &&
       !(c->request.index == 0xcb &&
         (gh_om410_r801_break_factory(b->model) || gh_om42e_r703_break_factory(b->model))) &&
+      !(c->request.index==0xcc&&gh_om301_r702_break_factory(b->model)) &&
       (!gh_om_r101_cylinder_break_factory(b->model, &expected) || expected != c->request.index))
     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<sizeof(textures);++i){
@@ -9992,6 +9995,9 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
   * these unlinked58:02 particles finish; never reconstruct this at free. */
  if(issued&&issued->r206_jump_landing&&(r400_death_effect_owner(model,actor,0)||r607_jump_landing_source(model,actor,0))&&
     gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
+ if(issued && issued->arena_md2_recoil==3 && model && model->work && model->work->room==0x702 &&
+    model->enemy_entry && actor==&model->enemy_entry->object.view &&
+    gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  if(issued&&issued->late_death&&gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  if(issued&&issued->r302_death&&counter_emitter_actor_live(issued)&&model&&model->motion_owner&&
     gh_r302_death_binding(model->motion_owner)&&actor==&model->enemy_entry->object.view&&issued->provider_model==model&&
@@ -10367,71 +10373,113 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  }
  if(e->native->serial==UINT32_MAX){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
  uint8_t*p=b->esp+(size_t)i*0x400;memset(p,0,0x400);construct_esp_base(p,type,vtable);if(type==3||type==9||type==0x20||type==0x1f||type==0x24)ww(p+0x2d4,0x3f800000);if(type==0x1f)ww(p+0x30c,0x3f800000);if(type==4)vf0(p+0x2c0);if(type==5){vf0(p+0x2f0);vf0(p+0x300);vf0(p+0x370);vf0(p+0x380);vf0(p+0x390);}if(type==0x14)gh_esp14_construct_tail_002ffd88(p);if(type==0x15){vf0(p+0x2c0);vf0(p+0x2e0);}uint32_t id=++e->native->serial;esp_metadata*m=&e->native->esps[i];
- *m=(esp_metadata){
-  .r203_owner=e->native->slots[source_slot].r202_charge?(burst_owner){e->native->slots[source_slot].counter_pools,e->native->slots[source_slot].counter_entry,e->native->slots[source_slot].counter_handle}:e->native->slots[source_slot].r203_owner,
-  .shield_wait=e->native->slots[source_slot].shield_wait,
-  .r202_charge=e->native->slots[source_slot].r202_charge,
-  .r202_charge_resource=e->native->slots[source_slot].partner_resource,
-  .r703_attack=e->native->slots[source_slot].r703_attack,
-  .r302_attack=e->native->slots[source_slot].r302_attack,
-  .r202_run=e->native->slots[source_slot].r202_run,
-  .sprite_projectile=e->native->slots[source_slot].sprite_projectile,
-  .r203_evade_member=(uint8_t)(r203_evade?attack_profile>>16:0),
-  .source=e->native->slots[source_slot].source,
-  .r801_ab_member=e->native->slots[source_slot].r801_ab_member,
-  .drinking=e->native->slots[source_slot].drinking,
-  .burst=e->native->slots[source_slot].burst,
-  .object=(registered_object||object_root||weapon)?e->native->slots[source_slot].object:(object_effect_owner){0},
-  .mixed803=e->native->slots[source_slot].mixed803,
-  .object_profile=(registered_object||object_root)?attack_profile:0,
-  .enemy_ambient_member=(uint8_t)((!type||type==0x1f)&&enemy_light&&!registered_object?attack_profile>>16:0),
-  .record=source.record,
-  .actor=source.actor,
-  .selector=source.selector,
-  .light_part=(type==5||gh_effect_em6a_entry_emitter_is_bound(&source))?source.part:NULL,
-  .serial=id,
-  .emitter_serial=source_serial,
-  .emitter_slot=source_slot,
-  .associated=1,
-  .type=(uint8_t)type,
-  .parent_emitter=-1,
-  .previous=-1,
-  .next=-1,
-  /* EV2B's final cut uses OM21 at frame 103. EventEffect::Quit
+ *m = (esp_metadata){
+     .r203_owner = e->native->slots[source_slot].r202_charge
+                       ? (burst_owner){e->native->slots[source_slot].counter_pools,
+                                       e->native->slots[source_slot].counter_entry,
+                                       e->native->slots[source_slot].counter_handle}
+                       : e->native->slots[source_slot].r203_owner,
+     .shield_wait = e->native->slots[source_slot].shield_wait,
+     .r202_charge = e->native->slots[source_slot].r202_charge,
+     .r202_charge_resource = e->native->slots[source_slot].partner_resource,
+     .r703_attack = e->native->slots[source_slot].r703_attack,
+     .r302_attack = e->native->slots[source_slot].r302_attack,
+     .r202_run = e->native->slots[source_slot].r202_run,
+     .sprite_projectile = e->native->slots[source_slot].sprite_projectile,
+     .r203_evade_member = (uint8_t)(r203_evade ? attack_profile >> 16 : 0),
+     .source = e->native->slots[source_slot].source,
+     .r801_ab_member = e->native->slots[source_slot].r801_ab_member,
+     .drinking = e->native->slots[source_slot].drinking,
+     .burst = e->native->slots[source_slot].burst,
+     .object = (registered_object || object_root || weapon) ? e->native->slots[source_slot].object
+                                                            : (object_effect_owner){0},
+     .mixed803 = e->native->slots[source_slot].mixed803,
+     .object_profile = (registered_object || object_root) ? attack_profile : 0,
+     .enemy_ambient_member =
+         (uint8_t)((!type || type == 0x1f) && enemy_light && !registered_object ? attack_profile >> 16 : 0),
+     .record = source.record,
+     .actor = source.actor,
+     .selector = source.selector,
+     .light_part = (type == 5 || gh_effect_em6a_entry_emitter_is_bound(&source)) ? source.part : NULL,
+     .serial = id,
+     .emitter_serial = source_serial,
+     .emitter_slot = source_slot,
+     .associated = 1,
+     .type = (uint8_t)type,
+     .parent_emitter = -1,
+     .previous = -1,
+     .next = -1,
+     /* EV2B's final cut uses OM21 at frame 103. EventEffect::Quit
    * unregisters bank 6 before the actor destructor sees these sprites. */
-  .particle_event=e->native->slots[source_slot].particle_event,
-  .ev2b_prop=(uint8_t)(!type&&event_part&&source.actor&&!source.selector&&
-    source.actor->size>=0x300&&source.actor->original_vtable214==0x44b528&&
-    h(source.actor->bytes+0x2fe)==0x321&&w(source.payload+0x18c)==0x60006&&
-    w(source.payload+0x110)==0x2505&&event_owns_row(e,0x60006,source.record)),
-  .r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),
-  .r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),
-  .em02_capture=(uint8_t)(attack&&attack_profile==0x00290058u),
-  .registered_em0a_melee=(uint8_t)(registered_em0a_trail_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&
-    registered_em0a_melee_row(e,source.record,attack_profile>>16)?attack_profile>>16:0),
-  /* Only the live factory can authenticate the recipient. Its registry
+     .particle_event = e->native->slots[source_slot].particle_event,
+     .ev2b_prop =
+         (uint8_t)(!type && event_part && source.actor && !source.selector && source.actor->size >= 0x300 &&
+                   source.actor->original_vtable214 == 0x44b528 &&
+                   h(source.actor->bytes + 0x2fe) == 0x321 && w(source.payload + 0x18c) == 0x60006 &&
+                   w(source.payload + 0x110) == 0x2505 && event_owns_row(e, 0x60006, source.record)),
+     .r200_attack_member = (uint8_t)(r200_attack ? (attack_profile >> 16) : 0),
+     .r100_slide_member = (uint8_t)(r100_slide ? (attack_profile >> 16) : 0),
+     .em02_capture = (uint8_t)(attack && attack_profile == 0x00290058u),
+     .registered_em0a_melee =
+         (uint8_t)(registered_em0a_trail_owner(e->native->slots[source_slot].provider_model, source.actor,
+                                               attack_profile >> 16) &&
+                           registered_em0a_melee_row(e, source.record, attack_profile >> 16)
+                       ? attack_profile >> 16
+                       : 0),
+     /* Only the live factory can authenticate the recipient. Its registry
    * entry and the emitter slot may both be gone by the final Move. */
-  .arena_stun_stamp=(uint8_t)(type==9&&player_attachment&&source.actor==source.selector&&
-    w(source.payload+0x18c)==0x00040000u&&w(source.payload+0x110)==3&&
-    registered_arena_em0a(source.model,source.actor)&&gh_effect_player_stun_row(source.record)?
-    source.model->enemy_entry->request.entry_number:0),
-  .registered_roulette_light=(uint8_t)(type==5&&attack_profile==0x00610000u&&registered_enemy_resource_owner(source.model,source.actor)&&light_emitter_owner(e,&source,0)&&roulette_light_est_row(e,source.record)),
-  .r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),
-  /* 58:02 can survive manager unlink and reuse of its emitter slot.
+     .arena_stun_stamp =
+         (uint8_t)(type == 9 && player_attachment && source.actor == source.selector &&
+                           w(source.payload + 0x18c) == 0x00040000u && w(source.payload + 0x110) == 3 &&
+                           registered_arena_em0a(source.model, source.actor) &&
+                           gh_effect_player_stun_row(source.record)
+                       ? source.model->enemy_entry->request.entry_number
+                       : 0),
+     .registered_roulette_light =
+         (uint8_t)(type == 5 && attack_profile == 0x00610000u &&
+                   registered_enemy_resource_owner(source.model, source.actor) &&
+                   light_emitter_owner(e, &source, 0) && roulette_light_est_row(e, source.record)),
+     .r100_stamp20_death =
+         (uint8_t)(death_ground && source.model && source.model->work &&
+                   source.model->work->room == 0x100 && r100_stamp20_dead_actor(source.actor)),
+     /* 58:02 can survive manager unlink and reuse of its emitter slot.
    * Capture the registered dependency while the source is still live. */
-  .ground_dependency=(death_ground||(!type&&source.model&&source.model->work&&
-     source.model->work->room==0x202&&em03_spawn_row(e,source.record,source.actor,source.selector)))?
-     ground_sprite_dependency(&source):0,
-  .r607_ground_resource=death_ground&&e->native->slots[source_slot].r206_jump_landing&&
-     r607_jump_landing_source(source.model,source.actor,0)?e->native->slots[source_slot].partner_resource:(gh_object_view){0},
-  .knockdown=(uint8_t)(knock||death_ground),
-  .player_attachment=(uint8_t)(player_attachment||player_heat_root),
-  .r202_hold=e->native->slots[source_slot].r202_hold,
-  .r202_hold_resource=e->native->slots[source_slot].r203_hold_resource,
-  .r202_escort_death=e->native->slots[source_slot].r202_escort_death,
-  .r202_death_resource=e->native->slots[source_slot].r202_escort_death?e->native->slots[source_slot].partner_resource:(gh_object_view){0},
-  .heat_model=e->native->slots[source_slot].provider_model,
-  .target120_known_null=(uint8_t)((bound||(!source.actor&&!source.selector))&&!w(source.payload+0x218))};unsigned off=(i>>5)*4;uint32_t mask=UINT32_C(0x80000000)>>(i&31);ww(b->esp+0x100000+off,w(b->esp+0x100000+off)|mask);ww(b->esp+0x100080+off,w(b->esp+0x100080+off)&~mask);ww(b->esp+0x100100+off,w(b->esp+0x100100+off)&~mask);*slot=i;*serial=id;*allocated=1;return GH_EFFECT_OK;
+     .r702_ground =
+         (uint8_t)(death_ground && source.model && source.model->work &&
+                   source.model->work->room == 0x702 &&
+                   e->native->slots[source_slot].arena_md2_recoil == 3 && source.actor == source.selector &&
+                   source.model->enemy_entry && source.actor == &source.model->enemy_entry->object.view &&
+                   gh_enemy_stage7_is_cem00_entry(&source.model->enemy_entry->request, 0x702)),
+     .ground_dependency =
+         (death_ground ||
+          (!type && source.model && source.model->work && source.model->work->room == 0x202 &&
+           em03_spawn_row(e, source.record, source.actor, source.selector)))
+             ? ground_sprite_dependency(&source)
+             : 0,
+     .r607_ground_resource = death_ground && e->native->slots[source_slot].r206_jump_landing &&
+                                     r607_jump_landing_source(source.model, source.actor, 0)
+                                 ? e->native->slots[source_slot].partner_resource
+                                 : (gh_object_view){0},
+     .knockdown = (uint8_t)(knock || death_ground),
+     .player_attachment = (uint8_t)(player_attachment || player_heat_root),
+     .r202_hold = e->native->slots[source_slot].r202_hold,
+     .r202_hold_resource = e->native->slots[source_slot].r203_hold_resource,
+     .r202_escort_death = e->native->slots[source_slot].r202_escort_death,
+     .r202_death_resource = e->native->slots[source_slot].r202_escort_death
+                                ? e->native->slots[source_slot].partner_resource
+                                : (gh_object_view){0},
+     .heat_model = e->native->slots[source_slot].provider_model,
+     .target120_known_null =
+         (uint8_t)((bound || (!source.actor && !source.selector)) && !w(source.payload + 0x218))};
+ unsigned off = (i >> 5) * 4;
+ uint32_t mask = UINT32_C(0x80000000) >> (i & 31);
+ ww(b->esp + 0x100000 + off, w(b->esp + 0x100000 + off) | mask);
+ ww(b->esp + 0x100080 + off, w(b->esp + 0x100080 + off) & ~mask);
+ ww(b->esp + 0x100100 + off, w(b->esp + 0x100100 + off) & ~mask);
+ *slot = i;
+ *serial = id;
+ *allocated = 1;
+ return GH_EFFECT_OK;
 }
 gh_effect_status gh_effect_create_esp_at(const gh_game_effects*e,unsigned slot,gh_effect_esp_view*out){
  if(!e||!out||slot>=1024||!e->native||e->native->owner!=e)return GH_EFFECT_ARGUMENT;const esp_metadata*m=&e->native->esps[slot];if(!m->associated||m->quiesced||!(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return GH_EFFECT_UNSUPPORTED;
@@ -12915,8 +12963,14 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   * must carry the immutable real R607 resource captured before unlink. */
  const int r607_ground =
      actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && h(actor->bytes + 0x2fe) == 0x242;
+ /* 25EA54/25EAF0 leave unlinked CORE58:02 sprites alive after the
+  * EMS unpublishes the receiver. Validate the saved birth on each sprite. */
+ const int r702_ground = actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 &&
+                         h(actor->bytes + 0x2fe) == 0x21e && w(actor->bytes + 0x2f4) == 0x40202 &&
+                         !h(actor->bytes + 0x54a) && (w(actor->bytes + 0x16d4) & 0x101002u) == 2u &&
+                         actor->bytes[0x531] == 0xff && (h(actor->bytes + 0x62c) & 4u);
  const int retained_ground =
-     r607_ground || r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
+     r702_ground || r607_ground || r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
  if((!legacy&&!registered_ground&&!retained_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
  gh_effect_view est={0};
@@ -12931,6 +12985,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * the immutable birth qualification from the live MD/resource owner;
    * never query a reused emitter slot or reinterpret a raw actor as native. */
   if(retained_ground&&m->parent_serial)continue;
+  if(r702_ground && (!m->r702_ground||!m->ground_dependency))continue;
   if (r607_ground) {
     const gh_actor_model *model = m->heat_model;
     const gh_enemy_entry *entry = model ? model->enemy_entry : NULL;
@@ -13004,7 +13059,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * last 2FB0E8/2FEC38 actor inputs before 30F5A0 frees that actor. */
   if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
   if(r202_escort_ground){m->heat_model=NULL;m->r202_death_resource=(gh_object_view){0};}
-  if(r400_ground||r607_ground)m->heat_model=NULL;
+  if(r400_ground||r607_ground||r702_ground)m->heat_model=NULL;
   if(r607_ground)m->r607_ground_resource=(gh_object_view){0};
 #ifdef GH_NATIVE_STARTUP_QA
   if(opening20){

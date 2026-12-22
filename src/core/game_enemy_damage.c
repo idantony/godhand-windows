@@ -8047,7 +8047,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         put(p + 0x17a4, word(p + 0x17a4)+power);
         put(p + 0x17a8, word(p + 0x17a8)+power);
         put(p + 0x17b4, power);
-        if(r702_armed_body&&!half(p+0x54a))r702_armed_body_capture(enemy,source);
+        if(r702_body&&!half(p+0x54a))r702_body_capture(enemy,source);
         if (barrel) {
             put(p + 0x17c4, 1);
             put_half(p + 0x17c8, 0x2a);

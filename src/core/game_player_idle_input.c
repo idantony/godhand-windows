@@ -85,11 +85,11 @@ gh_player_frame_status gh_game_player_prompt_begin(gh_title_player_view *player,
  const gh_game_init_state *init,uint32_t callback,int *camera_exit)
 {
  if(!player||!player->bytes||player->size<0x15f8||!init||!camera_exit||
-    (callback!=0x2dbe08&&callback!=0x2dc1d0))return GH_PLAYER_FRAME_ARGUMENT;
+    (callback!=0x2dbe08&&callback!=0x2dc078&&callback!=0x2dc1d0))return GH_PLAYER_FRAME_ARGUMENT;
  *camera_exit=0;
  uint8_t *p=player->bytes;
  if(prompt_disabled(p,init))return GH_PLAYER_FRAME_OK;
- put(p+0x2f4,callback==0x2dbe08?0x2d00u:0x3000u);
+ put(p+0x2f4,callback==0x2dbe08?0x2d00u:callback==0x2dc078?0x2f00u:0x3000u);
  const uint32_t flags=w(p+0x15f4);
  if(flags&2u){
   put(p+0x15f4,flags&~2u);
@@ -171,11 +171,13 @@ gh_player_frame_status gh_game_player_pickup_prompt_002dbd40(
  const unsigned kind=h(weapon->bytes+0x2fe);
  if((kind!=0x361&&kind!=0x363)||
     weapon->original_vtable214!=0x42aa98||w(weapon->bytes+0x214)!=0x42aa98||
-    !weapon->bytes[0x664]||raised){
+    !weapon->bytes[0x664]){
   *frontier=raised?0x2dbfb0:0x2dbd40;
   return GH_PLAYER_FRAME_UNSUPPORTED;
  }
- return player_action_prompt(bindings,target,0x2dbd40,0x2dbe08,6,frontier);
+ /* 2DBFB0 uses the same 2DB7E0 proximity test, but action23 and 2DC078. */
+ return player_action_prompt(bindings,target,raised?0x2dbfb0:0x2dbd40,
+    raised?0x2dc078:0x2dbe08,raised?23:6,frontier);
 }
 
 static gh_player_frame_status cleanup(gh_player_idle_input *s)

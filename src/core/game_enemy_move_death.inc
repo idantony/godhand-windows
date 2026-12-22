@@ -15,7 +15,8 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   /*25F1F0 clears original_call at2A84A8. Preserve the previously captured
    * resource witness and exact completed1760/1768 corpse, not a live call. */
-  if(half(p+0x2f4)==0x202&&s->wait_resource.owner&&same_wait_resource(s,s->runtime.entry)&& !m->original_call.complete &&
+  if(half(p+0x2f4)==0x202 && gh_enemy_r702_body_retained(s->enemy) &&
+      same_wait_resource(s,s->runtime.entry)&& !m->original_call.complete &&
       m->bound && m->complete && m->sequence_valid && (word(p + 0x16d4) & 0x101002u) == 2u &&
       p[0x531] == 0xff && (half(p + 0x62c) & 4u) && p[0x436] && m->motion.frames &&
       !(m->motion.flags & 1u) && number(word(p + 0x430)) == (float)(m->motion.frames - 1) &&
@@ -98,6 +99,21 @@ static int late19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
       s->runtime.motion != &s->enemy->motion.motion || !gh_late19_death_binding(&s->runtime.motion->b) ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player))
     return 0;
+  /*250770: a successful25FE30 changes0401 directly to0202, keeping
+   * the completed20BC/A58 wall C1. This skips the0102 death MOT bind.
+   * 25F900 leaves the boss body in phases5/6 after its real reward/count. */
+  if (s->stage == 8 && s->dispatch_pc == 0x25e600 && s->death_phase <= 1 &&
+      (!s->pending_ai_pc || s->pending_ai_pc == 0x25f1f0) && gh_r804_entry_binding(&s->runtime.motion->b) &&
+      half(p + 0x2f4) == 0x202 && (p[0x2f6] == 0 || p[0x2f6] == 5 || p[0x2f6] == 6) &&
+      (word(p + 0x16d4) & 0x101000u) == 0x1000u && !(word(p + 0x16d0) & 0x200u) &&
+      /* Services clears the entire Move cursor after each returned frame.
+       * The original0202 selector, cleared transform-enable bit, retained
+       * lethal source and exact wall C1 survive; the prior request does not. */
+      completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+      (bound_recovery_row(s, 0x20bc) || bound_recovery_row(s, 0xa58)) && p[0x436] &&
+      s->runtime.motion->motion.frames && !(s->runtime.motion->motion.flags & 1u) &&
+      number(word(p + 0x430)) == (float)(s->runtime.motion->motion.frames - 1))
+    return 1;
   if (half(p + 0x2f4) == 0x102 && !p[0x2f6] && s->death_phase <= 2 &&
       gh_late19_bound_wall_tail(s->runtime.motion) &&
       completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))

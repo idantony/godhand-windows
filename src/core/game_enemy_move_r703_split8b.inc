@@ -195,8 +195,14 @@ static gh_actor_motion_status advance_r703_split_00245a18(gh_enemy202_move *s, u
     } else
       s->substate67_stage = ended ? CHOOSE : ROTATE;
   }
-  if (s->substate67_stage == CHOOSE)
-    return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (s->substate67_stage == CHOOSE) {
+    /*245B24 calls the shared selector when phase1's3538 clip ends,
+     * then245B2C still performs root rotation/translation and the SEQ tail. */
+    const gh_actor_motion_status st = choose_after_substate_002705d8(s, p);
+    if (st)
+      return st;
+    s->substate67_stage = ROTATE;
+  }
   if (s->substate67_stage == IDLE) {
     gh_actor_motion_call *call = &s->substate67_motion;
     if (!call->active) {

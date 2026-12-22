@@ -547,6 +547,22 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
    C(!gh_game_player_prompt_begin(&player.view,init,0x2dc1d0,&exit_camera)&&!exit_camera&&w(raw+0x2f4)==0x3000);
    C(gh_game_player_prompt_begin(&player.view,init,0x2dbfb0,&exit_camera)==GH_PLAYER_FRAME_ARGUMENT&&w(raw+0x2f4)==0x3000);
    item[0x665]=1;
+   gh_game_action_buttons_reset_001f72c0(&buttons);
+   target_pos[0] = 3;
+   C(!gh_game_player_pickup_prompt_002dbd40(&b, &loose, &pc) && !pc && buttons.entries[0].priority == 7 &&
+     buttons.entries[0].life == 23 && buttons.entries[0].callback_id10 == 0x2dc078 &&
+     !buttons.entries[0].callback_argument);
+   target_pos[0] = 1.25f;
+   C(!gh_game_player_pickup_prompt_002dbd40(&b, &loose, &pc) && !pc && buttons.entries[1].priority == 8 &&
+     buttons.entries[1].life == 23 && buttons.entries[1].callback_id10 == 0x2dc078 &&
+     !buttons.entries[1].callback_argument);
+   put(init->enemies + 0x514, 1);
+   C(!gh_game_player_prompt_begin(&player.view, init, 0x2dc078, &exit_camera) && !exit_camera &&
+     w(raw + 0x2f4) == 0x3000);
+   put(init->enemies + 0x514, 0);
+   C(!gh_game_player_prompt_begin(&player.view, init, 0x2dc078, &exit_camera) && !exit_camera &&
+     w(raw + 0x2f4) == 0x2f00);
+   item[0x664] = 0;
    C(gh_game_player_pickup_prompt_002dbd40(&b,&loose,&pc)==GH_PLAYER_FRAME_UNSUPPORTED&&pc==0x2dbfb0);
    item[0x665]=0;item[0x664]=0;
    C(gh_game_player_pickup_prompt_002dbd40(&b,&loose,&pc)==GH_PLAYER_FRAME_UNSUPPORTED&&pc==0x2dbd40);

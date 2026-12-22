@@ -4094,6 +4094,7 @@ static int stage7_sidestep_choice_owner(const gh_enemy202_move *,const uint8_t *
 static int r703_em1f_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int r703_phase4_choice(const gh_enemy202_move *,const uint8_t *);
 static int r703_split_recovery(const gh_enemy202_move *,const uint8_t *);
+static int r703_em1f_split_owner(const gh_enemy202_move *,const uint8_t *);
 static int r703_em1f_combo_owner(const gh_enemy202_move *,const uint8_t *);
 static unsigned r703_em1f_combo_group(const gh_enemy202_move *,const uint8_t *);
 static int r402_md0_recovery_owner(const gh_enemy202_move *,const uint8_t *);
@@ -4893,6 +4894,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         card_attack_ended(return_motion,p,return_motion->motion.frames,0)&&
         number(word(p+0x16e4))>=150&&number(word(p+0x16e4))<300;
     if (!(s->pending_ai_pc == 0x22fae0 && s->substate67_stage == 204 &&
+          gh_enemy_r704_model(s->runtime.motion->b.model) && completed_registered_motion_call(s, 0, 3, 0) &&
+          !p[0x17c3] && bound_attack_pair(s, (const uint16_t[]){0x3908, 0x380c}, 2)) &&
+        !(s->pending_ai_pc == 0x22fae0 && s->substate67_stage == 204 &&
           gh_r804_entry_binding(&s->runtime.motion->b) &&
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
           bound_attack_pair(s, (const uint16_t[]){0x203c, 0x2048, 0x2054}, 3)) &&
@@ -4962,10 +4966,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           (p[0x2f6] == 9 || p[0x2f6] == 11) && gh_enemy_r704_model(return_motion->b.model) &&
           bound_recovery_row(s, p[0x2f6] == 9 ? 0x37c8 : 0x3760) &&
           registered_motion_invocation(s, 0, 3, 0, 1, 1)) &&
-        !stage7_sidestep_choice_owner(s,p) && !r703_em1f_choice_owner(s,p) && !r704_approach_choice_owner(s, p) &&
-        !r704_sidestep_choice_owner(s, p) && !r704_turn_choice_owner(s, p) &&
-        !r704_return9f_choice_owner(s, p) && !registered_r704_wait_return && !em1f_combo_return &&
-        !r804_combo16_end && !r804_side4a_end && !registered_unarmed_return && !registered_short_return && !registered_rear_return &&
+        !stage7_sidestep_choice_owner(s, p) && !r703_em1f_choice_owner(s, p) &&
+        !r704_approach_choice_owner(s, p) && !r704_sidestep_choice_owner(s, p) &&
+        !r704_turn_choice_owner(s, p) && !r704_return9f_choice_owner(s, p) &&
+        !registered_r704_wait_return && !em1f_combo_return && !r804_combo16_end && !r804_side4a_end &&
+        !registered_unarmed_return && !registered_short_return && !registered_rear_return &&
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !registered_hold_return && !registered_flip_return &&
         !registered_getup_return && !registered_chase_return && !r804_chase_return && !r702_chase_return &&
@@ -5965,6 +5970,12 @@ static int r703_em1f_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (r703_phase4_choice(s, p))
     return 1;
+  /*245B24, distinct from phase3's245E14 and phase5's245FEC.
+   * Only the genuine primary's completed3538/353C phase1 may choose here. */
+  if (s && s->pending_ai_pc == 0x245a18 && s->substate67_stage == 234 && word(p + 0x2f4) == 0x00018b00u &&
+      r703_em1f_split_owner(s, p) && completed_registered_motion_call(s, 0, 3, 0) &&
+      bound_recovery_row(s, 0x3538))
+    return 1;
   if (s && s->pending_ai_pc == 0x245a18 && s->substate67_stage == 244 && p[0x2f6] == 3 &&
       r703_split_recovery(s, p))
     return 1;
@@ -5979,6 +5990,26 @@ static int r703_em1f_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
       ((half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2) || !word(p + 0x2f4) ||
        word(p + 0x2f4) == 0x800))
     return 1;
+  /*214184 chooses after a wrapped chase sample;2141EC also chooses
+   * while the same live clip is running when variant0 distance squared>9.
+   * Both EM1F owners use435858's3428/342C, including260890 children.
+   * Keep this receipt when the first choice already wrote idle. */
+  if (s->pending_ai_pc == 0x213ea8 && !s->runtime.timers->loose &&
+      !s->runtime.timers->room_weapon_factory && !s->runtime.timers->room_weapon_stage &&
+      !s->runtime.timers->room_weapon_drop_stage && p[0x1864] <= 1) {
+    const gh_actor_motion *m = s->runtime.motion;
+    const unsigned state = half(p + 0x2f4);
+    const int wrapped = m->motion.frames && stride_wrapped(m, p, m->motion.frames);
+    if (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x3428) &&
+        !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+        completed_interval_sample(m, p, 0) &&
+        ((state == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
+          ((s->substate67_stage == 203 && wrapped) ||
+           (s->substate67_stage == 207 && !p[0x2f7] && isfinite(number(word(p + 0x618))) &&
+            number(word(p + 0x618)) > 9.0f))) ||
+         (!word(p + 0x2f4) && s->substate67_stage == 207 && wrapped)))
+      return 1;
+  }
   /*213C74 and212670 can reach the same selector before idle. Their
   * existing certificates retain the issued3430/3420 pair and SEQ sample. */
   if (registered_creep_attack(s, p) || (s->substate67_stage == 79 && r206_approach_sample(s, p)))

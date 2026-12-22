@@ -9,11 +9,13 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
   const gh_enemy_entry *e = a ? &a->entry : NULL;
   const gh_actor_motion *m = s ? s->runtime.motion : NULL;
   /* The standing-body death has no player Take19 ledger. Its own source
-  * witness was captured at25EA54 before1760/1768 C1 and native release. */
+  * witness was captured by the Give2E debit before the death animation. */
   const int body25 = e && e->request.dependency_kind == 0x225 &&
                      (e->request.entry_number == 7 || e->request.entry_number == 10);
   const unsigned body_row = body25 ? 0x1338u : 0x1760u;
-  const int body = e && m && p && s->wait_resource.owner &&
+  const int body = e && m && p && a->r702_body_hit.valid && a->r702_body_hit.sender_handle &&
+                   a->r702_body_hit.before==word(p+0x17ac) && a->r702_body_hit.power==10 &&
+                   a->r702_body_hit.ledger_a==word(p+0x17a4) && a->r702_body_hit.ledger_b==word(p+0x17a8) &&
                    (e->request.dependency_kind == 0x224 || body25) && e->resource.bytes &&
                    e->resource.file_extent >= body_row + 16 && m->b.resource == e->resource.bytes &&
                    m->b.resource_bytes == e->resource.file_extent && word(p + 0x17ac) > 0 &&
@@ -56,7 +58,7 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
         word(branch + 8) != 0x1060001cu)
       return 0;
   }
- const gh_object_source_witness *x=body?&s->wait_resource:&a->late19.resource,*y=&e->resource.source;
+ const gh_object_source_witness *x=body?&a->r702_body_hit.resource:&a->late19.resource,*y=&e->resource.source;
   if (!x->owner || x->owner != y->owner || x->owner_identity != y->owner_identity ||
       x->generation != y->generation || x->bytes != y->bytes || x->size != y->size || x->kind != y->kind ||
       gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))

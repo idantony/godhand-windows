@@ -14999,6 +14999,13 @@ gh_action_step_status gh_game_services_player_interact_action_002dc1d0(
  return player_prompt_action(s,0x2dc1d0,argument,frontier);
 }
 
+gh_action_step_status gh_game_services_player_raised_pickup_action_002dc078(gh_game_services *s,
+                                                                            void *argument,
+                                                                            uint32_t *frontier)
+{
+  return player_prompt_action(s, 0x2dc078, argument, frontier);
+}
+
 gh_action_step_status gh_game_services_player_pickup_action_002dbe08(
  gh_game_services *s,void *argument,uint32_t *frontier)
 {
@@ -15659,7 +15666,8 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
     opened=gh_effect_create_om307_break_begin_00306838(call,u32(model->root.bytes+0x5ec));
    else opened=gh_effect_create_om346_break_begin_00306838(call,position);
   }
-  else if((kind==0x30b||kind==0x30c)&&gh_om_r101_cylinder_break_factory(model,NULL)==&s->om_factory)
+  else if(((kind==0x30b||kind==0x30c)&&gh_om_r101_cylinder_break_factory(model,NULL)==&s->om_factory)||
+          (kind==0x301&&gh_om301_r702_break_factory(model)==&s->om_factory))
    opened=gh_effect_create_r101_cylinder_break(call,model,position);
   else if((kind==0x332&&s->b.work->room==0x104)&&
           model->root.original_vtable214==0x425c78)
@@ -16996,6 +17004,7 @@ gh_action_step_status gh_game_services_r105_scenery_action(void *context,uint32_
  /* 2DC108 queues a null argument. 2DC1D0 resolves the live player
   * again, whereas the two scenery callbacks carry actual objects. */
  if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(s,argument,frontier);
+ if(entry==0x2dc078)return gh_game_services_player_raised_pickup_action_002dc078(s,argument,frontier);
  if(entry==0x2dc1d0)return gh_game_services_player_interact_action_002dc1d0(s,argument,frontier);
  if(!argument)return GH_ACTION_STEP_UNSUPPORTED;
  if(entry==0x2c2138)return gh_r105_jump_action_002c2138(&s->r105,argument,frontier);

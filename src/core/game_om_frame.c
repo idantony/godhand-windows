@@ -1428,9 +1428,9 @@ static gh_object_step_status box_fragments_spawn(gh_om_frame_state *s,uint32_t *
  const int kind33f=s->object->source.type==0x33f;
  const uint16_t kind=s->object->source.type;
  const int r101_cylinder=kind==0x30b||kind==0x30c;
- const int cylinder=kind==0x332||r101_cylinder;
+ const int cylinder=kind==0x332||kind==0x301||r101_cylinder;
  const unsigned first=kind304?0:1, limit=(kind304||cylinder)?6:kind33f?13:9;
- const uint32_t entry=kind304?0x188798:kind==0x30b?0x18d8f8:kind==0x30c?0x18e6b0:cylinder?0x19cfe0:kind33f?0x19fb20:
+ const uint32_t entry=kind==0x301?0x1873f0:kind304?0x188798:kind==0x30b?0x18d8f8:kind==0x30c?0x18e6b0:cylinder?0x19cfe0:kind33f?0x19fb20:
   s->object->source.type==0x309?0x18bd10:s->object->source.type==0x325?0x199a38:0x18cb18;
  const unsigned count=model->part_count<limit?model->part_count:limit;
  /* 188798, 18CB18 and 19FB20 share the mesh/part changes but have different
@@ -1702,9 +1702,10 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
      object->view.original_vtable214==0x425c78u;
  const int r101_cylinder=(object->source.type==0x30b||object->source.type==0x30c)&&
      gh_om_r101_cylinder_break_factory(&owner->model,NULL)==s->factory;
- const int cylinder=r104_om332||r101_cylinder;
+ const int r702_om301=gh_om301_r702_break_factory(&owner->model)==s->factory;
+ const int cylinder=r104_om332||r101_cylinder||r702_om301;
  const int kind309=object->source.type==0x309;
- const uint32_t entry=kind304?0x1881f0:object->source.type==0x30b?0x18d370:
+ const uint32_t entry=r702_om301?0x186e68:kind304?0x1881f0:object->source.type==0x30b?0x18d370:
      object->source.type==0x30c?0x18e128:cylinder?0x19ca58:kind309?0x18b778:kind33f?0x19f588:0x18c580;
  uint8_t *timer=actor+(kind304?0x600:0x654);
  const int arena_box=work->room==0x103&&
@@ -1716,7 +1717,7 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
  const int registered304=kind304&&gh_om304_break_factory(&owner->model)==s->factory;
  const int registered33f=kind33f&&gh_om33f_break_factory(&owner->model)==s->factory;
  if ((work->room != ((cylinder || kind309) ? 0x102 : 0x101) && !arena_box && !placed_box && !r104_om332 &&
-      !registered304 && !registered33f && !r101_cylinder &&
+      !registered304 && !registered33f && !r101_cylinder && !r702_om301 &&
       !(kind309 && gh_om309_break_factory(&owner->model) == s->factory)) ||
      policy != GH_STATIC_BINARY32_REFERENCE || !s->runtime_bound || !s->runtime.init ||
      fragment->segments != actor + (kind304 ? 0x610 : 0x660) || !object->view.alias_f0)
@@ -1733,7 +1734,7 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
   if(s->special_phase==1){
    if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);
    s->break_sound=(gh_motion_sound_request){.model=&owner->model,.actor=&object->view,
-    .bank=2,.program=r101_cylinder?0xf:cylinder?0x10:0};
+    .bank=2,.program=(r101_cylinder||r702_om301)?0xf:cylinder?0x10:0};
    uint32_t handle=0;
    gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&s->break_sound,&handle,&pc);
    if(status)return fail(s,pc?pc:0x2cba48,f,
@@ -5510,7 +5511,8 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    if((layered||kind==0x301)&&phase==1){
     object_hit_wait(p,0x654);
     s->phase=4;
-   }else if((layered&&(phase==2||phase==3||s->special_phase==8))||
+   }else if((kind==0x301&&gh_om301_r702_break_factory(&c->model)==s->factory)||
+      (layered&&(phase==2||phase==3||s->special_phase==8))||
       ((kind==0x30b||kind==0x30c)&&(phase==2||phase==3)&&r101_cylinder_factory(&c->model,phase)==s->factory)){
     /* 18E450 and 19CD80 both call cOmBase_dieCommon (1B79B0).
      * Both vtables dispatch their +4C callback to the empty 14E928. */
@@ -5981,6 +5983,33 @@ const gh_om_factory *gh_om30c_break_factory(const gh_actor_model *model)
 {
  const gh_om_factory *owner=r101_cylinder_factory(model,2);
  return owner&&half(model->root.bytes+0x2fe)==0x30c?owner:NULL;
+}
+
+/* 186E68/1873F0: R702's placed OM301, six records at660. */
+const gh_om_factory *gh_om301_r702_break_factory(const gh_actor_model *m)
+{
+  const gh_om_factory *f = NULL;
+  const gh_om_object *o = gh_om_registered_model_owner(m, &f);
+  if (!o || !f || !m->work || m->work->room != 0x702 || o->runtime_created || o->stage != 7 ||
+      o->source.type != 0x301 || !o->source.bytes || o->source.size != 64 ||
+      gh_om_record_type(o->source.bytes, o->source.version) != 0x301 || o->view.size != 0x8a0 ||
+      m->root.size != 0x8a0 || m->native_identity != m || o->view.original_vtable214 != 0x423078 ||
+      m->root.original_vtable214 != 0x423078 || !o->initialization || &o->initialization->model != m ||
+      !m->parts_ready || !m->part_count || m->part_count > 6 || m->script.mesh_count < 2 ||
+      !o->resource_manager || o->resource.kind != 0x301 || !o->resource.bytes ||
+      !o->resource.file_extent_known || o->resource.file_extent > o->resource.size ||
+      gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
+                                      o->resource.file_extent))
+    return NULL;
+  const uint8_t *a = o->view.bytes;
+  const gh_om303_state *v = (const gh_om303_state *)o->initialization;
+  const uintptr_t b = (uintptr_t)o->resource.bytes, t = (uintptr_t)m->script.bytes;
+  return a == m->root.bytes && word(a + 0x214) == 0x423078 && half(a + 0x2fe) == 0x301 && a[0x2f4] >= 2 &&
+                 a[0x2f4] <= 3 && a[0x2f5] <= 3 && v->stage == 5 && v->segments == a + 0x660 &&
+                 a[0x2b4] == m->part_count && t >= b && m->script.size <= o->resource.file_extent &&
+                 t - b <= o->resource.file_extent - m->script.size
+             ? f
+             : NULL;
 }
 
 const gh_om_factory *gh_om_r101_cylinder_break_factory(const gh_actor_model *model,uint32_t *effect)

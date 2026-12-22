@@ -296,8 +296,13 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
     const int em56=gh_r406_ranged_binding(&motion->b)&&registered_own_motion_resource(s)&&!invalid_registered_motion_witness(s);
     const int em79=gh_r804_entry_binding(&motion->b)&&registered_own_motion_resource(s)&&
       !invalid_registered_motion_witness(s)&&positive_hp(p)&&!word(p+0x6f0)&&!p[0x2f7]&&p[0x17c3]<=1;
-    if((!em56&&!em79&&!r103_arena_boss(&enemy->entry))||p[0x2f7]>1||p[0x2f6]>1||word(p+0x6ec))
-        return stop(s,0x22fae0,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int em65 = gh_enemy_r704_model(motion->b.model) && registered_own_motion_resource(s) &&
+                     !invalid_registered_motion_witness(s) && positive_hp(p) &&
+                     word(p + 0x2f4) == (0x1700u | ((uint32_t)p[0x2f6] << 16)) && !p[0x2f7] && !p[0x17c3] &&
+                     !word(p + 0x6f0) && !enemy->timers.held && !enemy->timers.loose;
+    if ((!em56 && !em79 && !em65 && !r103_arena_boss(&enemy->entry)) || p[0x2f7] > 1 || p[0x2f6] > 1 ||
+        word(p + 0x6ec))
+      return stop(s, 0x22fae0, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         p[0x186a]=2;
         put(p+0x16d4,word(p+0x16d4)|0x400u);
@@ -319,7 +324,24 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x1b4c||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x230ce0,GH_ACTOR_MOTION_BOUNDS);
-            if (em79) {
+            if (em65) {
+              /*438E90[265-209] ->230B90. Neither arm draws MT.
+               * 744 is read only by the normal380C arm. */
+              const int alternate = (word(p + 0x16d4) & 0x20000000u) != 0;
+              if (!alternate && word(p + 0x744))
+                return stop(s, 0x27ea50, GH_ACTOR_MOTION_UNSUPPORTED);
+              s->reaction_resource_offset = alternate ? 0x3908 : 0x380c;
+              s->substate67_phase = rank == 5 ? 8 : 4;
+              stamp19_attack_parameters(p, 80, alternate ? 0x38 : 0x39, 0x3e);
+              for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
+                put(p + off + 12, 0);
+                put_half(p + off + 16, (uint16_t)(alternate ? 0x123 : 0xf0));
+              }
+              put(p + 0x5f0, 30);
+              put(p + 0x604, 0x41f00000u);
+              p[0x1864] = 0;
+              s->substate67_stage = BIND;
+            } else if (em79) {
               /* 438E90[279-209] -> 22FEC0. Three MD0 pairs, each has
                * its own heat-5 track. All publish the F5 hit sound. */
               uint32_t draw;
@@ -385,6 +407,17 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         put(p+0x5fc,0);
         put(p+0x600,word(p+0x104));
+        if (em65) {
+          static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
+          const unsigned rank = heat_category(s);
+          fenv_t env;
+          if (!rank || rank > 5 || !set_round(&env, FE_TOWARDZERO))
+            return stop(s, 0x230da8, GH_ACTOR_MOTION_UNSUPPORTED);
+          const uint32_t ticks = (uint32_t)mul((float)word(p + 0x5f0), factors[rank]);
+          if (fesetenv(&env))
+            return stop(s, 0x230da8, GH_ACTOR_MOTION_CALLEE);
+          put(p + 0x5f0, ticks);
+        }
         if (em56||em79) {
           static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
           const unsigned rank = heat_category(s);

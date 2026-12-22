@@ -7746,7 +7746,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const uint32_t prop_sample=cylinder_break?0xb8f0u:prop_break_room==0x100?(candidate->requested_program==4?0x12bc0u:0xf630u):prop_break_room==0x102?0x113c0u:
     prop_break_room==0x103?0x5570u:prop_break_room==0x203?0x57e0u:prop_break_room==0x104?
      (candidate->requested_program==0x10?0x2d80u:candidate->requested_program==0x13?0u:0x5ba0u):
-    prop_break_room==0x105?0xcab0u:prop_break_room==0x202?0u:prop_break_room==0x703?0x2e20u:0xe710u;
+    prop_break_room==0x105?0xcab0u:prop_break_room==0x702?0x8890u:prop_break_room==0x202?0u:prop_break_room==0x703?0x2e20u:0xe710u;
  if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
     w(descriptor.data+4)!=(prop_break_room==0x200?20000u:16000u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
@@ -9317,6 +9317,16 @@ static unsigned room_prop_break_profile(const struct voice *v)
     w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080fe80u&&
     !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
  }
+ if (room == 0x702 && kind == 0x301 && gh_om301_r702_break_factory(v->model) && v->direct_request &&
+     !v->variants && v->requested_program == 0xf && v->info.program == 0xf) {
+   /* R702.SES section0+20+15*30, sample1 at section2+10. */
+   return w(p) == 0x000f0002u && w(p + 4) == 0x02170001u && w(p + 8) == 0x254u &&
+                  w(p + 12) == 0x00200000u && w(p + 16) == 0x00780078u && w(p + 20) == 0x005a0040u &&
+                  w(p + 24) == 0x0080ff00u && !w(p + 28) && w(p + 32) == 0x00030005u &&
+                  w(p + 36) == 0x300u && w(p + 40) == 0xffffu && !w(p + 44)
+              ? room
+              : 0;
+ }
  if(room==0x101&&(kind==0x30b||kind==0x30c)&&gh_om_r101_cylinder_break_factory(v->model,NULL)&&
     v->requested_program==0xf&&v->info.program==0xf){
   /* Original18E128 uses R101.SES2:F, not another room's same table index. */
@@ -9928,10 +9938,40 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }else if(!(ems363=gh_ems_landing_owner(model,&model->root,kind)))return unsupported(s,0x2cbf78);
  }
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
-  if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;v->attached_room=model->work?model->work->room:0;if((!bank&&(program==0x106||program==0x107)&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
-  v->registered_r801_wait=(uint8_t)r801_birth;v->registered_r801_ac_core=(uint8_t)(ac_core_birth==8);v->registered_r801_aaab_core=(uint8_t)(ac_core_birth==14?1:ac_core_birth==15?2:0);
-  if(!origin&&owner&&part==-1&&bank==1&&program==0x2a)v->r202_take=(uint8_t)r202_take_start(model);
-  if(r202_reaction_birth){v->registered_r202_reaction=1;v->r202_reaction_resource=model->enemy_entry->resource;}
+   if (gh_actor_model_sound_borrow(model))
+     return GH_VOICE_ARGUMENT;
+   struct voice *v = s->voices + index;
+   memset(v, 0, sizeof(*v));
+   v->used = 2;
+   v->info.channel = NONE;
+   v->model = model;
+   v->attached_room = model->work ? model->work->room : 0;
+   if ((!bank && (program == 0x106 || program == 0x107) && h(model->root.bytes + 0x2fe) == 0x35d) ||
+       (bank == 2 && program == 0xf &&
+        (gh_om_r101_cylinder_break_factory(model, NULL) || gh_om301_r702_break_factory(model)))) {
+     const gh_om_object *object = gh_om_registered_model_owner(model, &v->object_factory);
+     if (object)
+       v->object_handle = object->handle;
+   }
+   v->part_index = part;
+   v->source_owner = owner;
+   v->request_key = key;
+   v->requested_bank = bank;
+   v->requested_program = program;
+   v->direct_request = (uint8_t)(origin == NULL);
+   v->probe = probe;
+   v->probe_context = probe_context;
+   v->random = random;
+   v->random_context = random_context;
+   v->registered_r801_wait = (uint8_t)r801_birth;
+   v->registered_r801_ac_core = (uint8_t)(ac_core_birth == 8);
+   v->registered_r801_aaab_core = (uint8_t)(ac_core_birth == 14 ? 1 : ac_core_birth == 15 ? 2 : 0);
+   if (!origin && owner && part == -1 && bank == 1 && program == 0x2a)
+     v->r202_take = (uint8_t)r202_take_start(model);
+   if (r202_reaction_birth) {
+     v->registered_r202_reaction = 1;
+     v->r202_reaction_resource = model->enemy_entry->resource;
+   }
   if(late_death_birth){v->registered_late_death=1;v->late_death_resource=model->enemy_entry->resource;}
   if(dagger_impact){v->registered_r202_dagger=1;v->object_factory=dagger_factory;v->object_handle=dagger_impact->handle;v->r202_dagger_resource=dagger_impact->resource;}
   if(r801_projectile_hit){v->info.bank=bank;v->info.program=program;v->registered_r801_projectile_hit=1;v->object_factory=r801_projectile_factory;v->object_handle=r801_projectile_hit->handle;v->r801_projectile_hit_resource=r801_projectile_hit->resource;}
