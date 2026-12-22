@@ -11,6 +11,20 @@ static inline uint32_t gh_r702_word(const uint8_t *p)
   memcpy(&v, p, 4);
   return v;
 }
+#include "game_actor_motion_r701_native.h"
+static inline int gh_r701_take19_owner(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r701_em1d_binding(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const gh_enemy_request *r = &b->model->enemy_entry->request;
+  if ((r->dependency_kind == 0x224 && r->entry_number != 2) ||
+      (r->dependency_kind == 0x225 && r->entry_number != 5))
+    return 0;
+  return p[0x17c3] <= 1 && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
+         !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
+}
+
 /* One original EMS/EM1E identity, independent of current action. */
 static inline int gh_r702_native_binding(const gh_actor_motion_bindings *b)
 {

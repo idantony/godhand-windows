@@ -5147,6 +5147,14 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
            !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r703_em1f_melee_voice(v, origin, sample->data);
   }
+  if (r701_em03_recovery_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r701_em03_recovery_voice(v, origin, sample->data);
+  }
+  if (r701_family_grab_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r701_family_grab_voice(v, origin, sample->data);
+  }
   if (r701_arrival_local40(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, 17, sample, tail) && sample->size == 16 &&
            tail->size >= 16 && r701_arrival_local40(v, origin, sample->data);
@@ -7754,7 +7762,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  if(door){
   const unsigned kind=h(candidate->model->root.bytes+0x2fe);
-  uint32_t sample_offset=0x19750u;
+  uint32_t sample_offset=(kind==0x300 && candidate->model->work && candidate->model->work->room==0x701)?0x13810u:0x19750u;
   if(kind==0x313)sample_offset=0x1e00u;
   if(kind==0x333)sample_offset=0x1b4e0u;
   if(w(descriptor.data)!=sample_offset||w(descriptor.data+4)!=14000||
@@ -8562,6 +8570,16 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(bank==1&&program==0x2b&&!strcmp(archive,"se/em65.afs"))return &em65_adx;
  if(bank!=2)return NULL;
  if(!strcmp(archive,"se/r601.afs"))return program==0x92?&om350_burst:NULL;
+ /*R701 REL7C0..A98 SeCall2:104 owns its own AFS3. Its SES104,AFD6,
+  *stereo ADX105178 bytes/93409 samples match R702's literal104 profile. */
+ if (!strcmp(archive, "se/r701.afs")) {
+   /*Original R701 REL gate message tail calls2:28 for each incomplete
+    *seal and2:29 for the last. Own AFD0/2 and AFS0/1, not PCM slots. */
+   static const sequence_clip seals[] = {
+       {0x28, 0, 0, 1, 48, 100, 1, 42034, 74615, 0x0501bb80, 0x02007f7f},
+       {0x29, 2, 1, 2, 49, 100, 1, 104530, 92838, 0x0901bb80, 0x0200657f}};
+   return program == 0x104 ? r702_calls + 2 : program == 0x28 ? seals : program == 0x29 ? seals + 1 : NULL;
+ }
  if (!strcmp(archive, "se/r702.afs")) {
    for (unsigned i = 0; i < sizeof(r702_calls) / sizeof(*r702_calls); i++)
      if (r702_calls[i].program == program)
@@ -8913,11 +8931,13 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
    * age. Leave the three-tick window on earlier sequences intact. */
   const int tower=bank==2&&archive&&!strcmp(archive,"se/r802.afs");
   const int r702=bank==2&&archive&&!strcmp(archive,"se/r702.afs")&&(program==0xbe||program==0xbf||program==0x104||program==0x106);
+  const int r701=bank==2&&(program==0x104||program==0x28||program==0x29)&&
+      archive&&!strcmp(archive,"se/r701.afs");
   const int boss=archive&&(!strcmp(archive,"se/r803.afs")||!strcmp(archive,"se/r804.afs")||!strcmp(archive,"se/r805.afs"));
   /* 2CE324 combines request flags with SES[20] and SES[24]<<8.
    * For the exact 2:3C entries checked below this yields 4. 2CE618
    * skips 2CAE10 when bit 0 is clear even with a room SEH table. */
-  if(!s->origin_scene_bound||(!boss&&!r702&&(s->origin_seh||s->origin_seh_size)))
+  if(!s->origin_scene_bound||(!boss&&!r702&&!r701&&(s->origin_seh||s->origin_seh_size)))
    return unsupported(s,0x2cae10);
   uint8_t selected[48];
   const uint8_t *profile = p;
@@ -8930,7 +8950,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
     profile = selected;
   }
   if (boss ? !r8_boss_origin_profile(archive, p)
-           : !sequence_profile_mode(sequence, profile, (bridge_sequence || tower || r702) ? 0u : 0x200u,
+           : !sequence_profile_mode(sequence, profile, (bridge_sequence || tower || r702 || r701) ? 0u : 0x200u,
                                     tower ? 0 : 3))
     return unsupported(s, 0x2cdff0);
  }else if(r806){
@@ -9263,10 +9283,17 @@ static int scene_door_open_profile(const struct voice *v)
  /* 19D538 uses the common door cue with the exact R102.SES gain. */
  const int r102=kind==0x333&&v->model->work&&v->model->work->room==0x102&&
     v->model->root.size>=0x8f0&&v->model->root.original_vtable214==0x425d48;
+ /*R701 OM300 uses the real positioned mode1 (SES+8=150), unlike
+  *R100 mode2. Keep the registered placement/model owner and its PCM. */
+ const int r701 = kind == 0x300 && v->direct_request && v->model->work && v->model->work->room == 0x701 &&
+                  v->model->root.size == 0x8f0 && v->model->root.original_vtable214 == 0x422f90 &&
+                  gh_om_registered_model_owner(v->model, NULL);
+ if (v->model->work && v->model->work->room == 0x701 && !r701)
+   return 0;
  const uint32_t gain=r102?0x00640064u:r101?0x007f007fu:0x005a005au;
  return (kind==0x300||r101||r102)&&v->part_index==-1&&
     v->requested_bank==2&&v->requested_program==3&&v->info.bank==2&&v->info.program==3&&
-    w(p)==0x00030002u&&w(p+4)==0x02170001u&&w(p+8)==0x00000250u&&
+    w(p)==0x00030002u&&w(p+4)==0x02170001u&&w(p+8)==(r701?0x150u:0x250u)&&
     w(p+12)==0x00200000u&&w(p+16)==gain&&w(p+20)==0x005a0040u&&
     w(p+24)==0x0080ff00u&&w(p+28)==0x00070000u&&w(p+32)==0x000a0004u&&
     w(p+36)==0x00000300u&&w(p+40)==0xffffu&&!w(p+44);

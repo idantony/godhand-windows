@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R702_EM25_H
 #define GH_GAME_ACTOR_MOTION_R702_EM25_H
 #include "game_actor_motion_r702_native.h"
+#include "game_enemy_row2.h"
 static inline int gh_r702_em25_binding(const gh_actor_motion_bindings *b)
 {
   if (!gh_r702_native_binding(b))
@@ -11,9 +12,22 @@ static inline int gh_r702_em25_binding(const gh_actor_motion_bindings *b)
          b->model->part_count == 30 && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
          !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
 }
+/* R701 EM25 uses the same 21BC74 selector after its texture exchange.
+ * Only unarmed attack selection shares this binding. */
+static inline int gh_r701_em25_attack_binding(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r701_em1d_binding(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  const uint32_t dep = gh_r701_word(p + 0x564);
+  return e->request.dependency_kind == 0x225 && e->initialize.model.occurrence == 1 &&
+         (dep == 0x225 || dep == 0x24d) && !gh_r701_word(p + 0x6e4) && !gh_r701_word(p + 0x6e8) &&
+         !gh_r701_word(p + 0x6ec) && !gh_r701_word(p + 0x6f0) && !gh_r701_word(p + 0x708);
+}
 static inline int gh_r702_em25_pair(const gh_actor_motion *m)
 {
-  if (!m || !gh_r702_em25_binding(&m->b) ||
+  if (!m || (!gh_r702_em25_binding(&m->b) && !gh_r701_em25_attack_binding(&m->b)) ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) || m->blend_frames != 10)
     return 0;
   const unsigned rows[] = {0x3cc8, 0x3cd4, 0x3d10, 0x3d1c};
@@ -27,8 +41,10 @@ static inline int gh_r702_em25_pair(const gh_actor_motion *m)
 static inline int gh_r702_em25_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (!gh_r702_em25_binding(b) || start)
+  if ((!gh_r702_em25_binding(b) && !gh_r701_em25_attack_binding(b)) || start)
     return 0;
+  if (gh_r701_em25_attack_binding(b) &&
+      (gh_r702_word(b->model->root.bytes+0x2f4)&0xffffu)!=0x1500)return 0;
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x5900 && p[0x2f6] <= 3 && !p[0x2f7] && !flags && !blend) {
     const unsigned row = p[0x2f6] < 2 ? 0x14a0 : 0x14a8;

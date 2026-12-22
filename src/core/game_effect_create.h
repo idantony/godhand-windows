@@ -67,6 +67,8 @@ gh_effect_status gh_effect_create_r101_weapon_002a8608(gh_effect_create_call *,
 gh_effect_status gh_effect_create_nested_begin_002f1d3c(gh_effect_create_call *,
  const gh_effect_create_request *,uint8_t group,uint32_t scale,uint32_t flags);
 gh_effect_status gh_effect_create_ambient_begin_00305e88(gh_effect_create_call *,uint32_t index);
+/* R701 REL908: original room1:1, NULL actor, unit scale and zero Euler. */
+gh_effect_status gh_effect_create_r701_wave_begin_00306838(gh_effect_create_call *,const uint32_t position[3]);
 /* Parentless SSD class2 with constant scale, no linear or radial dynamics.
  * Authored positive signed counts and finite radius are original operands. */
 int gh_effect_ambient_radial_row_is_bound(gh_game_effects *,uint32_t,gh_effect_view);

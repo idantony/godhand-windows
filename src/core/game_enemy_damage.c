@@ -7777,8 +7777,18 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
     if (em25 && e->request.entry_number == 1 && word(p + 0x564) == 0x24d &&
         (retired || state == 0x11500u) && gh_r702_pair(&m->b, mot, seq, 0x3d10))
       matched = 1;
+    /* R702 wave1 owner1 can receive owner0's real Give2E while its
+     * original2131E8 home walk3C90 is still active. Same10-power body
+     * receipt, paired sender0, registered C1 and lethal tail below apply. */
+    if (em25 && e->request.entry_number == 1 && word(p + 0x564) == 0x24d &&
+        (retired || state == 0x10500u) && gh_r702_pair(&m->b, mot, seq, 0x3c90))
+      matched = 1;
     if (md2)
-      matched = (retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x828);
+      matched = ((retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x828)) ||
+                /*2147D0's MD2 left/right evade shares the ordinary Take2E path.
+                 *ISO EM1E84C/850 is2DC740/2DE1C0, not an EM25 motion. */
+                ((retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&
+                 (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)));
     if (!md2 && !matched && (retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
       const unsigned row = em24 ? 0x1584 : 0x3ca8;
       matched = gh_r702_pair(&m->b, mot, seq, row) || gh_r702_pair(&m->b, mot, seq, row + 8);
@@ -7803,9 +7813,15 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
   const gh_actor_motion *a = model->motion_owner;
   if (paired_sender != UINT32_MAX) {
     const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
-    if (sender->request.entry_number != paired_sender || !a || !gh_r702_plain_binding(&a->b) ||
-        from->stage != 13 || &from->motion.motion != a ||
-        !gh_enemy_late_boss_19_retained(from, from->late19.source) || !from->hitareas.created[5])
+    /*The first wave's real EM25 owner1 can collide with MD2 owner2.
+     *Its emitted Give5 and retained lethal receipt are checked exactly below;
+     *do not reinterpret the receiver's EM0D84C row as sender ownership. */
+    const int first_wave_em25 = md2 && sender->request.entry_number == 1 && a &&
+                                gh_r702_em25_binding(&a->b) && word(source->bytes + 0x564) == 0x24d;
+    if ((sender->request.entry_number != paired_sender && !first_wave_em25) || !a ||
+        (!gh_r702_plain_binding(&a->b) && !first_wave_em25) || from->stage != 13 ||
+        &from->motion.motion != a || !gh_enemy_late_boss_19_retained(from, from->late19.source) ||
+        !from->hitareas.created[5])
       return 0;
     const gh_hitarea_object *give = &from->hitareas.units[5];
     gh_title_player_view *giver = NULL;

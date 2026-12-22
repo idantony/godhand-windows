@@ -13,6 +13,9 @@
 #include "game_actor_motion_r804_recoil.h"
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r701_em26.h"
+#include "game_actor_motion_r701_long.h"
+#include "game_actor_motion_r701_melee.h"
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r702_lethal19_death.h"
@@ -2372,6 +2375,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 }
 
 #include "game_actor_motion_mixed_app35.h"
+#include "game_actor_motion_r701_walk.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
 #include "game_actor_motion_em1f_clone.h"
@@ -2463,6 +2467,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(r703_em1f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r701_em16_long_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r701_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r701_em26_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
@@ -2477,6 +2484,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r702_em25_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em25_player16_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_app35_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r701_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_step_parameters(b,motion,candidate,start,blend,flags))return 1;

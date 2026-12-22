@@ -1725,7 +1725,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         (b->work->room == 0x702 && source_kind == 0x21e && (dependency == 0x225 || dependency == 0x24d) &&
          take_model->enemy_entry->request.object_kind == 0x21e &&
          take_model->enemy_entry->request.dependency_kind == 0x225 &&
-         gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x702))) &&
+         gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x702)) ||
+        /*R701 EM1D/225 shares21BC74's original CORE F0 Give37.
+         *Keep the committed Take ledger authoritative after its C1 changes;
+         *the registered own-resource/TXE proof still identifies the sender. */
+        (b->work->room == 0x701 && source_kind == 0x21d && (dependency == 0x225 || dependency == 0x24d) &&
+         s->pending_damage_kind == 0x37 && take_model->motion_owner &&
+         gh_r701_em25_attack_binding(&take_model->motion_owner->b))) &&
        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em1f_receiver) &&
        em1f_receiver == &b->player->view && w(take + 0x60) == 3 &&

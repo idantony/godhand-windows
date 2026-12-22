@@ -2,8 +2,9 @@
 static int r702_em25_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
 {
   const gh_actor_motion *m = s->runtime.motion;
-  if (!s->enemy || s->pending_ai_pc != 0x21a538 || !gh_r702_em25_binding(&m->b) ||
-      !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) || !positive_hp(p) ||
+  const int r701=gh_r701_em25_attack_binding(&m->b);
+  if (!s->enemy || s->pending_ai_pc != 0x21a538 || (!gh_r702_em25_binding(&m->b)&&!r701) ||
+      (!registered_stage6_owner(s, p)&&!r701) || !registered_own_motion_resource(s) || !positive_hp(p) ||
       p[0x17c3] > 1 || s->runtime.timers->held || s->runtime.timers->loose ||
       s->runtime.timers->room_weapon_handle)
     return 0;

@@ -2225,18 +2225,23 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
   return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
          s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
          s->pending_ai_pc == 0x24f638 && word(p + 0x2f4) == 0x30301u &&
-         ((gh_r702_em09_binding(&s->runtime.motion->b) && gh_r702_19_bound_recoil(s->runtime.motion)) ||
+         (((gh_r702_em09_binding(&s->runtime.motion->b) || gh_r701_take19_owner(&s->runtime.motion->b)) &&
+           gh_r702_19_bound_recoil(s->runtime.motion)) ||
           (gh_r804_entry_binding(&s->runtime.motion->b) && gh_late19_bound_recoil(s->runtime.motion))) &&
          gh_enemy_late_boss_19_retained(s->enemy, s->player) && !invalid_registered_motion_witness(s) &&
          same_wait_resource(s, s->runtime.entry) && !half(p + 0x54a) &&
          completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
          /* EM09 16C8 and EM79 A10 split the first 0208 interval at frame 12.
           * All five landing clips publish bit 10 through the final interval. */
-         completed_interval_sample(
-             s->runtime.motion, p,
-             (word(p + 0x564) == 0x209 ? bound_recovery_row(s, 0x16c8) : bound_recovery_row(s, 0xa10))
-                 ? 3
-                 : 2) &&
+         completed_interval_sample(s->runtime.motion, p,
+                                   /* EM1D's 560, 16C8 and 1288 landing sequences also split an interval. */
+                                   (gh_r701_take19_owner(&s->runtime.motion->b)
+                                        ? (bound_recovery_row(s, 0x560) || bound_recovery_row(s, 0x16c8) ||
+                                           bound_recovery_row(s, 0x1288))
+                                    : word(p + 0x564) == 0x209 ? bound_recovery_row(s, 0x16c8)
+                                                               : bound_recovery_row(s, 0xa10))
+                                       ? 3
+                                       : 2) &&
          (half(p + 0x3ac) & 0x10u);
 }
 

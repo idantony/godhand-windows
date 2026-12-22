@@ -4,10 +4,7 @@ static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
-      (!gh_r702_native_binding(&s->runtime.motion->b) && !gh_r702_em09_binding(&s->runtime.motion->b)) ||
-      (!gh_r702_armed_binding(&s->runtime.motion->b) && !gh_r702_plain_binding(&s->runtime.motion->b) &&
-       !gh_r702_em25_binding(&s->runtime.motion->b) && !gh_r702_em24_binding(&s->runtime.motion->b) &&
-       !gh_r702_em09_binding(&s->runtime.motion->b) && !gh_r702_md2_binding(&s->runtime.motion->b)) ||
+      !gh_stage7_take19_owner(&s->runtime.motion->b) ||
       half(p + 0x2f4) != 0x301 || p[0x2f6] > 3 || p[0x2f7] ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player) || invalid_registered_motion_witness(s))
     return 0;
@@ -783,9 +780,9 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(r70219&&gh_r702_md2_binding(&motion->b))
             s->reaction_resource_offset=(p[0x2f6]?0xa10u:0x9f8u)+8u*(draw%3u);
-        else if(r70219&&(gh_r702_em24_binding(&motion->b)||gh_r702_em09_binding(&motion->b)))
+        else if(r70219&&(gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b)))
             s->reaction_resource_offset=(p[0x2f6]?0x16c0u:0x16b0u)+8u*(draw&1u);
-        else if(r70219&&gh_r702_em25_binding(&motion->b))
+        else if(r70219&&gh_stage7_take19_em25(&motion->b))
             s->reaction_resource_offset=p[0x2f6]?(draw%3u==1?0x1290:0x1288):0x1270+8u*(draw%3u);
         else if(late19&&word(p+0x564)==0x21f)
             s->reaction_resource_offset=(p[0x2f6]?0x16c0:0x16b0)+8u*(draw&1u);
@@ -1063,7 +1060,7 @@ static int registered_r702_take19_wall(const gh_enemy202_move *s, const uint8_t 
   }
   if (p[0x2f6] == 2) {
     const unsigned base = gh_r702_em24_binding(&m->b)   ? 0x16b0
-                          : gh_r702_em25_binding(&m->b) ? 0x1270
+                          : gh_stage7_take19_em25(&m->b) ? 0x1270
                                                         : 0x548;
     return completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
            (bound_recovery_row(s, base) || bound_recovery_row(s, base + 8) ||

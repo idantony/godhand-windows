@@ -117,17 +117,19 @@ static int placed_enemy_target(const gh_player_target_bindings *targets,
     .appearance=p[0x1650],.entry_number=p[0x1651]};
  if ((word(p + 0x640) & 0xffffu) != request.entry_number)
    return 0;
- /* R702 clears the emergence bit on activation. Its texture exchange
-  * also replaces the live dependency without changing the EMS row. */
- if (player->work->room == 0x702 && kind == 0x21e) {
+ /* Original 275978 reads the placement even when 2082C0 supplied a
+  * different live dependency. Only R702 clears the emergence flag here. */
+ if ((player->work->room == 0x702 && kind == 0x21e) || (player->work->room == 0x701 && kind == 0x21d)) {
    gh_enemy_request placement = request;
-   placement.flags |= 0x10000000u;
-   if (!gh_enemy_stage7_is_cem00_entry(&placement, 0x702))
+   if (player->work->room == 0x702)
+     placement.flags |= 0x10000000u;
+   if (!gh_enemy_stage7_is_cem00_entry(&placement, player->work->room))
      return 0;
    uint32_t runtime = request.dependency_kind;
    unsigned occurrence = 0;
-   if (request.dependency_flags && !gh_enemy_texture_exchange_selection_002082c0(
-                                       runtime, request.dependency_flags, &occurrence, &runtime))
+   /* 2082C0 leaves EM24 unchanged even with its EMS exchange bit set. */
+   if (request.dependency_flags && runtime != 0x224 &&
+       !gh_enemy_texture_exchange_selection_002082c0(runtime, request.dependency_flags, &occurrence, &runtime))
      return 0;
    return word(p + 0x564) == runtime;
  }

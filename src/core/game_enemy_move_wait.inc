@@ -173,7 +173,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         const unsigned fixed_row =
             r704_wait ? ((word(p+0x16d4)&0x20000000u)?0x3770:0x372c) :
             later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206 ||
-                               (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207)
+                               (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207 || dependency == 0x226)
                 ? later_recovery_row(dependency, substate6c, 0)
                 : 0;
         const size_t required =
@@ -382,19 +382,19 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             memcpy(&request->program,&program,sizeof(program));
         }
         uint32_t handle;
-        if (r400_wait || shield_wait || r202_wait || late_wait ||
-            (later_recovery && (work->room == 0x506 || work->room == 0x603 || work->room == 0x607 ||
-                                work->room == 0x702 || work->room == 0x803 || work->room == 0x703 || work->room == 0x804))) {
+        /*The original23C5F4/23D3E4 direct cue is synchronous for every
+         *admitted recovery owner. Publish this exact Move while sound
+         *captures its native resource epoch; a room list must not omit
+         *R701 and turn an authenticated finite cue into a legacy voice. */
+        const int recovery_sound_context =
+            r400_wait || shield_wait || r202_wait || late_wait || later_recovery;
+        if (recovery_sound_context) {
           if (runtime->entry->reaction_move)
             return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
           runtime->entry->reaction_move = s;
         }
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,request,&handle,&pc);
-        if (r400_wait || shield_wait || r202_wait || late_wait ||
-            (later_recovery &&
-             (work->room == 0x506 || work->room == 0x603 || work->room == 0x607 || work->room == 0x702 ||
-              work->room == 0x803 || work->room == 0x703 || work->room == 0x804)))
-          runtime->entry->reaction_move = NULL;
+        if(recovery_sound_context)runtime->entry->reaction_move=NULL;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->substate67_stage=5;
     }

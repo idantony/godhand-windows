@@ -47,10 +47,7 @@ static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       s->runtime.entry->object.view.bytes != p ||
-      (!gh_r702_native_binding(&s->runtime.motion->b) && !gh_r702_em09_binding(&s->runtime.motion->b)) ||
-      (!gh_r702_armed_binding(&s->runtime.motion->b) && !gh_r702_plain_binding(&s->runtime.motion->b) &&
-       !gh_r702_em25_binding(&s->runtime.motion->b) && !gh_r702_em24_binding(&s->runtime.motion->b) &&
-       !gh_r702_em09_binding(&s->runtime.motion->b) && !gh_r702_md2_binding(&s->runtime.motion->b)) ||
+      !gh_stage7_take19_owner(&s->runtime.motion->b) ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player) || p[0x2f7] ||
       (half(p + 0x2f4) != 0x102 && half(p + 0x2f4) != 0x202) || invalid_registered_motion_witness(s))
     return 0;
@@ -345,6 +342,17 @@ static int r702_take19_corpse(const gh_enemy202_move *s, const uint8_t *p)
   return !m->original_call.complete && m->motion.frames && !(m->motion.flags & 1u) &&
          number(word(p + 0x430)) == (float)(m->motion.frames - 1);
 }
+/* REL 1A0 and C30 assign the key cards after 207DE0 selected the TXE
+ * bonus. The current actor item at +560 takes priority at 292048. */
+static int r701_take19_key(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const unsigned stamp = half(p + 0x640);
+  return word(p + 0x560) == 0x3e3 &&
+         ((word(p + 0x564) == 0x22a && (stamp == 1 || stamp == 6)) ||
+          (word(p + 0x564) == 0x225 && stamp == 5)) &&
+         r702_take19_corpse(s, p) && gh_r701_take19_owner(&s->runtime.motion->b);
+}
+
 static int r702_take19_authored_currency(const gh_enemy202_move *s, const uint8_t *p)
 {
   return r702_take19_corpse(s, p) &&
@@ -629,7 +637,8 @@ int gh_enemy_r702_take19_selected_drop(const gh_enemy202_move *s, const gh_enemy
     return 0;
   const uint8_t *p = a->entry.object.view.bytes;
   if (s->death_fade_phase == DEATH_DROP_AUTHORED)
-    return kind == 0x3c3 && r702_take19_authored_currency(s, p);
+    return (kind == 0x3c3 && r702_take19_authored_currency(s, p)) ||
+           (kind == 0x3e3 && r701_take19_key(s,p));
   if (s->death_fade_phase == DEATH_DROP_CURRENCY)
     return kind == 0x3c4 && word(p + 0x560) == 0xffff;
   return s->death_fade_phase == DEATH_DROP_FALLBACK_SPAWN && s->death_drop_registered &&
@@ -688,7 +697,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if (r101_key_card || r200_key || r203_retained_drop(s, p, item) ||
+        else if (r101_key_card || (item==0x3e3 && r701_take19_key(s,p)) || r200_key || r203_retained_drop(s, p, item) ||
                  (item == 0x3c3 &&
                   (r702_take19_authored_currency(s, p) || r101_arena_em27(s->enemy->b.entry.work, p) ||
                    exchanged_authored_currency(s->enemy))) ||
@@ -1236,8 +1245,8 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
         else{
             const gh_object_view *resource=&entry->resource;
             const size_t required = r70219&&gh_r702_md2_binding(&motion->b)?0xb4c:
-                                    r70219 && (gh_r702_em24_binding(&motion->b)||gh_r702_em09_binding(&motion->b))   ? 0x17c0
-                                    : r70219 && gh_r702_em25_binding(&motion->b) ? 0x13a0
+                                    r70219 && (gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b))   ? 0x17c0
+                                    : r70219 && gh_stage7_take19_em25(&motion->b) ? 0x13a0
                                     : em65                                       ? 0x3820
                                     : late19         ? (word(p + 0x564) == 0x21f ? 0x17c0 : 0xb4c)
                                     : r200_stamp0    ? 0x13a0
@@ -1249,7 +1258,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
                 return stop(s,0x25ed00,GH_ACTOR_MOTION_BOUNDS);
             if(r70219&&gh_r702_md2_binding(&motion->b)){
               s->reaction_resource_offset=(half(p+0x3ac)&0x200u)?0xb44:0xb3c;
-            }else if (r70219 && (gh_r702_em24_binding(&motion->b)||gh_r702_em09_binding(&motion->b))) {
+            }else if (r70219 && (gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b))) {
               /*443CA0[224-205]=25EF9C: the sampled200 bit, no draw. */
               s->reaction_resource_offset = (half(p + 0x3ac) & 0x200u) ? 0x17b8 : 0x17b0;
             } else if (em65) {
@@ -1262,7 +1271,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             } else if (md3) {
               /* 25ED00 selects one of the original 020F rows without a draw. */
               s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0xf6c : 0xf64;
-            } else if (r200_stamp0 || (r70219 && gh_r702_em25_binding(&motion->b))) {
+            } else if (r200_stamp0 || (r70219 && gh_stage7_take19_em25(&motion->b))) {
               /* Dependency 021A uses 25F02C and EM1A's death row pair. */
               s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0x1398 : 0x1390;
             } else if (em0a || em03) {

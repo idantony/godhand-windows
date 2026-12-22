@@ -74,6 +74,20 @@ static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, u
   *seq = enter && !appearance && (dependency == 0x216 || dependency == 0x22a || dependency == 0x213 || dependency == 0x217) ? 0x9c : *mot + 4;
   return 0;
 }
+/*23F028 already implements the original MT choice between6B and2705D8.
+ *Both returns retain the issued71 C1; no new draw or forced selector. */
+static int r701_state71_return_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !s->runtime.entry || !s->runtime.entry->b.work ||
+      s->runtime.entry->b.work->room != 0x701 || s->pending_ai_pc != 0x23f028 ||
+      (s->state71_phase != 14 && s->state71_phase != 19) || half(p + 0x2f4) != 0x7100 ||
+      (p[0x2f6] != 1 && p[0x2f6] != 3) || p[0x2f7] || p[0x17c3] || !registered_stage6_owner(s, p) ||
+      !registered_own_motion_resource(s))
+    return 0;
+  const unsigned row = p[0x2f6] == 1 ? 0x41c : 0x1430;
+  const uint32_t start = p[0x2f6] == 1 ? gh_state71_start_bits(word(p + 0x17d0)) : 0;
+  return bound_recovery_row(s, row) && completed_registered_motion_call(s, start, 10, 0);
+}
 static int r701_wait_return_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_actor *a = s ? s->enemy : NULL;

@@ -335,6 +335,18 @@ int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *mode
  * Preserve the same EMS/MD/source-generation checks with manager unlinked. */
 int gh_enemy_entry_model_has_r702_death_tail_resource(const gh_actor_model *model)
 {
+  if (model && model->work && model->work->room == 0x701 && model->enemy_entry && model->root.bytes &&
+      model->root.size >= 0x1978 && model->part_count == 30) {
+    const gh_enemy_entry *e = model->enemy_entry;
+    const uint8_t *p = model->root.bytes;
+    const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
+    return e->request.object_kind == 0x21d && gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) &&
+           (e->request.dependency_kind == 0x203 || e->request.dependency_kind == 0x216 ||
+            e->request.dependency_kind == 0x224 || e->request.dependency_kind == 0x225) &&
+           e->resource.file_extent == 5155392u && word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) &&
+           before && before <= power && (power == 10 || power == 20) &&
+           entry_model_resource_matches(model, 2);
+  }
   if (!model || !model->work || model->work->room != 0x702 || !model->enemy_entry || !model->root.bytes ||
       model->root.size < 0x1978 || (model->part_count != 30 &&
         !(model->part_count==32&&model->enemy_entry->request.dependency_kind==0x20d&&
@@ -496,11 +508,59 @@ int gh_enemy_entry_model_is_default_counter(const gh_actor_model *model)
     entry->resource.file_extent_known&&entry->resource.file_extent<=entry->resource.size;
 }
 
+/* R701 EM1D/MD4 uses the native default long catch (2358D4),
+ * the same 7CC/7D8 lender family as ordinary MD4. Keep the immutable
+ * original EMS row and the registered resource/MD generation. */
+static int r701_em16_long_lender(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x701 ||
+      !gh_enemy_entry_model_has_registered_resource(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_object_view *r = &e->resource;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = model->root.bytes;
+  gh_bundle_entry md;
+  return e->b.work == model->work && model == &e->initialize.model.model &&
+         gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) && e->request.object_kind == 0x21d &&
+         e->request.dependency_kind == 0x216 && !e->request.dependency_flags && !e->request.appearance &&
+         e->initialize.model.occurrence == 4 && model->part_count == 30 && p == e->object.view.bytes &&
+         model->root.size >= 0x1978 && word(p, 0x564) == 0x216 && word(p, 0x1648) == 0x216 &&
+         !word(p, 0x164c) && p[0x640] == e->request.entry_number && !p[0x641] && !p[0x1650] &&
+         r->kind == 0x21d && r->bytes && r->file_extent_known && r->file_extent == 5155392u &&
+         r->file_extent <= r->size && !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 4, &md) &&
+         md.bytes == model->script.bytes && md.size == model->script.size && m && m->b.model == model &&
+         m->b.work == e->b.work && m->b.resource == r->bytes && m->b.resource_bytes == r->file_extent &&
+         !m->b.borrowed_resource_owner && !m->b.borrowed_resource_entry && !m->b.borrowed_resource_pools &&
+         !m->b.borrowed_resource_handle;
+}
+
 int gh_enemy_entry_model_is_long_grab_lender(const gh_actor_model *model)
 {
+ if(r701_em16_long_lender(model))return 1;
  /* Original201/228 uses235354's MD1 grab and2363E8, with the same
   * registered acquired EM1E source through the paired player loan. */
  if(model&&model->motion_owner&&gh_r702_plain_binding(&model->motion_owner->b))return 1;
+ /*R701's real MD0/MD4 share234E24/2363E8 and the original7F8/800/808/810
+  *player rows. Authenticate their own EM1D lender, including TXE22A/24B. */
+ if (gh_enemy_entry_model_has_registered_resource(model) && model->work && model->work->room == 0x701) {
+   const gh_enemy_entry *e = model->enemy_entry;
+   const gh_object_view *r = &e->resource;
+   const uint8_t *p = model->root.bytes;
+   gh_bundle_entry md;
+   const unsigned dep = e->request.dependency_kind, occurrence = dep == 0x203 ? 0u : 4u;
+   unsigned txe = 0;
+   uint32_t expected = dep;
+   gh_enemy_texture_exchange_selection_002082c0(dep, e->request.dependency_flags, &txe, &expected);
+   if (e->request.object_kind == 0x21d && (dep == 0x203 || dep == 0x216) &&
+       e->request.dependency_flags <= 1 && gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) &&
+       e->initialize.model.occurrence == occurrence && model->part_count == 30 && r->kind == 0x21d &&
+       r->file_extent_known && r->file_extent == 5155392u && r->file_extent <= r->size &&
+       p == e->object.view.bytes && word(p, 0x564) == expected && !word(p, 0x6ec) &&
+       !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", occurrence, &md) &&
+       md.bytes == model->script.bytes && md.size == model->script.size)
+     return 1;
+ }
  if(!gh_enemy_entry_model_is_registered(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_object_view *r=&entry->resource;const unsigned occurrence=entry->initialize.model.occurrence;

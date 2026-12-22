@@ -27,8 +27,7 @@ static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b,
                                               uint16_t flags)
 {
   if(gh_r702_body_death_parameters(b,motion,sequence,start,blend,flags))return 1;
-  if ((!gh_r702_native_binding(b)&&!gh_r702_em09_binding(b)) || (!gh_r702_armed_binding(b) && !gh_r702_plain_binding(b) &&
-                                     !gh_r702_em25_binding(b) && !gh_r702_em24_binding(b) && !gh_r702_em09_binding(b) && !gh_r702_md2_binding(b)))
+  if (!gh_stage7_take19_owner(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
@@ -38,9 +37,9 @@ static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b,
       p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
   if(gh_r702_md2_binding(b))return gh_r702_pair(b,motion,sequence,0xb3c)||gh_r702_pair(b,motion,sequence,0xb44);
-  if ((gh_r702_em24_binding(b)||gh_r702_em09_binding(b)))
+  if ((gh_stage7_take19_em24(b)||gh_r702_em09_binding(b)))
     return gh_r702_pair(b, motion, sequence, 0x17b0) || gh_r702_pair(b, motion, sequence, 0x17b8);
-  if (gh_r702_em25_binding(b))
+  if (gh_stage7_take19_em25(b))
     return gh_r702_pair(b, motion, sequence, 0x1390) || gh_r702_pair(b, motion, sequence, 0x1398);
   return gh_r702_pair(b, motion, sequence, 0x370) || gh_r702_pair(b, motion, sequence, 0x378) ||
          gh_r702_pair(b, motion, sequence, 0x380) || gh_r702_pair(b, motion, sequence, 0x388);

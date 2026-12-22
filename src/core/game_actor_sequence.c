@@ -143,9 +143,12 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",4,&lender_md)&&
       lender_md.bytes==owner->script.bytes&&lender_md.size==owner->script.size;
    const int r702_long=owner->motion_owner&&gh_r702_plain_binding(&owner->motion_owner->b);
+   const int stage7_long=m->work->room==0x701&&entry->request.object_kind==0x21d&&
+       (entry->request.dependency_kind==0x203||entry->request.dependency_kind==0x216)&&
+       gh_enemy_entry_model_is_long_grab_lender(owner);
    const int long_grab=twin_grab||(long_phase&&gh_enemy_entry_model_is_long_grab_lender(owner)&&
-      (entry->request.dependency_kind==0x203||canonical_md4||r702_long)&&
-      (!entry->request.dependency_flags||r702_long)&&!w(owner->root.bytes+0x6ec));
+      (entry->request.dependency_kind==0x203||canonical_md4||r702_long||stage7_long)&&
+      (!entry->request.dependency_flags||r702_long||stage7_long)&&!w(owner->root.bytes+0x6ec));
    /* Existing11D4B0 binds the registered EM15 lender's two original throw
     * rows before PL00 advances phase0 to1. The variant selects the row. */
    const int boss_throw=m->work->room==0x103&&

@@ -1,0 +1,44 @@
+#ifndef GH_ACTOR_MOTION_R701_MELEE_H
+#define GH_ACTOR_MOTION_R701_MELEE_H
+#include "game_actor_motion_r702_native.h"
+/* The two witnessed R701 cEm1D rows keep the same own MD/resource
+ * selected at construction; runtime22A is an original TXE, not an EM03 cast. */
+static inline int gh_r701_melee_resource(const gh_actor_motion_bindings *b, unsigned dep)
+{
+  if (!gh_r701_em1d_binding(b) || gh_r701_word(b->model->root.bytes + 0x564) != dep)
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  return (dep == 0x216 && e->request.dependency_kind == 0x216) ||
+         (dep == 0x22a && e->request.dependency_kind == 0x203 && e->request.dependency_flags == 1) ||
+         (dep == 0x224 && e->request.entry_number == 2 && e->request.dependency_kind == 0x224 &&
+          e->request.dependency_flags == 1 && e->request.appearance == 4);
+}
+static inline int gh_r701_melee_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                           uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (start || blend != 10 || !b || !b->model)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned dep = gh_r702_word(p + 0x564);
+  if (!gh_r701_melee_resource(b, dep) || (gh_r702_word(p + 0x2f4) & 65535u) != 0x1500 || p[0x2f6] > 1 ||
+      p[0x2f7] > 1 || p[0x17c3] > 1 || flags != 2u * p[0x17c3])
+    return 0;
+  if (dep == 0x22a || dep == 0x216) {
+    if (p[0x2f7])
+      return 0;
+    const unsigned rows[] = {0x6f4, 0x69c, 0x6dc, 0x6a4, 0x6b0, 0x6d0};
+    for (unsigned i = 0; i < (dep == 0x22a ? 3u : 6u); i++)
+      if (mot == gh_r702_word(b->resource + rows[i]) &&
+          (seq == gh_r702_word(b->resource + rows[i] + 4) ||
+           (rows[i] != 0x6b0 && rows[i] != 0x69c && seq == gh_r702_word(b->resource + rows[i] + 8))))
+        return 1;
+    return 0;
+  }
+  const unsigned rows[3] = {0x1610, 0x18c4, 0x18d0};
+  for (unsigned i = 0; i < 3; i++)
+    if (mot == gh_r702_word(b->resource + rows[i]) &&
+        (seq == gh_r702_word(b->resource + rows[i] + 4) || seq == gh_r702_word(b->resource + rows[i] + 8)))
+      return 1;
+  return 0;
+}
+#endif

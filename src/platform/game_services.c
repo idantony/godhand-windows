@@ -2113,6 +2113,15 @@ static int registered_default_long_grab_attacker(const gh_game_services *s,const
  const gh_actor_model *model=gh_enemy_ems_default_long_grab_model(s->enemies,&enemy->entry.object.view);
  if(!model||model!=&enemy->entry.initialize.model.model||!gh_enemy_entry_model_is_long_grab_lender(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
+ if (s->b.work->room == 0x701 && entry->request.dependency_kind == 0x216) {
+   const gh_actor_motion *m = &enemy->motion.motion;
+   const uint8_t *raw = entry->object.view.bytes;
+   const uint8_t *r = entry->resource.bytes;
+   if (u32(raw + 0x2f4) != 0x4e00u || !gh_actor_motion_matches_enemy_call(entry, m, 0, 1, 0) ||
+       m->blend_frames != 10 || m->flags || m->motion.offset != u32(r + 0x7cc) ||
+       (m->sequence_offset != u32(r + 0x7d0) && m->sequence_offset != u32(r + 0x7d4)))
+     return 0;
+ }
  return entry==&enemy->entry&&entry->b.work==s->b.work&&entry->b.init==s->b.init&&
     (!entry->request.dependency_flags||gh_r702_plain_binding(&model->motion_owner->b))&&
     !u32(model->root.bytes+0x6e4)&&!u32(model->root.bytes+0x6e8)&&
@@ -11060,6 +11069,100 @@ static int room_r701_drop(gh_game_services *s,uint8_t stamp,uint32_t *pc)
  if(actor){if(!actor->view.bytes||actor->view.size<0x564){*pc=0x295e38;return 1;}w32(actor->view.bytes+0x560,0x3e3);}
  return 0;
 }
+/* Original REL7C0..A98; locals belong to the original task stack and
+ * therefore survive room_script_sleep. Commit no wave counters before
+ * every real effect, sound and EMS invocation has succeeded. */
+static int room_r701_spawn_wave(gh_game_services *s, const float center[4], uint32_t *pc)
+{
+  const unsigned wave = u32(room_r701_free(s, 5));
+  if (wave >= 6)
+    return 0;
+  const unsigned count = wave == 5 ? 3u : 2u, first = u32(room_r701_free(s, 0)) + 10u;
+  if (first < 10 || first + count > 23) {
+    *pc = 0x7c0;
+    return 1;
+  }
+  static const float offsets[3][3] = {{-.5f, 0, .5f}, {.5f, 0, .5f}, {0, 0, -.5f}};
+  float positions[3][3];
+  fenv_t saved;
+  if (feholdexcept(&saved) || fesetround(FE_TONEAREST)) {
+    *pc = 0x7c0;
+    return 1;
+  }
+  int finite = 1;
+  for (unsigned i = 0; i < count; i++)
+    for (unsigned j = 0; j < 3; j++) {
+      volatile float next = center[j] + offsets[i][j];
+      positions[i][j] = next;
+      finite &= isfinite(next);
+    }
+  if (fesetenv(&saved) || !finite) {
+    *pc = 0x7c0;
+    return 1;
+  }
+  for (unsigned i = 0; i < count; i++) {
+    uint32_t position[3];
+    memcpy(position, positions[i], 12);
+    gh_effect_create_call call = {0};
+    const gh_effect_create_bindings bindings = {
+        .storage = player_effect_storage(s),
+        .work = s->b.work,
+        .random = &s->b.init->random,
+        .atan_coeff = s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL};
+    gh_effect_status status = gh_effect_create_r701_wave_begin_00306838(&call, position);
+    if (!status)
+      status = gh_game_effect_create_00306528(&call, &bindings);
+    if (status || !call.complete) {
+      *pc = call.frontier ? call.frontier : 0x306838;
+      return 1;
+    }
+  }
+  float elapsed = 0;
+  for (;;) {
+    float rate;
+    if (gh_enemy_manager_speed_rate_00292f50(s->b.init, s->b.work, &rate)) {
+      *pc = 0x292f50;
+      return 1;
+    }
+    if (feholdexcept(&saved) || fesetround(FE_TONEAREST)) {
+      *pc = 0x950;
+      return 1;
+    }
+    /* REL958..960 multiplies GetSpeedRate by Sys574 again. */
+    volatile float step = rate * s->b.work->canonical_rate574;
+    volatile float next = elapsed + step;
+    elapsed = next;
+    finite = isfinite(elapsed);
+    const int done = elapsed >= 30.0f;
+    if (fesetenv(&saved) || !finite) {
+      *pc = 0x950;
+      return 1;
+    }
+    if (done)
+      break;
+    if (room_script_sleep(s, 1, pc))
+      return 1;
+  }
+  uint32_t sound_handle = 0;
+  if (room_program_se_handle(s, 0x104, &sound_handle, pc) != GH_R100_SCRIPT_OK)
+    return 1;
+  uint32_t mask = u32(room_r701_free(s, 1));
+  for (unsigned i = 0; i < count; i++) {
+    const uint8_t stamp = (uint8_t)(first + i);
+    if (gh_enemy_set_data_position_00295380(&s->room_state, stamp, positions[i])) {
+      *pc = 0x295380;
+      return 1;
+    }
+    if (room_script_spawn_stamp(s, stamp, pc) ||
+        gh_enemy_ems_start_stamp_action_00295ce8(s->enemies, s->b.init, stamp, pc))
+      return 1;
+    mask |= UINT32_C(0x80000000) >> stamp;
+  }
+  w32(room_r701_free(s, 0), first - 10u + count);
+  w32(room_r701_free(s, 1), mask);
+  w32(room_r701_free(s, 5), wave + 1u);
+  return 0;
+}
 static void room_r701_waves(void *context,int32_t argument)
 {
  gh_game_services *s=context;uint32_t *pc=&s->r701_frontier;
@@ -11092,9 +11195,12 @@ static void room_r701_waves(void *context,int32_t argument)
    }
    if(fesetenv(&saved)){*pc=0x1f7eb0;return;}
    if(selected>=0&&nearest<=1000.0f){
-    /* REL7C0 first invokes room EST1:1 for two (last wave three)
-     * offsets. Do not skip the effects, sound104 or publish EMS early. */
-    *pc=0x900;return;
+     if (room_r701_spawn_wave(s, s->module.vectors.r701_1a80[selected], pc))
+       return;
+     /* REL72C resets the scan phase and remembers the selected position,
+     * even when7C0 returns zero because all six waves already exist. */
+     phase = 0;
+     w32(room_r701_free(s, 2), (uint32_t)selected);
    }
   }
   if(room_script_sleep(s,1,pc))return;
@@ -11117,6 +11223,68 @@ static void room_r701_gate_watch(void *context,int32_t argument)
  static const uint8_t stamps[]={3,7,8};
  for(unsigned i=0;i<3;i++)if(room_script_spawn_stamp(s,stamps[i],pc))return;
 }
+static int room_r701_up_cut_002c40c8(gh_game_services *s, uint16_t message, uint32_t *frontier)
+{
+  const gh_scene_scenario_view scene = {s->scenario_scalar, sizeof(s->scenario_scalar), &s->scenario};
+  /* REL E28 uses inline ExecUpCut(message,"A00",0,0,1).
+  * 2C41F4 starts the authored camera before opening the message; with
+  * both present, 2C4244 starts nested soft mode1 (not message-only mode2). */
+  gh_room_camera_start camera = {0};
+  if (room_r100_set_camera(s, &camera, "A00", frontier))
+    return 1;
+  memcpy(scene.bytes + 0xd8, &message, sizeof(message));
+  w32(scene.bytes + 0xdc, 0);
+  scene.bytes[0xe4] = scene.bytes[0xe5] = 0;
+  uint32_t pc = 0;
+  if (gh_scenario_message_open_002c42e0(scene, &s->scene_ui, s->b.work, message, &pc)) {
+    *frontier = pc ? pc : 0x2c42e0;
+    return 1;
+  }
+  const gh_soft_event_bindings soft = {
+      .scenario = scene, .work = s->b.work, .player_abort_00126770 = room_soft_player_abort, .context = s};
+  gh_soft_event_start start = {0};
+  if (gh_scenario_start_soft_event_002c39b0(&start, &soft, 1)) {
+    *frontier = start.frontier ? start.frontier : 0x2c39b0;
+    return 1;
+  }
+  for (;;) {
+    int active;
+    if (gh_scenario_message_active_002c4350(scene, &s->scene_ui, &active, &pc)) {
+      *frontier = pc ? pc : 0x2c4350;
+      return 1;
+    }
+    if (!active)
+      break;
+    if (gh_task_threads_sleep(s->scenario_threads, 1) != GH_THREAD_OK) {
+      *frontier = 0x2d5aa0;
+      return 1;
+    }
+  }
+  if (gh_scenario_message_close_002c4390(scene, &s->scene_ui, &pc)) {
+    *frontier = pc ? pc : 0x2c4390;
+    return 1;
+  }
+  gh_soft_event_end end = {0};
+  if (room_r100_end_live_soft(s, &end, &pc)) {
+    *frontier = pc ? pc : 0x2c3c10;
+    return 1;
+  }
+  return 0;
+}
+
+/* REL 1058/1154/1250/1300: each subtraction and task yield is observable. */
+static int room_r701_gate_fade(gh_game_services *s, unsigned layer, float amount, uint32_t *pc)
+{
+  float alpha = 1.0f;
+  do {
+    alpha -= amount;
+    if (gh_r100_scroll_layer_alpha_002db318(&s->pools, &s->meshes, layer, alpha, pc) ||
+        room_script_sleep(s, 1, pc))
+      return 1;
+  } while (alpha > 0.1f);
+  return gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, layer, 0, pc) != 0;
+}
+
 static void room_r701_area_task(void *context,int32_t relative)
 {
  gh_game_services *s=context;uint32_t *pc=&s->r701_frontier;
@@ -11131,15 +11299,65 @@ static void room_r701_area_task(void *context,int32_t relative)
   (void)room_set_area_enabled(s,2,0,pc);return;
  }
  if(relative==0xe28){
-  gh_soft_event_start start={0};if(room_r100_start_soft(s,&start,0,pc))return;
+  gh_soft_event_start start={0};gh_soft_event_end end={0};
+  if(room_r100_start_soft(s,&start,0,pc))return;
   if(!s->b.save.bytes||s->b.save.size<0x6c){*pc=0x1fa8d8;return;}
-  if(u32(s->b.save.bytes+0x68))for(unsigned layer=10;layer<13;layer++){
-   const uint32_t at=room_r101_gate_seal_style(s,layer,1);if(at){*pc=at;return;}
-   if(gh_r100_scroll_layer_alpha_002db318(&s->pools,&s->meshes,layer,1,pc))return;
+  if (!u32(s->b.save.bytes + 0x68)) {
+    if (room_r701_up_cut_002c40c8(s, 0x3003, pc))
+      return;
+    (void)room_r100_end_live_soft(s, &end, pc);
+    return;
   }
-  /* Original ExecUpCut(message3002/3003,"A00",0,0,1) is the next
-   * unported invocation. No cards, seals or completion flag are awarded. */
-  *pc=0x2c40c8;return;
+  for (unsigned layer = 10; layer < 13; layer++) {
+    const uint32_t at = room_r101_gate_seal_style(s, layer, 1);
+    if (at) {
+      *pc = at;
+      return;
+    }
+    if (gh_r100_scroll_layer_alpha_002db318(&s->pools, &s->meshes, layer, 1, pc))
+      return;
+  }
+  if (room_r701_up_cut_002c40c8(s, 0x3002, pc))
+    return;
+  /* F70..F9C deliberately re-read the carried count after ExecUpCut. */
+  uint8_t *deposited = room_r701_free(s, 4), *flags = s->room_state.active + 4;
+  w32(deposited, u32(deposited) + u32(s->b.save.bytes + 0x68));
+  w32(s->b.save.bytes + 0x68, 0); /* Original setKeyCardNum(0), within its clamp. */
+  if (room_script_sleep(s, 15, pc))
+    return;
+  const uint32_t total = u32(deposited);
+  if (total >= 1 && total <= 3)
+    for (unsigned left = total; left; --left) {
+      const unsigned layer = 9 + left;
+      const uint32_t bit = 0x10000000u << (left - 1);
+      if (!(u32(flags) & bit)) {
+        w32(flags, u32(flags) | bit);
+        if (room_r100_program_se(s, (u32(flags) & 0x70000000u) == 0x70000000u ? 0x29 : 0x28, pc) ||
+            room_r701_gate_fade(s, layer, 0.03f, pc))
+          return;
+      } else if (gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, layer, 0, pc))
+        return;
+    }
+  if (u32(deposited) >= 3 && room_r701_gate_fade(s, 13, 0.02f, pc))
+    return;
+  for (unsigned layer = 10; layer < 13; layer++) {
+    const uint32_t at = room_r101_gate_seal_style(s, layer, 0);
+    if (at) {
+      *pc = at;
+      return;
+    }
+  }
+  if (room_script_sleep(s, 15, pc))
+    return;
+  if (u32(deposited) >= 3) {
+    w32(flags, u32(flags) | 0x80000000u);
+    const room_area_callback row = {3, 0x1410, 0};
+    uint8_t cursor = 1;
+    if (bind_room_area_callbacks(s, &row, 1, &cursor, pc))
+      return;
+  }
+  (void)room_r100_end_live_soft(s, &end, pc);
+  return;
  }
  *pc=(uint32_t)relative;
 }
@@ -16537,7 +16755,8 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     live.actor!=&entry->object||!live.move202||live.move202->enemy!=enemy||
     &live.move202->death_drop!=drop||live.move202->death_item!=kind||
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
- if(s->b.work->room==0x702&&entry->request.object_kind==0x21e)
+ if((s->b.work->room==0x702&&entry->request.object_kind==0x21e)||
+    (s->b.work->room==0x701&&entry->request.object_kind==0x21d))
   return gh_enemy_r702_take19_selected_drop(live.move202,enemy,kind)?1:-1;
  /* 2925EC..292610 chooses currency independently of room/dependency.
   * Only this exact live death cursor may extend the native item domain. */
@@ -16593,7 +16812,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  const int road_key=kind==0x3d9&&actor&&enemy->entry.object.view.size>=0x1651&&
      gh_enemy201_is_r200_entry(&enemy->entry.request,s->b.work->room)&&
      (enemy->entry.request.entry_number==0||enemy->entry.request.entry_number==11)&&!actor[0x1650];
- const int key_drop=key_card||road_key;
+ const int key_drop=key_card||road_key||(registered && kind==0x3e3 && s->b.work->room==0x701);
  const int side_currency=kind==0x3c4&&s->b.work->room==0x101&&actor&&enemy->entry.object.view.size>=0x1651&&
      actor[0x1650]==6&&actor[0x641]==0&&
      ((actor[0x640]==0x16&&u32(actor+0x564)==0x200)||
@@ -16692,7 +16911,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   * and issues CORE DE or the transformed player's 2:C8. */
  const int d7_currency=kind==0x3d7;
  const int devil_currency=kind==0x3d8&&gh_om_runtime_pickup_supported(room,kind);
- const int key_card=room==0x101&&kind==0x3e3;
+ const int key_card=(room==0x101||room==0x701)&&kind==0x3e3;
  const int road_key=room==0x200&&kind==0x3d9;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */

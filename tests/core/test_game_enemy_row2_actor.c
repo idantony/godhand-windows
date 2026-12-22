@@ -125,8 +125,11 @@ static int check_model_packs(gh_disc *disc)
     return 0;
 }
 
+#include "r701_wave_position_contract.inc"
+
 int main(int argc,char **argv)
 {
+    CHECK(!check_r701_wave_position_contract());
     CHECK(argc==2);
     gh_disc *disc;
     CHECK(!gh_disc_open(argv[1],&disc));

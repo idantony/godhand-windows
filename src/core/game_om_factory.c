@@ -393,12 +393,18 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
  if(kind==0x3c2)return room==0x203;
  if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105||room==0x203||room==0x302||room==0x702;
  if(kind==0x3c4)return (room>=0x100&&room<=0x105)||room==0x202||room==0x203||room==0x302||
-    room==0x400||room==0x504||room==0x602||room==0x702||room==0x703||room==0x704||room==0x804||room==0x801||room==0x806;
- return gh_om_item_factory_class(kind)||
-        ((room==0x100||room==0x102||room==0x103||room==0x105||room==0x702)&&kind==0x3d8)||
-        ((room==0x100||room==0x101||room==0x102||room==0x103||room==0x105||room==0x302||room==0x702)&&kind==0x3df)||
-        (room==0x101&&kind==0x3e3)||
-        ((room==0x200||room==0x506||room==0x603)&&kind==0x3d9);
+    room==0x400||room==0x504||room==0x602||room==0x701||room==0x702||room==0x703||room==0x704||room==0x804||room==0x801||room==0x806;
+ return gh_om_item_factory_class(kind) ||
+        ((room == 0x100 || room == 0x102 || room == 0x103 || room == 0x105 || room == 0x702) &&
+         kind == 0x3d8) ||
+        ((room == 0x100 || room == 0x101 || room == 0x102 || room == 0x103 || room == 0x105 ||
+          room == 0x302 || room == 0x702) &&
+         kind == 0x3df) ||
+        /*R701's real room-drop override selects the same global3E3 DAT.
+         *316540/1C0068 and1C0128 already supply its native cOmItem life,
+         *MD0 packet binding and531=1 presentation; retain those owners. */
+        ((room == 0x101 || room == 0x701) && kind == 0x3e3) ||
+        ((room == 0x200 || room == 0x506 || room == 0x603) && kind == 0x3d9);
 }
 
 int gh_om_factory_runtime_item_owner(const gh_om_factory *f,const gh_title_player_view *view,
