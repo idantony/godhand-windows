@@ -1325,7 +1325,7 @@ static int registered_r803_surviving19_front(const gh_enemy202_move *s, const ui
   if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
       s->runtime.hitareas != &s->enemy->hitareas || s->runtime.entry->object.view.bytes != p ||
       !positive_hp(p) || half(p + 0x2f4) != 0x101 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] != 1 ||
-      word(p + 0x17b4) != 20 || !gh_r803_em2c_take19_binding(&s->runtime.motion->b) ||
+      (word(p + 0x17b4) != 10 && word(p + 0x17b4) != 20) || !gh_r803_em2c_take19_binding(&s->runtime.motion->b) ||
       invalid_registered_motion_witness(s) || s->enemy->timers.held ||
       room_pickup_pending(&s->enemy->timers) || word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) ||
       word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704) || word(p + 0x708))
@@ -1341,9 +1341,13 @@ static int registered_r803_surviving19_front(const gh_enemy202_move *s, const ui
       return (row == 0x1248 || row == 0x1250) && gh_actor_motion_matches_pending_enemy_call(
                                                      e, &s->substate67_motion, m, row, row + 4, 0, 2, 2, 1);
     }
-    return (half(p + 0x3ac) & 0x100u) && word(p + 0x17ac) == half(p + 0x54a) + 20u &&
-           word(p + 0x17ac) <= half(p + 0x548) && gh_r803_em2c_take19_pair(m, NULL) &&
-           completed_registered_motion_call(s, 0, 10, 2);
+    const unsigned power = word(p + 0x17b4);
+    return ((power == 20 && (half(p + 0x3ac) & 0x100u)) || (power == 10 && !(half(p + 0x3ac) & 0x12cu))) &&
+           word(p + 0x17ac) == half(p + 0x54a) + power && word(p + 0x17ac) <= half(p + 0x548) &&
+           gh_r803_em2c_take19_pair(m, NULL) &&
+           (completed_registered_motion_call(s, 0, 10, 2) ||
+            (completed_registered_motion_call(s, 0, 2, 2) &&
+             (bound_recovery_row(s, 0x1248) || bound_recovery_row(s, 0x1250))));
   }
   return same_wait_resource(s, e) && completed_registered_motion_call(s, 0, 2, 2) &&
          (bound_recovery_row(s, 0x1248) || bound_recovery_row(s, 0x1250));
@@ -2173,6 +2177,31 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
 /* Transport used by the existing fixed-0220 request. The selected dependency
  * is known to be 0220 before entering this host adapter; the draw still occurs. */
 static int registered_take19_landing(const gh_enemy202_move *,const uint8_t *);
+static int late_death_owner(const gh_enemy202_move *, const uint8_t *);
+/*25E790 calls25FE30 after its own death C1, before the death voice.
+ *Late authored owners and EM0D's native25E8D4 ACC/AD4 share that call. */
+static int registered_native_death_transform(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.entry->object.view.bytes != p || s->dispatch_pc != 0x25e600 ||
+      s->pending_ai_pc != 0x25e790 || s->death_phase != 3 || word(p + 0x2f4) != 2 || half(p + 0x54a) ||
+      p[0x17c3] > 1 || !registered_motion(&s->runtime) || invalid_registered_motion_witness(s) ||
+      !completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]))
+    return 0;
+  if (late_death_owner(s, p))
+    return 1;
+  const gh_enemy_entry *e = s->runtime.entry;
+  if (e->request.dependency_kind != 0x20d || word(p + 0x564) != 0x20d ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
+      e->initialize.model.model.root.bytes != p || e->resource.file_extent < 0xadc ||
+      word(p + 0x17b4) != 3 || !word(p + 0x17ac) || word(p + 0x17ac) > 3 || word(p + 0x424) ||
+      s->enemy->timers.held || s->enemy->timers.loose || s->enemy->timers.room_weapon_handle ||
+      s->enemy->timers.room_weapon_factory || word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) ||
+      word(p + 0x6f0))
+    return 0;
+  const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0 + (0x20d - 0x205) * 4, 4);
+  return leaf && word(leaf) == 0x25e8d4 && (bound_recovery_row(s, 0xacc) || bound_recovery_row(s, 0xad4));
+}
 static gh_actor_motion_status prepare_street_transform(gh_enemy202_move *s,const uint8_t *p,uint32_t flags,unsigned dependency)
 {
     gh_enemy_entry *entry=&s->enemy->entry;
@@ -2187,7 +2216,7 @@ static gh_actor_motion_status prepare_street_transform(gh_enemy202_move *s,const
       const int em79_wall = entry->b.work->room == 0x804 && s->pending_ai_pc == 0x2508d8 &&
                             half(p + 0x2f4) == 0x401 && p[0x2f6] == 5 && !half(p + 0x54a) &&
                             gh_r804_entry_binding(&s->runtime.motion->b) && registered_late19_wall(s, p);
-      if (!em79_wall && !registered_take19_landing(s,p) &&
+      if (!em79_wall && !registered_take19_landing(s,p) && !registered_native_death_transform(s,p) &&
           (entry->b.work->room != 0x400 || heat_category(s) != 1 || !r400_death_owner(s, p)))
         return stop(s, 0x260014, GH_ACTOR_MOTION_UNSUPPORTED);
       /*260054..8C: the resource remains220; its three MD dependencies
@@ -2266,7 +2295,8 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
          /* EM11's own E54/E5C landing uses two authored intervals.
           * Its original25FE30 wait/transform and F64/F6C death path
           * are the existing retained-Take19 route, including reward3D2. */
-         (((gh_r605_em11_binding(&s->runtime.motion->b) || gh_r702_em09_binding(&s->runtime.motion->b) ||
+         (((gh_r600_reinforcement_resource(&s->runtime.motion->b) ||
+            gh_r605_em11_resource(&s->runtime.motion->b) || gh_r702_em09_binding(&s->runtime.motion->b) ||
             gh_r701_take19_owner(&s->runtime.motion->b) ||
             gh_r805_em4f_attack_binding(&s->runtime.motion->b) ||
             (gh_r803_em1c_take19_binding(&s->runtime.motion->b) ||
@@ -2281,7 +2311,8 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
           * All five landing clips publish bit 10 through the final interval. */
          completed_interval_sample(s->runtime.motion, p,
                                    /* EM1D's 560, 16C8 and 1288 landing sequences also split an interval. */
-                                   ((gh_r701_take19_owner(&s->runtime.motion->b) ||
+                                   ((gh_r600_reinforcement_resource(&s->runtime.motion->b) ||
+                                     gh_r701_take19_owner(&s->runtime.motion->b) ||
                                      (gh_r803_em1c_take19_binding(&s->runtime.motion->b) ||
                                       gh_r803_native_take19_binding(&s->runtime.motion->b)) ||
                                      gh_r802_take19_binding(&s->runtime.motion->b))
@@ -2303,6 +2334,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         half(p+0x2f4)==0x401&&p[0x2f6]==5&&!half(p+0x54a)&&word(p+0x564)==0x279&&
         gh_r804_entry_binding(&s->runtime.motion->b)&&registered_late19_wall(s,p);
     const int take19_landed=caller_flags==0x01000000u&&registered_take19_landing(s,p);
+    const int native_death=!caller_flags&&registered_native_death_transform(s,p);
     *original_return=0;
     if(!s->pending_transform_resource){
         /* 25FE70..90 allows one live devil through rank two, then two. 25FEC0
@@ -2322,10 +2354,10 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
             (entry->request.dependency_kind != word(p + 0x564) &&
              !(take19_landed && gh_r701_melee_resource(&s->runtime.motion->b,0x22a))) ||
             (word(p + 0x564) != 0x200 && !md2 && !md1 && !em79_wall && !take19_landed &&
-             !(caller_flags == 0 && r400_death_owner(s, p))) ||
+             !(caller_flags == 0 && r400_death_owner(s, p)) && !native_death) ||
             !(word(p + 0x16d0) & 0x200u) || (word(p + 0x16d4) & 0x1000000u) || manager->enemies[0x53e] ||
             (rank != 1 && rank != 2 && rank != 3 &&
-             !((em79_wall || take19_landed) && rank >= 1 && rank <= 5) &&
+             !((em79_wall || take19_landed || native_death) && rank >= 1 && rank <= 5) &&
              !(md2 && rank == 5 && entry->b.work->room == 0x101)))
           return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t total=0;
@@ -2350,12 +2382,16 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         const unsigned rank=heat_category(s);
         const int top=rank==5&&entry->b.work->room==0x101&&
             (md2_exhaustion_landed(s,p)||carrier_landed(s,p));
-        if(!em79_wall&&!take19_landed&&!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
+        if(!em79_wall&&!take19_landed&&!native_death&&!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
            (entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3&&!top)))
             return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t flags=caller_flags;
         if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
-        const gh_actor_motion_status status=prepare_street_transform(s,p,flags,(em79_wall||take19_landed||entry->b.work->room==0x400)?0u:top?0x221:0x220);
+        const gh_actor_motion_status status = prepare_street_transform(
+            s, p, flags,
+            (em79_wall || take19_landed || native_death || entry->b.work->room == 0x400) ? 0u
+            : top                                                                        ? 0x221
+                                                                                         : 0x220);
         if(status)return status;
         s->transform_submit_stage=1;
     }

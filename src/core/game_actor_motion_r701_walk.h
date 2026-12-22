@@ -38,7 +38,7 @@ static inline int gh_r501_em17_binding(const gh_actor_motion_bindings *b)
          !gh_r701_word(p + 0x164c);
 }
 /* Original R600 REL13C8 six retain EM0D MD0/MD4, including21A TXE22C. */
-static inline int gh_r600_reinforcement_binding(const gh_actor_motion_bindings *b)
+static inline int gh_r600_reinforcement_resource(const gh_actor_motion_bindings *b)
 {
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
@@ -66,10 +66,16 @@ static inline int gh_r600_reinforcement_binding(const gh_actor_motion_bindings *
   gh_enemy_texture_exchange_selection_002082c0(runtime, e->request.dependency_flags, &txe, &runtime);
   return (runtime == 0x201 || runtime == 0x21a || runtime == 0x22c) && gh_r701_word(p + 0x564) == runtime &&
          (gh_r701_word(p + 0x2fc) >> 16) == 0x20d && p[0x640] == e->request.entry_number && !p[0x641] &&
-         !p[0x1650] && p[0x1651] == e->request.entry_number && !p[0x17c3] &&
+         !p[0x1650] && p[0x1651] == e->request.entry_number && p[0x17c3] <= 1 &&
          gh_r701_word(p + 0x1644) == e->request.flags &&
          gh_r701_word(p + 0x1648) == e->request.dependency_kind &&
          gh_r701_word(p + 0x164c) == e->request.dependency_flags;
+}
+/*276468 may choose either native recoil mirror after a real Take.
+ *Navigation/attack retains its original nonmirrored binding guard. */
+static inline int gh_r600_reinforcement_binding(const gh_actor_motion_bindings *b)
+{
+  return gh_r600_reinforcement_resource(b) && !b->model->root.bytes[0x17c3];
 }
 static inline unsigned gh_r600_turn_row(unsigned dep, int positive)
 {

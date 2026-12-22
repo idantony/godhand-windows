@@ -10,7 +10,7 @@ static inline unsigned gh_r702_body_death_base(const gh_actor_motion_bindings *b
   if (!b || !b->model || !b->model->enemy_entry)
     return 0;
   const unsigned stamp = b->model->enemy_entry->request.entry_number;
-  if (stamp == 6 && gh_r702_plain_binding(b))
+  if ((stamp == 6 || stamp == 9) && gh_r702_plain_binding(b))
     return 0x338;
   if (gh_r702_md2_binding(b))
     return 0xacc;

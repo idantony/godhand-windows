@@ -15,6 +15,37 @@ int main(int argc,char**argv){
  C(argc==2&&manager);C(gh_disc_open(argv[1],&d)==GH_DISC_OK);language=asset(d,"etc/core_usa.bin",&n);C(gh_bundle_open(language,n,&lang)==GH_BUNDLE_OK);C(gh_font_initialize(&font,&lang,1)==GH_FONT_OK);C(gh_menu_load_tables_002ae990(&menu,&lang)==GH_MENU_OK);C(gh_id_find_language_data(&lang,&idd)==GH_MENU_OK);C(gh_id_system_init_002acc70(manager,&idd)==GH_MENU_OK);
  save=asset(d,"id/local/US/idsavecore_US.idd",&n);idd.bytes=save;idd.size=n;C(gh_id_set_data_002accf8(manager,11,&idd)==GH_MENU_OK);C(gh_id_runtime_create(manager,1,&runtime)==GH_ID_OK);C(gh_id_base_initialize_002a9ea0(runtime,&object,11,0,NULL,NULL,&original)==GH_ID_OK);C(gh_packed_message_bind(&object,manager,&font,&packed,&lang,1,11,1,&original)==GH_ID_OK);
  elfsize=(size_t)gh_disc_boot_elf_size(d);C(elfsize>0&&elfsize<8*1024*1024);elf=malloc(elfsize);C(elf);C(gh_disc_read_boot_elf(d,0,elf,elfsize)==GH_DISC_OK);C(gh_id_text_palette_from_elf(elf,elfsize,&context.palette)==GH_ID_OK);
+ /* Real R501 ID18 text uses the room bank1, never the MC packed cursor. */
+ {
+   size_t room_bytes;
+   unsigned char *room_image = asset(d, "st5/r501.dat", &room_bytes);
+   gh_bundle room_bundle;
+   gh_bundle_entry msd;
+   C(!gh_bundle_open(room_image, room_bytes, &room_bundle) &&
+     !gh_bundle_find(&room_bundle, "MSD", 1, &msd));
+   gh_id_base cannon = {0};
+   cannon.resource_number = 0x18;
+   gh_id_entry text = {0};
+   text.kind = 2;
+   text.draw_scale_x = 1.2f;
+   text.draw_scale_y = 1.1f;
+   text.message = 0x1002;
+   C(gh_id_text_prepare(&cannon, &text, &menu, &packed, &font, &context, glyphs, 512, &result) ==
+     GH_ID_NOT_FOUND);
+   cannon.room_messages = (gh_id_view){msd.bytes, msd.size, msd.offset};
+   const uint16_t first[] = {0x52, 0x41, 0x53}, last[] = {0x44, 0x52, 0x4b};
+   for (unsigned i = 0; i < 3; i++) {
+     text.message = (uint16_t)(0x1002 + i);
+     C(!gh_id_text_prepare(&cannon, &text, &menu, &packed, &font, &context, glyphs, 512, &result));
+     C(result.glyph_count == 5 && result.line_count == 1 && !result.icon_count);
+     C(glyphs[0].code == first[i] && glyphs[4].code == last[i]);
+   }
+   text.message = 0x1006;
+   C(gh_id_text_prepare(&cannon, &text, &menu, &packed, &font, &context, glyphs, 512, &result) ==
+     GH_ID_NOT_FOUND);
+   cannon.room_messages = (gh_id_view){0};
+   free(room_image);
+ }
  object.entries[0].message=0x2007;object.entries[0].draw_x=39;object.entries[0].draw_y=213;object.entries[0].draw_scale_x=0.849999726f;object.entries[0].draw_scale_y=0.899999976f;
  C(gh_id_text_prepare(&object,&object.entries[0],&menu,&packed,&font,&context,glyphs,512,&result)==GH_ID_OK);
  {const unsigned char*t=packed.cursor.bytes;size_t message_offset=(size_t)t[60]|(size_t)t[61]<<8|(size_t)t[62]<<16|(size_t)t[63]<<24;unsigned char*p=(unsigned char*)t+message_offset;
@@ -140,4 +171,3 @@ int main(int argc,char**argv){
  puts("PASS real ISO 20A4/20A5 button icons, exact atlas, UV and subpixel geometry");
  C(gh_id_base_release_002aa078(runtime,&object,&original,&reclaimed)==GH_ID_OK);C(gh_id_runtime_destroy(runtime)==GH_ID_OK);free(elf);free(save);free(language);free(manager);gh_disc_close(d);return 0;
 }
-

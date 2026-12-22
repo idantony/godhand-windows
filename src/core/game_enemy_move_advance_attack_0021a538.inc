@@ -30,6 +30,38 @@ static int r600_em01_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
          (bound_recovery_row(s, gh_enemy_home_row(0x201, 0, 0, 0)) ||
           bound_recovery_row(s, gh_enemy_home_row(0x201, 1, 0, 0)) || bound_recovery_row(s, 0xc0));
 }
+/*437150[216-202]=21B1C8: EM16 uses the existing MD1 distance/
+ *three-way melee selection, independently of pack217's MD registration. */
+static int r501_em16_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post_sample)
+{
+  if (s->pending_ai_pc != 0x21a538 || word(p + 0x564) != 0x216 ||
+      !gh_r501_em17_binding(&s->runtime.motion->b) || !registered_stage6_owner(s, p) || p[0x17c3] ||
+      p[0x2f7] || word(p + 0x708) || word(p + 0x6ec) || gh_enemy_timers_weapon_kind(s->runtime.timers))
+    return 0;
+  if (post_sample)
+    return bound_unarmed_melee_pair(s);
+  if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1)
+    return 0;
+  if (s->substate67_stage == 161 && s->substate67_motion.active) {
+    static const uint16_t rows[] = {0x6f4, 0x6a4, 0x6b0, 0x69c, 0x6dc};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+      if (s->reaction_resource_offset == rows[i]) {
+        unsigned seq =
+            rows[i] +
+            ((heat_category(s) == 5 && (rows[i] == 0x6f4 || rows[i] == 0x6a4 || rows[i] == 0x6dc)) ? 8 : 4);
+        return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                          s->runtime.motion, rows[i], seq, 0, 10, 0, 1);
+      }
+    return 0;
+  }
+  if (bound_unarmed_melee_pair(s))
+    return 1;
+  if (p[0x2f6] || (s->substate67_stage && s->substate67_stage != 160) ||
+      !completed_registered_motion_call(s, 0, 10, 0))
+    return 0;
+  return bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x658) ||
+         bound_recovery_row(s, 0x660) || bound_recovery_row(s, 0x66c) || bound_recovery_row(s, 0x674);
+}
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
 {
     if(invalid_registered_motion_witness(s))return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -169,7 +201,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                                  registered_unarmed_em00_attack(s, p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int registered_melee=registered_em02_unarmed_melee(s,p,post_sample);
+    const int registered_melee=registered_em02_unarmed_melee(s,p,post_sample)||
+        r501_em16_attack_owner(s,p,post_sample);
     /* A mode-one destination alone cannot authorize a stale 3AC. */
     if(!registered_melee&&s->pending_ai_pc==0x21a538&&!s->substate67_stage&&
        word(p+0x2f4)==0x1500&&unarmed_md4_counter_owner(s,p)&&bound_recovery_row(s,0x3ac))

@@ -7768,12 +7768,9 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
        e->request.entry_number == 7 || e->request.entry_number == 10);
   const int md2 = gh_r702_md2_binding(&m->b);
   const int plain6=(e->request.entry_number==6||e->request.entry_number==9) && gh_r702_plain_binding(&m->b);
-  const int first_wave = md2 || (em25 && e->request.entry_number == 1);
-  const unsigned paired_sender = plain6 ? e->request.entry_number+1u : first_wave ? 0u
-                                 : em25 && e->request.entry_number == 4 ? 3u
-                                 : em25 && e->request.entry_number == 7  ? 6u
-                                 : em25 && e->request.entry_number == 10 ? 9u
-                                                                         : UINT32_MAX;
+  /* The actual last-hit actor owns Give5. A previous wave's falling
+   * enemy may still be in the registry after the next wave appears. */
+  const int check_give = !em24;
   if ((!em24 && !em25 && !md2 && !plain6) || m->b.model != &e->initialize.model.model ||
       e->initialize.model.model.motion_owner != m || !owned_reaction_invocation(enemy) ||
       m->start_frame_bits || m->flags != 2u * p[0x17c3] || enemy->timers.held || enemy->timers.loose ||
@@ -7788,7 +7785,7 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
   if (m->blend_frames == 10) {
     if (em24)
       matched = ((retired || state == 0x10700u) && gh_r702_pair(&m->b, mot, seq, 0x1570)) ||
-                ((retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x1560)) ||
+                ((retired || state == 0x10000u || state == 0x20000u) && gh_r702_pair(&m->b, mot, seq, 0x1560)) ||
                 ((retired || state == 0x14b00u) && gh_r702_pair(&m->b, mot, seq, 0x50c));
     if (em25)
       matched = ((retired || state == 0x16b00u || state == 0x16c00u) &&
@@ -7837,11 +7834,15 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
     if (md2 && (retired || state == 0x4500u) &&
         (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)))
       matched = 1;
+    /* The chase selector publishes 0700 before it replaces the idle C1.
+     * Require the registered MD0 98/9C pair both here and after the hit. */
+    if (plain6 && (retired || state == 0x700u) && gh_r702_pair(&m->b, mot, seq, 0x98))
+      matched = 1;
     if (plain6 && (retired || state == 0x16b00u) && gh_r702_pair(&m->b, mot, seq, 0x3d4))
       matched = 1;
-    /* Wave3/4 plain owners6/9 receive their following EM25's real
-     *Give2E during native B8/CC/D4 navigation or C0/7CC windup too.
-     *The source is still the exact paired registered owner7/10. */
+    if (plain6 && (state == 0x10000u || state == 0x20000u) && gh_r702_pair(&m->b, mot, seq, 0x98))
+      matched = 1;
+    /* Registered plain actors can also take a body hit during navigation. */
     if (plain6 && (gh_r702_plain19_navigation(m, retired ? NULL : p) ||
                    gh_r702_plain19_forward_grab(m, retired ? NULL : p)))
       matched = 1;
@@ -7850,8 +7851,12 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
       const unsigned row = em24 ? 0x1584 : 0x3ca8;
       matched = gh_r702_pair(&m->b, mot, seq, row) || gh_r702_pair(&m->b, mot, seq, row + 8);
     }
-  } else if(em24 && m->blend_frames==5 &&
-            (retired || (half(p+0x2f4)==0x800 && p[0x2f6]==1 && p[0x2f7]<=1))){
+  } else if (md2 && m->blend_frames == 5 &&
+             (retired || (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
+    /* The live MD2 turn uses 85C/864 while the previous target falls. */
+    matched = gh_r702_pair(&m->b, mot, seq, 0x85c) || gh_r702_pair(&m->b, mot, seq, 0x864);
+  } else if (em24 && m->blend_frames == 5 &&
+             (retired || (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
     matched=gh_r702_pair(&m->b,mot,seq,0x1594)||gh_r702_pair(&m->b,mot,seq,0x159c);
   } else if (em25 && m->blend_frames == 5 &&
              (retired || (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
@@ -7871,25 +7876,14 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
     return 0;
   const gh_actor_model *model = &sender->initialize.model.model;
   const gh_actor_motion *a = model->motion_owner;
-  if (paired_sender != UINT32_MAX) {
+  if (!a || a->b.model != model ||
+      !(gh_r702_plain_binding(&a->b) || gh_r702_armed_binding(&a->b) || gh_r702_em25_binding(&a->b) ||
+        gh_r702_em24_binding(&a->b) || gh_r702_md2_binding(&a->b)))
+    return 0;
+  const int verify_live_give = check_give || gh_r702_em24_binding(&a->b) || gh_r702_md2_binding(&a->b);
+  if (verify_live_give) {
     const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
-    /*The first wave's real EM25 owner1 can collide with MD2 owner2.
-     *Its emitted Give5 and retained lethal receipt are checked exactly below;
-     *do not reinterpret the receiver's EM0D84C row as sender ownership. */
-    const int first_wave_em25 = md2 && sender->request.entry_number == 1 && a &&
-                                gh_r702_em25_binding(&a->b) && word(source->bytes + 0x564) == 0x24d;
-    /* Original Take2E authenticates the actual last-hit Give5, not the
-     *receiver's spawn-wave neighbor. Earlier plain EM01 bodies remain live
-     *hitarea owners while later EM25 waves are registered (s4093:6 ->10).
-     *Keep the same registered resource, death receipt, issued recoil C1,
-     *and physical Give5 checks below for every such source. */
-    const int em25_plain_sender = em25 && a && gh_r702_plain_binding(&a->b);
-    if ((sender->request.entry_number != paired_sender && !first_wave_em25 && !em25_plain_sender) || !a ||
-        (plain6 ? (!gh_r702_em25_binding(&a->b) ||
-                   word(source->bytes + 0x564) != (e->request.entry_number == 9 ? 0x24du : 0x225u))
-         : paired_sender == 3 && !em25_plain_sender
-             ? !gh_r702_armed_binding(&a->b)
-             : (!gh_r702_plain_binding(&a->b) && !first_wave_em25)) ||
+    if (
         from->stage != 13 || &from->motion.motion != a ||
         !gh_enemy_late_boss_19_retained(from, from->late19.source) || !from->hitareas.created[5])
       return 0;
@@ -7901,14 +7895,12 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
         word(give->bytes + 0x40) != UINT32_MAX)
       return 0;
   }
-  return a && a->b.model == model &&
-         (gh_r702_plain_binding(&a->b) || gh_r702_armed_binding(&a->b) || gh_r702_em25_binding(&a->b)) &&
-         gh_r702_19_bound_recoil(a) && source->bytes && source->size >= 0x1978 &&
+  return gh_r702_19_bound_recoil(a) && source->bytes && source->size >= 0x1978 &&
          half(source->bytes + 0x2f4) == 0x301 && source->bytes[0x2f6] == 1 && !source->bytes[0x2f7] &&
          !half(source->bytes + 0x54a) && word(source->bytes + 0x17ac) > 0 &&
-         word(source->bytes + 0x17ac) <= (paired_sender != UINT32_MAX ? 20u : 10u) &&
+         word(source->bytes + 0x17ac) <= (verify_live_give ? 20u : 10u) &&
          (word(source->bytes + 0x17b4) == 10 ||
-          (paired_sender != UINT32_MAX && word(source->bytes + 0x17b4) == 20)) &&
+          (verify_live_give && word(source->bytes + 0x17b4) == 20)) &&
          gh_actor_motion_matches_enemy_call(sender, a, 2, 1, 0);
 }
 
@@ -9329,7 +9321,24 @@ static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
-typedef enum { COUNTER_ORDINARY, COUNTER_TRANSFORM, COUNTER_BOSS_FRONT, COUNTER_MD2_FRONT, COUNTER_EM27_GUARD } counter_domain;
+/* The registered22C recoil remains the source through D140's6900 cue. */
+static int r803_front_native_retake_source(const gh_actor_model *model)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  return m && m->b.model == model && gh_r803_em2c_take19_binding(&m->b) && model->root.bytes[0x17c3] == 1 &&
+         !m->start_frame_bits && m->blend_frames == 2 && m->flags == 2 &&
+         gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2, 1, 0) &&
+         (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1248) ||
+          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1250));
+}
+typedef enum {
+  COUNTER_ORDINARY,
+  COUNTER_TRANSFORM,
+  COUNTER_BOSS_FRONT,
+  COUNTER_MD2_FRONT,
+  COUNTER_EM27_GUARD,
+  COUNTER_R803_FRONT
+} counter_domain;
 
 /* 24C62C selects 1238/1240 for the twins. 24C658 chooses one of three
  * MD2 rows. The completed clip survives the next 1500 selection and the
@@ -9436,6 +9445,8 @@ static gh_actor_motion_status counter_cue_00274238(
            !gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)||
            (md2?entry->request.dependency_kind!=0x20a:entry->request.entry_number>=2)||model->motion_owner!=motion)
             return stop(frontier,0x274238);
+    }else if(domain==COUNTER_R803_FRONT){
+        if(rank!=1||!r803_front_native_retake_source(model))return stop(frontier,0x274238);
     }else if(domain==COUNTER_TRANSFORM){
         if(model->motion_owner!=motion||motion->b.work!=entry->b.work||
            motion->b.resource!=entry->resource.bytes||motion->b.resource_bytes!=entry->resource.file_extent||
@@ -10920,7 +10931,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     if(half(body->bytes+0x46)==0x19&&r702_corpse19_owner(enemy))
         return r702_corpse19_take(call,enemy,player,rank,frontier);
-    if(half(body->bytes+0x46)==0x19&&gh_r702_19_receiver(enemy))
+    if((half(body->bytes+0x46)==0x19||gh_r702_wake2a_packet(enemy,player))&&gh_r702_19_receiver(enemy))
         return gh_r702_hit19(call,enemy,player,rank,frontier);
     if(half(body->bytes+0x46)==0x19&&gh_late_boss_19_receiver(enemy))
         return gh_late_boss_hit19(call,enemy,player,rank,frontier);
@@ -13465,7 +13476,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int has_source=(effect==0x18||effect==0x2a||effect==0x0f||effect==0x30||effect==0x19||effect==0x1c||effect==0x22)&&body->bytes&&body->size>=0x50&&
         !gh_hitarea_object_last_hit_actor(body,&source)&&source&&source->bytes&&source->size>=0x600;
     const int heat_contact=has_source&&
-        (r103_give2a_contact(enemy,source,effect,(int32_t)word(body->bytes+0x4c))||
+        ((effect==0x2a&&gh_r702_wake2a_post(enemy,source))||
+         r103_give2a_contact(enemy,source,effect,(int32_t)word(body->bytes+0x4c))||
          (r100_stamp31_heat_receiver(&enemy->entry)&&word(p+0x2f4)==0x0101&&word(p+0x17b4)==5&&
           activation_wave_source(&enemy->entry,body,source,source)));
     const int back_circle=has_source&&back_circle_contact(enemy,source,effect);
@@ -14004,7 +14016,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int attached19 =
         call->effect == 0x19 && (registered_em03_attached19(enemy, player, ATTACHED19_HIT) ||
                                  gh_late_boss_19_post(enemy, player) || gh_r702_19_post(enemy, player));
-    const int standing=attached19||(call->effect==0x18?twin_evade_strike_post(enemy,player):
+    const int standing=attached19||(call->effect==0x2a&&gh_r702_wake2a_post(enemy,player))||
+        (call->effect==0x18?twin_evade_strike_post(enemy,player):
         (call->effect==0x19||call->effect==0x1c||call->effect==0x22)&&r103_standing_post(enemy,player,call->effect));
     const int roulette=standing&&(call->effect==0x22||call->effect==0x1c);
     const int shockwave=call->effect==0x27&&(gh_enemy_registered_roulette_shockwave_take(enemy)||dependency==0x214||dependency==0x215||

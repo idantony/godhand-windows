@@ -57,6 +57,14 @@ static inline int gh_r803_em2c_take19_pair(const gh_actor_motion *m, const uint8
 {
   if (!m || !gh_r803_native_take19_binding(&m->b) || m->start_frame_bits)
     return 0;
+  /*24E020 replaced the interrupted attack with the authenticated front
+   *1248/1250 C1. A later native Take19 sees that real source, including
+   *the original20A2F8 cooldown return before a fresh damage debit. */
+  if (gh_r803_em2c_take19_binding(&m->b) && m->blend_frames == 2 && m->flags == 2 &&
+      (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1248) ||
+       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1250)))
+    return !incoming || (incoming == m->b.model->root.bytes && gh_r702_word(incoming + 0x2f4) == 0x10101u &&
+                         incoming[0x17c3] == 1);
   /* A chase can return through 2705D8 after this frame's C1.
    * 20A178 still sees the same 213EA8 pair in the idle handoff. */
   if (incoming && incoming == m->b.model->root.bytes && !gh_r702_word(incoming + 0x2f4) &&

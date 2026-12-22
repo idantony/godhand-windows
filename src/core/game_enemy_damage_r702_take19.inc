@@ -11,6 +11,19 @@ static int r702_md2_take19_grab_pair(const gh_actor_motion *m)
          m->motion.offset == word(r + 0xc5c) &&
          (m->sequence_offset == word(r + 0xc60) || m->sequence_offset == word(r + 0xc64));
 }
+/*43AC7C/43AF0C map20D to23BC30/23C9F8. The original MD2
+ *6B selects nine rowsB84..BC4;6C selects sixB84..BAC. The issued
+ *pair remains the receiver after Take changes the state to0301. */
+static int r702_md2_take19_wait_pair(const gh_actor_motion *m, unsigned state)
+{
+  if (!gh_r702_md2_binding(&m->b) || m->blend_frames != 10 || (state != 0x6b00 && state != 0x6c00))
+    return 0;
+  const unsigned end = state == 0x6c00 ? 0xbb4u : 0xbccu;
+  for (unsigned row = 0xb84; row < end; row += 8)
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row))
+      return 1;
+  return 0;
+}
 /* The unarmed201 placements retain their own rest, turn or6B/6C C1.
  * State eligibility is checked independently before the real Take debit. */
 static int gh_r702_201_recovery_pair(const gh_actor_motion *m, unsigned state)
@@ -322,6 +335,30 @@ static int r802_melee19_receiver(const gh_enemy_actor *enemy)
          !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage;
 }
 #include "game_actor_motion_r605_em11.h"
+/* Same real Take19 packet and original default MD0 reaction for
+ * R600 REL13C8's201. Retain its own attack/50C C1 after the debit. */
+static int r600_em01_melee19_receiver(const gh_enemy_actor *enemy)
+{
+  if (!enemy || enemy->stage != 13 || !enemy->entry.b.init)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  if (!gh_r600_reinforcement_binding(&m->b) || word(p + 0x564) != 0x201 ||
+      !owned_reaction_invocation(enemy) || m->start_frame_bits || m->blend_frames != 10 || m->flags ||
+      p[0x17b8] < 1 || p[0x17b8] > 2 || p[0x17bd] < 1 || p[0x17bd] > 2 || word(p + 0x6e4) ||
+      word(p + 0x6e8) || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704) ||
+      word(p + 0x708) || enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle ||
+      enemy->timers.room_weapon_factory || enemy->timers.room_weapon_stage ||
+      enemy->timers.room_weapon_drop_stage)
+    return 0;
+  const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc, 0x50c};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+    if (m->motion.offset == word(m->b.resource + rows[i]) &&
+        (m->sequence_offset == word(m->b.resource + rows[i] + 4) ||
+         m->sequence_offset == word(m->b.resource + rows[i] + 8)))
+      return 1;
+  return 0;
+}
 static int r605_em11_melee19_receiver(const gh_enemy_actor *enemy)
 {
   if (!enemy || enemy->stage != 13 || !enemy->entry.b.init)
@@ -332,7 +369,7 @@ static int r605_em11_melee19_receiver(const gh_enemy_actor *enemy)
   *Heat:1.5 rather than2; ordinary Take19 retains its full base10/20.
   *The shared prospective/debit helpers already implement that rule;
   *do not reinterpret this resource flag as an unsupported armor value. */
-  return (gh_r605_em11_attack_pair(m)||gh_r605_em11_wait_pair(m)) && owned_reaction_invocation(enemy) && p[0x622] == 1 &&
+  return (gh_r605_em11_attack_pair(m)||gh_r605_em11_wait_pair(m)||gh_r605_em11_grab_pair(m)) && owned_reaction_invocation(enemy) && p[0x622] == 1 &&
          p[0x17b8] >= 1 && p[0x17b8] <= 2 && p[0x17bd] >= 1 && p[0x17bd] <= 2 && !word(p + 0x6e4) &&
          !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704) &&
          !word(p + 0x708) && !enemy->timers.held && !enemy->timers.loose &&
@@ -341,7 +378,7 @@ static int r605_em11_melee19_receiver(const gh_enemy_actor *enemy)
 }
 static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
 {
-  if (r605_em11_melee19_receiver(enemy)||r802_melee19_receiver(enemy))return 1;
+  if (r600_em01_melee19_receiver(enemy)||r605_em11_melee19_receiver(enemy)||r802_melee19_receiver(enemy))return 1;
   if (gh_stage7_native19_receiver(enemy) || r805_melee19_receiver(enemy) || r803_em2c_melee19_receiver(enemy))
     return 1;
   if (!enemy || enemy->stage != 13 || !enemy->entry.b.work || !enemy->entry.b.init)
@@ -380,7 +417,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
     return 0;
   if (gh_r702_md2_binding(&m->b))
     return !enemy->timers.held &&
-           (r702_md2_take19_grab_pair(m) ||
+           (r702_md2_take19_grab_pair(m) || r702_md2_take19_wait_pair(m,0x6b00) ||
             (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x828) ||
                                        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840) ||
                                        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
@@ -451,9 +488,17 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
 }
 static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
 {
+  if (r600_em01_melee19_receiver(enemy)) {
+    const uint8_t *a = enemy->entry.object.view.bytes;
+    return word(a + 0x2f4) == 0x11500u ||
+           (word(a + 0x2f4) == 0x14b00u && !a[0x53c] &&
+            gh_r702_pair(&enemy->motion.motion.b, enemy->motion.motion.motion.offset,
+                         enemy->motion.motion.sequence_offset, 0x50c));
+  }
   if (r605_em11_melee19_receiver(enemy)) {
     const uint8_t *a = enemy->entry.object.view.bytes;
-    return word(a + 0x2f4) == 0x11500u || ((word(a + 0x2f4) == 0x16b00u || word(a + 0x2f4) == 0x16c00u) &&
+    return (word(a+0x2f4)==0x14b00u&&!a[0x53c]&&gh_r605_em11_grab_pair(&enemy->motion.motion)) ||
+           word(a + 0x2f4) == 0x11500u || ((word(a + 0x2f4) == 0x16b00u || word(a + 0x2f4) == 0x16c00u) &&
                                            gh_r605_em11_wait_pair(&enemy->motion.motion));
   }
   if(r802_melee19_receiver(enemy))return gh_r802_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);
@@ -539,6 +584,8 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
       m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
       !memcmp(p + 0x41c, &m->sequence_time, 4))
     return 1;
+  if(gh_r702_md2_binding(&m->b)&&p[0x2f6]==1&&!p[0x2f7]&&
+     r702_md2_take19_wait_pair(m,half(p+0x2f4)))return 1;
   if (r702_md2_take19_grab_pair(m))
     return word(p + 0x2f4) == 0x14b00u;
   if (gh_r702_md2_binding(&m->b))
@@ -623,7 +670,8 @@ static int gh_r702_19_packet(const gh_enemy_actor *enemy, const gh_title_player_
     return 0;
   const gh_hitarea_object *b = &enemy->hitareas.units[0];
   return registered_player_take(enemy, b, player,
-                                r605_em11_melee19_receiver(enemy)                ? 0x211
+                                r600_em01_melee19_receiver(enemy)                ? 0x20d
+                              : r605_em11_melee19_receiver(enemy)                ? 0x211
                               : r802_melee19_receiver(enemy)                     ? 0x23a
                               : r803_em2c_melee19_receiver(enemy)               ? 0x244
                                 : r805_melee19_receiver(enemy)                  ? 0x24f
@@ -641,10 +689,15 @@ static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_vi
   const uint8_t *p = enemy->entry.object.view.bytes;
   const unsigned power = word(p + 0x17b4), before = word(p + 0x17ac);
   if (r803_em2c_melee19_receiver(enemy) && !r803_em1c_melee19_receiver(enemy) &&
-      word(p + 0x2f4) == 0x0101u && (half(p + 0x3ac) & 0x100u) && power == 20 && before > power &&
+      word(p + 0x2f4) == 0x0101u &&
+      (((half(p+0x3ac)&0x100u)&&power==20)||
+       (!(half(p+0x3ac)&0x12cu)&&power==10&&r803_front_native_retake_source(&enemy->entry.initialize.model.model))) && before > power &&
       before <= half(p + 0x548) && half(p + 0x54a) == before - power && half(p + 0x17ca) == 10 &&
       word(p + 0x54c) == 0x40400000u && word(p + 0x17a4) >= power && word(p + 0x17a8) >= power)
     return 1;
+  if(r803_front_native_retake_source(&enemy->entry.initialize.model.model)&&
+     word(p+0x2f4)==0x01006900u&&power==10&&before>10&&before<=half(p+0x548)&&
+     half(p+0x54a)==before&&!half(p+0x17c8)&&word(p+0x17c4)==UINT32_MAX&&p[0x17bf]<=2)return 1;
   /*20DA18 can restore EM11's just-debited HP and publish0901.
    * Retain the real Take ledger, issued attack and exact counter writes. */
   if (r605_em11_melee19_receiver(enemy) && word(p + 0x2f4) == 0x901u && half(p + 0x3ac) == 0x20u &&
@@ -657,11 +710,32 @@ static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_vi
          word(p + 0x17a4) >= power && word(p + 0x17a8) >= power && half(p + 0x17ca) == 10 &&
          word(p + 0x54c) == 0x40400000u;
 }
+/*11B2E8's genuine wake kick publishes Give2A/10. It shares the
+ *lethal20BC2C ->20CA90 tail with19, but430890[2A-1]=20A490 gives
+ *zero initial Heat and4309F0[2A-1C]=20A578 skips power doubling. */
+static int gh_r702_wake2a_packet(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  if (!enemy || !player || !gh_r702_plain_binding(&enemy->motion.motion.b) || !gh_r702_19_receiver(enemy))
+    return 0;
+  const gh_hitarea_object *b = &enemy->hitareas.units[0];
+  return registered_player_take(enemy, b, player, 0x21e) && wake_kick_packet(player, b, 0x01010401u) &&
+         word(player->bytes + 0x15f4) == 0x20u && word(player->bytes + 0x5e8) == 37;
+}
+static int gh_r702_wake2a_post(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  return gh_r702_wake2a_packet(enemy, player) && word(p + 0x2f4) == 0x301u && !half(p + 0x54a) &&
+         word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 10 && word(p + 0x17b4) == 10 &&
+         word(p + 0x17a4) >= 10 && word(p + 0x17a8) >= 10 && half(p + 0x17ca) == 10 &&
+         word(p + 0x54c) == 0x40400000u && gh_enemy_late_boss_19_retained(enemy, player);
+}
 static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy_actor *enemy,
                                             const gh_title_player_view *player, unsigned rank,
                                             uint32_t *frontier)
 {
-  if (!rank || rank > 5 || !gh_r702_19_packet(enemy, player))
+  const unsigned effect=half(enemy->hitareas.units[0].bytes+0x46);
+  const int wake2a=effect==0x2a&&gh_r702_wake2a_packet(enemy,player);
+  if (!rank || rank > 5 || (!wake2a&&!gh_r702_19_packet(enemy, player)))
     return stop(frontier, 0x20a178);
   uint8_t *p = enemy->entry.object.view.bytes;
   const gh_actor_motion *m = &enemy->motion.motion;
@@ -669,10 +743,11 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
   if (!call->phase && number(p + 0x54c) > 0)
     return GH_ACTOR_MOTION_OK;
   if (call->phase == 5)
-    return call->effect == 0x19 && call->reacted && gh_r702_19_post(enemy, player)
+    return call->effect == effect && call->reacted &&
+      (wake2a?gh_r702_wake2a_post(enemy,player):gh_r702_19_post(enemy, player))
                ? GH_ACTOR_MOTION_OK
                : stop(frontier, 0x20a178);
-  if (call->phase > 4 || call->reacted || (call->phase && call->effect != 0x19))
+  if (call->phase > 4 || call->reacted || (call->phase && call->effect != effect))
     return stop(frontier, 0x20a178);
   if (!call->phase) {
     uint16_t count = 0, flags = 0;
@@ -702,14 +777,18 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     if (half(p + 0x17ca))
       flags &= (uint16_t)~0x100u;
     int32_t prospective = 0;
-    const int32_t power = (flags & 0x100u) ? 20 : 10;
+    const int32_t power = !wake2a&&(flags & 0x100u) ? 20 : 10;
     gh_actor_motion_status st =
         prospective_player_power_0028fb88(p, player, enemy->entry.b.init, power, 0, &prospective, frontier);
     if (st)
       return st;
     /*20BCE8 amplified100 makes D398/CD00/D140 decline before MT.
      * Retain the exact registered EM44/22C Take19 certificate above. */
-    if (prospective < (int32_t)half(p + 0x54a) &&
+    const int native_retake =
+        rank == 1 && r803_front_native_retake_source(&enemy->entry.initialize.model.model) &&
+        word(p + 0x2f4) == 0x10101u && !p[0x17b9] && !p[0x17ba] && p[0x17bb] == 1 && p[0x17bc] == 2 &&
+        !(half(p + 0x3ac) & 0x12cu) && !enemy->entry.b.init->heat[0x10] && !word(player->bytes + 0x5fc);
+    if (prospective < (int32_t)half(p + 0x54a) && !native_retake &&
         !(r803_em2c_melee19_receiver(enemy) && !r803_em1c_melee19_receiver(enemy) && (flags & 0x100u) &&
           p[0x17bc] <= 2))
       return stop(frontier, 0x20bce8);
@@ -726,19 +805,19 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     call->cleared_amplification = (uint8_t)(half(p + 0x17ca) && (half(p + 0x3ac) & 0x100u));
     put_half(p + 0x3ac, flags);
     put_half(p + 0x17ca, 10);
-    call->effect = 0x19;
+    call->effect = (uint16_t)effect;
     call->phase = 1;
   }
   if (call->phase == 1) {
     /*430890[19-1] ->20A470; every liveHP Take19 awards2 Heat. */
-    gh_actor_motion_status st = gain_heat_002a9978(&enemy->entry.b, 2.0f, frontier);
+    gh_actor_motion_status st = wake2a?GH_ACTOR_MOTION_OK:gain_heat_002a9978(&enemy->entry.b, 2.0f, frontier);
     if (st)
       return st;
     call->phase = 2;
   }
   if (call->phase == 2) {
     /* 20A4CC..20A514: rank 5 awards one extra Heat instead of four. */
-    if (half(p + 0x3ac) & 0x100u) {
+    if (!wake2a&&(half(p + 0x3ac) & 0x100u)) {
       gh_actor_motion_status st = gain_heat_002a9978(&enemy->entry.b, rank == 5 ? 1.0f : 4.0f, frontier);
       if (st)
         return st;
@@ -746,7 +825,7 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     call->phase = 3;
   }
   if (call->phase == 3) {
-    const unsigned power = (half(p + 0x3ac) & 0x100u) ? 20u : 10u;
+    const unsigned power = !wake2a&&(half(p + 0x3ac) & 0x100u) ? 20u : 10u;
     put(p + 0x17ac, half(p + 0x54a));
     gh_actor_motion_status st =
         take_player_power_0028fb88(p, player, enemy->entry.b.init, (int32_t)power, 0, frontier);
@@ -781,9 +860,25 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     }
     /* DeadHP dispatch431620[19-1] ->20BC2C ->20CA90 writes0301. */
     if (half(p + 0x54a)) {
+      const int native_retake=rank==1&&r803_front_native_retake_source(&enemy->entry.initialize.model.model)&&
+        word(p+0x2f4)==0x10101u&&!p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&p[0x17bc]==2&&
+        !(half(p+0x3ac)&0x12cu)&&!enemy->entry.b.init->heat[0x10]&&!word(player->bytes+0x5fc);
       if (!r803_em2c_melee19_receiver(enemy) || r803_em1c_melee19_receiver(enemy) ||
-          !(half(p + 0x3ac) & 0x100u) || p[0x17bc] > 2)
+          (!(half(p + 0x3ac) & 0x100u)&&!native_retake) || p[0x17bc] > 2)
         return stop(frontier, 0x20bce8);
+      if (native_retake) {
+        /* CAC8 rejects Give19 before rank RNG; D398 selector0 at
+         *rank1 and CD00 selector0 decline. Execute the original D140. */
+        int selected = 0;
+        gh_actor_motion_status status =
+            original_d140_step(call, enemy, &enemy->hitareas.units[0], player, rank, &selected, frontier);
+        if (status)
+          return status;
+        if (selected) {
+          call->reacted = 1;
+          return GH_ACTOR_MOTION_OK;
+        }
+      }
       /*20CAC8 selector1 draws before rejecting;100 suppresses the
        * later dodge/counter/threshold probes. Original20BDDC selects01/01. */
       if (p[0x17bc] == 1) {
@@ -805,9 +900,11 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     }
   }
   if (call->phase == 4) {
-    if (!r803_em2c_melee19_receiver(enemy) || r803_em1c_melee19_receiver(enemy) ||
-        !(half(p + 0x3ac) & 0x100u) || !half(p + 0x54a) || word(p + 0x17b4) != 20 ||
-        word(p + 0x17ac) != half(p + 0x54a) + 20u)
+    if (!r803_em2c_melee19_receiver(enemy) || r803_em1c_melee19_receiver(enemy) || !half(p + 0x54a) ||
+        !(((half(p + 0x3ac) & 0x100u) && word(p + 0x17b4) == 20) ||
+          (rank == 1 && !(half(p + 0x3ac) & 0x12cu) && word(p + 0x17b4) == 10 &&
+           r803_front_native_retake_source(&enemy->entry.initialize.model.model))) ||
+        word(p + 0x17ac) != half(p + 0x54a) + word(p + 0x17b4))
       return stop(frontier, 0x20bce8);
     const gh_actor_motion_status st = first_punch_wall(enemy->b.actors, p, frontier);
     if (st)

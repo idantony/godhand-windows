@@ -68,6 +68,7 @@ gh_id_error gh_id_text_prepare_with_chapter(const gh_id_base *object,const gh_id
  if(entry->kind!=2||ctx->language<1||ctx->language>6)return fail(result,0,0,0x2ab0b8);
  message=entry->message?entry->message:0x3000;bank=message>>12;index=message&4095;
  if(bank==0){table.bytes=menu->data.bytes;table.size=menu->data.size;table.offset=menu->data.offset;}
+ else if(bank==1){table=object->room_messages;}
  else if(bank==3){table.bytes=menu->texture_data.bytes;table.size=menu->texture_data.size;table.offset=menu->texture_data.offset;}
  else if(bank==2){
   if(!packed)return GH_ID_ARGUMENT;

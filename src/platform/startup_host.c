@@ -526,6 +526,16 @@ static gh_r020_status scene_title_draw(void *context,const gh_id_base *base,cons
 static gh_id_error scene_cockpit_trans(void *context,gh_id_base *base,uint32_t *frontier)
 {
     gh_startup_host *h=context;gh_id_draw_job jobs[640];size_t count=0;gh_id_frontier f={0};
+    /*2AEA5C publishes the current room/language MSD at cMenu+4.
+     *2AEAD0 selects that table for message1xxx. Borrow it only for this
+     *frame; queued ID consumers finish before the scene releases sources. */
+    base->room_messages = (gh_id_view){0};
+    gh_game_services_scene_view room_text = {0};
+    if (h->services && !gh_game_services_get_scene_view(h->services, &room_text) && room_text.scene_ui &&
+        room_text.scene_ui->ready && room_text.scene_ui->root == &h->menu) {
+      const gh_bundle_entry *bank = &room_text.scene_ui->room_data;
+      base->room_messages = (gh_id_view){bank->bytes, bank->size, bank->offset};
+    }
     gh_id_error e=gh_id_jobs_collect_visible(base,jobs,640,&count,&f);
     if(e){if(frontier)*frontier=f.address;return e;}
 #ifdef GH_NATIVE_STARTUP_QA

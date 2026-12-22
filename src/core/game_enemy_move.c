@@ -158,6 +158,7 @@ static float sub(float a,float b){volatile float v=a-b;return v;}
 static float add(float a,float b){volatile float v=a+b;return v;}
 static float mul(float a,float b){volatile float v=a*b;return v;}
 static float ordered_abs(float f){return f<0?-f:f;}
+static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
 static int positive_hp(const uint8_t *p){unsigned hp=half(p+0x54a);return hp&&hp<0x8000;}
 static gh_actor_motion_status stop(gh_enemy202_move *s,uint32_t pc,gh_actor_motion_status e)
 {
@@ -2324,6 +2325,9 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
  * to 2705D8. Placement and texture exchange are checked by the caller. */
 static int mixed_step_family(const gh_enemy202_move *s, unsigned room, unsigned dep)
 {
+  /*435D60[216/217-202]=2148A4, the same own66C/674 pair as
+   *202/203. The rewritten R501 four retain pack217/MD0..3 ownership. */
+  if(room==0x501)return gh_r501_em17_binding(&s->runtime.motion->b);
   if (room==0x805 && (dep==0x20c||dep==0x24f))return gh_r805_em4f_attack_binding(&s->runtime.motion->b);
   if (room==0x701 && dep==0x226)return gh_r701_em26_resource(&s->runtime.motion->b);
   if (room == 0x701 && (dep == 0x22a || dep == 0x216 || dep == 0x224 || dep == 0x225 || dep == 0x24d))
@@ -3590,6 +3594,17 @@ static int recoil_ground_sample(const gh_enemy202_move *s)
     if(!m||!e||m->b.model!=&e->initialize.model.model||
        !gh_enemy_entry_model_has_registered_resource(m->b.model)||invalid_registered_motion_witness(s)||
        (m->flags!=0&&m->flags!=2))return 0;
+    /*25FE30 success publishes0202 before the original24F638
+     * terrain tail. Keep EM11's actual completed E54/E5C landing,
+     * rather than requiring its old0301 selector after transformation. */
+    if (s->pending_ai_pc == 0x24f638 && word(e->object.view.bytes + 0x2f4) == 0x202u &&
+        gh_r605_em11_resource(&m->b) && gh_enemy_late_boss_19_retained(s->enemy, s->player) &&
+        same_wait_resource(s, e) &&
+        completed_registered_motion_call(s, 0, 5, 2u * e->object.view.bytes[0x17c3]) &&
+        (bound_recovery_row(s, 0xe54) || bound_recovery_row(s, 0xe5c)) &&
+        completed_interval_sample(m, e->object.view.bytes, 2) &&
+        (half(e->object.view.bytes + 0x3ac) & 0x10u))
+      return 1;
     if(s->pending_ai_pc==0x2508d8&&(gh_r702_19_bound_wall(m)||gh_r702_19_wall_tail(m))&&
        gh_enemy_late_boss_19_retained(s->enemy,s->player))return 1;
     if(s->pending_ai_pc==0x24f638&&
@@ -3894,7 +3909,6 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t
 
 static int registered_motion(const gh_enemy_move_actor *);
 static int registered_exchanged_pickup_owner(const gh_enemy202_move *,const uint8_t *);
-static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
 static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *);
 static int registered_r803_surviving19_front(const gh_enemy202_move *,const uint8_t *);
@@ -4284,6 +4298,7 @@ static int stage4_md0_step(const gh_enemy202_move *,const uint8_t *);
 static int em42_attack_owner(const gh_enemy202_move *,const uint8_t *);
 static int mixed_attack_owner(const gh_enemy202_move *,const uint8_t *);
 static int r605_em11_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
+static int r501_em16_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int r803_em1c_wide_owner(const gh_enemy202_move *,const uint8_t *);
 static int r402_md0_attack_owner(const gh_enemy202_move *,const uint8_t *);
 static int r703_em1f_give_is_bound(const gh_enemy202_move *,const uint8_t *,unsigned);
@@ -13919,7 +13934,9 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
   if (r501 && word(p + 0x2f4) == 0x1500 && !p[0x2f6] && !p[0x2f7] &&
       (!s->substate67_stage || s->substate67_stage == 160) &&
       completed_registered_motion_call(s, 0, 10, 0) &&
-      (bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x660)))
+      (bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) ||
+       bound_recovery_row(s, 0x658) || bound_recovery_row(s, 0x660) ||
+       bound_recovery_row(s, 0x66c) || bound_recovery_row(s, 0x674)))
     return 1;
   const int complete = completed_registered_motion_call(s, 0, 10, flags);
   const int pair = complete && bound_attack_pair(s, rows + first, count);

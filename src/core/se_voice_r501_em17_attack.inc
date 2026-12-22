@@ -63,9 +63,21 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
     return 1;
   const uint8_t *r = e->resource.bytes;
   const unsigned row = base == 6 ? 0x7cc : 0x2f60;
+  int pair = m->motion.offset == w(r + row) &&
+             (m->sequence_offset == w(r + row + 4) || m->sequence_offset == w(r + row + 8));
+  /*437150[216-202] ->21B1C8 uses MD1's own distance-selected
+   *69C/6A4/6B0/6DC/6F4 attacks. Their literal local4/6 calls
+   *retain exactly the same authentic EM16 SES and finite lifecycle. */
+  if (dep == 0x216 && h(model->root.bytes + 0x2f4) == 0x1500 && model->root.bytes[0x2f6] <= 1 &&
+      !model->root.bytes[0x2f7]) {
+    const unsigned rows[] = {0x69c, 0x6a4, 0x6b0, 0x6dc, 0x6f4};
+    for (unsigned k = 0; k < sizeof(rows) / sizeof(rows[0]); k++)
+      if (m->motion.offset == w(r + rows[k]) &&
+          (m->sequence_offset == w(r + rows[k] + 4) || m->sequence_offset == w(r + rows[k] + 8)))
+        pair = 1;
+  }
   if (m->start_frame_bits || m->blend_frames != 10 || m->flags ||
-      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->motion.offset != w(r + row) ||
-      (m->sequence_offset != w(r + row + 4) && m->sequence_offset != w(r + row + 8)) || !o ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || !pair || !o ||
       v->request_key != &m->pending_sound || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
       o->source_flags || o->variations || o->source_bank != 1 || o->bank != 1 ||

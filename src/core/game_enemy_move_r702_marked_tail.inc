@@ -14,7 +14,11 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
                      (e->request.entry_number == 1 || e->request.entry_number == 4 ||
                       e->request.entry_number == 7 || e->request.entry_number == 10);
   const int body_md2=e&&e->request.dependency_kind==0x20d&&e->request.entry_number==2;
-  const unsigned body_row = body_md2?0xaccu:body25 ? 0x1338u : 0x1760u;
+  /*The plain MD0 standing Give2E death uses338/340, even when its
+   *runtime TXE is228. Unlike falling Take19 it never binds370..388. */
+  const int body_plain = e && e->request.dependency_kind == 0x201 && !e->request.dependency_flags &&
+                         !(e->request.flags & 1u) && e->initialize.model.occurrence == 2;
+  const unsigned body_row = body_plain ? 0x338u : body_md2 ? 0xaccu : body25 ? 0x1338u : 0x1760u;
   const int r802_body = e && m && p && gh_enemy_entry_model_has_r802_death_tail_resource(m->b.model) &&
                         a->r702_body_hit.valid && a->r702_body_hit.sender_handle &&
                         a->r702_body_hit.before == word(p + 0x17ac) && a->r702_body_hit.power == 10 &&
@@ -30,7 +34,7 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
       (e && m && p && a->r702_body_hit.valid && a->r702_body_hit.sender_handle &&
        a->r702_body_hit.before == word(p + 0x17ac) && a->r702_body_hit.power == 10 &&
        a->r702_body_hit.ledger_a == word(p + 0x17a4) && a->r702_body_hit.ledger_b == word(p + 0x17a8) &&
-       (e->request.dependency_kind == 0x224 || body25 || body_md2) && e->resource.bytes &&
+       (e->request.dependency_kind == 0x224 || body25 || body_md2 || body_plain) && e->resource.bytes &&
        e->resource.file_extent >= body_row + 16 && m->b.resource == e->resource.bytes &&
        m->b.resource_bytes == e->resource.file_extent && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 10 &&
        word(p + 0x17b4) == 10 &&
@@ -94,6 +98,12 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
       gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))
     return 0;
   if(r802_body)return 1;
+  /*338/340 is also the original standing death after an authenticated
+   *player Take. The common guard above already requires either the body
+   *receipt or the retained player ledger and matching resource witness. */
+  if (body_plain)
+    return body || gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x338) ||
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x340);
   if(body_md2)return body||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xb3c)||
     gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xb44);
   if (e->request.dependency_kind == 0x224)

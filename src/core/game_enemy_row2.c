@@ -15,7 +15,11 @@ int gh_enemy220_transform_request(const gh_enemy_request *r,uint16_t room)
          !r->dependency_flags &&
          (r->dependency_kind == 0x220 ||
           (r->dependency_kind == 0x221 && gh_enemy221_transform_profile(room, r->flags)) ||
-          (room == 0x804 && (r->dependency_kind == 0x221 || r->dependency_kind == 0x222) &&
+          /*R504's native25E790->25FE30 has caller flags0 and keeps
+           *the original260054 modulo3 dependency on resource220. */
+          (room == 0x504 && !r->flags && (r->dependency_kind == 0x221 || r->dependency_kind == 0x222)) ||
+          ((room == 0x804 || room == 0x605 || room == 0x600) &&
+           (r->dependency_kind == 0x221 || r->dependency_kind == 0x222) &&
            (r->flags == 0x01000000u || r->flags == 0x02000000u)));
 }
 

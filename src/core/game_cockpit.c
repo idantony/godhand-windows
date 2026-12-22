@@ -1777,6 +1777,28 @@ static const middle_boss_label *middle_boss_name(uint32_t dependency)
   if(labels[i].dependency==dependency)return labels+i;
  return NULL;
 }
+/* 13CD7C and 1402C8 both use SUB.S, MUL.S, SUB.S. Each EE
+ *single operation flushes a denormal operand/result to signed zero.
+ *Retain this module's explicit nearest-binary32 reference without changing the
+ *caller floating-point environment. */
+static float boss_scale_scalar(float value)
+{
+  uint32_t raw;
+  memcpy(&raw, &value, 4);
+  if (!(raw & 0x7f800000u)) {
+    raw &= 0x80000000u;
+    memcpy(&value, &raw, 4);
+  }
+  return value;
+}
+static float boss_trailing_scale(float delayed, float hp)
+{
+  delayed = boss_scale_scalar(delayed);
+  hp = boss_scale_scalar(hp);
+  const float delta = boss_scale_scalar(add(delayed, -hp));
+  const float cut = boss_scale_scalar(mul(delta, .07f));
+  return boss_scale_scalar(add(delayed, -cut));
+}
 static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_work *work_state,
  const gh_cockpit_frame_callbacks *callbacks)
 {
@@ -1850,7 +1872,7 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   const float delayed=frame_number(s->fields+widget+0x2d4+bank);
   lag->scale_x=delayed;
   if(timer)w16(s,widget+0x2fc+i*2,(uint16_t)((unsigned)timer-1u));
-  else wf(s,widget+0x2d4+bank,add(delayed,-mul(add(delayed,-hp),.07f)));
+  else wf(s,widget+0x2d4+bank,boss_trailing_scale(delayed,hp));
   wf(s,widget+0x2e8+bank,hp);
   const float target=add(add(frame_number(root->source+0xc),mul(14.0f,(float)i)),14.0f);
   const float old_y=frame_number(s->fields+widget+0x274+uv);
@@ -1926,7 +1948,7 @@ static gh_id_error r104_boss_move(gh_game_cockpit *s,const uint8_t *work,
  if(!hold){
   const float before=frame_number(s->fields+widget+0xa8);
   trailing->scale_x=before;
-  wf(s,widget+0xa8,add(before,-mul(add(before,-ratio),0.07f)));
+  wf(s,widget+0xa8,boss_trailing_scale(before,ratio));
  }else{
   w16(s,widget+0xb4,hold-1);
  }

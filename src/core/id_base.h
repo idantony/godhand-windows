@@ -37,6 +37,9 @@ typedef struct gh_id_base {
     uint8_t initialized,owns_run;
     uint32_t first_unported;
     gh_id_path_policy path_policy; /* host metadata, never a guest ABI field */
+    /* Frame-scoped borrow of canonical cMenu+4, published by the scene owner.
+     * No resource ownership or packed-message/font-slot substitution. */
+    gh_id_view room_messages;
 } gh_id_base;
 typedef uint32_t (*gh_id_random_u32)(void *);
 typedef struct gh_id_pool_run {gh_id_entry *entries;uint32_t start,count;} gh_id_pool_run;

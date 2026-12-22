@@ -72,10 +72,17 @@ static int r501_em17_wait_voice(const struct voice *v, const gh_sequence_sound_p
       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
     return 0;
   int pair = 0;
-  for (unsigned k = 0; k < (state == 0x6c00 ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); k++) {
-    const unsigned row = state == 0x6c00 ? default_6c_rows[k] : default_6b_row(k);
-    if (m->motion.offset == w(r + row) && m->sequence_offset == w(r + row + 4))
-      pair = 1;
+  if (e->request.dependency_kind == 0x217) {
+    /*43AC50/43AEE0[217-202] ->23BB2C/23C838. The real one-bit
+     * draw selects2FA4/2FAC, unlike the other three EMS[1] MD rows. */
+    pair = (m->motion.offset == w(r + 0x2fa4) && m->sequence_offset == w(r + 0x2fa8)) ||
+           (m->motion.offset == w(r + 0x2fac) && m->sequence_offset == w(r + 0x2fb0));
+  } else {
+    for (unsigned k = 0; k < (state == 0x6c00 ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); k++) {
+      const unsigned row = state == 0x6c00 ? default_6c_rows[k] : default_6b_row(k);
+      if (m->motion.offset == w(r + row) && m->sequence_offset == w(r + row + 4))
+        pair = 1;
+    }
   }
   if (!pair)
     return 0;

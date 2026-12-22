@@ -8,6 +8,7 @@
 #include "game_actor_motion_r803_em1c_take19.h"
 #include "game_actor_motion_r805_attack.h"
 #include "game_actor_motion_r605_em11.h"
+#include "game_actor_motion_r701_walk.h"
 /* Both20C and24F use43E860->24FA18,43EA40->2502A8 and
  *443CA0->25EE6C. R805 keeps its own registered EM4F resource,
  *occurrence and EMS certificate; only the original row family is shared. */
@@ -18,7 +19,8 @@ static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
 /* 24F638 and 25EA54 select by runtime emNo, independently of the room. */
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
-  if (gh_r605_em11_resource(b)||gh_r802_take19_binding(b))
+  if (gh_r605_em11_resource(b)||gh_r802_take19_binding(b)||
+      (gh_r600_reinforcement_resource(b)&&gh_r702_word(b->model->root.bytes+0x564)==0x201))
     return 1;
   if (gh_r805_em4f_attack_binding(b))
     return 1;

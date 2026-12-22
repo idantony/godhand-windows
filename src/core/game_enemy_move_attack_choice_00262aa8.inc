@@ -154,6 +154,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          *sidestep too. The existing family proof authenticates real21A/TXE,
          *and the direction-specific pair preserves selector/mirror ownership. */
         (room == 0x701 || room == 0x702 ||
+         (room == 0x501 && gh_r501_em17_binding(&s->runtime.motion->b) &&
+          mixed_sidestep_bound(s,p,dependency)) ||
          ((room == 0x805 || (room == 0x803 && dependency == 0x22c)) &&
           mixed_sidestep_bound(s, p, dependency))) &&
         mixed_step_family(s, room, dependency) && registered_stage6_owner(s, p) &&

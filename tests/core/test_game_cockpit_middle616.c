@@ -28,6 +28,37 @@ static void hw32(uint8_t *p, uint32_t v)
 {
   memcpy(p, &v, 4);
 }
+static float shadow_from_bits(uint32_t bits)
+{
+  float value;
+  memcpy(&value, &bits, 4);
+  return value;
+}
+static uint32_t shadow_float_bits(float value)
+{
+  uint32_t bits;
+  memcpy(&bits, &value, 4);
+  return bits;
+}
+static void shadow_precision_case(void)
+{
+  fenv_t saved;
+  T(!feholdexcept(&saved));
+  T(!fesetround(FE_TONEAREST));
+  T(shadow_float_bits(boss_trailing_scale(1, 0)) == 0x3f6e147bu);
+  T(shadow_float_bits(boss_trailing_scale(shadow_from_bits(0x00800000), 0)) == 0x00800000u);
+  T(shadow_float_bits(boss_scale_scalar(shadow_from_bits(0x807e42e8))) == 0x80000000u);
+  T(shadow_float_bits(boss_trailing_scale(shadow_from_bits(0x007e42e8), 0)) == 0);
+  float delayed = 1;
+  for (unsigned i = 0; i < 2000; i++) {
+    delayed = boss_trailing_scale(delayed, 0);
+    T(!(shadow_float_bits(delayed) & 0x7fffffffu) || (shadow_float_bits(delayed) & 0x7f800000u));
+  }
+  /*Per-operation underflow freezes the tiny normal tail; flushing only
+  *the final scale to zero is a different recurrence. */
+  T(shadow_float_bits(delayed) == 0x0261aeffu);
+  T(!fesetenv(&saved));
+}
 static void middle_case(gh_game_cockpit *c, gh_id_state *manager, gh_boot_work *w, gh_dvd_jobs *dvd,
                         gh_heap *heap, gh_room_state *room, unsigned kind, unsigned texture, uint32_t top,
                         uint32_t bottom)
@@ -63,6 +94,22 @@ static void middle_case(gh_game_cockpit *c, gh_id_state *manager, gh_boot_work *
     c->middle_boss_names[0].source.size == expected.source.size);
   T(u32(c->fields + 0x2198) == 0x3f200000u && u32(c->fields + 0x219c) == top &&
     u32(c->fields + 0x21a0) == 0x3f300000u && u32(c->fields + 0x21a4) == bottom);
+  /* Exercise the actual writer and ID layout for longer than s4140.
+   *The caller keeps its rounding mode and preexisting sticky exception. */
+  hp16(raw + 0x54a, 0);
+  fenv_t caller;
+  T(!feholdexcept(&caller));
+  T(!fesetround(FE_DOWNWARD));
+  T(!feraiseexcept(FE_DIVBYZERO));
+  const int exceptions = fetestexcept(FE_ALL_EXCEPT);
+  for (unsigned tick = 0; tick < 1600; tick++) {
+    T(!middle_boss_move(c, w, &cb));
+    T(fegetround() == FE_DOWNWARD && fetestexcept(FE_ALL_EXCEPT) == exceptions);
+    const uint32_t raw_scale = u32(c->fields + 0x2164);
+    T(!(raw_scale & 0x7fffffffu) || (raw_scale & 0x7f800000u));
+  }
+  T(!fesetenv(&caller));
+  hp16(raw + 0x54a, 3000);
   /* Unknown labels retain their existing exact rejection. */
   hw32(raw + 0x564, 0x777);
   T(middle_boss_move(c, w, &cb) == GH_ID_UNSUPPORTED && c->frontier == 0x13ffd0);
@@ -93,6 +140,7 @@ static void middle_case(gh_game_cockpit *c, gh_id_state *manager, gh_boot_work *
 int main(int argc, char **argv)
 {
   T(argc == 2);
+  shadow_precision_case();
   gh_disc *d;
   T(!gh_disc_open(argv[1], &d));
   size_t ln;

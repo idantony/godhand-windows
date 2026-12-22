@@ -172,9 +172,10 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
     struct gh_enemy_d140_invocation *s=enemy->d140_invocation;
     if(!s){
         const uint8_t *p=enemy->entry.object.view.bytes;
-        const counter_domain domain=r103_boss_player_strike_target(enemy,p)?COUNTER_BOSS_FRONT:
+        const counter_domain domain=r803_front_native_retake_source(&enemy->entry.initialize.model.model)?COUNTER_R803_FRONT:
+            r103_boss_player_strike_target(enemy,p)?COUNTER_BOSS_FRONT:
             r103_arena_em0a(enemy,p)?COUNTER_MD2_FRONT:COUNTER_ORDINARY;
-        if(domain!=COUNTER_ORDINARY&&!arena_front_counter_take(enemy,body,player,domain))return stop(frontier,0x20d140);
+        if(domain!=COUNTER_ORDINARY&&domain!=COUNTER_R803_FRONT&&!arena_front_counter_take(enemy,body,player,domain))return stop(frontier,0x20d140);
         if(rank!=(domain==COUNTER_MD2_FRONT?2u:1u)||!body||body->size>0x70||call->counter.owner||call->counter.phase||
            (domain==COUNTER_ORDINARY&&!ordinary_counter_model(&enemy->entry.initialize.model.model))||
            enemy->entry.b.init->random.index>624)
@@ -219,7 +220,8 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
            s->resource.source.generation!=r->source.generation||
            (s->resource.source.owner&&gh_game_objects_validate_source(s->resource.source.owner,
                &s->resource.source,s->resource.bytes,s->resource.file_extent))||
-           !(s->domain!=COUNTER_ORDINARY?arena_front_counter_clip(enemy,s->domain):
+           !(s->domain==COUNTER_R803_FRONT?r803_front_native_retake_source(&enemy->entry.initialize.model.model):
+             s->domain!=COUNTER_ORDINARY?arena_front_counter_clip(enemy,s->domain):
              ordinary_counter_model(&enemy->entry.initialize.model.model))||
            !gh_task_threads_manager(s->threads)||
            (!s->completed&&(memcmp(s->take,body->bytes,body->size)||

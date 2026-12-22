@@ -799,7 +799,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_chase_return && !r803_shield_chase_return && !r804_chase_return && !r702_chase_return &&
         !r702_armed_chase_return && !registered_reaction_return && !paired_grab_attempt_return &&
         !registered_counter_return &&
-        !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && r605_em11_attack_owner(s, p, 1) &&
+        !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && (r605_em11_attack_owner(s, p, 1) || r501_em16_attack_owner(s, p, 1)) &&
           return_motion->motion.frames &&
           card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) &&
         !r803_reverse44_return && !r805_chase_return && !r702_em25_rear_end(s, p) &&

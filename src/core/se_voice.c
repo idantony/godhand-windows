@@ -28,6 +28,7 @@
 #include "game_actor_sequence.h"
 #include "game_player_square_attack.h"
 #include "game_actor_motion_step.h"
+#include "game_actor_motion_r803_surviving19_front.h"
 #include "game_actor_motion_r701_walk.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
@@ -3262,6 +3263,13 @@ static int registered_core_counter_owner(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
  if(gh_enemy_entry_model_is_default_counter(model))return 1;
+ const gh_actor_motion *front = model ? model->motion_owner : NULL;
+ if (front && gh_r803_em2c_take19_binding(&front->b) && front->b.model == model &&
+     !front->start_frame_bits && front->blend_frames == 2 && front->flags == 2 &&
+     gh_actor_motion_matches_enemy_call(model->enemy_entry, front, 2, 1, 0) &&
+     (gh_r702_pair(&front->b, front->motion.offset, front->sequence_offset, 0x1248) ||
+      gh_r702_pair(&front->b, front->motion.offset, front->sequence_offset, 0x1250)))
+   return 1;
  if(!r103_em03_voice_actor(v)||!gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  return gh_enemy204_is_r103_entry(&entry->request,model->work->room)&&

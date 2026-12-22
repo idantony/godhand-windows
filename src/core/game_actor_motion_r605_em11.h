@@ -24,6 +24,14 @@ static inline int gh_r605_em11_binding(const gh_actor_motion_bindings *b)
 {
   return gh_r605_em11_resource(b) && !b->model->root.bytes[0x17c3];
 }
+/*23513C fixed FEC/FF0 remains the owned pre-capture Take19 receiver. */
+static inline int gh_r605_em11_grab_pair(const gh_actor_motion *m)
+{
+  return m && gh_r605_em11_binding(&m->b) && m->bound && m->complete && m->sequence_valid &&
+         !m->start_frame_bits && m->blend_frames == 10 && !m->flags &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0) &&
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xfec);
+}
 static inline int gh_r605_em11_attack_pair(const gh_actor_motion *m)
 {
   if (!m || !gh_r605_em11_binding(&m->b) || m->blend_frames != 10 || m->flags || m->start_frame_bits ||
