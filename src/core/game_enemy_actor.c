@@ -1,4 +1,5 @@
 #include "game_enemy_actor.h"
+#include "game_enemy_em11_child.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
@@ -194,6 +195,7 @@ gh_actor_motion_status gh_enemy_actor_release_lights_native(gh_enemy_actor *s)
 gh_actor_motion_status gh_enemy_actor_shutdown_native(gh_enemy_actor*s){
  if(!s)return GH_ACTOR_MOTION_ARGUMENT;if(s->entry.published){unsigned index=(unsigned)s->entry.slot;if(index>=64||!s->entry.b.init||s->entry.b.init->enemy_actors[index]!=&s->entry.object)return GH_ACTOR_MOTION_BUSY;}
  uint32_t cancelled_at=0;gh_actor_motion_status cancelled=gh_enemy_d140_cancel_native(s,&cancelled_at);if(cancelled)return stop(s,cancelled_at,cancelled);
+ gh_enemy211_child_cancel_native(s);
  gh_actor_motion_status status=gh_enemy_actor_release_lights_native(s);if(status)return status;
  status=gh_enemy_timers_release_native(&s->timers);if(status)return status;
  status=gh_enemy_hitareas_abort_prefix(&s->hitareas);if(status)return status;status=gh_enemy_solids_abort_prefix(&s->solids);if(status)return status;

@@ -22,6 +22,7 @@ typedef struct {
     uint8_t hit_owned,hit_phase;
     gh_game_effects *pod_effects;gh_effect_view pod_bank;gh_effect_create_call pod_effect;
     gh_object_view pod_resource;uint8_t pod_stage,pod_registered;
+    gh_effect_create_call em11_effect[2];uint8_t em11_effect_stage;
     gh_effect_create_call dagger_effect[2];uint32_t dagger_owner;uint8_t dagger_launched,dagger_setup,dagger_impact_stage;
 } gh_om382_state;
 
@@ -41,6 +42,9 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *,gh_om_ob
     const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_om382_abort(gh_om382_state *);
 gh_scene_placement_status gh_om3ae_release_bank_001c921c(gh_om382_state *);
+const gh_om_object *gh_om3b8_registered_owner(const gh_actor_model *,const gh_om_factory **);
+int gh_om3b8_init_effect_request(const gh_actor_model *,const gh_effect_create_call *);
+int gh_om3b8_effect_row(const gh_actor_model *,uint32_t,gh_effect_view);
 const gh_om_object *gh_om3ae_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om3ae_init_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 /* Use the already registered room-weapon owner for its original virtual Init. */

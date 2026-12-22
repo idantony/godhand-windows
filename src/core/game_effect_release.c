@@ -75,6 +75,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
       (profile>>16)>=0x29&&(profile>>16)<=0x2b;
   const int em03_effect=kind==0&&(profile&0xffffu)==0xa8u;
   const int catapult=kind==0&&profile==0x00130000u;
+  const int em11=kind==8&&profile==0x00040069u&&actor&&actor->size==0x790&&actor->bytes[0x2fe]==0xb8&&actor->bytes[0x2ff]==3;
   const int om359=(kind==3&&profile==0x00030001u)||(kind==0xb&&profile==0x000b0001u);
   const int pod=kind==8&&(profile==0x00010206u||profile==0x00510058u||profile==0x00530058u);
   const int pressure=kind==5&&profile==0x00070058u;
@@ -91,33 +92,42 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
       (rd(actor->bytes+0x564)==0x214||rd(actor->bytes+0x564)==0x215);
   if(emitter){
    gh_effect_emitter_view view;
-   if(!gh_effect_create_emitter_at(b->effects,i,&view)&&view.payload==p&&
-      ((!actor&&kind==1&&view.initialized&&!view.actor&&!view.selector&&
-        final_room_burst_row(b->effects,profile,view.record))||
-       (!actor&&!kind&&!view.actor&&!view.selector&&view.initialized&&
-        event_room_flash(b->effects,profile,view.record))||
-       (ambient&&!view.actor&&!view.selector&&view.initialized&&
-        gh_effect_ambient_row_is_bound(b->effects,ambient_index,view.record))||
-       (actor&&view.actor&&view.actor->bytes==actor->bytes&&
-        ((kind==2&&profile==0x00020001u&&
-           gh_effect_el10_erase_bound(b->effects,view.record,view.actor,view.selector))||
-         (kind==2&&profile==0x00030001u&&gh_effect_el15_erase_bound(b->effects,view.record,view.actor,view.selector))||
-         (kind==1&&profile==0x00010001u&&gh_effect_r602_room1_erase_bound(b->effects,view.record,view.actor,view.selector))||
-         (kind==0&&gh_effect_r101_weapon_emitter_is_bound(&view))||
-         gh_effect_stamp19_attack_part_is_bound(&view)||gh_effect_r200_attack_emitter_is_bound(b->effects,&view)||gh_effect_stamp19_death_part_is_bound(&view)||
-         gh_effect_knockdown_emitter_is_bound(&view)||gh_effect_em00_attack_emitter_is_bound(&view)||
-         gh_effect_devil_emitter_is_bound(b->effects,&view)||
-         ((pressure||enemy_ambient)&&gh_effect_enemy_light_emitter_is_bound(b->effects,&view))||
-         (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
-         ((om359||pod)&&(gh_effect_registered_object_emitter_is_bound(b->effects,&view)||gh_effect_registered_object_root_emitter_is_bound(b->effects,&view)))||
-         (kind==0&&((gh_effect_em6a_entry_emitter_is_bound(&view)||gh_effect_em03_emitter_is_bound(b->effects,&view)||gh_effect_r500_drinking_emitter_is_bound(b->effects,&view))||gh_effect_registered_object_emitter_is_bound(b->effects,&view)))||
-         (attached&&(gh_effect_player_attachment_emitter_is_bound(&view)||
-          gh_effect_player_heat_root_emitter_is_bound(&view))))))){
-    /* 302918 only sets the stop request. The Effects step owns child
+   if (!gh_effect_create_emitter_at(b->effects, i, &view) && view.payload == p &&
+       ((!actor && kind == 1 && view.initialized && !view.actor && !view.selector &&
+         final_room_burst_row(b->effects, profile, view.record)) ||
+        (!actor && !kind && !view.actor && !view.selector && view.initialized &&
+         event_room_flash(b->effects, profile, view.record)) ||
+        (ambient && !view.actor && !view.selector && view.initialized &&
+         gh_effect_ambient_row_is_bound(b->effects, ambient_index, view.record)) ||
+        (actor && view.actor && view.actor->bytes == actor->bytes &&
+         ((kind == 2 && profile == 0x00020001u &&
+           gh_effect_el10_erase_bound(b->effects, view.record, view.actor, view.selector)) ||
+          (kind == 2 && profile == 0x00030001u &&
+           gh_effect_el15_erase_bound(b->effects, view.record, view.actor, view.selector)) ||
+          (kind == 1 && profile == 0x00010001u &&
+           gh_effect_r602_room1_erase_bound(b->effects, view.record, view.actor, view.selector)) ||
+          (kind == 0 && gh_effect_r101_weapon_emitter_is_bound(&view)) ||
+          gh_effect_stamp19_attack_part_is_bound(&view) ||
+          gh_effect_r200_attack_emitter_is_bound(b->effects, &view) ||
+          gh_effect_stamp19_death_part_is_bound(&view) || gh_effect_knockdown_emitter_is_bound(&view) ||
+          gh_effect_em00_attack_emitter_is_bound(&view) ||
+          gh_effect_devil_emitter_is_bound(b->effects, &view) ||
+          ((pressure || enemy_ambient) && gh_effect_enemy_light_emitter_is_bound(b->effects, &view)) ||
+          (catapult && gh_effect_r200_catapult_part_is_bound(view.record, view.actor, view.selector)) ||
+          ((om359 || pod || em11) &&
+           (gh_effect_registered_object_emitter_is_bound(b->effects, &view) ||
+            gh_effect_registered_object_root_emitter_is_bound(b->effects, &view))) ||
+          (kind == 0 && ((gh_effect_em6a_entry_emitter_is_bound(&view) ||
+                          gh_effect_em03_emitter_is_bound(b->effects, &view) ||
+                          gh_effect_r500_drinking_emitter_is_bound(b->effects, &view)) ||
+                         gh_effect_registered_object_emitter_is_bound(b->effects, &view))) ||
+          (attached && (gh_effect_player_attachment_emitter_is_bound(&view) ||
+                        gh_effect_player_heat_root_emitter_is_bound(&view))))))) {
+     /* 302918 only sets the stop request. The Effects step owns child
      * links, pending masks, and final destruction. */
-    const uint32_t stopped=rd(p+0x114)|0x40000000u;
-    memcpy(view.payload+0x114,&stopped,sizeof(stopped));
-    continue;
+     const uint32_t stopped = rd(p + 0x114) | 0x40000000u;
+     memcpy(view.payload + 0x114, &stopped, sizeof(stopped));
+     continue;
    }
   }
   if(!emitter){
@@ -143,7 +153,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
          gh_effect_devil_esp_is_bound(b->effects,&view)||
          ((pressure||enemy_ambient)&&gh_effect_enemy_light_esp_is_bound(b->effects,&view))||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
-         ((om359||pod)&&gh_effect_registered_object_esp_is_bound(b->effects,&view))||
+         ((om359||pod||em11)&&gh_effect_registered_object_esp_is_bound(b->effects,&view))||
          (kind==0&&((gh_effect_em6a_entry_esp_is_bound(b->effects,&view)||gh_effect_em03_esp_is_bound(b->effects,&view)||gh_effect_r500_drinking_esp_is_bound(b->effects,&view))||gh_effect_registered_object_esp_is_bound(b->effects,&view)))||
          (em03_effect&&gh_effect_attack_esp_is_bound(b->effects,&view))||
          ((kind==0||boss_strike)&&

@@ -19,6 +19,7 @@ static inline int gh_om_ground_weapon_kind(unsigned kind)
 static inline int gh_om_placed_weapon_kind(unsigned kind)
 {return kind==0x382||gh_om_parked_weapon_kind(kind)||gh_om_ground_weapon_kind(kind);}
 struct gh_om_initializer_bindings;struct gh_om_init_state;
+struct gh_enemy_entry;
 typedef struct {gh_room_pools *pools;const gh_boot_work *work;const gh_room_state *room_state;
  gh_game_objects *objects,*room_objects;uint8_t *factory_serial;
  const gh_object_resource_bindings *resources;const struct gh_om_initializer_bindings *initializer;} gh_om_factory_bindings;
@@ -30,6 +31,8 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  /* Minted by the native 316540 -> 1C0068 constructor, before registration. */
  const struct gh_om_factory *item_factory;
  uint32_t item_creator,item_constructor;uint16_t item_kind;
+ const struct gh_enemy_entry *em11_parent;struct gh_om_factory *em11_factory;uint32_t em11_parent_handle;
+ gh_game_objects *em11_bank_owner;gh_object_view em11_bank_resource;
 } gh_om_object;
 typedef struct gh_om_factory {gh_om_factory_bindings bindings;gh_om_object *objects;size_t capacity,count;
  uint32_t frontier,detail;uint8_t bound;void *runtime_pending;
@@ -50,6 +53,8 @@ typedef struct {gh_om_factory *factory;gh_om_object *object;uint16_t kind,resour
 gh_scene_placement_status gh_om_factory_initialize_runtime_350(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_mount_001a7820(gh_om_factory *,gh_om_object *);
 struct gh_enemy_entry;
+gh_scene_placement_status gh_om_factory_create_r605_em11_3b8(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);
+
 gh_scene_placement_status gh_om_factory_create_r203_em0b_3be(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);
 gh_scene_placement_status gh_om_factory_create_r801_3be(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);
 gh_scene_placement_status gh_om_factory_create_r406_3be(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);

@@ -2,9 +2,12 @@
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
 #include "game_enemy_actor.h"
+#include "game_enemy_em11_child.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
+#include "game_enemy_em11_child.inc"
+
 static void final_fields_00207de0(gh_enemy_finalize *s,gh_enemy_entry *e)
 {
  uint8_t *p=e->object.view.bytes;
@@ -94,9 +97,14 @@ gh_actor_motion_status gh_enemy_finalize_with_world_light_00207d40(gh_enemy_fina
  }
  if (!s->stage && runtime_dependency == 0x211 &&
      gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) {
-   /* Original26B9E8 must create/init/attach3B8. Do not skip this dependent factory. */
-   s->frontier = e->frontier = 0x26b9e8;
-   return GH_ACTOR_MOTION_UNSUPPORTED;
+   gh_enemy_actor *actor = (gh_enemy_actor *)e;
+   if (&actor->entry != e || actor->stage != 12 || &actor->final != s)
+     return GH_ACTOR_MOTION_ARGUMENT;
+   gh_actor_motion_status status = gh_enemy211_child_initialize_0026b9e8(actor);
+   if (status) {
+     s->frontier = e->frontier = actor->frontier;
+     return status;
+   }
  }
  if(!s->stage){/* Actual26B9E8 only211 creates3B8;20Aguardreturnswithoutwrites. */
   s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);p[0x17be]=0;put(p,0x624,0);

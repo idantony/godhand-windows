@@ -1,4 +1,5 @@
 #include "game_enemy_retire.h"
+#include "game_enemy_em11_child.h"
 #include "game_enemy_3031.h"
 #include "game_enemy_r400_dead_retire.h"
 #include "game_om_initialize.h"
@@ -30,6 +31,7 @@ static gh_actor_motion_status mark_202(gh_enemy_death_mark *state,
     gh_enemy_ems *owner,gh_enemy_ems_live *entry,uint32_t *frontier)
 {
     gh_enemy_actor *enemy=entry->enemy202;
+    if(enemy){gh_actor_motion_status child=gh_enemy211_child_mark(enemy,state->voices,frontier);if(child)return child;}
     gh_enemy_hitareas *hitareas=entry->devil?entry->devil_hitareas:&enemy->hitareas;
     gh_enemy_solids *solids=entry->devil?entry->devil_solids:&enemy->solids;
     uint8_t *bytes=entry->actor->view.bytes;

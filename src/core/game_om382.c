@@ -12,6 +12,7 @@ static gh_object_step_status dagger_flight(gh_om382_state *,const gh_om_frame_ru
 #include "game_event_player_reset.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_weapon.h"
+#include "game_enemy_em11_child.h"
 #include "registered_em27_room363.h"
 #include "game_player_root_delta.h"
 #include "game_actor_matrix.h"
@@ -58,8 +59,9 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
      * selects durability 100, then 1C96A8 selects mode 00/00/02. */
     const int held_b1=object->runtime_created&&object->runtime_kind==0x3b1&&!object->source.bytes&&
         b->work&&b->work->room==0x500;
+    const int em11=gh_om3b8_parent(object)!=NULL;
     const int dagger=object->runtime_created&&object->runtime_kind==0x365&&!object->source.bytes&&b->work&&b->work->room==0x202;
-    if(!paper&&!room_weapon&&!held_b1&&!dagger&&(object->runtime_created||!gh_om_placed_weapon_kind(object->source.type)))return GH_PLACE_ARGUMENT;
+    if(!paper&&!room_weapon&&!held_b1&&!dagger&&!em11&&(object->runtime_created||!gh_om_placed_weapon_kind(object->source.type)))return GH_PLACE_ARGUMENT;
     *out=0;
     s->frontier=0;
     int initialized=0;
@@ -87,6 +89,35 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         s->common.stage=5;
     }
     if(s->common.stage==5){
+      if (em11) {
+        if (!b->effects || !b->effects->storage.effects || b->effects->work != b->work || !b->init ||
+            b->effects->random != &b->init->random) {
+          s->frontier = 0x1c957c;
+          return GH_PLACE_UNSUPPORTED;
+        }
+        for (; s->em11_effect_stage < 2; s->em11_effect_stage++) {
+          unsigned i = s->em11_effect_stage;
+          gh_effect_create_call *call = &s->em11_effect[i];
+          if (!call->active) {
+            const gh_effect_create_request q = {.bank = 0x69,
+                                                .index = i ? 9u : 4u,
+                                                .actor = &object->view,
+                                                .mode = i ? -1 : 8,
+                                                .selector = -1};
+            if (gh_effect_create_begin(call, &q)) {
+              s->frontier = 0x306528;
+              return GH_PLACE_UNSUPPORTED;
+            }
+          }
+          gh_effect_create_bindings fx = *b->effects;
+          fx.model = &s->common.model;
+          gh_effect_status status = gh_game_effect_create_00306528(call, &fx);
+          if (status || !call->complete) {
+            s->frontier = call->frontier ? call->frontier : 0x306528;
+            return GH_PLACE_UNSUPPORTED;
+          }
+        }
+      }
         if(object->source.type==0x3ae){
             if(!s->pod_stage){
                 gh_bundle bundle;gh_bundle_entry bank;
@@ -131,8 +162,15 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
             }
         }
         p[0x2f4]=0;
-        p[0x2f5]=(paper||room_weapon||held_b1||dagger||(gh_om_placed_weapon_kind(object->source.type)&&object->source.type!=0x382))?0:0x17;
-        p[0x2f6]=gh_om_parked_weapon_kind(object->source.type)?3:(paper||room_weapon||held_b1||dagger||(!object->runtime_created&&gh_om_ground_weapon_kind(object->source.type)))?2:0;
+        p[0x2f5] = (paper || room_weapon || held_b1 || dagger || em11 ||
+                    (gh_om_placed_weapon_kind(object->source.type) && object->source.type != 0x382))
+                       ? 0
+                       : 0x17;
+        p[0x2f6] = gh_om_parked_weapon_kind(object->source.type) ? 3
+                   : (paper || room_weapon || held_b1 || dagger || em11 ||
+                      (!object->runtime_created && gh_om_ground_weapon_kind(object->source.type)))
+                       ? 2
+                       : 0;
         p[0x2f7]=0;
         put(p+0x5b8,word(p+0x5b8)&~0x40u);
         p[0x688]=0;
@@ -152,6 +190,77 @@ gh_scene_placement_status gh_om382_abort(gh_om382_state *s)
     const gh_actor_model_status status=gh_om_weapon_spheres_release(s->hit,&s->hit_owned,&s->frontier);
     if(status)return placement_status(status);
     return gh_om_initialize_abort(&s->common);
+}
+
+const gh_om_object *gh_om3b8_registered_owner(const gh_actor_model *m, const gh_om_factory **factory)
+{
+  if (factory)
+    *factory = NULL;
+  if (!m || m->native_identity != m || !m->ready || !m->bound || !m->parts_ready || !m->part_count ||
+      !m->pools || !m->work)
+    return NULL;
+  const gh_room_pools *p = m->pools;
+  if (!p->initialized || !p->objects || p->object_slots > p->object_capacity)
+    return NULL;
+  for (size_t i = 0; i < p->object_slots; i++) {
+    const gh_room_object_binding *b = p->objects + i;
+    if (b->kind != GH_ROOM_OBJECT_OM || !b->owner || !b->object)
+      continue;
+    const gh_om_factory *f = b->owner;
+    const gh_om_object *o = b->object;
+    if (!f->bound || f != o->em11_factory || f->bindings.pools != p || f->bindings.work != m->work ||
+        m->work->room != 0x605 || !o->runtime_created || o->runtime_kind != 0x3b8 ||
+        o->runtime_resource_id != 0xffff || o->source.bytes || !o->em11_parent_handle || !o->registered ||
+        !o->acquired || o->handle != b->handle || (o->stage != 4 && o->stage != 7) || !o->initialization ||
+        o->view.bytes != m->root.bytes || o->view.size != 0x790 || m->root.size != 0x790 ||
+        word(o->view.bytes + 0x214) != 0x42aa98 || half(o->view.bytes + 0x2fe) != 0x3b8 ||
+        !o->resource_manager || !o->resource.file_extent_known || o->resource.kind != 0x3b8 ||
+        gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
+                                        o->resource.file_extent) ||
+        !o->em11_bank_owner || o->em11_bank_resource.kind != 0x211 ||
+        !o->em11_bank_resource.file_extent_known ||
+        gh_game_objects_validate_source(o->em11_bank_owner, &o->em11_bank_resource.source,
+                                        o->em11_bank_resource.bytes, o->em11_bank_resource.file_extent))
+      continue;
+    const gh_om382_state *s = (const gh_om382_state *)o->initialization;
+    if (&s->common.model != m || s->common.object != o || s->common.bindings != f->bindings.initializer ||
+        s->common.stage < 5)
+      continue;
+    if (factory)
+      *factory = f;
+    return o;
+  }
+  return NULL;
+}
+int gh_om3b8_init_effect_request(const gh_actor_model *m, const gh_effect_create_call *c)
+{
+  const gh_om_object *o = gh_om3b8_registered_owner(m, NULL);
+  if (!o || !c || !c->active || !gh_om3b8_parent(o))
+    return 0;
+  const gh_om382_state *s = (const gh_om382_state *)o->initialization;
+  unsigned i = s->em11_effect_stage;
+  return i < 2 && c == &s->em11_effect[i] && s->common.stage == 5 && c->request.bank == 0x69 &&
+         c->request.index == (i ? 9u : 4u) && c->request.actor == &o->view &&
+         c->request.mode == (i ? -1 : 8) && c->request.selector == -1 && !c->configuration_model &&
+         !c->attachment_selector && !c->configuration_305e88 && !c->configuration_positioned;
+}
+int gh_om3b8_effect_row(const gh_actor_model *m, uint32_t profile, gh_effect_view row)
+{
+  const gh_om_object *o = gh_om3b8_registered_owner(m, NULL);
+  if (!o || !row.bytes || row.size != 0x2f0)
+    return 0;
+  const gh_om382_state *s = (const gh_om382_state *)o->initialization;
+  const unsigned i = profile == 0x00040069u ? 0u : profile == 0x00090069u ? 1u : 2u;
+  if (i == 2)
+    return 0;
+  const gh_effect_create_call *c = &s->em11_effect[i];
+  const unsigned count = i ? 5u : 2u;
+  if (!c->active || c->count != count || !c->est.bytes || c->est.size < 16 + (size_t)count * 0x2f0)
+    return 0;
+  for (unsigned j = 0; j < count; j++)
+    if (row.bytes == c->est.bytes + 16 + (size_t)j * 0x2f0)
+      return 1;
+  return 0;
 }
 
 const gh_om_object *gh_om3ae_registered_owner(const gh_actor_model *m,const gh_om_factory **factory)
@@ -550,8 +659,17 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
         if(p[0x2f5]==1)status=weapon_attached(s,runtime,*rate,frontier);
         else if(p[0x2f5]==0x13)status=paper_loose(&object->view,*rate,policy,frontier);
         else return stop(frontier,0x1c9a50,GH_OBJSTEP_UNSUPPORTED);
-        if(!status)*phase=6;
+        if (!status)
+          *phase = 6;
         return status;
+    }
+    if (object->runtime_created && object->runtime_kind == 0x3b8) {
+      if (*phase != 1)
+        return GH_OBJSTEP_ARGUMENT;
+      gh_object_step_status status = gh_om3b8_follow_001cd7a8(object, frontier);
+      if (!status)
+        *phase = 6;
+      return status;
     }
     if(object->runtime_created&&object->runtime_kind==0x365){
         return dagger_flight(s,runtime,env,phase,*rate,frontier);

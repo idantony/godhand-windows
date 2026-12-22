@@ -165,7 +165,14 @@ static int em0f_throw(const gh_om_object *o)
 {
  return o&&o->runtime_created&&o->runtime_kind==0x364&&!o->source.bytes&&o->view.original_vtable214==0x4282f0;
 }
-static int weapon(const gh_om_object*o){return o&&(gh_om_placed_weapon_kind(o->source.type)||paper(o)||(o->runtime_created&&(o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x3b1)&&!o->source.bytes));}
+static int weapon(const gh_om_object *o)
+{
+  return o && (gh_om_placed_weapon_kind(o->source.type) || paper(o) ||
+               (o->runtime_created &&
+                (o->runtime_kind == 0x363 || o->runtime_kind == 0x365 || o->runtime_kind == 0x3b1 ||
+                 o->runtime_kind == 0x3b8) &&
+                !o->source.bytes));
+}
 static int r101_item(const gh_om_object *o)
 {
  if(!o)return 0;

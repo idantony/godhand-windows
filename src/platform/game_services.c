@@ -1902,7 +1902,7 @@ gh_game_services_status gh_game_services_enemy_set_all_00294ca0(gh_game_services
    .effect=enemy_motion_effect,.effect_context=s,.spawn_effect=&s->enemy_bindings.effects_2ad,
    .solids=&s->collision_solids,.default_heap=s->b.assets->heap,
    .node_names=&s->enemy_nodes,.shapes={&s->collision_pairs,s->b.math_globals,GH_STATIC_BINARY32_REFERENCE},
-   .numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&s->r100.collision,.world_light=&s->world_light},
+   .numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&s->r100.collision,.world_light=&s->world_light,.om_factory=&s->om_factory},
   .names_2a2=&s->enemy2a2_nodes,.action_buttons=&s->action_buttons,
   .projectile_factory=&s->om_factory,
   .devil_item_spawn=west_devil_drop_item_002923e8,.devil_item_context=s,
@@ -14131,7 +14131,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
   if(!(u32(raw+0x590)&0x10000000)){
    /* R500 appearance 9 creates its 3B1 child during SetAll, before
     * placed objects use the same factory in the next setup stage. */
-   if(work->room==0x500){
+   if(work->room==0x500||work->room==0x605){
     gh_game_services_status bind=bind_scene_om_factory(s);
     if(bind)return bind;
    }

@@ -6,6 +6,8 @@
 #include "game_om350.h"
 #include "game_om3b5.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_row2.h"
+#include "game_enemy_em11_child.h"
 #include "game_om_initialize.h"
 #include "game_om303.h"
 #include "game_om_fragments.h"
@@ -147,9 +149,11 @@ static gh_scene_placement_status abort_class(gh_om_object*o){if(o->source.type==
   return gh_om_initialize_abort(o->initialization);
  if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
  if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
- if(o->runtime_kind==0x376||o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x3b1){
+ if(o->runtime_kind==0x376||o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x3b1||o->runtime_kind==0x3b8){
   if(o->initialization->model.external_owner&&gh_actor_model_clear_external_parent(&o->initialization->model,o))return GH_PLACE_BUSY;
-  return gh_om382_abort((gh_om382_state *)o->initialization);
+  gh_scene_placement_status status=gh_om382_abort((gh_om382_state *)o->initialization);
+  if(status)return status;
+  return o->runtime_kind==0x3b8?gh_om3b8_release_bank_pin(o):GH_PLACE_OK;
  }
  return GH_PLACE_UNSUPPORTED;
  }
@@ -434,6 +438,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  if(c->complete){*out=c->object;return GH_PLACE_OK;}
  if(f->runtime_pending&&f->runtime_pending!=c)return GH_PLACE_BUSY;
  const int16_t room=f->bindings.work->room;
+ const int em11_child=transform_shot==2&&kind==0x3b8&&room==0x605;
  const int paper=kind==0x376&&gh_om376_paper_room_supported(room);
  const int room_weapon=(kind==0x363&&room==0x102)||(kind==0x3b1&&room==0x500);
  const int r202_dagger=kind==0x365&&room==0x202;
@@ -449,9 +454,11 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int r201_arm=kind==0x359&&room==0x201;
  const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
  const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
- if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!r202_dagger&&!em0f_throw&&!mount&&!catapult&&!r204_fire&&!child_b6&&!chihuahua&&!falling350&&!r201_arm&&!projectile&&!item&&!ticket&&!parent35c))
-  return fail(f,0x30fe68,kind,GH_PLACE_UNSUPPORTED);
- const int weapon=paper||room_weapon||r202_dagger;
+ if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !em0f_throw && !mount &&
+                      !catapult && !r204_fire && !child_b6 && !chihuahua && !falling350 && !r201_arm &&
+                      !em11_child && !projectile && !item && !ticket && !parent35c))
+   return fail(f, 0x30fe68, kind, GH_PLACE_UNSUPPORTED);
+ const int weapon=paper||room_weapon||r202_dagger||em11_child;
  const size_t bytes=falling350?0x8d0:child_b6?0x630:r201_arm?0xa00:weapon?0x790:em0f_throw?0x680:catapult?0x640:(mount||projectile||parent35c)?0x630:(item||ticket)?0x690:0x610;
  const uint32_t constructor=falling350?0x1a5100:chihuahua?0x1b1b38:child_b6?0x1b6710:r201_arm?0x1a9858:weapon?0x1c9140:em0f_throw?0x1b0ce8:catapult?0x1b87a8:r204_fire?0x1b8108:parent35c?0x1adb88:mount?0x1a7788:projectile?0x1b8ff8:(item||ticket)?0x1c0068:0x1bf478;
  const uint32_t creator=falling350?0x315a50:chihuahua?0x3161c0:child_b6?0x316460:r201_arm?0x315e40:weapon?0x316150:em0f_throw?0x3160e0:catapult?0x3165b0:r204_fire?0x3164d0:parent35c?0x315f20:mount?0x315ba0:projectile?0x316620:(item||ticket)?0x316540:0x316850;
@@ -503,6 +510,42 @@ gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_ru
 /* 2269F0 -> 26BEF0. The registered transformation can move with the
  * encounter. Its launch does not admit other OM3BE callers in this room. */
 /* 225E30's original subtype4 projectile uses the same actual constructor. */
+gh_scene_placement_status gh_om_factory_create_r605_em11_3b8(gh_om_factory *f, gh_om_runtime_create *c,
+                                                             const gh_enemy_entry *e, gh_om_object **out)
+{
+  if (!f || !e || !e->object.view.bytes || e->object.view.size < 0x1978 || !e->b.work ||
+      e->b.work->room != 0x605 || e->b.work != f->bindings.work || e->b.pools != f->bindings.pools ||
+      e->request.dependency_kind != 0x211 ||
+      !gh_enemy_mixed_matches_runtime(&e->request, 0x605, word(e->object.view.bytes + 0x564)) ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model))
+    return GH_PLACE_ARGUMENT;
+  gh_scene_placement_status status = create_runtime(f, c, 0x3b8, 0xffff, out, 2);
+  if (status || !*out)
+    return status;
+  gh_om_object *o = *out;
+  if (o->em11_parent && o->em11_parent != e)
+    return GH_PLACE_BUSY;
+  o->em11_parent = e;
+  o->em11_parent_handle = e->handle;
+  o->em11_factory = f;
+  if (!o->em11_bank_owner) {
+    gh_game_objects *holder = e->resource.source.owner == e->b.room_objects     ? e->b.room_objects
+                              : e->resource.source.owner == e->b.global_objects ? e->b.global_objects
+                                                                                : NULL;
+    gh_object_view pin;
+    if (!holder || gh_game_objects_acquire_001fea48(holder, 0x211, &pin))
+      return GH_PLACE_ARGUMENT;
+    if (pin.bytes != e->resource.bytes || pin.file_extent != e->resource.file_extent ||
+        pin.source.generation != e->resource.source.generation) {
+      (void)gh_game_objects_release_reference_001ff0b0(holder, 0x211);
+      return GH_PLACE_ARGUMENT;
+    }
+    o->em11_bank_owner = holder;
+    o->em11_bank_resource = pin;
+  }
+  return GH_PLACE_OK;
+}
+
 gh_scene_placement_status gh_om_factory_create_r203_em0b_3be(gh_om_factory*f,
  gh_om_runtime_create*c,const gh_enemy_entry*e,gh_om_object**out)
 {
@@ -721,6 +764,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om
 {
  if(!f||!f->bound||!o||!o->runtime_created||(o->runtime_kind!=0x376&&o->runtime_kind!=0x363&&
     !(o->runtime_kind==0x365&&f->bindings.work&&f->bindings.work->room==0x202)&&
+    !gh_om3b8_parent(o)&&
     !(o->runtime_kind==0x3b1&&f->bindings.work&&f->bindings.work->room==0x500&&o->stage==4&&
       o->runtime_resource_id==0xffff&&o->acquired&&o->resource.kind==0x3b1))||!o->registered)return GH_PLACE_ARGUMENT;
  void *same=NULL;
@@ -795,6 +839,7 @@ gh_scene_placement_status gh_om_factory_release(gh_om_factory*f){
  if(!f)return GH_PLACE_ARGUMENT;
  for(size_t i=0;i<f->capacity;i++){gh_om_object*o=f->objects+i;
   if(o->initialization){gh_scene_placement_status status=abort_class(o);if(status)return status;free(o->initialization);o->initialization=NULL;}
+  if(o->em11_bank_owner&&gh_om3b8_release_bank_pin(o))return GH_PLACE_BUSY;
   if(o->registered){if(gh_room_object_unregister(f->bindings.pools,o->handle,f)!=GH_POOL_OK)return GH_PLACE_BUSY;o->registered=0;}
   if(o->acquired){if(gh_game_objects_release_reference_001ff0b0(o->resource_manager,o->runtime_created?o->runtime_kind:o->source.type)!=GH_OBJECT_OK)return GH_PLACE_BUSY;o->acquired=0;}
   if(o->allocation.pointer){if(gh_room_arena_free_002a9680(f->bindings.pools,o->allocation)!=GH_POOL_OK)return GH_PLACE_MEMORY;o->allocation=(gh_room_arena_allocation){0};}

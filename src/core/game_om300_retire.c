@@ -3,6 +3,7 @@
 #include "game_actor_external_parent.h"
 #include "game_hitarea_objects.h"
 #include "game_om300_retire.h"
+#include "game_enemy_em11_child.h"
 #include "game_om_frame.h"
 #include "game_om_fragments.h"
 #include "game_om303.h"
@@ -58,7 +59,7 @@ static int r101_currency_item(const gh_om_object *actor)
 
 static int weapon_destructor(uint32_t kind)
 {
- return kind==0x363||kind==0x365||kind==0x3b1||kind==0x376||gh_om_placed_weapon_kind(kind);
+ return kind==0x3b8||kind==0x363||kind==0x365||kind==0x3b1||kind==0x376||gh_om_placed_weapon_kind(kind);
 }
 
 static uint32_t class_vtable(const gh_om_object *actor)
@@ -404,7 +405,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x430:return 0x182908;
  case 0x357:return 0x1a8930;
  case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return 0x1c00c8;
- case 0x363:case 0x365:case 0x3b1:case 0x376:case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x1c91b0;
+ case 0x3b8:case 0x363:case 0x365:case 0x3b1:case 0x376:case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x1c91b0;
  case 0x364:return 0x1b0d30;
  case 0x3bd:return 0x1b87f0;
  case 0x3be:return 0x1b9030;
@@ -481,6 +482,13 @@ static gh_room_pool_status release_resource(gh_om300_retirement *state)
  const gh_om_factory_bindings *factory=&state->bindings.factory->bindings;
  gh_om_object *object=state->object;
  const uint32_t kind=om_kind(object);
+ if (kind == 0x3b8) {
+   int live = 0;
+   if (gh_effect_create_actor_has_live_refs(state->bindings.effects.effects, &object->view, &live) || live)
+     return fail(&state->frontier, 0x305b90);
+   if (gh_om3b8_release_bank_pin(object))
+     return fail(&state->frontier, 0x1ff0b0);
+ }
  gh_game_objects *owner=factory->room_objects;
  int ready=0;
  gh_object_status result=gh_game_objects_check_ready_001ff238(owner,kind,factory->resources,&ready,&state->frontier);
@@ -1064,15 +1072,32 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   const int placed_door=object&&om_kind(object)==0x333&&!object->runtime_created&&
       factory->bindings.work&&factory->bindings.work->room==0x102&&
       gh_om_door_break_room(&object->view)==0x102&&object->view.bytes[0x2f4]==3;
-  if(!object||(!r101_placed&&!placed_fragment&&!placed_door&&om_kind(object)!=0x300&&om_kind(object)!=0x30f&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&om_kind(object)!=0x411&&om_kind(object)!=0x410&&om_kind(object)!=0x419&&om_kind(object)!=0x41a&&om_kind(object)!=0x42e&&om_kind(object)!=0x41f&&om_kind(object)!=0x41b&&om_kind(object)!=0x430&&om_kind(object)!=0x412&&om_kind(object)!=0x413&&
-      om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
-     om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&
-     om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x34e&&om_kind(object)!=0x40b&&om_kind(object)!=0x40f&&om_kind(object)!=0x41e&&om_kind(object)!=0x35e&&om_kind(object)!=0x35f&&om_kind(object)!=0x40a&&om_kind(object)!=0x40d&&om_kind(object)!=0x41d&&om_kind(object)!=0x424&&om_kind(object)!=0x35a&&om_kind(object)!=0x40c&&om_kind(object)!=0x359&&om_kind(object)!=0x35c&&om_kind(object)!=0x371&&om_kind(object)!=0x34f&&om_kind(object)!=0x363&&om_kind(object)!=0x365&&
-     om_kind(object)!=0x3b0&&om_kind(object)!=0x3b1&&om_kind(object)!=0x376&&om_kind(object)!=0x382&&om_kind(object)!=0x3b4&&om_kind(object)!=0x3b5&&om_kind(object)!=0x3b6&&om_kind(object)!=0x3bd&&om_kind(object)!=0x364&&om_kind(object)!=0x3be&&!gh_om_runtime_field_item(om_kind(object)))||
-     object->view.bytes!=actor->bytes||object->view.size!=actor->size||
-     word(actor->bytes+0x214)!=class_vtable(object)||original!=gh_om_retire_entry(om_kind(object))||
-     (word(actor->bytes+0x250)&0xa0000000u)!=0xa0000000u)
-   return GH_POOL_ARGUMENT;
+  if (!object ||
+      (!r101_placed && !placed_fragment && !placed_door && om_kind(object) != 0x300 &&
+       om_kind(object) != 0x30f && om_kind(object) != 0x304 && om_kind(object) != 0x305 &&
+       om_kind(object) != 0x307 && om_kind(object) != 0x309 && om_kind(object) != 0x30a &&
+       om_kind(object) != 0x411 && om_kind(object) != 0x410 && om_kind(object) != 0x419 &&
+       om_kind(object) != 0x41a && om_kind(object) != 0x42e && om_kind(object) != 0x41f &&
+       om_kind(object) != 0x41b && om_kind(object) != 0x430 && om_kind(object) != 0x412 &&
+       om_kind(object) != 0x413 && om_kind(object) != 0x331 && om_kind(object) != 0x332 &&
+       om_kind(object) != 0x33f && om_kind(object) != 0x346 && om_kind(object) != 0x313 &&
+       om_kind(object) != 0x324 && om_kind(object) != 0x326 && om_kind(object) != 0x356 &&
+       om_kind(object) != 0x358 && om_kind(object) != 0x35b && om_kind(object) != 0x34e &&
+       om_kind(object) != 0x40b && om_kind(object) != 0x40f && om_kind(object) != 0x41e &&
+       om_kind(object) != 0x35e && om_kind(object) != 0x35f && om_kind(object) != 0x40a &&
+       om_kind(object) != 0x40d && om_kind(object) != 0x41d && om_kind(object) != 0x424 &&
+       om_kind(object) != 0x35a && om_kind(object) != 0x40c && om_kind(object) != 0x359 &&
+       om_kind(object) != 0x35c && om_kind(object) != 0x371 && om_kind(object) != 0x34f &&
+       om_kind(object) != 0x363 && om_kind(object) != 0x365 && om_kind(object) != 0x3b8 &&
+       om_kind(object) != 0x3b0 && om_kind(object) != 0x3b1 && om_kind(object) != 0x376 &&
+       om_kind(object) != 0x382 && om_kind(object) != 0x3b4 && om_kind(object) != 0x3b5 &&
+       om_kind(object) != 0x3b6 && om_kind(object) != 0x3bd && om_kind(object) != 0x364 &&
+       om_kind(object) != 0x3be && !gh_om_runtime_field_item(om_kind(object))) ||
+      object->view.bytes != actor->bytes || object->view.size != actor->size ||
+      word(actor->bytes + 0x214) != class_vtable(object) ||
+      original != gh_om_retire_entry(om_kind(object)) ||
+      (word(actor->bytes + 0x250) & 0xa0000000u) != 0xa0000000u)
+    return GH_POOL_ARGUMENT;
   gh_actor_model *model=&object->initialization->model;
   if(model->external_owner||model->external_parts||model->external_borrowers||model->sound_borrowers)
    return fail(&state->frontier,0x1496c0);

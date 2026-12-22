@@ -179,6 +179,9 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
           used == gh_heap_used(heap) && !memcmp(&before, &init->random, sizeof(before)));
         work.room = target;
       }
+      /* R605 full211/OM3B8 Init and native retirement are exercised by
+       * verify_r605_em11_child in the independent fixture. Keep this shared
+       * six-room pass focused on its other native actors. */
       if (target == 0x605) {
         entered++;
         total++;
@@ -322,5 +325,5 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
   }
   C(total == 23);
   puts(
-      "PASS 23 placements in six rooms, 138 rejected mutations, 22 native initializations with original models, motions and balanced effect banks. R605 child pending.");
+      "PASS 23 placements in six rooms, 138 rejected mutations, 22 native initializations with original models, motions and balanced effect banks. R605 full child Init/retirement covered by the independent R605 fixture.");
 }
