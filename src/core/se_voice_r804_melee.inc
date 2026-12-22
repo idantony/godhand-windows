@@ -1,3 +1,4 @@
+ #include "game_enemy_r804_recovery_sound.h"
 /* EM79 original 15 and the four 6B/6C recovery sequences use SE78. */
 static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
 {
@@ -5,7 +6,7 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   if (!m || !e || !gh_r804_entry_binding(&m->b) || model != m->b.model || model->part_count != 30 ||
-      e->resource.file_extent != 2034944u || !v->source_owner || v->direct_request || v->part_index != -1 ||
+      e->resource.file_extent != 2034944u || !v->source_owner || v->part_index != -1 ||
       v->requested_bank < 1 || v->requested_bank != v->info.bank)
     return 0;
   const unsigned base = (unsigned)v->requested_program, selected = (unsigned)v->info.program;
@@ -42,6 +43,10 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
     return 0;
   if (v->registered_finite_voice)
     return 1;
+  if (v->direct_request) {
+    return !o && (base == 10 || base == 11) &&
+           gh_enemy_r804_recovery_sound_request(model, (const gh_motion_sound_request *)v->request_key);
+  }
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned state=w(p+0x2f4);
   if (state == 0x11700u || state == 0x14a00u) {
@@ -77,9 +82,9 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
   const int grab=state==0x14b00u;
   const int hold = base == 17 && (state == 0x15600u || state == 0x35600u);
   if (!o || (recovery ? (state != 0x16b00u && state != 0x16c00u) : (!grab && !hold && state != 0x11500u)) ||
-      p[0x17c3] || h(p + 0x424) || v->request_key != &m->pending_sound ||
-      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != (hold ? 0 : 10) ||
-      m->flags || o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
+      (hold||grab?p[0x17c3]!=0:p[0x17c3]>1) || h(p + 0x424) || v->request_key != &m->pending_sound ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->blend_frames != (hold ? 0 : 10) ||
+      m->flags != 2u*p[0x17c3] || o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
       o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->bank != 1 ||
       o->program != v->requested_program)
     return 0;

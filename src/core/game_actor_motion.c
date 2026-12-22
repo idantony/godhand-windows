@@ -14,6 +14,7 @@
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r702_lethal19_death.h"
 #include "game_actor_motion_r801_wait.h"
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a29.h"
@@ -2421,6 +2422,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r702_19_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_native_parameters(b,motion,candidate,start,blend,flags))return 1;
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2553,18 +2555,29 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return gh_r804_lethal_recoil_parameters(b,motion,candidate,start,blend,flags);
  if (gh_r804_entry_binding(b)) {
    const uint8_t *p = b->model->root.bytes;
+   /*438E90[279-209] ->22FEC0, three own MD0 pairs.230CE0
+    *retains276468 mirror and binds blend3, release_previous1. */
+   if (half(p + 0x2f4) == 0x1700 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && !start && blend == 3 &&
+       flags == 2u * p[0x17c3]) {
+     const unsigned rows[] = {0x203c, 0x2048, 0x2054};
+     for (unsigned i = 0; i < 3; i++)
+       if (motion == rd(b->resource + rows[i]) &&
+           (candidate == rd(b->resource + rows[i] + 4) || candidate == rd(b->resource + rows[i] + 8)))
+         return 1;
+     return 0;
+   }
    if ((half(p + 0x2f4) == 0x6b00 || half(p + 0x2f4) == 0x6c00) && p[0x2f6] <= 1 && !p[0x2f7] &&
-       !p[0x17c3] && !start && blend == 10 && !flags) {
+       p[0x17c3]<=1 && !start && blend == 10 && flags==2u*p[0x17c3]) {
      for (size_t row = 0x2084; row <= 0x209c; row += 8)
        if (motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4))
          return 1;
      return 0;
    }
-   if (half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !start && blend == 10 &&
-       !flags)
+   if (half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3]<=1 && !start && blend == 10 &&
+       flags==2u*p[0x17c3])
      return gh_em79_attack_pair(b, motion, candidate);
-   if (!p[0x2f4] && (p[0x2f5] == 5 || p[0x2f5] == 6) && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] &&
-       !start && blend == 10 && !flags) {
+   if (!p[0x2f4] && (p[0x2f5] == 5 || p[0x2f5] == 6) && p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3]<=1 &&
+       !start && blend == 10 && flags==2u*p[0x17c3]) {
      const unsigned row = p[0x2f5] == 5 ? 0x1fb8 : 0x1fc8;
      return motion == gh_r804_entry_word(b->resource + row) &&
             candidate == gh_r804_entry_word(b->resource + row + 4);

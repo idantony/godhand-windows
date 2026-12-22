@@ -384,7 +384,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         uint32_t handle;
         if (r400_wait || shield_wait || r202_wait || late_wait ||
             (later_recovery && (work->room == 0x506 || work->room == 0x603 || work->room == 0x607 ||
-                                work->room == 0x702 || work->room == 0x803 || work->room == 0x703))) {
+                                work->room == 0x702 || work->room == 0x803 || work->room == 0x703 || work->room == 0x804))) {
           if (runtime->entry->reaction_move)
             return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
           runtime->entry->reaction_move = s;
@@ -392,7 +392,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,request,&handle,&pc);
         if (r400_wait || shield_wait || r202_wait || late_wait ||
             (later_recovery &&
-             (work->room == 0x506 || work->room == 0x603 || work->room == 0x607 || work->room == 0x702 || work->room == 0x803 || work->room == 0x703)))
+             (work->room == 0x506 || work->room == 0x603 || work->room == 0x607 || work->room == 0x702 ||
+              work->room == 0x803 || work->room == 0x703 || work->room == 0x804)))
           runtime->entry->reaction_move = NULL;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->substate67_stage=5;

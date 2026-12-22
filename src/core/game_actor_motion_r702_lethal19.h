@@ -9,7 +9,7 @@ static inline int gh_r702_19_recoil_parameters(const gh_actor_motion_bindings *b
                                                uint16_t flags)
 {
   if (!gh_r702_native_binding(b) ||
-      (!gh_r702_armed_binding(b) && !gh_r702_plain_binding(b) && !gh_r702_em25_binding(b)))
+      (!gh_r702_armed_binding(b) && !gh_r702_plain_binding(b) && !gh_r702_em25_binding(b) && !gh_r702_em24_binding(b)))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if (gh_r702_word(p + 0x2f4) % 0x10000u != 0x301 || p[0x2f6] > 3 || p[0x2f7] || p[0x54a] || p[0x54b] ||
@@ -17,6 +17,13 @@ static inline int gh_r702_19_recoil_parameters(const gh_actor_motion_bindings *b
       gh_r702_word(p + 0x17ac) > gh_r702_word(p + 0x17b4) || p[0x17c3] > 1 || start ||
       flags != 2u * p[0x17c3])
     return 0;
+  if (gh_r702_em24_binding(b)) {
+    if (blend == 2 && p[0x2f6] <= 2)
+      return gh_r702_pair(b, motion, sequence, 0x16b0) || gh_r702_pair(b, motion, sequence, 0x16b8);
+    if (blend == 5 && p[0x2f6] >= 2)
+      return gh_r702_pair(b, motion, sequence, 0x16c0) || gh_r702_pair(b, motion, sequence, 0x16c8);
+    return 0;
+  }
   if (gh_r702_em25_binding(b)) {
     if (blend == 2 && p[0x2f6] <= 2)
       return gh_r702_pair(b, motion, sequence, 0x1270) || gh_r702_pair(b, motion, sequence, 0x1278) ||
@@ -41,13 +48,15 @@ static inline int gh_r702_19_bound_recoil(const gh_actor_motion *m)
 static inline int gh_r702_19_landing_tail(const gh_actor_motion *m)
 {
   if (!m || !gh_r702_native_binding(&m->b) ||
-      (!gh_r702_armed_binding(&m->b) && !gh_r702_plain_binding(&m->b) && !gh_r702_em25_binding(&m->b)))
+      (!gh_r702_armed_binding(&m->b) && !gh_r702_plain_binding(&m->b) && !gh_r702_em25_binding(&m->b) && !gh_r702_em24_binding(&m->b)))
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
   return gh_r702_word(p + 0x2f4) == 0x102u && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&
          !m->start_frame_bits && m->blend_frames == 5 && m->flags == 2u * p[0x17c3] && m->bound &&
          m->complete && m->sequence_valid &&
-         (gh_r702_em25_binding(&m->b)
+         (gh_r702_em24_binding(&m->b)
+              ? (gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x16c0)||gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x16c8))
+              : gh_r702_em25_binding(&m->b)
               ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1288) ||
                  gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1290))
               : (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x560) ||

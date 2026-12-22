@@ -39,7 +39,9 @@ static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
       s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
       gh_r804_entry_binding(&s->runtime.motion->b) && s->runtime.entry->object.view.bytes == p &&
       !word(p + 0x6ec) && !word(p + 0x6f0) && !half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] &&
-      !p[0x17c3] && completed_registered_motion_call(s, 0, 10, 0) &&
+      /*211F10 passes276468's retained mirror to the real idle C1.
+       *262AA8 does not clear17C3 before continuing ordinary selection. */
+      p[0x17c3]<=1 && completed_registered_motion_call(s, 0, 10, 2u*p[0x17c3]) &&
       (bound_recovery_row(s, 0x1fb0) || bound_recovery_row(s, 0x1fb8)))
     return 1;
   const gh_late_boss *b = late_boss_choice_family(s, p);

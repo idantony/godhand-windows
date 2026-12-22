@@ -5,7 +5,7 @@ static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
       !gh_r702_native_binding(&s->runtime.motion->b) ||
       (!gh_r702_armed_binding(&s->runtime.motion->b) && !gh_r702_plain_binding(&s->runtime.motion->b) &&
-       !gh_r702_em25_binding(&s->runtime.motion->b)) ||
+       !gh_r702_em25_binding(&s->runtime.motion->b) && !gh_r702_em24_binding(&s->runtime.motion->b)) ||
       half(p + 0x2f4) != 0x301 || p[0x2f6] > 3 || p[0x2f7] ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player) || invalid_registered_motion_witness(s))
     return 0;
@@ -779,7 +779,9 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         }
         if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(r70219&&gh_r702_em25_binding(&motion->b))
+        if(r70219&&gh_r702_em24_binding(&motion->b))
+            s->reaction_resource_offset=(p[0x2f6]?0x16c0u:0x16b0u)+8u*(draw&1u);
+        else if(r70219&&gh_r702_em25_binding(&motion->b))
             s->reaction_resource_offset=p[0x2f6]?(draw%3u==1?0x1290:0x1288):0x1270+8u*(draw%3u);
         else if(late19&&word(p+0x564)==0x21f)
             s->reaction_resource_offset=(p[0x2f6]?0x16c0:0x16b0)+8u*(draw&1u);

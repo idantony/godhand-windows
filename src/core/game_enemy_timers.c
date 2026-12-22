@@ -4,6 +4,7 @@
 #include "game_om_initialize.h"
 #include "registered_exchanged_pickup.h"
 #include "registered_em27_room363.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_om_frame.h"
 #include <string.h>
 #include <stdlib.h>
@@ -294,7 +295,9 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
     !actors||init->actors!=actors||init->attach_stage!=5||
     init->parent!=&enemy->object.view||init->parent_model!=&enemy->initialize.model.model||
     !enemy->object.view.alias_f0||!gh_enemy_entry_model_has_registered_resource(init->parent_model)||
-    (kind==0x361?!gh_registered_em03_owner361(enemy):
+    (kind==0x361?(!gh_registered_em03_owner361(enemy)&&
+      !(enemy->initialize.model.model.motion_owner&&
+        gh_r702_armed_binding(&enemy->initialize.model.model.motion_owner->b))):
       (enemy->request.dependency_kind!=0x202||enemy->request.object_kind!=0x202||
        word(enemy->object.view.bytes,0x564)!=0x202||word(enemy->object.view.bytes,0x6ec)))||
     (s->room_weapon_drop_stage<3?!gh_registered_equipment_owner(enemy,init,kind):

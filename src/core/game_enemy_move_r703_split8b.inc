@@ -14,7 +14,8 @@ static int r703_em1f_split_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (completed_registered_motion_call(s, 0, 3, 0) && bound_recovery_row(s, 0x3538))
     return 1;
   if (!p[0x2f6] && (!s->substate67_stage || s->substate67_stage == 230) &&
-      completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x3418))
+      completed_registered_motion_call(s, 0, 10, 0) &&
+      (bound_recovery_row(s, 0x3418) || bound_recovery_row(s, 0x3430)))
     return 1;
   return s->substate67_stage == 230 && s->substate67_motion.active &&
          gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, s->runtime.motion, 0x3538,

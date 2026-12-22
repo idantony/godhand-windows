@@ -72,7 +72,15 @@ static void check_stage3_fragments_room(gh_disc *disc,const uint8_t *elf,size_t 
   if(!i){
    C(!o->view.bytes[0x2f4]);uint16_t timer;memcpy(&timer,o->view.bytes+0x610,2);o->view.bytes[0x2f4]=2;gh_om_frame_state denied={0};
    C(!gh_om_frame_bind_runtime(&denied,&runtime)&&!gh_om_frame_bind_environment(&denied,&env));
-   C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1c2da0&&!denied.complete);
+   /* The R703 chair enters 1C2DA0. This fixture deliberately has no break effect.
+    * The other fragment types still stop before the callback. */
+   const uint32_t expected_pc = kind == 0x42f ? 0x306838u : 0x1c2da0u;
+   C(!runtime.break_effect);
+   C(gh_om_frame_move(&denied, &factory, &q, &work, GH_STATIC_BINARY32_REFERENCE, &frontier) ==
+         GH_OBJSTEP_UNSUPPORTED &&
+     frontier == expected_pc && !denied.complete);
+   C(!denied.special_phase && o->view.bytes[0x2f4] == 2);
+   C(timer == 30 && (w(o->view.bytes + 0x610) & 0xffff) == 29);
    o->view.bytes[0x2f4]=0;memcpy(o->view.bytes+0x610,&timer,2);
   }
   gh_om_frame_state frame={0};C(!gh_om_frame_bind_runtime(&frame,&runtime));

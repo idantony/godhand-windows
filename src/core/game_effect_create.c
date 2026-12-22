@@ -832,10 +832,11 @@ static int r804_recoil_effect_birth(const gh_actor_model *model, const gh_title_
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!m || m->b.model != model || !actor || model->root.bytes != actor->bytes ||
       (!gh_r804_lethal_recoil_binding(&m->b) && !gh_em1f_recoil_binding(&m->b) &&
-       !gh_r702_armed_binding(&m->b) && !gh_r702_plain_binding(&m->b) && !gh_r702_em25_binding(&m->b)) || actor->bytes[0x2f6] ||
-      !model->parts_ready || !model->part_count || model->part_count != model->parts_allocated ||
-      !m->bound || !m->complete || !m->sequence_valid || !m->original_call.complete ||
-      !m->original_call.release_previous || m->original_call.model != model ||
+       !gh_r702_armed_binding(&m->b) && !gh_r702_plain_binding(&m->b) && !gh_r702_em25_binding(&m->b) &&
+       !gh_r702_em24_binding(&m->b)) ||
+      actor->bytes[0x2f6] || !model->parts_ready || !model->part_count ||
+      model->part_count != model->parts_allocated || !m->bound || !m->complete || !m->sequence_valid ||
+      !m->original_call.complete || !m->original_call.release_previous || m->original_call.model != model ||
       m->original_call.motion_offset != m->motion.offset ||
       m->original_call.candidate_offset != m->sequence_offset ||
       m->original_call.resource != m->b.resource ||
@@ -2702,50 +2703,35 @@ static int r703_attack_request(const gh_effect_create_call *c, const gh_effect_c
 {
   return b->model && b->model->work == b->work && gh_enemy_r703_attack_effect_request(b->model, c);
 }
-static int r703_attack_member(unsigned member)
+/* 0x77 uses two rows for every attack group, including split (8).
+ * Bind updates to the same group and live EST that were validated on creation. */
+static const uint64_t *r703_attack_hashes(unsigned member)
 {
-  switch (member) {
-  case 8:
-  case 2:
-  case 3:
-  case 4:
-  case 5:
-  case 6:
-  case 7:
-  case 15:
-  case 16:
-  case 12:
-  case 13:
-  case 17:
-  case 18:
-  case 25:
-  case 26:
-    return 1;
-  default:
-    return 0;
-  }
+  static const uint8_t groups[] = {2, 3, 4, 5, 6, 7, 15, 16, 25, 26, 12, 13, 17, 18, 8};
+  static const uint64_t hashes[][2] = {{UINT64_C(0x6370C41FF382005B), UINT64_C(0xCC671CC24595E2D9)},
+                                       {UINT64_C(0x8EA51FB17A8E1003), UINT64_C(0xD0E8AF64EEC8FDF1)},
+                                       {UINT64_C(0x51723AC9B59B5322), UINT64_C(0x1A5160E5D73F6A18)},
+                                       {UINT64_C(0x4E6C125EFB1EF192), UINT64_C(0x4205C9F010176AE8)},
+                                       {UINT64_C(0x112B083F32433372), UINT64_C(0xCA6B6921DE099219)},
+                                       {UINT64_C(0x99559ABECE726479), UINT64_C(0x1DE9F01C324B785F)},
+                                       {UINT64_C(0x9B5ED6A4B3450EAD), UINT64_C(0x5A5D98FEB84C0815)},
+                                       {UINT64_C(0x34A3677911D4A53B), UINT64_C(0x88A4C2A62815ED5B)},
+                                       {UINT64_C(0x08D2ADD88FF98729), UINT64_C(0x057774F675BAE44E)},
+                                       {UINT64_C(0x0134D1AC709971D3), UINT64_C(0x9D3E32C23074DDF8)},
+                                       {UINT64_C(0xC95EB523B49A1947), UINT64_C(0x321D60DD7E9E2037)},
+                                       {UINT64_C(0xB04083C9277A474A), UINT64_C(0x2C85EFC47C487472)},
+                                       {UINT64_C(0x655CDD5691C23CB1), UINT64_C(0x68AB880CE32079D1)},
+                                       {UINT64_C(0x5878D8753D19752D), UINT64_C(0x821F02B174B90285)},
+                                       {UINT64_C(0xa40dc2b5016f3b2c), UINT64_C(0xf24fd9cbc66a1fd3)}};
+  for (unsigned i = 0; i < sizeof(groups); ++i)
+    if (groups[i] == member)
+      return hashes[i];
+  return NULL;
 }
 static int r703_attack_row(const gh_game_effects *owner, unsigned member, gh_effect_view row)
 {
   gh_effect_view est;
-  /*77:8 is the real five-row split group; the attack groups have two. */
-  if (member == 8) {
-    static const uint64_t hashes[5] = {UINT64_C(0x2970b4323f7cbbc6), UINT64_C(0xc4834163b5f9346c),
-                                       UINT64_C(0x598ec299b99994a7), UINT64_C(0x77dc7a5eebebf500),
-                                       UINT64_C(0xeca8b635bd982cbd)};
-    if (!row.bytes || row.size != 0x2f0 || gh_effect_est_at_00306030(owner, 0x77, 8, &est) || !est.bytes ||
-        est.size != 16 + 5 * 0x2f0 || w(est.bytes + 4) != 5)
-      return 0;
-    for (unsigned i = 0; i < 5; i++)
-      if (row.bytes == est.bytes + 16 + i * 0x2f0) {
-        uint64_t hash = UINT64_C(0xcbf29ce484222325);
-        for (unsigned j = 0; j < 0x2f0; j++)
-          hash = (hash ^ row.bytes[j]) * UINT64_C(0x100000001b3);
-        return hash == hashes[i];
-      }
-    return 0;
-  }
-  return r703_attack_member(member) && row.bytes && row.size == 0x2f0 &&
+  return r703_attack_hashes(member) && row.bytes && row.size == 0x2f0 &&
          !gh_effect_est_at_00306030(owner, 0x77, member, &est) && est.bytes && est.size >= 16 + 2 * 0x2f0 &&
          w(est.bytes + 4) == 2 && (row.bytes == est.bytes + 16 || row.bytes == est.bytes + 16 + 0x2f0);
 }
@@ -3627,33 +3613,15 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        return fail(c, 0x306900, GH_EFFECT_UNSUPPORTED);
    c->config_flags = 0;
  } else if (r703_attack_request(c, b)) {
-   static const uint8_t groups[] = {2, 3, 4, 5, 6, 7, 15, 16, 25, 26,12,13,17,18,8};
-   static const uint64_t hashes[][2] = {{UINT64_C(0x6370C41FF382005B), UINT64_C(0xCC671CC24595E2D9)},
-                                        {UINT64_C(0x8EA51FB17A8E1003), UINT64_C(0xD0E8AF64EEC8FDF1)},
-                                        {UINT64_C(0x51723AC9B59B5322), UINT64_C(0x1A5160E5D73F6A18)},
-                                        {UINT64_C(0x4E6C125EFB1EF192), UINT64_C(0x4205C9F010176AE8)},
-                                        {UINT64_C(0x112B083F32433372), UINT64_C(0xCA6B6921DE099219)},
-                                        {UINT64_C(0x99559ABECE726479), UINT64_C(0x1DE9F01C324B785F)},
-                                        {UINT64_C(0x9B5ED6A4B3450EAD), UINT64_C(0x5A5D98FEB84C0815)},
-                                        {UINT64_C(0x34A3677911D4A53B), UINT64_C(0x88A4C2A62815ED5B)},
-                                        {UINT64_C(0x08D2ADD88FF98729), UINT64_C(0x057774F675BAE44E)},
-                                        {UINT64_C(0x0134D1AC709971D3), UINT64_C(0x9D3E32C23074DDF8)},
-                                        {UINT64_C(0xC95EB523B49A1947), UINT64_C(0x321D60DD7E9E2037)},
-                                        {UINT64_C(0xB04083C9277A474A), UINT64_C(0x2C85EFC47C487472)},
-                                        {UINT64_C(0x655CDD5691C23CB1), UINT64_C(0x68AB880CE32079D1)},
-                                        {UINT64_C(0x5878D8753D19752D), UINT64_C(0x821F02B174B90285)},
-                                        {UINT64_C(0xa40dc2b5016f3b2c), UINT64_C(0xf24fd9cbc66a1fd3)}};
-   unsigned group = 0;
-   while (group < sizeof(groups) && groups[group] != c->request.index)
-     group++;
-   if (group == sizeof(groups) || c->count != 2)
+   const uint64_t *hashes = r703_attack_hashes(c->request.index);
+   if (!hashes || c->count != 2)
      return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
    for (unsigned i = 0; i < 2; i++) {
      uint64_t hash = UINT64_C(14695981039346656037);
      const uint8_t *row = entry.bytes + 16 + i * 0x2f0;
      for (unsigned j = 0; j < 0x2f0; j++)
        hash = (hash ^ row[j]) * UINT64_C(1099511628211);
-     if (hash != hashes[group][i])
+     if (hash != hashes[i])
        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
    }
  } else if (r302_attack_request(c, b)) {
@@ -6868,7 +6836,7 @@ static int r804_recoil_effect_emitter(const gh_effect_emitter_view *v, unsigned 
   const gh_actor_motion *motion = v->model ? v->model->motion_owner : NULL;
  if(!m||m->arena_md2_recoil!=(index==2?3:2)||!v->model||!motion||motion->b.model!=v->model||
       (!gh_r804_entry_binding(&motion->b) && !gh_em1f_recoil_effect_resource(v->model) &&
-       !gh_r702_armed_binding(&motion->b) && !gh_r702_plain_binding(&motion->b) && !gh_r702_em25_binding(&motion->b)) ||
+       !gh_r702_armed_binding(&motion->b) && !gh_r702_plain_binding(&motion->b) && !gh_r702_em25_binding(&motion->b) && !gh_r702_em24_binding(&motion->b)) ||
       v->model->root.bytes != v->actor->bytes || v->part != v->model->parts || v->payload[0x1ec] ||
       (w(v->payload + 0x1e8) & ~0x80u))
     return 0;
@@ -11948,10 +11916,19 @@ gh_effect_status gh_effect_create_esp24_initialize_002f7240(gh_game_effects *e,u
  const int em1f=r703_attack_esp_bound(e,&v);
  /* CORE58:39/3A/AE/AF sample 25 positions on part 29. The shorter
   * 68..6B trails use the same two edges with no other model provider. */
- const int street=street_melee_rows(w(p+0x23a)>>16)!=0||r703_attack_esp_bound(e,&v);
- if((street?count!=25:(count!=15&&count!=20))||r[0x18c]!=3||w(r+0x16c)||(em1f?w(r+0x170)!=4u:w(r+0x170)!=0u)||
-    w(r+0x148)||w(p+0x2dc)||w(p+0x2e0)||w(p+0x2d4)!=0x3f800000u||v.parent_emitter<0)
-  return GH_EFFECT_UNSUPPORTED;
+ const int street = street_melee_rows(w(p + 0x23a) >> 16) != 0 || em1f;
+ /* The two authenticated 77:8 trails have different authored lengths. */
+ unsigned samples = 25;
+ if (em1f && e->native->esps[slot].r703_attack == 8) {
+   gh_effect_view est;
+   if (gh_effect_est_at_00306030(e, 0x77, 8, &est) || !est.bytes || est.size < 16 + 2 * 0x2f0)
+     return GH_EFFECT_UNSUPPORTED;
+   samples = r == est.bytes + 16 ? 50u : 45u;
+ }
+ if ((street ? count != samples : (count != 15 && count != 20)) || r[0x18c] != 3 || w(r + 0x16c) ||
+     (em1f ? w(r + 0x170) != 4u : w(r + 0x170) != 0u) || w(r + 0x148) || w(p + 0x2dc) || w(p + 0x2e0) ||
+     w(p + 0x2d4) != 0x3f800000u || v.parent_emitter < 0)
+   return GH_EFFECT_UNSUPPORTED;
  float offset[3],first[4],second[4];uint32_t rgba=0;
  for(unsigned j=0;j<3;j++){
   float authored;memcpy(&authored,r+0x13c+j*4,4);

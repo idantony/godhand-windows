@@ -20,7 +20,10 @@ static int r703_em1f_combo_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   return word(p + 0x2f4) == 0x1600 && !s->substate67_stage &&
          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-         (bound_recovery_row(s, 0x3418) || bound_recovery_row(s, 0x3420) || bound_recovery_row(s, 0x3430));
+         /*2147D0 can choose15/16 before its sidestep MOT ends. The
+          * original343C/3444 C1 remains the caller until this bind. */
+         (bound_recovery_row(s, 0x3418) || bound_recovery_row(s, 0x3420) || bound_recovery_row(s, 0x3430) ||
+          bound_recovery_row(s, 0x343c) || bound_recovery_row(s, 0x3444));
 }
 static unsigned r703_em1f_combo_group(const gh_enemy202_move *s, const uint8_t *p)
 {

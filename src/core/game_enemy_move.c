@@ -3445,6 +3445,9 @@ static int recoil_ground_sample(const gh_enemy202_move *s)
        !gh_enemy_entry_model_has_registered_resource(m->b.model)||invalid_registered_motion_witness(s)||
        (m->flags!=0&&m->flags!=2))return 0;
     if(s->pending_ai_pc==0x24f638&&
+       ((m->b.model->root.bytes[0x2f6]==3&&gh_r702_19_bound_recoil(m))||gh_r702_19_landing_tail(m))&&
+       gh_enemy_late_boss_19_retained(s->enemy,s->player))return 1;
+    if(s->pending_ai_pc==0x24f638&&
        ((m->b.model->root.bytes[0x2f6]==3&&gh_late19_bound_recoil(m))||gh_late19_bound_landing_tail(m))&&
        gh_enemy_late_boss_19_retained(s->enemy,s->player))return 1;
     if(s->pending_ai_pc==0x2508d8)
@@ -4267,7 +4270,9 @@ static int later_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
   const int six_c = s->pending_ai_pc == 0x23c620;
   const int mirrored=e&&e->b.work&&e->b.work->room==0x803&&word(p+0x564)==0x22c&&
     gh_enemy_mixed_matches_runtime(&e->request,0x803,0x22c);
-  if (!e || !e->b.work || !s->enemy || (!six_c && s->pending_ai_pc != 0x23b968) || p[0x2f7] || p[0x17c3]!=mirrored ||
+  if (!e || !e->b.work || !s->enemy || (!six_c && s->pending_ai_pc != 0x23b968) || p[0x2f7] ||
+      (p[0x17c3]!=mirrored&&!(e&&e->b.work&&e->b.work->room==0x804&&
+        gh_r804_entry_binding(&s->runtime.motion->b)&&p[0x17c3]<=1)) ||
       word(p + 0x6ec) || word(p + 0x6f0) || s->enemy->timers.held || s->enemy->timers.room_weapon_handle ||
       s->enemy->timers.room_weapon_factory || s->enemy->timers.room_weapon_stage)
     return 0;
@@ -4320,6 +4325,21 @@ enum { MELEE_FOLLOWUP_STAGE=169, GRAB_FOLLOWUP_STAGE=180 };
 static int r703_em1f_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int em42_attack_owner(const gh_enemy202_move *, const uint8_t *);
 #include "game_enemy_r703_recovery_sound.h"
+#include "game_enemy_r804_recovery_sound.h"
+/*23C5F4/23D3E4: real direct2744E0 recovery tail on EM79. */
+int gh_enemy_r804_recovery_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  if (!m || !q || !m->enemy_entry || !m->motion_owner || !gh_r804_entry_binding(&m->motion_owner->b))
+    return 0;
+  const gh_enemy202_move *s = m->enemy_entry->reaction_move;
+  if (!s || s->runtime.entry != m->enemy_entry || s->runtime.motion != m->motion_owner ||
+      !later_recovery_owner(s, m->root.bytes) || s->substate67_stage != 109 || q != &s->reaction_sound ||
+      q->model != m || q->actor != &m->enemy_entry->object.view || q->bank != 1 || q->other_actor ||
+      q->part || q->argument7 || q->argument8 || q->sequence_owner || q->sequence_record_index ||
+      q->sequence_surface || memcmp(q->sequence_record, (const uint8_t[12]){0}, 12))
+    return 0;
+  return !half(m->root.bytes + 0x424) && (q->program == 10 || q->program == 11);
+}
 /* Original23C5F4/23D3E4 ->2744E0, actual direct reaction call. */
 int gh_enemy_r703_em1f_recovery_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
 {
@@ -14387,8 +14407,13 @@ static int r702_em24_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
   if (r702_em24_attack_pair(s, p))
     return (half(p + 0x3ac) & 0x10u) != 0;
   return (!s->substate67_stage || s->substate67_stage == 160) &&
-         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-         (bound_recovery_row(s, 0x1560) || bound_recovery_row(s, 0x156c) || bound_recovery_row(s, 0x1578));
+         ((completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           /* Retained wait/turn/walk pairs use blend ten. */
+           (bound_recovery_row(s, 0x1560) || bound_recovery_row(s, 0x1568) ||
+            bound_recovery_row(s, 0x1578))) ||
+          /* 2145A4 selects1594/1598 for this dependency;2146C0 binds
+           * blend five/release, then2146F0 can choose21A538 directly. */
+          (completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) && bound_recovery_row(s, 0x1594)));
 }
 
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)

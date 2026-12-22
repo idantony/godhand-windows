@@ -11,7 +11,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = e->object.view.bytes;
   if (!p || e->object.view.size < 0x1978 || m->b.model != model || model->motion_owner != m ||
-      !gh_r702_native_binding(&m->b) || p[0x622] || p[0x17b8] != (gh_r702_em25_binding(&m->b) ? 1u : 2u) ||
+      !gh_r702_native_binding(&m->b) || p[0x622] || p[0x17b8] != ((gh_r702_em25_binding(&m->b)||gh_r702_plain_binding(&m->b)) ? 1u : 2u) ||
       p[0x17bd] < 1 || p[0x17bd] > 2 || p[0x17c3] > 1 || !owned_reaction_invocation(enemy) ||
       m->start_frame_bits || m->flags != 2u * p[0x17c3] || word(p + 0x6e4) || word(p + 0x6e8) ||
       word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704) || word(p + 0x708) ||
@@ -19,6 +19,17 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
       enemy->timers.room_weapon_stage || enemy->timers.room_weapon_drop_stage)
     return 0;
   const uint8_t *r = e->resource.bytes;
+  if (gh_r702_em24_binding(&m->b)) {
+    if (enemy->timers.held || m->blend_frames != 10)
+      return 0;
+    static const unsigned rows[] = {0x1560, 0x1568, 0x1578, 0x1610, 0x18c4, 0x18d0};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+      if (m->motion.offset == word(r + rows[i]) &&
+          (m->sequence_offset == word(r + rows[i] + 4) ||
+           (i >= 3 && m->sequence_offset == word(r + rows[i] + 8))))
+        return 1;
+    return 0;
+  }
   if (gh_r702_em25_binding(&m->b))
     return !enemy->timers.held && gh_r702_em25_pair(m);
   if (gh_r702_armed_binding(&m->b)) {
@@ -48,6 +59,14 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes, *r = enemy->entry.resource.bytes;
   const gh_actor_motion *m = &enemy->motion.motion;
+  if (gh_r702_em24_binding(&m->b)) {
+    if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7] > 1)
+      return 0;
+    if (!p[0x2f6])
+      return 1;
+    return m->motion.offset == word(r + 0x1610) || m->motion.offset == word(r + 0x18c4) ||
+           m->motion.offset == word(r + 0x18d0);
+  }
   if (gh_r702_armed_binding(&m->b)) {
     if (half(p + 0x2f4) != 0x1600 || p[0x2f7])
       return 0;
