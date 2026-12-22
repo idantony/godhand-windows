@@ -275,10 +275,30 @@ gh_player_target_status gh_enemy_target_position_bound(const gh_player_target_bi
 {
  if(!b||!b->enemy_joint||!view||!view->bytes||view->size<0x168c||!out||
     view->original_vtable214!=0x4479c8||
-    (w(view->bytes+0x564)!=0x264&&w(view->bytes+0x564)!=0x26a))
+    (w(view->bytes+0x564)!=0x264&&w(view->bytes+0x564)!=0x265&&w(view->bytes+0x564)!=0x26a))
   return gh_enemy_target_position_00275978(view,out);
  float player[3],selected[3];
  if(!b->player||!point(b->player,player)||!point(view,selected))return GH_PLAYER_TARGET_ARGUMENT;
+ /* 275AC0: EM65 takes part 2 in X/Z and preserves the actor root Y.
+  * A linked 744 actor has a separate part-3 comparison at 275B20;
+  * retain that frontier until its typed owner can be resolved. */
+ if (w(view->bytes + 0x564) == 0x265) {
+   if (w(view->bytes + 0x744))
+     return GH_PLAYER_TARGET_UNSUPPORTED;
+   if (view->bytes[0x2b4] > 2) {
+     float joint[3];
+     gh_player_target_status status = b->enemy_joint(b->context, view, 2, joint);
+     if (status)
+       return status;
+     if (!isfinite(joint[0]) || !isfinite(joint[2]) || !isfinite(selected[1]))
+       return GH_PLAYER_TARGET_NUMERIC;
+     selected[0] = joint[0];
+     selected[2] = joint[2];
+   }
+   memcpy(view->bytes + 0x1680, selected, sizeof(selected));
+   memcpy(out, selected, sizeof(selected));
+   return GH_PLAYER_TARGET_OK;
+ }
  /* 275BAC uses the head, then any flagged arm targets in order.
   * The later valid point replaces the earlier one regardless of distance. */
  if(w(view->bytes+0x564)==0x26a){

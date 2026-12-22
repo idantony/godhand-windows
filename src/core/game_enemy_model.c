@@ -112,35 +112,37 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
   (dependency==authored_dependency||(s->stage&&dependency==exchanged_dependency));
  if(exchange)dependency=authored_dependency;
  unsigned occurrence;
- if((kind!=0x220&&kind!=0x202&&!(kind==0x204&&work->room==0x103)&&
-          !(kind==0x201&&(work->room==0x200||work->room==0x205))&&!(kind==0x205&&work->room==0x204)&&
-          !(kind==0x208&&work->room==0x201)&&!(kind==0x206&&work->room==0x203)&&
-          !(kind==0x20b&&(work->room==0x300||work->room==0x304))&&
-          !(kind==0x278&&work->room==0x303&&(dependency==0x278||dependency==0x20f))&&
-          !(kind==0x252&&work->room==0x302&&dependency==0x252)&&
-          !gh_late_boss_pair(work->room,kind,dependency)&&
-          !(kind==0x20c&&work->room==0x206)&&
-          !(kind==0x20a&&(work->room==0x402||work->room==0x404||work->room==0x405||
-             (work->room==0x408&&(dependency==0x240||dependency==0x21d))))&&
-          !(kind==0x210&&work->room==0x400)&&
-          !stage5_model_row(root,work)&&
-          !(kind==0x20e&&work->room==0x500)&&
-          !(kind==0x20d&&(work->room==0x600||work->room==0x601))&&
-          !(kind==0x209&&(work->room==0x600||work->room==0x604||work->room==0x702))&&
-          !(kind==0x21e&&work->room==0x702)&&
-          !(kind==0x21f&&dependency==0x21f&&work->room==0x703&&
-            !word(root->bytes,0x1644)&&!word(root->bytes,0x164c)&&
-            !root->bytes[0x1650]&&!root->bytes[0x1651])&&
-          !(kind==0x276&&work->room==0x700)&&
-          !(kind==0x242&&work->room==0x607)&&
-          !(kind==0x21d&&work->room==0x701)&&
-          !(kind==0x225&&(work->room==0x604||work->room==0x606))&&
-          !(kind==0x214&&work->room==0x608&&
-            (dependency==0x20a||dependency==0x20c||dependency==0x20d||dependency==0x247))&&
-          !(kind==0x203&&((work->room==0x104&&dependency==0x250)||
-             (work->room==0x202&&(dependency==0x251||dependency==0x205)))))||
-     gh_enemy_model_occurrence_002ddea0(kind,dependency,&occurrence)){
-  s->frontier=0x2ddea0;return GH_ACTOR_MODEL_UNSUPPORTED;
+ if ((kind != 0x220 && kind != 0x202 && !(kind == 0x204 && work->room == 0x103) &&
+      !(kind == 0x201 && (work->room == 0x200 || work->room == 0x205)) &&
+      !(kind == 0x205 && work->room == 0x204) && !(kind == 0x208 && work->room == 0x201) &&
+      !(kind == 0x206 && work->room == 0x203) &&
+      !(kind == 0x20b && (work->room == 0x300 || work->room == 0x304)) &&
+      !(kind == 0x278 && work->room == 0x303 && (dependency == 0x278 || dependency == 0x20f)) &&
+      !(kind == 0x252 && work->room == 0x302 && dependency == 0x252) &&
+      !gh_late_boss_pair(work->room, kind, dependency) && !(kind == 0x20c && work->room == 0x206) &&
+      !(kind == 0x20a && (work->room == 0x402 || work->room == 0x404 || work->room == 0x405 ||
+                          (work->room == 0x408 && (dependency == 0x240 || dependency == 0x21d)))) &&
+      !(kind == 0x210 && work->room == 0x400) && !stage5_model_row(root, work) &&
+      !(kind == 0x20e && work->room == 0x500) &&
+      !(kind == 0x20d && (work->room == 0x600 || work->room == 0x601)) &&
+      !(kind == 0x209 && (work->room == 0x600 || work->room == 0x604 || work->room == 0x702)) &&
+      !(kind == 0x21e && work->room == 0x702) &&
+      !(kind == 0x265 && dependency == 0x265 && work->room == 0x704 && resource->kind == 0x265 &&
+        resource->file_extent_known && resource->file_extent == 2102208u &&
+        resource->file_extent <= resource->size && word(root->bytes, 0x1644) == 0x440a0000u &&
+        !word(root->bytes, 0x164c) && !root->bytes[0x1650] && !root->bytes[0x1651]) &&
+      !(kind == 0x21f && dependency == 0x21f && work->room == 0x703 && !word(root->bytes, 0x1644) &&
+        !word(root->bytes, 0x164c) && !root->bytes[0x1650] && !root->bytes[0x1651]) &&
+      !(kind == 0x276 && work->room == 0x700) && !(kind == 0x242 && work->room == 0x607) &&
+      !(kind == 0x21d && work->room == 0x701) &&
+      !(kind == 0x225 && (work->room == 0x604 || work->room == 0x606)) &&
+      !(kind == 0x214 && work->room == 0x608 &&
+        (dependency == 0x20a || dependency == 0x20c || dependency == 0x20d || dependency == 0x247)) &&
+      !(kind == 0x203 && ((work->room == 0x104 && dependency == 0x250) ||
+                          (work->room == 0x202 && (dependency == 0x251 || dependency == 0x205))))) ||
+     gh_enemy_model_occurrence_002ddea0(kind, dependency, &occurrence)) {
+   s->frontier = 0x2ddea0;
+   return GH_ACTOR_MODEL_UNSUPPORTED;
  }
  if(!exchange&&(dependency==0x200||dependency==0x202||dependency==0x203)&&(word(root->bytes,0x164c)&1)){
   s->frontier=0x149ad8;return GH_ACTOR_MODEL_UNSUPPORTED;

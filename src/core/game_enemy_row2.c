@@ -1,5 +1,6 @@
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
+#include "game_enemy_r704.h"
 #include <string.h>
 
 /* 2600E0 retains resource 220 but submits dependency 221 at rank five. */
@@ -585,6 +586,7 @@ unsigned gh_enemy_appearance24_offset_0020fec8(unsigned dependency)
   case 0x225:
   case 0x24d:
     return 0x1450;
+  case 0x20d: /* 433400[20D-202] ->20FF54. */
   case 0x245:
   case 0x246:
     return 0xbcc;

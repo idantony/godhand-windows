@@ -429,6 +429,9 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                    entry.enemy202->entry.request.dependency_kind <= 0x274) ||
                   entry.enemy202->entry.request.dependency_kind == 0x244 ||
                   entry.enemy202->entry.request.dependency_kind == 0x21c)) ||
+                /* 42C800[265-208] -> 202148 drops BD before 208858. */
+                (r200_live&&kind==0x265&&dependency==kind&&entry.enemy202->entry.b.work->room==0x704&&
+                 gh_enemy_stage7_is_cem00_entry(&entry.enemy202->entry.request,0x704)) ||
                 late_boss_owner(&entry, kind) ||
                 (r200_live && dependency == 0x246 &&
                  entry.enemy202->entry.request.dependency_kind == 0x246 &&

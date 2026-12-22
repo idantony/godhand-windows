@@ -30,6 +30,7 @@ typedef struct {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_enemy_hp hp;gh_
 int gh_enemy_r202_reaction_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r302_square_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r302_attack_effect_request(const gh_actor_model *,const gh_effect_create_call *);
+int gh_enemy_r703_attack_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 int gh_enemy_r302_death_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 /* Supportedoriginal202/20A weaponlessappearance0/3 initialization. Genuine
  * originalactor isreturned ONLYafter2022D0 originalbool1. Everyunknowncallee

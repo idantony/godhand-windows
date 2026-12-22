@@ -1,0 +1,49 @@
+#ifndef GH_ENEMY_R704_H
+#define GH_ENEMY_R704_H
+#include "game_enemy_entry.h"
+#include "game_actor_motion.h"
+#include <string.h>
+static inline int gh_enemy_r704_is_265_entry(const gh_enemy_request *r, uint16_t room)
+{
+  return r && room == 0x704 && r->object_kind == 0x265 && r->dependency_kind == 0x265 && !r->entry_number &&
+         !r->appearance && !r->dependency_flags && r->flags == 0x440a0000u;
+}
+static inline int gh_enemy_r704_model(const gh_actor_model *m)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  return e && m->work && m->work == e->b.work && gh_enemy_r704_is_265_entry(&e->request, m->work->room) &&
+         m == &e->initialize.model.model && m->root.bytes == e->object.view.bytes &&
+         e->resource.kind == 0x265 && e->resource.file_extent_known &&
+         e->resource.file_extent == 2102208u && gh_enemy_entry_model_has_registered_resource(m);
+}
+static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                           size_t candidate, uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!b || !gh_enemy_r704_model(b->model) || b->work != b->model->work || start ||
+      (blend != 0 && blend != 10) || flags || b->borrowed_resource_owner || b->borrowed_resource_handle ||
+      b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_snapshot_known)
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  uint16_t state;
+  memcpy(&state, p + 0x2f4, 2);
+  if (b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent || p[0x2f6] > 3 ||
+      p[0x2f7] || p[0x17c3] || (state != 0x100 && state != 0x300 && state != 0x600 && state != 0x6b00) ||
+      (state == 0x6b00 && p[0x2f6] > 1) || (blend == 0 && (state != 0x100 || p[0x2f6] != 0)))
+    return 0;
+  uint32_t wait_flags;
+  memcpy(&wait_flags, p + 0x16d4, 4);
+  if (state == 0x600) {
+    uint32_t pair[3];
+    memcpy(pair, b->resource + 0x3734, sizeof(pair));
+    return p[0x2f6] <= 1 && blend == 10 && motion == pair[0] &&
+           (candidate == pair[1] || candidate == pair[2]);
+  }
+  const unsigned row = state == 0x6b00                   ? ((wait_flags & 0x20000000u) ? 0x3770 : 0x372c)
+                       : state == 0x300 && p[0x2f6] >= 2 ? 0x3734
+                                                         : 0x3724;
+  uint32_t pair[2];
+  memcpy(pair, b->resource + row, sizeof(pair));
+  return motion == pair[0] && candidate == pair[1];
+}
+#endif

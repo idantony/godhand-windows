@@ -1,4 +1,5 @@
 #include "../core/game_enemy_entry.h"
+#include "../core/game_enemy_r704.h"
 #include "../core/game_actor_motion_r406_ranged.h"
 #include "../core/game_actor_motion_r203_shield_catch.h"
 #include "../core/game_enemy_row2.h"
@@ -2510,6 +2511,21 @@ static gh_r100_script_status room_program_se_handle(gh_game_services *s,int16_t 
      scene->control,s->b.boot_elf,s->b.boot_elf_bytes);
  if(!status)status=gh_se_voice_bind_origin_seh(s->b.voices,scene->seh.bytes,scene->seh.size);
  uint32_t handle=0;
+ /* R702 2:BE has one alternate (SES+21). Consume one 31CFE0
+  * draw before resolving the mono AFD pair and waiting on its handle. */
+ if (!status && s->b.work && s->b.work->room == 0x702 && program == 0xbe) {
+   uint8_t entry[48];
+   uint32_t choice;
+   if (gh_audio_get_program(s->b.audio_registry, 2, program, 0, entry) != GH_AUDIO_OK || entry[0x21] != 1) {
+     *frontier = 0x374cb8;
+     return GH_R100_SCRIPT_UNSUPPORTED;
+   }
+   if (!s->b.init || gh_game_mt_next_0030f348(&s->b.init->random, &choice)) {
+     *frontier = 0x31cfe0;
+     return GH_R100_SCRIPT_CALLEE;
+   }
+   program = (int16_t)(program + (choice & 1));
+ }
  if(!status)status=gh_se_voice_request_origin(s->b.voices,2,program,-1,-1,0,0,&handle);
 #ifdef GH_NATIVE_STARTUP_QA
  if(s->qa_r105_exit_fixture&&s->b.work->room==0x105)
@@ -14623,6 +14639,24 @@ static gh_player_target_status player_enemy_joint(void *context,const gh_title_p
 {
  gh_game_services *s=context;gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};
  uint32_t handle=0;
+ /* 275AC0 requests EM65's registered native part 2.  Keep the
+  * established EM64/EM6A joint paths and their indices independent. */
+ if (s && s->b.work && s->b.work->room == 0x704) {
+   if (!s->enemies || !s->b.init || !out || !target || !target->bytes || target->size < 0x186c ||
+       index != 2 || target->bytes[0x1651] || u32(target->bytes + 0x564) != 0x265 ||
+       gh_enemy_manager_get_00290868(s->b.init, 0, &actor) || !actor ||
+       actor->view.bytes != target->bytes || actor->view.alias_f0 != target->alias_f0 ||
+       gh_enemy_ems_handle_for_actor(s->enemies, actor, &handle) || !handle ||
+       gh_enemy_ems_live_at(s->enemies, handle, &live) || live.actor != actor ||
+       !gh_enemy_r704_model(live.model) || live.model->root.bytes != target->bytes ||
+       live.model->part_count != target->bytes[0x2b4])
+     return GH_PLAYER_TARGET_UNSUPPORTED;
+   const gh_actor_part *part = NULL;
+   if (gh_actor_model_part_at(live.model, index, &part) || !part || !part->alias_f0)
+     return GH_PLAYER_TARGET_UNSUPPORTED;
+   memcpy(out, part->alias_f0, 3 * sizeof(float));
+   return GH_PLAYER_TARGET_OK;
+ }
  if(!s||!s->b.work||(s->b.work->room!=0x602&&s->b.work->room!=0x801)||!s->enemies||!out||!target||!target->bytes||
     target->size<0x186c||target->bytes[0x1651]||
     u32(target->bytes+0x564)!=(s->b.work->room==0x801?0x26au:0x264u)||

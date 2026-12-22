@@ -1,6 +1,7 @@
 #include "game_enemy_entry_tail.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
+#include "game_enemy_r704.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
@@ -171,6 +172,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
     s->frontier=0x1fece0;return GH_ACTOR_MODEL_UNSUPPORTED;
    }
   }
+  #include "game_enemy_r704_companions.inc"
   s->original_counter=word(e->b.init->enemies,0x55c);put(e->b.init->enemies,0x55c,s->original_counter+UINT32_C(1));put(p,0x17d0,s->original_counter);
   /* 200/202/203 keep the spawn-counter scale from 42CCE0. 20A and 20F overwrite it. */
   static const uint32_t scales[]={0x3f851eb8,0x3f88f5c3,0x3f87ae14,0x3f8ccccd,

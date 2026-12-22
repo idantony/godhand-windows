@@ -1,6 +1,7 @@
 #include "game_enemy_behavior.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
+#include "game_enemy_r704.h"
 #include <string.h>
 static uint32_t word(const uint8_t *p,size_t offset){uint32_t value;memcpy(&value,p+offset,4);return value;}
 gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s,gh_enemy_timers*timers){
@@ -90,6 +91,11 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
       if (runtime_dependency == rows[i].dependency)
         memcpy(p + 0x17b8, rows[i].selectors, 6);
   }
+  if (gh_enemy_r704_model(&e->initialize.model.model)) {
+    /* Six tables have distinct lower bounds:202,204,200,204,20F,200. */
+    const uint8_t selectors[6] = {0, 0, 0, 0, 0, 2};
+    memcpy(p + 0x17b8, selectors, 6);
+  }
   /* 2064FC indexes six dependency switches, independent of MD occurrence. */
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late)memcpy(p+0x17b8,late->selectors,sizeof(late->selectors));
@@ -142,7 +148,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
  }
  if (s->stage == 1) {
    unsigned room = (uint16_t)e->b.work->room;
-   if (room >= 0x803 && room <= 0x805 && !gh_enemy_mixed_is_cem00_entry(&e->request, room)) {
+   if (room >= 0x803 && room <= 0x805 && !gh_enemy_mixed_is_cem00_entry(&e->request, room) &&
+       !(room==0x804&&dependency==0x279&&gh_late_boss_placement(&e->request,room))) {
      s->frontier = 0x274140;
      return GH_ACTOR_MOTION_UNSUPPORTED;
    }
@@ -252,7 +259,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
        uint32_t flags = word(p, 0x16d4) | 0x1000u;
        memcpy(p + 0x16d4, &flags, 4);
      }
-     speed = dependency == 0x275   ? 0x3f99999a
+     speed = dependency == 0x279 ? 0x40800000  /* 206C98, no rank product */
+             : dependency == 0x275   ? 0x3f99999a
              : dependency == 0x256 ? (level == 8 ? 0x3fc00000 : 0x3f4ccccd)
                                    : 0x3f800000;
    }
@@ -262,6 +270,11 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
      speed = 0x3f800000;
    if (r104_boss && dependency == 0x251 && !((const uint8_t *)e->b.work)[0x5b1])
      speed = 0x40133333;
+   if (gh_enemy_r704_model(&e->initialize.model.model)) {
+     uint32_t flags = word(p, 0x16d4) | 0x1000u;
+     memcpy(p + 0x16d4, &flags, 4);
+     speed = 0x3f800000u; /*42F5B0[265-200]->206C50, no rank product.*/
+   }
    memcpy(p + 0x76c, &speed, 4);
    s->stage = 2;
  }

@@ -6,6 +6,7 @@
 #include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r302_square.h"
 #include "game_actor_motion_r401_wait.h"
+#include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_r801_wait.h"
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a29.h"
@@ -2328,7 +2329,9 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   if (!e || !b->work || m->work != b->work || m != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(m) ||
-      !((b->work->room == 0x701 && e->request.object_kind == 0x21d && e->request.dependency_kind == 0x225 &&
+      !((b->work->room==0x702&&e->request.object_kind==0x21e&&
+         gh_enemy_stage7_is_cem00_entry(&e->request,0x702)) ||
+        (b->work->room == 0x701 && e->request.object_kind == 0x21d && e->request.dependency_kind == 0x225 &&
          gh_enemy_stage7_is_cem00_entry(&e->request, 0x701)) ||
         (b->work->room == 0x607 && e->request.object_kind == 0x242 &&
          gh_enemy_stage6_is_cem00_entry(&e->request, 0x607)) ||
@@ -2349,12 +2352,38 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 }
 
 #include "game_actor_motion_mixed_app35.h"
+#include "game_enemy_r704.h"
+
+static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
+                                       uint32_t start, unsigned blend, uint16_t flags)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work->room != 0x703 || m->work != b->work ||
+      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) || e->request.dependency_kind != 0x21f ||
+      m != &e->initialize.model.model || !gh_enemy_entry_model_has_registered_resource(m) ||
+      !m->root.bytes || m->root.size < 0x17c4 || e->object.view.bytes != m->root.bytes ||
+      half(m->root.bytes + 0x2f4) != 0x1500 || m->root.bytes[0x2f6] > 1 || m->root.bytes[0x2f7] ||
+      m->root.bytes[0x17c3] > 1 || flags != 2u * m->root.bytes[0x17c3] || start || blend != 10 ||
+      b->borrowed_resource_owner || b->borrowed_resource_handle || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->resource_bytes < 0x35b8)
+    return 0;
+  static const unsigned rows[] = {0x3514, 0x3520, 0x352c, 0x3564, 0x35ac};
+  for (unsigned i = 0; i < 5; i++) {
+    const uint8_t *r = b->resource + rows[i];
+    if (motion == rd(r) && (sequence == rd(r + 4) || sequence == rd(r + 8)))
+      return 1;
+  }
+  return 0;
+}
 
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(r703_em1f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_app35_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2460,6 +2489,35 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return gh_r801_a1_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&(b->model->root.bytes[0x2f5]==0x6b||b->model->root.bytes[0x2f5]==0x6c))
   return gh_r801_wait_parameters(b,motion,candidate,start,blend,flags);
+ if (gh_r804_entry_binding(b)) {
+   const uint8_t *p = b->model->root.bytes;
+   if ((half(p + 0x2f4) == 0x6b00 || half(p + 0x2f4) == 0x6c00) && p[0x2f6] <= 1 && !p[0x2f7] &&
+       !p[0x17c3] && !start && blend == 10 && !flags) {
+     for (size_t row = 0x2084; row <= 0x209c; row += 8)
+       if (motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4))
+         return 1;
+     return 0;
+   }
+   if (half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !start && blend == 10 &&
+       !flags)
+     return gh_em79_attack_pair(b, motion, candidate);
+   if (!p[0x2f4] && (p[0x2f5] == 5 || p[0x2f5] == 6) && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] &&
+       !start && blend == 10 && !flags) {
+     const unsigned row = p[0x2f5] == 5 ? 0x1fb8 : 0x1fc8;
+     return motion == gh_r804_entry_word(b->resource + row) &&
+            candidate == gh_r804_entry_word(b->resource + row + 4);
+   }
+   if (!p[0x2f4] && !p[0x2f5] && p[0x2f6] <= 3 && !p[0x2f7] && !p[0x17c3] && !start && blend == 10 &&
+       !flags) {
+     for (size_t row = 0x1fb0; row <= 0x1fb8; row += 8)
+       if (motion == gh_r804_entry_word(b->resource + row) &&
+           candidate == gh_r804_entry_word(b->resource + row + 4))
+         return 1;
+     return 0;
+   }
+ }
+ if (gh_r804_entry_binding(b) && b->model->root.bytes[0x2f5] == 0x98)
+   return gh_r804_entry_parameters(b, motion, candidate, start, blend, flags);
  if(gh_r401_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x96)
   return gh_r401_wait_parameters(b,motion,candidate,start,blend,flags);
  if(b->work&&b->work->room==0x203&&b->model->root.bytes&&b->model->root.size>0x17c3&&

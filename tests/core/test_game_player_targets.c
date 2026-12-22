@@ -39,6 +39,19 @@ static gh_player_target_status query_em6a(void *ctx,const gh_title_player_view *
  out[0]=(float)i;out[1]=700;out[2]=1;
  return GH_PLAYER_TARGET_OK;
 }
+static gh_player_target_status query_em65(void *ctx, const gh_title_player_view *v, unsigned i,
+                                          float out[3])
+{
+  unsigned *calls = ctx;
+  C(i == 2 && v->bytes[0x2b4] > 2);
+  ++*calls;
+  if (*calls == 3)
+    return GH_PLAYER_TARGET_UNSUPPORTED;
+  out[0] = 12;
+  out[1] = 700;
+  out[2] = -8;
+  return GH_PLAYER_TARGET_OK;
+}
 static void test_em64_target(void){
  uint8_t pl[0x180]={0},enemy[0x186c]={0};
  gh_title_player_view player={.bytes=pl,.size=sizeof(pl),.alias_f0=pl+0xb0};
@@ -62,6 +75,28 @@ static void test_em64_target(void){
  enemy[0x2b4]=4;
  C(!gh_enemy_target_position_bound(&b,&view,out)&&scene.calls==7&&!memcmp(out,root,12));
  b.enemy_joint=NULL;
+ C(gh_enemy_target_position_bound(&b, &view, out) == GH_PLAYER_TARGET_UNSUPPORTED);
+ /* ELF 275AC0..275B28: EM65 part 2, actor-root height, no child. */
+ put(enemy + 0x564, 0x265);
+ unsigned em65_calls = 0;
+ b.context = &em65_calls;
+ b.enemy_joint = query_em65;
+ enemy[0x2b4] = 3;
+ C(!gh_enemy_target_position_bound(&b, &view, out) && em65_calls == 1);
+ const float em65_expected[3] = {12, 9, -8};
+ C(!memcmp(out, em65_expected, 12) && !memcmp(enemy + 0x1680, out, 12));
+ C(!memcmp(view.alias_f0, root, 12));
+ enemy[0x2b4] = 2;
+ C(!gh_enemy_target_position_bound(&b, &view, out) && em65_calls == 1 && !memcmp(out, root, 12));
+ enemy[0x2b4] = 3;
+ C(!gh_enemy_target_position_bound(&b, &view, out) && em65_calls == 2);
+ C(gh_enemy_target_position_bound(&b, &view, out) == GH_PLAYER_TARGET_UNSUPPORTED);
+ C(!memcmp(out, em65_expected, 12) && !memcmp(enemy + 0x1680, out, 12));
+ put(enemy + 0x744, 1);
+ C(gh_enemy_target_position_bound(&b, &view, out) == GH_PLAYER_TARGET_UNSUPPORTED && em65_calls == 3);
+ C(!memcmp(out, em65_expected, 12) && !memcmp(enemy + 0x1680, out, 12));
+ put(enemy + 0x744, 0);
+ b.enemy_joint = NULL;
  C(gh_enemy_target_position_bound(&b,&view,out)==GH_PLAYER_TARGET_UNSUPPORTED);
  put(enemy+0x564,0x26a);
  b.enemy_joint=query_em6a;

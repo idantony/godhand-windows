@@ -35,11 +35,20 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
 
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
- const gh_late_boss*b=late_boss_choice_family(s,p);if(!b)return 0;
- return s->pending_ai_pc==0x211c08&&s->substate67_stage==46&&
-    !half(p+0x2f4)&&p[0x2f6]<=3&&!p[0x2f7]&&
-    completed_registered_motion_call(s,0,10,0)&&
-    (bound_recovery_row(s,b->first)||bound_recovery_row(s,b->dependency==0x256?0x25dc:b->first+8));
+  if (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && s->enemy &&
+      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+      gh_r804_entry_binding(&s->runtime.motion->b) && s->runtime.entry->object.view.bytes == p &&
+      !word(p + 0x6ec) && !word(p + 0x6f0) && !half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] &&
+      !p[0x17c3] && completed_registered_motion_call(s, 0, 10, 0) &&
+      (bound_recovery_row(s, 0x1fb0) || bound_recovery_row(s, 0x1fb8)))
+    return 1;
+  const gh_late_boss *b = late_boss_choice_family(s, p);
+  if (!b)
+    return 0;
+  return s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3 &&
+         !p[0x2f7] && completed_registered_motion_call(s, 0, 10, 0) &&
+         (bound_recovery_row(s, b->first) ||
+          bound_recovery_row(s, b->dependency == 0x256 ? 0x25dc : b->first + 8));
 }
 
 static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)

@@ -133,6 +133,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         gh_enemy_stage2_is_cem00_entry(&runtime->entry->request,work->room)&&
         runtime->entry->request.dependency_kind==dependency&&registered_motion(runtime)&&
         registered_own_motion_resource(s);
+    const int r704_wait =
+        !substate6c && gh_enemy_r704_model(motion->b.model) && !held && !room_weapon && !word(p + 0x6ec) &&
+        !p[0x2f7] && !p[0x17c3] && registered_motion(runtime) && registered_own_motion_resource(s) &&
+        (!p[0x2f6] || bound_recovery_row(s, (word(p + 0x16d4) & 0x20000000u) ? 0x3770 : 0x372c));
+    if (r704_wait && word(p + 0x744))
+      return stop(s, 0x27ea50, GH_ACTOR_MOTION_UNSUPPORTED);
     const int r400_wait=registered_r400_wait(s,p);
     const int shield_wait=registered_r203_shield_wait(s,p);
     const int late_wait=late_boss_wait_owner(s,p);
@@ -141,7 +147,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r206_recovery=registered_r206_6b_recovery(s,p);
     const int later_recovery=later_recovery_owner(s,p);
     const int known_recovery_variant =
-        later_recovery || late_wait || r202_wait || r206_recovery || r203_partner || r203_em0b ||
+        r704_wait || later_recovery || late_wait || r202_wait || r206_recovery || r203_partner || r203_em0b ||
         em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
         r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery || r105 ||
         r102_em00_6b || r102_em03_6b || em50_recovery || em27_recovery || r102_em00_6c || r102_armed_6c ||
@@ -154,7 +160,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     if(scenery_recovery||shared_recovery||r206_recovery||r202_wait)s->substate67_phase=0x6b;
     if(md2_wait)s->substate67_phase=substate6c?0x6c:0x6b;
-    if(later_recovery||r400_wait||shield_wait)s->substate67_phase=substate6c?0x6c:0x6b;
+    if(r704_wait||later_recovery||r400_wait||shield_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         if(p[0x2f6]>1)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -164,13 +170,16 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
         const unsigned fixed_row =
+            r704_wait ? ((word(p+0x16d4)&0x20000000u)?0x3770:0x372c) :
             later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206 ||
                                (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207)
                 ? later_recovery_row(dependency, substate6c, 0)
                 : 0;
         const size_t required =
             fixed_row        ? fixed_row + 8
-            : later_recovery ? (dependency == 0x20e                                       ? 0x2fd4
+            : later_recovery ? (dependency == 0x279 ? 0x20a4
+                                : dependency == 0x21f ? 0x35c8
+                                : dependency == 0x20e                                       ? 0x2fd4
                                 : (dependency == 0x213 || dependency == 0x217)            ? 0x2fb4
                                 : later_recovery_row(dependency, substate6c, 0) == 0x13f0 ? 0x13f8
                                                                                           : 0x3f4)
@@ -201,7 +210,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if (!fixed_row && !(late_wait && dependency == 0x264) && !boss && !r203_partner && !r202_wait &&
             !em52_wait && !r101_em0f && gh_game_mt_next_0030f348(&runtime->entry->b.init->random, &random))
           return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-        if(later_recovery)s->reaction_resource_offset=(uint16_t)later_recovery_row(dependency,substate6c,random);
+        if(r704_wait)s->reaction_resource_offset=(uint16_t)fixed_row;
+        else if(later_recovery)s->reaction_resource_offset=(uint16_t)later_recovery_row(dependency,substate6c,random);
         else if(r400_wait||shield_wait){s->reaction_resource_offset=(uint16_t)((random&1u)?0x13e8:0x13f0);}
         else if(late_wait){
             /* EM60, 23BFB0/23CE38. Both tables use two low bits of one draw. */
@@ -285,7 +295,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 /* Arena EM03 and the twins (43AF28/2C -> 23C92C) reach
                  * 23D134 with t1=0. 2A85B8 releases the old SEQ. */
                 /* 23C348 and23D13C both pass t1=0 for dep0250/0251. */
-                !(later_recovery && gh_enemy_mixed_is_cem00_entry(&runtime->entry->request,work->room)) &&
+                !r704_wait && !(later_recovery && gh_enemy_mixed_is_cem00_entry(&runtime->entry->request,work->room)) &&
                 (em50_recovery || boss || (arena && r103_arena_em03(runtime->entry)) || unarmed_em00 ||
                     em0c_6c || devil || md2_wait || exchanged_6c ||
                     !(r200_recovery || r204_carrier || common_6b || r101_em00_recovery || r101_em02_6b ||
@@ -367,14 +377,17 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             memcpy(&request->program,&program,sizeof(program));
         }
         uint32_t handle;
-        if(r400_wait||shield_wait||r202_wait||late_wait||(later_recovery&&(work->room==0x506||work->room==0x603||work->room==0x607||work->room==0x803))){
-            if(runtime->entry->reaction_move)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);
-            runtime->entry->reaction_move=s;
+        if (r400_wait || shield_wait || r202_wait || late_wait ||
+            (later_recovery && (work->room == 0x506 || work->room == 0x603 || work->room == 0x607 ||
+                                work->room == 0x702 || work->room == 0x803))) {
+          if (runtime->entry->reaction_move)
+            return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+          runtime->entry->reaction_move = s;
         }
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,request,&handle,&pc);
         if (r400_wait || shield_wait || r202_wait || late_wait ||
             (later_recovery &&
-             (work->room == 0x506 || work->room == 0x603 || work->room == 0x607 || work->room == 0x803)))
+             (work->room == 0x506 || work->room == 0x603 || work->room == 0x607 || work->room == 0x702 || work->room == 0x803)))
           runtime->entry->reaction_move = NULL;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->substate67_stage=5;

@@ -57,6 +57,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x205:case 0x206:case 0x208:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
    case 0x209:case 0x21f:first=0x3418;break; /*203840.*/
+   case 0x265:first=0x3724;break; /*42D64C ->2037DC.*/
    case 0x210:first=0xfbc;break; /*203854: same MOT candidate, no SEQ.*/
    case 0x242:case 0x243:first=0x35cc;break; /*203728.*/
    case 0x225:case 0x24d:first=0x3c88;break; /*203750.*/

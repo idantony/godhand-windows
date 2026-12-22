@@ -19,7 +19,7 @@ static gh_actor_motion_status mixed_audio_voice(void*opaque,const gh_motion_soun
   const gh_game_mt random = r->actor->entry.b.init->random;
   const unsigned draws = r->draws;
   const size_t candidate = m->original_call.candidate_offset;
-  const uint32_t generation = r->actor->entry.resource.source.generation;
+  const uint64_t generation = r->actor->entry.resource.source.generation;
   const unsigned dep = word(r->actor->entry.object.view.bytes + 0x564);
   const int legacy_direct =
       (direct && r->actor->entry.b.work->room == 0x603 && dep >= 0x270 && dep <= 0x273) ||

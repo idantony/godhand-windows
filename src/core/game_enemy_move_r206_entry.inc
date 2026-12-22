@@ -94,11 +94,20 @@ static int r206_initial_step(const gh_enemy202_move *s, const uint8_t *p)
  * (4352E0 and 435500, indexed by runtime dependency minus 202). */
 static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 {
+  /* EM79 shares the +16 stride, using 213208 and 213820. */
+  if (s->enemy && s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+      s->runtime.entry->object.view.bytes == p && s->runtime.timers == &s->enemy->timers &&
+      word(p + 0x564) == 0x279 && gh_r804_entry_binding(&s->runtime.motion->b) && !p[0x17c3] &&
+      !word(p + 0x6ec) && !word(p + 0x6f0) && !s->runtime.timers->held && !s->runtime.timers->loose &&
+      positive_hp(p) && registered_motion(&s->runtime) && registered_own_motion_resource(s))
+    return 0x1fb8;
   const gh_enemy_entry *e = s->runtime.entry;
   if (!e || !e->b.work ||
       !((e->b.work->room == 0x703 && e->request.object_kind == 0x21f &&
          gh_enemy_stage7_is_cem00_entry(&e->request,0x703)) ||
         (e->b.work->room == 0x607 && e->request.object_kind == 0x242) ||
+        (e->b.work->room==0x702 && e->request.object_kind==0x21e &&
+         gh_enemy_stage7_is_cem00_entry(&e->request,0x702)) ||
         ((e->b.work->room == 0x506 || e->b.work->room == 0x603 || e->b.work->room == 0x803) &&
          gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room))) ||
       !registered_stage6_owner(s, p) ||
@@ -124,6 +133,7 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
   case 0x213:
   case 0x217:
     return 0x650;
+  case 0x20d:
   case 0x20e:
     return 0x830;
   case 0x242:
@@ -135,8 +145,10 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
   case 0x21a:
   case 0x22c:
     return 0x10b0;
+  case 0x225:
   case 0x24d:
     return 0x3c90;
+  case 0x224:
   case 0x206:
     return 0x1568;
   default:
@@ -145,6 +157,7 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 }
 static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(word(p+0x564)==0x279)return em42_walk_row(s,p);
   if (s->runtime.entry &&
       ((s->runtime.entry->b.work->room==0x703 &&
         gh_enemy_stage7_is_cem00_entry(&s->runtime.entry->request,0x703)) ||

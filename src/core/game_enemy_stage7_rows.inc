@@ -1,7 +1,8 @@
-/* Original R700 six, R701 twenty-one and R702 nine cEm00 placements.
+/* Original R700 six, R701 twenty-one and R702 twelve cEm00 placements.
  * R700's native276 stamp0 and R701 EMA2/EMA D are distinct controllers. */
 int gh_enemy_stage7_is_cem00_entry(const gh_enemy_request *r,uint16_t room)
 {
+  if(gh_enemy_r704_is_265_entry(r,room))return 1;
   if (!r)
     return 0;
   static const struct {
@@ -36,6 +37,9 @@ int gh_enemy_stage7_is_cem00_entry(const gh_enemy_request *r,uint16_t room)
               {0x701, 0x21D, 0x225, 0x14, 0, 0x40000000u, 0x00000000u},
               {0x701, 0x21D, 0x226, 0x15, 0, 0x40000000u, 0x00000000u},
               {0x701, 0x21D, 0x203, 0x16, 0, 0x40000000u, 0x00000001u},
+              {0x702, 0x21E, 0x201, 0x00, 24, 0x54000000u, 0x00000000u},
+              {0x702, 0x21E, 0x225, 0x01, 24, 0x54000000u, 0x00000001u},
+              {0x702, 0x21E, 0x20D, 0x02, 24, 0x54000000u, 0x00000000u},
               {0x702, 0x21E, 0x201, 0x03, 0, 0x54000001u, 0x00000001u},
               {0x702, 0x21E, 0x225, 0x04, 0, 0x54000000u, 0x00000000u},
               {0x702, 0x21E, 0x224, 0x05, 0, 0x54000000u, 0x00000000u},

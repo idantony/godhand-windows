@@ -15,7 +15,7 @@ static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, u
     if (!initial)
       return 1;
     const int em42 = dependency == 0x242 || dependency == 0x243;
-    *mot = enter ? initial : em42 ? 0x7b4 : dependency == 0x228 ? 0x414 : 0x1420;
+    *mot = enter ? initial : em42 ? 0x7b4 : (dependency == 0x228 || dependency==0x201 || dependency==0x20d) ? 0x414 : 0x1420;
   } else if (!appearance) {
     switch (dependency) {
     case 0x23a:case 0x204:case 0x22b:*mot=enter?0x98:0x414;break;
@@ -79,6 +79,7 @@ static int r701_wait_return_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_enemy_actor *a = s ? s->enemy : NULL;
   if (!a || !a->entry.b.work ||
       (a->entry.b.work->room != 0x607 && a->entry.b.work->room != 0x701 &&
+       !(a->entry.b.work->room==0x702&&a->entry.request.appearance==24) &&
        !gh_enemy_stage8_is_cem00_entry(&a->entry.request, a->entry.b.work->room) &&
        !gh_enemy_mixed_is_cem00_entry(&a->entry.request,a->entry.b.work->room)) ||
       s->pending_ai_pc != 0x20fbb8 || half(p + 0x2f4) != 0x100 || !registered_stage6_owner(s, p))

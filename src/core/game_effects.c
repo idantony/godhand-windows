@@ -309,12 +309,14 @@ gh_effect_status gh_game_effects_release_26a_00305778(gh_game_effects *s,gh_effe
 
 static unsigned boss_effect_id(unsigned dependency,unsigned slot)
 {
-    if(slot)return slot==1?(dependency==0x264?0xbc:dependency==0x260?0xb8:0):0;
+    if(slot)return slot==1?(dependency==0x264?0xbc:dependency==0x260?0xb8:dependency==0x279?0x9e:0):0;
     switch(dependency){
     case 0x250:case 0x260:return 0xa8;
     case 0x256:return 0xae;
     case 0x264:return 0xaa;
+    case 0x265:return 0xbd;
     case 0x275:return 0xcd;
+    case 0x279:return 0xd0;
     default:return 0;
     }
 }

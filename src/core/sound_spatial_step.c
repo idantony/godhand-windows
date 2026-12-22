@@ -221,7 +221,9 @@ gh_sound_scene_status gh_sound_spatial_step_002ca518(gh_sound_scene*s,gh_se_voic
  c->previous_mask54=c->event_mask50;c->flags_ac=c->flags_b0;c->event_mask50=c->event_mask58;
  s->ratios74[0]=s->fade_ratio_bits;s->ratios88[0]=s->default_ratio_bits;
  if(s->bmh.bytes)return fail(f,0x2d22f0,GH_SOUND_SCENE_UNSUPPORTED);
- if(s->ts_count){
+ /* R702 starts a positional loop from the room script after the last
+  * wave, even when there are no static TS rows to update. */
+ if(s->ts_count||w->room==0x702){
   gh_se_attached_environment *environment=&s->ts_environment;
   environment->system_flags_5e4=word((const uint8_t *)w+0x5e4);
   environment->game_flags_5d8=word((const uint8_t *)w+0x5d8);
