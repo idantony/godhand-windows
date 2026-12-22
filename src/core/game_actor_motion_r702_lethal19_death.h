@@ -15,6 +15,12 @@ static inline unsigned gh_r702_body_death_base(const gh_actor_motion_bindings *b
     return 0x1338;
   if (gh_r803_native_take19_binding(b))
     return 0x338;
+  /*443AC0 selects original25E8A0 for202/203/216/217:338/340. */
+  if (gh_r501_em17_resource(b))
+    return 0x338;
+  /*443AC0:201 defaults25E8A0;21A/22C select25EAF0. */
+  if (gh_r600_reinforcement_resource(b))
+    return gh_r702_word(b->model->root.bytes + 0x564) == 0x201 ? 0x338 : 0x1338;
   const unsigned stamp = b->model->enemy_entry->request.entry_number;
   if ((stamp == 6 || stamp == 9) && gh_r702_plain_binding(b))
     return 0x338;
@@ -34,10 +40,14 @@ static inline int gh_r702_body_death_parameters(const gh_actor_motion_bindings *
   const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
   return (state == 2 || state == 0x202) && !p[0x2f7] && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&
          flags == 2u * p[0x17c3] && gh_r702_word(p + 0x17ac) > 0 && gh_r702_word(p + 0x17ac) <= 10 &&
-         gh_r702_word(p + 0x17b4) == 10 &&
+         (gh_r702_word(p + 0x17b4) == 10 ||
+          (gh_r600_reinforcement_resource(b) && gh_r702_word(p + 0x17b4) == 1 &&
+           gh_r702_word(p + 0x17ac) == 1) ||
+          (gh_r501_em17_resource(b) && (gh_r702_word(p + 0x17b4) == 3 || gh_r702_word(p + 0x17b4) == 4) &&
+           gh_r702_word(p + 0x17ac) <= gh_r702_word(p + 0x17b4))) &&
          /*443AC0[225-205]->25EAF0 selects1338/1340 with one MT.
           * Both native standing-death arms bind blend5/release1. */
-         (gh_r702_pair(b, motion, sequence, base) || gh_r702_pair(b, motion, sequence, base+8));
+         (gh_r702_pair(b, motion, sequence, base) || gh_r702_pair(b, motion, sequence, base + 8));
 }
 /*443CA0:225->25F02C,228->25EDF4. Own EM1E rows, not boss death clips. */
 static inline int gh_r702_19_death_parameters(const gh_actor_motion_bindings *b, size_t motion,

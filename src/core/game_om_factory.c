@@ -418,9 +418,12 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
  if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105||room==0x203||room==0x302||room==0x702||room==0x802||room==0x803;
  if(kind==0x3c4)
    return (room >= 0x100 && room <= 0x105) || room == 0x202 || room == 0x203 || room == 0x302 ||
-          room == 0x400 || room == 0x504 || room == 0x602 || room == 0x701 || room == 0x702 ||
-          room == 0x703 || room == 0x704 || room == 0x801 || room == 0x802 || room == 0x803 ||
-          room == 0x804 || room == 0x805 || room == 0x806;
+          room == 0x400 || room == 0x501 ||
+          /* 1FB4D8 moves uncollected deck drops through the connected rooms.
+           * 1FB330 restores the same serial with the common 316540 constructor. */
+          (room >= 0x503 && room <= 0x506) || room == 0x600 || room == 0x602 || room == 0x701 ||
+          room == 0x702 || room == 0x703 || room == 0x704 || room == 0x801 || room == 0x802 ||
+          room == 0x803 || room == 0x804 || room == 0x805 || room == 0x806;
  return gh_om_item_factory_class(kind) ||
         /* R802 fallback drops share the 316540 item producer with R702. */
         ((room == 0x100 || room == 0x102 || room == 0x103 || room == 0x105 || room == 0x702 || room == 0x802) &&

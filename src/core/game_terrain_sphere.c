@@ -16,7 +16,19 @@ static float mul(float a,float b){volatile float x=a*b;return x;}
 static float divf(float a,float b){volatile float x=a/b;return x;}
 static float dot(const float*a,const float*b){return add(add(mul(a[0],b[0]),mul(a[1],b[1])),mul(a[2],b[2]));}
 static void cross(const float*a,const float*b,float*out){out[0]=sub(mul(a[1],b[2]),mul(a[2],b[1]));out[1]=sub(mul(a[2],b[0]),mul(a[0],b[2]));out[2]=sub(mul(a[0],b[1]),mul(a[1],b[0]));}
-static int normalize(float*v){float n=sqrtf(dot(v,v));if(!isfinite(n)||n<=0)return 0;float inv=divf(1,n);for(unsigned k=0;k<3;k++)v[k]=mul(v[k],inv);return 1;}
+/* 30A370 VRSQRT(1,0) saturates Q to the largest finite value.
+ * The following VMUL keeps an exact zero normal zero, including signs;
+ * the caller's back-face test then rejects the degenerate polygon. */
+static int normalize(float *v)
+{
+  float n = sqrtf(dot(v, v));
+  if (!isfinite(n) || n < 0)
+    return 0;
+  float inv = n == 0 ? 0x1.fffffep127f : divf(1, n);
+  for (unsigned k = 0; k < 3; k++)
+    v[k] = mul(v[k], inv);
+  return 1;
+}
 static gh_scene_ray_status stop(uint32_t*f,uint32_t pc,gh_scene_ray_status e){if(f)*f=pc;return e;}
 static int vertex(gh_scene_table_view v,unsigned index,float*out){size_t offset=(size_t)index*12;if(!v.bytes||offset>v.size||12>v.size-offset)return 0;for(unsigned k=0;k<3;k++){out[k]=value(word(v.bytes+offset+4*k));if(!isfinite(out[k]))return 0;}return 1;}
 static int same(const gh_terrain_sphere_request*a,const gh_terrain_sphere_request*b){return a->actor==b->actor&&!memcmp(a->center,b->center,12)&&!memcmp(&a->radius,&b->radius,4)&&a->mask==b->mask&&a->flags==b->flags&&a->reports==b->reports&&a->report_capacity==b->report_capacity&&a->report_count==b->report_count;}

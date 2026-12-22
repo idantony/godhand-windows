@@ -59,8 +59,15 @@ static int r501_em16_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
   }
   if (bound_unarmed_melee_pair(s))
     return 1;
-  if (p[0x2f6] || (s->substate67_stage && s->substate67_stage != 160) ||
-      !completed_registered_motion_call(s, 0, 10, 0))
+  if (p[0x2f6] || (s->substate67_stage && s->substate67_stage != 160))
+    return 0;
+  /* The original MD1 sidestep/retreat hands off directly to21A538.
+   * Its67C/684 C1 uses blend5, unlike the six navigation predecessors.
+   * Keep the exact registered call and row while selecting the attack. */
+  if (completed_registered_motion_call(s, 0, 5, 0) &&
+      (bound_recovery_row(s, 0x67c) || bound_recovery_row(s, 0x684)))
+    return 1;
+  if (!completed_registered_motion_call(s, 0, 10, 0))
     return 0;
   return bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x658) ||
          bound_recovery_row(s, 0x660) || bound_recovery_row(s, 0x66c) || bound_recovery_row(s, 0x674);

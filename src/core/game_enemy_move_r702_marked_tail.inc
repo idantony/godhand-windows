@@ -2,9 +2,61 @@
  * correctly false now; only the original marked/unlinked zero-spring tail
  * is valid until physical mode3 destruction. */
 #include "game_enemy_move_r702_armed_body_marked.inc"
+/* 290770 unlinks the original quartet only after312708 has released
+ * hitareas/solid/spring records. Resume this same Move's2714E8 tail using
+ * the marked registry and captured death resource; no fresh live C1 exists. */
+static int r501_four_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *a = s ? s->enemy : NULL;
+  const gh_enemy_entry *e = a ? &a->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || !m || !p || s->runtime.entry != e || m != &a->motion.motion ||
+      s->runtime.timers != &a->timers || e->object.view.bytes != p ||
+      !(gh_r501_em17_marked_resource(&m->b) || gh_r600_reinforcement_marked_resource(&m->b)) ||
+      !same_wait_resource(s, e) || s->stage != 8 || s->dispatch_pc != 0x25e600 ||
+      s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 || s->death_fade_phase != 11 ||
+      s->substate67_stage != 17 || word(p + 0x2f4) != 0x40202u || !(word(p + 0x250) & 0x80000000u) ||
+      half(p + 0x54a) || (word(p + 0x16d4) & 0x101002u) != 2u || p[0x531] != 0xff ||
+      !(half(p + 0x62c) & 4u) || a->hitareas.created[0] || word(p + 0x698) || a->solids.unit ||
+      a->tail.springs_ready || a->tail.spring_records.pointer || word(p + 0x1860) ||
+      m->original_call.complete || !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits ||
+      m->blend_frames != 5 || m->flags != 2u * p[0x17c3] ||
+      /*2A84A8 has released the terminal C1;434 is back to its bind flags.
+     */
+      half(p + 0x434) != m->flags || !p[0x436] || !m->motion.frames || (m->motion.flags & 1u) ||
+      number(word(p + 0x430)) != (float)(m->motion.frames - 1) || m->motion.bytes != e->resource.bytes ||
+      m->motion.size != e->resource.file_extent)
+    return 0;
+  const unsigned before = word(p + 0x17ac), power = word(p + 0x17b4);
+  const int r600 = gh_r600_reinforcement_marked_resource(&m->b);
+  const unsigned base = r600 && word(p + 0x564) != 0x201 ? 0x1338u : 0x338u;
+  const int standing = gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, base) ||
+                       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, base + 8);
+  if (r600 && power == 1)
+    return standing && before == 1 && word(p + 0x17a4) >= 1 && word(p + 0x17a8) >= 1;
+  /* The EMS clears the per-invocation Move cursor after each returned
+  * fade frame. Its optional wait_resource need not survive until retirement.
+  * The common guard above validates the real marked registry/resource and
+  * any present wait witness; the Square ledger and original338/340 corpse
+  * remain required after the actual mark/unlink and physical cleanup. */
+  if (power == 3 || power == 4)
+    return standing && before && before <= power && word(p + 0x17a4) >= power && word(p + 0x17a8) >= power;
+  const gh_object_source_witness *x = &a->late19.resource, *y = &e->resource.source;
+  if (!a->late19.valid || !s->player || a->late19.source != s->player ||
+      a->late19.source_bytes != s->player->bytes || a->late19.before != before ||
+      a->late19.power != power || !before || before > power || (power != 10 && power != 20) || !x->owner ||
+      x->owner != y->owner || x->owner_identity != y->owner_identity || x->generation != y->generation ||
+      x->bytes != y->bytes || x->size != y->size || x->kind != y->kind ||
+      gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))
+    return 0;
+  return standing || gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x370) ||
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x378) ||
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x380) ||
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x388);
+}
 static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if(r702_armed_body_marked_no_spring(s,p))return 1;
+  if(r501_four_marked_no_spring(s,p)||r702_armed_body_marked_no_spring(s,p))return 1;
   const gh_enemy_actor *a = s ? s->enemy : NULL;
   const gh_enemy_entry *e = a ? &a->entry : NULL;
   const gh_actor_motion *m = s ? s->runtime.motion : NULL;

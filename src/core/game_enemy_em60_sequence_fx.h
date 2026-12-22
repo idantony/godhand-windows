@@ -1,0 +1,54 @@
+#ifndef GH_GAME_ENEMY_EM60_SEQUENCE_FX_H
+#define GH_GAME_ENEMY_EM60_SEQUENCE_FX_H
+#include "game_actor_motion_em08_em60_melee.h"
+#include <string.h>
+static inline uint32_t gh_em60_fx_word(const uint8_t *p)
+{
+  uint32_t v;
+  memcpy(&v, p, 4);
+  return v;
+}
+static inline unsigned gh_em60_fx_half(const uint8_t *p)
+{
+  return (unsigned)p[0] | (unsigned)p[1] << 8;
+}
+/*Original EM60 five21DFB4 choices, normal/high SEQ: frame0 B8:6..15
+ *owns one attached record. Keep the live native model/C1 and exact bytes
+ *shared by the Move consumer and factory configuration producer. */
+static inline const uint8_t *gh_em60_melee_sequence_attach_record(const gh_actor_model *model,
+                                                                  const gh_title_player_view *actor)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!e || !m || actor != &e->object.view || gh_em08_em60_melee_family(&m->b) != 0x260 ||
+      m->b.model != model || !gh_enemy_entry_model_has_registered_resource(model) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->blend_frames != 10)
+    return NULL;
+  const uint8_t *p = model->root.bytes, *r = m->b.resource;
+  if (!p || gh_em60_fx_word(p + 0x2f4) != 0x11500u || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
+      gh_em60_fx_word(p + 0x6ec) || gh_em60_fx_word(p + 0x6f0) || gh_em60_fx_word(p + 0x700))
+    return NULL;
+  static const unsigned rows[5] = {0x3080, 0x308c, 0x30a4, 0x30b0, 0x30cc};
+  unsigned member = 0;
+  for (unsigned i = 0; i < 5; i++)
+    if (m->motion.offset == gh_em60_fx_word(r + rows[i])) {
+      if (m->sequence_offset == gh_em60_fx_word(r + rows[i] + 4))
+        member = 6 + 2 * i;
+      else if (m->sequence_offset == gh_em60_fx_word(r + rows[i] + 8))
+        member = 7 + 2 * i;
+    }
+  if (!member || m->sequence_offset > m->b.resource_bytes ||
+      m->b.resource_bytes - m->sequence_offset < 0x20)
+    return NULL;
+  const uint8_t *seq = r + m->sequence_offset;
+  const unsigned pos = gh_em60_fx_half(seq + 0x14);
+  if (seq[0x1c] != 1 || gh_em60_fx_half(seq + 0x16) != 1 ||
+      pos > m->b.resource_bytes - m->sequence_offset || m->b.resource_bytes - m->sequence_offset - pos < 12)
+    return NULL;
+  const uint8_t *fx = seq + pos;
+  return !gh_em60_fx_word(fx) && !gh_em60_fx_half(fx + 4) && !fx[6] && fx[7] == 0xb8 && fx[8] == member &&
+                 fx[9] == 0xff && fx[10] == 7 && !fx[11]
+             ? fx
+             : NULL;
+}
+#endif

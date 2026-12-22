@@ -351,6 +351,26 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
 const gh_actor_model *gh_enemy_ems_default_long_grab_model(
  const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
+  /*Keep this pack217 lender out of the general Take-model registry.
+   *Only the original R501 EM03 placement and actual EMS row qualify. */
+  if (owner && view)
+    for (unsigned i = 0; i < EMS_ROWS; i++) {
+      const ems_entry *row = &owner->entries[i];
+      const gh_enemy_actor *enemy = row->enemy202;
+      if (!enemy || !row->entered || enemy->stage != 13 || row->actor != &enemy->entry.object ||
+          view != &row->actor->view)
+        continue;
+      const gh_enemy_entry *e = &enemy->entry;
+      const gh_actor_model *m = &e->initialize.model.model;
+      if (e->b.work && e->b.work->room == 0x501 && e->request.object_kind == 0x217 &&
+          e->request.dependency_kind == 0x203 && e->request.entry_number == 2 && m->enemy_entry == e &&
+          m->motion_owner == &enemy->motion.motion && !enemy->timers.held && !enemy->timers.loose &&
+          !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+          !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage &&
+          gh_enemy_entry_model_is_long_grab_lender(m))
+        return m;
+      break;
+    }
   const gh_enemy_actor *native = registered_unarmed_take_actor(owner, view, 0x21e);
   if (native && gh_r702_plain_binding(&native->motion.motion.b) && !native->timers.loose &&
       !native->timers.room_weapon_handle && !native->timers.room_weapon_stage)

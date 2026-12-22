@@ -2295,7 +2295,7 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
          /* EM11's own E54/E5C landing uses two authored intervals.
           * Its original25FE30 wait/transform and F64/F6C death path
           * are the existing retained-Take19 route, including reward3D2. */
-         (((gh_r600_reinforcement_resource(&s->runtime.motion->b) ||
+         (((gh_r501_em17_resource(&s->runtime.motion->b) || gh_r600_reinforcement_resource(&s->runtime.motion->b) ||
             gh_r605_em11_resource(&s->runtime.motion->b) || gh_r702_em09_binding(&s->runtime.motion->b) ||
             gh_r701_take19_owner(&s->runtime.motion->b) ||
             gh_r805_em4f_attack_binding(&s->runtime.motion->b) ||
@@ -2311,7 +2311,7 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
           * All five landing clips publish bit 10 through the final interval. */
          completed_interval_sample(s->runtime.motion, p,
                                    /* EM1D's 560, 16C8 and 1288 landing sequences also split an interval. */
-                                   ((gh_r600_reinforcement_resource(&s->runtime.motion->b) ||
+                                   ((gh_r501_em17_resource(&s->runtime.motion->b) || gh_r600_reinforcement_resource(&s->runtime.motion->b) ||
                                      gh_r701_take19_owner(&s->runtime.motion->b) ||
                                      (gh_r803_em1c_take19_binding(&s->runtime.motion->b) ||
                                       gh_r803_native_take19_binding(&s->runtime.motion->b)) ||

@@ -72,6 +72,13 @@ static inline int gh_r803_em2c_take19_pair(const gh_actor_motion *m, const uint8
       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset,
                    (unsigned)gh_enemy_chase_motion_row_00213ea8(0x22c)))
     return 1;
+  /* The partner can still be on its mirrored idle when 211C08
+   * publishes the next locomotion state. 213EA8 has not bound 10B8. */
+  if (incoming && incoming == m->b.model->root.bytes && gh_r803_em2c_take19_binding(&m->b) &&
+      gh_r702_word(incoming + 0x2f4) == 0x700u && incoming[0x17c3] == 1 && m->blend_frames == 10 &&
+      m->flags == 2 && gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) &&
+      gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x10a8))
+    return 1;
   /* EM44's arrival can be interrupted before locomotion binds.
    * Keep the non-releasing entry C1 after the damage state is published. */
   if (m->blend_frames == 3 && !m->flags && gh_r702_word(m->b.model->root.bytes + 0x564) == 0x244 &&

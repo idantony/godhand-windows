@@ -5813,14 +5813,19 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const int registered_em03=registered_default_long_grab_attacker(b);
   if(b->enemies&&b->grab_attacker_handle){
    gh_enemy_ems_live lender={0};
-   if(gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&lender)||
-      !lender.enemy202||!lender.model||lender.actor!=&lender.enemy202->entry.object||
-      &lender.actor->view!=attacker||lender.enemy202->entry.b.init!=b->init||lender.model->work!=b->work||
-      !gh_enemy_entry_model_is_registered(lender.model)||
-      ((lender.enemy202->entry.request.dependency_kind==0x202||
-        (lender.enemy202->entry.request.object_kind==0x202&&
-         lender.enemy202->entry.request.dependency_kind==0x203))&&!registered_em03))
-    return fail(s,0x11c608,GH_PLAYER_FRAME_UNSUPPORTED);
+   if (gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &lender) || !lender.enemy202 ||
+       !lender.model || lender.actor != &lender.enemy202->entry.object || &lender.actor->view != attacker ||
+       lender.enemy202->entry.b.init != b->init || lender.model->work != b->work ||
+       (!gh_enemy_entry_model_is_registered(lender.model) &&
+        !(b->work->room == 0x501 && lender.enemy202->entry.request.object_kind == 0x217 &&
+          lender.enemy202->entry.request.dependency_kind == 0x203 &&
+          lender.enemy202->entry.request.entry_number == 2 &&
+          gh_enemy_entry_model_is_long_grab_lender(lender.model))) ||
+       ((lender.enemy202->entry.request.dependency_kind == 0x202 ||
+         (lender.enemy202->entry.request.object_kind == 0x202 &&
+          lender.enemy202->entry.request.dependency_kind == 0x203)) &&
+        !registered_em03))
+     return fail(s, 0x11c608, GH_PLAYER_FRAME_UNSUPPORTED);
   }
   const int arena=r103_grab_attacker(b->work,attacker,0x203);
   const int arena_boss=r103_grab_attacker(b->work,attacker,0x214);

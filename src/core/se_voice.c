@@ -12,6 +12,7 @@
 #include "game_actor_motion_r203_shield_hold.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r501_combat.h"
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r806_phase8d.h"
 #include "game_actor_motion_r806_combo16.h"
@@ -5165,6 +5166,7 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_r402_recovery.inc"
 #include "se_voice_r603_recovery.inc"
 #include "se_voice_r506_turn.inc"
+#include "se_voice_r702_md2_turn17.inc"
 #include "se_voice_mixed_melee.inc"
 #include "se_voice_r704_30.inc"
 #include "se_voice_r803_em1c_grab.inc"
@@ -5276,6 +5278,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r603_recovery_voice(v, origin, sample->data);
   }
+  if (r702_md2_turn_local17(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r702_md2_turn_local17(v,origin,sample->data);
   if (r506_turn_local17(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r506_turn_local17(v, origin, sample->data);
@@ -5737,7 +5742,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
         r702_em01_family_voice(v, origin, NULL) || r702_em25_melee_voice(v, origin, NULL) ||
         r702_em24_melee_voice(v, origin, NULL) || r702_md2_melee_voice(v, origin, NULL) ||
         r702_ordinary_voice(v, origin, NULL) || r702_arrival_voice(v, origin, NULL) ||
-        r506_family_voice(v, origin, NULL) || r506_turn_local17(v, origin, NULL) ||
+        r702_md2_turn_local17(v,origin,NULL) || r506_family_voice(v, origin, NULL) || r506_turn_local17(v, origin, NULL) ||
         r805_entry_voice(v,origin,NULL) ||
         r805_attack_voice(v,origin,NULL) ||
         r804_entry_voice(v, origin, NULL) || r804_melee_voice(v, origin, NULL) ||
@@ -8609,7 +8614,15 @@ static int core_critical_sequence(const struct voice *v)
      actor[0x17c3] == 1 && w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
      gh_actor_motion_matches_enemy_call(model->enemy_entry, em2c_motion, 2, 1, 0) &&
      em2c_motion->flags == 2;
- return (r803_em2c_launch || r802_launch || r803_shield_launch || late_launch ||
+ /* 271D5C: the original amplified Take19 CORE01 cue. The native
+  * quartet keeps its authenticated incoming C1 until the lethal sound. */
+ const gh_actor_motion *r501_motion = model->motion_owner;
+ const int r501_launch = state == 0x0301 && model->root.size >= 0x1978 && r501_motion &&
+                         gh_r501_combat_pair(r501_motion, NULL) && r501_motion->b.model == model &&
+                         model->enemy_entry && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
+                         w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
+                         w(actor + 0x17a4) >= 20 && w(actor + 0x17a8) >= 20;
+ return (r501_launch || r803_em2c_launch || r802_launch || r803_shield_launch || late_launch ||
          registered_critical_live(v) || registered_room363_critical(v) ||
          registered_amplified_recipient_voice(v) || registered_amplified || transform_amplified ||
          room_actor || arena || r104 || r200 || r100_devil_scenery_voice_actor(v) ||

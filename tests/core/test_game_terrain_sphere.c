@@ -27,6 +27,41 @@ static void check_single_wall(const gh_game_scene_tables*original,const uint8_t*
   gh_scene_ray_request ray;request_for(original,i,&ray);gh_scene_ray_report reports[2];memset(reports,0xa5,sizeof(reports));gh_scene_ray_report sentinel=reports[1];uint32_t count=999;gh_terrain_sphere_request r={.radius=.4f,.mask=1,.flags=0x200,.reports=reports,.report_capacity=1,.report_count=&count};for(unsigned k=0;k<3;k++)r.center[k]=ray.from[k];gh_terrain_sphere_call c={.work=work};float out[3];int hit;uint32_t pc;
   C(!gh_terrain_sphere_query_001321d8(&c,&one,&r,out,&hit,&pc)&&hit&&c.complete&&count==1&&reports[0].triangle_index==i&&!memcmp(&reports[1],&sentinel,sizeof(sentinel)));
   double distance=0;for(unsigned k=0;k<3;k++)distance+=((double)out[k]-((double)ray.from[k]+ray.to[k])*.5)*n[k];double len=sqrt(dot(n,n));C(fabs(distance/len-.4)<.0004&&out[1]==r.center[1]);
+  /* A collapsed authored polygon still enters the VU normalizer. Its
+   * zero normal survives finite saturated Q and is back-face rejected,
+   * without a contact report or invented collision displacement. */
+  {
+    gh_game_scene_tables collapsed = one;
+    uint8_t *triangles = malloc(one.actor_links[4].view.size);
+    C(triangles);
+    memcpy(triangles, one.actor_links[4].view.bytes, one.actor_links[4].view.size);
+    const unsigned vertex_index = half(t);
+    for (unsigned j = 0; j < 4; j++) {
+      triangles[i * 20 + j * 2] = (uint8_t)vertex_index;
+      triangles[i * 20 + j * 2 + 1] = (uint8_t)(vertex_index >> 8);
+    }
+    collapsed.actor_links[4].view.bytes = triangles;
+    gh_terrain_sphere_request zero_request = r;
+    double zero_vertex[3];
+    point(one.actor_links[2].view, vertex_index, zero_vertex);
+    for (unsigned k = 0; k < 3; k++)
+      zero_request.center[k] = (float)zero_vertex[k];
+    uint32_t zero_count = 999;
+    zero_request.report_count = &zero_count;
+    gh_terrain_sphere_call zero_call = {.work = work};
+    const float untouched[3] = {-83.0f, 42.0f, 512.0f};
+    float zero_out[3];
+    memcpy(zero_out, untouched, sizeof(untouched));
+    int zero_hit = -1;
+    uint32_t zero_pc = 99;
+    C(!gh_terrain_sphere_query_001321d8(&zero_call, &collapsed, &zero_request, zero_out, &zero_hit,
+                                        &zero_pc));
+    /* Misses retain the caller-owned output and report count. */
+    C(!zero_hit && !zero_pc && zero_call.complete && !zero_call.result_count && zero_count == 999 &&
+      !memcmp(zero_out, untouched, sizeof(untouched)));
+    C(!memcmp(zero_call.result, zero_request.center, sizeof(zero_call.result)));
+    free(triangles);
+  }
   /* Completecursor retains outputs evenifanotherrealquery changes sharedscratch. */
   memset(one.ray.hit_position120,0,12);one.ray.hit_kind180=0;float again[3];C(!gh_terrain_sphere_query_001321d8(&c,&one,&r,again,&hit,&pc)&&hit&&!memcmp(out,again,12));
   /* Latebadlist afterthefirstrealpush preserves its cursor and report. */

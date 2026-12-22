@@ -1,5 +1,6 @@
 #include "game_enemy_entry.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r701_walk.h"
 #include "game_enemy_3031.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_2a2.h"
@@ -387,6 +388,41 @@ int gh_enemy_entry_model_has_r702_death_tail_resource(const gh_actor_model *mode
          entry_model_resource_matches(model, 2);
 }
 
+/* 208BE0 consumes mark bit2 before its final2714E8 in the same Move.
+ * Keep the unlinked registered resource, not the pre-consumption mark form. */
+int gh_enemy_entry_model_has_r501_death_tail_resource(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x501 || !model->enemy_entry || !model->root.bytes ||
+      model->root.size < 0x1978 || model->part_count != 30)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
+  static const uint16_t dependencies[4] = {0x217, 0x202, 0x203, 0x216};
+  return e->request.object_kind == 0x217 && e->request.entry_number < 4 &&
+         e->request.dependency_kind == dependencies[e->request.entry_number] &&
+         e->request.flags == 0x44080000u && !e->request.appearance && !e->request.dependency_flags &&
+         gh_enemy_stage5_is_cem00_entry(&e->request, 0x501) && e->resource.kind == 0x217 &&
+         e->resource.file_extent == 4801920u && word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) &&
+         before && before <= power && (power == 3 || power == 4 || power == 10 || power == 20) &&
+         entry_model_resource_matches(model, 2);
+}
+/* Original13C8's registered resource after290770 consumes mark bit2. */
+int gh_enemy_entry_model_has_r600_death_tail_resource(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x600 || !model->enemy_entry || !model->root.bytes ||
+      model->root.size < 0x1978 || model->part_count != 30)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
+  return e->request.object_kind == 0x20d && e->request.entry_number >= 20 &&
+         e->request.entry_number <= 25 && e->request.flags == 0x44020000u && !e->request.appearance &&
+         gh_enemy_stage6_is_cem00_entry(&e->request, 0x600) && e->resource.kind == 0x20d &&
+         e->resource.file_extent == 5121344u && word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) &&
+         before && before <= power && (power == 1 || power == 10 || power == 20) &&
+         entry_model_resource_matches(model, 2);
+}
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)
 {
  return entry_model_resource_matches(model,1);
@@ -560,9 +596,29 @@ static int r701_em16_long_lender(const gh_actor_model *model)
 int gh_enemy_entry_model_is_long_grab_lender(const gh_actor_model *model)
 {
  if(r701_em16_long_lender(model))return 1;
+ /*R501 EMS[1]#2 is logical EM03 in pack217 MD3. Original44D620
+  *dispatches217 to2DE2DC;44DC10[203-202]->2DE8CC returns index3.
+  *This exact registered placement lends7F8/800/808/810 to PL00. */
+ if (model && model->work && model->work->room == 0x501 && model->native_identity == model &&
+     model->enemy_entry && model == &model->enemy_entry->initialize.model.model && model->motion_owner &&
+     model->motion_owner->b.model == model && gh_r501_em17_binding(&model->motion_owner->b) &&
+     model->enemy_entry->request.dependency_kind == 0x203 &&
+     model->enemy_entry->request.entry_number == 2) {
+   gh_bundle_entry md;
+   const gh_enemy_entry *e = model->enemy_entry;
+   const gh_object_view *r = &e->resource;
+   unsigned occurrence;
+   return !gh_enemy_model_occurrence_002ddea0(0x217, 0x203, &occurrence) && occurrence == 3 &&
+          e->initialize.model.occurrence == occurrence && !word(model->root.bytes, 0x6ec) &&
+          !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", occurrence, &md) &&
+          md.bytes == model->script.bytes && md.size == model->script.size;
+ }
+
  /* Original201/228 uses235354's MD1 grab and2363E8, with the same
   * registered acquired EM1E source through the paired player loan. */
- if(model&&model->motion_owner&&gh_r702_plain_binding(&model->motion_owner->b))return 1;
+ if (model && model->work && model->work->room == 0x702 && model->native_identity == model &&
+     model->motion_owner && model->motion_owner->b.model == model &&
+     gh_r702_plain_binding(&model->motion_owner->b)) return 1;
  /*R701's real MD0/MD4 share234E24/2363E8 and the original7F8/800/808/810
   *player rows. Authenticate their own EM1D lender, including TXE22A/24B. */
  if (gh_enemy_entry_model_has_registered_resource(model) && model->work && model->work->room == 0x701) {

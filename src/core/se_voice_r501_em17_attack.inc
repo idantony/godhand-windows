@@ -14,13 +14,43 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
     return 0;
   const unsigned family = dep==0x217?0u:dep==0x216?1u:dep==0x202?2u:3u, base = (uint16_t)v->requested_program,
                  selected = (uint16_t)v->info.program;
-  if ((base != 4 && base != 6) || v->variants != (base == 4 || dep == 0x203 ? 1u : 0u) || selected < base ||
-      selected > base + v->variants)
+  /*2363E8 shares the actual EM03 SES with its approach. The loop
+   *7D8 uses4/5; release7E0 uses0/1; dead-player7F0 also uses6 and11. */
+  const uint8_t *raw = model->root.bytes;
+  const unsigned phase = raw[0x2f6];
+  const int long_hold = dep == 0x203 && e->request.entry_number == 2 && h(raw + 0x2f4) == 0x4e00 &&
+                        phase <= 7 && !raw[0x2f7] && gh_enemy_entry_model_is_long_grab_lender(model);
+  /*A voice captured here retains its finite resource generation after
+   *the actor leaves4E. Authenticate descriptor/SYS before that return. */
+  const int long_profile =
+      long_hold || (v->registered_finite_voice && dep == 0x203 && e->request.entry_number == 2);
+  const unsigned variants = base == 11               ? 0u
+                            : base == 0 || base == 4 ? 1u
+                            : (long_hold || (v->registered_finite_voice && v->variants == 0))
+                                ? 0u
+                                : (dep == 0x203 ? 1u : 0u);
+  if (((base != 4 && base != 6) && !(long_profile && (base == 0 || base == 11))) ||
+      v->variants != variants || selected < base || selected > base + v->variants)
     return 0;
   static const struct {
     unsigned family, program;
     uint32_t descriptor[11], sample[4];
-  } sounds[] = {{0,
+  } sounds[] = {{3,
+                 0,
+                 {0x2280000u, 0x255u, 0x200000u, 0x6e006eu, 0x5a0040u, 0xc8ff38u, 0x10000u, 0x10145u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x8bf0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {3,
+                 1,
+                 {0x2280001u, 0x255u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x10000u, 0x10045u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x9230u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {3,
+                 11,
+                 {0x22d000au, 0x255u, 0x200000u, 0x7d007du, 0x5a0040u, 0x64ff38u, 0x30000u, 0x10085u,
+                  0x400u, 0xffffu, 0x0u},
+                 {0x10be0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+                {0,
                  4,
                  {0x22a0004u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x10185u,
                   0x400u, 0xffffu, 0x0u},
@@ -111,7 +141,17 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
           (m->sequence_offset == w(r + rows[k] + 4) || m->sequence_offset == w(r + rows[k] + 8)))
         pair = 1;
   }
-  if (m->start_frame_bits || m->blend_frames != 10 || m->flags ||
+  if (long_hold) {
+    pair = 0;
+    if (phase >= 2 && phase <= 3 && base == 4)
+      pair = m->motion.offset == w(r + 0x7d8) && m->sequence_offset == w(r + 0x7dc);
+    if (phase >= 4 && base == 0)
+      pair = m->motion.offset == w(r + 0x7e0) && m->sequence_offset == w(r + 0x7e4);
+    if ((phase == 4 || phase == 5) && (base == 4 || base == 6 || base == 11))
+      pair = pair || (m->motion.offset == w(r + 0x7f0) && m->sequence_offset == w(r + 0x7f4));
+  }
+  const unsigned blend = long_hold ? (phase < 4 ? 0u : 3u) : 10u;
+  if (m->start_frame_bits || m->blend_frames != blend || m->flags ||
       !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || !pair || !o ||
       v->request_key != &m->pending_sound || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||

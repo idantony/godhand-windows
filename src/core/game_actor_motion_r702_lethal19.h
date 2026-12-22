@@ -9,6 +9,7 @@
 #include "game_actor_motion_r805_attack.h"
 #include "game_actor_motion_r605_em11.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r501_combat.h"
 /* Both20C and24F use43E860->24FA18,43EA40->2502A8 and
  *443CA0->25EE6C. R805 keeps its own registered EM4F resource,
  *occurrence and EMS certificate; only the original row family is shared. */
@@ -26,7 +27,7 @@ static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
 /* 24F638 and 25EA54 select by runtime emNo, independently of the room. */
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
-  if (gh_r605_em11_resource(b)||gh_r802_take19_binding(b)||
+  if (gh_r501_em17_resource(b)||gh_r605_em11_resource(b)||gh_r802_take19_binding(b)||
       gh_r600_reinforcement_resource(b))
     return 1;
   if (gh_r805_em4f_attack_binding(b))
@@ -120,14 +121,19 @@ static inline int gh_r702_19_landing_tail(const gh_actor_motion *m)
   if (!m || !gh_stage7_take19_owner(&m->b))
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
-  return gh_r702_word(p + 0x2f4) == 0x102u && !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 &&
-         !m->start_frame_bits && m->blend_frames == 5 && m->flags == 2u * p[0x17c3] && m->bound &&
-         m->complete && m->sequence_valid &&
-         (gh_r605_em11_resource(&m->b)?(gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xe54)||
-          gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0xe5c)):
-          gh_stage7_take19_md2(&m->b) ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa10) ||
-                                        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa18) ||
-                                        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa20))
+  /* EM11's real25FE30 success publishes0202 while E54/E5C still owns
+   * the completed landing sample. Preserve that call across death entry. */
+  return (gh_r702_word(p + 0x2f4) == 0x102u ||
+          (gh_r605_em11_resource(&m->b) && gh_r702_word(p + 0x2f4) == 0x202u)) &&
+         !p[0x54a] && !p[0x54b] && p[0x17c3] <= 1 && !m->start_frame_bits && m->blend_frames == 5 &&
+         m->flags == 2u * p[0x17c3] && m->bound && m->complete && m->sequence_valid &&
+         (gh_r605_em11_resource(&m->b)
+              ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xe54) ||
+                 gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xe5c))
+          : gh_stage7_take19_md2(&m->b)
+              ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa10) ||
+                 gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa18) ||
+                 gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xa20))
           : (gh_stage7_take19_em24(&m->b) || gh_r702_em09_binding(&m->b))
               ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x16c0) ||
                  gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x16c8))

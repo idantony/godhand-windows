@@ -9,7 +9,7 @@
 /* R501's original rewritten EMS[1] four, owning EM17 MD0..3.
  * This certificate authenticates the actual resource, registration and row;
  * each behavior still proves its original state/call and motion selectors. */
-static inline int gh_r501_em17_binding(const gh_actor_motion_bindings *b)
+static inline int gh_r501_em17_resource_state(const gh_actor_motion_bindings *b, int marked)
 {
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
@@ -20,7 +20,8 @@ static inline int gh_r501_em17_binding(const gh_actor_motion_bindings *b)
       !m->root.bytes || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
       m->part_count != 30 || e->resource.kind != 0x217 || !e->resource.file_extent_known ||
       e->resource.file_extent != 4801920u || e->resource.file_extent > e->resource.size ||
-      !gh_enemy_entry_model_has_registered_resource(m) || b->resource != e->resource.bytes ||
+      !(marked ? gh_enemy_entry_model_has_r501_death_tail_resource(m) :
+                  gh_enemy_entry_model_has_registered_resource(m)) || b->resource != e->resource.bytes ||
       b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
       b->borrowed_resource_entry || b->borrowed_resource_handle || b->borrowed_resource_pools ||
       b->borrowed_resource_snapshot_known)
@@ -33,12 +34,24 @@ static inline int gh_r501_em17_binding(const gh_actor_motion_bindings *b)
     return 0;
   const uint8_t *p = m->root.bytes;
   return gh_r701_word(p + 0x564) == dep && (gh_r701_word(p + 0x2fc) >> 16) == 0x217 && p[0x640] == stamp &&
-         !p[0x641] && !p[0x1650] && p[0x1651] == stamp && !p[0x17c3] &&
+         !p[0x641] && !p[0x1650] && p[0x1651] == stamp && p[0x17c3] <= 1 &&
          gh_r701_word(p + 0x1644) == e->request.flags && gh_r701_word(p + 0x1648) == dep &&
          !gh_r701_word(p + 0x164c);
 }
+static inline int gh_r501_em17_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r501_em17_resource_state(b, 0);
+}
+static inline int gh_r501_em17_marked_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r501_em17_resource_state(b, 1);
+}
+static inline int gh_r501_em17_binding(const gh_actor_motion_bindings *b)
+{
+  return gh_r501_em17_resource(b) && !b->model->root.bytes[0x17c3];
+}
 /* Original R600 REL13C8 six retain EM0D MD0/MD4, including21A TXE22C. */
-static inline int gh_r600_reinforcement_resource(const gh_actor_motion_bindings *b)
+static inline int gh_r600_reinforcement_resource_state(const gh_actor_motion_bindings *b,int marked)
 {
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
@@ -49,7 +62,8 @@ static inline int gh_r600_reinforcement_resource(const gh_actor_motion_bindings 
       !m->root.bytes || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
       m->part_count != 30 || e->resource.kind != 0x20d || !e->resource.file_extent_known ||
       e->resource.file_extent != 5121344u || e->resource.file_extent > e->resource.size ||
-      !gh_enemy_entry_model_has_registered_resource(m) || b->resource != e->resource.bytes ||
+      !(marked?gh_enemy_entry_model_has_r600_death_tail_resource(m):
+               gh_enemy_entry_model_has_registered_resource(m)) || b->resource != e->resource.bytes ||
       b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
       b->borrowed_resource_entry || b->borrowed_resource_handle || b->borrowed_resource_pools ||
       b->borrowed_resource_snapshot_known)
@@ -73,6 +87,14 @@ static inline int gh_r600_reinforcement_resource(const gh_actor_motion_bindings 
 }
 /*276468 may choose either native recoil mirror after a real Take.
  *Navigation/attack retains its original nonmirrored binding guard. */
+static inline int gh_r600_reinforcement_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r600_reinforcement_resource_state(b, 0);
+}
+static inline int gh_r600_reinforcement_marked_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r600_reinforcement_resource_state(b, 1);
+}
 static inline int gh_r600_reinforcement_binding(const gh_actor_motion_bindings *b)
 {
   return gh_r600_reinforcement_resource(b) && !b->model->root.bytes[0x17c3];
@@ -112,6 +134,11 @@ static inline int gh_r600_jump75_parameters(const gh_actor_motion_bindings *b, s
   if (!gh_r600_reinforcement_binding(b) || start || blend != 3 || flags)
     return 0;
   const uint8_t *p = b->model->root.bytes;
+  /*23FA88's201 branch uses F4/FC/10C, retaining each real SEQ.
+   * Both the jump74 and jump75 paths bind start0/blend3/release. */
+  if ((gh_r701_word(p + 0x2f4) & 65535u) == 0x7400 && gh_r701_word(p + 0x564) == 0x201 && p[0x2f6] <= 5 &&
+      !p[0x2f7])
+    return gh_r701_walk_pair(b, mot, seq, 0xf4u + (p[0x2f6] >= 4 ? 24u : p[0x2f6] >= 2 ? 8u : 0u));
   if ((gh_r701_word(p + 0x2f4) & 65535u) != 0x7500 || p[0x2f6] > 3 || p[0x2f7])
     return 0;
   const unsigned base = gh_r701_word(p + 0x564) == 0x201 ? 0x104u : 0x110cu;

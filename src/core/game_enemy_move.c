@@ -2853,6 +2853,7 @@ static int jump_landing_root(const gh_enemy202_move *,const uint8_t *);
 #include "game_actor_motion_late19_recoil.h"
 #include "game_actor_motion_late19_death.h"
 static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *,const uint8_t *);
+#include "game_enemy_em60_sequence_fx.h"
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -3163,6 +3164,12 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     /* The six rank-selected EM4F attacks each have one frame-zero
      * attachment. Match the live SEQ before the shared factory consumes it. */
     const uint8_t *em4f_fx = NULL;
+    const uint8_t *em60_fx =
+        s->pending_ai_pc == 0x21a538
+            ? gh_em60_melee_sequence_attach_record(&s->runtime.entry->initialize.model.model,
+                                                   &s->runtime.entry->object.view)
+            : NULL;
+
     if (s->pending_ai_pc == 0x21a538 && work->room == 0x805 && word(p + 0x2f4) == 0x11500u &&
         gh_r805_em4f_attack_pair(s->runtime.motion)) {
       const gh_actor_motion *clip = s->runtime.motion;
@@ -3180,7 +3187,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             (em4f_fx[7] == 0x64 && (em4f_fx[8] == 4 || em4f_fx[8] == 5))))
         return stop(s, 0x14fb48, GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    if (!em4f_fx && !arrival_row && !r202_melee_record && !r203_evade_record && !ranged_index &&
+    if (!em60_fx && !em4f_fx && !arrival_row && !r202_melee_record && !r203_evade_record && !ranged_index &&
         !registered_devil_grab && !registered_devil_hold && !registered_devil_melee && !canonical_escape &&
         !md2_record && !timed_strike && !charge && !charge_records && !em03_ranged && !em03_approach &&
         !em03_combo && !r104_melee && !explicit_root && !pincer_charge && !flank_lunge && !route &&
@@ -3195,6 +3202,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
          work->room != 0x100))
       return stop(s, 0x14fb48, GH_ACTOR_MOTION_UNSUPPORTED);
     const unsigned count=half(p+0x3ae);
+    if(em60_fx&&count>1)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const int default_sequence=s->pending_ai_pc==0x21a538&&
         s->runtime.entry->request.dependency_kind==0x200&&!s->runtime.entry->request.dependency_flags&&
         gh_enemy_entry_model_is_default_counter(&s->runtime.entry->initialize.model.model);
@@ -3236,8 +3244,14 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     for(;s->death_effect_cursor<count;s->death_effect_cursor++){
         const uint8_t *entry=p+0x3b0+s->death_effect_cursor*12;
         const uint8_t flags=entry[9];
-        const uint8_t *source=em4f_fx?em4f_fx:transform_root?transform_root:md2_record?md2_record:timed_record?timed_record:registered_sequence?
-            registered_sequence_record:linked_effect?linked_record:slide_record;
+        const uint8_t *source = em60_fx               ? em60_fx
+                                : em4f_fx             ? em4f_fx
+                                : transform_root      ? transform_root
+                                : md2_record          ? md2_record
+                                : timed_record        ? timed_record
+                                : registered_sequence ? registered_sequence_record
+                                : linked_effect       ? linked_record
+                                                      : slide_record;
         if (r701_sequence) {
           source = gh_effect_r701_native_sequence_record(bindings.model, actor, s->death_effect_cursor);
           if (!source)
@@ -3373,15 +3387,25 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             /* Original 14FB48 explicit part 0 takes 306900, with unit scale. */
             const gh_boot_work *sequence_work=charge||charge_records||em1a_trail||(r105&&s->reaction_resource_offset==0x19c&&
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
-            status=r202_melee_record?gh_effect_create_r202_melee_0014fb48(call,&request,word(p+0x114),bindings.model):
-                r202_run_record?gh_effect_create_r202_run_0014fb48(call,&request,word(p+0x114),bindings.model):
-                r203_evade_record?gh_effect_create_r203_evade_0014fb48(call,&request,word(p+0x114),bindings.model):
-                transform_root?gh_effect_create_transform_part0_00306900(call,&request,bindings.model):
-                (explicit_root||r701_root)?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
-                (em4f_fx||arrival_row||street_ranged||street_combo||street_melee||registered_sequence||r200_em02||bound_slide||md2_record||timed_record||
-                 ((charge||charge_records)&&(gh_effect_registered_em0a_charge_owner(bindings.model,actor)||gh_r202_charge_model(bindings.model,actor))))?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
-                    word(p+0x114),bindings.model):
-                gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),sequence_work);
+            status =
+                r202_melee_record
+                    ? gh_effect_create_r202_melee_0014fb48(call, &request, word(p + 0x114), bindings.model)
+                : r202_run_record
+                    ? gh_effect_create_r202_run_0014fb48(call, &request, word(p + 0x114), bindings.model)
+                : r203_evade_record
+                    ? gh_effect_create_r203_evade_0014fb48(call, &request, word(p + 0x114), bindings.model)
+                : transform_root ? gh_effect_create_transform_part0_00306900(call, &request, bindings.model)
+                : (explicit_root || r701_root)
+                    ? gh_effect_create_enemy_death_part0_00306900(call, actor, mode)
+                : (em60_fx || em4f_fx || arrival_row || street_ranged || street_combo || street_melee ||
+                   registered_sequence || r200_em02 || bound_slide || md2_record || timed_record ||
+                   ((charge || charge_records) &&
+                    (gh_effect_registered_em0a_charge_owner(bindings.model, actor) ||
+                     gh_r202_charge_model(bindings.model, actor))))
+                    ? gh_effect_create_actor_sequence_model_0014fb48(call, &request, word(p + 0x114),
+                                                                     bindings.model)
+                    : gh_effect_create_actor_sequence_in_room_0014fb48(call, &request, word(p + 0x114),
+                                                                       sequence_work);
             if(status){
                 const gh_actor_motion *motion=s->runtime.motion;
                 const gh_native_frontier_summary record={.guard="sequence_effect.begin",.function=__func__,
@@ -13922,6 +13946,13 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
                          : strike  ? 1
                          : kick    ? 3
                                    : 4;
+  /* 213EA8 can publish 15 directly from the EM44 partner's chase.
+   * Retain its registered 10B8 until 21A538 starts the melee call. */
+  if (high && word(p + 0x2f4) == 0x1500u && (!s->substate67_stage || s->substate67_stage == 160) &&
+      completed_registered_motion_call(s, 0, 10, flags) && bound_recovery_row(s, 0x10b8) &&
+      !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+      !s->runtime.motion->sequence_pending)
+    return 1;
   /*2147AC can publish15 while the outgoing mirrored10CC/10D4
    * turn still owns its original blend5 C1. Authenticate it before release. */
   if (high && word(p + 0x2f4) == 0x1500u && (!s->substate67_stage || s->substate67_stage == 160) &&
@@ -17050,9 +17081,13 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
     /* 271D5C is synchronous. Publish its exact Take19 producer only for
      * this invocation; a prepared voice captures its own resource epoch. */
     gh_enemy_entry *entry = s->runtime.entry;
-    const int critical = request && !request->bank && request->program == 1 && entry &&
-                         s->damage.phase == 17 && s->damage.reacted && s->damage.effect == 0x19 &&
-                         entry->b.work && (entry->b.work->room == 0x702 || entry->b.work->room == 0x703);
+    const int critical =
+        request && !request->bank && request->program == 1 && entry && s->damage.phase == 17 &&
+        s->damage.reacted &&
+        (s->damage.effect == 0x19 ||
+         (s->damage.effect == 0x2a && entry->b.work && entry->b.work->room == 0x702 &&
+          gh_r702_plain_binding(&motion->b) && gh_enemy_late_boss_19_retained(s->enemy, s->player))) &&
+        entry->b.work && (entry->b.work->room == 0x702 || entry->b.work->room == 0x703);
     const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
     if (critical && previous && previous != s)
       return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);

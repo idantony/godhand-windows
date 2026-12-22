@@ -8,12 +8,16 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
       !gh_r702_body_death_base(&s->runtime.motion->b) ||
       invalid_registered_motion_witness(s) || positive_hp(p) || p[0x2f7] ||
       (half(p + 0x2f4) != 2 && half(p + 0x2f4) != 0x202) || !word(p + 0x17ac) || word(p + 0x17ac) > 10 ||
-      word(p + 0x17b4) != 10)
+      (word(p + 0x17b4) != 10 &&
+       !(gh_r600_reinforcement_resource(&s->runtime.motion->b)&&word(p+0x17b4)==1&&word(p+0x17ac)==1)&&
+       !(gh_r501_em17_resource(&s->runtime.motion->b)&&(word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   /*25F1F0 clears original_call at2A84A8. Preserve the previously captured
    * resource witness and exact completed1760/1768 corpse, not a live call. */
-  if(half(p+0x2f4)==0x202 && gh_enemy_r702_body_retained(s->enemy) &&
+  if(half(p+0x2f4)==0x202 && (gh_enemy_r702_body_retained(s->enemy)||
+      (gh_r600_reinforcement_resource(&m->b)&&word(p+0x17b4)==1&&word(p+0x17ac)==1)||
+      (gh_r501_em17_resource(&m->b)&&(word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))) &&
       same_wait_resource(s,s->runtime.entry)&& !m->original_call.complete &&
       m->bound && m->complete && m->sequence_valid && (word(p + 0x16d4) & 0x101002u) == 2u &&
       p[0x531] == 0xff && (half(p + 0x62c) & 4u) && p[0x436] && m->motion.frames &&
@@ -34,7 +38,13 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
           (unsigned)s->reaction_resource_offset + 4, 0, 5, 2u * p[0x17c3], 1))
     return 1;
   return half(p + 0x2f4) == 2 && !p[0x2f6] && s->death_phase <= 2 &&
-         (gh_enemy_r702_em24_body_death_entry(s->enemy) ||
+         (/*4331E0/433E70 retain the real ordinary-wait C1 at lethal entry. */
+          (gh_r600_reinforcement_resource(&m->b) && word(p + 0x17b4) == 1 && word(p + 0x17ac) == 1 &&
+           word(p + 0x17a4) >= 1 && word(p + 0x17a8) >= 1 &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, word(p + 0x564) == 0x201 ? 0x98 : 0x10a8) ||
+            bound_recovery_row(s, word(p + 0x564) == 0x201 ? 0x414 : 0x1420))) ||
+          gh_r501_square_result(m) || gh_enemy_r702_em24_body_death_entry(s->enemy) ||
           ((gh_r803_em1c_take19_binding(&m->b) || gh_r803_native_take19_binding(&m->b)) &&
            gh_enemy_r702_body_retained(s->enemy)));
 }
@@ -49,7 +59,8 @@ static int r802_body_default_death_owner(const gh_enemy202_move *s, const uint8_
          s->runtime.entry->object.view.bytes == p &&
          (gh_r802_take19_binding(&s->runtime.motion->b) ||
           gh_r803_native_take19_binding(&s->runtime.motion->b) ||
-          gh_r803_em1c_take19_binding(&s->runtime.motion->b)) &&
+          gh_r803_em1c_take19_binding(&s->runtime.motion->b) ||
+          gh_r501_em17_resource(&s->runtime.motion->b)) &&
          gh_enemy_r702_body_retained(s->enemy) && !p[0x2f7] && !positive_hp(p) &&
          (half(p + 0x2f4) == 2 || half(p + 0x2f4) == 0x202) && !invalid_registered_motion_witness(s);
 }
@@ -69,17 +80,23 @@ static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
    if(half(p+0x2f4)==0x102&&!p[0x2f6]&&s->death_phase<=2&&gh_r702_19_wall_tail(s->runtime.motion)&&
     completed_registered_motion_call(s,0,3,2u*p[0x17c3]))return 1;
- if(half(p+0x2f4)==0x102&&!p[0x2f6]&&s->death_phase<=2&&gh_r702_19_landing_tail(s->runtime.motion)&&
-      completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) && ((half(p + 0x3ac) & 0x10u) || p[0x436]))
-    return 1;
-  const gh_actor_motion_call *c = &s->substate67_motion;
-  return s->death_phase == 2 && c->active && !c->complete && s->wait_resource.owner &&
-         same_wait_resource(s, s->runtime.entry) &&
-         gh_actor_motion_matches_pending_enemy_call(
-             s->runtime.entry, c, s->runtime.motion, (unsigned)s->reaction_resource_offset,
-             (unsigned)s->reaction_resource_offset + 4, 0, 5, 2u * p[0x17c3], 1) &&
-         gh_r702_19_death_parameters(&c->next, c->motion_offset, c->candidate_offset, c->start_frame_bits,
-                                     c->blend_frames, c->flags);
+   /* The native R605 landing may already have completed25FE30 and
+  * changed0102 to0202 before the next Move reaches25E600. Original
+  *443CA0 then selectsF64/F6C; its existing pending/bound path takes over. */
+   if ((half(p + 0x2f4) == 0x102 ||
+        (half(p + 0x2f4) == 0x202 && gh_r605_em11_resource(&s->runtime.motion->b) &&
+         same_wait_resource(s, s->runtime.entry))) &&
+       !p[0x2f6] && s->death_phase <= 2 && gh_r702_19_landing_tail(s->runtime.motion) &&
+       completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) && ((half(p + 0x3ac) & 0x10u) || p[0x436]))
+     return 1;
+   const gh_actor_motion_call *c = &s->substate67_motion;
+   return s->death_phase == 2 && c->active && !c->complete && s->wait_resource.owner &&
+          same_wait_resource(s, s->runtime.entry) &&
+          gh_actor_motion_matches_pending_enemy_call(
+              s->runtime.entry, c, s->runtime.motion, (unsigned)s->reaction_resource_offset,
+              (unsigned)s->reaction_resource_offset + 4, 0, 5, 2u * p[0x17c3], 1) &&
+          gh_r702_19_death_parameters(&c->next, c->motion_offset, c->candidate_offset, c->start_frame_bits,
+                                      c->blend_frames, c->flags);
 }
 
 #include "game_actor_motion_arena_md2.h"

@@ -253,6 +253,12 @@ static int r203_jump75_owner(const gh_enemy202_move *s,const uint8_t *p)
  * authored sequence through all three phases. */
 static unsigned r206_jump74_row(const gh_enemy202_move *s, const uint8_t *p)
 {
+  /* Native R600 MD0 uses the same original201 takeoff/flight/landing
+   * dispatch as R206, with its own registered EM0D resource. */
+  if (s->pending_ai_pc == 0x23fa88 && word(p + 0x564) == 0x201 && r600_reinforcement_owner(s, p) &&
+      gh_r600_reinforcement_binding(&s->runtime.motion->b) && !p[0x17c3] && !p[0x2f7] && positive_hp(p) &&
+      !s->runtime.timers->loose && !word(p + 0x6f0))
+    return 0xf4;
   /* 43BC70[205 - 205] shares the MD2 flight. Appearance 6 keeps
    * the takeoff and landing sequences when returning to the wall. */
   if (s->pending_ai_pc == 0x23fa88 && !p[0x2f7] && r206_landed_em05(s, p))

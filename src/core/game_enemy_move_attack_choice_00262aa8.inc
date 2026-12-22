@@ -12,6 +12,16 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int canonical_em00=registered_unarmed_em00_choice_owner(s,p);
     const int em00=word(p+0x564)==0x200&&(canonical_em00||room==0x100||room==0x102||r101_em00_stamp12(room,p)||
         r101_em00_stamp15(room,p)||r103_arena_em00(&enemy->entry)||side_arena);
+    /* REL13C8 MD0 reinforcements retain the real C0 approach C1
+     * while213710/79 calls the original common chooser. */
+    const int r600_em01_approach_choice =
+        room == 0x600 && word(p + 0x564) == 0x201 && s->pending_ai_pc == 0x213710 &&
+        s->substate67_stage == 79 && r600_reinforcement_owner(s, p) &&
+        gh_r600_reinforcement_binding(&s->runtime.motion->b) && positive_hp(p) && !p[0x17c3] && !p[0x2f7] &&
+        (half(p + 0x2f4) == 0x600 || half(p + 0x2f4) == 0x800 || !word(p + 0x2f4)) &&
+        completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0xc0) &&
+        !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+        !s->runtime.motion->sequence_pending;
     const int ordinary=em00&&
         (distance<=144.0f||!(word(p+0x16d0)&0x200000u));
     const int r101_box=r101_scenery_enemy(enemy->b.entry.work,p);
@@ -155,7 +165,11 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          *and the direction-specific pair preserves selector/mirror ownership. */
         (room == 0x701 || room == 0x702 ||
          (room == 0x501 && gh_r501_em17_binding(&s->runtime.motion->b) &&
-          mixed_sidestep_bound(s,p,dependency)) ||
+          /* 2147D0 clears the direction selector before 214D10
+           * on wrap. The completed 66C or 674 sample below still
+           * identifies the original sidestep. */
+          (mixed_sidestep_bound(s, p, dependency) ||
+           (!word(p + 0x2f4) && p[0x436] && completed_interval_sample(s->runtime.motion, p, 0)))) ||
          ((room == 0x805 || (room == 0x803 && dependency == 0x22c)) &&
           mixed_sidestep_bound(s, p, dependency))) &&
         mixed_step_family(s, room, dependency) && registered_stage6_owner(s, p) &&
@@ -241,11 +255,15 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
     const int r803_shield_chase_choice =
         s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 && room == 0x803 &&
-        dependency == 0x21c && r203_held_shield(s, p) && positive_hp(p) &&
-        registered_own_motion_resource(s) && half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
-        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x10b8) &&
-        !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
-        !s->runtime.motion->sequence_pending;
+        ((dependency == 0x21c && r203_held_shield(s, p)) ||
+         (dependency == 0x22c && gh_enemy_mixed_is_cem00_entry(&enemy->entry.request, room) &&
+          gh_enemy_mixed_matches_runtime(&enemy->entry.request, room, dependency) &&
+          registered_stage6_owner(s, p) && !s->runtime.timers->held && !s->runtime.timers->loose &&
+          !s->runtime.timers->room_weapon_handle && p[0x17c3] <= 1)) &&
+        positive_hp(p) && registered_own_motion_resource(s) && half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 &&
+        p[0x2f7] <= 1 && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+        bound_recovery_row(s, 0x10b8) && !s->runtime.motion->step_stage &&
+        !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
     /*255E64 calls262AA8 after the ten real ECC landing turns,
      * while the same zero-blend landing C1 is still current. */
     if ((s->pending_ai_pc == 0x2557f8 && s->state1_phase == 29 && word(p + 0x2f4) == 0x30901u &&
@@ -298,7 +316,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          gh_r702_em25_pair(s->runtime.motion)) ||
         (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||
         (word(p + 0x564) != 0x21c && stage_turn_choice(s, p)) || ordinary_approach_range(s, p, distance) ||
-        ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) || r101_box ||
+        r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) || r101_box ||
         r101_arena_em0f(enemy) || r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
          distance <= 144.0f) ||

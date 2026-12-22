@@ -18,7 +18,8 @@ int gh_enemy_r702_body_retained(const gh_enemy_actor *a)
 {
   if (!a || a->stage != 13 || !a->r702_body_hit.valid || !a->r702_body_hit.sender_handle ||
       (!gh_r702_native_binding(&a->motion.motion.b)&&!gh_r802_take19_binding(&a->motion.motion.b)&&
-       !gh_r803_native_take19_binding(&a->motion.motion.b)&&!gh_r803_em1c_take19_binding(&a->motion.motion.b)) ||
+       !gh_r803_native_take19_binding(&a->motion.motion.b)&&!gh_r803_em1c_take19_binding(&a->motion.motion.b)&&
+       !gh_r501_em17_resource(&a->motion.motion.b)) ||
       a->motion.motion.b.model != &a->entry.initialize.model.model)
     return 0;
   const gh_object_view *r = &a->entry.resource;

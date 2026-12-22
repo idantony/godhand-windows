@@ -12,16 +12,25 @@ static inline uint32_t gh_r701_long_word(const uint8_t *p)
  * is_long_grab_lender retains its immutable EMS, MD and source generation. */
 static inline int gh_r701_em16_long_binding(const gh_actor_motion_bindings *b)
 {
-  if (!b || !b->work || b->work->room != 0x701 || !b->model ||
+  if (!b || !b->work || (b->work->room != 0x501 && b->work->room != 0x701) ||
+      !b->model || b->model->work != b->work || b->model->native_identity != b->model ||
       !gh_enemy_entry_model_is_long_grab_lender(b->model))
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  return e && e->b.work == b->work && e->request.object_kind == 0x21d &&
-         e->request.dependency_kind == 0x216 && b->model == &e->initialize.model.model &&
+  /*Same original2363E8 alignment/loop/release rows in R501's own
+   *pack217/MD3 EM03. The lender certificate retains its exact rewritten
+   *EMS[1]#2 identity; no generic room or arbitrary enemy admission. */
+  const int scope =
+      e &&
+      ((b->work->room == 0x701 && e->request.object_kind == 0x21d && e->request.dependency_kind == 0x216) ||
+       (b->work->room == 0x501 && e->request.object_kind == 0x217 && e->request.dependency_kind == 0x203 &&
+        e->request.entry_number == 2));
+  return scope && e->b.work == b->work && b->model == &e->initialize.model.model &&
          b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent &&
          !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&
          !b->borrowed_resource_handle && !b->borrowed_resource_snapshot_known;
 }
+
 /*2363E8: initial alignment7E8, loop7D8, release7E0 or dead-player7F0.
  * Odd phases retain the C1 issued by the preceding even phase. */
 static inline int gh_r701_em16_long_parameters(const gh_actor_motion_bindings *b, size_t motion,

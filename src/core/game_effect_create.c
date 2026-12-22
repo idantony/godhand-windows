@@ -9,6 +9,8 @@
 #include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r302_death.h"
 #include "game_enemy_late_death.h"
+#include "game_actor_motion_r803_em2c_take19.h"
+#include "game_actor_motion_r803_em1c_take19.h"
 static unsigned ev26_el15_release_row(const uint8_t*);
 static int ev22_final_el10_row(gh_effect_view);
 static int final_event_nopart_row(gh_effect_view);
@@ -163,7 +165,9 @@ typedef struct {
   uint8_t r202_escort_death;
   gh_object_view r202_death_resource;
   uint16_t ground_dependency;
-  uint8_t r702_ground, r802_ground;
+  uint8_t r702_ground, r802_ground, standing_dust;
+  const gh_actor_model *standing_dust_model;
+  gh_object_view standing_dust_resource;
   /*R802 dust belongs to the part-emitter model, not provider_model.
    * Retain its actual birth identity across emitter release/slot reuse. */
   const gh_actor_model *r802_ground_model;
@@ -3501,9 +3505,26 @@ static int entrance_effect_request(const gh_actor_model *model, const gh_effect_
          !memcmp(h + at, record, 12);
 }
 
+#include "game_enemy_em60_sequence_fx.h"
 gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create_call *call,
  const gh_effect_create_request *request,uint32_t scale,const gh_actor_model *model)
 {
+  if (request && request->bank == 0xb8) {
+    const uint8_t *fx = gh_em60_melee_sequence_attach_record(model, request->actor);
+    if (!fx || request->index != fx[8] || request->mode || request->selector != -1 ||
+        scale != w(model->root.bytes + 0x114) || !scale || (scale & 0x80000000u) ||
+        (scale & 0x7f800000u) == 0x7f800000u)
+      return GH_EFFECT_UNSUPPORTED;
+    gh_effect_status status = gh_effect_create_begin(call, request);
+    if (!status) {
+      call->configuration_model = model;
+      call->configuration_nested_scale = scale;
+      if (model->root.bytes[0x434] & 2u)
+        call->configuration_nested_flags = 0x80;
+    }
+    return status;
+  }
+
   if (request && request->bank == 0x64 && (request->index == 4 || request->index == 5))
     return gh_effect_create_r203_evade_0014fb48(call, request, scale, model);
   /* CORE 58:68..6B is also used by the street EM0C. Only R805
@@ -4196,6 +4217,18 @@ int gh_effect_r806_row_is_bound(const gh_game_effects*e,gh_effect_view row,unsig
 
 #include "game_effect_late_part.inc"
 
+/*The typed14FB48 creator already captures this exact native model and
+ *scale. Its downstream303A30 consumer must recognize the same receipt. */
+static int em60_native_sequence_request(const gh_effect_create_call *c, const gh_effect_create_bindings *b)
+{
+  if (!c || !b || !b->model || c->configuration_model != b->model || b->model->work != b->work ||
+      c->request.bank != 0xb8 || c->request.mode || c->request.selector != -1)
+    return 0;
+  const uint8_t *fx = gh_em60_melee_sequence_attach_record(b->model, c->request.actor);
+  return fx && c->request.index == fx[8] && c->configuration_nested_scale &&
+         c->configuration_nested_scale == w(b->model->root.bytes + 0x114) &&
+         c->configuration_nested_flags == ((b->model->root.bytes[0x434] & 2u) ? 0x80u : 0u);
+}
 static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_create_bindings*b){
  uint32_t work_flags=w((const uint8_t*)b->work+0x5d8);if((work_flags&0x10000000u)||(!c->request.index&&c->request.bank!=3)){c->original_return=1;c->complete=1;return GH_EFFECT_OK;}
  if(c->request.bank==3){if(!c->configuration_305e88||c->request.actor||c->request.selector!=-1)return fail(c,0x305fb0,GH_EFFECT_UNSUPPORTED);return ambient_est(c);}
@@ -6239,7 +6272,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
      (b->model != c->configuration_model || b->work != c->configuration_model->work ||
       (!entrance_effect_request(b->model, &c->request) && !r601_shield_effect_request(c) &&
        !r801_a9_request(c, b) && !r406_attack_request(c, b) && !r704_fx_request(c, b) &&
-       !r704_nested_request(c, b) && !late_part_request(c, b) &&
+       !r704_nested_request(c, b) && !late_part_request(c, b) && !em60_native_sequence_request(c,b) &&
        !gh_om359_init_effect_request(b->model, c) &&
        !registered_attack_request(b->model, c->request.actor, c->request.index) &&
        !registered_short_counter_effect(b->model, c->request.actor, c->request.index) &&
@@ -7998,6 +8031,18 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
 }
 /* The 240548 recovery and west 230F20 attack SEQ share the original
  * bank 58/index2 part-0 emitter with the knockdown/death paths. */
+/* Standing deaths use the same part-zero CORE 58:02 dust emitter. */
+static int standing_dust_source(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  return e && a == &e->object.view && a->bytes && a->size >= 0x1978 && m == &e->initialize.model.model &&
+         m->root.bytes == a->bytes && m->motion_owner && m->work && m->motion_owner->b.model == m &&
+         ((m->work->room == 0x803 && (gh_r803_native_take19_binding(&m->motion_owner->b) ||
+                                      gh_r803_em1c_take19_binding(&m->motion_owner->b))) ||
+          (m->work->room == 0x501 && gh_r501_em17_binding(&m->motion_owner->b)) ||
+          (m->work->room == 0x600 && gh_r600_reinforcement_resource(&m->motion_owner->b))) &&
+         !h(a->bytes + 0x54a) && (h(a->bytes + 0x2f4) == 2 || h(a->bytes + 0x2f4) == 0x202);
+}
 static int enemy_landing_emitter(const gh_effect_emitter_view *v)
 {
  const gh_title_player_view *actor=v->actor;
@@ -8013,6 +8058,14 @@ static int enemy_landing_emitter(const gh_effect_emitter_view *v)
     gh_enemy225_is_r604_entry(&landing->request,work->room);
  const int boss_jump=work->room==0x202&&object==0x203&&kind==0x251&&!stamp&&appearance==11&&
     landing&&gh_enemy203_is_r202_entry(&landing->request,work->room);
+ if (standing_dust_source(v->model, actor)) {
+   gh_effect_view est;
+   return v->initialized && landing && landing->b.effects &&
+          !gh_effect_est_at_00306030(v->creator, 0x58, 2, &est) && est.bytes && est.size == 16 + 0x2f0 &&
+          w(est.bytes + 4) == 1 && v->record.bytes == est.bytes + 16 && w(v->record.bytes) == 0x1e3e8010u &&
+          w(v->record.bytes + 4) == 0x00c00000u && !v->record.bytes[0xbe] && !v->record.bytes[0x128] &&
+          v->record.bytes[0x133] == 0x1a && !v->record.bytes[0x136] && w(v->payload + 0x110) == UINT32_MAX;
+ }
  if(app12||wall_jump||boss_jump){
   const gh_enemy_entry *entry=landing;
   gh_effect_view est;
@@ -8941,7 +8994,13 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
   * registered_knockdown_row still validates the live owner and generation. */
  const int r704_knockdown_owner = m->provider_model && m->r203_owner.handle &&
                                   w(payload + 0x18c) == 0x002f0058u && m->source.kind == 0x265;
- const int with_owner = m->r501_cannon || r704_knockdown_owner ||
+ /* These real part0 emitters need their creator to resolve the canonical
+  * EST, just as their siblings do. Publishing a creator receipt must not
+  * depend on a later frame consumer already recognizing that receipt. */
+ const int native_ground_owner = m->model && m->actor == m->selector && !m->part_index &&
+                                 w(payload + 0x18c) == 0x00020058u &&
+                                 standing_dust_source(m->model, m->actor);
+ const int with_owner = native_ground_owner || m->r501_cannon || r704_knockdown_owner ||
                         (m->provider_model && m->r203_owner.handle && w(payload + 0x18c) == 0x000b0000u) ||
                         (m->shield_wait.handle && m->provider_model &&
                          (w(payload + 0x18c) == 0x00930058u || w(payload + 0x18c) == 0x00620058u ||
@@ -11213,6 +11272,7 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  const gh_title_player_view *actor=source->actor;
  if(!actor||actor!=source->selector)return 0;
  const emitter_metadata *issued=emitter_creator_record(source);
+ if(standing_dust_source(model,actor)&&gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  /* Capture at live birth. The original emitter slot may be reused before
   * these unlinked58:02 particles finish; never reconstruct this at free. */
  if(issued&&issued->r206_jump_landing&&(native_jump_counter_landing_source(model,actor,0)||
@@ -11701,6 +11761,9 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
                    e->native->slots[source_slot].arena_md2_recoil == 3 && source.actor == source.selector &&
                    source.actor == &source.model->enemy_entry->object.view &&
                    w(source.actor->bytes + 0x564) == 0x23a),
+     .standing_dust=(uint8_t)(death_ground&&standing_dust_source(source.model,source.actor)),
+     .standing_dust_model=death_ground&&standing_dust_source(source.model,source.actor)?source.model:NULL,
+     .standing_dust_resource=death_ground&&standing_dust_source(source.model,source.actor)?source.model->enemy_entry->resource:(gh_object_view){0},
      .r702_ground =
          (uint8_t)(death_ground && source.model && source.model->work &&
                    source.model->work->room == 0x702 &&
@@ -14440,8 +14503,23 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
       /*Room-death dispatch can retire the real falling corpse
                            *before fade: actual state10102, actor markE0000022. */
       (w(actor->bytes + 0x2f4) == 0x10102u && (w(actor->bytes + 0x250) & 0xe0000022u) == 0xe0000022u));
+ /* The dust can outlive the enemy manager slot that created it.
+  * The particle birth/resource witness below supplies exact ownership. */
+ const int standing_dust = actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 &&
+                           !h(actor->bytes + 0x54a) &&
+                           (h(actor->bytes + 0x2f4) == 2 || h(actor->bytes + 0x2f4) == 0x202) &&
+                           ((h(actor->bytes + 0x2fe) == 0x244 &&
+                             (w(actor->bytes + 0x564) == 0x244 || w(actor->bytes + 0x564) == 0x22c ||
+                              w(actor->bytes + 0x564) == 0x21c)) ||
+                            (h(actor->bytes + 0x2fe) == 0x20d && h(actor->bytes + 0x640) >= 20 &&
+                             h(actor->bytes + 0x640) <= 25 && w(actor->bytes + 0x1644) == 0x44020000u &&
+                             (w(actor->bytes + 0x564) == 0x201 || w(actor->bytes + 0x564) == 0x21a ||
+                              w(actor->bytes + 0x564) == 0x22c)) ||
+                            (h(actor->bytes + 0x2fe) == 0x217 &&
+                             (w(actor->bytes + 0x564) == 0x217 || w(actor->bytes + 0x564) == 0x202 ||
+                              w(actor->bytes + 0x564) == 0x203 || w(actor->bytes + 0x564) == 0x216)));
  const int retained_ground =
-     r802_ground || r702_ground || r607_ground || r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
+     standing_dust || r802_ground || r702_ground || r607_ground || r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
  if((!legacy&&!registered_ground&&!retained_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
  gh_effect_view est={0};
@@ -14480,6 +14558,21 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
         gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) ||
         gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) || model->script.bytes != md.bytes ||
         model->script.size != md.size)
+      continue;
+  }
+  if (standing_dust) {
+    const gh_actor_model *model = m->standing_dust_model;
+    const gh_object_view *saved = &m->standing_dust_resource;
+    if (!m->standing_dust || !m->ground_dependency || m->ground_dependency != w(actor->bytes + 0x564) ||
+        !model || model->root.bytes != actor->bytes || !model->work ||
+        (model->work->room != 0x803 && model->work->room != 0x501 && model->work->room != 0x600) ||
+        !saved->source.owner || !saved->file_extent_known || saved->kind != h(actor->bytes + 0x2fe) ||
+        saved->file_extent != (model->work->room == 0x803   ? 5387008u
+                               : model->work->room == 0x600 ? 5121344u
+                                                            : 4801920u) ||
+        saved->file_extent > saved->size ||
+        gh_game_objects_validate_source(saved->source.owner, &saved->source, saved->bytes,
+                                        saved->file_extent))
       continue;
   }
   if(r702_ground && (!m->r702_ground||!m->ground_dependency))continue;
@@ -14556,8 +14649,9 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * last 2FB0E8/2FEC38 actor inputs before 30F5A0 frees that actor. */
   if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
   if(r202_escort_ground){m->heat_model=NULL;m->r202_death_resource=(gh_object_view){0};}
-  if (r400_ground || r607_ground || r702_ground || r802_ground)
+  if (standing_dust || r400_ground || r607_ground || r702_ground || r802_ground)
     m->heat_model = NULL;
+  if(standing_dust){m->standing_dust_model=NULL;m->standing_dust_resource=(gh_object_view){0};}
   if (r802_ground) {
     m->r802_ground_model = NULL;
     m->r802_ground_owner = (burst_owner){0};

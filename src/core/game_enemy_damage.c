@@ -6257,6 +6257,8 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
  return state==(b->dependency==0x250?0x10100u:b->dependency==0x264?0x10900u:0x10700u);
 }
 
+static int r501_four_square_take(const gh_enemy_actor *, const gh_title_player_view *);
+
 gh_actor_motion_status gh_enemy202_damage_0028fb88(
     gh_enemy_actor *enemy, const gh_title_player_view *player, int32_t power, uint32_t *frontier) {
     if (!frontier) return GH_ACTOR_MOTION_ARGUMENT;
@@ -6266,32 +6268,41 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
     gh_title_player_view *view = &enemy->entry.object.view;
     if (!view->bytes || view->size < 0x642 || view->original_vtable214 != 0x4479c8 ||
         word(view->bytes + 0x214) != view->original_vtable214 ||
-        (half(view->bytes+0x2fe)!=0x202&&!r103_arena_punch_target(enemy,word(view->bytes+0x564))&&
-         !r103_arena_em0a(enemy,view->bytes)&&!r103_boss_player_strike_target(enemy,view->bytes)&&
-         !(power==5&&word(view->bytes+0x564)==0x227&&gh_enemy_entry_model_is_r103_balcony(
-           &enemy->entry.initialize.model.model)&&registered_default_heat_activation(enemy,player))&&
-         !(power==12&&enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]&&
-           gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)&&
-           gh_enemy_em27_triangle_take(enemy,view->bytes))&&
-         !(balcony_player_strike(enemy,player)&&power==(int32_t)(word(enemy->hitareas.units[0].bytes+0x4c)*
-             ((half(view->bytes+0x3ac)&0x100u)?2u:1u)))&&
-         !(power==12&&r704_float_lethal_triangle(enemy,player))&&
-         !(power==3&&late_square_take(enemy,player))&&!r104_player_punch(enemy,view->bytes,7)&&!(power==3&&(r202_idle_punch(enemy,view->bytes,7)||r202_attack_punch(enemy,view->bytes,7)))&&
-         !(power==25&&back_circle_contact(enemy,player,0x0f))&&
-         !(power==3&&r400_wait_square_take(enemy,player,0))&&
-         !(power==3&&em0b_melee_take(enemy,player,0))&&
-         !(power==((half(view->bytes+0x3ac)&0x100u)?6:3)&&word(view->bytes+0x564)==0x252&&em52_wait_square(enemy,player,0))&&
-         !(power==3&&word(view->bytes+0x564)==0x205&&escort_square_take(enemy,player,0))&&
-         !(power==(half(view->bytes+0x3ac)==0x901?6:3)&&partner_square_take(enemy,player,0))&&
-         !(r200_em1a_triangle(enemy,view->bytes)&&power==12&&
-           word(player->bytes+0x2f4)==0x00010b00u)&&
-         !(r200_em02_triangle(enemy,view->bytes)&&word(player->bytes+0x2f4)==0x00010b00u&&
-           (power==24||(power==12&&(word(view->bytes+0x2f4)==0x00010101u||
-             word(view->bytes+0x2f4)==0x00011500u))))&&
-         !(r104_em03_damage_receiver(enemy,view->bytes)&&word(player->bytes+0x5e8)==29&&
-           power==((half(view->bytes+0x3ac)&0x100u)?24:12))) ||
+        (half(view->bytes + 0x2fe) != 0x202 && !r103_arena_punch_target(enemy, word(view->bytes + 0x564)) &&
+         !r103_arena_em0a(enemy, view->bytes) && !r103_boss_player_strike_target(enemy, view->bytes) &&
+         !(power == 5 && word(view->bytes + 0x564) == 0x227 &&
+           gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model) &&
+           registered_default_heat_activation(enemy, player)) &&
+         !(power == 12 && enemy->entry.b.init && enemy->entry.b.init->heat[0x10] &&
+           gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model) &&
+           gh_enemy_em27_triangle_take(enemy, view->bytes)) &&
+         !(balcony_player_strike(enemy, player) &&
+           power == (int32_t)(word(enemy->hitareas.units[0].bytes + 0x4c) *
+                              ((half(view->bytes + 0x3ac) & 0x100u) ? 2u : 1u))) &&
+         !(power == 12 && r704_float_lethal_triangle(enemy, player)) &&
+         !((power == 3 && late_square_take(enemy, player)) ||
+           (r501_four_square_take(enemy, player) &&
+            power == (int32_t)word(enemy->hitareas.units[0].bytes + 0x4c))) &&
+         !r104_player_punch(enemy, view->bytes, 7) &&
+         !(power == 3 &&
+           (r202_idle_punch(enemy, view->bytes, 7) || r202_attack_punch(enemy, view->bytes, 7))) &&
+         !(power == 25 && back_circle_contact(enemy, player, 0x0f)) &&
+         !(power == 3 && r400_wait_square_take(enemy, player, 0)) &&
+         !(power == 3 && em0b_melee_take(enemy, player, 0)) &&
+         !(power == ((half(view->bytes + 0x3ac) & 0x100u) ? 6 : 3) && word(view->bytes + 0x564) == 0x252 &&
+           em52_wait_square(enemy, player, 0)) &&
+         !(power == 3 && word(view->bytes + 0x564) == 0x205 && escort_square_take(enemy, player, 0)) &&
+         !(power == (half(view->bytes + 0x3ac) == 0x901 ? 6 : 3) &&
+           partner_square_take(enemy, player, 0)) &&
+         !(r200_em1a_triangle(enemy, view->bytes) && power == 12 &&
+           word(player->bytes + 0x2f4) == 0x00010b00u) &&
+         !(r200_em02_triangle(enemy, view->bytes) && word(player->bytes + 0x2f4) == 0x00010b00u &&
+           (power == 24 || (power == 12 && (word(view->bytes + 0x2f4) == 0x00010101u ||
+                                            word(view->bytes + 0x2f4) == 0x00011500u)))) &&
+         !(r104_em03_damage_receiver(enemy, view->bytes) && word(player->bytes + 0x5e8) == 29 &&
+           power == ((half(view->bytes + 0x3ac) & 0x100u) ? 24 : 12))) ||
         !enemy->hitareas.created[0])
-        return stop(frontier, 0x20a5dc);
+      return stop(frontier, 0x20a5dc);
     const gh_hitarea_object *body = &enemy->hitareas.units[0];
     gh_title_player_view *owner;
     const gh_title_player_view *source;
@@ -7771,7 +7782,10 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
   const int plain6=(e->request.entry_number==6||e->request.entry_number==9) && gh_r702_plain_binding(&m->b);
   /* The actual last-hit actor owns Give5. A previous wave's falling
    * enemy may still be in the registry after the next wave appears. */
-  const int check_give = !em24;
+  /*EM24 also receives the real20-power falling source. Verify its
+   *emitted Give5 exactly, then admit the same retained10/20 ledger as
+   *the other registered receivers. The collateral Give itself stays10. */
+  const int check_give = 1;
   if ((!em24 && !em25 && !md2 && !plain6) || m->b.model != &e->initialize.model.model ||
       e->initialize.model.model.motion_owner != m || !owned_reaction_invocation(enemy) ||
       m->start_frame_bits || m->flags != 2u * p[0x17c3] || enemy->timers.held || enemy->timers.loose ||
@@ -8020,9 +8034,53 @@ static int r803_em44_body_take(const gh_enemy_actor *enemy, const gh_hitarea_obj
 
 /* R803: the shield's real airborne Give2E sphere strikes its EM2C
  * teammate. Resolve both registered actors and the published body ledger. */
+/* R501's four original EMS[1] actors share actual Give5 collision
+ * publication. A wall transition may advance the sender before the
+ * previous falling Take is consumed; certify both native C1 forms. */
+static int r501_native_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                         const gh_title_player_view *source)
+{
+  if (!enemy || !source || !source->bytes || source->size < 0x1978 || !body ||
+      body != &enemy->hitareas.units[0] || !enemy->hitareas.created[0] || !body->bytes ||
+      body->size < 0x64 || body->fallback || body->group != 2 || body->state != enemy->entry.b.init ||
+      word(body->bytes + 0x40) != UINT32_MAX || word(body->bytes + 0x44) != 0x002e0000u ||
+      word(body->bytes + 0x4c) != 10 || word(body->bytes + 0x60) != 3)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *receiver = &enemy->motion.motion;
+  if (!gh_r501_em17_resource(&receiver->b) || receiver->b.model != &e->initialize.model.model ||
+      !owned_reaction_invocation(enemy) || !gh_r501_combat_pair(receiver, NULL))
+    return 0;
+  gh_title_player_view *owner = NULL;
+  const gh_title_player_view *published = NULL;
+  if (gh_hitarea_object_actor(body, &owner) || owner != &e->object.view ||
+      gh_hitarea_object_last_hit_actor(body, &published) || published != source)
+    return 0;
+  const gh_enemy_entry *sender = registered_body_sender(e, source);
+  if (!sender || sender == e || sender->resource.bytes != e->resource.bytes ||
+      sender->resource.file_extent != e->resource.file_extent)
+    return 0;
+  const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
+  const gh_actor_motion *m = &from->motion.motion;
+  const uint32_t state = word(source->bytes + 0x2f4);
+  const int falling = state == 0x10301u && gh_r702_19_bound_recoil(m);
+  const int wall = state == 0x30401u && gh_r702_19_bound_wall(m);
+  if (!gh_r501_em17_resource(&m->b) || m->b.model != &sender->initialize.model.model ||
+      half(source->bytes + 0x54a) || (!falling && !wall) || !m->bound || !m->complete ||
+      !m->sequence_valid || !gh_actor_motion_matches_enemy_call(sender, m, 2, 1, 0) ||
+      !from->hitareas.created[5])
+    return 0;
+  const gh_hitarea_object *give = &from->hitareas.units[5];
+  gh_title_player_view *giver = NULL;
+  return give->bytes && give->size >= 0x50 && !give->fallback && give->group == 1 &&
+         give->state == body->state && !gh_hitarea_object_actor(give, &giver) && giver == source &&
+         word(give->bytes + 0x40) == UINT32_MAX && word(give->bytes + 0x44) == 0x002e0000u &&
+         (word(give->bytes + 0x4c) == 10 || (wall && word(give->bytes + 0x4c) == 1));
+}
 static int r803_shield_collateral_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                        const gh_title_player_view *source)
 {
+  if(r501_native_falling_body_take(enemy,body,source))return 1;
   if (!enemy || !body || !source || !source->bytes || source->size < 0x17b8 ||
       body != &enemy->hitareas.units[0] || !enemy->hitareas.created[0] || !body->bytes ||
       body->size < 0x64 || body->fallback || body->group != 2 || body->state != enemy->entry.b.init ||
@@ -8787,7 +8845,8 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
   const uint32_t state=word(p+0x2f4);
   /* The final live sphere query can publish a new Take after cooldown,
    * while the receiver is still sampling the rear reaction. */
-  if(!gh_enemy_r102_om338_take(enemy,source))return stop(frontier,0x20a178);
+  if(!gh_enemy_r102_om338_take(enemy,source))return guarded_damage_stop(frontier,0x20a178,
+    "prop_hit.om338_owner",__func__,__LINE__,call,&enemy->entry,body,source,NULL,rank);
   const gh_actor_motion *motion=&enemy->motion.motion;
   /* OM338 can break during the preceding player kick. Its zero-power
    * sphere then hits the same EM0A after 24DD3C has bound the recoil. */
@@ -8796,9 +8855,11 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
        word(p+0x16d4)==0x08000000u&&owned_reaction_invocation(enemy)&&
        motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames&&
        md2_front_recoil_sample(motion,p)))
-   return stop(frontier,0x20a178);
+   return guarded_damage_stop(frontier,0x20a178,"prop_hit.om338_receiver_state",
+    __func__,__LINE__,call,&enemy->entry,body,source,NULL,rank);
  }else if(!thrown_prop_take(enemy,body))
-  return stop(frontier,0x20a178);
+  return guarded_damage_stop(frontier,0x20a178,"prop_hit.thrown_owner",
+    __func__,__LINE__,call,&enemy->entry,body,source,NULL,rank);
  if(call->effect==effect&&call->phase==BOX_DAMAGE_COMMITTED)
   return prop_hit_reaction(call,enemy,rank,frontier);
  if(call->effect==effect&&call->phase>=5&&call->reacted)
@@ -11785,7 +11846,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int hit_probe_selector = opening_pair || (ordinary_punch && !boss_strike) ||
         r102_at0b_em02_punch(enemy,p,effect)||r200_triangle||side_heat||default_activation;
     /* 20A7D0 adds pressure for selector 2 at rank two before the HP check. */
-    const int late_square=effect==7&&(rank==1||rank==2)&&source==player&&late_square_take(enemy,player);
+    const int late_square=effect==7&&(rank==1||rank==2)&&source==player&&(late_square_take(enemy,player)||r501_four_square_take(enemy,player));
     const int r202_square=(r202_idle_punch(enemy,p,effect)||r202_attack_punch(enemy,p,effect))&&word(body->bytes+0x4c)==3&&
         rank==1&&!body->state->heat[0x10]&&source==player&&!word(player->bytes+0x5fc);
     const int r104_punch=r104_player_punch(enemy,p,effect)&&
@@ -13508,7 +13569,11 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *catapult_source=NULL;
     const int catapult=effect==0x52&&!gh_hitarea_object_last_hit_actor(body,&catapult_source)&&
         r200_catapult_contact(enemy,body,catapult_source);
-    const int r202_punch=effect==7&&word(body->bytes+0x4c)==3&&(gh_r202_square_result(&enemy->motion.motion,p)||gh_late_square_post(&enemy->motion.motion));
+    const int r202_punch =
+        effect == 7 &&
+        ((word(body->bytes + 0x4c) == 3 && (gh_r202_square_result(&enemy->motion.motion, p) ||
+                                            gh_late_square_post(&enemy->motion.motion))) ||
+         (word(body->bytes + 0x4c) == word(p + 0x17b4) && gh_r501_square_result(&enemy->motion.motion)));
     const int r104_punch = effect == 7 && word(body->bytes + 0x4c) == 3 &&
                            gh_enemy203_is_r104_entry(&enemy->entry.request, enemy->entry.b.work->room) &&
                            (((half(p + 0x2f4) == 0x0101 || half(p + 0x2f4) == 0x0001 ||
@@ -14104,7 +14169,11 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         reaction==0x1101&&!p[0x2f6]&&!p[0x2f7]&&(registered_zero_power_scenery(enemy,body,player)||
         (word(p+0x17b4)==20&&gh_enemy_devil_projectile_take(enemy)));
     const int boss_square=take_effect==7&&r103_boss_player_strike_target(enemy,p);
-    const int r202_punch=take_effect==7&&!call->effect&&take_power==3&&(gh_r202_square_result(&enemy->motion.motion,p)||gh_late_square_post(&enemy->motion.motion));
+    const int r202_punch = take_effect == 7 && !call->effect &&
+                           ((take_power == 3 && (gh_r202_square_result(&enemy->motion.motion, p) ||
+                                                 gh_late_square_post(&enemy->motion.motion))) ||
+                            (take_power > 0 && (uint32_t)take_power == word(p + 0x17b4) &&
+                             gh_r501_square_result(&enemy->motion.motion)));
     const int r104_punch =
         take_effect == 7 && !call->effect && take_power == 3 &&
         gh_enemy203_is_r104_entry(&enemy->entry.request, enemy->entry.b.work->room) &&

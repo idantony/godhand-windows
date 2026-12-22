@@ -3,6 +3,7 @@
 #include "game_enemy_3031.h"
 #include "game_enemy_r400_dead_retire.h"
 #include "game_actor_motion_r802_take19.h"
+#include "game_actor_motion_r501_combat.h"
 #include "game_om_initialize.h"
 #include "game_enemy_2ad.h"
 #include "game_enemy_row2.h"
@@ -288,6 +289,14 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
          * retirement certificate before entering the shared208858 cleanup. */
         (kind == 0x23a && entry.model && entry.model->motion_owner &&
          gh_r802_take19_binding(&entry.model->motion_owner->b) &&
+         gh_enemy_r702_take19_retirement_owner(entry.move202, entry.enemy202)) ||
+        /* Original R501 quartet reaches the same4479C8 +4C ->208858.
+         * Require its real completed fade before virtual death marking. */
+        (kind == 0x217 && entry.model && entry.model->motion_owner &&
+         gh_r501_em17_resource(&entry.model->motion_owner->b) &&
+         gh_enemy_r702_take19_retirement_owner(entry.move202, entry.enemy202)) ||
+        (kind == 0x20d && entry.model && entry.model->motion_owner &&
+         gh_r600_reinforcement_resource(&entry.model->motion_owner->b) &&
          gh_enemy_r702_take19_retirement_owner(entry.move202, entry.enemy202)) ||
         r200_key_carrier(&entry, kind) || late_boss_owner(&entry, kind) ||
         /* R604 EM25 and the R608 bridge actor share 4479C8 +4C ->208858

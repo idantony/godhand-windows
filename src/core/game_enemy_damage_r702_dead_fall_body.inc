@@ -2,6 +2,29 @@
 /*20A340..20A3E0: Give2E refreshes the contact timer, then a
  * zero-HP receiver returns before28FB88, pressure and reaction selection.
  * Authenticate the real R702 fall/wall C1 on both registered actors. */
+/*A real R802 wall collision publishes0401 phase2 before the next
+ *wall continuation. The emitted Give5 can still contact another corpse
+ *while its own previously issued recoil/landing C1 remains bound. */
+static int r802_pending_wall_body_source(const gh_enemy_entry *e, const gh_actor_motion *m)
+{
+  if (!e || !m || !gh_r802_take19_binding(&m->b) || m->b.model != &e->initialize.model.model ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
+    return 0;
+  const uint8_t *p = e->object.view.bytes;
+  const gh_enemy_actor *a = (const gh_enemy_actor *)e;
+  if (half(p + 0x2f4) != 0x401 || p[0x2f6] != 2 || p[0x2f7] > 1 || p[0x17c3] > 1 || half(p + 0x54a) ||
+      m->flags != 2u * p[0x17c3] || !gh_enemy_late_boss_19_retained(a, a->late19.source))
+    return 0;
+  if (gh_r702_19_wall_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                 m->blend_frames, m->flags))
+    return 1;
+  if (m->blend_frames == 2)
+    return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x548) ||
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x550) ||
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x558);
+  return m->blend_frames == 5 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x560) ||
+                                  gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x568));
+}
 static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                     const gh_title_player_view *source, const gh_title_player_view *player)
 {
@@ -15,7 +38,7 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = e->object.view.bytes;
   if (!p || (!gh_r702_native_binding(&m->b)&&!gh_r802_take19_binding(&m->b)&&
-             !gh_r803_native_take19_binding(&m->b)&&!gh_r803_em1c_take19_binding(&m->b)) ||
+             !gh_r803_native_take19_binding(&m->b)&&!gh_r803_em1c_take19_binding(&m->b)&&!gh_r501_em17_resource(&m->b)) ||
       m->b.model != &e->initialize.model.model ||
       !owned_reaction_invocation(enemy) || half(p + 0x54a) ||
       (!gh_r702_19_bound_recoil(m) && !gh_r702_19_bound_wall(m) && !gh_r702_19_bound_death(m)) ||
@@ -33,27 +56,40 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
   const gh_actor_model *model = &sender->initialize.model.model;
   const gh_actor_motion *a = model->motion_owner;
   if (gh_r802_take19_binding(&m->b) || gh_r803_native_take19_binding(&m->b) ||
-      gh_r803_em1c_take19_binding(&m->b)) {
+      gh_r803_em1c_take19_binding(&m->b)||gh_r501_em17_resource(&m->b)) {
     /* R802's real Give5/2E remains a typed physical sender. A dead
      * receiver only refreshes the contact timer; its old saturated HP
      * debit and original death C1 must not be replayed or overwritten. */
     if (!a || (gh_r802_take19_binding(&m->b) ?
                  (!gh_r802_take19_binding(&a->b) || word(body->bytes + 0x4c) != 10) :
-                 (!gh_r803_native_take19_binding(&a->b) && !gh_r803_em1c_take19_binding(&a->b))))
+                 (!gh_r803_native_take19_binding(&a->b) && !gh_r803_em1c_take19_binding(&a->b)&&!gh_r501_em17_resource(&a->b))))
       return 0;
     const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
     if (!from->hitareas.created[5])
       return 0;
     const gh_hitarea_object *give = &from->hitareas.units[5];
     gh_title_player_view *giver = NULL;
+    /* Take publication precedes the next actor Move. By0401:5 the
+     * original wall task has already cleared its Give5 descriptor, but
+     * the receiver's published Take still owns the previous power1.
+     * The zero-HP branch only refreshes17CA; never replay its HP debit. */
+    const int retired_r803_wall =
+        give->bytes && give->size >= 0x50 &&
+        (gh_r803_native_take19_binding(&a->b) || gh_r803_em1c_take19_binding(&a->b) ||
+         gh_r501_em17_resource(&a->b)) &&
+        source->bytes && source->size >= 0x17b8 && word(source->bytes + 0x2f4) == 0x50401u &&
+        !half(source->bytes + 0x54a) && gh_r702_19_bound_wall(a) &&
+        (gh_enemy_late_boss_19_retained(from, player) || gh_enemy_r702_body_retained(from)) &&
+        word(body->bytes + 0x4c) == 1 && !word(give->bytes + 0x44) && !word(give->bytes + 0x4c);
     if (!give->bytes || give->size < 0x50 || give->fallback || give->group != 1 ||
         give->state != body->state || gh_hitarea_object_actor(give, &giver) || giver != source ||
-        word(give->bytes + 0x40) != UINT32_MAX || word(give->bytes + 0x44) != 0x002e0000u ||
-        word(give->bytes + 0x4c) != word(body->bytes + 0x4c))
+        word(give->bytes + 0x40) != UINT32_MAX ||
+        (!retired_r803_wall && (word(give->bytes + 0x44) != 0x002e0000u ||
+         word(give->bytes + 0x4c) != word(body->bytes + 0x4c))))
       return 0;
   }
   return a && a->b.model == model && (gh_r702_native_binding(&a->b) || gh_r802_take19_binding(&a->b) ||
-          gh_r803_native_take19_binding(&a->b) || gh_r803_em1c_take19_binding(&a->b)) &&
-         (gh_r702_19_bound_recoil(a) || gh_r702_19_bound_wall(a)) &&
+          gh_r803_native_take19_binding(&a->b) || gh_r803_em1c_take19_binding(&a->b)||gh_r501_em17_resource(&a->b)) &&
+         (gh_r702_19_bound_recoil(a) || gh_r702_19_bound_wall(a) || r802_pending_wall_body_source(sender,a)) &&
          gh_actor_motion_matches_enemy_call(sender, a, 2, 1, 0);
 }

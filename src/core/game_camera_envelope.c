@@ -2,7 +2,6 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_em1f_clone.h"
 #include "game_enemy_row2.h"
-#include "game_enemy_em1f_clone.h"
 #include "sdk_rotation_trig.h"
 #include "id_layout_rotation.h"
 #include <string.h>
@@ -149,6 +148,18 @@ static int placed_enemy_target(const gh_player_target_bindings *targets,
        !gh_enemy_texture_exchange_selection_002082c0(runtime, request.dependency_flags, &occurrence, &runtime))
      return 0;
    return word(p + 0x564) == runtime;
+ }
+ /* The six REL13C8 reinforcements share 275978. The exchanged
+  * EM0D keeps its original placement while 2082C0 publishes EM2C. */
+ if (player->work->room == 0x600 && kind == 0x20d && request.entry_number >= 20 &&
+     request.entry_number <= 25) {
+   if (request.flags != 0x44020000u || request.appearance ||
+       !gh_enemy_stage6_is_cem00_entry(&request, 0x600))
+     return 0;
+   uint32_t runtime = request.dependency_kind;
+   unsigned texture = 0;
+   gh_enemy_texture_exchange_selection_002082c0(runtime, request.dependency_flags, &texture, &runtime);
+   return (runtime == 0x201 || runtime == 0x21a || runtime == 0x22c) && word(p + 0x564) == runtime;
  }
  /* R802 uses this same275978 virtual. Preserve its authored EMS
   * dependency and exchange flags; only +564 holds the live243/24D. */
