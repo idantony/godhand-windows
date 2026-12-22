@@ -1,3 +1,22 @@
+/* R704's genuine zero-HP Give12 fall. Keep the interrupted or pending C1 receipt. */
+static int registered_r704_zero_hp_fall(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !s->runtime.entry || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || !gh_enemy_r704_model(s->runtime.motion->b.model) ||
+      half(p + 0x2f4) != 0x701 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] || half(p + 0x54a) ||
+      !word(p + 0x17ac) || word(p + 0x17ac) > 12 || word(p + 0x17b4) != 12 ||
+      !(word(p + 0x16d4) & 0x20000000u) || word(p + 0x6ec) || invalid_registered_motion_witness(s))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, 0x3818, 0x381c, 0, 5, 0, 0))
+    return 1;
+  return m->bound && m->complete && m->sequence_valid && !m->flags &&
+         gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) &&
+         ((m->blend_frames == 10 && bound_recovery_row(s, 0x38b8)) ||
+          (m->blend_frames == 5 && bound_recovery_row(s, 0x3818)));
+}
+
 static int registered_unarmed_fall(const gh_enemy202_move *,const uint8_t *);
 
 /* 20B798 restarts a fall after landing. Only the original 25EDF4
@@ -751,6 +770,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int md1=own_md1&&(unarmed||positive_hp(p)||entry->b.work->room==0x101);
     if(md1&&!unarmed&&!registered_md1_combo_fall(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int em65=registered_r704_zero_hp_fall(s,p);
     const int boss=r103_arena_boss(entry);
     /* 253EB8..253ED0 XORs the selected side before the 440300
      * dispatch. Mirrored 20A takes 254090, preserving 276468 flags. */
@@ -819,7 +839,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
             put(p+0x104,bits(angle));
         }
-        s->reaction_resource_offset=md3?(side?0xf04:0xefc):r103_arena_em0a(entry)||em03||registered?(side?0xac4:0xabc):
+        s->reaction_resource_offset=em65?0x3818:md3?(side?0xf04:0xefc):r103_arena_em0a(entry)||em03||registered?(side?0xac4:0xabc):
             (side?0x5e8:0x5e0);
         s->state1_phase=em03?17:7;
     }
@@ -843,7 +863,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         if(!call->active){
             const uint8_t *row=resource->bytes+s->reaction_resource_offset;
             const gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(row),word(row+4),0,5,mirror?2:0,!em03);
+                call,motion,&motion->b,word(row),word(row+4),0,5,mirror?2:0,!em03&&!em65);
             if(result)return stop(s,call->frontier?call->frontier:0x2a8578,result);
         }
         const gh_actor_motion_status result=gh_actor_motion_call_step_002a8578(call);

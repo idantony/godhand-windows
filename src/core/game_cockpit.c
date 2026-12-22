@@ -62,6 +62,8 @@ struct gh_game_cockpit {
  gh_id_base *middle_boss_bars[5];
  gh_id_base *middle_boss_draw_order[5];
  gh_id_texture middle_boss_names[5];
+ /* Known native forget operations only; unknown NULL slots remain invalid. */
+ uint8_t middle_boss_forgotten;
 };
 static uint32_t u32(const uint8_t *p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static void w32(gh_game_cockpit *s,unsigned o,uint32_t n){for(unsigned i=0;i<4;i++)s->fields[o+i]=(uint8_t)(n>>(8*i));}
@@ -493,6 +495,7 @@ gh_id_error gh_game_cockpit_register_middle_boss_0013f558(gh_game_cockpit *s,
  const unsigned index=s->fields[widget+0x358];
  if(index>=5)return GH_ID_OK;
  s->middle_boss_actors[index]=actor;
+ s->middle_boss_forgotten&=(uint8_t)~(1u<<index);
  s->middle_boss_bars[index]=base(s,widget+0xc0+index*0x50);
  s->middle_boss_draw_order[index]=s->middle_boss_bars[index]; /* Original13F5B0 +35C store. */
  w32(s,widget+0xa8+index*4,0);
@@ -505,6 +508,7 @@ void gh_game_cockpit_forget_middle_boss(gh_game_cockpit *s,const gh_title_player
  if(!s||!actor)return;
  for(unsigned i=0;i<5;++i)if(s->middle_boss_actors[i]==actor){
   s->middle_boss_actors[i]=NULL;s->middle_boss_bars[i]=NULL;
+  s->middle_boss_forgotten|=(uint8_t)(1u<<i);
  }
 }
 
@@ -651,6 +655,7 @@ gh_id_error gh_game_cockpit_abort_boss(gh_game_cockpit *s)
 static gh_id_error release_middle_boss(gh_game_cockpit *s,int compact)
 {
  memset(s->middle_boss_actors,0,sizeof(s->middle_boss_actors));
+ s->middle_boss_forgotten=0;
  memset(s->middle_boss_bars,0,sizeof(s->middle_boss_bars));
  memset(s->middle_boss_draw_order,0,sizeof(s->middle_boss_draw_order));
  s->middle_boss_draw_index=0;
@@ -1714,8 +1719,12 @@ static gh_id_error middle_boss_cleanup_00140860(gh_game_cockpit *s,int clear_all
  uint8_t *count=s->fields+widget+0x358;
  for(unsigned i=0;i<*count;){
   int dead;
-  if(gh_enemy_placement_dead_0028fb38(s->gameplay.room,s->middle_boss_actors[i],&dead))
-   return frame_stop(s,0x28fb38);
+  /* A matched actor was explicitly forgotten before native allocation
+   * release. Do not dereference it, or turn an arbitrary NULL into success. */
+  if (!s->middle_boss_actors[i] && (s->middle_boss_forgotten & (1u << i)))
+    dead = 1;
+  else if (gh_enemy_placement_dead_0028fb38(s->gameplay.room, s->middle_boss_actors[i], &dead))
+    return frame_stop(s, 0x28fb38);
   if(!dead&&!clear_all){i++;continue;}
   const unsigned bar=widget+0xc0+i*0x50;
   TRY(restart(s,bar));
@@ -1739,6 +1748,8 @@ static gh_id_error middle_boss_cleanup_00140860(gh_game_cockpit *s,int clear_all
    memcpy(s->fields+widget+0x270+j*16,s->fields+widget+0x270+(j+1)*16,12);
   }
   TRY(middle_boss_select_00140718(s,(unsigned)*count-1,1));
+  s->middle_boss_forgotten=(uint8_t)((s->middle_boss_forgotten&((1u<<i)-1u))|
+      ((s->middle_boss_forgotten>>(i+1u))<<i));
   --*count;
   s->middle_boss_actors[*count]=NULL;
  }
@@ -1757,6 +1768,9 @@ static const middle_boss_label *middle_boss_name(uint32_t dependency)
   {0x208,5,0x3f028f5c,0x3f0b645a,0x3f200000,0x3f300000},
   {0x21c,6,0x3f228f5c,0x3f2be76d,0x3f200000,0x3f300000},
   {0x278,12,0x3f65a1cb,0x3f6ef9db,0x3f200000,0x3f300000},
+  /*41E1B0[21F-208]->13FDD8;[279-208]->13F9E8. */
+  {0x21f,0x13,0x3e8f5c29,0x3e99db23,0x3f200000,0x3f300000},
+  {0x279,0x18,0x3f65a1cb,0x3f6ef9db,0x3f200000,0x3f300000},
   {0x275,13,0x3e1eb852,0x3e2f9db2,0x3f420c4a,0x3f500000},
  };
  for(size_t i=0;i<sizeof(labels)/sizeof(labels[0]);++i)
@@ -1788,7 +1802,10 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   const uint8_t *actor=s->middle_boss_actors[i]->bytes;
   const uint32_t dependency=u32(actor+0x564);
   const middle_boss_label *label=middle_boss_name(dependency);
-  if(!label)return frame_stop(s,0x13ffd0);
+  /* The late encounters register concrete EM1F/79 actors. A changed
+   * dependency on an existing bar cannot turn EM78 into that owner. */
+  if (!label || ((dependency == 0x21f || dependency == 0x279) && (u32(actor + 0x2fc) >> 16) != dependency))
+    return frame_stop(s, 0x13ffd0);
   int16_t maximum,current,timer;
   memcpy(&maximum,actor+0x548,2);
   memcpy(&current,actor+0x54a,2);

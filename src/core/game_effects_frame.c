@@ -106,7 +106,8 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
  uint32_t pc=0;
  gh_effect_status status;
  const gh_effect_emitter_view *v=&s->emitter;
- const int root=gh_effect_event_actor_root_is_bound(v->record,v->actor,v->selector);
+ const int root=gh_effect_event_actor_root_is_bound(v->record,v->actor,v->selector)||
+   gh_effect_r704_actor_root_emitter_bound(s->b.storage.effects,v);
  if (root || gh_enemy3031_em30_emitter_bound(s->b.storage.effects, v) ||
      (gh_effect_event_part_is_bound(v->record, v->actor, v->selector) ||
       gh_effect_r101_door_break_part_is_bound(v->record, v->actor, v->selector) ||

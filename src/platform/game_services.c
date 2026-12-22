@@ -153,6 +153,8 @@ struct gh_game_services {
  gh_id_base results_base;
  gh_id_entry *results_entries[34];
  uint16_t results_state,results_phase,results_clear_variant,results_save_target;
+ uint8_t results_kills_skip_pending;
+ uint8_t results_count_skip_pending; /* state+1 while original confirmation cue is suspended */
  uint32_t all_clear_wait;
  uint16_t all_clear_origin_state;uint8_t all_clear_tail_stage;
  uint8_t soft_reset_owners_stage;
@@ -926,6 +928,8 @@ static gh_scene_status room_results_init(void *context,uint32_t *frontier)
   * Re-entry after the event starts the Save/Map branch at state 9. */
  s->results_state=(u32(work+0x5e4)&0x40000u)?9:0;
  s->results_phase=0;
+ s->results_kills_skip_pending=0;
+ s->results_count_skip_pending=0;
  if(s->results_state==9){
   if(!s->b.fade||!s->b.display)return GH_SCENE_ARGUMENT;
   const gh_screen_fade_context fade={s->b.display->screen_width,
@@ -1075,12 +1079,17 @@ static gh_scene_status room_results_count_continue_or_npc(gh_game_services *s,ui
  const unsigned count_entry=npc?14:12;
  const unsigned award_entry=count_entry-1;
  const uint8_t *work=(const uint8_t *)s->b.work;
- if(!gh_game_stage_route(work[0x5b7])||(u32(work+0x1a0)&0x10000000u)){
+ if(!gh_game_stage_route(work[0x5b7])){
   *frontier=npc?0x19a8:0x16b4;
   s->frontier_module_code=1;
   return GH_SCENE_UNSUPPORTED;
  }
  uint32_t *award=npc?&s->results_npc_fine:&s->results_continue_bonus;
+ if (s->results_count_skip_pending) {
+   if (s->results_count_skip_pending != s->results_state + 1u)
+     return GH_SCENE_ARGUMENT;
+   goto confirm_count;
+ }
  switch(s->results_phase){
  case 0:{
   const gh_scene_status status=room_results_effect(s,0x161,frontier);
@@ -1105,19 +1114,56 @@ static gh_scene_status room_results_count_continue_or_npc(gh_game_services *s,ui
   s->results_phase=3;
   break;
  }
- case 3:return room_results_tally_award(s,award_entry,*award,npc,4,frontier);
+ case 3: {
+   const gh_scene_status status = room_results_tally_award(s, award_entry, *award, npc, 4, frontier);
+   if (status)
+     return status;
+   break;
+ }
  case 4:++s->results_state;s->results_phase=0;break;
  default:return GH_SCENE_ARGUMENT;
  }
- return GH_SCENE_OK;
+ /*REL16B4/19A8 tests Cross AFTER the ordinary phase prefix. Once
+  * phase4 was reached naturally, it does not replay the confirm cue. */
+ if (!(u32(work + 0x1a0) & 0x10000000u) || !s->results_phase || s->results_phase >= 4)
+   return GH_SCENE_OK;
+ s->results_count_skip_pending = (uint8_t)(s->results_state + 1u);
+confirm_count:
+  {
+    uint16_t raw;
+    memcpy(&raw, s->b.save.bytes + (npc ? 0x96 : 0x12), sizeof(raw));
+    const int32_t count = npc ? (int16_t)raw : raw;
+    if (count < 0)
+      return GH_SCENE_ARGUMENT;
+    const gh_scene_status status = room_results_effect(s, 0x15e, frontier);
+    if (status)
+      return status;
+    /*Original1708/19F8 restores the heading's authored X, then writes
+   * the complete count and the exact original2CF8 award row. */
+    gh_id_entry *heading = s->results_entries[s->results_state];
+    memcpy(&heading->pos_x, heading->source + 8, sizeof(heading->pos_x));
+    s->results_entries[count_entry]->seed = (uint32_t)count;
+    *award = npc           ? (uint32_t)count * 3000u
+             : count <= 0  ? 50000u
+             : count <= 3  ? 30000u
+             : count <= 9  ? 10000u
+             : count <= 15 ? 5000u
+                           : 0u;
+    s->results_entries[award_entry]->seed = npc ? 0u - *award : *award;
+    s->results_phase = 0;
+    ++s->results_state;
+    s->results_count_skip_pending = 0;
+  }
+  return GH_SCENE_OK;
 }
 
 static gh_scene_status room_results_tally_kills(gh_game_services *s,uint32_t *frontier)
 {
  static const unsigned tiers[]={1,2,3,5};
  static const unsigned prices[]={100,150,200,300};
- if(u32((const uint8_t *)s->b.work+0x1a0)&0x10000000u){
-  *frontier=0x1298;s->frontier_module_code=1;return GH_SCENE_UNSUPPORTED;
+ if(s->results_kills_skip_pending){
+  if(s->results_state!=4)return GH_SCENE_ARGUMENT;
+  goto confirm_kills;
  }
  switch(s->results_phase){
  case 0:{
@@ -1147,11 +1193,44 @@ static gh_scene_status room_results_tally_kills(gh_game_services *s,uint32_t *fr
   if(complete){s->results_kill_bonus=bonus;s->results_phase=3;}
   break;
  }
- case 3:return room_results_tally_award(s,20,s->results_kill_bonus,0,4,frontier);
+ case 3: {
+   const gh_scene_status status = room_results_tally_award(s, 20, s->results_kill_bonus, 0, 4, frontier);
+   if (status)
+     return status;
+   break;
+ }
  case 4:++s->results_state;s->results_phase=0;break;
  default:return GH_SCENE_ARGUMENT;
  }
- return GH_SCENE_OK;
+ /*REL1298 performs the Cross branch after the ordinary phase. */
+ if (!(u32((const uint8_t *)s->b.work + 0x1a0) & 0x10000000u) || !s->results_phase || s->results_phase >= 4)
+   return GH_SCENE_OK;
+ s->results_kills_skip_pending = 1;
+confirm_kills:
+  {
+    uint32_t counts[4], bonus = 0;
+    for (unsigned i = 0; i < 4; i++) {
+      int16_t raw;
+      memcpy(&raw, s->b.save.bytes + 0x8c + 2 * (tiers[i] - 1), sizeof(raw));
+      if (raw < 0)
+        return GH_SCENE_ARGUMENT;
+      counts[i] = (uint32_t)raw;
+      bonus += counts[i] * prices[i] * s->results_clear_variant;
+    }
+    const gh_scene_status status = room_results_effect(s, 0x15e, frontier);
+    if (status)
+      return status;
+    gh_id_entry *heading = s->results_entries[4];
+    memcpy(&heading->pos_x, heading->source + 8, sizeof(heading->pos_x));
+    for (unsigned i = 0; i < 4; i++)
+      s->results_entries[16 + i]->seed = counts[i];
+    s->results_kill_bonus = bonus;
+    s->results_entries[20]->seed = bonus;
+    s->results_phase = 0;
+    ++s->results_state;
+    s->results_kills_skip_pending = 0;
+  }
+  return GH_SCENE_OK;
 }
 
 /* REL09E4 slides the original TOTAL row and 0AD0 calls

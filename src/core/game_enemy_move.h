@@ -94,6 +94,8 @@ typedef struct gh_enemy202_move {
     gh_om_factory *projectile_factory;
     gh_game_devil_camera *r704_split_camera;
     gh_camera_follow *r704_split_follow;
+    gh_motion_sound_request r704_periodic_sound;
+    uint8_t r704_periodic_stage,r704_periodic_delay;
     struct gh_enemy_ems *enemies;
     gh_om_runtime_create projectile_create[2];
     float r801_a6_velocity[3];
@@ -201,6 +203,7 @@ gh_actor_motion_status gh_enemy202_move_bind_targets(gh_enemy202_move *,const gh
 /* Same actor-attached sound owner for original 292D18 -> 288F00. */
 gh_actor_motion_status gh_enemy202_move_bind_near_sound(gh_enemy202_move *,gh_enemy_ema2_hit_sound,void *);
 /* Borrow the selected RoomSave for original 2736F8 -> 295498. */
+int gh_enemy_r704_periodic_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r801_wait_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r801_a6_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r801_projectile_sound_source(const gh_actor_model *,const float *,int16_t);
@@ -223,6 +226,7 @@ gh_actor_motion_status gh_enemy202_move_bind_player_grab(gh_enemy202_move *,gh_e
  * The service still authenticates its live EMS cursor and exact drop owner. */
 int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
+int gh_enemy_r703_lethal19_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
 
 gh_actor_motion_status gh_enemy202_move_00208be0(gh_enemy202_move *,
     gh_enemy_actor *, const gh_title_player_view *player, const void *elf, size_t elf_bytes);

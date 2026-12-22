@@ -349,6 +349,7 @@ static void verify_r804_audio_fixture(gh_disc *disc, const uint8_t *elf, size_t 
     fprintf(stderr, "Entry R%X e%d pc%X stage%u\n", room_id, entered, native_enemy.frontier,
             native_enemy.stage);
   C(!entered && actor && native_enemy.stage == 13);
+  C(actor->view.bytes[0x616]==1&&!actor->view.bytes[0x615]);
   verify_r804_audio_run(disc, &native_enemy);
   C(!gh_enemy_actor_shutdown_native(&native_enemy));
   C(!gh_scene_actors_reset_0012e800(&actors) && !gh_collision_scroll_mutation_release(&scroll) &&

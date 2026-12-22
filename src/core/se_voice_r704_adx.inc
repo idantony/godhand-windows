@@ -4,6 +4,20 @@ static int r704_adx_birth(const struct voice *v, const gh_sequence_sound_proof *
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (o && m && gh_enemy_r704_model(model) && v->source_owner && !v->direct_request &&
+      v->part_index == -1 && !v->requested_bank && v->requested_program == 7 &&
+      v->request_key == &m->pending_sound && o->model == model && !o->source_bank && !o->bank &&
+      o->source_program == 7 && o->program == 7 && !o->source_flags && !o->variations && !o->record_index) {
+    const gh_enemy_entry *e = model->enemy_entry;
+    const uint8_t *r = e->resource.bytes;
+    static const uint8_t record[12] = {1, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    if (o->resource == r && o->resource_bytes == e->resource.file_extent &&
+        o->sequence_offset == m->sequence_offset && w(model->root.bytes + 0x2f4) == 0x53000 &&
+        m->motion.offset == w(r + 0x37b8) && m->sequence_offset == w(r + 0x37bc) && m->blend_frames == 3 &&
+        !m->flags && gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) &&
+        !memcmp(m->pending_sound.sequence_record, record, 12))
+      return 3;
+  }
+  if (o && m && gh_enemy_r704_model(model) && v->source_owner && !v->direct_request &&
       v->part_index == -1 && !v->requested_bank && v->requested_program == 5 &&
       v->request_key == &m->pending_sound && o->model == model && !o->source_bank && !o->bank &&
       o->source_program == 5 && o->program == 5 && !o->source_flags && !o->variations &&
@@ -35,6 +49,20 @@ static int r704_adx_birth(const struct voice *v, const gh_sequence_sound_proof *
 }
 static const sequence_clip*r704_adx_clip(const gh_se_voice_engine*s,const struct voice*v)
 {
+  if (v->registered_r704_adx == 3) {
+    const char *path = NULL;
+    const uint8_t *d = v->descriptor;
+    if (v->direct_request || v->part_index != -1 || v->requested_bank || v->info.bank ||
+        v->requested_program != 7 || v->info.program != 7 || v->variants ||
+        !gh_enemy_r704_model(v->model) ||
+        !finite_voice_owner(s, v, v->finite_resource, v->finite_resource_bytes) ||
+        gh_audio_external_path(s->registry, 0, &path) || strcmp(path, "se/core.afs") ||
+        w(d) != 0x00070000u || w(d + 4) != 0x01310000u || w(d + 8) != 0x270 || w(d + 12) != 0x220000 ||
+        w(d + 16) != 0x7f007f || w(d + 20) != 0x5a0040 || w(d + 24) || w(d + 28) || w(d + 32) != 0x60004 ||
+        w(d + 36) || w(d + 40) != 20 || w(d + 44))
+      return NULL;
+    return find_sequence_clip(path, 0, 7);
+  }
   if (v->registered_r704_adx == 2) {
     const char *path = NULL;
     const uint8_t *d = v->descriptor;

@@ -194,6 +194,7 @@ static void verify_r703_em1f_entry(gh_disc *disc, const gh_enemy_actor_bindings 
         gh_enemy_entry_model_has_registered_resource(&actor->entry.initialize.model.model));
       const uint8_t *p = object->view.bytes, *resource = actor->entry.resource.bytes;
       const unsigned runtime = word(p + 0x564);
+      C(p[0x615]==1&&p[0x616]==1&&init->enemy_em1f_primary==object);
       /* Independent original selectors:2DDEA0 MD0;203840 MOT/SEQ;20339C fixedHP. */
       unsigned occurrence = 99;
       C(!gh_enemy_model_occurrence_002ddea0(kind, request.dependency_kind, &occurrence) &&

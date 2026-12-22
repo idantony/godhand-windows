@@ -84,4 +84,5 @@ int gh_effect_r704_esp10_nested_emitter_bound(const gh_game_effects *, const gh_
 gh_effect_status gh_effect_create_r704_esp10_nested(gh_effect_create_call *, gh_game_effects *, unsigned,
                                                     uint32_t, const float[3], const float[3],
                                                     const float[4], float);
+int gh_effect_r704_actor_root_emitter_bound(const gh_game_effects*,const gh_effect_emitter_view*);
 #endif

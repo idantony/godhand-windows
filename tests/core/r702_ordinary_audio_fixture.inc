@@ -170,6 +170,13 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
         r702_audio_case(&rig, &b, attack_rows[i], i == 2 ? 0x1001500 : 0x1500, 10, 1, hot, 125);
         C(rig.pcm > before);
       }
+    *a = *old;
+    memcpy(p, raw, a->entry.object.view.size);
+    a->entry.b.banks = rig.banks;
+    a->b.entry.banks = rig.banks;
+    const unsigned hold_pcm = rig.pcm;
+    r702_audio_case(&rig, &b, 0x518, 0x4d00, 0, 1, 0, 125);
+    C(rig.pcm > hold_pcm);
   } else if (dep == 0x20d) {
     static const unsigned rows[] = {0x830, 0x838, 0x840, 0x84c, 0x854, 0x85c, 0x864},
                           states[] = {0x500, 0x700, 0x600, 0x900, 0x900, 0x800, 0x800};
@@ -213,6 +220,19 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
     static const unsigned rows[] = {0x3cc8, 0x3cd4, 0x3d10, 0x3d1c};
     for (unsigned hot = 0; hot < 2; hot++)
       for (unsigned i = 0; i < 4; i++) {
+        *a = *old;
+        memcpy(p, raw, a->entry.object.view.size);
+        a->entry.b.banks = rig.banks;
+        a->b.entry.banks = rig.banks;
+        const unsigned before = rig.pcm;
+        r702_audio_case(&rig, &b, rows[i], 0x1500, 10, 1, hot, 125);
+        C(rig.pcm > before);
+      }
+  }
+  if (dep == 0x228 && !(a->entry.request.flags & 1u)) {
+    static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
+    for (unsigned hot = 0; hot < 2; hot++)
+      for (unsigned i = 0; i < 9; i++) {
         *a = *old;
         memcpy(p, raw, a->entry.object.view.size);
         a->entry.b.banks = rig.banks;

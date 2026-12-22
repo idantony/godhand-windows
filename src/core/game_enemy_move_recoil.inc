@@ -429,10 +429,18 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                   (registered_md1_swing_recoil(s,p)||gh_actor_motion_bound_em27_recoil(s->runtime.motion))));
             const int arena=enemy&&s->runtime.entry==&enemy->entry&&enemy->entry.object.view.bytes==p&&
                 s->runtime.motion==&enemy->motion.motion&&gh_actor_motion_bound_arena_recoil(s->runtime.motion);
-            if((!transform&&!r103_arena_boss(&enemy->entry)&&!r200_shockwave_recoil_actor(&enemy->entry,p)&&!west&&!em0a&&!live_default&&!arena&&!r104)||
-               !report.attributes||report.attribute_bytes<8||
-               (word(report.attributes+4)&2u))
-                return stop(s,0x2722a0,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* 272134 also dispatches wall contact after a lethal Take19.
+             * The consumed hit is retained by the owning enemy, never by the current Give. */
+            const int late = enemy && s->pending_ai_pc == 0x24f638 && s->runtime.entry == &enemy->entry &&
+                             s->runtime.motion == &enemy->motion.motion &&
+                             enemy->entry.object.view.bytes == p && half(p + 0x2f4) == 0x301 &&
+                             !positive_hp(p) && gh_late19_bound_recoil(s->runtime.motion) &&
+                             gh_enemy_late_boss_19_retained(enemy, s->player);
+            if ((!transform && !r103_arena_boss(&enemy->entry) &&
+                 !r200_shockwave_recoil_actor(&enemy->entry, p) && !west && !em0a && !live_default &&
+                 !arena && !r104 && !late) ||
+                !report.attributes || report.attribute_bytes < 8 || (word(report.attributes + 4) & 2u))
+              return stop(s, 0x2722a0, GH_ACTOR_MOTION_UNSUPPORTED);
             float facing;
             if(gh_id_angle_reference_001f7d48(sub(yaw,number(word(p+0x104))),&facing))
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1005,6 +1013,22 @@ static int registered_em00_wall_motion(const gh_enemy202_move *s,const uint8_t *
         gh_actor_motion_bound_em00_wall(s->runtime.motion);
 }
 
+static int registered_late19_wall(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.entry->object.view.bytes != p || half(p + 0x2f4) != 0x401 ||
+      !gh_enemy_late_boss_19_retained(s->enemy, s->player) || !gh_late19_wall_row(&s->runtime.motion->b, 0))
+    return 0;
+  if (p[0x2f6] == 2) {
+    const int primary = word(p + 0x564) == 0x21f;
+    const unsigned base = primary ? 0x16b0 : 0x9f8;
+    if (!completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]))
+      return 0;
+    return bound_recovery_row(s, base) || bound_recovery_row(s, base + 8) ||
+           (!primary && bound_recovery_row(s, base + 16));
+  }
+  return gh_late19_bound_wall(s->runtime.motion);
+}
 /* 2508D8 selector04 phase 2 binds the wall recoil clip; 251614
  * advances it until both the original motion and ground tests allow recovery. */
 static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,uint8_t *p)
@@ -1021,7 +1045,8 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     const int r104=registered_r104_wall_motion(s,p);
     if(gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&half(p+0x2f4)==0x0401&&!r104)
         return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int default_lethal=registered_arena_wall_motion(s,p)||street_md2_wall(s,p)||(enemy&&r100_west_em00_patrol(entry->b.work,p)&&
+    const int late_wall=registered_late19_wall(s,p);
+    const int default_lethal=late_wall||registered_arena_wall_motion(s,p)||street_md2_wall(s,p)||(enemy&&r100_west_em00_patrol(entry->b.work,p)&&
         !positive_hp(p)&&word(p+0x17b4)==80&&p[0x2f7]<2);
     const int em0a=registered_r100_em0a_wall_motion(s,p);
     const int north=enemy&&entry->b.work->room==0x101&&
@@ -1037,7 +1062,7 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
            (!r200&&!default_lethal&&!r104&&!positive_hp(p))||p[0x2f6]<2||p[0x2f6]>5)
             return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 250914 restores the per-frame protection before dispatching. */
-        if(em00||transform||north||r104||r103_arena_boss(entry))put(p+0x16d0,word(p+0x16d0)|0x1000u);
+        if(em00||transform||north||r104||late_wall||r103_arena_boss(entry))put(p+0x16d0,word(p+0x16d0)|0x1000u);
         switch(p[0x2f6]){
             case 2:s->state1_phase=BIND;break;
             case 3:s->state1_phase=SAMPLE;break;
@@ -1050,7 +1075,11 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         gh_actor_motion_call *call=&s->substate67_motion;
         if(word(p+0x6f4))return stop(s,0x251570,GH_ACTOR_MOTION_UNSUPPORTED);
         /* Dependency 021A uses 43F170 / 43F370 for the two wall faces. */
-        const size_t row=r104?(p[0x2f7]?0xa50:0xa30):r200?(p[0x2f7]?0x12c0:0x12a0):both_faces&&p[0x2f7]?0x59c:0x578;
+        const size_t row = late_wall                ? gh_late19_wall_row(&motion->b, 0)
+                           : r104                   ? (p[0x2f7] ? 0xa50 : 0xa30)
+                           : r200                   ? (p[0x2f7] ? 0x12c0 : 0x12a0)
+                           : both_faces && p[0x2f7] ? 0x59c
+                                                    : 0x578;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x251564,GH_ACTOR_MOTION_BOUNDS);
@@ -1108,7 +1137,11 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     if(s->state1_phase==RECOVER_BIND){
         const gh_object_view *resource=&entry->resource;
         gh_actor_motion_call *call=&s->substate67_motion;
-        const size_t row=r104?(p[0x2f7]?0xa58:0xa38):r200?(p[0x2f7]?0x12c8:0x12a8):both_faces&&p[0x2f7]?0x5a8:0x584;
+        const size_t row = late_wall                ? gh_late19_wall_row(&motion->b, 1)
+                           : r104                   ? (p[0x2f7] ? 0xa58 : 0xa38)
+                           : r200                   ? (p[0x2f7] ? 0x12c8 : 0x12a8)
+                           : both_faces && p[0x2f7] ? 0x5a8
+                                                    : 0x584;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x2519bc,GH_ACTOR_MOTION_BOUNDS);
@@ -1140,7 +1173,7 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     if(s->state1_phase==RECOVER_TRANSLATE){
         if(gh_player_root_translation_0014f928(actor,entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((r200||r104)&&!positive_hp(p)&&(half(p+0x3ac)&0x10u)){
+        if((r200||r104||late_wall)&&!positive_hp(p)&&(half(p+0x3ac)&0x10u)){
             const gh_actor_motion_status status=select_death_after_landing(s,p);
             if(status)return status;
             s->state1_phase=TAIL;
@@ -2310,7 +2343,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const int swing_recoil=regular&&(registered_md1_swing_recoil(s,p)||registered_north_wall_motion(s,p));
     const int card_fall=regular&&p[0x2f5]==7&&registered_card_knockdown(s,p);
     const int combo_fall=regular&&p[0x2f5]==7&&
-        (registered_md1_combo_fall(s,p)||registered_unarmed_fall(s,p));
+        (registered_md1_combo_fall(s,p)||registered_unarmed_fall(s,p)||registered_r704_zero_hp_fall(s,p));
     /* A lethal MD0 retake still needs the issued 5E0/5E8. The older
      * zero-HP placement cases below do not authenticate that call. */
     if(regular&&!combo_fall&&entry->request.object_kind==0x202&&
@@ -2425,7 +2458,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if (!(registered_r804_lethal19_recoil(s,p) || (dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
+        if (!(registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
+              (dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
               r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
               registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||
               registered_em00_escape_counter_owner(s, p) ||
@@ -2445,8 +2479,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               registered_charge_recoil_entry(s, p) || north_exhaustion_recoil(s, p) || swing_recoil ||
               combo_fall || registered_r100_em0a_wall_motion(s, p) || street_md2_wall(s, p) ||
               registered_em00_wall_motion(s, p) || r200_catapult || arena_boss || boss_getup ||
-              wave4_flip || (p[0x2f5] == 0x14 && (arena_md2_flip(s, p, 0)||r804_hold_flip(s,p))) || side_stun ||
-              r101_grenade_knockdown(s->enemy, p) ||
+              wave4_flip || (p[0x2f5] == 0x14 && (arena_md2_flip(s, p, 0) || r804_hold_flip(s, p))) ||
+              side_stun || r101_grenade_knockdown(s->enemy, p) ||
               ((dependency == 0x20a || stamp19 || stamp20 || r102_em00 || r102_em03 || arena ||
                 arena_em03 || r102_east_em27(work, p) || r102_area11_em02(work, p)) &&
                p[0x2f5] == 0) ||

@@ -157,7 +157,7 @@ static gh_actor_motion_status late_boss_unarmed_choice(gh_enemy202_move*s,uint8_
      }
    }
    if (grab && height <= number(0x3dcccccdu))
-     return commit_attack_0026ee40(s, p, random, heat, 0x4b, 100, 30, chosen);
+     return commit_attack_0026ee40(s, p, random, heat, 0x4b, 100, 0, chosen);
    unsigned next = 0x17;
    if (near) {
      if (gh_game_mt_next_0030f348(&random, &draw))
@@ -167,7 +167,7 @@ static gh_actor_motion_status late_boss_unarmed_choice(gh_enemy202_move*s,uint8_
        if (gh_game_mt_next_0030f348(&random, &draw))
          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
        if (!(draw & 1u))
-         return commit_attack_0026ee40(s, p, random, heat, 0x15, 100, 30, chosen);
+         return commit_attack_0026ee40(s, p, random, heat, 0x15, 100, 0, chosen);
        next = 0x16;
      }
    }

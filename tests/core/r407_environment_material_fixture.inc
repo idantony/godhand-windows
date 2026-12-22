@@ -63,6 +63,24 @@ static void check_r407_environment_material(gh_disc *disc)
                                        .selected_program = 32,
                                        .materials = result,
                                        .environment_origin = {3, -4, 2}};
+  /* The packet constructor reserves these spans; 14C7E8 produces them.
+   * Use the real palette producer, and explicit complete numeric lighting.
+   * program2_inputs is a reader, not an implicit draw preparation pass. */
+  gh_game_pl_camera environment_camera = {.constructed = 1};
+  for (unsigned k = 0; k < 4; k++) {
+    putf(environment_camera.fields + k * 20, 1);
+    putf(environment_camera.fields + 0xc0 + k * 20, 1);
+  }
+  C(!gh_actor_palette_0014c7e8(&model, &environment_camera, GH_STATIC_BINARY32_REFERENCE, &pc));
+  memset(node + 0x170, 0, 64);
+  memset(node + 0x1b0, 0, 64);
+  for (unsigned k = 0; k < 4; k++) {
+    putf(node + 0x170 + k * 20, 1);
+    putf(node + 0x1b0 + k * 20, 1);
+  }
+  putf(node + 0x18c, 100);
+  putf(node + 0x220, 0);
+  putf(node + 0x224, 0);
   C(!gh_actor_model_program2_inputs(&model, 0, &env_command.inputs, &pc));
   float initial[3];
   memcpy(initial, node + 0x1f0, 12);
@@ -74,7 +92,27 @@ static void check_r407_environment_material(gh_disc *disc)
   env_command.inputs.fog = 100;
   size_t group = SIZE_MAX;
   gh_static_transform_frontier deep = {0};
-  C(!gh_actor_world_queue_append(queue, &env_command, &group, &deep) && group == 0);
+  /* Deterministically expose the old missing-palette precondition. A NaN
+   * in every matrix must reject atomically, rather than depend on heap bytes. */
+  uint8_t palette_saved[42 * 64];
+  C(env_command.inputs.palette_bytes <= sizeof(palette_saved));
+  memcpy(palette_saved, env_command.inputs.palette, env_command.inputs.palette_bytes);
+  uint8_t *numeric_palette = (uint8_t *)env_command.inputs.palette;
+  for (size_t i = 0; i < env_command.inputs.palette_bytes; i += 4) {
+    float value;
+    memcpy(&value, numeric_palette + i, 4);
+    C(isfinite(value));
+    put(numeric_palette + i, UINT32_C(0x7fc00000));
+  }
+  C(gh_actor_world_queue_append(queue, &env_command, &group, &deep) == GH_ACTOR_WORLD_UNSUPPORTED &&
+    deep.ee_entry == 0x154e98 && deep.vu_byte_pc == 0x148 && !gh_actor_world_queue_count(queue));
+  memcpy(numeric_palette, palette_saved, env_command.inputs.palette_bytes);
+  gh_actor_world_status queued = gh_actor_world_queue_append(queue, &env_command, &group, &deep);
+  if (queued || group != 0)
+    fprintf(stderr, "R407 ENV queue status=%u group=%zu ee=%08x vu=%08x parts=%zu palette_bytes=%zu\n",
+            (unsigned)queued, group, deep.ee_entry, deep.vu_byte_pc, env_command.inputs.part_count,
+            env_command.inputs.palette_bytes);
+  C(!queued && group == 0);
   gh_actor_world_packet rendered;
   C(!gh_actor_world_queue_packet_at(queue, 0, 0, &rendered) && rendered.vertex_count &&
     rendered.material == result.streams[0].material && rendered.tex0 == result.streams[0].tex0);

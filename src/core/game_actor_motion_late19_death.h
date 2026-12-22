@@ -48,6 +48,28 @@ static inline int gh_late19_bound_death(const gh_actor_motion *m)
          c->motion_offset == m->motion.offset && c->candidate_offset == m->sequence_offset &&
          !c->start_frame_bits && c->blend_frames == 5 && c->flags == m->flags;
 }
+/* 251A40 handles the completed wall rebound. 251B0C handles its earlier
+ * ground marker. In both cases 252030
+ * changes the selector and clears the variant but leaves this C1 active
+ * until the frame's terrain, sound and particle work is complete. */
+static inline int gh_late19_bound_wall_tail(const gh_actor_motion *m)
+{
+  if (!m || !m->b.model || !gh_late19_death_binding(&m->b))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  if (p[0x2f6] || (!(p[0x3ac] & 0x10u) && !p[0x436]) || m->blend_frames != 3 ||
+      m->flags != 2u * p[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const int em1f = gh_em1f_recoil_word(p + 0x564) == 0x21f;
+  for (unsigned i = 0; i < 2; i++) {
+    const unsigned row = em1f ? (i ? 0x1700 : 0x16e0) : (i ? 0xa58 : 0x20bc);
+    if (row + 8 <= m->b.resource_bytes && m->motion.offset == gh_em1f_recoil_word(m->b.resource + row) &&
+        m->sequence_offset == gh_em1f_recoil_word(m->b.resource + row + 4))
+      return 1;
+  }
+  return 0;
+}
 /*250700 may publish0102 before2097E0 finishes the sampled landing's
  * terrain/particle tail. Validate the old C1 rather than the new selector. */
 static inline int gh_late19_bound_landing_tail(const gh_actor_motion *m)

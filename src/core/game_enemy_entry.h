@@ -29,6 +29,7 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *);
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *);
 /* Same-Move final R400 death tail after original object mark-bit consumption. */
 int gh_enemy_entry_model_has_r400_death_tail_resource(const gh_actor_model *);
+int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *);
 int gh_enemy_entry_model_is_marked_em27(const gh_actor_model *);
 /* Same published model plus its constructor-captured resource generation,
  * selected room/global holder and authored MD. Does not require a live clip. */

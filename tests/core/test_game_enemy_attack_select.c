@@ -111,6 +111,29 @@ int main(void)
    gh_enemy_attack_selection result={0};uint32_t pc=0xffffffff;
    C(!gh_enemy_attack_select_0021a654(&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)&&!pc);
    matches(&result,v);
+   /*201 underflow and2284371E8 share21A654. Their437354/4373F0
+    * alternate entries both point21A908, so reuse the original228 vectors. */
+   if (v->dep == 0x228) {
+     gh_game_mt plain;
+     gh_game_mt_seed_0030f2b0(&plain, v->seed);
+     gh_frame_random pf = {
+         .auxiliary_word = v->aux, .lcg = {.word = 0x76543210}, .policy = GH_FRAME_CHOP_REFERENCE};
+     gh_enemy_attack_selection pr = {0};
+     uint32_t pp = 0xffffffffu;
+     C(!gh_enemy_attack_select_0021a654(&plain, &pf, 0x201, v->heat, v->rank, v->dist, &pr, &pp) && !pp);
+     matches(&pr, v);
+     C(!memcmp(&plain, &mt, sizeof(mt)) && pf.auxiliary_word == v->final_aux && pf.lcg.word == 0x76543210);
+     if (v->byte_draws) {
+       gh_game_mt_seed_0030f2b0(&plain, v->seed);
+       const gh_game_mt before_mt = plain;
+       memset(&pr, 0xa5, sizeof(pr));
+       const gh_enemy_attack_selection before_result = pr;
+       C(gh_enemy_attack_select_0021a654(&plain, NULL, 0x201, v->heat, v->rank, v->dist, &pr, &pp) ==
+             GH_ACTOR_MOTION_ARGUMENT &&
+         pp == 0x31cef8);
+       C(!memcmp(&plain, &before_mt, sizeof(plain)) && !memcmp(&pr, &before_result, sizeof(pr)));
+     }
+   }
    for(unsigned draw=0;draw<v->draws;draw++){uint32_t ignored;C(!gh_game_mt_next_0030f348(&reference,&ignored));}
    C(!memcmp(&mt,&reference,sizeof(mt))&&frame.auxiliary_word==v->final_aux&&
      frame.lcg.word==0x76543210&&frame.policy==GH_FRAME_CHOP_REFERENCE&&fegetround()==modes[mode]);

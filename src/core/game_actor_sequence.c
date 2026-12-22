@@ -5,6 +5,7 @@
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r804_entry.h"
 #include "registered_em27_room363.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include "game_om350.h"
@@ -227,13 +228,37 @@ int gh_actor_sequence_core_footstep_base(const gh_sequence_sound_proof *p)
  return p->program==(int16_t)normalized?(int)normalized:-1;
 }
 
+/* Original44C970/44CAD0 keep CORE111/113 unchanged for OM361.
+ * Resolve the supplied held view against its real published weapon factory. */
+static int r702_held_swing361(const gh_actor_motion *s, const gh_title_player_view *view)
+{
+  if (!s || !view || !gh_r702_armed_binding(&s->b) || !s->b.model->pools)
+    return 0;
+  const gh_actor_model *parent = s->b.model;
+  const gh_room_pools *pools = parent->pools;
+  if (!pools->initialized || !pools->objects || pools->object_slots > pools->object_capacity)
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *b = pools->objects + i;
+    if (b->kind != GH_ROOM_OBJECT_ENEMY_WEAPON || !b->owner)
+      continue;
+    const gh_enemy_weapon *item = b->owner;
+    gh_object_view resource;
+    if (b->object != &item->object || view != &item->object.view)
+      continue;
+    return item->kind == 0x361 && item->handle && item->handle == b->handle && !item->loose_model &&
+           item->bindings.work == parent->work && item->bindings.pools == pools &&
+           gh_registered_equipment_resource(item, &resource);
+  }
+  return 0;
+}
 static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
 {
  const gh_title_player_view *weapon=s->sequence_held_weapon;
  const gh_title_player_view *actor=&s->b.model->root;
  const uint8_t *p=actor->bytes;
  if(s->pending_sound.bank||!s->b.work||actor->size<=0x1650||
-    w(p+0x4ac)!=0x42c7f0||!weapon||!weapon->bytes||weapon->size<0x300)
+    (w(p+0x4ac)!=0x42c7f0&&!gh_r702_armed_binding(&s->b))||!weapon||!weapon->bytes||weapon->size<0x300)
   return 0;
  const unsigned kind=h(weapon->bytes+0x2fe);
  const uint32_t dependency=w(p+0x564);
@@ -258,6 +283,7 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
   s->pending_sound.program=(int16_t)((program==0x113||program==0x114)?0x113:0x11d);
   return 1;
  }
+ if((program==0x111||program==0x113)&&kind==0x361&&r702_held_swing361(s,weapon))return 1;
  return (program==0x113||program==0x111)&&s->b.work->room==0x101&&dependency==0x203&&
         h(p+0x640)==13&&!p[0x1650]&&kind==0x361;
 }

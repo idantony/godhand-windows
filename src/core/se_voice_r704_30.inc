@@ -22,6 +22,8 @@ static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proo
       uint16_t program;
       uint8_t record[12];
     } rows[] = {
+        {0x37b8,0x37bc,5,1,0xb4,{26,0,180,0,0,0,0,0,0,0,0,0}},
+        {0x37c0,0x37c4,7,0,0xb4,{83,0,180,0,0,0,0,0,0,0,0,0}},
         {0x3758, 0x375c, 1, 0, 0x11c, {54, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
         {0x3758, 0x375c, 1, 1, 0x123, {54, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
         {0x37ac, 0x37b0, 3, 0, 0x11c, {13, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
@@ -59,6 +61,7 @@ static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proo
     uint16_t program;
     uint32_t descriptor[12], sample[4];
   } programs[] = {
+      {0xb4,{0xb40000u,0x420006cu,0x25au,0x200000u,0x640064u,0x5a0040u,0x80ff80u,0x10000u,0x60005u,0x301u,0xffffu,0x0u},{0xe6d0u,0x3e80u,0x5fc080ffu,0x0u}},
       {0x11c,
        {0x11c0000u, 0x100008eu, 0x264u, 0x220000u, 0x6e006eu, 0x5a0040u, 0x0u, 0x0u, 0x60005u, 0x0u,
         0xffffu, 0x0u},
@@ -80,9 +83,10 @@ static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proo
 static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                               const uint8_t *sample)
 {
-  if (!v || !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank != 1 ||
+  if (!v || !v->source_owner || (v->direct_request&&!v->registered_r704_periodic) || v->part_index != -1 || v->requested_bank != 1 ||
       v->info.bank != 1 || !gh_enemy_r704_model(v->model))
     return 0;
+  if(v->registered_r704_periodic&&(o||!v->direct_request||(v->requested_program!=0x1e&&v->requested_program!=0x1f)))return 0;
   unsigned variation;
   switch (v->requested_program) {
   case 0x0:
@@ -190,7 +194,7 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     }
     if (!found)
       return 0;
-  } else if (!v->registered_finite_voice)
+  } else if (!v->registered_finite_voice&&!v->registered_r704_periodic)
     return 0;
   static const struct {
     uint16_t program;

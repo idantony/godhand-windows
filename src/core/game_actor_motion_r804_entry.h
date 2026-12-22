@@ -85,6 +85,39 @@ static inline int gh_actor_motion_bound_r804_entry(const gh_actor_motion *m)
          c->motion_offset == m->motion.offset && c->candidate_offset == m->sequence_offset &&
          !c->start_frame_bits && !c->blend_frames && c->flags == m->flags;
 }
+/* 22FEC0 uses two effect-bearing triples. The intervening 2048
+ * pair has no effect records. Index zero means no authenticated row. */
+static inline unsigned gh_r804_paired_fx(const gh_actor_motion *m, const uint8_t **record)
+{
+  if (!m || !gh_r804_entry_binding(&m->b) || m->blend_frames != 3 || !m->b.model->enemy_entry ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  if (gh_r804_entry_word(p + 0x2f4) != 0x11700u || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned row = m->motion.offset == gh_r804_entry_word(r + 0x2054)   ? 0x2054
+                       : m->motion.offset == gh_r804_entry_word(r + 0x203c) ? 0x203c
+                                                                            : 0;
+  const size_t off = m->sequence_offset, n = m->b.resource_bytes;
+  if (!row || off > n || n - off < 32)
+    return 0;
+  unsigned id = row == 0x2054 ? 1 : 3;
+  if (off == gh_r804_entry_word(r + row + 8))
+    ++id;
+  else if (off != gh_r804_entry_word(r + row + 4))
+    return 0;
+  const uint8_t *seq = r + off;
+  const unsigned at = seq[20] + 256u * seq[21];
+  if (memcmp(seq, "SEQ", 4) || seq[22] != 1 || seq[23] || seq[28] != 1 || at > n - off || n - off - at < 12)
+    return 0;
+  const uint8_t *v = seq + at;
+  if (gh_r804_entry_word(v) || gh_r804_entry_word(v + 4) != 0xd0000000u ||
+      gh_r804_entry_word(v + 8) != (0x7ff00u | id))
+    return 0;
+  if (record)
+    *record = v;
+  return id;
+}
 /* The only entry effect is D0:5 on the actor's frame zero. */
 static inline const uint8_t *gh_r804_entry_fx_record(const gh_actor_motion *m)
 {

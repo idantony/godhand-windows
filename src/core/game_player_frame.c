@@ -1739,10 +1739,15 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        take_model->enemy_entry->request.dependency_kind == 0x279 &&
        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em79_receiver) &&
-       em79_receiver == &b->player->view && w(take + 0x60) == 3 && half(take + 0x46) == 0x3e &&
-       s->pending_damage_kind == 0x3e && !override_bank && half(take + 0x44) == 0xf6 && take_power > 0 &&
-       take_power <= INT32_MAX && residual == take_power / 4u &&
-       s->pending_damage == (int32_t)(take_power - take_power / 4u);
+       em79_receiver == &b->player->view && w(take + 0x60) == 3 && !override_bank &&
+       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+       /* 21D75C/828 use F6, 22FEC0 uses F5. Profile 1B's third Give
+        * publishes 45. 109928 retains no power for a 37 Take. */
+       ((half(take + 0x44) == 0xf6 && (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e)) ||
+        (half(take + 0x44) == 0xf5 && (s->pending_damage_kind == 0x43 || s->pending_damage_kind == 0x45 ||
+                                       s->pending_damage_kind == 0x3e))) &&
+       residual == (s->pending_damage_kind == 0x37 ? 0u : take_power / 4u) &&
+       s->pending_damage == (int32_t)(take_power - residual);
    gh_title_player_view *r704_receiver = NULL;
    const int r704_take =
        registered_r200 && gh_enemy_r704_model(take_model) &&
@@ -2147,7 +2152,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      s->pending_damage==(int32_t)(take_power-take_power/4u);
    if (!r203_melee && !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take &&
        !ordinary_unarmed_fall && !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall &&
-       !r200_short && !r200_em0c && !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r101_short && !r101_weapon &&
+       !r200_short && !r200_em0c && !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short && !r101_weapon &&
        !armed47 && !armed16 && !r102_short_hit && !original_em27_short_hit && !registered_em20_take &&
        !devil_combo && !area11_fall && !r105_short_hit && !r105_combo_hit && !original_em27_combo_hit &&
        !em50_strike && !em03_fall && !arena_hit && !capture_take && !em14_sphere && !em0a_override &&

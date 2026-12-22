@@ -44,6 +44,36 @@ static int r804_melee_voice(const struct voice *v, const gh_sequence_sound_proof
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned state=w(p+0x2f4);
+  if (state == 0x11700u || state == 0x14a00u) {
+    /* EM79 22FEC0 and 2349F8 read SE78 through the same owner as 21D75C.
+     * Authenticate the live SEQ record before accepting a variation. */
+    const int side = state == 0x14a00u;
+    if (!o || o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
+        o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->bank != 1 ||
+        o->program != v->requested_program || v->request_key != &m->pending_sound || h(p + 0x424) ||
+        p[0x17c3] > 1 || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
+        m->blend_frames != (side ? 10 : 3) || m->flags != 2u * p[0x17c3])
+      return 0;
+    static const uint16_t rows[] = {0x2030, 0x203c, 0x2048, 0x2054};
+    static const uint8_t counts[] = {3, 14, 6, 11};
+    for (unsigned j = side ? 0 : 1; j < (side ? 1u : 4u); ++j) {
+      if (m->motion.offset != w(r + rows[j]) ||
+          (m->sequence_offset != w(r + rows[j] + 4) && m->sequence_offset != w(r + rows[j] + 8)))
+        continue;
+      const size_t at = m->sequence_offset, n = o->resource_bytes;
+      if (at > n || n - at < 32 || o->record_index >= counts[j] || h(r + at + 14) != counts[j])
+        return 0;
+      const size_t off = h(r + at + 12) + o->record_index * 12;
+      if (off > n - at || n - at - off < 12)
+        return 0;
+      const uint8_t *cue = r + at + off;
+      return !memcmp(cue, m->pending_sound.sequence_record, 12) && !w(cue + 4) &&
+             (base == 17 || base == 4 || base == 6 || base == 44 || base == 46) &&
+             h(cue + 2) == (base == 17 ? 0xaa : base) && w(cue + 8) == (base == 17 ? 0u : 1u) &&
+             o->source_program == h(cue + 2) && o->source_bank == w(cue + 8);
+    }
+    return 0;
+  }
   const int grab=state==0x14b00u;
   const int hold = base == 17 && (state == 0x15600u || state == 0x35600u);
   if (!o || (recovery ? (state != 0x16b00u && state != 0x16c00u) : (!grab && !hold && state != 0x11500u)) ||

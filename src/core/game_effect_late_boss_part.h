@@ -17,6 +17,13 @@ static inline unsigned gh_late_boss_part_motion(const gh_actor_model*m)
  if (gh_enemy_r704_model(m)) {
    const gh_actor_motion *c = m->motion_owner;
    const uint8_t *r = e->resource.bytes;
+   if (c && gh_late_part_word(m->root.bytes + 0x2f4) == 0x93000 && !m->root.bytes[0x17c3] && c->bound &&
+       c->complete && c->sequence_valid && c->b.model == m && c->b.work == m->work && c->b.resource == r &&
+       c->b.resource_bytes == e->resource.file_extent && !c->flags && c->blend_frames == 3 &&
+       gh_actor_motion_matches_enemy_call(e, c, 0, 0, 0) &&
+       c->motion.offset == gh_late_part_word(r + 0x37c8) &&
+       c->sequence_offset == gh_late_part_word(r + 0x37cc))
+     return 6;
    return c && gh_late_part_word(m->root.bytes + 0x2f4) == 0x10600 && c->bound && c->complete &&
                   c->sequence_valid && c->b.model == m && c->b.work == m->work && c->b.resource == r &&
                   c->b.resource_bytes == e->resource.file_extent && !c->flags && c->blend_frames == 10 &&
@@ -67,14 +74,16 @@ static inline const uint8_t*gh_late_boss_part_record(const gh_actor_model*m)
  static const uint8_t em65[48] = {
      255, 255, 255, 255, 14, 0, 0, 189, 40, 24, 1, 0, 255, 255, 255, 255, 38, 0, 0, 189, 40, 18, 1, 0,
      255, 255, 255, 255, 59, 0, 0, 189, 40, 28, 1, 0, 255, 255, 255, 255, 79, 0, 0, 189, 40, 14, 1, 0};
- const uint8_t *expected = profile == 6                                          ? em65
+ const uint8_t em65_tail[36]={255,255,255,255,8,0,0,189,40,14,1,0,255,255,255,255,26,0,0,189,40,28,1,0,255,255,255,255,34,0,0,189,40,24,1,0};
+ const int tail65=profile==6&&gh_late_part_word(p+0x2f4)==0x93000u;
+ const uint8_t *expected = profile == 6                                          ? (tail65?em65_tail:em65)
                            : profile == 1                                        ? em64
                            : profile == 2                                        ? em60
                            : profile == 4                                        ? death60
                            : profile == 5                                        ? wait60
                            : c->sequence_offset == gh_late_part_word(r + 0x33ac) ? death64alt
                                                                                  : death64;
- const size_t bytes = profile == 6 ? sizeof(em65) : profile == 1             ? sizeof(em64)
+ const size_t bytes = profile == 6 ? (tail65?sizeof(em65_tail):sizeof(em65)) : profile == 1             ? sizeof(em64)
                       : profile == 2           ? sizeof(em60)
                       : profile == 4           ? sizeof(death60)
                       : profile == 5           ? sizeof(wait60)

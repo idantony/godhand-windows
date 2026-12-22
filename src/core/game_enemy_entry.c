@@ -238,6 +238,24 @@ int gh_enemy_entry_model_has_r400_death_tail_resource(const gh_actor_model *mode
          word(p, 0x17b4) == 3 && entry_model_resource_matches(model, 2);
 }
 
+/*2097E0 consumes mark bit2 before the last2714E8 call. The existing
+ * unlinked2 contract retains all registry, generation and MD ownership
+ * checks while matching the original mark-consumed actor flags. */
+int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x703 || !model->enemy_entry || !model->root.bytes ||
+      model->root.size < 0x1980 || model->part_count != 29)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
+  return e->request.object_kind == 0x21f && e->request.dependency_kind == 0x21f &&
+         gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) && !e->request.flags &&
+         !e->request.dependency_flags && !e->initialize.model.occurrence &&
+         e->resource.file_extent == 1312256u && word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) &&
+         p[0x615] == 1 && before > 0 && before <= power && (power == 10 || power == 20) &&
+         entry_model_resource_matches(model, 2);
+}
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)
 {
  return entry_model_resource_matches(model,1);

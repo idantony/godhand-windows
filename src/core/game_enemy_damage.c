@@ -3,6 +3,7 @@
 #include "game_actor_sequence.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_r704.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_player_frame.h"
 #include "game_enemy_recovery_rows.h"
@@ -4969,7 +4970,51 @@ int gh_enemy_r101_em0f_kick_post(const gh_enemy_actor *enemy,const gh_title_play
     source==player&&r101_em0f_kick(enemy,enemy->entry.object.view.bytes,1);
 }
 
+/* Original20A178 ->20A824 generic265 ->20BB40/431620[Give12-1]
+ * ->20BBB0->20CA90: depleted HP enters01:07 without a counter roll.
+ * This certificate is deliberately only the observed unamplified lethal12. */
+static int r704_float_lethal_triangle(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  if (!enemy || !player || !player->bytes || player->size < 0x600 || !enemy->entry.b.init ||
+      !gh_enemy_r704_model(&enemy->entry.initialize.model.model) || !enemy->hitareas.created[0])
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const uint8_t *p = e->object.view.bytes;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  gh_title_player_view *owner = NULL;
+  const gh_title_player_view *source = NULL;
+  if (body->fallback || body->group != 2 || body->size < 0x64 || body->state != e->b.init ||
+      gh_hitarea_object_actor(body, &owner) || owner != &e->object.view ||
+      gh_hitarea_object_last_hit_actor(body, &source) || source != player ||
+      half(player->bytes + 0x2fe) != 0x100 || word(body->bytes + 0x60) != 3 ||
+      half(body->bytes + 0x46) != 0x12 || word(body->bytes + 0x4c) != 12 || word(body->bytes + 0x40) ||
+      half(body->bytes + 0x44) != 10 || enemy->entry.b.init->heat[0x10] || word(player->bytes + 0x5fc) ||
+      p[0x17c3] || p[0x17b9] || p[0x17ba] || p[0x17bb] || p[0x17bc] || p[0x17bd] != 2 ||
+      !(word(p + 0x16d4) & 0x20000000u) || (half(p + 0x3ac) & 0x12cu) || (word(p + 0x16d0) & 0x4000u) ||
+      (word(p + 0x16d4) & 0x100040u))
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (m != e->initialize.model.model.motion_owner || !m->bound || !m->complete || !m->sequence_valid ||
+      m->flags || m->blend_frames != 10 || m->b.resource != e->resource.bytes ||
+      m->b.resource_bytes != e->resource.file_extent ||
+      m->motion.offset != word(e->resource.bytes + 0x38b8) ||
+      m->sequence_offset != word(e->resource.bytes + 0x38bc) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0))
+    return 0;
+  const unsigned hp = half(p + 0x54a);
+  if (hp)
+    return hp <= 12 && half(p + 0x2f4) == 0x9c00 && p[0x2f6] <= 5 && p[0x2f7] <= 1;
+  return word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 12 && word(p + 0x17b4) == 12 &&
+         ((half(p + 0x2f4) == 0x9c00 && p[0x2f6] <= 5 && p[0x2f7] <= 1) || word(p + 0x2f4) == 0x701);
+}
+
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
+  if (effect == 0x12 && gh_enemy_r704_model(&enemy->entry.initialize.model.model)) {
+    const gh_title_player_view *source = NULL;
+    if (!gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) &&
+        r704_float_lethal_triangle(enemy, source))
+      return 1;
+  }
     if(effect==0x12&&word(actor+0x564)==0x20f)return r101_em0f_kick(enemy,actor,0);
     if(effect==0x12&&word(actor+0x564)==0x227&&(word(actor+0x2f4)&~0x01000000u)==0x16900u){
         const gh_hitarea_object *body=&enemy->hitareas.units[0];const gh_title_player_view *source=NULL;
@@ -6225,6 +6270,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
            gh_enemy_em27_triangle_take(enemy,view->bytes))&&
          !(balcony_player_strike(enemy,player)&&power==(int32_t)(word(enemy->hitareas.units[0].bytes+0x4c)*
              ((half(view->bytes+0x3ac)&0x100u)?2u:1u)))&&
+         !(power==12&&r704_float_lethal_triangle(enemy,player))&&
          !(power==3&&late_square_take(enemy,player))&&!r104_player_punch(enemy,view->bytes,7)&&!(power==3&&(r202_idle_punch(enemy,view->bytes,7)||r202_attack_punch(enemy,view->bytes,7)))&&
          !(power==25&&back_circle_contact(enemy,player,0x0f))&&
          !(power==3&&r400_wait_square_take(enemy,player,0))&&
@@ -10498,6 +10544,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             half(p+0x54a),word(p+0x54c),half(p+0x3ac));
     }
 #endif
+    const int r704_lethal=rank==1&&effect==0x12&&r704_float_lethal_triangle(enemy,player);
     const int triangle = call->phase==5&&effect==0x12&&word(p+0x564)==0x20f?
         call->reacted&&call->effect==effect&&gh_enemy_r101_em0f_kick_post(enemy,player):
         triangle_take_supported(enemy, p, effect);
@@ -11542,22 +11589,25 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
            !(hp&&rank==2&&registered_md2_exhaustion(enemy,p,player)&&word(p+0x17b4)==12&&
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))
             return stop(frontier,0x20a394);
-        if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike && !late_square && !r202_square && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && !selector3_square && !partner_square && !r400_square && dependency != 0x20a) ||
-            (effect==7&&dependency==0x20a&&enemy->entry.request.object_kind==0x204&&
-             half(p+0x2f4)==0x1401&&hp<=opening_square_power&&md2_contact!=R103_MD2_FLIP) ||
-            (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
-             (md2_contact!=MD2_GETUP||!isfinite(number(p+0x17cc)))) ||
-            (triangle && dependency==0x20a && half(p+0x2f4)==0x0701 &&
-             (flags==0x218||(rank==2&&(flags&8u)&&body->state->heat[0x10]&&enemy->entry.b.work&&enemy->entry.b.work->room==0x105)) &&
-             (md2_contact!=MD2_GROUNDED_FALL||!isfinite(number(p+0x17cc)))) ||
+        if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike &&
+             !late_square && !r202_square && !r104_punch && !r104_triangle && !r104_back_circle &&
+             !r200_em1a && !selector3_square && !partner_square && !r400_square && !r704_lethal &&
+             dependency != 0x20a) ||
+            (effect == 7 && dependency == 0x20a && enemy->entry.request.object_kind == 0x204 &&
+             half(p + 0x2f4) == 0x1401 && hp <= opening_square_power && md2_contact != R103_MD2_FLIP) ||
+            (triangle && dependency == 0x20a && half(p + 0x2f4) == 0x0d01 && (flags & 8u) &&
+             (md2_contact != MD2_GETUP || !isfinite(number(p + 0x17cc)))) ||
+            (triangle && dependency == 0x20a && half(p + 0x2f4) == 0x0701 &&
+             (flags == 0x218 || (rank == 2 && (flags & 8u) && body->state->heat[0x10] &&
+                                 enemy->entry.b.work && enemy->entry.b.work->room == 0x105)) &&
+             (md2_contact != MD2_GROUNDED_FALL || !isfinite(number(p + 0x17cc)))) ||
             /* A bad retained guard timer must fail before the HP debit.
              * A valid high-rank guard may reset this timer at 20B18C. */
-            (dependency==0x200&&effect==0x12&&(opening_move&~0x01000000u)==0x16900u&&
-             !isfinite(number(p+0x173c)))||
+            (dependency == 0x200 && effect == 0x12 && (opening_move & ~0x01000000u) == 0x16900u &&
+             !isfinite(number(p + 0x173c))) ||
             (!hp && !continuing_knockdown && !continued_fall && !corpse_sequence) || hp >= 0x8000 ||
-            !isfinite(drain) || drain > 0 || !isfinite(cooldown) || cooldown > 0 ||
-            !isfinite(block) || !isfinite(armor))
-        {
+            !isfinite(drain) || drain > 0 || !isfinite(cooldown) || cooldown > 0 || !isfinite(block) ||
+            !isfinite(armor)) {
 #ifdef GH_NATIVE_STARTUP_QA
             qa_stamp8_take("phase0",enemy,p,body,source,owner,player,rank,call->phase,
                 hit_probe_selector,ordinary_punch,opening_pair,triangle);
@@ -11716,6 +11766,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (call->phase == 3) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
+        if (r704_lethal && !half(p + 0x54a)) {
+          /*20BBB0 has no live-HP counter probes and preserves variant0.*/
+          put(p + 0x2f4, 0x701);
+          call->reacted = 1;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
+        }
         const int r104_braced_triangle=r104_triangle&&(grab_windup||angry_grab_windup||brace_windup)&&
             (behavior&0x800000u)&&!body->state->heat[0x10];
         const int r104_braced_kick=r104_back_circle&&(behavior&0x800000u);

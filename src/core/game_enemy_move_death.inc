@@ -6,6 +6,10 @@ static int late19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
       s->runtime.motion != &s->enemy->motion.motion || !gh_late19_death_binding(&s->runtime.motion->b) ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player))
     return 0;
+  if (half(p + 0x2f4) == 0x102 && !p[0x2f6] && s->death_phase <= 2 &&
+      gh_late19_bound_wall_tail(s->runtime.motion) &&
+      completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))
+    return 1;
   if (gh_late19_bound_death(s->runtime.motion))
     return 1;
   /*25F1F0 releases the terminal C1 before ordinary alpha/timer fade.
@@ -44,6 +48,21 @@ static int late19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 #include "game_enemy_move_late_death.inc"
 #include "game_enemy_move_r202_death.inc"
 
+/*25F1F0 has completed the real lottery/count/fade. Its mode3 callback
+ * removes this exact EMS owner, without declaring a general21F domain. */
+int gh_enemy_r703_lethal19_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
+{
+  if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry ||
+      s->runtime.motion != &a->motion.motion || s->runtime.timers != &a->timers || s->stage != 8 ||
+      s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
+      s->death_fade_phase != 10 || !a->entry.b.work || a->entry.b.work->room != 0x703 ||
+      a->entry.request.object_kind != 0x21f || a->entry.request.dependency_kind != 0x21f)
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  return p && word(p + 0x2f4) == 0x30202u && (word(p + 0x16d4) & 0x101002u) == 2u && !half(p + 0x54a) &&
+         p[0x531] == 0xff && (half(p + 0x62c) & 4u) && isfinite(number(word(p + 0x600))) &&
+         number(word(p + 0x600)) <= 0 && late19_death_owner(s, p);
+}
 static gh_actor_motion_status death_effect(gh_enemy202_move *s,int32_t effect,uint32_t mode)
 {
     gh_actor_motion *motion=s->runtime.motion;

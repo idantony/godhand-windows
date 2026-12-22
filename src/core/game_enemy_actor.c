@@ -161,6 +161,21 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
     return stop(s,0x13f558,GH_ACTOR_MOTION_UNSUPPORTED);
    s->entry.object.view.bytes[0x616]=1;
   }
+  /*42F830[dep-208]:21F->206F78,279->206F40. The original
+   * clone bit skips only21F's HUD call;616 is set in both branches. */
+  const int em1f_middle = s->request.object_kind == 0x21f && s->request.dependency_kind == 0x21f &&
+                          gh_enemy_stage7_is_cem00_entry(&s->request, s->b.entry.work->room) &&
+                          s->b.entry.work->room == 0x703;
+  const int em79_middle = late && late->dependency == 0x279 && s->b.entry.work->room == 0x804;
+  if (em1f_middle || em79_middle) {
+    const uint8_t *p = s->entry.object.view.bytes;
+    if (!em1f_middle || !(r202_spawn_word(p + 0x16d4) & 0x100000u)) {
+      if (gh_game_cockpit_register_middle_boss_0013f558(s->b.cockpit, s->b.entry.work,
+                                                        &s->entry.object.view))
+        return stop(s, 0x13f558, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    s->entry.object.view.bytes[0x616] = 1;
+  }
   s->stage=11;}
  if(s->stage==11){gh_actor_motion_status status=gh_enemy_hitareas_initialize_00207018(&s->hitareas,&s->behavior,&s->b.shapes);if(status!=GH_ACTOR_MOTION_UNSUPPORTED||s->hitareas.frontier!=0x26b9e8||s->hitareas.stage!=4)return stop(s,s->hitareas.frontier,status);s->stage=12;}
  if(s->stage==12){int result=0;gh_actor_motion_status status=gh_enemy_finalize_with_world_light_00207d40(&s->final,&s->hitareas,s->b.world_light,&result);if(status||result!=1||!s->final.complete)return stop(s,s->final.frontier,status?status:GH_ACTOR_MOTION_ARGUMENT);s->stage=13;}
