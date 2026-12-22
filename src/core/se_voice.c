@@ -6140,11 +6140,12 @@ static int emad_room_loop(const struct voice *v,int16_t bank,int16_t program,con
  const gh_actor_model *model=v->model;
  if(!v->source_owner||bank<1||bank==2||bank==3||(program!=0x12&&program!=0)||v->requested_program!=program||
     v->part_index!=-1||!model||!model->work||
-    (model->work->room!=0x105&&((model->work->room!=0x102&&model->work->room!=0x204&&model->work->room!=0x300&&model->work->room!=0x404)||program!=0x12))||
+    (model->work->room!=0x105&&((model->work->room!=0x102&&model->work->room!=0x204&&model->work->room!=0x300&&model->work->room!=0x404&&
+     model->work->room!=0x607&&model->work->room!=0x701)||program!=0x12))||
     model->root.original_vtable214!=0x44a528||!model->root.bytes||model->root.size<0x1554)
   return 0;
  const uint8_t *actor=model->root.bytes;
- if(h(actor+0x2fe)!=0x2ad||w(actor+0x564)!=0x2ad||h(actor+0x640)!=(model->work->room==0x300?19:63)||
+ if(h(actor+0x2fe)!=0x2ad||w(actor+0x564)!=0x2ad||h(actor+0x640)!=(model->work->room==0x300?19:model->work->room==0x607?23:63)||
     h(p)!=(unsigned)bank||h(p+2)!=(unsigned)program)return 0;
  if(program==0)
   return w(p+4)==0x02300000&&w(p+8)==0x264&&w(p+0xc)==0x00220000&&

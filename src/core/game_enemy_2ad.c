@@ -118,6 +118,8 @@ int gh_enemy2ad_is_room_supported_profile(const gh_enemy_request *request,uint16
 {
     if(!request||request->object_kind!=0x2ad||request->dependency_kind!=0x2ad)return 0;
     if(room==0x300)return request->entry_number==19&&!request->appearance&&!request->flags&&!request->dependency_flags;
+    if((room==0x607&&request->entry_number==23)||(room==0x701&&request->entry_number==63))
+        return !request->appearance&&!request->flags&&!request->dependency_flags;
     if(request->entry_number!=0x3f)return 0;
     if(room==0x404)return !request->appearance&&!request->flags&&!request->dependency_flags;
     return room==0x105||((room==0x102||room==0x204)&&!request->appearance&&!request->flags&&
@@ -175,7 +177,8 @@ gh_actor_model_status gh_enemy2ad_init_prefix_0028e0e0(gh_enemy2ad_init *state,
     }
     if(state->stage==1){
         const uint32_t completed = work->room==0x102 ? 0x2000u :
-            work->room==0x204 ? 0x1000u : work->room==0x300 ? 0x800u : 0x4000u; /* 28E1C4 -> 28E258 */
+            work->room==0x204 ? 0x1000u : work->room==0x300 ? 0x800u :
+            work->room==0x607 ? 0x100u : work->room==0x701 ? 0x80u : 0x4000u; /* 28E1C4 -> 28E258 */
         state->stage=(read_word(save.bytes+0x14)&completed)?5:2;
     }
     if(state->stage==2){

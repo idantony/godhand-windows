@@ -304,22 +304,41 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
 static gh_actor_motion_status release_actor_hitareas(gh_enemy_destructor *state,
     gh_game_init_state *init,gh_title_player_view *actor,uint32_t *frontier)
 {
-    if(!init||!init->hitarea_native||init->hitarea_native->owner!=init)
-        return stop(frontier,0x1fe370);
-    for(;state->hitarea_cursor<416;++state->hitarea_cursor){
-        const unsigned i=state->hitarea_cursor;
-        if(init->hitarea_native->actors[i]!=actor)continue;
-        const unsigned group=i<160?1:2;
-        uint8_t *bytes=group==1?init->object_pool+0x60*i:
-            init->object_pool+0x3c00+0x70*(i-160);
-        if(!bytes[0x4a])continue;
-        gh_hitarea_object unit={init,bytes,group==1?0x60:0x70,
-            init->hitarea_generation,(uint16_t)i,(uint8_t)group,0,init->hitarea_native->serials[i]};
-        int original;
-        if(gh_hitarea_object_clear_shapes_001fd580(&unit,&original,frontier)||
-           gh_hitarea_object_release_empty_001fe278(&unit,frontier))
-            return stop(frontier,*frontier?*frontier:(group==1?0x1fe148:0x1fe278));
+  if (!init)
+    return stop(frontier, 0x1fe370);
+  if (!init->hitarea_native) {
+    /* Original1FE398/1FE3D8 checks occupancy before the actor link.
+         * As in OM300 retirement, a cold empty pool has no lazy sidecar. */
+    if (!init->hitarea_cold_constructed)
+      return stop(frontier, 0x1fe370);
+    for (; state->hitarea_cursor < 416; ++state->hitarea_cursor) {
+      const unsigned i = state->hitarea_cursor;
+      const uint8_t *bytes =
+          i < 160 ? init->object_pool + 0x60 * i : init->object_pool + 0x3c00 + 0x70 * (i - 160);
+      if (bytes[0x4a])
+        return stop(frontier, 0x1fe370);
     }
+    return GH_ACTOR_MOTION_OK;
+  }
+  if (init->hitarea_native->owner != init)
+    return stop(frontier, 0x1fe370);
+  for (; state->hitarea_cursor < 416; ++state->hitarea_cursor) {
+    const unsigned i = state->hitarea_cursor;
+    if (init->hitarea_native->actors[i] != actor)
+      continue;
+    const unsigned group = i < 160 ? 1 : 2;
+    uint8_t *bytes =
+        group == 1 ? init->object_pool + 0x60 * i : init->object_pool + 0x3c00 + 0x70 * (i - 160);
+    if (!bytes[0x4a])
+      continue;
+    gh_hitarea_object unit = {
+        init,           bytes, group == 1 ? 0x60 : 0x70,        init->hitarea_generation, (uint16_t)i,
+        (uint8_t)group, 0,     init->hitarea_native->serials[i]};
+    int original;
+    if (gh_hitarea_object_clear_shapes_001fd580(&unit, &original, frontier) ||
+        gh_hitarea_object_release_empty_001fe278(&unit, frontier))
+      return stop(frontier, *frontier ? *frontier : (group == 1 ? 0x1fe148 : 0x1fe278));
+  }
     return GH_ACTOR_MOTION_OK;
 }
 
