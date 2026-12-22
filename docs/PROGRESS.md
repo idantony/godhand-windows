@@ -5,6 +5,44 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="room-exits"></a>
+## 2026-12-22 · Room exits and later encounters / 房间切换与后期战斗
+
+Revision `122c1e29` passed 554 standard and 23 optional native tests. All
+11 Windows build targets passed verification. Two CPU replays from an R200
+checkpoint used different exit delays in R601. They reached the ending and
+returned to active R100 at ticks 34,448 and 34,468 with 100 HP. Both players
+later lost all HP while idle. Each run reached its 37,690-tick cap and cleaned up.
+
+* The test route pre-marked 35 enemy placements as defeated, down from 80.
+  In the first run, 16 enemies updated in R601, seven in R607 and nine in R802.
+  Removing 12 pre-marks in R702 left its encounter untested because the
+  shortened visit skipped the activation event.
+* Separate tests covered the first update of 16 regular R802 placements,
+  40 updates of the attached OM379, six heavy enemies in R600 and R601,
+  reciprocal landing hits in R607 and four recoil motion pairs.
+* Four of 18 seeded R601 probes originally stopped when changing rooms.
+  A shield could outlive its owner while its effects still referred to it.
+  After the cleanup fix all 18 probes reached the cap with actor updates.
+* The replays ran without graphics. They still used positioning, HP and
+  attack controls, pre-marked defeats, gate and event shortcuts, selected
+  sound and effects skips, a shorter R702 visit and ending controls.
+  Unassisted progression and uninterrupted presentation remain unverified.
+
+版本 `122c1e29` 通过 554 项常规测试、23 项可选测试和 11 个 Windows 构建目标的验证。
+两次无画面回放都从 R200 检查点出发，在 R601 采用不同的离场时机。到达结局后，
+分别在第 34,448 和 34,468 帧回到 R100，玩家生命均为 100。随后待机期间生命归零。
+两次回放都运行到 37,690 帧上限并完成资源清理。
+
+* 预设击败从 80 条减到 35 条。第一次回放中，R601、R607 和 R802 分别有 16、7 和
+  9 名敌人实际更新。R702 撤掉了 12 条预设击败，但缩短的流程没有触发这场战斗。
+* 独立测试覆盖 R802 的 16 条普通敌人配置首次更新、挂件 OM379 的 40 次更新、
+  R600 和 R601 的 6 名重型敌人、R607 双向落地碰撞及 4 组受击动作。
+* R601 有时先回收敌人，盾牌的特效还留着对原对象的引用。固定 18 组随机种子测试切房，
+  修复前有 4 组停在清理阶段，修复后 18 组均记录到敌人更新并运行到帧数上限。
+* 两次回放仍使用定位、血量与攻击控制、预设击败、开门和事件跳过、部分音效与特效跳过、
+  缩短 R702 流程及结局控制。无辅助推进和连续画面仍待验证。
+
 <a id="later-enemies"></a>
 ## 2026-12-22 · Later encounters / 中后期敌人
 
