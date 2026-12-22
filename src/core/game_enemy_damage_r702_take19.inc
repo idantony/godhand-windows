@@ -11,6 +11,23 @@ static int r702_md2_take19_grab_pair(const gh_actor_motion *m)
          m->motion.offset == word(r + 0xc5c) &&
          (m->sequence_offset == word(r + 0xc60) || m->sequence_offset == word(r + 0xc64));
 }
+/*437150[20D-202] ->21CD78. The same eight real MD2 tracks are
+ * admitted by native Move; preserve their issued rank1/rank5 C1 through
+ * the actual Take debit. This excludes every MD0/armed owner, including#8. */
+static int r702_md2_take19_melee_pair(const gh_actor_motion *m)
+{
+  if (!m || !gh_r702_md2_binding(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->start_frame_bits || m->blend_frames != 10 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, m->flags, 1, 0))
+    return 0;
+  static const unsigned rows[] = {0x93c, 0x8d8, 0x918, 0x8cc, 0x924, 0x930, 0x8f0, 0x8e4};
+  const uint8_t *r = m->b.resource;
+  for (unsigned i = 0; i < sizeof rows / sizeof *rows; i++)
+    if (m->motion.offset == word(r + rows[i]) &&
+        (m->sequence_offset == word(r + rows[i] + 4) || m->sequence_offset == word(r + rows[i] + 8)))
+      return 1;
+  return 0;
+}
 /*43AC7C/43AF0C map20D to23BC30/23C9F8. The original MD2
  *6B selects nine rowsB84..BC4;6C selects sixB84..BAC. The issued
  *pair remains the receiver after Take changes the state to0301. */
@@ -98,6 +115,7 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
   const int em24 = gh_r702_em24_binding(&m->b);
   if (!em24 && !gh_stage7_em25_paired_binding(&m->b))
     return 0;
+  if(gh_r702_back_chase_pair(m,incoming))return 1;
   /* Original EM25 2131E8/213800 and 213EA8 retain their issued
    * home3C90, forward3CA0 and chase3C98 pairs through2705D8's idle
    * publication. The model/resource/SEQ receipt remains the same even
@@ -165,6 +183,24 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
       !m->sequence_pending && m->motion.frames && isfinite(m->sequence_time) &&
       m->sequence_time >= m->motion.frames - 1 &&
       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3ca0))
+    return 1;
+  /*2147D0/214D10 can publish the next selector after the real
+   *1584/158C (EM25:3CA8/3CB0) loop wraps, before its next C1 bind.
+   * A queued Take still samples that issued last interval. This covers
+   * the actual0800 phase0 turn request, without admitting active turns. */
+  if (incoming && !incoming[0x2f6] &&
+      ((half(incoming + 0x2f4) == 0x800 && incoming[0x2f7] <= 1) ||
+       ((!half(incoming + 0x2f4) || half(incoming + 0x2f4) == 0x500 || half(incoming + 0x2f4) == 0x600 ||
+         half(incoming + 0x2f4) == 0x700 || half(incoming + 0x2f4) == 0x1500) &&
+        !incoming[0x2f7])) &&
+      m->blend_frames == 10 && (m->motion.flags & 1u) && m->motion.frames && incoming[0x436] &&
+      !m->step_stage && !m->sequence_stage && !m->sequence_pending && isfinite(m->step_dt) &&
+      m->step_dt > 0 && isfinite(m->sequence_time) && m->sequence_time <= (float)(m->motion.frames - 1) &&
+      m->sequence_time > (float)(m->motion.frames - 1) - m->step_dt && number(incoming + 0x430) > 0 &&
+      number(incoming + 0x430) <= m->step_dt && !memcmp(incoming + 0x41c, &m->sequence_time, 4) &&
+      !half(incoming + 0x3ac) &&
+      (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, em24 ? 0x1584 : 0x3ca8) ||
+       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, em24 ? 0x158c : 0x3cb0)))
     return 1;
   if (incoming && incoming[0x2f6] != 1)
     return 0;
@@ -589,7 +625,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
     return 0;
   if (gh_r702_md2_binding(&m->b))
     return !enemy->timers.held &&
-           (r702_md2_take19_grab_pair(m) || r702_md2_take19_wait_pair(m,0x6b00) ||
+           (gh_r702_back_chase_pair(m,NULL) || r702_md2_take19_melee_pair(m) || r702_md2_take19_grab_pair(m) || r702_md2_take19_wait_pair(m,0x6b00) ||
             (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x828) ||
                                        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x830) ||
                                        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x840) ||
@@ -617,9 +653,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
            (gh_r702_em25_pair(m) ||
             /*23547C: EM25 far grab windup still owns1494/1498 or149C.
              * Only the pre-capture4B00 phase is accepted, never a borrowed player. */
-            (m->blend_frames == 10 && !m->flags && !p[0x53c] && word(p + 0x2f4) == 0x01014b00u &&
-             m->motion.offset == word(r + 0x1494) &&
-             (m->sequence_offset == word(r + 0x1498) || m->sequence_offset == word(r + 0x149c))) ||
+            r702_em25_far_grab_call(m) ||
             (m->blend_frames == 5 &&
              ((m->motion.offset == word(r + 0x3cb8) && m->sequence_offset == word(r + 0x3cbc)) ||
               (m->motion.offset == word(r + 0x3cc0) && m->sequence_offset == word(r + 0x3cc4)))));
@@ -629,6 +663,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
     if (p[0x17bd] != 2 || !enemy->timers.held || !gh_registered_equipment_owner(e, held, 0x361) ||
         !gh_registered_equipment_resource(held->weapon, &weapon))
       return 0;
+    if(r702_armed_turn_before_sweep_pair(m))return 1;
     if(gh_r702_201_recovery_pair(m,0x6c00))return 1;
     /*2338DC/233A80: original OM361 sweep474/4A4 uses blend3,
      *start0 andT1=0/release1. Keep the held-owner/resource checks above;
@@ -694,6 +729,7 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes, *r = enemy->entry.resource.bytes;
   const gh_actor_motion *m = &enemy->motion.motion;
+  if(word(p+0x2f4)==0x01014b00u&&r702_em25_far_grab_call(m))return 1;
   if (r805_melee19_receiver(enemy))
     return r805_pre_hit_motion(m, p);
   if (gh_stage7_native19_receiver(enemy)) {
@@ -737,6 +773,20 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
       return word(p + 0x2f4) == 0x10700u;
     return word(p + 0x2f4) == 0x16b00u || word(p + 0x2f4) == 0x16c00u;
   }
+  /*21CD78's phase-one attack remains interruptible before the actual
+   * Take changes1500 into0301. A completed2705D8 publication may clear
+   * the selector while its same non-looping terminal C1 is still bound. */
+  if (r702_md2_take19_melee_pair(m)) {
+    if (word(p + 0x2f4) == 0x11500u)
+      return 1;
+    if (!word(p + 0x2f4) && p[0x436] && (half(p + 0x3ac) & 0x10u) && m->motion.frames &&
+        !(m->motion.flags & 1u) && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+        number(p + 0x430) == (float)(m->motion.frames - 1))
+      return 1;
+  }
+  /* The same issued MD2 chase C1 is valid in either translation direction. */
+  if (gh_r702_back_chase_pair(m, p))
+    return 1;
   /*214D10 can publish idle at the exact original84C/854 wrap before
    *the pending registered Take is consumed. Preserve the completed sample. */
   if (gh_r702_md2_binding(&m->b) && !word(p + 0x2f4) && m->blend_frames == 10 &&
@@ -819,6 +869,7 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
            m->motion.offset == word(r + 0x18d0);
   }
   if (gh_r702_armed_binding(&m->b)) {
+    if(word(p+0x2f4)==0x4700u&&r702_armed_turn_before_sweep_pair(m))return 1;
     if(word(p+0x2f4)==0x14700u && m->blend_frames==3 &&
        (gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x474)||
         gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x4a4)))return 1;

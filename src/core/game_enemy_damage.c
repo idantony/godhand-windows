@@ -7755,14 +7755,58 @@ static int r101_carrier_brace_scenery(const gh_enemy_actor *enemy,const uint8_t 
 
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r702_take19_wall.h"
+#include "game_actor_motion_r702_back_chase.h"
 /* Shared live-motion witnesses for contact from a falling body and Take19. */
 static int gh_r702_plain19_navigation(const gh_actor_motion *m, const uint8_t *incoming);
 static int gh_r702_plain19_forward_grab(const gh_actor_motion *m, const uint8_t *incoming);
+/*2705D8 queues4700 after the original completed DC/E4 turn, before
+ *2338DC replaces it. Retain that issued sample through the actual debit. */
+static int r702_armed_turn_before_sweep_pair(const gh_actor_motion *m)
+{
+  if (!m || !gh_r702_armed_binding(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->start_frame_bits || m->flags || m->blend_frames != 5 || !m->motion.frames ||
+      (m->motion.flags & 1u) || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  return p[0x436] && !half(p + 0x3ac) && number(p + 0x430) == (float)(m->motion.frames - 1) &&
+         isfinite(m->sequence_time) && m->sequence_time == (float)(m->motion.frames - 1) &&
+         !memcmp(p + 0x41c, &m->sequence_time, 4) &&
+         (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xdc) ||
+          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xe4));
+}
+/*23547C far-grab windup is a native EM25 C1 before player capture.
+ * Its same ordinary registered C1 may receive either Give19 or Give2E. */
+static int r702_em25_far_grab_call(const gh_actor_motion *m)
+{
+  if (!m || !gh_r702_em25_binding(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->start_frame_bits || m->flags || m->blend_frames != 10 || m->b.model->root.bytes[0x53c] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
+    return 0;
+  const uint8_t *r = m->b.resource;
+  return m->motion.offset == word(r + 0x1494) &&
+         (m->sequence_offset == word(r + 0x1498) || m->sequence_offset == word(r + 0x149c));
+}
 #include "game_enemy_damage_r702_armed_body.inc"
 #include "game_enemy_damage_r702_armed_body_retained.inc"
 /*262750's falling body Give survives the sender's HP debit. Both typed
  * actors and the retained dead sender C1 must still belong to this room. */
 static int gh_r702_em1e19_locomotion(const gh_actor_motion *, const uint8_t *);
+/* The chooser may publish1500 before the existing EM24/25 sidestep
+ * is replaced. MD2 chase variant1 keeps its own838 track. Authenticate
+ * the real sampled C1, independently of the next selector and body debit. */
+static int r702_body_sidestep_pair(const gh_actor_motion *m, const uint8_t *p, unsigned row)
+{
+  if (!m || !p || !row || !m->b.model || !m->b.model->enemy_entry || !m->b.resource || !m->bound ||
+      !m->complete || !m->sequence_valid || !isfinite(m->sequence_time) || !m->motion.frames ||
+      m->sequence_time < 0 || m->sequence_time >= m->motion.frames || m->start_frame_bits ||
+      m->blend_frames != 10 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) ||
+      m->sequence_offset > m->b.resource_bytes || m->b.resource_bytes - m->sequence_offset < 0x1c)
+    return 0;
+  const unsigned count = half(m->b.resource + m->sequence_offset + 0x12);
+  return !half(p + 0x3ac) && issued_motion_interval(m, p, row, row + 4, 10, m->flags, count, 0);
+}
 static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                        const gh_title_player_view *source)
 {
@@ -7815,6 +7859,13 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
     /*Falling Give2E can interrupt the same registered home/forward/
      *chase C1 as Take19. Full emitted Give5/source/ledger checks follow. */
     if((em24||em25)&&gh_r702_em1e19_locomotion(m,retired?NULL:p))matched=1;
+    /*214D10's completed steering decision can queue melee before the
+     *next frame binds its attack. This is still the actual side C1,
+     *not permission to use a fresh/borrowed attack motion. */
+    if ((em24 || em25) && state == 0x1500u &&
+        (r702_body_sidestep_pair(m, p, em24 ? 0x1584 : 0x3ca8) ||
+         r702_body_sidestep_pair(m, p, em24 ? 0x158c : 0x3cb0)))
+      matched = 1;
     /* In waves two and four the preceding EM01 can fall into the
      * following EM25 during 213EA8 or before it replaces the idle C1. */
     if (em25 && (e->request.entry_number == 4 || e->request.entry_number == 10) &&
@@ -7825,6 +7876,7 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
      * selected normal or high sequence until the damage handoff. */
     if (em25 && (retired || state == 0x11500u) && gh_r702_em25_pair(m))
       matched = 1;
+    if(em25&&(retired||state==0x01014b00u)&&r702_em25_far_grab_call(m))matched=1;
     /* R702 wave1 owner1 can receive owner0's real Give2E while its
      * original2131E8 home walk3C90 is still active. Same10-power body
      * receipt, paired sender0, registered C1 and lethal tail below apply. */
@@ -7851,6 +7903,9 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
      * hitareas. The new attack is only bound in phase one. */
     if (md2 && (retired || state==0x10700u) && gh_r702_pair(&m->b,mot,seq,0x838))
       matched=1;
+    /*213EA8 variant1 follows the same MD2 back-chase838/83C pair.
+     *The authored variant survives until the real Take2E clears state. */
+    if(md2&&gh_r702_back_chase_pair(m,retired?NULL:p))matched=1;
     if (md2 && (retired || state == 0x4500u) &&
         (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)))
       matched = 1;
