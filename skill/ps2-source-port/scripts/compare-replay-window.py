@@ -175,12 +175,12 @@ def leaves(value, path=""):
         yield path, (type(value), value)
 
 
-def selected(row, *, ignore_player_counter, card, input, scene_origin):
+def selected(row, *, ignore_player_counter, card, input, scene_origin, player_origin=None):
     row = dict(row)
     row.pop("tick")
-    if ignore_player_counter:
+    if ignore_player_counter or player_origin is not None:
         row["player"] = list(row["player"])
-        row["player"][1] = 0
+        row["player"][1] = 0 if ignore_player_counter else row["player"][1] - player_origin
     for key, mode in (("card", card), ("input", input)):
         if mode == "ignore":
             row.pop(key)
@@ -190,13 +190,16 @@ def selected(row, *, ignore_player_counter, card, input, scene_origin):
 
 
 def compare(reference, fixture, reference_first, fixture_first, length, *, reference_format="qa",
-            fixture_format="qa", ignore_player_counter=False, card="compare", input="compare", relative_scene=False, enemies=False):
+            fixture_format="qa", ignore_player_counter=False, card="compare", input="compare", relative_scene=False,
+            enemies=False, relative_player_counter=False):
     if any(type(x) is not int or x < 0 for x in (reference_first, fixture_first)) or type(length) is not int or length < 1:
         raise ValueError("nonnegative starts and a positive length are required")
     if reference_format not in TAG or fixture_format not in TAG or card not in ("compare", "ignore") or input not in ("compare", "ignore"):
         raise ValueError("invalid format or comparison mode")
     if enemies and (reference_format != "qa" or fixture_format != "qa"):
         raise ValueError("enemy observations require two QA traces")
+    if ignore_player_counter and relative_player_counter:
+        raise ValueError("choose one player counter comparison mode")
     options = dict(ignore_player_counter=ignore_player_counter, card=card, input=input,
                    relative_scene=relative_scene, reference_format=reference_format, fixture_format=fixture_format)
     result = dict(status="invalid", length=length, compared_ticks=0, options=options,
@@ -207,6 +210,7 @@ def compare(reference, fixture, reference_first, fixture_first, length, *, refer
     rows = [window_rows(reference, reference_first, length, reference_format, "reference", enemies),
             window_rows(fixture, fixture_first, length, fixture_format, "fixture", enemies)]
     prefix, origins = 0, [None, None]
+    player_origins = [None, None]
     try:
         for offset in range(length):
             pair = [next(rows[0]), next(rows[1])]
@@ -215,8 +219,12 @@ def compare(reference, fixture, reference_first, fixture_first, length, *, refer
                     result["enemy_records"][i] += len(observation["enemies"])
             if offset == 0 and relative_scene:
                 origins = [x["scene"] for x in pair]
+            if offset == 0 and relative_player_counter:
+                player_origins = [x["player"][1] for x in pair]
+                options["relative_player_counter"] = True
+                result["player_counter_origins"] = player_origins
             values = [selected(x, ignore_player_counter=ignore_player_counter, card=card, input=input,
-                               scene_origin=origins[i]) for i, x in enumerate(pair)]
+                               scene_origin=origins[i], player_origin=player_origins[i]) for i, x in enumerate(pair)]
             different = False
             for field in sorted(values[0].keys() | values[1].keys()):
                 left, right = values[0].get(field), values[1].get(field)
@@ -255,7 +263,10 @@ def main(argv=None):
     parser.add_argument("--length", type=number, required=True, help="tick count, inclusive of each first tick")
     parser.add_argument("--reference-format", choices=TAG, default="qa")
     parser.add_argument("--fixture-format", choices=TAG, default="qa")
-    parser.add_argument("--ignore-player-counter", action="store_true", help="ignore only cumulative player[1] while still checking HP and state")
+    counts = parser.add_mutually_exclusive_group()
+    counts.add_argument("--relative-player-counter", action="store_true",
+                        help="subtract each first player update count and check subsequent increments")
+    counts.add_argument("--ignore-player-counter", action="store_true", help="ignore only cumulative player[1] while still checking HP and state")
     parser.add_argument("--card", choices=("compare", "ignore"), default="compare")
     parser.add_argument("--input", choices=("compare", "ignore"), default="compare")
     parser.add_argument("--relative-scene", action="store_true", help="compare scene serial increments from each first observation")
@@ -267,7 +278,8 @@ def main(argv=None):
             result = compare(ref, fixture, args.reference_first, args.fixture_first, args.length,
                              reference_format=args.reference_format, fixture_format=args.fixture_format,
                              ignore_player_counter=args.ignore_player_counter, card=args.card, input=args.input,
-                             relative_scene=args.relative_scene, enemies=args.enemies)
+                             relative_scene=args.relative_scene, enemies=args.enemies,
+                             relative_player_counter=args.relative_player_counter)
     except (ValueError, OSError) as error:
         result = dict(status="invalid", integrity_errors=[str(error)])
     result.update(reference=str(args.reference), fixture=str(args.fixture))

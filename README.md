@@ -10,11 +10,11 @@ the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
-An assisted Windows test now shows all three opponents in R805 taking
-lethal hits. The CPU replay followed the unlocked door into R800. A longer
-test reached R100 with three direct jumps. Ordinary play through the
-campaign remains unverified.
-[Trio fight, retry and route limits](docs/PROGRESS.md#trio-door)
+Separate assisted Windows tests now show eight enemies falling in R802
+and three in R803. Each CPU replay continued through the original door to
+R800. A longer run from R702 reached R100 with two direct jumps and
+skipped the R802 fight. Ordinary play through the campaign remains unverified.
+[Stage 8 fights, retry and route limits](docs/PROGRESS.md#stage-eight-rooms)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -719,9 +719,10 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
-Windows 辅助测试已验证 R805 三名对手受击倒地，无画面回放通过解锁的房门进入 R800。
-另一趟长回放借助三处直接跳转抵达 R100。普通操作连续通关仍待验证。
-[三人战、续关与测试范围](docs/PROGRESS.md#trio-door)
+两次单独的 Windows 辅助测试分别验证了 R802 八人战和 R803 三人战，
+对应的无画面回放都通过原房门返回 R800。从 R702 出发的长回放抵达 R100，
+途中用了两次直接跳转，跳过了 R802 战斗。普通操作连续通关仍待验证。
+[第八关战斗、续关与测试范围](docs/PROGRESS.md#stage-eight-rooms)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

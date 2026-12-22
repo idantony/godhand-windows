@@ -865,7 +865,12 @@ and new poll ticks and its ordinal. Keep any synthetic neutral tail in a
 separate test copy and disclose its start tick.
 Use [compare-replay-window.py](scripts/compare-replay-window.py) to
 check the same continuous segment of two native runs with different
-starting ticks. Add `--enemies` for ordered actor comparisons across rebuilt
+starting ticks. Use `--relative-scene --relative-player-counter` if a room
+restore resets cumulative counters. This still checks every increment.
+Keep the RNG cursor and block word in the comparison. A short replay
+can reproduce the same failed call with a different random history.
+Treat it as a reproducer until a continuous replay verifies the change.
+Add `--enemies` for ordered actor comparisons across rebuilt
 registrations. See [checkpoint comparison](references/replay-verification.md#compare-a-restored-room-with-continuous-play)
 for usage and the limits of a match.
 

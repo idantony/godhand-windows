@@ -5,6 +5,59 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage-eight-rooms"></a>
+## 2026-12-22 · R802 and R803 fights / 第八关两场战斗
+
+On `ab8c0ded`, 563 standard tests and 23 optional tests passed. All 11
+Windows targets built. A fresh profile replayed the opening fight with
+recorded input. All 14 captures matched the previous build byte for byte.
+
+**Room tests.** Two private checkpoints used player protection, automatic
+positioning, 1 HP enemies and recorded attacks. In both rooms the game
+registered HP changes and the script requested the ordinary door callback.
+Neither run marked enemy placements dead in advance. Each Windows run
+captured eight frames and matched every recorded CPU state field up to
+the start of room unload. Only the CPU runs continued into R800.
+
+| Room | Enemies reaching zero HP | Matched ticks | Accepted door request, room tick |
+| --- | --- | --- | --- |
+| R802 | 8 | 731–1011 | 250 |
+| R803 | 3 | 709–1289 | 550 |
+
+R803 refused a separate request at room tick 213 even after the three HP
+changes. The renderer now draws the hit sprites in their original order
+after the cover strip, preserving the texture sampler and depth buffer.
+
+**R805 retry.** With HP locked, 14 damage events left the player at
+100 HP. With protection disabled and 1 HP, the first lethal hit landed on
+tick 1045. The player returned to R805 with 100 HP and one continue used
+on tick 1503. This test continued through tick 2300.
+
+**Route limits.** The 14,300-tick R702 CPU replay reached R100. It recorded
+26 enemy HP transitions to zero, no premarked placements and two direct
+jumps, from R804 and R800. Eight enemies remained alive at the R802 exit.
+Other attack timings still reach unfinished branches. The single-room
+checks do not establish an uninterrupted playthrough.
+
+在 `ab8c0ded` 上，563 项常规测试和 23 项可选测试通过，11 个 Windows 目标
+构建成功。用全新存档和录制的手柄输入重跑开场战斗，14 份画面文件与上一版逐字节一致。
+
+**房间测试。** 两次测试分别从 R802 和 R803 开始，开启玩家锁血、自动定位，
+将敌人降至 1 HP 并输入攻击。游戏实际结算了八名和三名敌人的伤害，
+没有预先标记敌人死亡。每场各截取 8 帧，Windows 版与无画面版连续
+281 帧、581 帧的全部记录字段一致。图形测试止于房间卸载前，无画面版
+继续通过原房门回到 R800。R803 的三名敌人生命值归零后，在房间第 213 帧
+尝试开门仍遭拒绝，第 550 帧开门成功。
+
+**受击与续关。** R805 锁血测试中，14 次伤害结算后玩家仍有 100 HP。
+关闭保护并把玩家降至 1 HP 后，第 1045 帧受击死亡，第 1503 帧消耗一次续关
+并恢复至 100 HP，测试继续到第 2300 帧。
+
+**长路线。** 从 R702 开始的无画面回放跑到第 14,300 帧时已回到 R100，
+记录到 26 次敌人血量归零，没有预先标记敌人死亡。R804 和 R800 各用了一次
+直接跳转，离开 R802 时仍有八名活敌人。其他出招时机还会触发未补齐的路径，
+普通操作连续通关仍待验证。
+
 <a id="trio-door"></a>
 ## 2026-12-22 · R805 trio and door / R805 三人战与房门
 

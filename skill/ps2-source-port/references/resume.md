@@ -1,5 +1,20 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 8 battle checkpoints, source ab8c0ded
+
+The R802 and R803 checkpoints now cover eight and three HP transitions
+respectively, followed by the normal door callback and R800 in the CPU run.
+Keep R803's early rejection as a control. The R702 long route still leaves
+eight enemies alive in R802 and directly selects exits in R804 and R800.
+
+Capture the first admission of each room in one assisted run. Restore the
+nearest one to debug a failure. Check enemy observations, input, HP,
+relative scene and update counters, and RNG separately. One 189-tick
+R803 reproduction matched 564 enemy samples but diverged on the RNG
+cursor. Preserve both traces and replay from the earlier entry for acceptance.
+For deaths from a falling body, track the attacking body separately from
+the player and retain particle ownership after emitter reuse.
+
 ## Stage 8 trio and live exits, source dd28227d
 
 Reproduce R805 with a protected player and low enemy HP, then run the

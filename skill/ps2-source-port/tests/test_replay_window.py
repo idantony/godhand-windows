@@ -31,6 +31,20 @@ def offset_rows():
 
 
 class ReplayWindow(unittest.TestCase):
+    def test_relative_updates_detects_dropped_update(self):
+        left, right = offset_rows()
+        for i, (a, b) in enumerate(zip(left, right)):
+            a["player"][1] = 12300 + i
+            b["player"][1] = i
+        self.assertEqual(self.run_pair(left, right)["status"], "different")
+        result = self.run_pair(left, right, relative_player_counter=True)
+        self.assertEqual(result["status"], "matched")
+        self.assertEqual(result["player_counter_origins"], [12300, 0])
+        right[1]["player"][1] = 0
+        self.assertEqual(self.run_pair(left, right, relative_player_counter=True)["status"], "different")
+        with self.assertRaises(ValueError):
+            self.run_pair(left, right, ignore_player_counter=True, relative_player_counter=True)
+
     def run_pair(self, left=None, right=None, **options):
         if left is None:
             left, right = offset_rows()
