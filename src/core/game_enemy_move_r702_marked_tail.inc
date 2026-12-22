@@ -11,7 +11,8 @@ static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t
   /* The standing-body death has no player Take19 ledger. Its own source
   * witness was captured by the Give2E debit before the death animation. */
   const int body25 = e && e->request.dependency_kind == 0x225 &&
-                     (e->request.entry_number == 1 || e->request.entry_number == 7 || e->request.entry_number == 10);
+                     (e->request.entry_number == 1 || e->request.entry_number == 4 ||
+                      e->request.entry_number == 7 || e->request.entry_number == 10);
   const int body_md2=e&&e->request.dependency_kind==0x20d&&e->request.entry_number==2;
   const unsigned body_row = body_md2?0xaccu:body25 ? 0x1338u : 0x1760u;
   const int r802_body = e && m && p && gh_enemy_entry_model_has_r802_death_tail_resource(m->b.model) &&

@@ -244,9 +244,16 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x10b8) &&
         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
         !s->runtime.motion->sequence_pending;
-    if ((s->substate67_stage == MELEE_FOLLOWUP_STAGE && r605_em11_attack_owner(s, p, 1)) ||
-        r702_em25_rear_end(s,p) || r803_shield_chase_choice || r803_rear_choice || r805_retained_sidestep || r805_chase_choice ||
-        r805_idle_choice || r702_retained_sidestep ||
+    /*255E64 calls262AA8 after the ten real ECC landing turns,
+     * while the same zero-blend landing C1 is still current. */
+    if ((s->pending_ai_pc == 0x2557f8 && s->state1_phase == 29 && word(p + 0x2f4) == 0x30901u &&
+         !word(p + 0x5f0) && positive_hp(p) && gh_r605_em11_bound_air(s->runtime.motion) &&
+         bound_recovery_row(s, 0xecc) && same_wait_resource(s, s->runtime.entry) &&
+         registered_own_motion_resource(s) && !s->runtime.motion->step_stage &&
+         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending) ||
+        (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r605_em11_attack_owner(s, p, 1)) ||
+        r702_em25_rear_end(s, p) || r803_shield_chase_choice || r803_rear_choice ||
+        r805_retained_sidestep || r805_chase_choice || r805_idle_choice || r702_retained_sidestep ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||
@@ -254,6 +261,20 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          gh_r804_combo16_pair(s->runtime.motion)) ||
         (s->pending_ai_pc == 0x2349f8 && s->substate67_stage == 220 &&
          gh_r804_side4a_pair(s->runtime.motion)) ||
+        /*211C08 keeps idle at phases1/2 and turn at0/3. R802's two
+         * native MD pages share this cycle with their own98/B0 or35CC/35D4. */
+        (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3 &&
+         !p[0x2f7] && gh_r802_take19_binding(&s->runtime.motion->b) && positive_hp(p) &&
+         registered_own_motion_resource(s) && p[0x17c3] <= 1 &&
+         (s->runtime.motion->blend_frames == 10 ||
+          ((p[0x2f6] == 1 || p[0x2f6] == 2) && !s->runtime.motion->blend_frames)) &&
+         completed_registered_motion_call(s, 0, s->runtime.motion->blend_frames, 2u * p[0x17c3]) &&
+         bound_recovery_row(s, (word(p + 0x564) == 0x23a ? 0x98u : 0x35ccu) +
+                                   ((p[0x2f6] == 1 || p[0x2f6] == 2) ? 0u
+                                    : word(p + 0x564) == 0x23a       ? 0x18u
+                                                                     : 8u)) &&
+         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+         !s->runtime.motion->sequence_pending) ||
         r701_walk_return_owner(s, p) || stage7_sidestep_choice_owner(s, p) ||
         r703_em1f_choice_owner(s, p) || r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||

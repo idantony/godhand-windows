@@ -6713,6 +6713,7 @@ static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
           word(source->bytes+0x2f4)==0x10901&&!word(source->bytes+0x6ec)));
 }
 
+#include "game_actor_motion_r701_walk.h"
 #include "game_enemy_damage_r206_body.inc"
 
 static int registered_r102_recoil_response(const gh_enemy_actor *enemy)
@@ -8088,7 +8089,8 @@ static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_
         (state == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2 && gh_r802_take19_pair(receiver_motion, p)) ||
         (word(p + 0x17b4) == 10 && word(p + 0x17ac) == half(p + 0x54a) + 10u &&
          ((state == 0x900 && gh_r802_take19_pair(receiver_motion, p)) ||
-          (state == 0x1101 && (idle_pair || gh_r702_19_bound_recoil(receiver_motion)))))))
+          (state == 0x1101 && (idle_pair || gh_r802_take19_pair(receiver_motion,NULL) ||
+                              gh_r702_19_bound_recoil(receiver_motion)))))))
     return 0;
   gh_title_player_view *owner = NULL;
   const gh_title_player_view *published = NULL;

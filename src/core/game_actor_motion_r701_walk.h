@@ -68,6 +68,18 @@ static inline int gh_r701_walk_pair(const gh_actor_motion_bindings *b, size_t mo
   return row && row + 8 <= b->resource_bytes && mot == gh_r701_word(b->resource + row) &&
          seq == gh_r701_word(b->resource + row + 4);
 }
+/* 43C240/43C420:201 uses104/10C;21A and TXE22C use110C/1114. */
+static inline int gh_r600_jump75_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                            uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r600_reinforcement_binding(b) || start || blend != 3 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r701_word(p + 0x2f4) & 65535u) != 0x7500 || p[0x2f6] > 3 || p[0x2f7])
+    return 0;
+  const unsigned base = gh_r701_word(p + 0x564) == 0x201 ? 0x104u : 0x110cu;
+  return gh_r701_walk_pair(b, mot, seq, base + (p[0x2f6] >= 2 ? 8u : 0u));
+}
 static inline int gh_r600_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
@@ -92,7 +104,7 @@ static inline int gh_r701_walk_parameters(const gh_actor_motion_bindings *b, siz
 static inline int gh_r802_step_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (!gh_r802_take19_binding(b) || start || blend != 10)
+  if ((!gh_r802_take19_binding(b) && !gh_r600_reinforcement_binding(b)) || start || blend != 10)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r701_word(p + 0x2f4) & 65535u) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2 || p[0x17c3] > 1 ||

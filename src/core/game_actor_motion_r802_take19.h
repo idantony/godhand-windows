@@ -68,7 +68,15 @@ static inline int gh_r802_take19_pair(const gh_actor_motion *m, const uint8_t *i
         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row + 8))
       return 1;
   }
-  if (m->blend_frames == 10 && (!incoming || state == 0x6b00 || state == 0x6c00)) {
+  /*2705D8 publishes idle before the next C1. Only a completed,
+   * non-looping recovery's exact final sample may retain these rows. */
+  const int recovery_tail = incoming && !gh_r702_word(incoming + 0x2f4) && m->bound && m->complete &&
+                            m->sequence_valid && m->motion.frames && !(m->motion.flags & 1u) &&
+                            incoming[0x436] && !m->step_stage && !m->sequence_stage &&
+                            !m->sequence_pending && m->sequence_time >= (float)(m->motion.frames - 1) &&
+                            m->sequence_time < m->motion.frames &&
+                            gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0);
+  if (m->blend_frames == 10 && (!incoming || state == 0x6b00 || state == 0x6c00 || recovery_tail)) {
     if (dep != 0x23a) {
       if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x36b8))
         return 1;

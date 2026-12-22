@@ -8,11 +8,24 @@ static int r802_md0_attack5_voice(const struct voice *v, const gh_sequence_sound
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!e || !m || !gh_r802_take19_binding(&m->b) || w(model->root.bytes + 0x564) != 0x23a ||
       !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank != 8 ||
-      v->info.bank != 8 || v->requested_program != 4 || v->info.program != 5 || v->variants != 1)
+      v->info.bank != 8 || v->requested_program != 4 ||
+      (v->info.program != 4 && v->info.program != 5) || v->variants != 1)
     return 0;
-  const uint32_t descriptor[] = {0x00050008, 0x022a0004, 0x250,   0x200000, 0x7f007f, 0x5a0040,
-                                 0xc8ff38,   0x60000,    0x10085, 0x400,    0xffff,   0};
-  const uint32_t pcm[] = {0x3000, 0x2b11, 0x5fcb80ff, 0};
+  /*se/em3a.ses local4 owns both native random variants. */
+  const unsigned alternate = (unsigned)v->info.program - 4;
+  const uint32_t descriptor[] = {((unsigned)v->info.program << 16) | 8u,
+                                 0x022a0003u + alternate,
+                                 0x250,
+                                 0x200000,
+                                 0x7f007f,
+                                 0x5a0040,
+                                 0xc8ff38,
+                                 0x60000,
+                                 alternate ? 0x10085u : 0x10185u,
+                                 0x400,
+                                 0xffff,
+                                 0};
+  const uint32_t pcm[] = {alternate ? 0x3000u : 0x25b0u, 0x2b11, 0x5fcb80ff, 0};
   if (memcmp(v->descriptor, descriptor, 48) || (sample && memcmp(sample, pcm, 16)))
     return 0;
   if (v->registered_finite_voice)

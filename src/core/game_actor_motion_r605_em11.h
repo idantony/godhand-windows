@@ -59,4 +59,41 @@ static inline int gh_r605_em11_attack_parameters(const gh_actor_motion_bindings 
       return 1;
   return 0;
 }
+/*441390/441580[211-205] select EC4/ECC for2557F8. */
+static inline int gh_r605_em11_air_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                              uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r605_em11_resource(b) || start)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r702_word(p + 0x2f4) & 65535u) != 0x901 || p[0x2f6] > 3 || p[0x2f7] || flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned row = blend == 3 ? 0xec4u : blend == 0 ? 0xeccu : 0u;
+  return row && gh_r702_pair(b, mot, seq, row);
+}
+static inline int gh_r605_em11_bound_air(const gh_actor_motion *m)
+{
+  return m && m->bound && m->complete && m->sequence_valid &&
+         gh_r605_em11_air_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                     m->blend_frames, m->flags) &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, m->flags);
+}
+/*23C1A4/23CF90 select the fixed F94 pair without MT. */
+static inline int gh_r605_em11_wait_pair(const gh_actor_motion *m)
+{
+  return m && gh_r605_em11_resource(&m->b) && m->blend_frames == 10 && !m->start_frame_bits &&
+         m->flags == 2u * m->b.model->root.bytes[0x17c3] &&
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xf94) &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0);
+}
+static inline int gh_r605_em11_wait_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                               uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r605_em11_resource(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned state = gh_r702_word(p + 0x2f4) & 65535u;
+  return (state == 0x6b00 || state == 0x6c00) && p[0x2f6] <= 1 && !p[0x2f7] && flags == 2u * p[0x17c3] &&
+         !(gh_r702_word(p + 0x16d4) & 0x20u) && gh_r702_pair(b, mot, seq, 0xf94);
+}
 #endif

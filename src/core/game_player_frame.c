@@ -4,6 +4,7 @@
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
 #include "game_actor_motion_r701_em26.h"
+#include "game_actor_motion_r605_em11.h"
 #include "game_actor_motion_r804_entry.h"
 #include "game_enemy_r704.h"
 #include "frame_state.h"
@@ -1846,10 +1847,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        registered_r200 && source_kind == 0x24f && gh_r805_em4f_attack_pair(take_model->motion_owner)
            ? take_model->motion_owner
            : NULL;
+   const int em11=registered_r200 && source_kind==0x211 && dependency==0x211 &&
+       gh_r605_em11_attack_pair(take_model->motion_owner);
    const int em4f_combo = em4f && em4f->motion.offset == w(em4f->b.resource + 0x1f00);
    int stage78_melee_take = 0;
    if (registered_r200 && take_model->motion_owner &&
-       (em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
+       (em11 || em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
         /*R701's original EM1D/224 shares21C2A4,18C4/18D0 CORE FF
          *and1610 no-cue Give37 with the R702 EM24 receiver below. */
         (source_kind == 0x21d && dependency == 0x224 &&
@@ -1866,7 +1869,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      const int hand = !override_bank && half(take + 0x44) == 0xff;
      const uint8_t *raw = motion->b.resource;
      const unsigned row = hand ? (source->bytes[0x2f7] ? 0x18d0u : 0x18c4u) : 0x1610u;
-     stage78_melee_take = em26 || em4f ? (!override_bank && half(take+0x44)==0xf0) :
+     stage78_melee_take = em11 || em26 || em4f ? (!override_bank && half(take+0x44)==0xf0) :
          (hand || (override_bank == UINT32_MAX && !half(take + 0x44))) &&
          motion->motion.offset == w(raw + row) &&
          (motion->sequence_offset == w(raw + row + 4) || motion->sequence_offset == w(raw + row + 8));

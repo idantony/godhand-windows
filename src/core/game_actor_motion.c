@@ -543,6 +543,7 @@ static int registered_attached_air(const gh_actor_motion_bindings *b)
 int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
 {
  if(!motion)return 0;
+ if(gh_r605_em11_bound_air(motion))return 1;
  if(gh_actor_motion_bound_boss_air(motion)||gh_actor_motion_bound_card_air(motion))
     return motion->b.model->root.bytes[0x2f6]!=0;
  const gh_actor_motion_bindings *b=&motion->b;
@@ -2495,6 +2496,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r701_em16_long_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r605_em11_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r605_em11_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r605_em11_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_em26_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2521,6 +2524,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
    return 1;
  if (gh_r802_step_parameters(b, motion, candidate, start, blend, flags))
    return 1;
+ if(gh_r600_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;

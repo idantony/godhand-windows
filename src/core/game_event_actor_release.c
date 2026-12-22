@@ -122,6 +122,7 @@ static gh_game_event_status check_effect_borrows(const gh_event_actor_release *s
         (event==0x2b && actor->kind==0x321 && actor->actor_index==6) ||
         (event==0x26 && actor->kind==0x615 && actor->actor_index==3) ||
         (event==0x22 && actor->kind==0x610) ||
+        (event==0x4c && (actor->kind==0x641 || actor->kind==0x646 || actor->kind==0x64a || actor->kind==0x625)) ||
         (event==0x25 && (actor->kind==0x263 || actor->kind==0x264)) ||
         (event==0x8a && actor->kind==0x625) ||
         (event==0x32 && actor->kind==0x600) ||

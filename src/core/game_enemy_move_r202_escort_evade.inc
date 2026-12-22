@@ -18,7 +18,25 @@ static int r202_escort_evade_owner(const gh_enemy202_move*s,const uint8_t*p)
  return (completed_registered_motion_call(s,0,10,0)&&(bound_recovery_row(s,0x1560)||bound_recovery_row(s,0x1568)||bound_recovery_row(s,0x1578)||r202_escort_turn_row(s,0x900)))||
   (completed_registered_motion_call(s,0,5,0)&&r202_escort_turn_row(s,0x800));
 }
+/* 436310, 444770 and 444BD0 give EM24 the same 215460, 265808
+ * and 2672B0 exits as EM05. A changed state still owns the 15A4 call. */
+static int r702_em24_evade_exit(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!s->enemy || s->pending_ai_pc != 0x214de0 || !gh_r702_em24_binding(&m->b) ||
+      s->runtime.entry != &s->enemy->entry || m != &s->enemy->motion.motion ||
+      m->b.model->root.bytes != p || !positive_hp(p) || p[0x17c3] > 1 ||
+      s->runtime.timers != &s->enemy->timers || s->runtime.timers->held || s->runtime.timers->loose ||
+      room_pickup_pending(s->runtime.timers) || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      !m->motion.frames)
+    return 0;
+  const uint32_t start = m->original_call.start_frame_bits;
+  return (!start || start == 0x40800000u) && bound_recovery_row(s, 0x15a4) &&
+         completed_registered_motion_call(s, start, 3, 0x40u | 2u * p[0x17c3]) &&
+         (card_attack_ended(m, p, m->motion.frames, 0) || m->sequence_time >= m->motion.frames ||
+          ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
+}
 static int r202_escort_evade_choice(const gh_enemy202_move*s,const uint8_t*p)
-{ return s->substate67_stage==252&&r202_escort_evade_owner(s,p); }
+{ return s->substate67_stage==252&&(r202_escort_evade_owner(s,p)||r702_em24_evade_exit(s,p)); }
 static int r202_escort_evade_end(const gh_enemy202_move*s,const uint8_t*p)
-{ return (s->substate67_stage==245||s->substate67_stage==253)&&r202_escort_evade_owner(s,p); }
+{ return (s->substate67_stage==245||s->substate67_stage==253)&&(r202_escort_evade_owner(s,p)||r702_em24_evade_exit(s,p)); }

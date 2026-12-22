@@ -565,6 +565,16 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
          (dependency==0x208&&gh_actor_motion_r203_em08_owner(&return_motion->b)&&bound_recovery_row(s,0x1ea0))||
          (dependency==0x21c&&r203_held_shield(s,p)&&
           (bound_recovery_row(s,0x13e8)||bound_recovery_row(s,0x13f0))));
+    const int em25_pickup_end =
+        gh_r702_em25_binding(&return_motion->b) && registered_own_motion_resource(s) &&
+        word(p + 0x16c4) == 8 && p[0x17c3] <= 1 && !p[0x2f7] && !return_motion->step_stage &&
+        !return_motion->sequence_stage && !return_motion->sequence_pending &&
+        ((s->pending_ai_pc == 0x218c48 && mode == 0x1300 && p[0x2f6] == 1 &&
+          (s->substate67_stage == 102 || s->substate67_stage == 104) && bound_recovery_row(s, 0x3ca0) &&
+          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) ||
+         (s->pending_ai_pc == 0x23f970 && mode == 0x7300 && p[0x2f6] == 1 && s->substate67_stage == 112 &&
+          p[0x436] && bound_recovery_row(s, 0x488) &&
+          completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])));
     const int later_wait_end=(mode==0x6b00||mode==0x6c00)&&p[0x2f6]==1&&s->substate67_stage==105&&
         p[0x436]==1&&later_recovery_owner(s,p)&&!return_motion->step_stage&&
         !return_motion->sequence_stage&&!return_motion->sequence_pending;
@@ -703,7 +713,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]) &&
           bound_recovery_row(s, 0xd08) && !s->runtime.motion->step_stage &&
           !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending) &&
-        !em52_wait_end &&
+        !em25_pickup_end && !em52_wait_end &&
         !(s->pending_ai_pc == 0x259a88 && s->substate67_stage == 233 && word(p + 0x2f4) == 0x11401u &&
           r804_hold_flip(s, p) && return_motion->motion.frames &&
           card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10u) &&

@@ -5295,6 +5295,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r805_entry_voice(v, origin, sample->data);
   }
+  if (r600_reinforcement_jump_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r600_reinforcement_jump_voice(v, origin, sample->data);
+  }
   if (r605_em11_attack_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r605_em11_attack_voice(v, origin, sample->data);
@@ -10858,7 +10862,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    *capture its epoch even when the generic PCM descriptor is familiar.
    *It must not fall through as an unregistered mode2 legacy voice. */
   if (r701_em26_entry_voice(v, origin, NULL) || r805_entry_voice(v, origin, NULL) ||
-      r605_em11_attack_voice(v, origin, NULL) || r701_em26_attack_voice(v, origin, NULL) || r805_attack_voice(v, origin, NULL) ||
+      r600_reinforcement_jump_voice(v, origin, NULL) || r605_em11_attack_voice(v, origin, NULL) ||
+      r701_em26_attack_voice(v, origin, NULL) || r805_attack_voice(v, origin, NULL) ||
       r804_hold54_voice(v, origin, NULL) || r804_player17_pcm_voice(v, origin, NULL) ||
       r400_front_request || r400_death_request ||
       ((!origin || resolved_origin || !origin->source_bank || r801_a9_ground(v, origin) ||
@@ -10910,12 +10915,37 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   v->replace_equal=1;
   v->setup_stage=6;
  }
- if(v->setup_stage==5){gh_voice_status e=attached_profile(s,v->descriptor,core_enemy_footstep_profile(v,
-    v->info.bank,v->info.program,v->descriptor,NULL)||r204_3bb_voice_profile(v,v->info.bank,v->info.program,v->descriptor,NULL)||core_close_impact_profile(v,v->descriptor),registered_object_core_cue(v,v->info.bank,v->info.program,v->descriptor,NULL)?
-    h(v->descriptor+0x28):(r100_devil_spawn_cue(v,v->descriptor)||(!v->info.program&&emad_room_loop(v,v->info.bank,0,v->descriptor)))?0:65535,
-    (core_grab_impact_profile(v,v->descriptor)||
-     (v->requested_program==0x135&&core_ground_impact_profile(v,v->descriptor)))?270:90);
- if(e)return e;e=prepare_pcm(s,v->info.bank,v->info.program,v->descriptor,v);if(e)return e;v->priority=v->descriptor[8];v->group_first=v->descriptor[6];v->group_count=v->descriptor[7]+1;v->replace_equal=(v->descriptor[0xe]&0x20)!=0;/* Range is sampled later by actual37C2E0, never expose this intermediate PCM as finalpitch. */if(h(v->descriptor+0x18)||h(v->descriptor+0x1a))v->info.pitch_q12=0;v->setup_stage=6;}
+ if(v->setup_stage==5){
+   gh_voice_status e = attached_profile(
+       s, v->descriptor,
+       core_enemy_footstep_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
+           r204_3bb_voice_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
+           core_close_impact_profile(v, v->descriptor) ||
+           (v->registered_finite_voice && r605_em11_attack_voice(v, NULL, NULL)),
+       registered_object_core_cue(v, v->info.bank, v->info.program, v->descriptor, NULL)
+           ? h(v->descriptor + 0x28)
+       : (r100_devil_spawn_cue(v, v->descriptor) ||
+          (!v->info.program && emad_room_loop(v, v->info.bank, 0, v->descriptor)))
+           ? 0
+           : 65535,
+       (core_grab_impact_profile(v, v->descriptor) ||
+        (v->requested_program == 0x135 && core_ground_impact_profile(v, v->descriptor)))
+           ? 270
+           : 90);
+   if (e)
+     return e;
+   e = prepare_pcm(s, v->info.bank, v->info.program, v->descriptor, v);
+   if (e)
+     return e;
+   v->priority = v->descriptor[8];
+   v->group_first = v->descriptor[6];
+   v->group_count = v->descriptor[7] + 1;
+   v->replace_equal =
+       (v->descriptor[0xe] & 0x20) !=
+       0; /* Range is sampled later by actual37C2E0, never expose this intermediate PCM as finalpitch. */
+   if (h(v->descriptor + 0x18) || h(v->descriptor + 0x1a))
+     v->info.pitch_q12 = 0;
+   v->setup_stage = 6;}
  if(v->setup_stage==6){if(!++s->serial)++s->serial;v->info.original_handle=s->serial;v->request_key=NULL;v->setup_stage=0;v->random=NULL;v->random_context=NULL;v->used=1;v->next=s->head;s->head=(int)index;*handle=v->info.original_handle;}
  *disposition="voice_prepared";
  return GH_VOICE_OK;

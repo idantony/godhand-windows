@@ -85,6 +85,11 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
   const int em24 = gh_r702_em24_binding(&m->b);
   if (!em24 && !gh_r702_em25_binding(&m->b))
     return 0;
+  /*218C48 mode8 uses EM25's own3CA0 until native ground pickup.
+   * Keep the issued pair through the Take debit; check action only on entry. */
+  if (!em24 && m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3ca0) &&
+      (!incoming || (word(incoming + 0x16c4) == 8 && word(incoming + 0x2f4) == 0x11300u)))
+    return 1;
   /*211C08 leaves phase2 after the facing test, before the next
    * turn C1 is issued. Take19 can interrupt the real retained1560
    * idle at that boundary. The registered receiver and original
@@ -95,7 +100,9 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
       m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3c88))
     return 1;
   if (incoming && em24 &&
-      (word(incoming + 0x2f4) == 0x00020000u || word(incoming + 0x2f4) == 0x00000600u) &&
+      /* 211C08 can also go straight to 0700 before rebinding 1560. */
+      (word(incoming + 0x2f4) == 0x00020000u || word(incoming + 0x2f4) == 0x00000600u ||
+       word(incoming + 0x2f4) == 0x00000700u) &&
       m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1560))
     return 1;
   if (incoming && incoming[0x2f6] != 1)
@@ -291,7 +298,7 @@ static int r605_em11_melee19_receiver(const gh_enemy_actor *enemy)
   *Heat:1.5 rather than2; ordinary Take19 retains its full base10/20.
   *The shared prospective/debit helpers already implement that rule;
   *do not reinterpret this resource flag as an unsupported armor value. */
-  return gh_r605_em11_attack_pair(m) && owned_reaction_invocation(enemy) && p[0x622] == 1 &&
+  return (gh_r605_em11_attack_pair(m)||gh_r605_em11_wait_pair(m)) && owned_reaction_invocation(enemy) && p[0x622] == 1 &&
          p[0x17b8] >= 1 && p[0x17b8] <= 2 && p[0x17bd] >= 1 && p[0x17bd] <= 2 && !word(p + 0x6e4) &&
          !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704) &&
          !word(p + 0x708) && !enemy->timers.held && !enemy->timers.loose &&
@@ -410,7 +417,11 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
 }
 static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
 {
-  if(r605_em11_melee19_receiver(enemy))return word(enemy->entry.object.view.bytes+0x2f4)==0x11500u;
+  if (r605_em11_melee19_receiver(enemy)) {
+    const uint8_t *a = enemy->entry.object.view.bytes;
+    return word(a + 0x2f4) == 0x11500u || ((word(a + 0x2f4) == 0x16b00u || word(a + 0x2f4) == 0x16c00u) &&
+                                           gh_r605_em11_wait_pair(&enemy->motion.motion));
+  }
   if(r802_melee19_receiver(enemy))return gh_r802_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);
   if(r803_em1c_melee19_receiver(enemy))
     return gh_r803_em1c_take19_pair(&enemy->motion.motion,enemy->entry.object.view.bytes);

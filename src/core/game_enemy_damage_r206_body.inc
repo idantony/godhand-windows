@@ -5,6 +5,13 @@
  * the EM42 page, so the model kind alone cannot identify the pair. */
 static unsigned r607_contact_row(const gh_enemy_entry *e)
 {
+  /* The same original240734 bodyGive2E/power1 is issued by R600's
+   * authored MD0 jumpers; select by their retained runtime identity. */
+  if (e && e->initialize.model.model.motion_owner &&
+      gh_r600_reinforcement_binding(&e->initialize.model.model.motion_owner->b)) {
+    const unsigned dep = word(e->object.view.bytes + 0x564);
+    return dep == 0x201 ? 0x104u : dep == 0x22c ? 0x110cu : 0u;
+  }
   if (!e || !e->b.work || e->b.work->room != 0x607 || e->request.object_kind != 0x242 ||
       !gh_enemy_stage6_is_cem00_entry(&e->request, 0x607))
     return 0;

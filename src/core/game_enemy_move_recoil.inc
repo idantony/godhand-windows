@@ -1469,10 +1469,31 @@ static int attached_air_owner(const gh_enemy202_move *s,const uint8_t *p)
     return 1;
 }
 
+/*20DA18's real EM11 counter restored saved HP; capture the same
+ * registered enemy and source archive through the new lift/land C1s. */
+static int r605_em11_air_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->object.view.bytes == p && gh_r605_em11_resource(&s->runtime.motion->b) &&
+         !invalid_registered_motion_witness(s) && registered_own_motion_resource(s) && positive_hp(p) &&
+         word(p + 0x17b4) == 10 && word(p + 0x17ac) == half(p + 0x54a) && word(p + 0x17ac) > 0 &&
+         word(p + 0x17ac) <= 10 && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) &&
+         !s->runtime.timers->held && !s->runtime.timers->loose && !s->runtime.timers->room_weapon_handle &&
+         !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704);
+}
 static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(half(p+0x2f4)!=0x0901||p[0x2f6]>3||p[0x2f7]||!positive_hp(p))return 0;
     if(!s->enemy)return transform_air_entry(s,p);
+    if (gh_r605_em11_resource(&s->runtime.motion->b)) {
+      if (!r605_em11_air_owner(s, p))
+        return 0;
+      if (p[0x2f6])
+        return same_wait_resource(s, s->runtime.entry) && gh_r605_em11_bound_air(s->runtime.motion);
+      return !p[0x1867] && half(p + 0x3ac) == 0x20 && completed_registered_motion_call(s, 0, 10, 0) &&
+             gh_r605_em11_attack_pair(s->runtime.motion);
+    }
     if(word(p+0x564)==0x203){
         if(!attached_air_owner(s,p))return 0;
         if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(s->runtime.motion);
@@ -1539,12 +1560,15 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         (entry->request.dependency_kind==0x200&&entry->request.dependency_flags==1);
     const int attached=!devil&&word(p+0x564)==0x203;
     const int wave_md1=attached&&r103_wave_md1_air_owner(s,p);
-    const int checked=arena||twin||card||devil||attached;
-    const unsigned lift_row=devil?0x1d10u:arena?0xa84u:0x5d0u;
-    const unsigned land_row=arena?0xa8cu:0x5d8u;
+    const int em11 = r605_em11_air_owner(s, p);
+    const int checked = em11 || arena || twin || card || devil || attached;
+    const unsigned lift_row = em11 ? 0xec4u : devil ? 0x1d10u : arena ? 0xa84u : 0x5d0u;
+    const unsigned land_row = em11 ? 0xeccu : arena ? 0xa8cu : 0x5d8u;
     if(devil&&(!transform_air_owner(s,p)||(s->state1_phase>CHOOSE_AI&&
        (!bound_recovery_row(s,0x5d8)||!runtime_motion_invocation(s,0,0,2u*p[0x17c3],1,1)))))
         return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(gh_r605_em11_resource(&motion->b) && s->state1_phase>START &&
+       (!em11 || !same_wait_resource(s,entry)))return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(attached&&s->state1_phase>CHOOSE_AI&&!attached_air_owner(s,p))
         return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
     if((twin||card)&&s->state1_phase>CHOOSE_AI&&(!same_wait_resource(s,entry)||
@@ -1557,7 +1581,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     if(checked&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
         const int landing=s->state1_phase>=DUST;
         const unsigned phase=p[0x2f6];
-        if((!devil&&!(attached?attached_air_owner(s,p):card?card_air_owner(s,p):
+        if((!devil&&!(em11?r605_em11_air_owner(s,p):attached?attached_air_owner(s,p):card?card_air_owner(s,p):
              twin?arena_twin_air_owner(s,p):arena_md2_air_owner(s,p)))||
            half(p+0x2f4)!=0x0901||p[0x2f7]||
            (s->state1_phase==OPEN?(phase!=0&&phase!=2):
@@ -1572,7 +1596,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         float xyz[3];
         if(!registered_air_recovery(s,p)||!position(actor,xyz)||!entry->b.init)
             return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(twin||card||devil||attached)s->wait_resource=entry->resource.source;
+        if(em11||twin||card||devil||attached)s->wait_resource=entry->resource.source;
         memcpy(s->reaction_ray_from,actor->alias_f0,sizeof(s->reaction_ray_from));
         memcpy(s->reaction_ray_to,actor->alias_f0,sizeof(s->reaction_ray_to));
         put(p+0x16d0,word(p+0x16d0)|0x1000u);

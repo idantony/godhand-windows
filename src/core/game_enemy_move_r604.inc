@@ -71,7 +71,7 @@ static size_t airborne_wait_row(const gh_enemy202_move *, const uint8_t *);
  * consecutive takeoff and landing pairs in the EM42 directory. */
 static unsigned em42_jump75_row(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!em42_walk_row(s, p))
+  if (!em42_walk_row(s, p)&&!gh_r600_reinforcement_binding(&s->runtime.motion->b))
     return 0;
   switch (word(p + 0x564)) {
   case 0x206:
@@ -109,6 +109,12 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
     return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
                                                       0, 3, flags, 1);
   }
+  /* R60024BB68 enters75 from the actual B0/C0 or10B0/10C0
+   * locomotion call; no other old C1 is an entrance capability. */
+  if (em42 && !p[0x2f6] && gh_r600_reinforcement_binding(&s->runtime.motion->b))
+    return completed_registered_motion_call(s, 0, 10, 0) &&
+           (bound_recovery_row(s, gh_r701_walk_row(dep, 0x500)) ||
+            bound_recovery_row(s, gh_r701_walk_row(dep, 0x600)));
   if(em42&&!p[0x2f6])
     return completed_registered_motion_call(s,0,10,0)&&
         (bound_recovery_row(s,em42_walk_row(s,p)+16)||

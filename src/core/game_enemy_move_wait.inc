@@ -173,7 +173,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         const unsigned fixed_row =
             r704_wait ? ((word(p+0x16d4)&0x20000000u)?0x3770:0x372c) :
             later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206 ||
-                               (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207 || dependency == 0x226)
+                               (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207 || dependency == 0x211 || dependency == 0x226)
                 ? later_recovery_row(dependency, substate6c, 0)
                 : 0;
         const size_t required =
@@ -300,6 +300,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 /* Arena EM03 and the twins (43AF28/2C -> 23C92C) reach
                  * 23D134 with t1=0. 2A85B8 releases the old SEQ. */
                 /* 23C348 and23D13C both pass t1=0 for dep0250/0251. */
+                /* EM11's 23C348 and 23D138 also pass t1=0. The old SEQ
+                 * must be released before installing F94 in both wait states. */
+                (later_recovery && dependency==0x211 && gh_r605_em11_resource(&motion->b)) ||
                 r704_wait || (!(later_recovery && gh_enemy_mixed_is_cem00_entry(&runtime->entry->request,work->room)) &&
                 (em50_recovery || boss || (arena && r103_arena_em03(runtime->entry)) || unarmed_em00 ||
                     em0c_6c || devil || md2_wait || exchanged_6c ||
