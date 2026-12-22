@@ -19,6 +19,7 @@
 #include "game_actor_motion_r701_long.h"
 #include "game_actor_motion_r701_melee.h"
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r803_surviving19_front.h"
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r702_lethal19_death.h"
 #include "game_actor_motion_r702_armed_body_death.h"
@@ -2427,7 +2428,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(!b||!b->model)return 0;
  /* R701 PL00 selector0C owns one exclusive borrowed-resource route.
   * Failed lender identity/handle checks must never reach legacy defaults. */
- if (b->work && b->work->room == 0x701 && b->model->root.bytes &&
+ if (b->work && (b->work->room == 0x701 || b->work->room == 0x605) && b->model->root.bytes &&
      b->model->root.size >= GH_TITLE_PLAYER_BYTES && !b->model->enemy_entry &&
      (rd(b->model->root.bytes + 0x2f4) & 65535u) == 0xc01u)
    return gh_r701_em26_pair_parameters(b, motion, candidate, start, blend, flags);
@@ -2508,6 +2509,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r702_19_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_wall_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r803_surviving19_front_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_native_parameters(b,motion,candidate,start,blend,flags))return 1;
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em09_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2527,6 +2529,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r600_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r501_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r600_em01_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;

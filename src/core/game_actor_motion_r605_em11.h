@@ -46,6 +46,13 @@ static inline int gh_r605_em11_attack_parameters(const gh_actor_motion_bindings 
     return gh_r702_word(root + 0x2f4) == 0x01000a00u && flags == (0x40u | 2u * root[0x17c3]) &&
            motion == gh_r702_word(b->resource + 0xd08) && sequence == gh_r702_word(b->resource + 0xd0c);
   }
+  /*439DC0[211-202] ->23513C always selects FEC/FF0 (not rank5 FF4).
+   *439FE0 ->2359EC uses the same real PL00 arg4 hold as EM0F/EM26. */
+  if (gh_r605_em11_binding(b) && !start && blend == 10 && !flags) {
+    const uint8_t *p = b->model->root.bytes;
+    if ((gh_r702_word(p + 0x2f4) & 65535u) == 0x4b00 && p[0x2f6] <= 1 && !p[0x2f7])
+      return gh_r702_pair(b, motion, sequence, 0xfec);
+  }
   if (!gh_r605_em11_binding(b) || start || blend != 10 || flags)
     return 0;
   const uint8_t *p = b->model->root.bytes;

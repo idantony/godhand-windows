@@ -3897,6 +3897,7 @@ static int registered_exchanged_pickup_owner(const gh_enemy202_move *,const uint
 static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
 static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *);
+static int registered_r803_surviving19_front(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_r206_6b_recovery(const gh_enemy202_move *,const uint8_t *);
 static int registered_r206_entry_return(const gh_enemy202_move *,const uint8_t *);
@@ -14931,7 +14932,7 @@ static int r701_em26_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
-      !gh_r701_em26_resource(&s->runtime.motion->b) || !registered_stage6_owner(s, p) ||
+      !(gh_r701_em26_resource(&s->runtime.motion->b) || gh_r605_em11_binding(&s->runtime.motion->b)) || !registered_stage6_owner(s, p) ||
       !registered_own_motion_resource(s) || !positive_hp(p) || p[0x2f7] || p[0x17c3] || word(p + 0x6ec) ||
       word(p + 0x6f0) || s->enemy->timers.held || s->enemy->timers.loose ||
       s->enemy->timers.room_weapon_handle)
@@ -14947,7 +14948,7 @@ static int r701_em26_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (state == 0x4b00u)
     return bound_recovery_row(s, 0xcf8) || bound_recovery_row(s, 0xd00) || bound_recovery_row(s, 0xd08) ||
            bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20) || bound_recovery_row(s, 0xd38) ||
-           bound_recovery_row(s, 0xf94) || gh_r701_em26_attack_pair(m) || grab;
+           bound_recovery_row(s, 0xf94) || gh_r701_em26_attack_pair(m) || gh_r605_em11_attack_pair(m) || grab;
   if (state == 0x14b00u)
     return grab;
   return s->pending_ai_pc == 0x234d30 && grab &&

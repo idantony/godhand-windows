@@ -1,3 +1,35 @@
+/* R600 REL13C8 EM0D/MD0 retains runtime201. 21A628 underflows
+ * to21A654, with the original default melee resource rows. */
+static int r600_em01_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->pending_ai_pc != 0x21a538 || word(p + 0x564) != 0x201 ||
+      !gh_r600_reinforcement_binding(&s->runtime.motion->b) || !r600_reinforcement_owner(s, p) ||
+      !positive_hp(p) || p[0x17c3] || p[0x2f7] || word(p + 0x6e4) || word(p + 0x6e8))
+    return 0;
+  const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
+  const unsigned state = word(p + 0x2f4), stage = s->substate67_stage;
+  const int entering = half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1;
+  if (entering && stage == 161 && s->substate67_motion.active) {
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+      if (s->reaction_resource_offset == rows[i])
+        return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                          s->runtime.motion, rows[i],
+                                                          rows[i] + s->substate67_phase, 0, 10, 0, 1);
+    return 0;
+  }
+  if (completed_registered_motion_call(s, 0, 10, 0) &&
+      bound_attack_pair(s, rows, sizeof(rows) / sizeof(rows[0])))
+    return entering || (stage >= 5 && stage <= 38) || (stage >= 164 && stage <= 167) ||
+           stage == MELEE_FOLLOWUP_STAGE;
+  if (state != 0x1500 || (stage && stage != 160))
+    return 0;
+  if (completed_registered_motion_call(s, 0, 5, 0) &&
+      (bound_recovery_row(s, 0xdc) || bound_recovery_row(s, 0xe4)))
+    return 1;
+  return completed_registered_motion_call(s, 0, 10, 0) &&
+         (bound_recovery_row(s, gh_enemy_home_row(0x201, 0, 0, 0)) ||
+          bound_recovery_row(s, gh_enemy_home_row(0x201, 1, 0, 0)) || bound_recovery_row(s, 0xc0));
+}
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
 {
     if(invalid_registered_motion_witness(s))return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -71,7 +103,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int mixed_melee=mixed_attack_owner(s,p);
     const int em42_melee=em42_attack_owner(s,p);
     const int r402_melee=r402_md0_attack_owner(s,p);
-    const int default_attack=r402_melee||em00_family||boss||r200_wave||r200_alias;
+    const int r600_em01_attack=r600_em01_attack_owner(s,p);
+    const int default_attack=r600_em01_attack||r402_melee||em00_family||boss||r200_wave||r200_alias;
     const int recovered_selector=r200_em0c||r200_alias||em27||gh_r702_plain_binding(&motion->b);
     const int arena_em0a=r103_arena_em0a(runtime->entry);
     const int legacy_em0a=(dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||gate_em0a||arena_em0a;
@@ -161,7 +194,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     uint32_t pc=0;
     if ((s->pending_ai_pc == 0x231ac0 && !reverse) ||
         (s->pending_ai_pc == 0x232500 && !wide_kick && !r104_wide && !em03_45 && !r803_wide) ||
-        (!r803_reverse && !r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 && !em56 && !canonical_attack && !md2_attack &&
+        (!r600_em01_attack && !r803_reverse && !r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 && !em56 && !canonical_attack && !md2_attack &&
          !unarmed_attack && !released_attack && !r101 && !r102 && !r105 && !r200 && !r400_melee && !r203_shield15 && !arena && !arena_em0a &&
          !arena_em27 && !em0f && !boss && !devil && !r104 && !r104_wide && !em03_45 && !r803_wide && !west_patrol &&
          !r100_at2_formation(work, p) && !r100_at2_enemy(work, p) && !r100_at3_enemy(work, p) &&
@@ -1159,7 +1192,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 gh_effect_registered_em27_long_source(motion->b.model,&runtime->entry->object.view)&&
                 completed_interval_sample(motion,p,6);
             const int arena_melee=arena_melee_followup(s,p);
-            const int followup = r803_wide || r203_shield15 || em08_em60 || r202_escort || (em0b && r203_melee_pair(s, p)) ||
+            const int followup = r600_em01_attack || r803_wide || r203_shield15 || em08_em60 || r202_escort || (em0b && r203_melee_pair(s, p)) ||
                                  (em52 && registered_r302_em52_attack_pair(s, p)) || canonical_attack ||
                                  registered_melee || long_em27 || arena_melee ||
                                  registered_em27_attack_sample(s, p) || r100_at3_enemy(work, p) ||

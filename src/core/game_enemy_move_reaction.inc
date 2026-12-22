@@ -1318,6 +1318,36 @@ static int registered_em0f_kick_reaction(const gh_enemy202_move *s,const uint8_t
     (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c));
 }
 
+/* Retain the real amplified20 Take until C1 is issued, then authenticate
+ * the bound1248/1250 call independently of the expired contact ledger. */
+static int registered_r803_surviving19_front(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.hitareas != &s->enemy->hitareas || s->runtime.entry->object.view.bytes != p ||
+      !positive_hp(p) || half(p + 0x2f4) != 0x101 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] != 1 ||
+      word(p + 0x17b4) != 20 || !gh_r803_em2c_take19_binding(&s->runtime.motion->b) ||
+      invalid_registered_motion_witness(s) || s->enemy->timers.held ||
+      room_pickup_pending(&s->enemy->timers) || word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) ||
+      word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704) || word(p + 0x708))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x43e0b0 + (0x22c - 0x200) * 4, 4);
+  if (!leaf || word(leaf) != 0x24dd10)
+    return 0;
+  if (!p[0x2f6] && s->state1_phase <= 7) {
+    if (s->state1_phase == 7 && s->substate67_motion.active) {
+      const size_t row = s->reaction_resource_offset;
+      return (row == 0x1248 || row == 0x1250) && gh_actor_motion_matches_pending_enemy_call(
+                                                     e, &s->substate67_motion, m, row, row + 4, 0, 2, 2, 1);
+    }
+    return (half(p + 0x3ac) & 0x100u) && word(p + 0x17ac) == half(p + 0x54a) + 20u &&
+           word(p + 0x17ac) <= half(p + 0x548) && gh_r803_em2c_take19_pair(m, NULL) &&
+           completed_registered_motion_call(s, 0, 10, 2);
+  }
+  return same_wait_resource(s, e) && completed_registered_motion_call(s, 0, 2, 2) &&
+         (bound_recovery_row(s, 0x1248) || bound_recovery_row(s, 0x1250));
+}
 static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  /* 24DA80 also receives amplified Give07 from a held 21FD50 combo.
@@ -1327,7 +1357,8 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
     word(p+0x17ac)<=INT16_MAX;
  const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&(power==12||strong_square)&&
     registered_em02_363_reaction(s,p);
- return ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
+ return registered_r803_surviving19_front(s,p)||
+    ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
     registered_em27_front_kick(s,p)||(p[0x2f6]<=1&&registered_em0f_kick_reaction(s,p));
 }
 
@@ -1519,6 +1550,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         gh_effect_registered_r101_em27_short_owner(&owner->initialize.model.model,&owner->object.view);
     /* 24DA80 handles amplified Square and ordinary Triangle contacts.
      * After C1 both have the same 2E0/2E8 invocation and wait logic. */
+    const int em2c_front=triangle&&registered_r803_surviving19_front(s,p);
     const int strong_front=triangle&&registered_em27_strong_front(s,p);
     /* The pending 24E020 call owns the interrupted grab's six-point
      * loss. Reject a changed receipt before stepping its release again. */
@@ -1527,8 +1559,12 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
        gh_enemy204_is_r103_entry(&owner->request,work->room)&&
        (word(p+0x17b4)==6||word(p+0x17ac)==half(p+0x54a)+6u)&&!strong_front)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int triangle_wait=em52_strong||strong_front||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
-        (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
+    const int triangle_wait =
+        em2c_front || em52_strong || strong_front ||
+        (triangle &&
+         (registered_default_standing_reaction(s, p) || registered_default_triangle_rear(s, p))) ||
+        card_amplified_recovery || em0a_reaction || boss_triangle || r200 || side_heat_finish ||
+        side_heat_start || (triangle && (opening_triangle || r104 || r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
     const int r101_card_rear=!triangle&&positive_hp(p)&&!p[0x2f5]&&
@@ -1623,7 +1659,7 @@ resume_drop:
             const gh_object_view *resource=&owner->resource;
             if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
             const size_t minimum=escort_hit?0x1690u:devil?0x1d10u:registered_em0a_square?0x9c8u:(r104||r202_square)?(triangle?0x9e0u:0x9c8u):
-                (arena_boss||r200_em1a||em52_reaction||em10_square)?(triangle?0x1258u:0x1248u):
+                (em2c_front||arena_boss||r200_em1a||em52_reaction||em10_square)?(triangle?0x1258u:0x1248u):
                 em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -1669,9 +1705,10 @@ resume_drop:
             }else if(r104||em0a_reaction){
                 /* dep0250 at 43E1F0 and EM0A at 43E0D8 select matching rows. */
                 s->reaction_resource_offset=(random&1u)?0x9d0:0x9d8;
-            }else if(boss_triangle||r200_em1a||em52_strong){
+            }else if(em2c_front||boss_triangle||r200_em1a||em52_strong){
                 /* 24DA80 selects the two original EM14/EM15 short-hurt rows. */
                 s->reaction_resource_offset=(random&1u)?0x1248:0x1250;
+                if(em2c_front)s->wait_resource=owner->resource.source;
             }else if(triangle) {
                 const uint32_t offset=(dependency==0x200||dependency==0x227)?0x2e0u:0x784u;
                 s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
@@ -2226,10 +2263,15 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
   return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
          s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
          s->pending_ai_pc == 0x24f638 && word(p + 0x2f4) == 0x30301u &&
-         (((gh_r702_em09_binding(&s->runtime.motion->b) || gh_r701_take19_owner(&s->runtime.motion->b) ||
-             gh_r805_em4f_attack_binding(&s->runtime.motion->b) ||
-             (gh_r803_em1c_take19_binding(&s->runtime.motion->b) || gh_r803_native_take19_binding(&s->runtime.motion->b)) ||
-             gh_r802_take19_binding(&s->runtime.motion->b)) &&
+         /* EM11's own E54/E5C landing uses two authored intervals.
+          * Its original25FE30 wait/transform and F64/F6C death path
+          * are the existing retained-Take19 route, including reward3D2. */
+         (((gh_r605_em11_binding(&s->runtime.motion->b) || gh_r702_em09_binding(&s->runtime.motion->b) ||
+            gh_r701_take19_owner(&s->runtime.motion->b) ||
+            gh_r805_em4f_attack_binding(&s->runtime.motion->b) ||
+            (gh_r803_em1c_take19_binding(&s->runtime.motion->b) ||
+             gh_r803_native_take19_binding(&s->runtime.motion->b)) ||
+            gh_r802_take19_binding(&s->runtime.motion->b)) &&
            gh_r702_19_bound_recoil(s->runtime.motion)) ||
           (gh_r804_entry_binding(&s->runtime.motion->b) && gh_late19_bound_recoil(s->runtime.motion))) &&
          gh_enemy_late_boss_19_retained(s->enemy, s->player) && !invalid_registered_motion_witness(s) &&
@@ -2240,8 +2282,9 @@ static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p
          completed_interval_sample(s->runtime.motion, p,
                                    /* EM1D's 560, 16C8 and 1288 landing sequences also split an interval. */
                                    ((gh_r701_take19_owner(&s->runtime.motion->b) ||
-                                      (gh_r803_em1c_take19_binding(&s->runtime.motion->b) || gh_r803_native_take19_binding(&s->runtime.motion->b)) ||
-                                      gh_r802_take19_binding(&s->runtime.motion->b))
+                                     (gh_r803_em1c_take19_binding(&s->runtime.motion->b) ||
+                                      gh_r803_native_take19_binding(&s->runtime.motion->b)) ||
+                                     gh_r802_take19_binding(&s->runtime.motion->b))
                                         ? (bound_recovery_row(s, 0x560) || bound_recovery_row(s, 0x16c8) ||
                                            bound_recovery_row(s, 0x1288))
                                     : word(p + 0x564) == 0x209 ? bound_recovery_row(s, 0x16c8)

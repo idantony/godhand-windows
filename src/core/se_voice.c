@@ -5180,6 +5180,7 @@ static int late_wall_sequence_live(const struct voice *v)
 #include "se_voice_r804_entry.inc"
 #include "se_voice_r805_attack.inc"
 #include "se_voice_r501_em17_attack.inc"
+#include "se_voice_r501_em17_wait.inc"
 #include "se_voice_r701_em26_attack.inc"
 #include "se_voice_r605_attack.inc"
 #include "se_voice_r805_entry.inc"
@@ -5198,6 +5199,7 @@ static int late_wall_sequence_live(const struct voice *v)
 #include "se_voice_r803_em2c_grab.inc"
 #include "se_voice_r803_em2c_melee.inc"
 #include "se_voice_r803_recovery.inc"
+#include "se_voice_r803_surviving_front.inc"
 #include "game_enemy_recovery_rows.h"
 #include "se_voice_r802_recovery.inc"
 #include "se_voice_r607_recovery.inc"
@@ -5207,6 +5209,12 @@ static int late_wall_sequence_live(const struct voice *v)
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (!origin && r803_surviving_front_voice(v, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r803_surviving_front_voice(v, sample->data);
+  if (r501_em17_wait_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r501_em17_wait_voice(v, origin, sample->data);
   if(r501_em17_attack_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r501_em17_attack_voice(v,origin,sample->data);

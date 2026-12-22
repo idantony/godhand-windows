@@ -7742,6 +7742,9 @@ static int r101_carrier_brace_scenery(const gh_enemy_actor *enemy,const uint8_t 
 
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r702_take19_wall.h"
+/* Shared live-motion witnesses for contact from a falling body and Take19. */
+static int gh_r702_plain19_navigation(const gh_actor_motion *m, const uint8_t *incoming);
+static int gh_r702_plain19_forward_grab(const gh_actor_motion *m, const uint8_t *incoming);
 #include "game_enemy_damage_r702_armed_body.inc"
 #include "game_enemy_damage_r702_armed_body_retained.inc"
 /*262750's falling body Give survives the sender's HP debit. Both typed
@@ -7764,9 +7767,9 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
       (e->request.entry_number == 1 || e->request.entry_number == 4 ||
        e->request.entry_number == 7 || e->request.entry_number == 10);
   const int md2 = gh_r702_md2_binding(&m->b);
-  const int plain6=e->request.entry_number==6 && gh_r702_plain_binding(&m->b);
+  const int plain6=(e->request.entry_number==6||e->request.entry_number==9) && gh_r702_plain_binding(&m->b);
   const int first_wave = md2 || (em25 && e->request.entry_number == 1);
-  const unsigned paired_sender = plain6 ? 7u : first_wave ? 0u
+  const unsigned paired_sender = plain6 ? e->request.entry_number+1u : first_wave ? 0u
                                  : em25 && e->request.entry_number == 4 ? 3u
                                  : em25 && e->request.entry_number == 7  ? 6u
                                  : em25 && e->request.entry_number == 10 ? 9u
@@ -7815,8 +7818,14 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
       /* Original chooser can clear the state to idle before this same
        * registered828 C1's collision work. Keep the existing paired
        * EM25 sender, actual Give5 and retained lethal receipt below. */
-      matched = ((retired || (!half(p+0x2f4) && p[0x2f6]<=2 && !p[0x2f7])) &&
+      matched = ((retired || (!half(p + 0x2f4) && p[0x2f6] <= 2 && !p[0x2f7])) &&
                  gh_r702_pair(&m->b, mot, seq, 0x828)) ||
+                /* The original selector publishes evade0900 before the next
+                 * Move enters2147D0. Contact still belongs to the issued
+                 *211C08 idle828/830 C1; keep the same exact sender/Give5,
+                 *resource and lethal debit checks below. */
+                ((retired || state == 0x900u) &&
+                 (gh_r702_pair(&m->b, mot, seq, 0x828) || gh_r702_pair(&m->b, mot, seq, 0x830))) ||
                 /*2147D0's MD2 left/right evade shares the ordinary Take2E path.
                  *ISO EM1E84C/850 is2DC740/2DE1C0, not an EM25 motion. */
                 ((retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&
@@ -7829,6 +7838,12 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
         (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)))
       matched = 1;
     if (plain6 && (retired || state == 0x16b00u) && gh_r702_pair(&m->b, mot, seq, 0x3d4))
+      matched = 1;
+    /* Wave3/4 plain owners6/9 receive their following EM25's real
+     *Give2E during native B8/CC/D4 navigation or C0/7CC windup too.
+     *The source is still the exact paired registered owner7/10. */
+    if (plain6 && (gh_r702_plain19_navigation(m, retired ? NULL : p) ||
+                   gh_r702_plain19_forward_grab(m, retired ? NULL : p)))
       matched = 1;
     if (!plain6 && !md2 && !matched &&
         (retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
@@ -7863,12 +7878,20 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
      *do not reinterpret the receiver's EM0D84C row as sender ownership. */
     const int first_wave_em25 = md2 && sender->request.entry_number == 1 && a &&
                                 gh_r702_em25_binding(&a->b) && word(source->bytes + 0x564) == 0x24d;
-    if ((sender->request.entry_number != paired_sender && !first_wave_em25) || !a ||
-        (plain6 ? (!gh_r702_em25_binding(&a->b) || word(source->bytes+0x564)!=0x225) :
-         paired_sender==3 ? !gh_r702_armed_binding(&a->b) :
-         (!gh_r702_plain_binding(&a->b) && !first_wave_em25)) || from->stage != 13 ||
-        &from->motion.motion != a || !gh_enemy_late_boss_19_retained(from, from->late19.source) ||
-        !from->hitareas.created[5])
+    /* Original Take2E authenticates the actual last-hit Give5, not the
+     *receiver's spawn-wave neighbor. Earlier plain EM01 bodies remain live
+     *hitarea owners while later EM25 waves are registered (s4093:6 ->10).
+     *Keep the same registered resource, death receipt, issued recoil C1,
+     *and physical Give5 checks below for every such source. */
+    const int em25_plain_sender = em25 && a && gh_r702_plain_binding(&a->b);
+    if ((sender->request.entry_number != paired_sender && !first_wave_em25 && !em25_plain_sender) || !a ||
+        (plain6 ? (!gh_r702_em25_binding(&a->b) ||
+                   word(source->bytes + 0x564) != (e->request.entry_number == 9 ? 0x24du : 0x225u))
+         : paired_sender == 3 && !em25_plain_sender
+             ? !gh_r702_armed_binding(&a->b)
+             : (!gh_r702_plain_binding(&a->b) && !first_wave_em25)) ||
+        from->stage != 13 || &from->motion.motion != a ||
+        !gh_enemy_late_boss_19_retained(from, from->late19.source) || !from->hitareas.created[5])
       return 0;
     const gh_hitarea_object *give = &from->hitareas.units[5];
     gh_title_player_view *giver = NULL;
@@ -8101,6 +8124,9 @@ static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_
          gh_r702_pair(&receiver_motion->b,receiver_motion->motion.offset,receiver_motion->sequence_offset,idle)) ||
         (state == 2 && !p[0x2f6] && !p[0x2f7] && gh_enemy_r702_body_retained(enemy) &&
          (gh_r802_take19_pair(receiver_motion, NULL) || idle_pair)) ||
+        /* Native next-state publication retains idle/forward C1 until
+         *0800/1500 issues its own motion. Same domain as player Take19. */
+        ((state==0x800||state==0x1500)&&!p[0x2f6]&&gh_r802_take19_pair(receiver_motion,p)) ||
         (state == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2 && gh_r802_take19_pair(receiver_motion, p)) ||
         (word(p + 0x17b4) == 10 && word(p + 0x17ac) == half(p + 0x54a) + 10u &&
          ((state == 0x900 && gh_r802_take19_pair(receiver_motion, p)) ||

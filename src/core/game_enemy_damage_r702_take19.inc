@@ -89,7 +89,9 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
    * home3C90, forward3CA0 and chase3C98 pairs through2705D8's idle
    * publication. The model/resource/SEQ receipt remains the same even
    * when the next AI state was cleared before2097E0 consumes Take19. */
-  if (!em24 && m->blend_frames == 10 && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+  /* EM24 shares the same original home/forward/chase dispatch. Its own
+   *1568/1578/1570 rows come from the dependency selectors below. */
+  if (m->blend_frames == 10 && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
       isfinite(m->sequence_time) && m->sequence_time >= 0 && m->motion.frames &&
       m->sequence_time < m->motion.frames) {
     const unsigned dep = word(m->b.model->root.bytes + 0x564);

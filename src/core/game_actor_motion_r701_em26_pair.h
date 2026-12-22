@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R701_EM26_PAIR_H
 #define GH_GAME_ACTOR_MOTION_R701_EM26_PAIR_H
 #include "game_actor_motion_r701_em26.h"
+#include "game_actor_motion_r605_em11.h"
 static inline unsigned gh_r701_em26_pair_row(unsigned phase)
 {
   return phase < 2 ? 0x102c : phase < 4 ? 0x1014 : phase < 6 ? 0x1024 : phase < 8 ? 0x101c : 0;
@@ -8,8 +9,10 @@ static inline unsigned gh_r701_em26_pair_row(unsigned phase)
 static inline int gh_r701_em26_pair_lender(const gh_enemy_entry *e, const gh_boot_work *work)
 {
   const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
-  return e && work && e->b.work == work && work->room == 0x701 && e->published && m->motion_owner &&
-         m->motion_owner->b.model == m && gh_r701_em26_resource(&m->motion_owner->b);
+  return e && work && e->b.work == work && e->published && m->motion_owner &&
+         m->motion_owner->b.model == m &&
+         ((work->room == 0x701 && gh_r701_em26_resource(&m->motion_owner->b)) ||
+          (work->room == 0x605 && gh_r605_em11_binding(&m->motion_owner->b)));
 }
 static inline int gh_r701_em26_pair_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                uint32_t start, unsigned blend, uint16_t flags)

@@ -122,6 +122,23 @@ static inline int gh_r501_turn_parameters(const gh_actor_motion_bindings *b, siz
   return (gh_r701_word(p + 0x2f4) & 65535u) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 &&
          (gh_r701_walk_pair(b, mot, seq, 0x67c) || gh_r701_walk_pair(b, mot, seq, 0x684));
 }
+/*21A628's201 underflow selects original21A654, not MD1's69C group. */
+static inline int gh_r600_em01_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                 uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r600_reinforcement_binding(b) || start || blend != 10 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (gh_r701_word(p + 0x564) != 0x201 || (gh_r701_word(p + 0x2f4) & 65535u) != 0x1500 || p[0x2f6] > 1 ||
+      p[0x2f7])
+    return 0;
+  const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+    if (mot == gh_r701_word(b->resource + rows[i]) &&
+        (seq == gh_r701_word(b->resource + rows[i] + 4) || seq == gh_r701_word(b->resource + rows[i] + 8)))
+      return 1;
+  return 0;
+}
 static inline int gh_r600_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {

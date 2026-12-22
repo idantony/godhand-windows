@@ -769,6 +769,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, return_motion->motion.frames, 0) &&
           !return_motion->step_stage && !return_motion->sequence_stage &&
           !return_motion->sequence_pending) &&
+        !(s->pending_ai_pc == 0x24da80 && s->state1_phase == 13 && p[0x2f6] == 1 &&
+          registered_r803_surviving19_front(s, p) && !return_motion->step_stage &&
+          !return_motion->sequence_stage && !return_motion->sequence_pending &&
+          return_motion->motion.frames &&
+          card_attack_ended(return_motion, p, return_motion->motion.frames, 0)) &&
         !r802_body_recoil_return && !registered_counter_body_return &&
         !(dependency == 0x227 && s->pending_ai_pc == 0x2311a8 && s->substate67_stage == PARTNER_CHOOSE &&
           word(p + 0x2f4) == 0x16500 && registered_linked_partner(s, p, 0)) &&

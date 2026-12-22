@@ -1,6 +1,7 @@
 #ifndef GH_R802_TAKE19_H
 #define GH_R802_TAKE19_H
 #include "game_actor_motion_r702_native.h"
+#include <math.h>
 /* Original R802 first eight EMS: EM3A MD0 or MD1. TXE changes
  *242 to243 without changing MD1 or the authored242/1 request. */
 static inline int gh_r802_take19_binding(const gh_actor_motion_bindings *b)
@@ -37,8 +38,23 @@ static inline int gh_r802_take19_pair(const gh_actor_motion *m, const uint8_t *i
   const unsigned wait = dep == 0x23a ? 0xb0 : 0x35d4, walk = dep == 0x23a ? 0xc0 : 0x35e4;
   const unsigned state = incoming ? gh_r702_word(incoming + 0x2f4) & 65535u : 0;
   if (incoming && (incoming != m->b.model->root.bytes || incoming[0x2f6] > 3 ||
-                   incoming[0x2f7] > (state == 0x900 ? 2u : 0u)))
+                   incoming[0x2f7] > (state == 0x900 ? 2u : state == 0x800 ? 1u : 0u)))
     return 0;
+  /* 2705D8 can queue0800/1500 before replacing the live navigation
+   * C1. Preserve the native idle/wait or chase/forward pair on exactly
+   * phase0, with the same sampled SEQ and no pending motion work. */
+  if (incoming && !incoming[0x2f6] && m->blend_frames == 10 &&
+      ((state == 0x800 && incoming[0x2f7] <= 1) || (state == 0x1500 && !incoming[0x2f7])) && m->bound &&
+      m->complete && m->sequence_valid && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+      m->motion.frames && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
+      m->sequence_time < m->motion.frames && !memcmp(incoming + 0x41c, &m->sequence_time, 4)) {
+    const unsigned chase = dep == 0x23a ? 0xb8 : 0x35dc;
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, idle) ||
+        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, wait) ||
+        (state == 0x1500 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, chase) ||
+                             gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, walk))))
+      return 1;
+  }
   /* MD0 original21A654 attack C1 remains bound across Take19;
    * use its exact normal/Heat pair after state replacement as well. */
   if (dep == 0x23a && m->blend_frames == 10 && (!incoming || state == 0x1500) &&
