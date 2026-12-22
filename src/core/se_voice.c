@@ -8191,13 +8191,41 @@ static int registered_r104_lethal_critical(const struct voice *v)
   gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
 }
 
+/* 271D5C's CORE01 follows the original amplified R702 Take19 debit.
+ * Capture at the synchronous producer; pending preparation checks its epoch. */
+static int r702_take19_critical_birth(const struct voice *v)
+{
+  const gh_actor_model *m = v->model;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  const gh_actor_motion *motion = m ? m->motion_owner : NULL;
+  const int r702 = motion && gh_r702_native_binding(&motion->b);
+  const int em09 = motion && gh_r702_em09_binding(&motion->b);
+  const int em1f =
+      e && m->work && m->work->room == 0x703 && gh_enemy_entry_is_em1f_combatant(e) &&
+      m == &e->initialize.model.model && !e->initialize.model.occurrence && m->part_count == 29 &&
+      e->resource.file_extent_known && e->resource.file_extent == 1312256u && motion &&
+      motion->b.resource == e->resource.bytes && motion->b.resource_bytes == e->resource.file_extent;
+  if (!e || !s || !motion || !m->work || (!r702 && !em09 && !em1f) || v->requested_bank ||
+      v->requested_program != 1 || !v->direct_request || !v->source_owner || v->part_index != -1 ||
+      s->runtime.entry != e || s->runtime.motion != motion || !s->enemy || &s->enemy->entry != e ||
+      motion->b.model != m || !gh_enemy_entry_model_has_registered_resource(m) || s->stage != 2 ||
+      s->damage.phase != 17 || !s->damage.reacted || s->damage.effect != 0x19 ||
+      !gh_enemy_late_boss_19_retained(s->enemy, s->player) ||
+      !gh_actor_motion_matches_enemy_call(e, motion, 2, 1, 0))
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  return w(p + 0x2f4) == 0x301u && !h(p + 0x54a) && !h(p + 0x2f6) && (h(p + 0x3ac) & 0x100u) &&
+         w(p + 0x17b4) == 20 && h(p + 0x17ca) == 10 && w(p + 0x54c) == 0x40400000u;
+}
+
 static int registered_critical_birth(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
- if(registered_r104_lethal_critical(v))return 1;
+ if(registered_r104_lethal_critical(v)||r702_take19_critical_birth(v))return 1;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
  if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m)||gh_enemy_r302_critical_post(m)||
     (r103_em0a_voice_actor(v)&&(gh_enemy_md2_charge_critical_post(m)||gh_enemy_md2_heat_critical_post(m))))return 1;
@@ -11066,7 +11094,12 @@ static gh_voice_status select_attached_reverb(gh_se_voice_engine *s,struct voice
    const sequence_clip *clip = r203_em0b_shot_clip(s, v);
    const int r704=!clip&&r704_adx_clip(s,v)!=NULL;
    if(r704)clip=r704_adx_clip(s,v);
-   const unsigned base=r704?2u:0u;
+   /* CORE01 AFD26/27 both reference member3, with identical controls.
+    * The established critical producer proof remains required. */
+   const int critical = !clip && core_critical_sequence(v);
+   if (critical)
+     clip = find_sequence_clip("se/core.afs", 0, 1);
+   const unsigned base = critical ? 26u : r704 ? 2u : 0u;
    gh_sound_span dry, alternate;
    uint64_t dry_offset, dry_bytes, wet_offset, wet_bytes;
    if (!clip || !selected.seh_selected || selected.external_index28 != base + 1 || clip->row != base ||

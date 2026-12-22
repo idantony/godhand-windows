@@ -10,6 +10,19 @@ static int gh_em79_4b_receiver(const gh_actor_motion *m, const uint8_t *r)
       return 1;
   return 0;
 }
+/*22FEC0's paired23 uses blend3, unlike21D75C's blend10 strike.
+ * Keep the issued MD0/SEQ pair after20CA90 publishes0301 for phase5. */
+static int gh_em79_23_receiver(const gh_actor_motion *m, const uint8_t *r)
+{
+  if (!m || !gh_r804_entry_binding(&m->b) || m->blend_frames != 3)
+    return 0;
+  static const uint16_t rows[] = {0x203c, 0x2048, 0x2054};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+    if (m->motion.offset == word(r + rows[i]) &&
+        (m->sequence_offset == word(r + rows[i] + 4) || m->sequence_offset == word(r + rows[i] + 8)))
+      return 1;
+  return 0;
+}
 static int gh_late_boss_19_receiver(const gh_enemy_actor *enemy)
 {
   if (!enemy || enemy->stage != 13 || !enemy->entry.b.work || !enemy->entry.b.init)
@@ -20,7 +33,8 @@ static int gh_late_boss_19_receiver(const gh_enemy_actor *enemy)
   const uint8_t *p = e->object.view.bytes;
   if (!p || e->object.view.size < 0x1944 || m->root.bytes != p || m->motion_owner != c || c->b.model != m ||
       !gh_enemy_entry_model_has_registered_resource(m) || e->initialize.model.occurrence ||
-      !owned_reaction_invocation(enemy) || c->start_frame_bits || c->blend_frames != 10 || p[0x17c3] > 1 ||
+      !owned_reaction_invocation(enemy) || c->start_frame_bits ||
+      (c->blend_frames != 10 && !gh_em79_23_receiver(c,e->resource.bytes)) || p[0x17c3] > 1 ||
       c->flags != 2u * p[0x17c3] || c->b.borrowed_resource_owner || c->b.borrowed_resource_entry ||
       c->b.borrowed_resource_pools || c->b.borrowed_resource_handle || word(p + 0x6ec) || word(p + 0x6f0) ||
       enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle || half(p + 0x640) ||
@@ -52,7 +66,7 @@ static int gh_late_boss_19_receiver(const gh_enemy_actor *enemy)
       return 1;
   } else if (e->b.work->room == 0x804 && kind == 0x279 && gh_r804_entry_binding(&c->b) &&
              m->part_count == 30 && e->resource.file_extent == 2034944u &&
-             (gh_em79_attack_pair(&c->b, c->motion.offset, c->sequence_offset) ||
+             (gh_em79_23_receiver(c,r) || gh_em79_attack_pair(&c->b, c->motion.offset, c->sequence_offset) ||
               ((word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x301u)&&!p[0x17c3]&&gh_em79_4b_receiver(c,r))))
     return 1;
   return 0;
@@ -145,11 +159,13 @@ static gh_actor_motion_status gh_late_boss_hit19(gh_enemy202_hit_call *call, gh_
      * The lethal preview below still precedes the first mutation. */
     const int heavy = state == 0x14b00u && enemy->entry.b.work->room == 0x804 &&
                       gh_em79_4b_receiver(m, enemy->entry.resource.bytes);
-    if ((state != 0x11500u && state != 0x11600u && !interrupted_wait && !recovery && !heavy) || !records ||
+    const int paired=state==0x11700u && enemy->entry.b.work->room==0x804 &&
+      gh_em79_23_receiver(m,enemy->entry.resource.bytes);
+    if ((state != 0x11500u && state != 0x11600u && !interrupted_wait && !recovery && !heavy && !paired) || !records ||
         !isfinite(m->sequence_time) || !isfinite(m->sequence_window) || m->sequence_window < 0 ||
         gh_actor_sequence_interval_mask(records, count, m->sequence_time, m->sequence_window) != flags ||
         (flags & 0x2cu) || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
-        (word(p + 0x16d0) & (heavy ? 0x46020u : 0x846020u)) || (word(p + 0x16d4) & 0x04140040u) ||
+        (word(p + 0x16d0) & ((heavy || paired) ? 0x46020u : 0x846020u)) || (word(p + 0x16d4) & 0x04140040u) ||
         !isfinite(number(p + 0x770)) || number(p + 0x770) > 0 || !isfinite(number(p + 0x54c)) ||
         number(p + 0x54c) > 0 || !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0 ||
         !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 || !isfinite(number(p + 0x17cc)) ||

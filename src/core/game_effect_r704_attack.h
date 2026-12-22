@@ -36,8 +36,48 @@ static inline const uint8_t *gh_r704_split_effect_record(const gh_actor_model *m
              ? record
              : NULL;
 }
+/*438E90[265-209] ->230B90: alternate3908/BD1A, normal380C/BD26/27.
+ * These are the actual one-row frame-zero C2 records, not a direct EST call. */
+static inline const uint8_t *gh_r704_pair_effect_record(const gh_actor_model *model)
+{
+  if (!gh_enemy_r704_model(model) || !model->motion_owner)
+    return NULL;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+  if (gh_r704_fxword(p + 0x2f4) != 0x11700u || p[0x17c3] || !m->bound || !m->complete ||
+      !m->sequence_valid || m->flags || m->blend_frames != 3 || m->start_frame_bits ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 ||
+      !(p[0x410] & 0x80))
+    return NULL;
+  const unsigned alternate = (gh_r704_fxword(p + 0x16d4) & 0x20000000u) != 0;
+  const unsigned row = alternate ? 0x3908 : 0x380c;
+  if (m->motion.offset != gh_r704_fxword(r + row) || (m->sequence_offset != gh_r704_fxword(r + row + 4) &&
+                                                      m->sequence_offset != gh_r704_fxword(r + row + 8)))
+    return NULL;
+  const unsigned member = alternate                                           ? 0x1a
+                          : m->sequence_offset == gh_r704_fxword(r + row + 8) ? 0x27
+                                                                              : 0x26;
+  const size_t seq = m->sequence_offset, n = e->resource.file_extent;
+  if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ", 4) || r[seq + 0x1c] != 1)
+    return NULL;
+  uint16_t off, count;
+  memcpy(&off, r + seq + 20, 2);
+  memcpy(&count, r + seq + 22, 2);
+  if (count != 1 || off < 32 || off > n - seq || n - seq - off < 12)
+    return NULL;
+  const uint8_t *c = r + seq + off, *pending = p + 0x3b0;
+  return !gh_r704_fxword(c) && !c[4] && !c[5] && !c[6] && c[7] == 0xbd && c[8] == member && c[9] == 255 &&
+                 c[10] == 7 && !c[11] && pending[0] == 0xbd && pending[1] == member && !pending[2] &&
+                 !pending[3] && !gh_r704_fxword(pending + 4) && pending[8] == 255 && pending[9] == 7 &&
+                 !pending[10] && !pending[11]
+             ? c
+             : NULL;
+}
 static inline const uint8_t *gh_r704_effect_record(const gh_actor_model *model)
 {
+  const uint8_t *pair = gh_r704_pair_effect_record(model);
+  if(pair)return pair;
   const uint8_t *split = gh_r704_split_effect_record(model);
   if (split)
     return split;

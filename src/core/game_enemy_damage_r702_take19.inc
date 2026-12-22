@@ -15,10 +15,26 @@ static int gh_r702_201_recovery_pair(const gh_actor_motion *m, unsigned state)
   }
   return 0;
 }
+/*2130C8/2147D0 retain real unarmed B8/C4/D4 C1s during Take19.
+ * Post-debit checks use the issued pair without re-reading the new0301. */
+static int gh_r702_plain19_navigation(const gh_actor_motion *m, const uint8_t *incoming)
+{
+  if (!gh_r702_plain_binding(&m->b) || m->blend_frames != 10)
+    return 0;
+  const size_t mot = m->motion.offset, seq = m->sequence_offset;
+  const unsigned state = incoming ? half(incoming + 0x2f4) : 0;
+  if (incoming && incoming[0x2f6] != 1)
+    return 0;
+  if ((!incoming || (state == 0x700 && !incoming[0x2f7])) && gh_r702_pair(&m->b, mot, seq, 0xb8))
+    return 1;
+  return (!incoming || (state == 0x900 && incoming[0x2f7] <= 2)) &&
+         (gh_r702_pair(&m->b, mot, seq, 0xc4) || gh_r702_pair(&m->b, mot, seq, 0xd4));
+}
 static int gh_r702_plain19_locomotion(const gh_actor_motion *m)
 {
   if (!gh_r702_plain_binding(&m->b))
     return 0;
+  if(gh_r702_plain19_navigation(m,NULL))return 1;
   if (m->blend_frames == 5)
     return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xdc) ||
            gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xe4);
@@ -184,6 +200,15 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
            ((phase == 4 || phase == 5) && m->motion.offset == word(r + 0x4cc)) ||
            ((phase == 6 || phase == 7) && m->motion.offset == word(r + 0x4e0));
   }
+  if (gh_r702_plain19_navigation(m, p))
+    return 1;
+  /*2705D8 can publish idle before2097E0 completes the preceding
+   * attack's body/Take work. Receiver admission above restricts the
+   * still-live terminal C1 to its authored native pairs. */
+  if (gh_r702_plain_binding(&m->b) && !word(p + 0x2f4) && m->blend_frames == 10 && p[0x436] &&
+      (half(p + 0x3ac) & 0x10u) && m->motion.frames && !(m->motion.flags & 1u) &&
+      number(p + 0x430) == (float)(m->motion.frames - 1))
+    return 1;
   if (gh_r702_plain_binding(&m->b) && gh_r702_plain19_locomotion(m)) {
     const unsigned state = half(p + 0x2f4);
     if (state == 0x800 && !p[0x2f6] && p[0x2f7] <= 1 && m->blend_frames == 10)

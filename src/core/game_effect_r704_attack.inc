@@ -19,6 +19,8 @@ static unsigned r704_fx_count(unsigned member)
          : member == 0x14 ? 7
          : member == 0x18 ? 31
          : member == 0x19 ? 3
+         : member == 0x1a ? 5
+         : (member == 0x26 || member == 0x27) ? 14
                           : 0;
 }
 static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view row)
@@ -67,12 +69,30 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
       UINT64_C(0x3b9a2946604c69b2), UINT64_C(0xb1e07bc59cd2e4cd), UINT64_C(0x873807228290d0fa),
       UINT64_C(0x740cc9b014f68963), UINT64_C(0x3aaddbb924817464), UINT64_C(0x59069d2d4c22ae31),
       UINT64_C(0xe200ab3420765721)};
+  static const uint64_t rows1a[] = {UINT64_C(0xef05f345896fb925), UINT64_C(0x03fc0b0f102d725c),
+                                    UINT64_C(0x227137592eab40ed), UINT64_C(0xbeabdee81833b86d),
+                                    UINT64_C(0x3a4a1076e39400be)};
+  static const uint64_t rows26[] = {
+      UINT64_C(0x83911132e5b9aa10), UINT64_C(0x1467ab024bb260d1), UINT64_C(0xb273809b4482a0bd),
+      UINT64_C(0x40dd14cb7086c70b), UINT64_C(0x111fde3464a6a89a), UINT64_C(0x4c2d598e7c7fa449),
+      UINT64_C(0xe603f80a156804ae), UINT64_C(0xa21d1d8313624f85), UINT64_C(0x55133b6b0ab3ef73),
+      UINT64_C(0x15a763c3680f9179), UINT64_C(0x3fd984d92fd99a6a), UINT64_C(0xb1d4faa6581052e3),
+      UINT64_C(0x38c730dcf4f61771), UINT64_C(0x7cbfe652c9e37c64)};
+  static const uint64_t rows27[] = {
+      UINT64_C(0x6832bbf29338bba4), UINT64_C(0xb9e60487a63e6061), UINT64_C(0x29b00f9aab838981),
+      UINT64_C(0x757b467136d457bb), UINT64_C(0xb9ed443eacccc7de), UINT64_C(0xf332d44c6d9c0d15),
+      UINT64_C(0x746cd7f706c6384a), UINT64_C(0x330a8594dc68d099), UINT64_C(0x9d1b85f9245ed8e3),
+      UINT64_C(0x8952a9ca35280f4d), UINT64_C(0xdca91ef33141b116), UINT64_C(0xeb182d5974ba7e97),
+      UINT64_C(0xae6fb5e368310115), UINT64_C(0x128b8f328aa5b4f0)};
   static const uint64_t rows19[] = {UINT64_C(0xb55b944246b9f79b), UINT64_C(0x025937b4db47ff1a),
                                     UINT64_C(0x7d38c55e79c26a56)};
   return h == (member == 0x11   ? rows11
                : member == 0x12 ? rows12
                : member == 0x14 ? rows14
                : member == 0x18 ? rows18
+               : member == 0x1a ? rows1a
+               : member == 0x26 ? rows26
+               : member == 0x27 ? rows27
                                 : rows19)[index];
 }
 gh_effect_status gh_effect_create_r704_attack(gh_effect_create_call *c, const gh_effect_create_request *q,
@@ -159,7 +179,9 @@ int gh_effect_r704_split_class2_emitter_bound(const gh_game_effects *e, const gh
       v->record.bytes[0x128] != 2 || v->record.bytes[0xbe] || v->record.bytes[0x136])
     return 0;
   const uint32_t tag = w(v->payload + 0x18c);
-  return (tag == 0x001800bdu || tag == 0x001900bdu) && r704_fx_emitter(e, v);
+  /* BD1A row1 is the same original304DB0 radial class: six children,
+   * interval2, part0, radius1. Its complete row hash was captured at birth. */
+  return (tag == 0x001800bdu || tag == 0x001900bdu || tag == 0x001a00bdu) && r704_fx_emitter(e, v);
 }
 static int r704_fx_esp(const gh_game_effects *e, const gh_effect_esp_view *v)
 {

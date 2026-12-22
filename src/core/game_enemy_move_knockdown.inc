@@ -13,7 +13,8 @@ static int registered_r704_zero_hp_fall(const gh_enemy202_move *s, const uint8_t
     return 1;
   return m->bound && m->complete && m->sequence_valid && !m->flags &&
          gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
-         ((m->blend_frames == 10 && bound_recovery_row(s, 0x38b8)) ||
+         ((m->blend_frames == 3 && bound_recovery_row(s, 0x3778)) ||
+          (m->blend_frames == 10 && bound_recovery_row(s, 0x38b8)) ||
           (m->blend_frames == 5 && bound_recovery_row(s, 0x3818)));
 }
 
@@ -61,6 +62,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
 {
     unsigned substate=2;
     const int exhausted=md2_exhaustion_landed(s,p);
+    const int em09_landed=r702_em09_transform_landed(s,p);
     /*250770 invokes25FE30 for the genuine279 zero-HP wall landing,
      * with a1=01000000/a2=0 just like the existing fall caller. */
     const int em79_wall = s->pending_ai_pc == 0x2508d8 && half(p + 0x2f4) == 0x401 && p[0x2f6] == 5 &&
@@ -88,7 +90,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
         enemy_decision(p,2,1,0);
         return GH_ACTOR_MOTION_OK;
     }
-    if(s->pending_transform_resource||((s->pending_ai_pc==0x253de8||exhausted||em79_wall)&&
+    if(s->pending_transform_resource||((s->pending_ai_pc==0x253de8||exhausted||em79_wall||em09_landed)&&
        !(word(p+0x16d4)&0x100000u)&&!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
         int selected;
         const gh_actor_motion_status status=registered_transform(s,p,0x01000000,&selected);

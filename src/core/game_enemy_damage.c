@@ -4994,18 +4994,23 @@ static int r704_float_lethal_triangle(const gh_enemy_actor *enemy, const gh_titl
       (word(p + 0x16d4) & 0x100040u))
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
+  /* Give12 can interrupt the last 247B18 clip before the float starts. */
+  const int split = m->blend_frames == 3;
+  const size_t row = split ? 0x3778 : 0x38b8;
   if (m != e->initialize.model.model.motion_owner || !m->bound || !m->complete || !m->sequence_valid ||
-      m->flags || m->blend_frames != 10 || m->b.resource != e->resource.bytes ||
+      m->flags || (!split && m->blend_frames != 10) || m->b.resource != e->resource.bytes ||
       m->b.resource_bytes != e->resource.file_extent ||
-      m->motion.offset != word(e->resource.bytes + 0x38b8) ||
-      m->sequence_offset != word(e->resource.bytes + 0x38bc) ||
+      m->motion.offset != word(e->resource.bytes + row) ||
+      m->sequence_offset != word(e->resource.bytes + row + 4) ||
       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
     return 0;
+  const int active = split ? word(p + 0x2f4) == 0x39a00u
+                           : half(p + 0x2f4) == 0x9c00 && p[0x2f6] <= 5 && p[0x2f7] <= 1;
   const unsigned hp = half(p + 0x54a);
   if (hp)
-    return hp <= 12 && half(p + 0x2f4) == 0x9c00 && p[0x2f6] <= 5 && p[0x2f7] <= 1;
+    return hp <= 12 && active;
   return word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 12 && word(p + 0x17b4) == 12 &&
-         ((half(p + 0x2f4) == 0x9c00 && p[0x2f6] <= 5 && p[0x2f7] <= 1) || word(p + 0x2f4) == 0x701);
+         (active || word(p + 0x2f4) == 0x701);
 }
 
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
@@ -10604,11 +10609,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !word(body->bytes + 0x40) && half(body->bytes + 0x44) == 10 &&
         half(player->bytes + 0x2fe) == 0x100 && !enemy->entry.b.init->heat[0x10] &&
         !word(player->bytes + 0x5fc) && !p[0x17c3] && !p[0x17b9] && !p[0x17ba] && !p[0x17bb] &&
-        !p[0x17bc] && p[0x17bd] == 2 && word(p + 0x16d0) == 0x24001002u &&
-        word(p + 0x16d4) == 0x20001000u && !half(p + 0x3ac) && isfinite(number(p + 0x770)) &&
-        number(p + 0x770) <= 0 && isfinite(number(p + 0x54c)) && number(p + 0x54c) <= 0 &&
-        isfinite(number(p + 0x1740)) && number(p + 0x1740) <= 0 && isfinite(number(p + 0x1734)) &&
-        number(p + 0x1734) <= 0) {
+        !p[0x17bc] && p[0x17bd] == 2 &&
+        /* The interrupted 3778 split retains both phase bits into the same 3818 fall. */
+        ((word(p + 0x16d0) == 0x24001002u && word(p + 0x16d4) == 0x20001000u) ||
+         (word(p + 0x16d0) == 0x24201002u && word(p + 0x16d4) == 0x28001000u)) &&
+        !half(p + 0x3ac) && isfinite(number(p + 0x770)) && number(p + 0x770) <= 0 &&
+        isfinite(number(p + 0x54c)) && number(p + 0x54c) <= 0 && isfinite(number(p + 0x1740)) &&
+        number(p + 0x1740) <= 0 && isfinite(number(p + 0x1734)) && number(p + 0x1734) <= 0) {
       const gh_actor_motion *m = &enemy->motion.motion;
       const gh_enemy_entry *e = &enemy->entry;
       if (m == e->initialize.model.model.motion_owner && m->bound && m->complete && m->sequence_valid &&

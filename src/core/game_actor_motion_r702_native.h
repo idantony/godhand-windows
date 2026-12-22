@@ -92,6 +92,14 @@ static inline int gh_r702_pair(const gh_actor_motion_bindings *b, size_t motion,
 static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                             size_t sequence, uint32_t start, unsigned blend, uint16_t flags)
 {
+  /*214EAC's228 branch: variant-one rear evade uses original
+   * EC/F0, zero start, blend3 and40|mirror. Other starts stay denied. */
+  if (gh_r702_armed_binding(b) && !start && blend == 3 && b->model->root.bytes[0x17c3] <= 1 &&
+      flags == (0x40u | 2u * b->model->root.bytes[0x17c3])) {
+    const uint8_t *p = b->model->root.bytes;
+    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] == 1)
+      return gh_r702_pair(b, motion, sequence, 0xec);
+  }
   if (!gh_r702_native_binding(b) || start)
     return 0;
   const uint8_t *p = b->model->root.bytes;

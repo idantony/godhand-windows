@@ -2134,6 +2134,7 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
 
 /* Transport used by the existing fixed-0220 request. The selected dependency
  * is known to be 0220 before entering this host adapter; the draw still occurs. */
+static int r702_em09_transform_landed(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status prepare_street_transform(gh_enemy202_move *s,const uint8_t *p,uint32_t flags,unsigned dependency)
 {
     gh_enemy_entry *entry=&s->enemy->entry;
@@ -2148,7 +2149,8 @@ static gh_actor_motion_status prepare_street_transform(gh_enemy202_move *s,const
       const int em79_wall = entry->b.work->room == 0x804 && s->pending_ai_pc == 0x2508d8 &&
                             half(p + 0x2f4) == 0x401 && p[0x2f6] == 5 && !half(p + 0x54a) &&
                             gh_r804_entry_binding(&s->runtime.motion->b) && registered_late19_wall(s, p);
-      if (!em79_wall && (entry->b.work->room != 0x400 || heat_category(s) != 1 || !r400_death_owner(s, p)))
+      if (!em79_wall && !r702_em09_transform_landed(s,p) &&
+          (entry->b.work->room != 0x400 || heat_category(s) != 1 || !r400_death_owner(s, p)))
         return stop(s, 0x260014, GH_ACTOR_MOTION_UNSUPPORTED);
       /*260054..8C: the resource remains220; its three MD dependencies
        * come from this one original draw.2600C0 only downgrades222 in
@@ -2216,6 +2218,20 @@ static int carrier_landed(const gh_enemy202_move *s,const uint8_t *p)
         completed_registered_motion_call(s,0,5,0)&&completed_fall_sample(s->runtime.motion,p);
 }
 
+/*25FE30 has no EM09 exclusion:25FEC0 excludes only220..223.
+ * R702's original EM09 landing retains its real 24F638 Take19 C1. */
+static int r702_em09_transform_landed(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
+         s->pending_ai_pc == 0x24f638 && word(p + 0x2f4) == 0x30301u &&
+         gh_r702_em09_binding(&s->runtime.motion->b) &&
+         gh_enemy_late_boss_19_retained(s->enemy, s->player) && !invalid_registered_motion_witness(s) &&
+         same_wait_resource(s, s->runtime.entry) && gh_r702_19_bound_recoil(s->runtime.motion) &&
+         completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+         completed_interval_sample(s->runtime.motion, p, 2) && (half(p + 0x3ac) & 0x10u);
+}
+
 static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *p,
     uint32_t caller_flags,int *original_return)
 {
@@ -2224,6 +2240,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
     const int em79_wall=caller_flags==0x01000000u&&s->pending_ai_pc==0x2508d8&&
         half(p+0x2f4)==0x401&&p[0x2f6]==5&&!half(p+0x54a)&&word(p+0x564)==0x279&&
         gh_r804_entry_binding(&s->runtime.motion->b)&&registered_late19_wall(s,p);
+    const int em09_landed=caller_flags==0x01000000u&&r702_em09_transform_landed(s,p);
     *original_return=0;
     if(!s->pending_transform_resource){
         /* 25FE70..90 allows one live devil through rank two, then two. 25FEC0
@@ -2238,13 +2255,16 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
              carrier_landed(s,p)||
              (entry->b.work->room==0x105&&s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&
               registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
-        if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
-           entry->object.view.bytes!=p||!entry->published||!registered_motion(&s->runtime)||
-           entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2&&!md1&&!em79_wall&&!(caller_flags==0&&r400_death_owner(s,p)))||
-           !(word(p+0x16d0)&0x200u)||(word(p+0x16d4)&0x1000000u)||
-           manager->enemies[0x53e]||(rank!=1&&rank!=2&&rank!=3&&
-             !(em79_wall&&rank>=1&&rank<=5)&&!(md2&&rank==5&&entry->b.work->room==0x101)))
-            return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
+        if (!s->enemy || entry != &s->enemy->entry || !manager || !entry->b.work ||
+            entry->object.view.bytes != p || !entry->published || !registered_motion(&s->runtime) ||
+            entry->request.dependency_kind != word(p + 0x564) ||
+            (word(p + 0x564) != 0x200 && !md2 && !md1 && !em79_wall && !em09_landed &&
+             !(caller_flags == 0 && r400_death_owner(s, p))) ||
+            !(word(p + 0x16d0) & 0x200u) || (word(p + 0x16d4) & 0x1000000u) || manager->enemies[0x53e] ||
+            (rank != 1 && rank != 2 && rank != 3 &&
+             !((em79_wall || em09_landed) && rank >= 1 && rank <= 5) &&
+             !(md2 && rank == 5 && entry->b.work->room == 0x101)))
+          return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t total=0;
         for(uint32_t dep=0x220;dep<=0x223;++dep){
             uint32_t count;
@@ -2267,12 +2287,12 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         const unsigned rank=heat_category(s);
         const int top=rank==5&&entry->b.work->room==0x101&&
             (md2_exhaustion_landed(s,p)||carrier_landed(s,p));
-        if(!em79_wall&&!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
+        if(!em79_wall&&!em09_landed&&!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
            (entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3&&!top)))
             return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t flags=caller_flags;
         if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
-        const gh_actor_motion_status status=prepare_street_transform(s,p,flags,(em79_wall||entry->b.work->room==0x400)?0u:top?0x221:0x220);
+        const gh_actor_motion_status status=prepare_street_transform(s,p,flags,(em79_wall||em09_landed||entry->b.work->room==0x400)?0u:top?0x221:0x220);
         if(status)return status;
         s->transform_submit_stage=1;
     }

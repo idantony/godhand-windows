@@ -745,11 +745,21 @@ static int late19_wall_effect_owner(const gh_actor_model *m, const gh_title_play
  * four root emitters of 58:1, while the other face and landings use 58:2. */
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r702_lethal19_death.h"
+#include "game_actor_motion_r702_armed_body_death.h"
 /*25E790's1760/1768 death touches down in0002 phase one. Capture
  * the real released C1 and retain its existing generation lifetime proof. */
 static int r702_body_death_root_birth(const gh_actor_model *model, const gh_title_player_view *actor)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  /*443AC0[228-205] selects338/340 after the real Give2E lethal
+   * receipt and OM361 release. Its SEQ issues the same part-zero58:02
+   * while0002 is in phase one; retain its source just like1760/1338.
+   * The bound-death certificate includes the registered armed EMS, exact
+   * native C1, completed invocation and immutable depleted-body receipt. */
+  if (m && m->b.model == model && model->enemy_entry && actor &&
+      actor == &model->enemy_entry->object.view && model->root.bytes == actor->bytes &&
+      actor->size >= 0x1978 && w(actor->bytes + 0x2f4) == 0x10002u && gh_r702_armed_body_bound_death(m))
+    return 1;
   if (!m || m->b.model != model ||
       (!gh_r702_em24_binding(&m->b) &&
        !(gh_r702_em25_binding(&m->b) && (model->enemy_entry->request.entry_number == 7 ||
@@ -4739,7 +4749,8 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
      gh_effect_r702_row_is_bound(c->owner, (gh_effect_view){r, 0x2f0}, c->request.index, c->row);
  const int r704_ring = r[0x128] == 2 && c->request.bank == 0xbd &&
                        ((c->request.index == 0x18 && c->count == 31 && c->row == 15) ||
-                        (c->request.index == 0x19 && c->count == 3 && c->row == 2)) &&
+                        (c->request.index == 0x19 && c->count == 3 && c->row == 2) ||
+                        (c->request.index == 0x1a && c->count == 5 && c->row == 1)) &&
                        r704_fx_request(c, b) &&
                        r704_fx_row(c->owner, c->request.index, (gh_effect_view){r, 0x2f0});
  const int curved =
@@ -11605,6 +11616,12 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
  }
  if(e&&v&&v->type==0x20&&v->payload&&v->payload_size==0x400&&w(v->payload+0x23a)==0x10001u&&
   !v->actor&&!v->selector&&gh_effect_r806_row_is_bound(e,v->record,4))return 1;
+ /* BD1A uses the same original ESP09 history with30 samples. */
+ if (v && v->type == 9 && r704_fx_esp(e, v))
+   return 1;
+ if (v && v->type == 0x20 && v->payload &&
+     (w(v->payload + 0x23a) == 0x002600bdu || w(v->payload + 0x23a) == 0x002700bdu) && r704_fx_esp(e, v))
+   return 1;
  if(v&&v->type==9&&r406_attack_esp_bound(e,v))return 1;
  if(event_ev25_free_trail_esp(e,v))return 1;
  if(event_el15_trail(e,v))return 1;
@@ -12141,6 +12158,10 @@ gh_effect_status gh_effect_create_esp_trail_edges_002f62f8(gh_game_effects *e,un
  const int em1f=r703_attack_esp_bound(e,&view); /* original77 mode3, authored15/20 history. */
  const int em1a=profile==0x00660058u&&gh_effect_em00_attack_esp_is_bound(e,&view);
  const int r704_strip=profile==0x001800bdu&&!w(p+0x10c)&&r704_fx_esp(e,&view);
+ /* BD26/27 use original mode2, atlas1x2 and the default16 histories,
+  * exactly the existing2F62F8 two-edge primitive used by final_last. */
+ const int r704_pair_strip =
+     (profile == 0x002600bdu || profile == 0x002700bdu) && !w(p + 0x10c) && r704_fx_esp(e, &view);
  const int ambient=r704_strip||ev32_special_esp(e,&view,0x20)||gh_effect_final_radial_bound(e,profile,view.record,view.actor,view.selector)||
   (profile==0x10001u&&!view.actor&&!view.selector&&gh_effect_r806_row_is_bound(e,view.record,4))||
   (profile==3&&!view.actor&&!view.selector)||event_ev25_free_trail_esp(e,&view)||
@@ -12148,7 +12169,7 @@ gh_effect_status gh_effect_create_esp_trail_edges_002f62f8(gh_game_effects *e,un
  const unsigned count=(wide_strike||em1a||em1f||r607_strike)?r[0x18d]:16;
  const uint32_t trail_fields=w(r+0x18c);
  if(w(r+0x16c)||(em1f?w(r+0x170)!=4u:w(r+0x170)!=0u)||w(r+0x148)||p[0x245]!=1||
-    (final_last?(p[0x246]!=2||trail_fields!=2):
+    ((final_last||r704_pair_strip)?(p[0x246]!=2||trail_fields!=2):
      em1f?(p[0x246]!=2||
        (e->native->esps[slot].r703_attack==10?(trail_fields!=0x1903 && trail_fields!=0x1403):
         (trail_fields!=0xf03&&trail_fields!=0x1403))):

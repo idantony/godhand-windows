@@ -3878,6 +3878,18 @@ static int completed_default_evade(const gh_enemy202_move *s)
         completed_registered_motion_call(s,call->start_frame_bits,3,call->flags)&&bound_recovery_row(s,0xec);
 }
 
+/*436120[228-205] ->214EAC: own EC/F0, not MD2's86C.
+ *215374/215984 and215C60 retain this invocation across selection. */
+static int r702_armed_evade_call(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  return s->pending_ai_pc == 0x214de0 && s->substate67_stage >= 243 && s->substate67_stage <= 245 &&
+         r702_armed_owner(s, p) && completed_default_evade(s) && !m->start_frame_bits &&
+         completed_interval_sample(m, p, 1) &&
+         (m->sequence_time >= m->motion.frames ||
+          ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
+}
+
 /* 43DD80[27] selects 24D12C. 24D3FC starts at 0 or 10. The
  * countdown at +608 changes on the following steps. */
 static int r105_rear_square_call(const gh_enemy202_move *s,const uint8_t *p)
@@ -4497,7 +4509,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
         completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u);
     const int registered_evade_return=s->pending_ai_pc==0x214de0&&s->substate67_stage==245&&
-        p[0x1864]<=1&&(r702_md2_evade_return(s,p)||registered_md1_evade_exit(s,p)||(dependency==0x227&&
+        p[0x1864]<=1&&(r702_armed_evade_call(s,p)||r702_md2_evade_return(s,p)||registered_md1_evade_exit(s,p)||(dependency==0x227&&
         ((enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202)||
          registered_balcony_unarmed(s,p))&&completed_default_evade(s)));
     /* Original2357D4 returns the ended default4B call to this same selector. */
@@ -7900,7 +7912,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          (r803_em1c_wide_owner(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
           r402_md0_attack_owner(s, p))) ||
         r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
-        (s->substate67_stage == 109 && stage4_md0_step(s, p)) || r702_step_choice ||
+        (s->substate67_stage == 109 && stage4_md0_step(s, p)) || r702_step_choice || r702_armed_evade_call(s,p) ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          gh_r702_em25_pair(s->runtime.motion)) ||
         (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||
@@ -11329,13 +11341,14 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     const unsigned stage=s->substate67_stage;
     const int r202_escort=r202_escort_evade_owner(s,p);
     const int r702_md2=r702_md2_evade_owner(s,p)&&half(p+0x2f4)==0xa00&&p[0x2f6]<=1&&variant<=1;
+    const int r702_armed=r702_armed_owner(s,p)&&half(p+0x2f4)==0xa00&&p[0x2f6]<=1&&variant==1;
     const int unarmed_evade=(word(p+0x564)==0x200||word(p+0x564)==0x203)&&registered_unarmed_evade(s,p,
         stage==BIND||(!stage&&!p[0x2f6]),stage==RESET||(stage>=5&&stage<=38));
     /* A 20CEE8 refund cannot become 24E524's variant-one recoil by
      * changing the variant byte. Keep the original registered binding. */
     const int restored_approach=opening&&stamp==8&&word(p+0x16c4)==3&&
         !p[0x2f6]&&word(p+0x17ac)==half(p+0x54a)&&(word(p+0x16d0)&~0x400u)==0x24200202u;
-    if (!r702_md2 && !r202_escort && !unarmed_evade &&
+    if (!r702_md2 && !r702_armed && !r202_escort && !unarmed_evade &&
         (restored_approach ||
          (!opening && !arena && !boss && !r104 && !side_em00 && !side_em0f && !side_em27 &&
           !registered_em27 && !released_em02) ||
@@ -11356,7 +11369,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
             gh_enemy_entry_model_is_registered(motion->b.model);
         if(boss&&!variant&&!registered_boss)
             return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!registered_boss&&!registered_em27&&!released_em02&&!unarmed_evade&&!r702_md2)
+        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!registered_boss&&!registered_em27&&!released_em02&&!unarmed_evade&&!r702_md2&&!r702_armed)
             return stop(s,0x276468,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
@@ -11419,6 +11432,18 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         s->substate67_stage=ended||(resistance<=0&&(half(p+0x3ac)&0x10u))?CHOOSE:ROTATE;
     }
     #include "game_enemy_move_r202_escort_evade_tail.inc"
+    if (s->substate67_stage == CHOOSE && r702_armed) {
+      /*436310[228-200] ->215330: beyond3.5 units choose0F/10
+         * from raw bit8 without MT. Otherwise use the original parity
+         * draw and262AA8 below. Do not replace this with MD2's no-draw. */
+      const float distance = number(word(p + 0x618));
+      if (!isfinite(distance))
+        return stop(s, 0x21533c, GH_ACTOR_MOTION_BOUNDS);
+      if (distance > 12.25f) {
+        enemy_decision(p, 0, (word(p + 0x16d4) & 8u) ? 0x10 : 0xf, 0);
+        s->substate67_stage = RESET;
+      }
+    }
     if(s->substate67_stage==CHOOSE&&r104){
         /* The dep0250 tail at 215960 draws only beyond the original radius. */
         const float distance=number(word(p+0x618));
@@ -12949,15 +12974,29 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int alias_node_kick=alias_attack&&(dependency==0x228||gh_r702_plain_binding(&runtime->motion->b))&&profile==7&&
         (s->reaction_resource_offset==0x1fc||
          (gh_r702_plain_binding(&runtime->motion->b)&&bound_recovery_row(s,0x1fc)));
+    /*230B90 selected Give38/39 independently of the existing30 action.
+     * Profile38 keeps262558; profile39 uses2625C8's wide688 box. */
+    const unsigned r704_pair_row = (word(p + 0x16d4) & 0x20000000u) ? 0x3908 : 0x380c;
+    const int r704_pair_box =
+        s->pending_ai_pc == 0x22fae0 && s->substate67_stage == 207 &&
+        gh_enemy_r704_model(runtime->motion->b.model) && word(p + 0x2f4) == 0x11700u && !p[0x17c3] &&
+        profile == (r704_pair_row == 0x3908 ? 0x38u : 0x39u) && word(p + params + 4) == 80 &&
+        word(p + params + 8) == 0x3e && !word(p + params + 12) &&
+        cue == (r704_pair_row == 0x3908 ? 0x123u : 0xf0u) &&
+        registered_motion_invocation(s, 0, 3, 0, 1, 1) &&
+        runtime->motion->motion.offset == word(runtime->entry->resource.bytes + r704_pair_row) &&
+        (runtime->motion->sequence_offset == word(runtime->entry->resource.bytes + r704_pair_row + 4) ||
+         runtime->motion->sequence_offset == word(runtime->entry->resource.bytes + r704_pair_row + 8));
     const int r704_box =
-        profile == 0x38 && s->pending_ai_pc == 0x229d08 && s->substate67_stage == 236 &&
-        gh_enemy_r704_model(runtime->motion->b.model) && half(p + 0x2f4) == 0x3000 &&
-        (p[0x2f6] == 3 || p[0x2f6] == 10) && !p[0x2f7] && !p[0x17c3] && !word(p + 0x744) &&
-        word(p + params + 4) == 40 && word(p + params + 8) == 0x3e && !word(p + params + 12) &&
-        cue == 240 && registered_motion_invocation(s, 0, 3, 0, 1, 1) &&
-        runtime->motion->motion.offset == word(runtime->entry->resource.bytes + 0x37ac) &&
-        (runtime->motion->sequence_offset == word(runtime->entry->resource.bytes + 0x37b0) ||
-         runtime->motion->sequence_offset == word(runtime->entry->resource.bytes + 0x37b4));
+        r704_pair_box ||
+        (profile == 0x38 && s->pending_ai_pc == 0x229d08 && s->substate67_stage == 236 &&
+         gh_enemy_r704_model(runtime->motion->b.model) && half(p + 0x2f4) == 0x3000 &&
+         (p[0x2f6] == 3 || p[0x2f6] == 10) && !p[0x2f7] && !p[0x17c3] && !word(p + 0x744) &&
+         word(p + params + 4) == 40 && word(p + params + 8) == 0x3e && !word(p + params + 12) &&
+         cue == 240 && registered_motion_invocation(s, 0, 3, 0, 1, 1) &&
+         runtime->motion->motion.offset == word(runtime->entry->resource.bytes + 0x37ac) &&
+         (runtime->motion->sequence_offset == word(runtime->entry->resource.bytes + 0x37b0) ||
+          runtime->motion->sequence_offset == word(runtime->entry->resource.bytes + 0x37b4)));
     const int r702_em24_kick =
         profile == 8 && half(p + 0x2f4) == 0x1500 && p[0x2f6] == 1 && !p[0x2f7] &&
         r702_em24_attack_pair(s, p) &&
@@ -13093,7 +13132,8 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     if (r704_box) {
       /*443FF0[38]->262558:688 box offset(0,0,2),size(1,2,1).
          * This arm never substitutes an actor node or scales its offset. */
-      const float offset[3] = {0, 0, 2}, size[3] = {1, 2, 1};
+      const int wide=r704_pair_box&&profile==0x39;
+      const float offset[3]={0,wide?height:0,2},size[3]={wide?4.0f:1.0f,2,wide?2.0f:1.0f};
       if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
         return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
       put_half(give[3].bytes + 0x46, (uint16_t)word(p + params + 8));
@@ -18223,7 +18263,19 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
     const gh_actor_motion *motion=s->runtime.motion;
     if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t handle,pc=0;
+    /* 271D5C is synchronous. Publish its exact Take19 producer only for
+     * this invocation; a prepared voice captures its own resource epoch. */
+    gh_enemy_entry *entry = s->runtime.entry;
+    const int critical = request && !request->bank && request->program == 1 && entry &&
+                         s->damage.phase == 17 && s->damage.reacted && s->damage.effect == 0x19 &&
+                         entry->b.work && (entry->b.work->room == 0x702 || entry->b.work->room == 0x703);
+    const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
+    if (critical && previous && previous != s)
+      return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+    if (critical)
+      entry->reaction_move = s;
     gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,request,&handle,&pc);
+    if(critical)entry->reaction_move=previous;
     return status?stop(s,pc?pc:0x2cba48,status):GH_ACTOR_MOTION_OK;
 }
 
