@@ -1,6 +1,24 @@
 # God Hand — active native source-port checkpoint
 
-## Active room tests, source bf609883
+## Boss retirement tests, source e2b302e0
+
+The frozen revision passed 561 standard tests, 23 optional tests and all
+11 Windows targets. The fresh-profile GPU run won the opening fight.
+The private CPU route from R200 used no pre-marked placements. In R703
+and R804 it reduced boss HP to one, then issued normal attacks. R703
+entered R701 after the defeat. R804 used a scripted exit. The route
+skipped the R702 trigger and forced a live R704 result. All 30 door
+callbacks succeeded and R100 became active at tick 34,970.
+
+Prioritize the R704 split, fall and exit, the R702 waves, and the R804
+post-fight trigger. Recheck a second R703 attack order at 00245A18.
+Use the room checkpoint to exercise each branch independently. Compare
+the actor state, input and RNG at the first divergence before porting
+a fix back to the long run. Keep a separate fresh-profile Windows test.
+For new shared motion guards, run the short-actor boundary test as well
+as the real enemy fixture. The same function accepts shorter objects.
+
+## Historical room tests, source bf609883
 
 * The previous full build at 4647061d passed 549 standard and 23 optional
   tests and 11 Windows target checks. The assisted Stage 2 replay reached

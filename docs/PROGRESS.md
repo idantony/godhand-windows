@@ -5,6 +5,51 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="boss-retirement"></a>
+## 2026-12-22 · Boss retirement / 首领退场
+
+Revision `e2b302e0` passed 561 standard tests, 23 optional tests and all 11
+Windows build checks. The muted Windows QA build loaded a fresh profile and
+played recorded controller input. Both enemies in the opening fight were down
+by scene frame 3,315. The run continued for 4,350 frames and ended with 98 HP.
+
+The CPU replay below ran without rendering from a private R200 checkpoint.
+It required one forced boss result, down from two on the previous route.
+
+| Room / 房间 | Test setup / 测试设置 | Observation / 结果 |
+| --- | --- | --- |
+| R703 | 4,000 → 1 HP at tick 25,120 / 第 25,120 帧调血 | 0 HP at 25,401 after attack input, R701 active at 25,637 / 出拳后第 25,401 帧归零，第 25,637 帧进入 R701 |
+| R704 | Forced result after 3 frames / 3 帧后强制结算 | Boss suspended at 4,382 HP / 暂停时首领还剩 4,382 点生命 |
+| R804 | 2,714 → 1 HP at tick 26,572 / 第 26,572 帧调血 | 0 HP at 26,842, scripted exit / 第 26,842 帧归零，使用脚本切房 |
+
+All 30 door callbacks succeeded. After the ending the player returned to
+active R100 on tick 34,970 with 100 HP. Idle playback ended at tick 37,690
+with zero HP. Assists included positioning, health and attack changes, room
+jumps, bypassing the R702 trigger and shortcuts for events, effects, audio and
+credits. R804 used a player HP lock. Two separate tests there reached zero boss
+HP at ticks 1,046 and 1,054. One used
+scripted exits after a wall impact and the other remained in the room.
+A different R703 attack pattern stopped at `00245A18`. Full-health boss fights
+and continuous presented play remain open.
+
+The motion code now checks actor size before reading the enemy mirror flag.
+A regression test places a short actor next to an inaccessible memory page.
+
+版本 `e2b302e0` 通过了 561 项常规测试、23 项可选测试和 11 个 Windows 构建检查。
+静音的 Windows 测试版从空白存档启动，使用录制的手柄输入。开场两名敌人在
+第 3,315 个场景帧时均已倒下，继续运行 4,350 帧后玩家剩 98 点生命。
+
+上表的长流程从 R200 检查点开始，关闭了画面显示。强制结算的首领战从上次的两场
+减为一场。30 次开门回调均成功。经过结局后，第 34,970 帧回到可操作的 R100，
+此时玩家有 100 点生命，待机至第 37,690 帧时生命归零。测试使用了定位、调血、
+攻击控制和跳房，绕过 R702 战斗触发区，并简化了部分事件、特效、声音和片尾流程。
+R804 启用了玩家锁血。两次独立测试分别于第 1,046 帧和第 1,054 帧将首领生命打到零。
+一次在撞墙倒地后用脚本切房，另一次留在原房间。
+另一种 R703 出招顺序仍会在 `00245A18` 停止。满血首领战和全程有画面的普通操作仍待验证。
+
+动作代码现在会先核对物件大小，再读取敌人的镜像标记。新增回归测试把较小的物件放在
+不可访问的内存页前，确保越界读取能被发现。
+
 <a id="combat-retries"></a>
 ## 2026-12-22 · Combat and retries / 战斗与重试
 

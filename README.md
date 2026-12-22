@@ -10,11 +10,11 @@ the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
-Separate tests recorded four player deaths followed by retries in R703 and
-two complete retries in R804. An assisted CPU run from R200 reached the
-ending and returned to R100. It forced two boss results and skipped fights.
-Continuous ordinary play remains unverified.
-[Combat tests and route limits](docs/PROGRESS.md#combat-retries)
+In a separate CPU replay, an attack took the R703 boss from 1 HP to zero.
+The native death sequence then led into R701. The test had reduced the
+boss from 4,000 HP to 1. It still forced the R704 result and skipped fights
+on the way to the ending. Continuous ordinary play remains unverified.
+[Combat results and test assists](docs/PROGRESS.md#boss-retirement)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -719,10 +719,10 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
-独立测试中，玩家在 R703 死亡后成功重试 4 次，在 R804 成功重试 2 次。
-另一趟无画面辅助测试从 R200 到达结局并返回 R100，期间强制结算两场首领战，
-还跳过了部分战斗。普通操作连续通关仍待验证。
-[战斗测试和路线限制](docs/PROGRESS.md#combat-retries)
+在独立的无画面回放中，测试先把 R703 首领的生命从 4,000 调到 1，
+随后玩家出拳将其打倒，游戏执行死亡流程并进入 R701。
+到达结局的路上仍强制结算了 R704，也跳过了部分战斗。普通操作连续通关仍待验证。
+[战斗结果和测试辅助](docs/PROGRESS.md#boss-retirement)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

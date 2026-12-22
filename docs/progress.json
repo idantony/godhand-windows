@@ -2,6 +2,145 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T06:46:25.210505+00:00",
+    "full_verification_source": "e2b302e0f81303e580d4cd532a092e4ededc3800",
+    "replay_source": "e2b302e0f81303e580d4cd532a092e4ededc3800",
+    "native_tests_passed": 561,
+    "native_steps_passed": 1615,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 584,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "The opening on GPU and the CPU runs share a source revision. Only the CPU runs use encounter assists.",
+    "ordinary_new_game": "The Windows QA build used a fresh profile and recorded controller input. Both opening enemies fell. The run stayed in R100. Continuous ordinary play remains unverified.",
+    "assisted_route": {
+      "start": "R200 checkpoint",
+      "premarked_room_rows": 0,
+      "masked_by_room": {},
+      "previous_premarked_room_rows": 0,
+      "observed_enemy_stamps": {
+        "R206": 9,
+        "R400": 7,
+        "R402": 14,
+        "R405": 8,
+        "R407": 5,
+        "R408": 2,
+        "R409": 0,
+        "R500": 7,
+        "R501": 1,
+        "R503": 7,
+        "R505": 0,
+        "R506": 2,
+        "R507": 6,
+        "R508": 10,
+        "R600": 14,
+        "R601": 16,
+        "R603": 5,
+        "R604": 6,
+        "R605": 1,
+        "R606": 18,
+        "R607": 10,
+        "R608": 6,
+        "R700": 5,
+        "R701": 5,
+        "R702": 0,
+        "R703": 1,
+        "R704": 1,
+        "R802": 9,
+        "R803": 3,
+        "R804": 1,
+        "R805": 0
+      },
+      "consecutive_zero_hp": 15,
+      "last_two_zero_hp_ticks": [
+        31075,
+        34198
+      ],
+      "cap": 37690,
+      "final_room": "R100",
+      "final_frontier": "00000000",
+      "presentation": false,
+      "assistance": [
+        "recorded controls, positioning and warps",
+        "HP, enemy timing, rank and attack controls",
+        "event and gate shortcuts, R703 boss HP set to 1 before attack input, forced result with suspended live boss in R704",
+        "skipped bombs, selected audio and effects, ending and credits shortcuts",
+        "low HP for two R400 opponents and a shortened R702 visit",
+        "direct room jumps including R605 and R803",
+        "R702 battle trigger bypassed, R804 boss HP reduced with player HP lock enabled, scripted exit after zero HP"
+      ],
+      "return_to_active_r100_tick": 34970,
+      "return_hp": 100,
+      "hp_after_idle_at_cap": 0,
+      "door_callbacks": 30,
+      "rejected_or_missing_door_callbacks": 0,
+      "forced_live_finishes": [
+        {
+          "room": "R704",
+          "frames": 3,
+          "hp": 4382,
+          "state": "00010600"
+        }
+      ],
+      "boss_hp_reductions": [
+        {
+          "room": "R703",
+          "before": 4000,
+          "applied": 1,
+          "observed_tick": 25120,
+          "zero_tick": 25401
+        },
+        {
+          "room": "R804",
+          "before": 2714,
+          "applied": 1,
+          "observed_tick": 26572,
+          "zero_tick": 26842
+        }
+      ],
+      "r701_active_tick": 25637
+    },
+    "focused_checks": {
+      "boss_hp_reductions": [
+        {
+          "room": "R804",
+          "before": 2702,
+          "applied": 1,
+          "observed_tick": 736,
+          "zero_tick": 1046,
+          "door_callbacks": 2
+        },
+        {
+          "room": "R804",
+          "before": 2700,
+          "applied": 1,
+          "observed_tick": 736,
+          "zero_tick": 1054,
+          "door_callbacks": 0
+        }
+      ],
+      "input": "recorded controls with locked player HP and reduced boss HP",
+      "limits": "First run used scripted exits after the knockout. Second stayed in R804."
+    },
+    "gpu_opening": {
+      "room": "R100",
+      "ticks": 7842,
+      "presented_scene_frames": 7665,
+      "victory_scene": 3315,
+      "post_victory_frames": 4350,
+      "final_player_hp": 98,
+      "muted": true,
+      "hidden": true,
+      "input": "recorded controller",
+      "profile": "fresh"
+    }
+  },
+  "milestone_55cc3af9": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T04:58:29.485122+00:00",
     "full_verification_source": "55cc3af9296b38b52a77cc5c55c539a5bb05a518",
     "replay_source": "55cc3af9296b38b52a77cc5c55c539a5bb05a518",
