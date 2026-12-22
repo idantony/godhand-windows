@@ -9,12 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**The Windows build rendered the opening fight and ran for 4,350 more frames after victory.**
-It used recorded controller input on a fresh profile. A separate assisted CPU
-run from R200 reached the ending and returned to R100 with 100 HP. It pre-marked
-three enemies as defeated, down from 18, and used HP controls and room and event skips.
+**The Windows build renders the opening fight and accepts controller input.**
+Separate tests recorded four player deaths followed by retries in R703 and
+two complete retries in R804. An assisted CPU run from R200 reached the
+ending and returned to R100. It forced two boss results and skipped fights.
 Continuous ordinary play remains unverified.
-[Opening fight and assisted route](docs/PROGRESS.md#opening-and-route)
+[Combat tests and route limits](docs/PROGRESS.md#combat-retries)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -718,11 +718,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**Windows 版已渲染开场战斗，获胜后又运行了 4,350 帧。**
-这次测试用了空白存档和录制的手柄输入。另一次无画面辅助回放从 R200 到达结局，
-以 100 点生命返回 R100。预设击败从 18 条降到 3 条，仍用了调血、切房和跳事件。
-普通操作连续通关仍待验证。
-[开场战斗和辅助回放](docs/PROGRESS.md#opening-and-route)
+**Windows 版能渲染开场战斗并响应手柄输入。**
+独立测试中，玩家在 R703 死亡后成功重试 4 次，在 R804 成功重试 2 次。
+另一趟无画面辅助测试从 R200 到达结局并返回 R100，期间强制结算两场首领战，
+还跳过了部分战斗。普通操作连续通关仍待验证。
+[战斗测试和路线限制](docs/PROGRESS.md#combat-retries)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

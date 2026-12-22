@@ -5,6 +5,46 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="combat-retries"></a>
+## 2026-12-22 · Combat and retries / 战斗与重试
+
+Revision `55cc3af9` passed 559 standard tests, 23 optional tests and all
+11 Windows build checks. With a fresh profile and recorded controller input,
+the muted Windows QA build rendered the R100 opening fight, defeated both
+enemies by scene frame 3,315 and continued for 4,350 frames. The player
+finished this test with 98 HP.
+
+Separate CPU tests locked player HP to observe repeated hits, then reduced it
+to 1 before a hit to exercise death and retry. A retry counts only after a
+same-room reload with a new enemy instance and restored player HP.
+
+| Room / 房间 | Hits with HP locked / 锁血命中 | HP fell to zero / 生命归零 | Completed retries / 完整重试 |
+| --- | ---: | ---: | ---: |
+| R703 | 17 | 4 | 4 |
+| R804 | 6 | 3 | 2 |
+
+The assisted CPU route from R200 no longer marks enemies defeated before room
+entry. It still skips the R702 trigger, suspends live bosses in R703 and R704
+after three frames and forces their results at 4,000 and 4,359 HP. It leaves
+R804 early. The 30 door callbacks succeeded. The run passed the ending and
+returned to active R100 at tick 33,907 with 100 HP. After idling, the player
+had 0 HP at tick 37,690. This route uses positioning, HP and attack controls,
+room and event skips, and shortcuts for audio, effects and credits. Ordinary
+continuous play, rendering and sound across the full game remain unverified.
+
+版本 `55cc3af9` 通过 559 项常规测试、23 项可选测试和 11 项 Windows 构建检查。
+静音的 Windows 测试版从空白存档开始，按录制的手柄输入完成 R100 开场战斗。
+第 3,315 个场景帧时两名敌人均已倒下，之后又运行了 4,350 帧，玩家剩 98 点生命。
+
+上表来自独立的无画面测试。先锁定玩家生命观察连续受击，再在命中前调到 1 点以触发死亡。
+只有原房间重新加载、敌人实例更新且玩家恢复生命才计作完整重试。
+
+从 R200 开始的辅助路线已去掉全部进房前的预设击败。途中仍绕过了 R702 战斗触发区，
+并在 R703、R704 各运行三帧后暂停仍存活的首领，强制结算。两名首领分别剩 4,000 和
+4,359 点生命。R804 提前切房。30 次门回调均成功，经过结局后于第 33,907 帧返回
+R100，此时玩家有 100 点生命，待机至第 37,690 帧时生命归零。这趟回放使用定位、调血、
+攻击控制、切房和跳事件，也简化了部分声音、特效和片尾流程。全程普通操作、画面和声音仍待验证。
+
 <a id="opening-and-route"></a>
 ## 2026-12-22 · Opening fight and assisted route / 开场战斗与辅助回放
 
