@@ -856,7 +856,7 @@ static int r804_recoil_effect_birth(const gh_actor_model *model, const gh_title_
   if (!m || m->b.model != model || !actor || model->root.bytes != actor->bytes ||
       (!gh_r804_lethal_recoil_binding(&m->b) && !gh_em1f_recoil_binding(&m->b) &&
        !gh_r702_armed_binding(&m->b) && !gh_r702_plain_binding(&m->b) && !gh_r702_em25_binding(&m->b) &&
-       !gh_r702_em24_binding(&m->b)) ||
+       !gh_r702_em24_binding(&m->b) && !gh_r702_em09_binding(&m->b)) ||
       actor->bytes[0x2f6] || !model->parts_ready || !model->part_count ||
       model->part_count != model->parts_allocated || !m->bound || !m->complete || !m->sequence_valid ||
       !m->original_call.complete || !m->original_call.release_previous || m->original_call.model != model ||
@@ -6890,9 +6890,12 @@ static int r804_recoil_effect_emitter(const gh_effect_emitter_view *v, unsigned 
 {
   const emitter_metadata *m = emitter_creator_record(v);
   const gh_actor_motion *motion = v->model ? v->model->motion_owner : NULL;
- if(!m||m->arena_md2_recoil!=(index==2?3:2)||!v->model||!motion||motion->b.model!=v->model||
+  if (!m || m->arena_md2_recoil != (index == 2 ? 3 : 2) || !v->model || !motion ||
+      motion->b.model != v->model ||
       (!gh_r804_entry_binding(&motion->b) && !gh_em1f_recoil_effect_resource(v->model) &&
-       !gh_r702_armed_binding(&motion->b) && !gh_r702_plain_binding(&motion->b) && !gh_r702_em25_binding(&motion->b) && !gh_r702_em24_binding(&motion->b)) ||
+       !gh_r702_armed_binding(&motion->b) && !gh_r702_plain_binding(&motion->b) &&
+       !gh_r702_em25_binding(&motion->b) && !gh_r702_em24_binding(&motion->b) &&
+       !gh_r702_em09_binding(&motion->b)) ||
       v->model->root.bytes != v->actor->bytes || v->part != v->model->parts || v->payload[0x1ec] ||
       (w(v->payload + 0x1e8) & ~0x80u))
     return 0;

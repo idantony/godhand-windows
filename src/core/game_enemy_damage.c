@@ -7723,6 +7723,7 @@ static int r101_carrier_brace_scenery(const gh_enemy_actor *enemy,const uint8_t 
 }
 
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r702_take19_wall.h"
 #include "game_enemy_damage_r702_armed_body.inc"
 #include "game_enemy_damage_r702_armed_body_retained.inc"
 /*262750's falling body Give survives the sender's HP debit. Both typed
@@ -7797,6 +7798,8 @@ int gh_enemy_r702_em24_body_death_entry(const gh_enemy_actor *enemy)
   return enemy && !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) &&
          r702_em24_falling_body_take(enemy, &enemy->hitareas.units[0], source);
 }
+
+#include "game_enemy_damage_r702_dead_fall_body.inc"
 
 static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry, const gh_hitarea_object *body, gh_enemy_actor *enemy,
@@ -7945,8 +7948,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int r206_body=r206_jump_body_take(enemy,body,source);
     const int r702_armed_body=r702_armed6c_body_take(enemy,body,source);
     const int r702_body=r702_em24_falling_body_take(enemy,body,source)||r702_armed_body;
-    const int recoil = r702_body || r206_body || body_recoil || landed_counter || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
-        r200_heavy_recoil_collateral(call,enemy,source,power)));
+    const int r702_dead_fall = r702_dead_fall_body_take(enemy, body, source, player);
+    const int recoil = r702_dead_fall || r702_body || r206_body || body_recoil || landed_counter ||
+                       (enemy && (r103_heavy_recoil_collateral(enemy, source, power) ||
+                                  r200_heavy_recoil_collateral(call, enemy, source, power)));
     const int arena_counter = recoil || arena_charge || (enemy && r103_counter_collateral(enemy,source,power));
     const int recoil_body=source_kind==0x202&&source!=player&&registered_r102_recoil_take(enemy,body,source);
     const int protected_body=recoil_body&&word(p+0x564)==0x20a&&(word(p+0x16d0)&0x1000u);
@@ -7997,11 +8002,11 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int devil_recoil=!enemy&&r100_devils_stamp10_recoil(entry,body,source)&&
         (call->phase||(!receiver_state&&p[0x2f6]==1&&!p[0x2f7]&&rank==5));
     const uint32_t source_vtable = om307 ? 0x423608u : catapult ? 0x428c20u : grenade ? 0x4282f0u : barrel ? 0x423e48u :
-        source_kind == 0x202 || arena_counter || r206_body ? 0x4479c8u : devil_contact ? 0x4290c8u : scenery_hit_vtable(source_kind);
+        source_kind == 0x202 || arena_counter || r206_body || r702_dead_fall ? 0x4479c8u : devil_contact ? 0x4290c8u : scenery_hit_vtable(source_kind);
     if ((effect != 0x2e && !charge_body && !explosive && !catapult && !om307) || !source_vtable || source->original_vtable214 != source_vtable ||
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
-        (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult && !r206_body) ||
+        (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult && !r206_body && !r702_dead_fall) ||
           (!explosive && !catapult && !recoil && !arena_charge && !crossfire && !west_em0a && !registered_om307 && !protected_body && !slide_body && !carrier_scenery && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
         return guarded_damage_stop(frontier,0x20a178,"environment_hit.source_or_receiver",
@@ -8011,7 +8016,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!side_bump&&!standing_body&&!body_recoil)))
             return guarded_damage_stop(frontier,0x20a178,"environment_hit.body_source",
                 __func__,__LINE__,call,entry,body,source,player,rank);
-    } else if (power && !r206_body && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
+    } else if (power && !r206_body && !r702_dead_fall && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
         return stop(frontier, 0x20a178);
     }
 

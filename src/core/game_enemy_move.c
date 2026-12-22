@@ -1631,9 +1631,12 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             /* 445080 and 445084 both return at 268770 without an EST. */
             /* 445180 and 445190 dispatch straight to 268770. The
              * scripted EM50 sharing EM60's model still uses its own key. */
-            const int late_no_light=(dependency==0x260||dependency==0x264)&&
-                actor->entry->request.dependency_kind==dependency&&
-                gh_late_boss_placement(&actor->entry->request,work->room);
+            /*4451E4 =445000[279-200] also returns268770 directly.
+             * 2686A4 still writes100 before dispatch, including the retained
+             * EM79 body after250770; no CORE58 emitter is created. */
+            const int late_no_light = (dependency == 0x260 || dependency == 0x264 || dependency == 0x279) &&
+                                      actor->entry->request.dependency_kind == dependency &&
+                                      gh_late_boss_placement(&actor->entry->request, work->room);
             /* The R702 final EM09 uses 445000[209-200] ->268770,
              * with no attached ambient effect. */
             const int r702_no_light = work->room == 0x702 && dependency == 0x209 &&
@@ -4621,7 +4624,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x1fc0) &&
         stride_wrapped(return_motion, p, return_motion->motion.frames);
     const int r702_chase_return =
-        s->pending_ai_pc == 0x213ea8 && gh_r702_native_binding(&return_motion->b) &&
+        s->pending_ai_pc == 0x213ea8 &&
+        (gh_r702_native_binding(&return_motion->b) || gh_r702_em09_binding(&return_motion->b)) &&
         registered_stage6_owner(s, p) && !(enemy->entry.request.flags & 1u) && positive_hp(p) &&
         p[0x17c3] <= 1 && p[0x1864] <= 1 && !s->runtime.timers->held && !s->runtime.timers->loose &&
         !word(p + 0x6ec) && !word(p + 0x6f0) &&

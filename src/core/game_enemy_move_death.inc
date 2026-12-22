@@ -46,9 +46,9 @@ static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   if(r702_body_death_owner(s,p))return 1;
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
-      s->runtime.entry->object.view.bytes != p || !gh_r702_native_binding(&s->runtime.motion->b) ||
+      s->runtime.entry->object.view.bytes != p || (!gh_r702_native_binding(&s->runtime.motion->b)&&!gh_r702_em09_binding(&s->runtime.motion->b)) ||
       (!gh_r702_armed_binding(&s->runtime.motion->b) && !gh_r702_plain_binding(&s->runtime.motion->b) &&
-       !gh_r702_em25_binding(&s->runtime.motion->b) && !gh_r702_em24_binding(&s->runtime.motion->b)) ||
+       !gh_r702_em25_binding(&s->runtime.motion->b) && !gh_r702_em24_binding(&s->runtime.motion->b) && !gh_r702_em09_binding(&s->runtime.motion->b)) ||
       !gh_enemy_late_boss_19_retained(s->enemy, s->player) || p[0x2f7] ||
       (half(p + 0x2f4) != 0x102 && half(p + 0x2f4) != 0x202) || invalid_registered_motion_witness(s))
     return 0;
@@ -123,7 +123,9 @@ static int late19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   /*25F1F0 releases the terminal C1 before ordinary alpha/timer fade.
   * The native producer receipt and exact terminal death row survive. */
   const gh_actor_motion *m = s->runtime.motion;
-  if (half(p + 0x2f4) == 0x202 && p[0x2f6] >= 1 && p[0x2f6] <= 4 && !(word(p + 0x16d4) & 0x1000u) &&
+  /* Phase0 is the released25F1F0 corpse while2923E8 is still selecting
+   * its item. The original increments phase only after that call returns. */
+  if (half(p + 0x2f4) == 0x202 && p[0x2f6] <= 4 && !(word(p + 0x16d4) & 0x1000u) &&
       p[0x531] == 0xff && (half(p + 0x62c) & 4u) && !m->original_call.complete &&
       m->flags == 2u * p[0x17c3] && !m->start_frame_bits && m->blend_frames == 5 && m->bound &&
       m->complete && m->sequence_valid && half(p + 0x434) == m->flags && p[0x436] &&
@@ -343,16 +345,33 @@ static int r702_take19_authored_currency(const gh_enemy202_move *s, const uint8_
 {
   return r702_take19_corpse(s, p) &&
          (gh_r702_armed_binding(&s->runtime.motion->b) ||
-          /* The native24D stamp10 retains its authored3C3 currency;
-           * it is not a held weapon. Keep the completed body-death proof. */
-          (s->runtime.entry->request.entry_number == 10 && gh_r702_em25_binding(&s->runtime.motion->b) &&
-           r702_body_death_owner(s, p))) &&
+          /* Stamp10's authored TXE24D currency is independent of the last
+           * damage source. The outer corpse certificate already proves either
+           * the retained playerTake19 or the separately captured Give2E death. */
+          (s->runtime.entry->request.entry_number == 10 && word(p + 0x564) == 0x24d &&
+           gh_r702_em25_binding(&s->runtime.motion->b))) &&
          s->enemy->entry.exchange_item == 0x3c3 && gh_enemy_entry_has_exchange_item(&s->enemy->entry) &&
          word(p + 0x560) == 0x3c3;
 }
 
 static int registered_default_drop_owner(const gh_enemy202_move *s)
 {
+  /* An ordinary0202 primary21F has no1000 bit. Its released corpse
+   * still runs292650 with exactly the same
+   * original lottery; retain its lethal source and released terminal C1. */
+  if (s && s->enemy && s->stage == 8 && s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25f1f0 &&
+      s->death_phase == 1 && s->runtime.entry == &s->enemy->entry &&
+      s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+      s->runtime.entry->b.work && s->runtime.entry->b.work->room == 0x703 &&
+      s->runtime.entry->request.object_kind == 0x21f && s->runtime.entry->object.view.bytes &&
+      word(s->runtime.entry->object.view.bytes + 0x2f4) == 0x202u &&
+      (word(s->runtime.entry->object.view.bytes + 0x16d4) & 0x101002u) == 2u) {
+    const uint8_t *p = s->runtime.entry->object.view.bytes;
+    return p && s->runtime.entry->object.view.alias_f0 && word(p + 0x2f4) == 0x202u &&
+           (word(p + 0x16d4) & 0x101002u) == 2u && word(p + 0x560) == 0xffffu && late19_death_owner(s, p) &&
+           !s->runtime.motion->original_call.complete && p[0x531] == 0xff && (half(p + 0x62c) & 4u);
+  }
+
   if (s && s->enemy && r702_take19_corpse(s, s->enemy->entry.object.view.bytes)) {
     const gh_enemy_entry *e = &s->enemy->entry;
     const uint8_t *p = e->object.view.bytes;
@@ -1208,7 +1227,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const size_t required = r70219 && gh_r702_em24_binding(&motion->b)   ? 0x17c0
+            const size_t required = r70219 && (gh_r702_em24_binding(&motion->b)||gh_r702_em09_binding(&motion->b))   ? 0x17c0
                                     : r70219 && gh_r702_em25_binding(&motion->b) ? 0x13a0
                                     : em65                                       ? 0x3820
                                     : late19         ? (word(p + 0x564) == 0x21f ? 0x17c0 : 0xb4c)
@@ -1219,7 +1238,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x25ed00,GH_ACTOR_MOTION_BOUNDS);
-            if (r70219 && gh_r702_em24_binding(&motion->b)) {
+            if (r70219 && (gh_r702_em24_binding(&motion->b)||gh_r702_em09_binding(&motion->b))) {
               /*443CA0[224-205]=25EF9C: the sampled200 bit, no draw. */
               s->reaction_resource_offset = (half(p + 0x3ac) & 0x200u) ? 0x17b8 : 0x17b0;
             } else if (em65) {

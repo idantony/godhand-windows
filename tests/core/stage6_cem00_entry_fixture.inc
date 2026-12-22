@@ -2,6 +2,7 @@
  * Tests native cEm00 construction/Init and scoped shutdown, not room Move. */
 #include "stage6_home_fixture.inc"
 #include "r702_idle_fixture.inc"
+#include "r702_em25_authored_currency_fixture.inc"
 #include "r601_shield93_fixture.inc"
 #include "r702_room_effect_fixture.inc"
 
@@ -512,6 +513,7 @@ static void verify_stage6_cem00_entries(gh_disc *disc,const gh_enemy_actor_bindi
 #endif
      if (target!=0x607 && !em25_wave && target != 0x700 && target != 0x701) verify_stage6_home(actor, &bundle, &room, elf, elf_bytes);
      if(target==0x702)verify_r702_idle(actor,&bundle,&room,elf,elf_bytes);
+     if(target==0x702&&request.entry_number==10)verify_r702_em25_authored_currency(actor);
      if ((request.flags & 255u) == 8) {
        gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon_runtime(&actor->timers);
        C(held && held->weapon && held->weapon->kind == 0x366);

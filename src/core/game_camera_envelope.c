@@ -1,5 +1,8 @@
 #include "game_camera_envelope.h"
+#include "game_enemy_entry.h"
+#include "game_enemy_em1f_clone.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_em1f_clone.h"
 #include "sdk_rotation_trig.h"
 #include "id_layout_rotation.h"
 #include <string.h>
@@ -71,10 +74,43 @@ static int enemy_camera_method(const gh_player_target_bindings *targets,
 /* 2022D0 copies the placement into 1634..1651. Recover the same
  * identity used by the cEm00 factory and verify the actual +68 method
  * before following an additional enemy class. */
+/*260890 children have dynamic stampFF/appearance18..22, not an EMS
+ * placement. Resolve the actual native owner before following214+68.
+ * A scalar copy returned by the resolver retains that canonical view. */
+static int em1f_camera_target(const gh_player_target_bindings *targets, const gh_title_player_view *target,
+                              const gh_actor_model *player)
+{
+  const gh_room_pools *pools = targets ? targets->pools : NULL;
+  if (!pools || !pools->initialized || !pools->objects || pools->object_slots > pools->object_capacity ||
+      !player || !player->work || player->work->room != 0x703 || player->pools != pools || !target ||
+      !target->bytes)
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *row = pools->objects + i;
+    if (row->kind != GH_ROOM_OBJECT_ENEMY || !row->object || !row->owner || !row->handle)
+      continue;
+    const gh_game_title_player *object = row->object;
+    if (object->view.bytes != target->bytes)
+      continue;
+    const gh_enemy_entry *e = row->owner;
+    if (object != &e->object || e->handle != row->handle || e->b.pools != pools ||
+        e->b.work != player->work || (targets->init && e->b.init != targets->init) ||
+        target->size != object->view.size || target->alias_f0 != object->view.alias_f0 ||
+        target->original_vtable214 != object->view.original_vtable214)
+      return 0;
+    const gh_actor_model *model = &e->initialize.model.model;
+    return model->root.bytes == target->bytes &&
+           (gh_enemy_entry_is_em1f_primary(e) || gh_enemy_entry_model_is_em1f_clone(model));
+  }
+  return 0;
+}
+
 static int placed_enemy_target(const gh_player_target_bindings *targets,
  const gh_title_player_view *target,const gh_actor_model *player,unsigned kind)
 {
  if(!player||!player->work||!enemy_camera_method(targets,target))return 0;
+ if(player->work->room==0x703&&kind==0x21f)
+  return em1f_camera_target(targets,target,player);
  const uint8_t *p=target->bytes;
  const gh_enemy_request request={.object_kind=kind,.flags=word(p+0x1644),
     .dependency_kind=word(p+0x1648),.dependency_flags=word(p+0x164c),

@@ -1,4 +1,5 @@
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_em25.h"
 /* The unarmed201 placements retain their own rest, turn or6B/6C C1.
  * State eligibility is checked independently before the real Take debit. */
@@ -66,6 +67,17 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
   const gh_actor_model *model = &e->initialize.model.model;
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = e->object.view.bytes;
+  /* The last original EMS is EM09, not EM1E. A02 keeps3418 at blend0. */
+  if (gh_r702_em09_binding(&m->b)) {
+    return p && e->object.view.size >= 0x1978 && m->b.model == model && model->motion_owner == m &&
+           !p[0x622] && p[0x17b8] == 2 && p[0x17bd] >= 1 && p[0x17bd] <= 2 && !p[0x17c3] &&
+           owned_reaction_invocation(enemy) && !m->start_frame_bits && !m->flags && !m->blend_frames &&
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3418) && !word(p + 0x6e4) &&
+           !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) &&
+           !word(p + 0x704) && !word(p + 0x708) && !enemy->timers.held && !enemy->timers.loose &&
+           !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+           !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage;
+  }
   if (!p || e->object.view.size < 0x1978 || m->b.model != model || model->motion_owner != m ||
       !gh_r702_native_binding(&m->b) || p[0x622] ||
       p[0x17b8] !=
@@ -141,6 +153,7 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes, *r = enemy->entry.resource.bytes;
   const gh_actor_motion *m = &enemy->motion.motion;
+  if(gh_r702_em09_binding(&m->b))return word(p+0x2f4)==0x00010100u;
   if (gh_r702_em1e19_locomotion(m, p))
     return 1;
   if (gh_r702_em25_binding(&m->b) && word(p + 0x2f4) == 0x01014b00u)
@@ -192,7 +205,7 @@ static int gh_r702_19_packet(const gh_enemy_actor *enemy, const gh_title_player_
   if (!gh_r702_19_receiver(enemy) || !player || !player->bytes || player->size < 0x15f8)
     return 0;
   const gh_hitarea_object *b = &enemy->hitareas.units[0];
-  return registered_player_take(enemy, b, player, 0x21e) && word(player->bytes + 0x5e8) == 37 &&
+  return registered_player_take(enemy, b, player,gh_r702_em09_binding(&enemy->motion.motion.b)?0x209:0x21e) && word(player->bytes + 0x5e8) == 37 &&
          half(b->bytes + 0x46) == 0x19 && half(b->bytes + 0x44) == 10 && word(b->bytes + 0x4c) == 10;
 }
 static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_view *player)

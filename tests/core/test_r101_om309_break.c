@@ -126,7 +126,7 @@ static void verify_registered_lottery(gh_om_factory *factory,gh_om_object *objec
   CHECK(!gh_om_frame_bind_runtime(&frame,&bound));
   const unsigned kind=object->source.type;
   const gh_object_move_request request={.handle=object->handle,
-      .original_entry=kind==0x30b?0x18d160:kind==0x30c?0x18df18:0x18b568,.actor=object->view};
+      .original_entry=kind==0x301?0x186c58:kind==0x30b?0x18d160:kind==0x30c?0x18df18:0x18b568,.actor=object->view};
   if(seed==1){
    uint32_t frontier=0;
    gh_game_mt prefix=init->random;
@@ -174,6 +174,8 @@ static void verify_registered_lottery(gh_om_factory *factory,gh_om_object *objec
 static int verify(int argc,char **argv,uint16_t kind)
 {
  const int cylinder=kind==0x30b||kind==0x30c;
+ const int barrel=kind==0x301;
+ const uint16_t room_id=barrel?0x702:0x101;
  const uint32_t vtable=kind==0x30b?0x4239c8:0x423ab8;
  CHECK(argc==3);
  FILE *file=fopen(argv[2],"rb");
@@ -185,8 +187,8 @@ static int verify(int argc,char **argv,uint16_t kind)
  gh_disc *disc;
  CHECK(!gh_disc_open(argv[1],&disc));
  size_t room_size,resource_size;
- uint8_t *room_data=load(disc,"st1/r101.dat",&room_size);
- uint8_t *resource=load(disc,kind==0x30b?"om/om0b.dat":kind==0x30c?"om/om0c.dat":"om/om09.dat",&resource_size);
+ uint8_t *room_data=load(disc,barrel?"st7/r702.dat":"st1/r101.dat",&room_size);
+ uint8_t *resource=load(disc,barrel?"om/om01.dat":kind==0x30b?"om/om0b.dat":kind==0x30c?"om/om0c.dat":"om/om09.dat",&resource_size);
  gh_bundle room;
  gh_bundle_entry oms;
  CHECK(!gh_bundle_open(room_data,room_size,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));
@@ -196,8 +198,8 @@ static int verify(int argc,char **argv,uint16_t kind)
  gh_game_prepare prepare={0};
  gh_room_state room_state;
  uint8_t start=0;
- CHECK(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x101,&start));
- CHECK(!gh_room_state_select_002bebc8(&prepare,0x101,0,&room_state));
+ CHECK(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},room_id,&start));
+ CHECK(!gh_room_state_select_002bebc8(&prepare,room_id,0,&room_state));
  gh_heap *heap;
  gh_room_pools pools={0};
  gh_room_pools unrelated_pool={0};
@@ -209,7 +211,7 @@ static int verify(int argc,char **argv,uint16_t kind)
  CHECK(!gh_stage_slots_reset(&global_slots,NULL)&&!gh_stage_slots_reset(&room_slots,NULL));
  CHECK(!gh_game_objects_add_pinned_001fece0(local,kind,resource,resource_size,&original));
  CHECK(!gh_game_objects_set_file_extent(local,kind,resource,resource_size));
- gh_boot_work work={.room=0x101};
+ gh_boot_work work={.room=(int16_t)room_id};
  gh_game_math_globals math={0};
  CHECK(!gh_game_math_globals_from_elf(&math,elf,(size_t)elf_size)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));
  gh_collision_pairs pairs={0};
@@ -234,13 +236,39 @@ static int verify(int argc,char **argv,uint16_t kind)
  CHECK(!gh_om_factory_bind(&factory,&bindings,25));
 
  gh_om_placement_record record;unsigned physical=10;
- if(cylinder){physical=0;while(!gh_om_scene_record_at(&records,physical,&record)&&record.type!=kind)physical++;}
+ if(cylinder||barrel){physical=0;while(!gh_om_scene_record_at(&records,physical,&record)&&record.type!=kind)physical++;}
  CHECK(!gh_om_scene_record_at(&records,physical,&record)&&record.type==kind);
  CHECK(!gh_om_factory_create_record(&factory,&record,&original)&&original&&factory.count==1);
  gh_om_object *object=&factory.objects[0];gh_om303_state *state=(gh_om303_state*)object->initialization;
- uint8_t *actor=object->view.bytes;CHECK(state->common.model.part_count==(cylinder?6:9)&&state->segments==actor+0x660);
- CHECK(object->resource.file_extent==(cylinder?resource_size:21472)&&object->source.index==physical&&object->registered);
+ uint8_t *actor=object->view.bytes;CHECK(state->common.model.part_count==((cylinder||barrel)?6:9)&&state->segments==actor+0x660);
+ CHECK(object->resource.file_extent==((cylinder||barrel)?resource_size:21472)&&object->source.index==physical&&object->registered);
  CHECK(word(actor+0x560)==0xffff&&word(actor+0x5ec)==0&&half(actor+0x5f6)==0);
+ if (barrel) {
+   gh_actor_model *m = &state->common.model;
+   CHECK(!gh_om301_r702_break_factory(m));
+   put_word(actor + 0x2f4, 2);
+   put_word(actor + 0x5b0, 0x10);
+   CHECK(gh_om301_r702_break_factory(m) == &factory);
+   gh_actor_model copied = *m;
+   copied.native_identity = &copied;
+   CHECK(!gh_om301_r702_break_factory(&copied));
+   gh_om_frame_state proof = {.factory = &factory, .object = object, .handle = object->handle};
+   CHECK(gh_om_box_lottery_owner(&proof));
+   size_t extent = object->resource.file_extent;
+   object->resource.file_extent = 1;
+   CHECK(!gh_om301_r702_break_factory(m) && !gh_om_box_lottery_owner(&proof));
+   object->resource.file_extent = extent;
+   proof.handle++;
+   CHECK(!gh_om_box_lottery_owner(&proof));
+   proof.handle--;
+   const float lottery_rate = 1;
+   gh_game_collision_solids lottery_solids = {0};
+   const gh_om_frame_runtime bound = {
+       .init = hitareas, .canonical_rate = &lottery_rate, .solids = &lottery_solids};
+   verify_registered_lottery(&factory, object, &init, &bound);
+   CHECK(gh_om_runtime_pickup_supported(0x702, 0x3d8) && gh_om_runtime_pickup_supported(0x702, 0x3df));
+   goto release_fixture;
+ }
  const gh_om_factory *(*owner)(const gh_actor_model *)=cylinder?cylinder_owner:gh_om309_break_factory;
  if(!cylinder){
   const uint32_t flags=word(actor+0x5b0);
@@ -328,6 +356,7 @@ static int verify(int argc,char **argv,uint16_t kind)
   CHECK(!gh_om_fragment_destroy_descriptor(&factory,object->handle,&object->view,destructor,vtable));
   work.room=0x101;
  }
+release_fixture:
  CHECK(!gh_om_factory_release(&factory)&&gh_heap_used(heap)==baseline);
  CHECK(!gh_game_object_pool_release_001fdfa8(hitareas,&frontier)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(local);gh_game_objects_destroy(global);CHECK(!gh_game_room_pools_release(&unrelated_pool)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
@@ -337,5 +366,6 @@ static int verify(int argc,char **argv,uint16_t kind)
 
 int main(int argc,char **argv)
 {
- CHECK(!verify(argc,argv,0x309));CHECK(!verify(argc,argv,0x30c));CHECK(!verify(argc,argv,0x30b));return 0;
+ CHECK(!verify(argc,argv,0x309));CHECK(!verify(argc,argv,0x30c));CHECK(!verify(argc,argv,0x30b));
+ CHECK(!verify(argc,argv,0x301));return 0;
 }

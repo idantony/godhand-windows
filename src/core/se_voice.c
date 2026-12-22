@@ -7969,7 +7969,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      evade_voice || local_cue_voice || weapon_swing || weapon_contact || turn_core || attack_voice ||
      death_voice || knockdown_core || player_hurt || recovery || devil_spawn || devil_rise || devil_idle ||
      devil_ranged || phase8d_core3f || devil_retreat || transform_recoil || em0a_attack_voice ||
-     om410_cue || prop_break_room == 0x203 || prop_break_room == 0x703 || drinking_cue || fire_cue || close_impact || hurt5_impact ||
+     om410_cue || prop_break_room == 0x203 || prop_break_room == 0x703 ||
+     prop_break_room == 0x702 || drinking_cue || fire_cue || close_impact || hurt5_impact ||
      ground_impact || item_drop || player_weapon_impact || pressure_cue || area_cue || object_cue ||
      om363_ground || ticket || mount_fall_sample)
    candidate->combat_profile = 1;

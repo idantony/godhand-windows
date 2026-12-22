@@ -16441,10 +16441,13 @@ static int registered_prop_drop_owner(const gh_game_services *s,const gh_om_box_
   const gh_om_object *object=frame->object;
   /* A lottery cylinder must retain its registered source and the
    * completed 292650 selection through every pending create. */
-  if((cylinder&&drop->selected_kind)||s->b.work->room==0x103||
+  if((cylinder&&drop->selected_kind)||
+     (s->b.work->room==0x702&&object&&object->source.type==0x301)||s->b.work->room==0x103||
      ((s->b.work->room==0x101||s->b.work->room==0x105)&&object&&object->source.type==0x30a))
    return frame->factory==&s->om_factory&&frame->special_phase==7&&
-      (frame->box_lottery_phase==2||(s->b.work->room==0x105&&!drop->selected_kind&&!frame->box_lottery_phase))&&
+      (frame->box_lottery_phase==2||((s->b.work->room==0x105||
+        (s->b.work->room==0x702&&object&&object->source.type==0x301))&&
+        !drop->selected_kind&&!frame->box_lottery_phase))&&
       object&&source==&object->view&&gh_om_box_lottery_owner(frame);
   return (!drop->selected_kind||(!cylinder&&frame->box_lottery_phase==2))&&
       frame->factory==&s->om_factory&&frame->special_phase==7&&object&&
@@ -16485,10 +16488,12 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
   * Authenticate the live factory/model and its pending call, as for cylinders. */
  const int registered309=source_kind==0x309&&source->original_vtable214==0x4237e8&&
      registered_prop_drop_owner(s,drop,source,0);
+ const int barrel301=room==0x702&&source_kind==0x301&&source->original_vtable214==0x423078&&
+     registered_prop_drop_owner(s,drop,source,0);
  const int configured410=registered_om410_configured_drop(s,drop,source);
- if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder&&!registered309&&!configured410)return GH_OBJSTEP_ARGUMENT;
+ if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder&&!registered309&&!barrel301&&!configured410)return GH_OBJSTEP_ARGUMENT;
  const uint16_t kind=drop->selected_kind?drop->selected_kind:0x3d6;
- if(drop->selected_kind&&!configured410&&!gong&&!(box&&room==0x100)&&!registered309&&!cylinder&&
+ if(drop->selected_kind&&!configured410&&!gong&&!(box&&room==0x100)&&!registered309&&!cylinder&&!barrel301&&
     !((box||arena_fixture)&&registered_prop_drop_owner(s,drop,source,0)))return GH_OBJSTEP_ARGUMENT;
  return om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind,frontier);
 }
@@ -17871,7 +17876,9 @@ static gh_room_pool_status retire_scene_effect_model(void *context,uint32_t hand
  *frontier=0;
  const gh_boot_work *work=s->b.work;
  const uint8_t *raw=(const uint8_t *)work;
- if(work->room!=0x104||raw[0x5b4]!=0x21||raw[0x5b5])return GH_POOL_OK;
+ /* R702 can still have a live model particle when the A01 exit starts.
+  * Resolve the original 500 registration, including detached ESP slots. */
+ if(work->room!=0x702&&(work->room!=0x104||raw[0x5b4]!=0x21||raw[0x5b5]))return GH_POOL_OK;
  gh_services_esp14_slot *slot=model_effect_actor(s,handle);
  if(!slot)return GH_POOL_OK;
  *handled=1;

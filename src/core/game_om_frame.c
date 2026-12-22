@@ -1533,6 +1533,8 @@ int gh_om_box_lottery_owner(const gh_om_frame_state *s)
  return ((box&&(room==0x100||room==0x101||room==0x103||
     (room==0x105&&o->initialization&&gh_om30a_break_factory(&o->initialization->model)==s->factory)))||
     (fixture&&o->initialization&&gh_om33f_break_factory(&o->initialization->model)==s->factory)||
+    (room==0x702&&o->source.type==0x301&&o->initialization&&
+     gh_om301_r702_break_factory(&o->initialization->model)==s->factory)||
     (room==0x101&&(o->source.type==0x30b||o->source.type==0x30c)&&o->initialization&&
      gh_om_r101_cylinder_break_factory(&o->initialization->model,NULL)==s->factory))&&
     !gh_room_object_lookup(s->factory->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,s->factory,&actual)&&actual==o;
