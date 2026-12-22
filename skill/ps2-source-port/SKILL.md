@@ -759,6 +759,22 @@ starting ticks. Add `--enemies` for ordered actor comparisons across rebuilt
 registrations. See [checkpoint comparison](references/replay-verification.md#compare-a-restored-room-with-continuous-play)
 for usage and the limits of a match.
 
+Capture room admissions in one long replay. Save a separate checkpoint per
+room, its digest, and the original admission and ready ticks. Run matched
+short probes from the same checkpoint first. A different roster can change
+random draws and scene clocks. Record the mismatch and keep the resulting
+state. Compare a few probes with continuous play before using faster timing
+or disabling graphics waits. Keep the final campaign test on normal timing.
+
+For God Hand probes, run [summarize-room-probes.py](scripts/summarize-room-probes.py)
+with the individual output directories as arguments. Each needs a private
+`receipt.json` with exit code, a full `stdout.log`, and `stderr.log` with a
+placement mask before the first actor update. The first mask identifies the
+target. Group matching stop addresses, then fix the shared code path and
+retest. Check the reported actor stamps even at a clean time limit. A
+changed ready state or updates only in a later room cannot establish a
+matching encounter. Keep the raw logs and gameplay controls private.
+
 Run `scripts/compare-room-visits.py baseline.log candidate.log` on private
 native state logs. The default compares visit timing too. When asynchronous
 loading shifts frames, repeat with `--transitions-only --require-same` to
