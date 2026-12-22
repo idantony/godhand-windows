@@ -2,6 +2,348 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T15:35:20.409369+00:00",
+    "full_verification_source": "a789bf25d3b94799e320282cede0610fd1362576",
+    "replay_source": "a789bf25d3b94799e320282cede0610fd1362576",
+    "native_tests_passed": 563,
+    "native_steps_passed": 1619,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 586,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two assisted CPU routes from R702 and one from R200. Separate muted Windows checkpoint for the gondola. Ordinary campaign play remains unverified.",
+    "focused_checks": {
+      "r800": {
+        "gpu_matched": {
+          "start": 695,
+          "end": 867,
+          "ticks": 173,
+          "ignored_fields": []
+        },
+        "captures": 8,
+        "door": {
+          "room": "R800",
+          "jump": 7,
+          "delay": 82,
+          "result": 0,
+          "pc": "00000000"
+        },
+        "scripted_poses": [
+          {
+            "room": "R800",
+            "tick": 68
+          }
+        ],
+        "cpu_destination": "R806",
+        "cpu_ticks": 1280
+      }
+    },
+    "assisted_route": {
+      "start": "Private R702 checkpoint",
+      "cap": 15020,
+      "final_room": "R100",
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "door_callbacks": 8,
+      "rejected_or_missing_door_callbacks": [],
+      "assistance": "Player protection, HP changes, positioning, timing and input scripts, RNG control, selected encounters, shortened waits and scripted exits.",
+      "masked_by_room": {},
+      "bypassed_modules": [],
+      "scripted_poses": [
+        {
+          "room": "R800",
+          "tick": 754
+        }
+      ],
+      "door_observations": [
+        {
+          "room": "R802",
+          "jump": 0,
+          "delay": 250,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 4721,
+          "room_epoch": 7,
+          "positive_hp_stamps": []
+        },
+        {
+          "room": "R800",
+          "jump": 1,
+          "delay": 96,
+          "result": 0,
+          "pc": "00000000"
+        },
+        {
+          "room": "R804",
+          "jump": 1,
+          "delay": 870,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 5808,
+          "room_epoch": 9,
+          "positive_hp_stamps": []
+        },
+        {
+          "room": "R800",
+          "jump": 3,
+          "delay": 320,
+          "result": 0,
+          "pc": "00000000"
+        },
+        {
+          "room": "R805",
+          "jump": 1,
+          "delay": 548,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 6673,
+          "room_epoch": 11,
+          "positive_hp_stamps": []
+        },
+        {
+          "room": "R800",
+          "jump": 5,
+          "delay": 544,
+          "result": 0,
+          "pc": "00000000"
+        },
+        {
+          "room": "R803",
+          "jump": 1,
+          "delay": 550,
+          "result": 0,
+          "pc": "00000000",
+          "sample_tick": 7544,
+          "room_epoch": 13,
+          "positive_hp_stamps": []
+        },
+        {
+          "room": "R800",
+          "jump": 7,
+          "delay": 768,
+          "result": 0,
+          "pc": "00000000"
+        }
+      ],
+      "indexed_jump_attempts": 0,
+      "consecutive_zero_hp": 34,
+      "unmasked_without_samples": [],
+      "observed_by_room": {
+        "R701": {
+          "placements": 23,
+          "masked": 0,
+          "samples": 6588,
+          "stamps": [
+            0,
+            1,
+            2,
+            4,
+            5,
+            6,
+            10,
+            11,
+            63
+          ]
+        },
+        "R702": {
+          "placements": 12,
+          "masked": 0,
+          "samples": 3950,
+          "stamps": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        "R703": {
+          "placements": 1,
+          "masked": 0,
+          "samples": 374,
+          "stamps": [
+            0
+          ]
+        },
+        "R704": {
+          "placements": 1,
+          "masked": 0,
+          "samples": 323,
+          "stamps": [
+            0
+          ]
+        },
+        "R800": {
+          "placements": 0,
+          "masked": 0,
+          "samples": 0,
+          "stamps": []
+        },
+        "R801": {
+          "placements": null,
+          "masked": 0,
+          "samples": 40,
+          "stamps": [
+            0
+          ]
+        },
+        "R802": {
+          "placements": 17,
+          "masked": 0,
+          "samples": 2061,
+          "stamps": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            63
+          ]
+        },
+        "R803": {
+          "placements": 3,
+          "masked": 0,
+          "samples": 1758,
+          "stamps": [
+            0,
+            1,
+            2
+          ]
+        },
+        "R804": {
+          "placements": 1,
+          "masked": 0,
+          "samples": 905,
+          "stamps": [
+            0
+          ]
+        },
+        "R805": {
+          "placements": 3,
+          "masked": 0,
+          "samples": 1566,
+          "stamps": [
+            0,
+            1,
+            2
+          ]
+        },
+        "R806": {
+          "placements": null,
+          "masked": 0,
+          "samples": 587,
+          "stamps": [
+            0
+          ]
+        }
+      },
+      "key_gate_visits": [
+        {
+          "visit": 1,
+          "room": "R701",
+          "ledger": [
+            {
+              "offset": 68,
+              "now": 1
+            },
+            {
+              "offset": 68,
+              "now": 2
+            },
+            {
+              "offset": 68,
+              "now": 3
+            }
+          ],
+          "presses": [
+            {
+              "after_native_tick": 3423,
+              "keys": 3
+            },
+            {
+              "after_native_tick": 3663,
+              "keys": 0
+            }
+          ],
+          "progress": [
+            {
+              "local_tick": 750,
+              "keys": 3,
+              "deposited": 0,
+              "flags": "00000000"
+            },
+            {
+              "local_tick": 800,
+              "keys": 3,
+              "deposited": 0,
+              "flags": "00000000"
+            },
+            {
+              "local_tick": 850,
+              "keys": 3,
+              "deposited": 0,
+              "flags": "00000000"
+            }
+          ],
+          "deposit_confirmed": false
+        }
+      ],
+      "attack_timings_tested": 2
+    },
+    "longer_route": {
+      "start": "Private R200 checkpoint",
+      "cap": 39490,
+      "final_room": "R100",
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "premarked_room_rows": 0,
+      "door_callbacks": 30,
+      "rejected_or_missing_door_callbacks": [],
+      "assistance": "Player protection, HP changes, positioning, timing and input scripts, RNG control, selected encounters, shortened waits and scripted exits.",
+      "masked_by_room": {},
+      "bypassed_modules": [
+        "R501",
+        "R505"
+      ],
+      "scripted_poses": [
+        {
+          "room": "R800",
+          "tick": 754
+        }
+      ],
+      "indexed_jump_attempts": 5,
+      "consecutive_zero_hp": 45,
+      "unmasked_without_samples": [
+        "R409",
+        "R505"
+      ],
+      "direct_jumps": [
+        "R405",
+        "R505",
+        "R600",
+        "R603",
+        "R605"
+      ],
+      "observed_room_count": 50
+    }
+  },
+  "milestone_ab8c0ded": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T14:56:59.835184+00:00",
     "full_verification_source": "ab8c0ded00acacb8a9c58609be4f53ae11854e31",
     "replay_source": "ab8c0ded00acacb8a9c58609be4f53ae11854e31",

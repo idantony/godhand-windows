@@ -34,6 +34,16 @@ class DoorEvidenceTests(unittest.TestCase):
         self.assertEqual((row["sample_tick"], row["room_epoch"], row["positive_hp_stamps"]), (2, 19, [1]))
         self.assertEqual(result["consecutive_zero_hp"], 0)
 
+    def test_module_replacement_and_player_position_are_independent_of_doors(self):
+        report = audit([b"LAB_BYPASS_REL 501", b"LAB_BYPASS_REL 505", b"LAB_BYPASS_REL 501",
+                        b"QA_ROOM_POSE room=800 t=68 xyz=32,36,0 yaw=-1.57", self.jump, self.ok])
+        self.assertEqual(report["bypassed_modules"], ["R501", "R505", "R501"])
+        self.assertEqual(report["scripted_poses"], [{"room": "R800", "tick": 68}])
+        self.assertEqual(report["indexed_jump_attempts"], 0)
+        for marker in (b"LAB_BYPASS_REL ?", b"QA_ROOM_POSE room=800 t=-1"):
+            with self.assertRaises(ValueError):
+                audit([marker])
+
     def test_do_not_carry_stale_samples_to_another_door(self):
         report = audit([actor(1, 10, room=0x803), self.sample(1), self.sample(2), self.jump, self.ok])
         self.assertNotIn("positive_hp_stamps", report["door_observations"][0])

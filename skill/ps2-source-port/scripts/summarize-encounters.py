@@ -324,6 +324,7 @@ def audit(lines):
     previous = {}
     hits = []
     jumps = []
+    bypassed_modules, scripted_poses = [], []
     forced = []
     reductions = []
     waves = []
@@ -338,7 +339,17 @@ def audit(lines):
     for line_number, line in enumerate(lines, 1):
         key_gates.event(line, line_number)
         r702_live.event(line.rstrip(), line_number)
-        if line.rstrip() == b"LAB_TRIGGER room=702 z=10":
+        if line.startswith(b"LAB_BYPASS_REL"):
+            match = re.fullmatch(rb"LAB_BYPASS_REL ([0-9a-fA-F]{1,4})", line.rstrip())
+            if not match:
+                raise ValueError(f"invalid room module bypass on line {line_number}")
+            bypassed_modules.append(f"R{int(match[1], 16):03X}")
+        elif line.startswith(b"QA_ROOM_POSE"):
+            match = re.fullmatch(rb"QA_ROOM_POSE room=([0-9a-fA-F]{1,4}) t=(\d+) xyz=[^ ]+ yaw=[^ ]+", line.rstrip())
+            if not match:
+                raise ValueError(f"invalid pose marker on line {line_number}")
+            scripted_poses.append(dict(room=f"R{int(match[1], 16):03X}", tick=int(match[2])))
+        elif line.rstrip() == b"LAB_TRIGGER room=702 z=10":
             visit = r702_live.current
             # Natural room trigger is not a private LAB_WAVE start. Require an
             # explicit zero pre-defeat mask plus an observed R702 room epoch.
@@ -503,7 +514,8 @@ def audit(lines):
                 masked_by_room={f"R{k:03X}": v for k, v in rows.most_common()},
                 forced_live_finishes=forced, door_attempts=len(jumps),
                 indexed_jump_attempts=sum(bool(j.get("indexed")) for j in jumps),
-                door_observations=jumps,
+                door_observations=jumps, bypassed_modules=bypassed_modules,
+                scripted_poses=scripted_poses,
                 boss_hp_reductions=reductions,
                 transform_wait_controls=transform_wait_controls, input_stop_controls=input_stop_controls,
                 extra_input_retimings=extra_input_retimings, room_clock_edits=room_clock_edits,

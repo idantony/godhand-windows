@@ -738,6 +738,15 @@ empty list covers only the actors sampled on that frame. Check scenario
 flags too. Skipping an entrance can suppress all spawns even with a zero
 defeat mask. Verify the destination and resource teardown independently.
 
+Review `bypassed_modules` and `scripted_poses` separately. A successful
+door callback can still lead to a room whose initialization was replaced.
+For a lift or moving platform, place the player inside the authored
+trigger before activation. Inspect a frame mid-ride for actual contact.
+Matching CPU and graphics traces can reproduce the same off-platform
+start. Try a second attack timing and replay the joined route after a
+room checkpoint passes. Keep health locks and instant kills in the
+private runner and test death and continue with the lock off.
+
 For a shared sound or effect number, identify both the actor and its
 resource before choosing a specialized handler. Add the existing owner
 and the new one to the same short regression run. Compare the actual PCM

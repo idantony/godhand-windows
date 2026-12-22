@@ -5,6 +5,44 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="gondola"></a>
+## Gondola and final arena / 缆车与最终战
+
+On `a789bf25`, two assisted CPU replays from R702 reached the ending
+and returned to R100 within 15,020 ticks. They used different R802 attack
+timings. Each recorded 34 positive-to-zero enemy HP transitions, eight
+successful scripted callbacks, zero indexed shortcuts and zero pre-marked
+defeats. The eight fighters in the opening R802 encounter are included.
+
+The R800 gondola used its event callback, a six-part platform, the mounted
+player, the room's mono ADX sound, 60 updates and a further 30 during the
+fade. The R021 results menu selected R806 from the cleared-stage flags.
+A separate muted Windows test placed the player in the boarding zone.
+Eight images cover the lift. All recorded state fields matched the CPU
+replay for 173 consecutive ticks before room unload. The CPU continued
+through the results menu to R806.
+
+A longer CPU replay from R200 reached R100 in a 39,490-tick test. It
+recorded 45 enemy HP transitions to zero, with five direct jumps
+(R405, R505, R600, R603, R605) and two replaced room scripts (R501,
+R505). Both routes used scripted positions, timing, HP changes, selected
+encounters and input assistance. Ordinary continuous play remains unverified.
+All 563 standard and 23 optional checks passed. All 11 Windows targets built.
+
+在 `a789bf25` 上，两次从 R702 开始的无画面辅助回放采用不同的 R802 攻击时机，
+都在 15,020 帧内经过结局并返回 R100。每次记录到 34 次敌人生命值从正数降为零，
+包括 R802 开场的八名敌人。8 次脚本触发的回调全部成功，没有直接跳转或预置击倒标记。
+
+R800 缆车回调让玩家随六个场景部件移动，播放房间的单声道 ADX 音效。
+先移动 60 帧，淡出时再移动 30 帧。R021 结算菜单按通关标志进入 R806。
+另一次静音 Windows 测试将玩家放入登车区，采集了 8 张画面。房间卸载前，
+连续 173 帧的全部记录字段与无画面回放一致，后者继续经过结算菜单抵达 R806。
+
+从 R200 开始的长回放在 39,490 帧内回到 R100，记录到 45 次敌人生命值归零。
+R405、R505、R600、R603、R605 共用了 5 次直接跳转，R501 和 R505 替换了房间脚本。
+两条路线都使用了定位、时序调整、血量修改、战斗选择和输入辅助。普通操作连续通关仍待验证。
+563 项常规检查和 23 项可选检查通过，11 个 Windows 目标全部构建成功。
+
 <a id="stage-eight-rooms"></a>
 ## 2026-12-22 · R802 and R803 fights / 第八关两场战斗
 
