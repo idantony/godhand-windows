@@ -133,6 +133,7 @@ typedef struct {
   uint8_t r202_escort_death;
   gh_object_view r202_death_resource;
   uint16_t ground_dependency;
+  gh_object_view r607_ground_resource;
   gh_effect_retired_actor retired_actor;
   gh_room_pools *trail_pools;
   gh_room_arena_allocation trail[4];
@@ -200,10 +201,70 @@ static int r400_death_effect_owner(const gh_actor_model *model, const gh_title_p
           (m->motion.offset == w(r + 0x1340) && m->sequence_offset == w(r + 0x1344)));
 }
 
+/* Original240548's three landing tables all author the same first-frame
+ * explicit part0 CORE58:2. Keep the existing R206 dust emitter/ESP lifetime. */
+static int r607_jump_landing_source(const gh_actor_model *model, const gh_title_player_view *actor,
+                                    int issuing)
+{
+  if (!model || !model->work || model->work->room != 0x607 || !actor || !actor->bytes ||
+      actor->size < 0x1978 || !gh_enemy_entry_model_is_registered(model) ||
+      !gh_enemy_entry_model_has_registered_resource(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  if (!e || actor != &e->object.view || model != &e->initialize.model.model ||
+      model->root.bytes != actor->bytes || !gh_enemy_stage6_is_cem00_entry(&e->request, 0x607) ||
+      e->request.object_kind != 0x242 || !e->resource.file_extent_known ||
+      e->resource.file_extent != 4803968u || e->resource.file_extent > e->resource.size)
+    return 0;
+  const uint8_t *p = actor->bytes, *r = e->resource.bytes;
+  unsigned txe = 0;
+  uint32_t dep = e->request.dependency_kind;
+  gh_enemy_texture_exchange_selection_002082c0(dep, e->request.dependency_flags, &txe, &dep);
+  unsigned row = 0;
+  switch (dep) {
+  case 0x201:
+  case 0x228:
+  case 0x242:
+  case 0x243:
+    row = 0x10c;
+    break;
+  case 0x21a:
+  case 0x22c:
+  case 0x24d:
+    row = 0x1114;
+    break;
+  case 0x206:
+    row = 0x15c4;
+    break;
+  default:
+    return 0;
+  }
+  if (w(p + 0x564) != dep || h(p + 0x640) != e->request.entry_number ||
+      p[0x1651] != e->request.entry_number || p[0x1650] != e->request.appearance ||
+      w(p + 0x1648) != e->request.dependency_kind || w(p + 0x164c) != e->request.dependency_flags ||
+      (w(p + 0x1644) != e->request.flags && w(p + 0x1644) != (e->request.flags & 0xefff7fffu)))
+    return 0;
+  if (!issuing)
+    return 1;
+  const gh_actor_motion *m = model->motion_owner;
+  if (!m || w(p + 0x2f4) != 0x37500u || p[0x17c3] || h(p + 0x424) || w(p + 0x6ec) || w(p + 0x6f0) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 3 || m->flags ||
+      m->motion.offset != w(r + row) || m->sequence_offset != w(r + row + 4))
+    return 0;
+  const size_t seq = m->sequence_offset;
+  if (seq > e->resource.file_extent || e->resource.file_extent - seq < 24)
+    return 0;
+  const unsigned offset = h(r + seq + 20), count = h(r + seq + 22);
+  return count == 1 && offset >= 24 && offset <= e->resource.file_extent - seq &&
+         e->resource.file_extent - seq - offset >= 12 &&
+         !memcmp(r + seq + offset, (const uint8_t[]){255, 255, 255, 255, 0, 0, 0, 0x58, 2, 0, 1, 0}, 12);
+}
+
 static int r206_jump_landing_source(const gh_actor_model *model, const gh_title_player_view *actor,
                                     int issuing)
 {
   if(r400_death_effect_owner(model,actor,issuing))return 1;
+  if(r607_jump_landing_source(model,actor,issuing))return 1;
   if (!model || !actor || !actor->bytes || actor->size < 0x17c4 || !model->work ||
       model->work->room != 0x206 || !gh_enemy_entry_model_is_registered(model) ||
       !gh_enemy_entry_model_has_registered_resource(model))
@@ -3965,6 +4026,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     b->model->enemy_entry&&b->model->enemy_entry->request.entry_number&&
     gh_enemy203_is_r202_entry(&b->model->enemy_entry->request,0x202)&&
     !(gh_r202_escort_evade_root(b->model,c->request.actor)||gh_r202_escort_death_root(b->model,c->request.actor)))return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
+ if(c->configuration_death_part_zero==1&&b->model&&b->model->work&&b->model->work->room==0x607&&
+    b->model->enemy_entry&&b->model->enemy_entry->request.object_kind==0x242&&
+    !r607_jump_landing_source(b->model,c->request.actor,1))return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
  if(c->configuration_death_part_zero==1&&b->model&&b->model->enemy_entry&&b->work&&
     gh_enemy278_is_r303_partner(&b->model->enemy_entry->request,b->work->room)&&
     !r303_partner_landing_source(b->model,c->request.actor,1))return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
@@ -9093,7 +9157,7 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  const emitter_metadata *issued=emitter_creator_record(source);
  /* Capture at live birth. The original emitter slot may be reused before
   * these unlinked58:02 particles finish; never reconstruct this at free. */
- if(issued&&issued->r206_jump_landing&&r400_death_effect_owner(model,actor,0)&&
+ if(issued&&issued->r206_jump_landing&&(r400_death_effect_owner(model,actor,0)||r607_jump_landing_source(model,actor,0))&&
     gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  if(issued&&issued->late_death&&gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  if(issued&&issued->r302_death&&counter_emitter_actor_live(issued)&&model&&model->motion_owner&&
@@ -9475,6 +9539,8 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   .ground_dependency=(death_ground||(!type&&source.model&&source.model->work&&
      source.model->work->room==0x202&&em03_spawn_row(e,source.record,source.actor,source.selector)))?
      ground_sprite_dependency(&source):0,
+  .r607_ground_resource=death_ground&&e->native->slots[source_slot].r206_jump_landing&&
+     r607_jump_landing_source(source.model,source.actor,0)?e->native->slots[source_slot].partner_resource:(gh_object_view){0},
   .knockdown=(uint8_t)(knock||death_ground),
   .player_attachment=(uint8_t)(player_attachment||player_heat_root),
   .r202_hold=e->native->slots[source_slot].r202_hold,
@@ -11399,7 +11465,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  } else if (actor->size < 0x1560)
    return GH_EFFECT_ARGUMENT;
  struct gh_effect_native *native=effects->native;
- const int jumper=(kind==0x206||kind==0x225||kind==0x20c||kind==0x210)&&actor->original_vtable214==0x4479c8&&
+ const int jumper=(kind==0x206||kind==0x225||kind==0x20c||kind==0x210||kind==0x242)&&actor->original_vtable214==0x4479c8&&
     w(actor->bytes+0x214)==0x4479c8;
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
  unsigned emitters[256],particles[1024],emitter_count=0,particle_count=0;
@@ -11504,10 +11570,19 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   if(om3bd&&!catapult)return GH_EFFECT_UNSUPPORTED;
   /* A particle can outlive its emitter. Match the immutable row and
    * allocation serial instead of following a recycled emitter slot. */
-  const int dust=jumper&&view.type==0x1a&&view.actor==actor&&view.selector==actor&&
-    w(view.payload+0x23a)==0x00020058u&&gh_effect_knockdown_esp_is_bound(effects,&view)&&
-    view.record.bytes&&view.record.size==0x2f0&&view.record.bytes[0x133]==0x1a&&
-    !view.record.bytes[0xbe]&&w(view.record.bytes+4)==0x00c00000u;
+  const int em42_birth =
+      kind != 0x242 ||
+      (m->r607_ground_resource.source.owner && m->heat_model &&
+       r607_jump_landing_source(m->heat_model, actor, 0) && m->r607_ground_resource.file_extent_known &&
+       m->r607_ground_resource.file_extent == 4803968u && m->ground_dependency == w(actor->bytes + 0x564) &&
+       !gh_game_objects_validate_source(m->r607_ground_resource.source.owner,
+                                        &m->r607_ground_resource.source, m->r607_ground_resource.bytes,
+                                        m->r607_ground_resource.file_extent));
+  const int dust = jumper && em42_birth && view.type == 0x1a && view.actor == actor &&
+                   view.selector == actor && w(view.payload + 0x23a) == 0x00020058u &&
+                   gh_effect_knockdown_esp_is_bound(effects, &view) && view.record.bytes &&
+                   view.record.size == 0x2f0 && view.record.bytes[0x133] == 0x1a &&
+                   !view.record.bytes[0xbe] && w(view.record.bytes + 4) == 0x00c00000u;
   const int rise=player&&w(view.payload+0x23a)==0x003e0000u&&view.type==0&&
     gh_effect_player_attachment_esp_is_bound(effects,&view)&&view.record.bytes&&
     view.record.size==0x2f0&&w(view.record.bytes+4)==0x00c00000u&&view.record.bytes[0xbe]==27&&
@@ -11818,7 +11893,13 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
      !actor->bytes[0x1650] && !w(actor->bytes + 0x1644) && w(actor->bytes + 0x2f4) == 0x40202u &&
      !h(actor->bytes + 0x54a) && w(actor->bytes + 0x17ac) && w(actor->bytes + 0x17ac) <= 3 &&
      w(actor->bytes + 0x17b4) == 3 && (w(actor->bytes + 0x250) & 0xe0010000u) == 0xe0010000u;
- const int retained_ground = r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
+ /* Room/player-failure exit can mark a living EM42 while its original
+  * unlinked landing dust still owns tint/opacity. Each particle below
+  * must carry the immutable real R607 resource captured before unlink. */
+ const int r607_ground =
+     actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && h(actor->bytes + 0x2fe) == 0x242;
+ const int retained_ground =
+     r607_ground || r400_ground || r302_ground || r203_ground || r202_ground || r202_escort_ground;
  if((!legacy&&!registered_ground&&!retained_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
  gh_effect_view est={0};
@@ -11833,6 +11914,27 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * the immutable birth qualification from the live MD/resource owner;
    * never query a reused emitter slot or reinterpret a raw actor as native. */
   if(retained_ground&&m->parent_serial)continue;
+  if (r607_ground) {
+    const gh_actor_model *model = m->heat_model;
+    const gh_enemy_entry *entry = model ? model->enemy_entry : NULL;
+    const gh_object_view *saved = &m->r607_ground_resource;
+    if (!entry || actor != &entry->object.view || model != &entry->initialize.model.model ||
+        model->root.bytes != actor->bytes || !model->work || model->work->room != 0x607 ||
+        !gh_enemy_stage6_is_cem00_entry(&entry->request, 0x607) ||
+        !(gh_enemy_entry_model_has_registered_resource(model) ||
+          gh_enemy_entry_model_has_marked_resource(model)) ||
+        !saved->source.owner || !saved->file_extent_known || saved->file_extent != 4803968u ||
+        saved->file_extent > saved->size || saved->bytes != entry->resource.bytes ||
+        saved->file_extent != entry->resource.file_extent ||
+        gh_game_objects_validate_source(saved->source.owner, &saved->source, saved->bytes,
+                                        saved->file_extent) ||
+        h(actor->bytes + 0x640) != entry->request.entry_number ||
+        actor->bytes[0x1651] != entry->request.entry_number ||
+        actor->bytes[0x1650] != entry->request.appearance ||
+        w(actor->bytes + 0x1648) != entry->request.dependency_kind ||
+        w(actor->bytes + 0x164c) != entry->request.dependency_flags)
+      continue;
+  }
   if (r400_ground) {
     const gh_actor_model *model = m->heat_model;
     const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
@@ -11885,7 +11987,8 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    * last 2FB0E8/2FEC38 actor inputs before 30F5A0 frees that actor. */
   if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
   if(r202_escort_ground){m->heat_model=NULL;m->r202_death_resource=(gh_object_view){0};}
-  if(r400_ground)m->heat_model=NULL;
+  if(r400_ground||r607_ground)m->heat_model=NULL;
+  if(r607_ground)m->r607_ground_resource=(gh_object_view){0};
 #ifdef GH_NATIVE_STARTUP_QA
   if(opening20){
    const uint8_t *p=actor->bytes;

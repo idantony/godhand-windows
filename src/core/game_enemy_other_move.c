@@ -10,6 +10,7 @@
 #include "game_actor_inverse.h"
 #include "game_scene_at_geometry.h"
 #include "game_enemy_timers.h"
+#include "game_hitarea_frame.h"
 #include "game_player_root_delta.h"
 #include "frame_state.h"
 #include "id_layout_rotation.h"
@@ -425,6 +426,148 @@ static gh_actor_motion_status heavy_poison_or_fire_wait(gh_enemy_other_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
+/* The A8 placements use the same448C68 reaction table, with their own MD0/1/2. */
+static int heavy_ema8_reaction_owner(const gh_enemy2a2_init *pfx)
+{
+  const gh_actor_motion_bindings *b = &pfx->motion.b;
+  return pfx->request.object_kind == 0x2a8 && pfx->bindings.work && pfx->root && pfx->root->bytes &&
+         pfx->root->size >= 0x1610 && half(pfx->root->bytes + 0x640) == pfx->request.entry_number &&
+         word(pfx->root->bytes + 0x564) == pfx->request.dependency_kind &&
+         gh_enemy2a2_is_later_entry(&pfx->request, pfx->bindings.work->room) &&
+         gh_enemy_entry_model_is_registered_heavy(&pfx->model.model) && !b->borrowed_resource_owner &&
+         !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+         !gh_game_objects_validate_source(pfx->resource.source.owner, &pfx->resource.source,
+                                          pfx->resource.bytes, pfx->resource.file_extent);
+}
+static gh_actor_motion_status heavy_reaction_opacity(gh_enemy_other_move *s, gh_enemy2a2_init *pfx)
+{
+  uint32_t pc = 0;
+  if (gh_game_object_opacity_002a87e8(pfx->root, NULL, pfx->bindings.work, s->opacity,
+                                      GH_CAMERA_NATIVE_BINARY32_REFERENCE, &pc))
+    return stop(s, pc ? pc : 0x2a87e8, GH_ACTOR_MOTION_UNSUPPORTED);
+  s->stage = 12;
+  return GH_ACTOR_MOTION_OK;
+}
+enum {
+  HEAVY_REACTION_OPACITY = 190,
+  HEAVY_LIGHT_SELECT = 200,
+  HEAVY_LIGHT_SOUND,
+  HEAVY_LIGHT_BIND,
+  HEAVY_LIGHT_TURN,
+  HEAVY_LIGHT_STEP,
+  HEAVY_LIGHT_WORLD,
+  HEAVY_LIGHT_OPACITY
+};
+static int heavy_later_pose_call(const gh_enemy2a2_init *, size_t, unsigned);
+/* Original288660: the cue precedes C1, then the ten-update attacker turn.
+ * No solid disable or15B0|2 belongs to this substate. */
+static gh_actor_motion_status heavy_light_reaction_00288660(gh_enemy_other_move *s,
+                                                            gh_enemy2a2_virtual_init *actor)
+{
+  gh_enemy2a2_init *pfx = &actor->prefix;
+  uint8_t *p = pfx->root->bytes;
+  uint32_t pc = 0;
+  if (!heavy_ema8_reaction_owner(pfx))
+    return stop(s, 0x288570, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (s->stage == 5) {
+    if (p[0x2f4] != 1 || p[0x2f5] || p[0x2f6] > 1)
+      return stop(s, 0x288660, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (p[0x2f6] && !heavy_later_pose_call(pfx, 0x50, 5) && !heavy_later_pose_call(pfx, 0x58, 5))
+      return stop(s, 0x288660, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->stage = p[0x2f6] ? HEAVY_LIGHT_TURN : HEAVY_LIGHT_SELECT;
+  }
+  if (s->stage == HEAVY_LIGHT_SELECT) {
+    uint32_t random;
+    if (pfx->resource.file_extent < 0x60 || gh_game_mt_next_0030f348(pfx->bindings.random, &random))
+      return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->reaction_resource_offset = (random & 1u) ? 0x50 : 0x58;
+    s->sound_request = (gh_motion_sound_request){
+        .model = &pfx->model.model, .actor = pfx->root, .bank = 1, .program = 0x5c};
+    s->stage = HEAVY_LIGHT_SOUND;
+  }
+  if (s->stage == HEAVY_LIGHT_SOUND) {
+    uint32_t handle;
+    if (!s->sound)
+      return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_actor_motion_status status = s->sound(s->sound_context, &s->sound_request, &handle, &pc);
+    if (status)
+      return stop(s, pc ? pc : 0x2cba48, status);
+    s->stage = HEAVY_LIGHT_BIND;
+  }
+  if (s->stage == HEAVY_LIGHT_BIND) {
+    if (!s->motion.active) {
+      gh_actor_motion_bindings b = pfx->motion.b;
+      b.effect = s->effect;
+      b.context = s->effect_context;
+      b.sound = s->sound;
+      b.sound_context = s->sound_context;
+      const uint8_t *row = pfx->resource.bytes + s->reaction_resource_offset;
+      gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
+          &s->motion, &pfx->motion, &b, word(row), word(row + 4), 0, 5, 0, 1);
+      if (status)
+        return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, status);
+    }
+    gh_actor_motion_status status = gh_actor_motion_call_step_002a8578(&s->motion);
+    if (status)
+      return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, status);
+    put(p + 0x5f0, 10);
+    ++p[0x2f6];
+    s->stage = HEAVY_LIGHT_TURN;
+  }
+  if (s->stage == HEAVY_LIGHT_TURN) {
+    if (word(p + 0x5f0)) {
+      const gh_title_player_view *attacker = NULL;
+      if (!actor->pose.hitarea_created || gh_hitarea_object_last_hit_actor(&actor->pose.hitarea, &attacker))
+        return stop(s, 0x288730, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (attacker) {
+        const gh_player_target_bindings *b = s->target_bindings;
+        float origin[3], target[3], turn, next;
+        fenv_t env;
+        const float rate = scalar(p + 0x5a8), yaw = scalar(p + 0x104);
+        if (!b || !point(pfx->root, origin) || !point(attacker, target) || !isfinite(rate) ||
+            !isfinite(yaw) || !begin(&env))
+          return stop(s, 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_player_target_status status = gh_player_target_angle_002da038(
+            b->elf, b->elf_bytes, origin, target, yaw, mul(0.392699093f, rate), &turn, &pc);
+        next = status ? 0 : add(yaw, turn);
+        if (fesetenv(&env) || status || gh_id_angle_reference_001f7d48(next, &next))
+          return stop(s, pc ? pc : 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
+        put_float(p + 0x104, next);
+      }
+      put(p + 0x5f0, word(p + 0x5f0) - 1u);
+    }
+    s->stage = HEAVY_LIGHT_STEP;
+  }
+  if (s->stage == HEAVY_LIGHT_STEP) {
+    int ended;
+    if (!actor->pose.bindings.rate)
+      return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_actor_motion_status status = gh_actor_motion_step_00157c18(&pfx->motion, *actor->pose.bindings.rate,
+                                                                  pfx->bindings.policy, &ended, &pc);
+    if (status)
+      return stop(s, pc ? pc : 0x157c18, status);
+    s->stage = HEAVY_LIGHT_WORLD;
+    if (ended) {
+      const int action = (word(p + 0x15b0) & 0x80u) != 0;
+      p[0x2f4] = 0;
+      p[0x2f5] = action ? 7 : 4;
+      p[0x2f6] = action ? 0x10 : 0;
+      p[0x2f7] = 0;
+      if (action)
+        s->stage = HEAVY_LIGHT_OPACITY;
+    }
+  }
+  if (s->stage == HEAVY_LIGHT_WORLD) {
+    gh_actor_motion_status status = heavy_root_motion_002da9b8(s, pfx);
+    if (status)
+      return status;
+    s->stage = HEAVY_LIGHT_OPACITY;
+  }
+  if (s->stage == HEAVY_LIGHT_OPACITY)
+    return heavy_reaction_opacity(s, pfx);
+  return GH_ACTOR_MOTION_OK;
+}
+
 /* State 1 descriptor 3C03E8 -> 288570, substate 1 descriptor
  * 448C70 -> 2887D0. The 288F00 hit enters variant 1 for the
  * R100 stamp 6 and R102 stamp 14 EMA2 placements. */
@@ -448,8 +591,9 @@ static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
             gh_enemy_entry_model_is_registered_heavy(&prefix->model.model) &&
             !gh_game_objects_validate_source(prefix->resource.source.owner, &prefix->resource.source,
                                              prefix->resource.bytes, prefix->resource.file_extent);
-        if (word(p + 0x564) != 0x2a2 || p[0x2f5] != 1 ||
-            (!opening_reaction && !r102_reaction && !street_reaction && !later_reaction))
+        const int ema8=heavy_ema8_reaction_owner(prefix);
+        if ((!ema8&&word(p + 0x564) != 0x2a2) || p[0x2f5] != 1 ||
+            (!opening_reaction && !r102_reaction && !street_reaction && !later_reaction&&!ema8))
           return stop(s, 0x288570, GH_ACTOR_MOTION_UNSUPPORTED);
         s->stage=HEAVY_REACTION_SOLID;
     }
@@ -515,6 +659,8 @@ static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
         if(status)return status;
         s->stage=12;
     }
+    if(s->stage==12&&heavy_ema8_reaction_owner(prefix))s->stage=HEAVY_REACTION_OPACITY;
+    if(s->stage==HEAVY_REACTION_OPACITY)return heavy_reaction_opacity(s,prefix);
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -1260,6 +1406,163 @@ static gh_actor_motion_status heavy_lookout_00288350(gh_enemy_other_move *s,
   return GH_ACTOR_MOTION_OK;
 }
 
+enum {
+  HEAVY_SCRIPT_BIND = 170,
+  HEAVY_SCRIPT_STEP,
+  HEAVY_SCRIPT_WORLD,
+  HEAVY_SCRIPT_KILL_BIND,
+  HEAVY_SCRIPT_MARK,
+  HEAVY_SCRIPT_COUNT,
+  HEAVY_SCRIPT_FINAL_BIND,
+  HEAVY_SCRIPT_SOUND,
+  HEAVY_SCRIPT_FINAL_STEP,
+  HEAVY_SCRIPT_FINAL_WORLD,
+  HEAVY_POSE_BIND,
+  HEAVY_POSE_STEP,
+  HEAVY_POSE_WORLD
+};
+static int heavy_later_pose_call(const gh_enemy2a2_init *p, size_t row, unsigned blend)
+{
+  const gh_object_view *r = &p->resource;
+  const gh_actor_motion *m = &p->motion;
+  const gh_actor_motion_invocation *c = &m->original_call;
+  return r->file_extent >= row + 8 && m->bound && m->complete && m->sequence_valid &&
+         m->b.model == &p->model.model && m->b.resource == r->bytes &&
+         m->b.resource_bytes == r->file_extent && c->complete && c->release_previous &&
+         c->model == &p->model.model && c->resource == r->bytes && c->resource_bytes == r->file_extent &&
+         !c->start_frame_bits && c->blend_frames == blend && !c->flags &&
+         c->motion_offset == word(r->bytes + row) && c->candidate_offset == word(r->bytes + row + 4) &&
+         m->motion.offset == c->motion_offset && m->sequence_offset == c->candidate_offset;
+}
+/* Original285EB8 table entries0A ->288178 and0C ->2884E0. */
+static gh_actor_motion_status heavy_later_pose(gh_enemy_other_move *s, gh_enemy2a2_virtual_init *actor)
+{
+  gh_enemy2a2_init *pfx = &actor->prefix;
+  uint8_t *p = pfx->root->bytes;
+  uint32_t pc = 0;
+  if (s->stage == 5) {
+    const int scripted = p[0x2f5] == 10;
+    if (p[0x2f4] || (!scripted && p[0x2f5] != 12) || p[0x2f6] > (scripted ? 3u : 1u) || p[0x2f7] ||
+        pfx->request.object_kind != 0x2a8 ||
+        !gh_enemy2a2_is_later_entry(&pfx->request, pfx->bindings.work->room) ||
+        !gh_enemy_entry_model_is_registered_heavy(&pfx->model.model) ||
+        gh_game_objects_validate_source(pfx->resource.source.owner, &pfx->resource.source,
+                                        pfx->resource.bytes, pfx->resource.file_extent))
+      return stop(s, scripted ? 0x288178 : 0x2884e0, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (scripted) {
+      if (p[0x2f6] && !heavy_later_pose_call(pfx, p[0x2f6] == 3 ? 0x90 : 0x180, p[0x2f6] == 3 ? 5 : 3))
+        return stop(s, 0x288178, GH_ACTOR_MOTION_UNSUPPORTED);
+      put_float(p + 0x54c, 3);
+      put(p + 0x15b0, word(p + 0x15b0) | 0x10020u);
+      if (gh_collision_solid_set_enabled_001351d8(actor->pose.bindings.solids, pfx->root, 0, &pc))
+        return stop(s, pc ? pc : 0x1351d8, GH_ACTOR_MOTION_UNSUPPORTED);
+      s->stage = p[0x2f6] == 0   ? HEAVY_SCRIPT_BIND
+                 : p[0x2f6] == 1 ? HEAVY_SCRIPT_STEP
+                 : p[0x2f6] == 2 ? HEAVY_SCRIPT_KILL_BIND
+                                 : HEAVY_SCRIPT_FINAL_STEP;
+    } else {
+      if (p[0x2f6] && !heavy_later_pose_call(pfx, 0xd8, 10))
+        return stop(s, 0x2884e0, GH_ACTOR_MOTION_UNSUPPORTED);
+      s->stage = p[0x2f6] ? HEAVY_POSE_STEP : HEAVY_POSE_BIND;
+    }
+  }
+  if (s->stage == HEAVY_SCRIPT_BIND || s->stage == HEAVY_SCRIPT_KILL_BIND ||
+      s->stage == HEAVY_SCRIPT_FINAL_BIND || s->stage == HEAVY_POSE_BIND) {
+    const unsigned incoming = s->stage;
+    const size_t row = incoming == HEAVY_SCRIPT_BIND         ? 0x180
+                       : incoming == HEAVY_SCRIPT_KILL_BIND  ? 0x188
+                       : incoming == HEAVY_SCRIPT_FINAL_BIND ? 0x90
+                                                             : 0xd8;
+    const unsigned blend = incoming == HEAVY_SCRIPT_BIND || incoming == HEAVY_SCRIPT_KILL_BIND ? 3
+                           : incoming == HEAVY_SCRIPT_FINAL_BIND                               ? 5
+                                                                                               : 10;
+    const gh_object_view *r = &pfx->resource;
+    if (r->file_extent < row + 8)
+      return stop(s, 0x288178, GH_ACTOR_MOTION_BOUNDS);
+    if (!s->motion.active) {
+      gh_actor_motion_bindings b = pfx->motion.b;
+      b.effect = s->effect;
+      b.context = s->effect_context;
+      b.sound = s->sound;
+      b.sound_context = s->sound_context;
+      gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
+          &s->motion, &pfx->motion, &b, word(r->bytes + row), word(r->bytes + row + 4), 0, blend, 0, 1);
+      if (status)
+        return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, status);
+    }
+    gh_actor_motion_status status = gh_actor_motion_call_step_002a8578(&s->motion);
+    if (status)
+      return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, status);
+    if (incoming == HEAVY_SCRIPT_KILL_BIND) {
+      s->motion = (gh_actor_motion_call){0};
+      s->stage = HEAVY_SCRIPT_MARK;
+    } else if (incoming == HEAVY_SCRIPT_FINAL_BIND)
+      s->stage = HEAVY_SCRIPT_SOUND;
+    else {
+      ++p[0x2f6];
+      s->stage = incoming == HEAVY_SCRIPT_BIND ? HEAVY_SCRIPT_STEP : HEAVY_POSE_STEP;
+    }
+  }
+  if (s->stage == HEAVY_SCRIPT_MARK) {
+    gh_actor_motion_status status = heavy_mark_room(s, pfx);
+    if (status)
+      return status;
+    s->stage = HEAVY_SCRIPT_COUNT;
+  }
+  if (s->stage == HEAVY_SCRIPT_COUNT) {
+    if (s->death_save.bytes) {
+      if (s->death_save.size < GH_CORE_SAVE_BYTES)
+        return stop(s, 0x1fbee8, GH_ACTOR_MOTION_BOUNDS);
+      put_half(s->death_save.bytes + 0x96, (uint16_t)(half(s->death_save.bytes + 0x96) + 1));
+      put_half(s->death_save.bytes + 0xbb6, (uint16_t)(half(s->death_save.bytes + 0xbb6) + 1));
+    }
+    s->stage = HEAVY_SCRIPT_FINAL_BIND;
+    return heavy_later_pose(s, actor);
+  }
+  if (s->stage == HEAVY_SCRIPT_SOUND) {
+    if (!s->sound)
+      return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (!s->sound_request.model)
+      s->sound_request = (gh_motion_sound_request){
+          .model = &pfx->model.model, .actor = pfx->root, .bank = 1, .program = 0x5f};
+    uint32_t handle;
+    gh_actor_motion_status status = s->sound(s->sound_context, &s->sound_request, &handle, &pc);
+    if (status)
+      return stop(s, pc ? pc : 0x2cba48, status);
+    ++p[0x2f6];
+    s->stage = HEAVY_SCRIPT_FINAL_STEP;
+  }
+  if (s->stage == HEAVY_SCRIPT_STEP || s->stage == HEAVY_SCRIPT_FINAL_STEP || s->stage == HEAVY_POSE_STEP) {
+    const unsigned incoming = s->stage;
+    int ended;
+    gh_actor_motion_status status = gh_actor_motion_step_00157c18(&pfx->motion, *actor->pose.bindings.rate,
+                                                                  pfx->bindings.policy, &ended, &pc);
+    if (status)
+      return stop(s, pc ? pc : 0x157c18, status);
+    if (incoming == HEAVY_SCRIPT_FINAL_STEP && ended) {
+      p[0x2f4] = 2;
+      p[0x2f5] = 2;
+      p[0x2f6] = p[0x2f7] = 0;
+    }
+    s->stage = incoming == HEAVY_SCRIPT_STEP         ? HEAVY_SCRIPT_WORLD
+               : incoming == HEAVY_SCRIPT_FINAL_STEP ? HEAVY_SCRIPT_FINAL_WORLD
+                                                     : HEAVY_POSE_WORLD;
+  }
+  if (s->stage == HEAVY_SCRIPT_WORLD || s->stage == HEAVY_SCRIPT_FINAL_WORLD ||
+      s->stage == HEAVY_POSE_WORLD) {
+    const unsigned incoming = s->stage;
+    gh_actor_motion_status status = heavy_root_motion_002da9b8(s, pfx);
+    if (status)
+      return status;
+    if (incoming == HEAVY_SCRIPT_WORLD && (word(p + 0x15b0) & 8u)) {
+      put_half(p + 0x54a, 0);
+      p[0x2f6] = 2;
+    }
+    s->stage = 12;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
 enum { HEAVY_CHEER_BIND = 150, HEAVY_CHEER_STEP };
 static gh_actor_motion_status heavy_cheer_002880c8(gh_enemy_other_move *s, gh_enemy2a2_virtual_init *actor)
 {
@@ -1696,21 +1999,33 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
        (s->stage>=HEAVY_DEATH_DISPATCH&&s->stage<=HEAVY_DEATH_RELEASE)){
         gh_actor_motion_status status=heavy_death(s,actor);
         if(status)return status;
-    }else if((s->stage==5&&p[0x2f4]==1)||
-       (s->stage>=HEAVY_REACTION_SOLID&&s->stage<=HEAVY_REACTION_WORLD)){
-        gh_actor_motion_status status=heavy_reaction_002887d0(s,actor);
-        if(status)return status;
-    }else if((s->stage==5&&!p[0x2f4]&&(p[0x2f5]==5||(p[0x2f5]==6&&work->room==0x204)))||
-             (s->stage>=HEAVY_POISON_SOLID&&s->stage<=HEAVY_POISON_RELOAD)||
-             (s->stage>=HEAVY_POISON_DEATH_BIND&&s->stage<=HEAVY_POISON_DEATH_VOICE)){
-        gh_actor_motion_status status=heavy_poison_or_fire_wait(s,actor);
-        if(status)return status;
-    }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==4)||
-             (s->stage>=HEAVY_HOME_ROUTE&&s->stage<=HEAVY_HOME_ARRIVAL)){
-        gh_actor_motion_status status=heavy_walk_home_00286d10(s,actor);
-        if(status)return status;
-    } else if ((s->stage == 5 && !half(p + 0x2f4) && ((actor->prefix.request.object_kind == 0x2a2 && (work->room == 0x606 || work->room == 0x701)) ||
-                 actor->prefix.request.object_kind == 0x2a4) &&
+    } else if ((s->stage == 5 && p[0x2f4] == 1 && p[0x2f5] == 0 &&
+                heavy_ema8_reaction_owner(&actor->prefix)) ||
+               (s->stage >= HEAVY_LIGHT_SELECT && s->stage <= HEAVY_LIGHT_OPACITY)) {
+      gh_actor_motion_status status = heavy_light_reaction_00288660(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && p[0x2f4] == 1) || s->stage == HEAVY_REACTION_OPACITY ||
+               (s->stage >= HEAVY_REACTION_SOLID && s->stage <= HEAVY_REACTION_WORLD)) {
+      gh_actor_motion_status status = heavy_reaction_002887d0(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && !p[0x2f4] && (p[0x2f5] == 5 || (p[0x2f5] == 6 && work->room == 0x204))) ||
+               (s->stage >= HEAVY_POISON_SOLID && s->stage <= HEAVY_POISON_RELOAD) ||
+               (s->stage >= HEAVY_POISON_DEATH_BIND && s->stage <= HEAVY_POISON_DEATH_VOICE)) {
+      gh_actor_motion_status status = heavy_poison_or_fire_wait(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 4) ||
+               (s->stage >= HEAVY_HOME_ROUTE && s->stage <= HEAVY_HOME_ARRIVAL)) {
+      gh_actor_motion_status status = heavy_walk_home_00286d10(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && !half(p + 0x2f4) &&
+                ((actor->prefix.request.object_kind == 0x2a2 &&
+                  (work->room == 0x606 || work->room == 0x701)) ||
+                 (actor->prefix.request.object_kind == 0x2a4 ||
+                  actor->prefix.request.object_kind == 0x2a8)) &&
                 gh_enemy2a2_is_later_entry(&actor->prefix.request, work->room) &&
                 gh_enemy_entry_model_is_registered_heavy(&actor->prefix.model.model) &&
                 !gh_game_objects_validate_source(
@@ -1740,6 +2055,13 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
                 gh_enemy2a2_is_later_entry(&actor->prefix.request, work->room)) ||
                (s->stage >= HEAVY_LOOK_BIND && s->stage <= HEAVY_LOOK_QUERY)) {
       gh_actor_motion_status status = heavy_lookout_00288350(s, actor);
+      if (status)
+        return status;
+    } else if ((s->stage == 5 && !p[0x2f4] && (p[0x2f5] == 10 || p[0x2f5] == 12) &&
+                actor->prefix.request.object_kind == 0x2a8 &&
+                gh_enemy2a2_is_later_entry(&actor->prefix.request, work->room)) ||
+               (s->stage >= HEAVY_SCRIPT_BIND && s->stage <= HEAVY_POSE_WORLD)) {
+      gh_actor_motion_status status = heavy_later_pose(s, actor);
       if (status)
         return status;
     } else if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 9 && actor->prefix.request.object_kind == 0x2a7 &&

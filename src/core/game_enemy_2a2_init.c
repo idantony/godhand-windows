@@ -50,6 +50,8 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     const int entry_later=gh_enemy2a2_is_later_entry(request,bindings->work->room);
     const int cheer=entry_later&&kind==0x2a7&&request->appearance==11;
     const int lookout=entry_later&&kind==0x2a4&&request->appearance==14;
+    const int scripted=entry_later&&kind==0x2a8&&request->appearance==12;
+    const int pose_loop=entry_later&&kind==0x2a8&&request->appearance==15;
     const int ema3=entry_r200 || (bindings->work->room==0x101 && gh_enemy2a2_is_r101_entry(request));
     if (root->original_vtable214!=0x448ca0 || request->object_kind!=kind ||
         (!ema3 && !entry_later && (kind!=0x2a2 || request->dependency_kind<0x2a2 ||
@@ -115,14 +117,14 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
         }
         /* 448A90[4] -> 284D38 binds resource offsets +D8/+DC.
          * 448A90[5] -> 284D70 binds the default pair with detail 1. */
-        const uint32_t row_pc = lookout ? 0x285124 : cheer              ? 0x285074
+        const uint32_t row_pc = scripted ? 0x2850a8 : pose_loop ? 0x285174 : lookout ? 0x285124 : cheer              ? 0x285074
                                 : entry_r500       ? 0x284eb8
                                 : appearance == 10 ? 0x285054
                                 : entry_r204       ? 0x284e10
                                 : entry_r200       ? 0x284d64
                                 : appearance == 5  ? 0x284da0
                                                    : 0x284c7c;
-        const size_t pair = lookout ? 0x140 : cheer              ? 0x168
+        const size_t pair = scripted ? 0x180 : (pose_loop||lookout) ? 0x140 : cheer              ? 0x168
                             : entry_r500       ? 0x168
                             : appearance == 10 ? 0x148
                             : entry_r204       ? 0x120
@@ -135,7 +137,7 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
             return GH_ACTOR_MODEL_BOUNDS;
         }
         bytes[0x2f4]=0;
-        bytes[0x2f5]=lookout?11:cheer?9:entry_r500?8:appearance==10?3:entry_r204?6:entry_r200?3:2;
+        bytes[0x2f5]=scripted?10:pose_loop?12:lookout?11:cheer?9:entry_r500?8:appearance==10?3:entry_r204?6:entry_r200?3:2;
         bytes[0x2f6]=0;
         bytes[0x2f7]=appearance==10?4:entry_r200?3:(uint8_t)(appearance==5);
         if(lookout)put(bytes+0x15b0,word(bytes+0x15b0)|0x40u);
@@ -147,7 +149,7 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     if (s->stage==MOTION_SELECTED) {
         gh_actor_motion_bindings motion={.model=&s->model.model,.resource=s->resource.bytes,
             .resource_bytes=s->resource.file_extent,.work=s->bindings.work,.ik_globals=s->bindings.ik};
-        gh_actor_motion_status status=(entry_r500||cheer||lookout||s->request.appearance==10)?
+        gh_actor_motion_status status=(entry_r500||cheer||lookout||scripted||pose_loop||s->request.appearance==10)?
             gh_actor_motion_begin_initial_zero_rate_00157568(&s->motion,&motion,s->motion_offset,s->sequence_offset):
             gh_actor_motion_begin_initial_00157568(&s->motion,&motion,s->motion_offset,s->sequence_offset);
         if (status) {

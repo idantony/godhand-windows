@@ -1105,6 +1105,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  verify_later_heavy_entry(disc, &b, 0x606);
  verify_later_heavy_entry(disc, &b, 0x701);
  verify_later_heavy_entry(disc,&b,0x501); verify_later_heavy_entry(disc,&b,0x503); verify_later_heavy_entry(disc,&b,0x508);
+ verify_later_heavy_entry(disc,&b,0x600);verify_later_heavy_entry(disc,&b,0x601);
  for (unsigned offer = 0; offer < 4; offer++) {
    static const unsigned kinds[] = {0x3c1, 0x3c8, 0x3d0, 0x3d1};
    later_heavy_offer_kind = kinds[offer];

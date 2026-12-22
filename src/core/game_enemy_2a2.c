@@ -28,6 +28,18 @@ int gh_enemy2a2_is_later_entry(const gh_enemy_request *r, uint16_t room)
     return (room == 0x501 && r->entry_number == 15 && r->appearance == 14) ||
            (room == 0x503 && r->entry_number == 22 && r->appearance == 5) ||
            (room == 0x508 && r->entry_number == 10 && r->appearance == 5);
+  /* Original R600/R601 A8 MD0/1/2 placements, same313820 class. */
+  if (r->object_kind == 0x2a8 && !r->flags && !r->dependency_flags) {
+    if (room == 0x600)
+      return (r->entry_number == 15 && r->dependency_kind == 0x2a2 && r->appearance == 5) ||
+             (r->entry_number == 16 && r->dependency_kind == 0x2a3 && r->appearance == 5) ||
+             (r->entry_number == 19 && r->dependency_kind == 0x2a2 && r->appearance == 15);
+    if (room == 0x601 && r->appearance == 12)
+      return (r->entry_number == 2 && r->dependency_kind == 0x2a2) ||
+             (r->entry_number == 3 && r->dependency_kind == 0x2a3) ||
+             (r->entry_number == 4 && r->dependency_kind == 0x2a6);
+    return 0;
+  }
   /* Actual R6062A2 rows retain the same default/appearance5 pair. */
   if (room == 0x606 && r->object_kind == 0x2a2 && r->dependency_kind == 0x2a2 && !r->flags &&
       !r->dependency_flags)
@@ -159,7 +171,7 @@ gh_actor_model_status gh_enemy2a2_model_00288da8(gh_enemy_model *state,
                                     .entry_number = root->bytes[0x1561],
                                     .flags = word(root->bytes + 0x1554),
                                     .dependency_flags = word(root->bytes + 0x155c)};
-    const int ema7 = (kind == 0x2a7 || kind == 0x2a4) && gh_enemy2a2_is_later_entry(&later, work->room);
+    const int ema7 = (kind == 0x2a7 || kind == 0x2a4 || kind == 0x2a8) && gh_enemy2a2_is_later_entry(&later, work->room);
     if ((!ema3 && !ema7 && kind != 0x2a2) || root->original_vtable214 != 0x448ca0) {
       state->frontier = 0x288da8;
       return GH_ACTOR_MODEL_UNSUPPORTED;

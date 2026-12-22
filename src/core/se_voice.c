@@ -1761,11 +1761,36 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
  return em00||em03;
 }
 
+/* Original288F00 queues CORE96 before changing reaction state/C1.
+ * Its finite PCM retains the existing detached-voice lifetime after admission. */
+static int ema8_core_impact_source(const struct voice *v)
+{
+  const gh_actor_model *model = v->model;
+  if (!v->direct_request || v->part_index != -1 || !model || !model->enemy_entry || !model->work ||
+      !model->root.bytes || model->root.size < 0x1610 || !gh_enemy_entry_model_is_registered_heavy(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_object_view *r = &e->resource;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *a = model->root.bytes;
+  return e->request.object_kind == 0x2a8 && r->kind == 0x2a8 && h(a + 0x2fe) == 0x2a8 &&
+         gh_enemy2a2_is_later_entry(&e->request, model->work->room) &&
+         w(a + 0x564) == e->request.dependency_kind && h(a + 0x640) == e->request.entry_number &&
+         a[0x1561] == e->request.entry_number && w(a + 0x1554) == e->request.flags &&
+         w(a + 0x1558) == e->request.dependency_kind && w(a + 0x155c) == e->request.dependency_flags &&
+         r->file_extent_known && r->file_extent <= r->size &&
+         !gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) && m &&
+         m->bound && m->complete && m->b.model == model && m->b.resource == r->bytes &&
+         m->b.resource_bytes == r->file_extent && !m->b.borrowed_resource_owner &&
+         !m->b.borrowed_resource_entry && !m->b.borrowed_resource_handle && !m->b.borrowed_resource_pools &&
+         !m->b.borrowed_resource_snapshot_known;
+}
+
 /* Actual 288F00 cEma2 impact selects one of three CORE.SES recordings. */
 static int core_ema2_impact_profile(const struct voice *v,int16_t bank,int16_t program,const uint8_t *p)
 {
  if(!v->source_owner||bank||v->requested_program!=0x96||program<0x96||program>0x98)return 0;
- if(!v->combat_profile&&(!v->model||v->model->root.size<0x568||
+ if(!v->combat_profile&&!ema8_core_impact_source(v)&&(!v->model||v->model->root.size<0x568||
     v->model->root.original_vtable214!=0x448ca0||h(v->model->root.bytes+0x2fe)!=0x2a2||
     w(v->model->root.bytes+0x564)<0x2a2||w(v->model->root.bytes+0x564)>0x2a4))return 0;
  return h(p+4)==(unsigned)(program-0x37)&&w(p+6)==0x02500406&&
@@ -1948,6 +1973,76 @@ static int ema2_death_cue_profile(const struct voice *v,int16_t bank,int16_t pro
  for(unsigned i=0;i<12;i++)if(w(p+4*i)!=row[i])return 0;
  return !sample||(w(sample)==0x3570&&w(sample+4)==11025&&
     w(sample+8)==0x5fcb80ff&&!w(sample+12));
+}
+
+/* Original A8 reaction288660/2887D0 and scripted288178 use the
+ * dependency2A2/2A3/2A6 SES alias. Keep real owned C1 and native source generation. */
+static int ema8_reaction_cue_profile(const struct voice *v, int16_t bank, int16_t program, const uint8_t *p,
+                                     const uint8_t *sample)
+{
+  const gh_actor_model *model = v->model;
+  if (!v->source_owner || (bank < 1 || bank == 2 || bank == 3) || v->requested_bank != bank ||
+      v->requested_program != program || (program != 0x5c && program != 0x5f) || v->part_index != -1 ||
+      !model || !model->work || !model->root.bytes || model->root.size < 0x1610 || !model->enemy_entry ||
+      !gh_enemy_entry_model_is_registered_heavy(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_object_view *r = &e->resource;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *a = model->root.bytes;
+  if (e->request.object_kind != 0x2a8 || r->kind != 0x2a8 || h(a + 0x2fe) != 0x2a8 ||
+      !gh_enemy2a2_is_later_entry(&e->request, model->work->room) ||
+      w(a + 0x564) != e->request.dependency_kind || h(a + 0x640) != e->request.entry_number ||
+      a[0x1561] != e->request.entry_number || w(a + 0x1554) != e->request.flags ||
+      w(a + 0x1558) != e->request.dependency_kind || w(a + 0x155c) != e->request.dependency_flags ||
+      !r->file_extent_known || r->file_extent < 0xc0 || r->file_extent > r->size ||
+      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) || !m ||
+      !m->bound || !m->complete || !m->sequence_valid || m->b.model != model || m->b.resource != r->bytes ||
+      m->b.resource_bytes != r->file_extent || m->b.borrowed_resource_owner ||
+      m->b.borrowed_resource_entry || m->b.borrowed_resource_handle || m->b.borrowed_resource_pools ||
+      m->b.borrowed_resource_snapshot_known)
+    return 0;
+  const gh_actor_motion_invocation *c = &m->original_call;
+  if (!c->complete || !c->release_previous || c->model != model || c->resource != r->bytes ||
+      c->resource_bytes != r->file_extent || c->start_frame_bits || c->flags ||
+      m->motion.offset != c->motion_offset || m->sequence_offset != c->candidate_offset)
+    return 0;
+  if (program == 0x5c) {
+    /* Substate0 calls before replacing its previous C1; substate1 after A8/B0. */
+    if (h(a + 0x2f4) != 1 && h(a + 0x2f4) != 0x101)
+      return 0;
+    if (a[0x2f6] || a[0x2f7])
+      return 0;
+    if (a[0x2f5] &&
+        (c->blend_frames != 10 ||
+         !((c->motion_offset == w(r->bytes + 0xa8) && c->candidate_offset == w(r->bytes + 0xac)) ||
+           (c->motion_offset == w(r->bytes + 0xb0) && c->candidate_offset == w(r->bytes + 0xb4)))))
+      return 0;
+    return h(p) == (unsigned)bank && h(p + 2) == 0x5c && h(p + 4) == 2 && w(p + 6) == 0x0250022d &&
+           !w(p + 0xa) && h(p + 0xe) == 0x20 && w(p + 0x10) == 0x00780078 && w(p + 0x14) == 0x005a0040 &&
+           !w(p + 0x18) && w(p + 0x1c) == 0x00030000 && w(p + 0x20) == 0x45 && w(p + 0x24) == 0x401 &&
+           w(p + 0x28) == 0xffff && !w(p + 0x2c) && !w(sample) && w(sample + 4) == 11025 &&
+           w(sample + 8) == 0x5fcb80ff && !w(sample + 12);
+  }
+  if (h(a + 0x2f4) != 0x0a00 || a[0x2f6] != 2 || a[0x2f7] || h(a + 0x54a) || c->blend_frames != 5 ||
+      c->motion_offset != w(r->bytes + 0x90) || c->candidate_offset != w(r->bytes + 0x94))
+    return 0;
+  const uint32_t row[] = {0x005f0000u | (uint16_t)bank,
+                          0x022d0004,
+                          0x250,
+                          0x00200000,
+                          0x00780078,
+                          0x005a0040,
+                          0,
+                          0x00030000,
+                          5,
+                          0x401,
+                          0xffff,
+                          0};
+  for (unsigned i = 0; i < 12; i++)
+    if (w(p + 4 * i) != row[i])
+      return 0;
+  return w(sample) == 0x3570 && w(sample + 4) == 11025 && w(sample + 8) == 0x5fcb80ff && !w(sample + 12);
 }
 
 /* The R204 EMA2 cry is a four-way local 60 request. Keep the descriptor
@@ -7285,7 +7380,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     (ema2_timer_cue_profile(candidate,bank,program,p,descriptor.data)||
      ema3_recovery_cue(candidate,bank,program,p,descriptor.data)||
      ema2_home_cue_profile(candidate,bank,program,p,descriptor.data)||
-     ema2_death_cue_profile(candidate,bank,program,p,descriptor.data)))||
+     ema2_death_cue_profile(candidate,bank,program,p,descriptor.data)||
+     ema8_reaction_cue_profile(candidate,bank,program,p,descriptor.data)))||
     (adsr2==0x5fc0&&(r102_ema2_poison_profile(candidate,bank,program,p,descriptor.data)||
      (r204_ema2_voice(candidate,bank,program,p,descriptor.data)&&r204_internal_bank(s->registry))));
  /* The loop bit also requires the physical ADPCM repeat markers and stable

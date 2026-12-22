@@ -268,7 +268,7 @@ int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)
   return registered_heavy_model(model, 0x2a2, 0) ||
          (model && model->enemy_entry && model->work &&
           gh_enemy2a2_is_later_entry(&model->enemy_entry->request, model->work->room) &&
-          (registered_heavy_model(model, 0x2a7, 0) || registered_heavy_model(model, 0x2a4, 0)));
+          (registered_heavy_model(model, 0x2a7, 0) || registered_heavy_model(model, 0x2a4, 0) || registered_heavy_model(model, 0x2a8, 0)));
 }
 
 static int r101_ema3_model(const gh_actor_model *model,int unlinked)

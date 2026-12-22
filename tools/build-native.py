@@ -1046,6 +1046,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r206-entry", "tests/core/test_r206_entry.c", "iso"),
         ("r400-drop", "tests/core/test_r400_drop.c", "iso"),
         ("r402-melee", "tests/core/test_r402_melee.c", "iso"),
+        ("r607-landing", "tests/core/test_r607_landing.c", "iso"),
         ("r607-recovery-audio", "tests/core/test_r607_recovery_audio.c", "iso"),
         ("game-r206-stone-voice", "tests/core/test_r206_stone_voice.c", "iso"),
         ("game-services-r800", "tests/platform/test_game_services_r800.c", "both"),
