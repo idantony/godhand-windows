@@ -730,6 +730,14 @@ separately from adjacent positive-to-zero HP transitions. The masks refer
 to placement rows. A room can contain dormant or optional placements.
 Neither number measures how many fights a player can finish.
 
+For a group encounter, keep each actor updating until all targeted HP
+values reach zero. Freezing the first victim early can interrupt recoil
+or change which actor the next hit reaches. If a test then forces retirement,
+record the affected slots separately. In the R702 report, `marked_at_zero`
+is a subset of `marked`. The marker records the HP seen by the script.
+Verify hits against adjacent samples from the same actor instance. Repeat
+from the checkpoint without forced retirement to test drops and progression.
+
 On long routes, keep overlapping checkpoints one room apart. Reuse the same
 room-relative inputs on each suffix. If a failure appears only after a longer
 prefix, compare the incoming player state, enemy action, position and random

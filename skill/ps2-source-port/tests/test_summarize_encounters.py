@@ -139,6 +139,19 @@ class EncounterSummaryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit([actor(1, 10), *invalid])
 
+    def test_wave_mark_at_zero_needs_independent_actor_samples(self):
+        records = [actor(20, 1, room=0x702, stamp=4), b"LAB_WAVE 1",
+                   b"LAB_WAVE_LIVE 3 0", b"LAB_WAVE_LIVE 4 0", b"LAB_WAVE_LIVE 5 222"]
+        report = audit(records)
+        visit = report["r702_wave_visits"][0]
+        self.assertEqual(visit["marked"], [3, 4, 5])
+        self.assertEqual(visit["marked_at_zero"], [3, 4])
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+        # The room script can run before the native observation for the hit tick.
+        for changes, count in [({}, 1), (dict(handle=101), 0), (dict(room_epoch=20), 0)]:
+            row = actor(21, 0, room=0x702, stamp=4, **changes)
+            self.assertEqual(audit([*records, row])["consecutive_zero_hp"], count)
+
     def test_rejects_unusable_logs(self):
         for case in ([], [b"LAB_DEFEATED room=2 count=1 mask=XX"], [actor(1, True)],
                      [actor(1, 2), actor(1, 0)], [b"NATIVE_ENEMY_STATE {}"]):

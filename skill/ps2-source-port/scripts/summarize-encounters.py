@@ -87,8 +87,13 @@ def wave_event(line, visits, number):
     edit = re.fullmatch(rb"LAB_WAVE_HP tick=(\d+) stamp=(\d+) prev=(\d+) applied=1", line)
     end = re.fullmatch(rb"LAB_WAVE_END 11(?: suspended=[01])?", line)
     action = re.fullmatch(rb"LAB_702_ACTION enabled=([01]) handle=(\d+)", line)
-    if live and 0 <= int(live[1]) < 11 and 0 < int(live[2]) <= 65535:
-        visit["marked"].append(int(live[1]))
+    if live and 0 <= int(live[1]) < 11 and 0 <= int(live[2]) <= 65535:
+        stamp = int(live[1])
+        visit["marked"].append(stamp)
+        # The script can retire a group after the last hit but before the
+        # normal death sequence. Only actor samples can establish a hit.
+        if int(live[2]) == 0:
+            visit.setdefault("marked_at_zero", []).append(stamp)
     elif edit and int(edit[2]) < 12 and 1 < int(edit[3]) <= 65535:
         visit["reductions"].append(dict(tick=int(edit[1]), stamp=int(edit[2]), before=int(edit[3])))
     elif end:
