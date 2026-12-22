@@ -103,6 +103,66 @@ static void verify_r702_idle(gh_enemy_actor *actor, const gh_bundle *room, const
       motion->original_call.blend_frames == 10 && !motion->original_call.flags &&
       !memcmp(&random, &e->b.init->random, sizeof(random)));
 
+    if (runtime == 0x209 && trial == 0) {
+      /* Actual R702 stamp11 registration and real idle C1 supply the
+       * three original2147D0 starts. Inhibit262AA8 via its existing manager
+       * flag so the sidestep's own variant2 draw is independently checked. */
+      uint8_t *step_saved = malloc(bytes);
+      C(step_saved);
+      memcpy(step_saved, p, bytes);
+      const gh_actor_motion step_motion = *motion;
+      for (unsigned variant = 0; variant < 3; variant++) {
+        memcpy(p, step_saved, bytes);
+        *motion = step_motion;
+        e->b.init->random = random;
+        put(p + 0x2f4, 0x900u | (variant << 24));
+        const gh_actor_motion input = *motion;
+        for (unsigned bad = 0; bad < 3; bad++) {
+          if (!bad)
+            motion->b.borrowed_resource_handle = 1;
+          if (bad == 1)
+            e->resource.source.generation++;
+          if (bad == 2)
+            motion->original_call.release_previous = 0;
+          gh_enemy202_move denied = {.stage = 10, .pending_ai_pc = 0x2147d0};
+          const gh_actor_motion_status failed =
+              gh_enemy202_move_00208be0(&denied, actor, &player.view, elf, elf_bytes);
+          C(failed == GH_ACTOR_MOTION_UNSUPPORTED && !denied.substate67_motion.active &&
+            !memcmp(&random, &e->b.init->random, sizeof(random)));
+          *motion = input;
+          e->resource.source.generation = generation;
+        }
+        gh_game_mt expected_step = random;
+        unsigned selected = variant;
+        uint32_t draw = 0;
+        if (variant == 2) {
+          C(!gh_game_mt_next_0030f348(&expected_step, &draw));
+          selected = draw & 1u;
+        }
+        gh_enemy202_move step = {0};
+        C(!gh_enemy202_move_bind_navigation(&step, &nav) &&
+          !gh_enemy202_move_bind_scene_jump(&step, &areas, room) &&
+          !gh_enemy202_move_bind_opacity(&step, &opacity) &&
+          !gh_enemy202_move_bind_room_state(&step, room_state));
+        const gh_actor_motion_status moved =
+            gh_enemy202_move_00208be0(&step, actor, &player.view, elf, elf_bytes);
+        if (moved)
+          fprintf(stderr, "R702 EM09 sidestep variant%u status%d pc%X stage%u\n", variant, moved,
+                  step.frontier, step.substate67_stage);
+        const unsigned selected_row = selected ? 0x343c : 0x3444;
+        C(!moved && step.original_returned && word(p + 0x2f4) == (0x10900u | (variant << 24)) &&
+          motion->motion.offset == word(e->resource.bytes + selected_row) &&
+          motion->sequence_offset == word(e->resource.bytes + selected_row + 4) &&
+          motion->original_call.complete && motion->original_call.release_previous &&
+          !motion->original_call.start_frame_bits && motion->original_call.blend_frames == 10 &&
+          !motion->original_call.flags &&
+          !memcmp(&expected_step, &e->b.init->random, sizeof(expected_step)));
+      }
+      memcpy(p, step_saved, bytes);
+      *motion = step_motion;
+      e->b.init->random = random;
+      free(step_saved);
+    }
     if (trial == 3)
       C(word(p + 0x2f4) == 0x1300u);
   }

@@ -826,11 +826,13 @@ static int r103_md2_exhaustion_recoil_birth(const gh_actor_model *model,const gh
 #include "game_actor_motion_r804_recoil.h"
 #include "game_actor_motion_late19_death.h"
 #include "game_actor_motion_r703_recoil.h"
+#include "game_actor_motion_r702_lethal19.h"
 static int r804_recoil_effect_birth(const gh_actor_model *model, const gh_title_player_view *actor)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!m || m->b.model != model || !actor || model->root.bytes != actor->bytes ||
-      (!gh_r804_lethal_recoil_binding(&m->b) && !gh_em1f_recoil_binding(&m->b)) || actor->bytes[0x2f6] ||
+      (!gh_r804_lethal_recoil_binding(&m->b) && !gh_em1f_recoil_binding(&m->b) &&
+       !gh_r702_armed_binding(&m->b) && !gh_r702_plain_binding(&m->b) && !gh_r702_em25_binding(&m->b)) || actor->bytes[0x2f6] ||
       !model->parts_ready || !model->part_count || model->part_count != model->parts_allocated ||
       !m->bound || !m->complete || !m->sequence_valid || !m->original_call.complete ||
       !m->original_call.release_previous || m->original_call.model != model ||
@@ -844,7 +846,8 @@ static int r804_recoil_effect_birth(const gh_actor_model *model, const gh_title_
   return gh_r804_lethal_recoil_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
                                           m->blend_frames, m->flags) ||
          gh_em1f_recoil_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
-                                   m->blend_frames, m->flags);
+                                   m->blend_frames, m->flags) ||
+         gh_r702_19_recoil_parameters(&m->b,m->motion.offset,m->sequence_offset,m->start_frame_bits,m->blend_frames,m->flags);
 }
 static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
  const gh_title_player_view *actor,uint32_t index,const gh_actor_model *model)
@@ -2725,6 +2728,23 @@ static int r703_attack_member(unsigned member)
 static int r703_attack_row(const gh_game_effects *owner, unsigned member, gh_effect_view row)
 {
   gh_effect_view est;
+  /*77:8 is the real five-row split group; the attack groups have two. */
+  if (member == 8) {
+    static const uint64_t hashes[5] = {UINT64_C(0x2970b4323f7cbbc6), UINT64_C(0xc4834163b5f9346c),
+                                       UINT64_C(0x598ec299b99994a7), UINT64_C(0x77dc7a5eebebf500),
+                                       UINT64_C(0xeca8b635bd982cbd)};
+    if (!row.bytes || row.size != 0x2f0 || gh_effect_est_at_00306030(owner, 0x77, 8, &est) || !est.bytes ||
+        est.size != 16 + 5 * 0x2f0 || w(est.bytes + 4) != 5)
+      return 0;
+    for (unsigned i = 0; i < 5; i++)
+      if (row.bytes == est.bytes + 16 + i * 0x2f0) {
+        uint64_t hash = UINT64_C(0xcbf29ce484222325);
+        for (unsigned j = 0; j < 0x2f0; j++)
+          hash = (hash ^ row.bytes[j]) * UINT64_C(0x100000001b3);
+        return hash == hashes[i];
+      }
+    return 0;
+  }
   return r703_attack_member(member) && row.bytes && row.size == 0x2f0 &&
          !gh_effect_est_at_00306030(owner, 0x77, member, &est) && est.bytes && est.size >= 16 + 2 * 0x2f0 &&
          w(est.bytes + 4) == 2 && (row.bytes == est.bytes + 16 || row.bytes == est.bytes + 16 + 0x2f0);
@@ -4896,8 +4916,11 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  if (c->configuration_death_part_zero == 1 && c->request.bank == 0x58 && c->request.index == 2 &&
      c->request.mode == -1 && c->request.selector == -1 && b->model &&
      b->model->root.bytes == actor->bytes && b->model->motion_owner &&
-     ((actor->bytes[0x2f6] == 3 && gh_late19_bound_recoil(b->model->motion_owner)) ||
-      gh_late19_bound_landing_tail(b->model->motion_owner)||gh_late19_bound_wall_tail(b->model->motion_owner))) {
+     ((actor->bytes[0x2f6] == 3 && (gh_late19_bound_recoil(b->model->motion_owner) ||
+                                    gh_r702_19_bound_recoil(b->model->motion_owner))) ||
+      gh_r702_19_landing_tail(b->model->motion_owner) ||
+      gh_late19_bound_landing_tail(b->model->motion_owner) ||
+      gh_late19_bound_wall_tail(b->model->motion_owner))) {
    e->native->slots[slot].arena_md2_recoil = 3;
    e->native->slots[slot].recoil_source = b->model->enemy_entry->resource.source;
  }
@@ -6844,7 +6867,8 @@ static int r804_recoil_effect_emitter(const gh_effect_emitter_view *v, unsigned 
   const emitter_metadata *m = emitter_creator_record(v);
   const gh_actor_motion *motion = v->model ? v->model->motion_owner : NULL;
  if(!m||m->arena_md2_recoil!=(index==2?3:2)||!v->model||!motion||motion->b.model!=v->model||
-      (!gh_r804_entry_binding(&motion->b) && !gh_em1f_recoil_effect_resource(v->model)) ||
+      (!gh_r804_entry_binding(&motion->b) && !gh_em1f_recoil_effect_resource(v->model) &&
+       !gh_r702_armed_binding(&motion->b) && !gh_r702_plain_binding(&motion->b) && !gh_r702_em25_binding(&motion->b)) ||
       v->model->root.bytes != v->actor->bytes || v->part != v->model->parts || v->payload[0x1ec] ||
       (w(v->payload + 0x1e8) & ~0x80u))
     return 0;

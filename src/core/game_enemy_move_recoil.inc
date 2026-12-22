@@ -1,3 +1,29 @@
+#include "game_actor_motion_r702_lethal19.h"
+static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      !gh_r702_native_binding(&s->runtime.motion->b) ||
+      (!gh_r702_armed_binding(&s->runtime.motion->b) && !gh_r702_plain_binding(&s->runtime.motion->b) &&
+       !gh_r702_em25_binding(&s->runtime.motion->b)) ||
+      half(p + 0x2f4) != 0x301 || p[0x2f6] > 3 || p[0x2f7] ||
+      !gh_enemy_late_boss_19_retained(s->enemy, s->player) || invalid_registered_motion_witness(s))
+    return 0;
+  if (gh_r702_armed_binding(&s->runtime.motion->b)) {
+    const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&s->enemy->timers);
+    gh_object_view resource;
+    if (!held || !gh_registered_equipment_owner(s->runtime.entry, held, 0x361) ||
+        !gh_registered_equipment_resource(held->weapon, &resource))
+      return 0;
+  } else if (s->enemy->timers.held)
+    return 0;
+  if (s->wait_resource.owner)
+    return same_wait_resource(s, s->runtime.entry);
+  if (p[0x2f6])
+    return gh_r702_19_bound_recoil(s->runtime.motion);
+  return !s->state1_phase && s->damage.phase == 12 && s->damage.reacted && s->damage.effect == 0x19;
+}
+
 static gh_actor_motion_status enemy_recoil_screen_00292e80(gh_enemy202_move *s)
 {
     gh_game_init_state *init=s->runtime.entry->b.init;
@@ -638,7 +664,8 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     const int em03=s->enemy&&gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         word(p+0x17b4)==80;
     const int registered_em0a=registered_em0a_heavy_recoil(s,p);
-    const int late19=registered_r804_lethal19_recoil(s,p);
+    const int r70219=registered_r702_lethal19_recoil(s,p);
+    const int late19=registered_r804_lethal19_recoil(s,p)||r70219;
     const int exhausted=word(p+0x17b4)==5&&(registered_em0a||registered_em00_shockwave_recoil(s,p));
     /* IMPACT_PEER selects 0301 variant 1 when the partner leaves 3B.
      * The flank is recoiling from the broken pair, without a new Take. */
@@ -743,7 +770,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         uint32_t draw;
         /* A retained +6EC makes 2740D8 return zero. 24F8F8
          * preserves the existing mirror without consuming an MT draw. */
-        if(!p[0x2f6]&&(!attached||!s->enemy->timers.held)&&!(late19&&word(p+0x564)==0x21f)){
+        if(!p[0x2f6]&&(!attached||!s->enemy->timers.held)&&!(r70219&&s->enemy->timers.held)&&!(late19&&word(p+0x564)==0x21f)){
             if(word(p+0x6f0)||word(p+0x700)||word(p+0x704))
                 return stop(s,0x2740d8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
@@ -752,9 +779,11 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         }
         if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(late19&&word(p+0x564)==0x21f)
+        if(r70219&&gh_r702_em25_binding(&motion->b))
+            s->reaction_resource_offset=p[0x2f6]?(draw%3u==1?0x1290:0x1288):0x1270+8u*(draw%3u);
+        else if(late19&&word(p+0x564)==0x21f)
             s->reaction_resource_offset=(p[0x2f6]?0x16c0:0x16b0)+8u*(draw&1u);
-        else if(em03||registered_em0a||late19)
+        else if(em03||registered_em0a||(late19&&!r70219))
             s->reaction_resource_offset=(p[0x2f6]?0xa10:0x9f8)+8u*(draw%3u);
         else if(r200&&!half(p+0x640)&&!p[0x2f6])
             /* Dependency 021A at 43E8B4 selects 24FF2C. */
@@ -2458,7 +2487,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if (!(registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
+        if (!(registered_r702_lethal19_recoil(s,p) || registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
               (dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
               r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
               registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||
@@ -2510,7 +2539,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
           return stop(s, 0x24c0f0, GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->state1_phase){
-        if(registered_r804_lethal19_recoil(s,p))s->wait_resource=entry->resource.source;
+        if(registered_r702_lethal19_recoil(s,p)||registered_r804_lethal19_recoil(s,p))s->wait_resource=entry->resource.source;
         if(swing_recoil||wait||transformed||(word(p+0x17b4)==5&&registered_em0a_heavy_recoil(s,p))||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;
         if(combo_fall||card_fall||(p[0x2f5]==7&&r103_arena_boss(entry)))
             s->wait_resource=entry->resource.source;

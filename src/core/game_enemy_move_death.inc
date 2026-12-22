@@ -249,7 +249,8 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     if(r104_retained_fallback_drop(s))return 1;
     /* R202 and late bosses retain their original model through the 273D30
      * fallback draw. Verify the completed death and retained flag first. */
-    if (s->enemy && (late_death_owner(s, s->enemy->entry.object.view.bytes) ||
+    if (s->enemy && (late19_death_owner(s,s->enemy->entry.object.view.bytes) ||
+                     late_death_owner(s, s->enemy->entry.object.view.bytes) ||
                      r202_death_owner(s, s->enemy->entry.object.view.bytes) ||
                      r704_death_owner(s, s->enemy->entry.object.view.bytes))) {
       const uint8_t *p = s->enemy->entry.object.view.bytes;
@@ -360,7 +361,8 @@ static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
   }
   if ((s->runtime.entry && s->runtime.entry->b.work &&
        gh_enemy252_is_r302_entry(&s->runtime.entry->request, s->runtime.entry->b.work->room)) ||
-      r104_retained_fallback_drop(s) || r704_death_owner(s,p) || late_death_owner(s, p) || r202_death_owner(s,p) || r202_escort_drop_domain(s) ||
+      r104_retained_fallback_drop(s) || r704_death_owner(s, p) || late19_death_owner(s, p) ||
+      late_death_owner(s, p) || r202_death_owner(s, p) || r202_escort_drop_domain(s) ||
       s->death_drop_registered || registered_md2_drop_domain(s) || r101_md3_drop_domain(s) ||
       arena_pair_drop_domain(s) ||
       gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)) {

@@ -10443,6 +10443,7 @@ static int twin_command_sample(const gh_enemy_actor *enemy,const uint8_t *p,int 
 }
 
 #include "game_enemy_damage_late19.inc"
+#include "game_enemy_damage_r702_take19.inc"
 
 gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_enemy202_hit_call *call, gh_enemy_actor *enemy, const gh_title_player_view *player,
@@ -10470,6 +10471,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(status)return status;
         return selected?GH_ACTOR_MOTION_OK:stop(frontier,0x20d140);
     }
+    if(half(body->bytes+0x46)==0x19&&gh_r702_19_receiver(enemy))
+        return gh_r702_hit19(call,enemy,player,rank,frontier);
     if(half(body->bytes+0x46)==0x19&&gh_late_boss_19_receiver(enemy))
         return gh_late_boss_hit19(call,enemy,player,rank,frontier);
     enum { amplified_power_ready = 16, stamp2_counter_cue = 18, stamp2_counter_reset = 19 };
@@ -13016,7 +13019,9 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
           activation_wave_source(&enemy->entry,body,source,source)));
     const int back_circle=has_source&&back_circle_contact(enemy,source,effect);
     /* 42FFF0[18-2] and 4302B0[214/215-204] both reach 208E84. */
-    const int attached19=has_source&&effect==0x19&&(registered_em03_attached19(enemy,source,ATTACHED19_HIT)||gh_late_boss_19_post(enemy,source));
+    const int attached19 = has_source && effect == 0x19 &&
+                           (registered_em03_attached19(enemy, source, ATTACHED19_HIT) ||
+                            gh_late_boss_19_post(enemy, source) || gh_r702_19_post(enemy, source));
     const int standing=attached19||(has_source&&(effect==0x18?twin_evade_strike_post(enemy,source):
         (effect==0x19||effect==0x1c||effect==0x22)&&r103_standing_post(enemy,source,effect)));
     const int grenade=has_source&&r101_grenade_contact(enemy,source,effect,word(body->bytes+0x4c));
@@ -13545,7 +13550,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         call->phase=10;
         return GH_ACTOR_MOTION_OK;
     }
-    const int attached19=call->effect==0x19&&(registered_em03_attached19(enemy,player,ATTACHED19_HIT)||gh_late_boss_19_post(enemy,player));
+    const int attached19 =
+        call->effect == 0x19 && (registered_em03_attached19(enemy, player, ATTACHED19_HIT) ||
+                                 gh_late_boss_19_post(enemy, player) || gh_r702_19_post(enemy, player));
     const int standing=attached19||(call->effect==0x18?twin_evade_strike_post(enemy,player):
         (call->effect==0x19||call->effect==0x1c||call->effect==0x22)&&r103_standing_post(enemy,player,call->effect));
     const int roulette=standing&&(call->effect==0x22||call->effect==0x1c);

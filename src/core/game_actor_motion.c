@@ -13,6 +13,7 @@
 #include "game_actor_motion_r804_recoil.h"
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r801_wait.h"
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a29.h"
@@ -2420,8 +2421,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r702_19_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_native_parameters(b,motion,candidate,start,blend,flags))return 1;
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r702_em09_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em25_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em25_player16_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_app35_parameters(b,motion,candidate,start,blend,flags))return 1;

@@ -139,6 +139,12 @@ static inline int gh_om_is_ceramic_fragment(unsigned kind)
  return kind==0x303||kind==0x317||kind==0x318||kind==0x319||kind==0x31a||kind==0x31b||
         kind==0x32f||kind==0x336||kind==0x337||kind==0x338||kind==0x339;
 }
+/* OM42F has the same original CORE7 break leaves as the ceramic family.
+ * This is a class lookup; registered factory ownership is checked separately. */
+static inline int gh_om_is_core7_fragment(unsigned kind)
+{
+  return gh_om_is_ceramic_fragment(kind) || kind == 0x42f;
+}
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
 /* Resolve the registered OM338 owner from its canonical factory/model-root
  * view. Equal copied descriptors and objects from another pool are rejected. */

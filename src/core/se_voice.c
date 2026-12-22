@@ -2927,10 +2927,13 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
   const int gene=actor->original_vtable214==0x41d220&&h(actor->bytes+0x2fe)==0x100;
   /*129928 forwards the authenticated OM361 Take's CORE111/140 cue.
    * The direct PL00 response keeps the same descriptor/sample as R101. */
-  const int r702_player =
-      gene && v->model->work->room == 0x702 && v->direct_request && v->model->native_identity == v->model &&
-      v->model->bound && v->model->parts_ready && w(actor->bytes + 0x214) == 0x41d220 &&
-      h(actor->bytes + 0x2f4) == 0x101 && actor->bytes[0x2f6] == 1 && !actor->bytes[0x2f7];
+  const int r702_player = gene && v->model->work->room == 0x702 && v->direct_request &&
+                          v->model->native_identity == v->model && v->model->bound &&
+                          v->model->parts_ready && w(actor->bytes + 0x214) == 0x41d220 &&
+                          /*109A80 forwards the same committed CORE cue for01 and ordinary
+       *00 reactions, including original129928 variant2. */
+                          (h(actor->bytes + 0x2f4) == 0x101 || h(actor->bytes + 0x2f4) == 0) &&
+                          actor->bytes[0x2f6] == 1 && actor->bytes[0x2f7] <= 2;
   if (v->model->work->room != 0x101 && !(gene && v->model->work->room == 0x203 && program == 0x111) &&
       !r702_player)
     return 0;
@@ -7702,7 +7705,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const uint32_t prop_sample=cylinder_break?0xb8f0u:prop_break_room==0x100?(candidate->requested_program==4?0x12bc0u:0xf630u):prop_break_room==0x102?0x113c0u:
     prop_break_room==0x103?0x5570u:prop_break_room==0x203?0x57e0u:prop_break_room==0x104?
      (candidate->requested_program==0x10?0x2d80u:candidate->requested_program==0x13?0u:0x5ba0u):
-    prop_break_room==0x105?0xcab0u:prop_break_room==0x202?0u:0xe710u;
+    prop_break_room==0x105?0xcab0u:prop_break_room==0x202?0u:prop_break_room==0x703?0x2e20u:0xe710u;
  if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
     w(descriptor.data+4)!=(prop_break_room==0x200?20000u:16000u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
@@ -7925,7 +7928,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      evade_voice || local_cue_voice || weapon_swing || weapon_contact || turn_core || attack_voice ||
      death_voice || knockdown_core || player_hurt || recovery || devil_spawn || devil_rise || devil_idle ||
      devil_ranged || phase8d_core3f || devil_retreat || transform_recoil || em0a_attack_voice ||
-     om410_cue || prop_break_room == 0x203 || drinking_cue || fire_cue || close_impact || hurt5_impact ||
+     om410_cue || prop_break_room == 0x203 || prop_break_room == 0x703 || drinking_cue || fire_cue || close_impact || hurt5_impact ||
      ground_impact || item_drop || player_weapon_impact || pressure_cue || area_cue || object_cue ||
      om363_ground || ticket || mount_fall_sample)
    candidate->combat_profile = 1;
@@ -9302,6 +9305,12 @@ static unsigned room_prop_break_profile(const struct voice *v)
               ? room
               : 0;
  }
+ if (room == 0x703 && kind == 0x42f && vtable == 0x422928u && root->size == 0x920 && v->direct_request &&
+     !v->requested_program && !v->info.program && !v->variants && gh_om_fragment_break_factory(v->model)) {
+   static const uint32_t authored[12] = {2,         0x02170000u, 0x254u,   0x200000u, 0x780078u, 0x5a0040u,
+                                         0x80ff00u, 0,           0x30005u, 0x300u,    0xffffu,   0};
+   return !memcmp(p, authored, sizeof(authored)) ? room : 0;
+ }
  if(v->requested_program||v->info.program)return 0;
  const int box=kind==0x30a&&vtable==0x4238d8;
  const int registered_fragment=(gh_om_is_ceramic_fragment(kind)&&gh_om_fragment_break_factory(v->model))||
@@ -10150,8 +10159,19 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    }
    if (em56_player_release_birth(model, origin, key))
      v->sequence_em56_release = 1;
-   if(program==0xcc)v->sequence_player_cc=(uint8_t)(player_square_cc_record(origin)||
-      player_literal_cc_record(origin));
+   if(program==0xcc)
+     v->sequence_player_cc =
+         (uint8_t)(player_square_cc_record(origin) || player_literal_cc_record(origin) ||
+                   (!bank && origin->model == model && !origin->bank && !origin->source_bank &&
+                    model->motion_owner && key == &model->motion_owner->pending_sound &&
+                    origin->source_program == 0xcc && origin->program == 0xcc && !origin->source_flags &&
+                    !origin->variations && origin->record_index == 3 && em79_throw_player_impact(v) &&
+                    origin->resource == model->motion_owner->b.resource &&
+                    origin->resource_bytes ==
+                        model->motion_owner->b.borrowed_resource_entry->resource.file_extent &&
+                    origin->sequence_offset == model->motion_owner->sequence_offset &&
+                    !memcmp(model->motion_owner->pending_sound.sequence_record,
+                            (const uint8_t[12]){108, 0, 0xcc}, 12)));
    if(origin->borrowed_r104_pair==1&&!origin->source_bank&&!origin->source_flags&&
       !origin->variations&&origin->source_program==0x29&&program==0x29&&origin->record_index==1){
     const gh_actor_motion *pair=model->motion_owner;

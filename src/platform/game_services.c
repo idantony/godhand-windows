@@ -15634,7 +15634,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   }else if(gh_om_is_grave_fragment(kind)){
    if(gh_om_fragment_break_factory(model)!=&s->om_factory){*frontier=0x306838;return GH_OBJSTEP_UNSUPPORTED;}
    opened=gh_effect_create_om_grave_break_begin(call,model,position);
-  }else if(gh_om_is_ceramic_fragment(kind)){
+  }else if(gh_om_is_core7_fragment(kind)){
    /* VT+B0 uses the registered prop's +5EC positional CORE effect. */
    if(gh_om_fragment_break_factory(model)!=&s->om_factory||u32(model->root.bytes+0x5ec)!=7){
     *frontier=0x306838;return GH_OBJSTEP_UNSUPPORTED;
@@ -16512,7 +16512,8 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
  const gh_enemy_entry *entry=&enemy->entry;
  const int selected_default=drop->selected_kind&&
     gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
- if(entry->b.work!=s->b.work||entry->b.init!=s->b.init||entry->b.pools!=s->om_factory.bindings.pools||
+ if(entry->b.work!=s->b.work||entry->b.init!=s->b.init||entry->b.pools!=&s->pools||
+    (s->om_factory.bound&&s->om_factory.bindings.pools!=entry->b.pools)||
     !entry->object.view.bytes)return selected_default?-1:0;
  gh_enemy_ems_live live={0};
  const gh_scene_placement_status lookup=gh_enemy_ems_live_at(s->enemies,entry->handle,&live);
@@ -16556,6 +16557,12 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  if(!s||!drop||!s->b.work||!s->b.init||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
  const int registered=registered_item_death_drop(s,enemy,drop,kind);
  if(registered<0){*frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ /* A runtime drop can be the first OM in a room with no placed objects.
+  * Validate the live EMS owner against the scene before binding its factory. */
+ if (registered && !s->om_factory.bound && bind_scene_om_factory(s)) {
+   *frontier = s->frontier;
+   return GH_ACTOR_MOTION_CALLEE;
+ }
  const int arena=enemy&&(r103_grab_attacker(s,enemy,0x200)||r103_grab_attacker(s,enemy,0x203)||
      r103_grab_attacker(s,enemy,0x20a));
  const int east=(kind==0x3c4||kind==0x3df)&&r102_east_grab_attacker(s,enemy);

@@ -20,6 +20,14 @@ static int r702_em25_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
     return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
                                                       row + delta, 0, 10, 2u * p[0x17c3], 1);
   }
+  /*2146E0 samples the real3CB8/3CC0 turn. On end2705D8 may
+   * select15 immediately, before a new C1 replaces that predecessor. */
+  if ((!s->substate67_stage || s->substate67_stage == 160) &&
+      completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+      (bound_recovery_row(s, 0x3cb8) || bound_recovery_row(s, 0x3cc0)) && p[0x436] == 1 && !m->step_stage &&
+      !m->sequence_stage && !m->sequence_pending && m->motion.frames &&
+      m->sequence_time >= m->motion.frames - 1)
+    return 1;
   if (gh_r702_em25_pair(m))
     return (half(p + 0x3ac) & 0x10u) != 0;
   return (!s->substate67_stage || s->substate67_stage == 160) &&

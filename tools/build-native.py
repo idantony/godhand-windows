@@ -918,6 +918,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-om324", "tests/core/test_game_om324.c", "both"),
         ("r003-om339", "tests/core/test_r003_om339.c", "both"),
         ("r105-om339-break", "tests/core/test_r105_om339_break.c", "both"),
+        ("r703-om42f-break", "tests/core/test_r703_om42f_break.c", "both"),
         ("r102-om338", "tests/core/test_r102_om338.c", "both"),
         ("r101-om303-break", "tests/core/test_r101_om303_break.c", "both"),
         ("r102-om336-break", "tests/core/test_r102_om336_break.c", "both"),

@@ -32,6 +32,22 @@ static inline int gh_r702_em09_binding(const gh_actor_motion_bindings *b)
          gh_r702_09word(p + 0x1644) == 0x40000000u && p[0x640] == 11 && !p[0x641] && !p[0x1650] &&
          p[0x1651] == 11 && !gh_r702_09word(p + 0x6ec) && !gh_r702_09word(p + 0x6f0);
 }
+/*435D60[209-202] ->214A34, shared with21F: alternate343C, base3444.*/
+static inline int gh_r702_em09_sidestep_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                                   size_t sequence, uint32_t start, unsigned blend,
+                                                   uint16_t flags)
+{
+  if (!gh_r702_em09_binding(b) || start || blend != 10 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r702_09word(p + 0x2f4) & 65535u) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2 || p[0x17c3])
+    return 0;
+  const unsigned row = p[0x2f7] == 1 ? 0x343c : 0x3444;
+  if (motion == gh_r702_09word(b->resource + row) && sequence == gh_r702_09word(b->resource + row + 4))
+    return 1;
+  return p[0x2f7] == 2 && motion == gh_r702_09word(b->resource + 0x343c) &&
+         sequence == gh_r702_09word(b->resource + 0x3440);
+}
 static inline int gh_r702_em09_wait_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                                size_t sequence, uint32_t start, unsigned blend,
                                                uint16_t flags)

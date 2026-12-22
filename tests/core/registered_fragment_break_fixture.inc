@@ -213,25 +213,65 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(!gh_om338_break_owner(&unrelated_pool,&object->view));
    gh_actor_model copied_model=state->common.model;
    CHECK(!gh_om_fragment_break_factory(&copied_model));
-   if(cfg->kind==0x317||cfg->kind==0x318||cfg->kind==0x319||cfg->kind==0x31a||cfg->kind==0x31b||cfg->kind==0x32f||cfg->kind==0x337||cfg->kind==0x339){
-    /* Same real OMS owner, independently corrupted identities. None may
+   if (cfg->kind == 0x317 || cfg->kind == 0x318 || cfg->kind == 0x319 || cfg->kind == 0x31a ||
+       cfg->kind == 0x31b || cfg->kind == 0x32f || cfg->kind == 0x337 || cfg->kind == 0x339 ||
+       cfg->kind == 0x42f) {
+     /* Same real OMS owner, independently corrupted identities. None may
      * borrow its positional effect or attached breaking voice. */
-    gh_object_view saved_resource=object->resource;
-    object->resource.kind^=1;CHECK(!gh_om_fragment_break_factory(&state->common.model));
-    object->resource=saved_resource;object->resource.bytes=NULL;
-    CHECK(!gh_om_fragment_break_factory(&state->common.model));object->resource=saved_resource;
-    object->resource.file_extent_known=0;CHECK(!gh_om_fragment_break_factory(&state->common.model));
-    object->resource=saved_resource;
-    const uint8_t *source=object->source.bytes;object->source.bytes=NULL;
-    CHECK(!gh_om_fragment_break_factory(&state->common.model));object->source.bytes=source;
-    object->runtime_created=1;CHECK(!gh_om_fragment_break_factory(&state->common.model));object->runtime_created=0;
-    object->registered=0;CHECK(!gh_om_fragment_break_factory(&state->common.model));object->registered=1;
-    uint32_t saved_handle=object->handle;object->handle++;
-    CHECK(!gh_om_fragment_break_factory(&state->common.model));object->handle=saved_handle;
-    uint32_t saved_vtable=word(actor+0x214);put_word(actor+0x214,saved_vtable+4);
-    CHECK(!gh_om_fragment_break_factory(&state->common.model));put_word(actor+0x214,saved_vtable);
-    put_word(actor+0x2f4,3);CHECK(!gh_om_fragment_break_factory(&state->common.model));put_word(actor+0x2f4,2);
-    CHECK(gh_om_fragment_break_factory(&state->common.model)==&factory);
+     gh_object_view saved_resource = object->resource;
+     object->resource.kind ^= 1;
+     CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     object->resource = saved_resource;
+     object->resource.bytes = NULL;
+     CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     object->resource = saved_resource;
+     object->resource.file_extent_known = 0;
+     CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     object->resource = saved_resource;
+     const uint8_t *source = object->source.bytes;
+     object->source.bytes = NULL;
+     CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     object->source.bytes = source;
+     object->runtime_created = 1;
+     CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     object->runtime_created = 0;
+     object->registered = 0;
+     CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     object->registered = 1;
+     uint32_t saved_handle = object->handle;
+     object->handle++;
+     CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     object->handle = saved_handle;
+     uint32_t saved_vtable = word(actor + 0x214);
+     put_word(actor + 0x214, saved_vtable + 4);
+     CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     put_word(actor + 0x214, saved_vtable);
+     put_word(actor + 0x2f4, 3);
+     if (cfg->kind == 0x42f)
+       CHECK(gh_om_fragment_break_factory(&state->common.model) == &factory);
+     else
+       CHECK(!gh_om_fragment_break_factory(&state->common.model));
+     put_word(actor + 0x2f4, 2);
+     if (cfg->kind == 0x42f) {
+       const uint16_t saved_room = work.room;
+       work.room = 0x702;
+       CHECK(!gh_om_fragment_break_factory(&state->common.model));
+       work.room = saved_room;
+       object->resource.source.generation++;
+       CHECK(!gh_om_fragment_break_factory(&state->common.model));
+       object->resource = saved_resource;
+       uint8_t *saved_segments = state->segments;
+       state->segments += 0x60;
+       CHECK(!gh_om_fragment_break_factory(&state->common.model));
+       state->segments = saved_segments;
+       actor[0x60c] = 9;
+       CHECK(!gh_om_fragment_break_factory(&state->common.model));
+       actor[0x60c] = 8;
+       put_word(actor + 0x5ec, 8);
+       CHECK(!gh_om_fragment_break_factory(&state->common.model));
+       put_word(actor + 0x5ec, 7);
+     }
+     CHECK(gh_om_fragment_break_factory(&state->common.model) == &factory);
    }
    CHECK(!gh_om_frame_bind_runtime(&frame,&runtime));
    CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE);

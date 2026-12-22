@@ -188,7 +188,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
      return 0;
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
-   release_steps=paired_release||r104_pair_phase==5;
+   /* The last two PL13 cues in EM79 213C are surface-dependent CORE46 steps. */
+   release_steps=paired_release||r104_pair_phase==5||(em79_hold&&state==0x11301u);
    literal_core_origin=escape||paired_release||boss_throw||devil_hold||shield_hold||twin_grab||r104_pair_phase||em56_hold||em79_hold;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
@@ -215,10 +216,30 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     h(record+4)||record[6]||w(record+8)))return 0;
  if(borrowed&&(count!=1||r->part||r->bank||r->program!=0x11c||
     w(record)!=0x011c0019u||w(record+4)||w(record+8)))return 0;
- *out=(gh_sequence_sound_proof){.model=m,.resource=data,.resource_bytes=n,
-    .borrowed_grab_impact=(uint8_t)borrowed,.borrowed_r104_pair=(uint8_t)r104_pair_phase,
-    .sequence_offset=o,.record_index=s->sequence_index,.source_program=(uint16_t)(h(record+2)+(record[8]&0x30)*16),
-    .surface=r->sequence_surface,.variations=(uint16_t)h(record+4),.source_bank=record[8],.source_flags=record[6],.bank=r->bank,.program=r->program};
+ *out = (gh_sequence_sound_proof){
+     .model = m,
+     .resource = data,
+     .resource_bytes = n,
+     /*11F438's real14B0 SEQ layers CORE11C/123 at frame36.
+     * Reuse the established ground-impact receipt after certifying the
+     * live225 lender, exact player16 C1 and literal queued record. */
+     .borrowed_grab_impact =
+         (uint8_t)(borrowed ||
+                   (gh_r702_em25_player16_parameters(&s->b, s->motion.offset, s->sequence_offset,
+                                                     s->start_frame_bits, s->blend_frames, s->flags) &&
+                    m->root.bytes[0x2f6] == 1 && count == 5 && s->sequence_index == 3 && !r->part &&
+                    !r->bank && r->program == 0x11c && w(record) == 0x011c0024u && !w(record + 4) &&
+                    !w(record + 8))),
+     .borrowed_r104_pair = (uint8_t)r104_pair_phase,
+     .sequence_offset = o,
+     .record_index = s->sequence_index,
+     .source_program = (uint16_t)(h(record + 2) + (record[8] & 0x30) * 16),
+     .surface = r->sequence_surface,
+     .variations = (uint16_t)h(record + 4),
+     .source_bank = record[8],
+     .source_flags = record[6],
+     .bank = r->bank,
+     .program = r->program};
  return 1;
 }
 

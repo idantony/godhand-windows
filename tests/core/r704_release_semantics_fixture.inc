@@ -21,7 +21,8 @@ static void verify_r704_release_semantics(gh_enemy_actor *a, const uint8_t *elf,
     C(off <= elf_bytes && elf_bytes - off >= 4 && word(elf + off) == 0x482du);
   }
   const uint32_t state = word(p + 0x2f4), previous_hp = word(p + 0x17ac), power = word(p + 0x17b4);
-  const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
+ const uint32_t behavior=word(p+0x16d0),status=word(p+0x16d4);
+ const uint32_t item=word(p+0x560);
   const uint16_t hp = (uint16_t)(p[0x54a] | (unsigned)p[0x54b] << 8);
   const uint8_t mirror = p[0x17c3], mark = p[0x410];
   uint8_t pending[14];
@@ -80,6 +81,30 @@ static void verify_r704_release_semantics(gh_enemy_actor *a, const uint8_t *elf,
   e->resource.source.generation++;
   C(!gh_enemy_r704_death_sound_request(model, &s->reaction_sound));
   e->resource.source = source;
+  /* Exact retained currency cursor chosen at2925EC; this is not a new draw. */
+  put(p + 0x2f4, 0x50202u);
+  put(p + 0x560, 0xffffu);
+  put(p + 0x16d4, 0x20001002u);
+  s->stage = 8;
+  s->dispatch_pc = 0x25e600;
+  s->pending_ai_pc = 0x25f1f0;
+  s->death_fade_phase = 7;
+  s->death_item = 0x3c4;
+  C(gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
+  C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c3));
+  s->death_drop.selected_kind = 0x3c3;
+  C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
+  s->death_drop.selected_kind = 0;
+  s->death_fade_phase = 6;
+  C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
+  s->death_fade_phase = 7;
+  m->original_call.release_previous = 0;
+  C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
+  m->original_call.release_previous = 1;
+  e->resource.source.generation++;
+  C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
+  e->resource.source = source;
+  C(gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
   m->original_call = (gh_actor_motion_invocation){0};
   gh_actor_motion_call call = {.current = m,
                                .next = m->b,
@@ -119,11 +144,7 @@ static void verify_r704_release_semantics(gh_enemy_actor *a, const uint8_t *elf,
   model->blend_globals = blend;
   e->reaction_move = previous;
   e->resource.source = source;
-  put(p + 0x2f4, state);
-  put(p + 0x17ac, previous_hp);
-  put(p + 0x17b4, power);
-  put(p + 0x16d0, behavior);
-  put(p + 0x16d4, status);
+ put(p+0x2f4,state);put(p+0x17ac,previous_hp);put(p+0x17b4,power);put(p+0x16d0,behavior);put(p+0x16d4,status);put(p+0x560,item);
   p[0x54a] = (uint8_t)hp;
   p[0x54b] = (uint8_t)(hp >> 8);
   p[0x17c3] = mirror;
