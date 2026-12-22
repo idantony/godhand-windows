@@ -2,6 +2,269 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-22",
+    "native_receipt_created_utc": "2026-12-22T08:19:28.744719+00:00",
+    "full_verification_source": "411916375caaf4e060919b33d8cd09913232728f",
+    "replay_source": "411916375caaf4e060919b33d8cd09913232728f",
+    "native_tests_passed": 562,
+    "native_steps_passed": 1617,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 585,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "The opening on GPU and the CPU runs share a source revision. Only the CPU runs use encounter assists.",
+    "ordinary_new_game": "The Windows QA build used a fresh profile and recorded controller input. Both opening enemies fell. The run stayed in R100. Continuous ordinary play remains unverified.",
+    "assisted_route": {
+      "start": "R200 checkpoint",
+      "premarked_room_rows": 0,
+      "masked_by_room": {},
+      "previous_premarked_room_rows": 0,
+      "observed_enemy_stamps": {
+        "R206": 9,
+        "R400": 7,
+        "R402": 14,
+        "R405": 8,
+        "R407": 5,
+        "R408": 2,
+        "R409": 0,
+        "R500": 7,
+        "R501": 1,
+        "R503": 7,
+        "R505": 0,
+        "R506": 2,
+        "R507": 6,
+        "R508": 10,
+        "R600": 14,
+        "R601": 16,
+        "R603": 5,
+        "R604": 6,
+        "R605": 1,
+        "R606": 18,
+        "R607": 10,
+        "R608": 6,
+        "R700": 5,
+        "R701": 5,
+        "R702": 12,
+        "R703": 1,
+        "R704": 1,
+        "R802": 9,
+        "R803": 3,
+        "R804": 1,
+        "R805": 0
+      },
+      "consecutive_zero_hp": 16,
+      "last_two_zero_hp_ticks": [
+        31860,
+        34983
+      ],
+      "cap": 37690,
+      "final_room": "R100",
+      "final_frontier": "00000000",
+      "presentation": false,
+      "assistance": [
+        "recorded controls, positioning and warps",
+        "HP, enemy timing, rank and attack controls",
+        "event and gate shortcuts, player HP lock, boss HP set to 1 before attack inputs in R703, R704 and R804",
+        "skipped bombs, selected audio and effects, ending and credits shortcuts",
+        "low HP for two R400 opponents, R702 wave actors suspended and marked dead during play, scripted area action",
+        "direct room jumps including R605 and R803",
+        "R703 positioning, three boss RNG state restores, scripted exits including R804 after zero HP"
+      ],
+      "return_to_active_r100_tick": 35755,
+      "return_hp": 100,
+      "hp_after_idle_at_cap": 55,
+      "door_callbacks": 30,
+      "rejected_or_missing_door_callbacks": 0,
+      "forced_live_finishes": [],
+      "boss_hp_reductions": [
+        {
+          "room": "R703",
+          "before": 4000,
+          "applied": 1,
+          "observed_tick": 25470,
+          "zero_tick": 25749
+        },
+        {
+          "room": "R704",
+          "before": 4381,
+          "applied": 1,
+          "observed_tick": 26178,
+          "zero_tick": 26555
+        },
+        {
+          "room": "R804",
+          "before": 2716,
+          "applied": 1,
+          "observed_tick": 27381,
+          "zero_tick": 27690
+        }
+      ],
+      "r701_active_tick": 25985,
+      "r021_active_tick": 26657,
+      "r702_wave_visits": [
+        {
+          "start": 0,
+          "marked": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "reductions": [],
+          "exit_enabled": true,
+          "exit_handle": 4
+        }
+      ],
+      "rng_replays": [
+        {
+          "room": "R703",
+          "index": 413
+        },
+        {
+          "room": "R704",
+          "index": 518
+        },
+        {
+          "room": "R804",
+          "index": 580
+        }
+      ],
+      "approach_adjustments": [
+        {
+          "room": "R703",
+          "distance": 5.1
+        }
+      ]
+    },
+    "focused_checks": {
+      "assisted_chains": [
+        {
+          "r703_distance": 5.1,
+          "boss_hp_reductions": [
+            {
+              "room": "R703",
+              "before": 4000,
+              "applied": 1,
+              "observed_tick": 1248,
+              "zero_tick": 1365
+            },
+            {
+              "room": "R704",
+              "before": 4369,
+              "applied": 1,
+              "observed_tick": 1755,
+              "zero_tick": 2132
+            },
+            {
+              "room": "R804",
+              "before": 2709,
+              "applied": 1,
+              "observed_tick": 2930,
+              "zero_tick": 3239
+            }
+          ],
+          "door_callbacks": 7,
+          "ticks": 4750,
+          "final_room": "R800"
+        },
+        {
+          "r703_distance": 1.95,
+          "boss_hp_reductions": [
+            {
+              "room": "R703",
+              "before": 4000,
+              "applied": 1,
+              "observed_tick": 1248,
+              "zero_tick": 1462
+            },
+            {
+              "room": "R704",
+              "before": 4378,
+              "applied": 1,
+              "observed_tick": 1864,
+              "zero_tick": 2241
+            },
+            {
+              "room": "R804",
+              "before": 2714,
+              "applied": 1,
+              "observed_tick": 3040,
+              "zero_tick": 3349
+            }
+          ],
+          "door_callbacks": 7,
+          "ticks": 4750,
+          "final_room": "R800"
+        }
+      ],
+      "r702_second_wave": {
+        "hp_changes": [
+          {
+            "tick": 823,
+            "stamp": 3,
+            "before": 766
+          },
+          {
+            "tick": 823,
+            "stamp": 4,
+            "before": 222
+          },
+          {
+            "tick": 823,
+            "stamp": 5,
+            "before": 222
+          }
+        ],
+        "zero_hp": [
+          {
+            "room": "R702",
+            "tick": 1250,
+            "stamp": 3,
+            "dependency": 552
+          },
+          {
+            "room": "R702",
+            "tick": 1250,
+            "stamp": 4,
+            "dependency": 549
+          },
+          {
+            "room": "R702",
+            "tick": 1304,
+            "stamp": 5,
+            "dependency": 548
+          }
+        ],
+        "frontier": "002722A0"
+      },
+      "limits": "Assisted CPU checks. Three enemies reached zero HP in a separate R702 test. Retirement and ordinary arena completion remain unverified."
+    },
+    "gpu_opening": {
+      "room": "R100",
+      "ticks": 7842,
+      "presented_scene_frames": 7665,
+      "victory_scene": 3315,
+      "post_victory_frames": 4350,
+      "final_player_hp": 98,
+      "muted": true,
+      "hidden": true,
+      "input": "recorded controller",
+      "profile": "fresh"
+    }
+  },
+  "milestone_e2b302e0": {
+    "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T06:46:25.210505+00:00",
     "full_verification_source": "e2b302e0f81303e580d4cd532a092e4ededc3800",
     "replay_source": "e2b302e0f81303e580d4cd532a092e4ededc3800",

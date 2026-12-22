@@ -5,6 +5,62 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="arena-waves"></a>
+## 2026-12-22 · Three boss fights and the R702 arena / 三场首领战和 R702 竞技场
+
+Revision `41191637` passed 562 standard tests, 23 optional tests and 11
+Windows build checks. The muted Windows QA build started with a fresh
+profile and recorded controller input. Both opening enemies fell by scene
+frame 3,315. The game presented another 4,350 scene frames in R100 and
+the player finished with 98 HP.
+
+A separate CPU replay started from an R200 checkpoint. It restored the
+random state for each boss, locked player HP and reduced each boss to 1 HP.
+Attack inputs brought all three to zero. This removed the earlier forced
+result in R704. Two shorter runs with different starting distances in R703
+also reached R800 after all three knockouts.
+
+| Room / 房间 | HP before test adjustment / 调整前生命 | Zero HP tick / 归零帧 |
+| --- | ---: | ---: |
+| R703 | 4,000 | 25,749 |
+| R704 | 4,381 | 26,555 |
+| R804 | 2,716 | 27,690 |
+
+All 30 door callbacks succeeded. After the ending the long replay returned
+to active R100 at tick 35,755 with 100 HP. At tick 37,690 the player had
+55 HP. The replay used positioning, warps, event and gate shortcuts, a
+scripted exit after R804 and shortened audio, effects and credits.
+Full-health fights and ordinary progression remain unverified.
+
+R702 started with no placement rows marked dead. The test suspended
+and marked all 12 arena opponents dead as their groups arrived.
+A separate combat test lowered the second group to 1 HP each. Two enemies
+reached zero at tick 1,250 and the third at 1,304. Wall impact processing
+stopped at `002722A0` before retirement. Another R703 attack reached the
+split effect and stopped at clone creation (`00260890`).
+
+### 中文记录
+
+版本 `41191637` 通过了 562 项常规测试、23 项可选测试和 11 项 Windows 构建检查。
+静音的 Windows 测试程序用新档回放手柄输入。开场两名敌人到第 3,315 个场景帧
+都已倒下，随后在 R100 又呈现了 4,350 帧，玩家剩余 98 血。
+
+上表来自另一趟从 R200 检查点开始的无画面回放。测试锁定玩家生命，
+在每场首领战前恢复随机数状态，把首领降到 1 血，再用攻击将其打到零。
+这次去掉了此前 R704 的强制判胜。两个短回放在 R703 使用不同的起始距离，
+也都在三名首领归零后到达 R800。
+
+长回放的 30 次门事件均收到回调，没有拒绝或漏回。结局后第 35,755 帧回到可操作的
+R100，玩家有 100 血，到第 37,690 帧剩 55 血。测试使用了定位、跳房、事件和门禁
+捷径，R804 击倒后由脚本引导离场，部分声音、特效和片尾被缩短。满血首领战和
+全程普通操作仍待验证。
+
+进入 R702 时没有预先标记敌人死亡。敌人分批出现后，脚本暂停了全部 12 名对手
+并设置死亡标记。另一次单独验证第二波的测试把三名敌人降到 1 血，前两名在
+第 1,250 帧被打到零，第三名在第 1,304 帧归零，随后在撞墙处理 `002722A0`
+停下，尚未验证自然退场。R703 的另一种出招已播到分身特效，在创建分身
+`00260890` 时停下。
+
 <a id="boss-retirement"></a>
 ## 2026-12-22 · Boss retirement / 首领退场
 
