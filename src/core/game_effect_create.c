@@ -1998,6 +1998,8 @@ static int r200_em1a_melee_row(const uint8_t *row,unsigned index)
     !row[0x128]&&row[0x133]==children[index]&&!row[0x136];
 }
 
+#include "game_effect_r607_player_hold.inc"
+
 gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_create_call *call,
  const gh_effect_create_request *request,uint32_t scale,const gh_boot_work *work)
 {
@@ -3373,7 +3375,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(c->configuration_model&&c->request.bank==0x58&&street_attack_index(c->request.index)){
   if(c->configuration_model!=b->model||!street_attack_request(b->model,&c->request))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
- } else if (c->configuration_model && !r601_shield_effect_request(c) && !r202_hold_request(c, b) &&
+ } else if (c->configuration_model && !r607_player_hold_request(c, b) &&
+            !r601_shield_effect_request(c) && !r202_hold_request(c, b) &&
             !gh_om359_init_effect_request(b->model, c) && !c->configuration_part4_stun &&
             !(c->request.bank == 0x58 && em0a_timed_index(c->request.index)) &&
             !registered_short_counter_effect(c->configuration_model, c->request.actor, c->request.index)) {
@@ -3754,7 +3757,18 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if(b->work->room!=0x103||c->count!=r103_boss_throw_count(c->request.index))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;i++)
    if(!r103_boss_throw_effect_row(entry.bytes+16+i*0x2f0,c->request.index,i))
-    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ }
+ if (!c->request.bank && (c->request.index == 0x59 || c->request.index == 0x5a)) {
+   const uint8_t *record = gh_effect_r607_player_hold_record(b->model, c->request.actor);
+   if (!record || record[8] != c->request.index || c->request.mode || c->request.selector != -1 ||
+       c->configuration_model != b->model || !c->configuration_nested_scale ||
+       c->configuration_nested_scale != w(c->request.actor->bytes + 0x114) ||
+       c->count != (c->request.index == 0x59 ? 8u : 6u))
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < c->count; i++)
+     if (!r607_player_hold_row(entry.bytes + 16 + i * 0x2f0, c->request.index, i))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0&&c->request.index==0x24){
   const gh_title_player_view *p=c->request.actor;
@@ -4810,6 +4824,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
          timed_em0a_request(b->model, c->request.actor, c->request.index)) &&
        !registered_em0a_charge_request(b->model, &c->request) &&
        !street_attack_request(b->model, &c->request) && !r203_evade_request(c, b) &&
+       !r607_player_hold_request(c, b) &&
        !r203_hold_request(c, b) && !r203_shield_request(c, b) && !r202_hold_request(c, b) &&
        !r202_run_request(c, b) && !r202_melee_request(c, b) && !r302_attack_request(c, b) &&
        !(c->configuration_part4_stun && registered_stun_request(c, b->model)))))
@@ -5149,6 +5164,16 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
   const unsigned part=record[0xbe];
   return part<view->model->part_count&&view->part==view->model->parts+part&&
     !record[0x128]&&!record[0x136]&&(record[0x133]==0||record[0x133]==9);
+ }
+ if ((profile == 0x00590000u || profile == 0x005a0000u) && !w(payload + 0x110) &&
+     r607_player_hold_owner(view->model, actor)) {
+   const unsigned member = profile >> 16, part = record[0xbe], count = member == 0x59 ? 8u : 6u;
+   if (part >= view->model->part_count || view->part != view->model->parts + part)
+     return 0;
+   for (unsigned i = 0; i < count; i++)
+     if (r607_player_hold_row(record, member, i))
+       return 1;
+   return 0;
  }
  if(profile==0x004d0000u&&!w(payload+0x110)&&view->model->parts_ready){
   const unsigned part=record[0xbe];
@@ -10025,6 +10050,14 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
   return event_ev13_distortion07_bound(e,v);
  if(r406_attack_esp_bound(e,v)||r202_run_esp_bound(e,v)||r203_evade_esp_bound(e,v))return 1;
  const uint32_t tag=w(v->payload+0x23a);
+ if (tag == 0x00590000u || tag == 0x005a0000u) {
+   if (w(v->payload + 0x10c) || !gh_effect_player_attachment_esp_is_bound(e, v))
+     return 0;
+   for (unsigned i = 0; i < (tag == 0x00590000u ? 8u : 6u); i++)
+     if (r607_player_hold_row(v->record.bytes, tag >> 16, i))
+       return 1;
+   return 0;
+ }
  if(tag==0x00450000u)return !w(v->payload+0x10c)&&gh_effect_player_attachment_esp_is_bound(e,v)&&r203_shield_row(e,v->record);
  if(tag==0x003c0063u)return w(v->payload+0x10c)==UINT32_MAX&&gh_effect_player_attachment_esp_is_bound(e,v)&&r203_hold_row(e,v->record);
  if(tag==0x003d0058u){
@@ -11533,6 +11566,9 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   const int stun=player&&w(view.payload+0x18c)==0x00040000u&&w(view.payload+0x110)==4&&
     view.payload[0x1ec]==4&&view.actor==actor&&view.selector==actor&&
     gh_effect_player_attachment_emitter_is_bound(&view)&&gh_effect_player_stun_row(view.record);
+  const int paired_hold=player&&!w(view.payload+0x110)&&view.actor==actor&&view.selector==actor&&
+    (w(view.payload+0x18c)==0x00590000u||w(view.payload+0x18c)==0x005a0000u)&&
+    gh_effect_player_attachment_emitter_is_bound(&view)&&r607_player_hold_registered_row(effects,view.record,w(view.payload+0x18c)>>16);
   const int heat_ready=player&&(w(view.payload+0x18c)==0x00250000u||w(view.payload+0x18c)==0x00730000u)&&
     gh_effect_player_attachment_emitter_is_bound(&view);
   const uint32_t profile=w(view.payload+0x18c);
@@ -11545,7 +11581,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
       (profile & 0xffffu) == 0x58 &&
       ((r103_pincer_effect_rows(profile >> 16) && gh_effect_em00_attack_emitter_is_bound(&view)) ||
        (r607_attack_rows(profile >> 16) && gh_effect_r200_attack_emitter_is_bound(effects, &view)));
-  if (!stun && !dust && !rise && !gh_effect_registered_object_root_emitter_is_bound(effects, &view) &&
+  if (!paired_hold && !stun && !dust && !rise && !gh_effect_registered_object_root_emitter_is_bound(effects, &view) &&
       !catapult && !devil && !heat_ready && !heat_active &&
       (!gh_effect_emad_emitter_is_bound(effects, &view) &&
        !((gh_effect_em03_emitter_is_bound(effects, &view) ||
@@ -11623,6 +11659,9 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   const int stun=player&&w(view.payload+0x23a)==0x00040000u&&w(view.payload+0x10c)==4&&
     view.actor==actor&&view.selector==actor&&(view.type==0||view.type==9)&&
     gh_effect_player_attachment_esp_is_bound(effects,&view)&&gh_effect_player_stun_row(view.record);
+  const int paired_hold=player&&!w(view.payload+0x10c)&&view.actor==actor&&view.selector==actor&&
+    (w(view.payload+0x23a)==0x00590000u||w(view.payload+0x23a)==0x005a0000u)&&
+    gh_effect_player_attachment_esp_is_bound(effects,&view)&&r607_player_hold_registered_row(effects,view.record,w(view.payload+0x23a)>>16);
   const int heat_ready=player&&(w(view.payload+0x23a)==0x00250000u||w(view.payload+0x23a)==0x00730000u)&&
     (view.type==0||view.type==9)&&gh_effect_player_attachment_esp_is_bound(effects,&view);
   const uint32_t profile=w(view.payload+0x23a);
@@ -11636,7 +11675,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     gh_effect_player_attachment_esp_is_bound(effects,&view);
   const int pincer=(profile&0xffffu)==0x58&&((r103_pincer_effect_rows(profile>>16)&&
     gh_effect_attack_esp_is_bound(effects,&view))||(r607_attack_rows(profile>>16)&&gh_effect_r200_attack_esp_is_bound(effects,&view)));
-  if (!stun && !dust && !rise && !catapult && !devil && !heat_ready && !heat_active &&
+  if (!paired_hold && !stun && !dust && !rise && !catapult && !devil && !heat_ready && !heat_active &&
       (!gh_effect_emad_esp_is_bound(effects, &view) &&
        !((gh_effect_em03_esp_is_bound(effects, &view) ||
           (gh_effect_r500_drinking_esp_is_bound(effects, &view) ||

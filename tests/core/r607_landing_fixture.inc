@@ -151,7 +151,8 @@ static void verify_r607_landing(gh_disc *disc, const gh_enemy_actor_bindings *pa
                                         .actor_match = gh_effect_create_actor_match,
                                         .context = effects};
 #ifdef GH_TEST_R607_MELEE
- verify_r607_melee_fx(owner,&b,&storage,elf,elf_bytes);
+ gh_effects_frame_globals globals = {0};
+ verify_r607_melee_fx(owner,&b,&storage,elf,elf_bytes,disc,&globals);
 #endif
   for (unsigned i = 0; i < 3; i++) {
     gh_game_title_player *body = NULL;
@@ -203,10 +204,12 @@ static void verify_r607_landing(gh_disc *disc, const gh_enemy_actor_bindings *pa
   gh_game_title_player player = {0};
   int present = 0;
   C(!gh_game_player_construct_00312f00(&player, &pools, &work, &present) && present);
+#ifndef GH_TEST_R607_MELEE
   gh_effects_frame_globals globals = {0};
+#endif
   gh_game_scene_aux profile = {0};
   uint32_t clock = 0;
-  C(!gh_effects_frame_globals_from_elf(&globals, elf, elf_bytes));
+  C(globals.initialized||!gh_effects_frame_globals_from_elf(&globals, elf, elf_bytes));
   gh_effects_frame_bindings fb = {.storage = storage,
                                   .work = &work,
                                   .init = init,

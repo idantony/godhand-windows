@@ -43,9 +43,10 @@ static int r607_jump75_voice(const struct voice *v, const gh_sequence_sound_proo
       program > base + variants)
     return 0;
   if (!v->registered_finite_voice) {
+    const int paired_hold=em42&&w(p+0x2f4)==0x00015b00u;
     const gh_actor_motion *m = model->motion_owner;
     if (!o || !m || v->request_key != &m->pending_sound ||
-        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->flags || p[0x17c3] || h(p + 0x424) ||
+        !gh_actor_motion_matches_enemy_call(e, m, 0, paired_hold?0:1, 0) || m->flags || p[0x17c3] || h(p + 0x424) ||
         o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
         o->sequence_offset != m->sequence_offset || o->source_bank != 1 || o->source_program != base ||
         o->source_flags || o->variations)
@@ -59,6 +60,12 @@ static int r607_jump75_voice(const struct voice *v, const gh_sequence_sound_proo
         return 0;
       frame = 18;
       if (m->motion.offset != w(r + row) || m->sequence_offset != w(r + row + 4))
+        return 0;
+    } else if (paired_hold && !m->blend_frames) {
+      row = 0x36d0;
+      frame = base == 4 ? 47u : 8u;
+      if (index != (base == 4 ? 7u : 0u) || m->motion.offset != w(r + row) ||
+          m->sequence_offset != w(r + row + 4))
         return 0;
     } else if (em42 && state == 0x14b00u && m->blend_frames == 10) {
       row = 0x36c4;

@@ -97,6 +97,8 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  const gh_effect_create_request *,uint32_t scale,const gh_actor_model *);
 /* Original 14FB48 -> 306900, attached 58:02 with explicit part0
  * and otherwise identity configuration. */
+const uint8_t *gh_effect_r607_player_hold_record(const gh_actor_model *,const gh_title_player_view *);
+gh_effect_status gh_effect_create_r607_player_hold_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 gh_effect_status gh_effect_create_player_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_em00_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_em0a_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *);

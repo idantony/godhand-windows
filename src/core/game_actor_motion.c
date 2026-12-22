@@ -2283,6 +2283,7 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
 }
 
 #include "game_actor_motion_r406_ranged.h"
+#include "game_actor_motion_em42_hold.h"
 #include "game_actor_motion_r806_melee.h"
 #include "game_actor_motion_r806_phase8d.h"
 #include "game_actor_motion_em08_em60_melee.h"
@@ -2366,6 +2367,22 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */
+ if (b->borrowed_resource_owner && b->borrowed_resource_entry && b->borrowed_resource_pools &&
+     b->borrowed_resource_handle && b->model->root.bytes && b->model->root.size > 0x2f7 &&
+     b->model->root.bytes[0x2f4] == 1 && b->model->root.bytes[0x2f5] == 0x19 &&
+     !b->model->root.bytes[0x2f7]) {
+   const gh_enemy_entry *e = b->borrowed_resource_entry;
+   void *registered = NULL;
+   const size_t row = gh_em42_hold_row(b->model->root.bytes[0x2f6]);
+   return row &&
+          !gh_room_object_lookup(b->borrowed_resource_pools, b->borrowed_resource_handle,
+                                 GH_ROOM_OBJECT_ENEMY, e, &registered) &&
+          registered == &e->object && e->handle == b->borrowed_resource_handle &&
+          e->b.pools == b->borrowed_resource_pools && gh_em42_lender(e, b->work) &&
+          b->borrowed_resource_owner == &e->initialize.model.model && b->resource == e->resource.bytes &&
+          b->resource_bytes == e->resource.size && !start && !blend && !flags &&
+          motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
+ }
  if (b->borrowed_resource_owner && b->borrowed_resource_entry && b->borrowed_resource_pools &&
      b->borrowed_resource_handle && b->model->root.bytes && b->model->root.size > 0x2f7 &&
      b->model->root.bytes[0x2f4] == 1 && b->model->root.bytes[0x2f5] == 0x18 &&
