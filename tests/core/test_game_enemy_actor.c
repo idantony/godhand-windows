@@ -1065,24 +1065,147 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
 #include "r303_em78_fixture.inc"
 #include "r302_em52_attack_voice_fixture.inc"
 #include "r302_em52_fixture.inc"
-int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&disc));size_t roomBytes,emBytes,coreBytes;uint8_t*roomData=load(disc,"st1/r100.dat",&roomBytes),*emData=load(disc,"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elfBytes);C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);gh_bundle roomBundle,coreBundle;C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));gh_bundle_entry idd,ems;C(!gh_id_find_language_data(&coreBundle,&idd)&&!gh_bundle_find(&roomBundle,"EMS",0,&ems));
- gh_heap*heap;C(!gh_heap_create(64*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&roomBundle,heap));gh_game_init_state*init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(init,&frontier));gh_boot_work work={0};work.room=0x100;work.phase569=2;uint32_t seDisabled=0x20000000;memcpy((uint8_t*)&work+0x5e4,&seDisabled,4);uint8_t saveBytes[GH_CORE_SAVE_BYTES];gh_core_save_view save={saveBytes,sizeof(saveBytes)};C(!gh_core_save_system_init(save));uint8_t state=0;float rate=1;C(!gh_game_init_002a5b18(init,&work,&state,&rate,save));rate=1;
- gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));gh_game_cockpit*cockpit;C(!gh_game_cockpit_create(runtime,ids,&init->random,&cockpit)&&!gh_game_cockpit_initialize_00140c88(cockpit,save));
- gh_game_math_globals math={0};C(!gh_game_math_globals_from_elf(&math,elf,elfBytes)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elfBytes));gh_camera_envelope camera={0};C(!gh_game_camera_envelope_from_elf(&camera,elf,elfBytes,&frontier));gh_enemy_node_names names={0};C(!gh_enemy_node_names_from_elf(&names,elf,elfBytes));
- gh_game_world_light light={0};C(!gh_game_world_light_construct_002d6d80(&light)&&!gh_game_world_light_initialize_with_heap_002d6f40(&light,&roomBundle,heap));
- gh_game_scene_tables actors={0};C(!gh_scene_actors_0012e670(&actors,&roomBundle));gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);
- gh_stage_slots globalSlots={0},roomSlots={0};gh_game_objects *global,*objects;C(!gh_game_objects_create(&globalSlots,0,&global)&&!gh_game_objects_create(&roomSlots,1,&objects)&&!gh_stage_slots_reset(&globalSlots,heap)&&!gh_stage_slots_reset(&roomSlots,heap));int added;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,emData,emBytes,&added)&&added&&!gh_game_objects_set_file_extent(objects,0x202,emData,emBytes));
- gh_game_prepare prepare={0};uint8_t gameState=0;C(!gh_game_prepare_002a5d40(&prepare,save,0x100,&gameState));gh_room_state room;C(!gh_room_state_select_002bebc8(&prepare,0x100,0,&room));gh_em_scene_placements em={0};int loaded;C(!gh_em_scene_load_native_00294b98(&em,&room,&ems,&work,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded);
- gh_enemy_request request;int spawn;int16_t savedHP;C(!gh_enemy_request_from_room_00294ca0(&room,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&request,&spawn,&savedHP,&frontier)&&spawn&&request.object_kind==0x202&&request.dependency_kind==0x20a&&request.appearance==3&&request.flags==0x4000000&&!savedHP);
- printf("actualR100first requestXYZ=%08x/%08x/%08x yaw=%08x\n",request.position_xyz[0],request.position_xyz[1],request.position_xyz[2],request.yaw_bits);
- uint8_t scenario=0,serial=255;gh_enemy_actor_bindings b={.entry={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,.work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=light.scalar+4,.save=save,.scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE},.cockpit=cockpit,.ik=&ik,.actors=&actors,.atan_coeff=camera.atan_coeff,.canonical_rate=&rate,.solids=&solids,.default_heap=heap,.node_names=&names,.shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE},.numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE};
- gh_enemy_actor*enemy=calloc(1,sizeof(*enemy));C(enemy);gh_game_title_player*object=NULL;C(!fesetround(FE_TOWARDZERO));gh_actor_motion_status result=gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&object);printf("nativeEntry status%d frontier%08x stage%u original=%d\n",result,enemy->frontier,enemy->stage,object!=NULL);
- C(!result&&object==&enemy->entry.object&&enemy->stage==13&&enemy->final.complete&&fegetround()==FE_TOWARDZERO&&serial==0&&init->enemy_actors[0]==object&&enemy->entry.initialize.model.model.part_count==31&&enemy->entry.initialize.model.model.script.mesh_count==13);
- C(enemy->entry.initialize.model.model.enemy_entry==&enemy->entry&&!gh_enemy_entry_model_is_r200(&enemy->entry.initialize.model.model));
- C(!gh_enemy_apply_saved_vitality_00294f34(object,savedHP));gh_game_mt after=init->random;C(!gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&object)&&!memcmp(&after,&init->random,sizeof(after))&&serial==0);gh_enemy_request other=request;other.entry_number++;C(gh_enemy_actor_enter_002905d0(enemy,&b,&other,0,0,&object)==GH_ACTOR_MOTION_BUSY&&!object);
- gh_bundle_entry pfd;C(!gh_bundle_find(&roomBundle,"PFD",0,&pfd));
- gh_scene_nearcheck navigation={0};
- C(!gh_scene_nearcheck_bind_0031c1d0(&navigation,&pfd));
+#include "stage78_r805_r701_fixture.inc"
+int main(int argc, char **argv)
+{
+  C(argc == 2);
+  gh_disc *disc;
+  C(!gh_disc_open(argv[1], &disc));
+  size_t roomBytes, emBytes, coreBytes;
+  uint8_t *roomData = load(disc, "st1/r100.dat", &roomBytes), *emData = load(disc, "em/em02.dat", &emBytes),
+          *coreData = load(disc, "etc/core_usa.bin", &coreBytes);
+  size_t elfBytes = (size_t)gh_disc_boot_elf_size(disc);
+  uint8_t *elf = malloc(elfBytes);
+  C(elf && !gh_disc_read_boot_elf(disc, 0, elf, elfBytes));
+  verify_stage78_native_entry_fixture(disc, elf, elfBytes, 0x805, 0x24f);
+  verify_stage78_native_entry_fixture(disc, elf, elfBytes, 0x701, 0x21d);
+  uint64_t roomHash = hash(roomData, roomBytes), emHash = hash(emData, emBytes),
+           coreHash = hash(coreData, coreBytes);
+  gh_bundle roomBundle, coreBundle;
+  C(!gh_bundle_open(roomData, roomBytes, &roomBundle) && !gh_bundle_open(coreData, coreBytes, &coreBundle));
+  gh_bundle_entry idd, ems;
+  C(!gh_id_find_language_data(&coreBundle, &idd) && !gh_bundle_find(&roomBundle, "EMS", 0, &ems));
+  gh_heap *heap;
+  C(!gh_heap_create(64 * 1024 * 1024, &heap));
+  gh_room_pools pools = {0};
+  C(!gh_game_room_pools_initialize_002a5d80(&pools, &roomBundle, heap));
+  gh_game_init_state *init = calloc(1, sizeof(*init));
+  C(init);
+  gh_game_init_state_initialize(init);
+  uint32_t frontier;
+  C(!gh_hitarea_objects_construct_001fde00(init, &frontier));
+  gh_boot_work work = {0};
+  work.room = 0x100;
+  work.phase569 = 2;
+  uint32_t seDisabled = 0x20000000;
+  memcpy((uint8_t *)&work + 0x5e4, &seDisabled, 4);
+  uint8_t saveBytes[GH_CORE_SAVE_BYTES];
+  gh_core_save_view save = {saveBytes, sizeof(saveBytes)};
+  C(!gh_core_save_system_init(save));
+  uint8_t state = 0;
+  float rate = 1;
+  C(!gh_game_init_002a5b18(init, &work, &state, &rate, save));
+  rate = 1;
+  gh_id_state *ids = calloc(1, sizeof(*ids));
+  C(ids && !gh_id_system_init_002acc70(ids, &idd));
+  gh_id_runtime *runtime;
+  C(!gh_id_runtime_create(ids, 1, &runtime) &&
+    !gh_id_runtime_set_path_policy(runtime, GH_ID_PATH_REFERENCE_NEAREST));
+  gh_game_cockpit *cockpit;
+  C(!gh_game_cockpit_create(runtime, ids, &init->random, &cockpit) &&
+    !gh_game_cockpit_initialize_00140c88(cockpit, save));
+  gh_game_math_globals math = {0};
+  C(!gh_game_math_globals_from_elf(&math, elf, elfBytes) &&
+    !gh_game_math_static_initialize_003079c8(&math, &work, 1, 0xffff));
+  gh_motion_ik_globals ik = {0};
+  C(!gh_motion_ik_globals_from_elf(&ik, elf, elfBytes));
+  gh_camera_envelope camera = {0};
+  C(!gh_game_camera_envelope_from_elf(&camera, elf, elfBytes, &frontier));
+  gh_enemy_node_names names = {0};
+  C(!gh_enemy_node_names_from_elf(&names, elf, elfBytes));
+  gh_game_world_light light = {0};
+  C(!gh_game_world_light_construct_002d6d80(&light) &&
+    !gh_game_world_light_initialize_with_heap_002d6f40(&light, &roomBundle, heap));
+  gh_game_scene_tables actors = {0};
+  C(!gh_scene_actors_0012e670(&actors, &roomBundle));
+  gh_collision_pairs pairs = {0};
+  C(!gh_collision_pairs_construct_002b8ae0(&pairs, heap) &&
+    !gh_collision_pairs_initialize_002b8b50(&pairs));
+  gh_game_collision_solids solids = {0};
+  gh_game_collision_solids_reset_00134690(&solids);
+  gh_stage_slots globalSlots = {0}, roomSlots = {0};
+  gh_game_objects *global, *objects;
+  C(!gh_game_objects_create(&globalSlots, 0, &global) && !gh_game_objects_create(&roomSlots, 1, &objects) &&
+    !gh_stage_slots_reset(&globalSlots, heap) && !gh_stage_slots_reset(&roomSlots, heap));
+  int added;
+  C(!gh_game_objects_add_pinned_001fece0(objects, 0x202, emData, emBytes, &added) && added &&
+    !gh_game_objects_set_file_extent(objects, 0x202, emData, emBytes));
+  gh_game_prepare prepare = {0};
+  uint8_t gameState = 0;
+  C(!gh_game_prepare_002a5d40(&prepare, save, 0x100, &gameState));
+  gh_room_state room;
+  C(!gh_room_state_select_002bebc8(&prepare, 0x100, 0, &room));
+  gh_em_scene_placements em = {0};
+  int loaded;
+  C(!gh_em_scene_load_native_00294b98(&em, &room, &ems, &work, 0, GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+                                      &loaded) &&
+    loaded);
+  gh_enemy_request request;
+  int spawn;
+  int16_t savedHP;
+  C(!gh_enemy_request_from_room_00294ca0(&room, 0, GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE, &request, &spawn,
+                                         &savedHP, &frontier) &&
+    spawn && request.object_kind == 0x202 && request.dependency_kind == 0x20a && request.appearance == 3 &&
+    request.flags == 0x4000000 && !savedHP);
+  printf("actualR100first requestXYZ=%08x/%08x/%08x yaw=%08x\n", request.position_xyz[0],
+         request.position_xyz[1], request.position_xyz[2], request.yaw_bits);
+  uint8_t scenario = 0, serial = 255;
+  gh_enemy_actor_bindings b = {.entry = {.init = init,
+                                         .pools = &pools,
+                                         .global_objects = global,
+                                         .room_objects = objects,
+                                         .work = &work,
+                                         .room_heap = heap,
+                                         .packet_heap = heap,
+                                         .fog_rgb = light.scalar + 4,
+                                         .save = save,
+                                         .scenario14 = &scenario,
+                                         .factory_serial = &serial,
+                                         .policy = GH_STATIC_BINARY32_REFERENCE},
+                               .cockpit = cockpit,
+                               .ik = &ik,
+                               .actors = &actors,
+                               .atan_coeff = camera.atan_coeff,
+                               .canonical_rate = &rate,
+                               .solids = &solids,
+                               .default_heap = heap,
+                               .node_names = &names,
+                               .shapes = {&pairs, &math, GH_STATIC_BINARY32_REFERENCE},
+                               .numeric_policy = GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE};
+  gh_enemy_actor *enemy = calloc(1, sizeof(*enemy));
+  C(enemy);
+  gh_game_title_player *object = NULL;
+  C(!fesetround(FE_TOWARDZERO));
+  gh_actor_motion_status result = gh_enemy_actor_enter_002905d0(enemy, &b, &request, 0, 0, &object);
+  printf("nativeEntry status%d frontier%08x stage%u original=%d\n", result, enemy->frontier, enemy->stage,
+         object != NULL);
+  C(!result && object == &enemy->entry.object && enemy->stage == 13 && enemy->final.complete &&
+    fegetround() == FE_TOWARDZERO && serial == 0 && init->enemy_actors[0] == object &&
+    enemy->entry.initialize.model.model.part_count == 31 &&
+    enemy->entry.initialize.model.model.script.mesh_count == 13);
+  C(enemy->entry.initialize.model.model.enemy_entry == &enemy->entry &&
+    !gh_enemy_entry_model_is_r200(&enemy->entry.initialize.model.model));
+  C(!gh_enemy_apply_saved_vitality_00294f34(object, savedHP));
+  gh_game_mt after = init->random;
+  C(!gh_enemy_actor_enter_002905d0(enemy, &b, &request, 0, 0, &object) &&
+    !memcmp(&after, &init->random, sizeof(after)) && serial == 0);
+  gh_enemy_request other = request;
+  other.entry_number++;
+  C(gh_enemy_actor_enter_002905d0(enemy, &b, &other, 0, 0, &object) == GH_ACTOR_MOTION_BUSY && !object);
+  gh_bundle_entry pfd;
+  C(!gh_bundle_find(&roomBundle, "PFD", 0, &pfd));
+  gh_scene_nearcheck navigation = {0};
+  C(!gh_scene_nearcheck_bind_0031c1d0(&navigation, &pfd));
 #ifdef GH_TEST_R500_EMA2_PCM
  if(0)
 #endif
@@ -1157,4 +1280,5 @@ r500_drinking_voice_cleanup:
 #else
 puts("PASS actualR100 firstEMS->sameRoomSave/request->202/20A fulloriginal2022D0 Initreturn1/nativeEntryactor; 31parts/13nodes/realIKrays/6HitArea/9shapes/sourceimmutable/idempotent/scopedcleanup; original Move gates/heading/HitAreas/state0 rank; LOS and target ray blocked R100 PFD route 72->45->46->84->47->48, waypoint45, 387 original Move returns with horizontal motion, 2705D8 choice, 211C08 turn, canonical 2CB418 no-bank branch, and one real MT word for the living-target 268068 choice, scaled 214298 yaw, next attached sound 2CBA48");
 #endif
-return 0;}
+return 0;
+}

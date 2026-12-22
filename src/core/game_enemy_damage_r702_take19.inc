@@ -143,7 +143,10 @@ static int gh_stage7_native19_receiver(const gh_enemy_actor *enemy)
     return 0;
   /* 210FD8 leaves the EM25 wait pair bound until attack entry. */
   if (e->request.dependency_kind == 0x225)
-    return (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3c88) ||
+    return (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3d10) ||
+                                      (m->motion.offset == word(e->resource.bytes + 0x3d10) &&
+                                       m->sequence_offset == word(e->resource.bytes + 0x3d18)))) ||
+           (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3c88) ||
                                       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x13e8) ||
                                       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x13f0))) ||
            (m->blend_frames == 5 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3cc0));
@@ -232,6 +235,13 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
         !gh_registered_equipment_resource(held->weapon, &weapon))
       return 0;
     if(gh_r702_201_recovery_pair(m,0x6c00))return 1;
+    /*2338DC/233A80: original OM361 sweep474/4A4 uses blend3,
+     *start0 andT1=0/release1. Keep the held-owner/resource checks above;
+     *the issued C1 remains authoritative after Take19 changes the state. */
+    if (m->blend_frames == 3 && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+        (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x474) ||
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x4a4)))
+      return 1;
     /*2147D0: keep the genuine OM361 owner and its side-step pair. */
     if (m->blend_frames == 10 &&
         ((m->motion.offset == word(r + 0x464) && m->sequence_offset == word(r + 0x468)) ||
@@ -276,6 +286,9 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
           gh_actor_motion_matches_enemy_call(&enemy->entry, m, 0, 1, 0) &&
           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3cc0))
         return 1;
+      if(prior==0x11500u&&m->blend_frames==10&&
+         m->motion.offset==word(r+0x3d10)&&
+         (m->sequence_offset==word(r+0x3d14)||m->sequence_offset==word(r+0x3d18)))return 1;
       return prior == 0x1500 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3c88);
     }
     if (word(p + 0x2f4) == 0x11500 && r701_em2a_punch_pair(m))
@@ -313,6 +326,9 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
            m->motion.offset == word(r + 0x18d0);
   }
   if (gh_r702_armed_binding(&m->b)) {
+    if(word(p+0x2f4)==0x14700u && m->blend_frames==3 &&
+       (gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x474)||
+        gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x4a4)))return 1;
     if(p[0x2f6]==1 && !p[0x2f7] && gh_r702_201_recovery_pair(m,half(p+0x2f4)))return 1;
     if (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2)
       return m->blend_frames == 10 &&

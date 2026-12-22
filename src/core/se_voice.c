@@ -1822,14 +1822,23 @@ static int heavy_turn_record(const gh_actor_model *model,const gh_sequence_sound
  if(!origin||origin->source_bank||origin->source_program!=program||origin->source_flags||
     origin->variations)return 0;
  const int ema3=gh_enemy_entry_model_is_r101_ema3(model);
- if(!ema3&&(!gh_enemy_entry_model_is_registered_heavy(model)||!model->work||model->work->room!=0x100))return 0;
+ /*The original178/17C B4 and8D records also belong to registered
+  * later EMA2 placements. Preserve their existing retained turn witness. */
+ const int later = !ema3 && gh_enemy_entry_model_is_registered_heavy(model) && model->work &&
+                   model->enemy_entry->request.object_kind == 0x2a2 &&
+                   gh_enemy2a2_is_later_entry(&model->enemy_entry->request, model->work->room);
+ if (!ema3 && (!gh_enemy_entry_model_is_registered_heavy(model) || !model->work ||
+               (model->work->room != 0x100 && !later)))
+   return 0;
  const uint8_t *a=model->root.bytes;const gh_actor_motion *m=model->motion_owner;
  const gh_object_view *r=&model->enemy_entry->resource;
  /* Idle phase 4 at 2861D0 and departure phase 2 at 28697C both
   * bind 30/34 and advance their phase before the frame-15 CORE 8D. */
  const unsigned row=ema3?0x30:0x178;
  if(ema3?(w(a+0x2f4)!=0x30200&&w(a+0x2f4)!=0x50000):
-    (h(a+0x2fe)!=0x2a2||w(a+0x564)!=0x2a3||w(a+0x2f4)!=0x30400||r->kind!=0x2a2))return 0;
+    (h(a+0x2fe)!=0x2a2||
+     (w(a+0x564)!=0x2a3&&!(later&&w(a+0x564)==0x2a2))||
+     w(a+0x2f4)!=0x30400||r->kind!=0x2a2))return 0;
  if(r->file_extent<row+8||!m||m->b.model!=model||m->b.work!=model->work||
     m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
     !m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=r->bytes||
@@ -1948,6 +1957,37 @@ static int ema3_recovery_cue(const struct voice *v,int16_t bank,int16_t program,
     (!sample||(w(sample)==(alternate?0x5e60u:0x4ae0u)&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
 }
 
+/*287018 is a shared EMA2 home-reaction call, not a room-local cue.
+ * Later placements retain their published heavy owner and real178/17C C1.
+ * Keep the resident5D producer separate: its phase6 belongs to R100. */
+static int later_ema2_home_source(const struct voice *v)
+{
+  const gh_actor_model *model = v->model;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!e || !m || !model->work || e->request.object_kind != 0x2a2 ||
+      !gh_enemy2a2_is_later_entry(&e->request, model->work->room) ||
+      !gh_enemy_entry_model_is_registered_heavy(model) || e->resource.kind != 0x2a2 ||
+      !e->resource.file_extent_known || e->resource.file_extent < 0x180 ||
+      e->resource.file_extent > e->resource.size ||
+      gh_game_objects_validate_source(e->resource.source.owner, &e->resource.source, e->resource.bytes,
+                                      e->resource.file_extent) ||
+      m->b.model != model || m->b.work != model->work || m->b.resource != e->resource.bytes ||
+      m->b.resource_bytes != e->resource.file_extent || !m->bound || !m->complete || !m->sequence_valid ||
+      m->b.borrowed_resource_owner || m->b.borrowed_resource_entry || m->b.borrowed_resource_pools ||
+      m->b.borrowed_resource_handle || m->b.borrowed_resource_snapshot_known)
+    return 0;
+  const gh_actor_motion_invocation *c = &m->original_call;
+  return w(model->root.bytes + 0x2f4) == 0x20400u &&
+         w(model->root.bytes + 0x564) == e->request.dependency_kind && c->complete &&
+         c->release_previous == 1 && c->model == model && c->work == model->work &&
+         c->resource == e->resource.bytes && c->resource_bytes == e->resource.file_extent &&
+         !c->start_frame_bits && c->blend_frames == 10 && !c->flags && !m->start_frame_bits &&
+         m->blend_frames == 10 && !m->flags && c->motion_offset == m->motion.offset &&
+         c->candidate_offset == m->sequence_offset && m->motion.offset == w(e->resource.bytes + 0x178) &&
+         m->sequence_offset == w(e->resource.bytes + 0x17c);
+}
+
 /* The original EMA2 walk-home and recovery cues share their bank envelope. */
 static int ema2_home_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -1955,8 +1995,10 @@ static int ema2_home_cue_profile(const struct voice *v,int16_t bank,int16_t prog
  const gh_actor_model *model=v->model;
  if(!v->source_owner||bank<1||bank==2||bank==3||v->requested_bank!=bank||
     v->requested_program!=program||(program!=0x5c&&program!=0x5d)||v->part_index!=-1||!model||
-    !model->work||model->work->room!=0x100||!model->root.bytes||model->root.size<0x568||
+    !model->work||!model->root.bytes||model->root.size<0x568||
     model->root.original_vtable214!=0x448ca0)return 0;
+ if(model->work->room!=0x100&&
+    (program!=0x5c||!later_ema2_home_source(v)))return 0;
  const uint8_t *actor=model->root.bytes;
  const int recovery=program==0x5d;
  /* 287018 issues 1/5C for both EMA2 models. 3C3080 maps dependency
@@ -4918,6 +4960,13 @@ static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound
      o->sequence_offset != m->sequence_offset)
    return 0;
  const unsigned frame = h(m->pending_sound.sequence_record);
+ /*232648 selects1134 or1158. Both original/heat SEQs request
+  *local4 with its authored4..6 MT variants; reuse the same SES/PCM. */
+ if (w(p + 0x2f4) == 0x14500u && r803_shield_voice_owner(v->model)) {
+   const unsigned row = r803_shield_voice_pair(m, 0x14500);
+   return variation && o->record_index == 0 &&
+          ((row == 0x1134 && frame == 10) || (row == 0x1158 && frame == 6));
+ }
  if (w(p + 0x2f4) == 0x11500u) {
    const unsigned row = r803_shield_voice_owner(v->model)?r803_shield_voice_pair(m,0x11500):gh_r203_shield15_pair(m), i = o->record_index;
    return variation &&
@@ -5116,6 +5165,9 @@ static int late_wall_sequence_live(const struct voice *v)
              same_finite_source(&m->enemy_entry->resource.source, &v->finite_source)))));
 }
 #include "se_voice_r804_entry.inc"
+#include "se_voice_r805_attack.inc"
+#include "se_voice_r701_em26_attack.inc"
+#include "se_voice_r805_entry.inc"
 #include "se_voice_r804_melee.inc"
 #include "se_voice_r804_attack17_core11c.inc"
 #include "se_voice_r804_hold56.inc"
@@ -5219,6 +5271,18 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r804_melee_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r804_melee_voice(v, origin, sample->data);
+  }
+  if (r805_attack_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r805_attack_voice(v, origin, sample->data);
+  }
+  if (r805_entry_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r805_entry_voice(v, origin, sample->data);
+  }
+  if (r701_em26_attack_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r701_em26_attack_voice(v, origin, sample->data);
   }
   if (r804_entry_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -5618,6 +5682,8 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
         r702_em24_melee_voice(v, origin, NULL) || r702_md2_melee_voice(v, origin, NULL) ||
         r702_ordinary_voice(v, origin, NULL) || r702_arrival_voice(v, origin, NULL) ||
         r506_family_voice(v, origin, NULL) || r506_turn_local17(v, origin, NULL) ||
+        r805_entry_voice(v,origin,NULL) ||
+        r805_attack_voice(v,origin,NULL) ||
         r804_entry_voice(v, origin, NULL) || r804_melee_voice(v, origin, NULL) ||
         r804_locomotion_voice(v, origin, NULL) ||
         (v->model->work->room == 0x203 && h(v->model->root.bytes + 0x2fe) == 0x206 &&
@@ -10678,7 +10744,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     return unsupported(s, 0x2cbf78);
   if (r400_death_request && !v->registered_finite_voice && !r400_death_voice(v, origin, NULL))
     return unsupported(s, 0x2cbf78);
-  if (r804_hold54_voice(v,origin,NULL) || r804_player17_pcm_voice(v,origin,NULL) ||
+  /*A literal room-bank record is already independently authenticated;
+   *capture its epoch even when the generic PCM descriptor is familiar.
+   *It must not fall through as an unregistered mode2 legacy voice. */
+  if (r701_em26_entry_voice(v, origin, NULL) || r805_entry_voice(v, origin, NULL) ||
+      r701_em26_attack_voice(v, origin, NULL) || r805_attack_voice(v, origin, NULL) ||
+      r804_hold54_voice(v, origin, NULL) || r804_player17_pcm_voice(v, origin, NULL) ||
       r400_front_request || r400_death_request ||
       ((!origin || resolved_origin || !origin->source_bank || r801_a9_ground(v, origin) ||
         om350_sequence_origin(v, origin)) &&
@@ -10942,7 +11013,12 @@ static int combat_voice_profile(const struct voice *v)
 }
 static int voice_uses_ee_mix(const struct voice *v)
 {
- return r100_spatial_profile(v)||combat_voice_profile(v)||v->emad_loop||v->ts_environment;
+  /*A certified literal room-bank SEQ remains an attached positioned
+  *voice during update.2CF058 uses the same recovered EE spatial mix;
+  *the finite source epoch and own R701 PCM/descriptor remain checked. */
+  return r100_spatial_profile(v) || combat_voice_profile(v) || v->emad_loop || v->ts_environment ||
+         (v->registered_r701_entry_room && v->registered_finite_voice &&
+          r701_em26_entry_voice(v, NULL, NULL));
 }
 static int signed_half(const uint8_t *p){unsigned u=h(p);return u<0x8000?(int)u:(int)u-0x10000;}
 

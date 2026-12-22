@@ -1935,6 +1935,88 @@ static gh_actor_motion_status heavy_death(gh_enemy_other_move *s,gh_enemy2a2_vir
     return GH_ACTOR_MOTION_OK;
 }
 
+/*285C58: the heavy/civilian Take applies five times the original
+ * Give power, then emits bank0:0A and the actual part4 CORE58:10.
+ * Keep mutation, sound and positioned birth separate across retries. */
+static gh_actor_motion_status heavy_hit_00285c58(gh_enemy_other_move *s, gh_enemy2a2_virtual_init *actor)
+{
+  gh_enemy2a2_init *prefix = &actor->prefix;
+  gh_title_player_view *root = prefix->root;
+  uint8_t *p = root->bytes;
+  gh_actor_model *model = &prefix->model.model;
+  uint32_t pc = 0;
+  gh_hitarea_object *hit = &actor->pose.hitarea;
+  if (s->stage == GH_OTHER_HIT_BEGIN) {
+    gh_title_player_view *owner = NULL;
+    const gh_title_player_view *source = NULL;
+    if (!actor->pose.hitarea_created || !hit->bytes || hit->size < 0x64 || hit->fallback ||
+        hit->group != 2 || hit->state != actor->pose.bindings.init ||
+        gh_hitarea_object_actor(hit, &owner) || owner != root ||
+        gh_hitarea_object_last_hit_actor(hit, &source) || !source || !source->bytes ||
+        source->size < 0x300 || !gh_enemy_entry_model_is_registered_heavy(model))
+      return stop(s, 0x285c58, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->hit_source_kind = half(source->bytes + 0x2fe);
+    const unsigned effect = half(hit->bytes + 0x46);
+    const int normal = effect >= 1 && effect <= 0x36 && effect != 0x24 && effect != 0x28;
+    const int player_hit = s->hit_source_kind == 0x100 || normal;
+    put_float(p + 0x54c, normal ? 3.0f : 15.0f);
+    if (scalar(p + 0x15c0) <= 0 && player_hit)
+      put(p + 0x15b0, word(p + 0x15b0) | 0x40u);
+    const int32_t hp = (int16_t)half(p + 0x54a), maximum = (int16_t)half(p + 0x548);
+    int32_t next = (int32_t)((uint32_t)hp - 5u * word(hit->bytes + 0x4c));
+    if (next <= 0)
+      next = 0;
+    else if (next >= maximum)
+      next = maximum;
+    put_half(p + 0x54a, (uint16_t)next);
+    s->sound_request = (gh_motion_sound_request){.model = model, .actor = root, .bank = 0, .program = 10};
+    s->stage = GH_OTHER_HIT_SOUND;
+  }
+  if (s->stage == GH_OTHER_HIT_SOUND) {
+    uint32_t handle = 0;
+    if (!s->sound)
+      return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_actor_motion_status status = s->sound(s->sound_context, &s->sound_request, &handle, &pc);
+    if (status)
+      return stop(s, pc ? pc : 0x2cba48, status);
+    s->stage = GH_OTHER_HIT_EFFECT;
+  }
+  if (s->stage == GH_OTHER_HIT_EFFECT) {
+    if (model->part_count > 4) {
+      const gh_actor_part *part = NULL;
+      if (gh_actor_model_part_at(model, 4, &part) || !part || !part->alias_f0)
+        return stop(s, 0x285dd8, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (!s->landing_effect.active) {
+        uint32_t xyz[3];
+        memcpy(xyz, part->alias_f0, sizeof xyz);
+        if (gh_effect_create_enemy_impact_begin_00306838(&s->landing_effect, xyz))
+          return stop(s, 0x306838, GH_ACTOR_MOTION_UNSUPPORTED);
+      }
+      if (!s->create_effect)
+        return stop(s, 0x306838, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (s->create_effect(s->create_effect_context, &s->landing_effect, model, &pc) ||
+          !s->landing_effect.complete)
+        return stop(s, pc ? pc : 0x306838, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    s->stage = GH_OTHER_HIT_FINISH;
+  }
+  if (s->stage == GH_OTHER_HIT_FINISH) {
+    if (s->hit_source_kind >= 0x200 && s->hit_source_kind < 0x300)
+      put_float(p + 0x54c, 8.0f);
+    const int strong = (half(p + 0x3ac) & 2u) != 0;
+    if ((int16_t)half(p + 0x54a) <= 0) {
+      p[0x2f4] = 2;
+      p[0x2f5] = (uint8_t)strong;
+    } else {
+      p[0x2f4] = 1;
+      p[0x2f5] = (uint8_t)(strong || !!(word(p + 0x15b0) & 2u));
+    }
+    p[0x2f6] = p[0x2f7] = 0;
+    s->stage = 1;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
     gh_enemy2a2_virtual_init *actor,const gh_title_player_view *player)
 {
@@ -1961,13 +2043,20 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
         put_float(p+0x618,range);
         s->stage=1;
     }
+    if(s->stage>=GH_OTHER_HIT_BEGIN&&s->stage<=GH_OTHER_HIT_FINISH){
+        gh_actor_motion_status status=heavy_hit_00285c58(s,actor);if(status)return status;
+    }
     if(s->stage==1){
         if((int16_t)half(p+0x54a)>0){
             gh_hitarea_object *hit=&actor->pose.hitarea;
             if(word(p+0x670)||!actor->pose.hitarea_created||!hit->bytes)
                 return stop(s,0x285c58,GH_ACTOR_MOTION_UNSUPPORTED);
-            if((word(hit->bytes+0x60)&1u)&&scalar(p+0x54c)<=0)
-                return stop(s,0x285c58,GH_ACTOR_MOTION_UNSUPPORTED);
+            if ((word(hit->bytes + 0x60) & 1u) && scalar(p + 0x54c) <= 0) {
+              s->stage = GH_OTHER_HIT_BEGIN;
+              gh_actor_motion_status status = heavy_hit_00285c58(s, actor);
+              if (status)
+                return status;
+            }
         }
         put(p+0x15b0,word(p+0x15b0)&0xfffeffddu);
         s->stage=2;

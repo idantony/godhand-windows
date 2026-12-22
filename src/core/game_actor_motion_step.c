@@ -3,6 +3,7 @@
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_r402_short_grab.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r302_death.h"
 #include "game_enemy_late_death.h"
 #include "game_actor_motion_r202_grab_receiver.h"
@@ -132,7 +133,8 @@ static int bound_grab_death(const gh_actor_motion *s,int paired)
  if(owner!=&entry->initialize.model.model||owner->work!=model->work||
     owner->pools!=s->b.borrowed_resource_pools||!gh_enemy_entry_model_is_registered(owner)||
     entry->handle!=s->b.borrowed_resource_handle||(entry->request.dependency_kind!=(paired?0x20au:0x200u)&&
-       (paired||!gh_r402_short_lender(owner))))return 0;
+       (paired||(!gh_r402_short_lender(owner)&&
+         !(owner->motion_owner&&gh_stage7_em24_short_binding(&owner->motion_owner->b))))))return 0;
  const gh_object_view *resource=&entry->resource;
  if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(paired?0xc90u:0x528u)||
     resource->file_extent>resource->size||resource->bytes!=s->b.resource||

@@ -19,7 +19,7 @@ static inline int gh_r701_take19_owner(const gh_actor_motion_bindings *b)
   const uint8_t *p = b->model->root.bytes;
   const gh_enemy_request *r = &b->model->enemy_entry->request;
   if ((r->dependency_kind == 0x224 && r->entry_number != 2) ||
-      (r->dependency_kind == 0x225 && r->entry_number != 5))
+      (r->dependency_kind == 0x225 && r->entry_number != 4 && r->entry_number != 5))
     return 0;
   return p[0x17c3] <= 1 && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
          !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
@@ -75,6 +75,21 @@ static inline int gh_r702_em24_binding(const gh_actor_motion_bindings *b)
          b->model->part_count == 30 && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
          !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
 }
+/* Shared original EM24 short catch:439E48/43A068 ->236190.
+ *R701 retains its own registered EM1D MD3 and generation throughout. */
+static inline int gh_stage7_em24_short_binding(const gh_actor_motion_bindings *b)
+{
+  if (gh_r702_em24_binding(b))
+    return 1;
+  if (!gh_r701_em1d_binding(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  return e->request.dependency_kind == 0x224 && gh_r701_word(p + 0x564) == 0x224 &&
+         e->initialize.model.occurrence == 3 && !gh_r701_word(p + 0x6e4) && !gh_r701_word(p + 0x6e8) &&
+         !gh_r701_word(p + 0x6ec) && !gh_r701_word(p + 0x6f0) && !gh_r701_word(p + 0x700) &&
+         !gh_r701_word(p + 0x704) && !gh_r701_word(p + 0x708);
+}
 static inline int gh_r702_plain_binding(const gh_actor_motion_bindings *b)
 {
   if (!gh_r702_native_binding(b))
@@ -113,6 +128,12 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
     const uint8_t *p = b->model->root.bytes;
     if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] == 1)
       return gh_r702_pair(b, motion, sequence, 0xec);
+  }
+  /*236208:518/51C, no blend/mirror/start, originalT1=0/release1. */
+  if (gh_stage7_em24_short_binding(b) && !start && !blend && !flags) {
+    const uint8_t *raw = b->model->root.bytes;
+    if ((gh_r702_word(raw + 0x2f4) & 65535u) == 0x4d00 && raw[0x2f6] <= 1 && !raw[0x2f7])
+      return gh_r702_pair(b, motion, sequence, 0x518);
   }
   if (!gh_r702_native_binding(b) || start)
     return 0;

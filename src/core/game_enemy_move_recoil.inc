@@ -1059,12 +1059,12 @@ static int registered_r702_take19_wall(const gh_enemy202_move *s, const uint8_t 
                                                       2u * p[0x17c3], 1);
   }
   if (p[0x2f6] == 2) {
-    const unsigned base = gh_r702_em24_binding(&m->b)   ? 0x16b0
+    const unsigned base = gh_stage7_take19_em24(&m->b)   ? 0x16b0
                           : gh_stage7_take19_em25(&m->b) ? 0x1270
                                                         : 0x548;
     return completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
            (bound_recovery_row(s, base) || bound_recovery_row(s, base + 8) ||
-            (!gh_r702_em24_binding(&m->b) && bound_recovery_row(s, base + 16)));
+            (!gh_stage7_take19_em24(&m->b) && bound_recovery_row(s, base + 16)));
   }
   return gh_r702_19_bound_wall(m);
 }

@@ -44,6 +44,8 @@ static int r203_shield_approach_return(const gh_enemy202_move *s, const uint8_t 
  * Typed shield ownership represents the nonnull original+6F0; +6EC stays empty. */
 static int r203_shield_grab_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+ /* Original23537C selects1544, then2353C8 tests the actual left
+  * weapon. The live R803 owner has a typed366 despite zero raw aliases. */
  if(s->pending_ai_pc!=0x234d30||!r203_held_shield(s,p)||!positive_hp(p)||
     !registered_own_motion_resource(s)||word(p+0x6ec)||p[0x2f7])return 0;
  const gh_enemy_weapon_init*held=gh_enemy_timers_held_weapon(&s->enemy->timers);
@@ -63,7 +65,8 @@ static int r203_shield_grab_owner(const gh_enemy202_move*s,const uint8_t*p)
    * preceding completed C1 until235670 installs1544. */
   return (s->runtime.motion->original_call.flags==0||s->runtime.motion->original_call.flags==2)&&
    completed_registered_motion_call(s,0,10,s->runtime.motion->original_call.flags)&&
-   (bound_recovery_row(s,0x10c0)||bound_recovery_row(s,0x10a8)||bound_recovery_row(s,0x10b0));
+   (bound_recovery_row(s,0x10c0)||bound_recovery_row(s,0x10a8)||bound_recovery_row(s,0x10b0)||
+    (gh_r803_shield_binding(&s->runtime.motion->b)&&bound_recovery_row(s,0x44c)));
  }
  return completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_attack_pair(s,(const uint16_t[]){0x1544},1);
 }

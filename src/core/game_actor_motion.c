@@ -9,6 +9,7 @@
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_late19_death.h"
 #include "game_actor_motion_r702_em25.h"
+#include "game_actor_motion_r805_attack.h"
 #include "game_actor_motion_r703_recoil.h"
 #include "game_actor_motion_r804_recoil.h"
 #include "game_actor_motion_r702_em09.h"
@@ -2234,6 +2235,7 @@ int gh_actor_motion_r203_partner_lethal(const uint8_t *p)
  return (power==3||(power==6&&rd(p+0x564)==0x208))&&!half(p+0x54a)&&rd(p+0x17ac)&&rd(p+0x17ac)<=power;
 }
 
+#include "game_actor_motion_r203_shield_combo.h"
 static int r203_partner_windup_parameters(const gh_actor_motion_bindings*b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -2254,7 +2256,7 @@ static int r203_partner_windup_parameters(const gh_actor_motion_bindings*b,size_
   return (motion==rd(b->resource+0x13e8)&&candidate==rd(b->resource+0x13ec))||
     (motion==rd(b->resource+0x13f0)&&candidate==rd(b->resource+0x13f4));
  }
- if(shield&&half(p+0x2f4)==0x4b00){
+ if((shield||gh_r803_shield_binding(b))&&half(p+0x2f4)==0x4b00){
   if(start||blend!=10||p[0x2f6]||p[0x2f7]||p[0x17c3]>1||flags!=2u*p[0x17c3]||b->resource_bytes<0x1550)return 0;
   unsigned rank;const gh_enemy_entry*e=b->model->enemy_entry;
   if(gh_core_save_game_level_001fa010(e->b.save,e->b.boot_elf,e->b.boot_elf_bytes,&rank)||!rank||rank>5)return 0;
@@ -2375,6 +2377,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 }
 
 #include "game_actor_motion_mixed_app35.h"
+#include "game_actor_motion_r805_arrival.h"
 #include "game_actor_motion_r701_walk.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
@@ -2469,6 +2472,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_em16_long_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_em26_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2483,6 +2487,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r702_em09_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em25_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em25_player16_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r805_arrival_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_app35_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;

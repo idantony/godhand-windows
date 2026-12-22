@@ -2,6 +2,8 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_player_frame.h"
 #include "game_actor_motion_r702_em25.h"
+#include "game_actor_motion_r805_attack.h"
+#include "game_actor_motion_r701_em26.h"
 #include "game_actor_motion_r804_entry.h"
 #include "game_enemy_r704.h"
 #include "frame_state.h"
@@ -1726,12 +1728,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
          take_model->enemy_entry->request.object_kind == 0x21e &&
          take_model->enemy_entry->request.dependency_kind == 0x225 &&
          gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x702)) ||
-        /*R701 EM1D/225 shares21BC74's original CORE F0 Give37.
+        /* R701 EM1D/225 shares the CORE F0 Give37 and Give3E receipts.
          *Keep the committed Take ledger authoritative after its C1 changes;
          *the registered own-resource/TXE proof still identifies the sender. */
         (b->work->room == 0x701 && source_kind == 0x21d && (dependency == 0x225 || dependency == 0x24d) &&
-         s->pending_damage_kind == 0x37 && take_model->motion_owner &&
-         gh_r701_em25_attack_binding(&take_model->motion_owner->b))) &&
+         take_model->motion_owner && gh_r701_em25_attack_binding(&take_model->motion_owner->b))) &&
        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em1f_receiver) &&
        em1f_receiver == &b->player->view && w(take + 0x60) == 3 &&
@@ -1838,20 +1839,34 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b) &&
        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
        !residual && s->pending_damage == (int32_t)take_power;
-   /* 21A538 delivers scaled 37 from EM24. 109928 keeps no residual. */
-   int r702_em24_take = 0;
-   if (registered_r200 && take_model->motion_owner && gh_r702_em24_binding(&take_model->motion_owner->b) &&
+   /* 21A538 commits the scaled Give from EM24, EM26 and EM4F. 109928 keeps no residual. */
+   const int em26 = registered_r200 && source_kind == 0x21d && dependency == 0x226 &&
+                    gh_r701_em26_attack_pair(take_model->motion_owner);
+   const gh_actor_motion *em4f =
+       registered_r200 && source_kind == 0x24f && gh_r805_em4f_attack_pair(take_model->motion_owner)
+           ? take_model->motion_owner
+           : NULL;
+   const int em4f_combo = em4f && em4f->motion.offset == w(em4f->b.resource + 0x1f00);
+   int stage78_melee_take = 0;
+   if (registered_r200 && take_model->motion_owner &&
+       (em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
+        /*R701's original EM1D/224 shares21C2A4,18C4/18D0 CORE FF
+         *and1610 no-cue Give37 with the R702 EM24 receiver below. */
+        (source_kind == 0x21d && dependency == 0x224 &&
+         take_model->enemy_entry->request.dependency_kind == 0x224 &&
+         gh_r701_em1d_binding(&take_model->motion_owner->b))) &&
        source == &take_model->enemy_entry->object.view && source_move == 0x1500 &&
        source->bytes[0x2f6] == 1 && b->take_object->state == b->init && b->take_object->group == 2 &&
        !gh_hitarea_object_actor(b->take_object, &r702_weapon_receiver) &&
-       r702_weapon_receiver == &b->player->view && w(take + 0x60) == 3 && s->pending_damage_kind == 0x37 &&
-       half(take + 0x46) == 0x37 && take_power > 0 && take_power <= INT32_MAX && !residual &&
-       s->pending_damage == (int32_t)take_power) {
+       r702_weapon_receiver == &b->player->view && w(take + 0x60) == 3 &&
+       (s->pending_damage_kind == 0x37 || (em4f_combo && s->pending_damage_kind == 0x3d)) &&
+       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+       !residual && s->pending_damage == (int32_t)take_power) {
      const gh_actor_motion *motion = take_model->motion_owner;
      const int hand = !override_bank && half(take + 0x44) == 0xff;
      const uint8_t *raw = motion->b.resource;
      const unsigned row = hand ? (source->bytes[0x2f7] ? 0x18d0u : 0x18c4u) : 0x1610u;
-     r702_em24_take =
+     stage78_melee_take = em26 || em4f ? (!override_bank && half(take+0x44)==0xf0) :
          (hand || (override_bank == UINT32_MAX && !half(take + 0x44))) &&
          motion->motion.offset == w(raw + row) &&
          (motion->sequence_offset == w(raw + row + 4) || motion->sequence_offset == w(raw + row + 8));
@@ -1873,6 +1888,27 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
          r702_md2_take = 1;
      }
    }
+   /*21B660/21B354 and21B31C emit unsounded Give3E on the original
+    *registered R701216/22A lender.109928/1099E0 split the committed
+    *scaled power into immediate3/4 and residual1/4; never rescale it. */
+   gh_title_player_view *r701_em2a_receiver = NULL;
+   const gh_actor_motion *r701_em2a_motion = registered_r200 ? take_model->motion_owner : NULL;
+   const int r701_em2a_take =
+       r701_em2a_motion && source_kind == 0x21d && gh_r701_em1d_binding(&r701_em2a_motion->b) &&
+       (dependency == 0x216 || dependency == 0x22a) && source_move == 0x1500 && source->bytes[0x2f6] == 1 &&
+       !source->bytes[0x2f7] && source == &take_model->enemy_entry->object.view &&
+       gh_actor_motion_matches_enemy_call(take_model->enemy_entry, r701_em2a_motion, 2, 1, 0) &&
+       r701_em2a_motion->blend_frames == 10 &&
+       (gh_r702_pair(&r701_em2a_motion->b, r701_em2a_motion->motion.offset,
+                     r701_em2a_motion->sequence_offset, 0x69c) ||
+        (dependency == 0x216 && gh_r702_pair(&r701_em2a_motion->b, r701_em2a_motion->motion.offset,
+                                             r701_em2a_motion->sequence_offset, 0x6b0))) &&
+       b->take_object->state == b->init && b->take_object->group == 2 &&
+       !gh_hitarea_object_actor(b->take_object, &r701_em2a_receiver) &&
+       r701_em2a_receiver == &b->player->view && override_bank == UINT32_MAX && !half(take + 0x44) &&
+       w(take + 0x60) == 3 && s->pending_damage_kind == 0x3e && half(take + 0x46) == 0x3e &&
+       take_power > 0 && take_power <= INT32_MAX && residual == take_power / 4u &&
+       s->pending_damage == (int32_t)(take_power - residual);
    const uint32_t em0b_residual=(s->pending_damage_kind==0x3e||(dependency==0x21c&&s->pending_damage_kind==0x45))?take_power/4u:0;
    gh_title_player_view *em0b_receiver=NULL;
    /* 220788/2207A8 publish EM1C's Give3D/3E with CORE F5.
@@ -1896,9 +1932,10 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
           s->pending_damage_kind == 0x45))) &&
        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
        residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual);
-   if (!r203_melee && !r702_md2_take && !r702_weapon_take && !r702_em24_take && source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
-       !registered_em20_take && !devil_melee && !devil_combo && !em50_strike && !r200_short && !r200_em0c &&
-       !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take) {
+   if (!r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
+       source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere && !registered_em20_take &&
+       !devil_melee && !devil_combo && !em50_strike && !r200_short && !r200_em0c && !r200_default_take &&
+       !mixed_take && !em1f_take && !em79_take && !r704_take) {
 #ifdef GH_NATIVE_STARTUP_QA
     fprintf(stderr,"QA_PLAYER_TAKE_REJECT {\"pc\":\"0012C0F8\",\"room\":%u,\"stamp\":%u,"
         "\"source_kind\":%u,\"dependency\":%u,\"source_move\":%u,\"phase\":%u,"
@@ -1975,7 +2012,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
-   if (override_bank != UINT32_MAX && !r702_md2_take && !r702_weapon_take && !r702_em24_take && !r203_melee && !devil_combo &&
+   if (override_bank != UINT32_MAX && !r702_md2_take && !r702_weapon_take && !stage78_melee_take && !r203_melee && !devil_combo &&
        !registered_em20_take && !registered_em0a_take && !boss_melee && !em0a_override && !arena_slide &&
        !arena_em0a_f6 && !em0a_wide && !west_em0a_face_kick && !r101_weapon && !armed47 && !armed16 &&
        !em50_strike && !r200_em0c && !mixed_take && !em1f_take && !em79_take && !r704_take)
@@ -2227,14 +2264,15 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      take_power>0&&take_power<=INT32_MAX&&
      half(take+0x46)==s->pending_damage_kind&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
-   if (!r203_melee && !r702_md2_take && !r702_weapon_take && !r702_em24_take && !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take &&
-       !ordinary_unarmed_fall && !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall &&
-       !r200_short && !r200_em0c && !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short && !r101_weapon &&
-       !armed47 && !armed16 && !r102_short_hit && !original_em27_short_hit && !registered_em20_take &&
-       !devil_combo && !area11_fall && !r105_short_hit && !r105_combo_hit && !original_em27_combo_hit &&
-       !em50_strike && !em03_fall && !arena_hit && !capture_take && !em14_sphere && !em0a_override &&
-       !em0a_kick && !em0a_reverse && !em0a_wide && !west_em0a_timed && !west_em0a_reverse &&
-       !west_em0a_face_kick &&
+   if (!r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
+       !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take && !ordinary_unarmed_fall &&
+       !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall && !r200_short && !r200_em0c &&
+       !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short &&
+       !r101_weapon && !armed47 && !armed16 && !r102_short_hit && !original_em27_short_hit &&
+       !registered_em20_take && !devil_combo && !area11_fall && !r105_short_hit && !r105_combo_hit &&
+       !original_em27_combo_hit && !em50_strike && !em03_fall && !arena_hit && !capture_take &&
+       !em14_sphere && !em0a_override && !em0a_kick && !em0a_reverse && !em0a_wide && !west_em0a_timed &&
+       !west_em0a_reverse && !west_em0a_face_kick &&
        (b->work->room != 0x100 ||
         (!short_hit && !stamp19_fall && !wave_fall && !west_formation_fall && !west_em02_capture &&
          !west_combo && !devil_melee && !r100_em00_timed && !north_em00_short && !north_em00_combo)))

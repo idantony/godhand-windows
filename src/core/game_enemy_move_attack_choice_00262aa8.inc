@@ -150,12 +150,20 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_em02_destination_idle(s,p);
     const int r702_step_choice =
         s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 109 && s->enemy &&
-        (room==0x701||room==0x702) && mixed_step_family(s,room,dependency) && registered_stage6_owner(s, p) &&
-        ((half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2) || !word(p + 0x2f4)) &&
+        /*214D10 calls262AA8 during the original R80322C10E4/10EC
+         *sidestep too. The existing family proof authenticates real21A/TXE,
+         *and the direction-specific pair preserves selector/mirror ownership. */
+        (room == 0x701 || room == 0x702 ||
+         ((room == 0x805 || (room == 0x803 && dependency == 0x22c)) &&
+          mixed_sidestep_bound(s, p, dependency))) &&
+        mixed_step_family(s, room, dependency) && registered_stage6_owner(s, p) &&
+        ((half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2) || !word(p + 0x2f4) ||
+         (room == 0x701 && word(p + 0x2f4) == 0x800 &&
+          completed_interval_sample(s->runtime.motion, p, 0))) &&
         !s->runtime.timers->held && !s->runtime.timers->loose && !s->runtime.timers->room_weapon_handle &&
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-        (bound_recovery_row(s,gh_enemy_sidestep_row(dependency,0,0)) ||
-         bound_recovery_row(s,gh_enemy_sidestep_row(dependency,1,0))) &&
+        (bound_recovery_row(s, gh_enemy_sidestep_row(dependency, 0, 0)) ||
+         bound_recovery_row(s, gh_enemy_sidestep_row(dependency, 1, 0))) &&
         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
         !s->runtime.motion->sequence_pending;
     const int locomotion=md1_choice||home_idle_far||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
@@ -286,9 +294,13 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         completed_registered_motion_call(s,0,10,2*p[0x17c3])&&
         bound_recovery_row(s,gh_enemy_chase_motion_row_00213ea8(dependency));
     const int r702_chase_choice =
-        s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 && half(p + 0x2f4) == 0x700 &&
-        p[0x2f6] == 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
-        (gh_r702_native_binding(&s->runtime.motion->b)||gh_r701_em1d_binding(&s->runtime.motion->b)) &&
+        s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 &&
+        /* 2141C0 can run after 2705D8 returned the actor to idle at the wrap. */
+        ((half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
+         (!word(p + 0x2f4) && gh_r701_walk_binding(&s->runtime.motion->b) &&
+          stride_wrapped(s->runtime.motion, p, s->runtime.motion->motion.frames))) &&
+        p[0x17c3] <= 1 &&
+        (gh_r702_native_binding(&s->runtime.motion->b) || gh_r701_walk_binding(&s->runtime.motion->b)) &&
         registered_stage6_owner(s, p) && !(enemy->entry.request.flags & 1u) && !s->runtime.timers->held &&
         !s->runtime.timers->loose && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
         bound_recovery_row(s, gh_enemy_chase_motion_row_00213ea8(dependency)) &&

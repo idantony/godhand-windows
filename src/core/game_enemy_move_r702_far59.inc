@@ -6,7 +6,7 @@ static gh_actor_motion_status advance_r702_far59_002380d0(gh_enemy202_move *s, u
   gh_actor_motion *m = s->runtime.motion;
   uint32_t pc = 0;
   if (!e || s->runtime.entry != &e->entry || s->runtime.motion != &e->motion.motion ||
-      s->runtime.timers != &e->timers || e->entry.object.view.bytes != p || !gh_r702_em25_binding(&m->b) ||
+      s->runtime.timers != &e->timers || e->entry.object.view.bytes != p || !gh_stage7_em25_paired_binding(&m->b) ||
       !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) ||
       invalid_registered_motion_witness(s) || e->timers.held || e->timers.loose ||
       e->timers.room_weapon_handle || !s->player || !s->player->bytes || s->player->size < 0x55c ||

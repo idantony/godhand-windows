@@ -10,7 +10,7 @@ static int r702_far_hold_owner(const gh_player_frame_bindings *b)
   return live.model == &e->initialize.model.model && live.actor == &e->object &&
          &live.actor->view == b->grab_attacker && e->handle == b->grab_attacker_handle &&
          e->b.work == b->work && e->b.init == b->init &&
-         gh_r702_em25_binding(&live.enemy202->motion.motion.b) && r->bytes == b->grab_resource.bytes &&
+         gh_stage7_em25_paired_binding(&live.enemy202->motion.motion.b) && r->bytes == b->grab_resource.bytes &&
          r->size == b->grab_resource.size && b->grab_resource.file_extent_known &&
          r->file_extent == b->grab_resource.file_extent &&
          r->source.owner == b->grab_resource.source.owner &&

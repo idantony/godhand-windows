@@ -6,7 +6,7 @@
 static inline int gh_r203_shield_hold_owner(const gh_enemy_actor*a)
 {
  if(!a||a->stage!=13||!a->entry.published||!a->entry.handle||
-    !gh_actor_motion_r203_em1c_binding(&a->motion.motion.b))return 0;
+    (!gh_actor_motion_r203_em1c_binding(&a->motion.motion.b)&&!gh_r803_shield_binding(&a->motion.motion.b)))return 0;
  const gh_enemy_entry*e=&a->entry;const uint8_t*p=e->object.view.bytes;
  const gh_enemy_weapon_init*left=gh_enemy_timers_held_weapon(&a->timers);gh_object_view weapon;
  return e->object.view.size>=0x1978&&e->resource.file_extent_known&&e->resource.file_extent>=0x1560&&
@@ -28,7 +28,8 @@ static inline int gh_r203_shield_hold_bound(const gh_actor_motion*s)
  const gh_object_view*r=&e->resource;const uint8_t*p=m->root.bytes;
  if(!e->published||e->handle!=s->b.borrowed_resource_handle||owner!=&e->initialize.model.model||
     e->b.work!=s->b.work||owner->work!=s->b.work||e->b.pools!=s->b.borrowed_resource_pools||
-    !owner->motion_owner||!gh_actor_motion_r203_em1c_binding(&owner->motion_owner->b)||
+    !owner->motion_owner||(!gh_actor_motion_r203_em1c_binding(&owner->motion_owner->b)&&
+     !gh_r803_shield_binding(&owner->motion_owner->b))||
     !gh_enemy_entry_model_has_registered_resource(owner)||!p||m->root.size<GH_TITLE_PLAYER_BYTES||
     m->native_identity!=m||!m->bound||!m->parts_ready||m->enemy_entry||m->motion_owner!=s||
     m->root.original_vtable214!=0x41d220||gh_r203_shield_catch_word(p+0x214)!=0x41d220||

@@ -117,7 +117,9 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
       uint8_t choices[6];
     } rows[] = {{0x23a, {2, 2, 2, 1, 2, 2}}, {0x204, {2, 3, 3, 1, 2, 2}}, {0x22b, {2, 2, 2, 1, 2, 2}},
                 {0x242, {1, 2, 2, 1, 1, 1}}, {0x243, {1, 2, 2, 1, 0, 1}}, {0x225, {1, 2, 0, 1, 2, 2}},
-                {0x24d, {1, 2, 0, 1, 2, 2}}};
+                {0x24d, {1, 2, 0, 1, 2, 2}},
+                /*42E8C0/42EAC0/42ECB0/42EEB0/42F0A0/42F240. */
+                {0x20c, {2, 2, 0, 1, 0, 2}}, {0x24f, {2, 3, 0, 1, 0, 2}}};
     for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i)
       if (runtime_dependency == rows[i].dependency)
         memcpy(p + 0x17b8, rows[i].choices, 6);
@@ -154,7 +156,10 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
                           gh_enemy_entry_is_registered_transform(e) && parent &&
                           parent->request.object_kind == 0x279 &&
                           gh_late_boss_placement(&parent->request, room);
-   if (r804_child) {
+   /* R805's 24F and 20C both reach 206794 before speed selection.
+    * 20C also calls 274140 earlier. Both calls set the same bit. */
+   const int arrival = room == 0x805 && gh_enemy_stage8_is_cem00_entry(&e->request, room);
+   if (r804_child || arrival) {
      /*42F3D0[220/221/222-200]->206778;206794 calls274140
       * only in rooms803..805, before the original speed selection. */
      uint32_t pc = 0;
@@ -164,7 +169,7 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
        return GH_ACTOR_MOTION_UNSUPPORTED;
      }
    }
-   if (room >= 0x803 && room <= 0x805 && !r804_child && !gh_enemy_mixed_is_cem00_entry(&e->request, room) &&
+   if (room >= 0x803 && room <= 0x805 && !r804_child && !arrival && !gh_enemy_mixed_is_cem00_entry(&e->request, room) &&
        !(room == 0x804 && dependency == 0x279 && gh_late_boss_placement(&e->request, room))) {
      s->frontier = 0x274140;
      return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -237,7 +242,10 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    }
    if (gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room)) {
      /* 42F5B0:204 is2.0;23A/22B/243/24D 1.5;225 1.65;242 1.0 times rank. */
-     if (runtime_dependency == 0x204)
+     /* 206AFC selects 4.0 for 24F, while 2068A8 selects 1.5 for 20C. */
+     if (runtime_dependency == 0x24f)
+       speed += 0x1000000u;
+     else if (runtime_dependency == 0x204)
        speed += 0x800000u;
      else if (runtime_dependency != 0x242) {
        const uint64_t factor = runtime_dependency == 0x225 ? UINT64_C(0xd33333) : UINT64_C(0xc00000);

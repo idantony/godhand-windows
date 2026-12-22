@@ -18,6 +18,7 @@ typedef gh_actor_motion_status (*gh_enemy2a2_offer_item)(void *,gh_om_box_item_d
     const gh_actor_model *,uint32_t,uint32_t *);
 typedef gh_actor_motion_status (*gh_enemy2a2_release)(void *,uint32_t,uint32_t *);
 
+enum { GH_OTHER_HIT_BEGIN=210, GH_OTHER_HIT_SOUND, GH_OTHER_HIT_EFFECT, GH_OTHER_HIT_FINISH };
 typedef struct {
     const void *owner;
     const gh_title_player_view *player;
@@ -41,6 +42,7 @@ typedef struct {
     unsigned texture_cursor;
     uint8_t stage, original_returned, nearby;
     uint16_t reaction_resource_offset;
+    uint16_t hit_source_kind;
     gh_motion_sound_request sound_request;
     gh_effect_create_call landing_effect;
     gh_object_step_status (*create_effect)(void *,gh_effect_create_call *,const gh_actor_model *,uint32_t *);

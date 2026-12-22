@@ -3,8 +3,10 @@
 #include "game_actor_motion_r702_lethal19.h"
 static inline int gh_r702_19_wall_scope(const gh_actor_motion_bindings *b)
 {
-  if (!gh_r702_native_binding(b) || (!gh_r702_armed_binding(b) && !gh_r702_plain_binding(b) &&
-                                     !gh_r702_em25_binding(b) && !gh_r702_em24_binding(b)))
+  /* 43F110 and its three companion tables select the same wall
+   * clips for the two rooms. Preserve the original registered Take19. */
+  if (!gh_stage7_take19_em24(b) && !gh_stage7_take19_em25(b) &&
+      !(gh_r702_native_binding(b) && (gh_r702_armed_binding(b) || gh_r702_plain_binding(b))))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned power = gh_r702_word(p + 0x17b4), before = gh_r702_word(p + 0x17ac);
@@ -20,9 +22,9 @@ static inline unsigned gh_r702_19_wall_row(const gh_actor_motion_bindings *b, in
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r702_word(p + 0x2f4) & 0xffffu) != 0x401 || p[0x2f6] < 2 || p[0x2f6] > 5 || p[0x2f7] > 1)
     return 0;
-  if (gh_r702_em24_binding(b))
+  if (gh_stage7_take19_em24(b))
     return (p[0x2f7] ? 0x16f8u : 0x16d8u) + (recovery ? 8u : 0u);
-  if (gh_r702_em25_binding(b))
+  if (gh_stage7_take19_em25(b))
     return (p[0x2f7] ? 0x12c0u : 0x12a0u) + (recovery ? 8u : 0u);
   return (p[0x2f7] ? 0x59cu : 0x578u) + (recovery ? 12u : 0u);
 }
@@ -54,8 +56,8 @@ static inline int gh_r702_19_wall_tail(const gh_actor_motion *m)
       m->start_frame_bits || m->flags != 2u * p[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
-  const unsigned a = gh_r702_em24_binding(&m->b) ? 0x16e0 : gh_r702_em25_binding(&m->b) ? 0x12a8 : 0x584;
-  const unsigned b = gh_r702_em24_binding(&m->b) ? 0x1700 : gh_r702_em25_binding(&m->b) ? 0x12c8 : 0x5a8;
+  const unsigned a = gh_stage7_take19_em24(&m->b) ? 0x16e0 : gh_stage7_take19_em25(&m->b) ? 0x12a8 : 0x584;
+  const unsigned b = gh_stage7_take19_em24(&m->b) ? 0x1700 : gh_stage7_take19_em25(&m->b) ? 0x12c8 : 0x5a8;
   return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, a) ||
          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, b);
 }

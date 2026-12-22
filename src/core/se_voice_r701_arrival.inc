@@ -1,8 +1,50 @@
 /*244CF8 EM26 appearance17 D78: own local6 and room2:FA at frame2.
  *These two literal records use distinct registered sound banks. */
+/*213710 emits the real direct local6 before replacing the retained idle
+ *C1 with the approach pair. Capture this synchronous caller's resource
+ *epoch, rather than claiming that the voice came from an idle SEQ. */
+static int r701_em26_walk_voice(const struct voice *v, const uint8_t *sample)
+{
+  if (!v->model || !v->source_owner || !v->direct_request || v->part_index != -1 || v->requested_bank < 1 ||
+      v->requested_bank != v->info.bank || v->requested_program != 6 || v->info.program != 6 || v->variants)
+    return 0;
+  static const uint32_t descriptor[11] = {0x002a0005, 0x250,   0x200000, 0x7f007f, 0x5a0040, 0xc8ff38,
+                                          0x10000,    0x10085, 0x400,    0xffff,   0};
+  if (w(v->descriptor) != (0x60000u | (uint16_t)v->info.bank) ||
+      memcmp(v->descriptor + 4, descriptor, 44) ||
+      (sample &&
+       (w(sample) != 0x88a0u || w(sample + 4) != 11025u || w(sample + 8) != 0x5fcb80ffu || w(sample + 12))))
+    return 0;
+  if (v->registered_finite_voice)
+    return 1;
+  const gh_actor_model *model = v->model;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_actor_motion *m = model->motion_owner;
+  if (!e || !m || !model->work || model->work->room != 0x701 || e->b.work != model->work ||
+      e->request.object_kind != 0x21d || e->request.dependency_kind != 0x226 ||
+      e->request.dependency_flags || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) ||
+      e->initialize.model.occurrence != 2 || model->part_count != 31 ||
+      model != &e->initialize.model.model || !gh_enemy_entry_model_has_registered_resource(model) ||
+      !e->resource.file_extent_known || e->resource.file_extent != 5155392u ||
+      e->resource.file_extent > e->resource.size || m->b.model != model ||
+      m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
+      m->b.borrowed_resource_owner || m->b.borrowed_resource_entry || m->b.borrowed_resource_pools ||
+      m->b.borrowed_resource_handle || model->root.bytes != e->object.view.bytes ||
+      w(model->root.bytes + 0x2f4) != 0x600u || w(model->root.bytes + 0x564) != 0x226 ||
+      model->root.bytes[0x17c3] || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
+    return 0;
+  const gh_enemy202_move *c = e->reaction_move;
+  const gh_motion_sound_request *request = (const gh_motion_sound_request *)v->request_key;
+  return c && c->enemy && &c->enemy->entry == e && c->runtime.entry == e && c->runtime.motion == m &&
+         c->pending_ai_pc == 0x213710 && c->substate67_stage == 82 && request && request->model == model &&
+         request->actor == &e->object.view && request->bank == 1 && request->program == 6 &&
+         !request->part && !request->other_actor && !request->argument7 && !request->argument8 &&
+         !request->sequence_owner;
+}
 static int r701_em26_entry_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                  const uint8_t *sample)
 {
+  if(r701_em26_walk_voice(v,sample))return 1;
   const int room = v->requested_bank == 2 && v->requested_program == 0xfa;
   const int local = v->requested_bank > 0 && v->requested_program == 6;
   if ((!room && !local) || !v->model || !v->source_owner || v->direct_request || v->part_index != -1 ||
@@ -276,6 +318,11 @@ static int r701_family_grab_voice(const struct voice *v, const gh_sequence_sound
           (m->sequence_offset == w(r + rows[j] + 4) ||
            ((j != 0 && j != 2) && m->sequence_offset == w(r + rows[j] + 8))))
         pair = 1;
+    /*21B470's216-only second draw selects6D0; rank5 uses6D8.
+     * It shares the same genuine EM16 local6 PCM, not an old-voice conflict. */
+    if (family == 2 && m->motion.offset == w(r + 0x6d0) &&
+        (m->sequence_offset == w(r + 0x6d4) || m->sequence_offset == w(r + 0x6d8)))
+      pair = 1;
   } else if (state == 0x4b00 && phase == 1 && m->blend_frames == 10) {
     pair = m->motion.offset == w(r + 0x7cc) &&
            (m->sequence_offset == w(r + 0x7d0) || m->sequence_offset == w(r + 0x7d4));

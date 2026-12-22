@@ -22,7 +22,9 @@ static int paired_hold_owner(const gh_actor_model *m, const gh_title_player_view
 {
   return m && a && a->bytes && a->size >= GH_TITLE_PLAYER_BYTES && m->root.bytes == a->bytes &&
          m->native_identity == m && m->ready && m->parts_ready && m->part_count && m->work &&
-         (m->work->room == 0x607 || m->work->room==0x804 || m->work->room==0x702) && a->original_vtable214 == 0x41d220 && w(a->bytes + 0x214) == 0x41d220 &&
+         (m->work->room == 0x607 || m->work->room == 0x804 || m->work->room == 0x702 ||
+          m->work->room == 0x701) &&
+         a->original_vtable214 == 0x41d220 && w(a->bytes + 0x214) == 0x41d220 &&
          w(a->bytes + 0x2fc) >> 16 == 0x100;
 }
 static const uint8_t *paired_hold_record(const gh_actor_model *m, const gh_title_player_view *a)
@@ -32,7 +34,7 @@ static const uint8_t *paired_hold_record(const gh_actor_model *m, const gh_title
   const gh_actor_motion *x = m->motion_owner;
   const uint8_t *p = a->bytes;
   const gh_enemy_entry *e = x->b.borrowed_resource_entry;
-  const int em25=m->work->room==0x702;
+  const int em25=m->work->room==0x702||m->work->room==0x701;
   const int em79 = m->work->room == 0x804;
   const unsigned phase = p[0x2f6];
   const int hold17=em79&&h(p+0x2f4)==0x1101;

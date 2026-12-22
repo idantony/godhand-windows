@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R206_BODY_H
 #define GH_GAME_ACTOR_MOTION_R206_BODY_H
 #include "game_actor_motion_call.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include <string.h>
@@ -17,6 +18,13 @@ static inline unsigned gh_jump_body_row(const gh_actor_motion_bindings *b)
   if (!b || !b->model || !b->model->enemy_entry || !b->work)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
+  /*442A60[24D-205] ->25904C is the same1350/1358 choice as21A.
+   *R701's MD1 exchange must keep its canonical EM1D/native source. */
+  if (b->work->room == 0x701)
+    return gh_r701_take19_owner(b) && e->request.dependency_kind == 0x225 &&
+                   gh_r702_word(b->model->root.bytes + 0x564) == 0x24d
+               ? 0x1350
+               : 0;
   if (b->work->room == 0x206)
     return gh_enemy_is_cem00_placement(&e->request, 0x206) && e->request.object_kind == 0x20c &&
                    e->request.dependency_kind == 0x21a && e->initialize.model.occurrence == 3
@@ -60,9 +68,9 @@ static inline int gh_r206_body_binding(const gh_actor_motion_bindings *b)
          b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent && p &&
          b->model->root.size >= 0x1944 && e->object.view.bytes == p && b->work == e->b.work &&
          gh_r206_body_word(p + 0x214) == 0x4479c8 && (gh_r206_body_word(p + 0x2fc) >> 16) == e->request.object_kind &&
-         (b->work->room==0x607||gh_r206_body_word(p + 0x564)==0x21a) && (uint16_t)gh_r206_body_word(p + 0x54a) > 0 &&
-         gh_r206_body_word(p + 0x17b4) == 1 &&
-         gh_r206_body_word(p + 0x17ac) == (uint16_t)gh_r206_body_word(p + 0x54a) + 1u &&
+         (b->work->room==0x607||b->work->room==0x701||gh_r206_body_word(p + 0x564)==0x21a) && (uint16_t)gh_r206_body_word(p + 0x54a) > 0 &&
+         gh_r206_body_word(p + 0x17b4) == (b->work->room==0x701?10u:1u) &&
+         gh_r206_body_word(p + 0x17ac) == (uint16_t)gh_r206_body_word(p + 0x54a) + (b->work->room==0x701?10u:1u) &&
          e->resource.file_extent_known && e->resource.file_extent >= base+16 &&
          e->resource.file_extent <= e->resource.size;
 }

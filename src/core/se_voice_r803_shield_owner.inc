@@ -23,12 +23,13 @@ static unsigned r803_shield_voice_pair(const gh_actor_motion *m, unsigned state)
   if (w(p + 0x2f4) != state || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3])
     return 0;
   static const unsigned rows15[] = {0x114c, 0x1158, 0x1164}, rows48[] = {0x1188, 0x11a8, 0x1194},
-                        rows16[] = {0x117c, 0x1140};
+                        rows16[] = {0x117c, 0x1140},rows45[]={0x1134,0x1158};
   const unsigned *rows = state == 0x11500   ? rows15
                          : state == 0x14800 ? rows48
                          : state == 0x11600 ? rows16
+                         : state == 0x14500 ? rows45
                                             : NULL;
-  const unsigned count = state == 0x11600 ? 2 : 3;
+  const unsigned count = state == 0x11600||state==0x14500 ? 2 : 3;
   if (!rows)
     return 0;
   for (unsigned i = 0; i < count; i++)

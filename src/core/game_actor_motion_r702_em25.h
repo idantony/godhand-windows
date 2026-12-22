@@ -25,6 +25,12 @@ static inline int gh_r701_em25_attack_binding(const gh_actor_motion_bindings *b)
          (dep == 0x225 || dep == 0x24d) && !gh_r701_word(p + 0x6e4) && !gh_r701_word(p + 0x6e8) &&
          !gh_r701_word(p + 0x6ec) && !gh_r701_word(p + 0x6f0) && !gh_r701_word(p + 0x708);
 }
+/*439E4C/439EEC select23547C, and43A06C/43A10C select235B88
+ *for both225 and24D. Keep R701/R702's separate registered resources. */
+static inline int gh_stage7_em25_paired_binding(const gh_actor_motion_bindings *b)
+{
+  return gh_r702_em25_binding(b) || gh_r701_em25_attack_binding(b);
+}
 static inline int gh_r702_em25_pair(const gh_actor_motion *m)
 {
   if (!m || (!gh_r702_em25_binding(&m->b) && !gh_r701_em25_attack_binding(&m->b)) ||
@@ -43,8 +49,20 @@ static inline int gh_r702_em25_parameters(const gh_actor_motion_bindings *b, siz
 {
   if ((!gh_r702_em25_binding(b) && !gh_r701_em25_attack_binding(b)) || start)
     return 0;
-  if (gh_r701_em25_attack_binding(b) &&
-      (gh_r702_word(b->model->root.bytes+0x2f4)&0xffffu)!=0x1500)return 0;
+  if (gh_r701_em25_attack_binding(b)) {
+    const uint8_t *raw = b->model->root.bytes;
+    const unsigned state = gh_r702_word(raw + 0x2f4) & 0xffffu;
+    if (state == 0x4b00 && raw[0x2f6] <= 1 && raw[0x2f7] == 1 && blend == 10 && !flags)
+      return motion == gh_r702_word(b->resource + 0x1494) &&
+             (sequence == gh_r702_word(b->resource + 0x1498) ||
+              sequence == gh_r702_word(b->resource + 0x149c));
+    if (state == 0x5900 && raw[0x2f6] <= 3 && !raw[0x2f7] && !blend && !flags) {
+      const unsigned row = raw[0x2f6] < 2 ? 0x14a0 : 0x14a8;
+      return motion == gh_r702_word(b->resource + row) && sequence == gh_r702_word(b->resource + row + 4);
+    }
+    if (state != 0x1500)
+      return 0;
+  }
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x5900 && p[0x2f6] <= 3 && !p[0x2f7] && !flags && !blend) {
     const unsigned row = p[0x2f6] < 2 ? 0x14a0 : 0x14a8;
@@ -87,7 +105,7 @@ static inline int gh_r702_em25_player16_parameters(const gh_actor_motion_binding
   const gh_object_view *r = &e->resource;
   if (owner != &e->initialize.model.model || !owner->motion_owner ||
       e->handle != b->borrowed_resource_handle || e->b.work != b->work ||
-      e->b.pools != b->borrowed_resource_pools || !gh_r702_em25_binding(&owner->motion_owner->b) ||
+      e->b.pools != b->borrowed_resource_pools || !gh_stage7_em25_paired_binding(&owner->motion_owner->b) ||
       b->resource != r->bytes || b->resource_bytes != r->size || !r->file_extent_known ||
       r->file_extent > r->size || r->file_extent < 0x14c0 || start || blend || flags)
     return 0;

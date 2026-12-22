@@ -7134,12 +7134,16 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
 
 /* Shared Move stun gate. For MD1, 4300A0 -> 208E48 reaches the same
  * 208E84 draw as the registered R102 response. */
+static int gh_stage7_native19_receiver(const gh_enemy_actor *);
+static int r701_em25_body_take(const gh_enemy_actor *,const gh_hitarea_object *,
+                               const gh_title_player_view *);
 int gh_enemy_registered_body_collateral_take(const gh_enemy_actor *enemy)
 {
   const gh_title_player_view *source = NULL;
   const int r206 = enemy && !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) &&
                    r206_jump_body_take(enemy, &enemy->hitareas.units[0], source);
-  return r206 || registered_em0a_body_take(enemy, 0x2e) || registered_r102_recoil_response(enemy) ||
+  return (enemy&&source&&r701_em25_body_take(enemy,&enemy->hitareas.units[0],source))||
+         r206 || registered_em0a_body_take(enemy, 0x2e) || registered_r102_recoil_response(enemy) ||
          registered_recoil_take(enemy, 1);
 }
 
@@ -7772,8 +7776,12 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
                 ((retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x1560)) ||
                 ((retired || state == 0x14b00u) && gh_r702_pair(&m->b, mot, seq, 0x50c));
     if (em25)
-      matched = (retired || state == 0x16b00u) &&
-                (gh_r702_pair(&m->b, mot, seq, 0x13e8) || gh_r702_pair(&m->b, mot, seq, 0x13f0));
+      matched = ((retired || state == 0x16b00u) &&
+                 (gh_r702_pair(&m->b, mot, seq, 0x13e8) || gh_r702_pair(&m->b, mot, seq, 0x13f0))) ||
+                /*Original210FD8 wait3C88 can take the same falling Give2E.
+                 *The paired sender0/6/9 and its real Give5/retained receipt
+                 *remain mandatory below, including after the HP debit. */
+                ((retired || state == 0x10000u) && gh_r702_pair(&m->b, mot, seq, 0x3c88));
     if (em25 && e->request.entry_number == 1 && word(p + 0x564) == 0x24d &&
         (retired || state == 0x11500u) && gh_r702_pair(&m->b, mot, seq, 0x3d10))
       matched = 1;
@@ -7849,6 +7857,54 @@ int gh_enemy_r702_em24_body_death_entry(const gh_enemy_actor *enemy)
          r702_em24_falling_body_take(enemy, &enemy->hitareas.units[0], source);
 }
 
+/*The original2501C4 falling body publishes Give2E/10 after lethal
+ *Take19. R701 MD1 receivers share the same20A340 debit/reaction chain;
+ *prove both published actors, the actual Give and retained source debit. */
+static int r701_em25_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                               const gh_title_player_view *source)
+{
+  if (!enemy || !body || !source || body != &enemy->hitareas.units[0] || !enemy->hitareas.created[0] ||
+      !body->bytes || body->size < 0x64 || body->fallback || body->group != 2 ||
+      body->state != enemy->entry.b.init || half(body->bytes + 0x46) != 0x2e ||
+      word(body->bytes + 0x4c) != 10 || word(body->bytes + 0x40) != UINT32_MAX ||
+      half(body->bytes + 0x44) || word(body->bytes + 0x60) != 3)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  if (e->request.dependency_kind != 0x225 || !gh_stage7_native19_receiver(enemy) || m->blend_frames != 10 ||
+      (!gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x13e8) &&
+       !gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x13f0)))
+    return 0;
+  if (word(p + 0x2f4) != 0x16b00u &&
+      !(word(p + 0x17b4) == 10 && word(p + 0x17ac) > 0 &&
+        half(p + 0x54a) == (word(p + 0x17ac) > 10 ? word(p + 0x17ac) - 10 : 0)))
+    return 0;
+  gh_title_player_view *owner = NULL;
+  const gh_title_player_view *published = NULL;
+  if (gh_hitarea_object_actor(body, &owner) || owner != &e->object.view ||
+      gh_hitarea_object_last_hit_actor(body, &published) || published != source)
+    return 0;
+  const gh_enemy_entry *sender = registered_body_sender(e, source);
+  if (!sender || sender == e || sender->resource.bytes != e->resource.bytes ||
+      sender->resource.file_extent != e->resource.file_extent || sender->request.dependency_kind != 0x225)
+    return 0;
+  const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
+  const gh_actor_motion *a = &from->motion.motion;
+  if (from->stage != 13 || !gh_r701_take19_owner(&a->b) || a->b.model != &sender->initialize.model.model ||
+      a->b.model->motion_owner != a || !gh_r702_19_bound_recoil(a) ||
+      !gh_actor_motion_matches_enemy_call(sender, a, 2, 1, 0) ||
+      !gh_enemy_late_boss_19_retained(from, from->late19.source) || !from->hitareas.created[5] ||
+      half(source->bytes + 0x2f4) != 0x301 || source->bytes[0x2f6] != 1 || source->bytes[0x2f7] ||
+      half(source->bytes + 0x54a) || word(source->bytes + 0x17b4) != 10)
+    return 0;
+  const gh_hitarea_object *give = &from->hitareas.units[5];
+  gh_title_player_view *giver = NULL;
+  return give->bytes && give->size >= 0x50 && !give->fallback && give->group == 1 &&
+         give->state == body->state && !gh_hitarea_object_actor(give, &giver) && giver == source &&
+         word(give->bytes + 0x44) == 0x002e0000u && word(give->bytes + 0x4c) == 10 &&
+         word(give->bytes + 0x40) == UINT32_MAX;
+}
 #include "game_enemy_damage_r702_dead_fall_body.inc"
 
 static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
@@ -7998,7 +8054,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int r206_body=r206_jump_body_take(enemy,body,source);
     const int r702_armed_body=r702_armed6c_body_take(enemy,body,source);
     const int r702_body=r702_em24_falling_body_take(enemy,body,source)||r702_armed_body;
-    const int r702_dead_fall = r702_dead_fall_body_take(enemy, body, source, player);
+    const int r702_dead_fall = r702_dead_fall_body_take(enemy, body, source, player)||
+      r701_em25_body_take(enemy,body,source);
     const int recoil = r702_dead_fall || r702_body || r206_body || body_recoil || landed_counter ||
                        (enemy && (r103_heavy_recoil_collateral(enemy, source, power) ||
                                   r200_heavy_recoil_collateral(call, enemy, source, power)));
@@ -13709,6 +13766,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
          r103_heavy_recoil_collateral(enemy,recoil_source,word(body->bytes+0x4c))||
          r200_heavy_recoil_collateral(call,enemy,recoil_source,word(body->bytes+0x4c))||
          r702_em24_falling_body_take(enemy,body,recoil_source)||
+         /*The authenticated R701 Take2E has already debited HP and
+          *selected1101; retain its actual Give and source receipt for271810. */
+         r701_em25_body_take(enemy,body,recoil_source)||
          r702_armed6c_body_take(enemy,body,recoil_source));
     const gh_title_player_view *catapult_source=NULL;
     const int catapult=call->effect==0x52&&reaction==0x0801&&!p[0x2f6]&&p[0x2f7]==2&&

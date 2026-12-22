@@ -22,6 +22,12 @@ static inline int gh_r701_melee_parameters(const gh_actor_motion_bindings *b, si
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned dep = gh_r702_word(p + 0x564);
+  /*234DE0/235670: exact original50C MOT and normal/rank5 SEQ.
+   *The shared grab backend retains the same registered release1 call. */
+  if (dep == 0x224 && gh_r701_melee_resource(b, dep) && (gh_r702_word(p + 0x2f4) & 65535u) == 0x4b00 &&
+      p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && flags == 2u * p[0x17c3])
+    return mot == gh_r702_word(b->resource + 0x50c) &&
+           (seq == gh_r702_word(b->resource + 0x510) || seq == gh_r702_word(b->resource + 0x514));
   if (!gh_r701_melee_resource(b, dep) || (gh_r702_word(p + 0x2f4) & 65535u) != 0x1500 || p[0x2f6] > 1 ||
       p[0x2f7] > 1 || p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;

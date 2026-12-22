@@ -131,6 +131,15 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     first=late->first;
    }
    if(em1f_clone){first=0x3538;detail=(uint8_t)(e->request.appearance-18u);}
+   /*42D6C0[34] ->20417C: initial1F70/1F74 for BOTH24F and20C,
+    *independent of247218's later runtime-dependent Move selection. */
+   const int r805_app34 = gh_enemy_stage8_is_cem00_entry(&e->request, 0x805) && e->b.work->room == 0x805;
+   if (r805_app34) {
+     first = 0x1f70;
+     detail = 0;
+     put(p, 0x250, word(p, 0x250) | 2u);
+     p[0x623] = 1;
+   }
    if(stage7&&e->request.appearance==17)first=0xd78; /*203F94: NULL SEQ, state87.*/
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a = word(r->bytes, first);
@@ -140,7 +149,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
                                                : word(r->bytes, first + 4);
    if(gh_enemy_stage6_is_cem00_entry(&e->request,e->b.work->room)&&word(p,0x564)==0x210)b=a; /*203864 delay-slot copies s0 to s1.*/
    if(gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&(word(p,0x564)==0x211||(word(p,0x564)>=0x270&&word(p,0x564)<=0x274)))b=a;
-   substate = em1f_clone ? 0x8b :
+   substate = r805_app34 ? 0x94 : em1f_clone ? 0x8b :
        gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==31?0x97:
        gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==35?0x95:
        r700_app7                                                                                     ? 0x26

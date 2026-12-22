@@ -114,11 +114,15 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         !runtime->timers->held&&!gh_enemy_timers_weapon_kind(runtime->timers);
     const int em1f=r703_em1f_attack_owner(s,p,post_sample);
     const int r701_em2a=r701_em2a_attack_owner(s,p,post_sample);
+    const int r805_attack=r805_em4f_attack_owner(s,p,post_sample);
+    const int r701_em26=r701_em26_attack_owner(s,p,post_sample);
     const int r702_em25=r702_em25_attack_owner(s,p,post_sample);
     const int r702_em24=r702_em24_attack_owner(s,p,post_sample);
     const int canonical_post_sample=s->pending_ai_pc==0x21a538&&post_sample&&
         registered_em00_motion_owner(s,p);
-    const int canonical_attack=r702_em25||r702_em24||em1f||mixed_melee||em42_melee||r402_melee||canonical_post_sample||registered_unarmed_em00_attack(s,p);
+    const int canonical_attack = r701_em26 || r805_attack || r702_em25 || r702_em24 || em1f ||
+                                 mixed_melee || em42_melee || r402_melee || canonical_post_sample ||
+                                 registered_unarmed_em00_attack(s, p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_melee=registered_em02_unarmed_melee(s,p,post_sample);
@@ -152,7 +156,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
          !r100_at2_formation(work, p) && !r100_at2_enemy(work, p) && !r100_at3_enemy(work, p) &&
          (work->room != 0x100 ||
           (!em00_family && !em0a && (dependency != 0x203 || half(p + 0x640) != 19)))) ||
-        (!canonical_post_sample && !r203_shield15 && (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
+        (!canonical_post_sample && !r203_shield15 && !r803_wide && (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
       return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1||(em0a&&p[0x2f7]))
@@ -501,6 +505,77 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         s->reaction_resource_offset=0x8fc;
         s->substate67_stage=OPEN_ATTACK;
     }
+    if (s->substate67_stage == SELECT_ATTACK && r701_em26) {
+      const unsigned heat = heat_category(s);
+      const float distance = number(word(p + 0x618));
+      uint32_t draw;
+      if (!heat || heat > 5 || !isfinite(distance) || distance < 0)
+        return stop(s, 0x21cad4, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (gh_game_mt_next_0030f348(&runtime->entry->b.init->random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_CALLEE);
+      const int near = distance < 4.0f;
+      const unsigned row = near ? ((draw & 1u) ? 0xe24u : 0xe30u) : ((draw & 1u) ? 0xe00u : 0xdf4u);
+      stamp19_attack_parameters(p, near ? 15 : 5, 2, 0x37);
+      /*Far2609E0 sets the first hand shape0;2609F8 sets the second2. */
+      if (!near)
+        put(p + 0x1870, 0);
+      for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
+        put(p + off + 12, 0);
+        put_half(p + off + 16, 0xf0);
+      }
+      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
+      fenv_t env;
+      if (!set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      const uint32_t ticks = (uint32_t)mul(15.0f, factors[heat]);
+      if (fesetenv(&env))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      put(p + 0x5f0, ticks);
+      put(p + 0x5f4, 0);
+      put(p + 0x5fc, 0);
+      put(p + 0x604, 0);
+      put(p + 0x608, 0x3f800000u);
+      put(p + 0x60c, 0);
+      p[0x1864] = 0;
+      s->reaction_resource_offset = (uint16_t)row;
+      s->substate67_phase = heat == 5 ? 8 : 4;
+      s->substate67_stage = OPEN_ATTACK;
+    }
+    if (s->substate67_stage == SELECT_ATTACK && r805_attack) {
+      const unsigned heat = heat_category(s);
+      uint32_t draw;
+      if (!heat || heat > 5)
+        return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (gh_game_mt_next_0030f348(&runtime->entry->b.init->random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_CALLEE);
+      const unsigned choice = dependency == 0x24f ? draw % 3u : (draw & 1u ? 0u : 1u);
+      const unsigned row = choice == 0 ? 0x1f00u : choice == 1 ? 0x1ef0u : 0x1f4cu;
+      stamp19_attack_parameters(p, choice == 0 ? 10 : 20, 0, choice == 0 ? 0x3d : 0x37);
+      for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
+        put(p + off + 12, 0);
+        put_half(p + off + 16, 0xf0);
+      }
+      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
+      fenv_t env;
+      if (!set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      const uint32_t tracking = (uint32_t)mul(choice == 0   ? 50.0f
+                                              : choice == 1 ? 20.0f
+                                                            : 60.0f,
+                                              factors[heat]);
+      if (fesetenv(&env))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      put(p + 0x5f0, tracking);
+      put(p + 0x5f4, choice == 0);
+      put(p + 0x5fc, 0);
+      put(p + 0x604, 0);
+      put(p + 0x608, 0x3f800000u);
+      put(p + 0x60c, 0);
+      p[0x1864] = 0;
+      s->reaction_resource_offset = (uint16_t)row;
+      s->substate67_phase = heat == 5 ? 8 : 4;
+      s->substate67_stage = OPEN_ATTACK;
+    }
     if(s->substate67_stage==SELECT_ATTACK&&em0f){
         /* The dependency 020F case uses DB0/DB4 and fixed power 2. */
         const unsigned heat=heat_category(s);
@@ -821,13 +896,14 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                  (r803_wide || mixed_melee || em42_melee || r200_em0c || group_21ba1c || default_attack ||
                   em0a || em0f || row == 0x6a4 || row == 0x6dc || row == 0x6f4 || row == 0x1c30 ||
                   (street_melee && (row == 0x1cb8 || row == 0x1cc4))));
-            const size_t seq =
-                (em42_melee && dependency == 0x279)
-                    ? gh_em79_attack_seq((unsigned)row) + (heat == 5 ? 4u : 0u)
-                    : row + ((r701_em2a || r702_em25 || r702_em24 || em1f || em08_em60 || em0b || em52 || em56) ? (s->substate67_phase & 15u)
-                             : (r104 || r104_wide)                       ? s->substate67_phase
-                             : long_sequence                             ? 8
-                                                                         : 4);
+            const size_t seq = (em42_melee && dependency == 0x279)
+                                   ? gh_em79_attack_seq((unsigned)row) + (heat == 5 ? 4u : 0u)
+                                   : row + ((r701_em26 || r805_attack || r701_em2a || r702_em25 ||
+                                             r702_em24 || em1f || em08_em60 || em0b || em52 || em56)
+                                                ? (s->substate67_phase & 15u)
+                                            : (r104 || r104_wide) ? s->substate67_phase
+                                            : long_sequence       ? 8
+                                                                  : 4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent>resource->size||
                resource->file_extent<seq+4)
                 return stop(s,0x21f5a4,GH_ACTOR_MOTION_BOUNDS);
@@ -1038,14 +1114,16 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                                  registered_em27_attack_sample(s, p) || r100_at3_enemy(work, p) ||
                                  opening || west_em0a || west_patrol_em00;
             if ((timed &&
-                 ((!default_attack && !em0a && !em0b && !group_21ba1c && !r200_em0c) || timed != 1)) ||
-                (!r702_em25 && !r702_em24 && !em08_em60 && !r202_escort && !default_attack && !west_em0a && !registered_melee &&
+                 ((!r805_attack && !default_attack && !em0a && !em0b && !group_21ba1c && !r200_em0c) || timed != 1)) ||
+                (!r805_attack && !r702_em25 && !r702_em24 && !em08_em60 && !r202_escort && !default_attack && !west_em0a && !registered_melee &&
                  !arena_melee && !em52 && !em0b && !r203_shield15 && !r803_wide && word(p + 0x5fc)) ||
                 (heat_category(s) >= 3 && (hit_flags & 0x10u) && !followup))
               return stop(s, 0x21f8f8, GH_ACTOR_MOTION_UNSUPPORTED);
             if(timed&&em0b){
                 /* 437580[0] selects 21F9D8 for the second short strike. */
                 r203_give_parameters(p,hit_flags&2u?20:10,hit_flags&2u?0x3e:0x37);
+            }else if(timed&&r805_attack){
+                r805_em4f_timed_0021fb34(p,hit_flags);
             }else if(timed&&r200_em0c){
                 const gh_actor_motion_status status=gh_enemy_em0c_attack_parameters_0021fa24(runtime->entry,hit_flags);
                 if(status)return stop(s,0x21fa24,status);

@@ -44,7 +44,11 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
  const int em09=stage6&&r->dependency_kind==0x209;
  const int em1f=r200&&r->dependency_kind==0x21f; /*42CB5C ->202628:61 then77.*/
  const int em25=stage6&&r->dependency_kind==0x225;
- const int em0c=r200&&r->dependency_kind==0x20c;
+ /*42CC1C ->2024CC:24F registers the same64 bank at DAT+1EA8.
+  *The two20C actors share this exact resource and retain independent refs. */
+ const int em0c =
+     r200 && (r->dependency_kind == 0x20c || (work->room == 0x805 && r->dependency_kind == 0x24f &&
+                                              gh_enemy_stage8_is_cem00_entry(r, 0x805)));
  /* 42CB00 selects the dependency. EM60's second directory is not
   * used by the R504 EM50, and EM64 registers AA before BC. */
  const gh_late_boss *boss=r200?gh_late_boss_placement(r,work->room):NULL;
@@ -104,7 +108,8 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
   gh_effect_view bank={resource->bytes+offset,resource->file_extent-offset};
   if (r->object_kind == 0x20b || r->object_kind == 0x20a || r->object_kind == 0x210 ||
       r->object_kind == 0x20d || r->object_kind == 0x225 || r->object_kind == 0x242 || em42 || em09 ||
-      em25 || gh_enemy_stage5_is_cem00_entry(r,work->room)||gh_enemy_mixed_is_cem00_entry(r,work->room)) {
+      em25 || (em0c&&r->object_kind==0x24f&&work->room==0x805) ||
+      gh_enemy_stage5_is_cem00_entry(r,work->room)||gh_enemy_mixed_is_cem00_entry(r,work->room)) {
     gh_bundle_entry member;
     if (gh_enemy_resource_directory_entry(resource, directory, "EFF", &member)) {
       s->frontier = 0x2027a0;
@@ -274,7 +279,8 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
            ? gh_game_effects_release_278_00305778(s->effects, 1, s->effect_bank)
        : s->request.dependency_kind == 0x26a
            ? gh_game_effects_release_26a_00305778(s->effects, s->effect_bank)
-       : s->request.dependency_kind == 0x20c
+       : (s->request.dependency_kind == 0x20c ||
+          (s->request.object_kind==0x24f&&s->request.dependency_kind==0x24f))
            ? gh_game_effects_release_20c_00305778(s->effects, s->effect_bank)
        : s->request.dependency_kind == 0x242
            ? gh_game_effects_release_em42_00305778(s->effects, s->effect_bank)

@@ -78,13 +78,13 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     * pairs share the full original record proof below; sound programs remain
     * subject to their existing native normalization and backend descriptors. */
    const uint32_t state=w(m->root.bytes+0x2f4);
-   const int r702_short=owner->motion_owner&&gh_r702_em24_binding(&owner->motion_owner->b);
+   const int r702_short=owner->motion_owner&&gh_stage7_em24_short_binding(&owner->motion_owner->b);
    const int short_grab=(entry->request.dependency_kind==0x200||gh_r402_short_lender(owner)||r702_short)&&state==0x00010a01;
    /* 11FD10/23A300 lends2C50/2C58 to PL00 phase3. Registry/source
     * validation above authenticates the live lender; CORE23/28 remain
     * literal original SEQ requests, not claimed PL00 resource rows. */
    const int em25_hold = (state == 0x00011601u || state == 0x00031601u) && owner->motion_owner &&
-                         gh_r702_em25_binding(&owner->motion_owner->b);
+                         gh_stage7_em25_paired_binding(&owner->motion_owner->b);
    const int em79_hold17 = (state == 0x11101u || state == 0x31101u) && gh_em79_lender(entry, m->work) &&
                            !s->b.borrowed_resource_snapshot_known;
    const int em79_hold = (state == 0x11301u || state == 0x31301u || em79_hold17) &&

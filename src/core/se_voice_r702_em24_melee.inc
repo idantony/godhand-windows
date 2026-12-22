@@ -1,12 +1,34 @@
 /* Original21C2A4 three attacks, with both EM1E authored Heat SEQs. */
 #include "game_actor_motion_r702_native.h"
+/*Stage7 EM24 keeps the same SES and authored melee/grab rows in EM1D MD3. */
+static int r701_em24_melee_binding(const gh_actor_model *model, const gh_actor_motion *m)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (!e || !m || !model->work || model->work->room != 0x701 || e->b.work != model->work ||
+      e->request.object_kind != 0x21d || e->request.dependency_kind != 0x224 ||
+      e->request.dependency_flags > 1 || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) ||
+      model != &e->initialize.model.model || !gh_enemy_entry_model_has_registered_resource(model) ||
+      e->initialize.model.occurrence != 3 || model->part_count != 30 ||
+      model->root.bytes != e->object.view.bytes || m != model->motion_owner || m->b.model != model ||
+      !e->resource.file_extent_known || e->resource.file_extent != 5155392u ||
+      e->resource.file_extent > e->resource.size || m->b.resource != e->resource.bytes ||
+      m->b.resource_bytes != e->resource.file_extent || m->b.borrowed_resource_owner ||
+      m->b.borrowed_resource_entry || m->b.borrowed_resource_pools || m->b.borrowed_resource_handle ||
+      m->b.borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = model->root.bytes;
+  return w(p + 0x564) == 0x224 && h(p + 0x640) == e->request.entry_number &&
+         p[0x1650] == e->request.appearance && p[0x1651] == e->request.entry_number &&
+         w(p + 0x1648) == e->request.dependency_kind && w(p + 0x164c) == e->request.dependency_flags;
+}
 static int r702_em24_melee_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                  const uint8_t *sample)
 {
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!m || !e || !gh_r702_em24_binding(&m->b) || model != m->b.model || !v->source_owner ||
+  if (!m || !e || (!gh_r702_em24_binding(&m->b)&&!r701_em24_melee_binding(model,m)) ||
+      model != m->b.model || !v->source_owner ||
       v->direct_request || v->part_index != -1)
     return 0;
   const unsigned base = (unsigned)v->requested_program, selected = (unsigned)v->info.program;

@@ -4,13 +4,15 @@
 #include "game_enemy_actor.h"
 #include "game_actor_motion_arena_boss.h"
 #include "registered_em27_room363.h"
+#include "game_actor_motion_r203_shield_combo.h"
 static inline uint32_t gh_r203_shield_catch_word(const void*p){uint32_t x;memcpy(&x,p,4);return x;}
 /* Original2359xx arg15 catch, before the shared129718 abort. The
  * authentic1544 C1 remains live after the attacker selects57/0. */
 static inline int gh_r203_shield_catch(const gh_enemy_actor*a)
 {
  if(!a||a->stage!=13||!a->entry.published||!a->entry.handle||!a->entry.b.work||
-    a->entry.b.work->room!=0x203||!gh_actor_motion_r203_em1c_binding(&a->motion.motion.b))return 0;
+    !((a->entry.b.work->room==0x203&&gh_actor_motion_r203_em1c_binding(&a->motion.motion.b))||
+      (a->entry.b.work->room==0x803&&gh_r803_shield_binding(&a->motion.motion.b))))return 0;
  const gh_actor_motion*m=&a->motion.motion;const gh_enemy_entry*e=&a->entry;const uint8_t*p=e->object.view.bytes;
  const gh_enemy_weapon_init*left=gh_enemy_timers_held_weapon(&a->timers);gh_object_view weapon;
  if(e->object.view.size<0x1978||m->b.model!=&e->initialize.model.model||
