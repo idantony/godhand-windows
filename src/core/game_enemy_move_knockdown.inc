@@ -177,6 +177,43 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
     const float distance=number(word(p+0x618));
     if(!isfinite(override)||!isfinite(timer)||!isfinite(distance))
         return stop(s,0x274fe8,GH_ACTOR_MOTION_UNSUPPORTED);
+    /*274FE8 calls274E98 before the override/17C1 test. The native
+     * R700 MD2 wave uses the same real type12 units as2705D8. */
+    if (s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
+        gh_r700_wave_walk_binding(&s->runtime.motion->b) && word(p + 0x564) == 0x20f) {
+      gh_scene_at_manager *at = s->scene_jump_at;
+      float point[3];
+      if (!at || !at->ready || !position(&s->enemy->entry.object.view, point))
+        return stop(s, 0x2c2638, GH_ACTOR_MOTION_UNSUPPORTED);
+      gh_at_native_unit unit;
+      if (gh_scene_at_first_unit_002c30c0(at, &unit))
+        return stop(s, 0x2c30c0, GH_ACTOR_MOTION_UNSUPPORTED);
+      size_t remaining = gh_scene_at_native_unit_count(at);
+      while (unit.bytes) {
+        const uint8_t *region = unit.bytes;
+        if (!remaining-- || unit.size != 0x9c)
+          return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
+        if ((region[0x34] & 1u) && region[0x35] == 12) {
+          int inside = 0;
+          if (word(region + 0x48))
+            return stop(s, 0x2c1d68, GH_ACTOR_MOTION_UNSUPPORTED);
+          if (gh_scene_at_region_contains_001f83e8(region + 4, point, &inside))
+            return stop(s, 0x1f83e8, GH_ACTOR_MOTION_UNSUPPORTED);
+          if (inside) {
+            float center[3];
+            if (gh_scene_at_center_002c0e78(unit, center))
+              return stop(s, 0x2c0e78, GH_ACTOR_MOTION_UNSUPPORTED);
+            memcpy(p + 0x580, center, sizeof(center));
+            memcpy(p + 0x598, region + 0x10, 4);
+            p[0x2f4] = p[0x2f6] = p[0x2f7] = 0;
+            p[0x2f5] = 0x88;
+            return GH_ACTOR_MOTION_OK;
+          }
+        }
+        if (gh_scene_at_next_unit_002c30c8(at, unit, &unit))
+          return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
+      }
+    }
     int flip=override>0;
     if(!flip&&p[0x17c1]&&timer<=0&&distance<6.25f){
         uint32_t draw;
@@ -1507,7 +1544,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const int opening=work->room==0x100&&word(p+0x564)==0x200&&half(p+0x640)==20;
     const int registered_getup=!devil&&registered_em0a_getup(s,p);
-    const int canonical_getup=!devil&&(registered_em00_getup_owner(s,p)||
+    const int em0f_getup=!devil&&r700_em0f_getup_owner(s,p);
+    const int canonical_getup=!devil&&(em0f_getup||registered_em00_getup_owner(s,p)||
         (s->pending_ai_pc==0x257948&&registered_em00_getup_motion(s)));
     const int em0a=registered_getup||(r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
         r103_arena_em0a(entry);
@@ -1581,6 +1619,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             unsigned row=!(half(p+0x3ac)&0x200u)?0x360:timer>0?0x358:0x368;
             /* 257D30 replaces the preliminary row for a held +6EC object. */
             if(pickup)row=(half(p+0x3ac)&0x200u)?0x7a4:0x7ac;
+            else if(em0f_getup)row=half(p+0x3ac)&0x200u?0xf34:0xf3c;
             else if(r200)row=half(p+0x3ac)&0x200u?0x1360:0x1368;
             else if(em03_getup)row=s->reaction_resource_offset;
             /* 443170[220-205] -> 259DB8 chooses 618 on both faces. */
@@ -1623,8 +1662,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         const int card=canonical_getup&&registered_card_stun_owner(s,p)&&
             registered_em00_getup_motion(s)&&motion->flags==2u*p[0x17c3]&&
             (bound_recovery_row(s,0x358)||bound_recovery_row(s,0x368));
-        if(s->recovery.phase&&!twin&&!card)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!flip&&(twin||card)){
+        if(s->recovery.phase&&!twin&&!card&&!em0f_getup)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!flip&&(twin||card||em0f_getup)){
             int triggered;
             const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,actor,motion->b.model,
                 motion->b.sound,motion->b.sound_context,&entry->b.init->random,&triggered,&pc);

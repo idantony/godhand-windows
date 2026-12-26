@@ -139,6 +139,12 @@ static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, siz
     return !start && blend == 10 && !flags && !p[0x17c3] && !p[0x2f7] && p[0x2f6] <= 1 &&
            gh_r702_pair(b, mot, seq, 0xfec);
   }
+  if (gh_r700_wave_walk_binding(b) && b->model->enemy_entry->request.dependency_kind == 0x20f) {
+    const uint8_t *p = b->model->root.bytes;
+    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x0d01 && !p[0x2f7] && p[0x2f6] <= 1 && !p[0x17c3] &&
+        !start && blend == 10 && !flags)
+      return gh_r702_pair(b, mot, seq, (gh_r702_word(p + 0x3ac) & 0x200u) ? 0xf34 : 0xf3c);
+  }
   if (gh_em0f_hold4f_binding(b) && (gh_r702_word(b->model->root.bytes + 0x2f4) & 0xffffu) == 0x4f00u) {
     const uint8_t *p = b->model->root.bytes;
     const unsigned phase = p[0x2f6];

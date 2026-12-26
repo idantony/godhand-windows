@@ -1491,10 +1491,22 @@ static gh_object_step_status fragment_spawn_001c3540(gh_om_frame_state *state,
   const float velocity_x=fragment_random(random,0);
   const float velocity_y=fragment_random(random,1);
   const float velocity_z=fragment_random(random,0);
-  /* 1C3090's height attenuation belongs only to kinds403..405, not
-   * the default303/305/338 branch verified here. */
-  const float velocity[3]={add(kick[0],mul(velocity_x,.2f)),
-   add(kick[1],mul(velocity_y,.4f)),add(kick[2],mul(velocity_z,.2f))};
+  /*1C3224 obtains this object's world origin, then1C3288 subtracts
+   *rootY+2 from each part's worldY. Only403..405 scale the COMPLETE
+   *kick+random velocity; all six original random draws remain consumed.*/
+  float attenuation = 1.0f;
+  const unsigned kind = state->object->source.type;
+  if (kind >= 0x403 && kind <= 0x405) {
+    if (!state->object->view.alias_f0)
+      return fail(state, 0x1c3224, frontier, GH_OBJSTEP_ARGUMENT);
+    const float height = add(add(position[i][1], -number(state->object->view.alias_f0 + 4)), -2.0f);
+    if (!isfinite(height))
+      return fail(state, 0x1c3288, frontier, GH_OBJSTEP_UNSUPPORTED);
+    attenuation = height < 0 ? 1.0f : height < 2.0f ? mul(add(2.0f, -height), .5f) : 0.0f;
+  }
+  const float velocity[3] = {mul(add(kick[0], mul(velocity_x, .2f)), attenuation),
+                             mul(add(kick[1], mul(velocity_y, .4f)), attenuation),
+                             mul(add(kick[2], mul(velocity_z, .2f)), attenuation)};
   float spin[3];
   for(unsigned axis=0;axis<3;axis++)spin[axis]=mul(fragment_random(random,0),.1f);
   memcpy(record,position[i],12);
@@ -1503,6 +1515,10 @@ static gh_object_step_status fragment_spawn_001c3540(gh_om_frame_state *state,
   memcpy(record+0x30,spin,12);
   const uint32_t scale[3]={0x3f800000,0x3f800000,0x3f800000};
   memcpy(record+0x40,scale,sizeof(scale));
+  if (kind >= 0x403 && kind <= 0x405) {
+    put(record + 0x0c, 0x3f800000u); /*147C40 world-position homogeneous W.*/
+    put(record + 0x4c, 0x3f800000u); /*1C3504: original scale's fourth lane.*/
+  }
   put(record+0x50,0); /* Attached part matrix uses the same typed index. */
   record[0x54]=1;
   put(record+0x58,0xbca3d70a);
@@ -1515,7 +1531,8 @@ static gh_object_step_status fragment_tick_records(gh_om_frame_state *s,const gh
  gh_actor_model *model,uint8_t *segments,unsigned first,unsigned maximum,uint32_t *f)
 {
  enum { MAX_FRAGMENTS = 20 };
- if(maximum>MAX_FRAGMENTS)return fail(s,0x173900,f,GH_OBJSTEP_ARGUMENT);
+ if(maximum>MAX_FRAGMENTS||first>maximum||!model||!segments)
+  return fail(s,0x173900,f,GH_OBJSTEP_ARGUMENT);
  uint8_t *actor=s->object->view.bytes;
  const unsigned count=model->part_count<maximum?model->part_count:maximum;
  const float rate=mul(number(s->runtime.init->enemies+0x548),number((const uint8_t *)work+0x574));
@@ -1561,12 +1578,35 @@ static gh_object_step_status fragment_tick(gh_om_frame_state *s,const gh_boot_wo
  return fragment_tick_records(s,work,&fragment->common.model,fragment->segments,first,maximum,f);
 }
 
+const gh_om_factory *gh_om_r700_pillar_factory(const gh_actor_model *model)
+{
+  const gh_om_factory *factory = NULL;
+  const gh_om_object *o = gh_om_registered_model_owner(model, &factory);
+  if (!o || model->work->room != 0x700 || !o->initialization || !model->ready || !o->view.bytes ||
+      !o->view.alias_f0 || o->view.alias_f0 != model->root.alias_f0 || o->source.type < 0x403 ||
+      o->source.type > 0x405)
+    return NULL;
+  const gh_om_fragment_profile *profile = gh_om_fragment_profile_for(o->source.type);
+  const gh_om303_state *fragment = (const gh_om303_state *)o->initialization;
+  const uint8_t *p = o->view.bytes;
+  if (!profile || profile->bytes != o->view.size || profile->bytes != model->root.size ||
+      profile->vtable != o->view.original_vtable214 || word(p + 0x214) != profile->vtable ||
+      half(p + 0x2fe) != profile->kind || fragment->stage != 5 || &fragment->common.model != model ||
+      fragment->common.object != o || p[0x60c] != profile->fragments || fragment->segments != p + 0x620 ||
+      (size_t)profile->fragments * 0x60 + 0x620 > o->view.size || word(p + 0x5ec))
+    return NULL;
+  return factory;
+}
+
 static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const gh_boot_work *work,
  gh_static_transform_policy policy,uint32_t *f)
 {
  gh_om_object *object=s->object;
  gh_om_init_state *owner=common(s);
  uint8_t *actor=object->view.bytes;
+ const int pillar=object->source.type>=0x403&&object->source.type<=0x405;
+ if(pillar&&(!owner||gh_om_r700_pillar_factory(&owner->model)!=s->factory))
+  return fail(s,0x1c2da0,f,GH_OBJSTEP_UNSUPPORTED);
  const int grave=gh_om_is_grave_fragment(object->source.type);
  const int ceramic=grave||gh_om_is_core7_fragment(object->source.type);
  uint32_t entry=0;
@@ -1574,7 +1614,7 @@ static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const 
   return fail(s,0x1c2da0,f,GH_OBJSTEP_UNSUPPORTED);
  if(!actor[0x2f5]&&s->special_phase!=8){
   if(!s->special_phase){
-   if(word(actor+0x5ec)!=(grave?0x11u:ceramic?7u:0xc9u)||!s->runtime.break_effect)
+   if(word(actor+0x5ec)!=(pillar?0u:grave?0x11u:ceramic?7u:0xc9u)||!s->runtime.break_effect)
     return fail(s,0x306838,f,GH_OBJSTEP_UNSUPPORTED);
    uint32_t position[3];
    memcpy(position,object->view.alias_f0,sizeof(position));
@@ -1583,7 +1623,8 @@ static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const 
    s->special_phase=1;
   }
   if(s->special_phase==1){
-   const int16_t program=(int16_t)half(actor+0x5f6);
+   /* 16FEA0, 170188 and 170470 override the generic +5F6 program. */
+   const int16_t program=pillar?0:(int16_t)half(actor+0x5f6);
    if(program>=0){
     if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);
     s->break_sound=(gh_motion_sound_request){.model=&owner->model,.actor=&object->view,.bank=2,.program=program};
@@ -1592,15 +1633,15 @@ static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const 
     if(status)return fail(s,entry?entry:0x2cba48,f,
       status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
    }
-   s->special_phase=object->source.type==0x32f?10:2;
+   s->special_phase=pillar||object->source.type==0x32f?10:2;
   }
   /* 4259D8+C4 dispatches 19C050. The second call is unconditional,
    * even for a negative +5F6. A busy voice must not replay the first. */
   if(s->special_phase==10){
-   if(object->source.type!=0x32f||!s->runtime.break_sound||
-      gh_om_fragment_break_factory(&owner->model)!=s->factory)
+   if(!s->runtime.break_sound||(!pillar&&(object->source.type!=0x32f||
+      gh_om_fragment_break_factory(&owner->model)!=s->factory)))
     return fail(s,0x19c050,f,GH_OBJSTEP_UNSUPPORTED);
-   s->break_sound=(gh_motion_sound_request){.model=&owner->model,.actor=&object->view,.bank=2,.program=0x13};
+   s->break_sound=(gh_motion_sound_request){.model=&owner->model,.actor=&object->view,.bank=2,.program=pillar?2:0x13};
    uint32_t handle=0;
    gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&s->break_sound,&handle,&entry);
    if(status)return fail(s,entry?entry:0x2cba48,f,
@@ -6311,7 +6352,8 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    /* OL00/02 +C4 ->16F608/16FBF8. Attached effect on bank 258/25A.
     * Preserve the original call boundary until its real effect is restored. */
    return fail(s,0x306528,f,GH_OBJSTEP_UNSUPPORTED);
-  } else if((gh_om_is_core7_fragment(s->object->source.type)||gh_om_is_grave_fragment(s->object->source.type)||s->object->source.type==0x305)&&
+  } else if(((w->room==0x700&&s->object->source.type>=0x403&&s->object->source.type<=0x405)||
+       gh_om_is_core7_fragment(s->object->source.type)||gh_om_is_grave_fragment(s->object->source.type)||s->object->source.type==0x305)&&
        (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
    gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?fragment_break_001c2da0(s,w,policy,f):remove_object(s,f);
    if(status)return status;

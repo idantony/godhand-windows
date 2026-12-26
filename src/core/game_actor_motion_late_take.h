@@ -49,7 +49,7 @@ static inline unsigned gh_r700_native_own_call_row(const gh_actor_motion *m)
                {0x228c, 10, 0, 1}, {0x2294, 10, 0, 1},   {0x229c, 10, 0, 1}, {0x22a4, 5, 0, 1},
                {0x22ac, 5, 0, 1},  {0x22b4, 3, 0x40, 1}, {0x22bc, 10, 0, 3}, {0x22c8, 10, 0, 3},
                {0x22d4, 10, 0, 3}, {0x2310, 10, 0, 1},   {0x2318, 10, 0, 3}, {0x22ec, 10, 0, 3},
-               {0x2324, 10, 0, 3}, {0x22ec, 3, 0, 3},    {0x2324, 3, 0, 3},  {0x2364, 2, 0, 1},
+               {0x2324, 10, 0, 3},   {0x22ec,3,0,3},{0x2324,3,0,3},{0x2364,2,0,1},{0x236c,2,0x40,1},
                {0x2388, 0, 0, 1},  {0x23d8, 3, 0, 1},    {0x23e0, 0, 0, 1},  {0x23e8, 10, 0, 1},
                {0x2400, 10, 0, 3}, {0x2414, 10, 0, 3},   {0x240c, 0, 0, 1},  {0x2420, 0, 0, 1}};
   const uint8_t *r = e->resource.bytes;
@@ -73,6 +73,15 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
                                                  unsigned flags)
 {
   const gh_late_boss *profile = b ? gh_late_take_profile(b->model) : NULL;
+  if (profile && profile->dependency == 0x276 && b->resource && b->resource_bytes == 5777856 && !start &&
+      blend == 2 && flags == 0x40) {
+    const uint8_t *p = b->model->root.bytes;
+    return (gh_late_take_word(p + 0x2f4) == 0x20101u || gh_late_take_word(p + 0x2f4) == 0x30101u) &&
+           gh_late_take_half(p + 0x54a) && gh_late_take_word(p + 0x17b4) == 10 &&
+           gh_late_take_word(p + 0x17ac) == gh_late_take_half(p + 0x54a) + 10u &&
+           motion == gh_late_take_word(b->resource + 0x236c) &&
+           sequence == gh_late_take_word(b->resource + 0x2370);
+  }
  if(!profile||profile->dependency!=0x276||start||(blend!=10&&blend!=0&&blend!=3&&blend!=5)||flags|| !b->resource ||
       b->resource_bytes != 5777856)
     return 0;

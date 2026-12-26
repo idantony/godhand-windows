@@ -690,9 +690,18 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
     }
   } else if (om_kind(object) == 0x364) {
     gh_om364_state *grenade = (gh_om364_state *)init;
-    /* The elapsed fuse is stopped by 1B1070 before state3 destroys it. */
-    if (actor[0x2f4] != 3 || word(actor + 0x668))
-      return fail(&state->frontier, 0x2cbba0);
+    /*1B0D54 stops the actual668 handle before either HitArea.
+     *Room death invokes this same destructor before the fuse explodes;
+     *there is no original state3 prerequisite or synthetic explosion.*/
+    const uint32_t fuse_handle = word(actor + 0x668);
+    const gh_object_sound_binding *sound = bindings->sound_context;
+    if (fuse_handle) {
+      if (!sound || !sound->voices ||
+          bindings->release_sound_slot != gh_sound_object_slot_release_002cb340 ||
+          gh_se_voice_stop_actor_002cbba0(sound->voices, fuse_handle))
+        return fail(&state->frontier, 0x2cbba0);
+      put(actor + 0x668, 0);
+    }
     for (unsigned i = 0; i < 2; i++) {
       if (!grenade->areas_created[i])
         continue;
@@ -703,6 +712,13 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
       grenade->sphere_indices[i] = -1;
       put(actor + 0x66c + 4 * i, 0);
       put(actor + 0x674 + 4 * i, UINT32_MAX);
+    }
+    /*1B0DB4: original Kill(mode7,mask2), after both actual groups.*/
+    if (!state->weapon_effect_released) {
+      unsigned slot = 0;
+      if (gh_game_effect_release_00306200(&bindings->effects, &object->view, 7, 2, &state->frontier, &slot))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x306200);
+      state->weapon_effect_released = 1;
     }
   } else if (om_kind(object) == 0x3be) {
     /* Original 1B9030 releases the two A-pool HitAreas before cOm's base. */

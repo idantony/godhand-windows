@@ -18005,18 +18005,28 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
         .actor=&model->root,.mode=0,.selector=-1};
     opened=gh_effect_create_begin(call,&catapult);
    }
-  }else if(gh_om_is_grave_fragment(kind)){
-   if(gh_om_fragment_break_factory(model)!=&s->om_factory){*frontier=0x306838;return GH_OBJSTEP_UNSUPPORTED;}
-   opened=gh_effect_create_om_grave_break_begin(call,model,position);
-  }else if(gh_om_is_core7_fragment(kind)){
-   /* VT+B0 uses the registered prop's +5EC positional CORE effect. */
-   if(gh_om_fragment_break_factory(model)!=&s->om_factory||u32(model->root.bytes+0x5ec)!=7){
-    *frontier=0x306838;return GH_OBJSTEP_UNSUPPORTED;
-   }
-   opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
-  }else if(kind==0x30a||kind==0x304||kind==0x33f||
-      (kind==0x325&&gh_om325_break_factory(model)==&s->om_factory)||
-      (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
+  } else if (kind >= 0x403 && kind <= 0x405 && gh_om_r700_pillar_factory(model) == &s->om_factory) {
+    /* VT+B4: 16FE68/170150/170438 call 306528 with the actor, no config. */
+    const gh_effect_create_request pillar = {
+        .bank = 1, .index = kind - 0x400u, .actor = &model->root, .mode = -1, .selector = -1};
+    opened = gh_effect_create_begin(call, &pillar);
+  } else if (gh_om_is_grave_fragment(kind)) {
+    if (gh_om_fragment_break_factory(model) != &s->om_factory) {
+      *frontier = 0x306838;
+      return GH_OBJSTEP_UNSUPPORTED;
+    }
+    opened = gh_effect_create_om_grave_break_begin(call, model, position);
+  } else if (gh_om_is_core7_fragment(kind)) {
+    /* VT+B0 uses the registered prop's +5EC positional CORE effect. */
+    if (gh_om_fragment_break_factory(model) != &s->om_factory || u32(model->root.bytes + 0x5ec) != 7) {
+      *frontier = 0x306838;
+      return GH_OBJSTEP_UNSUPPORTED;
+    }
+    opened = gh_effect_create_om30a_break_begin_0018c580(call, position);
+  } else if (kind == 0x30a || kind == 0x304 || kind == 0x33f ||
+             (kind == 0x325 && gh_om325_break_factory(model) == &s->om_factory) ||
+             (kind == 0x309 && gh_om309_break_factory(model) == &s->om_factory))
+    opened = gh_effect_create_om30a_break_begin_0018c580(call, position);
   else if((placed_item&&model->work==s->b.work&&
       gh_om_placed_item_class(placed_item,s->b.work->room))||
       kind==0x363||(placed_item&&model->work==s->b.work&&gh_om_placed_ground_sparkle(model,position,yaw_bits))||(s->b.work->room==0x101&&kind==0x3c3)||

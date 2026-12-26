@@ -4283,17 +4283,27 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
        origin->source_bank || origin->bank != 1 || origin->program != 17 || origin->source_flags ||
        origin->variations || origin->resource != r || origin->resource_bytes != e->resource.file_extent ||
        origin->sequence_offset != m->sequence_offset ||
-       !gh_actor_motion_matches_enemy_call(e, m, 2u * p[0x17c3], 1, 0))
+       !gh_actor_motion_matches_enemy_call(
+           e, m, (m->motion.offset == w(r + 0x236c) ? 0x40u : 0u) | 2u * p[0x17c3], 1, 0))
      return 0;
    const unsigned state = h(p + 0x2f4);
-   unsigned row = state == 0x600 ? 0x228c : state == 0x101 ? 0x2364 : 0;
+   unsigned row = state == 0x101 ? 0x2364 : 0;
+   if ((state == 0x500 || state == 0x600) && p[0x2f6] == 1 && !p[0x2f7]) {
+     for (unsigned walk = 0x227c; walk <= 0x229c; walk += 8)
+       if (m->motion.offset == w(r + walk) && m->sequence_offset == w(r + walk + 4))
+         row = walk;
+   }
    if (state == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1) {
      if (m->motion.offset == w(r + 0x22a4) && m->sequence_offset == w(r + 0x22a8))
        row = 0x22a4;
      if (m->motion.offset == w(r + 0x22ac) && m->sequence_offset == w(r + 0x22b0))
        row = 0x22ac;
    }
-   const unsigned blend = row == 0x228c ? 10 : row == 0x2364 ? 2 : 5;
+   if (state == 0x101 && p[0x2f6] == 3 && m->motion.offset == w(r + 0x236c) &&
+       m->sequence_offset == w(r + 0x2370))
+     row = 0x236c;
+   const int walking = row >= 0x227c && row <= 0x229c;
+   const unsigned blend = walking ? 10 : (row == 0x2364 || row == 0x236c) ? 2 : 5;
    if (!row || m->blend_frames != blend || m->motion.offset != w(r + row) ||
        m->sequence_offset != w(r + row + 4))
      return 0;
@@ -4301,13 +4311,23 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
    if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ", 4))
      return 0;
    const size_t off = h(r + seq + 12), count = h(r + seq + 14);
-   if (count != (row == 0x228c ? 4u : 2u) || off < 32 || off > n - seq || count > (n - seq - off) / 12 ||
-       origin->record_index >= count)
+   if (count != (walking         ? 4u
+                 : row == 0x236c ? 3u
+                                 : 2u) ||
+       off < 32 || off > n - seq || count > (n - seq - off) / 12 || origin->record_index >= count)
      return 0;
-   static const uint8_t walk[4] = {12, 24, 36, 46}, hurt[2] = {13, 24};
+   /* EM76 MD0 navigation uses five separate SEQ schedules for CORE AA.
+    * All five resolve through the same floor mapping and EM75 bank. */
+   static const uint8_t walk[5][4] = {{19, 36, 56, 73},
+                                      {24, 50, 79, 104},
+                                      {12, 24, 36, 46},
+                                      {17, 39, 61, 84},
+                                      {22, 43, 67, 89}},
+                        hurt[2] = {13, 24}, rear[3] = {12, 25, 33};
    const unsigned i = origin->record_index;
-   uint8_t literal[12] = {row == 0x228c   ? walk[i]
+   uint8_t literal[12] = {walking         ? walk[(row - 0x227c) / 8][i]
                           : row == 0x2364 ? hurt[i]
+                          : row == 0x236c ? rear[i]
                                           : (i == 1          ? 30
                                              : row == 0x22a4 ? 23
                                                              : 24),
@@ -4323,7 +4343,7 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
                           0,
                           0};
    if (row == 0x22ac && i == 1)
-     literal[10] = 0x80;
+     literal[9] = 0x80;
    const uint8_t *record = r + seq + off + 12 * i;
    return !memcmp(record, literal, 12) && !memcmp(m->pending_sound.sequence_record, record, 12);
  }
@@ -5528,13 +5548,20 @@ static int r700_native_front_voice(const struct voice *v, const gh_sequence_soun
       e->initialize.model.occurrence || !gh_enemy_entry_model_has_registered_resource(v->model))
     return 0;
   if (!v->registered_r700_native_front) {
-    if (!m || h(p + 0x2f4) != 0x101 || p[0x2f6] || p[0x2f7] || p[0x17c3] > 1 || !h(p + 0x54a) ||
-        w(p + 0x17b4) != 10 || w(p + 0x17ac) != h(p + 0x54a) + 10u || h(p + 0x424) ||
+    /* Both original24E058 and24E994 request local0. Its SES+21
+     *contains1, so2CBxxx makes exactly one0/1 selection before replacing
+     *the descriptor. The request's variation count stays1 even when
+     *selected program1 has its own descriptor+21=0. The C1 identifies
+     *the rear caller independently of this original sound selection. */
+    const int rear = p[0x2f6] == 2;
+    if (!m || h(p + 0x2f4) != 0x101 || p[0x2f6] != (rear ? 2u : 0u) || p[0x2f7] || p[0x17c3] > 1 ||
+        !h(p + 0x54a) || w(p + 0x17b4) != 10 || w(p + 0x17ac) != h(p + 0x54a) + 10u || h(p + 0x424) ||
         m->b.model != v->model || m->b.resource != e->resource.bytes ||
         m->b.resource_bytes != e->resource.file_extent || !m->bound || !m->complete || !m->sequence_valid ||
-        m->motion.offset != w(e->resource.bytes + 0x2364) ||
-        m->sequence_offset != w(e->resource.bytes + 0x2368) ||
-        !gh_actor_motion_matches_enemy_call(e, m, 2u * p[0x17c3], 1, 0) || m->blend_frames != 2)
+        m->motion.offset != w(e->resource.bytes + (rear ? 0x236c : 0x2364)) ||
+        m->sequence_offset != w(e->resource.bytes + (rear ? 0x2370 : 0x2368)) ||
+        !gh_actor_motion_matches_enemy_call(e, m, (rear ? 0x40u : 0u) | 2u * p[0x17c3], 1, 0) ||
+        m->blend_frames != 2)
       return 0;
   }
   /* The caller requests0 with one variation: original2CBxxx chooses
@@ -5550,8 +5577,7 @@ static int r700_native_front_voice(const struct voice *v, const gh_sequence_soun
 }
 /* Original2352A0 native EM76 grab: own2400/2414 C1, both Heat SEQs.
  * Keep the source epoch in the existing finite-voice receipt after birth. */
-static int r700_native_grab_voice(const struct voice *v, const gh_sequence_sound_proof *o,
-                                  const uint8_t *sample)
+static int r700_native_grab_voice(const struct voice *v,const gh_sequence_sound_proof *o,const uint8_t *sample)
 {
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
@@ -8572,7 +8598,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
                                    : candidate->requested_program == 0x13 ? 0u
                                                                           : 0x5ba0u)
      : prop_break_room == 0x105 ? 0xcab0u
-     : prop_break_room == 0x700 ? 0x1afb0u
+     : prop_break_room == 0x700 ? (gh_om_r700_pillar_factory(candidate->model) ?
+                                   (candidate->requested_program==2 ? 0u : 0x1ddd0u) : 0x1afb0u)
      : prop_break_room == 0x701 ? (candidate->requested_program ? 0xd460u : 0x10280u)
      : prop_break_room == 0x702 ? 0x8890u
      : prop_break_room == 0x202 ? 0u
@@ -10529,6 +10556,17 @@ static unsigned room_prop_break_profile(const struct voice *v)
                                          0x80ff00u, 0,           0x30004u, 0x300u,    0xffffu,   0};
    return !memcmp(p, authored, sizeof(authored)) ? room : 0;
  }
+ /* 16FEA0/170188/170470 virtual C4 each issue root-attached R700.SES
+  * 2:0 followed by 2:2. Preserve both independent original PCM slots. */
+ if (room == 0x700 && kind >= 0x403 && kind <= 0x405 && gh_om_r700_pillar_factory(v->model) &&
+     v->direct_request && !v->variants && v->requested_program == v->info.program &&
+     (v->info.program == 0 || v->info.program == 2)) {
+   static const uint32_t authored[2][12] = {{2, 0x02170000u, 0x254u, 0x00200000u, 0x006e006eu, 0x005a0040u,
+                                             0x0258012cu, 0, 0x00030005u, 0x300u, 0xffffu, 0},
+                                            {0x00020002u, 0x02190001u, 0x256u, 0x00200000u, 0x007f007fu,
+                                             0x005a0040u, 0x00c80000u, 0, 0x00030005u, 0x300u, 0xffffu, 0}};
+   return !memcmp(p, authored[v->info.program == 2], sizeof(authored[0])) ? room : 0;
+ }
  const int om307=kind==0x307&&vtable==0x423608;
  const int om346=kind==0x346&&vtable==0x426e78&&root->size>=0xda0&&root->bytes[0x2f4]==2;
  const int plank=gh_om_plank_identity(kind,vtable,root->size)&&w(root->bytes+0x214)==vtable&&
@@ -11225,6 +11263,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->model = model;
    v->attached_room = model->work ? model->work->room : 0;
    if ((!bank && (program == 0x106 || program == 0x107) && h(model->root.bytes + 0x2fe) == 0x35d) ||
+       (bank == 2 && (program == 0 || program == 2) && gh_om_r700_pillar_factory(model)) ||
        (bank == 2 && program == 0xf &&
         (gh_om_r101_cylinder_break_factory(model, NULL) || gh_om301_r702_break_factory(model)))) {
      const gh_om_object *object = gh_om_registered_model_owner(model, &v->object_factory);

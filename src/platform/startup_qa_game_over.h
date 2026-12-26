@@ -15,9 +15,13 @@ struct QAGameOverRetryProbe {
     {
         // 120D98 raises Work+584 bit 3 without switching PL00 to class 2.
         // The host must still observe an active Retry row and zero HP.
-        return s.player_state[0]==2 ||
-            (s.player_state[0]==1 && s.player_state[1]==0x1b &&
-             s.player_state[2]==1 && !s.player_state[3]);
+        return s.player_state[0] == 2 ||
+               (s.player_state[0] == 1 && s.player_state[1] == 0x1b && s.player_state[2] == 1 &&
+                !s.player_state[3]) ||
+               // R700 sink action 1162C0 sets HP to zero and raises the same
+               // Work flag in step 5. Step 6 is the separate escape path.
+               (s.current_room == 0x700 && s.player_state_entry == 0x1162c0 && !s.player_state[0] &&
+                s.player_state[1] == 0x37 && s.player_state[2] == 5 && !s.player_state[3]);
     }
 
     Capture presented(const gh_startup_snapshot &s,gh_qa_game_over_state game_over,bool visible)

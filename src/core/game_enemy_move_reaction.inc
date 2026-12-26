@@ -745,6 +745,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         !p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7]&&
         half(p+0x2f4)==0x0101&&(p[0x2f6]==2||p[0x2f6]==3);
     if(!s->enemy&&!devil)return stop(s,0x24e95c,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int native_rear=r700_native_rear_take_owner(s,p);
     const int critical_domain=s->enemy&&owner->request.object_kind==0x204&&
         owner->request.dependency_kind==0x200&&owner->request.dependency_flags==1&&
         owner->request.appearance==10&&word(p+0x17b4)==24&&
@@ -770,8 +771,8 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         if(!call->active){
             /* EM03 uses the live EM02 motion directory after the TXE exchange. */
             const gh_object_view *resource=&owner->resource;
-            size_t offset=0x540;
-            if(owner->request.dependency_kind==0x20f)s->reaction_resource_offset=offset;
+            size_t offset=native_rear?0x236cu:0x540u;
+            if(native_rear||owner->request.dependency_kind==0x20f)s->reaction_resource_offset=offset;
             if(r103_arena_em0a(owner)){
                 if(!arena_md2_rear_dispatch(s))return stop(s,0x24e75c,GH_ACTOR_MOTION_UNSUPPORTED);
                 offset=0x9f0;
@@ -806,7 +807,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         s->state1_phase=32;
     }
     if(s->state1_phase==32){
-        if(critical_rear){
+        if(critical_rear||native_rear){
             int triggered;
             const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,
                 &owner->object.view,motion->b.model,motion->b.sound,motion->b.sound_context,
@@ -848,7 +849,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
     }
     if(s->state1_phase==34){
         if(number(word(p+0x17cc))>0){
-            if(!critical_rear)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!critical_rear&&!native_rear)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 270C78's265/279 special cases do not apply to227. */
             enemy_decision(p,1,0x0f,0);
         }else{
@@ -862,7 +863,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         const float resistance=number(word(p+0x17cc));
         if(!isfinite(resistance))return stop(s,0x24ebd0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(resistance>0){
-            if(!critical_rear)return stop(s,0x24ebd0,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!critical_rear&&!native_rear)return stop(s,0x24ebd0,GH_ACTOR_MOTION_UNSUPPORTED);
             const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
             fenv_t env;
             if(!isfinite(timer)||!isfinite(rate)||!set_round(&env,FE_TOWARDZERO))
@@ -1534,6 +1535,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     uint32_t pc=0;
     const int triangle=s->pending_ai_pc==0x24da80;
     const int native_front_take=triangle&&r700_native_front_take_owner(s,p);
+    const int native_rear_take=triangle&&r700_native_rear_take_owner(s,p);
     /* Reject a corrupt issued540 before a false rear predicate can route
      * the same native call to an unrelated historical short-rear gate. */
     if(triangle&&s->enemy&&owner->request.object_kind==0x204&&
@@ -1629,7 +1631,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
        (word(p+0x17b4)==6||word(p+0x17ac)==half(p+0x54a)+6u)&&!strong_front)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int triangle_wait =
-        native_front_take || em2c_front || em52_strong || strong_front ||
+        native_rear_take || native_front_take || em2c_front || em52_strong || strong_front ||
         (triangle &&
          (registered_default_standing_reaction(s, p) || registered_default_triangle_rear(s, p))) ||
         card_amplified_recovery || em0a_reaction || boss_triangle || r200 || side_heat_finish ||
@@ -1678,7 +1680,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         s->reaction_resource_offset=0x9f0;
         s->wait_resource=owner->resource.source;
     }
-    const int rear=triangle&&(md2_rear||registered_default_triangle_rear(s,p)||em27_rear_probe||
+    const int rear=triangle&&(native_rear_take||md2_rear||registered_default_triangle_rear(s,p)||em27_rear_probe||
         (dependency==0x203&&r100_at2_enemy(work,p)));
     if(triangle&&s->state1_phase>=30&&s->state1_phase<=40&&
        (registered_em27_resource_owner(s,p)||(s->wait_resource.owner&&s->reaction_resource_offset==0x540))&&!rear)

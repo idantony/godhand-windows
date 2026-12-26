@@ -6433,7 +6433,12 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
           * clip. Retain the genuine2364 C1 and its live SEQ mask;
           * each accepted contact executes the original debit anew. */
           (mode == 0x101 && phase == 1 && !variant && m->motion.offset == word(m->b.resource + 0x2364) &&
-           m->sequence_offset == word(m->b.resource + 0x2368) && m->blend_frames == 2);
+           m->sequence_offset == word(m->b.resource + 0x2368) && m->blend_frames == 2) ||
+          /* Original20A178 also receives a fresh Give during the rear
+           *24E95C clip. The shared own-call certificate above checks
+           *236C/2370, release1, flags40 and the live SEQ interval. */
+          (mode == 0x101 && phase == 3 && !variant && m->motion.offset == word(m->b.resource + 0x236c) &&
+           m->sequence_offset == word(m->b.resource + 0x2370) && m->blend_frames == 2 && m->flags == 0x40);
  }
  /* R801 A9 uses its own 3D3C motion/sequence before taking a punch. */
  if(b->dependency==0x26a&&!gh_late_wait_pair(m,b->dependency))return state==0x1a900u||state==0x3a900u;
@@ -7978,8 +7983,15 @@ static int r702_armed_turn_before_sweep_pair(const gh_actor_motion *m)
  * Its same ordinary registered C1 may receive either Give19 or Give2E. */
 static int r702_em25_far_grab_call(const gh_actor_motion *m)
 {
-  if (!m || !gh_r702_em25_binding(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
-      m->start_frame_bits || m->flags || m->blend_frames != 10 || m->b.model->root.bytes[0x53c] ||
+  if (!m ||
+      !(gh_r702_em25_binding(&m->b) ||
+        /*R701 REL's stamp5 is the same native225 far1494 call in
+         *EM1D. Keep its original EMS identity and authored key source.*/
+        (gh_r701_take19_owner(&m->b) && m->b.model->enemy_entry->request.dependency_kind == 0x225 &&
+         m->b.model->enemy_entry->request.entry_number == 5 &&
+         word(m->b.model->root.bytes + 0x564) == 0x225 && half(m->b.model->root.bytes + 0x640) == 5)) ||
+      !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits || m->flags ||
+      m->blend_frames != 10 || m->b.model->root.bytes[0x53c] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
     return 0;
   const uint8_t *r = m->b.resource;
@@ -8172,6 +8184,21 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
      * retaining the physical Give5/source/debit checks below. */
     const unsigned row = gh_r702_md0_issued_row(m);
     matched = (row == 0xdc || row == 0xe4) && (retired || gh_r702_md0_sampled(m));
+  }
+  /*262AA8/2705D8 publish a new action before Move replaces the
+   *MD2 navigation C1. The physical falling Give2E can be consumed in
+   *that interval; after saturated28FB88 the same receipt owns state2.
+   *Keep all sender/Give5/Take/source-generation checks below unchanged. */
+  const int md2_queued = md2 && !p[0x2f6] && !p[0x2f7] &&
+                         (state == 0x1500u || state == 0x1700u || state == 0x4b00u || state == 0x4500u);
+  if (md2 && (retired || md2_queued) && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+      !half(p + 0x3ac) && m->motion.frames && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
+      m->sequence_time < m->motion.frames && isfinite(m->sequence_window) && m->sequence_window >= 0 &&
+      !memcmp(p + 0x41c, &m->sequence_time, 4) && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0)) {
+    static const unsigned rows[] = {0x828, 0x830, 0x838, 0x840, 0x84c, 0x854, 0x85c, 0x864};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+      if (m->blend_frames == (i < 6 ? 10u : 5u) && gh_r702_pair(&m->b, mot, seq, rows[i]))
+        matched = 1;
   }
   if (!matched || !((!retired && half(p + 0x54a) > 0 && half(p + 0x54a) <= 10) ||
                     (word(p + 0x2f4) == 2 && !half(p + 0x54a) && word(p + 0x17ac) > 0 &&

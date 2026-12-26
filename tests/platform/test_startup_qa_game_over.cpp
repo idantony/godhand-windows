@@ -6,7 +6,7 @@
 int main()
 {
     using Capture=QAGameOverRetryProbe::Capture;
-    const unsigned rooms[]={0x100,0x101,0x105,0x203};
+    const unsigned rooms[]={0x100,0x101,0x105,0x203,0x700};
     for(unsigned room : rooms){
         QAGameOverRetryProbe retry;
         retry.enabled=true;
@@ -22,6 +22,27 @@ int main()
         s.player_pose_ready=1;
         s.player_state[0]=2;
         const gh_qa_game_over_state ready={0,1}, idle={0,0}, accepted={1,0};
+        if (room == 0x700) {
+          s.player_state[0] = 0;
+          s.player_state[1] = 0x37;
+          s.player_state[2] = 5;
+          CHECK(retry.presented(s, ready, true) == Capture::none);
+          s.player_state_entry = 0x1162c0;
+          s.current_room = 0x701;
+          CHECK(retry.presented(s, ready, true) == Capture::none);
+          s.current_room = room;
+          for (unsigned step = 4; step <= 6; step += 2) {
+            s.player_state[2] = (uint8_t)step;
+            CHECK(retry.presented(s, ready, true) == Capture::none);
+          }
+          s.player_state[2] = 5;
+          s.player_state[3] = 1;
+          CHECK(retry.presented(s, ready, true) == Capture::none);
+          s.player_state[3] = 0;
+          s.player_hp = 1;
+          CHECK(retry.presented(s, ready, true) == Capture::none);
+          s.player_hp = 0;
+        }
         if(room==0x203){
             s.player_state[0]=1;
             s.player_state[1]=0x1b;
@@ -85,6 +106,6 @@ int main()
         CHECK(retry.presented(s,idle,true)==Capture::reloaded&&retry.reloaded_scene==83);
         CHECK(retry.reloaded_epoch==3&&retry.player_hp==100);
     }
-    std::puts("PASS R100/R101/R105/R203 presented Game Over, single mapped Cross, exact continue and visible retry ordering");
+    std::puts("PASS R100/R101/R105/R203/R700 presented Game Over, single mapped Cross, exact continue and visible retry ordering");
     return 0;
 }

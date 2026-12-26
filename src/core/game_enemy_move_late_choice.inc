@@ -173,6 +173,43 @@ static int r700_native_front_take_owner(const gh_enemy202_move *s, const uint8_t
     return s->substate67_motion.current == s->runtime.motion;
   return completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) && bound_recovery_row(s, 0x2364);
 }
+/*24DB6C's actual rear heading retains the debit and interrupted
+ *own C1, then43E2F0[276-200] selects236C without a motion draw. */
+static int r700_native_rear_take_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s ||
+      (!(!s->pending_ai_pc && s->state1_phase <= 6 && p[0x2f6] == 3) && s->pending_ai_pc != 0x24da80) ||
+      !r700_native_boss_combat_owner(s, p) || p[0x17c3] || word(p + 0x17b4) != 10 ||
+      word(p + 0x17ac) != half(p + 0x54a) + 10u || word(p + 0x17ac) > half(p + 0x548))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (s->state1_phase >= 31 && s->state1_phase <= 40)
+    return completed_registered_motion_call(s, 0, 2, 0x40) && bound_recovery_row(s, 0x236c);
+  if (half(p + 0x2f4) != 0x101 || p[0x2f7])
+    return 0;
+  if (!p[0x2f6] && s->state1_phase <= 6)
+    return gh_late_square_post(m);
+  /* The ordinary frame clears its transient AI cursor after24ECxx.
+  * Native step3 still owns the issued rear236C, including on the next
+  * Move before24C0F0 reconstructs the24DA80 dispatch. */
+  if (p[0x2f6] == 3)
+    return s->state1_phase <= 6 && completed_registered_motion_call(s, 0, 2, 0x40) &&
+           bound_recovery_row(s, 0x236c) && !m->step_stage && !m->sequence_stage && !m->sequence_pending;
+  if (p[0x2f6] != 2)
+    return 0;
+  if (s->state1_phase == 30 && s->substate67_motion.active && !s->substate67_motion.complete)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0x236c,
+                                                      0x2370, 0, 2, 0x40, 1);
+  if (s->state1_phase > 30)
+    return 0;
+  return gh_late_square_call(m);
+}
+static int r700_native_rear_take_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->state1_phase == 34 && r700_native_rear_take_owner(s, p) &&
+         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+         !s->runtime.motion->sequence_pending;
+}
 static int r700_native_front_take_return(const gh_enemy202_move *s, const uint8_t *p)
 {
   return r700_native_front_take_owner(s, p) && s->state1_phase == 13 && half(p + 0x2f4) == 0x101 &&
@@ -316,6 +353,8 @@ static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
 
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  if(s&&s->substate67_stage==188&&r700_native05_owner(s,p))return 1;
+  if(s&&s->state1_phase==37&&r700_native_rear_take_owner(s,p))return 1;
   if(s&&s->pending_ai_pc==0x214298&&(s->substate67_stage==52||s->substate67_stage==56||s->substate67_stage==59||s->substate67_stage==61)&&
      r700_native08_owner(s,p)&&completed_registered_motion_call(s,0,5,0))return 1;
   if (s->substate67_stage == 244 && p[0x2f6] == 1 && r700_em76_rear_owner(s,p)) return 1;

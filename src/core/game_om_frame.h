@@ -135,6 +135,8 @@ int16_t gh_om_door_break_room(const gh_title_player_view *);
 /* Actual room for a registered reused door class; never infer it from kind alone. */
 int16_t gh_om_door_break_model_room(const gh_actor_model *,const gh_title_player_view *);
 const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
+/* R700 OL03..05 use attached room effects and two virtual sound calls. */
+const gh_om_factory *gh_om_r700_pillar_factory(const gh_actor_model *);
 /* 1C29D0 -> 1C2DA0 with the CORE 7 break effect. Live ownership
  * and the per-class segment count are verified separately. */
 /* Six original R202 graves inherit1C2DA0 with CORE11 / room2:2E. */

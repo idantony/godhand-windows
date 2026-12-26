@@ -215,6 +215,15 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         registered_motion_invocation(s,0,3,2u*p[0x17c3],1,0)&&bound_recovery_row(s,0x10c)&&
         card_attack_ended(return_motion,p,16,0);
     const gh_object_view *return_resource=&enemy->entry.resource;
+    const int r700_warning_return =
+        s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && mode == 0x1300 && p[0x2f6] == 1 &&
+        p[0x2f7] <= 1 && word(p + 0x16c4) == 7 && r700_warning_owner(s, p) &&
+        gh_r700_warning_parameters(&return_motion->b, return_motion->motion.offset,
+                                   return_motion->sequence_offset, return_motion->start_frame_bits,
+                                   return_motion->blend_frames, return_motion->flags) &&
+        gh_actor_motion_matches_enemy_call(&enemy->entry, return_motion, 2, 0, 0) &&
+        !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
+
     /*22ACE0 completed its exact ownC1 before2705D8. Original
      *6E4/6E8 may be empty after26A838, or still carry the certified
      *held364; the dedicated binding checks both without granting walk. */
@@ -575,8 +584,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         return_resource->file_extent>=0xc0&&return_motion->sequence_valid&&
         return_motion->motion.offset==word(return_resource->bytes+0xb8)&&
         return_motion->sequence_offset==word(return_resource->bytes+0xbc);
-    const int registered_getup_return=(dependency==0x227||dependency==0x203)&&s->pending_ai_pc==0x257948&&
-        mode==0x0d01&&p[0x2f6]==1&&p[0x1864]<=1&&registered_em00_getup_owner(s,p);
+    const int registered_getup_return =
+        s->pending_ai_pc == 0x257948 && mode == 0x0d01 && p[0x2f6] == 1 && p[0x1864] <= 1 &&
+        (((dependency == 0x227 || dependency == 0x203) && registered_em00_getup_owner(s, p)) ||
+         r700_em0f_getup_owner(s, p));
     const int registered_flip_return=s->pending_ai_pc==0x259a88&&mode==0x1401&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
         dependency==0x227&&((enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202)||
@@ -971,7 +982,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->substate67_stage == 60 && stage_turn_sample(s, p)) && dependency != 0x200 &&
         dependency != 0x202 && dependency != 0x203 && dependency != 0x20a &&
         !r604_entry_goto_return(s, p) && !r604_jump_goto_return(s, p) && !r604_arrival_return(s, p) &&
-        !r604_near_return(s, p) && !r604_turn_return(s, p) && !r101_em0f_return && !r700_throw34_return &&
+        !r604_near_return(s, p) && !r604_turn_return(s, p) && !r101_em0f_return && !r700_warning_return && !r700_throw34_return &&
         !r702_md2_wait_end &&
         !(s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && mode == 0xa00 && p[0x2f6] == 1 &&
           p[0x2f7] == 1 && gh_r605_em11_resource(&s->runtime.motion->b) &&
@@ -1013,8 +1024,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           r702_issued_attack_ended_sample(s->runtime.motion, p)) &&
         !(s->pending_ai_pc == 0x247708 && s->substate67_stage == 112 && p[0x2f6] == 1 &&
           gh_actor_motion_bound_r804_entry(s->runtime.motion)) &&
+        !(s->substate67_stage==190&&r700_native05_owner(s,p)) &&
         !r700_native08_return(s, p) && !r700_native17_return(s, p) &&
-        !r700_native_front_take_return(s, p) && !r700_native_buff_return(s, p) &&
+        !r700_native_rear_take_return(s,p) && !r700_native_front_take_return(s,p) && !r700_native_buff_return(s,p) &&
         !r701_em26_appearance_end(s, p) && !r701_wait_return_owner(s, p) &&
         !r701_state71_return_owner(s, p) && !stage6_home && !r601_shield93_choose_return(s, p) &&
         !r805_arrival_choose_return(s, p) && !mixed_app35_choose_return(s, p) && !linked_turn_return &&

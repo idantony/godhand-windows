@@ -384,7 +384,7 @@ static int gh_stage7_native19_receiver(const gh_enemy_actor *enemy)
   if (e->request.dependency_kind == 0x225)
     /*21BC74 publishes any of its four authored attack rows. Reuse the
      * issued EM25 invocation proof, including each high-heat candidate. */
-    return gh_r702_em1e19_locomotion(m, NULL) || gh_r702_em25_pair(m) ||
+    return r702_em25_far_grab_call(m) || gh_r702_em1e19_locomotion(m, NULL) || gh_r702_em25_pair(m) ||
            (m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3d10) ||
                                       (m->motion.offset == word(e->resource.bytes + 0x3d10) &&
                                        m->sequence_offset == word(e->resource.bytes + 0x3d18)))) ||

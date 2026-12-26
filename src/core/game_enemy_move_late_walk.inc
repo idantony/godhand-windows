@@ -1,3 +1,25 @@
+/*4352E0[276-202] ->213384: native MD0 home227C/2280.
+ * The same completed own C1 survives selection until the common tail. */
+static int r700_native05_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || s->pending_ai_pc != 0x2130c8 || !r700_native_boss_combat_owner(s, p) || p[0x2f7] ||
+      p[0x17c3] > 1)
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (half(p + 0x2f4) == 0x500 && !p[0x2f6]) {
+    if (c->active && !c->complete)
+      return stage == 180 &&
+             gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x227c,
+                                                        0x2280, 0, 10, 2u * p[0x17c3], 1);
+    if (stage && stage != 180)
+      return 0;
+    return r700_native_handoff_call(s, p);
+  }
+  return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x227c) &&
+         ((half(p + 0x2f4) == 0x500 && p[0x2f6] == 1) || (stage >= 184 && stage <= 191) ||
+          (stage >= 5 && stage <= 32));
+}
 /*435500: 256->2137C4;260->213880;264->213890.
  * EM56 chooses25EC/25F4 from route04000000 only at the original bind. */
 static size_t late_boss_approach_row(const gh_enemy202_move*s,const uint8_t*p)

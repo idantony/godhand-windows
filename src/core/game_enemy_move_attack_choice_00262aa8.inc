@@ -406,8 +406,12 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 &&
         /* 2141C0 can run after 2705D8 returned the actor to idle at the wrap. */
         ((half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
-         (!word(p + 0x2f4) && (gh_r701_walk_binding(&s->runtime.motion->b) ||
-           gh_r702_plain_binding(&s->runtime.motion->b)) &&
+         (!word(p + 0x2f4) &&
+          (gh_r701_walk_binding(&s->runtime.motion->b) ||
+           /*214184 may clear the selector for every registered R702
+            *chase family before2141C0 reaches262AA8 in the same Move.
+            *The unchanged own row/C1 and actual wrap prove the caller. */
+           gh_r702_native_binding(&s->runtime.motion->b)) &&
           stride_wrapped(s->runtime.motion, p, s->runtime.motion->motion.frames))) &&
         p[0x17c3] <= 1 &&
         (gh_r702_native_binding(&s->runtime.motion->b) || gh_r701_walk_binding(&s->runtime.motion->b)) &&
@@ -433,7 +437,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         return GH_ACTOR_MOTION_OK;
     }
     if((int32_t)word(manager+0x530)>0){
-        if(!r202_escort_choice_owner(s,p))return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!r202_escort_choice_owner(s,p)&&!r700_warning_owner(s,p))return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_actor_motion_status warning=arena_explosive_escape_0026e258(s,p,chosen);
         if(warning||*chosen)return warning;
     }
