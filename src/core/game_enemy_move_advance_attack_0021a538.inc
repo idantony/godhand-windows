@@ -415,20 +415,17 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_CALLEE);
       const unsigned pick = draw % 3u;
       const int alternate = (word(p + 0x16d4) & 0x20000000u) != 0;
-      static const uint16_t normal[] = {0x37a0, 0x37d0, 0x37dc}, other[] = {0x38f0, 0x38fc, 0x391c};
-      const unsigned power = alternate && pick == 1 ? 40 : 80;
-      const unsigned shape = alternate || pick == 1 ? 0x39 : 0x38;
-      const unsigned effect = (alternate ? pick == 0 : pick == 1) ? 0x3e : 0x37;
-      stamp19_attack_parameters(p, power, shape, effect);
+      const em65_melee_row *row = &em65_melee[3u * alternate + pick];
+      stamp19_attack_parameters(p, row->power, row->profile, row->effect);
       for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
         put(p + off + 12, 0);
         put_half(p + off + 16, 0xf0);
       }
       if (!alternate && pick == 2) {
         /*21E630/21E650 call2609E0/2609F8 separately. */
-        put(p + 0x1884, 0x39);
-        put(p + 0x1888, 120);
-        put(p + 0x188c, 0x3e);
+        put(p + 0x1884, em65_second_37dc.profile);
+        put(p + 0x1888, em65_second_37dc.power);
+        put(p + 0x188c, em65_second_37dc.effect);
       }
       static const float factor[] = {0, .75f, .8f, .9f, .9f, 1};
       fenv_t env;
@@ -444,7 +441,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
       put(p + 0x608, 0x3f800000u);
       put(p + 0x60c, 0);
       p[0x1864] = 0;
-      s->reaction_resource_offset = alternate ? other[pick] : normal[pick];
+      s->reaction_resource_offset = row->motion;
       /*Original normal37D0 intentionally uses37D4 at every heat. */
       s->substate67_phase = heat == 5 && (alternate || pick != 1) ? 8 : 4;
       s->substate67_stage = OPEN_ATTACK;

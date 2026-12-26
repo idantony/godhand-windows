@@ -164,13 +164,13 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          *sidestep too. The existing family proof authenticates real21A/TXE,
          *and the direction-specific pair preserves selector/mirror ownership. */
         (room == 0x701 || room == 0x702 ||
-         (room == 0x501 && gh_r501_em17_binding(&s->runtime.motion->b) &&
-          /* 2147D0 clears the direction selector before 214D10
-           * on wrap. The completed 66C or 674 sample below still
-           * identifies the original sidestep. */
+         ((room == 0x501 || room == 0x506 || room == 0x603) &&
+          /* 2147D0 clears direction at the end of the step before
+           * 214D10 asks for another choice. The registered actor
+           * and the completed pair below still own that sample. */
           (mixed_sidestep_bound(s, p, dependency) ||
            (!word(p + 0x2f4) && p[0x436] && completed_interval_sample(s->runtime.motion, p, 0)))) ||
-         ((room == 0x506 || room == 0x805 || (room == 0x803 && dependency == 0x22c)) &&
+         ((room == 0x805 || (room == 0x803 && dependency == 0x22c)) &&
           mixed_sidestep_bound(s, p, dependency))) &&
         mixed_step_family(s, room, dependency) && registered_stage6_owner(s, p) &&
         ((half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2) || !word(p + 0x2f4) ||
@@ -296,6 +296,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||
         r701_walk_return_owner(s, p) || stage7_sidestep_choice_owner(s, p) ||
+        (s->pending_ai_pc==0x229268&&s->substate67_stage==216&&r203_em08_guard_clip(s,p)&&
+         (half(p+0x3ac)&0x10u)&&completed_interval_sample(s->runtime.motion,p,1)) ||
+        r704_retreat9e_choice_owner(s,p) ||
         original_em65_attack_owner(s,p,1) ||
         r703_em1f_choice_owner(s, p) || r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||

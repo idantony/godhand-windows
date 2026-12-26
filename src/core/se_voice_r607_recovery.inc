@@ -13,7 +13,14 @@ static int r607_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
   const int r607 = e && model->work && model->work->room == 0x607 &&
                    gh_enemy_stage6_is_cem00_entry(&e->request, 0x607) && e->request.object_kind == 0x242 &&
                    e->resource.file_extent == 4803968u;
-  if ((!r607 && !r802) || model != &e->initialize.model.model ||
+  /* R206 EM0C MD0 has the same six 3C4..3EC MOT/SEQ pairs as the
+   * EM01 group below. The local bank follows the EMS dependency. */
+  const int r206 = e && model->work && model->work->room == 0x206 &&
+                   gh_enemy_stage2_is_cem00_entry(&e->request, 0x206) && e->request.object_kind == 0x20c &&
+                   e->request.dependency_kind == 0x201 && !e->request.appearance &&
+                   e->request.entry_number <= 5 && e->request.entry_number != 3 &&
+                   !(e->request.flags & 8u) && e->resource.file_extent == 5574336u;
+  if ((!r607 && !r802 && !r206) || model != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(model) || model->root.bytes != e->object.view.bytes ||
       model->root.size < 0x1978 || !e->resource.file_extent_known ||
       e->resource.file_extent > e->resource.size || !v->source_owner || v->part_index != -1 ||
@@ -38,7 +45,7 @@ static int r607_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
                         : (dep == 0x242 || dep == 0x243) ? 3
                         : dep == 0x24d                   ? 4
                                                          : 99;
-  if (kind == 99 || (kind == 3 && program == 16))
+  if (kind == 99 || (r206 && kind != 0) || (kind == 3 && program == 16))
     return 0;
   if (!v->registered_finite_voice) {
     const gh_actor_motion *m = model->motion_owner;

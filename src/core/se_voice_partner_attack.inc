@@ -49,9 +49,40 @@ static int partner_rush_core_voice(const struct voice *v, const gh_sequence_soun
           m->motion.offset == w(o->resource + 0x1e98) && m->sequence_offset == w(o->resource + 0x1e9c));
 }
 
+/* SEQ38E880 record 1 is external EM08.SES31. The zero at +28
+ * selects AFD row 0, not PCM sample 0. Pin its original issuer. */
+static int partner_guard_adx(const struct voice *v, const gh_sequence_sound_proof *o)
+{
+  const gh_actor_model *model = v->model;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const uint8_t *d = v->descriptor;
+  if (!m || !e || m->b.model != model || !gh_actor_motion_r203_em08_binding(&m->b) || !v->source_owner ||
+      v->direct_request || v->part_index != -1 || v->info.bank < 1 || v->requested_bank != v->info.bank ||
+      v->requested_program != 31 || v->info.program != 31 || v->variants ||
+      w(d) != (0x1f0000u | (uint16_t)v->info.bank) || w(d + 4) != 0x300000u || w(d + 8) != 0x264u ||
+      w(d + 12) != 0x220000u || w(d + 16) != 0x7f007fu || w(d + 20) != 0x5a0040u || w(d + 24) ||
+      w(d + 28) || w(d + 32) != 5 || w(d + 36) || w(d + 40) || w(d + 44))
+    return 0;
+  if (!o)
+    return v->registered_r203_guard_adx;
+  if (o->source_bank != 1 || o->bank != 1 || o->source_program != 31 || o->program != 31 ||
+      o->source_flags || o->variations || o->record_index != 1 || o->model != model ||
+      o->resource != e->resource.bytes || o->resource_bytes != e->resource.file_extent ||
+      o->sequence_offset != m->sequence_offset || v->request_key != &m->pending_sound ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->start_frame_bits || m->flags ||
+      m->blend_frames != 10)
+    return 0;
+  const uint8_t *p = model->root.bytes, *r = m->pending_sound.sequence_record;
+  return h(p + 0x2f4) == 0x2d00 && p[0x2f6] == 1 && !p[0x2f7] && h(r) == 10 && h(r + 2) == 31 &&
+         !w(r + 4) && w(r + 8) == 1 && m->motion.offset == w(o->resource + 0x1e7c) &&
+         m->sequence_offset == w(o->resource + 0x1e80);
+}
+
 static int partner_attack_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                 const uint8_t *sample)
 {
+
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
@@ -96,6 +127,12 @@ static int partner_attack_voice(const struct voice *v, const gh_sequence_sound_p
   const uint8_t *record = m->pending_sound.sequence_record;
   if (h(record + 2) != o->source_program || w(record + 4) || w(record + 8) != 1)
     return 0;
+  if (partner && h(p + 0x2f4) == 0x2d00) {
+    return !fixed && !o->record_index && p[0x2f6] == 1 && !p[0x2f7] && h(record) == 7 &&
+           gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) && !m->flags && !m->start_frame_bits &&
+           m->blend_frames == 10 && m->motion.offset == w(o->resource + 0x1e7c) &&
+           m->sequence_offset == w(o->resource + 0x1e80);
+  }
   if (partner && h(p + 0x2f4) == 0x2a00) {
     /* Original EM06 1E84 SEQ38F480: local4 at frame5. SES
      * performs its original4..7 variation before reservation. */

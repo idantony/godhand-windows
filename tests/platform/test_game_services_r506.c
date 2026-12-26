@@ -52,15 +52,22 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,uint32_t fla
   C(u32(s->room_state.active+4)==flags&&!sound.bgm_state_13c);
  }else{
   C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!running(s));
-  if(flags&0x10000000u)C(s->r506_frontier==0x8d4&&u32(s->room_state.active+4)==flags);
+  /* The re-entry task now reaches SetEm(3). This fixture has no
+   * enemy registry, so it must fail before touching the room state. */
+  if (flags & 0x10000000u)
+    C(s->r506_frontier == 0x2952d0 && !s->checkpoint.captured && !sound.bgm_state_13c &&
+      u32(s->room_state.active + 4) == flags);
   else if(!(flags&0x40000000u)){
    /* The actual EV5C request reaches native playerAbort, whose full player\n    * initialization is outside this room fixture. No false event success. */
    C(s->r506_frontier==0x126770&&u32(s->room_state.active+4)==flags&&!s->checkpoint.captured);
   }else{
-   /* Real missing wrappers are already dead at295CA8: no fake enemies,
-    * kills or key. The true checkpoint then stops at CreateObj3D9. */
-   C((flags&0x40000000u)&&s->r506_frontier==0x470&&s->checkpoint.captured&&sound.bgm_state_13c==1);
-   C(u32(s->room_state.active+4)==flags);
+    /* Both missing wrappers are dead at 295CA8. REL0470 now calls
+    * CreateObj(3D9) and reaches the missing native object factory.
+    * Neither the drop-complete bit nor its borrowed areas may publish. */
+    C((flags & 0x40000000u) && s->r506_frontier == 0x30fb70 && s->checkpoint.captured &&
+      sound.bgm_state_13c == 1);
+    C(!s->r506_areas[0].bytes && !s->r506_areas[1].bytes && !s->r506_areas[2].bytes);
+    C(u32(s->room_state.active + 4) == flags);
   }
   C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==s->r506_frontier&&(pc<0x100000?!strcmp(gh_game_services_frontier_module(s),"r506.rel"):!gh_game_services_frontier_module(s)));
  }

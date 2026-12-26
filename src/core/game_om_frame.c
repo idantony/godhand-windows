@@ -169,7 +169,7 @@ static int weapon(const gh_om_object *o)
 {
   return o && (gh_om_placed_weapon_kind(o->source.type) || paper(o) ||
                (o->runtime_created &&
-                (o->runtime_kind == 0x363 || o->runtime_kind == 0x365 || o->runtime_kind == 0x3b1 ||
+                (o->runtime_kind == 0x363 || o->runtime_kind == 0x365 || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
                  o->runtime_kind == 0x3b8) &&
                 !o->source.bytes));
 }

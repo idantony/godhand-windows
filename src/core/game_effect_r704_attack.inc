@@ -14,6 +14,7 @@ static int r704_knockdown_birth(const gh_actor_model *m, const gh_title_player_v
 
 static unsigned r704_fx_count(unsigned member)
 {
+  if(member==0x1e)return 25;
   if (member == 0x6)
     return 8;
   if (member == 0x7)
@@ -158,6 +159,18 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
       UINT64_C(0x73d550c6e5200d17), UINT64_C(0x7aa3de9f9e80b535), UINT64_C(0x02cdb507895472e3),
       UINT64_C(0xb6857fa0b4af7d23), UINT64_C(0x346b7d714874068d), UINT64_C(0xadace62bf7717ff6),
       UINT64_C(0xcb57f0bd4d1471a9)};
+  static const uint64_t rows1e[] = {
+      UINT64_C(0xf31ddd07ae8e6827), UINT64_C(0xf617f43879115b58), UINT64_C(0x0765d7d61d123b12),
+      UINT64_C(0x20e34e2d25bd8a60), UINT64_C(0x1a5be7c6d081eff5), UINT64_C(0x2e643c4dd1793c6a),
+      UINT64_C(0x3ebd3dabfcd8e654), UINT64_C(0x0b2462bd5b5f5376), UINT64_C(0xd1adbc994b8b721c),
+      UINT64_C(0x5c2a75b0ded8dad3), UINT64_C(0xc732046fb6419ba9), UINT64_C(0x4d5b1547705f7d24),
+      UINT64_C(0x4da482cc106b4506), UINT64_C(0xf11dd4fd24aebf6c), UINT64_C(0x2e9c4375d72aef14),
+      UINT64_C(0x2bc25bf4dd9a7a00), UINT64_C(0xac94c81bf8c5ef10), UINT64_C(0xfa4e89e82287306a),
+      UINT64_C(0xe78f4d5d597f7a78), UINT64_C(0x2e7542b4e2bb07d4), UINT64_C(0xd3093eacda3858b9),
+      UINT64_C(0x332215b98304fdc0), UINT64_C(0xf596a65a544c469a), UINT64_C(0xc0bb0f89fb143b28),
+      UINT64_C(0xdd30b1690289cb40)};
+  if (member == 0x1e)
+    return h == rows1e[index];
   return h == (member == 0x6    ? rows06
                : member == 0x7  ? rows07
                : member == 0x8  ? rows08

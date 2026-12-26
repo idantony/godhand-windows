@@ -1310,7 +1310,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       w(take+0x4c)!=10||w(take+0x40)!=UINT32_MAX||half(take+0x44)||
       (thrown_om307&&w(take+0x60)!=3u))
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
-  }else if(source->size==0x790&&source->original_vtable214==0x42aa98&&half(source->bytes+0x2fe)==0x365){
+  }else if(source->size==0x790&&source->original_vtable214==0x42aa98&&(half(source->bytes+0x2fe)==0x365||half(source->bytes+0x2fe)==0x37e)){
    /* 1CA238 publishes a flat Give37, with the CORE FF contact cue. */
    if(!b->model||!gh_om_r202_dagger_give(b->model->pools,b->work,source)||
       s->pending_damage_kind!=0x37||s->pending_damage!=10||w(p+0x160c)||
@@ -1917,24 +1917,45 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 220788/2207A8 publish EM1C's Give3D/3E with CORE F5.
     * Share the already scaled, retained Take path with EM0B CORE111;
     * the producer may change C1 before this receiver consumes its hit. */
-   const int r203_melee =
-       registered_r200 && take_model->enemy_entry->request.dependency_kind == dependency &&
-       take_model->enemy_entry->request.object_kind == source_kind &&
-       ((b->work->room == 0x203 && source_kind == 0x206 &&
-         gh_enemy_stage2_is_cem00_entry(&take_model->enemy_entry->request, b->work->room)) ||
-        (b->work->room == 0x803 && source_kind == 0x244 && dependency == 0x21c && stamp == 2 &&
-         gh_enemy_mixed_matches_runtime(&take_model->enemy_entry->request, 0x803, dependency))) &&
-       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+   /* 229268 issues a zero-power 4C guard break. Verify its actual
+    * attacker and the player's retained contact before using the
+    * ordinary 109A10 zero-power and 41BAF0 reaction paths. */
+   const gh_actor_motion *guard_motion = registered_r200 ? take_model->motion_owner : NULL;
+   const int em08_guard =
+       b->work->room == 0x203 && source_kind == 0x206 && dependency == 0x208 && stamp == 1 &&
+       source->size >= 0x1882 && w(source->bytes + 0x2f4) == 0x12d00 && guard_motion &&
+       guard_motion->b.model == take_model && gh_actor_motion_r203_em08_binding(&guard_motion->b) &&
+       source == &take_model->enemy_entry->object.view &&
+       gh_actor_motion_matches_enemy_call(take_model->enemy_entry, guard_motion, 2, 1, 0) &&
+       !guard_motion->start_frame_bits && !guard_motion->flags && guard_motion->blend_frames == 10 &&
+       guard_motion->motion.offset == w(guard_motion->b.resource + 0x1e7c) &&
+       guard_motion->sequence_offset == w(guard_motion->b.resource + 0x1e80) &&
+       w(source->bytes + 0x1870) == 0x10 && !w(source->bytes + 0x1874) &&
+       w(source->bytes + 0x1878) == 0x4c && w(source->bytes + 0x187c) == UINT32_MAX &&
+       !half(source->bytes + 0x1880) && b->take_object->state == b->init &&
        !gh_hitarea_object_actor(b->take_object, &em0b_receiver) && em0b_receiver == &b->player->view &&
-       !override_bank && w(take + 0x60) == 3 &&
-       ((!stamp && dependency == 0x20b && half(take + 0x44) == 0x111 &&
-         (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3c ||
-          s->pending_damage_kind == 0x3e)) ||
-        (stamp == 2 && dependency == 0x21c && half(take + 0x44) == 0xf5 &&
-         (s->pending_damage_kind == 0x3d || s->pending_damage_kind == 0x3e ||
-          s->pending_damage_kind == 0x45))) &&
-       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
-       residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual);
+       override_bank == UINT32_MAX && !half(take + 0x44) && w(take + 0x60) == 3 &&
+       s->pending_damage_kind == 0x4c && half(take + 0x46) == 0x4c && !take_power && !residual &&
+       !s->pending_damage;
+   const int r203_melee =
+       em08_guard ||
+       (registered_r200 && take_model->enemy_entry->request.dependency_kind == dependency &&
+        take_model->enemy_entry->request.object_kind == source_kind &&
+        ((b->work->room == 0x203 && source_kind == 0x206 &&
+          gh_enemy_stage2_is_cem00_entry(&take_model->enemy_entry->request, b->work->room)) ||
+         (b->work->room == 0x803 && source_kind == 0x244 && dependency == 0x21c && stamp == 2 &&
+          gh_enemy_mixed_matches_runtime(&take_model->enemy_entry->request, 0x803, dependency))) &&
+        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+        !gh_hitarea_object_actor(b->take_object, &em0b_receiver) && em0b_receiver == &b->player->view &&
+        !override_bank && w(take + 0x60) == 3 &&
+        ((!stamp && dependency == 0x20b && half(take + 0x44) == 0x111 &&
+          (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3c ||
+           s->pending_damage_kind == 0x3e)) ||
+         (stamp == 2 && dependency == 0x21c && half(take + 0x44) == 0xf5 &&
+          (s->pending_damage_kind == 0x3d || s->pending_damage_kind == 0x3e ||
+           s->pending_damage_kind == 0x45))) &&
+        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+        residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual));
    if (!r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
        source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere && !registered_em20_take &&
        !devil_melee && !devil_combo && !em50_strike && !r200_short && !r200_em0c && !r200_default_take &&
@@ -2438,7 +2459,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     p[0x2f4]=1;p[0x2f5]=1;p[0x2f6]=p[0x2f7]=0;
    }
   }else if(!(w(p+0x15f4)&0x800u)){
-   if(kind==0x4a||kind==0x4b){
+   if(kind==0x4a||kind==0x4b||kind==0x4c){
     uint32_t target;
     if(!elf_word(b,0x41baf0+4*(kind-0x37),&target)||target!=0x10a210u)
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);

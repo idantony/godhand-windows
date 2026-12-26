@@ -110,7 +110,7 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
                               const uint8_t *sample)
 {
   if (!v || !v->source_owner ||
-      (v->direct_request && !v->registered_r704_periodic && !v->registered_r704_fall && !v->registered_r704_recovery) ||
+      (v->direct_request && !v->registered_r704_periodic && !v->registered_r704_throw31 && !v->registered_r704_fall && !v->registered_r704_recovery) ||
       v->part_index != -1 || v->requested_bank != 1 || v->info.bank != 1 || !gh_enemy_r704_model(v->model))
     return 0;
   if (v->registered_r704_recovery && (o || !v->direct_request ||
@@ -118,6 +118,7 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
                                        v->requested_program != 14 && v->requested_program != 15)))
     return 0;
   if(v->registered_r704_periodic&&(o||!v->direct_request||(v->requested_program!=0x1e&&v->requested_program!=0x1f)))return 0;
+  if(v->registered_r704_throw31&&(o||!v->direct_request||v->requested_program!=0x1e))return 0;
   if(v->registered_r704_fall&&(o||!v->direct_request||v->requested_program!=(v->registered_r704_fall==2?8:0)))return 0;
   unsigned variation;
   switch (v->requested_program) {
@@ -162,6 +163,9 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
   case 0x21:
     variation = 1;
     break;
+  case 0x28:
+    variation = 0;
+    break;
   case 0x2a:
     variation = 0;
     break;
@@ -188,18 +192,36 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
         (((h(p + 0x2f4) != 0x6b00 && h(p + 0x2f4) != 0x6c00) || p[0x2f6] != 1 || m->blend_frames != 10) &&
          (h(p + 0x2f4) != 0x3000 || m->blend_frames != 3) &&
          (h(p + 0x2f4) != 0x9a00 || p[0x2f6] > 3 || m->blend_frames != (p[0x2f6] < 2 ? 0u : 3u)) &&
+         (h(p + 0x2f4) != 0x9e00 || p[0x2f6] != 1 || m->blend_frames != 10) &&
+         (h(p + 0x2f4) != 0x3100 || p[0x2f6] != 1 || m->blend_frames != 3) &&
          (h(p + 0x2f4) != 0x9f00 || p[0x2f6] != 1 || m->blend_frames != 3) &&
          (h(p + 0x2f4) != 0x1700 || p[0x2f6] != 1 || m->blend_frames != 3) &&
          /* The six 21E3A0 rows use the same EM65.SES voice lane,
           * with a ten-frame original C1 and its own immutable SEQ rows. */
          (w(p + 0x2f4) != 0x11500u || m->blend_frames != 10 || m->start_frame_bits)) ||
-        (h(p + 0x2f4) == 0x9f00 ? p[0x2f7] > 1 : p[0x2f7] != 0) || p[0x17c3] || m->flags ||
+        ((h(p + 0x2f4) == 0x9f00 || h(p + 0x2f4) == 0x9e00) ? p[0x2f7] > 1 : p[0x2f7] != 0) || p[0x17c3] || m->flags ||
         !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
       return 0;
     static const struct {
       uint16_t motion, seq, index, program;
       uint8_t record[12];
     } authored[] = {
+        {0x3914, 0x3918, 0, 0x6, {12, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3914, 0x3918, 1, 0x4, {31, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3914, 0x3918, 2, 0x21, {2, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3914, 0x3918, 3, 0x28, {34, 0, 40, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3914, 0x3918, 4, 0x28, {39, 0, 40, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3914, 0x3918, 5, 0x28, {44, 0, 40, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3914, 0x3918, 6, 0x28, {49, 0, 40, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3914, 0x3918, 7, 0x28, {54, 0, 40, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+
+        {0x38c8, 0x38cc, 0, 0x4, {10, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38c8, 0x38cc, 1, 0x21, {4, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38c8, 0x38cc, 2, 0x2d, {19, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38e0, 0x38e4, 0, 0x4, {1, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38e0, 0x38e4, 1, 0x21, {2, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38e0, 0x38e4, 2, 0x2d, {7, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+
         {0x37a0, 0x37a4, 0, 0x4, {10, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x37a0, 0x37a4, 1, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x37a0, 0x37a4, 4, 0x21, {1, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
@@ -367,12 +389,14 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     }
     if (!found)
       return 0;
-  } else if (!v->registered_finite_voice&&!v->registered_r704_periodic&&!v->registered_r704_fall&&!v->registered_r704_recovery)
+  } else if (!v->registered_finite_voice&&!v->registered_r704_periodic&&!v->registered_r704_throw31&&!v->registered_r704_fall&&!v->registered_r704_recovery)
     return 0;
   static const struct {
     uint16_t program;
     uint32_t descriptor[12], sample[4];
   } programs[] = {
+      {0x28,{0x280001u,0x225001eu,0x264u,0x200000u,0x5f005fu,0x5a0040u,0x64ff9cu,0u,5u,0x400u,0xffffu,0u},
+       {0x26410u,0x5622u,0x5fcb80ffu,0u}},
       {10,
        {0xa0001u, 0x22b000au, 0x255u, 0x200000u, 0x7f007fu, 0x5a0040u, 0x64ff38u, 0x30000u, 0x85u, 0x400u,
         0xffffu, 0x0u},

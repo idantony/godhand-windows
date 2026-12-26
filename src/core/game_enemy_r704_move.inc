@@ -23,13 +23,28 @@ static int r704_turn_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
   return bound_recovery_row(s, row) || bound_recovery_row(s, row + 8);
 }
 
+static int r704_bound_approach(const gh_enemy202_move *s)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  const uint8_t *r = s->runtime.entry->resource.bytes;
+  return m->motion.offset == word(r + 0x3734) &&
+         (m->sequence_offset == word(r + 0x3738) || m->sequence_offset == word(r + 0x373c));
+}
+
 static int r704_sidestep_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || !s->runtime.entry || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || !gh_enemy_r704_model(s->runtime.motion->b.model) ||
       !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
       p[0x17c3] || word(p + 0x744) || word(p + 0x6ec) || gh_enemy_timers_weapon_kind(&s->enemy->timers) ||
-      (word(p + 0x16d4) & ~1u) != 0x08001000u || !bound_recovery_row(s, 0x3724))
+      (word(p + 0x16d4) & ~0x20000001u) != 0x08001000u)
+    return 0;
+  /* 2138A0 may leave either sequence bound when 2147D0 starts.
+   * The brace bit does not affect 214AD4. Both directions replace
+   * the approach with 3724 at 214BD8, before phase one. */
+  if (!bound_recovery_row(s, 0x3724) &&
+      (p[0x2f6] || !r704_bound_approach(s) || s->runtime.motion->step_stage ||
+       s->runtime.motion->sequence_stage || s->runtime.motion->sequence_pending))
     return 0;
   if (half(p + 0x2f4) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2)
     return 0;
@@ -69,10 +84,7 @@ static int r704_approach_choice_owner(const gh_enemy202_move *s, const uint8_t *
       word(p + 0x744) || word(p + 0x6ec) || !gh_enemy_r704_model(s->runtime.motion->b.model) ||
       !registered_own_motion_resource(s) || !registered_motion_invocation(s, 0, 10, 0, 1, 1))
     return 0;
-  const gh_actor_motion *m = s->runtime.motion;
-  const uint8_t *r = s->runtime.entry->resource.bytes;
-  return m->motion.offset == word(r + 0x3734) &&
-         (m->sequence_offset == word(r + 0x3738) || m->sequence_offset == word(r + 0x373c));
+  return r704_bound_approach(s);
 }
 /* Original273F98, not the EM50 timer/eye-mesh variant26A558. */
 static gh_actor_motion_status r704_texture_00273f98(gh_enemy202_move *s, uint8_t *p)

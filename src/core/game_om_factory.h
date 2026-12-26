@@ -93,6 +93,8 @@ unsigned gh_om_roulette_orbs(uint32_t kind);
 int gh_om_item_factory_class(uint16_t kind);
 int gh_om_runtime_item_class(const gh_om_object *);
 int gh_om_runtime_item_resource(const gh_om_object *);
+/* Exact original EM65 DAT@371C pinned companion, not an external OM DAT. */
+int gh_om_r704_37e_resource(const gh_om_object *);
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind);
 /* Current registered cOmItem owner and acquired resource, never a borrowed
  * actor/vtable resemblance. Establishes registry lifetime before raw reads. */

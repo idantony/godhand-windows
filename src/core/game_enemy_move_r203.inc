@@ -691,6 +691,13 @@ static int r203_em0b_square_response(const gh_enemy202_move *s,const uint8_t *p)
     if(!before||before>=0x8000||hp!=(before>3?before-3:0)||
        half(p+0x2f4)!=(hp?1:2))return 0;
     if(!p[0x2f6]&&r203_melee_rows(s,p))return 1;
+    /* A Take can replace 6B/6C before the Move pass. Until the new
+     * call binds, verify the issued 23BDA0/23CC00 recovery and ledger. */
+    if (!p[0x2f6] && word(p + 0x17c4) == 1 && half(p + 0x17c8) == 0x2a &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+        (bound_recovery_row(s, 0x1e4c) || bound_recovery_row(s, 0x1e54)) &&
+        completed_interval_sample(m, p, 1))
+      return 1;
     return gh_actor_motion_matches_enemy_call(s->runtime.entry,m,2,1,0)&&
         gh_actor_motion_parameters_supported(&m->b,m->motion.offset,m->sequence_offset,
             m->start_frame_bits,m->blend_frames,m->flags);

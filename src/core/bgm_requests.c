@@ -739,7 +739,19 @@ gh_bgm_status gh_bgm_requests_scene_begin_002d0850(gh_bgm_requests*s,const gh_bo
 }
 /*373A78's single-AFD-channel path tests target18, not current volume14. */
 static int fully_faded(const request*q){return !q->player||!(u32(q->scalar+0x4c)&1)||!(rf(q->scalar+0x18)>0);}
-static gh_bgm_status fade_out_request(gh_bgm_requests*s,request*q,float frames){if(u32(q->scalar+0x98)&4)frames=rf(q->scalar+0xc4);if(!isfinite(frames)||frames<0)return fail(s,0x3735e0,GH_BGM_UNSUPPORTED);fade(q,0,frames);return GH_BGM_OK;}
+static gh_bgm_status fade_out_request(gh_bgm_requests *s, request *q, float frames)
+{
+  /*3735E0->373A50 returns before any gain/fade write once the stream
+  * has cleared48, even while its request remains linked until next tick. */
+  if (!u32(q->scalar + 0x48))
+    return GH_BGM_OK;
+  if (u32(q->scalar + 0x98) & 4)
+    frames = rf(q->scalar + 0xc4);
+  if (!isfinite(frames) || frames < 0)
+    return fail(s, 0x3735e0, GH_BGM_UNSUPPORTED);
+  fade(q, 0, frames);
+  return GH_BGM_OK;
+}
 static gh_bgm_status resume_request(gh_bgm_requests*s,request*q,float frames,uint32_t set,uint32_t clear){putf(q->scalar+0xc8,frames);w32(q->scalar+0x98,(u32(q->scalar+0x98)|set)&~clear);if(q->player&&(u32(q->scalar+0x4c)&2)){gh_adx_error e=q->transport.started?gh_adx_stream_pause(q->player,0):gh_adx_stream_start(q->player);if(e||gh_adx_stream_poll(q->player,&q->transport))return fail(s,0x3734f0,GH_BGM_NATIVE);w32(q->scalar+0x4c,u32(q->scalar+0x4c)&~2u);}fade(q,1,frames);return GH_BGM_OK;}
 static gh_bgm_status automatic_body(gh_bgm_requests*s,const gh_boot_work*w){
  if(!s->scene_children||!s->scene_init)return fail(s,0x2d0d70,GH_BGM_UNSUPPORTED);
@@ -785,6 +797,38 @@ gh_bgm_status gh_bgm_requests_abort_pending(gh_bgm_requests*s){
 }
 void gh_bgm_requests_destroy(gh_bgm_requests*s){if(!own(s))return;for(unsigned i=0;i<16;i++)s->requests[i].linked=0;if(gh_bgm_requests_abort_pending(s)==GH_BGM_OK)free(s);}
 
+gh_bgm_status gh_bgm_requests_fade_all_002d2178(gh_bgm_requests *s, float frames, unsigned channel,
+                                                int32_t except)
+{
+  if (!own(s))
+    return GH_BGM_ARGUMENT;
+  if (channel > 1 || !isfinite(frames) || frames < 0)
+    return fail(s, 0x2d2178, GH_BGM_UNSUPPORTED);
+  /* 373A58 is the existing stream-flag2 predicate. A paused request uses
+  * three frames; all others use the caller's authored duration. 2CD4A8
+  * still applies that request's own flag4/C4 override. Validate first. */
+  for (int i = s->head; i >= 0; i = s->requests[i].next) {
+    request *q = &s->requests[i];
+    if (u32(q->scalar + 0x8c) != 0x80u + channel || u32(q->scalar + 0x90) == (uint32_t)except ||
+        !u32(q->scalar + 0x48))
+      continue;
+    float duration = (u32(q->scalar + 0x98) & 4)   ? rf(q->scalar + 0xc4)
+                     : (u32(q->scalar + 0x4c) & 2) ? 3
+                                                   : frames;
+    if (!isfinite(duration) || duration < 0)
+      return fail(s, 0x2cd4a8, GH_BGM_UNSUPPORTED);
+  }
+  for (int i = s->head; i >= 0; i = s->requests[i].next) {
+    request *q = &s->requests[i];
+    if (u32(q->scalar + 0x8c) != 0x80u + channel || u32(q->scalar + 0x90) == (uint32_t)except)
+      continue;
+    gh_bgm_status status = fade_out_request(s, q, (u32(q->scalar + 0x4c) & 2) ? 3 : frames);
+    if (status)
+      return status;
+  }
+  s->frontier = 0;
+  return GH_BGM_OK;
+}
 gh_bgm_status gh_bgm_requests_battle_pause_002d1498(gh_bgm_requests *s,float frames)
 {
  if(!own(s))return GH_BGM_ARGUMENT;

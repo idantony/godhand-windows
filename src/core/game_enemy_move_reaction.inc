@@ -980,8 +980,72 @@ static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
 }
 
 /* Registered default owners share 24DA80's frontal 01/01 entry. */
+#include "game_enemy_r402_short_grab.h"
+/* Original43E0B0[240-200] ->24DC38 selects2E0/2E8 with one
+ * MT draw. The C1 release replaces the interrupted3D4 wait. */
+static int r402_registered_combo19_front(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *a = s ? s->enemy : NULL;
+  const gh_enemy_entry *e = a ? &a->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || s->runtime.entry != e || m != &a->motion.motion || s->runtime.timers != &a->timers ||
+      s->runtime.hitareas != &a->hitareas || e->object.view.bytes != p || !e->b.work ||
+      e->b.work->room != 0x402 || !gh_r402_short_lender(m->b.model) || !positive_hp(p) ||
+      half(p + 0x2f4) != 0x101 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] || word(p + 0x17b4) != 10 ||
+      word(p + 0x17ac) != half(p + 0x54a) + 10u || word(p + 0x17ac) > 148 ||
+      memcmp(p + 0x17b8, (const uint8_t[]){1, 1, 1, 1, 1, 1}, 6) || a->timers.held || a->timers.loose ||
+      a->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0))
+    return 0;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  if (call->active && !call->complete) {
+    const unsigned row = (unsigned)s->reaction_resource_offset;
+    return s->state1_phase == 7 && (row == 0x2e0 || row == 0x2e8) &&
+           gh_actor_motion_matches_pending_enemy_call(e, call, m, row, row + 4, 0, 2, 0, 1);
+  }
+  if (!p[0x2f6] && s->state1_phase <= 6)
+    return (completed_registered_motion_call(s, 0, 10, 0) &&
+            (bound_recovery_row(s, 0x3d4) || bound_recovery_row(s, 0x98))) ||
+           (completed_registered_motion_call(s, 0, 2, 0) &&
+            (bound_recovery_row(s, 0x2e0) || bound_recovery_row(s, 0x2e8)));
+  return completed_registered_motion_call(s, 0, 2, 0) &&
+         (bound_recovery_row(s, 0x2e0) || bound_recovery_row(s, 0x2e8));
+}
+
+static int r400_registered_combo19_front(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *a = s ? s->enemy : NULL;
+  const gh_enemy_entry *e = a ? &a->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  unsigned md = 0;
+  if (!e || s->runtime.entry != e || m != &a->motion.motion || s->runtime.timers != &a->timers ||
+      s->runtime.hitareas != &a->hitareas || e->object.view.bytes != p || !e->b.work ||
+      e->b.work->room != 0x400 || !gh_enemy_entry_model_has_registered_resource(m->b.model) ||
+      m->b.model != &e->initialize.model.model ||
+      !gh_enemy_r400_em10_model(&e->request, word(p + 0x564), &md) || md != 1 || word(p + 0x564) != 0x248 ||
+      e->request.flags || e->resource.file_extent != 3634176u || e->request.object_kind != 0x210 ||
+      e->initialize.model.occurrence != 1 || !positive_hp(p) || half(p + 0x2f4) != 0x101 || p[0x2f6] > 1 ||
+      p[0x2f7] || p[0x17c3] || word(p + 0x17b4) != 10 || word(p + 0x17ac) != half(p + 0x54a) + 10u ||
+      word(p + 0x17ac) > 148 || memcmp(p + 0x17b8, (const uint8_t[]){1, 1, 0, 1, 0, 1}, 6) ||
+      a->timers.held || a->timers.loose || a->timers.room_weapon_handle || word(p + 0x6ec) ||
+      word(p + 0x6f0))
+    return 0;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  if (call->active && !call->complete) {
+    const unsigned row = (unsigned)s->reaction_resource_offset;
+    return s->state1_phase == 7 && (row == 0x1248 || row == 0x1250) &&
+           gh_actor_motion_matches_pending_enemy_call(e, call, m, row, row + 4, 0, 2, 0, 1);
+  }
+  if (!p[0x2f6] && s->state1_phase <= 6)
+    return (completed_registered_motion_call(s, 0, 0, 0) && bound_recovery_row(s, 0x10a8)) ||
+           (completed_registered_motion_call(s, 0, 2, 0) &&
+            (bound_recovery_row(s, 0x1248) || bound_recovery_row(s, 0x1250)));
+  return completed_registered_motion_call(s, 0, 2, 0) &&
+         (bound_recovery_row(s, 0x1248) || bound_recovery_row(s, 0x1250));
+}
+
 static int registered_default_reaction_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r402_registered_combo19_front(s,p)||r400_registered_combo19_front(s,p))return 1;
     if(!s->enemy||!s->runtime.entry||!registered_motion(&s->runtime))return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_model *model=&entry->initialize.model.model;
@@ -1709,12 +1773,12 @@ resume_drop:
             }else if(r104||em0a_reaction){
                 /* dep0250 at 43E1F0 and EM0A at 43E0D8 select matching rows. */
                 s->reaction_resource_offset=(random&1u)?0x9d0:0x9d8;
-            }else if(em2c_front||boss_triangle||r200_em1a||em52_strong){
+            }else if(em2c_front||boss_triangle||r200_em1a||em52_strong||r400_registered_combo19_front(s,p)){
                 /* 24DA80 selects the two original EM14/EM15 short-hurt rows. */
                 s->reaction_resource_offset=(random&1u)?0x1248:0x1250;
                 if(em2c_front)s->wait_resource=owner->resource.source;
             }else if(triangle) {
-                const uint32_t offset=(dependency==0x200||dependency==0x227)?0x2e0u:0x784u;
+                const uint32_t offset=(dependency==0x200||dependency==0x227||r402_registered_combo19_front(s,p))?0x2e0u:0x784u;
                 s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
             }else if(boss_square||front_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
             else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||em27_combo_front(s,p))

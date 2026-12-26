@@ -15,6 +15,45 @@ static uint32_t word(const uint8_t *p)
     return value;
 }
 
+/* Exact original English R506 room and language MSD rows. The source
+ * remains the same borrowed bank; no replacement text or synthetic page. */
+static int r506_original_message_row(const gh_game_scene_ui *ui, const gh_scene_message_sources *source,
+                                     uint16_t id)
+{
+  if (!ui || !ui->root || !source || !source->bound || source->ruby.bytes || source->ruby.size)
+    return 0;
+  unsigned row;
+  gh_bundle_entry bank;
+  static const struct {
+    size_t offset, length;
+    uint64_t hash;
+  } rows[] = {{3128, 54, UINT64_C(0x070abfdf42211c8b)},
+              {3184, 86, UINT64_C(0x2736d2e43eb174e5)},
+              {204, 138, UINT64_C(0xa5f2fd4b9c502f56)},
+              {344, 70, UINT64_C(0xb7f14cf3d930161f)},
+              {416, 62, UINT64_C(0x4e517da712971f2b)}};
+  if (id == 0x300b || id == 0x300c) {
+    bank = ui->root->texture_data;
+    row = id - 0x300b;
+  } else if (id >= 0x1003 && id <= 0x1005) {
+    bank = ui->room_data;
+    row = id - 0x1003 + 2;
+  } else
+    return 0;
+  const unsigned index = id & 0xfffu;
+  if (!bank.bytes || bank.size != (row < 2 ? 9264u : 512u) || bank.size < 4 ||
+      word(bank.bytes) > (bank.size - 4) / 8 || index >= word(bank.bytes) ||
+      word(bank.bytes + 4 + index * 8) != rows[row].offset || rows[row].offset > bank.size ||
+      rows[row].length > bank.size - rows[row].offset ||
+      source->primary.bytes != bank.bytes + rows[row].offset ||
+      source->primary.size != bank.size - rows[row].offset)
+    return 0;
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (size_t i = 0; i < rows[row].length; i++)
+    hash = (hash ^ source->primary.bytes[i]) * UINT64_C(1099511628211);
+  return hash == rows[row].hash;
+}
+
 static int32_t signed_word(const uint8_t *p)
 {
     int32_t value;
@@ -345,6 +384,13 @@ gh_scene_ui_status gh_scene_message_render_002af028(gh_game_scene_ui *ui,
        source->primary.bytes && source->primary.size>=2 && half(source->primary.bytes)==0xe705)
         return message_page(block,source,font,display,palette,emit,context,MESSAGE_TIMED_CAPTION,frontier);
     const uint16_t id=half(p+0x64-0xc);
+    if (work->language == 1 && work->room == 0x506 && block->next == -1 && !p[0xa4 - 0xc] &&
+        half(p + 0xa6 - 0xc) == 0x100 && half(p + 0xa8 - 0xc) == 0x182 && half(p + 0xaa - 0xc) == 0x1e0 &&
+        half(p + 0xac - 0xc) == 0x88 && half(p + 0xae - 0xc) == 0x100 && half(p + 0xb0 - 0xc) == 0x182 &&
+        r506_original_message_row(ui, source, id))
+      return message_page(block, source, font, display, palette, emit, context, MESSAGE_ROOM_TEXT,
+                          frontier);
+
     /* R600 ID9 uses the original four English room-MSD captions.
      * Keep the shared ROOM_TEXT parser and original glyph/line timing;
      * only these canonical room-bank rows acquire the admission. */

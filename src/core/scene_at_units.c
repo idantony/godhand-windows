@@ -317,6 +317,92 @@ gh_scene_at_status gh_scene_at_unlink_r501_villager_002c2fd8(gh_scene_at_manager
   return GH_AT_BOUNDS;
 }
 
+/* REL0500/0588/0974: actual work+0/9C/138 units, never independent
+ * allocations. Their manager links borrow the room's original1D4 owner. */
+gh_scene_at_status gh_scene_at_add_r506_room_area_002c2f90(gh_scene_at_manager *s,
+                                                           gh_r207_allocation memory, unsigned index,
+                                                           const float position[3], gh_at_native_unit *out)
+{
+  if (!s || !s->ready || !s->native_units || !memory.pointer || !position || !out || index > 2)
+    return GH_AT_ARGUMENT;
+  struct gh_scene_at_units *t = s->native_units;
+  size_t bytes = 0;
+  if (t->room != 0x506 || !t->reference || t->count >= t->capacity ||
+      gh_heap_allocation_bytes(t->heap, memory, &bytes) || bytes != 0x1d4)
+    return GH_AT_UNSUPPORTED;
+  uint8_t *p = (uint8_t *)memory.pointer + index * 0x9c;
+  for (size_t i = 0; i < t->count; i++)
+    if (t->nodes[i].view.bytes == p)
+      return GH_AT_UNSUPPORTED;
+  fenv_t prior;
+  if (feholdexcept(&prior))
+    return GH_AT_BOUNDS;
+  if (fesetround(FE_TONEAREST)) {
+    (void)fesetenv(&prior);
+    return GH_AT_BOUNDS;
+  }
+  volatile float l = position[0] - 1, r = position[0] + 1, n = position[2] - 1, f = position[2] + 1;
+  int finite = isfinite(l) && isfinite(r) && isfinite(n) && isfinite(f) && isfinite(position[1]);
+  if (fesetenv(&prior) || !finite)
+    return GH_AT_BOUNDS;
+  memset(p, 0, 0x9c);
+  p[4] = p[5] = 1;
+  wf(p + 8, position[1]);
+  wf(p + 12, 2);
+  wf(p + 16, 1);
+  wf(p + 20, l);
+  wf(p + 24, n);
+  wf(p + 28, l);
+  wf(p + 32, f);
+  wf(p + 36, r);
+  wf(p + 40, f);
+  wf(p + 44, r);
+  wf(p + 48, n);
+  p[0x34] = 3;
+  p[0x35] = 4;
+  wh(p + 0x36, 0xffff);
+  p[0x38] = p[0x39] = 1;
+  p[0x3a] = 2;
+  p[0x3b] = 8;
+  wh(p + 0x4c, 0xffff);
+  p[0x54] = 0x31;
+  wh(p + 0x5e, (uint16_t)(0x1003 + index));
+  if (!index) {
+    ww(p + 0x3c, 0x720);
+    p[0x44] = 0xff;
+  }
+  node *entry = &t->nodes[t->count++];
+  entry->view = (gh_at_native_unit){p, 0x9c, (uint32_t)t->count};
+  insert(s, entry, 1);
+  *out = entry->view;
+  return GH_AT_OK;
+}
+gh_scene_at_status gh_scene_at_unlink_r506_room_area_002c2fd8(gh_scene_at_manager *s, gh_at_native_unit v)
+{
+  if (!s || !s->native_units || s->native_units->room != 0x506 || !own(s, v) || v.bytes[0x35] != 4 ||
+      h(v.bytes + 0x5e) < 0x1003 || h(v.bytes + 0x5e) > 0x1005)
+    return GH_AT_ARGUMENT;
+  node *n = resolve(s->native_units, v.handle);
+  if (!n->linked)
+    return GH_AT_OK;
+  gh_at_link *link = &s->heads[1];
+  size_t guard = 0;
+  while (link->kind == GH_AT_LINK_UNIT) {
+    if (++guard > s->native_units->count)
+      return GH_AT_BOUNDS;
+    node *current = resolve(s->native_units, link->index);
+    if (!current || !current->linked)
+      return GH_AT_BOUNDS;
+    if (current == n) {
+      *link = n->next;
+      n->linked = 0;
+      n->next = (gh_at_link){GH_AT_LINK_END, 0};
+      return GH_AT_OK;
+    }
+    link = &current->next;
+  }
+  return GH_AT_BOUNDS;
+}
 gh_scene_at_status gh_scene_at_add_boss_message_002c2f90(gh_scene_at_manager *s,
  uint16_t room,gh_r207_allocation memory,const float position[3],gh_at_native_unit *output)
 {

@@ -224,6 +224,7 @@ static void verify_r704_em65_entry(gh_disc *disc, const gh_enemy_actor_bindings 
       C(bank_count == 1 && !actor->tail.springs_ready && !actor->tail.spring_records.pointer);
       verify_r704_release_semantics(actor,elf,elf_bytes);
       verify_r704_periodic_source(actor,init);
+      verify_r704_31_launcher(actor,&b,&room,elf,elf_bytes);
       verify_r704_float_parameters(actor);
       verify_r704_split_parameters(actor);
       const gh_object_source_witness witness = actor->entry.resource.source;

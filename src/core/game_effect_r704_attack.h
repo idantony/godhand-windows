@@ -120,6 +120,29 @@ static inline const uint8_t *gh_r704_braced_melee_effect_record(const gh_actor_m
 }
 static inline const uint8_t *gh_r704_effect_record(const gh_actor_model *model)
 {
+  if (gh_enemy_r704_model(model) && model->motion_owner) {
+    const gh_enemy_entry *e = model->enemy_entry;
+    const gh_actor_motion *m = model->motion_owner;
+    const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+    const size_t n = e->resource.file_extent, seq = m->sequence_offset;
+    if (gh_r704_fxword(p + 0x2f4) == 0x13100u && !p[0x17c3] && m->bound && m->complete &&
+        m->sequence_valid && !m->start_frame_bits && m->blend_frames == 3 && !m->flags &&
+        gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
+        m->motion.offset == gh_r704_fxword(r + 0x3914) && seq == gh_r704_fxword(r + 0x3918) && seq <= n &&
+        n - seq >= 32) {
+      const unsigned off = r[seq + 20] + 256u * r[seq + 21];
+      const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0xbd, 0x1e, 255, 7, 0};
+      if (!memcmp(r + seq, "SEQ\0", 4) && r[seq + 28] == 1 && r[seq + 22] == 1 && !r[seq + 23] &&
+          off >= 32 && off <= n - seq && n - seq - off >= 12 && !memcmp(r + seq + off, literal, 12) &&
+          (gh_r704_fxword(p + 0x3ae) & 65535u) == 1 && (p[0x410] & 0x80) &&
+          gh_r704_fxword(p + 0x3b0) == 0x1ebdu && !gh_r704_fxword(p + 0x3b4) &&
+          gh_r704_fxword(p + 0x3b8) == 0x7ffu && !m->sequence_stage && m->sequence_effect_gate &&
+          !memcmp(p + 0x41c, &m->sequence_time, 4) && isfinite(m->sequence_time) &&
+          isfinite(m->sequence_window) && m->sequence_window > 0 && m->sequence_time >= 0 &&
+          m->sequence_time < m->sequence_window)
+        return r + seq + off;
+    }
+  }
   const uint8_t *braced=gh_r704_braced_melee_effect_record(model);if(braced)return braced;
   const uint8_t *pair = gh_r704_pair_effect_record(model);
   if(pair)return pair;

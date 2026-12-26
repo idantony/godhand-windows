@@ -1,4 +1,5 @@
 #include "game_om371.h"
+#include "game_enemy_r402_short_grab.h"
 #include "game_om350.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
@@ -2430,6 +2431,33 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+  if (b && b->model && b->work && b->work->room == 0x402 && gh_r402_short_lender(b->model) &&
+      b->resource == b->model->enemy_entry->resource.bytes && b->resource_bytes == 4351616u) {
+    const uint8_t *p = b->model->root.bytes;
+    if (rd(p + 0x2f4) % 0x10000u == 0x101 && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !start &&
+        blend == 2 && !flags && rd(p + 0x17b4) == 10 && rd(p + 0x17ac) == (unsigned)half(p + 0x54a) + 10u) {
+      for (unsigned row = 0x2e0; row <= 0x2e8; row += 8)
+        if (motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4))
+          return 1;
+    }
+  }
+
+  if (b && b->work && b->work->room == 0x400 && b->model && b->model->enemy_entry) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    unsigned md = 0;
+    if (p && b->model == &e->initialize.model.model &&
+        gh_enemy_entry_model_has_registered_resource(b->model) &&
+        gh_enemy_r400_em10_model(&e->request, rd(p + 0x564), &md) && md == 1 && !e->request.flags &&
+        rd(p + 0x564) == 0x248 && e->initialize.model.occurrence == md &&
+        b->resource == e->resource.bytes && b->resource_bytes == 3634176u && half(p + 0x2f4) == 0x101 &&
+        p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !start && blend == 2 && !flags &&
+        rd(p + 0x17b4) == 10 && rd(p + 0x17ac) == (unsigned)half(p + 0x54a) + 10u) {
+      for (unsigned row = 0x1248; row <= 0x1250; row += 8)
+        if (motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4))
+          return 1;
+    }
+  }
  if(gh_r607_lighter_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
@@ -2460,7 +2488,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
        if (motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4))
          return 1;
      }
-     if (state == 0x2a00 && !p[0x2f7] && p[0x2f6] <= 5 && blend == 3) {
+     if(state==0x2d00&&!p[0x2f7]&&p[0x2f6]<=1&&blend==10&&b->resource_bytes>=0x1e84&&
+        motion==rd(b->resource+0x1e7c)&&candidate==rd(b->resource+0x1e80))return 1;
+     if(state==0x2a00&&!p[0x2f7]&&p[0x2f6]<=5&&blend==3){
        const unsigned row = p[0x2f6] <= 1 ? 0x1e84 : p[0x2f6] <= 3 ? 0x1e8c : 0x1e98;
        if (b->resource_bytes >= row + 12 && motion == rd(b->resource + row) &&
            (candidate == rd(b->resource + row + 4) ||

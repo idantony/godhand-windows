@@ -495,10 +495,13 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     /* R202 and late bosses retain their original model through the 273D30
      * fallback draw. Verify the completed death and retained flag first. */
     if (s->enemy && (stage8_retained_death(s, s->enemy->entry.object.view.bytes) ||
-                     late19_death_owner(s,s->enemy->entry.object.view.bytes) ||
+                     late19_death_owner(s, s->enemy->entry.object.view.bytes) ||
                      late_death_owner(s, s->enemy->entry.object.view.bytes) ||
                      r202_death_owner(s, s->enemy->entry.object.view.bytes) ||
-                     r704_death_owner(s, s->enemy->entry.object.view.bytes))) {
+                     r704_death_owner(s, s->enemy->entry.object.view.bytes) ||
+                     (s->runtime.motion && gh_r506_native_resource(&s->runtime.motion->b) &&
+                      s->enemy->entry.request.entry_number == 3 &&
+                      r702_take19_death_owner(s, s->enemy->entry.object.view.bytes)))) {
       const uint8_t *p = s->enemy->entry.object.view.bytes;
       if (word(p + 0x2f4) == 0x50202u && (word(p + 0x16d4) & 0x101002u) == 0x1002u &&
           (word(p + 0x560) == 0xffff ||
@@ -667,6 +670,11 @@ static int r203_partner_death(const gh_enemy202_move *s,const uint8_t *p)
      !(gh_actor_motion_r203_em1c_binding(&m->b)&&r203_held_shield(s,p)))||
     half(p+0x2f4)!=2||p[0x2f7]||p[0x2f6]>1||half(p+0x54a)||p[0x17c3]>1||
     !gh_actor_motion_r203_partner_lethal(p))return 0;
+ if (!p[0x2f6] && word(p + 0x17b4) == 3 && completed_registered_motion_call(s, 0, 3, 2 * p[0x17c3])) {
+   const unsigned jump = word(p + 0x564) == 0x21c ? 0x110c : 0x15bc;
+   if (bound_recovery_row(s, jump) || bound_recovery_row(s, jump + 8))
+     return 1;
+ }
  if(word(p+0x564)==0x21c)return p[0x2f6]?
     completed_registered_motion_call(s,0,5,2*p[0x17c3])&&(bound_recovery_row(s,0x1338)||bound_recovery_row(s,0x1340)):
     completed_registered_motion_call(s,0,10,2*p[0x17c3])&&bound_recovery_row(s,0x10c0);
@@ -760,6 +768,23 @@ static int r802_exchanged_currency(const gh_enemy202_move *s, const uint8_t *p)
   return p && word(p + 0x560) == 0x3c3 && word(p + 0x564) == 0x243 && r702_take19_corpse(s, p) &&
          gh_r802_take19_binding(&s->runtime.motion->b);
 }
+/* R506 REL037C/038C overrides the first two native EM13 drops after
+ * EV5C: stamp0=03C8, stamp1=03D7. 292048 maps both unchanged, before
+ * the pity branch. Retained phase5 keeps the completed death C1 alive. */
+static int r506_retained_authored_drop(const gh_enemy202_move *s, const uint8_t *p, unsigned kind)
+{
+  if (!s || !s->enemy || !s->runtime.motion || !p || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || !gh_r506_native_resource(&s->runtime.motion->b) ||
+      half(p + 0x640) > 2 ||
+      kind != (half(p + 0x640) == 2 ? 0x3d8u
+               : half(p + 0x640)    ? 0x3d7u
+                                    : 0x3c8u) ||
+      word(p + 0x560) != kind || word(p + 0x2f4) != 0x50202u || half(p + 0x54a) ||
+      (word(p + 0x16d4) & 0x101002u) != 0x1002u || !r702_take19_death_owner(s, p))
+    return 0;
+  return gh_r702_19_bound_death(s->runtime.motion) &&
+         gh_actor_motion_matches_enemy_call(&s->enemy->entry, s->runtime.motion, 2, 1, 0);
+}
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     const gh_enemy_actor *enemy,uint16_t kind)
 {
@@ -767,7 +792,8 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     s->stage!=8||s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25f1f0||
     s->death_item!=kind||(s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
  if(s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind)
-   return r605_retained_reward(s,enemy->entry.object.view.bytes,kind) ||
+   return r506_retained_authored_drop(s,enemy->entry.object.view.bytes,kind) ||
+           r605_retained_reward(s,enemy->entry.object.view.bytes,kind) ||
           (kind == 0x3c3 && (exchanged_authored_currency(enemy) ||
                              r803_retained_currency(s, enemy->entry.object.view.bytes) ||
                              r802_exchanged_currency(s, enemy->entry.object.view.bytes))) ||
@@ -782,6 +808,8 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
  const int leader = stage8_retained_death(s, p) ||
                     (late19_death_owner(s, p) && (word(p + 0x16d4) & 0x1000u)) || late_death_owner(s, p) ||
                     r302_death_owner(s, p) || r704_death_owner(s,p) ||
+                    (gh_r506_native_resource(&s->runtime.motion->b)&&
+                     e->request.entry_number==3&&r702_take19_death_owner(s,p)) ||
                     (e->b.work->room == 0x202 && r202_death_owner(s, p));
  return word(p+0x2f4)==(retained||leader?0x50202u:0x0202u)&&
     !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&
@@ -858,7 +886,8 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if (r605_retained_reward(s,p,item) || r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
+        else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
+                 r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
                  r203_retained_drop(s, p, item) ||
                  (item == 0x3c3 &&
                   (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||
@@ -1119,6 +1148,9 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
          * Count the defeat once and leave the sampled actor for the room script. */
         (stage8_retained_death(s, p) || late19_death_owner(s, p) || late_death_owner(s, p) ||
          r302_death_owner(s, p) || r202_death_owner(s, p) || r704_death_owner(s, p) ||
+         /*25F260: retained flag1000 publishes phase5 before the table
+          * dispatch. R506 keeps the authenticated corpse for its room. */
+         (gh_r506_native_resource(&runtime->motion->b)&&r702_take19_death_owner(s,p)) ||
          r103_arena_boss(entry) || r104_boss || r203_retained_boss(s, p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
@@ -1945,7 +1977,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 443AC0[dependency-205] selects 25E8D4 for 020A..020E. */
-            if(partner)s->reaction_resource_offset=(r702_body_death_owner(s,p)&&gh_r702_md2_binding(&motion->b))?
+            if(partner)s->reaction_resource_offset=(r702_body_death_owner(s,p)&&(gh_r702_md2_binding(&motion->b)||
+                (gh_r506_native_resource(&motion->b)&&word(p+0x564)==0x20e)))?
                 ((draw&1u)?0xaccu:0xad4u):partner+8u*(draw&1u);
             else if(gate_em0a)s->reaction_resource_offset=(draw&1u)?0xacc:0xad4;
             else s->reaction_resource_offset=(draw&1u)?0x340:0x338;

@@ -53,6 +53,11 @@ gh_scene_at_status gh_scene_at_add_r501_villager_002c2f90(gh_scene_at_manager *,
 gh_scene_at_status gh_scene_at_move_r501_villager_002c0da8(gh_scene_at_manager *, gh_at_native_unit,
                                                            const float[3]);
 gh_scene_at_status gh_scene_at_unlink_r501_villager_002c2fd8(gh_scene_at_manager *, gh_at_native_unit);
+/* R506 owns three persistent cSceAtUnit objects inside its 1D4 work.
+ * Registration borrows this allocation; room teardown remains its owner. */
+gh_scene_at_status gh_scene_at_add_r506_room_area_002c2f90(gh_scene_at_manager *, gh_r207_allocation,
+                                                           unsigned, const float[3], gh_at_native_unit *);
+gh_scene_at_status gh_scene_at_unlink_r506_room_area_002c2fd8(gh_scene_at_manager *, gh_at_native_unit);
 size_t gh_scene_at_native_unit_count(const gh_scene_at_manager *);
 /* Native ownership cleanup at proven room lifetime boundary. Includes isolated
  * allocation made by originalself-destination JMP path; no destructor ack. */

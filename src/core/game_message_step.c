@@ -21,6 +21,45 @@ static uint64_t doubleword(const uint8_t *p)
     return word(p) | (uint64_t)word(p + 4) << 32;
 }
 
+/* Exact original English R506 room and language MSD rows. The source
+ * remains the same borrowed bank; no replacement text or synthetic page. */
+static int r506_original_message_row(const gh_game_scene_ui *ui, const gh_scene_message_sources *source,
+                                     uint16_t id)
+{
+  if (!ui || !ui->root || !source || !source->bound || source->ruby.bytes || source->ruby.size)
+    return 0;
+  unsigned row;
+  gh_bundle_entry bank;
+  static const struct {
+    size_t offset, length;
+    uint64_t hash;
+  } rows[] = {{3128, 54, UINT64_C(0x070abfdf42211c8b)},
+              {3184, 86, UINT64_C(0x2736d2e43eb174e5)},
+              {204, 138, UINT64_C(0xa5f2fd4b9c502f56)},
+              {344, 70, UINT64_C(0xb7f14cf3d930161f)},
+              {416, 62, UINT64_C(0x4e517da712971f2b)}};
+  if (id == 0x300b || id == 0x300c) {
+    bank = ui->root->texture_data;
+    row = id - 0x300b;
+  } else if (id >= 0x1003 && id <= 0x1005) {
+    bank = ui->room_data;
+    row = id - 0x1003 + 2;
+  } else
+    return 0;
+  const unsigned index = id & 0xfffu;
+  if (!bank.bytes || bank.size != (row < 2 ? 9264u : 512u) || bank.size < 4 ||
+      word(bank.bytes) > (bank.size - 4) / 8 || index >= word(bank.bytes) ||
+      word(bank.bytes + 4 + index * 8) != rows[row].offset || rows[row].offset > bank.size ||
+      rows[row].length > bank.size - rows[row].offset ||
+      source->primary.bytes != bank.bytes + rows[row].offset ||
+      source->primary.size != bank.size - rows[row].offset)
+    return 0;
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (size_t i = 0; i < rows[row].length; i++)
+    hash = (hash ^ source->primary.bytes[i]) * UINT64_C(1099511628211);
+  return hash == rows[row].hash;
+}
+
 static int32_t signed_word(const uint8_t *p)
 {
     int32_t value;
@@ -309,7 +348,13 @@ static gh_scene_ui_status advance_english(uint8_t *p, gh_scene_message_sources *
             ((((work->room==0x200&&(message_id==0x1000||message_id==0x1002))||
               (work->room==0x205&&message_id==0x1000))&&source->cursor_8c==38)||
              (work->room==0x204&&message_id==0x1000&&source->cursor_8c==44));
-        if((r104_caption||key_notice||r600_notice)&&code==0xa001){source->cursor_8c+=2;continue;}
+        const int r506_notice = work->language == 1 && work->room == 0x506 && !p[0xa4 - 0xc] &&
+                                message_id == 0x300c && source->cursor_8c == 44 &&
+                                r506_original_message_row(ui, source, message_id);
+        if ((r104_caption || key_notice || r600_notice || r506_notice) && code == 0xa001) {
+          source->cursor_8c += 2;
+          continue;
+        }
         if (code == 0xa101) {
             /* 2B3A38 resets the page origin and timer, then 2B4768 advances
              * past A101 at zero cost. The next glyph can appear in this tick. */

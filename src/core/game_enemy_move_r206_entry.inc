@@ -157,6 +157,11 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 }
 static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p)
 {
+  /* 4352E0[240/24A - 202] selects 213198 for both unarmed
+   * stage-four MD0 dependencies. 2133D0 binds the B0/B4 pair. */
+  if (s->runtime.entry && (word(p + 0x564) == 0x240 || word(p + 0x564) == 0x24a) &&
+      stage4_md0_registered(s, p))
+    return 0xb0;
   if(word(p+0x564)==0x279)return em42_walk_row(s,p);
   if (s->runtime.entry &&
       ((s->runtime.entry->b.work->room==0x702&&gh_enemy_stage7_is_cem00_entry(&s->runtime.entry->request,0x702)) ||

@@ -1,5 +1,45 @@
 /* R506 original four EMS rows: literal SEQ, CORE-AA mapping, and the
  * synchronous 27436C cue keep separate birth proofs over shared SES data. */
+#include "game_actor_motion_r702_lethal19_death.h"
+/* Original EM17/EM0E/EM13 SES8/9 issued by25E600 after the
+ * registered R506 standing-death C1. Preserve SES variation and age. */
+static int r506_death_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
+{
+  const gh_actor_model *model = v->model;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (o || !e || !m || !gh_r506_native_resource(&m->b) || !v->source_owner || !v->direct_request ||
+      v->part_index != -1 || v->requested_bank <= 0 || v->requested_bank != v->info.bank ||
+      v->requested_program != 8 || v->variants != 1 || (v->info.program != 8 && v->info.program != 9))
+    return 0;
+  const unsigned dep = e->request.dependency_kind,
+                 family = dep == 0x20e   ? 0
+                          : dep == 0x213 ? 1
+                                         : 2,
+                 second = v->info.program == 9;
+  const uint8_t *d = v->descriptor;
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (unsigned i = 4; i < 48; i++)
+    hash = (hash ^ d[i]) * UINT64_C(1099511628211);
+  static const uint64_t hashes[2][2] = {{UINT64_C(0x21BDFC37A4091157), UINT64_C(0xC43102163F92BEBD)},
+                                        {UINT64_C(0xFEB819F366BE2E2F), UINT64_C(0x9E8335EB9562D3A9)}};
+  static const uint32_t offsets[3][2] = {{0x1e580, 0x20640}, {0xd320, 0x10860}, {0x1c120, 0x1f580}};
+  if (w(d) != ((uint32_t)v->info.program << 16 | (uint16_t)v->info.bank) ||
+      hash != hashes[family != 0][second] ||
+      (sample && (w(sample) != offsets[family][second] || w(sample + 4) != 11025 ||
+                  w(sample + 8) != 0x5fcb80ffu || w(sample + 12))))
+    return 0;
+  if (v->registered_finite_voice)
+    return 1;
+  const gh_enemy202_move *s = e->reaction_move;
+  return s && s->enemy && s->runtime.entry == e && s->runtime.motion == m && s->death_phase == 4 &&
+         v->request_key == &s->reaction_sound && s->reaction_sound.model == model &&
+         s->reaction_sound.actor == &e->object.view && s->reaction_sound.bank == 1 &&
+         s->reaction_sound.program == 8 && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+         gh_r702_body_death_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                       m->blend_frames, m->flags);
+}
+
 static int r506_family_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
 {
   const gh_actor_model *model = v->model;

@@ -426,6 +426,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int escort_0c_end=s->pending_ai_pc==0x216078&&s->substate67_stage==224&&
         word(p+0x2f4)==0x50c00&&r202_escort_owner(s,p)&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x162c);
+    const int em08_guard_end=s->pending_ai_pc==0x229268&&s->substate67_stage==215&&
+        r203_em08_guard_clip(s,p)&&card_attack_ended(return_motion,p,36,0);
     const int em08_rush_end=s->pending_ai_pc==0x2284c8&&s->substate67_stage==183&&
         word(p+0x2f4)==0x52a00u&&r203_em08_rush_clip(s,p);
     const int escort_combo_end=s->pending_ai_pc==0x2289b8&&s->substate67_stage==233&&
@@ -444,7 +446,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         bound_recovery_row(s, 0x14a8) && r702_issued_attack_ended_sample(return_motion, p);
     const int exchanged_entry =
         r302_walk05_return(s, p) || escort11_return(s, p) || escort29_return(s, p) ||
-        r202_charge_return(s, p) || em08_rush_end || escort_combo_end || escort_0c_end || escort_0d_end ||
+        r202_charge_return(s, p) || em08_guard_end || em08_rush_end || escort_combo_end || escort_0c_end || escort_0d_end ||
         (s->substate67_stage==245&&r603_d08_evade_owner(s,p)) ||
         r202_escort_evade_end(s, p) || r202_escort_attack_end(s, p) || r202_escort_turn_end(s, p) ||
         r202_escort_locomotion_end(s, p) || r202_escort_wait_return(s, p) || r202_escort_escape_end(s, p) ||
@@ -837,6 +839,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) &&
         !r703_em1f_choice_owner(s, p) && !r704_approach_choice_owner(s, p) &&
         !r704_sidestep_choice_owner(s, p) && !r704_turn_choice_owner(s, p) &&
+        !r704_retreat9e_return_owner(s, p) && !r704_throw31_return_owner(s, p) &&
         !r704_return9f_choice_owner(s, p) && !registered_r704_wait_return && !em1f_combo_return &&
         !r804_combo16_end && !r804_side4a_end && !registered_unarmed_return && !registered_short_return &&
         !registered_rear_return &&

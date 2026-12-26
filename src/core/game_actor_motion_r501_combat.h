@@ -50,9 +50,34 @@ static inline int gh_r506_combat_pair(const gh_actor_motion *m, const uint8_t *i
   const uint8_t *r = m->b.resource;
   const unsigned dep = gh_r701_word(m->b.model->root.bytes + 0x564);
   const unsigned state = incoming ? (gh_r701_word(incoming + 0x2f4) & 65535u) : 0;
+  const int md2 = dep == 0x20e;
   if (incoming &&
-      (incoming[0x2f6] != 1 || incoming[0x2f7] || (state != 0x1500 && state != 0x6b00 && state != 0x6c00)))
+      (incoming[0x2f6] != 1 || incoming[0x2f7] > (md2 && state == 0x900 ? 1u : 0u) ||
+       (state != 0x1500 && state != 0x6b00 && state != 0x6c00 && !(md2 && (state == 0 || state == 0x900)) &&
+        !(!md2 && (state == 0 || state == 0x500 || state == 0x600 || state == 0x700 || state == 0x900)))))
     return 0;
+  /*211C08 idle828/830 and2147D0 side84C/854 remain real Take
+  *receivers before the following Move can replace their issued C1. */
+  if (md2 && (!incoming || state == 0) &&
+      (gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, 0x828) ||
+       gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, 0x830)))
+    return 1;
+  if (md2 && (!incoming || state == 0x900) &&
+      (gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
+       gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, 0x854)))
+    return 1;
+  /* Native EM13's MD0/MD1 navigation uses the same six own-DAT C1
+  * rows as the covered R501 actor. A Take may arrive between navigation
+  * sampling and the next Move. Keep the exact completed call, sequence
+  * cursor, flags and registered MD occurrence checks above for every row.
+  * In particular600p1 retains660 (1E1180/1E2580), not an attack clip. */
+  if (!md2 &&
+      (!incoming || state == 0 || state == 0x500 || state == 0x600 || state == 0x700 || state == 0x900)) {
+    static const unsigned nav[] = {0x648, 0x650, 0x658, 0x660, 0x66c, 0x674};
+    for (unsigned i = 0; i < 6; i++)
+      if (gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, nav[i]))
+        return 1;
+  }
   const uint16_t attacks0[] = {0x2fd4, 0x2fe0, 0x3000}, attacks1[] = {0x2f60};
   const uint16_t *rows = dep == 0x20e ? attacks0 : attacks1;
   if (!incoming || state == 0x1500)

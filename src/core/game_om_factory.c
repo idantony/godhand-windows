@@ -173,7 +173,7 @@ static gh_scene_placement_status abort_class(gh_om_object*o){if(o->source.type==
   return gh_om_initialize_abort(o->initialization);
  if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
  if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
- if(o->runtime_kind==0x376||o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x3b1||o->runtime_kind==0x3b8){
+ if(o->runtime_kind==0x376||o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x37e||o->runtime_kind==0x3b1||o->runtime_kind==0x3b8){
    /* Host owner cleanup may follow an already completed original mark. End
    * the pending bank only while the real child model is still registered. */
    if (o->runtime_kind == 0x3b8 && o->em11_deferred_effects) {
@@ -379,8 +379,13 @@ int gh_om_runtime_field_item(uint32_t kind)
 int gh_om_item_factory_class(uint16_t kind)
 {
  /* The registered 316540 / 1C0068 factory supplies these global DATs. */
- return kind==0x3c1||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3d2||
-        kind==0x3c2||kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7||kind==0x3e2||gh_om_roulette_orbs(kind);
+ return kind == 0x3c1 || kind == 0x3c8 || kind == 0x3d0 || kind == 0x3d1 || kind == 0x3d2 ||
+        kind == 0x3c2 || kind == 0x3c3 || kind == 0x3c4 || kind == 0x3d6 || kind == 0x3d7 ||
+        /* Original30FE68/310D40 ->312238 ->316540 ->1C0068.
+         * D8/D9 use the same0x690 allocation, registered factory owner,
+         * acquired DAT generation and429B88/4298B0 identity throughout
+         * model initialization, position/save, pickup and retirement. */
+        kind == 0x3d8 || kind == 0x3d9 || kind == 0x3e2 || gh_om_roulette_orbs(kind);
 }
 
 int gh_om_runtime_item_class(const gh_om_object *o)
@@ -418,6 +423,23 @@ int gh_om_runtime_item_resource(const gh_om_object *o)
                                         o->resource.bytes,o->resource.file_extent);
 }
 
+static int r704_37e_view(const gh_object_view *r)
+{
+  if (!r || r->kind != 0x37e || !r->bytes || !r->file_extent_known || r->file_extent != 7680u ||
+      r->file_extent > r->size || r->source.kind != 0x37e || !r->source.owner ||
+      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
+    return 0;
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (unsigned i = 0; i < 7680; i++)
+    hash = (hash ^ r->bytes[i]) * UINT64_C(1099511628211);
+  return hash == UINT64_C(0x82ddb6f377326235);
+}
+int gh_om_r704_37e_resource(const gh_om_object *o)
+{
+  return o && o->runtime_created && o->runtime_kind == 0x37e && o->runtime_resource_id == UINT16_MAX &&
+         !o->source.bytes && o->registered && o->acquired && o->resource_manager &&
+         o->resource.source.owner == o->resource_manager && r704_37e_view(&o->resource);
+}
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
  /* The currency sizes share a constructor. Track pickup coverage separately. */
@@ -431,12 +453,19 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
           (room >= 0x503 && room <= 0x506) || room == 0x600 || room == 0x602 || room == 0x701 ||
           room == 0x702 || room == 0x703 || room == 0x704 || room == 0x801 || room == 0x802 ||
           room == 0x803 || room == 0x804 || room == 0x805 || room == 0x806;
- return gh_om_item_factory_class(kind) ||
+ /* Class identity is independent of producer/pickup coverage.
+  * R506 REL0720 gives the second-wave stamp2 its authored D8 drop. */
+ return ((kind != 0x3d8 && kind != 0x3d9) && gh_om_item_factory_class(kind)) ||
         /* R802 fallback drops share the 316540 item producer with R702. */
-        ((room == 0x100 || room == 0x102 || room == 0x103 || room == 0x105 || room == 0x702 || room == 0x802) &&
+        ((room == 0x100 || room == 0x102 || room == 0x103 || room == 0x105 || room == 0x506 ||
+          room == 0x702 || room == 0x802) &&
          kind == 0x3d8) ||
+        /* 310D60/310D64 dispatch the authored R600 death drop03DF through
+         * 312238 -> 316540 -> 1C0068, the same cOmItem as the covered rooms.
+         * Keep its acquired DAT reference through initialization, pickup and
+         * the ordinary OM destructor; this is not an enemy-owned resource. */
         ((room == 0x100 || room == 0x101 || room == 0x102 || room == 0x103 || room == 0x105 ||
-          room == 0x302 || room == 0x702 || room == 0x802) &&
+          room == 0x302 || room == 0x506 || room == 0x600 || room == 0x702 || room == 0x802) &&
          kind == 0x3df) ||
         /*R701's real room-drop override selects the same global3E3 DAT.
          *316540/1C0068 and1C0128 already supply its native cOmItem life,
@@ -486,6 +515,14 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int paper=kind==0x376&&gh_om376_paper_room_supported(room);
  const int room_weapon=(kind==0x363&&room==0x102)||(kind==0x3b1&&room==0x500);
  const int r202_dagger=kind==0x365&&room==0x202;
+ const int r704_dart = kind == 0x37e && room == 0x704;
+ /* 207EE0 has already pinned the exact DAT@371C in the room manager.
+  * Do not silently substitute a global or independently loaded OM resource. */
+ if (r704_dart) {
+   gh_object_view pinned = {0};
+   if (gh_game_objects_find(f->bindings.room_objects, 0x37e, &pinned) || !r704_37e_view(&pinned))
+     return fail(f, 0x312778, kind, GH_PLACE_UNSUPPORTED);
+ }
  const int em0f_throw=kind==0x364&&room==0x101;
  const int mount=kind==0x353&&(room==0x102||room==0x304||room==0x600);
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
@@ -500,11 +537,11 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int r201_arm=kind==0x359&&room==0x201;
  const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
  const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
- if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !em0f_throw && !mount &&
+ if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !r704_dart && !em0f_throw && !mount &&
                       !catapult && !r204_fire && !child_b6 && !chihuahua && !falling350 && !r201_arm &&
                       !em11_child && !projectile && !item && !ticket && !parent35c && !r501_3b2 && !r501_427))
    return fail(f, 0x30fe68, kind, GH_PLACE_UNSUPPORTED);
- const int weapon=paper||room_weapon||r202_dagger||em11_child;
+ const int weapon=paper||room_weapon||r202_dagger||r704_dart||em11_child;
  const size_t bytes = r501_3b2                             ? 0x770
                       : r501_427                           ? 0x600
                       : falling350                         ? 0x8d0
@@ -894,6 +931,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om
 {
  if(!f||!f->bound||!o||!o->runtime_created||(o->runtime_kind!=0x376&&o->runtime_kind!=0x363&&
     !(o->runtime_kind==0x365&&f->bindings.work&&f->bindings.work->room==0x202)&&
+    !(f->bindings.work&&f->bindings.work->room==0x704&&gh_om_r704_37e_resource(o))&&
     !gh_om3b8_parent(o)&&
     !(o->runtime_kind==0x3b1&&f->bindings.work&&f->bindings.work->room==0x500&&o->stage==4&&
       o->runtime_resource_id==0xffff&&o->acquired&&o->resource.kind==0x3b1))||!o->registered)return GH_PLACE_ARGUMENT;

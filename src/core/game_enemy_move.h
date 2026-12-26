@@ -210,6 +210,7 @@ gh_actor_motion_status gh_enemy202_move_bind_near_sound(gh_enemy202_move *,gh_en
 int gh_enemy_r704_death_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r704_knockdown_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r704_periodic_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
+int gh_enemy_r704_throw31_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r704_recovery_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r801_wait_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r801_a6_sound_request(const gh_actor_model *,const gh_motion_sound_request *);

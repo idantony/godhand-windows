@@ -1,4 +1,5 @@
 #include "game_effect_em6a.h"
+#include "game_effect_r704_attack.h"
 #include "game_effect_r702.h"
 #include "game_esp14.h"
 #include "game_enemy_3031.h"
@@ -531,13 +532,23 @@ gh_effect_status gh_esp04_initialize_002e64b0(gh_esp14_instance *s,
         !word(r + 0x16c) && (r[0xbe] == 8 || r[0xbe] == 9) &&
         r[0x12e] >= 7 && r[0x12e] <= 9;
     const int paired_throw = word(r + 0x16c) == 2 && r[0x12e] == 5;
+    /*21E3A0's six attacks share the original model4/model5 shards.
+     * BD06/07,0A/0B and24/25 already carry the full authored EST hash
+     * and source epoch into this child. Model4 follows the same mode2
+     * ballistic, pose, fade and kind500 teardown as model5. */
+    const uint32_t r704_tag = word(p + 0x23a);
+    const int r704_shard =
+        (r704_tag == 0x000600bdu || r704_tag == 0x000700bdu || r704_tag == 0x000a00bdu ||
+         r704_tag == 0x000b00bdu || r704_tag == 0x002400bdu || r704_tag == 0x002500bdu) &&
+        word(r + 0x16c) == 2 && !word(r + 0x170) && (r[0x12e] == 4 || r[0x12e] == 5) &&
+        (r[0xbe] == 40 || r[0xbe] == 41) && gh_effect_r704_native_esp_is_bound(b->effects, v);
     const int heat_activation = word(p + 0x23a) == 0x00220000u &&
         !word(r + 0x16c) && r[0x12e] >= 7 && r[0x12e] <= 9;
     const int debris = om307 && word(r + 0x16c) == 2 && r[0x12e] == 2;
     const int held_impact = paired_throw && word(p + 0x23a) == 0x001900a8u && word(r + 0x170) == 3;
     const int em6a = paired_throw && (word(p + 0x23a) == 0x000a00c2u || word(p + 0x23a) == 0x000b00c2u || word(p + 0x23a) == 0x001d00c2u || word(p + 0x23a) == 0x001e00c2u || word(p + 0x23a) == 0x000f00c2u || word(p + 0x23a) == 0x002000c2u) && word(r + 0x170) == 3 &&
         gh_effect_em6a_entry_esp_is_bound(b->effects, v);
-    if (!v->target120_known_null || word(p + 0x120) || (!paired_throw && !heat_activation && !charge && !debris) ||
+    if (!v->target120_known_null || word(p + 0x120) || (!paired_throw && !r704_shard && !heat_activation && !charge && !debris) ||
         (word(r + 0x170) && !held_impact && !em6a) || r[0x174] || word(r + 0x18c) || r[0x190] || r[0x191] || r[0x192])
         return GH_EFFECT_UNSUPPORTED;
     if (s->stage && (s->effects != b->effects || s->slot != slot || s->serial != v->serial))
