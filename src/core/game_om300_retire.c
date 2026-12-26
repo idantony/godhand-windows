@@ -3,6 +3,7 @@
 #include "game_actor_external_parent.h"
 #include "game_hitarea_objects.h"
 #include "game_om300_retire.h"
+#include "game_effect_create.h"
 #include "game_enemy_em11_child.h"
 #include "game_om_frame.h"
 #include "game_om_fragments.h"
@@ -733,6 +734,9 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
         return fail(&state->frontier, state->frontier ? state->frontier : 0x306200);
       state->weapon_effect_released = 1;
     }
+    if (bindings->effects.effects &&
+        gh_effect_om364_finish_fuse(bindings->effects.effects,&object->view))
+      return fail(&state->frontier,0x305b90);
   } else if (om_kind(object) == 0x3be) {
     /* Original 1B9030 releases the two A-pool HitAreas before cOm's base. */
     gh_om3be_state *projectile = (gh_om3be_state *)init;

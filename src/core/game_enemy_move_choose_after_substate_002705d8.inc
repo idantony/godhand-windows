@@ -648,9 +648,12 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int escort_0d_end=s->pending_ai_pc==0x216760&&s->substate67_stage==213&&
         word(p+0x2f4)==0x70d00&&em05_locomotion_owner(s,p)&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x15c4);
-    const int escort_0c_end=s->pending_ai_pc==0x216078&&s->substate67_stage==224&&
-        word(p+0x2f4)==0x50c00&&r202_escort_owner(s,p)&&
-        completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x162c);
+    const int escort_0c_end =
+        s->pending_ai_pc == 0x216078 && s->substate67_stage == 224 && word(p + 0x2f4) == 0x50c00 &&
+        (r202_escort_owner(s, p) || gh_r700_em24_0c_owner(&s->runtime.motion->b)) &&
+        completed_registered_motion_call(
+            s, 0, 3, gh_r700_em24_0c_owner(&s->runtime.motion->b) ? (uint16_t)(2u * p[0x17c3]) : 0) &&
+        bound_recovery_row(s, 0x162c);
     const int em08_guard_end=s->pending_ai_pc==0x229268&&s->substate67_stage==215&&
         r203_em08_guard_clip(s,p)&&card_attack_ended(return_motion,p,36,0);
     const int em08_rush_end=s->pending_ai_pc==0x2284c8&&s->substate67_stage==183&&

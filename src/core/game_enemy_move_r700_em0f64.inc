@@ -13,7 +13,7 @@ static gh_actor_motion_status advance_r700_em0f64_0023a010(gh_enemy202_move *s, 
       (half(p + 0x2f4) != 0x6400 && !(half(p + 0x2f4) == 0x6c00 && s->substate67_stage >= ROTATE)))
     return stop(s, 0x23a010, GH_ACTOR_MOTION_UNSUPPORTED);
   if (!s->substate67_stage) {
-    if (!p[0x2f6] && !(registered_motion_invocation(s, 0, 3, 0, 1, 0) && bound_recovery_row(s, 0x104c) &&
+    if (!p[0x2f6] && !(gh_r700_em0f64_approach(s->runtime.entry,m) &&
                        card_attack_ended(m, p, 36, 0xc000)))
       return stop(s, 0x23a010, GH_ACTOR_MOTION_UNSUPPORTED);
     if (p[0x2f6] && !(registered_motion_invocation(s, 0, 0, 0, 1, 0) && bound_recovery_row(s, 0x1054)))

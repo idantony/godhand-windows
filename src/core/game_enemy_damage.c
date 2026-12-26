@@ -14257,6 +14257,21 @@ counter_cue:
         /* 431780[19-1] ->20C288. Ordinary 200/203 reach C484.
          * With SEQ100, C2D4 commits 0301 through CA90. */
         if(combo19){
+          if (r102_combo19) {
+            /* Committed real Take19; never reconstruct it from a later packet. */
+            enemy->r102_wall19.resource = enemy->entry.resource.source;
+            enemy->r102_wall19.source = player;
+            enemy->r102_wall19.source_bytes = player->bytes;
+            enemy->r102_wall19.handle = enemy->entry.handle;
+            enemy->r102_wall19.request_flags = enemy->entry.request.flags;
+            enemy->r102_wall19.saved = word(p + 0x17ac);
+            enemy->r102_wall19.power = word(p + 0x17b4);
+            enemy->r102_wall19.before = half(p + 0x54a);
+            enemy->r102_wall19.after = half(p + 0x54a);
+            enemy->r102_wall19.debit = 0;
+            enemy->r102_wall19.stage = ((const uint8_t *)enemy->entry.b.work)[0x5b1];
+            enemy->r102_wall19.valid = 2;
+          }
             put(p+0x2f4,(attached19||r102_combo19)&&(half(p+0x3ac)&0x100u)?0x0301:0x0101);
             call->reacted=1;call->phase=5;
             return GH_ACTOR_MOTION_OK;

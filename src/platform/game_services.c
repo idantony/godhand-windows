@@ -17032,9 +17032,7 @@ static int r700_em0f64_catch(gh_game_services *s, const gh_enemy_actor *a, unsig
   gh_enemy_ems_live live = {0};
   return c && c->enemy == a && c->pending_ai_pc == 0x239b88 && c->substate67_stage == 211 && m->bound &&
          m->complete && m->sequence_valid && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
-         gh_actor_motion_matches_enemy_call(&a->entry, m, 0, 0, 0) && !m->flags && m->blend_frames == 3 &&
-         m->motion.offset == u32(m->b.resource + 0x104c) &&
-         m->sequence_offset == u32(m->b.resource + 0x1050) && m->motion.frames == 36 &&
+         gh_r700_em0f64_approach(&a->entry,m) &&
          a->entry.object.view.bytes[0x436] == 1 && u32(a->entry.object.view.bytes + 0x430) == 0x420c0000u &&
          m->sequence_time <= 35.0f && m->sequence_time > 35.0f - m->step_dt &&
          !gh_enemy_ems_live_at(s->enemies, a->entry.handle, &live) && live.enemy202 == a &&
@@ -19807,7 +19805,14 @@ static gh_game_services_status destroy_om(gh_game_services *s,
   if (object->runtime_created && object->runtime_kind == 0x3b8 && object->em11_deferred_effects &&
       gh_om3b8_prepare_deferred_retirement(object, &s->effects, frontier))
     return GH_SERVICES_FRONTIER;
-  if(gh_effect_create_actor_has_live_refs(&s->effects,&object->view,&borrowed)||borrowed){
+  /* An event can retire a still-burning grenade. 1B0DB4 performs Kill7
+   * after the two HitAreas, while the registered model is still valid. */
+  const int fuse =
+      object->runtime_created && object->runtime_kind == 0x364 && object->initialization &&
+      request->original_entry == 0x1b0d30 &&
+      gh_r700_om364_actor(&s->pools, &object->view, s->b.work) == &object->initialization->model &&
+      (u32(object->view.bytes + 0x250) & 0xe0000000u) == 0xe0000000u;
+  if (gh_effect_create_actor_has_live_refs(&s->effects, &object->view, &borrowed) || (borrowed && !fuse)) {
 #ifdef GH_NATIVE_STARTUP_QA
    if(s->b.work->room==0x100){
     const gh_title_player_view *v=&object->view;
@@ -20281,6 +20286,34 @@ gh_game_services_status gh_game_services_scene_release_owners(gh_game_services *
  uint32_t *frontier,uint32_t *blocked_handle)
 {
  return retire_scene_objects(s,1,frontier,blocked_handle);
+}
+
+/* The second loop in 2908C0 walks the room object registry after
+ * the enemy list is empty. A thrown 364 still has its own model and
+ * voice owner. Mark only the current handle, leaving 30F8B0 to the
+ * scene's normal deferred destruction pass. */
+gh_game_services_status gh_game_services_event_mark_364(gh_game_services *s, uint32_t handle,
+                                                        const gh_title_player_view *actor,
+                                                        uint32_t *frontier)
+{
+  if (!s || !frontier || !actor || !actor->bytes || !handle)
+    return GH_SERVICES_ARGUMENT;
+  *frontier = 0x312708;
+  void *registered = NULL;
+  if (gh_room_object_lookup(&s->pools, handle, GH_ROOM_OBJECT_OM, &s->om_factory, &registered) ||
+      !registered)
+    return GH_SERVICES_FRONTIER;
+  const gh_om_object *o = registered;
+  if (o->handle != handle || !o->initialization || actor->bytes != o->view.bytes ||
+      actor->size != o->view.size || actor->size < 0x300 || (u32(actor->bytes + 0x2fc) >> 16) != 0x364 ||
+      gh_r700_om364_actor(&s->pools, actor, s->b.work) != &o->initialization->model)
+    return GH_SERVICES_FRONTIER;
+  if (gh_om_retire_mark_00312708(&s->om_factory, handle, s->b.voices, frontier)) {
+    if (!*frontier)
+      *frontier = 0x312708;
+    return GH_SERVICES_FRONTIER;
+  }
+  return GH_SERVICES_OK;
 }
 
 gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_services *s,uint32_t *frontier)

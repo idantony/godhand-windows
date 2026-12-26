@@ -219,6 +219,7 @@ gh_game_services_status gh_game_services_scene_release_owners(gh_game_services *
 gh_game_services_status gh_game_services_arena_phase_0030ecf8(gh_game_services *,
  int init,uint32_t original_arena,uint32_t *frontier);
 gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_services *,uint32_t *);
+gh_game_services_status gh_game_services_event_mark_364(gh_game_services *,uint32_t,const gh_title_player_view *,uint32_t *);
 gh_game_services_status gh_game_services_trans_actor(gh_game_services *,const gh_object_trans_request *,
  const gh_boot_work *,const gh_game_actor_render_provider *,uint32_t *frontier);
 /* Borrow the same player and object resolver used by ordinary target selection. */

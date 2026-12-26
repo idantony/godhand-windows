@@ -48,8 +48,12 @@ static gh_actor_motion_status advance_escort_00216078(gh_enemy202_move *s,uint8_
     const gh_title_player_view *actor=&runtime->entry->object.view;
     const gh_boot_work *work=runtime->entry->b.work;
     uint32_t pc=0;
-    if(!r202_escort_owner(s,p)||!s->player||!runtime->bindings->canonical_rate)
-        return stop(s,0x216078,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int native_0c = gh_r700_em24_0c_owner(&motion->b) &&
+                          runtime->entry == motion->b.model->enemy_entry &&
+                          runtime->entry->object.view.bytes == p;
+    const uint16_t call_flags = native_0c ? (uint16_t)(2u * p[0x17c3]) : 0;
+    if ((!r202_escort_owner(s, p) && !native_0c) || !s->player || !runtime->bindings->canonical_rate)
+      return stop(s, 0x216078, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         const unsigned phase=p[0x2f6];
         if(half(p+0x2f4)!=0xc00||phase>7||p[0x2f7])return stop(s,0x216078,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -57,7 +61,7 @@ static gh_actor_motion_status advance_escort_00216078(gh_enemy202_move *s,uint8_
             const int prev=phase<=2?bound_recovery_row(s,0x161c):phase==3||phase==6?bound_recovery_row(s,0x1624):
                 phase==4?(bound_recovery_row(s,0x1624)||bound_recovery_row(s,0x1634)):
                 bound_recovery_row(s,phase==5?0x162c:0x1634);
-            if(!prev||!completed_registered_motion_call(s,0,3,0))
+            if(!prev||!completed_registered_motion_call(s,0,3,call_flags))
                 return stop(s,0x216078,GH_ACTOR_MOTION_UNSUPPORTED);
         }else{
             uint32_t draw;
@@ -79,7 +83,7 @@ static gh_actor_motion_status advance_escort_00216078(gh_enemy202_move *s,uint8_
                 return stop(s,0x2a8578,GH_ACTOR_MOTION_BOUNDS);
             if(clip==7){put(p+0x5f8,1);put(p+0x5fc,1);}
             gh_actor_motion_status rc=gh_actor_motion_call_open_parameters_002a8578(call,motion,&motion->b,
-                word(r->bytes+row),word(r->bytes+row+4),0,3,0,1);
+                word(r->bytes+row),word(r->bytes+row+4),0,3,call_flags,1);
             if(rc)return stop(s,call->frontier?call->frontier:0x2a8578,rc);
         }
         gh_actor_motion_status rc=gh_actor_motion_call_step_002a8578(call);

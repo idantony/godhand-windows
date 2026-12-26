@@ -1,8 +1,42 @@
 /* Original default unarmed205 leaf:444784->265808 and444BD0->2672B0.
  * The actual idle C1 authenticates this newly recovered caller. */
+/* Native EM24 shares both265808 and2672B0 with the escort. The
+ * registered EM76/MD1 resource and issued own C1 survive the selector's
+ * new action store; a new18 descriptor cannot authenticate itself. */
+static int r700_em24_native_range_c1(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      !gh_r700_em24_recovery_binding(&s->runtime.motion->b) || !positive_hp(p) || p[0x17c3] > 1 ||
+      invalid_registered_motion_witness(s) || !registered_own_motion_resource(s))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned side = 2u * p[0x17c3];
+  if (!gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 0x42u, 1, 0) || m->step_stage ||
+      m->sequence_stage || m->sequence_pending)
+    return 0;
+  /* The turn and sidestep paths both re-enter 262AA8 on their own
+     * C1. A turn uses blend 5, not the idle blend 10. Keep the same
+     * issued-row checks used by the caller, including the 2705D8 tail. */
+  if (stage_turn_choice(s, p) || stage7_sidestep_choice_owner(s, p) || r202_escort_evade_choice(s, p) ||
+      r701_walk_return_owner(s, p) ||
+      (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p)))
+    return 1;
+  if (completed_registered_motion_call(s, 0, 10, side) &&
+      (bound_recovery_row(s, 0x1560) || bound_recovery_row(s, 0x1568) || bound_recovery_row(s, 0x1578)) &&
+      completed_interval_sample(m, p, 0))
+    return 1;
+  /* Both already restored paid front/get-up callers use this same
+     * table, independently of their mutable next action byte. */
+  if (gh_r700_em24_getup_row(m))
+    return 1;
+  return gh_r700_em0d_hurt_row(m) != 0;
+}
+
 static int r202_escort_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
-  return r202_escort_attack_choice(s, p) || r202_escort_evade_choice(s, p) ||
+  return r700_em24_native_range_c1(s,p) ||
+         r202_escort_attack_choice(s, p) || r202_escort_evade_choice(s, p) ||
          r202_escort_turn_choice(s, p) || r202_escort_locomotion_choice(s, p) ||
          (em05_locomotion_owner(s, p) && s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
           !half(p + 0x2f4) && !p[0x2f7] && completed_registered_motion_call(s, 0, 10, 0) &&

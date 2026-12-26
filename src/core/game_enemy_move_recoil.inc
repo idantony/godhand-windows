@@ -472,6 +472,7 @@ static int r200_shockwave_recoil_actor(const gh_enemy_entry *,const uint8_t *);
 static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t *p);
 static int registered_r104_wall_motion(const gh_enemy202_move *,const uint8_t *);
 
+#include "game_actor_motion_r102_take19_wall.h"
 static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -522,6 +523,10 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                 s->runtime.motion==&enemy->motion.motion&&gh_actor_motion_bound_arena_recoil(s->runtime.motion);
             /* 272134 also dispatches wall contact after a lethal Take19.
              * The consumed hit is retained by the owning enemy, never by the current Give. */
+            const int r102_wall =
+                enemy && s->pending_ai_pc == 0x24f638 && s->runtime.entry == &enemy->entry &&
+                s->runtime.motion == &enemy->motion.motion && enemy->entry.object.view.bytes == p &&
+                enemy->r102_wall19.source == s->player && gh_r102_take19_wall_birth(s->runtime.motion);
             const int wave =
                 enemy && s->pending_ai_pc == 0x24f638 && s->runtime.entry == &enemy->entry &&
                 s->runtime.motion == &enemy->motion.motion && enemy->entry.object.view.bytes == p &&
@@ -535,19 +540,37 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                              gh_enemy_late_boss_19_retained(enemy, s->player);
             if ((!transform && !r103_arena_boss(&enemy->entry) &&
                  !r200_shockwave_recoil_actor(&enemy->entry, p) && !west && !em0a && !live_default &&
-                 !arena && !r104 && !late && !wave) ||
+                 !arena && !r104 && !late && !wave && !r102_wall) ||
                 !report.attributes || report.attribute_bytes < 8 || (word(report.attributes + 4) & 2u))
               return stop(s, 0x2722a0, GH_ACTOR_MOTION_UNSUPPORTED);
             float facing;
             if(gh_id_angle_reference_001f7d48(sub(yaw,number(word(p+0x104))),&facing))
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
             const unsigned wall_before=half(p+0x54a);
-            if(transform||em0a||live_default||r104||wave){
+            if(transform||em0a||live_default||r104||wave||r102_wall){
                 const gh_actor_motion_status status=direct_damage_0028fb88(s,p,10,0);
                 if(status)return status;
             }else{
                 const unsigned hp=half(p+0x54a);
                 put_half(p+0x54a,(uint16_t)(hp>10?hp-10:0));
+            }
+            if (r102_wall) {
+              const unsigned st = ((const uint8_t *)enemy->entry.b.work)[0x5b1];
+              const unsigned debit = gh_r700_wall_debit(st);
+              if (st > 8 || !debit || half(p + 0x54a) != (wall_before > debit ? wall_before - debit : 0))
+                return stop(s, 0x28fb88, GH_ACTOR_MOTION_UNSUPPORTED);
+              enemy->r102_wall19.resource = enemy->entry.resource.source;
+              enemy->r102_wall19.source = s->player;
+              enemy->r102_wall19.source_bytes = s->player->bytes;
+              enemy->r102_wall19.handle = enemy->entry.handle;
+              enemy->r102_wall19.request_flags = enemy->entry.request.flags;
+              enemy->r102_wall19.before = wall_before;
+              enemy->r102_wall19.after = half(p + 0x54a);
+              enemy->r102_wall19.debit = debit;
+              enemy->r102_wall19.stage = (uint8_t)st;
+              enemy->r102_wall19.saved = word(p + 0x17ac);
+              enemy->r102_wall19.power = word(p + 0x17b4);
+              enemy->r102_wall19.valid = 1;
             }
             if (wave) {
               const unsigned st = ((const uint8_t *)enemy->entry.b.work)[0x5b1];
@@ -1234,8 +1257,24 @@ static int registered_north_wall_motion(const gh_enemy202_move *s,const uint8_t 
  return slot&&word(slot)==targets[exchanged][recovery][face];
 }
 
+static int registered_r102_wall_motion(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      !gh_r102_wall_resource(&s->runtime.motion->b))
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete) {
+    const unsigned row = gh_r102_wall_row(&s->runtime.motion->b, p[0x2f6] >= 4);
+    return s->pending_ai_pc == 0x2508d8 && (p[0x2f6] == 2 || p[0x2f6] == 4) &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
+                                                      0, 3, 2u * p[0x17c3], 1);
+  }
+  return gh_r102_wall_bound(s->runtime.motion);
+}
 static int registered_em00_wall_motion(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(registered_r102_wall_motion(s,p))return 1;
     return s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.entry->object.view.bytes==p&&
         s->runtime.motion==&s->enemy->motion.motion&&
         s->runtime.motion->b.model==&s->enemy->entry.initialize.model.model&&
@@ -1305,7 +1344,8 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r702_wall=registered_r702_take19_wall(s,p);
     const int late_wall=registered_late19_wall(s,p)||r702_wall;
-    const int default_lethal=late_wall||registered_arena_wall_motion(s,p)||street_md2_wall(s,p)||(enemy&&r100_west_em00_patrol(entry->b.work,p)&&
+    const int r102_wall=registered_r102_wall_motion(s,p);
+    const int default_lethal=r102_wall||late_wall||registered_arena_wall_motion(s,p)||street_md2_wall(s,p)||(enemy&&r100_west_em00_patrol(entry->b.work,p)&&
         !positive_hp(p)&&word(p+0x17b4)==80&&p[0x2f7]<2);
     const int em0a=registered_r100_em0a_wall_motion(s,p);
     const int north=enemy&&entry->b.work->room==0x101&&
@@ -1420,6 +1460,19 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x2519bc,GH_ACTOR_MOTION_BOUNDS);
+        if (r102_wall && call->active && call->complete &&
+            (call->motion_offset != word(resource->bytes + row) ||
+             call->candidate_offset != word(resource->bytes + row + 4))) {
+          if (p[0x2f6] != 4 || call->current != motion || !gh_r102_wall_bound(motion) ||
+              !gh_r102_wall_pair(motion, gh_r102_wall_row(&motion->b, 0), 3) ||
+              call->next.model != motion->b.model || call->next.resource != resource->bytes ||
+              call->next.resource_bytes != resource->file_extent ||
+              call->motion_offset != motion->motion.offset ||
+              call->candidate_offset != motion->sequence_offset || call->start_frame_bits ||
+              call->blend_frames != 3 || call->flags != 2u * p[0x17c3] || !call->release_previous)
+            return stop(s, 0x2519bc, GH_ACTOR_MOTION_UNSUPPORTED);
+          *call = (gh_actor_motion_call){0};
+        }
         /* R803's phase4 follows the completed primary wall call in this
          * same native continuation. 2519DC issues a NEW recovery C1.
          * A completed primary call is a receipt, not the next invocation:

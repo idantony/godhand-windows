@@ -4,6 +4,28 @@
 #include "game_actor_motion_r702_native.h"
 #include <math.h>
 static inline int gh_r206_wall_md2_model(const gh_actor_model *, const gh_title_player_view *);
+/*436530 selects216078 for native224 as well as legacy205. The four
+ * clips use276468 flags and their own normal SEQ, never a hot+8 substitute. */
+static inline int gh_r700_em24_0c_owner(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r700_em24_recovery_binding(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return p[0x17c3] <= 1 && (int16_t)(gh_r202_entry_word(p + 0x548) >> 16) > 0;
+}
+static inline int gh_r700_em24_0c_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                             uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r700_em24_0c_owner(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r202_entry_word(p + 0x2f4) & 65535u) != 0xc00 || p[0x2f6] > 7 || p[0x2f7] || start ||
+      blend != 3 || flags != 2u * p[0x17c3] || b->resource_bytes < 0x163c)
+    return 0;
+  const unsigned row = 0x161c + 8u * (p[0x2f6] / 2u);
+  return mot == gh_r202_entry_word(b->resource + row) && seq == gh_r202_entry_word(b->resource + row + 4);
+}
+
 /* Runtime205 retains the actual constructor203 MD2 resource. This stable
  * owner is independent of the later action; capture its resource at birth. */
 static inline int gh_r202_escort_model(const gh_actor_model*m,const gh_title_player_view*a)
@@ -95,8 +117,36 @@ static inline int gh_r202_escort_strike(const gh_actor_model*m,const gh_title_pl
 }
 /* 2289B8 uses consecutive MD2 clips. The Heat-5 sequence lives in
  * the third column of each row. Both publish Give37 with no override. */
+/* Original228A38/228C24 retain276468's mirror for both native
+ * EM24 clips. The registered EM76 MD1 owns its15F8/1604 directories. */
+static inline int gh_r700_em24_combo_parameters(const gh_actor_motion_bindings *b, size_t mo, size_t se,
+                                                uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r700_em24_recovery_binding(b) || start)
+    return 0;
+  const uint8_t *p = b->model->root.bytes, *r = b->resource;
+  const unsigned state = gh_r202_entry_word(p + 0x2f4) & 65535u;
+  if (state != 0x2b00 || p[0x2f6] > 3 || p[0x2f7] || p[0x17c3] > 1 || flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned row = p[0x2f6] >= 2 ? 0x1604u : 0x15f8u;
+  return blend == (p[0x2f6] >= 2 ? 1u : 3u) && mo == gh_r202_entry_word(r + row) &&
+         (se == gh_r202_entry_word(r + row + 4) || se == gh_r202_entry_word(r + row + 8));
+}
+
 static inline int gh_r202_escort_combo(const gh_actor_model*m,const gh_title_player_view*a,int second)
 {
+  if (m && m->motion_owner && a && m->enemy_entry && a == &m->enemy_entry->object.view &&
+      gh_r700_em24_recovery_binding(&m->motion_owner->b)) {
+    const gh_actor_motion *t = m->motion_owner;
+    const uint8_t *r = t->b.resource;
+    const unsigned row = second ? 0x1604u : 0x15f8u;
+    return t->b.model == m && !t->start_frame_bits && t->blend_frames == (second ? 1u : 3u) &&
+           t->flags == 2u * a->bytes[0x17c3] &&
+           gh_actor_motion_matches_enemy_call(m->enemy_entry, t, 2, 1, 0) &&
+           t->motion.offset == gh_r202_entry_word(r + row) &&
+           (t->sequence_offset == gh_r202_entry_word(r + row + 4) ||
+            t->sequence_offset == gh_r202_entry_word(r + row + 8));
+  }
  if(!gh_r202_escort_model(m,a)&&
     !(m&&m->motion_owner&&a&&m->root.bytes==a->bytes&&m->enemy_entry&&
       a==&m->enemy_entry->object.view&&gh_actor_motion_r203_em08_owner(&m->motion_owner->b)))return 0;
@@ -153,9 +203,73 @@ static inline int gh_native_evade_dust_owner(const gh_actor_model *m, const gh_t
          !gh_r202_entry_word(p + 0x1644) && gh_r202_entry_word(p + 0x1648) == e->request.dependency_kind &&
          !gh_r202_entry_word(p + 0x164c) && !p[0x17c3];
 }
+/* 1608/160C's one literal effect is frame19, CORE58:02, root0;
+ * 0013 is the frame field, not an effect index. Retain the same sampled
+ * own C1 and copied queue as the original14FB48 invocation. */
+static inline const uint8_t *gh_r700_em24_combo_dust_record(const gh_actor_model *m,
+                                                            const gh_title_player_view *a)
+{
+  if (!m || !m->motion_owner || !a || !m->enemy_entry || a != &m->enemy_entry->object.view ||
+      !gh_r700_em24_recovery_binding(&m->motion_owner->b) || !gh_r202_escort_combo(m, a, 1))
+    return NULL;
+  const gh_actor_motion *t = m->motion_owner;
+  const uint8_t *p = a->bytes, *r = t->b.resource;
+  const size_t n = t->b.resource_bytes, se = t->sequence_offset;
+  if ((gh_r202_entry_word(p + 0x2f4) & 65535u) != 0x2b00 || p[0x2f6] != 3 || p[0x2f7] ||
+      t->sequence_stage || !t->sequence_effect_gate || !(p[0x410] & 0x80) ||
+      (gh_r202_entry_word(p + 0x3ac) >> 16) != 1 || gh_r202_entry_word(p + 0x3b0) != 0x258 ||
+      gh_r202_entry_word(p + 0x3b4) != UINT32_MAX || gh_r202_entry_word(p + 0x3b8) != 0x100 ||
+      memcmp(p + 0x41c, &t->sequence_time, 4) || !isfinite(t->sequence_time) ||
+      !isfinite(t->sequence_window) || t->sequence_window <= 0 || t->sequence_time < 19 ||
+      t->sequence_time >= 19 + t->sequence_window || se > n || n - se < 32)
+    return NULL;
+  const uint8_t *s = r + se;
+  const unsigned off = s[20] + 256u * s[21], count = s[22] + 256u * s[23];
+  static const uint8_t literal[12] = {255, 255, 255, 255, 19, 0, 0, 0x58, 2, 0, 1, 0};
+  if (memcmp(s, "SEQ\0", 4) || s[28] != 1 || count != 1 || off < 32 || off > n - se || n - se - off < 12 ||
+      memcmp(s + off, literal, 12))
+    return NULL;
+  return s + off;
+}
+
+static inline const uint8_t *gh_r700_em24_0c_dust_record(const gh_actor_model *m,
+                                                         const gh_title_player_view *a)
+{
+  if (!m || !m->motion_owner || !a || !m->enemy_entry || a != &m->enemy_entry->object.view ||
+      !gh_r700_em24_0c_owner(&m->motion_owner->b))
+    return NULL;
+  const gh_actor_motion *t = m->motion_owner;
+  const uint8_t *p = a->bytes, *r = t->b.resource;
+  const size_t n = t->b.resource_bytes, se = t->sequence_offset;
+  if ((gh_r202_entry_word(p + 0x2f4) & 65535u) != 0xc00 || p[0x2f6] != 5 || p[0x2f7] || !t->bound ||
+      !t->complete || !t->sequence_valid || t->start_frame_bits || t->blend_frames != 3 ||
+      t->flags != 2u * p[0x17c3] || !gh_actor_motion_matches_enemy_call(m->enemy_entry, t, 2, 1, 0) ||
+      t->motion.offset != gh_r202_entry_word(r + 0x162c) || se != gh_r202_entry_word(r + 0x1630) ||
+      t->sequence_stage || !t->sequence_effect_gate || !(p[0x410] & 0x80) ||
+      (gh_r202_entry_word(p + 0x3ac) >> 16) != 1 || gh_r202_entry_word(p + 0x3b0) != 0x258 ||
+      gh_r202_entry_word(p + 0x3b4) != UINT32_MAX || gh_r202_entry_word(p + 0x3b8) != 0x100 ||
+      memcmp(p + 0x41c, &t->sequence_time, 4) || !isfinite(t->sequence_time) ||
+      !isfinite(t->sequence_window) || t->sequence_window <= 0 || t->sequence_time < 0 ||
+      t->sequence_time >= t->sequence_window || se > n || n - se < 32)
+    return NULL;
+  const uint8_t *s = r + se;
+  const unsigned off = s[20] + 256u * s[21], count = s[22] + 256u * s[23];
+  static const uint8_t literal[12] = {255, 255, 255, 255, 0, 0, 0, 0x58, 2, 0, 1, 0};
+  if (memcmp(s, "SEQ\0", 4) || s[28] != 1 || count != 1 || off < 32 || off > n - se || n - se - off < 12 ||
+      memcmp(s + off, literal, 12))
+    return NULL;
+  return s + off;
+}
+
 static inline const uint8_t *gh_native_evade_dust_record(const gh_actor_model *m,
                                                          const gh_title_player_view *a)
 {
+  const uint8_t *landing = gh_r700_em24_0c_dust_record(m, a);
+  if (landing)
+    return landing;
+  const uint8_t *combo = gh_r700_em24_combo_dust_record(m, a);
+  if (combo)
+    return combo;
   if (!gh_native_evade_dust_owner(m, a))
     return NULL;
   const gh_actor_motion *t = m->motion_owner;

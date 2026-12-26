@@ -2985,6 +2985,7 @@ static int registered_north_wall_motion(const gh_enemy202_move *,const uint8_t *
 static int registered_arena_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static int street_md2_wall(const gh_enemy202_move *,const uint8_t *);
 static int registered_late19_wall(const gh_enemy202_move *,const uint8_t *);
+static int registered_r102_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static int registered_r702_take19_wall(const gh_enemy202_move *,const uint8_t *);
 static int registered_r104_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static int recoil_ground_sample(const gh_enemy202_move *);
@@ -3000,8 +3001,8 @@ static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint
         if(s->pending_ai_pc!=0x2508d8||(p[0x2f6]!=3&&p[0x2f6]!=5))return NULL;
         /* 2508D8 releases its wait in the arena. Authenticate the live
          * wall clip and completed 2A8578 call on that path. */
-        if (registered_r702_take19_wall(s, p) || registered_late19_wall(s, p) ||
-            registered_arena_wall_motion(s, p) || street_md2_wall(s, p) ||
+        if (registered_r102_wall_motion(s, p) || registered_r702_take19_wall(s, p) ||
+            registered_late19_wall(s, p) || registered_arena_wall_motion(s, p) || street_md2_wall(s, p) ||
             registered_r104_wall_motion(s, p) ||
             (registered_arena_boss_owner(s, p) && gh_actor_motion_bound_twin_wall(m))) {
           if (!recoil_ground_sample(s))
@@ -3367,7 +3368,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int explicit_root =
         gh_r302_death_root(s->runtime.motion->b.model, &s->runtime.entry->object.view) ||
         gh_r202_escort_death_root(s->runtime.motion->b.model, &s->runtime.entry->object.view) ||
-        ((s->pending_ai_pc == 0x214de0 || s->pending_ai_pc == 0x216760 || s->pending_ai_pc == 0x216078) &&
+        ((s->pending_ai_pc == 0x214de0 || s->pending_ai_pc == 0x216760 || s->pending_ai_pc == 0x216078 ||
+          s->pending_ai_pc == 0x2289b8) &&
          gh_r202_escort_evade_root(s->runtime.motion->b.model, &s->runtime.entry->object.view)) ||
         jump_landing_root(s, p) || partner_landing || transform_root || landing || balcony_landing ||
         formation_pair || flank_impact || flank_recover || recoil_landing || side_evade || em0f_grab_dust ||
@@ -4244,6 +4246,25 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
         gh_enemy_r700_wave_body_retained(s->enemy) && bound_recovery_row(s, 0xebc) &&
         completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
         (word(p + 0x2f4) == 0x01030801u || word(p + 0x2f4) == 0xd01 || word(p + 0x2f4) == 0x1401))
+      return 1;
+    /* 209B28's SEQ8 terrain tail is also reached by21A538's
+     * EM26 attack. Retain all four original own MOT/SEQ pairs and both
+     * Heat columns after a chooser can replace the action byte. The
+     * immutable C1 owns its mirror;26EB20 does not read the next selector. */
+    if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == 11 && s->runtime.entry == &s->enemy->entry &&
+        s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
+        registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
+        gh_r701_em26_attack_pair(s->runtime.motion) && !s->runtime.motion->step_stage &&
+        !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending &&
+        (half(p + 0x3ac) & 8u) &&
+        /* completed_interval_sample takes the authored record COUNT;
+        * it separately compares the full sampled flag mask to raw3AC. */
+        completed_interval_sample(
+            s->runtime.motion, p,
+            s->runtime.motion->motion.offset == word(s->runtime.entry->resource.bytes + 0xe24)   ? 1u
+            : s->runtime.motion->motion.offset == word(s->runtime.entry->resource.bytes + 0xe30) ? 2u
+            : s->runtime.motion->motion.offset == word(s->runtime.entry->resource.bytes + 0xe00) ? 4u
+                                                                                                 : 7u))
       return 1;
     if(r700_em0d25_ground_sample(s,p))return 1;
     if(r100_om307_getup_call(s,p,0)||r100_om307_getup_call(s,p,1))return 1;
@@ -5231,8 +5252,13 @@ static int later_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s->runtime.entry;
   const int six_c = s->pending_ai_pc == 0x23c620;
-  const int mirrored=e&&e->b.work&&e->b.work->room==0x803&&word(p+0x564)==0x22c&&
-    gh_enemy_mixed_matches_runtime(&e->request,0x803,0x22c);
+  /* The EM0F paired hold clears C1 flags at 23A094. 23D13C
+   * reads 276468 again for F94, so retain the actor's own side. */
+  const int wave = e && s->runtime.motion && gh_r700_wave_walk_binding(&s->runtime.motion->b) &&
+                   (word(p + 0x564) == 0x20f || word(p + 0x564) == 0x226) && p[0x17c3] <= 1;
+  const int mirrored = wave ? p[0x17c3]
+                            : e && e->b.work && e->b.work->room == 0x803 && word(p + 0x564) == 0x22c &&
+                                  gh_enemy_mixed_matches_runtime(&e->request, 0x803, 0x22c);
   if (!e || !e->b.work || !s->enemy || (!six_c && s->pending_ai_pc != 0x23b968) || p[0x2f7] ||
       (p[0x17c3]!=mirrored&&!(e&&e->b.work&&e->b.work->room==0x804&&
         gh_r804_entry_binding(&s->runtime.motion->b)&&p[0x17c3]<=1)&&
@@ -5287,7 +5313,7 @@ static int later_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
              gh_r700_em24_recovery_binding(&s->runtime.motion->b) ||
              e->b.work->room == 0x702 || e->b.work->room == 0x607 || e->b.work->room == 0x701 ||
              gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) {
-    if (!registered_stage6_owner(s, p))
+    if (!(wave ? registered_stage6_owner_mirror(s,p,p[0x17c3]) : registered_stage6_owner(s,p)))
       return 0;
   } else {
     if (e->b.work->room == 0x500 || !gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) ||
@@ -5644,6 +5670,12 @@ static gh_actor_motion_status enemy_home_range_0026e588(gh_enemy202_move *s,
 }
 
 static int r202_escort_choice_owner(const gh_enemy202_move *,const uint8_t *);
+static int r700_wave_attack_owner(const gh_enemy202_move *, const uint8_t *);
+static gh_actor_motion_status r700_wave_attack_choice(gh_enemy202_move *, uint8_t *, float, float, unsigned,
+                                                      int *);
+static int r700_em24_native_range_c1(const gh_enemy202_move *, const uint8_t *);
+static gh_actor_motion_status em05_attack_choice_00265808(gh_enemy202_move *, uint8_t *, float, float,
+                                                          unsigned, int *);
 static int r700_native_handoff_call(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *,uint8_t *,int *);
 
@@ -6309,8 +6341,13 @@ static int r802_sidestep_owner(const gh_enemy202_move *s, const uint8_t *p, int 
          bound_recovery_row(s, gh_enemy_home_row(word(p + 0x564), 0, 0, 0)))))
     return 0;
   const unsigned dep = word(p + 0x564), side = (p[0x2f7] == 1) ^ p[0x17c3];
+  /* 2147D0 calls 2705D8 before the final attack selection. On
+   * that path the new idle/turn selector no longer says which side
+   * was sampled. The completed own motion/sequence still does. */
+  const int ended = tail && s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 109 && p[0x436] &&
+                    (!word(p + 0x2f4) || word(p + 0x2f4) == 0x800);
   const int pair = bound_recovery_row(s, gh_enemy_sidestep_row(dep, side, 0)) ||
-                   (p[0x2f7] == 2 && bound_recovery_row(s, gh_enemy_sidestep_row(dep, !side, 0)));
+                   ((p[0x2f7] == 2 || ended) && bound_recovery_row(s, gh_enemy_sidestep_row(dep, !side, 0)));
   if (tail)
     return s->pending_ai_pc == 0x2147d0 && (s->substate67_stage == 106 || s->substate67_stage == 109) &&
            (half(p + 0x2f4) == 0x900 || !word(p + 0x2f4) || word(p + 0x2f4) == 0x800) && pair;
@@ -6529,6 +6566,15 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
     if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,player,actor,
         number(word(s->player->bytes+0x104)),number(0x40490fdb),&turn,&pc))
         return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* Runtime20F/226 use444330[dep-208] ->263584, then
+     *444770[dep-200] ->265AF4/265BE4 and the independent far table
+     *444BD0[dep-205] ->266FFC/26711C. Their native selector already
+     *exists; the common in-range caller must reach it before264130's
+     *unrelated18 admission. Preserve prior actor-facing probe draws. */
+    if (r700_wave_attack_owner(s, p)) {
+      enemy->b.entry.init->random = random;
+      return r700_wave_attack_choice(s, p, distance, ordered_abs(turn), heat, chosen);
+    }
     if(r202_melee_owner(s,p,0x16)||r202_ai_choice_owner(s,p))
         return r202_boss_attack(s,p,distance,turn,height,heat,random,chosen);
     if(gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->b.entry.work->room))
@@ -6546,6 +6592,15 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
     const uint32_t dependency=word(p+0x564);
     const unsigned native_weapon_kind=gh_enemy_timers_weapon_kind(&enemy->timers);
     const unsigned weapon_kind=(native_weapon_kind==0x366 && r501_deck_idle_choice(s,p))?0:native_weapon_kind;
+    /*444770[224-200] ->265808, not264130. The physical EM76/MD1
+     * has no6E8 capture directory: native EM24 never selects18 here.
+     * Preserve the already consumed heading probes before the shared leaf. */
+    if (dependency == 0x224 && gh_r700_em24_recovery_binding(&s->runtime.motion->b)) {
+      if (!r700_em24_native_range_c1(s, p))
+        return stop(s, 0x265808, GH_ACTOR_MOTION_UNSUPPORTED);
+      enemy->b.entry.init->random = random;
+      return em05_attack_choice_00265808(s, p, distance, ordered_abs(turn), heat, chosen);
+    }
     /*444770[270..274-200] ->265C90 performs the original shared
      * 293C40/294488/2937C0 team selection. Do not substitute the
      * generic near-attack default while that native roster call is absent. */
@@ -7657,7 +7712,9 @@ static gh_actor_motion_status unarmed_attack_choice_00263514(gh_enemy202_move *s
     if(em0b&&word(p+0x564)==0x21c)return r203_shield_choice(s,p,distance,heat,chosen);
     if(em0b&&gh_r700_em0d25_owner(&s->runtime.motion->b))
         return r700_em0d_original_attack_choice(s,p,distance,angle,heat,chosen);
-    if(em0b&&word(p+0x564)!=0x205)return em0b_attack_choice_00265380(s,p,distance,angle,heat,chosen);
+    /* Both 2630F0 and 263514 reach the same dependency table. */
+    const int escort_leaf=em0b&&(word(p+0x564)==0x205||r700_em24_native_range_c1(s,p));
+    if(em0b&&!escort_leaf)return em0b_attack_choice_00265380(s,p,distance,angle,heat,chosen);
     const float tolerance=heat==1?number(0x3f860a92):heat==2?number(0x3fc90fdb):
         heat<5?number(0x4016cbe4):number(0x40490fdb);
     if(angle>tolerance){
@@ -7671,7 +7728,7 @@ static gh_actor_motion_status unarmed_attack_choice_00263514(gh_enemy202_move *s
         put(p+0x171c,bits(next));
         if(next>0)return GH_ACTOR_MOTION_OK;
     }else put(p+0x171c,heat<3?0x44160000u:0x43960000u);
-    if(em0b&&word(p+0x564)==0x205)return em05_attack_choice_00265808(s,p,distance,angle,heat,chosen);
+    if(escort_leaf)return em05_attack_choice_00265808(s,p,distance,angle,heat,chosen);
     if(distance<(heat<2?4.0f:6.25f)){
         float height;
         fenv_t env;
@@ -17575,7 +17632,7 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
     /* 271D5C is synchronous. Publish its exact Take19 producer only for
      * this invocation; a prepared voice captures its own resource epoch. */
     gh_enemy_entry *entry = s->runtime.entry;
-    const int critical =
+    const int later_critical =
         request && !request->bank && entry &&
         ((request->program == 1 && s->damage.phase == 17) ||
          (request->program == 0x121 && s->damage.phase == 62 && gh_late_take_profile(motion->b.model) &&
@@ -17591,6 +17648,18 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
            gh_r700_em24_recovery_binding(&motion->b) ||
            (gh_late_take_profile(motion->b.model) &&
             gh_late_take_profile(motion->b.model)->dependency == 0x276))));
+    /* R102 reaches the same original271D5C/271DF4 calls after its paid
+     * rank-amplified Take19. Publish only this synchronous producer; the
+     * voice captures the registered resource epoch before the pointer resets. */
+    const int r102_critical = request && !request->bank && entry && entry->b.work &&
+                              entry->b.work->room == 0x102 && s->stage == 2 && s->damage.reacted &&
+                              s->damage.effect == 0x19 &&
+                              ((request->program == 1 && s->damage.phase == 17) ||
+                               (request->program == 0x121 && s->damage.phase == 62)) &&
+                              s->enemy && &s->enemy->entry == entry && s->runtime.motion == motion &&
+                              request->model == motion->b.model && request->actor == &entry->object.view &&
+                              gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player);
+    const int critical = later_critical || r102_critical;
     const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
     if (critical && previous && previous != s)
       return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);

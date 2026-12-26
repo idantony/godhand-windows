@@ -6,6 +6,36 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t rd(const void*p){uint32_t x;memcpy(&x,p,4);return x;}
 static void wr(void*p,uint32_t x){memcpy(p,&x,4);}
+/* Verify that the room vector, rather than the last removed enemy,
+ * selects the grenade. A suspended mark must retry the same handle. */
+static uint8_t objects364[3][0x300];
+static unsigned marks364[3], views364[3];
+static gh_game_event_status object364(void *context, uint32_t handle, gh_title_player_view *out,
+                                      uint32_t *pc)
+{
+  (void)context;
+  C(handle >= 7 && handle <= 9);
+  unsigned i = handle - 7;
+  views364[i]++;
+  *out = (gh_title_player_view){.bytes = objects364[i], .size = sizeof(objects364[i])};
+  *pc = 0;
+  return GH_EVENT_OK;
+}
+static gh_game_event_status mark364(void *context, uint32_t handle, const gh_title_player_view *actor,
+                                    uint32_t *pc)
+{
+  (void)context;
+  C(handle == 7 || handle == 9);
+  unsigned i = handle - 7;
+  C(actor->bytes == objects364[i] && actor->size == sizeof(objects364[i]));
+  marks364[i]++;
+  if (handle == 9 && marks364[i] == 1) {
+    *pc = 0x2ce488;
+    return GH_EVENT_UNSUPPORTED;
+  }
+  *pc = 0;
+  return GH_EVENT_OK;
+}
 /* Dispatch-only fixture: never selected by production, never an animation
  * implementation. It checks phase ordering separately from strict playerprefix. */
 static gh_game_event_status dispatch_fixture(void*ctx,uint32_t*f){unsigned*c=ctx;(*c)++;(void)f;return GH_EVENT_OK;}
@@ -22,6 +52,27 @@ int main(int argc,char**argv){
  memset(&state,0,sizeof(state));wr(bytes+0x15f4,2);C(gh_event_clear_00296818(&state,&b,&done)==GH_EVENT_UNSUPPORTED&&state.frontier==0x13b9b8&&!rd(bytes+0x15f4));
  unsigned calls=0;b.player_clear_0012c418=dispatch_fixture;b.context=&calls;memset(&state,0,sizeof(state));event.fields.phase=0;
  C(!gh_event_clear_00296818(&state,&b,&done)&&!done&&event.fields.phase==1&&calls==1);
+ {
+   uint32_t handles[] = {7, 8, 9};
+   wr(objects364[0] + 0x2fc, 0x3640000u);
+   wr(objects364[1] + 0x2fc, 0x3650000u);
+   wr(objects364[2] + 0x2fc, 0x3640000u);
+   pools.vectors[3] = (gh_room_vector){.allocation = {.pointer = handles}, .count = 3, .capacity = 3};
+   unsigned clears = 0;
+   gh_event_clear_bindings probe = b;
+   probe.context = &clears;
+   probe.object_view = object364;
+   event.fields.phase = 0;
+   C(gh_event_clear_00296818(&state, &probe, &done) == GH_EVENT_UNSUPPORTED && state.frontier == 0x312708 &&
+     state.index == 0 && !done);
+   probe.special_remove_00312708 = mark364;
+   C(gh_event_clear_00296818(&state, &probe, &done) == GH_EVENT_UNSUPPORTED && state.frontier == 0x2ce488 &&
+     state.index == 2 && !done && event.fields.phase == 0);
+   C(!gh_event_clear_00296818(&state, &probe, &done) && !done && event.fields.phase == 1 && clears == 1);
+   C(views364[0] == 2 && views364[1] == 1 && views364[2] == 2);
+   C(marks364[0] == 1 && !marks364[1] && marks364[2] == 2);
+   pools.vectors[3] = (gh_room_vector){0};
+ }
  for(unsigned p=1;p<8;p++){C(!gh_event_clear_00296818(&state,&b,&done)&&!done&&event.fields.phase==p+1);}
  C(gh_event_clear_00296818(&state,&b,&done)==GH_EVENT_UNSUPPORTED&&state.frontier==0x1fef30&&calls==9);
  memset(&state,0,sizeof(state));event.fields.phase=6;config.flags=0x400;C(!gh_event_clear_00296818(&state,&b,&done)&&done&&event.fields.state==2&&!event.fields.phase);

@@ -163,6 +163,33 @@ static void test_r700_esp25_native_geometry(gh_disc *disc, const void *core, siz
   C(!gh_effect_create_esp_pause_002fbe50(effects, particle.slot, v.serial, &pc));
   C(!gh_effect_exit_ambient_trails(effects) && !r700_esp25_test_allocations(&pools));
   C(!gh_effect_esp25_buffers(effects, &v) && !gh_effect_exit_ambient_trails(effects));
+  /* A CD tag alone grants no right to detach an unrelated particle.
+   * Use the original EM76 bundle and the paused but still allocated ESP25. */
+  size_t boss_size;
+  uint8_t *boss = load(disc, "em/em76.dat", &boss_size);
+  C(boss_size >= 0x2278);
+  const unsigned first = w(boss + 0x2270), next = w(boss + 0x2274);
+  C(first < next && next <= boss_size && next - first == 260480u);
+  const gh_effect_view bank = {boss + first, next - first};
+  C(!gh_game_effects_register_boss_00305758(effects, 0x276, 0, bank));
+  C(gh_effect_om373_bank_release_is_bound(effects, bank));
+  C(!gh_effect_om373_bank_release_is_bound(effects, (gh_effect_view){bank.bytes, bank.size - 1}));
+  C(gh_effect_om373_finish_bank_release(effects, bank) == GH_EFFECT_UNSUPPORTED);
+  const uint32_t original_tag = w(v.payload + 0x23a);
+  put(v.payload + 0x23a, 0x1a00cdu);
+  C(!gh_effect_om373_bank_release_is_bound(effects, bank));
+  put(v.payload + 0x23a, original_tag);
+  const gh_effect_view saved_event = effects->event_data;
+  effects->event_data = (gh_effect_view){bank.bytes + 16, bank.size - 16};
+  C(!gh_effect_om373_bank_release_is_bound(effects, bank));
+  effects->event_data = saved_event;
+  C(!gh_game_effects_register_boss_00305758(effects, 0x276, 0, bank));
+  C(!gh_effect_om373_bank_release_is_bound(effects, bank));
+  C(!gh_game_effects_release_boss_00305778(effects, 0x276, 0, bank));
+  C(gh_effect_om373_bank_release_is_bound(effects, bank));
+  C(!gh_game_effects_release_boss_00305778(effects, 0x276, 0, bank));
+  C(!gh_effect_om373_bank_release_is_bound(effects, bank));
+  free(boss);
   C(!gh_effect_create_begin_native_shutdown(effects) && !effects->native &&
     !r700_esp25_test_allocations(&pools));
   C(!gh_effect_esp25_buffers(effects, &v));

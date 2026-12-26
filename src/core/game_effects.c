@@ -296,6 +296,17 @@ static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kin
         gh_effect_status status=gh_game_effect_sweep_003062a8(&storage,&resource->release_esp,
             0,(int)kind,0,&s->frontier);
         if(status)return status;
+        if (kind == 0xcd && s->native) {
+          int borrowed;
+          status = gh_effect_create_source_has_live_refs(s, data.bytes, data.size, &borrowed);
+          if (status)
+            return status;
+          if (borrowed) {
+            status = gh_effect_om373_finish_bank_release(s, data);
+            if (status)
+              return status;
+          }
+        }
         if(kind==0xc8&&s->native){
             status=gh_effect_r603_c8_finish_bank_release(s,data);if(status)return status;
         }

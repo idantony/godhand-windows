@@ -31,7 +31,13 @@ static gh_game_event_status enemies(gh_event_clear_state*s,const gh_event_clear_
  while(s->index<v->count){uint32_t handle=rd((const uint8_t*)v->allocation.pointer+s->index*4);gh_title_player_view p={0};
   if(!b->object_view)return fail(&s->frontier,0x2908c0);gh_game_event_status e=b->object_view(b->context,handle,&p,&s->frontier);if(e)return e;
   if(!p.bytes||p.size<0x300)return GH_EVENT_BOUNDS;
-  if((p.bytes[0x2fe]|(unsigned)p.bytes[0x2ff]<<8)==0x364){if(!b->special_remove_00312708)return fail(&s->frontier,0x312708);e=b->special_remove_00312708(b->context,&s->frontier);if(e)return e;}
+  if ((p.bytes[0x2fe] | (unsigned)p.bytes[0x2ff] << 8) == 0x364) {
+    if (!b->special_remove_00312708)
+      return fail(&s->frontier, 0x312708);
+    e = b->special_remove_00312708(b->context, handle, &p, &s->frontier);
+    if (e)
+      return e;
+  }
   s->index++;
  }
  return GH_EVENT_OK;

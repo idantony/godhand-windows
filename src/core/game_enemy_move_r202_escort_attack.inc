@@ -24,6 +24,8 @@ static int r202_escort_attack_choice(const gh_enemy202_move*s,const uint8_t*p)
 
 static int escort_combo_clip(const gh_enemy202_move*s,const uint8_t*p,int second)
 {
- return (r202_escort_owner(s,p)||r203_em08_shared_owner(s,p))&&
+ return (r202_escort_owner(s,p)||r203_em08_shared_owner(s,p)||
+    (s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+     s->runtime.entry->object.view.bytes==p&&gh_r700_em24_recovery_binding(&s->runtime.motion->b)))&&
    gh_r202_escort_combo(s->runtime.motion->b.model,&s->runtime.entry->object.view,second);
 }

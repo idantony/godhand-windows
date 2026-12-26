@@ -283,8 +283,14 @@ static gh_actor_motion_status advance_escort_002289b8(gh_enemy202_move *s,uint8_
     const gh_title_player_view *actor=&runtime->entry->object.view;
     const gh_boot_work *work=runtime->entry->b.work;
     uint32_t pc=0;
-    if((!r202_escort_owner(s,p)&&!r203_em08_shared_owner(s,p))||!s->player||!runtime->hitareas||!runtime->bindings->canonical_rate)
-        return stop(s,0x2289b8,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int native24 = s->enemy && runtime->entry == &s->enemy->entry &&
+                         motion == &s->enemy->motion.motion && runtime->timers == &s->enemy->timers &&
+                         runtime->entry->object.view.bytes == p &&
+                         gh_r700_em24_recovery_binding(&motion->b) &&
+                         !invalid_registered_motion_witness(s) && positive_hp(p) && p[0x17c3] <= 1;
+    if ((!r202_escort_owner(s, p) && !r203_em08_shared_owner(s, p) && !native24) || !s->player ||
+        !runtime->hitareas || !runtime->bindings->canonical_rate)
+      return stop(s, 0x2289b8, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         const unsigned phase=p[0x2f6];
         if(half(p+0x2f4)!=0x2b00||phase>3||p[0x2f7])
@@ -311,7 +317,7 @@ static gh_actor_motion_status advance_escort_002289b8(gh_enemy202_move *s,uint8_
             p[0x1864]=0;
             stamp19_attack_parameters(p,20,second?3:0,0x37);
             gh_actor_motion_status rc=gh_actor_motion_call_open_parameters_002a8578(call,motion,&motion->b,
-                word(r->bytes+row),word(r->bytes+row+(heat==5?8:4)),0,second?1:3,0,1);
+                word(r->bytes+row),word(r->bytes+row+(heat==5?8:4)),0,second?1:3,native24?2u*p[0x17c3]:0,1);
             if(rc)return stop(s,call->frontier?call->frontier:0x2a8578,rc);
         }
         gh_actor_motion_status rc=gh_actor_motion_call_step_002a8578(call);

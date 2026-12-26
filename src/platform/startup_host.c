@@ -1483,6 +1483,13 @@ static gh_object_status event_release_sound_slot(void *context,int32_t slot,uint
     gh_object_sound_binding sound={&h->sound_control,h->voices};
     return gh_sound_object_slot_release_002cb340(&sound,slot,frontier);
 }
+static gh_game_event_status event_mark_364(void *context, uint32_t handle,
+                                           const gh_title_player_view *actor, uint32_t *frontier)
+{
+  gh_startup_host *h = context;
+  gh_game_services_status e = gh_game_services_event_mark_364(h->services, handle, actor, frontier);
+  return !e ? GH_EVENT_OK : e == GH_SERVICES_FRONTIER ? GH_EVENT_UNSUPPORTED : GH_EVENT_CALLEE;
+}
 static gh_game_event_status event_release_regular_enemies(void *context,uint32_t *frontier)
 {
     gh_startup_host *h=context;
@@ -1497,6 +1504,7 @@ static int event_clear_stage(void *context,gh_game_event*event,int*done)
     gh_event_clear_bindings b={.event=event,.config=&h->event_config,.init=&h->game_init,
         .pools=s.pools,.room_objects=s.room_objects,.player_abort=&abort,.object_view=event_object_view,.context=h,
         .player_clear_0012c418=event_player_clear,.release_sound_slot=event_release_sound_slot,
+        .special_remove_00312708=event_mark_364,
         .release_regular_enemies_002908c0=event_release_regular_enemies};
     gh_game_event_status e=gh_event_clear_00296818(&h->event_clear,&b,done);
     if(e)event->frontier=h->event_clear.frontier?h->event_clear.frontier:0x296818;

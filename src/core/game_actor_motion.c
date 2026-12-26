@@ -3,6 +3,7 @@
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_om371.h"
 #include "game_enemy_actor.h"
+#include "game_actor_motion_r102_take19_wall.h"
 #include "game_enemy_move.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_em60_heavy22.h"
@@ -598,13 +599,14 @@ int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
 
 int gh_actor_motion_registered_em00_wall_resource(const gh_actor_motion_bindings *b)
 {
- return registered_unarmed_resource(b,0x200,0,0x58c)&&live_charge_receiver(b);
+ return gh_r102_wall_resource(b)||(registered_unarmed_resource(b,0x200,0,0x58c)&&live_charge_receiver(b));
 }
 
 /* 271EB0 changes the selector while the recoil clip is still bound.
  * Once 2508D8 binds its own clip, validate that row for the next phase. */
 int gh_actor_motion_bound_em00_wall(const gh_actor_motion *motion)
 {
+ if(motion&&gh_r102_wall_resource(&motion->b))return gh_r102_wall_bound(motion);
  if(!motion||!gh_actor_motion_registered_em00_wall_resource(&motion->b))return 0;
  const uint8_t *p=motion->b.model->root.bytes;
  if(half(p+0x2f4)!=0x0401||p[0x2f7])return 0;
@@ -2873,6 +2875,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r700_em0d_counter_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em0d_hurt_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em24_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_em24_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_em24_0c_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_native_parameters(b,motion,candidate,start,blend,flags))return 1;
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em09_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3258,6 +3262,12 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     half(root+0x2fe)==0x201&&rd(root+0x564)==0x201&&half(root+0x2f4)==0x0600){
     return gh_actor_motion_r200_em01_approach_owner(b)&&!root[0x2f6]&&!root[0x2f7]&&
        !start&&blend==10&&flags==2u*root[0x17c3]&&motion==rd(b->resource+0xc0)&&candidate==rd(b->resource+0xc4);
+ }
+ if (gh_r102_wall_resource(b)) {
+   if ((root[0x2f6] != 2 && root[0x2f6] != 4) || start || blend != 3 || flags != 2u * root[0x17c3])
+     return 0;
+   const unsigned row = gh_r102_wall_row(b, root[0x2f6] == 4);
+   return motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
  }
  /* 2515DC/2519DC:250 uses its own four wall pairs, never default578. */
  if(root&&b->model->root.size>=0x17d0&&half(root+0x2fe)==0x203&&rd(root+0x564)==0x250&&

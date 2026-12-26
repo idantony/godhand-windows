@@ -398,8 +398,10 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
     const int held_b1=object->runtime_created&&object->runtime_kind==0x3b1&&!object->source.bytes&&
         b->work&&b->work->room==0x500;
     const int em11=gh_om3b8_parent(object)!=NULL;
-    const int dagger=(object->runtime_created&&object->runtime_kind==0x365&&!object->source.bytes&&b->work&&(b->work->room==0x202||b->work->room==0x206))||
-        (b->work&&b->work->room==0x704&&gh_om_r704_37e_resource(object));
+    const int dagger =
+        (object->runtime_created && object->runtime_kind == 0x365 && !object->source.bytes && b->work &&
+         (b->work->room == 0x202 || b->work->room == 0x206 || b->work->room == 0x700)) ||
+        (b->work && b->work->room == 0x704 && gh_om_r704_37e_resource(object));
     const int r506 = gh_om_r506_37a_resource(object);
     const int ev7b=gh_om_ev7b_36e_resource(object);
     const int native36a=b->work&&b->work->room==0x700&&gh_om_r700_36a_resource(object);
@@ -1381,17 +1383,30 @@ static int r202_dagger_source(const gh_enemy_entry *e,unsigned part)
 
  if(!e||(part!=10&&part!=16))return 0;
  const gh_actor_model *model=&e->initialize.model.model;
- if(!gh_r202_escort_model(model,&e->object.view)||!model->motion_owner||e->resource.file_extent<0x163c)return 0;
+ if (!model->motion_owner || e->resource.file_extent < 0x163c)
+   return 0;
+ const int native0c = gh_r700_em24_0c_owner(&model->motion_owner->b) &&
+                      model->motion_owner->b.model == model && model->enemy_entry == e &&
+                      word(e->object.view.bytes + 0x2f4) == 0x70c00;
+ if (!gh_r202_escort_model(model, &e->object.view) && !native0c)
+   return 0;
  const gh_actor_motion *m=model->motion_owner;const uint8_t *p=e->object.view.bytes,*r=e->resource.bytes;
  const int thrown11=half(p+0x2f4)==0x1100&&p[0x2f6]==3&&!p[0x2f7]&&p[0x1864]==1&&(half(p+0x3ac)&3u);
  if(thrown11&&e->resource.file_extent<0x1670)return 0;
- const int admitted=(thrown11||(half(p+0x2f4)==0xc00&&p[0x2f6]==7&&!p[0x2f7]&&(half(p+0x3ac)&(part==10?1u:2u))))&&
-  !p[0x17c3]&&!word(p+0x6ec)&&!word(p+0x6f0)&&(int16_t)half(p+0x54a)>0&&
-  m->bound&&m->complete&&m->sequence_valid&&m->b.model==model&&m->b.resource==r&&
-  m->b.resource_bytes==e->resource.file_extent&&m->motion.bytes==r&&m->motion.size==e->resource.file_extent&&
-  m->motion.offset==word(r+(thrown11?0x1668:0x1634))&&m->sequence_offset==word(r+(thrown11?0x166c:0x1638))&&!m->start_frame_bits&&
-  m->blend_frames==3&&!m->flags&&gh_actor_motion_matches_enemy_call(e,m,0,1,0)&&!m->sequence_stage&&!m->sequence_pending&&
-  !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&!m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known;
+ const int admitted =
+     (thrown11 || (half(p + 0x2f4) == 0xc00 && p[0x2f6] == 7 && !p[0x2f7] &&
+                   (half(p + 0x3ac) & (part == 10 ? 1u : 2u)))) &&
+     (!p[0x17c3] || (native0c && !thrown11 && p[0x17c3] == 1)) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+     (int16_t)half(p + 0x54a) > 0 && m->bound && m->complete && m->sequence_valid && m->b.model == model &&
+     m->b.resource == r && m->b.resource_bytes == e->resource.file_extent && m->motion.bytes == r &&
+     m->motion.size == e->resource.file_extent &&
+     m->motion.offset == word(r + (thrown11 ? 0x1668 : 0x1634)) &&
+     m->sequence_offset == word(r + (thrown11 ? 0x166c : 0x1638)) && !m->start_frame_bits &&
+     m->blend_frames == 3 && m->flags == (native0c ? 2u * p[0x17c3] : 0u) &&
+     gh_actor_motion_matches_enemy_call(e, m, native0c ? 2 : 0, 1, 0) && !m->sequence_stage &&
+     !m->sequence_pending && !m->b.borrowed_resource_owner && !m->b.borrowed_resource_entry &&
+     !m->b.borrowed_resource_pools && !m->b.borrowed_resource_handle &&
+     !m->b.borrowed_resource_snapshot_known;
  if(!admitted||!isfinite(m->sequence_time)||!isfinite(m->sequence_window)||m->sequence_time<0||m->sequence_window<=0||
     m->sequence_offset>e->resource.file_extent||e->resource.file_extent-m->sequence_offset<0x20)return 0;
  const uint8_t *seq=r+m->sequence_offset;const unsigned count=half(seq+0x12),offset=half(seq+0x10);
@@ -1575,7 +1590,7 @@ const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *model,const gh
 {
  if(factory)*factory=NULL;
  if (!model || model->native_identity != model || !model->ready || !model->parts_ready || !model->pools ||
-     !model->work || (model->work->room!=0x202&&model->work->room!=0x206&&model->work->room!=0x704))return NULL;
+     !model->work || (model->work->room!=0x202&&model->work->room!=0x206&&model->work->room!=0x704&&model->work->room!=0x700))return NULL;
  const gh_room_pools *pools=model->pools;if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
  for(size_t i=0;i<pools->object_slots;i++){
   const gh_room_object_binding *binding=pools->objects+i;void *same=NULL;
@@ -1602,7 +1617,7 @@ const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *model,const gh
 /* A thrown knife owns its Give independently of the throwing escort. */
 int gh_om_r202_dagger_give(const gh_room_pools *pools,const gh_boot_work *work,const gh_title_player_view *source)
 {
- if(!pools||!pools->initialized||!work||(work->room!=0x202&&work->room!=0x206&&work->room!=0x704)||!source||!pools->objects||
+ if(!pools||!pools->initialized||!work||(work->room!=0x202&&work->room!=0x206&&work->room!=0x704&&work->room!=0x700)||!source||!pools->objects||
     pools->object_slots>pools->object_capacity)return 0;
  for(size_t i=0;i<pools->object_slots;i++){
   const gh_room_object_binding *slot=pools->objects+i;

@@ -16,6 +16,7 @@
 #include "game_actor_motion_r203_shield_hold.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r102_take19_wall.h"
 #include "game_actor_motion_r501_combat.h"
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r806_phase8d.h"
@@ -145,6 +146,8 @@ struct voice {
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_em0a_recovery,sequence_local_slide;
  uint8_t sequence_heavy_turn,sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
+ uint8_t sequence_r102_wall;
+ uint32_t r102_wall_handle;
  uint8_t sequence_em15_combo,sequence_md0_combo5,sequence_boss_local4;
  uint8_t sequence_arena_wall,sequence_r104_wall,sequence_late_wall;
  uint8_t sequence_transform_wall,sequence_transform_ranged;
@@ -4033,9 +4036,12 @@ static int r801_wait_finite(const struct voice *v,const uint8_t *sample)
 #include "se_voice_r704_player_hold.inc"
 static int em0f_player0c_sound_live(const struct voice *,const uint8_t *,size_t);
 #include "se_voice_r700_player37.inc"
+static int r102_wall_sequence_live(const struct voice *v);
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+ if(v->sequence_r102_wall)return r102_wall_sequence_live(v)&&
+    data==v->sequence_resource&&bytes==4681920u;
  if(v->registered_r700_player37)return r700_player37_voice_live(s,v,data,bytes);
   if (v->registered_r204_3b7_room_cue) {
     const gh_enemy_entry *e = v->model ? v->model->enemy_entry : NULL;
@@ -5360,6 +5366,23 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_r803_em44_melee.inc"
 #include "game_actor_motion_late19_recoil.h"
 #include "game_actor_motion_r702_take19_wall.h"
+/* A captured wall sound owns its immutable actor/resource receipt, not
+ *the later0401 phase, HP, weapon or C1. Marked actors retain the same
+ *registered object until their normal voice/effect quiescence. */
+static int r102_wall_sequence_live(const struct voice *v)
+{
+  const gh_actor_model *m = v->model;
+  if (!v->sequence_r102_wall || !v->source_owner || v->part_index != -1 || !v->finite_source_known ||
+      !v->r102_wall_handle || !m || !m->enemy_entry || !m->work || m->work->room != 0x102)
+    return 0;
+  const gh_enemy_entry *e = m->enemy_entry;
+  return m == &e->initialize.model.model && e->handle == v->r102_wall_handle && e->b.work == m->work &&
+         e->request.object_kind == 0x202 && e->request.dependency_kind == 0x200 &&
+         !e->request.dependency_flags && !e->initialize.model.occurrence &&
+         (gh_enemy_entry_model_has_registered_resource(m) || gh_enemy_entry_model_has_marked_resource(m)) &&
+         e->resource.bytes == v->sequence_resource && e->resource.file_extent == 4681920u &&
+         same_finite_source(&e->resource.source, &v->finite_source);
+}
 static int late_wall_sequence_live(const struct voice *v)
 {
   const gh_actor_model *m = v->model;
@@ -6565,7 +6588,9 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
 {
  if(!v->source_owner||bank||program!=180||v->requested_bank||v->requested_program!=180||
     v->part_index!=-1||w(p)!=0x00b40000u)return 0;
- if(v->sequence_late_wall){
+ if(v->sequence_r102_wall){
+  if(!v->sequence_landing_impact||!r102_wall_sequence_live(v))return 0;
+ }else if(v->sequence_late_wall){
   if(!v->sequence_landing_impact||!late_wall_sequence_live(v))return 0;
  }else if(v->sequence_r104_wall){
   if(!v->sequence_landing_impact||!r104_wall_sequence_live(v))return 0;
@@ -9072,6 +9097,7 @@ static int core_grab_sequence(const struct voice *v)
     motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
     gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset)&&
     p_actor[0x2f6]==3;
+ if(v->sequence_r102_wall&&!r102_wall_sequence_live(v))return 0;
  if(v->sequence_late_wall&&!late_wall_sequence_live(v))return 0;
  if(v->sequence_r104_wall&&!r104_wall_sequence_live(v))return 0;
  if(v->sequence_transform_wall&&!transform_sequence_live(v))return 0;
@@ -9244,13 +9270,45 @@ static int r700_native_take19_critical_birth(const struct voice *v)
          w(p + 0x17a8) >= 20 && h(p + 0x17ca) == 10 && w(p + 0x54c) == 0x40400000u && m->bound &&
          m->complete && m->sequence_valid && gh_actor_motion_matches_enemy_call(e, m, 0x42u, 1, 0);
 }
+/* 271D5C/271DF4 are direct calls from the already paid default-MD0
+ * Give19. Capture once at issue; the common critical_resource receipt keeps
+ * CORE01 AFD26/27 and CORE121 valid across pending setup and C1 replacement. */
+static int r102_combo19_critical_birth(const struct voice *v)
+{
+  const gh_actor_model *model = v ? v->model : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  const gh_motion_sound_request *q = v ? (const gh_motion_sound_request *)v->request_key : NULL;
+  if (!e || !m || !s || !q || !v->direct_request || !v->source_owner || v->part_index != -1 ||
+      v->requested_bank || (v->requested_program != 1 && v->requested_program != 0x121) || !s->enemy ||
+      &s->enemy->entry != e || s->runtime.entry != e || s->runtime.motion != m ||
+      s->runtime.hitareas != &s->enemy->hitareas || m->b.model != model || s->stage != 2 ||
+      s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->damage.reacted ||
+      s->damage.effect != 0x19 || !s->player || !gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player) ||
+      q->model != model || q->actor != &e->object.view || q->bank || q->program != v->requested_program ||
+      q->part || q->other_actor || q->argument7 || q->argument8 || q->sequence_owner ||
+      q->sequence_record_index || q->sequence_surface)
+    return 0;
+  for (unsigned i = 0; i < sizeof(q->sequence_record); ++i)
+    if (q->sequence_record[i])
+      return 0;
+  const uint8_t *p = model->root.bytes;
+  return h(p + 0x2f4) == 0x301u && (h(p + 0x3ac) & 0x100u) && !p[0x2f6] && !p[0x2f7] &&
+         w(p + 0x17b4) == 20 && h(p + 0x17ca) == 10 && w(p + 0x54c) == 0x40400000u && w(p + 0x17a4) >= 20 &&
+         w(p + 0x17a8) >= 20;
+}
+
 static int registered_critical_birth(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
- if(r700_native_take19_critical_birth(v)||registered_r104_lethal_critical(v)||r702_take19_critical_birth(v)||r803_surviving_amplified_critical(v))return 1;
+ if (r102_combo19_critical_birth(v) || r700_native_take19_critical_birth(v) ||
+     registered_r104_lethal_critical(v) || r702_take19_critical_birth(v) ||
+     r803_surviving_amplified_critical(v))
+   return 1;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
  if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m)||gh_enemy_r302_critical_post(m)||
     (r103_em0a_voice_actor(v)&&(gh_enemy_md2_charge_critical_post(m)||gh_enemy_md2_heat_critical_post(m))))return 1;
@@ -11710,7 +11768,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     const int late = !bank && origin->model == model && birth_source_known &&
                      h(wall->pending_sound.sequence_record) == 1 &&
                      (gh_late19_bound_wall(wall)||gh_r702_19_bound_wall(wall));
-    if (transform || arena || north || r104 || late || gh_actor_motion_bound_em00_wall(wall)) {
+    const int r102 =
+        !bank && origin->model == model && birth_source_known && key == &wall->pending_sound &&
+        origin->program == program && gh_r102_wall_bound(wall) &&
+        !memcmp(wall->pending_sound.sequence_record, (const uint8_t[12]){1, 0, (uint8_t)program}, 12);
+    if (transform || arena || north || r104 || late || r102 || gh_actor_motion_bound_em00_wall(wall)) {
+      v->sequence_r102_wall = (uint8_t)r102;
+      if (r102)
+        v->r102_wall_handle = model->enemy_entry->handle;
       v->sequence_late_wall = (uint8_t)late;
       v->sequence_r104_wall = (uint8_t)r104;
       v->sequence_arena_wall = (uint8_t)arena;

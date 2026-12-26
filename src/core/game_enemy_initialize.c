@@ -284,6 +284,8 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
      (gh_effect_create_source_has_live_refs(s->effects, s->effect_bank.bytes, s->effect_bank.size,
                                             &borrowed) ||
       (borrowed && !(r506_shared_6f_bank_reference(s) ||
+                     (s->request.object_kind==0x276 && s->request.dependency_kind==0x276 &&
+                      gh_effect_om373_bank_release_is_bound(s->effects,s->effect_bank)) ||
                      (s->request.object_kind == 0x213 &&
                       (s->request.dependency_kind == 0x213 || s->request.dependency_kind == 0x217 ||
                        s->request.dependency_kind == 0x20e) &&

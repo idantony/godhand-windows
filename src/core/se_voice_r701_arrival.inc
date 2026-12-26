@@ -142,8 +142,8 @@ static int r700_wave_recovery_voice(const struct voice *v, const gh_sequence_sou
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned state = h(p + 0x2f4);
-  if ((state != 0x6b00 && state != 0x6c00) || p[0x2f6] != 1 || p[0x2f7] || p[0x17c3] ||
-      m->start_frame_bits || m->blend_frames != 10 || m->flags ||
+  if ((state != 0x6b00 && state != 0x6c00) || p[0x2f6] != 1 || p[0x2f7] || p[0x17c3] > 1 ||
+      m->start_frame_bits || m->blend_frames != 10 || m->flags != 2u*p[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
     return 0;
   unsigned row = 0;
@@ -152,7 +152,7 @@ static int r700_wave_recovery_voice(const struct voice *v, const gh_sequence_sou
       row = candidate;
       break;
     }
-  if (!row || (state == 0x6b00 && row != 0xf94))
+  if (!row || ((state == 0x6b00 || p[0x17c3]) && row != 0xf94))
     return 0;
   int32_t bank = -1;
   if (!e->b.banks || gh_enemy_se_resolve_002cb418(e->b.banks, dep, &bank) || bank != v->requested_bank)

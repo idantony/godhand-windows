@@ -1,6 +1,7 @@
 #ifndef GH_ACTOR_MOTION_R701_EM26_H
 #define GH_ACTOR_MOTION_R701_EM26_H
 #include "game_actor_motion_r702_native.h"
+#include "game_enemy_r700_wall_debit.h"
 static inline int gh_r701_em26_resource(const gh_actor_motion_bindings *b)
 {
   const gh_actor_model *m = b ? b->model : NULL;
@@ -131,6 +132,23 @@ static inline int gh_em0f_hold4f_binding(const gh_actor_motion_bindings *b)
   return !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) && !gh_r702_word(p + 0x6ec) &&
          !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
 }
+/* 257948 issues the same mirrored get-up after a direct recoil
+ * and after the wall tail. The move checks the retained hit and wall
+ * receipts before issuing C1. Recheck the visible operands here. */
+static inline int gh_r700_em0f_getup_paid(const gh_actor_motion_bindings *b)
+{
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned hp = gh_r702_word(p + 0x548) >> 16;
+  const unsigned before = gh_r702_word(p + 0x17ac);
+  const unsigned power = gh_r702_word(p + 0x17b4);
+  if (gh_r702_word(p + 0x564) != 0x20f || !hp || power != 10)
+    return 0;
+  if (before == hp + power)
+    return 1;
+  const unsigned wall = gh_r700_wall_debit(((const uint8_t *)b->work)[0x5b1]);
+  return wall && before == hp + power + wall && before <= (gh_r702_word(p + 0x548) & 0xffffu) &&
+         gh_r702_word(p + 0x17a4) >= power && gh_r702_word(p + 0x17a8) >= power;
+}
 static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
@@ -152,9 +170,7 @@ static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, siz
       return gh_r702_pair(b, mot, seq, 0xf24) || gh_r702_pair(b, mot, seq, 0xf2c);
     if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x0d01 && !p[0x2f7] && p[0x2f6] <= 1 && p[0x17c3] <= 1 &&
         (!p[0x17c3] || gh_r700_em26_attack_resource(b) ||
-         (gh_r702_word(p + 0x564) == 0x20f && (gh_r702_word(p + 0x548) >> 16) > 0 &&
-          gh_r702_word(p + 0x17b4) == 10 &&
-          gh_r702_word(p + 0x17ac) == (gh_r702_word(p + 0x548) >> 16) + 10u)) &&
+         gh_r700_em0f_getup_paid(b)) &&
         !start && blend == 10 && flags == 2u * p[0x17c3])
       return gh_r702_pair(b, mot, seq, (gh_r702_word(p + 0x3ac) & 0x200u) ? 0xf34 : 0xf3c);
   }

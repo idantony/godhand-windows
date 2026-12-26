@@ -541,7 +541,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int paper=kind==0x376&&gh_om376_paper_room_supported(room);
  const int room_weapon=(kind==0x363&&room==0x102)||(kind==0x3b1&&room==0x500);
  const int r202_dagger =
-     (kind == 0x365 && (room == 0x202 || room == 0x206)) || (kind == 0x37a && room == 0x506);
+     (kind == 0x365 && (room == 0x202 || room == 0x206 || room == 0x700)) || (kind == 0x37a && room == 0x506);
  if (kind == 0x37a && room == 0x506) {
    gh_object_view v = {0};
    if (gh_game_objects_find(f->bindings.room_objects, kind, &v) || v.file_extent != 61952 ||
@@ -1005,7 +1005,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_mount_001a7820(gh_om_
 gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om_factory *f,gh_om_object *o)
 {
  if(!f||!f->bound||!o||!o->runtime_created||(o->runtime_kind!=0x376&&o->runtime_kind!=0x363&&
-    !(o->runtime_kind==0x365&&f->bindings.work&&(f->bindings.work->room==0x202||f->bindings.work->room==0x206))&&
+    !(o->runtime_kind==0x365&&f->bindings.work&&(f->bindings.work->room==0x202||f->bindings.work->room==0x206||f->bindings.work->room==0x700))&&
     !gh_om_r506_37a_resource(o)&&!gh_om_r700_373_resource(o)&&!gh_om_r700_36a_resource(o)&&!gh_om_ev7b_36e_resource(o)&&
     !(f->bindings.work&&f->bindings.work->room==0x704&&gh_om_r704_37e_resource(o))&&
     !gh_om3b8_parent(o)&&

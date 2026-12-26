@@ -45,8 +45,11 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
     return 1;
   const gh_enemy_entry *e = model->enemy_entry;
   const uint8_t *r = e->resource.bytes, *p = model->root.bytes;
+  /* 23A094 binds the paired hold without the preceding 239EF4
+   * approach mirror. The attack and approach still use 276468. */
+  const unsigned expected_flags = h(p + 0x2f4) == 0x6400 ? 0u : 2u * p[0x17c3];
   if (!gh_r700_wave_walk_binding(&m->b) || p[0x17c3] > 1 || p[0x2f7] || m->start_frame_bits ||
-      m->flags != 2u * p[0x17c3])
+      m->flags != expected_flags)
     return 0;
   unsigned expected = 12;
   if (h(p + 0x2f4) == 0x1500 && p[0x2f6] == 1) {

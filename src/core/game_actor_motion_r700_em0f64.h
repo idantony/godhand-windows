@@ -8,6 +8,16 @@ static inline int gh_r700_em0f64_lender(const gh_enemy_entry *e, const gh_boot_w
          m->motion_owner->b.model == m && gh_r700_wave_walk_binding(&m->motion_owner->b) &&
          gh_r702_word(m->root.bytes + 0x564) == 0x20f;
 }
+/* 239EF4 calls 276468 for the last approach. Only the subsequent
+ * 23A094 paired hold passes zero flags unconditionally. */
+static inline int gh_r700_em0f64_approach(const gh_enemy_entry *e, const gh_actor_motion *m)
+{
+  if (!m || !gh_r700_em0f64_lender(e, m->b.work) || !gh_actor_motion_matches_enemy_call(e, m, 2, 0, 0))
+    return 0;
+  const uint8_t *p = e->object.view.bytes;
+  return p[0x17c3] <= 1 && m->flags == 2u * p[0x17c3] && m->blend_frames == 3 &&
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x104c) && m->motion.frames == 36;
+}
 static inline int gh_r700_em0f64_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                             uint32_t start, unsigned blend, uint16_t flags)
 {

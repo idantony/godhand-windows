@@ -65,6 +65,7 @@ static int ev6c_release_est(const gh_game_effects *,unsigned,gh_effect_view,cons
 #include "game_om31f.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_actor.h"
+#include "game_actor_motion_r102_take19_wall.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_2a2.h"
 #include "game_actor_motion.h"
@@ -139,6 +140,7 @@ typedef struct {
   uint8_t ambient_member, cleanup_stage, street_grab, arena_md2_recoil;
   uint8_t retired_event40_radial; /* Minted only after the complete Quit borrow audit. */
   gh_object_source_witness recoil_source;
+  uint32_t r102_wall_handle; /* Issued wall EST owner identity. */
   uint8_t r703_attack, r302_attack, r202_run, r203_evade_member;
   burst_owner r203_owner;
   uint8_t r801_ab_member;
@@ -221,6 +223,8 @@ struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*
  /* EM11 owns two 69:4 and five 69:9 templates. Event clear may unpin
   * their DAT one frame before the stopped emitters set the pause mask. */
  uint8_t em11_retiring_known,em11_retiring[7][0x2f0];
+ uint8_t om373_retiring[4][0x2f0];
+ uint8_t om364_retiring[4][0x2f0];
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
 static int r103_em0a_effect_actor(const gh_title_player_view *actor);
 static unsigned r200_attack_rows(unsigned);
@@ -1029,7 +1033,9 @@ static int transform_root_source(const gh_actor_model *model,const gh_effect_cre
 {
  if(!request||request->bank!=0x58||request->mode!=-1||request->selector!=-1||!model)return 0;
  const gh_actor_motion *motion=model->motion_owner;
- if((motion&&motion->b.model==model&&gh_r702_19_bound_wall(motion)&&
+ if((motion&&motion->b.model==model&&gh_r102_wall_bound(motion)&&
+     request->actor==&model->enemy_entry->object.view)||
+    (motion&&motion->b.model==model&&gh_r702_19_bound_wall(motion)&&
      request->actor==&model->enemy_entry->object.view)||
     (late19_wall_effect_owner(model,request->actor)&&motion&&motion->b.model==model&&gh_late19_bound_wall(motion))||
     (street_md2_root_owner(model,request->actor)&&motion&&motion->b.model==model&&
@@ -7285,6 +7291,14 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    e->native->slots[slot].arena_md2_recoil = 4;
    e->native->slots[slot].recoil_source = b->model->enemy_entry->resource.source;
  }
+ if (c->configuration_death_part_zero == 3 && c->request.bank == 0x58 &&
+     (c->request.index == 1 || c->request.index == 2) && c->request.mode == -1 &&
+     c->request.selector == -1 && b->model && b->model->motion_owner &&
+     gh_r102_wall_bound(b->model->motion_owner) && actor == &b->model->enemy_entry->object.view) {
+   e->native->slots[slot].arena_md2_recoil = 5;
+   e->native->slots[slot].r102_wall_handle = b->model->enemy_entry->handle;
+   e->native->slots[slot].recoil_source = b->model->enemy_entry->resource.source;
+ }
  if(c->configuration_death_part_zero==2&&c->request.bank==0x58&&
     (c->request.index==4||c->request.index==8)&&!c->request.mode&&c->request.selector==-1&&
     (r103_md2_exhaustion_recoil_birth(b->model,actor)||r804_recoil_effect_birth(b->model,actor))){
@@ -9510,6 +9524,28 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
 /* Once published, the EST row stays bound to this model across C1 changes. */
 /* Issued original58:1 wall-root particles retain their actual R702
  * source generation after the native wall C1 advances into death. */
+/* Issued row/creator serial and original resource epoch survive later C1/HP changes. */
+static int r102_wall_root_issued(const gh_effect_emitter_view *v)
+{
+  if (!v || !v->model || !v->model->enemy_entry || !v->actor ||
+      v->actor != &v->model->enemy_entry->object.view || v->model->root.bytes != v->actor->bytes ||
+      v->model->part_count != 30 ||
+      (!gh_enemy_entry_model_has_registered_resource(v->model) &&
+       !gh_enemy_entry_model_has_marked_resource(v->model)))
+    return 0;
+  const gh_enemy_entry *e = v->model->enemy_entry;
+  const emitter_metadata *m = emitter_creator_record(v);
+  if (!m || m->arena_md2_recoil != 5 || m->model != v->model || m->actor != v->actor ||
+      m->selector != v->selector || !m->r102_wall_handle || m->r102_wall_handle != e->handle ||
+      e->request.object_kind != 0x202 || e->request.dependency_kind != 0x200 ||
+      e->request.dependency_flags || e->initialize.model.occurrence || e->resource.file_extent != 4681920u)
+    return 0;
+  const gh_object_source_witness *a = &m->recoil_source, *b = &e->resource.source;
+  return a->owner && a->owner == b->owner && a->owner_identity == b->owner_identity &&
+         a->generation == b->generation && a->bytes == b->bytes && a->size == b->size &&
+         a->kind == b->kind &&
+         !gh_game_objects_validate_source(a->owner, a, e->resource.bytes, e->resource.file_extent);
+}
 static int r702_wall_root_issued(const gh_effect_emitter_view *v)
 {
   if (!v || !v->model || !v->actor || !v->model->motion_owner ||
@@ -9537,7 +9573,7 @@ static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index
     v->actor!=v->selector||(!transform_recoil_effect_owner(v->model,v->actor,0)&&
        !registered_twin_effect_actor(v->model,v->actor)&&
        !registered_arena_wall_owner(v->model,v->actor)&&!registered_r104_wall_owner(v->model,v->actor)&&
-       !late19_wall_effect_owner(v->model,v->actor)&&!r702_wall_root_issued(v)&&
+       !late19_wall_effect_owner(v->model,v->actor)&&!r702_wall_root_issued(v)&&!r102_wall_root_issued(v)&&
        !street_md2_root_owner(v->model,v->actor)&&
        !north_recoil_owner(v->model,v->actor,0)&&
        !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||
@@ -10767,6 +10803,19 @@ static int street_aura_marked(const burst_owner *owner,const gh_object_source_wi
     (int16_t)h(p+0x54a)>0&&(w(p+0x250)&0x80000002u)==0x80000002u;
 }
 
+static int retiring_projectile_row(const struct gh_effect_native *n, const uint8_t *row,
+                                   const uint8_t *payload)
+{
+  const uint32_t tag = w(payload + 0x18c), mode = w(payload + 0x110);
+  for (unsigned i = 0; i < 4; i++) {
+    if (tag == 0x1a00cdu && mode == 8 && row == n->om373_retiring[i])
+      return 1;
+    if (tag == 0x50058u && mode == 7 && row == n->om364_retiring[i])
+      return 1;
+  }
+  return 0;
+}
+
 gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned slot,gh_effect_emitter_view*out){
  if(!s||!out||slot>=256||!s->native||s->native->owner!=s)return GH_EFFECT_ARGUMENT;
  const struct gh_effect_native *n = s->native;
@@ -10802,11 +10851,14 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
   /* 300628 consumes pause before destroy. Only a slot detached in
    * the pause pass can be waiting for its destroy bit. */
   const uint8_t *payload=n->emitters+(size_t)slot*0x260;
-  if(m->actor||m->selector||m->model||m->first_esp_child!=-1||
-     (!(w(n->emitters+0x26040+(slot>>5)*4)&mask)&&
-      !(m->cleanup_stage==2&&(w(n->emitters+0x26020+(slot>>5)*4)&mask)))||
-     w(payload+0xf0)!=0x44fd58u||!(w(payload+0x114)&0x40000000u)||
-     w(payload+4)||w(payload+8)||w(payload+0x10))return GH_EFFECT_UNSUPPORTED;
+  if (m->actor || m->selector || m->model || m->first_esp_child != -1 ||
+      (m->cleanup_stage == 3
+           ? !retiring_projectile_row(n, m->record, payload)
+           : (!(w(n->emitters + 0x26040 + (slot >> 5) * 4) & mask) &&
+              !(m->cleanup_stage == 2 && (w(n->emitters + 0x26020 + (slot >> 5) * 4) & mask)))) ||
+      w(payload + 0xf0) != 0x44fd58u || !(w(payload + 0x114) & 0x40000000u) || w(payload + 4) ||
+      w(payload + 8) || w(payload + 0x10))
+    return GH_EFFECT_UNSUPPORTED;
  }else if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
  uint8_t *payload=n->emitters+(size_t)slot*0x260;
@@ -14800,8 +14852,34 @@ static int r700_om364_retiring_actor(const gh_game_effects *e, const gh_title_pl
   }
   return 0;
 }
-gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effects,
- const gh_title_player_view *actor)
+/* Stop and unlink are complete. Keep the flags read by 300628 and the
+ * native 2FBE28 destructor state until the next ordinary Effects passes. */
+static void defer_projectile_emitter(emitter_metadata *m, uint8_t *row)
+{
+  memcpy(row, m->record, 0x2f0);
+  *m = (emitter_metadata){.serial = m->serial,
+                          .associated = 1,
+                          .initialized = 1,
+                          .first_esp_child = -1,
+                          .record = row,
+                          .cleanup_stage = 3};
+}
+static void defer_projectile_particle(esp_metadata *m)
+{
+  /* ESP09 owns its arena history until the deferred 2FBE28
+     * destructor. These allocations are independent of the source object. */
+  *m = (esp_metadata){.serial = m->serial,
+                      .associated = 1,
+                      .initialized = 1,
+                      .type = m->type,
+                      .parent_emitter = -1,
+                      .previous = -1,
+                      .next = -1,
+                      .trail_pools = m->trail_pools,
+                      .trail = {m->trail[0], m->trail[1], m->trail[2], m->trail[3]}};
+}
+static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_player_view *actor,
+                                      int defer_fuse)
 {
  if(!effects||!effects->native||effects->native->owner!=effects||!actor||!actor->bytes||
     actor->size<0x300||(w(actor->bytes+0x250)&0xe0000000u)!=0xe0000000u)
@@ -14984,6 +15062,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
                            r603_short_carrier(view.model, actor) &&
                            gh_effect_em00_attack_emitter_is_bound(&view);
   const int fuse364 = om364 && stopped_om364_fuse(effects, &view, actor);
+  if (defer_fuse && (!fuse364 || w(view.payload+0x10))) return GH_EFFECT_UNSUPPORTED;
   if (om364 && !fuse364)
     return GH_EFFECT_UNSUPPORTED;
   const int pillar = (kind >= 0x403 && kind <= 0x405) && om_effect_pair(view.actor, view.selector, actor) &&
@@ -15155,6 +15234,30 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
    return GH_EFFECT_UNSUPPORTED;
   particles[particle_count++]=i;
  }
+ if (defer_fuse) {
+   /* State4 event clear, unlike State5, can tick Effects again before reset.
+    * Validate all rows and arena references before relinquishing the actor. */
+   gh_effect_view est;
+   if (!om364 || !emitter_count || gh_effect_est_at_00306030(effects, 0x58, 5, &est))
+     return GH_EFFECT_UNSUPPORTED;
+   for (unsigned j = 0; j < particle_count; j++) {
+     const esp_metadata *m = native->esps + particles[j];
+     if (m->light_part || m->heat.pools ||
+         (m->type == 9
+              ? (!m->trail_pools || !m->trail[0].pointer || !m->trail[1].pointer || !m->trail[2].pointer)
+              : m->trail_pools != NULL))
+       return GH_EFFECT_UNSUPPORTED;
+   }
+   for (unsigned j = 0; j < emitter_count; j++) {
+     emitter_metadata *m = native->slots + emitters[j];
+     /* stopped_om364_fuse proved the exact four-row span and alignment. */
+     unsigned row = (unsigned)((m->record - (est.bytes + 16)) / 0x2f0);
+     defer_projectile_emitter(m, native->om364_retiring[row]);
+   }
+   for (unsigned j = 0; j < particle_count; j++)
+     defer_projectile_particle(native->esps + particles[j]);
+   return GH_EFFECT_OK;
+ }
  /* 305B90 has already stopped the emitter and unlinked its particles.
   * State5 clears original arena 754240 wholesale. Release the paused
   * trails' native allocations before that bounded arena is destroyed. */
@@ -15274,6 +15377,24 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
 /* After the final destruction bit, 300628 calls 3028E8 directly.
  * Its stopped type-0 emitter still needs its own payload and EST row,
  * but it does not read the attached actor or model again. */
+gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effects,
+                                                          const gh_title_player_view *actor)
+{
+  return quiesce_actor(effects, actor, 0);
+}
+
+gh_effect_status gh_effect_om364_finish_fuse(gh_game_effects *e, const gh_title_player_view *actor)
+{
+  int borrowed;
+  if (gh_effect_create_actor_has_live_refs(e, actor, &borrowed))
+    return GH_EFFECT_ARGUMENT;
+  if (!borrowed)
+    return GH_EFFECT_OK;
+  if (!r700_om364_retiring_actor(e, actor))
+    return GH_EFFECT_UNSUPPORTED;
+  return quiesce_actor(e, actor, 1);
+}
+
 static void detach_destroying_emitters(struct gh_effect_native *n,
  const gh_title_player_view *actor)
 {
@@ -15436,6 +15557,33 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    return gh_effect_create_quiesce_actor_room_exit(e, actor);
  detach_destroying_emitters(n,actor);
  gh_effect_status r406=detach_r406_event_sprites(e,actor);if(r406)return r406;
+ /* 2908C0 can unpublish the grenade thrower while his 58:5D
+  * sprites are still moving. They are independent of the stopped
+  * emitter, and own a CORE row. Keep the final display inputs for
+  * their remaining lifetime without consulting a recycled slot. */
+ if (em0f_route_effect_room(actor) == 0x700 && (w(actor->bytes + 0x250) & 0xe0000000u) == 0xe0000000u) {
+   for (unsigned i = 0; i < 1024; i++) {
+     esp_metadata *m = n->esps + i;
+     if (m->actor != actor || m->selector != actor || !m->associated || !m->initialized || m->quiesced ||
+         !m->emitter_serial || m->emitter_slot >= 256 || m->type != 0x1a || m->parent_emitter != -1 ||
+         m->parent_serial || m->previous != -1 || m->next != -1 || m->heat.pools || m->trail_pools ||
+         !m->target120_known_null)
+       continue;
+     gh_effect_esp_view v;
+     if (gh_effect_create_esp_at(e, i, &v) || w(v.payload + 0x23a) != 0x005d0058u ||
+         !stopped_wave_dust(e, &v, actor))
+       continue;
+     const uint8_t *p = v.payload;
+     if (w(p + 0xf0) != 0x44f270u || w(p + 4) || w(p + 8) || w(p + 12) || w(p + 16) || w(p + 0x114) ||
+         w(p + 0x120) || (w(p + 0x11c) & 0x80u))
+       continue;
+     if (!retain_actor_display(m, actor->bytes))
+       return GH_EFFECT_UNSUPPORTED;
+     m->heat_model = NULL;
+     m->light_part = NULL;
+     m->source = (gh_object_source_witness){0};
+   }
+ }
  /* ReleaseEmAll/290770 can retire a still-living EM76 during the intro,
   * before the State5 room-exit pass. Detach only genuine5C world ESP1A
   * children whose native part/target/list links have already ended. */
@@ -16454,3 +16602,4 @@ gh_effect_status gh_effect_create_source_has_live_refs(const gh_game_effects*e,
 }
 
 #include "game_effect_em11_retire.inc"
+#include "game_effect_om373_retire.inc"
