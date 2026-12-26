@@ -14003,6 +14003,16 @@ static int registered_md2_long_kick(const gh_enemy202_move *s,const uint8_t *p)
          *normal934 or Heat938 sequence, even if rank changes later. */
       if (!bound_attack_pair(s, (const uint16_t[]){0x930}, 1))
         return 0;
+    } else if (room == 0x102) {
+      /* The unarmed return patrol uses 21D04C's normal 930/934.
+         * Keep the issued motion, all four intervals and the actual
+         * SEQ901 kick window below. No gate placement is required. */
+      if (!registered_own_motion_resource(s) || !bound_recovery_row(s, 0x930) ||
+          s->runtime.entry->request.object_kind != 0x202 ||
+          s->runtime.entry->request.dependency_kind != 0x20a ||
+          s->runtime.entry->request.dependency_flags || word(p + 0x6ec) || s->enemy->timers.loose ||
+          s->enemy->timers.room_weapon_factory)
+        return 0;
     } else if (room != 0x105 || !bound_recovery_row(s, 0x930))
       return 0;
     const gh_actor_motion *m=s->runtime.motion;

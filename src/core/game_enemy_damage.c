@@ -10340,6 +10340,49 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
 
 enum { EM0A_COUNTER_START=15, EM0A_COUNTER_SOUND=42, EM0A_COUNTER_FINISH };
 
+/*20D140 may choose274238 before an ordinary own-MD2 attack has
+ * reached its100 interval. Preserve its actual complete eight-row choice;
+ * no new choice, sample mask, HP debit, or MT draw is manufactured here. */
+static int r103_md2_melee_square_counter(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                         int refunded)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  if (!registered_r103_md2_take_owner(enemy, body, player) || !square_combo_packet(body) ||
+      word(p + 0x2f4) != (refunded ? 0x01006900u : 0x11500u) || word(p + 0x16d0) != 0x04200002u ||
+      word(p + 0x16d4) != 0x08000400u || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
+      (half(p + 0x3ac) & 0x12cu) || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+      m->sequence_time >= m->motion.frames || !isfinite(number(p + 0x760)))
+    return 0;
+  const unsigned before = word(p + 0x17ac), power = word(body->bytes + 0x4c);
+  if (!before || before > half(p + 0x548) || word(p + 0x17b4) != power ||
+      half(p + 0x54a) != (refunded         ? before
+                          : before > power ? before - power
+                                           : 0u))
+    return 0;
+  for (unsigned i = 0; i < 8; i++) {
+    const gh_md2_attack_track *track = &gh_md2_attacks[i];
+    if (m->motion.frames == track->frames &&
+        arena_motion_sample_flags(m, p, track->row, 10, m->flags, track->intervals, half(p + 0x3ac)))
+      return 1;
+  }
+  return 0;
+}
+int gh_enemy_r103_md2_melee_counter_sound_request(const gh_actor_model *model,
+                                                  const gh_motion_sound_request *q)
+{
+  if (!model || !model->enemy_entry || !q || model->counter_sound_request != q || q->model != model ||
+      q->actor != &model->enemy_entry->object.view || q->bank || q->program != 0x7c || q->part ||
+      q->other_actor || q->argument7 || q->argument8 || q->sequence_owner || q->sequence_record_index ||
+      q->sequence_surface || memcmp(q->sequence_record, (const uint8_t[12]){0}, 12))
+    return 0;
+  const gh_enemy_actor *enemy = (const gh_enemy_actor *)(const void *)model->enemy_entry;
+  const gh_title_player_view *source = NULL;
+  return !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) && source &&
+         r103_md2_melee_square_counter(enemy, source, 1);
+}
+
 static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
     gh_enemy_actor *enemy,uint8_t *p,const gh_title_player_view *player,unsigned effect,
     unsigned rank,uint32_t *frontier)
@@ -10367,8 +10410,12 @@ static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
            sound->model!=motion->b.model||sound->bank||sound->program!=0x7c)
             return stop(frontier,0x2cba48);
         uint32_t handle=0;
+        const void *previous=motion->b.model->counter_sound_request;
+        if(rank==1&&r103_md2_melee_square_counter(enemy,player,1))
+          motion->b.model->counter_sound_request=&call->pressure_sound;
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,
             &call->pressure_sound,&handle,frontier);
+        motion->b.model->counter_sound_request=previous;
         if(status)return status;
         call->phase=EM0A_COUNTER_FINISH;
     }
@@ -10694,6 +10741,28 @@ static int north_md2_guard(const gh_enemy_entry *entry,unsigned rank)
         !p[0x17bc]&&p[0x17bd]==1;
 }
 
+/*23B0C4 owns B74 for the registered MD2. Rank one follows the
+ * same20B140 refund and274238 kind1 arm as later guard repeats. */
+static int r103_md2_rank1_guard_model(const gh_actor_model *model)
+{
+  if (!model || !model->motion_owner || !model->enemy_entry)
+    return 0;
+  const gh_actor_motion *m = model->motion_owner;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  return p && model->root.size >= 0x17d0 && e->b.work && e->b.work->room == 0x103 &&
+         e->request.object_kind == 0x204 && e->request.dependency_kind == 0x20a &&
+         !e->request.dependency_flags && e->initialize.model.occurrence == 2 &&
+         gh_enemy204_is_r103_entry(&e->request, 0x103) &&
+         gh_enemy_entry_model_has_registered_resource(model) && m->b.model == model &&
+         model == &e->initialize.model.model && word(p + 0x16d0) == 0x04202402u &&
+         word(p + 0x16d4) == 0x08000000u && !p[0x17b9] && !p[0x17ba] && p[0x17bb] == 1 && !p[0x17bc] &&
+         p[0x17bd] == 1 && !p[0x17c3] && !word(p + 0x6ec) && m->motion.frames == 24 &&
+         isfinite(m->sequence_time) && m->sequence_time >= 0 && m->sequence_time < 24 &&
+         owned_reaction_invocation((const gh_enemy_actor *)(const void *)e) &&
+         arena_motion_sample(m, p, 0xb74, 3, 0, 0);
+}
+
 static gh_actor_motion_status counter_cue_00274238(
     gh_enemy_default_counter_call *call,const gh_enemy_entry *entry,const gh_actor_motion *motion,
     unsigned rank,unsigned kind,counter_domain domain,uint32_t *frontier)
@@ -10703,7 +10772,8 @@ static gh_actor_motion_status counter_cue_00274238(
         return stop(frontier,0x274238);
     gh_actor_model *model=motion->b.model;
     if(model!=&entry->initialize.model.model)return stop(frontier,0x274238);
-    if(domain==COUNTER_MD2_FRONT&&north_md2_guard(entry,rank)){
+    if(domain==COUNTER_MD2_FRONT&&(north_md2_guard(entry,rank)||
+       (rank==1&&r103_md2_rank1_guard_model(model)))){
         if(model->motion_owner!=motion)return stop(frontier,0x274238);
     }else if(domain==COUNTER_BOSS_FRONT||domain==COUNTER_MD2_FRONT){
         const int md2=domain==COUNTER_MD2_FRONT;
@@ -10781,7 +10851,8 @@ static gh_actor_motion_status counter_cue_00274238(
         /* Original274238 has no new task or motion owner. Publish only
          * this synchronous nativeMD1 CORE7C callback as its live witness. */
         const void *previous = model->counter_sound_request;
-        if (gh_r700_em0d25_owner(&motion->b) || gh_r700_em24_recovery_binding(&motion->b))
+        if (gh_r700_em0d25_owner(&motion->b) || gh_r700_em24_recovery_binding(&motion->b) ||
+            (domain==COUNTER_MD2_FRONT&&rank==1&&r103_md2_rank1_guard_model(model)))
           model->counter_sound_request = &call->sound;
         const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,
             &call->sound,&handle,frontier);
@@ -10861,21 +10932,45 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
      * guard. 20AF18 tests behavior 2000 on either variant. */
     const uint32_t action=word(p+0x2f4);
     const int guard=triangle?(action==0x16900u||(rank==3&&action==0x1016900u)):action==0x1016900u;
+    const int first_square=rank==1&&!triangle&&r103_md2_rank1_guard_model(m->b.model)&&
+      (resumed?action==0x01006900u:(action==0x16900u||action==0x1016900u));
     const int north=triangle&&north_md2_guard(&enemy->entry,rank)&&
         (action==(resumed?0x1006900u:0x1016900u)||(!resumed&&rank==5&&action==0x16900u))&&
         registered_md2_player_contact(enemy,body,player)&&
         owned_reaction_invocation(enemy)&&arena_motion_sample(m,p,0xb74,3,0,0);
-    return (north||((rank==2||(rank==3&&triangle))&&(resumed?action==0x1006900u:guard)))&&
-        (north||word(p+0x16d0)==0x04202402u)&&word(p+0x16d4)==0x08000000u&&
-        !half(p+0x3ac)&&!p[0x17c3]&&isfinite(number(p+0x173c))&&
-        (!resumed||number(p+0x173c)>0||((rank==3||north)&&!word(p+0x173c)))&&
-        (north||registered_r103_md2_take_owner(enemy,body,player))&&
-        (triangle?(power==12&&half(body->bytes+0x44)==10):square_combo_packet(body))&&
-        word(p+0x17b4)==power&&half(p+0x54a)&&
-        word(p+0x17ac)==half(p+0x54a)+(resumed?0u:power)&&
-        word(p+0x17ac)<=half(p+0x548)&&!m->flags&&m->blend_frames==3&&
-        !m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&m->b.resource_bytes>=0xb7c&&
-        m->motion.offset==word(m->b.resource+0xb74)&&m->sequence_offset==word(m->b.resource+0xb78);
+    return (first_square || north ||
+            ((rank == 2 || (rank == 3 && triangle)) && (resumed ? action == 0x1006900u : guard))) &&
+           (north || word(p + 0x16d0) == 0x04202402u) && word(p + 0x16d4) == 0x08000000u &&
+           !half(p + 0x3ac) && !p[0x17c3] && isfinite(number(p + 0x173c)) &&
+           (!resumed || number(p + 0x173c) > 0 || ((rank == 3 || north) && !word(p + 0x173c))) &&
+           (north || registered_r103_md2_take_owner(enemy, body, player)) &&
+           (triangle ? (power == 12 && half(body->bytes + 0x44) == 10) : square_combo_packet(body)) &&
+           word(p + 0x17b4) == power && (half(p + 0x54a) || first_square) &&
+           (first_square ? (!word(p + 0x17ac)
+                                ? 0
+                                : half(p + 0x54a) == (resumed                    ? word(p + 0x17ac)
+                                                      : word(p + 0x17ac) > power ? word(p + 0x17ac) - power
+                                                                                 : 0u))
+                         : word(p + 0x17ac) == half(p + 0x54a) + (resumed ? 0u : power)) &&
+           word(p + 0x17ac) <= half(p + 0x548) && !m->flags && m->blend_frames == 3 && !m->step_stage &&
+           !m->sequence_stage && !m->sequence_pending && m->b.resource_bytes >= 0xb7c &&
+           m->motion.offset == word(m->b.resource + 0xb74) &&
+           m->sequence_offset == word(m->b.resource + 0xb78);
+}
+
+int gh_enemy_r103_md2_guard_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+{
+  if (!model || !q || model->counter_sound_request != q || !r103_md2_rank1_guard_model(model) ||
+      q->model != model || q->actor != &model->enemy_entry->object.view || q->bank || q->program != 0x7c ||
+      q->part || q->other_actor || q->argument7 || q->argument8 || q->sequence_owner ||
+      q->sequence_record_index || q->sequence_surface ||
+      memcmp(q->sequence_record, (const uint8_t[12]){0}, 12))
+    return 0;
+  const gh_enemy_actor *enemy = (const gh_enemy_actor *)(const void *)model->enemy_entry;
+  const gh_title_player_view *source = NULL;
+  if (gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) || !source)
+    return 0;
+  return arena_md2_guard_take(enemy, &enemy->hitareas.units[0], source, 1, 1);
 }
 
 /* 4B can be selected while the issued B74 guard remains. 20AF18 still
@@ -14514,7 +14609,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * either melee or a grab. Validate the actor and original Give
          * independently of the placement and the player's current skill. */
         const int md2_square=rank==1&&effect==7&&source==player&&
-            registered_md2_combo_contact(enemy,body,player)&&
+            (registered_md2_combo_contact(enemy,body,player)||r103_md2_melee_square_counter(enemy,player,0))&&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
         /* The early C5C grab reaches 20B390 on either punch or kick.
          * Its first SEQ800 interval starts after the brace is already live.

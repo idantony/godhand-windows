@@ -811,6 +811,7 @@ static int check_r103_em27_pressure_pcm(gh_disc *,gh_enemy_actor *,const gh_moti
 #include "r103_md2_timed_fixture.inc"
 #include "r103_md2_air_fixture.inc"
 #include "r103_boss_stun_fixture.inc"
+#include "r103_twin_standing_death_fixture.inc"
 #include "r103_md2_retire_stun_fixture.inc"
 #include "r103_boss_front_counter_fixture.inc"
 #include "r103_md0_guard_retake_fixture.inc"
@@ -1534,6 +1535,8 @@ int main(int argc,char **argv)
     gh_effect_create_bindings deflect_effects={
         .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
         .work=&work,.random=&init->random,.atan_coeff=camera.atan_coeff};
+    for(unsigned stamp=0;stamp<2;++stamp)
+        CHECK(!check_r103_twin_standing_death(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!check_r103_boss_counter70(owner,init,elf,elf_size,stamp,disc,effect_core,effect_bytes,&room_bundle));
     for(unsigned stamp=0;stamp<2;++stamp)

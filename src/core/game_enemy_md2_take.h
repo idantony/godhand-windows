@@ -8,6 +8,8 @@ int gh_enemy_md2_grounded_getup(const gh_enemy_actor *,unsigned rank);
 int gh_enemy_r102_md4_square_recoil(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r102_md4_square_critical(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r103_md2_forward45_square_critical(const gh_enemy_actor *,const gh_title_player_view *);
+int gh_enemy_r103_md2_guard_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
+int gh_enemy_r103_md2_melee_counter_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r105_md2_amplified_square_move(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r103_md2_amplified_square_move(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r103_md2_lethal_attack(const gh_enemy_actor *);

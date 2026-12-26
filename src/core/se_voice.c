@@ -3318,6 +3318,13 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
 static int registered_core_counter_owner(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
+ if (model && model->work && model->work->room == 0x103 && model->root.size >= 0x568 &&
+     h(model->root.bytes + 0x2fe) == 0x204 && w(model->root.bytes + 0x564) == 0x20a &&
+     (v->registered_core_counter || model->counter_sound_request))
+   return v->registered_core_counter ||
+          gh_enemy_r103_md2_guard_sound_request(model, (const gh_motion_sound_request *)v->request_key) ||
+          gh_enemy_r103_md2_melee_counter_sound_request(model,
+                                                        (const gh_motion_sound_request *)v->request_key);
  if(gh_enemy_entry_model_is_default_counter(model))return 1;
  const gh_actor_motion *front = model ? model->motion_owner : NULL;
  if (front && front->b.model == model &&

@@ -95,10 +95,20 @@ int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
  if(!model||!model->work||model->root.size<=0x1650||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- if(model->work!=entry->b.work||(model->work->room!=0x100&&
-    !(model->work->room==0x101&&(entry->request.entry_number==20||
-      (entry->request.entry_number==7&&entry->request.appearance==1&&
-       entry->request.flags==0x08000000u&&word(model->root.bytes,0x1644)==0x08000000u)))))return 0;
+ /* R102's native EMS stamp19 is the same published EM02 MD2 lender:
+  * 439FE0[20A-202] ->23593C ->129718(arg0), PL01/08. Keep this
+  * resource identity through C80/C88/C90, not only at the 4C entry. */
+ const int r102_gate_md2 = model->work->room == 0x102 && entry->request.entry_number == 19 &&
+                           entry->request.appearance == 3 && !entry->request.flags &&
+                           (word(model->root.bytes, 0x640) & 0xffffu) == 19 &&
+                           word(model->root.bytes, 0x564) == 0x20a && !word(model->root.bytes, 0x1644);
+ if (model->work != entry->b.work ||
+     (model->work->room != 0x100 && !r102_gate_md2 &&
+      !(model->work->room == 0x101 &&
+        (entry->request.entry_number == 20 ||
+         (entry->request.entry_number == 7 && entry->request.appearance == 1 &&
+          entry->request.flags == 0x08000000u && word(model->root.bytes, 0x1644) == 0x08000000u)))))
+   return 0;
  return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
     !entry->request.dependency_flags&&entry->initialize.model.occurrence==2&&
     model->root.bytes[0x1650]==entry->request.appearance&&

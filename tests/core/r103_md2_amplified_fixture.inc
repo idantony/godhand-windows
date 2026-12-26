@@ -3,6 +3,7 @@
 #include "r103_md2_jump_voice_fixture.inc"
 #include "r103_md2_jump_square_fixture.inc"
 #include "r103_md2_early93c_standing_death_fixture.inc"
+#include "r103_md2_stamp5_ordinary_receipts_fixture.inc"
 
 /* C5C grab and 930 kick, both before the first trigger. Run the
  * original C1 and Step, then retain that sample across the Take. */
@@ -28,6 +29,7 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
  if(stamp==4&&rank==1)CHECK(!check_r103_md2_jump_square(enemy,&player,disc,elf,elf_size));
  if(stamp==4&&rank==1)CHECK(!check_r103_md2_early93c_and_standing_death(enemy,&player));
+ if(stamp==5)CHECK(!check_r103_md2_stamp5_ordinary_receipts(enemy,&player));
  const int grab=stamp==4;
  const size_t row=grab?0xc5c:0x930;
  const unsigned hp=rank==3?88:grab?64:124,power=grab?12:3;
