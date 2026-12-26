@@ -1,0 +1,31 @@
+/*109928 consumes the published Take after260B30. Own15/17 may have
+ *advanced their C1; neither their current AI nor a new power-rate sample
+ *may re-author the committed hit. Native276 is distinct from tower224. */
+static int r700_native_melee_take(const gh_game_player_frame *s, const gh_actor_model *model,
+                                  const gh_title_player_view *source)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  const gh_late_boss *profile = gh_late_take_profile(model);
+  if (!profile || profile->kind != 0x276 || profile->dependency != 0x276 || profile->stamp || !b->model ||
+      !model->work || model->work != b->work || model->pools != b->model->pools ||
+      model->enemy_entry->b.init != b->init || source != &model->enemy_entry->object.view ||
+      !b->take_object || b->take_object->fallback || !b->take_object->bytes ||
+      b->take_object->size < 0x64 || b->take_object->state != b->init || b->take_object->group != 2)
+    return 0;
+  gh_title_player_view *receiver = NULL;
+  const gh_title_player_view *retained_source = NULL;
+  if (gh_hitarea_object_actor(b->take_object, &receiver) || receiver != &b->player->view ||
+      gh_hitarea_object_last_hit_actor(b->take_object, &retained_source) || retained_source != source)
+    return 0;
+  const uint8_t *take = b->take_object->bytes;
+  const uint32_t power = w(take + 0x4c), kind = half(take + 0x46), bank = w(take + 0x40),
+                 residual = w(b->player->view.bytes + 0x160c);
+  if (w(take + 0x60) != 3 || kind != s->pending_damage_kind || power > INT32_MAX || s->pending_damage < 0)
+    return 0;
+  /*21EBFC's26/27/28/2A fist arms use CORE F5 and unsplit38/39.
+  *Its default0 and distant0A arms, and22FAE0, use the quarter-retained3E. */
+  if (kind == 0x38 || kind == 0x39)
+    return !bank && half(take + 0x44) == 0xf5 && !residual && s->pending_damage == (int32_t)power;
+  return kind == 0x3e && bank == UINT32_MAX && !half(take + 0x44) && residual == power / 4u &&
+         s->pending_damage == (int32_t)(power - power / 4u);
+}

@@ -7200,12 +7200,18 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     transform_air_voice(v)||
     registered_em00_parry_voice(v)||registered_r103_parry_voice(v);
  if(!player&&!boss_deflect&&!normal_deflect&&!registered_deflect)return 0;
- if(player&&v->info.program==0xf5&&(v->model->work->room==0x103||
-    (v->model->work->room==0x104&&v->model->root.size>=0x1610&&w(v->model->root.bytes+0x160c)==10)))
-  return w(p)==0x00f50000u&&w(p+4)==0x04060077u&&w(p+8)==0x50&&
-    w(p+12)==0x00210000u&&w(p+16)==0x006e006eu&&w(p+20)==0x005a0040u&&
-    w(p+24)==0x0000ff00u&&w(p+28)==0x00ff0000u&&w(p+32)==5&&
-    w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
+ /*109AA0's published CORE F5 is carried by canonical PL00, as F0/F6.
+  *A different room does not select another descriptor or PCM sample. */
+ if (player && v->info.program == 0xf5 &&
+     ((v->direct_request && model->native_identity == model && model->bound && model->ready &&
+       model->parts_ready && w(actor + 0x214) == 0x41d220) ||
+      v->model->work->room == 0x103 ||
+      (v->model->work->room == 0x104 && v->model->root.size >= 0x1610 &&
+       w(v->model->root.bytes + 0x160c) == 10)))
+   return w(p) == 0x00f50000u && w(p + 4) == 0x04060077u && w(p + 8) == 0x50 && w(p + 12) == 0x00210000u &&
+          w(p + 16) == 0x006e006eu && w(p + 20) == 0x005a0040u && w(p + 24) == 0x0000ff00u &&
+          w(p + 28) == 0x00ff0000u && w(p + 32) == 5 && w(p + 36) == 0x300 && w(p + 40) == 0xffff &&
+          !w(p + 44);
  /* 109A80 reads Take+44 and 109AA0 sends the impact to PL00. The
   * original direct CORE F6 row is independent of the room SES. */
  const int player_take=player&&v->direct_request&&model->native_identity==model&&

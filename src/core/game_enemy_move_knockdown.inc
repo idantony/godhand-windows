@@ -1545,7 +1545,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const int opening=work->room==0x100&&word(p+0x564)==0x200&&half(p+0x640)==20;
     const int registered_getup=!devil&&registered_em0a_getup(s,p);
-    const int em0f_getup=!devil&&r700_em0f_getup_owner(s,p);
+    const int em0f_getup=!devil&&r700_wave_getup_owner(s,p);
     const int om307_getup=!devil&&r100_om307_getup_owner(s,p,0);
     const int canonical_getup=!devil&&(em0f_getup||registered_em00_getup_owner(s,p)||
         (s->pending_ai_pc==0x257948&&registered_em00_getup_motion(s)));

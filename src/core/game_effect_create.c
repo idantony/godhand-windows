@@ -3426,11 +3426,11 @@ const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, co
         q[0] == 0x58 && q[1] == 2 && w(q + 4) == UINT32_MAX && !q[8] && q[9] == 1)
       return seq + off;
   }
-  /*257948 selects the real MD3 getup C1: F34 emits at30, F3C at13.
+  /*257948 selects the MD2/MD3 getup C1: F34 emits at30, F3C at13.
    * Both records carry the original bank-byte80 gate and part-zero58:2.
    * Capture this sampled invocation before later AI changes; particles
    * retain the existing native ground-source generation/parts receipt. */
-  if (!queued && gh_r700_wave_walk_binding(&t->b) && e->request.dependency_kind == 0x20f &&
+  if (!queued && gh_r700_wave_walk_binding(&t->b) &&
       a == &e->object.view && m->root.bytes == p && t->b.model == m && t->bound && t->complete &&
       t->sequence_valid && !t->start_frame_bits && t->blend_frames == 10 && !t->flags && !p[0x17c3] &&
       gh_actor_motion_matches_enemy_call(e, t, 0, 1, 0) && h(p + 0x3ae) == 1 && !t->sequence_stage &&

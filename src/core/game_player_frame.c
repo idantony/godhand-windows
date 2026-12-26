@@ -5,6 +5,7 @@
 #include "game_actor_motion_em26_32.h"
 #include "game_om_r700_36a_flight.h"
 #include "game_player_r700_sink_effect.h"
+#include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
 #include "game_actor_motion_r701_em26.h"
@@ -1281,6 +1282,8 @@ static int registered_arena_boss_source(const gh_player_frame_bindings *b,
     return registered_arena_boss(b,source,stamp,NULL)!=NULL;
 }
 
+#include "game_player_r700_native_melee_take.inc"
+
 static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes;uint32_t pc=0;
  if(!s->damage_stage){if(w((const uint8_t*)b->work+0x58c)&8){s->damage_stage=7;return GH_PLAYER_FRAME_OK;}float timer=number(w(p+0x15d0)),cooldown=number(w(p+0x54c));if(!isfinite(timer)||!isfinite(cooldown))return fail(s,0x12cae0,GH_PLAYER_FRAME_NUMERIC);s->damage_stage=(uint8_t)(timer<=0&&cooldown<=0?1:3);}
  if(s->damage_stage==1){if(!b->scene_at)return fail(s,0x2c2490,GH_PLAYER_FRAME_UNSUPPORTED);if(!b->player->view.alias_f0)return fail(s,0x2db6b0,GH_PLAYER_FRAME_ARGUMENT);float point[3];memcpy(point,b->player->view.alias_f0,12);uint32_t values[3];int hit;gh_scene_at_status e=gh_scene_at_damage_region_002c2490(b->scene_at,point,values,&hit,&pc);if(e)return fail(s,pc?pc:0x2c2490,e==GH_AT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);if(hit){memcpy(p+0x15e0,values,12);put(p+0x15d0,0x42b40000);s->damage_region_hit=1;s->pending_effect=(gh_player_frame_effect_request){&b->player->view,0x4b,0,0,UINT32_MAX,-1,0};s->damage_stage=2;}else s->damage_stage=3;}
@@ -1852,6 +1855,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       take_model = gh_enemy_ems_cem00_take_model(b->enemies, source);
     const int registered_r200 =
         take_model && take_model->work == b->work && take_model->enemy_entry->b.init == b->init;
+    const int native276_take=registered_r200&&r700_native_melee_take(s,take_model,source);
     /* Original260B30 16/1A boxes publish37 with CORE F0. The real
     * Take ledger outlives the attacker's mutable C1 and hand parameters. */
     gh_title_player_view *em1f_receiver = NULL;
@@ -2119,7 +2123,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
             s->pending_damage_kind == 0x45))) &&
          half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
          residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual));
-    if (!r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
+    if (!native276_take && !r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
         source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
         !registered_em20_take && !devil_melee && !devil_combo && !em50_strike && !r200_short &&
         !r200_em0c && !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take) {
@@ -2199,7 +2203,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
-   if (override_bank != UINT32_MAX && !r702_md2_take && !r702_weapon_take && !stage78_melee_take && !r203_melee && !devil_combo &&
+   if (override_bank != UINT32_MAX && !native276_take && !r702_md2_take && !r702_weapon_take && !stage78_melee_take && !r203_melee && !devil_combo &&
        !registered_em20_take && !registered_em0a_take && !boss_melee && !em0a_override && !arena_slide &&
        !arena_em0a_f6 && !em0a_wide && !west_em0a_face_kick && !r101_weapon && !armed47 && !armed16 &&
        !em50_strike && !r200_em0c && !mixed_take && !em1f_take && !em79_take && !r704_take)
@@ -2451,7 +2455,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      take_power>0&&take_power<=INT32_MAX&&
      half(take+0x46)==s->pending_damage_kind&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
-   if (!r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
+   if (!native276_take && !r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
        !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take && !ordinary_unarmed_fall &&
        !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall && !r200_short && !r200_em0c &&
        !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short &&
@@ -2618,7 +2622,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int short_hit=kind==0x37|| /* Original global109DE8 table. */
                        kind==0x3d|| /* Original 109DE8 table has no room predicate. */
                        (kind==0x3a&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102))||
-                       kind==0x3c||kind==0x4d||
+                       kind==0x38||kind==0x39||kind==0x3c||kind==0x4d||
                        ((kind==0x49||kind==0x4e)&&b->work->room==0x103)||
                        (kind==0x53&&b->work->room==0x100);
    uint32_t target;
@@ -2657,14 +2661,14 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     s->damage_stage=7;
     return GH_PLAYER_FRAME_OK;
    }
-   const int fall=s->pending_damage_kind==0x3e||s->pending_damage_kind==0x3b;
+   const int fall=s->pending_damage_kind==0x39||s->pending_damage_kind==0x3e||s->pending_damage_kind==0x3b;
    if(fall){
     uint32_t target;
     if(!elf_word(b,0x41baf0+4*(s->pending_damage_kind-0x37),&target)||target!=0x10a064u)
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);
    }
    if(((b->work->room==0x100||b->work->room==0x102)&&s->pending_damage_kind==0x3a)||
-      s->pending_damage_kind==0x3c){
+      s->pending_damage_kind==0x38||s->pending_damage_kind==0x3c){
     uint32_t target;
     if(!elf_word(b,0x41baf0+4*(s->pending_damage_kind-0x37),&target)||target!=0x109facu)
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);

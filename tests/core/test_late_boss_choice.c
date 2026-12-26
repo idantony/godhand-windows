@@ -136,8 +136,44 @@ static void check_em76_motion_pairs(gh_disc *disc)
       C(!gh_r700_native_authored_call_row(data, row + 4, mot, seq, blend, flags));
     }
   }
+  /* 21EBFC chooses seven 15 attacks. Their ordinary and Heat SEQs
+   * share the motion, but not necessarily the same attachment group. */
+  static const struct {
+    unsigned row, frames, intervals, normal, heat;
+  } attacks[] = {{0x22bc, 52, 4, 1, 1},  {0x22c8, 52, 4, 3, 3},   {0x22d4, 55, 4, 5, 5},
+                 {0x2310, 76, 1, 15, 0}, {0x2318, 39, 4, 27, 28}, {0x22ec, 65, 1, 9, 9},
+                 {0x2324, 54, 1, 16, 17}};
+  for (size_t i = 0; i < sizeof(attacks) / sizeof(attacks[0]); i++) {
+    const unsigned row = attacks[i].row;
+    const size_t mot = late_word(data + row);
+    gh_motion_view clip;
+    C(!gh_motion_open_mtb3(data, n, mot, &clip) && clip.frames == attacks[i].frames);
+    for (unsigned v = 0; v < 2; v++) {
+      const size_t seq = late_word(data + row + 4 + 4 * v);
+      const unsigned member = v ? attacks[i].heat : attacks[i].normal;
+      C(seq <= n - 32);
+      if (!member) {
+        C(!gh_r700_native_authored_call_row(data, n, mot, seq, 10, 0));
+        continue;
+      }
+      C(gh_r700_native_authored_call_row(data, n, mot, seq, 10, 0) == row);
+      C(!gh_r700_native_authored_call_row(data, n, mot, seq + 1, 10, 0));
+      const uint8_t *header = data + seq;
+      C(!memcmp(header, "SEQ\0", 4) && header[0x1c] == 1);
+      const uint32_t gates = late_word(header + 16), fx = late_word(header + 20);
+      const size_t start = gates & 65535u, offset = fx & 65535u;
+      C((gates >> 16) == attacks[i].intervals && (fx >> 16) == 1);
+      C(start >= 32 && start + 8 * attacks[i].intervals <= n - seq && offset >= 32 &&
+        offset + 12 <= n - seq);
+      static const unsigned masks[] = {1, 0x100, 0x800, 0x10};
+      for (unsigned j = 0; j < attacks[i].intervals; j++)
+        C(late_word(header + start + 8 * j + 4) == masks[j]);
+      const uint8_t record[] = {0, 0, 0, 0, 0, 0, 0, 0xcd, (uint8_t)member, 255, 7, 0};
+      C(!memcmp(header + offset, record, sizeof(record)));
+    }
+  }
   free(data);
-  puts("PASS EM76 escape, both turns, evade and three missile motions with both sequences");
+  puts("PASS EM76 turns, escape, step, three missile motions and 13 attack sequences");
 }
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind)
 {

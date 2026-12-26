@@ -76,8 +76,16 @@ static inline int gh_r700_em24_recovery_binding(const gh_actor_motion_bindings *
          p[0x1651] == e->request.entry_number && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
          !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
 }
+#include "game_actor_motion_r700_em0d_resource.h"
+/* The original EM0D dispatch is shared by EM1E MD4 and EM76 MD1.
+ * Retain each physical resource's independent registered owner. */
 static inline int gh_r702_md2_binding(const gh_actor_motion_bindings *b)
 {
+  if (gh_r700_em0d25_owner(b)) {
+    const uint8_t *p = b->model->root.bytes;
+    return !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) && !gh_r702_word(p + 0x6ec) &&
+           !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
+  }
   if (!gh_r702_native_binding(b))
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
@@ -196,7 +204,7 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
         blend == 3 && flags == (0x40u | 2u * p[0x17c3]) && start == (p[0x2f7] ? 0u : 0x40800000u))
       return gh_r702_pair(b, motion, sequence, 0x15a4);
   }
-  if (!gh_r702_native_binding(b) || start)
+  if ((!gh_r702_native_binding(b) && !gh_r702_md2_binding(b)) || start)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu, phase = p[0x2f6], variant = p[0x2f7];

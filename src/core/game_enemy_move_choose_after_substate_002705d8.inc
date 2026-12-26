@@ -587,7 +587,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_getup_return =
         s->pending_ai_pc == 0x257948 && mode == 0x0d01 && p[0x2f6] == 1 && p[0x1864] <= 1 &&
         (((dependency == 0x227 || dependency == 0x203) && registered_em00_getup_owner(s, p)) ||
-         r700_em0f_getup_owner(s, p)||r100_om307_getup_call(s,p,0));
+         r700_wave_getup_owner(s, p)||r100_om307_getup_call(s,p,0));
     const int registered_flip_return=(mode==0x1401&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
         r100_om307_getup_call(s,p,1))||(s->pending_ai_pc==0x259a88&&mode==0x1401&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&

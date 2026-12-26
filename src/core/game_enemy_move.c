@@ -2830,9 +2830,16 @@ static int r100_om307_getup_resource(const gh_enemy202_move *s, const uint8_t *p
 static int r100_om307_getup_call(const gh_enemy202_move *s, const uint8_t *p, int flip)
 {
   if (!r100_om307_getup_resource(s, p) || s->dispatch_pc != 0x24c0f0 ||
-      s->pending_ai_pc != (flip ? 0x259a88u : 0x257948u) ||
       !completed_registered_motion_call(s, 0, flip ? 3 : 10, 2u * p[0x17c3]))
     return 0;
+  const uint32_t pending = flip ? 0x259a88u : 0x257948u;
+  if (s->pending_ai_pc != pending) {
+    /* A new Move reconstructs 24C0F0 from the packed state. Its native
+   * phase-one C1 survives, while this frame's pending_ai_pc starts at zero.
+   * Keep same-call tails after the chooser under the explicit pending PC. */
+    if (s->pending_ai_pc || half(p + 0x2f4) != (flip ? 0x1401u : 0x0d01u) || p[0x2f6] != 1 || p[0x2f7])
+      return 0;
+  }
   if (flip)
     return bound_recovery_row(s, 0x618) || bound_recovery_row(s, 0x620);
   if (word(p + 0x564) == 0x203)
@@ -3769,7 +3776,7 @@ static int bound_r104_substate66(const gh_enemy202_move *s,const uint8_t *p)
     return p[0x2f7]==0?(random_row||common):p[0x2f7]==1?common:p[0x2f7]==2?alternate:0;
 }
 
-static int r700_em0f_getup_owner(const gh_enemy202_move *, const uint8_t *);
+static int r700_wave_getup_owner(const gh_enemy202_move *, const uint8_t *);
 static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const uint8_t *p)
 {
   /*25E790's first sampled3988 C2 reaches the ground-effect dispatcher.
@@ -3825,7 +3832,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
         (s->dispatch_pc == 0x24c0f0 &&
          (s->pending_ai_pc == 0x253de8 || getup ||
           (s->pending_ai_pc == 0x257948 &&
-           (r103_arena_em00(&s->enemy->entry) || r700_em0f_getup_owner(s, p)))))) ||
+           (r103_arena_em00(&s->enemy->entry) || r700_wave_getup_owner(s, p)))))) ||
       !s->impact_bindings.storage.effects)
     return stop(s, 0x14fb48, GH_ACTOR_MOTION_UNSUPPORTED);
   gh_effect_create_bindings bindings = s->impact_bindings;
@@ -3923,7 +3930,7 @@ static int r700_wave_recovery_source(const gh_enemy202_move *s, const uint8_t *p
 /*23513C keeps the same FEC/FF0 C1 throughout4B. Every completed
  * sample with interval bit8 reaches209B28->26EB20, not just157C18's
  * terminal sample. The next AI selector may already have been published. */
-static int r700_em0f_fec_sample(const gh_enemy202_move *s, const uint8_t *p)
+static int r700_wave_fec_sample(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r700_wave_recovery_source(s, p) || !completed_registered_motion_call(s, 0, 10, 0) ||
       !bound_recovery_row(s, 0xfec))
@@ -3940,9 +3947,11 @@ static int r700_em0f_fec_sample(const gh_enemy202_move *s, const uint8_t *p)
                                      0x800u,      0x00500037u, 0x20u,       0x00660050u, 8u};
   return intervals && count == 5 && !memcmp(intervals, gates, sizeof(gates));
 }
-static int r700_em0f_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
+static int r700_wave_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!r700_wave_recovery_source(s, p) || word(p + 0x564) != 0x20f)
+  /* 442430 maps both MD2 (226) and MD3 (20F) to 257C8C.
+   * The same terminal FEC interval selects F34 or F3C from bit 9. */
+  if (!r700_wave_recovery_source(s, p))
     return 0;
   /*3BF738 selector0D dispatches24C0F0->257948. Its outer receipt
   * is checked before state1_phase5 publishes pending_ai_pc. */
@@ -3959,7 +3968,7 @@ static int r700_em0f_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
       return gh_actor_motion_matches_pending_enemy_call(
           s->runtime.entry, &s->substate67_motion, m, (half(p + 0x3ac) & 0x200u) ? 0xf34 : 0xf3c,
           (half(p + 0x3ac) & 0x200u) ? 0xf38 : 0xf40, 0, 10, 0, 1);
-    return r700_em0f_fec_sample(s, p) && card_attack_ended(m, p, 102, half(p + 0x3ac));
+    return r700_wave_fec_sample(s, p) && card_attack_ended(m, p, 102, half(p + 0x3ac));
   }
   return completed_registered_motion_call(s, 0, 10, 0) &&
          (bound_recovery_row(s, 0xf34) || bound_recovery_row(s, 0xf3c));
@@ -4052,8 +4061,8 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
      * tail when the active sequence interval carries the pitch bit. */
     const int em0f_grab_pitch =
         s->pending_ai_pc == 0x234d30 && s->enemy &&
-        (r101_arena_em0f(s->enemy) || (s->substate67_stage == 11 && r700_em0f_fec_sample(s, p)));
-    if (r700_em0f_getup_owner(s, p))
+        (r101_arena_em0f(s->enemy) || (s->substate67_stage == 11 && r700_wave_fec_sample(s, p)));
+    if (r700_wave_getup_owner(s, p))
       return 1;
     const int blast_fall=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450&&
         s->enemy&&(r101_grenade_knockdown(s->enemy,p)||

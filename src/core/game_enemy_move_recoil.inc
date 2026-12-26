@@ -2784,7 +2784,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               (dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
               r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
               registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||
-              (half(p+0x2f4)==0x0d01&&p[0x2f6]<=1&&r700_em0f_getup_owner(s,p)) ||
+              (half(p+0x2f4)==0x0d01&&p[0x2f6]<=1&&r700_wave_getup_owner(s,p)) ||
               registered_em00_escape_counter_owner(s, p) ||
               ((registered_r102_em03_context_owner(s, p) || registered_r102_area11_stun_owner(s, p)) &&
                positive_hp(p) && half(p + 0x2f4) == 0x0101 && p[0x2f6] <= 1 && !p[0x2f7] &&
