@@ -438,6 +438,17 @@ Include test fixture headers in the verified input closure. Recording test C
 files as extra hashes without following their includes can produce a locally
 passing build whose staged public tree omits a required helper header.
 
+For changed headers and nested fragments, run
+[find-build-consumers.py](scripts/find-build-consumers.py) with the
+project-relative file names. Pass each source folder with `--folder` and
+each additional local include directory with `-I`. The script lists short
+chains to affected translation units. Its Python interface accepts an
+in-memory overlay, so a small compile can catch missing declarations and
+signedness warnings before the next replay build. Compile with the actual
+target flags. A first pass can use the nearest consumers of each edited file.
+The scan considers literal quoted includes, including those in inactive
+branches. Always run the normal dependency-aware build for acceptance.
+
 As native module counts grow, Windows process argument limits can fail linking
 before the compiler starts. Use compiler response files with tested path/token
 encoding instead of shortening evidence paths or dropping inputs. Fingerprint
@@ -565,6 +576,17 @@ using local symbols. Audit the failing call
 site for host ownership changes introduced by the merge. A shared runtime path
 can legitimately lack the pointer used by one actor subtype. Re-run the same
 input and verify the original simulation state beyond the failed update.
+
+Track the physical archive, model slot and logical AI type independently.
+A projectile inherits its emitter's mounted data even when AI selection
+uses another type. In God Hand, the R700 archive EM76 serves the boss and
+several enemies with different behavior tables. Check resource generation,
+actor handle, selected motion and attachment part at creation. For an effect
+or a finite voice surviving motion replacement, verify the retained source
+through unlink and release. Requiring the old motion to remain current can
+reject a valid particle or sound. Preserve silent but active samples when
+they affect channel reuse or retirement.
+
 For stripped binaries and interrupted log comparisons, follow the
 [crash replay checks](references/replay-verification.md#compare-a-native-crash-with-a-clean-replay).
 
