@@ -408,6 +408,24 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
     return seq <= n && n - seq >= 0x38 && h(r + seq + 0x14) == 0x2c && h(r + seq + 0x16) == 1 &&
            !memcmp(r + seq + 0x2c, (const uint8_t[]){255, 255, 255, 255, 0, 0, 0, 0x58, 2, 0, 1, 0}, 12);
   }
+  if (issuing && gh_r700_em24_recovery_binding(&m->b) && w(actor->bytes + 0x2f4) == 0x02030801u) {
+    /* EM24's 254E20 landing emits one part-zero 58:2 at frame one.
+     * Capture the same provider and resource as the 162C landing. */
+    const uint8_t *p = actor->bytes, *r = m->b.resource;
+    const size_t se = m->sequence_offset, n = m->b.resource_bytes;
+    static const uint8_t literal[12] = {255, 255, 255, 255, 1, 0, 0, 0x58, 2, 0, 1, 0};
+    return gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)e) && m->bound &&
+           m->complete && m->sequence_valid && !m->start_frame_bits && m->blend_frames == 3 &&
+           p[0x17c3] <= 1 && m->flags == 2u * p[0x17c3] &&
+           gh_actor_motion_matches_enemy_call(e, m, m->flags, 0, 0) && m->motion.offset == w(r + 0x1718) &&
+           se == w(r + 0x171c) && !m->sequence_stage && m->sequence_effect_gate && (p[0x410] & 0x80) &&
+           h(p + 0x3ae) == 1 && w(p + 0x3b0) == 0x258 && w(p + 0x3b4) == UINT32_MAX &&
+           w(p + 0x3b8) == 0x100 && !memcmp(p + 0x41c, &m->sequence_time, 4) &&
+           isfinite(m->sequence_time) && isfinite(m->sequence_window) && m->sequence_window > 0 &&
+           m->sequence_time >= 1 && m->sequence_time < 1 + m->sequence_window && se <= n &&
+           n - se >= 0x48 && !memcmp(r + se, "SEQ\0", 4) && w(r + se + 0x14) == 0x1003c &&
+           r[se + 28] == 1 && !memcmp(r + se + 0x3c, literal, sizeof(literal));
+  }
   if(gh_native_evade_dust_owner(model,actor))
     return !issuing||gh_native_evade_dust_record(model,actor)!=NULL;
   const int counter = gh_r605_em11_resource(&m->b), jump = gh_r600_reinforcement_binding(&m->b);

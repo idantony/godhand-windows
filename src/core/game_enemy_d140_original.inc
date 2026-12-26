@@ -176,10 +176,16 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
             r103_boss_player_strike_target(enemy,p)?COUNTER_BOSS_FRONT:
             r103_arena_em0a(enemy,p)?COUNTER_MD2_FRONT:COUNTER_ORDINARY;
         if(domain!=COUNTER_ORDINARY&&domain!=COUNTER_R803_FRONT&&!arena_front_counter_take(enemy,body,player,domain))return stop(frontier,0x20d140);
-        if(rank!=(domain==COUNTER_MD2_FRONT?2u:1u)||!body||body->size>0x70||call->counter.owner||call->counter.phase||
-           (domain==COUNTER_ORDINARY&&!ordinary_counter_model(&enemy->entry.initialize.model.model))||
-           enemy->entry.b.init->random.index>624)
-            return original_d140_unstarted_abort(call,enemy,frontier);
+        /* Native registered EM24 retains the original five-rank D140
+         *body below, including its no-draw amplified return and rank
+         *thresholds5/4/3/3/2. Keep other established domains unchanged. */
+        const int em24 = domain == COUNTER_ORDINARY && rank >= 1 && rank <= 5 &&
+                         gh_r700_em24_recovery_binding(&enemy->motion.motion.b);
+        if ((!em24 && rank != (domain == COUNTER_MD2_FRONT ? 2u : 1u)) || !body || body->size > 0x70 ||
+            call->counter.owner || call->counter.phase ||
+            (domain == COUNTER_ORDINARY && !ordinary_counter_model(&enemy->entry.initialize.model.model)) ||
+            enemy->entry.b.init->random.index > 624)
+          return original_d140_unstarted_abort(call, enemy, frontier);
         s=calloc(1,sizeof(*s));
         if(!s)return original_d140_unstarted_abort(call,enemy,frontier);
         s->domain=domain;

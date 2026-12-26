@@ -28,6 +28,7 @@
 #include "game_om307.h"
 #include "game_actor_external_parent.h"
 #include "game_om_frame.h"
+#include "game_om364_runtime_owner.h"
 #include "game_player_targets.h"
 #include "game_player_attack_hitarea.h"
 #include <fenv.h>
@@ -4437,16 +4438,34 @@ static int gate_md2_critical_sample(const gh_enemy_actor *enemy,const gh_hitarea
  const unsigned flags=half(p+0x3ac);
  const uint32_t state=word(p+0x2f4);
  if(!post&&state==0x14b00u)
-    return word(p+0x16d0)==0x04a00002u&&arena_motion_sample(m,p,0xc5c,10,4,0x900);
+    return word(p+0x16d0)==0x04a00002u&&arena_motion_sample_flags(m,p,0xc5c,10,m->flags,4,0x900);
  if(word(p+0x16d0)!=0x04200002u)return 0;
  if((!post&&state==0x14400u)||(post&&state==0x701u))
     return (m->flags==0||m->flags==2)&&arena_motion_sample_flags(m,p,0x8fc,3,m->flags,4,0x900);
- /* 21D014 binds 924/928 before 21A538 returns. The completed
-  * frame20..24 has SEQ900, so 20A4CC doubles this same Give12. */
- if(!post&&state==0x11500u&&flags==0x900u&&(m->flags==0||m->flags==2)&&
-    arena_motion_sample_flags(m,p,0x924,10,m->flags,4,flags))return 1;
- return (post||state==0x11500u)&&(flags==0x8900||flags==0x900||flags==0x4900)&&
-    arena_motion_sample(m,p,0x8e4,10,7,flags);
+ /* 437170 ->21CD78 chooses these original ordinary pairs. The issued
+  * C1 owns the choice; never draw or reselect from the later distance.
+  * 20A4CC tests bit100 regardless of the other authored interval bits. */
+ if ((!post && state != 0x11500u) || !(flags & 0x100u) || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3])
+   return 0;
+ static const struct {
+   unsigned row, frames, count;
+   uint64_t interval_hash;
+ } rows[] = {{0x93c, 58, 4, UINT64_C(0x145cb2b5d8e0817a)}, {0x8d8, 91, 6, UINT64_C(0x02a77a767b0c5dcd)},
+             {0x918, 54, 4, UINT64_C(0x174f9203c4c377b4)}, {0x8cc, 61, 5, UINT64_C(0x5d69ea1cd0ddae98)},
+             {0x924, 71, 4, UINT64_C(0xba2c1c0b63e4c58f)}, {0x930, 105, 4, UINT64_C(0x1e6f114f6f0e139f)},
+             {0x8f0, 51, 4, UINT64_C(0xb81a0a925bc0d269)}, {0x8e4, 77, 7, UINT64_C(0xf340db0295bbe311)}};
+ for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i) {
+   if (m->motion.frames != rows[i].frames ||
+       !arena_motion_sample_flags(m, p, rows[i].row, 10, m->flags, rows[i].count, flags))
+     continue;
+   const uint8_t *seq = m->b.resource + m->sequence_offset;
+   const uint8_t *track = seq + half(seq + 0x10);
+   uint64_t hash = UINT64_C(14695981039346656037);
+   for (unsigned j = 0; j < rows[i].count * 8u; ++j)
+     hash = (hash ^ track[j]) * UINT64_C(1099511628211);
+   return hash == rows[i].interval_hash;
+ }
+ return 0;
 }
 
 /* 20A4CC reads bit 100 independently of the attack's 800 and
@@ -7818,17 +7837,25 @@ static int r200_catapult_contact(const gh_enemy_actor *enemy,const gh_hitarea_ob
 }
 
 /* Original scenery Give paths set the environment flag in 20A5DC's VT+AC call. */
-static int r101_grenade_contact(const gh_enemy_actor *enemy,const gh_title_player_view *source,
+static int grenade_contact(const gh_enemy_actor *enemy,const gh_title_player_view *source,
     uint16_t effect,uint32_t power)
 {
     if(effect!=0x30||power!=50||!enemy||!source||!source->bytes||source->size!=0x680||
        source->original_vtable214!=0x4282f0||word(source->bytes+0x214)!=0x4282f0||
        half(source->bytes+0x2fe)!=0x364||source->bytes[0x2f4]!=3||
-       !enemy->entry.b.work||enemy->entry.b.work->room!=0x101)return 0;
+       !enemy->entry.b.work)return 0;
     const uint8_t *actor=enemy->entry.object.view.bytes;
     const unsigned stamp=half(actor+0x640);
-    if(word(actor+0x564)==0x20f)
-        return actor[0x1650]==6&&gh_enemy202_is_r101_em0f_stamp(stamp);
+    const int wave = enemy->entry.b.work->room == 0x700;
+    if (wave) {
+      if (enemy->stage != 13 || enemy->motion.motion.b.model != &enemy->entry.initialize.model.model ||
+          !gh_r700_em24_recovery_binding(&enemy->motion.motion.b) ||
+          !gh_r700_om364_actor(enemy->entry.b.pools, source, enemy->entry.b.work))
+        return 0;
+    } else if (enemy->entry.b.work->room != 0x101)
+      return 0;
+    if (!wave && word(actor + 0x564) == 0x20f)
+      return actor[0x1650] == 6 && gh_enemy202_is_r101_em0f_stamp(stamp);
     /* The last OM364 of an earlier wave is still a real two-group
      * attacker when the next EMS batch enters. Match its live owner,
      * the actual Take packet and the receiver's registered resource. */
@@ -7837,7 +7864,7 @@ static int r101_grenade_contact(const gh_enemy_actor *enemy,const gh_title_playe
     const gh_room_pools *pools=entry->b.pools;
     gh_title_player_view *receiver=NULL;
     const gh_title_player_view *giver=NULL;
-    if(!gh_enemy_entry_model_is_r101_wave4(&entry->initialize.model.model)||
+    if((!wave&&!gh_enemy_entry_model_is_r101_wave4(&entry->initialize.model.model))||
        !enemy->hitareas.created[0]||!body->bytes||body->size<0x64||body->fallback||
        body->state!=entry->b.init||body->group!=2||word(body->bytes+0x60)!=3||
        word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||
@@ -7852,16 +7879,21 @@ static int r101_grenade_contact(const gh_enemy_actor *enemy,const gh_title_playe
         if(source!=&object->view)continue;
         const gh_om_factory *factory=binding->owner;
         const gh_om364_state *state=(const gh_om364_state *)object->initialization;
-        return object->registered&&object->runtime_created&&object->runtime_kind==0x364&&
-            object->runtime_resource_id==0xffff&&object->handle==binding->handle&&
-            factory->bindings.pools==pools&&factory->bindings.work==entry->b.work&&
-            state&&state->setup_stage==8&&!state->parent&&!state->parent_handle&&
-            !word(source->bytes+0x600)&&state->areas_created[0]&&state->areas_created[1]&&
-            /* 1B0F70 cleared both Give groups after the collision
-             * pass. The receiver's Take still owns the selected packet. */
-            state->areas[0].bytes&&state->areas[1].bytes&&state->areas[0].size>=0x50&&state->areas[1].size>=0x50&&
-            !half(state->areas[0].bytes+0x46)&&!word(state->areas[0].bytes+0x4c)&&
-            !half(state->areas[1].bytes+0x46)&&!word(state->areas[1].bytes+0x4c);
+        return object->registered && object->runtime_created && object->runtime_kind == 0x364 &&
+               object->runtime_resource_id == 0xffff && object->handle == binding->handle &&
+               factory->bindings.pools == pools && factory->bindings.work == entry->b.work && state &&
+               state->setup_stage == 8 && !state->parent && !state->parent_handle &&
+               !word(source->bytes + 0x600) && state->areas_created[0] && state->areas_created[1] &&
+               /* Before 1B0F70 clears the two groups, the native wave can
+             * consume Give30 and Give48 is still armed. After the clear
+             * only the receiver's original Take owns this packet. */
+               state->areas[0].bytes && state->areas[1].bytes && state->areas[0].size >= 0x50 &&
+               state->areas[1].size >= 0x50 &&
+               ((wave && half(state->areas[0].bytes + 0x46) == 0x30 &&
+                 word(state->areas[0].bytes + 0x4c) == 50 && half(state->areas[1].bytes + 0x46) == 0x48 &&
+                 word(state->areas[1].bytes + 0x4c) == 50) ||
+                (!half(state->areas[0].bytes + 0x46) && !word(state->areas[0].bytes + 0x4c) &&
+                 !half(state->areas[1].bytes + 0x46) && !word(state->areas[1].bytes + 0x4c)));
     }
     return 0;
 }
@@ -7874,7 +7906,7 @@ int gh_enemy_wave4_grenade_post(const gh_enemy_actor *enemy)
     return word(p+0x2f4)==0x02000801&&word(p+0x17b4)==50&&half(p+0x54a)&&
         word(p+0x17ac)==half(p+0x54a)+50u&&word(p+0x17ac)<=half(p+0x548)&&
         !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&
-        r101_grenade_contact(enemy,source,0x30,50);
+        grenade_contact(enemy,source,0x30,50);
 }
 
 /* The R100 OM307's authored A-box (1891CC/1891E0) publishes Give53/10.
@@ -8980,7 +9012,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int barrel = enemy && effect == 0x52 && source_kind == 0x310 && source->size >= 0x920 &&
         r102_stamp2(enemy, p) && power == 80 && !half(body->bytes + 0x44) &&
         !word(source->bytes + 0x2f4);
-    const int grenade=r101_grenade_contact(enemy,source,effect,power);
+    const int grenade=grenade_contact(enemy,source,effect,power);
     const int explosive=barrel||grenade;
     /* R200's catapult impact sphere gives the original effect 52 with power 20. */
     const int catapult = r200_catapult_contact(enemy,body,source);
@@ -9083,7 +9115,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         (!devil_scenery && !devil_recoil &&
          (!enemy ||
           (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult && !r206_body && !r702_dead_fall &&
-           !r700_wave_body) ||
+           !r700_wave_body && !grenade) ||
           (!explosive && !catapult && !recoil && !arena_charge && !crossfire && !west_em0a &&
            !registered_om307 && !protected_body && !slide_body && !carrier_scenery && !r700_wave_body &&
            !scenery_reaction_enemy(enemy, p)))) ||
@@ -9133,6 +9165,22 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         put(p + 0x17b4, power);
         if((r702_body||r803_body)&&!half(p+0x54a))r702_body_capture(enemy,source);
         if(r700_wave_body)r702_body_capture(enemy,source);
+        if (grenade && entry->b.work->room == 0x700) {
+          /* The transient Take is overwritten on the next collision pass.
+           * Retain the actual projectile handle and the paid HP pair, never
+           * a native pointer into the soon-to-retire grenade. */
+          const gh_room_pools *pools = entry->b.pools;
+          for (size_t i = 0; i < pools->object_slots; i++) {
+            const gh_room_object_binding *binding = pools->objects + i;
+            if (binding->kind != GH_ROOM_OBJECT_OM || !binding->object)
+              continue;
+            const gh_om_object *o = binding->object;
+            if (source == &o->view) {
+              capture_collateral_hit(enemy, binding->handle);
+              break;
+            }
+          }
+        }
         if (barrel) {
             put(p + 0x17c4, 1);
             put_half(p + 0x17c8, 0x2a);
@@ -14429,7 +14477,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          gh_enemy_r102_em00_combo19_recoil(enemy, source));
     const int standing=attached19||(has_source&&(effect==0x18?twin_evade_strike_post(enemy,source):
         (effect==0x19||effect==0x1c||effect==0x22)&&r103_standing_post(enemy,source,effect)));
-    const int grenade=has_source&&r101_grenade_contact(enemy,source,effect,word(body->bytes+0x4c));
+    const int grenade=has_source&&grenade_contact(enemy,source,effect,word(body->bytes+0x4c));
     const gh_title_player_view *om307_source=NULL;
     const int om307=effect==0x53&&!gh_hitarea_object_last_hit_actor(body,&om307_source)&&
         (r100_om307_contact(enemy,body,om307_source)||registered_em0a_om307_contact(enemy,body,om307_source))&&
@@ -14995,7 +15043,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *grenade_source=NULL;
     const int grenade=call->effect==0x30&&take_effect==0x30&&
         !gh_hitarea_object_last_hit_actor(body,&grenade_source)&&
-        r101_grenade_contact(enemy,grenade_source,take_effect,(uint32_t)take_power);
+        grenade_contact(enemy,grenade_source,take_effect,(uint32_t)take_power);
     const int thrown_box=call->effect==0x36&&thrown_prop_take(enemy,body);
     const gh_title_player_view *recoil_source=NULL;
     const int recoil =

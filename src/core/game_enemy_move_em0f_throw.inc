@@ -478,8 +478,14 @@ static int r700_em0f63_owner(const gh_enemy202_move *s, const uint8_t *p)
                                                                        0, blend, 2u * p[0x17c3], 0);
   if (registered_motion_invocation(s, 0, blend, 2u * p[0x17c3], 1, 0) && bound_recovery_row(s, row))
     return 1;
-  if (!phase)
-    return r700_wave_idle_predecessor(s, p);
+  if (!phase) {
+    /* 213E58 can select 63 directly from a sampled D10 approach.
+     * Its original C1 survives the change of action until 239BD4. */
+    return r700_wave_idle_predecessor(s, p) ||
+           (!m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+            completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0xd10) &&
+            completed_interval_sample(m, p, 0));
+  }
   if (phase & 1u)
     return 0;
   const unsigned prior = row - 8, prior_blend = phase == 2 ? 5u : 3u;

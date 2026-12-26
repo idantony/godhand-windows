@@ -1,10 +1,12 @@
 #include "game_enemy_r700_body_air.h"
 #include "game_actor_motion_r700_wave_take19.h"
+#include "se_voice_r700_em24_grenade_air.inc"
 /* Original254958 local0 and254D48 EBC's single literal landingB4.
  * EB4 is silent; no cue is synthesized for that airborne track. */
 static int r700_wave_body_air_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                     const uint8_t *sample)
 {
+  if(r700_em24_grenade_air_voice(v,o,sample))return 1;
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;

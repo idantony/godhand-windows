@@ -24,6 +24,7 @@ static int r701_em24_melee_binding(const gh_actor_model *model, const gh_actor_m
 static int r702_em24_melee_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                  const uint8_t *sample)
 {
+  if(r700_em24_0d_voice(v,o,sample))return 1;
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
@@ -70,12 +71,14 @@ static int r702_em24_melee_voice(const struct voice *v, const gh_sequence_sound_
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const int hold=h(p+0x2f4)==0x4d00;
+  const int jump=gh_r700_em24_0c_owner(&m->b)&&h(p+0x2f4)==0xc00&&
+      !p[0x2f7]&&(p[0x2f6]==3||p[0x2f6]==7);
   const int combo=gh_r700_em24_recovery_binding(&m->b)&&h(p+0x2f4)==0x2b00&&
       (p[0x2f6]==1||p[0x2f6]==3)&&gh_r202_escort_combo(model,&e->object.view,p[0x2f6]==3);
-  if (!o || ((h(p + 0x2f4) != 0x1500 && h(p + 0x2f4) != 0x4b00 && !hold && !combo) || (!combo&&p[0x2f6] != 1) || p[0x2f7] > 1) ||
+  if (!o || ((h(p + 0x2f4) != 0x1500 && h(p + 0x2f4) != 0x4b00 && !hold && !combo && !jump) || (!combo&&!jump&&p[0x2f6] != 1) || p[0x2f7] > 1) ||
       p[0x17c3] > 1 || h(p + 0x424) || v->request_key != &m->pending_sound ||
       !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->flags != (hold?0:2u*p[0x17c3]) ||
-      m->blend_frames != (hold?0u:combo?(p[0x2f6]==3?1u:3u):10u) || o->model != model || o->resource != r ||
+      m->blend_frames != (hold?0u:jump?3u:combo?(p[0x2f6]==3?1u:3u):10u) || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
       o->source_flags || o->variations || o->bank != (core ? 0 : 1) || o->program != v->requested_program)
     return 0;
@@ -89,6 +92,7 @@ static int r702_em24_melee_voice(const struct voice *v, const gh_sequence_sound_
     uint8_t index, program, hot;
     uint32_t tail;
   } records[] = {
+      {0x1624,1,1,4,0,1},{0x1634,2,0,6,0,1},
       {0x15f8, 9, 0, 4, 0, 1},         {0x15f8, 15, 1, 0x83, 0, 0},    {0x15f8, 9, 0, 4, 1, 1},
       {0x15f8, 15, 1, 0x83, 1, 0},     {0x1604, 13, 0, 6, 0, 1},       {0x1604, 15, 1, 0x84, 0, 0},
       {0x1604, 11, 0, 4, 1, 1},        {0x1604, 15, 1, 0x84, 1, 0},    {0x518, 5, 0, 0x8d, 0, 0},

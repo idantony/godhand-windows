@@ -1346,9 +1346,12 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     /* Original20D selector profile: CAC8=0,D398=0,CD00=2,D140=1.
      * Preserve the existing original D140 task continuation, including
      * both threshold/facing draws and any suspended274238 sound. */
-    if (wave0d && (rank != 1 || p[0x17bc] || p[0x17ba] || p[0x17b9] != 2 || p[0x17bb] != 1 ||
-                   p[0x17bd] != (gh_r700_em24_recovery_binding(&m->b)?1u:2u) ||
-                   !isfinite(number(p + 0x760)) || !isfinite(number(p + 0x5a8))))
+    /* The registered EM24 uses these same original selectors at every
+     * rank.20D234's five-way threshold is not a rank-one receiver gate. */
+    if (wave0d &&
+        ((rank != 1 && !gh_r700_em24_recovery_binding(&m->b)) || p[0x17bc] || p[0x17ba] || p[0x17b9] != 2 ||
+         p[0x17bb] != 1 || p[0x17bd] != (gh_r700_em24_recovery_binding(&m->b) ? 1u : 2u) ||
+         !isfinite(number(p + 0x760)) || !isfinite(number(p + 0x5a8))))
       return stop(frontier, 0x20d140);
     const int wave26 = r700_em26_melee19_receiver(enemy);
     /* Native CAC8(+17BC), D398(+17BA) and D140(+17BB) use
@@ -1448,7 +1451,9 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
           uint32_t draw;
           if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
             return stop(frontier, 0x31cfe0);
-          if ((draw & 31u) == 3u) {
+          /*20CE78 selector2 uses the low four bits at rank2+,
+           *and five bits at rank1. The SEQ100 check above draws neither. */
+          if ((draw & (rank >= 2 ? 15u : 31u)) == 3u) {
             counter_mode(p, 0xa, 0);
             call->reacted = 1;
             call->phase = 5;

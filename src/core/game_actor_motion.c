@@ -2874,9 +2874,23 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r803_surviving19_front_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em0d_counter_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em0d_hurt_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (!start && blend == 3 && gh_r700_em24_recovery_binding(b)) {
+   const uint8_t *p = b->model->root.bytes;
+   if (half(p + 0x2f4) == 0x801 && p[0x2f7] == 2 && p[0x2f6] <= 5 && p[0x17c3] <= 1 &&
+       flags == 2u * p[0x17c3] &&
+       gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)b->model->enemy_entry))
+     return gh_r702_pair(b, motion, candidate, 0x1710u + (p[0x2f6] / 2u) * 8);
+ }
  if(gh_r700_em24_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em24_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em24_0c_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (gh_r700_em24_0d_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
+ if (!start && blend == 10 && gh_r700_em24_recovery_binding(b)) {
+   const uint8_t *p = b->model->root.bytes;
+   if (!half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] && p[0x17c3] <= 1 && flags == 2u * p[0x17c3])
+     return gh_r702_pair(b, motion, candidate, gh_enemy_home_row(0x224, p[0x2f6] >= 2, 1, 0));
+ }
  if(gh_r702_native_parameters(b,motion,candidate,start,blend,flags))return 1;
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em09_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;

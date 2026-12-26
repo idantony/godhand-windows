@@ -1,18 +1,22 @@
 /* The actor keeps its own Give2E receipt when the frame-local Move
  * ends. The sender may already have retired when the drop is issued. */
-static void r702_body_capture(gh_enemy_actor *a, const gh_title_player_view *source)
+static void capture_collateral_hit(gh_enemy_actor *a, uint32_t handle)
 {
-  const gh_enemy_entry *sender = registered_body_sender(&a->entry, source);
-  if (!sender)
-    return;
   const uint8_t *p = a->entry.object.view.bytes;
   a->r702_body_hit.resource = a->entry.resource.source;
-  a->r702_body_hit.sender_handle = sender->handle;
+  a->r702_body_hit.sender_handle = handle;
   a->r702_body_hit.before = word(p + 0x17ac);
   a->r702_body_hit.power = word(p + 0x17b4);
   a->r702_body_hit.ledger_a = word(p + 0x17a4);
   a->r702_body_hit.ledger_b = word(p + 0x17a8);
   a->r702_body_hit.valid = 1;
+}
+static void r702_body_capture(gh_enemy_actor *a, const gh_title_player_view *source)
+{
+  const gh_enemy_entry *sender = registered_body_sender(&a->entry, source);
+  if (!sender)
+    return;
+  capture_collateral_hit(a,sender->handle);
 }
 int gh_enemy_r702_body_retained(const gh_enemy_actor *a)
 {

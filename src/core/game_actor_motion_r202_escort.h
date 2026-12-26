@@ -26,6 +26,47 @@ static inline int gh_r700_em24_0c_parameters(const gh_actor_motion_bindings *b, 
   return mot == gh_r202_entry_word(b->resource + row) && seq == gh_r202_entry_word(b->resource + row + 4);
 }
 
+/*216760 uses276468 flags on all four nativeEM24 clips. Only164C
+ *has the original Heat5 sequence column; opening and finish keep +4. */
+static inline int gh_r700_em24_0d_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                             uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r700_em24_0c_owner(b) || start || blend != 3 || b->resource_bytes < 0x1660)
+    return 0;
+  const uint8_t *p = b->model->root.bytes, *r = b->resource;
+  if ((gh_r202_entry_word(p + 0x2f4) & 65535u) != 0xd00 || p[0x2f6] > 7 || p[0x2f7] ||
+      flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned phase = p[0x2f6], row = phase < 2   ? 0x1644u
+                                         : phase < 4 ? 0x164cu
+                                         : phase < 6 ? 0x1658u
+                                                     : 0x15c4u;
+  return mot == gh_r202_entry_word(r + row) && (seq == gh_r202_entry_word(r + row + 4) ||
+                                                (row == 0x164c && seq == gh_r202_entry_word(r + row + 8)));
+}
+/*The completed1658 C1 remains the source while its SEQ10 writes phase6.
+ *A published PL00 Take may therefore be consumed on either phase. */
+static inline int gh_r700_em24_0d_strike(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  const gh_actor_motion *t = m ? m->motion_owner : NULL;
+  if (!t || !a || !m->enemy_entry || a != &m->enemy_entry->object.view || !gh_r700_em24_0c_owner(&t->b) ||
+      t->b.model != m || m->root.bytes != a->bytes)
+    return 0;
+  const uint8_t *p = a->bytes, *r = t->b.resource;
+  if ((gh_r202_entry_word(p + 0x2f4) & 65535u) != 0xd00 || p[0x2f6] < 5 || p[0x2f6] > 6 || p[0x2f7] ||
+      !t->bound || !t->complete || !t->sequence_valid || t->motion.bytes != r ||
+      t->motion.size != t->b.resource_bytes || t->motion.offset != gh_r202_entry_word(r + 0x1658) ||
+      t->sequence_offset != gh_r202_entry_word(r + 0x165c) || t->start_frame_bits || t->blend_frames != 3 ||
+      t->flags != 2u * p[0x17c3] || !gh_actor_motion_matches_enemy_call(m->enemy_entry, t, 2, 1, 0))
+    return 0;
+  for (unsigned off = 0x1870; off <= 0x1884; off += 0x14)
+    if (gh_r202_entry_word(p + off) || gh_r202_entry_word(p + off + 4) != 5 ||
+        gh_r202_entry_word(p + off + 8) != 0x3d || gh_r202_entry_word(p + off + 12) ||
+        (gh_r202_entry_word(p + off + 16) & 65535u) != 0xf0)
+      return 0;
+  return 1;
+}
+
 /* Runtime205 retains the actual constructor203 MD2 resource. This stable
  * owner is independent of the later action; capture its resource at birth. */
 static inline int gh_r202_escort_model(const gh_actor_model*m,const gh_title_player_view*a)

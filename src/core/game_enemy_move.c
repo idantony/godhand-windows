@@ -3881,8 +3881,13 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
       s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
       gh_r700_wave_walk_binding(&s->runtime.motion->b) && gh_enemy_r700_wave_body_retained(s->enemy) &&
       bound_recovery_row(s, 0xebc) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
-  if (!(body_landing || r702_wall || r702_recoil || wall_tail || late_recoil || blowaway ||
-        em0a_formation || bound_em0a_charge_followup(s, p) || bound_r104_substate66(s, p) ||
+  const int em24_blast_landing =
+      s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && word(p + 0x2f4) == 0x02030801u &&
+      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+      gh_enemy_r700_grenade_retained(s->enemy) && bound_recovery_row(s, 0x1718) &&
+      registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, 0);
+  if (!(em24_blast_landing || body_landing || r702_wall || r702_recoil || wall_tail || late_recoil ||
+        blowaway || em0a_formation || bound_em0a_charge_followup(s, p) || bound_r104_substate66(s, p) ||
         (s->dispatch_pc == 0x25e600 && (s->pending_ai_pc == 0x25e790 || s->pending_ai_pc == 0x25ed00)) ||
         (s->dispatch_pc == 0x24c0f0 &&
          (s->pending_ai_pc == 0x253de8 || getup ||
@@ -4125,8 +4130,9 @@ static int r700_em24_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       s->runtime.entry->object.view.bytes != p || !gh_r700_em24_recovery_binding(&s->runtime.motion->b) ||
-      !gh_r700_em0d_hurt_paid(&s->runtime.motion->b) ||
-      !gh_enemy_late_boss_19_retained(s->enemy, s->player) || invalid_registered_motion_witness(s) ||
+      !gh_r700_em24_getup_paid(&s->runtime.motion->b) ||
+      (!gh_enemy_late_boss_19_retained(s->enemy, s->player) && !gh_enemy_r700_grenade_retained(s->enemy)) ||
+      invalid_registered_motion_witness(s) ||
       !registered_own_motion_resource(s) || s->enemy->timers.held || s->enemy->timers.loose ||
       s->enemy->timers.room_weapon_handle || s->enemy->timers.room_weapon_factory ||
       s->enemy->timers.room_weapon_stage)
@@ -4145,6 +4151,9 @@ static int r700_em24_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
     return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
                                                       row + 4, 0, 10, 2u * p[0x17c3], 1);
   }
+  if(gh_enemy_r700_grenade_retained(s->enemy))
+    return registered_motion_invocation(s,0,3,2u*p[0x17c3],1,0) && bound_recovery_row(s,0x1718) &&
+           card_attack_ended(m,p,m->motion.frames,half(p+0x3ac));
   return completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
          (bound_recovery_row(s, 0x16c0) || bound_recovery_row(s, 0x16c8)) &&
          card_attack_ended(m, p, m->motion.frames, half(p + 0x3ac));
@@ -4238,6 +4247,14 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
               bound_recovery_row(s,s->reaction_resource_offset))||registered_devil_front_motion(s)||
              registered_devil_recoil_motion(s)||(s->pending_ai_pc==0x259a88&&registered_transform_flip(s,p)));
     const gh_boot_work *work=s->runtime.entry->b.work;
+    if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
+        s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+        p[0x17c3] <= 1 && gh_enemy_r700_grenade_retained(s->enemy) &&
+        registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, 0) &&
+        ((bound_recovery_row(s, 0x1718) &&
+          (word(p + 0x2f4) == 0x02030801u || word(p + 0x2f4) == 0xd01 || word(p + 0x2f4) == 0x1401)) ||
+         (bound_recovery_row(s, 0x1720) && word(p + 0x2f4) == 0x02050801u)))
+      return 1;
     /* The landing SEQ still requests terrain pitch on the sample
      * that commits recovery, before the next AI dispatch. */
     if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
@@ -8331,7 +8348,8 @@ static int r702_idle_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
         * as a fresh unauthenticated actor or routing around262AA8. */
        gh_enemy_mixed_matches_runtime(&s->enemy->entry.request, s->enemy->entry.b.work->room,
                                       word(p + 0x564))) &&
-      registered_stage6_owner(s, p) && p[0x17c3] <= 1 &&
+      (registered_stage6_owner(s, p) || (gh_r700_em24_recovery_binding(&s->runtime.motion->b) &&
+       registered_stage6_owner_mirror(s,p,p[0x17c3]))) && p[0x17c3] <= 1 &&
       (!s->runtime.timers->held || r702_armed_owner(s, p)) &&
       completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
       (bound_recovery_row(s, gh_enemy_home_row(word(p + 0x564), 0, 1, s->runtime.timers->held != NULL)) ||
@@ -8625,6 +8643,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                                       0x379);
 
     const int r700_idle=r700_wave_idle_owner(s,p);
+    const int em24_idle=gh_r700_em24_recovery_binding(&motion->b) && !half(p+0x2f4) &&
+        p[0x2f6]<=3 && !p[0x2f7] && p[0x17c3]<=1 && !weapon &&
+        registered_stage6_owner_mirror(s,p,p[0x17c3]) && !invalid_registered_motion_witness(s);
     const int r702_idle =
         (gh_r501_deck_native_binding(&motion->b) || gh_r501_em17_binding(&s->runtime.motion->b) ||
          r600_reinforcement_owner(s, p) || room_work->room == 0x607 ||
@@ -8632,7 +8653,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
          gh_enemy_entry_model_is_em1f_clone(&actor_state->entry->initialize.model.model) ||
          gh_enemy_stage8_is_cem00_entry(&actor_state->entry->request, room_work->room) ||
          gh_enemy_mixed_is_cem00_entry(&actor_state->entry->request, room_work->room)) &&
-        (registered_stage6_owner(s, p)||r700_idle);
+        (registered_stage6_owner(s, p)||r700_idle||em24_idle);
     /* A deck shield remains the original +6F0 attachment, not +6EC. */
     unsigned held=(r200||r400_idle||gh_r501_deck_native_binding(&motion->b))&&weapon==0x366?0:weapon;
     uint32_t pc=0;
@@ -10259,14 +10280,23 @@ static int em02_equipped_approach(const gh_enemy202_move *s,const uint8_t *p,
 
 #include "game_enemy_move_r302_walk05.inc"
 
+/*213228/213840 retain276468's actual mirror for native224 just as
+ *the existing20F/226 walk family does. This authenticates identity only;
+ *each walk/return below still checks its own complete issued C1 and phase. */
+static int r700_registered_walk_mirror(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->runtime.motion && p && p[0x17c3] <= 1 &&
+         (gh_r700_wave_walk_binding(&s->runtime.motion->b) ||
+          gh_r700_em24_recovery_binding(&s->runtime.motion->b)) &&
+         registered_stage6_owner_mirror(s, p, p[0x17c3]);
+}
 static int r700_wave_idle_predecessor(const gh_enemy202_move *,const uint8_t *);
 static int r701_walk_owner(const gh_enemy202_move *s, const uint8_t *p, unsigned state)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
       (!registered_stage6_owner(s, p) && !gh_r802_take19_binding(&s->runtime.motion->b) &&
-       !(gh_r700_wave_walk_binding(&s->runtime.motion->b) && p[0x17c3]<=1 &&
-         registered_stage6_owner_mirror(s,p,p[0x17c3]))) || !gh_r701_walk_binding(&s->runtime.motion->b) ||
+       !r700_registered_walk_mirror(s,p)) || !gh_r701_walk_binding(&s->runtime.motion->b) ||
       !registered_own_motion_resource(s) || !positive_hp(p) || p[0x2f7] || p[0x17c3] > 1 ||
       word(p + 0x6ec) || word(p + 0x6f0) || s->enemy->timers.held || s->enemy->timers.loose ||
       s->enemy->timers.room_weapon_handle || s->enemy->timers.room_weapon_factory ||
@@ -10322,8 +10352,7 @@ static int r701_walk_return_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->runtime.motion || !gh_r701_walk_binding(&s->runtime.motion->b) ||
       (!registered_stage6_owner(s, p) && !gh_r802_take19_binding(&s->runtime.motion->b) &&
-       !(gh_r700_wave_walk_binding(&s->runtime.motion->b) && p[0x17c3]<=1 &&
-         registered_stage6_owner_mirror(s,p,p[0x17c3]))) || !registered_own_motion_resource(s) ||
+       !r700_registered_walk_mirror(s,p)) || !registered_own_motion_resource(s) ||
       !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
     return 0;
   const unsigned state = s->pending_ai_pc == 0x2130c8 ? 0x500 : s->pending_ai_pc == 0x213710 ? 0x600 : 0;

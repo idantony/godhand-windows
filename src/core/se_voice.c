@@ -127,6 +127,7 @@ struct voice {
  uint32_t roulette_item_handle;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
+ uint8_t registered_em24_0d;uint32_t r700_em24_0d_handle;
  const gh_enemy_entry *em0f_player0c_entry;gh_room_pools *em0f_player0c_pools;
  uint32_t em0f_player0c_handle;const uint8_t *em0f_player0c_root;
  const gh_enemy_entry *r704_player_hold_entry;gh_room_pools *r704_player_hold_pools;
@@ -1460,12 +1461,14 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
     v->source_owner&&v->part_index==-1&&v->requested_program==program&&!v->variants&&
     (program==10||program==11||program==0x1e)){
   const int blade=program==0x1e;
+  const int native_blade=blade&&v->model&&v->model->motion_owner&&
+      gh_r700_em24_recovery_binding(&v->model->motion_owner->b);
   const uint32_t offset=blade?0:program==10?0xca40u:0xfa50u;
   return w(p)==((uint32_t)program<<16|(unsigned)bank)&&
-    w(p+4)==(blade?0x0223000du:0x022b0008u+(program==11))&&w(p+8)==(blade?0x246u:0x255u)&&
+    w(p+4)==(blade?(native_blade?0x0220000du:0x0223000du):0x022b0008u+(program==11))&&w(p+8)==(blade?0x246u:0x255u)&&
     w(p+12)==0x200000&&w(p+16)==(blade?0x640064u:0x780078u)&&w(p+20)==0x5a0040&&
     w(p+24)==(blade?0x100ff00u:0x64ff38u)&&w(p+28)==(blade?0u:0x30000u)&&
-    w(p+32)==(blade?5u:0x10085u)&&w(p+36)==(blade?0x300u:0x400u)&&w(p+40)==0xffff&&!w(p+44)&&
+    w(p+32)==(blade?(native_blade?0x10005u:5u):0x10085u)&&w(p+36)==(blade?0x300u:0x400u)&&w(p+40)==0xffff&&!w(p+44)&&
     (!sample||(w(sample)==offset&&w(sample+4)==(blade?16000u:11025u)&&w(sample+8)==0x5fcb80ff&&!w(sample+12)));
  }
  /* Stamp 2 uses the original dep0200 recovery SEQ and live bank 8. */
@@ -3723,6 +3726,11 @@ static int r202_reaction_voice_live(const struct voice*v)
  if(!v->registered_r202_reaction||!v->model||!v->model->enemy_entry||!v->direct_request||
     v->part_index!=-1||!v->source_owner)return 0;
  const gh_enemy_entry*e=v->model->enemy_entry;gh_object_source_witness now;
+ if (v->requested_program == 0x1e && v->model->motion_owner &&
+     gh_r700_em24_recovery_binding(&v->model->motion_owner->b))
+   return finite_resource_source(v->model, v->r202_reaction_resource.bytes,
+                                 v->r202_reaction_resource.file_extent, &now) &&
+          same_finite_source(&now, &v->r202_reaction_resource.source);
  return e->b.work &&
         (gh_enemy203_is_r202_entry(&e->request, e->b.work->room) ||
          (e->b.work->room == 0x206 && v->requested_program == 0x1e &&
@@ -4037,9 +4045,12 @@ static int r801_wait_finite(const struct voice *v,const uint8_t *sample)
 static int em0f_player0c_sound_live(const struct voice *,const uint8_t *,size_t);
 #include "se_voice_r700_player37.inc"
 static int r102_wall_sequence_live(const struct voice *v);
+static int r700_em24_0d_voice_live(const struct voice *v);
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+ if(v->registered_em24_0d)return r700_em24_0d_voice_live(v)&&
+    data==v->sequence_resource&&bytes==5777856u&&gh_audio_startup_ready(s->registry,0,0,0);
  if(v->sequence_r102_wall)return r102_wall_sequence_live(v)&&
     data==v->sequence_resource&&bytes==4681920u;
  if(v->registered_r700_player37)return r700_player37_voice_live(s,v,data,bytes);
@@ -5412,6 +5423,7 @@ static int late_wall_sequence_live(const struct voice *v)
 #include "se_voice_r702_arrival.inc"
 #include "se_voice_r702_ordinary.inc"
 #include "se_voice_r702_md2_melee.inc"
+#include "se_voice_r700_em24_0d.inc"
 #include "se_voice_r702_em24_melee.inc"
 #include "se_voice_r702_em09_wait.inc"
 #include "se_voice_r702_em24_wait.inc"
@@ -11420,6 +11432,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  const int r202_reaction_site=model->enemy_entry&&model->work&&
   (gh_enemy203_is_r202_entry(&model->enemy_entry->request,model->work->room)||
+   (program==0x1e&&model->motion_owner&&gh_r700_em24_recovery_binding(&model->motion_owner->b))||
    (model->work->room==0x206&&program==0x1e&&
     gh_r202_escort_model(model,&model->enemy_entry->object.view)))&&
   !origin&&bank!=0&&(model->enemy_entry->request.entry_number?
@@ -11427,9 +11440,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const int r202_reaction_birth=r202_reaction_site&&!origin&&part==-1&&
   gh_enemy_r202_reaction_sound_request(model,(const gh_motion_sound_request*)key);
  if(index==64&&r202_reaction_site){int32_t actual=-1;
-  if(!r202_reaction_birth||!gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks,s->registry)||
-    gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks,model->enemy_entry->request.entry_number?0x205:0x251,&actual)||actual!=bank)
-   return unsupported(s,0x2cbf78);
+   if (!r202_reaction_birth || !gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks, s->registry) ||
+       gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks,
+                                    model->work->room == 0x700                 ? 0x224
+                                    : model->enemy_entry->request.entry_number ? 0x205
+                                                                               : 0x251,
+                                    &actual) ||
+       actual != bank)
+     return unsupported(s, 0x2cbf78);
  }
  const int ol0e_site = ((bank == 2 && (program == 0x2d || program == 0x2e || program == 4)) || (!bank && program == 0xa)) && model->work &&
                        model->work->room == 0x700 && model->root.size >= 0x300 &&
@@ -11728,6 +11746,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      v->sequence_linked_turn=1;v->sequence_resource=origin->resource;
     }
    }
+  }
+  if (origin && part == -1 && r700_em24_0d_sound_birth(model, origin, key)) {
+    v->registered_em24_0d = 1;
+    v->r700_em24_0d_handle = model->enemy_entry->handle;
+    v->sequence_resource = origin->resource;
   }
   if(origin&&part==-1&&!bank){
    const gh_actor_motion *death=model->motion_owner;

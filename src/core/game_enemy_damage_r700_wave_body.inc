@@ -6,7 +6,7 @@ static int r700_body_receiver_resource(const gh_actor_motion_bindings *b)
 {
   return gh_r700_live_recoil19(b);
 }
-int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *a)
+static int r700_collateral_retained(const gh_enemy_actor *a,unsigned expected_power)
 {
   if (!a || a->stage != 13 || !a->r702_body_hit.valid || !a->r702_body_hit.sender_handle ||
       !r700_body_receiver_resource(&a->motion.motion.b)||a->motion.motion.b.model!=&a->entry.initialize.model.model)
@@ -18,11 +18,19 @@ int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *a)
   return x->owner && x->owner == y->owner && x->owner_identity == y->owner_identity &&
          x->generation == y->generation && x->bytes == y->bytes && x->size == y->size &&
          x->kind == y->kind && !gh_game_objects_validate_source(x->owner, x, r->bytes, r->file_extent) &&
-         power == 10 && before > 0 && before <= half(p + 0x548) &&
+         power == expected_power && before > 0 && before <= half(p + 0x548) &&
          half(p + 0x54a) == (before > power ? before - power : 0) && word(p + 0x17ac) == before &&
          word(p + 0x17b4) == power && word(p + 0x17a4) == a->r702_body_hit.ledger_a &&
          word(p + 0x17a8) == a->r702_body_hit.ledger_b && a->r702_body_hit.ledger_a >= power &&
          a->r702_body_hit.ledger_b >= power;
+}
+int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *a)
+{
+  return r700_collateral_retained(a, 10);
+}
+int gh_enemy_r700_grenade_retained(const gh_enemy_actor *a)
+{
+  return r700_collateral_retained(a, 50) && gh_r700_em24_recovery_binding(&a->motion.motion.b);
 }
 static int r700_wave_falling_body_take(const gh_enemy_actor *a, const gh_hitarea_object *body,
                                        const gh_title_player_view *source)
