@@ -2390,3 +2390,21 @@ and any observed `--table-bytes`, `--capacity` and `--rows`. The tool reports
 asset-relative offsets and fails on ambiguity or absence. Check the owning
 actor, generation and actual registration path before binding a candidate.
 A missing match alone cannot establish that the original effect was empty.
+
+### Verify a short replay before replacing a long run
+
+Capture the entry tick, game clock, random state and external events in the
+full route. Translate only local frame numbers, including scheduled retries,
+button edges and sound completion polls. Preserve the original game clock.
+Keep the original run and the short run as separate evidence.
+
+Run `scripts/compare-replay-identity.py full.jsonl short.jsonl --start 38080
+--end 38622 --tick-offset 35724 --tag NATIVE_ENEMY_STATE
+--keys stamp,kind,dependency --epoch-field room_epoch --report fresh.json`
+on an inclusive interval. Add the offset to each short tick. Use stable
+entity keys and explicit empty frames. A new process may allocate different
+handles and epochs, but their mappings must stay one-to-one. A missing
+frame, changed field or ambiguous key invalidates the comparison. Check
+player state, controller inputs, RNG and the first gameplay-ready frame
+separately. Limit equivalence claims to the fields and time actually checked.
+Rerun the full route when a fix changes earlier decisions or timing.
