@@ -1,5 +1,7 @@
 #include "game_enemy_actor.h"
 #include "game_actor_motion_r801_a1.h"
+#include "game_actor_motion_r801_a8.h"
+#include "game_action_buttons.h"
 #include "game_actor_motion_r801_a29.h"
 #include "game_actor_motion_r801_ac.h"
 #include "game_actor_motion_r801_aaab.h"
@@ -85,6 +87,8 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  const gh_player_target_bindings targets={.pools=&pools,.actors=&actors,.player=&player.view,.resolve=r801_native_resolve,.context=&pools,.elf=elf,.elf_bytes=elf_bytes,.init=init};
  gh_effect_create_bindings impact=fx;impact.atan_coeff=camera.atan_coeff;impact.model=&native_enemy.entry.initialize.model.model;
  if(r801_test_a9_fx)a9_fx_step(effects,fx.storage,init,&work,elf,elf_bytes,&player.view,&native_enemy.entry.initialize.model.model,&actors,1);
+ gh_game_action_buttons a8_buttons={0};
+ unsigned a8_offered=0;
  unsigned returned=0,boundary=0,cue_accounted=0,a2_phases=0,completed_a2=0;
  for(unsigned frame=0;frame<(pressure==7&&!seed?400u:200u);frame++){
   gh_enemy202_move move={0};C(!gh_enemy202_move_bind_impact(&move,&impact)&&!gh_enemy202_move_bind_targets(&move,&targets)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
@@ -133,6 +137,30 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   }
   if(memcmp(&expected,&init->random,sizeof(expected)))fprintf(stderr,"R801 MT mismatch frame %u action %X sample %g pressure %d\n",frame,action_before,native_enemy.motion.motion.sequence_time,pressure);
   C(!memcmp(&expected,&init->random,sizeof(expected)));
+  if(action_before==0xa8&&moved&&move.frontier==0x1f7858){
+   /* Sample 30 offers the actual counter prompt. Retry the missing
+    * action pool twice, then let 1F7858 publish exactly one offer. */
+   gh_actor_motion *m=&native_enemy.motion.motion;
+   C(!a8_offered&&move.pending_ai_pc==0x24abc0&&m->sequence_time==30.f&&
+     gh_r801_a8_row(m)==0x3d9c&&(r801_test_half(p+0x3ac)&0x10u));
+   const uint32_t cursor=late_word(p+0x430);
+   const unsigned cues=r801_record_count;
+   for(unsigned retry=0;retry<2;retry++){
+    C(gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes)==moved&&
+      move.frontier==0x1f7858&&late_word(p+0x430)==cursor&&m->sequence_time==30.f&&
+      r801_record_count==cues&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   gh_game_action_buttons_reset_001f72c0(&a8_buttons);
+   move.grab_buttons=&a8_buttons;
+   moved=gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes);
+   const gh_action_prompt *offer=&a8_buttons.entries[0];
+   C(!moved&&move.original_returned&&late_word(p+0x430)==cursor&&
+     offer->callback_id10==0x2dc548&&offer->callback_argument==p&&
+     offer->priority==11&&offer->life==12&&(offer->flags&1u)&&
+     !(a8_buttons.entries[1].flags&1u)&&r801_record_count==cues&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   a8_offered=1;
+  }
   if(moved){boundary=move.frontier;if(move.pending_ai_pc==0x24ae50&&boundary==0x306528){
    gh_actor_motion*m=&native_enemy.motion.motion;fprintf(stderr,"pending row%X count%u q",gh_r801_a29_row(m),r801_test_half(p+0x3ae));for(unsigned z=0;z<12;z++)fprintf(stderr," %02X",p[0x3b0+z]);fprintf(stderr,"\n");C(gh_r801_a29_row(m)==0x3d3c&&r801_test_half(p+0x3ae)==1&&p[0x3b0]==0xc2&&p[0x3b1]==0xa&&p[0x3b8]==0xff&&p[0x3b9]==7&&!late_word(p+0x3b4));
    const gh_game_mt paused=init->random;const uint32_t cursor=late_word(p+0x430),yaw_now=late_word(p+0x104);uint8_t xyz_now[12],queued[12];memcpy(xyz_now,actor->view.alias_f0,12);memcpy(queued,p+0x3b0,12);const gh_actor_motion_invocation issued=m->original_call;
@@ -160,6 +188,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   if(move.pending_ai_pc==0x249960){if(!pressure)C(late_word(p+0x16e0)==600);C(gh_actor_motion_bound_r801_a1(&native_enemy.motion.motion)&&native_enemy.motion.motion.motion.offset==late_word(em+0x3d34)&&native_enemy.motion.motion.sequence_offset==late_word(em+0x3d38)&&native_enemy.motion.motion.motion.frames==111);if(frame==end){fprintf(stderr,"A1 first x%g z%g yaw%g rankTimer%g raw%X\n",((float*)actor->view.alias_f0)[0],((float*)actor->view.alias_f0)[2],*(float*)(p+0x104),*(float*)(p+0x16e4),late_word(p+0x2f4));if(pressure==2){const gh_actor_motion*m=&native_enemy.motion.motion;C(gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset,0,10,m->flags));C(!gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset,0,9,m->flags)&&!gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset,0,10,m->flags^2)&&!gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset,0x3f800000,10,m->flags)&&!gh_r801_a1_parameters(&m->b,m->motion.offset,m->sequence_offset+4,0,10,m->flags));}}}
 
   C(!gh_se_voice_update(r801_audio.voices));
+  if(a8_offered)break;
   if(pressure==3&&move.r801_ac_drawn)break;
   if(action_before==0xaa&&native_enemy.motion.motion.sequence_time==2.0f)break;
   if(action_before==0xa2&&p[0x2f5]==0xa1){completed_a2=1;break;}
@@ -174,7 +203,8 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  else if(pressure==7)C(boundary==0x306528&&p[0x2f5]==0xa9&&gh_r801_a29_row(&native_enemy.motion.motion)==0x3d3c);
  else{unsigned action=0;if(pressure==4){const uint32_t target_pc=late_word(elf+0x444bb0-0xff000+4*(draw%5u));action=late_word(elf+target_pc-0xff000+4)&0xffffu;}else if(pressure==7)action=(draw&1u)?0xa2:0xa9;else{const unsigned pick=pressure==6?draw%3u:draw&1u;action=pick==1?0xab:pick==2?0xa8:0xa6;}
   C(p[0x2f5]==action);
-  if(action==0xaa)C(!boundary&&returned==end+4&&late_word(p+0x2f4)==0x1aa00u&&gh_r801_aaab_row(&native_enemy.motion.motion)==0x3da4);
+  if(action==0xa8)C(!boundary&&a8_offered&&returned==end+32&&late_word(p+0x2f4)==0x1a800u);
+  else if(action==0xaa)C(!boundary&&returned==end+4&&late_word(p+0x2f4)==0x1aa00u&&gh_r801_aaab_row(&native_enemy.motion.motion)==0x3da4);
   else{
    C(returned==end+1&&boundary);
    if(action==0xab)C(boundary==0x306528&&gh_r801_aaab_row(&native_enemy.motion.motion)==0x3db0);

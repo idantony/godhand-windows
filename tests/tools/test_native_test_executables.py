@@ -269,9 +269,9 @@ class FrozenEquivalentExecutable(unittest.TestCase):
   return NativeTestExecutables(root,self.output,self.compiler,{},ObjectCache(self.root/'objects',toolchain),hashes,frozen_equivalence=equivalent)
  def command_for(self,root):
   return [*self.command,'-ffile-prefix-map='+str(root)+'=.']
- def publish(self,root):
+ def publish(self,root,dependency='src/nested.inc'):
   c=self.cache(root);p=c.plan(self.command_for(root));self.target.write_bytes(b'compiled executable')
-  p['depfile'].write_text('gh-test-output: tests/case.c src/h.h src/nested.inc\n');c.record(p)
+  p['depfile'].write_text(f'gh-test-output: tests/case.c src/h.h {dependency}\n');c.record(p)
   self.assertEqual(len(c.pending),1,p['reason'])
   with patch('native_test_executables.toolchain_key',return_value='tool'):c.finish()
   return c,p
@@ -291,6 +291,26 @@ class FrozenEquivalentExecutable(unittest.TestCase):
   bad=self.freeze();c=self.cache(bad)
   self.assertIn('unsupported Git text attributes',c.equivalence_error)
   self.assertFalse(c.plan(self.command_for(bad))['hit'])
+ def test_platform_and_core_inc_rules_reuse_only_the_exact_policy(self):
+  current=self.attributes.replace(b'*.h text eol=lf\n',
+   b'*.h text eol=lf\nsrc/core/*.inc text eol=lf\nsrc/platform/*.inc text eol=lf\n')
+  policy=self.project/'.gitattributes'
+  policy.write_bytes(current)
+  inc=self.project/'src/platform/test.inc'
+  inc.parent.mkdir(exist_ok=True)
+  inc.write_bytes(b'/* platform include */\n')
+  self.header.write_bytes(b'#include "platform/test.inc"\n')
+  first=self.freeze();self.publish(first, 'src/platform/test.inc')
+  second=self.freeze();plan=self.cache(second).plan(self.command_for(second))
+  self.assertTrue(plan['hit'],plan['reason'])
+  inc.write_bytes(b'/* changed platform code */\n')
+  changed=self.freeze()
+  self.assertFalse(self.cache(changed).plan(self.command_for(changed))['hit'])
+  inc.write_bytes(b'/* platform include */\n')
+  policy.write_bytes(current.replace(b'src/platform/*.inc text eol=lf',b'src/platform/*.inc text eol=crlf'))
+  other=self.freeze();cache=self.cache(other)
+  self.assertIn('unsupported Git text attributes',cache.equivalence_error)
+  self.assertFalse(cache.plan(self.command_for(other))['hit'])
  def test_fingerprint_mismatch_skips_only_original_authentication(self):
   first=self.freeze();self.publish(first)
   self.header.write_bytes(self.header.read_bytes()+b'changed')

@@ -37,6 +37,29 @@ FULL_SUITE_REFERENCES = (
 )
 
 SPLIT_TEST_SOURCES = {
+    # Repeated core fixtures from three complete test builds. Rank by
+    # their minimum compile/link cost across all three, avoiding cold outliers.
+    # Keep fresh compiler dependencies, current archive/transport and every run.
+    "r202-melee-fx": "tests/core/test_r202_melee_fx.c",
+    "r202-projectile": "tests/core/test_r202_projectile.c",
+    "r202-run-fx": "tests/core/test_r202_run_fx.c",
+    "r702-ordinary-audio": "tests/core/test_r702_ordinary_audio.c",
+    "r607-melee-fx": "tests/core/test_r607_melee_fx.c",
+    "r703-em1f-audio": "tests/core/test_r703_em1f_audio.c",
+    "mixed-audio": "tests/core/test_mixed_audio.c",
+    "r206-entry": "tests/core/test_r206_entry.c",
+    "game-r302-death-pcm": "tests/core/test_game_r302_death_pcm.c",
+    "r607-landing": "tests/core/test_r607_landing.c",
+    "r202-hold-fx": "tests/core/test_r202_hold_fx.c",
+    "r206-evade": "tests/core/test_r206_evade.c",
+    "r804-entry-audio": "tests/core/test_r804_entry_audio.c",
+    "r202-dual-warning": "tests/core/test_r202_dual_warning.c",
+    "r400-drop": "tests/core/test_r400_drop.c",
+    "r402-melee": "tests/core/test_r402_melee.c",
+    "r202-attack-contact": "tests/core/test_r202_attack_contact.c",
+    "r202-brace-fx": "tests/core/test_r202_brace_fx.c",
+    "r202-selector22-fx": "tests/core/test_r202_selector22_fx.c",
+    "r607-recovery-audio": "tests/core/test_r607_recovery_audio.c",
     # Repeated full-suite misses in native115 spent 9.17s on these three
     # compile/link steps. Cache only their compiler-resolved TUs; retain
     # the original transport/archive inputs and authenticated relink.
