@@ -81,7 +81,8 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   /* OM37E's BD:1F trail shares the mode 8 impact release with
    * OM365. Validate each linked emitter and particle against its owner. */
   const int pod = kind == 8 && (profile == 0x00010206u || profile == 0x00510058u ||
-                                profile == 0x00530058u || profile == 0x001f00bdu || profile == 0x001900cdu);
+                                profile == 0x00530058u || profile == 0x001f00bdu ||
+                                profile == 0x001900cdu || profile == 0x001a00cdu);
   const int pressure=kind==5&&profile==0x00070058u;
   const int enemy_ambient=kind==4&&(profile==0x000b0058u||profile==0x000c0058u||profile==0x000e0058u);
   const int attached=(kind==-1&&(profile==0x003c0063u||profile==0x001900a8u))||(kind==7&&profile==0x00050058u)||kind==4||(kind==5&&profile==0x004e0000u)||(kind==3&&(profile==0x00040000u||profile==0x00210000u||profile==0x00250000u))||

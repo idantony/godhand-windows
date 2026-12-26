@@ -9,6 +9,7 @@
 #include "game_actor_motion_r805_attack.h"
 #include "game_actor_motion_r605_em11.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r700_wave_take19.h"
 #include "game_actor_motion_r501_combat.h"
 /* Both20C and24F use43E860->24FA18,43EA40->2502A8 and
  *443CA0->25EE6C. R805 keeps its own registered EM4F resource,
@@ -28,6 +29,7 @@ static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
 /* 24F638 and 25EA54 select by runtime emNo, independently of the room. */
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
+  if(gh_r700_em26_take19_resource(b))return 1;
   if (gh_r506_native_resource(b)||gh_r501_em17_resource(b)||gh_r605_em11_resource(b)||gh_r802_take19_binding(b)||
       gh_r600_reinforcement_resource(b))
     return 1;
@@ -62,11 +64,20 @@ static inline int gh_r702_19_recoil_parameters(const gh_actor_motion_bindings *b
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if (gh_r702_word(p + 0x2f4) % 0x10000u != 0x301 ||
-      (p[0x2f6]>3&&!(gh_r600_reinforcement_resource(b)&&p[0x2f6]<=5)) || p[0x2f7] || p[0x54a] || p[0x54b] ||
+      (p[0x2f6]>3&&!(gh_r600_reinforcement_resource(b)&&p[0x2f6]<=5)) || p[0x2f7] ||
+      ((!gh_r700_em26_take19_resource(b))&&(p[0x54a]||p[0x54b])) ||
       !gh_r702_word(p + 0x17ac) || (gh_r702_word(p + 0x17b4) != 10 && gh_r702_word(p + 0x17b4) != 20) ||
-      gh_r702_word(p + 0x17ac) > gh_r702_word(p + 0x17b4) || p[0x17c3] > 1 || start ||
+      ((!gh_r700_em26_take19_resource(b))&&gh_r702_word(p+0x17ac)>gh_r702_word(p+0x17b4)) ||
+      p[0x17c3] > 1 || start ||
       flags != 2u * p[0x17c3])
     return 0;
+  if (gh_r700_em26_take19_resource(b)) {
+    const unsigned before = gh_r702_word(p + 0x17ac), power = gh_r702_word(p + 0x17b4);
+    const unsigned hp = p[0x54a] | (unsigned)p[0x54b] << 8;
+    if (before > (unsigned)(p[0x548] | (unsigned)p[0x549] << 8) ||
+        hp != (before > power ? before - power : 0))
+      return 0;
+  }
   /*24F690..24F6CC: off-ground phase2 retains its flight C1 as4/5.
    *2507A4/B4 never binds a landing until the actual ground bit returns. */
   if (gh_r600_reinforcement_resource(b) && p[0x2f6] >= 4) {
@@ -75,7 +86,8 @@ static inline int gh_r702_19_recoil_parameters(const gh_actor_motion_bindings *b
            (gh_r702_pair(b, motion, sequence, base) || gh_r702_pair(b, motion, sequence, base + 8) ||
             gh_r702_pair(b, motion, sequence, base + 16));
   }
-  if (gh_r605_em11_resource(b)) {
+  /*43E860[226-205] and43EA40[226-205] share these EM11 rows. */
+  if (gh_r605_em11_resource(b)||gh_r700_em26_take19_resource(b)) {
     if (blend == 2 && p[0x2f6] <= 2)
       return gh_r702_pair(b, motion, sequence, 0xe3c) || gh_r702_pair(b, motion, sequence, 0xe44) ||
              gh_r702_pair(b, motion, sequence, 0xe4c);

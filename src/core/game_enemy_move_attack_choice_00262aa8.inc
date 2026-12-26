@@ -420,11 +420,16 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         bound_recovery_row(s, gh_enemy_chase_motion_row_00213ea8(dependency)) &&
         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
         !s->runtime.motion->sequence_pending;
-    const int em0b = r700_wave_attack_owner(s,p) || registered_r400_choice(s, p) || (dependency == 0x21c && (stage_turn_choice(s, p)||
-      (r702_idle_choice_owner(s,p)&&r203_held_shield(s,p)))) ||
+    const int em0b = (s->pending_ai_pc == 0x23afd8 && s->substate67_stage == 109 && p[0x2f6] == 1 &&
+                      registered_r700_em0d_counter_call(s)) ||
+                     (s->pending_ai_pc == 0x24da80 && (s->state1_phase == 22 || s->state1_phase == 37) &&
+                      registered_r700_em0d_hurt_call(s)) ||
+                     r700_wave_attack_owner(s, p) || registered_r400_choice(s, p) ||
+                     (dependency == 0x21c && (stage_turn_choice(s, p) ||
+                                              (r702_idle_choice_owner(s, p) && r203_held_shield(s, p)))) ||
                      (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x208) ||
                      r202_escort_choice_owner(s, p) || registered_r203_attack_choice(s, p) ||
-                     (dependency==0x21c&&r203_held_shield(s,p)&&registered_creep_attack(s,p)) ||
+                     (dependency == 0x21c && r203_held_shield(s, p) && registered_creep_attack(s, p)) ||
                      (s->substate67_stage == 79 && r203_shield_approach_return(s, p)) || partner_walk ||
                      partner_chase || r702_chase_choice;
     if(!em0b&&((dependency!=0x20a&&!gh_r702_md2_binding(&s->runtime.motion->b))||(room!=0x100&&!gate_em0a&&!arena_em0a&&!md2_owner)))

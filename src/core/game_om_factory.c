@@ -34,6 +34,7 @@
 #include "game_om35ef.h"
 #include "game_om359.h"
 #include "game_om382.h"
+#include "game_om_r700_373_launch.h"
 #include "game_actor_external_parent.h"
 #include "game_om309.h"
 #include "game_om_base.h"
@@ -174,7 +175,8 @@ static gh_scene_placement_status abort_class(gh_om_object*o){if(o->source.type==
  if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
  if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
  if (o->runtime_kind == 0x376 || o->runtime_kind == 0x363 || o->runtime_kind == 0x365 ||
-     o->runtime_kind == 0x36a || o->runtime_kind == 0x36e || o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
+     o->runtime_kind == 0x373 || o->runtime_kind == 0x36a || o->runtime_kind == 0x36e ||
+     o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
      o->runtime_kind == 0x3b8) {
    /* Host owner cleanup may follow an already completed original mark. End
    * the pending bank only while the real child model is still registered. */
@@ -551,6 +553,12 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
    if (h != UINT64_C(0x8bd43d5fee4b1978))
      return fail(f, 0x312778, kind, GH_PLACE_UNSUPPORTED);
  }
+ const int native373 = kind == 0x373 && room == 0x700;
+ if (native373) {
+   gh_object_view pinned = {0};
+   if (gh_game_objects_find(f->bindings.room_objects, kind, &pinned) || !gh_om_r700_373_view(&pinned))
+     return fail(f, 0x312778, kind, GH_PLACE_UNSUPPORTED);
+ }
  const int native36a = kind == 0x36a && room == 0x700;
  if (native36a) {
    gh_object_view pinned = {0};
@@ -580,11 +588,12 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int r201_arm=kind==0x359&&room==0x201;
  const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
  const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
- if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !r704_dart && !native36a && !ev7b_36e && !em0f_throw && !mount &&
-                      !catapult && !r204_fire && !child_b6 && !chihuahua && !falling350 && !r201_arm &&
-                      !em11_child && !projectile && !item && !ticket && !parent35c && !r501_3b2 && !r501_427))
+ if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !r704_dart && !native373 &&
+                      !native36a && !ev7b_36e && !em0f_throw && !mount && !catapult && !r204_fire &&
+                      !child_b6 && !chihuahua && !falling350 && !r201_arm && !em11_child && !projectile &&
+                      !item && !ticket && !parent35c && !r501_3b2 && !r501_427))
    return fail(f, 0x30fe68, kind, GH_PLACE_UNSUPPORTED);
- const int weapon=paper||room_weapon||r202_dagger||r704_dart||native36a||ev7b_36e||em11_child;
+ const int weapon=paper||room_weapon||r202_dagger||r704_dart||native373||native36a||ev7b_36e||em11_child;
  const size_t bytes = r501_3b2                             ? 0x770
                       : r501_427                           ? 0x600
                       : falling350                         ? 0x8d0
@@ -997,7 +1006,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om
 {
  if(!f||!f->bound||!o||!o->runtime_created||(o->runtime_kind!=0x376&&o->runtime_kind!=0x363&&
     !(o->runtime_kind==0x365&&f->bindings.work&&(f->bindings.work->room==0x202||f->bindings.work->room==0x206))&&
-    !gh_om_r506_37a_resource(o)&&!gh_om_r700_36a_resource(o)&&!gh_om_ev7b_36e_resource(o)&&
+    !gh_om_r506_37a_resource(o)&&!gh_om_r700_373_resource(o)&&!gh_om_r700_36a_resource(o)&&!gh_om_ev7b_36e_resource(o)&&
     !(f->bindings.work&&f->bindings.work->room==0x704&&gh_om_r704_37e_resource(o))&&
     !gh_om3b8_parent(o)&&
     !(o->runtime_kind==0x3b1&&f->bindings.work&&f->bindings.work->room==0x500&&o->stage==4&&

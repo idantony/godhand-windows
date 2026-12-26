@@ -179,8 +179,14 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
         return stop(s,0x274fe8,GH_ACTOR_MOTION_UNSUPPORTED);
     /*274FE8 calls274E98 before the override/17C1 test. The native
      * R700 MD2 wave uses the same real type12 units as2705D8. */
-    if (s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
-        gh_r700_wave_walk_binding(&s->runtime.motion->b) && word(p + 0x564) == 0x20f) {
+    if ((s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
+         gh_r700_wave_walk_binding(&s->runtime.motion->b) && word(p + 0x564) == 0x20f) ||
+        /*24F638 calls the same274E98 before274FE8's live-HP choice.
+         * The finished own E54/E5C, paid ledger and native Move stage
+         * authenticate this original landing caller for both wave MDs. */
+        (s->pending_ai_pc == 0x24f638 && s->state1_phase == 17 && word(p + 0x2f4) == 0x30301u &&
+         positive_hp(p) && gh_r700_em26_take19_resource(&s->runtime.motion->b) &&
+         gh_r702_19_bound_recoil(s->runtime.motion))) {
       gh_scene_at_manager *at = s->scene_jump_at;
       float point[3];
       if (!at || !at->ready || !position(&s->enemy->entry.object.view, point))

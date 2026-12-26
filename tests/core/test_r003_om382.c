@@ -1,6 +1,7 @@
 #include "game_om382.h"
 #include "game_om_frame.h"
 #include "game_om_r700_36a_flight.h"
+#include "game_om_r700_373_launch.h"
 #include "game_enemy_row2.h"
 #include "disc.h"
 #include <stdio.h>
@@ -108,22 +109,23 @@ static void check_r506_37a_source_contract(gh_disc *disc)
       "PASS R506 37A original source/11 invalid contracts/payload mutation/reset and same-address stale epoch");
 }
 
-/* Component lifecycle only: reuse the existing canonical arena/HitArea
- * fixture. A real36A is created from the original embedded DAT. We do not
- * forge a launcher receipt to pretend this covers homing or a player hit. */
-static void check_r700_36a_runtime(gh_disc *disc, const gh_om_factory_bindings *bindings,
+/* Check both embedded weapons in the canonical arena. No fabricated
+ * launcher receipt is needed to test pre-launch rejection or retirement. */
+static void check_r700_projectile(unsigned kind,gh_disc *disc, const gh_om_factory_bindings *bindings,
                                    gh_boot_work *work, gh_heap *heap, const gh_om_frame_runtime *runtime,
                                    const gh_object_opacity_environment *environment)
 {
+  const int spiral=kind==0x373;
+  int (*resource)(const gh_om_object *)=spiral ? gh_om_r700_373_resource : gh_om_r700_36a_resource;
   size_t bytes;
   uint8_t *em76 = load(disc, "em/em76.dat", &bytes);
   gh_object_view parent = {.bytes = em76, .size = bytes, .file_extent = bytes, .file_extent_known = 1};
   gh_bundle_entry member;
-  CHECK(!gh_enemy_resource_directory_entry(&parent, 0x2260, "DAT", &member) && member.size == 8448);
+  CHECK(!gh_enemy_resource_directory_entry(&parent, spiral ? 0x2268 : 0x2260, "DAT", &member) && member.size == (spiral ? 56320u : 8448u));
   gh_game_objects *manager = bindings->room_objects;
   int added = 0;
-  CHECK(!gh_game_objects_add_pinned_001fece0(manager, 0x36a, member.bytes, member.size, &added) && added);
-  CHECK(!gh_game_objects_set_file_extent(manager, 0x36a, member.bytes, member.size));
+  CHECK(!gh_game_objects_add_pinned_001fece0(manager, kind, member.bytes, member.size, &added) && added);
+  CHECK(!gh_game_objects_set_file_extent(manager, kind, member.bytes, member.size));
   const uint16_t old_room = work->room;
   work->room = 0x700;
   gh_game_prepare prepare = {0};
@@ -138,23 +140,25 @@ static void check_r700_36a_runtime(gh_disc *disc, const gh_om_factory_bindings *
   CHECK(!gh_om_factory_bind(&factory, &b, 1));
   gh_om_runtime_create create = {0};
   gh_om_object *o = NULL;
-  CHECK(!gh_om_factory_create_0030fa98(&factory, &create, 0x36a, 0xffff, &o) && o && create.complete);
+  CHECK(!gh_om_factory_create_0030fa98(&factory, &create, kind, 0xffff, &o) && o && create.complete);
   CHECK(!gh_om_factory_initialize_runtime_weapon_001c9268(&factory, o));
-  CHECK(o->stage == 4 && o->registered && o->runtime_created && gh_om_r700_36a_resource(o));
+  CHECK(o->stage == 4 && o->registered && o->runtime_created && resource(o));
   gh_om382_state *state = (gh_om382_state *)o->initialization;
   gh_actor_model *model = NULL;
   CHECK(!gh_om_factory_model_at(&factory, o->handle, &model) && model == &state->common.model &&
         model->ready && model->parts_ready && model->part_count == 2 && state->hit_owned == 3);
-  CHECK(!word(o->view.bytes + 0x2f4) && word(o->view.bytes + 0x110) == 0x3fa66666u &&
-        word(o->view.bytes + 0x114) == 0x3fa66666u && word(o->view.bytes + 0x118) == 0x3fa66666u);
-  CHECK(!state->r700_36a_launcher && !state->r700_36a_give_issued);
-  CHECK(!gh_om_r700_36a_registered_owner(model, NULL) && !gh_om_r700_36a_give(b.pools, work, &o->view));
-  /* +670 is an original nonzero source tag, not the separate native launch
-  * witness. Supply only that precondition to test the real positive owner;
-  * even this valid registered model must still fail flight/Give admission. */
+  const uint32_t scale = spiral ? 0x3f800000u : 0x3fa66666u;
+  CHECK(word(o->view.bytes + 0x2f4) == (spiral ? 0x20000u : 0u) && word(o->view.bytes + 0x110) == scale &&
+        word(o->view.bytes + 0x114) == scale && word(o->view.bytes + 0x118) == scale);
+  CHECK(!state->r700_36a_launcher && !state->r700_373_launcher && !state->r700_shot_give_issued);
+  CHECK(!gh_om_r700_36a_registered_owner(model, NULL) && !gh_om_r700_373_registered_owner(model, NULL) &&
+        !gh_om_r700_projectile_row(b.pools, work, &o->view));
+  /* A tag by itself is insufficient to launch either projectile. */
   const uint32_t parent_tag = 0x1234;
   memcpy(o->view.bytes + 0x670, &parent_tag, 4);
   const gh_om_factory *owner = NULL;
+  CHECK(!gh_om_r700_373_registered_owner(model,&owner) && !owner);
+  if(!spiral){
   CHECK(gh_om_r700_36a_effect_owner(model, &owner) == o && owner == &factory);
   CHECK(gh_om_r700_36a_registered_owner(model, &owner) == o && owner == &factory);
   gh_actor_model copied = *model;
@@ -191,16 +195,17 @@ static void check_r700_36a_runtime(gh_disc *disc, const gh_om_factory_bindings *
     model->pools = b.pools;
     CHECK(gh_om_r700_36a_registered_owner(model, &owner) == o && owner == &factory);
   }
-  CHECK(!state->r700_36a_launcher && !state->r700_36a_give_issued &&
-        !gh_om_r700_36a_give(b.pools, work, &o->view));
+  }
+  CHECK(!state->r700_36a_launcher && !state->r700_373_launcher && !state->r700_shot_give_issued &&
+        !gh_om_r700_projectile_row(b.pools, work, &o->view));
   gh_motion_sound_request sound = {.model = model, .actor = &o->view, .program = 2};
-  CHECK(!gh_om_r700_36a_sound_request(model, &sound));
+  CHECK(!gh_om_r700_36a_sound_request(model, &sound) && !gh_om_r700_373_sound_request(model, &sound));
   gh_om_object snapshot = *o, invalid;
   for (unsigned test = 0; test < 8; test++) {
     invalid = snapshot;
     switch (test) {
     case 0:
-      invalid.runtime_kind = 0x36b;
+      invalid.runtime_kind = spiral ? 0x36a : 0x373;
       break;
     case 1:
       invalid.runtime_resource_id = 0;
@@ -212,8 +217,8 @@ static void check_r700_36a_runtime(gh_disc *disc, const gh_om_factory_bindings *
       invalid.source.bytes = em76;
       break;
     case 4:
-      invalid.resource.file_extent = 8416;
-      break; /* standaloneOM6A is not this padded DAT */
+      invalid.resource.file_extent = member.size - 32;
+      break;
     case 5:
       invalid.resource.source.generation ^= 1;
       break;
@@ -224,13 +229,13 @@ static void check_r700_36a_runtime(gh_disc *disc, const gh_om_factory_bindings *
       invalid.view.original_vtable214 ^= 8;
       break;
     }
-    CHECK(!gh_om_r700_36a_resource(&invalid) && gh_om_r700_36a_resource(o));
+    CHECK(!resource(&invalid) && resource(o));
   }
   uint8_t *payload = (uint8_t *)member.bytes;
   payload[member.size - 1] ^= 1;
-  CHECK(!gh_om_r700_36a_resource(o));
+  CHECK(!resource(o));
   payload[member.size - 1] ^= 1;
-  CHECK(gh_om_r700_36a_resource(o));
+  CHECK(resource(o));
   const gh_game_mt random = runtime->init->random;
   uint32_t frontier = 0;
   const uint32_t counter = word(runtime->init->enemies + 0x55c), mode = word(o->view.bytes + 0x2f4);
@@ -238,27 +243,25 @@ static void check_r700_36a_runtime(gh_disc *disc, const gh_om_factory_bindings *
   uint8_t phase = 0;
   CHECK(gh_om382_move_prefix_001c9860(state, runtime, environment, &phase, &rate,
                                       GH_STATIC_BINARY32_REFERENCE, &frontier) == GH_OBJSTEP_UNSUPPORTED &&
-        frontier == 0x1cd9c0);
+        frontier == (spiral ? 0x1ce068 : 0x1cd9c0));
   CHECK(!memcmp(&random, &runtime->init->random, sizeof(random)) &&
         counter == word(runtime->init->enemies + 0x55c) && mode == word(o->view.bytes + 0x2f4) &&
-        !state->dagger_effect[0].active && !state->r700_36a_give_issued);
+        !state->dagger_effect[0].active && !state->r700_shot_give_issued);
   const uint32_t handle = o->handle;
   void *same = NULL;
   CHECK(!gh_om_factory_release(&factory) && gh_heap_used(heap) == baseline);
   CHECK(gh_room_object_lookup(b.pools, handle, GH_ROOM_OBJECT_OM, &factory, &same));
   CHECK(!gh_game_objects_reset_records_001ff028(manager, &frontier) && !frontier);
-  CHECK(!gh_om_r700_36a_resource(&snapshot));
-  CHECK(!gh_game_objects_add_pinned_001fece0(manager, 0x36a, member.bytes, member.size, &added) && added);
-  CHECK(!gh_game_objects_set_file_extent(manager, 0x36a, member.bytes, member.size));
-  CHECK(!gh_om_r700_36a_resource(&snapshot)); /* same address must not revive the old epoch */
-  CHECK(!gh_game_objects_acquire_001fea48(manager, 0x36a, &snapshot.resource) &&
-        gh_om_r700_36a_resource(&snapshot));
-  CHECK(!gh_game_objects_release_reference_001ff0b0(manager, 0x36a));
+  CHECK(!resource(&snapshot));
+  CHECK(!gh_game_objects_add_pinned_001fece0(manager, kind, member.bytes, member.size, &added) && added);
+  CHECK(!gh_game_objects_set_file_extent(manager, kind, member.bytes, member.size));
+  CHECK(!resource(&snapshot)); /* same address must not revive the old epoch */
+  CHECK(!gh_game_objects_acquire_001fea48(manager, kind, &snapshot.resource) && resource(&snapshot));
+  CHECK(!gh_game_objects_release_reference_001ff0b0(manager, kind));
   CHECK(!gh_game_objects_reset_records_001ff028(manager, &frontier) && !frontier);
   work->room = old_room;
   free(em76);
-  puts(
-      "PASS native36A embedded DAT, stage4 Init, unlaunched flight refusal, abort/registry/heap recovery and stale epoch rejection");
+  printf("PASS native %03X embedded DAT, initialization, pre-launch refusal, heap recovery and stale epoch rejection\n",kind);
 }
 
 int main(int argc,char **argv)
@@ -391,7 +394,8 @@ int main(int argc,char **argv)
  CHECK(!gh_om_frame_next_call(&frame));
  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cbe18&&actor[0x531]==0xff);
  CHECK(!gh_om_factory_release(&factory)&&gh_heap_used(heap)==baseline);
- check_r700_36a_runtime(disc,&bindings,&work,heap,&runtime,&environment);
+ check_r700_projectile(0x36a,disc,&bindings,&work,heap,&runtime,&environment);
+ check_r700_projectile(0x373,disc,&bindings,&work,heap,&runtime,&environment);
  CHECK(!pools.vectors[0].count&&!pools.vectors[3].count&&!pools.arenas[2].live_allocations);
  CHECK(!gh_game_object_pool_release_001fdfa8(hitareas,&frontier)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(local);

@@ -364,6 +364,13 @@ static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
 
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  /* 21FC4C..21FCB4 can enter 262AA8 during the last interval of
+   * 22BC, 22C8, 22D4 or 2318. The final motion sample can still be
+   * several frames away when the original follow-up window opens. */
+  if (s && s->substate67_stage == MELEE_FOLLOWUP_STAGE && r700_native15_owner(s, p, 1) &&
+      word(p + 0x2f4) == 0x11500u && !p[0x1864] && (half(p + 0x3ac) & 0x10u) &&
+      completed_interval_sample(s->runtime.motion, p, 4))
+    return 1;
   if(s&&s->substate67_stage==188&&r700_native05_owner(s,p))return 1;
   if(s&&s->state1_phase==37&&r700_native_rear_take_owner(s,p))return 1;
   if(s&&s->pending_ai_pc==0x214298&&(s->substate67_stage==52||s->substate67_stage==56||s->substate67_stage==59||s->substate67_stage==61)&&

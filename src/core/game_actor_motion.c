@@ -35,6 +35,8 @@
 #include "game_actor_motion_r701_long.h"
 #include "game_actor_motion_r701_melee.h"
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r700_em0d_counter69.h"
+#include "game_actor_motion_r700_em0d_hurt.h"
 #include "game_actor_motion_r803_surviving19_front.h"
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r702_lethal19_death.h"
@@ -2861,6 +2863,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r702_19_wall_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_19_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r803_surviving19_front_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_em0d_counter_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_em0d_hurt_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_native_parameters(b,motion,candidate,start,blend,flags))return 1;
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em09_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;

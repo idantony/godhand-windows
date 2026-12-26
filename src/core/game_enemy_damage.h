@@ -188,6 +188,7 @@ int gh_enemy_late_boss_19_retained(const gh_enemy_actor *,const gh_title_player_
 int gh_enemy_r702_corpse19_retained(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r702_em24_body_death_entry(const gh_enemy_actor *);
 int gh_enemy_r702_body_retained(const gh_enemy_actor *);
+int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *);
 int gh_enemy_r702_armed_body_retained(const gh_enemy_actor *);
 /* Position and stage the original unattached 306838 request. The effect
  * consumer owns allocation. A pending request keeps the three MT draws. */

@@ -141,8 +141,12 @@ static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, siz
   }
   if (gh_r700_wave_walk_binding(b)) {
     const uint8_t *p = b->model->root.bytes;
-    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x0d01 && !p[0x2f7] && p[0x2f6] <= 1 && !p[0x17c3] &&
-        !start && blend == 10 && !flags)
+    /*442A60[20F/226-205]=258FC8: one parity draw selects F24/F2C.*/
+    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x1101 && !p[0x2f7] && p[0x2f6] <= 1 && p[0x17c3] <= 1 &&
+        !start && blend == 3 && flags == 2u * p[0x17c3])
+      return gh_r702_pair(b, mot, seq, 0xf24) || gh_r702_pair(b, mot, seq, 0xf2c);
+    if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0x0d01 && !p[0x2f7] && p[0x2f6] <= 1 && p[0x17c3] <= 1 &&
+        (!p[0x17c3] || gh_r700_em26_attack_resource(b)) && !start && blend == 10 && flags == 2u * p[0x17c3])
       return gh_r702_pair(b, mot, seq, (gh_r702_word(p + 0x3ac) & 0x200u) ? 0xf34 : 0xf3c);
   }
   if (gh_em0f_hold4f_binding(b) && (gh_r702_word(b->model->root.bytes + 0x2f4) & 0xffffu) == 0x4f00u) {

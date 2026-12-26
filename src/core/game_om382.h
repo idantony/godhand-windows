@@ -22,8 +22,9 @@ typedef struct {
     gh_bundle_entry clip[2];
     uint32_t frontier;
     uint8_t hit_owned,hit_phase;
-    uint32_t r700_36a_launcher;uint8_t r700_36a_give_issued;
-    float r700_36a_from[3],r700_36a_to[3],r700_36a_velocity[3];
+    uint32_t r700_36a_launcher;uint8_t r700_shot_give_issued;
+    uint32_t r700_373_launcher;
+    float r700_shot_from[3],r700_shot_to[3],r700_shot_velocity[3];
     gh_game_effects *pod_effects;gh_effect_view pod_bank;gh_effect_create_call pod_effect;
     gh_object_view pod_resource;uint8_t pod_stage,pod_registered;
     gh_effect_create_call em11_effect[2];uint8_t em11_effect_stage;

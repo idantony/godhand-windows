@@ -3,10 +3,11 @@
  * existing finite PCM, duplicate and age consumers after the AI handoff. */
 #include "se_voice_r700_em0d_wait.inc"
 #include "se_voice_r700_em0d_move.inc"
+#include "se_voice_r700_em0d_hurt.inc"
 static int r700_em0d25_finite_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                     const uint8_t *sample)
 {
- if(r700_em0d_move_voice(v,o,sample)||r700_em0d_wait_voice(v,o,sample))return 1;
+ if(r700_em0d_hurt_voice(v,o,sample)||r700_em0d_move_voice(v,o,sample)||r700_em0d_wait_voice(v,o,sample))return 1;
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;

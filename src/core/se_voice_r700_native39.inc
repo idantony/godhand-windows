@@ -4,9 +4,13 @@
  * registered finite voices subsequently use the shared captured-source,
  * PCM cache, duplicate reservation and age/stop consumers. */
 #include "game_enemy_r700_native39.h"
+#include "se_voice_r700_native_pressure.inc"
+#include "se_voice_r700_native3a.inc"
 static int r700_native39_direct_voice(const struct voice *v, const gh_sequence_sound_proof *origin,
                                       const uint8_t *sample)
 {
+  if(r700_native_pressure_voice(v,origin,sample))return 1;
+  if(r700_native3a_voice(v,origin,sample))return 1;
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;

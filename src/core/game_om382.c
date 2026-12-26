@@ -1,4 +1,5 @@
 #include "game_om382.h"
+#include "game_om_r700_373_launch.h"
 #include "game_om_r202_dagger.h"
 #include "game_actor_motion_late_take.h"
 #include "game_enemy_r704.h"
@@ -9,7 +10,7 @@
 #include "frame_state.h"
 #include "game_player_targets.h"
 static gh_object_step_status dagger_flight(gh_om382_state *,const gh_om_frame_runtime *,const gh_object_opacity_environment *,uint8_t *,float,uint32_t *);
-static gh_object_step_status r700_36a_flight(gh_om382_state *,const gh_om_frame_runtime *,const gh_object_opacity_environment *,uint8_t *,float,uint32_t *);
+static gh_object_step_status r700_boss_flight(gh_om382_state *,const gh_om_frame_runtime *,const gh_object_opacity_environment *,uint8_t *,float,uint32_t *);
 #include "game_ray_query.h"
 #include "game_actor_model_nodes.h"
 #include "game_actor_external_parent.h"
@@ -402,7 +403,8 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
     const int r506 = gh_om_r506_37a_resource(object);
     const int ev7b=gh_om_ev7b_36e_resource(object);
     const int native36a=b->work&&b->work->room==0x700&&gh_om_r700_36a_resource(object);
-    if (!paper && !room_weapon && !held_b1 && !dagger && !em11 && !r506 && !ev7b && !native36a &&
+    const int native373=b->work&&b->work->room==0x700&&gh_om_r700_373_resource(object);
+    if (!paper && !room_weapon && !held_b1 && !dagger && !em11 && !r506 && !ev7b && !native373 && !native36a &&
         (object->runtime_created || !gh_om_placed_weapon_kind(object->source.type)))
       return GH_PLACE_ARGUMENT;
     *out=0;
@@ -507,12 +509,12 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         /*1C96D0 changes only scale for36A, retaining constructor-zero mode. */
         if(native36a){put(p+0x110,0x3fa66666);put(p+0x114,0x3fa66666);put(p+0x118,0x3fa66666);}
         p[0x2f4]=0;
-        p[0x2f5] = (paper || room_weapon || held_b1 || dagger || em11 || r506 || native36a ||
+        p[0x2f5] = (paper || room_weapon || held_b1 || dagger || em11 || r506 || native373 || native36a ||
                     (gh_om_placed_weapon_kind(object->source.type) && object->source.type != 0x382))
                        ? 0
                        : 0x17;
         p[0x2f6] = gh_om_parked_weapon_kind(object->source.type) ? 3
-                   : (paper || room_weapon || held_b1 || dagger || em11 || r506 ||
+                   : (paper || room_weapon || held_b1 || dagger || em11 || r506 || native373 ||
                       (!object->runtime_created && gh_om_ground_weapon_kind(object->source.type)))
                        ? 2
                        : 0;
@@ -1086,8 +1088,8 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
         *phase = 6;
       return status;
     }
-    if(gh_om_r700_36a_resource(object))
-        return r700_36a_flight(s,runtime,env,phase,*rate,frontier);
+    if (gh_om_r700_373_resource(object) || gh_om_r700_36a_resource(object))
+        return r700_boss_flight(s,runtime,env,phase,*rate,frontier);
     if(object->runtime_created&&(object->runtime_kind==0x365||
         (work->room==0x704&&gh_om_r704_37e_resource(object)))){
         return dagger_flight(s,runtime,env,phase,*rate,frontier);
@@ -1564,6 +1566,8 @@ gh_actor_motion_status gh_om_r202_escort_dagger_0026aa30(gh_om_r202_dagger_call 
 }
 
 #include "game_om_r700_36a_launch.inc"
+#include "game_om_r700_373_launch.inc"
+#include "game_om_r700_373_contract.inc"
 
 #include "game_om_r700_36a_effect.inc"
 

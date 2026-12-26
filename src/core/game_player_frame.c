@@ -361,6 +361,7 @@ static gh_player_frame_status damage_score_001fa280(gh_game_player_frame *s,int 
  return GH_PLAYER_FRAME_OK;
 }
 
+#include "game_player_r700_projectile_sound.inc"
 static gh_player_frame_status hurt_sound_with_bank(gh_game_player_frame *s,int16_t program,
  int16_t bank,const gh_title_player_view *bank_actor)
 {
@@ -369,7 +370,10 @@ static gh_player_frame_status hurt_sound_with_bank(gh_game_player_frame *s,int16
  s->damage_sound_request=(gh_motion_sound_request){.model=b->model,.actor=&b->player->view,
     .bank=bank,.program=program,.other_actor=bank_actor};
  uint32_t handle=0,pc=0;
+ const gh_game_player_frame *previous_projectile_sound=r700_projectile_sound_frame;
+ r700_projectile_sound_frame=s;
  gh_actor_motion_status status=b->damage_sound(b->damage_sound_context,&s->damage_sound_request,&handle,&pc);
+ r700_projectile_sound_frame=previous_projectile_sound;
  return !status?GH_PLAYER_FRAME_OK:fail(s,pc?pc:0x2cba48,
      status==GH_ACTOR_MOTION_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);
 }
@@ -1315,12 +1319,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     source->original_vtable214==0x4282f0&&w(source->bytes+0x214)==0x4282f0&&
     half(source->bytes+0x2fe)==0x364&&source->bytes[0x2f4]==3;
   const gh_actor_model *em26_32_source=gh_enemy_ems_cem00_take_model(b->enemies,source);
-  if(b->model && gh_om_r700_36a_give(b->model->pools,b->work,source)){
-    /*1CDEE0..1CDF64: the real EM76-launched36A Give3E is120,
-    * CORE123/bank0. Original109928 retains30 and commits90 here. */
+  const unsigned shot_row = b->model ? gh_om_r700_projectile_row(b->model->pools, b->work, source) : 0;
+  if (shot_row) {
+    /* EM76's 36A and 373 publish Give3E for 120 with distinct sound rows.
+     * 109928 retains 30 and commits 90 here. */
     gh_title_player_view *receiver = NULL;
     if (s->pending_damage_kind != 0x3e || s->pending_damage != 90 || w(p + 0x160c) != 30 ||
-        w(take + 0x4c) != 120 || w(take + 0x40) || half(take + 0x44) != 0x123 || w(take + 0x60) != 3 ||
+        w(take + 0x4c) != 120 || w(take + 0x40) || half(take + 0x44) != shot_row || w(take + 0x60) != 3 ||
         b->take_object->state != b->init || b->take_object->group != 2 ||
         gh_hitarea_object_actor(b->take_object, &receiver) || receiver != &b->player->view)
       return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);

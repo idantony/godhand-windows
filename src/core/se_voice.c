@@ -101,7 +101,7 @@ struct voice {
  uint8_t registered_r700_native_front;
  uint8_t registered_em0b_projectile,em0b_projectile_detached;gh_object_view em0b_projectile_resource;
  uint8_t registered_r801_projectile_hit,r801_projectile_hit_detached;gh_object_view r801_projectile_hit_resource;
- uint8_t registered_r700_36a_hit,r700_36a_hit_detached;gh_object_view r700_36a_hit_resource;
+ uint8_t registered_r700_36a_hit,r700_36a_hit_detached;uint8_t registered_r700_player_111;gh_object_view r700_36a_hit_resource;
  uint8_t registered_r204_fire;gh_object_view r204_fire_resource;
  uint8_t registered_r202_dagger;gh_object_view r202_dagger_resource;
  uint8_t registered_r404_press;gh_object_view r404_press_resource;
@@ -2983,6 +2983,7 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
 
 /* Both R101 and R203 use the same CORE 111 impact sample on PL00.
  * The R101 weapon sequence and CORE 140 remain separate sources. */
+#include "game_player_r700_projectile_sound.h"
 static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t bank,
  int16_t program,const uint8_t *p,const uint8_t *sample)
 {
@@ -3007,8 +3008,11 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
                            ((h(actor->bytes + 0x2f4) == 0x0601 && actor->bytes[0x2f6] >= 1 &&
                              actor->bytes[0x2f6] <= 3 && !actor->bytes[0x2f7]) ||
                             w(actor->bytes + 0x2f4) == 0x00010b00u));
+  const int r700_projectile = gene && program==0x111 && v->registered_r700_player_111 && v->direct_request &&
+      v->model->work->room==0x700 && v->model->native_identity==v->model && v->model->bound &&
+      v->model->ready && v->model->parts_ready && w(actor->bytes+0x214)==0x41d220;
   if (v->model->work->room != 0x101 && !(gene && v->model->work->room == 0x203 && program == 0x111) &&
-      !r702_player)
+      !r702_player && !r700_projectile)
     return 0;
   const int armed_sequence=program==0x111&&actor->original_vtable214==0x4479c8&&
      actor->size>0x1650&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x203&&
@@ -4270,6 +4274,7 @@ static int r202_motion_six_voice(const struct voice *v,const gh_sequence_sound_p
 }
 /* 2C85BC replaces CORE AA with local program 11 for EM60 and EM64.
  * Bind at the SEQ request. The sound can outlive the approach animation. */
+#include "game_actor_motion_r700_warning.h"
 static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
  const gh_actor_model *model=v->model;
@@ -4286,10 +4291,17 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
        origin->variations || origin->resource != r || origin->resource_bytes != e->resource.file_extent ||
        origin->sequence_offset != m->sequence_offset ||
        !gh_actor_motion_matches_enemy_call(
-           e, m, (m->motion.offset == w(r + 0x236c) ? 0x40u : 0u) | 2u * p[0x17c3], 1, 0))
+           e, m, (m->motion.offset == w(r + 0x236c) ? 0x40u : 0u) | 2u * p[0x17c3],
+           h(p+0x2f4)!=0x1300, 0))
      return 0;
    const unsigned state = h(p + 0x2f4);
    unsigned row = state == 0x101 ? 0x2364 : 0;
+   /* 218C48 reuses the third navigation pair for both escape sides.
+    * Validate the same four CORE AA records and EM75 sample below. */
+   if (state == 0x1300 && p[0x2f6] == 1 &&
+       gh_r700_warning_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                  m->blend_frames, m->flags))
+     row = 0x228c;
    if ((state == 0x500 || state == 0x600) && p[0x2f6] == 1 && !p[0x2f7]) {
      for (unsigned walk = 0x227c; walk <= 0x229c; walk += 8)
        if (m->motion.offset == w(r + walk) && m->sequence_offset == w(r + walk + 4))
@@ -11193,12 +11205,26 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(origin||part!=-1||!gh_om_r202_dagger_sound_request(model,(const gh_motion_sound_request*)key)||
     !(dagger_impact=gh_om_r202_dagger_owner(model,&dagger_factory)))return unsupported(s,0x2cbf78);
  }
+ /*109A80's373 CORE111 must come from the real committed120 Take,
+  *not merely another PL00 callback in this room. Capture once for PCM. */
+ const int r700_player111_site = !origin && !bank && program == 0x111 && model->work &&
+                                 model->work->room == 0x700 && model->root.original_vtable214 == 0x41d220 &&
+                                 h(model->root.bytes + 0x2fe) == 0x100;
+ const int r700_player111 =
+     r700_player111_site && part == -1 &&
+     gh_player_r700_projectile_sound_request(model, (const gh_motion_sound_request *)key);
+ if (r700_player111_site && !r700_player111)
+   return unsupported(s, 0x2cbf78);
  const gh_om_object *r700_36a_hit = NULL;
  const gh_om_factory *r700_36a_factory = NULL;
- if (index == 64 && model->work && model->work->room == 0x700 && h(model->root.bytes + 0x2fe) == 0x36a) {
+ if (index == 64 && model->work && model->work->room == 0x700 &&
+     (h(model->root.bytes + 0x2fe) == 0x36a || h(model->root.bytes + 0x2fe) == 0x373)) {
+   const int native373=h(model->root.bytes+0x2fe)==0x373;
    if (origin || part != -1 || bank || program != 2 ||
-       !gh_om_r700_36a_sound_request(model, (const gh_motion_sound_request *)key) ||
-       !(r700_36a_hit = gh_om_r700_36a_registered_owner(model, &r700_36a_factory)))
+       !(native373 ? gh_om_r700_373_sound_request(model, (const gh_motion_sound_request *)key)
+                   : gh_om_r700_36a_sound_request(model, (const gh_motion_sound_request *)key)) ||
+       !(r700_36a_hit = native373 ? gh_om_r700_373_registered_owner(model, &r700_36a_factory)
+                                  : gh_om_r700_36a_registered_owner(model, &r700_36a_factory)))
      return unsupported(s, 0x2cbf78);
  }
  const gh_om_object*r801_projectile_hit=NULL;const gh_om_factory*r801_projectile_factory=NULL;
@@ -11326,6 +11352,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    }
   if(late_death_birth){v->registered_late_death=1;v->late_death_resource=model->enemy_entry->resource;}
   if(dagger_impact){v->registered_r202_dagger=1;v->object_factory=dagger_factory;v->object_handle=dagger_impact->handle;v->r202_dagger_resource=dagger_impact->resource;}
+  if(r700_player111)v->registered_r700_player_111=1;
   if(r700_36a_hit){v->info.bank=bank;v->info.program=program;v->registered_r700_36a_hit=1;
    v->object_factory=r700_36a_factory;v->object_handle=r700_36a_hit->handle;
    v->r700_36a_hit_resource=r700_36a_hit->resource;}

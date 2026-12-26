@@ -43,7 +43,7 @@ static inline unsigned gh_r700_native_authored_call_row(const uint8_t *r, size_t
                {0x22ac, 5, 0, 1},    {0x22b4, 3, 0x40, 1}, {0x22bc, 10, 0, 3}, {0x22c8, 10, 0, 3},
                {0x22d4, 10, 0, 3},   {0x2310, 10, 0, 1},   {0x2318, 10, 0, 3}, {0x22ec, 10, 0, 3},
                {0x2324, 10, 0, 3},   {0x22ec, 3, 0, 3},    {0x2324, 3, 0, 3},  {0x2364, 2, 0, 1},
-               {0x236c, 2, 0x40, 1}, {0x2330, 3, 0, 3},    {0x233c, 3, 0, 3},  {0x2348, 3, 0, 3},
+               {0x236c, 2, 0x40, 1}, {0x22e0, 3, 0, 3}, {0x22e0, 3, 2, 3}, {0x2330, 3, 0, 3},    {0x233c, 3, 0, 3},  {0x2348, 3, 0, 3},
                {0x2388, 0, 0, 1},    {0x23d8, 3, 0, 1},    {0x23e0, 0, 0, 1},  {0x23e8, 10, 0, 1},
                {0x2400, 10, 0, 3},   {0x2414, 10, 0, 3},   {0x240c, 0, 0, 1},  {0x2420, 0, 0, 1}};
   for (unsigned i = 0; i < sizeof(calls) / sizeof(*calls); i++) {
@@ -97,6 +97,14 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
            gh_late_take_word(p + 0x17ac) == gh_late_take_half(p + 0x54a) + 10u &&
            motion == gh_late_take_word(b->resource + 0x236c) &&
            sequence == gh_late_take_word(b->resource + 0x2370);
+  }
+  if (profile && profile->dependency == 0x276 && b->resource && b->resource_bytes == 5777856 && !start &&
+      blend == 3 && gh_late_take_half(b->model->root.bytes + 0x2f4) == 0x3a00) {
+    const uint8_t *a = b->model->root.bytes;
+    return a[0x2f6] <= 1 && a[0x2f7] <= 1 && a[0x17c3] <= 1 && flags == 2u * a[0x17c3] &&
+           gh_late_take_half(a + 0x54a) &&
+           gh_r700_native_authored_call_row(b->resource, b->resource_bytes, motion, sequence, blend,
+                                            flags) == 0x22e0;
   }
  if(!profile||profile->dependency!=0x276||start||(blend!=10&&blend!=0&&blend!=3&&blend!=5)||flags|| !b->resource ||
       b->resource_bytes != 5777856)
@@ -236,6 +244,12 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
      return 0;
    const unsigned state = gh_late_take_word(p + 0x2f4);
    const unsigned debited = before > power ? before - power : 0;
+   /* 20E314 preserves the action. Check the alternating 26A338 pitch
+    * and debit together before accepting a retained attack as a hit. */
+   if (hp && hp == debited && (gh_late_take_word(p + 0x16d0) & 0x800000u)) {
+     const uint32_t angle = 0x3dfa35ddu | ((p[0x1700] & 1u) ? 0x80000000u : 0);
+     return gh_late_take_word(p + 0x16fc) == angle;
+   }
    if (hp == debited)
      return state == (hp ? (power == 3 ? 1u : 0x101u) : 0x1901u);
    /* The original20CD00/20D398 evade refunds the saved HP before

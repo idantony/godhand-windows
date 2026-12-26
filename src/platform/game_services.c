@@ -54,6 +54,7 @@
 #include "../core/game_om35ef.h"
 #include "../core/game_om_plank.h"
 #include "../core/game_om382.h"
+#include "../core/game_om_r700_373_launch.h"
 #include "../core/game_enemy_em11_child.h"
 #include "../core/game_om_r202_dagger.h"
 #include "../core/game_player_factory.h"
@@ -18111,7 +18112,7 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
         call->request.mode==-1&&call->request.selector==-1&&!call->configuration_positioned_yaw&&
         (gh_om410_r801_break_factory(model)==&s->om_factory ||
          gh_om42e_r703_break_factory(model)==&s->om_factory))&&
-      !gh_om_r700_36a_effect_request(model,call)&&
+      !gh_om_r700_36a_effect_request(model,call)&&!gh_om_r700_373_effect_request(model,call)&&
       !gh_om_r202_dagger_impact_request(model,call)&&!gh_om3be_r704_impact_request(model,call)&&!heavy_hit_effect_request(s,model,call)))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
@@ -20129,6 +20130,8 @@ static gh_game_services_status destroy_om(gh_game_services *s,
      !object->runtime_created&&object->source.type==0x382;
  if(request->original_entry==0x1c91b0&&!placed_382&&(!object->runtime_created||
     (object->runtime_kind!=0x376&&object->runtime_kind!=0x363&&
+     !(object->runtime_kind==0x373&&object->initialization&&
+       gh_om_r700_373_registered_owner(&object->initialization->model,NULL)==object)&&
      !(object->runtime_kind==0x36a&&object->initialization&&
        gh_om_r700_36a_effect_owner(&object->initialization->model,NULL)==object)&&
      !(object->runtime_kind==0x3b8&&object->initialization&&object->em11_factory==&s->om_factory&&

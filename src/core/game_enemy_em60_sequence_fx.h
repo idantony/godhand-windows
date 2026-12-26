@@ -79,21 +79,23 @@ static inline const uint8_t *gh_em76_sequence_attach_record(const gh_actor_model
   const unsigned state = gh_em60_fx_word(actor->bytes + 0x2f4);
   /* 22BF3C selects the middle throw. Only this clip of the three
    * publishes a frame-zero effect. The heat variant uses the next SEQ. */
-  if (state == 0x00033900u || state == 0x01033900u) {
+  const int single = state == 0x13a00u || state == 0x1013a00u;
+  if (single || state == 0x00033900u || state == 0x01033900u) {
+    const unsigned row = single ? 0x22e0u : 0x233cu;
     const uint8_t *r = m->b.resource;
     if (actor->bytes[0x17c3] > 1 || m->flags != 2u * actor->bytes[0x17c3] || m->blend_frames != 3 ||
         !gh_actor_motion_matches_enemy_call(e, m, m->flags, 1, 0) ||
-        m->motion.offset != gh_em60_fx_word(r + 0x233c) || m->sequence_offset > m->b.resource_bytes - 32)
+        m->motion.offset != gh_em60_fx_word(r + row) || m->sequence_offset > m->b.resource_bytes - 32)
       return NULL;
-    unsigned hot = m->sequence_offset == gh_em60_fx_word(r + 0x2344);
-    if (!hot && m->sequence_offset != gh_em60_fx_word(r + 0x2340))
+    unsigned hot = m->sequence_offset == gh_em60_fx_word(r + row + 8);
+    if (!hot && m->sequence_offset != gh_em60_fx_word(r + row + 4))
       return NULL;
     const uint8_t *seq = r + m->sequence_offset;
     const unsigned off = gh_em60_fx_half(seq + 20);
     if (memcmp(seq, "SEQ", 4) || seq[28] != 1 || gh_em60_fx_half(seq + 22) != 1 || off < 32 ||
         off > m->b.resource_bytes - m->sequence_offset - 12)
       return NULL;
-    const uint8_t expected[12] = {0, 0, 0, 0, 0, 0, 0, 0xcd, (uint8_t)(11 + hot), 255, 7, 0};
+    const uint8_t expected[12] = {0, 0, 0, 0, 0, 0, 0, 0xcd, (uint8_t)((single ? 7 : 11) + hot), 255, 7, 0};
     return !memcmp(seq + off, expected, sizeof(expected)) ? seq + off : NULL;
   }
   /*21EBFC: the genuine boss's seven own15 choices, each with one

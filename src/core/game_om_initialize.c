@@ -1,5 +1,6 @@
 /*Actual1B7118->1867E8 common1B6FB8, independent readable nativeC.*/
 #include "game_om_initialize.h"
+#include "game_om_r700_373_launch.h"
 #include "game_actor_motion_r704_ranged23.h"
 #include "game_om30e.h"
 #include "game_om3bb.h"
@@ -56,11 +57,13 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
  const int runtime =
      o->runtime_created && !o->source.bytes &&
      (kind == 0x3eb || kind == 0x376 || kind == 0x363 ||
-      (kind==0x36a&&b->work->room==0x700&&gh_om_r700_36a_resource(o)) || (kind == 0x365 && (b->work->room == 0x202 || b->work->room == 0x206)) ||
-      (b->work->room==0x704&&gh_om_r704_37e_resource(o)) || gh_om_r506_37a_resource(o) || gh_om_ev7b_36e_resource(o) ||
-      (kind == 0x3b1 && b->work->room == 0x500) || gh_om3b8_parent(o) || kind == 0x364 || kind == 0x353 ||
-      kind == 0x3be || kind == 0x350 || kind == 0x371 || kind == 0x3b6 ||
-      ((kind==0x3b2||kind==0x427)&&b->work->room==0x501) ||
+      (kind == 0x373 && b->work->room == 0x700 && gh_om_r700_373_resource(o)) ||
+      (kind == 0x36a && b->work->room == 0x700 && gh_om_r700_36a_resource(o)) ||
+      (kind == 0x365 && (b->work->room == 0x202 || b->work->room == 0x206)) ||
+      (b->work->room == 0x704 && gh_om_r704_37e_resource(o)) || gh_om_r506_37a_resource(o) ||
+      gh_om_ev7b_36e_resource(o) || (kind == 0x3b1 && b->work->room == 0x500) || gh_om3b8_parent(o) ||
+      kind == 0x364 || kind == 0x353 || kind == 0x3be || kind == 0x350 || kind == 0x371 || kind == 0x3b6 ||
+      ((kind == 0x3b2 || kind == 0x427) && b->work->room == 0x501) ||
       (kind == 0x3bd && b->work->room == 0x200) || (kind == 0x3bb && b->work->room == 0x204) ||
       (kind == 0x359 && b->work->room == 0x201) || kind == 0x3da || kind == 0x35c || field_item ||
       gh_om_currency_item(o, b->work->room));

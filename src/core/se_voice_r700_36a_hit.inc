@@ -1,4 +1,5 @@
 #include "game_om_r700_36a_flight.h"
+#include "game_om_r700_373_launch.h"
 /* Original1CDFFC CORE2 is the same native detached positional PCM
  * class as other authored impacts, with its own registered36A receipt. */
 static int r700_36a_hit_live(const struct voice *v)
@@ -9,7 +10,11 @@ static int r700_36a_hit_live(const struct voice *v)
   if (v->r700_36a_hit_detached)
     return !v->model;
   const gh_om_factory *f = NULL;
-  const gh_om_object *o = gh_om_r700_36a_registered_owner(v->model, &f);
+  /* Both original impacts issue identical detached CORE2. The captured
+   * factory/handle/DAT epoch keeps the two runtime classes distinct. */
+  const gh_om_object *o = v->model && h(v->model->root.bytes + 0x2fe) == 0x373
+                              ? gh_om_r700_373_registered_owner(v->model, &f)
+                              : gh_om_r700_36a_registered_owner(v->model, &f);
   const gh_object_view *r = &v->r700_36a_hit_resource;
   return o && f == v->object_factory && o->handle == v->object_handle && o->resource.bytes == r->bytes &&
          o->resource.file_extent == r->file_extent && same_finite_source(&o->resource.source, &r->source) &&

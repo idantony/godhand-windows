@@ -697,8 +697,43 @@ static int r501_four_square_take(const gh_enemy_actor *enemy, const gh_title_pla
          !(word(p + 0x16d4) & 0x180040u) && isfinite(number(p + 0x1740)) && number(p + 0x1740) <= 0 &&
          isfinite(number(p + 0x1734)) && number(p + 0x1734) <= 0;
 }
+#include "game_actor_motion_r700_wave_take19.h"
+/* 20A178 belongs to cEm00, not to a single navigation/attack family.
+ * The original issued own C1 and registered MD2 owner are retained across
+ * the debit, when the packed action has already become0301. */
+static int r700_em26_melee19_receiver(const gh_enemy_actor *enemy)
+{
+  if (!enemy || enemy->stage != 13 || !enemy->entry.b.init)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  return gh_r700_em26_take19_resource(&m->b) && m->b.model == &enemy->entry.initialize.model.model &&
+         m->b.model->motion_owner == m && owned_reaction_invocation_flags(enemy, 0x42u) &&
+         !m->start_frame_bits && p[0x17c3] <= 1 && !word(p + 0x700) && !word(p + 0x704) &&
+         !enemy->timers.held && !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
+         !enemy->timers.room_weapon_factory && !enemy->timers.room_weapon_stage &&
+         !enemy->timers.room_weapon_drop_stage;
+}
+/* Original logical20D uses physicalEM76/MD1, not EM1E. Authenticate
+ * that registered owner before selecting the shared cEm00 Take19 route;
+ * navigation and attack families do not change the receiver's identity. */
+static int r700_em0d_melee19_receiver(const gh_enemy_actor *enemy)
+{
+  if (!enemy || enemy->stage != 13 || !enemy->entry.b.init)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  return gh_r700_em0d25_owner(&m->b) && gh_r702_md2_binding(&m->b) &&
+         m->b.model == &enemy->entry.initialize.model.model && m->b.model->motion_owner == m &&
+         owned_reaction_invocation_flags(enemy, 0x42u) && !m->start_frame_bits && p[0x17c3] <= 1 &&
+         !word(p + 0x700) && !word(p + 0x704) && !enemy->timers.held && !enemy->timers.loose &&
+         !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+         !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage;
+}
 static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
 {
+  if(r700_em0d_melee19_receiver(enemy))return 1;
+  if(r700_em26_melee19_receiver(enemy))return 1;
   if(r600_jump_take19_receiver(enemy))return 1;
   if(r501_four_native_receiver(enemy))return 1;
   if (r600_md4_melee19_receiver(enemy)||r600_em01_melee19_receiver(enemy)||r605_em11_melee19_receiver(enemy)||r802_melee19_receiver(enemy))return 1;
@@ -842,6 +877,8 @@ static int r803_em2c_queued_idle19(const gh_enemy_actor *enemy)
 }
 static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
 {
+  if(r700_em0d_melee19_receiver(enemy))return 1;
+  if(r700_em26_melee19_receiver(enemy))return 1;
   if (r600_jump_take19_receiver(enemy)) {
     const gh_actor_motion *m = &enemy->motion.motion;
     return gh_r600_jump75_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
@@ -1116,6 +1153,7 @@ static int gh_r702_19_packet(const gh_enemy_actor *enemy, const gh_title_player_
     return 0;
   const gh_hitarea_object *b = &enemy->hitareas.units[0];
   return registered_player_take(enemy, b, player,
+                                (r700_em26_melee19_receiver(enemy)||r700_em0d_melee19_receiver(enemy)) ? 0x276 :
                                 r501_four_native_receiver(enemy) ? (gh_r506_native_resource(&enemy->motion.motion.b)?0x213:0x217)
                               : (r600_jump_take19_receiver(enemy)||r600_md4_melee19_receiver(enemy)||r600_em01_melee19_receiver(enemy)) ? 0x20d
                               : r605_em11_melee19_receiver(enemy)                ? 0x211
@@ -1131,6 +1169,30 @@ static int gh_r702_19_packet(const gh_enemy_actor *enemy, const gh_title_player_
 static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_view *player)
 {
   if(r702_corpse19_post(enemy,player))return 1;
+  if (r700_em0d_melee19_receiver(enemy)) {
+    const uint8_t *p = enemy->entry.object.view.bytes;
+    const unsigned power = word(p + 0x17b4), before = word(p + 0x17ac), hp = half(p + 0x54a);
+    if (!gh_r702_19_packet(enemy, player) || (power != 10 && power != 20) || !before ||
+        before > half(p + 0x548) || word(p + 0x17a4) < power || word(p + 0x17a8) < power)
+      return 0;
+    if ((word(p + 0x2f4) == 0xa00u || word(p + 0x2f4) == 0x01006900u) && hp == before &&
+        word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8))
+      return 1;
+    return (word(p + 0x2f4) == 0x101u || word(p + 0x2f4) == 0x301u) &&
+           hp == (before > power ? before - power : 0) && half(p + 0x17ca) == 10 &&
+           word(p + 0x54c) == 0x40400000u;
+  }
+  if (r700_em26_melee19_receiver(enemy)) {
+    const uint8_t *p = enemy->entry.object.view.bytes;
+    const unsigned power = word(p + 0x17b4), before = word(p + 0x17ac), hp = half(p + 0x54a);
+    if (gh_r702_19_packet(enemy, player) && word(p + 0x2f4) == 0xa00u && power == 10 && before > 0 &&
+        before <= half(p + 0x548) && hp == before && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8))
+      return 1;
+    return gh_r702_19_packet(enemy, player) && word(p + 0x2f4) == 0x301u && (power == 10 || power == 20) &&
+           before > 0 && before <= half(p + 0x548) && hp == (before > power ? before - power : 0) &&
+           word(p + 0x17a4) >= power && word(p + 0x17a8) >= power && half(p + 0x17ca) == 10 &&
+           word(p + 0x54c) == 0x40400000u;
+  }
   if (!gh_r702_19_packet(enemy, player))
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes;
@@ -1240,6 +1302,22 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
         p[0x436] && !(m->motion.flags & 1u) && m->sequence_time == (float)(m->motion.frames - 1) &&
         m->sequence_offset + 24 <= m->b.resource_bytes && !half(m->b.resource + m->sequence_offset + 18) &&
         !count && !flags && !half(p + 0x3ac);
+    const int wave0d = r700_em0d_melee19_receiver(enemy);
+    /* Original20D selector profile: CAC8=0,D398=0,CD00=2,D140=1.
+     * Preserve the existing original D140 task continuation, including
+     * both threshold/facing draws and any suspended274238 sound. */
+    if (wave0d && (rank != 1 || p[0x17bc] || p[0x17ba] || p[0x17b9] != 2 || p[0x17bb] != 1 ||
+                   p[0x17bd] != 2 || !isfinite(number(p + 0x760)) || !isfinite(number(p + 0x5a8))))
+      return stop(frontier, 0x20d140);
+    const int wave26 = r700_em26_melee19_receiver(enemy);
+    /* Native CAC8(+17BC), D398(+17BA) and D140(+17BB) use
+     * selector zero. CD00(+17B9) uses selector two; retain its real
+     * angle/rate/rank-dependent MT probe after the native debit. */
+    const int wave20f = wave26 && word(p + 0x564) == 0x20fu;
+    if (wave26 &&
+        (p[0x17bc] || p[0x17b9] != (wave20f ? 0u : 2u) || p[0x17bb] || p[0x17ba] ||
+         p[0x17bd] != (wave20f ? 2u : 1u) || !isfinite(number(p + 0x760)) || !isfinite(number(p + 0x5a8))))
+      return stop(frontier, 0x20cd00);
     if (!gh_r702_19_incoming(enemy) || (!records && !r701_empty_idle) || !isfinite(m->sequence_time) ||
         !isfinite(m->sequence_window) || m->sequence_window < 0 ||
         (!r701_empty_idle &&
@@ -1269,7 +1347,7 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     /*20BCE8 amplified100 makes D398/CD00/D140 decline before MT.
      * Retain the exact registered EM44/22C Take19 certificate above. */
     const int native_retake = r803_front_retake(enemy, p, player, rank);
-    if (prospective < (int32_t)half(p + 0x54a) && !native_retake &&
+    if (prospective < (int32_t)half(p + 0x54a) && !native_retake && !wave26 && !wave0d &&
         !(r803_em2c_melee19_receiver(enemy) && !r803_em1c_melee19_receiver(enemy) && (flags & 0x100u) &&
           p[0x17bc] <= 2))
       return stop(frontier, 0x20bce8);
@@ -1323,6 +1401,72 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     put(p + 0x16dc, 0);
     if (((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2)) && (int32_t)word(p + 0x16ec) <= 0)
       put(p + 0x16e8, word(p + 0x16e8) + 20);
+    if (r700_em0d_melee19_receiver(enemy)) {
+      if (half(p + 0x54a)) {
+        if (!(half(p + 0x3ac) & 0x12cu) && number(p + 0x760) <= 2.3561945f && number(p + 0x5a8) >= 1.0f) {
+          uint32_t draw;
+          if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+            return stop(frontier, 0x31cfe0);
+          if ((draw & 31u) == 3u) {
+            counter_mode(p, 0xa, 0);
+            call->reacted = 1;
+            call->phase = 5;
+            return GH_ACTOR_MOTION_OK;
+          }
+        }
+        int selected = 0;
+        const gh_actor_motion_status status =
+            original_d140_step(call, enemy, &enemy->hitareas.units[0], player, rank, &selected, frontier);
+        if (status)
+          return status;
+        if (selected) {
+          call->reacted = 1;
+          return GH_ACTOR_MOTION_OK;
+        }
+        call->phase = 4;
+      } else {
+        enemy->late19.source = player;
+        enemy->late19.source_bytes = player->bytes;
+        enemy->late19.resource = enemy->entry.resource.source;
+        enemy->late19.before = word(p + 0x17ac);
+        enemy->late19.power = power;
+        enemy->late19.valid = 1;
+        put(p + 0x2f4, 0x301u);
+        call->reacted = 1;
+        call->phase = 5;
+      }
+      if (call->phase == 5)
+        return GH_ACTOR_MOTION_OK;
+    } else if (r700_em26_melee19_receiver(enemy)) {
+      /*431EB0[19-1]->20CE34 and432010[19-0C]->20CE78.
+       * The selector-two roll is low five bits at rank1, four at rank2+.
+       * CAC8/D398 selector0 and D140 selector0 consume no random value. */
+      if (p[0x17b9] && half(p + 0x54a) && !(half(p + 0x3ac) & 0x12cu) && number(p + 0x760) <= 2.3561945f &&
+          number(p + 0x5a8) >= 1.0f) {
+        uint32_t draw;
+        if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+          return stop(frontier, 0x31cfe0);
+        if ((draw & (rank >= 2 ? 15u : 31u)) == 3u) {
+          counter_mode(p, 0xa, 0);
+          call->reacted = 1;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
+        }
+      }
+      /*20C31C..20C364 sends runtime226 to0301 even with live HP;
+       * amplified/stunned20C2D4 takes the same state. Do not substitute
+       * ordinary MD0's0101 or the EM76 boss's1901 death response. */
+      enemy->late19.source = player;
+      enemy->late19.source_bytes = player->bytes;
+      enemy->late19.resource = enemy->entry.resource.source;
+      enemy->late19.before = word(p + 0x17ac);
+      enemy->late19.power = power;
+      enemy->late19.valid = 1;
+      put(p + 0x2f4, 0x301u);
+      call->reacted = 1;
+      call->phase = 5;
+      return GH_ACTOR_MOTION_OK;
+    }
     /*20B960 sees the real SEQ20 and calls20DA18 after Take19.
      *432420[19-1]->20DB14 shares the established one-in-four selector2
      *counter. A successful roll restoresHP and0901; a failed roll keeps
@@ -1345,7 +1489,9 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
       }
     }
     /* DeadHP dispatch431620[19-1] ->20BC2C ->20CA90 writes0301. */
-    if (half(p + 0x54a)) {
+    if(r700_em0d_melee19_receiver(enemy)&&call->phase==4){
+      /* The paid debit and original probes have already completed. */
+    }else if (half(p + 0x54a)) {
       const int native_retake = r803_front_retake(enemy, p, player, rank);
       if (!r803_em2c_melee19_receiver(enemy) || r803_em1c_melee19_receiver(enemy) ||
           (!(half(p + 0x3ac) & 0x100u)&&!native_retake) || p[0x17bc] > 2)
@@ -1397,6 +1543,14 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     }
   }
   if (call->phase == 4) {
+    if (r700_em0d_melee19_receiver(enemy)) {
+      /*431950[20D-20A]->20C484: ordinary live19 is0101. A real
+       * stun or authored100 takes20C2D4->0301 before that dispatch. */
+      put(p + 0x2f4, (number(p + 0x17cc) > 0 || (half(p + 0x3ac) & 0x100u)) ? 0x301u : 0x101u);
+      call->reacted = 1;
+      call->phase = 5;
+      return GH_ACTOR_MOTION_OK;
+    }
     if (!r803_em2c_melee19_receiver(enemy) || r803_em1c_melee19_receiver(enemy) || !half(p + 0x54a) ||
         !(((half(p + 0x3ac) & 0x100u) && word(p + 0x17b4) == 20) ||
           (rank == 1 && !(half(p + 0x3ac) & 0x12cu) && word(p + 0x17b4) == 10 &&

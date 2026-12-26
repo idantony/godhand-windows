@@ -731,6 +731,7 @@ static int reinforcement_critical_rear_stun(gh_enemy202_move *s,const uint8_t *p
  return 1;
 }
 
+#include "game_actor_motion_r700_em0d_hurt.h"
 static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;
@@ -773,6 +774,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
             const gh_object_view *resource=&owner->resource;
             size_t offset=native_rear?0x236cu:0x540u;
             if(native_rear||owner->request.dependency_kind==0x20f)s->reaction_resource_offset=offset;
+            if(gh_r700_em0d_hurt_paid(&motion->b)){offset=0x9f0;s->reaction_resource_offset=offset;}
             if(r103_arena_em0a(owner)){
                 if(!arena_md2_rear_dispatch(s))return stop(s,0x24e75c,GH_ACTOR_MOTION_UNSUPPORTED);
                 offset=0x9f0;
@@ -802,16 +804,24 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         const gh_motion_sound_request request={.model=motion->b.model,.actor=&owner->object.view,
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
+        const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b);
+        const gh_enemy202_move *previous=owner->reaction_move;
+        if(em0d_voice)s->runtime.entry->reaction_move=s;
         const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(em0d_voice)s->runtime.entry->reaction_move=previous;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=32;
     }
     if(s->state1_phase==32){
-        if(critical_rear||native_rear){
+        if(critical_rear||native_rear||gh_r700_em0d_hurt_paid(&motion->b)){
             int triggered;
+            const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b);
+            const gh_enemy202_move *previous=owner->reaction_move;
+            if(em0d_voice)s->runtime.entry->reaction_move=s;
             const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,
                 &owner->object.view,motion->b.model,motion->b.sound,motion->b.sound_context,
                 &init->random,&triggered,&pc);
+            if(em0d_voice)s->runtime.entry->reaction_move=previous;
             if(status)return stop(s,pc?pc:0x26f120,status);
         }else if((int32_t)word(p+0x5b4)>199)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
         const unsigned rank=heat_category(s);
@@ -1417,6 +1427,59 @@ static int registered_r803_surviving19_front(const gh_enemy202_move *s, const ui
   return same_wait_resource(s, e) && completed_registered_motion_call(s, 0, 2, 2) &&
          (bound_recovery_row(s, 0x1248) || bound_recovery_row(s, 0x1250));
 }
+/* The original receiver and paid Take survive the current C1 family.
+ * Phase zero retains the actual incoming own call; later frames retain
+ * exactly the native9D0/9D8 front or9F0 rear invocation. */
+static int registered_r700_em0d_hurt_call(const gh_enemy202_move *s)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         gh_r700_em0d_hurt_row(s->runtime.motion) && !s->enemy->timers.held && !s->enemy->timers.loose &&
+         !s->enemy->timers.room_weapon_handle && !s->enemy->timers.room_weapon_factory &&
+         !s->enemy->timers.room_weapon_stage && !s->enemy->timers.room_weapon_drop_stage &&
+         !invalid_registered_motion_witness(s);
+}
+static int registered_r700_em0d_hurt(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      !gh_r700_em0d_hurt_paid(&s->runtime.motion->b) || half(p + 0x2f4) != 0x101u || p[0x2f6] > 3 ||
+      p[0x2f7] || s->enemy->timers.held || s->enemy->timers.loose || s->enemy->timers.room_weapon_handle ||
+      s->enemy->timers.room_weapon_factory || s->enemy->timers.room_weapon_stage ||
+      s->enemy->timers.room_weapon_drop_stage)
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete) {
+    const unsigned row = s->reaction_resource_offset;
+    const int rear = s->state1_phase == 30;
+    return (rear ? row == 0x9f0u : (s->state1_phase == 7 && (row == 0x9d0u || row == 0x9d8u))) &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
+                                                      0, 2, (rear ? 0x40u : 0u) | 2u * p[0x17c3], 1);
+  }
+  if (invalid_registered_motion_witness(s))
+    return 0;
+  if ((p[0x2f6] == 0 || p[0x2f6] == 2) && s->state1_phase <= 6)
+    return s->damage.phase == 12 && s->damage.reacted && s->damage.effect == 0x19 &&
+           gh_actor_motion_matches_enemy_call(s->runtime.entry, s->runtime.motion, 0x42u, 1, 0);
+  return gh_r700_em0d_hurt_row(s->runtime.motion) != 0;
+}
+int gh_enemy_r700_em0d_hurt_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  if (!s || !q || s->pending_ai_pc != 0x24da80 || s->runtime.entry != e ||
+      s->runtime.motion != m->motion_owner || !registered_r700_em0d_hurt(s, m->root.bytes) ||
+      q->model != m || q->actor != &e->object.view || q->other_actor || q->part || q->argument7 ||
+      q->argument8 || q->sequence_owner || q->sequence_record_index || q->sequence_surface)
+    return 0;
+  for (unsigned i = 0; i < sizeof(q->sequence_record); i++)
+    if (q->sequence_record[i])
+      return 0;
+  if (s->state1_phase == 8 || s->state1_phase == 31)
+    return q->bank == 1 && q->program == (int16_t)half(m->root.bytes + 0x424);
+  return (s->state1_phase == 9 || s->state1_phase == 32) && !q->bank && q->program == 0x8c &&
+         q == &s->recovery.sound;
+}
 static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  /* 24DA80 also receives amplified Give07 from a held 21FD50 combo.
@@ -1426,7 +1489,7 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
     word(p+0x17ac)<=INT16_MAX;
  const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&(power==12||strong_square)&&
     registered_em02_363_reaction(s,p);
- return registered_r803_surviving19_front(s,p)||
+ return registered_r700_em0d_hurt(s,p)||registered_r803_surviving19_front(s,p)||
     ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
     registered_em27_front_kick(s,p)||(p[0x2f6]<=1&&registered_em0f_kick_reaction(s,p));
 }
@@ -1437,7 +1500,7 @@ static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint
     p[0x2f6]>=2&&p[0x2f6]<=3&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p));
  const int em27_continuation=(s->state1_phase==17||
     (s->state1_phase>=30&&s->state1_phase<=40))&&registered_em27_triangle_rear_call(s,p);
- return ((registered_default_standing_owner(s,p)||em27_entry)&&p[0x2f6]<=3&&!p[0x2f7])||
+ return registered_r700_em0d_hurt(s,p)||((registered_default_standing_owner(s,p)||em27_entry)&&p[0x2f6]<=3&&!p[0x2f7])||
     em27_continuation||((!p[0x2f6]||p[0x2f6]>=2)&&registered_em0f_kick_reaction(s,p));
 }
 
@@ -1606,7 +1669,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int gate_em0a_reaction=triangle&&r102_gate_em0a(work,p);
     const int gate_rear=gate_em0a_reaction&&r102_gate_rear_reaction(s,p);
     const int em0a_reaction=gate_em0a_reaction||(triangle&&arena_em0a)||
-        (triangle&&registered_em0a_front_reaction(s,p));
+        (triangle&&(registered_em0a_front_reaction(s,p)||registered_r700_em0d_hurt(s,p)));
     const int side_heat_finish=triangle&&(s->enemy&&r101_arena_airborne(s->enemy))&&
         ((dependency==0x200&&stamp==0x18)||(dependency==0x203&&stamp==0x28))&&
         word(p+0x17b4)==5&&!init->heat[0x10];
@@ -1829,18 +1892,26 @@ rear_reaction:
         const gh_motion_sound_request request={.model=motion->b.model,.actor=&owner->object.view,
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
+        const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b);
+        const gh_enemy202_move *previous=owner->reaction_move;
+        if(em0d_voice)s->runtime.entry->reaction_move=s;
         gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
             (em52_reaction||(!strike&&dependency==0x248&&r400_square_reaction(s,p)))?
              registered_front_hit_sound(s,&request,&handle,&pc):
             motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(em0d_voice)s->runtime.entry->reaction_move=previous;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=9;
     }
     if(s->state1_phase==9||s->state1_phase==10){
         int triggered;
+        const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b);
+        const gh_enemy202_move *previous=owner->reaction_move;
+        if(em0d_voice)s->runtime.entry->reaction_move=s;
         const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,
             &owner->object.view,motion->b.model,motion->b.sound,motion->b.sound_context,
             &init->random,&triggered,&pc);
+        if(em0d_voice)s->runtime.entry->reaction_move=previous;
         if(status)return stop(s,pc?pc:0x26f120,status);
         s->state1_phase=9;
     }
@@ -2150,6 +2221,7 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
             /*442A60[21A-205] ->25904C selects1350/1358. */
             s->reaction_resource_offset=gh_r206_body_binding(&motion->b)?gh_jump_body_row(&motion->b)+((random&1u)?0:8):
                 gh_r803_em2c_take19_binding(&motion->b)?((random&1u)?0x1350:0x1358):
+                gh_enemy_r700_wave_body_retained(s->enemy)?((random&1u)?0xf24:0xf2c):
                 em0a?((random&1u)?0xaf4:0xafc):((random&1u)?0x5f8:0x600);
             s->state1_phase=7;
         }

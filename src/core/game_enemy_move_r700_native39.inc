@@ -66,6 +66,29 @@ static int r700_native39_return(const gh_enemy202_move *s, const uint8_t *p)
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending;
 }
+/* 22BD10 and 22C1A8 use the same capped player tracking step. */
+static gh_actor_motion_status r700_projectile_track_002a7498(gh_enemy202_move *s, uint8_t *p)
+{
+  gh_enemy_actor *a = s->enemy;
+  gh_boot_work *work = a->b.entry.work;
+  uint32_t pc = 0;
+  float origin[3], target[3], delta;
+  const gh_title_player_view *actor = &a->entry.object.view;
+  const float rate = number(word(p + 0x5a8)), wrate = number(word((const uint8_t *)work + 0x55c)),
+              yaw = number(word(p + 0x104));
+  fenv_t env;
+  if (!position(actor, origin) || !position(s->player, target) || !isfinite(rate) || !isfinite(wrate) ||
+      !isfinite(yaw) || !set_round(&env, FE_TOWARDZERO))
+    return stop(s, 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
+  const float cap = mul(mul(rate, number(0x3e490fdb)), wrate);
+  gh_player_target_status e =
+      gh_player_target_angle_002da038(s->elf, s->elf_bytes, origin, target, yaw, cap, &delta, &pc);
+  float next = e ? 0 : add(yaw, delta);
+  if (fesetenv(&env) || e || gh_id_angle_reference_001f7d48(next, &next))
+    return stop(s, pc ? pc : 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
+  put(p + 0x104, bits(next));
+  return GH_ACTOR_MOTION_OK;
+}
 static gh_actor_motion_status advance_r700_native39_0022bd10(gh_enemy202_move *s, uint8_t *p)
 {
   if (!r700_native39_owner(s, p))
@@ -186,21 +209,8 @@ static gh_actor_motion_status advance_r700_native39_0022bd10(gh_enemy202_move *s
   if (s->substate67_stage == N39_ADVANCE) {
     if (p[0x2f6] == 1)
       put(p + 0x16d0, word(p + 0x16d0) | 0x800000u);
-    float origin[3], target[3], delta;
-    const gh_title_player_view *actor = &a->entry.object.view;
-    const float rate = number(word(p + 0x5a8)), wrate = number(word((const uint8_t *)work + 0x55c)),
-                yaw = number(word(p + 0x104));
-    fenv_t env;
-    if (!position(actor, origin) || !position(s->player, target) || !isfinite(rate) || !isfinite(wrate) ||
-        !isfinite(yaw) || !set_round(&env, FE_TOWARDZERO))
-      return stop(s, 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
-    const float cap = mul(mul(rate, number(0x3e490fdb)), wrate);
-    gh_player_target_status e =
-        gh_player_target_angle_002da038(s->elf, s->elf_bytes, origin, target, yaw, cap, &delta, &pc);
-    float next = e ? 0 : add(yaw, delta);
-    if (fesetenv(&env) || e || gh_id_angle_reference_001f7d48(next, &next))
-      return stop(s, pc ? pc : 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
-    put(p + 0x104, bits(next));
+    gh_actor_motion_status track=r700_projectile_track_002a7498(s,p);
+    if(track)return track;
     if (!a->b.canonical_rate)
       return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
     int ended;
