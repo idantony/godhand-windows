@@ -9,6 +9,7 @@
 #include "game_om300_retire.h"
 #include "game_object_live_trans.h"
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,6 +26,43 @@ static uint32_t word(const uint8_t *p){uint32_t value;memcpy(&value,p,4);return 
 static uint16_t half(const uint8_t *p){uint16_t value;memcpy(&value,p,2);return value;}
 static void put_word(uint8_t *p,uint32_t value){memcpy(p,&value,4);}
 
+typedef struct {
+ const gh_om_factory *factory;gh_om_object *object;
+ unsigned effects,sound0,sound2,collisions;uint64_t collision_key;
+} pillar_break_probe;
+static gh_object_step_status pillar_effect(void *raw,const gh_actor_model *model,
+ const uint32_t xyz[3],uint32_t yaw,uint32_t *pc)
+{
+ pillar_break_probe *p=raw;
+ CHECK(gh_om_r700_pillar_factory(model)==p->factory&&
+  model==&((gh_om303_state*)p->object->initialization)->common.model&&
+  !memcmp(xyz,p->object->view.alias_f0,12)&&!yaw&&!p->sound0&&!p->sound2);
+ *pc=0;if(++p->effects==1){*pc=0x306838;return GH_OBJSTEP_CALLEE;}
+ return GH_OBJSTEP_OK;
+}
+static gh_actor_motion_status pillar_sound(void *raw,const gh_motion_sound_request *r,
+ uint32_t *handle,uint32_t *pc)
+{
+ pillar_break_probe *p=raw;
+ CHECK(r&&r->actor==&p->object->view&&gh_om_r700_pillar_factory(r->model)==p->factory&&
+  r->bank==2&&(r->program==0||r->program==2)&&p->effects==2);
+ unsigned *calls=r->program==0?&p->sound0:&p->sound2;
+ CHECK(r->program==0?!p->sound2:p->sound0==2);
+ *handle=0;*pc=0;if(++*calls==1){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ return GH_ACTOR_MOTION_OK;
+}
+static gh_object_step_status pillar_collision(void *raw,uint64_t key,uint32_t *pc)
+{
+ pillar_break_probe *p=raw;CHECK(key==p->collision_key&&p->effects==2&&p->sound0==2&&p->sound2==2);
+ *pc=0;if(++p->collisions==1){*pc=0x1331b8;return GH_OBJSTEP_CALLEE;}
+ return GH_OBJSTEP_OK;
+}
+static float random_float(gh_game_mt *mt,int unit)
+{
+ uint32_t draw,bits;CHECK(!gh_game_mt_next_0030f348(mt,&draw));
+ bits=unit?gh_frame_unit_bits_0030f518_word(draw):gh_frame_jitter_bits_0031d020_word(draw);
+ float v;memcpy(&v,&bits,4);return v;
+}
 typedef struct {gh_om300_retire_bindings bindings;gh_om300_full_retirement state;unsigned calls;uint32_t destructor;} retire_probe;
 static gh_object_step_status retire_resolve(void *raw,uint32_t handle,gh_title_player_view *view,uint32_t *frontier)
 {
@@ -118,6 +156,7 @@ static void check_room(char **argv,unsigned which){
  gh_game_init_state *hitareas=malloc(sizeof(*hitareas));
  CHECK(hitareas);
  gh_game_init_state_initialize(hitareas);
+ gh_game_mt_seed_0030f2b0(&hitareas->random,42);
  uint32_t frontier;
  CHECK(!gh_hitarea_objects_construct_001fde00(hitareas,&frontier)&&!gh_game_object_pool_reset_001fdea8(hitareas));
  gh_hitarea_shape_bindings shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE};
@@ -134,6 +173,7 @@ static void check_room(char **argv,unsigned which){
  CHECK(!gh_om_factory_bind(&factory,&bindings,25));
 
 
+ gh_camera_envelope envelope={0};CHECK(!gh_game_camera_envelope_from_elf(&envelope,elf,(size_t)elf_size,&frontier));
  gh_game_mt after_init={0};
  for(unsigned i=0;i<placements;i++){
   gh_om_placement_record record;CHECK(!gh_om_scene_record_at(&records,cfg->row+i,&record)&&record.type==cfg->kind);
@@ -158,11 +198,12 @@ static void check_room(char **argv,unsigned which){
   gh_om_object *o=&factory.objects[i];gh_om_frame_state frame={0};gh_om_frame_runtime runtime={.init=hitareas,.canonical_rate=&rate,.solids=&solids};
   CHECK(!gh_om_frame_bind_environment(&frame,&environment)&&!gh_om_frame_bind_runtime(&frame,&runtime));
   gh_object_move_request request={.handle=o->handle,.original_entry=cfg->move,.actor=o->view};
+  const gh_game_mt cold=hitareas->random;
   for(unsigned j=0;j<3;j++){
    CHECK(!gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&frame.complete&&!frontier);
    CHECK(!gh_om_frame_next_call(&frame));
   }
-  CHECK(!memcmp(&after_init,&hitareas->random,sizeof(after_init))&&!word(o->view.bytes+0x2f4));
+  CHECK(!memcmp(&cold,&hitareas->random,sizeof(cold))&&!word(o->view.bytes+0x2f4));
   gh_om_frame_state bad={0};gh_object_move_request wrong=request;wrong.original_entry+=4;
   CHECK(gh_om_frame_move(&bad,&factory,&wrong,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
   wrong=request;wrong.handle++;memset(&bad,0,sizeof(bad));CHECK(gh_om_frame_move(&bad,&factory,&wrong,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
@@ -179,13 +220,58 @@ static void check_room(char **argv,unsigned which){
   CHECK(gh_om_frame_move(&corrupted,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
   --o->resource.source.generation;
   CHECK(!memcmp(&guard_mt,&hitareas->random,sizeof(guard_mt))&&gh_heap_used(heap)==guard_heap);
-  /* An unimplemented class-specific break is an honest frontier. No
-   * generic ceramic effect can stand in for original room EST 1:3/4/5. */
+  /* Missing original FX remains a rejecting frontier with no mutation.
+   * A valid runtime must then issue FX,2:0,2:2 exactly once on success,
+   * preserving each independent suspended call across retries. */
   put_word(o->view.bytes+0x2f4,2);
-  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1c2da0);
+  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x306838);
   const gh_game_mt retry_mt=hitareas->random;const size_t retry_heap=gh_heap_used(heap);
-  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1c2da0);
+  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x306838);
   CHECK(!memcmp(&retry_mt,&hitareas->random,sizeof(retry_mt))&&gh_heap_used(heap)==retry_heap);
+  gh_om303_state *st=(gh_om303_state*)o->initialization;
+  gh_actor_model copy=st->common.model;copy.native_identity=&copy;
+  CHECK(gh_om_r700_pillar_factory(&st->common.model)==&factory&&!gh_om_r700_pillar_factory(&copy));
+  pillar_break_probe probe={.factory=&factory,.object=o,
+    .collision_key=(uint64_t)word(o->view.bytes+0x544)<<32|word(o->view.bytes+0x540)};
+  runtime.context=&probe;runtime.break_effect=pillar_effect;runtime.break_sound=pillar_sound;
+  runtime.break_collision=pillar_collision;runtime.fragment_atan_coeff=envelope.atan_coeff;
+  CHECK(gh_om_frame_bind_runtime(&frame,&runtime)==GH_OBJSTEP_ARGUMENT);
+  /* A new fixture invocation supplies the complete immutable runtime. */
+  frame=(gh_om_frame_state){0};CHECK(!gh_om_frame_bind_environment(&frame,&environment));
+  CHECK(!gh_om_frame_bind_runtime(&frame,&runtime));
+  const uint32_t kick_bits[3]={0x42c80000,0x43480000,0xc2c80000}; /*100,200,-100*/
+  memcpy(o->view.bytes+0x5c0,kick_bits,12);
+  float initial_y[10];for(unsigned k=0;k<cfg->count;k++)memcpy(initial_y+k,st->common.model.parts[k].bytes+0xb4,4);
+  for(unsigned attempt=0;attempt<3;attempt++){
+   CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE);
+   CHECK(frontier==(attempt?0x2cba48u:0x306838u)&&!memcmp(&retry_mt,&hitareas->random,sizeof(retry_mt)));
+  }
+  /* Second sound succeeds, then collision suspends AFTER exactly one kick. */
+  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE&&frontier==0x1331b8);
+  gh_game_mt kicked=retry_mt;float expected_velocity[10][3];
+  float root_y;memcpy(&root_y,o->view.alias_f0+4,4);
+  for(unsigned k=0;k<cfg->count;k++){
+   float x=random_float(&kicked,0),y=random_float(&kicked,1),z=random_float(&kicked,0);
+   for(unsigned axis=0;axis<3;axis++)(void)random_float(&kicked,0);
+   const double h=(double)initial_y[k]-root_y-2.0;
+   const double attenuation=h<0?1:h<2?(2-h)*.5:0;
+   expected_velocity[k][0]=(float)((1.0+(double)x*.2)*attenuation);
+   expected_velocity[k][1]=(float)((2.0+.099999994+(double)y*.4)*attenuation);
+   expected_velocity[k][2]=(float)((-1.0+(double)z*.2)*attenuation);
+   float actual[3];memcpy(actual,st->segments+k*0x60+0x20,12);
+   for(unsigned axis=0;axis<3;axis++)CHECK(fabsf(actual[axis]-expected_velocity[k][axis])<0.000002f);
+   CHECK(word(st->segments+k*0x60+0x0c)==0x3f800000&&word(st->segments+k*0x60+0x4c)==0x3f800000);
+  }
+  CHECK(!memcmp(&kicked,&hitareas->random,sizeof(kicked)));
+  CHECK(!gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&frame.complete&&!frontier);
+  CHECK(probe.effects==2&&probe.sound0==2&&probe.sound2==2&&probe.collisions==2&&half(o->view.bytes+0x60e)==29);
+  CHECK(!memcmp(&kicked,&hitareas->random,sizeof(kicked)));
+  for(unsigned tick=0;tick<45;tick++){
+   CHECK(!gh_om_frame_next_call(&frame));
+   CHECK(!gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&frame.complete&&!frontier);
+  }
+  CHECK(word(o->view.bytes+0x2f4)==3&&probe.effects==2&&probe.sound0==2&&probe.sound2==2&&probe.collisions==2);
+  CHECK(!memcmp(&kicked,&hitareas->random,sizeof(kicked))&&gh_heap_used(heap)==retry_heap);
   CHECK(gh_om_retire_entry(cfg->kind)==cfg->destructor&&!gh_om_retire_mark_00312708(&factory,o->handle,voices,&frontier));
  }
  after_init=hitareas->random;
@@ -218,6 +304,6 @@ int main(int argc,char **argv)
 {
  CHECK(argc==3);
  for(unsigned which=0;which<3;which++)check_room(argv,which);
- puts("PASS R700 genuine 10 OL03 + 10 OL04 + 7 OL05 placements, Cylinder, cold Move and native mode3; break frontier retained");
+ puts("PASS R700 genuine 10 OL03 + 10 OL04 + 7 OL05 placements, Cylinder, cold Move and native mode3, two original break sounds, FX retries, attenuated six-draw kicks, 45 frames and native retirement");
  return 0;
 }
