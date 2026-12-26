@@ -5,6 +5,38 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="room-flags"></a>
+## Four remaining flag edits / 还需改标记的四个房间
+
+Two 58,300-tick CPU replays with private controls on `2ce22169` reached
+the ending from R200 and returned to R100. Each recorded 81 room visits
+in the same order, 31 successful door or interaction callbacks and 58
+positive-to-zero HP transitions. Repeat appearances can contribute multiple
+transitions. Audio waits varied, so the tick numbers differed.
+
+两次无画面辅助回放均使用 `2ce22169`，各运行 58,300 帧，从 R200 经过结局回到 R100。
+两次都按相同顺序访问房间 81 次，门和交互回调成功 31 次，敌人血量从正数归零 58 次。
+同一敌人重复出现可能重复计数。音频等待时长有变化，两次回放的帧号有差异。
+
+| Route check / 路线检查 | Result / 结果 |
+| --- | --- |
+| Rooms with direct flag writes / 直接改标记 | R204, R303, R506, R701 |
+| Flag writes removed since the previous run / 本轮取消改标记 | R203, R400, R408, R504, R603 |
+| Enemies marked defeated before entry / 进房前预先标为击败 | 0 |
+| R501 cannon / 炮战 | 15 hits in 17 requests, award 2,500 / 17 次开火请求，命中 15 次，奖励 2,500 |
+| R600 reinforcements / 增援 | 6 + 4 enemies reduced to 1 HP before attacks / 两波 6 人和 4 人，攻击前调至 1 HP |
+
+R400 now runs the EV40 opening before combat. The R408 test took the exit
+to R403 and continued to R404. Its separate area-triggered door event
+still needs work. The route used a checkpoint, scripted inputs, positioning,
+HP edits, AI holds, 28 room resets, the R700 shortcut, four event skip
+requests and a credits skip. Neither test checked graphics or ordinary play.
+
+R400 现在先运行 EV40 登场过场再战斗。R408 测试从出口前往 R403，随后进入 R404。
+该房间另有一段进入特定区域后触发的开门事件，仍待补齐。测试使用检查点、脚本输入、
+定位、调血、限制敌人行动、28 次房间重置、R700 捷径、4 次事件跳过请求和片尾跳过。
+这两次测试均未验证画面或普通操作下的连续通关。
+
 <a id="boss-openings"></a>
 ## Boss openings and room exits / 首领登场与房间切换
 

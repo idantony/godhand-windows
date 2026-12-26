@@ -1,5 +1,23 @@
 # God Hand — active native source-port checkpoint
 
+## Four remaining flag edits, replay source 2ce22169
+
+Two 58,300-tick CPU runs reached R100 after the ending. Both had 81 visits,
+31 successful door or interaction callbacks and 58 HP drops to zero.
+Remaining flag writes were R204, R303, R506 and R701. The two runs shared
+189 recorded audio waits. Check later waits and room-relative events
+separately. Neither the shorter sound schedule nor matching visit order
+proves identical gameplay on every tick. R408 used jump 1 and did not
+test the alternate area-triggered door sequence.
+
+Verification source a8d05b2d has the same runtime and build tools. It
+passed 587 native tests, 12 Windows targets and 162 skill checks. When a
+new attack starts succeeding, split any test that previously took over
+the actor at an unsupported call. Start the captured action on a fresh
+fixture and verify the newly reachable attack on its own live actor.
+Keep the failed replay for any new timing branch. For R506 test pickup,
+unlock, combat and effects still alive on exit before claiming progress.
+
 ## Boss introductions and effect lifetimes, source 8a5ed0d5
 
 Two private 55,000-tick R200 campaign replays returned to R100. Count the

@@ -12,11 +12,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions and
 the start of combat. Two assisted CPU replays reached the ending from R200
-and returned to R100. The test waited for the R605, R703 and R704 intros to
-finish, reduced each opponent to 1 HP and used scripted attacks to land
-the final hit. It still changed flags in nine rooms and used other shortcuts.
+and returned to R100. Both followed the same 81 room visits.
+The test now writes progression flags in four rooms, down from nine. It
+still uses scripted attacks, HP reductions, positioning and other shortcuts.
 Ordinary play through the campaign remains unverified.
-[Boss openings and remaining assists](docs/PROGRESS.md#boss-openings) · [Combat and Windows checks](docs/PROGRESS.md#reinforcements) · [Cannon](docs/PROGRESS.md#cannon) · [Gondola](docs/PROGRESS.md#gondola)
+[Route checks](docs/PROGRESS.md#room-flags) · [Boss openings](docs/PROGRESS.md#boss-openings) · [Combat and Windows checks](docs/PROGRESS.md#reinforcements) · [Cannon](docs/PROGRESS.md#cannon) · [Gondola](docs/PROGRESS.md#gondola)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -722,10 +722,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场和战斗开头。
-两次无画面辅助回放均从 R200 经过结局回到 R100。测试等 R605、R703、R704 的登场过场结束，
-将对手血量降到 1，再用脚本操作打出最后一击。另有 9 个房间仍需直接改标记，流程中也有其他辅助。
+两次无画面辅助回放均从 R200 经过结局回到 R100。两次按相同顺序访问房间 81 次。
+直接修改进度标记的房间从 9 个减到 4 个。测试仍使用脚本攻击、降低敌人血量、调整位置等辅助。
 普通操作能否连续通关仍待验证。
-[首领登场与剩余辅助](docs/PROGRESS.md#boss-openings) · [战斗与画面验证](docs/PROGRESS.md#reinforcements) · [炮战](docs/PROGRESS.md#cannon) · [缆车](docs/PROGRESS.md#gondola)
+[路线验证](docs/PROGRESS.md#room-flags) · [首领登场](docs/PROGRESS.md#boss-openings) · [战斗与画面验证](docs/PROGRESS.md#reinforcements) · [炮战](docs/PROGRESS.md#cannon) · [缆车](docs/PROGRESS.md#gondola)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，
