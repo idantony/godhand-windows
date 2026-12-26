@@ -37,12 +37,22 @@ def validate_gameplay_window(interval, states):
             validate_gameplay_window(pair, states)
         return
     first, end = interval
+    previous = states[first - 1][0] if first - 1 in states else {}
     for tick in range(first, end):
         row = states[tick][0]
         state, room = row.get('state'), row.get('room')
         if (state is not None and state != 4) or room == 0x20:
             raise ValueError(f'draw skip crosses a non-gameplay CPU sample at tick {tick} '
                              f'(room={room}, state={state}, end exclusive={end})')
+        # State 4 can hold the same scene during a handoff. The device
+        # requires a fresh scene on every omitted tick, including the first.
+        if tick > 1 and ('scene' in previous or 'scene' in row):
+            before, current = previous.get('scene'), row.get('scene')
+            if (type(before) is not int or type(current) is not int or
+                    before < 0 or current != before + 1):
+                raise ValueError(f'draw skip crosses a scene discontinuity at tick {tick} '
+                                 f'({before} -> {current}). Retain this handoff with plan-draw-skip.py')
+        previous = row
 
 
 def _index_native_witnesses(lines, ticks):

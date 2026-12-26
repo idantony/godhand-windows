@@ -11,6 +11,31 @@ the separate controller poll during title reset still has an input row.
 Log any timing adjustments. A normal frame input cannot stand in for an
 extra poll.
 
+A chained restore can save a checkpoint for the next room while replaying a
+previous one. Give each recording a new directory. Record the parent, initial
+room, save generation and first ready tick. Rebase events from that tick and
+check the input cursor, actor state and random stream on the very next tick.
+A repeated fault at the same address does not guarantee the rest of the run
+will match. For a short replay, exclude extra polls strictly beyond its cap.
+Keep all in-range reset and sound waits and verify that each was consumed.
+
+Before a long hidden Windows replay, run `tools/plan-draw-skip.py` over the
+CPU scene serials. A scene can stop advancing for several ticks even while
+the gameplay state stays active. Keep those ticks and the warm-up around
+them drawn. For hand-picked intervals, validate the first omitted tick
+against its predecessor too. Check real presentation counters, sampled
+captures and every compared state field. Report drawn windows separately
+from the simulated duration.
+
+For a combat failure far into a long run, compare the Give packet, the
+amount actually debited and the actor's remaining HP. A critical hit can
+double only the debit. Reproduce it with lower HP and the same hit flags,
+then replay at the original HP. Check the live interval before replacing
+the motion and the retained debit afterwards. Check timers before and
+after their update, including the first frame past the signed boundary
+for long-lived effects. Confirm extension and comparison against the
+original instructions before changing types.
+
 For God Hand, run `python -B scripts/summarize-effect-references.py trace.log`
 when an actor cannot retire. It groups references in one pass. Repeated
 observations can describe the same object. An emitter slot may already

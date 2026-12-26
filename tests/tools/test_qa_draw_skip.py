@@ -48,6 +48,22 @@ class DrawSkipTests(unittest.TestCase):
                 if kind=='totals' and tag=='QA_DRAW_SKIP_END ':row['skipped']+=1
             with self.subTest(kind=kind),self.assertRaises(ValueError):
                 M.verify([tag+json.dumps(row) for tag,row in bad],((800,802),(834,836)),860,count)
+    def test_skip_requires_a_fresh_scene_even_when_gameplay_stays_active(self):
+        rows = {t: ({'room': 0x700, 'state': 4, 'scene': t - 158}, 0)
+                for t in range(1599, 1712)}
+        for t in range(1637, 1657):
+            rows[t][0]['scene'] = rows[1636][0]['scene']
+        for t in range(1657, 1712):
+            rows[t][0]['scene'] -= 20
+        M.validate_gameplay_window(((1600, 1620), (1673, 1712)), rows)
+        for start in (1600, 1637, 1656):
+            with self.subTest(start=start), self.assertRaisesRegex(ValueError, 'scene discontinuity'):
+                M.validate_gameplay_window((start, 1712), rows)
+        for value in (None, True, -1, 2000):
+            rows[1672][0]['scene'] = value
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'tick 1673'):
+                M.validate_gameplay_window((1673, 1712), rows)
+
     def test_gameplay_window_ends_before_room_exit(self):
         rows = {n: ({'room': 0x102, 'state': state}, 0)
                 for n, state in ((11039, 4), (11040, 5))}
