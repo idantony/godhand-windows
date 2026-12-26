@@ -7,6 +7,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
+#include "game_effect_create.h"
 #include "game_enemy_r402_short_grab.h"
 #include "game_actor_motion_r701_em26_pair.h"
 #include "game_actor_motion_r702_native.h"
@@ -272,10 +273,13 @@ static int registered_default_standing_death_sample(const gh_actor_motion *s)
   *25E790338/340 table. Preserve all completed-call/clip checks below. */
  const int r802_body = gh_r802_take19_binding(&s->b) && entry->request.dependency_kind == 0x23a &&
                        gh_enemy_r702_body_retained((const gh_enemy_actor *)entry);
- /* R103 MD0 and MD1 reach the same 25E790 table through the paid Square
+ /* The R101 card carrier and R103 MD0 and MD1 reach 25E790 through a paid Square
   * death entry. The registered own-MD identity is independent of the
   * released attack C1; retain every new death-C1/clip check below. */
- const int r103_square = (gh_actor_motion_registered_arena_md0_counter(&s->b) ||
+ const int card_carrier = !rd(p + 0x6ec) && rd(p + 0x560) == 0x3e3 && half(p + 0x640) == 9 &&
+                          p[0x17c3] <= 1 && rd(p + 0x17b4) == 3 &&
+                          gh_effect_registered_r101_em27_short_owner(m, &entry->object.view);
+ const int paid_square = (card_carrier || gh_actor_motion_registered_arena_md0_counter(&s->b) ||
                           (entry->initialize.model.occurrence == 1 && p[0x17c3] <= 1 &&
                            gh_actor_motion_registered_arena_deflect(&s->b))) &&
                          !s->b.borrowed_resource_owner && !s->b.borrowed_resource_entry &&
@@ -283,7 +287,7 @@ static int registered_default_standing_death_sample(const gh_actor_motion *s)
                          !s->b.borrowed_resource_snapshot_known && rd(p + 0x17ac) &&
                          rd(p + 0x17ac) <= rd(p + 0x17b4) &&
                          (rd(p + 0x17b4) == 3 || rd(p + 0x17b4) == 4 || rd(p + 0x17b4) == 6);
- if ((!exchanged && !r802_body && !r103_square &&
+ if ((!exchanged && !r802_body && !paid_square &&
       (!gh_enemy_entry_model_is_default_counter(m) || entry->request.dependency_flags)) ||
      rd(p + 0x2f4) != 0x00010002u || half(p + 0x54a) || r->file_extent < 0x348 || s->b.work != m->work ||
      s->b.resource != r->bytes || s->b.resource_bytes != r->file_extent || !s->bound || !s->complete ||

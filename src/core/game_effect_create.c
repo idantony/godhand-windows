@@ -7736,13 +7736,14 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    }
   }
  }
- /* 306528 emits the same eight rows on the second MD. Carry the
+ /* 306528 emits the same eight rows on the R101 base MD and its variants. Carry the
   * registered child and its em20 generation into each particle. */
  const int street_spawn=c->request.bank==0x58&&c->request.index==3&&
     c->request.mode==1&&c->request.selector==-1&&c->count==8&&
     transform_recoil_effect_owner(b->model,actor,0)&&
-    (b->model->enemy_entry->request.dependency_kind==0x221||
-     b->model->enemy_entry->request.dependency_kind==0x222);
+    (b->model->enemy_entry->request.dependency_kind == 0x221 ||
+     b->model->enemy_entry->request.dependency_kind == 0x222 ||
+     gh_enemy_entry_r101_standing_survivor(b->model->enemy_entry, actor->bytes));
  if(burst||street_spawn||street_attack_request(b->model,&c->request)){
   emitter_metadata *m=e->native->slots+slot;
   const gh_enemy_entry *entry=b->model->enemy_entry;
@@ -10196,7 +10197,9 @@ static int standing_dust_source(const gh_actor_model *m, const gh_title_player_v
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   return e && a == &e->object.view && a->bytes && a->size >= 0x1978 && m == &e->initialize.model.model &&
          m->root.bytes == a->bytes && m->motion_owner && m->work && m->motion_owner->b.model == m &&
-         ((m->work->room == 0x803 && (gh_r803_native_take19_binding(&m->motion_owner->b) ||
+         ((m->work->room == 0x101 && gh_effect_registered_r101_em27_short_owner(m, a) &&
+           h(a->bytes + 0x640) == 9 && w(a->bytes + 0x560) == 0x3e3) ||
+          (m->work->room == 0x803 && (gh_r803_native_take19_binding(&m->motion_owner->b) ||
                                       gh_r803_em1c_take19_binding(&m->motion_owner->b))) ||
           (m->work->room == 0x501 && gh_r501_em17_binding(&m->motion_owner->b)) ||
           /* R506 four EM13 owners retain their217/20E/213 MD occurrence. */
@@ -11279,7 +11282,7 @@ static int burst_actor_live(const burst_owner *owner,const gh_object_source_witn
     transform_recoil_effect_owner(&owner->entry->initialize.model.model,actor,0);
 }
 
-/* Event release removes a living EM21 from cEms before the next
+/* Event release removes a living EM20 or EM21 from cEms before the next
  * 2FB310 / 2FB0E8 pass. Existing 58:03 children still borrow its
  * original room object and resource until the actual destructor. */
 static int street_aura_marked(const burst_owner *owner,const gh_object_source_witness *source,
@@ -11288,7 +11291,8 @@ static int street_aura_marked(const burst_owner *owner,const gh_object_source_wi
  if(tag!=0x00030058u||!burst_actor_backed(owner,source,actor))return 0;
  const gh_enemy_entry *e=owner->entry;
  const uint8_t *p=actor->bytes;
- return !e->published&&gh_enemy_entry_r101_devil_matches(e,p)&&
+ return !e->published && (gh_enemy_entry_r101_devil_matches(e, p) ||
+                          gh_enemy_entry_r101_standing_survivor(e, p)) &&
     e->initialize.model.model.root.bytes==p&&h(p+0x2fe)==0x220&&
     actor->original_vtable214==0x4479c8&&w(p+0x214)==0x4479c8&&
     (int16_t)h(p+0x54a)>0&&(w(p+0x250)&0x80000002u)==0x80000002u;
@@ -16303,7 +16307,9 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
                              ((w(actor->bytes + 0x564) == 0x226 &&
                                (h(actor->bytes + 0x2fe) == 0x276 || h(actor->bytes + 0x2fe) == 0x21d)) ||
                               (w(actor->bytes + 0x564) == 0x276 && h(actor->bytes + 0x2fe) == 0x276));
- if ((em26_stun_actor || arena_stun || r101_wave4_em27_actor(actor) ||
+ const int side_stun=r101_side_em00_effect_actor(actor)&&w(actor->bytes+0x2f4)==0x00040202u&&
+ !h(actor->bytes+0x54a)&&(w(actor->bytes+0x250)&0xe0008000u)==0xe0000000u;
+if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) ||
       r102_em03_stun_effect_actor(actor)) &&
      actor->bytes[0x2f4] == 2) {
    /* 2FCB88 already detached this CORE04 trail's transform. Its world-space
@@ -16323,6 +16329,9 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
           (m->parent_serial || !m->emitter_serial || m->emitter_slot >= 256 || !m->target120_known_null)))
        continue;
      const uint8_t *payload = n->esp + (size_t)i * 0x400;
+     if (side_stun && (m->parent_serial || !m->emitter_serial || m->emitter_slot >= 256 || w(payload + 4) ||
+                       !m->target120_known_null))
+       continue;
      if (arena_stun &&
          (!m->arena_stun_stamp || m->arena_stun_stamp != h(actor->bytes + 0x640) || !m->emitter_serial ||
           m->emitter_slot >= 256 || w(payload + 4) || !m->target120_known_null))
@@ -16476,9 +16485,18 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
                          /* EMS marks the actual corpse E0210020. Preserve the shared
      * marked/hidden bits; low bit2 is not required by this destructor. */
                          (w(actor->bytes + 0x250) & 0xe0010000u) == 0xe0010000u;
- const int retained_ground = r103_ground || r700_ground || standing_dust || r802_ground || r702_ground ||
-                             r701_ground || r607_ground || r400_ground || r302_ground || r203_ground ||
-                             r202_ground || r202_escort_ground;
+ /* The R101 key carrier retires while its world-space CORE 58:02
+  * particles are still alive. Their birth record owns the original MD0
+  * identity after EMS has unpublished the actor. */
+ const int card_ground =
+     actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && h(actor->bytes + 0x2fe) == 0x202 &&
+     h(actor->bytes + 0x640) == 9 && actor->bytes[0x1650] == 4 && actor->bytes[0x1651] == 9 &&
+     w(actor->bytes + 0x564) == 0x227 && w(actor->bytes + 0x1648) == 0x200 &&
+     (w(actor->bytes + 0x164c) & 1u) && !w(actor->bytes + 0x1644) && !h(actor->bytes + 0x54a) &&
+     w(actor->bytes + 0x2f4) == 0x40202u && (w(actor->bytes + 0x250) & 0xe0010000u) == 0xe0010000u;
+ const int retained_ground = card_ground || r103_ground || r700_ground || standing_dust || r802_ground ||
+                             r702_ground || r701_ground || r607_ground || r400_ground || r302_ground ||
+                             r203_ground || r202_ground || r202_escort_ground;
  /* The original EM13 MD2 falling corpse reaches60202 phase6 with
   * bit8000 retained (e0218422), before its detached58:2 dust expires.
   * Admit only that typed death domain to the birth/resource/EST checks
@@ -16552,6 +16570,22 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
         w(actor->bytes + 0x164c) != entry->request.dependency_flags ||
         !saved->source.owner || !saved->file_extent_known || saved->kind != 0x204 ||
         saved->file_extent != 5274560u || saved->file_extent > saved->size ||
+        saved->bytes != entry->resource.bytes || saved->file_extent != entry->resource.file_extent ||
+        gh_game_objects_validate_source(saved->source.owner, &saved->source, saved->bytes,
+                                        saved->file_extent))
+      continue;
+  }
+  if (card_ground) {
+    const gh_actor_model *model = m->standing_dust_model;
+    const gh_object_view *saved = &m->standing_dust_resource;
+    const gh_enemy_entry *entry = model ? model->enemy_entry : NULL;
+    if (!m->standing_dust || m->ground_dependency != 0x227 || !entry || !model->work ||
+        model->work->room != 0x101 || entry->b.work != model->work || model->root.bytes != actor->bytes ||
+        model != &entry->initialize.model.model || actor != &entry->object.view ||
+        entry->request.entry_number != 9 || entry->request.dependency_kind != 0x200 ||
+        entry->request.dependency_flags != 1 || entry->request.flags || entry->request.appearance != 4 ||
+        entry->initialize.model.occurrence || !saved->source.owner || !saved->file_extent_known ||
+        saved->kind != 0x202 || saved->file_extent != 4681920u || saved->file_extent > saved->size ||
         saved->bytes != entry->resource.bytes || saved->file_extent != entry->resource.file_extent ||
         gh_game_objects_validate_source(saved->source.owner, &saved->source, saved->bytes,
                                         saved->file_extent))
@@ -16689,7 +16723,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   if (r103_ground || r700_ground || standing_dust || r400_ground || r607_ground || r702_ground || r802_ground || r701_ground)
     m->heat_model = NULL;
   if(r700_ground)m->r700_ground_resource=(gh_object_view){0};
-  if(standing_dust){m->standing_dust_model=NULL;m->standing_dust_resource=(gh_object_view){0};}
+  if(standing_dust||card_ground){m->standing_dust_model=NULL;m->standing_dust_resource=(gh_object_view){0};}
   if (r802_ground || r701_ground || r103_ground) {
     m->r802_ground_model = NULL;
     m->r802_ground_owner = (burst_owner){0};

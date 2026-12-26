@@ -23,6 +23,35 @@ static int registered_devil_reaction_owner(const gh_enemy202_move *s, const uint
          half(p + 0x2fe) == 0x220 && e->request.entry_number == 0xff && half(p + 0x640) == 0xff &&
          word(p + 0x564) == dep && p[0x17c3] <= 1;
 }
+/*43DE00/04 select24D374 for registered220/221 rear Square.
+ * Keep the real paid debit independently of the interrupted own C1. */
+static int registered_devil_square_rear(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!registered_devil_reaction_owner(s, p) || s->enemy ||
+      (s->runtime.entry->request.dependency_kind != 0x220 &&
+       s->runtime.entry->request.dependency_kind != 0x221) ||
+      (s->pending_ai_pc && s->pending_ai_pc != 0x24c3c8) || half(p + 0x2f4) != 1 ||
+      /* The angle probe sees phase zero before it sets the rear phase to two. */
+      (p[0x2f6] != 0 && p[0x2f6] != 2 && p[0x2f6] != 3) || p[0x2f7] || !positive_hp(p) || word(p + 0x6ec) ||
+      (word(p + 0x17b4) != 3 && word(p + 0x17b4) != 4) ||
+      word(p + 0x17ac) != half(p + 0x54a) + word(p + 0x17b4) || word(p + 0x17ac) > half(p + 0x548))
+    return 0;
+  const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x43dd80 + 4u * (word(p + 0x564) - 0x200), 4);
+  return leaf && word(leaf) == 0x24d374;
+}
+
+/* The rear Square's issued540 remains its actual chooser capability;
+ * a completed old interrupting clip or changed debit cannot stand in. */
+static int registered_devil_square_rear_motion(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!registered_devil_square_rear(s, p))
+    return 0;
+  const uint32_t start = s->runtime.motion->start_frame_bits;
+  return (!start || start == 0x41200000u) &&
+         runtime_motion_invocation(s, start, 2, 0x40u | 2u * p[0x17c3], 1, 1) &&
+         bound_recovery_row(s, 0x540);
+}
+
 static int registered_devil_rear_pair(const gh_enemy202_move *s,const uint8_t *p)
 {
     return registered_devil_resource(s)&&s->runtime.entry->object.view.bytes==p&&
@@ -217,7 +246,8 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const float guard=number(word(p+0x17cc));
     const int registered=idle_caller?registered_devil_idle_motion(s):
         (registered_devil_locomotion(s,0x213ea8)||registered_devil_retreat_motion(s)||registered_devil_attack_motion(s)||
-         registered_devil_front_motion(s)||registered_devil_counter_motion(s)||registered_devil_air_landing(s)||
+         registered_devil_front_motion(s)||registered_devil_square_rear_motion(s,p)||
+         registered_devil_counter_motion(s)||registered_devil_air_landing(s)||
          registered_devil_combo_motion(s,p));
     if((entry->transform_owner&&!registered)||
         /* Both 220 and 221 use 263450, 26368C and 272670. */

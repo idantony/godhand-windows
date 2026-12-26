@@ -1940,8 +1940,11 @@ static int registered_native276_stun_motion(const gh_enemy202_move *s, const uin
 }
 static int registered_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
 {
- return half(p+0x2f4)==0x0f01&&(registered_r103_md1_stun_motion(s,p)||registered_native276_stun_motion(s,p)||registered_em26_stun_motion(s,p)||
-    registered_md2_stun_motion(s,p)||registered_boss_stun_motion(s,p)||registered_card_stun_motion(s,p));
+  return half(p + 0x2f4) == 0x0f01 &&
+         (r101_arena_md0_square_stun_motion(s, p) || registered_r103_md1_stun_motion(s, p) ||
+          registered_native276_stun_motion(s, p) || registered_em26_stun_motion(s, p) ||
+          registered_md2_stun_motion(s, p) || registered_boss_stun_motion(s, p) ||
+          registered_card_stun_motion(s, p));
 }
 
 /* 4426DC -> 25825C and 4428D8 -> 2589BC. The child owns these
@@ -1971,6 +1974,10 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     const int devil=!s->enemy;
     const int md2=!devil&&registered_md2_stun_resource(s,p);
     const int md1=!devil&&gh_r103_md1_stun_resource(&motion->b);
+    const int side_md0 = !devil && r101_arena_md0_square_owner(s, p);
+    if (side_md0 && s->state1_phase <= TAIL && !(s->state1_phase == BIND && s->substate67_motion.active) &&
+        !r101_arena_md0_square_stun_motion(s, p))
+      return stop(s, 0x2580b8, GH_ACTOR_MOTION_UNSUPPORTED);
     const int em26=!devil&&gh_em26_stun_resource(&motion->b);
     const int native=!devil&&r700_native_boss_combat_owner(s,p)&&gh_r700_native19_paid(p);
     const int boss=!devil&&r103_arena_boss(entry);
@@ -2000,7 +2007,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
                   !registered_em26_stun_motion(s, p))))
       return stop(s, 0x2580b8, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!devil&&s->wait_resource.owner&&s->pending_ai_pc==0x2580b8&&
-       ((!native&&!em26&&!md2&&!md1&&!boss&&!exchanged)||(s->state1_phase==BIND&&!s->substate67_motion.active&&!registered_stun_motion(s,p))))
+       ((!side_md0&&!native&&!em26&&!md2&&!md1&&!boss&&!exchanged)||(s->state1_phase==BIND&&!s->substate67_motion.active&&!registered_stun_motion(s,p))))
         return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==BIND){
         const unsigned phase=p[0x2f6];
@@ -2032,7 +2039,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
                     word(res->bytes+row),word(res->bytes+row+4),0,phase==8?10:3,p[0x17c3]?2:0,1);
                 if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
             }
-            if((native||em26||md1||boss||exchanged||devil)&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
+            if((side_md0||native||em26||md1||boss||exchanged||devil)&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
                call->blend_frames!=(phase==8?10u:3u)||call->flags!=(p[0x17c3]?2u:0u)||
                call->next.model!=motion->b.model||
                call->next.work!=work||call->next.resource_bytes!=res->file_extent||
@@ -2101,7 +2108,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
         s->substate67_stage=5;
         s->state1_phase=STUN_RETURNED;
     }
-    if(native||em26||md2||md1||boss||exchanged||devil){
+    if(side_md0||native||em26||md2||md1||boss||exchanged||devil){
         /* 24C0F0 calls stepFadeIn/camera opacity after every state1
          * handler. It does not run23A950's state0 field-clearing tail. */
         const gh_actor_motion_status status=advance_fade_opacity(s,p,0);

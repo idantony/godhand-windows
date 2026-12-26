@@ -2914,7 +2914,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
      * witness, so distinguish the two by their actual dispatch PC. */
     const int resumed_front=s->wait_resource.owner&&s->state1_phase>=6&&
         (s->pending_ai_pc==0x24c3c8||s->pending_ai_pc==0x24da80);
-    const int front=!s->enemy&&(resumed_front||
+    const int square_rear=!s->enemy&&registered_devil_square_rear(s,p);
+    const int front=!s->enemy&&(square_rear||resumed_front||
         (s->state1_phase<6&&entry->transform_owner&&
          (half(p+0x2f4)==1||half(p+0x2f4)==0x101)&&p[0x2f6]<=1));
     const int wave=!s->enemy&&!front&&(half(p+0x2f4)==0x0301||s->pending_ai_pc==0x24f638);
@@ -2946,7 +2947,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
            !s->runtime.bindings->canonical_rate||
            (s->substate67_motion.active&&s->substate67_motion.current!=s->runtime.motion))
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(s->state1_phase<=12&&(p[0x2f7]||p[0x2f6]>1||
+        if(!square_rear&&s->state1_phase<=12&&(p[0x2f7]||p[0x2f6]>1||
            (resumed_front&&half(p+0x2f4)!=(s->pending_ai_pc==0x24da80?0x101:1))||
            ((p[0x2f6]==1||s->state1_phase>=8)&&
             !gh_actor_motion_bound_transform_front(s->runtime.motion,p[0x2f5]==1))))
@@ -3006,7 +3007,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         /* Dependency 0227 maps to the same original 2581FC stun clip. */
         const int side_stun=p[0x2f5]==0x0f&&
             (((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&!p[0x2f7])||
-             (r101_arena_airborne(s->enemy)&&dependency==0x200&&half(p+0x640)==0x16)||
+             (r101_arena_airborne(s->enemy)&&dependency==0x200&&
+              (half(p+0x640)==0x16||r101_arena_md0_square_stun_motion(s,p)))||
              (r101_arena_em27(s->enemy->b.entry.work,p)&&!p[0x2f7]));
         const int arena_em03=r103_arena_em03(entry);
         const int arena_em0a=r103_arena_em0a(entry);

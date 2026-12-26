@@ -4,9 +4,31 @@
 static inline int gh_r700_em0f64_lender(const gh_enemy_entry *e, const gh_boot_work *work)
 {
   const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
-  return e && work && e->published && e->b.work == work && m->motion_owner &&
-         m->motion_owner->b.model == m && gh_r700_wave_walk_binding(&m->motion_owner->b) &&
-         gh_r702_word(m->root.bytes + 0x564) == 0x20f;
+  if (!e || !work || !e->published || e->b.work != work || !m->motion_owner ||
+      m->motion_owner->b.model != m)
+    return 0;
+  if (gh_r700_wave_walk_binding(&m->motion_owner->b))
+    return gh_r702_word(m->root.bytes + 0x564) == 0x20f;
+  /* R101's appearance6 MD3 is the original239FB4(arg9) lender too.
+   * Its live registration/MD/resource remains authoritative for both
+   * 23A010's1054 and PL1209A0's1064/106C, including SEQ/FX lifetime. */
+  const gh_actor_motion_bindings *b = &m->motion_owner->b;
+  if (work->room != 0x101 || m->work != work || e->request.object_kind != 0x202 ||
+      e->request.dependency_kind != 0x20f || e->request.appearance != 6 || e->request.flags ||
+      e->request.dependency_flags || !gh_enemy202_is_r101_em0f_stamp(e->request.entry_number) ||
+      !gh_enemy202_is_room_supported_profile(&e->request, 0x101) || e->initialize.model.occurrence != 3 ||
+      !gh_enemy_entry_model_has_registered_resource(m) || m->root.bytes != e->object.view.bytes ||
+      m->root.size != e->object.view.size || e->resource.kind != 0x202 || !e->resource.file_extent_known ||
+      e->resource.file_extent < 0x1074 || e->resource.file_extent > e->resource.size || b->work != work ||
+      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
+      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  return (gh_r702_word(p + 0x2fc) >> 16) == 0x202 && gh_r702_word(p + 0x564) == 0x20f &&
+         gh_r702_word(p + 0x1648) == 0x20f && !gh_r702_word(p + 0x164c) && !gh_r702_word(p + 0x1644) &&
+         p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == 6 &&
+         p[0x1651] == e->request.entry_number;
 }
 /* 239EF4 calls 276468 for the last approach. Only the subsequent
  * 23A094 paired hold passes zero flags unconditionally. */

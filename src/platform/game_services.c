@@ -19949,7 +19949,9 @@ static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_ob
  /* The side-door event also removes the living transformed child.
   * Its placement was captured by 2956F0 before the manager unlink. */
  const int street=retired&&retired->b.work==s->b.work&&retired->handle==q->handle&&
-     gh_enemy_entry_r101_devil_matches(retired,raw)&&gh_enemy_entry_model_has_marked_resource(live.model)&&
+     (gh_enemy_entry_r101_devil_matches(retired, raw) ||
+      gh_enemy_entry_r101_standing_survivor(retired, raw)) &&
+     gh_enemy_entry_model_has_marked_resource(live.model) &&
      (int16_t)(u32(raw+0x548)>>16)>0;
  const int devil=live.devil&&live.physical_row==64&&
      live.actor->view.size>=0x642&&live.actor->view.original_vtable214==0x4479c8&&

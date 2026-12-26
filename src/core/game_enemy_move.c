@@ -1171,6 +1171,25 @@ static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
 
+static int r101_arena_md0_square_owner(const gh_enemy202_move *, const uint8_t *);
+
+/* 268508 attaches a part-4 marker. 2DCD50 offers the ordinary stun action
+ * on both EM00s. At marker expiry a later hit may have replaced the ledger. */
+static int r101_side_em00_stun(const gh_enemy202_move *s, const uint8_t *p, int release)
+{
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (e->b.work->room != 0x101 || word(p + 0x564) != 0x200 || p[0x1650] != 6)
+    return 0;
+  if (half(p + 0x640) == 0x16)
+    return 1;
+  return half(p + 0x640) == 0x18 && s->enemy && e == &s->enemy->entry && e->request.entry_number == 0x18 &&
+         e->request.dependency_kind == 0x200 && e->request.appearance == 6 && e->object.view.bytes == p &&
+         m == &s->enemy->motion.motion && m->b.model == &e->initialize.model.model &&
+         gh_enemy_entry_model_has_registered_resource(m->b.model) &&
+         (release ? !!(word(p + 0x16d0) & 0x80u) : r101_arena_md0_square_owner(s, p));
+}
+
 static int registered_transform_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_enemy_move_actor *r=&s->runtime;
@@ -1202,8 +1221,8 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
         gh_effect_registered_native276_stun_owner(r->motion->b.model, &entry->object.view);
     const int boss = native276 || registered_arena_boss_owner(s, p);
     const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
-    const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
-    /* 44D4B8 -> 2DD17C tests 621 for both 227 placements. */
+    const int side=r101_side_em00_stun(s,p,0);
+/* 44D4B8 -> 2DD17C tests 621 for both 227 placements. */
     const int em27=r101_arena_em27(work,p)||registered_em27_stun_owner(s,p);
     /* 44D49C -> 2DD168 always offers 2DD270, irrespective of side. */
     const int transformed=registered_transform_stun_owner(s,p);
@@ -1666,8 +1685,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         if((timer>0)!=!!(flags&0x80u)||(pending->active&&!pending->complete)){
             const gh_boot_work *work=actor->entry->b.work;
             const int arena=r103_arena_em0a(actor->entry);
-            const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
-            const int registered_r102_em03=r102_em03_stamp8(work,p)&&actor->motion&&
+            const int side=r101_side_em00_stun(s,p,timer<=0);
+const int registered_r102_em03=r102_em03_stamp8(work,p)&&actor->motion&&
                 actor->motion->b.model==&actor->entry->initialize.model.model&&
                 actor->motion->b.work==work&&actor->motion->b.resource==actor->entry->resource.bytes&&
                 actor->entry->object.view.bytes==p&&actor->entry->request.object_kind==0x202&&
@@ -3336,8 +3355,18 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
           bound_recovery_row(s, 0x114c) && s->runtime.motion->original_call.flags == 2)));
     const int side_evade=s->pending_ai_pc==0x214de0&&s->enemy&&r101_arena_em0f(s->enemy)&&
         p[0x2f6]==1&&p[0x2f7]==1;
-    const int em0f_grab_dust=s->pending_ai_pc==0x234d30&&s->enemy&&r101_arena_em0f(s->enemy)&&
-        p[0x2f6]==1&&!p[0x2f7];
+    /* 213EA8 runs EM0F on D08/D0C. The chase SEQ emits the same
+ * 58:02 root dust as the dodge, with selector 0 and flags 1. */
+    const int em0f_chase_dust =
+        s->pending_ai_pc == 0x213ea8 && work->room == 0x101 && s->enemy &&
+        s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+        r101_arena_em0f(s->enemy) && dependency == 0x20f && word(p + 0x2f4) == 0x10700u && p[0x17c3] <= 1 &&
+        !word(p + 0x6ec) && positive_hp(p) && half(p + 0x3ae) == 1 && registered_own_motion_resource(s) &&
+        !invalid_registered_motion_witness(s) &&
+        completed_registered_motion_call(s, 0, 10, p[0x17c3] ? 2u : 0u) &&
+        bound_recovery_row(s, gh_enemy_chase_motion_row_00213ea8(dependency));
+    const int em0f_grab_dust =
+        s->pending_ai_pc == 0x234d30 && s->enemy && r101_arena_em0f(s->enemy) && p[0x2f6] == 1 && !p[0x2f7];
     const unsigned r200_stamp=half(p+0x640);
     const int r200_em00_trail=dependency==0x200&&r200_stamp==2&&!p[0x1650];
     const int r200_trail=work->room==0x200&&
@@ -3420,7 +3449,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
           s->pending_ai_pc == 0x2289b8) &&
          gh_r202_escort_evade_root(s->runtime.motion->b.model, &s->runtime.entry->object.view)) ||
         jump_landing_root(s, p) || partner_landing || transform_root || landing || balcony_landing ||
-        formation_pair || flank_impact || flank_recover || recoil_landing || side_evade || em0f_grab_dust ||
+        formation_pair || flank_impact || flank_recover || recoil_landing || side_evade || em0f_chase_dust || em0f_grab_dust ||
         om307_fall_root;
 #ifdef GH_NATIVE_STARTUP_QA
     if(work->room==0x100&&dependency==0x203&&half(p+0x640)==11&&
@@ -10558,9 +10587,22 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     const int r102=(work->room==0x102&&dependency==0x200&&half(p+0x640)==11&&p[0x1650]==5)||
         r102_east_em27(work,p);
     const unsigned stamp=half(p+0x640);
-    const int r101_side=r101_arena_airborne(enemy)&&!p[0x2f7]&&
-        ((dependency==0x200&&p[0x17c3]<=1&&p[0x1650]==6&&stamp==enemy->entry.request.entry_number&&
-          registered_unarmed_em00_choice_owner(s,p))||(dependency==0x203&&stamp==0x28));
+    const int r101_side =
+        r101_arena_airborne(enemy) && !p[0x2f7] &&
+        ((dependency == 0x200 && p[0x17c3] <= 1 && p[0x1650] == 6 &&
+          stamp == enemy->entry.request.entry_number && registered_unarmed_em00_choice_owner(s, p)) ||
+         (dependency == 0x203 && stamp == 0x28) ||
+         /* The unarmed arena MD4 reaches 4352E0 -> 2131A8 (650/654)
+          * without requiring the street pursuit's home mode. */
+         (dependency == 0x202 && stamp == 0x27 && enemy->entry.request.entry_number == stamp &&
+          p[0x1650] == 6 && p[0x17c3] <= 1 && enemy->entry.initialize.model.occurrence == 4 &&
+          s->runtime.timers == &enemy->timers && !enemy->timers.held && !enemy->timers.loose &&
+          !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+          !s->runtime.motion->b.borrowed_resource_snapshot_known && registered_own_motion_resource(s) &&
+          registered_canonical_em02_grab_owner(s, p) &&
+          ((half(p + 0x2f4) == 0x500 && p[0x2f6] <= 1) || s->substate67_stage) &&
+          (!p[0x2f6] ||
+           (bound_recovery_row(s, 0x650) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])))));
     const int em0f=r101_arena_em0f(enemy)&&!p[0x2f7];
     const int r101=r101_em00_stamp12(work->room,p)||r101_em00_stamp15(work->room,p)||
         r101_em02_stamp5(work->room,p)||r101_em03_stamp0(work->room,p)||r101_side||

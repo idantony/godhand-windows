@@ -229,6 +229,8 @@ static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *
   *out_lb=lb;
 }
 
+#include "r101_stamp9_idle_square_standing_fixture.inc"
+
 static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_init_state *init,
  gh_boot_work *work,const uint8_t *elf,size_t elfBytes)
 {
@@ -241,6 +243,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
  uint8_t *player_bytes=calloc(1,GH_TITLE_PLAYER_BYTES);C(player_bytes);
  gh_game_title_player player={.view={.bytes=player_bytes,.size=GH_TITLE_PLAYER_BYTES,.alias_f0=player_bytes+0xb0}};
  float player_position[4]={-13.146f,-.5f,-6.0571f,1};memcpy(player.view.alias_f0,player_position,sizeof(player_position));player_bytes[0x54a]=100;
+ check_r101_stamp9_idle_square_standing(live.enemy202,actor,&player,elf,elfBytes);
  uint8_t *a=actor->view.bytes;put(a+0x2f4,0x6b00);put(a+0x16d0,word(a+0x16d0)|0x8000);a[0x17c3]=0;put(a+0x6ec,0);
  gh_game_camera *previous_camera=init->active_camera;
  gh_game_pl_camera plcam={0};C(!gh_game_camera_construct_pl_00139bc8(&plcam,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));

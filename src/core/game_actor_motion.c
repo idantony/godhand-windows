@@ -3532,6 +3532,16 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
         (rd(root+0x17b4)==24?half(root+0x3ac)==0x940:
          (half(root+0x3ac)==0||half(root+0x3ac)==0x840||gh_enemy_em27_ordinary_sweep_flags(half(root+0x3ac))))))&&
        motion==rd(b->resource+0x540)&&candidate==rd(b->resource+0x544);
+ /*43DE00/04 ->24D374, then24D3B8 chooses start0 or10 with
+  * one draw.24D3FC adds40 to the actual mirror; rawt1=0 releases. */
+ if (blend == 2 && root && b->model->root.size > 0x17c3 && root[0x17c3] <= 1 &&
+     flags == (0x40u | 2u * root[0x17c3]) && rd(root + 0x2f4) == 0x20001u &&
+     (!start || start == 0x41200000u) && !rd(root + 0x6ec) &&
+     (rd(root + 0x564) == 0x220 || rd(root + 0x564) == 0x221) &&
+     (rd(root + 0x17b4) == 3 || rd(root + 0x17b4) == 4) && half(root + 0x54a) &&
+     rd(root + 0x17ac) == half(root + 0x54a) + rd(root + 0x17b4) &&
+     rd(root + 0x17ac) <= half(root + 0x548) && registered_transform_row(b, 0x540, motion, candidate))
+   return 1;
  /* 43E370 selects 24E918. 24E96C adds bit 40 to the mirror. */
  if(!start&&blend==2&&root&&b->model->root.size>0x17c3&&root[0x17c3]<=1&&
     flags==(0x40u|2u*root[0x17c3])&&rd(root+0x2f4)==0x20101&&!rd(root+0x6ec)&&

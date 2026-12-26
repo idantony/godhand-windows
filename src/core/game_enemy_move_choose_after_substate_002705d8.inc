@@ -166,6 +166,37 @@ static int r501_deck_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending;
 }
+/*435940[0F] ->214428 and435B40[0F] ->2145D4 choose
+ * D48/D40 for native MD3 variant1, independently of home mode7.
+ * 2146F0's false attack choice then reaches2705D8 at stage60. */
+static int r101_em0f_locomotion_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *enemy = s->enemy;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!enemy || e != &enemy->entry || m != &enemy->motion.motion || !e->b.work ||
+      e->b.work->room != 0x101 || !r101_arena_em0f(enemy) || e->request.flags ||
+      e->request.dependency_flags || e->request.dependency_kind != 0x20f || e->request.appearance != 6 ||
+      e->initialize.model.occurrence != 3 || e->object.view.bytes != p ||
+      m->b.model != &e->initialize.model.model ||
+      !gh_enemy_entry_model_has_registered_resource(m->b.model) || invalid_registered_motion_witness(s) ||
+      !registered_own_motion_resource(s) || !positive_hp(p) || p[0x17c3] > 1 || word(p + 0x16c4) ||
+      m->step_stage || m->sequence_stage || m->sequence_pending || !m->motion.frames)
+    return 0;
+  /* After 213EA8 translation, a clear SEQ bit 20 permits the far
+  * decision mid-stride. The paired D40/D48 turn must reach its end. */
+  if (s->pending_ai_pc == 0x213ea8)
+    return word(p + 0x2f4) == 0x10700u && s->substate67_stage == 207 && !(half(p + 0x3ac) & 0x20u) &&
+           !word(p + 0x6ec) && number(word(p + 0x618)) > 9.0f &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           bound_recovery_row(s, gh_enemy_chase_motion_row_00213ea8(0x20f));
+  if (word(p + 0x2f4) != 0x01010800u || s->pending_ai_pc != 0x214298 || s->substate67_stage != 60 ||
+      !completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) ||
+      (!bound_recovery_row(s, 0xd40) && !bound_recovery_row(s, 0xd48)))
+    return 0;
+  return card_attack_ended(m, p, m->motion.frames, 0);
+}
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -194,6 +225,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           s->pending_ai_pc==0x218c48&&word(p+0x16c4)==7)||
          (mode==0x0800&&p[0x2f6]==1&&(!p[0x2f7]||
           (p[0x2f7]==1&&word(p+0x16c4)==7)))||
+ ((mode==0x700||mode==0x800)&&r101_em0f_locomotion_return(s,p))||
          ((mode==0x0900||mode==0x0a00)&&p[0x2f6]==1&&p[0x2f7]==1)||
          (mode==0x3400&&p[0x2f6]==1&&p[0x2f7]<=1)||
          (mode==0x1300&&p[0x2f6]==1&&p[0x2f7]<=1&&word(p+0x16c4)==7));

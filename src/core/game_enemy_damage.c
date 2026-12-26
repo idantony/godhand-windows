@@ -14865,12 +14865,33 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * A second kick on 2E0/2E8 can finish the target during recoil. */
         const int r102_pickup_lethal=r102_pickup_square&&word(p+0x17b4)==3&&
             word(p+0x17ac)>0&&word(p+0x17ac)<=3;
-        const int lethal_em27=r102_pickup_lethal||released_finish||heat_recoil_finish||(r105_square&&p[0x17bd]==2&&
-             (word(p+0x2f4)==0x10f01||word(p+0x2f4)==0x11500||word(p+0x2f4)==0x11600)&&
-             word(p+0x17ac)&&word(p+0x17ac)<=word(p+0x17b4)&&word(p+0x17b4)==word(body->bytes+0x4c))||
-            ((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||
-            (balcony_strike&&triangle&&p[0x17bd]==2&&
-             balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p));
+        /* The R101 carrier can take the last ordinary Square while the
+         * issued MD0 idle or chase is active. 20BB40 tests depleted HP before
+         * any live probes, and 431638 -> 20BB80 goes to 02/00 with SEQ8
+         * clear. Mode two must not send this hit back to live pressure. */
+        const int carrier_square_lethal =
+            rank == 1 && !call->effect && source == player && !body->state->heat[0x10] &&
+            !half(p + 0x54a) && r101_key_carrier_punch(enemy, p, effect) && p[0x17bd] == 2 &&
+            word(p + 0x16d4) == 0x08000000u && !word(p + 0x6ec) && word(p + 0x17ac) > 0 &&
+            word(p + 0x17ac) <= 3 && word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17b4) == 3 &&
+            word(body->bytes + 0x4c) == 3 && square_combo_packet(body) &&
+            gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,
+                                                       &enemy->entry.object.view) &&
+            registered_player_ledger(enemy, body, player) && owned_reaction_invocation(enemy) &&
+            current_md2->sequence_time >= 0 && current_md2->sequence_time < current_md2->motion.frames &&
+            ((word(p + 0x2f4) == 0x20000u && word(p + 0x16d0) == 0x04000402u &&
+              arena_motion_sample(current_md2, p, 0x98, 10, 0, 0)) ||
+             (word(p + 0x2f4) == 0x10700u && word(p + 0x16d0) == 0x04000502u &&
+              arena_motion_sample(current_md2, p, 0xb8, 10, 0, 0)));
+        const int lethal_em27 =
+            carrier_square_lethal || r102_pickup_lethal || released_finish || heat_recoil_finish ||
+            (r105_square && p[0x17bd] == 2 &&
+             (word(p + 0x2f4) == 0x10f01 || word(p + 0x2f4) == 0x11500 || word(p + 0x2f4) == 0x11600) &&
+             word(p + 0x17ac) && word(p + 0x17ac) <= word(p + 0x17b4) &&
+             word(p + 0x17b4) == word(body->bytes + 0x4c)) ||
+            ((interrupted_kick || em27_kick) && lethal_interruption && word(p + 0x17b4) == 12) ||
+            (balcony_strike && triangle && p[0x17bd] == 2 &&
+             balcony_lethal_attack(&enemy->entry, &enemy->motion.motion, p));
         const int lethal_em0f=em0f_kick&&word(p+0x17ac)&&word(p+0x17ac)<=12&&word(p+0x17b4)==12;
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 ||
              lethal_em0f || r101_side_arena_punch(enemy, p, effect) || lethal_wave4 || lethal_area11_em02 ||

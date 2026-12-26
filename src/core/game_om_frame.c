@@ -6493,7 +6493,16 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
  if(s->phase==1&&s->object->source.type==0x35d){gh_object_step_status e=special35d(s,policy,f);if(e)return e;s->phase=4;}
  if(s->phase==1){if(fragments(s->object)){size_t timer_offset=s->object->source.type==0x304?0x602:0x610;unsigned timer=half(p+timer_offset);if(timer)sh(p+timer_offset,(uint16_t)(timer-1));}else if(door(s->object)&&!(word(p+0x5b0)&2)){gh_object_step_status e=gh_om_frame_contacts_001bd430(s,f);if(e)return e;}if(simple(s->object)&&(word(p+0x5b0)&4))return fail(s,0x1c7e30,f,GH_OBJSTEP_UNSUPPORTED);s->phase=2;}
  if(s->phase==2){
-  if(gh_om_simple_box_kind(s->object->source.type)&&p[0x2f4]){uint32_t entry=state_entry(s->object->source.type,p[0x2f4]);return fail(s,entry?entry:s->entry,f,GH_OBJSTEP_UNSUPPORTED);}
+   /* OM330 Move19C2B0 tail-calls1BFB80. Its actual4297B8 table
+   * is1BFC88 / empty1BFCE0 /1BFD28 /1BFF48, already implemented by
+   * plain_break and remove_object below. The live-frame birth check
+   * above retains the exact425AC0/610 placement, model and resource.
+   * +AC is1BFCE8 (room2:0A), unlike406..408's distinct overrides. */
+   if (gh_om_simple_box_kind(s->object->source.type) && p[0x2f4] &&
+       (s->object->source.type != 0x330 || p[0x2f4] > 3)) {
+     uint32_t entry = state_entry(s->object->source.type, p[0x2f4]);
+     return fail(s, entry ? entry : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
+   }
   if(ol12_pair(s->object)&&p[0x2f4]){uint32_t entry=state_entry(s->object->source.type,p[0x2f4]);return fail(s,entry?entry:s->entry,f,GH_OBJSTEP_UNSUPPORTED);}
   if(s->object->source.type==0x351){
    const unsigned state=p[0x2f4];

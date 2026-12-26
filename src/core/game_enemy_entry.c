@@ -885,6 +885,21 @@ int gh_enemy_entry_em20_variant_matches(const gh_enemy_entry *e, const uint8_t *
          (word(p, 0x640) & 0xffffu) == 0xff;
 }
 
+/* The R101 side door removes the surviving EM20 after the parent
+ * has already dropped its card. At 2600E0 a non-top rank selects the
+ * base dependency. 2956F0 saves its current HP and pose before unlink.
+ * The caller checks the live or marked resource appropriate to its phase. */
+int gh_enemy_entry_r101_standing_survivor(const gh_enemy_entry *e, const uint8_t *p)
+{
+  return e && e->b.work && e->b.work->room == 0x101 && p && e->object.view.bytes == p &&
+         e->object.view.size >= 0x1650 && e->request.dependency_kind == 0x220 && !e->request.flags &&
+         gh_enemy220_transform_request(&e->request, e->b.work->room) && e->transform_owner &&
+         e->transform_owner->bound && !e->transform_owner->original_null &&
+         &e->transform_owner->entry == e && same_request(&e->transform_owner->request, &e->request) &&
+         word(p, 0x564) == 0x220 && !word(p, 0x1644) && (word(p, 0x640) & 0xffffu) == 0xff &&
+         (int16_t)(word(p, 0x548) >> 16) > 0;
+}
+
 /* 2600E0's specific 221 callers still require that exact model. */
 int gh_enemy_entry_r101_devil_matches(const gh_enemy_entry *e,const uint8_t *p)
 {
