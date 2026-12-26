@@ -11,7 +11,7 @@ static int r700_native19_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_late_boss *profile = gh_late_take_profile(m->b.model);
   const unsigned before = word(p + 0x17ac), power = word(p + 0x17b4);
   if (!profile || profile->dependency != 0x276 || e->resource.file_extent != 5777856 || !before ||
-      before > half(p + 0x548) || before > power || (power != 3 && power != 10) ||
+      before > half(p + 0x548) || before > power || !gh_r700_native_square_base(power) ||
       word(p + 0x560) != 0x9c2 || e->initialize.model.occurrence || s->runtime.timers->held ||
       s->runtime.timers->loose || word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) ||
       word(p + 0x6f0) || word(p + 0x70c) || word(p + 0x730))
@@ -39,10 +39,11 @@ static int r700_native19_owner(const gh_enemy202_move *s, const uint8_t *p)
     return completed_registered_motion_call(s, 0, 0, 0) && bound_recovery_row(s, 0x2374);
   const gh_hitarea_object *hit = &s->enemy->hitareas.units[0];
   const gh_title_player_view *from = NULL;
+  const unsigned base = gh_r700_native_square_base(power);
   return hit->bytes && hit->size >= 0x64 && !gh_hitarea_object_last_hit_actor(hit, &from) &&
-         from == s->player && half(hit->bytes + 0x44) == (power == 3 ? 100 : 10) &&
-         half(hit->bytes + 0x46) == (power == 3 ? 7 : 0x19) && word(hit->bytes + 0x4c) == power &&
-         gh_late_square_call(m);
+         from == s->player && half(hit->bytes + 0x44) == (base == 3 ? 100 : 10) &&
+         half(hit->bytes + 0x46) == (base == 3 ? 7 : 0x19) && word(hit->bytes + 0x4c) == base &&
+         gh_late_square_post(m);
 }
 /* 271410 rejects dependency 276 before the spring table lookup.
  * 290770 has already marked the actor here, but the Move tail still runs. */
@@ -62,7 +63,7 @@ static int r700_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
          gh_enemy_entry_model_has_r700_death_tail_resource(model) && !half(p + 0x54a) && p[0x531] == 0xff &&
          (half(p + 0x62c) & 4u) && (word(p + 0x16d4) & 2u) && word(p + 0x560) == 0x9c2 &&
          word(p + 0x17ac) > 0 && word(p + 0x17ac) <= word(p + 0x17b4) &&
-         (word(p + 0x17b4) == 3 || word(p + 0x17b4) == 10) && m->b.resource == e->resource.bytes &&
+         gh_r700_native_square_base(word(p + 0x17b4)) && m->b.resource == e->resource.bytes &&
          m->b.resource_bytes == 5777856 && m->b.resource_bytes == e->resource.file_extent && m->bound &&
          m->complete && m->sequence_valid && m->motion.offset == word(e->resource.bytes + 0x2374) &&
          m->sequence_offset == word(e->resource.bytes + 0x2378);

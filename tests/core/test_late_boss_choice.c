@@ -244,6 +244,17 @@ static void check_em76_motion_pairs(gh_disc *disc)
   /* The paid leaf is deliberately independent of the previous SEQ100:
    *2364/236C has replaced that SEQ before the hurt voice/return checks.
    *This byte array tests only the scalar debit contract, not an owner. */
+  for (unsigned power = 0; power <= 21; ++power) {
+    unsigned base = gh_r700_native_square_base(power);
+    if (power == 3 || power == 6)
+      C(base == 3);
+    else if (power == 10 || power == 20)
+      C(base == 10);
+    else
+      C(!base);
+    C(gh_r700_native_square_power(power, 0x800) == (power == 3 || power == 10));
+    C(gh_r700_native_square_power(power, 0x900) == (power == 6 || power == 20));
+  }
   uint8_t paid[0x17b8] = {0};
   for (unsigned power = 10; power <= 20; power += 10) {
     late_put(paid + 0x548, 2500u | ((2500u - power) << 16));

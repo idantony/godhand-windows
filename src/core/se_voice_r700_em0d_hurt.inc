@@ -1,4 +1,5 @@
 #include "game_actor_motion_r700_em0d_hurt.h"
+#include "game_actor_motion_r700_em24_getup.h"
 /* EM76/MD1's original20D hurt: direct local GetSe0 plus26F120 CORE8C;
  * each9D0/9D8/9F0 SEQ contains literal COREAA steps. The appearance7
  * entry/wait1EAC has zero sound records and issues no invented cue. */
@@ -28,6 +29,7 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
       {1, 2, UINT64_C(0xed500070216ef7f3), {0xd3a0, 0x2b11, 0x5fcb80ff, 0x0}},
       {1, 17, UINT64_C(0x16e54e9fc01549ad), {0x5be0, 0x3e80, 0x5fcb80ff, 0x0}},
       {0, 140, UINT64_C(0x483de254e9955886), {0x80ad0, 0x36b0, 0x5fc080ff, 0x0}},
+      {0, 141, UINT64_C(0x9145ef4a3542c459), {0x95340,0x3e80,0x5fc080ff,0}},
       {0, 170, UINT64_C(0xe0881026bb7b9ff7), {0x89480, 0x36b0, 0x5fc080ff, 0x0}},
       {0, 171, UINT64_C(0x2c5729411d3544e7), {0x89af0, 0x36b0, 0x5fc080ff, 0x0}},
   };
@@ -68,14 +70,15 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
     return 1;
   if (v->direct_request)
     return !o && ((bank && base <= 2) || (!bank && base == 0x8c)) &&
-           gh_enemy_r700_em0d_hurt_sound_request(model, (const gh_motion_sound_request *)v->request_key);
-  const unsigned row = gh_r700_em0d_hurt_row(m);
+           (gh_enemy_r700_em0d_hurt_sound_request(model,(const gh_motion_sound_request*)v->request_key)||
+            gh_enemy_r700_em24_getup_sound_request(model,(const gh_motion_sound_request*)v->request_key));
+  const unsigned row = gh_r700_em24_getup_row(m)?gh_r700_em24_getup_row(m):gh_r700_em0d_hurt_row(m);
   if (!row || !o || v->request_key != &m->pending_sound || o->model != model ||
       o->resource != e->resource.bytes || o->resource_bytes != e->resource.file_extent ||
       o->sequence_offset != m->sequence_offset || o->source_bank || o->source_flags || o->variations ||
-      o->source_program != 0xaa || o->program != (int)base)
+      o->source_program != (base==0x8d?0x8du:0xaau) || o->program != (int)base)
     return 0;
-  if (!((o->bank == 1 && bank && base == 17) || (!o->bank && !bank && base == 0xaa)))
+  if (!((o->bank == 1 && bank && base == 17) || (!o->bank && !bank && (base == 0xaa||base==0x8d))))
     return 0;
   gh_sequence_sound_proof actual;
   if (!gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual) || actual.resource != o->resource ||
@@ -86,6 +89,8 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
     uint16_t row;
     uint8_t index, frame;
   } records[] = {
+      {0x1788,0,18},{0x1788,1,30},{0x1788,2,40},{0x1788,3,25},
+      {0x1790,0,30},{0x1790,1,42},{0x1790,2,26},
       {0x1690,0,20},{0x1690,1,30},{0x1690,2,42},{0x1690,3,51},
       {0x16a8,0,15},{0x16a8,1,23},{0x16a8,2,35},
       {0x9d0, 0, 15}, {0x9d0, 1, 24}, {0x9d0, 2, 31}, {0x9d0, 3, 57}, {0x9d0, 4, 76}, {0x9d0, 5, 88},
@@ -96,7 +101,20 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
   for (unsigned j = 0; j < sizeof(records) / sizeof(*records); j++) {
     if (row != records[j].row || o->record_index != records[j].index)
       continue;
-    const uint8_t literal[12] = {records[j].frame, 0, 0xaa, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    const uint8_t literal[12] = {
+        records[j].frame,
+        0,
+        ((row == 0x1788 && records[j].index == 3) || (row == 0x1790 && records[j].index == 2)) ? 0x8d
+                                                                                               : 0xaa,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0};
     const uint8_t *r = e->resource.bytes;
     const size_t seq = m->sequence_offset, n = e->resource.file_extent;
     if (seq > n || n - seq < 32)

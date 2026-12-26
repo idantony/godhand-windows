@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R202_ESCORT_H
 #define GH_GAME_ACTOR_MOTION_R202_ESCORT_H
 #include "game_actor_motion_r202_entry.h"
+#include "game_actor_motion_r702_native.h"
 #include <math.h>
 static inline int gh_r206_wall_md2_model(const gh_actor_model *, const gh_title_player_view *);
 /* Runtime205 retains the actual constructor203 MD2 resource. This stable
@@ -141,6 +142,7 @@ static inline int gh_native_evade_dust_owner(const gh_actor_model *m, const gh_t
       t->b.borrowed_resource_snapshot_known)
     return 0;
   if(m->work->room==0x206&&gh_r202_escort_model(m,a))return 1;
+  if(gh_r700_em24_recovery_binding(&t->b))return 1;
   if (gh_actor_motion_r203_em08_binding(&t->b))
     return 1;
   const uint8_t *p = a->bytes;
@@ -162,10 +164,13 @@ static inline const uint8_t *gh_native_evade_dust_record(const gh_actor_model *m
   const size_t n = e->resource.file_extent;
   const int el70 = m->work->room == 0x603;
   const size_t row = el70 ? 0xd08 : 0x15a4;
-  const uint32_t start = p[0x2f7] ? 0u : el70 ? 0x40c00000u : 0x40800000u;
+  const int native24 = gh_r700_em24_recovery_binding(&t->b);
+  /*215460 can choose the successor before its authored19 root dust.
+   *Retain the issued0/4-frame15A4 invocation, not the new action byte. */
+  const uint32_t start = native24 ? t->start_frame_bits : p[0x2f7] ? 0u : el70 ? 0x40c00000u : 0x40800000u;
   const float frame = el70 ? 21.0f : 19.0f;
-  if (gh_r202_entry_word(p + 0x2f4) != (0x10a00u | ((uint32_t)p[0x2f7] << 24)) || p[0x2f7] > 1 ||
-      p[0x17c3] || !t->bound || !t->complete || !t->sequence_valid || t->motion.bytes != r ||
+  if ((!native24&&(gh_r202_entry_word(p + 0x2f4) != (0x10a00u | ((uint32_t)p[0x2f7] << 24)) || p[0x2f7] > 1)) ||
+      (native24&&start&&start!=0x40800000u) || p[0x17c3] || !t->bound || !t->complete || !t->sequence_valid || t->motion.bytes != r ||
       t->motion.size != n || n < row + 8 || t->motion.offset != gh_r202_entry_word(r + row) ||
       t->sequence_offset != gh_r202_entry_word(r + row + 4) ||
       !gh_actor_motion_matches_enemy_call(e, t, 0x40, 1, start) || t->start_frame_bits != start ||

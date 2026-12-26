@@ -9581,10 +9581,11 @@ static int r103_md2_exhaustion_recoil_emitter(const gh_effect_emitter_view *v,un
  *neither a later C1, HP nor a newly attached weapon re-issues this effect. */
 static int r700_em26_recoil_retained_resource(const gh_actor_motion_bindings *b)
 {
-  return gh_r700_wave_owner(b, 1) &&
-         (b->model->enemy_entry->request.dependency_kind == 0x226 ||
-          b->model->enemy_entry->request.dependency_kind == 0x20f) &&
-         !b->model->enemy_entry->request.dependency_flags;
+  return gh_r700_em24_recovery_resource(b, 1) ||
+         (gh_r700_wave_owner(b, 1) &&
+          (b->model->enemy_entry->request.dependency_kind == 0x226 ||
+           b->model->enemy_entry->request.dependency_kind == 0x20f) &&
+          !b->model->enemy_entry->request.dependency_flags);
 }
 static int r804_recoil_effect_emitter(const gh_effect_emitter_view *v, unsigned index)
 {

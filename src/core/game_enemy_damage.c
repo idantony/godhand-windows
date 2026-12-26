@@ -6428,6 +6428,16 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
    if (!isfinite(number(p + 0x173c)) || number(p + 0x173c) > 0 ||
        word(p + 0x16d0) & 0x2000u || word(p + 0x16d4) & 0x2000u)
      return 0;
+   /* 1FDFD8 can publish Give19 in the same frame that 234D30
+    * switches to 53. 20A178 consumes the contact with the attacker's
+    * 2400/2414 SEQ still live, before the hold replaces that C1. */
+   if (state == 0x5300u && word(player->bytes + 0x2f4) == 0x11001u &&
+       word(body->bytes + 0x44) == 0x19000au && word(body->bytes + 0x4c) == 10) {
+     const unsigned row = gh_r700_native_own_call_row(m);
+     return (row == 0x2400 || row == 0x2414) && gh_r700_hold53_lender(&enemy->entry, m->b.work) &&
+            gh_r700_native_grab_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                           m->blend_frames, m->flags);
+   }
    /* 20A4E8 overwrites +17AC with current HP before calling 28FB88.
     * Only the second check may use that saved value. Earlier contact
     * still needs the original paid stun, and both require the live C1. */

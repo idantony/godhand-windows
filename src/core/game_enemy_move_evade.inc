@@ -157,7 +157,8 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     /*43619C->215124 and4363A0->215460: registered EM24/MD3
      *shares the escort's15A4, four-tick interval and original tail. */
     const int r702_em24 =
-        gh_r702_em24_binding(&motion->b) && s->runtime.entry == &enemy->entry &&
+        (gh_r702_em24_binding(&motion->b)||gh_r700_em24_recovery_binding(&motion->b)) &&
+        s->runtime.entry == &enemy->entry &&
         s->runtime.motion == motion && s->runtime.timers == &enemy->timers &&
         motion->b.model == &enemy->entry.initialize.model.model && motion->b.model->root.bytes == p &&
         registered_motion(&s->runtime) && positive_hp(p) && half(p + 0x2f4) == 0xa00 && p[0x2f6] <= 1 &&

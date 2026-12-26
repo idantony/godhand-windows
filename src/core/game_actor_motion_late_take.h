@@ -80,6 +80,20 @@ static inline unsigned gh_r700_native_own_call_row(const gh_actor_motion *m)
     return 0;
   return row;
 }
+/* 20A4CC doubles the debit, not the attacker's Give packet.
+ * Check the live mask once at lethal entry. The 2374 death sequence
+ * replaces it, leaving only the actual debit for later Move tails. */
+static inline unsigned gh_r700_native_square_base(unsigned power)
+{
+  return power == 3 || power == 6 ? 3u : power == 10 || power == 20 ? 10u : 0;
+}
+
+static inline int gh_r700_native_square_power(unsigned power, unsigned mask)
+{
+  const unsigned base = gh_r700_native_square_base(power);
+  return base && power == base * (1u + !!(mask & 0x100u));
+}
+
 /* After24DA80 replaces C1, its zero-interval2364/236C pair still
  *owns the actual10/20-point Take19 debit, not a current SEQ100 bit. */
 static inline int gh_r700_native19_paid(const uint8_t *p)
@@ -303,8 +317,7 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
  const unsigned power = gh_late_take_word(p + 0x17b4);
  if (gh_late_take_word(p + 0x564) == 0x276) {
    if (!before || before > gh_late_take_half(p + 0x548) ||
-       (power != 3 && power != 6 && power != 10 && power != 20) ||
-       power != ((power == 3 || power == 6) ? 3u : 10u) * (1u + !!(gh_late_take_half(p + 0x3ac) & 0x100u)))
+       !gh_r700_native_square_power(power, gh_late_take_half(p + 0x3ac)))
      return 0;
    const unsigned state = gh_late_take_word(p + 0x2f4);
    const unsigned debited = before > power ? before - power : 0;

@@ -279,8 +279,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          !s->runtime.motion->sequence_pending) ||
         (s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 206 &&
          gh_r804_combo16_pair(s->runtime.motion)) ||
-        (s->pending_ai_pc==0x21fd50&&s->substate67_stage==206&&
-         r702_plain_combo16_owner(s,p)&&completed_interval_sample(s->runtime.motion,p,0x10)) ||
+        (s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 206 && r702_plain_combo16_owner(s, p) &&
+         completed_interval_sample(s->runtime.motion, p, 0x10)) ||
         (s->pending_ai_pc == 0x2349f8 && s->substate67_stage == 220 &&
          gh_r804_side4a_pair(s->runtime.motion)) ||
         /*211C08 keeps idle at phases1/2 and turn at0/3. R802's two
@@ -302,6 +302,12 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
           word(p + 0x564) == 0x203 || word(p + 0x564) == 0x216 || word(p + 0x564) == 0x229 ||
           word(p + 0x564) == 0x22a || word(p + 0x564) == 0x24b)) ||
         r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || r701_walk_return_owner(s, p) ||
+        /*257E64 consumes the original EM24 get-up's actual SEQ10.
+         *Use262AA8's common dispatch, not EM0B's265380 leaf. */
+        (s->pending_ai_pc == 0x257948 && s->substate67_stage == 236 && r700_em24_getup_owner(s, p) &&
+         gh_r700_em24_getup_row(s->runtime.motion) && (half(p + 0x3ac) & 0x10u) &&
+         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+         !s->runtime.motion->sequence_pending && completed_interval_sample(s->runtime.motion, p, 2)) ||
         stage7_sidestep_choice_owner(s, p) ||
         (s->pending_ai_pc == 0x229268 && s->substate67_stage == 216 && r203_em08_guard_clip(s, p) &&
          (half(p + 0x3ac) & 0x10u) && completed_interval_sample(s->runtime.motion, p, 1)) ||

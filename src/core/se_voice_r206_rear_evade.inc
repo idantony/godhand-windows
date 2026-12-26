@@ -21,15 +21,16 @@ static int r206_rear_evade_voice(const struct voice *v, const gh_sequence_sound_
     static const uint32_t pcm[4] = {0x95340u, 16000u, 0x5fc080ffu, 0};
     if (memcmp(v->descriptor, descriptor, 48) || (sample && memcmp(sample, pcm, 16)))
       return 0;
-  } else if (!core_enemy_footstep_profile(v, v->info.bank, v->info.program, v->descriptor, sample))
+  } else if (!core_walk_sample_family(v->requested_program, v->info.program, v->descriptor, sample))
     return 0;
   if (v->registered_finite_voice)
     return 1;
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!e || !m || !model->work || model->work->room != 0x206 ||
-      !gh_r202_escort_model(model, &e->object.view) || m->b.model != model)
+  if (!e || !m || !model->work ||
+      !((model->work->room==0x206&&gh_r202_escort_model(model,&e->object.view)) ||
+        gh_r700_em24_recovery_binding(&m->b)) || m->b.model != model)
     return 0;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const uint32_t start = p[0x2f7] ? 0u : 0x40800000u;

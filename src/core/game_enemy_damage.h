@@ -60,6 +60,7 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
  * An unfinished call leaves a native abort barrier until owner teardown. */
 gh_actor_motion_status gh_enemy_d140_cancel_native(gh_enemy_actor *,uint32_t *frontier);
 int gh_enemy_r700_md1_counter_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
+int gh_enemy_r700_em24_getup_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 
 typedef struct {
     gh_enemy202_impact_request impact;
@@ -186,6 +187,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *, uint32_t 
 /* Retained original Take19 source and completed damage ledger. */
 int gh_enemy_late_boss_19_post(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_late_boss_19_retained(const gh_enemy_actor *,const gh_title_player_view *);
+int gh_enemy_r702_wake2a_recoil_entry(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r702_corpse19_retained(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r702_em24_body_death_entry(const gh_enemy_actor *);
 int gh_enemy_r702_body_retained(const gh_enemy_actor *);

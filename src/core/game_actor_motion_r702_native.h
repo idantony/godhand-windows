@@ -53,7 +53,7 @@ static inline int gh_r702_native_binding(const gh_actor_motion_bindings *b)
 }
 /* R700 EMS3..6 are physical EM76 with the original EM24 dependency.
  * 23BE80/23CCE0 select exactly 18DC or18E4 from one MT low bit. */
-static inline int gh_r700_em24_recovery_binding(const gh_actor_motion_bindings *b)
+static inline int gh_r700_em24_recovery_resource(const gh_actor_motion_bindings *b,int retiring)
 {
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
@@ -62,7 +62,8 @@ static inline int gh_r700_em24_recovery_binding(const gh_actor_motion_bindings *
       e->request.dependency_flags || e->request.entry_number < 3 || e->request.entry_number > 6 ||
       e->request.appearance || e->request.flags || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x700) ||
       m != &e->initialize.model.model || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
-      m->part_count != 30 || !gh_enemy_entry_model_has_registered_resource(m) ||
+      m->part_count != 30 ||
+      !(gh_enemy_entry_model_has_registered_resource(m)||(retiring&&gh_enemy_entry_model_has_marked_resource(m))) ||
       !e->resource.file_extent_known || e->resource.file_extent != 5777856u ||
       e->resource.file_extent > e->resource.size || b->resource != e->resource.bytes ||
       b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
@@ -75,6 +76,12 @@ static inline int gh_r700_em24_recovery_binding(const gh_actor_motion_bindings *
          p[0x640] == e->request.entry_number && !p[0x641] && !p[0x1650] &&
          p[0x1651] == e->request.entry_number && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
          !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
+}
+/* New calls require publication; captured effects may retain the same
+ * marked registry/model/resource until30F8B0 actually quiesces them. */
+static inline int gh_r700_em24_recovery_binding(const gh_actor_motion_bindings *b)
+{
+  return gh_r700_em24_recovery_resource(b, 0);
 }
 #include "game_actor_motion_r700_em0d_resource.h"
 /* The original EM0D dispatch is shared by EM1E MD4 and EM76 MD1.
@@ -198,7 +205,7 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
   }
   /*215124: EM24's own15A4 C1. Variant0 seeks to4; variant1
    *starts at0. Both use blend3,40|mirror and original release1. */
-  if (gh_r702_em24_binding(b)) {
+  if (gh_r702_em24_binding(b) || gh_r700_em24_recovery_binding(b)) {
     const uint8_t *p = b->model->root.bytes;
     if ((gh_r702_word(p + 0x2f4) & 0xffffu) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
         blend == 3 && flags == (0x40u | 2u * p[0x17c3]) && start == (p[0x2f7] ? 0u : 0x40800000u))

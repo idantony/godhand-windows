@@ -103,7 +103,8 @@ static int r202_escort_evade_owner(const gh_enemy202_move*s,const uint8_t*p)
 static int r702_em24_evade_exit(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_actor_motion *m = s->runtime.motion;
-  if (!s->enemy || s->pending_ai_pc != 0x214de0 || !gh_r702_em24_binding(&m->b) ||
+  if (!s->enemy || s->pending_ai_pc != 0x214de0 ||
+      (!gh_r702_em24_binding(&m->b)&&!gh_r700_em24_recovery_binding(&m->b)) ||
       s->runtime.entry != &s->enemy->entry || m != &s->enemy->motion.motion ||
       m->b.model->root.bytes != p || !positive_hp(p) || p[0x17c3] > 1 ||
       s->runtime.timers != &s->enemy->timers || s->runtime.timers->held || s->runtime.timers->loose ||

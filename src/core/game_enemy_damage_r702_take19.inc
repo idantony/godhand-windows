@@ -807,7 +807,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
   }
   if (gh_r702_em25_binding(&m->b))
     return !enemy->timers.held &&
-           (gh_r702_em25_pair(m) ||
+           (gh_r702_em25_navigation_call(m) || gh_r702_em25_pair(m) ||
             /*23547C: EM25 far grab windup still owns1494/1498 or149C.
              * Only the pre-capture4B00 phase is accepted, never a borrowed player. */
             r702_em25_far_grab_call(m) ||
@@ -1237,7 +1237,10 @@ static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_vi
  *zero initial Heat and4309F0[2A-1C]=20A578 skips power doubling. */
 static int gh_r702_wake2a_packet(const gh_enemy_actor *enemy, const gh_title_player_view *player)
 {
-  if (!enemy || !player || !gh_r702_plain_binding(&enemy->motion.motion.b) || !gh_r702_19_receiver(enemy))
+  /* Original430890[2A] and4309F0[2A] classify the player's Give,
+   * independently of the receiver's runtime MD. Keep the same strict
+   * registered EM1E receiver/C1 and original Take packet certificate. */
+  if (!enemy || !player || !gh_r702_native_binding(&enemy->motion.motion.b) || !gh_r702_19_receiver(enemy))
     return 0;
   const gh_hitarea_object *b = &enemy->hitareas.units[0];
   /* Both 11B280 directions publish the same two Give2A packets. */
@@ -1247,13 +1250,29 @@ static int gh_r702_wake2a_packet(const gh_enemy_actor *enemy, const gh_title_pla
   return (wake == 0x00010401u || wake == 0x01010401u) && wake_kick_packet(player, b, wake) &&
          word(player->bytes + 0x15f4) == 0x20u && word(player->bytes + 0x5e8) == 37;
 }
-static int gh_r702_wake2a_post(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+static int gh_r702_wake2a_post_timer(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                    unsigned reaction_timer)
 {
   const uint8_t *p = enemy->entry.object.view.bytes;
   return gh_r702_wake2a_packet(enemy, player) && word(p + 0x2f4) == 0x301u && !half(p + 0x54a) &&
          word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 10 && word(p + 0x17b4) == 10 &&
-         word(p + 0x17a4) >= 10 && word(p + 0x17a8) >= 10 && half(p + 0x17ca) == 10 &&
+         word(p + 0x17a4) >= 10 && word(p + 0x17a8) >= 10 && half(p + 0x17ca) == reaction_timer &&
          word(p + 0x54c) == 0x40400000u && gh_enemy_late_boss_19_retained(enemy, player);
+}
+/*HIT validates the commit before TIMERS. The original2090C4 tick
+ *consumes one17CA count before24C0F0; it does not undo the debit. */
+static int gh_r702_wake2a_post(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  return gh_r702_wake2a_post_timer(enemy, player, 10);
+}
+/*The same committed original20BC2C/20CA90 receipt admits24C0F0.
+ *Keep the real wake kick packet in this module rather than duplicating
+ *its player variants, hit-area identity and paid ledger in Move. */
+int gh_enemy_r702_wake2a_recoil_entry(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  /*Only the phase12/reacted2A Move caller consumes this next-stage receipt.
+  *Keep packet, source, epoch, exact HP debit and cooldown proofs intact. */
+  return enemy && player && gh_r702_wake2a_post_timer(enemy, player, 9);
 }
 /* For Give19, CAC8 selector zero returns at CAF0..CB00 without
  * drawing. Selector two declines this Give later. D51C with 17BA

@@ -13,7 +13,7 @@ static int em26_recoil03_voice(const struct voice *v, const gh_sequence_sound_pr
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!m || !e || !gh_r700_em26_take19_resource(&m->b) || m->b.model != model || !v->source_owner ||
+  if (!m || !e || (!gh_r700_em26_take19_resource(&m->b)&&!gh_r700_em24_recovery_binding(&m->b)) || m->b.model != model || !v->source_owner ||
       v->part_index != -1 || v->requested_bank != v->info.bank || v->variants ||
       v->requested_program != v->info.program)
     return 0;
@@ -29,9 +29,11 @@ static int em26_recoil03_voice(const struct voice *v, const gh_sequence_sound_pr
   uint64_t hash = UINT64_C(0xcbf29ce484222325);
   for (unsigned i = 4; i < 48; i++)
     hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const int em24=gh_r700_em24_recovery_binding(&m->b);
   unsigned i;
   for (i = 0; i < sizeof(profiles) / sizeof(*profiles); i++)
-    if (profiles[i].bank == bank && profiles[i].program == program && profiles[i].hash == hash)
+    if (profiles[i].bank == bank && profiles[i].program == program &&
+        (em24&&bank&&program==12?UINT64_C(0x2b386a6ecda4c106):profiles[i].hash) == hash)
       break;
   if (i == sizeof(profiles) / sizeof(*profiles) ||
       w(v->descriptor) != (program << 16 | (uint16_t)v->info.bank))
@@ -40,7 +42,9 @@ static int em26_recoil03_voice(const struct voice *v, const gh_sequence_sound_pr
   * different native sample offsets. Select PCM by the registered emNo,
   * never by the shared physical EM76 container or descriptor hash alone. */
   const uint32_t em0f_local0c[4] = {0xf7c0, 0x2b11, 0x5fcb80ff, 0};
+  const uint32_t em24_local0c[4] = {0xaa80,0x2b11,0x5fcb80ff,0};
   const uint32_t *pcm =
+      em24&&bank&&program==12 ? em24_local0c :
       bank && program == 12 && w(model->root.bytes + 0x564) == 0x20f ? em0f_local0c : profiles[i].pcm;
   if (sample && memcmp(sample, pcm, 16))
     return 0;
@@ -62,18 +66,19 @@ static int em26_recoil03_voice(const struct voice *v, const gh_sequence_sound_pr
     return 0;
   const uint8_t *r = e->resource.bytes;
   unsigned row = 0;
-  if (m->motion.offset == w(r + 0xe54) && m->sequence_offset == w(r + 0xe58))
-    row = 0xe54;
-  if (m->motion.offset == w(r + 0xe5c) && m->sequence_offset == w(r + 0xe60))
-    row = 0xe5c;
-  if (!row || o->record_index > (row == 0xe54 ? 0u : 1u))
+  const unsigned first = em24 ? 0x16c0u : 0xe54u, second = em24 ? 0x16c8u : 0xe5cu;
+  if (m->motion.offset == w(r + first) && m->sequence_offset == w(r + first + 4))
+    row = first;
+  if (m->motion.offset == w(r + second) && m->sequence_offset == w(r + second + 4))
+    row = second;
+  if (!row || o->record_index > (em24 ? 1u : row == 0xe54 ? 0u : 1u))
     return 0;
   gh_sequence_sound_proof actual;
   if (!gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual) || actual.resource != o->resource ||
       actual.resource_bytes != o->resource_bytes || actual.sequence_offset != o->sequence_offset ||
       actual.record_index != o->record_index)
     return 0;
-  const uint8_t literal[12] = {o->record_index ? 22 : 1, 0, 0xb4, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  const uint8_t literal[12] = {o->record_index ? (em24?(row==0x16c0?26:21):22) : 1, 0, 0xb4, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   const size_t seq = m->sequence_offset, n = e->resource.file_extent;
   if (seq > n || n - seq < 32)
     return 0;

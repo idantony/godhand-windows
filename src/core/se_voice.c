@@ -9213,7 +9213,8 @@ static int r700_native_take19_critical_birth(const struct voice *v)
       (v->requested_program != 1 && !(native && v->requested_program == 0x121)) || !v->direct_request ||
       !model->root.bytes || model->root.size < 0x17cc || m->b.model != model ||
       model != &e->initialize.model.model ||
-      !(native || gh_r700_em0d25_owner(&m->b) || gh_r700_em26_take19_resource(&m->b)) ||
+      !(native || gh_r700_em0d25_owner(&m->b) || gh_r700_em26_take19_resource(&m->b) ||
+        gh_r700_em24_recovery_binding(&m->b)) ||
       s->enemy != (const gh_enemy_actor *)e || s->runtime.entry != e || s->runtime.motion != m ||
       s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->damage.reacted ||
       s->damage.effect != 0x19 || !s->player || !s->player->bytes || s->player->size < 0x600 ||
@@ -12376,7 +12377,8 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
    valid = 0;
  if(valid&&!retained&&request->sequence_owner->b.borrowed_resource_snapshot_known&&
     !proof.source_bank&&(proof.source_program==0xd6||proof.source_program==0xb4)&&
-    (key!=request||!long_grab_death_record(model,request,&proof,proof.source_program)))valid=0;
+    (key!=request||(!long_grab_death_record(model,request,&proof,proof.source_program) &&
+                     !(proof.source_program==0xd6 && gh_r700_em0f64_player_bound(request->sequence_owner)))))valid=0;
  if(valid&&!proof.source_bank&&!proof.bank&&
     (proof.source_program==0xaa||proof.source_program==0xae)&&
     gh_actor_sequence_core_footstep_base(&proof)<0)valid=0;

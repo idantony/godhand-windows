@@ -1642,6 +1642,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             if(pickup)row=(half(p+0x3ac)&0x200u)?0x7a4:0x7ac;
              else if(om307_getup)row=gh_r100_om307_getup_row(&motion->b);
             else if(em0d_getup)row=s->reaction_resource_offset;
+            else if(r700_em24_getup_owner(s,p))row=half(p+0x3ac)&0x200u?0x1788:0x1790;
             else if(em0f_getup)row=half(p+0x3ac)&0x200u?0xf34:0xf3c;
             else if(r200)row=half(p+0x3ac)&0x200u?0x1360:0x1368;
             else if(em03_getup)row=s->reaction_resource_offset;
@@ -1688,8 +1689,12 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         if(s->recovery.phase&&!twin&&!card&&!em0f_getup&&!om307_getup)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!flip&&(twin||card||em0f_getup||om307_getup)){
             int triggered;
+            const int native24=r700_em24_getup_owner(s,p);
+            const gh_enemy202_move *previous=entry->reaction_move;
+            if(native24)entry->reaction_move=s;
             const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,actor,motion->b.model,
                 motion->b.sound,motion->b.sound_context,&entry->b.init->random,&triggered,&pc);
+            if(native24)entry->reaction_move=previous;
             if(status)return stop(s,pc?pc:0x26f120,status);
         }else if(!flip&&(int32_t)word(p+0x5b4)>199)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
         p[0x2f6]=1;

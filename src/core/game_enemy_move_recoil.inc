@@ -30,7 +30,9 @@ static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint
     return same_wait_resource(s, s->runtime.entry);
   if (p[0x2f6])
     return gh_r702_19_bound_recoil(s->runtime.motion);
-  return !s->state1_phase && s->damage.phase == 12 && s->damage.reacted && s->damage.effect == 0x19;
+  return !s->state1_phase && s->damage.phase == 12 && s->damage.reacted &&
+         (s->damage.effect == 0x19 ||
+          (s->damage.effect == 0x2a && gh_enemy_r702_wake2a_recoil_entry(s->enemy, s->player)));
 }
 
 static gh_actor_motion_status enemy_recoil_screen_00292e80(gh_enemy202_move *s)
@@ -731,7 +733,9 @@ int gh_enemy_em26_recoil03_sound_request(const gh_actor_model *m, const gh_motio
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   const gh_enemy202_move *s = e ? e->reaction_move : NULL;
   if (!s || !q || s->pending_ai_pc != 0x24f638 || s->runtime.entry != e ||
-      s->runtime.motion != m->motion_owner || !gh_r700_em26_take19_resource(&s->runtime.motion->b) ||
+      s->runtime.motion != m->motion_owner ||
+      (!gh_r700_em26_take19_resource(&s->runtime.motion->b)&&
+       !gh_r700_em24_recovery_binding(&s->runtime.motion->b)) ||
       !registered_r702_lethal19_recoil(s, m->root.bytes) || q->model != m || q->actor != &e->object.view ||
       q->other_actor || q->part || q->argument7 || q->argument8 || q->sequence_owner ||
       q->sequence_record_index || q->sequence_surface)
