@@ -79,13 +79,13 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
                       : boss->dependency == 0x260 ? (i ? 0x3030 : 0x18ec)
                       : boss->dependency == 0x250 ? 0x18ec
                       : boss->dependency == 0x256 ? 0x258c
-                      : boss->dependency == 0x275 ? 0x2270
+                      : (boss->dependency == 0x275 || boss->dependency == 0x276) ? 0x2270
                       : i                         ? 0x3268
                                                   : 0x24e8;
    gh_bundle_entry member;
    if(resource->kind!=boss->kind||gh_enemy_resource_directory_entry(resource,off,"EFF",&member)){
     s->frontier=boss->dependency==0x279?(i?0x202770:0x202750):boss->dependency==0x250?0x2025c0:boss->dependency==0x256?0x20260c:
-        boss->dependency==0x275?0x202688:i?0x202590:0x202570;
+        (boss->dependency==0x275||boss->dependency==0x276)?0x202688:i?0x202590:0x202570;
     return GH_ACTOR_MODEL_BOUNDS;
    }
    const gh_effect_view bank={member.bytes,member.size};
@@ -302,6 +302,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
        : (s->request.dependency_kind == 0x256 || s->request.dependency_kind == 0x260 ||
           (s->request.object_kind == 0x265 && s->request.dependency_kind == 0x265) ||
           s->request.dependency_kind == 0x264 || s->request.dependency_kind == 0x275 ||
+          s->request.dependency_kind == 0x276 ||
           s->request.dependency_kind == 0x279)
            ? gh_game_effects_release_boss_00305778(s->effects, s->request.dependency_kind, 0,
                                                    s->effect_bank)

@@ -362,8 +362,9 @@ gh_game_event_status gh_event_fade_move_00006ca0(gh_event_components *components
 }
 
 static gh_game_event_status extra_play_init(gh_event_components *components,
-    const gh_game_event_config *config, uint32_t *frontier)
+    const gh_event_play_bindings *b, uint32_t *frontier)
 {
+    const gh_game_event_config *config = b->config;
     *frontier = 0x296cfc;
     gh_event_component_view env;
     gh_game_event_status status = component(components, 0, 0xd200, 0x44, &env);
@@ -372,34 +373,36 @@ static gh_game_event_status extra_play_init(gh_event_components *components,
     if (!config || !config->initialized || !config->record) return GH_EVENT_ARGUMENT;
     uint32_t callback = read_word(config->record + 8);
     if (!callback) return GH_EVENT_OK;
-    if (callback == 0x298060 && components->event_no == 1 &&
-        config->record_address == 0x3c055c) {
-        write_word(env.bytes + 0x34, 0x298088);
-    } else if (callback == 0x2980e8 && components->event_no == 2 &&
-               config->record_address == 0x3c0568) {
-        write_word(env.bytes + 0x34, 0x298110);
-    } else if (callback == 0x2981b0 && components->event_no == 3 &&
-               config->record_address == 0x3c0574) {
-        write_word(env.bytes + 0x34, 0x2981d8);
-    } else if (callback == 0x2991b0 && components->event_no == 0x8a &&
-               config->record_address == 0x3c0bc8) {
-        write_word(env.bytes + 0x34, 0x2991d8);
-    } else if(callback==0x298a50&&components->event_no==0x4c&&config->record_address==0x3c08e0){
-        write_word(env.bytes+0x34,0x298a78);
-    } else if (callback == 0x298278 && components->event_no == 0x21 &&
-               config->record_address == 0x3c06dc) {
-        write_word(env.bytes + 0x34, 0x2982a0);
-    } else if(callback==0x298310&&components->event_no==0x32&&config->record_address==0x3c07a8){
-        write_word(env.bytes+0x30,0x298338);
-    } else if(callback==0x2987b0&&components->event_no==0x34&&config->record_address==0x3c07c0){
-        write_word(env.bytes+0x30,0x2987f8);
-        write_word(env.bytes+0x34,0x2988a8);
-    } else if (callback == 0x298388 && components->event_no == 0x33 &&
-               config->record_address == 0x3c07b4) {
-        write_word(env.bytes + 0x30, 0x2983d0);
-        write_word(env.bytes + 0x34, 0x298460);
-    } else {
+    if (callback == 0x298f88 && components->event_no == 0x7b && config->record_address == 0x3c0b14) {
+      int end = 0, relative = 0;
+      if (!b->visit)
         return GH_EVENT_UNSUPPORTED;
+      status = b->visit(b->context, 0x296cfc, &end, frontier, &relative);
+      if (status)
+        return status;
+      write_word(env.bytes + 0x38, 0x2990a0);
+    } else if (callback == 0x298060 && components->event_no == 1 && config->record_address == 0x3c055c) {
+      write_word(env.bytes + 0x34, 0x298088);
+    } else if (callback == 0x2980e8 && components->event_no == 2 && config->record_address == 0x3c0568) {
+      write_word(env.bytes + 0x34, 0x298110);
+    } else if (callback == 0x2981b0 && components->event_no == 3 && config->record_address == 0x3c0574) {
+      write_word(env.bytes + 0x34, 0x2981d8);
+    } else if (callback == 0x2991b0 && components->event_no == 0x8a && config->record_address == 0x3c0bc8) {
+      write_word(env.bytes + 0x34, 0x2991d8);
+    } else if (callback == 0x298a50 && components->event_no == 0x4c && config->record_address == 0x3c08e0) {
+      write_word(env.bytes + 0x34, 0x298a78);
+    } else if (callback == 0x298278 && components->event_no == 0x21 && config->record_address == 0x3c06dc) {
+      write_word(env.bytes + 0x34, 0x2982a0);
+    } else if (callback == 0x298310 && components->event_no == 0x32 && config->record_address == 0x3c07a8) {
+      write_word(env.bytes + 0x30, 0x298338);
+    } else if (callback == 0x2987b0 && components->event_no == 0x34 && config->record_address == 0x3c07c0) {
+      write_word(env.bytes + 0x30, 0x2987f8);
+      write_word(env.bytes + 0x34, 0x2988a8);
+    } else if (callback == 0x298388 && components->event_no == 0x33 && config->record_address == 0x3c07b4) {
+      write_word(env.bytes + 0x30, 0x2983d0);
+      write_word(env.bytes + 0x34, 0x298460);
+    } else {
+      return GH_EVENT_UNSUPPORTED;
     }
     return GH_EVENT_OK;
 }
@@ -616,7 +619,7 @@ gh_game_event_status gh_event_play_00296c28(gh_event_play_state *play,
                 play->next_initialization = 1;
             }
             if (play->next_initialization == 1) {
-                gh_game_event_status status = extra_play_init(components, b->config, frontier);
+                gh_game_event_status status = extra_play_init(components, b, frontier);
                 if (status) return status;
                 play->next_initialization = 2;
             }

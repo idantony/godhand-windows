@@ -322,7 +322,7 @@ static unsigned boss_effect_id(unsigned dependency,unsigned slot)
     case 0x256:return 0xae;
     case 0x264:return 0xaa;
     case 0x265:return 0xbd;
-    case 0x275:return 0xcd;
+    case 0x275:case 0x276:return 0xcd;
     case 0x279:return 0xd0;
     default:return 0;
     }

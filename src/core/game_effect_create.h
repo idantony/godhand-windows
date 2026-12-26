@@ -142,6 +142,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  const gh_effect_create_request *,uint32_t scale,const gh_actor_model *);
 /* Original 14FB48 -> 306900, attached 58:02 with explicit part0
  * and otherwise identity configuration. */
+const uint8_t *gh_effect_em0f_player_hold_record(const gh_actor_model *,const gh_title_player_view *);
 const uint8_t *gh_effect_r607_player_hold_record(const gh_actor_model *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_paired_hold_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 gh_effect_status gh_effect_create_r607_player_hold_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
@@ -420,6 +421,7 @@ gh_effect_status gh_effect_create_esp_finish_hidden_14(struct gh_esp14_instance 
 /* Release host attachments after their original effects stop reading the actor. */
 gh_effect_status gh_effect_create_detach_event_enemy(gh_game_effects *,const gh_actor_model *);
 gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *,const gh_title_player_view *);
+gh_effect_status gh_effect_create_detach_ol0e_debris(gh_game_effects *,const gh_actor_model *);
 gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *,const gh_title_player_view *,int event);
 gh_effect_status gh_effect_create_actor_has_live_refs(const gh_game_effects *,
  const gh_title_player_view *,int *borrowed);

@@ -21,6 +21,11 @@ static int manager_slot_matches(const gh_enemy_entry *entry,int unlinked)
  const int owns=entry->b.init->enemy_actors[entry->slot]==&entry->object;
  /* The final Move can consume the mark bit before its
   * virtual tail. Keep its registry/resource until physical mode3. */
+ /* EM76's room-controlled body has 0x400 in place of the regular
+  * 0x20 bit. 290770 already consumed the manager link and bit 1. */
+ if (unlinked == 3)
+   return !entry->published && !owns && entry->object.view.bytes &&
+          word(entry->object.view.bytes, 0x250) == 0x80210400u;
  if (unlinked == 2)
    return !entry->published && !owns && entry->object.view.bytes &&
           (word(entry->object.view.bytes, 0x250) & 0x80210022u) == 0x80210020u;
@@ -331,6 +336,18 @@ int gh_enemy_entry_model_has_r400_death_tail_resource(const gh_actor_model *mode
 /*2097E0 consumes mark bit2 before the last2714E8 call. The existing
  * unlinked2 contract retains all registry, generation and MD ownership
  * checks while matching the original mark-consumed actor flags. */
+int gh_enemy_entry_model_has_r700_death_tail_resource(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x700 || !model->enemy_entry || !model->root.bytes ||
+      model->root.size < 0x1978 || model->part_count != 33)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  return e->request.object_kind == 0x276 && e->request.dependency_kind == 0x276 &&
+         !e->request.entry_number && e->resource.file_extent == 5777856 && word(p, 0x2f4) == 0x01040202u &&
+         !(word(p, 0x548) >> 16) && (word(p, 0x16d4) & 2u) && word(p, 0x560) == 0x9c2 &&
+         entry_model_resource_matches(model, 3);
+}
 int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *model)
 {
   if (!model || !model->work || model->work->room != 0x703 || !model->enemy_entry || !model->root.bytes ||

@@ -72,12 +72,20 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
    put(p, 0x16f0, 0x3f800000);
    s->stage = 4;
  }
- if(s->stage==3&&(boss_slot||r303_boss||r302_boss)){
-  /* 20542C sets the middle boss's own collision priority and suppresses the random check. */
-  if(em06_boss&&e->request.dependency_kind==0x21c&&((const uint8_t *)e->b.work)[0x5b1]==8)
-   p[0x1868]=(word(p,0x1644)&0x20000)?0:1; /* 205418 bypasses20542C. */
-  else {p[0x531]=6;p[0x1868]=0;}
-  put(p,0x16f0,0x3f800000);s->stage=4;
+ if (s->stage == 3 &&
+     (boss_slot || r303_boss || r302_boss ||
+      (e->b.work->room == 0x700 && e->request.object_kind == 0x276 && e->request.dependency_kind == 0x276 &&
+       !e->request.entry_number && !e->request.appearance && !e->request.flags &&
+       !e->request.dependency_flags && gh_enemy_is_cem00_placement(&e->request, 0x700)))) {
+   /* 20542C sets the middle boss's own collision priority and suppresses the random check. */
+   if (em06_boss && e->request.dependency_kind == 0x21c && ((const uint8_t *)e->b.work)[0x5b1] == 8)
+     p[0x1868] = (word(p, 0x1644) & 0x20000) ? 0 : 1; /* 205418 bypasses20542C. */
+   else {
+     p[0x531] = 6;
+     p[0x1868] = 0;
+   }
+   put(p, 0x16f0, 0x3f800000);
+   s->stage = 4;
  }
  if(s->stage==3){p[0x1868]=(word(p,0x1644)&0x20000)?0:1;/* Original273D28 simpleSB. */put(p,0x16f0,0x3f800000);
   if(gh_enemy_manager_random_check_002949e8(e->b.init,32,&s->random_result)){s->frontier=0x2949e8;return GH_ACTOR_MOTION_UNSUPPORTED;}

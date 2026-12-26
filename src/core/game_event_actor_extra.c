@@ -1,6 +1,7 @@
 #include "game_event_actor_extra.h"
 #include "game_actor_external_parent.h"
 #include "game_player_node_cache.h"
+#include "game_om382.h"
 
 #include <string.h>
 
@@ -611,6 +612,114 @@ static gh_game_event_status extra_el05(gh_event_actor_extra *s,
     return GH_EVENT_OK;
 }
 
+const gh_event_actor_factory *gh_event_actor_ev7b_el4d_owner(const gh_actor_model *model)
+{
+  if (!model || !model->pools || !model->pools->initialized || !model->work || model->work->room != 0x700 ||
+      model->native_identity != model || !model->ready)
+    return NULL;
+  const gh_room_pools *pools = model->pools;
+  if (!pools->objects || pools->object_slots > pools->object_capacity)
+    return NULL;
+  for (size_t i = 0; i < pools->object_slots; ++i) {
+    const gh_room_object_binding *r = pools->objects + i;
+    if (r->kind != GH_ROOM_OBJECT_EVENT_ACTOR || !r->owner || !r->object)
+      continue;
+    const gh_event_actor_factory *f = r->owner;
+    if (!f->bound || f->stage != 5 || f->init_stage != 4 || f->kind != 0x64d || f->actor_index != 3 ||
+        &f->model != model || r->object != &f->object || r->handle != f->handle ||
+        f->bindings.pools != pools || f->bindings.work != model->work ||
+        f->object.view.bytes != model->root.bytes || f->object.view.size != GH_EVENT_ACTOR_BYTES ||
+        f->object.view.original_vtable214 != 0x44b528 || half(model->root.bytes + 0x2fe) != 0x276 ||
+        half(model->root.bytes + 0x300) != 0x64d || !f->resource.bytes || f->resource.kind != 0x64d ||
+        !f->resource.file_extent_known || !f->resource.file_extent ||
+        f->resource.file_extent > f->resource.size || (!f->room_reference && !f->global_reference))
+      continue;
+    void *identity = NULL;
+    if (gh_room_object_lookup(pools, f->handle, GH_ROOM_OBJECT_EVENT_ACTOR, f, &identity) ||
+        identity != &f->object ||
+        gh_game_objects_validate_source(f->room_reference ? f->bindings.room_objects
+                                                          : f->bindings.global_objects,
+                                        &f->resource.source, f->resource.bytes, f->resource.file_extent))
+      continue;
+    return f;
+  }
+  return NULL;
+}
+
+gh_game_event_status gh_event_actor_extra_release_ev7b_36e(gh_event_actor_extra *s, gh_actor_model *parent,
+                                                           uint32_t *frontier)
+{
+  if (!s || !s->bound || !parent)
+    return GH_EVENT_ARGUMENT;
+  gh_om_object *o = s->ev7b_36e.object;
+  if (!o)
+    return GH_EVENT_OK;
+  if (!gh_event_actor_ev7b_el4d_owner(parent) || !s->bindings.om_factory ||
+      s->ev7b_36e.factory != s->bindings.om_factory ||
+      gh_om_ev7b_36e_retire(s->bindings.om_factory, o, parent, s->bindings.voices, frontier))
+    return GH_EVENT_CALLEE;
+  s->ev7b_36e.object = NULL;
+  return GH_EVENT_OK;
+}
+
+static gh_game_event_status extra_ev7b_em76(gh_event_actor_extra *s,
+                                            const gh_event_actor_create_request *request, uint32_t handle,
+                                            int *original, uint32_t *frontier)
+{
+  const gh_event_actor_extra_bindings *b = &s->bindings;
+  if (!b->om_factory || !b->roster || !b->creation || !request->data ||
+      request->data != b->creation->bindings.data || !request->data->components ||
+      request->data->components->event_no != 0x7b || request->actor_index != 3 ||
+      request->source_kind != 0x276 || request->create_kind != 0x64d || request->resource_kind != 0x64d ||
+      !request->info || request->info[4] || request->packed_resource || b->roster->capacity <= 3 ||
+      request->data->actor_count != 4)
+    return GH_EVENT_ARGUMENT;
+  gh_event_actor_factory *body = &b->roster->rows[3];
+  if (!handle || handle != body->handle || b->creation->actor_handles[3] != handle || body->kind != 0x64d ||
+      body->init_stage != 4)
+    return GH_EVENT_ARGUMENT;
+  if (!s->ev7b_36e_stage) {
+    gh_game_event_status status = extra_standalone(s, request, handle, original, frontier);
+    if (status)
+      return status;
+    *original = 0;
+    static const uint8_t name[8] = "magic-h";
+    if (frontier)
+      *frontier = 0x14a338;
+    status = hide_mesh(&body->model, name);
+    if (status)
+      return status;
+    s->ev7b_36e_stage = 1;
+  }
+  if (!gh_event_actor_ev7b_el4d_owner(&body->model))
+    return GH_EVENT_ARGUMENT;
+  if (s->ev7b_36e_stage == 1) {
+    /* REL's global lookup controls the row's flags only. 208108 uses the
+         * room's EM76 pack. Keep the EL4D event resource independent. */
+    /* REL26AC calls ordinary CreateObj(36E,FFFF). Event clearing may
+         * already have released EM76; let30FE68 perform its real OM6E load. */
+    gh_om_object *object = NULL;
+    if (gh_om_factory_create_0030fa98(b->om_factory, &s->ev7b_36e, 0x36e, 0xffff, &object))
+      return GH_EVENT_CALLEE;
+    s->ev7b_36e_stage = object ? 2 : 4;
+  }
+  if (s->ev7b_36e_stage == 2) {
+    if (gh_om_factory_initialize_runtime_weapon_001c9268(b->om_factory, s->ev7b_36e.object))
+      return GH_EVENT_CALLEE;
+    s->ev7b_36e_stage = 3;
+  }
+  if (s->ev7b_36e_stage == 3) {
+    if (gh_om_ev7b_36e_attach(b->om_factory, s->ev7b_36e.object, &body->model, frontier))
+      return GH_EVENT_CALLEE;
+    s->ev7b_36e_stage = 4;
+  }
+  put(request->work + 0x30, 0x36e); /* row+2C identity lives in ev7b_36e.object. */
+  *original = 1;
+  if (frontier)
+    *frontier = 0;
+  return GH_EVENT_OK;
+}
+
 gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor_create_request *request,
     uint32_t handle, int *original_success, uint32_t *frontier) {
     gh_event_actor_extra *s = opaque;
@@ -618,6 +727,9 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
     if (!s || !s->bound || !request || !request->work || !original_success) return GH_EVENT_ARGUMENT;
     *original_success = 0;
     const gh_event_actor_extra_bindings *b = &s->bindings;
+    if (request->source_kind==0x276 && request->data && request->data->components &&
+        request->data->components->event_no==0x7b)
+        return extra_ev7b_em76(s,request,handle,original_success,frontier);
     if (request->source_kind == 0x601 || request->source_kind == 0x602 ||
         request->source_kind == 0x60b || request->source_kind == 0x60c ||
         request->source_kind == 0x606 || request->source_kind == 0x607 ||
@@ -884,6 +996,15 @@ gh_game_event_status gh_event_actor_extra_finish(void *opaque, uint32_t *frontie
 
 gh_game_event_status gh_event_actor_extra_abort(gh_event_actor_extra *s) {
     if (!s) return GH_EVENT_ARGUMENT;
+    if (s->ev7b_36e.object) {
+      if (!s->bindings.roster || s->bindings.roster->capacity <= 3)
+        return GH_EVENT_ARGUMENT;
+      uint32_t frontier = 0;
+      gh_game_event_status status =
+          gh_event_actor_extra_release_ev7b_36e(s, &s->bindings.roster->rows[3].model, &frontier);
+      if (status)
+        return status;
+    }
     for (size_t i = 0; i < sizeof(s->ev04_accessory) / sizeof(*s->ev04_accessory); ++i) {
         gh_event_actor_factory *actor = &s->ev04_accessory[i];
         if (actor->model.external_owner && gh_actor_model_clear_external_parent(&actor->model, actor))

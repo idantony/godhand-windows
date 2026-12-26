@@ -42,6 +42,7 @@
 #include "game_player_root_delta.h"
 #include "game_actor_motion_step.h"
 #include "game_om382.h"
+#include "game_event_actor_extra.h"
 #include "game_event_player_reset.h"
 #include "game_actor_external_parent.h"
 #include "registered_em27_room363.h"
@@ -169,7 +170,8 @@ static int weapon(const gh_om_object *o)
 {
   return o && (gh_om_placed_weapon_kind(o->source.type) || paper(o) ||
                (o->runtime_created &&
-                (o->runtime_kind == 0x363 || o->runtime_kind == 0x365 || o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
+                (o->runtime_kind == 0x36e || o->runtime_kind == 0x363 || o->runtime_kind == 0x365 ||
+                 o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
                  o->runtime_kind == 0x3b8) &&
                 !o->source.bytes));
 }
@@ -3186,6 +3188,217 @@ static gh_object_step_status r101_item_wait_gate(gh_om_frame_state *s,
  return GH_OBJSTEP_OK;
 }
 /* 2DB8B8 offers the original placed-item interaction at the two priorities. */
+/* Same registered object and live synchronous callback; never infer an
+ *open sound from a later unrelated item frame.*/
+int gh_om_r700_casket_sound_request(const gh_actor_model *model, const void *key)
+{
+  if (!model || !model->pools || !model->pools->objects || !model->ready)
+    return 0;
+  const gh_room_pools *pools = model->pools;
+  if (pools->object_slots > pools->object_capacity)
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *b = pools->objects + i;
+    if (b->kind != GH_ROOM_OBJECT_OM || !b->owner || !b->object)
+      continue;
+    const gh_om_factory *factory = b->owner;
+    const gh_om_object *o = b->object;
+    if (!gh_om_r700_reward_casket(o) || o->item_factory != factory || o->handle != b->handle ||
+        !o->initialization || &o->initialization->model != model)
+      continue;
+    const gh_om_frame_state *s = o->r700_casket_pending_frame;
+    if (!s || !s->bound || s->factory != factory || s->object != o || s->handle != o->handle ||
+        s->phase != 1 || s->entry != 0x1c0378 || !s->runtime_bound || key != &s->break_sound)
+      return 0;
+    const gh_motion_sound_request *r = &s->break_sound;
+    if (r->model != model || r->actor != &o->view || r->bank || r->part || r->other_actor || r->argument7 ||
+        r->argument8 || r->sequence_owner || r->sequence_record_index || r->sequence_surface ||
+        memcmp(r->sequence_record, (const uint8_t[12]){0}, 12))
+      return 0;
+    return (s->om35d_activation_stage == 1 && o->view.bytes[0x2f6] == 10 && r->program == 0xfb) ||
+           (s->om35d_activation_stage == 3 && o->view.bytes[0x2f6] == 11 && r->program == 0xfa);
+  }
+  return 0;
+}
+static gh_object_step_status r700_casket_sound(gh_om_frame_state *s, int16_t program, uint32_t *pc)
+{
+  gh_om_object *o = s->object;
+  if (!s->runtime.break_sound || !o->initialization || o->r700_casket_pending_frame)
+    return fail(s, 0x2cba48, pc, GH_OBJSTEP_ARGUMENT);
+  s->break_sound = (gh_motion_sound_request){
+      .model = &o->initialization->model, .actor = &o->view, .bank = 0, .program = program};
+  uint32_t handle = 0;
+  o->r700_casket_pending_frame = s;
+  const gh_actor_motion_status status =
+      s->runtime.break_sound(s->runtime.context, &s->break_sound, &handle, pc);
+  o->r700_casket_pending_frame = NULL;
+  return status ? fail(s, *pc ? *pc : 0x2cba48, pc,
+                       status == GH_ACTOR_MOTION_UNSUPPORTED ? GH_OBJSTEP_UNSUPPORTED : GH_OBJSTEP_CALLEE)
+                : GH_OBJSTEP_OK;
+}
+static gh_object_step_status r700_reward_casket_confirm(gh_om_frame_state *s,
+                                                        const gh_title_player_view *player, uint32_t *pc)
+{
+  gh_om_object *o = s->object;
+  uint8_t *p = o->view.bytes;
+  if (!gh_om_r700_reward_casket(o) || !p[0x674] || !player || !player->alias_f0)
+    return fail(s, 0x1c0cd8, pc, GH_OBJSTEP_ARGUMENT);
+  if (!s->om35d_activation_stage) {
+    float turn, yaw;
+    const gh_om_init_state *init = o->initialization;
+    if (gh_player_target_angle_002da038(init->bindings->elf, init->bindings->elf_bytes,
+                                        (const float *)o->view.alias_f0, (const float *)player->alias_f0,
+                                        number(p + 0x104), 3.1415927f, &turn, pc) ||
+        gh_id_angle_reference_001f7d48(add(number(p + 0x104), turn), &yaw))
+      return fail(s, *pc ? *pc : 0x1f7d48, pc, GH_OBJSTEP_UNSUPPORTED);
+    memcpy(p + 0x104, &yaw, 4);
+    p[0x2f6] = 10;
+    s->om35d_activation_stage = 1;
+  }
+  if (s->om35d_activation_stage == 1) {
+    gh_object_step_status status = r700_casket_sound(s, 0xfb, pc);
+    if (status)
+      return status;
+    s->om35d_activation_stage = 2;
+  }
+  if (s->om35d_activation_stage == 2) {
+    const gh_core_save_view save = o->initialization->bindings->save;
+    if (!save.bytes || save.size < GH_CORE_SAVE_BYTES || (word(p + 0x5b0) & 0x20u))
+      return fail(s, 0x1fb2d8, pc, GH_OBJSTEP_UNSUPPORTED);
+    const uint16_t serial = half(p + 0x662);
+    for (unsigned i = 0; i < 128; i++)
+      if (half(save.bytes + 0x28a + i * 16 + 6) == serial) {
+        sh(save.bytes + 0x28a + i * 16, 0xffff);
+        break;
+      }
+    put(p + 0x630, 0);
+    s->om35d_activation_stage = 9;
+    s->special_phase = 1;
+  }
+  return GH_OBJSTEP_OK;
+}
+static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
+                                                       const gh_title_player_view *player, int *handled,
+                                                       uint32_t *pc)
+{
+  *handled = 0;
+  gh_om_object *o = s->object;
+  uint8_t *p = o->view.bytes;
+  if (!gh_om_r700_reward_casket(o))
+    return fail(s, 0x1c0678, pc, GH_OBJSTEP_ARGUMENT);
+  if (s->om35d_activation_stage == 1 || s->om35d_activation_stage == 2) {
+    *handled = 1;
+    return r700_reward_casket_confirm(s, player, pc);
+  }
+  if (p[0x2f6] < 10)
+    return GH_OBJSTEP_OK;
+  *handled = 1;
+  if (s->special_phase)
+    return GH_OBJSTEP_OK;
+  if (p[0x2f6] == 10) {
+    gh_actor_model *model = &o->initialization->model;
+    if (model->part_count > 1) {
+      const gh_actor_part *lid;
+      if (gh_actor_model_part_at(model, 1, &lid) || !lid->bytes)
+        return fail(s, 0x1c1b2c, pc, GH_OBJSTEP_ARGUMENT);
+      const float minimum = number((const uint8_t *)&(const uint32_t){0xbfc90fdbu});
+      float angle =
+          add(number(lid->bytes + 0x100), number((const uint8_t *)&(const uint32_t){0xbe32b8c2u}));
+      if (!isfinite(angle))
+        return fail(s, 0x1c1b7c, pc, GH_OBJSTEP_ARGUMENT);
+      if (angle < minimum) {
+        angle = minimum;
+        p[0x2f6] = 11;
+      }
+      memcpy(lid->bytes + 0x100, &angle, 4);
+    } else
+      p[0x2f6] = 11;
+  } else if (p[0x2f6] == 11) {
+    if (!s->om35d_activation_stage)
+      s->om35d_activation_stage = 3;
+    if (s->om35d_activation_stage == 3) {
+      gh_object_step_status status = r700_casket_sound(s, 0xfa, pc);
+      if (status)
+        return status;
+      s->om35d_activation_stage = 4;
+    }
+    if (s->om35d_activation_stage == 4) {
+      if (!s->runtime.drop_item)
+        return fail(s, 0x2923e8, pc, GH_OBJSTEP_UNSUPPORTED);
+      s->box_item_drop.selected_kind = 0x3d2;
+      s->box_item_drop.configured = 1;
+      gh_object_step_status status =
+          s->runtime.drop_item(s->runtime.context, &s->box_item_drop, &o->view, pc);
+      if (status)
+        return fail(s, *pc ? *pc : 0x2923e8, pc, status);
+      gh_om_object *child = s->box_item_drop.create.object;
+      if (child) {
+        if (!gh_om_runtime_item_resource(child) || child->runtime_kind != 0x3d2 ||
+            child->r700_casket_reward_parent != o->handle)
+          return fail(s, 0x1c1d0c, pc, GH_OBJSTEP_ARGUMENT);
+        child->view.bytes[0x676] = (uint8_t)((child->view.bytes[0x676] & ~5u) | (p[0x676] & 5u));
+      }
+      p[0x2f6] = 12;
+      s->om35d_activation_stage = 5;
+    }
+  } else if (p[0x2f6] == 12) {
+    if (!s->runtime.break_collision)
+      return fail(s, 0x1b7680, pc, GH_OBJSTEP_UNSUPPORTED);
+    uint64_t key;
+    memcpy(&key, p + 0x540, 8);
+    gh_object_step_status status = s->runtime.break_collision(s->runtime.context, key, pc);
+    if (status)
+      return status;
+    p[0x660] = p[0x675] = 1;
+    float alpha = number(p + 0x24c);
+    if (alpha > 1)
+      alpha = 1;
+    alpha = add(alpha, -number((const uint8_t *)&(const uint32_t){0x3ca3d70au}));
+    const uint32_t flags = word(p + 0x250);
+    put(p + 0x250, flags | 0x10u);
+    memcpy(p + 0x24c, &alpha, 4);
+    if (alpha <= number((const uint8_t *)&(const uint32_t){0x3e19999au})) {
+      put(p + 0x2f4, 1);
+      put(p + 0x250, (flags | 0x12u) & ~0x10u);
+      put(p + 0x24c, 0);
+    }
+  } else
+    return fail(s, 0x1c0744, pc, GH_OBJSTEP_UNSUPPORTED);
+  s->special_phase = 1;
+  return GH_OBJSTEP_OK;
+}
+
+/*1C0C64..CCD8: original action0 prompt and its real confirmation callback.*/
+static gh_object_step_status r700_reward_casket_offer(gh_om_frame_state *s,
+                                                      const gh_title_player_view *player,
+                                                      const float position[4], uint32_t *pc)
+{
+  if (!gh_om_r700_reward_casket(s->object) || !s->runtime.action_buttons || !player || !player->alias_f0)
+    return fail(s, 0x1c0c64, pc, GH_OBJSTEP_ARGUMENT);
+  if (s->object->view.bytes[0x674])
+    return r700_reward_casket_confirm(s, player, pc);
+  const gh_om_init_state *init = s->object->initialization;
+  float from[3];
+  memcpy(from, player->alias_f0, sizeof(from));
+  const float x = add(position[0], -from[0]), z = add(position[2], -from[2]);
+  const float distance = add(mul(x, x), mul(z, z));
+  int direct = distance <= 2.0f;
+  if (direct && distance >= 0.5f) {
+    float turn;
+    if (gh_player_target_angle_002da038(init->bindings->elf, init->bindings->elf_bytes, from, position,
+                                        number(player->bytes + 0x104), 3.1415927f, &turn, pc))
+      return fail(s, *pc ? *pc : 0x2da038, pc, GH_OBJSTEP_CALLEE);
+    direct = fabsf(turn) < number((const uint8_t *)&(const uint32_t){0x3f060a92u});
+  }
+  const gh_action_set_request request = {
+      .priority = direct ? 8 : 7, .life = 0, .callback_id = 0x1c20c8, .argument = s->object};
+  int emitted;
+  unsigned index;
+  if (gh_action_button_set_001f7858(s->runtime.action_buttons, &request, &emitted, &index, pc))
+    return fail(s, *pc ? *pc : 0x1f7858, pc, GH_OBJSTEP_CALLEE);
+  return GH_OBJSTEP_OK;
+}
+
 static gh_object_step_status r101_placed_item_offer(gh_om_frame_state *s,
  const gh_title_player_view *player,const float position[4],uint32_t *frontier)
 {
@@ -3249,10 +3462,18 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
  const int placed_item=gh_om_currency_item(s->object,room);
  const int dropped_item=s->object->runtime_created&&(gh_om_item_factory_class((uint16_t)kind)?
      gh_om_runtime_item_resource(s->object):gh_om_runtime_pickup_supported(room,kind));
+ const int casket=kind==0x3dc&&gh_om_r700_reward_casket(s->object);
+ if(s->object->runtime_created&&kind==0x3dc&&!casket)return fail(s,0x1c0678,f,GH_OBJSTEP_ARGUMENT);
  if(p[0x2f4]){
   if(p[0x2f4]==1&&(dropped_item||placed_item))
    return remove_object(s,f); /* Original PMF[1] 1C2260 -> 1B79B0. */
   return fail(s,s->entry,f,GH_OBJSTEP_UNSUPPORTED);
+ }
+ if (casket) {
+   int handled = 0;
+   gh_object_step_status status = r700_reward_casket_update(s, s->environment.current_player, &handled, f);
+   if (status || handled)
+     return status;
  }
  if(s->special_phase)return GH_OBJSTEP_OK;
  if((dropped_item||placed_item)&&(p[0x2f6]==4||p[0x2f6]==5)){
@@ -3378,7 +3599,7 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
       distance=add(distance,mul(delta,delta));
      }
      if(distance<((p[0x676]&4u)?16.0f:4.0f)){
-      if((!dropped_item&&!placed_item)||word(p+0x670)!=0x31)
+      if((!dropped_item&&!placed_item)||(word(p+0x670)!=0x31&&!casket))
        return item_contact_stop(s,work,f);
       int blocked=0;
       if(p[0x676]&1u){
@@ -3389,11 +3610,18 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
        if(gh_scene_ray_query_00131e10(s->runtime.scene_tables,&ray,&blocked,&pc))
         return fail(s,pc?pc:0x131e10,f,GH_OBJSTEP_UNSUPPORTED);
       }
-      if(!blocked&&placed_item){
-       const gh_object_step_status status=r101_placed_item_offer(s,player,next,f);
-       if(status)return status;
+      if (!blocked && casket) {
+        const gh_object_step_status status = r700_reward_casket_offer(s, player, next, f);
+        if (status)
+          return status;
+        next_phase = p[0x2f6]; /* Keep1C0D60's confirmed phase through the shared motion tail. */
       }
-      if(!blocked&&dropped_item){
+      if (!blocked && placed_item && !casket) {
+        const gh_object_step_status status = r101_placed_item_offer(s, player, next, f);
+        if (status)
+          return status;
+      }
+      if(!blocked&&dropped_item&&!casket){
        gh_om_init_state *init=s->object->initialization;
        if(gh_om_r101_item_collect_001c24e8(init))
         return fail(s,init->frontier?init->frontier:0x1c24e8,f,GH_OBJSTEP_UNSUPPORTED);
@@ -5930,10 +6158,34 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
             p[0x2f5] = p[0x2f6] = p[0x2f7] = 0;
             put(p + 0x5b0, word(p + 0x5b0) | 1u);
             p[0xd9a] = 0;
-          } else
-            return fail(s, 0x1731b8, f, GH_OBJSTEP_UNSUPPORTED);
+          } else {
+            /* 1731B8 saves virtual +88's Y (2A9460 returns root+100).
+             * Both direct sound calls may yield. Never debit D98 twice. */
+            put(p + 0xda4, word(p + 0x104));
+            sh(p + 0xda0, 6);
+            s->special_phase = 3;
+          }
         }
-        s->special_phase = 1;
+        if (!s->special_phase)
+          s->special_phase = 1;
+      }
+      while (s->special_phase == 3 || s->special_phase == 4) {
+        gh_ol0e_state *tower = (gh_ol0e_state *)s->object->initialization;
+        if (!s->runtime_bound || !s->runtime.break_sound || !tower || tower->pending_frame)
+          return fail(s, 0x2cba48, f, GH_OBJSTEP_ARGUMENT);
+        const int first = s->special_phase == 3;
+        s->break_sound = (gh_motion_sound_request){.model = &c->model,
+                                                   .actor = &s->object->view,
+                                                   .bank = first ? 2 : 0,
+                                                   .program = first ? 0x2d : 0xa};
+        uint32_t handle = 0, pc = 0;
+        tower->pending_frame = s;
+        const gh_actor_motion_status status =
+            s->runtime.break_sound(s->runtime.context, &s->break_sound, &handle, &pc);
+        tower->pending_frame = NULL;
+        if (status)
+          return fail(s, pc ? pc : 0x2cba48, f, GH_OBJSTEP_UNSUPPORTED);
+        s->special_phase = first ? 4 : 1;
       }
       if (s->special_phase == 1) {
         gh_object_step_status e = r201_object_prompt(s, 6.25f, f);
@@ -5943,7 +6195,33 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
       }
     }
   }
-  if((int16_t)half(p+0xda0)>0)return fail(s,0x173258,f,GH_OBJSTEP_UNSUPPORTED);
+  /* 173258 consumes five signed draws, then restores the saved value.
+   * The virtual 1B7E50 setter updates both position aliases. */
+  if (s->phase == 1) {
+    const int timer = (int16_t)half(p + 0xda0);
+    if (timer > 0) {
+      uint8_t *pos = (uint8_t *)s->object->view.alias_f0;
+      if (!pos || !s->runtime_bound || !s->runtime.init || timer > 6)
+        return fail(s, 0x173258, f, GH_OBJSTEP_ARGUMENT);
+      float height = number(p + 0xda4);
+      if (timer > 1) {
+        uint32_t raw;
+        if (gh_game_mt_next_0030f348(&s->runtime.init->random, &raw))
+          return fail(s, 0x31d020, f, GH_OBJSTEP_CALLEE);
+        const uint32_t bits = gh_frame_jitter_bits_0031d020_word(raw), scale = 0x3cd67750u;
+        float f0, angle;
+        memcpy(&f0, &bits, 4);
+        memcpy(&angle, &scale, 4);
+        height = add(height, mul(f0, angle));
+      }
+      sh(p + 0xda0, (uint16_t)(timer - 1));
+      memmove(p + 0x490, pos, 12);
+      memcpy(p + 0x494, &height, 4);
+      if (pos != p + 0x490)
+        memmove(pos, p + 0x490, 12);
+      put(p + 0x5b8, word(p + 0x5b8) | 0x10u);
+    }
+  }
   {gh_object_step_status e=r700_tower_fragments_tick(s,f);if(e)return e;}
   s->phase=4;
  }
@@ -6238,6 +6516,10 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
        parent_actor->original_vtable214!=0x448ca0||word(parent_actor->bytes+0x214)!=0x448ca0||
        word(parent_actor->bytes+0x15ec)!=s->object->handle||word(p+0x604)!=2)
      return fail(s,0x1cf3a8,f,GH_OBJSTEP_UNSUPPORTED);
+   } else if (gh_om_ev7b_36e_resource(s->object)) {
+     if (w->room != 0x700 || word(p + 0x604) != 4 ||
+         !gh_event_actor_ev7b_el4d_owner(c->model.external_parent))
+       return fail(s, 0x1cf3a8, f, GH_OBJSTEP_UNSUPPORTED);
    } else if (gh_om_r506_37a_resource(s->object)) {
      if (w->room != 0x506 || !s->object->r506_parent ||
          s->object->r506_parent_handle != s->object->r506_parent->handle ||

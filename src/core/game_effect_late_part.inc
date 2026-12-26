@@ -74,13 +74,19 @@ static int late_part_owner_live(const burst_owner*o,const gh_object_source_witne
  if(!o||!o->pools||!o->entry||!o->handle||!source||!source->owner||!m||!actor)return 0;
  void*object=NULL;if(gh_room_object_lookup(o->pools,o->handle,GH_ROOM_OBJECT_ENEMY,o->entry,&object)||object!=&o->entry->object)return 0;
  const gh_enemy_entry*e=o->entry;const gh_late_boss*b=e->b.work?gh_late_boss_placement(&e->request,e->b.work->room):NULL;
- return (profile==6?gh_enemy_r704_model(m):(b&&b->dependency==((profile==1||profile==3)?0x264u:0x260u)))&&e->b.pools==o->pools&&m->pools==o->pools&&
-  m==&e->initialize.model.model&&m->native_identity==m&&m->enemy_entry==e&&actor==&e->object.view&&
-  m->root.bytes==actor->bytes&&e->handle==o->handle&&
-  (gh_enemy_entry_model_has_registered_resource(m)||
-   (profile>=3&&!h(actor->bytes+0x54a)&&w(actor->bytes+0x2f4)==0x60202&&gh_enemy_entry_model_has_marked_resource(m)))&&
-  source->owner==e->resource.source.owner&&source->generation==e->resource.source.generation&&
-  source->bytes==e->resource.bytes&&!gh_game_objects_validate_source(source->owner,source,e->resource.bytes,e->resource.file_extent);
+ return (profile == 6 ? gh_enemy_r704_model(m)
+                      : (b && b->dependency == (profile == 7                     ? 0x276u
+                                                : (profile == 1 || profile == 3) ? 0x264u
+                                                                                 : 0x260u))) &&
+        e->b.pools == o->pools && m->pools == o->pools && m == &e->initialize.model.model &&
+        m->native_identity == m && m->enemy_entry == e && actor == &e->object.view &&
+        m->root.bytes == actor->bytes && e->handle == o->handle &&
+        (gh_enemy_entry_model_has_registered_resource(m) ||
+         (profile >= 3 && !h(actor->bytes + 0x54a) && w(actor->bytes + 0x2f4) == 0x60202 &&
+          gh_enemy_entry_model_has_marked_resource(m))) &&
+        source->owner == e->resource.source.owner && source->generation == e->resource.source.generation &&
+        source->bytes == e->resource.bytes &&
+        !gh_game_objects_validate_source(source->owner, source, e->resource.bytes, e->resource.file_extent);
 }
 static int late_part_emitter_bound(const gh_game_effects*e,const gh_effect_emitter_view*v)
 {

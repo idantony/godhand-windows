@@ -5,6 +5,11 @@
  * selected at construction; runtime22A is an original TXE, not an EM03 cast. */
 static inline int gh_r701_melee_resource(const gh_actor_motion_bindings *b, unsigned dep)
 {
+  /*437150[224-202] ->21C2A4 is keyed by runtime224, including
+   * R700's four original EM76/MD1 tower EMS rows. Keep their native
+   * publication/epoch/parts certificate rather than casting to R701. */
+  if (dep == 0x224 && gh_r700_em24_recovery_binding(b))
+    return 1;
   if (!gh_r701_em1d_binding(b) || gh_r701_word(b->model->root.bytes + 0x564) != dep)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;

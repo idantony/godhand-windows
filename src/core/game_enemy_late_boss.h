@@ -18,6 +18,9 @@ static inline const gh_late_boss *gh_late_boss_pair(uint16_t room,uint32_t kind,
  /* Scale: 42CD00. Base HP: 42CEF0. First pose: 42D4C0, 204954 and
   * 2049FC. Bonus divisors: 203580/2035A0. Zero selects 203578. */
  static const gh_late_boss profiles[]={
+  /* R700 delayed SetEm0: original EMS bit31 has been consumed.
+   * 203894 supplies2274/2278; 2033B4 has no203578 HP bonus. */
+  {0x700,0x276,0x276,0,0,0,0x3fa66666,0x2274,2500,2500,1,0,{2,2,0,0,0,2}},
   {0x401,0x275,0x275,2,1,0x54000000,0x3fa66666,0x23f8,2100,2100,0x96,2,{2,2,0,0,0,2}},
   {0x406,0x256,0x256,0,0,0,0x3f8ccccd,0x25ac,4000,5500,1,1,{2,3,3,1,0,2}},
   {0x806,0x256,0x256,0,0,0x440a0000,0x3f8ccccd,0x25ac,4000,5500,1,1,{2,3,3,1,0,2}},

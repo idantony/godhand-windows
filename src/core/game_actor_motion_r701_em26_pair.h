@@ -11,7 +11,8 @@ static inline int gh_r701_em26_pair_lender(const gh_enemy_entry *e, const gh_boo
   const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
   return e && work && e->b.work == work && e->published && m->motion_owner &&
          m->motion_owner->b.model == m &&
-         ((work->room == 0x701 && gh_r701_em26_resource(&m->motion_owner->b)) ||
+         ((work->room == 0x700 && gh_r700_wave_walk_binding(&m->motion_owner->b)) ||
+          (work->room == 0x701 && gh_r701_em26_resource(&m->motion_owner->b)) ||
           (work->room == 0x605 && gh_r605_em11_binding(&m->motion_owner->b)));
 }
 static inline int gh_r701_em26_pair_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,

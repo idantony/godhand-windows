@@ -224,6 +224,7 @@ gh_actor_motion_status gh_enemy202_move_bind_scene_jump(gh_enemy202_move *,gh_sc
 gh_actor_motion_status gh_enemy_door_jump_0024bda0(gh_enemy202_move *,const gh_enemy_entry *,const void *,size_t);
 gh_actor_motion_status gh_enemy202_move_bind_devil_spawn(gh_enemy202_move *,
     gh_enemy202_devil_spawn,void *);
+int gh_enemy_r700_native19_selected_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 gh_actor_motion_status gh_enemy202_move_bind_death_release(gh_enemy202_move *,
     gh_enemy202_death_release,void *);
 gh_actor_motion_status gh_enemy202_move_bind_player_grab(gh_enemy202_move *,gh_enemy202_player_grab,void *,gh_game_action_buttons *);

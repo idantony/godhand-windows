@@ -1,5 +1,169 @@
 #include "game_actor_motion_r806_combo16.h"
 #include "game_enemy_late_choice.h"
+/* Native R700 stamp0 is distinct from the EM76 disguise MDs. */
+static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !s->runtime.entry->b.work ||
+      s->runtime.entry->b.work->room != 0x700 || invalid_registered_motion_witness(s) ||
+      !registered_own_motion_resource(s) || !positive_hp(p) ||
+      (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620) ||
+      half(p + 0x2f4) != (s->pending_ai_pc == 0x23b968 ? 0x6b00 : 0x6c00) || p[0x2f6] > 1 || p[0x2f7] ||
+      p[0x17c3] > 1)
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_late_boss *b = gh_late_boss_placement(&e->request, 0x700);
+  if (!b || b->dependency != 0x276 || e->resource.file_extent != 5777856 ||
+      e->initialize.model.occurrence ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) || half(p + 0x640) ||
+      p[0x1650] || p[0x1651] || word(p + 0x1644) || word(p + 0x1648) != 0x276 || word(p + 0x164c) ||
+      word(p + 0x564) != 0x276 || word(p + 0x118) != b->scale || word(p + 0x6ec) || word(p + 0x6f0) ||
+      s->runtime.timers->held || s->runtime.timers->loose)
+    return 0;
+  if (p[0x2f6])
+    return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x23e8);
+  return (completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) ||
+          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) &&
+         (bound_recovery_row(s, 0x2274) || bound_recovery_row(s, 0x227c));
+}
+static int r700_native_boss_combat_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !s->runtime.entry->b.work ||
+      s->runtime.entry->b.work->room != 0x700 || invalid_registered_motion_witness(s) ||
+      !registered_own_motion_resource(s) || !positive_hp(p))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_late_boss *b = gh_late_boss_placement(&e->request, 0x700);
+  return b && b->dependency == 0x276 && e->resource.file_extent == 5777856 &&
+         !e->initialize.model.occurrence &&
+         gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) &&
+         word(p + 0x564) == 0x276 && word(p + 0x1648) == 0x276 && !word(p + 0x1644) && !word(p + 0x164c) &&
+         !half(p + 0x640) && !p[0x1650] && !p[0x1651] && word(p + 0x118) == b->scale && !word(p + 0x6ec) &&
+         !word(p + 0x6f0) && !s->runtime.timers->held && !s->runtime.timers->loose;
+}
+/* Native276 Give19 receipt survives replacement of its predecessor C1. */
+static int r700_native_front_take_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r700_native_boss_combat_owner(s, p) || !s->runtime.hitareas ||
+      s->runtime.hitareas != &s->enemy->hitareas || p[0x2f7] || p[0x17c3] > 1 || word(p + 0x17b4) != 10 ||
+      word(p + 0x17ac) != half(p + 0x54a) + 10u || word(p + 0x17ac) > half(p + 0x548) ||
+      number(word(p + 0x17cc)) > 0)
+    return 0;
+  /* 1FCDxx's ordinary hitarea frame consumes +44 and last_hit_actor
+  * after the first reaction frame. The surviving original receipt is
+  * actor+17AC/+17B4 and the genuinely issued2364 C1, not a live contact. */
+  if (s->state1_phase <= 6 && !p[0x2f6]) {
+    const gh_hitarea_object *body = &s->runtime.hitareas->units[0];
+    if (!body->bytes || body->size < 0x48 || half(body->bytes + 0x44) != 10 ||
+        half(body->bytes + 0x46) != 0x19)
+      return 0;
+  }
+  /* 24E138 writes native step1. The common frame tail clears the
+  * transient dispatch cursor, not the completed2364 invocation. */
+  if (s->state1_phase <= 6)
+    return half(p + 0x2f4) == 0x101 && p[0x2f6] <= 1 &&
+           (p[0x2f6] == 0 ? gh_late_square_post(s->runtime.motion)
+                          : completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
+                                bound_recovery_row(s, 0x2364));
+  if (s->pending_ai_pc != 0x24da80 || s->reaction_resource_offset != 0x2364)
+    return 0;
+  if (s->state1_phase == 7 && s->substate67_motion.active && !s->substate67_motion.complete)
+    return s->substate67_motion.current == s->runtime.motion;
+  return completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) && bound_recovery_row(s, 0x2364);
+}
+static int r700_native_front_take_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return r700_native_front_take_owner(s, p) && s->state1_phase == 13 && half(p + 0x2f4) == 0x101 &&
+         p[0x2f6] == 1;
+}
+static int r700_native_buff_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->pending_ai_pc == 0x2457d0 && s->substate67_stage == 232 && word(p + 0x2f4) == 0x58a00u &&
+         r700_native_boss_combat_owner(s, p) && completed_registered_motion_call(s, 0, 0, 0) &&
+         bound_recovery_row(s, 0x2388) && card_attack_ended(s->runtime.motion, p, 15, 0);
+}
+/* Original2457D0, three real C1s. Buff flags are written only after the
+ * second Bind returns; no original state is forced to bypass a clip. */
+static gh_actor_motion_status advance_r700_native_buff_002457d0(gh_enemy202_move *s, uint8_t *p)
+{
+  if (!r700_native_boss_combat_owner(s, p) || half(p + 0x2f4) != 0x8a00 || p[0x2f6] > 5 || p[0x2f7])
+    return stop(s, 0x2457d0, GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_enemy_actor *a = s->enemy;
+  gh_actor_motion *m = s->runtime.motion;
+  uint32_t pc = 0;
+  put(p + 0x250, word(p + 0x250) | 0x10000u);
+  if (!s->substate67_stage)
+    s->substate67_stage = 230;
+  if (s->substate67_stage == 230) {
+    const unsigned phase = p[0x2f6];
+    if (!(phase & 1u)) {
+      const unsigned row = phase == 0 ? 0x23d8 : phase == 2 ? 0x23e0 : 0x2388;
+      gh_actor_motion_call *call = &s->substate67_motion;
+      if (!call->active) {
+        gh_actor_motion_status st = gh_actor_motion_call_open_parameters_002a8578(
+            call, m, &m->b, word(a->entry.resource.bytes + row), word(a->entry.resource.bytes + row + 4), 0,
+            phase == 0 ? 3 : 0, 0, 1);
+        if (st)
+          return stop(s, call->frontier ? call->frontier : 0x2a8578, st);
+      }
+      gh_actor_motion_status st = gh_actor_motion_call_step_002a8578(call);
+      if (st)
+        return stop(s, call->frontier ? call->frontier : 0x2a8578, st);
+      *call = (gh_actor_motion_call){0};
+      if (phase == 2) {
+        p[0x17be] = (uint8_t)(((unsigned)p[0x17be] + 1u) % 3u);
+        uint32_t flags = word(p + 0x16d4) & 0xfffefc7fu;
+        if (p[0x17be] == 1)
+          flags |= 0x280u;
+        else if (p[0x17be] == 2)
+          flags |= 0x300u;
+        put(p + 0x16d4, flags);
+        p[0x1869] = 4;
+        put(p + 0x17a8, 0);
+      }
+      p[0x2f6]++;
+    }
+    s->substate67_stage = 231;
+  }
+  if (s->substate67_stage == 231) {
+    if (p[0x2f6] == 1)
+      put(p + 0x54c, 0x40400000u);
+    else if (p[0x2f6] == 3)
+      put(p + 0x54c, 0x40000000u);
+    if (!a->b.canonical_rate)
+      return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
+    int ended = 0;
+    gh_actor_motion_status st =
+        gh_actor_motion_step_00157c18(m, *a->b.canonical_rate, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+    if (st)
+      return stop(s, pc ? pc : 0x157c18, st);
+    if (ended && p[0x2f6] < 5)
+      p[0x2f6]++;
+    s->substate67_stage = ended && p[0x2f6] == 5 && bound_recovery_row(s, 0x2388) ? 232 : 233;
+  }
+  if (s->substate67_stage == 232) {
+    gh_actor_motion_status st = choose_after_substate_002705d8(s, p);
+    if (st)
+      return st;
+    s->substate67_stage = 233;
+  }
+  if (s->substate67_stage == 233) {
+    if (gh_player_root_rotation_0014f9f0(&a->entry.object.view, a->b.entry.work,
+                                         GH_STATIC_BINARY32_REFERENCE, &pc))
+      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->substate67_stage = 234;
+  }
+  if (s->substate67_stage == 234) {
+    if (gh_player_root_translation_0014f928(&a->entry.object.view, a->b.entry.work,
+                                            GH_STATIC_BINARY32_REFERENCE, &pc))
+      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->substate67_stage = 5;
+  }
+  return advance_state0_tail(s, p);
+}
 /* 262AA8 receives these own-resource idle C1 calls from211C08. */
 static const gh_late_boss *late_boss_choice_family(const gh_enemy202_move*s,const uint8_t*p)
 {
@@ -35,6 +199,16 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
 
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  /*24E498 ->262AA8 after the actual hurt wait reaches zero. This
+  * is still the issued2364 C1 and retained debit, not an idle claim. */
+  if (r700_native_front_take_owner(s, p) && s->pending_ai_pc == 0x24da80 && s->state1_phase == 22 &&
+      half(p + 0x2f4) == 0x101 && p[0x2f6] == 1)
+    return 1;
+  if (r700_native_boss_combat_owner(s, p) && s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
+      !half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] && p[0x17c3] <= 1 &&
+      completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+      (bound_recovery_row(s, 0x2274) || bound_recovery_row(s, 0x227c)))
+    return 1;
   if (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && s->enemy &&
       s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
       gh_r804_entry_binding(&s->runtime.motion->b) && s->runtime.entry->object.view.bytes == p &&
@@ -114,7 +288,8 @@ int gh_enemy_late_boss_recovery_sound_request(const gh_actor_model*m,const gh_mo
 static int late_boss_wait_return(const gh_enemy202_move*s,const uint8_t*p)
 {
  return s->substate67_stage==105&&p[0x2f6]==1&&p[0x1864]<=1&&
-  half(p+0x2f4)==(s->pending_ai_pc==0x23b968?0x6b00:0x6c00)&&late_boss_wait_owner(s,p);
+  half(p+0x2f4)==(s->pending_ai_pc==0x23b968?0x6b00:0x6c00)&&
+  (late_boss_wait_owner(s,p)||r700_native_boss_wait_owner(s,p));
 }
 
 /* 444140[264-209] selects2632B8 before268068. */
@@ -138,6 +313,56 @@ static gh_actor_motion_status late_boss_unarmed_choice(gh_enemy202_move*s,uint8_
  float distance,float height,unsigned heat,gh_game_mt random,int*chosen)
 {
  uint32_t draw;gh_game_init_state*init=s->enemy->b.entry.init;
+ /*444770[276] ->26466C. The first native state has1869=0 and
+  * therefore selects the original8A preparation without an MT draw. */
+ if (word(p + 0x564) == 0x276) {
+   uint32_t route = word(p + 0x16d4);
+   if (distance < 25.0f && (route & 0x200u)) {
+     int grab = (route & 0x100u) != 0;
+     if (!grab) {
+       if (gh_game_mt_next_0030f348(&random, &draw))
+         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+       grab = (draw & 1u) != 0;
+     }
+     /* Original270D00 excludes only221/20B/242; native276 compares
+    * the actual aliased player/actor Y delta with0.1, no extra draw. */
+     if (grab && height <= number(0x3dcccccdu))
+       return commit_attack_0026ee40(s, p, random, heat, 0x4b, 100, 0, chosen);
+   }
+   if ((route & 0x10000u) || (int8_t)p[0x1869] <= 0) {
+     init->random = random;
+     enemy_decision(p, 0, 0x8a, 0);
+     *chosen = 1;
+     return GH_ACTOR_MOTION_OK;
+   }
+   /* 2646EC: rank1 uses4, later ranks9. Out of that near range,
+   * 2647D8 accepts only9<distance<16 for17; all other distances
+   * reach2663A8 and444BD0[276-205] ->267D40, without a draw. */
+   if (distance < (heat < 2 ? 4.0f : 9.0f)) {
+     init->random = random;
+     return stop(s, 0x264724, GH_ACTOR_MOTION_UNSUPPORTED);
+   }
+   if (distance > 9.0f && distance < 16.0f && (!(route & 0x100u) || (int8_t)p[0x1869] <= 0)) {
+     init->random = random;
+     enemy_decision(p, 0, 0x17, 0);
+     *chosen = 1;
+     return GH_ACTOR_MOTION_OK;
+   }
+   init->random = random;
+   if (word(p + 0x16e0))
+     return GH_ACTOR_MOTION_OK;
+   if ((route & 0x100u) && (int8_t)p[0x1869] > 0 && distance > 9.0f) {
+     enemy_decision(p, 0, 0x39, 0);
+     *chosen = 1;
+     return GH_ACTOR_MOTION_OK;
+   }
+   if (!(route & 0x380u) && distance > 9.0f && (int32_t)word(p + 0x17a8) >= 31) {
+     enemy_decision(p, 0, 0x3a, 0);
+     *chosen = 1;
+   }
+   return GH_ACTOR_MOTION_OK;
+ }
+
  /* 444770[279-200] -> 264F68. 12C4F0 tests 501/601, 10B670 tests 700.
   * Only the grab and 15 take 267C4C's 100/30 attack timers. */
  if (word(p + 0x564) == 0x279) {

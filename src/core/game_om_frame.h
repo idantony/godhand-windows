@@ -87,6 +87,7 @@ typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *obj
  gh_om_sub_rotation_call control_motion;uint32_t lever_action_entry;uint8_t lever_action_phase;
 } gh_om_frame_state;
 gh_object_step_status gh_om34f_button_action_001a4b90(gh_om_frame_state *,uint32_t,uint32_t *);
+int gh_om_r700_casket_sound_request(const gh_actor_model *,const void *);
 /* REL1D4's constructor-only mount, with no virtual Init or first node. */
 int gh_om_pending_mount(const gh_om_object *,const gh_boot_work *);
 gh_object_step_status gh_om_frame_move(gh_om_frame_state *,const gh_om_factory *,const gh_object_move_request *,const gh_boot_work *,gh_static_transform_policy,uint32_t *frontier);

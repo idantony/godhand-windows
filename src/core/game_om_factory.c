@@ -174,7 +174,7 @@ static gh_scene_placement_status abort_class(gh_om_object*o){if(o->source.type==
  if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
  if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
  if (o->runtime_kind == 0x376 || o->runtime_kind == 0x363 || o->runtime_kind == 0x365 ||
-     o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
+     o->runtime_kind == 0x36e || o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
      o->runtime_kind == 0x3b8) {
    /* Host owner cleanup may follow an already completed original mark. End
    * the pending bank only while the real child model is still registered. */
@@ -371,6 +371,7 @@ int gh_om_runtime_field_item(uint32_t kind)
  switch(kind){
  case 0x3c1: case 0x3c2: case 0x3c3: case 0x3c4: case 0x3c8:
  case 0x3d0: case 0x3d1: case 0x3d2: case 0x3d6: case 0x3d7: case 0x3d8: case 0x3d9:
+ case 0x3dc:
  case 0x3df: case 0x3e2: case 0x3e3:
   return 1;
  default:
@@ -387,7 +388,7 @@ int gh_om_item_factory_class(uint16_t kind)
          * D8/D9 use the same0x690 allocation, registered factory owner,
          * acquired DAT generation and429B88/4298B0 identity throughout
          * model initialization, position/save, pickup and retirement. */
-        kind == 0x3d8 || kind == 0x3d9 || kind == 0x3e2 || gh_om_roulette_orbs(kind);
+        kind == 0x3d8 || kind == 0x3d9 || kind == 0x3dc || kind == 0x3e2 || gh_om_roulette_orbs(kind);
 }
 
 int gh_om_runtime_item_class(const gh_om_object *o)
@@ -442,9 +443,23 @@ int gh_om_r704_37e_resource(const gh_om_object *o)
          !o->source.bytes && o->registered && o->acquired && o->resource_manager &&
          o->resource.source.owner == o->resource_manager && r704_37e_view(&o->resource);
 }
+/*292048(9C2) selects the real green cOmItem;292644 retains9C2 in560.
+ *This certificate is independent of the retired boss and its EM76 DAT.*/
+int gh_om_r700_reward_casket(const gh_om_object *o)
+{
+  if (!gh_om_runtime_item_resource(o) || o->runtime_kind != 0x3dc || !o->item_factory->bindings.work ||
+      o->item_factory->bindings.work->room != 0x700 || word(o->view.bytes + 0x560) != 0x9c2 ||
+      word(o->view.bytes + 0x670) || o->resource.file_extent != 18272u || o->resource.size < 18272u)
+    return 0;
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (size_t i = 0; i < 18272u; i++)
+    hash = (hash ^ o->resource.bytes[i]) * UINT64_C(1099511628211);
+  return hash == UINT64_C(0xabe60fff35774d71);
+}
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
  /* The currency sizes share a constructor. Track pickup coverage separately. */
+ if(kind==0x3dc)return room==0x700;
  if(kind==0x3c2)return room==0x203;
  if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105||room==0x203||room==0x302||room==0x600||room==0x702||room==0x802||room==0x803;
  if(kind==0x3c4)
@@ -529,6 +544,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
    if (h != UINT64_C(0x8bd43d5fee4b1978))
      return fail(f, 0x312778, kind, GH_PLACE_UNSUPPORTED);
  }
+ const int ev7b_36e=kind==0x36e&&room==0x700;
  const int r704_dart = kind == 0x37e && room == 0x704;
  /* 207EE0 has already pinned the exact DAT@371C in the room manager.
   * Do not silently substitute a global or independently loaded OM resource. */
@@ -551,11 +567,11 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int r201_arm=kind==0x359&&room==0x201;
  const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
  const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
- if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !r704_dart && !em0f_throw && !mount &&
+ if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !r704_dart && !ev7b_36e && !em0f_throw && !mount &&
                       !catapult && !r204_fire && !child_b6 && !chihuahua && !falling350 && !r201_arm &&
                       !em11_child && !projectile && !item && !ticket && !parent35c && !r501_3b2 && !r501_427))
    return fail(f, 0x30fe68, kind, GH_PLACE_UNSUPPORTED);
- const int weapon=paper||room_weapon||r202_dagger||r704_dart||em11_child;
+ const int weapon=paper||room_weapon||r202_dagger||r704_dart||ev7b_36e||em11_child;
  const size_t bytes = r501_3b2                             ? 0x770
                       : r501_427                           ? 0x600
                       : falling350                         ? 0x8d0
@@ -638,6 +654,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
   else {if(e!=GH_OBJECT_OK)return fail(f,0x1fea48,e,GH_PLACE_BOUNDS);e=gh_game_objects_acquire_001fea48(f->bindings.room_objects,kind,&o->resource);if(e)return fail(f,0x1fea48,e,GH_PLACE_BOUNDS);o->resource_manager=f->bindings.room_objects;}
   if(!o->resource.bytes)return fail(f,0x312778,kind,GH_PLACE_UNSUPPORTED);o->acquired=1;o->stage=3;
  }
+ if(ev7b_36e&&o->stage==3&&!gh_om_ev7b_36e_view(&o->resource))return fail(f,0x312778,kind,GH_PLACE_UNSUPPORTED);
  if(o->stage==3){gh_room_pool_status e=gh_room_object_register(f->bindings.pools,o,f,GH_ROOM_OBJECT_OM,9,&o->handle);if(e)return fail(f,0x30fcc0,e,GH_PLACE_MEMORY);o->registered=1;o->stage=4;}
  /* Original30FA98 ends at registration. The caller, not this constructor,
   * next invokes vtable+44. Never execute OMS placement initialization here. */
@@ -956,7 +973,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om
 {
  if(!f||!f->bound||!o||!o->runtime_created||(o->runtime_kind!=0x376&&o->runtime_kind!=0x363&&
     !(o->runtime_kind==0x365&&f->bindings.work&&(f->bindings.work->room==0x202||f->bindings.work->room==0x206))&&
-    !gh_om_r506_37a_resource(o)&&
+    !gh_om_r506_37a_resource(o)&&!gh_om_ev7b_36e_resource(o)&&
     !(f->bindings.work&&f->bindings.work->room==0x704&&gh_om_r704_37e_resource(o))&&
     !gh_om3b8_parent(o)&&
     !(o->runtime_kind==0x3b1&&f->bindings.work&&f->bindings.work->room==0x500&&o->stage==4&&
@@ -1029,6 +1046,43 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_3d6(gh_om_factory *f,
  return gh_om_factory_initialize_runtime_item_001c0128(f,o,out);
 }
 
+/* Native failed-Init unwind only. Never present this constructor prefix
+ * as a completed original1C91B0 destructor or fabricate model readiness. */
+gh_scene_placement_status gh_om_ev7b_36e_abort_prefix(gh_om_factory *f, gh_om_object *o)
+{
+  if (!f || !f->bound || !f->bindings.work || f->bindings.work->room != 0x700 ||
+      !gh_om_ev7b_36e_resource(o) || o->stage != 4 || (o->initialization && o->initialization->stage >= 6))
+    return GH_PLACE_ARGUMENT;
+  size_t i = 0;
+  while (i < f->count && f->objects + i != o)
+    i++;
+  void *same = NULL;
+  if (i == f->count || !o->registered ||
+      gh_room_object_lookup(f->bindings.pools, o->handle, GH_ROOM_OBJECT_OM, f, &same) || same != o)
+    return GH_PLACE_ARGUMENT;
+  if (o->initialization) {
+    if (o->initialization->model.external_owner || o->initialization->model.external_borrowers ||
+        o->initialization->model.sound_borrowers)
+      return GH_PLACE_BUSY;
+    gh_scene_placement_status st = abort_class(o);
+    if (st)
+      return st;
+    free(o->initialization);
+    o->initialization = NULL;
+  }
+  if (gh_room_object_unregister(f->bindings.pools, o->handle, f))
+    return GH_PLACE_BUSY;
+  o->registered = 0;
+  if (o->acquired) {
+    if (gh_game_objects_release_reference_001ff0b0(o->resource_manager, 0x36e))
+      return GH_PLACE_BUSY;
+    o->acquired = 0;
+  }
+  if (o->allocation.pointer && gh_room_arena_free_002a9680(f->bindings.pools, o->allocation))
+    return GH_PLACE_MEMORY;
+  *o = (gh_om_object){0};
+  return GH_PLACE_OK;
+}
 gh_scene_placement_status gh_om_factory_release(gh_om_factory*f){
  if(!f)return GH_PLACE_ARGUMENT;
  for(size_t i=0;i<f->capacity;i++){gh_om_object*o=f->objects+i;

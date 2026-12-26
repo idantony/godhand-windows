@@ -21,6 +21,7 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
       {0x40, 7, {5, 5, 7, 2, 21}},
       {0x5c, 10, {3, 3, 10, 0, 33}},
       {0x7a, 7, {0, 1, 2, 0, 18}},
+      {0x7b, 7, {1, 1, 0, 0, 24}},
       {0x32, 17, {1, 1, 17, 2, 86}},
       {0x33, 18, {5, 9, 23, 2, 78}},
       {0x8a, 4, {1, 1, 3, 1, 12}},
@@ -136,6 +137,15 @@ static inline int gh_boss_track_valid(const gh_boss_track_profile *profile,unsig
  const unsigned count=profile->counts[lane],stride=sizes[lane];
  if(!count)return !track->count&&!track->stride&&!track->records&&!track->resource_offset&&!track->bytes;
  if(!track->records||track->count!=count||track->stride!=stride||track->bytes!=count*stride)return 0;
+ /* Closed original EV7B records; consume their mounted payload unchanged.
+  * Light type0/1/2, ID4 and flag8 already use REL4140's native writer. */
+ if (profile->event == 0x7b) {
+   static const uint32_t hashes[5] = {0x87d2d7fd, 0x46318bce, 0, 0, 0x973c2b2d};
+   uint32_t hash = 2166136261u;
+   for (size_t i = 0; i < track->bytes; ++i)
+     hash = (hash ^ track->records[i]) * 16777619u;
+   return hash == hashes[lane];
+ }
  uint32_t previous=0;
  for(unsigned i=0;i<count;++i){
   const uint8_t *p=track->records+i*stride;

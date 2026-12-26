@@ -15,7 +15,8 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
  const gh_late_boss*b=gh_late_boss_placement(&e->request,m->work->room);
  const int em56=b&&b->kind==0x256&&b->dependency==0x256&&m->work->room==0x806;
  const int em6a=b&&b->kind==0x26a&&b->dependency==0x26a&&m->work->room==0x801;
- if(!b||(!em6a&&!em56&&((b->kind!=0x260&&b->kind!=0x264)||(b->dependency!=0x260&&b->dependency!=0x250&&b->dependency!=0x264)))||
+ const int em76=b&&b->kind==0x276&&b->dependency==0x276&&m->work->room==0x700&&e->resource.file_extent==5777856;
+ if(!b||(!em76&&!em6a&&!em56&&((b->kind!=0x260&&b->kind!=0x264)||(b->dependency!=0x260&&b->dependency!=0x250&&b->dependency!=0x264)))||
   m!=&e->initialize.model.model||m->root.bytes!=e->object.view.bytes||m->root.size<0x1944||
   e->initialize.model.occurrence!=(b->dependency==0x250)||m->work!=e->b.work||m->pools!=e->b.pools||
   gh_late_take_word(p+0x214)!=0x4479c8||e->object.view.original_vtable214!=0x4479c8||gh_late_take_half(p+0x2fe)!=b->kind||
@@ -28,6 +29,27 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
 }
 /* Both wait selectors use the EM60 23BFB0 quartet or the EM64
  * 23C018 fixed pair, or the EM6A landing and wait clips. Validate the live clip and sequence together. */
+/* Original439DC0[276-202] ->2352A0. Both clips belong to EM76 MD0;
+ * all resource/model/placement checks come from the genuine late-boss owner. */
+static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                                 size_t sequence, uint32_t start, unsigned blend,
+                                                 unsigned flags)
+{
+  const gh_late_boss *profile = b ? gh_late_take_profile(b->model) : NULL;
+  if (!profile || profile->dependency != 0x276 || start || blend != 10 || flags || !b->resource ||
+      b->resource_bytes != 5777856)
+    return 0;
+  const uint8_t *p = b->model->root.bytes, *r = b->resource;
+  const unsigned state = gh_late_take_word(p + 0x2f4);
+  if ((state != 0x4b00 && state != 0x14b00 && state != 0x5300) || p[0x2f7] || p[0x17c3] ||
+      !gh_late_take_half(p + 0x54a) || gh_late_take_word(p + 0x6ec) || gh_late_take_word(p + 0x6f0))
+    return 0;
+  for (unsigned row = 0x2400; row <= 0x2414; row += 0x14)
+    if (motion == gh_late_take_word(r + row) &&
+        (sequence == gh_late_take_word(r + row + 4) || sequence == gh_late_take_word(r + row + 8)))
+      return 1;
+  return 0;
+}
 static inline unsigned gh_late_wait_pair(const gh_actor_motion *m,unsigned dep)
 {
  const uint8_t *r=m->b.resource;
@@ -52,6 +74,34 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
+ if (b->dependency == 0x276) {
+   /* Own idle/turn, fixed6B/6C or the issued8A preparation. No guessed
+   * attack clip, copied pose or stale C1 may authorize this Take. */
+   const unsigned rows[] = {0x2274, 0x227c, 0x23e8, 0x23d8, 0x23e0, 0x2388, 0x2364};
+   unsigned row = 0;
+   for (unsigned i = 0; i < 7; i++)
+     if (rows[i] + 8 <= n && m->motion.offset == gh_late_take_word(r + rows[i]) &&
+         m->sequence_offset == gh_late_take_word(r + rows[i] + 4)) {
+       const unsigned blend = rows[i] == 0x2364                        ? 2u
+                              : rows[i] == 0x23d8                      ? 3u
+                              : rows[i] == 0x23e0 || rows[i] == 0x2388 ? 0u
+                                                                       : 10u;
+       if (m->blend_frames == blend || (rows[i] == 0x2274 && !m->blend_frames))
+         row = rows[i];
+     }
+   if (!row || !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0) || m->step_stage ||
+       m->sequence_stage || m->sequence_pending || gh_late_take_half(p + 0x3ac) ||
+       !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+       !isfinite(m->sequence_window) || m->sequence_window < 0)
+     return 0;
+   const size_t seq = m->sequence_offset;
+   if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ\0", 4) || r[seq + 0x1c] != 1)
+     return 0;
+   const unsigned off = gh_late_take_half(r + seq + 0x10), count = gh_late_take_half(r + seq + 0x12);
+   return off >= 32 && off <= n - seq && count <= (n - seq - off) / 8 &&
+          !gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window);
+ }
+
  unsigned row=b->dependency==0x26a?0x3d3c:b->dependency==0x256?0x25ac:b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048;
  const unsigned blend=b->dependency==0x250?0:10;
  unsigned sequence_delta=4;
@@ -78,7 +128,23 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
 {
  if(!gh_late_square_call(m))return 0;const uint8_t*p=m->b.model->root.bytes;
  const unsigned before=gh_late_take_word(p+0x17ac),hp=gh_late_take_half(p+0x54a);
- return before&&before<=gh_late_take_half(p+0x548)&&gh_late_take_word(p+0x17b4)==3&&
-  hp==(before>3?before-3:0)&&gh_late_take_word(p+0x2f4)==(hp?1u:gh_late_take_word(p+0x564)==0x26a?0x1a01u:2u);
+ const unsigned power = gh_late_take_word(p + 0x17b4);
+ if (gh_late_take_word(p + 0x564) == 0x276) {
+   if (!before || before > gh_late_take_half(p + 0x548) || (power != 3 && power != 10))
+     return 0;
+   const unsigned state = gh_late_take_word(p + 0x2f4);
+   const unsigned debited = before > power ? before - power : 0;
+   if (hp == debited)
+     return state == (hp ? (power == 3 ? 1u : 0x101u) : 0x1901u);
+   /* The original20CD00/20D398 evade refunds the saved HP before
+   * selecting0A. Preserve its separate counter receipt in the queue. */
+   return hp == before && state == 0xa00u && gh_late_take_word(p + 0x17c4) == UINT32_MAX &&
+          !gh_late_take_half(p + 0x17c8);
+ }
+ return before && before <= gh_late_take_half(p + 0x548) && power == 3 &&
+        hp == (before > power ? before - power : 0) &&
+        gh_late_take_word(p + 0x2f4) == (hp                                      ? 1u
+                                         : gh_late_take_word(p + 0x564) == 0x26a ? 0x1a01u
+                                                                                 : 2u);
 }
 #endif

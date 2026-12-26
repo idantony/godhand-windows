@@ -1757,7 +1757,7 @@ static gh_id_error middle_boss_cleanup_00140860(gh_game_cockpit *s,int clear_all
 }
 
 /* Original41E1B0 selects the texture and both UV axes from runtime+564.
- * EM75 uses the right column; prior native labels use the left column. */
+ * EM75 and EM76 share right-column UVs but select different textures. */
 typedef struct {uint32_t dependency,texture,top,bottom,left,right;} middle_boss_label;
 static const middle_boss_label *middle_boss_name(uint32_t dependency)
 {
@@ -1772,6 +1772,8 @@ static const middle_boss_label *middle_boss_name(uint32_t dependency)
   {0x21f,0x13,0x3e8f5c29,0x3e99db23,0x3f200000,0x3f300000},
   {0x279,0x18,0x3f65a1cb,0x3f6ef9db,0x3f200000,0x3f300000},
   {0x275,13,0x3e1eb852,0x3e2f9db2,0x3f420c4a,0x3f500000},
+  /* 41E1B0[276-208] -> 13F910. */
+  {0x276,0x15,0x3e1eb852,0x3e2f9db2,0x3f420c4a,0x3f500000},
  };
  for(size_t i=0;i<sizeof(labels)/sizeof(labels[0]);++i)
   if(labels[i].dependency==dependency)return labels+i;
@@ -1824,9 +1826,9 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   const uint8_t *actor=s->middle_boss_actors[i]->bytes;
   const uint32_t dependency=u32(actor+0x564);
   const middle_boss_label *label=middle_boss_name(dependency);
-  /* The late encounters register concrete EM1F/79 actors. A changed
+  /* The late encounters register concrete EM1F/76/79 actors. A changed
    * dependency on an existing bar cannot turn EM78 into that owner. */
-  if (!label || ((dependency == 0x21f || dependency == 0x279) && (u32(actor + 0x2fc) >> 16) != dependency))
+  if (!label || ((dependency == 0x21f || dependency == 0x279 || dependency == 0x276) && (u32(actor + 0x2fc) >> 16) != dependency))
     return frame_stop(s, 0x13ffd0);
   int16_t maximum,current,timer;
   memcpy(&maximum,actor+0x548,2);

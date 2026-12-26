@@ -2,12 +2,16 @@
  * EM56 chooses25EC/25F4 from route04000000 only at the original bind. */
 static size_t late_boss_approach_row(const gh_enemy202_move*s,const uint8_t*p)
 {
- (void)s;if(word(p+0x564)==0x279)return 0x1fc8;
+ (void)s;if(word(p+0x564)==0x276)return 0x228c; /*435500[276-202]->213A44*/
+ if(word(p+0x564)==0x279)return 0x1fc8;
  return word(p+0x564)==0x256?(word(p+0x16d4)&0x04000000u?0x25f4:0x25ec):
   word(p+0x564)==0x260?0x3050:0x3274;
 }
 static int late_boss_approach_call(const gh_enemy202_move*s,const uint8_t*p)
 {
+  if(r700_native_boss_combat_owner(s,p)&&p[0x17c3]<=1&&
+     completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_recovery_row(s,0x228c))
+    return 1;
   if (s->enemy && s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
       s->runtime.entry->object.view.bytes == p && gh_r804_entry_binding(&s->runtime.motion->b) &&
       registered_own_motion_resource(s) && p[0x17c3] <= 1 &&
@@ -20,6 +24,23 @@ static int late_boss_approach_call(const gh_enemy202_move*s,const uint8_t*p)
 }
 static int late_boss_approach_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  /* Native stamp0 follows the same213710 controller, not an EM76
+   * disguise.23E8 is an actual predecessor alongside2274/227C. */
+  if (s->pending_ai_pc == 0x213710 && r700_native_boss_combat_owner(s, p) && !p[0x2f7] && p[0x17c3] <= 1) {
+    const gh_actor_motion_call *c = &s->substate67_motion;
+    if (half(p + 0x2f4) == 0x600 && !p[0x2f6]) {
+      if (c->active && !c->complete)
+        return s->substate67_stage == 72 &&
+               gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x228c,
+                                                          0x2290, 0, 10, 2u * p[0x17c3], 1);
+      return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+             (bound_recovery_row(s, 0x2274) || bound_recovery_row(s, 0x227c) ||
+              bound_recovery_row(s, 0x23e8));
+    }
+    return ((half(p + 0x2f4) == 0x600 && p[0x2f6] == 1) ||
+            (s->substate67_stage >= 78 && s->substate67_stage <= 81)) &&
+           late_boss_approach_call(s, p);
+  }
   /*4356DC ->213820 selects EM79's actual1FC8/1FCC walk. */
   if (s->enemy && s->pending_ai_pc == 0x213710 && s->runtime.entry == &s->enemy->entry &&
       s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&

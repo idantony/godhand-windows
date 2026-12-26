@@ -8,18 +8,35 @@ static int r701_em26_walk_voice(const struct voice *v, const uint8_t *sample)
   if (!v->model || !v->source_owner || !v->direct_request || v->part_index != -1 || v->requested_bank < 1 ||
       v->requested_bank != v->info.bank || v->requested_program != 6 || v->info.program != 6 || v->variants)
     return 0;
+  const int em0f = w(v->descriptor + 4) == 0x022a0005u;
+  static const uint32_t em0f_descriptor[11] = {0x022a0005,0x250,0x200000,0x7d007d,
+      0x5a0040,0xc8ff38,0x10000,0x10085,0x400,0xffff,0};
   static const uint32_t descriptor[11] = {0x002a0005, 0x250,   0x200000, 0x7f007f, 0x5a0040, 0xc8ff38,
                                           0x10000,    0x10085, 0x400,    0xffff,   0};
   if (w(v->descriptor) != (0x60000u | (uint16_t)v->info.bank) ||
-      memcmp(v->descriptor + 4, descriptor, 44) ||
+      memcmp(v->descriptor + 4, em0f ? em0f_descriptor : descriptor, 44) ||
       (sample &&
-       (w(sample) != 0x88a0u || w(sample + 4) != 11025u || w(sample + 8) != 0x5fcb80ffu || w(sample + 12))))
+       (w(sample) != (em0f ? 0x76b0u : 0x88a0u) || w(sample + 4) != 11025u || w(sample + 8) != 0x5fcb80ffu || w(sample + 12))))
     return 0;
   if (v->registered_finite_voice)
     return 1;
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model->enemy_entry;
   const gh_actor_motion *m = model->motion_owner;
+  if (e && m && gh_r700_wave_walk_binding(&m->b)) {
+    const uint8_t *p = model->root.bytes;
+    const gh_enemy202_move *c = e->reaction_move;
+    const gh_motion_sound_request *request = (const gh_motion_sound_request *)v->request_key;
+    return em0f == (e->request.dependency_kind == 0x20f) && w(p + 0x2f4) == 0x600u && !p[0x17c3] &&
+           !w(p + 0x424) && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) && c && c->enemy &&
+           &c->enemy->entry == e && c->runtime.entry == e && c->runtime.motion == m &&
+           c->pending_ai_pc == 0x213710 && c->substate67_stage == 82 && request &&
+           request->model == model && request->actor == &e->object.view && request->bank == 1 &&
+           request->program == 6 && !request->part && !request->other_actor && !request->argument7 &&
+           !request->argument8 && !request->sequence_owner;
+  }
+  if (em0f)
+    return 0;
   if (!e || !m || !model->work || model->work->room != 0x701 || e->b.work != model->work ||
       e->request.object_kind != 0x21d || e->request.dependency_kind != 0x226 ||
       e->request.dependency_flags || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) ||
@@ -87,9 +104,158 @@ static int r701_em26_entry_voice(const struct voice *v, const gh_sequence_sound_
          !w(record + 4) && w(record + 8) == (room ? 2u : 1u);
 }
 /*EM1D MD0's original shared6B/6C rows use the resolved EM2A bank. */
+/*23C090/23CF90: the real EM76 MD2/MD3 F94 uses its dependency's
+ *SES, including the sequence's literal11 and2744E0 direct10/11.*/
+static int r700_wave_recovery_voice(const struct voice *v, const gh_sequence_sound_proof *o,
+                                    const uint8_t *sample)
+{
+  const gh_actor_model *model = v ? v->model : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!v || !e || !m || !v->source_owner || v->part_index != -1 || v->requested_bank < 1 ||
+      v->requested_bank != v->info.bank || v->requested_program != v->info.program || v->variants ||
+      !gh_r700_wave_walk_binding(&m->b))
+    return 0;
+  const unsigned dep = e->request.dependency_kind, program = (unsigned)v->requested_program;
+  if ((dep != 0x20f && dep != 0x226) || (program != 10 && program != 11))
+    return 0;
+  const unsigned slot = program == 10 ? 8u : 9u;
+  const uint32_t descriptor[12] = {(program << 16) | (uint16_t)v->info.bank,
+                                   0x022b0000u | slot,
+                                   0x255u,
+                                   0x200000u,
+                                   0x780078u,
+                                   0x5a0040u,
+                                   0x64ff38u,
+                                   0x30000u,
+                                   0x10085u,
+                                   0x400u,
+                                   0xffffu,
+                                   0};
+  const uint32_t pcm[4] = {dep == 0x20f ? (program == 10 ? 0x11a10u : 0x135b0u)
+                                        : (program == 10 ? 0x10f60u : 0x11d00u),
+                           11025u, 0x5fcb80ffu, 0};
+  if (memcmp(v->descriptor, descriptor, 48) || (sample && memcmp(sample, pcm, 16)))
+    return 0;
+  if (v->registered_finite_voice)
+    return 1;
+  const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+  const unsigned state = h(p + 0x2f4);
+  if ((state != 0x6b00 && state != 0x6c00) || p[0x2f6] != 1 || p[0x2f7] || p[0x17c3] ||
+      m->start_frame_bits || m->blend_frames != 10 || m->flags ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
+    return 0;
+  unsigned row = 0;
+  for (unsigned candidate = 0xf94; candidate <= 0xf9c; candidate += 8)
+    if (m->motion.offset == w(r + candidate) && m->sequence_offset == w(r + candidate + 4)) {
+      row = candidate;
+      break;
+    }
+  if (!row || (state == 0x6b00 && row != 0xf94))
+    return 0;
+  int32_t bank = -1;
+  if (!e->b.banks || gh_enemy_se_resolve_002cb418(e->b.banks, dep, &bank) || bank != v->requested_bank)
+    return 0;
+  if (v->direct_request) {
+    const gh_enemy202_move *c = e->reaction_move;
+    const gh_motion_sound_request *request = (const gh_motion_sound_request *)v->request_key;
+    return !o && c && c->enemy && &c->enemy->entry == e && c->runtime.entry == e &&
+           c->runtime.motion == m && c->pending_ai_pc == (state == 0x6b00 ? 0x23b968u : 0x23c620u) &&
+           c->substate67_stage == 109 && c->substate67_phase == (state == 0x6b00 ? 0x6b : 0x6c) &&
+           request == &c->reaction_sound && request->model == model && request->actor == &e->object.view &&
+           request->bank == 1 && request->program == (int16_t)program && !request->part &&
+           !request->other_actor && !request->argument7 && !request->argument8 &&
+           !request->sequence_owner && !request->sequence_record_index && !request->sequence_surface &&
+           !memcmp(request->sequence_record, (const uint8_t[12]){0}, 12) && (h(p + 0x3ac) & 3u) &&
+           !w(p + 0x5f0) && !h(p + 0x424);
+  }
+  if (program != 11 || !o || v->request_key != &m->pending_sound || o->model != model || o->resource != r ||
+      o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
+      o->source_bank != 1 || o->bank != 1 || o->source_program != 11 || o->program != 11 ||
+      o->source_flags || o->variations || o->record_index != (row == 0xf94 ? 0u : 7u))
+    return 0;
+  gh_sequence_sound_proof actual;
+  if (!gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual) ||
+      actual.record_index != o->record_index)
+    return 0;
+  const uint8_t *seq = r + m->sequence_offset;
+  const size_t offset = h(seq + 12) + (size_t)o->record_index * 12;
+  return h(seq + 14) == (row == 0xf94 ? 9u : 8u) &&
+         m->sequence_offset + offset + 12 <= e->resource.file_extent &&
+         !memcmp(m->pending_sound.sequence_record, seq + offset, 12) &&
+         h(seq + offset) == (row == 0xf94 ? 14u : 37u) && h(seq + offset + 2) == 11 &&
+         !w(seq + offset + 4) && w(seq + offset + 8) == 1;
+}
+/* Native EM76 MD0: wait23E8 local10 at32, stagger2374 local35 at1.
+ * Original EM75 SES selects10/11 through its one-variant descriptor. */
+static int r700_native_boss_voice(const struct voice *v, const gh_sequence_sound_proof *o,
+                                  const uint8_t *sample)
+{
+  if (!v || !v->model || !v->source_owner || v->direct_request || v->part_index != -1 ||
+      v->requested_bank != 1 || v->info.bank != 1)
+    return 0;
+  const int stagger = v->requested_program == 35;
+  if (stagger ? (v->info.program != 35 || v->variants)
+              : (v->requested_program != 10 || (v->info.program != 10 && v->info.program != 11) ||
+                 v->variants != 1))
+    return 0;
+  const unsigned selected = (unsigned)v->info.program;
+  uint64_t hash = UINT64_C(0xcbf29ce484222325);
+  for (unsigned k = 4; k < 48; k++)
+    hash = (hash ^ v->descriptor[k]) * UINT64_C(0x100000001b3);
+  static const uint32_t pcm[3][4] = {
+      {0x21c10, 16000, 0x5fcb80ff, 0}, {0x23a40, 16000, 0x5fcb80ff, 0}, {0x2a0f0, 18000, 0x5fcb80ff, 0}};
+  if (w(v->descriptor) != (selected << 16 | 1u) ||
+      hash != (stagger          ? UINT64_C(0x550e6f8da07459b4)
+               : selected == 10 ? UINT64_C(0xe199fc588359dd0d)
+                                : UINT64_C(0x85c5930cfaf4df26)) ||
+      (sample && memcmp(sample, pcm[stagger ? 2 : selected - 10], 16)))
+    return 0;
+  /* The captured source/MD/registry epoch remains checked by the shared
+  * finite owner on every duplicate/setup/mix/stop path, after C1 changes. */
+  if (v->registered_finite_voice)
+    return 1;
+  const gh_actor_model *model = v->model;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_actor_motion *m = model->motion_owner;
+  const gh_late_boss *boss =
+      e && model->work ? gh_late_boss_placement(&e->request, model->work->room) : NULL;
+  if (!e || !m || !boss || boss->dependency != 0x276 || !model->work || model->work->room != 0x700 ||
+      e->b.work != model->work || e->request.object_kind != 0x276 || e->request.dependency_kind != 0x276 ||
+      e->request.entry_number || e->request.appearance || e->request.flags || e->request.dependency_flags ||
+      e->initialize.model.occurrence || model->part_count != 33 || model != &e->initialize.model.model ||
+      !gh_enemy_entry_model_has_registered_resource(model) || model->root.bytes != e->object.view.bytes ||
+      model->root.size < 0x1978 || !e->resource.file_extent_known || e->resource.file_extent != 5777856u ||
+      e->resource.file_extent > e->resource.size || m->b.model != model || m->b.work != model->work ||
+      m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
+      m->b.borrowed_resource_owner || m->b.borrowed_resource_entry || m->b.borrowed_resource_pools ||
+      m->b.borrowed_resource_handle || m->b.borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+  const unsigned state = w(p + 0x2f4);
+  const unsigned row = stagger ? 0x2374 : 0x23e8;
+  if ((stagger ? state != 0x11901u : (state != 0x16b00u && state != 0x16c00u)) || p[0x2f7] || p[0x17c3] ||
+      h(p + 0x640) || w(p + 0x564) != 0x276 || w(p + 0x1644) || w(p + 0x1648) != 0x276 || w(p + 0x164c) ||
+      p[0x1650] || p[0x1651] || w(p + 0x118) != boss->scale || w(p + 0x6ec) || w(p + 0x6f0) || !m->bound ||
+      !m->complete || !m->sequence_valid || m->start_frame_bits ||
+      m->blend_frames != (stagger ? 0u : 10u) || m->flags ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->motion.offset != w(r + row) ||
+      m->sequence_offset != w(r + row + 4) || !o || v->request_key != &m->pending_sound ||
+      o->model != model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
+      o->sequence_offset != m->sequence_offset || o->source_bank != 1 || o->bank != 1 ||
+      o->source_program != (stagger ? 35 : 10) || o->program != o->source_program || o->source_flags ||
+      o->variations || o->record_index)
+    return 0;
+  gh_sequence_sound_proof actual;
+  return gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual) && !actual.record_index &&
+         w(m->pending_sound.sequence_record) == (stagger ? 0x00230001u : 0x000a0020u) &&
+         !w(m->pending_sound.sequence_record + 4) && w(m->pending_sound.sequence_record + 8) == 1;
+}
 static int r701_em03_recovery_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                     const uint8_t *sample)
 {
+  if(r700_native_boss_voice(v,o,sample))return 1;
+  if(r700_wave_recovery_voice(v,o,sample))return 1;
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const uint8_t *d = v->descriptor;
@@ -136,19 +302,22 @@ static int r701_em03_recovery_voice(const struct voice *v, const gh_sequence_sou
   if (v->registered_finite_voice)
     return 1;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!e || !m || !model->work || model->work->room != 0x701 || e->b.work != model->work ||
-      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) || e->request.object_kind != 0x21d ||
+  const int r700_em24 = m && gh_r700_em24_recovery_binding(&m->b);
+  if (!e || !m || !model->work || (model->work->room != 0x701 && !r700_em24) || e->b.work != model->work ||
+      !gh_enemy_stage7_is_cem00_entry(&e->request, model->work->room) ||
+      (e->request.object_kind != 0x21d && !r700_em24) ||
       (e->request.dependency_kind != 0x203 && e->request.dependency_kind != 0x216 &&
        e->request.dependency_kind != 0x225 && e->request.dependency_kind != 0x224 &&
        e->request.dependency_kind != 0x226) ||
       e->request.dependency_flags > 1 || model != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(model) ||
-      e->initialize.model.occurrence != (e->request.dependency_kind == 0x203   ? 0u
+      e->initialize.model.occurrence != (r700_em24                             ? 1u
+                                         : e->request.dependency_kind == 0x203 ? 0u
                                          : e->request.dependency_kind == 0x216 ? 4u
                                          : e->request.dependency_kind == 0x225 ? 1u
                                          : e->request.dependency_kind == 0x226 ? 2u
                                                                                : 3u) ||
-      !e->resource.file_extent_known || e->resource.file_extent != 5155392u ||
+      !e->resource.file_extent_known || e->resource.file_extent != (r700_em24 ? 5777856u : 5155392u) ||
       e->resource.file_extent > e->resource.size || m->b.model != model ||
       m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
       m->b.borrowed_resource_owner || m->b.borrowed_resource_entry || m->b.borrowed_resource_pools ||
@@ -194,6 +363,16 @@ static int r701_em03_recovery_voice(const struct voice *v, const gh_sequence_sou
       continue;
     if (!o) {
       const gh_enemy202_move *c = e->reaction_move;
+      if (r700_em24 &&
+          (!c || !c->enemy || &c->enemy->entry != e ||
+           c->substate67_phase != (h(p + 0x2f4) == 0x6b00 ? 0x6b : 0x6c) ||
+           c->pending_ai_pc != (h(p + 0x2f4) == 0x6b00 ? 0x23b968u : 0x23c620u) || !(h(p + 0x3ac) & 3u) ||
+           w(p + 0x5f0) || h(p + 0x424) || c->reaction_sound.actor != &e->object.view ||
+           c->reaction_sound.other_actor || c->reaction_sound.part || c->reaction_sound.argument7 ||
+           c->reaction_sound.argument8 || c->reaction_sound.sequence_owner ||
+           c->reaction_sound.sequence_record_index || c->reaction_sound.sequence_surface ||
+           memcmp(c->reaction_sound.sequence_record, (const uint8_t[12]){0}, 12)))
+        return 0;
       return v->direct_request && (program == 10 || program == 11) && c && c->runtime.entry == e &&
              c->runtime.motion == m && c->substate67_stage == 109 && v->request_key == &c->reaction_sound &&
              c->reaction_sound.model == model && c->reaction_sound.bank == 1 &&

@@ -1,14 +1,21 @@
 #include "r100_roof_task.h"
 #include <string.h>
 static uint32_t rd(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
-static unsigned half(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}
-static uint64_t key(const char*p){uint64_t n=0;for(unsigned i=0;i<8&&p[i];i++)n|=(uint64_t)(int64_t)(int8_t)p[i]<<(i*8);return n;}
 static gh_r100_script_status fail(gh_r100_roof_task*s,uint32_t pc,gh_r100_script_status e){s->frontier=pc;s->status=e;return e;}
 gh_r100_script_status gh_r100_roof_is_broken_002c5168(const gh_r100_roof_bindings*b,const char*name,int*out,uint32_t*f){
- if(!b||!name||!out||!f||!b->pools||!b->room||!b->room->active||b->room->size<0x1610)return GH_R100_SCRIPT_ARGUMENT;*f=0;const gh_room_vector*v;if(gh_room_registry_view(b->pools,0x754c58,&v)){*f=0x14fd98;return GH_R100_SCRIPT_BOUNDS;}
- uint64_t wanted=key(name);gh_r100_om_view found={0};
- for(uint32_t i=0;i<v->count;i++){if(!b->object_view){*f=0x14fd98;return GH_R100_SCRIPT_UNSUPPORTED;}gh_r100_om_view view={0};gh_r100_init_status e=b->object_view(b->context,rd((const uint8_t*)v->allocation.pointer+(size_t)i*4),&view,f);if(e){if(!*f)*f=0x14fd98;return GH_R100_SCRIPT_CALLEE;}if(!view.bytes||view.size<0x540||!view.identity){*f=0x14fd98;return GH_R100_SCRIPT_BOUNDS;}unsigned type=half(view.bytes+0x2fe);uint64_t k=(uint64_t)rd(view.bytes+0x538)|(uint64_t)rd(view.bytes+0x53c)<<32;if(type>=0x300&&type<0x500&&k==wanted){found=view;break;}}
- if(!found.bytes){*out=1;return GH_R100_SCRIPT_OK;}if(found.size<0x5b4){*f=0x2c5110;return GH_R100_SCRIPT_BOUNDS;}
+  if (!b || !name || !out || !f || !b->pools || !b->room || !b->room->active || b->room->size < 0x1610)
+    return GH_R100_SCRIPT_ARGUMENT;
+  /* SearchOM walks the shared vector, including 360-byte (hex) scroll objects.
+  * Only an OM has a name at 538. Reuse the original type-first lookup. */
+  gh_r100_om_view found = {0};
+  gh_r100_script_status status =
+      gh_r100_find_om_0014fd98(b->pools, b->object_view, b->context, name, &found, f);
+  if (status)
+    return status;
+  if (!found.bytes) {
+    *out = 1;
+    return GH_R100_SCRIPT_OK;
+  }if(found.size<0x5b4){*f=0x2c5110;return GH_R100_SCRIPT_BOUNDS;}
  uint64_t object_key=(uint64_t)rd(found.bytes+0x538)|(uint64_t)rd(found.bytes+0x53c)<<32;
  if(object_key){for(unsigned i=0;i<256;i++){const uint8_t*p=b->room->active+0x610+(size_t)i*16;uint64_t stored=(uint64_t)rd(p)|(uint64_t)rd(p+4)<<32;if(stored==object_key){if(p[8]==1){*out=1;return GH_R100_SCRIPT_OK;}break;}}}
  *out=(rd(found.bytes+0x5b0)&2)!=0;return GH_R100_SCRIPT_OK;

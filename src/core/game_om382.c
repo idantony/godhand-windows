@@ -1,6 +1,7 @@
 #include "game_om382.h"
 #include "game_om_r202_dagger.h"
 #include "game_enemy_r704.h"
+#include "game_event_actor_extra.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_player_frame.h"
 #include "game_actor_sequence.h"
@@ -38,6 +39,94 @@ static float mul(float a,float b){volatile float v=a*b;return v;}
 
 /* Original EM13 companion DAT from20814C. Full resource witness prevents
  * a global OM file or another class from impersonating the embedded owner. */
+/* REL26AC ordinary CreateObj36E: standalone OM6E.dat, not an EM76 borrow. */
+int gh_om_ev7b_36e_view(const gh_object_view *v)
+{
+  if (!v || v->kind != 0x36e || !v->bytes || !v->file_extent_known || v->file_extent != 26848 ||
+      v->size < v->file_extent)
+    return 0;
+  uint64_t h = UINT64_C(14695981039346656037);
+  for (size_t i = 0; i < v->file_extent; i++)
+    h = (h ^ v->bytes[i]) * UINT64_C(1099511628211);
+  return h == UINT64_C(0x61008c08e22d7c79);
+}
+int gh_om_ev7b_36e_resource(const gh_om_object *o)
+{
+  return o && o->runtime_created && o->runtime_kind == 0x36e && o->runtime_resource_id == 0xffff &&
+         !o->source.bytes && o->view.size == 0x790 && o->view.original_vtable214 == 0x42aa98 &&
+         gh_om_ev7b_36e_view(&o->resource);
+}
+static int ev7b_36e_link(gh_om_factory *f, gh_om_object *o, gh_actor_model *parent)
+{
+  const gh_event_actor_factory *actor = gh_event_actor_ev7b_el4d_owner(parent);
+  void *registered = NULL;
+  return f && f->bound && f->bindings.work && f->bindings.work->room == 0x700 && actor &&
+         actor->bindings.pools == f->bindings.pools && parent->work == f->bindings.work &&
+         gh_om_ev7b_36e_resource(o) && o->stage == 4 && o->registered && o->acquired &&
+         (o->resource_manager == f->bindings.room_objects || o->resource_manager == f->bindings.objects) &&
+         !gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
+                                          o->resource.file_extent) &&
+         !gh_room_object_lookup(f->bindings.pools, o->handle, GH_ROOM_OBJECT_OM, f, &registered) &&
+         registered == o;
+}
+gh_scene_placement_status gh_om_ev7b_36e_attach(gh_om_factory *f, gh_om_object *o, gh_actor_model *parent,
+                                                uint32_t *pc)
+{
+  if (!pc)
+    return GH_PLACE_ARGUMENT;
+  *pc = 0x1cfa20;
+  if (!ev7b_36e_link(f, o, parent) || !o->initialization || !o->initialization->model.ready)
+    return GH_PLACE_ARGUMENT;
+  gh_actor_model *child = &o->initialization->model;
+  const gh_actor_part *part;
+  if (gh_actor_model_part_at(child, 0, &part) || !part->alias_d0)
+    return GH_PLACE_BOUNDS;
+  if (child->external_owner &&
+      (child->external_owner != o || child->external_parent != parent || child->external_parent_index != 4))
+    return GH_PLACE_BUSY;
+  if (!child->external_owner) {
+    if (gh_actor_model_bind_external_parent(child, 0, parent, 4, o))
+      return GH_PLACE_UNSUPPORTED;
+    memset(part->alias_d0, 0, 12);
+    memset(part->bytes + 0x100, 0, 12);
+    memset(o->view.bytes + 0x610, 0, 12);
+    memset(o->view.bytes + 0x620, 0, 12);
+    put(o->view.bytes + 0x604, 4);
+    put(o->view.bytes + 0x2f4, 0x100);
+    o->view.bytes[0x664] = 0;
+  }
+  const gh_event_weapon_attachment link = {&o->view, child, &parent->root, parent, 4};
+  if (gh_event_weapon_follow_001cf3a8(&link, GH_STATIC_BINARY32_REFERENCE, pc) ||
+      gh_actor_model_update_hierarchy_00149eb8(child, GH_STATIC_BINARY32_REFERENCE))
+    return GH_PLACE_UNSUPPORTED;
+  *pc = 0;
+  return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_om_ev7b_36e_retire(gh_om_factory *f, gh_om_object *o, gh_actor_model *parent,
+                                                gh_se_voice_engine *voices, uint32_t *pc)
+{
+  if (!pc)
+    return GH_PLACE_ARGUMENT;
+  *pc = 0x312708;
+  if (!ev7b_36e_link(f, o, parent))
+    return GH_PLACE_ARGUMENT;
+  if (!o->initialization || o->initialization->stage < 6) {
+    gh_scene_placement_status status = gh_om_ev7b_36e_abort_prefix(f, o);
+    if (!status)
+      *pc = 0;
+    return status;
+  }
+  if (o->initialization) {
+    gh_actor_model *child = &o->initialization->model;
+    if (child->external_owner) {
+      if (child->external_owner != o || child->external_parent != parent ||
+          child->external_parent_index != 4 || gh_actor_model_clear_external_parent(child, o))
+        return GH_PLACE_BUSY;
+    }
+  }
+  return gh_om_retire_mark_00312708(f, o->handle, voices, pc) ? GH_PLACE_BUSY : GH_PLACE_OK;
+}
+
 int gh_om_r506_37a_resource(const gh_om_object *o)
 {
   if (!o || !o->runtime_created || o->runtime_kind != 0x37a || o->source.bytes ||
@@ -290,7 +379,8 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
     const int dagger=(object->runtime_created&&object->runtime_kind==0x365&&!object->source.bytes&&b->work&&(b->work->room==0x202||b->work->room==0x206))||
         (b->work&&b->work->room==0x704&&gh_om_r704_37e_resource(object));
     const int r506 = gh_om_r506_37a_resource(object);
-    if (!paper && !room_weapon && !held_b1 && !dagger && !em11 && !r506 &&
+    const int ev7b=gh_om_ev7b_36e_resource(object);
+    if (!paper && !room_weapon && !held_b1 && !dagger && !em11 && !r506 && !ev7b &&
         (object->runtime_created || !gh_om_placed_weapon_kind(object->source.type)))
       return GH_PLACE_ARGUMENT;
     *out=0;
@@ -975,6 +1065,15 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
     if(object->runtime_created&&(object->runtime_kind==0x365||
         (work->room==0x704&&gh_om_r704_37e_resource(object)))){
         return dagger_flight(s,runtime,env,phase,*rate,frontier);
+    }
+    if (gh_om_ev7b_36e_resource(object)) {
+      if (work->room != 0x700 || p[0x2f4] || p[0x2f5] != 1 || !s->common.model.external_owner ||
+          !gh_event_actor_ev7b_el4d_owner(s->common.model.external_parent))
+        return stop(frontier, 0x1c9a50, GH_OBJSTEP_UNSUPPORTED);
+      gh_object_step_status status = weapon_attached(s, runtime, *rate, frontier);
+      if (!status)
+        *phase = 6;
+      return status;
     }
     if(object->runtime_created&&object->runtime_kind==0x3b1){
         if(work->room!=0x500||p[0x2f4]||p[0x2f5]!=1||!s->common.model.external_owner)

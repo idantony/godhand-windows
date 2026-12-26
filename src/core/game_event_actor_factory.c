@@ -78,6 +78,9 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
     *original_nonnull = 0;
     const uint16_t kind = request->create_kind;
     const uint16_t source = request->source_kind;
+    const int ev7b_el4d = request->data && request->data->components && request->info &&
+        request->data->components->event_no == 0x7b && request->actor_index == 3 &&
+        source == 0x276 && kind == 0x64d && !request->info[4] && !request->packed_resource;
     const int variant = (source == 0x652 && (kind == 0x692 || kind == 0x695 || kind == 0x698)) ||
                         (source == 0x607 && (kind == 0x691 || kind == 0x694 || kind == 0x697)) ||
                         (source == 0x605 && (kind == 0x690 || kind == 0x693 || kind == 0x696)) ||
@@ -121,8 +124,8 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
         (source < 0x605 || source > 0x607) && source != 0x630 && source != 0x631 && source != 0x634 && source != 0x639 &&
         source != 0x641 && source != 0x642 && source != 0x646 && source != 0x647 &&
         (source < 0x650 || source > 0x652) && source != 0x659 && source != 0x667 && source != 0x367) ||
-        request->resource_kind != (packed_enemy?kind:source) ||
-        request->create_argument != 0xffff || (kind != source && !variant && !packed_enemy)) {
+        request->resource_kind != (packed_enemy || ev7b_el4d ? kind : source) ||
+        request->create_argument != 0xffff || (kind != source && !variant && !packed_enemy && !ev7b_el4d)) {
         return GH_EVENT_UNSUPPORTED;
     }
     if (s->stage && (s->kind != kind || s->actor_index != request->actor_index)) return GH_EVENT_ARGUMENT;

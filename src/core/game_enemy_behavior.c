@@ -279,11 +279,12 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    if (late) {
      /* 206770 retains bosses except EM6A outside R803..805. These
     * 42F5B0 arms skip the rank product. EM56 rank eight overrides it. */
-     if (dependency != 0x26a) {
+     if (dependency != 0x26a && dependency != 0x276) {
        uint32_t flags = word(p, 0x16d4) | 0x1000u;
        memcpy(p + 0x16d4, &flags, 4);
      }
-     speed = dependency == 0x279 ? 0x40800000  /* 206C98, no rank product */
+     speed = dependency == 0x276 ? 0x3fe66666 /*206C84, no rank product*/
+             : dependency == 0x279 ? 0x40800000  /* 206C98, no rank product */
              : dependency == 0x275   ? 0x3f99999a
              : dependency == 0x256 ? (level == 8 ? 0x3fc00000 : 0x3f4ccccd)
                                    : 0x3f800000;

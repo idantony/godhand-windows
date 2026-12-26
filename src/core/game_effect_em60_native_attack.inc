@@ -74,6 +74,44 @@ static int em60_attack_row(const gh_game_effects *owner, unsigned index, gh_effe
   }
   return hash == hashes[index - 6][j];
 }
+static unsigned boss_part_count(unsigned tag)
+{
+  if ((uint16_t)tag == 0xb8)
+    return em60_attack_count(tag >> 16);
+  if ((uint16_t)tag != 0xcd)
+    return 0;
+  const unsigned index = tag >> 16;
+  return index == 0x12 ? 17 : index == 0x17 ? 13 : index == 0x18 ? 16 : 0;
+}
+static int boss_part_row(const gh_game_effects *e, unsigned tag, gh_effect_view row,
+                         const gh_actor_model *model)
+{
+  if ((uint16_t)tag == 0xb8)
+    return em60_attack_row(e, tag >> 16, row);
+  const unsigned count = boss_part_count(tag), index = tag >> 16;
+  const gh_enemy_entry *owner = model ? model->enemy_entry : NULL;
+  if (!count || !owner || owner->request.dependency_kind != 0x276 || !owner->resource.file_extent_known ||
+      owner->resource.file_extent != 5777856 || owner->resource.size < 5777856 || !owner->resource.bytes ||
+      !row.bytes || row.size != 0x2f0 || row.bytes[0xbe] >= model->part_count)
+    return 0;
+  /* The 2270 EFF directory owns the live EST table. Only the selected
+  * row of that same mounted bank may supply the child. */
+  const uint8_t *r = owner->resource.bytes;
+  if (w(r + 0x2270) != 0x4f7340)
+    return 0;
+  const uint8_t *table = r + 0x4f7be0;
+  gh_effect_view group;
+  if (lookup_est(e, 0xcd, index, &group) || !group.bytes || group.size != 16 + count * 0x2f0 ||
+      w(table + index * 4) > 5777856 - 0x4f7be0 - group.size ||
+      group.bytes != table + w(table + index * 4) || w(group.bytes) != 0x545345u ||
+      w(group.bytes + 4) != count)
+    return 0;
+  for (unsigned i = 0; i < count; i++)
+    if (row.bytes == group.bytes + 16 + 0x2f0 * i)
+      return 1;
+  return 0;
+}
+
 static int em60_attack_emitter_bound(const gh_game_effects *e, const gh_effect_emitter_view *v)
 {
   if (!e || !e->native || e->native->owner != e || !v || !v->initialized || !v->payload ||
@@ -81,7 +119,7 @@ static int em60_attack_emitter_bound(const gh_game_effects *e, const gh_effect_e
       v->actor != v->selector || !v->model || !v->part || !v->record.bytes || v->record.size != 0x2f0)
     return 0;
   unsigned tag = w(v->payload + 0x18c);
-  if ((tag & 65535u) != 0xb8 || !em60_attack_count(tag >> 16))
+  if (!boss_part_count(tag))
     return 0;
   uintptr_t at = (uintptr_t)v->payload, base = (uintptr_t)e->native->emitters;
   if (at < base || at - base >= 256u * 0x260u || (at - base) % 0x260u)
@@ -90,10 +128,10 @@ static int em60_attack_emitter_bound(const gh_game_effects *e, const gh_effect_e
   return m->associated && m->initialized && !m->quiesced && m->serial == v->serial &&
          m->record == v->record.bytes && m->actor == v->actor && m->selector == v->selector &&
          m->model == v->model && m->provider_model == v->model &&
-         late_part_owner_live(&m->r203_owner, &m->source, m->provider_model, v->actor, 4) &&
+         late_part_owner_live(&m->r203_owner, &m->source, m->provider_model, v->actor, (uint16_t)tag==0xcd?7:4) &&
          m->part_index == v->record.bytes[0xbe] && m->part_index < v->model->part_count &&
          v->part == v->model->parts + m->part_index && v->part->handle == m->part_handle &&
-         em60_attack_row(e, tag >> 16, v->record);
+         boss_part_row(e, tag, v->record,m->provider_model);
 }
 static int em60_attack_esp_bound(const gh_game_effects *e, const gh_effect_esp_view *v)
 {
@@ -105,10 +143,10 @@ static int em60_attack_esp_bound(const gh_game_effects *e, const gh_effect_esp_v
     return 0;
   const esp_metadata *m = e->native->esps + (at - base) / 0x400u;
   unsigned tag = m->object_profile;
-  return (tag & 65535u) == 0xb8 && em60_attack_count(tag >> 16) && m->associated && !m->quiesced &&
+  return boss_part_count(tag) && m->associated && !m->quiesced &&
          m->serial == v->serial && m->actor == v->actor && m->selector == v->selector &&
          v->actor == v->selector && m->record.bytes == v->record.bytes && m->type == v->type &&
          v->record.bytes && v->type == v->record.bytes[0x133] &&
-         late_part_owner_live(&m->r203_owner, &m->source, m->heat_model, v->actor, 4) &&
-         em60_attack_row(e, tag >> 16, v->record) && (!m->initialized || w(v->payload + 0x23a) == tag);
+         late_part_owner_live(&m->r203_owner, &m->source, m->heat_model, v->actor, (uint16_t)tag==0xcd?7:4) &&
+         boss_part_row(e, tag, v->record,m->heat_model) && (!m->initialized || w(v->payload + 0x23a) == tag);
 }

@@ -63,6 +63,9 @@ const gh_om_object *gh_om3ae_registered_owner(const gh_actor_model *,const gh_om
 int gh_om3ae_init_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 /* Use the already registered room-weapon owner for its original virtual Init. */
 gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om_factory *,gh_om_object *);
+gh_scene_placement_status gh_om_ev7b_36e_attach(gh_om_factory *,gh_om_object *,gh_actor_model *,uint32_t *);
+gh_scene_placement_status gh_om_ev7b_36e_retire(gh_om_factory *,gh_om_object *,gh_actor_model *,gh_se_voice_engine *,uint32_t *);
+
 
 typedef struct {
     gh_om_runtime_create create;

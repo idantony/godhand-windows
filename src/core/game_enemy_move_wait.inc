@@ -150,16 +150,18 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r400_wait=registered_r400_wait(s,p);
     const int shield_wait=registered_r203_shield_wait(s,p);
     const int late_wait=late_boss_wait_owner(s,p);
+    const int r700_native_wait=r700_native_boss_wait_owner(s,p);
     if(late_wait&&dependency==0x264&&word(p+0x740))return stop(s,0x27daf0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r202_wait=r202_escort_wait(s,p);
     const int r206_recovery=registered_r206_6b_recovery(s,p);
     const int later_recovery=later_recovery_owner(s,p);
     const int known_recovery_variant =
-        r303_em78_wait || r204_md0_wait || r704_wait || later_recovery || late_wait || r202_wait || r206_recovery || r203_partner || r203_em0b ||
-        em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
-        r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery || r105 ||
-        r102_em00_6b || r102_em03_6b || em50_recovery || em27_recovery || r102_em00_6c || r102_armed_6c ||
-        r102_area11_6c || r100_armed_6c || r702_armed_6c || attached_362 || gate_em0a || west_em0a || arena || west_step ||
+        r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait || later_recovery || late_wait ||
+        r202_wait || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery ||
+        r204_carrier || r101_held || r101_em0f || r101_side_unarmed_6c || r101_em00_recovery ||
+        r101_em02_6b || r101_em03_recovery || r105 || r102_em00_6b || r102_em03_6b || em50_recovery ||
+        em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c || r100_armed_6c ||
+        r702_armed_6c || attached_362 || gate_em0a || west_em0a || arena || west_step ||
         formation_em00_6c ||
         (work->room == 0x100 && ((opening_actor && !p[0x1650]) || common_6b || stamp8_6c));
     const int shared_recovery=!known_recovery_variant&&registered_em02_em03_6b_recovery(s,p);
@@ -178,9 +180,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
         unsigned fixed_row =
-            r704_wait ? ((word(p+0x16d4)&0x20000000u)?0x3770:0x372c) :
-            later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206 ||
-                               (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207 || dependency == 0x211 || dependency == 0x226)
+            r700_native_wait ? 0x23e8
+            : r704_wait      ? ((word(p + 0x16d4) & 0x20000000u) ? 0x3770 : 0x372c)
+            : later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206 ||
+                                 (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207 ||
+                                 dependency == 0x211 || dependency == 0x226 || dependency == 0x20f)
                 ? later_recovery_row(dependency, substate6c, 0)
                 : 0;
         const size_t required =
@@ -235,7 +239,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
           return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
         /* 23BD38/23CB04: one real31CFE0 draw, four authored pairs. */
         if(r303_em78_wait)s->reaction_resource_offset=(uint16_t)(0x2084+8u*(random&3u));
-        else if(r704_wait)s->reaction_resource_offset=(uint16_t)fixed_row;
+        else if(r704_wait||r700_native_wait)s->reaction_resource_offset=(uint16_t)fixed_row;
         else if(later_recovery)s->reaction_resource_offset=(uint16_t)later_recovery_row(dependency,substate6c,random);
         else if(r400_wait||shield_wait){s->reaction_resource_offset=(uint16_t)((random&1u)?0x13e8:0x13f0);}
         else if(late_wait){
@@ -329,14 +333,16 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 /*23C348 and23D138 both pass raw t1=0 for every
                  * R506 EM13 recovery: run the actual old-SEQ release. */
                 (later_recovery && gh_r506_native_resource(&motion->b)) ||
-                (later_recovery && dependency==0x211 && gh_r605_em11_resource(&motion->b)) ||
-                r303_em78_wait || r204_md0_wait || r704_wait || (!(later_recovery && gh_enemy_mixed_is_cem00_entry(&runtime->entry->request,work->room)) &&
-                (em50_recovery || boss || (arena && r103_arena_em03(runtime->entry)) || unarmed_em00 ||
-                    em0c_6c || devil || md2_wait || exchanged_6c ||
-                    !(r200_recovery || r204_carrier || common_6b || r101_em00_recovery || r101_em02_6b ||
-                      r101_em0f || r101_side_unarmed_6c || r101_em03_recovery || r102_em00_6b ||
-                      r102_em03_6b || em50_recovery || em27_recovery || gate_em0a || r105 || stamp8_6c ||
-                      r102_em00_6c || r102_armed_6c || r102_area11_6c || arena || west_step))));
+                    (later_recovery && dependency == 0x211 && gh_r605_em11_resource(&motion->b)) ||
+                    r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait ||
+                    (!(later_recovery &&
+                       gh_enemy_mixed_is_cem00_entry(&runtime->entry->request, work->room)) &&
+                     (em50_recovery || boss || (arena && r103_arena_em03(runtime->entry)) || unarmed_em00 ||
+                      em0c_6c || devil || md2_wait || exchanged_6c ||
+                      !(r200_recovery || r204_carrier || common_6b || r101_em00_recovery || r101_em02_6b ||
+                        r101_em0f || r101_side_unarmed_6c || r101_em03_recovery || r102_em00_6b ||
+                        r102_em03_6b || em50_recovery || em27_recovery || gate_em0a || r105 || stamp8_6c ||
+                        r102_em00_6c || r102_armed_6c || r102_area11_6c || arena || west_step))));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

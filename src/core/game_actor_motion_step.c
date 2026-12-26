@@ -3,6 +3,7 @@
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_r402_short_grab.h"
+#include "game_actor_motion_r701_em26_pair.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r302_death.h"
 #include "game_enemy_late_death.h"
@@ -17,6 +18,7 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
 #include "game_actor_motion_late19_death.h"
+#include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r704_hold5e.h"
 #include "game_actor_motion_late19_recoil.h"
 #include "game_actor_motion_r702_lethal19.h"
@@ -278,12 +280,35 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const gh_actor_model *model=s->b.model;
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
+ /* 11CDA4..11CDB4 raises bit8 on PL00 0C phase5 before 157C18.
+  * Preserve the authenticated lender and the original 1024/1028 C1. */
+ if (rd(p + 0x2f4) == 0x00050c01u && s->bound && s->complete && s->sequence_valid &&
+     s->original_call.complete && s->original_call.release_previous && s->original_call.model == model &&
+     s->original_call.work == s->b.work && s->original_call.resource == s->b.resource &&
+     s->original_call.resource_bytes == s->b.resource_bytes &&
+     s->original_call.motion_offset == s->motion.offset &&
+     s->original_call.candidate_offset == s->sequence_offset &&
+     s->original_call.start_frame_bits == s->start_frame_bits &&
+     s->original_call.blend_frames == s->blend_frames && s->original_call.flags == s->flags &&
+     gh_r701_em26_pair_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,
+                                  s->blend_frames, s->flags))
+   return admitted | 8u;
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
  /*25EC50 sets434:8 before sampling the real25EA24 standing C1.
   *This death came from239184's certified escape, not a Take19 ledger. */
  if (rd(p + 0x2f4) == 0x10002u && gh_r704_hold_death_binding(&s->b) && gh_r704_hold_bound(s, 0x3988) &&
      !(s->motion.flags & 1u))
    return admitted | 8u;
+ /* 25B158 raises the same root-motion flag while sampling the native
+  * EM76 stagger. Bind it to the original MD0 pair and completed C1. */
+ if (rd(p + 0x2f4) == 0x11901u && model->root.size >= 0x1978 && model->work && model->work->room == 0x700) {
+   const gh_late_boss *boss = gh_late_take_profile(model);
+   if (boss && boss->dependency == 0x276 && s->b.resource_bytes >= 0x237c &&
+       gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 0, 1, 0) && !s->blend_frames &&
+       s->motion.offset == rd(s->b.resource + 0x2374) && s->sequence_offset == rd(s->b.resource + 0x2378) &&
+       s->motion.frames == 32 && !(s->motion.flags & 1u))
+     return admitted | 8u;
+ }
  if(gh_late19_bound_death(s))return admitted|8u;
  if(gh_r702_corpse19_bound(s))return admitted|8u;
  if(gh_r702_armed_body_bound_death(s))return admitted|8u;

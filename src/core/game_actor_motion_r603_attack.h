@@ -1,6 +1,7 @@
 #ifndef GH_R603_NATIVE_ATTACK_H
 #define GH_R603_NATIVE_ATTACK_H
 #include "game_actor_motion_r607_lighter.h"
+#include "game_actor_motion_r701_em26.h"
 #include "game_enemy_row2.h"
 static inline int gh_r603_attack_owner_mode(const gh_actor_motion_bindings *b, int retained)
 {
@@ -86,13 +87,16 @@ static inline const uint8_t *gh_r603_short_strike_record(const gh_actor_model *m
                                                          const gh_title_player_view *actor)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!m || m->b.model != model || !gh_r603_attack_owner(&m->b) ||
+  const int r700 = m && gh_r700_wave_walk_binding(&m->b) &&
+                   model->enemy_entry->request.dependency_kind == 0x20f;
+  if (!m || m->b.model != model || (!gh_r603_attack_owner(&m->b) && !r700) ||
       actor != &model->enemy_entry->object.view || !m->bound || !m->complete || !m->sequence_valid ||
       !gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2, 1, 0) ||
       gh_r607_light_word(actor->bytes + 0x2f4) != 0x00011500u || m->start_frame_bits ||
       m->blend_frames != 10 || m->flags != 2u * actor->bytes[0x17c3] ||
       m->motion.offset != gh_r607_light_word(m->b.resource + 0xdb0) ||
-      m->sequence_offset != gh_r607_light_word(m->b.resource + 0xdb4))
+      (m->sequence_offset != gh_r607_light_word(m->b.resource + 0xdb4) &&
+       !(r700 && m->sequence_offset == gh_r607_light_word(m->b.resource + 0xdb8))))
     return NULL;
   const size_t at = m->sequence_offset, n = m->b.resource_bytes;
   if (at > n || n - at < 32)

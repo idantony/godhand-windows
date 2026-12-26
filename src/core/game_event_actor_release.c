@@ -175,6 +175,13 @@ static gh_game_event_status release_associated(gh_event_actor_release *s, size_t
     // Original row deletion can leave soon-to-be-deleted children with a
     // stale guest parent. Remove only the matching native borrows before free.
     gh_actor_model *target = &s->bindings.roster->rows[index].model;
+    if (source_kind == 0x276 && s->bindings.creation->bindings.data->components->event_no == 0x7b) {
+      if (index != 3)
+        return GH_EVENT_ARGUMENT;
+      gh_game_event_status status = gh_event_actor_extra_release_ev7b_36e(extra, target, frontier);
+      if (status)
+        return status;
+    }
     if (source_kind == 0x615 || source_kind == 0x61a || source_kind == 0x625) {
         // REL 2968 deletes the row+2C accessory before deleting its body.
         // Both virtual destructors converge on 2A73C8 -> 14EA28 -> 14E5D0.

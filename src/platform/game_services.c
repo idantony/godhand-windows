@@ -3590,6 +3590,31 @@ static gh_om_object *room_registered_om(const gh_game_services *s,const gh_r100_
  return NULL;
 }
 
+/* EV7B 298F88/2990A0 repeat SearchOM at each end of the cut. */
+gh_game_event_status gh_game_services_event_r700_visibility(gh_game_services *s, int hidden, uint32_t *pc)
+{
+  if (!s || !pc)
+    return GH_EVENT_ARGUMENT;
+  *pc = hidden ? 0x298f88 : 0x2990a0;
+  if (!s->b.work || s->b.work->room != 0x700)
+    return GH_EVENT_ARGUMENT;
+  static const char *const names[] = {"k03", "tu06"};
+  for (unsigned i = 0; i < 2; i++) {
+    gh_r100_om_view view;
+    if (gh_r100_find_om_0014fd98(&s->pools, room_r100_om_view, s, names[i], &view, pc))
+      return GH_EVENT_CALLEE;
+    if (!view.bytes)
+      continue;
+    if (!room_registered_om(s, &view)) {
+      *pc = 0x14fd98;
+      return GH_EVENT_ARGUMENT;
+    }
+    uint8_t *flags = view.bytes + 0x250;
+    w32(flags, hidden ? u32(flags) | 2u : u32(flags) & ~2u);
+  }
+  return GH_EVENT_OK;
+}
+
 static gh_actor_model *room_r102_om_model(gh_game_services *s,const gh_r100_om_view *actor)
 {
  const gh_om_object *object=room_registered_om(s,actor);
@@ -10043,6 +10068,8 @@ static void room_r700_boss_intro(void *context,int32_t arg)
  if(pc&&!s->r700_frontier)s->r700_frontier=pc;
 }
 /* RELC68 watches only the two randomly selected real towers, not every OM. */
+static void room_r700_towers(void *,int32_t);
+#include "game_services_r700_second_tower.inc"
 static void room_r700_towers_body(gh_game_services *s,int32_t arg,uint32_t *pc)
 {
  uint8_t *free=s->room_state.active+0x1610;
@@ -10065,8 +10092,9 @@ static void room_r700_towers_body(gh_game_services *s,int32_t arg,uint32_t *pc)
      if(room_script_sleep(s,45,pc)||room_schedule_minus_one(s,room_r700_boss_intro,pc))return;
     }else{
      if(room_script_sleep(s,45,pc))return;
-     if(u32(saved)&0x10000000u){*pc=0x1378;return;}
-     mask&=~bit;
+     if(u32(saved)&0x10000000u){
+      if(room_schedule_minus_one(s,room_r700_second_tower,pc))return;
+     }else mask&=~bit;
     }
    }
   }
@@ -10098,7 +10126,59 @@ static void room_r700_area_task_body(gh_game_services *s,int32_t rel,uint32_t *p
  if(s->work5f8){gh_title_player_view *jacket=&s->work5f8->object.view;
   if(!jacket->bytes||jacket->size<0x2f4){*pc=0x2530;return;}w32(jacket->bytes+0x2f0,u32(jacket->bytes+0x2f0)|2u);}
  gh_soft_event_start start={0};if(room_r100_start_soft(s,&start,0,pc)||room_r100_program_se(s,0x101,pc))return;
- *pc=0x306528; /* REL259C SetEffect(1,6,NULL,NULL,-1,-1). */
+ /* REL259C preserves the actual NULL-selector room1:6 producer. */
+ gh_effect_create_call effect = {0};
+ const gh_effect_create_request request = {.bank = 1, .index = 6, .mode = -1, .selector = -1};
+ const gh_effect_create_bindings bindings = {
+     .storage = player_effect_storage(s),
+     .work = s->b.work,
+     .random = &s->b.init->random,
+     .atan_coeff = s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL};
+ if (gh_effect_create_begin(&effect, &request) || gh_game_effect_create_00306528(&effect, &bindings) ||
+     !effect.complete) {
+   *pc = effect.frontier ? effect.frontier : 0x306528;
+   return;
+ }
+ if (room_soft_end_player(s, player, pc))
+   return;
+ /* GetJacket's explicit VT+64(0) follows the player virtual call. */
+ if (!s->work5f8) {
+   *pc = 0x25c4;
+   return;
+ }
+ gh_title_player_view *jacket = &s->work5f8->object.view;
+ if (!jacket->bytes || jacket->size < 0x254 || jacket->original_vtable214 != 0x41b6a0u ||
+     u32(jacket->bytes + 0x214) != 0x41b6a0u) {
+   *pc = 0x25dc;
+   return;
+ }
+ w32(jacket->bytes + 0x250, u32(jacket->bytes + 0x250) & 0xffff7fffu);
+ /* Original DiscardWeapon and DiscardThrowObj return immediately for
+  * NULL +698/+6A0. Positive owners retain their real leaf frontier. */
+ if (u32(player->bytes + 0x698)) {
+   *pc = 0x12ac60;
+   return;
+ }
+ if (u32(player->bytes + 0x6a0)) {
+   *pc = 0x12b9f0;
+   return;
+ }
+ /*12CDD0 setPyramidIn: this is the actual PL00 mode36 publication. */
+ player->bytes[0x2f4] = 0;
+ player->bytes[0x2f5] = 0x36;
+ player->bytes[0x2f6] = player->bytes[0x2f7] = 0;
+ if (room_script_sleep(s, 90, pc) || room_r700_intro_fade(s, 10, 0, 0xff000000u, pc))
+   return;
+ while (!(gh_screen_fade_status_00307718(s->b.fade) & 4u))
+   if (room_script_sleep(s, 1, pc))
+     return;
+ gh_soft_event_end end = {0};
+ if (room_r100_end_live_soft(s, &end, pc))
+   return;
+ /* REL2694 is702, with position(0,.01,0), yaw0 and zero flags. */
+ const float destination[3] = {0, .01f, 0};
+ if (room_event_begin_jump(s, 0x702, destination, 0, 0, 0, 0, pc) && !*pc)
+   *pc = 0x2c4548;
 }
 static void room_r700_area_task(void *context,int32_t rel)
 {
@@ -10176,13 +10256,47 @@ static gh_scene_status room_r700_init(void *context,uint32_t *pc)
  }
  return GH_SCENE_OK;
 }
+/* Existing native294CA0 replay: activated non-dead EMS rows retain
+ * saved vitality and pass through the ordinary SetEm constructor. */
+static gh_door_status room_r101_restore_ems_00294ca0(gh_game_services *, uint32_t *);
+/* REL23E0 resumes only previously issued1ED8 stamps, in ascending order. */
+static int room_r700_resume_wave_23e0(gh_game_services *s, uint32_t *pc)
+{
+  if (!s->room_state.active || s->room_state.size < 0x1628) {
+    *pc = 0x23e0;
+    return 1;
+  }
+  const uint32_t issued = u32(s->room_state.active + 0x1624);
+  for (unsigned stamp = 11; stamp < 31; stamp++)
+    if ((issued & (UINT32_C(0x80000000) >> stamp)) &&
+        gh_enemy_ems_start_stamp_action_00295ce8(s->enemies, s->b.init, (uint8_t)stamp, pc))
+      return 1;
+  return 0;
+}
 static gh_scene_status room_r700_move(void *context,uint32_t *pc)
 {
  gh_game_services *s=context;
  if(!s||!pc||!s->module.bound||s->module.room!=0x700||s->module.move_offset!=0x950||
     !s->b.work||s->b.work->room!=0x700||s->r700_stage!=53||!s->r700_work.pointer)return GH_SCENE_ARGUMENT;
  *pc=0;
- if(u32((const uint8_t*)s->b.work+0x5ec)&0x20000000u){*pc=0x294ca0;return GH_SCENE_UNSUPPORTED;}
+ if (u32((const uint8_t *)s->b.work + 0x5ec) & 0x20000000u) {
+   /* REL0974..09F4: SetEmAll, resume used wave stamps, checkpoint,
+   * restart both original tasks, then acknowledge22F8's request last. */
+   if (room_r101_restore_ems_00294ca0(s, pc))
+     return GH_SCENE_CALLEE;
+   if (room_r700_resume_wave_23e0(s, pc))
+     return GH_SCENE_CALLEE;
+   if (!s->room_state.active || s->room_state.size < 8) {
+     *pc = 0x994;
+     return GH_SCENE_ARGUMENT;
+   }
+   w32(s->room_state.active + 4, u32(s->room_state.active + 4) | 0x10000000u);
+   if (room_r100_checkpoint(s, pc) || room_schedule_minus_one(s, room_r700_reinforce, pc) ||
+       room_schedule_minus_one(s, room_r700_towers, pc))
+     return GH_SCENE_CALLEE;
+   uint8_t *flags = (uint8_t *)s->b.work + 0x5ec;
+   w32(flags, u32(flags) & 0xdfffffffu);
+ }
  return GH_SCENE_OK;
 }
 
@@ -16817,7 +16931,9 @@ gh_game_event_status gh_game_services_bind_event_actor_extra(gh_game_services *s
         .creation = creation,
         .math = s->b.math_globals,
         .boot_elf = s->b.boot_elf,
-        .boot_elf_size = s->b.boot_elf_bytes
+        .boot_elf_size = s->b.boot_elf_bytes,
+        .om_factory = &s->om_factory,
+        .voices = s->b.voices
     };
     gh_game_event_status status = gh_event_actor_extra_bind(extra, &bindings);
     if (!status) s->event_actor_extra = extra;
@@ -17064,6 +17180,26 @@ gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services
 }
 
 /* Original placed-item callback 2DB978 enters the ordinary 1C24E8 pickup state. */
+gh_action_step_status gh_game_services_r700_casket_action(gh_game_services *s, void *argument, uint32_t *pc)
+{
+  if (!s || !argument || !pc || !s->om_factory.bound)
+    return GH_ACTION_STEP_ARGUMENT;
+  *pc = 0x1c20c8;
+  for (size_t i = 0; i < s->om_factory.count; i++) {
+    gh_om_object *o = s->om_factory.objects + i;
+    if (o != argument)
+      continue;
+    if (!gh_om_r700_reward_casket(o) || !o->initialization || o->initialization->stage != 4 ||
+        !o->initialization->model.ready || u32(o->view.bytes + 0x2f4) != 0x00030000u ||
+        o->view.bytes[0x674] > 1)
+      return GH_ACTION_STEP_UNSUPPORTED;
+    o->view.bytes[0x674] = 1; /* Original1C20C8 only stores this byte. */
+    *pc = 0;
+    return GH_ACTION_STEP_OK;
+  }
+  return GH_ACTION_STEP_ARGUMENT;
+}
+
 gh_action_step_status gh_game_services_r101_placed_item_action(gh_game_services *s,
  void *argument,uint32_t *frontier)
 {
@@ -17724,7 +17860,7 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
  const int r203_hold=request.bank==0x63&&request.index==0x3c&&request.mode==-1&&r->actor==&s->title_player.view&&gh_actor_motion_bound_r203_hold(model->motion_owner);
  const int r202_hold=request.bank==0xa8&&request.index==0x19&&request.mode==-1&&
     r->actor==&s->title_player.view&&gh_actor_motion_bound_r202_pair(model->motion_owner);
- const int paired_hold = ((!request.bank&&(request.index==0x59||request.index==0x5a))||
+ const int paired_hold = ((!request.bank&&(request.index==0x49||request.index==0x59||request.index==0x5a))||
     (request.bank==0xd0&&(request.index==0x46||request.index==6||request.index==0x78||request.index==0x79))||
     (request.bank==0xbd&&(request.index==0x29||request.index==0x2a))||
     (request.bank==0x72&&request.index==1)) && !request.mode &&
@@ -18524,6 +18660,13 @@ static gh_object_step_status om_spawn_positioned_item_002923e8(gh_game_services 
   drop->stage=1;
  }
  if(drop->stage==1){
+   if (kind == 0x3dc) {
+     if (s->b.work->room != 0x700 || !drop->configured || !gh_om_runtime_item_resource(item)) {
+       *frontier = 0x292644;
+       return GH_OBJSTEP_UNSUPPORTED;
+     }
+     w32(item->view.bytes + 0x560, 0x9c2); /* Before virtualInit, exactly292644. */
+   }
   int initialized=0;
   const gh_scene_placement_status status=gh_om_factory_initialize_runtime_item_001c0128(
       &s->om_factory,item,&initialized);
@@ -18695,6 +18838,30 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  const int west_prop=room==0x102&&
      (source->original_vtable214==0x425c78||source->original_vtable214==0x4237e8);
  const uint16_t source_kind=source->bytes&&source->size>=0x300?(uint16_t)(u32(source->bytes+0x2fc)>>16):0;
+ if (room == 0x700 && source_kind == 0x3dc) {
+   for (size_t i = 0; i < s->om_factory.count && i < s->om_frames_capacity; i++) {
+     gh_om_object *parent = s->om_factory.objects + i;
+     const gh_om_frame_state *frame = s->om_frames + i;
+     if (source != &parent->view)
+       continue;
+     if (!gh_om_r700_reward_casket(parent) || !frame->bound || frame->object != parent ||
+         frame->factory != &s->om_factory || frame->entry != 0x1c0378 || frame->phase != 1 ||
+         frame->om35d_activation_stage != 4 || &frame->box_item_drop != drop ||
+         u32(source->bytes + 0x2f4) != 0x000b0000u || drop->selected_kind != 0x3d2 || !drop->configured)
+       return GH_OBJSTEP_ARGUMENT;
+     gh_object_step_status status = om_spawn_dropped_item_002923e8(s, drop, source, 0x3d2, 0, frontier);
+     if (status)
+       return status;
+     gh_om_object *child = drop->create.object;
+     if (child) {
+       if (!gh_om_runtime_item_resource(child) || child->runtime_kind != 0x3d2)
+         return GH_OBJSTEP_ARGUMENT;
+       child->r700_casket_reward_parent = parent->handle;
+     }
+     return GH_OBJSTEP_OK;
+   }
+   return GH_OBJSTEP_ARGUMENT;
+ }
  const int gong=source->original_vtable214==0x425c78&&
      (room==0x104&&source_kind==0x332);
  const int cylinder=room==0x101&&(source_kind==0x30b||source_kind==0x30c)&&
@@ -18752,6 +18919,8 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     live.actor!=&entry->object||!live.move202||live.move202->enemy!=enemy||
     &live.move202->death_drop!=drop||live.move202->death_item!=kind||
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
+ if(s->b.work->room==0x700&&kind==0x3dc)
+  return gh_enemy_r700_native19_selected_drop(live.move202,enemy,kind)?1:-1;
  if((s->b.work->room==0x600&&entry->request.object_kind==0x20d&&
      gh_enemy_stage6_is_cem00_entry(&entry->request,0x600))||
     (s->b.work->room==0x702&&entry->request.object_kind==0x21e)||
@@ -18793,6 +18962,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  gh_game_services *s=context;
  if(!s||!drop||!s->b.work||!s->b.init||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
  const int registered=registered_item_death_drop(s,enemy,drop,kind);
+ const int r700_native19=registered>0&&kind==0x3dc&&s->b.work->room==0x700;
  if(registered<0){*frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;}
  /* A runtime drop can be the first OM in a room with no placed objects.
   * Validate the live EMS owner against the scene before binding its factory. */
@@ -18828,11 +18998,16 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
   *frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
  const gh_title_player_view *source=&enemy->entry.object.view;
- if(!source->alias_f0||source->bytes[0x2f4]!=2||source->bytes[0x2f5]!=2){
+ if(!source->alias_f0||(!r700_native19&&(source->bytes[0x2f4]!=2||source->bytes[0x2f5]!=2))){
   *frontier=0x2929a8;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind&&!boss_drop&&!key_drop&&!wave4_loot&&
-     !(registered&&(kind==0x3c2||kind==0x3c3||(kind==0x3c4&&s->b.work->room==0x203))),frontier);
+ if (r700_native19)
+   drop->configured = 1; /* Original authored9C2; no lottery/pity mutation. */
+ const gh_object_step_status status = om_spawn_dropped_item_002923e8(
+     s, drop, source, kind,
+     !drop->selected_kind && !r700_native19 && !boss_drop && !key_drop && !wave4_loot &&
+         !(registered && (kind == 0x3c2 || kind == 0x3c3 || (kind == 0x3c4 && s->b.work->room == 0x203))),
+     frontier);
  return !status?GH_ACTOR_MOTION_OK:status==GH_OBJSTEP_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
 }
 
@@ -18912,7 +19087,11 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   * and issues CORE DE or the transformed player's 2:C8. */
  const int d7_currency=kind==0x3d7;
  /*429AC0[3D2-3BC]->1C1478 awards3000, CORE DC/devil2:C8. */
- const int boss_currency = kind == 0x3d2 && room == 0x605;
+ const gh_om_object *r700_coin = NULL;
+ const int r700_reward = kind == 0x3d2 && room == 0x700 &&
+                         gh_om_factory_runtime_item_owner(&s->om_factory, item, 0x3d2, &r700_coin) &&
+                         r700_coin->r700_casket_reward_parent;
+ const int boss_currency = kind == 0x3d2 && (room == 0x605 || r700_reward);
  if (boss_currency) {
    const gh_om_object *owner = NULL;
    if (!gh_om_factory_runtime_item_owner(&s->om_factory, item, kind, &owner))
@@ -19659,11 +19838,14 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
             ((v->bytes[0x2f4] == 1 &&
               (v->bytes[0x2f5] == 8 || v->bytes[0x2f5] == 9 || v->bytes[0x2f5] == 0xa ||
                v->bytes[0x2f5] == 0xb ||
-               (v->bytes[0x2f5] == 0xc && s->b.work->room == 0x701) ||
+               /*129788 publishes class1/0C with the captured EMS handle.
+                *Resolve that candidate before r701_em26_player_pair below
+                *authenticates its actual registered owner/resource/MD. */
+               v->bytes[0x2f5] == 0xc ||
                ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
                v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
-               (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) ||
-               v->bytes[0x2f5] == 0x1b || v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19 ||
+               (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) || v->bytes[0x2f5] == 0x1b ||
+               v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19 ||
                (v->bytes[0x2f5] == 0x1f && s->b.work->room == 0x704))) ||
              (v->bytes[0x2f4] == 0 && v->bytes[0x2f5] == 0x39))) {
    gh_enemy_ems_live grab = {0};
@@ -19890,6 +20072,9 @@ static gh_game_services_status destroy_om(gh_game_services *s,
      !(((object->runtime_kind==0x365&&(s->b.work->room==0x202||s->b.work->room==0x206))||
         (object->runtime_kind==0x37e&&s->b.work->room==0x704&&gh_om_r704_37e_resource(object)))&&object->initialization&&
        gh_om_r202_dagger_owner(&object->initialization->model,NULL)==object)&&
+     !(object->runtime_kind==0x36e&&s->b.work->room==0x700&&object->initialization&&
+       !object->initialization->model.external_owner&&!object->initialization->model.external_parent&&
+       gh_om_ev7b_36e_resource(object))&&
      !(object->runtime_kind==0x3b1&&s->b.work->room==0x500)))){
   *frontier=request->original_entry;return GH_SERVICES_FRONTIER;
  }
@@ -19897,6 +20082,12 @@ static gh_game_services_status destroy_om(gh_game_services *s,
   int borrowed;
   /* The event clear also retires the detached child through the regular
    * object descriptor. Run the same Kill8 preflight as room teardown. */
+  if (s->b.work->room == 0x700 && !object->runtime_created && object->source.type == 0x40e &&
+      (!object->initialization ||
+       gh_effect_create_detach_ol0e_debris(&s->effects, &object->initialization->model))) {
+    *frontier = 0x305b90;
+    return GH_SERVICES_FRONTIER;
+  }
   if (object->runtime_created && object->runtime_kind == 0x3b8 && object->em11_deferred_effects &&
       gh_om3b8_prepare_deferred_retirement(object, &s->effects, frontier))
     return GH_SERVICES_FRONTIER;

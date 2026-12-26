@@ -1,4 +1,5 @@
 #include "game_event_actor_play.h"
+#include "game_om382.h"
 #include "game_actor_model_nodes.h"
 #include "game_actor_motion_step.h"
 #include "game_event_play_env.h"
@@ -101,12 +102,37 @@ static gh_game_event_status ev04_accessory_visibility(const gh_event_actor_extra
     return GH_EVENT_OK;
 }
 
+/* REL3810 -> 3B88: the attached OM36E follows its source row's visibility. */
+static gh_game_event_status ev7b_36e_visibility(const gh_event_actor_extra *extra, size_t actor,
+                                                int visible)
+{
+  if (!extra || !extra->bindings.creation || !extra->bindings.roster ||
+      extra->bindings.creation->bindings.data->components->event_no != 0x7b || actor != 3 ||
+      extra->ev7b_36e_stage != 4 || extra->bindings.roster->capacity <= 3)
+    return GH_EVENT_ARGUMENT;
+  gh_actor_model *parent = &extra->bindings.roster->rows[3].model;
+  if (!gh_event_actor_ev7b_el4d_owner(parent))
+    return GH_EVENT_ARGUMENT;
+  gh_om_object *o = extra->ev7b_36e.object;
+  if (!o)
+    return GH_EVENT_OK; /* Original NULL CreateObj result is ignored. */
+  if (!extra->ev7b_36e.complete || extra->ev7b_36e.factory != extra->bindings.om_factory ||
+      !gh_om_ev7b_36e_resource(o) || !o->initialization ||
+      o->initialization->model.external_parent != parent || o->initialization->model.external_owner != o ||
+      o->initialization->model.external_parent_index != 4)
+    return GH_EVENT_ARGUMENT;
+  uint8_t *p = o->view.bytes;
+  put(p + 0x250, visible ? word(p + 0x250) & ~0x8002u : word(p + 0x250) | 0x8002u);
+  return GH_EVENT_OK;
+}
+
 static gh_game_event_status hide_inactive(const gh_event_actor_extra *extra, size_t actor,
     uint8_t *object, const uint8_t *row) {
     put(object + 0x250, word(object + 0x250) | 0x8002u);
     const uint32_t associated = word(row + 0x30);
     if (!associated) return GH_EVENT_OK;
     const int event=extra->bindings.creation->bindings.data->components->event_no;
+    if (associated==0x36e && event==0x7b) return ev7b_36e_visibility(extra,actor,0);
     if ((associated == 0x253 || associated == 0x257) && gh_event_actor_uses_el_accessory(event))
         return ev04_accessory_visibility(extra, actor, associated, 0, 0);
     if (associated == 0x102 && gh_event_actor_el05_jacket(event,actor)) return GH_EVENT_OK;
@@ -168,6 +194,10 @@ static gh_game_event_status activate_related(gh_event_actor_play *s, gh_actor_mo
         }
     }
     if (!associated) return GH_EVENT_OK;
+    if (associated == 0x36e && data->components->event_no == 0x7b) {
+      gh_game_event_status status = ev7b_36e_visibility(extra, s->row, 1);
+      return status ? fail(s, frontier, 0x3810, 1, status) : GH_EVENT_OK;
+    }
     if (associated == 0x60d && s->row == extra->olivia_accessory.actor_index && extra->accessory_handle == extra->olivia_accessory.handle &&
         extra->accessory_handle && extra->olivia_accessory.object.view.bytes) {
         uint8_t *p = extra->olivia_accessory.object.view.bytes;

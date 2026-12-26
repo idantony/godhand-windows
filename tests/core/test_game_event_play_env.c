@@ -138,6 +138,56 @@ static void verify_camera(gh_event_link *link, const gh_event_data_prefix *prefi
     CHECK(!gh_game_camera_restore_00138d40(&init) && init.active_camera == &init.camera);
 }
 
+static gh_game_event_status visit_ev7b(void *context, uint32_t site, int *end, uint32_t *frontier,
+                                       int *relative)
+{
+  unsigned *calls = context;
+  *end = 0;
+  *relative = 0;
+  if (site == 0x296cfc) {
+    (*calls)++;
+    if (*calls == 1) {
+      *frontier = 0x14fd98;
+      return GH_EVENT_CALLEE;
+    }
+    return GH_EVENT_OK;
+  }
+  CHECK(site == 0x296d08);
+  *frontier = site;
+  return GH_EVENT_UNSUPPORTED;
+}
+
+static void check_ev7b(const gh_event_module *module, const uint8_t *elf, size_t bytes)
+{
+  gh_game_event event = {0};
+  gh_game_event_config config = {0};
+  gh_event_components parts = {0};
+  CHECK(!gh_game_event_from_elf(&event, elf, bytes));
+  CHECK(!gh_game_event_config_from_elf(&config, elf, bytes));
+  CHECK(!gh_game_event_init_environment_002975f8(&event, &config, 0x7b, elf, bytes));
+  CHECK(config.record_address == 0x3c0b14 && get(config.record + 8) == 0x298f88);
+  CHECK(!gh_event_components_bind(&parts, module, elf, bytes));
+  CHECK(!gh_event_components_construct_00297680(&parts, 0x7b));
+  gh_boot_work work = {0};
+  gh_screen_fade fade = {0};
+  gh_display_state display = {.initialized = 1, .screen_width = 512, .gs_y_origin = 1824};
+  unsigned calls = 0;
+  gh_event_play_state play = {0};
+  const gh_event_play_bindings bindings = {&event, &parts,   &config,    &work,
+                                           &fade,  &display, visit_ev7b, &calls};
+  int done = 0;
+  uint32_t pc = 0;
+  uint8_t *env = parts.components[0].bytes;
+  event.fields.state = 3;
+  CHECK(gh_event_play_00296c28(&play, &bindings, &done, &pc) == GH_EVENT_CALLEE);
+  CHECK(pc == 0x14fd98 && !done && calls == 1 && !get(env + 0x38));
+  for (unsigned i = 0; i < 2; ++i) {
+    CHECK(gh_event_play_00296c28(&play, &bindings, &done, &pc) == GH_EVENT_UNSUPPORTED);
+    CHECK(pc == 0x296d08 && !done && calls == 2 && get(env + 0x38) == 0x2990a0);
+    CHECK(!get(env + 0x30) && !get(env + 0x34));
+  }
+}
+
 int main(int argc, char **argv) {
     CHECK(argc == 2);
     gh_disc *disc = NULL;
@@ -167,6 +217,7 @@ int main(int argc, char **argv) {
         CHECK(gh_game_event_module_poll_00297428(&module, &ready) == GH_EVENT_OK);
     }
     CHECK(ready && module.loaded && module.file_bytes == 80431);
+    check_ev7b(&module, elf, elf_bytes);
     gh_event_link link = {0};
     CHECK(!gh_game_event_link_002be890(&link, &module, elf, elf_bytes));
     gh_event_components *components = &link.components;

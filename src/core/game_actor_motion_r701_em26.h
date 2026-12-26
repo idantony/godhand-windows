@@ -24,7 +24,7 @@ static inline int gh_r701_em26_resource(const gh_actor_motion_bindings *b)
 }
 /* REL1ED8 and Area9 use the same 244CF8 appearance as the next room.
  * EM76 retains its own MD2 or MD3 and its own D78/D7C pair. */
-static inline int gh_r700_wave_resource(const gh_actor_motion_bindings *b)
+static inline int gh_r700_wave_owner(const gh_actor_motion_bindings *b,int retiring)
 {
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
@@ -32,7 +32,8 @@ static inline int gh_r700_wave_resource(const gh_actor_motion_bindings *b)
       e->request.object_kind != 0x276 || e->request.appearance != 17 ||
       !gh_enemy_stage7_is_cem00_entry(&e->request, 0x700) || m != &e->initialize.model.model ||
       !m->root.bytes || m->root.bytes != e->object.view.bytes || m->root.size < 0x1898 ||
-      !gh_enemy_entry_model_has_registered_resource(m) || e->resource.kind != 0x276 ||
+      !(gh_enemy_entry_model_has_registered_resource(m) ||
+        (retiring && gh_enemy_entry_model_has_marked_resource(m))) || e->resource.kind != 0x276 ||
       !e->resource.file_extent_known || e->resource.file_extent != 5777856u ||
       e->resource.file_extent > e->resource.size || !b->resource || b->resource != e->resource.bytes ||
       b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
@@ -47,6 +48,21 @@ static inline int gh_r700_wave_resource(const gh_actor_motion_bindings *b)
          gh_r702_word(p + 0x1648) == dep && !gh_r702_word(p + 0x164c) &&
          p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == 17 &&
          p[0x1651] == e->request.entry_number;
+}
+/* Original 213310/213928/213974 walking family, owning the real wave MD. */
+static inline int gh_r700_wave_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r700_wave_owner(b, 0);
+}
+static inline int gh_r700_wave_walk_binding(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r700_wave_resource(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  return (e->request.dependency_kind == 0x20f || e->request.dependency_kind == 0x226) &&
+         !e->request.dependency_flags && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
+         !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
 }
 static inline int gh_wave_244cf8_resource(const gh_actor_motion_bindings *b)
 {
@@ -67,9 +83,14 @@ static inline int gh_wave_244cf8_issued(const gh_actor_motion *m, const gh_enemy
          m->sequence_offset == gh_r702_word(r + 0xd7c) &&
          m->sequence_offset <= e->resource.file_extent - 0x58;
 }
+/* Only226 shares21CAD4;20F goes21CAB8 to the distinct DB0 pair. */
+static inline int gh_r700_em26_attack_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r700_wave_walk_binding(b) && b->model->enemy_entry->request.dependency_kind == 0x226;
+}
 static inline int gh_r701_em26_attack_pair(const gh_actor_motion *m)
 {
-  if (!m || !gh_r701_em26_resource(&m->b) || m->blend_frames != 10 ||
+  if (!m || (!gh_r701_em26_resource(&m->b) && !gh_r700_em26_attack_resource(&m->b)) || m->blend_frames != 10 ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
   const unsigned rows[] = {0xe24, 0xe30, 0xe00, 0xdf4};
@@ -102,9 +123,29 @@ static inline unsigned gh_r700_turn_pair(const gh_actor_motion_bindings *b)
     return 0;
   }
 }
+static inline int gh_em0f_hold4f_binding(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r701_em26_resource(b) && !gh_r700_wave_walk_binding(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) && !gh_r702_word(p + 0x6ec) &&
+         !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
+}
 static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
+  if (gh_r700_wave_walk_binding(b) && (gh_r702_word(b->model->root.bytes + 0x2f4) & 0xffffu) == 0x4b00u) {
+    const uint8_t *p = b->model->root.bytes;
+    return !start && blend == 10 && !flags && !p[0x17c3] && !p[0x2f7] && p[0x2f6] <= 1 &&
+           gh_r702_pair(b, mot, seq, 0xfec);
+  }
+  if (gh_em0f_hold4f_binding(b) && (gh_r702_word(b->model->root.bytes + 0x2f4) & 0xffffu) == 0x4f00u) {
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned phase = p[0x2f6];
+    const unsigned row = phase < 2 ? 0x100c : phase < 4 ? 0xff4 : phase < 6 ? 0x1004 : 0xffc;
+    return phase <= 7 && !p[0x2f7] && !p[0x17c3] && !start && !flags && blend == (phase >= 4 ? 3u : 0u) &&
+           gh_r702_pair(b, mot, seq, row);
+  }
   if (!start && blend == 5) {
     const unsigned row = gh_r700_turn_pair(b);
     if (row && flags == 2u * b->model->root.bytes[0x17c3])
@@ -116,7 +157,26 @@ static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, siz
            flags == 2u * p[0x17c3] && mot == gh_r702_word(b->resource + 0xd78) &&
            seq == (p[0x2f6] <= 1 ? SIZE_MAX : gh_r702_word(b->resource + 0xd7c));
   }
-  if (!gh_r701_em26_resource(b) || start)
+  if (gh_r700_wave_walk_binding(b) && b->model->enemy_entry->request.dependency_kind == 0x20f) {
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
+    /*43AC50/43AEE0[20F-202] share226's fixed F94, zero RNG.*/
+    if (!start && blend == 10 && flags == 2u * p[0x17c3] && p[0x17c3] <= 1 && !p[0x2f7] && p[0x2f6] <= 1 &&
+        (state == 0x6b00u || state == 0x6c00u))
+      return gh_r702_pair(b, mot, seq, 0xf94);
+    if (!start && blend == 10 && !flags && !p[0x17c3] && !p[0x2f7] && p[0x2f6] <= 1 &&
+        (gh_r702_word(p + 0x2f4) & 0xffffu) == 0x1500u)
+      return mot == gh_r702_word(b->resource + 0xdb0) &&
+             (seq == gh_r702_word(b->resource + 0xdb4) || seq == gh_r702_word(b->resource + 0xdb8));
+    return 0;
+  }
+  if ((!gh_r701_em26_resource(b) &&
+       !(gh_r700_em26_attack_resource(b) &&
+         ((gh_r702_word(b->model->root.bytes + 0x2f4) & 0xffffu) == 0x1500u ||
+          (gh_r702_word(b->model->root.bytes + 0x2f4) & 0xffffu) == 0x6b00u ||
+          (gh_r702_word(b->model->root.bytes + 0x2f4) & 0xffffu) == 0x6c00u ||
+          (gh_r702_word(b->model->root.bytes + 0x2f4) & 0xffffu) == 0x4b00u))) ||
+      start)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned mode = gh_r702_word(p + 0x2f4) & 65535u;

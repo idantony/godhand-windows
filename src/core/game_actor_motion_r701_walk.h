@@ -106,8 +106,8 @@ static inline int gh_r701_walk_binding(const gh_actor_motion_bindings *b)
 {
   /* 20C and 24F also select paired rows at 213218 and 213830. */
   return gh_r700_em24_recovery_binding(b) || gh_r501_em17_binding(b) || gh_r605_em11_resource(b) ||
-         gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) || gh_r701_em1d_binding(b) ||
-         gh_r701_em26_resource(b) || gh_r805_arrival_row(b);
+         gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) ||          gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) ||
+         gh_r700_wave_walk_binding(b) || gh_r805_arrival_row(b);
 }
 static inline unsigned gh_r701_walk_row(uint32_t dep, unsigned state)
 {
@@ -117,6 +117,7 @@ static inline unsigned gh_r701_walk_row(uint32_t dep, unsigned state)
    *->213974 emits local6, then binds D38/D3C, not chase+8. */
   /*4352E0[211-202]->213310 selects EM11 D00 slow walk. */
   if(dep==0x211)return state==0x500?0xd00u:0;
+  if(dep==0x20f)return state==0x500?0xd00u:state==0x600?0xd10u:0;
   if(dep==0x226)return state==0x500?0xd00u:state==0x600?0xd38u:0;
   return state == 0x500   ? gh_enemy_home_row(dep, 1, 0, 0)
          : state == 0x600 ? (unsigned)gh_enemy_chase_motion_row_00213ea8(dep) + 8u
@@ -239,7 +240,8 @@ static inline int gh_r701_walk_parameters(const gh_actor_motion_bindings *b, siz
 static inline int gh_r802_step_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
-  if ((!gh_r802_take19_binding(b) && !gh_r600_reinforcement_binding(b)) || start || blend != 10)
+  if ((!gh_r802_take19_binding(b) && !gh_r700_wave_walk_binding(b) &&
+       !gh_r600_reinforcement_binding(b)) || start || blend != 10)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r701_word(p + 0x2f4) & 65535u) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2 || p[0x17c3] > 1 ||

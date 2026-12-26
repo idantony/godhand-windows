@@ -192,6 +192,172 @@ static void verify_placed_item_retirement(gh_om_factory *factory, gh_game_scene_
 
 #include "e2_heat_benefit_fixture.inc"
 #include "roulette_orb_fixture.inc"
+/* Real disc resources enter through the existing loader; no captured game
+ * bytes or private route state are compiled into this focused regression. */
+typedef struct {
+  gh_om_factory *factory;
+  gh_om_object *parent;
+  unsigned sounds, drops, collision_calls;
+  int wrong_parent;
+} casket_test;
+static gh_actor_motion_status casket_sound_test(void *context, const gh_motion_sound_request *request,
+                                                uint32_t *handle, uint32_t *pc)
+{
+  casket_test *test = context;
+  C(request->model == &test->parent->initialization->model && request->actor == &test->parent->view &&
+    !request->bank && request->program == 0xfa && !request->part);
+  C(gh_om_r700_casket_sound_request(request->model, request));
+  test->sounds++;
+  *handle = 1;
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+static gh_object_step_status casket_drop_test(void *context, gh_om_box_item_drop *drop,
+                                              const gh_title_player_view *source, uint32_t *pc)
+{
+  casket_test *test = context;
+  C(source == &test->parent->view && drop->configured && drop->selected_kind == 0x3d2);
+  C(test->parent->view.bytes[0x2f6] == 11);
+  test->drops++;
+  gh_om_object *child = NULL;
+  C(!gh_om_factory_create_0030fa98(test->factory, &drop->create, 0x3d2, UINT16_MAX, &child) && child);
+  C(gh_om_runtime_item_resource(child));
+  child->r700_casket_reward_parent = test->wrong_parent ? test->parent->handle + 1 : test->parent->handle;
+  *pc = 0;
+  return GH_OBJSTEP_OK;
+}
+static gh_object_step_status casket_collision_test(void *context, uint64_t key, uint32_t *pc)
+{
+  casket_test *test = context;
+  uint64_t expected;
+  memcpy(&expected, test->parent->view.bytes + 0x540, 8);
+  C(key == expected);
+  test->collision_calls++;
+  *pc = 0;
+  return GH_OBJSTEP_OK;
+}
+static void check_r700_casket_open(gh_disc *disc, const gh_om_factory_bindings *base,
+                                   gh_game_scene_tables *tables, gh_game_collision_solids *solids)
+{
+  size_t dc_bytes, d2_bytes;
+  uint8_t *dc = load(disc, "om/omdc.dat", &dc_bytes), *d2 = load(disc, "om/omd2.dat", &d2_bytes);
+  gh_stage_slots slots = {0};
+  gh_game_objects *resources = NULL;
+  int added;
+  C(!gh_game_objects_create(&slots, 1, &resources) && !gh_stage_slots_reset(&slots, NULL));
+  C(!gh_game_objects_add_pinned_001fece0(resources, 0x3dc, dc, dc_bytes, &added) && added);
+  C(!gh_game_objects_set_file_extent(resources, 0x3dc, dc, dc_bytes));
+  C(!gh_game_objects_add_pinned_001fece0(resources, 0x3d2, d2, d2_bytes, &added) && added);
+  C(!gh_game_objects_set_file_extent(resources, 0x3d2, d2, d2_bytes));
+  uint8_t save[GH_CORE_SAVE_BYTES] = {0};
+  for (unsigned i = 0; i < 128; i++)
+    memset(save + 0x28a + 16 * i, 0xff, 2);
+  gh_om_initializer_bindings init = *base->initializer;
+  init.save = (gh_core_save_view){save, sizeof(save)};
+  gh_om_factory_bindings bindings = *base;
+  bindings.room_objects = resources;
+  bindings.initializer = &init;
+  gh_object_resource_bindings unused = {0};
+  bindings.resources = &unused;
+  gh_boot_work *work = init.work;
+  const int16_t old_room = work->room;
+  work->room = 0x700;
+  gh_om_factory factory = {0};
+  C(!gh_om_factory_bind(&factory, &bindings, 2));
+  gh_om_runtime_create create = {0};
+  gh_om_object *parent = NULL;
+  C(!gh_om_factory_create_0030fa98(&factory, &create, 0x3dc, UINT16_MAX, &parent) && parent);
+  uint8_t *p = parent->view.bytes;
+  memcpy(p + 0x560, &(uint32_t){0x9c2}, 4);
+  int original = 0;
+  C(!gh_om_factory_initialize_runtime_item_001c0128(&factory, parent, &original) && original);
+  C(gh_om_r700_reward_casket(parent) && !w(p + 0x670) && w(p + 0x110) == 0x3fc00000u);
+  C(!gh_om_currency_item(parent, 0x700));
+  /* A matching class cannot impersonate the authored reward or another room. */
+  work->room = 0x701;
+  C(!gh_om_r700_reward_casket(parent));
+  work->room = 0x700;
+  memcpy(p + 0x560, &(uint32_t){0x3d2}, 4);
+  C(!gh_om_r700_reward_casket(parent));
+  memcpy(p + 0x560, &(uint32_t){0x9c2}, 4);
+  memcpy(p + 0x670, &(uint32_t){0x31}, 4);
+  C(!gh_om_r700_reward_casket(parent));
+  memset(p + 0x670, 0, 4);
+  parent->resource.source.generation++;
+  C(!gh_om_r700_reward_casket(parent));
+  parent->resource.source.generation--;
+  C(gh_om_r700_reward_casket(parent));
+  gh_om_frame_state frame = {0};
+  const float rate = 1;
+  casket_test test = {.factory = &factory, .parent = parent, .wrong_parent = 1};
+  gh_om_frame_runtime runtime = {.init = init.init,
+                                 .scene_tables = tables,
+                                 .canonical_rate = &rate,
+                                 .solids = solids,
+                                 .context = &test,
+                                 .break_sound = casket_sound_test,
+                                 .drop_item = casket_drop_test,
+                                 .break_collision = casket_collision_test};
+  C(!gh_om_frame_bind_runtime(&frame, &runtime));
+  const gh_object_opacity_environment env = {.init = init.init, .player_binding_known = 1};
+  C(!gh_om_frame_bind_environment(&frame, &env));
+  const gh_object_move_request request = {
+      .handle = parent->handle, .original_entry = 0x1c0378, .actor = parent->view};
+  uint32_t pc = 0;
+  /* Start at the real confirmed phaseA: a single call must not open and emit
+  * the reward in the same frame. A repeated completed call is idempotent. */
+  p[0x2f6] = 10;
+  for (unsigned frames = 0; p[0x2f6] == 10 && frames < 20; frames++) {
+    C(!gh_om_frame_move(&frame, &factory, &request, work, GH_STATIC_BINARY32_REFERENCE, &pc));
+    C(!test.sounds && !test.drops);
+    const uint8_t phase = p[0x2f6];
+    C(!gh_om_frame_move(&frame, &factory, &request, work, GH_STATIC_BINARY32_REFERENCE, &pc) &&
+      p[0x2f6] == phase);
+    C(!gh_om_frame_next_call(&frame));
+  }
+  C(p[0x2f6] == 11);
+  /* Wrong generation-bearing producer receipt must stop before phaseC.
+  * Retry resumes the drop boundary without replaying CORE FA or allocating
+  * a second child. */
+  /* Flag5 is already persisted before this isolated phaseB test. Native
+   * 1C0450 rejects an unrelated dirty-save transition; this regression is
+   * testing inheritance and the drop-boundary retry, not that producer. */
+  p[0x676] = p[0x677] = 5;
+  C(gh_om_frame_move(&frame, &factory, &request, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+        GH_OBJSTEP_ARGUMENT &&
+    pc == 0x1c1d0c);
+  C(p[0x2f6] == 11 && test.sounds == 1 && test.drops == 1 && !parent->r700_casket_pending_frame);
+  gh_om_object *child = frame.box_item_drop.create.object;
+  C(child && factory.count == 2);
+  test.wrong_parent = 0;
+  C(!gh_om_frame_move(&frame, &factory, &request, work, GH_STATIC_BINARY32_REFERENCE, &pc));
+  C(p[0x2f6] == 12 && test.sounds == 1 && test.drops == 2 && factory.count == 2 &&
+    frame.box_item_drop.create.object == child && (child->view.bytes[0x676] & 5) == 5);
+  C(!gh_om_r700_casket_sound_request(&parent->initialization->model, &frame.break_sound));
+  C(!gh_om_frame_next_call(&frame));
+  /* .18 minus .02 remains alive; .16 minus .02 crosses the .15 boundary.
+  * Collision is disabled through the real callback before either result. */
+  float alpha = .18f;
+  memcpy(p + 0x24c, &alpha, 4);
+  C(!gh_om_frame_move(&frame, &factory, &request, work, GH_STATIC_BINARY32_REFERENCE, &pc));
+  C(!p[0x2f4] && p[0x660] && p[0x675] && (w(p + 0x250) & 0x10) && test.collision_calls == 1);
+  C(!gh_om_frame_move(&frame, &factory, &request, work, GH_STATIC_BINARY32_REFERENCE, &pc) &&
+    test.collision_calls == 1);
+  C(!gh_om_frame_next_call(&frame));
+  alpha = .16f;
+  memcpy(p + 0x24c, &alpha, 4);
+  C(!gh_om_frame_move(&frame, &factory, &request, work, GH_STATIC_BINARY32_REFERENCE, &pc));
+  C(w(p + 0x2f4) == 1 && !w(p + 0x24c) && (w(p + 0x250) & 0x12) == 2 && test.collision_calls == 2);
+  C(child->registered && gh_om_runtime_item_resource(child) &&
+    child->r700_casket_reward_parent == parent->handle);
+  C(!gh_om_factory_release(&factory));
+  gh_game_objects_destroy(resources);
+  free(dc);
+  free(d2);
+  work->room = old_room;
+  puts(
+      "PASS R700 native3DC action0 certificate/open-lid/frame idempotence/3D2 producer receipt retry/captured sound witness/fade boundary");
+}
 static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bindings *base,
  gh_game_scene_tables *tables,gh_game_collision_solids *solids,uint16_t kind,int16_t room)
 {
@@ -1684,6 +1850,7 @@ int main(int argc,char**argv){C(argc==3||argc==4);check_gold_queue();check_carry
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e1,0x101);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e0,0x101);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3de,0x101);
+ check_r700_casket_open(d,&b,&tables,&solids);
  /* Actual CreateObj and 1C0128 dispatch on the registered runtime kind. */
  const struct {uint16_t room,kind;const char *path;uint32_t scale;} drops[]={
   {0x101,0x3c1,"om/omc1.dat",0x3f800000},

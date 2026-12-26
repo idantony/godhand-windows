@@ -227,6 +227,7 @@ gh_scene_at_status gh_game_services_r105_jump_offer(void *,
  const gh_scene_at_task_request *,uint32_t *frontier);
 gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services *,unsigned,uint32_t *);
 gh_action_step_status gh_game_services_r101_placed_item_action(gh_game_services *,void *,uint32_t *);
+gh_action_step_status gh_game_services_r700_casket_action(gh_game_services *,void *,uint32_t *);
 gh_action_step_status gh_game_services_player_grenade_action_002dba88(gh_game_services *,void *,uint32_t *);
 gh_action_step_status gh_game_services_player_pickup_action_002dbe08(gh_game_services *,void *,uint32_t *);
 gh_action_step_status gh_game_services_player_raised_pickup_action_002dc078(gh_game_services *,void *,uint32_t *);
@@ -310,6 +311,7 @@ gh_scene_step_status gh_game_services_task_status(gh_game_services *,uint32_t *f
 /* Actual12C418 on SAME player/model/motion, with one invocation cursor. */
 gh_game_event_status gh_game_services_event_return_0031c7e0(gh_game_services *,
  const gh_game_event *, uint32_t *frontier);
+gh_game_event_status gh_game_services_event_r700_visibility(gh_game_services *s,int hidden,uint32_t *pc);
 gh_game_event_status gh_game_services_event_player_clear(gh_game_services *,const gh_event_clear_bindings *,uint32_t *frontier);
 /* Native continuation/cache metadata only, after original state5 chooses the
  * next Main2/3 visit. Actual room allocations expire later at2A6210. */

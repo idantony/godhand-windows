@@ -63,7 +63,7 @@ static void middle_case(gh_game_cockpit *c, gh_id_state *manager, gh_boot_work *
                         gh_heap *heap, gh_room_state *room, unsigned kind, unsigned texture, uint32_t top,
                         uint32_t bottom)
 {
-  w->room = kind == 0x21f ? 0x703 : 0x804;
+  w->room = kind == 0x21f ? 0x703 : kind == 0x276 ? 0x700 : 0x804;
   T(!gh_game_cockpit_load_middle_boss_0013f330(c, manager, dvd, heap));
   uint8_t *raw = calloc(1, 0x1980);
   T(raw);
@@ -92,8 +92,8 @@ static void middle_case(gh_game_cockpit *c, gh_id_state *manager, gh_boot_work *
     c->middle_boss_names[0].source.bytes == expected.source.bytes &&
     c->middle_boss_names[0].source.offset == expected.source.offset &&
     c->middle_boss_names[0].source.size == expected.source.size);
-  T(u32(c->fields + 0x2198) == 0x3f200000u && u32(c->fields + 0x219c) == top &&
-    u32(c->fields + 0x21a0) == 0x3f300000u && u32(c->fields + 0x21a4) == bottom);
+  T(u32(c->fields + 0x2198) == (kind == 0x276 ? 0x3f420c4au : 0x3f200000u) && u32(c->fields + 0x219c) == top &&
+    u32(c->fields + 0x21a0) == (kind == 0x276 ? 0x3f500000u : 0x3f300000u) && u32(c->fields + 0x21a4) == bottom);
   /* Exercise the actual writer and ID layout for longer than s4140.
    *The caller keeps its rounding mode and preexisting sticky exception. */
   hp16(raw + 0x54a, 0);
@@ -174,6 +174,7 @@ int main(int argc, char **argv)
   gh_room_state room = {.active = active, .size = sizeof(active)};
   middle_case(c, manager, &work, &dvd, heap, &room, 0x21f, 0x13, 0x3e8f5c29, 0x3e99db23);
   middle_case(c, manager, &work, &dvd, heap, &room, 0x279, 0x18, 0x3f65a1cb, 0x3f6ef9db);
+  middle_case(c, manager, &work, &dvd, heap, &room, 0x276, 0x15, 0x3e1eb852, 0x3e2f9db2);
   /* Two forgotten native owners compact in order without retaining a
   * freed actor or transferring a tombstone to an unrelated slot. */
   T(!gh_game_cockpit_load_middle_boss_0013f330(c, manager, &dvd, heap));

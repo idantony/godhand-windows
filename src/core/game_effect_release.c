@@ -89,7 +89,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
       profile==0x002900bdu||profile==0x002a00bdu||
       profile==0x004600d0u||profile==0x000600d0u||profile==0x007800d0u||profile==0x007900d0u||
       profile==0x005d0058u||profile==0x005f0058u||profile==0x00390000u||
-      profile==0x00240000u||(emitter&&profile==0x00420000u)));
+      profile==0x00240000u||profile==0x00490000u||(emitter&&profile==0x00420000u)));
   /* These authored mode-0 strikes can remain on the boss after the motion ends. */
   const int boss_strike=kind==0&&(profile==0x002c0058u||profile==0x00320058u||
       profile==0x00340058u||profile==0x004f0058u)&&
@@ -268,6 +268,62 @@ gh_effect_status gh_effect_r702_kill_00306168(const gh_effect_release_bindings *
   return GH_EFFECT_OK;
 }
 
+/* REL1954 KillEffect(1,2,2), only the original R700 room2 EST.
+ * Keep original increasing ESP pause and deferred emitter-stop semantics. */
+gh_effect_status gh_effect_r700_second_kill_00306168(const gh_effect_release_bindings *b,
+                                                     unsigned *next_esp, uint32_t *f)
+{
+  if (!b || !b->effects || !b->effects->ready || !next_esp || *next_esp > 1024 || !f || !b->esp ||
+      b->esp_bytes < 0x100180 || !b->emitters || b->emitter_bytes < 0x26060)
+    return GH_EFFECT_ARGUMENT;
+  *f = 0x306168;
+  gh_effect_view est;
+  if (gh_effect_est_at_00306030(b->effects, 1, 2, &est) || !est.bytes || est.size != 16 + 8 * 0x2f0 ||
+      rd(est.bytes) != 0x545345u || rd(est.bytes + 4) != 8)
+    return GH_EFFECT_UNSUPPORTED;
+  uint64_t hash = UINT64_C(0xcbf29ce484222325);
+  for (size_t k = 0; k < est.size; k++)
+    hash = (hash ^ est.bytes[k]) * UINT64_C(0x100000001b3);
+  if (hash != UINT64_C(0xc188a5bdea10ed92))
+    return GH_EFFECT_UNSUPPORTED;
+  for (; *next_esp < 1024; (*next_esp)++) {
+    const unsigned i = *next_esp;
+    const uint8_t *p = b->esp + i * 0x400;
+    if (!live(b->esp + 0x100000, 0x80, i) || rd(p + 0x23a) != 0x20001u)
+      continue;
+    gh_effect_esp_view v;
+    if (gh_effect_create_esp_at(b->effects, i, &v) || v.actor || v.selector || v.record.size != 0x2f0)
+      return GH_EFFECT_UNSUPPORTED;
+    unsigned row;
+    for (row = 0; row < 8; row++)
+      if (v.record.bytes == est.bytes + 16 + row * 0x2f0)
+        break;
+    if (row == 8)
+      return GH_EFFECT_UNSUPPORTED;
+    gh_effect_status status = gh_effect_create_esp_pause_002fbe50(b->effects, i, v.serial, f);
+    if (status)
+      return status;
+  }
+  for (unsigned i = 0; i < 256; i++) {
+    uint8_t *p = b->emitters + i * 0x260;
+    if (!live(b->emitters + 0x26000, 0x20, i) || rd(p + 0x18c) != 0x20001u)
+      continue;
+    gh_effect_emitter_view v;
+    if (gh_effect_create_emitter_at(b->effects, i, &v) || v.actor || v.selector || v.record.size != 0x2f0)
+      return GH_EFFECT_UNSUPPORTED;
+    unsigned row;
+    for (row = 0; row < 8; row++)
+      if (v.record.bytes == est.bytes + 16 + row * 0x2f0)
+        break;
+    if (row == 8)
+      return GH_EFFECT_UNSUPPORTED;
+    uint32_t flags = rd(p + 0x114) | 0x40000000u;
+    memcpy(p + 0x114, &flags, 4);
+  }
+  *next_esp = 0;
+  *f = 0;
+  return GH_EFFECT_OK;
+}
 gh_effect_status gh_effect_r806_kill_00306168(const gh_effect_release_bindings*b,unsigned*next_esp,uint32_t*f)
 {
  if(!b||!b->effects||!b->effects->ready||!next_esp||*next_esp>1024||!f||

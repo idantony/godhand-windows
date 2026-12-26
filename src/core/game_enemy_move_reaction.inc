@@ -1533,6 +1533,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const gh_hitarea_object *body=&runtime->hitareas->units[0];
     uint32_t pc=0;
     const int triangle=s->pending_ai_pc==0x24da80;
+    const int native_front_take=triangle&&r700_native_front_take_owner(s,p);
     /* Reject a corrupt issued540 before a false rear predicate can route
      * the same native call to an unrelated historical short-rear gate. */
     if(triangle&&s->enemy&&owner->request.object_kind==0x204&&
@@ -1628,7 +1629,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
        (word(p+0x17b4)==6||word(p+0x17ac)==half(p+0x54a)+6u)&&!strong_front)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int triangle_wait =
-        em2c_front || em52_strong || strong_front ||
+        native_front_take || em2c_front || em52_strong || strong_front ||
         (triangle &&
          (registered_default_standing_reaction(s, p) || registered_default_triangle_rear(s, p))) ||
         card_amplified_recovery || em0a_reaction || boss_triangle || r200 || side_heat_finish ||
@@ -1756,7 +1757,7 @@ resume_drop:
                 s->wait_resource=owner->resource.source;
             }
             uint32_t random=0;
-            if((!devil||!triangle)&&gh_game_mt_next_0030f348(&init->random,&random))
+            if(!native_front_take&&(!devil||!triangle)&&gh_game_mt_next_0030f348(&init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* The MD4 selection is consumed even when +6EC overrides it.
              * 24C3C8 draws a second variant; 24DA80 fixes the pair to 784. */
@@ -1764,7 +1765,8 @@ resume_drop:
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
              * the fixed stronger pair without consuming a selection draw. */
-            if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
+            if(native_front_take)s->reaction_resource_offset=0x2364;
+            else if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
             /* 43DB54 -> 24C978 selects the two MD2 front reactions. */
             else if(escort_hit)s->reaction_resource_offset=(random&1u)?0x1688:0x1680;
             else if(registered_em0a_square||r202_square||(r104&&!triangle)){

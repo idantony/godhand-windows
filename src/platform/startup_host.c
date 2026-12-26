@@ -1041,6 +1041,17 @@ static gh_game_event_status event_play_visit(void *context, uint32_t site, int *
     *frontier = 0;
     *relative = 1;
     switch (site) {
+    case 0x296cfc:
+    case 0x296ff4: {
+      gh_event_component_view env;
+      if (components->event_no != 0x7b || gh_event_component_at(components, 0, &env) || !env.bytes ||
+          env.size != 0x44)
+        return GH_EVENT_UNSUPPORTED;
+      if (site == 0x296ff4 && memcmp(env.bytes + 0x38, "\xa0\x90\x29\x00", 4))
+        return GH_EVENT_UNSUPPORTED;
+      *relative = 0;
+      return gh_game_services_event_r700_visibility(host->services, site == 0x296cfc, frontier);
+    }
     case 0x296ef0: {
         const gh_event_quit_bindings bindings = {
             .event = &host->event, .components = components, .work = &host->work,
@@ -2289,6 +2300,7 @@ static gh_action_step_status room_r101_action(void *context,uint32_t entry,void 
     if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(h->services,argument,frontier);
     if(entry==0x2dc078)return gh_game_services_player_raised_pickup_action_002dc078(h->services,argument,frontier);
     if(entry==0x2db978)return gh_game_services_r101_placed_item_action(h->services,argument,frontier);
+    if(entry==0x1c20c8)return gh_game_services_r700_casket_action(h->services,argument,frontier);
     if(entry==0x2dba88)return gh_game_services_player_grenade_action_002dba88(h->services,argument,frontier);
     if(entry==0x2dc1d0)return gh_game_services_player_interact_action_002dc1d0(h->services,argument,frontier);
     if(entry==0x2c2138)return gh_game_services_r101_gate_action(h->services,argument,frontier);
@@ -2348,6 +2360,8 @@ static gh_action_step_status room_r600_action(void *context,uint32_t entry,void 
 static gh_action_step_status room_r700_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
 {
     gh_startup_host *h=context;
+    /* Original1C20C8 belongs to the real casket rather than an AT unit. */
+    if(entry==0x1c20c8)return gh_game_services_r700_casket_action(h->services,argument,frontier);
     return gh_game_services_r700_area_action(h->services,entry,argument,frontier);
 }
 

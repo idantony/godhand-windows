@@ -218,7 +218,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int em00_family=dependency==0x200||em27||(gh_r702_plain_binding(&motion->b)&&registered_unarmed_em00_choice_owner(s,p));
     const int boss=r103_arena_boss(runtime->entry);
     const int em14=boss&&dependency==0x214;
-    const int em0f=(s->enemy&&r101_arena_em0f(s->enemy))&&s->pending_ai_pc==0x21a538&&!p[0x2f7];
+    const int em0f=((s->enemy&&r101_arena_em0f(s->enemy))||r700_em0f_attack_owner(s,p))&&s->pending_ai_pc==0x21a538&&!p[0x2f7];
     const int r104=(s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7]&&
         gh_enemy203_is_r104_entry(&runtime->entry->request,work->room))||r202_melee_owner(s,p,0x15);
     const int mixed_melee=mixed_attack_owner(s,p);

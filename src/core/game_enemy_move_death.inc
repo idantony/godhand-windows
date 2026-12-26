@@ -889,14 +889,18 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
-                 r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
-                 r203_retained_drop(s, p, item) ||
-                 (item == 0x3c3 &&
-                  (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||
-                   r803_retained_currency(s, p) || r101_arena_em27(s->enemy->b.entry.work, p) ||
-                   exchanged_authored_currency(s->enemy))) ||
-                 (r103_arena_boss(&s->enemy->entry) && item == (stamp == 0 ? 0x3d1u : 0x3d7u))) {
+        else if (item == 0x9c2 && r700_native19_owner(s, p)) {
+          /* Original292048:9C2 maps to3DC before the actual factory. */
+          s->death_item = 0x3dc;
+          s->death_fade_phase = DEATH_DROP_AUTHORED;
+        } else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
+                   r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
+                   r203_retained_drop(s, p, item) ||
+                   (item == 0x3c3 &&
+                    (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||
+                     r803_retained_currency(s, p) || r101_arena_em27(s->enemy->b.entry.work, p) ||
+                     exchanged_authored_currency(s->enemy))) ||
+                   (r103_arena_boss(&s->enemy->entry) && item == (stamp == 0 ? 0x3d1u : 0x3d7u))) {
           s->death_item = (uint16_t)item;
           s->death_fade_phase = DEATH_DROP_AUTHORED;
         } else
@@ -1175,7 +1179,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
          * Only the ordinary placed-enemy, non-transforming exit is covered. */
         const int fell_out = p[0x2f7] == 1 && !special && !retained_boss && enemy &&
                              half(p + 0x640) != 0xff && half(p + 0x2f4) == 0x202 && !positive_hp(p) &&
-                             (gh_enemy_r600_void_death(&entry->initialize.model.model) ||
+                             (r700_native19_owner(s,p) || gh_enemy_r600_void_death(&entry->initialize.model.model) ||
                               gh_enemy_r600_wall_timeout_death(&entry->initialize.model.model));
         if ((p[0x2f7] && !fell_out) || number(word(p + 0x770)) != 0)
           return stop(s, 0x25f1f0, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1333,6 +1337,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
  * same registered MD owner after releasing the previous motion. */
 static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r700_native19_owner(s,p)&&half(p+0x2f4)==0x202)return 1;
     if(r802_body_default_death_owner(s,p))return 1;
     if(!s->enemy||!registered_motion(&s->runtime)||!p||positive_hp(p)||p[0x2f7])return 0;
     const gh_enemy_entry *entry=s->runtime.entry;

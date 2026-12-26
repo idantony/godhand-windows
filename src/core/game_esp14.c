@@ -1109,8 +1109,12 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     const int r702=gh_effect_r702_wave_emitter_is_bound(effects,v);
     const int em30=gh_enemy3031_em30_emitter_bound(effects,v);
     const int ship=gh_effect_r501_ship_root_emitter_is_bound(effects,v);
-    if((!wall&&!fade&&!em6a&&!ev22&&!ev33&&!r702&&!em30&&!ship)||(scale!=1.0f&&!em6a&&!r702&&!em30)||
-       ((em6a||r702||em30)&&scale!=number(word(v->payload+0x1e0))))return GH_EFFECT_UNSUPPORTED;
+    const int em76 = (tag == 0x1200cdu || tag == 0x1800cdu) && v->record.bytes && !v->record.bytes[0x133] &&
+                     gh_effect_em03_emitter_is_bound(effects, v);
+    if ((!wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76) ||
+        (scale != 1.0f && !em6a && !r702 && !em30 && !em76) ||
+        ((em6a || r702 || em30 || em76) && scale != number(word(v->payload + 0x1e0))))
+      return GH_EFFECT_UNSUPPORTED;
     return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
 
@@ -1207,6 +1211,8 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         word(v->payload+0x10c)==0x24ffu+(word(v->payload+0x23a)>>16)&&
         gh_effect_final_radial_bound(effects,word(v->payload+0x23a),v->record,v->actor,v->selector);
     int supported = gh_effect_r501_ship_esp_is_bound(effects, v) ||
+                    (!v->type&&(word(v->payload+0x23a)&65535u)==0xcd&&
+                     gh_effect_em03_esp_is_bound(effects,v)) ||
                     gh_effect_em30_esp_is_bound(effects, v) ||
                     gh_effect_r702_wave_esp_is_bound(effects, v) || ev33 || ev21 || ev29 || ev22 || em6a ||
                     v->type == 0x14 || trail || collateral || roulette || wall || fade || event_spark ||

@@ -691,10 +691,11 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
  if(projected){
     const int event=gh_effect_event_attached_child_is_bound(s->b.storage.effects,v);
     const int world_warp=gh_effect_event_ev14_warp_bound(s->b.storage.effects,v);
-    if(p[0x2e2]!=(world_warp?v->record.bytes[0x18e]:event?1:0)||(!v->actor&&!world_warp)||(!event&&!world_warp&&!gh_effect_attack_esp_is_bound(s->b.storage.effects,v)&&
-       !gh_effect_player_attachment_esp_is_bound(s->b.storage.effects,v)&&
-       !gh_effect_devil_esp_is_bound(s->b.storage.effects,v)))
-       return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
+    if (p[0x2e2] != ((world_warp || event) ? v->record.bytes[0x18e] : 0) || (!v->actor && !world_warp) ||
+        (!event && !world_warp && !gh_effect_attack_esp_is_bound(s->b.storage.effects, v) &&
+         !gh_effect_player_attachment_esp_is_bound(s->b.storage.effects, v) &&
+         !gh_effect_devil_esp_is_bound(s->b.storage.effects, v)))
+      return fail(s, 0x2f02b8, GH_EFFECT_UNSUPPORTED);
     if(v->actor&&!(flags&0x80u)&&(word(v->actor->bytes+0x250)&2u))return GH_EFFECT_OK;
     const gh_effect_sprite_camera camera={s->b.camera,s->b.init,d,s->b.policy,s->b.cvt_policy};
     uint32_t frontier=0;

@@ -223,6 +223,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
       gh_effect_r501_ship_root_emitter_is_bound(c->b.storage.effects, emitter) ||
       gh_enemy3031_em30_emitter_bound(c->b.storage.effects, emitter) ||
       gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter) || ev22_radial ||
+      (!r[0x133]&&h(source+0x18c)==0xcd&&gh_effect_em03_emitter_is_bound(c->b.storage.effects,emitter)) ||
       gh_effect_final_radial_bound(c->b.storage.effects, w(source + 0x18c), emitter->record, emitter->actor,
                                    emitter->selector) ||
       (w(source + 0x18c) == 0x00010058u && part == 0) || (w(source + 0x18c) == 0x003d0058u && part >= 0) ||

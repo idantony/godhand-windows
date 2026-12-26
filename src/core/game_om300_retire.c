@@ -61,7 +61,7 @@ static int r101_currency_item(const gh_om_object *actor)
 
 static int weapon_destructor(uint32_t kind)
 {
- return kind==0x3b8||kind==0x363||kind==0x365||kind==0x37e||kind==0x3b1||kind==0x376||gh_om_placed_weapon_kind(kind);
+ return kind==0x36e||kind==0x3b8||kind==0x363||kind==0x365||kind==0x37e||kind==0x3b1||kind==0x376||gh_om_placed_weapon_kind(kind);
 }
 
 static uint32_t class_vtable(const gh_om_object *actor)
@@ -440,7 +440,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x430:return 0x182908;
  case 0x357:return 0x1a8930;
  case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return 0x1c00c8;
- case 0x3b8:case 0x363:case 0x365:case 0x37e:case 0x3b1:case 0x376:case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x1c91b0;
+ case 0x36e:case 0x3b8:case 0x363:case 0x365:case 0x37e:case 0x3b1:case 0x376:case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x1c91b0;
  case 0x364:return 0x1b0d30;
  case 0x3bb:return 0x1b8140;
  case 0x3bd:return 0x1b87f0;
@@ -1266,7 +1266,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
        om_kind(object) != 0x40d && om_kind(object) != 0x41d && om_kind(object) != 0x424 &&
        om_kind(object) != 0x35a && om_kind(object) != 0x40c && om_kind(object) != 0x359 &&
        om_kind(object) != 0x35c && om_kind(object) != 0x371 && om_kind(object) != 0x34f &&
-       om_kind(object) != 0x363 && om_kind(object) != 0x365 && om_kind(object) != 0x37e &&
+       om_kind(object) != 0x36e && om_kind(object) != 0x363 && om_kind(object) != 0x365 && om_kind(object) != 0x37e &&
        om_kind(object) != 0x3b8 && om_kind(object) != 0x3b0 && om_kind(object) != 0x3b1 &&
        om_kind(object) != 0x376 && om_kind(object) != 0x382 && om_kind(object) != 0x3b4 &&
        om_kind(object) != 0x3b5 && om_kind(object) != 0x3b2 && om_kind(object) != 0x427 &&

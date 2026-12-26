@@ -2469,6 +2469,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_boot_work *work=entry->b.work;
     const uint32_t dependency=word(p+0x564);
+    if(dependency==0x276&&work->room==0x700&&half(p+0x2f4)==0x1901)
+        return advance_r700_native19_0025b158(s,p);
     /* An old R102 placement gate must not mask a rejected issued Square
      * certificate. Only the new phase-zero Give7/0101 entry is affected. */
     const gh_hitarea_object *body=s->runtime.hitareas?&s->runtime.hitareas->units[0]:NULL;
@@ -2559,6 +2561,9 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->state1_phase&&p[0x2f5]==0x1d&&p[0x2f7]==1&&registered_em00_motion_owner(s,p)&&
        !registered_em00_escape_counter_owner(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int native_front_take=r700_native_front_take_owner(s,p);
+    if(native_front_take&&!s->state1_phase&&p[0x2f6]==1)
+        s->reaction_resource_offset=0x2364;
     const int regular=!s->state1_phase&&!wait&&!transformed;
     const int stun=regular&&registered_stun_motion(s,p);
     const int swing_recoil=regular&&(registered_md1_swing_recoil(s,p)||registered_north_wall_motion(s,p));
@@ -2723,6 +2728,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               registered_em27_strong_front(s, p) || registered_em27_airborne(s, p) || stun ||
               registered_md2_knockdown(s, p) || registered_default_square_reaction(s, p) ||
               registered_em00_shockwave_recoil(s, p) || registered_em0a_heavy_recoil(s, p) ||
+              native_front_take ||
               registered_em0a_front_reaction(s, p) || stamp8_square || om307_fall || om307_landing ||
               west_recoil || registered_arena_wall_motion(s, p) || registered_r104_wall_motion(s, p) ||
               devil || r104 || r200_shockwave || r101_box || r101_wave || scenery || gate_guard_stun ||

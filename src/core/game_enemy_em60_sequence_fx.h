@@ -3,6 +3,7 @@
 #include "game_actor_motion_em08_em60_melee.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include <string.h>
+#include "game_enemy_late_boss.h"
 static inline uint32_t gh_em60_fx_word(const uint8_t *p)
 {
   uint32_t v;
@@ -58,6 +59,43 @@ static inline const uint8_t *gh_em60_melee_sequence_attach_record(const gh_actor
   const uint8_t *fx = seq + pos;
   return !gh_em60_fx_word(fx) && !gh_em60_fx_half(fx + 4) && !fx[6] && fx[7] == 0xb8 && fx[8] == member &&
                  fx[9] == 0xff && fx[10] == 7 && !fx[11]
+             ? fx
+             : NULL;
+}
+/* EM76's own MD0 publishes a single CD attachment on frame zero.
+ * Retain the authored index through the player hit and both charge clips. */
+static inline const uint8_t *gh_em76_sequence_attach_record(const gh_actor_model *model,
+                                                            const gh_title_player_view *actor)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_late_boss *b = e && model->work ? gh_late_boss_placement(&e->request, model->work->room) : NULL;
+  if (!b || b->dependency != 0x276 || !m || actor != &e->object.view || model->work->room != 0x700 ||
+      m->b.model != model || !gh_enemy_entry_model_has_registered_resource(model) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->b.resource_bytes != 5777856u ||
+      actor->size < 0x1978 || gh_em60_fx_word(actor->bytes + 0x564) != 0x276 ||
+      e->initialize.model.occurrence)
+    return NULL;
+  const unsigned state = gh_em60_fx_word(actor->bytes + 0x2f4);
+  const unsigned row = state == 0x11901   ? 0x2374
+                       : state == 0x18a00 ? 0x23d8
+                       : state == 0x38a00 ? 0x23e0
+                                          : 0;
+  const uint8_t *r = m->b.resource;
+  if (!row || m->blend_frames != (row == 0x23d8 ? 3 : 0) || m->motion.offset != gh_em60_fx_word(r + row) ||
+      m->sequence_offset != gh_em60_fx_word(r + row + 4) || m->sequence_offset > m->b.resource_bytes - 32)
+    return NULL;
+  const uint8_t *seq = r + m->sequence_offset;
+  const unsigned pos = gh_em60_fx_half(seq + 0x14);
+  if (seq[0x1c] != 1 || gh_em60_fx_half(seq + 0x16) != 1 || pos < 32 ||
+      pos > m->b.resource_bytes - m->sequence_offset - 12)
+    return NULL;
+  const uint8_t *fx = seq + pos;
+  return !gh_em60_fx_word(fx) && !gh_em60_fx_half(fx + 4) && !fx[6] && fx[7] == 0xcd &&
+                 fx[8] == (row == 0x2374   ? 0x12
+                           : row == 0x23d8 ? 0x17
+                                           : 0x18) &&
+                 fx[9] == 255 && fx[10] == 7 && !fx[11]
              ? fx
              : NULL;
 }

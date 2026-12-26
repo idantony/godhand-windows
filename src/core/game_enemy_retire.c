@@ -616,7 +616,9 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
             ((kind == 0x21f && entry.enemy202->entry.b.work->room == 0x703 &&
               gh_enemy_stage7_is_cem00_entry(&entry.enemy202->entry.request, 0x703)) ||
              (kind == 0x279 && entry.enemy202->entry.b.work->room == 0x804 &&
-              gh_late_boss_placement(&entry.enemy202->entry.request, 0x804))))
+              gh_late_boss_placement(&entry.enemy202->entry.request, 0x804)) ||
+             (kind == 0x276 && entry.enemy202->entry.b.work->room == 0x700 &&
+              gh_late_boss_placement(&entry.enemy202->entry.request, 0x700))))
           gh_game_cockpit_forget_middle_boss(entry.enemy202->b.cockpit, view);
         put(bytes+0x214,0x44ae28);
         put(bytes+0x214,0x41ebe8);

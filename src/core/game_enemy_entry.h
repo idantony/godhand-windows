@@ -36,6 +36,7 @@ int gh_enemy_entry_model_has_r600_death_tail_resource(const gh_actor_model *);
 int gh_enemy_entry_model_has_r501_death_tail_resource(const gh_actor_model *);
 /* Same-Move final R400 death tail after original object mark-bit consumption. */
 int gh_enemy_entry_model_has_r400_death_tail_resource(const gh_actor_model *);
+int gh_enemy_entry_model_has_r700_death_tail_resource(const gh_actor_model *);
 int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *);
 int gh_enemy_entry_model_has_r702_death_tail_resource(const gh_actor_model *);
 int gh_enemy_entry_model_has_r802_death_tail_resource(const gh_actor_model *);

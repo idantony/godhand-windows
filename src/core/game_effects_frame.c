@@ -271,6 +271,8 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
                        gh_effect_ev6b_world_ring_bound(effects, profile, w(p + 0x110), current->record);
  const int ev32_free=gh_effect_ev32_free_class2_bound(effects,current);
  const int r704_ring=gh_effect_r704_split_class2_emitter_bound(effects,current);
+ const int r700_ring=room==0x700&&!current->actor&&!current->selector&&!current->model&&!current->part&&
+     w(p+0x110)==UINT32_MAX&&(profile&0xffffu)==1&&gh_effect_r700_tower_ring(effects,current->record,profile>>16);
  const int r702_ring =
      room == 0x702 && !current->actor && !current->selector && !current->model && !current->part &&
      w(p + 0x110) == UINT32_MAX &&
@@ -306,7 +308,7 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
      (!room_free_radial && !ev6b_ring && !r506_ring && !radial_configuration && !r704_ring &&
       r[0xbd] > 1) ||
      (!ev6b_ring && !radial_configuration && !r704_ring && !small && !ambient_radial && r[0xbc] < 9) ||
-     (!ambient_radial && !ev32_free && !r702_ring && r[0xbc] > 16 &&
+     (!ambient_radial && !ev32_free && !r700_ring && !r702_ring && r[0xbc] > 16 &&
       !(radial_configuration && profile == 0x120006u && w(r + 0xbc) == 0x612u && r[0x133] == 0x1a)) ||
      w(r + 0x258) || ((w(r) & 0x10000u) && !radial_configuration) || w(r + 0x1c0) != 0x3f800000u ||
      w(r + 0x1c4) || w(r + 0x1c8) || w(r + 0x1cc) || w(p + 0x11c) || w(p + 0x120) || w(p + 0x124) ||

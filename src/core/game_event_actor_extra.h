@@ -7,6 +7,8 @@
 #include "game_actor_external_parent.h"
 #include "game_math_globals.h"
 #include "game_player_springs.h"
+#include "game_om_factory.h"
+#include "se_voice.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,6 +30,8 @@ typedef struct {
     gh_event_actor_roster *roster;
     const gh_event_actor_create *creation;
     const gh_game_math_globals *math;
+    gh_om_factory *om_factory;
+    gh_se_voice_engine *voices;
     const void *boot_elf;
     size_t boot_elf_size;
 } gh_event_actor_extra_bindings;
@@ -55,7 +59,14 @@ typedef struct {
     uint8_t el05_stage;
     gh_actor_model *jacket_parent;
     gh_game_player_child *el03_jacket; /* EL03 row+38, borrowed GetJacket identity. */
+    gh_om_runtime_create ev7b_36e;
+    uint8_t ev7b_36e_stage;
 } gh_event_actor_extra;
+
+/* Registered native EL4D body; its event source identity is EM76. */
+const gh_event_actor_factory *gh_event_actor_ev7b_el4d_owner(const gh_actor_model *);
+gh_game_event_status gh_event_actor_extra_release_ev7b_36e(gh_event_actor_extra *, gh_actor_model *,
+                                                           uint32_t *);
 
 /* Borrow the same published player, jacket attachment and known weapon slot.
  * Keep the original player/model owners alive until after extra_abort. */

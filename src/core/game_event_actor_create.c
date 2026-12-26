@@ -115,6 +115,11 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
 {
   /* EV29/40/5C/7A actor-info occurrences are all zero. Event.rel 0470
    * excludes EM66 from EmdManager lookup. EL21/22 attach to EL20. */
+  /* REL0470 excludes EM76; REL04D0 maps its event body to EL4D. */
+  if (event == 0x7b) {
+    static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x276};
+    return row < 4 && source == kinds[row] && !code;
+  }
   if (event == 0x29) {
     static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x620, 0x621, 0x622, 0x62a, 0x266};
     return row < sizeof(kinds) / sizeof(*kinds) && source == kinds[row] && !code;
@@ -357,6 +362,8 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
         (source < 0x650 || source > 0x652) && source != 0x659 && source != 0x667 && source != 0x367) return GH_EVENT_UNSUPPORTED;
     const unsigned costume = gh_core_save_costume(b->save);
     uint16_t create = source;
+    const int ev7b_el4d = authored && b->components->event_no == 0x7b && index == 3 && source == 0x276;
+    if (ev7b_el4d) create = 0x64d;
     if ((source == 0x600 || source == 0x602) && costume >= 2 && costume < 8) {
         const uint16_t variants[] = {0x6f0, 0x6f2, 0x6f6};
         create = variants[(costume - 2) / 2] + (source == 0x602);
@@ -378,7 +385,7 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
     put(row + 0x40, create);
     gh_event_actor_create_request request = {
         .info = info, .work = row, .data = b->data, .actor_index = index, .source_kind = source,
-        .create_kind = create, .resource_kind = source, .create_argument = 0xffff
+        .create_kind = create, .resource_kind = ev7b_el4d ? create : source, .create_argument = 0xffff
     };
     s->frontier = 0x1fea00;
     gh_object_status lookup = GH_OBJECT_OK;

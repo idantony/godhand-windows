@@ -221,11 +221,12 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
   const int em06_boss=gh_enemy_is_cem00_placement(&s->request,s->b.entry.work->room)&&
       s->request.object_kind==0x206&&
       (s->request.dependency_kind!=0x21c||((const uint8_t *)s->b.entry.work)[0x5b1]!=8);
-  if((late&&late->dependency==0x275)||(gh_enemy204_is_r103_entry(&s->request,s->b.entry.work->room)&&s->request.entry_number<2)||em06_boss||
-     gh_enemy278_is_r303_entry(&s->request,s->b.entry.work->room)){
-   if(gh_game_cockpit_register_middle_boss_0013f558(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
-    return stop(s,0x13f558,GH_ACTOR_MOTION_UNSUPPORTED);
-   s->entry.object.view.bytes[0x616]=1;
+  if ((late && (late->dependency == 0x275 || late->dependency == 0x276)) ||
+      (gh_enemy204_is_r103_entry(&s->request, s->b.entry.work->room) && s->request.entry_number < 2) ||
+      em06_boss || gh_enemy278_is_r303_entry(&s->request, s->b.entry.work->room)) {
+    if (gh_game_cockpit_register_middle_boss_0013f558(s->b.cockpit, s->b.entry.work, &s->entry.object.view))
+      return stop(s, 0x13f558, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->entry.object.view.bytes[0x616] = 1;
   }
   /*42F830[dep-208]:21F->206F78,279->206F40. The original
    * clone bit skips only21F's HUD call;616 is set in both branches. */
