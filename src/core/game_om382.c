@@ -1387,7 +1387,7 @@ static int r202_dagger_source(const gh_enemy_entry *e,unsigned part)
    return 0;
  const int native0c = gh_r700_em24_0c_owner(&model->motion_owner->b) &&
                       model->motion_owner->b.model == model && model->enemy_entry == e &&
-                      word(e->object.view.bytes + 0x2f4) == 0x70c00;
+                      (word(e->object.view.bytes + 0x2f4) == 0x70c00||word(e->object.view.bytes + 0x2f4)==0x31100);
  if (!gh_r202_escort_model(model, &e->object.view) && !native0c)
    return 0;
  const gh_actor_motion *m=model->motion_owner;const uint8_t *p=e->object.view.bytes,*r=e->resource.bytes;
@@ -1396,7 +1396,7 @@ static int r202_dagger_source(const gh_enemy_entry *e,unsigned part)
  const int admitted =
      (thrown11 || (half(p + 0x2f4) == 0xc00 && p[0x2f6] == 7 && !p[0x2f7] &&
                    (half(p + 0x3ac) & (part == 10 ? 1u : 2u)))) &&
-     (!p[0x17c3] || (native0c && !thrown11 && p[0x17c3] == 1)) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+     (!p[0x17c3] || (native0c && p[0x17c3] == 1)) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
      (int16_t)half(p + 0x54a) > 0 && m->bound && m->complete && m->sequence_valid && m->b.model == model &&
      m->b.resource == r && m->b.resource_bytes == e->resource.file_extent && m->motion.bytes == r &&
      m->motion.size == e->resource.file_extent &&

@@ -172,10 +172,11 @@ static inline int gh_r702_md2_bound_hold(const gh_actor_motion *m, unsigned phas
 static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                             size_t sequence, uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (gh_r700_em24_recovery_binding(b) && !start && blend == 10 && !flags) {
+  if (gh_r700_em24_recovery_binding(b) && !start && blend == 10) {
     const uint8_t *p = b->model->root.bytes;
     const unsigned state = gh_r702_word(p + 0x2f4) & 65535u;
-    if ((state == 0x6b00u || state == 0x6c00u) && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3])
+    if ((state == 0x6b00u || state == 0x6c00u) && p[0x2f6] <= 1 && !p[0x2f7] &&
+        p[0x17c3]<=1 && flags==2u*p[0x17c3])
       return gh_r702_pair(b, motion, sequence, 0x18dc) || gh_r702_pair(b, motion, sequence, 0x18e4);
   }
   /*235E18/236014/23606C issue EM1E's own MD4 hold pairs. */

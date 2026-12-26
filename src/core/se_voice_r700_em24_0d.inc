@@ -1,9 +1,28 @@
 /* Original216760 literal sounds, with independent EM24 SES and CORE PCM.
  * Birthday uses the actual pending SEQ; finite playback keeps only its
  *registered source/handle/epoch, never a newly selected AI/C1 or live HP. */
+/* Original427F00 owns precisely local6@5 and CORE8F@19. */
+static int r700_em24_29_sound_birth(const gh_actor_model *model, const gh_sequence_sound_proof *o,
+                                    const void *key)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (!m || !e || !o || !gh_r700_em24_0c_owner(&m->b) || !gh_r202_escort29_clip(model, &e->object.view) ||
+      w(model->root.bytes + 0x2f4) != 0x12900 || key != &m->pending_sound || o->model != model ||
+      o->resource != e->resource.bytes || o->resource_bytes != e->resource.file_extent ||
+      o->sequence_offset != m->sequence_offset || o->source_flags || o->variations)
+    return 0;
+  const uint8_t *r = m->pending_sound.sequence_record;
+  const unsigned bank = o->record_index ? 0 : 1, program = o->record_index ? 0x8f : 6,
+                 frame = o->record_index ? 19 : 5;
+  return o->record_index <= 1 && o->source_bank == bank && o->source_program == program &&
+         o->bank == (int)bank && o->program == (int)program && h(r) == frame && h(r + 2) == program &&
+         !w(r + 4) && w(r + 8) == bank;
+}
 static int r700_em24_0d_sound_birth(const gh_actor_model *model, const gh_sequence_sound_proof *o,
                                     const void *key)
 {
+  if(r700_em24_29_sound_birth(model,o,key))return 1;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   if (!m || !e || !o || !gh_r700_em24_0c_owner(&m->b) || key != &m->pending_sound || m->b.model != model ||
@@ -75,6 +94,7 @@ static int r700_em24_0d_voice(const struct voice *v, const gh_sequence_sound_pro
                   {6, UINT64_C(0xf9843ef0a0b814d1), {0x39f0, 0x2b11, 0x5fcb80ff, 0}},
                   {0x82, UINT64_C(0xb170add9e500380c), {0xa3bc0, 0x3e80, 0x5fc080ff, 0}},
                   {0x87, UINT64_C(0x0c35c7af4193d21a), {0xa1ed0, 0x3e80, 0x5fc080ff, 0}},
+                  {0x8f, UINT64_C(0x5c7ef7dd2ec4953e), {0x92400, 0x4650, 0x5fc080ff, 0}},
                   {0x8e, UINT64_C(0x7cec6230372c7280), {0x57420, 0x3e80, 0x5fc080ff, 0}},
                   {0xae, UINT64_C(0xf3ace97749d8b408), {0x9a790, 0x36b0, 0x5fc080ff, 0}},
                   {0xaf, UINT64_C(0x9a2c52240882a51f), {0x9ff70, 0x36b0, 0x5fc080ff, 0}},

@@ -1,6 +1,6 @@
 #include "game_enemy_damage.h"
 /* EM24's registered OM364 Take30/50 uses the original 1710/1718/1720
- * release0 tracks. A selected local1 still belongs to the local0 request. */
+ * release-previous tracks. A selected local1 still belongs to the local0 request. */
 static int r700_em24_grenade_air_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                        const uint8_t *sample)
 {
@@ -55,7 +55,7 @@ static int r700_em24_grenade_air_voice(const struct voice *v, const gh_sequence_
   if (!gh_enemy_r700_grenade_retained(actor) || (w(p + 0x2f4) & 0xff00ffffu) != 0x02000801u ||
       p[0x2f6] != (row == 0x1718 ? 3u : 5u) || p[0x17c3] > 1 || !m->bound || !m->complete ||
       !m->sequence_valid || m->start_frame_bits || m->blend_frames != 3 || m->flags != 2u * p[0x17c3] ||
-      !gh_actor_motion_matches_enemy_call(e, m, 2, 0, 0) || m->motion.offset != w(r + row) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->motion.offset != w(r + row) ||
       m->sequence_offset != w(r + row + 4) || v->request_key != &m->pending_sound || o->model != model ||
       o->resource != r || o->resource_bytes != e->resource.file_extent ||
       o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->source_bank ||

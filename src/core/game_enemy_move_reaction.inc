@@ -238,15 +238,23 @@ static int arena_md2_hit_reaction(const gh_enemy202_move *s,const uint8_t *p)
  * committed Take and distinct issued receipts, not the player's next AI. */
 static int registered_md2_square_input(const gh_enemy202_move *s,const uint8_t *p,int arena)
 {
- if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
-    (!arena&&!registered_md2_stun_context_owner(s))||invalid_registered_motion_witness(s)||
-    s->runtime.motion->b.borrowed_resource_snapshot_known||
-    !positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]||p[0x2f7]||p[0x17c3])return 0;
- /* 20A4CC doubles the final six-point Square as well. The retained
+  if (!arena && s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+      s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
+      !invalid_registered_motion_witness(s) && s->damage.phase == 12 && s->damage.reacted && !p[0x2f6] &&
+      gh_enemy_r102_md4_square_recoil(s->enemy, s->player))
+    return 1;
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      (!arena && !registered_md2_stun_context_owner(s)) || invalid_registered_motion_witness(s) ||
+      s->runtime.motion->b.borrowed_resource_snapshot_known || !positive_hp(p) ||
+      half(p + 0x2f4) != 0x0101 || p[0x2f6] || p[0x2f7] || p[0x17c3])
+    return 0;
+  /* 20A4CC doubles the final six-point Square as well. The retained
   * Give, not an independent power list, determines the reaction. */
- if(gh_enemy_md2_heat_reaction(s->enemy,s->player))return 1;
- if(!arena&&word(p+0x17b4)==5&&gh_enemy_heat_exhaustion_post(s->enemy,p,s->player))return 1;
- if(arena){
+  if (gh_enemy_md2_heat_reaction(s->enemy, s->player))
+    return 1;
+  if (!arena && word(p + 0x17b4) == 5 && gh_enemy_heat_exhaustion_post(s->enemy, p, s->player))
+    return 1;
+  if (arena) {
     if(half(p+0x3ac)==0x900)return gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
     if(half(p+0x3ac)||word(p+0x16d0)!=0x04200082u||word(p+0x16d4)!=0x08000000u||
        !isfinite(number(word(p+0x17cc)))||!(number(word(p+0x17cc))>0)||
@@ -317,7 +325,7 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
     }
     /* 24E020 retains the mirror chosen by 259C08. The outgoing
      * flip owns the first Take, then the completed hurt call owns it. */
-    if(p[0x17c3]){
+    if(p[0x17c3]&&!gh_enemy_r102_md4_square_recoil(s->enemy,s->player)){
         if(!entry->b.work||!positive_hp(p)||word(p+0x17b4)!=12)return 0;
         const int north=entry->b.work->room==0x101&&entry->request.entry_number==20&&
             entry->b.init&&!entry->b.init->heat[0x10];

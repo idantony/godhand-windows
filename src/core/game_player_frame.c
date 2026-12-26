@@ -1,5 +1,6 @@
 #include "sdk_rotation_trig.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r700_em24_wide45.h"
 #include "game_player_frame.h"
 #include "game_om364_runtime_owner.h"
 #include "game_actor_motion_em26_32.h"
@@ -1863,7 +1864,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     /* Both are real276-backed owners; keep the distinct0D C1 and
      *published packet certificate separate from the boss15/17 catalogue. */
     const int native276_take = registered_r200 && (r700_native_melee_take(s, take_model, source) ||
-                                                   r700_em24_0d_take(s, take_model, source));
+                                                   r700_em24_0d_take(s, take_model, source) || r700_em24_29_take(s, take_model, source));
     /* Original260B30 16/1A boxes publish37 with CORE F0. The real
     * Take ledger outlives the attacker's mutable C1 and hand parameters. */
     gh_title_player_view *em1f_receiver = NULL;
@@ -2010,8 +2011,22 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     const int em11 = registered_r200 && source_kind == 0x211 && dependency == 0x211 &&
                      gh_r605_em11_attack_pair(take_model->motion_owner);
     const int em4f_combo = em4f && em4f->motion.offset == w(em4f->b.resource + 0x1f00);
-    int stage78_melee_take = 0;
-    if (registered_r200 && take_model->motion_owner &&
+    /*232790 commits raw20/Give37 with no override cue.260B30 has
+     *already scaled Take;109928 retains the whole committed amount. */
+    gh_title_player_view *r700_wide_receiver = NULL;
+    const int r700_em24_wide_take =
+        registered_r200 && take_model->motion_owner && source_kind == 0x276 && dependency == 0x224 &&
+        source == &take_model->enemy_entry->object.view &&
+        gh_r700_em24_wide45_clip(take_model->motion_owner) && !w(source->bytes + 0x1870) &&
+        w(source->bytes + 0x1874) == 20 && w(source->bytes + 0x1878) == 0x37 &&
+        w(source->bytes + 0x187c) == UINT32_MAX && !half(source->bytes + 0x1880) &&
+        !memcmp(source->bytes + 0x1870, source->bytes + 0x1884, 18) && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r700_wide_receiver) &&
+        r700_wide_receiver == &b->player->view && w(take + 0x60) == 3 && override_bank == UINT32_MAX &&
+        !half(take + 0x44) && s->pending_damage_kind == 0x37 && half(take + 0x46) == 0x37 &&
+        take_power > 0 && take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power;
+    int stage78_melee_take = r700_em24_wide_take;
+    if (!r700_em24_wide_take && registered_r200 && take_model->motion_owner &&
         (em11 || em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
          /*Original437150[224-202] ->21C2A4 is shared by R700's real
          *EM76/MD1 tower guards. The already committed260B30 Take keeps its
@@ -2020,8 +2035,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
           gh_r700_em24_recovery_binding(&take_model->motion_owner->b) &&
           !take_model->motion_owner->start_frame_bits && take_model->motion_owner->blend_frames == 10 &&
           source->bytes[0x17c3] <= 1 && take_model->motion_owner->flags == 2u * source->bytes[0x17c3] &&
-          gh_actor_motion_matches_enemy_call(take_model->enemy_entry, take_model->motion_owner, 1, 1,
-                                             2u * source->bytes[0x17c3])) ||
+          gh_actor_motion_matches_enemy_call(take_model->enemy_entry, take_model->motion_owner, 2, 1, 0)) ||
          /*R701's original EM1D/224 shares21C2A4,18C4/18D0 CORE FF
          *and1610 no-cue Give37 with the R702 EM24 receiver below. */
          (source_kind == 0x21d && dependency == 0x224 &&

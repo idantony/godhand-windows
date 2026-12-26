@@ -1,3 +1,27 @@
+/*228328 publishes20/profile3/Give46/no override;109928 retains its quarter. */
+static int r700_em24_29_take(const gh_game_player_frame *s, const gh_actor_model *model,
+                             const gh_title_player_view *source)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  if (!model || !source || !b->model || !model->enemy_entry || model->work != b->work ||
+      model->pools != b->model->pools || model->enemy_entry->b.init != b->init ||
+      !gh_r700_em24_0c_owner(&model->motion_owner->b) || source != &model->enemy_entry->object.view ||
+      w(source->bytes + 0x2f4) != 0x12900 || !gh_r202_escort29_clip(model, source) || !b->take_object ||
+      b->take_object->fallback || !b->take_object->bytes || b->take_object->size < 0x64 ||
+      b->take_object->state != b->init || b->take_object->group != 2)
+    return 0;
+  gh_title_player_view *receiver = NULL;
+  const gh_title_player_view *from = NULL;
+  if (gh_hitarea_object_actor(b->take_object, &receiver) || receiver != &b->player->view ||
+      gh_hitarea_object_last_hit_actor(b->take_object, &from) || from != source)
+    return 0;
+  const uint8_t *t = b->take_object->bytes;
+  const uint32_t power = w(t + 0x4c), residual = w(b->player->view.bytes + 0x160c);
+  return w(t + 0x60) == 3 && w(t + 0x40) == UINT32_MAX && !half(t + 0x44) && half(t + 0x46) == 0x46 &&
+         s->pending_damage_kind == 0x46 && power > 0 && power <= INT32_MAX && residual == power / 4u &&
+         s->pending_damage == (int32_t)(power - residual);
+}
+
 /*216A34 publishes profile0/Give3D/5/CORE F0 before its1658 C1.
  *The actual HitArea owns difficulty-scaled power;109928 does not split3D. */
 static int r700_em24_0d_take(const gh_game_player_frame *s, const gh_actor_model *model,

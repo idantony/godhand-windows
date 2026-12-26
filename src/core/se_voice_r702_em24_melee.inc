@@ -1,5 +1,7 @@
 /* Original21C2A4 three attacks, with both EM1E authored Heat SEQs. */
 #include "game_actor_motion_r702_native.h"
+#include "se_voice_r700_em24_wide45.inc"
+#include "se_voice_r700_em24_action11.inc"
 /*Stage7 EM24 keeps the same SES and authored melee/grab rows in EM1D MD3. */
 static int r701_em24_melee_binding(const gh_actor_model *model, const gh_actor_motion *m)
 {
@@ -25,6 +27,8 @@ static int r702_em24_melee_voice(const struct voice *v, const gh_sequence_sound_
                                  const uint8_t *sample)
 {
   if(r700_em24_0d_voice(v,o,sample))return 1;
+  if(r700_em24_11_voice(v,o,sample))return 1;
+  if(r700_em24_wide45_voice(v,o,sample))return 1;
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;

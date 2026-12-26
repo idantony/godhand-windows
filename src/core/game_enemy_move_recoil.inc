@@ -140,6 +140,7 @@ static int r700_body_air_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 /* 4408C0,440CE0,440EC0 select the EM24 1710/1718/1720 rows.
  * 440700 skips the velocity multiplier, with no second motion draw.
+ * Raw t1=0 at 254924,254E50 and2550BC calls 2A84A8 (release previous).
  * Keep the retained Give30 independent of a later retired grenade. */
 static int r700_grenade_air_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -153,10 +154,10 @@ static int r700_grenade_air_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (c->active && !c->complete)
     return !(phase & 1u) &&
            gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
-                                                      0, 3, 2u * p[0x17c3], 0);
+                                                      0, 3, 2u * p[0x17c3], 1);
   if (!phase)
     return 1;
-  return registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, 0) &&
+  return completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
          bound_recovery_row(s, (phase & 1u) ? row : 0x1710u);
 }
 
@@ -170,7 +171,7 @@ int gh_r700_wave_body_air_sound(const gh_actor_model *model, const gh_motion_sou
          ((r700_body_air_owner(s, p) && bound_recovery_row(s, 0xeb4) &&
            completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) ||
           (r700_grenade_air_owner(s, p) && bound_recovery_row(s, 0x1710) &&
-           registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, 0))) &&
+           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))) &&
          q->model == model && q->actor == &e->object.view && q->bank == 1 && !q->program &&
          !half(p + 0x424) && !q->part && !q->other_actor && !q->argument7 && !q->argument8 &&
          !q->sequence_owner;
@@ -261,7 +262,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         if(!call->active){
             const uint8_t *row=resource->bytes+offset;
             gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(call,
-                motion,&motion->b,word(row),word(row+4),0,3,p[0x17c3]?2:0,!r200&&!em24_air);
+                motion,&motion->b,word(row),word(row+4),0,3,p[0x17c3]?2:0,!r200);
             if(result)return stop(s,call->frontier?call->frontier:0x2a8578,result);
         }
         gh_actor_motion_status result=gh_actor_motion_call_step_002a8578(call);
@@ -414,7 +415,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x254e34,GH_ACTOR_MOTION_BOUNDS);
         if(!call->active){
-            const int release_previous=work->room!=0x200&&!em24_air;
+            const int release_previous=work->room!=0x200;
             gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),0,3,p[0x17c3]?2:0,release_previous);
 #ifdef GH_NATIVE_STARTUP_QA

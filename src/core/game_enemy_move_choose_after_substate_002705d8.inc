@@ -216,7 +216,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         card_attack_ended(return_motion,p,16,0);
     const gh_object_view *return_resource=&enemy->entry.resource;
     /* 218C48 can publish the alignment turn and arrive in the same
-     * update. Its release-zero warning clip still owns the sample. */
+     * update. Its 2193B4 warning clip still owns the sample. */
     const int r700_warning_turn =
         s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && word(p + 0x2f4) == 0x01000800u &&
         (word(p+0x16d4)&1u)&&r700_warning_issued_sample(s,p);
@@ -226,7 +226,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         gh_r700_warning_parameters(&return_motion->b, return_motion->motion.offset,
                                    return_motion->sequence_offset, return_motion->start_frame_bits,
                                    return_motion->blend_frames, return_motion->flags) &&
-        gh_actor_motion_matches_enemy_call(&enemy->entry, return_motion, 2, 0, 0) &&
+        gh_actor_motion_matches_enemy_call(&enemy->entry, return_motion, 2, 1, 0) &&
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
 
     /*22ACE0 completed its exact ownC1 before2705D8. Original
@@ -883,6 +883,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /*21F8B8 returns the actual ended EM1E/MD4 attack to2705D8. */
     /*2330B4 returns this real51-frame wide C1 to2705D8 after root
      * rotation/translation. It is independent of the21A538 attack selector. */
+    const int em24_wide_end=s->pending_ai_pc==0x232500 && s->substate67_stage==166 &&
+       s->state71_exit && r700_em24_wide_owner(s,p) && return_motion->motion.frames==37 &&
+       p[0x436]==1 && card_attack_ended(return_motion,p,37,0x10);
     const int r702_md2_wide_end = s->pending_ai_pc == 0x232500 && s->substate67_stage == 166 &&
                                   s->state71_exit && r702_md2_wide_owner(s, p) &&
                                   return_motion->motion.frames == 51 && p[0x436] == 1 &&
@@ -1025,7 +1028,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10u) &&
           completed_interval_sample(return_motion, p, 2)) &&
         !em52_turn_end && !em52_attack_end && !late_attack_end && !r702_em25_attack_end &&
-        !r702_md2_attack_end && !r702_md2_wide_end && !r701_melee_end && !r701_em26_attack_end &&
+        !r702_md2_attack_end && !em24_wide_end && !r702_md2_wide_end && !r701_melee_end && !r701_em26_attack_end &&
         !r805_em4f_attack_end && !r702_em24_attack_end && !r702_md2_locomotion_return &&
         !r702_plain_attack_end && !em56_attack_end && !r302_square_reaction(s, p) &&
         !r400_square_reaction(s, p) && !r203_far_end &&

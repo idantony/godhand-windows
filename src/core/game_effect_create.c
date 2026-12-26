@@ -9,6 +9,8 @@
 #include "game_actor_motion_r202_charge.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort11.h"
+#include "game_actor_motion_r202_escort29.h"
+#include "game_actor_motion_r700_em24_wide45.h"
 #include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r302_death.h"
 #include "game_enemy_late_death.h"
@@ -371,6 +373,7 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
 {
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if(!issuing&&gh_r700_em24_issued_effect_owner(model,actor))return 1;
   if(r700_wave_ground_source(model,actor,issuing))return 1;
   if (!e || !m || m->b.model != model || actor != &e->object.view || model != &e->initialize.model.model ||
       model->root.bytes != actor->bytes || !actor->bytes || model->root.size != actor->size ||
@@ -417,7 +420,7 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
     return gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)e) && m->bound &&
            m->complete && m->sequence_valid && !m->start_frame_bits && m->blend_frames == 3 &&
            p[0x17c3] <= 1 && m->flags == 2u * p[0x17c3] &&
-           gh_actor_motion_matches_enemy_call(e, m, m->flags, 0, 0) && m->motion.offset == w(r + 0x1718) &&
+           gh_actor_motion_matches_enemy_call(e, m, m->flags, 1, 0) && m->motion.offset == w(r + 0x1718) &&
            se == w(r + 0x171c) && !m->sequence_stage && m->sequence_effect_gate && (p[0x410] & 0x80) &&
            h(p + 0x3ae) == 1 && w(p + 0x3b0) == 0x258 && w(p + 0x3b4) == UINT32_MAX &&
            w(p + 0x3b8) == 0x100 && !memcmp(p + 0x41c, &m->sequence_time, 4) &&
@@ -3071,7 +3074,9 @@ static const uint8_t*r202_escort_sequence_record(const gh_actor_model*m,const gh
   * original R203 EM08. Its frame-zero 58:6E uses this same native lane. */
   const int em08 = r203_em08_effect_owner(m, a) && m->motion_owner &&
                    gh_actor_motion_r203_em08_owner(&m->motion_owner->b);
-  if (!em08 && !gh_r202_escort_model(m, a))
+  const int native0d=m&&m->motion_owner&&gh_r700_em24_0d_strike(m,a);
+  const int native29=m&&m->motion_owner&&gh_r700_em24_0c_owner(&m->motion_owner->b)&&gh_r202_escort29_clip(m,a)&&w(a->bytes+0x2f4)==0x12900;
+  if (!em08 && !native0d && !native29 && !gh_r202_escort_model(m, a))
     return NULL;
   const gh_enemy_entry *e = m->enemy_entry;
   const gh_actor_motion *t = m->motion_owner;
@@ -3096,8 +3101,8 @@ static const uint8_t*r202_escort_sequence_record(const gh_actor_model*m,const gh
     member = 0x54;
   } else
     return NULL;
-  if (!t || !gh_actor_motion_matches_enemy_call(e, t, em08 ? 2u : 0u, 1, 0) || t->blend_frames != blend ||
-      r->file_extent < row + 8 || (em08 ? (p[0x17c3] > 1 || t->flags != 2u * p[0x17c3]) : p[0x17c3]) ||
+  if (!t || !gh_actor_motion_matches_enemy_call(e, t, (em08||native0d||native29) ? 2u : 0u, 1, 0) || t->blend_frames != blend ||
+      r->file_extent < row + 8 || ((em08||native0d||native29) ? (p[0x17c3] > 1 || t->flags != 2u * p[0x17c3]) : p[0x17c3]) ||
       t->motion.offset != w(r->bytes + row) || t->sequence_offset != w(r->bytes + row + 4) ||
       t->sequence_offset > r->file_extent || r->file_extent - t->sequence_offset < 0x20)
     return NULL;
@@ -3119,6 +3124,30 @@ static const uint8_t*r202_escort_sequence_record(const gh_actor_model*m,const gh
 }
 /* 217560's two side-step clips emit one own-root ESP1A at frame zero.
  * Flags5 selects the original attached position without a scale override. */
+/*232790 uses the same real58:6E table as21C124; certify its own
+ *15DC C1/14500 SEQ before retaining the source independently of AI. */
+static const uint8_t *r700_em24_wide45_effect_record(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  if (!m || !m->motion_owner || !m->enemy_entry || a != &m->enemy_entry->object.view ||
+      !gh_r700_em24_wide45_clip(m->motion_owner))
+    return NULL;
+  const gh_actor_motion *t = m->motion_owner;
+  const uint8_t *p = a->bytes, *r = t->b.resource;
+  const size_t se = t->sequence_offset, n = t->b.resource_bytes;
+  if (w(p + 0x2f4) != 0x14500 || t->sequence_stage || !t->sequence_effect_gate || !(p[0x410] & 0x80) ||
+      h(p + 0x3ae) != 1 || w(p + 0x3b0) != 0x6e58 || w(p + 0x3b4) || w(p + 0x3b8) != 0x7ff ||
+      memcmp(p + 0x41c, &t->sequence_time, 4) || !isfinite(t->sequence_time) || t->sequence_time < 0 ||
+      !isfinite(t->sequence_window) || t->sequence_window <= 0 || t->sequence_time >= t->sequence_window ||
+      se > n || n - se < 32)
+    return NULL;
+  const uint8_t *s = r + se;
+  const unsigned off = h(s + 20), count = h(s + 22);
+  static const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0x58, 0x6e, 0xff, 7, 0};
+  if (memcmp(s, "SEQ\0", 4) || s[28] != 1 || count != 1 || off < 32 || off > n - se || n - se - off < 12 ||
+      memcmp(s + off, literal, 12))
+    return NULL;
+  return s + off;
+}
 static const uint8_t*r202_escort11_sequence(const gh_actor_model*m,const gh_title_player_view*a)
 {
  if(!gh_r202_escort11_clip(m,a,1))return NULL;const gh_actor_motion*t=m->motion_owner;const uint8_t*p=a->bytes;const gh_object_view*r=&m->enemy_entry->resource;
@@ -3200,6 +3229,7 @@ const uint8_t*gh_effect_registered_r203_evade_record(const gh_actor_model*m,cons
  const uint8_t *r402=r402_md0_attack_effect_record(m,a);if(r402)return r402;
  const uint8_t*rear=r702_md2_evade_effect_record(m,a);if(rear)return rear;
  const uint8_t*shield48=gh_r203_shield48_effect_record(m,a);if(shield48)return shield48;
+ const uint8_t*wide45=r700_em24_wide45_effect_record(m,a);if(wide45)return wide45;
  const uint8_t*side=r202_escort11_sequence(m,a);if(side)return side;
  const uint8_t*escort=r202_escort_sequence_record(m,a);if(escort)return escort;
  const int em08=r203_em08_effect_owner(m,a);
@@ -9021,7 +9051,8 @@ static int r203_evade_captured_owner(const burst_owner *b, const gh_object_sourc
  if(gh_room_object_lookup(b->pools,b->handle,GH_ROOM_OBJECT_ENEMY,b->entry,&object)||object!=&b->entry->object)return 0;
  return m == &b->entry->initialize.model.model && m->enemy_entry == b->entry &&
         b->entry->handle == b->handle &&
-        ((member == 0x6c && m->motion_owner && gh_r702_md2_binding(&m->motion_owner->b) &&
+        (((member==0x6f||member==0x54)&&gh_r700_em24_issued_effect_owner(m,a)) ||
+         (member == 0x6c && m->motion_owner && gh_r702_md2_binding(&m->motion_owner->b) &&
           a == &m->enemy_entry->object.view) ||
          ((member == 0xba || member == 0xbb) && m->motion_owner && a == &b->entry->object.view &&
           gh_r701_melee_resource(&m->motion_owner->b, 0x216)) ||
@@ -9038,6 +9069,8 @@ static int r203_evade_captured_owner(const burst_owner *b, const gh_object_sourc
           r805_effect_owner(m, a)) ||
          r803_shield_trail_live(m, a, member) || r203_evade_owner(m, a) || r203_em08_effect_owner(m, a) ||
          gh_r202_escort_model(m, a) ||
+         ((member==0x55||member==0x58||member==0x6e)&&m->motion_owner&&a==&b->entry->object.view&&
+          gh_r700_em24_recovery_resource(&m->motion_owner->b,1)) ||
          (m->motion_owner && a->bytes == m->root.bytes &&
           gh_actor_motion_r203_em1c_binding(&m->motion_owner->b))) &&
         !gh_game_objects_validate_source(s->owner, s, b->entry->resource.bytes,

@@ -271,7 +271,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int reverse = (em0a || r803_reverse) && s->pending_ai_pc == 0x231ac0;
     const int r104_wide=s->pending_ai_pc==0x232500&&dependency==0x250&&p[0x2f5]==0x45&&
         !p[0x2f7]&&gh_enemy203_is_r104_entry(&runtime->entry->request,work->room);
-    const int r702_wide=r702_md2_wide_owner(s,p);
+    const int em24_wide=r700_em24_wide_owner(s,p);
+    const int r702_wide=em24_wide||r702_md2_wide_owner(s,p);
     const int wide_kick=(registered_em0a_wide_owner(runtime,p)||gate_em0a||arena_em0a||r702_wide)&&s->pending_ai_pc==0x232500;
     const int em03_45=s->pending_ai_pc==0x232500&&registered_em03_45_owner(s,p);
     const int wide_2326a0=registered_wide_002326a0(s,p);
@@ -425,16 +426,20 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             stamp19_attack_parameters(p,50,0x1b,0x45);
             s->reaction_resource_offset=0x19e8;
             s->substate67_phase=heat==5?8:4;
-        }else if(em03_45){
-            stamp19_attack_parameters(p,20,2,0x37);
-            s->reaction_resource_offset=0x6f4;
-        }else{
-            stamp19_attack_parameters(p,20,0x29,0x42);
-            for(unsigned offset=0x1870;offset<=0x1884;offset+=0x14){
-                put(p+offset+12,0);
-                put_half(p+offset+16,0xf6);
-            }
-            s->reaction_resource_offset=0x8f0;
+        } else if (em24_wide) {
+          /* 439AF0[224-202] -> 232790. No hot column or random draw. */
+          stamp19_attack_parameters(p, 20, 0, 0x37);
+          s->reaction_resource_offset = 0x15dc;
+        } else if (em03_45) {
+          stamp19_attack_parameters(p, 20, 2, 0x37);
+          s->reaction_resource_offset = 0x6f4;
+        } else {
+          stamp19_attack_parameters(p, 20, 0x29, 0x42);
+          for (unsigned offset = 0x1870; offset <= 0x1884; offset += 0x14) {
+            put(p + offset + 12, 0);
+            put_half(p + offset + 16, 0xf6);
+          }
+          s->reaction_resource_offset = 0x8f0;
         }
         s->substate67_stage=OPEN_ATTACK;
     }
@@ -1304,7 +1309,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             if(reverse&&!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
             const int long_sequence =
                 (em27 && row == 0x6b8) ||
-                (heat == 5 &&
+                (!em24_wide && heat == 5 &&
                  (r803_reverse || wide_2326a0 || mixed_melee || em42_melee || r200_em0c || group_21ba1c || default_attack ||
                   em0a || em0f || r702_wide || row == 0x6a4 || row == 0x6dc || row == 0x6f4 || row == 0x1c30 ||
                   (street_melee && (row == 0x1cb8 || row == 0x1cc4))));

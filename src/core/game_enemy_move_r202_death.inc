@@ -38,11 +38,17 @@ int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_mot
  const uint8_t*p=model->root.bytes;const gh_actor_motion*m=s->runtime.motion;
  /*2166CC/216718 ->26B240: each live marker owns its hand transaction. */
  if (gh_r700_em24_0c_owner(&m->b)) {
-   if (q == &s->reaction_sound || q->program != 0x1e || s->pending_ai_pc != 0x216078 ||
-       word(p + 0x2f4) != 0x70c00 || m->b.model != model)
-     return 0;
+  if(q==&s->reaction_sound||q->program!=0x1e||m->b.model!=model||
+     (s->pending_ai_pc!=0x216078&&s->pending_ai_pc!=0x217560))return 0;
    const unsigned i = q == &s->dagger[1].sound;
    const gh_om_r202_dagger_call *shot = &s->dagger[i];
+   if (s->pending_ai_pc == 0x217560)
+     return word(p + 0x2f4) == 0x31100 && p[0x1864] == 1 && (half(p + 0x3ac) & 3u) && shot->stage == 3 &&
+            shot->object && shot->source == &a->entry && shot->part == (i ? 16u : 10u) &&
+            completed_registered_motion_call(s, 0, 3, (uint16_t)(2u * p[0x17c3])) &&
+            bound_recovery_row(s, 0x1668);
+   if (word(p + 0x2f4) != 0x70c00)
+     return 0;
    return shot->stage == 3 && shot->object && shot->source == &a->entry && shot->part == (i ? 16u : 10u) &&
           (half(p + 0x3ac) & (1u << i)) && !word(p + 0x5f8 + 4 * i) &&
           completed_registered_motion_call(s, 0, 3, (uint16_t)(2u * p[0x17c3])) &&

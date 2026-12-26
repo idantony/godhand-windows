@@ -5,6 +5,7 @@
 int gh_enemy_r105_md2_interrupted_melee(const gh_enemy_actor *);
 int gh_enemy_md2_grounded_getup(const gh_enemy_actor *,unsigned rank);
 /* Validate the retained 930 Take after the Move timer sweep. */
+int gh_enemy_r102_md4_square_recoil(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r105_md2_amplified_square_move(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r103_md2_amplified_square_move(const gh_enemy_actor *,const gh_title_player_view *);
 /* 24DB6C can select 24E75C from a non-amplified Give12. */

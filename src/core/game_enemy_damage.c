@@ -4155,7 +4155,8 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
 static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    return registered_md2_player_contact(enemy,body,player)&&
+    return (half(body->bytes+0x46)==7?registered_md2_combo_contact(enemy,body,player):
+        registered_md2_player_contact(enemy,body,player))&&
         r102_stamp2(enemy,enemy->entry.object.view.bytes)&&
         enemy->entry.request.entry_number==2&&enemy->entry.request.appearance==5;
 }
@@ -4612,6 +4613,53 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
         (sequence==0x4900&&gate_md2_critical_sample(enemy,body,player,1)))&&word(p+0x17b4)==power*2&&
         (word(p+0x17ac)==half(p+0x54a)+power*2||reverse_clamped)&&
         word(p+0x2f4)==(effect==0x12?0x701u:0x101u);
+}
+
+/* R102's native MD4 uses the same24DD3C front leaf. Keep the paid
+ * Square and its own mirrored attack/front C1 distinct from a new roll. */
+int gh_enemy_r102_md4_square_recoil(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  if (!enemy || !player || !player->bytes)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const uint8_t *p = e->object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  const gh_title_player_view *source = NULL;
+  gh_title_player_view *owner = NULL;
+  if (!p || e->object.view.size < 0x17d0 || !r102_stamp2(enemy, p) || e->request.entry_number != 2 ||
+      e->request.appearance != 5 || e->request.object_kind != 0x202 ||
+      e->request.dependency_kind != 0x20a || e->request.dependency_flags ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
+      !gh_actor_motion_registered_em0a_resource(&m->b) || !owned_reaction_invocation_flags(enemy, 2) ||
+      word(p + 0x2f4) % 0x10000u != 0x101 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] > 1 ||
+      !half(p + 0x54a) || half(p + 0x54a) >= 0x8000u || (word(p + 0x16d0) & ~0x80u) != 0x04200002u ||
+      word(p + 0x16d4) != 0x08000000u || word(p + 0x6ec) || enemy->timers.held ||
+      enemy->timers.room_weapon_handle || enemy->timers.room_weapon_stage || !enemy->hitareas.created[0] ||
+      !body->bytes || body->size < 0x64 || body->fallback || body->group != 2 || body->state != e->b.init ||
+      gh_hitarea_object_actor(body, &owner) || owner != &e->object.view ||
+      gh_hitarea_object_last_hit_actor(body, &source) || source != player ||
+      player->original_vtable214 != 0x41d220 || player->size < 0x15f8 ||
+      word(player->bytes + 0x214) != 0x41d220 || half(player->bytes + 0x2fe) != 0x100 ||
+      word(body->bytes + 0x40) || !square_combo_packet(body))
+    return 0;
+  const unsigned power = word(body->bytes + 0x4c), debit = word(p + 0x17b4), before = word(p + 0x17ac);
+  if ((word(p + 0x16d0) & 0x80u) && !(number(p + 0x17cc) > 0))
+    return 0;
+  if (!before || before > half(p + 0x548) || before != half(p + 0x54a) + debit ||
+      (debit != power && debit != 2u * power) || !isfinite(number(p + 0x17cc)))
+    return 0;
+  if (!p[0x2f6] && !registered_md2_combo_contact(enemy, body, player))
+    return 0;
+  /* A new combo can interrupt the previous own9D0/9D8. The frame-one
+  * continuation keeps that exact completed C1 after its packet is consumed. */
+  if (!half(p + 0x3ac) && (arena_motion_sample_flags(m, p, 0x9d0, 2, 2u * p[0x17c3], 0, 0) ||
+                           arena_motion_sample_flags(m, p, 0x9d8, 2, 2u * p[0x17c3], 0, 0)))
+    return 1;
+  if (!p[0x2f6] && debit == power && (word(p + 0x16d0) & 0x80u) && number(p + 0x17cc) > 0 &&
+      arena_motion_sample_flags(m, p, 0xadc, 3, 2u * p[0x17c3], 0, 0))
+    return 1;
+  return !p[0x2f6] && debit == 2u * power && gate_md2_critical_sample(enemy, body, player, 1);
 }
 
 int gh_enemy_r105_md2_amplified_square_move(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -6478,13 +6526,13 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
           ((mode == 0x500 || mode == 0x600 || mode == 0x700) && phase <= 1 && variant <= 1) ||
           (mode == 0x800 && phase <= 2 && variant <= 1) || (mode == 0x900 && phase <= 2 && variant <= 2) ||
           ((mode == 0xa00 || mode == 0x3a00) && phase <= 1 && variant <= 1) ||
-          /* Original2193B4 warning run retains228C/2290 with release0;
+          /* Original2193B4 warning run uses228C/2290 with release1;
            *22BD10's three missile clips retain their own release1 call.
            *Take tests flags/timers, not a wait-only action whitelist.
            *Keep all real phases/variants of these restored callers together,
            *and use the same completed catalogue across rank changes. */
           (mode == 0x1300 && phase <= 1 && variant <= 1 && gh_r700_native_own_call_row(m) == 0x228c &&
-           !m->original_call.release_previous) ||
+           m->original_call.release_previous == 1) ||
           (mode == 0x3900 && phase <= 5 && variant <= 1 &&
            (gh_r700_native_own_call_row(m) == 0x2330 || gh_r700_native_own_call_row(m) == 0x233c ||
             gh_r700_native_own_call_row(m) == 0x2348) &&

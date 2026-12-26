@@ -331,9 +331,10 @@ static int r701_em03_recovery_voice(const struct voice *v, const gh_sequence_sou
   if (!p || model->root.bytes != e->object.view.bytes || runtime != expected ||
       w(p + 0x1648) != e->request.dependency_kind || w(p + 0x164c) != e->request.dependency_flags ||
       h(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
-      p[0x1651] != e->request.entry_number || p[0x17c3] || p[0x2f7] || p[0x2f6] != 1 ||
-      (h(p + 0x2f4) != 0x6b00 && h(p + 0x2f4) != 0x6c00) || m->blend_frames != 10 || m->flags ||
-      m->start_frame_bits || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
+      p[0x1651] != e->request.entry_number || p[0x17c3] > (r700_em24 ? 1 : 0) || p[0x2f7] ||
+      p[0x2f6] != 1 || (h(p + 0x2f4) != 0x6b00 && h(p + 0x2f4) != 0x6c00) || m->blend_frames != 10 ||
+      m->flags != 2u * p[0x17c3] || m->start_frame_bits ||
+      !gh_actor_motion_matches_enemy_call(e, m, m->flags, 1, 0))
     return 0;
   static const struct {
     unsigned row, index, frame, program;

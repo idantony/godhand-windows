@@ -4314,7 +4314,7 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
        origin->sequence_offset != m->sequence_offset ||
        !gh_actor_motion_matches_enemy_call(
            e, m, (m->motion.offset == w(r + 0x236c) ? 0x40u : 0u) | 2u * p[0x17c3],
-           h(p+0x2f4)!=0x1300, 0))
+           1, 0))
      return 0;
    const unsigned state = h(p + 0x2f4);
    unsigned row = state == 0x101 ? 0x2364 : 0;

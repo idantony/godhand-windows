@@ -273,6 +273,49 @@ static inline const uint8_t *gh_r700_em24_combo_dust_record(const gh_actor_model
   return s + off;
 }
 
+/* Slot consumers call this only after a strict issued-record birth.
+ *Keep actual handle/source-epoch checks in the slot, independent of later
+ *weapons, HP and AI; publication may have advanced to the normal mark. */
+static inline int gh_r700_em24_issued_effect_owner(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  return e && a && m == &e->initialize.model.model && a->bytes == m->root.bytes &&
+         a->alias_f0 == m->root.alias_f0 && a->size == m->root.size && m->work && m->work == e->b.work &&
+         m->work->room == 0x700 && e->request.object_kind == 0x276 && e->request.dependency_kind == 0x224 &&
+         !e->request.flags && !e->request.appearance && !e->request.dependency_flags &&
+         e->request.entry_number >= 3 && e->request.entry_number <= 6 && m->part_count == 30 &&
+         e->resource.file_extent == 5777856u &&
+         (gh_enemy_entry_model_has_registered_resource(m) || gh_enemy_entry_model_has_marked_resource(m));
+}
+static inline const uint8_t *gh_r700_em24_0d_dust_record(const gh_actor_model *m,
+                                                         const gh_title_player_view *a)
+{
+  const gh_actor_motion *t = m ? m->motion_owner : NULL;
+  if (!t || !a || !m->enemy_entry || a != &m->enemy_entry->object.view || !gh_r700_em24_0c_owner(&t->b) ||
+      !t->bound || !t->complete || !t->sequence_valid)
+    return NULL;
+  const uint8_t *p = a->bytes, *r = t->b.resource;
+  const size_t se = t->sequence_offset, n = t->b.resource_bytes;
+  if ((gh_r202_entry_word(p + 0x2f4) & 65535u) != 0xd00 || p[0x2f6] != 7 || p[0x2f7] ||
+      t->start_frame_bits || t->blend_frames != 3 || t->flags != 2u * p[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->enemy_entry, t, 2, 1, 0) ||
+      t->motion.offset != gh_r202_entry_word(r + 0x15c4) || se != gh_r202_entry_word(r + 0x15c8) ||
+      t->motion.bytes != r || t->motion.size != n || se > n || n - se < 32 || t->sequence_stage ||
+      !t->sequence_effect_gate || !(p[0x410] & 0x80) || (gh_r202_entry_word(p + 0x3ac) >> 16) != 1 ||
+      gh_r202_entry_word(p + 0x3b0) != 0x258 || gh_r202_entry_word(p + 0x3b4) != UINT32_MAX ||
+      gh_r202_entry_word(p + 0x3b8) != 0x100 || memcmp(p + 0x41c, &t->sequence_time, 4) ||
+      !isfinite(t->sequence_time) || !isfinite(t->sequence_window) || t->sequence_window <= 0 ||
+      t->sequence_time < 0 || t->sequence_time >= t->sequence_window)
+    return NULL;
+  const uint8_t *s = r + se;
+  const unsigned off = s[20] + 256u * s[21];
+  static const uint8_t literal[12] = {255, 255, 255, 255, 0, 0, 0, 0x58, 2, 0, 1, 0};
+  return !memcmp(s, "SEQ\0", 4) && s[28] == 1 && (s[22] + 256u * s[23]) == 1 && off >= 32 &&
+                 off <= n - se && n - se - off >= 12 && !memcmp(s + off, literal, 12)
+             ? s + off
+             : NULL;
+}
+
 static inline const uint8_t *gh_r700_em24_0c_dust_record(const gh_actor_model *m,
                                                          const gh_title_player_view *a)
 {
@@ -305,6 +348,9 @@ static inline const uint8_t *gh_r700_em24_0c_dust_record(const gh_actor_model *m
 static inline const uint8_t *gh_native_evade_dust_record(const gh_actor_model *m,
                                                          const gh_title_player_view *a)
 {
+  const uint8_t *finish = gh_r700_em24_0d_dust_record(m, a);
+  if (finish)
+    return finish;
   const uint8_t *landing = gh_r700_em24_0c_dust_record(m, a);
   if (landing)
     return landing;
@@ -324,12 +370,16 @@ static inline const uint8_t *gh_native_evade_dust_record(const gh_actor_model *m
    *Retain the issued0/4-frame15A4 invocation, not the new action byte. */
   const uint32_t start = native24 ? t->start_frame_bits : p[0x2f7] ? 0u : el70 ? 0x40c00000u : 0x40800000u;
   const float frame = el70 ? 21.0f : 19.0f;
-  if ((!native24&&(gh_r202_entry_word(p + 0x2f4) != (0x10a00u | ((uint32_t)p[0x2f7] << 24)) || p[0x2f7] > 1)) ||
-      (native24&&start&&start!=0x40800000u) || p[0x17c3] || !t->bound || !t->complete || !t->sequence_valid || t->motion.bytes != r ||
-      t->motion.size != n || n < row + 8 || t->motion.offset != gh_r202_entry_word(r + row) ||
+  if ((!native24 &&
+       (gh_r202_entry_word(p + 0x2f4) != (0x10a00u | ((uint32_t)p[0x2f7] << 24)) || p[0x2f7] > 1)) ||
+      (native24 && start && start != 0x40800000u) || (native24 ? p[0x17c3] > 1 : p[0x17c3] != 0) ||
+      !t->bound || !t->complete || !t->sequence_valid || t->motion.bytes != r || t->motion.size != n ||
+      n < row + 8 || t->motion.offset != gh_r202_entry_word(r + row) ||
       t->sequence_offset != gh_r202_entry_word(r + row + 4) ||
-      !gh_actor_motion_matches_enemy_call(e, t, 0x40, 1, start) || t->start_frame_bits != start ||
-      t->blend_frames != 3 || t->flags != 0x40 || gh_r202_entry_word(p + 0x6ec) ||
+      !gh_actor_motion_matches_enemy_call(e, t, (uint16_t)(0x40u | (native24 ? 2u * p[0x17c3] : 0u)), 1,
+                                          start) ||
+      t->start_frame_bits != start || t->blend_frames != 3 ||
+      t->flags != (0x40u | (native24 ? 2u * p[0x17c3] : 0u)) || gh_r202_entry_word(p + 0x6ec) ||
       gh_r202_entry_word(p + 0x6f0) || !(gh_r202_entry_word(p + 0x548) >> 16) || t->sequence_stage ||
       !t->sequence_effect_gate || !(p[0x410] & 0x80) || (gh_r202_entry_word(p + 0x3ac) >> 16) != 1 ||
       gh_r202_entry_word(p + 0x3b0) != 0x258 || gh_r202_entry_word(p + 0x3b4) != UINT32_MAX ||
