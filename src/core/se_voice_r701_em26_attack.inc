@@ -9,16 +9,22 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!m || !gh_r700_wave_owner(&m->b,1) || model->enemy_entry->request.dependency_kind != 0x20f ||
-      !v->source_owner || v->direct_request || v->part_index != -1 || v->variants ||
-      v->requested_bank != v->info.bank || v->requested_program != v->info.program)
+      !v->source_owner || v->direct_request || v->part_index != -1 ||
+      v->requested_bank != v->info.bank)
     return 0;
-  const unsigned program = (uint16_t)v->info.program;
+  const unsigned base=(uint16_t)v->requested_program, program=(uint16_t)v->info.program;
   const int local = v->info.bank > 0;
+  /* Original EM0F local4 has one random successor, local5. The
+   * SEQ/proof retains requested4 while the PCM descriptor selects4/5. */
+  const unsigned variants = local && base == 4 ? 1u : 0u;
+  if (v->variants != variants || program < base || program > base + variants)
+    return 0;
   static const struct {
     unsigned local, program;
     uint64_t hash;
     uint32_t sample[4];
   } rows[] = {{1, 4, UINT64_C(0x431b4f8d5d16864b), {0x6850, 0x2b11, 0x5fcb80ff, 0}},
+              {1, 5, UINT64_C(0xebdf16e4efcd37ab), {0x6d10, 0x2b11, 0x5fcb80ff, 0}},
               {1, 6, UINT64_C(0x14de870ef6093d2a), {0x76b0, 0x2b11, 0x5fcb80ff, 0}},
               {0, 131, UINT64_C(0xd8fd14e204d133ee), {0xa0690, 0x3e80, 0x5fc080ff, 0}},
               {0, 141, UINT64_C(0x9145ef4a3542c459), {0x95340, 0x3e80, 0x5fc080ff, 0}},
@@ -60,16 +66,16 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
   if (!o || v->request_key != &m->pending_sound || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
       o->source_flags || o->variations || o->source_bank != local || o->bank != local ||
-      o->source_program != (int16_t)program || o->program != (int16_t)program)
-    return 0;
+     o->source_program!=(int16_t)base||o->program!=(int16_t)base)return 0;
   gh_sequence_sound_proof actual;
   if (!gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual) ||
-      actual.record_index != o->record_index || o->record_index >= expected)
+      actual.resource!=o->resource||actual.resource_bytes!=o->resource_bytes||
+      actual.sequence_offset!=o->sequence_offset||actual.record_index != o->record_index || o->record_index >= expected)
     return 0;
   const uint8_t *seq = r + m->sequence_offset;
   const size_t off = h(seq + 12) + (size_t)o->record_index * 12;
   return h(seq + 14) == expected && m->sequence_offset + off + 12 <= e->resource.file_extent &&
-         !memcmp(m->pending_sound.sequence_record, seq + off, 12) && h(seq + off + 2) == program &&
+         !memcmp(m->pending_sound.sequence_record, seq + off, 12) && h(seq + off + 2) == base &&
          !w(seq + off + 4) && w(seq + off + 8) == (unsigned)local;
 }
 /*2367C0's four real SEQs: authored local variants and CORE64's

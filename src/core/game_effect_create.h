@@ -133,6 +133,7 @@ const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *,con
 /* Real R607 EM42 frame-zero A4..A7 SEQ producer, including its queue receipt. */
 const uint8_t *gh_effect_r607_attack_record(const gh_actor_model *,const gh_title_player_view *);
 /* Published MD2 owner for original 224090 CORE58 charge effects. */
+const uint8_t *gh_effect_r700_em0f_combo5f_record(const gh_actor_model *, const gh_title_player_view *);
 int gh_effect_registered_em0a_charge_owner(const gh_actor_model *,const gh_title_player_view *);
 /* Canonical exchanged EM00 factory used by R101's registered EM27 short trail.
  * Lifetime proof only: independent of mutable AI, carry and animation fields. */

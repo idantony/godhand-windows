@@ -279,6 +279,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          !s->runtime.motion->sequence_pending) ||
         (s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 206 &&
          gh_r804_combo16_pair(s->runtime.motion)) ||
+        (s->pending_ai_pc==0x21fd50&&s->substate67_stage==206&&
+         r702_plain_combo16_owner(s,p)&&completed_interval_sample(s->runtime.motion,p,0x10)) ||
         (s->pending_ai_pc == 0x2349f8 && s->substate67_stage == 220 &&
          gh_r804_side4a_pair(s->runtime.motion)) ||
         /*211C08 keeps idle at phases1/2 and turn at0/3. R802's two
@@ -424,6 +426,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                       registered_r700_em0d_counter_call(s)) ||
                      (s->pending_ai_pc == 0x24da80 && (s->state1_phase == 22 || s->state1_phase == 37) &&
                       registered_r700_em0d_hurt_call(s)) ||
+                     r700_em0d_getup_attack_call(s,p) ||
                      r700_wave_attack_owner(s, p) || registered_r400_choice(s, p) ||
                      (dependency == 0x21c && (stage_turn_choice(s, p) ||
                                               (r702_idle_choice_owner(s, p) && r203_held_shield(s, p)))) ||

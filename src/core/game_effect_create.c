@@ -2814,7 +2814,7 @@ static const uint8_t *r701_sequence_request_record(const gh_actor_model *, const
                                                    unsigned, int32_t);
 /* Original239B88 second C1:103C/1040, release0, blend3. Both
  * mirrored native MD3 calls issue the same literal mode0 partFF record. */
-static const uint8_t *r700_em0f_combo5f_record(const gh_actor_model *model,
+const uint8_t *gh_effect_r700_em0f_combo5f_record(const gh_actor_model *model,
                                                const gh_title_player_view *actor)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
@@ -2843,7 +2843,7 @@ static int registered_attack_request(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
  if(member==0x5c&&gh_r603_short_strike_record(model,actor))return 1;
- if(member==0x5f&&r700_em0f_combo5f_record(model,actor))return 1;
+ if(member==0x5f&&gh_effect_r700_em0f_combo5f_record(model,actor))return 1;
  if(r701_sequence_request_record(model,actor,member,0))return 1;
  if(member==0xba||member==0xbb){const uint8_t *r=r701_em16_effect_record(model,actor);return r&&r[8]==member;}
  if(member>=0xa4&&member<=0xa7){const uint8_t*r=gh_effect_r607_attack_record(model,actor);return r&&r[8]==member;}
@@ -5730,10 +5730,13 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        if (!r603_c8_row(c->owner, b->model, c->request.actor, c->request.index,
                         (gh_effect_view){entry.bytes + 16 + (size_t)i * 0x2f0, 0x2f0}))
          return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
-   } else if (c->configuration_model && !r506_37a_fx_request(c, b) &&
-              !r704_take4d_request(c,b->model) &&
+   } else if (c->configuration_model && !r506_37a_fx_request(c, b) && !r704_take4d_request(c, b->model) &&
               !(c->request.bank == 0x58 && c->request.index == 0x5c &&
                 gh_r603_short_strike_record(b->model, c->request.actor)) &&
+              /* CORE 5F uses the two EM0F route rows checked below. */
+              !(c->request.bank == 0x58 && c->request.index == 0x5f && c->configuration_nested_scale &&
+                c->configuration_model == b->model &&
+                gh_effect_r700_em0f_combo5f_record(b->model, c->request.actor)) &&
               !paired_hold_request(c, b) && !r601_shield_effect_request(c) && !r202_hold_request(c, b) &&
               !gh_om359_init_effect_request(b->model, c) && !c->configuration_part4_stun &&
               !(c->request.bank == 0x58 && em0a_timed_index(c->request.index)) &&
@@ -5968,7 +5971,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(c->request.bank==0x58&&c->request.index==0x5f&&c->configuration_nested_scale){
   if(c->count!=2||!b->work||!b->model||b->model->work!=b->work||
      !((b->work->room==0x101&&em0f_route_effect_room(c->request.actor)==0x101)||
-       (b->work->room==0x700&&r700_em0f_combo5f_record(b->model,c->request.actor)))||
+       (b->work->room==0x700&&gh_effect_r700_em0f_combo5f_record(b->model,c->request.actor)))||
      b->model->root.bytes!=c->request.actor->bytes||
      !em0f_route_effect_row(entry.bytes+16)||!em0f_route_effect_row(entry.bytes+16+0x2f0))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -7152,7 +7155,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  }
  if (c->request.bank == 0x58 && r603_short_carrier(b->model, actor) &&
      ((c->request.index == 0x5c && gh_r603_short_strike_record(b->model, actor)) ||
-      (c->request.index == 0x5f && r700_em0f_combo5f_record(b->model, actor)))) {
+      (c->request.index == 0x5f && gh_effect_r700_em0f_combo5f_record(b->model, actor)))) {
    e->native->slots[slot].provider_model = b->model;
    e->native->slots[slot].source = b->model->enemy_entry->resource.source;
  }
@@ -10777,8 +10780,10 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
      r700_pillar_owner || r700_sink_owner || m->r501_ship.meshes ||
      (m->provider_model && !m->model && m->actor && m->actor == m->selector &&
       w(payload + 0x18c) == 0x002a00bdu && !w(payload + 0x110)) ||
-     (m->provider_model && m->model == m->provider_model && m->actor == m->selector &&
-      w(payload + 0x18c) == 0x005c0058u && m->model->work &&
+     (m->provider_model && m->model == m->provider_model && m->actor == m->selector && m->model->work &&
+      (w(payload + 0x18c) == 0x005c0058u ||
+       (m->model->work->room == 0x700 && w(payload + 0x18c) == 0x005f0058u && !m->part_index &&
+        part == m->model->parts && em0f_route_effect_row(m->record))) &&
       m->source.kind == (m->model->work->room == 0x700 ? 0x276 : 0x270) &&
       r603_short_carrier(m->model, m->actor) && r603_c8_source_live(m->model, &m->source)) ||
      m->retired_event40_radial ||

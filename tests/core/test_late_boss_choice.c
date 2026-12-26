@@ -109,7 +109,7 @@ static void check_em76_motion_pairs(gh_disc *disc)
 {
   static const struct {
     unsigned row, frames, blend, flags, variants;
-  } actions[] = {{0x2284,110,10,0,1},{0x2294,88,10,0,1},{0x229c,90,10,0,1},
+  } actions[] = {{0x5f0, 86, 3, 0, 1}, {0x2274, 130, 10, 0, 1}, {0x2284,110,10,0,1},{0x2294,88,10,0,1},{0x229c,90,10,0,1},
                  {0x22ec,65,3,0,2},{0x228c, 47, 10, 0, 1},   {0x22a4, 31, 5, 0, 1}, {0x22ac, 31, 5, 0, 1},
                  {0x22b4, 34, 3, 0x40, 1}, {0x2330, 27, 3, 0, 2}, {0x233c, 28, 3, 0, 2},
                  {0x2348, 21, 3, 0, 2}};
@@ -135,6 +135,19 @@ static void check_em76_motion_pairs(gh_disc *disc)
       C(!gh_r700_native_authored_call_row(data, n, mot, seq, blend + 1, flags));
       C(!gh_r700_native_authored_call_row(data, n, mot, seq, blend, flags ^ 0x40u));
       C(!gh_r700_native_authored_call_row(data, row + 4, mot, seq, blend, flags));
+    }
+  }
+  /* 2581FC loops the five AA cues. 2589DC's recovery clip is silent. */
+  const unsigned stun_cues[] = {18, 29, 48, 59, 71};
+  for (unsigned i = 0; i < 2; ++i) {
+    const size_t seq = late_word(data + (i ? 0x2278 : 0x5f4));
+    const unsigned count = i ? 0 : sizeof(stun_cues) / sizeof(stun_cues[0]);
+    C(seq <= n - 32 && late_word(data + seq + 12) == (32u | (count << 16)));
+    C(seq + 32 + 12 * count <= n && !(late_word(data + seq + 20) >> 16));
+    for (unsigned j = 0; j < count; ++j) {
+      const uint8_t *cue = data + seq + 32 + j * 12;
+      C(late_word(cue) == (stun_cues[j] | (0xaau << 16)));
+      C(!late_word(cue + 4) && !late_word(cue + 8));
     }
   }
   /* 21EBFC chooses seven 15 attacks. Their ordinary and Heat SEQs

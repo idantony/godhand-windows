@@ -38,7 +38,7 @@ static inline unsigned gh_r700_native_authored_call_row(const uint8_t *r, size_t
   static const struct {
     uint16_t row;
     uint8_t blend, flags, delta;
-  } calls[] = {{0x2274, 0, 0, 1},    {0x2274, 10, 0, 1},   {0x227c, 10, 0, 1}, {0x2284, 10, 0, 1},
+  } calls[] = {{0x5f0, 3, 0, 1}, {0x2274, 0, 0, 1},    {0x2274, 10, 0, 1},   {0x227c, 10, 0, 1}, {0x2284, 10, 0, 1},
                {0x228c, 10, 0, 1},   {0x2294, 10, 0, 1},   {0x229c, 10, 0, 1}, {0x22a4, 5, 0, 1},
                {0x22ac, 5, 0, 1},    {0x22b4, 3, 0x40, 1}, {0x22bc, 10, 0, 3}, {0x22c8, 10, 0, 3},
                {0x22d4, 10, 0, 3},   {0x2310, 10, 0, 1},   {0x2318, 10, 0, 3}, {0x22ec, 10, 0, 3},
@@ -89,6 +89,15 @@ static inline int gh_r700_native19_paid(const uint8_t *p)
   return hp && hp < 0x8000u && (power == 10 || power == 20) && before == hp + power &&
          before <= gh_late_take_half(p + 0x548);
 }
+/* 442670[276-205] selects2581FC (5F0);442860[276-202]
+ * selects2589DC (2274). These are the actually issued own MD0 calls. */
+static inline unsigned gh_r700_native_stun_row(const gh_actor_motion *m)
+{
+  if (!m || !m->b.model || !gh_r700_native19_paid(m->b.model->root.bytes))
+    return 0;
+  const unsigned row = gh_r700_native_own_call_row(m);
+  return row == 0x5f0 || (row == 0x2274 && m->blend_frames == 10) ? row : 0;
+}
 /* Both wait selectors use the EM60 23BFB0 quartet or the EM64
  * 23C018 fixed pair, or the EM6A landing and wait clips. Validate the live clip and sequence together. */
 /* Original439DC0[276-202] ->2352A0. Both clips belong to EM76 MD0;
@@ -98,6 +107,15 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
                                                  unsigned flags)
 {
   const gh_late_boss *profile = b ? gh_late_take_profile(b->model) : NULL;
+  if (profile && profile->dependency == 0x276 && b->resource && b->resource_bytes == 5777856 && !start &&
+      gh_late_take_half(b->model->root.bytes + 0x2f4) == 0xf01) {
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned row = p[0x2f6] == 8 ? 0x2274u : 0x5f0u;
+    return (p[0x2f6] == 0 || p[0x2f6] == 8) && !p[0x2f7] && gh_r700_native19_paid(p) &&
+           flags == 2u * p[0x17c3] && blend == (p[0x2f6] == 8 ? 10u : 3u) &&
+           motion == gh_late_take_word(b->resource + row) &&
+           sequence == gh_late_take_word(b->resource + row + 4);
+  }
   if (profile && profile->dependency == 0x276 && b->resource && b->resource_bytes == 5777856 && !start &&
       blend == 2 && flags == 0x40) {
     const uint8_t *p = b->model->root.bytes;

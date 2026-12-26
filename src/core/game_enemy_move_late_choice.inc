@@ -30,15 +30,15 @@ static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t 
                                                       2u * p[0x17c3], 1);
   if (p[0x2f6])
     return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x23e8);
-  /*21F948's2705D8 return publishes6C while the original15 C1
-   *still holds its terminal sample.23C620 replaces it only on entry. */
+  /* 2705D8 publishes 6C while the final sample of 15, 16 or 17
+   * remains bound. Use the issued call to distinguish the two-sequence
+   * attacks from 16's fixed 2308, even after a rank change. */
   const gh_actor_motion *attack = s->runtime.motion;
+  const unsigned row=gh_r700_native_own_call_row(attack);
   if (s->pending_ai_pc == 0x23c620 && !p[0x17c3] &&
-      ((completed_registered_motion_call(s, 0, 10, 0) &&
-        bound_attack_pair(s, (const uint16_t[]){0x22bc, 0x22c8, 0x22d4, 0x2310, 0x2318, 0x22ec, 0x2324},
-                          7)) ||
-       (completed_registered_motion_call(s, 0, 3, 0) &&
-        bound_attack_pair(s, (const uint16_t[]){0x22ec, 0x2324}, 2))) &&
+      (row==0x22bc||row==0x22c8||row==0x22d4||row==0x2310||row==0x2318||
+       row==0x22ec||row==0x2324||row==0x2304)&&
+      completed_registered_motion_call(s,0,attack->blend_frames,0)&&
       !(attack->motion.flags & 1u) && p[0x436] == 1 && !attack->step_stage && !attack->sequence_stage &&
       !attack->sequence_pending && attack->motion.frames > 0 &&
       isfinite(attack->step_dt) && attack->step_dt > 0 && isfinite(attack->sequence_window) &&
@@ -180,7 +180,7 @@ static int r700_native_front_take_owner(const gh_enemy202_move *s, const uint8_t
   if (!r700_native_boss_combat_owner(s, p) || !s->runtime.hitareas ||
       s->runtime.hitareas != &s->enemy->hitareas || p[0x2f7] || p[0x17c3] > 1 ||
       !gh_r700_native19_paid(p) ||
-      number(word(p + 0x17cc)) > 0)
+      !isfinite(number(word(p + 0x17cc))))
     return 0;
   /* 1FCDxx's ordinary hitarea frame consumes +44 and last_hit_actor
   * after the first reaction frame. The surviving original receipt is

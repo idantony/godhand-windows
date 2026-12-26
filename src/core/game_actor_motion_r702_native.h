@@ -291,6 +291,10 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
            sequence == gh_r702_word(b->resource + rows[i] + 8)))
         return 1;
   }
+  /* 21FF40/221718: plain201 uses the native MD0 combo, release1. */
+  if (gh_r702_plain_binding(b) && state == 0x1600 && phase <= 1 && !variant && blend == 10)
+    return motion == gh_r702_word(b->resource + 0x138) &&
+           (sequence == gh_r702_word(b->resource + 0x13c) || sequence == gh_r702_word(b->resource + 0x140));
   if (gh_r702_armed_binding(b)) {
     /*23D0F4: default draw precedes the real +6EC weapon override. */
     if((state==0x6b00||state==0x6c00)&&phase<=1&&!variant&&blend==10)

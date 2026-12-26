@@ -1958,11 +1958,13 @@ rear_reaction:
      * 24E140 clears 568 and 24E168 skips the short wait during stun. */
     const int front_stun=triangle&&s->state1_phase>=11&&s->state1_phase<=16&&number(word(p+0x17cc))>0;
     const int boss_stun=boss_triangle&&front_stun;
+    const int native_stun=native_front_take&&front_stun&&
+        completed_registered_motion_call(s,0,2,0)&&bound_recovery_row(s,0x2364);
     const int arena_stun=arena_em0a&&front_stun&&(word(p+0x16d0)&0x80u)&&!p[0x17c3];
     const int card_stun=linked_front&&(front_stun||(s->state1_phase==25&&number(word(p+0x17cc))>0));
     const int devil_stun=devil&&triangle&&(front_stun||(s->state1_phase==25&&number(word(p+0x17cc))>0));
-    if((boss_stun||arena_stun||card_stun||devil_stun)&&(half(p+0x568)||
-       !(devil_stun?registered_devil_front_motion(s):
+    if((native_stun||boss_stun||arena_stun||card_stun||devil_stun)&&(half(p+0x568)||
+       !(native_stun?1:devil_stun?registered_devil_front_motion(s):
          card_stun?registered_front_stun_owner(s,p)&&registered_card_front_clip(s,p):
          arena_stun?registered_md2_front_stun_motion(s,p):registered_boss_front_stun_motion(s,p))||
        (word(p+0x2f4)!=0x00010101u&&(s->state1_phase<14||word(p+0x2f4)!=0x0f01u))))
@@ -2042,7 +2044,7 @@ rear_reaction:
      * resistance counter arm requires568; retain its unsupported boundary. */
     const int bound_front_stun=triangle&&positive_hp(p)&&
         number(word(p+0x17cc))>0&&!half(p+0x568)&&
-        (boss_stun||arena_stun||card_stun||devil_stun||registered_md2_front_stun_motion(s,p));
+        (native_stun||boss_stun||arena_stun||card_stun||devil_stun||registered_md2_front_stun_motion(s,p));
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
             if(!strike&&!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!r105_square_stun&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);

@@ -1008,7 +1008,11 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
   /*211C08 phase3 samples the native MD2 turn830. Once its yaw
    * reaches the original cap, phase resets to0 before828 is rebound.
    * A queued Take still belongs to that actually issued830, not828. */
-  if (gh_r702_md2_binding(&m->b) && !half(p + 0x2f4) && !p[0x2f7] && (p[0x2f6] == 0 || p[0x2f6] == 3) &&
+  /* 2130C8 also issues this pair for MD2 approach phase one. The
+   * registered resource, mirror and sampled SEQ persist through Take. */
+  if (gh_r702_md2_binding(&m->b) &&
+      ((!half(p + 0x2f4) && !p[0x2f7] && (p[0x2f6] == 0 || p[0x2f6] == 3)) ||
+       (word(p + 0x2f4) == 0x10500u && !half(p + 0x3ac))) &&
       m->blend_frames == 10 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x830) &&
       !m->step_stage && !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) &&
       m->motion.frames && m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&

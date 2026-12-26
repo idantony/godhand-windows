@@ -27,7 +27,8 @@ static int r701_em26_walk_voice(const struct voice *v, const uint8_t *sample)
     const uint8_t *p = model->root.bytes;
     const gh_enemy202_move *c = e->reaction_move;
     const gh_motion_sound_request *request = (const gh_motion_sound_request *)v->request_key;
-    return em0f == (e->request.dependency_kind == 0x20f) && w(p + 0x2f4) == 0x600u && !p[0x17c3] &&
+    return em0f == (e->request.dependency_kind == 0x20f) && w(p + 0x2f4) == 0x600u && p[0x17c3]<=1 &&
+           m->flags==2u*p[0x17c3] &&
            !w(p + 0x424) && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) && c && c->enemy &&
            &c->enemy->entry == e && c->runtime.entry == e && c->runtime.motion == m &&
            c->pending_ai_pc == 0x213710 && c->substate67_stage == 82 && request &&

@@ -925,6 +925,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           !p[0x2f7] && bound_recovery_row(s, 0x830)) ||
          (s->pending_ai_pc == 0x213710 && (s->substate67_stage == 78 || s->substate67_stage == 79) &&
           mode == 0x600 && p[0x2f6] == 1 && !p[0x2f7] && bound_recovery_row(s, 0x840)) ||
+         /* 213F90 also returns MD2's issued 838 chase to 2705D8. */
+         (s->pending_ai_pc == 0x213ea8 && p[0x1864] <= 1 && bound_recovery_row(s, 0x838) &&
+          ((mode == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
+            ((s->substate67_stage == 203 &&
+              stride_wrapped(return_motion, p, return_motion->motion.frames)) ||
+             (s->substate67_stage == 207 && !p[0x2f7] && number(word(p + 0x618)) > 9.0f))) ||
+           (!word(p + 0x2f4) && s->substate67_stage == 207 &&
+            stride_wrapped(return_motion, p, return_motion->motion.frames)))) ||
          (s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 106 && mode == 0x900 && p[0x2f6] == 1 &&
           p[0x2f7] <= 2 && p[0x436] == 1 &&
           (bound_recovery_row(s, 0x84c) || bound_recovery_row(s, 0x854))) ||
@@ -1089,6 +1097,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           word(p + 0x2f4) == 0x16500 && registered_linked_partner(s, p, 0)) &&
         !(s->pending_ai_pc == 0x2580b8 && s->state1_phase == 11 && mode == 0xf01 && p[0x2f6] == 9 &&
           !p[0x2f7] && gh_em26_stun_row(return_motion) == 0xcf8 && number(word(p + 0x600)) <= 0 &&
+          !return_motion->step_stage && !return_motion->sequence_stage &&
+          !return_motion->sequence_pending && !invalid_registered_motion_witness(s)) &&
+        !(s->pending_ai_pc == 0x2580b8 && s->state1_phase == 11 && mode == 0xf01 && p[0x2f6] == 9 &&
+          !p[0x2f7] && number(word(p + 0x600)) <= 0 && gh_r700_native_stun_row(return_motion) == 0x2274 &&
           !return_motion->step_stage && !return_motion->sequence_stage &&
           !return_motion->sequence_pending && !invalid_registered_motion_witness(s)) &&
         !(s->pending_ai_pc == 0x2580b8 && p[0x2f6] == 9 && registered_card_stun_motion(s, p)) &&

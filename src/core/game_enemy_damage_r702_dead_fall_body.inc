@@ -25,6 +25,38 @@ static int r802_pending_wall_body_source(const gh_enemy_entry *e, const gh_actor
   return m->blend_frames == 5 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x560) ||
                                   gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x568));
 }
+/* The wall transition publishes 0401:2 before the next motion bind.
+ * EM25's previous fall still owns Give5 when 20A3D8 refreshes the
+ * already defeated receiver's contact timer. */
+static int r702_em25_pending_wall_body(const gh_enemy_entry *e, const gh_actor_motion *m,
+                                       const gh_hitarea_object *body, const gh_title_player_view *player)
+{
+  if (!e || !m || !gh_r702_em25_binding(&m->b) || m->b.model != &e->initialize.model.model ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
+    return 0;
+  const uint8_t *p = e->object.view.bytes;
+  const gh_enemy_actor *a = (const gh_enemy_actor *)e;
+  if (half(p + 0x2f4) != 0x401 || p[0x2f6] != 2 || p[0x2f7] > 1 || p[0x17c3] > 1 || half(p + 0x54a) ||
+      m->start_frame_bits || m->flags != 2u * p[0x17c3] ||
+      (!gh_enemy_late_boss_19_retained(a, player) && !gh_enemy_r702_body_retained(a)) ||
+      !a->hitareas.created[5])
+    return 0;
+  const gh_hitarea_object *give = &a->hitareas.units[5];
+  gh_title_player_view *giver = NULL;
+  if (!give->bytes || give->size < 0x50 || give->fallback || give->group != 1 ||
+      give->state != body->state || gh_hitarea_object_actor(give, &giver) || giver != &e->object.view ||
+      word(give->bytes + 0x40) != UINT32_MAX || word(give->bytes + 0x44) != 0x002e0000u ||
+      word(give->bytes + 0x4c) != word(body->bytes + 0x4c))
+    return 0;
+  if (m->blend_frames == 2)
+    return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1270) ||
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1278) ||
+           gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1280);
+  return (m->blend_frames == 5 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1288) ||
+                                   gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1290))) ||
+         gh_r702_19_wall_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                    m->blend_frames, m->flags);
+}
 static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                     const gh_title_player_view *source, const gh_title_player_view *player)
 {
@@ -124,6 +156,7 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
           gh_r803_native_take19_binding(&a->b) || gh_r803_em1c_take19_binding(&a->b) ||
           (gh_r501_em17_resource(&a->b) || gh_r600_reinforcement_resource(&a->b))) &&
          (gh_r702_19_bound_recoil(a) || gh_r702_19_bound_wall(a) ||
+          r702_em25_pending_wall_body(sender, a, body, player) ||
           r802_pending_wall_body_source(sender, a)) &&
          gh_actor_motion_matches_enemy_call(sender, a, 2, 1, 0);
 }

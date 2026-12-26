@@ -1519,7 +1519,11 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 motion&&motion->b.model&&motion==motion->b.model->motion_owner&&
                 gh_effect_registered_em27_long_source(motion->b.model,&runtime->entry->object.view)&&
                 completed_interval_sample(motion,p,6);
-            const int arena_melee=arena_melee_followup(s,p);
+            /* EM0D's MD2 unarmed pair falls through 21FC44 to the common
+             * post-Give Heat/Devil test. Keep the sampled pair through re-entry. */
+            const int md2_melee = md2_attack && dependency == 0x20d && r702_md2_owner(s, p) &&
+                                  completed_md2_melee_sample(s, p);
+            const int arena_melee = arena_melee_followup(s, p) || md2_melee;
             const int followup = r600_em01_attack || wide_2326a0 || r702_wide || r203_shield15 || em08_em60 ||
                                  r202_escort || (em0b && r203_melee_pair(s, p)) ||
                                  (em52 && registered_r302_em52_attack_pair(s, p)) || canonical_attack ||
