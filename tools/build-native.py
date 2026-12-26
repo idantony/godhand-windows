@@ -1767,20 +1767,21 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 run("archive-native-modules", [compiler, "ar", "@" + response["path"]])
                 fresh_archive.replace(native_archive)
         if any(case[0] in ("r801-wait-audio", "r801-next") for case in (focused or extra_tests)):
-            compile_object("compile-se-voice-r801-wait-audio", "src/core/se_voice.c",
+            compile_object("compile-se-voice-r801-wait-audio", "src/core/se_voice_transport.c",
                            r801_wait_voice_object,
                            ["-Dgh_audio_output_play=r801_wait_record_play",
                             "-Dgh_audio_output_play_reverb=r801_wait_record_reverb"])
         recorded = recording_transport_tests.intersection(case[0] for case in (focused or extra_tests))
         if recorded:
-            # Windows COFF links the recording transport by renaming only the
-            # calls in this test object. The ordinary voice object stays intact.
+            # Compile only the small external-call adapter with recorder names.
+            # The shared voice object is identical for every fixture; explicit
+            # transport objects precede the archive, including its normal adapter.
             functions = ("play", "active", "stop", "voice_gain", "voice_pitch_ratio")
             symbols = ["-Dgh_audio_output_" + name + "=__wrap_gh_audio_output_" + name
                        for name in functions]
             if recorded - sequence_transport_tests - boundary_transport_tests:
                 compile_object("compile-se-voice-recording-transport",
-                               "src/core/se_voice.c", recording_voice_object, symbols)
+                               "src/core/se_voice_transport.c", recording_voice_object, symbols)
             if recorded.intersection(boundary_transport_tests):
                 boundary_symbols = ("gh_audio_get_program", "gh_audio_sample_at",
                                     "gh_audio_decode_ps_adpcm", "gh_audio_decode_ps_adpcm_loop")
@@ -1788,11 +1789,11 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                                                   ("game-registered-seq-core-attack", recording_core_attack_voice_object)):
                     if test_name in recorded or (test_name == "game-registered-seq-a0" and "game-registered-seq-turn" in recorded):
                         stereo = ["-Dgh_audio_output_play_stereo=__wrap_gh_audio_output_play_stereo"] if test_name == "game-registered-seq-core-attack" else []
-                        compile_object("compile-se-voice-" + test_name + "-data-boundary", "src/core/se_voice.c",
+                        compile_object("compile-se-voice-" + test_name + "-data-boundary", "src/core/se_voice_transport.c",
                                        target_object,
                                        [*symbols, *stereo, *("-D" + name + "=__wrap_" + name for name in boundary_symbols)])
             if recorded.intersection(sequence_transport_tests):
-                compile_object("compile-se-voice-recording-sequence", "src/core/se_voice.c",
+                compile_object("compile-se-voice-recording-sequence", "src/core/se_voice_transport.c",
                                recording_sequence_voice_object,
                                [*symbols,
                                 "-Dgh_audio_output_play_stereo=__wrap_gh_audio_output_play_stereo",

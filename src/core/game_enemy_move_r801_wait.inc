@@ -1,4 +1,5 @@
 #include "game_actor_motion_r801_wait.h"
+#include "game_actor_motion_r801_arm_recoil.h"
 /* 43AC50[26A-202]=23C244. Never use the default five-way rows or
  * generic turning: original23C360 explicitly skips264/265/26A. */
 static int r801_wait_selected_clip(const gh_enemy202_move *s,const gh_actor_motion *m)
@@ -78,10 +79,15 @@ static gh_actor_motion_status advance_r801_wait_0023b968(gh_enemy202_move *s,uin
 static inline gh_actor_motion_status r801_choose_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
  const gh_actor_motion *m=s->runtime.motion;
+ const int wait = (s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620) &&
+                  s->substate67_stage == 113 &&
+                  word(p + 0x2f4) == (s->pending_ai_pc == 0x23c620 ? 0x16c00u : 0x16b00u) &&
+                  r801_wait_selected_clip(s, m);
+ const int arm = s->pending_ai_pc == 0x25b6e8 && s->state1_phase == 65 && word(p + 0x2f4) == 0x11b01u &&
+                 gh_actor_motion_bound_r801_arm_recoil(m);
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||m!=&s->enemy->motion.motion||
-    s->runtime.entry->object.view.bytes!=p||(s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620)||
-    s->substate67_stage!=113||word(p+0x2f4)!=(s->pending_ai_pc==0x23c620?0x16c00u:0x16b00u)||(int16_t)half(p+0x54a)<=0||
-    !r801_wait_selected_clip(s,m)||!m->motion.frames||!p[0x436]||m->step_stage||
+    s->runtime.entry->object.view.bytes!=p||(!wait&&!arm)||(int16_t)half(p+0x54a)<=0||
+    !m->motion.frames||!p[0x436]||m->step_stage||
     m->sequence_stage||m->sequence_pending||m->sequence_time!=(float)(m->motion.frames-1))
   return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
  p[0x2f4]=0;p[0x2f5]=(word(p+0x16d0)&0x01000000u)?0xa5:0xa1;

@@ -50,4 +50,36 @@ static inline unsigned gh_em56_counter70_clip(const gh_actor_motion *m)
       return rows[i];
   return 0;
 }
+/*43B140[256-205] selects23D890's own2BB0, then23DA14
+ * uses start0/blend1/276468 mirror/rawt1=0. */
+static inline int gh_em56_deflect_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                             uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_em56_counter70_resource(b) || b->work->room != 0x806 || start || blend != 1 ||
+      b->resource_bytes < 0x2bb8)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return gh_late_take_half(p + 0x2f4) == 0x6f00 && p[0x2f6] <= 1 && !p[0x2f7] && flags == 2u * p[0x17c3] &&
+         mot == gh_late_take_word(b->resource + 0x2bb0) && seq == gh_late_take_word(b->resource + 0x2bb4);
+}
+/* Retain this own C1 after23DC1C/23DC58 has selected a successor.
+ * Its original eight-to-twenty-five SEQ10 interval remains authoritative. */
+static inline int gh_em56_deflect_clip(const gh_actor_motion *m)
+{
+  if (!m || !gh_em56_counter70_resource(&m->b) || m->b.work->room != 0x806 || !m->bound || !m->complete ||
+      !m->sequence_valid || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      m->blend_frames != 1 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) ||
+      m->motion.offset != gh_late_take_word(m->b.resource + 0x2bb0) ||
+      m->sequence_offset != gh_late_take_word(m->b.resource + 0x2bb4))
+    return 0;
+  const uint8_t *r = m->b.resource;
+  const size_t se = m->sequence_offset, n = m->b.resource_bytes;
+  if (se > n || n - se < 32 || memcmp(r + se, "SEQ\0", 4) || r[se + 28] != 1)
+    return 0;
+  const unsigned off = gh_late_take_half(r + se + 16);
+  static const uint8_t interval[8] = {8, 0, 25, 0, 0x10, 0, 0, 0};
+  return gh_late_take_half(r + se + 18) == 1 && off >= 32 && off <= n - se && n - se - off >= 8 &&
+         !memcmp(r + se + off, interval, 8);
+}
 #endif

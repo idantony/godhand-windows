@@ -1,6 +1,8 @@
 """Record and check the native scene-exit audio waits observed by QA builds."""
+import gzip
 import hashlib
 import json
+import zlib
 from pathlib import Path
 
 
@@ -30,40 +32,68 @@ def _validate(row):
     return row
 
 
+def _lines(path):
+    # Keep the live log authoritative. A compact summary omits most wait polls.
+    path = Path(path)
+    archive = path.with_name('stderr.full.log.gz')
+    if path.name == 'stderr.log' and not path.exists() and archive.is_file():
+        path = archive
+    if path.name != 'stderr.full.log.gz':
+        with path.open('rb') as stream:
+            yield from stream
+        return
+    receipt = json.loads(path.with_name('stderr-archive.json').read_bytes(), object_pairs_hook=_unique)
+    if (not isinstance(receipt, dict) or type(receipt.get('original_bytes')) is not int
+            or receipt['original_bytes'] < 0):
+        raise ValueError('invalid archived log length')
+    digest, total = hashlib.sha256(), 0
+    try:
+        with gzip.open(path, 'rb') as stream:
+            for line in stream:
+                total += len(line)
+                if total > receipt['original_bytes']:
+                    raise ValueError('archived log exceeds recorded length')
+                digest.update(line)
+                yield line
+    except (EOFError, gzip.BadGzipFile, zlib.error) as error:
+        raise ValueError('damaged archived audio log') from error
+    if total != receipt['original_bytes'] or digest.hexdigest() != receipt.get('sha256'):
+        raise ValueError('archived log does not match its receipt')
+
+
 def _capture(path):
     rows = []
     end = None
-    with Path(path).open('rb') as stream:
-        for number, line in enumerate(stream, 1):
-            if line.startswith(b'QA_SOUND_EXIT_TAPE_ERROR'):
-                raise ValueError(f'audio exit tape rejected by the host on line {number}')
-            if line.startswith(END):
-                if end is not None or not line.startswith(END + b' ') or not line.endswith(b'\n'):
-                    raise ValueError(f'invalid audio exit completion on line {number}')
-                end = json.loads(line[len(END) + 1:], object_pairs_hook=_unique)
-                required = {'enabled', 'expected', 'matched', 'extra', 'complete', 'extend'}
-                if (not isinstance(end, dict) or not required <= end.keys()
-                        or any(type(end[key]) is not int or end[key] < 0 for key in required)
-                        or end['enabled'] > 1 or end['extend'] > 1 or end['complete'] != 1):
-                    raise ValueError('incomplete audio exit tape')
-                continue
-            if not line.startswith(TAG):
-                continue
-            if end is not None or not line.startswith(TAG + b' ') or not line.endswith(b'\n'):
-                raise ValueError(f'malformed audio wait marker on line {number}')
-            record = json.loads(line[len(TAG) + 1:], object_pairs_hook=_unique)
-            try:
-                row = _validate(tuple(record[key] for key in FIELDS))
-                raw = record['raw_ready']
-            except (KeyError, TypeError) as error:
-                raise ValueError(f'incomplete audio wait on line {number}') from error
-            if type(raw) is not int or raw != int(bool(row[6]) and row[7] == 0):
-                raise ValueError(f'audio device readiness mismatch on line {number}')
-            if 'accepted' in record and (type(record['accepted']) is not int or record['accepted'] != 1):
-                raise ValueError(f'audio wait rejected on line {number}')
-            if rows and (row[0] <= rows[-1][0] or row[1] < rows[-1][1]):
-                raise ValueError(f'audio wait tick or epoch out of order on line {number}')
-            rows.append(row)
+    for number, line in enumerate(_lines(path), 1):
+        if line.startswith(b'QA_SOUND_EXIT_TAPE_ERROR'):
+            raise ValueError(f'audio exit tape rejected by the host on line {number}')
+        if line.startswith(END):
+            if end is not None or not line.startswith(END + b' ') or not line.endswith(b'\n'):
+                raise ValueError(f'invalid audio exit completion on line {number}')
+            end = json.loads(line[len(END) + 1:], object_pairs_hook=_unique)
+            required = {'enabled', 'expected', 'matched', 'extra', 'complete', 'extend'}
+            if (not isinstance(end, dict) or not required <= end.keys()
+                    or any(type(end[key]) is not int or end[key] < 0 for key in required)
+                    or end['enabled'] > 1 or end['extend'] > 1 or end['complete'] != 1):
+                raise ValueError('incomplete audio exit tape')
+            continue
+        if not line.startswith(TAG):
+            continue
+        if end is not None or not line.startswith(TAG + b' ') or not line.endswith(b'\n'):
+            raise ValueError(f'malformed audio wait marker on line {number}')
+        record = json.loads(line[len(TAG) + 1:], object_pairs_hook=_unique)
+        try:
+            row = _validate(tuple(record[key] for key in FIELDS))
+            raw = record['raw_ready']
+        except (KeyError, TypeError) as error:
+            raise ValueError(f'incomplete audio wait on line {number}') from error
+        if type(raw) is not int or raw != int(bool(row[6]) and row[7] == 0):
+            raise ValueError(f'audio device readiness mismatch on line {number}')
+        if 'accepted' in record and (type(record['accepted']) is not int or record['accepted'] != 1):
+            raise ValueError(f'audio wait rejected on line {number}')
+        if rows and (row[0] <= rows[-1][0] or row[1] < rows[-1][1]):
+            raise ValueError(f'audio wait tick or epoch out of order on line {number}')
+        rows.append(row)
     return rows, end
 
 

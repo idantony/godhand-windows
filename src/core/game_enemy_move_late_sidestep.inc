@@ -86,7 +86,7 @@ static int late_boss_sidestep_call(const gh_enemy202_move*s,const uint8_t*p)
  if(r700_native09_call(s,p)||r804_sidestep_native_call(s,p))return 1;
  const gh_late_boss*b=late_boss_choice_family(s,p);
  return late_boss_sidestep_profile(s,b)&&
-  completed_registered_motion_call(s,0,10,0)&&
+  completed_registered_motion_call(s,0,10,late_boss_call_flags(p))&&
   (bound_recovery_row(s,gh_enemy_sidestep_row(b->dependency,0,0))||
    bound_recovery_row(s,gh_enemy_sidestep_row(b->dependency,1,0)));
 }
@@ -99,10 +99,10 @@ static int late_boss_sidestep_owner(const gh_enemy202_move*s,const uint8_t*p)
  if(half(p+0x2f4)==0x900&&!p[0x2f6]){
   if(c->active&&!c->complete)return s->substate67_stage==103&&
    gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,
-    s->reaction_resource_offset,s->reaction_resource_offset+4,0,10,0,1)&&
+    s->reaction_resource_offset,s->reaction_resource_offset+4,0,10,late_boss_call_flags(p),1)&&
    (s->reaction_resource_offset==gh_enemy_sidestep_row(b->dependency,0,0)||
     s->reaction_resource_offset==gh_enemy_sidestep_row(b->dependency,1,0));
-  return late_boss_approach_call(s,p)||(completed_registered_motion_call(s,0,10,0)&&
+  return late_boss_approach_call(s,p)||(completed_registered_motion_call(s,0,10,late_boss_call_flags(p))&&
    (bound_recovery_row(s,b->first)||bound_recovery_row(s,b->dependency==0x256?0x25dc:b->first+8)));
  }
  return ((half(p+0x2f4)==0x900&&p[0x2f6]==1)||

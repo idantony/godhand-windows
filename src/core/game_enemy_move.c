@@ -1,6 +1,8 @@
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_placement_flags.h"
+#include "game_effect_r103_stun.h"
+#include "game_actor_motion_r103_md1_stun.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
@@ -1182,6 +1184,14 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     const gh_enemy_entry *entry=r->entry;
     const gh_boot_work *work=entry->b.work;
     const int em0a=r103_arena_em0a(entry)||registered_md2_stun_context_owner(s);
+    /* 2DD028 subtracts 205 before the unsigned table check. The arena's
+     * 203 therefore reaches 2DD050 (life 13, callback 2DD300) just like
+     * the street placement, while retaining its own EM04 resource. */
+    const int arena_md1 =
+        s->enemy && entry == &s->enemy->entry && r->motion == &s->enemy->motion.motion &&
+        entry->object.view.bytes == p && positive_hp(p) && number(word(p + 0x17cc)) > 0 &&
+        !word(p + 0x6ec) &&
+        gh_effect_r103_md1_stun_owner(&entry->initialize.model.model, &entry->object.view);
     /* 44D430[276-205] selects 2DD168. Offer the same 2DD270 action
      * as the arena bosses while EM76's paid stun timer is live. */
     const int native276 =
@@ -1200,7 +1210,7 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     const int em26=s->enemy&&r->entry==&s->enemy->entry&&r->motion==&s->enemy->motion.motion&&
       gh_em26_stun_resource(&r->motion->b)&&positive_hp(p);
     if(!em26&&!em0a&&!shield_guard&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!em27&&!boss&&!transformed&&
-        !registered_r102_em03_context_owner(s,p)&&!registered_r102_area11_stun_owner(s,p))))
+        !arena_md1&&!registered_r102_em03_context_owner(s,p)&&!registered_r102_area11_stun_owner(s,p))))
         return stop(s,0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->player||!s->player->bytes||s->player->size<0x15f8)
         return stop(s,em0a?0x2db6b0:0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1686,8 +1696,11 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const int native276 = actor->motion && actor->motion == s->runtime.motion &&
                                   gh_effect_registered_native276_stun_owner(
                                       &actor->entry->initialize.model.model, &actor->entry->object.view);
-            if (!native276 && !em26 && !transformed && !md2 && !arena && !boss && !card && !side &&
-                !registered_r102_em03 && !registered_r102_area11_stun_owner(s, p) &&
+            const int md1_stun = actor->motion && actor->motion == s->runtime.motion &&
+                                 gh_effect_r103_md1_stun_owner(&actor->entry->initialize.model.model,
+                                                               &actor->entry->object.view);
+            if (!md1_stun && !native276 && !em26 && !transformed && !md2 && !arena && !boss && !card &&
+                !side && !registered_r102_em03 && !registered_r102_area11_stun_owner(s, p) &&
                 !r101_arena_em27(work, p) &&
                 (work->room != 0x102 || word(p + 0x564) != 0x200 || half(p + 0x640) != 0x10 || p[0x1650]))
               return stop(s, timer > 0 ? 0x306900 : 0x306200, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1701,6 +1714,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                 if(!pending->active||pending->complete){
                     if((transformed?gh_effect_create_registered_transform_stun_part4_00306900(pending,view,bindings.model):
                        native276?gh_effect_create_registered_native276_stun_part4_00306900(pending,view,bindings.model):
+                       md1_stun?gh_effect_create_r103_md1_stun_part4(pending,view,bindings.model):
                        em26?gh_effect_create_registered_em26_stun_part4_00306900(pending,view,bindings.model):
                        card?gh_effect_create_registered_card_stun_part4_00306900(pending,view,bindings.model):
                        md2?gh_effect_create_registered_em0a_stun_part4_00306900(pending,view,bindings.model):
@@ -5537,6 +5551,7 @@ static int r700_native05_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_r700_em0d_hurt_call(const gh_enemy202_move *);
 static int registered_r700_em0d_counter_call(const gh_enemy202_move *);
 static int r700_native_chase_sample(const gh_enemy202_move *,const uint8_t *);
+static int registered_r103_md1_stun_motion(const gh_enemy202_move *,const uint8_t *);
 #include "game_enemy_move_choose_after_substate_002705d8.inc"
 
 static gh_actor_motion_status advance_fade_opacity(gh_enemy202_move *s,uint8_t *p,int state_zero)
@@ -13005,6 +13020,25 @@ static int registered_boss_deflect(const gh_enemy202_move *s,const uint8_t *p)
         completed_registered_motion_call(s,0,1,p[0x17c3]?2:0);
 }
 
+static int r806_native_deflect_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_late_boss *b = late_boss_choice_family(s, p);
+  if (!b || b->dependency != 0x256 || s->runtime.entry->b.work->room != 0x806 ||
+      !gh_em56_counter70_resource(&s->runtime.motion->b) || s->runtime.timers->loose ||
+      room_pickup_pending(s->runtime.timers))
+    return 0;
+  if (gh_em56_deflect_clip(s->runtime.motion))
+    return 1;
+  if (word(p + 0x2f4) != 0x6f00u || !word(p + 0x17ac) || word(p + 0x17ac) != half(p + 0x54a) ||
+      word(p + 0x17ac) > half(p + 0x548) || (word(p + 0x17b4) != 3 && word(p + 0x17b4) != 4))
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete)
+    return s->substate67_stage == 101 &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x2bb0,
+                                                      0x2bb4, 0, 1, 2u * p[0x17c3], 1);
+  return gh_em56_guard_take_row(s->runtime.motion) != 0;
+}
 static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { OPEN=101, IMPACT, SOUND, GIVE, TURN, SAMPLE, DECIDE, ROTATE, TRANSLATE };
@@ -13022,6 +13056,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const int arena_md0=arena_default&&word(p+0x564)==0x200&&
         gh_actor_motion_registered_arena_md0_counter(&motion->b);
     const int normal_default=enemy&&registered_default_deflect(s,p);
+    const int em56=enemy&&r806_native_deflect_owner(s,p);
     const uint32_t retained_state=word(p+0x2f4);
     const int md2_owner=registered_em0a_deflect_owner(s,p);
     /* 23D9C4 selects own220 1D60/1D64. The actor is a runtime view,
@@ -13029,8 +13064,8 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const int transform=!enemy&&registered_devil_resource(s)&&positive_hp(p)&&
         !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&heat_category(s)&&
         entry->resource.file_extent>=0x1d68;
-    const size_t row=transform?0x1d60:md2_owner?0xb64:(normal_default||arena_default)?0x3bc:0x1b90;
-    const int issued=arena_default||md2_owner||transform;
+    const size_t row=em56?0x2bb0:transform?0x1d60:md2_owner?0xb64:(normal_default||arena_default)?0x3bc:0x1b90;
+    const int issued=em56||arena_default||md2_owner||transform;
     const int issued_bound=issued&&gh_actor_motion_bound_deflect(motion,row);
     const int body_tail=(tail>=5&&tail<=32)||tail==37||tail==38;
     const int arena_md2=md2_owner&&half(p+0x2fe)==0x204;
@@ -13052,7 +13087,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
          (enemy&&!issued&&heat_category(s)==2&&(retained_state==0x01000a00u||retained_state==0x1600u))||
          (retained_issued&&(!arena_default||balcony||arena_md0)&&(retained_state==0x01000800u||retained_state==0x01000a00u||
             (transform&&(retained_state==0x01001200u||retained_state==0x1600u))||
-            ((balcony||arena_md0)&&retained_state==0x1600u))));
+            ((balcony||arena_md0||em56)&&retained_state==0x1600u))));
     const int resumed_default_root=retained_default&&(tail==ROTATE||tail==TRANSLATE)&&retained_state==0x1500u;
     if(resumed_default||(retained_boss&&body_tail&&retained_state==0x1600u))
         return advance_state0_tail(s,p);
@@ -13190,7 +13225,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         const unsigned rank=heat_category(s);
         const int boss=enemy&&r103_arena_boss(entry);
         if(!rank||word(p+0x6ec)||(rank>1&&!transform&&!((normal_default||arena_md0)&&(rank==2||rank==3))&&(word(p+0x2f4)!=0x00016f00u||
-           !(half(p+0x3ac)&0x10u)||!((arena_md2||balcony)?issued_bound:boss&&registered_boss_deflect(s,p)))))
+           !(half(p+0x3ac)&0x10u)||!((arena_md2||balcony||em56)?issued_bound:boss&&registered_boss_deflect(s,p)))))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
         put(p+0x16dc,0);
@@ -13234,7 +13269,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         const gh_actor_motion_status status=deflect_attack_0023dc58(s,rank,held,&random,&selector,&variant);
         if(status)return status;
         entry->b.init->random=random;
-        if(normal_default||arena_default||md2_owner||boss)s->substate67_phase=0x6f;
+        if(normal_default||arena_default||md2_owner||boss||em56)s->substate67_phase=0x6f;
         enemy_decision(p,0,selector,variant);
         s->substate67_stage=selector==0x15?ROTATE:5;
     }

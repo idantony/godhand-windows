@@ -288,6 +288,304 @@ static void check_em76_motion_pairs(gh_disc *disc)
   puts("PASS EM76 turns, escape, step, missile/attack pairs, 0x100/0x1000 windows and 10/20 HP debits");
 }
 static gh_actor_motion_status release_effect(void *,const gh_title_player_view *,int32_t,uint32_t,uint32_t *);
+/* Retained death proofs use the realR806 actor/DAT, not invented clips.
+ * C1 release is deliberately paused before delegating to the genuine306200. */
+typedef struct {
+  gh_effect_release_bindings *storage;
+  unsigned blocked, calls;
+} em56_death_release_probe;
+static gh_actor_motion_status em56_death_release_retry(void *ctx, const gh_title_player_view *actor,
+                                                       int32_t kind, uint32_t mode, uint32_t *pc)
+{
+  em56_death_release_probe *probe = ctx;
+  probe->calls++;
+  if (probe->blocked) {
+    *pc = 0x306200;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  return release_effect(probe->storage, actor, kind, mode, pc);
+}
+static void check_em56_native_death_receipts(gh_enemy_actor *enemy, gh_effect_release_bindings *storage)
+{
+  gh_actor_motion *m = &enemy->motion.motion;
+  gh_enemy_entry *entry = &enemy->entry;
+  uint8_t *p = entry->object.view.bytes;
+  gh_actor_model *model = &entry->initialize.model.model;
+  C(entry->b.work->room == 0x806 && gh_em56_counter70_resource(&m->b));
+  const gh_actor_motion saved_motion = *m;
+  const gh_game_mt random = entry->b.init->random;
+  uint8_t *raw = malloc(entry->object.view.size), *parts = malloc((size_t)model->part_count * 0x220u);
+  C(raw && parts);
+  memcpy(raw, p, entry->object.view.size);
+  for (unsigned i = 0; i < model->part_count; i++)
+    memcpy(parts + (size_t)i * 0x220u, model->parts[i].bytes, 0x220);
+  const size_t used = gh_heap_used(entry->b.room_heap);
+  unsigned cases = 0;
+  static const unsigned powers[] = {3, 4, 6};
+  for (unsigned side = 0; side < 2; side++)
+    for (unsigned pi = 0; pi < 3; pi++) {
+      const unsigned power = powers[pi];
+      const uint16_t zero = 0, one = 1;
+      memcpy(p + 0x54a, &zero, 2);
+      p[0x17c3] = (uint8_t)side;
+      late_put(p + 0x2f4, 2);
+      late_put(p + 0x17b4, power);
+      /* Saturating HP0 receipt: every actual priorHP1..power is legal,
+   * including the real2HP/critical6 case. None underflows unsignedHP. */
+      for (unsigned before = 1; before <= power; before++) {
+        late_put(p + 0x17ac, before);
+        C(gh_em56_lethal_debit(p));
+      }
+      late_put(p + 0x17ac, 0);
+      C(!gh_em56_lethal_debit(p));
+      late_put(p + 0x17ac, power + 1);
+      C(!gh_em56_lethal_debit(p));
+      late_put(p + 0x17ac, 2);
+      late_put(p + 0x17b4, 5);
+      C(!gh_em56_lethal_debit(p));
+      late_put(p + 0x17b4, power);
+      memcpy(p + 0x54a, &one, 2);
+      C(!gh_em56_lethal_debit(p));
+      memcpy(p + 0x54a, &zero, 2);
+      for (unsigned row = 0x338; row <= 0x340; row += 8) {
+        const size_t mot = late_word(m->b.resource + row), seq = late_word(m->b.resource + row + 4);
+        const uint16_t flags = (uint16_t)(2u * side);
+        gh_motion_view disc_clip;
+        C(!gh_motion_open_mtb3(m->b.resource, m->b.resource_bytes, mot, &disc_clip));
+        C(disc_clip.frames == (row == 0x338 ? 41u : 39u) && !disc_clip.flags);
+        C(gh_em56_death_parameters(&m->b, mot, seq, 0, 5, flags));
+        C(!gh_em56_death_parameters(&m->b, mot, seq, 0, 5, flags ^ 2u));
+        C(!gh_em56_death_parameters(&m->b, mot, seq, 0, 4, flags));
+        C(!gh_em56_death_parameters(&m->b, mot, seq, 0x3f800000u, 5, flags));
+        C(!gh_em56_death_parameters(&m->b, mot, seq + 4, 0, 5, flags));
+        gh_actor_motion_bindings truncated = m->b;
+        truncated.resource_bytes = 0x347;
+        C(!gh_em56_death_parameters(&truncated, mot, seq, 0, 5, flags));
+        if (!cases)
+          C(!gh_late_bound_death(m)); /* issued attackC1 is not deathC1 */
+        /* A real old-effect field makes the release operation observable even
+    * when its EST pool is empty; no successfulrelease is fabricated. */
+        p[0x570] = 1;
+        p[0x571] = 0;
+        late_put(p + 0x574, 2);
+        em56_death_release_probe probe = {storage, 1, 0};
+        gh_actor_motion_bindings next = m->b;
+        next.effect = em56_death_release_retry;
+        next.context = &probe;
+        const size_t old_mot = m->motion.offset, old_seq = m->sequence_offset;
+        gh_actor_motion_call call = {0};
+        C(!gh_actor_motion_call_open_parameters_002a8578(&call, m, &next, mot, seq, 0, 5, flags, 1));
+        C(!m->original_call.complete && !gh_late_bound_death(m));
+        for (unsigned retry = 0; retry < 2; retry++) {
+          C(gh_actor_motion_call_step_002a8578(&call) == GH_ACTOR_MOTION_UNSUPPORTED &&
+            call.frontier == 0x306200);
+          C(call.active && !call.complete && call.pending && m->motion.offset == old_mot &&
+            m->sequence_offset == old_seq);
+          C(gh_actor_motion_matches_pending_enemy_call(entry, &call, m, row, row + 4, 0, 5, flags, 1));
+          C(!gh_actor_motion_matches_pending_enemy_call(entry, &call, m, row, row + 4, 0, 5, flags ^ 2u,
+                                                        1));
+          const size_t extent = call.next.resource_bytes;
+          call.next.resource_bytes = 0x347;
+          C(!gh_actor_motion_matches_pending_enemy_call(entry, &call, m, row, row + 4, 0, 5, flags, 1));
+          call.next.resource_bytes = extent;
+          C(gh_em56_lethal_debit(p) && late_word(p + 0x17ac) == 2 && late_word(p + 0x17b4) == power);
+          C(!memcmp(&random, &entry->b.init->random, sizeof(random)));
+        }
+        probe.blocked = 0;
+        C(!gh_actor_motion_call_step_002a8578(&call) && call.complete && probe.calls >= 3);
+        C(gh_late_bound_death(m) && m->motion.offset == mot && m->sequence_offset == seq &&
+          m->flags == flags);
+        C(m->original_call.complete && m->original_call.release_previous &&
+          m->original_call.flags == flags);
+        const gh_actor_motion_invocation issued = m->original_call;
+        m->original_call.complete = 0;
+        C(!gh_late_bound_death(m));
+        m->original_call = issued;
+        m->original_call.flags ^= 2;
+        C(!gh_late_bound_death(m));
+        m->original_call = issued;
+        m->original_call.candidate_offset += 4;
+        C(!gh_late_bound_death(m));
+        m->original_call = issued;
+        const uint64_t generation = entry->resource.source.generation;
+        entry->resource.source.generation++;
+        C(!gh_late_bound_death(m));
+        entry->resource.source.generation = generation;
+        const size_t extent = m->b.resource_bytes;
+        m->b.resource_bytes = 0x347;
+        C(!gh_late_bound_death(m));
+        m->b.resource_bytes = extent;
+        C(gh_late_bound_death(m));
+        /* The corpse keeps its same issued ownC1 after native25F900 phase6. */
+        const uint8_t ended = p[0x436];
+        late_put(p + 0x2f4, 0x60202u);
+        p[0x436] = 1;
+        C(gh_late_bound_death(m));
+        late_put(p + 0x2f4, 2);
+        p[0x436] = ended;
+        C(!memcmp(&random, &entry->b.init->random, sizeof(random)));
+        cases++;
+      }
+    }
+  C(cases == 12 && gh_heap_used(entry->b.room_heap) == used);
+  *m = saved_motion;
+  memcpy(p, raw, entry->object.view.size);
+  for (unsigned i = 0; i < model->part_count; i++)
+    memcpy(model->parts[i].bytes, parts + (size_t)i * 0x220u, 0x220);
+  free(parts);
+  free(raw);
+  fprintf(
+      stderr,
+      "PASS R806 native death3/4/6 saturated receipts,12 real mirrored338/340 C1s,oldclip release retries,epoch/truncation and retainedphase6\n");
+}
+/* Exercise the actual2148A4 Move binding and next-frame owner, rather
+ * than only listing two accepted offsets. Both direction/mirror pairs use
+ * genuine118/115-frame EM56 sidesteps and zero interval tables. */
+static void check_em56_native_sidestep_mirrors(gh_enemy_actor *enemy, gh_game_title_player *player,
+                                               const gh_effect_create_bindings *fx, gh_scene_nearcheck *nav,
+                                               gh_scene_at_manager *at, const gh_bundle *bundle,
+                                               gh_object_opacity_environment *opacity, gh_room_state *room,
+                                               const gh_cloth_step_bindings *cloth,
+                                               gh_player_shared_vector *pivot)
+{
+  gh_actor_motion *m = &enemy->motion.motion;
+  gh_enemy_entry *entry = &enemy->entry;
+  uint8_t *p = entry->object.view.bytes;
+  gh_actor_model *model = &entry->initialize.model.model;
+  const gh_actor_motion saved_motion = *m;
+  const gh_game_mt random = entry->b.init->random;
+  const uint32_t clock = late_word((uint8_t *)entry->b.work + 0x210);
+  float saved_player_position[4], saved_player_anchor[3];
+  memcpy(saved_player_position, player->view.alias_f0, sizeof(saved_player_position));
+  memcpy(saved_player_anchor, player->view.bytes + 0x630, sizeof(saved_player_anchor));
+  uint8_t *raw = malloc(entry->object.view.size), *parts = malloc((size_t)model->part_count * 0x220u);
+  C(raw && parts);
+  memcpy(raw, p, entry->object.view.size);
+  for (unsigned i = 0; i < model->part_count; i++)
+    memcpy(parts + (size_t)i * 0x220u, model->parts[i].bytes, 0x220);
+  unsigned cases = 0;
+  for (unsigned mirror = 0; mirror < 2; mirror++)
+    for (unsigned direction = 0; direction < 2; direction++) {
+      p[0x17c3] = (uint8_t)mirror;
+      late_put(p + 0x2f4, 0);
+      gh_actor_motion_bindings old = m->b;
+      old.effect = release_effect;
+      old.context = (void *)&fx->storage;
+      gh_actor_motion_call idle = {0};
+      C(!gh_actor_motion_call_open_parameters_002a8578(&idle, m, &old, late_word(old.resource + 0x25ac),
+                                                       late_word(old.resource + 0x25b0), 0, 10,
+                                                       (uint16_t)(2 * mirror), 1));
+      C(!gh_actor_motion_call_step_002a8578(&idle) && idle.complete);
+      const unsigned row = (direction ^ mirror) ? 0x674u : 0x66cu;
+      late_put(p + 0x2f4, (direction << 24) | 0x900u);
+      const size_t mot = late_word(m->b.resource + row), seq = late_word(m->b.resource + row + 4);
+      C(gh_r806_sidestep_parameters(&m->b, mot, seq, 0, 10, (uint16_t)(2 * mirror)));
+      C(!gh_r806_sidestep_parameters(&m->b, mot, seq, 0, 10, (uint16_t)(2 * mirror ^ 2)));
+      C(!gh_r806_sidestep_parameters(&m->b, mot, seq, 0, 5, (uint16_t)(2 * mirror)));
+      C(!gh_r806_sidestep_parameters(&m->b, mot, seq + 4, 0, 10, (uint16_t)(2 * mirror)));
+      /*262AA8/264xxx uses squared horizontal distance. The old6.4m
+       * target was40.96 and legitimately selected ranged2300. A neutral
+       * player2.8m ahead gives7.84: outside the largest near6.25 branch,
+       * below the9..16 midrange and below the>16 ranged branch. Let the
+       * realMove compute618; do not overwrite distance or bypass choice. */
+      float target[4], facing;
+      memcpy(target, entry->object.view.alias_f0, sizeof(target));
+      memcpy(&facing, p + 0x104, sizeof(facing));
+      target[0] += 2.8f * sinf(facing);
+      target[2] += 2.8f * cosf(facing);
+      memcpy(player->view.alias_f0, target, sizeof(target));
+      memcpy(player->view.bytes + 0x630, target, 12);
+      p[0x570] = 1;
+      p[0x571] = 0;
+      late_put(p + 0x574, 2);
+      em56_death_release_probe probe = {(gh_effect_release_bindings *)&fx->storage, 1, 0};
+      m->b.effect = em56_death_release_retry;
+      m->b.context = &probe;
+      gh_enemy202_move move = {0};
+      C(!gh_enemy202_move_bind_targets(&move,
+                                       &(gh_player_target_bindings){.pools = entry->b.pools,
+                                                                    .actors = enemy->b.actors,
+                                                                    .player = &player->view,
+                                                                    .resolve = late_target_resolve,
+                                                                    .context = entry,
+                                                                    .elf = entry->b.boot_elf,
+                                                                    .elf_bytes = entry->b.boot_elf_bytes,
+                                                                    .init = entry->b.init}));
+      C(!gh_enemy202_move_bind_impact(&move, fx) && !gh_enemy202_move_bind_navigation(&move, nav) &&
+        !gh_enemy202_move_bind_scene_jump(&move, at, bundle) &&
+        !gh_enemy202_move_bind_opacity(&move, opacity) && !gh_enemy202_move_bind_room_state(&move, room) &&
+        !gh_enemy204_move_bind_springs(&move, cloth, pivot) &&
+        !gh_enemy202_move_bind_player_aux_698(&move, NULL));
+      gh_actor_motion_status status = gh_enemy202_move_00208be0(&move, enemy, &player->view,
+                                                                entry->b.boot_elf, entry->b.boot_elf_bytes);
+      C(status == GH_ACTOR_MOTION_UNSUPPORTED && move.frontier == 0x306200 &&
+        move.substate67_stage == 103 && move.reaction_resource_offset == row);
+      const gh_game_mt paused = entry->b.init->random;
+      for (unsigned retry = 0; retry < 2; retry++) {
+        C(gh_actor_motion_matches_pending_enemy_call(entry, &move.substate67_motion, m, row, row + 4, 0, 10,
+                                                     (uint16_t)(2 * mirror), 1));
+        C(gh_enemy202_move_00208be0(&move, enemy, &player->view, entry->b.boot_elf,
+                                    entry->b.boot_elf_bytes) == status &&
+          move.frontier == 0x306200);
+        C(move.reaction_resource_offset == row && !memcmp(&paused, &entry->b.init->random, sizeof(paused)));
+      }
+      probe.blocked = 0;
+      C(!gh_enemy202_move_00208be0(&move, enemy, &player->view, entry->b.boot_elf,
+                                   entry->b.boot_elf_bytes));
+      C(move.original_returned && p[0x2f6] == 1 && m->motion.offset == mot && m->sequence_offset == seq &&
+        m->motion.frames == (row == 0x66c ? 118u : 115u) && m->flags == 2u * mirror);
+      float distance;
+      memcpy(&distance, p + 0x618, sizeof(distance));
+      C(isfinite(distance) && distance > 6.25f && distance < 9.0f);
+      C(gh_em56_square_walk_row(m) == row && gh_late_square_call(m));
+      /* Keep the same real no-attack distance for the next Move, after
+       * the first root-motion update has translated the sidestep owner. */
+      memcpy(target, entry->object.view.alias_f0, sizeof(target));
+      memcpy(&facing, p + 0x104, sizeof(facing));
+      target[0] += 2.8f * sinf(facing);
+      target[2] += 2.8f * cosf(facing);
+      memcpy(player->view.alias_f0, target, sizeof(target));
+      memcpy(player->view.bytes + 0x630, target, 12);
+      /* A newMove must authenticate mirror2 on the already issued row too. */
+      gh_enemy202_move next = {0};
+      C(!gh_enemy202_move_bind_targets(&next, &move.targets) && !gh_enemy202_move_bind_impact(&next, fx) &&
+        !gh_enemy202_move_bind_navigation(&next, nav) &&
+        !gh_enemy202_move_bind_scene_jump(&next, at, bundle) &&
+        !gh_enemy202_move_bind_opacity(&next, opacity) && !gh_enemy202_move_bind_room_state(&next, room) &&
+        !gh_enemy204_move_bind_springs(&next, cloth, pivot) &&
+        !gh_enemy202_move_bind_player_aux_698(&next, NULL));
+      C(!gh_enemy202_move_00208be0(&next, enemy, &player->view, entry->b.boot_elf,
+                                   entry->b.boot_elf_bytes) &&
+        next.original_returned);
+      memcpy(&distance, p + 0x618, sizeof(distance));
+      C(isfinite(distance) && distance > 6.25f && distance < 9.0f &&
+        (late_word(p + 0x2f4) & 0xffffu) == 0x900 && p[0x2f6] == 1);
+      C(gh_em56_square_walk_row(m) == row && gh_late_square_call(m));
+      const gh_actor_motion_invocation issued = m->original_call;
+      m->original_call.flags ^= 2;
+      C(!gh_late_square_call(m));
+      m->original_call = issued;
+      const uint64_t generation = entry->resource.source.generation;
+      entry->resource.source.generation++;
+      C(!gh_late_square_call(m));
+      entry->resource.source.generation = generation;
+      C(gh_late_square_call(m));
+      cases++;
+    }
+  C(cases == 4);
+  *m = saved_motion;
+  memcpy(p, raw, entry->object.view.size);
+  for (unsigned i = 0; i < model->part_count; i++)
+    memcpy(model->parts[i].bytes, parts + (size_t)i * 0x220u, 0x220);
+  entry->b.init->random = random;
+  late_put((uint8_t *)entry->b.work + 0x210, clock);
+  memcpy(player->view.alias_f0, saved_player_position, sizeof(saved_player_position));
+  memcpy(player->view.bytes + 0x630, saved_player_anchor, sizeof(saved_player_anchor));
+  free(parts);
+  free(raw);
+  fprintf(stderr,
+          "PASS R806066C/0674 both mirrors/directions: realMove pendingretry and next-frame Take owner\n");
+}
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind)
 {
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
@@ -429,6 +727,9 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
    }
    late_put(p + 0x16d4, saved_status);
    C(!memcmp(&before_guard, &init->random, sizeof(before_guard)));
+   check_em56_native_death_receipts(&native_enemy,&fx.storage);
+   check_em56_native_sidestep_mirrors(&native_enemy,&player,&fx,&nav,&at,&bundle,&opacity,&room,&cloth,&pivot);
+   C(!memcmp(&before_guard,&init->random,sizeof(before_guard)));
    goto late_choice_cleanup;
  }
  if (r406_pair17_case) {

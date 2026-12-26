@@ -1849,16 +1849,18 @@ int gh_enemy_r400_death_sound_request(const gh_actor_model *m, const gh_motion_s
 }
 
 /* 20BB9C installs0200 directly, before25E600 binds338/340.
- * Keep the registered R103 MD0's published Square and interrupted C1. */
-static int r103_md0_square_death_entry(const gh_enemy202_move *s, const uint8_t *p)
+ * Keep each R103 MD0 or MD1 actor's published Square and interrupted C1. */
+static int r103_short_square_death_entry(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s->enemy || !s->player || half(p + 0x2f4) != 2 || p[0x2f6] > 1 || p[0x2f7] || positive_hp(p) ||
-      !r103_arena_em00(s->runtime.entry) || !registered_motion(&s->runtime) ||
+      !s->runtime.entry || (!r103_arena_em00(s->runtime.entry) && !r103_arena_em03(s->runtime.entry)) || !registered_motion(&s->runtime) ||
       invalid_registered_motion_witness(s) || !registered_own_motion_resource(s))
     return 0;
   const gh_enemy_entry *e = s->runtime.entry;
   const gh_actor_motion *m = s->runtime.motion;
-  if (e != &s->enemy->entry || m != &s->enemy->motion.motion || e->initialize.model.occurrence ||
+  const unsigned md1=e->request.dependency_kind==0x203;
+  if (e != &s->enemy->entry || m != &s->enemy->motion.motion || e->initialize.model.occurrence != md1 ||
+      (md1 && !gh_actor_motion_registered_arena_deflect(&m->b)) ||
       p[0x17c3] > 1 || !completed_registered_motion_call(s, 0, p[0x2f6] ? 5 : 10, 2u * p[0x17c3]) ||
       !gh_enemy_entry_model_has_registered_resource(m->b.model) || word(p + 0x16d0) != 0x04200002u ||
       word(p + 0x16d4) != 0x08000000u || e->object.view.bytes != p || word(p + 0x6ec) ||
@@ -1886,6 +1888,14 @@ static int r103_md0_square_death_entry(const gh_enemy202_move *s, const uint8_t 
       saved > half(p + 0x548) || saved > word(p + 0x17b4) ||
       word(p + 0x17b4) != power * (1u + !!(half(p + 0x3ac) & 0x100u)))
     return 0;
+  if (md1) {
+    /* A finishing Square can land during 25887C recovery. The
+     * nonlethal stun ledger has just been replaced by the lethal one. */
+    if (bound_recovery_row(s, 0x648))
+      return m->motion.frames == 111 && m->motion.flags == 1 && completed_interval_sample(m, p, 0);
+    const unsigned count = gh_arena_md1_attack_intervals(&m->b, m->motion.offset, m->sequence_offset);
+    return count && completed_interval_sample(m, p, count);
+  }
   const gh_em27_short_attack *row =
       gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset, NULL);
   return row && row->frames == m->motion.frames && completed_interval_sample(m, p, row->intervals);
@@ -1929,7 +1939,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int r102=work->room==0x102&&((dependency==0x200&&(guard||stamp11))||
             story_counter||area11_square_dead||area11_em02_dead||gate_em0a||em03)&&
             !positive_hp(p)&&!p[0x2f7];
-        const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2||r103_md0_square_death_entry(s,p))&&
+        const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2||r103_short_square_death_entry(s,p))&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||
              r103_arena_em0a(entry)||r103_arena_boss(entry)||
              (registered_balcony_unarmed(s,p)&&!p[0x2f7]&&

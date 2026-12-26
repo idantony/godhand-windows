@@ -94,6 +94,8 @@ const gh_actor_model *gh_enemy_ems_cem00_take_model(const gh_enemy_ems *,const g
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Default EM02 deflection retains a typed 26AB20 attachment. */
 const gh_actor_model *gh_enemy_ems_equipped_deflect_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* Original native256 2BB0 zero-power Give49 ledger source. */
+const gh_actor_model *gh_enemy_ems_r806_deflect_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* 23D860 own MD0 or MD1 motion on the entered R103 deflect source. */
 const gh_actor_model *gh_enemy_ems_r103_default_deflect_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Active 221DD0/221E10 source with its registered equipment or exchanged room object. */

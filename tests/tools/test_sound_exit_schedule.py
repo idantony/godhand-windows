@@ -1,3 +1,5 @@
+import gzip
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -33,6 +35,38 @@ class SoundExitScheduleTests(unittest.TestCase):
         self.run.mkdir()
         self.logs = [line(471, 0, 1, 0), line(472, 1, 0, 1)]
         self.write(self.ref, self.logs)
+
+    def archive(self):
+        log = self.ref / 'stderr.log'
+        raw = log.read_bytes()
+        archive = self.ref / 'stderr.full.log.gz'
+        archive.write_bytes(gzip.compress(raw))
+        receipt = dict(original_bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+        (self.ref / 'stderr-archive.json').write_text(json.dumps(receipt))
+        log.unlink()
+        return archive
+
+    def test_archived_reference_replays_only_complete_measured_prefix(self):
+        expected = sound.records(self.ref / 'stderr.log')
+        archive = self.archive()
+        self.assertEqual(sound.records(archive), expected)
+        env = {}
+        meta = sound.prepare(self.ref, self.run, {}, env, through_tick=473)
+        self.assertEqual(meta['sound_exit_polls'], 2)
+        self.assertEqual(Path(env[sound.ENV]).read_text().splitlines(),
+                         [' '.join(map(str, row)) for row in expected])
+
+    def test_archive_identity_and_truncation_fail_before_tape_creation(self):
+        archive = self.archive()
+        data = archive.read_bytes()
+        for invalid in (data[:-4], gzip.compress(gzip.decompress(data).replace(b'471', b'461')),
+                        gzip.compress(gzip.decompress(data) + b'extra')):
+            archive.write_bytes(invalid)
+            with self.assertRaises(ValueError):
+                sound.prepare(self.ref, self.run, {}, {})
+            self.assertFalse((self.run / 'sound-exit-waits.txt').exists())
+        self.write(self.ref, self.logs)
+        self.assertEqual(len(sound.records(self.ref / 'stderr.log')), 2)
 
     def write(self, directory, lines):
         (directory / 'stderr.log').write_bytes(''.join(lines).encode('ascii'))

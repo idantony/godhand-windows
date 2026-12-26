@@ -12,7 +12,8 @@ static int late_death_owner(const gh_enemy202_move*s,const uint8_t*p)
  const gh_enemy_actor*a=s->enemy;const gh_actor_motion*m=s->runtime.motion;
  if(!a||s->runtime.entry!=&a->entry||m!=&a->motion.motion||m->b.model!=&a->entry.initialize.model.model||
   a->entry.object.view.bytes!=p||!gh_late_take_profile(m->b.model)||half(p+0x54a)||
-  !word(p+0x17ac)||word(p+0x17ac)>3||word(p+0x17b4)!=3||word(p+0x424)||p[0x2f7]||
+  !(word(p+0x564)==0x256?gh_em56_lethal_debit(p):
+    (word(p+0x17ac)>0&&word(p+0x17ac)<=3&&word(p+0x17b4)==3))||word(p+0x424)||p[0x2f7]||
   !(word(p+0x16d4)&0x1000u)||a->timers.held||a->timers.loose||a->timers.room_weapon_factory||
   a->timers.room_weapon_handle||a->timers.room_weapon_stage||a->timers.room_weapon_drop_stage)return 0;
  const unsigned mode=half(p+0x2f4);
@@ -21,14 +22,14 @@ static int late_death_owner(const gh_enemy202_move*s,const uint8_t*p)
  if(mode==0x202&&p[0x2f6]!=0&&p[0x2f6]!=5&&p[0x2f6]!=6)return 0;
  if(s->death_phase==2&&s->substate67_motion.active&&late_death_row(s,p)){
   const unsigned row=(unsigned)s->reaction_resource_offset;
-  return gh_actor_motion_matches_pending_enemy_call(&a->entry,&s->substate67_motion,m,row,row+4,0,5,0,1);
+  return gh_actor_motion_matches_pending_enemy_call(&a->entry,&s->substate67_motion,m,row,row+4,0,5,word(p+0x564)==0x256?2u*p[0x17c3]:0,1);
  }
  /* A fresh Move packet has no cached reaction offset. Validate the
   * continuing C1 against the registered actor and live MD/SEQ pair.
   * This path must never redraw the initial death row or replay the cue. */
  if(!s->reaction_resource_offset&&gh_late_bound_death(m)&&
     (mode==2?p[0x2f6]==1:p[0x436]!=0))return 1;
- if(late_death_row(s,p)&&completed_registered_motion_call(s,0,5,0)&&
+ if(late_death_row(s,p)&&completed_registered_motion_call(s,0,5,word(p+0x564)==0x256?2u*p[0x17c3]:0)&&
   bound_recovery_row(s,s->reaction_resource_offset))return mode==2||p[0x436];
  return mode==2&&!p[0x2f6]&&(s->death_phase==0||s->death_phase==1||s->death_phase==12||s->death_phase==2)&&gh_late_square_post(m);
 }

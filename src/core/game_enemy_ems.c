@@ -1,6 +1,7 @@
 #include "game_camera.h"
 #include "game_enemy_r402_short_grab.h"
 #include "game_actor_motion_arena_boss.h"
+#include "game_actor_motion_r806_counter70.h"
 #include "game_enemy_ems.h"
 #include "game_actor_motion_r506_grab.h"
 #include "game_enemy_r400_dead_retire.h"
@@ -170,6 +171,15 @@ static const gh_enemy_actor *registered_unarmed_take_actor(
 
 /* 23D860 -> 23DA28 selects the default deflection independently of +6EC.
  * The entered MD1 or MD4 can retain its attachment when 23DB24 publishes Give49. */
+const gh_actor_model *gh_enemy_ems_r806_deflect_model(const gh_enemy_ems *owner,
+                                                      const gh_title_player_view *view)
+{
+  const gh_enemy_actor *enemy = registered_unarmed_take_actor(owner, view, 0x256);
+  if (!enemy)
+    return NULL;
+  const gh_actor_model *m = &enemy->entry.initialize.model.model;
+  return m->motion_owner == &enemy->motion.motion && gh_em56_deflect_clip(&enemy->motion.motion) ? m : NULL;
+}
 const gh_actor_model *gh_enemy_ems_equipped_deflect_model(
     const gh_enemy_ems *owner,const gh_title_player_view *view)
 {

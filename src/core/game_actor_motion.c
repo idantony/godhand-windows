@@ -23,6 +23,7 @@
 #include "game_actor_motion_r506_entry.h"
 #include "game_actor_motion_r704_hold5e.h"
 #include "game_actor_motion_late19_death.h"
+#include "game_enemy_late_death.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
 #include "game_actor_motion_r605_em11.h"
@@ -49,6 +50,7 @@
 #include "game_actor_motion_r702_armed_body_death.h"
 #include "game_actor_motion_r702_corpse19.h"
 #include "game_actor_motion_r801_wait.h"
+#include "game_actor_motion_r801_arm_recoil.h"
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a29.h"
 #include "game_actor_motion_r801_ac.h"
@@ -63,6 +65,7 @@
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
+#include "game_actor_motion_r103_md1_stun.h"
 #include "game_enemy_r700_body_air.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r700_em0f_reverse44.h"
@@ -1146,6 +1149,21 @@ static int registered_arena_md1_resource(const gh_actor_motion_bindings *b)
     b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent;
 }
 
+unsigned gh_arena_md1_attack_intervals(const gh_actor_motion_bindings *b, size_t motion, size_t sequence)
+{
+  if (!registered_arena_md1_resource(b) || !b->resource)
+    return 0;
+  static const struct {
+    uint16_t mot, seq, intervals;
+  } attacks[] = {{0x69c, 0x6a0, 5}, {0x6a4, 0x6a8, 5}, {0x6a4, 0x6ac, 5}, {0x6b0, 0x6b4, 6},
+                 {0x6dc, 0x6e0, 4}, {0x6dc, 0x6e4, 4}, {0x6f4, 0x6f8, 4}, {0x6f4, 0x6fc, 4}};
+  for (unsigned i = 0; i < sizeof(attacks) / sizeof(*attacks); i++)
+    if (span(b->resource_bytes, attacks[i].seq, 4) && motion == rd(b->resource + attacks[i].mot) &&
+        sequence == rd(b->resource + attacks[i].seq))
+      return attacks[i].intervals;
+  return 0;
+}
+
 /* Shared original MD1 reaction C1 capability. Take/Move own the hit
  * ledger, row draw and phase transition;157568 consumes the registered
  * skeleton, issued pair and mirror. Do not require an obsolete attack
@@ -1259,13 +1277,7 @@ static int registered_arena_md1_parameters(const gh_actor_motion_bindings *b, si
     } else if (state == 0x1500 && !variant && phase <= 1) {
       /*21A538's unarmed MD1 close/far set; rank5 uses the alternate
     * SEQ only on6A4/6DC/6F4. Selection stays with21A538. */
-      static const uint16_t attacks[][2] = {{0x69c, 0x6a0}, {0x6a4, 0x6a8}, {0x6a4, 0x6ac}, {0x6b0, 0x6b4},
-                                            {0x6dc, 0x6e0}, {0x6dc, 0x6e4}, {0x6f4, 0x6f8}, {0x6f4, 0x6fc}};
-      for (unsigned i = 0; i < sizeof(attacks) / sizeof(*attacks); ++i)
-        if (span(b->resource_bytes, attacks[i][1], 4) && motion == rd(b->resource + attacks[i][0]) &&
-            candidate == rd(b->resource + attacks[i][1]))
-          return 1;
-      return 0;
+      return gh_arena_md1_attack_intervals(b,motion,candidate)!=0;
     } else if (state == 0x1600 && !variant && phase <= 1) {
       /*437988/8C ->220408: both issued6C4 continuations. */
       return span(b->resource_bytes, 0x6c4, 12) && motion == rd(b->resource + 0x6c4) &&
@@ -1345,8 +1357,10 @@ int gh_actor_motion_bound_landed_wave(const gh_actor_motion *m)
     !c->start_frame_bits&&!m->start_frame_bits&&c->blend_frames==3&&m->blend_frames==3;
 }
 
+#include "game_actor_motion_r806_counter70.h"
 int gh_actor_motion_bound_deflect(const gh_actor_motion *m,size_t row)
 {
+ if(row==0x2bb0)return gh_em56_deflect_clip(m);
  if((row!=0x3bc&&row!=0xb64&&row!=0x1d60)||!bound_resource_rows(m,row,row))return 0;
  if((row==0x3bc||(row==0xb64&&m->b.work&&m->b.work->room==0x103))&&(!m->b.model->root.bytes||m->b.model->root.size<=0x17c3||
     m->b.model->root.bytes[0x17c3]>1||m->flags!=2u*m->b.model->root.bytes[0x17c3]))return 0;
@@ -2871,6 +2885,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r700_em0f_throw_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_counter70_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_guard_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_deflect_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_warning_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_body_air_parameters(b,motion,candidate,start,blend,flags,0))return 1;
  if(gh_r700_em0f_grenade_air_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2960,6 +2975,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_em56_front_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_recover_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r103_md1_stun_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */
@@ -3053,6 +3070,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return gh_r406_ranged_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&(b->model->root.bytes[0x2f5]==0xaa||b->model->root.bytes[0x2f5]==0xab))
   return gh_r801_aaab_parameters(b,motion,candidate,start,blend,flags);
+ if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x1b)
+  return gh_r801_arm_recoil_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x1a){
   const uint8_t *p=b->model->root.bytes;
   const size_t row=0x3dec+8u*p[0x2f7];

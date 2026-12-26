@@ -2469,6 +2469,14 @@ title, include the peripheral polls that actually occur in that interval.
 A battle-only test may finish before the title asks for input. Check both
 the process exit status and the final game state for unconsumed samples.
 
+If identical input diverges just after a retry, compare the audio waits at
+the first differing room epoch. A retry can reenter the same room. Pin
+through the ready poll of that visit and let later waits run live. Check
+both the consumed poll count and the gameplay prefix before debugging the
+next combat action. The God Hand sound schedule reader can stream
+`stderr.full.log.gz` with its adjacent `stderr-archive.json`. It verifies
+the original byte count and SHA-256 before writing a new tape.
+
 Run the resulting route through the real presenter. Results screens can
 draw a number or a label completely offscreen before sliding it into view.
 Check the entering edge, text table and depth ordering. Verify the actual

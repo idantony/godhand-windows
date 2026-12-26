@@ -48,19 +48,20 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
  motion->b.effect=original_motion_release;motion->b.context=&release;
  motion->b.sound=md2_square_first_cue;motion->b.sound_context=&sound;
  const size_t prior_row=amplified?0xc5c:repeated==2?0x9d8:repeated?0x9d0:0xadc;const unsigned prior_blend=amplified?10:repeated?2:3;
+ const unsigned mirror=amplified==2?1u:0u;
  const unsigned hp_before=amplified?54:repeated?22:25,damage=power*(amplified?2u:1u);
  CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program&&
   !word(body->bytes+0x40)&&word(body->bytes+0x60)==3);
- memcpy(a+0x2f4,&(uint32_t){amplified?0x4b00u:0x0f01u},4);a[0x17c3]=0;
+ memcpy(a+0x2f4,&(uint32_t){amplified?0x4b00u:0x0f01u},4);a[0x17c3]=(uint8_t)mirror;
  gh_actor_motion_call prior={0};CHECK(!gh_actor_motion_call_open_parameters_002a8578(&prior,motion,&motion->b,
-  word(resource.bytes+prior_row),word(resource.bytes+prior_row+4),0,prior_blend,0,1)&&!gh_actor_motion_call_step_002a8578(&prior));
+  word(resource.bytes+prior_row),word(resource.bytes+prior_row+4),0,prior_blend,(uint16_t)(2u*mirror),1)&&!gh_actor_motion_call_step_002a8578(&prior));
  const unsigned target_frame=amplified?28:repeated?14:19;
  for(unsigned sample=0;sample<32;++sample){float current;memcpy(&current,a+0x430,4);if(current==(float)target_frame)break;
   int ended;uint32_t pc=0;CHECK(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));}
  float sample;memcpy(&sample,a+0x430,4);CHECK(sample==(float)target_frame&&
   (amplified?(death_half(a+0x3ac)&0x7fffu)==0x900:!death_half(a+0x3ac)));
  memcpy(a+0x2f4,&(uint32_t){amplified?0x00014b00u:repeated?0x00010101u:0x00010f01u},4);memcpy(a+0x54a,&(uint16_t){(uint16_t)hp_before},2);
- memcpy(a+0x16d0,&(uint32_t){amplified?0x04200002u:0x04200082u},4);
+ memcpy(a+0x16d0,&(uint32_t){mirror?0x04a00002u:amplified?0x04200002u:0x04200082u},4);
  memcpy(a+0x16d4,&(uint32_t){amplified?0x08000400u:0x08000000u},4);
  memcpy(a+0x17cc,&(float){amplified?0.f:150.f},4);memset(a+0x54c,0,4);memset(a+0x1734,0,4);
  memset(a+0x1740,0,4);memset(a+0x1704,0,4);memset(a+0x17ca,0,2);memset(a+0x5b4,0,4);
@@ -70,17 +71,33 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
   CHECK(!gh_effect_create_registered_em0a_stun_part4_00306900(&stun,&entry->object.view,model)&&
    !gh_game_effect_create_00306528(&stun,&effect)&&stun.complete);}
  random=init->random;uint32_t pc=0;gh_enemy202_hit_call hit={0};
- gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc);
+ gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,mirror?2:1,&pc);
  if(status)fprintf(stderr,"MD2_SQUARE_FIRST_TAKE amp%d power%u status%u pc%X phase%u\n",amplified,power,status,pc,hit.phase);
  CHECK(!status&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==0x101&&death_half(a+0x54a)==hp_before-damage&&
   word(a+0x17ac)==hp_before&&word(a+0x17b4)==damage&&!memcmp(&random,&init->random,sizeof(random)));
  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!memcmp(&random,&init->random,sizeof(random)));
  CHECK(!gh_enemy202_hit_rank_001fa280(enemy,elf+0x3bf160-0xff000,&pc));
  hit.phase=9;CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player->view,&pc)&&hit.phase==10);
+ /* This fixture enters Move at its already-selected stage8. The real
+  * caller retains this very Take through impact/direct-hit sound and
+  * sets phase12 before TIMERS/TEXTURES/AI. Preserve the paid transaction
+  * on positive AND refusal attempts, rather than testing a zeroed caller
+  * whose missing receipt alone would reject every mirrored sample. */
+ /* This fixture starts at AI stage 8. Apply the same status mask as
+  * tick_timers between the rank-2 impact and Move; the full replay
+  * separately executes the intervening timer and collision stages. */
+ if (mirror) {
+   CHECK(word(a + 0x16d4) == 0x08000400u && word(a + 0x16d0) == 0x04200002u);
+   const uint32_t after_timers = word(a + 0x16d4) & 0xffb1dbbbu;
+   memcpy(a + 0x16d4, &after_timers, 4);
+ }
+ gh_enemy202_hit_call dispatched = hit;
+ dispatched.phase = 12;
+ CHECK(dispatched.reacted && dispatched.effect == hit.effect);
  random=init->random;uint8_t *post=malloc(bytes),*post_parts=malloc(part_bytes);CHECK(post&&post_parts);
  memcpy(post,a,bytes);for(unsigned i=0;i<model->parts_allocated;++i)memcpy(post_parts+i*0x220u,model->parts[i].bytes,0x220);
  const gh_actor_motion selected=*motion;
- for(unsigned bad=0;bad<15;++bad){
+ for(unsigned bad=0;bad<16;++bad){
   memcpy(a,post,bytes);memcpy(body->bytes,packet,body->size);*motion=selected;entry->resource=resource;
   if(bad==0)motion->original_call.release_previous=0;if(bad==1)motion->original_call.blend_frames++;
   if(bad==2)motion->original_call.candidate_offset++;if(bad==3)motion->original_call.model=NULL;
@@ -89,8 +106,9 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
   if(bad==8)memcpy(body->bytes+0x4c,&(uint32_t){2},4);if(bad==9)a[0x2f7]=1;
   if(bad==10)memcpy(a+0x17ac,&(uint32_t){hp_before+1},4);if(bad==11)memcpy(a+0x17b4,&(uint32_t){damage+1},4);
   if(bad==12)memset(a+0x54a,0,2);if(bad==13)motion->b.borrowed_resource_handle=1;
+  if(bad==15)a[0x17c3]^=1;
   gh_title_player_view fake=player->view;const gh_title_player_view *source=bad==14?&fake:&player->view;
-  memcpy(before,a,bytes);const gh_actor_motion untouched=*motion;gh_enemy202_move denied={.stage=8};
+  memcpy(before,a,bytes);const gh_actor_motion untouched=*motion;gh_enemy202_move denied={.stage=8,.damage=dispatched};
   status=gh_enemy202_move_00208be0(&denied,enemy,source,elf,elf_size);
   if(!status||denied.frontier!=0x24c0f0||denied.state1_phase||memcmp(before,a,bytes)||memcmp(&untouched,motion,sizeof(untouched)))
    fprintf(stderr,"MD2_SQUARE_FIRST_DENY amp%d power%u bad%u status%u pc%X phase%u raw%d motion%d\n",amplified,power,bad,status,denied.frontier,denied.state1_phase,!memcmp(before,a,bytes),!memcmp(&untouched,motion,sizeof(untouched)));
@@ -107,13 +125,13 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
   gh_game_mt_seed_0030f2b0(&init->random,seeds[branch]);gh_game_mt one=init->random;uint32_t draw;
   CHECK(!gh_game_mt_next_0030f348(&one,&draw)&&(draw&1u)==branch);const size_t row=branch?0x9d0:0x9d8;
   sound.paused=1;sound.attempts=0;gh_game_action_buttons buttons={0};gh_game_action_buttons_reset_001f72c0(&buttons);
-  gh_enemy202_move move={.stage=8,.impact_bindings=effect,.grab_buttons=&buttons,.player_aux_698_known=1};
+  gh_enemy202_move move={.stage=8,.damage=dispatched,.impact_bindings=effect,.grab_buttons=&buttons,.player_aux_698_known=1};
   CHECK(!gh_enemy202_move_bind_navigation(&move,navigation)&&!gh_enemy202_move_bind_opacity(&move,&opacity));
   status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   if(move.frontier!=0x2cba48)fprintf(stderr,"MD2_SQUARE_FIRST_BIND amp%d power%u status%u pc%X phase%u row%zX\n",amplified,power,status,move.frontier,move.state1_phase,(size_t)move.reaction_resource_offset);
   CHECK(status==GH_ACTOR_MOTION_CALLEE&&move.frontier==0x2cba48&&move.state1_phase==8&&move.reaction_resource_offset==row&&
    motion->original_call.complete&&motion->original_call.release_previous&&motion->original_call.blend_frames==2&&
-   !motion->original_call.flags&&!motion->original_call.start_frame_bits&&sound.attempts==1&&!memcmp(&one,&init->random,sizeof(one)));
+   motion->original_call.flags==2u*mirror&&!motion->original_call.start_frame_bits&&sound.attempts==1&&!memcmp(&one,&init->random,sizeof(one)));
   const gh_object_source_witness source=entry->resource.source;const gh_actor_motion bound=*motion;memcpy(before,a,bytes);
   entry->resource.source.generation++;
   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x24c0f0&&
@@ -167,6 +185,8 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
  *entry->b.work=work;init->random=original_random;init->camera=identity;init->active_camera=(gh_game_camera*)active;
  memcpy(init->enemies,manager,sizeof(manager));for(unsigned i=0;i<6;++i)memcpy(enemy->hitareas.units[i].bytes,hit_bytes[i],enemy->hitareas.units[i].size);
  for(unsigned i=0;i<solid_count;++i)memcpy(solid_flags[i],solid_words+i,4);free(before);free(parts);free(saved);
- printf("PASS registered MD2 Square first frame room%X prior%zX power%u/%u amp%d: actual Take HP%u->%u, both9D0/9D8 C1/mix2, exact3-MT prefix,15 guards and cue/rate/source retries; 24CCF0 returned; voice contract only\n",work.room,prior_row,power,program,amplified,hp_before,hp_before-damage);
+ printf(
+     "PASS registered MD2 Square first frame room%X prior%zX power%u/%u amp%d: actual Take HP%u->%u, both9D0/9D8 C1/mix2, exact3-MT prefix,16 guards and cue/rate/source retries; 24CCF0 returned; voice contract only\n",
+     work.room, prior_row, power, program, amplified, hp_before, hp_before - damage);
  return 0;
 }

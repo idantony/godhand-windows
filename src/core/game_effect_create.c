@@ -1,5 +1,6 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_placement_flags.h"
+#include "game_effect_r103_stun.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_enemy_em60_sequence_fx.h"
 #include "game_enemy_em1f_clone.h"
@@ -907,9 +908,28 @@ int gh_effect_registered_native276_stun_owner(const gh_actor_model *model,
 }
 /* Shared captured CORE04 lifecycle; each owner retains its independent
  * physical resource certificate, never a logical kind-only alias. */
+static int r103_wave_ground_owner(const gh_actor_model *);
+
+int gh_effect_r103_md1_stun_owner(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  if (!model || !model->work || model->work->room != 0x103 || !actor || !actor->bytes ||
+      actor->size < 0x17d0 || model->root.bytes != actor->bytes || !model->motion_owner ||
+      !r103_wave_ground_owner(model) || !registered_enemy_resource_owner(model, actor))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = actor->bytes;
+  return e->request.dependency_kind == 0x203 && model == &e->initialize.model.model &&
+         model->motion_owner->b.model == model &&
+         gh_actor_motion_registered_arena_deflect(&model->motion_owner->b) && h(p + 0x2fe) == 0x204 &&
+         w(p + 0x564) == 0x203 && w(p + 0x1648) == 0x203 && !w(p + 0x164c) &&
+         h(p + 0x640) == e->request.entry_number && p[0x1650] == e->request.appearance &&
+         p[0x1651] == e->request.entry_number;
+}
+
 static int registered_typed_stun_owner(const gh_actor_model *model, const gh_title_player_view *actor)
 {
-  return gh_effect_registered_em26_stun_owner(model, actor) ||
+  return gh_effect_r103_md1_stun_owner(model, actor) ||
+         gh_effect_registered_em26_stun_owner(model, actor) ||
          gh_effect_registered_native276_stun_owner(model, actor);
 }
 static int registered_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
@@ -925,6 +945,27 @@ static gh_effect_status create_registered_stun_part4(gh_effect_create_call *c,
  gh_effect_status status=create_stun_part4(c,actor,3);
  if(!status)c->configuration_model=model;
  return status;
+}
+
+/* 268508 creates the marker on the paid hurt sample. The actor may
+ * change C1 or die while its effect still holds the original owner. */
+gh_effect_status gh_effect_create_r103_md1_stun_part4(gh_effect_create_call *c,
+                                                      const gh_title_player_view *actor,
+                                                      const gh_actor_model *model)
+{
+  if (!gh_effect_r103_md1_stun_owner(model, actor))
+    return GH_EFFECT_UNSUPPORTED;
+  const uint8_t *p = actor->bytes;
+  const gh_actor_motion *m = model->motion_owner;
+  if ((int16_t)h(p + 0x54a) <= 0 || w(p + 0x2f4) != 0x10001u || w(p + 0x17b4) != 3 ||
+      w(p + 0x17ac) != h(p + 0x54a) + 3u || w(p + 0x17ac) > h(p + 0x548) || p[0x17c3] > 1 ||
+      m->blend_frames != 2 || m->start_frame_bits ||
+      !gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2u * p[0x17c3], 1, 0))
+    return GH_EFFECT_UNSUPPORTED;
+  for (unsigned row = 0x774; row <= 0x77c; row += 8)
+    if (m->motion.offset == w(m->b.resource + row) && m->sequence_offset == w(m->b.resource + row + 4))
+      return create_registered_stun_part4(c, actor, model);
+  return GH_EFFECT_UNSUPPORTED;
 }
 
 gh_effect_status gh_effect_create_registered_boss_stun_part4_00306900(gh_effect_create_call *c,
@@ -16423,11 +16464,14 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
                          actor->original_vtable214 == 0x4479c8 && h(actor->bytes + 0x2fe) == 0x276 &&
                          w(actor->bytes + 0x1644) == 0x40000000u && w(actor->bytes + 0x1648) == wave_dep &&
                          !w(actor->bytes + 0x164c);
- /* R103's own MD0 has completed25F1F0 before this EMS teardown.
-  * Its particle birth below authenticates the already-unpublished owner. */
+ /* Both short R103 waves finish 25F1F0 before EMS teardown. Validate the
+  * saved live owner below, even after the manager has unlinked it. */
  const int r103_ground = actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 &&
-                         h(actor->bytes + 0x2fe) == 0x204 && w(actor->bytes + 0x564) == 0x200 &&
-                         (h(actor->bytes + 0x640) == 2 || h(actor->bytes + 0x640) == 3) &&
+                         h(actor->bytes + 0x2fe) == 0x204 &&
+                         ((w(actor->bytes + 0x564) == 0x200 &&
+                           (h(actor->bytes + 0x640) == 2 || h(actor->bytes + 0x640) == 3)) ||
+                          (w(actor->bytes + 0x564) == 0x203 &&
+                           (h(actor->bytes + 0x640) == 6 || h(actor->bytes + 0x640) == 7))) &&
                          w(actor->bytes + 0x2f4) == 0x40202u && !h(actor->bytes + 0x54a) &&
                          /* EMS marks the actual corpse E0210020. Preserve the shared
      * marked/hidden bits; low bit2 is not required by this destructor. */
@@ -16496,16 +16540,16 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
         gh_room_object_lookup(owner->pools, owner->handle, GH_ROOM_OBJECT_ENEMY, entry, &registered) ||
         registered != &entry->object || entry->published || actor != &entry->object.view ||
         model != &entry->initialize.model.model || model->root.bytes != actor->bytes || !model->work ||
-        model->work->room != 0x103 || model->part_count != 30 ||
-        !gh_enemy204_is_r103_entry(&entry->request, 0x103) || entry->request.dependency_kind != 0x200 ||
-        entry->initialize.model.occurrence || m->ground_dependency != 0x200 ||
+        !r103_wave_ground_owner(model) || m->ground_dependency != entry->request.dependency_kind ||
+        w(actor->bytes + 0x564) != entry->request.dependency_kind ||
         h(actor->bytes + 0x640) != entry->request.entry_number ||
         actor->bytes[0x1651] != entry->request.entry_number ||
         actor->bytes[0x1650] != entry->request.appearance ||
         /* 14000000 is the authored deferred placement request; the real
         * entered actor has already cleared10000000 to04000000. */
         w(actor->bytes + 0x1644) != (entry->request.flags & ~0x10000000u) ||
-        w(actor->bytes + 0x1648) != 0x200 || w(actor->bytes + 0x164c) != entry->request.dependency_flags ||
+        w(actor->bytes + 0x1648) != entry->request.dependency_kind ||
+        w(actor->bytes + 0x164c) != entry->request.dependency_flags ||
         !saved->source.owner || !saved->file_extent_known || saved->kind != 0x204 ||
         saved->file_extent != 5274560u || saved->file_extent > saved->size ||
         saved->bytes != entry->resource.bytes || saved->file_extent != entry->resource.file_extent ||

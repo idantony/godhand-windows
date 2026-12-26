@@ -4487,6 +4487,15 @@ static int gate_md2_critical_sample(const gh_enemy_actor *enemy,const gh_hitarea
  const uint32_t state=word(p+0x2f4);
  if(!post&&state==0x14b00u)
     return word(p+0x16d0)==0x04a00002u&&arena_motion_sample_flags(m,p,0xc5c,10,m->flags,4,0x900);
+ /* 20A4CC doubles Give07 on C5C's authored 100 overlap. The committed
+  * 0101 clears 4B's braced bit but retains that very same released C1;
+  * 24DA80 must not require an unrelated ordinary-attack row at 24C0F0.
+  * Keep the original mirror, complete four-interval sample and ledger
+  * qualification supplied by gh_enemy_r102_md4_square_recoil. */
+ if (post && state == 0x101u && word(p + 0x16d0) == 0x04200002u && p[0x17c3] <= 1 &&
+     m->flags == 2u * p[0x17c3] && flags == 0x900 &&
+     arena_motion_sample_flags(m, p, 0xc5c, 10, m->flags, 4, 0x900))
+   return 1;
  if(word(p+0x16d0)!=0x04200002u)return 0;
  if((!post&&state==0x14400u)||(post&&state==0x701u))
     return (m->flags==0||m->flags==2)&&arena_motion_sample_flags(m,p,0x8fc,3,m->flags,4,0x900);
@@ -6685,7 +6694,7 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
        (b->dependency == 0x276 && word(body->bytes + 0x44) == 0x19000a &&
         word(body->bytes + 0x4c) == 10)) ||
      word(p + 0x16d0) &
-         ((b->dependency == 0x276 || (b->dependency == 0x26a && gh_em6a_projectile_square_row(m)) ||
+         ((b->dependency == 0x276 || (b->dependency==0x26a && (gh_em6a_projectile_square_row(m) || gh_em6a_a45_square_call(m))) ||
            (b->dependency == 0x256 &&
             (half(p + 0x2f4) == 0x2300 ||
              (half(p + 0x2f4) == 0x1600 &&
@@ -6780,7 +6789,18 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
    *reaction bit. Actual walking is interruptible without04000000. */
   const unsigned walk = gh_em56_square_walk_row(m), mode = state & 0xffffu, phase = (state >> 16) & 255u;
   const unsigned status = word(p + 0x16d4);
-  if(state==0x10000u&&(status&0x1000u)&&walk==0x25ac)return 1;
+  if ((status & 0x1000u) && ((state == 0x10000u && walk == 0x25ac) ||
+                             /* The 25DC movement survives 2705D8 selecting idle until
+         * the next 211C08 call. It also runs in idle subphase 3. */
+                             ((!state || state == 0x30000u) && walk == 0x25dc)))
+    return 1;
+  /*2147D0 can Take before replacing the idle C1, or during either
+   *2148A4 sidestep. gh_late_square_call above checks the registered
+   *resource, exact released/mirrored C1 and the current literal SEQ. */
+  if ((status & 0x1000u) && mode == 0x900 && phase <= 1 && (state >> 24) <= 2 &&
+      (!phase ? (walk == 0x25ac || walk == 0x25dc || walk == 0x25ec || walk == 0x25f4)
+              : (walk == 0x66c || walk == 0x674)))
+    return 1;
   if((status&0x1000u)&&mode==0x700&&phase==1&&(state>>24)<=1&&walk==0x25e4)return 1;
   if(mode==0x600&&phase==1&&!(state>>24)&&(status&0x4001000u)==0x4001000u&&walk==0x25f4)return 1;
   if ((status == 0x1000u || status == 0x08001000u) && !(state >> 24) && phase <= 1 &&
@@ -10823,8 +10843,8 @@ static int em27_guard_strike(const gh_enemy_actor *enemy,const gh_title_player_v
         owned_reaction_invocation(enemy)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
 
-/* 23B094's genuine R103 MD1 7C4 guard uses selector17B9=1,
- *17BC=0. 20B140 nevertheless passes literal1 toCAC8, then refunds
+/* 23B094's genuine R103 MD1 7C4 guard uses hit selector17B9=0,
+ *counter selector17BC=1. 20B140 passes literal1 toCAC8, then refunds
  *even a clamped lethal Take before274238 and its captured7C cue. */
 /* 430E20[Give07-3] reaches20B05C just like Give12. The wrapper's
  * own MD0 uses39C/238300/239340 with its full0..31 C0 interval. */
@@ -10877,7 +10897,7 @@ static int r103_md1_native_guard_take(const gh_enemy_actor *enemy,const gh_hitar
       half(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
       word(p + 0x1644) != (e->request.flags & ~0x10000000u) || word(p + 0x1648) != 0x203 ||
       word(p + 0x164c) != e->request.dependency_flags || word(p + 0x16d0) != 0x04202402u ||
-      word(p + 0x16d4) != 0x08000000u || p[0x17b9] != 1 || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] ||
+      word(p + 0x16d4) != 0x08000000u || p[0x17b9] || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] != 1 ||
       p[0x17bd] != 1 || half(p + 0x3ac) || word(p + 0x6ec) || enemy->timers.held || enemy->timers.loose ||
       enemy->timers.room_weapon_factory || enemy->timers.room_weapon_handle)
     return 0;
@@ -13822,6 +13842,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
               call->phase = 5;
               return GH_ACTOR_MOTION_OK;
             }
+            /* 20F1A8 tests the exposed arm after the lethal branch.
+ * 432AC0[Give07-1] selects 20F1E8: 1B, variant zero. */
+            if (behavior & 0x01000000u) {
+              if (effect != 7 || !gh_em6a_a45_square_call(&enemy->motion.motion) ||
+                  gh_r801_a45_row(&enemy->motion.motion) != 0x3d7cu)
+                return stop(frontier, 0x20f1b8);
+              put(p + 0x2f4, 0x1b01u);
+              call->reacted = 1;
+              call->phase = 5;
+              return GH_ACTOR_MOTION_OK;
+            }
             /*20F244 reads26F1D8 before26F120, then reads it again.
              * A live hit normally retains its current action. Only a
              * newly triggered recovery calls270C78 and selects0F01. */
@@ -14487,8 +14518,22 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p + 0x2f4) == 0x11500u && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= half(p + 0x548) &&
             word(p + 0x17ac) <= word(p + 0x17b4) && word(p + 0x17b4) == 2u * word(body->bytes + 0x4c) &&
             gate_md2_critical_sample(enemy, body, player, 1);
+        /* 431620[Give07-1] ->20BB80/20BB9C also applies when the
+         * completed2580B8 stun still owns ADC. The depleted-HP arm skips
+         * live pressure/CAC8 probes; retain the real PL00 Take and exact
+         * released, mirror-preserving ADC sample instead of treating0F01
+         * as a live reaction after28FB88 has clamped its HP to zero. */
+        const int gate_stun_square_lethal =
+            rank == 2 && effect == 7 && source == player && !body->state->heat[0x10] && !half(p + 0x54a) &&
+            word(p + 0x2f4) == 0x00010f01u && word(p + 0x16d0) == 0x04200082u &&
+            word(p + 0x16d4) == 0x08000000u && p[0x17c3] <= 1 && current_md2->flags == 2u * p[0x17c3] &&
+            isfinite(number(p + 0x17cc)) && number(p + 0x17cc) > 0 && word(p + 0x17ac) > 0 &&
+            word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17ac) <= word(p + 0x17b4) &&
+            word(p + 0x17b4) == word(body->bytes + 0x4c) && r102_em0a_player_contact(enemy, body, player) &&
+            owned_reaction_invocation(enemy) &&
+            arena_motion_sample_flags(current_md2, p, 0xadc, 3, current_md2->flags, 0, 0);
         const int gate_em0a_lethal =
-            gate_reverse_lethal || gate_square_lethal ||
+            gate_reverse_lethal || gate_square_lethal || gate_stun_square_lethal ||
             (!half(p + 0x54a) && (rank == 1 || md2_final_kick || side_wide_pressure || gate_rank2_lethal) &&
              (md2_ordinary_lethal ||
               (!p[0x2f4] && (p[0x2f5] == 0x4b || p[0x2f5] == 0x15) && p[0x2f6] == 1 && !p[0x2f7] &&

@@ -375,16 +375,26 @@ static int event_owns_row(const gh_game_effects *,uint32_t,gh_effect_view);
 
 /* Native R103 EM04 owns its MD0 death dust. Capture the same model,
  * resource and registry identity used by the other unlinked ground rows. */
-static int r103_md0_ground_source(const gh_actor_model *model, const gh_title_player_view *actor)
+/* The short unarmed waves share EM04, but their MD occurrences are
+ * distinct. This part of the identity survives manager unlink. */
+static int r103_wave_ground_owner(const gh_actor_model *model)
 {
-  if (!model || !model->work || model->work->room != 0x103 || !model->enemy_entry ||
-      !registered_enemy_resource_owner(model, actor))
+  if (!model || !model->work || model->work->room != 0x103 || !model->enemy_entry)
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
-  return gh_enemy204_is_r103_entry(&e->request, 0x103) && e->request.dependency_kind == 0x200 &&
-         (e->request.entry_number == 2 || e->request.entry_number == 3) &&
-         !e->initialize.model.occurrence && model->part_count == 30 && e->resource.kind == 0x204 &&
-         e->resource.file_extent == 5274560u;
+  if (!gh_enemy204_is_r103_entry(&e->request, 0x103) || model->part_count != 30 ||
+      e->resource.kind != 0x204 || e->resource.file_extent != 5274560u)
+    return 0;
+  const unsigned stamp = e->request.entry_number;
+  return ((stamp == 2 || stamp == 3) && e->request.dependency_kind == 0x200 &&
+          !e->initialize.model.occurrence) ||
+         ((stamp == 6 || stamp == 7) && e->request.dependency_kind == 0x203 &&
+          e->initialize.model.occurrence == 1);
+}
+
+static int r103_wave_ground_source(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  return r103_wave_ground_owner(model) && registered_enemy_resource_owner(model, actor);
 }
 
 static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
@@ -393,7 +403,8 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
  const gh_title_player_view *actor=source->actor;
  if(!actor||actor!=source->selector)return 0;
  const emitter_metadata *issued=emitter_creator_record(source);
- if(r103_md0_ground_source(model,actor)&&gh_effect_stamp19_death_part_is_bound(source))return 0x200;
+ if (r103_wave_ground_source(model,actor) && gh_effect_stamp19_death_part_is_bound(source))
+   return model->enemy_entry->request.dependency_kind;
  if(standing_dust_source(model,actor)&&gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  /* Capture at live birth. The original emitter slot may be reused before
   * these unlinked58:02 particles finish; never reconstruct this at free. */
@@ -812,6 +823,12 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      (!r[0xbe]&&attack_profile==0x00040058u))))&&
     gh_effect_knockdown_emitter_is_bound(&source);
  const int death_ground=r[0x133]==0x1a&&gh_effect_stamp19_death_part_is_bound(&source);
+ const int retain_ground_owner =
+     source.model && source.model->work &&
+     (source.model->work->room == 0x802 ||
+      (death_ground && r103_wave_ground_source(source.model, source.actor)) ||
+      (death_ground && source.model->work->room == 0x701 && source.model->motion_owner &&
+       gh_r701_take19_owner(&source.model->motion_owner->b)));
  const int player_attachment=gh_effect_player_attachment_emitter_is_bound(&source);
  const int em65_player_effect = player_attachment && !w(source.payload+0x110) &&
      (attack_profile==0x002900bdu || attack_profile==0x002a00bdu) &&
@@ -1095,33 +1112,15 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
                    source.model->work->room == 0x100 && r100_stamp20_dead_actor(source.actor)),
      /* 58:02 can survive manager unlink and reuse of its emitter slot.
    * Capture the registered dependency while the source is still live. */
-     .r802_ground_model =
-         source.model && source.model->work &&
-                 (source.model->work->room == 0x802 ||
-                  (death_ground && r103_md0_ground_source(source.model,source.actor)) ||
-                  (death_ground && source.model->work->room == 0x701 && source.model->motion_owner &&
-                   gh_r701_take19_owner(&source.model->motion_owner->b)))
-             ? source.model
-             : NULL,
+     .r802_ground_model = retain_ground_owner ? source.model : NULL,
      .r802_ground_owner =
-         source.model && source.model->work &&
-                 (source.model->work->room == 0x802 ||
-                  (death_ground && r103_md0_ground_source(source.model,source.actor)) ||
-                  (death_ground && source.model->work->room == 0x701 && source.model->motion_owner &&
-                   gh_r701_take19_owner(&source.model->motion_owner->b))) &&
-                 source.model->enemy_entry
+         retain_ground_owner && source.model->enemy_entry
              ? (burst_owner){source.model->pools, source.model->enemy_entry,
                              source.model->enemy_entry->handle}
              : (burst_owner){0},
      .r802_ground_resource =
-         source.model && source.model->work &&
-                 (source.model->work->room == 0x802 ||
-                  (death_ground && r103_md0_ground_source(source.model,source.actor)) ||
-                  (death_ground && source.model->work->room == 0x701 && source.model->motion_owner &&
-                   gh_r701_take19_owner(&source.model->motion_owner->b))) &&
-                 source.model->enemy_entry
-             ? source.model->enemy_entry->resource
-             : (gh_object_view){0},
+         retain_ground_owner && source.model->enemy_entry ? source.model->enemy_entry->resource
+                                                         : (gh_object_view){0},
      .r802_ground =
          (uint8_t)(death_ground && source.model && source.model->motion_owner &&
                    gh_r802_take19_binding(&source.model->motion_owner->b) &&

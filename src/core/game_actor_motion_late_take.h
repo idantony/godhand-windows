@@ -11,6 +11,7 @@
 #include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r801_a6.h"
 #include "game_actor_motion_r801_a8.h"
+#include "game_actor_motion_r801_a3.h"
 #include <math.h>
 #include <string.h>
 static inline uint32_t gh_late_take_word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
@@ -251,7 +252,9 @@ static inline unsigned gh_em56_square_walk_row(const gh_actor_motion *m)
   const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
   if (!b || b->dependency != 0x256 || m->b.resource_bytes < 0x25fc)
     return 0;
-  static const unsigned rows[] = {0x25ac, 0x25dc, 0x25e4, 0x25ec, 0x25f4};
+  /*2148A4's two ordinary sidesteps retain their own released C1
+   * through Take, just like the five navigation rows. */
+  static const unsigned rows[] = {0x25ac, 0x25dc, 0x25e4, 0x25ec, 0x25f4, 0x66c, 0x674};
   for (unsigned i = 0; i < sizeof(rows)/sizeof(rows[0]); i++)
     if (m->motion.offset == gh_late_take_word(m->b.resource + rows[i]) &&
         m->sequence_offset == gh_late_take_word(m->b.resource + rows[i] + 4))
@@ -586,6 +589,7 @@ static inline unsigned gh_em6a_projectile_square_row(const gh_actor_motion *m)
     row = gh_r801_a6_row(m);
   if (!row)
     row = gh_r801_a8_row(m);
+  if (!row) row=gh_r801_a3_row(m);
   if (!row || m->step_stage || m->sequence_stage || m->sequence_pending || !isfinite(m->sequence_time) ||
       m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) ||
       m->sequence_window < 0 || memcmp(m->b.model->root.bytes + 0x41c, &m->sequence_time, 4))
@@ -602,18 +606,22 @@ static inline unsigned gh_em6a_projectile_square_row(const gh_actor_motion *m)
                 : row == 0x3d9c ? 3u
                                 : 1u))
     return 0;
-  static const uint8_t shots[] = {33, 39, 46, 53, 60, 67, 74, 82, 88};
+  /* The two rank columns use the same interval schedule. Use the
+   * actual row for both quiet samples and emission windows. */
+  static const uint8_t aa[][3] = {{46, 47, 1}};
+  static const uint8_t ab[][3] = {{33, 34, 2}, {39, 40, 1}, {46, 47, 2}, {53, 54, 1}, {60, 61, 2},
+                                  {67, 68, 1}, {74, 75, 2}, {82, 83, 1}, {88, 89, 2}};
+  static const uint8_t a3[][3] = {{57, 72, 1}}, a6[][3] = {{30, 110, 1}},
+                       a8[][3] = {{68, 74, 1}, {74, 80, 2}, {30, 60, 16}};
+  const uint8_t (*expected)[3] = row == 0x3db0   ? ab
+                                 : row == 0x3da4 ? aa
+                                 : row == 0x3d9c ? a8
+                                 : row == 0x3d8c ? a6
+                                                 : a3;
   for (unsigned i = 0; i < count; i++) {
     const uint8_t *r = seq + off + 8 * i;
-    static const uint8_t side_start[] = {68, 74, 30}, side_last[] = {74, 80, 60}, side_mask[] = {1, 2, 16};
-    const unsigned start = row == 0x3da4   ? 46u
-                           : row == 0x3d8c ? 30u
-                           : row == 0x3d9c ? side_start[i]
-                                           : shots[i];
-    const unsigned last = row == 0x3d8c ? 110u : row == 0x3d9c ? side_last[i] : start + 1;
-    const unsigned mask = row == 0x3d9c ? side_mask[i] : (row != 0x3db0 || (i & 1)) ? 1u : 2u;
-    if (gh_late_take_half(r) != start || gh_late_take_half(r + 2) != last ||
-        gh_late_take_word(r + 4) != mask)
+    if (gh_late_take_half(r) != expected[i][0] || gh_late_take_half(r + 2) != expected[i][1] ||
+        gh_late_take_word(r + 4) != expected[i][2])
       return 0;
   }
   const unsigned live =
@@ -742,13 +750,13 @@ static inline int gh_em6a_square_action(const gh_actor_motion *m, unsigned state
     }
     const unsigned projectile = gh_em6a_projectile_square_row(m);
     if (projectile) {
-      if (state == (projectile == 0x3da4   ? 0x1aa00u
+      if (state == (projectile == 0x3d64 ? 0x1a300u : projectile == 0x3da4   ? 0x1aa00u
                     : projectile == 0x3db0 ? 0x1ab00u
                     : projectile == 0x3d8c ? 0x1a600u
                                            : 0x1a800u))
         return 1;
       const float last = (float)(m->motion.frames - 1);
-      return (state == 0xa100u || (projectile != 0x3da4 && state == 0x6c00u)) &&
+      return (state == 0xa100u || (projectile != 0x3da4 && projectile != 0x3d64 && state == 0x6c00u)) &&
              m->b.model->root.bytes[0x436] == 1 && !memcmp(m->b.model->root.bytes + 0x430, &last, 4) &&
              m->sequence_time <= last && m->sequence_time > last - m->step_dt;
     }
@@ -819,6 +827,17 @@ static inline int gh_em56_wake2a_paid(const gh_actor_motion *m)
   return before && before <= gh_late_take_half(p + 0x548) && gh_late_take_word(p + 0x17b4) == 10 &&
          hp == (before > 10 ? before - 10 : 0) && gh_late_take_word(p + 0x2f4) == (hp ? 0x101u : 0x301u);
 }
+/* The original death C1 replaces the SEQ that doubled a Give07.
+ * Use the retained HP/debit ledger only after checking the sample
+ * at 20BB40. 25E8A0 may consume it again on a later Move. */
+static inline int gh_em56_lethal_debit(const uint8_t *p)
+{
+  if (!p || gh_late_take_word(p + 0x564) != 0x256 || gh_late_take_half(p + 0x54a))
+    return 0;
+  const unsigned before = gh_late_take_word(p + 0x17ac), power = gh_late_take_word(p + 0x17b4);
+  return before && before <= gh_late_take_half(p + 0x548) && before <= power &&
+         (power == 3 || power == 4 || power == 6);
+}
 static inline int gh_late_square_post(const gh_actor_motion*m)
 {
  if(gh_em56_wake2a_paid(m))return 1;
@@ -837,6 +856,10 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
  if(!gh_late_square_call(m))return 0;const uint8_t*p=m->b.model->root.bytes;
  const unsigned before=gh_late_take_word(p+0x17ac),hp=gh_late_take_half(p+0x54a);
  const unsigned power = gh_late_take_word(p + 0x17b4);
+ if (gh_late_take_word(p + 0x2f4) == 2u && gh_em56_lethal_debit(p)) {
+   const unsigned flags = gh_late_take_half(p + 0x3ac);
+   return power == 6 ? (flags & 0x12cu) == 0x100u && gh_em56_ground_contact_clip(m) : !(flags & 0x12cu);
+ }
  if (gh_late_take_word(p + 0x564) == 0x276) {
    if (!before || before > gh_late_take_half(p + 0x548) ||
        !gh_r700_native_square_power(power, gh_late_take_half(p + 0x3ac)))
@@ -893,7 +916,9 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
    /* The retained native Take stores the real3/4/6-point packet.
     * Positive HP keeps its original C1; lethal20EF08 selects1A01. */
    const unsigned state = gh_late_take_word(p + 0x2f4);
-   return hp ? gh_em6a_square_action(m,state) : state == 0x1a01u;
+   if(hp && state==0x1b01u)
+    return gh_em6a_a45_square_call(m) && gh_r801_a45_row(m)==0x3d7cu;
+  return hp ? gh_em6a_square_action(m,state) : state == 0x1a01u;
  }
  return before && before <= gh_late_take_half(p + 0x548) && power == 3 &&
         hp == (before > power ? before - power : 0) &&

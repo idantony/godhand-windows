@@ -1118,6 +1118,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           !p[0x2f7] && number(word(p + 0x600)) <= 0 && gh_r700_native_stun_row(return_motion) == 0x2274 &&
           !return_motion->step_stage && !return_motion->sequence_stage &&
           !return_motion->sequence_pending && !invalid_registered_motion_witness(s)) &&
+        !(s->pending_ai_pc==0x2580b8&&s->state1_phase==11&&mode==0xf01&&p[0x2f6]==9&&
+          !p[0x2f7]&&number(word(p+0x600))<=0&&registered_r103_md1_stun_motion(s,p)&&
+          !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending) &&
         !(s->pending_ai_pc == 0x2580b8 && p[0x2f6] == 9 && registered_card_stun_motion(s, p)) &&
         !(s->pending_ai_pc == 0x2557f8 && p[0x2f6] == 3 && p[0x436] == 1 && p[0x1864] <= 1 &&
           gh_actor_motion_bound_card_air(return_motion) && !return_motion->step_stage &&

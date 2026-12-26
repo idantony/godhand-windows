@@ -116,3 +116,114 @@ static int check_r103_md1_critical(gh_enemy_ems *owner,gh_game_init_state *init,
  init->random=random;free(parts);free(saved);
  puts("PASS R103 MD1 6A4 Take, HP2 to zero, amplified CORE01");return 0;
 }
+/* t10187: MD1 stamp7 has already replaced its attack with death340;
+ * 25EC50 writes samplebit8 before157C18. Use its real own C1/MD1 and
+ * reject mixed borrowed/source/row proofs before any sample can advance. */
+static int check_r103_md1_standing_death_sample(gh_enemy_ems *owner, gh_game_init_state *init)
+{
+  gh_game_title_player *actor = NULL, *foreign_actor = NULL;
+  gh_enemy_ems_live live = {0}, foreign_live = {0};
+  uint32_t handle = 0, foreign_handle = 0, pc = 0;
+  CHECK(!gh_enemy_manager_get_00290868(init, 7, &actor) && actor &&
+        !gh_enemy_ems_handle_for_actor(owner, actor, &handle) &&
+        !gh_enemy_ems_live_at(owner, handle, &live) && live.enemy202);
+  CHECK(!gh_enemy_manager_get_00290868(init, 2, &foreign_actor) && foreign_actor &&
+        !gh_enemy_ems_handle_for_actor(owner, foreign_actor, &foreign_handle) &&
+        !gh_enemy_ems_live_at(owner, foreign_handle, &foreign_live) && foreign_live.model);
+  gh_enemy_actor *enemy = live.enemy202;
+  gh_enemy_entry *entry = &enemy->entry;
+  gh_actor_motion *m = &enemy->motion.motion;
+  const gh_actor_motion old = *m;
+  const gh_actor_model model = *live.model;
+  const gh_object_view resource = entry->resource;
+  const gh_game_mt random = init->random;
+  uint8_t *p = actor->view.bytes;
+  uint8_t *saved = malloc(actor->view.size), *bound = malloc(actor->view.size),
+          *parts = malloc((size_t)model.part_count * 0x220u);
+  CHECK(saved && bound && parts && entry->initialize.model.occurrence == 1 &&
+        entry->b.work->room == 0x103 && entry->b.work->phase569 == 2 &&
+        gh_actor_motion_registered_arena_deflect(&m->b));
+  memcpy(saved, p, actor->view.size);
+  for (unsigned i = 0; i < model.part_count; i++)
+    memcpy(parts + (size_t)i * 0x220u, model.parts[i].bytes, 0x220);
+  unsigned cues = 0, cases = 0;
+  m->b.effect = r103_md2_release;
+  m->b.context = entry->b.effects;
+  m->b.sound = r103_multiclock_sound;
+  m->b.sound_context = &cues;
+  for (unsigned row = 0x338; row <= 0x340; row += 8) {
+    memcpy(p + 0x2f4, &(uint32_t){2}, 4);
+    memset(p + 0x54a, 0, 2);
+    p[0x17c3] = 0;
+    memcpy(p + 0x17ac, &(uint32_t){2}, 4);
+    memcpy(p + 0x17b4, &(uint32_t){3}, 4);
+    gh_actor_motion_call call = {0};
+    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call, m, &m->b, word(resource.bytes + row),
+                                                         word(resource.bytes + row + 4), 0, 5, 0, 1) &&
+          !gh_actor_motion_call_step_002a8578(&call) && call.complete);
+    CHECK(m->motion.frames == (row == 0x338 ? 41u : 39u) && !m->motion.flags &&
+          gh_actor_motion_matches_enemy_call(entry, m, 0, 1, 0));
+    memcpy(p + 0x2f4, &(uint32_t){0x10002}, 4);
+    memcpy(p + 0x434, &(uint16_t){8}, 2);
+    memcpy(p + 0x444, &(float){1}, 4);
+    memcpy(p + 0x3a8, &(float){1}, 4);
+    const gh_actor_motion issued = *m;
+    memcpy(bound, p, actor->view.size);
+    for (unsigned bad = 0; bad < 8; bad++) {
+      if (bad == 0)
+        p[0x17c3] = 1; /* rootmirror disagrees with issuedflags0 */
+      if (bad == 1)
+        m->original_call.flags = 2;
+      if (bad == 2) {
+        const unsigned other = row == 0x338 ? 0x340 : 0x338;
+        m->sequence_offset = word(resource.bytes + other + 4);
+        m->original_call.candidate_offset = m->sequence_offset;
+      }
+      if (bad == 3)
+        m->b.borrowed_resource_owner = foreign_live.model;
+      if (bad == 4)
+        m->original_call.model = foreign_live.model;
+      if (bad == 5)
+        m->b.resource_bytes--;
+      if (bad == 6)
+        entry->resource.source.generation++;
+      if (bad == 7)
+        m->original_call.release_previous = 0;
+      int ended = -1;
+      pc = 0;
+      const uint32_t cursor = word(p + 0x430);
+      CHECK(gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) ==
+                GH_ACTOR_MOTION_UNSUPPORTED &&
+            pc == 0x157c18 && word(p + 0x430) == cursor && !memcmp(&random, &init->random, sizeof(random)));
+      *m = issued;
+      memcpy(p, bound, actor->view.size);
+      entry->resource = resource;
+    }
+    const unsigned before_cues = cues;
+    for (unsigned frame = 0; frame < m->motion.frames; frame++) {
+      int ended = -1;
+      pc = 0;
+      CHECK(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !pc &&
+            m->sequence_time == (float)frame && ended == (frame + 1 == m->motion.frames));
+      CHECK(p[0x436] == (frame + 1 == m->motion.frames) && word(p + 0x2f4) == 0x10002u &&
+            gh_actor_motion_matches_enemy_call(entry, m, 0, 1, 0) &&
+            !memcmp(&random, &init->random, sizeof(random)));
+    }
+    CHECK(cues == before_cues + 1 && word(p + 0x430) == (row == 0x338 ? 0x42200000u : 0x42180000u));
+    cases++;
+  }
+  CHECK(cases == 2);
+  entry->resource = resource;
+  memcpy(p, saved, actor->view.size);
+  *m = old;
+  *live.model = model;
+  for (unsigned i = 0; i < model.part_count; i++)
+    memcpy(model.parts[i].bytes, parts + (size_t)i * 0x220u, 0x220);
+  init->random = random;
+  free(parts);
+  free(bound);
+  free(saved);
+  puts(
+      "PASS R103 MD1 stamp7 death338/340 bit8: real41/39-frame progression,8 mixed-source/mirror refusals each,exact terminal sample");
+  return 0;
+}

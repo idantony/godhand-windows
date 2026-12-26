@@ -2761,6 +2761,106 @@ static gh_actor_motion_status advance_r801_reaction_0025b5a8(gh_enemy202_move*s,
  return state1_recoil_tail(s,p);
 }
 
+/* Native25B6E8 variant0: no variant-selection MT and no26F120 call.
+ * Direction only selects variants2..5; the fixed0 arm owns3DC4. */
+static int r801_arm_recoil_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *e = s->enemy;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!e || s->runtime.entry != &e->entry || m != &e->motion.motion || s->runtime.timers != &e->timers ||
+      s->runtime.hitareas != &e->hitareas || e->entry.object.view.bytes != p || !s->runtime.bindings ||
+      !s->runtime.bindings->canonical_rate || !gh_r801_arm_recoil_paid(&m->b) ||
+      !same_wait_resource(s, &e->entry) || e->timers.held || e->timers.loose ||
+      e->timers.room_weapon_handle || e->timers.room_weapon_factory || e->timers.room_weapon_stage)
+    return 0;
+  const uint32_t state = word(p + 0x2f4);
+  if (s->state1_phase == 67 && (state == 0xa100u || state == 0xa500u || state == 0x2a500u))
+    return gh_actor_motion_bound_r801_arm_recoil(m);
+  if (half(p + 0x2f4) != 0x1b01 || p[0x2f6] > 1 || p[0x2f7])
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (s->state1_phase == 60 && c->active && !c->complete)
+    return s->reaction_resource_offset == 0x3dc4 &&
+           gh_actor_motion_matches_pending_enemy_call(&e->entry, c, m, 0x3dc4, 0x3dc8, 0, 2, 2u * p[0x17c3],
+                                                      1);
+  if (p[0x2f6] || s->state1_phase >= 60)
+    return gh_actor_motion_bound_r801_arm_recoil(m);
+  return gh_late_square_post(m);
+}
+static gh_actor_motion_status advance_r801_arm_recoil_0025b6e8(gh_enemy202_move *s, uint8_t *p)
+{
+  enum { BIND = 60, CHILD748, CHILD74C, CHILD750, SAMPLE, CHOOSE, TIMER, BODY };
+  gh_actor_motion *m = s->runtime.motion;
+  uint32_t pc = 0;
+  if (!r801_arm_recoil_owner(s, p))
+    return stop(s, 0x25b6e8, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (s->state1_phase == 6) {
+    if (!p[0x2f6]) {
+      s->reaction_resource_offset = 0x3dc4;
+      s->wait_resource = s->runtime.entry->resource.source;
+      s->state1_phase = BIND;
+    } else
+      s->state1_phase = SAMPLE;
+  }
+  if (s->state1_phase == BIND) {
+    gh_actor_motion_call *c = &s->substate67_motion;
+    if (!c->active) {
+      gh_actor_motion_status x = gh_actor_motion_call_open_parameters_002a8578(
+          c, m, &m->b, word(m->b.resource + 0x3dc4), word(m->b.resource + 0x3dc8), 0, 2, 2u * p[0x17c3], 1);
+      if (x)
+        return stop(s, c->frontier ? c->frontier : 0x2a8578, x);
+    }
+    gh_actor_motion_status x = gh_actor_motion_call_step_002a8578(c);
+    if (x)
+      return stop(s, c->frontier ? c->frontier : 0x2a8578, x);
+    s->state1_phase = CHILD748;
+  }
+  if (s->state1_phase == CHILD748) {
+    if (word(p + 0x748))
+      return stop(s, 0x281458, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->state1_phase = CHILD74C;
+  }
+  if (s->state1_phase == CHILD74C) {
+    if (word(p + 0x74c))
+      return stop(s, 0x283360, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->state1_phase = CHILD750;
+  }
+  if (s->state1_phase == CHILD750) {
+    if (word(p + 0x750))
+      return stop(s, 0x283170, GH_ACTOR_MOTION_UNSUPPORTED);
+    p[0x2f6] = 1;
+    s->state1_phase = SAMPLE;
+  }
+  if (s->state1_phase == SAMPLE) {
+    if (!gh_actor_motion_bound_r801_arm_recoil(m))
+      return stop(s, 0x25b950, GH_ACTOR_MOTION_UNSUPPORTED);
+    int ended;
+    gh_actor_motion_status x = gh_actor_motion_step_00157c18(m, *s->runtime.bindings->canonical_rate,
+                                                             GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+    if (x)
+      return stop(s, pc ? pc : 0x157c18, x);
+    s->state1_phase = ended ? CHOOSE : TIMER;
+  }
+  if (s->state1_phase == CHOOSE) {
+    gh_actor_motion_status x = choose_after_substate_002705d8(s, p);
+    if (x)
+      return x;
+    s->state1_phase = TIMER;
+  }
+  if (s->state1_phase == TIMER) {
+    const float timer = number(word(p + 0x176c));
+    if (!isfinite(timer))
+      return stop(s, 0x25b9a4, GH_ACTOR_MOTION_UNSUPPORTED);
+    /*25B9A4 is a test only: A5 decrements176C in its own Move. */
+    if (timer <= 0) {
+      enemy_decision(p, 0, 0xa5, 0);
+      p[0x2f6] = 2;
+    }
+    s->state1_phase = BODY;
+  }
+  return state1_recoil_tail(s, p);
+}
+
 static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -3026,7 +3126,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         if (!(registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
               registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
               (dependency==0x256&&(em56_front_reaction(s,p)||em56_air_owner(s,p)||em56_recovery_owner(s,p)))||
-              (dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
+              (dependency == 0x26a && (r801_lethal_reaction(s, p)||r801_arm_recoil_owner(s,p))) || r302_square_reaction(s, p) ||
               r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
               registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||
               (half(p + 0x2f4) == 0x0d01 && p[0x2f6] <= 1 && r700_wave_getup_owner(s, p)) ||
@@ -3140,6 +3240,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         if(p[0x2f5]==0x11)expected=0x258d80;
         if(p[0x2f5]==0x13)expected=0x259548;
         if(p[0x2f5]==0x1a&&dependency==0x26a)expected=0x25b5a8;
+        if(p[0x2f5]==0x1b&&dependency==0x26a)expected=0x25b6e8;
         if(p[0x2f5]==0x1d)expected=0x25bcc0;
         if(p[0x2f5]==0xd)expected=0x257948;
         if(wait&&p[0x2f5]==0xe)expected=0x257e90;
@@ -3151,6 +3252,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         s->pending_ai_pc=word(descriptor+4);
         s->state1_phase=6;
     }
+    if(s->pending_ai_pc==0x25b6e8)return advance_r801_arm_recoil_0025b6e8(s,p);
     if(s->pending_ai_pc==0x25b5a8)return advance_r801_reaction_0025b5a8(s,p);
     if(s->pending_ai_pc==0x259548)return advance_landed_wave_00259548(s,p);
     if(wait&&s->pending_ai_pc==0x257e90)return advance_devil_wait_00257e90(s,p);

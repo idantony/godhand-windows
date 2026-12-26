@@ -2100,19 +2100,34 @@ rear_reaction:
      * Unlike 24E140, Square never clears or tests the old 568 value. */
     const int r105_square_stun=!triangle&&word(p+0x2f4)==0x10001&&
         number(word(p+0x17cc))>0&&r105_square_stun_clip(s,p);
-    const int common_square_recovery=front_square||em56_front_reaction(s,p)||escort_hit||boss_square||bound_em0a_square||bound_md4_square||
-        (!triangle&&devil&&registered_devil_front_motion(s));
+    /* 24CD6C and 24E2BC both reach the 600 countdown in the second
+     * EM04 wave. Check the issued short or long pair after 157C18,
+     * when the old attack C1 has already been replaced. */
+    const int arena_md1_paid = s->enemy && owner == &s->enemy->entry &&
+                               motion == &s->enemy->motion.motion && r103_arena_em03(owner) &&
+                               gh_r103_md1_stun_paid(&motion->b) && word(p + 0x17b4) == 3 &&
+                               completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]);
+    const int arena_md1_square = arena_md1_paid && !triangle && word(p + 0x2f4) == 0x10001u &&
+                                 (bound_recovery_row(s, 0x774) || bound_recovery_row(s, 0x77c));
+    const int arena_md1_front = arena_md1_paid && triangle && word(p + 0x2f4) == 0x10101u &&
+                                (bound_recovery_row(s, 0x784) || bound_recovery_row(s, 0x78c));
+    const int square_stun = r105_square_stun || (arena_md1_square && number(word(p + 0x17cc)) > 0);
+    const int common_square_recovery = arena_md1_square || front_square || em56_front_reaction(s, p) ||
+                                       escort_hit || boss_square || bound_em0a_square || bound_md4_square ||
+                                       (!triangle && devil && registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-
      * resistance counter arm requires568; retain its unsupported boundary. */
     const int bound_front_stun=triangle&&positive_hp(p)&&
         number(word(p+0x17cc))>0&&!half(p+0x568)&&
-        (native_stun||boss_stun||arena_stun||card_stun||devil_stun||registered_md2_front_stun_motion(s,p));
+        (arena_md1_front||native_stun||boss_stun||arena_stun||card_stun||devil_stun||registered_md2_front_stun_motion(s,p));
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
-            if(!strike&&!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!r105_square_stun&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
-            enemy_decision(p,1,0x0f,0);
-            s->state1_phase=strike||(triangle&&(gate_guard||bound_front_stun))?14:17;
+          if (!strike && !gate_guard && !(triangle && arena_em0a) && !side_em00 && !side_em27_stun &&
+              !r102_em03_stun && !bound_em0a_square && !square_stun && !bound_front_stun)
+            return stop(s, 0x270c78, GH_ACTOR_MOTION_UNSUPPORTED);
+          enemy_decision(p, 1, 0x0f, 0);
+          s->state1_phase = strike || (triangle && (gate_guard || bound_front_stun)) ? 14 : 17;
         }else{
             const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
                 choose_after_substate_002705d8(s,p);
@@ -2135,17 +2150,21 @@ rear_reaction:
         if(status)return status;
     }
     if(!strike&&s->state1_phase==14&&number(word(p+0x17cc))>0){
-        if(!gate_guard&&!stunned&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!r105_square_stun)return stop(s,0x24ccf0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(bound_front_stun||p[0x2f5]!=0x0f){
-            const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
-            fenv_t env;
-            if(!isfinite(timer)||!isfinite(rate)||!set_round(&env,FE_TOWARDZERO))
-                return stop(s,0x24cd88,GH_ACTOR_MOTION_UNSUPPORTED);
-            const float next=sub(timer,rate);
-            if(fesetenv(&env)||!isfinite(next))return stop(s,0x24cd88,GH_ACTOR_MOTION_CALLEE);
-            put(p+0x600,bits(next));
-            if(next<=0)enemy_decision(p,1,0x0f,0);
-        }
+      if (!gate_guard && !stunned && !side_em00 && !side_em27_stun && !r102_em03_stun &&
+          !bound_em0a_square && !square_stun)
+        return stop(s, 0x24ccf0, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (bound_front_stun || p[0x2f5] != 0x0f) {
+        const float timer = number(word(p + 0x600)), rate = number(word(p + 0x5a8));
+        fenv_t env;
+        if (!isfinite(timer) || !isfinite(rate) || !set_round(&env, FE_TOWARDZERO))
+          return stop(s, 0x24cd88, GH_ACTOR_MOTION_UNSUPPORTED);
+        const float next = sub(timer, rate);
+        if (fesetenv(&env) || !isfinite(next))
+          return stop(s, 0x24cd88, GH_ACTOR_MOTION_CALLEE);
+        put(p + 0x600, bits(next));
+        if (next <= 0)
+          enemy_decision(p, 1, 0x0f, 0);
+      }
         /* Original24E330 updates waitB before either root service.
          * With 568 zero, 24E36C reaches 24E498. Positive stun then
          * branches to 24E57C without the modulo-12 draw at 24E4A8. */

@@ -33,6 +33,7 @@ NATIVE_MODULES = [("qa_cpu_actor_timing", "src/core/qa_cpu_actor_timing.c"), ("r
                ("audio_events", "src/platform/audio_events.c"),
                ("audio_effect_config", "src/platform/audio_effect_config.c"),
                ("test_session_volume", "src/platform/test_session_volume.c"), ("se_voice", "src/core/se_voice.c"),
+               ("se_voice_transport", "src/core/se_voice_transport.c"),
                ("sound_control", "src/core/sound_control.c"), ("video_player", "src/platform/video_player.c"),
                ("native_input", "src/platform/native_input.c"), ("frame_state", "src/core/frame_state.c"),
                ("screen_fade", "src/core/screen_fade.c"), ("game_scene_setup", "src/core/game_scene_setup.c"),

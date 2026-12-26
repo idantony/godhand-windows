@@ -2,6 +2,10 @@
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a8.h"
 #include "game_actor_motion_r801_a45.h"
+#include "game_actor_motion_r801_a3.h"
+#include "game_actor_motion_late_take.h"
+#include "game_actor_motion_r801_arm_recoil.h"
+#include "game_actor_motion_step.h"
 #include "game_action_buttons.h"
 #include "game_actor_motion_r801_a29.h"
 #include "game_actor_motion_r801_ac.h"
@@ -123,6 +127,196 @@ static void r801_a45_owned_call_regression(gh_enemy_actor *enemy, gh_effect_rele
   m->b.context = previous_context;
   C(!memcmp(&random, &e->b.init->random, sizeof(random)));
 }
+/* Component regression uses the registered real-disc actor and the real C1
+ * transaction and sampler. No completion flag, MOT or SEQ is fabricated. */
+static void r801_arm_recoil_18_frame_regression(gh_enemy_actor *enemy, gh_effect_release_bindings *storage)
+{
+  gh_actor_motion *m = &enemy->motion.motion;
+  gh_enemy_entry *e = &enemy->entry;
+  uint8_t *p = e->object.view.bytes;
+  uint8_t *saved = malloc(e->object.view.size);
+  C(saved);
+  memcpy(saved, p, e->object.view.size);
+  const gh_game_mt random = e->b.init->random;
+  const gh_motion_effect_consumer previous_effect = m->b.effect;
+  void *previous_context = m->b.context;
+  m->b.effect = r801_a45_release;
+  m->b.context = storage;
+  const size_t mo = late_word(m->b.resource + 0x3dc4);
+  const size_t se = late_word(m->b.resource + 0x3dc8);
+  C(mo == 0x152f00 && se == 0x153680);
+  const unsigned maximum = late_word(p + 0x548) & 65535u;
+  C(maximum >= 7 && maximum < 0x8000);
+  for (unsigned side = 0; side != 2; ++side) {
+    late_put(p + 0x2f4, 0x1b01);
+    p[0x17c3] = (uint8_t)side;
+    late_put(p + 0x548, maximum | ((maximum - 3) << 16));
+    late_put(p + 0x17ac, maximum);
+    late_put(p + 0x17b4, 3);
+    const uint16_t flags = (uint16_t)(side * 2);
+    C(gh_r801_arm_recoil_parameters(&m->b, mo, se, 0, 2, flags));
+    C(!gh_r801_arm_recoil_parameters(&m->b, mo, se, 0, 3, flags));
+    C(!gh_r801_arm_recoil_parameters(&m->b, mo, se, 0x3f800000, 2, flags));
+    C(!gh_r801_arm_recoil_parameters(&m->b, mo, se, 0, 2, flags ^ 2));
+    C(!gh_r801_arm_recoil_parameters(&m->b, late_word(m->b.resource + 0x3dbc), se, 0, 2, flags));
+    C(!gh_r801_arm_recoil_parameters(&m->b, mo, se + 4, 0, 2, flags));
+    late_put(p + 0x2f4, 0x101b01);
+    C(!gh_r801_arm_recoil_parameters(&m->b, mo, se, 0, 2, flags));
+    late_put(p + 0x2f4, 0x1b01);
+    gh_actor_motion_bindings foreign = m->b;
+    foreign.resource_bytes--;
+    C(!gh_r801_arm_recoil_parameters(&foreign, mo, se, 0, 2, flags));
+    foreign = m->b;
+    foreign.borrowed_resource_handle = 1;
+    C(!gh_r801_arm_recoil_parameters(&foreign, mo, se, 0, 2, flags));
+    gh_actor_motion_call call = {0};
+    C(!gh_actor_motion_call_open_parameters_002a8578(&call, m, &m->b, mo, se, 0, 2, flags, 1));
+    C(!gh_actor_motion_call_step_002a8578(&call) && call.complete);
+    C(gh_actor_motion_bound_r801_arm_recoil(m) && m->motion.frames == 18);
+    const gh_actor_motion_invocation issued = m->original_call;
+    m->original_call.complete = 0;
+    C(!gh_actor_motion_bound_r801_arm_recoil(m));
+    m->original_call = issued;
+    m->original_call.release_previous = 0;
+    C(!gh_actor_motion_bound_r801_arm_recoil(m));
+    m->original_call = issued;
+    m->original_call.resource_bytes--;
+    C(!gh_actor_motion_bound_r801_arm_recoil(m));
+    m->original_call = issued;
+    const uint64_t generation = e->resource.source.generation;
+    e->resource.source.generation++;
+    C(!gh_actor_motion_bound_r801_arm_recoil(m));
+    e->resource.source.generation = generation;
+    C(gh_actor_motion_bound_r801_arm_recoil(m));
+    C(late_word(p + 0x430) == 0 && p[0x436] == 0);
+    for (unsigned frame = 0; frame < 18; ++frame) {
+      int ended = -1;
+      uint32_t pc = 0;
+      C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc));
+      C(!pc && m->sequence_time == (float)frame);
+      C(ended == (frame == 17));
+      C(p[0x436] == (frame == 17));
+      C(gh_actor_motion_bound_r801_arm_recoil(m));
+    }
+    float cursor;
+    memcpy(&cursor, p + 0x430, sizeof(cursor));
+    C(cursor == 17);
+    /* The retained issued call survives the real terminal A5 handoff;
+     * it cannot authorize a fresh bind in A5. */
+    late_put(p + 0x2f4, 0x2a500);
+    C(gh_actor_motion_bound_r801_arm_recoil(m));
+    C(!gh_r801_arm_recoil_parameters(&m->b, mo, se, 0, 2, flags));
+  }
+  memcpy(p, saved, e->object.view.size);
+  free(saved);
+  gh_actor_motion_call initial = {0};
+  C(late_word(p + 0x2f4) == 0x6b00 &&
+    !gh_actor_motion_call_open_parameters_002a8578(&initial, m, &m->b, late_word(m->b.resource + 0x3d34),
+                                                   late_word(m->b.resource + 0x3d38), 0, 0, 0, 1) &&
+    !gh_actor_motion_call_step_002a8578(&initial) && initial.complete);
+  C(!gh_actor_motion_bound_r801_arm_recoil(m));
+  m->b.effect = previous_effect;
+  m->b.context = previous_context;
+  C(!memcmp(&random, &e->b.init->random, sizeof(random)));
+}
+/* Real EM6A A3 has150 frames and the authored57..72 inclusive
+ * projectile interval in both rank columns. Sample proof is kept separate
+ * from mutableAI selectors; no resource data is manufactured. */
+static void r801_a3_take_interval_regression(gh_enemy_actor *enemy, gh_effect_release_bindings *storage)
+{
+  gh_actor_motion *m = &enemy->motion.motion;
+  gh_enemy_entry *e = &enemy->entry;
+  uint8_t *p = e->object.view.bytes;
+  uint8_t *saved = malloc(e->object.view.size);
+  C(saved);
+  memcpy(saved, p, e->object.view.size);
+  const gh_game_mt random = e->b.init->random;
+  const gh_motion_effect_consumer effect = m->b.effect;
+  void *context = m->b.context;
+  m->b.effect = r801_a45_release;
+  m->b.context = storage;
+  static const struct {
+    float frame;
+    unsigned mask;
+  } samples[] = {{56, 0}, {56.999f, 0}, {57, 1}, {71.999f, 1}, {72, 1}, {72.001f, 0}, {73, 0}, {149, 0}};
+  for (unsigned mirror = 0; mirror < 2; mirror++)
+    for (unsigned hot = 0; hot < 2; hot++) {
+      p[0x17c3] = (uint8_t)mirror;
+      late_put(p + 0x2f4, 0xa300);
+      const size_t mot = late_word(m->b.resource + 0x3d64),
+                   seq = late_word(m->b.resource + 0x3d68 + 4 * hot);
+      C(gh_r801_a3_parameters(&m->b, mot, seq, 0, 10, (uint16_t)(2 * mirror)));
+      gh_actor_motion_call call = {0};
+      C(!gh_actor_motion_call_open_parameters_002a8578(&call, m, &m->b, mot, seq, 0, 10,
+                                                       (uint16_t)(2 * mirror), 1));
+      C(!gh_actor_motion_call_step_002a8578(&call) && call.complete && m->motion.frames == 150);
+      C(gh_r801_a3_sequence_row(m) == 0x3d68 + 4 * hot && gh_r801_a3_row(m) == 0x3d64);
+      const uint8_t *data = m->b.resource + seq;
+      const unsigned off = r801_test_half(data + 16);
+      C(r801_test_half(data + 18) == 1 && off >= 32 && seq + off + 8 <= m->b.resource_bytes);
+      C(r801_test_half(data + off) == 57 && r801_test_half(data + off + 2) == 72 &&
+        late_word(data + off + 4) == 1);
+      late_put(p + 0x2f4, 0x1a300);
+      for (unsigned i = 0; i < sizeof(samples) / sizeof(*samples); i++) {
+        m->sequence_time = samples[i].frame;
+        m->sequence_window = 1;
+        memcpy(p + 0x41c, &m->sequence_time, 4);
+        p[0x3ac] = (uint8_t)samples[i].mask;
+        p[0x3ad] = 0;
+        C(gh_em6a_projectile_square_row(m) == 0x3d64);
+        /* Both mirrors are genuine ownC1 bindings, but the nativeEM6A
+         * full Take profile currently admits only its authoredmirror0.
+         * Keep mirror1 as a positive C1/sample case and an explicit
+         * negative full-profile case; never broaden production to fit it. */
+        if (!mirror)
+          C(gh_late_take_profile(m->b.model) && gh_late_square_call(m));
+        else
+          C(!gh_late_take_profile(m->b.model) && !gh_late_square_call(m));
+        C(!!gh_r801_a3_source(e) == !!samples[i].mask);
+        p[0x3ac] ^= 1;
+        C(!gh_em6a_projectile_square_row(m));
+        p[0x3ac] ^= 1;
+      }
+      const gh_actor_motion_invocation issued = m->original_call;
+      m->original_call.complete = 0;
+      C(!gh_em6a_projectile_square_row(m));
+      m->original_call = issued;
+      m->original_call.release_previous = 0;
+      C(!gh_em6a_projectile_square_row(m));
+      m->original_call = issued;
+      m->original_call.flags ^= 2;
+      C(!gh_em6a_projectile_square_row(m));
+      m->original_call = issued;
+      m->sequence_offset = late_word(m->b.resource + 0x3d68 + 4 * (hot ^ 1u));
+      C(!gh_em6a_projectile_square_row(m));
+      m->sequence_offset = seq;
+      m->original_call.motion_offset = late_word(m->b.resource + 0x3d8c);
+      C(!gh_em6a_projectile_square_row(m));
+      m->original_call = issued;
+      const size_t extent = m->b.resource_bytes;
+      m->b.resource_bytes = seq + off + 7;
+      C(!gh_em6a_projectile_square_row(m));
+      m->b.resource_bytes = extent;
+      const uint64_t generation = e->resource.source.generation;
+      e->resource.source.generation++;
+      C(!gh_em6a_projectile_square_row(m));
+      e->resource.source.generation = generation;
+      late_put(p + 0x41c, 0);
+      C(!gh_em6a_projectile_square_row(m));
+      memcpy(p + 0x41c, &m->sequence_time, 4);
+      C(gh_em6a_projectile_square_row(m) == 0x3d64 && !memcmp(&random, &e->b.init->random, sizeof(random)));
+    }
+  memcpy(p, saved, e->object.view.size);
+  free(saved);
+  gh_actor_motion_call initial = {0};
+  C(late_word(p + 0x2f4) == 0x6b00 &&
+    !gh_actor_motion_call_open_parameters_002a8578(&initial, m, &m->b, late_word(m->b.resource + 0x3d34),
+                                                   late_word(m->b.resource + 0x3d38), 0, 0, 0, 1) &&
+    !gh_actor_motion_call_step_002a8578(&initial) && initial.complete);
+  m->b.effect = effect;
+  m->b.context = context;
+  C(!memcmp(&random, &e->b.init->random, sizeof(random)));
+}
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind,unsigned seed,unsigned mirror,int pressure)
 {
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
@@ -161,6 +355,8 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  if(entered)fprintf(stderr,"Entry R%X e%d pc%X stage%u\n",room_id,entered,native_enemy.frontier,native_enemy.stage);
  C(!entered&&actor&&native_enemy.stage==13);uint8_t*p=actor->view.bytes;native_enemy.motion.motion.b.sound=r801_full_sound;
  if(!seed&&!mirror&&!pressure)r801_a45_owned_call_regression(&native_enemy,&fx.storage);
+ if(!seed&&!mirror&&!pressure)r801_arm_recoil_18_frame_regression(&native_enemy,&fx.storage);
+ if(!seed&&!mirror&&!pressure)r801_a3_take_interval_regression(&native_enemy,&fx.storage);
  r801_audio_open(disc,heap,init,&work,&native_enemy.entry,elf,elf_bytes,&bundle);work.phase569=2;work.canonical_rate574=1;p[0x17c3]=(uint8_t)mirror;gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt expected=init->random;uint32_t draw=0;C(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned row=0x3d54+8u*(draw&1u),end=row==0x3d54?81u:61u;
  gh_game_title_player player={0};int present;C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);
  float target[4];memcpy(target,actor->view.alias_f0,16);float yaw;memcpy(&yaw,p+0x104,4);

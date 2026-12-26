@@ -1,4 +1,5 @@
 #include "game_actor_motion_r801_a45.h"
+#include "game_actor_motion_r801_arm_recoil.h"
 /* Original20A024..20A140 is the flag01000000 left-arm target prompt.
  *275978 selects EM6A part9 plus(0,.1,0), at player Y. It is not an
  *unconditional callback, a room flag or permission to skip this tail. */
@@ -10,11 +11,20 @@ static gh_actor_motion_status r801_a45_common_target_0020a024(gh_enemy202_move *
   const int handoff = s->pending_ai_pc == 0x24a0b0 && row == 0x3d70 && state == 0xa500u && p[0x436] &&
                       !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
                       m->sequence_time == (float)(m->motion.frames - 1);
+  /* A hit on part9 replaces the A5 C1 with 3DC4. The arm
+   * prompt still belongs to 20A024 while bit 24 stays set. */
+  const int recoiling = s->pending_ai_pc == 0x25b6e8 &&
+                        (state == 0x11b01u || state == 0x2a500u ||
+                         (state == 0xa500u && p[0x436] == 1 && m->sequence_time == 17.0f &&
+                          word(p + 0x430) == 0x41880000u)) &&
+                        gh_actor_motion_bound_r801_arm_recoil(m) && !m->step_stage && !m->sequence_stage &&
+                        !m->sequence_pending && !half(p + 0x3ac) &&
+                        !memcmp(p + 0x41c, &m->sequence_time, 4);
   const int holding =
       s->pending_ai_pc == 0x24a518 &&
       ((row == 0x3d7c && (state == 0x1a500u || state == 0x2a500u)) || (row == 0x3d84 && state == 0x3a500u));
   if (!s->enemy || e != &s->enemy->entry || m != &s->enemy->motion.motion || e->object.view.bytes != p ||
-      !positive_hp(p) || (!handoff && !holding) || !(word(p + 0x16d0) & 0x01000000u) ||
+      !positive_hp(p) || (!handoff && !holding && !recoiling) || !(word(p + 0x16d0) & 0x01000000u) ||
       s->targets.player != s->player || s->targets.pools != e->b.pools || s->targets.init != e->b.init ||
       !s->targets.enemy_joint || !s->player || !s->player->bytes || s->player->size < 0x108)
     return stop(s, 0x209fe4, GH_ACTOR_MOTION_UNSUPPORTED);

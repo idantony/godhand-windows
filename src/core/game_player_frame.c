@@ -1542,7 +1542,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         deflect_packet && b->take_object->state == b->init && b->take_object->group == 2 &&
         !gh_hitarea_object_actor(b->take_object, &deflect_owner) && deflect_owner == &b->player->view;
     const int arena_deflect = deflect_ledger && source_kind == 0x204;
-    const gh_actor_model *deflect_source = unarmed;
+    const gh_actor_model *em56_deflect =
+        deflect_ledger && source_kind == 0x256 && dependency == 0x256 && b->work->room == 0x806
+            ? gh_enemy_ems_r806_deflect_model(b->enemies, source)
+            : NULL;
+
+    const gh_actor_model *deflect_source = em56_deflect ? em56_deflect : unarmed;
     if (!deflect_source && deflect_ledger && source_kind == 0x202 &&
         (dependency == 0x203 || dependency == 0x202 || dependency == 0x227))
       deflect_source = gh_enemy_ems_equipped_deflect_model(b->enemies, source);
@@ -1562,7 +1567,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
                                    deflect_source->enemy_entry->b.init == b->init &&
                                    ((deflect_source->enemy_entry->request.dependency_kind >= 0x200 &&
                                      deflect_source->enemy_entry->request.dependency_kind <= 0x204) ||
-                                    registered_deflect_md2 || (arena_deflect && dependency == 0x20a));
+                                    registered_deflect_md2 || (arena_deflect && dependency == 0x20a) || em56_deflect);
     /* 21FD50 pairs the light hit with the later fall. 21A538 can emit the
     * stronger fall directly from the low-rank 19D0 sequence. */
     const int em50_combo =
