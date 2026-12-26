@@ -1036,6 +1036,14 @@ moved the first usable input by 684 ticks. Check the event release and the
 first accepted action before moving that input. Verify the resulting
 transitions and game state separately. Matching spans alone prove neither.
 
+For the God Hand audio scheduler run `scripts/plan-sound-prefix.py LOG 0x701`
+from the checkout. Use `--visit N` for a repeat arrival through a sound exit.
+The tool reads the project's validated waits, counts only completed exits,
+and returns the exclusive `through_tick` for `sound_exit_schedule.prepare`.
+Keep the reference tape and launch receipt. Verify actual device readiness
+and the consumed prefix. Distinguish game-visible poll timing from the
+remaining physical voice count. Compare scheduler and enemy rows separately.
+
 For a placement check, export an independent JSON array of
 `[room, kind, minimum]` integer rows from the local asset index. Run
 `scripts/check-room-objects.py counts.json first.log second.log`.

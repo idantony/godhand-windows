@@ -2,6 +2,137 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-26",
+    "native_receipt_created_utc": "2026-12-26T06:59:53.451163+00:00",
+    "full_verification_source": "bd7a2a14f37d4f3b66cb3a5d78ef2522a825b816",
+    "replay_source": "bd7a2a14f37d4f3b66cb3a5d78ef2522a825b816",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two assisted CPU replays on the replay source. Both runs matched all 68,000 scheduler records and 67,351 roster records across 81 room visits. Physical audio observations varied. Ordinary play and full Windows presentation remain unverified.",
+    "assisted_route": {
+      "start": "R200",
+      "final_room": "R100",
+      "runs": 2,
+      "ticks": 68000,
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "matching_room_visits": 81,
+      "frame_exact": false,
+      "premarked_room_rows": 0,
+      "door_callbacks": 31,
+      "rejected_or_missing_door_callbacks": [],
+      "direct_jumps": [],
+      "bypassed_modules": [],
+      "room_flag_writes": 0,
+      "flag_rooms": [],
+      "forced_reinforcement_clears": [],
+      "consecutive_zero_hp": 64,
+      "room_resets": 28,
+      "cannon": {
+        "fire_requests": 17,
+        "hits": 15,
+        "award": 2500
+      },
+      "r600_zero_hp_by_wave": [
+        6,
+        4
+      ],
+      "r600_enemy_hp_edits": 10,
+      "boss_hp_reductions_by_run": [
+        [
+          {
+            "room": "R605",
+            "before": 1660,
+            "applied": 1,
+            "observed_tick": 41889,
+            "zero_tick": 41941
+          },
+          {
+            "room": "R703",
+            "before": 4000,
+            "applied": 1,
+            "observed_tick": 47849,
+            "zero_tick": 48139
+          },
+          {
+            "room": "R704",
+            "before": 4414,
+            "applied": 1,
+            "observed_tick": 51355,
+            "zero_tick": 51571
+          },
+          {
+            "room": "R804",
+            "before": 2732,
+            "applied": 1,
+            "observed_tick": 52974,
+            "zero_tick": 53283
+          }
+        ],
+        [
+          {
+            "room": "R605",
+            "before": 1660,
+            "applied": 1,
+            "observed_tick": 41889,
+            "zero_tick": 41941
+          },
+          {
+            "room": "R703",
+            "before": 4000,
+            "applied": 1,
+            "observed_tick": 47849,
+            "zero_tick": 48139
+          },
+          {
+            "room": "R704",
+            "before": 4414,
+            "applied": 1,
+            "observed_tick": 51355,
+            "zero_tick": 51571
+          },
+          {
+            "room": "R804",
+            "before": 2732,
+            "applied": 1,
+            "observed_tick": 52974,
+            "zero_tick": 53283
+          }
+        ]
+      ],
+      "matching_scheduler_records": 68000,
+      "matching_enemy_roster_records": 67351,
+      "audio_exit_prefixes": [
+        610,
+        808
+      ],
+      "additional_observed_sound_waits": [
+        198,
+        0
+      ],
+      "legacy_control_markers": {
+        "LAB_CLEAR_802": 0,
+        "LAB_FACTORY_BOSS_CLEAR": 0,
+        "LAB_FACTORY_LAMPS": 0,
+        "LAB_SHORT_700": 1,
+        "LAB_SKIP_REQUEST": 4,
+        "LAB_SKIP_STAFF": 1
+      },
+      "assistance": "Checkpoint, scripted input and positioning, health edits, player protection, ship setup, timing controls, AI holds, room resets, disabled trigger volumes and mechanical arms, R700 shortcut, event and credits skip requests. HP transitions can include repeated visits."
+    },
+    "focused_checks": {
+      "skill_tests_passed": 164
+    }
+  },
+  "milestone_a8d05b2d": {
+    "date": "2026-12-26",
     "native_receipt_created_utc": "2026-12-26T05:50:06.450484+00:00",
     "full_verification_source": "a8d05b2d9215a6cd7fab2047e316fc2ead7e2423",
     "replay_source": "2ce22169c7ed8a653a10f64fb176a51dbccb8fdb",

@@ -13,10 +13,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 The native Windows renderer also shows the R605 and R704 introductions and
 the start of combat. Two assisted CPU replays reached the ending from R200
 and returned to R100. Both followed the same 81 room visits.
-The test now writes progression flags in four rooms, down from nine. It
-still uses scripted attacks, HP reductions, positioning and other shortcuts.
+Neither run used the test harness to set room progression flags. Both
+still used scripted attacks, HP reductions, positioning, 28 room resets
+and a shortcut past R700's towers.
 Ordinary play through the campaign remains unverified.
-[Route checks](docs/PROGRESS.md#room-flags) · [Boss openings](docs/PROGRESS.md#boss-openings) · [Combat and Windows checks](docs/PROGRESS.md#reinforcements) · [Cannon](docs/PROGRESS.md#cannon) · [Gondola](docs/PROGRESS.md#gondola)
+[Route checks](docs/PROGRESS.md#native-flags) · [Boss openings](docs/PROGRESS.md#boss-openings) · [Combat and Windows checks](docs/PROGRESS.md#reinforcements) · [Cannon](docs/PROGRESS.md#cannon) · [Gondola](docs/PROGRESS.md#gondola)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -723,9 +724,10 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场和战斗开头。
 两次无画面辅助回放均从 R200 经过结局回到 R100。两次按相同顺序访问房间 81 次。
-直接修改进度标记的房间从 9 个减到 4 个。测试仍使用脚本攻击、降低敌人血量、调整位置等辅助。
+两次测试都无需直接改写房间进度标记。测试仍使用脚本攻击、降低敌人血量、调整位置和
+28 次房间重置，并跳过了 R700 的塔楼战。
 普通操作能否连续通关仍待验证。
-[路线验证](docs/PROGRESS.md#room-flags) · [首领登场](docs/PROGRESS.md#boss-openings) · [战斗与画面验证](docs/PROGRESS.md#reinforcements) · [炮战](docs/PROGRESS.md#cannon) · [缆车](docs/PROGRESS.md#gondola)
+[路线验证](docs/PROGRESS.md#native-flags) · [首领登场](docs/PROGRESS.md#boss-openings) · [战斗与画面验证](docs/PROGRESS.md#reinforcements) · [炮战](docs/PROGRESS.md#cannon) · [缆车](docs/PROGRESS.md#gondola)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

@@ -4261,3 +4261,21 @@ Time inputs from room entry. Record the preceding action as well as the RNG
 index when paths diverge. Use the full campaign replay to verify a successful
 combination. Record forced marks and skipped fights even when all door
 callbacks succeed.
+
+## Interrupted actions and exit timing
+
+When a hit crosses a movement transition, verify the issued motion and
+sequence against the registered actor and its resource generation. A
+reaction callback may hold a temporary pointer only while publishing
+the event. The pending sound command holds a 12-byte copy. Compare the
+command bytes and original row index. For local footsteps, check the
+runtime dependency after texture exchange. A CORE AA request can become
+bank 1 program 0x11 plus the actor offset. Retain the original request
+and the normalized selection separately through playback and release.
+
+On the assisted R200 route, an early second attack could move a still-live
+hit area onto another card carrier. Wait for the player action to retire
+before switching targets. Send the confirmation button only during the
+interaction. Record room resets, shortcut calls and disabled triggers even
+when no direct progress flags were written. A changed input can alter the
+next attack despite identical room visits and device release ticks.

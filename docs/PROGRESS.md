@@ -5,6 +5,43 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="native-flags"></a>
+## Room progression without direct flag edits / 取消直接改写房间进度标记
+
+Two assisted CPU runs on `bd7a2a14` reached the ending from R200 and returned
+to R100. The test harness no longer set progression flags in R204, R303,
+R506 or R701. In R701, enemies dropped three cards. The player collected
+them, handed them in and used the gate after the room script opened it.
+In R204 the script played EV2C and continued through the checkpoint.
+The fire object's effects and looping sound were released during teardown.
+
+在 `bd7a2a14` 上，两次无画面辅助回放都从 R200 经过结局回到 R100。测试脚本已取消
+R204、R303、R506、R701 四处进度标记写入。R701 的敌人掉落三张卡，玩家拾取并交付后，
+房间脚本开门，玩家通过出口。R204 播放 EV2C 后经检查点继续，离场时释放火焰物件的
+特效和循环音效。
+
+| Check / 检查 | Result / 结果 |
+| --- | --- |
+| Matching scheduler and enemy roster records / 一致的调度和敌人记录 | 68,000 and 67,351 |
+| Room visits and successful interactions per run / 每次进房和成功交互 | 81 and 31 |
+| Positive-to-zero HP transitions per run / 每次血量归零，含重复出现的敌人 | 64 |
+| R501 cannon / 炮战 | 15 hits in 17 requests, award 2,500 / 17 次请求，命中 15 次，奖励 2,500 |
+| Native checks and Windows targets / 原生检查和 Windows 构建目标 | 587 and 12 |
+
+The first run replayed 610 recorded sound waits and observed 198 more.
+The second reproduced all 808 game-visible waits. Device observations
+varied. These checks cover neither the rendered frames nor audio output.
+Both runs used scripted input, positioning, HP edits, player protection,
+AI holds, 28 room resets, disabled triggers and mechanical arms, the R700
+shortcut, four event skip requests and a credits skip. Other input timings
+can still stop combat. Ordinary play through the campaign remains unverified.
+
+第一次回放复用了 610 条声音等待记录，随后又记录了 198 条。第二次复现了游戏逻辑
+看到的全部 808 条等待，音频设备的实际响应有差异。这两次测试均未核对画面或音频输出。
+测试仍使用脚本操作、定位、修改血量、玩家保护、限制敌人行动和 28 次房间重置，
+禁用了部分触发区及机械臂，绕过 R700 塔楼战，请求跳过 4 次事件和片尾字幕。
+其他输入时序下战斗仍可能中断，普通操作下连续通关尚未验证。
+
 <a id="room-flags"></a>
 ## Four remaining flag edits / 还需改标记的四个房间
 
