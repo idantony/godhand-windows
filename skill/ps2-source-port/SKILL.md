@@ -1732,7 +1732,25 @@ When a gameplay translation unit nears the snapshot size limit, split
 contiguous function groups at natural scheduler boundaries. Confirm that
 expanding the local includes reproduces the original source bytes. Verify
 that the snapshot, object cache and build receipts track each include.
-Preserve function order, static linkage and LF normalization.
+Preserve function order, static linkage and LF normalization. Use
+[scripts/split-local-include.py](scripts/split-local-include.py) with
+`source.c --start PREFIX --end NEXT_PREFIX --inc group.inc --check`.
+Use unique column-zero prefixes for whole functions. To inspect the
+candidate files, replace `--check` with `--output-dir EMPTY_DIRECTORY`.
+Verify the re-expanded bytes against the original and compile the actual
+owner before adopting the change. Place declarations before the first
+including caller. Resolve each nested include relative to its own parent
+when flattening private diagnostic overlays. Check that each diagnostic
+still matches one source location.
+
+For a looping attack or chase, trace the final sample and the next
+selector separately. A return chooser can publish idle before the last
+effect, footstep or second range check. Authenticate the motion and
+sequence that produced the sample, including the release flag and
+resource generation. Record side effects in order. On God Hand, test
+normal and Heat intervals at both boundaries and distinguish direct
+hit damage from extra stage-scaled wall damage. Compare actor state
+and position before attributing a later RNG divergence to a random draw.
 
 Check the clock used by the comparator before spending time on a replay.
 A controller Move trace can end one poll before the last completed native
