@@ -5,6 +5,49 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="tower-combat"></a>
+## R700 combat at original boss HP / R700 原血量首领战
+
+The earlier trip to the ending reduced EM76 to 1 HP. A separate combat
+run kept his full 2,500 HP, so he could grab the player, launch homing
+missiles, throw punches and retreat. The port now handles missile impact
+and cleanup, the player's response to fist hits, and the original movement
+and recovery sequences. EM26 can chain attacks and enter stun. EM0D can
+launch a projectile and return to waiting.
+
+此前到达结局的辅助路线把 EM76 的血量降到了 1。这次单独保留了首领的
+2,500 点初始血量，测试抓投、追踪导弹、拳击和撤退。移植版已接入导弹命中
+与回收、玩家中拳后的反应，以及原版移动与收招动作。EM26 可以连续攻击并进入
+硬直，EM0D 可以发射投射物后回到等待状态。
+
+| Observation / 记录 | Result / 结果 |
+| --- | --- |
+| EM76 first appeared / 首领首次出现 | Tick 1,659 · 2,500 HP |
+| CPU and hidden D3D game state / 无画面版与隐藏窗口图形版的游戏状态 | Ticks 719–5,300 · all recorded fields matched / 所有记录字段一致 |
+| World and presented captures / 场景与最终画面采样 | 8 pairs / 8 组 |
+| EM76 at the tick limit / 达到帧数上限时的首领血量 | Tick 5,300 · 2,400 HP |
+
+The replay used a build based on `4bb2bb86` with combat changes later
+integrated in `eb1adcab` and private test controls. It accelerated setup,
+positioned the player, supplied input and protected the player. The Windows
+run was muted. No host, world GPU, renderer, post-effect or window errors
+were reported. Framing during fast movement still needs review. This run
+ended mid-fight and did not test an unassisted victory or audible playback.
+
+回放基于 `4bb2bb86`，包含随后合入 `eb1adcab` 的战斗改动和私有测试控制。
+测试加速了前置流程，使用脚本定位、输入和玩家保护。Windows 版静音运行，
+主程序、场景 GPU、渲染、后处理和窗口均未报告错误。快速移动时的镜头构图
+仍需检查。测试在交战中结束，尚未验证普通操作击败首领或实际听感。
+
+The clean `f110a400` build passed 564 native tests, 23 optional checks
+and 12 Windows targets. The R100 test now sets both inputs normally written
+by the enemy counter. It checks that spawns stay blocked at the threshold
+until the flag clears. The fixed executable passed 24 repeat runs.
+
+干净版本 `f110a400` 通过 564 项原生测试、23 项可选检查和 12 个 Windows 构建目标。
+R100 测试补齐了通常由敌人计数任务写入的两个输入，并检查达到计数阈值后，
+标志清除前仍不能刷怪。修复后的同一程序连续复测 24 次通过。
+
 <a id="tower-retry"></a>
 ## R700 trap death and retry / R700 陷阱死亡与续关
 

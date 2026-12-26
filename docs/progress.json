@@ -2,6 +2,67 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-26",
+    "native_receipt_created_utc": "2026-12-26T12:28:31.381197+00:00",
+    "full_verification_source": "f110a4002232b629b4ace61fa1c619de11f185dc",
+    "replay_source": "4bb2bb861783e290962f9147480a96c2cd4ba1ff",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Assisted R700 CPU and hidden Windows D3D replay on the indicated base with in-progress EM76 combat changes later integrated in eb1adcab and private test controls. This comparison covers recorded game state and eight sampled scenes. It does not establish a boss defeat, audible playback or ordinary campaign completion.",
+    "assisted_route": {
+      "room": "R700",
+      "boss": "EM76",
+      "boss_first_tick": 1659,
+      "boss_initial_hp": 2500,
+      "boss_hp_at_limit": 2400,
+      "controls": [
+        "scripted input",
+        "positioning",
+        "player protection",
+        "accelerated setup"
+      ],
+      "strict_window": {
+        "start": 719,
+        "end": 5300,
+        "ignored_fields": []
+      },
+      "first_difference": null,
+      "terminal": "Tick limit in R700 during combat",
+      "windows_hidden": true,
+      "windows_muted": true,
+      "picture_sample_ticks": [
+        1888,
+        2540,
+        3460,
+        4140,
+        4700,
+        5000,
+        5210,
+        5298
+      ],
+      "world_and_presented_images": 16,
+      "errors": {
+        "host_error": 0,
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0,
+        "window_error": 0
+      }
+    },
+    "focused_checks": {
+      "r100_ems_repeats_passed": 24,
+      "r100_counter_blocks_at_threshold": true
+    }
+  },
+  "milestone_62a8d300": {
+    "date": "2026-12-26",
     "native_receipt_created_utc": "2026-12-26T10:57:48.380010+00:00",
     "full_verification_source": "62a8d30020009abfd0db6469fd868bf5b3b03c22",
     "replay_source": "2f409c1b7687c7f351427ad61f956880dea66b3f",
