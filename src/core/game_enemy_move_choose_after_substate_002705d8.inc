@@ -597,13 +597,22 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_getup_return =
         s->pending_ai_pc == 0x257948 && mode == 0x0d01 && p[0x2f6] == 1 && p[0x1864] <= 1 &&
         (((dependency == 0x227 || dependency == 0x203) && registered_em00_getup_owner(s, p)) ||
-         r700_wave_getup_owner(s, p)||r100_om307_getup_call(s,p,0));
-    const int registered_flip_return=(mode==0x1401&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
-        r100_om307_getup_call(s,p,1))||(s->pending_ai_pc==0x259a88&&mode==0x1401&&
-        p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
-        dependency==0x227&&((enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202)||
-         (registered_balcony_unarmed(s,p)&&registered_rise_flip_owner(s,p)))&&
-        completed_registered_motion_call(s,0,3,p[0x17c3]?2u:0u));
+         r700_wave_getup_owner(s, p) || r100_om307_getup_call(s, p, 0) ||
+         (em56_recovery_owner(s, p) && gh_em56_recover_row(return_motion) &&
+          card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))));
+    const int em56_flip_return =
+        s->pending_ai_pc == 0x259a88 && mode == 0x1401 && p[0x2f6] == 1 && em56_recovery_owner(s, p) &&
+        gh_em56_recover_row(return_motion) &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac));
+    const int registered_flip_return =
+        em56_flip_return ||
+        (mode == 0x1401 && p[0x2f6] == 1 && !p[0x2f7] && p[0x1864] <= 1 &&
+         r100_om307_getup_call(s, p, 1)) ||
+        (s->pending_ai_pc == 0x259a88 && mode == 0x1401 && p[0x2f6] == 1 && !p[0x2f7] && p[0x1864] <= 1 &&
+         dependency == 0x227 &&
+         ((enemy->entry.request.object_kind == 0x202 && return_resource->kind == 0x202) ||
+          (registered_balcony_unarmed(s, p) && registered_rise_flip_owner(s, p))) &&
+         completed_registered_motion_call(s, 0, 3, p[0x17c3] ? 2u : 0u));
     /* 219EAC/219F20 return the issued destination walk; this does not
      * require an animation end because arrival/ray can interrupt it. */
     const unsigned r600_walk_row = gh_r501_em17_binding(&return_motion->b)&&registered_stage6_owner(s,p)&&
@@ -996,7 +1005,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) &&
         !(s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 245 &&
           gh_r406_ranged_binding(&s->runtime.motion->b) && s->runtime.motion->b.work->room == 0x806) &&
-        !r806_phase8d_return(s, p) && !r806_turn_choice(s, p) && !late_boss_ranged_return(s, p) &&
+        !r806_phase8d_return(s, p) && !r806_turn_choice(s, p) && !r806_guard_choice(s, p) && !late_boss_ranged_return(s, p) &&
         !late_boss_sidestep_return(s, p) && !late_boss_approach_return(s, p) &&
         !((s->substate67_stage == 203 || s->substate67_stage == 207) && r700_native_chase_sample(s, p)) &&
         !r303_em78_idle_choice(s, p) && !r303_em78_wait_return(s, p) && !late_boss_wait_return(s, p) &&

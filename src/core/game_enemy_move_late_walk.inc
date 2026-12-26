@@ -38,7 +38,8 @@ static int r806_original05_owner(const gh_enemy202_move *s, const uint8_t *p)
     if (stage && stage != 180)
       return 0;
     return completed_registered_motion_call(s, 0, 10, 0) &&
-           (bound_recovery_row(s, 0x25ac) || bound_recovery_row(s, 0x25dc)) &&
+           (bound_recovery_row(s, 0x25ac) || bound_recovery_row(s, 0x25dc) ||
+            bound_recovery_row(s, 0x25e4)) &&
            completed_interval_sample(s->runtime.motion, p, 0);
   }
   return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x25dc) &&
@@ -113,14 +114,39 @@ static int late_boss_approach_owner(const gh_enemy202_move*s,const uint8_t*p)
     gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,
       late_boss_approach_row(s,p),late_boss_approach_row(s,p)+4,0,10,0,1);
   return completed_registered_motion_call(s,0,10,0)&&
-    (bound_recovery_row(s,b->first)||bound_recovery_row(s,b->dependency==0x256?0x25dc:b->first+8));
+    (bound_recovery_row(s,b->first)||bound_recovery_row(s,b->dependency==0x256?0x25dc:b->first+8)||
+     (b->dependency==0x256&&bound_recovery_row(s,0x25e4)&&completed_interval_sample(s->runtime.motion,p,0)));
  }
  return ((half(p+0x2f4)==0x600&&p[0x2f6]==1)||
    (s->substate67_stage>=78&&s->substate67_stage<=81))&&late_boss_approach_call(s,p);
 }
+/* Original213FA8/213FB4 bind25E4/25E8. 214274
+ * passes this released looping C1 directly to262AA8;214184 and2141EC
+ * pass the same sampled C1 to2705D8. Never substitute an idle receipt. */
+static int r806_original07_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_late_boss *b = late_boss_choice_family(s, p);
+  if (!b || b->dependency != 0x256 || s->runtime.entry->b.work->room != 0x806 ||
+      s->pending_ai_pc != 0x213ea8 ||
+      (s->substate67_stage != 203 && s->substate67_stage != 207 && s->substate67_stage != 209) ||
+      !completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, 0x25e4) ||
+      !completed_interval_sample(s->runtime.motion, p, 0) || s->runtime.motion->step_stage ||
+      s->runtime.motion->sequence_stage || s->runtime.motion->sequence_pending)
+    return 0;
+  const int wrapped = stride_wrapped(s->runtime.motion, p, s->runtime.motion->motion.frames);
+  if (s->substate67_stage == 203 && !wrapped && !p[0x436])
+    return 0;
+  if (half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1)
+    return 1;
+  /* The first chooser may change only the selector before214274. */
+  const uint32_t state = word(p + 0x2f4);
+  return wrapped && (!state || state == 0x800 || state == 0x1300 || state == 0x6c00 || state == 0x8800 ||
+                     state == 0x8900);
+}
 static int late_boss_approach_choice(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(s->substate67_stage==188&&r806_original05_owner(s,p))return 1;
+ if(s->substate67_stage==209&&r806_original07_sample(s,p))return 1;
   /* EM79's registered 1FC0 chase reaches the same 262AA8 selector
   * after 213EA8 finishes sampling the current interval. */
   if (s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 && s->enemy &&
@@ -135,6 +161,7 @@ static int late_boss_approach_choice(const gh_enemy202_move*s,const uint8_t*p)
 static int late_boss_approach_return(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(s->substate67_stage==190&&r806_original05_owner(s,p))return 1;
+ if((s->substate67_stage==203||s->substate67_stage==207)&&r806_original07_sample(s,p))return 1;
  return s->pending_ai_pc==0x213710&&s->substate67_stage==78&&
   half(p+0x2f4)==0x600&&p[0x2f6]==1&&!p[0x2f7]&&late_boss_approach_call(s,p);
 }

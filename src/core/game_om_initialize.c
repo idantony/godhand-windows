@@ -724,7 +724,7 @@ const gh_om_object*gh_om3be_r801_registered_owner(const gh_actor_model*m,const g
  const gh_object_view*r=&s->r801_resource;
  /* The issuing actor may have changed action. Never reread its AI or C1. */
  const unsigned kind=s->r801_issued_type;
- if ((kind != 40 && kind != 39 && kind != 31 && kind != 33 && kind != 34 && kind != 36 && kind != 37 &&
+ if ((kind != 40 && kind != 39 && kind != 31 && kind != 33 && kind != 34 && kind != 35 && kind != 36 && kind != 37 &&
       kind != 38) ||
      s->stage != 9 || m->work->room != 0x801 || w(p + 0x610) != kind ||
      (s->r801_trail_released
@@ -745,13 +745,15 @@ const gh_om_object*gh_om3be_r801_registered_owner(const gh_actor_model*m,const g
 #include "game_actor_motion_r801_a3.h"
 #include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r801_a8.h"
+#include "game_actor_motion_r801_a45.h"
 gh_scene_placement_status gh_om3be_launch_r801_001bb548(gh_om3be_state*s,const gh_enemy_entry*e,
  const float origin[3],const float velocity[3],unsigned heat,unsigned type,const gh_effect_create_bindings*effects)
 {
   if (!s || !e || !origin || !velocity || !effects || s->stage < 6 || s->stage > 9 ||
       (type == 40                   ? !gh_r801_projectile_source(e)
        : (type == 33 || type == 34) ? !gh_r801_a8_side_source(e, type - 33)
-       : type == 36                 ? !gh_r801_a3_source(e)
+       : type == 35                 ? !gh_r801_a4_source(e)
+        : type == 36                 ? !gh_r801_a3_source(e)
        : (type == 37 || type == 38)
            ? (!gh_r801_aaab_source(e) ||
               gh_r801_aaab_row(e->initialize.model.model.motion_owner) != (type == 38 ? 0x3da4u : 0x3db0u))
@@ -785,7 +787,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
        !(launch_type == 17 && s->r704_issued && s->r704_shooter &&
          shooter == &s->r704_shooter->object.view) &&
        !((launch_type == 40 || launch_type == 39 || launch_type == 31 || launch_type == 36 ||
-          launch_type == 37 || launch_type == 38 || launch_type == 33 || launch_type == 34) &&
+          launch_type == 37 || launch_type == 38 || launch_type == 33 || launch_type == 34 || launch_type == 35) &&
          launch_type == s->r801_issued_type && s->r801_shooter &&
          shooter == &s->r801_shooter->object.view) &&
        !(s->r406_issued && launch_type >= 24 && launch_type <= 26 && s->r406_shooter &&
@@ -819,7 +821,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
     s->stage = 7;
   }
  /* 428FF0[39,40] share 1BB96C. Both hit once and expire. */
-  if (s->stage == 7 && (launch_type == 33 || launch_type == 34 || launch_type == 36 || launch_type == 37 ||
+  if (s->stage == 7 && (launch_type == 33 || launch_type == 34 || launch_type == 35 || launch_type == 36 || launch_type == 37 ||
                         launch_type == 38 || launch_type == 39 || launch_type == 40)) {
     put(raw, 0x624, 0);
     s->stage = 8;

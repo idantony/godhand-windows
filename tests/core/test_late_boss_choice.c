@@ -4,6 +4,7 @@
 #include "game_scene_dynamic.h"
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r806_melee.h"
+#include "game_actor_motion_r806_counter70.h"
 #include "game_effect_r406_attack.h"
 #include "game_effect_r406_attack_count.h"
 #include "game_enemy_request.h"
@@ -298,6 +299,11 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  C(!gh_game_prepare_002a5d40(&prepare,save,(uint16_t)room_id,&state)&&!gh_room_state_select_002bebc8(&prepare,(uint16_t)room_id,0,&room)&&
   !gh_em_scene_load_native_00294b98(&placements,&room,&ems,&work,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded);
  gh_enemy_request request={0};int spawn=0;int16_t hp=0;uint32_t pc=0;
+ /* R806's room event enables its sole dormant placement. */
+ if (room_id == 0x806) {
+   C(room.active[8] == 1 && late_word(room.active + 20) == 0xc40a0000u);
+   late_put(room.active + 20, late_word(room.active + 20) & 0x7fffffffu);
+ }
  C(!gh_enemy_request_from_room_00294ca0(&room,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&request,&spawn,&hp,&pc)&&spawn&&request.object_kind==kind&&gh_enemy_is_cem00_placement(&request,(uint16_t)room_id));
  gh_stage_slots gs={0},rs={0};gh_game_objects *global,*objects;int added=0;
  C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&objects)&&!gh_stage_slots_reset(&gs,heap)&&!gh_stage_slots_reset(&rs,heap));
@@ -338,6 +344,32 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  gh_game_scene_aux effect_profile={0};uint32_t effect_clock=0;gh_game_effects_frame effect_frame={0};unsigned part_births=0;
  gh_effects_frame_bindings frame_bind={.storage=fx.storage,.work=&work,.init=init,.current_player=&player.view,.globals=&effect_globals,.profile=&effect_profile,.clock=late_clock,.clock_context=&effect_clock,.atan_coeff=camera.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&pl,.actors=&actors};
  late_death_fx_bindings=&frame_bind;late_parts_seen=0;late_part_esp_visits=0;fx.atan_coeff=camera.atan_coeff;unsigned retry_proved=room_id==0x406;unsigned returned=0,boundary=0,chosen_idle=0,walks=0,walk_return=0,sidesteps=0,side_returns=0;const unsigned cues_before=direct_cues;
+ if (room_id == 0x806) {
+   gh_actor_motion *m = &native_enemy.motion.motion;
+   const gh_game_mt before_guard = init->random;
+   C(gh_em56_counter70_resource(&m->b));
+   for (unsigned variant = 0; variant < 2; variant++) {
+     for (unsigned phase = 0; phase <= 2; phase += 2) {
+       const unsigned row = phase ? 0x2bb8 : 0x2ba8, blend = phase ? 10 : 3;
+       const uint32_t mo = late_word(em + row), sq = late_word(em + row + 4);
+       late_put(p + 0x2f4, (variant << 24) | (phase << 16) | 0x6900u);
+       C(gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, 0));
+       C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, phase ? 3 : 10, 0));
+       C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, 2));
+       C(!gh_em56_guard_parameters(&m->b, mo, sq, 0x40000000u, blend, 0));
+       C(!gh_em56_guard_parameters(&m->b, mo, late_word(em + (phase ? 0x2bac : 0x2bbc)), 0, blend, 0));
+       gh_actor_motion_call guard = {0};
+       C(!gh_actor_motion_call_open_parameters_002a8578(&guard, m, &m->b, mo, sq, 0, blend, 0, 1));
+       C(!gh_actor_motion_call_step_002a8578(&guard));
+       C(gh_actor_motion_matches_enemy_call(&native_enemy.entry, m, 0, 1, 0));
+       C(m->motion.offset == mo && m->sequence_offset == sq && m->blend_frames == blend);
+       ++p[0x2f6];
+       C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, 0));
+     }
+   }
+   C(!memcmp(&before_guard, &init->random, sizeof(before_guard)));
+   goto late_choice_cleanup;
+ }
  if (r406_pair17_case) {
 #include "r406_pair17_fixture.inc"
    goto late_choice_cleanup;
@@ -643,6 +675,7 @@ int main(int argc, char **argv)
   size_t n = (size_t)gh_disc_boot_elf_size(d);
   uint8_t *elf = malloc(n);
   C(elf && !gh_disc_read_boot_elf(d, 0, elf, n));
+  check(d, elf, n, 0x806, 0x256);
   for (r406_pair17_case = 1; r406_pair17_case <= 4; r406_pair17_case++)
     check(d, elf, n, 0x406, 0x256);
   r406_pair17_case = 0;

@@ -3871,7 +3871,7 @@ static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const
          word(give->bytes + 0x4c) ==
              (em50 == 3   ? 0u
               : em50 == 2 ? ((s->r801_issued_type == 33 || s->r801_issued_type == 34)   ? 200u
-                             : s->r801_issued_type == 36                                ? 120u
+                             : (s->r801_issued_type == 35 || s->r801_issued_type == 36)   ? 120u
                              : (s->r801_issued_type == 37 || s->r801_issued_type == 38) ? 80u
                                                                                         : 100u)
               : em50      ? 60u
@@ -3966,10 +3966,18 @@ int gh_om3be_em56_effect_request(const gh_actor_model *model, const gh_effect_cr
     return 0;
   if (f->special_phase == 17)
     return word(p+0x610)==25&&call->request.index==8;
-  if (f->special_phase == 16)
+  if (f->special_phase == 16) {
+    gh_title_player_view *attack_owner = NULL;
+    const gh_title_player_view *hit_actor = NULL;
+    /* 1B93E8 selects428CF0 from the actual attack's last-hit actor.
+     * Native publication keeps that pointer in hitarea_native, not the
+     * unused PS2+34 pointer word. Authenticate the same current shape and
+     * owner as the dispatch, including its serial, before AE:08. */
     return call->request.index == 8 && s->attack_created && !s->attack.fallback &&
-           word(s->attack.bytes + 0x34) && o->view.alias_f0 &&
+           !gh_hitarea_object_actor(&s->attack, &attack_owner) && attack_owner == &o->view &&
+           !gh_hitarea_object_last_hit_actor(&s->attack, &hit_actor) && hit_actor && o->view.alias_f0 &&
            !memcmp(o->view.alias_f0, f->projectile_impact, 12);
+  }
   return word(p+0x610)==24 && f->special_phase == 11 && call->request.index == 7 && isfinite(number(p + 0x618)) &&
          number(p + 0x618) <= 0 && word(p + 0x61c) > 0 && word(p + 0x61c) <= 10;
 }
@@ -4047,11 +4055,12 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int em50=kind==0&&gh_om3be_r202_em50_registered_owner(&state->common.model,NULL)==frame->object;
  const int em03=kind==0&&state->shooter&&(work->room==0x104||em50);
  const int em0b=kind==4&&gh_om3be_em0b_registered_owner(&state->common.model,NULL)==frame->object;
- const int r801 = (kind == 31 || kind == 33 || kind == 34 || kind == 36 || kind == 37 || kind == 38 ||
+ const int r801 = (kind == 31 || kind == 33 || kind == 34 || kind == 35 || kind == 36 || kind == 37 || kind == 38 ||
                    kind == 39 || kind == 40) &&
                   gh_om3be_r801_registered_owner(&state->common.model, NULL) == frame->object;
  const int spread=r801&&kind==31,slam=r801&&kind==36,clap=r801&&kind==37,punch=r801&&kind==38;
  const int beam=r801&&(kind==33||kind==34);
+ const int thrust=r801&&kind==35;
  const int r704=kind==17&&gh_om3be_r704_registered_owner(&state->common.model,NULL)==frame->object;
  const int em0d25=kind==0x13&&gh_om3be_em0d25_registered_owner(&state->common.model,NULL)==frame->object;
  const int em56=(kind==24||kind==25||kind==26)&&gh_om3be_em56_registered_owner(&state->common.model,NULL)==frame->object;
@@ -4371,7 +4380,7 @@ em56_impact:
    if(gh_hitarea_object_set_mode_001fd988(&state->attack,uses_contact,&pc))
     return fail(frame,pc?pc:0x1fd988,frontier,GH_OBJSTEP_UNSUPPORTED);
    if(number(p+0x100)||number(p+0x108))return fail(frame,0x1fd338,frontier,GH_OBJSTEP_UNSUPPORTED);
-   put(state->attack.bytes+0x4c,em0d25?50:r704?0:homing?120:beam?200:slam?120:(clap||punch)?80:r801?100:roulette?80:(em03||em56)?60:em0b?40:30);
+   put(state->attack.bytes+0x4c,em0d25?50:r704?0:homing?120:beam?200:(slam||thrust)?120:(clap||punch)?80:r801?100:roulette?80:(em03||em56)?60:em0b?40:30);
    sh(state->attack.bytes+0x46,r704?0x4d:spread?0x37:r801?0x3e:roulette?0x27:0x41);
    if(uses_contact&&!r704&&(!r801||spread)&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
     return fail(frame,pc?pc:0x1fd668,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4397,6 +4406,7 @@ em56_impact:
                            : clap     ? 3.0f
                            : punch    ? 4.0f
                            : homing?2.1f:bolt?5.f:(spread||em56) ? .5f
+                           : thrust   ? 5.0f
                            : beam     ? 7.0f
                            : r801     ? 8.0f
                            : roulette ? .7f
@@ -4415,6 +4425,7 @@ em56_impact:
                            : clap     ? 3.0f
                            : punch    ? 4.0f
                            : homing?.5f:(spread||em56) ? 1.0f
+                           : thrust   ? 5.0f
                            : beam     ? (kind==33?25.0f:55.0f)
                            : r801     ? 10.0f
                            : roulette ? 2.0f
@@ -4426,6 +4437,9 @@ em56_impact:
     if(gh_collision_pair_box_size_002baaa8(&shape,size,&pc))
      return fail(frame,pc?pc:0x1fd820,frontier,GH_OBJSTEP_UNSUPPORTED);
    }
+   /*1BB2F0 does not call1FD338: keep the type35 launch's zero
+    * hit direction rather than synthesizing a yaw vector. */
+   if(!thrust){
    float yaw=number(p+0x104),sine,cosine;
    if(roulette){
     uint32_t draw;
@@ -4439,6 +4453,7 @@ em56_impact:
     return fail(frame,pc?pc:0x1fd338,frontier,GH_OBJSTEP_UNSUPPORTED);
    const float direction[3]={sine,0,cosine};
    memcpy(state->attack.bytes+0x10,direction,12);
+   }
   }
   const float life=add(number(p+0x624),-frame->runtime_rate);
   if(!isfinite(life))return fail(frame,0x1bb4c8,frontier,GH_OBJSTEP_UNSUPPORTED);

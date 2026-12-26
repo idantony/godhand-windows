@@ -227,7 +227,8 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
       gh_effect_final_radial_bound(c->b.storage.effects, w(source + 0x18c), emitter->record, emitter->actor,
                                    emitter->selector) ||
       (w(source + 0x18c) == 0x00010058u && part == 0) || (w(source + 0x18c) == 0x003d0058u && part >= 0) ||
-      ((w(source + 0x18c) == 0x000a00c2u || w(source + 0x18c) == 0x000b00c2u ||
+      ((w(source + 0x18c) == 0x000600c2u || w(source + 0x18c) == 0x000a00c2u ||
+        w(source + 0x18c) == 0x000b00c2u ||
         w(source + 0x18c) == 0x001d00c2u || w(source + 0x18c) == 0x001e00c2u ||
         w(source + 0x18c) == 0x000f00c2u || w(source + 0x18c) == 0x002000c2u) &&
        part == 0 && r[0x133] == 4 && gh_effect_em6a_entry_emitter_is_bound(emitter));

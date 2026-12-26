@@ -1573,10 +1573,11 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const int opening=work->room==0x100&&word(p+0x564)==0x200&&half(p+0x640)==20;
     const int registered_getup=!devil&&registered_em0a_getup(s,p);
+    const int em56_getup=!devil&&em56_recovery_owner(s,p);
     const int em0d_getup=!devil&&r700_em0d_wall_getup_owner(s,p);
     const int em0f_getup=!devil&&!em0d_getup&&r700_wave_getup_owner(s,p);
     const int om307_getup=!devil&&r100_om307_getup_owner(s,p,0);
-    const int canonical_getup=!devil&&(em0d_getup||em0f_getup||registered_em00_getup_owner(s,p)||
+    const int canonical_getup=!devil&&(em56_getup||em0d_getup||em0f_getup||registered_em00_getup_owner(s,p)||
         (s->pending_ai_pc==0x257948&&registered_em00_getup_motion(s)));
     const int em0a=registered_getup||(r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
         r103_arena_em0a(entry);
@@ -1597,7 +1598,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
          r102_gate_em0a(work,p)||r103_arena_em0a(entry));
     const int arena_flip=!devil&&s->pending_ai_pc==0x259a88&&
         (r804_hold_flip(s,p)||(md2_retry?registered_md2_flip_retry(s,p):arena_md2_flip(s,p,0)));
-    const int flip=(devil||wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;
+    const int flip=(devil||wave4||arena_flip||twin||em56_getup)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!devil&&!canonical_getup&&!opening&&!r103_arena_em00(entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
        !em0a&&!arena_flip&&!boss_getup&&!r200&&!wave4&&!registered_em00_wall_getup(s,p))
@@ -1663,23 +1664,38 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             /* 257D30 replaces the preliminary row for a held +6EC object. */
             if(pickup)row=(half(p+0x3ac)&0x200u)?0x7a4:0x7ac;
              else if(om307_getup)row=gh_r100_om307_getup_row(&motion->b);
-            else if(em0d_getup)row=s->reaction_resource_offset;
-            else if(r700_em24_getup_owner(s,p))row=half(p+0x3ac)&0x200u?0x1788:0x1790;
-            else if(em0f_getup)row=half(p+0x3ac)&0x200u?0xf34:0xf3c;
-            else if(r200)row=half(p+0x3ac)&0x200u?0x1360:0x1368;
-            else if(em03_getup)row=s->reaction_resource_offset;
-            /* 443170[220-205] -> 259DB8 chooses 618 on both faces. */
-            else if(devil)row=0x618;
-            else if(arena_flip)row=half(p+0x3ac)&0x200u?0xb2c:0xb34;
-            else if(flip)row=half(p+0x3ac)&0x200u?0x618:0x620;
-            else if(em0a){
-                row=0xb0c;
-                if(half(p+0x3ac)&0x200u){
-                    uint32_t random;
-                    if(gh_game_mt_next_0030f348(&entry->b.init->random,&random))
-                        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                    row=random&1u?0xb04:0xb14;
-                }
+             else if (em56_getup && !flip) {
+               if (timer > 0)
+                 row = half(p + 0x3ac) & 0x200u ? 0x2b98 : 0x360;
+               else {
+                 row = half(p + 0x3ac) & 0x200u ? 0x2ba0 : 0x262c;
+                 stamp19_attack_parameters(p, 30, 0x1b, 0x37);
+               }
+             } else if (em0d_getup)
+               row = s->reaction_resource_offset;
+             else if (r700_em24_getup_owner(s, p))
+               row = half(p + 0x3ac) & 0x200u ? 0x1788 : 0x1790;
+             else if (em0f_getup)
+               row = half(p + 0x3ac) & 0x200u ? 0xf34 : 0xf3c;
+             else if (r200)
+               row = half(p + 0x3ac) & 0x200u ? 0x1360 : 0x1368;
+             else if (em03_getup)
+               row = s->reaction_resource_offset;
+             /* 443170[220-205] -> 259DB8 chooses 618 on both faces. */
+             else if (devil)
+               row = 0x618;
+             else if (arena_flip)
+               row = half(p + 0x3ac) & 0x200u ? 0xb2c : 0xb34;
+             else if (flip)
+               row = half(p + 0x3ac) & 0x200u ? 0x618 : 0x620;
+             else if (em0a) {
+               row = 0xb0c;
+               if (half(p + 0x3ac) & 0x200u) {
+                 uint32_t random;
+                 if (gh_game_mt_next_0030f348(&entry->b.init->random, &random))
+                   return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+                 row = random & 1u ? 0xb04 : 0xb14;
+               }
             }
             const gh_object_view *res=&entry->resource;
             if(!res->bytes||!res->file_extent_known||res->file_extent<row+8||

@@ -24,7 +24,11 @@ static inline int gh_em56_front_parameters(const gh_actor_motion_bindings *b, si
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r406_word(p + 0x2f4), heavy = (state & 65535u) == 0x101u;
   if ((state & 0xfffeffffu) != (heavy ? 0x101u : 1u) || flags != 2u * p[0x17c3] ||
-      gh_r406_word(p + 0x17b4) != 3)
+      (gh_r406_word(p + 0x17b4) != 3 &&
+       !(heavy && (gh_r406_word(p + 0x17b4) == 10 || gh_r406_word(p + 0x17b4) == 6) &&
+         gh_r406_word(p + 0x17ac) ==
+             (unsigned)(p[0x54a] | (unsigned)p[0x54b] << 8) + gh_r406_word(p + 0x17b4) &&
+         gh_r406_word(p + 0x17ac) <= (unsigned)(p[0x548] | (unsigned)p[0x549] << 8))))
     return 0;
   for (unsigned i = 0; i < (heavy ? 4u : 3u); i++) {
     const uint8_t *row = b->resource + gh_em56_front_row(heavy, i);
@@ -73,5 +77,66 @@ static inline int gh_r806_turn_parameters(const gh_actor_motion_bindings *b, siz
     return 0;
   return (mot == gh_r406_word(b->resource + 0x259c) && seq == gh_r406_word(b->resource + 0x25a0)) ||
          (mot == gh_r406_word(b->resource + 0x25a4) && seq == gh_r406_word(b->resource + 0x25a8));
+}
+/* 254450's native256 entry uses variant1 and the default three rows.
+ * 440700[256-20A] skips the speed multiplier; the three row tables
+ * indexed by dep-205 select 2547B0/254D1C/254FEC, not A68/A70/A78. */
+static inline int gh_em56_air_paid(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r406_ranged_binding(b) || b->work->room != 0x806)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned hp = (unsigned)(gh_r406_word(p + 0x548) >> 16), maximum = gh_r406_word(p + 0x548) & 65535u,
+                 before = gh_r406_word(p + 0x17ac), power = gh_r406_word(p + 0x17b4);
+  return before && before <= maximum && (power == 3 || power == 6) &&
+         hp == (before > power ? before - power : 0) && (gh_r406_word(p + 0x16d4) & 0x1000u) &&
+         !gh_r406_word(p + 0x6f0) && !gh_r406_word(p + 0x700) && !gh_r406_word(p + 0x704);
+}
+static inline int gh_em56_air_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                         uint32_t start, uint32_t blend, uint16_t flags)
+{
+  if (!gh_em56_air_paid(b) || start || blend != 3 || b->resource_bytes < 0x5d0)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r406_word(p + 0x2f4) & 65535u) != 0x801u || p[0x2f7] != 1 || p[0x2f6] > 5 ||
+      flags != 2u * p[0x17c3])
+    return 0;
+  for (unsigned row = 0x5b8; row <= 0x5c8; row += 8)
+    if (mot == gh_r406_word(b->resource + row) && seq == gh_r406_word(b->resource + row + 4))
+      return 1;
+  return 0;
+}
+/* 442430[256-202] ->257A2C: timer-positive passive get-up;
+ * timer-zero rows issue2609A8(30,1B,37). Flip uses443170's618/620. */
+static inline int gh_em56_recover_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                             uint32_t start, uint32_t blend, uint16_t flags)
+{
+  if (!gh_em56_air_paid(b) || start || flags != 2u * b->model->root.bytes[0x17c3])
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned mode = gh_r406_word(p + 0x2f4) & 65535u;
+  if (p[0x2f6] > 1 || p[0x2f7] || !((mode == 0xd01u && blend == 10) || (mode == 0x1401u && blend == 3)))
+    return 0;
+  static const uint16_t rows[] = {0x360, 0x2b98, 0x2ba0, 0x262c, 0x618, 0x620};
+  for (unsigned i = 0; i < 6; i++)
+    if ((i < 4) == (mode == 0xd01u) && mot == gh_r406_word(b->resource + rows[i]) &&
+        seq == gh_r406_word(b->resource + rows[i] + 4))
+      return 1;
+  return 0;
+}
+static inline unsigned gh_em56_recover_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_em56_air_paid(&m->b) || !m->bound || !m->complete || !m->sequence_valid || m->step_stage ||
+      m->sequence_stage || m->sequence_pending ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) ||
+      m->flags != 2u * m->b.model->root.bytes[0x17c3])
+    return 0;
+  static const uint16_t rows[] = {0x360, 0x2b98, 0x2ba0, 0x262c, 0x618, 0x620};
+  for (unsigned i = 0; i < 6; i++)
+    if (m->blend_frames == (i < 4 ? 10u : 3u) &&
+        m->motion.offset == gh_r406_word(m->b.resource + rows[i]) &&
+        m->sequence_offset == gh_r406_word(m->b.resource + rows[i] + 4))
+      return rows[i];
+  return 0;
 }
 #endif

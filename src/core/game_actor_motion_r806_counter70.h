@@ -8,6 +8,19 @@ static inline int gh_em56_counter70_resource(const gh_actor_motion_bindings *b)
          b->resource == b->model->enemy_entry->resource.bytes &&
          b->resource_bytes == b->model->enemy_entry->resource.file_extent;
 }
+/* 43A790 and 43A984 select these two EM56 pairs in 23AFD8.
+ * The opening guard loops with blend 3. Its release blends for 10. */
+static inline int gh_em56_guard_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                           uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_em56_counter70_resource(b) || start || flags || b->resource_bytes < 0x2bc0)
+    return 0;
+  const uint8_t *p = b->model->root.bytes, *r = b->resource;
+  const unsigned phase = p[0x2f6], row = phase ? 0x2bb8u : 0x2ba8u;
+  return gh_late_take_half(p + 0x2f4) == 0x6900 && p[0x2f7] <= 1 && (phase == 0 || phase == 2) &&
+         blend == (phase ? 10u : 3u) && mot == gh_late_take_word(r + row) &&
+         seq == gh_late_take_word(r + row + 4);
+}
 static inline int gh_em56_counter70_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                uint32_t start, unsigned blend, uint16_t flags)
 {

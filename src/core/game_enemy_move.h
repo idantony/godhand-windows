@@ -215,6 +215,7 @@ int gh_enemy_r704_recovery_sound_request(const gh_actor_model*,const gh_motion_s
 int gh_enemy_r801_wait_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r801_a6_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r801_projectile_sound_source(const gh_actor_model *,const float *,int16_t);
+int gh_enemy_r801_a45_effect_source(const gh_actor_model *,const gh_effect_create_call *,const gh_effect_create_request *);
 
 gh_actor_motion_status gh_enemy202_move_bind_room_state(gh_enemy202_move *,const gh_room_state *);
 /* Canonical room AT and bundle for original 24BDA0 same-room jumps. */

@@ -1602,7 +1602,8 @@ static int em56_front_reaction(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   if (!s->enemy || !m || s->runtime.entry != &s->enemy->entry || m != &s->enemy->motion.motion ||
       !gh_r406_ranged_binding(&m->b) || m->b.work->room != 0x806 || m->b.model->root.bytes != p ||
-      !positive_hp(p) || word(p + 0x17ac) != half(p + 0x54a) + 3u || word(p + 0x17b4) != 3 ||
+      !positive_hp(p) || (word(p+0x17b4)!=3&&word(p+0x17b4)!=10&&word(p+0x17b4)!=6)||
+      word(p+0x17ac)!=half(p+0x54a)+word(p+0x17b4)||
       (half(p + 0x2f4) != 1 && half(p + 0x2f4) != 0x101) || p[0x2f7] || p[0x2f6] > 1)
     return 0;
   if (!p[0x2f6])

@@ -5966,9 +5966,8 @@ static int r103_md0_wake_kick(const gh_enemy_actor *enemy, const gh_title_player
   if (e->initialize.model.occurrence || !ordinary_counter_model(model) ||
       !gh_enemy_entry_model_has_registered_resource(model) ||
       !registered_player_take(enemy, body, player, 0x204) || !owned_reaction_invocation(enemy) ||
-      p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] || word(p + 0x16d0) != 0x04200402u ||
-      word(p + 0x16d4) != 0x08000000u || half(p + 0x3ac) || word(p + 0x6ec) ||
-      gh_enemy_timers_weapon_kind(&enemy->timers) || p[0x17b9] != 1 || p[0x17ba] != 1 || p[0x17bb] != 1 ||
+      p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||     (half(p+0x3ac)&0x12cu)||
+    word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)|| p[0x17b9] != 1 || p[0x17ba] != 1 || p[0x17bb] != 1 ||
       p[0x17bc] != 1 || p[0x17bd] != 1)
     return 0;
   const uint32_t wake = word(player->bytes + 0x2f4), action = word(p + 0x2f4);
@@ -5979,12 +5978,22 @@ static int r103_md0_wake_kick(const gh_enemy_actor *enemy, const gh_title_player
     if (!half(p + 0x54a) || word(p + 0x17b4) != 10 || word(p + 0x17ac) != half(p + 0x54a) + 10u ||
         word(p + 0x17ac) > half(p + 0x548))
       return 0;
-  } else if (half(p + 0x2f4) != 0x900 || p[0x2f6] != 1 || p[0x2f7] > 1)
+  } else if (p[0x2f6] != 1 || p[0x2f7] > 1)
+    return 0;
+  if (!isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames)
+    return 0;
+  /* 21F658's ordinary short-pair directory also retains the sampled C1
+  * when11B2E8's wake kick interrupts1500. Recompute the exact authored
+  * intervals, including150's overlapping SEQ80/10 recovery mask. */
+  if (word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000400u &&
+      (post || half(p + 0x2f4) == 0x1500))
+    return md0_attack_sample(m, p, 0x11500u, post, half(p + 0x3ac)) ? 2 : 0;
+  if (word(p + 0x16d0) != 0x04200402u || word(p + 0x16d4) != 0x08000000u || half(p + 0x3ac) ||
+      (!post && half(p + 0x2f4) != 0x900))
     return 0;
   const size_t row = post ? (m->motion.offset == word(m->b.resource + 0xcc) ? 0xcc : 0xd4)
                           : ((p[0x2f7] ^ p[0x17c3]) ? 0xd4 : 0xcc);
-  return m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
-         arena_motion_sample_flags(m, p, row, 10, 2u * p[0x17c3], 0, 0);
+  return arena_motion_sample_flags(m, p, row, 10, 2u * p[0x17c3], 0, 0);
 }
 
 static int r103_give2a_contact(const gh_enemy_actor *enemy,
@@ -6546,22 +6555,83 @@ static int em0b_melee_take(const gh_enemy_actor *enemy,const gh_title_player_vie
     return 0;
 }
 
+/* 11B280 publishes these two Give2A packets independently of PL00's
+ * cached skill number. Keep its native Take and the actual2BD8 C1. */
+static int em56_wake2a_contact(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  if (!enemy || !player || !player->bytes)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_late_boss *b = gh_late_take_profile(m->b.model);
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  if (!b || b->dependency != 0x256 || !enemy->entry.b.work || enemy->entry.b.work->room != 0x806 ||
+      !registered_player_take(enemy, body, player, b->kind) || word(body->bytes + 0x44) != 0x2a000au ||
+      word(body->bytes + 0x40) || word(body->bytes + 0x4c) != 10 || word(body->bytes + 0x60) != 3 ||
+      word(player->bytes + 0x5fc) || enemy->entry.b.init->heat[0x10] ||
+      /* gh_late_take_profile checked all six EM56 selectors, including 17BD=2. */
+      (word(p + 0x16d0) & 0x846020u) || (word(p + 0x16d4) & 0x180040u) || !isfinite(number(p + 0x1740)) ||
+      number(p + 0x1740) > 0 || !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0)
+    return 0;
+  if (gh_em56_wake2a_paid(m))
+    return 1;
+  const uint32_t wake = word(player->bytes + 0x2f4);
+  return (wake == 0x10401u || wake == 0x01010401u) && wake_kick_packet(player, body, wake) &&
+         word(player->bytes + 0x15f4) == 0x20u && half(p + 0x54a) && half(p + 0x54a) <= half(p + 0x548) &&
+         gh_em56_wake2a_clip(m) && gh_em56_attack_take_active(m);
+}
+static int em56_wake2a_post(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  return em56_wake2a_contact(enemy, player) && gh_em56_wake2a_paid(&enemy->motion.motion);
+}
+
 /* Original standing contact. EM76 also accepts the equipped PL00 Give19 strike. */
+/* Default saved Square chain0/4/10/13: original3BC7D0 powers3/4/4/6.
+ * Its four native controllers publish Give07, CORE64/64/64/0A.
+ * The target consumes that already issued packet, not a synthetic3. */
+static int r801_default_square_packet(const gh_hitarea_object *body, const gh_title_player_view *player)
+{
+  const unsigned skill = word(player->bytes + 0x5e8), power = word(body->bytes + 0x4c);
+  const unsigned cue = half(body->bytes + 0x44), state = word(player->bytes + 0x2f4);
+  return half(body->bytes + 0x46) == 7 && (state == 0xb00u || state == 0x10b00u) &&
+         ((!skill && power == 3 && cue == 100) ||
+          ((skill == 4 || skill == 10) && power == 4 && cue == 100) ||
+          (skill == 13 && power == 6 && cue == 10));
+}
+
 static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_view*player,
                                int hp_saved)
 {
+ if(em56_wake2a_contact(enemy,player))return 1;
  if(!enemy||!player)return 0;const uint8_t*p=enemy->entry.object.view.bytes;const gh_actor_motion*m=&enemy->motion.motion;
  const gh_hitarea_object*body=&enemy->hitareas.units[0];const gh_late_boss*b=gh_late_take_profile(m->b.model);
  if (!b || !gh_late_square_call(m) || !registered_player_take(enemy, body, player, b->kind) ||
      /* 1FDFD8 has already published the player's Give19 contact. The
    * reciprocal hit can put PL00 in 0301 before 20A178 consumes it. */
-     !((word(body->bytes + 0x44) == 0x70064 && word(body->bytes + 0x4c) == 3 &&
-        word(player->bytes + 0x2f4) == 0x10b00) ||
+     !((b->dependency == 0x26a && r801_default_square_packet(body, player)) ||
+       /* 1FDFD8 publishes both hits before the player can enter
+        * 0101. The retained Square is still due on this exchange. */
+       (b->dependency == 0x256 && word(player->bytes + 0x2f4) == 0x10101u && !word(player->bytes + 0x5e8) &&
+        word(body->bytes + 0x44) == 0x70064u && word(body->bytes + 0x4c) == 3 &&
+        word(body->bytes + 0x60) == 3 && word(p + 0x2f4) == 0x11500u && (half(p + 0x3ac) & 4u) &&
+        gh_em56_attack_take_active(m)) ||
+       (word(body->bytes + 0x44) == 0x70064 && word(body->bytes + 0x4c) == 3 &&
+        /* The real Give07 packet outlives the attacker's phase1: a new
+         * Square can return PL00 to0B00 before this enemy consumes it.
+         * Original20F27C dispatches the retained HitArea effect;20F2A8
+         * does not query the player's new phase. Keep the canonical
+         * published source, exact07/3/CORE64 packet and own EM6A C1. */
+        (word(player->bytes + 0x2f4) == 0x10b00 ||
+         (b->dependency == 0x26a && word(player->bytes + 0x2f4) == 0x0b00 &&
+          !word(player->bytes + 0x5e8)))) ||
        (b->dependency == 0x276 && word(body->bytes + 0x44) == 0x19000a &&
         word(body->bytes + 0x4c) == 10)) ||
-     word(p + 0x16d0) & (b->dependency == 0x276 ? 0x046020u : 0x846020u) || word(p + 0x16d4) & 0x180040u ||
-     !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 || !isfinite(number(p + 0x1734)) ||
-     number(p + 0x1734) > 0)
+     word(p + 0x16d0) & ((b->dependency == 0x276 || (b->dependency == 0x256 && half(p + 0x2f4) == 0x2300 &&
+                                                     gh_em56_attack_take_active(m)))
+                             ? 0x046020u
+                             : 0x846020u) ||
+     word(p + 0x16d4) & 0x180040u || !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 ||
+     !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0)
    return 0;
  const unsigned state=word(p+0x2f4);
  if (b->dependency == 0x276) {
@@ -6628,11 +6698,15 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
  if(b->dependency==0x256){
   /*First phase remains genuinely6B; let the original Take/debit and
    *live20BCE8 probes run without setting the phase2 activation bit. */
-  if(state==0x16b00u&&gh_em56_first_wait_square_call(m))return 1;
+  if((state==0x16b00u||state==0x16c00u)&&gh_em56_first_wait_square_call(m))return 1;
+  if(gh_em56_attack_take_active(m))return 1;
   /* The first stage keeps1000, optionally the ordinary08000000
    *reaction bit. Actual walking is interruptible without04000000. */
   const unsigned walk = gh_em56_square_walk_row(m), mode = state & 0xffffu, phase = (state >> 16) & 255u;
   const unsigned status = word(p + 0x16d4);
+  if(state==0x10000u&&(status&0x1000u)&&walk==0x25ac)return 1;
+  if((status&0x1000u)&&mode==0x700&&phase==1&&(state>>24)<=1&&walk==0x25e4)return 1;
+  if(mode==0x600&&phase==1&&!(state>>24)&&(status&0x4001000u)==0x4001000u&&walk==0x25f4)return 1;
   if ((status == 0x1000u || status == 0x08001000u) && !(state >> 24) && phase <= 1 &&
       (mode == 0x500 || mode == 0x600) && walk &&
       (!phase || (mode == 0x500 ? walk == 0x25dc : walk == 0x25ec)))
@@ -6787,7 +6861,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          !(power == 12 && r704_float_lethal_triangle(enemy, player)) &&
          !((late_square_contact(enemy, player, 1) && power ==
              (int32_t)(word(enemy->hitareas.units[0].bytes + 0x4c) *
-               ((word(view->bytes+0x564)==0x276 && (half(view->bytes+0x3ac)&0x100u))?2u:1u))) ||
+               (((word(view->bytes+0x564)==0x276 || word(view->bytes+0x564)==0x256) && (half(view->bytes+0x3ac)&0x100u))?2u:1u))) ||
            (r501_four_square_take(enemy, player) &&
             power == (int32_t)word(enemy->hitareas.units[0].bytes + 0x4c))) &&
          !r104_player_punch(enemy, view->bytes, 7) &&
@@ -6834,7 +6908,8 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
               r102_registered_em00_combo19(enemy,player))&&
             !((half(body->bytes+0x46)==0x19||half(body->bytes+0x46)==0x1c||half(body->bytes+0x46)==0x22)&&
               (uint32_t)power==word(body->bytes+0x4c)&&r103_standing_take(enemy,player,half(body->bytes+0x46))) &&
-            !r103_give2a_contact(enemy,player,half(body->bytes+0x46),power)))
+            !r103_give2a_contact(enemy,player,half(body->bytes+0x46),power)&&
+            !(power==10&&em56_wake2a_contact(enemy,player))))
         return stop(frontier, 0x20a5dc);
 
     /* 430AE0, 430AF8 and 430B18 select 20A5C0 for Give1C, 22 and 2A.
@@ -10670,6 +10745,79 @@ static int em27_guard_strike(const gh_enemy_actor *enemy,const gh_title_player_v
         owned_reaction_invocation(enemy)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
 
+/* 23B094's genuine R103 MD1 7C4 guard uses selector17B9=1,
+ *17BC=0. 20B140 nevertheless passes literal1 toCAC8, then refunds
+ *even a clamped lethal Take before274238 and its captured7C cue. */
+/* 430E20[Give07-3] reaches20B05C just like Give12. The wrapper's
+ * own MD0 uses39C/238300/239340 with its full0..31 C0 interval. */
+static int r103_md0_native_guard_square(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                        const gh_title_player_view *player, unsigned rank, int resumed)
+{
+  if (!enemy || !player || rank != 1 || !r103_first_wave_em00(enemy))
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  if (!p || !gh_actor_motion_registered_arena_md0_counter(&m->b) ||
+      !registered_player_take(enemy, body, player, 0x204) || !owned_reaction_invocation_flags(enemy, 2) ||
+      !square_combo_packet(body) || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
+      word(p + 0x1644) != (e->request.flags & ~0x10000000u) || word(p + 0x1648) != 0x200 ||
+      word(p + 0x164c) != e->request.dependency_flags || word(p + 0x16d0) != 0x04202402u ||
+      word(p + 0x16d4) != 0x08000000u || p[0x17b9] != 1 || p[0x17ba] != 1 || p[0x17bb] != 1 ||
+      p[0x17bc] != 1 || p[0x17bd] != 1 || half(p + 0x3ac) != 0xc0 || word(p + 0x6ec) ||
+      enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle ||
+      enemy->timers.room_weapon_factory || body->state->heat[0x10] || word(player->bytes + 0x5fc))
+    return 0;
+  const uint32_t saved = word(p + 0x17ac), power = word(body->bytes + 0x4c), state = word(p + 0x2f4);
+  if (resumed ? state != 0x01006900u : (half(p + 0x2f4) != 0x6900 || p[0x2f6] != 1 || p[0x2f7] > 1))
+    return 0;
+  return saved && saved <= half(p + 0x548) && word(p + 0x17b4) == power &&
+         half(p + 0x54a) == (resumed         ? saved
+                             : saved > power ? saved - power
+                                             : 0) &&
+         isfinite(number(p + 0x173c)) && (!resumed || number(p + 0x173c) > 0) && m->sequence_time >= 0 &&
+         m->sequence_time < m->motion.frames &&
+         arena_motion_sample_flags(m, p, 0x39c, 3, m->flags, 1, 0xc0);
+}
+
+static int r103_md1_native_guard_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                      const gh_title_player_view *player, unsigned rank, int resumed)
+{
+  if (!enemy || !player || rank != 1)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_model *model = &e->initialize.model.model;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  if (!p || !e->b.work || e->b.work->room != 0x103 || e->request.object_kind != 0x204 ||
+      e->request.dependency_kind != 0x203 ||
+      (e->request.entry_number != 6 && e->request.entry_number != 7) ||
+      !gh_enemy204_is_r103_entry(&e->request, e->b.work->room) || e->initialize.model.occurrence != 1 ||
+      !gh_enemy_entry_model_has_registered_resource(model) || !ordinary_counter_model(model) ||
+      !registered_player_take(enemy, body, player, 0x204) || !owned_reaction_invocation_flags(enemy, 0) ||
+      word(p + 0x564) != 0x203 || half(p + 0x640) != e->request.entry_number ||
+      p[0x1650] != e->request.appearance || word(p + 0x1644) != e->request.flags ||
+      word(p + 0x1648) != 0x203 || word(p + 0x164c) != e->request.dependency_flags ||
+      word(p + 0x16d0) != 0x04202402u || word(p + 0x16d4) != 0x08000000u || p[0x17b9] != 1 ||
+      p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] || p[0x17bd] != 1 || half(p + 0x3ac) ||
+      word(p + 0x6ec) || enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_factory ||
+      enemy->timers.room_weapon_handle || half(body->bytes + 0x46) != 0x12 ||
+      half(body->bytes + 0x44) != 10 || word(body->bytes + 0x4c) != 12 ||
+      word(player->bytes + 0x2f4) != 0x10b00u || word(player->bytes + 0x5e8) != 29)
+    return 0;
+  const uint32_t state = word(p + 0x2f4), saved = word(p + 0x17ac);
+  if (resumed ? state != 0x01006900u : (half(p + 0x2f4) != 0x6900 || p[0x2f6] != 1 || p[0x2f7] > 1))
+    return 0;
+  if (!saved || saved > half(p + 0x548) || word(p + 0x17b4) != 12 ||
+      half(p + 0x54a) != (resumed      ? saved
+                          : saved > 12 ? saved - 12
+                                       : 0) ||
+      !isfinite(number(p + 0x173c)) || (resumed && !(number(p + 0x173c) > 0)) || m->sequence_time < 0 ||
+      m->sequence_time >= m->motion.frames)
+    return 0;
+  return arena_motion_sample(m, p, 0x7c4, 3, 0, 0);
+}
+
 static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
     const gh_title_player_view *player,unsigned rank,int resumed)
 {
@@ -10677,6 +10825,8 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const uint8_t *p=entry->object.view.bytes;
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
     const int md1=entry->request.dependency_kind==0x203;
+    if(r103_md0_native_guard_square(enemy,body,player,rank,resumed)||
+       r103_md1_native_guard_take(enemy,body,player,rank,resumed))return 1;
     if(word(p+0x564)==0x227&&half(body->bytes+0x46)==7){
         const unsigned power=word(body->bytes+0x4c);
         return (rank==3?em27_guard_strike(enemy,player,resumed):
@@ -12183,7 +12333,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int triangle = call->phase==5&&effect==0x12&&word(p+0x564)==0x20f?
         call->reacted&&call->effect==effect&&gh_enemy_r101_em0f_kick_post(enemy,player):
         triangle_take_supported(enemy, p, effect);
-    const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
+    const int em56_wake=effect==0x2a&&rank>=1&&rank<=5&&em56_wake2a_contact(enemy,player);
+    const int heat_contact=em56_wake||r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int street_expiry=heat_contact&&enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
         word(p+0x564)==0x200&&(word(p+0x16d4)&0x400u)&&word(player->bytes+0x2f4)==0x10900u;
     const int side_expiry=heat_contact&&rank==5&&side_md0_exhaustion(enemy,p,player);
@@ -12278,8 +12429,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (call->phase<3?half(p+0x54a)<=5:(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||
         word(p+0x17b4)!=5))))return stop(frontier,0x20a178);
     const int approach_wake=heat_contact&&word(body->bytes+0x4c)==10&&!enemy->entry.b.init->heat[0x10]&&
-        !r103_md0_wake_kick(enemy,player,effect,10);
-    if(heat_contact&&word(body->bytes+0x4c)==10&&call->phase<5&&
+        !em56_wake&&!r103_md0_wake_kick(enemy,player,effect,10);
+    /* EM56's selector 2 does not use MD0's rank 2/5 approach lanes. */
+    if(heat_contact&&!em56_wake&&word(body->bytes+0x4c)==10&&call->phase<5&&
        ((approach_wake?(rank!=5||word(p+0x16e8)>(call->phase<3?180u:200u)):rank!=2)||word(p+0x2f4)==0x0101u||
         (!call->phase&&(half(p+0x54a)<=10||number(p+0x1734)>0||number(p+0x1740)>0))||
         (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||
@@ -13239,7 +13391,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))
             return stop(frontier,0x20a394);
         if ((!hit_probe_selector && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike &&
-             !late_square && !r202_square && !r104_punch && !r104_triangle && !r104_back_circle &&
+             !em56_wake && !late_square && !r202_square && !r104_punch && !r104_triangle && !r104_back_circle &&
              !r200_em1a && !selector3_square && !partner_square && !r400_square && !r400_idle_combo19_take(enemy,player,effect) && !r704_lethal &&
              dependency != 0x20a) ||
             (effect == 7 && dependency == 0x20a && enemy->entry.request.object_kind == 0x204 &&
@@ -13329,9 +13481,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
         const int side_grab=triangle&&dependency==0x20f&&word(p+0x2f4)==0x14b00;
-        const int native276_amplified = late_square && dependency == 0x276;
+        const int late_amplified =
+            late_square &&
+            (dependency == 0x276 ||
+             (dependency == 0x256 && gh_em56_attack_take_active(&enemy->motion.motion) &&
+              ((word(p + 0x2f4) == 0x11500u && (half(p + 0x3ac) & 4u)) ||
+               (word(p + 0x2f4) == 0x14b00u && gh_em56_attack_take_row(&enemy->motion.motion) == 0x2bd8))));
         const int verified_motion =
-            native276_amplified || r102_combo19 || r400_square || selector3_square || partner_square ||
+            em56_wake || late_amplified || r102_combo19 || r400_square || selector3_square || partner_square ||
             balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square ||
             attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified ||
             armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup ||
@@ -13343,7 +13500,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect == 7 && r101_wave4_em27(enemy, p) && p[0x2f5] == 0x16 && p[0x2f6] == 1);
         if ((!verified_motion && (!r104_punch || r104_recovery || r104_braced)) ||
-            (!native276_amplified && !balcony_critical_leap && !balcony_square_grab && !canonical_square &&
+            (!late_amplified && !balcony_critical_leap && !balcony_square_grab && !canonical_square &&
              !canonical_triangle && !boss_amplified && !thrust_square && (p[0x2f4] || p[0x2f7])) ||
             !rank)
           return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__, __LINE__, call,
@@ -13380,7 +13537,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
         if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||street_expiry||md2_activation||arena_expiry||side_md2_expiry)&&p[0x17bd]==1&&rank>=3)||
-                            ((selector_two_pressure||late_square)&&p[0x17bd]==2&&rank>=2))){
+                            ((selector_two_pressure||late_square||em56_wake)&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
             if(increase)put(p+0x16e8,total);
@@ -13545,9 +13702,37 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
         }
         if(late_square){
+          /* 20B960 tests the airborne interval before 20BB40.
+             * SEQ100 makes 20DA18 decline without a random draw. */
+          if (dependency == 0x256 && (flags & 4u)) {
+            if (!(flags & 0x100u) || word(p + 0x17b4) != 6 || effect != 7)
+              return stop(frontier, 0x20da18);
+            put(p + 0x2f4, 0x01000801u);
+            call->reacted = 1;
+            call->phase = 5;
+            return GH_ACTOR_MOTION_OK;
+          }
             /*20BB40 ->431620[Give07-1] ->20BB80/9C, before all live probes. */
             if(!half(p+0x54a)){
                 put(p+0x2f4,2);call->reacted=1;call->phase=5;return GH_ACTOR_MOTION_OK;
+            }
+            /* 20B390 precedes the ordinary live-hit selector. A ranged
+             * attack with 16D0 bit23 set reacts with pitch alone. */
+            if (dependency == 0x256 && (behavior & 0x800000u) && !enemy->entry.b.init->heat[0x10]) {
+              recoil_angle_0026a338(p);
+              call->reacted = 1;
+              call->phase = 5;
+              return GH_ACTOR_MOTION_OK;
+            }
+            /* 20D464, 20CD68 and 20D218 all decline a critical
+             * interval before drawing. 20BD90 then selects heavy front. */
+            if (dependency == 0x256 && (flags & 0x100u) && effect == 7 && word(p + 0x2f4) == 0x14b00u &&
+                gh_em56_attack_take_row(&enemy->motion.motion) == 0x2bd8 && word(p + 0x17b4) == 6 &&
+                word(p + 0x17ac) == half(p + 0x54a) + 6u && !(status & 0x40000u) && !(flags & 0x2cu)) {
+              put(p + 0x2f4, 0x101u);
+              call->reacted = 1;
+              call->phase = 5;
+              return GH_ACTOR_MOTION_OK;
             }
             if(dependency==0x256)return em56_live_square(call,enemy,body,player,rank,frontier);
             /* Retain the committed debit at the exact unrecovered live branch. */
@@ -13632,6 +13817,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
         }
         if(heat_contact){
+          if (em56_wake) {
+            /* CAC8 selector0 declines. 4322C0[41]->20D3EC,
+                 *431EB0[41]->20D11C andD140's kind switch decline
+                 *before MT. 431780[41]->20C8D8 writes0101 for256;
+                 *zeroHP instead takes431620[41]->20BC2C/0301. */
+            if (word(p + 0x17b4) != 10 || !word(p + 0x17ac) ||
+                half(p + 0x54a) != (word(p + 0x17ac) > 10 ? word(p + 0x17ac) - 10 : 0))
+              return stop(frontier, 0x20bce8);
+            put(p + 0x2f4, half(p + 0x54a) ? 0x101u : 0x301u);
+            call->reacted = 1;
+            call->phase = 5;
+            return GH_ACTOR_MOTION_OK;
+          }
             /* 20B960 sees SEQ 4. With a positive 17CC, 26F1D8
              * declines 20DA18 before its roll. 4314C0[2A-1] selects
              * 20BAD4, which enters 01/03 through 20CA90. */
@@ -13687,17 +13885,27 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 ((combo_expiry&&word(p+0x2f4)==0x11500u)||
                  (r105_exhaustion&&((dependency==0x203&&word(p+0x2f4)==0x11500u)||
                   (dependency==0x227&&word(p+0x2f4)==0x14b00u))));
-            const int registered_standing=(r103_md0_wake_kick(enemy,player,effect,(int32_t)word(body->bytes+0x4c))||
-                boss_strike||street_heat||md2_activation||registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))&&
-                !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
-                !(status&0x00080040u)&&(int16_t)half(p+0x54a)>0&&
-                (status&status_mask)==(boss_strike?0x1000u:(street_heat||street_expiry||md2_activation||arena_melee_expiry||side_md2_expiry||latched_expiry)?0x400u:0u)&&
-                gh_enemy_entry_model_is_registered(standing_model)&&
-                enemy->motion.motion.b.model==standing_model&&
-                standing_resource->file_extent_known&&
-                standing_resource->file_extent<=standing_resource->size&&
-                enemy->motion.motion.b.resource==standing_resource->bytes&&
-                enemy->motion.motion.b.resource_bytes==standing_resource->file_extent;
+            const int registered_standing =
+                (r103_md0_wake_kick(enemy, player, effect, (int32_t)word(body->bytes + 0x4c)) ||
+                 boss_strike || street_heat || md2_activation ||
+                 registered_heat_exhaustion_contact(enemy, player, effect,
+                                                    (int32_t)word(body->bytes + 0x4c))) &&
+                !(half(p + 0x2f4) == 0x1601 && p[0x2f6] < 4) && !(status & 0x00080040u) &&
+                (int16_t)half(p + 0x54a) > 0 &&
+                (status & status_mask) ==
+                    (boss_strike ? 0x1000u
+                     : (street_heat || street_expiry || md2_activation || arena_melee_expiry ||
+                        side_md2_expiry || latched_expiry ||
+                        /* Attack receipt2 selects the authored400 expectation;
+                  * do not derive the expected mask from the observed status. */
+                        r103_md0_wake_kick(enemy, player, effect, (int32_t)word(body->bytes + 0x4c)) == 2)
+                         ? 0x400u
+                         : 0u) &&
+                gh_enemy_entry_model_is_registered(standing_model) &&
+                enemy->motion.motion.b.model == standing_model && standing_resource->file_extent_known &&
+                standing_resource->file_extent <= standing_resource->size &&
+                enemy->motion.motion.b.resource == standing_resource->bytes &&
+                enemy->motion.motion.b.resource_bytes == standing_resource->file_extent;
             if((rank!=1&&!registered_standing&&!default_activation)||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
                 (flags&0x2cu)||(behavior&0x80e020u)||
                 (wave4?(status&0x01401400u)!=0:!(ordinary||registered_standing||default_activation)))
@@ -13980,7 +14188,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 word(p+0x17ac),rank,word(p+0x760),word(p+0x173c),p[0x17bc],flags,behavior,status,
                 body->state->heat[0x10],word(player->bytes+0x5fc),body->state->random.index);
 #endif
-        const int ordinary_guard=(effect==0x12||em27_guard||(dependency==0x203&&effect==7&&rank==2))&&
+        const int ordinary_guard=(effect==0x12||em27_guard||(dependency==0x203&&effect==7&&rank==2)||
+            (effect==7&&r103_first_wave_em00(enemy)))&&
             ordinary_guard_take(enemy,body,player,rank,0);
         if(attached_guard&&!ordinary_guard)return stop(frontier,0x20b05c);
         if(ordinary_counter_retake||ordinary_guard||expired_em27){
@@ -14781,7 +14990,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int has_source=(effect==0x18||effect==0x2a||effect==0x0f||effect==0x30||effect==0x19||effect==0x1c||effect==0x22)&&body->bytes&&body->size>=0x50&&
         !gh_hitarea_object_last_hit_actor(body,&source)&&source&&source->bytes&&source->size>=0x600;
     const int heat_contact=has_source&&
-        ((effect==0x2a&&gh_r702_wake2a_post(enemy,source))||
+        ((effect==0x2a&&(gh_r702_wake2a_post(enemy,source)||em56_wake2a_post(enemy,source)))||
          r103_give2a_contact(enemy,source,effect,(int32_t)word(body->bytes+0x4c))||
          (r100_stamp31_heat_receiver(&enemy->entry)&&word(p+0x2f4)==0x0101&&word(p+0x17b4)==5&&
           activation_wave_source(&enemy->entry,body,source,source)));
@@ -14823,7 +15032,9 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (effect == 7 &&
         ((word(body->bytes + 0x4c) == 3 && (gh_r202_square_result(&enemy->motion.motion, p) ||
                                             gh_late_square_post(&enemy->motion.motion))) ||
-         (word(body->bytes + 0x4c) == word(p + 0x17b4) && gh_r501_square_result(&enemy->motion.motion))));
+         (word(body->bytes + 0x4c) == word(p + 0x17b4) &&
+          ((word(p+0x564)==0x26a && gh_late_square_post(&enemy->motion.motion)) ||
+           gh_r501_square_result(&enemy->motion.motion)))));
     const int r104_punch = effect == 7 && word(body->bytes + 0x4c) == 3 &&
                            gh_enemy203_is_r104_entry(&enemy->entry.request, enemy->entry.b.work->room) &&
                            (((half(p + 0x2f4) == 0x0101 || half(p + 0x2f4) == 0x0001 ||
@@ -14865,7 +15076,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy,p,effect)) ||
-        (amplified && !partner && !attached19 && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
+        (amplified && !(r202_punch&&word(p+0x564)==0x256&&word(p+0x17b4)==6) &&
+         !partner && !attached19 && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
          !r101_key_carrier_punch(enemy,p,effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,effect)) && !r101_side_arena_punch(enemy,p,effect) &&
          !registered_amplified && !r105_square && !(triangle && (word(p+0x564)==0x20f||registered_default_triangle_post(enemy,p,effect)||
@@ -15004,7 +15216,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int amplified_triangle = enemy&&call->effect==0x12&&r100_amplified_triangle_receiver(enemy,p);
     const int armored_devil=devil&&amplified&&!manager_active&&
         (call->effect==0x2e||transform_critical_kick(entry,call,body,player));
-    const int native_wake2a=enemy&&call->effect==0x2a&&call->reacted&&gh_r702_wake2a_post(enemy,player);
+    const int native_wake2a=enemy&&call->effect==0x2a&&call->reacted&&(gh_r702_wake2a_post(enemy,player)||em56_wake2a_post(enemy,player));
     if(amplified&&!armored_devil&&!transform_punch&&!native_wake2a&&(!enemy||manager_active||
         (!amplified_triangle && !(registered_heat&&wave4_attack_expiry(&entry->initialize.model.model))&&
          !(half(body->bytes+0x46)==7&&!call->effect&&r105_combo_square(enemy,p,body,player,R105_DAMAGE)) &&
@@ -15201,7 +15413,12 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         registered_player_take(enemy, body, player, 0x276) && word(body->bytes + 0x44) == 0x19000au &&
         word(body->bytes + 0x4c) == 10 && word(p + 0x17b4) == 20 &&
         gh_late_square_post(&enemy->motion.motion);
-    if (native276_critical || registered_triangle || registered_square ||
+    const int em56_critical = call->reacted && half(body->bytes + 0x46) == 7 && word(p + 0x564) == 0x256 &&
+                              registered_player_take(enemy, body, player, 0x256) &&
+                              word(body->bytes + 0x44) == 0x70064u && word(body->bytes + 0x4c) == 3 &&
+                              word(p + 0x17b4) == 6 && (half(p + 0x3ac) & 0x100u) &&
+                              gh_late_square_post(&enemy->motion.motion);
+    if (native276_critical || em56_critical || registered_triangle || registered_square ||
         (registered_md2_amplified_post(enemy, body, player, 0) &&
          (call->effect == 0x12 || (!call->effect && half(body->bytes + 0x46) == 7)))) {
       gh_actor_motion_status status =
@@ -15359,7 +15576,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         call->effect == 0x19 && (registered_em03_attached19(enemy, player, ATTACHED19_HIT) ||
                                  gh_late_boss_19_post(enemy, player) || gh_r702_19_post(enemy, player) ||
                                  gh_enemy_r102_em00_combo19_recoil(enemy,player));
-    const int standing=attached19||(call->effect==0x2a&&gh_r702_wake2a_post(enemy,player))||
+    const int standing=attached19||(call->effect==0x2a&&(gh_r702_wake2a_post(enemy,player)||em56_wake2a_post(enemy,player)))||
         (call->effect==0x18?twin_evade_strike_post(enemy,player):
         (call->effect==0x19||call->effect==0x1c||call->effect==0x22)&&r103_standing_post(enemy,player,call->effect));
     const int roulette=standing&&(call->effect==0x22||call->effect==0x1c);
@@ -15457,7 +15674,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
                            ((take_power == 3 && (gh_r202_square_result(&enemy->motion.motion, p) ||
                                                  gh_late_square_post(&enemy->motion.motion))) ||
                             (take_power > 0 && (uint32_t)take_power == word(p + 0x17b4) &&
-                             gh_r501_square_result(&enemy->motion.motion))));
+                             ((word(p+0x564)==0x26a && gh_late_square_post(&enemy->motion.motion)) ||
+                              gh_r501_square_result(&enemy->motion.motion)))));
     const int r104_punch =
         take_effect == 7 && !call->effect && take_power == 3 &&
         gh_enemy203_is_r104_entry(&enemy->entry.request, enemy->entry.b.work->room) &&
@@ -15480,7 +15698,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     /*271CF8 tests the retained SEQ100 even though Give2A deliberately
      *keeps power10. Authenticate its committed native source/ledger;
      *preserve the original CORE12/byte538 critical selection below. */
-    const int native_wake2a = call->effect == 0x2a && call->reacted && gh_r702_wake2a_post(enemy, player);
+    const int native_wake2a = call->effect == 0x2a && call->reacted && (gh_r702_wake2a_post(enemy, player)||em56_wake2a_post(enemy,player));
     if (amplified && !manager_active && !partner && !native_wake2a &&
         (!(take_effect == 0x2a && gh_enemy_heat_exhaustion_post(enemy, p, player) &&
            wave4_attack_expiry(&enemy->entry.initialize.model.model)) &&

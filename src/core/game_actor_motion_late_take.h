@@ -4,7 +4,9 @@
 #include "game_enemy_actor.h"
 #include "game_actor_sequence.h"
 #include "game_actor_motion_r806_melee.h"
+#include "game_actor_motion_r806_combo16.h"
 #include "game_actor_motion_r801_a29.h"
+#include "game_actor_motion_r801_a45.h"
 #include <math.h>
 #include <string.h>
 static inline uint32_t gh_late_take_word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
@@ -245,8 +247,8 @@ static inline unsigned gh_em56_square_walk_row(const gh_actor_motion *m)
   const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
   if (!b || b->dependency != 0x256 || m->b.resource_bytes < 0x25fc)
     return 0;
-  static const unsigned rows[] = {0x25ac, 0x25dc, 0x25ec, 0x25f4};
-  for (unsigned i = 0; i < 4; i++)
+  static const unsigned rows[] = {0x25ac, 0x25dc, 0x25e4, 0x25ec, 0x25f4};
+  for (unsigned i = 0; i < sizeof(rows)/sizeof(rows[0]); i++)
     if (m->motion.offset == gh_late_take_word(m->b.resource + rows[i]) &&
         m->sequence_offset == gh_late_take_word(m->b.resource + rows[i] + 4))
       return rows[i];
@@ -270,7 +272,10 @@ static inline int gh_em56_first_wait_square_call(const gh_actor_motion *m)
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
     return 0;
   const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
-  if (gh_late_take_word(p + 0x16d4) != 0x1000u || m->motion.offset != gh_late_take_word(r + 0x2afc) ||
+  /* Both 6B and 6C issue this pair. A completed reaction can leave
+   * 08000000 set before the second form is activated. */
+  if ((gh_late_take_word(p + 0x16d4) & ~0x08000000u) != 0x1000u ||
+      m->motion.offset != gh_late_take_word(r + 0x2afc) ||
       m->sequence_offset != gh_late_take_word(r + 0x2b00) || !isfinite(m->sequence_time) ||
       m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) ||
       m->sequence_window < 0 ||
@@ -310,11 +315,133 @@ static inline int gh_em6a_a9_follow_square_call(const gh_actor_motion *m)
       gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window);
   return !(mask & ~1u) && mask == gh_late_take_half(m->b.model->root.bytes + 0x3ac);
 }
+/* Original 21FD50 issues three consecutive EM56 attack pairs. The
+ * motion can survive the action change at 20BD6C. Check the same
+ * issued pair and live interval both before and after the debit. */
+static inline unsigned gh_em56_attack_take_row(const gh_actor_motion *m)
+{
+  const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
+  if (!b || b->dependency != 0x256 || !gh_r406_ranged_binding(&m->b) || m->b.resource_bytes < 0x2c6c ||
+      m->step_stage || m->sequence_stage || m->sequence_pending ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0) ||
+      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+      !isfinite(m->sequence_window) || m->sequence_window < 0)
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  if (gh_late_take_word(p + 0x41c) != gh_late_take_word((const uint8_t *)&m->sequence_time))
+    return 0;
+  const size_t seq = m->sequence_offset, n = m->b.resource_bytes;
+  unsigned row = 0;
+  if (m->blend_frames == 3)
+    row = gh_r806_combo16_row(&m->b, m->motion.offset, seq);
+  else if (m->blend_frames == 5 && m->motion.frames == 11) {
+    /* Both signs of the short 214298 turn have empty interval lists. */
+    for (unsigned a = 0x259c; a <= 0x25a4; a += 8)
+      if (m->motion.offset == gh_late_take_word(r + a) && seq == gh_late_take_word(r + a + 4))
+        row = a;
+  } else if (m->blend_frames == 10) {
+    if (m->motion.offset == gh_late_take_word(r + 0x2bd8) && seq == gh_late_take_word(r + 0x2bdc))
+      row = 0x2bd8;
+    /* 21EEEC selects the sequence column from the current form.
+   * The attack remains interruptible before the form change. */
+    const unsigned delta = (gh_late_take_word(p + 0x16d4) & 0x04000000u) ? 8 : 4;
+    for (unsigned i = 0; i < GH_EM56_MELEE_COUNT; i++) {
+      const unsigned a = gh_em56_melee_rows[i];
+      if (m->motion.offset == gh_late_take_word(r + a) && seq == gh_late_take_word(r + a + delta))
+        row = a;
+    }
+    for (unsigned i = 6; i <= 9; i++) {
+      const unsigned a = (unsigned)gh_r406_ranged_row(i);
+      if (a && m->motion.offset == gh_late_take_word(r + a) && seq == gh_late_take_word(r + a + 4))
+        row = a;
+    }
+  }
+  if (!row || seq > n || n - seq < 32 || memcmp(r + seq, "SEQ\0", 4) || r[seq + 0x1c] != 1)
+    return 0;
+  const unsigned off = gh_late_take_half(r + seq + 0x10), count = gh_late_take_half(r + seq + 0x12);
+  if (off < 32 || off > n - seq || count > (n - seq - off) / 8)
+    return 0;
+  if (m->blend_frames == 5)
+    return !count && !gh_late_take_half(p + 0x3ac) ? row : 0;
+  if (!count)
+    return 0;
+  const unsigned mask =
+      gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window);
+  const unsigned allowed = m->blend_frames == 3 ? 0xcd3u
+                           : row == 0x2bd8      ? 0xc981u
+                           : row >= 0x2a8c      ? 0xdd7u
+                                                : 0x4011u;
+  const unsigned stored = gh_late_take_half(p + 0x3ac);
+  /* 20A340 removes only the critical bit while the prior cooldown is live. */
+  return !(mask & ~allowed) && (mask == stored || ((mask & 0x100u) && gh_late_take_half(p + 0x17ca) &&
+                                                   (mask & ~0x100u) == stored))
+             ? row
+             : 0;
+}
+static inline int gh_em56_attack_take_active(const gh_actor_motion *m)
+{
+  const unsigned row = gh_em56_attack_take_row(m);
+  if (!row)
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  const unsigned state = gh_late_take_word(p + 0x2f4), status = gh_late_take_word(p + 0x16d4);
+  if (!(status & 0x1000u))
+    return 0;
+  if (m->blend_frames == 5)
+    return (status & 1u) && p[0x2f6] == 1 &&
+           gh_r806_turn_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                   m->blend_frames, m->flags);
+  /* 2705D8 can select idle before its next C1 is bound. The last
+  * 4B sample still owns the published Take across this boundary. */
+  if (row == 0x2bd8) {
+    if (state == 0x14b00u)
+      return !p[0x436];
+    const float last = (float)(m->motion.frames - 1u);
+    return !state && m->motion.frames == 32 && p[0x436] == 1 &&
+           gh_late_take_word(p + 0x430) == gh_late_take_word((const uint8_t *)&last) &&
+           m->sequence_time <= last && m->sequence_time > last - m->step_dt &&
+           !gh_late_take_half(p + 0x3ac);
+  }
+  if (m->blend_frames == 10 && row >= 0x2a8c)
+    return state == 0x11500u && gh_r806_melee_parameters(&m->b, m->motion.offset, m->sequence_offset,
+                                                         m->start_frame_bits, m->blend_frames, m->flags);
+  if (m->blend_frames == 10)
+    return (state & 0xffffffu) == 0x12300u && row == gh_r406_ranged_row(state >> 24) &&
+           (status & 0x400400u) == 0x400400u;
+  if ((state & 0xff00ffffu) != 0x1600u)
+    return 0;
+  const unsigned phase = state >> 16;
+  return (phase == 1 && row == 0x2c60) ||
+         ((phase == 9 || phase == 10) && (row == 0x2a50 || row == 0x2b0c)) ||
+         ((phase == 11 || phase == 12) && (row == 0x2a5c || row == 0x2b18)) ||
+         (phase == 13 && (row == 0x2a8c || row == 0x2b34));
+}
+static inline int gh_em6a_a45_square_call(const gh_actor_motion *m)
+{
+  const unsigned row = gh_r801_a45_row(m);
+  if (!row || m->step_stage || m->sequence_stage || m->sequence_pending || !isfinite(m->sequence_time) ||
+      m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) ||
+      m->sequence_window < 0)
+    return 0;
+  const uint8_t *r = m->b.resource;
+  const size_t at = m->sequence_offset, n = m->b.resource_bytes;
+  if (at > n || n - at < 32 || memcmp(r + at, "SEQ", 4) || r[at + 0x1c] != 1)
+    return 0;
+  const size_t off = gh_late_take_half(r + at + 0x10);
+  const unsigned count = gh_late_take_half(r + at + 0x12);
+  static const uint8_t literal[8] = {41, 0, 43, 0, 1, 0, 0, 0};
+  if (count != (row == 0x3d70 ? 1u : 0u) || off < 32 || off > n - at || count > (n - at - off) / 8 ||
+      (count && memcmp(r + at + off, literal, 8)))
+    return 0;
+  const unsigned mask =
+      gh_actor_sequence_interval_mask(r + at + off, count, m->sequence_time, m->sequence_window);
+  return !(mask & ~1u) && mask == gh_late_take_half(m->b.model->root.bytes + 0x3ac);
+}
 static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
- if(b->dependency==0x256&&gh_em56_first_wait_square_call(m))return 1;
- if(b->dependency==0x26a&&gh_em6a_a9_follow_square_call(m))return 1;
+ if(b->dependency==0x256&&(gh_em56_first_wait_square_call(m)||gh_em56_attack_take_row(m)))return 1;
+ if(b->dependency==0x26a&&(gh_em6a_a9_follow_square_call(m)||gh_em6a_a45_square_call(m)))return 1;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
  if (b->dependency == 0x276) {
    /* Preserve the original Take gates below. Only the own C1
@@ -385,12 +512,38 @@ static inline int gh_em6a_square_action(const gh_actor_motion *m, unsigned state
 {
     if(gh_late_wait_pair(m,0x26a))return state==0x16b00u||state==0x16c00u;
     if(state==0x3a900u&&gh_em6a_a9_follow_square_call(m))return 1;
+    if(gh_em6a_a45_square_call(m))return state==0x1a400u||state==0x1a500u||state==0x2a500u||state==0x3a500u;
   return (state == 0x1a900u || state == 0x3a900u) && m->b.resource_bytes >= 0x3d44 &&
          m->motion.offset == gh_late_take_word(m->b.resource + 0x3d3c) &&
          m->sequence_offset == gh_late_take_word(m->b.resource + 0x3d40);
 }
+/* Give2A's paid2BD8 survives20C8D8/0101 or20BC2C/0301. */
+/* Both the grab startup and the interruptible melee attack accept the
+ * two identical Give2A packets. 20A578 does not double this kind. */
+static inline int gh_em56_wake2a_clip(const gh_actor_motion *m)
+{
+  const unsigned row = gh_em56_attack_take_row(m);
+  if (!row || (gh_late_take_half(m->b.model->root.bytes + 0x3ac) & 0x2cu))
+    return 0;
+  if (row == 0x2bd8)
+    return 1;
+  for (unsigned i = 0; i < GH_EM56_MELEE_COUNT; i++)
+    if (gh_em56_melee_rows[i] == row)
+      return 1;
+  return 0;
+}
+static inline int gh_em56_wake2a_paid(const gh_actor_motion *m)
+{
+  if (!gh_em56_wake2a_clip(m))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  const unsigned before = gh_late_take_word(p + 0x17ac), hp = gh_late_take_half(p + 0x54a);
+  return before && before <= gh_late_take_half(p + 0x548) && gh_late_take_word(p + 0x17b4) == 10 &&
+         hp == (before > 10 ? before - 10 : 0) && gh_late_take_word(p + 0x2f4) == (hp ? 0x101u : 0x301u);
+}
 static inline int gh_late_square_post(const gh_actor_motion*m)
 {
+ if(gh_em56_wake2a_paid(m))return 1;
  if(!gh_late_square_call(m))return 0;const uint8_t*p=m->b.model->root.bytes;
  const unsigned before=gh_late_take_word(p+0x17ac),hp=gh_late_take_half(p+0x54a);
  const unsigned power = gh_late_take_word(p + 0x17b4);
@@ -413,14 +566,37 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
    return hp == before && state == 0xa00u && gh_late_take_word(p + 0x17c4) == UINT32_MAX &&
           !gh_late_take_half(p + 0x17c8);
  }
+ if (gh_late_take_word(p + 0x564) == 0x256 && gh_late_take_word(p + 0x2f4) == 0x101u &&
+     (gh_late_take_half(p + 0x3ac) & 0x12cu) == 0x100u && power == 6 && hp && before == hp + 6 &&
+     before <= gh_late_take_half(p + 0x548) && gh_em56_attack_take_row(m) == 0x2bd8)
+   return 1;
+ /* 20B9F0 interrupts a raised melee clip with the airborne reaction.
+  * A retained critical sample proves the doubled original Give07 debit. */
+ if (gh_late_take_word(p + 0x564) == 0x256 && gh_late_take_word(p + 0x2f4) == 0x01000801u &&
+     gh_late_take_half(p + 0x3ac) & 4u) {
+   const unsigned row = gh_em56_attack_take_row(m);
+   return before && before <= gh_late_take_half(p + 0x548) && m->blend_frames == 10 &&
+          (row == 0x2a98 || row == 0x2ab0) &&
+          power == ((gh_late_take_half(p + 0x3ac) & 0x100u) ? 6u : 3u) &&
+          hp == (before > power ? before - power : 0);
+ }
+ if (gh_late_take_word(p + 0x564) == 0x256 && power == 3 && hp && before == hp + 3 &&
+     before <= gh_late_take_half(p + 0x548) && (gh_late_take_word(p + 0x16d0) & 0x800000u) &&
+     m->blend_frames == 10 && gh_em56_attack_take_active(m)) {
+   const uint32_t angle = 0x3e860a92u | ((p[0x1700] & 1u) ? 0x80000000u : 0);
+   return gh_late_take_word(p + 0x16fc) == angle;
+ }
  /* EM6A's unpaired Give07 leaf20F244/20F2A8 returns with its own
   * C1 and action intact. The already validated immutable call,
   * exact paid3 debit and native profile remain mandatory; do not
   * manufacture the generic0001 reaction that this leaf never writes. */
- if (gh_late_take_word(p + 0x564) == 0x26a && hp && before && before <= gh_late_take_half(p + 0x548) &&
-     power == 3 && hp == (before > power ? before - power : 0) && !gh_late_take_word(p + 0x748)) {
+ if (gh_late_take_word(p + 0x564) == 0x26a && before && before <= gh_late_take_half(p + 0x548) &&
+     (power == 3 || power == 4 || power == 6) && hp == (before > power ? before - power : 0) &&
+     !gh_late_take_word(p + 0x748)) {
+   /* The retained native Take stores the real3/4/6-point packet.
+    * Positive HP keeps its original C1; lethal20EF08 selects1A01. */
    const unsigned state = gh_late_take_word(p + 0x2f4);
-   return gh_em6a_square_action(m,state);
+   return hp ? gh_em6a_square_action(m,state) : state == 0x1a01u;
  }
  return before && before <= gh_late_take_half(p + 0x548) && power == 3 &&
         hp == (before > power ? before - power : 0) &&

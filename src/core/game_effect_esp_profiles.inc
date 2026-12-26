@@ -373,12 +373,27 @@ int gh_effect_esp08_screen_row(gh_effect_view row)
  * compared at actor teardown is the live EM27 dependency instead. */
 static int event_owns_row(const gh_game_effects *,uint32_t,gh_effect_view);
 
+/* Native R103 EM04 owns its MD0 death dust. Capture the same model,
+ * resource and registry identity used by the other unlinked ground rows. */
+static int r103_md0_ground_source(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  if (!model || !model->work || model->work->room != 0x103 || !model->enemy_entry ||
+      !registered_enemy_resource_owner(model, actor))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  return gh_enemy204_is_r103_entry(&e->request, 0x103) && e->request.dependency_kind == 0x200 &&
+         (e->request.entry_number == 2 || e->request.entry_number == 3) &&
+         !e->initialize.model.occurrence && model->part_count == 30 && e->resource.kind == 0x204 &&
+         e->resource.file_extent == 5274560u;
+}
+
 static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
 {
  const gh_actor_model *model=source->model;
  const gh_title_player_view *actor=source->actor;
  if(!actor||actor!=source->selector)return 0;
  const emitter_metadata *issued=emitter_creator_record(source);
+ if(r103_md0_ground_source(model,actor)&&gh_effect_stamp19_death_part_is_bound(source))return 0x200;
  if(standing_dust_source(model,actor)&&gh_effect_stamp19_death_part_is_bound(source))return (uint16_t)w(actor->bytes+0x564);
  /* Capture at live birth. The original emitter slot may be reused before
   * these unlinked58:02 particles finish; never reconstruct this at free. */
@@ -733,13 +748,20 @@ static int om36a_impact_gradient(const gh_game_effects *e, const gh_effect_emitt
          m->record == v->record.bytes && !m->actor && !m->selector && !m->model && !m->object.handle &&
          (w(e->native->emitters + 0x26000 + (slot >> 5) * 4) & (UINT32_C(0x80000000) >> (slot & 31)));
 }
-static int r801_hit_gradient_row(const gh_game_effects*e,gh_effect_view row)
+static int projectile_hit_gradient_row(const gh_game_effects*e,gh_effect_view row,uint32_t profile)
 {
  if(!row.bytes||row.size!=0x2f0||row.bytes[0xbe]!=0xff||row.bytes[0x133]!=1||
   w(row.bytes+0x130)!=0x01000001u)return 0;
  gh_effect_view est;
- if(gh_effect_est_at_00306030(e,0xc2,0xe,&est)||!est.bytes||
-  est.size<16+6*0x2f0||w(est.bytes+4)!=6)return 0;
+ if (profile != 0xe00c2u && profile != 0x800aeu)
+   return 0;
+ const unsigned count = profile == 0x800aeu ? 7u : 6u;
+ if (gh_effect_est_at_00306030(e, profile & 65535u, profile >> 16, &est) || !est.bytes ||
+     est.size < 16 + count * 0x2f0 || w(est.bytes + 4) != count)
+   return 0;
+ if (count == 7 && row.bytes == est.bytes + 16 + 6 * 0x2f0)
+   return w(row.bytes) == 0x1efee010u && w(row.bytes + 4) == 0x00c00000u &&
+          w(row.bytes + 0x128) == 0xff000000u;
  return (row.bytes==est.bytes+16+2*0x2f0&&w(row.bytes)==0x1efe8010u&&w(row.bytes+4)==0x00c01000u)||
   (row.bytes==est.bytes+16+3*0x2f0&&w(row.bytes)==0x1efee010u&&w(row.bytes+4)==0x00c00000u);
 }
@@ -852,11 +874,11 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
     w(source.payload+0x110)==0x2200u+ambient_index&&!source.actor&&!source.selector&&
     r[0xbe]==0xff&&r[0x12e]==132&&(w(r)&~0x8000u)==0x1efe0010u&&w(r+4)==0x00800000u&&
     gh_effect_ambient_row_is_bound(e,ambient_index,source.record);
- const int r801_hit_gradient=type==1&&attack_profile==0x000e00c2u&&
+ const int projectile_hit_gradient=type==1&&(attack_profile==0x000e00c2u||attack_profile==0x800aeu)&&
     w(source.payload+0x110)==UINT32_MAX&&!source.actor&&!source.selector&&!source.model&&!source.part&&
-    r801_hit_gradient_row(e,source.record);
+    projectile_hit_gradient_row(e,source.record,attack_profile);
  if (type == 1 && !om36a_impact_gradient(e, &source) && !ev6b_world10_gradient(e, &source) &&
-     !r501_cannon && !ev33_gradient(e, &source) && !r801_hit_gradient && !grenade_gradient && !catapult &&
+     !r501_cannon && !ev33_gradient(e, &source) && !projectile_hit_gradient && !grenade_gradient && !catapult &&
      !catapult_impact_gradient && !ambient_gradient && !gh_effect_em6a_entry_emitter_is_bound(&source)) {
    *f = 0x2faca8;
    return GH_EFFECT_UNSUPPORTED;
@@ -1076,6 +1098,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      .r802_ground_model =
          source.model && source.model->work &&
                  (source.model->work->room == 0x802 ||
+                  (death_ground && r103_md0_ground_source(source.model,source.actor)) ||
                   (death_ground && source.model->work->room == 0x701 && source.model->motion_owner &&
                    gh_r701_take19_owner(&source.model->motion_owner->b)))
              ? source.model
@@ -1083,6 +1106,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      .r802_ground_owner =
          source.model && source.model->work &&
                  (source.model->work->room == 0x802 ||
+                  (death_ground && r103_md0_ground_source(source.model,source.actor)) ||
                   (death_ground && source.model->work->room == 0x701 && source.model->motion_owner &&
                    gh_r701_take19_owner(&source.model->motion_owner->b))) &&
                  source.model->enemy_entry
@@ -1092,6 +1116,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      .r802_ground_resource =
          source.model && source.model->work &&
                  (source.model->work->room == 0x802 ||
+                  (death_ground && r103_md0_ground_source(source.model,source.actor)) ||
                   (death_ground && source.model->work->room == 0x701 && source.model->motion_owner &&
                    gh_r701_take19_owner(&source.model->motion_owner->b))) &&
                  source.model->enemy_entry

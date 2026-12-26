@@ -55,6 +55,7 @@
 #include "game_actor_motion_r801_a6.h"
 #include "game_actor_motion_r801_a8.h"
 #include "game_actor_motion_r801_a3.h"
+#include "game_actor_motion_r801_a45.h"
 #include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
@@ -1314,7 +1315,8 @@ static int registered_balcony_resource(const gh_actor_motion_bindings *b,size_t 
  * original MD1 share 3BC, but only MD1 can lend the long grab. */
 int gh_actor_motion_arena_default_deflect(const gh_actor_motion_bindings *b)
 {
- return registered_arena_md1_resource(b)||registered_balcony_resource(b,0x3c4);
+ return registered_arena_md1_resource(b)||registered_balcony_resource(b,0x3c4)||
+    gh_actor_motion_registered_arena_md0_counter(b);
 }
 
 int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
@@ -2865,6 +2867,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em0f_throw_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_counter70_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_guard_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_warning_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_body_air_parameters(b,motion,candidate,start,blend,flags,0))return 1;
  if(gh_r700_em0f_grenade_air_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2950,6 +2953,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_em60_heavy22_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_front_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_air_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_recover_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */
@@ -3050,6 +3055,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      !start&&blend==2&&flags==2u*p[0x17c3]&&b->resource_bytes>=row+8&&
      motion==gh_r801_wait_word(b->resource+row)&&candidate==gh_r801_wait_word(b->resource+row+4);
  }
+ if(gh_r801_wait_binding(b)&&(b->model->root.bytes[0x2f5]==0xa4||b->model->root.bytes[0x2f5]==0xa5))
+  return gh_r801_a45_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa3)
   return gh_r801_a3_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa8)
@@ -3415,8 +3422,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return !start&&blend==1&&gh_actor_motion_arena_md2_deflect(b)&&flags==2u*root[0x17c3]&&
      motion==rd(b->resource+0xb64)&&candidate==rd(b->resource+0xb68);
  /* 23DA28 passes 276468's mirror only with this own 3BC/3C0 pair. */
- if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
-    root[0x17c3]==1&&rd(root+0x2f4)==0x6f00&&gh_actor_motion_arena_default_deflect(b)&&
+ if(!start&&blend==1&&root&&b->model->root.size>0x17c3&&
+    root[0x17c3]<=1&&flags==2u*root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
+    gh_actor_motion_arena_default_deflect(b)&&
     motion==rd(b->resource+0x3bc)&&candidate==rd(b->resource+0x3c0))return 1;
  /* 213F30 keeps 276468's mirror through 2140D0 and 214138. */
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
@@ -3608,6 +3616,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
  if(gh_em56_counter70_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(gh_em56_guard_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_em1f_clone_initial_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(r501_deck_walk_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;

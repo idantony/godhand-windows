@@ -269,7 +269,15 @@ static int registered_default_standing_death_sample(const gh_actor_motion *s)
   *25E790338/340 table. Preserve all completed-call/clip checks below. */
  const int r802_body = gh_r802_take19_binding(&s->b) && entry->request.dependency_kind == 0x23a &&
                        gh_enemy_r702_body_retained((const gh_enemy_actor *)entry);
- if ((!exchanged && !r802_body &&
+ /* R103 MD0 reaches this same 25E790 table through the paid Square
+  * death entry. The registered own-MD identity is independent of the
+  * released attack C1; retain every new death-C1/clip check below. */
+ const int r103_md0 =
+     gh_actor_motion_registered_arena_md0_counter(&s->b) && !s->b.borrowed_resource_owner &&
+     !s->b.borrowed_resource_entry && !s->b.borrowed_resource_pools && !s->b.borrowed_resource_handle &&
+     !s->b.borrowed_resource_snapshot_known && rd(p + 0x17ac) && rd(p + 0x17ac) <= rd(p + 0x17b4) &&
+     (rd(p + 0x17b4) == 3 || rd(p + 0x17b4) == 4 || rd(p + 0x17b4) == 6);
+ if ((!exchanged && !r802_body && !r103_md0 &&
       (!gh_enemy_entry_model_is_default_counter(m) || entry->request.dependency_flags)) ||
      rd(p + 0x2f4) != 0x00010002u || half(p + 0x54a) || r->file_extent < 0x348 || s->b.work != m->work ||
      s->b.resource != r->bytes || s->b.resource_bytes != r->file_extent || !s->bound || !s->complete ||
@@ -378,6 +386,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
      gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)model->enemy_entry))
    return admitted | 8u;
  if(gh_r700_em0f_reverse44_clip(s))return admitted|8u;
+ if(gh_em56_air_parameters(&s->b,s->motion.offset,s->sequence_offset,s->start_frame_bits,s->blend_frames,s->flags)&&
+    gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0))return admitted|8u;
+ if(gh_em56_recover_row(s))return admitted|8u;
  /* 254450 raises root bit 8 before both flight and landing samples. */
  if (gh_r700_body_air_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,
                                  s->blend_frames, s->flags, 1) &&

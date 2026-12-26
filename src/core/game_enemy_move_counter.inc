@@ -350,7 +350,8 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
                      !invalid_registered_motion_witness(s) && s->runtime.entry == &enemy->entry &&
                      s->runtime.motion == motion && s->runtime.timers == &enemy->timers && positive_hp(p) &&
                      !enemy->timers.held && !enemy->timers.loose && !room_pickup_pending(&enemy->timers) &&
-                     (word(p + 0x16d4) & 0x04001000u) == 0x04001000u;
+                     /* 23EA4C selects the pair by variant and heat in either form. */
+                     (word(p + 0x16d4) & 0x1000u);
     if (em56) {
       const unsigned stage = s->substate67_stage;
       const int prior = (stage == 0 || stage == OPEN || stage == BIND) && half(p + 0x2f4) == 0x7000 &&

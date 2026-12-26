@@ -1848,6 +1848,49 @@ int gh_enemy_r400_death_sound_request(const gh_actor_model *m, const gh_motion_s
          !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
 }
 
+/* 20BB9C installs0200 directly, before25E600 binds338/340.
+ * Keep the registered R103 MD0's published Square and interrupted C1. */
+static int r103_md0_square_death_entry(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || !s->player || half(p + 0x2f4) != 2 || p[0x2f6] > 1 || p[0x2f7] || positive_hp(p) ||
+      !r103_arena_em00(s->runtime.entry) || !registered_motion(&s->runtime) ||
+      invalid_registered_motion_witness(s) || !registered_own_motion_resource(s))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (e != &s->enemy->entry || m != &s->enemy->motion.motion || e->initialize.model.occurrence ||
+      p[0x17c3] > 1 || !completed_registered_motion_call(s, 0, p[0x2f6] ? 5 : 10, 2u * p[0x17c3]) ||
+      !gh_enemy_entry_model_has_registered_resource(m->b.model) || word(p + 0x16d0) != 0x04200002u ||
+      word(p + 0x16d4) != 0x08000000u || e->object.view.bytes != p || word(p + 0x6ec) ||
+      s->enemy->timers.held || s->enemy->timers.loose)
+    return 0;
+  /* The original25E790 transition has already bound338/340 and set
+  * phase1. reset_b clears the incoming packet next frame; authenticate
+  * the persistent paid ledger and complete own-resource death C1 above,
+  * as the shared default death path does, rather than reread that packet. */
+  if (p[0x2f6])
+    return word(p + 0x17ac) && word(p + 0x17ac) <= half(p + 0x548) &&
+           word(p + 0x17ac) <= word(p + 0x17b4) &&
+           (word(p + 0x17b4) == 3 || word(p + 0x17b4) == 4 || word(p + 0x17b4) == 6) &&
+           (bound_recovery_row(s, 0x338) || bound_recovery_row(s, 0x340));
+  const gh_hitarea_object *take = &s->enemy->hitareas.units[0];
+  gh_title_player_view *actor = NULL;
+  const gh_title_player_view *source = NULL;
+  if (!s->enemy->hitareas.created[0] || take->fallback || take->size < 0x64 || take->group != 2 ||
+      take->state != e->b.init || gh_hitarea_object_actor(take, &actor) || actor != &e->object.view ||
+      gh_hitarea_object_last_hit_actor(take, &source) || source != s->player ||
+      half(take->bytes + 0x46) != 7 || word(take->bytes + 0x40) || word(take->bytes + 0x60) != 3)
+    return 0;
+  const unsigned power = word(take->bytes + 0x4c), cue = half(take->bytes + 0x44), saved = word(p + 0x17ac);
+  if (!(((power == 3 || power == 4) && cue == 100) || (power == 6 && cue == 10)) || !saved ||
+      saved > half(p + 0x548) || saved > word(p + 0x17b4) ||
+      word(p + 0x17b4) != power * (1u + !!(half(p + 0x3ac) & 0x100u)))
+    return 0;
+  const gh_em27_short_attack *row =
+      gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset, NULL);
+  return row && row->frames == m->motion.frames && completed_interval_sample(m, p, row->intervals);
+}
+
 static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -1886,7 +1929,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int r102=work->room==0x102&&((dependency==0x200&&(guard||stamp11))||
             story_counter||area11_square_dead||area11_em02_dead||gate_em0a||em03)&&
             !positive_hp(p)&&!p[0x2f7];
-        const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&
+        const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2||r103_md0_square_death_entry(s,p))&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||
              r103_arena_em0a(entry)||r103_arena_boss(entry)||
              (registered_balcony_unarmed(s,p)&&!p[0x2f7]&&

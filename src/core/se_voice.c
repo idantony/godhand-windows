@@ -22,6 +22,7 @@
 #include "game_actor_motion_r806_phase8d.h"
 #include "game_actor_motion_r806_combo16.h"
 #include "game_actor_motion_r806_melee.h"
+#include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort29.h"
 #include "game_actor_motion_r202_escort11.h"
@@ -7337,7 +7338,8 @@ static int registered_r103_parry_voice(const struct voice *v)
  }else if(v->registered_reinforcement_rear||v->registered_r103_em27_pressure||v->registered_r103_md2_pressure||v->registered_r103_md2_air||v->registered_r103_boss_air||v->registered_r103_md2_deflect){
   if(!gh_enemy_entry_model_has_registered_resource(m))return 0;
  }else if(!v->registered_r103_default_deflect||(!gh_enemy_entry_model_is_long_grab_lender(m)&&
-    !gh_enemy_entry_model_is_r103_balcony(m)))return 0;
+    !gh_enemy_entry_model_is_r103_balcony(m)&&
+    !(m->motion_owner&&gh_actor_motion_registered_arena_md0_counter(&m->motion_owner->b))))return 0;
  const gh_object_view *now=&m->enemy_entry->resource,*birth=&v->parry_resource;
  return now->kind==(v->registered_gate_md2_air?0x202:0x204)&&now->bytes==birth->bytes&&now->file_extent==birth->file_extent&&
     same_finite_source(&now->source,&birth->source);
@@ -9440,6 +9442,13 @@ static int registered_critical_birth(const struct voice *v)
      r803_surviving_amplified_critical(v))
    return 1;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
+ /* Retain the critical Give07 origin across the subsequent
+  * airborne or heavy front motion change. */
+ if (v->requested_program == 1 && m->motion_owner && m->motion_owner->b.model == m && m->work &&
+     m->work->room == 0x806 && w(a + 0x564) == 0x256 &&
+     (w(a + 0x2f4) == 0x01000801u || w(a + 0x2f4) == 0x101u) && (h(a + 0x3ac) & 0x100u) &&
+     w(a + 0x17b4) == 6 && gh_late_square_post(m->motion_owner))
+   return 1;
  if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m)||gh_enemy_r302_critical_post(m)||
     (r103_em0a_voice_actor(v)&&(gh_enemy_md2_charge_critical_post(m)||gh_enemy_md2_heat_critical_post(m))))return 1;
  /* CORE121 has other direct PCM callers. Pin the same verified reverse
@@ -11498,7 +11507,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if((arena_air||gate_air||card_air||attached_air)&&(origin||part!=-1||
     !air_recovery_cue(model,bank,program,boss_air,card_air,attached_air,s->registry)))return unsupported(s,0x2cbf78);
  const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&
-    h(model->root.bytes+0x2fe)==0x204&&((air_kind==0x203&&!attached_air)||(air_kind==0x227&&!card_air)||(air_kind==0x20a&&!arena_air));
+    h(model->root.bytes+0x2fe)==0x204&&((air_kind==0x203&&!attached_air)||(air_kind==0x227&&!card_air)||
+    (air_kind==0x200&&model->motion_owner&&
+     gh_actor_motion_registered_arena_md0_counter(&model->motion_owner->b))||(air_kind==0x20a&&!arena_air));
  const int md2_deflect=arena_deflect&&air_kind==0x20a;
  if(arena_deflect&&(origin||part!=-1||w(model->root.bytes+0x2f4)!=0x6f00||
     !model->motion_owner||model->motion_owner->b.model!=model||

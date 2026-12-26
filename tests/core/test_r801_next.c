@@ -1,6 +1,7 @@
 #include "game_enemy_actor.h"
 #include "game_actor_motion_r801_a1.h"
 #include "game_actor_motion_r801_a8.h"
+#include "game_actor_motion_r801_a45.h"
 #include "game_action_buttons.h"
 #include "game_actor_motion_r801_a29.h"
 #include "game_actor_motion_r801_ac.h"
@@ -35,6 +36,93 @@ static gh_actor_motion_status r801_full_sound(void*ctx,const gh_motion_sound_req
 static gh_player_target_status r801_native_resolve(void*ctx,uint32_t handle,gh_title_player_view*v,uint32_t*pc){const gh_room_pools*pools=ctx;for(size_t i=0;i<pools->object_slots;i++){const gh_room_object_binding*b=pools->objects+i;if(b->handle!=handle||!b->object)continue;void*object=NULL;if(gh_room_object_lookup(pools,handle,b->kind,b->owner,&object)||object!=b->object)break;if(b->kind==GH_ROOM_OBJECT_OM){if(gh_om_factory_object_view(b->owner,handle,v))break;}else if(b->kind==GH_ROOM_OBJECT_ENEMY||b->kind==GH_ROOM_OBJECT_PLAYER)*v=((const gh_game_title_player*)object)->view;else break;*pc=0;return GH_PLAYER_TARGET_OK;}*pc=0x2dddf8;return GH_PLAYER_TARGET_UNSUPPORTED;}
 static int r801_test_a9_fx;
 #include "r801_a9_fx_fixture.inc"
+/* Use the existing real-disc/native-entry fixture. Each positive case
+ * binds the actual own MTB/SEQ and records an original C1 invocation;
+ * negative cases change one proof field, with no fabricated DAT or QA API. */
+static gh_actor_motion_status r801_a45_release(void *context, const gh_title_player_view *actor,
+                                               int32_t kind, uint32_t mode, uint32_t *pc)
+{
+  unsigned slot = 0;
+  return gh_game_effect_release_00306200(context, actor, kind, mode, pc, &slot) ? GH_ACTOR_MOTION_CALLEE
+                                                                                : GH_ACTOR_MOTION_OK;
+}
+static void r801_a45_owned_call_regression(gh_enemy_actor *enemy, gh_effect_release_bindings *storage)
+{
+  gh_actor_motion *m = &enemy->motion.motion;
+  gh_enemy_entry *e = &enemy->entry;
+  uint8_t *p = e->object.view.bytes;
+  const uint32_t old_state = late_word(p + 0x2f4);
+  const uint8_t old_side = p[0x17c3];
+  const gh_motion_effect_consumer previous_effect = m->b.effect;
+  void *previous_context = m->b.context;
+  m->b.effect = r801_a45_release;
+  m->b.context = storage;
+  const gh_game_mt random = e->b.init->random;
+  static const unsigned rows[] = {0x3d70, 0x3d7c, 0x3d84}, frames[] = {49, 52, 60};
+  static const uint32_t states[] = {0xa400u, 0xa500u, 0x2a500u};
+  for (unsigned side = 0; side < 2; side++)
+    for (unsigned i = 0; i < 3; i++) {
+      late_put(p + 0x2f4, states[i]);
+      p[0x17c3] = (uint8_t)side;
+      const size_t motion = late_word(m->b.resource + rows[i]),
+                   sequence = late_word(m->b.resource + rows[i] + 4);
+      C(gh_r801_a45_parameters(&m->b, motion, sequence, 0, 10, (uint16_t)(2 * side)));
+      C(!gh_r801_a45_parameters(&m->b, motion, sequence, 0, 9, (uint16_t)(2 * side)) &&
+        !gh_r801_a45_parameters(&m->b, motion, sequence, 0, 10, (uint16_t)(2 * side ^ 2)) &&
+        !gh_r801_a45_parameters(&m->b, motion, sequence, 0x3f800000, 10, (uint16_t)(2 * side)) &&
+        !gh_r801_a45_parameters(&m->b, motion, sequence + 4, 0, 10, (uint16_t)(2 * side)) &&
+        !gh_r801_a45_parameters(&m->b, motion + 4, sequence, 0, 10, (uint16_t)(2 * side)));
+      gh_actor_motion_call call = {0};
+      C(!gh_actor_motion_call_open_parameters_002a8578(&call, m, &m->b, motion, sequence, 0, 10,
+                                                       (uint16_t)(2 * side), 1));
+      C(!gh_actor_motion_call_step_002a8578(&call));
+      C(call.complete);
+      C(gh_r801_a45_row(m) == rows[i]);
+      C(m->motion.frames == frames[i]);
+      const gh_actor_motion_invocation issued = m->original_call;
+      m->original_call.complete = 0;
+      C(!gh_r801_a45_row(m));
+      m->original_call = issued;
+      m->original_call.release_previous = 0;
+      C(!gh_r801_a45_row(m));
+      m->original_call = issued;
+      m->original_call.flags ^= 2;
+      C(!gh_r801_a45_row(m));
+      m->original_call = issued;
+      const uint64_t generation = e->resource.source.generation;
+      e->resource.source.generation++;
+      C(!gh_r801_a45_row(m));
+      e->resource.source.generation = generation;
+      const uint32_t count = m->motion.frames;
+      m->motion.frames = count - 1;
+      C(!gh_r801_a45_row(m));
+      m->motion.frames = count;
+      const size_t candidate = m->sequence_offset;
+      m->sequence_offset = candidate + 4;
+      C(!gh_r801_a45_row(m));
+      m->sequence_offset = candidate;
+      C(gh_r801_a45_row(m) == rows[i]);
+      /* Pure issued-call ownership survives the real A4->A5 and hold->release
+   * AI handoff. Rebinding still requires the original initialization phase. */
+      late_put(p + 0x2f4, i == 0 ? 0xa500u : i == 1 ? 0x2a500u : 0x3a500u);
+      C(gh_r801_a45_row(m) == rows[i]);
+      if (i == 0)
+        C(!gh_r801_a45_parameters(&m->b, motion, sequence, 0, 10, (uint16_t)(2 * side)));
+      C(!memcmp(&random, &e->b.init->random, sizeof(random)));
+    }
+  /* Restore the actual zero-blend initial6B own call before the preexisting
+  * wait/choice regression. No test leaves an A5 pose or borrowed receipt. */
+  late_put(p + 0x2f4, old_state);
+  p[0x17c3] = old_side;
+  gh_actor_motion_call initial = {0};
+  C(old_state == 0x6b00u &&
+    !gh_actor_motion_call_open_parameters_002a8578(&initial, m, &m->b, late_word(m->b.resource + 0x3d34),
+                                                   late_word(m->b.resource + 0x3d38), 0, 0, 0, 1) &&
+    !gh_actor_motion_call_step_002a8578(&initial) && initial.complete && !gh_r801_a45_row(m));
+  m->b.effect = previous_effect;
+  m->b.context = previous_context;
+  C(!memcmp(&random, &e->b.init->random, sizeof(random)));
+}
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind,unsigned seed,unsigned mirror,int pressure)
 {
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
@@ -72,6 +160,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  gh_actor_motion_status entered=gh_enemy_actor_enter_002905d0(&native_enemy,&bindings,&request,0,0,&actor);
  if(entered)fprintf(stderr,"Entry R%X e%d pc%X stage%u\n",room_id,entered,native_enemy.frontier,native_enemy.stage);
  C(!entered&&actor&&native_enemy.stage==13);uint8_t*p=actor->view.bytes;native_enemy.motion.motion.b.sound=r801_full_sound;
+ if(!seed&&!mirror&&!pressure)r801_a45_owned_call_regression(&native_enemy,&fx.storage);
  r801_audio_open(disc,heap,init,&work,&native_enemy.entry,elf,elf_bytes,&bundle);work.phase569=2;work.canonical_rate574=1;p[0x17c3]=(uint8_t)mirror;gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt expected=init->random;uint32_t draw=0;C(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned row=0x3d54+8u*(draw&1u),end=row==0x3d54?81u:61u;
  gh_game_title_player player={0};int present;C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);
  float target[4];memcpy(target,actor->view.alias_f0,16);float yaw;memcpy(&yaw,p+0x104,4);
@@ -101,7 +190,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   if(pressure==1&&frame+1==end)late_put(p+0x16d0,late_word(p+0x16d0)|0x01000000u);
   if(!frame){native_enemy.hitareas.created[0]=0;late_put(p+0x16f8,2);}
   if(pressure==2&&frame==end)native_enemy.hitareas.created[0]=0;
-  if(action_before==0xa9||action_before==0xa3||action_before==0xa6||action_before==0xab)move.impact_bindings.storage.emitters=NULL;
+  if(action_before==0xa9||action_before==0xa3||action_before==0xa4||action_before==0xa6||action_before==0xab)move.impact_bindings.storage.emitters=NULL;
   gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes);
   if(!frame){
    C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x1fd610&&move.substate67_stage==7&&late_word(p+0x16f8)==2);
@@ -208,6 +297,17 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   else{
    C(returned==end+1&&boundary);
    if(action==0xab)C(boundary==0x306528&&gh_r801_aaab_row(&native_enemy.motion.motion)==0x3db0);
+   if (action == 0xa4) {
+     gh_actor_motion *m = &native_enemy.motion.motion;
+     /* The original near selector now reaches the first real C205 queue,
+     * not the old unimplemented24A0B0 boundary. Missing storage must pause
+     * before issuing EST/ESP or rerunning approach, sample or random work. */
+     C(boundary == 0x306528 && late_word(p + 0x2f4) == 0x1a400u && gh_r801_a45_row(m) == 0x3d70 &&
+       m->motion.frames == 49 && r801_test_half(p + 0x3ae) == 1 && p[0x3b0] == 0xc2 && p[0x3b1] == 5 &&
+       p[0x3b8] == 255 && p[0x3b9] == 7 && !late_word(p + 0x3b4));
+     C(m->original_call.complete && m->original_call.release_previous &&
+       m->original_call.flags == 2u * mirror);
+   }
   }
  }
 
@@ -256,6 +356,9 @@ static void test_ground_pose_underflow(void)
 }
 
 int main(int argc,char **argv){test_ground_pose_underflow();(void)r801_audio_sound;(void)r801_audio_finish;C(argc==2||argc==3);r801_test_a9_fx=argc==3;C(!r801_test_a9_fx||!strcmp(argv[2],"--a9-effects"));gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t bytes=(size_t)gh_disc_boot_elf_size(d);uint8_t *elf=malloc(bytes);C(elf&&!gh_disc_read_boot_elf(d,0,elf,bytes));if(r801_test_a9_fx){for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);}else{for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);check(d,elf,bytes,0x801,0x26a,0,0,1);check(d,elf,bytes,0x801,0x26a,0,0,2);check(d,elf,bytes,0x801,0x26a,1,1,2);check(d,elf,bytes,0x801,0x26a,0,0,3);for(unsigned c=4;c<=7;c++)for(unsigned seed=0;seed<2;seed++)check(d,elf,bytes,0x801,0x26a,seed,seed,c);check(d,elf,bytes,0x801,0x26a,0,1,7);check(d,elf,bytes,0x801,0x26a,0,1,8);check(d,elf,bytes,0x801,0x26a,1,0,8);
+ /* Native seed3 consumes the normal wait draw, then two close-choice
+  * draws and selects444BB0[2] -> A4. Exercise both actual mirrors. */
+ check(d,elf,bytes,0x801,0x26a,3,0,4);check(d,elf,bytes,0x801,0x26a,3,1,4);
  r801_test_a9_fx=1;
  for(unsigned seed=0;seed<2;seed++)for(unsigned mirror=0;mirror<2;mirror++)check(d,elf,bytes,0x801,0x26a,seed,mirror,0);
  }free(elf);gh_disc_close(d);return 0;}

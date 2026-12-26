@@ -201,6 +201,27 @@ int gh_r700_wave_body_air_sound(const gh_actor_model *model, const gh_motion_sou
          !half(p + 0x424) && !q->part && !q->other_actor && !q->argument7 && !q->argument8 &&
          !q->sequence_owner;
 }
+static int em56_air_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || p != s->runtime.entry->object.view.bytes ||
+      half(p + 0x2f4) != 0x801 || p[0x2f7] != 1 || p[0x2f6] > 5 ||
+      !gh_em56_air_paid(&s->runtime.motion->b) || invalid_registered_motion_witness(s))
+    return 0;
+  if (!p[0x2f6] && !s->state1_phase)
+    return gh_late_square_post(s->runtime.motion);
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete) {
+    const unsigned row = p[0x2f6] == 4 ? 0x5c8 : p[0x2f6] == 2 ? 0x5c0 : 0x5b8;
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
+                                                      0, 3, 2u * p[0x17c3], 1);
+  }
+  if (!p[0x2f6])
+    return gh_late_square_post(s->runtime.motion) ||
+           (bound_recovery_row(s, 0x5b8) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]));
+  const unsigned row = p[0x2f6] == 5 ? 0x5c8 : p[0x2f6] == 3 ? 0x5c0 : 0x5b8;
+  return bound_recovery_row(s, row) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
+}
 static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s,uint8_t *p)
 {
     enum { START=6, SCREEN_EFFECT, IMPACT, OPEN_MOTION, VOICE, LAUNCH,
@@ -226,14 +247,15 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     /* Variant 2 uses 254574's speed. 440774 skips the multiplier,
      * 440948 selects the same 2547B0 draw and rows as variant 1. */
     const int blast_air=word(p+0x564)==0x227&&p[0x2f7]==2&&wave4_explosive_owner(s,p);
-    const int default_air=em27_air||blast_air||twin_air;
+    const int em56_air=em56_air_owner(s,p);
+    const int default_air=em27_air||blast_air||twin_air||em56_air;
     if(west_scope&&!west_landing)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==START){
         if(west_landing||registered_landing){
             if(half(p+0x2f4)!=0x0801||p[0x2f7]||(p[0x2f6]!=2&&p[0x2f6]!=3))
                 return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(default_air){
-            if(!(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p)))
+            if(!(em56_air||(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p))))
                 return stop(s,0x254450,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(!body_air&&(p[0x2f7]!=2||p[0x2f6]>5))return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         switch(p[0x2f6]){
@@ -246,7 +268,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         put(p+0x1710,0);
         /* 254540 uses the active Heat byte, not the level. Only variants
          * 3 and 4 dispatch 292E80 / 2717D0. */
-        put(p+0x5c4,(em27_air||body_air)?(init->heat[0x10]?0x3cd4fdf4u:0x3d1fbe77u):0x3e6f9db2u);
+        put(p+0x5c4,(em27_air||body_air||em56_air)?(init->heat[0x10]?0x3cd4fdf4u:0x3d1fbe77u):0x3e6f9db2u);
         s->state1_phase=(grenade||body_air||em24_air||default_air)?IMPACT:SCREEN_EFFECT;
     }
     if(s->state1_phase==SCREEN_EFFECT){
@@ -3003,7 +3025,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if (!(registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
               registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
-              (dependency==0x256&&em56_front_reaction(s,p))||
+              (dependency==0x256&&(em56_front_reaction(s,p)||em56_air_owner(s,p)||em56_recovery_owner(s,p)))||
               (dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
               r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
               registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||

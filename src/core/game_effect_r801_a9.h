@@ -38,5 +38,6 @@ static inline const uint8_t *gh_r801_a9_record(const gh_actor_model *model)
   q[0]==0xc2&&q[1]==effect&&!q[2]&&!q[3]&&!gh_r801_wait_word(q+4)&&q[8]==255&&q[9]==7&&!q[10]&&!q[11]?a:NULL;
 }
 int gh_enemy_r801_a9_source(const gh_actor_model *,const gh_effect_create_call *,const gh_effect_create_request *);
+int gh_enemy_r801_a45_effect_source(const gh_actor_model *,const gh_effect_create_call *,const gh_effect_create_request *);
 gh_effect_status gh_effect_create_r801_a9_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,const gh_actor_model *);
 #endif
