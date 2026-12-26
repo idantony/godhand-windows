@@ -5,6 +5,44 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="campaign-em76"></a>
+## R200 through the ending with EM76 at full health / 从 R200 到结局，保留 EM76 原始血量
+
+Two assisted CPU runs started at an R200 checkpoint and completed 111,500
+ticks each. Each observed 81 visits across 60 distinct room IDs, including
+menus and transitions. EM76 lost all 2,500 HP over 230 recorded health
+decreases. The room change exercised the end of the tower break animation,
+detached debris, flying dagger trails and transformed enemies.
+All 393,836 game state, enemy state and replay resource records matched
+between runs. The comparison excludes audio timing and save file bytes.
+
+两次无画面辅助回放都从 R200 检查点开始，分别连续运行 111,500 帧。
+每次记录到 81 次房间访问，涉及 60 个不同的房间编号，含菜单和过渡场景。
+EM76 经历 230 次扣血，从 2,500 降到 0。转场覆盖了塔楼破坏动画结束、
+碎片脱离、飞刀拖尾和变身敌人的清理。
+两次回放的 393,836 条游戏状态、敌人状态和资源记录逐条相同。
+比对范围不含音频时序和存档文件字节。
+
+| Event / 事件 | Tick / 帧 | Check / 核验 |
+| --- | ---: | --- |
+| R700 entrance / 进入 R700 | 45,089 | From the same continuous run / 同一条连续路线 |
+| EM76 first HP reading / 首次读取血量 | 47,060 | 2,500 HP |
+| Final damage / 最后一次扣血 | 90,396 | 10 → 0 HP |
+| R702 entrance / 进入 R702 | 93,445 | After the second tower / 第二座塔破坏后 |
+| R023 ending / 结局 | 110,167 | R806 and R801 used 1 HP / 两场末战用了 1 点血辅助 |
+| Clear save / 通关档 | 110,356 | Slot 19, 46,080 bytes, target R100 / 第 19 槽，目标 R100 |
+| Return / 返回 | 110,823 | R100, 651 final gameplay ticks / 最后 651 帧处于游玩状态 |
+
+These checks used private controls, positioning, player protection,
+encounter and progression assists, reduced HP outside the EM76 fight
+and shortened credits. Each run checked the newly written save on its
+own profile. Loading that particular save, ordinary completion and
+continuous Windows rendering with audio remain separate checks.
+
+测试使用私有输入脚本、定位、玩家保护、战斗和流程辅助、其他敌人降血及片尾快进。
+两次回放分别核验了各自新写出的通关档。还需单独验证这些新档的实际读取、
+普通操作通关和 Windows 全程画面与声音。
+
 <a id="tower-combat"></a>
 ## Defeating EM76 at full starting HP / 击败原血量 EM76
 

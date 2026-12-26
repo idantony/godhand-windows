@@ -11,6 +11,13 @@ it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
+**An assisted CPU replay now carries a full-health R700 boss fight through the ending.**
+Starting at R200, the test defeated EM76 from 2,500 HP, wrote a clear
+save and returned to R100. It used scripted input, positioning, player
+protection, encounter assists, lower HP for other enemies and a credits
+shortcut. Ordinary completion remains unverified.
+[Route and save checks](docs/PROGRESS.md#campaign-em76)
+
 **An assisted run defeated the R700 boss from his original 2,500 HP.**
 The final strike dealt 20 damage at tick 42,438. The boss completed his
 death animation and the CPU replay entered R702. Windows and CPU state
@@ -731,6 +738,11 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+**从 R200 出发的无画面辅助回放已击败原始 2,500 血的 R700 首领，并走完结局。**
+测试写入通关档后回到 R100。回放使用了脚本输入、定位、玩家保护、遭遇战辅助、
+其他敌人降血和片尾快进。普通操作连续通关仍待验证。
+[路线与存档验证](docs/PROGRESS.md#campaign-em76)
+
 **辅助测试已击败初始血量为 2,500 的 R700 首领。**
 第 42,438 帧的最后一拳扣掉了 20 点血。首领完成死亡动作，无画面版随后进入
 R702。Windows 版与无画面版从第 719 到第 42,964 帧的记录状态逐帧一致。

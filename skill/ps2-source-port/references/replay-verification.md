@@ -1,5 +1,25 @@
 # Replay verification
 
+## Use assisted kills to test a real gate
+
+In a private replay, read the exact exit predicate first. Record the live
+defeat count, the required actor IDs, area occupancy and any player-state
+restriction. Keep early setup separate from the attack that should trigger
+the event. For a bounded fast path, identify the live target in the current
+room generation and lower only positive HP. Keep the normal contact,
+damage, retirement, counter update and exit trigger running.
+
+Use the game's script placement routine where possible. Check the live
+transform immediately and on the next physics tick. Some engines keep a
+separate position alias and a previous-position cache. Updating one alone
+can leave the target out of range. Log the full action word, including its
+variant byte. Avoid requiring player-only initialization flags on enemies.
+
+Record the original HP, assisted HP, actual packet, death tick, counter
+edge and gate transition separately. Report which enemies retained full
+health and which received test assistance. A cleared gate, room handoff,
+written save and successful load each require their own observation.
+
 ## Shorten the path to a reproducible failure
 
 When the nearest room restore changes the selected enemy or random draw,

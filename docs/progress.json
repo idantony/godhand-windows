@@ -1,6 +1,57 @@
 {
   "schema_version": 1,
   "current_milestone": {
+    "date": "2026-12-27",
+    "native_receipt_created_utc": "2026-12-26T17:06:25.500981+00:00",
+    "full_verification_source": "5b1890da341160dddcd2e4dda04bc3236ca321f6",
+    "replay_source": "986f598a7f67b972cdede8fc85456b27aaaf893c",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two assisted CPU runs from R200 through a full-HP R700 boss fight and the ending. The second run includes the R802 dust cleanup integrated in the verified source. Each run verified its own clear save. Separate Windows rendering checks have a narrower scope.",
+    "assisted_route": {
+      "start": "R200 checkpoint",
+      "ticks": 111500,
+      "room_visits": 81,
+      "distinct_rooms": 60,
+      "controls": "Scripted input, protected player, positioning, encounter and progression assists, reduced HP for other enemies, shortened credits.",
+      "boss": "EM76",
+      "boss_room": "R700",
+      "boss_initial_hp": 2500,
+      "boss_hp_at_limit": 0,
+      "first_hp_tick": 47060,
+      "hp_decreases": 230,
+      "lethal_tick": 90396,
+      "lethal_debit": 10,
+      "r702_tick": 93445,
+      "ending_room": "R023",
+      "ending_tick": 110167,
+      "clear_slot": 19,
+      "clear_verified_tick": 110356,
+      "clear_bytes": 46080,
+      "return_room": "R100",
+      "return_tick": 110823,
+      "final_gameplay_ticks": 651,
+      "remaining": "Unassisted completion, full-route graphics and audible playback remain unverified.",
+      "matched_records": {
+        "QA_NATIVE_STATE": 111500,
+        "QA_REPLAY_RESOURCES": 111500,
+        "NATIVE_ENEMY_STATE": 170836
+      }
+    },
+    "focused_checks": {
+      "native_checks": 86,
+      "skill_unit_tests": 207
+    }
+  },
+  "milestone_60e9eaaa": {
     "date": "2026-12-26",
     "native_receipt_created_utc": "2026-12-26T14:33:40.829595+00:00",
     "full_verification_source": "60e9eaaad9915e371cd1d270b7accaa8442b4510",

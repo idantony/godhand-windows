@@ -2391,6 +2391,22 @@ asset-relative offsets and fails on ambiguity or absence. Check the owning
 actor, generation and actual registration path before binding a candidate.
 A missing match alone cannot establish that the original effect was empty.
 
+### Reuse a completed animation across action changes
+
+When several actions fail on their first tick after the same attack, inspect
+the clip still bound at the selection boundary. Record the original start,
+blend, mirror and release arguments alongside the last frame, end count,
+sample interval and source generation. Prove that completed call once for
+the character and reuse the check at each verified exit. Validate the
+incoming action separately when it binds its own clip. Check standing,
+walking, dodging and a second attack from the same predecessor.
+
+When cleanup fails after a room change, log the actor handle, emitter slot,
+slot serial, particle links and recorded resource generation. A slot can
+already refer to another emitter. Verify detached particles against their
+captured source before releasing the actor. Preserve any cleanup tag needed
+by a later destructor scan and keep the original order of those scans.
+
 ### Verify a short replay before replacing a long run
 
 Capture the entry tick, game clock, random state and external events in the
