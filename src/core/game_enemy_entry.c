@@ -2,6 +2,7 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r506_grab.h"
 #include "game_enemy_3031.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_2a2.h"
@@ -613,6 +614,9 @@ static int r701_em16_long_lender(const gh_actor_model *model)
 
 int gh_enemy_entry_model_is_long_grab_lender(const gh_actor_model *model)
 {
+ /*EM13's acquired MD1 lends original7F8/800/808/810 to PL00 arg3.*/
+ if(model&&model->motion_owner&&model->motion_owner->b.model==model&&
+    gh_r506_em13_grab_resource(&model->motion_owner->b))return 1;
  if(r701_em16_long_lender(model))return 1;
  /*R501 EMS[1]#2 is logical EM03 in pack217 MD3. Original44D620
   *dispatches217 to2DE2DC;44DC10[203-202]->2DE8CC returns index3.

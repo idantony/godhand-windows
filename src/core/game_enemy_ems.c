@@ -2,6 +2,7 @@
 #include "game_enemy_r402_short_grab.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_ems.h"
+#include "game_actor_motion_r506_grab.h"
 #include "game_enemy_r400_dead_retire.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_2ad.h"
@@ -363,8 +364,9 @@ const gh_actor_model *gh_enemy_ems_default_long_grab_model(
         continue;
       const gh_enemy_entry *e = &enemy->entry;
       const gh_actor_model *m = &e->initialize.model.model;
-      if (e->b.work && e->b.work->room == 0x501 && e->request.object_kind == 0x217 &&
-          e->request.dependency_kind == 0x203 && e->request.entry_number == 2 && m->enemy_entry == e &&
+      if (((e->b.work&&e->b.work->room==0x501&&e->request.object_kind==0x217&&
+             e->request.dependency_kind==0x203&&e->request.entry_number==2)||
+            gh_r506_em13_grab_resource(&enemy->motion.motion.b))&&m->enemy_entry==e&&
           m->motion_owner == &enemy->motion.motion && !enemy->timers.held && !enemy->timers.loose &&
           !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
           !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage &&
@@ -901,11 +903,20 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
              * them. The old objects still occupy their original 30F650
              * nodes until Trans. Keep them intact and allocate the new
              * owners outside the authored row range. */
-            if(!entry->entered||!entry->enemy202||entry->enemy202->entry.published||
-               entry->actor!=&entry->enemy202->entry.object||stamp<2||stamp>3||
-               entry->enemy202->entry.request.entry_number!=stamp||
-               !gh_enemy_is_cem00_placement(&entry->enemy202->entry.request,0x201)||
-               owner->bindings->actor.entry.work->room!=0x201)return GH_PLACE_BUSY;
+            if (!entry->entered || !entry->enemy202 || entry->enemy202->entry.published ||
+                entry->actor != &entry->enemy202->entry.object ||
+                entry->enemy202->entry.request.entry_number != stamp)
+              return GH_PLACE_BUSY;
+            const gh_enemy_request *retired = &entry->enemy202->entry.request;
+            const unsigned room = owner->bindings->actor.entry.work->room;
+            /* R501 REL2144 removes the preview before REL21F0 issues
+             * SetEm again on the same tick. Keep its detached owner until
+             * Trans, as in R201. Only the original ship EMS has app24. */
+            const int preview = room == 0x501 && stamp < 15 && retired->object_kind == 0x21c &&
+                                retired->appearance == 24 && gh_enemy_stage5_is_cem00_entry(retired, room);
+            if (!preview &&
+                !(room == 0x201 && stamp >= 2 && stamp <= 3 && gh_enemy_is_cem00_placement(retired, room)))
+              return GH_PLACE_BUSY;
             for(slot=owner->page[8];slot<EMS_ROWS;slot++){
                 const ems_entry *spare=&owner->entries[slot];
                 if(!spare->entered&&!spare->actor&&!spare->enemy202&&!spare->enemy2a2&&

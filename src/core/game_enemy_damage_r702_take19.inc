@@ -63,6 +63,49 @@ static int gh_r702_201_recovery_pair(const gh_actor_motion *m, unsigned state)
 }
 /*2130C8/2147D0 retain real unarmed B8/CC/D4 C1s during Take19.
  * Post-debit checks use the issued pair without re-reading the new0301. */
+/*211EF4/212528,2133A8,213A6C and21411C retain the real OM361
+ * owner's44C/454/4B8/45C C1. Dependency228 selects these EM1E pairs;
+ * neither the original201 EMS label nor a later selector replaces them. */
+static int r702_armed_take19_navigation(const gh_actor_motion *m, const uint8_t *incoming)
+{
+  if (!m || !gh_r702_armed_binding(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->b.model->motion_owner != m || m->start_frame_bits || m->blend_frames != 10 ||
+      m->b.model->root.bytes[0x17c3] > 1 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  unsigned row = 0;
+  static const uint16_t rows[] = {0x44c, 0x454, 0x4b8, 0x45c};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, rows[i]))
+      row = rows[i];
+  if (!row)
+    return 0;
+  /* Post-debit0301 still owns the incoming call until its actual fall bind. */
+  if (!incoming)
+    return 1;
+  if (incoming != m->b.model->root.bytes || !m->motion.frames || m->step_stage || m->sequence_stage ||
+      m->sequence_pending || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+      m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) || m->sequence_window < 0 ||
+      memcmp(incoming + 0x41c, &m->sequence_time, 4))
+    return 0;
+  const unsigned state = half(incoming + 0x2f4), phase = incoming[0x2f6], variant = incoming[0x2f7];
+  if (!state && !variant && phase <= 3)
+    return row == ((phase == 1 || phase == 2) ? 0x44cu : 0x454u);
+  if (phase == 1 && !variant &&
+      ((state == 0x500 && row == 0x454) || (state == 0x600 && row == 0x4b8) ||
+       (state == 0x700 && row == 0x45c)))
+    return 1;
+  /* Native decision publication precedes the next phase0 bind. The completed
+  * sampled own C1 remains authoritative while that next selector is queued. */
+  if (phase)
+    return 0;
+  if (state == 0x800 || state == 0x700)
+    return variant <= 1;
+  if (state == 0x900)
+    return variant <= 2;
+  return !variant && (state == 0 || state == 0x500 || state == 0x600 || state == 0x1500 || state == 0x4b00);
+}
+
 static int gh_r702_plain19_navigation(const gh_actor_motion *m, const uint8_t *incoming)
 {
   if (!gh_r702_plain_binding(&m->b) || m->blend_frames != 10)
@@ -564,15 +607,18 @@ static int r605_em11_melee19_receiver(const gh_enemy_actor *enemy)
          !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
          !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage;
 }
+#include "game_om382.h"
 static int r501_four_native_receiver(const gh_enemy_actor *enemy)
 {
   if (!enemy || enemy->stage != 13 || !enemy->entry.b.init)
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = enemy->entry.object.view.bytes;
+  const int held37a=word(p+0x708)&&gh_r506_native_resource(&m->b)&&
+      word(p+0x564)==0x213&&gh_enemy_r506_37a_object(enemy);
   return gh_r501_combat_pair(m, NULL) && owned_reaction_invocation(enemy) && p[0x17b8] >= 1 &&
          p[0x17b8] <= 2 && p[0x17bd] >= 1 && p[0x17bd] <= 2 && !word(p + 0x6e4) && !word(p + 0x6e8) &&
-         !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704) && !word(p + 0x708) &&
+         !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704) && (!word(p + 0x708)||held37a) &&
          !enemy->timers.held && !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
          !enemy->timers.room_weapon_factory && !enemy->timers.room_weapon_stage;
 }
@@ -680,6 +726,7 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
     if (p[0x17bd] != 2 || !enemy->timers.held || !gh_registered_equipment_owner(e, held, 0x361) ||
         !gh_registered_equipment_resource(held->weapon, &weapon))
       return 0;
+    if(r702_armed_take19_navigation(m,NULL))return 1;
     if(r702_armed_turn_before_sweep_pair(m))return 1;
     if(gh_r702_201_recovery_pair(m,0x6c00))return 1;
     /*2338DC/233A80: original OM361 sweep474/4A4 uses blend3,
@@ -926,6 +973,7 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
            m->motion.offset == word(r + 0x18d0);
   }
   if (gh_r702_armed_binding(&m->b)) {
+    if(r702_armed_take19_navigation(m,p))return 1;
     if(word(p+0x2f4)==0x4700u&&r702_armed_turn_before_sweep_pair(m))return 1;
     if(word(p+0x2f4)==0x14700u && m->blend_frames==3 &&
        (gh_r702_pair(&m->b,m->motion.offset,m->sequence_offset,0x474)||

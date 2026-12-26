@@ -139,22 +139,10 @@ static int room_r501_failure_effect_1d78(gh_game_services *s, uint32_t *pc)
   }
   gh_effect_create_call *call = &s->r501_failure_effect;
   if (!call->active) {
-    const gh_effect_create_request request = {
-        .bank = 1, .index = 1, .actor = &s->r501_failure_actor, .mode = -1, .selector = -1};
-    if (gh_effect_create_begin(call, &request)) {
+    if (gh_effect_create_r501_ship_parts_begin_00306900(call, &s->meshes, ship->scrolls[0],
+                                                        &s->r501_failure_actor, ship->initial_position)) {
       *pc = 0x306900;
       return 1;
-    }
-    /* Raw config part FE (-2) is the actor root, not part254. The current
-   * strict306900 gate owns admission of this original SetEffectParts call.
-   * Keep its exact local translation and explicit1.0 scale for that consumer. */
-    call->configuration_sequence_part_plus_one = 255;
-    call->configuration_scale_explicit = 1;
-    call->configuration_nested_scale = 0x3f800000u;
-    for (unsigned i = 0; i < 3; i++) {
-      uint32_t bits;
-      memcpy(&bits, ship->initial_position + i, 4);
-      call->configuration_positioned_position[i] = bits ^ 0x80000000u;
     }
   }
   const gh_effect_create_bindings bindings = {

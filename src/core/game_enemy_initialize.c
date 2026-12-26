@@ -251,6 +251,30 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
  /* Next original call after successful208268. No initialized enemy ack. */
  s->frontier=0x28ebf0;return GH_ACTOR_MODEL_UNSUPPORTED;
 }
+/* Original305778 decrements a shared bank before entering its last-owner
+ * kill pass. A sibling's live37A must not prevent that nonfinal debit. */
+static int r506_shared_6f_bank_reference(const gh_enemy_initialize *s)
+{
+  if (!s || !s->effects || !s->effects->ready || s->request.object_kind != 0x213 ||
+      (s->request.dependency_kind != 0x213 && s->request.dependency_kind != 0x217 &&
+       s->request.dependency_kind != 0x20e) ||
+      !s->effect_bank.bytes)
+    return 0;
+  gh_bundle bundle;
+  gh_bundle_entry a, b, c;
+  if (gh_bundle_open(s->effect_bank.bytes, s->effect_bank.size, &bundle) ||
+      gh_bundle_find(&bundle, "TBL", 0, &a) || gh_bundle_find(&bundle, "TBL", 1, &b) ||
+      gh_bundle_find(&bundle, "EMD", 0, &c))
+    return 0;
+  for (unsigned i = 0; i < 64; i++) {
+    const gh_effect_resource *r = s->effects->resources + i;
+    if (r->kind == 0x6f)
+      return !r->releasing && r->references > 1 && r->tbl0.bytes == a.bytes && r->tbl0.size == a.size &&
+             r->tbl1.bytes == b.bytes && r->tbl1.size == b.size &&
+             s->effects->emd_tables[0x6f].bytes == c.bytes && s->effects->emd_tables[0x6f].size == c.size;
+  }
+  return 0;
+}
 gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initialize*s)
 {
  if(!s)return GH_ACTOR_MODEL_ARGUMENT;
@@ -259,7 +283,12 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
  if (s->effect_bank.bytes &&
      (gh_effect_create_source_has_live_refs(s->effects, s->effect_bank.bytes, s->effect_bank.size,
                                             &borrowed) ||
-      (borrowed && !((s->request.dependency_kind == 0x256 &&
+      (borrowed && !(r506_shared_6f_bank_reference(s) ||
+                     (s->request.object_kind == 0x213 &&
+                      (s->request.dependency_kind == 0x213 || s->request.dependency_kind == 0x217 ||
+                       s->request.dependency_kind == 0x20e) &&
+                      gh_effect_r506_37a_bank_release_is_bound(s->effects, s->effect_bank)) ||
+                     (s->request.dependency_kind == 0x256 &&
                       gh_effect_retired_boss_bank_is_bound(s->effects, s->effect_bank, 0xae)) ||
                      (s->request.object_kind == 0x211 && s->request.dependency_kind == 0x211 &&
                       gh_effect_retired_em11_bank_is_bound(s->effects, s->effect_bank)) ||

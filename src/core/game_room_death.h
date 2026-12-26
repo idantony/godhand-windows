@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ROOM_DEATH_H
 #define GH_GAME_ROOM_DEATH_H
 #include "game_scene_meshes.h"
+#include "game_effects.h"
 #include "game_player_factory.h"
 #include "game_actor_model_nodes.h"
 #include "se_voice.h"
@@ -14,6 +15,7 @@ extern "C" {
 
 typedef struct {
  const gh_scene_meshes *owner;
+ gh_game_effects *effects;
  uint32_t cursor, blocked_handle, frontier;
  uint32_t retiring_handle;
  uint8_t retire_stage;

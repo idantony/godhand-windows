@@ -56,6 +56,12 @@ static inline int gh_r506_combat_pair(const gh_actor_motion *m,const uint8_t *in
   const int handoff = incoming && state == 0 && !incoming[0x2f6] && !incoming[0x2f7];
   const int idle_wait =
       incoming && state == 0 && (incoming[0x2f6] == 2 || incoming[0x2f6] == 3) && !incoming[0x2f7];
+  /*234E24's exact7CC receiver survives reach failure/success and idle.*/
+  if (dep == 0x213 && m->blend_frames == 10 && m->motion.offset == gh_r701_word(r + 0x7cc) &&
+      (m->sequence_offset == gh_r701_word(r + 0x7d0) || m->sequence_offset == gh_r701_word(r + 0x7d4)) &&
+      (!incoming || handoff ||
+       ((state == 0x4b00 || state == 0x4e00) && !incoming[0x2f7] && incoming[0x2f6] <= 1)))
+    return 1;
   if (incoming && ((incoming[0x2f6] != 1 && !handoff && !idle_wait) ||
                    incoming[0x2f7] > ((state == 0x800 || state == 0x900) ? 1u : 0u) ||
                    (state != 0 && state != 0x500 && state != 0x600 && state != 0x700 && state != 0x800 &&
@@ -94,8 +100,9 @@ static inline int gh_r506_combat_pair(const gh_actor_motion *m,const uint8_t *in
     }
   if (!incoming || state == 0x6b00 || state == 0x6c00 || handoff) {
     unsigned row = md2 ? 0x2fbc : 0x2fa4;
-    return gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, row) ||
-           gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, row + 8);
+  return gh_r701_walk_pair(&m->b,m->motion.offset,m->sequence_offset,row)||
+         gh_r701_walk_pair(&m->b,m->motion.offset,m->sequence_offset,row+8)||
+         (md2&&gh_r701_walk_pair(&m->b,m->motion.offset,m->sequence_offset,row+16));
   }
   return 0;
 }

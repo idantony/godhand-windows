@@ -82,6 +82,7 @@ typedef struct {
  const struct gh_om_frame_state*projectile_effect_frame;
  const struct gh_enemy_entry *em50_shooter;gh_object_view em50_resource;uint8_t em50_issued;
  const struct gh_om_frame_state *em50_impact_frame;
+ const struct gh_enemy_entry *r704_shooter;gh_object_view r704_resource;uint8_t r704_issued;
  const struct gh_enemy_entry *r406_shooter;gh_object_view r406_resource;uint8_t r406_issued;
  const struct gh_enemy_entry *r801_shooter;gh_object_view r801_resource;uint8_t r801_issued_type;
 } gh_om3be_state;
@@ -96,10 +97,17 @@ gh_scene_placement_status gh_om3be_launch_roulette_001bb548(gh_om3be_state *,
 gh_scene_placement_status gh_om3be_launch_r801_001bb548(gh_om3be_state *,const struct gh_enemy_entry *,const float [3],const float [3],unsigned,unsigned,const gh_effect_create_bindings *);
 const gh_om_object *gh_om3be_r801_spread_request(const gh_actor_model *,const gh_effect_create_call *,const gh_om_factory **);
 const gh_om_object *gh_om3be_r801_registered_owner(const gh_actor_model *,const gh_om_factory **);
+int gh_om3be_r704_launch_source(const struct gh_enemy_entry *);
+gh_scene_placement_status gh_om3be_launch_r704_001bb548(gh_om3be_state *, const struct gh_enemy_entry *,
+                                                        const float[3], const float[3], unsigned,
+                                                        const gh_effect_create_bindings *);
 int gh_om3be_r406_launch_source(const struct gh_enemy_entry *);
 gh_scene_placement_status gh_om3be_launch_r406_001bb548(gh_om3be_state *,const struct gh_enemy_entry *,const float [3],const float [3],unsigned,unsigned,const gh_effect_create_bindings *);
 int gh_om3be_r202_em50_launch_source(const struct gh_enemy_entry *);
 const gh_om_object *gh_om3be_r202_em50_registered_owner(const gh_actor_model *,const gh_om_factory **);
+const gh_om_object *gh_om3be_r704_registered_owner(const gh_actor_model *,const gh_om_factory **);
+int gh_om3be_r704_launch_request(const gh_actor_model *,const gh_effect_create_call *);
+int gh_om3be_r704_impact_request(const gh_actor_model *,const gh_effect_create_call *);
 int gh_om3be_r202_em50_launch_request(const gh_actor_model *,const gh_effect_create_call *);
 int gh_om3be_r202_em50_impact_request(const gh_actor_model *,const gh_effect_create_call *);
 gh_scene_placement_status gh_om3be_launch_r202_em50_001bb548(gh_om3be_state *,const struct gh_enemy_entry *,const float [3],const float [3],unsigned,const gh_effect_create_bindings *);

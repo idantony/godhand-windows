@@ -7,11 +7,12 @@ static int r704_player_hold_parameters(const struct voice *v, const uint8_t *sam
     return 0;
   static const struct {
     unsigned requested, bank, base, variants;
-  } bases[] = {{0x1A, 0, 26, 0},  {0x25, 0, 37, 0},   {0x29, 0, 41, 0},  {0x3C, 0, 60, 0},
-               {0x46, 0, 70, 1},  {0x48, 0, 72, 1},   {0x4A, 0, 74, 0},  {0x4C, 0, 76, 1},
-               {0x52, 0, 82, 1},  {0x55, 0, 85, 1},   {0xB4, 0, 180, 0}, {0xCA, 3, 2, 0},
-               {0xCF, 3, 7, 0},   {0xD7, 3, 15, 2},   {0xE2, 3, 26, 0},  {0xE3, 3, 27, 0},
-               {0x109, 3, 65, 1}, {0x11C, 0, 284, 0}, {0x123, 0, 291, 0}};
+  } bases[] = {{0x4B, 0, 75, 0},  {0x57, 0, 87, 0},  {0x54, 0, 84, 0},   {0x4E, 0, 78, 0},
+               {0x10B, 3, 67, 0}, {0x1A, 0, 26, 0},  {0x25, 0, 37, 0},   {0x29, 0, 41, 0},
+               {0x3C, 0, 60, 0},  {0x46, 0, 70, 1},  {0x48, 0, 72, 1},   {0x4A, 0, 74, 0},
+               {0x4C, 0, 76, 1},  {0x52, 0, 82, 1},  {0x55, 0, 85, 1},   {0xB4, 0, 180, 0},
+               {0xCA, 3, 2, 0},   {0xCF, 3, 7, 0},   {0xD7, 3, 15, 2},   {0xE2, 3, 26, 0},
+               {0xE3, 3, 27, 0},  {0x109, 3, 65, 1}, {0x11C, 0, 284, 0}, {0x123, 0, 291, 0}};
   int base_ok = 0;
   for (unsigned i = 0; i < sizeof(bases) / sizeof(*bases); i++)
     if ((unsigned)v->requested_program == bases[i].requested && (unsigned)v->info.bank == bases[i].bank &&
@@ -24,6 +25,31 @@ static int r704_player_hold_parameters(const struct voice *v, const uint8_t *sam
     unsigned bank, program;
     uint32_t descriptor[12], sample[4];
   } rows[] = {{0,
+               75,
+               {0x4B0000u, 0x21C0034u, 0x41u, 0x200000u, 0x3C003Cu, 0x5A0040u, 0x100FF00u, 0x0u, 0x5u,
+                0x400u, 0xFFFFu, 0x0u},
+               {0x9FF70u, 0x36B0u, 0x5FC080FFu, 0x0u}},
+              {0,
+               87,
+               {0x570000u, 0x21C003Eu, 0x41u, 0x200000u, 0x500050u, 0x5A0040u, 0x100FF00u, 0x0u, 0x5u,
+                0x400u, 0xFFFFu, 0x0u},
+               {0x9C240u, 0x36B0u, 0x5FC080FFu, 0x0u}},
+              {0,
+               84,
+               {0x540000u, 0x21C003Bu, 0x41u, 0x200000u, 0x3C003Cu, 0x5A0040u, 0x100FF00u, 0x0u, 0x5u,
+                0x400u, 0xFFFFu, 0x0u},
+               {0x9E000u, 0x36B0u, 0x5FC080FFu, 0x0u}},
+              {0,
+               78,
+               {0x4E0000u, 0x21C0037u, 0x41u, 0x200000u, 0x5A005Au, 0x5A0040u, 0x100FF00u, 0x0u, 0x5u,
+                0x400u, 0xFFFFu, 0x0u},
+               {0x99EE0u, 0x36B0u, 0x5FC080FFu, 0x0u}},
+              {3,
+               67,
+               {0x430003u, 0x21C0024u, 0x41u, 0x210000u, 0x460046u, 0x5A0040u, 0x100FF00u, 0xFF0000u, 0x5u,
+                0x0u, 0xFFFFu, 0x0u},
+               {0x1B2A0u, 0x36B0u, 0x5FCB80FFu, 0x0u}},
+              {0,
                26,
                {0x1A0000u, 0x20B0013u, 0x46u, 0x210000u, 0x730073u, 0x5A0040u, 0x800080u, 0xFF0000u, 0x4u,
                 0x0u, 0xFFFFu, 0x0u},

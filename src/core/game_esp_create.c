@@ -71,6 +71,7 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
  const int mirrored_knockdown=(w(emitter.payload+0x1e8)&0x80u)&&
     gh_effect_knockdown_emitter_is_bound(&emitter);
  return gh_effect_r501_cannon_emitter_is_bound(c->b.storage.effects,&emitter) ||
+        gh_effect_r501_ship_root_emitter_is_bound(c->b.storage.effects,&emitter) ||
         gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, &emitter) ||
         final_world_nested_scale(c, &emitter) ||
         gh_effect_ev6b_world10_child_scale_bound(c->b.storage.effects,&emitter) || mirrored_knockdown ||
@@ -218,7 +219,9 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      w(r+0x2a0)==0x06100000u&&emitter->actor&&!emitter->selector&&
      gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL);
   /* EM30 room2 uses the same original bit21 position wave on part20. */
-  const int transform = gh_enemy3031_em30_emitter_bound(c->b.storage.effects, emitter) ||
+  const int transform =
+      gh_effect_r501_ship_root_emitter_is_bound(c->b.storage.effects, emitter) ||
+      gh_enemy3031_em30_emitter_bound(c->b.storage.effects, emitter) ||
       gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter) || ev22_radial ||
       gh_effect_final_radial_bound(c->b.storage.effects, w(source + 0x18c), emitter->record, emitter->actor,
                                    emitter->selector) ||
@@ -484,7 +487,20 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
  if(c->stage==3){gh_effect_view first,secondary;status=texture(c,(int16_t)h(r+0x28c),r[0x12e],&first);if(status)return status;if(!first.bytes){status=texture(c,0,0xff,&first);if(status)return status;}secondary=first;if(w(r+4)&0x08000000u){status=texture(c,(int16_t)h(r+0x28c),r[0x297],&secondary);if(status)return status;}status=gh_effect_create_esp_bind_textures(b->storage.effects,c->slot,c->serial,first,secondary);if(status)return fail(c,0x3060b0,status);c->stage=4;}
  if(c->stage==4){status=source_flags(c,p,r,source);if(status)return status;c->stage=5;}
  if(c->stage==5){status=initial_scale(c,p,&emitter);if(status)return status;c->stage=6;}
- if(c->stage==6){status=initial_transform(c,p,&emitter);if(status)return status;c->stage=7;}
+ if (c->stage == 6) {
+   /* 2B5D58 above can have changed first_esp_child. Reacquire the live
+   * view for the ship's radial rows, including on a resumed transform. */
+   if (w(source + 0x18c) == 0x10001u && source[0x1ec] == 254 && r[0x133] == 0) {
+     if (gh_effect_create_emitter_at(b->storage.effects, c->emitter_slot, &emitter) ||
+         emitter.serial != c->emitter_serial || !emitter.initialized || emitter.payload != source ||
+         emitter.record.bytes != r)
+       return fail(c, 0x301c20, GH_EFFECT_UNSUPPORTED);
+   }
+   status = initial_transform(c, p, &emitter);
+   if (status)
+     return status;
+   c->stage = 7;
+ }
  if(c->stage==7){status=initial_direction(c,p,r,source);if(status)return status;c->stage=8;}
  if(c->stage==8){status=initial_colour(c,p,r,source);if(status)return status;c->stage=9;}
  if(c->stage==9){status=finish_source(c,p,r);if(status)return status;c->stage=10;}

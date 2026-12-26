@@ -66,6 +66,7 @@ gh_scene_placement_status gh_om_factory_create_r605_em11_3b8(gh_om_factory *,gh_
 
 gh_scene_placement_status gh_om_factory_create_r203_em0b_3be(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);
 gh_scene_placement_status gh_om_factory_create_r801_3be(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);
+gh_scene_placement_status gh_om_factory_create_r704_3be(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);
 gh_scene_placement_status gh_om_factory_create_r406_3be(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);
 gh_scene_placement_status gh_om_factory_create_r202_em50_3be(gh_om_factory *,gh_om_runtime_create *,const struct gh_enemy_entry *,gh_om_object **);
 gh_scene_placement_status gh_om_factory_create_transform_3be(gh_om_factory *,gh_om_runtime_create *,

@@ -108,7 +108,8 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
  gh_effect_status status;
  const gh_effect_emitter_view *v=&s->emitter;
  const int root=gh_effect_event_actor_root_is_bound(v->record,v->actor,v->selector)||
-   gh_effect_r704_actor_root_emitter_bound(s->b.storage.effects,v) ||
+   gh_effect_r704_actor_root_emitter_bound(s->b.storage.effects,v)||
+   gh_effect_r501_ship_root_emitter_is_bound(s->b.storage.effects,v) ||
    (r[0xbe]==254 && w(p+0x18c)==0x002a00bdu && gh_effect_player_attachment_emitter_is_bound(v));
  if (root || gh_enemy3031_em30_emitter_bound(s->b.storage.effects, v) ||
      (gh_effect_event_part_is_bound(v->record, v->actor, v->selector) ||
@@ -520,6 +521,7 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
             gh_effect_registered_object_emitter_is_bound(s->b.storage.effects, &current))) &&
          !gh_effect_r702_wave_emitter_is_bound(s->b.storage.effects, &current) &&
          !gh_effect_registered_object_root_emitter_is_bound(s->b.storage.effects, &current) &&
+         !gh_effect_r501_ship_root_emitter_is_bound(s->b.storage.effects, &current) &&
          !gh_effect_transform_root_emitter_is_bound(s->b.storage.effects, &current) &&
          !gh_effect_player_heat_root_emitter_is_bound(&current) &&
          !gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects, &current) &&

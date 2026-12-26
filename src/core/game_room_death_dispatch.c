@@ -106,6 +106,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
     (state->bound&&state->bound!=b))return GH_POOL_ARGUMENT;
  gh_room_pools *pools=b->scroll_meshes->pools;
  state->bound=b;
+ state->scan.effects=b->effects;
  state->frontier=state->blocked_handle=0;
  if(state->retiring_kind){
   gh_room_pool_status status=retire(state,b);

@@ -1,3 +1,28 @@
+/* R501 REL21F0 creates the next surviving deck wave with appearance 24.
+ * 20FEC8 starts its C1 at 7 - (stamp & 7). Phase 2 can call 2705D8
+ * immediately after the timed Goto, before a zero-start idle is bound. */
+static int r501_deck_arrival_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x20fbb8 || s->substate67_stage != 93 || !s->enemy ||
+      s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || word(p + 0x2f4) != 0x20100u || p[0x17c3])
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_enemy_request *r = &e->request;
+  if (!e->b.work || e->b.work->room != 0x501 || r->object_kind != 0x21c || r->appearance != 24 ||
+      !gh_enemy_stage5_is_cem00_entry(r, 0x501) || p != e->object.view.bytes || p[0x1650] != 24 ||
+      half(p + 0x640) != r->entry_number || p[0x1651] != r->entry_number ||
+      !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || gh_enemy_timers_held_weapon(s->runtime.timers) ||
+      gh_enemy_timers_room_weapon(s->runtime.timers))
+    return 0;
+  unsigned exchange = 0;
+  uint32_t dep = r->dependency_kind;
+  gh_enemy_texture_exchange_selection_002082c0(dep, r->dependency_flags, &exchange, &dep);
+  unsigned row = gh_enemy_appearance24_offset_0020fec8(dep);
+  return row && word(p + 0x564) == dep && bound_recovery_row(s, row) &&
+         completed_registered_motion_call(s, bits((float)(7u - (r->entry_number & 7u))), 0, 0);
+}
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -457,8 +482,20 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         p[0x2f6] == 3 && !p[0x2f7] && gh_stage7_em25_paired_binding(&return_motion->b) &&
         registered_stage6_owner(s, p) && registered_motion_invocation(s, 0, 0, 0, 1, 1) &&
         bound_recovery_row(s, 0x14a8) && r702_issued_attack_ended_sample(return_motion, p);
+    unsigned deck_seq = 0;
+    const unsigned deck_row = s->pending_ai_pc == 0x218c48 && work->room == 0x501 &&
+                                      (s->substate67_stage == 102 || s->substate67_stage == 104) &&
+                                      mode == 0x1300 && p[0x2f6] == 1 && !p[0x2f7] &&
+                                      !gh_enemy_timers_held_weapon(&enemy->timers) &&
+                                      !gh_enemy_timers_room_weapon(&enemy->timers) &&
+                                      completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])
+                                  ? gh_r501_deck_walk_row(&return_motion->b, &deck_seq)
+                                  : 0;
+    const int deck_return = deck_row &&
+                            return_motion->motion.offset == word(return_motion->b.resource + deck_row) &&
+                            return_motion->sequence_offset == word(return_motion->b.resource + deck_seq);
     const int exchanged_entry =
-        r302_walk05_return(s, p) || escort11_return(s, p) || escort29_return(s, p) ||
+        deck_return || r501_deck_arrival_return(s,p) || r302_walk05_return(s, p) || escort11_return(s, p) || escort29_return(s, p) ||
         r202_charge_return(s, p) || em08_guard_end || em08_rush_end || escort_combo_end || escort_0c_end || escort_0d_end ||
         (s->substate67_stage==245&&r603_d08_evade_owner(s,p)) ||
         r202_escort_evade_end(s, p) || r202_escort_attack_end(s, p) || r202_escort_turn_end(s, p) ||

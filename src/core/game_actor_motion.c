@@ -1,4 +1,6 @@
 #include "game_om371.h"
+#include "game_actor_motion_em60_heavy22.h"
+#include "game_actor_motion_r506_grab.h"
 #include "game_enemy_r402_short_grab.h"
 #include "game_om350.h"
 #include "game_actor_motion_md1_recoil.h"
@@ -8,6 +10,7 @@
 #include "game_actor_motion_r302_square.h"
 #include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r804_entry.h"
+#include "game_actor_motion_r704_ranged23.h"
 #include "game_actor_motion_r506_entry.h"
 #include "game_actor_motion_r704_hold5e.h"
 #include "game_actor_motion_late19_death.h"
@@ -2366,6 +2369,65 @@ static int em10_strike_parameters(const gh_actor_motion_bindings *b, size_t moti
   return 0;
 }
 
+/* 436690[2] -> 218D04. The ship preview and the live boarding wave
+ * use the same SetEm rows. Select on the post-exchange dependency. */
+unsigned gh_r501_deck_walk_row(const gh_actor_motion_bindings *b, unsigned *sequence)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !sequence || !b->work || b->work != m->work || b->work->room != 0x501 || e->b.work != b->work ||
+      m != &e->initialize.model.model || !gh_enemy_entry_model_has_registered_resource(m) ||
+      e->request.object_kind != 0x21c || e->request.appearance != 24 ||
+      !gh_enemy_stage5_is_cem00_entry(&e->request, 0x501) || m->root.size < 0x17c4 || !m->root.bytes ||
+      m->root.bytes != e->object.view.bytes || !e->resource.file_extent_known ||
+      e->resource.file_extent > e->resource.size || !b->resource || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
+      b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_handle ||
+      b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  if (p[0x1650] != 24 || p[0x1651] != e->request.entry_number ||
+      half(p + 0x640) != e->request.entry_number || rd(p + 0x16c4) != 2 || rd(p + 0x6ec) || rd(p + 0x6f0) ||
+      p[0x17c3] > 1)
+    return 0;
+  uint32_t dep = e->request.dependency_kind;
+  unsigned exchange = 0, row;
+  gh_enemy_texture_exchange_selection_002082c0(dep, e->request.dependency_flags, &exchange, &dep);
+  if (rd(p + 0x564) != dep)
+    return 0;
+  switch (dep) {
+  case 0x201:
+  case 0x228:
+  case 0x22b:
+    row = 0xc0;
+    break;
+  case 0x202:
+  case 0x203:
+  case 0x216:
+  case 0x229:
+  case 0x22a:
+  case 0x24b:
+    row = 0x660;
+    break;
+  case 0x248:
+  case 0x24c:
+    row = 0x10c0;
+    break;
+  default:
+    return 0;
+  }
+  *sequence = row + ((dep == 0x228 || dep == 0x22b) ? 8 : 4);
+  return b->resource_bytes >= *sequence + 4 ? row : 0;
+}
+static int r501_deck_walk_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t candidate,
+                                     uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (start || blend != 10 || !b || !b->work || b->work->room != 0x501)
+    return 0;
+  unsigned seq = 0, row = gh_r501_deck_walk_row(b, &seq);
+  return row && rd(b->model->root.bytes + 0x2f4) == 0x1300 && flags == 2u * b->model->root.bytes[0x17c3] &&
+         motion == rd(b->resource + row) && candidate == rd(b->resource + seq);
+}
 static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t motion, size_t sequence,
                                     uint32_t start, unsigned blend, uint16_t flags)
 {
@@ -2617,6 +2679,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r701_em26_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(r501_deck_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_corpse19_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_armed_body_death_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2644,6 +2707,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r600_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r704_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_entry_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r506_em13_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r704_ranged_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r501_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_em01_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2659,6 +2724,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(registered_arena_md1_reaction_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em08_em60_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em60_heavy22_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */
@@ -3307,6 +3373,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
 {
  if(gh_em1f_clone_initial_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(r501_deck_walk_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 2151E8 seeks four samples into 205's variant-zero rear evade. */
  if(start_bits==0x40800000u&&blend_frames==3&&flags==0x40&&b&&b->model&&b->model->enemy_entry&&

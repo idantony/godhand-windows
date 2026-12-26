@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ENEMY_EM60_SEQUENCE_FX_H
 #define GH_GAME_ENEMY_EM60_SEQUENCE_FX_H
 #include "game_actor_motion_em08_em60_melee.h"
+#include "game_actor_motion_em60_heavy22.h"
 #include <string.h>
 static inline uint32_t gh_em60_fx_word(const uint8_t *p)
 {
@@ -25,6 +26,15 @@ static inline const uint8_t *gh_em60_melee_sequence_attach_record(const gh_actor
       !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->blend_frames != 10)
     return NULL;
   const uint8_t *p = model->root.bytes, *r = m->b.resource;
+  if (gh_em60_heavy22_bound(m) && gh_em60_fx_word(p + 0x2f4) == 0x12200u) {
+    const uint8_t *seq = r + m->sequence_offset;
+    static const uint8_t fx[12] = {0, 0, 0, 0, 0, 0, 0, 0xb8, 2, 255, 7, 0};
+    return m->sequence_offset <= m->b.resource_bytes && m->b.resource_bytes - m->sequence_offset >= 0x78 &&
+                   gh_em60_fx_half(seq + 0x14) == 0x6c && gh_em60_fx_half(seq + 0x16) == 1 &&
+                   seq[0x1c] == 1 && !memcmp(seq + 0x6c, fx, 12)
+               ? seq + 0x6c
+               : NULL;
+  }
   if (!p || gh_em60_fx_word(p + 0x2f4) != 0x11500u || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
       gh_em60_fx_word(p + 0x6ec) || gh_em60_fx_word(p + 0x6f0) || gh_em60_fx_word(p + 0x700))
     return NULL;

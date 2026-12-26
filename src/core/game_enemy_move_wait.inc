@@ -120,6 +120,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r200_recovery =
         (!substate6c || dependency == 0x21a || r200_wave || em0c_6c) &&
         !p[0x2f7] && gh_enemy201_is_r200_entry(&runtime->entry->request, work->room);
+    const int r204_md0_wait=registered_r204_md0_wait_owner(s,p);
+    const int r204_md0_armed=r204_md0_wait&&held;
     const int r204_carrier = !substate6c && dependency==0x202 && work->room==0x204 &&
         !p[0x2f7] && held && held->weapon && held->weapon->kind==0x3b7 &&
         held->parent_model==motion->b.model && gh_enemy_entry_model_requests_weapon(held->parent_model,0x3b7);
@@ -152,7 +154,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r206_recovery=registered_r206_6b_recovery(s,p);
     const int later_recovery=later_recovery_owner(s,p);
     const int known_recovery_variant =
-        r704_wait || later_recovery || late_wait || r202_wait || r206_recovery || r203_partner || r203_em0b ||
+        r204_md0_wait || r704_wait || later_recovery || late_wait || r202_wait || r206_recovery || r203_partner || r203_em0b ||
         em52_wait || devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
         r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery || r105 ||
         r102_em00_6b || r102_em03_6b || em50_recovery || em27_recovery || r102_em00_6c || r102_armed_6c ||
@@ -164,7 +166,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     if(!unarmed_em00 && !known_recovery_variant && !shared_recovery && !md2_wait && !r400_wait && !shield_wait)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     if(scenery_recovery||shared_recovery||r206_recovery||r202_wait)s->substate67_phase=0x6b;
-    if(md2_wait)s->substate67_phase=substate6c?0x6c:0x6b;
+    if(md2_wait||r204_md0_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(r704_wait||later_recovery||r400_wait||shield_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -272,18 +274,20 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         }else if(substate6c){
             s->reaction_resource_offset=default_6c_rows[random%DEFAULT_6C_COUNT];
             /* 23D100 selects the weapon row after the default draw. */
-            if(p[0x2f7]||r101_held||r102_armed_6c||exchanged_6c||r100_armed_6c||r702_armed_6c||attached_362)s->reaction_resource_offset=0x3e4;
+            if (p[0x2f7] || r101_held || r102_armed_6c || exchanged_6c || r100_armed_6c || r702_armed_6c ||
+                attached_362 || r204_md0_armed)
+              s->reaction_resource_offset = 0x3e4;
         }else{
             /* 23C308 overrides the default MT-selected resource when the
              * actor has a weapon. The default dispatch still draws once. */
-            s->reaction_resource_offset=(r101_held||attached_362||r204_carrier||r702_armed_6c)?0x3e4:default_6b_row(random);
+            s->reaction_resource_offset=(r101_held||attached_362||r204_carrier||r702_armed_6c||r204_md0_armed)?0x3e4:default_6b_row(random);
         }
         s->substate67_stage=START_MOTION;
     }
     if(s->substate67_stage==START_MOTION){
         if(registered_devil&&s->reaction_resource_offset!=0x1d68&&s->reaction_resource_offset!=0x1d70)
             return stop(s,0x23c168,GH_ACTOR_MOTION_UNSUPPORTED);
-        if ((!r101_held && !r100_armed_6c && !r702_armed_6c && !attached_362 && !r204_carrier &&
+        if ((!r101_held && !r100_armed_6c && !r702_armed_6c && !attached_362 && !r204_carrier && !r204_md0_armed &&
              (word(p + 0x6ec) || (held && !r400_wait && !shield_wait &&
                                   !(r200_recovery && held->weapon && held->weapon->kind == 0x366)))) ||
             (room_weapon && !r102_armed_6c && !exchanged_6c))
@@ -318,8 +322,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 /* 23C348 and23D13C both pass t1=0 for dep0250/0251. */
                 /* EM11's 23C348 and 23D138 also pass t1=0. The old SEQ
                  * must be released before installing F94 in both wait states. */
+                /*23C348 and23D138 both pass raw t1=0 for every
+                 * R506 EM13 recovery: run the actual old-SEQ release. */
+                (later_recovery && gh_r506_native_resource(&motion->b)) ||
                 (later_recovery && dependency==0x211 && gh_r605_em11_resource(&motion->b)) ||
-                r704_wait || (!(later_recovery && gh_enemy_mixed_is_cem00_entry(&runtime->entry->request,work->room)) &&
+                r204_md0_wait || r704_wait || (!(later_recovery && gh_enemy_mixed_is_cem00_entry(&runtime->entry->request,work->room)) &&
                 (em50_recovery || boss || (arena && r103_arena_em03(runtime->entry)) || unarmed_em00 ||
                     em0c_6c || devil || md2_wait || exchanged_6c ||
                     !(r200_recovery || r204_carrier || common_6b || r101_em00_recovery || r101_em02_6b ||
@@ -413,7 +420,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
          *captures its native resource epoch; a room list must not omit
          *R701 and turn an authenticated finite cue into a legacy voice. */
         const int recovery_sound_context =
-            r704_wait || r400_wait || shield_wait || r202_wait || late_wait || later_recovery;
+            r204_md0_wait || r704_wait || r400_wait || shield_wait || r202_wait || late_wait || later_recovery;
         if (recovery_sound_context) {
           if (runtime->entry->reaction_move)
             return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);

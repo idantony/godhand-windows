@@ -142,14 +142,14 @@ static int r506_family_voice(const struct voice *v, const gh_sequence_sound_proo
   const unsigned state = h(p + 0x2f4), mirror = p[0x17c3];
   /* 234E24 selects 7CC/7D0 or 7CC/7D4. Both SEQs carry local 6
    * at frame 6, CORE 8D at 20 and mapped footsteps at 27 and 32. */
-  const int grab = family == 2 && state == 0x4b00;
+  const int grab = (dep == 0x213 || dep == 0x217) && state == 0x4b00;
   const int attack = state == 0x1500 || grab, recovery = state == 0x6b00 || state == 0x6c00;
   if (!m || mirror > 1 || h(p + 0x424) || p[0x2f6] != 1 || p[0x2f7] || m->blend_frames != 10 ||
       m->flags != 2u * mirror || (!attack && !recovery))
     return 0;
   if (o) {
     if (v->direct_request || v->request_key != &m->pending_sound ||
-        !gh_actor_motion_matches_enemy_call(e, m, 2, attack ? 1 : 0, 0) || o->model != model ||
+        !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || o->model != model ||
         o->resource != r || o->resource_bytes != e->resource.file_extent ||
         o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->bank != 1 ||
         o->program != (int16_t)base || o->source_bank != (base == 17 ? 0u : 1u) ||
@@ -159,7 +159,7 @@ static int r506_family_voice(const struct voice *v, const gh_sequence_sound_proo
     if (h(record + 2) != (base == 17 ? 0xaau : base) || w(record + 4))
       return 0;
     if (grab) {
-      if (mirror || m->motion.offset != w(r + 0x7cc) ||
+      if ((mirror && dep != 0x213) || m->motion.offset != w(r + 0x7cc) ||
           (m->sequence_offset != w(r + 0x7d0) && m->sequence_offset != w(r + 0x7d4)))
         return 0;
       return (base == 6 && o->record_index == 0 && h(record) == 6 && w(record + 8) == 1) ||
@@ -198,7 +198,7 @@ static int r506_family_voice(const struct voice *v, const gh_sequence_sound_proo
       &s->enemy->entry != e || s->runtime.entry != e || s->runtime.motion != m ||
       s->substate67_stage != 109 || v->request_key != &s->reaction_sound ||
       s->reaction_sound.model != model || s->reaction_sound.bank != 1 ||
-      s->reaction_sound.program != (int16_t)base || !gh_actor_motion_matches_enemy_call(e, m, 2, 0, 0) ||
+      s->reaction_sound.program != (int16_t)base || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
       !(h(p + 0x3ac) & 3u) || w(p + 0x5f0) ||
       !((state == 0x6b00 && s->pending_ai_pc == 0x23b968 && s->substate67_phase == 0x6b) ||
         (state == 0x6c00 && s->pending_ai_pc == 0x23c620 && s->substate67_phase == 0x6c)))

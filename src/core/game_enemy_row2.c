@@ -400,8 +400,11 @@ int gh_enemy205_is_r204_entry(const gh_enemy_request *request,uint16_t room)
  };
  for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);++i)
   if(request->entry_number==rows[i].stamp)
-   return request->dependency_kind==rows[i].dependency&&request->flags==rows[i].flags&&
-      request->dependency_flags==rows[i].dependency_flags;
+    return request->dependency_kind == rows[i].dependency &&
+           /* Original2736F8 commits this same mask to the live room EMS row.
+       * A later SetEm/checkpoint may recreate the already-consumed placement. */
+           (request->flags == rows[i].flags || request->flags == (rows[i].flags & 0xefff7fffu)) &&
+           request->dependency_flags == rows[i].dependency_flags;
  return 0;
 }
 

@@ -232,10 +232,16 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  /* C90 starts with CD and 29. Its later CORE46 footsteps use the
   * player's surface and costume selected before the first audio attempt. */
  unsigned expected=h(record+2);
- if(release_steps&&expected==0x46){
+ /*Keep the literal SEQ program and its original PL00 normalization
+  *distinct:39F4 frame87 authors4A, which is54 on captured surface4. */
+ if(release_steps&&(expected==0x46||expected==0x4a)){
     if(!s->b.save_binding_known||(s->b.save.bytes&&s->b.save.size<=0xae))return 0;
     const unsigned costume=s->b.save.bytes?s->b.save.bytes[0xae]:0;
-    expected=costume==4||costume==5?0x109:surface(r->sequence_surface,player_walk_surface,expected);
+    const unsigned running = expected == 0x4a;
+    static const unsigned run[4] = {0x4b, 0x57, 0x54, 0x4e};
+    expected = costume == 4 || costume == 5
+                   ? (running ? 0x10b : 0x109)
+                   : surface(r->sequence_surface, running ? run : player_walk_surface, expected);
  }
  if(literal_core_origin&&(r->part||r->bank||r->program!=(int16_t)expected||
     h(record+4)||record[6]||w(record+8)))return 0;

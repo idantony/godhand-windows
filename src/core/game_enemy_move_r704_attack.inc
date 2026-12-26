@@ -19,7 +19,8 @@ int gh_enemy_r704_effect_source(const gh_actor_model *m, const gh_effect_create_
          s->runtime.motion == &s->enemy->motion.motion && s->runtime.motion == m->motion_owner &&
          (s->pending_ai_pc == 0x22a258 || s->pending_ai_pc == 0x229d08 || s->pending_ai_pc == 0x247b18 || s->pending_ai_pc == 0x22fae0 ||
           (s->pending_ai_pc==0x21a538&&gh_r704_braced_melee_effect_record(m)) ||
-          (s->pending_ai_pc==0x25e790&&gh_r704_hold_death_effect_record(m))) && c == &s->death_effect_create &&
+          (s->pending_ai_pc==0x25e790&&gh_r704_hold_death_effect_record(m)) ||
+          (s->pending_ai_pc==0x2269f0&&gh_r704_ranged23_effect_record(m))) && c == &s->death_effect_create &&
          !s->death_effect_cursor && q && q->actor == &s->runtime.entry->object.view && q->bank == 0xbd &&
          q->index == r[8] && !q->mode && q->selector == -1;
 }

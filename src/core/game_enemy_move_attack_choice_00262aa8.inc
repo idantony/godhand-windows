@@ -298,7 +298,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r704_em65_grab_owner(s,p) || r701_walk_return_owner(s, p) || stage7_sidestep_choice_owner(s, p) ||
         (s->pending_ai_pc==0x229268&&s->substate67_stage==216&&r203_em08_guard_clip(s,p)&&
          (half(p+0x3ac)&0x10u)&&completed_interval_sample(s->runtime.motion,p,1)) ||
-        r704_retreat9e_choice_owner(s,p) ||
+        r704_ranged_choice_owner(s,p) || r704_retreat9e_choice_owner(s,p) ||
         original_em65_attack_owner(s,p,1) ||
         r703_em1f_choice_owner(s, p) || r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||

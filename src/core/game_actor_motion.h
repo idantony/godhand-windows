@@ -69,6 +69,7 @@ int gh_actor_motion_r203_em1c_binding(const gh_actor_motion_bindings *);
 int gh_actor_motion_r203_em08_binding(const gh_actor_motion_bindings *);
 int gh_actor_motion_r203_em08_owner(const gh_actor_motion_bindings *);
 int gh_actor_motion_r203_em0b_binding(const gh_actor_motion_bindings *);
+unsigned gh_r501_deck_walk_row(const gh_actor_motion_bindings *,unsigned *sequence);
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t motion,
  size_t raw_a2_candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags);
 /* 23F118 divides the unsigned serial by three before the 41C call. */

@@ -1,4 +1,5 @@
 #include "game_room_death.h"
+#include "game_effect_create.h"
 #include "game_collision_pair_shapes.h"
 #include <string.h>
 
@@ -44,6 +45,13 @@ static gh_room_pool_status retire(gh_room_death_pass *pass,gh_scene_meshes *mesh
   if(index==scroll->count||position(dynamic,handle)!=dynamic->count||
      !actor||actor[0x2b1]!=1||!mesh->node_handle||!mesh->node)
    return block(pass,handle,0x31a018);
+  if (meshes->work && meshes->work->room == 0x501 && actor[0x2fd] == 80 && pass->effects) {
+    const gh_scene_mesh_object *registered = NULL;
+    gh_title_player_view view;
+    if (gh_scene_meshes_registered_root(meshes, handle, &registered, &view) || registered != mesh ||
+        gh_effect_r501_ship_release_scroll_borrows(pass->effects, meshes, handle, &view))
+      return block(pass, handle, 0x305b90);
+  }
   erase(&pools->vectors[1],index);
   if(optional<other->count)erase(&pools->vectors[2],optional);
   pass->retiring_handle=handle;

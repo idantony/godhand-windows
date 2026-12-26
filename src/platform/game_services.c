@@ -1913,6 +1913,18 @@ static gh_effect_status create_model_emitter(void *context,const gh_esp14_nested
   gh_effect_status status=gh_effect_create_nested_begin_002f1d3c(call,&request->request,
    request->group_74,request->config_40,request->config_48);
   if(status)return status;
+  if (request->request.bank == 0xbd && request->request.index == 2) {
+    gh_effect_esp_view parent;
+    if (request->group_74 != 1 || request->config_40 != 0x3f800000u ||
+        gh_effect_create_esp_at(&s->effects, slot->instance.slot, &parent) ||
+        parent.serial != slot->instance.serial || parent.type != 0x14 || !parent.payload ||
+        parent.payload[0x23a] != 0xbd || parent.payload[0x23b] || parent.payload[0x23c] != 2 ||
+        parent.payload[0x23d] || !gh_effect_registered_object_esp_is_bound(&s->effects, &parent))
+      return GH_EFFECT_UNSUPPORTED;
+    call->configuration_r704_projectile = 1;
+    call->configuration_r704_projectile_parent_slot_plus_one = slot->instance.slot + 1;
+    call->configuration_r704_projectile_parent_serial = parent.serial;
+  }
  }
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
   .random=&s->b.init->random,.model=model};
@@ -17577,7 +17589,7 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
         call->request.mode==-1&&call->request.selector==-1&&!call->configuration_positioned_yaw&&
         (gh_om410_r801_break_factory(model)==&s->om_factory ||
          gh_om42e_r703_break_factory(model)==&s->om_factory))&&
-      !gh_om_r202_dagger_impact_request(model,call)&&!heavy_hit_effect_request(s,model,call)))
+      !gh_om_r202_dagger_impact_request(model,call)&&!gh_om3be_r704_impact_request(model,call)&&!heavy_hit_effect_request(s,model,call)))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
      .random=&s->b.init->random,.model=model,.atan_coeff=s->b.camera_envelope->atan_coeff};

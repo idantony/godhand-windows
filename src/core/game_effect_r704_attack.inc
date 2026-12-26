@@ -14,6 +14,7 @@ static int r704_knockdown_birth(const gh_actor_model *m, const gh_title_player_v
 
 static unsigned r704_fx_count(unsigned member)
 {
+  if(member==1||member==5||member==0x22)return 7;
   if(member==0x2b)return 3;
   if(member==0x1e)return 25;
   if (member == 0x6)
@@ -60,6 +61,18 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
     h *= UINT64_C(1099511628211);
   }
   static const uint64_t rows2b[]={UINT64_C(0xC1A716D6A53A5DDF),UINT64_C(0xD044347CBEA1B72F),UINT64_C(0xB19C85CF950DDF17)};
+  static const uint64_t rows01[] = {UINT64_C(0x6BEED85BCC8E9009), UINT64_C(0xE28CD6F0D8BAD892),
+                                    UINT64_C(0xCBEE5834F366710C), UINT64_C(0x967524BAC2A54677),
+                                    UINT64_C(0xB3DD140CBA222D60), UINT64_C(0xC733E16F766C1692),
+                                    UINT64_C(0xA277479E2282D8D2)};
+  static const uint64_t rows05[] = {UINT64_C(0x97674B85914C4D99), UINT64_C(0x5CA6971E8B875472),
+                                    UINT64_C(0x413BB085C2F412B4), UINT64_C(0x5C9D511303B34BD1),
+                                    UINT64_C(0x81370F9027A9C85F), UINT64_C(0xDCD6645C56C25AC2),
+                                    UINT64_C(0xB9F37B69C95B3152)};
+  static const uint64_t rows22[] = {UINT64_C(0x78B5B2A95017578A), UINT64_C(0x20C3376A7E022075),
+                                    UINT64_C(0xFB76F1E585A05CCC), UINT64_C(0xFEDCE28EDD78E631),
+                                    UINT64_C(0xAE807D0D41A015F6), UINT64_C(0x5568E5DE5A2FE407),
+                                    UINT64_C(0xA0612412B59FBEF8)};
   static const uint64_t rows06[] = {UINT64_C(0xd98cd7e0a08d23d4), UINT64_C(0xdd2a68eb0989f712),
                                     UINT64_C(0xc99ab6a7eaf2cc65), UINT64_C(0xc9326fb83f52e960),
                                     UINT64_C(0xc7526831e266b942), UINT64_C(0xdeaed67d6e1f9552),
@@ -173,8 +186,11 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
       UINT64_C(0xdd30b1690289cb40)};
   if (member == 0x1e)
     return h == rows1e[index];
-  return h == (member == 0x2b   ? rows2b
-               : member == 0x6    ? rows06
+  return h == (member == 1      ? rows01
+               : member == 5    ? rows05
+               : member == 0x22 ? rows22
+               : member == 0x2b ? rows2b
+               : member == 0x6  ? rows06
                : member == 0x7  ? rows07
                : member == 0x8  ? rows08
                : member == 0xa  ? rows0a

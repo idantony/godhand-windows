@@ -1,6 +1,7 @@
 #ifndef GH_EFFECT_R704_ATTACK_H
 #define GH_EFFECT_R704_ATTACK_H
 #include "game_enemy_r704.h"
+#include "game_actor_motion_r704_ranged23.h"
 #include "game_actor_motion_r704_hold5e.h"
 #include "game_effect_create.h"
 #include <math.h>
@@ -140,8 +141,35 @@ static inline const uint8_t *gh_r704_hold_death_effect_record(const gh_actor_mod
              : NULL;
 }
 
+/*2269F0: normal37E8/37EC, heat37F0 and alternate38E8/38EC
+ *publish three different original groups. They share the native lifetime. */
+static inline const uint8_t *gh_r704_ranged23_effect_record(const gh_actor_model *model)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!m || !gh_r704_ranged_bound(m))
+    return NULL;
+  const uint8_t *p = model->root.bytes, *r = m->b.resource;
+  const size_t seq = m->sequence_offset, n = m->b.resource_bytes;
+  if (p[0x2f6] != 1 || (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 || !(p[0x410] & 0x80) || seq > n ||
+      n - seq < 32)
+    return NULL;
+  const unsigned member = m->motion.offset == gh_r704_fxword(r + 0x38e8) ? 0x22
+                          : seq == gh_r704_fxword(r + 0x37f0)            ? 5
+                                                                         : 1;
+  const uint8_t *s = r + seq;
+  const size_t at = s[0x14] + 256u * s[0x15];
+  const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0xbd, (uint8_t)member, 255, 7, 0};
+  return !memcmp(s, "SEQ\0", 4) && s[0x1c] == 1 && s[0x16] == 1 && !s[0x17] && at >= 32 && at <= n - seq &&
+                 n - seq - at >= 12 && !memcmp(s + at, literal, 12) &&
+                 gh_r704_fxword(p + 0x3b0) == (0xbdu | (member << 8)) && !gh_r704_fxword(p + 0x3b4) &&
+                 gh_r704_fxword(p + 0x3b8) == 0x7ffu
+             ? s + at
+             : NULL;
+}
+
 static inline const uint8_t *gh_r704_effect_record(const gh_actor_model *model)
 {
+  const uint8_t *ranged23=gh_r704_ranged23_effect_record(model);if(ranged23)return ranged23;
   const uint8_t *hold_death=gh_r704_hold_death_effect_record(model);if(hold_death)return hold_death;
   if (gh_enemy_r704_model(model) && model->motion_owner) {
     const gh_enemy_entry *e = model->enemy_entry;

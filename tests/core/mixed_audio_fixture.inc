@@ -317,10 +317,12 @@ static void verify_mixed_audio(gh_disc*disc,gh_enemy_actor*a,const uint8_t*elf,s
         const unsigned row = dep == 0x20e ? 0x2fbc + 8 * i : 0x2fa4 + 8 * i,
                        state = six_c ? 0x6c00 : 0x6b00;
         MIXED_RESTORE();
-        mixed_audio_case(&rig, &b, row, state, 10, 0, 0, 150);
+        /* The R506 6B and 6C calls at 23C348 and 23D138 pass t1=0. */
+        mixed_audio_case(&rig, &b, row, state, 10, 1, 0, 150);
+        C(a->motion.motion.original_call.release_previous);
         cases++;
         MIXED_RESTORE();
-        cases += (unsigned)mixed_audio_cue(&rig, &b, row, state, 0, elf, elf_bytes);
+        cases += (unsigned)mixed_audio_cue(&rig, &b, row, state, 1, elf, elf_bytes);
       }
     if (dep == 0x20e) {
       static const unsigned rows[] = {0x830, 0x838, 0x840, 0x85c, 0x864},

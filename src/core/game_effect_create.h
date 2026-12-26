@@ -20,6 +20,7 @@ typedef struct {gh_effect_release_bindings storage;const gh_boot_work *work;
  gh_object_source_witness source; /* optional witness captured by the original holder acquisition */
  gh_effect_event_actor_resolve event_actor;void *event_actor_context;
  const float *atan_coeff;} gh_effect_create_bindings;
+struct gh_scene_meshes;struct gh_effect_emitter_view;
 typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_request request;
  gh_effect_view est;uint32_t stage,row,count,slot,serial,frontier,config_flags;gh_game_mt *random_identity;int original_return;
  const gh_actor_model *configuration_model; /* borrowed SAME original sequence owner across retry */
@@ -33,8 +34,19 @@ typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_req
      const gh_game_effects *configuration_esp10_parent;
      uint32_t configuration_esp10_parent_slot, configuration_esp10_parent_serial;
    };
+   /* A call has one resolver. Preserve its borrow across a suspended
+    * row without enlarging every embedded effect call. */
+   struct {
+     const struct gh_scene_meshes *configuration_r501_meshes;
+     uint32_t configuration_r501_mesh_handle;
+   };
+   struct {
+     uint32_t configuration_r704_projectile_parent_slot_plus_one;
+     uint32_t configuration_r704_projectile_parent_serial;
+   };
  };
  uint8_t active,complete,configuration_305e88,configuration_2fa158,configuration_nested_group;
+ uint8_t configuration_r501_ship,configuration_r704_projectile;
  uint32_t configuration_nested_scale,configuration_nested_flags;
  uint8_t configuration_scale_explicit;
  const float *configuration_positioned_atan_coeff;
@@ -47,6 +59,17 @@ typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_req
 gh_effect_status gh_effect_create_ev07_nested_002effec(gh_effect_create_call *,uint32_t tag,const float position[3],
  const float rotation[3],const float color[4],float scale);
 gh_effect_status gh_effect_create_begin(gh_effect_create_call *,const gh_effect_create_request *);
+struct gh_scene_meshes;
+struct gh_effect_emitter_view;
+gh_effect_status gh_effect_create_r501_ship_parts_begin_00306900(gh_effect_create_call *,
+                                                                 const struct gh_scene_meshes *, uint32_t,
+                                                                 const gh_title_player_view *,
+                                                                 const float[3]);
+int gh_effect_r501_ship_root_emitter_is_bound(const gh_game_effects *,
+                                              const struct gh_effect_emitter_view *);
+gh_effect_status gh_effect_r501_ship_release_scroll_borrows(gh_game_effects *,
+                                                            const struct gh_scene_meshes *, uint32_t,
+                                                            const gh_title_player_view *);
 /* Explicit host companion for original 1AA000's actor-pointer selector. */
 #define GH_EFFECT_SELECTOR_OM359 INT32_MIN
 gh_effect_status gh_effect_create_r201_om359_begin(gh_effect_create_call *,const gh_actor_model *,unsigned index);
@@ -182,7 +205,7 @@ gh_effect_status gh_effect_create_player_impact_begin_00306838(gh_effect_create_
 gh_effect_status gh_effect_create_event_cut_begin_002fa158(gh_effect_create_call *,uint32_t cut);
 gh_effect_status gh_effect_event_cut_present_002fa128(const gh_game_effects *,uint32_t cut,int *present);
 gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call *,const gh_effect_create_bindings *);
-typedef struct {gh_effect_view record;const gh_title_player_view *actor,*selector;
+typedef struct gh_effect_emitter_view {gh_effect_view record;const gh_title_player_view *actor,*selector;
  const gh_actor_model *model;const gh_actor_part *part;uint32_t serial;
  uint8_t initialized,draw_padding215_known;
  /* SAME creator-owned slot, for the original per-frame consumer. Never a
@@ -258,9 +281,11 @@ typedef struct {gh_effect_view record,texture,secondary_texture;const gh_title_p
  uint8_t *payload;size_t payload_size;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t initialized,type;struct gh_effects_frame_globals *globals;gh_game_scene_tables *scene_actors;int32_t parent_emitter,previous,next;uint32_t parent_serial;/* Snapshot of known300458-zeroed source218, not a removedtoken test. */uint8_t target120_known_null;gh_effect_retired_actor retired_actor;uint64_t creator_identity;} gh_effect_esp_view;
 /* Retained canonical creator provenance remains valid after emitter detach. */
 int gh_effect_registered_object_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_r506_37a_bank_release_is_bound(const gh_game_effects *,gh_effect_view);
 int gh_effect_event_shake18_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_r200_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_weapon_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_r501_ship_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_event_attached_child_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
