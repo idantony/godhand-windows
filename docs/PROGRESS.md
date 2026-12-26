@@ -5,6 +5,63 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="tower-retry"></a>
+## R700 trap death and retry / R700 陷阱死亡与续关
+
+Two assisted CPU runs on `2f409c1b` started at R200 with both towers
+at 200 HP. The player broke the first tower, defeated EM76, attacked
+the second tower and fell into the trap. A mapped Cross input selected
+Retry. The game reloaded R700 with 100 player HP and a new second tower
+at 200 HP. After the tower broke, Circle at Area 13 activated the lift.
+Both runs continued through R801 and the ending, then returned to R100.
+The optional reward chest stayed closed.
+
+在 `2f409c1b` 上，两次辅助回放都从 R200 出发。R700 两座塔的初始耐久各为
+200。玩家打破第一座塔、击倒首领 EM76，攻击第二座塔时掉进陷阱死亡。
+脚本输入叉键选择重试，R700 重载后玩家恢复 100 点血，第二座塔重新生成，
+耐久恢复到 200。塔破坏后，在 13 号区域按圆圈键启动升降装置。两次都到达
+R801，经过结局回到 R100。这条路线没有打开可选奖励宝箱。
+
+| Check / 检查项 | Both runs / 两次结果 |
+| --- | --- |
+| Retry request and continue count 0 → 1 / 请求重试、续关次数从 0 变为 1 | 48,270 → 48,271 |
+| Same-room states 5 → 3 → 4 / 同房间卸载、重载、恢复操作 | 48,302 → 48,320 → 48,349 |
+| Entered R702 and returned to R100 / 进入 R702、回到 R100 | 49,473 → 67,002 |
+| Identical scheduler, roster and enemy records / 完全一致的调度、敌人列表和单体记录 | 73,500 / 72,851 / 180,998 |
+| Room visits and successful door interactions / 进房次数与成功的门交互 | 81 / 31 |
+| Matched sound-exit polls / 一致的离场声音轮询 | 821 / 821 |
+
+Both tests stopped at the tick limit with R100 running. They used scripted
+inputs, positioning, HP edits including EM76 from 2,500 to 1 HP, player
+protection, AI holds, 28 room resets, ship setup, forced transition requests,
+disabled triggers and mechanical arms, and event and credits skip requests.
+The harness skipped six sound requests and one evade effect in R203.
+The sound-exit schedule was shared. These comparisons cover game state.
+They cannot establish ordinary completion or continuous audio and video.
+
+两次测试都在 R100 运行时达到帧数上限。脚本使用预设输入、定位、血量修改
+（含 EM76 从 2,500 降至 1）、玩家保护、限制敌人行动、28 次房间重置、船战
+初始设置和强制转场请求，关闭部分触发区域与机械臂，并请求跳过部分过场和
+片尾。R203 跳过了 6 次声音请求和 1 次闪避特效。两次使用相同的离场声音轮询
+时间表。对比范围限于游戏状态，普通操作通关和连续音画仍待验证。
+
+A separate hidden Windows D3D11 run rendered the retry prompt and the
+resumed encounter. Its recorded scheduler state matched the CPU replay
+from local tick 719 through 4,972, including the lift input. The comparison
+used all recorded fields and 26 shared sound-exit polls. Captures showed
+that the tower can obscure the view. The test did not compare pixels.
+
+另一次 Windows D3D11 隐藏窗口实测渲染了续关提示和恢复后的战斗。短路线的
+第 719 至 4,972 帧，包含启动升降装置的输入，调度记录的所有字段均与无画面
+回放一致。两端共用 26 次离场声音轮询。截图中塔身有时遮挡视野，未做逐像素
+比对。
+
+On `62a8d300`, 587 native tests and 12 Windows build targets passed.
+The porting skill passed 176 tests.
+
+在 `62a8d300` 上，587 项原生测试和 12 个 Windows 构建目标通过。
+移植技能的 176 项测试也已通过。
+
 <a id="tower-exit"></a>
 ## R700 tower encounter and lift / R700 塔楼战与升降出口
 

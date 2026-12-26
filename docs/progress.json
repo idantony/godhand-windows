@@ -2,6 +2,174 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-26",
+    "native_receipt_created_utc": "2026-12-26T10:57:48.380010+00:00",
+    "full_verification_source": "62a8d30020009abfd0db6469fd868bf5b3b03c22",
+    "replay_source": "2f409c1b7687c7f351427ad61f956880dea66b3f",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two assisted CPU replays with original tower HP and a trap retry on the same recorded sound-exit schedule. Ordinary completion and continuous Windows picture and audio remain unverified.",
+    "assisted_route": {
+      "start": "R200",
+      "final_room": "R100",
+      "runs": 2,
+      "ticks": 73500,
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "matching_room_visits": 81,
+      "frame_exact": false,
+      "termination": "Running at tick cap, probe_complete=false",
+      "premarked_room_rows": 0,
+      "door_callbacks": 31,
+      "rejected_or_missing_door_callbacks": [],
+      "bypassed_modules": [],
+      "room_flag_writes": 0,
+      "forced_reinforcement_clears": [],
+      "consecutive_zero_hp": 65,
+      "room_resets": 28,
+      "boss_hp_reductions_by_run": [
+        [
+          {
+            "room": "R605",
+            "before": 1660,
+            "applied": 1,
+            "observed_tick": 41889,
+            "zero_tick": 41941
+          },
+          {
+            "room": "R703",
+            "before": 4000,
+            "applied": 1,
+            "observed_tick": 52159,
+            "zero_tick": 52413
+          },
+          {
+            "room": "R704",
+            "before": 4414,
+            "applied": 1,
+            "observed_tick": 55757,
+            "zero_tick": 55973
+          },
+          {
+            "room": "R804",
+            "before": 2732,
+            "applied": 1,
+            "observed_tick": 57378,
+            "zero_tick": 57687
+          }
+        ],
+        [
+          {
+            "room": "R605",
+            "before": 1660,
+            "applied": 1,
+            "observed_tick": 41889,
+            "zero_tick": 41941
+          },
+          {
+            "room": "R703",
+            "before": 4000,
+            "applied": 1,
+            "observed_tick": 52159,
+            "zero_tick": 52413
+          },
+          {
+            "room": "R704",
+            "before": 4414,
+            "applied": 1,
+            "observed_tick": 55757,
+            "zero_tick": 55973
+          },
+          {
+            "room": "R804",
+            "before": 2732,
+            "applied": 1,
+            "observed_tick": 57378,
+            "zero_tick": 57687
+          }
+        ]
+      ],
+      "matching_scheduler_records": 73500,
+      "matching_enemy_roster_records": 72851,
+      "matching_enemy_state_records": 180998,
+      "audio_exit_prefixes": [
+        821,
+        821
+      ],
+      "additional_observed_sound_waits": [
+        0,
+        0
+      ],
+      "legacy_control_markers": {
+        "LAB_CLEAR_802": 0,
+        "LAB_FACTORY_BOSS_CLEAR": 0,
+        "LAB_FACTORY_LAMPS": 0,
+        "LAB_SHORT_700": 0,
+        "LAB_SKIP_REQUEST": 4,
+        "LAB_SKIP_STAFF": 1
+      },
+      "assistance": "Checkpoint, scripted input and positioning, health edits, player protection, ship setup, forced transition requests, timing controls, AI holds, room resets, disabled triggers and mechanical arms, six R203 sound requests and one evade effect skipped, event and credits skip requests.",
+      "r700": {
+        "tower_hp_edits": 0,
+        "tower_initial_hp": [
+          200,
+          200
+        ],
+        "tower_attack_requests": 14,
+        "boss_hp_before": 2500,
+        "boss_hp_applied": 1,
+        "exit_area": 13,
+        "exit_button": "Circle",
+        "next_room": "R702",
+        "next_room_tick": 49473,
+        "opened_reward_chest": false,
+        "retry": {
+          "room": 1792,
+          "request_tick": 48270,
+          "input_tick": 48271,
+          "continue_tick": 48271,
+          "continue_before": 0,
+          "continue_after": 1,
+          "reload_states": [
+            [
+              5,
+              48302
+            ],
+            [
+              3,
+              48320
+            ],
+            [
+              4,
+              48349
+            ]
+          ],
+          "restored_hp": 100
+        }
+      },
+      "return_to_r100_tick": 67002
+    },
+    "focused_checks": {
+      "skill_tests_passed": 176,
+      "windows_retry": {
+        "scope": "Separate assisted D3D11 test on an earlier development build. Compared recorded scheduler fields only.",
+        "matched_ticks": 4254,
+        "matched_sound_exit_polls": 26,
+        "start": 719,
+        "end": 4972,
+        "ignored_fields": []
+      }
+    }
+  },
+  "milestone_58657f4b": {
+    "date": "2026-12-26",
     "native_receipt_created_utc": "2026-12-26T09:30:57.343335+00:00",
     "full_verification_source": "58657f4beed722e009f6a0e0464f37f1585fd3b4",
     "replay_source": "58657f4beed722e009f6a0e0464f37f1585fd3b4",
