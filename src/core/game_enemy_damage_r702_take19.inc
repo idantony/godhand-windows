@@ -323,7 +323,7 @@ static int r701_em2a_wait_navigation19(const gh_enemy_actor *enemy, const uint8_
       m->flags || !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
     return 0;
   unsigned row = 0;
-  const unsigned rows[] = {0x3fc, 0x404, 0x648, 0x650, 0x658, 0x660, 0x66c, 0x674, 0x67c, 0x684, 0x7b4};
+  const unsigned rows[] = {0x3c4, 0x3fc, 0x404, 0x648, 0x650, 0x658, 0x660, 0x66c, 0x674, 0x67c, 0x684, 0x7b4};
   for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); ++i) {
     unsigned blend = rows[i] == 0x3fc ? 0 : (rows[i] == 0x67c || rows[i] == 0x684) ? 5 : 10;
     if (m->blend_frames == blend && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, rows[i])) {
@@ -347,7 +347,13 @@ static int r701_em2a_wait_navigation19(const gh_enemy_actor *enemy, const uint8_
     return phase <= 3 && !variant && word(p + 0x16c4) == 6 &&
            (row == 0x648 || row == 0x650 || row == 0x404 || row == 0x7b4);
   if (!state)
-    return !variant && phase <= 3 && (row == 0x648 || row == 0x650);
+    return !variant && phase <= 3 &&
+           (row == 0x648 || row == 0x650 ||
+            /* Original completed3C4 C1 remains bound when its handler has
+       * already returned to idle, before the next navigation call. */
+            (row == 0x3c4 && !phase && p[0x436] && !(m->motion.flags & 1u) &&
+             number(p + 0x430) == (float)(m->motion.frames - 1) &&
+             m->sequence_time == (float)(m->motion.frames - 1)));
   if (state == 0x500 || state == 0x600 || state == 0x700)
     return phase == 1 && !variant && row == (state == 0x500 ? 0x650u : state == 0x600 ? 0x660u : 0x658u);
   if (state == 0x800)
@@ -1215,18 +1221,30 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
                                 (m->sequence_offset == word(m->b.resource + 0xc60) ||
                                  m->sequence_offset == word(m->b.resource + 0xc64)) &&
                                 (word(p + 0x16d0) & 0x846020u) == 0x800000u;
-    if (!gh_r702_19_incoming(enemy) || !records || !isfinite(m->sequence_time) ||
+    /* EM1D3C4's original SEQ1F0240 has zero interval records.
+     * The exact completed idle C1 still takes20A178 normally; a null
+     * interval pointer is the empty authored track, not missing ownership. */
+    const int r701_empty_idle =
+        r701_em2a_wait_navigation19(enemy, p) && !word(p + 0x2f4) &&
+        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3c4) && m->blend_frames == 10 &&
+        p[0x436] && !(m->motion.flags & 1u) && m->sequence_time == (float)(m->motion.frames - 1) &&
+        m->sequence_offset + 24 <= m->b.resource_bytes && !half(m->b.resource + m->sequence_offset + 18) &&
+        !count && !flags && !half(p + 0x3ac);
+    if (!gh_r702_19_incoming(enemy) || (!records && !r701_empty_idle) || !isfinite(m->sequence_time) ||
         !isfinite(m->sequence_window) || m->sequence_window < 0 ||
-        gh_actor_sequence_interval_mask(records, count, m->sequence_time, m->sequence_window) != flags ||
-        (flags & (r600_jump_take19_receiver(enemy)?0x08u:
-                  (r605_em11_melee19_receiver(enemy)&&flags==0x20u)||
-                  (word(p+0x2f4)==0x01014b00u&&r702_em25_far_grab_call(m)&&(flags&0x20u))?
-                    0x0cu:0x2cu)) || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
-        (word(p + 0x16d0) & (r805_angry_grab?0x046020u:0x846020u)) || (word(p + 0x16d4) & 0x04140040u) ||
-        !isfinite(number(p + 0x770)) || number(p + 0x770) > 0 || !isfinite(number(p + 0x54c)) ||
-        number(p + 0x54c) > 0 || !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0 ||
-        !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 || !isfinite(number(p + 0x17cc)) ||
-        number(p + 0x17cc) > 0)
+        (!r701_empty_idle &&
+         gh_actor_sequence_interval_mask(records, count, m->sequence_time, m->sequence_window) != flags) ||
+        (flags & (r600_jump_take19_receiver(enemy) ? 0x08u
+                  : (r605_em11_melee19_receiver(enemy) && flags == 0x20u) ||
+                          (word(p + 0x2f4) == 0x01014b00u && r702_em25_far_grab_call(m) && (flags & 0x20u))
+                      ? 0x0cu
+                      : 0x2cu)) ||
+        !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
+        (word(p + 0x16d0) & (r805_angry_grab ? 0x046020u : 0x846020u)) ||
+        (word(p + 0x16d4) & 0x04140040u) || !isfinite(number(p + 0x770)) || number(p + 0x770) > 0 ||
+        !isfinite(number(p + 0x54c)) || number(p + 0x54c) > 0 || !isfinite(number(p + 0x1734)) ||
+        number(p + 0x1734) > 0 || !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 ||
+        !isfinite(number(p + 0x17cc)) || number(p + 0x17cc) > 0)
       return stop(frontier, 0x20a394);
     /*20A348 may clear authored100 before20A4CC. No armor-forced100 arm
    * is admitted by this shortest real lethal path. Preview before mutation. */

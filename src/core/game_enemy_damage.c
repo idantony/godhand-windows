@@ -6415,16 +6415,24 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
   !isfinite(number(p+0x1740))||number(p+0x1740)>0||!isfinite(number(p+0x1734))||number(p+0x1734)>0)return 0;
  const unsigned state=word(p+0x2f4);
  if (b->dependency == 0x276) {
-   const unsigned mode = state & 65535u, phase = (state >> 16) & 255u;
-   if ((state >> 24) || !isfinite(number(p + 0x173c)) || number(p + 0x173c) > 0 ||
+   const unsigned mode = state & 65535u, phase = (state >> 16) & 255u, variant = state >> 24;
+   if (!isfinite(number(p + 0x173c)) || number(p + 0x173c) > 0 ||
        word(p + 0x16d0) & 0x2000u || word(p + 0x16d4) & 0x2000u)
      return 0;
-   return (!mode && phase <= 3) || (mode == 0x100 && phase <= 2) ||
-          ((mode == 0x6b00 || mode == 0x6c00) && phase <= 1) || (mode == 0x8a00 && phase <= 5) ||
+   return (!variant &&
+           ((!mode && phase <= 3) || (mode == 0x100 && phase <= 2) ||
+            ((mode == 0x6b00 || mode == 0x6c00) && phase <= 1) || (mode == 0x8a00 && phase <= 5))) ||
+          /* Original20A178 reads these ordinary live actions too.
+           *The high byte is the authored action variant, not an
+           *invalid-pointer flag:08 variant1 is the actual turn. */
+          ((mode == 0x500 || mode == 0x600 || mode == 0x700) && phase <= 1 && variant <= 1) ||
+          (mode == 0x800 && phase <= 2 && variant <= 1) || (mode == 0x900 && phase <= 2 && variant <= 2) ||
+          (mode == 0xa00 && phase <= 1 && variant <= 1) ||
+          ((mode == 0x1500 || mode == 0x1700 || mode == 0x4b00) && phase <= 1 && !variant) ||
           /*20A178 may Take again during the actual24DA80 front-hurt
           * clip. Retain the genuine2364 C1 and its live SEQ mask;
           * each accepted contact executes the original debit anew. */
-          (mode == 0x101 && phase == 1 && m->motion.offset == word(m->b.resource + 0x2364) &&
+          (mode == 0x101 && phase == 1 && !variant && m->motion.offset == word(m->b.resource + 0x2364) &&
            m->sequence_offset == word(m->b.resource + 0x2368) && m->blend_frames == 2);
  }
  /* R801 A9 uses its own 3D3C motion/sequence before taking a punch. */
@@ -7697,16 +7705,21 @@ static int registered_em0a_om307_contact(const gh_enemy_actor *enemy,
  const gh_enemy_entry *entry=&enemy->entry;
  const gh_actor_model *model=&entry->initialize.model.model;
  gh_title_player_view *target=NULL;const gh_title_player_view *published=NULL;
- if(!gh_enemy_entry_model_is_registered(model)||entry->request.object_kind!=0x202||
-    entry->request.dependency_kind!=0x20a||word(model->root.bytes+0x564)!=0x20a||
-    enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
-    entry->resource.kind!=0x202||!entry->resource.file_extent_known||
-    entry->resource.file_extent>entry->resource.size||
-    body->fallback||body->group!=2||body->state!=entry->b.init||
-    gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
-    gh_hitarea_object_last_hit_actor(body,&published)||published!=source||
-    half(body->bytes+0x46)!=0x53||word(body->bytes+0x4c)!=10||
-    word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
+ if (!gh_enemy_entry_model_is_registered(model) || entry->request.object_kind != 0x202 ||
+     /* The same native A-box also hits R100's original MD0 stamp20.
+     * Placement does not replace the OMS producer/registry checks below. */
+     !((entry->request.dependency_kind == 0x20a && word(model->root.bytes + 0x564) == 0x20a) ||
+       (r100_stamp20(enemy, model->root.bytes) && entry->request.dependency_kind == 0x200 &&
+        entry->request.entry_number == 20 && !entry->request.appearance &&
+        gh_enemy_entry_model_is_default_counter(model))) ||
+     enemy->motion.motion.b.model != model || enemy->motion.motion.b.resource != entry->resource.bytes ||
+     entry->resource.kind != 0x202 || !entry->resource.file_extent_known ||
+     entry->resource.file_extent > entry->resource.size || body->fallback || body->group != 2 ||
+     body->state != entry->b.init || gh_hitarea_object_actor(body, &target) ||
+     target != &entry->object.view || gh_hitarea_object_last_hit_actor(body, &published) ||
+     published != source || half(body->bytes + 0x46) != 0x53 || word(body->bytes + 0x4c) != 10 ||
+     word(body->bytes + 0x40) != UINT32_MAX || half(body->bytes + 0x44) || word(body->bytes + 0x60) != 3)
+   return 0;
  const gh_room_pools *pools=entry->b.pools;
  if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
  for(size_t i=0;i<pools->object_slots;i++){
@@ -8633,6 +8646,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             __LINE__,call,entry,body,source,player,rank);
     const int registered_om307=effect==0x53&&registered_em0a_om307_contact(enemy,body,source);
     const int om307=effect==0x53&&(registered_om307||r100_om307_contact(enemy,body,source));
+    const int om_md0=registered_om307&&r100_stamp20(enemy,p)&&entry->request.dependency_kind==0x200&&
+        gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
     const int om_fall_retake=om307&&rank==1&&registered_om307_fall_retake(enemy,call,registered_om307);
     /* SAME registered zero-power scenery source proof used by the existing
      * impact service; the current counter branch is certified separately. */
@@ -8655,16 +8670,18 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
      * previous loss before admitting that second hit. */
     const int om_registered_repeat=word(p+0x2f4)==0x00030a01u&&om_behavior==0x04210002u&&
         word(p+0x17b4)==10&&word(p+0x17ac)==half(p+0x54a)+10u&&!word(p+0x54c);
-    const int om_registered_lethal=registered_om307&&!call->phase&&
-        (int16_t)half(p+0x54a)>0&&half(p+0x54a)<=power&&
-        ((word(p+0x2f4)==0x00010101u&&om_behavior==0x04200082u)||om_registered_repeat)&&
-        word(p+0x16d4)==0x08000000u&&!half(p+0x3ac)&&
-        number(p+0x1740)<=0&&number(p+0x1734)<=0&&number(p+0x770)<=0&&
+    const int om_registered_lethal =
+        registered_om307 && !call->phase && (int16_t)half(p + 0x54a) > 0 && half(p + 0x54a) <= power &&
+        ((word(p + 0x2f4) == 0x00010101u && om_behavior == 0x04200082u) || om_registered_repeat ||
+         (om_md0 && word(p + 0x2f4) == 0x00011500u && om_behavior == 0x04200002u)) &&
+        (word(p + 0x16d4) == 0x08000000u || (om_md0 && word(p + 0x16d4) == 0x08000400u)) &&
+        (!half(p + 0x3ac) || (om_md0 && half(p + 0x3ac) == 0x50u)) && number(p + 0x1740) <= 0 &&
+        number(p + 0x1734) <= 0 && number(p + 0x770) <= 0 &&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
     const int om_registered_lethal_done=registered_om307&&call->phase>=5&&call->phase<=12&&call->reacted&&
         call->effect==0x53&&!half(p+0x54a)&&word(p+0x2f4)==0x0a01u&&
         word(p+0x17ac)>0&&word(p+0x17ac)<=power&&word(p+0x17b4)==10&&
-        word(p+0x54c)==0x40400000u&&(om_behavior==0x04200082u||om_behavior==0x04210002u)&&
+        word(p+0x54c)==0x40400000u&&(om_behavior==0x04200082u||om_behavior==0x04210002u||(om_md0&&om_behavior==0x04200002u))&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
     if(effect==0x53&&(!om307||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
@@ -8672,7 +8689,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
        (!registered_om307&&word(p+0x16d4)!=0x08000000u)||
        (registered_om307&&((om_behavior&0x80e020u)||(word(p+0x16d4)&0x80040u)||
           ((int16_t)half(p+0x54a)<=0&&!om_registered_lethal_done&&!om_fall_retake)||
-          (!call->phase&&half(p+0x54a)<=power&&!om_registered_lethal&&!om_fall_retake)||p[0x17bc]||p[0x17bd]>1))||
+          (!call->phase&&half(p+0x54a)<=power&&!om_registered_lethal&&!om_fall_retake)||
+          (!om_md0&&p[0x17bc])||(om_md0&&p[0x17bc]>1)||p[0x17bd]>1))||
        (!om_fall_retake&&((half(p+0x3ac)&0x12cu)||(om_a01_dead_take&&half(p+0x3ac)))))){
 #ifdef GH_NATIVE_STARTUP_QA
         gh_title_player_view *qa_owner=NULL;const gh_title_player_view *qa_source=NULL;
@@ -11613,8 +11631,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
            (call->phase<3?half(p+0x54a)<=damage:(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+damage||word(p+0x17b4)!=damage)))return stop(frontier,0x20a178);
     }
-    const int em76_combo19=effect==0x19&&rank==1&&word(p+0x564)==0x276&&
-        source==player&&late_square_take(enemy,player);
+    /* Original selector2 pressure starts at rank2 (20A7D0);
+     *20CD00/20D574 below use the real rank for their separate probes.
+     *The equipped Give19 producer and shared own-C1 receipt are unchanged. */
+    const int em76_combo19 = effect == 0x19 && rank >= 1 && rank <= 5 && word(p + 0x564) == 0x276 &&
+                             source == player && late_square_take(enemy, player);
     const int combo19=(standing_take&&effect==0x19)||attached19||em76_combo19;
     const int command7=standing_take&&effect==0x22;
     const int radial=standing_take&&effect==0x1c;

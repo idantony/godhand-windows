@@ -1,4 +1,5 @@
 #include "../../src/core/game_cockpit.c"
+#include "../../src/core/id_jobs.h"
 #include "../../src/platform/disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -92,6 +93,24 @@ static void middle_case(gh_game_cockpit *c, gh_id_state *manager, gh_boot_work *
     c->middle_boss_names[0].source.bytes == expected.source.bytes &&
     c->middle_boss_names[0].source.offset == expected.source.offset &&
     c->middle_boss_names[0].source.size == expected.source.size);
+  /* Exercise 2AAEF0 with the selected 13F558 job and the original resource view. */
+  gh_id_base *widget = base(c, 0x1e90);
+  gh_id_entry *job = NULL;
+  T(widget && !work(c, 0x1e90, 1, 0, &job) && job);
+  gh_id_entry name = *job;
+  name.draw_scale_x = name.draw_scale_y = 1;
+  gh_id_texture_quad quad;
+  T(gh_id_texture_quad_prepare(manager, widget, &name, &quad) == GH_ID_OK);
+  T(quad.texture.source.bytes == expected.source.bytes && quad.texture.source.size == expected.source.size);
+  ++name.texture.offset;
+  T(gh_id_texture_quad_prepare(manager, widget, &name, &quad) == GH_ID_UNSUPPORTED);
+  name.texture = job->texture;
+  --name.texture.size;
+  T(gh_id_texture_quad_prepare(manager, widget, &name, &quad) == GH_ID_UNSUPPORTED);
+  gh_id_texture other = {0};
+  T(!gh_id_texture_open(manager, 0xd, 1, &other));
+  name.texture = other.source;
+  T(gh_id_texture_quad_prepare(manager, widget, &name, &quad) == GH_ID_UNSUPPORTED);
   T(u32(c->fields + 0x2198) == (kind == 0x276 ? 0x3f420c4au : 0x3f200000u) && u32(c->fields + 0x219c) == top &&
     u32(c->fields + 0x21a0) == (kind == 0x276 ? 0x3f500000u : 0x3f300000u) && u32(c->fields + 0x21a4) == bottom);
   /* Exercise the actual writer and ID layout for longer than s4140.

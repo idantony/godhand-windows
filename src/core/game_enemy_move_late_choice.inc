@@ -23,6 +23,21 @@ static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t 
     return 0;
   if (p[0x2f6])
     return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x23e8);
+  /*21F948's2705D8 return publishes6C while the original15 C1
+   *still holds its terminal sample.23C620 replaces it only on entry. */
+  const gh_actor_motion *attack = s->runtime.motion;
+  if (s->pending_ai_pc == 0x23c620 && !p[0x17c3] &&
+      ((completed_registered_motion_call(s, 0, 10, 0) &&
+        bound_attack_pair(s, (const uint16_t[]){0x22bc, 0x22c8, 0x22d4, 0x2310, 0x2318, 0x22ec, 0x2324},
+                          7)) ||
+       (completed_registered_motion_call(s, 0, 3, 0) &&
+        bound_attack_pair(s, (const uint16_t[]){0x22ec, 0x2324}, 2))) &&
+      !(attack->motion.flags & 1u) && p[0x436] == 1 && !attack->step_stage && !attack->sequence_stage &&
+      !attack->sequence_pending && attack->motion.frames > 0 &&
+      attack->sequence_time == attack->motion.frames - 1.0f && isfinite(attack->sequence_window) &&
+      attack->sequence_window > 0 && attack->sequence_window <= attack->motion.frames &&
+      number(word(p + 0x430)) == attack->sequence_time && !memcmp(p + 0x41c, &attack->sequence_time, 4))
+    return 1;
   /*2371DC..1F0: the real53 hold's terminal240C sample publishes6C.
    *The existing C1 remains bound until23C620 selects the fixed23E8 pair.*/
   const gh_actor_motion *held = s->runtime.motion;
@@ -55,6 +70,80 @@ static int r700_native_boss_combat_owner(const gh_enemy202_move *s, const uint8_
          !word(p + 0x6f0) && !s->runtime.timers->held && !s->runtime.timers->loose;
 }
 /* Native276 Give19 receipt survives replacement of its predecessor C1. */
+/*435940/435B40[276-200] ->2144D8/214684. Retain the actual
+ *own turn C1 through the shared chooser until the next bind. */
+/* Original native276 handoff: a new action selector does not turn
+ *the retained C1 into idle. Authenticate the complete own invocation and
+ *its original row/parameters, shared by each recovered destination. */
+static int r700_native_handoff_call(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r700_native_boss_combat_owner(s, p) || p[0x17c3])
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_late_boss *profile = gh_late_take_profile(m->b.model);
+  if (!profile || profile->dependency != 0x276 || !m->bound || !m->complete || !m->sequence_valid ||
+      m->step_stage || m->sequence_stage || m->sequence_pending || !m->motion.frames ||
+      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+      !isfinite(m->sequence_window) || m->sequence_window < 0 || m->sequence_window > m->motion.frames ||
+      memcmp(p + 0x41c, &m->sequence_time, 4))
+    return 0;
+  return gh_r700_native_own_call_row(m) != 0;
+}
+
+static int r700_native08_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || s->pending_ai_pc != 0x214298 || !r700_native_boss_combat_owner(s, p) || p[0x17c3] ||
+      p[0x2f7] > 1)
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  const int pair = completed_registered_motion_call(s, 0, 5, 0) &&
+                   (bound_recovery_row(s, 0x22a4) || bound_recovery_row(s, 0x22ac));
+  if (pair && ((half(p + 0x2f4) == 0x800 && p[0x2f6] >= 1 && p[0x2f6] <= 2) ||
+               (stage == 57 || stage == 58 || stage == 59 || stage == 60 || stage == 61)))
+    return 1;
+  if (half(p + 0x2f4) != 0x800 || p[0x2f6])
+    return 0;
+  if (s->substate67_motion.active && !s->substate67_motion.complete) {
+    const gh_actor_motion_call *c = &s->substate67_motion;
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x22a4,
+                                                      0x22a8, 0, 5, 0, 1) ||
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x22ac,
+                                                      0x22b0, 0, 5, 0, 1);
+  }
+  if (stage && stage != 54)
+    return 0;
+  return r700_native_handoff_call(s, p);
+}
+static int r700_native08_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->substate67_stage == 60 && r700_native08_owner(s, p) &&
+         completed_registered_motion_call(s, 0, 5, 0) && !s->runtime.motion->step_stage &&
+         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
+}
+/*438E90[276-209] ->2302E8: two fixed own MD0 pairs, no draw. */
+static int r700_native17_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || s->pending_ai_pc != 0x22fae0 || !r700_native_boss_combat_owner(s, p) ||
+      half(p + 0x2f4) != 0x1700 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3])
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned row = (word(p + 0x16d4) & 0x80u) ? 0x22ec : 0x2324;
+  if (s->substate67_motion.active && !s->substate67_motion.complete)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
+                                                      row + (heat_category(s) == 5 ? 8 : 4), 0, 3, 0, 1);
+  if (completed_registered_motion_call(s, 0, 3, 0) &&
+      bound_attack_pair(s, (const uint16_t[]){0x22ec, 0x2324}, 2))
+    return 1;
+  if (p[0x2f6] || s->substate67_stage)
+    return 0;
+  return r700_native_handoff_call(s, p);
+}
+static int r700_native17_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->substate67_stage == 204 && r700_native17_owner(s, p) &&
+         completed_registered_motion_call(s, 0, 3, 0) && !s->runtime.motion->step_stage &&
+         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
+}
 static int r700_native_front_take_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r700_native_boss_combat_owner(s, p) || !s->runtime.hitareas ||
@@ -227,6 +316,8 @@ static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
 
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  if(s&&s->pending_ai_pc==0x214298&&(s->substate67_stage==52||s->substate67_stage==56||s->substate67_stage==59||s->substate67_stage==61)&&
+     r700_native08_owner(s,p)&&completed_registered_motion_call(s,0,5,0))return 1;
   if (s->substate67_stage == 244 && p[0x2f6] == 1 && r700_em76_rear_owner(s,p)) return 1;
   /*24E498 ->262AA8 after the actual hurt wait reaches zero. This
   * is still the issued2364 C1 and retained debit, not an idle claim. */

@@ -72,8 +72,59 @@ static int r501_four_marked_no_spring(const gh_enemy202_move *s, const uint8_t *
          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x380) ||
          gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x388);
 }
+/*2714E8 only dereferences1860 when nonzero.290770 has already run
+ *208858 and unlinked this exact transformed R701 source in this Move.
+ *Its retained wall sample is not a terminal death MOT.*/
+static int completed_interval_sample(const gh_actor_motion *, const uint8_t *, unsigned);
+static int r701_transform_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *a = s ? s->enemy : NULL;
+  const gh_enemy_entry *e = a ? &a->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || !m || !p || s->runtime.entry != e || m != &a->motion.motion ||
+      s->runtime.timers != &a->timers || e->object.view.bytes != p || !e->b.work ||
+      e->b.work->room != 0x701 || e->request.object_kind != 0x21d ||
+      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) ||
+      !(gh_enemy_entry_model_has_marked_resource(&e->initialize.model.model) ||
+        gh_enemy_entry_model_has_r702_death_tail_resource(&e->initialize.model.model)) ||
+      s->stage != 8 || s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
+      s->death_fade_phase != 11 || s->substate67_stage != 17 || word(p + 0x2f4) != 0x40202u ||
+      !(word(p + 0x250) & 0x80000000u) || half(p + 0x54a) || word(p + 0x560) != 0x3e3 ||
+      !((word(p + 0x564) == 0x22a && (half(p + 0x640) == 1 || half(p + 0x640) == 6)) ||
+        (word(p + 0x564) == 0x225 && half(p + 0x640) == 5)) ||
+      (word(p + 0x16d4) & 0x101002u) != 2u || (word(p + 0x16d0) & 0x200u) || p[0x531] != 0xff ||
+      !(half(p + 0x62c) & 4u) || a->hitareas.created[0] || word(p + 0x698) || a->solids.unit ||
+      a->tail.springs_ready || a->tail.spring_records.pointer || word(p + 0x1860) ||
+      !isfinite(number(word(p + 0x600))) || number(word(p + 0x600)) > 0 || number(word(p + 0x24c)) != 0 ||
+      m->original_call.complete || !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits ||
+      m->blend_frames != 3 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] || half(p + 0x434) != m->flags ||
+      !m->motion.frames || (m->motion.flags & 1u) || m->motion.bytes != e->resource.bytes ||
+      m->motion.size != e->resource.file_extent || e->resource.file_extent != 5155392u ||
+      m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
+      m->step_stage || m->sequence_stage || m->sequence_pending || !completed_interval_sample(m, p, 2) ||
+      !(half(p + 0x3ac) & 0x10u))
+    return 0;
+  const gh_object_source_witness *x = &a->late19.resource, *y = &e->resource.source;
+  if (!a->late19.valid || !s->player || a->late19.source != s->player ||
+      a->late19.source_bytes != s->player->bytes || a->late19.before != word(p + 0x17ac) ||
+      a->late19.power != word(p + 0x17b4) || !a->late19.before || a->late19.before > a->late19.power ||
+      (a->late19.power != 10 && a->late19.power != 20) || !x->owner || x->owner != y->owner ||
+      x->owner_identity != y->owner_identity || x->generation != y->generation || x->bytes != y->bytes ||
+      x->size != y->size || x->kind != y->kind ||
+      gh_game_objects_validate_source(x->owner, x, e->resource.bytes, e->resource.file_extent))
+    return 0;
+  const uint32_t dep = word(p + 0x564);
+  const uint8_t *selector = elf_span(s->elf, s->elf_bytes, 0x4461d0 + 4u * (dep - 0x214u), 4);
+  if (!selector || word(selector) != 0x2714a0u)
+    return 0;
+  return dep == 0x225 ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x12a8) ||
+                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x12c8))
+                      : (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x584) ||
+                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x5a8));
+}
 static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r701_transform_marked_no_spring(s,p))return 1;
   if(r600_exit_marked_no_spring(s,p)||r501_four_marked_no_spring(s,p)||r702_armed_body_marked_no_spring(s,p))return 1;
   const gh_enemy_actor *a = s ? s->enemy : NULL;
   const gh_enemy_entry *e = a ? &a->entry : NULL;

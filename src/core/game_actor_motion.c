@@ -2694,6 +2694,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r607_lighter_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
+ if (b && gh_r700_wave_walk_binding(b) && b->model->enemy_entry->request.dependency_kind == 0x20f) {
+   const uint8_t *p = b->model->root.bytes;
+   if (half(p + 0x2f4) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
+       start == (p[0x2f7] ? 0u : 0x40c00000u) && blend == 3 && flags == (0x40u | 2u * p[0x17c3]) &&
+       motion == rd(b->resource + 0xd08) && candidate == rd(b->resource + 0xd0c))
+     return 1;
+ }
  if (gh_r603_attack_owner(b)) {
    const uint8_t *p = b->model->root.bytes;
    if (half(p + 0x2f4) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && !p[0x17c3] &&

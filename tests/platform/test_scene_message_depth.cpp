@@ -71,6 +71,9 @@ int main(int argc, char **argv)
     CHECK(!gh_disc_find(disc, "etc/core_usa.bin", &file_index) && !gh_disc_entry_at(disc, file_index, &entry));
     std::vector<uint8_t> language_bytes((size_t)entry.size);
     CHECK(!gh_disc_read(disc, file_index, 0, language_bytes.data(), language_bytes.size()));
+    CHECK(!gh_disc_find(disc,"id/idmiddlebossstage1.idd",&file_index)&&!gh_disc_entry_at(disc,file_index,&entry));
+    std::vector<uint8_t> boss_bytes((size_t)entry.size);
+    CHECK(!gh_disc_read(disc,file_index,0,boss_bytes.data(),boss_bytes.size()));
     gh_disc_close(disc);
     gh_bundle language={};
     gh_font_state fonts={};
@@ -159,6 +162,91 @@ int main(int argc, char **argv)
     CHECK(gh_mc_renderer_flush_queued_with_scene_draws(renderer,unsupported_order,3,
         back.data(),back.size(),depth.data(),depth.size(),after_fade,1,scene_draw,&blocked)==GH_ID_UNSUPPORTED);
     CHECK(blocked.ids.empty());
+    // 1406C4 submits ID 1 before 1406F4's ID 0. Both must retain the
+    // 2AAC28 depth plane through the final GREATER packet of a fade.
+    gh_id_state manager = {};
+    gh_bundle_entry resource = {};
+    resource.bytes = boss_bytes.data();
+    resource.size = boss_bytes.size();
+    CHECK(!gh_id_set_data_002accf8(&manager, 0x0d, &resource));
+    gh_id_base base = {};
+    base.resource_number = 0x0d;
+    base.mode = 6;
+    gh_id_entry bar = {};
+    bar.f80 = bar.draw_scale_x = bar.draw_scale_y = 1;
+    bar.f68 = bar.f6c = 16;
+    bar.f70[2] = bar.f70[3] = 1;
+    bar.b89 = 1;
+    bar.b8a = 0x0d;
+    bar.b8b = 1;
+    bar.b8d = 6;
+    bar.h8e = 5;
+    bar.color = 0x80808080;
+    gh_id_draw_job job = {0, &bar, 0x2aaef0};
+    gh_id_render_view view = {};
+    view.manager = &manager;
+    view.base = &base;
+    gh_mc_renderer_begin(renderer);
+    size_t boss_order[3];
+    for (int i = 0; i < 2; ++i) {
+      base.id = 1 - i;
+      gh_ui_ot_tag tag;
+      CHECK(!gh_mc_renderer_queue_view(renderer, &view, &job, &tag) && tag.index == (size_t)i);
+      boss_order[i] = tag.index;
+    }
+    CHECK(!gh_screen_fade_start_00307208(&fade, &source_display, 0, 8, 0, 0, 0, 0));
+    CHECK(!gh_screen_fade_step_00307388(&fade, &source_display, &draw) && draw.visible &&
+          draw.test == 0x70000);
+    CHECK(!gh_mc_renderer_queue_fade(renderer, &draw, &draw_display, &unknown));
+    boss_order[2] = unknown.index;
+    CHECK(!gh_mc_renderer_flush_queued_on_background_with_depth(renderer, boss_order, 3, back.data(),
+                                                                back.size(), depth.data(), depth.size()));
+    gh_mc_renderer_inspect(renderer, &status);
+    CHECK(status.jobs == 3 && !status.gpu_error && !status.id_error);
+    puts("PASS middle-boss bars and backdrop preserve depth for the terminal fade");
+    // Resource 1 ID 4 publishes the two 2AB0B8 text jobs seen in R700.
+    // Keep the original menu, palette, script and font atlas in this check.
+    gh_menu_state menu = {};
+    gh_bundle_entry idd = {};
+    CHECK(!gh_menu_load_tables_002ae990(&menu, &language));
+    CHECK(!gh_id_find_language_data(&language, &idd) && !gh_id_system_init_002acc70(&manager, &idd));
+    gh_id_runtime *runtime = nullptr;
+    gh_id_base hud = {};
+    int loaded = 0, reclaimed = 0;
+    CHECK(!gh_id_runtime_create(&manager, 1, &runtime));
+    CHECK(!gh_id_base_initialize_002a9ea0(runtime, &hud, 1, 4, nullptr, nullptr, &loaded) && loaded == 1);
+    CHECK(hud.entry_count > 10);
+    view.base = &hud;
+    view.font = &fonts;
+    view.menu = &menu;
+    gh_mc_renderer_begin(renderer);
+    size_t prompt_order[21], total = 0;
+    for (unsigned i = 10; i >= 9; i--) {
+      gh_id_entry text = hud.entries[i];
+      CHECK(text.kind == 2);
+      text.color = 0x80808080;
+      text.draw_scale_x = text.draw_scale_y = 1;
+      text.draw_x = 150;
+      text.draw_y = 170;
+      text.b8d = 6;
+      text.h8e = 5;
+      gh_id_draw_job prompt = {i, &text, 0x2ab0b8};
+      gh_ui_ot_tag groups[10];
+      size_t n = 0;
+      CHECK(!gh_mc_renderer_queue_view_groups(renderer, &view, &prompt, groups, 10, &n) && n);
+      for (size_t j = 0; j < n; ++j) {
+        CHECK(groups[j].bank == 6 && groups[j].depth == 5);
+        prompt_order[total++] = groups[j].index;
+      }
+    }
+    CHECK(!gh_mc_renderer_queue_fade(renderer, &draw, &draw_display, &unknown));
+    prompt_order[total++] = unknown.index;
+    CHECK(!gh_mc_renderer_queued_message_depth(renderer, prompt_order, total, &required) && required);
+    CHECK(!gh_mc_renderer_flush_queued_on_background_with_depth(renderer, prompt_order, total, back.data(),
+                                                                back.size(), depth.data(), depth.size()));
+    CHECK(!gh_id_base_release_002aa078(runtime, &hud, &loaded, &reclaimed) &&
+          !gh_id_runtime_destroy(runtime));
+    puts("PASS cockpit text keeps the depth plane through the last fade packet");
     gh_mc_renderer_destroy(renderer);
     puts("PASS actual ISO font Message depth request without Fade, discard-only no-depth, untracked predecessor rejected before drawing");
     return 0;

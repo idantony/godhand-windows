@@ -119,7 +119,8 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int grenade=r101_grenade_knockdown(enemy,p);
     const int west_scope=work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19;
     const int registered_landing=registered_em0a_landing(s,p);
-    const int west_landing=west_scope&&r100_om307_landing_owner(s,p);
+    const int west_landing=(west_scope&&r100_om307_landing_owner(s,p))||
+        (r100_stamp20_om307_reaction(s,p)&&half(p+0x2f4)==0x801);
     const int em27_air=word(p+0x564)==0x227&&p[0x2f7]==1;
     const int twin_air=r103_arena_boss(&enemy->entry)&&p[0x2f7]==2;
     /* Variant 2 uses 254574's speed. 440774 skips the multiplier,
@@ -1417,6 +1418,51 @@ static int r100_stamp19_om307_reaction(const gh_enemy_entry *entry,const uint8_t
         !p[0x1650]&&!word(p+0x16c4)&&(positive_hp(p)||!half(p+0x54a))&&word(p+0x17b4)==10;
 }
 
+/* Original dep200 is below255EB0's20A table range:628/630 and
+ *254450's default5C0, independently of stamp19's MD1 occurrence. */
+static int r100_stamp20_om307_reaction(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !p || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers)
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_actor_model *model = &e->initialize.model.model;
+  const gh_object_view *r = &e->resource;
+  const unsigned hp = half(p + 0x54a), before = word(p + 0x17ac);
+  if (!e->b.work || e->b.work->room != 0x100 || e->request.object_kind != 0x202 ||
+      e->request.dependency_kind != 0x200 || e->request.entry_number != 20 || e->request.appearance ||
+      e->request.dependency_flags || e->initialize.model.occurrence || e->object.view.bytes != p ||
+      word(p + 0x564) != 0x200 || half(p + 0x640) != 20 || half(p + 0x2fe) != 0x202 || p[0x1650] ||
+      !gh_enemy_entry_model_is_default_counter(model) ||
+      !gh_enemy_entry_model_has_registered_resource(model) || !e->published || m->b.model != model ||
+      m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent ||
+      invalid_registered_motion_witness(s) || !r->file_extent_known || r->file_extent > r->size ||
+      word(p + 0x17b4) != 10 || !before || before > half(p + 0x548) ||
+      hp != (before > 10 ? before - 10 : 0) || word(p + 0x17a4) < 10 || word(p + 0x17a8) < 10 ||
+      p[0x17c3] > 1 || p[0x2f7] || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704))
+    return 0;
+  const unsigned state = half(p + 0x2f4), phase = p[0x2f6];
+  if (state == 0xa01) {
+    if (!phase && !s->substate67_motion.active)
+      return gh_enemy_registered_om307_take(s->enemy);
+    if (phase > 3)
+      return 0;
+    if (s->substate67_motion.active && !s->substate67_motion.complete) {
+      const unsigned row = phase == 2 ? 0x630u : 0x628u;
+      return gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, row, row + 4, 0,
+                                                        phase == 2 ? 0 : 3, 2u * p[0x17c3], 1);
+    }
+    return completed_registered_motion_call(s, 0, phase >= 3 ? 0 : 3, 2u * p[0x17c3]) &&
+           bound_recovery_row(s, phase >= 3 ? 0x630 : 0x628);
+  }
+  if (state == 0x801 && (phase == 2 || phase == 3)) {
+    if (phase == 2)
+      return completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) && bound_recovery_row(s, 0x630);
+    return completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) && bound_recovery_row(s, 0x5c0);
+  }
+  return 0;
+}
 static int registered_em0a_om307_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
@@ -1923,7 +1969,7 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
     const gh_boot_work *work=enemy->entry.b.work;
     uint32_t pc=0;
     const int registered_fall=registered_em0a_om307_fall(s,p);
-    if(!registered_fall&&!r100_stamp19_om307_reaction(&enemy->entry,p))
+    if(!registered_fall&&!r100_stamp19_om307_reaction(&enemy->entry,p)&&!r100_stamp20_om307_reaction(s,p))
         return stop(s,0x255eb0,GH_ACTOR_MOTION_UNSUPPORTED);
     put(p+0x16d0,word(p+0x16d0)|0x10000u);
     if(s->state1_phase==START){
@@ -2710,9 +2756,14 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int west_recoil=r100_west_em00_patrol(work,p)&&!positive_hp(p)&&word(p+0x17b4)==80&&
             ((p[0x2f5]==3&&p[0x2f6]<=3&&!p[0x2f7])||
              (p[0x2f5]==4&&p[0x2f6]>=2&&p[0x2f6]<=5&&p[0x2f7]<2));
-        const int om307_fall=(r100_stamp19_om307_reaction(entry,p)||registered_em0a_om307_fall(s,p))&&p[0x2f5]==0x0a&&p[0x2f6]<=3&&!p[0x2f7];
-        const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
-            half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
+        const int om307_fall = (r100_stamp19_om307_reaction(entry, p) ||
+                                r100_stamp20_om307_reaction(s, p) || registered_em0a_om307_fall(s, p)) &&
+                               p[0x2f5] == 0x0a && p[0x2f6] <= 3 && !p[0x2f7];
+        const int om307_landing =
+            (r100_stamp20_om307_reaction(s, p) && half(p + 0x2f4) == 0x801) ||
+            registered_em0a_landing(s, p) ||
+            (r100_stamp19_om307_reaction(entry, p) && !half(p + 0x54a) && half(p + 0x2f4) == 0x0801 &&
+             (p[0x2f6] == 2 || p[0x2f6] == 3) && !p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if (!(registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
               registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||

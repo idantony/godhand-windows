@@ -259,9 +259,11 @@ static int em0f_player0c_sound_live(const struct voice *v, const uint8_t *data, 
     return 0;
   return 1;
 }
+#include "se_voice_r700_em0f_throw.inc"
 static int r701_em26_attack_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                   const uint8_t *sample)
 {
+  if(r700_em0f_throw_voice(v,o,sample))return 1;
   if(em0f_player0c_sequence_voice(v,o,sample))return 1;
   if (em0f_hold4f_voice(v, o, sample))
     return 1;
@@ -311,6 +313,13 @@ static int r701_em26_attack_voice(const struct voice *v, const gh_sequence_sound
        {0x2a0005u, 0x250u, 0x200000u, 0x7f007fu, 0x5a0040u, 0xc8ff38u, 0x10000u, 0x10085u, 0x400u, 0xffffu,
         0x0u},
        {0x88a0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+      /* FEC authors four COREAA footfalls before local4/5 and8E/B4.
+       * Shared finite sequence PCM keeps its original duplicate/age. */
+      {0,
+       170,
+       {0x21c0063u, 0x23cu, 0x100000u, 0x370019u, 0x5a0040u, 0x0100ff00u, 0x10000u, 0x30105u, 0x401u,
+        0xffffu, 0},
+       {0x89480u, 0x36b0u, 0x5fc080ffu, 0}},
       {0,
        180,
        {0x420006cu, 0x25au, 0x200000u, 0x640064u, 0x5a0040u, 0x80ff80u, 0x10000u, 0x60005u, 0x301u, 0xffffu,

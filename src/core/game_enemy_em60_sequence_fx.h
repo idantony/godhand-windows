@@ -77,6 +77,31 @@ static inline const uint8_t *gh_em76_sequence_attach_record(const gh_actor_model
       e->initialize.model.occurrence)
     return NULL;
   const unsigned state = gh_em60_fx_word(actor->bytes + 0x2f4);
+  /*21EBFC: the genuine boss's seven own15 choices, each with one
+   *frame-zero attachment. Normal and Heat directories are distinct. */
+  if (state == 0x11500u || state == 0x11700u) {
+    const uint8_t *p = actor->bytes, *r = m->b.resource;
+    if (p[0x17c3] || p[0x2f7] || m->blend_frames != (state == 0x11700u ? 3u : 10u) || m->flags ||
+        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
+      return NULL;
+    static const unsigned rows[] = {0x22bc, 0x22c8, 0x22d4, 0x2310, 0x2318, 0x22ec, 0x2324};
+    static const uint8_t ids[7][2] = {{1, 1}, {3, 3}, {5, 5}, {15, 15}, {27, 28}, {9, 9}, {16, 17}};
+    unsigned member = 0;
+    for (unsigned i = state == 0x11700u ? 5u : 0u; i < 7; i++)
+      if (m->motion.offset == gh_em60_fx_word(r + rows[i]))
+        for (unsigned hot = 0; hot < (i == 3 ? 1u : 2u); hot++)
+          if (m->sequence_offset == gh_em60_fx_word(r + rows[i] + 4 + hot * 4))
+            member = ids[i][hot];
+    if (!member || m->sequence_offset > m->b.resource_bytes - 32)
+      return NULL;
+    const uint8_t *seq = r + m->sequence_offset;
+    const unsigned off = gh_em60_fx_half(seq + 20);
+    if (memcmp(seq, "SEQ", 4) || seq[28] != 1 || gh_em60_fx_half(seq + 22) != 1 || off < 32 ||
+        off > m->b.resource_bytes - m->sequence_offset - 12)
+      return NULL;
+    const uint8_t expected[12] = {0, 0, 0, 0, 0, 0, 0, 0xcd, (uint8_t)member, 255, 7, 0};
+    return !memcmp(seq + off, expected, 12) ? seq + off : NULL;
+  }
   /* 21508C starts the rear step at frame zero. Its single CD:15
    * entry attaches ten emitters through the same 2270 bank. */
   const int rear = state == 0x01010a00u;

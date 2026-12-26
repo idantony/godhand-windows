@@ -306,8 +306,11 @@ extern "C" gh_id_error gh_mc_renderer_queue_view(gh_mc_renderer *r,const gh_id_r
         // 1406C4 and 1406F4 draw the middle-boss bars and backdrop
         // through 2AAC28. Its local +30 is zeroed at 2AAC78 before
         // 2C5EA8 fetches Z for each vertex of the textured strip.
-        const bool boss_panel=(view->base->resource_number==3 || view->base->resource_number==0x0d) &&
-            view->base->id==0 && bank==6 && depth==5;
+        // 13F330 creates the shared backdrop with ID 0 and each actor's bar with ID 1.
+        const bool boss_panel =
+            bank == 6 && depth == 5 &&
+            ((view->base->resource_number == 3 && view->base->id == 0) ||
+             (view->base->resource_number == 0x0d && (view->base->id == 0 || view->base->id == 1)));
         // R501's resource 18h submits sprites, digits and room labels together.
         // 2AAC78 clears local +30 before 2AAEF0 and 2AAFF0 share it.
         const bool cannon = view->base->resource_number == 0x18;
@@ -358,6 +361,14 @@ static gh_id_error append_tutorial_glyph(gh_mc_renderer *r,const gh_font_slot &f
     return GH_ID_OK;
 }
 
+/* Original 2AB11C selects the ID bank at depth 5. 2AB154 supplies
+ * the entry's signed +8E as vertex Z, including the cockpit prompts. */
+static bool cockpit_prompt(const gh_id_render_view *view, const gh_id_draw_job *job)
+{
+  return view->base->resource_number == 1 && view->base->id == 4 && job->entry->kind == 2 &&
+         job->consumer_address == 0x2ab0b8;
+}
+
 static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *view,
     const gh_id_draw_job *job,uint16_t chapter_message,gh_ui_ot_tag *tags,size_t capacity,size_t *count)
 {
@@ -375,22 +386,23 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
     const bool chapter_map=view->base->resource_number==7&&job->consumer_address==0x2ab0b8;
     const bool cannon=view->base->resource_number==0x18&&job->entry->message>=0x1002&&
         job->entry->message<=0x1004&&job->consumer_address==0x2ab0b8;
-    const uint32_t font_bank=(tutorial||cannon)?(view->base->mode==6?job->entry->b8d:view->base->mode):6;
+    const bool entry_z=cannon||cockpit_prompt(view,job);
+    const uint32_t font_bank=(tutorial||entry_z)?(view->base->mode==6?job->entry->b8d:view->base->mode):6;
     if(font_bank>=10)return GH_ID_UNSUPPORTED;
     try {
         std::vector<QueuedCommand> groups;
         groups.reserve(group_count);
         if(has_font){
             QueuedCommand text;
-            text.kind=(tutorial||chapter_map||cannon)?CommandKind::DEPTH_TEXT:CommandKind::TITLE_TEXT;
+            text.kind=(tutorial||chapter_map||entry_z)?CommandKind::DEPTH_TEXT:CommandKind::TITLE_TEXT;
             text.id={*view,*view->base,*job->entry,job->entry_index,job->consumer_address};
             text.title_glyphs.reserve(result.glyph_count-result.icon_count);
             for(size_t i=0;i<result.glyph_count;++i){
                 const auto &glyph=r->glyphs[i];
                 if(glyph.icon_extent)continue;
-                if (tutorial || chapter_map || cannon) {
+                if (tutorial || chapter_map || entry_z) {
                   auto native_glyph = glyph;
-                  if (cannon) {
+                  if (entry_z) {
                     if (job->entry->h8e < 0)
                       return GH_ID_UNSUPPORTED;
                     native_glyph.quad.z = (uint32_t)job->entry->h8e;
@@ -424,7 +436,7 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
         for(size_t i=0;i<groups.size();++i){
             const bool font_group=groups[i].kind==CommandKind::TITLE_TEXT||
                 groups[i].kind==CommandKind::DEPTH_TEXT;
-            const int32_t depth=font_group&&!tutorial&&!cannon?2:5;
+            const int32_t depth=font_group&&!tutorial&&!entry_z?2:5;
             r->queued.push_back(std::move(groups[i]));
             tags[i]={font_group?font_bank:6,depth,first+i};
         }
@@ -439,6 +451,8 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_rende
     if(!r||!r->begun||!view||!view->base||!view->manager||!job||!job->entry||!count)return GH_ID_ARGUMENT;
     if(r->flushing||r->queue_failed||r->status.jobs)return GH_ID_BUSY;
     if(null_texture(view,job->entry)){*count=0;return GH_ID_OK;}
+    if(cockpit_prompt(view,job))
+        return queue_text_groups(r,view,job,0,tags,capacity,count);
     /* Original 2AB11C selects base mode/entry bank and depth5;
      * 2AB154 supplies entry h8e as the font Z. Reuse the resident font
      * atlas and depth-preserving native glyph consumer for room labels. */

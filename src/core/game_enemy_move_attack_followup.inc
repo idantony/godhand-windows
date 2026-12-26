@@ -545,6 +545,7 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
     const gh_boot_work *work=enemy->entry.b.work;
     gh_game_init_state *init=enemy->entry.b.init;
     uint32_t pc=0;
+    const int native276=r700_native17_owner(s,p);
     const int em56=gh_r406_ranged_binding(&motion->b)&&registered_own_motion_resource(s)&&!invalid_registered_motion_witness(s);
     const int em79=gh_r804_entry_binding(&motion->b)&&registered_own_motion_resource(s)&&
       !invalid_registered_motion_witness(s)&&positive_hp(p)&&!word(p+0x6f0)&&!p[0x2f7]&&p[0x17c3]<=1;
@@ -552,7 +553,7 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
                      !invalid_registered_motion_witness(s) && positive_hp(p) &&
                      word(p + 0x2f4) == (0x1700u | ((uint32_t)p[0x2f6] << 16)) && !p[0x2f7] && !p[0x17c3] &&
                      !word(p + 0x6f0) && !enemy->timers.held && !enemy->timers.loose;
-    if ((!em56 && !em79 && !em65 && !r103_arena_boss(&enemy->entry)) || p[0x2f7] > 1 || p[0x2f6] > 1 ||
+    if ((!native276 && !em56 && !em79 && !em65 && !r103_arena_boss(&enemy->entry)) || p[0x2f7] > 1 || p[0x2f6] > 1 ||
         word(p + 0x6ec))
       return stop(s, 0x22fae0, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -576,7 +577,20 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x1b4c||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x230ce0,GH_ACTOR_MOTION_BOUNDS);
-            if (em65) {
+            if (native276) {
+              const int alternate = (word(p + 0x16d4) & 0x80u) != 0;
+              s->reaction_resource_offset = alternate ? 0x22ec : 0x2324;
+              s->substate67_phase = rank == 5 ? 8 : 4;
+              stamp19_attack_parameters(p, alternate ? 40 : 60, alternate ? 3 : 10, 0x3e);
+              for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
+                put(p + off + 12, UINT32_MAX);
+                put_half(p + off + 16, 0);
+              }
+              put(p + 0x5f0, alternate ? 15 : 27);
+              put(p + 0x604, 0);
+              p[0x1864] = 0;
+              s->substate67_stage = BIND;
+            } else if (em65) {
               /*438E90[265-209] ->230B90. Neither arm draws MT.
                * 744 is read only by the normal380C arm. */
               const int alternate = (word(p + 0x16d4) & 0x20000000u) != 0;
@@ -659,7 +673,7 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         put(p+0x5fc,0);
         put(p+0x600,word(p+0x104));
-        if (em65) {
+        if (em65 || native276) {
           static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
           const unsigned rank = heat_category(s);
           fenv_t env;

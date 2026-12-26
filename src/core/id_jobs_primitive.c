@@ -1,6 +1,7 @@
 /* Readable actual2AAEF0 and zeroangle alignment branches2C5F8C..2C62CC.
  * capVu0Cos(0)=1/Sin(0)=0; no general rotation approximated. */
 #include "id_jobs.h"
+#include "id_middle_boss_labels.h"
 #include <math.h>
 gh_id_error gh_id_roulette_option_texture(const gh_id_base *o,const gh_id_entry *e,
  gh_id_texture *texture)
@@ -24,13 +25,15 @@ gh_id_error gh_id_texture_quad_prepare(const gh_id_state *manager,const gh_id_ba
  if(e->texture.bytes&&o->id==5&&o->resource_number==1){
   error=gh_id_roulette_option_texture(o,e,&q.texture);
  }else if(e->texture.bytes){
-  /* Original 2AAEF0 uses the cockpit's selected EM14/EM15 name texture. */
+  /* Original 2AAEF0 uses the cockpit's selected 41E1B0 name texture. */
   if(o->resource_number!=0x0d||e->source_index!=2||e->b8a!=0x0d||e->b8b!=1||e->b89!=1)
    return GH_ID_UNSUPPORTED;
   error=GH_ID_UNSUPPORTED;
-  for(uint32_t name=2;name<=3;++name){
+  for(size_t i=0;i<sizeof(gh_id_middle_boss_labels)/sizeof(gh_id_middle_boss_labels[0]);++i){
+   const uint32_t name=gh_id_middle_boss_labels[i].texture;
    if(gh_id_texture_open(manager,0x0d,name,&q.texture)==GH_ID_OK&&
-      q.texture.source.bytes==e->texture.bytes&&q.texture.source.size==e->texture.size){
+      q.texture.source.bytes==e->texture.bytes&&q.texture.source.size==e->texture.size&&
+      q.texture.source.offset==e->texture.offset){
     error=GH_ID_OK;
     break;
    }

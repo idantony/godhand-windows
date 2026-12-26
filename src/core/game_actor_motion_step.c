@@ -293,6 +293,29 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
      gh_r701_em26_pair_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,
                                   s->blend_frames, s->flags))
    return admitted | 8u;
+ /*1168D8..1168E8 raises434:8 on PL00 trap37's own8F8 C1. */
+ if (rd(p + 0x2f4) == 0x00053700u && model->root.size >= GH_TITLE_PLAYER_BYTES &&
+     model->native_identity == model && !model->enemy_entry && model->ready && model->parts_ready &&
+     s->b.work && s->b.work->room == 0x700 && model->work == s->b.work &&
+     model->root.original_vtable214 == 0x41d220 && rd(p + 0x214) == 0x41d220 &&
+     (rd(p + 0x2fc) >> 16) == 0x100 && s->bound && s->complete && s->sequence_valid &&
+     !s->start_frame_bits && !s->blend_frames && !s->flags && s->b.resource &&
+     s->b.resource_bytes >= 1990496u && !s->b.borrowed_resource_owner && !s->b.borrowed_resource_entry &&
+     !s->b.borrowed_resource_pools && !s->b.borrowed_resource_handle &&
+     !s->b.borrowed_resource_snapshot_known && s->motion.offset == rd(s->b.resource + 0x8f8) &&
+     s->sequence_offset == rd(s->b.resource + 0x8fc) && s->original_call.complete &&
+     s->original_call.release_previous && s->original_call.model == model &&
+     s->original_call.work == s->b.work && s->original_call.resource == s->b.resource &&
+     s->original_call.resource_bytes == s->b.resource_bytes &&
+     s->original_call.motion_offset == s->motion.offset &&
+     s->original_call.candidate_offset == s->sequence_offset && !s->original_call.start_frame_bits &&
+     !s->original_call.blend_frames && !s->original_call.flags) {
+   gh_bundle bundle;
+   gh_bundle_entry md;
+   if (!gh_bundle_open(s->b.resource, 1990496u, &bundle) && !gh_bundle_find(&bundle, "MD", 0, &md) &&
+       md.bytes == model->script.bytes && md.size == model->script.size)
+     return admitted | 8u;
+ }
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
  /*25EC50 sets434:8 before sampling the real25EA24 standing C1.
   *This death came from239184's certified escape, not a Take19 ledger. */

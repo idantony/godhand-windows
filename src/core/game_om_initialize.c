@@ -150,8 +150,9 @@ gh_scene_placement_status gh_om_r101_item_initialize_001c0128(gh_om_init_state *
     ((b->work->room==0x102&&w(o->view.bytes+0x560)==0x905)||
      (b->work->room==0x104&&w(o->view.bytes+0x560)==0xffff))));
  const int placed=gh_om_placed_item_class(o,b->work->room);
- const int casket=o->runtime_created&&kind==0x3dc&&b->work->room==0x700&&
-    w(o->view.bytes+0x560)==0x9c2&&gh_om_runtime_item_resource(o);
+ /* Original shared Init chooses fixed1.5/action0 by the physical3DC
+  * resource. Retry restores the saved9C2 at1FB3F0 only AFTER Init. */
+ const int casket=gh_om_r700_reward_casket_resource(o);
  const int16_t room=b->work->room;
  if(o->runtime_created&&gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
  const int pickup=o->runtime_created&&gh_om_runtime_pickup_supported(room,kind);

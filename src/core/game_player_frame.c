@@ -1,6 +1,7 @@
 #include "sdk_rotation_trig.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_player_frame.h"
+#include "game_om364_runtime_owner.h"
 #include "game_player_r700_sink_effect.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
@@ -1304,7 +1305,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
   const int catapult_impact=source->size==0x640&&source->original_vtable214==0x428c20&&
     w(source->bytes+0x214)==0x428c20&&half(source->bytes+0x2fe)==0x3bd&&
     w(source->bytes+0x2f4)==0x00000300u;
-  const int grenade=b->work->room==0x101&&source->size==0x680&&
+  const int grenade=(b->work->room==0x101||(b->model&&
+      gh_r700_om364_actor(b->model->pools,source,b->work)))&&source->size==0x680&&
     source->original_vtable214==0x4282f0&&w(source->bytes+0x214)==0x4282f0&&
     half(source->bytes+0x2fe)==0x364&&source->bytes[0x2f4]==3;
   if(grenade){
@@ -2959,7 +2961,7 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
     w(attacker->bytes+0x214)==0x4479c8&&half(attacker->bytes+0x2fe)==0x202&&
     !attacker->bytes[0x1650]&&!w(attacker->bytes+0x16c4);
  if(!em27&&!registered_card&&!r102_em00&&!arena&&!west31&&(b->work->room!=0x100||stamp!=20||dependency!=0x200)){
-   const gh_actor_model *owner = (b->work->room == 0x402 || b->work->room == 0x802)
+   const gh_actor_model *owner = (b->work->room == 0x402 || b->work->room == 0x700 || b->work->room == 0x802)
                                      ? gh_enemy_ems_default_short_grab_model(b->enemies, attacker)
                                      : gh_enemy_ems_unarmed_em00_take_model(b->enemies, attacker);
    if (!owner || owner->work != b->work || owner->enemy_entry->b.init != b->init ||

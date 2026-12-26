@@ -28,6 +28,39 @@ static int r603_d08_evade_owner(const gh_enemy202_move *s, const uint8_t *p)
          (completed_registered_motion_call(s, 0, 5, 0) &&
           (bound_recovery_row(s, 0xd40) || bound_recovery_row(s, 0xd48)));
 }
+/*436120[20F-205]->215070 and436310[20F-200]->215780. */
+static int r700_em0f_d08_evade_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->pending_ai_pc != 0x214de0 || !s->runtime.motion ||
+      !gh_r700_wave_walk_binding(&s->runtime.motion->b) || word(p + 0x564) != 0x20f ||
+      !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) || p[0x17c3] > 1 ||
+      s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || word(p + 0x700) || word(p + 0x704) || !positive_hp(p))
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  const uint32_t start = p[0x2f7] ? 0 : 0x40c00000u, flags = 0x40u | 2u * p[0x17c3];
+  if (c->active && !c->complete)
+    return half(p + 0x2f4) == 0xa00 && !p[0x2f6] && p[0x2f7] <= 1 &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0xd08, 0xd0c,
+                                                      start, 3, flags, 1);
+  const uint32_t issued_start = s->runtime.motion->start_frame_bits;
+  if ((!issued_start || issued_start == 0x40c00000u) &&
+      completed_registered_motion_call(s, issued_start, 3, flags) && bound_recovery_row(s, 0xd08))
+    return (stage >= 240 && stage <= 247) || (stage >= 5 && stage <= 32) ||
+           (half(p + 0x2f4) == 0xa00 && p[0x2f6] == 1 && p[0x2f7] <= 1 && issued_start == start);
+  if ((stage && stage != 240) || half(p + 0x2f4) != 0xa00 || p[0x2f6] || p[0x2f7] > 1)
+    return 0;
+  if (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) {
+    const unsigned rows[] = {0xcf8, 0xd00, 0xd08, 0xd10, 0xd18, 0xd20, 0xdb0, 0xf94};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+      if (bound_recovery_row(s, rows[i]))
+        return 1;
+  }
+  return !p[0x17c3] && completed_registered_motion_call(s, 0, 5, 0) &&
+         (bound_recovery_row(s, 0xd28) || bound_recovery_row(s, 0xd40) || bound_recovery_row(s, 0xd48) ||
+          bound_recovery_row(s, 0xd50));
+}
 /* 436120->215124 uses15A4/15A8, four ticks and unit root scale.
  * Keep the issued call when215460 changes the destination before2705D8. */
 enum { EM08_DRAW_ROUTE = 214, EM08_TEST_ROUTE, EM08_FAR_OBJECT, EM08_NEAR_OBJECT, EM08_DRAW_ATTACK, EM08_CHOOSE_ATTACK, EM08_OBJECT_PENDING };

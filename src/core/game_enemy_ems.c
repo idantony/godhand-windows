@@ -307,6 +307,15 @@ const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
       em24->entry.initialize.model.model.motion_owner == &em24->motion.motion)
     return &em24->entry.initialize.model.model;
 
+  /* Original EM24 short catch also owns R700 physical EM76/MD3. */
+  const gh_enemy_actor *r700 = registered_unarmed_take_actor(owner, view, 0x276);
+  if (r700 && gh_r700_em24_recovery_binding(&r700->motion.motion.b) &&
+      r700->motion.motion.b.model == &r700->entry.initialize.model.model &&
+      r700->entry.initialize.model.model.motion_owner == &r700->motion.motion && !r700->timers.held &&
+      !r700->timers.loose && !r700->timers.room_weapon_handle && !r700->timers.room_weapon_factory &&
+      !r700->timers.room_weapon_stage && !r700->timers.room_weapon_drop_stage)
+    return &r700->entry.initialize.model.model;
+
   const gh_enemy_actor *r701 = registered_unarmed_take_actor(owner, view, 0x21d);
   if (r701 && gh_stage7_em24_short_binding(&r701->motion.motion.b) &&
       r701->motion.motion.b.model == &r701->entry.initialize.model.model &&
@@ -1441,7 +1450,7 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
     owner->escape_source.row==live.physical_row;
  if(!a||attacker->size<=0x1650||attacker->original_vtable214!=0x4479c8||
     entry!=live.model->enemy_entry||entry->handle!=handle||entry->b.init!=owner->bindings->actor.entry.init||
-    r->object_kind!=(stage7_short?(entry->b.work->room==0x701?0x21du:0x21eu):balcony?0x204u:0x202u)||
+    r->object_kind!=(stage7_short?(entry->b.work->room==0x700?0x276u:entry->b.work->room==0x701?0x21du:0x21eu):balcony?0x204u:0x202u)||
     r->dependency_kind!=(stage7_short?0x224u:0x200u)||
     (!canonical&&!exchanged&&!balcony&&(owner->room->record->room!=0x101||(!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))))||
     object_word(a+0x564)!=(stage7_short?0x224u:canonical?0x200u:0x227u)||
@@ -1596,7 +1605,8 @@ int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
  const gh_object_view *r=&owner->escape_source.resource;
  const int balcony=r->kind==0x204;
  const int stage7_short=(r->kind==0x21d&&owner->room->record->room==0x701)||
-    (r->kind==0x21e&&owner->room->record->room==0x702);
+    (r->kind==0x21e&&owner->room->record->room==0x702)||
+    (r->kind==0x276&&owner->room->record->room==0x700);
  if(!escape_resource_current(owner,stage7_short?r->kind:balcony?0x204:0x202))return 0;
  if(balcony){
     const gh_object_view *clip=NULL;

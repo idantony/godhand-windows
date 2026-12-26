@@ -104,7 +104,7 @@ static inline int gh_r702_em24_binding(const gh_actor_motion_bindings *b)
  *R701 retains its own registered EM1D MD3 and generation throughout. */
 static inline int gh_stage7_em24_short_binding(const gh_actor_motion_bindings *b)
 {
-  if (gh_r702_em24_binding(b))
+  if (gh_r702_em24_binding(b) || gh_r700_em24_recovery_binding(b))
     return 1;
   if (!gh_r701_em1d_binding(b))
     return 0;

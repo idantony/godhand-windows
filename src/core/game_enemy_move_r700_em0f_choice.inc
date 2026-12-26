@@ -1,20 +1,48 @@
 /* Actual211FBC calls262AA8 after the retained native sidestep/home
  * continuation. Do not route EM0F through EM0B's 265380 decisions. */
-static int r700_em0f_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
+/* Native shared callers retain their own complete C1 after their chooser
+ * can publish idle. Each route below is an original262AA8 call site. */
+static int r700_wave_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return s && s->enemy && s->runtime.motion && s->runtime.entry == &s->enemy->entry &&
-         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
-         gh_r700_wave_walk_binding(&s->runtime.motion->b) && word(p + 0x564) == 0x20f &&
-         s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !word(p + 0x2f4) && positive_hp(p) &&
-         p[0x17c3] <= 1 && registered_stage6_owner(s, p) && !s->enemy->timers.held &&
-         !s->enemy->timers.loose && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-         (bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20)) && !s->runtime.motion->step_stage &&
-         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
+  if (!s || !s->enemy || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      !gh_r700_wave_walk_binding(&s->runtime.motion->b) || !positive_hp(p) || p[0x17c3] > 1 ||
+      !registered_stage6_owner(s, p) || s->enemy->timers.held || s->enemy->timers.loose ||
+      s->runtime.motion->step_stage || s->runtime.motion->sequence_stage ||
+      s->runtime.motion->sequence_pending)
+    return 0;
+  const uint32_t state = word(p + 0x2f4);
+  const unsigned stage = s->substate67_stage;
+  const int idle = !state;
+  switch (s->pending_ai_pc) {
+  case 0x211c08: /*21262C, after the native home continuation. */
+    return stage == 46 && idle && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20));
+  case 0x2147d0: /*214D10/214D84, active or just chosen idle. */
+    return (stage == 106 || stage == 109) &&
+           (idle || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20));
+  case 0x214298: /*2146F0/2147AC: original turn's finished/turning arms. */
+    return (stage == 52 || stage == 56 || stage == 59 || stage == 61) &&
+           (idle || (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1)) && !p[0x17c3] &&
+           completed_registered_motion_call(s, 0, 5, 0) &&
+           (bound_recovery_row(s, 0xd28) || bound_recovery_row(s, 0xd40) || bound_recovery_row(s, 0xd48) ||
+            bound_recovery_row(s, 0xd50));
+  case 0x213710: /*213E58, original D10 approach near bands. */
+    return stage == 79 && (idle || (half(p + 0x2f4) == 0x600 && p[0x2f6] == 1 && !p[0x2f7])) &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0xd10);
+  case 0x213ea8: /*214274, original D08 chase after its return chooser. */
+    return stage == 209 && (idle || (half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0xd08);
+  default:
+    return 0;
+  }
 }
-static gh_actor_motion_status r700_em0f_attack_choice(gh_enemy202_move *s, uint8_t *p, float distance,
+static gh_actor_motion_status r700_wave_attack_choice(gh_enemy202_move *s, uint8_t *p, float distance,
                                                       float angle, unsigned heat, int *chosen)
 {
-  if (!r700_em0f_idle_choice(s, p) || heat < 1 || heat > 5)
+  if (!r700_wave_attack_owner(s, p) || heat < 1 || heat > 5)
     return stop(s, 0x263584, GH_ACTOR_MOTION_UNSUPPORTED);
   static const uint32_t limits[] = {0, 0x3f860a92, 0x3fc90fdb, 0x4016cbe4, 0x4016cbe4, 0x40490fdb};
   if (angle > number(limits[heat])) {
@@ -34,6 +62,33 @@ static gh_actor_motion_status r700_em0f_attack_choice(gh_enemy202_move *s, uint8
   gh_game_mt random = s->enemy->entry.b.init->random;
   uint32_t draw;
   unsigned action, variant = 0;
+  /* Both 20F and 226 reach 263584, and use the same unarmed
+   * angle timer. 444770[226-200] selects 265BE4 after that gate. */
+  if (word(p + 0x564) == 0x226) {
+    if (distance < 16.0f) {
+      if (gh_game_mt_next_0030f348(&random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      s->enemy->entry.b.init->random = random;
+      /* 265C10 even: 262CCC returns 1 without issuing a new action. */
+      if (draw & 1u)
+        enemy_decision(p, 0, 0x15, 0);
+      *chosen = 1;
+      return GH_ACTOR_MOTION_OK;
+    }
+    /* 2663A8 -> 444BD0[226-205] -> 26711C. */
+    if (word(p + 0x16e0) || angle >= number(0x3f060a92u) || distance <= 16.0f || distance >= 64.0f)
+      return GH_ACTOR_MOTION_OK;
+    if (gh_game_mt_next_0030f348(&random, &draw))
+      return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (draw % 3u && !(word(p + 0x16d4) & 0x800u)) {
+      s->enemy->entry.b.init->random = random;
+      put(p + 0x16e0, 30);
+      *chosen = 1;
+      return GH_ACTOR_MOTION_OK;
+    }
+    put(p + 0x16d4, word(p + 0x16d4) & ~0x800u);
+    return commit_attack_0026ee40(s, p, random, heat, 0x32, 100, 30, chosen);
+  }
   if (distance < 20.25f) {
     if (number(word(p + 0x1714)) > 0)
       draw = 1;

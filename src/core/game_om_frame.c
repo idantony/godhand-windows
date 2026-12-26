@@ -3669,18 +3669,21 @@ static gh_object_step_status r101_item_save_position(gh_om_frame_state *s,uint32
  gh_title_player_view *actor=&s->object->view;
  uint8_t *p=actor->bytes;
  if(word(p+0x5b0)&0x20u)return GH_OBJSTEP_OK;
- if(s->factory->bindings.work->room==0x104&&s->object->runtime_kind==0x3da&&
-    word(p+0x560)==0xa5d){
-  /* 1C0450 also synchronizes the authored ID, flags and fixed rotation. */
-  if(word(p+0x560)!=word(p+0x67c)||p[0x676]!=p[0x677]||
-     memcmp(p+0x490,actor->alias_f0,16)||((p[0x676]&2u)&&memcmp(p+0x5d0,p+0x100,16))){
-   gh_om_init_state *init=common(s);
-   if(gh_om_r101_item_save_001fb1c0(init,actor->alias_f0))
-    return fail(s,init->frontier?init->frontier:0x1fb1c0,f,GH_OBJSTEP_UNSUPPORTED);
-  }
-  put(p+0x67c,word(p+0x560));
-  p[0x677]=p[0x676];
-  return GH_OBJSTEP_OK;
+ if ((s->factory->bindings.work->room == 0x104 && s->object->runtime_kind == 0x3da &&
+      word(p + 0x560) == 0xa5d) ||
+     gh_om_r700_reward_casket(s->object)) {
+   /*1FB3F0 restores9C2 after Init cached67C. Original1C0450 then
+   * commits the ID/flags/pose through1FB1C0 and refreshes67C/677. */
+   /* 1C0450 also synchronizes the authored ID, flags and fixed rotation. */
+   if (word(p + 0x560) != word(p + 0x67c) || p[0x676] != p[0x677] ||
+       memcmp(p + 0x490, actor->alias_f0, 16) || ((p[0x676] & 2u) && memcmp(p + 0x5d0, p + 0x100, 16))) {
+     gh_om_init_state *init = common(s);
+     if (gh_om_r101_item_save_001fb1c0(init, actor->alias_f0))
+       return fail(s, init->frontier ? init->frontier : 0x1fb1c0, f, GH_OBJSTEP_UNSUPPORTED);
+   }
+   put(p + 0x67c, word(p + 0x560));
+   p[0x677] = p[0x676];
+   return GH_OBJSTEP_OK;
  }
  if(word(p+0x560)!=word(p+0x67c)||p[0x676]!=p[0x677]||(p[0x676]&2u))
   return fail(s,0x1c0450,f,GH_OBJSTEP_UNSUPPORTED);
@@ -6780,7 +6783,7 @@ const gh_om_factory *gh_om301_r702_break_factory(const gh_actor_model *m)
 {
   const gh_om_factory *f = NULL;
   const gh_om_object *o = gh_om_registered_model_owner(m, &f);
-  if (!o || !f || !m->work || (m->work->room != 0x702 && m->work->room != 0x701) ||
+  if (!o || !f || !m->work || (m->work->room != 0x702 && m->work->room != 0x701 && m->work->room != 0x700) ||
       o->runtime_created || o->stage != 7 || o->source.type != 0x301 || !o->source.bytes || o->source.size != 64 ||
       gh_om_record_type(o->source.bytes, o->source.version) != 0x301 || o->view.size != 0x8a0 ||
       m->root.size != 0x8a0 || m->native_identity != m || o->view.original_vtable214 != 0x423078 ||

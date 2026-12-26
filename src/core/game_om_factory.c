@@ -445,16 +445,23 @@ int gh_om_r704_37e_resource(const gh_om_object *o)
 }
 /*292048(9C2) selects the real green cOmItem;292644 retains9C2 in560.
  *This certificate is independent of the retired boss and its EM76 DAT.*/
-int gh_om_r700_reward_casket(const gh_om_object *o)
+/*1C0128 dispatch4298C0[3DC-3BC] selects1C01D8 before1FB3F0
+ * restores saved560. The actual item/resource exists independently of9C2. */
+int gh_om_r700_reward_casket_resource(const gh_om_object *o)
 {
   if (!gh_om_runtime_item_resource(o) || o->runtime_kind != 0x3dc || !o->item_factory->bindings.work ||
-      o->item_factory->bindings.work->room != 0x700 || word(o->view.bytes + 0x560) != 0x9c2 ||
-      word(o->view.bytes + 0x670) || o->resource.file_extent != 18272u || o->resource.size < 18272u)
+      o->item_factory->bindings.work->room != 0x700 ||
+      o->resource.file_extent != 18272u || o->resource.size < 18272u)
     return 0;
   uint64_t hash = UINT64_C(14695981039346656037);
   for (size_t i = 0; i < 18272u; i++)
     hash = (hash ^ o->resource.bytes[i]) * UINT64_C(1099511628211);
   return hash == UINT64_C(0xabe60fff35774d71);
+}
+int gh_om_r700_reward_casket(const gh_om_object *o)
+{
+  return gh_om_r700_reward_casket_resource(o) && word(o->view.bytes + 0x560) == 0x9c2 &&
+         !word(o->view.bytes + 0x670);
 }
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
@@ -553,7 +560,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
    if (gh_game_objects_find(f->bindings.room_objects, 0x37e, &pinned) || !r704_37e_view(&pinned))
      return fail(f, 0x312778, kind, GH_PLACE_UNSUPPORTED);
  }
- const int em0f_throw=kind==0x364&&room==0x101;
+ const int em0f_throw=kind==0x364&&(room==0x101||room==0x700);
  const int mount=kind==0x353&&(room==0x102||room==0x304||room==0x600);
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
  const int catapult=kind==0x3bd&&room==0x200;

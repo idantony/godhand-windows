@@ -27,6 +27,43 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
   gh_late_take_word(p+0x6ec)||gh_late_take_word(p+0x6f0))return NULL;
  return b;
 }
+/* The same original native276 C1 receipt serves movement handoff
+ *and real Take. It describes the old issued call independently of a
+ *newly published action, never synthesizes an idle pose or renews an epoch. */
+static inline unsigned gh_r700_native_own_call_row(const gh_actor_motion *m)
+{
+  const gh_actor_model *model = m ? m->b.model : NULL;
+  const gh_late_boss *profile = gh_late_take_profile(model);
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (!profile || profile->dependency != 0x276 || !e || model->motion_owner != m ||
+      m->b.work != model->work || m->b.resource != e->resource.bytes ||
+      m->b.resource_bytes != e->resource.file_extent || m->b.borrowed_resource_owner ||
+      m->b.borrowed_resource_entry || m->b.borrowed_resource_pools || m->b.borrowed_resource_handle ||
+      m->b.borrowed_resource_snapshot_known || !m->bound || !m->complete || !m->sequence_valid ||
+      m->start_frame_bits)
+    return 0;
+  static const struct {
+    uint16_t row;
+    uint8_t blend, flags, delta;
+  } calls[] = {{0x2274, 0, 0, 1},  {0x2274, 10, 0, 1},   {0x227c, 10, 0, 1}, {0x2284, 10, 0, 1},
+               {0x228c, 10, 0, 1}, {0x2294, 10, 0, 1},   {0x229c, 10, 0, 1}, {0x22a4, 5, 0, 1},
+               {0x22ac, 5, 0, 1},  {0x22b4, 3, 0x40, 1}, {0x22bc, 10, 0, 3}, {0x22c8, 10, 0, 3},
+               {0x22d4, 10, 0, 3}, {0x2310, 10, 0, 1},   {0x2318, 10, 0, 3}, {0x22ec, 10, 0, 3},
+               {0x2324, 10, 0, 3}, {0x22ec, 3, 0, 3},    {0x2324, 3, 0, 3},  {0x2364, 2, 0, 1},
+               {0x2388, 0, 0, 1},  {0x23d8, 3, 0, 1},    {0x23e0, 0, 0, 1},  {0x23e8, 10, 0, 1},
+               {0x2400, 10, 0, 3}, {0x2414, 10, 0, 3},   {0x240c, 0, 0, 1},  {0x2420, 0, 0, 1}};
+  const uint8_t *r = e->resource.bytes;
+  for (unsigned i = 0; i < sizeof(calls) / sizeof(*calls); i++) {
+    if (m->motion.offset != gh_late_take_word(r + calls[i].row) || m->blend_frames != calls[i].blend ||
+        m->flags != calls[i].flags || !gh_actor_motion_matches_enemy_call(e, m, calls[i].flags, 1, 0))
+      continue;
+    for (unsigned hot = 0; hot < 2; hot++)
+      if ((calls[i].delta & (1u << hot)) &&
+          m->sequence_offset == gh_late_take_word(r + calls[i].row + 4 + 4 * hot))
+        return calls[i].row;
+  }
+  return 0;
+}
 /* Both wait selectors use the EM60 23BFB0 quartet or the EM64
  * 23C018 fixed pair, or the EM6A landing and wait clips. Validate the live clip and sequence together. */
 /* Original439DC0[276-202] ->2352A0. Both clips belong to EM76 MD0;
@@ -36,11 +73,36 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
                                                  unsigned flags)
 {
   const gh_late_boss *profile = b ? gh_late_take_profile(b->model) : NULL;
- if(!profile||profile->dependency!=0x276||start||(blend!=10&&blend!=0)||flags|| !b->resource ||
+ if(!profile||profile->dependency!=0x276||start||(blend!=10&&blend!=0&&blend!=3&&blend!=5)||flags|| !b->resource ||
       b->resource_bytes != 5777856)
     return 0;
   const uint8_t *p = b->model->root.bytes, *r = b->resource;
  const unsigned state=gh_late_take_word(p+0x2f4)&0xffffu;
+ if (state == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && blend == 5 && gh_late_take_half(p + 0x54a)) {
+   return (motion == gh_late_take_word(r + 0x22a4) && sequence == gh_late_take_word(r + 0x22a8)) ||
+          (motion == gh_late_take_word(r + 0x22ac) && sequence == gh_late_take_word(r + 0x22b0));
+ }
+ if (blend == 5)
+   return 0;
+ if (state == 0x1700 && p[0x2f6] <= 1 && !p[0x2f7] && blend == 3 && gh_late_take_half(p + 0x54a)) {
+   const unsigned rows[] = {0x22ec, 0x2324};
+   for (unsigned i = 0; i < 2; i++)
+     if (motion == gh_late_take_word(r + rows[i]) &&
+         (sequence == gh_late_take_word(r + rows[i] + 4) || sequence == gh_late_take_word(r + rows[i] + 8)))
+       return 1;
+   return 0;
+ }
+ if (blend == 3)
+   return 0;
+ if (state == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7] && blend == 10 && gh_late_take_half(p + 0x54a)) {
+   const unsigned rows[] = {0x22bc, 0x22c8, 0x22d4, 0x2310, 0x2318, 0x22ec, 0x2324};
+   for (unsigned i = 0; i < 7; i++)
+     if (motion == gh_late_take_word(r + rows[i]) &&
+         (sequence == gh_late_take_word(r + rows[i] + 4) ||
+          (rows[i] != 0x2310 && sequence == gh_late_take_word(r + rows[i] + 8))))
+       return 1;
+   return 0;
+ }
  if((state!=0x4b00&&state!=0x14b00&&state!=0x5300) || p[0x2f7] || p[0x17c3] ||
       !gh_late_take_half(p + 0x54a) || gh_late_take_word(p + 0x6ec) || gh_late_take_word(p + 0x6f0))
     return 0;
@@ -110,24 +172,12 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
  if (b->dependency == 0x276) {
-   /* Own idle/turn, fixed6B/6C or the issued8A preparation. No guessed
-   * attack clip, copied pose or stale C1 may authorize this Take. */
-   const unsigned rows[] = {0x2274, 0x227c, 0x23e8, 0x23d8, 0x23e0, 0x2388, 0x2364};
-   unsigned row = 0;
-   for (unsigned i = 0; i < 7; i++)
-     if (rows[i] + 8 <= n && m->motion.offset == gh_late_take_word(r + rows[i]) &&
-         m->sequence_offset == gh_late_take_word(r + rows[i] + 4)) {
-       const unsigned blend = rows[i] == 0x2364                        ? 2u
-                              : rows[i] == 0x23d8                      ? 3u
-                              : rows[i] == 0x23e0 || rows[i] == 0x2388 ? 0u
-                                                                       : 10u;
-       if (m->blend_frames == blend || (rows[i] == 0x2274 && !m->blend_frames))
-         row = rows[i];
-     }
-   if (!row || !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0) || m->step_stage ||
-       m->sequence_stage || m->sequence_pending || gh_late_take_half(p + 0x3ac) ||
-       !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
-       !isfinite(m->sequence_window) || m->sequence_window < 0)
+   /* Preserve the original Take gates below. Only the own C1
+    *certificate is shared with movement: native08/09/15/17 can be
+    *hit without disguising the current clip as an idle predecessor. */
+   if (!gh_r700_native_own_call_row(m) || m->step_stage || m->sequence_stage || m->sequence_pending ||
+       gh_late_take_half(p + 0x3ac) || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+       m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) || m->sequence_window < 0)
      return 0;
    const size_t seq = m->sequence_offset;
    if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ\0", 4) || r[seq + 0x1c] != 1)

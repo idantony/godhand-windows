@@ -81,6 +81,25 @@ static unsigned boss_part_count(unsigned tag)
   if ((uint16_t)tag != 0xcd)
     return 0;
   const unsigned index = tag >> 16;
+  switch (index) {
+  case 1:
+  case 3:
+    return 8;
+  case 5:
+    return 13;
+  case 0xf:
+    return 15;
+  case 0x1b:
+  case 0x1c:
+    return 5;
+  case 9:
+    return 12;
+  case 0x10:
+  case 0x11:
+    return 10;
+  default:
+    break;
+  }
   return index == 0x12 ? 17 : index == 0x15 ? 10 : index == 0x17 ? 13 : index == 0x18 ? 16 : 0;
 }
 static int boss_part_row(const gh_game_effects *e, unsigned tag, gh_effect_view row,

@@ -33,9 +33,7 @@ static int late_boss_approach_owner(const gh_enemy202_move*s,const uint8_t*p)
         return s->substate67_stage == 72 &&
                gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x228c,
                                                           0x2290, 0, 10, 2u * p[0x17c3], 1);
-      return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-             (bound_recovery_row(s, 0x2274) || bound_recovery_row(s, 0x227c) ||
-              bound_recovery_row(s, 0x23e8));
+      return r700_native_handoff_call(s,p);
     }
     return ((half(p + 0x2f4) == 0x600 && p[0x2f6] == 1) ||
             (s->substate67_stage >= 78 && s->substate67_stage <= 81)) &&

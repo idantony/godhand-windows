@@ -1,3 +1,41 @@
+/*The original20F dispatcher is shared by EM0F and R700 EM76/MD2.
+ *Keep the actual registered resource and issued C1, never room-only admission. */
+#include "game_actor_motion_r700_throw.h"
+static int r700_em0f_throw_owner(const gh_enemy202_move *s, const uint8_t *p, unsigned action)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r700_em0f_throw_binding(&s->runtime.motion->b) ||
+      word(p + 0x564) != 0x20f || (!p[0x17c3] && !registered_stage6_owner(s, p)) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
+      p[0x17c3] > 1 || word(p + 0x6ec) || word(p + 0x6f0) || s->runtime.timers->held ||
+      s->runtime.timers->loose || s->runtime.timers->room_weapon_handle || half(p + 0x2f4) != action ||
+      (action == 0x3400 ? (p[0x2f6] > 2 || p[0x2f7] > 1) : (p[0x2f6] > 5 || p[0x2f7])))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned rows[] = {0xdc4, 0xdd0, 0xddc, 0xde4, 0xdec};
+  for (unsigned i = 0; i < 5; i++) {
+    if ((action == 0x3400) != (i < 2))
+      continue;
+    const unsigned row = rows[i], delta = row == 0xdc4 && heat_category(s) == 5 ? 8 : 4;
+    if (s->substate67_motion.active && !s->substate67_motion.complete &&
+        gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
+                                                   row + delta, 0, 3, 2u * p[0x17c3], 0))
+      return 1;
+    /* Both22AE20 and22B3EC issue release_previous=0. The
+   * completed helper defaults to release1 and cannot certify this C1. */
+    if (registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, 0) &&
+        m->motion.offset == word(m->b.resource + row) &&
+        m->sequence_offset == word(m->b.resource + row + delta))
+      return 1;
+  }
+  if (p[0x2f6] || s->substate67_stage > 201)
+    return 0;
+  return !p[0x17c3] && completed_registered_motion_call(s, 0, 10, 0) &&
+         (bound_recovery_row(s, 0xcf8) || bound_recovery_row(s, 0xd00) || bound_recovery_row(s, 0xd08) ||
+          bound_recovery_row(s, 0xd10) || bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20) ||
+          bound_recovery_row(s, 0xf94));
+}
 static gh_actor_motion_status em0f_create_throw_0026a638(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -156,7 +194,7 @@ static gh_actor_motion_status advance_em0f_substate36_0022b358(gh_enemy202_move 
 {
     enum { BIND=211, TRACK, SAMPLE, ROTATE, TRANSLATE, EVENT, LEFT_FUSE, RIGHT_FUSE, DROP, FINISH };
     gh_enemy_actor *enemy=s->enemy;
-    if(!r101_arena_em0f(enemy)||s->runtime.entry!=&enemy->entry||
+    if((!r101_arena_em0f(enemy)&&!r700_em0f_throw_owner(s,p,0x3600))||s->runtime.entry!=&enemy->entry||
        s->runtime.motion!=&enemy->motion.motion||!registered_motion(&s->runtime)||
        !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
        word(p+0x564)!=0x20f||half(p+0x2f4)!=0x3600||p[0x2f6]>5||p[0x2f7]||p[0x17c3]>1)
@@ -271,7 +309,7 @@ static gh_actor_motion_status advance_em0f_substate34_0022ace0(gh_enemy202_move 
     const gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->b.entry.work;
     uint32_t pc=0;
-    if(!r101_arena_em0f(enemy)||p[0x2f7]>1)
+    if((!r101_arena_em0f(enemy)&&!r700_em0f_throw_owner(s,p,0x3400))||p[0x2f7]>1)
         return stop(s,0x22ace0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         p[0x186a]=2;

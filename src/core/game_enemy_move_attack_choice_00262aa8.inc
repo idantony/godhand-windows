@@ -416,7 +416,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         bound_recovery_row(s, gh_enemy_chase_motion_row_00213ea8(dependency)) &&
         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
         !s->runtime.motion->sequence_pending;
-    const int em0b = r700_em0f_idle_choice(s,p) || registered_r400_choice(s, p) || (dependency == 0x21c && (stage_turn_choice(s, p)||
+    const int em0b = r700_wave_attack_owner(s,p) || registered_r400_choice(s, p) || (dependency == 0x21c && (stage_turn_choice(s, p)||
       (r702_idle_choice_owner(s,p)&&r203_held_shield(s,p)))) ||
                      (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x208) ||
                      r202_escort_choice_owner(s, p) || registered_r203_attack_choice(s, p) ||

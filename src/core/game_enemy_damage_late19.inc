@@ -67,6 +67,9 @@ static int gh_late_boss_19_receiver(const gh_enemy_actor *enemy)
   } else if (e->b.work->room == 0x804 && kind == 0x279 && gh_r804_entry_binding(&c->b) &&
              m->part_count == 30 && e->resource.file_extent == 2034944u &&
              (gh_em79_23_receiver(c,r) || gh_em79_attack_pair(&c->b, c->motion.offset, c->sequence_offset) ||
+              /*234A6C/234AB4 own2030/2034/2038 through the lethal
+               * Take and its0301 phase5 proof, before recoil replaces C1. */
+              ((word(p+0x2f4)==0x14a00u||word(p+0x2f4)==0x301u)&&gh_r804_side4a_pair(c)) ||
               ((word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x301u)&&!p[0x17c3]&&gh_em79_4b_receiver(c,r))))
     return 1;
   return 0;
@@ -161,15 +164,18 @@ static gh_actor_motion_status gh_late_boss_hit19(gh_enemy202_hit_call *call, gh_
                       gh_em79_4b_receiver(m, enemy->entry.resource.bytes);
     const int paired=state==0x11700u && enemy->entry.b.work->room==0x804 &&
       gh_em79_23_receiver(m,enemy->entry.resource.bytes);
-    if ((state != 0x11500u && state != 0x11600u && !interrupted_wait && !recovery && !heavy && !paired) || !records ||
-        !isfinite(m->sequence_time) || !isfinite(m->sequence_window) || m->sequence_window < 0 ||
+    const int side4a = state == 0x14a00u && enemy->entry.b.work->room == 0x804 && gh_r804_side4a_pair(m);
+    if ((state != 0x11500u && state != 0x11600u && !interrupted_wait && !recovery && !heavy && !paired &&
+         !side4a) ||
+        !records || (side4a && count != 6) || !isfinite(m->sequence_time) ||
+        !isfinite(m->sequence_window) || m->sequence_window < 0 ||
         gh_actor_sequence_interval_mask(records, count, m->sequence_time, m->sequence_window) != flags ||
         (flags & 0x2cu) || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
-        (word(p + 0x16d0) & ((heavy || paired) ? 0x46020u : 0x846020u)) || (word(p + 0x16d4) & 0x04140040u) ||
-        !isfinite(number(p + 0x770)) || number(p + 0x770) > 0 || !isfinite(number(p + 0x54c)) ||
-        number(p + 0x54c) > 0 || !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0 ||
-        !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 || !isfinite(number(p + 0x17cc)) ||
-        number(p + 0x17cc) > 0)
+        (word(p + 0x16d0) & ((heavy || paired) ? 0x46020u : 0x846020u)) ||
+        (word(p + 0x16d4) & 0x04140040u) || !isfinite(number(p + 0x770)) || number(p + 0x770) > 0 ||
+        !isfinite(number(p + 0x54c)) || number(p + 0x54c) > 0 || !isfinite(number(p + 0x1734)) ||
+        number(p + 0x1734) > 0 || !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 ||
+        !isfinite(number(p + 0x17cc)) || number(p + 0x17cc) > 0)
       return stop(frontier, 0x20a394);
     /*20A348 may clear authored100 before20A4CC. No armor-forced100 arm
    * is admitted by this shortest real lethal path. Preview before mutation. */

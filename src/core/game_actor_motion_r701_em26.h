@@ -160,6 +160,27 @@ static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, siz
   if (gh_r700_wave_walk_binding(b) && b->model->enemy_entry->request.dependency_kind == 0x20f) {
     const uint8_t *p = b->model->root.bytes;
     const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
+    /*435D60[20F-202] ->214AFC: own D18/D20. Direction is
+     *selected once by the original optional parity and mirror. */
+    if (!start && blend == 10 && p[0x17c3] <= 1 && flags == 2u * p[0x17c3] && state == 0x900u &&
+        p[0x2f6] <= 1 && p[0x2f7] <= 2) {
+      const unsigned side = (p[0x2f7] == 1) ^ (p[0x17c3] != 0);
+      return gh_r702_pair(b, mot, seq, gh_enemy_sidestep_row(0x20f, side, 0)) ||
+             (p[0x2f7] == 2 && gh_r702_pair(b, mot, seq, gh_enemy_sidestep_row(0x20f, !side, 0)));
+    }
+    /*22ACE0/22B358 own EM0F throw/held-throw C1s. Raw t1=1
+     *retains the previous SEQ, unlike the ordinary blend10 attacks. */
+    if (!start && blend == 3 && !p[0x17c3] && !flags) {
+      unsigned row = 0, delta = 4;
+      if (state == 0x3400u && p[0x2f6] <= 1 && p[0x2f7] <= 1) {
+        row = p[0x2f7] ? 0xdd0 : 0xdc4;
+        if (row == 0xdc4 && seq == gh_r702_word(b->resource + row + 8))
+          delta = 8;
+      } else if (state == 0x3600u && p[0x2f6] <= 5 && !p[0x2f7])
+        row = 0xddc + 4u * (p[0x2f6] & ~1u);
+      if (row)
+        return mot == gh_r702_word(b->resource + row) && seq == gh_r702_word(b->resource + row + delta);
+    }
     /*43AC50/43AEE0[20F-202] share226's fixed F94, zero RNG.*/
     if (!start && blend == 10 && flags == 2u * p[0x17c3] && p[0x17c3] <= 1 && !p[0x2f7] && p[0x2f6] <= 1 &&
         (state == 0x6b00u || state == 0x6c00u))

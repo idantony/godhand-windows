@@ -8,6 +8,7 @@
 #include "id_entry_reset.h"
 #include "id_animation.h"
 #include "id_tick.h"
+#include "id_middle_boss_labels.h"
 #include "id_layout_rotation.h"
 #include <stdlib.h>
 #include <string.h>
@@ -1756,27 +1757,10 @@ static gh_id_error middle_boss_cleanup_00140860(gh_game_cockpit *s,int clear_all
  return GH_ID_OK;
 }
 
-/* Original41E1B0 selects the texture and both UV axes from runtime+564.
- * EM75 and EM76 share right-column UVs but select different textures. */
-typedef struct {uint32_t dependency,texture,top,bottom,left,right;} middle_boss_label;
-static const middle_boss_label *middle_boss_name(uint32_t dependency)
+static const gh_id_middle_boss_label *middle_boss_name(uint32_t dependency)
 {
- static const middle_boss_label labels[]={
-  {0x214,2,0x3e1eb852,0x3e2f9db2,0x3f200000,0x3f300000},
-  {0x215,3,0x3e8f5c29,0x3e99db23,0x3f200000,0x3f300000},
-  {0x20b,4,0x3ecf5c29,0x3edc6a7f,0x3f200000,0x3f300000},
-  {0x208,5,0x3f028f5c,0x3f0b645a,0x3f200000,0x3f300000},
-  {0x21c,6,0x3f228f5c,0x3f2be76d,0x3f200000,0x3f300000},
-  {0x278,12,0x3f65a1cb,0x3f6ef9db,0x3f200000,0x3f300000},
-  /*41E1B0[21F-208]->13FDD8;[279-208]->13F9E8. */
-  {0x21f,0x13,0x3e8f5c29,0x3e99db23,0x3f200000,0x3f300000},
-  {0x279,0x18,0x3f65a1cb,0x3f6ef9db,0x3f200000,0x3f300000},
-  {0x275,13,0x3e1eb852,0x3e2f9db2,0x3f420c4a,0x3f500000},
-  /* 41E1B0[276-208] -> 13F910. */
-  {0x276,0x15,0x3e1eb852,0x3e2f9db2,0x3f420c4a,0x3f500000},
- };
- for(size_t i=0;i<sizeof(labels)/sizeof(labels[0]);++i)
-  if(labels[i].dependency==dependency)return labels+i;
+ for(size_t i=0;i<sizeof(gh_id_middle_boss_labels)/sizeof(gh_id_middle_boss_labels[0]);++i)
+  if(gh_id_middle_boss_labels[i].dependency==dependency)return gh_id_middle_boss_labels+i;
  return NULL;
 }
 /* 13CD7C and 1402C8 both use SUB.S, MUL.S, SUB.S. Each EE
@@ -1825,7 +1809,7 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   const unsigned bank=i*4,uv=i*16;
   const uint8_t *actor=s->middle_boss_actors[i]->bytes;
   const uint32_t dependency=u32(actor+0x564);
-  const middle_boss_label *label=middle_boss_name(dependency);
+  const gh_id_middle_boss_label *label=middle_boss_name(dependency);
   /* The late encounters register concrete EM1F/76/79 actors. A changed
    * dependency on an existing bar cannot turn EM78 into that owner. */
   if (!label || ((dependency == 0x21f || dependency == 0x279 || dependency == 0x276) && (u32(actor + 0x2fc) >> 16) != dependency))

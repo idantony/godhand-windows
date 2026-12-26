@@ -1109,7 +1109,7 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     const int r702=gh_effect_r702_wave_emitter_is_bound(effects,v);
     const int em30=gh_enemy3031_em30_emitter_bound(effects,v);
     const int ship=gh_effect_r501_ship_root_emitter_is_bound(effects,v);
-    const int em76 = (tag == 0x1200cdu || tag == 0x1800cdu) && v->record.bytes && !v->record.bytes[0x133] &&
+    const int em76 = (tag == 0x1200cdu || tag == 0x1500cdu || tag == 0x1800cdu) && v->record.bytes && !v->record.bytes[0x133] &&
                      gh_effect_em03_emitter_is_bound(effects, v);
     if ((!wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76) ||
         (scale != 1.0f && !em6a && !r702 && !em30 && !em76) ||
