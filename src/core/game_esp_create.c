@@ -522,6 +522,17 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
   status=gh_effect_create_esp02_initialize_002e25b0(b->storage.effects,c->slot,c->serial);
   if(status)return fail(c,0x2e25b0,status);c->complete=1;c->stage=12;return GH_EFFECT_OK;
  }
+ if (view.type == 0x25 && c->stage == 10) {
+   if (!b->work || b->work->room != 0x700)
+     return fail(c, 0x2f7e30, GH_EFFECT_UNSUPPORTED);
+   status = gh_effect_esp25_initialize_002f7e30(b->storage.effects, c->slot, c->serial,
+                                                w((const uint8_t *)b->work + 0x594));
+   if (status)
+     return fail(c, 0x2f7e30, status);
+   c->complete = 1;
+   c->stage = 12;
+   return GH_EFFECT_OK;
+ }
  if(view.type==0x26&&c->stage==10){
   status=gh_effect_create_esp26_initialize_002f9d30(b->storage.effects,c->slot,c->serial);
   if(status)return fail(c,0x2f9d30,status);

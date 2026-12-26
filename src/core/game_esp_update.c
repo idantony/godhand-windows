@@ -1,5 +1,7 @@
 #include "game_esp_update.h"
 #include "game_effect_em6a.h"
+#include "game_effect_r702.h"
+#include "sdk_rotation_trig.h"
 #include "game_effect_r704_attack.h"
 #include "game_effect_event_ev14.h"
 #include "game_effect_event_curve.h"
@@ -360,6 +362,8 @@ static gh_effect_status update_10(gh_esp_update_call *c,const gh_effect_esp_view
  return GH_EFFECT_OK;
 }
 
+#include "game_esp25_move.inc"
+
 static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b,unsigned slot,uint32_t serial){
  if(!c||!b||!b->work||!b->globals||!b->globals->initialized||!b->storage.effects||!b->storage.esp||!b->storage.emitters||b->storage.esp_bytes<0x100180||b->storage.emitter_bytes<0x26060)return GH_EFFECT_ARGUMENT;if(c->identity&&(c->identity!=c||c->slot!=slot||c->serial!=serial||!same(&c->b,b)))return stop(c,0x2fbed0,GH_EFFECT_ARGUMENT);if(b->policy!=GH_STATIC_BINARY32_REFERENCE)return stop(c,0x2fbed0,GH_EFFECT_UNSUPPORTED);c->frontier=0;if(c->complete)return GH_EFFECT_OK;
  gh_effect_esp_view v;if(gh_effect_create_esp_at(b->storage.effects,slot,&v)||v.serial!=serial||!v.initialized||v.globals!=b->globals||v.payload!=b->storage.esp+(size_t)slot*0x400||v.payload_size!=0x400||v.record.size!=0x2f0)return stop(c,0x2fbed0,GH_EFFECT_ARGUMENT);uint8_t*p=v.payload;const uint8_t*r=v.record.bytes;uint32_t vtable=v.type==0?0x44fad0u:v.type==3?GH_ESP03_VTABLE:v.type==4?GH_ESP04_VTABLE:v.type==5?0x44e640u:v.type==6?0x44e6d8u:v.type==7?0x44e770u:v.type==8?0x44e820u:v.type==9?0x44e8c8u:v.type==0x12?0x44eb70u:v.type==0x13?0x44ec68u:v.type==0x14?GH_ESP14_VTABLE:v.type==0x15?0x44ef08u:v.type==0x16?0x44efa0u:v.type==0x18?0x44f078u:v.type==0x1a?0x44f270u:v.type==0x1f?0x44f448u:v.type==0x20?0x44f4f8u:v.type==0x24?0x44f6d8u:0;
@@ -367,7 +371,9 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  if(v.type==2)vtable=0x44e238u;
  if(v.type==0x10)vtable=0x44eab8u;
  if(v.type==0x26)vtable=0x44f880u;
+ if(v.type==0x25)vtable=0x44f7d0u;
  if(!vtable||w(p+0xf0)!=vtable)return stop(c,0x2fbed0,GH_EFFECT_UNSUPPORTED);
+ if(v.type==0x25&&!gh_effect_r700_esp25_bound(b->storage.effects,&v))return stop(c,0x2f8570,GH_EFFECT_UNSUPPORTED);
  const int event_floor=v.type==2&&gh_effect_event_esp02_is_bound(b->storage.effects,&v);
  if(v.type==2&&((!event_floor&&!gh_effect_attack_esp_is_bound(b->storage.effects,&v))||w(p+0x2c4)!=(event_floor?0u:2u)||w(p+0x2c8)||p[0x2d4]||
     (w(p+0x2cc)&~(event_floor?7u:5u))))return stop(c,0x2e2800,GH_EFFECT_UNSUPPORTED);
@@ -399,13 +405,31 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  }
  if(c->stage==18){gh_effect_status status=update_10(c,&v);if(status)return status;}
  if(c->stage==1){
-  if(((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&!(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector))&&!gh_effect_attack_esp_is_bound(b->storage.effects,&v)&&!gh_effect_knockdown_esp_is_bound(b->storage.effects,&v)&&!gh_effect_player_attachment_esp_is_bound(b->storage.effects,&v)&&!gh_effect_devil_esp_is_bound(b->storage.effects,&v)&&!gh_effect_enemy_light_esp_is_bound(b->storage.effects,&v)&&(!gh_effect_emad_esp_is_bound(b->storage.effects,&v)&&!((gh_effect_em03_esp_is_bound(b->storage.effects,&v)||(gh_effect_r500_drinking_esp_is_bound(b->storage.effects,&v)||gh_effect_em6a_entry_esp_is_bound(b->storage.effects,&v)))||gh_effect_registered_object_esp_is_bound(b->storage.effects,&v))))||w(p+0x114))
-    return stop(c,0x2fbed0,GH_EFFECT_UNSUPPORTED);
-  if(v.parent_emitter>=0&&v.actor&&(w(v.actor->bytes+0x250)&0x80000000u)){
-   uint32_t f=0;gh_effect_status status=gh_effect_create_esp_pause_002fbe50(b->storage.effects,slot,serial,&f);
-   if(status)return stop(c,f?f:0x2fbe50,status);
-   /* 2FBED0 still invokes 2FBFB0 after actor-triggered pause. */
-  }
+   if (((v.actor || v.selector) && !gh_esp14_nested_sprite_is_bound(v.record, v.actor, v.selector) &&
+        !(gh_effect_event_part_is_bound(v.record, v.actor, v.selector) ||
+          gh_effect_event_without_part_is_bound(v.record, v.actor, v.selector) ||
+          gh_effect_r101_door_break_part_is_bound(v.record, v.actor, v.selector) ||
+          gh_effect_r200_catapult_part_is_bound(v.record, v.actor, v.selector)) &&
+        !gh_effect_attack_esp_is_bound(b->storage.effects, &v) &&
+        !gh_effect_knockdown_esp_is_bound(b->storage.effects, &v) &&
+        !gh_effect_player_attachment_esp_is_bound(b->storage.effects, &v) &&
+        !gh_effect_r700_esp25_bound(b->storage.effects, &v) &&
+        !gh_effect_devil_esp_is_bound(b->storage.effects, &v) &&
+        !gh_effect_enemy_light_esp_is_bound(b->storage.effects, &v) &&
+        (!gh_effect_emad_esp_is_bound(b->storage.effects, &v) &&
+         !((gh_effect_em03_esp_is_bound(b->storage.effects, &v) ||
+            (gh_effect_r500_drinking_esp_is_bound(b->storage.effects, &v) ||
+             gh_effect_em6a_entry_esp_is_bound(b->storage.effects, &v))) ||
+           gh_effect_registered_object_esp_is_bound(b->storage.effects, &v)))) ||
+       w(p + 0x114))
+     return stop(c, 0x2fbed0, GH_EFFECT_UNSUPPORTED);
+   if (v.parent_emitter >= 0 && v.actor && (w(v.actor->bytes + 0x250) & 0x80000000u)) {
+     uint32_t f = 0;
+     gh_effect_status status = gh_effect_create_esp_pause_002fbe50(b->storage.effects, slot, serial, &f);
+     if (status)
+       return stop(c, f ? f : 0x2fbe50, status);
+     /* 2FBED0 still invokes 2FBFB0 after actor-triggered pause. */
+   }
   if(v.parent_emitter>=0){gh_effect_emitter_view parent;
    if(gh_effect_create_emitter_at(b->storage.effects,(unsigned)v.parent_emitter,&parent)||
       parent.serial!=v.parent_serial)return stop(c,0x2b5e50,GH_EFFECT_ARGUMENT);
@@ -477,6 +501,12 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
   gh_effect_status status=gh_effect_create_esp_devil_trail_move_002f5bf8(b->storage.effects,slot,serial,
      b->work,b->policy,&pc);
   if(status)return stop(c,pc?pc:0x2f5bf8,status);
+ }
+ if (c->stage == 16 && v.type == 0x25) {
+   uint32_t pc = 0;
+   gh_effect_status status = gh_esp25_move_002f8570(b, &v, &pc);
+   if (status)
+     return stop(c, pc ? pc : 0x2f8570, status);
  }
  if(c->stage==16&&v.type==0x24){
   uint32_t pc=0;

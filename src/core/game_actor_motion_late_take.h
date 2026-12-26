@@ -36,19 +36,54 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
                                                  unsigned flags)
 {
   const gh_late_boss *profile = b ? gh_late_take_profile(b->model) : NULL;
-  if (!profile || profile->dependency != 0x276 || start || blend != 10 || flags || !b->resource ||
+ if(!profile||profile->dependency!=0x276||start||(blend!=10&&blend!=0)||flags|| !b->resource ||
       b->resource_bytes != 5777856)
     return 0;
   const uint8_t *p = b->model->root.bytes, *r = b->resource;
-  const unsigned state = gh_late_take_word(p + 0x2f4);
-  if ((state != 0x4b00 && state != 0x14b00 && state != 0x5300) || p[0x2f7] || p[0x17c3] ||
+ const unsigned state=gh_late_take_word(p+0x2f4)&0xffffu;
+ if((state!=0x4b00&&state!=0x14b00&&state!=0x5300) || p[0x2f7] || p[0x17c3] ||
       !gh_late_take_half(p + 0x54a) || gh_late_take_word(p + 0x6ec) || gh_late_take_word(p + 0x6f0))
     return 0;
-  for (unsigned row = 0x2400; row <= 0x2414; row += 0x14)
-    if (motion == gh_late_take_word(r + row) &&
-        (sequence == gh_late_take_word(r + row + 4) || sequence == gh_late_take_word(r + row + 8)))
-      return 1;
-  return 0;
+ if (!blend) {
+   if (state != 0x5300)
+     return 0;
+   return (motion == gh_late_take_word(r + 0x240c) && sequence == gh_late_take_word(r + 0x2410)) ||
+          (motion == gh_late_take_word(r + 0x2420) && sequence == gh_late_take_word(r + 0x2424));
+ }
+ for (unsigned row = 0x2400; row <= 0x2414; row += 0x14) {
+   if (motion == gh_late_take_word(r + row) &&
+       (sequence == gh_late_take_word(r + row + 4) || sequence == gh_late_take_word(r + row + 8)))
+     return 1;
+ }
+ return 0;
+}
+static inline int gh_r700_hold53_lender(const gh_enemy_entry *e, const gh_boot_work *work)
+{
+  const gh_late_boss *p = e ? gh_late_take_profile(&e->initialize.model.model) : NULL;
+  return p && p->dependency == 0x276 && e->b.work == work && work && work->room == 0x700 && e->published;
+}
+static inline unsigned gh_r700_player10_row(unsigned phase)
+{
+  return phase == 0 ? 0x2428 : phase == 2 ? 0x2430 : 0;
+}
+static inline int gh_r700_player10_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t seq,
+                                              uint32_t start, unsigned blend, unsigned flags)
+{
+  if (!b || !b->model || !b->model->root.bytes || b->model->root.size <= 0x2f7 ||
+      !b->borrowed_resource_entry || !b->borrowed_resource_pools || !b->borrowed_resource_handle)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const gh_enemy_entry *e = b->borrowed_resource_entry;
+  const unsigned row = gh_r700_player10_row(p[0x2f6]);
+  void *registered = NULL;
+  return row && p[0x2f4] == 1 && p[0x2f5] == 0x10 && !p[0x2f7] && gh_r700_hold53_lender(e, b->work) &&
+         !gh_room_object_lookup(b->borrowed_resource_pools, b->borrowed_resource_handle,
+                                GH_ROOM_OBJECT_ENEMY, e, &registered) &&
+         registered == &e->object && e->handle == b->borrowed_resource_handle &&
+         e->b.pools == b->borrowed_resource_pools &&
+         b->borrowed_resource_owner == &e->initialize.model.model && b->resource == e->resource.bytes &&
+         b->resource_bytes == e->resource.size && !start && !blend && !flags &&
+         motion == gh_late_take_word(b->resource + row) && seq == gh_late_take_word(b->resource + row + 4);
 }
 static inline unsigned gh_late_wait_pair(const gh_actor_motion *m,unsigned dep)
 {

@@ -123,6 +123,8 @@ struct voice {
  uint32_t roulette_item_handle;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
+ const gh_enemy_entry *em0f_player0c_entry;gh_room_pools *em0f_player0c_pools;
+ uint32_t em0f_player0c_handle;const uint8_t *em0f_player0c_root;
  const gh_enemy_entry *r704_player_hold_entry;gh_room_pools *r704_player_hold_pools;
  uint32_t r704_player_hold_handle;const uint8_t *r704_player_hold_root;
  const gh_enemy_entry *r804_player17_entry;gh_room_pools *r804_player17_pools;
@@ -4014,8 +4016,10 @@ static int r801_wait_finite(const struct voice *v,const uint8_t *sample)
  const uint32_t offset=seq?(a9?0x8ea0u:three?(program==4?0x7590u:program==5?0x8ea0u:0xa790u):0xc450u):program==0xa?0x1da00u:program==0xb?0x22520u:0x27ef0u;
  return !sample||(w(sample)==offset&&w(sample+4)==16000&&w(sample+8)==0x5fcb80ffu&&!w(sample+12));
 }
+#include "se_voice_r700_player10.inc"
 #include "se_voice_r804_hold54_player17.inc"
 #include "se_voice_r704_player_hold.inc"
+static int em0f_player0c_sound_live(const struct voice *,const uint8_t *,size_t);
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
@@ -4029,6 +4033,7 @@ static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
            v->finite_source.owner &&
            !gh_game_objects_validate_source(v->finite_source.owner, &v->finite_source, data, bytes);
   }
+ if(v->em0f_player0c_entry)return em0f_player0c_sound_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
  if(v->r704_player_hold_entry)return r704_player_hold_sound_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
  if(v->r804_player17_entry)return r804_player17_sound_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
  if(v->finite_source_known&&v->finite_source.kind==0x350){const gh_om_object*o=om350_voice_live(v);return o&&data==o->resource.bytes&&bytes==o->resource.file_extent;}
@@ -5316,6 +5321,7 @@ static int late_wall_sequence_live(const struct voice *v)
 #include "se_voice_r805_attack.inc"
 #include "se_voice_r501_em17_attack.inc"
 #include "se_voice_r501_em17_wait.inc"
+#include "game_actor_motion_r701_em26_pair.h"
 #include "se_voice_r701_em26_attack.inc"
 #include "se_voice_r605_attack.inc"
 #include "se_voice_r600_em01_full_attack.inc"
@@ -6060,13 +6066,28 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
 #define FINITE_STAGE(n) ((void)0)
 #endif
  FINITE_STAGE(1);
+ const gh_enemy_entry *em0f_borrow=origin&&em0f_player0c_sequence_voice(v,origin,NULL)&&v->model->motion_owner?
+     v->model->motion_owner->b.borrowed_resource_entry:NULL;
  const gh_enemy_entry *r704_borrow=origin?r704_player_hold_sound_birth(v,origin):NULL;
+ const gh_enemy_entry *r804_borrow = origin ? r804_player17_sound_birth(v, origin) : NULL;
  const int selected=(int)v->info.program-v->requested_program;
- if(v->registered_finite_voice||(!r704_borrow&&(v->requested_bank!=v->info.bank||selected<0||selected>(int)v->variants)))return;
+ if(v->registered_finite_voice||(!r704_borrow&&!r804_borrow&&!em0f_borrow&&(v->requested_bank!=v->info.bank||selected<0||selected>(int)v->variants)))return;
  const uint8_t *resource=NULL;size_t bytes=0;
  FINITE_STAGE(2);
- const gh_enemy_entry *r804_borrow = origin ? r804_player17_sound_birth(v, origin) : NULL;
- if (r704_borrow) {
+ if (em0f_borrow) {
+   if ((v->em0f_player0c_entry &&
+        (v->em0f_player0c_entry != em0f_borrow || v->em0f_player0c_handle != em0f_borrow->handle)) ||
+       (v->finite_source_known && !same_finite_source(&v->finite_source, &em0f_borrow->resource.source)))
+     return;
+   v->em0f_player0c_entry = em0f_borrow;
+   v->em0f_player0c_pools = em0f_borrow->b.pools;
+   v->em0f_player0c_handle = em0f_borrow->handle;
+   v->em0f_player0c_root = v->model->root.bytes;
+   v->finite_source = em0f_borrow->resource.source;
+   v->finite_source_known = 1;
+   resource = em0f_borrow->resource.bytes;
+   bytes = em0f_borrow->resource.file_extent;
+ } else if (r704_borrow) {
    if ((v->r704_player_hold_entry &&
         (v->r704_player_hold_entry != r704_borrow || v->r704_player_hold_handle != r704_borrow->handle)) ||
        (v->finite_source_known && !same_finite_source(&v->finite_source, &r704_borrow->resource.source)))
@@ -8395,7 +8416,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int press_loop=press_cue&&program==0xb5;
  if(emad_loop||gate_loop||r806_loop||ts_loop||fuse_loop||fire_loop||press_loop||cart_loop){
   const int r506=ts_loop&&bank==2&&program==0x73;
-  const int r702=ts_loop&&bank==2&&program==0x100;
+  const int pyramid=ts_loop&&bank==2&&program==0x100;
   const int r206=ts_loop&&bank==2&&program==0x22&&w(p+4)==0x08100006u;
   /* R804's slot 4 and R206's slot 6 carry the same 723 ADPCM blocks. */
   const int r804=ts_loop&&bank==2&&program==0x22&&w(p+4)==0x04100004u;
@@ -8404,7 +8425,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   const size_t extent = r806_loop    ? 15744u
                         : (r206||r804) ? 723u * 16u
                         : r506       ? 0x23a0u
-                        : r702       ? 369u * 16u
+                        : pyramid    ? 369u * 16u
                         : cart_loop  ? 967u * 16u
                         : press_loop ? 4640u
                         : fire_loop  ? 15312u
@@ -8419,7 +8440,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   const uint32_t offset = r806_loop        ? 0u
                           : r206           ? 0xac60u
                           : r804           ? 0x2b80u
-                          : (r506 || r702) ? 0u
+                          : pyramid         ? (h(p+4)==10?0x1b70u:0u)
+                          : r506            ? 0u
                           : cart_loop      ? 0xd950u
                           : press_loop     ? 0x11b70u
                           : fire_loop      ? 0u
@@ -8449,7 +8471,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   }
   /* The stable PCM repeat is appended after the full first pass.
    * Authored ADPCM block 197 marks its source, not its host PCM position. */
-  const size_t repeat_block=(r206||r804)?160u:r506?122u:r702?64u:lava?(program==0x18?223u:58u):197u;
+  const size_t repeat_block=(r206||r804)?160u:r506?122u:pyramid?64u:lava?(program==0x18?223u:58u):197u;
   const size_t blocks=extent/16;
   if(ts_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=blocks*28u||
                candidate->pcm.loop_frames!=(blocks-repeat_block)*28u)){
@@ -9928,9 +9950,12 @@ static int room_ts_voice_program(const gh_audio_registry *registry,int16_t progr
           !w(p + 44);
  }
  if (program == 0x100) {
-   /* R702 slot 4 precedes slot 2, loop flags at blocks 64 and 368. */
-   return !gh_audio_external_path(registry, 2, &archive) && !strcmp(archive, "se/r702.afs") &&
-          w(p) == 0x01000002u && w(p + 4) == 0x02140004u && w(p + 8) == 0x27cu && w(p + 12) == 0x200000u &&
+   /* R700 slot10 and R702 slot4 share the 64..368 loop, at different offsets. */
+   if (gh_audio_external_path(registry, 2, &archive) || !archive)
+     return 0;
+   const int r700 = !strcmp(archive, "se/r700.afs");
+   return (r700 || !strcmp(archive, "se/r702.afs")) && w(p) == 0x01000002u &&
+          w(p + 4) == (r700 ? 0x0214000au : 0x02140004u) && w(p + 8) == 0x27cu && w(p + 12) == 0x200000u &&
           w(p + 16) == 0x006e006eu && w(p + 20) == 0x005a0040u && !w(p + 24) && w(p + 28) == 0x40000u &&
           w(p + 32) == 5u && w(p + 36) == 0x300u && w(p + 40) == 0xffffu && !w(p + 44);
  }
@@ -10531,6 +10556,15 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
  if (old->info.native_voice && candidate->registered_finite_voice &&
      r700_native_front_voice(candidate, NULL, NULL) &&
      registered_finite_voice_profile(s, candidate, NULL)) {
+   *suppressed = 1;
+   return GH_VOICE_OK;
+ }
+ /* Original2CE1EC checks the completed native node's ready bit,
+  * not a later host spatial-update pending flag. Retain the already
+  * selected youngest/age/program node for this exact R700 EM24 lane. */
+ if (old->info.native_voice && candidate->registered_finite_voice && candidate->model &&
+     candidate->model->motion_owner && gh_r700_em24_recovery_binding(&candidate->model->motion_owner->b) &&
+     r702_em24_melee_voice(candidate, NULL, NULL) && registered_finite_voice_profile(s, candidate, NULL)) {
    *suppressed = 1;
    return GH_VOICE_OK;
  }

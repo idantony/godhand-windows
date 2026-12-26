@@ -96,8 +96,41 @@ static int r600_wall_timeout_death_owner(const gh_enemy202_move *s, const uint8_
          m->flags == s->enemy->r600_wall_timeout_death.flags &&
          gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0);
 }
+/*25FE30 success keeps its exact sampled wall C1 after25F1F0 releases
+ * the invocation. The same source owns phases0..3, authored3E3, alpha
+ * fade and the30-frame timer up to290770; it never becomes a death MOT.
+ * EM1D584/5A8 and12A8/12C8 each contain exactly two interval records.*/
+static int r701_transformed_released_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !p || s->stage != 8 || s->dispatch_pc != 0x25e600 ||
+      s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || s->runtime.entry->object.view.bytes != p ||
+      !s->runtime.entry->b.work || s->runtime.entry->b.work->room != 0x701 ||
+      !gh_r701_take19_owner(&s->runtime.motion->b) ||
+      !((word(p + 0x564) == 0x22a && (half(p + 0x640) == 1 || half(p + 0x640) == 6)) ||
+        (word(p + 0x564) == 0x225 && half(p + 0x640) == 5)) ||
+      word(p + 0x560) != 0x3e3 || half(p + 0x2f4) != 0x202 || p[0x2f6] > 3 || p[0x2f7] || half(p + 0x54a) ||
+      (word(p + 0x16d4) & 0x101000u) || (word(p + 0x16d0) & 0x200u) || p[0x531] != 0xff ||
+      !(half(p + 0x62c) & 4u) || p[0x17c3] > 1 || !gh_enemy_late_boss_19_retained(s->enemy, s->player) ||
+      invalid_registered_motion_witness(s) ||
+      (s->wait_resource.owner && !same_wait_resource(s, s->runtime.entry)))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  return !m->original_call.complete && m->bound && m->complete && m->sequence_valid &&
+         !m->start_frame_bits && m->blend_frames == 3 && m->flags == 2u * p[0x17c3] &&
+         m->b.model == &s->runtime.entry->initialize.model.model &&
+         m->b.resource == s->runtime.entry->resource.bytes &&
+         m->b.resource_bytes == s->runtime.entry->resource.file_extent &&
+         (word(p + 0x564) == 0x225 ? (bound_recovery_row(s, 0x12a8) || bound_recovery_row(s, 0x12c8))
+                                   : (bound_recovery_row(s, 0x584) || bound_recovery_row(s, 0x5a8))) &&
+         completed_interval_sample(m, p, 2) && (half(p + 0x3ac) & 0x10u) && m->motion.frames &&
+         !(m->motion.flags & 1u) && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
+         m->sequence_time < m->motion.frames && !m->step_stage && !m->sequence_stage &&
+         !m->sequence_pending;
+}
 static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r701_transformed_released_owner(s,p))return 1;
   if (r600_exit_released_motion(s, p))
     return 1;
   if (r600_wall_timeout_death_owner(s, p))
@@ -139,7 +172,7 @@ static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   if (gh_r702_19_bound_death(s->runtime.motion))
     return 1;
-   if(half(p+0x2f4)==0x102&&!p[0x2f6]&&s->death_phase<=2&&gh_r702_19_wall_tail(s->runtime.motion)&&
+   if(!p[0x2f6]&&s->death_phase<=2&&gh_r702_19_wall_tail(s->runtime.motion)&&
     completed_registered_motion_call(s,0,3,2u*p[0x17c3]))return 1;
    /* The native R605 landing may already have completed25FE30 and
   * changed0102 to0202 before the next Move reaches25E600. Original
@@ -425,8 +458,17 @@ static int r400_registered_fallback_drop(const gh_enemy202_move *s)
 }
 /*25F1F0 has released the completed native death C1, before its
  * unchanged original lottery. Keep the producer receipt and exact EMS. */
+/*25FE30 success preserves the real wall-landing C1 and publishes0202;
+ *25F1F0 releases that C1 before292048. This is not a terminal death MOT.
+ *REL's already assigned3E3 must still win over the older TXE9C1 bonus.*/
+static int r701_transformed_key_corpse(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return r701_transformed_released_owner(s, p) && s->pending_ai_pc == 0x25f1f0 && s->death_phase == 1 &&
+         !p[0x2f6] && (word(p + 0x16d4) & 0x101002u) == 2u;
+}
 static int r702_take19_corpse(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r701_transformed_key_corpse(s,p))return 1;
   if (!s || !s->enemy || s->stage != 8 || s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 ||
       s->death_phase != 1 || !r702_take19_death_owner(s, p) || word(p + 0x2f4) != 0x202u ||
       (word(p + 0x16d4) & 0x101002u) != 2u || !p[0x436] || p[0x531] != 0xff || !(half(p + 0x62c) & 4u))
@@ -1164,7 +1206,8 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
         if(!(r702_armed_body_death_owner(s,p)&&!special)&&
            !registered_transform_fade(s,p)&&!(r704_death_owner(s,p)&&!special)&&
            !(r702_body_death_owner(s,p)&&!special)&&
-           !(r605_retained_landing_death(s,p)&&!special))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
+           !(r605_retained_landing_death(s,p)&&!special)&&
+           !(r701_transformed_released_owner(s,p)&&!special))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
         s->wait_resource=entry->resource.source;
     }
     if(!s->death_fade_phase){

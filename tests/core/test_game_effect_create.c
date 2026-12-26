@@ -7,6 +7,7 @@
 #include "game_enemy_actor.h"
 #include "game_esp14.h"
 #include "game_esp_update.h"
+#include "game_effect_r702.h"
 #include "display_state.h"
 #include "game_effects_frame.h"
 #include "game_effects_trans.h"
@@ -35,6 +36,144 @@ static gh_effect_status ev32_no_actor(void *context,uint16_t kind,uint8_t code,
 }
 static uint8_t *load(gh_disc *,const char *,size_t *);
 static uint32_t ev32_test_clock(void *context){return ++*(uint32_t *)context;}
+static float r700_esp25_test_float(const uint8_t *p)
+{
+  float f;
+  memcpy(&f, p, 4);
+  return f;
+}
+static unsigned r700_esp25_test_allocations(const gh_room_pools *p)
+{
+  unsigned n = 0;
+  for (unsigned i = 0; i < sizeof(p->arenas) / sizeof(*p->arenas); i++)
+    n += p->arenas[i].live_allocations;
+  return n;
+}
+/* Real room EST1:2 row3, through native emitter/CreateESP/Init/Move.
+ * The authored endpoint advances down0.38 per frame. Compare two
+ * corresponding seam vertices, an independent center-line oracle. */
+static void test_r700_esp25_native_geometry(gh_disc *disc, const void *core, size_t core_size,
+                                            const void *elf, size_t elf_size)
+{
+  size_t room_size;
+  uint8_t *raw = load(disc, "st7/r700.dat", &room_size);
+  gh_bundle room;
+  C(!gh_bundle_open(raw, room_size, &room));
+  gh_heap *heap = NULL;
+  gh_room_pools pools = {0};
+  C(!gh_heap_create(64u * 1024u * 1024u, &heap) &&
+    !gh_game_room_pools_initialize_002a5d80(&pools, &room, heap));
+  uint8_t *esp = calloc(1, 0x100180), *emit = calloc(1, 0x26060);
+  gh_game_effects *effects = calloc(1, sizeof(*effects));
+  C(esp && emit && effects &&
+    !gh_game_effects_initialize_00305a68(effects, esp, 0x100180, emit, 0x26060, core, core_size, &room));
+  C(!r700_esp25_test_allocations(&pools));
+  gh_boot_work work = {.room = 0x700};
+  put((uint8_t *)&work + 0x574, 0x3f800000u);
+  gh_game_init_state *init = calloc(1, sizeof(*init));
+  C(init);
+  gh_game_init_state_initialize(init);
+  gh_game_mt_seed_0030f2b0(&init->random, 700);
+  gh_effects_frame_globals globals = {0};
+  gh_camera_envelope envelope = {0};
+  uint32_t pc = 0;
+  C(!gh_effects_frame_globals_from_elf(&globals, elf, elf_size) &&
+    !gh_game_camera_envelope_from_elf(&envelope, elf, elf_size, &pc));
+  uint32_t speed;
+  C(!gh_effects_frame_set_speed_00292f38(&globals, init, &speed, 0x3f800000u));
+  const gh_effect_release_bindings storage = {
+      .effects = effects, .esp = esp, .esp_bytes = 0x100180, .emitters = emit, .emitter_bytes = 0x26060};
+  const gh_effect_create_bindings producer = {
+      .storage = storage, .work = &work, .random = &init->random, .atan_coeff = envelope.atan_coeff};
+  const gh_effect_create_request request = {.bank = 1, .index = 2, .mode = -1, .selector = -1};
+  gh_effect_create_call create = {0};
+  gh_effect_view est;
+  C(!gh_effect_est_at_00306030(effects, 1, 2, &est) && w(est.bytes + 4) == 8);
+  const uint8_t *row = est.bytes + 16 + 3 * 0x2f0;
+  C(row[0x133] == 0x25 && w(row + 0x16c) == 350 && w(row + 0x174) == 350 &&
+    r700_esp25_test_float(row + 0x158) == -.38f);
+  C(!gh_effect_create_begin(&create, &request));
+  create.row = 3; /* Retain the actual EST/count; no copied row. */
+  C(!gh_game_effect_create_00306528(&create, &producer) && create.complete && create.row == 8);
+  gh_effect_emitter_view source;
+  C(!gh_effect_create_emitter_at(effects, 0, &source) && source.initialized && source.record.bytes == row);
+  const gh_esp_create_bindings cb = {.storage = storage,
+                                     .work = &work,
+                                     .random = &init->random,
+                                     .globals = &globals,
+                                     .atan_coeff = envelope.atan_coeff,
+                                     .policy = GH_STATIC_BINARY32_REFERENCE};
+  /* The native owner exists only after the first emitter. */
+  C(!gh_effect_create_bind_trail_pools(effects, &pools));
+  gh_esp_create_call particle = {0};
+  C(!gh_esp_create_begin_00300e30(&particle, 0, source.serial));
+  C(!gh_game_esp_create_00300e30(&particle, &cb) && particle.complete);
+  gh_effect_esp_view v;
+  C(!gh_effect_create_esp_at(effects, particle.slot, &v) && v.initialized && v.type == 0x25 &&
+    v.record.bytes == row);
+  gh_effect_esp25_geometry *g = gh_effect_esp25_buffers(effects, &v);
+  C(g && gh_effect_r700_esp25_bound(effects, &v) && r700_esp25_test_allocations(&pools) == 4);
+  uint8_t *parts[4] = {g->a, g->b, g->ring, g->uv};
+  for (unsigned i = 0; i < 4; i++) {
+    C(parts[i] && !((uintptr_t)parts[i] & 15u));
+    for (unsigned j = 0; j < i; j++)
+      C(parts[i] != parts[j]);
+  }
+  C(w(v.payload + 0xf0) == 0x44f7d0u && w(v.payload + 0x300) == 18 && v.payload[0x31b] == 1);
+  C(!memcmp(g->ring, g->ring + 0x80, 16) && !memcmp(g->ring + 0x90, g->ring + 0x110, 16));
+  C(r700_esp25_test_float(g->ring) == -3.5f && r700_esp25_test_float(g->ring + 0x24) == 3.5f);
+  for (unsigned i = 0; i < 18; i++)
+    C(!w(g->ring + 16 * i + 8) && w(g->ring + 16 * i + 12) == 0x3f800000u);
+  gh_effect_esp_view stale = v;
+  stale.serial++;
+  C(!gh_effect_esp25_buffers(effects, &stale) && !gh_effect_r700_esp25_bound(effects, &stale));
+  uint8_t copied[0x2f0];
+  memcpy(copied, row, sizeof(copied));
+  stale = v;
+  stale.record.bytes = copied;
+  C(!gh_effect_esp25_buffers(effects, &stale));
+  uint8_t snapshot[0x400];
+  memcpy(snapshot, v.payload, sizeof(snapshot));
+  const gh_esp_update_bindings ub = {.storage = storage,
+                                     .work = &work,
+                                     .random = &init->random,
+                                     .globals = &globals,
+                                     .atan_coeff = envelope.atan_coeff,
+                                     .policy = GH_STATIC_BINARY32_REFERENCE};
+  gh_esp_update_call bad = {0};
+  C(gh_game_esp_update_002fbed0(&bad, &ub, particle.slot, v.serial + 1) == GH_EFFECT_ARGUMENT);
+  C(!memcmp(snapshot, v.payload, sizeof(snapshot)) && r700_esp25_test_allocations(&pools) == 4);
+  for (unsigned frame = 1; frame <= 2; frame++) {
+    gh_esp_update_call move = {0};
+    C(!gh_game_esp_update_002fbed0(&move, &ub, particle.slot, v.serial) && move.complete);
+    C(gh_effect_esp25_buffers(effects, &v) == g && r700_esp25_test_allocations(&pools) == 4);
+    const float *unused = NULL;
+    (void)unused;
+    float dx = r700_esp25_test_float(g->uv + 0x90) - r700_esp25_test_float(g->uv);
+    float dy = r700_esp25_test_float(g->uv + 0x94) - r700_esp25_test_float(g->uv + 4);
+    float dz = r700_esp25_test_float(g->uv + 0x98) - r700_esp25_test_float(g->uv + 8);
+    C(fabsf(dx) < .001f && fabsf(dz) < .001f && fabsf(dy + .38f * frame) < .001f);
+    C(fabsf(r700_esp25_test_float(v.payload + 0x334) - (24.5f - .38f * frame)) < .0001f);
+    C(!memcmp(g->ring, g->ring + 0x80, 16));
+  }
+  /* The live effect owns four blocks until the room pauses it. Repeating
+  * exit or shutting down afterwards must leave the arena empty. */
+  C(gh_effect_exit_ambient_trails(effects) == GH_EFFECT_UNSUPPORTED &&
+    r700_esp25_test_allocations(&pools) == 4);
+  C(!gh_effect_create_esp_pause_002fbe50(effects, particle.slot, v.serial, &pc));
+  C(!gh_effect_exit_ambient_trails(effects) && !r700_esp25_test_allocations(&pools));
+  C(!gh_effect_esp25_buffers(effects, &v) && !gh_effect_exit_ambient_trails(effects));
+  C(!gh_effect_create_begin_native_shutdown(effects) && !effects->native &&
+    !r700_esp25_test_allocations(&pools));
+  C(!gh_effect_esp25_buffers(effects, &v));
+  C(!gh_game_room_pools_release(&pools) && !gh_heap_used(heap) && !gh_heap_destroy(heap));
+  free(init);
+  free(effects);
+  free(emit);
+  free(esp);
+  free(raw);
+  puts("PASS R700 realEST ESP25 four arenas/rings/two Move center-lines/stale identity/native teardown0");
+}
 static void test_ev32_free_effects(gh_disc *disc,const void *core,size_t core_size,
  const void *elf,size_t elf_size)
 {
@@ -2482,6 +2621,7 @@ int main(int argc,char**argv){C(argc==3);test_r701_wave_request_contract();test_
  gh_effect_view original_table=effects->resources[0].tbl1;uint8_t unsupported_type[8+16+0x2f0]={0};put(unsupported_type,1);put(unsupported_type+4,8);put(unsupported_type+8,0x545345);put(unsupported_type+12,1);unsupported_type[8+16+0x128]=1;unsupported_type[8+16+0xbe]=0xff;effects->resources[0].tbl1=(gh_effect_view){unsupported_type,sizeof(unsupported_type)};
  gh_effect_create_request unknown={.bank=0,.index=1,.actor=&player.view,.mode=-1,.selector=-1};gh_effect_create_call pending={0};C(!gh_effect_create_begin(&pending,&unknown)&&gh_game_effect_create_00306528(&pending,&eb)==GH_EFFECT_UNSUPPORTED&&pending.frontier==0x304d70&&w(emit+0x26000)==0xfffffffe);effects->resources[0].tbl1=original_table;
  /* Native host destruction detaches only metadata, never fake kills slots. */
+ test_r700_esp25_native_geometry(d,core,core_size,c.elf,c.elf_size);
  test_om324_break(core,core_size,&bundle,c.elf,c.elf_size);
  test_om363_ground_est(d,&c,core,core_size,&player.view);
  test_r105_em00_trail(d,c.heap,core,core_size);

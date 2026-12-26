@@ -72,17 +72,26 @@ static inline const uint8_t *gh_em76_sequence_attach_record(const gh_actor_model
   const gh_late_boss *b = e && model->work ? gh_late_boss_placement(&e->request, model->work->room) : NULL;
   if (!b || b->dependency != 0x276 || !m || actor != &e->object.view || model->work->room != 0x700 ||
       m->b.model != model || !gh_enemy_entry_model_has_registered_resource(model) ||
-      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->b.resource_bytes != 5777856u ||
+      m->b.resource_bytes != 5777856u ||
       actor->size < 0x1978 || gh_em60_fx_word(actor->bytes + 0x564) != 0x276 ||
       e->initialize.model.occurrence)
     return NULL;
   const unsigned state = gh_em60_fx_word(actor->bytes + 0x2f4);
-  const unsigned row = state == 0x11901   ? 0x2374
+  /* 21508C starts the rear step at frame zero. Its single CD:15
+   * entry attaches ten emitters through the same 2270 bank. */
+  const int rear = state == 0x01010a00u;
+  if (rear &&
+      (actor->bytes[0x17c3] > 1 || m->start_frame_bits || m->flags != (0x40u | 2u * actor->bytes[0x17c3])))
+    return NULL;
+  if (!gh_actor_motion_matches_enemy_call(e, m, rear ? 0x42 : 0, 1, 0))
+    return NULL;
+  const unsigned row = rear               ? 0x22b4
+                       : state == 0x11901 ? 0x2374
                        : state == 0x18a00 ? 0x23d8
                        : state == 0x38a00 ? 0x23e0
                                           : 0;
   const uint8_t *r = m->b.resource;
-  if (!row || m->blend_frames != (row == 0x23d8 ? 3 : 0) || m->motion.offset != gh_em60_fx_word(r + row) ||
+  if (!row || m->blend_frames != (rear || row == 0x23d8 ? 3 : 0) || m->motion.offset != gh_em60_fx_word(r + row) ||
       m->sequence_offset != gh_em60_fx_word(r + row + 4) || m->sequence_offset > m->b.resource_bytes - 32)
     return NULL;
   const uint8_t *seq = r + m->sequence_offset;
@@ -92,7 +101,7 @@ static inline const uint8_t *gh_em76_sequence_attach_record(const gh_actor_model
     return NULL;
   const uint8_t *fx = seq + pos;
   return !gh_em60_fx_word(fx) && !gh_em60_fx_half(fx + 4) && !fx[6] && fx[7] == 0xcd &&
-                 fx[8] == (row == 0x2374   ? 0x12
+                 fx[8] == (rear ? 0x15 : row == 0x2374   ? 0x12
                            : row == 0x23d8 ? 0x17
                                            : 0x18) &&
                  fx[9] == 255 && fx[10] == 7 && !fx[11]

@@ -81,7 +81,7 @@ static unsigned boss_part_count(unsigned tag)
   if ((uint16_t)tag != 0xcd)
     return 0;
   const unsigned index = tag >> 16;
-  return index == 0x12 ? 17 : index == 0x17 ? 13 : index == 0x18 ? 16 : 0;
+  return index == 0x12 ? 17 : index == 0x15 ? 10 : index == 0x17 ? 13 : index == 0x18 ? 16 : 0;
 }
 static int boss_part_row(const gh_game_effects *e, unsigned tag, gh_effect_view row,
                          const gh_actor_model *model)

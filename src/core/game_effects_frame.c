@@ -635,6 +635,7 @@ static int esp_update_class(const gh_game_effects *owner,const gh_effect_esp_vie
  case 0x1a: return vtable==0x44f270;
  case 0x20: return vtable==0x44f4f8;
  case 0x24: return vtable==0x44f6d8;
+ case 0x25: return vtable==0x44f7d0&&gh_effect_r700_esp25_bound(owner,view);
  case 0x26: return vtable==0x44f880; /* original2F9DC8 -> base2FBED0 */
  default: return 0;
  }

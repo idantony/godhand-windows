@@ -23,6 +23,16 @@ static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t 
     return 0;
   if (p[0x2f6])
     return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x23e8);
+  /*2371DC..1F0: the real53 hold's terminal240C sample publishes6C.
+   *The existing C1 remains bound until23C620 selects the fixed23E8 pair.*/
+  const gh_actor_motion *held = s->runtime.motion;
+  if (s->pending_ai_pc == 0x23c620 && !p[0x17c3] && completed_registered_motion_call(s, 0, 0, 0) &&
+      bound_recovery_row(s, 0x240c) && held->motion.frames == 139 && !(held->motion.flags & 1u) &&
+      p[0x436] == 1 && !half(p + 0x3ac) && !held->step_stage && !held->sequence_stage &&
+      !held->sequence_pending && held->sequence_time == 138.0f && isfinite(held->sequence_window) &&
+      held->sequence_window > 0 && held->sequence_window <= 139.0f && number(word(p + 0x430)) == 138.0f &&
+      !memcmp(p + 0x41c, &held->sequence_time, 4))
+    return 1;
   return (completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) ||
           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) &&
          (bound_recovery_row(s, 0x2274) || bound_recovery_row(s, 0x227c));
@@ -197,8 +207,27 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
          m->sequence_time >= 0;
 }
 
+/* 436120[276-205] -> 21508C leaves duration zero and speed one. */
+static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x214de0 || half(p + 0x2f4) != 0xa00 || p[0x2f7] != 1 || p[0x17c3] > 1 ||
+      !r700_native_boss_combat_owner(s, p))
+    return 0;
+  if (!p[0x2f6]) {
+    const gh_actor_motion_call *c = &s->substate67_motion;
+    if (c->active && !c->complete)
+      return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x22b4,
+                                                        0x22b8, 0, 3, 0x40u | 2u * p[0x17c3], 1);
+    return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, 0x2274) || bound_recovery_row(s, 0x227c));
+  }
+  return p[0x2f6] == 1 && bound_recovery_row(s, 0x22b4) &&
+         completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]);
+}
+
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  if (s->substate67_stage == 244 && p[0x2f6] == 1 && r700_em76_rear_owner(s,p)) return 1;
   /*24E498 ->262AA8 after the actual hurt wait reaches zero. This
   * is still the issued2364 C1 and retained debit, not an idle claim. */
   if (r700_native_front_take_owner(s, p) && s->pending_ai_pc == 0x24da80 && s->state1_phase == 22 &&
@@ -307,6 +336,8 @@ static gh_actor_motion_status late_boss_rear_choice(gh_enemy202_move*s,uint8_t*p
  return GH_ACTOR_MOTION_OK;
 }
 
+static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *,const uint8_t *,int *);
+
 /* Distinct original unarmed leaves: EM56=265FD8/267DC4,
  * EM64=2649E4/266960. Neither uses the ordinary263584 player-angle gate. */
 static gh_actor_motion_status late_boss_unarmed_choice(gh_enemy202_move*s,uint8_t*p,
@@ -339,8 +370,32 @@ static gh_actor_motion_status late_boss_unarmed_choice(gh_enemy202_move*s,uint8_
    * 2647D8 accepts only9<distance<16 for17; all other distances
    * reach2663A8 and444BD0[276-205] ->267D40, without a draw. */
    if (distance < (heat < 2 ? 4.0f : 9.0f)) {
-     init->random = random;
-     return stop(s, 0x264724, GH_ACTOR_MOTION_UNSUPPORTED);
+     /* 264724 halves the signed maximum HP toward zero. Only the
+      * lower half consumes the first draw, even with a blocked 16. */
+     if ((int16_t)half(p + 0x54a) <= (int16_t)half(p + 0x548) / 2) {
+       if (gh_game_mt_next_0030f348(&random, &draw))
+         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+       if ((draw & 1u) && !(route & 0x10380u))
+         return commit_attack_0026ee40(s, p, random, heat, 0x16, 100, 0, chosen);
+     }
+     if (distance < 6.25f) {
+       if (gh_game_mt_next_0030f348(&random, &draw))
+         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+       if (!(draw & 3u)) {
+         int clear;
+         gh_actor_motion_status status = triangle_rear_clear_00273c38(s, p, &clear);
+         if (status)
+           return status;
+         if (clear) {
+           /* 267F3C sets variant 1 without the 267C4C attack timers. */
+           init->random = random;
+           enemy_decision(p, 0, 0x0a, 1);
+           *chosen = 1;
+           return GH_ACTOR_MOTION_OK;
+         }
+       }
+     }
+     return commit_attack_0026ee40(s, p, random, heat, 0x15, 100, 0, chosen);
    }
    if (distance > 9.0f && distance < 16.0f && (!(route & 0x100u) || (int8_t)p[0x1869] <= 0)) {
      init->random = random;

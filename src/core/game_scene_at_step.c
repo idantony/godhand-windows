@@ -51,9 +51,31 @@ static gh_scene_at_status unit_contains(gh_scene_at_manager *s, gh_at_native_uni
   return GH_AT_OK;
 }
 static gh_scene_at_status dispatch(gh_boot_work*w,const gh_scene_at_step_callbacks*c,unsigned kind,gh_at_native_unit u,uint8_t mask,int*out,uint32_t*f){
- *out=0;if(kind==0)return GH_AT_OK; /* Actual2C2070 jrra; return0. */
- if(kind==1&&(w->flags&8))return GH_AT_OK; /* Original2078 Door gate. */
- if(kind==3){uint8_t*p=u.bytes;unsigned action=p[0x5c];if(action==0){unsigned index=p[0x5e]|(unsigned)p[0x5f]<<8;if(index<64){uint8_t*field=(uint8_t*)w+0x5ec+(index>>5)*4;uint32_t bit=UINT32_C(0x80000000)>>(index&31),v=word(field);put(field,p[0x5d]==1?v|bit:v&~bit);}return GH_AT_OK;}if(action!=2)return GH_AT_OK;}
+  *out = 0;
+  /* Original2C2480 (type12) is exactly JR RA / MOVE V0,ZERO,
+  * like2C2070. The caller has already recorded enter/leave flags.
+  * A nonzero REL+3C selects kind2 before this dispatch, so scripted
+  * regions still execute their real2C2138 coroutine. R700 trap input
+  * and the genuinePL37 sink/escape action remain separate consumers. */
+  if (kind == 0 || kind == 12)
+    return GH_AT_OK;
+  if (kind == 1 && (w->flags & 8))
+    return GH_AT_OK; /* Original2078 Door gate. */
+  if (kind == 3) {
+    uint8_t *p = u.bytes;
+    unsigned action = p[0x5c];
+    if (action == 0) {
+      unsigned index = p[0x5e] | (unsigned)p[0x5f] << 8;
+      if (index < 64) {
+        uint8_t *field = (uint8_t *)w + 0x5ec + (index >> 5) * 4;
+        uint32_t bit = UINT32_C(0x80000000) >> (index & 31), v = word(field);
+        put(field, p[0x5d] == 1 ? v | bit : v & ~bit);
+      }
+      return GH_AT_OK;
+    }
+    if (action != 2)
+      return GH_AT_OK;
+  }
  if(!c||!c->dispatch)return stop(f,handlers[kind],GH_AT_UNSUPPORTED);return c->dispatch(c->context,handlers[kind],u,mask,out,f);
 }
 static gh_scene_at_status run(gh_scene_at_manager*s,gh_game_scene_tables*actors,const gh_title_player_view*player,gh_boot_work*work,const gh_scene_at_step_callbacks*c,int*out,uint32_t*f){

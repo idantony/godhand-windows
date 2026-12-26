@@ -63,11 +63,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
     unsigned substate=2;
     const int exhausted=md2_exhaustion_landed(s,p);
     const int take19_landed=registered_take19_landing(s,p);
-    /*250770 invokes25FE30 for the genuine279 zero-HP wall landing,
-     * with a1=01000000/a2=0 just like the existing fall caller. */
-    const int em79_wall = s->pending_ai_pc == 0x2508d8 && half(p + 0x2f4) == 0x401 && p[0x2f6] == 5 &&
-                          !half(p + 0x54a) && word(p + 0x564) == 0x279 &&
-                          gh_r804_entry_binding(&s->runtime.motion->b) && registered_late19_wall(s, p);
+    const int wall_landed = registered_take19_wall_transform(s, p);
     /* 25FE98 consumes one wait before testing the dependent kind or
      * transformation bit. The original caller resumes at death substate 1. */
     if (take19_landed && !s->pending_transform_resource && !(word(p + 0x16d4) & 0x1100000u) &&
@@ -98,7 +94,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
         enemy_decision(p,2,1,0);
         return GH_ACTOR_MOTION_OK;
     }
-    if(s->pending_transform_resource||((s->pending_ai_pc==0x253de8||exhausted||em79_wall||take19_landed)&&
+    if(s->pending_transform_resource||((s->pending_ai_pc==0x253de8||exhausted||wall_landed||take19_landed)&&
        !(word(p+0x16d4)&0x100000u)&&!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
         int selected;
         const gh_actor_motion_status status=registered_transform(s,p,0x01000000,&selected);

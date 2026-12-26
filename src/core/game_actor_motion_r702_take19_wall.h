@@ -1,13 +1,21 @@
 #ifndef GH_R702_TAKE19_WALL_H
 #define GH_R702_TAKE19_WALL_H
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_actor_motion_r701_melee.h"
+/* R701 EM1D, EMS 203 with TXE 22A. 2511FC/2513F4 select 578/59C
+ * (the alternate sequence is only for 801 and 806). 251718/251898
+ * select the matching 584/5A8 recovery rows. */
+static inline int gh_r701_txe22a_wall(const gh_actor_motion_bindings *b)
+{
+  return gh_r701_take19_owner(b) && gh_r701_melee_resource(b, 0x22a);
+}
 static inline int gh_r702_19_wall_scope(const gh_actor_motion_bindings *b)
 {
   /* The EM0D reinforcements share the wall selector. MD0 enters from
    * 548/550/558 and MD4 retains its own flight rows before the handoff. */
   if (!gh_r702_md2_binding(b) && !gh_r501_em17_resource(b) && !gh_r600_reinforcement_resource(b) &&
       !gh_r803_native_take19_binding(b) && !gh_r802_take19_binding(b) && !gh_stage7_take19_em24(b) &&
-      !gh_stage7_take19_em25(b) &&
+      !gh_stage7_take19_em25(b) && !gh_r701_txe22a_wall(b) &&
       !(gh_r702_native_binding(b) && (gh_r702_armed_binding(b) || gh_r702_plain_binding(b))))
     return 0;
   const uint8_t *p = b->model->root.bytes;
@@ -57,7 +65,13 @@ static inline int gh_r702_19_wall_tail(const gh_actor_motion *m)
   if (!m || !gh_r702_19_wall_scope(&m->b))
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
-  if (gh_r702_word(p + 0x2f4) != 0x102u || (!(p[0x3ac] & 0x10u) && !p[0x436]) || m->blend_frames != 3 ||
+  /* A successful 25FE30 clears the transform bit and enters 0202
+   * with the same completed wall recovery, before 25E600 binds death. */
+  const unsigned state = gh_r702_word(p + 0x2f4);
+  const int transformed = state == 0x202u && !(gh_r702_word(p + 0x16d0) & 0x200u) &&
+                          gh_r701_take19_owner(&m->b) &&
+                          (gh_r701_txe22a_wall(&m->b) || gh_stage7_take19_em25(&m->b));
+  if ((state != 0x102u && !transformed) || (!(p[0x3ac] & 0x10u) && !p[0x436]) || m->blend_frames != 3 ||
       m->start_frame_bits || m->flags != 2u * p[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;

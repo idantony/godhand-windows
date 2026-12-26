@@ -1,4 +1,39 @@
 #include "game_actor_motion_r701_em26_pair.h"
+#include "game_actor_sequence.h"
+typedef struct {
+  const gh_enemy_entry *lender;
+  unsigned calls;
+} stage78_em26_extent_probe;
+static gh_actor_motion_status stage78_em26_extent_sound(void *opaque, const gh_motion_sound_request *r,
+                                                        uint32_t *handle, uint32_t *pc)
+{
+  stage78_em26_extent_probe *seen = opaque;
+  gh_sequence_sound_proof proof;
+  gh_actor_motion *m = (gh_actor_motion *)r->sequence_owner;
+  C(m && m->b.resource_bytes == seen->lender->resource.size &&
+    m->original_call.resource_bytes == seen->lender->resource.size);
+  C(gh_actor_motion_sequence_sound_proof(r, &proof) && proof.resource == seen->lender->resource.bytes &&
+    proof.resource_bytes == seen->lender->resource.file_extent &&
+    proof.resource_bytes <= m->b.resource_bytes && !proof.record_index && proof.source_program == 206 &&
+    proof.program == 206 && !proof.bank && proof.sequence_offset == m->sequence_offset);
+  const gh_actor_motion_invocation call = m->original_call;
+  m->original_call.resource_bytes = seen->lender->resource.size + 1;
+  C(!gh_actor_motion_sequence_sound_proof(r, &proof));
+  m->original_call = call;
+  const size_t allocated = m->b.resource_bytes;
+  m->b.resource_bytes = allocated + 1;
+  C(!gh_actor_motion_sequence_sound_proof(r, &proof));
+  m->b.resource_bytes = allocated;
+  gh_motion_sound_request copied = *r;
+  C(!gh_actor_motion_sequence_sound_proof(&copied, &proof));
+  C(gh_actor_motion_sequence_sound_proof(r, &proof) && !proof.record_index &&
+    proof.resource_bytes == seen->lender->resource.file_extent);
+  ++seen->calls;
+  *handle = 0;
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 /*Reuse stage78's actual EMS/factory EM26 and a real PL00 model prefix.
  *No copied enemy, resource rows, guest pointer or synthesized MOT/SEQ. */
 static void stage78_check_em26_player_pair(gh_disc *disc, gh_enemy_actor *a, const gh_motion_ik_globals *ik)
@@ -73,6 +108,29 @@ static void stage78_check_em26_player_pair(gh_disc *disc, gh_enemy_actor *a, con
     !gh_actor_motion_call_step_002a8578(&call) && call.complete && motion.original_call.complete &&
     motion.original_call.release_previous == 1 && motion.original_call.resource == e->resource.bytes &&
     motion.original_call.motion_offset == mot && motion.original_call.candidate_offset == seq);
+  /* Real PL0C phase4 C1 retains the allocation; its phase5 sound proof
+   * reports file_extent, including exactly aligned fixture resources.
+   * Record index zero is a valid first record. */
+  C(e->resource.size >= e->resource.file_extent);
+  stage78_em26_extent_probe extent_probe = {e, 0};
+  raw[0x2f6] = 4;
+  b.sound = stage78_em26_extent_sound;
+  b.sound_context = &extent_probe;
+  call = (gh_actor_motion_call){0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&call, &motion, &b, word(e->resource.bytes + 0x1024),
+                                                   word(e->resource.bytes + 0x1028), 0x3f800000u, 3, 0,
+                                                   1) &&
+    !gh_actor_motion_call_step_002a8578(&call) && call.complete);
+  raw[0x2f6] = 5;
+  uint32_t proof_pc = 0;
+  /* Process the actual start-frame1 first. This publishes +3A8 from
+   * the SEQ speed, as normal sampling does before frame2's cue. */
+  C(word(raw + 0x430) == 0x3f800000u);
+  C(!gh_actor_motion_sequence_002c7fd0(&motion, 1, GH_STATIC_BINARY32_REFERENCE, &proof_pc) && !proof_pc &&
+    !extent_probe.calls);
+  put(raw + 0x430, 0x40000000u);
+  C(!gh_actor_motion_sequence_002c7fd0(&motion, 1, GH_STATIC_BINARY32_REFERENCE, &proof_pc) && !proof_pc &&
+    extent_probe.calls == 1);
   C(!gh_actor_model_release(&model));
   C(hash(pl, bytes) == pl_hash && hash(e->resource.bytes, e->resource.file_extent) == enemy_hash);
   free(pl);

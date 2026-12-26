@@ -783,6 +783,8 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
  return GH_EFFECT_OK;
 }
 
+#include "game_esp25_draw.inc"
+
 gh_effect_status gh_effects_trans_begin_002fb310(gh_game_effects_trans*s){if(!s)return GH_EFFECT_ARGUMENT;if(s->identity&&(s->identity!=s||!s->complete))return GH_EFFECT_ARGUMENT;*s=(gh_game_effects_trans){.identity=s};return GH_EFFECT_OK;}
 static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bindings*b){
  if(!s||!b||!b->work)return GH_EFFECT_ARGUMENT;if(s->identity&&s->identity!=s)return GH_EFFECT_ARGUMENT;if(s->bound&&!same(&s->b,b))return fail(s,0x2fb310,GH_EFFECT_ARGUMENT);if(s->bound&&!s->b.emit&&b->emit){s->b.emit=b->emit;s->b.context=b->context;}if(s->bound){if(!s->b.camera)s->b.camera=b->camera;if(!s->b.init)s->b.init=b->init;if(!s->b.textures)s->b.textures=b->textures;if(!s->b.scene_tables)s->b.scene_tables=b->scene_tables;}s->frontier=0;if(s->complete)return GH_EFFECT_OK;if(!s->bound){s->identity=s;s->b=*b;s->bound=1;}if(!s->entered){s->gate_10000=word((const uint8_t*)b->work+0x5e4)&0x10000u;if((word((const uint8_t*)b->work+0x5e0)&0x10000000u)||(word((const uint8_t*)b->work+0x58c)&0x400u)){s->complete=1;return GH_EFFECT_OK;}s->entered=1;}
@@ -854,6 +856,24 @@ static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bind
       s->pending=0;s->enqueued++;s->call_stage++;
    }
    s->serial=s->call_stage=0;continue;
+ }
+ if (v.type == 0x25) {
+   if (!s->pending) {
+     gh_effect_status e = esp25_packet(s, &v);
+     if (e)
+       return e;
+   }
+   if (s->pending) {
+     if (!b->emit)
+       return fail(s, 0x2f8f30, GH_EFFECT_UNSUPPORTED);
+     gh_effect_status e = b->emit(b->context, &s->packet);
+     if (e)
+       return fail(s, 0x2f8f30, e);
+     s->pending = 0;
+     s->enqueued++;
+   }
+   s->serial = s->call_stage = 0;
+   continue;
  }
  if(v.type==0x26){gh_effect_status e=shadow_002f9e80(s,&v);if(e)return e;continue;}
  if(v.type==0x16){

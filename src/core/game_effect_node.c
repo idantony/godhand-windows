@@ -63,7 +63,7 @@ static gh_effect_status node(gh_game_effects*e,int emitter,unsigned slot,uint32_
          gh_effect_r101_door_break_part_is_bound(v.record, v.actor, v.selector) ||
          gh_effect_r200_catapult_part_is_bound(v.record, v.actor, v.selector)) &&
        !gh_effect_attack_esp_is_bound(e, &v) && !gh_effect_knockdown_esp_is_bound(e, &v) &&
-       !gh_effect_player_attachment_esp_is_bound(e, &v) && !gh_effect_devil_esp_is_bound(e, &v) &&
+       !gh_effect_player_attachment_esp_is_bound(e, &v) && !gh_effect_r700_esp25_bound(e, &v) && !gh_effect_devil_esp_is_bound(e, &v) &&
        !gh_effect_enemy_light_esp_is_bound(e, &v) &&
        (!gh_effect_emad_esp_is_bound(e, &v) &&
         !((gh_effect_em03_esp_is_bound(e, &v) ||

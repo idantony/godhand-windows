@@ -1,0 +1,40 @@
+#ifndef GH_R700_EM0D25_H
+#define GH_R700_EM0D25_H
+#include "game_actor_motion_r702_native.h"
+static inline int gh_r700_em0d25_owner(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work->room != 0x700 || m->work != b->work || e->b.work != b->work ||
+      e->request.object_kind != 0x276 || e->request.dependency_kind != 0x20d ||
+      e->request.appearance != 7 || (e->request.entry_number != 1 && e->request.entry_number != 2) ||
+      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x700) || m != &e->initialize.model.model ||
+      m->part_count != 32 || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
+      !gh_enemy_entry_model_has_registered_resource(m) || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5777856u || e->resource.file_extent > e->resource.size ||
+      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
+      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  return (gh_r702_word(p + 0x2fc) >> 16) == 0x276 && gh_r702_word(p + 0x564) == 0x20d &&
+         gh_r702_word(p + 0x1648) == 0x20d && !gh_r702_word(p + 0x164c) &&
+         p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == 7 &&
+         p[0x1651] == e->request.entry_number;
+}
+static inline int gh_r700_em0d25_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                            uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r700_em0d25_owner(b) || start)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned phase = p[0x2f6];
+  if ((gh_r702_word(p + 0x2f4) & 65535u) != 0x2500u || phase > 9 || p[0x2f7] || p[0x17c3] > 1 ||
+      flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned rows[] = {0x1f10, 0x1f18, 0x1f2c, 0x1f24, 0x1f34};
+  const unsigned row = rows[phase / 2];
+  return blend == ((phase / 2 == 1 || phase / 2 == 4) ? 3u : 10u) &&
+         mot == gh_r702_word(b->resource + row) && seq == gh_r702_word(b->resource + row + 4);
+}
+#endif

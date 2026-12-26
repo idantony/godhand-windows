@@ -1138,7 +1138,8 @@ static int gh_r702_19_post(const gh_enemy_actor *enemy, const gh_title_player_vi
   /*20DA18 can restore EM11's just-debited HP and publish0901.
    * Retain the real Take ledger, issued attack and exact counter writes. */
   if (((r605_em11_melee19_receiver(enemy)&&half(p+0x3ac)==0x20u)||
-       (r600_jump_take19_receiver(enemy)&&(half(p+0x3ac)&0x24u)&&!(half(p+0x3ac)&0x108u))) && word(p + 0x2f4) == 0x901u &&
+       (r600_jump_take19_receiver(enemy)&&(half(p+0x3ac)&0x24u)&&!(half(p+0x3ac)&0x108u))||
+       (r702_em25_far_grab_call(&enemy->motion.motion)&&(half(p+0x3ac)&0x20u)&&!(half(p+0x3ac)&0x10cu))) && word(p + 0x2f4) == 0x901u &&
       before > 0 && before <= power && power == 10 && half(p + 0x54a) == before &&
       word(p + 0x54c) == 0x40000000u && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) && !p[0x1867] &&
       half(p + 0x17ca) == 10 && word(p + 0x17a4) >= power && word(p + 0x17a8) >= power)
@@ -1218,7 +1219,9 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
         !isfinite(m->sequence_window) || m->sequence_window < 0 ||
         gh_actor_sequence_interval_mask(records, count, m->sequence_time, m->sequence_window) != flags ||
         (flags & (r600_jump_take19_receiver(enemy)?0x08u:
-                  r605_em11_melee19_receiver(enemy)&&flags==0x20u?0x0cu:0x2cu)) || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
+                  (r605_em11_melee19_receiver(enemy)&&flags==0x20u)||
+                  (word(p+0x2f4)==0x01014b00u&&r702_em25_far_grab_call(m)&&(flags&0x20u))?
+                    0x0cu:0x2cu)) || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000 || p[0x17bd] > 2 ||
         (word(p + 0x16d0) & (r805_angry_grab?0x046020u:0x846020u)) || (word(p + 0x16d4) & 0x04140040u) ||
         !isfinite(number(p + 0x770)) || number(p + 0x770) > 0 || !isfinite(number(p + 0x54c)) ||
         number(p + 0x54c) > 0 || !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0 ||
@@ -1300,7 +1303,8 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
      * calls20DA18; a failed counter reaches431520 ->20BAD4 ->0301.
      * Preserve the original MT draw and successful restored0901 branch. */
     if ((r605_em11_melee19_receiver(enemy) && half(p + 0x3ac) == 0x20u) ||
-        (r600_jump_take19_receiver(enemy) && (half(p + 0x3ac) & 0x24u))) {
+        (r600_jump_take19_receiver(enemy) && (half(p + 0x3ac) & 0x24u)) ||
+        (word(p+0x2f4)==0x01014b00u&&r702_em25_far_grab_call(m)&&(half(p+0x3ac)&0x20u))) {
       int recovered = 0;
       const gh_actor_motion_status counter =
           fall_counter_0020da18(&enemy->entry, enemy, player, &recovered, frontier);

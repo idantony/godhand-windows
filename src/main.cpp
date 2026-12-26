@@ -617,7 +617,8 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         // 15BCF0 writes TEX1_1/CLAMP_1 and inherits the scene target.
         // ESP 2FEC38 instead inherits TEX1_1 and restores FRAME/ZBUF.
         const bool marker=p.original_callee==0x15bcf0;
-        const bool trail=p.original_callee==0x2ec398||p.original_callee==0x2edf70;
+        const bool esp25=p.original_callee==0x2f8f30;
+        const bool trail=p.original_callee==0x2ec398||p.original_callee==0x2edf70||esp25;
         const bool wave=p.original_callee==0x2eaf70;
         const bool aura=p.original_callee==0x2e4e70;
         if(!p.writes_clamp||p.clamp||!p.writes_tex0||!gh_native_effect_sprite_primitive(p.original_callee,p.prim)||
@@ -645,16 +646,28 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
             if(!p.inherited_sampler||p.inherits_scene_target||p.writes_tex1||
                 !p.restores_scene_target||p.restore_frame_mask)
                 return GH_ID_UNSUPPORTED;
-            if(trail){
-                if((p.order.bank!=2&&p.order.bank!=3)||(p.frame_mask&&p.frame_mask!=0xff000000u)||
-                    (p.test!=0x5000d&&p.test!=0x3000d)||p.restore_zbuf!=0x0a0000f8||
-                    (p.zbuf!=0x0a0000f8&&p.zbuf!=UINT64_C(0x10a0000f8)))return GH_ID_UNSUPPORTED;
-            }else if(aura){
-                if(p.order.bank!=2||p.frame_mask||p.alpha!=UINT64_C(0x8000000048)||
-                   (p.test!=0x5000c&&p.test!=0x3000c)||p.restore_zbuf!=0x0a0000f8||
-                   (p.zbuf!=0x0a0000f8&&p.zbuf!=UINT64_C(0x10a0000f8)))return GH_ID_UNSUPPORTED;
-            }else if(p.restore_zbuf!=0x3a0000f8||(p.zbuf!=0x3a0000f8&&p.zbuf!=UINT64_C(0x13a0000f8))){
+            if (esp25) {
+              if (p.quad_count > 8 || p.prim != 0x5b ||
+                  !((p.order.bank == 2 && p.order.depth >= 1 && p.order.depth <= 1020) ||
+                    (p.order.bank == 4 && p.order.depth == 10)) ||
+                  (p.frame_mask && p.frame_mask != 0xff000000u) ||
+                  (p.test != 0x5000c && p.test != 0x3000c) || p.restore_zbuf != 0x0a0000f8 ||
+                  p.zbuf != UINT64_C(0x10a0000f8))
                 return GH_ID_UNSUPPORTED;
+            } else if (trail) {
+              if ((p.order.bank != 2 && p.order.bank != 3) ||
+                  (p.frame_mask && p.frame_mask != 0xff000000u) ||
+                  (p.test != 0x5000d && p.test != 0x3000d) || p.restore_zbuf != 0x0a0000f8 ||
+                  (p.zbuf != 0x0a0000f8 && p.zbuf != UINT64_C(0x10a0000f8)))
+                return GH_ID_UNSUPPORTED;
+            } else if (aura) {
+              if (p.order.bank != 2 || p.frame_mask || p.alpha != UINT64_C(0x8000000048) ||
+                  (p.test != 0x5000c && p.test != 0x3000c) || p.restore_zbuf != 0x0a0000f8 ||
+                  (p.zbuf != 0x0a0000f8 && p.zbuf != UINT64_C(0x10a0000f8)))
+                return GH_ID_UNSUPPORTED;
+            } else if (p.restore_zbuf != 0x3a0000f8 ||
+                       (p.zbuf != 0x3a0000f8 && p.zbuf != UINT64_C(0x13a0000f8))) {
+              return GH_ID_UNSUPPORTED;
             }
             sampler.clamp=p.clamp;sampler.clamp_known=true;
         }
@@ -707,7 +720,7 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
                 size_t count=0;
                 for(unsigned i=0;i<p.quad_count;++i){
                     const auto &segment=p.quads[i];
-                    if(segment.vertex_count!=3&&segment.vertex_count!=6)return GH_ID_UNSUPPORTED;
+                    if(esp25?segment.vertex_count!=6:(segment.vertex_count!=3&&segment.vertex_count!=6))return GH_ID_UNSUPPORTED;
                     for(unsigned j=0;j<segment.vertex_count;++j){
                         const auto &v=segment.vertices[j];
                         auto &out=vertices[count];out={};

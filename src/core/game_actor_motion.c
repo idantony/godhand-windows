@@ -26,6 +26,7 @@
 #include "game_actor_motion_r804_recoil.h"
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r700_em0d25.h"
 #include "game_actor_motion_r701_em26.h"
 #include "game_actor_motion_r701_long.h"
 #include "game_actor_motion_r701_melee.h"
@@ -2774,7 +2775,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
             candidate == gh_em1f_recoil_word(b->resource + row + 4);
  }
  if(gh_late19_death_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_em0d25_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_native_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_player10_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (b && b->model && gh_em1f_recoil_effect_resource(b->model) && b->work == b->model->work &&
      b->resource == b->model->enemy_entry->resource.bytes && b->resource_bytes == 1312256u &&
      !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&

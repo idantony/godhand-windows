@@ -34,6 +34,6 @@ static inline int gh_native_effect_sprite_primitive(uint32_t callee,uint32_t pri
 {
     if(callee==0x2ec398||callee==0x2edf70||callee==0x2e1a08)
         return prim==0x54||prim==0x5c;
-    return prim==(callee==0x2e4e70?0x5b:0x54);
+    return prim==((callee==0x2e4e70||callee==0x2f8f30)?0x5b:0x54);
 }
 #endif

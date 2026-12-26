@@ -280,11 +280,12 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
  if(!s||!input||!indices||!r->begun||r->thread!=GetCurrentThreadId()||count>1024||n>4096||!count||n%3)return GH_MODEL_GPU_ARGUMENT;
  const bool flat_strip = s->primitive == 0x54;
  const bool gouraud_strip = s->primitive == 0x5c;
+ const bool esp25_grid = trail_packet && s->primitive==0x5b && count==n && count<=48 && count%6==0;
  unsigned prim=s->primitive&7;if((prim!=3&&prim!=4&&prim!=5)||(!(s->primitive&8)&&!flat_strip)||!(s->primitive&16)||(s->primitive&~0x7fu)||!s->native_float_reference||s->frame_psm||s->zbuf_psm!=58||s->dthe||s->colclamp!=1||s->clamp||s->fba>1||s->pabe>1||s->z_write>1||s->xy_offset_x16>65535||s->xy_offset_y16>65535||(s->texture_function!=0&&s->texture_function!=3))return GH_MODEL_GPU_UNSUPPORTED;
  if(s->frame_mask && s->frame_mask != UINT32_MAX &&
-    ((!flat_strip&&!gouraud_strip&&!scene_warp) || s->frame_mask != 0xff000000u))return GH_MODEL_GPU_UNSUPPORTED;
+    ((!flat_strip&&!gouraud_strip&&!scene_warp&&!esp25_grid) || s->frame_mask != 0xff000000u))return GH_MODEL_GPU_UNSUPPORTED;
  if(trail_packet){
-  if((!flat_strip&&!gouraud_strip)||count!=n||count>GH_EFFECT_TRANS_TRAIL_VERTEX_CAPACITY)return GH_MODEL_GPU_UNSUPPORTED;
+  if((!flat_strip&&!gouraud_strip&&!esp25_grid)||count!=n||count>GH_EFFECT_TRANS_TRAIL_VERTEX_CAPACITY)return GH_MODEL_GPU_UNSUPPORTED;
   for(size_t i=0;i<n;++i){
    if(indices[i]!=i)return GH_MODEL_GPU_ARGUMENT;
    const auto &color=input[i-i%3].rgba;

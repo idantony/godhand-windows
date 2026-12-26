@@ -133,6 +133,7 @@ typedef struct {gh_player_frame_bindings b;uint32_t stage,frontier;uint8_t bound
  gh_player_run_call run;
  gh_player_taunt_scan taunt;
  uint8_t enemy_focus_fallback,enemy_focus_previous,script_wait_phase;
+ float r700_sink_pull; /* retained original1166DC operand across late callees */
  uint32_t frontier_line;
 } gh_game_player_frame;
 gh_player_frame_status gh_core_save_game_level_001fa010(gh_core_save_view,

@@ -151,9 +151,118 @@ static int em0f_hold4f_voice(const struct voice *v, const gh_sequence_sound_proo
   static const uint8_t programs[2][3] = {{4, 141, 174}, {12, 141, 7}};
   return h(record) == frames[phase == 7][o->record_index] && base == programs[phase == 7][o->record_index];
 }
+/* PL00 11C988 borrows EM0F/26's four original paired SEQs. */
+static int em0f_player0c_sequence_voice(const struct voice *v, const gh_sequence_sound_proof *o,
+                                        const uint8_t *sample)
+{
+  const gh_actor_model *model = v ? v->model : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!m || !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank)
+    return 0;
+  const unsigned base = (uint16_t)v->requested_program, selected = (uint16_t)v->info.program;
+  const unsigned bank = (base == 201 || base == 206) ? 3u : 0u;
+  const unsigned actual = bank ? base - 200u : base, variants = base == 70 ? 1u : 0u;
+  if ((base != 22 && base != 70 && base != 201 && base != 206) || v->info.bank != (int)bank ||
+      v->variants != variants || selected < actual || selected > actual + variants)
+    return 0;
+  static const struct {
+    unsigned bank, program;
+    uint64_t hash;
+    uint32_t pcm[4];
+  } profiles[] = {{0, 22, UINT64_C(0xf7df3397a63cc708), {0xbadf0, 0x4650, 0x5fc080ff, 0}},
+                  {0, 70, UINT64_C(0xdc6414793993851d), {0x89480, 0x36b0, 0x5fc080ff, 0}},
+                  {0, 71, UINT64_C(0x85f039da3bde9d51), {0x89af0, 0x36b0, 0x5fc080ff, 0}},
+                  {3, 1, UINT64_C(0x007df477ce991800), {0x6790, 0x2b11, 0x5fcb80ff, 0}},
+                  {3, 6, UINT64_C(0x33ff34beb8c41bce), {0xccf0, 0x2b11, 0x5fcb80ff, 0}}};
+  unsigned i;
+  for (i = 0; i < sizeof(profiles) / sizeof(*profiles); i++)
+    if (profiles[i].bank == bank && profiles[i].program == selected)
+      break;
+  if (i == sizeof(profiles) / sizeof(*profiles))
+    return 0;
+  uint64_t hash = UINT64_C(0xcbf29ce484222325);
+  for (unsigned k = 4; k < 48; k++)
+    hash = (hash ^ v->descriptor[k]) * UINT64_C(0x100000001b3);
+  if (w(v->descriptor) != (selected << 16 | bank) || hash != profiles[i].hash ||
+      (sample && memcmp(sample, profiles[i].pcm, 16)))
+    return 0;
+  if (v->registered_finite_voice)
+    return 1;
+  /* Borrowed C1 owns the allocated resource span; the sequence proof
+  * intentionally narrows that span to its original file extent. */
+  if (!gh_r701_em26_pair_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                    m->blend_frames, m->flags))
+    return 0;
+  const gh_enemy_entry *lender = m->b.borrowed_resource_entry;
+  if (!lender || !lender->resource.file_extent_known || lender->resource.file_extent > m->b.resource_bytes)
+    return 0;
+  const size_t proof_bytes = lender->resource.file_extent;
+  if (!model->work || (model->work->room != 0x700 && model->work->room != 0x701) || !m->bound ||
+      !m->complete || !m->sequence_valid || !m->original_call.complete ||
+      !m->original_call.release_previous || m->original_call.model != model ||
+      m->original_call.work != m->b.work || m->original_call.resource != m->b.resource ||
+      m->original_call.resource_bytes != m->b.resource_bytes ||
+      m->original_call.motion_offset != m->motion.offset ||
+      m->original_call.candidate_offset != m->sequence_offset ||
+      m->original_call.start_frame_bits != m->start_frame_bits ||
+      m->original_call.blend_frames != m->blend_frames || m->original_call.flags != m->flags ||
+      !gh_r701_em26_pair_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                    m->blend_frames, m->flags) ||
+      !o || v->request_key != &m->pending_sound || o->model != model || o->resource != m->b.resource ||
+      o->resource_bytes != proof_bytes || o->sequence_offset != m->sequence_offset || o->source_flags ||
+      o->variations || o->source_bank || o->bank || o->source_program != (int16_t)base ||
+      o->program != (int16_t)base)
+    return 0;
+  const unsigned phase = model->root.bytes[0x2f6];
+  const unsigned count = phase == 3 ? 7 : phase == 5 ? 4 : phase == 7 ? 2 : 0;
+  if (!count || o->record_index >= count || m->sequence_offset > proof_bytes ||
+      proof_bytes - m->sequence_offset < 0x20)
+    return 0;
+  const uint8_t *seq = m->b.resource + m->sequence_offset;
+  const size_t offset = h(seq + 12) + (size_t)o->record_index * 12;
+  gh_sequence_sound_proof actual_proof;
+  if (!gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual_proof) ||
+      actual_proof.record_index != o->record_index || h(seq + 14) != count ||
+      offset > proof_bytes - m->sequence_offset || proof_bytes - m->sequence_offset - offset < 12)
+    return 0;
+  const uint8_t *record = seq + offset;
+  if (memcmp(record, m->pending_sound.sequence_record, 12) || h(record + 2) != base || w(record + 4) ||
+      w(record + 8))
+    return 0;
+  static const uint8_t frames3[] = {6, 15, 6, 25, 39, 46, 52};
+  static const uint8_t frames5[] = {2, 14, 21, 38}, programs5[] = {206, 70, 70, 70};
+  static const uint8_t frames7[] = {3, 26}, programs7[] = {201, 22};
+  return phase == 3   ? (base == 70 && h(record) == frames3[o->record_index])
+         : phase == 5 ? (base == programs5[o->record_index] && h(record) == frames5[o->record_index])
+                      : (base == programs7[o->record_index] && h(record) == frames7[o->record_index]);
+}
+/* The finite sound owns the immutable lender epoch independently of the
+ * player's next C1. It never borrows the enemy-model-only finite route. */
+static int em0f_player0c_sound_live(const struct voice *v, const uint8_t *data, size_t bytes)
+{
+  const gh_enemy_entry *e = v ? v->em0f_player0c_entry : NULL;
+  const gh_actor_model *m = v ? v->model : NULL;
+  void *registered = NULL;
+  if (!e || !m || !v->source_owner || v->direct_request || v->part_index != -1 || !m->work ||
+      (m->work->room != 0x700 && m->work->room != 0x701) || m->native_identity != m || !m->ready ||
+      !m->parts_ready || m->enemy_entry || !m->root.bytes || m->root.bytes != v->em0f_player0c_root ||
+      m->root.size < GH_TITLE_PLAYER_BYTES || m->root.original_vtable214 != 0x41d220 ||
+      w(m->root.bytes + 0x214) != 0x41d220 || (w(m->root.bytes + 0x2fc) >> 16) != 0x100 ||
+      !v->em0f_player0c_pools || !v->em0f_player0c_handle || e->b.pools != v->em0f_player0c_pools ||
+      e->handle != v->em0f_player0c_handle ||
+      gh_room_object_lookup(v->em0f_player0c_pools, v->em0f_player0c_handle, GH_ROOM_OBJECT_ENEMY, e,
+                            &registered) ||
+      registered != &e->object || !gh_r701_em26_pair_lender(e, m->work) || data != e->resource.bytes ||
+      bytes != e->resource.file_extent || !e->resource.file_extent_known || bytes > e->resource.size ||
+      !v->finite_source_known || !v->finite_source.owner ||
+      gh_game_objects_validate_source(v->finite_source.owner, &v->finite_source, data, bytes))
+    return 0;
+  return 1;
+}
 static int r701_em26_attack_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                   const uint8_t *sample)
 {
+  if(em0f_player0c_sequence_voice(v,o,sample))return 1;
   if (em0f_hold4f_voice(v, o, sample))
     return 1;
   if (r700_em0f_attack_voice(v, o, sample))

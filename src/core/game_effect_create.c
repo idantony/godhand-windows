@@ -41,6 +41,7 @@ static int ev6c_release_est(const gh_game_effects *,unsigned,gh_effect_view,cons
 #include "game_actor_motion_r702_native.h"
 #include "game_om382.h"
 #include "game_effect_r702.h"
+#include "game_player_r700_sink_effect.h"
 #include "game_effect_shield_wait.h"
 #include "game_actor_motion_r203_shield_hold.h"
 #include "game_effect_em6a.h"
@@ -203,6 +204,7 @@ typedef struct {
   uint8_t short_strike_retired; /* captured58:5C world ESP1A after actor retirement */
   gh_room_pools *trail_pools;
   gh_room_arena_allocation trail[4];
+  gh_effect_esp25_geometry cylinder;
   gh_esp03_active_state heat;
   const gh_actor_model *heat_model;
   r500_drinking_effect_owner drinking;
@@ -2385,144 +2387,182 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
   if(scale!=0x3f800000u||!actor->bytes||actor->size<0x300||
      actor->original_vtable214!=0x41d220||(w(actor->bytes+0x2fc)>>16)!=0x100||
      w(actor->bytes+0x2f4)!=0x00030901u)return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0&&request->index==0x24&&!request->mode){
-  if(!work||work->room!=0x103||!actor->bytes||actor->size<=0x1684||
-     actor->original_vtable214!=0x41d220||w(actor->bytes+0x214)!=0x41d220||
-     (w(actor->bytes+0x2fc)>>16)!=0x100||w(actor->bytes+0x2f4)!=0x00011900u||
-     scale!=w(actor->bytes+0x114)||actor->bytes[0x1684]!=1)return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0&&request->index==0x39&&request->mode==0){
-  if(!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
-     (w(actor->bytes+0x2fc)>>16)!=0x100||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x23||
-     actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0&&request->index==0x38&&!request->mode){
-  if(!devil_player_hold_room(work)||!actor->bytes||actor->size<0x300||
-     actor->original_vtable214!=0x41d220||(w(actor->bytes+0x2fc)>>16)!=0x100||
-     w(actor->bytes+0x2f4)!=0x00010d01u||scale!=w(actor->bytes+0x114))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0&&request->index==0x4d&&!request->mode){
-  /* PL00's wake-up strike queues its own frame-zero SEQ on either selection path. */
-  if(!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
-     w(actor->bytes+0x214)!=actor->original_vtable214||(w(actor->bytes+0x2fc)>>16)!=0x100||
-     (w(actor->bytes+0x2f4)&0x00ffffffu)!=0x00010401u||
-     scale!=w(actor->bytes+0x114))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0&&request->index>=0x29&&request->index<=0x2b&&!request->mode){
-  if(!forward_evade_effect_actor(actor))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0&&((request->index==0x3e&&request->mode==-1)||
-                      (request->index==0x3f&&request->mode==-1&&actor->bytes&&actor->size>=0x300&&
-                       w(actor->bytes+0x2f4)==0x00013100u)||
-                      (request->index==0x42&&!request->mode)||
-                      (request->index==0x28&&!request->mode&&actor->bytes&&actor->size>0x1684&&
-                       actor->bytes[0x2f4]==0&&actor->bytes[0x2f5]==9&&actor->bytes[0x2f6]==1&&
-                       !actor->bytes[0x2f7]&&actor->bytes[0x1684]==1)||
-                      (request->index==0x22&&request->mode==-1&&actor->bytes&&actor->size>0x1684&&
-                       actor->bytes[0x2f4]==0&&actor->bytes[0x2f5]==8&&actor->bytes[0x2f6]==1&&
-                       !actor->bytes[0x2f7]&&actor->bytes[0x1684]==1)||
-                      (request->index==0x35&&request->mode==-1))){
-  if(!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
-     (w(actor->bytes+0x2fc)>>16)!=0x100)return GH_EFFECT_UNSUPPORTED;
-  if(request->index==0x35&&(actor->bytes[0x2f4]!=1||actor->bytes[0x2f5]!=8||
-     actor->bytes[0x2f6]!=3||actor->bytes[0x2f7]))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x6c&&r103_boss_throw_count(request->index)&&request->mode==-1){
-  if(!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
-     (w(actor->bytes+0x2fc)>>16)!=0x100||actor->bytes[0x2f4]!=1||actor->bytes[0x2f5]!=0xf||
-     actor->bytes[0x2f6]!=1||actor->bytes[0x2f7]!=(request->index==0x3b))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&(request->index==0x27||request->index==0x59)&&!request->mode){
-  const int16_t escape_room=em00_escape_effect_room(actor);
-  const int west31=escape_room==0x100&&(w(actor->bytes+0x640)&0xffffu)==31;
-  if((!escape_room&&!em00_escape_effect_actor(actor))||actor->bytes[0x2f4]!=1||
-     actor->bytes[0x2f5]!=0x1d||((escape_room==0x101||escape_room==0x102||west31)&&actor->bytes[0x2f7]!=1)||
-     (west31&&actor->bytes[0x2f6]!=1))
-   return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0xa8&&em03_melee_est_lines(request->index)&&!request->mode){
-  if(!r104_charge_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x15||
-     actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0xa8&&request->index==0x13&&!request->mode){
-  if(!r104_charge_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x21||
-     actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&(request->index==0x1b||request->index==0x23)&&!request->mode){
-  if(!work||work->room!=0x102||!r102_charge_actor(actor)||
-     w(actor->bytes+0x2f4)!=0x00031a00u)return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&request->index==0x1a&&request->mode>=-1&&request->mode<=0){
-  if((!r104_charge_actor(actor)&&(!work||work->room!=0x102||!r102_charge_actor(actor)))||
-     actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x1a||
-     actor->bytes[0x2f6]>(request->mode==-1?0u:1u)||actor->bytes[0x2f7])
-   return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0xa8&&em03_sequence_effect_count(request->index)&&!request->mode){
-  const int approach=request->index==0xb;
-  const unsigned move=approach?0xb:request->index==0x14?0x23:0x16;
-  if(!r104_charge_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=move||
-     actor->bytes[0x2f6]!=(approach?3:1)||actor->bytes[0x2f7]>(approach?1:0))
-   return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&request->index==0x1c&&request->mode==-1){
-  if((!r104_charge_actor(actor)&&(!work||work->room!=0x102||!r102_charge_actor(actor)))||
-     actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x1a||
-     actor->bytes[0x2f6]!=4||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&(request->index==0x2b||request->index==0x46)&&!request->mode){
-  const int16_t room=wide_strike_effect_room(actor,request->index);
-  if(!room||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x15)
-   return GH_EFFECT_UNSUPPORTED;
-  if(room==0x105&&(!work||work->room!=0x105||w(actor->bytes+0x2f4)!=0x00011500u||
-     scale!=0x3f851eb8u))return GH_EFFECT_UNSUPPORTED;
-  /* R100 kind202's EM02 row19C/SEQ1A9680 publishes the six-row 58:2B trail.
+ } else if (request->bank == 1 && request->index >= 13 && request->index <= 15 && !request->mode) {
+   unsigned phase = request->index == 13 ? 3u : request->index == 14 ? 7u : 5u;
+   if (!work || work->room != 0x700 || !actor->bytes || actor->size < 0x1688 ||
+       actor->original_vtable214 != 0x41d220 || w(actor->bytes + 0x214) != 0x41d220 ||
+       (w(actor->bytes + 0x2fc) >> 16) != 0x100 || w(actor->bytes + 0x2f4) != (0x3700u | (phase << 16)) ||
+       scale != w(actor->bytes + 0x114))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0 && request->index == 0x24 && !request->mode) {
+   if (!work || work->room != 0x103 || !actor->bytes || actor->size <= 0x1684 ||
+       actor->original_vtable214 != 0x41d220 || w(actor->bytes + 0x214) != 0x41d220 ||
+       (w(actor->bytes + 0x2fc) >> 16) != 0x100 || w(actor->bytes + 0x2f4) != 0x00011900u ||
+       scale != w(actor->bytes + 0x114) || actor->bytes[0x1684] != 1)
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0 && request->index == 0x39 && request->mode == 0) {
+   if (!actor->bytes || actor->size < 0x300 || actor->original_vtable214 != 0x41d220 ||
+       (w(actor->bytes + 0x2fc) >> 16) != 0x100 || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x23 ||
+       actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0 && request->index == 0x38 && !request->mode) {
+   if (!devil_player_hold_room(work) || !actor->bytes || actor->size < 0x300 ||
+       actor->original_vtable214 != 0x41d220 || (w(actor->bytes + 0x2fc) >> 16) != 0x100 ||
+       w(actor->bytes + 0x2f4) != 0x00010d01u || scale != w(actor->bytes + 0x114))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0 && request->index == 0x4d && !request->mode) {
+   /* PL00's wake-up strike queues its own frame-zero SEQ on either selection path. */
+   if (!actor->bytes || actor->size < 0x300 || actor->original_vtable214 != 0x41d220 ||
+       w(actor->bytes + 0x214) != actor->original_vtable214 || (w(actor->bytes + 0x2fc) >> 16) != 0x100 ||
+       (w(actor->bytes + 0x2f4) & 0x00ffffffu) != 0x00010401u || scale != w(actor->bytes + 0x114))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0 && request->index >= 0x29 && request->index <= 0x2b && !request->mode) {
+   if (!forward_evade_effect_actor(actor))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0 &&
+            ((request->index == 0x3e && request->mode == -1) ||
+             (request->index == 0x3f && request->mode == -1 && actor->bytes && actor->size >= 0x300 &&
+              w(actor->bytes + 0x2f4) == 0x00013100u) ||
+             (request->index == 0x42 && !request->mode) ||
+             (request->index == 0x28 && !request->mode && actor->bytes && actor->size > 0x1684 &&
+              actor->bytes[0x2f4] == 0 && actor->bytes[0x2f5] == 9 && actor->bytes[0x2f6] == 1 &&
+              !actor->bytes[0x2f7] && actor->bytes[0x1684] == 1) ||
+             (request->index == 0x22 && request->mode == -1 && actor->bytes && actor->size > 0x1684 &&
+              actor->bytes[0x2f4] == 0 && actor->bytes[0x2f5] == 8 && actor->bytes[0x2f6] == 1 &&
+              !actor->bytes[0x2f7] && actor->bytes[0x1684] == 1) ||
+             (request->index == 0x35 && request->mode == -1))) {
+   if (!actor->bytes || actor->size < 0x300 || actor->original_vtable214 != 0x41d220 ||
+       (w(actor->bytes + 0x2fc) >> 16) != 0x100)
+     return GH_EFFECT_UNSUPPORTED;
+   if (request->index == 0x35 && (actor->bytes[0x2f4] != 1 || actor->bytes[0x2f5] != 8 ||
+                                  actor->bytes[0x2f6] != 3 || actor->bytes[0x2f7]))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x6c && r103_boss_throw_count(request->index) && request->mode == -1) {
+   if (!actor->bytes || actor->size < 0x300 || actor->original_vtable214 != 0x41d220 ||
+       (w(actor->bytes + 0x2fc) >> 16) != 0x100 || actor->bytes[0x2f4] != 1 || actor->bytes[0x2f5] != 0xf ||
+       actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7] != (request->index == 0x3b))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && (request->index == 0x27 || request->index == 0x59) && !request->mode) {
+   const int16_t escape_room = em00_escape_effect_room(actor);
+   const int west31 = escape_room == 0x100 && (w(actor->bytes + 0x640) & 0xffffu) == 31;
+   if ((!escape_room && !em00_escape_effect_actor(actor)) || actor->bytes[0x2f4] != 1 ||
+       actor->bytes[0x2f5] != 0x1d ||
+       ((escape_room == 0x101 || escape_room == 0x102 || west31) && actor->bytes[0x2f7] != 1) ||
+       (west31 && actor->bytes[0x2f6] != 1))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0xa8 && em03_melee_est_lines(request->index) && !request->mode) {
+   if (!r104_charge_actor(actor) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x15 ||
+       actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0xa8 && request->index == 0x13 && !request->mode) {
+   if (!r104_charge_actor(actor) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x21 ||
+       actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && (request->index == 0x1b || request->index == 0x23) && !request->mode) {
+   if (!work || work->room != 0x102 || !r102_charge_actor(actor) || w(actor->bytes + 0x2f4) != 0x00031a00u)
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && request->index == 0x1a && request->mode >= -1 && request->mode <= 0) {
+   if ((!r104_charge_actor(actor) && (!work || work->room != 0x102 || !r102_charge_actor(actor))) ||
+       actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x1a ||
+       actor->bytes[0x2f6] > (request->mode == -1 ? 0u : 1u) || actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0xa8 && em03_sequence_effect_count(request->index) && !request->mode) {
+   const int approach = request->index == 0xb;
+   const unsigned move = approach ? 0xb : request->index == 0x14 ? 0x23 : 0x16;
+   if (!r104_charge_actor(actor) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != move ||
+       actor->bytes[0x2f6] != (approach ? 3 : 1) || actor->bytes[0x2f7] > (approach ? 1 : 0))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && request->index == 0x1c && request->mode == -1) {
+   if ((!r104_charge_actor(actor) && (!work || work->room != 0x102 || !r102_charge_actor(actor))) ||
+       actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x1a || actor->bytes[0x2f6] != 4 ||
+       actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && (request->index == 0x2b || request->index == 0x46) && !request->mode) {
+   const int16_t room = wide_strike_effect_room(actor, request->index);
+   if (!room || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x15)
+     return GH_EFFECT_UNSUPPORTED;
+   if (room == 0x105 &&
+       (!work || work->room != 0x105 || w(actor->bytes + 0x2f4) != 0x00011500u || scale != 0x3f851eb8u))
+     return GH_EFFECT_UNSUPPORTED;
+   /* R100 kind202's EM02 row19C/SEQ1A9680 publishes the six-row 58:2B trail.
    * Keep its begin tuple narrow; emitter consumers retain the owner later. */
-  if(request->index==0x2b&&(w(actor->bytes+0x640)&0xffffu)==20&&
-     (w(actor->bytes+0x2f4)!=0x00011500u||scale!=w(actor->bytes+0x114)))
-   return GH_EFFECT_UNSUPPORTED;
-  if(request->index==0x46&&(w(actor->bytes+0x640)&0xffffu)==10&&
-     (actor->bytes[0x2f6]!=1||actor->bytes[0x2f7]))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&r103_em0a_slide_rows(request->index)&&!request->mode){
-  const unsigned phase=em0a_slide_phase(request->index);
-  /* R100 uses the typed model wrapper below, including the two distinct
+   if (request->index == 0x2b && (w(actor->bytes + 0x640) & 0xffffu) == 20 &&
+       (w(actor->bytes + 0x2f4) != 0x00011500u || scale != w(actor->bytes + 0x114)))
+     return GH_EFFECT_UNSUPPORTED;
+   if (request->index == 0x46 && (w(actor->bytes + 0x640) & 0xffffu) == 10 &&
+       (actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7]))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && r103_em0a_slide_rows(request->index) && !request->mode) {
+   const unsigned phase = em0a_slide_phase(request->index);
+   /* R100 uses the typed model wrapper below, including the two distinct
    * original 1F/17 ESTs. The existing R103 producer scope is unchanged. */
-  if(request->index==0x1f||request->index==0x17||!r103_em0a_effect_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x19||
-     actor->bytes[0x2f6]!=phase||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&(request->index==0x1d||request->index==0x1e||request->index==0x24)&&!request->mode){
-  const int16_t room=em0a_attack_room(actor);
-  if(!em0a_attack_effect_count(room,request->index)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x15||
-     (request->index==0x24&&(actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])))
-   return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&(request->index==0x50||request->index==0x14)&&!request->mode){
-  if(!r103_paired_kick_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x17||
-     actor->bytes[0x2f6]!=1||actor->bytes[0x2f7]!=1)return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&r103_pincer_effect_rows(request->index)&&!request->mode){
-  if(!r103_pincer_effect_actor(actor,request->index))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&request->index==0x48&&!request->mode){
-  if(em0f_route_effect_room(actor)!=0x101||actor->size<0x17b8||
-     (w(actor->bytes+0x2f4)&0xffffu)!=0x0801||actor->bytes[0x2f6]!=1||
-     actor->bytes[0x2f7]!=2||w(actor->bytes+0x17b4)!=50)return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&request->index==0x5c&&!request->mode){
-  if((em0f_route_effect_room(actor)!=0x101&&!r603_short_actor(actor))||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x15||
-     actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&request->index==0x5f&&!request->mode){
-  if(em0f_route_effect_room(actor)!=0x101||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x63||
-     actor->bytes[0x2f6]!=3||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&request->index==0x66&&!request->mode){
+   if (request->index == 0x1f || request->index == 0x17 || !r103_em0a_effect_actor(actor) ||
+       actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x19 || actor->bytes[0x2f6] != phase ||
+       actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 &&
+            (request->index == 0x1d || request->index == 0x1e || request->index == 0x24) &&
+            !request->mode) {
+   const int16_t room = em0a_attack_room(actor);
+   if (!em0a_attack_effect_count(room, request->index) || actor->bytes[0x2f4] ||
+       actor->bytes[0x2f5] != 0x15 ||
+       (request->index == 0x24 && (actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7])))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && (request->index == 0x50 || request->index == 0x14) && !request->mode) {
+   if (!r103_paired_kick_actor(actor) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x17 ||
+       actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7] != 1)
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && r103_pincer_effect_rows(request->index) && !request->mode) {
+   if (!r103_pincer_effect_actor(actor, request->index))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && request->index == 0x48 && !request->mode) {
+   if (em0f_route_effect_room(actor) != 0x101 || actor->size < 0x17b8 ||
+       (w(actor->bytes + 0x2f4) & 0xffffu) != 0x0801 || actor->bytes[0x2f6] != 1 ||
+       actor->bytes[0x2f7] != 2 || w(actor->bytes + 0x17b4) != 50)
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && request->index == 0x5c && !request->mode) {
+   if ((em0f_route_effect_room(actor) != 0x101 && !r603_short_actor(actor)) || actor->bytes[0x2f4] ||
+       actor->bytes[0x2f5] != 0x15 || actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && request->index == 0x5f && !request->mode) {
+   if (em0f_route_effect_room(actor) != 0x101 || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x63 ||
+       actor->bytes[0x2f6] != 3 || actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && request->index == 0x66 && !request->mode) {
    if ((!r200_em1a_effect_actor(actor) && !(work && work->room == 0x400 && em10_trail_actor(actor)) &&
         !(work && work->room == 0x803 && em2c_trail_actor(actor)) &&
         !(work && work->room == 0x600 && r600_md4_trail_actor(actor))) ||
        w(actor->bytes + 0x2f4) != 0x00011500u)
      return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&request->index==0x5d&&!request->mode){
-  if(!em0f_route_effect_room(actor))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&request->index==0x3f&&!request->mode){
-  if(!devil_effect_actor(actor,actor))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&devil_melee_effect_index(request->index)&&!request->mode){
-  if(!devil_effect_actor(actor,actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x15||
-     actor->bytes[0x2f6]!=(request->index==0x4e)||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&devil_combo_effect_rows(request->index)&&!request->mode){
-  const unsigned phase=request->index>=0x49?request->index-0x49:request->index-0x35;
-  if(!devil_effect_actor(actor,actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x16||
-     actor->bytes[0x2f6]!=3+phase*2)return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x58&&devil_ranged_effect_rows(request->index)&&!request->mode){
-  if(!devil_effect_actor(actor,actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x23||
-     actor->bytes[0x2f7]!=2)return GH_EFFECT_UNSUPPORTED;
- }else{
-  if(request->bank!=0x58||(request->index!=0x2d&&request->index!=0x2c&&request->index!=0x5a)||
-     request->mode)return GH_EFFECT_UNSUPPORTED;
-  const int wave4_short=request->index==0x2c&&r101_wave4_em27_actor(actor)&&
-      (w(actor->bytes+0x2f4)&0x00ffffffu)==0x00011500u&&!actor->bytes[0x2f7];
-  if(request->index!=0x2d&&!wave4_short&&!em00_family_attack_actor(actor)&&
-     !(request->index==0x2c&&r200_short_attack_trail_actor(actor)&&w(actor->bytes+0x2f4)==0x00011500u))
-    return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && request->index == 0x5d && !request->mode) {
+   if (!em0f_route_effect_room(actor))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && request->index == 0x3f && !request->mode) {
+   if (!devil_effect_actor(actor, actor))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && devil_melee_effect_index(request->index) && !request->mode) {
+   if (!devil_effect_actor(actor, actor) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x15 ||
+       actor->bytes[0x2f6] != (request->index == 0x4e) || actor->bytes[0x2f7])
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && devil_combo_effect_rows(request->index) && !request->mode) {
+   const unsigned phase = request->index >= 0x49 ? request->index - 0x49 : request->index - 0x35;
+   if (!devil_effect_actor(actor, actor) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x16 ||
+       actor->bytes[0x2f6] != 3 + phase * 2)
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (request->bank == 0x58 && devil_ranged_effect_rows(request->index) && !request->mode) {
+   if (!devil_effect_actor(actor, actor) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x23 ||
+       actor->bytes[0x2f7] != 2)
+     return GH_EFFECT_UNSUPPORTED;
+ } else {
+   if (request->bank != 0x58 ||
+       (request->index != 0x2d && request->index != 0x2c && request->index != 0x5a) || request->mode)
+     return GH_EFFECT_UNSUPPORTED;
+   const int wave4_short = request->index == 0x2c && r101_wave4_em27_actor(actor) &&
+                           (w(actor->bytes + 0x2f4) & 0x00ffffffu) == 0x00011500u && !actor->bytes[0x2f7];
+   if (request->index != 0x2d && !wave4_short && !em00_family_attack_actor(actor) &&
+       !(request->index == 0x2c && r200_short_attack_trail_actor(actor) &&
+         w(actor->bytes + 0x2f4) == 0x00011500u))
+     return GH_EFFECT_UNSUPPORTED;
  }
  gh_effect_status status=gh_effect_create_begin(call,request);
  if(!status){
@@ -3230,6 +3270,28 @@ const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, co
           !memcmp(seq + at, (const uint8_t[]){255, 255, 255, 255, 21, 0, 0, 0x58, 2, 0, 1, 0}, 12)) ||
          (!gh_r605_em11_binding(&t->b) && !memcmp(seq + at, source, 12))))
       return seq + at;
+  }
+  /* 213EA8's real EM0F D08/D0C chase authors root dust at21.
+   * Strategy variant1 changes the chase decision, not this retained C1. */
+  if (!queued && gh_r700_wave_walk_binding(&t->b) && e->request.dependency_kind == 0x20f &&
+      a == &e->object.view && m->root.bytes == p && h(p + 0x2f4) == 0x700 && p[0x2f6] == 1 &&
+      p[0x2f7] <= 1 && p[0x17c3] <= 1 && t->b.model == m && t->bound && t->complete && t->sequence_valid &&
+      !t->start_frame_bits && t->blend_frames == 10 && t->flags == 2u * p[0x17c3] &&
+      gh_actor_motion_matches_enemy_call(e, t, 2, 1, 0) && t->motion.offset == w(r + 0xd08) &&
+      t->sequence_offset == w(r + 0xd0c) && h(p + 0x3ae) == 1 && !t->sequence_stage &&
+      t->sequence_effect_gate && (p[0x410] & 0x80) && !memcmp(p + 0x41c, &t->sequence_time, 4) &&
+      isfinite(t->sequence_time) && isfinite(t->sequence_window) && t->sequence_window > 0 &&
+      t->sequence_time >= 21 && t->sequence_time < 21 + t->sequence_window &&
+      t->sequence_offset <= t->b.resource_bytes && t->b.resource_bytes - t->sequence_offset >= 0x20) {
+    const uint8_t *seq = r + t->sequence_offset;
+    const size_t off = h(seq + 0x14);
+    static const uint8_t source[12] = {255, 255, 255, 255, 21, 0, 0, 0x58, 2, 0, 1, 0};
+    const uint8_t *q = p + 0x3b0;
+    if (!memcmp(seq, "SEQ\0", 4) && seq[0x1c] == 1 && h(seq + 0x16) == 1 && off >= 0x20 &&
+        off <= t->b.resource_bytes - t->sequence_offset &&
+        t->b.resource_bytes - t->sequence_offset - off >= 12 && !memcmp(seq + off, source, 12) &&
+        q[0] == 0x58 && q[1] == 2 && w(q + 4) == UINT32_MAX && !q[8] && q[9] == 1)
+      return seq + off;
   }
   /*23513C FEC/FF0 authors frame80 root dust, independently of the
    * four21CAD4 melee trails and the current grab-contact outcome. */
@@ -4790,6 +4852,27 @@ gh_effect_status gh_effect_create_r704_take4d_begin(gh_effect_create_call *c, co
   c->configuration_r704_take4d = take;
   return r704_take4d_request(c, m) ? GH_EFFECT_OK : GH_EFFECT_UNSUPPORTED;
 }
+static int r700_sink_request(const gh_effect_create_call *c, const gh_effect_create_bindings *b)
+{
+  return c && b && b->work && b->work->room == 0x700 && c->request.bank == 1 && c->request.index >= 13 &&
+         c->request.index <= 15 && !c->request.mode && c->request.selector == -1 &&
+         !c->configuration_model && !c->attachment_selector && c->configuration_nested_scale &&
+         c->request.actor && c->configuration_nested_scale == w(c->request.actor->bytes + 0x114) &&
+         gh_r700_sink_effect(b->model, c->request.actor, c->request.index,
+                             c->request.index == 13 ? 1u : 5u);
+}
+static int r700_sink_row(const gh_game_effects *e, unsigned index, gh_effect_view row)
+{
+  gh_effect_view est;
+  unsigned count = index == 13 ? 2 : index == 14 ? 4 : index == 15 ? 2 : 0;
+  if (!count || !e || !row.bytes || row.size != 0x2f0 || gh_effect_est_at_00306030(e, 1, index, &est) ||
+      !est.bytes || est.size != 16 + count * 0x2f0 || w(est.bytes + 4) != count)
+    return 0;
+  for (unsigned i = 0; i < count; i++)
+    if (row.bytes == est.bytes + 16 + i * 0x2f0)
+      return 1;
+  return 0;
+}
 static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_create_bindings*b){
  uint32_t work_flags=w((const uint8_t*)b->work+0x5d8);if((work_flags&0x10000000u)||(!c->request.index&&c->request.bank!=3)){c->original_return=1;c->complete=1;return GH_EFFECT_OK;}
  if(c->request.bank==3){if(!c->configuration_305e88||c->request.actor||c->request.selector!=-1)return fail(c,0x305fb0,GH_EFFECT_UNSUPPORTED);return ambient_est(c);}
@@ -4811,6 +4894,24 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  gh_effect_view entry;gh_effect_status status=lookup_est(c->owner,c->request.bank,c->request.index,&entry);
  if(status)return fail(c,0x306030,status);
  if(entry.size<16||w(entry.bytes)!=0x545345){c->original_return=0;c->complete=1;return GH_EFFECT_OK;}
+ if (b->work->room == 0x700 && c->request.bank == 1 && c->request.index >= 13 && c->request.index <= 15) {
+   const unsigned index = c->request.index, count = index == 14 ? 4u : 2u;
+   static const uint64_t hashes[3][4] = {
+       {UINT64_C(0x182363bc2c4e0f7f), UINT64_C(0xa511175c442b4287), 0, 0},
+       {UINT64_C(0x171fbb80b8b299ab), UINT64_C(0x7f7c6e6b17862b10), UINT64_C(0xa721741e58accd60),
+        UINT64_C(0xd2db17243bf60041)},
+       {UINT64_C(0x5658bd3e1fbc204b), UINT64_C(0xc6baad4d6be362b5), 0, 0}};
+   if (!r700_sink_request(c, b) || entry.size != 16 + count * 0x2f0 || w(entry.bytes + 4) != count)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < count; i++) {
+     uint64_t hash = UINT64_C(14695981039346656037);
+     const uint8_t *r = entry.bytes + 16 + i * 0x2f0;
+     for (unsigned j = 0; j < 0x2f0; j++)
+       hash = (hash ^ r[j]) * UINT64_C(1099511628211);
+     if (hash != hashes[index - 13][i])
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   }
+ }
  if (r506_37a_fx_request(c, b)) {
    const gh_om_object *o = gh_om_r506_37a_model_owner(b->model);
    const gh_enemy_entry *parent = o ? o->r506_parent : NULL;
@@ -6971,6 +7072,8 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   issued->object=(object_effect_owner){factory,b->model->pools,b->model,object->handle,NULL,0};
   issued->source=object->resource.source;
  }
+ if(r700_sink_request(c,b)&&r700_sink_row(e,c->request.index,(gh_effect_view){r,0x2f0}))
+  e->native->slots[slot].provider_model=b->model;
  c->stage=2;return GH_EFFECT_OK;
 }
 static gh_effect_status initialize_prefix(gh_effect_create_call*c,const gh_effect_create_bindings*b,const uint8_t*r){
@@ -7275,6 +7378,7 @@ static gh_effect_status release_trail(esp_metadata *view)
   view->trail[i]=(gh_room_arena_allocation){0};
  }
  view->trail_pools=NULL;
+ view->cylinder=(gh_effect_esp25_geometry){0};
  return gh_esp03_destroy_002e3500(&view->heat);
 }
 /* 305B90 stops all producers and pauses their particles before the
@@ -7287,18 +7391,25 @@ gh_effect_status gh_effect_exit_ambient_trails(gh_game_effects *effects)
  unsigned slots[1024],count=0;
  for(unsigned i=0;i<1024;i++){
   esp_metadata *m=effects->native->esps+i;
-  if(!m->trail_pools||(m->type!=9&&m->type!=0x20)||m->actor||m->selector)continue;
+  if(!m->trail_pools||(m->type!=9&&m->type!=0x20&&m->type!=0x25)||m->actor||m->selector)continue;
   gh_effect_esp_view v;
   if(gh_effect_create_esp_at(effects,i,&v))return GH_EFFECT_ARGUMENT;
   /* R806 keeps spawning room 1:1 ribbons after EV8A. Each owns two
    * vertex buffers and two edges, independent of the retiring enemy. */
   const uint32_t tag=w(v.payload+0x23a);
-  if(tag!=3&&!(tag==0x10001u&&v.type==0x20&&gh_effect_r806_row_is_bound(effects,v.record,4)))continue;
+  /* 305B90 pauses world cylinders before their next hidden update.
+   * Their four buffers must leave the room arena before 2A9680. */
+  const int tower = v.type == 0x25 && gh_effect_r700_esp25_bound(effects, &v);
+  if (v.type == 0x25 && !tower)
+    return GH_EFFECT_UNSUPPORTED;
+  if (!tower && tag != 3 &&
+      !(tag == 0x10001u && v.type == 0x20 && gh_effect_r806_row_is_bound(effects, v.record, 4)))
+    continue;
   const unsigned off=(i>>5)*4;
   const uint32_t bit=UINT32_C(0x80000000)>>(i&31);
   if(!v.initialized||m->trail_pools!=effects->native->trail_pools||
      !(w(effects->native->esp+0x100080+off)&bit)||v.parent_emitter!=-1||
-     v.previous!=-1||v.next!=-1||!gh_effect_esp_trail_is_bound(effects,&v))
+     v.previous!=-1||v.next!=-1||(!tower&&!gh_effect_esp_trail_is_bound(effects,&v)))
    return GH_EFFECT_UNSUPPORTED;
   slots[count++]=i;
  }
@@ -7489,6 +7600,15 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  if(view&&view->creator_identity){
   const emitter_metadata *captured=emitter_creator_record(view);
   if(!captured)return 0;
+  if (captured->provider_model && captured->provider_model->work &&
+      captured->provider_model->work->room == 0x700 && (w(view->payload + 0x18c) & 65535u) == 1 &&
+      r700_sink_row(view->creator, w(view->payload + 0x18c) >> 16, view->record)) {
+    const gh_actor_model *m = captured->provider_model;
+    return m && m->native_identity == m && m->ready && m->parts_ready && !m->enemy_entry && m->work &&
+           m->work->room == 0x700 && view->actor && view->actor == view->selector &&
+           view->actor->bytes == m->root.bytes && view->model == m && m->part_count &&
+           view->part == m->parts && view->payload_size == 0x260 && !w(view->payload + 0x110);
+  }
   if (w(view->payload + 0x18c) == 0x002a00bdu && !view->model && !view->part)
     return view->actor == view->selector && paired_hold_owner(captured->provider_model, view->actor) &&
            captured->provider_model->work->room == 0x704 && !w(view->payload + 0x110) &&
@@ -7586,9 +7706,10 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  if (player_hold_count(profile & 65535u, profile >> 16) && !w(payload + 0x110) &&
      paired_hold_owner(view->model, actor) &&
      view->model->work->room == ((profile & 65535u) == 0xbd ? 0x704
+                                                            : ((profile & 65535u) == 0xcd ? 0x700
                                                             : ((profile & 65535u) == 0x72 ? 0x702
                                                                : (profile & 65535u)       ? 0x804
-                                                                                          : 0x607))) {
+                                                                                          : 0x607)))) {
    const unsigned member = profile >> 16, part = record[0xbe], count = player_hold_count(profile&65535u,member);
    if (part >= view->model->part_count || view->part != view->model->parts + part)
      return 0;
@@ -8528,8 +8649,25 @@ unsigned gh_effect_enemy_ambient_member(const gh_actor_model *model,const gh_tit
   /* 445000[248-200] ->268720 chooses CORE58:6D, retaining EM10/MD1. */
   if (r400_ambient_effect_owner(model, actor))
     return 0x6d;
-  if (model->work && model->work->room == 0x702 && entry->request.object_kind == 0x21e &&
-      gh_enemy_stage7_is_cem00_entry(&entry->request, 0x702)) {
+  /* 26869C uses the exchanged dependency, including live room actors
+   * when a successful transform changes manager byte 518. */
+  const int em1d = model->work && model->work->room == 0x701 && entry->request.object_kind == 0x21d &&
+                   gh_enemy_stage7_is_cem00_entry(&entry->request, 0x701);
+  if (em1d || (model->work && model->work->room == 0x702 && entry->request.object_kind == 0x21e &&
+               gh_enemy_stage7_is_cem00_entry(&entry->request, 0x702))) {
+    if (em1d) {
+      uint32_t runtime = entry->request.dependency_kind;
+      unsigned txe = 0;
+      gh_enemy_texture_exchange_selection_002082c0(runtime, entry->request.dependency_flags, &txe,
+                                                   &runtime);
+      if (runtime != w(actor->bytes + 0x564) || model->part_count != 30 ||
+          entry->resource.file_extent != 5155392u)
+        return 0;
+      if (runtime == 0x22a || runtime == 0x216)
+        return 0xb;
+      if (runtime != 0x224 && runtime != 0x225 && runtime != 0x24d)
+        return 0;
+    }
     /* 445000 uses the exchanged dependency, not the original EMS model. */
     switch (w(actor->bytes + 0x564)) {
     case 0x201:
@@ -8546,7 +8684,7 @@ unsigned gh_effect_enemy_ambient_member(const gh_actor_model *model,const gh_tit
     default:
       return 0;
     }
- }
+  }
  if(entry->request.object_kind!=0x202)return 0;
  /* The factory keeps the authored MD occurrence when +564 becomes 0227.
   * The environment table reads the live dependency on that same object. */
@@ -10210,6 +10348,7 @@ int gh_effect_r100_om307_esp04_is_bound(const gh_game_effects *owner,const gh_ef
     om307_esp04_row(owner,w(view->payload+0x23a),view->record);
 }
 
+#include "game_esp25_init.inc"
 static uint32_t esp_vtable(unsigned type){
  switch(type){
  case 0: return 0x44fad0u;
@@ -10233,6 +10372,7 @@ static uint32_t esp_vtable(unsigned type){
  case 0x1a: return 0x44f270u;
  case 0x20: return 0x44f4f8u;
  case 0x24: return 0x44f6d8u;
+ case 0x25: return 0x44f7d0u;
  case 0x26: return 0x44f880u;
  default: return 0;
  }
@@ -13358,6 +13498,12 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
    *f = 0x2faca8;
    return GH_EFFECT_UNSUPPORTED;
  }
+ if (type == 0x25 &&
+     (!r700_cylinder_record(e, source.record, attack_profile) || w(source.payload + 0x110) != UINT32_MAX ||
+      source.actor || source.selector || source.model || source.part)) {
+   *f = 0x2faca8;
+   return GH_EFFECT_UNSUPPORTED;
+ }
  if(type==0x16&&(!gh_effect_type16_row_is_bound(e,attack_profile,w(source.payload+0x110),source.record)||
     source.actor||source.selector||source.part||source.model||r[0xbe]!=0xff)){
   *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
@@ -13454,7 +13600,30 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   }
  }
  if(e->native->serial==UINT32_MAX){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
- uint8_t*p=b->esp+(size_t)i*0x400;memset(p,0,0x400);construct_esp_base(p,type,vtable);if(type==3||type==9||type==0x20||type==0x1f||type==0x24)ww(p+0x2d4,0x3f800000);if(type==0x1f)ww(p+0x30c,0x3f800000);if(type==4)vf0(p+0x2c0);if(type==5){vf0(p+0x2f0);vf0(p+0x300);vf0(p+0x370);vf0(p+0x380);vf0(p+0x390);}if(type==0x14)gh_esp14_construct_tail_002ffd88(p);if(type==0x15){vf0(p+0x2c0);vf0(p+0x2e0);}uint32_t id=++e->native->serial;esp_metadata*m=&e->native->esps[i];
+ uint8_t *p = b->esp + (size_t)i * 0x400;
+ memset(p, 0, 0x400);
+ construct_esp_base(p, type, vtable);
+ if (type == 3 || type == 9 || type == 0x20 || type == 0x1f || type == 0x24 || type == 0x25)
+   ww(p + 0x2d4, 0x3f800000);
+ if (type == 0x1f)
+   ww(p + 0x30c, 0x3f800000);
+ if (type == 4)
+   vf0(p + 0x2c0);
+ if (type == 5) {
+   vf0(p + 0x2f0);
+   vf0(p + 0x300);
+   vf0(p + 0x370);
+   vf0(p + 0x380);
+   vf0(p + 0x390);
+ }
+ if (type == 0x14)
+   gh_esp14_construct_tail_002ffd88(p);
+ if (type == 0x15) {
+   vf0(p + 0x2c0);
+   vf0(p + 0x2e0);
+ }
+ uint32_t id = ++e->native->serial;
+ esp_metadata *m = &e->native->esps[i];
  *m = (esp_metadata){
      .r203_owner = em30 ? (burst_owner){source.model->pools,source.model->enemy_entry,source.model->enemy_entry->handle} :
                    e->native->slots[source_slot].r202_charge
@@ -15850,7 +16019,7 @@ gh_effect_status gh_effect_create_esp_pause_002fbe50(gh_game_effects*e,unsigned 
   * API accepts emitterparents. Unknown rawchild/parent tokens remainstrict. */
  if(w(v.payload+4)||w(v.payload+8)||w(v.payload+0xc)||w(v.payload+0x10)){*f=0x2b5cf0;return GH_EFFECT_UNSUPPORTED;}status=gh_effect_create_esp_unlink_002b5ec0(e,slot,serial);if(status){*f=0x2b5ec0;return status;}unsigned off=(slot>>5)*4;uint32_t bit=UINT32_C(0x80000000)>>(slot&31);ww(e->native->esp+0x100080+off,w(e->native->esp+0x100080+off)|bit);return GH_EFFECT_OK;}
 gh_effect_status gh_effect_create_esp_destroy_hidden_native(gh_game_effects*e,unsigned slot,uint32_t serial,uint32_t*f){if(!f)return GH_EFFECT_ARGUMENT;*f=0;gh_effect_esp_view v;gh_effect_status status=gh_effect_create_esp_at(e,slot,&v);if(status||v.serial!=serial||!v.initialized)return GH_EFFECT_ARGUMENT;unsigned off=(slot>>5)*4;uint32_t bit=UINT32_C(0x80000000)>>(slot&31);if(!(w(e->native->esp+0x100100+off)&bit))return GH_EFFECT_ARGUMENT;if(v.type==4||v.type==0x14){*f=v.type==4?0x2e6368:0x2f27e8;return GH_EFFECT_UNSUPPORTED;}if(!esp_vtable(v.type)||((v.actor||v.selector)&&!sprite_binding(v.record,v.actor,v.selector)&&!gh_effect_r200_catapult_part_is_bound(v.record,v.actor,v.selector)&&!gh_effect_attack_esp_is_bound(e,&v)&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!gh_effect_player_attachment_esp_is_bound(e,&v)&&!gh_effect_devil_esp_is_bound(e,&v)&&!gh_effect_enemy_light_esp_is_bound(e,&v)&&(!gh_effect_emad_esp_is_bound(e,&v)&&!((gh_effect_em03_esp_is_bound(e,&v)||(gh_effect_r500_drinking_esp_is_bound(e,&v)||gh_effect_em6a_entry_esp_is_bound(e,&v)))||gh_effect_registered_object_esp_is_bound(e,&v))))||v.parent_emitter!=-1||v.previous!=-1||v.next!=-1||w(v.payload+4)||w(v.payload+8)||w(v.payload+0xc)||w(v.payload+0x10)){*f=0x2fbe28;return GH_EFFECT_UNSUPPORTED;}if(w(v.payload+0xf0)!=esp_vtable(v.type)){*f=0x2fbe28;return GH_EFFECT_UNSUPPORTED;}
- if((v.type==3||v.type==9||v.type==0x1f||v.type==0x20||v.type==0x24)&&release_trail(e->native->esps+slot)){
+ if((v.type==3||v.type==9||v.type==0x1f||v.type==0x20||v.type==0x24||v.type==0x25)&&release_trail(e->native->esps+slot)){
   *f=v.type==3?0x2e3500:0x2ebc50;return GH_EFFECT_ARGUMENT;
  }
  if(v.type==5&&(!v.globals||!v.actor||gh_game_world_light_remove_owned_002d9158(

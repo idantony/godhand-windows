@@ -1,6 +1,7 @@
 #include "sdk_rotation_trig.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_player_frame.h"
+#include "game_player_r700_sink_effect.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
 #include "game_actor_motion_r701_em26.h"
@@ -1885,6 +1886,15 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    int stage78_melee_take = 0;
    if (registered_r200 && take_model->motion_owner &&
        (em11 || em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
+        /*Original437150[224-202] ->21C2A4 is shared by R700's real
+         *EM76/MD1 tower guards. The already committed260B30 Take keeps its
+         *scaled power; use the same37/CORE FF or no-cue consumer below.*/
+        (source_kind == 0x276 && dependency == 0x224 &&
+         gh_r700_em24_recovery_binding(&take_model->motion_owner->b) &&
+         !take_model->motion_owner->start_frame_bits && take_model->motion_owner->blend_frames == 10 &&
+         source->bytes[0x17c3] <= 1 && take_model->motion_owner->flags == 2u * source->bytes[0x17c3] &&
+         gh_actor_motion_matches_enemy_call(take_model->enemy_entry, take_model->motion_owner, 1, 1,
+                                            2u * source->bytes[0x17c3])) ||
         /*R701's original EM1D/224 shares21C2A4,18C4/18D0 CORE FF
          *and1610 no-cue Give37 with the R702 EM24 receiver below. */
         (source_kind == 0x21d && dependency == 0x224 &&
@@ -3482,8 +3492,10 @@ static int r203_grab_lender(const gh_player_frame_bindings*b)
 #include "game_player_frame_em42_hold.inc"
 #include "game_player_frame_r702_far_hold.inc"
 #include "game_actor_motion_r804_entry.h"
+#include "game_actor_motion_late_take.h"
 #include "game_player_frame_em79_hold.inc"
 #include "game_player_frame_em79_hold17.inc"
+#include "game_player_frame_r700_native10.inc"
 static gh_player_frame_status hurt_boss_throw(gh_game_player_frame *s)
 {
  enum { PREPARE=1, PLACE, BIND, SCORE, CAMERA, SAMPLE, EXIT_CAMERA, ROTATE,
@@ -4976,6 +4988,351 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
 /* Original PL00 selector36 ->1161E0. REL24C0 publishes this action
  *before its independent90-frame wait/fade/room jump; the animation's end
  *does not select idle or advance that room coroutine. */
+/*1162C0 is R700 type12 sink/escape, not the Area13 room door.
+ * The original1169D8 publisher retains the actual AT center/radius. */
+static gh_player_frame_status r700_sink_bind(gh_game_player_frame *s, unsigned row)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  uint32_t pc = 0;
+  if (!b->resource || b->resource_bytes < row + 8 || !b->initialize_motion || !b->rate)
+    return fail(s, 0x2a8578, GH_PLAYER_FRAME_UNSUPPORTED);
+  if (!s->pending_motion.player || s->pending_motion.motion_offset != w(b->resource + row))
+    s->pending_motion = (gh_player_motion_request){.player = b->player,
+                                                   .model = b->model,
+                                                   .work = b->work,
+                                                   .resource = b->resource,
+                                                   .resource_bytes = b->resource_bytes,
+                                                   .motion_offset = w(b->resource + row),
+                                                   .sequence_candidate_offset = w(b->resource + row + 4),
+                                                   .release_previous_sequence = 1,
+                                                   .rate = b->rate};
+  gh_player_init_status status = b->initialize_motion(b->motion_context, &s->pending_motion, &pc);
+  return status ? fail(s, pc ? pc : 0x2a8578,
+                       status == GH_PLAYER_INIT_UNSUPPORTED ? GH_PLAYER_FRAME_UNSUPPORTED
+                                                            : GH_PLAYER_FRAME_CALLEE)
+                : GH_PLAYER_FRAME_OK;
+}
+static gh_player_frame_status r700_sink_step(gh_game_player_frame *s, int *ended)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  uint32_t pc = 0;
+  if (!b->advance_motion || !b->rate)
+    return fail(s, 0x157c18, GH_PLAYER_FRAME_UNSUPPORTED);
+  const gh_player_motion_request r = {.player = b->player,
+                                      .model = b->model,
+                                      .work = b->work,
+                                      .resource = b->resource,
+                                      .resource_bytes = b->resource_bytes,
+                                      .rate = b->rate};
+  gh_player_frame_status status = b->advance_motion(b->motion_context, &r, ended, &pc);
+  return status ? fail(s, pc ? pc : 0x157c18, status) : GH_PLAYER_FRAME_OK;
+}
+static gh_player_frame_status r700_sink_turn(gh_game_player_frame *s)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  uint8_t *p = b->player->view.bytes;
+  uint32_t pc = 0;
+  if (!b->player->view.alias_f0)
+    return fail(s, 0x2da038, GH_PLAYER_FRAME_ARGUMENT);
+  float from[3], target[3], angle;
+  memcpy(from, p + 0x580, 12);
+  memcpy(target, b->player->view.alias_f0, 12);
+  volatile float cap = number(w(p + 0x5a8)) * .3926991f;
+  if (gh_player_target_angle_002da038(b->elf, b->elf_bytes, from, target, number(w(p + 0x104)), cap, &angle,
+                                      &pc))
+    return fail(s, pc ? pc : 0x2da038, GH_PLAYER_FRAME_UNSUPPORTED);
+  volatile float sum = number(w(p + 0x104)) + angle;
+  float yaw;
+  if (gh_id_angle_reference_001f7d48(sum, &yaw))
+    return fail(s, 0x1f7d48, GH_PLAYER_FRAME_UNSUPPORTED);
+  memcpy(p + 0x104, &yaw, 4);
+  return GH_PLAYER_FRAME_OK;
+}
+static gh_player_frame_status r700_sink_camera(gh_game_player_frame *s)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  uint8_t *p = b->player->view.bytes;
+  uint32_t pc = 0;
+  if (w(p + 0x15f4) & 2u)
+    return GH_PLAYER_FRAME_OK;
+  if (!b->grab_camera)
+    return fail(s, 0x124ec0, GH_PLAYER_FRAME_UNSUPPORTED);
+  gh_player_frame_status status = b->grab_camera(b->motion_context, b->model, &pc);
+  if (status)
+    return fail(s, pc ? pc : 0x124ec0, status);
+  put(p + 0x15f4, w(p + 0x15f4) | 2u);
+  return GH_PLAYER_FRAME_OK;
+}
+static float r700_sink_distance(const gh_player_frame_bindings *b)
+{
+  const uint8_t *p = b->player->view.bytes;
+  volatile float x = number(w(b->player->view.alias_f0)) - number(w(p + 0x580));
+  volatile float z = number(w(b->player->view.alias_f0 + 8)) - number(w(p + 0x588));
+  volatile float xx = x * x, zz = z * z;
+  volatile float d = xx + zz;
+  return d;
+}
+static gh_player_frame_status r700_sink_001162c0(gh_game_player_frame *s)
+{
+  gh_player_frame_bindings *b = &s->b;
+  uint8_t *p = b->player->view.bytes;
+  uint32_t pc = 0;
+  if (!b->model || b->model->root.bytes != p || b->model->enemy_entry || !b->model->ready ||
+      b->work->room != 0x700 ||
+      (half(p + 0x2f4) != 0x3700 && !(s->script_wait_phase >= 153 && !w(p + 0x2f4))) ||
+      half(p + 0x2fe) != 0x100 || b->player->view.original_vtable214 != 0x41d220 || !b->solids || !b->init)
+    return fail(s, 0x1162c0, GH_PLAYER_FRAME_ARGUMENT);
+  put(p + 0x54c, 0x41f00000u);
+  if ((int32_t)w(b->init->enemies + 0x514) < 2)
+    put(b->init->enemies + 0x514, 2);
+  b->init->enemies[0x53c] = 2;
+  put(p + 0x15f4, w(p + 0x15f4) | 0x200u);
+  if (gh_collision_solid_set_enabled_001351d8(b->solids, &b->player->view, 0, &pc))
+    return fail(s, pc ? pc : 0x1351d8, GH_PLAYER_FRAME_UNSUPPORTED);
+  if (!s->script_wait_phase) {
+    if (p[0x2f6] >= 8)
+      return GH_PLAYER_FRAME_OK;
+    s->script_wait_phase = (uint8_t)(10 + 20 * p[0x2f6]);
+  }
+#define SINK_CALL(call, next)                                                                              \
+  do {                                                                                                     \
+    gh_player_frame_status status = (call);                                                                \
+    if (status)                                                                                            \
+      return status;                                                                                       \
+    s->script_wait_phase = (next);                                                                         \
+  } while (0)
+  if (s->script_wait_phase == 10) {
+    if (!b->auxiliary_bindings_known || b->aux_698 || w(p + 0x698))
+      return fail(s, 0x12ac28, GH_PLAYER_FRAME_UNSUPPORTED);
+    SINK_CALL(drop_carried_prop_0012b928(s), 11);
+  }
+  if (s->script_wait_phase == 11)
+    SINK_CALL(r700_sink_bind(s, 0x8e0), 12);
+  if (s->script_wait_phase == 12) {
+    int end = 0;
+    SINK_CALL(r700_sink_step(s, &end), 13);
+  }
+  if (s->script_wait_phase == 13) {
+    SINK_CALL(hurt_sound_with_bank(s, 0xf5, 2, NULL), 14);
+  }
+  if (s->script_wait_phase == 14) {
+    p[0x2f6]++;
+    s->script_wait_phase = 30;
+  }
+  if (s->script_wait_phase == 30)
+    SINK_CALL(r700_sink_turn(s), 31);
+  if (s->script_wait_phase == 31)
+    SINK_CALL(r700_sink_camera(s), 32);
+  if (s->script_wait_phase == 32) {
+    int end = 0;
+    gh_player_frame_status status = r700_sink_step(s, &end);
+    if (status)
+      return status;
+    if (end)
+      p[0x2f6]++;
+    s->script_wait_phase = 33;
+  }
+  if (s->script_wait_phase == 33) {
+    if (gh_player_root_rotation_0014f9f0(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f9f0, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 34;
+  }
+  if (s->script_wait_phase == 34) {
+    put(p + 0x338, 0xbdcccccdu);
+    if (gh_player_root_translation_0014f928(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f928, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 180;
+  }
+  if (s->script_wait_phase == 50) {
+    SINK_CALL(r700_sink_bind(s, 0x8e8), 51);
+  }
+  if (s->script_wait_phase == 51) {
+    p[0x2f6]++;
+    sh(p + 0x568, 10);
+    put(p + 0x15c0, 0x41f00000u);
+    put(p + 0x15b0, 0);
+    put(p + 0x15b4, 0);
+    put(p + 0x15b8, 0);
+    s->script_wait_phase = 70;
+  }
+  if (s->script_wait_phase == 70) {
+    if (!b->idle_input_bindings || !b->idle_input_bindings->action_buttons)
+      return fail(s, 0x2db7a8, GH_PLAYER_FRAME_UNSUPPORTED);
+    const gh_action_set_request offer = {.priority = 11, .life = 20, .unknown20 = 17};
+    int emitted;
+    unsigned index;
+    if (gh_action_button_set_001f7858(b->idle_input_bindings->action_buttons, &offer, &emitted, &index,
+                                      &pc))
+      return fail(s, pc ? pc : 0x1f7858, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 71;
+  }
+  if (s->script_wait_phase == 71) {
+    uint32_t buffer = w(p + 0x15b8);
+    if (buffer)
+      buffer--;
+    put(p + 0x15b8, buffer);
+    uint32_t elapsed = w(p + 0x15b0) + 1u;
+    put(p + 0x15b0, elapsed);
+    int32_t level = (int32_t)w(p + 0x15b4);
+    if (w((const uint8_t *)b->work + 8) & 0xf0u) {
+      unsigned threshold = (unsigned)level < 8u ? 9u - (unsigned)level : 9u;
+      if ((int32_t)elapsed < (int32_t)threshold)
+        level++;
+      if ((int32_t)elapsed > (int32_t)threshold)
+        level--;
+      if (level < 0)
+        level = 0;
+      if (level > 7)
+        level = 7;
+      put(p + 0x15b0, 0);
+      put(p + 0x15b8, 10);
+    } else if (!buffer) {
+      if (level > 0)
+        level--;
+      else
+        level = 0;
+      put(p + 0x15b8, 5);
+    }
+    put(p + 0x15b4, (uint32_t)level);
+    static const uint32_t rates[8] = {0x3f800000, 0x3f99999a, 0x3fb33333, 0x3fcccccd,
+                                      0x3fe66666, 0x40000000, 0x400ccccd, 0x40200000};
+    put(p + 0x5a8, rates[(unsigned)level < 8u ? (unsigned)level : 0]);
+    float speed = number(w(p + 0x5a8));
+    float signed_speed = (half(p + 0x434) & 4u) ? -speed : speed;
+    memcpy(p + 0x444, &signed_speed, 4);
+    volatile float difference = speed - 1.5f;
+    volatile float pull = difference * .1f;
+    float distance = r700_sink_distance(b);
+    if (distance < number(0x3db851ecu) && pull < 0)
+      pull = 0;
+    if (!isfinite(distance) || !isfinite(pull))
+      return fail(s, 0x1166d8, GH_PLAYER_FRAME_NUMERIC);
+    s->r700_sink_pull = pull;
+    s->script_wait_phase = 72;
+  }
+  if (s->script_wait_phase == 72)
+    SINK_CALL(r700_sink_turn(s), 73);
+  if (s->script_wait_phase == 73)
+    SINK_CALL(r700_sink_camera(s), 74);
+  if (s->script_wait_phase == 74) {
+    int end = 0;
+    SINK_CALL(r700_sink_step(s, &end), 75);
+  }
+  if (s->script_wait_phase == 75) {
+    if (gh_player_root_rotation_0014f9f0(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f9f0, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 76;
+  }
+  if (s->script_wait_phase == 76) {
+    memcpy(p + 0x338, &s->r700_sink_pull, 4);
+    if (gh_player_root_translation_0014f928(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f928, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 77;
+  }
+  if (s->script_wait_phase == 77) {
+    float timer = number(w(p + 0x15c0));
+    if (timer > 0) {
+      volatile float next = timer - number(w(p + 0x5a8));
+      memcpy(p + 0x15c0, (const void *)&next, 4);
+      timer = next;
+    }
+    float distance = r700_sink_distance(b), radius = number(w(p + 0x598));
+    if (!isfinite(timer) || !isfinite(distance) || !isfinite(radius))
+      return fail(s, 0x1167b0, GH_PLAYER_FRAME_NUMERIC);
+    if (distance < .25f && timer <= 0) {
+      p[0x2f6] = 4;
+      s->script_wait_phase = 180;
+    } else if (radius * radius < distance) {
+      p[0x2f6] = 6;
+      s->script_wait_phase = 180;
+    } else {
+      int16_t delay = (int16_t)(half(p + 0x568) - 1u);
+      sh(p + 0x568, (uint16_t)delay);
+      if (delay <= 0) {
+        sh(p + 0x568, 10);
+        s->script_wait_phase = 78;
+      } else
+        s->script_wait_phase = 180;
+    }
+  }
+  if (s->script_wait_phase == 78)
+    SINK_CALL(hurt_sound_with_bank(s, 0xf6, 2, NULL), 180);
+  if (s->script_wait_phase == 90)
+    SINK_CALL(r700_sink_bind(s, 0x8f8), 91);
+  if (s->script_wait_phase == 91) {
+    if (!b->death_fade)
+      return fail(s, 0x2ca718, GH_PLAYER_FRAME_UNSUPPORTED);
+    SINK_CALL(b->death_fade(b->motion_context, &pc), 92);
+  }
+  if (s->script_wait_phase == 92)
+    SINK_CALL(hurt_vibration_0012c348(s, 2), 93);
+  if (s->script_wait_phase == 93)
+    SINK_CALL(hurt_sound_with_bank(s, 0xf7, 2, NULL), 94);
+  if (s->script_wait_phase == 94) {
+    p[0x2f6]++;
+    s->script_wait_phase = 110;
+  }
+  if (s->script_wait_phase == 110) {
+    sh(p + 0x434, half(p + 0x434) | 8u);
+    int end = 0;
+    gh_player_frame_status status = r700_sink_step(s, &end);
+    if (status)
+      return status;
+    if (end) {
+      sh(p + 0x54a, 0);
+      put((uint8_t *)b->work + 0x584, w((uint8_t *)b->work + 0x584) | 8u);
+    }
+    s->script_wait_phase = 111;
+  }
+  if (s->script_wait_phase == 111) {
+    if (gh_player_root_rotation_0014f9f0(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f9f0, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 112;
+  }
+  if (s->script_wait_phase == 112) {
+    if (gh_player_root_translation_0014f928(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f928, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 180;
+  }
+  if (s->script_wait_phase == 130)
+    SINK_CALL(r700_sink_bind(s, 0x8f0), 131);
+  if (s->script_wait_phase == 131) {
+    p[0x2f6]++;
+    s->script_wait_phase = 150;
+  }
+  if (s->script_wait_phase == 150) {
+    int end = 0;
+    gh_player_frame_status status = r700_sink_step(s, &end);
+    if (status)
+      return status;
+    s->motion_ended = end;
+    s->script_wait_phase = end ? 151 : 153;
+  }
+  if (s->script_wait_phase == 151) {
+    if (w(p + 0x15f4) & 2u) {
+      if (!b->damage_camera_exit)
+        return fail(s, 0x124f60, GH_PLAYER_FRAME_UNSUPPORTED);
+      gh_player_frame_status status = b->damage_camera_exit(b->damage_context, b, &pc);
+      if (status)
+        return fail(s, pc ? pc : 0x124f60, status);
+      put(p + 0x15f4, w(p + 0x15f4) & ~2u);
+    }
+    put(p + 0x2f4, 0);
+    s->script_wait_phase = 153;
+  }
+  if (s->script_wait_phase == 153) {
+    if (gh_player_root_rotation_0014f9f0(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f9f0, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 154;
+  }
+  if (s->script_wait_phase == 154) {
+    if (gh_player_root_translation_0014f928(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f928, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->script_wait_phase = 180;
+  }
+#undef SINK_CALL
+  return GH_PLAYER_FRAME_OK;
+}
 static gh_player_frame_status pyramid_in_001161e0(gh_game_player_frame *s)
 {
   const gh_player_frame_bindings *b = &s->b;
@@ -5792,6 +6149,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const int em26_hold=selector==0xc&&r701_em26_player_lender(b)!=NULL;
   const int em79_hold=selector==0x13&&em79_hold_owner(b);
   const int em79_hold17=selector==0x11&&em79_hold_owner(b);
+  const int native10=selector==0x10&&r700_player10_owner(b);
   const int em65_hold=selector==0x1f&&em65_hold_owner(b);
   const int em42_hold=selector==0x19&&em42_hold_owner(b);
   const int em25_far=selector==0x16&&r702_far_hold_owner(b);
@@ -5803,7 +6161,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
    (b->grab_attacker&&b->enemies&&w(p+0x694)&&
     gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
   if (!em26_hold && selector != 0 && selector != 1 && selector != 2 && selector != 3 && selector != 4 && selector != 5 &&
-      selector != 6 && selector != 8 && !em65_hold && !em42_hold && !em79_hold && !em25_far && !em79_hold17 && !em56_hold && !r104_grab &&
+      selector != 6 && selector != 8 && !em65_hold && !em42_hold && !em79_hold && !em25_far && !em79_hold17 && !native10 && !em56_hold && !r104_grab &&
       selector != 0xa && selector != 0xb && !devil_grab && !charge && !shield && selector != 0xf)
     return fail(s, 0x11a820, GH_PLAYER_FRAME_UNSUPPORTED);
   p[0x648]=0;put(p+0x640,0);
@@ -5821,6 +6179,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
                             : selector == 8   ? 0x11baf8
                             : em26_hold      ? 0x11c988
                             : r104_grab       ? 0x11bf20
+                            : native10        ? 0x11da30
                             : em79_hold17     ? 0x11de30
                             : em79_hold       ? 0x11e748
                             : em25_far       ? 0x11f438
@@ -5850,6 +6209,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  }
  if(s->stage==15&&s->state_entry==0x11ecb0){const gh_player_frame_status z=hurt_r203_shield_0011ecb0(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11de30){const gh_player_frame_status z=hurt_em79_0011de30(s);if(z)return z;s->stage=16;}
+ if(s->stage==15&&s->state_entry==0x11da30){const gh_player_frame_status z=hurt_r700_native10_0011da30(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11e748){const gh_player_frame_status z=hurt_em79_0011e748(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11f438){const gh_player_frame_status z=hurt_r702_far_0011f438(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x121798){const gh_player_frame_status z=hurt_em65_00121798(s);if(z)return z;s->stage=16;}
@@ -6180,6 +6540,9 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==15&&s->state_entry==0x11add8){gh_player_frame_status e=hurt_fall_0011add8(s);if(e)return e;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11b280){gh_player_frame_status e=hurt_rise_0011b280(s);if(e)return e;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11b5f8){gh_player_frame_status e=hurt_stagger_0011b5f8(s);if(e)return e;s->stage=16;}
+ if(s->stage==15&&s->state_entry==0x1162c0){
+  gh_player_frame_status status=r700_sink_001162c0(s);if(status)return status;s->stage=16;
+ }
  if (s->stage == 15 && s->state_entry == 0x1161e0) {
    gh_player_frame_status status = pyramid_in_001161e0(s);
    if (status)
@@ -6326,6 +6689,8 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      if(e)return fail(s,pc?pc:0x306200,GH_PLAYER_FRAME_CALLEE);
     }else{
      const uint32_t mode=w(entry+4);
+     const int r700_sink=entry[0]==1&&!mode&&entry[8]==255&&s->state_entry==0x1162c0&&
+       gh_r700_sink_effect(b->model,&b->player->view,entry[1],flags);
      const int takeoff=s->state_entry==0x1156d8&&half(p+0x2f4)==0x3100&&
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]==0x3f&&mode==UINT32_MAX;
      const int rise=(entry[1]==0x3e&&mode==UINT32_MAX)||wake_up_effect(s,entry);
@@ -6335,6 +6700,23 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int em79_hold=entry[0]==0xd0&&!mode&&entry[8]==0xff&&flags==7&&em79_hold_owner(b)&&
        ((s->state_entry==0x11e748&&(entry[1]==0x78||entry[1]==0x79))||
         (s->state_entry==0x11de30&&(entry[1]==0x46||entry[1]==6)));
+     /*Original EM76 SEQ2428/2430 each contain exactly one frame0
+      *CD record. Retain the actual borrowed model/source and phase.*/
+     const gh_actor_motion *native10_motion = b->model ? b->model->motion_owner : NULL;
+     const unsigned native10_row = p[0x2f6] == 1 ? 0x2428u : p[0x2f6] == 3 ? 0x2430u : 0;
+     const int native10_hold =
+         s->state_entry == 0x11da30 && r700_player10_owner(b) && native10_row && native10_motion &&
+         native10_motion->b.model == b->model && native10_motion->b.borrowed_resource_entry &&
+         native10_motion->b.borrowed_resource_owner ==
+             &native10_motion->b.borrowed_resource_entry->initialize.model.model &&
+         native10_motion->b.borrowed_resource_handle == b->grab_attacker_handle &&
+         &native10_motion->b.borrowed_resource_entry->object.view == b->grab_attacker &&
+         native10_motion->b.resource == b->grab_resource.bytes &&
+         native10_motion->motion.offset == w(b->grab_resource.bytes + native10_row) &&
+         native10_motion->sequence_offset == w(b->grab_resource.bytes + native10_row + 4) &&
+         !native10_motion->start_frame_bits && !native10_motion->blend_frames && !native10_motion->flags &&
+         entry[0] == 0xcd && entry[1] == (p[0x2f6] == 1 ? 0x71 : 0x1d) && !mode && entry[8] == 0xff &&
+         flags == 7;
      const int em0f_hold=s->state_entry==0x11c988&&b->model&&!entry[0]&&entry[1]==0x49&&
        !mode&&entry[8]==0xff&&flags==7&&
        gh_effect_em0f_player_hold_record(b->model,&b->player->view)!=NULL;
@@ -6378,7 +6760,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      if (!b->effect_create ||
          (!held_impact &&
           (entry[8] != 0xff ||
-           (!(em65_hold || boss_throw || r203_hold || em79_hold || em25_far) &&
+           (!(r700_sink || native10_hold || em65_hold || boss_throw || r203_hold || em79_hold || em25_far) &&
             (entry[0] != 0 ||
              (!(flags == 7 && (rise || takeoff || grab || heat_finish || roulette_launch ||
                                roulette_radial || forward_evade || shield_hold || em42_hold || em0f_hold)) &&

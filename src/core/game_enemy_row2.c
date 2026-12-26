@@ -18,7 +18,9 @@ int gh_enemy220_transform_request(const gh_enemy_request *r,uint16_t room)
           /*R504's native25E790->25FE30 has caller flags0 and keeps
            *the original260054 modulo3 dependency on resource220. */
           (room == 0x504 && !r->flags && (r->dependency_kind == 0x221 || r->dependency_kind == 0x222)) ||
-          ((room == 0x804 || room == 0x605 || room == 0x600) &&
+          /* 260054 uses the same three-way draw for R701 wall landings.
+           * The child still owns resource 220 for all three dependencies. */
+          ((room == 0x804 || room == 0x701 || room == 0x605 || room == 0x600) &&
            (r->dependency_kind == 0x221 || r->dependency_kind == 0x222) &&
            (r->flags == 0x01000000u || r->flags == 0x02000000u)));
 }

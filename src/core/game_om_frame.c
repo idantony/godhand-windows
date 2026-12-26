@@ -2938,9 +2938,12 @@ int16_t gh_om_door_break_model_room(const gh_actor_model *model, const gh_title_
   const gh_om_object *object = gh_om_registered_model_owner(model, &factory);
   return object && factory && factory->bound && factory->bindings.work == model->work &&
                  factory->bindings.pools == model->pools && !object->runtime_created &&
-                 object->source.type == 0x300 && object->registered && object->stage == 4 &&
-                 object->initialization && &object->initialization->model == model &&
-                 object->view.bytes == actor->bytes && object->view.size == actor->size
+                 /*1C3CB8 has completed Init and both placement virtuals.
+                  *The real OMS actor is stage7; stage4 is its pre-Init prefix.*/
+                 object->source.type == 0x300 && object->source.bytes && object->source.size >= 64 &&
+                 object->registered && object->stage == 7 && object->initialization &&
+                 &object->initialization->model == model && object->view.bytes == actor->bytes &&
+                 object->view.size == actor->size
              ? 0x701
              : 0;
 }

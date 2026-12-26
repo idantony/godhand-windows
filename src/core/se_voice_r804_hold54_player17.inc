@@ -80,12 +80,14 @@ static int r804_player17_sound_live(const struct voice *v, const uint8_t *data, 
   const gh_actor_model *model = v->model;
   if (!e || !v->r804_player17_pools || !v->r804_player17_handle || !model || !v->source_owner ||
       v->part_index != -1 || v->requested_bank ||
-      (v->info.bank && !(v->info.bank == 3 && v->info.program == 9 && v->requested_program == 0xd1)) ||
+      (v->info.bank && !(v->info.bank == 3 &&
+       ((v->info.program==9&&v->requested_program==0xd1)||
+        (v->info.program==26&&v->requested_program==0xe2&&gh_r700_hold53_lender(e,model->work))))) ||
       gh_room_object_lookup(v->r804_player17_pools, v->r804_player17_handle, GH_ROOM_OBJECT_ENEMY, e,
                             &object))
     return 0;
   if (object != &e->object || e->handle != v->r804_player17_handle ||
-      e->b.pools != v->r804_player17_pools || !gh_em79_lender(e, model->work) ||
+      e->b.pools != v->r804_player17_pools || (!gh_em79_lender(e,model->work)&&!gh_r700_hold53_lender(e,model->work)) ||
       model->native_identity != model || !model->ready || !model->parts_ready ||
       model->root.bytes != v->r804_player17_root || model->root.size < GH_TITLE_PLAYER_BYTES ||
       model->root.original_vtable214 != 0x41d220 || w(model->root.bytes + 0x214) != 0x41d220 ||
@@ -98,6 +100,8 @@ static int r804_player17_sound_live(const struct voice *v, const uint8_t *data, 
 static const gh_enemy_entry *r804_player17_sound_birth(const struct voice *v,
                                                        const gh_sequence_sound_proof *o)
 {
+  const gh_enemy_entry *native10=r700_player10_sound_birth(v,o);
+  if(native10)return native10;
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = m ? m->b.borrowed_resource_entry : NULL;
@@ -159,6 +163,7 @@ static const gh_enemy_entry *r804_player17_sound_birth(const struct voice *v,
 static int r804_player17_pcm_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                    const uint8_t *sample)
 {
+  if(r700_player10_pcm_voice(v,o,sample))return 1;
   if (!r804_hold54_parameters(v, sample) || v->requested_bank)
     return 0;
   const unsigned program = (unsigned)v->requested_program;

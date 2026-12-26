@@ -230,6 +230,15 @@ static inline int gh_r600_turn_parameters(const gh_actor_motion_bindings *b, siz
 static inline int gh_r701_walk_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
+  /* Original218F0C/219358, own R700 tower runtime224 return-home.
+   * The live selector2/6 and original release1 call own1578/157C. */
+  if (gh_r700_em24_recovery_binding(b) && !start && blend == 10) {
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned mode = gh_r701_word(p + 0x16c4);
+    if ((mode == 2 || mode == 6) && (gh_r701_word(p + 0x2f4) & 65535u) == 0x1300 && p[0x2f6] <= 1 &&
+        !p[0x2f7] && p[0x17c3] <= 1 && flags == 2u * p[0x17c3])
+      return gh_r701_walk_pair(b, mot, seq, 0x1578);
+  }
   if (!gh_r701_walk_binding(b) || start || blend != 10)
     return 0;
   const uint8_t *p = b->model->root.bytes;

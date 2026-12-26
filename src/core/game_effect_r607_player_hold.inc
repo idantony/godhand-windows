@@ -1,4 +1,5 @@
 #include "game_enemy_r704.h"
+#include "game_actor_motion_late_take.h"
 #include "game_actor_motion_em42_hold.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r804_entry.h"
@@ -11,12 +12,14 @@ static unsigned player_hold_count(unsigned bank, unsigned member)
     return member == 0x49 ? 3u : member == 0x59 ? 8u : member == 0x5a ? 6u : 0u;
   if (bank == 0xbd) return member == 0x29 ? 10u : member == 0x2a ? 15u : 0u;
   if(bank==0x72)return member==1?2u:0u;
+  if(bank==0xcd)return member==0x71?16u:member==0x1d?6u:0u;
   if (bank == 0xd0)
     return member == 0x46 ? 22u : member == 6 ? 2u : member == 0x78 ? 6u : member == 0x79 ? 4u : 0u;
   return 0;
 }
 static unsigned player_hold_bank(unsigned member)
 {
+  if(member==0x71||member==0x1d)return 0xcd;
   if (member == 0x29 || member == 0x2a) return 0xbd;
   return member==1?0x72:member == 6 || member == 0x46 || member == 0x78 || member == 0x79 ? 0xd0 : 0;
 }
@@ -74,26 +77,31 @@ static const uint8_t *paired_hold_record(const gh_actor_model *m, const gh_title
   const uint8_t *p = a->bytes;
   const gh_enemy_entry *e = x->b.borrowed_resource_entry;
   const int em25=m->work->room==0x702||m->work->room==0x701;
+  const int em76=m->work->room==0x700&&h(p+0x2f4)==0x1001;
   const int em65 = m->work->room == 0x704;
   const int em79 = m->work->room == 0x804;
   const unsigned phase = p[0x2f6];
   const int hold17=em79&&h(p+0x2f4)==0x1101;
-  const unsigned row = em65 ? (phase == 1 || phase == 3 ? gh_em65_hold_row(phase - 1) : 0) :
+  const unsigned row = em76 ? (phase==1?0x2428u:phase==3?0x2430u:0) : em65 ? (phase == 1 || phase == 3 ? gh_em65_hold_row(phase - 1) : 0) :
                        em25         ? (phase == 1 ? 0x14b0 : 0)
                        : phase == 1 ? (em79 ? (hold17 ? 0x20e0 : 0x2138) : 0x36d8)
                        : phase == 3 ? (em79 ? (hold17 ? 0x20e8 : 0x2140) : 0x36e8)
                                     : 0;
-  const unsigned member = em65 ? (phase == 1 ? 0x29 : 0x2a) :
+  const unsigned member = em76 ? (phase==1?0x71u:0x1du) : em65 ? (phase == 1 ? 0x29 : 0x2a) :
                           em25   ? 1
                           : em79 ? (hold17 ? (phase == 1 ? 0x46 : 6) : (phase == 1 ? 0x78 : 0x79))
                                  : (phase == 1 ? 0x59 : 0x5a);
   const unsigned bank = player_hold_bank(member);
   if (!row ||
-      h(p + 0x2f4) != (em65 ? 0x1f01 : em25   ? 0x1601
+      h(p + 0x2f4) != (em76   ? 0x1001
+                       : em65 ? 0x1f01
+                       : em25 ? 0x1601
                        : em79 ? (hold17 ? 0x1101 : 0x1301)
                               : 0x1901) ||
       p[0x2f7] || !e ||
-      !(em65 ? gh_em65_lender(e, m->work) : em25   ? gh_r702_em25_player16_parameters(&x->b, x->motion.offset, x->sequence_offset, 0, 0, 0)
+      !(em76   ? gh_r700_hold53_lender(e, m->work)
+        : em65 ? gh_em65_lender(e, m->work)
+        : em25 ? gh_r702_em25_player16_parameters(&x->b, x->motion.offset, x->sequence_offset, 0, 0, 0)
         : em79 ? gh_em79_lender(e, m->work)
                : gh_em42_lender(e, m->work)) ||
       x->b.model != m || x->b.work != m->work ||
@@ -154,6 +162,23 @@ static int paired_hold_row(const uint8_t *r, unsigned member, unsigned ordinal)
       UINT64_C(0xdb5a00e5e4a39030), UINT64_C(0x46b5f21f7e8439a3), UINT64_C(0xbf965b25a83e22bc),
       UINT64_C(0x1038ef5ce1aa2304), UINT64_C(0xc94394f78399f1c7), UINT64_C(0xd5725ae9a151df84),
       UINT64_C(0xf0f06998a2f3ac80)};
+  /*Original CD71/1D are the complete16/6 ESP10 authored lines.*/
+  if (member == 0x71) {
+    static const uint64_t hashes[] = {
+        UINT64_C(0xabf4d4dd76e69cb1), UINT64_C(0x9884c6e2845ebf71), UINT64_C(0x46003293fc5d53bd),
+        UINT64_C(0xe30c3db1fad278a7), UINT64_C(0xa5fb59b3e387dd45), UINT64_C(0xea6353ade991cf2b),
+        UINT64_C(0x221469187e12fa8d), UINT64_C(0x3910c48b2d62bc5e), UINT64_C(0x5c97e2371c1360f5),
+        UINT64_C(0x20f5e1d0535062ef), UINT64_C(0x587687d973f0b350), UINT64_C(0x26467b3b7eddcba5),
+        UINT64_C(0x58b5b53dccfe5301), UINT64_C(0x0333466635279adb), UINT64_C(0xe1a27ff8fc7cd0ab),
+        UINT64_C(0xc6f52f3f3c741e4d)};
+    return value == hashes[ordinal];
+  }
+  if (member == 0x1d) {
+    static const uint64_t hashes[] = {UINT64_C(0xa15eaabf1beaf83a), UINT64_C(0x0e3762867f4f4be6),
+                                      UINT64_C(0xf563803a096919d2), UINT64_C(0x63ba6aedf401a766),
+                                      UINT64_C(0x359c353d0476f481), UINT64_C(0xc3e2474b17ba0f6d)};
+    return value == hashes[ordinal];
+  }
   if (member == 0x49) {
     static const uint64_t em0f[3] = {UINT64_C(0x57b960a507006884), UINT64_C(0x71ef31e7e7dd54f0),
                                      UINT64_C(0x4319027ef84e12aa)};

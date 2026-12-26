@@ -27,9 +27,13 @@ static int r702_em24_melee_voice(const struct voice *v, const gh_sequence_sound_
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!m || !e || (!gh_r702_em24_binding(&m->b)&&!r701_em24_melee_binding(model,m)) ||
-      model != m->b.model || !v->source_owner ||
-      v->direct_request || v->part_index != -1)
+  /* R700 EM76/MD1 retains runtime224, the same21C2A4/234DE0
+   * SEQ sound rows and shared EM24 SES. Keep its exact native EMS
+   * source/parts/resource epoch proof through finite playback. */
+  if (!m || !e ||
+      (!gh_r702_em24_binding(&m->b) && !r701_em24_melee_binding(model, m) &&
+       !gh_r700_em24_recovery_binding(&m->b)) ||
+      model != m->b.model || !v->source_owner || v->direct_request || v->part_index != -1)
     return 0;
   const unsigned base = (unsigned)v->requested_program, selected = (unsigned)v->info.program;
   const int core = base >= 0x80 || base == 0x1d;

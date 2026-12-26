@@ -2243,6 +2243,19 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
 
 /* Transport used by the existing fixed-0220 request. The selected dependency
  * is known to be 0220 before entering this host adapter; the draw still occurs. */
+/* Both 2508D8 wall landings reach 25FE30 after the manager wait.
+ * Keep the wall clip and retained Give19 bound to the same live actor. */
+static int registered_take19_wall_transform(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->runtime.entry || !s->runtime.entry->b.work || !s->runtime.motion ||
+      s->pending_ai_pc != 0x2508d8 || half(p + 0x2f4) != 0x401 || p[0x2f6] != 5 || half(p + 0x54a))
+    return 0;
+  if (s->runtime.entry->b.work->room == 0x701 &&
+      (word(p + 0x564) == 0x225 || gh_r701_txe22a_wall(&s->runtime.motion->b)))
+    return gh_r701_take19_owner(&s->runtime.motion->b) && registered_r702_take19_wall(s, p);
+  return word(p + 0x564) == 0x279 && gh_r804_entry_binding(&s->runtime.motion->b) &&
+         registered_late19_wall(s, p);
+}
 static int registered_take19_landing(const gh_enemy202_move *,const uint8_t *);
 static int late_death_owner(const gh_enemy202_move *, const uint8_t *);
 /*25E790 calls25FE30 after its own death C1, before the death voice.
@@ -2280,10 +2293,8 @@ static gh_actor_motion_status prepare_street_transform(gh_enemy202_move *s,const
     /* 260054..8C: ordinary chapters >=3 keep all three original
      * remainder choices. The early street override does not apply R400. */
     if (!dependency) {
-      const int em79_wall = entry->b.work->room == 0x804 && s->pending_ai_pc == 0x2508d8 &&
-                            half(p + 0x2f4) == 0x401 && p[0x2f6] == 5 && !half(p + 0x54a) &&
-                            gh_r804_entry_binding(&s->runtime.motion->b) && registered_late19_wall(s, p);
-      if (!em79_wall && !registered_take19_landing(s,p) && !registered_native_death_transform(s,p) &&
+      const int wall_landed = registered_take19_wall_transform(s, p);
+      if (!wall_landed && !registered_take19_landing(s,p) && !registered_native_death_transform(s,p) &&
           (entry->b.work->room != 0x400 || heat_category(s) != 1 || !r400_death_owner(s, p)))
         return stop(s, 0x260014, GH_ACTOR_MOTION_UNSUPPORTED);
       /*260054..8C: the resource remains220; its three MD dependencies
@@ -2397,9 +2408,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     gh_game_init_state *manager=entry->b.init;
-    const int em79_wall=caller_flags==0x01000000u&&s->pending_ai_pc==0x2508d8&&
-        half(p+0x2f4)==0x401&&p[0x2f6]==5&&!half(p+0x54a)&&word(p+0x564)==0x279&&
-        gh_r804_entry_binding(&s->runtime.motion->b)&&registered_late19_wall(s,p);
+    const int wall_landed = caller_flags == 0x01000000u && registered_take19_wall_transform(s, p);
     const int take19_landed=caller_flags==0x01000000u&&registered_take19_landing(s,p);
     const int native_death=!caller_flags&&registered_native_death_transform(s,p);
     *original_return=0;
@@ -2419,12 +2428,12 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         if (!s->enemy || entry != &s->enemy->entry || !manager || !entry->b.work ||
             entry->object.view.bytes != p || !entry->published || !registered_motion(&s->runtime) ||
             (entry->request.dependency_kind != word(p + 0x564) &&
-             !(take19_landed && gh_r701_melee_resource(&s->runtime.motion->b,0x22a))) ||
-            (word(p + 0x564) != 0x200 && !md2 && !md1 && !em79_wall && !take19_landed &&
+             !((take19_landed || wall_landed) && gh_r701_melee_resource(&s->runtime.motion->b,0x22a))) ||
+            (word(p + 0x564) != 0x200 && !md2 && !md1 && !wall_landed && !take19_landed &&
              !(caller_flags == 0 && r400_death_owner(s, p)) && !native_death) ||
             !(word(p + 0x16d0) & 0x200u) || (word(p + 0x16d4) & 0x1000000u) || manager->enemies[0x53e] ||
             (rank != 1 && rank != 2 && rank != 3 &&
-             !((em79_wall || take19_landed || native_death) && rank >= 1 && rank <= 5) &&
+             !((wall_landed || take19_landed || native_death) && rank >= 1 && rank <= 5) &&
              !(md2 && rank == 5 && entry->b.work->room == 0x101)))
           return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t total=0;
@@ -2449,14 +2458,14 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         const unsigned rank=heat_category(s);
         const int top=rank==5&&entry->b.work->room==0x101&&
             (md2_exhaustion_landed(s,p)||carrier_landed(s,p));
-        if(!em79_wall&&!take19_landed&&!native_death&&!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
+        if(!wall_landed&&!take19_landed&&!native_death&&!(entry->b.work->room==0x400&&rank==1&&r400_death_owner(s,p))&&
            (entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3&&!top)))
             return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t flags=caller_flags;
         if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
         const gh_actor_motion_status status = prepare_street_transform(
             s, p, flags,
-            (em79_wall || take19_landed || native_death || entry->b.work->room == 0x400) ? 0u
+            (wall_landed || take19_landed || native_death || entry->b.work->room == 0x400) ? 0u
             : top                                                                        ? 0x221
                                                                                          : 0x220);
         if(status)return status;
