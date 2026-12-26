@@ -90,6 +90,7 @@ int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_mot
  const unsigned cue=s->death_phase==12?0x23:s->death_phase==4?8:UINT_MAX;
  return cue!=UINT_MAX&&q->program==(int16_t)(half(model->root.bytes+0x424)+cue);
 }
+#include "game_actor_motion_r103_twin_death.h"
 static gh_actor_motion_status registered_death_sound(gh_enemy202_move*s,uint8_t*p,unsigned cue)
 {
  gh_actor_motion*m=s->runtime.motion;gh_enemy_actor*a=s->enemy;
@@ -98,7 +99,9 @@ static gh_actor_motion_status registered_death_sound(gh_enemy202_move*s,uint8_t*
    word(p+0x17ac)>0&&word(p+0x17ac)<=word(p+0x17b4);
  const int em65 = cue == 8 && s->runtime.entry && s->pending_ai_pc == 0x25e790 &&
      s->death_phase == 4 && gh_r704_hold_death_binding(&m->b) && gh_r704_hold_bound(m, 0x3988);
- if (!em65 && !(cue == 8 && r400_death_owner(s, p)) && !r104 && !r202_death_owner(s, p) &&
+ const unsigned twin_row = cue == 8 && s->pending_ai_pc == 0x25e790 && s->death_phase == 4
+                              ? gh_r103_twin_dead_bound(m) : 0;
+    if (twin_row != 0x338 && twin_row != 0x340 && !em65 && !(cue == 8 && r400_death_owner(s, p)) && !r104 && !r202_death_owner(s, p) &&
      !((cue == 8 || cue == 0x23) && late_death_owner(s, p)) &&
      !(cue == 8 && (r202_escort_death_owner(s, p) || r302_death_owner(s, p))))
    return stop(s, 0x25e908, GH_ACTOR_MOTION_UNSUPPORTED);

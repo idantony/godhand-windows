@@ -1,4 +1,8 @@
 #include "r103_md2_amplified_move_fixture.inc"
+#include "r103_md2_forward45_square_fixture.inc"
+#include "r103_md2_jump_voice_fixture.inc"
+#include "r103_md2_jump_square_fixture.inc"
+#include "r103_md2_early93c_standing_death_fixture.inc"
 
 /* C5C grab and 930 kick, both before the first trigger. Run the
  * original C1 and Step, then retain that sample across the Take. */
@@ -22,11 +26,14 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
  memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));memcpy(heat,init->heat,sizeof(heat));
  for(unsigned i=0;i<model.part_count;i++)memcpy(parts+0x220*i,model.parts[i].bytes,0x220);
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
+ if(stamp==4&&rank==1)CHECK(!check_r103_md2_jump_square(enemy,&player,disc,elf,elf_size));
+ if(stamp==4&&rank==1)CHECK(!check_r103_md2_early93c_and_standing_death(enemy,&player));
  const int grab=stamp==4;
  const size_t row=grab?0xc5c:0x930;
  const unsigned hp=rank==3?88:grab?64:124,power=grab?12:3;
  const float sample=grab?27:36;
  memcpy(raw+0x5e8,&(uint32_t){grab?29:0},4);
+ if(stamp==4&&rank==1)CHECK(!check_r103_md2_forward45_square(enemy,&player));
  m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
  memcpy(p+0x2f4,&(uint32_t){grab?0x4b00:0x1500},4);p[0x17c3]=0;
  memcpy(p+0x618,&(float){6},4);memset(p+0x760,0,4);

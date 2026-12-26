@@ -119,6 +119,8 @@ struct voice {
  uint8_t registered_em60_heavy22;
  uint8_t registered_r204_3b7_room_cue;
  uint8_t registered_r700_native_front;
+ uint8_t registered_r103_twin_death;uint32_t r103_twin_death_handle;gh_object_view r103_twin_death_resource;
+ uint8_t registered_r103_md2_jump_air;uint32_t r103_md2_jump_handle;gh_object_view r103_md2_jump_resource;
  uint8_t registered_em0b_projectile,em0b_projectile_detached;gh_object_view em0b_projectile_resource;
  uint8_t registered_r801_projectile_hit,r801_projectile_hit_detached;gh_object_view r801_projectile_hit_resource;
  uint8_t registered_r700_36a_hit,r700_36a_hit_detached;uint8_t registered_r700_player_111;gh_object_view r700_36a_hit_resource;
@@ -4074,17 +4076,36 @@ static int r102_wall_sequence_live(const struct voice *v);
 static int r700_em0f_44_voice_live(const struct voice *v);
 static int r700_em0f_grenade_voice_live(const struct voice *v);
 static int r700_em24_0d_voice_live(const struct voice *v);
+#include "se_voice_r103_md2_jump_air.inc"
+#include "se_voice_r103_twin_death.inc"
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
- if(v->registered_r801_a8)return r801_a8_voice_live(v,data,bytes);
- if(v->registered_r700_em0f_44)return r700_em0f_44_voice_live(v)&&data==v->sequence_resource&&bytes==5777856u;
- if(v->registered_r700_em0f_grenade)return r700_em0f_grenade_voice_live(v)&&data==v->sequence_resource&&bytes==5777856u;
- if(v->registered_em24_0d)return r700_em24_0d_voice_live(v)&&
-    data==v->sequence_resource&&bytes==5777856u&&gh_audio_startup_ready(s->registry,0,0,0);
- if(v->sequence_r102_wall)return r102_wall_sequence_live(v)&&
-    data==v->sequence_resource&&bytes==4681920u;
- if(v->registered_r700_player37)return r700_player37_voice_live(s,v,data,bytes);
+  if (v->registered_r103_twin_death)
+    return r103_twin_death_voice_live(v) && data == v->r103_twin_death_resource.bytes &&
+           bytes == v->r103_twin_death_resource.file_extent;
+  if (r103_twin_death_voice_birth(v))
+    return data == v->model->enemy_entry->resource.bytes &&
+           bytes == v->model->enemy_entry->resource.file_extent;
+  if (v->registered_r103_md2_jump_air)
+    return r103_md2_jump_voice_live(v) && data == v->r103_md2_jump_resource.bytes &&
+           bytes == v->r103_md2_jump_resource.file_extent;
+  if (r103_md2_jump_voice_birth(v))
+    return data == v->model->enemy_entry->resource.bytes &&
+           bytes == v->model->enemy_entry->resource.file_extent;
+  if (v->registered_r801_a8)
+    return r801_a8_voice_live(v, data, bytes);
+  if (v->registered_r700_em0f_44)
+    return r700_em0f_44_voice_live(v) && data == v->sequence_resource && bytes == 5777856u;
+  if (v->registered_r700_em0f_grenade)
+    return r700_em0f_grenade_voice_live(v) && data == v->sequence_resource && bytes == 5777856u;
+  if (v->registered_em24_0d)
+    return r700_em24_0d_voice_live(v) && data == v->sequence_resource && bytes == 5777856u &&
+           gh_audio_startup_ready(s->registry, 0, 0, 0);
+  if (v->sequence_r102_wall)
+    return r102_wall_sequence_live(v) && data == v->sequence_resource && bytes == 4681920u;
+  if (v->registered_r700_player37)
+    return r700_player37_voice_live(s, v, data, bytes);
   if (v->registered_r204_3b7_room_cue) {
     const gh_enemy_entry *e = v->model ? v->model->enemy_entry : NULL;
     return e && e->b.work && e->b.work->room == 0x204 && e->request.object_kind == 0x205 &&
@@ -6000,6 +6021,23 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (!origin && r103_twin_death_voice(v, NULL)) {
+    int32_t bank = -1;
+    return gh_enemy_se_banks_uses_registry(v->model->enemy_entry->b.banks, s->registry) &&
+           !gh_enemy_se_resolve_002cb418(v->model->enemy_entry->b.banks,
+                                         v->model->enemy_entry->request.dependency_kind, &bank) &&
+           bank == v->info.bank &&
+           !gh_audio_sample_at(s->registry, bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r103_twin_death_voice(v, sample->data);
+  }
+  if (!origin && r103_md2_jump_voice(v, NULL)) {
+    int32_t active = -1;
+    return gh_enemy_se_banks_uses_registry(v->model->enemy_entry->b.banks, s->registry) &&
+           !gh_enemy_se_resolve_002cb418(v->model->enemy_entry->b.banks, 0x20a, &active) &&
+           active == v->info.bank &&
+           !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r103_md2_jump_voice(v, sample->data);
+  }
   if(em56_death_b4_finite(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,0,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&em56_death_b4_finite(v,origin,sample->data);
@@ -6720,6 +6758,16 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  /* Direct finite calls arrive here without a SEQ birth witness. Capture
   * once; a later valid registration at the same address cannot renew it. */
  if(!v->finite_source_known&&!v->registered_r700_player37){v->finite_source=v->model->enemy_entry->resource.source;v->finite_source_known=1;}
+ if (!origin && r103_md2_jump_voice_birth(v)) {
+   v->registered_r103_md2_jump_air = 1;
+   v->r103_md2_jump_handle = v->model->enemy_entry->handle;
+   v->r103_md2_jump_resource = v->model->enemy_entry->resource;
+ }
+ if (!origin && r103_twin_death_voice_birth(v)) {
+   v->registered_r103_twin_death = 1;
+   v->r103_twin_death_handle = v->model->enemy_entry->handle;
+   v->r103_twin_death_resource = v->model->enemy_entry->resource;
+ }
  v->registered_r700_native_front=(uint8_t)r700_native_front_voice(v,origin,NULL);
  v->registered_r303_attack=(uint8_t)r303_em78_attack_voice(v,origin,NULL);
  v->registered_r504_melee15=(uint8_t)r504_em60_melee15_voice(v,origin,NULL);
@@ -9494,7 +9542,9 @@ static int r102_combo19_critical_birth(const struct voice *v)
       s->runtime.hitareas != &s->enemy->hitareas || m->b.model != model || s->stage != 2 ||
       s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->damage.reacted ||
       !s->player || !((s->damage.effect == 0x19 && gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player)) ||
-                      (!s->damage.effect && gh_enemy_r102_md4_square_critical(s->enemy, s->player))) ||
+                      (!s->damage.effect &&
+                       (gh_enemy_r102_md4_square_critical(s->enemy, s->player) ||
+                        gh_enemy_r103_md2_forward45_square_critical(s->enemy, s->player)))) ||
       q->model != model || q->actor != &e->object.view || q->bank || q->program != v->requested_program ||
       q->part || q->other_actor || q->argument7 || q->argument8 || q->sequence_owner ||
       q->sequence_record_index || q->sequence_surface)
@@ -9566,6 +9616,7 @@ static int registered_critical_birth(const struct voice *v)
      ((w(a + 0x17b4) == 6 && gh_late_square_post(m->motion_owner)) ||
       (w(a + 0x17b4) == 10 && gh_em56_wake2a_paid(m->motion_owner))))
    return 1;
+ if(r103_em0a_voice_actor(v)&&gh_enemy_md2_jump_critical_post(m))return 1;
  if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m)||gh_enemy_r302_critical_post(m)||
     (r103_em0a_voice_actor(v)&&(gh_enemy_md2_charge_critical_post(m)||gh_enemy_md2_heat_critical_post(m))))return 1;
  /* CORE121 has other direct PCM callers. Pin the same verified reverse
@@ -11521,7 +11572,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&model->work&&model->work->room==0x103&&
     model->root.size>=0x568&&h(model->root.bytes+0x2fe)==0x204&&w(model->root.bytes+0x564)==0x20a&&
     !h(model->root.bytes+0x54a)){
-  const struct voice gate={.model=model,.part_index=part,.direct_request=1,.source_owner=owner,
+  const struct voice gate={.model=model,.part_index=part,.direct_request=1,.source_owner=owner,.request_key=key,
     .requested_bank=bank,.requested_program=program};
   if(!registered_critical_birth(&gate))return unsupported(s,0x2cbf78);
  }
@@ -11618,6 +11669,27 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const int transform_air=air_cue&&air_kind==0x220;
  if(transform_air&&(origin||part!=-1||!transform_air_request(model,bank,program,s->registry)))
     return unsupported(s,0x2cbf78);
+ /* The own-A68 0801v1 callback is254958 local0, not a generic
+  * airborne bank fallback. Classify by the actual recipient state even
+  * when the producer witness is corrupt, then require the full witness. */
+ /* 271810 can issue impact 2A before 254958 while state 0801
+  * is already installed. Only 0 and its two voice variants belong here. */
+ if (index == 64 && !origin && bank >= 1 && program >= 0 && program <= 2 && model->work &&
+     model->work->room == 0x103 && model->root.size >= 0x17d0 && h(model->root.bytes + 0x2fe) == 0x204 &&
+     w(model->root.bytes + 0x564) == 0x20a && w(model->root.bytes + 0x2f4) == 0x01000801u) {
+   const struct voice gate = {.model = model,
+                              .part_index = part,
+                              .direct_request = 1,
+                              .source_owner = owner,
+                              .request_key = key,
+                              .requested_bank = bank,
+                              .requested_program = program};
+   int32_t actual = -1;
+   if (!r103_md2_jump_voice_birth(&gate) || !model->enemy_entry->b.banks ||
+       !gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks, s->registry) ||
+       gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks, 0x20a, &actual) || actual != bank)
+     return unsupported(s, 0x2cbf78);
+ }
  const int arena_air=air_cue&&model->work&&model->work->room==0x103&&
     h(model->root.bytes+0x2fe)==0x204&&(air_kind==0x20a||boss_air);
  const int card_air=air_cue&&model->work&&model->root.size>=0x642&&air_kind==0x227&&

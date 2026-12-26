@@ -66,6 +66,8 @@
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
 #include "game_actor_motion_r103_md1_stun.h"
+#include "game_actor_motion_r103_md2_jump_air.h"
+#include "game_actor_motion_r103_twin_death.h"
 #include "game_enemy_r700_body_air.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r700_em0f_reverse44.h"
@@ -750,8 +752,11 @@ int gh_actor_motion_arena_md2_standing_death(const gh_actor_motion_bindings *b)
 {
  if(!b||!b->model||!b->model->root.bytes||b->model->root.size<0x17c4)return 0;
  const uint8_t *p=b->model->root.bytes;
+ const uint32_t before=rd(p+0x17ac),power=rd(p+0x17b4);
  return half(p+0x2f4)==2&&p[0x2f6]<=1&&!p[0x2f7]&&!half(p+0x54a)&&p[0x17c3]<=1&&
-    rd(p+0x17ac)>0&&rd(p+0x17ac)<=4&&rd(p+0x17b4)==4&&
+    /* The retained receipt stores nominal damage, including a saturated
+     * final3/4/6 Square debit. Neither own death row changes this ledger. */
+    (power==3||power==4||power==6)&&before>0&&before<=power&&before<=half(p+0x548)&&
     !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&
     !rd(p+0x704)&&!rd(p+0x708)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738)&&
     registered_arena_md2_resource(b,0xb3c);
@@ -1694,6 +1699,16 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
  if(!half(p+0x54a)||half(p+0x54a)>=0x8000u||rd(p+0x6e4)||rd(p+0x6e8)||
     rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738))return 0;
  const unsigned state=half(p+0x2f4),variant=p[0x2f7];
+ /*223AC0 calls276468;223B38 passes that side for the original
+  * phase2 jump takeoff998/99C, start0/blend2/release1. */
+ if (state == 0x1900 && !variant && p[0x2f6] == 2 && blend == 2 &&
+     registered_arena_md2_resource(b, 0x9a0)) {
+   const gh_actor_motion *owner = model->motion_owner;
+   return owner && owner->b.model == model && owner->b.work == b->work &&
+          owner->b.resource == b->resource && owner->b.resource_bytes == b->resource_bytes &&
+          model->part_count && model->part_count == model->parts_allocated &&
+          motion == rd(b->resource + 0x998) && candidate == rd(b->resource + 0x99c);
+ }
  if(state!=0x0901&&state!=0x0101&&(blend!=10||p[0x2f6]))return 0;
  size_t row;
  switch(state){
@@ -1742,6 +1757,8 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
 static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+ if(gh_r103_twin_dead_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r103_jump_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(!b||!b->model||!b->resource||(flags!=2u&&flags!=0x42u)||
     !gh_enemy_entry_model_is_registered(b->model))return 0;
  const gh_actor_model *model=b->model;
@@ -2684,8 +2701,20 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
 }
 
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
- size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+  /* An unmirrored call has the same paired MOT/SEQ requirement as
+     * arena_md2_mirror_pair. Do not let a crossed ACC/AD4 pair through
+     * the default unmirrored backend. */
+  if (!flags && b && b->work && b->work->room == 0x103 && gh_actor_motion_arena_md2_standing_death(b) &&
+      (motion == rd(b->resource + 0xacc) || motion == rd(b->resource + 0xad4))) {
+    const size_t row = motion == rd(b->resource + 0xacc) ? 0xacc : 0xad4;
+    return !start && blend == 5 && !b->model->root.bytes[0x17c3] && candidate == rd(b->resource + row + 4);
+  }
+  if (gh_r103_twin_dead_parameters(b, motion, candidate, start, blend, flags))
+    return 1;
+  if (gh_r103_jump_air_parameters(b, motion, candidate, start, blend, flags))
+    return 1;
   if (b && b->model && b->work && b->work->room == 0x402 && gh_r402_short_lender(b->model) &&
       b->resource == b->model->enemy_entry->resource.bytes && b->resource_bytes == 4351616u) {
     const uint8_t *p = b->model->root.bytes;

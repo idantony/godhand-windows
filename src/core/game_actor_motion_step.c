@@ -1,4 +1,6 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_actor_motion_r103_md2_jump_air.h"
+#include "game_actor_motion_r103_twin_death.h"
 #include "game_enemy_r700_body_air.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r700_em0f_reverse44.h"
@@ -389,6 +391,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
        gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 2, 1, 0))) &&
      gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)model->enemy_entry))
    return admitted | 8u;
+ if(gh_r103_twin_dead_bound(s))return admitted|8u;
+ if(gh_r103_jump_air_bound(s))return admitted|8u;
  if(gh_r700_em0f_reverse44_clip(s))return admitted|8u;
  if(gh_em56_air_parameters(&s->b,s->motion.offset,s->sequence_offset,s->start_frame_bits,s->blend_frames,s->flags)&&
     gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0))return admitted|8u;

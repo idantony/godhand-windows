@@ -11,6 +11,7 @@
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_home_rows.h"
 #include "game_enemy_md2_take.h"
+#include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_enemy_counter_timer.h"
 #include "registered_em27_room363.h"
 #include "registered_exchanged_pickup.h"
@@ -4150,34 +4151,52 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  }else if(rank==2&&action==0x00011401u&&flags==0x10&&behavior==0x04200002u){
     if(p[0x17c3]>1||p[0x1650]!=entry->request.appearance)return 0;
     row=0;blend=3;reaction=R103_MD2_FLIP;
- }else if(action==0x00014b00u&&!flags&&behavior==0x04a00002u){
-    /* 234D30's C5C grab retains 800000 before the trigger. 20AF20
+ } else if (action == 0x00014b00u && behavior == 0x04a00002u &&
+            (!flags ||
+             (flags == 0x800u && arena_motion_sample_flags(m, p, 0xc5c, 10, m->flags, 4, 0x800u)))) {
+   /* The authored C5C interval11..26 carries800 before100 begins.
+     * It does not cancel the live800000 brace:20B390/20B3B4 still
+     * reaches26A338, retaining this4B C1 and the real paid Square. */
+   /* 234D30's C5C grab retains 800000 before the trigger. 20AF20
      * bypasses the block timer and 20B3B4 keeps Move via 26A338. */
-    row=0xc5c;blend=10;reaction=R103_MD2_BRACED;
- }else if(action==0x00010102u&&!half(p+0x54a)){
-    /* 25EE6C selects the MD2 death pair by SEQ200. 25F07C binds
+   row = 0xc5c;
+   blend = 10;
+   reaction = R103_MD2_BRACED;
+ } else if (action == 0x00010102u && !half(p + 0x54a)) {
+   /* 25EE6C selects the MD2 death pair by SEQ200. 25F07C binds
      * start0/blend5 with release. 268508 keeps the EST bit while
      * +17CC is positive. It does not change 20B528's SEQ8 test. */
-    float stun;memcpy(&stun,p+0x17cc,4);
-    if((behavior!=0x04200002u&&!(behavior==0x04200082u&&isfinite(stun)&&stun>0))||
-       (flags!=8&&flags!=0x208))return 0;
-    row=flags==0x208?0xb44:0xb3c;blend=5;reaction=MD2_LANDED;
- }else if(action==0x00010d01u&&behavior==0x04200082u){
-    /* 20B528 tests SEQ8. Dep20A dispatches through 430FC8 to 20B630
+   float stun;
+   memcpy(&stun, p + 0x17cc, 4);
+   if ((behavior != 0x04200002u && !(behavior == 0x04200082u && isfinite(stun) && stun > 0)) ||
+       (flags != 8 && flags != 0x208))
+     return 0;
+   row = flags == 0x208 ? 0xb44 : 0xb3c;
+   blend = 5;
+   reaction = MD2_LANDED;
+ } else if (action == 0x00010d01u && behavior == 0x04200082u) {
+   /* 20B528 tests SEQ8. Dep20A dispatches through 430FC8 to 20B630
      * for both ranks. Only the B04/B14 rows retain bit 200. */
-    if(p[0x17c3]||(flags!=8&&flags!=0x208))return 0;
-    row=0;blend=10;reaction=MD2_GETUP;
- }else if(action==0x00010701u&&
-    ((flags==4&&behavior==0x04201002u)||(flags==0x218&&(behavior&~0x80u)==0x04201002u))){
-    /* A repeated knockdown can retain the get-up bit. 20B528 tests
+   if (p[0x17c3] || (flags != 8 && flags != 0x208))
+     return 0;
+   row = 0;
+   blend = 10;
+   reaction = MD2_GETUP;
+ } else if (action == 0x00010701u && ((flags == 4 && behavior == 0x04201002u) ||
+                                      (flags == 0x218 && (behavior & ~0x80u) == 0x04201002u))) {
+   /* A repeated knockdown can retain the get-up bit. 20B528 tests
      * SEQ8 and 20B630 uses saved HP even if the latest hit was lethal. */
-    /* 253E14 sets bit1000. Dep20A selects 253F14 (ABC/AC0), then
+   /* 253E14 sets bit1000. Dep20A selects 253F14 (ABC/AC0), then
      * 254028 starts at zero with blend5. 42EAC0 selects 206588. */
-    if(p[0x17c3]||p[0x17b8]!=1)return 0;
-    /* 20B528 tests bit 8 before 20B960 tests bit 4. The same bound
+   if (p[0x17c3] || p[0x17b8] != 1)
+     return 0;
+   /* 20B528 tests bit 8 before 20B960 tests bit 4. The same bound
      * 0701 has landed at SEQ218 and uses the 20B630 grounded probe. */
-    row=0xabc;blend=5;reaction=flags==4?R103_MD2_FALL:MD2_GROUNDED_FALL;
- }else return 0;
+   row = 0xabc;
+   blend = 5;
+   reaction = flags == 4 ? R103_MD2_FALL : MD2_GROUNDED_FALL;
+ } else
+   return 0;
  const int grab=reaction==R103_MD2_BRACED;
  if(!registered_r103_md2_take_owner(enemy,body,player)||
     word(p+0x16d4)!=(grab?0x08000400u:0x08000000u)||
@@ -4336,6 +4355,50 @@ static int registered_r103_md2_charge_critical(const gh_enemy_actor *enemy,
 /* Both C5C and 930 overlap SEQ100 and SEQ800 before their first
  * attack interval. +430 can already point at SEQ901. Recheck the
  * completed C1 sample at +41C, including the row's own trigger. */
+/* Forward45: own8F0 C1 and all four original intervals survive Take. */
+static int r103_md2_forward45_square_sample(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                            const gh_title_player_view *player, int after_timers)
+{
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (!registered_r103_md2_take_owner(enemy, body, player) || half(body->bytes + 0x46) != 7 ||
+      half(body->bytes + 0x44) != 100 || word(body->bytes + 0x4c) != 3 || word(p + 0x16d0) != 0x04200002u ||
+      word(p + 0x16d4) != (after_timers ? 0x08000000u : 0x08000400u) || p[0x17c3] > 1 ||
+      m->flags != 2u * p[0x17c3] || m->motion.frames != 51 || m->sequence_window != 1 || m->step_dt != 1 ||
+      m->sequence_time < 17 || m->sequence_time > 22)
+    return 0;
+  const unsigned flags = half(p + 0x3ac);
+  if ((flags != 0x900 && flags != 0x901) ||
+      (!arena_motion_sample_pair(m, p, 0x8f0, 0x8f4, 10, m->flags, 4, flags) &&
+       !arena_motion_sample_pair(m, p, 0x8f0, 0x8f8, 10, m->flags, 4, flags)))
+    return 0;
+  const uint8_t *seq = m->b.resource + m->sequence_offset, *track = seq + half(seq + 16);
+  static const uint16_t first[] = {22, 17, 7, 46}, last[] = {23, 22, 22, 51};
+  static const uint32_t mask[] = {1, 0x100, 0x800, 0x10};
+  for (unsigned i = 0; i < 4; i++)
+    if (half(track + 8 * i) != first[i] || half(track + 8 * i + 2) != last[i] ||
+        word(track + 8 * i + 4) != mask[i])
+      return 0;
+  return 1;
+}
+static int r103_md2_forward45_square_paid(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                          const gh_title_player_view *player, int after_timers)
+{
+  if (!r103_md2_forward45_square_sample(enemy, body, player, after_timers))
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const unsigned before = word(p + 0x17ac), hp = half(p + 0x54a);
+  return before && before <= half(p + 0x548) && word(p + 0x17b4) == 6 &&
+         hp == (before > 6 ? before - 6 : 0) && half(p + 0x17ca) == 10 && word(p + 0x54c) == 0x40400000u &&
+         word(p + 0x17a4) >= 6 && word(p + 0x17a8) >= 6;
+}
+int gh_enemy_r103_md2_forward45_square_critical(const gh_enemy_actor *enemy,
+                                                const gh_title_player_view *player)
+{
+  return enemy && enemy->entry.object.view.bytes && word(enemy->entry.object.view.bytes + 0x2f4) == 2 &&
+         r103_md2_forward45_square_paid(enemy, &enemy->hitareas.units[0], player, 0);
+}
+
 static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player,int after_timers)
 {
@@ -4343,6 +4406,7 @@ static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
  const gh_actor_motion *m=&enemy->motion.motion;
  if(word(p+0x16d4)!=(after_timers?0x08000000u:0x08000400u)||
     !registered_r103_md2_take_owner(enemy,body,player))return 0;
+ if(r103_md2_forward45_square_sample(enemy,body,player,after_timers))return 1;
  const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c),cue=half(body->bytes+0x44);
  if(effect==0x12&&power==12&&cue==10&&m->blend_frames==3){
     /* 231BB0 ->232090 issues 8FC with C1/blend3. Its original
@@ -4476,6 +4540,63 @@ static int md2_player_strike_contact(const gh_enemy_actor *enemy,
 
 /* 21A538, 231BB0 and 231AC0 retain the guard's issued attack. Test the
  * sampled interval before 20A4CC and again after 20A574 writes power. */
+/* MD2 action 19, phase 3 retains row 998. Sequence bit 100 doubles
+ * the hit. Bit 20 selects the airborne table at 4314C0. */
+int gh_enemy_r103_md2_jump_square(const gh_enemy_actor *enemy, const gh_title_player_view *player, int post)
+{
+  if (!enemy || !player)
+    return 0;
+  /* Fresh19/3 still needs the actual Take below. Once254450 has issued
+  * its own C1, the cleared next-frame hitarea cannot revoke it. */
+  if (post && gh_r103_jump_air_bound(&enemy->motion.motion))
+    return 1;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  if (!p || !registered_r103_md2_take_owner(enemy, body, player) || !square_combo_packet(body) ||
+      !gh_effect_registered_em0a_charge_owner(m->b.model, &enemy->entry.object.view) ||
+      m->b.resource_bytes < 0xa80 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3])
+    return 0;
+  if (!post)
+    return word(p + 0x2f4) == 0x00031900u && word(p + 0x16d0) == 0x04301002u &&
+           word(p + 0x16d4) == 0x08000000u && arena_motion_sample_flags(m, p, 0x998, 2, m->flags, 2, 0x921);
+  const unsigned debit = word(p + 0x17b4), before = word(p + 0x17ac), power = word(body->bytes + 0x4c);
+  if (!before || before > half(p + 0x548) || debit != 2u * power ||
+      half(p + 0x54a) != (before > debit ? before - debit : 0))
+    return 0;
+  if (word(p + 0x2f4) == 0x00031900u)
+    return word(p + 0x16d0) == 0x04301002u && word(p + 0x16d4) == 0x08000000u &&
+           arena_motion_sample_flags(m, p, 0x998, 2, m->flags, 2, 0x921);
+  if (half(p + 0x2f4) != 0x0801 || p[0x2f7] != 1 || p[0x2f6] > 5)
+    return 0;
+  if (!p[0x2f6] && arena_motion_sample_flags(m, p, 0x998, 2, m->flags, 2, 0x921))
+    return 1;
+  const unsigned row = p[0x2f6] == 5 ? 0xa78 : p[0x2f6] == 3 ? 0xa70 : 0xa68;
+  return m->bound && m->complete && m->sequence_valid && m->motion.offset == word(m->b.resource + row) &&
+         m->sequence_offset == word(m->b.resource + row + 4) && m->blend_frames == 3 &&
+         owned_reaction_invocation(enemy);
+}
+
+/* The two direct critical sounds are requested before 254450 replaces
+ * row 998. At that point the interrupted motion and the damage ledger
+ * are still attached to the same EM04/MD2 instance. */
+int gh_enemy_md2_jump_critical_post(const gh_actor_model *model)
+{
+  if (!model || !model->enemy_entry || !model->root.bytes || model->root.size < 0x17d0)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = model->root.bytes;
+  return m && m->b.model == model && e->object.view.bytes == p &&
+         gh_enemy_entry_model_has_registered_resource(model) &&
+         gh_effect_registered_em0a_charge_owner(model, &e->object.view) &&
+         registered_reaction_invocation(e, m, 2u) && m->b.resource_bytes >= 0xa80 &&
+         word(p + 0x2f4) == 0x01000801u && word(p + 0x16d0) == 0x04301002u &&
+         word(p + 0x16d4) == 0x08000000u && half(p + 0x54a) && word(p + 0x17ac) == half(p + 0x54a) + 6u &&
+         word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17b4) == 6 && p[0x17c3] <= 1 &&
+         m->flags == 2u * p[0x17c3] && arena_motion_sample_flags(m, p, 0x998, 2, m->flags, 2, 0x921);
+}
+
 static int gate_md2_critical_sample(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
  const gh_title_player_view *player,int post)
 {
@@ -4644,8 +4765,16 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,int after_timers)
 {
     if(!body||!body->bytes||body->size<0x64)return 0;
+    /* Retain the true six-point debit through zero HP, stun and impact. */
+    const uint32_t forward45_state = word(enemy->entry.object.view.bytes + 0x2f4);
+    if ((forward45_state == 2 || forward45_state == 0x101u) &&
+        r103_md2_forward45_square_paid(enemy, body, player, after_timers))
+      return 1;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
+    if(!after_timers&&effect==7&&power==3&&body==&enemy->hitareas.units[0]&&
+       gh_enemy_md2_jump_critical_post(&enemy->entry.initialize.model.model)&&
+       gh_enemy_r103_md2_jump_square(enemy,player,1))return 1;
     if(effect==0x12&&power==12&&registered_r103_md2_charge_critical(enemy,body,player)&&
        word(p+0x2f4)==0x701u&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+24u&&
        word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==24)return 1;
@@ -5347,6 +5476,45 @@ const gh_md2_attack_track gh_md2_attacks[8]={
     {0x93c,58,4},{0x8d8,91,6},{0x918,54,4},{0x8cc,61,5},
     {0x924,71,4},{0x930,105,4},{0x8f0,51,4},{0x8e4,77,7}
 };
+
+/* Give07 can exhaust an enemy turning on 830 or starting 93C or 8CC.
+ * In both cases SEQ100 and SEQ8 are clear. Reuse the issued sample
+ * before and after 20BB9C changes the receiver to standing death. */
+static int r103_md2_ordinary_final_sample(const gh_actor_motion *m, const uint8_t *p, int post)
+{
+  if (!(m->sequence_time >= 0 && m->sequence_time < m->motion.frames))
+    return 0;
+  if (m->motion.frames == 79)
+    return (post ||
+            (word(p + 0x2f4) == 0x30000u && word(p + 0x16d0) == 0x04000402u && !word(p + 0x16d4))) &&
+           arena_motion_sample(m, p, 0x830, 10, 0, 0);
+  if (!post &&
+      (word(p + 0x2f4) != 0x11500u || word(p + 0x16d0) != 0x04200002u || word(p + 0x16d4) != 0x08000400u))
+    return 0;
+  return (m->motion.frames == 58 && arena_motion_sample(m, p, 0x93c, 10, 4, 0x800)) ||
+         (m->motion.frames == 61 && arena_motion_sample(m, p, 0x8cc, 10, 5, 0x8800));
+}
+
+/* 25E8D4 draws once and replaces the current attack with ACC/AD4.
+ * By this point 1FDFD8 can have consumed the original body contact.
+ * Keep the attack's issued C1, mirror, actual SEQ and saturated debit. */
+int gh_enemy_r103_md2_lethal_attack(const gh_enemy_actor *enemy)
+{
+  if (!enemy)
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (!p || word(p + 0x2f4) != 2 || !gh_actor_motion_arena_md2_standing_death(&m->b) ||
+      !owned_reaction_invocation(enemy) || m->flags != 2u * p[0x17c3] ||
+      !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames))
+    return 0;
+  const unsigned flags = half(p + 0x3ac);
+  if (word(p + 0x17b4) == 3)
+    return r103_md2_ordinary_final_sample(m, p, 1);
+  return word(p + 0x17b4) == 6 && m->motion.frames == 51 && (flags == 0x900 || flags == 0x901) &&
+         (arena_motion_sample_pair(m, p, 0x8f0, 0x8f4, 10, m->flags, 4, flags) ||
+          arena_motion_sample_pair(m, p, 0x8f0, 0x8f8, 10, m->flags, 4, flags));
+}
 
 /* 21A538 selected row+8 at rank five. 20A4CC checks the 100 bit
  * of the already issued track. The other intervals can overlap it.
@@ -13478,6 +13646,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
                 __LINE__,call,&enemy->entry,body,source,player,rank);
     }
+    /* A broken 8F0 must not drop into ordinary Heat before the
+     * amplified Take has authenticated its owner and attack. */
+    const int arena_forward45_site = rank == 1 && effect == 7 && source == player && enemy->entry.b.work &&
+                                     enemy->entry.b.work->room == 0x103 &&
+                                     enemy->entry.request.object_kind == 0x204 &&
+                                     enemy->entry.request.dependency_kind == 0x20a &&
+                                     word(p + 0x2f4) == 0x14500u && (md2_sequence & 0x100u);
+    const int arena_forward45_square = arena_forward45_site && (call->phase || !half(p + 0x17ca)) &&
+                                       r103_md2_forward45_square_sample(enemy, body, player, 0);
+    if (arena_forward45_site && !arena_forward45_square)
+      return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__, __LINE__, call,
+                                 &enemy->entry, body, source, player, rank);
     const int arena_reverse_amplified=effect==0x12&&half(p+0x2f4)==0x4400;
     const int arena_md2_amplified=r103_arena_em0a(enemy,p)&&(md2_sequence&0x100u)&&
         (call->phase||!half(p+0x17ca))&&
@@ -13535,7 +13715,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (word(p+0x16d4)!=0x08000400u||!gate_md2_critical_sample(enemy,body,player,0)))
         return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
-    const int md2_amplified=arena_charge_amplified||gate_md2_amplified||north_timed||arena_heat_critical||arena_md2_amplified||
+    const int md2_amplified=arena_forward45_square||arena_charge_amplified||gate_md2_amplified||north_timed||arena_heat_critical||arena_md2_amplified||
         (rank==2&&dependency==0x20a&&r105_md2_amplified_take(enemy,body,player))||
         (rank==1&&word(p+0x16d4)==0x08000400u&&
         ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&
@@ -13652,6 +13832,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
               (gh_em56_raised_swing(&enemy->motion.motion) ||
                gh_em56_ground_contact_clip(&enemy->motion.motion))));
         const int verified_motion =
+            gh_enemy_r103_md2_jump_square(enemy,player,0)||
             em56_wake || late_amplified || r102_combo19 || r400_square || selector3_square || partner_square ||
             balcony_critical_leap || side_grab || thrust_square || balcony_combo || r105_square ||
             attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified ||
@@ -13751,6 +13932,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (call->phase == 3) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
+        /*20BB40 tests HP before the live counter probes;431620's
+         *Give07 leaf20BB80/9C writes02 because8F0 has no SEQ8 bit. */
+        if (arena_forward45_square && !half(p + 0x54a) &&
+            r103_md2_forward45_square_paid(enemy, body, player, 0)) {
+          put(p + 0x2f4, 2);
+          call->reacted = 1;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
+        }
         if (r704_lethal && !half(p + 0x54a)) {
           /*20BBB0 has no live-HP counter probes and preserves variant0.*/
           put(p + 0x2f4, 0x701);
@@ -14192,10 +14382,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20B528 skips the grounded arm. 20B960 tests either SEQ bit
          * 04/20 before the standing probes, including a hit on the way
          * down from 240548. 4314C0[Give07-1] selects 20B9F0. */
-        const int airborne_square=effect==7&&source==player&&(flags&0x24u)&&
+        const int airborne_square=gh_enemy_r103_md2_jump_square(enemy,player,1)||(effect==7&&source==player&&(flags&0x24u)&&
             !(flags&8u)&&!(behavior&0x80e020u)&&!(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
-            (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
+            (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect))));
         const int airborne_balcony=balcony_strike&&triangle&&word(p+0x2f4)==0x14200u&&p[0x17b8]==2&&
             ((flags==0x820&&(balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||unarmed_em27_leap_loss(enemy,p)))||
              (balcony_critical_leap&&word(p+0x17b4)==24&&saved_hp==half(p+0x54a)+24u));
@@ -14479,11 +14669,22 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (((word(p+0x16d0)&~0x200u)==0x04200002u&&arena_motion_sample(current_md2,p,0x918,10,4,0x800))||
              (word(p+0x16d0)==0x04200102u&&arena_motion_sample(current_md2,p,0x8d8,10,6,0xc800))||
              (word(p+0x16d0)==0x04200002u&&gh_enemy_r105_md2_interrupted_melee(enemy)));
-        const int md2_ordinary_lethal=(!half(p+0x3ac)||md2_attack_lethal)&&
-            (effect==7||(effect==0x12&&word(p+0x17b4)==12&&
-                word(p+0x17ac)>0&&word(p+0x17ac)<=12))&&
-            (effect==7?registered_md2_combo_contact(enemy,body,player):
-                registered_md2_player_contact(enemy,body,player));
+        /* 20A4CC tests SEQ100. The early 93C interval has only 800,
+ * so 28FB88 receives the original PL00 power. A depleted receiver
+ * takes 431638 -> 20BB80/20BB9C before the live counter probes. */
+        const int arena_early_square_lethal =
+            rank == 1 && effect == 7 && source == player && !half(p + 0x54a) && word(p + 0x17ac) > 0 &&
+            word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17ac) <= 3 && word(p + 0x17b4) == 3 &&
+            word(body->bytes + 0x4c) == 3 && square_combo_packet(body) &&
+            registered_r103_md2_take_owner(enemy, body, player) &&
+            r103_md2_ordinary_final_sample(current_md2, p, 0);
+        const int md2_ordinary_lethal =
+            arena_early_square_lethal ||
+            ((!half(p + 0x3ac) || md2_attack_lethal) &&
+             (effect == 7 || (effect == 0x12 && word(p + 0x17b4) == 12 && word(p + 0x17ac) > 0 &&
+                              word(p + 0x17ac) <= 12)) &&
+             (effect == 7 ? registered_md2_combo_contact(enemy, body, player)
+                          : registered_md2_player_contact(enemy, body, player)));
         /* 431664 -> 20BBB0 does not probe rank on a depleted target.
          * The second kick can arrive on either 24DD3C front recoil,
          * including a frame where the turn bit has not cleared. */
@@ -15590,7 +15791,12 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     }
     if(call->effect==0x2a)
         return take_impact_00271810(call,&enemy->entry,body,enemy,player,frontier);
+    /* The old narrow guard covered only Give12. Forward45 now has
+     * the same certified paid6/zeroHP Square source consumed below. */
+    const int forward45_square_impact =
+        call->reacted && !call->effect && gh_enemy_r103_md2_forward45_square_critical(enemy, player);
     if((!half(p+0x54a)||word(p+0x17ac)<=24u)&&(half(p+0x3ac)&0x100u)&&r103_arena_em0a(enemy,p)&&
+       !forward45_square_impact&&
        (call->effect!=0x12||!registered_md2_amplified_post(enemy,body,player,0)))
         return stop(frontier,0x271810);
     const gh_title_player_view *triangle_source=NULL;

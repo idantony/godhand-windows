@@ -1898,3 +1898,53 @@ untested AI move and add a short test for that choice. A different
 object handle after a cutscene needs a new target check before applying
 any assist. Keep a full run for resource handoffs even when a short
 route reaches exactly the same encounter.
+
+## Check an interrupted attack through room clearance
+
+Use the same recorded room entry for two pad timings. A small delay can
+move the hit from a critical interval to an ordinary interval. Check the
+nominal debit, HP before and after clamping, and the game script's own
+death poll for every actor. Keep the ordered script events. A zero HP
+value alone cannot establish a death, an unlocked exit or a room change.
+
+* On the contact frame, verify the player, the hit packet, the model and
+  the sampled animation interval. An invalid source must fail before a
+  change to resources, cooldowns or random state.
+* After the engine consumes a contact, identify the continuing animation
+  by its original invocation, actor, resource generation and HP record.
+  A new voice needs its own issuing callback. Check its program and
+  request pointer. A different impact cue on the same frame must still
+  reach its own callback. Keep deferred audio valid through pose changes
+  and reject recycled owners.
+* For a retry, compare the original run with a shorter restoration using
+  constant offsets measured at readiness. Compare every available
+  controller sample, actor, resource, RNG value and room event in the
+  overlap. Test the exit through normal input and verify the next room
+  separately.
+
+In one God Hand R103 retry, short updates 717–6590 matched long updates
+7627–13500. The local tick offset was 6910, the scene counter offset
+6908, the player update offset 3318 and the room epoch offset 2. All
+5,874 input samples and states, 31,020 enemy records and 22 script events
+matched. These offsets belong to those runs only.
+
+A follow-up entered the previous room at the same time on both runs,
+yet the first returning actor differed. The short replay had restored
+only the arena's persistent page. Capture the pages of previously visited
+rooms when testing a return. Compare the new roster before accepting a
+cross-room shortcut, even if both players resume on the same frame.
+
+## Speed up repeated combat checks
+
+Read the compiler report before changing the build. Count actual compiler
+invocations and time the slow translation units. A cache hit on nearly
+every object can still leave a long wait for one large combat file.
+
+For private debugging, compile only the files under investigation with
+a separate low-optimization cache key. Verify the actual compiler flags.
+To diagnose a failing test, take its compile and link commands from the
+last build, verify the archive hash, and put any replacement objects
+before the static archive. Keep the test and its outputs isolated.
+Rebuild all affected dependents when headers or layouts change. Repeat
+the test under the project's normal optimization settings before
+accepting the change. Record the two build modes separately.

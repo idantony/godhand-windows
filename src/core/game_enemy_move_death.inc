@@ -1423,7 +1423,9 @@ static int registered_em0a_death_owner(const gh_enemy202_move *s,const uint8_t *
         if(p[0x2f6])return completed_registered_motion_call(s,0,5,p[0x17c3]?2:0)&&
             gh_actor_motion_bound_em0a_standing_death(motion);
         const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x443ad4,4);
-        return leaf&&word(leaf)==0x25e8d4&&half(p+0x3ac)==0x10&&
+        if (leaf && word(leaf) == 0x25e8d4 && completed_registered_motion_call(s, 0, 10, p[0x17c3] ? 2 : 0) &&
+    gh_enemy_r103_md2_lethal_attack(s->enemy)) return 1;
+return leaf&&word(leaf)==0x25e8d4&&half(p+0x3ac)==0x10&&
             completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
             gh_actor_motion_arena_md2_flip_sample(motion,p);
     }
@@ -1593,7 +1595,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
         uint32_t handle;
         const gh_motion_sound_request *cue = &request;
         const gh_enemy202_move *previous = entry->reaction_move;
-        if (em65) {
+        if (em65 || twin) {
           if (previous && previous != s)
             return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
           s->reaction_sound = request;
@@ -1601,7 +1603,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
           enemy->entry.reaction_move = s;
         }
         const gh_actor_motion_status result = motion->b.sound(motion->b.sound_context, cue, &handle, &pc);
-        if (em65)
+        if (em65 || twin)
           enemy->entry.reaction_move = previous;
         if(result)return stop(s,pc?pc:0x2cba48,result);
         p[0x2f6]=1;
@@ -1848,6 +1850,47 @@ int gh_enemy_r400_death_sound_request(const gh_actor_model *m, const gh_motion_s
          !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
 }
 
+/* The two R103 EM14s use 443AC0[dep-205] -> 25E8A0. The default
+ * standing branch below already draws once and selects 338 or 340.
+ * Once the new C1 is installed the old Take will be consumed. */
+static int r103_twin_square_death(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!s->enemy || !s->player || !e || !m || e != &s->enemy->entry || m != &s->enemy->motion.motion ||
+      e->object.view.bytes != p || half(p + 0x2f4) != 2 || p[0x2f6] > 1 || p[0x2f7] ||
+      !r103_arena_boss(e) || !gh_r103_twin_dead_binding(&m->b) || word(p + 0x6ec) ||
+      s->enemy->timers.held || s->enemy->timers.loose || invalid_registered_motion_witness(s))
+    return 0;
+  const unsigned dep = e->request.dependency_kind;
+  const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (dep - 0x205u), 4);
+  if (!leaf || word(leaf) != 0x25e8a0 || word(p + 0x17b4) != 3)
+    return 0;
+  if (p[0x2f6]) {
+    const unsigned row = gh_r103_twin_dead_bound(m);
+    return row == 0x338 || row == 0x340;
+  }
+  const gh_hitarea_object *take = &s->enemy->hitareas.units[0];
+  gh_title_player_view *actor = NULL;
+  const gh_title_player_view *source = NULL;
+  return s->enemy->hitareas.created[0] && !take->fallback && take->bytes && take->size >= 0x64 &&
+         take->group == 2 && take->state == e->b.init && !gh_hitarea_object_actor(take, &actor) &&
+         actor == &e->object.view && !gh_hitarea_object_last_hit_actor(take, &source) &&
+         source == s->player && half(take->bytes + 0x46) == 7 && half(take->bytes + 0x44) == 100 &&
+         !word(take->bytes + 0x40) && word(take->bytes + 0x60) == 3 && word(take->bytes + 0x4c) == 3 &&
+         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+         /* Preserve the interrupted idle, turn, sidestep, or the
+         * pre-strike part of the common 1AC attack. The original
+         * Give07 lethal selector tests SEQ8, not the next AI action. */
+         !half(p + 0x3ac) &&
+         ((((bound_recovery_row(s, 0x10a8) && m->motion.frames == 121) ||
+            (bound_recovery_row(s, 0x10b0) && m->motion.frames == 61) ||
+            ((bound_recovery_row(s, 0x10e4) || bound_recovery_row(s, 0x10ec)) && m->motion.frames == 26)) &&
+           completed_interval_sample(m, p, 0)) ||
+          (bound_recovery_row(s, 0x1ac) && m->motion.frames == 51 && m->sequence_time <= 10 &&
+           completed_interval_sample(m, p, 4)));
+}
+
 /* 20BB9C installs0200 directly, before25E600 binds338/340.
  * Keep each R103 MD0 or MD1 actor's published Square and interrupted C1. */
 static int r103_short_square_death_entry(const gh_enemy202_move *s, const uint8_t *p)
@@ -1939,7 +1982,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int r102=work->room==0x102&&((dependency==0x200&&(guard||stamp11))||
             story_counter||area11_square_dead||area11_em02_dead||gate_em0a||em03)&&
             !positive_hp(p)&&!p[0x2f7];
-        const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2||r103_short_square_death_entry(s,p))&&
+        const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2||r103_short_square_death_entry(s,p)||r103_twin_square_death(s,p))&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||
              r103_arena_em0a(entry)||r103_arena_boss(entry)||
              (registered_balcony_unarmed(s,p)&&!p[0x2f7]&&
@@ -2151,7 +2194,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
     }
     if(s->death_phase==4&&(gh_enemy203_is_r104_entry(&entry->request,work->room)||
        r400_death_owner(s,p)||r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p)||late_death_owner(s,p)||
-       gh_r704_hold_death_binding(&motion->b))){
+       gh_r704_hold_death_binding(&motion->b)||r103_arena_boss(entry))){
         gh_actor_motion_status status=registered_death_sound(s,p,8);
         if(status)return status;
         ++p[0x2f6];s->death_phase=5;

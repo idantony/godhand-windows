@@ -65,6 +65,7 @@
 #include "game_actor_motion_card_air.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_md2_take.h"
+#include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_enemy_manager.h"
 #include "game_enemy_resources.h"
 #include "game_om_initialize.h"
@@ -2810,11 +2811,21 @@ static int registered_em0a_getup(const gh_enemy202_move *s,const uint8_t *p)
  * identity, without admitting a new action based on a previous placement. */
 static int registered_em0a_recovery_tail(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(!registered_em0a_recovery_owner(s,p)||s->dispatch_pc!=0x24c0f0)return 0;
- if(s->pending_ai_pc==0x254450)return bound_recovery_row(s,0xa70);
- if(s->pending_ai_pc==0x257948)for(size_t row=0xb04;row<=0xb14;row+=8)
-  if(bound_recovery_row(s,row))return 1;
- return 0;
+  /* Original254450 A70/A78 feeds terrain pitch and its literal FX queue
+  * through the last sample, even after274FE8/2705D8 selects a successor. */
+  if (s->enemy && s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+      s->runtime.entry->object.view.bytes == p && s->dispatch_pc == 0x24c0f0 &&
+      s->pending_ai_pc == 0x254450 && gh_r103_jump_air_landing_tail(s->runtime.motion))
+    return 1;
+  if (!registered_em0a_recovery_owner(s, p) || s->dispatch_pc != 0x24c0f0)
+    return 0;
+  if (s->pending_ai_pc == 0x254450)
+    return bound_recovery_row(s, 0xa70);
+  if (s->pending_ai_pc == 0x257948)
+    for (size_t row = 0xb04; row <= 0xb14; row += 8)
+      if (bound_recovery_row(s, row))
+        return 1;
+  return 0;
 }
 
 /* Actual Square Take on R100 stamp8 reaches the ordinary 24C3C8 front
@@ -18006,7 +18017,14 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                               request->model == motion->b.model && request->actor == &entry->object.view &&
                               ((s->damage.effect == 0x19 && gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player)) ||
                                (!s->damage.effect && gh_enemy_r102_md4_square_critical(s->enemy, s->player)));
-    const int critical = later_critical || r102_critical;
+    const int r103_forward45_critical =
+        request && !request->bank && entry && s->enemy && s->runtime.entry == &s->enemy->entry &&
+        s->runtime.motion == motion && s->stage == 2 && s->damage.reacted && !s->damage.effect &&
+        ((request->program == 1 && s->damage.phase == 17) ||
+         (request->program == 0x121 && s->damage.phase == 62)) &&
+        request->model == motion->b.model && request->actor == &entry->object.view &&
+        gh_enemy_r103_md2_forward45_square_critical(s->enemy, s->player);
+    const int critical = later_critical || r102_critical || r103_forward45_critical;
     const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
     if (critical && previous && previous != s)
       return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);

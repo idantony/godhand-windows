@@ -1324,6 +1324,8 @@ Use three checks when a long movie blocks repeated testing.
 
 ## Shorten the verification loop
 
+For repeated combat stops, see [attack, exit and build checks](references/replay-verification.md#check-an-interrupted-attack-through-room-clearance).
+
 * When many replays stop during combat, run
   `python scripts/group-combat-stops.py RUN1 RUN2 ...` on their directories.
   It reads the receipt and at most the last 256 KiB of the stderr log.
