@@ -61,6 +61,11 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
         !gh_actor_motion_matches_enemy_call(e, m, 2, 0, 0) || m->motion.offset != w(r + row) ||
         m->sequence_offset != w(r + row + 4))
       return 0;
+  } else if (h(p + 0x2f4) == 0x6400 && p[0x2f6] == 1) {
+    expected = 2;
+    if (m->blend_frames || m->flags || !gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) ||
+        m->motion.offset != w(r + 0x1054) || m->sequence_offset != w(r + 0x1058))
+      return 0;
   } else
     return 0;
   if (!o || v->request_key != &m->pending_sound || o->model != model || o->resource != r ||
@@ -175,6 +180,7 @@ static int em0f_hold4f_voice(const struct voice *v, const gh_sequence_sound_proo
   return h(record) == frames[phase == 7][o->record_index] && base == programs[phase == 7][o->record_index];
 }
 /* PL00 11C988 borrows EM0F/26's four original paired SEQs. */
+#include "se_voice_r700_em0f1a_hold.inc"
 static int em0f_player0c_sequence_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                         const uint8_t *sample)
 {
@@ -182,6 +188,7 @@ static int em0f_player0c_sequence_voice(const struct voice *v, const gh_sequence
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!m || !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank)
     return 0;
+  if(r700_em0f1a_sequence_voice(v,o,sample))return 1;
   const unsigned base = (uint16_t)v->requested_program, selected = (uint16_t)v->info.program;
   const unsigned bank = (base == 201 || base == 206) ? 3u : 0u;
   const unsigned actual = bank ? base - 200u : base, variants = base == 70 ? 1u : 0u;

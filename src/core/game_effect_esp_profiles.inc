@@ -1135,7 +1135,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      .player_attachment = (uint8_t)(player_attachment || player_heat_root),
      .em26_stun = (uint8_t)(player_attachment && w(source.payload+0x18c)==0x00040000u &&
                            w(source.payload+0x110)==3 &&
-                           gh_effect_registered_em26_stun_owner(source.model,source.actor)),
+                           registered_typed_stun_owner(source.model,source.actor)),
      .r202_hold = e->native->slots[source_slot].r202_hold,
      .r202_hold_resource = e->native->slots[source_slot].r203_hold_resource,
      .r202_escort_death = e->native->slots[source_slot].r202_escort_death,

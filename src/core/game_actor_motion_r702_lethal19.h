@@ -31,7 +31,8 @@ static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
  * The 20D uses the original 9F8..A20 rows even with HP remaining. */
 static inline int gh_r700_live_recoil19(const gh_actor_motion_bindings *b)
 {
-  return gh_r700_em26_take19_resource(b) || (gh_r700_em0d25_owner(b) && gh_r702_md2_binding(b));
+  return gh_r700_em26_take19_resource(b) || gh_r700_em24_recovery_binding(b) ||
+         (gh_r700_em0d25_owner(b) && gh_r702_md2_binding(b));
 }
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
@@ -57,7 +58,7 @@ static inline int gh_stage7_take19_em25(const gh_actor_motion_bindings *b)
 }
 static inline int gh_stage7_take19_em24(const gh_actor_motion_bindings *b)
 {
-  return gh_r702_em24_binding(b) ||
+  return gh_r702_em24_binding(b) || gh_r700_em24_recovery_binding(b) ||
          (gh_r701_take19_owner(b) && gh_r702_word(b->model->root.bytes + 0x564) == 0x224);
 }
 /* 43E860[228-205]=24F958; 43EA40[228-205]=250210.

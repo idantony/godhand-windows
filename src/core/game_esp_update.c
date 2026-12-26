@@ -237,8 +237,74 @@ static int key_curve(const uint8_t*p,unsigned base,unsigned channels,int length,
 }
 
 static gh_effect_status colour(gh_esp_update_call*c,uint8_t*p,const uint8_t*r){
- if(p[0x187]==1){uint32_t fade=w(r+0x2c0),hold=w(r+0x2c4);int elapsed=sh(p+0x22e);if(fade>INT32_MAX||hold>INT32_MAX||elapsed<0)return stop(c,0x2fc1a0,GH_EFFECT_UNSUPPORTED);if(fade<(uint32_t)elapsed){if((uint32_t)elapsed<fade+hold)return GH_EFFECT_OK;float rgba[4];for(unsigned j=0;j<4;j++){rgba[j]=scaled(c,p,r)?add(rf(p+0x188+j*4),-mul(mul(rf(p+0x1c8+j*4),rf(&c->b.globals->factor_741dc0)),rf((const uint8_t*)c->b.work+0x574))):mul(rf(p+0x188+j*4),rf(p+0x1a8+j*4));if(rgba[j]>1)rgba[j]=1;if(!isfinite(rgba[j]))return stop(c,0x2fc1a0,GH_EFFECT_UNSUPPORTED);}if(rgba[3]<0.005f){memcpy(p+0x188,rgba,16);return retire(c);}memcpy(p+0x188,rgba,16);if(!(w(r+4)&0x2000u))for(unsigned j=0;j<4;j++)sf(p+0x1c8+j*4,add(rgba[j],-mul(rgba[j],rf(p+0x1a8+j*4))));return GH_EFFECT_OK;}if(fade){float progress=divide(rf(p+0x234),(float)fade);if(progress>1)progress=1;float alpha=mul(rf(p+0x1a4),progress);if(!isfinite(alpha))return stop(c,0x2fc1a0,GH_EFFECT_UNSUPPORTED);sf(p+0x194,alpha);}return GH_EFFECT_OK;}if(p[0x187]!=0)return stop(c,0x2fc1a0,GH_EFFECT_UNSUPPORTED);int length=sh(p+0x238);if(length<0)return GH_EFFECT_OK;float rgba[4];if(rf(p+0x1b8)==1)memcpy(rgba,p+0x1bc,12);else if(rf(p+0x208)>0)memcpy(rgba,p+0x1f8,12);else if(!key_curve(p,0x1b8,3,length,0.0001f,rgba))return stop(c,0x2fc1a0,GH_EFFECT_UNSUPPORTED);
- if(rf(p+0x198)==1.0f)rgba[3]=rf(p+0x19c);else if(!key_curve(p,0x198,1,length,0.0001f,rgba+3))return stop(c,0x2fc644,GH_EFFECT_UNSUPPORTED);for(unsigned j=0;j<4;j++)if(!isfinite(rgba[j]))return stop(c,0x2fc1a0,GH_EFFECT_UNSUPPORTED);if(p[0x186]&1)for(unsigned j=0;j<4;j++)rgba[j]=mul(mul(rgba[j],(float)p[0x20c+j]),0.003921568859368563f);memcpy(p+0x188,rgba,16);(void)r;return GH_EFFECT_OK;
+  if (p[0x187] == 1) {
+    const uint32_t fade = w(r + 0x2c0), hold = w(r + 0x2c4);
+    /* 2FC6E4 loads the timer with LH. Both comparisons use SLTU,
+    * including after the signed halfword wraps on a long-lived ESP. */
+    const uint32_t elapsed = (uint32_t)sh(p + 0x22e);
+    if (fade < elapsed) {
+      if (elapsed < fade + hold)
+        return GH_EFFECT_OK;
+      float rgba[4];
+      for (unsigned j = 0; j < 4; j++) {
+        rgba[j] = scaled(c, p, r) ? add(rf(p + 0x188 + j * 4),
+                                        -mul(mul(rf(p + 0x1c8 + j * 4), rf(&c->b.globals->factor_741dc0)),
+                                             rf((const uint8_t *)c->b.work + 0x574)))
+                                  : mul(rf(p + 0x188 + j * 4), rf(p + 0x1a8 + j * 4));
+        if (rgba[j] > 1)
+          rgba[j] = 1;
+        if (!isfinite(rgba[j]))
+          return stop(c, 0x2fc1a0, GH_EFFECT_UNSUPPORTED);
+      }
+      if (rgba[3] < 0.005f) {
+        memcpy(p + 0x188, rgba, 16);
+        return retire(c);
+      }
+      memcpy(p + 0x188, rgba, 16);
+      if (!(w(r + 4) & 0x2000u))
+        for (unsigned j = 0; j < 4; j++)
+          sf(p + 0x1c8 + j * 4, add(rgba[j], -mul(rgba[j], rf(p + 0x1a8 + j * 4))));
+      return GH_EFFECT_OK;
+    }
+    if (fade) {
+      /* 2FC91C converts the upper half of the unsigned range by
+      * preserving the low bit across the shift, then doubling. */
+      const float duration = fade > INT32_MAX ? mul((float)((fade >> 1) | (fade & 1u)), 2.0f) : (float)fade;
+      float progress = divide(rf(p + 0x234), duration);
+      if (progress > 1)
+        progress = 1;
+      float alpha = mul(rf(p + 0x1a4), progress);
+      if (!isfinite(alpha))
+        return stop(c, 0x2fc1a0, GH_EFFECT_UNSUPPORTED);
+      sf(p + 0x194, alpha);
+    }
+    return GH_EFFECT_OK;
+  }
+  if (p[0x187] != 0)
+    return stop(c, 0x2fc1a0, GH_EFFECT_UNSUPPORTED);
+  int length = sh(p + 0x238);
+  if (length < 0)
+    return GH_EFFECT_OK;
+  float rgba[4];
+  if (rf(p + 0x1b8) == 1)
+    memcpy(rgba, p + 0x1bc, 12);
+  else if (rf(p + 0x208) > 0)
+    memcpy(rgba, p + 0x1f8, 12);
+  else if (!key_curve(p, 0x1b8, 3, length, 0.0001f, rgba))
+    return stop(c, 0x2fc1a0, GH_EFFECT_UNSUPPORTED);
+  if (rf(p + 0x198) == 1.0f)
+    rgba[3] = rf(p + 0x19c);
+  else if (!key_curve(p, 0x198, 1, length, 0.0001f, rgba + 3))
+    return stop(c, 0x2fc644, GH_EFFECT_UNSUPPORTED);
+  for (unsigned j = 0; j < 4; j++)
+    if (!isfinite(rgba[j]))
+      return stop(c, 0x2fc1a0, GH_EFFECT_UNSUPPORTED);
+  if (p[0x186] & 1)
+    for (unsigned j = 0; j < 4; j++)
+      rgba[j] = mul(mul(rgba[j], (float)p[0x20c + j]), 0.003921568859368563f);
+  memcpy(p + 0x188, rgba, 16);
+  (void)r;
+  return GH_EFFECT_OK;
 }
 /* 2F12B8 uses the post-Move local position, not GetWorldPosition. */
 static gh_effect_status update_13(gh_esp_update_call*c,const uint8_t*p){

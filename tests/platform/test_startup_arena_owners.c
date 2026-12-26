@@ -77,13 +77,15 @@ static void check_default_room_work(void)
 {
  gh_heap *heap,*foreign;C(!gh_heap_create(4096,&heap)&&!gh_heap_create(4096,&foreign));
  gh_r207_allocation owners[GH_DEFAULT_ROOM_WORK_COUNT]={0};
- static const size_t sizes[]={12,4,0x138,4,0x24};
+ static const size_t sizes[]={12,4,0x138,4,0x24,8};
+ _Static_assert(sizeof(sizes)/sizeof(sizes[0]) == GH_DEFAULT_ROOM_WORK_COUNT,
+                "Every room work owner needs an independent allocation test");
  C(gh_default_room_work_valid(heap,owners));
  for(unsigned i=0;i<GH_DEFAULT_ROOM_WORK_COUNT;i++){
   C(!gh_heap_allocate(heap,sizes[i],16,owners+i));memset(owners[i].pointer,0x5a,sizes[i]);
   C(gh_default_room_work_valid(heap,owners));
  }
- size_t used=gh_heap_used(heap);C(used==368);
+ size_t used=gh_heap_used(heap);C(used==376);
  for(unsigned i=0;i<GH_DEFAULT_ROOM_WORK_COUNT;i++){
   gh_r207_allocation original=owners[i],bad;
   owners[i].owner=foreign;C(!gh_default_room_work_valid(heap,owners));owners[i]=original;
@@ -110,6 +112,11 @@ int main(int argc,char **argv){
  C(!gh_heap_allocate(h->heap,0x138,16,&unknown));
  C(gh_startup_external_arena_guard(h,0x754210,&d)==GH_RESET_UNSUPPORTED&&d.bytes==0x138&&d.allocation.pointer==unknown.pointer);
  C(!gh_heap_release(h->heap,unknown)); /* Equal size never establishes R103 identity. */
+ /* R102's default heap slot is identified by its real allocation. */
+ C(!gh_heap_allocate(h->heap, 8, 16, &unknown));
+ C(gh_startup_external_arena_guard(h, 0x754210, &d) == GH_RESET_UNSUPPORTED && d.bytes == 8 &&
+   d.allocation.pointer == unknown.pointer && d.frontier == 0x30ed5c);
+ C(!gh_heap_release(h->heap, unknown));
  gh_r207_allocation a,b,foreign;C(!gh_heap_allocate(h->heap,11,16,&a)&&!gh_heap_allocate(h->heap,13,16,&b));size_t bytes;gh_r207_allocation unmatched;
  gh_r207_allocation expected[]={a,b};C(!gh_heap_verify_membership(h->heap,expected,2,&unmatched,&bytes)&&!bytes);
  expected[1]=a;C(gh_heap_verify_membership(h->heap,expected,2,&unmatched,&bytes)==GH_MEM_OWNER);expected[1]=b;

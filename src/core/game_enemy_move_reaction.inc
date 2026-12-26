@@ -774,7 +774,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
             const gh_object_view *resource=&owner->resource;
             size_t offset=native_rear?0x236cu:0x540u;
             if(native_rear||owner->request.dependency_kind==0x20f)s->reaction_resource_offset=offset;
-            if(gh_r700_em0d_hurt_paid(&motion->b)){offset=0x9f0;s->reaction_resource_offset=offset;}
+            if(gh_r700_em0d_hurt_paid(&motion->b)){offset=gh_r700_em24_recovery_binding(&motion->b)?0x16a8u:0x9f0u;s->reaction_resource_offset=offset;}
             if(r103_arena_em0a(owner)){
                 if(!arena_md2_rear_dispatch(s))return stop(s,0x24e75c,GH_ACTOR_MOTION_UNSUPPORTED);
                 offset=0x9f0;
@@ -1452,7 +1452,9 @@ static int registered_r700_em0d_hurt(const gh_enemy202_move *s, const uint8_t *p
   if (c->active && !c->complete) {
     const unsigned row = s->reaction_resource_offset;
     const int rear = s->state1_phase == 30;
-    return (rear ? row == 0x9f0u : (s->state1_phase == 7 && (row == 0x9d0u || row == 0x9d8u))) &&
+    const int em24=gh_r700_em24_recovery_binding(&s->runtime.motion->b);
+    return (rear ? row == (em24?0x16a8u:0x9f0u) :
+            (s->state1_phase == 7 && (em24?row==0x1690u:(row==0x9d0u||row==0x9d8u)))) &&
            gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
                                                       0, 2, (rear ? 0x40u : 0u) | 2u * p[0x17c3], 1);
   }
@@ -1822,7 +1824,8 @@ resume_drop:
                 s->wait_resource=owner->resource.source;
             }
             uint32_t random=0;
-            if(!native_front_take&&(!devil||!triangle)&&gh_game_mt_next_0030f348(&init->random,&random))
+            if(!native_front_take&&!(triangle&&gh_r700_em24_recovery_binding(&motion->b))&&
+               (!devil||!triangle)&&gh_game_mt_next_0030f348(&init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* The MD4 selection is consumed even when +6EC overrides it.
              * 24C3C8 draws a second variant; 24DA80 fixes the pair to 784. */
@@ -1831,6 +1834,8 @@ resume_drop:
             /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
              * the fixed stronger pair without consuming a selection draw. */
             if(native_front_take)s->reaction_resource_offset=0x2364;
+            /*43E140 ->24DF84 is the fixed EM24 short hurt. No MT draw. */
+            else if(triangle&&gh_r700_em24_recovery_binding(&motion->b))s->reaction_resource_offset=0x1690;
             else if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
             /* 43DB54 -> 24C978 selects the two MD2 front reactions. */
             else if(escort_hit)s->reaction_resource_offset=(random&1u)?0x1688:0x1680;

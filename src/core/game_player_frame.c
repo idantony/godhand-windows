@@ -3626,6 +3626,7 @@ static int r203_grab_lender(const gh_player_frame_bindings*b)
 #include "game_player_frame_em79_hold.inc"
 #include "game_player_frame_em79_hold17.inc"
 #include "game_player_frame_r700_native10.inc"
+#include "game_player_frame_r700_em0f64.inc"
 static gh_player_frame_status hurt_boss_throw(gh_game_player_frame *s)
 {
  enum { PREPARE=1, PLACE, BIND, SCORE, CAMERA, SAMPLE, EXIT_CAMERA, ROTATE,
@@ -6277,6 +6278,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   uint32_t method,descriptor;
   const unsigned selector=p[0x2f5];
   const int em26_hold=selector==0xc&&r701_em26_player_lender(b)!=NULL;
+  const int em0f64=selector==0x1a&&r700_em0f64_player_lender(b)!=NULL;
   const int em79_hold=selector==0x13&&em79_hold_owner(b);
   const int em79_hold17=selector==0x11&&em79_hold_owner(b);
   const int native10=selector==0x10&&r700_player10_owner(b);
@@ -6290,7 +6292,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const int devil_grab=selector==0xd&&(b->work->room==0x100||
    (b->grab_attacker&&b->enemies&&w(p+0x694)&&
     gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
-  if (!em26_hold && selector != 0 && selector != 1 && selector != 2 && selector != 3 && selector != 4 && selector != 5 &&
+  if (!em0f64 && !em26_hold && selector != 0 && selector != 1 && selector != 2 && selector != 3 && selector != 4 && selector != 5 &&
       selector != 6 && selector != 8 && !em65_hold && !em42_hold && !em79_hold && !em25_far && !em79_hold17 && !native10 && !em56_hold && !r104_grab &&
       selector != 0xa && selector != 0xb && !devil_grab && !charge && !shield && selector != 0xf)
     return fail(s, 0x11a820, GH_PLAYER_FRAME_UNSUPPORTED);
@@ -6307,6 +6309,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
                             : selector == 5   ? 0x11b3e8
                             : selector == 6   ? 0x11b5f8
                             : selector == 8   ? 0x11baf8
+                            : em0f64         ? 0x1209a0
                             : em26_hold      ? 0x11c988
                             : r104_grab       ? 0x11bf20
                             : native10        ? 0x11da30
@@ -6340,6 +6343,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==15&&s->state_entry==0x11ecb0){const gh_player_frame_status z=hurt_r203_shield_0011ecb0(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11de30){const gh_player_frame_status z=hurt_em79_0011de30(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11da30){const gh_player_frame_status z=hurt_r700_native10_0011da30(s);if(z)return z;s->stage=16;}
+ if(s->stage==15&&s->state_entry==0x1209a0){const gh_player_frame_status z=hurt_r700_em0f64_001209a0(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11e748){const gh_player_frame_status z=hurt_em79_0011e748(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11f438){const gh_player_frame_status z=hurt_r702_far_0011f438(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x121798){const gh_player_frame_status z=hurt_em65_00121798(s);if(z)return z;s->stage=16;}
@@ -6853,9 +6857,11 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int em42_hold=em42_record&&!entry[0]&&entry[1]==em42_record[8]&&!mode&&entry[8]==0xff&&flags==7;
      const int em0a_grab=s->state_entry==0x11baf8&&p[0x2f6]==3&&
        entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&em0a_grab_impact_source(b);
-     const int r203_hold=s->state_entry==0x120bc0&&entry[0]==0x63&&entry[1]==0x3c&&
+     const int r203_hold=(s->state_entry==0x120bc0&&entry[0]==0x63&&entry[1]==0x3c&&
        entry[8]==0xff&&flags==1&&mode==UINT32_MAX&&b->model&&
-       b->model->root.bytes==b->player->view.bytes&&gh_actor_motion_bound_r203_hold(b->model->motion_owner);
+       b->model->root.bytes==b->player->view.bytes&&gh_actor_motion_bound_r203_hold(b->model->motion_owner))||
+       (s->state_entry==0x1209a0&&!entry[0]&&entry[1]==0x3a&&entry[8]==0xff&&flags==1&&
+        mode==UINT32_MAX&&b->model&&gh_r700_em0f64_player_bound(b->model->motion_owner));
      const int shield_hold=s->state_entry==0x11ecb0&&!entry[0]&&entry[1]==0x45&&entry[8]==0xff&&
        flags==7&&!mode&&b->model&&gh_r203_shield_hold_bound(b->model->motion_owner);
      const int boss_throw=b->work->room==0x103&&s->state_entry==0x11d4b0&&

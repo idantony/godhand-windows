@@ -17020,6 +17020,27 @@ static int r702_far_grab_lender(const gh_game_services *s, const gh_enemy_actor 
          live.enemy202 == enemy && live.model == m->b.model && live.actor == &enemy->entry.object;
 }
 #include "game_services_r701_em26_grab.inc"
+#include "../core/game_actor_motion_r700_em0f64.h"
+/*239FB4 is the sole arg9 issuer: retain the actual terminal104C C1. */
+static int r700_em0f64_catch(gh_game_services *s, const gh_enemy_actor *a, unsigned argument)
+{
+  if (argument != 9 || !a || a->stage != 13 || a->entry.b.init != s->b.init ||
+      !gh_r700_em0f64_lender(&a->entry, s->b.work) || u32(a->entry.object.view.bytes + 0x2f4) != 0x6400u)
+    return 0;
+  const gh_actor_motion *m = &a->motion.motion;
+  const gh_enemy202_move *c = a->entry.reaction_move;
+  gh_enemy_ems_live live = {0};
+  return c && c->enemy == a && c->pending_ai_pc == 0x239b88 && c->substate67_stage == 211 && m->bound &&
+         m->complete && m->sequence_valid && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+         gh_actor_motion_matches_enemy_call(&a->entry, m, 0, 0, 0) && !m->flags && m->blend_frames == 3 &&
+         m->motion.offset == u32(m->b.resource + 0x104c) &&
+         m->sequence_offset == u32(m->b.resource + 0x1050) && m->motion.frames == 36 &&
+         a->entry.object.view.bytes[0x436] == 1 && u32(a->entry.object.view.bytes + 0x430) == 0x420c0000u &&
+         m->sequence_time <= 35.0f && m->sequence_time > 35.0f - m->step_dt &&
+         !gh_enemy_ems_live_at(s->enemies, a->entry.handle, &live) && live.enemy202 == a &&
+         live.actor == &a->entry.object && live.model == m->b.model;
+}
+
 static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_actor *enemy,unsigned argument,uint32_t *frontier)
 {
  gh_game_services*s=context;
@@ -17147,13 +17168,14 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int shield=argument==15&&gh_r203_shield_catch(enemy)&&
      enemy->entry.b.init==s->b.init&&enemy->entry.b.work==s->b.work;
  const int charge=argument==10&&r203_charge_grab(s,enemy);
+ const int em0f64_grab=r700_em0f64_catch(s,enemy,argument);
  const int r202=enemy&&enemy->entry.b.work==s->b.work&&gh_actor_motion_r202_paired_lender(&enemy->entry.initialize.model.model)&&gh_actor_motion_bound_r202_grab(&enemy->motion.motion);
  const int r104=enemy&&gh_enemy203_is_r104_entry(&enemy->entry.request,s->b.work->room);
  if (!p || s->title_player.view.size < 0x1660 ||
      (s->b.work->room != 0x100 && !em27 && !r102_em00 && !east_em00 && !west_em00 && !owned_short &&
       !owned_escape && !long_grab && !arena && !arena_em03 && !em0a_grab && !boss_em14 && !boss_em15 &&
       !r104 && !r202 && !em42_grab && !em56_grab && !em79_grab && !em25_far && !charge && !shield &&
-      !em26_grab && !em65_grab && !native276_grab) ||
+      !em26_grab && !em65_grab && !native276_grab && !em0f64_grab) ||
      !enemy || enemy->entry.b.init != s->b.init || !enemy->entry.published ||
      (s->b.work->room == 0x100 && enemy->entry.request.entry_number == 31 && !west_stamp31)) {
    *frontier = 0x129718;
@@ -17185,6 +17207,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  else if(em42_grab)selector=0x19;
  /* 41CE10[10] -> 12983C, PL00 state 01/1B. */
  else if(charge)selector=0x1b;
+ else if(em0f64_grab)selector=0x1a;
  /* EM03's original 235968 passes argument 1 and selects player state 01/09. */
  else if(argument==1&&((r104&&dependency==0x250)||(r202&&dependency==0x251))&&!attacker[0x2f4]&&attacker[0x2f5]==0x4c&&
          !attacker[0x2f6]&&!attacker[0x2f7])selector=9;
@@ -17508,7 +17531,11 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
  const int r700_sink=request.bank==1&&!request.mode&&request.selector==-1&&
    gh_r700_sink_effect(model,r->actor,request.index,request.index==13?1u:5u);
  const int shield_hold=!request.bank&&request.index==0x45&&!request.mode&&r->actor==&s->title_player.view&&gh_r203_shield_hold_bound(model->motion_owner);
- const int r203_hold=request.bank==0x63&&request.index==0x3c&&request.mode==-1&&r->actor==&s->title_player.view&&gh_actor_motion_bound_r203_hold(model->motion_owner);
+ const int r203_hold =
+     (request.bank == 0x63 && request.index == 0x3c && request.mode == -1 &&
+      r->actor == &s->title_player.view && gh_actor_motion_bound_r203_hold(model->motion_owner)) ||
+     (!request.bank && request.index == 0x3a && request.mode == -1 && r->actor == &s->title_player.view &&
+      gh_r700_em0f64_player_bound(model->motion_owner));
  const int r202_hold=request.bank==0xa8&&request.index==0x19&&request.mode==-1&&
     r->actor==&s->title_player.view&&gh_actor_motion_bound_r202_pair(model->motion_owner);
  const int paired_hold = ((!request.bank&&(request.index==0x49||request.index==0x59||request.index==0x5a))||
@@ -19510,6 +19537,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
                 *Resolve that candidate before r701_em26_player_pair below
                 *authenticates its actual registered owner/resource/MD. */
                v->bytes[0x2f5] == 0xc ||
+               (v->bytes[0x2f5]==0x1a&&s->b.work->room==0x700) ||
                (v->bytes[0x2f5] == 0x10 && s->b.work->room == 0x700) ||
                ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
                v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
@@ -19651,6 +19679,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
      gh_r700_hold53_lender(&r700_native10_live.enemy202->entry, s->b.work);
  const int paired_grab=grab_attacker&&!grab_attacker_retired&&
     v->bytes[0x2f4]==1&&(r700_native10_pair||r803_shield_pair||(v->bytes[0x2f5]==0xc&&r701_em26_player_pair(s,grab_attacker))||
+      (v->bytes[0x2f5]==0x1a&&s->b.work->room==0x700)||
       r702_far_pair||v->bytes[0x2f5]==8||
       ((v->bytes[0x2f5]==0x13||v->bytes[0x2f5]==0x11)&&s->b.work->room==0x804&&grab_attacker->size>=0x186c&&
        u32(grab_attacker->bytes+0x564)==0x279u)||
@@ -20832,8 +20861,9 @@ gh_game_services_status gh_game_services_default_room_work_owners(const gh_game_
 {
  if(!s||!out||!s->b.assets||!s->b.assets->heap)return GH_SERVICES_ARGUMENT;
  memset(out,0,sizeof(*out)*GH_DEFAULT_ROOM_WORK_COUNT);
- const gh_r207_allocation owners[GH_DEFAULT_ROOM_WORK_COUNT]={s->r100.work,s->r101_work,s->r103_work,s->r104_work,s->r200_work};
+ const gh_r207_allocation owners[GH_DEFAULT_ROOM_WORK_COUNT]={s->r100.work,s->r101_work,s->r103_work,s->r104_work,s->r200_work,s->r102.work};
  if((s->r100.work.pointer&&s->r100.heap!=s->b.assets->heap)||
+    (s->r102.work.pointer&&s->r102.heap!=s->b.assets->heap)||
     !gh_default_room_work_valid(s->b.assets->heap,owners))return GH_SERVICES_ASSET;
  memcpy(out,owners,sizeof(owners));return GH_SERVICES_OK;
 }

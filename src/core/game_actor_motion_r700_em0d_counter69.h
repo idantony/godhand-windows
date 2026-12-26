@@ -5,7 +5,7 @@
  * variant-zero recovery keeps the paid ledger. Both use the same ownMD1. */
 static inline int gh_r700_em0d_counter_receipt(const gh_actor_motion_bindings *b)
 {
-  if (!gh_r700_em0d25_owner(b))
+  if (!gh_r700_em0d25_owner(b) && !gh_r700_em24_recovery_binding(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned hp = p[0x54a] | (unsigned)p[0x54b] << 8, before = gh_em0d_hurt_word(p + 0x17ac);
@@ -29,6 +29,13 @@ static inline unsigned gh_r700_em0d_counter_row(const gh_actor_motion *m)
   const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
   if (m->flags != 2u * p[0x17c3])
     return 0;
+  if (gh_r700_em24_recovery_binding(&m->b)) {
+    const unsigned row = m->blend_frames == 3 ? 0x17d8u : m->blend_frames == 10 ? 0x17e8u : 0;
+    return row && m->motion.offset == gh_em0d_hurt_word(r + row) &&
+                   m->sequence_offset == gh_em0d_hurt_word(r + row + 4)
+               ? row
+               : 0;
+  }
   if (m->blend_frames == 3 && m->motion.offset == gh_em0d_hurt_word(r + 0xb74) &&
       m->sequence_offset == gh_em0d_hurt_word(r + 0xb78))
     return 0xb74;
@@ -46,8 +53,9 @@ static inline int gh_r700_em0d_counter_parameters(const gh_actor_motion_bindings
   if ((gh_em0d_hurt_word(p + 0x2f4) & 65535u) != 0x6900u || p[0x2f6] > 3 || p[0x2f7] > 1 ||
       flags != 2u * p[0x17c3])
     return 0;
-  const unsigned row = p[0x2f6] >= 2 ? 0xb7cu : 0xb74u;
-  return blend == (row == 0xb74 ? 3u : 10u) && mo == gh_em0d_hurt_word(r + row) &&
+  const int em24=gh_r700_em24_recovery_binding(b);
+  const unsigned row = p[0x2f6] >= 2 ? (em24?0x17e8u:0xb7cu) : (em24?0x17d8u:0xb74u);
+  return blend == (p[0x2f6] >= 2 ? 10u : 3u) && mo == gh_em0d_hurt_word(r + row) &&
          se == gh_em0d_hurt_word(r + row + 4);
 }
 #endif

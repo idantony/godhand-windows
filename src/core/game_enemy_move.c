@@ -1176,7 +1176,14 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     const gh_enemy_entry *entry=r->entry;
     const gh_boot_work *work=entry->b.work;
     const int em0a=r103_arena_em0a(entry)||registered_md2_stun_context_owner(s);
-    const int boss=registered_arena_boss_owner(s,p);
+    /* 44D430[276-205] selects 2DD168. Offer the same 2DD270 action
+     * as the arena bosses while EM76's paid stun timer is live. */
+    const int native276 =
+        s->enemy && entry == &s->enemy->entry && r->motion == &s->enemy->motion.motion &&
+        entry->object.view.bytes == p && positive_hp(p) && number(word(p + 0x17cc)) > 0 &&
+        gh_r700_native19_paid(p) && gh_late_take_profile(r->motion->b.model) &&
+        gh_effect_registered_native276_stun_owner(r->motion->b.model, &entry->object.view);
+    const int boss = native276 || registered_arena_boss_owner(s, p);
     const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
     const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
     /* 44D4B8 -> 2DD17C tests 621 for both 227 placements. */
@@ -1655,7 +1662,10 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const int em26 = actor->motion && actor->motion == s->runtime.motion &&
                              gh_effect_registered_em26_stun_owner(&actor->entry->initialize.model.model,
                                                                   &actor->entry->object.view);
-            if (!em26 && !transformed && !md2 && !arena && !boss && !card && !side &&
+            const int native276 = actor->motion && actor->motion == s->runtime.motion &&
+                                  gh_effect_registered_native276_stun_owner(
+                                      &actor->entry->initialize.model.model, &actor->entry->object.view);
+            if (!native276 && !em26 && !transformed && !md2 && !arena && !boss && !card && !side &&
                 !registered_r102_em03 && !registered_r102_area11_stun_owner(s, p) &&
                 !r101_arena_em27(work, p) &&
                 (work->room != 0x102 || word(p + 0x564) != 0x200 || half(p + 0x640) != 0x10 || p[0x1650]))
@@ -1669,6 +1679,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             if(timer>0){
                 if(!pending->active||pending->complete){
                     if((transformed?gh_effect_create_registered_transform_stun_part4_00306900(pending,view,bindings.model):
+                       native276?gh_effect_create_registered_native276_stun_part4_00306900(pending,view,bindings.model):
                        em26?gh_effect_create_registered_em26_stun_part4_00306900(pending,view,bindings.model):
                        card?gh_effect_create_registered_card_stun_part4_00306900(pending,view,bindings.model):
                        md2?gh_effect_create_registered_em0a_stun_part4_00306900(pending,view,bindings.model):
@@ -11803,6 +11814,7 @@ static int wave_counter_entry(const gh_enemy202_move *,const uint8_t *,unsigned,
 
 static int default_deflect_window(const gh_actor_motion *,const uint8_t *);
 
+#include "game_enemy_move_r102_refunded_attack_evade.inc"
 static int unarmed_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
 {
     const unsigned power=word(p+0x17b4);
@@ -11819,6 +11831,7 @@ static int unarmed_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
      * Both refund HP and retain the very same front recoil and Take.
      * Only the selected 0A00 seeks five frames into the rear evade. */
     if(power==12){
+        if(r102_refunded_attack_evade_predecessor(s,p))return 1;
         /* Give12 also reaches 432010[6] -> 20CE78 after 20D398
          * declines. 20CEE8's successful roll restores HP and selects
          * 0A00 while the long 21A538 step still owns 19C/1A0.
@@ -11996,10 +12009,11 @@ static int registered_r700_em0d_counter69(const gh_enemy202_move *s, const uint8
     return 0;
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (c->active && !c->complete) {
-    const unsigned row = p[0x2f6] >= 2 ? 0xb7cu : 0xb74u;
+    const int em24=gh_r700_em24_recovery_binding(&s->runtime.motion->b);
+    const unsigned row=p[0x2f6]>=2?(em24?0x17e8u:0xb7cu):(em24?0x17d8u:0xb74u);
     return s->substate67_stage == 101 &&
            gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row, row + 4,
-                                                      0, row == 0xb74 ? 3 : 10, 2u * p[0x17c3], 1);
+                                                      0, p[0x2f6] >= 2 ? 10 : 3, 2u * p[0x17c3], 1);
   }
   if (invalid_registered_motion_witness(s))
     return 0;
@@ -12104,6 +12118,9 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         size_t offset=boss?(p[0x2f6]?0x1b88:0x1b80):
             (em0a||arena_em0a)?(p[0x2f6]?0xb7c:0xb74):
             (p[0x2f6]?0x3a4:((dependency==0x200||arena_em27||exchanged_counter)?0x39c:0x7c4));
+        /*43A640[224-202]->23B11C;43A840[224-205]->23B524.
+         * The original EM24 owns17D8/17E8, not MD2'sB74/B7C. */
+        if(gh_r700_em24_recovery_binding(&motion->b))offset=p[0x2f6]?0x17e8u:0x17d8u;
         if(registered_counter)offset=p[0x2f6]?0x3a4:(dependency<=0x201?0x39c:0x7c4);
         if(devil)offset=p[0x2f6]?0x1d58:0x1d50;
         if(r104)offset=p[0x2f6]?0x1a20:0x1a18;
@@ -15688,6 +15705,7 @@ static gh_actor_motion_status turn_formation_target_002a7498(gh_enemy202_move *s
 static gh_actor_motion_status grab_reach_00270db0(gh_enemy202_move *s,uint8_t *p,int *reached);
 
 #include "game_enemy_move_em0f_throw.inc"
+#include "game_enemy_move_r700_em0f64.inc"
 /* EM02 selector18 binds its own kick/capture clip and original Give 4A. */
 static gh_actor_motion_status advance_formation_em02_00223470(gh_enemy202_move *s,uint8_t *p)
 {
@@ -17358,6 +17376,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x2373b0)return advance_r804_hold54_002373b0(s,p);
     if(s->pending_ai_pc==0x237078)return advance_r700_hold53_00237078(s,p);
     if(s->pending_ai_pc==0x237ab0)return advance_r804_hold56_00237ab0(s,p);
+    if(s->pending_ai_pc==0x23a010)return advance_r700_em0f64_0023a010(s,p);
     if(s->pending_ai_pc==0x2367c0)return advance_em0f_hold_002367c0(s,p);
     if(s->pending_ai_pc==0x2363e8)return advance_substate4e_002363e8(s,p);
     if(s->pending_ai_pc==0x224090)return advance_charge_00224090(s,p);

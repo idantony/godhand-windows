@@ -723,7 +723,8 @@ static int r700_em0d_melee19_receiver(const gh_enemy_actor *enemy)
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = enemy->entry.object.view.bytes;
-  return gh_r700_em0d25_owner(&m->b) && gh_r702_md2_binding(&m->b) &&
+  return ((gh_r700_em0d25_owner(&m->b) && gh_r702_md2_binding(&m->b)) ||
+          gh_r700_em24_recovery_binding(&m->b)) &&
          m->b.model == &enemy->entry.initialize.model.model && m->b.model->motion_owner == m &&
          owned_reaction_invocation_flags(enemy, 0x42u) && !m->start_frame_bits && p[0x17c3] <= 1 &&
          !word(p + 0x700) && !word(p + 0x704) && !enemy->timers.held && !enemy->timers.loose &&
@@ -1239,7 +1240,11 @@ static int gh_r702_wake2a_packet(const gh_enemy_actor *enemy, const gh_title_pla
   if (!enemy || !player || !gh_r702_plain_binding(&enemy->motion.motion.b) || !gh_r702_19_receiver(enemy))
     return 0;
   const gh_hitarea_object *b = &enemy->hitareas.units[0];
-  return registered_player_take(enemy, b, player, 0x21e) && wake_kick_packet(player, b, 0x01010401u) &&
+  /* Both 11B280 directions publish the same two Give2A packets. */
+  if (!registered_player_take(enemy, b, player, 0x21e) || !player->bytes || player->size <= 0x1684)
+    return 0;
+  const uint32_t wake = word(player->bytes + 0x2f4);
+  return (wake == 0x00010401u || wake == 0x01010401u) && wake_kick_packet(player, b, wake) &&
          word(player->bytes + 0x15f4) == 0x20u && word(player->bytes + 0x5e8) == 37;
 }
 static int gh_r702_wake2a_post(const gh_enemy_actor *enemy, const gh_title_player_view *player)
@@ -1311,7 +1316,8 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
      * Preserve the existing original D140 task continuation, including
      * both threshold/facing draws and any suspended274238 sound. */
     if (wave0d && (rank != 1 || p[0x17bc] || p[0x17ba] || p[0x17b9] != 2 || p[0x17bb] != 1 ||
-                   p[0x17bd] != 2 || !isfinite(number(p + 0x760)) || !isfinite(number(p + 0x5a8))))
+                   p[0x17bd] != (gh_r700_em24_recovery_binding(&m->b)?1u:2u) ||
+                   !isfinite(number(p + 0x760)) || !isfinite(number(p + 0x5a8))))
       return stop(frontier, 0x20d140);
     const int wave26 = r700_em26_melee19_receiver(enemy);
     /* Native CAC8(+17BC), D398(+17BA) and D140(+17BB) use

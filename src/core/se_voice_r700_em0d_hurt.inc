@@ -10,7 +10,7 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!m || !e || !gh_r700_em0d25_owner(&m->b) || m->b.model != model || !v->source_owner ||
+  if (!m || !e || (!gh_r700_em0d25_owner(&m->b) && !gh_r700_em24_recovery_binding(&m->b)) || m->b.model != model || !v->source_owner ||
       v->part_index != -1 || v->requested_bank != v->info.bank)
     return 0;
   const unsigned bank = v->info.bank > 0, base = (uint16_t)v->requested_program,
@@ -34,13 +34,33 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
   uint64_t hash = UINT64_C(0xcbf29ce484222325);
   for (unsigned i = 4; i < 48; i++)
     hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const int em24 = gh_r700_em24_recovery_binding(&m->b);
+  static const struct {
+    unsigned program;
+    uint64_t hash;
+    uint32_t pcm[4];
+  } em24_local[] = {{0, UINT64_C(0x0bd908adf639f13b), {0x4f40, 0x2b11, 0x5fcb80ff, 0}},
+                    {1, UINT64_C(0x60a3d01892475785), {0x55f0, 0x2b11, 0x5fcb80ff, 0}},
+                    {2, UINT64_C(0x3b493f613d56f53e), {0x5cc0, 0x2b11, 0x5fcb80ff, 0}},
+                    {17, UINT64_C(0xfc5ca9fd8fc7e6db), {0x4f40, 0x2b11, 0x5fcb80ff, 0}}};
+  const uint32_t *expected_pcm = NULL;
+  uint64_t expected_hash = 0;
+  if (em24 && bank)
+    for (unsigned j = 0; j < sizeof(em24_local) / sizeof(*em24_local); ++j)
+      if (em24_local[j].program == selected) {
+        expected_hash = em24_local[j].hash;
+        expected_pcm = em24_local[j].pcm;
+      }
+  if (em24 && bank && !expected_pcm)
+    return 0;
   unsigned i;
   for (i = 0; i < sizeof(profiles) / sizeof(*profiles); i++)
-    if (profiles[i].bank == bank && profiles[i].program == selected && profiles[i].hash == hash)
+    if (profiles[i].bank == bank && profiles[i].program == selected &&
+        (em24&&bank?expected_hash:profiles[i].hash) == hash)
       break;
   if (i == sizeof(profiles) / sizeof(*profiles) ||
       w(v->descriptor) != (selected << 16 | (uint16_t)v->info.bank) ||
-      (sample && memcmp(sample, profiles[i].pcm, 16)))
+      (sample && memcmp(sample, em24&&bank?expected_pcm:profiles[i].pcm, 16)))
     return 0;
   /* A signed PCM/source receipt, once minted, outlives the current hurt
   * C1 and HP ledger. Existing source epoch, age and detach consumers apply. */
@@ -66,6 +86,8 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
     uint16_t row;
     uint8_t index, frame;
   } records[] = {
+      {0x1690,0,20},{0x1690,1,30},{0x1690,2,42},{0x1690,3,51},
+      {0x16a8,0,15},{0x16a8,1,23},{0x16a8,2,35},
       {0x9d0, 0, 15}, {0x9d0, 1, 24}, {0x9d0, 2, 31}, {0x9d0, 3, 57}, {0x9d0, 4, 76}, {0x9d0, 5, 88},
       {0x9d8, 0, 12}, {0x9d8, 1, 19}, {0x9d8, 2, 29}, {0x9d8, 3, 35}, {0x9d8, 4, 50}, {0x9d8, 5, 67},
       {0x9d8, 6, 84}, {0x9f0, 0, 7},  {0x9f0, 1, 16}, {0x9f0, 2, 24}, {0x9f0, 3, 30},  {0x9f0,4,38},

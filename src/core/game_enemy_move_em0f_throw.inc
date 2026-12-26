@@ -638,7 +638,11 @@ static gh_actor_motion_status advance_em0f_substate63_00239b88(gh_enemy202_move 
     }
     if(s->substate67_stage==GRAB){
         if(!s->player_grab)return stop(s,0x129718,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_enemy202_move *previous=enemy->entry.reaction_move;
+        if(previous&&previous!=s)return stop(s,0x129718,GH_ACTOR_MOTION_BUSY);
+        enemy->entry.reaction_move=s;
         const gh_actor_motion_status status=s->player_grab(s->player_grab_context,enemy,9,&pc);
+        enemy->entry.reaction_move=previous;
         if(status)return stop(s,pc?pc:0x129718,status);
         s->substate67_stage=5;
     }

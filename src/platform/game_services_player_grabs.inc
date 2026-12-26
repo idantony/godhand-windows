@@ -170,6 +170,7 @@ static int registered_short_grab_owner(const gh_game_services *s,const gh_enemy_
      &enemy->entry.initialize.model.model);
 }
 
+#include "../core/game_actor_motion_r700_em0f64.h"
 #include "../core/game_actor_motion_r203_shield_hold.h"
 #include "../core/game_actor_motion_em42_hold.h"
 static int player_motion_request_matches(gh_game_services*s,const gh_player_motion_request*r){
@@ -181,6 +182,21 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
  if(!p||!s->player_grab_attacker||
     gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&live))return 0;
  const unsigned selector=p[0x2f5],phase=p[0x2f6];
+ if (selector == 0x1a && p[0x2f4] == 1 && !p[0x2f7] && live.enemy202) {
+   const gh_enemy_entry *e = &live.enemy202->entry;
+   gh_actor_motion_bindings pair = {.model = r->model,
+                                    .work = r->work,
+                                    .resource = r->resource,
+                                    .resource_bytes = r->resource_bytes,
+                                    .borrowed_resource_owner = live.model,
+                                    .borrowed_resource_entry = e,
+                                    .borrowed_resource_pools = e->b.pools,
+                                    .borrowed_resource_handle = e->handle};
+   return e->b.init == s->b.init && live.actor == &e->object && e->handle == s->player_grab_attacker &&
+          r->release_previous_sequence == 1 &&
+          gh_r700_em0f64_player_parameters(&pair, r->motion_offset, r->sequence_candidate_offset,
+                                           r->start_frame_bits, r->blend_frames, r->flags);
+ }
  if (selector == 0xc && p[0x2f4] == 1 && !p[0x2f7] && live.enemy202) {
    const gh_enemy_entry *e = &live.enemy202->entry;
    gh_actor_motion_bindings pair = {.model = r->model,

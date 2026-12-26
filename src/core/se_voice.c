@@ -3288,6 +3288,10 @@ static int registered_core_counter_owner(const struct voice *v)
  const gh_actor_model *model=v->model;
  if(gh_enemy_entry_model_is_default_counter(model))return 1;
  const gh_actor_motion *front = model ? model->motion_owner : NULL;
+ if (front && front->b.model == model &&
+     (gh_r700_em0d25_owner(&front->b) || gh_r700_em24_recovery_binding(&front->b)))
+   return v->registered_core_counter ||
+          gh_enemy_r700_md1_counter_sound_request(model, (const gh_motion_sound_request *)v->request_key);
  if (front && gh_r803_em2c_take19_binding(&front->b) && front->b.model == model &&
      !front->start_frame_bits && front->blend_frames == 2 && front->flags == 2 &&
      gh_actor_motion_matches_enemy_call(model->enemy_entry, front, 2, 1, 0) &&
@@ -8440,7 +8444,12 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(p+8)!=0x55u||w(p+12)!=0x00210000u))return PCM_UNSUPPORTED();
  const int r804_hold17_language=candidate->r804_player17_entry&&candidate->requested_program==0xd1&&
     r804_player17_sound_live(candidate,candidate->finite_resource,candidate->finite_resource_bytes);
- const int hurt_program_nine=program==9&&(boss_throw||boss_deflect_reaction||devil_hold_voice||r804_hold17_language);
+ const int r700_em0f1a_language =
+     candidate->em0f_player0c_entry && candidate->requested_program == 0xd1 &&
+     gh_r700_em0f64_lender(candidate->em0f_player0c_entry, candidate->model->work) &&
+     em0f_player0c_sound_live(candidate, candidate->finite_resource, candidate->finite_resource_bytes);
+ const int hurt_program_nine = program == 9 && (boss_throw || boss_deflect_reaction || devil_hold_voice ||
+                                                r804_hold17_language || r700_em0f1a_language);
  const int hurt_program_six=program==6&&candidate->part_index==-1&&candidate->model&&
     candidate->model->root.bytes&&candidate->model->root.size>=0x300&&
     (heat_activation||boss_throw||h(candidate->model->root.bytes+0x2f4)==0x0b01||
@@ -9446,7 +9455,13 @@ static int core_critical_sequence(const struct voice *v)
                          model->enemy_entry && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
                          w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
                          w(actor + 0x17a4) >= 20 && w(actor + 0x17a8) >= 20;
- return (r501_launch || r803_em2c_launch || r802_launch || r803_shield_launch || late_launch ||
+ /* 271D5C uses the same CORE critical cue for a lethal EM25 Take2E.
+  * Retain the original power-ten ledger and its registered DAT. */
+ const int r702_fall = model->work->room == 0x702 && state == 2 && !h(actor + 0x2f6) &&
+                       model->motion_owner && model->motion_owner->b.model == model &&
+                       gh_r702_em25_binding(&model->motion_owner->b) && model->enemy_entry &&
+                       gh_enemy_r702_body_retained((const gh_enemy_actor *)model->enemy_entry);
+ return (r702_fall || r501_launch || r803_em2c_launch || r802_launch || r803_shield_launch || late_launch ||
          registered_critical_live(v) || registered_room363_critical(v) ||
          registered_amplified_recipient_voice(v) || registered_amplified || transform_amplified ||
          room_actor || arena || r104 || r200 || r100_devil_scenery_voice_actor(v) ||

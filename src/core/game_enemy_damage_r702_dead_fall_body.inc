@@ -105,7 +105,8 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
      * receiver only refreshes the contact timer; its old saturated HP
      * debit and original death C1 must not be replayed or overwritten. */
     if (!a || (gh_r802_take19_binding(&m->b)
-                   ? (!gh_r802_take19_binding(&a->b) || word(body->bytes + 0x4c) != 10)
+                   ? (!gh_r802_take19_binding(&a->b) ||
+                      (word(body->bytes + 0x4c) != 10 && !gh_r702_19_bound_wall(a)))
                    : (!gh_r803_native_take19_binding(&a->b) && !gh_r803_em1c_take19_binding(&a->b) &&
                       (!gh_r501_em17_resource(&a->b) && !gh_r600_reinforcement_resource(&a->b)))))
       return 0;
@@ -118,9 +119,10 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
      * original wall task has already cleared its Give5 descriptor, but
      * the receiver's published Take still owns the previous power1.
      * The zero-HP branch only refreshes17CA; never replay its HP debit. */
-    const int retired_r803_wall =
+    const int retired_wall =
         give->bytes && give->size >= 0x50 &&
-        (gh_r803_native_take19_binding(&a->b) || gh_r803_em1c_take19_binding(&a->b) ||
+        ((gh_r802_take19_binding(&m->b) && gh_r802_take19_binding(&a->b)) ||
+         gh_r803_native_take19_binding(&a->b) || gh_r803_em1c_take19_binding(&a->b) ||
          (gh_r501_em17_resource(&a->b)||gh_r600_reinforcement_resource(&a->b))) &&
         source->bytes && source->size >= 0x17b8 && word(source->bytes + 0x2f4) == 0x50401u &&
         !half(source->bytes + 0x54a) && gh_r702_19_bound_wall(a) &&
@@ -144,10 +146,20 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
         gh_r702_19_bound_recoil(a) &&
         (gh_enemy_late_boss_19_retained(from, player) || gh_enemy_r702_body_retained(from)) &&
         word(body->bytes + 0x4c) == 10 && !word(give->bytes + 0x44) && !word(give->bytes + 0x4c);
+    /* A 0401:3 sender has replaced its airborne Give5 (mode 0,
+     * power 10) with the wall Give5 (mode 4, power 1). The dead target
+     * still owns the contact published before that actor's Move. */
+    const int r802_wall_reissued =
+        gh_r802_take19_binding(&a->b) && gh_r802_take19_binding(&m->b) && give->bytes &&
+        give->size >= 0x50 && source->bytes && source->size >= 0x17b8 &&
+        half(source->bytes + 0x2f4) == 0x401 && source->bytes[0x2f6] == 3 && !half(source->bytes + 0x54a) &&
+        gh_r702_19_bound_wall(a) && gh_enemy_late_boss_19_retained(from, player) &&
+        word(body->bytes + 0x4c) == 10 && word(give->bytes + 0x44) == 0x002e0000u &&
+        word(give->bytes + 0x4c) == 1;
     if (!give->bytes || give->size < 0x50 || give->fallback || give->group != 1 ||
         give->state != body->state || gh_hitarea_object_actor(give, &giver) || giver != source ||
         word(give->bytes + 0x40) != UINT32_MAX ||
-        (!retired_r803_wall && !retired_r600_landing && (word(give->bytes + 0x44) != 0x002e0000u ||
+        (!retired_wall && !retired_r600_landing && !r802_wall_reissued && (word(give->bytes + 0x44) != 0x002e0000u ||
          word(give->bytes + 0x4c) != word(body->bytes + 0x4c))))
       return 0;
   }

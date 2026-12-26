@@ -2626,6 +2626,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_r607_lighter.h"
 #include "game_actor_motion_r603_attack.h"
 #include "game_actor_motion_r701_em26_pair.h"
+#include "game_actor_motion_r700_em0f64.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
 #include "game_actor_motion_em1f_clone.h"
@@ -2777,6 +2778,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      b->model->root.size >= GH_TITLE_PLAYER_BYTES && !b->model->enemy_entry &&
      (rd(b->model->root.bytes + 0x2f4) & 65535u) == 0xc01u)
    return gh_r701_em26_pair_parameters(b, motion, candidate, start, blend, flags);
+ if(gh_r700_em0f64_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_em0f64_player_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r701_em26_pair_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if(gh_em1f_clone_initial_parameters(b,motion,candidate,start,blend,flags))return 1;

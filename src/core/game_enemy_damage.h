@@ -59,6 +59,7 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
  * This does not abort a shared sound owner or roll back the executed prefix.
  * An unfinished call leaves a native abort barrier until owner teardown. */
 gh_actor_motion_status gh_enemy_d140_cancel_native(gh_enemy_actor *,uint32_t *frontier);
+int gh_enemy_r700_md1_counter_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 
 typedef struct {
     gh_enemy202_impact_request impact;
