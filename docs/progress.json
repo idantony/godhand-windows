@@ -1,5 +1,47 @@
 {
   "schema_version": 1,
+  "rematch_and_cards": {
+    "date": "2026-12-27",
+    "source": "369205b29cfe102005901d8944b36389a16aac0e",
+    "scope": "Assisted R103 rematch and R101 side arena on private instrumented builds. The existing full-suite milestone below uses an earlier source.",
+    "focused_native_checks": 95,
+    "focused_native_steps": 679,
+    "audio_transport_tests": 3,
+    "windows_r103_rematch": {
+      "reinforcements_defeated": 6,
+      "bosses_defeated": 2,
+      "return_enabled": 5474,
+      "selected_frames": true,
+      "matched_states": 4790,
+      "game_visible_sound_waits_matched": 13,
+      "device_polls_different": 12,
+      "strict_audio_match": false
+    },
+    "cpu_route": {
+      "assists": [
+        "scripted controller",
+        "player protection",
+        "positioning",
+        "enemy HP reduction"
+      ],
+      "r102_return": 12568,
+      "r101_return": 12814,
+      "card_pickups": [
+        12968,
+        13182
+      ],
+      "arena": 13294,
+      "stop_update": 14724,
+      "stop": "third-wave grab",
+      "third_card_verified": false
+    },
+    "comparison": {
+      "controller_samples": 1859,
+      "matching_enemy_records": 6465,
+      "random_cursor_differences": 1,
+      "exact": false
+    }
+  },
   "current_milestone": {
     "date": "2026-12-27",
     "native_receipt_created_utc": "2026-12-26T21:30:26.680465+00:00",

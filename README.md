@@ -12,6 +12,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**An assisted Windows replay cleared the R103 rematch.** The player defeated
+six reinforcements and both bosses. A longer CPU replay continued through
+R102, collected two key cards in R101 and reached the third wave in the
+side arena. [Test conditions and remaining gaps](docs/PROGRESS.md#rematch-and-cards)
+
 **The player defeated two R102 enemies without health or position edits.**
 A separate assisted Windows run finished the two final fights with 10
 and 20 hits, wrote a clear save and returned to R100. Across 14,368
@@ -761,6 +766,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 辅助测试已打完 R103 重试战的六名增援和两名首领。**
+较长的 CPU 回放继续经过 R102，回到 R101 拾取两张钥匙卡，进入侧门并触发第三波增援。
+[测试条件与尚未通过的部分](docs/PROGRESS.md#rematch-and-cards)
 
 **R102 的手柄输入测试已在不改血量和位置的情况下击败两名敌人。**
 另一次 Windows 辅助测试用 10 次和 20 次命中打完两场末战，写入通关档并返回 R100。

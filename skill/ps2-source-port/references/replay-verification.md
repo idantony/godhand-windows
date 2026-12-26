@@ -1948,3 +1948,31 @@ before the static archive. Keep the test and its outputs isolated.
 Rebuild all affected dependents when headers or layouts change. Repeat
 the test under the project's normal optimization settings before
 accepting the change. Record the two build modes separately.
+
+## Verify a shorter room replay
+
+Capture an ordinary room entry and the original room records read on
+return. Keep the input clock, object handles and random state aligned.
+Restore the game through its normal initialization. Log any assist that
+moves the player or lowers HP. Leave the final strike, spawn, drop,
+pickup, inventory write and exit check to the original gameplay code.
+
+Compare the same input on both the short run and the long route. Check
+the roster, enemy state, item identities, carried count and next transition.
+Use the long run to establish progression if even one random cursor differs.
+Record the first differing update and when the streams agree again.
+A shorter replay can still help diagnose a failure that repeats on both runs.
+
+For a repeated failure, save the caller, action, phase, motion and sequence
+offsets, release flag, previous HP and paid damage in the run receipt.
+Group failures by the earliest failed check. Compare an ordinary hit,
+a lethal hit and an interrupted action where the previous animation is
+still playing. Keep asynchronous sound or particle ownership tied to the
+resource confirmed at creation.
+
+When an isolated native test fails, verify which writes the original
+function already performed at that point. Assert those effects and restore
+the fixture before the next negative case. For collision deactivation,
+check the linked shape and its object separately. When relinking a single
+test, find its exact object path in the recorded linker arguments. Other
+objects can appear between it and the static library.

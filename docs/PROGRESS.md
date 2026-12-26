@@ -5,6 +5,54 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="rematch-and-cards"></a>
+## R103 rematch and two R101 key cards / 双首领重试战与两张钥匙卡
+
+**Windows.** After a defeat and retry, the test positioned the player,
+protected their HP and lowered enemy HP. Recorded attacks defeated six
+reinforcements and both bosses. The return jump became available at update
+5,474. Delaying an attack by six updates in a separate CPU replay changed
+the hit from six damage to three. The return jump still opened, at 5,446.
+
+**Windows 实测。** 战败重试后，测试脚本辅助定位、保护玩家并调低敌人血量。
+回放按键击败了六名增援和两名首领，第 5,474 次更新开放返回通道。
+另一次 CPU 测试把攻击推迟六次更新，命中伤害从 6 变为 3，返回通道在第 5,446 次更新开放。
+
+The Direct3D test drew selected frames. The 4,790 recorded gameplay states
+from updates 717–5,506 matched the CPU run. The game observed the same
+13 sound waits. Device completion differed on 12 polls, so strict audio
+comparison failed. This check covers gameplay timing only.
+
+Direct3D 测试只绘制选定帧。第 717–5,506 次更新共 4,790 条游戏状态与 CPU 回放一致。
+游戏逻辑观察到的 13 次声音等待结果相同。设备实际完成状态有 12 次不同，严格音频比对未通过。
+
+**Longer CPU replay.** A separate run from R102 used controller input for
+the first two defeats, then enabled assistance. It replayed the rematch,
+returned to R102 at 12,568 and entered R101 at 12,814. The game spawned
+and awarded both cards from enemy drops. The test moved the player into
+pickup range and used the normal door action. It stopped during a third-wave
+grab at 14,724. The third card and onward travel through the three-card gate
+remain unverified on this route.
+
+**较长的 CPU 回放。** 另一次测试从 R102 开始，纯按键击败两名敌人后开启辅助。
+重试战结束后，第 12,568 次更新回到 R102，第 12,814 次更新进入 R101。
+游戏处理两名敌人掉卡和拾取入账，测试脚本把角色移入拾取范围并按键进门。
+第 14,724 次更新停在第三波敌人的抓取动作。该路线还没有验证第三张卡和三卡开门。
+
+| R101 event / R101 事件 | Long replay update / 长回放更新序号 |
+| --- | ---: |
+| First pickup / 首张入账 | 12,968 |
+| Second pickup / 第二张入账 | 13,182 |
+| Side arena entered / 进入侧门 | 13,294 |
+
+A shorter CPU replay matched all 1,859 controller samples and 6,465 enemy
+records up to the grab. One random-number cursor differed by three on the
+first update after control resumed. It agreed on the next update. We use
+the long run to check progression.
+
+短回放与长回放在抓取前的 1,859 次输入、6,465 条敌人记录均一致。恢复操作后第一次
+更新的随机数游标相差 3，下一次更新恢复一致。流程进度以长回放为准。
+
 <a id="extended-fights"></a>
 ## Longer boss fights and opening combat / 延长末战与首关实测
 
