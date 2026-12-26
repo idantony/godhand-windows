@@ -661,6 +661,11 @@ int main(int argc,char **argv)
     gh_r100_init room_runtime={0};
     CHECK(!gh_heap_allocate(heap,12,16,&room_runtime.work));
     room_runtime.heap=heap;
+    /* The live counter task normally publishes both the count and work[5].
+       This isolated scenario drives these two inputs itself. */
+    uint8_t *counter_work = room_runtime.work.pointer;
+    counter_work[5] = 0;
+    room_runtime.known_work_bytes |= 15u | (1u << 5);
     uint32_t baseline_count=7;
     memcpy(room_runtime.work.pointer,&baseline_count,4);
     gh_task_record32 records[16]={0};
@@ -853,6 +858,11 @@ int main(int argc,char **argv)
     CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status==GH_TASK_OK&&
           !tasks.tasks[7].status&&!tasks.tasks[7].battle_stage&&!checkpoint_calls);
     memcpy(room.active+0x1610,&need,4);
+    counter_work[5] = 1;
+    CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status == GH_TASK_OK && !tasks.tasks[7].status &&
+          !tasks.tasks[7].battle_stage && !tasks.tasks[7].battle_spawn_index && !checkpoint_calls &&
+          word(room.active + 4) == primed_flags && word(room_runtime.work.pointer) == 9);
+    counter_work[5] = 0;
     CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status==GH_TASK_OK);
     fprintf(stderr,"REL1BD0 stage%u spawn%u status%u frontier%08x checkpoint%u\n",
         tasks.tasks[7].battle_stage,tasks.tasks[7].battle_spawn_index,tasks.tasks[7].status,
