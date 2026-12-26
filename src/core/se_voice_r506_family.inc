@@ -68,7 +68,10 @@ static int r506_family_voice(const struct voice *v, const gh_sequence_sound_proo
     return 1;
   const gh_actor_motion *m = model->motion_owner;
   const unsigned state = h(p + 0x2f4), mirror = p[0x17c3];
-  const int attack = state == 0x1500, recovery = state == 0x6b00 || state == 0x6c00;
+  /* 234E24 selects 7CC/7D0 or 7CC/7D4. Both SEQs carry local 6
+   * at frame 6, CORE 8D at 20 and mapped footsteps at 27 and 32. */
+  const int grab = family == 2 && state == 0x4b00;
+  const int attack = state == 0x1500 || grab, recovery = state == 0x6b00 || state == 0x6c00;
   if (!m || mirror > 1 || h(p + 0x424) || p[0x2f6] != 1 || p[0x2f7] || m->blend_frames != 10 ||
       m->flags != 2u * mirror || (!attack && !recovery))
     return 0;
@@ -83,6 +86,14 @@ static int r506_family_voice(const struct voice *v, const gh_sequence_sound_proo
     const uint8_t *record = m->pending_sound.sequence_record;
     if (h(record + 2) != (base == 17 ? 0xaau : base) || w(record + 4))
       return 0;
+    if (grab) {
+      if (mirror || m->motion.offset != w(r + 0x7cc) ||
+          (m->sequence_offset != w(r + 0x7d0) && m->sequence_offset != w(r + 0x7d4)))
+        return 0;
+      return (base == 6 && o->record_index == 0 && h(record) == 6 && w(record + 8) == 1) ||
+             (base == 17 && !w(record + 8) &&
+              ((o->record_index == 2 && h(record) == 27) || (o->record_index == 3 && h(record) == 32)));
+    }
     static const struct {
       uint16_t row;
       uint8_t attack, base, index, frame;

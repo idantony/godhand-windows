@@ -130,6 +130,15 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
     const unsigned dep = word(m->b.model->root.bytes + 0x564);
     const unsigned chase = (unsigned)gh_enemy_chase_motion_row_00213ea8(dep);
     const unsigned home = gh_enemy_home_row(dep, 1, 0, 0);
+    /*211C08 phase3 owns the issued native idle-turn pair selected by
+     *434E70. EM25/24 use their own3C90/1568, also used by home walk.
+     *Authenticate this actual C1 independently of a0500 selector. */
+    if (incoming && word(incoming + 0x2f4) == 0x00030000u && word(incoming + 0x16c4) != 8 &&
+        !m->start_frame_bits && incoming[0x17c3] <= 1 && m->flags == 2u * incoming[0x17c3] &&
+        gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) &&
+        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, home) &&
+        !memcmp(incoming + 0x41c, &m->sequence_time, 4))
+      return 1;
     const unsigned state = incoming ? half(incoming + 0x2f4) : 0;
     const int cleared = !incoming || (!word(incoming + 0x2f4) && word(incoming + 0x16c4) != 8);
     const int active = incoming && incoming[0x2f6] == 1 && !incoming[0x2f7];
@@ -572,7 +581,7 @@ static int r501_four_square_take(const gh_enemy_actor *enemy, const gh_title_pla
   const int r600 = enemy && (r600_md4_melee19_receiver(enemy) || r600_em01_melee19_receiver(enemy)) &&
                    gh_r600_square_call(&enemy->motion.motion);
   if ((!r501_four_native_receiver(enemy) && !r600) || !player ||
-      !registered_player_take(enemy, &enemy->hitareas.units[0], player, r600 ? 0x20d : 0x217))
+      !registered_player_take(enemy, &enemy->hitareas.units[0], player, r600 ? 0x20d : gh_r506_native_resource(&enemy->motion.motion.b)?0x213:0x217))
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes, *body = enemy->hitareas.units[0].bytes;
   /* 3BC7D0: first Give07 is3; native aliases4/10 publish4 with CORE64.
@@ -970,7 +979,7 @@ static int gh_r702_19_packet(const gh_enemy_actor *enemy, const gh_title_player_
     return 0;
   const gh_hitarea_object *b = &enemy->hitareas.units[0];
   return registered_player_take(enemy, b, player,
-                                r501_four_native_receiver(enemy) ? 0x217
+                                r501_four_native_receiver(enemy) ? (gh_r506_native_resource(&enemy->motion.motion.b)?0x213:0x217)
                               : (r600_jump_take19_receiver(enemy)||r600_md4_melee19_receiver(enemy)||r600_em01_melee19_receiver(enemy)) ? 0x20d
                               : r605_em11_melee19_receiver(enemy)                ? 0x211
                               : r802_melee19_receiver(enemy)                     ? 0x23a

@@ -2342,6 +2342,26 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
  * A random selector is retained as 2 while its chosen pair stays bound. */
 /* The same sidestep owner must survive both 2147D0 and its return
  * to 2705D8. Placement and texture exchange are checked by the caller. */
+/* 439DC0[217-202] selects 234E24 for both EM17 and the first
+ * EM13 placement. Keep the EM13 pool and resource identity distinct. */
+static int em17_grab_binding(const gh_actor_motion_bindings *b)
+{
+  if (gh_r501_em17_binding(b))
+    return 1;
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work->room != 0x506 || m->work != b->work || e->b.work != b->work ||
+      !gh_enemy_mixed_matches_runtime(&e->request, 0x506, 0x217) || m != &e->initialize.model.model ||
+      m->root.bytes != e->object.view.bytes || !m->root.bytes || m->root.size < 0x1978 ||
+      m->part_count != 30 || !gh_enemy_entry_model_has_registered_resource(m) ||
+      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
+      b->resource_bytes != 4078464u || !e->resource.file_extent_known || e->resource.kind != 0x213 ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_handle ||
+      b->borrowed_resource_pools || b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  return word(p + 0x564) == 0x217 && !half(p + 0x640) && !p[0x17c3] && !p[0x2f7] && positive_hp(p);
+}
 static int mixed_step_family(const gh_enemy202_move *s, unsigned room, unsigned dep)
 {
   /*435D60[216/217-202]=2148A4, the same own66C/674 pair as
@@ -2353,7 +2373,11 @@ static int mixed_step_family(const gh_enemy202_move *s, unsigned room, unsigned 
     return gh_enemy_stage7_is_cem00_entry(&s->enemy->entry.request, room);
   if (room == 0x702)
     return (dep == 0x224 || dep == 0x225 || dep == 0x24d) && gh_r702_native_binding(&s->runtime.motion->b);
-  return ((room == 0x603 && dep >= 0x270 && dep <= 0x274) || (room == 0x803 && dep == 0x22c)) &&
+  /* 435D60 dispatches the EM13 placement by its active dependency:
+   * EM17/EM13 use 66C/674, EM0E uses 84C/854. The caller verifies the
+   * registered stage actor and the exact selected call at each return. */
+  return ((room == 0x506 && (dep == 0x217 || dep == 0x213 || dep == 0x20e)) ||
+          (room == 0x603 && dep >= 0x270 && dep <= 0x274) || (room == 0x803 && dep == 0x22c)) &&
          gh_enemy_mixed_matches_runtime(&s->enemy->entry.request, room, dep);
 }
 
@@ -3083,6 +3107,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const uint8_t *r203_evade_record =
         (s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620 || s->pending_ai_pc == 0x225e30 ||
          s->pending_ai_pc == 0x224a28 || s->pending_ai_pc == 0x216760 || s->pending_ai_pc == 0x2289b8 ||
+         s->pending_ai_pc == 0x2284c8 ||
          s->pending_ai_pc == 0x2282b8 || s->pending_ai_pc == 0x217560 || s->pending_ai_pc == 0x21a538 ||
          s->pending_ai_pc == 0x233dd8 || s->pending_ai_pc == 0x214de0)
             ? gh_effect_registered_r203_evade_record(s->runtime.motion->b.model,
@@ -4401,6 +4426,7 @@ static int stage4_md0_step(const gh_enemy202_move *,const uint8_t *);
 static int em42_attack_owner(const gh_enemy202_move *,const uint8_t *);
 static int mixed_attack_owner(const gh_enemy202_move *,const uint8_t *);
 static int original_em65_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
+static int r203_em08_rush_clip(const gh_enemy202_move *,const uint8_t *);
 static int r605_em11_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int r501_em16_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int r600_em01_attack_owner(const gh_enemy202_move *,const uint8_t *);
@@ -4739,6 +4765,28 @@ static int r703_em1f_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int em42_attack_owner(const gh_enemy202_move *, const uint8_t *);
 #include "game_enemy_r703_recovery_sound.h"
 #include "game_enemy_r804_recovery_sound.h"
+/*447380[265-202]->2748E4: one MT&3 chooses10/11/14/15. */
+int gh_enemy_r704_recovery_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  if (!m || !q || !gh_enemy_r704_model(m) || !m->motion_owner || !m->enemy_entry->reaction_move)
+    return 0;
+  const gh_enemy202_move *s = m->enemy_entry->reaction_move;
+  const uint8_t *p = m->root.bytes;
+  if (s->runtime.entry != m->enemy_entry || s->runtime.motion != m->motion_owner ||
+      (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620) || s->substate67_stage != 109 ||
+      s->substate67_phase != (s->pending_ai_pc == 0x23c620 ? 0x6c : 0x6b) || q != &s->reaction_sound ||
+      q->model != m || q->actor != &m->enemy_entry->object.view || q->bank != 1 || q->other_actor ||
+      q->part || q->argument7 || q->argument8 || q->sequence_owner || q->sequence_record_index ||
+      q->sequence_surface || memcmp(q->sequence_record, (const uint8_t[12]){0}, 12) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
+      !completed_registered_motion_call(s, 0, 10, 0) || p[0x17c3] || p[0x2f7] || !(half(p + 0x3ac) & 3u) ||
+      word(p + 0x5f0) || half(p + 0x424))
+    return 0;
+  if (!(bound_recovery_row(s, 0x3770) || bound_recovery_row(s, 0x372c) ||
+        (s->pending_ai_pc == 0x23c620 && bound_recovery_row(s, 0x3768))))
+    return 0;
+  return q->program == 10 || q->program == 11 || q->program == 14 || q->program == 15;
+}
 /*23C5F4/23D3E4: real direct2744E0 recovery tail on EM79. */
 int gh_enemy_r804_recovery_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
 {
@@ -6462,7 +6510,7 @@ static int registered_default_grab_owner(const gh_enemy202_move *s,const uint8_t
 {
   /*439DC0 sends all four registered R501 EM17 dependencies to
      *234E24 (7CC/7D0/7D4), not the underflow EM00 50C path. */
-  const int r501 = gh_r501_em17_binding(&s->runtime.motion->b) && registered_stage6_owner(s, p) &&
+  const int r501 = em17_grab_binding(&s->runtime.motion->b) && registered_stage6_owner(s, p) &&
                    s->enemy && s->runtime.entry == &s->enemy->entry &&
                    s->runtime.motion == &s->enemy->motion.motion && !word(p + 0x6e4) && !word(p + 0x6e8) &&
                    !word(p + 0x6ec) && !word(p + 0x6f0) && !s->runtime.timers->held &&
@@ -12846,8 +12894,14 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
                            p[0x2f6] == 3 && !p[0x2f7] && escort_combo_clip(s, p, 1) &&
                            word(p + params + 4) == 20 && word(p + params + 8) == 0x37 &&
                            word(p + params + 12) == UINT32_MAX && !cue;
+    const int em08_rush_box =
+        profile == 3 && s->pending_ai_pc == 0x2284c8 && s->substate67_stage == 186 &&
+        s->substate67_phase == 3 && r203_em08_shared_owner(s, p) && half(p + 0x2f4) == 0x2a00 &&
+        p[0x2f6] >= 3 && p[0x2f6] <= 4 && !p[0x2f7] && completed_registered_motion_call(s, 0, 3, 0) &&
+        bound_attack_pair(s, (const uint16_t[]){0x1e8c}, 1) && word(p + params + 4) == 20 &&
+        word(p + params + 8) == 0x37 && word(p + params + 12) == UINT32_MAX && !cue;
     const int escort29 =
-        escort_combo_box || (profile == 3 && s->pending_ai_pc == 0x2282b8 && escort29_pair(s, p));
+        escort_combo_box || em08_rush_box || (profile == 3 && s->pending_ai_pc == 0x2282b8 && escort29_pair(s, p));
     const int shield_combo_box =
         profile == 0x14 && s->pending_ai_pc == 0x21fd50 && r203_held_shield(s, p) &&
         gh_r203_shield_combo_pair(runtime->motion) == 0x117c && word(p + 0x2f4) == 0x00011600u &&
@@ -12926,8 +12980,15 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         runtime->motion->motion.offset == word(runtime->entry->resource.bytes + r704_pair_row) &&
         (runtime->motion->sequence_offset == word(runtime->entry->resource.bytes + r704_pair_row + 4) ||
          runtime->motion->sequence_offset == word(runtime->entry->resource.bytes + r704_pair_row + 8));
+    /* Original21E3A0 ->21A538 normal attack38F0 publishes profile39.
+     * Its selector family already owns the completed zero-start/blend10 C1. */
+    const int r704_melee_box =
+        profile == 0x39 && params == 0x1870 && s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&
+        word(p + 0x2f4) == 0x11500u && original_em65_attack_owner(s, p, 0) &&
+        bound_attack_pair(s, (const uint16_t[]){0x38f0}, 1) && word(p + params + 4) == 80 &&
+        word(p + params + 8) == 0x3e && !word(p + params + 12) && cue == 0xf0;
     const int r704_box =
-        r704_pair_box ||
+        r704_pair_box || r704_melee_box ||
         (profile == 0x38 && s->pending_ai_pc == 0x229d08 && s->substate67_stage == 236 &&
          gh_enemy_r704_model(runtime->motion->b.model) && half(p + 0x2f4) == 0x3000 &&
          (p[0x2f6] == 3 || p[0x2f6] == 10) && !p[0x2f7] && !p[0x17c3] && !word(p + 0x744) &&
@@ -13084,7 +13145,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     if (r704_box) {
       /*443FF0[38]->262558:688 box offset(0,0,2),size(1,2,1).
          * This arm never substitutes an actor node or scales its offset. */
-      const int wide=r704_pair_box&&profile==0x39;
+      const int wide=(r704_pair_box||r704_melee_box)&&profile==0x39;
       const float offset[3]={0,wide?height:0,2},size[3]={wide?4.0f:1.0f,2,wide?2.0f:1.0f};
       if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
         return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -14343,13 +14404,20 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
       !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending)
     return 1;
   /*437150[217-202]=21B6F8 reads own2F60/64/68, no MT. The
-   * real R501 handoff retains its completed648 or660 until21F658. */
-  if (r501 && word(p + 0x2f4) == 0x1500 && !p[0x2f6] && !p[0x2f7] &&
+   * unarmed R501/R506 handoff retains its completed step until21F658. */
+  if (strike && word(p + 0x2f4) == 0x1500 && !p[0x2f6] && !p[0x2f7] &&
       (!s->substate67_stage || s->substate67_stage == 160) &&
       completed_registered_motion_call(s, 0, 10, 0) &&
       (bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) ||
        bound_recovery_row(s, 0x658) || bound_recovery_row(s, 0x660) ||
        bound_recovery_row(s, 0x66c) || bound_recovery_row(s, 0x674)))
+    return 1;
+  /* 435D60[20E-202] dispatches 214944. The R506 kicker keeps
+   * that sidestep C1 until 21DC30 selects a replacement attack. */
+  if (kick && word(p + 0x2f4) == 0x1500u && (!s->substate67_stage || s->substate67_stage == 160) &&
+      completed_registered_motion_call(s, 0, 10, flags) &&
+      (bound_recovery_row(s, 0x84c) || bound_recovery_row(s, 0x854)) && !s->runtime.motion->step_stage &&
+      !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending)
     return 1;
   /*2147AC publishes15 before21F658 replaces the issued turn. Use
    *the dependency's original turn selector, for every certified mixed
@@ -17333,6 +17401,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x2130c8)return advance_substate5_002130c8(s,p);
     if(s->pending_ai_pc==0x213ea8)return advance_substate7_00213ea8(s,p);
     if(s->pending_ai_pc==0x213710)return advance_substate6_00213710(s,p);
+    if(s->pending_ai_pc==0x2284c8)return advance_em08_rush_002284c8(s,p);
     if(s->pending_ai_pc==0x2289b8)return advance_escort_002289b8(s,p);
     if(s->pending_ai_pc==0x216078)return advance_escort_00216078(s,p);
     if(s->pending_ai_pc==0x216760)return advance_escort_00216760(s,p);

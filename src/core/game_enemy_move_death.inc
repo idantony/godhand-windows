@@ -4,14 +4,15 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
-      s->runtime.entry->object.view.bytes != p ||
-      !gh_r702_body_death_base(&s->runtime.motion->b) ||
+      s->runtime.entry->object.view.bytes != p || !gh_r702_body_death_base(&s->runtime.motion->b) ||
       invalid_registered_motion_witness(s) || positive_hp(p) || p[0x2f7] ||
       (half(p + 0x2f4) != 2 && half(p + 0x2f4) != 0x202) || !word(p + 0x17ac) || word(p + 0x17ac) > 10 ||
       (word(p + 0x17b4) != 10 &&
-       !(gh_r600_reinforcement_resource(&s->runtime.motion->b)&&
-         (word(p+0x17b4)==1||word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))&&
-       !(gh_r501_em17_resource(&s->runtime.motion->b)&&(word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))))
+       !(gh_r600_reinforcement_resource(&s->runtime.motion->b) &&
+         (word(p + 0x17b4) == 1 || word(p + 0x17b4) == 3 || word(p + 0x17b4) == 4) &&
+         word(p + 0x17ac) <= word(p + 0x17b4)) &&
+       !((gh_r501_em17_resource(&s->runtime.motion->b) || gh_r506_native_resource(&s->runtime.motion->b)) &&
+         (word(p + 0x17b4) == 3 || word(p + 0x17b4) == 4) && word(p + 0x17ac) <= word(p + 0x17b4))))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   /*25F1F0 clears original_call at2A84A8. Preserve the previously captured
@@ -19,7 +20,7 @@ static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   if(half(p+0x2f4)==0x202 && (gh_enemy_r702_body_retained(s->enemy)||
       (gh_r600_reinforcement_resource(&m->b)&&
        (word(p+0x17b4)==1||word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))||
-      (gh_r501_em17_resource(&m->b)&&(word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))) &&
+      ((gh_r501_em17_resource(&m->b)||gh_r506_native_resource(&m->b))&&(word(p+0x17b4)==3||word(p+0x17b4)==4)&&word(p+0x17ac)<=word(p+0x17b4))) &&
       same_wait_resource(s,s->runtime.entry)&& !m->original_call.complete &&
       m->bound && m->complete && m->sequence_valid && (word(p + 0x16d4) & 0x101002u) == 2u &&
       p[0x531] == 0xff && (half(p + 0x62c) & 4u) && p[0x436] && m->motion.frames &&

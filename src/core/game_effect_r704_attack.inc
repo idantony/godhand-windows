@@ -14,6 +14,22 @@ static int r704_knockdown_birth(const gh_actor_model *m, const gh_title_player_v
 
 static unsigned r704_fx_count(unsigned member)
 {
+  if (member == 0x6)
+    return 8;
+  if (member == 0x7)
+    return 8;
+  if (member == 0x8)
+    return 4;
+  if (member == 0xa)
+    return 30;
+  if (member == 0xb)
+    return 30;
+  if (member == 0x20)
+    return 10;
+  if (member == 0x24)
+    return 14;
+  if (member == 0x25)
+    return 14;
   return member == 0x11   ? 14
          : member == 0x12 ? 18
          : member == 0x14 ? 7
@@ -41,6 +57,55 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
     h ^= row.bytes[i];
     h *= UINT64_C(1099511628211);
   }
+  static const uint64_t rows06[] = {UINT64_C(0xd98cd7e0a08d23d4), UINT64_C(0xdd2a68eb0989f712),
+                                    UINT64_C(0xc99ab6a7eaf2cc65), UINT64_C(0xc9326fb83f52e960),
+                                    UINT64_C(0xc7526831e266b942), UINT64_C(0xdeaed67d6e1f9552),
+                                    UINT64_C(0x8a2f1b7c27760546), UINT64_C(0x9bb84ac707c1f629)};
+  static const uint64_t rows07[] = {UINT64_C(0x1a5d034776d3501e), UINT64_C(0x89a3ca6ef53509e0),
+                                    UINT64_C(0x281328979ab3e5af), UINT64_C(0x6d7594a451984fda),
+                                    UINT64_C(0xc6dfbc65899843a4), UINT64_C(0x95b0461dda7cdc48),
+                                    UINT64_C(0xfbe2ebba8a38e0d8), UINT64_C(0x784e3ee87419c6bf)};
+  static const uint64_t rows08[] = {UINT64_C(0x8d38a2d29ef3daf6), UINT64_C(0x18244351b7af9637),
+                                    UINT64_C(0x2bb1e75bc58940e0), UINT64_C(0x16e06281450be128)};
+  static const uint64_t rows0a[] = {
+      UINT64_C(0xd98cd7e0a08d23d4), UINT64_C(0xdd2a68eb0989f712), UINT64_C(0xc99ab6a7eaf2cc65),
+      UINT64_C(0xc9326fb83f52e960), UINT64_C(0xc7526831e266b942), UINT64_C(0xdeaed67d6e1f9552),
+      UINT64_C(0x8a2f1b7c27760546), UINT64_C(0x9bb84ac707c1f629), UINT64_C(0xbf4a71b27f6a10d3),
+      UINT64_C(0xc1431fa082be7ee5), UINT64_C(0x371a599519b95512), UINT64_C(0xa86a1d4d65a977d7),
+      UINT64_C(0xa8e3cf814374a6ed), UINT64_C(0xdbd83102f90289ad), UINT64_C(0xc838ad7a02eb3189),
+      UINT64_C(0x1fd982286bf34982), UINT64_C(0x24213065e5662ca2), UINT64_C(0x40b3336fd74f529f),
+      UINT64_C(0xc46fc1b8cbfdb427), UINT64_C(0x7526914a0c865ec1), UINT64_C(0x990042839f54f238),
+      UINT64_C(0xdb7055276a845458), UINT64_C(0x57005e430933d1c3), UINT64_C(0xafe067dc0dc0423c),
+      UINT64_C(0x1e5808a407a6ccaf), UINT64_C(0x1c5f063f38ded72f), UINT64_C(0xdc45c05767e16d64),
+      UINT64_C(0xfdba0b3260b557e9), UINT64_C(0xb23c862a413cfe53), UINT64_C(0x7e97f3f301cb23d0)};
+  static const uint64_t rows0b[] = {
+      UINT64_C(0x61fd04473c38f360), UINT64_C(0x806cd96760249eb2), UINT64_C(0x6c10dc3715589245),
+      UINT64_C(0x3a77e3762c558930), UINT64_C(0x1a3e96d05e5ff732), UINT64_C(0xfb22456a6c7db942),
+      UINT64_C(0x6e963033b7cfc776), UINT64_C(0x7135df3e161d5ed9), UINT64_C(0xff063fa67a418ded),
+      UINT64_C(0x2f3181ea35e07e1f), UINT64_C(0x014edc19db9cfac0), UINT64_C(0xe4c2d5470d1d3805),
+      UINT64_C(0x19d7b2046189b783), UINT64_C(0x3ba98244e613f5b7), UINT64_C(0xd1f9ea1f5e020f47),
+      UINT64_C(0xc15ce7f02fc0d5cc), UINT64_C(0xa2e3e7e3618df52c), UINT64_C(0xfa74f9d4394968d1),
+      UINT64_C(0x83f47bd9a04e31b9), UINT64_C(0x4946812bf488ca3b), UINT64_C(0x979737a01f013802),
+      UINT64_C(0xccef83397325a0c8), UINT64_C(0x3917a86e4c553493), UINT64_C(0x3668ad301e22968c),
+      UINT64_C(0xec4893de6f81685f), UINT64_C(0x1d485f50cc5e4d11), UINT64_C(0x66af6699d0017792),
+      UINT64_C(0x051d6ab33eef3bcb), UINT64_C(0x36108546b2ae8b09), UINT64_C(0xde7b657bffd67966)};
+  static const uint64_t rows20[] = {UINT64_C(0x7769d98f23bd045c), UINT64_C(0xdfcf956f2637ebc4),
+                                    UINT64_C(0x65473cb74c269dd5), UINT64_C(0x9da4b402a8d91a6d),
+                                    UINT64_C(0x3b69decd09e47417), UINT64_C(0xbdc1fdf2d37efb63),
+                                    UINT64_C(0xb530fa19384aaa39), UINT64_C(0x9fb2fe8e798806c8),
+                                    UINT64_C(0x73a1de29f87ce436), UINT64_C(0x445b439c1c12e3b8)};
+  static const uint64_t rows24[] = {
+      UINT64_C(0x0744e312a8788428), UINT64_C(0x6e8c6cca8beba67d), UINT64_C(0x593adf1a48ebd7a3),
+      UINT64_C(0x330a65e8f90c2dc9), UINT64_C(0x497305d1e2e977fb), UINT64_C(0x91c71d375aa35eef),
+      UINT64_C(0xe93367ac639877f6), UINT64_C(0x785898bdc5003735), UINT64_C(0x09ac6265b951cc3a),
+      UINT64_C(0x1086f18a855b1c4e), UINT64_C(0x7d1e4c738e17e85a), UINT64_C(0x39a2da40e6177834),
+      UINT64_C(0x861b62a358c4ca4b), UINT64_C(0x573e79a1a876f273)};
+  static const uint64_t rows25[] = {
+      UINT64_C(0xe840f24ca4200166), UINT64_C(0xf4502d5ca2d2032d), UINT64_C(0xe578c78d13aec5a5),
+      UINT64_C(0xb8bf98dac3216256), UINT64_C(0x691176ca1029d929), UINT64_C(0x9d29e95f7e415705),
+      UINT64_C(0xe8f6a43f3806d63c), UINT64_C(0x1c64f7979bac584b), UINT64_C(0xd1f7555c9a0505f0),
+      UINT64_C(0xbb33f5f807c5784c), UINT64_C(0xcd7a345ece778e94), UINT64_C(0xac38c38e96c83c96),
+      UINT64_C(0xadefa44e59a3002d), UINT64_C(0xa48b9a0098650f01)};
   static const uint64_t rows11[] = {
       UINT64_C(0x1aa5398e151e4f21), UINT64_C(0x2bfe5b9402049598), UINT64_C(0xb7c1a2e79ce8752c),
       UINT64_C(0x2de729842a467621), UINT64_C(0x0e7332fd10c10076), UINT64_C(0xb081819ea49d6787),
@@ -93,7 +158,15 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
       UINT64_C(0x73d550c6e5200d17), UINT64_C(0x7aa3de9f9e80b535), UINT64_C(0x02cdb507895472e3),
       UINT64_C(0xb6857fa0b4af7d23), UINT64_C(0x346b7d714874068d), UINT64_C(0xadace62bf7717ff6),
       UINT64_C(0xcb57f0bd4d1471a9)};
-  return h == (member == 0x11   ? rows11
+  return h == (member == 0x6    ? rows06
+               : member == 0x7  ? rows07
+               : member == 0x8  ? rows08
+               : member == 0xa  ? rows0a
+               : member == 0xb  ? rows0b
+               : member == 0x20 ? rows20
+               : member == 0x24 ? rows24
+               : member == 0x25 ? rows25
+               : member == 0x11 ? rows11
                : member == 0x12 ? rows12
                : member == 0x14 ? rows14
                : member == 0x18 ? rows18
@@ -228,7 +301,7 @@ int gh_effect_r704_native_esp_is_bound(const gh_game_effects *e, const gh_effect
 }
 int gh_effect_r704_actor_root_emitter_bound(const gh_game_effects*e,const gh_effect_emitter_view*v)
 {return v&&v->record.bytes&&v->record.bytes[0xbe]==254&&v->payload&&
- w(v->payload+0x18c)==0x001800bdu&&r704_fx_emitter(e,v);}
+ r704_fx_emitter(e,v);}
 int gh_effect_r704_esp10_nested_emitter_bound(const gh_game_effects *e, const gh_effect_emitter_view *v)
 {
   return v && v->payload && w(v->payload + 0x18c) == 0x001100bdu && w(v->payload + 0x110) == UINT32_MAX &&

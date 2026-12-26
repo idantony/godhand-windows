@@ -198,8 +198,8 @@ static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, si
   uint16_t state;
   memcpy(&state, p + 0x2f4, 2);
   if (b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent || p[0x2f6] > 3 ||
-      p[0x2f7] || p[0x17c3] || (state != 0x100 && state != 0x300 && state != 0x600 && state != 0x6b00) ||
-      (state == 0x6b00 && p[0x2f6] > 1) || (blend == 0 && (state != 0x100 || p[0x2f6] != 0)))
+      p[0x2f7] || p[0x17c3] || (state != 0x100 && state != 0x300 && state != 0x600 && state != 0x6b00 && state != 0x6c00) ||
+      ((state == 0x6b00 || state == 0x6c00) && p[0x2f6] > 1) || (blend == 0 && (state != 0x100 || p[0x2f6] != 0)))
     return 0;
   uint32_t wait_flags;
   memcpy(&wait_flags, p + 0x16d4, 4);
@@ -209,9 +209,15 @@ static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, si
     return p[0x2f6] <= 1 && blend == 10 && motion == pair[0] &&
            (candidate == pair[1] || candidate == pair[2]);
   }
-  const unsigned row = state == 0x6b00                   ? ((wait_flags & 0x20000000u) ? 0x3770 : 0x372c)
-                       : state == 0x300 && p[0x2f6] >= 2 ? 0x3734
-                                                         : 0x3724;
+  if (state == 0x6c00 && !(wait_flags & 0x20000000u)) {
+    uint32_t pair[2];
+    memcpy(pair, b->resource + 0x3768, sizeof(pair));
+    if (blend == 10 && motion == pair[0] && candidate == pair[1])
+      return 1;
+  }
+  const unsigned row = (state == 0x6b00 || state == 0x6c00) ? ((wait_flags & 0x20000000u) ? 0x3770 : 0x372c)
+                       : state == 0x300 && p[0x2f6] >= 2    ? 0x3734
+                                                            : 0x3724;
   uint32_t pair[2];
   memcpy(pair, b->resource + row, sizeof(pair));
   return motion == pair[0] && candidate == pair[1];

@@ -206,7 +206,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int r702_plain_grab_end =
         s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
-        !p[0x2f7] && s->state71_exit && (gh_r702_plain_binding(&return_motion->b) || gh_r501_em17_binding(&return_motion->b)) &&
+        !p[0x2f7] && s->state71_exit && (gh_r702_plain_binding(&return_motion->b) || em17_grab_binding(&return_motion->b)) &&
         registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
         bound_recovery_row(s, 0x7cc) && r702_issued_attack_ended_sample(return_motion, p);
     const int registered_grab_attempt_return=s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&
@@ -243,10 +243,13 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_triangle_rear_return=s->state1_phase==34&&p[0x1864]<=1&&
         registered_em27_triangle_rear_call(s,p);
     const int registered_r704_wait_return =
-        s->pending_ai_pc == 0x23b968 && s->substate67_stage == 105 && mode == 0x6b00 && p[0x2f6] == 1 &&
+        ((s->pending_ai_pc == 0x23b968 && mode == 0x6b00) ||
+         (s->pending_ai_pc == 0x23c620 && mode == 0x6c00)) &&
+        s->substate67_stage == 105 && p[0x2f6] == 1 &&
         !p[0x2f7] && !word(p + 0x744) && gh_enemy_r704_model(return_motion->b.model) &&
         registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
-        bound_recovery_row(s, (word(p + 0x16d4) & 0x20000000u) ? 0x3770 : 0x372c) &&
+        ((word(p+0x16d4)&0x20000000u)?bound_recovery_row(s,0x3770):
+         (bound_recovery_row(s,0x372c)||(mode==0x6c00&&bound_recovery_row(s,0x3768)))) &&
         registered_motion_invocation(s, 0, 10, 0, 1, 1) && return_motion->motion.frames &&
         /*23C3A8 tests157C18's ended result. Looping MOTs have already
          * wrapped430 to1;41C retains the sampled last frame. */
@@ -423,6 +426,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int escort_0c_end=s->pending_ai_pc==0x216078&&s->substate67_stage==224&&
         word(p+0x2f4)==0x50c00&&r202_escort_owner(s,p)&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x162c);
+    const int em08_rush_end=s->pending_ai_pc==0x2284c8&&s->substate67_stage==183&&
+        word(p+0x2f4)==0x52a00u&&r203_em08_rush_clip(s,p);
     const int escort_combo_end=s->pending_ai_pc==0x2289b8&&s->substate67_stage==233&&
         half(p+0x2f4)==0x2b00&&(p[0x2f6]==1||p[0x2f6]==3)&&escort_combo_clip(s,p,p[0x2f6]==3);
     const gh_late_boss *late=gh_late_boss_placement(&enemy->entry.request,work->room);
@@ -439,7 +444,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         bound_recovery_row(s, 0x14a8) && r702_issued_attack_ended_sample(return_motion, p);
     const int exchanged_entry =
         r302_walk05_return(s, p) || escort11_return(s, p) || escort29_return(s, p) ||
-        r202_charge_return(s, p) || escort_combo_end || escort_0c_end || escort_0d_end ||
+        r202_charge_return(s, p) || em08_rush_end || escort_combo_end || escort_0c_end || escort_0d_end ||
         (s->substate67_stage==245&&r603_d08_evade_owner(s,p)) ||
         r202_escort_evade_end(s, p) || r202_escort_attack_end(s, p) || r202_escort_turn_end(s, p) ||
         r202_escort_locomotion_end(s, p) || r202_escort_wait_return(s, p) || r202_escort_escape_end(s, p) ||

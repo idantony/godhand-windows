@@ -3,6 +3,24 @@ static int r704_adx_birth(const struct voice *v, const gh_sequence_sound_proof *
 {
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  /*21E3A0's normal37DC emits the same authored EM65 ADX2B at64.
+   *Retain the exact lender resource/SEQ, sample and finite epoch. */
+  if (o && m && gh_enemy_r704_model(model) && v->source_owner && !v->direct_request &&
+      v->part_index == -1 && v->requested_bank == 1 && v->requested_program == 0x2b &&
+      v->request_key == &m->pending_sound && o->model == model && o->source_bank == 1 && o->bank == 1 &&
+      o->source_program == 0x2b && o->program == 0x2b && !o->source_flags && !o->variations &&
+      o->record_index == 12) {
+    const gh_enemy_entry *e = model->enemy_entry;
+    const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+    const uint8_t literal[12] = {64, 0, 43, 0, 0, 0, 0, 0, 1, 0, 0, 0};
+    if (w(p + 0x2f4) == 0x11500u && !p[0x2f7] && !p[0x17c3] && !m->start_frame_bits && !m->flags &&
+        m->blend_frames == 10 && m->motion.offset == w(r + 0x37dc) &&
+        (m->sequence_offset == w(r + 0x37e0) || m->sequence_offset == w(r + 0x37e4)) && o->resource == r &&
+        o->resource_bytes == e->resource.file_extent && o->sequence_offset == m->sequence_offset &&
+        gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
+        !memcmp(m->pending_sound.sequence_record, literal, 12))
+      return 1;
+  }
   /*230B90 normal380C SEQ record5/frame28 shares real EM65.SES2B
    * and the existing AFD2/AFS1 clip. The alternate3908 has no2B row. */
   if (o && m && gh_enemy_r704_model(model) && v->source_owner && !v->direct_request &&

@@ -22,12 +22,13 @@ static inline int gh_r600_md4_take19(const gh_actor_motion_bindings *b)
 }
 static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
 {
-  return gh_r702_md2_binding(b) || gh_r805_em4f_attack_binding(b);
+  return gh_r702_md2_binding(b) || gh_r805_em4f_attack_binding(b) ||
+    (gh_r506_native_resource(b)&&gh_r702_word(b->model->root.bytes+0x564)==0x20e);
 }
 /* 24F638 and 25EA54 select by runtime emNo, independently of the room. */
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
-  if (gh_r501_em17_resource(b)||gh_r605_em11_resource(b)||gh_r802_take19_binding(b)||
+  if (gh_r506_native_resource(b)||gh_r501_em17_resource(b)||gh_r605_em11_resource(b)||gh_r802_take19_binding(b)||
       gh_r600_reinforcement_resource(b))
     return 1;
   if (gh_r805_em4f_attack_binding(b))

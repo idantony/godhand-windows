@@ -75,8 +75,8 @@ static inline const uint8_t *gh_r704_pair_effect_record(const gh_actor_model *mo
              ? c
              : NULL;
 }
-/*21E3A0's braced38F0 call publishes BD1C once at frame zero.
- * Preserve the same canonical C1/SEQ and queue into the native factory. */
+/*21E3A0's six original attacks publish their own frame-zero BD
+ *groups. Authenticate both heat SEQs and exact pending14FB48 record. */
 static inline const uint8_t *gh_r704_braced_melee_effect_record(const gh_actor_model *model)
 {
   if (!gh_enemy_r704_model(model) || !model->motion_owner)
@@ -88,23 +88,33 @@ static inline const uint8_t *gh_r704_braced_melee_effect_record(const gh_actor_m
   if (gh_r704_fxword(p + 0x2f4) != 0x11500u || p[0x2f7] || p[0x17c3] ||
       !(gh_r704_fxword(p + 0x16d0) & 0x800000u) || !m->bound || !m->complete || !m->sequence_valid ||
       m->start_frame_bits || m->blend_frames != 10 || m->flags ||
-      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) ||
-      m->motion.offset != gh_r704_fxword(r + 0x38f0) ||
-      (m->sequence_offset != gh_r704_fxword(r + 0x38f4) &&
-       m->sequence_offset != gh_r704_fxword(r + 0x38f8)) ||
-      (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 || !(p[0x410] & 0x80) || m->sequence_stage ||
-      !m->sequence_effect_gate || memcmp(p + 0x41c, &m->sequence_time, 4) || !isfinite(m->sequence_time) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 ||
+      !(p[0x410] & 0x80) || m->sequence_stage || !m->sequence_effect_gate ||
+      memcmp(p + 0x41c, &m->sequence_time, 4) || !isfinite(m->sequence_time) ||
       !isfinite(m->sequence_window) || m->sequence_window <= 0 || m->sequence_time < 0 ||
       m->sequence_time >= m->sequence_window)
     return NULL;
+  static const struct {
+    unsigned row, normal, hot;
+  } calls[] = {{0x37a0, 6, 7},       {0x37d0, 8, 0},       {0x37dc, 10, 11},
+               {0x38f0, 0x1c, 0x1c}, {0x38fc, 0x20, 0x20}, {0x391c, 0x24, 0x25}};
+  unsigned member = 0;
+  for (unsigned i = 0; i < sizeof(calls) / sizeof(*calls); i++)
+    if (m->motion.offset == gh_r704_fxword(r + calls[i].row)) {
+      if (m->sequence_offset == gh_r704_fxword(r + calls[i].row + 4))
+        member = calls[i].normal;
+      else if (calls[i].hot && m->sequence_offset == gh_r704_fxword(r + calls[i].row + 8))
+        member = calls[i].hot;
+    }
   const size_t seq = m->sequence_offset;
-  if (seq > n || n - seq < 32)
+  if (!member || seq > n || n - seq < 32)
     return NULL;
   const unsigned off = r[seq + 20] + 256u * r[seq + 21], count = r[seq + 22] + 256u * r[seq + 23];
-  const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0xbd, 0x1c, 255, 7, 0};
+  const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0xbd, (uint8_t)member, 255, 7, 0};
   if (memcmp(r + seq, "SEQ", 4) || r[seq + 0x1c] != 1 || count != 1 || off < 32 || off > n - seq ||
-      n - seq - off < 12 || memcmp(r + seq + off, literal, 12) || gh_r704_fxword(p + 0x3b0) != 0x1cbdu ||
-      gh_r704_fxword(p + 0x3b4) || gh_r704_fxword(p + 0x3b8) != 0x7ffu)
+      n - seq - off < 12 || memcmp(r + seq + off, literal, 12) ||
+      gh_r704_fxword(p + 0x3b0) != (0xbdu | (member << 8)) || gh_r704_fxword(p + 0x3b4) ||
+      gh_r704_fxword(p + 0x3b8) != 0x7ffu)
     return NULL;
   return r + seq + off;
 }

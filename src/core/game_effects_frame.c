@@ -292,15 +292,22 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
     gh_effect_ambient_row_is_bound(effects,0,current->record);
  const int r506_ring=room==0x506&&w(p+0x18c)==0x10003&&w(r+0xbc)==0xff030cu&&
     w(r+0x248)==0x3fcccccdu&&gh_effect_ambient_row_is_bound(effects,1,current->record);
- if ((!burst && !event_radial && !r704_ring &&
+ /* Configuration provenance survives the native actor borrow. Live radial
+  * parent-matrix normalization above remains exclusive to live owners. */
+ const int retired_radial = gh_effect_event_retired_radial_emitter_is_bound(effects, current);
+ const int radial_configuration = event_radial || retired_radial;
+ if ((!burst && !radial_configuration && !r704_ring &&
       (current->actor || current->selector || current->part || current->model)) ||
-     (p[0x254] && !(ev6b_ring&&p[0x254]==2)) || r[0x128] != 2 || (!ev6b_ring && !event_radial && !r704_ring && r[0x133] != 0) || r[0x137] ||
-     (!room_free_radial && !ev6b_ring && !r506_ring && !event_radial && !r704_ring && r[0xbd] > 1) ||
-     (!ev6b_ring && !event_radial && !r704_ring && !small && !ambient_radial && r[0xbc] < 9) ||
+     (p[0x254] && !(ev6b_ring && p[0x254] == 2)) || r[0x128] != 2 ||
+     (!ev6b_ring && !radial_configuration && !r704_ring && r[0x133] != 0) || r[0x137] ||
+     (!room_free_radial && !ev6b_ring && !r506_ring && !radial_configuration && !r704_ring &&
+      r[0xbd] > 1) ||
+     (!ev6b_ring && !radial_configuration && !r704_ring && !small && !ambient_radial && r[0xbc] < 9) ||
      (!ambient_radial && !ev32_free && !r702_ring && r[0xbc] > 16 &&
-      !(event_radial && profile == 0x120006u && w(r + 0xbc) == 0x612u && r[0x133] == 0x1a)) ||
-     w(r + 0x258) || ((w(r) & 0x10000u) && !event_radial) || w(r + 0x1c0) != 0x3f800000u || w(r + 0x1c4) || w(r + 0x1c8) ||
-     w(r + 0x1cc) || w(p + 0x11c) || w(p + 0x120) || w(p + 0x124) || w(p + 0x178) != 0x80000000u)
+      !(radial_configuration && profile == 0x120006u && w(r + 0xbc) == 0x612u && r[0x133] == 0x1a)) ||
+     w(r + 0x258) || ((w(r) & 0x10000u) && !radial_configuration) || w(r + 0x1c0) != 0x3f800000u ||
+     w(r + 0x1c4) || w(r + 0x1c8) || w(r + 0x1cc) || w(p + 0x11c) || w(p + 0x120) || w(p + 0x124) ||
+     w(p + 0x178) != 0x80000000u)
    return fail(s, 0x3041b8, GH_EFFECT_UNSUPPORTED);
  if(s->emitter_stage==1){
   const uint32_t flags=w(p+0x114);

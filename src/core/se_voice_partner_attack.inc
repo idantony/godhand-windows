@@ -3,6 +3,52 @@
  * the issued clip at reservation, then recheck its bank and sample while
  * the finite voice is pending, even if the action has already changed. */
 #include "game_actor_motion_r603_attack.h"
+/* All original EM08 rush2A sound records: start CORE8D frame6,
+ * normal/hot attack CORE8F frame6, finish CORE8D frame2. */
+static int partner_rush_core_voice(const struct voice *v, const gh_sequence_sound_proof *o,
+                                   const uint8_t *sample)
+{
+  const gh_actor_model *model = v->model;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const unsigned program = (unsigned)v->info.program;
+  if (!m || !e || !v->source_owner || v->direct_request || v->part_index != -1 || v->info.bank ||
+      v->requested_bank || v->requested_program != v->info.program || v->variants ||
+      (program != 0x8d && program != 0x8f) || !gh_actor_motion_r203_em08_binding(&m->b))
+    return 0;
+  const uint8_t *d = v->descriptor;
+  const int attack = program == 0x8f;
+  if (w(d) != (program << 16) || w(d + 4) != (attack ? 0x020b005eu : 0x020b005cu) || w(d + 8) != 0x246u ||
+      w(d + 12) != 0x200000u || w(d + 16) != (attack ? 0x00640064u : 0x00500050u) ||
+      w(d + 20) != 0x5a0040u || w(d + 24) != (attack ? 0x01000100u : 0x00800080u) ||
+      w(d + 28) != (attack ? 0u : 0x60000u) || w(d + 32) != (attack ? 5u : 0x30005u) ||
+      w(d + 36) != 0x300u || w(d + 40) != 0xffffu || w(d + 44))
+    return 0;
+  if (sample &&
+      (w(sample) != (attack ? 0x92400u : 0x95340u) || w(sample + 4) != (attack ? 18000u : 16000u) ||
+       w(sample + 8) != 0x5fc080ffu || w(sample + 12)))
+    return 0;
+  if (v->registered_finite_voice)
+    return 1;
+  if (!o || o->source_bank || o->bank || o->source_flags || o->variations || o->source_program != program ||
+      o->program != (int)program || o->model != model || o->resource != e->resource.bytes ||
+      o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
+      v->request_key != &m->pending_sound || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
+      m->flags || m->start_frame_bits || m->blend_frames != 3)
+    return 0;
+  const uint8_t *p = model->root.bytes, *record = m->pending_sound.sequence_record;
+  if (h(p + 0x2f4) != 0x2a00 || p[0x2f7] || h(record + 2) != program || w(record + 4) || w(record + 8))
+    return 0;
+  if (attack)
+    return p[0x2f6] == 3 && !o->record_index && h(record) == 6 &&
+           m->motion.offset == w(o->resource + 0x1e8c) &&
+           (m->sequence_offset == w(o->resource + 0x1e90) || m->sequence_offset == w(o->resource + 0x1e94));
+  return (p[0x2f6] == 1 && o->record_index == 1 && h(record) == 6 &&
+          m->motion.offset == w(o->resource + 0x1e84) && m->sequence_offset == w(o->resource + 0x1e88)) ||
+         (p[0x2f6] == 5 && !o->record_index && h(record) == 2 &&
+          m->motion.offset == w(o->resource + 0x1e98) && m->sequence_offset == w(o->resource + 0x1e9c));
+}
+
 static int partner_attack_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                 const uint8_t *sample)
 {
@@ -50,6 +96,14 @@ static int partner_attack_voice(const struct voice *v, const gh_sequence_sound_p
   const uint8_t *record = m->pending_sound.sequence_record;
   if (h(record + 2) != o->source_program || w(record + 4) || w(record + 8) != 1)
     return 0;
+  if (partner && h(p + 0x2f4) == 0x2a00) {
+    /* Original EM06 1E84 SEQ38F480: local4 at frame5. SES
+     * performs its original4..7 variation before reservation. */
+    return !fixed && !o->record_index && p[0x2f6] == 1 && !p[0x2f7] && h(record) == 5 &&
+           gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) && !m->flags && !m->start_frame_bits &&
+           m->blend_frames == 3 && m->motion.offset == w(o->resource + 0x1e84) &&
+           m->sequence_offset == w(o->resource + 0x1e88);
+  }
   if (partner) {
     const int second = p[0x2f6] == 3;
     if (o->record_index || (p[0x2f6] != 1 && !second) || h(p + 0x2f4) != 0x2b00 || p[0x2f7] ||

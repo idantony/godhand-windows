@@ -117,7 +117,7 @@ struct voice {
  uint8_t registered_r801_wait,registered_boss_step,registered_r801_a9,registered_r801_positioned,registered_r801_ac_core,registered_r801_aaab_core;
  uint8_t registered_r701_entry_room;
  uint8_t r202_take;
- uint8_t registered_em56_adx,registered_r704_adx,registered_r704_periodic,registered_r704_fall;
+ uint8_t registered_em56_adx,registered_r704_adx,registered_r704_periodic,registered_r704_fall,registered_r704_recovery;
  size_t finite_resource_bytes,finite_sample_tail_bytes;
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
  gh_object_source_witness finite_source;
@@ -5294,6 +5294,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r607_jump75_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r607_jump75_voice(v, origin, sample->data);
+  }
+  if (partner_rush_core_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && partner_rush_core_voice(v, origin, sample->data);
   }
   if (partner_attack_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -10963,6 +10967,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(origin){v->qa_origin_bank=origin->source_bank;v->qa_origin_program=origin->source_program;
   v->qa_origin_flags=origin->source_flags;v->qa_origin_variations=origin->variations;}
 #endif
+ if(!origin&&v->direct_request&&gh_enemy_r704_recovery_sound_request(v->model,(const gh_motion_sound_request*)v->request_key))
+  v->registered_r704_recovery=1;
  if(!origin&&v->direct_request&&gh_enemy_r704_periodic_sound_request(v->model,(const gh_motion_sound_request*)v->request_key))
   v->registered_r704_periodic=1;
  if (!origin && v->direct_request &&

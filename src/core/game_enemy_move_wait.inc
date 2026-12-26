@@ -135,9 +135,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         runtime->entry->request.dependency_kind==dependency&&registered_motion(runtime)&&
         registered_own_motion_resource(s);
     const int r704_wait =
-        !substate6c && gh_enemy_r704_model(motion->b.model) && !held && !room_weapon && !word(p + 0x6ec) &&
-        !p[0x2f7] && !p[0x17c3] && registered_motion(runtime) && registered_own_motion_resource(s) &&
-        (!p[0x2f6] || bound_recovery_row(s, (word(p + 0x16d4) & 0x20000000u) ? 0x3770 : 0x372c));
+        gh_enemy_r704_model(motion->b.model) && !held && !room_weapon && !word(p + 0x6ec) && !p[0x2f7] &&
+        !p[0x17c3] && registered_motion(runtime) && registered_own_motion_resource(s) &&
+        (!p[0x2f6] ||
+         (completed_registered_motion_call(s, 0, 10, 0) &&
+          ((word(p + 0x16d4) & 0x20000000u)
+               ? bound_recovery_row(s, 0x3770)
+               : (bound_recovery_row(s, 0x372c) || (substate6c && bound_recovery_row(s, 0x3768))))));
     if (r704_wait && word(p + 0x744))
       return stop(s, 0x27ea50, GH_ACTOR_MOTION_UNSUPPORTED);
     const int r400_wait=registered_r400_wait(s,p);
@@ -170,7 +174,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     }
     if(s->substate67_stage==SELECT_MOTION){
         const gh_object_view *resource=&runtime->entry->resource;
-        const unsigned fixed_row =
+        unsigned fixed_row =
             r704_wait ? ((word(p+0x16d4)&0x20000000u)?0x3770:0x372c) :
             later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206 ||
                                (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207 || dependency == 0x211 || dependency == 0x226)
@@ -209,6 +213,18 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if(exchanged_6c&&(!gh_registered_em27_room363_attack_motion(motion->b.model)||
            !bound_recovery_row(s,0x4e0)||!card_attack_ended(motion,p,65,0x10)))
             return stop(s,0x23d0f4,GH_ACTOR_MOTION_UNSUPPORTED);
+        /*Original23CF00: alternate uses3770 without a draw; only
+         *normal6C consumes one shared31CEF8 frame byte (not MT). */
+        if (r704_wait && substate6c && !(word(p + 0x16d4) & 0x20000000u)) {
+          gh_frame_random *frame = s->grab_frame_random ? s->grab_frame_random : motion->b.sequence_random;
+          uint8_t choice;
+          if (!frame ||
+              (s->grab_frame_random && motion->b.sequence_random &&
+               s->grab_frame_random != motion->b.sequence_random) ||
+              gh_frame_random_byte_0031cef8(frame, &choice))
+            return stop(s, 0x31cef8, GH_ACTOR_MOTION_UNSUPPORTED);
+          fixed_row = (choice & 1u) ? 0x372c : 0x3768;
+        }
         uint32_t random=0;
         if (!fixed_row && !(late_wait && dependency == 0x264) && !boss && !r203_partner && !r202_wait &&
             !em52_wait && !r101_em0f && gh_game_mt_next_0030f348(&runtime->entry->b.init->random, &random))
@@ -378,8 +394,15 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             static const uint8_t em03_cues[]={0x0a,0x0b,0x0e,0x0f,0x10};
             /* 447380[9] -> 27455C selects the first four using a low-bit mask. */
             static const uint8_t em56_cues[]={11,14,15,16,17};
-            unsigned cue=late_wait?(dependency==0x260?em03_cues[random%5u]:dependency==0x264?(random&1u?10u:11u):fixed_late?11u:em56_cues[random%5u]):r203_em0b?em03_cues[random&3u]:
-                (em50_recovery||em52_wait)?em03_cues[random%5u]:(random&1u?10u:11u);
+            static const uint8_t em65_cues[] = {10, 11, 14, 15};
+            unsigned cue = r704_wait   ? em65_cues[random & 3u]
+                           : late_wait ? (dependency == 0x260   ? em03_cues[random % 5u]
+                                          : dependency == 0x264 ? (random & 1u ? 10u : 11u)
+                                          : fixed_late          ? 11u
+                                                                : em56_cues[random % 5u])
+                           : r203_em0b ? em03_cues[random & 3u]
+                           : (em50_recovery || em52_wait) ? em03_cues[random % 5u]
+                                                          : (random & 1u ? 10u : 11u);
             const uint16_t program=(uint16_t)(word(p+0x424)+cue);
             *request=(gh_motion_sound_request){.model=motion->b.model,.actor=actor,.bank=1};
             memcpy(&request->program,&program,sizeof(program));
@@ -390,7 +413,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
          *captures its native resource epoch; a room list must not omit
          *R701 and turn an authenticated finite cue into a legacy voice. */
         const int recovery_sound_context =
-            r400_wait || shield_wait || r202_wait || late_wait || later_recovery;
+            r704_wait || r400_wait || shield_wait || r202_wait || late_wait || later_recovery;
         if (recovery_sound_context) {
           if (runtime->entry->reaction_move)
             return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);

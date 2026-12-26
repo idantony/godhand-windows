@@ -1,4 +1,11 @@
 /* R704 state30 original CORE11C/123: exact SEQ records and real CORE.SES samples. */
+/* The normal and braced branches of 21E3A0 each select three
+ * rows. CORE and EM65 cues must agree on the owning action. */
+static int r704_melee_voice_row(unsigned row)
+{
+  return row == 0x37a0 || row == 0x37d0 || row == 0x37dc || row == 0x38f0 || row == 0x38fc || row == 0x391c;
+}
+
 static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
 {
   if (!v || !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank ||
@@ -13,8 +20,10 @@ static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proo
         o->source_program != v->requested_program || o->program != v->requested_program ||
         o->source_flags || o->variations || o->resource != r ||
         o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
-        v->request_key != &m->pending_sound || h(p + 0x2f4) != 0x3000 || p[0x2f7] || p[0x17c3] ||
-        m->flags || m->blend_frames != 3 || !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
+        v->request_key != &m->pending_sound ||
+        (h(p + 0x2f4) == 0x1500 ? (p[0x2f6] != 1 || m->blend_frames != 10 || m->start_frame_bits)
+                                : (h(p + 0x2f4) != 0x3000 || m->blend_frames != 3)) ||
+        p[0x2f7] || p[0x17c3] || m->flags || !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
       return 0;
     static const struct {
       uint16_t motion, seq;
@@ -22,8 +31,24 @@ static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proo
       uint16_t program;
       uint8_t record[12];
     } rows[] = {
-        {0x37b8,0x37bc,5,1,0xb4,{26,0,180,0,0,0,0,0,0,0,0,0}},
-        {0x37c0,0x37c4,7,0,0xb4,{83,0,180,0,0,0,0,0,0,0,0,0}},
+        {0x37a0, 0x37a4, 1, 2, 0x11c, {23, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37a0, 0x37a4, 1, 3, 0x123, {23, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37a0, 0x37a8, 1, 2, 0x11c, {23, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37a0, 0x37a8, 1, 3, 0x123, {23, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e0, 1, 3, 0x11c, {24, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e0, 1, 4, 0x123, {24, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e0, 1, 5, 0x11c, {43, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e0, 1, 6, 0x123, {43, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e4, 1, 3, 0x11c, {24, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e4, 1, 4, 0x123, {24, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e4, 1, 5, 0x11c, {43, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e4, 1, 6, 0x123, {43, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x391c, 0x3920, 1, 2, 0x11c, {35, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x391c, 0x3920, 1, 3, 0x123, {35, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x391c, 0x3924, 1, 2, 0x11c, {35, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x391c, 0x3924, 1, 3, 0x123, {35, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37b8, 0x37bc, 5, 1, 0xb4, {26, 0, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37c0, 0x37c4, 7, 0, 0xb4, {83, 0, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
         {0x3758, 0x375c, 1, 0, 0x11c, {54, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
         {0x3758, 0x375c, 1, 1, 0x123, {54, 0, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
         {0x37ac, 0x37b0, 3, 0, 0x11c, {13, 0, 28, 1, 0, 0, 0, 0, 0, 0, 0, 0}},
@@ -37,7 +62,8 @@ static int r704_core30_voice(const struct voice *v, const gh_sequence_sound_proo
     };
     int found = 0;
     for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++) {
-      if (rows[i].phase != p[0x2f6] || rows[i].program != o->source_program ||
+      if (r704_melee_voice_row(rows[i].motion) != (h(p + 0x2f4) == 0x1500) ||
+          rows[i].phase != p[0x2f6] || rows[i].program != o->source_program ||
           rows[i].index != o->record_index || m->motion.offset != w(r + rows[i].motion) ||
           m->sequence_offset != w(r + rows[i].seq))
         continue;
@@ -84,8 +110,12 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
                               const uint8_t *sample)
 {
   if (!v || !v->source_owner ||
-      (v->direct_request && !v->registered_r704_periodic && !v->registered_r704_fall) ||
+      (v->direct_request && !v->registered_r704_periodic && !v->registered_r704_fall && !v->registered_r704_recovery) ||
       v->part_index != -1 || v->requested_bank != 1 || v->info.bank != 1 || !gh_enemy_r704_model(v->model))
+    return 0;
+  if (v->registered_r704_recovery && (o || !v->direct_request ||
+                                      (v->requested_program != 10 && v->requested_program != 11 &&
+                                       v->requested_program != 14 && v->requested_program != 15)))
     return 0;
   if(v->registered_r704_periodic&&(o||!v->direct_request||(v->requested_program!=0x1e&&v->requested_program!=0x1f)))return 0;
   if(v->registered_r704_fall&&(o||!v->direct_request||v->requested_program!=(v->registered_r704_fall==2?8:0)))return 0;
@@ -107,6 +137,17 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     variation = 0;
     break;
   case 0x7:
+    variation = 0;
+    break;
+  case 10:
+  case 11:
+  case 14:
+  case 15:
+    if (!v->registered_r704_recovery)
+      return 0;
+    variation = 0;
+    break;
+  case 17:
     variation = 0;
     break;
   case 0x1e:
@@ -137,18 +178,21 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     const gh_enemy_entry *e = v->model->enemy_entry;
     const gh_actor_motion *m = v->model->motion_owner;
     const uint8_t *r = e->resource.bytes, *p = v->model->root.bytes;
-    if (!m || v->request_key != &m->pending_sound || o->model != v->model || o->source_bank != 1 ||
-        o->bank != 1 || o->source_program != v->requested_program || o->program != v->requested_program ||
+    const int footstep = o->source_program == 0xaa && !o->source_bank && v->requested_program == 17 &&
+                         o->bank == 1 && o->program == 17 && !h(p + 0x424);
+    if (!m || v->request_key != &m->pending_sound || o->model != v->model ||
+        (!footstep && o->source_bank != 1) || o->bank != 1 ||
+        (!footstep && o->source_program != v->requested_program) || o->program != v->requested_program ||
         o->source_flags || o->variations || o->resource != r ||
         o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
-        ((h(p + 0x2f4) != 0x3000 || m->blend_frames != 3) &&
+        (((h(p + 0x2f4) != 0x6b00 && h(p + 0x2f4) != 0x6c00) || p[0x2f6] != 1 || m->blend_frames != 10) &&
+         (h(p + 0x2f4) != 0x3000 || m->blend_frames != 3) &&
          (h(p + 0x2f4) != 0x9a00 || p[0x2f6] > 3 || m->blend_frames != (p[0x2f6] < 2 ? 0u : 3u)) &&
          (h(p + 0x2f4) != 0x9f00 || p[0x2f6] != 1 || m->blend_frames != 3) &&
          (h(p + 0x2f4) != 0x1700 || p[0x2f6] != 1 || m->blend_frames != 3) &&
-         /*21E3A0 braced38F0 is the same genuine EM65.SES voice lane,
+         /* The six 21E3A0 rows use the same EM65.SES voice lane,
           * with a ten-frame original C1 and its own immutable SEQ rows. */
-         (w(p + 0x2f4) != 0x11500u || !(w(p + 0x16d0) & 0x800000u) || m->blend_frames != 10 ||
-          m->start_frame_bits)) ||
+         (w(p + 0x2f4) != 0x11500u || m->blend_frames != 10 || m->start_frame_bits)) ||
         (h(p + 0x2f4) == 0x9f00 ? p[0x2f7] > 1 : p[0x2f7] != 0) || p[0x17c3] || m->flags ||
         !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
       return 0;
@@ -156,6 +200,81 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
       uint16_t motion, seq, index, program;
       uint8_t record[12];
     } authored[] = {
+        {0x37a0, 0x37a4, 0, 0x4, {10, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37a0, 0x37a4, 1, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37a0, 0x37a4, 4, 0x21, {1, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37a0, 0x37a8, 0, 0x4, {10, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37a0, 0x37a8, 1, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37a0, 0x37a8, 4, 0x21, {1, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37d0, 0x37d4, 0, 0x4, {7, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37d0, 0x37d4, 1, 0x2d, {21, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37d0, 0x37d4, 2, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37d0, 0x37d4, 3, 0xaa, {45, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e0, 0, 0x4, {10, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 1, 0x4, {31, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 2, 0x6, {53, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 7, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 8, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 9, 0x21, {32, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 10, 0x2d, {39, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 11, 0x21, {52, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 13, 0x2a, {64, 0, 42, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 14, 0x2d, {64, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 15, 0x21, {74, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e0, 16, 0xaa, {90, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37dc, 0x37e4, 0, 0x4, {10, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 1, 0x4, {31, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 2, 0x6, {53, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 7, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 8, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 9, 0x21, {32, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 10, 0x2d, {39, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 11, 0x21, {52, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 13, 0x2a, {64, 0, 42, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 14, 0x2d, {64, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 15, 0x21, {74, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x37dc, 0x37e4, 16, 0xaa, {90, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x38f0, 0x38f4, 0, 0x6, {9, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f4, 1, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f4, 2, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f4, 4, 0x2a, {20, 0, 42, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f8, 0, 0x6, {9, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f8, 1, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f8, 2, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f8, 4, 0x2a, {20, 0, 42, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3900, 0, 0x4, {13, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3900, 1, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3900, 2, 0x2d, {31, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3900, 3, 0x2d, {36, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3900, 4, 0x2d, {40, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3900, 5, 0x2d, {44, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3900, 6, 0x2d, {48, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3900, 7, 0x2d, {53, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3904, 0, 0x4, {13, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3904, 1, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3904, 2, 0x2d, {31, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3904, 3, 0x2d, {36, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3904, 4, 0x2d, {40, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3904, 5, 0x2d, {44, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3904, 6, 0x2d, {48, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38fc, 0x3904, 7, 0x2d, {53, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x391c, 0x3920, 0, 0x5, {5, 0, 5, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x391c, 0x3920, 1, 0x6, {30, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x391c, 0x3920, 4, 0x21, {6, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x391c, 0x3920, 5, 0x2d, {31, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x391c, 0x3920, 6, 0x2d, {9, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x391c, 0x3924, 0, 0x5, {5, 0, 5, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x391c, 0x3924, 1, 0x6, {30, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3770, 0x3774, 0, 0x1a, {1, 0, 26, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3770, 0x3774, 1, 0x21, {1, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x372c, 0x3730, 0, 0x21, {1, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x372c, 0x3730, 1, 0x21, {16, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x372c, 0x3730, 2, 0x21, {38, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x372c, 0x3730, 3, 0x21, {47, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x372c, 0x3730, 4, 0x1a, {1, 0, 26, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x372c, 0x3730, 5, 0x1a, {38, 0, 26, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3768, 0x376c, 1, 0x21, {4, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x3768, 0x376c, 2, 0x1a, {4, 0, 26, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x38f0, 0x38f4, 0, 0x6, {9, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x38f0, 0x38f4, 1, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x38f0, 0x38f4, 2, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
@@ -222,8 +341,8 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     };
     int found = 0;
     for (unsigned i = 0; i < sizeof(authored) / sizeof(*authored); i++) {
-      const int braced_row=authored[i].motion==0x38f0;
-      if(braced_row!=(h(p+0x2f4)==0x1500))continue;
+      if (r704_melee_voice_row(authored[i].motion) != (h(p + 0x2f4) == 0x1500))
+        continue;
       const int paired_row=authored[i].motion==0x380c||authored[i].motion==0x3908;
       if(paired_row!=(h(p+0x2f4)==0x1700)||
          (paired_row&&authored[i].motion!=((w(p+0x16d4)&0x20000000u)?0x3908u:0x380cu)))continue;
@@ -248,12 +367,32 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     }
     if (!found)
       return 0;
-  } else if (!v->registered_finite_voice&&!v->registered_r704_periodic&&!v->registered_r704_fall)
+  } else if (!v->registered_finite_voice&&!v->registered_r704_periodic&&!v->registered_r704_fall&&!v->registered_r704_recovery)
     return 0;
   static const struct {
     uint16_t program;
     uint32_t descriptor[12], sample[4];
   } programs[] = {
+      {10,
+       {0xa0001u, 0x22b000au, 0x255u, 0x200000u, 0x7f007fu, 0x5a0040u, 0x64ff38u, 0x30000u, 0x85u, 0x400u,
+        0xffffu, 0x0u},
+       {0x594e0u, 0x3e80u, 0x5fcb80ffu, 0u}},
+      {11,
+       {0xb0001u, 0x22b000bu, 0x255u, 0x200000u, 0x7f007fu, 0x5a0040u, 0x64ff38u, 0x30000u, 0x85u, 0x400u,
+        0xffffu, 0x0u},
+       {0x5d610u, 0x3e80u, 0x5fcb80ffu, 0u}},
+      {14,
+       {0xe0001u, 0x22b000du, 0x255u, 0x200000u, 0x7f007fu, 0x5a0040u, 0x64ff38u, 0x30000u, 0x85u, 0x400u,
+        0xffffu, 0x0u},
+       {0x5fa80u, 0x3e80u, 0x5fcb80ffu, 0u}},
+      {15,
+       {0xf0001u, 0x22b000eu, 0x255u, 0x200000u, 0x7f007fu, 0x5a0040u, 0x64ff38u, 0x30000u, 0x85u, 0x400u,
+        0xffffu, 0x0u},
+       {0x621e0u, 0x3e80u, 0x5fcb80ffu, 0u}},
+      {17,
+       {0x110001u, 0x224000fu, 0x246u, 0x200000u, 0x500050u, 0x5a0040u, 0x1000100u, 0x0u, 0x5u, 0x300u,
+        0xffffu, 0x0u},
+       {0x2ccb0u, 0x5622u, 0x5fcb80ffu, 0x0u}},
       {0x7,
        {0x70001u, 0x22a0007u, 0x250u, 0x200000u, 0x7f007fu, 0x5a0040u, 0xc8ff38u, 0x60000u, 0x85u, 0x400u,
         0xffffu, 0x0u},

@@ -2454,6 +2454,19 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
        candidate == rd(b->resource + 0x15a8))
      return 1;
    if (!start && !flags && !p[0x17c3] && b->resource_bytes >= 0x1610) {
+     if ((state == 0x500 || state == 0x600 || state == 0x700) && p[0x2f6] <= 1 &&
+         p[0x2f7] <= (state == 0x700 ? 1u : 0u) && blend == 10) {
+       const unsigned row = state == 0x500 ? 0x1568 : state == 0x600 ? 0x1578 : 0x1570;
+       if (motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4))
+         return 1;
+     }
+     if (state == 0x2a00 && !p[0x2f7] && p[0x2f6] <= 5 && blend == 3) {
+       const unsigned row = p[0x2f6] <= 1 ? 0x1e84 : p[0x2f6] <= 3 ? 0x1e8c : 0x1e98;
+       if (b->resource_bytes >= row + 12 && motion == rd(b->resource + row) &&
+           (candidate == rd(b->resource + row + 4) ||
+            (row == 0x1e8c && candidate == rd(b->resource + row + 8))))
+         return 1;
+     }
      if (state == 0x2b00 && !p[0x2f7] && p[0x2f6] <= 3 && blend == (p[0x2f6] >= 2 ? 1u : 3u)) {
        const unsigned row = p[0x2f6] >= 2 ? 0x1604 : 0x15f8;
        if (motion == rd(b->resource + row) &&

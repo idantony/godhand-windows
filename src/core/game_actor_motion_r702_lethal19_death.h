@@ -17,6 +17,7 @@ static inline unsigned gh_r702_body_death_base(const gh_actor_motion_bindings *b
   if (gh_r803_native_take19_binding(b))
     return 0x338;
   /*443AC0 selects original25E8A0 for202/203/216/217:338/340. */
+  if(gh_r506_native_resource(b))return gh_r702_word(b->model->root.bytes+0x564)==0x20e?0xacc:0x338;
   if (gh_r501_em17_resource(b))
     return 0x338;
   /*443AC0:201 defaults25E8A0;21A/22C select25EAF0. */
@@ -45,7 +46,7 @@ static inline int gh_r702_body_death_parameters(const gh_actor_motion_bindings *
           (gh_r600_reinforcement_resource(b) &&
            (gh_r702_word(p + 0x17b4) == 1 || gh_r702_word(p + 0x17b4) == 3 || gh_r702_word(p + 0x17b4) == 4) &&
            gh_r702_word(p + 0x17ac) <= gh_r702_word(p + 0x17b4)) ||
-          (gh_r501_em17_resource(b) && (gh_r702_word(p + 0x17b4) == 3 || gh_r702_word(p + 0x17b4) == 4) &&
+          ((gh_r501_em17_resource(b)||gh_r506_native_resource(b)) && (gh_r702_word(p + 0x17b4) == 3 || gh_r702_word(p + 0x17b4) == 4) &&
            gh_r702_word(p + 0x17ac) <= gh_r702_word(p + 0x17b4))) &&
          /*443AC0[225-205]->25EAF0 selects1338/1340 with one MT.
           * Both native standing-death arms bind blend5/release1. */

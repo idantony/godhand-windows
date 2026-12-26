@@ -1,5 +1,6 @@
 #include "game_effects_trans.h"
 #include "game_effect_em6a.h"
+#include "game_effect_r704_attack.h"
 #include "game_effect_event_ev14.h"
 #include "game_esp_trail_draw.h"
 #include "game_esp08_strip.h"
@@ -171,6 +172,57 @@ static gh_effect_status draw_sprite_copies_002f2a00(gh_game_effects_trans *s,con
 {
  uint8_t *p=v->payload;
  const unsigned count=gh_effect_esp_type15_copies(s->b.storage.effects,v);
+ if (word(p + 0x2b0) == 1) {
+   /*Original2F2DF8..2F2F64: local position minus EST148, then
+   *advance2*EST148/count before each sprite. No random draw occurs. */
+   if (!count || count != word(v->record.bytes + 0x18c) || word(p + 0xf0) != 0x44ef08u || word(p + 0x2b4) ||
+       word(p + 0x2b8) != count || p[0x2d0] || !gh_effect_r704_native_esp_is_bound(s->b.storage.effects, v))
+     return fail(s, 0x2f2df8, GH_EFFECT_UNSUPPORTED);
+   float original[3], point[3], step[3];
+   memcpy(original, p + 0x40, 12);
+   const float inverse = divide(1.0f, (float)count);
+   for (unsigned axis = 0; axis < 3; axis++) {
+     const float extent = number(p + 0x2e0 + axis * 4);
+     point[axis] = add(original[axis], -extent);
+     step[axis] = multiply(multiply(extent, 2.0f), inverse);
+     if (!isfinite(point[axis]) || !isfinite(step[axis]))
+       return fail(s, 0x2f2df8, GH_EFFECT_UNSUPPORTED);
+   }
+   for (unsigned i = 0; i < count; i++) {
+     for (unsigned axis = 0; axis < 3; axis++)
+       point[axis] = add(point[axis], step[axis]);
+     if (i < s->sprite_instance)
+       continue;
+     if (!s->pending) {
+       uint32_t pc = 0;
+       gh_effect_status status =
+           gh_effect_node_set_position_native(s->b.storage.effects, 0, s->esp_index, v->serial, point, &pc);
+       if (status)
+         return fail(s, pc ? pc : 0x2b6288, status);
+       status = packet_sprite(s, v);
+       const gh_effect_status restored = gh_effect_node_set_position_native(
+           s->b.storage.effects, 0, s->esp_index, v->serial, original, &pc);
+       if (status)
+         return status;
+       if (restored)
+         return fail(s, pc ? pc : 0x2b6288, restored);
+     }
+     if (s->pending) {
+       if (!s->b.emit)
+         return fail(s, s->packet.original_callee, GH_EFFECT_UNSUPPORTED);
+       const gh_effect_status status = s->b.emit(s->b.context, &s->packet);
+       if (status)
+         return fail(s, s->packet.original_callee, status);
+       s->pending = 0;
+       s->enqueued++;
+     }
+     s->sprite_instance = i + 1;
+     s->call_stage = 0;
+     s->sprite_material = NULL;
+   }
+   s->sprite_instance = 0;
+   return GH_EFFECT_OK;
+ }
  if(!count||word(p+0xf0)!=0x44ef08u||word(p+0x2b0)||word(p+0x2b4)||
     word(p+0x2b8)!=count||p[0x2d0])
   return fail(s,0x2f2a00,GH_EFFECT_UNSUPPORTED);
@@ -601,6 +653,9 @@ static gh_effect_status packet_type7(gh_game_effects_trans *s,const gh_effect_es
 
 static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_esp_view*v)
 {
+  const int issued_world12=v&&v->type==0x12&&!v->actor&&!v->selector&&
+    v->parent_emitter==-1&&!v->parent_serial&&
+    gh_effect_ev40_ev5c_issued_child_is_bound(s->b.storage.effects,v);
   /* Original EV6F bank6:4 free ESP12 uses the authored mask2 without
   * a parent actor. Authenticate its actual registered EST before drawing. */
   int ev6f_free = 0;
@@ -647,7 +702,7 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
     /* 2F03E8 uses original projected depth and doubles the far limit. */
     if(!s->sprite.visible||(far&&s->sprite.original_depth>(int)(far*2u)))return GH_EFFECT_OK;
  }else if(v->parent_emitter!=-1||(p[0x2e2]!=1&&
-    !(p[0x2e2]==0&&(ev6f_free||gh_effect_event_ev14_warp_bound(s->b.storage.effects,v))))){
+    !(p[0x2e2]==0&&(ev6f_free||issued_world12||gh_effect_event_ev14_warp_bound(s->b.storage.effects,v))))){
     return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
  }
 

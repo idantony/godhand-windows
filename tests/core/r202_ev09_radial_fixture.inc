@@ -4,7 +4,13 @@ typedef struct{gh_event_actor_factory*actors;unsigned count;int wrong;} ev09_fx_
 static gh_effect_status ev09_fx_actor(void*opaque,uint16_t kind,uint8_t code,const gh_title_player_view**actor,const gh_actor_model**model,uint32_t*pc)
 {
  ev09_fx_actors*c=opaque;*pc=0;*actor=NULL;*model=NULL;
- for(unsigned i=0;i<c->count;i++)if(c->actors[i].kind==kind&&!code){unsigned n=c->wrong&&kind==0x610?0:i;*actor=&c->actors[n].object.view;*model=&c->actors[n].model;return GH_EFFECT_OK;}
+ for (unsigned i = 0; i < c->count; i++)
+   if (c->actors[i].kind == kind && !code) {
+     unsigned n = c->wrong == 1 && kind == 0x610 ? 0 : i;
+     *actor = &c->actors[n].object.view;
+     *model = &c->actors[c->wrong == 2 && kind == 0x610 ? 0 : n].model;
+     return GH_EFFECT_OK;
+   }
  return GH_EFFECT_UNSUPPORTED;
 }
 static uint32_t ev09_fx_clock(void*p){return ++*(uint32_t*)p;}
@@ -36,6 +42,25 @@ static void check_ev09_radial_components(gh_game_effects*effects,gh_event_actor_
    lookup.wrong=1;CHECK(gh_game_effect_create_00306528(&create,&producer)==GH_EFFECT_UNSUPPORTED&&create.frontier==0x304db0&&create.row==2&&create.stage==1);
    const gh_game_mt before=init->random;uint8_t saved[0x26060];memcpy(saved,storage.emitters,sizeof(saved));
    CHECK(gh_game_effect_create_00306528(&create,&producer)==GH_EFFECT_UNSUPPORTED&&create.frontier==0x304db0&&!memcmp(saved,storage.emitters,sizeof(saved))&&!memcmp(&before,&init->random,sizeof(before)));
+   /* Keep the EL600-for-EL610 negative above. Also reject the real
+    * EL610 view paired with a different registered EL600 model, without
+    * consuming RNG or modifying an emitter during the rejected retry. */
+   lookup.wrong = 2;
+   /* Unlike wrong=1's source-kind mismatch, this root/model mismatch
+    * is rejected earlier by resolve_event_actor at297C50, before allocate.
+    * Require that precise failure, its actual foreign binding, and a
+    * repeated rejection with the same emitter pool and RNG state. */
+   CHECK(gh_game_effect_create_00306528(&create, &producer) == GH_EFFECT_ARGUMENT &&
+         create.frontier == 0x297c50 && create.row == 2 && create.stage == 1 &&
+         create.event_row_actor == &actors[3].object.view && create.event_row_model == &actors[0].model &&
+         create.event_row_model->root.bytes != create.event_row_actor->bytes &&
+         !memcmp(saved, storage.emitters, sizeof(saved)) &&
+         !memcmp(&before, &init->random, sizeof(before)));
+   CHECK(gh_game_effect_create_00306528(&create, &producer) == GH_EFFECT_ARGUMENT &&
+         create.frontier == 0x297c50 && create.row == 2 && create.stage == 1 &&
+         create.event_row_actor == &actors[3].object.view && create.event_row_model == &actors[0].model &&
+         !memcmp(saved, storage.emitters, sizeof(saved)) &&
+         !memcmp(&before, &init->random, sizeof(before)));
    lookup.wrong=0;gh_effect_view group;CHECK(!gh_effect_est_at_00306030(effects,6,cut,&group));uint8_t*r=(uint8_t*)group.bytes+16+2*0x2f0;r[0x248]^=1;
    CHECK(gh_game_effect_create_00306528(&create,&producer)==GH_EFFECT_UNSUPPORTED&&create.frontier==0x304db0&&create.row==2&&!memcmp(saved,storage.emitters,sizeof(saved))&&!memcmp(&before,&init->random,sizeof(before)));r[0x248]^=1;
   }

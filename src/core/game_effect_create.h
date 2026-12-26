@@ -198,6 +198,8 @@ int gh_effect_devil_emitter_is_bound(const gh_game_effects *,const gh_effect_emi
 /* Death emitters can retain +108 (actor) after +104 (part) is cleared. */
 int gh_effect_transform_root_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 const gh_actor_part *gh_effect_transform_burst_part(const gh_game_effects *,unsigned,uint32_t);
+/*2FCF08 selects actor+80 for signed EST part -2, otherwise real part+80.*/
+const uint8_t *gh_effect_transform_burst_matrix(const gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_transform_detach_00304a48(gh_game_effects *,unsigned,
  const gh_effect_emitter_view *,const float *,gh_static_transform_policy,uint32_t *);
 int gh_effect_em03_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
@@ -263,6 +265,7 @@ int gh_effect_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_vi
 int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_event_attached_child_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_ev40_ev5c_esp14_scale_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_ev40_ev5c_issued_child_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_model_esp_actor_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 gh_effect_status gh_effect_create_esp_devil_trail_init_002f5788(gh_game_effects *,unsigned,uint32_t,
  uint32_t,gh_static_transform_policy,uint32_t *);
@@ -324,6 +327,7 @@ int gh_effect_special_grid_bound(const gh_game_effects *,gh_effect_view,uint32_t
 int gh_effect_esp08_screen_row(gh_effect_view);
 gh_effect_status gh_effect_create_esp_commit_8(gh_game_effects *,unsigned,uint32_t);
 int gh_effect_event_radial_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+int gh_effect_event_retired_radial_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_room_free_radial_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_event_esp02_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_event_esp08_is_bound(const gh_game_effects *,const gh_effect_esp_view *);

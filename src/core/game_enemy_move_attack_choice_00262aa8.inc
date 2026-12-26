@@ -170,7 +170,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
            * identifies the original sidestep. */
           (mixed_sidestep_bound(s, p, dependency) ||
            (!word(p + 0x2f4) && p[0x436] && completed_interval_sample(s->runtime.motion, p, 0)))) ||
-         ((room == 0x805 || (room == 0x803 && dependency == 0x22c)) &&
+         ((room == 0x506 || room == 0x805 || (room == 0x803 && dependency == 0x22c)) &&
           mixed_sidestep_bound(s, p, dependency))) &&
         mixed_step_family(s, room, dependency) && registered_stage6_owner(s, p) &&
         ((half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2) || !word(p + 0x2f4) ||

@@ -2,7 +2,9 @@
  * MD2 approach rows1568/1578. Keep issuance and tail ownership separate. */
 static int em05_locomotion_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return r202_escort_owner(s, p) || r206_landed_em05(s, p);
+  /*4352F8[208] ->213228 shares1568/156C with205. The
+   * normal walk and chase likewise use1578/157C and1570/1574. */
+  return r202_escort_owner(s, p) || r206_landed_em05(s, p) || r203_em08_shared_owner(s,p);
 }
 static int r202_escort_locomotion_owner(const gh_enemy202_move*s,const uint8_t*p,uint16_t mode)
 {
