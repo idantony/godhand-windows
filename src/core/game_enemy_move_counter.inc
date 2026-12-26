@@ -356,13 +356,14 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
       const unsigned stage = s->substate67_stage;
       const int prior = (stage == 0 || stage == OPEN || stage == BIND) && half(p + 0x2f4) == 0x7000 &&
                         !p[0x2f6] && p[0x2f7] <= 1 && word(p + 0x17ac) == half(p + 0x54a) &&
-                        (word(p + 0x17b4) == 3 || word(p + 0x17b4) == 6) && gh_late_square_call(motion);
+                        (word(p + 0x17b4) == 3 || word(p + 0x17b4) == 4 || word(p + 0x17b4) == 6) &&
+       (gh_late_square_call(motion) || gh_em56_front_issued_row(motion));
       const unsigned row = s->reaction_resource_offset;
       const int candidate = row == 0x27d8 || row == 0x27e0 || row == 0x27e8 || row == 0x2ac8;
       const int pending =
           stage == BIND && candidate && s->substate67_motion.active &&
           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, motion, row,
-                                                     row + 4, row == 0x2ac8 ? 0 : 0x40000000u, 2, 0, 1);
+                                                     row + 4, row == 0x2ac8 ? 0 : 0x40000000u, 2, 2u*p[0x17c3], 1);
       if (!prior && !pending && !gh_em56_counter70_clip(motion))
         return stop(s, 0x23e6b0, GH_ACTOR_MOTION_UNSUPPORTED);
     }

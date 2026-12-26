@@ -179,13 +179,43 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  gh_game_action_buttons a8_buttons={0};
  unsigned a8_offered=0;
  unsigned returned=0,boundary=0,cue_accounted=0,a2_phases=0,completed_a2=0;
+ /* Original209C3C excludes nativeEM6A from wall/floor/gravity after
+  *1348E8. The real initial6B has no10000 bypass flag: testing it is
+  * essential; A1's later30400 flags alone would conceal this regression. */
+ const uint32_t r801_native_height = late_word(actor->view.alias_f0 + 4);
+ const uint32_t r801_native_gravity = late_word(p + 0x170c);
+ C(room_id == 0x801 && kind == 0x26a);
+ C(r801_native_gravity == 0x3ca3d70au && !(late_word(p + 0x16d0) & 0x10000u));
+ unsigned r801_wait_height_checks = 0;
  for(unsigned frame=0;frame<(pressure==7&&!seed?400u:200u);frame++){
   gh_enemy202_move move={0};C(!gh_enemy202_move_bind_impact(&move,&impact)&&!gh_enemy202_move_bind_targets(&move,&targets)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
   late_put((uint8_t*)&work+0x210,frame+1);const unsigned phase_before=p[0x2f6],action_before=p[0x2f5];if(action_before==0xa2&&phase_before<6)a2_phases|=1u<<phase_before;
   if(pressure==2&&frame==end)init->heat[0x10]=1;
   if(pressure==3&&frame==end)late_put(p+0x16e4,0);
   if(pressure==8&&frame==end){uint16_t one_hp=1;memcpy(p+0x54a,&one_hp,2);}
-  if(pressure>=4&&pressure<=7&&frame==end){float probe[3];memcpy(probe,actor->view.alias_f0,12);if(pressure==4){probe[2]+=2;late_put(p+0x16e0,100);}else if(pressure==7)probe[2]+=12;else{probe[0]=probe[2]=0;if(pressure==6){uint16_t half_hp=6000;memcpy(p+0x54a,&half_hp,2);}}memcpy(player.view.alias_f0,probe,12);memcpy(player.view.bytes+0x630,probe,12);}
+  if (pressure >= 4 && pressure <= 7 && frame == end) {
+    float probe[3];
+    memcpy(probe, actor->view.alias_f0, 12);
+    if (pressure == 4) {
+      probe[2] += 2;
+      late_put(p + 0x16e0, 100);
+    } else if (pressure == 7)
+      probe[2] += 12;
+    else {
+      probe[0] = probe[2] = 0;
+      /* Pressure5/6 exercise the ordinary far selector. With the original
+     * authoredBossY retained, this target has worldcenter_range>64.
+     * A positive native16E0 cooldown prevents its earlierA2/A9 branch;
+     * pressure7 keepszero and separately verifies that full branch. */
+      late_put(p + 0x16e0, 100);
+      if (pressure == 6) {
+        uint16_t half_hp = 6000;
+        memcpy(p + 0x54a, &half_hp, 2);
+      }
+    }
+    memcpy(player.view.alias_f0, probe, 12);
+    memcpy(player.view.bytes + 0x630, probe, 12);
+  }
 
   if(pressure==1&&frame+1==end)late_put(p+0x16d0,late_word(p+0x16d0)|0x01000000u);
   if(!frame){native_enemy.hitareas.created[0]=0;late_put(p+0x16f8,2);}
@@ -205,7 +235,27 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
    for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x26ef60&&move.substate67_stage==8&&late_word(p+0x430)==cursor&&late_word(p+0x104)==facing&&!memcmp(orbit,actor->view.alias_f0,12)&&!memcmp(&paused,&init->random,sizeof(paused)));
    init->active_camera=pl.identity;moved=gh_enemy202_move_00208be0(&move,&native_enemy,&player.view,elf,elf_bytes);C(!moved&&late_word(p+0x430)==cursor&&late_word(p+0x104)==facing&&!memcmp(orbit,actor->view.alias_f0,12)&&!memcmp(&paused,&init->random,sizeof(paused)));
   }
+  if (!moved && action_before == 0x6b) {
+    /* Full realMove, including the existing paused/retried first-frame
+    * solid/tail path, must retain authoredY while preserving gravity
+    * state and still commit209DE8's previous position and209DB4 delta. */
+    C(late_word(actor->view.alias_f0 + 4) == r801_native_height);
+    C(late_word(p + 0x1710) == 0 && late_word(p + 0x170c) == r801_native_gravity);
+    C(!(late_word(p + 0x16d0) & 0x04000000u));
+    C(late_word(p + 0x494) == r801_native_height);
+    C((late_word(p + 0x554) & 0x7fffffffu) == 0);
+    ++r801_wait_height_checks;
+  }
   if(moved||!frame||frame==end||frame==199||action_before!=p[0x2f5]||(action_before==0xa2&&phase_before!=p[0x2f6]))fprintf(stderr,"R801 trueMove f%u e%u pc%X stage%u tail%u ai%X raw%X sample%g\n",frame,moved,move.frontier,move.stage,move.substate67_stage,move.pending_ai_pc,late_word(p+0x2f4),native_enemy.motion.motion.sequence_time);
+  if (frame == end && (pressure == 5 || pressure == 6)) {
+    float far_distance;
+    memcpy(&far_distance, p + 0x618, 4);
+    C(isfinite(far_distance) && far_distance > 100);
+    C(late_word(p + 0x16e0) > 0 && late_word(p + 0x16e0) <= 100);
+    /* Two genuine draws remain: distance>36 and the ordinary far table.
+    * The existing completeMT comparison and all action/C1/frontier
+    * assertions below remain unchanged. */
+  }
   if(row==0x3d5c&&frame==2&&!cue_accounted){C(!gh_game_mt_next_0030f348(&expected,&draw));cue_accounted=1;}
   if(frame==end&&pressure!=2){const unsigned draws=pressure>=4&&pressure<=7?2:1;for(unsigned i=0;i<draws;i++)C(!gh_game_mt_next_0030f348(&expected,&draw));}
   if(action_before==0xa2&&phase_before==2)C(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -313,6 +363,7 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
 
 
  r801_audio_close();native_enemy.entry.b.banks=NULL;
+ C(r801_wait_height_checks>0);
  init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);
  /* Whole native host cancellation uses the production shutdown barrier.
   * InitialC2 ESP14 model-provider/drain is an independent effects frontier,

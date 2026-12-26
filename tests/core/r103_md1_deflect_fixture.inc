@@ -28,12 +28,21 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
  gh_effect_view impact;CHECK(!gh_effect_est_at_00306030(effects->storage.effects,0x58,0x11,&impact)&&impact.size>=16);
  const uint32_t rows=word(impact.bytes+4);CHECK(rows&&rows<=(impact.size-16)/0x2f0);
  const uint32_t saved_score=word(b->entry.save.bytes+0x1c);
- for(unsigned pass=4;pass<=11;++pass){
+ /* Same canonical EMS owner: MD0 first wave, then MD2/MD1 wave
+  * families, then exchanged balcony. No new asset or synthetic model. */
+ for(unsigned pass=2;pass<=11;++pass){
   /* Actual ac5982 guard13/C0 keeps HP128/128/12. Rank5 reaches
    * both the level-height grab and 23DD7C's ordinary138 selector. */
   const unsigned stamp=pass>9?8:pass;const int top=pass>9,top_attack=pass==11;
-  const int md2=stamp<6,balcony=stamp>=8;const size_t row=md2?0xb64:0x3bc;
-  memcpy(b->entry.save.bytes+0x1c,&(uint16_t){top?4382:stamp==9?3000:md2||balcony?1000:0},2);
+  const int native_md0 = stamp == 2 || stamp == 3;
+  const int md2 = stamp == 4 || stamp == 5, balcony = stamp >= 8;
+  const size_t row = md2 ? 0xb64 : 0x3bc;
+  memcpy(b->entry.save.bytes + 0x1c,
+         &(uint16_t){top                                              ? 4382
+                     : stamp == 9                                     ? 3000
+                     : (md2 || balcony || (native_md0 && stamp == 3)) ? 1000
+                                                                      : 0},
+         2);
   gh_game_title_player *actor=NULL;uint32_t handle;gh_enemy_ems_live live={0};
   CHECK(!gh_enemy_manager_get_00290868(b->entry.init,stamp,&actor)&&actor&&
    !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
@@ -58,9 +67,15 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   memcpy(raw+0x2fe,&(uint16_t){0x100},2);float to[3]={0,0,1};memcpy(player.view.alias_f0,to,12);
   memcpy(p+0x2f4,&(uint32_t){0x6f00},4);memcpy(p+0x548,&(uint32_t){0x001a004a},4);
   memset(p+0x6ec,0,4);memset(p+0x6f0,0,4);memset(p+0x708,0,4);memset(p+0x3ac,0,4);CHECK(p[0x2b4]>=5);p[0x17c3]=(uint8_t)(!(stamp&1u));
-  if(balcony){
+  if(balcony||native_md0){
    gh_actor_motion_call guard={0};int ended;
-   CHECK(gh_enemy_entry_model_is_r103_balcony(live.model));
+   CHECK(native_md0 ? gh_actor_motion_registered_arena_md0_counter(&m->b)
+                    : gh_enemy_entry_model_is_r103_balcony(live.model));
+   if (native_md0) {
+     CHECK(gh_actor_motion_arena_default_deflect(&m->b) &&
+           !gh_actor_motion_registered_arena_deflect(&m->b)); /* MD1 air stays separate. */
+     memset(p + 0x17b9, 1, 5);
+   }
    m->b.effect=r103_md2_release;m->b.context=e->b.effects;
    memcpy(p+0x2f4,&(uint32_t){0x01006900},4);
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&guard,m,&m->b,word(resource.bytes+0x39c),
@@ -70,9 +85,9 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     (word(p+0x3ac)&0xffff)==0xc0);
    memcpy(p+0x2f4,&(uint32_t){0x6f00},4);
-   const unsigned hp=top?128u:274u;
-   memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
-   memcpy(p+0x17ac,&hp,4);memcpy(p+0x17b4,&(uint32_t){12},4);
+   const unsigned hp=native_md0?26u:top?128u:274u;
+   memcpy(p+0x548,&(uint32_t){(hp<<16)|(native_md0?74u:322u)},4);
+   memcpy(p+0x17ac,&hp,4);memcpy(p+0x17b4,&(uint32_t){native_md0?3u:12u},4);
   }
   memset(actor->view.alias_f0,0,12);memset(p+0x104,0,4);memcpy(p+0x5a8,&(uint32_t){0x3f800000},4);
   memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
@@ -82,10 +97,10 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   uint8_t *initial=malloc(bytes),*before=malloc(bytes);CHECK(initial&&before);memcpy(initial,p,bytes);
   const gh_actor_motion_bindings binding=m->b;
   const gh_actor_motion guard=*m;
-  for(unsigned bad=0;bad<(balcony?15u:11u);++bad){
+  for(unsigned bad=0;bad<((balcony||native_md0)?15u:11u);++bad){
    *m=guard;
    memcpy(p,initial,bytes);e->request=request;e->resource=resource;e->initialize.model.occurrence=occurrence;m->b=binding;
-   if(bad==0)e->request.dependency_kind=balcony?0x203:0x200;if(bad==1)e->initialize.model.occurrence=occurrence+1;
+   if(bad==0)e->request.dependency_kind=(balcony||native_md0)?0x203:0x200;if(bad==1)e->initialize.model.occurrence=occurrence+1;
    if(bad==11)m->original_call.candidate_offset++;if(bad==12)m->original_call.release_previous=0;
    if(bad==13)m->original_call.flags^=2;if(bad==14)p[0x3ac]^=0x40;
    if(bad==2)m->b.resource++;if(bad==3)m->b.borrowed_resource_handle=1;
@@ -94,8 +109,18 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    if(bad==8)p[0x2f6]=1;if(bad==9)p[0x17c3]=2;if(bad==10)m->b.resource_bytes--;
    memcpy(before,p,bytes);
    gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x23d7d0};
-   CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player.view,elf,elf_size)&&!denied.substate67_stage&&
-    !memcmp(before,p,bytes)&&!memcmp(&random,&init->random,sizeof(random))&&!cue.calls);
+   const gh_actor_motion_status denial =
+       gh_enemy202_move_00208be0(&denied, enemy, &player.view, elf, elf_size);
+   if (!denial || denied.substate67_stage || memcmp(before, p, bytes) ||
+       memcmp(&random, &init->random, sizeof(random)) || cue.calls)
+     fprintf(
+         stderr,
+         "R103_DEFLECT_DENIAL stamp=%u pass=%u bad=%u status=%u pc=%08X stage=%u actor_changed=%u rng_changed=%u cue_calls=%u\n",
+         stamp, pass, bad, (unsigned)denial, denied.frontier, denied.substate67_stage,
+         (unsigned)(memcmp(before, p, bytes) != 0),
+         (unsigned)(memcmp(&random, &init->random, sizeof(random)) != 0), cue.calls);
+   CHECK(denial && !denied.substate67_stage && !memcmp(before, p, bytes) &&
+         !memcmp(&random, &init->random, sizeof(random)) && !cue.calls);
   }
   *m=guard;
   memcpy(p,initial,bytes);e->request=request;e->resource=resource;e->initialize.model.occurrence=occurrence;m->b=binding;
@@ -126,8 +151,13 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    uint32_t rejected=0;
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.substate67_stage==103&&
     cue.calls==2&&!memcmp(before,p,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
-   CHECK(gh_se_voice_request_attached(voices,&cue,&rejected,m->b.model,-1,0,0xf6,0,0,
-    linked_voice_probe,&cue.env,NULL,NULL,&rejected)==GH_VOICE_UNSUPPORTED&&!rejected&&!live.model->sound_borrowers);
+   const int voice_denial =
+       gh_se_voice_request_attached(voices, &cue, &rejected, m->b.model, -1, 0, 0xf6, 0, 0,
+                                    linked_voice_probe, &cue.env, NULL, NULL, &rejected);
+   if (voice_denial != GH_VOICE_UNSUPPORTED || rejected || live.model->sound_borrowers)
+     fprintf(stderr, "R103_DEFLECT_VOICE_DENIAL stamp=%u pass=%u bad=%u status=%d voice=%u borrowers=%u\n",
+             stamp, pass, bad, voice_denial, rejected, live.model->sound_borrowers);
+   CHECK(voice_denial == GH_VOICE_UNSUPPORTED && !rejected && !live.model->sound_borrowers);
    *m=issued;
   }
   /* Same manager and bytes with a genuinely renewed registration. The
@@ -183,7 +213,7 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   for(;seed<1024;++seed){
    gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
    CHECK(!gh_game_mt_next_0030f348(&expected,&dodge));
-   if(balcony){
+   if(balcony||(native_md0&&stamp==3)){
     uint32_t evade,attack;
     CHECK(!gh_game_mt_next_0030f348(&expected,&evade));
     if(top){
@@ -208,6 +238,12 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   CHECK(seed<1024);const gh_game_mt pre_choice=init->random;
   for(unsigned tick=2;tick<=11;++tick){
    move=(gh_enemy202_move){.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x20fa64,.impact_bindings=*effects};
+   if (native_md0) {
+     /* Every frame has a fresh native Move. The original HitArea frame
+     * has cleared its ephemeral source, while the own3BC C1 survives. */
+     CHECK(!move.wait_resource.owner && p[0x2f6] == 1 && gh_actor_motion_bound_deflect(m, 0x3bc));
+     init->hitarea_native->last_hit_actors[body->index] = NULL;
+   }
    if(tick==11){
     /* The body tail applies gravity to the EMS actor. Supply PL00's
      * height at the decision, on either side of 270D00's 0.1 cutoff. */
@@ -236,6 +272,7 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
  memcpy(b->entry.save.bytes+0x1c,&saved_score,4);
  init->active_camera=active;init->camera=identity;
  gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
- puts("PASS R103 MD0/1/2 23D7D0 stamps4..9 plus rank5 balcony128/128/12, 11 Move returns each, both B64/3BC mirrors, EST58:11, CORE F6 PCM, Give49, rank1/2/3/5 draws, height4B/15 and rank5 16, camera and ownership retries");
+ puts(
+     "PASS R103 MD0/1/2 23D7D0 stamps2..9 plus rank5 balcony128/128/12, MD0 rank1/2 phase0 and fresh phase1 after packet clear, 11 Move returns each, both B64/3BC mirrors, EST58:11, CORE F6 PCM, Give49, rank1/2/3/5 draws, height4B/15 and rank5 16, camera and ownership retries");
  return 0;
 }

@@ -1,3 +1,5 @@
+#include "game_actor_motion_r103_md0_strong.h"
+
 static gh_actor_motion_status triangle_recovery_00274238(gh_enemy202_move *s,uint8_t *p)
 {
     const int transform=!s->enemy&&registered_devil_front_motion(s);
@@ -781,7 +783,8 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
             /* EM03 uses the live EM02 motion directory after the TXE exchange. */
             const gh_object_view *resource=&owner->resource;
             size_t offset=native_rear?0x236cu:0x540u;
-            if(native_rear||owner->request.dependency_kind==0x20f)s->reaction_resource_offset=offset;
+            if(native_rear||owner->request.dependency_kind==0x20f||
+               gh_r103_md0_strong_paid(&motion->b))s->reaction_resource_offset=offset;
             if(gh_r700_em0d_hurt_paid(&motion->b)){offset=gh_r700_em24_recovery_binding(&motion->b)?0x16a8u:0x9f0u;s->reaction_resource_offset=offset;}
             if(r103_arena_em0a(owner)){
                 if(!arena_md2_rear_dispatch(s))return stop(s,0x24e75c,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1490,6 +1493,38 @@ int gh_enemy_r700_em0d_hurt_sound_request(const gh_actor_model *m, const gh_moti
   return (s->state1_phase == 9 || s->state1_phase == 32) && !q->bank && q->program == 0x8c &&
          q == &s->recovery.sound;
 }
+/* Same24DA80 default front/rear leaves for the actual R103 MD0.
+ * A pending invocation owns its new call; a fresh frame owns its complete
+ *2E0/2E8 or540, never an already released attack or expired Take packet. */
+static int r103_md0_strong_reaction(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || m != &s->enemy->motion.motion ||
+      s->runtime.hitareas != &s->enemy->hitareas || s->runtime.entry->object.view.bytes != p ||
+      !gh_r103_md0_strong_paid(&m->b) || half(p + 0x2f4) != 0x101 || p[0x2f6] > 3 || p[0x2f7] ||
+      s->enemy->timers.held || s->enemy->timers.loose || s->enemy->timers.room_weapon_handle ||
+      s->enemy->timers.room_weapon_factory || s->enemy->timers.room_weapon_stage ||
+      !same_wait_resource(s, s->runtime.entry))
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete) {
+    const size_t row = s->reaction_resource_offset;
+    const int rear = s->state1_phase == 30;
+    return (rear ? row == 0x540 : (s->state1_phase == 7 && (row == 0x2e0 || row == 0x2e8))) &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, row, row + 4, 0, 2,
+                                                      (rear ? 0x40u : 0u) | 2u * p[0x17c3], 1);
+  }
+  if ((p[0x2f6] == 0 || p[0x2f6] == 2) && s->state1_phase <= 6) {
+    const gh_em27_short_attack *row =
+        gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset, NULL);
+    return row && row->frames == m->motion.frames && (half(p + 0x3ac) & 0x100u) &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           completed_interval_sample(m, p, row->intervals);
+  }
+  const unsigned row = gh_r103_md0_strong_row(m);
+  return p[0x2f6] >= 2 ? row == 0x540 : (row == 0x2e0 || row == 0x2e8);
+}
+
 static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  /* 24DA80 also receives amplified Give07 from a held 21FD50 combo.
@@ -1499,7 +1534,7 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
     word(p+0x17ac)<=INT16_MAX;
  const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&(power==12||strong_square)&&
     registered_em02_363_reaction(s,p);
- return registered_r700_em0d_hurt(s,p)||registered_r803_surviving19_front(s,p)||
+ return r103_md0_strong_reaction(s,p)||registered_r700_em0d_hurt(s,p)||registered_r803_surviving19_front(s,p)||
     ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
     registered_em27_front_kick(s,p)||(p[0x2f6]<=1&&registered_em0f_kick_reaction(s,p));
 }
@@ -1510,7 +1545,7 @@ static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint
     p[0x2f6]>=2&&p[0x2f6]<=3&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p));
  const int em27_continuation=(s->state1_phase==17||
     (s->state1_phase>=30&&s->state1_phase<=40))&&registered_em27_triangle_rear_call(s,p);
- return registered_r700_em0d_hurt(s,p)||((registered_default_standing_owner(s,p)||em27_entry)&&p[0x2f6]<=3&&!p[0x2f7])||
+ return r103_md0_strong_reaction(s,p)||registered_r700_em0d_hurt(s,p)||((registered_default_standing_owner(s,p)||em27_entry)&&p[0x2f6]<=3&&!p[0x2f7])||
     em27_continuation||((!p[0x2f6]||p[0x2f6]>=2)&&registered_em0f_kick_reaction(s,p));
 }
 
@@ -1602,7 +1637,7 @@ static int em56_front_reaction(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   if (!s->enemy || !m || s->runtime.entry != &s->enemy->entry || m != &s->enemy->motion.motion ||
       !gh_r406_ranged_binding(&m->b) || m->b.work->room != 0x806 || m->b.model->root.bytes != p ||
-      !positive_hp(p) || (word(p+0x17b4)!=3&&word(p+0x17b4)!=10&&word(p+0x17b4)!=6)||
+      !positive_hp(p) || (word(p+0x17b4)!=3&&word(p+0x17b4)!=4&&word(p+0x17b4)!=10&&word(p+0x17b4)!=6)||
       word(p+0x17ac)!=half(p+0x54a)+word(p+0x17b4)||
       (half(p + 0x2f4) != 1 && half(p + 0x2f4) != 0x101) || p[0x2f7] || p[0x2f6] > 1)
     return 0;

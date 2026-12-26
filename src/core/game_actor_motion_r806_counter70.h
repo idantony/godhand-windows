@@ -13,7 +13,7 @@ static inline int gh_em56_counter70_resource(const gh_actor_motion_bindings *b)
 static inline int gh_em56_guard_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                            uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (!gh_em56_counter70_resource(b) || start || flags || b->resource_bytes < 0x2bc0)
+  if (!gh_em56_counter70_resource(b) || start || flags != 2u*b->model->root.bytes[0x17c3] || b->resource_bytes < 0x2bc0)
     return 0;
   const uint8_t *p = b->model->root.bytes, *r = b->resource;
   const unsigned phase = p[0x2f6], row = phase ? 0x2bb8u : 0x2ba8u;
@@ -24,7 +24,7 @@ static inline int gh_em56_guard_parameters(const gh_actor_motion_bindings *b, si
 static inline int gh_em56_counter70_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (!gh_em56_counter70_resource(b) || blend != 2 || flags || b->resource_bytes < 0x2ad0)
+  if (!gh_em56_counter70_resource(b) || blend != 2 || flags != 2u*b->model->root.bytes[0x17c3] || b->resource_bytes < 0x2ad0)
     return 0;
   const uint8_t *p = b->model->root.bytes, *r = b->resource;
   if ((gh_late_take_word(p + 0x2f4) & 0xffffu) != 0x7000 || p[0x2f6] > 1 || p[0x2f7] > 1)
@@ -39,14 +39,14 @@ static inline int gh_em56_counter70_parameters(const gh_actor_motion_bindings *b
 static inline unsigned gh_em56_counter70_clip(const gh_actor_motion *m)
 {
   if (!m || !gh_em56_counter70_resource(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
-      m->blend_frames != 2 || m->flags)
+      m->blend_frames != 2 || m->flags != 2u*m->b.model->root.bytes[0x17c3])
     return 0;
   const uint8_t *r = m->b.resource;
   const unsigned rows[] = {0x27d8, 0x27e0, 0x27e8, 0x2ac8};
   for (unsigned i = 0; i < 4; i++)
     if (m->motion.offset == gh_late_take_word(r + rows[i]) &&
         m->sequence_offset == gh_late_take_word(r + rows[i] + 4) &&
-        gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, i == 3 ? 0 : 0x40000000u))
+        gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, i == 3 ? 0 : 0x40000000u))
       return rows[i];
   return 0;
 }

@@ -24,7 +24,7 @@ static inline int gh_em56_front_parameters(const gh_actor_motion_bindings *b, si
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r406_word(p + 0x2f4), heavy = (state & 65535u) == 0x101u;
   if ((state & 0xfffeffffu) != (heavy ? 0x101u : 1u) || flags != 2u * p[0x17c3] ||
-      (gh_r406_word(p + 0x17b4) != 3 &&
+      (gh_r406_word(p + 0x17b4) != 3 && gh_r406_word(p + 0x17b4) != 4 &&
        !(heavy && (gh_r406_word(p + 0x17b4) == 10 || gh_r406_word(p + 0x17b4) == 6) &&
          gh_r406_word(p + 0x17ac) ==
              (unsigned)(p[0x54a] | (unsigned)p[0x54b] << 8) + gh_r406_word(p + 0x17b4) &&
@@ -69,11 +69,12 @@ static inline int gh_r806_melee_parameters(const gh_actor_motion_bindings*b,size
 static inline int gh_r806_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, uint32_t blend, uint16_t flags)
 {
-  if (!gh_r406_ranged_binding(b) || b->work->room != 0x806 || start || blend != 5 || flags ||
+  if (!gh_r406_ranged_binding(b) || b->work->room != 0x806 || start || blend != 5 ||
+      flags != 2u*b->model->root.bytes[0x17c3] ||
       b->resource_bytes < 0x25ac)
     return 0;
   const uint8_t *p = b->model->root.bytes;
-  if ((gh_r406_word(p + 0x2f4) & 0xffffu) != 0x800 || p[0x2f6] > 1 || p[0x2f7] > 1 || p[0x17c3])
+  if ((gh_r406_word(p + 0x2f4) & 0xffffu) != 0x800 || p[0x2f6] > 1 || p[0x2f7] > 1 || p[0x17c3]>1)
     return 0;
   return (mot == gh_r406_word(b->resource + 0x259c) && seq == gh_r406_word(b->resource + 0x25a0)) ||
          (mot == gh_r406_word(b->resource + 0x25a4) && seq == gh_r406_word(b->resource + 0x25a8));
@@ -137,6 +138,40 @@ static inline unsigned gh_em56_recover_row(const gh_actor_motion *m)
         m->motion.offset == gh_r406_word(m->b.resource + rows[i]) &&
         m->sequence_offset == gh_r406_word(m->b.resource + rows[i] + 4))
       return rows[i];
+  return 0;
+}
+/* Original211F10/2131F0/213A50/213FE0/23D134 retain276468's
+ * actual mirror in t0. Certify the selected directory pair as well as
+ * start/blend/mirror; a nonzero flag alone never authorizes a call. */
+static inline int gh_em56_walk_wait_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                               uint32_t start, uint32_t blend, uint16_t flags)
+{
+  if (!gh_r406_ranged_binding(b) || b->work->room != 0x806 || start || blend != 10 ||
+      flags != 2u * b->model->root.bytes[0x17c3])
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned mode = gh_r406_word(p + 0x2f4) & 65535u;
+  if (p[0x2f7] > (mode == 0x700 ? 1u : 0u) || p[0x2f6] > (mode ? 1u : 3u))
+    return 0;
+  unsigned rows[3] = {0}, count = 0;
+  if (!mode) {
+    rows[count++] = 0x25ac;
+    rows[count++] = 0x25dc;
+  } else if (mode == 0x500)
+    rows[count++] = 0x25dc;
+  else if (mode == 0x600)
+    rows[count++] = gh_r406_word(p + 0x16d4) & 0x04000000u ? 0x25f4 : 0x25ec;
+  else if (mode == 0x700)
+    rows[count++] = 0x25e4;
+  else if (mode == 0x6b00 || mode == 0x6c00) {
+    rows[count++] = 0x2afc;
+    rows[count++] = 0x2b04;
+    if (mode == 0x6c00)
+      rows[count++] = 0x2be4;
+  }
+  for (unsigned i = 0; i < count; i++)
+    if (mot == gh_r406_word(b->resource + rows[i]) && seq == gh_r406_word(b->resource + rows[i] + 4))
+      return 1;
   return 0;
 }
 #endif

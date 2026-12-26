@@ -7,6 +7,10 @@
 #include "game_actor_motion_r806_combo16.h"
 #include "game_actor_motion_r801_a29.h"
 #include "game_actor_motion_r801_a45.h"
+#include "game_actor_motion_r801_ac.h"
+#include "game_actor_motion_r801_aaab.h"
+#include "game_actor_motion_r801_a6.h"
+#include "game_actor_motion_r801_a8.h"
 #include <math.h>
 #include <string.h>
 static inline uint32_t gh_late_take_word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
@@ -26,7 +30,7 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
   gh_late_take_word(p+0x564)!=b->dependency||gh_late_take_word(p+0x1644)!=b->flags||
   gh_late_take_word(p+0x1648)!=b->dependency||gh_late_take_word(p+0x164c)||
   gh_late_take_half(p+0x640)!=b->stamp||p[0x1650]!=b->appearance||p[0x1651]!=b->stamp||
-  gh_late_take_word(p+0x118)!=b->scale||p[0x17c3]||memcmp(p+0x17b8,b->selectors,6)||
+  gh_late_take_word(p+0x118)!=b->scale||p[0x17c3]>(unsigned)em56||memcmp(p+0x17b8,b->selectors,6)||
   gh_late_take_word(p+0x6ec)||gh_late_take_word(p+0x6f0))return NULL;
  return b;
 }
@@ -260,23 +264,30 @@ static inline int gh_em56_square_state(uint32_t state, int melee_clip)
     return state == 0x11500u;
   return state == 0x10000u || state == 0x1500u || state == 0x1600u || state == 0x4b00u;
 }
-/* Original EM56 first-phase6B owns2AFC/2B00, not the phase2
- *25AC idle.4000/40 are authored intervals, not20A178 Take inhibition.
- *Keep the completed source C1 usable after the reaction changes state. */
+/* Both forms draw from two wait pairs in 6B and three in 6C.
+ * The released C1 remains the source of an impact after Take writes a
+ * replacement state. Validate the live SEQ from that same directory. */
 static inline int gh_em56_first_wait_square_call(const gh_actor_motion *m)
 {
   const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
-  if (!b || b->dependency != 0x256 || m->b.resource_bytes < 0x2b04 || !m->bound || !m->complete ||
+  if (!b || b->dependency != 0x256 || m->b.resource_bytes < 0x2bec || !m->bound || !m->complete ||
       !m->sequence_valid || m->step_stage || m->sequence_stage || m->sequence_pending ||
-      m->start_frame_bits || m->blend_frames != 10 || m->flags ||
-      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
+      m->start_frame_bits || m->blend_frames != 10 || m->flags != 2u*m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
   const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
-  /* Both 6B and 6C issue this pair. A completed reaction can leave
-   * 08000000 set before the second form is activated. */
-  if ((gh_late_take_word(p + 0x16d4) & ~0x08000000u) != 0x1000u ||
-      m->motion.offset != gh_late_take_word(r + 0x2afc) ||
-      m->sequence_offset != gh_late_take_word(r + 0x2b00) || !isfinite(m->sequence_time) ||
+  const unsigned rows[] = {0x2afc, 0x2b04, 0x2be4};
+  unsigned row = 0;
+  for (unsigned i = 0; i < 3; i++) {
+    if (m->motion.offset == gh_late_take_word(r + rows[i]) &&
+        m->sequence_offset == gh_late_take_word(r + rows[i] + 4))
+      row = rows[i];
+  }
+  if (!row || (row == 0x2be4 && gh_late_take_word(p + 0x2f4) == 0x16b00u))
+    return 0;
+  /* Neither the reaction flag nor the second form selects a new
+   * sequence column for these 6B/6C waiting clips. */
+  if ((gh_late_take_word(p + 0x16d4) & ~0x0c000000u) != 0x1000u || !isfinite(m->sequence_time) ||
       m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) ||
       m->sequence_window < 0 ||
       gh_late_take_word(p + 0x41c) != gh_late_take_word((const uint8_t *)&m->sequence_time))
@@ -286,8 +297,10 @@ static inline int gh_em56_first_wait_square_call(const gh_actor_motion *m)
     return 0;
   const unsigned off = gh_late_take_half(r + seq + 0x10), count = gh_late_take_half(r + seq + 0x12);
   static const uint8_t intervals[16] = {0x11, 0, 0x12, 0, 1, 0, 0, 0, 0x1b, 0, 0x3e, 0, 0x40, 0x40, 0, 0};
-  return count == 2 && off >= 32 && off <= n - seq && sizeof(intervals) <= n - seq - off &&
-         !memcmp(r + seq + off, intervals, sizeof(intervals)) &&
+  static const uint8_t second[8] = {0x12, 0, 0x13, 0, 2, 0, 0, 0};
+  const unsigned expected = row == 0x2afc ? 2u : row == 0x2b04 ? 1u : 0u;
+  return count == expected && off >= 32 && off <= n - seq && count <= (n - seq - off) / 8 &&
+         (!count || !memcmp(r + seq + off, row == 0x2afc ? intervals : second, 8u * count)) &&
          gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window) ==
              gh_late_take_half(p + 0x3ac);
 }
@@ -323,7 +336,7 @@ static inline unsigned gh_em56_attack_take_row(const gh_actor_motion *m)
   const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
   if (!b || b->dependency != 0x256 || !gh_r406_ranged_binding(&m->b) || m->b.resource_bytes < 0x2c6c ||
       m->step_stage || m->sequence_stage || m->sequence_pending ||
-      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0) ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, m->flags, 1, m->start_frame_bits) ||
       !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
       !isfinite(m->sequence_window) || m->sequence_window < 0)
     return 0;
@@ -332,9 +345,31 @@ static inline unsigned gh_em56_attack_take_row(const gh_actor_motion *m)
     return 0;
   const size_t seq = m->sequence_offset, n = m->b.resource_bytes;
   unsigned row = 0;
-  if (m->blend_frames == 3)
+  /* Retain the released 214F88/215040 C1 when a hit changes 2F4.
+   * Only a rear step uses flag 40 or a nonzero starting frame here. */
+  if (m->blend_frames == 3 && m->flags == (0x40u | (2u * p[0x17c3]))) {
+    const unsigned delta = (gh_late_take_word(p + 0x16d4) & 0x4000000u) ? 8u : 4u;
+    if (m->motion.offset == gh_late_take_word(r + 0x2b8c) && seq == gh_late_take_word(r + 0x2b8c + delta) &&
+        (!m->start_frame_bits || m->start_frame_bits == 0x3f800000u))
+      row = 0x2b8c;
+    else if (m->motion.offset == gh_late_take_word(r + 0x25d4) && seq == gh_late_take_word(r + 0x25d8) &&
+             (!m->start_frame_bits || m->start_frame_bits == 0x40000000u))
+      row = 0x25d4;
+  } else if (m->flags != 2u * p[0x17c3] || m->start_frame_bits)
+    return 0;
+  else if (m->blend_frames == 3) {
     row = gh_r806_combo16_row(&m->b, m->motion.offset, seq);
-  else if (m->blend_frames == 5 && m->motion.frames == 11) {
+    /* The paired strike picks one of three C1s. Only the two
+     * swings select a second sequence for the changed form. */
+    if (!row && m->b.work->room == 0x806 && p[0x17c3] <= 1) {
+      const unsigned delta = (gh_late_take_word(p + 0x16d4) & 0x04000000u) ? 8 : 4;
+      static const uint16_t pair[] = {0x2a3c, 0x2a30, 0x2670};
+      for (unsigned i = 0; i < 3; i++)
+        if (m->motion.offset == gh_late_take_word(r + pair[i]) &&
+            seq == gh_late_take_word(r + pair[i] + (i == 2 ? 4 : delta)))
+          row = pair[i];
+    }
+  } else if (m->blend_frames == 5 && m->motion.frames == 11) {
     /* Both signs of the short 214298 turn have empty interval lists. */
     for (unsigned a = 0x259c; a <= 0x25a4; a += 8)
       if (m->motion.offset == gh_late_take_word(r + a) && seq == gh_late_take_word(r + a + 4))
@@ -367,16 +402,34 @@ static inline unsigned gh_em56_attack_take_row(const gh_actor_motion *m)
     return 0;
   const unsigned mask =
       gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window);
-  const unsigned allowed = m->blend_frames == 3 ? 0xcd3u
-                           : row == 0x2bd8      ? 0xc981u
-                           : row >= 0x2a8c      ? 0xdd7u
-                                                : 0x4011u;
+  const unsigned allowed = row == 0x2b8c                           ? 0x71u
+                           : row == 0x25d4                         ? 0x410u
+                           : row == 0x2670                         ? 0x51u
+                           : row == 0x2a30 || row == 0x2a3c        ? 0xd15u
+                           : row == 0x2c60                         ? 0xd3u
+                           : row == 0x2a50 || row == 0x2a5c        ? 0x9d1u
+                           : row == 0x2b0c                         ? 0x451u
+                           : row == 0x2b18                         ? 0x473u
+                           : row == 0x2b34                         ? 0x51u
+                           : m->blend_frames == 3 && row == 0x2a8c ? 0xd13u
+                           : row == 0x2bd8                         ? 0xc981u
+                           : row >= 0x2a8c                         ? 0xdd7u
+                                                                   : 0x4011u;
   const unsigned stored = gh_late_take_half(p + 0x3ac);
   /* 20A340 removes only the critical bit while the prior cooldown is live. */
   return !(mask & ~allowed) && (mask == stored || ((mask & 0x100u) && gh_late_take_half(p + 0x17ca) &&
                                                    (mask & ~0x100u) == stored))
              ? row
              : 0;
+}
+/* 20B960 selects 254450 for a raised swing from either attack.
+ * Preserve the C1 after the selector changes to 0801. */
+static inline int gh_em56_raised_swing(const gh_actor_motion *m)
+{
+  const unsigned row = gh_em56_attack_take_row(m);
+  return row && (gh_late_take_half(m->b.model->root.bytes + 0x3ac) & 4u) &&
+         ((m->blend_frames == 10 && (row == 0x2a98 || row == 0x2ab0)) ||
+          (m->blend_frames == 3 && (row == 0x2a30 || row == 0x2a3c)));
 }
 static inline int gh_em56_attack_take_active(const gh_actor_motion *m)
 {
@@ -387,6 +440,9 @@ static inline int gh_em56_attack_take_active(const gh_actor_motion *m)
   const unsigned state = gh_late_take_word(p + 0x2f4), status = gh_late_take_word(p + 0x16d4);
   if (!(status & 0x1000u))
     return 0;
+  if (row == 0x2b8c || row == 0x25d4)
+    return p[0x2f6] == 1 && gh_em56_rear_parameters(&m->b,m->motion.offset,m->sequence_offset,
+                                                    m->start_frame_bits,m->blend_frames,m->flags);
   if (m->blend_frames == 5)
     return (status & 1u) && p[0x2f6] == 1 &&
            gh_r806_turn_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
@@ -408,6 +464,8 @@ static inline int gh_em56_attack_take_active(const gh_actor_motion *m)
   if (m->blend_frames == 10)
     return (state & 0xffffffu) == 0x12300u && row == gh_r406_ranged_row(state >> 24) &&
            (status & 0x400400u) == 0x400400u;
+  if (row == 0x2670 || row == 0x2a30 || row == 0x2a3c)
+    return (state == 0x11700u || state == 0x1011700u) && m->blend_frames == 3;
   if ((state & 0xff00ffffu) != 0x1600u)
     return 0;
   const unsigned phase = state >> 16;
@@ -437,11 +495,163 @@ static inline int gh_em6a_a45_square_call(const gh_actor_motion *m)
       gh_actor_sequence_interval_mask(r + at + off, count, m->sequence_time, m->sequence_window);
   return !(mask & ~1u) && mask == gh_late_take_half(m->b.model->root.bytes + 0x3ac);
 }
+/* Original light/heavy front C1 remains the receiver when24C3C8
+ * returns to idle before211C08 replaces its clip. */
+static inline unsigned gh_em56_front_issued_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_r406_ranged_binding(&m->b) || m->b.work->room != 0x806 || !m->bound || !m->complete ||
+      !m->sequence_valid || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      m->blend_frames != 2 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) ||
+      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+      !isfinite(m->sequence_window) || m->sequence_window < 0)
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  const size_t se = m->sequence_offset, n = m->b.resource_bytes;
+  unsigned row = 0;
+  for (unsigned heavy = 0; heavy < 2; heavy++)
+    for (unsigned i = 0; i < (heavy ? 4u : 3u); i++) {
+      const unsigned at = gh_em56_front_row(heavy, i);
+      if (m->motion.offset == gh_late_take_word(r + at) && se == gh_late_take_word(r + at + 4))
+        row = at;
+    }
+  if (!row || se > n || n - se < 32 || memcmp(r + se, "SEQ\0", 4) || r[se + 28] != 1 ||
+      memcmp(p + 0x41c, &m->sequence_time, 4))
+    return 0;
+  const unsigned off = gh_late_take_half(r + se + 16), count = gh_late_take_half(r + se + 18);
+  if (off < 32 || off > n - se || count > (n - se - off) / 8 || count > 1)
+    return 0;
+  const unsigned mask =
+      gh_actor_sequence_interval_mask(r + se + off, count, m->sequence_time, m->sequence_window);
+  if ((mask & ~0x10u) || mask != gh_late_take_half(p + 0x3ac))
+    return 0;
+  return row;
+}
+static inline unsigned gh_em56_front_take_row(const gh_actor_motion *m)
+{
+  const unsigned row = gh_em56_front_issued_row(m);
+  if (!row)
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  const unsigned state = gh_late_take_word(p + 0x2f4);
+  if (!state) {
+    const float last = (float)(m->motion.frames - 1u);
+    if (p[0x436] != 1 || (m->motion.flags & 1u) || !isfinite(m->step_dt) || m->step_dt <= 0 ||
+        gh_late_take_word(p + 0x430) != gh_late_take_word((const uint8_t *)&last) ||
+        m->sequence_time > last || m->sequence_time <= last - m->step_dt)
+      return 0;
+  } else if (state != 1u && state != 0x10001u && state != 0x101u && state != 0x10101u)
+    return 0;
+  return row;
+}
+/*249960/249AB0 issue the actual111-frame3D34/3D38 own call.
+ * The immutable C1 survives262AA8 publishing the next action. Match the
+ * whole resource/call and zero-interval SEQ, not only a new AI byte. */
+static inline int gh_em6a_empty_square_sequence(const gh_actor_motion *m)
+{
+  if (m->step_stage || m->sequence_stage || m->sequence_pending ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, m->flags, 1, 0) ||
+      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+      !isfinite(m->sequence_window) || m->sequence_window < 0 ||
+      gh_late_take_half(m->b.model->root.bytes + 0x3ac))
+    return 0;
+  const uint8_t *r = m->b.resource;
+  const size_t at = m->sequence_offset, n = m->b.resource_bytes;
+  if (at > n || n - at < 32 || memcmp(r + at, "SEQ", 4) || r[at + 0x1c] != 1)
+    return 0;
+  const size_t off = gh_late_take_half(r + at + 0x10);
+  return !gh_late_take_half(r + at + 0x12) && off >= 32 && off <= n - at;
+}
+static inline int gh_em6a_a1_square_call(const gh_actor_motion *m)
+{
+  return gh_actor_motion_bound_r801_a1(m) && m->motion.frames == 111 && gh_em6a_empty_square_sequence(m);
+}
+/* 24B660 keeps the summon wait (3E1C) until the last subordinate
+ * leaves, then binds 3E24. Both accept ordinary hits with an empty
+ * interval table. The issued call remains identifiable after death. */
+static inline unsigned gh_em6a_ac_square_row(const gh_actor_motion *m)
+{
+  const unsigned row = gh_r801_ac_row(m);
+  if ((row != 0x3e1c && row != 0x3e24) || !gh_em6a_empty_square_sequence(m) ||
+      memcmp(m->b.model->root.bytes + 0x41c, &m->sequence_time, 4))
+    return 0;
+  return row;
+}
+/* Both rank columns of 24B218 and 24B448 have the same release
+ * and projectile intervals. A quiet frame is still a valid receiver. */
+static inline unsigned gh_em6a_projectile_square_row(const gh_actor_motion *m)
+{
+  unsigned row = gh_r801_aaab_row(m);
+  if (!row)
+    row = gh_r801_a6_row(m);
+  if (!row)
+    row = gh_r801_a8_row(m);
+  if (!row || m->step_stage || m->sequence_stage || m->sequence_pending || !isfinite(m->sequence_time) ||
+      m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) ||
+      m->sequence_window < 0 || memcmp(m->b.model->root.bytes + 0x41c, &m->sequence_time, 4))
+    return 0;
+  const size_t at = m->sequence_offset, n = m->b.resource_bytes;
+  if (at > n || n - at < 32)
+    return 0;
+  const uint8_t *seq = m->b.resource + at;
+  if (memcmp(seq, "SEQ", 4) || seq[0x1c] != 1)
+    return 0;
+  const unsigned off = gh_late_take_half(seq + 16), count = gh_late_take_half(seq + 18);
+  if (off < 32 || off > n - at || count > (n - at - off) / 8 ||
+      count != (row == 0x3db0   ? 9u
+                : row == 0x3d9c ? 3u
+                                : 1u))
+    return 0;
+  static const uint8_t shots[] = {33, 39, 46, 53, 60, 67, 74, 82, 88};
+  for (unsigned i = 0; i < count; i++) {
+    const uint8_t *r = seq + off + 8 * i;
+    static const uint8_t side_start[] = {68, 74, 30}, side_last[] = {74, 80, 60}, side_mask[] = {1, 2, 16};
+    const unsigned start = row == 0x3da4   ? 46u
+                           : row == 0x3d8c ? 30u
+                           : row == 0x3d9c ? side_start[i]
+                                           : shots[i];
+    const unsigned last = row == 0x3d8c ? 110u : row == 0x3d9c ? side_last[i] : start + 1;
+    const unsigned mask = row == 0x3d9c ? side_mask[i] : (row != 0x3db0 || (i & 1)) ? 1u : 2u;
+    if (gh_late_take_half(r) != start || gh_late_take_half(r + 2) != last ||
+        gh_late_take_word(r + 4) != mask)
+      return 0;
+  }
+  const unsigned live =
+      gh_actor_sequence_interval_mask(seq + off, count, m->sequence_time, m->sequence_window);
+  return live == gh_late_take_half(m->b.model->root.bytes + 0x3ac) ? row : 0;
+}
+static inline unsigned gh_em56_guard_take_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_r406_ranged_binding(&m->b) || m->b.work->room != 0x806 || !m->bound || !m->complete ||
+      !m->sequence_valid || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  const unsigned mode = gh_late_take_half(p + 0x2f4);
+  if (!((mode == 0x6900 && p[0x2f6] <= 3 && p[0x2f7] <= 1) || gh_late_take_word(p + 0x2f4) == 0x6f00u))
+    return 0;
+  const unsigned row = m->blend_frames == 3 ? 0x2ba8u : m->blend_frames == 10 ? 0x2bb8u : 0;
+  const size_t se = m->sequence_offset, n = m->b.resource_bytes;
+  if (!row || m->motion.offset != gh_late_take_word(r + row) || se != gh_late_take_word(r + row + 4) ||
+      se > n || n - se < 32 || memcmp(r + se, "SEQ\0", 4) || r[se + 28] != 1 ||
+      gh_late_take_half(r + se + 18) || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+      m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) || m->sequence_window < 0 ||
+      memcmp(p + 0x41c, &m->sequence_time, 4) || gh_late_take_half(p + 0x3ac))
+    return 0;
+  const unsigned off = gh_late_take_half(r + se + 16);
+  return off >= 32 && off <= n - se ? row : 0;
+}
 static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
- if(b->dependency==0x256&&(gh_em56_first_wait_square_call(m)||gh_em56_attack_take_row(m)))return 1;
- if(b->dependency==0x26a&&(gh_em6a_a9_follow_square_call(m)||gh_em6a_a45_square_call(m)))return 1;
+ if (b->dependency == 0x256 && (gh_em56_guard_take_row(m) || gh_em56_front_take_row(m) ||
+                                gh_em56_first_wait_square_call(m) || gh_em56_attack_take_row(m)))
+   return 1;
+ if (b->dependency == 0x26a &&
+     (gh_em6a_a1_square_call(m) || gh_em6a_a9_follow_square_call(m) || gh_em6a_a45_square_call(m) ||
+      gh_em6a_ac_square_row(m) || gh_em6a_projectile_square_row(m)))
+   return 1;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
  if (b->dependency == 0x276) {
    /* Preserve the original Take gates below. Only the own C1
@@ -496,11 +706,17 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
  const unsigned wait=gh_late_wait_pair(m,b->dependency);
  if(wait){row=wait;sequence_delta=4;}
  if(b->dependency==0x256){const unsigned walk=gh_em56_square_walk_row(m);if(walk){row=walk;sequence_delta=4;}}
- if(row+sequence_delta+4>n||m->blend_frames!=blend||!gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)||
-  m->motion.offset!=gh_late_take_word(r+row)||m->sequence_offset!=gh_late_take_word(r+row+sequence_delta)||
-  m->step_stage||m->sequence_stage||m->sequence_pending||gh_late_take_half(p+0x3ac)||
-  !isfinite(m->sequence_time)||m->sequence_time<0||m->sequence_time>=m->motion.frames||
-  !isfinite(m->sequence_window)||m->sequence_window<0)return 0;
+ /* The 276468 side selected at getup also owns the next idle and walk.
+  * Reject an unrelated mirrored C1 even when both use the same row. */
+ const unsigned side = b->dependency == 0x256 ? 2u * p[0x17c3] : 0;
+ if (row + sequence_delta + 4 > n || m->blend_frames != blend || m->flags != side ||
+     !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, side, 1, 0) ||
+     m->motion.offset != gh_late_take_word(r + row) ||
+     m->sequence_offset != gh_late_take_word(r + row + sequence_delta) || m->step_stage ||
+     m->sequence_stage || m->sequence_pending || gh_late_take_half(p + 0x3ac) ||
+     !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+     !isfinite(m->sequence_window) || m->sequence_window < 0)
+   return 0;
  const size_t seq=m->sequence_offset;if(seq>n||n-seq<32||memcmp(r+seq,"SEQ\0",4)||r[seq+0x1c]!=1)return 0;
  const unsigned off=gh_late_take_half(r+seq+0x10),count=gh_late_take_half(r+seq+0x12);
  return off>=32&&off<=n-seq&&count<=(n-seq-off)/8&&
@@ -511,30 +727,92 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
 static inline int gh_em6a_square_action(const gh_actor_motion *m, unsigned state)
 {
     if(gh_late_wait_pair(m,0x26a))return state==0x16b00u||state==0x16c00u;
-    if(state==0x3a900u&&gh_em6a_a9_follow_square_call(m))return 1;
+    if (gh_em6a_a1_square_call(m)) {
+      const unsigned mode = state & 65535u, phase = (state >> 16) & 255u, variant = state >> 24;
+      if (variant)
+        return 0;
+      /* These are249960's live loop,249AB0's own3D34 phases and the
+       * restored original2660DC/270C5C selections before their new C1.
+       * Other actions/variants still require their original certificates. */
+      if ((mode == 0xa100u && phase <= 1) || (mode == 0xa200u && phase <= 5))
+        return 1;
+      return !phase &&
+             (mode == 0xa300u || mode == 0xa400u || mode == 0xa600u || mode == 0xa800u || mode == 0xa900u ||
+              mode == 0xaa00u || mode == 0xab00u || mode == 0xac00u || mode == 0x6b00u || mode == 0x6c00u);
+    }
+    const unsigned projectile = gh_em6a_projectile_square_row(m);
+    if (projectile) {
+      if (state == (projectile == 0x3da4   ? 0x1aa00u
+                    : projectile == 0x3db0 ? 0x1ab00u
+                    : projectile == 0x3d8c ? 0x1a600u
+                                           : 0x1a800u))
+        return 1;
+      const float last = (float)(m->motion.frames - 1);
+      return (state == 0xa100u || (projectile != 0x3da4 && state == 0x6c00u)) &&
+             m->b.model->root.bytes[0x436] == 1 && !memcmp(m->b.model->root.bytes + 0x430, &last, 4) &&
+             m->sequence_time <= last && m->sequence_time > last - m->step_dt;
+    }
+    const unsigned ac = gh_em6a_ac_square_row(m);
+    if (ac == 0x3e1c)
+      return state == 0x3ac00u || state == 0x4ac00u || state == 0x6ac00u;
+    if (ac == 0x3e24)
+      return state == 0x5ac00u || (state == 0xa100u && m->b.model->root.bytes[0x436] == 1 &&
+                                   gh_late_take_word(m->b.model->root.bytes + 0x430) == 0x426c0000u &&
+                                   m->sequence_time <= 59.0f && m->sequence_time > 59.0f - m->step_dt);
+    if (state == 0x3a900u && gh_em6a_a9_follow_square_call(m))
+      return 1;
+    /* The same24AE50 completion publishes A100 after the3D44/3D4C
+     * follow-up, before249960 binds3D34. Preserve a real Take on that
+     * exact last-frame C1 as well; no arbitrary A1/attack admission. */
+    if (state == 0xa100u && gh_em6a_a9_follow_square_call(m) && m->b.model->root.bytes[0x436] == 1) {
+      const unsigned row = gh_r801_a29_row(m);
+      const float last = (float)(m->motion.frames - 1u);
+      if (((row == 0x3d44 && m->motion.frames == 136) || (row == 0x3d4c && m->motion.frames == 32)) &&
+          m->sequence_time == last &&
+          gh_late_take_word(m->b.model->root.bytes + 0x430) == gh_late_take_word((const uint8_t *)&last) &&
+          !gh_late_take_half(m->b.model->root.bytes + 0x3ac))
+        return 1;
+    }
+    /*24AE50 phase1 sets phase2 after sampling3D3C's last frame. A
+     * published Give07 can reach20A178 before the next Move binds3D44/4C.
+     * Original20F244/20F2A8 keeps that issued call; the AI byte is not a
+     * fresh C1. Require the exact completed57-frame boundary, not arbitrary
+     * phase2 or a forged idle clip. The same proof serves paid/stun tails. */
+    if (state == 0x2a900u && gh_r801_a29_row(m) == 0x3d3cu && m->motion.frames == 57 && !m->step_stage &&
+        !m->sequence_stage && !m->sequence_pending && m->b.model->root.bytes[0x436] == 1 &&
+        m->sequence_time == 56.0f && gh_late_take_word(m->b.model->root.bytes + 0x430) == 0x42600000u &&
+        !gh_late_take_half(m->b.model->root.bytes + 0x3ac))
+      return 1;
     if(gh_em6a_a45_square_call(m))return state==0x1a400u||state==0x1a500u||state==0x2a500u||state==0x3a500u;
   return (state == 0x1a900u || state == 0x3a900u) && m->b.resource_bytes >= 0x3d44 &&
          m->motion.offset == gh_late_take_word(m->b.resource + 0x3d3c) &&
          m->sequence_offset == gh_late_take_word(m->b.resource + 0x3d40);
 }
 /* Give2A's paid2BD8 survives20C8D8/0101 or20BC2C/0301. */
-/* Both the grab startup and the interruptible melee attack accept the
- * two identical Give2A packets. 20A578 does not double this kind. */
-static inline int gh_em56_wake2a_clip(const gh_actor_motion *m)
+/* The grab startup and ordinary melee clips can be interrupted on
+ * the ground. Their issued clip and exact interval survive 2F4 changes.
+ * Give07 doubles on bit 100. Give2A skips doubling at 20A578. */
+static inline int gh_em56_ground_contact_clip(const gh_actor_motion *m)
 {
   const unsigned row = gh_em56_attack_take_row(m);
   if (!row || (gh_late_take_half(m->b.model->root.bytes + 0x3ac) & 0x2cu))
     return 0;
-  if (row == 0x2bd8)
+  if (row == 0x2bd8 || (m->blend_frames == 3 && (row == 0x2a50 || row == 0x2a5c || row == 0x2a8c ||
+                                                    row == 0x2a30 || row == 0x2a3c)))
     return 1;
   for (unsigned i = 0; i < GH_EM56_MELEE_COUNT; i++)
     if (gh_em56_melee_rows[i] == row)
       return 1;
   return 0;
 }
+static inline int gh_em56_wake_idle_clip(const gh_actor_motion *m)
+{
+  return gh_em56_square_walk_row(m) == 0x25ac && gh_late_square_call(m) &&
+         (gh_late_take_word(m->b.model->root.bytes + 0x16d4) & 0x1000u);
+}
 static inline int gh_em56_wake2a_paid(const gh_actor_motion *m)
 {
-  if (!gh_em56_wake2a_clip(m))
+  if (!gh_em56_ground_contact_clip(m) && !gh_em56_wake_idle_clip(m))
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
   const unsigned before = gh_late_take_word(p + 0x17ac), hp = gh_late_take_half(p + 0x54a);
@@ -544,6 +822,18 @@ static inline int gh_em56_wake2a_paid(const gh_actor_motion *m)
 static inline int gh_late_square_post(const gh_actor_motion*m)
 {
  if(gh_em56_wake2a_paid(m))return 1;
+ if (gh_em56_guard_take_row(m)) {
+   const uint8_t *p = m->b.model->root.bytes;
+   const unsigned power = gh_late_take_word(p + 0x17b4);
+   if ((power == 3 || power == 4) &&
+       (gh_late_take_word(p + 0x2f4) == 0x6f00u ||
+        (gh_late_take_half(p + 0x2f4) == 0x6900u &&
+         (gh_late_take_word(p + 0x16d4) & 0x6000u) == 0x6000u)) &&
+       gh_late_take_word(p + 0x17ac) && gh_late_take_word(p + 0x17ac) == gh_late_take_half(p + 0x54a) &&
+       gh_late_take_word(p + 0x17ac) <= gh_late_take_half(p + 0x548))
+     return 1;
+ }
+
  if(!gh_late_square_call(m))return 0;const uint8_t*p=m->b.model->root.bytes;
  const unsigned before=gh_late_take_word(p+0x17ac),hp=gh_late_take_half(p+0x54a);
  const unsigned power = gh_late_take_word(p + 0x17b4);
@@ -566,23 +856,30 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
    return hp == before && state == 0xa00u && gh_late_take_word(p + 0x17c4) == UINT32_MAX &&
           !gh_late_take_half(p + 0x17c8);
  }
+ /* The same Give07 packet can land on an idle, movement, attack or
+  * previous reaction C1. Only accept an exact paid second hit. */
+ if (gh_late_take_word(p + 0x564) == 0x256 && power == 4 && hp && before == hp + 4u &&
+     before <= gh_late_take_half(p + 0x548) && !(gh_late_take_half(p + 0x3ac) & 0x12cu) &&
+     (gh_late_take_word(p + 0x2f4) == 1u || gh_late_take_word(p + 0x2f4) == 0x101u))
+   return 1;
  if (gh_late_take_word(p + 0x564) == 0x256 && gh_late_take_word(p + 0x2f4) == 0x101u &&
      (gh_late_take_half(p + 0x3ac) & 0x12cu) == 0x100u && power == 6 && hp && before == hp + 6 &&
-     before <= gh_late_take_half(p + 0x548) && gh_em56_attack_take_row(m) == 0x2bd8)
+     before <= gh_late_take_half(p + 0x548) && gh_em56_ground_contact_clip(m))
    return 1;
  /* 20B9F0 interrupts a raised melee clip with the airborne reaction.
   * A retained critical sample proves the doubled original Give07 debit. */
  if (gh_late_take_word(p + 0x564) == 0x256 && gh_late_take_word(p + 0x2f4) == 0x01000801u &&
      gh_late_take_half(p + 0x3ac) & 4u) {
-   const unsigned row = gh_em56_attack_take_row(m);
-   return before && before <= gh_late_take_half(p + 0x548) && m->blend_frames == 10 &&
-          (row == 0x2a98 || row == 0x2ab0) &&
+   return before && before <= gh_late_take_half(p + 0x548) && gh_em56_raised_swing(m) &&
           power == ((gh_late_take_half(p + 0x3ac) & 0x100u) ? 6u : 3u) &&
           hp == (before > power ? before - power : 0);
  }
- if (gh_late_take_word(p + 0x564) == 0x256 && power == 3 && hp && before == hp + 3 &&
+ if (gh_late_take_word(p + 0x564) == 0x256 && hp && before == hp + power &&
      before <= gh_late_take_half(p + 0x548) && (gh_late_take_word(p + 0x16d0) & 0x800000u) &&
-     m->blend_frames == 10 && gh_em56_attack_take_active(m)) {
+     ((m->blend_frames == 10 && power == 3) ||
+      (m->blend_frames == 3 && gh_late_take_half(p + 0x2f4) == 0x1600u && (power == 3 || power == 4) &&
+       !(gh_late_take_half(p + 0x3ac) & 0x12cu))) &&
+     gh_em56_attack_take_active(m)) {
    const uint32_t angle = 0x3e860a92u | ((p[0x1700] & 1u) ? 0x80000000u : 0);
    return gh_late_take_word(p + 0x16fc) == angle;
  }

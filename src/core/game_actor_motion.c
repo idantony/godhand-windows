@@ -71,6 +71,7 @@
 #include "game_enemy_3031.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_arena_boss.h"
+#include "game_actor_motion_r103_md0_strong.h"
 #include "game_actor_motion_card_air.h"
 #include "game_player_square_attack.h"
 #include "game_player_frame.h"
@@ -1512,6 +1513,8 @@ int gh_actor_motion_registered_md0_wave_counter(const gh_actor_motion_bindings *
 int gh_actor_motion_registered_arena_md0_counter(const gh_actor_motion_bindings *b)
 {
  if(!b||!b->model||!b->work||b->work->room!=0x103||!b->model->root.bytes||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
     b->model->root.size<0x17c4||!gh_enemy_entry_model_is_registered(b->model)||
     !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
  const gh_enemy_entry *e=b->model->enemy_entry;
@@ -2947,11 +2950,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r203_shield48_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_guard_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r103_md0_strong_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_reaction_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em08_em60_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em60_heavy22_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_walk_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_front_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_recover_parameters(b,motion,candidate,start,blend,flags))return 1;

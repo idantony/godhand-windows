@@ -331,6 +331,13 @@ static gh_actor_motion_status advance_r700_native_buff_002457d0(gh_enemy202_move
   return advance_state0_tail(s, p);
 }
 /* 262AA8 receives these own-resource idle C1 calls from211C08. */
+/* Only native256 admits the original276468 mirror. Other late
+ * families retain their existing zero-flag boundary. Use this same
+ * receipt flag at each consumer after strict family/resource checks. */
+static uint16_t late_boss_call_flags(const uint8_t *p)
+{
+  return word(p + 0x564) == 0x256 ? 2u * p[0x17c3] : 0;
+}
 static const gh_late_boss *late_boss_choice_family(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
@@ -341,7 +348,7 @@ static const gh_late_boss *late_boss_choice_family(const gh_enemy202_move*s,cons
  if(!b||(b->dependency!=0x256&&b->dependency!=0x260&&b->dependency!=0x264)||m->native_identity!=m||m->enemy_entry!=e||
     !gh_enemy_entry_model_has_registered_resource(m)||e->initialize.model.occurrence||
     word(p+0x564)!=b->dependency||word(p+0x1644)!=b->flags||word(p+0x1648)!=b->dependency||word(p+0x164c)||
-    half(p+0x640)!=b->stamp||p[0x1650]!=b->appearance||p[0x1651]!=b->stamp||p[0x17c3]||
+    half(p+0x640)!=b->stamp||p[0x1650]!=b->appearance||p[0x1651]!=b->stamp||p[0x17c3]>(b->dependency==0x256?1u:0u)||
     word(p+0x118)!=b->scale||!positive_hp(p)||word(p+0x6ec)||
     s->runtime.timers->held||s->runtime.timers->room_weapon_factory||s->runtime.timers->room_weapon_handle||
     s->runtime.timers->room_weapon_stage||s->runtime.timers->room_weapon_drop_stage)return NULL;
@@ -360,7 +367,7 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
         (!word(p + 0x2f4) && s->substate67_stage == 59 && s->runtime.motion->motion.frames == 11 &&
          card_attack_ended(s->runtime.motion, p, 11, 0))) ||
       (s->substate67_stage != 56 && s->substate67_stage != 59 && s->substate67_stage != 60) ||
-      !completed_registered_motion_call(s, 0, 5, 0) ||
+      !completed_registered_motion_call(s, 0, 5, late_boss_call_flags(p)) ||
       (!bound_recovery_row(s, 0x259c) && !bound_recovery_row(s, 0x25a4)))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
@@ -469,7 +476,7 @@ static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
   if (!b)
     return 0;
   return s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3 &&
-         !p[0x2f7] && completed_registered_motion_call(s, 0, 10, 0) &&
+         !p[0x2f7] && completed_registered_motion_call(s, 0, 10, late_boss_call_flags(p)) &&
          (bound_recovery_row(s, b->first) ||
           bound_recovery_row(s, b->dependency == 0x256 ? 0x25dc : b->first + 8));
 }
@@ -479,7 +486,7 @@ static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
  const gh_late_boss*b=late_boss_choice_family(s,p);if(!b||p[0x2f7]||
   (s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620))return 0;
  if (!p[0x2f6]) {
-   if (completed_registered_motion_call(s, 0, 0, 0) && bound_recovery_row(s, b->first))
+   if (completed_registered_motion_call(s, 0, 0, late_boss_call_flags(p)) && bound_recovery_row(s, b->first))
      return 1;
    /* 21F8B8/2357D4 can select6C after an attack has ended. The
    * original23C620 phase0 does not require the old clip to be idle;
@@ -513,7 +520,7 @@ static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
      return (row == 0x2c60 || row == 0x2a8c || row == 0x2b34) &&
             card_attack_ended(m, p, m->motion.frames, row == 0x2b34 ? 0x50 : 0x10);
    }
-   if (!completed_registered_motion_call(s, 0, 10, 0) || !card_attack_ended(m, p, m->motion.frames, 0x10))
+   if (!completed_registered_motion_call(s, 0, 10, late_boss_call_flags(p)) || !card_attack_ended(m, p, m->motion.frames, 0x10))
      return 0;
    static const uint16_t attack_rows[] = {0x2a8c, 0x2a98, 0x2aa4, 0x2ab0, 0x2abc, 0x2ae4, 0x2bd8};
    for (unsigned i = 0; i < sizeof(attack_rows) / sizeof(*attack_rows); i++) {
@@ -525,7 +532,7 @@ static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
    }
    return 0;
  }
- if(p[0x2f6]!=1||!completed_registered_motion_call(s,0,10,0))return 0;
+ if(p[0x2f6]!=1||!completed_registered_motion_call(s,0,10,late_boss_call_flags(p)))return 0;
  if(b->dependency==0x260)return bound_recovery_row(s,0x31c4)||bound_recovery_row(s,0x31cc)||
     bound_recovery_row(s,0x31d4)||bound_recovery_row(s,0x31dc);
  return b->dependency==0x264?bound_recovery_row(s,0x33b8):

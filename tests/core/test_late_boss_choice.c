@@ -5,6 +5,7 @@
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r806_melee.h"
 #include "game_actor_motion_r806_counter70.h"
+#include "game_actor_motion_late_take.h"
 #include "game_effect_r406_attack.h"
 #include "game_effect_r406_attack_count.h"
 #include "game_enemy_request.h"
@@ -286,6 +287,7 @@ static void check_em76_motion_pairs(gh_disc *disc)
   free(data);
   puts("PASS EM76 turns, escape, step, missile/attack pairs, 0x100/0x1000 windows and 10/20 HP debits");
 }
+static gh_actor_motion_status release_effect(void *,const gh_title_player_view *,int32_t,uint32_t,uint32_t *);
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind)
 {
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
@@ -348,25 +350,84 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
    gh_actor_motion *m = &native_enemy.motion.motion;
    const gh_game_mt before_guard = init->random;
    C(gh_em56_counter70_resource(&m->b));
-   for (unsigned variant = 0; variant < 2; variant++) {
-     for (unsigned phase = 0; phase <= 2; phase += 2) {
-       const unsigned row = phase ? 0x2bb8 : 0x2ba8, blend = phase ? 10 : 3;
-       const uint32_t mo = late_word(em + row), sq = late_word(em + row + 4);
-       late_put(p + 0x2f4, (variant << 24) | (phase << 16) | 0x6900u);
-       C(gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, 0));
-       C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, phase ? 3 : 10, 0));
-       C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, 2));
-       C(!gh_em56_guard_parameters(&m->b, mo, sq, 0x40000000u, blend, 0));
-       C(!gh_em56_guard_parameters(&m->b, mo, late_word(em + (phase ? 0x2bac : 0x2bbc)), 0, blend, 0));
-       gh_actor_motion_call guard = {0};
-       C(!gh_actor_motion_call_open_parameters_002a8578(&guard, m, &m->b, mo, sq, 0, blend, 0, 1));
-       C(!gh_actor_motion_call_step_002a8578(&guard));
-       C(gh_actor_motion_matches_enemy_call(&native_enemy.entry, m, 0, 1, 0));
-       C(m->motion.offset == mo && m->sequence_offset == sq && m->blend_frames == blend);
-       ++p[0x2f6];
-       C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, 0));
+   const uint8_t original_side = p[0x17c3];
+   for (uint8_t side = 0; side < 2; ++side) {
+     const uint16_t flags = (uint16_t)(side * 2);
+     p[0x17c3] = side;
+     /* 25E8 is the sequence of 25E4. Its next word starts another motion. */
+     late_put(p + 0x2f4, 0x10700u);
+     C(gh_em56_walk_wait_parameters(&m->b, late_word(em + 0x25e4), late_word(em + 0x25e8), 0, 10, flags));
+     C(!gh_em56_walk_wait_parameters(&m->b, late_word(em + 0x25e8), late_word(em + 0x25ec), 0, 10, flags));
+     const unsigned wait_rows[] = {0x2afc, 0x2b04, 0x2be4};
+     for (unsigned i = 0; i < 3; i++) {
+       const unsigned row = wait_rows[i];
+       const unsigned mo = late_word(em + row), sq = late_word(em + row + 4);
+       late_put(p + 0x2f4, 0x6b00u);
+       C(gh_em56_walk_wait_parameters(&m->b, mo, sq, 0, 10, flags) == (i < 2));
+       late_put(p + 0x2f4, 0x6c00u);
+       C(gh_em56_walk_wait_parameters(&m->b, mo, sq, 0, 10, flags));
+       C(!gh_em56_walk_wait_parameters(&m->b, mo, sq, 0, 10, flags ^ 2u));
+     }
+     for (unsigned variant = 0; variant < 2; variant++) {
+       for (unsigned phase = 0; phase <= 2; phase += 2) {
+         const unsigned row = phase ? 0x2bb8 : 0x2ba8, blend = phase ? 10 : 3;
+         const uint32_t mo = late_word(em + row), sq = late_word(em + row + 4);
+         late_put(p + 0x2f4, (variant << 24) | (phase << 16) | 0x6900u);
+         C(gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, flags));
+         C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, phase ? 3 : 10, flags));
+         C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, flags ^ 2u));
+         C(!gh_em56_guard_parameters(&m->b, mo, sq, 0x40000000u, blend, flags));
+         C(!gh_em56_guard_parameters(&m->b, mo, late_word(em + (phase ? 0x2bac : 0x2bbc)), 0, blend,
+                                     flags));
+         gh_actor_motion_call guard = {0};
+         C(!gh_actor_motion_call_open_parameters_002a8578(&guard, m, &m->b, mo, sq, 0, blend, flags, 1));
+         C(!gh_actor_motion_call_step_002a8578(&guard));
+         C(gh_actor_motion_matches_enemy_call(&native_enemy.entry, m, flags, 1, 0));
+         C(m->motion.offset == mo && m->sequence_offset == sq && m->blend_frames == blend &&
+           m->flags == flags);
+         ++p[0x2f6];
+         C(!gh_em56_guard_parameters(&m->b, mo, sq, 0, blend, flags));
+       }
      }
    }
+   p[0x17c3] = original_side;
+   /* The Take consumes the released attack C1. Exercise both 17
+    * swings, its short thrust and the first 16 follow-up. */
+   static const struct {
+     unsigned row, mode, phase, sample, mask;
+   } clips[] = {{0x2670, 0x1700, 1, 12, 0x40},
+                {0x2a30, 0x1700, 1, 11, 0xd04},
+                {0x2a3c, 0x1700, 1, 24, 0xd04},
+                {0x2a50, 0x1600, 9, 12, 0x9c1}};
+   const unsigned saved_status = late_word(p + 0x16d4);
+   for (unsigned i = 0; i < sizeof(clips) / sizeof(clips[0]); i++) {
+     const unsigned row = clips[i].row;
+     const uint32_t mo = late_word(em + row), sq = late_word(em + row + 4);
+     const unsigned flags = 2u * original_side;
+     late_put(p + 0x16d4, 0x08001000u);
+     late_put(p + 0x2f4, clips[i].mode | ((clips[i].phase - 1u) << 16));
+     gh_actor_motion_call attack = {0};
+     gh_actor_motion_bindings next = m->b;
+     next.effect = release_effect;
+     next.context = &fx.storage;
+     C(!gh_actor_motion_call_open_parameters_002a8578(&attack, m, &next, mo, sq, 0, 3, flags, 1));
+     C(!gh_actor_motion_call_step_002a8578(&attack));
+     p[0x2f6] = (uint8_t)clips[i].phase;
+     m->sequence_time = (float)clips[i].sample;
+     m->sequence_window = 1.0f;
+     memcpy(p + 0x41c, &m->sequence_time, 4);
+     p[0x3ac] = (uint8_t)clips[i].mask;
+     p[0x3ad] = (uint8_t)(clips[i].mask >> 8);
+     C(gh_em56_attack_take_row(m) == row && gh_em56_attack_take_active(m));
+     C(!!gh_em56_raised_swing(m) == !!(clips[i].mask & 4u));
+     p[0x3ac] ^= 1;
+     C(!gh_em56_attack_take_row(m));
+     p[0x3ac] ^= 1;
+     p[0x2f6] = 6;
+     C(!gh_em56_attack_take_active(m));
+     p[0x3ac] = p[0x3ad] = 0;
+   }
+   late_put(p + 0x16d4, saved_status);
    C(!memcmp(&before_guard, &init->random, sizeof(before_guard)));
    goto late_choice_cleanup;
  }

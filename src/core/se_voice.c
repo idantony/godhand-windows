@@ -3994,8 +3994,9 @@ static int em56_wait_voice(const struct voice *v, const gh_sequence_sound_proof 
       origin->record_index || v->request_key != &m->pending_sound || origin->resource != m->b.resource ||
       origin->resource_bytes != m->b.resource_bytes || origin->sequence_offset != m->sequence_offset ||
       m->b.resource_bytes < 0x2bec || w(model->root.bytes + 0x2f4) != 0x16c00u ||
-      !gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 0, 1, 0) || m->start_frame_bits ||
-      m->blend_frames != 10 || m->flags || m->motion.offset != w(m->b.resource + 0x2be4) ||
+      !gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2, 1, 0) || m->start_frame_bits ||
+      m->blend_frames != 10 || model->root.bytes[0x17c3]>1 ||
+      m->flags != 2u*model->root.bytes[0x17c3] || m->motion.offset != w(m->b.resource + 0x2be4) ||
       m->sequence_offset != w(m->b.resource + 0x2be8) ||
       memcmp(m->pending_sound.sequence_record, (const uint8_t[]){16, 0, 10, 0, 0, 0, 0, 0, 1, 0, 0, 0}, 12))
     return 0;
@@ -9442,12 +9443,13 @@ static int registered_critical_birth(const struct voice *v)
      r803_surviving_amplified_critical(v))
    return 1;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
- /* Retain the critical Give07 origin across the subsequent
+ /* Retain the critical Give07 or wake kick origin across the subsequent
   * airborne or heavy front motion change. */
  if (v->requested_program == 1 && m->motion_owner && m->motion_owner->b.model == m && m->work &&
      m->work->room == 0x806 && w(a + 0x564) == 0x256 &&
      (w(a + 0x2f4) == 0x01000801u || w(a + 0x2f4) == 0x101u) && (h(a + 0x3ac) & 0x100u) &&
-     w(a + 0x17b4) == 6 && gh_late_square_post(m->motion_owner))
+     ((w(a + 0x17b4) == 6 && gh_late_square_post(m->motion_owner)) ||
+      (w(a + 0x17b4) == 10 && gh_em56_wake2a_paid(m->motion_owner))))
    return 1;
  if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m)||gh_enemy_r302_critical_post(m)||
     (r103_em0a_voice_actor(v)&&(gh_enemy_md2_charge_critical_post(m)||gh_enemy_md2_heat_critical_post(m))))return 1;
@@ -11508,8 +11510,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     !air_recovery_cue(model,bank,program,boss_air,card_air,attached_air,s->registry)))return unsupported(s,0x2cbf78);
  const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&
     h(model->root.bytes+0x2fe)==0x204&&((air_kind==0x203&&!attached_air)||(air_kind==0x227&&!card_air)||
-    (air_kind==0x200&&model->motion_owner&&
-     gh_actor_motion_registered_arena_md0_counter(&model->motion_owner->b))||(air_kind==0x20a&&!arena_air));
+    /* Classify the MD0 request before validating its C1. A corrupt
+     * borrow must reach the strict guard below, never escape its scope. */
+    air_kind==0x200||(air_kind==0x20a&&!arena_air));
  const int md2_deflect=arena_deflect&&air_kind==0x20a;
  if(arena_deflect&&(origin||part!=-1||w(model->root.bytes+0x2f4)!=0x6f00||
     !model->motion_owner||model->motion_owner->b.model!=model||

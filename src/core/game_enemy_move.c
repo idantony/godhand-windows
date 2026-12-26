@@ -1280,7 +1280,15 @@ static gh_actor_motion_status advance_terrain_tail(gh_enemy202_move *s,uint8_t *
         if(gh_collision_solid_step_resume_001348e8(runtime->bindings->solids,actor,
             GH_STATIC_BINARY32_REFERENCE,&s->post_solid,&hit,&pc))
             return stop(s,pc?pc:0x1348e8,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=26;
+        /* Original209C34..209C3C: EM6A skips wall, floor and gravity
+         * after the real solid pass, joining209D9C's displacement record. */
+        if (word(p + 0x564) == 0x26au) {
+          if (!s->enemy || runtime->entry != &s->enemy->entry ||
+              runtime->motion != &s->enemy->motion.motion || !gh_r801_wait_binding(&runtime->motion->b))
+            return stop(s, 0x209c3c, GH_ACTOR_MOTION_UNSUPPORTED);
+          s->substate67_stage = 29;
+        } else
+          s->substate67_stage = 26;
     }
     gh_player_terrain_bindings binding={runtime->bindings->actors,actor,gh_terrain_sphere_query_001321d8,&s->sphere_call};
     if(s->substate67_stage==26){
@@ -12342,7 +12350,7 @@ static int r806_guard_clip(const gh_enemy202_move *s, const uint8_t *p, unsigned
   const gh_late_boss *b = late_boss_choice_family(s, p);
   return b && b->dependency == 0x256 && gh_em56_counter70_resource(&s->runtime.motion->b) &&
          !s->runtime.timers->loose && !room_pickup_pending(s->runtime.timers) &&
-         bound_recovery_row(s, row) && completed_registered_motion_call(s, 0, row == 0x2ba8 ? 3 : 10, 0);
+         bound_recovery_row(s, row) && completed_registered_motion_call(s, 0, row == 0x2ba8 ? 3 : 10, 2u*p[0x17c3]);
 }
 
 static int r806_guard_choice(const gh_enemy202_move *s, const uint8_t *p)
@@ -12351,12 +12359,62 @@ static int r806_guard_choice(const gh_enemy202_move *s, const uint8_t *p)
          (r806_guard_clip(s, p, 0x2ba8) || r806_guard_clip(s, p, 0x2bb8));
 }
 
+/* D140 transfers the current C1 after a real HP refund and completed
+ *274238 cue. It does not replace an attack with an idle receipt. */
+static int r806_refunded_counter_entry(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_late_boss *b = late_boss_choice_family(s, p);
+  if (!b || b->dependency != 0x256 || !gh_em56_counter70_resource(&s->runtime.motion->b) ||
+      s->runtime.entry->b.work->room != 0x806 || s->runtime.timers->loose ||
+      room_pickup_pending(s->runtime.timers))
+    return 0;
+  const gh_enemy_default_counter_call *c = &s->damage.counter;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_object_view *r = &e->resource, *saved = &c->resource;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (c->phase != 2 || c->owner != e || c->motion != m || c->work != e->b.work || c->rank < 1 ||
+      c->rank > 5 || c->handle != e->handle || c->actor_bytes != p ||
+      c->actor_size != e->object.view.size || saved->bytes != r->bytes || saved->size != r->size ||
+      saved->kind != r->kind || saved->file_extent != r->file_extent ||
+      saved->file_extent_known != r->file_extent_known || saved->source.owner != r->source.owner ||
+      saved->source.owner_identity != r->source.owner_identity ||
+      saved->source.generation != r->source.generation || !r->source.owner ||
+      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) ||
+      word(p + 0x17ac) != half(p + 0x54a) || !word(p + 0x17ac) || word(p + 0x17ac) > half(p + 0x548) ||
+      (word(p + 0x17b4) != 3 && word(p + 0x17b4) != 4) || invalid_registered_motion_witness(s))
+    return 0;
+  if (gh_late_square_call(m))
+    return 1;
+  /* The same completed counter can originate in a front-hurt C1.
+  * Keep the immutable original invocation after6900 changed2F4. */
+  if (!completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]))
+    return 0;
+  for (unsigned heavy = 0; heavy < 2; heavy++)
+    for (unsigned i = 0; i < (heavy ? 4u : 3u); i++)
+      if (bound_recovery_row(s, gh_em56_front_row(heavy, i)))
+        return 1;
+  return 0;
+}
 static int r806_guard_move(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (s->pending_ai_pc != 0x23afd8 || half(p + 0x2f4) != 0x6900 || p[0x2f6] > 3 || p[0x2f7] > 1)
     return 0;
   if (p[0x2f6])
     return r806_guard_clip(s, p, p[0x2f6] == 3 ? 0x2bb8 : 0x2ba8);
+  if (r806_refunded_counter_entry(s, p))
+    return 1;
+  /* The recovery chooser may select 69 without refunding the hit.
+   * The previous heavy front C1 still belongs to this same enemy. */
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!p[0x2f7] && m && word(p + 0x17ac) == half(p + 0x54a) + word(p + 0x17b4) &&
+      word(p + 0x17ac) <= half(p + 0x548) &&
+      (word(p + 0x17b4) == 3 || word(p + 0x17b4) == 6 || word(p + 0x17b4) == 10) &&
+      late_boss_choice_family(s, p) && gh_em56_counter70_resource(&m->b) &&
+      completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3])) {
+    for (unsigned i = 0; i < 4; i++)
+      if (bound_recovery_row(s, gh_em56_front_row(1, i)))
+        return 1;
+  }
   /* 20D140 restores HP before transferring the idle C1 to the guard. */
   return r806_guard_clip(s, p, 0x25ac) && word(p + 0x17ac) == half(p + 0x54a) && word(p + 0x17b4) == 3 &&
          gh_late_square_call(s->runtime.motion);
@@ -12660,16 +12718,19 @@ static int registered_r103_default_deflect_owner(const gh_enemy202_move *s,const
            half(p+0x3ac)!=0xc0||!completed_interval_sample(motion,p,1)))return 0;
     }
     const unsigned rank=heat_category(s);
-    return s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
-        entry->object.view.bytes==p&&positive_hp(p)&&
-        motion->b.model==&entry->initialize.model.model&&motion->b.model->motion_owner==motion&&
-        half(p+0x2fe)==0x204&&(native_md0||exchanged||word(p+0x564)==0x203)&&
-        (native_md0&&!s->wait_resource.owner?opening:same_wait_resource(s,entry))&&
-        gh_actor_motion_arena_default_deflect(&motion->b)&&!word(p+0x6ec)&&
-        !word(p+0x6f0)&&!word(p+0x708)&&!s->enemy->timers.held&&
-        !s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage&&
-        /* 43B3CC ->23DC58 has an explicit rank5 arm at23DD18. */
-        p[0x17c3]<=1&&(rank==1||(exchanged&&(rank==2||rank==3||rank==5)));
+    return s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
+           entry->object.view.bytes == p && positive_hp(p) &&
+           motion->b.model == &entry->initialize.model.model && motion->b.model->motion_owner == motion &&
+           half(p + 0x2fe) == 0x204 && (native_md0 || exchanged || word(p + 0x564) == 0x203) &&
+           /* A fresh Move has no suspended wait witness. Its phase1
+         * own3BC C1 is checked by issued_bound below; an actual paused
+         * invocation still must match every saved resource-epoch field. */
+           same_wait_resource(s, entry) && gh_actor_motion_arena_default_deflect(&motion->b) &&
+           !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x708) && !s->enemy->timers.held &&
+           !s->enemy->timers.room_weapon_handle && !s->enemy->timers.room_weapon_stage &&
+           /* 43B3CC ->23DC58 has an explicit rank5 arm at23DD18. */
+           p[0x17c3] <= 1 &&
+           (rank == 1 || (native_md0 && rank == 2) || (exchanged && (rank == 2 || rank == 3 || rank == 5)));
 }
 
 static int registered_default_deflect(const gh_enemy202_move *s,const uint8_t *p)
@@ -12958,6 +13019,8 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const int opening=word(p+0x2f4)==0x6f00&&(!tail||tail==OPEN);
     const int arena_default=registered_r103_default_deflect_owner(s,p,opening);
     const int balcony=arena_default&&word(p+0x564)==0x227;
+    const int arena_md0=arena_default&&word(p+0x564)==0x200&&
+        gh_actor_motion_registered_arena_md0_counter(&motion->b);
     const int normal_default=enemy&&registered_default_deflect(s,p);
     const uint32_t retained_state=word(p+0x2f4);
     const int md2_owner=registered_em0a_deflect_owner(s,p);
@@ -12987,8 +13050,9 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const int resumed_default=retained_default&&body_tail&&
         ((!arena_default&&retained_state==0x4500u)||retained_state==0x1500u||retained_state==0x4b00u||
          (enemy&&!issued&&heat_category(s)==2&&(retained_state==0x01000a00u||retained_state==0x1600u))||
-         (retained_issued&&(!arena_default||balcony)&&(retained_state==0x01000800u||retained_state==0x01000a00u||
-            (transform&&(retained_state==0x01001200u||retained_state==0x1600u))||(balcony&&retained_state==0x1600u))));
+         (retained_issued&&(!arena_default||balcony||arena_md0)&&(retained_state==0x01000800u||retained_state==0x01000a00u||
+            (transform&&(retained_state==0x01001200u||retained_state==0x1600u))||
+            ((balcony||arena_md0)&&retained_state==0x1600u))));
     const int resumed_default_root=retained_default&&(tail==ROTATE||tail==TRANSLATE)&&retained_state==0x1500u;
     if(resumed_default||(retained_boss&&body_tail&&retained_state==0x1600u))
         return advance_state0_tail(s,p);
@@ -13125,7 +13189,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             return default_deflect_frontier(s,0x26ee40);
         const unsigned rank=heat_category(s);
         const int boss=enemy&&r103_arena_boss(entry);
-        if(!rank||word(p+0x6ec)||(rank>1&&!transform&&!(normal_default&&(rank==2||rank==3))&&(word(p+0x2f4)!=0x00016f00u||
+        if(!rank||word(p+0x6ec)||(rank>1&&!transform&&!((normal_default||arena_md0)&&(rank==2||rank==3))&&(word(p+0x2f4)!=0x00016f00u||
            !(half(p+0x3ac)&0x10u)||!((arena_md2||balcony)?issued_bound:boss&&registered_boss_deflect(s,p)))))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);

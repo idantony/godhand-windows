@@ -27,22 +27,22 @@ static int r700_native05_owner(const gh_enemy202_move *s, const uint8_t *p)
 static int r806_original05_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_late_boss *b = late_boss_choice_family(s, p);
-  if (!b || b->dependency != 0x256 || s->pending_ai_pc != 0x2130c8 || p[0x17c3])
+  if (!b || b->dependency != 0x256 || s->pending_ai_pc != 0x2130c8 || p[0x17c3]>1)
     return 0;
   const unsigned stage = s->substate67_stage;
   const gh_actor_motion_call *call = &s->substate67_motion;
   if (half(p + 0x2f4) == 0x500 && !p[0x2f6] && !p[0x2f7]) {
     if (call->active && !call->complete)
       return stage == 180 && gh_actor_motion_matches_pending_enemy_call(
-                                 s->runtime.entry, call, s->runtime.motion, 0x25dc, 0x25e0, 0, 10, 0, 1);
+                                 s->runtime.entry, call, s->runtime.motion, 0x25dc, 0x25e0, 0, 10, late_boss_call_flags(p), 1);
     if (stage && stage != 180)
       return 0;
-    return completed_registered_motion_call(s, 0, 10, 0) &&
+    return completed_registered_motion_call(s, 0, 10, late_boss_call_flags(p)) &&
            (bound_recovery_row(s, 0x25ac) || bound_recovery_row(s, 0x25dc) ||
             bound_recovery_row(s, 0x25e4)) &&
            completed_interval_sample(s->runtime.motion, p, 0);
   }
-  return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x25dc) &&
+  return completed_registered_motion_call(s, 0, 10, late_boss_call_flags(p)) && bound_recovery_row(s, 0x25dc) &&
          completed_interval_sample(s->runtime.motion, p, 0) &&
          ((half(p + 0x2f4) == 0x500 && p[0x2f6] == 1 && !p[0x2f7]) || (stage >= 184 && stage <= 191) ||
           (stage >= 5 && stage <= 32));
@@ -64,7 +64,7 @@ static int late_boss_approach_call(const gh_enemy202_move*s,const uint8_t*p)
       registered_own_motion_resource(s) && p[0x17c3] <= 1 &&
       completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x1fc8))
     return 1;
-  if (!late_boss_choice_family(s, p) || !completed_registered_motion_call(s, 0, 10, 0))
+  if (!late_boss_choice_family(s, p) || !completed_registered_motion_call(s, 0, 10, late_boss_call_flags(p)))
     return 0;
   return word(p + 0x564) == 0x256 ? (bound_recovery_row(s, 0x25ec) || bound_recovery_row(s, 0x25f4))
                                   : bound_recovery_row(s, late_boss_approach_row(s, p));
@@ -112,8 +112,8 @@ static int late_boss_approach_owner(const gh_enemy202_move*s,const uint8_t*p)
  if(half(p+0x2f4)==0x600&&!p[0x2f6]){
   if(c->active&&!c->complete)return s->substate67_stage==72&&
     gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,c,s->runtime.motion,
-      late_boss_approach_row(s,p),late_boss_approach_row(s,p)+4,0,10,0,1);
-  return completed_registered_motion_call(s,0,10,0)&&
+      late_boss_approach_row(s,p),late_boss_approach_row(s,p)+4,0,10,late_boss_call_flags(p),1);
+  return completed_registered_motion_call(s,0,10,late_boss_call_flags(p))&&
     (bound_recovery_row(s,b->first)||bound_recovery_row(s,b->dependency==0x256?0x25dc:b->first+8)||
      (b->dependency==0x256&&bound_recovery_row(s,0x25e4)&&completed_interval_sample(s->runtime.motion,p,0)));
  }
@@ -129,9 +129,10 @@ static int r806_original07_sample(const gh_enemy202_move *s, const uint8_t *p)
   if (!b || b->dependency != 0x256 || s->runtime.entry->b.work->room != 0x806 ||
       s->pending_ai_pc != 0x213ea8 ||
       (s->substate67_stage != 203 && s->substate67_stage != 207 && s->substate67_stage != 209) ||
-      !completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, 0x25e4) ||
-      !completed_interval_sample(s->runtime.motion, p, 0) || s->runtime.motion->step_stage ||
-      s->runtime.motion->sequence_stage || s->runtime.motion->sequence_pending)
+      !completed_registered_motion_call(s, 0, 10, late_boss_call_flags(p)) ||
+      !bound_recovery_row(s, 0x25e4) || !completed_interval_sample(s->runtime.motion, p, 0) ||
+      s->runtime.motion->step_stage || s->runtime.motion->sequence_stage ||
+      s->runtime.motion->sequence_pending)
     return 0;
   const int wrapped = stride_wrapped(s->runtime.motion, p, s->runtime.motion->motion.frames);
   if (s->substate67_stage == 203 && !wrapped && !p[0x436])

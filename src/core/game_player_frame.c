@@ -1546,7 +1546,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     if (!deflect_source && deflect_ledger && source_kind == 0x202 &&
         (dependency == 0x203 || dependency == 0x202 || dependency == 0x227))
       deflect_source = gh_enemy_ems_equipped_deflect_model(b->enemies, source);
-    if (arena_deflect && (dependency == 0x203 || dependency == 0x227))
+    if (arena_deflect && (dependency == 0x200 || dependency == 0x203 || dependency == 0x227))
+      /* The same original23DB24 Give49 belongs to entered MD0 as well.
+       * EMS authenticates the actual source and complete own3BC C1. */
       deflect_source = gh_enemy_ems_r103_default_deflect_model(b->enemies, source);
     if (arena_deflect && dependency == 0x20a && source->size >= 0x70c && !w(source->bytes + 0x6f0) &&
         !w(source->bytes + 0x708)) {
