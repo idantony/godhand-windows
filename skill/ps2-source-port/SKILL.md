@@ -1309,11 +1309,22 @@ Use three checks when a long movie blocks repeated testing.
 
 * When many replays stop during combat, run
   `python scripts/group-combat-stops.py RUN1 RUN2 ...` on their directories.
-  It reads the receipt and at most the last 256 KiB of each plain stderr log.
+  It reads the receipt and at most the last 256 KiB of the stderr log.
+  For archived runs it checks the compact result against the receipt and
+  the final stop against the summary. The original archive stays closed.
+  Pass `--fields-header src/core/native_frontier_summary.h` if the project
+  emits named byte selectors. Check the printed offsets against the original
+  reader before sharing a guard between enemies. A different selector layout
+  can leave a valid hit stuck on the same instruction.
   The output groups receiver state, motion, sequence and effect at the same
   failing address. Use it to find common fixes before repeating a long route.
   A missing packet stays unknown. A zero frontier can mean a test cap or
   timeout. Check the exit code and destination before reporting completion.
+* Before tuning hit range, compare an airborne or suspended actor's root
+  height at spawn, first control and contact. If it falls onto the player
+  floor, inspect the original branch after the solid pass. Preserve any
+  later displacement and previous-position writes. Test the branch with
+  gravity enabled and assert the downstream writes on the same frame.
 * For very large actors, compare a hit with the live part collision shape
   and its source matrix. The actor origin can be many body lengths away.
   Test-only positioning can shorten the wait for contact. Keep the attack,

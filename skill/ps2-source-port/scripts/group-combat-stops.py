@@ -1,6 +1,7 @@
 """Group native replay stops by receiver, motion, effect and failing code."""
 import argparse
 import json
+import re
 from pathlib import Path
 
 TAIL_BYTES = 256 * 1024
@@ -31,42 +32,77 @@ def last_attempt(stream, tick=None):
     return stop or {}, contact or {}
 
 
-def observe(folder):
+def guard_offsets(header):
+    """Read offsets from the project's own structured diagnostic producer."""
+    text = header.read_text(encoding="utf8")
+    fields = re.findall(
+        r'gh_frontier_named_field\(\s*&out,\s*view,\s*"(\w+)",\s*(0x[\da-fA-F]+),\s*1,\s*1\s*\)',
+        text)
+    offsets = {}
+    for name, raw in fields:
+        if offsets.setdefault(name, int(raw, 16)) != int(raw, 16):
+            raise ValueError(f"ambiguous receiver offset for {name}")
+    return offsets
+
+
+def observe(folder, details=None, offsets=None):
     receipt = json.loads((folder / "receipt.json").read_bytes())
-    if not receipt.get("output"):
+    compact = None
+    if receipt.get("output"):
+        # The scheduler can emit initialization messages before its final JSON.
+        result = json.loads(receipt["output"].strip().splitlines()[-1])
+    elif (folder / "compact-result.json").is_file():
+        path = folder / "compact-result.json"
+        if path.stat().st_size > TAIL_BYTES:
+            raise ValueError("oversize compact result")
+        compact = json.loads(path.read_bytes())
+        if compact.get("receipt") != receipt:
+            raise ValueError("stale compact result")
+        state = compact["last_state"]
+        result = dict(ticks=state["tick"], room=hex(state["room"]), frontier=state["frontier"])
+    else:
         return ("unfinished",), None
-    # The scheduler can emit initialization messages before its final JSON.
-    result = json.loads(receipt["output"].strip().splitlines()[-1])
     tick = result["ticks"]
     pc = int(result["frontier"], 16)
     room = int(result["room"], 16)
     if not pc:
         return ("no-frontier", room, receipt["code"]), tick
-    path = folder / "stderr.log"
+    path = folder / ("stderr-summary.log" if compact else "stderr.log")
     if not path.is_file():
         return ("no-log", room, pc), tick
     with path.open("rb") as stream:
         stop, event = last_attempt(stream, tick)
-    if stop.get("room") != room:
+    if (stop.get("room") != room or int(stop.get("pc", hex(pc)), 16) != pc or
+            (compact and stop != compact.get("enemy_stop"))):
         return ("no-receiver", room, pc), tick
     receiver = event.get("receiver") or {}
     same = (event.get("room") == room and int(event.get("pc", "0"), 16) == pc
             and all(receiver.get(k) == stop.get(k) for k in ("stamp", "dependency", "state")))
     packet = (event.get("contact") or {}) if same else {}
+    if details is not None and same:
+        details.update(stamp=stop.get("stamp"), power=packet.get("power"))
+        guard = event.get("receiver_guard_fields") or {}
+        details["selectors"] = {
+            f"{name}@{offset:#x}": guard[name]
+            for name, offset in sorted((offsets or {}).items(), key=lambda item: item[1])
+            if name in guard and name.endswith("_selector")
+        }
     clip = stop.get("death_context") or {}
     key = ("stop", room, pc, stop.get("dependency"), stop.get("state"),
            clip.get("motion_offset"), clip.get("sequence_offset"), packet.get("effect"))
     return key, tick
 
 
-def group(folders):
+def group(folders, offsets=None):
     groups = {}
     for folder in folders:
         try:
-            key, tick = observe(folder)
+            details = {} if offsets is not None else None
+            key, tick = observe(folder, details, offsets)
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
             key, tick = ("unreadable", type(exc).__name__), None
-        groups.setdefault(key, []).append({"run": folder.name, "tick": tick})
+            details = None
+        groups.setdefault(key, []).append({"run": folder.name, "tick": tick, **(details or {})})
     names = ("status", "room", "pc", "dependency", "state", "motion", "sequence", "effect")
     for key, runs in sorted(groups.items(), key=lambda item: -len(item[1])):
         fields = names
@@ -84,5 +120,8 @@ def group(folders):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folders", type=Path, nargs="+")
-    for result in group(parser.parse_args().folders):
+    parser.add_argument("--fields-header", type=Path, help="Resolve selector offsets from a native frontier header")
+    args = parser.parse_args()
+    fields = guard_offsets(args.fields_header) if args.fields_header else None
+    for result in group(args.folders, fields):
         print(json.dumps(result, ensure_ascii=False))
