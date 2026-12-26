@@ -10,13 +10,13 @@ the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
-Three assisted CPU replays went from R200 through the ending and back to
-R100. The four guards after the cannon battle and all ten reinforcements
-in R600 took damage in combat. Windows captures show both waves, an item
-notice and drops. The replays used lower enemy HP, scripted controls and
-room flags. Other combat timings can still stop in R702. Ordinary play
-through the campaign remains unverified.
-[Combat and Windows checks](docs/PROGRESS.md#reinforcements) · [Cannon](docs/PROGRESS.md#cannon) · [Gondola](docs/PROGRESS.md#gondola)
+The native Windows renderer also shows the R605 and R704 introductions and
+the start of combat. Two assisted CPU replays reached the ending from R200
+and returned to R100. The test waited for the R605, R703 and R704 intros to
+finish, reduced each opponent to 1 HP and used scripted attacks to land
+the final hit. It still changed flags in nine rooms and used other shortcuts.
+Ordinary play through the campaign remains unverified.
+[Boss openings and remaining assists](docs/PROGRESS.md#boss-openings) · [Combat and Windows checks](docs/PROGRESS.md#reinforcements) · [Cannon](docs/PROGRESS.md#cannon) · [Gondola](docs/PROGRESS.md#gondola)
 
 **One assisted New Game run reached the ending, wrote a clear save
 and returned to R100.** A separate Windows graphics run on the same
@@ -721,10 +721,11 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
-三次无画面辅助回放都从 R200 经过结局回到 R100。炮战后的 4 名守卫和 R600 两波共 10 名增援
-都在战斗中受伤并耗尽血量。Windows 画面已确认增援、获得物品提示和掉落物。测试仍使用降血、
-脚本输入和房间标记修改。换一种受击时机仍可能在 R702 中断，普通操作连续通关仍待验证。
-[战斗与画面验证](docs/PROGRESS.md#reinforcements) · [炮战](docs/PROGRESS.md#cannon) · [缆车](docs/PROGRESS.md#gondola)
+Windows 图形版也已显示 R605、R704 的登场过场和战斗开头。
+两次无画面辅助回放均从 R200 经过结局回到 R100。测试等 R605、R703、R704 的登场过场结束，
+将对手血量降到 1，再用脚本操作打出最后一击。另有 9 个房间仍需直接改标记，流程中也有其他辅助。
+普通操作能否连续通关仍待验证。
+[首领登场与剩余辅助](docs/PROGRESS.md#boss-openings) · [战斗与画面验证](docs/PROGRESS.md#reinforcements) · [炮战](docs/PROGRESS.md#cannon) · [缆车](docs/PROGRESS.md#gondola)
 
 **一次辅助测试已从新游戏跑到结局，写出通关档并返回 R100。**
 另一次 Windows 图形测试成功读回了这次生成的通关档。长流程测试关闭画面显示，

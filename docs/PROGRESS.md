@@ -5,6 +5,56 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="boss-openings"></a>
+## Boss openings and room exits / 首领登场与房间切换
+
+On `8a5ed0d5` with private controls, two 55,000-tick CPU replays ran from the
+R200 checkpoint through the ending and back to R100. All 55,000 scheduler records and 106,985 enemy records
+matched between runs. Each recorded 31 door
+or interaction callbacks and 58 positive-to-zero HP transitions. An actor
+can contribute more than one transition. No room rows were marked defeated
+before entry.
+
+The test waited for each opening to release the actors, checked that the
+opponent was live, then lowered HP to one. Scripted attacks produced the
+zero-HP samples. The table gives the shared CPU ticks for these two runs.
+
+在 `8a5ed0d5` 上，两次加入本地测试控制的无画面回放各运行了 55,000 帧，从 R200 检查点
+经过结局回到 R100。两次的 55,000 条游戏状态和 106,985 条敌人状态逐条一致。每次记录到 31 次门或交互回调、58 次血量从正数归零。
+同一角色可能多次计入，进房前没有预先标记为已击败的敌人。
+测试等登场事件释放角色，确认对手已在场后降至 1 点血，再由脚本操作打出最后一击。
+下表帧号在两次回放中一致。
+
+| Room / 房间 | Intro / 事件 | HP before edit / 原血量 | 1 HP / 降血帧 | 0 HP / 归零帧 |
+| --- | --- | ---: | ---: | ---: |
+| R605 | EV6B | 1,660 | 32,158 | 32,210 |
+| R703 | EV7A | 4,000 | 37,972 | 38,478 |
+| R704 | EV29 | 4,414 | 41,097 | 41,313 |
+
+**Remaining assists.** The script wrote flags in R204, R203, R303, R400,
+R408, R506, R504, R603 and R701. It also used player protection, positioning,
+timing and HP edits, 28 room resets, a shorter R700 route, four event skip
+requests and a credits skip. A room reset, a skip request and a flag write
+are counted separately. Other attack timings still expose missing behavior.
+
+**剩余辅助。** 脚本直接修改了 R204、R203、R303、R400、R408、R506、R504、R603、R701
+的房间标记。另有玩家保护、定位、时序和血量调整、28 次房间重置、R700 捷径、
+4 次事件跳过请求和片尾跳过。重置、跳过请求与改标记分开统计。
+换用其他攻击时机仍可能中断。
+
+**Windows graphics.** Separate development builds captured eight scenes per
+room. The compared state fields matched their respective CPU runs on every
+tick from 709 to 1,764 in R605 and 703 to 3,262 in R704. The first R605
+capture set included a black presented frame at 1,678 with a populated
+world buffer. A repeat at 1,705 showed the fight. These checks cover the
+sampled openings and combat only. Image accuracy throughout the transitions
+remains open.
+
+**Windows 画面。** 两个开发版本各抓取了 8 个场景。R605 的第 709 至 1,764 帧、
+R704 的第 703 至 3,262 帧，受检状态均与各自的无画面回放逐帧一致。
+R605 首轮第 1,678 帧的场景缓冲区有内容，最终画面全黑，复测第 1,705 帧可见战斗。
+这两组检查只覆盖登场和战斗开头，转场画面是否与原版一致仍待核对。
+
 <a id="reinforcements"></a>
 ## Ship guards and both reinforcement waves / 甲板守卫与两波增援
 

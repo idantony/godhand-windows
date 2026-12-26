@@ -1,5 +1,28 @@
 # God Hand — active native source-port checkpoint
 
+## Boss introductions and effect lifetimes, source 8a5ed0d5
+
+Two private 55,000-tick R200 campaign replays returned to R100. Count the
+nine remaining flag writes separately from resets, event requests and the
+R700 shortcut. See docs/PROGRESS.md for the individual rooms and the
+R605/R703/R704 positive-HP, edit and zero-HP samples. The short Windows
+checks cover only R605 and R704. Keep a black transition frame and the
+matching world buffer when resampling adjacent frames.
+
+For a new timing failure, restore the room entry from the failing run.
+Check the same actor, phase, motion, contact and RNG state before treating
+the short reproduction as equivalent. Include both successful and failing
+door timings. An effect model can still own a live slot at room exit.
+Authenticate the registered owner, serial and pending release before
+dispatching its destructor. Avoid a room allowlist for a shared owner.
+
+A previously recorded sound exit can arrive too early for the device.
+Preserve the physical readiness failure. Shorten the prefix to a completed
+exit before the divergence, allow the real waits to finish and record the
+new schedule. Recheck the final door, staff transition and return room with
+a sufficient tick budget. Preserve an input exhaustion or unconsumed
+peripheral sample as an incomplete run.
+
 ## Stage 8 battle checkpoints, source ab8c0ded
 
 The R802 and R803 checkpoints now cover eight and three HP transitions

@@ -221,6 +221,90 @@ class PrivateR501AssistanceTests(unittest.TestCase):
                 audit([line])
 
 
+class LegacyNamedAssistanceTests(unittest.TestCase):
+    def sample(self, room, tick=5):
+        return b"QA_NATIVE_STATE " + json.dumps(dict(room=room, tick=tick, state=4)).encode()
+
+    def test_old_flag_helpers_have_explicit_semantics_without_double_writes(self):
+        report = audit([b"LAB_CLEAR_802 bypass two waves and EV31",
+                        b"LAB_FLAGS room=802 old=00000000 flags=e0000000",
+                        b"LAB_FLAGS room=404 old=00000000 flags=f8000000",
+                        b"LAB_FACTORY_LAMPS doors=1 lamps=7",
+                        b"LAB_FLAGS room=403 old=00000000 flags=c0000000",
+                        b"LAB_FACTORY_BOSS_CLEAR 403"])
+        self.assertEqual([r["room"] for r in report["legacy_combat_bypass_controls"]], ["R802", "R403"])
+        self.assertEqual(report["legacy_combat_bypass_controls"][0]["bypassed_event"], "31")
+        self.assertEqual(report["legacy_lamp_bypass_controls"][0]["lamp_mask"], 7)
+        self.assertNotIn("completed_lamps", report["legacy_lamp_bypass_controls"][0])
+        self.assertEqual(len(report["room_flag_writes"]), 3)
+        rooms = {"LAB_CLEAR_802": "R802", "LAB_FACTORY_BOSS_CLEAR": "R403", "LAB_FACTORY_LAMPS": "R404"}
+        for marker, room in rooms.items():
+            self.assertEqual(report["legacy_control_marker_counts"][marker],
+                             dict(count=1, unit="marker_occurrences", by_room={room: 1}, overlaps_lab_flags=True))
+        for key in ("consecutive_zero_hp", "door_attempts", "indexed_jump_attempts", "masked_rows"):
+            self.assertEqual(report[key], 0)
+        self.assertEqual(report["unclassified_private_assistance"], [])
+
+    def test_uninstrumented_flag_helper_does_not_invent_a_lab_flags_write(self):
+        report = audit([b"LAB_CLEAR_802 bypass two waves and EV31"])
+        self.assertEqual(report["room_flag_writes"], [])
+        self.assertEqual(report["legacy_control_marker_counts"]["LAB_CLEAR_802"]["count"], 1)
+
+    def test_skip_and_route_lines_are_requests_not_successful_doors_or_skips(self):
+        report = audit([self.sample(0x501), b"LAB_SKIP_REQUEST event=5a f=4.0 flags=180",
+                        b"LAB_SKIP_REQUEST event=5a f=4.0 flags=180",
+                        b"LAB_EVENT_CUT 5 rows=11", b"LAB_SHORT_700 skip towers to 26BC",
+                        b"LAB_SKIP_STAFF R023 movie1 to fade"])
+        self.assertEqual(report["legacy_route_bypass_requests"][0]["destination"], "R702")
+        self.assertEqual(report["staff_skip_requests"][0]["room"], "R023")
+        self.assertTrue(all(r["request_only"] for r in report["event_skip_requests"]))
+        self.assertEqual(report["event_skip_requests"][0]["room"], "R501")
+        self.assertEqual(report["event_skip_requests"][0]["room_basis"], "last_native_state")
+        self.assertEqual(report["event_skip_requests"][0]["sample_tick"], 5)
+        self.assertEqual(report["legacy_control_marker_counts"]["LAB_SKIP_REQUEST"]["count"], 2)
+        self.assertEqual(report["r501_event_skip_controls"], [])
+        self.assertEqual(report["door_attempts"], 0)
+        self.assertEqual(report["consecutive_zero_hp"], 0)
+        self.assertEqual(report["event_effect_cut_observations"], [dict(cut=5, rows=11)])
+        self.assertEqual(report["unclassified_private_assistance"], [])
+
+    def test_room_context_is_observed_not_guessed_or_carried_across_join(self):
+        report = audit([b"LAB_SKIP_REQUEST event=31 f=0.0 flags=0", self.sample(0x802),
+                        b"LAB_SKIP_REQUEST event=31 f=1.0 flags=0",
+                        b"LAB_LONG103_STAGE2_JOIN tick=686 room=20",
+                        b"LAB_SKIP_REQUEST event=31 f=2.0 flags=0"])
+        self.assertEqual([r["room"] for r in report["event_skip_requests"]], [None, "R802", None])
+        self.assertEqual(report["legacy_control_marker_counts"]["LAB_SKIP_REQUEST"]["by_room"],
+                         {"unobserved": 2, "R802": 1})
+
+    def test_combat_bypass_breaks_its_hp_chain_without_erasing_other_rooms(self):
+        report = audit([actor(1, 10, room=0x802), actor(1, 10, room=0x203),
+                        b"LAB_CLEAR_802 bypass two waves and EV31",
+                        actor(2, 0, room=0x802), actor(2, 0, room=0x203)])
+        self.assertEqual(report["consecutive_zero_hp"], 1)
+        self.assertEqual(report["transitions"][0]["room"], "R203")
+
+    def test_diagnostic_cut_alone_is_not_an_extra_control(self):
+        report = audit([b"LAB_EVENT_CUT 5 rows=11"])
+        self.assertTrue(all(row["count"] == 0 for row in report["legacy_control_marker_counts"].values()))
+        self.assertEqual(report["event_skip_requests"], [])
+
+    def test_known_malformed_or_impossible_legacy_forms_are_rejected(self):
+        bad = [b"LAB_FACTORY_BOSS_CLEAR 402", b"LAB_FACTORY_BOSS_CLEAR 0",
+               b"LAB_FACTORY_LAMPS doors=1 lamps=8", b"LAB_CLEAR_802 bypass two waves",
+               b"LAB_SHORT_700 skip towers", b"LAB_SKIP_STAFF R024 movie1 to fade",
+               b"LAB_SKIP_REQUEST event=5a f=nan flags=0", b"LAB_SKIP_REQUEST event=5a f=-1.0 flags=0",
+               b"LAB_SKIP_REQUEST event=5a f=4294967296.0 flags=0",
+               b"LAB_SKIP_REQUEST event=5a f=1.0 flags=100000000",
+               b"LAB_SKIP_REQUEST event=5a f=1.0 flags=0 extra=1"]
+        for line in bad:
+            with self.subTest(line=line), self.assertRaises(ValueError):
+                audit([line])
+        for target in (b"401", b"403", b"406"):
+            report = audit([b"LAB_FACTORY_BOSS_CLEAR " + target])
+            self.assertEqual(report["legacy_combat_bypass_controls"][0]["room"], "R" + target.decode())
+
+
 class DoorEvidenceTests(unittest.TestCase):
     jump = b"LAB_JMP room=803 jump=1 t=195 hdr=00000102"
     direct = b"LAB: direct 2C4510->1FFE60 indexed transition, no event"

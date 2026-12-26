@@ -428,13 +428,23 @@ class PrivateAssistanceChecks:
             "r600_population_observations", "r600_idle_holds", "r600_idle_requests",
             "r600_approach_directions", "r600_wave2_landed_observations",
             "r600_wave2_sweep_gates", "effect_skip_controls", "ambient_skip_controls",
-            "event_effect_cut_observations", "unclassified_private_assistance")}
+            "event_effect_cut_observations", "legacy_combat_bypass_controls",
+            "legacy_lamp_bypass_controls", "legacy_route_bypass_requests",
+            "event_skip_requests", "staff_skip_requests", "unclassified_private_assistance")}
         self.r600_holds = {}
+        self.last_native_room, self.last_native_tick = None, None
+
+    def state(self, sample):
+        value, tick = sample.get("room"), sample.get("tick")
+        self.last_native_room = f"R{value:03X}" if type(value) is int and 0 <= value <= 0xffff else None
+        self.last_native_tick = tick if type(tick) is int and 0 <= tick <= 0xffffffffffffffff else None
 
     def event(self, line, number):
         line = line.rstrip()
         def emit(key, **row):
             self.rows[key].append(row)
+            if key in ("checkpoint_join_controls", "checkpoint_ready_mismatches", "room_reset_controls"):
+                self.last_native_room, self.last_native_tick = None, None
             return key, row
         def match(pattern):
             value = re.fullmatch(pattern, line)
@@ -651,6 +661,42 @@ class PrivateAssistanceChecks:
             m = match(rb"LAB_EVENT_CUT (\d+) rows=(\d+)")
             # This is an observed effect-table index, NOT an event skip.
             return emit("event_effect_cut_observations", cut=bounded(m[1]), rows=bounded(m[2]))
+        if line.startswith(b"LAB_CLEAR_802"):
+            match(rb"LAB_CLEAR_802 bypass two waves and EV31")
+            return emit("legacy_combat_bypass_controls", marker="LAB_CLEAR_802", room="R802",
+                        bypassed_waves=2, bypassed_event="31", flags_written="E0000000")
+        if line.startswith(b"LAB_FACTORY_BOSS_CLEAR"):
+            m = match(rb"LAB_FACTORY_BOSS_CLEAR ([0-9a-fA-F]{1,4})")
+            target = room(m[1])
+            if target not in ("R401", "R403", "R406"):
+                raise ValueError(f"invalid factory boss control room on line {number}")
+            return emit("legacy_combat_bypass_controls", marker="LAB_FACTORY_BOSS_CLEAR",
+                        room=target, flags_written="C0000000")
+        if line.startswith(b"LAB_FACTORY_LAMPS"):
+            match(rb"LAB_FACTORY_LAMPS doors=1 lamps=7")
+            # lamps=7 is the reported mask, not evidence of seven completed lamps.
+            return emit("legacy_lamp_bypass_controls", marker="LAB_FACTORY_LAMPS", room="R404",
+                        reported_doors=1, lamp_mask=7, flags_written="F8000000")
+        if line.startswith(b"LAB_SHORT_700"):
+            match(rb"LAB_SHORT_700 skip towers to 26BC")
+            return emit("legacy_route_bypass_requests", marker="LAB_SHORT_700", room="R700",
+                        destination="R702", continuation="26BC", request_only=True)
+        if line.startswith(b"LAB_SKIP_REQUEST"):
+            m = match(rb"LAB_SKIP_REQUEST event=([0-9a-fA-F]{1,4}) f=(\d+\.\d) flags=([0-9a-fA-F]{1,8})")
+            frame = float(m[2])
+            if not 0 <= frame <= 0xffffffff:
+                raise ValueError(f"invalid event skip frame on line {number}")
+            # The source ORs the skip INPUT. It does not report a completed skip
+            # or contain a room. Retain explicit observation provenance instead
+            # of deriving a room from an event that may span multiple rooms.
+            return emit("event_skip_requests", marker="LAB_SKIP_REQUEST",
+                        room=self.last_native_room, room_basis="last_native_state" if self.last_native_room else "unobserved",
+                        sample_tick=self.last_native_tick, event=f"{int(m[1], 16):02X}",
+                        frame=frame, flags=f"{int(m[3], 16):08X}", request_only=True)
+        if line.startswith(b"LAB_SKIP_STAFF"):
+            match(rb"LAB_SKIP_STAFF R023 movie1 to fade")
+            return emit("staff_skip_requests", marker="LAB_SKIP_STAFF", room="R023",
+                        movie=1, continuation="fade", request_only=True)
         # Surface additional known control families and future AGENT helpers
         # for review. Do not guess their effects or count them as victories.
         suspicious = (b"AGENT_", b"LAB_SKIP_", b"LAB_FORCE_", b"LAB_ALL_CLEAR", b"LAB_CHEAT",
@@ -671,6 +717,21 @@ class PrivateAssistanceChecks:
             return emit("unclassified_private_assistance", marker=line.split(b" ", 1)[0].decode(),
                         raw=line.decode("utf-8", errors="replace"))
         return None
+
+    def legacy_marker_counts(self):
+        # A single override may log both its name and LAB_FLAGS.
+        # Keep marker counts separate from mutations and gameplay results.
+        names = ("LAB_CLEAR_802", "LAB_FACTORY_BOSS_CLEAR", "LAB_FACTORY_LAMPS",
+                 "LAB_SHORT_700", "LAB_SKIP_REQUEST", "LAB_SKIP_STAFF")
+        keys = ("legacy_combat_bypass_controls", "legacy_lamp_bypass_controls",
+                "legacy_route_bypass_requests", "event_skip_requests", "staff_skip_requests")
+        report = {}
+        for name in names:
+            rows = [row for key in keys for row in self.rows[key] if row["marker"] == name]
+            report[name] = dict(count=len(rows), unit="marker_occurrences",
+                                by_room=dict(Counter(row["room"] or "unobserved" for row in rows)),
+                                overlaps_lab_flags=name in names[:3])
+        return report
 
     def has_records(self):
         return any(self.rows.values())
@@ -709,6 +770,7 @@ def audit(lines):
         if line.startswith(STATE):
             native_state = json.loads(line[len(STATE):])
             r600_live.state(native_state)
+            private_assistance.state(native_state)
             if native_state.get("room") == 0x600:
                 r600_runtime = {key: native_state[key] for key in ("tick", "state", "frontier", "player")
                                 if key in native_state}
@@ -726,7 +788,7 @@ def audit(lines):
                 sample_key, live_stamps = None, set()
                 player.pending = None
             elif kind in ("room_reset_controls", "r501_battle_clear_controls",
-                          "r501_victory_controls", "r803_battle_clear_controls"):
+                          "r501_victory_controls", "r803_battle_clear_controls", "legacy_combat_bypass_controls"):
                 # Resets and forced clears invalidate the prior HP samples in this room.
                 target = int(row["room"][1:], 16)
                 pending_spawn_hp = {key: value for key, value in pending_spawn_hp.items() if key[0] != target}
@@ -991,6 +1053,7 @@ def audit(lines):
     return dict(masked_rows=sum(rows.values()), distinct_room_rows=len(seen),
                 masked_by_room={f"R{k:03X}": v for k, v in rows.most_common()},
                 **private_assistance.rows,
+                legacy_control_marker_counts=private_assistance.legacy_marker_counts(),
                 r600_reinforcement_actor_observations=list(r600_actors.values()),
                 r600_reinforcement_visits=r600_live.report(),
                 r600_reinforcement_assistance=r600_assistance,

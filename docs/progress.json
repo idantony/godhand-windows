@@ -1,6 +1,127 @@
 {
   "schema_version": 1,
   "current_milestone": {
+    "date": "2026-12-26",
+    "native_receipt_created_utc": "2026-12-26T03:34:39.498099+00:00",
+    "full_verification_source": "8a5ed0d5730399066f43cdd9336c9b2b94b58198",
+    "replay_source": "8a5ed0d5730399066f43cdd9336c9b2b94b58198",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "All native and Windows targets on the listed commit. Two CPU replays with private controls on this revision. The Windows scene comparisons used separate development builds and their own CPU traces. Ordinary play remains unverified.",
+    "assisted_route": {
+      "start": "R200",
+      "final_room": "R100",
+      "runs": 2,
+      "ticks": 55000,
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "matching_scheduler_records": 55000,
+      "matching_enemy_records": 106985,
+      "premarked_room_rows": 0,
+      "door_callbacks": 31,
+      "rejected_or_missing_door_callbacks": [],
+      "direct_jumps": [],
+      "bypassed_modules": [],
+      "room_flag_writes": 9,
+      "flag_rooms": [
+        "R204",
+        "R203",
+        "R303",
+        "R400",
+        "R408",
+        "R506",
+        "R504",
+        "R603",
+        "R701"
+      ],
+      "forced_reinforcement_clears": [],
+      "consecutive_zero_hp": 58,
+      "room_resets": 28,
+      "cannon": {
+        "fire_requests": 18,
+        "hits": 15,
+        "award": 2500
+      },
+      "r600_zero_hp_by_wave": [
+        6,
+        4
+      ],
+      "r600_enemy_hp_edits": 10,
+      "boss_hp_reductions": [
+        {
+          "room": "R605",
+          "before": 1660,
+          "applied": 1,
+          "observed_tick": 32158,
+          "zero_tick": 32210
+        },
+        {
+          "room": "R703",
+          "before": 4000,
+          "applied": 1,
+          "observed_tick": 37972,
+          "zero_tick": 38478
+        },
+        {
+          "room": "R704",
+          "before": 4414,
+          "applied": 1,
+          "observed_tick": 41097,
+          "zero_tick": 41313
+        },
+        {
+          "room": "R804",
+          "before": 2732,
+          "applied": 1,
+          "observed_tick": 42706,
+          "zero_tick": 43087
+        }
+      ],
+      "audio_exit_prefixes": [
+        228,
+        772
+      ],
+      "legacy_control_markers": {
+        "LAB_CLEAR_802": 0,
+        "LAB_FACTORY_BOSS_CLEAR": 0,
+        "LAB_FACTORY_LAMPS": 0,
+        "LAB_SHORT_700": 1,
+        "LAB_SKIP_REQUEST": 4,
+        "LAB_SKIP_STAFF": 1
+      },
+      "assistance": "Checkpoint, scripted input and positioning, health edits, player protection, ship setup, timing controls, AI holds, room flags and resets, R700 shortcut, event and credits skip requests. HP transitions can include repeated visits."
+    },
+    "focused_checks": {
+      "windows_r605": {
+        "verified_ticks": [
+          709,
+          1764
+        ],
+        "scene_count": 8,
+        "ignored_fields": [],
+        "development_base": "d67c1689d1638bbf937a41710bb9682848b7f666"
+      },
+      "windows_r704": {
+        "verified_ticks": [
+          703,
+          3262
+        ],
+        "scene_count": 8,
+        "ignored_fields": [],
+        "development_base": "9db7637b81ef510512765d4e5338b1b09cf472c4"
+      },
+      "r605_first_capture_black_tick": 1678
+    }
+  },
+  "milestone_afa6579a": {
     "date": "2026-12-22",
     "native_receipt_created_utc": "2026-12-22T22:04:22.407918+00:00",
     "full_verification_source": "afa6579a4d668ee7900b7d33e8faecfe3f06838a",

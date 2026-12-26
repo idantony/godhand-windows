@@ -814,6 +814,21 @@ skip markers `LAB_SKIP_CUT_FX` and `LAB_AMBIENT_SKIP` to count bypassed
 effects. Review `unclassified_private_assistance` with the manifest to
 identify other controls and any mutations that lack trace markers.
 
+Check `legacy_control_marker_counts` for script-specific room clears,
+lamp overrides, tower shortcuts, event skips and credits skips. A request
+needs a separate result. A named control may also emit `LAB_FLAGS`, so
+keep the two counts separate. Record changes to room and save flags at
+the write site, including old and new values. A zero defeat mask can
+coexist with a skipped fight.
+
+For faster first-visit testing, capture a checkpoint per room and replay
+independent rooms in a small batch. Start scripted combat after the
+intro has released its actors and the enemy manager publishes the target.
+Wait for positive HP before lowering it. Exercise player death separately
+with protection disabled. Keep each override in the private test harness.
+Log the first failing function and the actor, effect bank, row and owner
+so unrelated failures at one shared address stay distinguishable.
+
 Report `room_flag_writes` and `forced_reinforcement_clears` even when
 the defeat mask is zero. Restore one original trigger at a time. Compare
 the first visit and the return visit because a single saved bit can
