@@ -2221,7 +2221,8 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
             /*442A60[21A-205] ->25904C selects1350/1358. */
             s->reaction_resource_offset=gh_r206_body_binding(&motion->b)?gh_jump_body_row(&motion->b)+((random&1u)?0:8):
                 gh_r803_em2c_take19_binding(&motion->b)?((random&1u)?0x1350:0x1358):
-                gh_enemy_r700_wave_body_retained(s->enemy)?((random&1u)?0xf24:0xf2c):
+                gh_enemy_r700_wave_body_retained(s->enemy)?
+                  (word(p+0x564)==0x20d?((random&1u)?0xaf4:0xafc):((random&1u)?0xf24:0xf2c)):
                 em0a?((random&1u)?0xaf4:0xafc):((random&1u)?0x5f8:0x600);
             s->state1_phase=7;
         }

@@ -27,9 +27,15 @@ static inline int gh_stage7_take19_md2(const gh_actor_motion_bindings *b)
     (gh_r506_native_resource(b)&&gh_r702_word(b->model->root.bytes+0x564)==0x20e);
 }
 /* 24F638 and 25EA54 select by runtime emNo, independently of the room. */
+/* The EM76 archive supplies a different occurrence for each fighter.
+ * The 20D uses the original 9F8..A20 rows even with HP remaining. */
+static inline int gh_r700_live_recoil19(const gh_actor_motion_bindings *b)
+{
+  return gh_r700_em26_take19_resource(b) || (gh_r700_em0d25_owner(b) && gh_r702_md2_binding(b));
+}
 static inline int gh_stage7_take19_owner(const gh_actor_motion_bindings *b)
 {
-  if(gh_r700_em26_take19_resource(b))return 1;
+  if(gh_r700_live_recoil19(b))return 1;
   if (gh_r506_native_resource(b)||gh_r501_em17_resource(b)||gh_r605_em11_resource(b)||gh_r802_take19_binding(b)||
       gh_r600_reinforcement_resource(b))
     return 1;
@@ -65,13 +71,13 @@ static inline int gh_r702_19_recoil_parameters(const gh_actor_motion_bindings *b
   const uint8_t *p = b->model->root.bytes;
   if (gh_r702_word(p + 0x2f4) % 0x10000u != 0x301 ||
       (p[0x2f6]>3&&!(gh_r600_reinforcement_resource(b)&&p[0x2f6]<=5)) || p[0x2f7] ||
-      ((!gh_r700_em26_take19_resource(b))&&(p[0x54a]||p[0x54b])) ||
+      ((!gh_r700_live_recoil19(b))&&(p[0x54a]||p[0x54b])) ||
       !gh_r702_word(p + 0x17ac) || (gh_r702_word(p + 0x17b4) != 10 && gh_r702_word(p + 0x17b4) != 20) ||
-      ((!gh_r700_em26_take19_resource(b))&&gh_r702_word(p+0x17ac)>gh_r702_word(p+0x17b4)) ||
+      ((!gh_r700_live_recoil19(b))&&gh_r702_word(p+0x17ac)>gh_r702_word(p+0x17b4)) ||
       p[0x17c3] > 1 || start ||
       flags != 2u * p[0x17c3])
     return 0;
-  if (gh_r700_em26_take19_resource(b)) {
+  if (gh_r700_live_recoil19(b)) {
     const unsigned before = gh_r702_word(p + 0x17ac), power = gh_r702_word(p + 0x17b4);
     const unsigned hp = p[0x54a] | (unsigned)p[0x54b] << 8;
     if (before > (unsigned)(p[0x548] | (unsigned)p[0x549] << 8) ||

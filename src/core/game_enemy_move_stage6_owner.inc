@@ -1,7 +1,8 @@
 /* One live own-resource certificate for the real stage6 and R702 cEm00 entries.
  * Behavior callers still prove their selector, phase and completed C1. */
 #include "game_actor_motion_r607_lighter.h"
-static int registered_stage6_owner(const gh_enemy202_move *s,const uint8_t *p)
+/*Shared canonical identity; callers retain their own authored mirror policy. */
+static int registered_stage6_owner_mirror(const gh_enemy202_move *s,const uint8_t *p,unsigned mirror)
 {
  const gh_enemy_actor *enemy=s?s->enemy:NULL;const gh_enemy_entry *e=enemy?&enemy->entry:NULL;
  const gh_actor_motion *m=enemy?&enemy->motion.motion:NULL;
@@ -14,8 +15,7 @@ static int registered_stage6_owner(const gh_enemy202_move *s,const uint8_t *p)
      s->runtime.entry != e || s->runtime.motion != m || !registered_motion(&s->runtime) ||
      !registered_own_motion_resource(s) || m->b.model != &e->initialize.model.model ||
      (int16_t)half(p + 0x54a) <= 0 ||
-     p[0x17c3] != ((e->b.work->room==0x803 && e->request.appearance==35 &&
-       gh_enemy_mixed_is_cem00_entry(&e->request,0x803)) ? ((e->request.flags>>29)&1u) : 0u) || half(p + 0x2fe) != e->request.object_kind ||
+     mirror>1 || p[0x17c3]!=mirror || half(p + 0x2fe) != e->request.object_kind ||
      half(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
      (word(p + 0x1644) != e->request.flags &&
       !((gh_r501_deck_native_binding(&m->b) || e->b.work->room == 0x607 || gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
@@ -36,6 +36,17 @@ static int registered_stage6_owner(const gh_enemy202_move *s,const uint8_t *p)
     (kind==0x379&&gh_enemy_stage8_is_cem00_entry(&e->request,e->b.work->room)))&&
     gh_enemy_entry_model_requests_weapon(m->b.model,(uint16_t)kind)&&
     gh_registered_equipment_owner(e,held,kind)&&gh_registered_equipment_resource(held->weapon,&resource);
+}
+
+/* Existing AI owners preserve their original zero/default mirror policy. */
+static int registered_stage6_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  const unsigned mirror = e && e->b.work && e->b.work->room == 0x803 && e->request.appearance == 35 &&
+                                  gh_enemy_mixed_is_cem00_entry(&e->request, 0x803)
+                              ? ((e->request.flags >> 29) & 1u)
+                              : 0u;
+  return registered_stage6_owner_mirror(s, p, mirror);
 }
 
 /* R600 REL13C8's real appearance-zero six. 436690 modes2/6 use

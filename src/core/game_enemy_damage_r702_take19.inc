@@ -1546,7 +1546,19 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
     if (r700_em0d_melee19_receiver(enemy)) {
       /*431950[20D-20A]->20C484: ordinary live19 is0101. A real
        * stun or authored100 takes20C2D4->0301 before that dispatch. */
-      put(p + 0x2f4, (number(p + 0x17cc) > 0 || (half(p + 0x3ac) & 0x100u)) ? 0x301u : 0x101u);
+      const int launched = number(p + 0x17cc) > 0 || (half(p + 0x3ac) & 0x100u);
+      if (launched) {
+        /* A live amplified launch needs the same paid Take receipt as
+         * the lethal route through 24F638 and its later landing. */
+        enemy->late19.source = player;
+        enemy->late19.source_bytes = player->bytes;
+        enemy->late19.resource = enemy->entry.resource.source;
+        enemy->late19.before = word(p + 0x17ac);
+        enemy->late19.power = word(p + 0x17b4);
+        enemy->late19.valid = 1;
+        enemy->r700_wall19.valid = 0;
+      }
+      put(p + 0x2f4, launched ? 0x301u : 0x101u);
       call->reacted = 1;
       call->phase = 5;
       return GH_ACTOR_MOTION_OK;

@@ -3259,6 +3259,7 @@ static const uint8_t *r805_core_attack_effect_record(const gh_actor_model *m, co
   return sampled_em27_record(m, a, fx);
 }
 #include "game_actor_motion_r701_em26.h"
+#include "game_enemy_r700_body_air.h"
 #include "game_actor_motion_r700_em0d25.h"
 #include "game_actor_motion_r605_em11.h"
 /* The issued4F children own the original MD/parts across C1 replacement
@@ -3340,6 +3341,77 @@ static const uint8_t *r700_em0d25_sequence97_record(const gh_actor_model *m, con
              ? fx
              : NULL;
 }
+/*258FC8: prove the paid Give2E owner, both complete authored foot
+ *tracks and every item queued by this actual sample before306900. */
+static const uint8_t *r700_wave_body_foot_record(const gh_actor_model *m, const gh_title_player_view *a,
+                                                 unsigned queued)
+{
+  if (!m || !a || !m->enemy_entry || !m->motion_owner || !a->bytes || a->size < 0x1944)
+    return NULL;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const gh_actor_motion *t = m->motion_owner;
+  const uint8_t *p = a->bytes, *r = e->resource.bytes;
+  const size_t n = e->resource.file_extent;
+  if (a != &e->object.view || m->root.bytes != p || t->b.model != m || m->native_identity != m ||
+      !gh_r700_wave_walk_binding(&t->b) || !gh_enemy_entry_model_has_registered_resource(m) ||
+      !gh_enemy_r700_wave_body_retained((const gh_enemy_actor *)e) || !e->resource.file_extent_known ||
+      n > e->resource.size || n < 0xf34 || t->b.resource != r || t->b.resource_bytes != n ||
+      h(p + 0x2f4) != 0x1101u || p[0x2f6] != 1 || p[0x2f7] || p[0x17c3] > 1 || !t->bound || !t->complete ||
+      !t->sequence_valid || t->b.borrowed_resource_owner || t->b.borrowed_resource_entry ||
+      t->b.borrowed_resource_pools || t->b.borrowed_resource_handle ||
+      t->b.borrowed_resource_snapshot_known || t->start_frame_bits || t->blend_frames != 3 ||
+      t->flags != 2u * p[0x17c3] || !gh_actor_motion_matches_enemy_call(e, t, 2, 1, 0) ||
+      t->sequence_stage || !t->sequence_effect_gate || !isfinite(t->sequence_time) ||
+      !isfinite(t->sequence_window) || t->sequence_window <= 0 || memcmp(p + 0x41c, &t->sequence_time, 4))
+    return NULL;
+  const unsigned row = t->motion.offset == w(r + 0xf24) && t->sequence_offset == w(r + 0xf28)   ? 0xf24
+                       : t->motion.offset == w(r + 0xf2c) && t->sequence_offset == w(r + 0xf30) ? 0xf2c
+                                                                                                : 0;
+  const unsigned count = row == 0xf24 ? 2u : 3u;
+  const size_t at = t->sequence_offset;
+  if (!row || at > n || n - at < 0x20 || t->motion.frames != (row == 0xf24 ? 31u : 35u) ||
+      t->sequence_time < 0 || t->sequence_time >= (float)t->motion.frames)
+    return NULL;
+  const uint8_t *seq = r + at;
+  const size_t off = h(seq + 0x14);
+  static const uint8_t f24[24] = {255, 255, 255, 255, 7,  0, 0, 0, 1, 21, 1, 0,
+                                  255, 255, 255, 255, 15, 0, 0, 0, 1, 25, 1, 0};
+  static const uint8_t f2c[36] = {255, 255, 255, 255, 11, 0, 0,   0, 1, 21, 1, 0,
+                                  255, 255, 255, 255, 16, 0, 0,   0, 1, 25, 1, 0,
+                                  255, 255, 255, 255, 21, 0, 128, 0, 1, 21, 1, 0};
+  if (memcmp(seq, "SEQ\0", 4) || seq[0x1c] != 1 || h(seq + 0x16) != count || off < 0x20 || off > n - at ||
+      n - at - off < 12u * count || memcmp(seq + off, row == 0xf24 ? f24 : f2c, 12u * count))
+    return NULL;
+  unsigned active = 0;
+  const uint8_t *selected = NULL;
+  for (unsigned i = 0; i < count; i++) {
+    const uint8_t *f = seq + off + 12u * i;
+    const unsigned frame = h(f + 4);
+    if (t->sequence_time >= frame && t->sequence_time < frame + t->sequence_window) {
+      if (active >= h(p + 0x3ae) || active >= 8 || !(p[0x410 + active] & 0x80))
+        return NULL;
+      const uint8_t *v = p + 0x3b0 + 12u * active;
+      if (v[0] || v[1] != 1 || w(v + 4) != UINT32_MAX || v[8] != f[9] || v[9] != 1)
+        return NULL;
+      if (active == queued)
+        selected = f;
+      active++;
+    }
+  }
+  return active == h(p + 0x3ae) ? selected : NULL;
+}
+static int r700_wave_body_foot_source(const gh_actor_model *m, const gh_effect_create_request *q,
+                                      unsigned part)
+{
+  if (!q || q->bank || q->index != 1 || q->mode != -1 || q->selector != -1 || (part != 21 && part != 25))
+    return 0;
+  for (unsigned i = 0; i < 8; i++) {
+    const uint8_t *r = r700_wave_body_foot_record(m, q->actor, i);
+    if (r && r[9] == part)
+      return 1;
+  }
+  return 0;
+}
 const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, const gh_title_player_view *a,
                                                      unsigned queued)
 {
@@ -3348,6 +3420,8 @@ const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, co
   const gh_enemy_entry *e = m->enemy_entry;
   const gh_actor_motion *t = m->motion_owner;
   const uint8_t *p = a->bytes, *r = e->resource.bytes;
+  const uint8_t *body_foot=r700_wave_body_foot_record(m,a,queued);
+  if(body_foot)return body_foot;
   /* The loop at 22A3F8 queues one frame-zero effect on each E14
    * sample. Its final queue can drain after the phase has advanced. */
   if (!queued && a == &e->object.view && m->root.bytes == p && t->b.model == m && a->size >= 0x430 &&
@@ -3434,25 +3508,30 @@ const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, co
         q[0] == 0x58 && q[1] == 2 && w(q + 4) == UINT32_MAX && !q[8] && q[9] == 1)
       return seq + off;
   }
+  /* EBC emits the same dust at frame one with a clear bank gate. */
+  const int body_landing=a==&e->object.view&&m->root.bytes==p&&t->b.model==m&&gh_r700_body_air_parameters(&t->b,t->motion.offset,
+    t->sequence_offset,t->start_frame_bits,t->blend_frames,t->flags,1)&&p[0x2f6]==3;
   /*257948 selects the MD2/MD3 getup C1: F34 emits at30, F3C at13.
    * Both records carry the original bank-byte80 gate and part-zero58:2.
    * Capture this sampled invocation before later AI changes; particles
    * retain the existing native ground-source generation/parts receipt. */
-  if (!queued && gh_r700_wave_walk_binding(&t->b) &&
-      a == &e->object.view && m->root.bytes == p && t->b.model == m && t->bound && t->complete &&
-      t->sequence_valid && !t->start_frame_bits && t->blend_frames == 10 && p[0x17c3]<=1 &&
-      t->flags==2u*p[0x17c3]&&(!p[0x17c3]||gh_r700_em26_attack_resource(&t->b))&&
+  if (!queued && gh_r700_wave_walk_binding(&t->b) && a == &e->object.view && m->root.bytes == p &&
+      t->b.model == m && t->bound && t->complete && t->sequence_valid && !t->start_frame_bits &&
+      (t->blend_frames == 10 || body_landing) && p[0x17c3] <= 1 && t->flags == 2u * p[0x17c3] &&
+      (!p[0x17c3] || body_landing || gh_r700_em26_attack_resource(&t->b) ||
+       (w(p + 0x564) == 0x20f && h(p + 0x54a) && (w(p + 0x17b4) == 10 || w(p + 0x17b4) == 20) &&
+        w(p + 0x17ac) >= h(p + 0x54a) + w(p + 0x17b4))) &&
       gh_actor_motion_matches_enemy_call(e, t, t->flags, 1, 0) && h(p + 0x3ae) == 1 && !t->sequence_stage &&
       t->sequence_effect_gate && (p[0x410] & 0x80) && !memcmp(p + 0x41c, &t->sequence_time, 4) &&
       isfinite(t->sequence_time) && isfinite(t->sequence_window) && t->sequence_window > 0 &&
       t->sequence_offset <= t->b.resource_bytes && t->b.resource_bytes - t->sequence_offset >= 0x20) {
-    const unsigned row = t->motion.offset == w(r + 0xf34) && t->sequence_offset == w(r + 0xf38)   ? 0xf34
+    const unsigned row = body_landing?0xebc:t->motion.offset == w(r + 0xf34) && t->sequence_offset == w(r + 0xf38)   ? 0xf34
                          : t->motion.offset == w(r + 0xf3c) && t->sequence_offset == w(r + 0xf40) ? 0xf3c
                                                                                                   : 0;
-    const unsigned frame = row == 0xf34 ? 30 : 13;
+    const unsigned frame = body_landing?1:row == 0xf34 ? 30 : 13;
     const uint8_t *seq = r + t->sequence_offset, *q = p + 0x3b0;
     const size_t off = h(seq + 0x14);
-    const uint8_t source[12] = {255, 255, 255, 255, (uint8_t)frame, 0, 128, 0x58, 2, 0, 1, 0};
+    const uint8_t source[12] = {255, 255, 255, 255, (uint8_t)frame, 0, (uint8_t)(body_landing?0:128), 0x58, 2, 0, 1, 0};
     if (row && t->sequence_time >= frame && t->sequence_time < frame + t->sequence_window &&
         !memcmp(seq, "SEQ\0", 4) && seq[0x1c] == 1 && h(seq + 0x16) == 1 && off >= 0x20 &&
         off <= t->b.resource_bytes - t->sequence_offset &&
@@ -5424,16 +5503,22 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
                           (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
  } else if (late_part_request(c, b)) {
-   if (c->count != (c->request.bank == 0xbd && c->request.index == 0x28 ? 3u
-                    : c->request.index == 0x26                          ? 5u
-                    : c->request.index == 0x1b                          ? 4u
-                                                                        : 1u))
-     return fail(c, 0x306900, GH_EFFECT_UNSUPPORTED);
-   for (unsigned i = 0; i < c->count; i++)
-     if (!late_part_row(c->owner, late_part_profile((uint32_t)c->request.index << 16 | c->request.bank),
-                        (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
+   if (r700_wave_body_foot_request(c, b)) {
+     if (c->count != 1 || !late_part_row(c->owner, 8, (gh_effect_view){entry.bytes + 16, 0x2f0}))
        return fail(c, 0x306900, GH_EFFECT_UNSUPPORTED);
-   c->config_flags = 0;
+     c->config_flags = 0;
+   } else {
+     if (c->count != (c->request.bank == 0xbd && c->request.index == 0x28 ? 3u
+                      : c->request.index == 0x26                          ? 5u
+                      : c->request.index == 0x1b                          ? 4u
+                                                                          : 1u))
+       return fail(c, 0x306900, GH_EFFECT_UNSUPPORTED);
+     for (unsigned i = 0; i < c->count; i++)
+       if (!late_part_row(c->owner, late_part_profile((uint32_t)c->request.index << 16 | c->request.bank),
+                          (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
+         return fail(c, 0x306900, GH_EFFECT_UNSUPPORTED);
+     c->config_flags = 0;
+   }
  } else if (r703_attack_request(c, b)) {
    const uint64_t *hashes = r703_attack_hashes(c->request.index);
    if (!hashes || c->count != 2)

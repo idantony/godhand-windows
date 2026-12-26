@@ -587,7 +587,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int r700_body_return = s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 &&
                                  gh_enemy_r700_wave_body_retained(enemy) && p[0x436] &&
                                  completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
-                                 (bound_recovery_row(s, 0xf24) || bound_recovery_row(s, 0xf2c));
+      (word(p+0x564)==0x20d?(bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc)):
+       (bound_recovery_row(s,0xf24)||bound_recovery_row(s,0xf2c)));
     const int registered_getup_return =
         s->pending_ai_pc == 0x257948 && mode == 0x0d01 && p[0x2f6] == 1 && p[0x1864] <= 1 &&
         (((dependency == 0x227 || dependency == 0x203) && registered_em00_getup_owner(s, p)) ||
@@ -975,6 +976,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           gh_r406_ranged_binding(&s->runtime.motion->b) && s->runtime.motion->b.work->room == 0x806) &&
         !r806_phase8d_return(s, p) && !r806_turn_choice(s, p) && !late_boss_ranged_return(s, p) &&
         !late_boss_sidestep_return(s, p) && !late_boss_approach_return(s, p) &&
+        !((s->substate67_stage==203||s->substate67_stage==207)&&r700_native_chase_sample(s,p))&&
         !r303_em78_idle_choice(s, p) && !r303_em78_wait_return(s, p) && !late_boss_wait_return(s, p) &&
         !r202_ai_return(s, p) && !r202_square_reaction(s, p) && !r202_melee_return(s, p) && !r203_run_end &&
         !r203_miss_end && !stage2_landed &&
@@ -1107,7 +1109,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_short_return && !registered_rear_return &&
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !r805_em4f_hold_escape_return && !registered_hold_return &&
-        !r600_melee_end && !r600_walk_return && !r700_body_return && !registered_flip_return &&
+        !r600_melee_end && !r600_walk_return && !r700_body_return &&
+        !(s->pending_ai_pc==0x211c08&&s->substate67_stage==46&&r700_wave_idle_call(s,p)) && !registered_flip_return &&
         !registered_getup_return && !registered_chase_return && !r803_shield_chase_return &&
         !r804_chase_return && !r702_chase_return && !r702_armed_chase_return &&
         !registered_reaction_return && !paired_grab_attempt_return && !registered_counter_return &&

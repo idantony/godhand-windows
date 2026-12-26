@@ -21,7 +21,7 @@ static inline int gh_r702_19_wall_scope(const gh_actor_motion_bindings *b)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned power = gh_r702_word(p + 0x17b4), before = gh_r702_word(p + 0x17ac);
-  return (gh_r700_em26_take19_resource(b) || (!p[0x54a] && !p[0x54b] && before <= power)) &&
+  return (gh_r700_live_recoil19(b) || (!p[0x54a] && !p[0x54b] && before <= power)) &&
          p[0x17c3] <= 1 && (power == 10 || power == 20) && before &&
          before <= ((unsigned)p[0x548] | ((unsigned)p[0x549] << 8)) && gh_r702_word(p + 0x17a4) >= power &&
          gh_r702_word(p + 0x17a8) >= power;
@@ -76,7 +76,7 @@ static inline int gh_r702_19_wall_tail(const gh_actor_motion *m)
   const int transformed = state == 0x202u && !(gh_r702_word(p + 0x16d0) & 0x200u) &&
                           gh_r701_take19_owner(&m->b) &&
                           (gh_r701_txe22a_wall(&m->b) || gh_stage7_take19_em25(&m->b));
-  const int wave=gh_r700_em26_take19_resource(&m->b)&&state==0xd01u;
+  const int wave=gh_r700_live_recoil19(&m->b)&&state==0xd01u;
   if ((state != 0x102u && !transformed && !wave) || (!(p[0x3ac] & 0x10u) && !p[0x436]) || m->blend_frames != 3 ||
       m->start_frame_bits || m->flags != 2u * p[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))

@@ -5569,7 +5569,7 @@ static int r700_native_front_voice(const struct voice *v, const gh_sequence_soun
      *the rear caller independently of this original sound selection. */
     const int rear = p[0x2f6] == 2;
     if (!m || h(p + 0x2f4) != 0x101 || p[0x2f6] != (rear ? 2u : 0u) || p[0x2f7] || p[0x17c3] > 1 ||
-        !h(p + 0x54a) || w(p + 0x17b4) != 10 || w(p + 0x17ac) != h(p + 0x54a) + 10u || h(p + 0x424) ||
+        !gh_r700_native19_paid(p) || h(p + 0x424) ||
         m->b.model != v->model || m->b.resource != e->resource.bytes ||
         m->b.resource_bytes != e->resource.file_extent || !m->bound || !m->complete || !m->sequence_valid ||
         m->motion.offset != w(e->resource.bytes + (rear ? 0x236c : 0x2364)) ||
@@ -5644,7 +5644,11 @@ static int r700_native_grab_voice(const struct voice *v,const gh_sequence_sound_
       o->source_flags || o->variations)
     return 0;
   const unsigned row = program == 0x25 ? 0x2414 : 0x2400;
-  if (m->motion.offset != w(r + row) || m->sequence_offset != w(r + row + 4 + 4 * p[0x17c3]))
+  /* 2352A0 chooses the second SEQ at rank 5, independently of mirror.
+   * Rank can change during the grab. Authenticate the issued pair and
+   * the literal sound below instead of sampling current rank again. */
+  if (p[0x17c3] || m->motion.offset != w(r + row) ||
+      (m->sequence_offset != w(r + row + 4) && m->sequence_offset != w(r + row + 8)))
     return 0;
   const size_t seq = m->sequence_offset, n = e->resource.file_extent;
   if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ", 4))
@@ -5672,10 +5676,12 @@ static int r700_native_grab_voice(const struct voice *v,const gh_sequence_sound_
  *and exact own SEQ row form the birth receipt; existing finite source
  *generation validation governs playback after the C1 changes. */
 #include "se_voice_r700_native39.inc"
+#include "se_voice_r700_native_footsteps.inc"
 static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                const uint8_t *sample)
 {
   if(r700_native39_direct_voice(v,o,sample))return 1;
+  if(r700_native_footstep_voice(v,o,sample))return 1;
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
@@ -6379,7 +6385,10 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
    const int mapped_core = normalized >= 0 && normalized == origin->program;
    const gh_actor_motion *step_owner = v->model ? v->model->motion_owner : NULL;
    const int r202_run_step = r202_locomotion_step(v, origin);
-   const int boss_step = boss_step_origin(v, origin);
+   /* An AA/AE cue can still be issued by the preceding navigation
+    * C1 after 218C48 selects a new move. Use that same authenticated
+    * source for the local-program gate and finite sample lifetime. */
+   const int boss_step = boss_step_origin(v, origin) || r700_native_footstep_voice(v, origin, NULL);
    const int a9_ground = r801_a9_ground(v, origin);
    const int r701_room_entry=origin->source_bank==2&&
        (r701_em26_entry_voice(v,origin,NULL)||r506_entry_room_voice(v,origin,NULL));
@@ -9152,13 +9161,58 @@ static int r803_surviving_amplified_critical(const struct voice *v)
          a[0x17c3] == 1 && !m->start_frame_bits && m->blend_frames == 10 && m->flags == 2 &&
          gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) && gh_r803_em2c_take19_pair(m, NULL);
 }
+/*271D5C follows the actual amplified Take19 impact before recoil C1.
+ * Physical EM76 can lend MD1/MD2/MD3; its registered emNo and the same
+ * published Take, committed debit and synchronous caller prove this cue. */
+static int r700_native_take19_critical_birth(const struct voice *v)
+{
+  const gh_actor_model *model = v ? v->model : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  const gh_motion_sound_request *q = v ? (const gh_motion_sound_request *)v->request_key : NULL;
+  const gh_late_boss *profile = gh_late_take_profile(model);
+  const int native = profile && profile->dependency == 0x276;
+  if (!model || !m || !e || !s || !q ||
+      (v->requested_program != 1 && !(native && v->requested_program == 0x121)) || !v->direct_request ||
+      !model->root.bytes || model->root.size < 0x17cc || m->b.model != model ||
+      model != &e->initialize.model.model ||
+      !(native || gh_r700_em0d25_owner(&m->b) || gh_r700_em26_take19_resource(&m->b)) ||
+      s->enemy != (const gh_enemy_actor *)e || s->runtime.entry != e || s->runtime.motion != m ||
+      s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->damage.reacted ||
+      s->damage.effect != 0x19 || !s->player || !s->player->bytes || s->player->size < 0x600 ||
+      q->model != model || q->actor != &e->object.view || q->bank || q->program != v->requested_program ||
+      q->part || q->other_actor || q->argument7 || q->argument8 || q->sequence_owner ||
+      q->sequence_record_index || q->sequence_surface)
+    return 0;
+  for (unsigned i = 0; i < sizeof(q->sequence_record); i++)
+    if (q->sequence_record[i])
+      return 0;
+  const uint8_t *p = model->root.bytes;
+  const unsigned hp = h(p + 0x54a), before = w(p + 0x17ac);
+  const gh_hitarea_object *body = &s->enemy->hitareas.units[0];
+  gh_title_player_view *owner = NULL;
+  const gh_title_player_view *source = NULL;
+  return s->runtime.hitareas == &s->enemy->hitareas && s->enemy->hitareas.created[0] && body->bytes &&
+         body->size >= 0x64 && !body->fallback && body->group == 2 && body->state == e->b.init &&
+         !gh_hitarea_object_actor(body, &owner) && owner == &e->object.view &&
+         !gh_hitarea_object_last_hit_actor(body, &source) && source == s->player &&
+         source->original_vtable214 == 0x41d220 && w(source->bytes + 0x214) == 0x41d220 &&
+         h(source->bytes + 0x2fe) == 0x100 && !w(body->bytes + 0x40) &&
+         w(body->bytes + 0x44) == 0x19000au && w(body->bytes + 0x4c) == 10 && w(body->bytes + 0x60) == 3 &&
+         (native ? gh_late_square_post(m) : w(p + 0x2f4) == 0x301u) && (h(p + 0x3ac) & 0x100u) &&
+         w(p + 0x17b4) == 20 && before > 0 && before <= h(p + 0x548) &&
+         hp == (before > 20 ? before - 20 : 0) && (native && hp ? !w(p + 0x17a4) : w(p + 0x17a4) >= 20) &&
+         w(p + 0x17a8) >= 20 && h(p + 0x17ca) == 10 && w(p + 0x54c) == 0x40400000u && m->bound &&
+         m->complete && m->sequence_valid && gh_actor_motion_matches_enemy_call(e, m, 0x42u, 1, 0);
+}
 static int registered_critical_birth(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
- if(registered_r104_lethal_critical(v)||r702_take19_critical_birth(v)||r803_surviving_amplified_critical(v))return 1;
+ if(r700_native_take19_critical_birth(v)||registered_r104_lethal_critical(v)||r702_take19_critical_birth(v)||r803_surviving_amplified_critical(v))return 1;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
  if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m)||gh_enemy_r302_critical_post(m)||
     (r103_em0a_voice_actor(v)&&(gh_enemy_md2_charge_critical_post(m)||gh_enemy_md2_heat_critical_post(m))))return 1;

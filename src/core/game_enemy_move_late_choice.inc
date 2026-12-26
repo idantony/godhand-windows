@@ -147,8 +147,8 @@ static int r700_native17_return(const gh_enemy202_move *s, const uint8_t *p)
 static int r700_native_front_take_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r700_native_boss_combat_owner(s, p) || !s->runtime.hitareas ||
-      s->runtime.hitareas != &s->enemy->hitareas || p[0x2f7] || p[0x17c3] > 1 || word(p + 0x17b4) != 10 ||
-      word(p + 0x17ac) != half(p + 0x54a) + 10u || word(p + 0x17ac) > half(p + 0x548) ||
+      s->runtime.hitareas != &s->enemy->hitareas || p[0x2f7] || p[0x17c3] > 1 ||
+      !gh_r700_native19_paid(p) ||
       number(word(p + 0x17cc)) > 0)
     return 0;
   /* 1FCDxx's ordinary hitarea frame consumes +44 and last_hit_actor
@@ -179,8 +179,7 @@ static int r700_native_rear_take_owner(const gh_enemy202_move *s, const uint8_t 
 {
   if (!s ||
       (!(!s->pending_ai_pc && s->state1_phase <= 6 && p[0x2f6] == 3) && s->pending_ai_pc != 0x24da80) ||
-      !r700_native_boss_combat_owner(s, p) || p[0x17c3] || word(p + 0x17b4) != 10 ||
-      word(p + 0x17ac) != half(p + 0x54a) + 10u || word(p + 0x17ac) > half(p + 0x548))
+      !r700_native_boss_combat_owner(s, p) || p[0x17c3] || !gh_r700_native19_paid(p))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   if (s->state1_phase >= 31 && s->state1_phase <= 40)
@@ -362,14 +361,33 @@ static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
          completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]);
 }
 
+static int r700_native_chase_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->pending_ai_pc == 0x213ea8 && half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
+         r700_native_handoff_call(s, p) && bound_recovery_row(s, 0x2284) &&
+         completed_registered_motion_call(s, 0, 10, 0);
+}
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  /* 214274 passes the sampled 2284 chase to the common attack
+   * selector before replacing its own C1. Variant one also pursues
+   * beyond the normal distance gate. */
+  if (s && s->substate67_stage == 209 && r700_native_chase_sample(s, p))
+    return 1;
   /* 21FC4C..21FCB4 can enter 262AA8 during the last interval of
    * 22BC, 22C8, 22D4 or 2318. The final motion sample can still be
    * several frames away when the original follow-up window opens. */
   if (s && s->substate67_stage == MELEE_FOLLOWUP_STAGE && r700_native15_owner(s, p, 1) &&
       word(p + 0x2f4) == 0x11500u && !p[0x1864] && (half(p + 0x3ac) & 0x10u) &&
       completed_interval_sample(s->runtime.motion, p, 4))
+    return 1;
+  /* 235D04..235D28 offers a follow-up in the active grab interval.
+   * The current 2400/2414 motion belongs to the boss, including rank 5. */
+  if (s && s->pending_ai_pc == 0x234d30 && s->substate67_stage == 180 && word(p + 0x2f4) == 0x14b00 &&
+      (half(p + 0x3ac) & 0x10u) && r700_native_grab_owner(s, p) &&
+      completed_registered_motion_call(s, 0, 10, 0) && !s->runtime.motion->step_stage &&
+      !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending && heat_category(s) >= 3 &&
+      !(number(word(p + 0x17cc)) > 0))
     return 1;
   if(s&&s->substate67_stage==188&&r700_native05_owner(s,p))return 1;
   if(s&&s->state1_phase==37&&r700_native_rear_take_owner(s,p))return 1;

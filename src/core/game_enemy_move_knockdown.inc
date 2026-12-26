@@ -185,7 +185,7 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
          * The finished own E54/E5C, paid ledger and native Move stage
          * authenticate this original landing caller for both wave MDs. */
         (s->pending_ai_pc == 0x24f638 && s->state1_phase == 17 && word(p + 0x2f4) == 0x30301u &&
-         positive_hp(p) && gh_r700_em26_take19_resource(&s->runtime.motion->b) &&
+         positive_hp(p) && gh_r700_live_recoil19(&s->runtime.motion->b) &&
          gh_r702_19_bound_recoil(s->runtime.motion))) {
       gh_scene_at_manager *at = s->scene_jump_at;
       float point[3];
@@ -1539,7 +1539,7 @@ static int r804_hold_flip(const gh_enemy202_move *s, const uint8_t *p)
 }
 static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { BIND=230, WAKE, SAMPLE, CHOOSE, ROTATE, TRANSLATE, ATTACK, SELECT, VOICE, FLIP_SELECT };
+    enum { BIND=230, WAKE, SAMPLE, CHOOSE, ROTATE, TRANSLATE, ATTACK, SELECT, VOICE, FLIP_SELECT, EM0D_SELECT };
     gh_enemy_actor *enemy=s->enemy;
     gh_enemy_entry *entry=s->runtime.entry;
     gh_actor_motion *motion=s->runtime.motion;
@@ -1551,9 +1551,10 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const int opening=work->room==0x100&&word(p+0x564)==0x200&&half(p+0x640)==20;
     const int registered_getup=!devil&&registered_em0a_getup(s,p);
-    const int em0f_getup=!devil&&r700_wave_getup_owner(s,p);
+    const int em0d_getup=!devil&&r700_em0d_wall_getup_owner(s,p);
+    const int em0f_getup=!devil&&!em0d_getup&&r700_wave_getup_owner(s,p);
     const int om307_getup=!devil&&r100_om307_getup_owner(s,p,0);
-    const int canonical_getup=!devil&&(em0f_getup||registered_em00_getup_owner(s,p)||
+    const int canonical_getup=!devil&&(em0d_getup||em0f_getup||registered_em00_getup_owner(s,p)||
         (s->pending_ai_pc==0x257948&&registered_em00_getup_motion(s)));
     const int em0a=registered_getup||(r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
         r103_arena_em0a(entry);
@@ -1581,7 +1582,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         return stop(s,0x257948,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1)s->substate67_stage=ATTACK;
-        else s->substate67_stage=p[0x2f6]?SAMPLE:em03_getup?SELECT:flip?FLIP_SELECT:BIND;
+        else s->substate67_stage=p[0x2f6]?SAMPLE:em0d_getup?EM0D_SELECT:em03_getup?SELECT:flip?FLIP_SELECT:BIND;
     }
     if(s->substate67_stage==FLIP_SELECT){
         /* 2740D8 permits mirroring when these four original object slots are clear. */
@@ -1592,7 +1593,19 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             p[0x17c3]=(uint8_t)(draw&1u);
         }
         put(p+0x600,p[0x17c1]?0x3fc00000u:0x3f800000u);
-        s->substate67_stage=BIND;
+        s->substate67_stage = BIND;
+    }
+    if (s->substate67_stage == EM0D_SELECT) {
+      /*257AC4 consumes one parity draw only for bit200; persist the
+         * selected row across C1 retry, with no unrelated local23 cue. */
+      s->reaction_resource_offset = 0xb0c;
+      if (half(p + 0x3ac) & 0x200u) {
+        uint32_t draw;
+        if (gh_game_mt_next_0030f348(&entry->b.init->random, &draw))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+        s->reaction_resource_offset = (draw & 1u) ? 0xb04 : 0xb14;
+      }
+      s->substate67_stage = BIND;
     }
     if(s->substate67_stage==SELECT){
         s->reaction_resource_offset=0xb0c;
@@ -1628,6 +1641,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             /* 257D30 replaces the preliminary row for a held +6EC object. */
             if(pickup)row=(half(p+0x3ac)&0x200u)?0x7a4:0x7ac;
              else if(om307_getup)row=gh_r100_om307_getup_row(&motion->b);
+            else if(em0d_getup)row=s->reaction_resource_offset;
             else if(em0f_getup)row=half(p+0x3ac)&0x200u?0xf34:0xf3c;
             else if(r200)row=half(p+0x3ac)&0x200u?0x1360:0x1368;
             else if(em03_getup)row=s->reaction_resource_offset;

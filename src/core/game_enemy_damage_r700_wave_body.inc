@@ -1,10 +1,15 @@
 /*2501C4's real EM26 Give5/2E/10 can strike another native EM76 MD.
  *Capture the receiver's paid ledger before the sender changes or retires. */
+/* Physical EM76 retains each native MD occurrence independently. An
+ * EM0D counter is still a genuine cEm00 receiver for the live Give5 body. */
+static int r700_body_receiver_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r700_live_recoil19(b);
+}
 int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *a)
 {
   if (!a || a->stage != 13 || !a->r702_body_hit.valid || !a->r702_body_hit.sender_handle ||
-      !gh_r700_wave_walk_binding(&a->motion.motion.b) ||
-      a->motion.motion.b.model != &a->entry.initialize.model.model)
+      !r700_body_receiver_resource(&a->motion.motion.b)||a->motion.motion.b.model!=&a->entry.initialize.model.model)
     return 0;
   const gh_object_view *r = &a->entry.resource;
   const gh_object_source_witness *x = &a->r702_body_hit.resource, *y = &r->source;
@@ -26,9 +31,7 @@ static int r700_wave_falling_body_take(const gh_enemy_actor *a, const gh_hitarea
       !body->bytes || body->size < 0x64 || body->fallback || body->group != 2 ||
       body->state != a->entry.b.init || word(body->bytes + 0x40) != UINT32_MAX ||
       word(body->bytes + 0x44) != 0x002e0000u || word(body->bytes + 0x4c) != 10 ||
-      word(body->bytes + 0x60) != 3 || !gh_r700_wave_walk_binding(&a->motion.motion.b) ||
-      !owned_reaction_invocation(a))
-    return 0;
+      word(body->bytes + 0x60) != 3 || !r700_body_receiver_resource(&a->motion.motion.b)||!owned_reaction_invocation(a))return 0;
   gh_title_player_view *owner = NULL;
   const gh_title_player_view *published = NULL;
   if (gh_hitarea_object_actor(body, &owner) || owner != &a->entry.object.view ||
@@ -45,7 +48,7 @@ static int r700_wave_falling_body_take(const gh_enemy_actor *a, const gh_hitarea
   const gh_actor_model *model = &sender->initialize.model.model;
   const gh_actor_motion *m = model->motion_owner;
   const gh_enemy_actor *from = (const gh_enemy_actor *)sender;
-  if (!m || from->stage != 13 || m != &from->motion.motion || !gh_r700_em26_take19_resource(&m->b) ||
+  if (!m || from->stage != 13 || m != &from->motion.motion || !gh_r700_live_recoil19(&m->b) ||
       !gh_enemy_late_boss_19_retained(from, from->late19.source) || !gh_r702_19_bound_recoil(m) ||
       half(source->bytes + 0x2f4) != 0x301 || source->bytes[0x2f6] < 1 || source->bytes[0x2f6] > 2 ||
       source->bytes[0x2f7] || !from->hitareas.created[5])

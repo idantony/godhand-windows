@@ -172,8 +172,68 @@ static void check_em76_motion_pairs(gh_disc *disc)
       C(!memcmp(header + offset, record, sizeof(record)));
     }
   }
+  /* Check the original normal and Heat SEQ directories, including
+   * the 0x1000 interval during a grab. */
+  static const struct {
+    unsigned row, frame, mask;
+  } take_windows[] = {
+      {0x22bc, 9, 0},       {0x22bc, 10, 0x800},  {0x22bc, 20, 0x900},  {0x22bc, 25, 0x901},
+      {0x22bc, 26, 0x901},  {0x22bc, 27, 0},      {0x22bc, 45, 0x10},   {0x22c8, 20, 0x900},
+      {0x22c8, 25, 0x901},  {0x22c8, 26, 1},      {0x22d4, 20, 0x900},  {0x22d4, 25, 0x901},
+      {0x22d4, 26, 1},      {0x2318, 15, 0x900},  {0x2318, 20, 0x901},  {0x2318, 21, 1},
+      {0x2318, 23, 0},      {0x2400, 5, 0x1000},  {0x2400, 13, 0x1000}, {0x2400, 14, 0x1100},
+      {0x2400, 19, 0x1101}, {0x2400, 20, 0x1101}, {0x2400, 21, 0},      {0x2400, 49, 0x10},
+      {0x2414, 15, 0x900},  {0x2414, 20, 0x901},  {0x2414, 32, 0x901},  {0x2414, 33, 0}};
+  unsigned authored_masks = 0;
+  for (unsigned i = 0; i < sizeof(take_windows) / sizeof(*take_windows); i++) {
+    const unsigned row = take_windows[i].row;
+    for (unsigned hot = 0; hot < 2; hot++) {
+      const size_t mot = late_word(data + row), seq = late_word(data + row + 4 + 4 * hot);
+      C(seq <= n - 32 && !memcmp(data + seq, "SEQ\0", 4));
+      const unsigned off = gh_late_take_half(data + seq + 16), count = gh_late_take_half(data + seq + 18);
+      C(off >= 32 && off <= n - seq && count <= (n - seq - off) / 8);
+      C(gh_r700_native_authored_call_row(data, n, mot, seq, 10, 0) == row);
+      C(!gh_r700_native_authored_call_row(data, n, mot, seq + 1, 10, 0));
+      C(!gh_r700_native_authored_call_row(data, n, mot, seq, 3, 0));
+      C(!gh_r700_native_authored_call_row(data, n, mot, seq, 10, 2));
+      C(gh_actor_sequence_interval_mask(data + seq + off, count, (float)take_windows[i].frame, 1.0f) ==
+        take_windows[i].mask);
+      authored_masks |= take_windows[i].mask;
+    }
+  }
+  C(authored_masks == 0x1911);
+  /* The paid leaf is deliberately independent of the previous SEQ100:
+   *2364/236C has replaced that SEQ before the hurt voice/return checks.
+   *This byte array tests only the scalar debit contract, not an owner. */
+  uint8_t paid[0x17b8] = {0};
+  for (unsigned power = 10; power <= 20; power += 10) {
+    late_put(paid + 0x548, 2500u | ((2500u - power) << 16));
+    late_put(paid + 0x17ac, 2500);
+    late_put(paid + 0x17b4, power);
+    C(gh_r700_native19_paid(paid));
+    late_put(paid + 0x3ac, 0x100);
+    C(gh_r700_native19_paid(paid));
+    late_put(paid + 0x3ac, 0);
+    C(gh_r700_native19_paid(paid));
+    late_put(paid + 0x17ac, 2499);
+    C(!gh_r700_native19_paid(paid));
+    late_put(paid + 0x17ac, 2501);
+    C(!gh_r700_native19_paid(paid));
+    late_put(paid + 0x17ac, 2500);
+    late_put(paid + 0x17b4, power + 1);
+    C(!gh_r700_native19_paid(paid));
+    late_put(paid + 0x17b4, power);
+    late_put(paid + 0x548, 2499u | ((2500u - power) << 16));
+    C(!gh_r700_native19_paid(paid));
+    late_put(paid + 0x548, 2500);
+    late_put(paid + 0x17ac, power);
+    C(!gh_r700_native19_paid(paid)); /* lethal is a separate native19 receipt */
+    late_put(paid + 0x548, 0xffffu | (0x8000u << 16));
+    late_put(paid + 0x17ac, 0x8000u + power);
+    C(!gh_r700_native19_paid(paid));
+  }
   free(data);
-  puts("PASS EM76 turns, escape, step, three missile motions and 13 attack sequences");
+  puts("PASS EM76 turns, escape, step, missile/attack pairs, 0x100/0x1000 windows and 10/20 HP debits");
 }
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind)
 {

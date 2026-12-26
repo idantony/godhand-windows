@@ -2,9 +2,11 @@
 /* EM76/MD1's original20D hurt: direct local GetSe0 plus26F120 CORE8C;
  * each9D0/9D8/9F0 SEQ contains literal COREAA steps. The appearance7
  * entry/wait1EAC has zero sound records and issues no invented cue. */
+#include "se_voice_r700_em0d_wall_getup.inc"
 static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                 const uint8_t *sample)
 {
+  if(r700_em0d_wall_getup_voice(v,o,sample))return 1;
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
@@ -66,7 +68,8 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
   } records[] = {
       {0x9d0, 0, 15}, {0x9d0, 1, 24}, {0x9d0, 2, 31}, {0x9d0, 3, 57}, {0x9d0, 4, 76}, {0x9d0, 5, 88},
       {0x9d8, 0, 12}, {0x9d8, 1, 19}, {0x9d8, 2, 29}, {0x9d8, 3, 35}, {0x9d8, 4, 50}, {0x9d8, 5, 67},
-      {0x9d8, 6, 84}, {0x9f0, 0, 7},  {0x9f0, 1, 16}, {0x9f0, 2, 24}, {0x9f0, 3, 30}, {0x9f0, 4, 38},
+      {0x9d8, 6, 84}, {0x9f0, 0, 7},  {0x9f0, 1, 16}, {0x9f0, 2, 24}, {0x9f0, 3, 30},  {0x9f0,4,38},
+ {0xaf4,0,10},{0xaf4,1,22},{0xafc,0,15},{0xafc,1,21},
   };
   for (unsigned j = 0; j < sizeof(records) / sizeof(*records); j++) {
     if (row != records[j].row || o->record_index != records[j].index)

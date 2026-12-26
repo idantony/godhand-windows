@@ -80,6 +80,15 @@ static inline unsigned gh_r700_native_own_call_row(const gh_actor_motion *m)
     return 0;
   return row;
 }
+/* After24DA80 replaces C1, its zero-interval2364/236C pair still
+ *owns the actual10/20-point Take19 debit, not a current SEQ100 bit. */
+static inline int gh_r700_native19_paid(const uint8_t *p)
+{
+  const unsigned hp = gh_late_take_half(p + 0x54a), before = gh_late_take_word(p + 0x17ac);
+  const unsigned power = gh_late_take_word(p + 0x17b4);
+  return hp && hp < 0x8000u && (power == 10 || power == 20) && before == hp + power &&
+         before <= gh_late_take_half(p + 0x548);
+}
 /* Both wait selectors use the EM60 23BFB0 quartet or the EM64
  * 23C018 fixed pair, or the EM6A landing and wait clips. Validate the live clip and sequence together. */
 /* Original439DC0[276-202] ->2352A0. Both clips belong to EM76 MD0;
@@ -93,8 +102,7 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
       blend == 2 && flags == 0x40) {
     const uint8_t *p = b->model->root.bytes;
     return (gh_late_take_word(p + 0x2f4) == 0x20101u || gh_late_take_word(p + 0x2f4) == 0x30101u) &&
-           gh_late_take_half(p + 0x54a) && gh_late_take_word(p + 0x17b4) == 10 &&
-           gh_late_take_word(p + 0x17ac) == gh_late_take_half(p + 0x54a) + 10u &&
+           gh_r700_native19_paid(p) &&
            motion == gh_late_take_word(b->resource + 0x236c) &&
            sequence == gh_late_take_word(b->resource + 0x2370);
   }
@@ -114,6 +122,13 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
  if (state == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && blend == 5 && gh_late_take_half(p + 0x54a)) {
    const unsigned row=gh_r700_native_authored_call_row(r,b->resource_bytes,motion,sequence,blend,flags);
    return row==0x22a4||row==0x22ac;
+ }
+ /*214B74 uses the ordinary2294/229C pairs. Preserve the authored
+  *direction (or the single optional variant2 draw) and complete C1 ABI. */
+ if (state == 0x900 && p[0x2f6] <= 1 && p[0x2f7] <= 2 && blend == 10 && gh_late_take_half(p + 0x54a)) {
+   const unsigned row =
+       gh_r700_native_authored_call_row(r, b->resource_bytes, motion, sequence, blend, flags);
+   return (row == 0x2294 || row == 0x229c) && (p[0x2f7] == 2 || row == 0x2294 + 8u * p[0x2f7]);
  }
  if (blend == 5)
    return 0;
@@ -200,16 +215,39 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
    /* Preserve the original Take gates below. Only the own C1
     *certificate is shared with movement: native08/09/15/17 can be
     *hit without disguising the current clip as an idle predecessor. */
-   if (!gh_r700_native_own_call_row(m) || m->step_stage || m->sequence_stage || m->sequence_pending ||
-       gh_late_take_half(p + 0x3ac) || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
-       m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) || m->sequence_window < 0)
+   const unsigned own_row = gh_r700_native_own_call_row(m);
+   /* Original20A314 tests bit8 for Give2B and20A340 may clear bit100;
+    * authored bit10 is not a Take inhibit. EM76 2400's 4B clip has
+    * precisely bit10 at49..58. Keep both the actual row and live
+    * interval receipt, rather than treating every nonzero mask as immunity. */
+   /* Original20A178 does not inhibit Give19 for authored bits10/800.
+    * The old C1 remains the source during entry, interrupted0101 and
+    * retained-action26A338 handoff alike. Authenticate the entire own
+    * call and exact live SEQ mask below, independently of mutable state.
+    * The complete authored catalogue also carries1/100/1000. They
+    * are not immunity bits:20A4CC/20A574 handles100, whereas1000
+    * belongs to the grab window. Retain the exact sampled mask. */
+   const unsigned allowed_mask = 0x1911u;
+   if (!own_row || m->step_stage || m->sequence_stage || m->sequence_pending ||
+       (gh_late_take_half(p + 0x3ac) & ~allowed_mask) || !isfinite(m->sequence_time) ||
+       m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) ||
+       m->sequence_window < 0)
      return 0;
    const size_t seq = m->sequence_offset;
    if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ\0", 4) || r[seq + 0x1c] != 1)
      return 0;
    const unsigned off = gh_late_take_half(r + seq + 0x10), count = gh_late_take_half(r + seq + 0x12);
-   return off >= 32 && off <= n - seq && count <= (n - seq - off) / 8 &&
-          !gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window);
+   if (off < 32 || off > n - seq || count > (n - seq - off) / 8)
+     return 0;
+   const unsigned live_mask =
+       gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window);
+   const unsigned stored_mask = gh_late_take_half(p + 0x3ac);
+   /*20A340 may clear only100 while17CA is nonzero, before publishing
+    *the new10-frame cooldown. The retained C1 still owns its original
+    *interval bytes; never require the mutation to rewrite the SEQ. */
+   return !(live_mask & ~allowed_mask) &&
+          (live_mask == stored_mask ||
+           (gh_late_take_half(p + 0x17ca) && (live_mask & 0x100u) && (live_mask & ~0x100u) == stored_mask));
  }
 
  unsigned row=b->dependency==0x26a?0x3d3c:b->dependency==0x256?0x25ac:b->dependency==0x250?0x1a48:b->dependency==0x264?0x326c:0x3048;
@@ -240,7 +278,9 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
  const unsigned before=gh_late_take_word(p+0x17ac),hp=gh_late_take_half(p+0x54a);
  const unsigned power = gh_late_take_word(p + 0x17b4);
  if (gh_late_take_word(p + 0x564) == 0x276) {
-   if (!before || before > gh_late_take_half(p + 0x548) || (power != 3 && power != 10))
+   if (!before || before > gh_late_take_half(p + 0x548) ||
+       (power != 3 && power != 6 && power != 10 && power != 20) ||
+       power != ((power == 3 || power == 6) ? 3u : 10u) * (1u + !!(gh_late_take_half(p + 0x3ac) & 0x100u)))
      return 0;
    const unsigned state = gh_late_take_word(p + 0x2f4);
    const unsigned debited = before > power ? before - power : 0;
@@ -251,7 +291,7 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
      return gh_late_take_word(p + 0x16fc) == angle;
    }
    if (hp == debited)
-     return state == (hp ? (power == 3 ? 1u : 0x101u) : 0x1901u);
+     return state == (hp ? ((power == 3 || power == 6) ? 1u : 0x101u) : 0x1901u);
    /* The original20CD00/20D398 evade refunds the saved HP before
    * selecting0A. Preserve its separate counter receipt in the queue. */
    return hp == before && state == 0xa00u && gh_late_take_word(p + 0x17c4) == UINT32_MAX &&

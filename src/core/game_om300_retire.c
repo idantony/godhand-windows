@@ -857,9 +857,9 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,0x12ec58);
    }
   }else if(om_kind(object)==0x364){
-   unsigned slot=0;
-   if(gh_game_effect_release_00306200(&bindings->effects,&object->view,7,2,&state->frontier,&slot))
-    return fail(&state->frontier,state->frontier?state->frontier:0x306200);
+   /*1B0DB4 issued the sole destructor Kill7 in stage1, after668 and
+    *both HitAreas.1B0DC8 goes straight to cOm, with no second Kill. */
+   if(!state->weapon_effect_released)return fail(&state->frontier,0x306200);
   } else if (om_kind(object) == 0x3bb) {
     /* 1B8140: release group zero, stop the stored voice and clear +608.
     * Retrying a suspended stop must not issue the release twice. */

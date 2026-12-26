@@ -55,6 +55,7 @@
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
+#include "game_enemy_r700_body_air.h"
 #include "game_actor_motion_r303_em78_attack.h"
 #include "game_om382.h"
 #include "game_enemy_3031.h"
@@ -2850,6 +2851,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r605_em11_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_warning_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_body_air_parameters(b,motion,candidate,start,blend,flags,0))return 1;
  if(gh_em26_stun_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em26_32_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_em26_parameters(b,motion,candidate,start,blend,flags))return 1;

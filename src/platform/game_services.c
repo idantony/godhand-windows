@@ -1,4 +1,5 @@
 #include "../core/game_enemy_entry.h"
+#include "../core/game_om364_runtime_owner.h"
 #include "../core/game_actor_motion_late_take.h"
 #include "../core/game_actor_motion_r805_attack.h"
 #include "../core/game_actor_motion_r701_long.h"
@@ -20665,6 +20666,31 @@ gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_servic
  return GH_SERVICES_OK;
 }
 
+/*The actual R700 EM0F grenade uses the same1B0D30 destructor. Admit
+ *the registered native factory descriptor, then retain only the SAME
+ *destructor invocation after cOm has consumed its resource/model prefix. */
+static int registered_r700_om364_destroy_descriptor(const gh_game_services *s,
+                                                    const gh_object_trans_request *q)
+{
+  if (!s || !q || !s->b.work || s->b.work->room != 0x700 || q->kind != GH_OBJECT_TRANS_DESTROY ||
+      q->argument != 3 || q->this_delta || q->original_entry != 0x1b0d30 || q->original_vtable != 0x4282f0)
+    return 0;
+  void *registered = NULL;
+  if (gh_room_object_lookup(&s->pools, q->handle, GH_ROOM_OBJECT_OM, &s->om_factory, &registered) ||
+      !registered)
+    return 0;
+  const gh_om_object *o = registered;
+  if (!o->registered || !o->runtime_created || o->runtime_kind != 0x364 ||
+      o->runtime_resource_id != 0xffff || o->source.bytes || o->handle != q->handle || !o->initialization ||
+      o->view.size != 0x680 || o->view.original_vtable214 != 0x4282f0 || q->actor.bytes != o->view.bytes ||
+      q->actor.size != o->view.size)
+    return 0;
+  if (s->om_retirement.stage)
+    return s->om_retirement.stage < 5 && s->om_retirement.factory == &s->om_factory &&
+           s->om_retirement.handle == q->handle && s->om_retirement.object == o;
+  return o->stage == 4 && o->acquired &&
+         gh_r700_om364_actor(&s->pools, &q->actor, s->b.work) == &o->initialization->model;
+}
 gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh_object_trans_request*q,
  const gh_boot_work*work,const gh_game_actor_render_provider*provider,uint32_t*f){
  if(f)*f=0;if(!s||!q||!provider||!f||work!=s->b.work)return GH_SERVICES_ARGUMENT;
@@ -20691,7 +20717,8 @@ gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh
      (q->original_entry==0x1a0df0&&q->original_vtable==0x426e78)||
      (q->original_entry==0x1c91b0&&q->original_vtable==0x42aa98)||
      (s->b.work->room==0x200&&q->original_entry==0x1b87f0&&q->original_vtable==0x428c20)||
-    (s->b.work->room==0x101&&q->original_entry==0x1b0d30&&q->original_vtable==0x4282f0)||
+    ((s->b.work->room==0x101&&q->original_entry==0x1b0d30&&q->original_vtable==0x4282f0)||
+     registered_r700_om364_destroy_descriptor(s,q))||
      (q->original_entry==0x1b9030&&q->original_vtable==0x4290c8)))
   return destroy_om(s,q,f);
  if(enemy_destroy_descriptor(q))return destroy_ems_enemy(s,q,f);

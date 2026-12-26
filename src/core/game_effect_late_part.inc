@@ -1,7 +1,7 @@
 gh_effect_status gh_effect_create_late_boss_part_00306900(gh_effect_create_call*c,
  const gh_effect_create_request*q,const gh_actor_model*m,unsigned part)
 {
- if(part>=127||!gh_enemy_late_boss_part_source(m,c,q,part))return GH_EFFECT_UNSUPPORTED;
+ if(part>=127||(!r700_wave_body_foot_source(m,q,part)&&!gh_enemy_late_boss_part_source(m,c,q,part)))return GH_EFFECT_UNSUPPORTED;
  gh_effect_status status=gh_effect_create_begin(c,q);
  if(!status){c->configuration_model=m;c->configuration_sequence_part_plus_one=(uint8_t)(part+1);}
  return status;
@@ -15,8 +15,20 @@ static int late_death_root_request(const gh_effect_create_call*c,const gh_effect
   !c->configuration_held_impact_part_zero&&!c->configuration_positioned&&!c->configuration_esp10&&
   !c->configuration_scale_explicit&&!c->configuration_305e88&&!c->configuration_2fa158&&!c->configuration_05288&&!c->attachment_selector;
 }
+static int r700_wave_body_foot_request(const gh_effect_create_call *c, const gh_effect_create_bindings *b)
+{
+  return c && b && b->model && c->configuration_model == b->model && b->model->work == b->work &&
+         c->configuration_sequence_part_plus_one && !c->configuration_nested_scale &&
+         !c->configuration_nested_flags && !c->configuration_nested_group && !c->configuration_part4_stun &&
+         !c->configuration_death_part_zero && !c->configuration_positioned &&
+         !c->configuration_held_impact_part_zero && !c->configuration_esp10 &&
+         !c->configuration_scale_explicit && !c->configuration_305e88 && !c->configuration_2fa158 &&
+         !c->configuration_05288 && !c->attachment_selector &&
+         r700_wave_body_foot_source(b->model, &c->request, c->configuration_sequence_part_plus_one - 1u);
+}
 static int late_part_request(const gh_effect_create_call*c,const gh_effect_create_bindings*b)
 {
+ if(r700_wave_body_foot_request(c,b))return 1;
  if(late_death_root_request(c,b))return 1;
  return c&&b&&c->configuration_sequence_part_plus_one&&c->configuration_model==b->model&&
   b->model&&b->model->work==b->work&&!c->configuration_nested_scale&&!c->configuration_nested_flags&&
@@ -27,9 +39,28 @@ static int late_part_request(const gh_effect_create_call*c,const gh_effect_creat
   gh_enemy_late_boss_part_source(b->model,c,&c->request,c->configuration_sequence_part_plus_one-1u);
 }
 static unsigned late_part_profile(uint32_t program)
-{return program==0x002800bdu?6u:program==0x000100bcu?1u:program==0x001d00b8u?2u:program==0x002600bcu?3u:program==0x001b00b8u?4u:program==0x001400b8u?5u:0;}
+{
+  return program == 0x00010000u   ? 8u
+         : program == 0x002800bdu ? 6u
+         : program == 0x000100bcu ? 1u
+         : program == 0x001d00b8u ? 2u
+         : program == 0x002600bcu ? 3u
+         : program == 0x001b00b8u ? 4u
+         : program == 0x001400b8u ? 5u
+                                  : 0;
+}
 static int late_part_row(const gh_game_effects*owner,unsigned profile,gh_effect_view row)
 {
+  if (profile == 8) {
+    gh_effect_view est;
+    if (!row.bytes || row.size != 0x2f0 || lookup_est(owner, 0, 1, &est) || est.size != 16 + 0x2f0 ||
+        w(est.bytes + 4) != 1 || row.bytes != est.bytes + 16)
+      return 0;
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned i = 0; i < 0x2f0; i++)
+      hash = (hash ^ row.bytes[i]) * UINT64_C(1099511628211);
+    return hash == UINT64_C(0xc66eb732f1f810b6);
+  }
   if (!profile || profile > 6 || !row.bytes || row.size != 0x2f0)
     return 0;
   gh_effect_view est;
@@ -74,6 +105,17 @@ static int late_part_owner_live(const burst_owner*o,const gh_object_source_witne
  if(!o||!o->pools||!o->entry||!o->handle||!source||!source->owner||!m||!actor)return 0;
  void*object=NULL;if(gh_room_object_lookup(o->pools,o->handle,GH_ROOM_OBJECT_ENEMY,o->entry,&object)||object!=&o->entry->object)return 0;
  const gh_enemy_entry*e=o->entry;const gh_late_boss*b=e->b.work?gh_late_boss_placement(&e->request,e->b.work->room):NULL;
+ if (profile == 8) {
+   const gh_object_source_witness *r = &e->resource.source;
+   return m->motion_owner && m->motion_owner->b.model == m && gh_r700_wave_owner(&m->motion_owner->b, 1) &&
+          e->b.pools == o->pools && m->pools == o->pools && m == &e->initialize.model.model &&
+          m->native_identity == m && m->enemy_entry == e && actor == &e->object.view &&
+          m->root.bytes == actor->bytes && e->handle == o->handle && source->owner == r->owner &&
+          source->owner_identity == r->owner_identity && source->generation == r->generation &&
+          source->bytes == r->bytes && source->size == r->size && source->kind == r->kind &&
+          !gh_game_objects_validate_source(source->owner, source, e->resource.bytes,
+                                           e->resource.file_extent);
+ }
  return (profile == 6 ? gh_enemy_r704_model(m)
                       : (b && b->dependency == (profile == 7                     ? 0x276u
                                                 : (profile == 1 || profile == 3) ? 0x264u
@@ -100,13 +142,14 @@ static int late_part_emitter_bound(const gh_game_effects*e,const gh_effect_emitt
     !m->associated||!m->initialized||m->quiesced||m->serial!=v->serial||m->record!=v->record.bytes||
     m->actor!=v->actor||m->selector!=v->selector||v->actor!=v->selector||m->model!=v->model||
     m->provider_model!=v->model||!v->part||m->part_handle!=v->part->handle||
-    w(v->payload+0x110)!=((profile<3||profile==6)?UINT32_MAX:0)||w(v->payload+0x1e8)||w(v->payload+0x1e0)!=(profile==3?0x3fc00000u:0x3f800000u)||
-    v->payload[0x1ec]!=((profile<3||profile==6)?m->part_index:255u)||!late_part_row(e,profile,v->record))return 0;
+    w(v->payload+0x110)!=((profile<3||profile==6||profile==8)?UINT32_MAX:0)||w(v->payload+0x1e8)||w(v->payload+0x1e0)!=(profile==3?0x3fc00000u:0x3f800000u)||
+    v->payload[0x1ec]!=((profile<3||profile==6||profile==8)?m->part_index:255u)||!late_part_row(e,profile,v->record))return 0;
  const gh_actor_part*part=NULL;
  return (profile == 6
              ? (m->part_index == 24 || m->part_index == 18 || m->part_index == 28 || m->part_index == 14)
          : profile == 1 ? (m->part_index == 35 || m->part_index == 25)
          : profile == 2 ? (m->part_index == 25 || m->part_index == 21)
+         : profile == 8 ? (m->part_index == 25 || m->part_index == 21)
                         : m->part_index == v->record.bytes[0xbe]) &&
         !gh_actor_model_part_at(v->model, m->part_index, &part) && part == v->part &&
         (w(e->native->emitters + 0x26000 + (slot >> 5) * 4) & (0x80000000u >> (slot & 31)));
@@ -122,6 +165,6 @@ static int late_part_esp_bound(const gh_game_effects*e,const gh_effect_esp_view*
  return m->associated&&!m->quiesced&&m->serial==v->serial&&m->type==(profile<3?0x1au:v->record.bytes[0x133])&&v->type==m->type&&
   m->actor==v->actor&&m->selector==v->selector&&v->actor==v->selector&&m->record.bytes==v->record.bytes&&
   late_part_owner_live(&m->r203_owner,&m->source,m->heat_model,v->actor,profile)&&late_part_row(e,profile,v->record)&&
-  (!m->initialized||(w(v->payload+0x23a)==m->object_profile&&w(v->payload+0x10c)==((profile<3||profile==6)?UINT32_MAX:0)))&&
+  (!m->initialized||(w(v->payload+0x23a)==m->object_profile&&w(v->payload+0x10c)==((profile<3||profile==6||profile==8)?UINT32_MAX:0)))&&
   (w(e->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31)));
 }

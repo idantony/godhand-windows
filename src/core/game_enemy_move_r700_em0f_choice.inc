@@ -7,7 +7,7 @@ static int r700_wave_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!s || !s->enemy || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       !gh_r700_wave_walk_binding(&s->runtime.motion->b) || !positive_hp(p) || p[0x17c3] > 1 ||
-      !registered_stage6_owner(s, p) || s->enemy->timers.held || s->enemy->timers.loose ||
+      !registered_stage6_owner_mirror(s, p, p[0x17c3]) || s->enemy->timers.held || s->enemy->timers.loose ||
       s->runtime.motion->step_stage || s->runtime.motion->sequence_stage ||
       s->runtime.motion->sequence_pending)
     return 0;
@@ -16,8 +16,7 @@ static int r700_wave_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
   const int idle = !state;
   switch (s->pending_ai_pc) {
   case 0x211c08: /*21262C, after the native home continuation. */
-    return stage == 46 && idle && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-           (bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20));
+    return stage==46&&r700_wave_idle_call(s,p);
   case 0x2147d0: /*214D10/214D84, active or just chosen idle. */
     return (stage == 106 || stage == 109) &&
            (idle || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&

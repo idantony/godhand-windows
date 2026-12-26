@@ -1,5 +1,6 @@
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_r700_wave_take19.h"
+#include "game_enemy_r700_wall_debit.h"
 /* Native cEm00 Take19: only the two proven ownMD0 boss factories.
  * Source ledger is independent of PL00's mutable action after publication. */
 static int gh_em79_4b_receiver(const gh_actor_motion *m, const uint8_t *r)
@@ -132,14 +133,14 @@ int gh_enemy_late_boss_19_retained(const gh_enemy_actor *enemy, const gh_title_p
       gh_game_objects_validate_source(a->owner, a, r->bytes, r->file_extent))
     return 0;
   const unsigned power = enemy->late19.power, before = enemy->late19.before;
-  if (gh_r700_em26_take19_resource(&enemy->motion.motion.b)) {
+  if (gh_r700_live_recoil19(&enemy->motion.motion.b)) {
     const unsigned hp = half(p + 0x54a);
     return (power == 10 || power == 20) && before > 0 && before <= half(p + 0x548) &&
            (hp == (before > power ? before - power : 0) ||
             (enemy->r700_wall19.valid && enemy->r700_wall19.stage <= 8 &&
              enemy->r700_wall19.before == (before > power ? before - power : 0) &&
              enemy->r700_wall19.debit ==
-                 (const unsigned[]){10, 10, 13, 16, 20, 23, 26, 30, 33}[enemy->r700_wall19.stage] &&
+                 gh_r700_wall_debit(enemy->r700_wall19.stage) &&
              enemy->r700_wall19.after == (enemy->r700_wall19.before > enemy->r700_wall19.debit
                                               ? enemy->r700_wall19.before - enemy->r700_wall19.debit
                                               : 0) &&

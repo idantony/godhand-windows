@@ -1,11 +1,15 @@
 #include "game_actor_motion_r700_wave_take19.h"
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_enemy_em26_recoil03.h"
+#include "se_voice_r700_wave_body_air.inc"
 /* Original24F638 EM26 heavy recoil: two pre-bind CORE cues, the
  * post-bind local0C, then literalB4 records in the two landing tracks. */
+#include "se_voice_r700_wave_getup.inc"
 static int em26_recoil03_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                const uint8_t *sample)
 {
+  if (r700_wave_body_air_voice(v,o,sample)) return 1;
+  if(r700_wave_getup_voice(v,o,sample))return 1;
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
