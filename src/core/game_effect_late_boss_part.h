@@ -35,8 +35,15 @@ static inline unsigned gh_late_boss_part_motion(const gh_actor_model*m)
        c->motion.offset == gh_late_part_word(r + 0x37c8) &&
        c->sequence_offset == gh_late_part_word(r + 0x37cc))
      return 6;
-   return c && gh_late_part_word(m->root.bytes + 0x2f4) == 0x10600 && c->bound && c->complete &&
-                  c->sequence_valid && c->b.model == m && c->b.work == m->work && c->b.resource == r &&
+   /*2130C8 creep and2133A8 walk share original3734/3738/373C.
+    * Their four BD28 part records are authenticated below, including
+    * frame, part, mode-1 and pending-C2 receipt; consumers retain the
+    * issued source/part identity after this action changes. */
+   return c &&
+                  (gh_late_part_word(m->root.bytes + 0x2f4) == 0x10500u ||
+                   gh_late_part_word(m->root.bytes + 0x2f4) == 0x10600u) &&
+                  !m->root.bytes[0x17c3] && c->bound && c->complete && c->sequence_valid &&
+                  c->b.model == m && c->b.work == m->work && c->b.resource == r &&
                   c->b.resource_bytes == e->resource.file_extent && !c->flags && c->blend_frames == 10 &&
                   gh_actor_motion_matches_enemy_call(e, c, 0, 1, 0) &&
                   c->motion.offset == gh_late_part_word(r + 0x3734) &&

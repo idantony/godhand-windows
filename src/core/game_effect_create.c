@@ -154,7 +154,7 @@ typedef struct {
   burst_owner burst;
   r500_drinking_effect_owner drinking;
   uint32_t stopped_stage7_tag;
-  uint8_t stopped_pod, stopped_em11, stopped_em30, stopped_em79, ev09_final, sprite_projectile, particle_event;
+  uint8_t stopped_pod, stopped_em11, stopped_em30, stopped_om3bb_index, stopped_em79, ev09_final, sprite_projectile, particle_event;
 } emitter_metadata;
 typedef struct {
   gh_object_source_witness source;
@@ -7114,6 +7114,9 @@ gh_effect_status gh_effect_create_actor_match(void*raw,int emitter,unsigned slot
    const uint8_t *p = e->native->emitters + slot * 0x260;
    const uint32_t tag = w(p + 0x18c);
    if (!w(p + 0x110) && ((tag==0x20001u&&m->stopped_em30&&!m->model&&!m->provider_model) ||
+       ((tag==0x10001u||tag==0x20001u)&&m->stopped_om3bb_index==(tag>>16)&&
+        !m->model&&!m->provider_model&&!m->object.handle&&!m->record&&
+        w(p+0xf0)==0x44fd58&&!w(p+0x10)) ||
        ((tag&0xffffu)==0xd0 && (tag>>16)==m->stopped_em79 && m->stopped_em79) ||
        ((tag&0xffffu)==0x77u&&m->r703_attack&&m->r703_attack==(tag>>16)) ||
        ((tag & 0xffffu) == 0x58 && (devil_melee_effect_index(tag >> 16) || r607_attack_rows(tag >> 16)))) &&
@@ -15737,6 +15740,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
    return GH_EFFECT_ARGUMENT;
  const int shield=kind==0x366,om350=kind==0x350,om3b8=kind==0x3b8,om37a=kind==0x37a;
  const int om35d=kind==0x35d,om3be=kind==0x3be,om3bd=kind==0x3bd,om31f=kind==0x31f,om425=kind==0x425,om3ae=kind==0x3ae;
+ const int om3bb=kind==0x3bb;
  gh_game_world_light *pod_light=NULL;
  if (shield) {
    if (actor->size < 0x790 || actor->original_vtable214 != 0x42aa98 || w(actor->bytes + 0x214) != 0x42aa98)
@@ -15756,6 +15760,11 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
    /* Only subtype 3 publishes 58:40 via 1BB548. The four stopped
    * emitters and all remaining children must refer to this actor. */
    if (!devil_projectile_effect_actor(actor) || w(actor->bytes + 0x214) != 0x4290c8)
+     return GH_EFFECT_ARGUMENT;
+ } else if (om3bb) {
+   /* State5 has stopped the emitters. Preserve their validated EST index
+    * for the mode-zero scan in 1B8140, which runs after this preflight. */
+   if (actor->size != 0x610 || actor->original_vtable214 != 0x428b58 || w(actor->bytes + 0x214) != 0x428b58)
      return GH_EFFECT_ARGUMENT;
  } else if (om3bd) {
    if (actor->size != 0x640 || actor->original_vtable214 != 0x428c20 || w(actor->bytes + 0x214) != 0x428c20)
@@ -15834,6 +15843,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
    return GH_EFFECT_UNSUPPORTED;
   if(om3ae&&(w(view.payload+0x18c)!=0x00010206u||!view.actor||view.actor->bytes!=actor->bytes||
       !gh_effect_registered_object_emitter_is_bound(effects,&view)))return GH_EFFECT_UNSUPPORTED;
+  if(om3bb&&(view.actor!=actor||view.selector!=actor||!om3bb_emitter_bound(effects,&view)))
+    return GH_EFFECT_UNSUPPORTED;
   if(om425&&!om425_emitter_bound(effects,&view))return GH_EFFECT_UNSUPPORTED;
   if(om31f&&(!view.actor||view.actor->bytes!=actor->bytes||
       (!om31f_emitter_bound(effects,&view)&&!om31f_impact_emitter_bound(effects,&view))))return GH_EFFECT_UNSUPPORTED;
@@ -15928,6 +15939,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     pod_light=view.globals->world_light;
    }
   }
+  if(om3bb&&(view.actor!=actor||view.selector!=actor||!om3bb_particle_bound(effects,&view)))
+    return GH_EFFECT_UNSUPPORTED;
   if(om425&&!om425_particle_bound(effects,&view))return GH_EFFECT_UNSUPPORTED;
   /* Root26 retains its own captured OM1F owner after the old source
    * emitter has naturally expired or its slot has been reused. */
@@ -15993,6 +16006,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
       !(kind == 0x21f && view.actor == actor && r703_attack_esp_bound(effects, &view)))
     return GH_EFFECT_UNSUPPORTED;
   const int known_trail =
+      (om3bb&&view.type==9&&om3bb_particle_bound(effects,&view))||
       (kind==0x265&&view.type==9&&(profile==0x100bdu||profile==0x500bdu||profile==0x2200bdu)&&r704_fx_esp(effects,&view))||
       (om37a&&view.type==0x12&&r506_37a_fx_esp(effects,&view))||
       (kind==0x21f&&(view.type==0x20||view.type==0x24)&&r703_attack_esp_bound(effects,&view))||
@@ -16058,6 +16072,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
                           .stopped_pod = (uint8_t)om3ae,
                           .stopped_em11 = em11_rows[emitters[j]],
                           .stopped_em30 = (uint8_t)em30,
+                          .stopped_om3bb_index = om3bb ?
+                            (uint8_t)(w(native->emitters + emitters[j]*0x260 + 0x18c)>>16) : 0,
                           .stopped_em79 =
                               (uint8_t)(m->mixed803.entry && kind == 0x279 ? m->mixed803.tag >> 16 : 0),
                           .r703_attack = kind == 0x21f ? m->r703_attack : 0};

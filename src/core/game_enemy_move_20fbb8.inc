@@ -23,6 +23,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                           registered_stage6_owner(s, p);
     const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25||r701_wait||
         (enemy->entry.request.object_kind==0x225&&(appearance==1||appearance==9)))&&registered_stage6_owner(s,p);
+    const int stage5_368=stage5 && weapon==0x368 && gh_r501_deck_native_binding(&motion->b) && registered_stage6_owner(s,p);
     const int stage5_shield =
         stage5 && weapon == 0x366 &&
         gh_enemy_entry_model_requests_weapon(&enemy->entry.initialize.model.model, 0x366) &&
@@ -51,7 +52,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
         gh_enemy_entry_model_requests_weapon(&enemy->entry.initialize.model.model,0x379)&&
         gh_registered_equipment_owner(&enemy->entry,gh_enemy_timers_held_weapon(&enemy->timers),0x379);
     const int em0b=(stage3||stage4||stage5||stage6)&&appearance==enemy->entry.request.appearance&&
-        stamp==enemy->entry.request.entry_number&&expected==dependency&&(!held||stage6||stage4_tool)&&
+        stamp==enemy->entry.request.entry_number&&expected==dependency&&(!held||stage6||stage4_tool||stage5_368)&&
         registered_motion(&s->runtime)&&motion->b.model==&enemy->entry.initialize.model.model&&
         gh_enemy_entry_model_has_registered_resource(motion->b.model);
     if(enemy->entry.request.object_kind==0x20b&&!em0b)
@@ -359,6 +360,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
               offset = dependency == 0x200 || em27_appearance0 || r604_entry ? 0x98 : 0x648;
               sequence = 0x9c;
             }
+            /*21058C treats the typed native attachment as the original +6EC. */
+            if(enter && stage5_368){offset=0x44c;sequence=0x450;p[0x2f7]=0;}
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+4||
                 resource->file_extent<sequence+4||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)

@@ -295,33 +295,41 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                                                                      : 8u)) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||
-        r704_em65_grab_owner(s,p) || r701_walk_return_owner(s, p) || stage7_sidestep_choice_owner(s, p) ||
-        (s->pending_ai_pc==0x229268&&s->substate67_stage==216&&r203_em08_guard_clip(s,p)&&
-         (half(p+0x3ac)&0x10u)&&completed_interval_sample(s->runtime.motion,p,1)) ||
-        r704_ranged_choice_owner(s,p) || r704_retreat9e_choice_owner(s,p) ||
-        original_em65_attack_owner(s,p,1) ||
-        r703_em1f_choice_owner(s, p) || r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
+        (r501_deck_idle_choice(s, p) &&
+         (gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x368 || word(p + 0x564) == 0x202 ||
+          word(p + 0x564) == 0x203 || word(p + 0x564) == 0x216 || word(p + 0x564) == 0x229 ||
+          word(p + 0x564) == 0x22a || word(p + 0x564) == 0x24b)) ||
+        r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || r701_walk_return_owner(s, p) ||
+        stage7_sidestep_choice_owner(s, p) ||
+        (s->pending_ai_pc == 0x229268 && s->substate67_stage == 216 && r203_em08_guard_clip(s, p) &&
+         (half(p + 0x3ac) & 0x10u) && completed_interval_sample(s->runtime.motion, p, 1)) ||
+        r704_ranged_choice_owner(s, p) || r704_retreat9e_choice_owner(s, p) ||
+        original_em65_attack_owner(s, p, 1) ||
+        (s->substate67_stage == 79 && r303_em78_approach_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
+        r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||
         (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r806_turn_choice(s, p) ||
         late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) ||
         late_boss_approach_choice(s, p) || r202_melee_owner(s, p, 0x16) || r202_ai_choice_owner(s, p) ||
         r604_idle_owner(s, p) || r604_creep_owner(s, p) || r604_turn_owner(s, p) || r104 ||
-        registered_r302_em52_owner(&s->runtime) || r103_arena_boss(&enemy->entry) ||
+        r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
+        r103_arena_boss(&enemy->entry) ||
         (word(p + 0x564) != 0x21c &&
-         ((s->substate67_stage == 79 && (r206_approach_sample(s, p)||r204_3b7_approach_owner(s,p,1))) || registered_creep_attack(s, p))) ||
+         ((s->substate67_stage == 79 && (r206_approach_sample(s, p) || r204_3b7_approach_owner(s, p, 1))) ||
+          registered_creep_attack(s, p))) ||
         r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          (r803_em1c_wide_owner(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
           r402_md0_attack_owner(s, p))) ||
         r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) || r702_step_choice ||
-        r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s,p) ||
+        r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s, p) ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          gh_r702_em25_pair(s->runtime.motion)) ||
         (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||
         (word(p + 0x564) != 0x21c && stage_turn_choice(s, p)) || ordinary_approach_range(s, p, distance) ||
-        r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) || r101_box ||
-        r101_arena_em0f(enemy) || r100_formation ||
+        r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) ||
+        r101_box || r101_arena_em0f(enemy) || r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
          distance <= 144.0f) ||
         ((locomotion || r100_armed_em02(enemy, p)) && distance <= 144.0f) ||

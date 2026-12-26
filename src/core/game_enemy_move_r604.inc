@@ -139,7 +139,7 @@ static int r501_deck_walk_bound(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_actor_motion *m = s->runtime.motion;
   unsigned seq = 0;
-  const unsigned row = r501_deck_actor(s, p) ? gh_r501_deck_walk_row(&m->b, &seq) : 0;
+  const unsigned row=gh_r501_deck_native_binding(&m->b)&&registered_stage6_owner(s,p)?gh_r501_deck_walk_row(&m->b,&seq):0;
   return row && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          m->motion.offset == word(m->b.resource + row) && m->sequence_offset == word(m->b.resource + seq);
 }

@@ -1788,14 +1788,20 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        registered_r200 && gh_enemy_r704_model(take_model) &&
        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r704_receiver) &&
-       r704_receiver == &b->player->view && w(take + 0x60) == 3 && half(take + 0x46) == 0x3e &&
-       s->pending_damage_kind == 0x3e && !override_bank &&
-       /*230B90 publishes Give3E power80:3908 uses CORE123,380C COREF0.
-        *1099E0 retains power/4 in160C and passes the remainder to12C0F8.
-        *Authenticate the published Take; the producer may have advanced C1. */
-       ((half(take + 0x44) == 0xf0 && take_power == 40 && residual == 10 && s->pending_damage == 30) ||
-        ((half(take + 0x44) == 0x123 || half(take + 0x44) == 0xf0) && take_power == 80 && residual == 20 &&
-         s->pending_damage == 60));
+       r704_receiver == &b->player->view && w(take + 0x60) == 3 &&
+       half(take + 0x46) == s->pending_damage_kind && !override_bank &&
+       /*21E3A0's six original rows publish CORE F0 Give37 (40/80)
+        *or Give3E (80);37DC's independent second hit is Give3E/120.
+        *230B90 also publishes Give3E/80 (3908 CORE123,380C F0),
+        *and229D08 publishes Give3E/40 F0.109928 leaves37 unsplit;
+        *1099E0 retains3E power/4. Authenticate the committed Take,
+        *whose producer can already have selected its next own C1. */
+       ((s->pending_damage_kind == 0x37 && half(take + 0x44) == 0xf0 &&
+         (take_power == 40 || take_power == 80) && !residual && s->pending_damage == (int32_t)take_power) ||
+        (s->pending_damage_kind == 0x3e &&
+         ((half(take + 0x44) == 0xf0 && (take_power == 40 || take_power == 80 || take_power == 120)) ||
+          (half(take + 0x44) == 0x123 && take_power == 80)) &&
+         residual == take_power / 4u && s->pending_damage == (int32_t)(take_power - residual)));
    const int r200_em0c=registered_r200&&
      take_model->enemy_entry->request.dependency_kind==0x20c&&take_power>0&&take_power<=INT32_MAX&&
      (w(take+0x60)&1u)&&half(take+0x46)==s->pending_damage_kind&&

@@ -12,6 +12,8 @@
 #include "game_om355.h"
 #include "game_om041c.h"
 #include "game_om382.h"
+#include "game_om3bb.h"
+#include "game_object_sound.h"
 #include "game_om307.h"
 #include "game_om311.h"
 #include "game_om322.h"
@@ -150,6 +152,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(actor->runtime_created&&om_kind(actor)==0x35c)return 0x427f48;
  if(actor->runtime_created&&om_kind(actor)==0x350)return 0x4272f8;
  if(actor->runtime_created&&om_kind(actor)==0x371)return 0x4283d8;
+ if(actor->runtime_created&&om_kind(actor)==0x3bb)return 0x428b58;
  if(actor->runtime_created&&om_kind(actor)==0x3bd)return 0x428c20;
  if(actor->runtime_created&&om_kind(actor)==0x3be)return 0x4290c8;
  if(actor->runtime_created&&gh_om_runtime_field_item(om_kind(actor)))return 0x429b88;
@@ -203,6 +206,18 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
    return actor->view.size==0x610&&actor->runtime_resource_id==0xffff&&!actor->source.bytes&&actor->stage==4&&actor->initialization->stage==5&&m->native_identity==m&&m->root.bytes==actor->view.bytes&&m->root.original_vtable214==0x4283d8&&m->ready&&m->parts_ready&&m->pools==factory->bindings.pools&&m->work==factory->bindings.work?actor:NULL;}
  if(actor->runtime_created&&om_kind(actor)==0x35c)
   return actor->view.size==0x630&&actor->initialization->stage==4?actor:NULL;
+ if (actor->runtime_created && om_kind(actor) == 0x3bb) {
+   const gh_om_init_state *s = actor->initialization;
+   const gh_actor_model *m = &s->model;
+   return actor->view.size == 0x610 && actor->stage == 4 && !actor->source.bytes &&
+                  actor->runtime_resource_id == 0xffff && actor->resource.kind == 0x3bb && s->stage == 5 &&
+                  s->object == actor && s->bindings && s->bindings == factory->bindings.initializer &&
+                  s->bindings->init && m->native_identity == m && m->root.bytes == actor->view.bytes &&
+                  m->root.original_vtable214 == vtable && m->pools == factory->bindings.pools && m->work &&
+                  m->work == factory->bindings.work && m->work->room == 0x204
+              ? actor
+              : NULL;
+ }
  if(actor->runtime_created&&om_kind(actor)==0x3bd)
   return actor->view.size==0x640&&actor->initialization->stage==8?actor:NULL;
  if(actor->runtime_created&&om_kind(actor)==0x3be)
@@ -427,6 +442,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return 0x1c00c8;
  case 0x3b8:case 0x363:case 0x365:case 0x37e:case 0x3b1:case 0x376:case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x1c91b0;
  case 0x364:return 0x1b0d30;
+ case 0x3bb:return 0x1b8140;
  case 0x3bd:return 0x1b87f0;
  case 0x3be:return 0x1b9030;
  case 0x3da:return 0x1c00c8;
@@ -653,93 +669,121 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    if(word(actor+0x604)||word(actor+0x608))return fail(&state->frontier,0x1fe278);
    if(init->hitarea_created){if(release_hitarea(&init->hitarea,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);init->hitarea_created=0;}
    if(arm->attack_created){if(release_hitarea(&arm->attack,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);arm->attack_created=0;}
-  }else if(om_kind(object)==0x3bd){
-   /* Original 1B87F0 releases the B Take at 624 before the A Give at 620. */
-   if(init->hitarea_created){
-    if(release_hitarea(&init->hitarea,&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);
-    init->hitarea_created=0;
-    put(actor+0x624,0);
-   }
-   if(init->catapult_attack_created){
-    if(release_hitarea(&init->catapult_attack,&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
-    init->catapult_attack_created=0;
-    put(actor+0x620,0);
-   }
-  }else if(om_kind(object)==0x364){
-   gh_om364_state *grenade=(gh_om364_state *)init;
-   /* The elapsed fuse is stopped by 1B1070 before state3 destroys it. */
-   if(actor[0x2f4]!=3||word(actor+0x668))return fail(&state->frontier,0x2cbba0);
-   for(unsigned i=0;i<2;i++){
-    if(!grenade->areas_created[i])continue;
-    if(release_hitarea(&grenade->areas[i],&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
-    grenade->areas_created[i]=0;
-    grenade->areas[i]=(gh_hitarea_object){0};
-    grenade->sphere_indices[i]=-1;
-    put(actor+0x66c+4*i,0);
-    put(actor+0x674+4*i,UINT32_MAX);
-   }
-  }else if(om_kind(object)==0x3be){
-   /* Original 1B9030 releases the two A-pool HitAreas before cOm's base. */
-   gh_om3be_state *projectile=(gh_om3be_state *)init;
-   gh_hitarea_object *const areas[]={&projectile->attack,&projectile->contact};
-   uint8_t *const present[]={&projectile->attack_created,&projectile->contact_created};
-   for(unsigned i=0;i<2;i++){
-    if(!*present[i])continue;
-    if(release_hitarea(areas[i],&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
-    *present[i]=0;
-    *areas[i]=(gh_hitarea_object){0};
-    put(actor+0x604+8*i,UINT32_MAX);
-   }
-  }else if(weapon_destructor(om_kind(object))){
-   gh_om382_state *weapon=(gh_om382_state *)init;
-   if(word(actor+0x650))return fail(&state->frontier,0x1fe148);
-   if(weapon->hit_owned&1u){
-    if(release_hitarea(&weapon->hit[0],&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
-    weapon->hit_owned&=(uint8_t)~1u;
-    weapon->hit[0]=(gh_hitarea_object){0};
-    put(actor+0x654,UINT32_MAX);
-   }
-  }else if(om_kind(object)==0x350){
-   gh_om350_state*barrel=(gh_om350_state*)init;
-   if(word(actor+0x624)||word(actor+0x620))return fail(&state->frontier,0x1fe278);
-   if(init->hitarea_created){if(release_hitarea(&init->hitarea,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);init->hitarea_created=0;}
-   if(barrel->attack_created){if(release_hitarea(&barrel->attack,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);barrel->attack_created=0;}
-  }else if(om_kind(object)==0x311){
-   /* 190250 releases the four B slots at 600..60C, then the A anchor at 610. */
-   gh_om311_state *fragment=(gh_om311_state *)init;
-   for(unsigned i=0;i<4;i++){
-    if(word(actor+0x600+4*i))return fail(&state->frontier,0x1fe278);
-    if(!fragment->created[i])continue;
-    if(release_hitarea(&fragment->boxes[i],&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);
-    fragment->created[i]=0;
-   }
-   if(word(actor+0x610))return fail(&state->frontier,0x1fe148);
-   if(fragment->anchor_created){
-    if(release_hitarea(&fragment->anchor_box,&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
-    fragment->anchor_created=0;
-   }
-  }else if(om_kind(object)==0x40a||om_kind(object)==0x40d||om_kind(object)==0x41d||om_kind(object)==0x424){
-   gh_om_door2_state *door=(gh_om_door2_state*)init;
-   if(gh_om_door2_release_derived(door))return fail(&state->frontier,door->frontier?door->frontier:0x12ec58);
-   put(actor+0x214,0x429420);
-  }else if(om_kind(object)==0x421){
-   gh_ol21_state *floating=(gh_ol21_state*)init;if(gh_ol21_release_derived_0017df88(floating))return fail(&state->frontier,init->frontier?init->frontier:0x12ec58);
-  }else if(om_kind(object)==0x422){
-   /*17E1C0 directly enters base1B6F38; +600 is a control byte. */
-  }else if(om_kind(object)==0x35e||om_kind(object)==0x35f){
-   gh_om35ef_state *mechanism=(gh_om35ef_state*)init;
-   if(gh_om35ef_release_derived(mechanism))return fail(&state->frontier,mechanism->frontier?mechanism->frontier:0x12ec58);
-   if(om_kind(object)==0x35f)put(actor+0x214,0x429420);
-  }else if(om_kind(object)==0x3da||r101_currency_item(object)){
-   /* 1C00C8 tests the original derived HitArea at +680. */
-   if(word(actor+0x680))return fail(&state->frontier,0x1fe148);
+  } else if (om_kind(object) == 0x3bb) {
+    /* Fire state at +600 is not a HitArea. The destructor starts with
+    * the group-zero release before it enters cOm. */
+    if (init->hitarea_created)
+      return fail(&state->frontier, 0x1b8140);
+  } else if (om_kind(object) == 0x3bd) {
+    /* Original 1B87F0 releases the B Take at 624 before the A Give at 620. */
+    if (init->hitarea_created) {
+      if (release_hitarea(&init->hitarea, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe278);
+      init->hitarea_created = 0;
+      put(actor + 0x624, 0);
+    }
+    if (init->catapult_attack_created) {
+      if (release_hitarea(&init->catapult_attack, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      init->catapult_attack_created = 0;
+      put(actor + 0x620, 0);
+    }
+  } else if (om_kind(object) == 0x364) {
+    gh_om364_state *grenade = (gh_om364_state *)init;
+    /* The elapsed fuse is stopped by 1B1070 before state3 destroys it. */
+    if (actor[0x2f4] != 3 || word(actor + 0x668))
+      return fail(&state->frontier, 0x2cbba0);
+    for (unsigned i = 0; i < 2; i++) {
+      if (!grenade->areas_created[i])
+        continue;
+      if (release_hitarea(&grenade->areas[i], &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      grenade->areas_created[i] = 0;
+      grenade->areas[i] = (gh_hitarea_object){0};
+      grenade->sphere_indices[i] = -1;
+      put(actor + 0x66c + 4 * i, 0);
+      put(actor + 0x674 + 4 * i, UINT32_MAX);
+    }
+  } else if (om_kind(object) == 0x3be) {
+    /* Original 1B9030 releases the two A-pool HitAreas before cOm's base. */
+    gh_om3be_state *projectile = (gh_om3be_state *)init;
+    gh_hitarea_object *const areas[] = {&projectile->attack, &projectile->contact};
+    uint8_t *const present[] = {&projectile->attack_created, &projectile->contact_created};
+    for (unsigned i = 0; i < 2; i++) {
+      if (!*present[i])
+        continue;
+      if (release_hitarea(areas[i], &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      *present[i] = 0;
+      *areas[i] = (gh_hitarea_object){0};
+      put(actor + 0x604 + 8 * i, UINT32_MAX);
+    }
+  } else if (weapon_destructor(om_kind(object))) {
+    gh_om382_state *weapon = (gh_om382_state *)init;
+    if (word(actor + 0x650))
+      return fail(&state->frontier, 0x1fe148);
+    if (weapon->hit_owned & 1u) {
+      if (release_hitarea(&weapon->hit[0], &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      weapon->hit_owned &= (uint8_t)~1u;
+      weapon->hit[0] = (gh_hitarea_object){0};
+      put(actor + 0x654, UINT32_MAX);
+    }
+  } else if (om_kind(object) == 0x350) {
+    gh_om350_state *barrel = (gh_om350_state *)init;
+    if (word(actor + 0x624) || word(actor + 0x620))
+      return fail(&state->frontier, 0x1fe278);
+    if (init->hitarea_created) {
+      if (release_hitarea(&init->hitarea, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe278);
+      init->hitarea_created = 0;
+    }
+    if (barrel->attack_created) {
+      if (release_hitarea(&barrel->attack, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      barrel->attack_created = 0;
+    }
+  } else if (om_kind(object) == 0x311) {
+    /* 190250 releases the four B slots at 600..60C, then the A anchor at 610. */
+    gh_om311_state *fragment = (gh_om311_state *)init;
+    for (unsigned i = 0; i < 4; i++) {
+      if (word(actor + 0x600 + 4 * i))
+        return fail(&state->frontier, 0x1fe278);
+      if (!fragment->created[i])
+        continue;
+      if (release_hitarea(&fragment->boxes[i], &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe278);
+      fragment->created[i] = 0;
+    }
+    if (word(actor + 0x610))
+      return fail(&state->frontier, 0x1fe148);
+    if (fragment->anchor_created) {
+      if (release_hitarea(&fragment->anchor_box, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      fragment->anchor_created = 0;
+    }
+  } else if (om_kind(object) == 0x40a || om_kind(object) == 0x40d || om_kind(object) == 0x41d ||
+             om_kind(object) == 0x424) {
+    gh_om_door2_state *door = (gh_om_door2_state *)init;
+    if (gh_om_door2_release_derived(door))
+      return fail(&state->frontier, door->frontier ? door->frontier : 0x12ec58);
+    put(actor + 0x214, 0x429420);
+  } else if (om_kind(object) == 0x421) {
+    gh_ol21_state *floating = (gh_ol21_state *)init;
+    if (gh_ol21_release_derived_0017df88(floating))
+      return fail(&state->frontier, init->frontier ? init->frontier : 0x12ec58);
+  } else if (om_kind(object) == 0x422) {
+    /*17E1C0 directly enters base1B6F38; +600 is a control byte. */
+  } else if (om_kind(object) == 0x35e || om_kind(object) == 0x35f) {
+    gh_om35ef_state *mechanism = (gh_om35ef_state *)init;
+    if (gh_om35ef_release_derived(mechanism))
+      return fail(&state->frontier, mechanism->frontier ? mechanism->frontier : 0x12ec58);
+    if (om_kind(object) == 0x35f)
+      put(actor + 0x214, 0x429420);
+  } else if (om_kind(object) == 0x3da || r101_currency_item(object)) {
+    /* 1C00C8 tests the original derived HitArea at +680. */
+    if (word(actor + 0x680))
+      return fail(&state->frontier, 0x1fe148);
   } else if (om_kind(object) != 0x426 && om_kind(object) != 0x429 && om_kind(object) != 0x3eb &&
              om_kind(object) != 0x353 && om_kind(object) != 0x356 && om_kind(object) != 0x3b2 &&
              om_kind(object) != 0x427 && om_kind(object) != 0x358 && om_kind(object) != 0x35b &&
@@ -787,72 +831,122 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    unsigned slot=0;
    if(gh_game_effect_release_00306200(&bindings->effects,&object->view,7,2,&state->frontier,&slot))
     return fail(&state->frontier,state->frontier?state->frontier:0x306200);
-  }else if(om_kind(object)==0x3be){
-   unsigned slot;
-   if(gh_game_effect_release_00306200(&bindings->effects,&object->view,0,2,&state->frontier,&slot))
-    return fail(&state->frontier,state->frontier?state->frontier:0x306200);
-  }else if(weapon_destructor(om_kind(object))){
-   if(!state->weapon_effect_released){
+  } else if (om_kind(object) == 0x3bb) {
+    /* 1B8140: release group zero, stop the stored voice and clear +608.
+    * Retrying a suspended stop must not issue the release twice. */
+    const uint32_t handle608 = word(actor + 0x608);
+    const gh_object_sound_binding *sound = bindings->sound_context;
+    if (handle608 &&
+        (!sound || bindings->release_sound_slot != gh_sound_object_slot_release_002cb340 || !sound->voices))
+      return fail(&state->frontier, 0x2cbba0);
+    if (!state->weapon_effect_released) {
+      unsigned slot = 0;
+      if (gh_game_effect_release_00306200(&bindings->effects, &object->view, 0, 2, &state->frontier, &slot))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x306200);
+      state->weapon_effect_released = 1;
+    }
+    if (handle608 && gh_se_voice_stop_actor_002cbba0(sound->voices, handle608))
+      return fail(&state->frontier, 0x2cbba0);
+    put(actor + 0x608, 0);
+    /* Drop only this actor's borrowed 294898 receiver before arena reuse. */
+    for (unsigned i = 0; i < 2; i++)
+      if (init->bindings->init->enemy_rate_receivers[i] == &object->view)
+        init->bindings->init->enemy_rate_receivers[i] = NULL;
+    ((gh_om3bb_state *)init)->registered_rate = 0;
+  } else if (om_kind(object) == 0x3be) {
     unsigned slot;
-    if(gh_game_effect_release_00306200(&bindings->effects,&object->view,8,2,&state->frontier,&slot))
-     return fail(&state->frontier,state->frontier?state->frontier:0x306200);
-    state->weapon_effect_released=1;
-   }
-   /* Complete the parent's retained registration after real 1C91B0 Kill8,
+    if (gh_game_effect_release_00306200(&bindings->effects, &object->view, 0, 2, &state->frontier, &slot))
+      return fail(&state->frontier, state->frontier ? state->frontier : 0x306200);
+  } else if (weapon_destructor(om_kind(object))) {
+    if (!state->weapon_effect_released) {
+      unsigned slot;
+      if (gh_game_effect_release_00306200(&bindings->effects, &object->view, 8, 2, &state->frontier, &slot))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x306200);
+      state->weapon_effect_released = 1;
+    }
+    /* Complete the parent's retained registration after real 1C91B0 Kill8,
     * before cOm changes this model and before releasing its DAT pin. */
-   if (om_kind(object) == 0x3b8 &&
-       gh_om3b8_finish_deferred_bank(object, bindings->effects.effects, &state->frontier))
-     return fail(&state->frontier, state->frontier ? state->frontier : 0x305778);
-   if(om_kind(object)==0x3ae){
-    gh_om382_state *pod=(gh_om382_state*)init;
-    if(pod->pod_effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;
-    if(gh_om3ae_release_bank_001c921c(pod))return fail(&state->frontier,pod->frontier?pod->frontier:0x305778);
-   }
-   if(word(actor+0x68c))return fail(&state->frontier,0x1b79b0);
-  }else if(om_kind(object)==0x3b5){
-   gh_om3b5_state *parent=(gh_om3b5_state*)init;
-   if(word(actor+0x604)||word(actor+0x608))return fail(&state->frontier,0x1b57a8);
-   for(unsigned i=0;i<2;i++)if(parent->children[i]){void *same=NULL;
-    if(gh_room_object_lookup(bindings->factory->bindings.pools,parent->child_handle[i],GH_ROOM_OBJECT_OM,bindings->factory,&same)||same!=parent->children[i])return fail(&state->frontier,0x1b57a8);
-    gh_om_object *child=same;if(!child->initialization||gh_om3b5_registered_owner(&child->initialization->model,NULL)!=child||!child->runtime_created)return fail(&state->frontier,0x1b57a8);
-    child->view.bytes[0x2f4]=1;
-   }
-  }else if(om_kind(object)==0x3b6){
-   if(word(actor+0x620)||word(actor+0x624))return fail(&state->frontier,0x1fe278);
-   if(init->catapult_attack_created){if(release_hitarea(&init->catapult_attack,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);init->catapult_attack_created=0;}
-  }else if(om_kind(object)==0x34f){
-   /* 1A43B8 releases B764 (above), then optional A768, then cOm. */
-   if(word(actor+0x768))return fail(&state->frontier,0x1fe148);
-  }else if(om_kind(object)==0x35c){
-   /* 1ADBC0 calls cOm directly: +600 flags and +604/+608 borrowed arms
+    if (om_kind(object) == 0x3b8 &&
+        gh_om3b8_finish_deferred_bank(object, bindings->effects.effects, &state->frontier))
+      return fail(&state->frontier, state->frontier ? state->frontier : 0x305778);
+    if (om_kind(object) == 0x3ae) {
+      gh_om382_state *pod = (gh_om382_state *)init;
+      if (pod->pod_effects != bindings->effects.effects)
+        return GH_POOL_ARGUMENT;
+      if (gh_om3ae_release_bank_001c921c(pod))
+        return fail(&state->frontier, pod->frontier ? pod->frontier : 0x305778);
+    }
+    if (word(actor + 0x68c))
+      return fail(&state->frontier, 0x1b79b0);
+  } else if (om_kind(object) == 0x3b5) {
+    gh_om3b5_state *parent = (gh_om3b5_state *)init;
+    if (word(actor + 0x604) || word(actor + 0x608))
+      return fail(&state->frontier, 0x1b57a8);
+    for (unsigned i = 0; i < 2; i++)
+      if (parent->children[i]) {
+        void *same = NULL;
+        if (gh_room_object_lookup(bindings->factory->bindings.pools, parent->child_handle[i],
+                                  GH_ROOM_OBJECT_OM, bindings->factory, &same) ||
+            same != parent->children[i])
+          return fail(&state->frontier, 0x1b57a8);
+        gh_om_object *child = same;
+        if (!child->initialization ||
+            gh_om3b5_registered_owner(&child->initialization->model, NULL) != child ||
+            !child->runtime_created)
+          return fail(&state->frontier, 0x1b57a8);
+        child->view.bytes[0x2f4] = 1;
+      }
+  } else if (om_kind(object) == 0x3b6) {
+    if (word(actor + 0x620) || word(actor + 0x624))
+      return fail(&state->frontier, 0x1fe278);
+    if (init->catapult_attack_created) {
+      if (release_hitarea(&init->catapult_attack, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      init->catapult_attack_created = 0;
+    }
+  } else if (om_kind(object) == 0x34f) {
+    /* 1A43B8 releases B764 (above), then optional A768, then cOm. */
+    if (word(actor + 0x768))
+      return fail(&state->frontier, 0x1fe148);
+  } else if (om_kind(object) == 0x35c) {
+    /* 1ADBC0 calls cOm directly: +600 flags and +604/+608 borrowed arms
     * are not owned HitAreas and the original destructor does not delete arms. */
-  }else if(om_kind(object)==0x430||om_kind(object)==0x40c||om_kind(object)==0x41c||om_kind(object)==0x357){
-   /* The base destructor follows the already cleared embedded cloth. */
-  }else if(om_kind(object)==0x307||om_kind(object)==0x346){
-   gh_hitarea_object *box_b2,*box_a;
-   uint8_t *b2_created,*a_created;
-   if(om_kind(object)==0x307){
-    gh_om307_state *three=(gh_om307_state *)init;
-    box_b2=&three->box_b2;box_a=&three->box_a;
-    b2_created=&three->b2_created;a_created=&three->a_created;
-   }else{
-    gh_om346_state *three=(gh_om346_state *)init;
-    box_b2=&three->box_b2;box_a=&three->box_a;
-    b2_created=&three->b2_created;a_created=&three->a_created;
-   }
-   if(word(actor+0x604))return fail(&state->frontier,0x1fe278);
-   if(*b2_created){
-    if(release_hitarea(box_b2,&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);
-    *b2_created=0;
-   }
-   if(word(actor+0x608))return fail(&state->frontier,0x1fe148);
-   if(*a_created){
-    if(release_hitarea(box_a,&state->frontier))
-     return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
-    *a_created=0;
-   }
-  }else if(om_kind(object)==0x42c){if(init->geometry_state.box)return fail(&state->frontier,0x12ecf0);
+  } else if (om_kind(object) == 0x430 || om_kind(object) == 0x40c || om_kind(object) == 0x41c ||
+             om_kind(object) == 0x357) {
+    /* The base destructor follows the already cleared embedded cloth. */
+  } else if (om_kind(object) == 0x307 || om_kind(object) == 0x346) {
+    gh_hitarea_object *box_b2, *box_a;
+    uint8_t *b2_created, *a_created;
+    if (om_kind(object) == 0x307) {
+      gh_om307_state *three = (gh_om307_state *)init;
+      box_b2 = &three->box_b2;
+      box_a = &three->box_a;
+      b2_created = &three->b2_created;
+      a_created = &three->a_created;
+    } else {
+      gh_om346_state *three = (gh_om346_state *)init;
+      box_b2 = &three->box_b2;
+      box_a = &three->box_a;
+      b2_created = &three->b2_created;
+      a_created = &three->a_created;
+    }
+    if (word(actor + 0x604))
+      return fail(&state->frontier, 0x1fe278);
+    if (*b2_created) {
+      if (release_hitarea(box_b2, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe278);
+      *b2_created = 0;
+    }
+    if (word(actor + 0x608))
+      return fail(&state->frontier, 0x1fe148);
+    if (*a_created) {
+      if (release_hitarea(box_a, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      *a_created = 0;
+    }
+  } else if (om_kind(object) == 0x42c) {
+    if (init->geometry_state.box)
+      return fail(&state->frontier, 0x12ecf0);
   } else if (om_kind(object) == 0x42b || om_kind(object) == 0x421 || om_kind(object) == 0x422 ||
              om_kind(object) == 0x426 || om_kind(object) == 0x429 || om_kind(object) == 0x3b0 ||
              om_kind(object) == 0x425 || om_kind(object) == 0x353 || om_kind(object) == 0x356 ||
@@ -1172,11 +1266,13 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
        om_kind(object) != 0x40d && om_kind(object) != 0x41d && om_kind(object) != 0x424 &&
        om_kind(object) != 0x35a && om_kind(object) != 0x40c && om_kind(object) != 0x359 &&
        om_kind(object) != 0x35c && om_kind(object) != 0x371 && om_kind(object) != 0x34f &&
-       om_kind(object) != 0x363 && om_kind(object) != 0x365 && om_kind(object) != 0x37e && om_kind(object) != 0x3b8 &&
-       om_kind(object) != 0x3b0 && om_kind(object) != 0x3b1 && om_kind(object) != 0x376 &&
-       om_kind(object) != 0x382 && om_kind(object) != 0x3b4 && om_kind(object) != 0x3b5 &&
-       om_kind(object) != 0x3b2 && om_kind(object) != 0x427 && om_kind(object) != 0x3b6 && om_kind(object) != 0x3bd && om_kind(object) != 0x364 &&
-       om_kind(object) != 0x3be && !gh_om_runtime_field_item(om_kind(object))) ||
+       om_kind(object) != 0x363 && om_kind(object) != 0x365 && om_kind(object) != 0x37e &&
+       om_kind(object) != 0x3b8 && om_kind(object) != 0x3b0 && om_kind(object) != 0x3b1 &&
+       om_kind(object) != 0x376 && om_kind(object) != 0x382 && om_kind(object) != 0x3b4 &&
+       om_kind(object) != 0x3b5 && om_kind(object) != 0x3b2 && om_kind(object) != 0x427 &&
+       om_kind(object) != 0x3b6 && om_kind(object) != 0x3bb && om_kind(object) != 0x3bd &&
+       om_kind(object) != 0x364 && om_kind(object) != 0x3be &&
+       !gh_om_runtime_field_item(om_kind(object))) ||
       object->view.bytes != actor->bytes || object->view.size != actor->size ||
       word(actor->bytes + 0x214) != class_vtable(object) ||
       original != gh_om_retire_entry(om_kind(object)) ||

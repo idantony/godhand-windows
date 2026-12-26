@@ -306,6 +306,56 @@ static int r701_em25_sidestep(const gh_actor_motion *m)
   return m->blend_frames == 10 && (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3ca8) ||
                                    gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3cb0));
 }
+/* 21037C/210BEC publish EM1D's appearance1 wait C1. 20A178 has
+ * no appearance immunity: the same MD1 selector also supplies its ordinary
+ * home/walk/turn C1. Keep that issued invocation after the lethal HP debit;
+ * only the incoming check below interprets the pre-hit action selector. */
+static int r701_em2a_wait_navigation19(const gh_enemy_actor *enemy, const uint8_t *incoming)
+{
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  /* EMS retains initial203/DF1; 2082C0 exchanges only runtime564 to22A.
+   * Authenticate both identities rather than asking the EMS request for TXE. */
+  if (e->request.dependency_kind != 0x203 || e->request.dependency_flags != 1 || word(p + 0x564) != 0x22a ||
+      word(p + 0x1648) != 0x203 || word(p + 0x164c) != 1 || !gh_r701_take19_owner(&m->b) ||
+      m->b.model != &e->initialize.model.model || m->b.model->motion_owner != m || m->start_frame_bits ||
+      m->flags || !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
+    return 0;
+  unsigned row = 0;
+  const unsigned rows[] = {0x3fc, 0x404, 0x648, 0x650, 0x658, 0x660, 0x66c, 0x674, 0x67c, 0x684, 0x7b4};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); ++i) {
+    unsigned blend = rows[i] == 0x3fc ? 0 : (rows[i] == 0x67c || rows[i] == 0x684) ? 5 : 10;
+    if (m->blend_frames == blend && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, rows[i])) {
+      row = rows[i];
+      break;
+    }
+  }
+  if (!row)
+    return 0;
+  if (!incoming)
+    return 1;
+  if (incoming != p || m->step_stage || m->sequence_stage || m->sequence_pending || !m->motion.frames ||
+      !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames) ||
+      memcmp(p + 0x41c, &m->sequence_time, sizeof(m->sequence_time)))
+    return 0;
+  const unsigned state = half(p + 0x2f4), phase = p[0x2f6], variant = p[0x2f7];
+  if (state == 0x100)
+    return p[0x1650] == 1 && variant == 2 &&
+           (((phase == 1 || phase == 2) && row == 0x3fc) || (phase == 3 && row == 0x404));
+  if (state == 0x300)
+    return phase <= 3 && !variant && word(p + 0x16c4) == 6 &&
+           (row == 0x648 || row == 0x650 || row == 0x404 || row == 0x7b4);
+  if (!state)
+    return !variant && phase <= 3 && (row == 0x648 || row == 0x650);
+  if (state == 0x500 || state == 0x600 || state == 0x700)
+    return phase == 1 && !variant && row == (state == 0x500 ? 0x650u : state == 0x600 ? 0x660u : 0x658u);
+  if (state == 0x800)
+    return phase == 1 && variant <= 1 && row == (variant ? 0x684u : 0x67cu);
+  if (state == 0x900)
+    return phase == 1 && variant <= 2 && (row == 0x66c || row == 0x674);
+  return 0;
+}
 static int gh_stage7_native19_receiver(const gh_enemy_actor *enemy)
 {
   if (!enemy || enemy->stage != 13 || !enemy->entry.b.work || !enemy->entry.b.init)
@@ -322,6 +372,8 @@ static int gh_stage7_native19_receiver(const gh_enemy_actor *enemy)
       enemy->timers.room_weapon_handle || enemy->timers.room_weapon_factory ||
       enemy->timers.room_weapon_stage || enemy->timers.room_weapon_drop_stage)
     return 0;
+  if (r701_em2a_wait_navigation19(enemy, NULL))
+    return 1;
   /* 210FD8 leaves the EM25 wait pair bound until attack entry. */
   if (e->request.dependency_kind == 0x225)
     /*21BC74 publishes any of its four authored attack rows. Reuse the
@@ -834,6 +886,8 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
   if (r805_melee19_receiver(enemy))
     return r805_pre_hit_motion(m, p);
   if (gh_stage7_native19_receiver(enemy)) {
+    if (r701_em2a_wait_navigation19(enemy, p))
+      return 1;
     if (enemy->entry.request.dependency_kind == 0x225) {
       unsigned prior = word(p + 0x2f4);
       if (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)

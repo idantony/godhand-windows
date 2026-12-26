@@ -73,9 +73,39 @@ static int r704_float_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
          !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
 }
 
+/*4353DC[265-202] ->213288. Authenticate the retained own C1 before
+ * replacing it and retain that invocation through the chooser/root tail. */
+static int r704_walk05_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      s->pending_ai_pc != 0x2130c8 || !gh_enemy_r704_model(s->runtime.motion->b.model) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
+      p[0x17c3] || p[0x2f7] || word(p + 0x744) || word(p + 0x6ec) || word(p + 0x6f0) ||
+      s->enemy->timers.held || s->enemy->timers.loose || s->enemy->timers.room_weapon_handle ||
+      s->enemy->timers.room_weapon_factory || s->enemy->timers.room_weapon_stage)
+    return 0;
+  const int in_state = half(p + 0x2f4) == 0x500 && p[0x2f6] <= 1;
+  const int tail = s->substate67_stage >= 5 && s->substate67_stage <= 32;
+  const int choosing = s->substate67_stage >= 187 && s->substate67_stage <= 191;
+  if (!in_state && !tail && !choosing)
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (in_state && !p[0x2f6] && c->active && !c->complete)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x3734,
+                                                      0x3738, 0, 10, 0, 1) ||
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x3734,
+                                                      0x373c, 0, 10, 0, 1);
+  if (!registered_motion_invocation(s, 0, 10, 0, 1, 1))
+    return 0;
+  return r704_bound_approach(s) || (in_state && !p[0x2f6] && bound_recovery_row(s, 0x3724));
+}
+
 /* The issued2138A0 approach pair remains the caller of262AA8/2705D8. */
 static int r704_approach_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if (s && s->pending_ai_pc==0x2130c8 && s->substate67_stage>=187 &&
+      s->substate67_stage<=191 && r704_walk05_owner(s,p) && r704_bound_approach(s)) return 1;
   if (!s || !p || !s->runtime.motion || !s->runtime.entry || s->pending_ai_pc != 0x213710 ||
       (s->substate67_stage != 78 && s->substate67_stage != 79) ||
       (half(p + 0x2f4) != 0x600 &&

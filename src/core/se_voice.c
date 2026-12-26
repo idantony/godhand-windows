@@ -1,3 +1,4 @@
+#include "game_actor_motion_r303_em78_wait.h"
 /* Recovered MC origin SE slice; upstream eaae18d0dfab1f9a0df276ae5ca1581ad326faf3
  * MIT LICENSE.upstream. Actual ELF and user's snddrv.irx evidence:
  * analysis/se-voice-semantics.json. Native DSP adaptation is explicit. */
@@ -4342,11 +4343,24 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
      }
      return 0;
    }
-   return w(model->root.bytes + 0x2f4) == 0x10600 && m->blend_frames == 10 && !m->flags &&
-          gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) && origin->resource == r &&
-          origin->resource_bytes == e->resource.file_extent &&
-          origin->sequence_offset == m->sequence_offset && m->motion.offset == w(r + 0x3734) &&
-          (m->sequence_offset == w(r + 0x3738) || m->sequence_offset == w(r + 0x373c));
+   /* Original213298 publishes3734 for creep0500 as well as walk0600.
+    * Both authored3738/373C SEQs issue CORE-AA at14/38/59/79; 2C85BC
+    * resolves each to this owner's local11. Retain the existing finite
+    * boss-step descriptor/PCM, pitch, playback and retirement consumers. */
+   const uint32_t state = w(p + 0x2f4);
+   const size_t n = e->resource.file_extent, seq = m->sequence_offset;
+   if ((state != 0x10500u && state != 0x10600u) || p[0x17c3] || m->blend_frames != 10 || m->flags ||
+       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || origin->source_bank || origin->bank != 1 ||
+       origin->program != 0x11 || origin->source_flags || origin->variations || origin->resource != r ||
+       origin->resource_bytes != n || n < 0x3740 || origin->sequence_offset != seq ||
+       m->motion.offset != w(r + 0x3734) || (seq != w(r + 0x3738) && seq != w(r + 0x373c)) || seq > n ||
+       n - seq < 80 || memcmp(r + seq, "SEQ", 4) || h(r + seq + 12) != 32 || h(r + seq + 14) != 4 ||
+       origin->record_index >= 4)
+     return 0;
+   static const uint8_t frames[4] = {14, 38, 59, 79};
+   const uint8_t literal[12] = {frames[origin->record_index], 0, 0xaa};
+   const uint8_t *record = r + seq + 32 + 12 * origin->record_index;
+   return !memcmp(record, literal, 12) && !memcmp(m->pending_sound.sequence_record, record, 12);
  }
  const gh_late_boss *b=gh_late_boss_placement(&e->request,model->work->room);
  /* 211C08 uses the same EM64 walk pair while turning to face Gene.
@@ -5287,6 +5301,7 @@ static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, u
   return !memcmp(seq, "SEQ", 4) && seq[0x1a] == 1 && h(seq + 0xc) == 0x20 && h(seq + 0xe) == count &&
          !memcmp(m->pending_sound.sequence_record, row, 12) && !memcmp(row, expected, 12);
 }
+#include "se_voice_r303_em78_wait.inc"
 /* EM60 original30BC/30C0: five literal records; positive bank is the
  * owner's resolved local SES, including CORE-AA ->local10. */
 static int em60_heavy22_voice_birth(const struct voice *v, const gh_sequence_sound_proof *o)
@@ -5432,6 +5447,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if(r204_md0_recovery_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r204_md0_recovery_voice(v,origin,sample->data);
+  if(r303_em78_wait_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r303_em78_wait_voice(v,origin,sample->data);
   if (r501_em17_wait_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r501_em17_wait_voice(v, origin, sample->data);
@@ -5989,6 +6007,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
        (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model && v->model->work &&
        v->model->root.bytes && v->model->root.size >= 0x568 &&
        (r504_em60_melee15_voice(v,origin,NULL) || r202_step || r202_run_step || boss_step || r508_arrival_local_step(v, origin) ||
+        r303_em78_wait_voice(v, origin, NULL) ||
         r701_family_grab_voice(v, origin, NULL) ||
         r702_em01_family_voice(v, origin, NULL) || r702_em25_melee_voice(v, origin, NULL) ||
         r702_em24_melee_voice(v, origin, NULL) || r702_md2_melee_voice(v, origin, NULL) ||
@@ -11459,6 +11478,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r600_reinforcement_jump_voice(v, origin, NULL) || r605_em11_attack_voice(v, origin, NULL) ||
       r701_em26_attack_voice(v, origin, NULL) || r805_attack_voice(v, origin, NULL) ||
       r804_hold54_voice(v, origin, NULL) || r804_player17_pcm_voice(v, origin, NULL) ||
+      r303_em78_wait_voice(v,origin,NULL) ||
       v->registered_em60_heavy22 ||
       v->registered_r204_3b7_room_cue ||
       r204_3b7_jump75_voice(v,origin,NULL) ||

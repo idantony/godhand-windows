@@ -38,6 +38,21 @@ static inline int gh_em65_lender(const gh_enemy_entry *e, const gh_boot_work *wo
 static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                            size_t candidate, uint32_t start, unsigned blend, uint16_t flags)
 {
+  /*2133D0: fixed3734, normal3738 / distance-and-MT selected373C. */
+  if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && blend == 10 && !flags &&
+      !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+      !b->borrowed_resource_pools && !b->borrowed_resource_snapshot_known) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    uint16_t state;
+    uint32_t pair[3];
+    memcpy(&state, p + 0x2f4, 2);
+    memcpy(pair, e->resource.bytes + 0x3734, sizeof(pair));
+    if (state == 0x500 && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && b->resource == e->resource.bytes &&
+        b->resource_bytes == e->resource.file_extent && motion == pair[0] &&
+        (candidate == pair[1] || candidate == pair[2]))
+      return 1;
+  }
   /*21E3A0 shares21F658's own-resource release1/blend10 invocation. */
   if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && blend == 10 && !flags &&
       !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
