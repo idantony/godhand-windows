@@ -5,6 +5,44 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="tower-exit"></a>
+## R700 tower encounter and lift / R700 塔楼战与升降出口
+
+Two CPU replays on `58657f4b` used the original R700 progression. The
+player attacked the first tower, fought EM76 after EV7B, attacked the
+second tower and pressed Circle at Area 13. The lift took the player into
+R702. Both runs continued through R703, R701 and R704, reached the ending,
+and entered R100 at tick 64,425. The comparison ends at tick 68,000.
+Neither run opened the optional reward chest.
+
+在 `58657f4b` 上，两次无画面回放都按原流程通过 R700。玩家攻击第一座塔，
+在 EV7B 过场后击倒首领 EM76，再攻击第二座塔，到 13 号区域按圆圈键乘升降装置
+进入 R702。两次回放均经过 R703、R701、R704 和结局，在第 64,425 帧回到 R100，
+对比截至第 68,000 帧。这两次都没有开可选的奖励宝箱。
+
+| Check / 检查 | Result per run / 每次结果 |
+| --- | --- |
+| Matching scheduler, roster and individual enemy records / 一致的调度、敌人列表和单体记录 | 68,000 / 67,351 / 132,024 |
+| Room visits and successful interactions / 进房与成功交互 | 81 / 31 |
+| Positive-to-zero HP transitions, including repeat visits / 血量归零，含重复进房 | 65 |
+| Direct progression flag edits and tower shortcuts / 直接改写进度标记与跳过塔楼战 | 0 / 0 |
+| Matched sound-exit polls / 匹配的离场声音轮询 | 808 / 808 |
+
+The harness reduced each tower and EM76 to 1 HP, used scripted input,
+positioning, AI holds, player protection and 28 room resets. It also used
+ship setup, disabled trigger volumes and mechanical arms, skipped six
+EM08 sound requests and requested event and credit skips. The sound-exit
+schedule was shared. This comparison covers simulation records only.
+Full-health combat, normal progression and continuous Windows picture and
+sound still need testing. Separately, 587 native tests, 12 Windows build
+targets and 170 porting skill tests passed.
+
+测试脚本把两座塔和首领的血量分别降到 1，使用预设输入、位置调整、敌人行动限制、
+玩家保护和 28 次房间重置。测试还调整了船战初始状态，关闭部分触发区域和机械臂，
+跳过 6 次 EM08 音效请求，并请求跳过部分过场和片尾。两次回放共用离场声音轮询
+时间表。对比仅覆盖逻辑记录。完整血量战斗、正常推进和 Windows 连续画面与声音
+仍需验证。另有 587 项原生测试、12 个 Windows 构建目标和 170 项移植技能测试通过。
+
 <a id="native-flags"></a>
 ## Room progression without direct flag edits / 取消直接改写房间进度标记
 

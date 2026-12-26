@@ -1,5 +1,31 @@
 # Replay verification
 
+## Shorten the path to a reproducible failure
+
+When the nearest room restore changes the selected enemy or random draw,
+move the checkpoint one room or one encounter earlier. Compare the actor
+identity, action, input, draw, failure location and next state. A local
+reproduction need only cover the fault. Keep the continuous run as the
+acceptance check. On a long replay extended from a short one, check that
+the separate controller poll during title reset still has an input row.
+Log any timing adjustments. A normal frame input cannot stand in for an
+extra poll.
+
+For God Hand, run `python -B scripts/summarize-effect-references.py trace.log`
+when an actor cannot retire. It groups references in one pass. Repeated
+observations can describe the same object. An emitter slot may already
+belong to another generation. Check the child’s saved creator and resource
+generation at birth, then its links, target, list ownership and model use
+at retirement. Release only references that the original standalone effect
+no longer reads. Bind typed effect storage after the first live emitter
+exists and verify that the last release clears its allocation mask.
+
+Keep allocated resource size and original file extent separate. Motion
+calls can retain the allocation while sequence bounds end at the file
+extent. Include a case with padding. Start sequence tests at the original
+first update so the initial playback speed and sound window are set before
+the cue.
+
 ## Compare a restored room with continuous play
 
 Record the last point before room construction and the first active

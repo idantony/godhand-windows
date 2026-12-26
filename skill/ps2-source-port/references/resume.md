@@ -1,5 +1,25 @@
 # God Hand — active native source-port checkpoint
 
+## Tower encounter and lift, replay source 58657f4b
+
+Two 68,000-tick assisted CPU replays from R200 reached the ending and
+entered R100 at tick 64,425. All 81 visits and 31 callbacks matched.
+Direct room flag writes and the R700 shortcut are gone from these runs.
+The R700 towers and EM76 were reduced to 1 HP. The player used Area 13
+after both towers. Keep the reward chest variant separate. The chest
+changes later enemy choices in R701. Compare the earlier R700 checkpoint
+if restoring R701 selects a different actor or transformation draw.
+
+The runs still used 28 room resets, positioning, AI holds, player
+protection, encounter setup and event skips. Both matched 808 scheduled
+sound-exit polls. Windows targets built, but continuous rendering, audio
+and ordinary combat are open. A longer development run encountered an
+OM307 hit in the next R100 fight. Do not count later ticks as verified.
+
+See `references/replay-verification.md` for handling stale particle references
+and `scripts/summarize-encounters.py` for separate tower controls and inputs.
+A Square or Circle request does not prove a hit or completed door transition.
+
 ## Four remaining flag edits, replay source 2ce22169
 
 Two 58,300-tick CPU runs reached R100 after the ending. Both had 81 visits,

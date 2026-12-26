@@ -2,6 +2,149 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-26",
+    "native_receipt_created_utc": "2026-12-26T09:30:57.343335+00:00",
+    "full_verification_source": "58657f4beed722e009f6a0e0464f37f1585fd3b4",
+    "replay_source": "58657f4beed722e009f6a0e0464f37f1585fd3b4",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two assisted CPU replays through the R700 tower encounter and lift. Scheduler, roster and enemy records matched. Both used the same recorded sound-exit schedule. Ordinary play, audio output and continuous Windows rendering remain unverified.",
+    "assisted_route": {
+      "start": "R200",
+      "final_room": "R100",
+      "runs": 2,
+      "ticks": 68000,
+      "final_frontier": "00000000",
+      "presentation": "CPU only",
+      "matching_room_visits": 81,
+      "frame_exact": false,
+      "premarked_room_rows": 0,
+      "door_callbacks": 31,
+      "rejected_or_missing_door_callbacks": [],
+      "direct_jumps": [],
+      "bypassed_modules": [],
+      "room_flag_writes": 0,
+      "flag_rooms": [],
+      "forced_reinforcement_clears": [],
+      "consecutive_zero_hp": 65,
+      "room_resets": 28,
+      "cannon": {
+        "fire_requests": 17,
+        "hits": 15,
+        "award": 2500
+      },
+      "r600_zero_hp_by_wave": [
+        6,
+        4
+      ],
+      "r600_enemy_hp_edits": 10,
+      "boss_hp_reductions_by_run": [
+        [
+          {
+            "room": "R605",
+            "before": 1660,
+            "applied": 1,
+            "observed_tick": 41889,
+            "zero_tick": 41941
+          },
+          {
+            "room": "R703",
+            "before": 4000,
+            "applied": 1,
+            "observed_tick": 49332,
+            "zero_tick": 49838
+          },
+          {
+            "room": "R704",
+            "before": 4414,
+            "applied": 1,
+            "observed_tick": 53182,
+            "zero_tick": 53398
+          },
+          {
+            "room": "R804",
+            "before": 2732,
+            "applied": 1,
+            "observed_tick": 54803,
+            "zero_tick": 55184
+          }
+        ],
+        [
+          {
+            "room": "R605",
+            "before": 1660,
+            "applied": 1,
+            "observed_tick": 41889,
+            "zero_tick": 41941
+          },
+          {
+            "room": "R703",
+            "before": 4000,
+            "applied": 1,
+            "observed_tick": 49332,
+            "zero_tick": 49838
+          },
+          {
+            "room": "R704",
+            "before": 4414,
+            "applied": 1,
+            "observed_tick": 53182,
+            "zero_tick": 53398
+          },
+          {
+            "room": "R804",
+            "before": 2732,
+            "applied": 1,
+            "observed_tick": 54803,
+            "zero_tick": 55184
+          }
+        ]
+      ],
+      "matching_scheduler_records": 68000,
+      "matching_enemy_roster_records": 67351,
+      "audio_exit_prefixes": [
+        808,
+        808
+      ],
+      "additional_observed_sound_waits": [
+        0,
+        0
+      ],
+      "legacy_control_markers": {
+        "LAB_CLEAR_802": 0,
+        "LAB_FACTORY_BOSS_CLEAR": 0,
+        "LAB_FACTORY_LAMPS": 0,
+        "LAB_SHORT_700": 0,
+        "LAB_SKIP_REQUEST": 4,
+        "LAB_SKIP_STAFF": 1
+      },
+      "assistance": "Checkpoint, scripted input and positioning, health edits, player protection, ship setup, timing controls, AI holds, room resets, disabled trigger volumes and mechanical arms, six skipped EM08 sound requests, event and credits skip requests. HP transitions can include repeated visits.",
+      "matching_enemy_state_records": 132024,
+      "r700": {
+        "tower_hp_edits": 2,
+        "tower_hp_applied": 1,
+        "boss_hp_before": 2500,
+        "boss_hp_applied": 1,
+        "exit_area": 13,
+        "exit_button": "Circle",
+        "next_room": "R702",
+        "opened_reward_chest": false
+      },
+      "return_to_r100_tick": 64425
+    },
+    "focused_checks": {
+      "skill_tests_passed": 170
+    }
+  },
+  "milestone_bd7a2a14": {
+    "date": "2026-12-26",
     "native_receipt_created_utc": "2026-12-26T06:59:53.451163+00:00",
     "full_verification_source": "bd7a2a14f37d4f3b66cb3a5d78ef2522a825b816",
     "replay_source": "bd7a2a14f37d4f3b66cb3a5d78ef2522a825b816",

@@ -430,6 +430,7 @@ class PrivateAssistanceChecks:
             "r600_wave2_sweep_gates", "effect_skip_controls", "ambient_skip_controls",
             "event_effect_cut_observations", "legacy_combat_bypass_controls",
             "legacy_lamp_bypass_controls", "legacy_route_bypass_requests",
+            "r700_tower_hp_controls", "r700_tower_inputs", "r700_exit_inputs",
             "event_skip_requests", "staff_skip_requests", "unclassified_private_assistance")}
         self.r600_holds = {}
         self.last_native_room, self.last_native_tick = None, None
@@ -466,6 +467,19 @@ class PrivateAssistanceChecks:
             if stamp not in R600_REINFORCEMENT_STAMPS:
                 raise ValueError(f"invalid R600 reinforcement stamp on line {number}")
             return stamp
+        # Record script actions independently of damage or a completed room change.
+        if line.startswith(b"QA_R700_REAL_TOWER_HP1"):
+            m = match(rb"QA_R700_REAL_TOWER_HP1 clock=(\d+) selected=(\d+) handle=(\d+) D98=1 fake=([01]) position=\S+")
+            return emit("r700_tower_hp_controls", room="R700", clock=bounded(m[1]), tower=bounded(m[2]),
+                        handle=bounded(m[3], low=1), applied=1, fake=bool(int(m[4])))
+        if line.startswith(b"QA_R700_REAL_TOWER_SQUARE"):
+            m = match(rb"QA_R700_REAL_TOWER_SQUARE clock=(\d+) target=(\d+) handle=(\d+) D98=(\d+) state=([0-9a-fA-F]{8}) xyz=\S+")
+            return emit("r700_tower_inputs", room="R700", clock=bounded(m[1]), tower=bounded(m[2]),
+                        handle=bounded(m[3], low=1), button="Square", hp=bounded(m[4]), state=int(m[5], 16))
+        if line.startswith(b"QA_R700_SECOND_TOWER_AREA13_CIRCLE"):
+            m = match(rb"QA_R700_SECOND_TOWER_AREA13_CIRCLE clock=(\d+) handle=(\d+) previous=(\d+) flags=([0-9a-fA-F]{8}) work=([0-9a-fA-F]{8}) xyz=\S+")
+            return emit("r700_exit_inputs", room="R700", clock=bounded(m[1]), handle=bounded(m[2], low=1),
+                        previous=bounded(m[3]), button="Circle", flags=int(m[4], 16), work=int(m[5], 16))
         if line.startswith(b"QA_R600_WAVE2_NATIVE_LANDED"):
             m = match(rb"QA_R600_WAVE2_NATIVE_LANDED room=600 stamp=(\d+) dependency=([0-9a-fA-F]{1,8}) state=([0-9a-fA-F]{8}) motion=(\d+) sequence=(\d+)")
             stamp, dep, state = bounded(m[1], 30, 27), int(m[2], 16), int(m[3], 16)
