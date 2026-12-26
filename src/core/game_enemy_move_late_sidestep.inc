@@ -73,11 +73,19 @@ static int r700_native09_entry(const gh_enemy202_move *s, const uint8_t *p)
       r700_native09_call(s, p));
 }
 /*2147D0/435D60: EM60 selects3058/3060; EM64 both sides326C. */
+/* 435D60[256-202] enters 2148A4. The two unarmed rows use
+ * the same 214BD8 call as the other late-game sidesteps. */
+static int late_boss_sidestep_profile(const gh_enemy202_move *s, const gh_late_boss *b)
+{
+  return b && (b->dependency == 0x260 || b->dependency == 0x264 ||
+               (b->dependency == 0x256 && s->runtime.entry->b.work->room == 0x806 &&
+                gh_r406_ranged_binding(&s->runtime.motion->b)));
+}
 static int late_boss_sidestep_call(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(r700_native09_call(s,p)||r804_sidestep_native_call(s,p))return 1;
  const gh_late_boss*b=late_boss_choice_family(s,p);
- return b&&(b->dependency==0x260||b->dependency==0x264)&&
+ return late_boss_sidestep_profile(s,b)&&
   completed_registered_motion_call(s,0,10,0)&&
   (bound_recovery_row(s,gh_enemy_sidestep_row(b->dependency,0,0))||
    bound_recovery_row(s,gh_enemy_sidestep_row(b->dependency,1,0)));
@@ -86,7 +94,7 @@ static int late_boss_sidestep_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  if(r700_native09_entry(s,p)||r804_sidestep_native_entry(s,p))return 1;
  const gh_late_boss*b=late_boss_choice_family(s,p);
- if(!b||(b->dependency!=0x260&&b->dependency!=0x264)||s->pending_ai_pc!=0x2147d0||p[0x2f7]>2)return 0;
+ if(!late_boss_sidestep_profile(s,b)||s->pending_ai_pc!=0x2147d0||p[0x2f7]>2)return 0;
  const gh_actor_motion_call*c=&s->substate67_motion;
  if(half(p+0x2f4)==0x900&&!p[0x2f6]){
   if(c->active&&!c->complete)return s->substate67_stage==103&&
@@ -95,7 +103,7 @@ static int late_boss_sidestep_owner(const gh_enemy202_move*s,const uint8_t*p)
    (s->reaction_resource_offset==gh_enemy_sidestep_row(b->dependency,0,0)||
     s->reaction_resource_offset==gh_enemy_sidestep_row(b->dependency,1,0));
   return late_boss_approach_call(s,p)||(completed_registered_motion_call(s,0,10,0)&&
-   (bound_recovery_row(s,b->first)||bound_recovery_row(s,b->first+8)));
+   (bound_recovery_row(s,b->first)||bound_recovery_row(s,b->dependency==0x256?0x25dc:b->first+8)));
  }
  return ((half(p+0x2f4)==0x900&&p[0x2f6]==1)||
    (s->substate67_stage>=106&&s->substate67_stage<=109))&&late_boss_sidestep_call(s,p);

@@ -56,14 +56,36 @@ static inline int gh_r700_em0f_throw_binding(const gh_actor_motion_bindings *b)
   }
   return 1;
 }
-/*22AE20/22B3EC's issued release0 call remains the same receiver
+/*22AE20/22B3EC's issued release1 call remains the same receiver
  *after20A178 replaces34/36 with0301, until24C0F0 releases both hands. */
+/* 22AE18 and 22B40C use start0/blend3, original276468 mirror.
+ * 2A8578 raw t1=0 invokes2A84A8 before binding (typed release1). */
+static inline int gh_r700_em0f_throw_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r700_em0f_throw_binding(b) || start || blend != 3)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned action = ((unsigned)p[0x2f4] | (unsigned)p[0x2f5] << 8);
+  unsigned row;
+  if (action == 0x3400 && !p[0x2f6] && p[0x2f7] <= 1)
+    row = p[0x2f7] ? 0xdd0 : 0xdc4;
+  else if (action == 0x3600 && !(p[0x2f6] & 1u) && p[0x2f6] <= 4 && !p[0x2f7])
+    row = 0xddc + 4u * p[0x2f6];
+  else
+    return 0;
+  return mot == gh_r702_word(b->resource + row) &&
+         (seq == gh_r702_word(b->resource + row + 4) ||
+          (row == 0xdc4 && seq == gh_r702_word(b->resource + row + 8)));
+}
 static inline unsigned gh_r700_em0f_throw_issued_call(const gh_actor_motion *m)
 {
   if (!m || !gh_r700_em0f_throw_binding(&m->b) || m->b.model->motion_owner != m || !m->bound ||
       !m->complete || !m->sequence_valid || m->start_frame_bits || m->blend_frames != 3 ||
       m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
-      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 0, 0))
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
   static const unsigned rows[] = {0xdc4, 0xdd0, 0xddc, 0xde4, 0xdec};
   for (unsigned i = 0; i < 5; i++)

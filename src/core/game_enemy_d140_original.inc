@@ -181,7 +181,9 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
          *thresholds5/4/3/3/2. Keep other established domains unchanged. */
         const int em24 = domain == COUNTER_ORDINARY && rank >= 1 && rank <= 5 &&
                          gh_r700_em24_recovery_binding(&enemy->motion.motion.b);
-        if ((!em24 && rank != (domain == COUNTER_MD2_FRONT ? 2u : 1u)) || !body || body->size > 0x70 ||
+        const int em56 = domain == COUNTER_ORDINARY && rank >= 1 && rank <= 5 &&
+                          em56_counter_source(&enemy->entry.initialize.model.model);
+        if ((!em24 && !em56 && rank != (domain == COUNTER_MD2_FRONT ? 2u : 1u)) || !body || body->size > 0x70 ||
             call->counter.owner || call->counter.phase ||
             (domain == COUNTER_ORDINARY && !ordinary_counter_model(&enemy->entry.initialize.model.model)) ||
             enemy->entry.b.init->random.index > 624)

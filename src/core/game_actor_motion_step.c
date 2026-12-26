@@ -347,6 +347,12 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
      return admitted | 8u;
  }
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
+ /* 24C3C8 and 24DA80 raise root bit 8 for a paid EM56 front hit. */
+ if ((rd(p + 0x2f4) == 0x10001u || rd(p + 0x2f4) == 0x10101u) &&
+     gh_em56_front_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,
+                              s->blend_frames, s->flags) &&
+     gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 2, 1, 0))
+   return admitted | 8u;
  /*25EC50 sets434:8 before sampling the real25EA24 standing C1.
   *This death came from239184's certified escape, not a Take19 ledger. */
  if (rd(p + 0x2f4) == 0x10002u && gh_r704_hold_death_binding(&s->b) && gh_r704_hold_bound(s, 0x3988) &&

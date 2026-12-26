@@ -10,6 +10,19 @@ static int registered_devil_resource(const gh_enemy202_move *s)
     !m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
     !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known;
 }
+/* 43DBC0/C4/C8 and43E130/134/138 share the original EM20
+ * front-reaction leaves for220/221/222. The issued resource belongs
+ * to the transformed child, independently of the interrupted action. */
+static int registered_devil_reaction_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !p || !registered_devil_resource(s))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const unsigned dep = e->request.dependency_kind;
+  return dep >= 0x220 && dep <= 0x222 && e->object.view.bytes == p && e->request.object_kind == 0x220 &&
+         half(p + 0x2fe) == 0x220 && e->request.entry_number == 0xff && half(p + 0x640) == 0xff &&
+         word(p + 0x564) == dep && p[0x17c3] <= 1;
+}
 static int registered_devil_rear_pair(const gh_enemy202_move *s,const uint8_t *p)
 {
     return registered_devil_resource(s)&&s->runtime.entry->object.view.bytes==p&&

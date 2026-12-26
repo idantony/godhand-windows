@@ -346,6 +346,25 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         gh_enemy_timers_weapon_kind(&enemy->timers)==0x363&&
         gh_actor_motion_registered_md0_wave_counter(&motion->b));
     const int registered_counter=boss||em00||card||armed;
+    const int em56 = gh_em56_counter70_resource(&motion->b) && registered_own_motion_resource(s) &&
+                     !invalid_registered_motion_witness(s) && s->runtime.entry == &enemy->entry &&
+                     s->runtime.motion == motion && s->runtime.timers == &enemy->timers && positive_hp(p) &&
+                     !enemy->timers.held && !enemy->timers.loose && !room_pickup_pending(&enemy->timers) &&
+                     (word(p + 0x16d4) & 0x04001000u) == 0x04001000u;
+    if (em56) {
+      const unsigned stage = s->substate67_stage;
+      const int prior = (stage == 0 || stage == OPEN || stage == BIND) && half(p + 0x2f4) == 0x7000 &&
+                        !p[0x2f6] && p[0x2f7] <= 1 && word(p + 0x17ac) == half(p + 0x54a) &&
+                        (word(p + 0x17b4) == 3 || word(p + 0x17b4) == 6) && gh_late_square_call(motion);
+      const unsigned row = s->reaction_resource_offset;
+      const int candidate = row == 0x27d8 || row == 0x27e0 || row == 0x27e8 || row == 0x2ac8;
+      const int pending =
+          stage == BIND && candidate && s->substate67_motion.active &&
+          gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, motion, row,
+                                                     row + 4, row == 0x2ac8 ? 0 : 0x40000000u, 2, 0, 1);
+      if (!prior && !pending && !gh_em56_counter70_clip(motion))
+        return stop(s, 0x23e6b0, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.
      * 43B730[202-200] selects the same 23EE04 level-dependent exit. */
     const int released=released_em02_action(s,p,0x7000,0x3ac,0x40000000u,2);
@@ -369,7 +388,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
             (!completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])||!bound_recovery_row(s,0x3ac))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released&&!fixed)||p[0x2f7]||
+    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released&&!fixed&&!em56)||(!em56&&p[0x2f7])||
        word(p+0x6ec)||(!armed&&!(attached&&fixed)&&gh_enemy_timers_weapon_kind(&enemy->timers)))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(registered_counter){
@@ -412,6 +431,18 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
                 put(p+0x54c,0x41200000u);
             }
         }
+        if (em56) {
+          stamp19_attack_parameters(p, 20, 3, 0x44);
+          if (p[0x2f7] || heat_category(s) < 2) {
+            uint32_t draw;
+            if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+              return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+            s->reaction_resource_offset = 0x27d8u + 8u * (draw % 3u);
+          } else {
+            s->reaction_resource_offset = 0x2ac8;
+            put(p + 0x54c, 0x41200000u);
+          }
+        }
         s->substate67_stage=BIND;
     }
     if(s->substate67_stage==BIND){
@@ -433,7 +464,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
                 return stop(s,0x23eca4,GH_ACTOR_MOTION_BOUNDS);
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
-                0x40000000u,2,p[0x17c3]?2:0,1);
+                em56&&row==0x2ac8?0:0x40000000u,2,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -470,7 +501,9 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
             if(!position(actor,origin)||!isfinite(rate)||!isfinite(work_rate)||
                 !set_round(&env,FE_TOWARDZERO))
                 return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-            const float cap=mul(mul(rate,number(0x3ec90fdb)),work_rate);
+            /*23ED84..98 passes only actor rate times pi/8. */
+            const float cap=em56?mul(rate,number(0x3ec90fdb)):
+                mul(mul(rate,number(0x3ec90fdb)),work_rate);
             const gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
                 origin,target,yaw,cap,&delta,&pc);
             float next=status?yaw:add(yaw,delta);
@@ -488,6 +521,16 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
             *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->substate67_stage=ended||(half(p+0x3ac)&0x10u)?FINISH:ROTATE;
+    }
+    if (s->substate67_stage == FINISH && em56) {
+      uint32_t draw;
+      if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      put_half(p + 0x17ca, 30);
+      put(p + 0x16dc, 0);
+      enemy_decision(p, 0, (draw & 1u) ? 0x16 : 0x0a, (draw & 1u) ? 0 : 1);
+      s->substate67_stage = 5;
+      return advance_state0_tail(s, p);
     }
     if(s->substate67_stage==FINISH){
         /* 43B780/784 both dispatch to the 23EE04 rank test. */

@@ -9,6 +9,7 @@
 #include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_late_take.h"
+#include "game_actor_motion_r806_counter70.h"
 #include "game_actor_motion_r700_em24_getup.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r700_em0f_reverse44.h"
@@ -1521,6 +1522,7 @@ static int r302_walk05_return(const gh_enemy202_move*,const uint8_t*);
 static int registered_r302_em52_attack_pair(const gh_enemy202_move *,const uint8_t *);
 static int r400_strike_pair(const gh_enemy202_move *,const uint8_t *);
 static int r302_square_reaction(const gh_enemy202_move *,const uint8_t *);
+static int em56_front_reaction(const gh_enemy202_move *,const uint8_t *);
 static int registered_boss_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_boss_reaction_owner(const gh_enemy202_move *,const uint8_t *);
 
@@ -5040,6 +5042,7 @@ static unsigned r600_reinforcement_walk_row(const gh_enemy202_move *,const uint8
 static int r701_walk_return_owner(const gh_enemy202_move *,const uint8_t *);
 static int r700_em0f_reverse44_return(const gh_enemy202_move *,const uint8_t *);
 static int r700_em0f_reverse44_handoff(const gh_enemy202_move *,const uint8_t *);
+static int r700_wave_terminal_predecessor(const gh_enemy202_move *,const uint8_t *);
 static int r601_shield93_choose_return(const gh_enemy202_move *,const uint8_t *);
 static int r805_arrival_choose_return(const gh_enemy202_move *,const uint8_t *);
 static int mixed_app35_choose_return(const gh_enemy202_move *,const uint8_t *);
@@ -8590,6 +8593,45 @@ static int r700_wave_idle_predecessor(const gh_enemy202_move *s,const uint8_t *p
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending && completed_interval_sample(s->runtime.motion, p, 0);
 }
+/* 2705D8/262AA8 replace the destination, not the released C1.
+ * Describe the original source invocation once for all fresh successors.
+ * D08 loops: 157C18 wraps +430 but retains the pre-wrap SEQ sample. */
+static int r700_wave_terminal_predecessor(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !s->runtime.motion || !s->runtime.timers || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r700_wave_walk_binding(&s->runtime.motion->b) ||
+      p[0x17c3] > 1 || !registered_stage6_owner_mirror(s, p, p[0x17c3]) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p))
+    return 0;
+  if (r700_em0f_reverse44_handoff(s, p))
+    return 1;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned mirror = 2u * p[0x17c3], dep = word(p + 0x564);
+  if (dep != 0x20f && dep != 0x226)
+    return 0;
+  const uint32_t start = m->start_frame_bits;
+  int issued =
+      gh_r700_em0f_throw_issued_call(m) ||
+      ((!start || start == 0x40c00000u) && completed_registered_motion_call(s, start, 3, 0x40u | mirror) &&
+       bound_recovery_row(s, 0xd08));
+  /* 214298's four own turn rows retain blend5; 21A538's real20F
+   * DB0 pair retains blend10, including its original hot SEQ. */
+  issued |= completed_registered_motion_call(s, 0, 5, mirror) &&
+            (bound_recovery_row(s, 0xd28) || bound_recovery_row(s, 0xd40) || bound_recovery_row(s, 0xd48) ||
+             bound_recovery_row(s, 0xd50));
+  issued |= dep == 0x20f && completed_registered_motion_call(s, 0, 10, mirror) &&
+            m->motion.offset == word(m->b.resource + 0xdb0) &&
+            (m->sequence_offset == word(m->b.resource + 0xdb4) ||
+             m->sequence_offset == word(m->b.resource + 0xdb8));
+  if (!issued || !m->motion.frames)
+    return 0;
+  if (r702_issued_attack_ended_sample(m, p))
+    return 1;
+  uint16_t count = 0, observed = 0;
+  return p[0x436] == 1 && stride_wrapped(m, p, m->motion.frames) &&
+         gh_twin_sample_intervals(m, p, 1, &count, &observed) && completed_interval_sample(m, p, count);
+}
 static int r700_wave_idle_call(const gh_enemy202_move *s, const uint8_t *p)
 {
   return r700_wave_idle_identity(s, p) && r700_wave_idle_predecessor(s, p);
@@ -8602,7 +8644,7 @@ static int r700_wave_idle_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   /*The actual mode7 chooser may return idle with D10/D38 still issued. */
   if(!p[0x2f6]&&!s->substate67_stage&&r700_warning_issued_sample(s,p))return 1;
-  if(!p[0x2f6]&&!s->substate67_stage&&r700_em0f_reverse44_handoff(s,p))return 1;
+  if(!p[0x2f6]&&!s->substate67_stage&&r700_wave_terminal_predecessor(s,p))return 1;
   const gh_actor_motion *m = s->runtime.motion;
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (c->active && !c->complete) {
@@ -8776,7 +8818,8 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                 return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=dependency==0x240||dependency==0x24a?0x98:0x10a8;
             break;
-        case 0x220:case 0x221:offset=0x1bc0;break;
+        /* 434C70[220..222 - 202] shares the original 211EB0 idle pair. */
+        case 0x220:case 0x221:case 0x222:offset=0x1bc0;break;
         case 0x276: /*434C70 ->211ED0: native2274/2278, same strict late owner.*/
         case 0x256:case 0x260:case 0x264:
             /* 434C70 selects the entry rows. EM60 goes to 211DF4. */
@@ -10369,7 +10412,7 @@ static int r701_walk_owner(const gh_enemy202_move *s, const uint8_t *p, unsigned
   if (!p[0x2f6] && gh_r700_wave_walk_binding(&m->b) &&
       completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) && bound_recovery_row(s, 0xd78))
     return 1;
-  if(!p[0x2f6]&&r700_em0f_reverse44_handoff(s,p))return 1;
+  if(!p[0x2f6]&&r700_wave_terminal_predecessor(s,p))return 1;
   if (!completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
     return 0;
   if (p[0x2f6])
@@ -13427,6 +13470,7 @@ int gh_enemy_r700_em0d_wait_sound_request(const gh_actor_model *model, const gh_
 #include "game_enemy_move_r801_a29.inc"
 #include "game_enemy_move_r801_ac.inc"
 #include "game_enemy_move_r801_a6.inc"
+#include "game_enemy_move_r801_a8.inc"
 #include "game_enemy_move_r801_a3.inc"
 #include "game_enemy_move_r801_aaab.inc"
 
@@ -13881,8 +13925,13 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         p[0x2f6] >= 3 && p[0x2f6] <= 4 && !p[0x2f7] && completed_registered_motion_call(s, 0, 3, 0) &&
         bound_attack_pair(s, (const uint16_t[]){0x1e8c}, 1) && word(p + params + 4) == 20 &&
         word(p + params + 8) == 0x37 && word(p + params + 12) == UINT32_MAX && !cue;
-    const int escort29 =
-        (native276_pair&&profile==3) || escort_combo_box || em08_rush_box || (profile == 3 && s->pending_ai_pc == 0x2282b8 && escort29_pair(s, p));
+    const int em56_counter_box = profile == 3 && s->pending_ai_pc == 0x23e6b0 &&
+                                 s->substate67_stage == 116 && gh_em56_counter70_clip(runtime->motion) &&
+                                 word(p + params + 4) == 20 && word(p + params + 8) == 0x44 &&
+                                 word(p + params + 12) == UINT32_MAX && !cue;
+    const int escort29 = em56_counter_box || (native276_pair && profile == 3) || escort_combo_box ||
+                         em08_rush_box ||
+                         (profile == 3 && s->pending_ai_pc == 0x2282b8 && escort29_pair(s, p));
     const int shield_combo_box =
         profile == 0x14 && s->pending_ai_pc == 0x21fd50 && r203_held_shield(s, p) &&
         gh_r203_shield_combo_pair(runtime->motion) == 0x117c && word(p + 0x2f4) == 0x00011600u &&
@@ -15750,7 +15799,9 @@ static int r700_em0f_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (stage == 161 && s->substate67_motion.active)
     return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0xdb0,
                                                       heat_category(s) == 5 ? 0xdb8 : 0xdb4, 0, 10, 2u*p[0x17c3], 1);
-  if((!stage||stage==160)&&r700_wave_idle_predecessor(s,p))return 1;
+  if ((!stage || stage == 160) &&
+      (r700_wave_idle_predecessor(s, p) || r700_wave_terminal_predecessor(s, p)))
+    return 1;
   /* 214298's real EM0F turn keeps D28 (variant0) or D40
    * (variant1) while its chooser replaces the action with1500.
    * The same completed start0/blend5/flags0 C1 still owns entry. */
@@ -17547,6 +17598,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
         if(s->pending_ai_pc==0x24ae50)return advance_r801_a9_0024ae50(s,p);
         if(s->pending_ai_pc==0x24b660)return advance_r801_ac_0024b660(s,p);
         if(s->pending_ai_pc==0x24a768)return advance_r801_a6_0024a768(s,p);
+        if(s->pending_ai_pc==0x24abc0)return advance_r801_a8_0024abc0(s,p);
         if(s->pending_ai_pc==0x249ef8)return advance_r801_a3_00249ef8(s,p);
         if(s->pending_ai_pc==0x24b218||s->pending_ai_pc==0x24b3d0)return advance_r801_aaab(s,p);
     }

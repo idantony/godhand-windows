@@ -12967,6 +12967,27 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
      v->model->parts_ready && v->info.sample_slot == 163 && v->info.frames == 49029 &&
      v->info.rate == 18000 && paired_grab_player_voice_model(v))
    return core_grab_impact_profile(v, v->descriptor);
+ /* The submitted native PL00 body/landing cues share this room fade.
+  * These are the complete original17..1C descriptors; their gain flags
+  * remain authored. Only an already-decoded voice is retained here. */
+ if (v->attached_room >= 0 && room == (unsigned)v->attached_room && kind == 0x100 && !v->info.pending &&
+     v->info.native_voice && v->source_owner && !v->requested_bank && !v->info.bank &&
+     v->requested_program >= 0x17 && v->requested_program <= 0x1c &&
+     v->requested_program == v->info.program && !v->variants && !v->external_channels &&
+     !v->info.position_mode && v->flags18 == 4 && v->flags1c == h(v->descriptor + 0x25) &&
+     v->model->native_identity == v->model && v->model->bound && v->model->parts_ready &&
+     v->model->root.original_vtable214 == 0x41d220 && w(actor + 0x214) == 0x41d220 &&
+     w(actor + 0x5a8) == 0x3f800000u && v->info.sample_slot == (unsigned)v->info.program - 7u &&
+     v->info.rate == ((v->info.program == 0x19 || v->info.program == 0x1a) ? 18000u : 16000u) &&
+     v->info.adsr1 == 0x80ff && v->info.adsr2 == 0x5fc0) {
+   static const uint64_t authored[6] = {UINT64_C(0xd786564401012aa3), UINT64_C(0x33c232f80ee6adb1),
+                                        UINT64_C(0xb265bef9f9175b11), UINT64_C(0x51b72f9a5e61cef1),
+                                        UINT64_C(0x48f3b9256715b743), UINT64_C(0x71f0666550703c34)};
+   uint64_t hash = UINT64_C(14695981039346656037);
+   for (unsigned i = 0; i < 48; ++i)
+     hash = (hash ^ v->descriptor[i]) * UINT64_C(1099511628211);
+   return hash == authored[v->info.program - 0x17];
+ }
  /* CORE1D and CORE29 are fixed PL00 commands, independent of the
   * room script. Authenticate their original CORE.SES rows and PCM once
   * for queued, playing and detached fade consumers. */
@@ -13109,6 +13130,24 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
             w(p) == 0x00500000 && w(p + 4) == 0x04200038 && w(p + 8) == 0x50 && w(p + 12) == 0x00200000 &&
             w(p + 16) == 0x00640064 && w(p + 20) == 0x005a0040 && w(p + 24) == 0x0080ff80 && !w(p + 28) &&
             w(p + 32) == 5 && w(p + 36) == 0x300 && w(p + 40) == 0xffff && !w(p + 44);
+   }
+   /* The same actual target-submitted impact can select CORE0A..12.
+    * A submitted finite mono tail survives the SaveMap fade and C1
+    * replacement; never authorize a new request or draw a variant here. */
+   if (room == 0x102 && v->attached_room == 0x102 && kind == 0x202 && v->direct_request &&
+       v->requested_program == 0x0a && row >= 0x0a && row <= 0x12 && v->variants == 8 &&
+       v->model->root.original_vtable214 == 0x4479c8 && w(actor + 0x214) == 0x4479c8 &&
+       gh_enemy_entry_model_has_registered_resource(v->model) && v->flags18 == 4 && !v->flags1c &&
+       v->info.rate == 22050 && v->info.sample_slot == (unsigned)row - 6u && v->info.adsr1 == 0x80ff &&
+       v->info.adsr2 == 0x5fc0) {
+     static const uint64_t authored[9] = {
+         UINT64_C(0xf758f832920d7f4e), UINT64_C(0x8849185fbc59704f), UINT64_C(0x5062f878e7e8753b),
+         UINT64_C(0xc49eba00e70cc133), UINT64_C(0x948bff1f317df67e), UINT64_C(0x9f364498712ae826),
+         UINT64_C(0x5e0ff2b5b2f2a0bb), UINT64_C(0x974f2de3b3a9105a), UINT64_C(0x36cd60f844ea49bf)};
+     uint64_t hash = UINT64_C(14695981039346656037);
+     for (unsigned i = 0; i < 48; ++i)
+       hash = (hash ^ p[i]) * UINT64_C(1099511628211);
+     return hash == authored[row - 0x0a];
    }
    if (v->requested_program == 0x64 && row >= 0x64 && row <= 0x6a && kind >= 0x200 && kind < 0x300 &&
        v->model->root.original_vtable214 == 0x4479c8 &&

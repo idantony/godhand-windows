@@ -40,7 +40,7 @@ static int r700_em0f_throw_voice(const struct voice *v, const gh_sequence_sound_
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned action = h(p + 0x2f4);
   if ((action != 0x3400 && action != 0x3600) || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
-      m->start_frame_bits || m->blend_frames != 3 || !gh_actor_motion_matches_enemy_call(e, m, 2, 0, 0) ||
+      m->start_frame_bits || m->blend_frames != 3 || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
       (action == 0x3400 ? (p[0x2f6] > 2 || p[0x2f7] > 1) : (p[0x2f6] > 5 || p[0x2f7])) || !o ||
       v->request_key != &m->pending_sound || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||

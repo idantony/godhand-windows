@@ -34,7 +34,7 @@ static int r700_em0f_d08_evade_owner(const gh_enemy202_move *s, const uint8_t *p
   if (!s || !s->enemy || s->pending_ai_pc != 0x214de0 || !s->runtime.motion ||
       !gh_r700_wave_walk_binding(&s->runtime.motion->b)||
     (word(p+0x564)!=0x20f&&word(p+0x564)!=0x226)||
-      !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) || p[0x17c3] > 1 ||
+      !registered_stage6_owner_mirror(s, p, p[0x17c3]) || !registered_own_motion_resource(s) || p[0x17c3] > 1 ||
       s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
       s->runtime.timers != &s->enemy->timers || word(p + 0x700) || word(p + 0x704) || !positive_hp(p))
     return 0;
@@ -52,6 +52,10 @@ static int r700_em0f_d08_evade_owner(const gh_enemy202_move *s, const uint8_t *p
            (half(p + 0x2f4) == 0xa00 && p[0x2f6] == 1 && p[0x2f7] <= 1 && issued_start == start);
   if ((stage && stage != 240) || half(p + 0x2f4) != 0xa00 || p[0x2f6] || p[0x2f7] > 1)
     return 0;
+  /* 2321D8 -> 2705D8 can select A while the completed 8FC still
+   * owns C1. Keep its original terminal receipt until D08 is issued. */
+  if (r700_wave_terminal_predecessor(s, p))
+    return 1;
   if (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) {
     const unsigned rows[] = {0xcf8, 0xd00, 0xd08, 0xd10, 0xd18, 0xd20, 0xdb0, 0xf94};
     /* EM26's original21CAD4 calls retain these four melee pairs. */

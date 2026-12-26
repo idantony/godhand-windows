@@ -288,8 +288,17 @@ static int r101_side_arena_punch(const gh_enemy_actor *enemy,const uint8_t *acto
 /* 274238's ordinary timer table is shared by registered default EMS and
  * R103's EM04 MD0/MD1 occurrences. Keep resource/ledger authentication in one
  * production capability instead of adding a contact or stamp exception. */
+static int em56_counter_source(const gh_actor_model *model)
+{
+  const gh_late_boss *profile = gh_late_take_profile(model);
+  return profile && profile->dependency == 0x256 && model->motion_owner &&
+         model->motion_owner->b.model == model && gh_late_square_call(model->motion_owner) &&
+         gh_late_take_word(model->root.bytes + 0x17b4) == 3;
+}
+
 static int ordinary_counter_model(const gh_actor_model *model)
 {
+ if(em56_counter_source(model))return 1;
  if(gh_enemy_entry_model_is_default_counter(model))return 1;
  if(model&&model->motion_owner&&model->motion_owner->b.model==model&&
     (gh_r700_em0d25_owner(&model->motion_owner->b)||
@@ -6568,6 +6577,9 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
  if(b->dependency==0x26a&&!gh_late_wait_pair(m,b->dependency))return state==0x1a900u||state==0x3a900u;
  /* R806 returns to its own 25AC idle after the phase change. */
  if(b->dependency==0x256){
+  /*First phase remains genuinely6B; let the original Take/debit and
+   *live20BCE8 probes run without setting the phase2 activation bit. */
+  if(state==0x16b00u&&gh_em56_first_wait_square_call(m))return 1;
   int melee=0;
   if(m->b.resource_bytes>=0x2af0)for(unsigned i=0;i<GH_EM56_MELEE_COUNT;i++)
    if(m->motion.offset==word(m->b.resource+gh_em56_melee_rows[i]))melee=1;
@@ -10716,6 +10728,71 @@ static gh_actor_motion_status finish_default_d140_counter(gh_enemy202_hit_call *
 
 #include "game_enemy_d140_original.inc"
 
+/* 20BCE8, after the normal Give07 debit. EM56's original selector 3
+ * consumes a unit draw on the second form, then a separate integer draw
+ * on every fallthrough. The 15% sidestep keeps damage. The 70 counter
+ * restores HP, resets the cycle and adds the two-frame cooldown. */
+static gh_actor_motion_status em56_live_square(gh_enemy202_hit_call *call, gh_enemy_actor *enemy,
+                                               const gh_hitarea_object *body,
+                                               const gh_title_player_view *player, unsigned rank,
+                                               uint32_t *frontier)
+{
+  uint8_t *p = enemy->entry.object.view.bytes;
+  const unsigned status = word(p + 0x16d4), mask = half(p + 0x3ac);
+  const float face = number(p + 0x760), rate = number(p + 0x5a8), resist = number(p + 0x17cc);
+  if (!rank || rank > 5 || p[0x17bc] || p[0x17ba] != 3 || p[0x17b9] != 3 || p[0x17bb] != 1 ||
+      !isfinite(face) || !isfinite(rate) || !isfinite(resist) || (status & 0x40000u) || (mask & 0x12cu) ||
+      half(body->bytes + 0x46) != 7 || word(p + 0x17b4) != 3 || word(p + 0x17ac) != half(p + 0x54a) + 3u)
+    return stop(frontier, 0x20d398);
+  const int boosted = word(player->bytes + 0x5fc) != 0;
+  const int heat = enemy->entry.b.init->heat[0x10] != 0;
+  const int second = (status & 0x04000000u) != 0;
+  uint32_t draw;
+  if (!boosted && resist <= 0 && face <= 1.5707964f && !(word(p + 0x16d0) & 0x800000u) &&
+      (second || !heat) && (word(p + 0x2f4) & 0xffffu) != 0x7000u) {
+    /* 20D50C sets the variant. 20D8C4 also sets s1 even when
+         * 20D8E0 falls through, so 20D918 cannot clear that value. */
+    if (second) {
+      if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+        return stop(frontier, 0x31d000);
+      if (gh_frame_unit_bits_0030f518_word(draw) < 0x3e19999au) {
+        put(p + 0x2f4, 0xa00u);
+        call->phase = 5;
+        return GH_ACTOR_MOTION_OK;
+      }
+    }
+    if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+      return stop(frontier, 0x31cfe0);
+    if (second || !(draw & 3u)) {
+      counter_mode(p, 0x70, 1);
+      p[0x2f7] = 1;
+      call->phase = 5;
+      return GH_ACTOR_MOTION_OK;
+    }
+  }
+  /* 20CD24 bypasses both Heat and PL boost on the second form. */
+  if ((second || (!heat && !boosted)) && resist <= 0 && face <= 2.3561945f && rate >= 1.0f) {
+    if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+      return stop(frontier, 0x31cfe0);
+    if ((draw & (rank < 2 ? 31u : 15u)) == 3u) {
+      counter_mode(p, 0xa, 0);
+      call->phase = 5;
+      return GH_ACTOR_MOTION_OK;
+    }
+  }
+  int selected;
+  const gh_actor_motion_status result =
+      original_d140_step(call, enemy, body, player, rank, &selected, frontier);
+  if (result || selected)
+    return result;
+  /* 431780[6] -> 20BD6C. 43D9A8 sends EM56's wall probe
+     * directly to 24C028. 26F1D8 distinguishes light and heavy hurt. */
+  put(p + 0x2f4, resist > 0 ? 0x101u : 1u);
+  call->reacted = 1;
+  call->phase = 5;
+  return GH_ACTOR_MOTION_OK;
+}
+
 /* 274238's default timer arm is shared by the native ordinary200..203
  * species. Bind it through the registered actor/model owner, independent of
  * room, placement number, current motion and the player's later combo skill.
@@ -11074,6 +11151,29 @@ static int transform_critical_kick(const gh_enemy_entry *e,const gh_enemy202_hit
         registered_transform_triangle(e,body,player)&&(takeoff||transform_strike_sample(e,1));
 }
 
+/* 20A2F8 can admit a new contact after cooldown expires while the
+ *previous24C3C8/24DA80 C1 is still installed. The receiver's authored
+ *hurt SEQ is a standing source, not a257E90 wait-row alias. */
+static int registered_transform_hurt19_sample(const gh_enemy_entry *e, const gh_actor_motion *m,
+                                              const uint8_t *p)
+{
+  if (!e || !m || e->request.dependency_kind < 0x220 || e->request.dependency_kind > 0x222 ||
+      !gh_enemy_entry_has_registered_transform_resource(e) || m->b.model != &e->initialize.model.model ||
+      e->object.view.bytes != p || word(p + 0x1644) != e->request.flags || word(p + 0x16d4) != 0x100000u ||
+      (word(p + 0x16d0) & 0xe000u) || half(p + 0x2f4) != 0x101 || p[0x2f7] || p[0x17c3] > 1 ||
+      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames)
+    return 0;
+  const unsigned mirror = 2u * p[0x17c3], sample = half(p + 0x3ac);
+  if (p[0x2f6] == 1 && gh_actor_motion_bound_transform_front(m, 1))
+    return arena_motion_sample_flags(m, p, 0x1d08, 2, mirror, 1, sample);
+  if (p[0x2f6] == 1 && gh_actor_motion_bound_transform_front(m, 0))
+    return arena_motion_sample_flags(m, p, 0x1cf8, 2, mirror, 0, sample) ||
+           arena_motion_sample_flags(m, p, 0x1d00, 2, mirror, 0, sample);
+  /* The same native resource owns24E95C's signed rear540 pair. */
+  return p[0x2f6] == 3 && m->flags == (0x40u | mirror) &&
+         gh_actor_motion_matches_enemy_call(e, m, 0x42u, 1, 0) &&
+         arena_motion_sample_flags(m, p, 0x540, 2, 0x40u | mirror, 1, sample);
+}
 static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const gh_enemy_entry *entry,
     const gh_hitarea_object *body,gh_enemy_actor *normal_enemy,gh_game_scene_tables *actors,
     const gh_title_player_view *source,const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
@@ -11090,10 +11190,21 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     const int alternate_wait=entry->request.flags==0x01000000u;
     const int ground19=effect==0x19&&!normal_enemy&&
         registered_transform_ground19_contact(entry,body,player);
-    const int landed_source=(triangle||ground19)&&(rank==1||rank==2)&&(alternate_wait||entry->request.flags==0x02000000u)&&
+    const int wait_source=(triangle||ground19)&&(rank>=1&&rank<=5)&&(alternate_wait||entry->request.flags==0x02000000u)&&
         word(p+0x1644)==entry->request.flags&&word(p+0x16d4)==0x100000u&&
         !(word(p+0x16d0)&0xe000u)&&motion&&registered_reaction_invocation(entry,motion,0)&&
         motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames;
+    const int landed_source = wait_source && (rank == 1 || rank == 2);
+    /* 257E90's own wait SEQ clears208 after frame11.20B528 then
+     * takes the standing arm, retaining the same registered C1. */
+    const int standing19 =
+        ground19 && rank >= 1 && rank <= 5 &&
+        (registered_transform_hurt19_sample(entry, motion, p) ||
+         (wait_source && gh_actor_motion_bound_transform_wait(motion) && !sequence &&
+          ((word(p + 0x2f4) == 0x10e01u && (arena_motion_sample(motion, p, 0x1ce8, 3, 1, 0) ||
+                                            arena_motion_sample(motion, p, 0x1cf0, 3, 1, 0))) ||
+           (word(p + 0x2f4) == 0x30e01u && (arena_motion_sample(motion, p, 0x1d40, 3, 1, 0) ||
+                                            arena_motion_sample(motion, p, 0x1d48, 3, 1, 0))))));
     const int falling=landed_source&&word(p+0x2f4)==0x10701u&&
         arena_motion_sample(motion,p,0x5e0,5,3,sequence);
     const int grounded=(falling&&(sequence&8u))||(landed_source&&
@@ -11105,8 +11216,11 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     const int takeoff=triangle&&rank==5&&word(p+0x2f4)==0x11500&&transform_takeoff_sample(entry);
     const int airborne=(falling&&sequence==4)||takeoff;
     if(!call->phase){
-        if(ground19&&(!grounded||(sequence&0x100u)))return stop(frontier,0x20a178);
+        /* 20A2F8 checks the registered contact's cooldown before 20A314
+         * reads SEQ. A repeated Give can arrive during the new hurt clip. */
         const float cooldown=number(p+0x54c),drain=number(p+0x770);
+        if(ground19&&isfinite(cooldown)&&cooldown>0)return GH_ACTOR_MOTION_OK;
+        if(ground19&&((!grounded&&!standing19)||(sequence&0x100u)))return stop(frontier,0x20a178);
         const float block=number(p+0x1740),armor=number(p+0x1734);
         if(!isfinite(cooldown)||!isfinite(drain)||!isfinite(block)||!isfinite(armor))
             return stop(frontier,0x20a178);
@@ -11310,6 +11424,48 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         call->reacted=!recovered;call->phase=5;
         return GH_ACTOR_MOTION_OK;
     }
+    /* Live Give19:20D138 returns0; selector0 CAC8 returns0 without
+     * a draw. Keep D398's unit draw before CD00/D140, once per Take. */
+    enum { TRANSFORM_WAIT19_DEFAULT = 20, TRANSFORM_WAIT19_PROBES = 21 };
+    if (call->phase == DEVIL_DIRECT_COUNTER && standing19) {
+      if (p[0x17ba] || p[0x17bc] || p[0x17bb] != 1 || p[0x17b9] < 2)
+        return guarded_damage_stop(frontier, 0x20d398, "direct_player_hit.wait19_selectors", __func__,
+                                   __LINE__, call, entry, body, source, player, rank);
+      const float face = number(p + 0x760), resistance = number(p + 0x17cc), rate = number(p + 0x5a8);
+      if (!isfinite(face) || !isfinite(resistance) || !isfinite(rate))
+        return stop(frontier, 0x20d398);
+      if (rank >= 2 && resistance <= 0 && face <= 1.5707964f) {
+        uint32_t draw;
+        if (gh_game_mt_next_0030f348(&entry->b.init->random, &draw))
+          return stop(frontier, 0x31d000);
+        if (gh_frame_unit_bits_0030f518_word(draw) < 0x3e4ccccdu) {
+          counter_mode(p, 0x12, 0);
+          p[0x2f7] = 1;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
+        }
+      }
+      call->phase = TRANSFORM_WAIT19_PROBES;
+    }
+    if (call->phase == TRANSFORM_WAIT19_PROBES) {
+      if (!standing19)
+        return stop(frontier, 0x20cd00);
+      const gh_actor_motion_status status =
+          transform_counter_choice(call, entry, player, rank, TRANSFORM_WAIT19_DEFAULT, frontier);
+      if (status)
+        return status;
+    }
+    if (call->phase == TRANSFORM_WAIT19_DEFAULT) {
+      /* 431780[Give19] ->20C288;220..222's431950 entry and
+         * rank5 default20C484 select0101 unless26F1D8 selects0301.
+         * This leaf has no24BF20 wall probe. */
+      if (!ground19)
+        return stop(frontier, 0x20c288);
+      put(p + 0x2f4, number(p + 0x17cc) > 0 ? 0x301u : 0x101u);
+      call->reacted = 1;
+      call->phase = 5;
+      return GH_ACTOR_MOTION_OK;
+    }
     if(call->phase==DEVIL_DIRECT_COUNTER&&triangle){
         /* CAC8 mode1 draws before its Give12 kind rejection. */
         if(p[0x17bc]==1){uint32_t draw;if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);}
@@ -11334,7 +11490,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         if(status)return status;
     }
     if(call->phase==15){
-        if(!triangle)return stop(frontier,0x274238);
+        if(!triangle&&!ground19)return stop(frontier,0x274238);
         return finish_transform_d140_counter(call,entry,rank,frontier);
     }
     if(call->phase==4){
@@ -13289,17 +13445,53 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           return GH_ACTOR_MOTION_OK;
         }
         if(late_square&&dependency==0x26a){
-            /* 20A828 dispatches EM6A to 20EF08 before the common reaction.
-             * A lethal Give07 with no partner or SEQ8 selects 1:1A at 20F1F0. */
+            /*20A828 ->20EF08. Keep the original paired-owner domain
+             * separate; the unpaired real EM6A is already certified by
+             * late_square's registered source/issued C1/paid Take. */
             if(word(p+0x748))return stop(frontier,0x2815d0);
-            if(half(p+0x54a))return stop(frontier,0x20f244);
-            put(p+0x2f4,0x1a01u);call->reacted=1;call->phase=5;return GH_ACTOR_MOTION_OK;
+            if (!half(p + 0x54a)) {
+              put(p + 0x2f4, 0x1a01u);
+              call->reacted = 1;
+              call->phase = 5;
+              return GH_ACTOR_MOTION_OK;
+            }
+            /*20F244 reads26F1D8 before26F120, then reads it again.
+             * A live hit normally retains its current action. Only a
+             * newly triggered recovery calls270C78 and selects0F01. */
+            const float resistance = number(p + 0x17cc);
+            if (!isfinite(resistance))
+              return stop(frontier, 0x26f1d8);
+            if (resistance <= 0 || call->live_recovery_phase) {
+              gh_enemy_recovery_call recovery = {call->live_recovery_phase, call->live_recovery_sound};
+              int triggered = 0;
+              const gh_actor_motion_status result = gh_enemy_recovery_0026f120(
+                  &recovery, &enemy->entry.object.view, enemy->motion.motion.b.model,
+                  enemy->motion.motion.b.sound, enemy->motion.motion.b.sound_context,
+                  &enemy->entry.b.init->random, &triggered, frontier);
+              call->live_recovery_phase = recovery.phase;
+              call->live_recovery_sound = recovery.sound;
+              if (result)
+                return result;
+              if (triggered && number(p + 0x17cc) > 0) {
+                put(p + 0x2f4, 0x0f01u);
+                call->reacted = 1;
+                call->phase = 5;
+                return GH_ACTOR_MOTION_OK;
+              }
+            }
+            /*432C10[Give07-1] ->20F2A8: only notify+748 when
+             * present. With no paired object this returns1 unchanged;
+             * it does not bind a generic short-hurt C1 or draw MT. */
+            call->reacted = 1;
+            call->phase = 5;
+            return GH_ACTOR_MOTION_OK;
         }
         if(late_square){
             /*20BB40 ->431620[Give07-1] ->20BB80/9C, before all live probes. */
             if(!half(p+0x54a)){
                 put(p+0x2f4,2);call->reacted=1;call->phase=5;return GH_ACTOR_MOTION_OK;
             }
+            if(dependency==0x256)return em56_live_square(call,enemy,body,player,rank,frontier);
             /* Retain the committed debit at the exact unrecovered live branch. */
             return stop(frontier,0x20bce8);
         }

@@ -3197,6 +3197,17 @@ gh_actor_motion_status gh_enemy_ems_collect_deferred_2ad(gh_enemy_ems *owner,
         if(gh_enemy2ad_effect_data(&actor->resource,&source)||
            gh_effect_create_source_has_live_refs(b->effects,source.bytes,source.size,&borrowed))
             return retire_stop(frontier,0x305778);
+        if (borrowed && (object_word(actor->object.view.bytes + 0x250) & 0xe0000000u) == 0xe0000000u) {
+          /* 28E098 already released D7 and3062A8 stopped its emitters.
+             * A detached owner is absent from State5's registry sweep and
+             * will receive no more300628 update. Reuse the same strict
+             * paused/unlinked room-exit consumer before freeing backing. */
+          if (!scenery->bank_released ||
+              gh_effect_create_quiesce_actor_room_exit(b->effects, &actor->object.view))
+            return retire_stop(frontier, 0x305b90);
+          if (gh_effect_create_source_has_live_refs(b->effects, source.bytes, source.size, &borrowed))
+            return retire_stop(frontier, 0x305778);
+        }
         if(borrowed)return GH_ACTOR_MOTION_OK;
         if(gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed))
             return retire_stop(frontier,0x305b90);

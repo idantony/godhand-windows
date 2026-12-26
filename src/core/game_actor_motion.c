@@ -36,6 +36,7 @@
 #include "game_actor_motion_em26_stun.h"
 #include "game_actor_motion_em26_32.h"
 #include "game_actor_motion_r700_warning.h"
+#include "game_actor_motion_r806_counter70.h"
 #include "game_actor_motion_r701_long.h"
 #include "game_actor_motion_r701_melee.h"
 #include "game_actor_motion_r702_lethal19.h"
@@ -52,6 +53,7 @@
 #include "game_actor_motion_r801_a29.h"
 #include "game_actor_motion_r801_ac.h"
 #include "game_actor_motion_r801_a6.h"
+#include "game_actor_motion_r801_a8.h"
 #include "game_actor_motion_r801_a3.h"
 #include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r202_melee.h"
@@ -2861,6 +2863,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r605_em11_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r605_em11_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r700_em0f_throw_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_counter70_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_warning_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_body_air_parameters(b,motion,candidate,start,blend,flags,0))return 1;
  if(gh_r700_em0f_grenade_air_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2945,6 +2949,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_em08_em60_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em60_heavy22_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_front_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r806_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  /*120100/118 ->23A300 lends the live EM56 paired escape clip to PL00. */
  if (b->borrowed_resource_owner && b->borrowed_resource_entry && b->borrowed_resource_pools &&
@@ -3045,6 +3051,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa3)
   return gh_r801_a3_parameters(b,motion,candidate,start,blend,flags);
+ if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa8)
+  return gh_r801_a8_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xa6)
   return gh_r801_a6_parameters(b,motion,candidate,start,blend,flags);
  if(gh_r801_wait_binding(b)&&b->model->root.bytes[0x2f5]==0xac)
@@ -3598,6 +3606,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(gh_em56_counter70_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_em1f_clone_initial_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(r501_deck_walk_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;

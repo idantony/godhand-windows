@@ -634,14 +634,20 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
                 return GH_ID_UNSUPPORTED;
             sampler.write(p.tex1,p.clamp);
         }else if(wave){
-            if(!p.inherits_scene_target||!p.inherited_sampler||p.writes_tex1||p.restores_scene_target||
-                !((p.order.bank==4&&p.order.depth==10&&p.alpha==UINT64_C(0x8000000044))||
-                  (p.order.bank==2&&p.order.depth>0&&p.order.depth<=1020&&
-                   (p.alpha==UINT64_C(0x8000000048)||p.alpha==UINT64_C(0x8000000041)||
-                    p.alpha==UINT64_C(0x8000000044))))||p.test!=0x5000d||
-                p.frame_mask||p.zbuf!=UINT64_C(0x13a0000f8)||p.restore_zbuf!=0x3a0000f8)
-                return GH_ID_UNSUPPORTED;
-            sampler.clamp=p.clamp;sampler.clamp_known=true;
+          if (!p.inherits_scene_target || !p.inherited_sampler || p.writes_tex1 ||
+              p.restores_scene_target ||
+              // 2EAF70 selects ALPHA independently of the screen-space bucket.
+              // R806 uses the second atlas blend on a bank 4 wave.
+              !((p.order.bank == 4 && p.order.depth == 10 &&
+                 (p.alpha == UINT64_C(0x8000000044) || p.alpha == UINT64_C(0x8000000048))) ||
+                (p.order.bank == 2 && p.order.depth > 0 && p.order.depth <= 1020 &&
+                 (p.alpha == UINT64_C(0x8000000048) || p.alpha == UINT64_C(0x8000000041) ||
+                  p.alpha == UINT64_C(0x8000000044)))) ||
+              p.test != 0x5000d || p.frame_mask || p.zbuf != UINT64_C(0x13a0000f8) ||
+              p.restore_zbuf != 0x3a0000f8)
+            return GH_ID_UNSUPPORTED;
+          sampler.clamp = p.clamp;
+          sampler.clamp_known = true;
         }else{
             if(!p.inherited_sampler||p.inherits_scene_target||p.writes_tex1||
                 !p.restores_scene_target||p.restore_frame_mask)

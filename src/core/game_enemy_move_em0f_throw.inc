@@ -6,7 +6,7 @@ static int r700_em0f_throw_owner(const gh_enemy202_move *s, const uint8_t *p, un
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       s->runtime.entry->object.view.bytes != p || !gh_r700_em0f_throw_binding(&s->runtime.motion->b) ||
-      word(p + 0x564) != 0x20f || (!p[0x17c3] && !registered_stage6_owner(s, p)) ||
+      word(p + 0x564) != 0x20f || !registered_stage6_owner_mirror(s, p, p[0x17c3]) ||
       !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
       p[0x17c3] > 1 || word(p + 0x6ec) || word(p + 0x6f0) || s->runtime.timers->held ||
       s->runtime.timers->loose || s->runtime.timers->room_weapon_handle || half(p + 0x2f4) != action ||
@@ -20,18 +20,19 @@ static int r700_em0f_throw_owner(const gh_enemy202_move *s, const uint8_t *p, un
     const unsigned row = rows[i], delta = row == 0xdc4 && heat_category(s) == 5 ? 8 : 4;
     if (s->substate67_motion.active && !s->substate67_motion.complete &&
         gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
-                                                   row + delta, 0, 3, 2u * p[0x17c3], 0))
+                                                   row + delta, 0, 3, 2u * p[0x17c3], 1))
       return 1;
-    /* Both22AE20 and22B3EC issue release_previous=0. The
-   * completed helper defaults to release1 and cannot certify this C1. */
-    if (registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, 0) &&
+    /* Both original calls pass raw t1=0: 2A8578 releases the prior C1. */
+    if (registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, 1) &&
         m->motion.offset == word(m->b.resource + row) &&
         m->sequence_offset == word(m->b.resource + row + delta))
       return 1;
   }
   if (p[0x2f6] || s->substate67_stage > 201)
     return 0;
-  return !p[0x17c3] && completed_registered_motion_call(s, 0, 10, 0) &&
+  if (r700_wave_terminal_predecessor(s, p))
+    return 1;
+  return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          (bound_recovery_row(s, 0xcf8) || bound_recovery_row(s, 0xd00) || bound_recovery_row(s, 0xd08) ||
           bound_recovery_row(s, 0xd10) || bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20) ||
           bound_recovery_row(s, 0xf94));
@@ -221,12 +222,12 @@ static gh_actor_motion_status advance_em0f_substate36_0022b358(gh_enemy202_move 
         const size_t clip=word(r->bytes+row),sequence=word(r->bytes+row+4);
         if(!call->active){
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
-                motion,&motion->b,clip,sequence,0,3,flags,0);
+                motion,&motion->b,clip,sequence,0,3,flags,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }else if(call->current!=motion||call->next.model!=motion->b.model||call->next.work!=work||
                  call->next.resource!=r->bytes||call->next.resource_bytes!=r->file_extent||
                  call->motion_offset!=clip||call->candidate_offset!=sequence||call->flags!=flags||
-                 call->start_frame_bits||call->blend_frames!=3||call->release_previous)
+                 call->start_frame_bits||call->blend_frames!=3||!call->release_previous)
             return stop(s,0x2a8578,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
@@ -235,7 +236,7 @@ static gh_actor_motion_status advance_em0f_substate36_0022b358(gh_enemy202_move 
         s->substate67_stage=TRACK;
     }
     if(s->substate67_stage==TRACK){
-        if(phase!=p[0x2f6]||!registered_motion_invocation(s,0,3,flags,1,0)||!bound_recovery_row(s,row))
+        if(phase!=p[0x2f6]||!registered_motion_invocation(s,0,3,flags,1,1)||!bound_recovery_row(s,row))
             return stop(s,0x22b430,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16dc,100);
         put(p+0x16e0,150);
@@ -339,7 +340,7 @@ static gh_actor_motion_status advance_em0f_substate34_0022ace0(gh_enemy202_move 
                 return stop(s,0x22ae20,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+motion_row),word(resource->bytes+sequence),
-                0,3,p[0x17c3]?2:0,0);
+                0,3,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

@@ -237,7 +237,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         p[0x2f7] <= 1 && gh_r700_em0f_throw_binding(&return_motion->b) &&
         return_motion->blend_frames == 3 && !return_motion->start_frame_bits &&
         return_motion->flags == 2u * p[0x17c3] &&
-        gh_actor_motion_matches_enemy_call(&enemy->entry, return_motion, 2, 0, 0) &&
+        gh_actor_motion_matches_enemy_call(&enemy->entry, return_motion, 2, 1, 0) &&
         return_motion->motion.offset == word(return_resource->bytes + (p[0x2f7] ? 0xdd0 : 0xdc4)) &&
         return_motion->sequence_offset ==
             word(return_resource->bytes + (p[0x2f7]                ? 0xdd4
@@ -1030,7 +1030,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !em52_turn_end && !em52_attack_end && !late_attack_end && !r702_em25_attack_end &&
         !r702_md2_attack_end && !em24_wide_end && !r702_md2_wide_end && !r701_melee_end && !r701_em26_attack_end &&
         !r805_em4f_attack_end && !r702_em24_attack_end && !r702_md2_locomotion_return &&
-        !r702_plain_attack_end && !em56_attack_end && !r302_square_reaction(s, p) &&
+        !r702_plain_attack_end && !em56_attack_end && !em56_front_reaction(s,p) && !r302_square_reaction(s, p) &&
         !r400_square_reaction(s, p) && !r203_far_end &&
         !(s->pending_ai_pc == 0x22b790 && mode == 0x3700 && p[0x2f6] == 1 && !p[0x2f7] &&
           s->substate67_stage == 234 && s->state71_exit && registered_stage6_owner(s, p) &&

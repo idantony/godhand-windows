@@ -164,7 +164,7 @@ typedef struct {
   r500_drinking_effect_owner drinking;
   uint32_t stopped_stage7_tag;
   uint32_t stopped_r700_wave_tag;
-  uint8_t stopped_pod, stopped_em11, stopped_em30, stopped_om3bb_index, stopped_em79, ev09_final, sprite_projectile, particle_event;
+  uint8_t stopped_pod, stopped_em11, stopped_emad, stopped_em30, stopped_om3bb_index, stopped_em79, ev09_final, sprite_projectile, particle_event;
   uint8_t stopped_om364_fuse;
   uint8_t stopped_em26_stun;
 } emitter_metadata;
@@ -225,6 +225,7 @@ struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*
  /* EM11 owns two 69:4 and five 69:9 templates. Event clear may unpin
   * their DAT one frame before the stopped emitters set the pause mask. */
  uint8_t em11_retiring_known,em11_retiring[7][0x2f0];
+ uint8_t emad_retiring_known,emad_retiring[3][0x2f0];
  uint8_t om373_retiring[4][0x2f0];
  uint8_t om364_retiring[4][0x2f0];
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
@@ -7905,6 +7906,17 @@ gh_effect_status gh_effect_create_actor_match(void*raw,int emitter,unsigned slot
  /* 1C921C scans all mode-8 emitters after 305B90. The native actor
   * borrow has ended and the stop bit is already set. Do not inspect
   * a retired pod's owner again when the next pod releases its bank. */
+ /* D7 cleanup receipts retain full original rows, never a freed actor/DAT. */
+ if (a && m->associated && m->quiesced && m->stopped_emad && m->serial && !m->initialized && !m->actor &&
+     !m->selector && !m->model && !m->provider_model && !m->record && !m->source.owner &&
+     !m->source.bytes && m->first_esp_child == -1) {
+   const uint8_t *p = e->native->emitters + slot * 0x260;
+   if (m->stopped_emad <= 3 && w(p + 0x18c) == 0x000100d7u && w(p + 0x110) == UINT32_MAX &&
+       w(p + 0xf0) == 0x44fd58u && (w(p + 0x114) & 0x40000000u) && !w(p + 4) && !w(p + 8) && !w(p + 0x10)) {
+     *match = 0;
+     return GH_EFFECT_OK;
+   }
+ }
  /* The same mode-8 scan runs when EM11 retires after unlinking its
   * child. Only a validated, stopped 69:4 emitter is ownerless here. */
  if (a && m->associated && m->quiesced && m->stopped_em11 && m->serial && !m->actor && !m->selector &&
@@ -10966,6 +10978,23 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  if (!m->associated || !(w(n->emitters + 0x26000 + (slot >> 5) * 4) & mask))
    return GH_EFFECT_UNSUPPORTED;
  if (m->quiesced) {
+   if (m->stopped_emad) {
+     const unsigned row = m->stopped_emad - 1u;
+     uint8_t *p = n->emitters + (size_t)slot * 0x260;
+     if (row >= 3 || !(n->emad_retiring_known & (1u << row)) || !m->serial || m->record || m->model ||
+         m->actor || m->selector || m->source.owner || m->source.bytes || m->first_esp_child != -1 ||
+         w(p + 0xf0) != 0x44fd58u || w(p + 0x18c) != 0x000100d7u || w(p + 0x110) != UINT32_MAX ||
+         !(w(p + 0x114) & 0x40000000u) || w(p + 4) || w(p + 8) || w(p + 0x10))
+       return GH_EFFECT_UNSUPPORTED;
+     *out = (gh_effect_emitter_view){.record = {n->emad_retiring[row], 0x2f0},
+                                     .serial = m->serial,
+                                     .initialized = 1,
+                                     .payload = p,
+                                     .payload_size = 0x260,
+                                     .first_esp_child = -1,
+                                     .cleanup_only = 1};
+     return GH_EFFECT_OK;
+   }
    const unsigned row = m->stopped_em11 - 1u;
    if (row >= 7 || !(n->em11_retiring_known & (1u << row)) || !m->serial || m->record || m->model ||
        m->actor || m->selector || m->first_esp_child != -1)
@@ -15152,7 +15181,7 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
     w(actor->bytes+0x214)==0x4479c8;
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
  unsigned emitters[256],particles[1024],emitter_count=0,particle_count=0;
- uint8_t em11_rows[256]={0};
+ uint8_t em11_rows[256]={0},emad_rows[256]={0};
  for(unsigned i=0;i<256;i++){
   const unsigned off=(i>>5)*4;
   const uint32_t mask=UINT32_C(0x80000000)>>(i&31);
@@ -15289,6 +15318,21 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
       !gh_effect_enemy_light_emitter_is_bound(effects, &view) && !pincer && !shield && !om350 && !em30 &&
       !om37a && !(kind == 0x21f && view.actor == actor && r703_attack_emitter_bound(&view)))
     return GH_EFFECT_UNSUPPORTED;
+  if (kind == 0x2ad) {
+    if (profile != 0x000100d7u || w(view.payload + 0x110) != UINT32_MAX ||
+        !gh_effect_emad_emitter_is_bound(effects, &view))
+      return GH_EFFECT_UNSUPPORTED;
+    static const uint64_t hashes[3] = {UINT64_C(0xece041b5babc272a), UINT64_C(0xc8d4a58344b8e2a7),
+                                       UINT64_C(0x329fa2d2a3791778)};
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned k = 0; k < 0x2f0; k++)
+      hash = (hash ^ view.record.bytes[k]) * UINT64_C(1099511628211);
+    for (unsigned k = 0; k < 3; k++)
+      if (hash == hashes[k])
+        emad_rows[i] = (uint8_t)(k + 1);
+    if (!emad_rows[i])
+      return GH_EFFECT_UNSUPPORTED;
+  }
   emitters[emitter_count++]=i;
  }
  for(unsigned i=0;i<1024;i++){
@@ -15532,6 +15576,11 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
     if (w(p + 0x18c) == 0x0012006fu && !w(p + 0x110))
       stage7_tag = 0x0012006fu;
   }
+  if (kind == 0x2ad) {
+    const unsigned row = emad_rows[emitters[j]] - 1u;
+    memcpy(native->emad_retiring[row], m->record, 0x2f0);
+    native->emad_retiring_known |= (uint8_t)(1u << row);
+  }
   if (om3b8) {
     const unsigned row = em11_rows[emitters[j]] - 1u;
     memcpy(native->em11_retiring[row], m->record, 0x2f0);
@@ -15547,6 +15596,7 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
                           .stopped_em26_stun = em26_stun,
                           .stopped_pod = (uint8_t)om3ae,
                           .stopped_em11 = em11_rows[emitters[j]],
+                          .stopped_emad = emad_rows[emitters[j]],
                           .stopped_em30 = (uint8_t)em30,
                           .stopped_om3bb_index = om3bb ?
                             (uint8_t)(w(native->emitters + emitters[j]*0x260 + 0x18c)>>16) : 0,

@@ -66,6 +66,10 @@ typedef struct {
     gh_enemy202_impact_request impact;
     gh_motion_sound_request pressure_sound;
     gh_enemy_default_counter_call counter;
+    /* Retained native20EF08 ->26F120 call; a pending cue must not
+     * disappear when26F120 has already installed positive17CC. */
+    unsigned live_recovery_phase;
+    gh_motion_sound_request live_recovery_sound;
 
     uint8_t phase, reacted, effect;
     /* 20A348 can mask SEQ100 before Move inspects the interrupted C1. */

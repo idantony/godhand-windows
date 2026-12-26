@@ -1597,6 +1597,21 @@ static int em27_combo_front(const gh_enemy202_move *s,const uint8_t *p)
  return gh_enemy_r105_combo_sample(s->enemy);
 }
 
+static int em56_front_reaction(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!s->enemy || !m || s->runtime.entry != &s->enemy->entry || m != &s->enemy->motion.motion ||
+      !gh_r406_ranged_binding(&m->b) || m->b.work->room != 0x806 || m->b.model->root.bytes != p ||
+      !positive_hp(p) || word(p + 0x17ac) != half(p + 0x54a) + 3u || word(p + 0x17b4) != 3 ||
+      (half(p + 0x2f4) != 1 && half(p + 0x2f4) != 0x101) || p[0x2f7] || p[0x2f6] > 1)
+    return 0;
+  if (!p[0x2f6])
+    return gh_late_square_post(m);
+  return completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
+         gh_em56_front_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                  m->blend_frames, m->flags);
+}
+
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;
@@ -1628,9 +1643,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const unsigned stamp=half(p+0x640),dependency=word(p+0x564);
     /* 43E130/134 both select 24DFB4. Likewise 43DBC0/4 select
      * 24CA20. Only the weak hit draws a motion variant. */
-    const int devil=!s->enemy&&stamp==0xff&&(dependency==0x220||
-        (dependency==0x221&&owner->request.dependency_kind==dependency&&
-         gh_enemy_entry_has_registered_transform_resource(owner)));
+    const int devil=registered_devil_reaction_owner(s,p);
     const int arena_boss=r103_arena_boss(owner);
     const int boss_square=arena_boss&&!triangle&&!strike;
     const int twin_square_rear=boss_square&&registered_twin_square_rear(s,p);
@@ -1842,6 +1855,7 @@ resume_drop:
             /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
              * the fixed stronger pair without consuming a selection draw. */
             if(native_front_take)s->reaction_resource_offset=0x2364;
+            else if(dependency==0x256&&em56_front_reaction(s,p))s->reaction_resource_offset=gh_em56_front_row(triangle,random);
             /*43E140 ->24DF84 is the fixed EM24 short hurt. No MT draw. */
             else if(triangle&&gh_r700_em24_recovery_binding(&motion->b))s->reaction_resource_offset=0x1690;
             else if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
@@ -2050,7 +2064,7 @@ rear_reaction:
      * Unlike 24E140, Square never clears or tests the old 568 value. */
     const int r105_square_stun=!triangle&&word(p+0x2f4)==0x10001&&
         number(word(p+0x17cc))>0&&r105_square_stun_clip(s,p);
-    const int common_square_recovery=front_square||escort_hit||boss_square||bound_em0a_square||bound_md4_square||
+    const int common_square_recovery=front_square||em56_front_reaction(s,p)||escort_hit||boss_square||bound_em0a_square||bound_md4_square||
         (!triangle&&devil&&registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-

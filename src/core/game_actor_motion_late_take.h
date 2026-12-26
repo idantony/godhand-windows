@@ -242,9 +242,38 @@ static inline int gh_em56_square_state(uint32_t state, int melee_clip)
     return state == 0x11500u;
   return state == 0x10000u || state == 0x1500u || state == 0x1600u || state == 0x4b00u;
 }
+/* Original EM56 first-phase6B owns2AFC/2B00, not the phase2
+ *25AC idle.4000/40 are authored intervals, not20A178 Take inhibition.
+ *Keep the completed source C1 usable after the reaction changes state. */
+static inline int gh_em56_first_wait_square_call(const gh_actor_motion *m)
+{
+  const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
+  if (!b || b->dependency != 0x256 || m->b.resource_bytes < 0x2b04 || !m->bound || !m->complete ||
+      !m->sequence_valid || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      m->start_frame_bits || m->blend_frames != 10 || m->flags ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  if (gh_late_take_word(p + 0x16d4) != 0x1000u || m->motion.offset != gh_late_take_word(r + 0x2afc) ||
+      m->sequence_offset != gh_late_take_word(r + 0x2b00) || !isfinite(m->sequence_time) ||
+      m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) ||
+      m->sequence_window < 0 ||
+      gh_late_take_word(p + 0x41c) != gh_late_take_word((const uint8_t *)&m->sequence_time))
+    return 0;
+  const size_t n = m->b.resource_bytes, seq = m->sequence_offset;
+  if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ\0", 4) || r[seq + 0x1c] != 1)
+    return 0;
+  const unsigned off = gh_late_take_half(r + seq + 0x10), count = gh_late_take_half(r + seq + 0x12);
+  static const uint8_t intervals[16] = {0x11, 0, 0x12, 0, 1, 0, 0, 0, 0x1b, 0, 0x3e, 0, 0x40, 0x40, 0, 0};
+  return count == 2 && off >= 32 && off <= n - seq && sizeof(intervals) <= n - seq - off &&
+         !memcmp(r + seq + off, intervals, sizeof(intervals)) &&
+         gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window) ==
+             gh_late_take_half(p + 0x3ac);
+}
 static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
+ if(b->dependency==0x256&&gh_em56_first_wait_square_call(m))return 1;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
  if (b->dependency == 0x276) {
    /* Preserve the original Take gates below. Only the own C1
@@ -331,6 +360,16 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
    * selecting0A. Preserve its separate counter receipt in the queue. */
    return hp == before && state == 0xa00u && gh_late_take_word(p + 0x17c4) == UINT32_MAX &&
           !gh_late_take_half(p + 0x17c8);
+ }
+ /* EM6A's unpaired Give07 leaf20F244/20F2A8 returns with its own
+  * wait C1 and action intact. The already validated immutable call,
+  * exact paid3 debit and native profile remain mandatory; do not
+  * manufacture the generic0001 reaction that this leaf never writes. */
+ if (gh_late_take_word(p + 0x564) == 0x26a && hp && before && before <= gh_late_take_half(p + 0x548) &&
+     power == 3 && hp == (before > power ? before - power : 0) && !gh_late_take_word(p + 0x748)) {
+   const unsigned state = gh_late_take_word(p + 0x2f4);
+   if ((state == 0x16b00u || state == 0x16c00u) && gh_late_wait_pair(m, 0x26a))
+     return 1;
  }
  return before && before <= gh_late_take_half(p + 0x548) && power == 3 &&
         hp == (before > power ? before - power : 0) &&
