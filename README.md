@@ -11,6 +11,20 @@ it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
+
+**Two assisted Windows runs reached the ending, saved and returned to R100.**
+In R801 the test lowered the boss to 6 or 9 HP. Player attacks dealt the last
+two or three hits. Direct3D and the CPU replay agreed on every recorded game
+state across 4,226 and 6,826 updates respectively. The tests drew selected
+intervals. A separate 2,450-update run drew continuously, loaded a copy of
+the clear save from the title menu and reached combat in the opening room.
+
+These runs used shortcuts. Completing the game from New Game without assists
+remains open. [Test conditions and results](docs/PROGRESS.md#windows-clear-reload)
+
+<details>
+<summary>Earlier test results and their limits</summary>
+
 **An assisted CPU replay now carries a full-health R700 boss fight through the ending.**
 Starting at R200, the test defeated EM76 from 2,500 HP, wrote a clear
 save and returned to R100. It used scripted input, positioning, player
@@ -693,6 +707,8 @@ sequence was drawn continuously. Trails now preserve vertex depth until pixel
 interpolation. Their appearance and the lower-left HUD still need comparison
 with the original game.
 
+</details>
+
 Game tests set the Windows session for the test process to **10%** and read
 it back. Silent tests stay software-muted. Actual listening and physical
 controller checks are separate from automated playback.
@@ -738,6 +754,18 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 版两次在测试辅助下走完结局、写入通关档并返回 R100。**
+测试把 R801 末战首领调至 6 血和 9 血，玩家攻击分别打出最后两击和三击。
+图形版与 CPU 回放分别连续核对了 4,226 次和 6,826 次游戏更新，记录的状态全部一致。
+这两次测试只在选定的时段绘制画面。另一次测试全程绘制了 2,450 次更新，
+从标题菜单读入通关档副本，回到首个房间并进入战斗。
+
+从新游戏开始、全程无辅助通关仍待验证。[测试条件与结果](docs/PROGRESS.md#windows-clear-reload)
+
+<details>
+<summary>展开查看以往测试结果与适用范围</summary>
+
 **从 R200 出发的无画面辅助回放已击败原始 2,500 血的 R700 首领，并走完结局。**
 测试写入通关档后回到 R100。回放使用了脚本输入、定位、玩家保护、遭遇战辅助、
 其他敌人降血和片尾快进。普通操作连续通关仍待验证。
@@ -1253,6 +1281,8 @@ Direct3D 运行 11,000 步，呈现 10,850 帧场景和 90 帧过场影像。
 Direct3D 回放的 12,991 组输入和状态全部匹配，实际呈现 4,413 帧场景和 186 帧读卡界面，
 保存了 18 组世界层和合成层画面。前段跳过两段绘制，最后一段战斗连续绘制。
 拖尾深度已保留到像素插值阶段，外观和左下角界面仍需与原版对照。
+
+</details>
 
 测试只把游戏进程的 Windows 会话音量设为 **10%** 并回读。静音测试保持软件静音。
 实际听感和实体手柄操作另行验收。

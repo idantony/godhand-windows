@@ -5,6 +5,71 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="windows-clear-reload"></a>
+## Windows final fight, results and reload / Windows 末战、结算与读档
+
+Two short runs started from a saved test position at R801. Both used
+scripted input, player protection, positioning, reduced boss health and
+a credits shortcut. EM6A started at 12,000 HP. The harness set health once
+at tick 3,671, then the combat code processed the hits. The longer fight
+left projectiles flying when the boss died. The game now finishes the
+trails before releasing the effect bank. The results screen can draw
+sliding digits and look up unlock messages in its room text.
+
+| R801 HP after setup / 调整后血量 | Hit ticks / 命中时刻 | Remaining HP / 剩余血量 | Ending / 结局 | Save / 写档 | R100 | Matched updates / 状态一致 |
+|---|---|---|---|---|---|---|
+| 6 | 3,683 / 3,781 | 3 → 0 | 3,870 | 4,070 | 4,526 | 705–4,930 |
+| 9 | 3,683 / 3,781 / 6,518 | 6 → 3 → 0 | 6,607 | 6,807 | 7,263 | 705–7,530 |
+
+Each Direct3D replay matched its own CPU reference in that interval, with
+no state fields excluded. Each checked 28 sound polls and eight pairs of
+world and composite captures. The longer run omitted 5,445 draws, retaining
+107 extra draws for effects that read earlier frames. Simulation continued
+throughout. Each run wrote a 46,080-byte clear record in slot 19. Across each
+pair only the clock fields and their checksum differed.
+
+The title-menu test used an isolated copy of slot 19 from the two-hit run.
+Windows drew the entire 2,450-update test, entered R100 at tick 576 and took
+32 damage. A separate CPU run entered at tick 588 and responded to Triangle.
+The source save stayed unchanged. These independent loads differed in media
+timing and gameplay states. Neither test establishes uninterrupted rendering
+of the full campaign or confirms audible playback.
+
+The verified build includes a native test of the A8 counter prompt. After
+two retries with no action pool, it checks that the game publishes one
+offer with the same motion sample, sound count and random state. Twenty
+more test files now compile separately from the final link. Frozen test
+builds also recognize the exact Git line-ending rules for both core and
+platform includes. Every selected test still runs.
+
+A separate R103 test used assists to reach the room via R102. Inside R103,
+enemies reduced the player to zero HP at tick 6,821. Cross on the retry screen
+restored play at 100 HP at tick 7,627. Combat continued to tick 7,999.
+
+两次短测试从 R801 的测试存档位置开始，使用脚本输入、玩家保护、定位、降血和片尾快进。
+首领初始为 12,000 血，测试在第 3,671 次更新调整一次血量，后续伤害由原战斗逻辑处理。
+三击路线结束时还有投射物在飞，现已能在拖尾结束后释放特效资源。
+结算界面也能处理从画面边缘滑入的数字，并从本房间文字表读取解锁提示。
+
+两条路线各自与对应的 CPU 回放逐次核对，表中区间内没有排除任何状态字段。
+每条路线检查了 28 次声音轮询以及 8 组场景图和合成图。较长的一次省去 5,445 次绘制，
+为依赖先前画面的特效额外保留 107 次绘制，全程照常推进游戏逻辑。
+每次都在 19 号槽写入 46,080 字节的通关记录。每组记录仅时钟字段及相关校验值不同。
+
+另取两击路线的 19 号槽副本，在标题菜单读档。Windows 全程绘制 2,450 次更新，
+第 576 次进入 R100，玩家受击损失 32 血。独立 CPU 测试在第 588 次进入 R100，
+并验证了三角键的操作响应。原存档未改变。两次读档的媒体时序和游戏状态存在差异。
+全流程连续渲染和声音实听仍待验证。
+
+本次原生测试也检查了 A8 反击提示。在缺少动作按钮池的情况下重试两次，
+恢复后只发布一次提示，动作采样、声音次数和随机状态均保持不变。
+另有 20 个测试文件改为独立编译，冻结源码的缓存校验已识别核心和平台目录
+当前的换行规则。每次验证仍执行全部选定测试。
+
+另一条路线借助测试辅助从 R102 到达 R103。在 R103 内正常战斗，玩家在第 6,821 次
+更新被击倒至零血，在重试界面按下叉键后于第 7,627 次更新恢复至 100 血，
+继续战斗到第 7,999 次更新。
+
 <a id="campaign-em76"></a>
 ## R200 through the ending with EM76 at full health / 从 R200 到结局，保留 EM76 原始血量
 

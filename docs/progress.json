@@ -2,6 +2,115 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-27",
+    "native_receipt_created_utc": "2026-12-26T19:01:07.218780+00:00",
+    "full_verification_source": "f8a55d1d2648e7503822e38094941b15938ce3e5",
+    "replay_source": "cd70ee467f4d5eeae16cada8bc4a905a43db437f",
+    "replay_scope": "Separate private test builds from the replay source plus the production changes under test at the time. Final regression and Windows builds used the clean full-verification revision.",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1661,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "windows_final_battle": {
+      "room": "R801",
+      "boss": "EM6A",
+      "initial_hp": 12000,
+      "setup_tick": 3671,
+      "assists": "Saved test position, scripted input, player protection, positioning, reduced boss health and shortened credits.",
+      "simulation": "Every update compared within the stated inclusive range, no ignored fields. Only selected intervals drawn. Muted sound.",
+      "runs": [
+        {
+          "assisted_hp": 6,
+          "damage_ticks": [
+            3683,
+            3781
+          ],
+          "hp_after_hits": [
+            3,
+            0
+          ],
+          "matching_range_inclusive": [
+            705,
+            4930
+          ],
+          "matching_updates": 4226,
+          "sound_polls": 28,
+          "capture_pairs": 8,
+          "ending_tick": 3870,
+          "results_tick": 3889,
+          "clear_tick": 4070,
+          "title_tick": 4125,
+          "return_tick": 4526
+        },
+        {
+          "assisted_hp": 9,
+          "damage_ticks": [
+            3683,
+            3781,
+            6518
+          ],
+          "hp_after_hits": [
+            6,
+            3,
+            0
+          ],
+          "matching_range_inclusive": [
+            705,
+            7530
+          ],
+          "matching_updates": 6826,
+          "sound_polls": 28,
+          "capture_pairs": 8,
+          "ending_tick": 6607,
+          "results_tick": 6626,
+          "clear_tick": 6807,
+          "title_tick": 6862,
+          "return_tick": 7263
+        }
+      ],
+      "three_hit_omitted_draws": 5445,
+      "draws_restored_for_previous_image_reads": 107,
+      "clear_slot": 19,
+      "clear_record_bytes": 46080,
+      "clear_record_comparison": "Clock fields and their checksum differed. All other bytes matched between CPU and Windows for each pair."
+    },
+    "title_menu_load": {
+      "source": "Copy of slot 19 from the two-hit Windows replay",
+      "source_unchanged": true,
+      "updates": 2450,
+      "continuous_drawing": true,
+      "room": "R100",
+      "windows_entry": 576,
+      "windows_damage_taken": 32,
+      "windows_capture_pairs": 8,
+      "cpu_entry": 588,
+      "cpu_triangle_response": true,
+      "exact_update_match": false,
+      "scope": "Independent title loads differed in media timing and gameplay state."
+    },
+    "death_and_retry": {
+      "room": "R103",
+      "assisted_approach": "R102",
+      "zero_hp_tick": 6821,
+      "full_hp_after_retry": 7627,
+      "limit": 7999
+    },
+    "focused_checks": {
+      "native_checks_before_full_run": 86,
+      "corrected_tests_rerun": 3,
+      "draw_planner_tests": 18,
+      "build_cache_tests": 53,
+      "skill_unit_tests": 207
+    },
+    "remaining": "Unassisted completion from New Game, continuous full-campaign graphics, physical controller testing and audible playback remain open."
+  },
+  "milestone_5b1890da": {
+    "date": "2026-12-27",
     "native_receipt_created_utc": "2026-12-26T17:06:25.500981+00:00",
     "full_verification_source": "5b1890da341160dddcd2e4dda04bc3236ca321f6",
     "replay_source": "986f598a7f67b972cdede8fc85456b27aaaf893c",
