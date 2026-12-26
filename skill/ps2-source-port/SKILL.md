@@ -866,6 +866,17 @@ epoch. Stop replaying the long route while a short checkpoint reproduces
 the same failure. Use the longer path again after integration. A test
 that shortens a sound wait does not validate the original timing.
 
+For a captured native retry, run `scripts/check-native-retry.py LOG` on
+the private trace. Pair each scheduler frame with its resource counters.
+Check for a ready menu at zero HP, a single confirm request, the mapped
+input edge on the next tick, one continue increment and same-room
+reload through states 5, 3 and 4 with positive HP. Keep the request mask
+separate from the game's mapped mask. Report rendered menu and post-reload
+frames separately. A state trace alone cannot establish either image.
+When matching CPU and Windows runs, share recorded sound readiness gates
+only while the host still checks actual readiness. Track shorter or
+extended schedules explicitly.
+
 For a group encounter, keep each actor updating until all targeted HP
 values reach zero. Freezing the first victim early can interrupt recoil
 or change which actor the next hit reaches. If a test then forces retirement,
