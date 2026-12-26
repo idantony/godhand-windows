@@ -70,9 +70,15 @@ static inline unsigned gh_r700_native_own_call_row(const gh_actor_motion *m)
       m->b.borrowed_resource_snapshot_known || !m->bound || !m->complete || !m->sequence_valid ||
       m->start_frame_bits)
     return 0;
-  if(!gh_actor_motion_matches_enemy_call(e,m,m->flags,1,0))return 0;
-  return gh_r700_native_authored_call_row(e->resource.bytes,e->resource.file_extent,
+  const unsigned row = gh_r700_native_authored_call_row(e->resource.bytes,e->resource.file_extent,
       m->motion.offset,m->sequence_offset,m->blend_frames,m->flags);
+  /* 2193B4 passes release=0 for the warning run. The pursuit caller
+   * uses the same 228C/2290 pair with release=1. */
+  const unsigned release = m->original_call.release_previous;
+  if (!row || (!release && row != 0x228c) || release > 1 ||
+      !gh_actor_motion_matches_enemy_call(e, m, m->flags, release, 0))
+    return 0;
+  return row;
 }
 /* Both wait selectors use the EM60 23BFB0 quartet or the EM64
  * 23C018 fixed pair, or the EM6A landing and wait clips. Validate the live clip and sequence together. */

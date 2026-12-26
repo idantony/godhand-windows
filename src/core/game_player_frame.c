@@ -2,6 +2,7 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_player_frame.h"
 #include "game_om364_runtime_owner.h"
+#include "game_actor_motion_em26_32.h"
 #include "game_om_r700_36a_flight.h"
 #include "game_player_r700_sink_effect.h"
 #include "game_actor_motion_r702_em25.h"
@@ -1310,7 +1311,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       gh_r700_om364_actor(b->model->pools,source,b->work)))&&source->size==0x680&&
     source->original_vtable214==0x4282f0&&w(source->bytes+0x214)==0x4282f0&&
     half(source->bytes+0x2fe)==0x364&&source->bytes[0x2f4]==3;
-  if (b->model && gh_om_r700_36a_give(b->model->pools, b->work, source)) {
+  const gh_actor_model *em26_32_source=gh_enemy_ems_cem00_take_model(b->enemies,source);
+  if(b->model && gh_om_r700_36a_give(b->model->pools,b->work,source)){
     /*1CDEE0..1CDF64: the real EM76-launched36A Give3E is120,
     * CORE123/bank0. Original109928 retains30 and commits90 here. */
     gh_title_player_view *receiver = NULL;
@@ -1319,6 +1321,26 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         b->take_object->state != b->init || b->take_object->group != 2 ||
         gh_hitarea_object_actor(b->take_object, &receiver) || receiver != &b->player->view)
       return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+  } else if (em26_32_source && em26_32_source->work == b->work && em26_32_source->enemy_entry &&
+             em26_32_source->enemy_entry->b.init == b->init &&
+             source == &em26_32_source->enemy_entry->object.view &&
+             gh_em26_32_bound(em26_32_source->motion_owner)) {
+    /*22A498's real two-lane profile23 Give3D/5 uses CORE F0.
+    *260B30 already applied the native power rate/bonus. The published
+    *3D Take is unsplit in109928, even when the attacker has entered0F. */
+    gh_title_player_view *receiver = NULL;
+    const uint32_t power = w(take + 0x4c);
+    if (s->pending_damage_kind != 0x3d || !power || power > INT32_MAX ||
+        s->pending_damage != (int32_t)power || w(p + 0x160c) || w(take + 0x40) ||
+        half(take + 0x44) != 0xf0 || w(take + 0x60) != 3 || b->take_object->state != b->init ||
+        b->take_object->group != 2 || gh_hitarea_object_actor(b->take_object, &receiver) ||
+        receiver != &b->player->view)
+      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+    for (unsigned at = 0x1870; at <= 0x1884; at += 0x14)
+      if (w(source->bytes + at) != 0x23 || w(source->bytes + at + 4) != 5 ||
+          w(source->bytes + at + 8) != 0x3d || w(source->bytes + at + 12) ||
+          half(source->bytes + at + 16) != 0xf0)
+        return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
   } else if (grenade) {
     /* 1B1070 publishes Give48 50. 109928 applies 38 and queues the other 12. */
     if (s->pending_damage_kind != 0x48 || s->pending_damage != 38 || w(p + 0x160c) != 12 ||
@@ -1356,6 +1378,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     const int32_t power = r801               ? (launch_type == 36                          ? 120
                                                 : (launch_type == 37 || launch_type == 38) ? 80
                                                                                            : 100)
+                          : launch_type == 0x13 && w(take + 0x60) == 3u && b->model &&
+                                  gh_om3be_em0d25_give(b->model->pools,b->work,source)
+                              ? 50
                           : launch_type == 3 ? 30
                           : launch_type == 4 && w(take + 0x60) == 3u && b->model &&
                                   gh_om3be_em0b_give(b->model->pools, b->work, source)

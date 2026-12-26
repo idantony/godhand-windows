@@ -1,7 +1,74 @@
+/* Original26C7CC selector9: part31 muzzle, full3D aim at player+1.6. */
+static gh_actor_motion_status launch_r700_em0d25_0026bef0(gh_enemy202_move *s, uint8_t *p)
+{
+  gh_enemy_entry *e = s->runtime.entry;
+  gh_om_factory *f = s->projectile_factory;
+  if (!f || !gh_om3be_em0d25_launch_source(e))
+    return stop(s, 0x26bef0, GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_om_object *o = NULL;
+  gh_scene_placement_status x = gh_om_factory_create_em0d25_3be(f, &s->projectile_create[0], e, &o);
+  if (x)
+    return stop(s, f->frontier ? f->frontier : 0x30fa98, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (!o)
+    return GH_ACTOR_MOTION_OK;
+  const gh_actor_part *part = NULL;
+  const gh_actor_model *model = &e->initialize.model.model;
+  float origin[3], target[3], velocity[3];
+  if (model->part_count > 31) {
+    if (gh_actor_model_part_at(model, 31, &part))
+      return stop(s, 0x26c7e0, GH_ACTOR_MOTION_BOUNDS);
+  }
+  if (part && part->alias_f0)
+    memcpy(origin, part->alias_f0, 12);
+  else {
+    float matrix[16], world[4];
+    const float local[3] = {0, .5f, 0};
+    memcpy(matrix, p + 0x80, 64);
+    if (gh_scene_at_apply_world_001508d8(matrix, local, world))
+      return stop(s, 0x30a2b0, GH_ACTOR_MOTION_UNSUPPORTED);
+    memcpy(origin, world, 12);
+  }
+  if (!position(s->player, target))
+    return stop(s, 0x2db6b0, GH_ACTOR_MOTION_UNSUPPORTED);
+  const unsigned heat = heat_category(s);
+  if (!heat || heat > 5)
+    return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+  fenv_t env;
+  if (!set_round(&env, FE_TOWARDZERO))
+    return stop(s, 0x26c898, GH_ACTOR_MOTION_UNSUPPORTED);
+  target[1] = add(target[1], number(0x3fcccccd));
+  for (unsigned i = 0; i < 3; i++)
+    velocity[i] = sub(target[i], origin[i]);
+  const float length = sqrtf(add(add(mul(velocity[0], velocity[0]), mul(velocity[1], velocity[1])),
+                                 mul(velocity[2], velocity[2])));
+  const float speed = heat == 5 ? number(0x3f4ccccd) : .5f;
+  if (length > 0) {
+    const float reciprocal = 1.0f / length;
+    for (unsigned i = 0; i < 3; i++)
+      velocity[i] = mul(velocity[i], reciprocal);
+  }
+  for (unsigned i = 0; i < 3; i++)
+    velocity[i] = mul(velocity[i], speed);
+  const int restored = fesetenv(&env);
+  if (restored || !isfinite(length))
+    return stop(s, 0x101e28, GH_ACTOR_MOTION_UNSUPPORTED);
+  for (unsigned i = 0; i < 3; i++)
+    if (!isfinite(origin[i]) || !isfinite(velocity[i]))
+      return stop(s, 0x26c98c, GH_ACTOR_MOTION_UNSUPPORTED);
+  x = gh_om_factory_initialize_runtime_3be(f, o);
+  if (x)
+    return stop(s, f->frontier ? f->frontier : 0x1b90d0, GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_om3be_state *state = (gh_om3be_state *)o->initialization;
+  x = gh_om3be_launch_em0d25_001bb548(state, e, origin, velocity, heat, &s->impact_bindings);
+  return x ? stop(s, state->common.frontier ? state->common.frontier : 0x1bb548,
+                  GH_ACTOR_MOTION_UNSUPPORTED)
+           : GH_ACTOR_MOTION_OK;
+}
+
 /* Original2276B0, table438660: all ten EM0D ranged phases. */
 static gh_actor_motion_status advance_r700_em0d25_002276b0(gh_enemy202_move *s, uint8_t *p)
 {
-  enum { BIND = 180, TURN, SAMPLE, CHOICE, ROTATE, TRANSLATE, MARKERS, TIMER };
+  enum { BIND = 180, TURN, SAMPLE, CHOICE, ROTATE, TRANSLATE, MARKERS, TIMER, FIRE };
   gh_enemy_actor *a = s->enemy;
   uint32_t pc = 0;
   if (!a || !gh_r700_em0d25_owner(&a->motion.motion.b) || !registered_stage6_owner(s, p) ||
@@ -106,9 +173,17 @@ static gh_actor_motion_status advance_r700_em0d25_002276b0(gh_enemy202_move *s, 
       return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
     s->substate67_stage = MARKERS;
   }
-  if (s->substate67_stage == MARKERS) {
-    if ((phase == 3 || phase == 9) && (half(p + 0x3ac) & 1u) && word(p + 0x5f0))
-      return stop(s, 0x26bef0, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (s->substate67_stage == MARKERS || s->substate67_stage == FIRE) {
+    if (s->substate67_stage == MARKERS && (phase == 3 || phase == 9) && (half(p + 0x3ac) & 1u) &&
+        word(p + 0x5f0)) {
+      put(p + 0x5f0, 0);
+      s->substate67_stage = FIRE;
+    }
+    if (s->substate67_stage == FIRE) {
+      gh_actor_motion_status shot = launch_r700_em0d25_0026bef0(s, p);
+      if (shot)
+        return shot;
+    }
     if (phase == 9 && (half(p + 0x3ac) & 16u)) {
       int chosen = 0;
       gh_actor_motion_status e = attack_choice_00262aa8(s, p, &chosen);

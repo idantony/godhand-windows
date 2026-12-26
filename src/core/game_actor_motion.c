@@ -27,7 +27,10 @@
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r700_em0d25.h"
+#include "game_actor_motion_r100_om307_getup.h"
 #include "game_actor_motion_r701_em26.h"
+#include "game_actor_motion_em26_stun.h"
+#include "game_actor_motion_em26_32.h"
 #include "game_actor_motion_r700_warning.h"
 #include "game_actor_motion_r701_long.h"
 #include "game_actor_motion_r701_melee.h"
@@ -2845,6 +2848,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r605_em11_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_warning_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em26_stun_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em26_32_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_em26_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3447,6 +3452,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  /* An accepted own-resource mirror has already validated its flags and
   * nonzero blend. Avoid rescanning the same arena bundle for every lane. */
  if(registered_mirror&&!start&&flags==2&&blend)return 1;
+ if(gh_r100_om307_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int flip=registered_default_flip_motion(b,motion,candidate,start,blend,flags);
  const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);

@@ -22,3 +22,61 @@ gh_player_delta_status gh_player_root_translation_0014f928(const gh_title_player
 gh_player_delta_status gh_player_root_rotation_scaled_0014f9f0(const gh_title_player_view*v,const gh_boot_work*w,float scale,gh_static_transform_policy p,uint32_t*f){return call(v,w,p,f,1,scale);}
 
 gh_player_delta_status gh_player_root_translation_scaled_0014f928(const gh_title_player_view*v,const gh_boot_work*w,float scale,gh_static_transform_policy p,uint32_t*f){return call(v,w,p,f,0,scale);}
+
+gh_player_delta_status gh_player_root_heading_translation_0014fa60(const gh_title_player_view *v,
+                                                                   const gh_boot_work *w, float heading,
+                                                                   float scale,
+                                                                   gh_static_transform_policy policy,
+                                                                   uint32_t *f)
+{
+  if (!f)
+    return GH_PLAYER_DELTA_ARGUMENT;
+  *f = 0x14fa60;
+  if (!v || !v->bytes || v->size < 0x33c || !v->alias_f0 || !w)
+    return GH_PLAYER_DELTA_ARGUMENT;
+  if (policy != GH_STATIC_BINARY32_REFERENCE || !isfinite(heading) || !isfinite(scale))
+    return GH_PLAYER_DELTA_UNSUPPORTED;
+  if (word((const uint8_t *)w + 0x5e4) & 0x20000000u) {
+    *f = 0;
+    return GH_PLAYER_DELTA_OK;
+  }
+  const uintptr_t base = (uintptr_t)v->bytes, alias = (uintptr_t)v->alias_f0;
+  if (alias < base || alias - base > v->size || v->size - (alias - base) < 12)
+    return GH_PLAYER_DELTA_ARGUMENT;
+  fenv_t env;
+  if (feholdexcept(&env))
+    return GH_PLAYER_DELTA_NUMERIC;
+  if (fesetround(FE_TONEAREST)) {
+    (void)fesetenv(&env);
+    return GH_PLAYER_DELTA_NUMERIC;
+  }
+  gh_player_delta_status status = GH_PLAYER_DELTA_OK;
+  float local[3], angles[3] = {0, heading, 0}, matrix[16], world[4], next[3];
+  for (unsigned i = 0; i < 3; i++) {
+    const float delta = num(v->bytes + 0x330 + i * 4), axis = num(v->bytes + 0x110 + i * 4);
+    if (!isfinite(delta) || !isfinite(axis)) {
+      status = GH_PLAYER_DELTA_NUMERIC;
+      break;
+    }
+    volatile float product = delta * axis, scaled = product * scale;
+    local[i] = scaled;
+  }
+  if (!status && gh_actor_matrix_rotation_00147728(angles, 0, matrix, policy, f))
+    status = GH_PLAYER_DELTA_UNSUPPORTED;
+  if (!status && gh_scene_at_apply_world_001508d8(matrix, local, world))
+    status = GH_PLAYER_DELTA_NUMERIC;
+  if (!status)
+    for (unsigned i = 0; i < 3; i++) {
+      volatile float sum = num(v->alias_f0 + i * 4) + world[i];
+      next[i] = sum;
+      if (!isfinite(next[i]))
+        status = GH_PLAYER_DELTA_NUMERIC;
+    }
+  if (fesetenv(&env))
+    return GH_PLAYER_DELTA_NUMERIC;
+  if (!status) {
+    memcpy(v->alias_f0, next, 12);
+    *f = 0;
+  }
+  return status;
+}

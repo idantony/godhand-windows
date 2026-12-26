@@ -18055,6 +18055,8 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   else if(kind==0x307&&s->b.work->room==0x100&&model->root.original_vtable214==0x423608&&
           model->root.size>=0xce0&&u32(model->root.bytes+0x5f0)==1)
    opened=gh_effect_create_om307_break_begin_00306838(call,u32(model->root.bytes+0x5ec));
+  else if(gh_om3be_em0d25_impact_request(model,position,yaw_bits))
+   opened=gh_effect_create_devil_projectile_impact_00306838(call,position);
   else if(kind==0x3be&&model->root.original_vtable214==0x4290c8&&
           model->root.size==0x630&&u32(model->root.bytes+0x610)==3)
    opened=gh_effect_create_devil_projectile_impact_00306838(call,position);
@@ -18839,14 +18841,17 @@ static int registered_prop_drop_owner(const gh_game_services *s,const gh_om_box_
   const gh_om_frame_state *frame=s->om_frames+i;
   if(&frame->box_item_drop!=drop)continue;
   const gh_om_object *object=frame->object;
+  /* OM301's typed break owner checks the registered model, scene and
+   * resource epoch for every supported placement. */
+  const int barrel=object&&object->source.type==0x301;
   /* A lottery cylinder must retain its registered source and the
    * completed 292650 selection through every pending create. */
   if((cylinder&&drop->selected_kind)||
-     (s->b.work->room==0x702&&object&&object->source.type==0x301)||s->b.work->room==0x103||
+     barrel||s->b.work->room==0x103||
      ((s->b.work->room==0x101||s->b.work->room==0x105)&&object&&object->source.type==0x30a))
    return frame->factory==&s->om_factory&&frame->special_phase==7&&
       (frame->box_lottery_phase==2||((s->b.work->room==0x105||
-        (s->b.work->room==0x702&&object&&object->source.type==0x301))&&
+        barrel)&&
         !drop->selected_kind&&!frame->box_lottery_phase))&&
       object&&source==&object->view&&gh_om_box_lottery_owner(frame);
   return (!drop->selected_kind||(!cylinder&&frame->box_lottery_phase==2))&&
@@ -18912,7 +18917,7 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
   * Authenticate the live factory/model and its pending call, as for cylinders. */
  const int registered309=source_kind==0x309&&source->original_vtable214==0x4237e8&&
      registered_prop_drop_owner(s,drop,source,0);
- const int barrel301=room==0x702&&source_kind==0x301&&source->original_vtable214==0x423078&&
+ const int barrel301=source_kind==0x301&&source->original_vtable214==0x423078&&
      registered_prop_drop_owner(s,drop,source,0);
  const int configured410=registered_om410_configured_drop(s,drop,source);
  if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder&&!registered309&&!barrel301&&!configured410)return GH_OBJSTEP_ARGUMENT;

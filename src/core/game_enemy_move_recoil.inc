@@ -1420,7 +1420,7 @@ static int r100_stamp19_om307_reaction(const gh_enemy_entry *entry,const uint8_t
 
 /* Original dep200 is below255EB0's20A table range:628/630 and
  *254450's default5C0, independently of stamp19's MD1 occurrence. */
-static int r100_stamp20_om307_reaction(const gh_enemy202_move *s, const uint8_t *p)
+static int r100_stamp20_om307_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || !p || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers)
@@ -1442,6 +1442,15 @@ static int r100_stamp20_om307_reaction(const gh_enemy202_move *s, const uint8_t 
       hp != (before > 10 ? before - 10 : 0) || word(p + 0x17a4) < 10 || word(p + 0x17a8) < 10 ||
       p[0x17c3] > 1 || p[0x2f7] || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704))
     return 0;
+  return 1;
+}
+
+static int r100_stamp20_om307_reaction(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r100_stamp20_om307_owner(s, p))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
   const unsigned state = half(p + 0x2f4), phase = p[0x2f6];
   if (state == 0xa01) {
     if (!phase && !s->substate67_motion.active)

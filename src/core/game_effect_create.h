@@ -151,6 +151,8 @@ gh_effect_status gh_effect_create_em00_stun_part4_00306900(gh_effect_create_call
 gh_effect_status gh_effect_create_em0a_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *);
 /* Same original268508 CORE4/mode3 with canonical registered MD2 owner. */
 gh_effect_status gh_effect_create_registered_em0a_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *,const gh_actor_model *);
+int gh_effect_registered_em26_stun_owner(const gh_actor_model *,const gh_title_player_view *);
+gh_effect_status gh_effect_create_registered_em26_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *,const gh_actor_model *);
 gh_effect_status gh_effect_create_registered_boss_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *,const gh_actor_model *);
 gh_effect_status gh_effect_create_registered_transform_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *,const gh_actor_model *);
 gh_effect_status gh_effect_create_registered_card_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *,const gh_actor_model *);

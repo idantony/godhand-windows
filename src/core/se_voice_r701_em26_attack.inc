@@ -1,4 +1,5 @@
 #include "game_actor_motion_r701_em26.h"
+#include "se_voice_em26_32.inc"
 /*21CAD4's four original near/far EM26 calls share their own SES.
  *Keep the original variant draw and both normal/rank5 SEQs. */
 static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -263,6 +264,7 @@ static int em0f_player0c_sound_live(const struct voice *v, const uint8_t *data, 
 static int r701_em26_attack_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                   const uint8_t *sample)
 {
+  if(em26_32_recovery_voice(v,o,sample)||em26_32_voice(v,o,sample))return 1;
   if(r700_em0f_throw_voice(v,o,sample))return 1;
   if(em0f_player0c_sequence_voice(v,o,sample))return 1;
   if (em0f_hold4f_voice(v, o, sample))

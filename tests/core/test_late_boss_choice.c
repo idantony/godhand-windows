@@ -102,6 +102,43 @@ static gh_actor_motion_status quiet_seq(void*ctx,const gh_motion_sound_request*q
 static const gh_effects_frame_bindings*late_death_fx_bindings;
 #include "late_boss_take_fixture.inc"
 #include "em08_em60_melee_fixture.inc"
+/* 21934C, 2144D8/214684, 21508C and 22BD10 share EM76's directory.
+ * Check both authored sequence alternatives against the disc. A +8 word
+ * on a single-sequence row belongs to the next motion. */
+static void check_em76_motion_pairs(gh_disc *disc)
+{
+  static const struct {
+    unsigned row, frames, blend, flags, variants;
+  } actions[] = {{0x228c, 47, 10, 0, 1},   {0x22a4, 31, 5, 0, 1}, {0x22ac, 31, 5, 0, 1},
+                 {0x22b4, 34, 3, 0x40, 1}, {0x2330, 27, 3, 0, 2}, {0x233c, 28, 3, 0, 2},
+                 {0x2348, 21, 3, 0, 2}};
+  size_t n = 0;
+  uint8_t *data = load(disc, "em/em76.dat", &n);
+  C(n == 5777856);
+  for (size_t i = 0; i < sizeof(actions) / sizeof(actions[0]); i++) {
+    const unsigned row = actions[i].row, blend = actions[i].blend, flags = actions[i].flags;
+    const size_t mot = late_word(data + row);
+    gh_motion_view clip;
+    C(!gh_motion_open_mtb3(data, n, mot, &clip) && clip.frames == actions[i].frames);
+    for (unsigned v = 0; v < 2; v++) {
+      const size_t seq = late_word(data + row + 4 + v * 4);
+      C(seq <= n - 32);
+      if (v >= actions[i].variants) {
+        C(!memcmp(data + seq, "mtb3", 4));
+        C(!gh_r700_native_authored_call_row(data, n, mot, seq, blend, flags));
+        continue;
+      }
+      C(!memcmp(data + seq, "SEQ\0", 4));
+      C(gh_r700_native_authored_call_row(data, n, mot, seq, blend, flags) == row);
+      C(!gh_r700_native_authored_call_row(data, n, mot, seq + 1, blend, flags));
+      C(!gh_r700_native_authored_call_row(data, n, mot, seq, blend + 1, flags));
+      C(!gh_r700_native_authored_call_row(data, n, mot, seq, blend, flags ^ 0x40u));
+      C(!gh_r700_native_authored_call_row(data, row + 4, mot, seq, blend, flags));
+    }
+  }
+  free(data);
+  puts("PASS EM76 escape, both turns, evade and three missile motions with both sequences");
+}
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind)
 {
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
@@ -456,6 +493,7 @@ int main(int argc, char **argv)
   C(argc == 2);
   gh_disc *d;
   C(!gh_disc_open(argv[1], &d));
+  check_em76_motion_pairs(d);
   size_t n = (size_t)gh_disc_boot_elf_size(d);
   uint8_t *elf = malloc(n);
   C(elf && !gh_disc_read_boot_elf(d, 0, elf, n));

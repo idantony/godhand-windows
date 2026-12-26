@@ -7720,8 +7720,15 @@ static int registered_em0a_om307_contact(const gh_enemy_actor *enemy,
        (r100_stamp19(enemy, model->root.bytes) && entry->request.dependency_kind == 0x203 &&
         /* The 6900 frontal counter and 630 retake keep their own
          * retry and draw rules, independently of the A-box owner. */
-        word(model->root.bytes + 0x16d0) == 0x04200002u && entry->request.entry_number == 19 &&
-        !entry->request.appearance && gh_enemy_entry_model_is_default_counter(model))) ||
+        (word(model->root.bytes + 0x16d0) == 0x04200002u ||
+         word(model->root.bytes + 0x16d0) == 0x04210002u) &&
+        /* 189818 releases the A-box as the last fragment group expires.
+         * In phase 3 the live countdown and break flags must still agree. */
+        (word(source->bytes + 0x2f4) != 0x302u ||
+         (half(source->bytes + 0xcd0) > 0 && half(source->bytes + 0xcd0) <= 30 &&
+          (word(source->bytes + 0x5b0) & 0x1au) == 0x12u)) &&
+        entry->request.entry_number == 19 && !entry->request.appearance &&
+        gh_enemy_entry_model_is_default_counter(model))) ||
      enemy->motion.motion.b.model != model || enemy->motion.motion.b.resource != entry->resource.bytes ||
      entry->resource.kind != 0x202 || !entry->resource.file_extent_known ||
      entry->resource.file_extent > entry->resource.size || body->fallback || body->group != 2 ||
@@ -8676,8 +8683,12 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         number(p+0x1740)>0||number(p+0x1734)>0||(arena_charge?p[0x17bd]>2:p[0x17bd]!=1)))))
         return guarded_damage_stop(frontier,0x20a178,"registered_charge.reaction",__func__,
             __LINE__,call,entry,body,source,player,rank);
-    const int registered_om307=effect==0x53&&registered_em0a_om307_contact(enemy,body,source);
-    const int om307=effect==0x53&&(registered_om307||r100_om307_contact(enemy,body,source));
+    /* A 302 A-box can remain published through a 630 retake.
+     * Validate its source without switching the receiver to MD2's B54. */
+    const int issued_om307 = effect == 0x53 && registered_em0a_om307_contact(enemy, body, source);
+    const int registered_om307 =
+        issued_om307 && !(r100_stamp19(enemy, p) && word(p + 0x16d0) == 0x04210002u);
+    const int om307 = effect == 0x53 && (issued_om307 || r100_om307_contact(enemy, body, source));
     /* R100's original stamp19 MD1 and stamp20 MD0 both retain the
      * default counter selector. Their registered A-box source is identical;
      *20CAC8 draws once for17BC==1 before Give53 selects20C9A8/A01. */

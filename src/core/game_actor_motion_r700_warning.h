@@ -1,9 +1,15 @@
 #ifndef GH_GAME_ACTOR_MOTION_R700_WARNING_H
 #define GH_GAME_ACTOR_MOTION_R700_WARNING_H
 #include "game_actor_motion_r700_throw.h"
+#include "game_actor_motion_late_take.h"
 /*4457B0 and436AE0 keep each real R700 MD occurrence separate.*/
 static inline unsigned gh_r700_warning_row(const gh_actor_motion_bindings *b)
 {
+  /* 436AE0[276-202] -> 21934C selects 228C/2290 for escape. */
+  const gh_late_boss *actor = gh_late_take_profile(b ? b->model : NULL);
+  if (actor && actor->dependency == 0x276 && b->model->enemy_entry->resource.bytes == b->resource &&
+      b->model->enemy_entry->resource.file_extent == b->resource_bytes && b->work == b->model->work)
+    return 0x228c;
   if (gh_r700_em0f_throw_binding(b))
     return 0xd10;
   if (gh_r700_wave_walk_binding(b) && gh_r702_word(b->model->root.bytes + 0x564) == 0x226)

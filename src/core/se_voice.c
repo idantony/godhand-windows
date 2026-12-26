@@ -6305,7 +6305,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  const int r700_sink_sequence=origin&&r700_player37_sequence_voice(v,origin,NULL);
  const int selected=(int)v->info.program-v->requested_program;
  if (v->registered_finite_voice ||
-     (!r704_borrow && !r804_borrow && !em0f_borrow && !r700_sink_sequence &&
+     (!r704_borrow && !r804_borrow && !em0f_borrow && !r700_sink_sequence && !r700_em0d25_finite_voice(v,origin,NULL) && !em26_32_voice(v,origin,NULL) &&
       (v->requested_bank != v->info.bank || selected < 0 || selected > (int)v->variants)))
    return;
  const uint8_t *resource=NULL;size_t bytes=0;
@@ -6385,6 +6385,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
        v->model->root.bytes && v->model->root.size >= 0x568 &&
        (r303_em78_attack_voice(v, origin, NULL) || r504_em60_melee15_voice(v, origin, NULL) || r202_step ||
         r202_run_step || boss_step || r508_arrival_local_step(v, origin) ||
+        em26_32_voice(v, origin, NULL) || r700_em0d25_finite_voice(v, origin, NULL) ||
         r303_em78_wait_voice(v, origin, NULL) || r701_family_grab_voice(v, origin, NULL) ||
         r702_em01_family_voice(v, origin, NULL) || r702_em25_melee_voice(v, origin, NULL) ||
         r702_em24_melee_voice(v, origin, NULL) || r702_md2_melee_voice(v, origin, NULL) ||

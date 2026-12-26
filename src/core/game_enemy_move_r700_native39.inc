@@ -18,8 +18,10 @@ static unsigned r700_native39_row(unsigned phase)
 }
 static int r700_native39_pair(const gh_enemy202_move *s)
 {
-  return completed_registered_motion_call(s, 0, 3, 0) &&
-         bound_attack_pair(s, (const uint16_t[]){0x2330, 0x233c, 0x2348}, 3);
+  /*22BD10 issues2330/233C/2348 with either original +4 or +8 SEQ.
+  *Use the same typed own-call catalogue as every subsequent handoff. */
+  const unsigned row = gh_r700_native_own_call_row(s->runtime.motion);
+  return row == 0x2330 || row == 0x233c || row == 0x2348;
 }
 static int r700_native39_owner(const gh_enemy202_move *s, const uint8_t *p)
 {

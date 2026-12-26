@@ -1838,7 +1838,7 @@ int gh_om_box_lottery_owner(const gh_om_frame_state *s)
  return ((box&&(room==0x100||room==0x101||room==0x103||
     (room==0x105&&o->initialization&&gh_om30a_break_factory(&o->initialization->model)==s->factory)))||
     (fixture&&o->initialization&&gh_om33f_break_factory(&o->initialization->model)==s->factory)||
-    (room==0x702&&o->source.type==0x301&&o->initialization&&
+    (o->source.type==0x301&&o->initialization&&
      gh_om301_r702_break_factory(&o->initialization->model)==s->factory)||
     (room==0x101&&(o->source.type==0x30b||o->source.type==0x30c)&&o->initialization&&
      gh_om_r101_cylinder_break_factory(&o->initialization->model,NULL)==s->factory))&&
@@ -3811,6 +3811,8 @@ int gh_om3be_em0b_trail_request(const gh_actor_model*m,const gh_effect_create_ca
    !memcmp(call->configuration_positioned_position,f->projectile_impact,12);
 }
 
+#include "game_om3be_em0d25_effect.inc"
+
 static const gh_om_frame_state *r801_impact_frame(const gh_actor_model *model,unsigned phase)
 {
  const gh_om_factory *factory=NULL;
@@ -3876,6 +3878,33 @@ static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const
  return 0;
 }
 
+int gh_om3be_em0d25_give(const gh_room_pools *p, const gh_boot_work *work,
+                         const gh_title_player_view *source)
+{
+  if (!p || !p->initialized || !work || work->room != 0x700 || !source || !p->objects ||
+      p->object_slots > p->object_capacity)
+    return 0;
+  for (size_t i = 0; i < p->object_slots; i++) {
+    const gh_room_object_binding *b = p->objects + i;
+    if (b->kind != GH_ROOM_OBJECT_OM || !b->owner || !b->object)
+      continue;
+    const gh_om_object *o = b->object;
+    const gh_om_factory *f = b->owner;
+    if (source != &o->view)
+      continue;
+    gh_actor_model *m = NULL;
+    if (f->bindings.work != work || f->bindings.pools != p || o->handle != b->handle ||
+        gh_om_factory_model_at(f, b->handle, &m) || gh_om3be_em0d25_registered_owner(m, NULL) != o)
+      return 0;
+    const gh_om3be_state *s = (const gh_om3be_state *)o->initialization;
+    gh_title_player_view *actor = NULL;
+    return s->stage == 9 && s->attack_created && !s->attack.fallback && s->attack.size >= 0x50 &&
+           !gh_hitarea_object_actor(&s->attack, &actor) && actor == source &&
+           half(s->attack.bytes + 0x46) == 0x41 && word(s->attack.bytes + 0x4c) == 50;
+  }
+  return 0;
+}
+
 int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
 { return launched_3be_give(p,work,source,0); }
 int gh_om3be_r704_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
@@ -3934,7 +3963,8 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int r801=(kind==31||kind==36||kind==37||kind==38||kind==39||kind==40)&&gh_om3be_r801_registered_owner(&state->common.model,NULL)==frame->object;
  const int spread=r801&&kind==31,slam=r801&&kind==36,clap=r801&&kind==37,punch=r801&&kind==38;
  const int r704=kind==17&&gh_om3be_r704_registered_owner(&state->common.model,NULL)==frame->object;
- const int uses_contact=devil||em03||em0b||r801||r704;
+ const int em0d25=kind==0x13&&gh_om3be_em0d25_registered_owner(&state->common.model,NULL)==frame->object;
+ const int uses_contact=devil||em03||em0b||r801||r704||em0d25;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||
     policy!=GH_STATIC_BINARY32_REFERENCE)
   return fail(frame,0x1b92f0,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4155,11 +4185,17 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  }
  if(frame->special_phase==5){
   if(em50){if(state->em50_impact_frame&&state->em50_impact_frame!=frame)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);state->em50_impact_frame=frame;}
+  if (em0d25) {
+    if (state->projectile_effect_frame && state->projectile_effect_frame != frame)
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+    state->projectile_effect_frame = frame;
+  }
   if(!frame->runtime.break_effect)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);
   gh_object_step_status status=frame->runtime.break_effect(frame->runtime.context,&state->common.model,
        frame->projectile_impact,0,&pc);
   if(status)return fail(frame,pc?pc:0x306838,frontier,status);
   if(em50)state->em50_impact_frame=NULL;
+  if(em0d25)state->projectile_effect_frame=NULL;
   p[0x2f4]=1;
   frame->special_phase=4;
  }
@@ -4170,11 +4206,11 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    if(gh_hitarea_object_set_mode_001fd988(&state->attack,uses_contact,&pc))
     return fail(frame,pc?pc:0x1fd988,frontier,GH_OBJSTEP_UNSUPPORTED);
    if(number(p+0x100)||number(p+0x108))return fail(frame,0x1fd338,frontier,GH_OBJSTEP_UNSUPPORTED);
-   put(state->attack.bytes+0x4c,r704?0:slam?120:(clap||punch)?80:r801?100:roulette?80:em03?60:em0b?40:30);
+   put(state->attack.bytes+0x4c,em0d25?50:r704?0:slam?120:(clap||punch)?80:r801?100:roulette?80:em03?60:em0b?40:30);
    sh(state->attack.bytes+0x46,r704?0x4d:spread?0x37:r801?0x3e:roulette?0x27:0x41);
    if(uses_contact&&!r704&&(!r801||spread)&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
     return fail(frame,pc?pc:0x1fd668,frontier,GH_OBJSTEP_UNSUPPORTED);
-   if(!state->attack.fallback&&state->attack_index>=0){
+   if(!em0d25&&!state->attack.fallback&&state->attack_index>=0){
     const uint8_t *node;
     gh_collision_pair_shape shape;
     if(gh_hitarea_node_at(&state->attack,0,&node,&shape))
@@ -4188,7 +4224,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
                              : r801     ? 0
                              : roulette ? -1.5f
                              : em03     ? -1.0f
-                             : em0b     ? -.5f
+                             : (em0b||em0d25) ? -.5f
                                         : -.3f,
                              0};
     const float size[3] = {r704       ? 1.0f

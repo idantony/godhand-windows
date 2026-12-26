@@ -338,16 +338,25 @@ static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   /* 21508C selects 22B4/22B8 without changing the initial zero
    * duration. Both variants at 2151E8 therefore start at sample zero. */
-  if (s->pending_ai_pc != 0x214de0 || half(p + 0x2f4) != 0xa00 || p[0x2f7] > 1 || p[0x17c3] > 1 ||
+  if (s->pending_ai_pc != 0x214de0 || p[0x2f7] > 1 || p[0x17c3] > 1 ||
       !r700_native_boss_combat_owner(s, p))
+    return 0;
+  /* 215984 calls 262AA8 before 215C60 calls 2705D8. That first call
+   * can change 2F5 even though the last 22B4 sample still owns the frame.
+   * Keep both calls and the original random stream on this path. */
+  if (s->substate67_stage == 245 && !p[0x2f4] && !p[0x2f6])
+    return r700_native_handoff_call(s, p) && bound_recovery_row(s, 0x22b4) &&
+           (p[0x436] || (half(p + 0x3ac) & 0x10u));
+  if (half(p + 0x2f4) != 0xa00)
     return 0;
   if (!p[0x2f6]) {
     const gh_actor_motion_call *c = &s->substate67_motion;
     if (c->active && !c->complete)
       return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x22b4,
                                                         0x22b8, 0, 3, 0x40u | 2u * p[0x17c3], 1);
-    return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-           (bound_recovery_row(s, 0x2274) || bound_recovery_row(s, 0x227c));
+    /* 214298 can turn directly into this step. Keep the issued
+     * turn, walk or idle sample until 2151E8 binds 22B4. */
+    return r700_native_handoff_call(s, p);
   }
   return p[0x2f6] == 1 && bound_recovery_row(s, 0x22b4) &&
          completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]);

@@ -108,6 +108,7 @@ int gh_om3be_em0b_trail_request(const gh_actor_model *,const gh_effect_create_ca
 const gh_om_object *gh_om35c_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source);
 int gh_om3be_r801_give(const gh_room_pools *,const gh_boot_work *,const gh_title_player_view *);
+int gh_om3be_em0d25_give(const gh_room_pools *,const gh_boot_work *,const gh_title_player_view *);
 int gh_om3be_r704_give(const gh_room_pools *,const gh_boot_work *,const gh_title_player_view *);
 int gh_om3be_r202_em50_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source);
 gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t handle,gh_actor_model **out);
@@ -164,6 +165,8 @@ gh_object_step_status gh_om_frame_contacts_001bd430(gh_om_frame_state *,uint32_t
 /* Original156488 bit conversion (exponent31 maps to finitefloat, not IEEE
  * half Inf/NaN). Original149220 uses this for MD+3E/+40 UV velocities. */
 uint32_t gh_om_half_bits_00156488(uint16_t);
+int gh_om3be_em0d25_impact_request(const gh_actor_model *,const uint32_t[3],uint32_t);
+int gh_om3be_em0d25_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 #ifdef __cplusplus
 }
 #endif

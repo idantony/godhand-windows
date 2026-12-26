@@ -1109,7 +1109,11 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     const int r702=gh_effect_r702_wave_emitter_is_bound(effects,v);
     const int em30=gh_enemy3031_em30_emitter_bound(effects,v);
     const int ship=gh_effect_r501_ship_root_emitter_is_bound(effects,v);
-    const int em76 = (tag == 0x1200cdu || tag == 0x1500cdu || tag == 0x1800cdu) && v->record.bytes && !v->record.bytes[0x133] &&
+    /* EM76 uses the same type-0 radial operation for the left/right punches,
+     * double strike, step and landing. The bound emitter verifies the live
+     * boss, part and exact row in its mounted CD attack directory. */
+    const int em76 = (uint16_t)tag == 0xcd && v->record.bytes && v->record.size == 0x2f0 &&
+                     !v->record.bytes[0x133] && word(v->record.bytes + 4) == 0x00e00000u &&
                      gh_effect_em03_emitter_is_bound(effects, v);
     if ((!wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76) ||
         (scale != 1.0f && !em6a && !r702 && !em30 && !em76) ||

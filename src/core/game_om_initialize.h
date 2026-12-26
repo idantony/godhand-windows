@@ -85,7 +85,15 @@ typedef struct {
  const struct gh_enemy_entry *r704_shooter;gh_object_view r704_resource;uint8_t r704_issued;
  const struct gh_enemy_entry *r406_shooter;gh_object_view r406_resource;uint8_t r406_issued;
  const struct gh_enemy_entry *r801_shooter;gh_object_view r801_resource;uint8_t r801_issued_type;
+ const struct gh_enemy_entry *em0d25_shooter;gh_object_view em0d25_resource;uint8_t em0d25_issued;
 } gh_om3be_state;
+int gh_om3be_em0d25_launch_source(const struct gh_enemy_entry *);
+const gh_om_object *gh_om3be_em0d25_registered_owner(const gh_actor_model *, const gh_om_factory **);
+gh_scene_placement_status gh_om_factory_create_em0d25_3be(gh_om_factory *, gh_om_runtime_create *,
+                                                          const struct gh_enemy_entry *, gh_om_object **);
+gh_scene_placement_status gh_om3be_launch_em0d25_001bb548(gh_om3be_state *, const struct gh_enemy_entry *,
+                                                          const float[3], const float[3], unsigned,
+                                                          const gh_effect_create_bindings *);
 gh_scene_placement_status gh_om3be_construct_001b8ff8(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om3be_initialize_001b90d0(gh_om3be_state *,gh_om_object *,
  const gh_om_initializer_bindings *);

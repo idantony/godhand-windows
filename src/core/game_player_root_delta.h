@@ -14,6 +14,12 @@ gh_player_delta_status gh_player_root_rotation_scaled_0014f9f0(const gh_title_pl
 gh_player_delta_status gh_player_root_rotation_0014f9f0(const gh_title_player_view *,const gh_boot_work *,gh_static_transform_policy,uint32_t *frontier);
 gh_player_delta_status gh_player_root_translation_0014f928(const gh_title_player_view *,const gh_boot_work *,gh_static_transform_policy,uint32_t *frontier);
 gh_player_delta_status gh_player_root_translation_scaled_0014f928(const gh_title_player_view *,const gh_boot_work *,float scale,gh_static_transform_policy,uint32_t *frontier);
+/* Original14FA60 uses explicit (0,heading,0), root330*scale110 and f13,
+ * with the same Work5E4 freeze gate. It does not overwrite actor Euler. */
+gh_player_delta_status gh_player_root_heading_translation_0014fa60(const gh_title_player_view *,
+                                                                   const gh_boot_work *, float heading,
+                                                                   float scale, gh_static_transform_policy,
+                                                                   uint32_t *frontier);
 #ifdef __cplusplus
 }
 #endif
