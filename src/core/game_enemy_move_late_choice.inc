@@ -21,6 +21,13 @@ static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t 
       word(p + 0x564) != 0x276 || word(p + 0x118) != b->scale || word(p + 0x6ec) || word(p + 0x6f0) ||
       s->runtime.timers->held || s->runtime.timers->loose)
     return 0;
+  /*23D134 may suspend while replacing the old C1. Keep the actual
+   *pending23E8/23EC call, rather than trying to recertify its predecessor. */
+  if (!p[0x2f6] && s->substate67_stage == 102 && s->substate67_motion.active &&
+      !s->substate67_motion.complete)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                      s->runtime.motion, 0x23e8, 0x23ec, 0, 10,
+                                                      2u * p[0x17c3], 1);
   if (p[0x2f6])
     return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x23e8);
   /*21F948's2705D8 return publishes6C while the original15 C1
@@ -34,9 +41,11 @@ static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t 
         bound_attack_pair(s, (const uint16_t[]){0x22ec, 0x2324}, 2))) &&
       !(attack->motion.flags & 1u) && p[0x436] == 1 && !attack->step_stage && !attack->sequence_stage &&
       !attack->sequence_pending && attack->motion.frames > 0 &&
-      attack->sequence_time == attack->motion.frames - 1.0f && isfinite(attack->sequence_window) &&
+      isfinite(attack->step_dt) && attack->step_dt > 0 && isfinite(attack->sequence_window) &&
       attack->sequence_window > 0 && attack->sequence_window <= attack->motion.frames &&
-      number(word(p + 0x430)) == attack->sequence_time && !memcmp(p + 0x41c, &attack->sequence_time, 4))
+      /*157C18 keeps the completed fractional sample at41C while430
+       *is clamped to frames-1. A real end step need not sample an integer. */
+      r702_issued_attack_ended_sample(attack,p))
     return 1;
   /*2371DC..1F0: the real53 hold's terminal240C sample publishes6C.
    *The existing C1 remains bound until23C620 selects the fixed23E8 pair.*/
@@ -44,9 +53,9 @@ static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t 
   if (s->pending_ai_pc == 0x23c620 && !p[0x17c3] && completed_registered_motion_call(s, 0, 0, 0) &&
       bound_recovery_row(s, 0x240c) && held->motion.frames == 139 && !(held->motion.flags & 1u) &&
       p[0x436] == 1 && !half(p + 0x3ac) && !held->step_stage && !held->sequence_stage &&
-      !held->sequence_pending && held->sequence_time == 138.0f && isfinite(held->sequence_window) &&
-      held->sequence_window > 0 && held->sequence_window <= 139.0f && number(word(p + 0x430)) == 138.0f &&
-      !memcmp(p + 0x41c, &held->sequence_time, 4))
+      !held->sequence_pending && isfinite(held->step_dt) && held->step_dt > 0 &&
+      isfinite(held->sequence_window) && held->sequence_window > 0 &&
+      held->sequence_window <= 139.0f && r702_issued_attack_ended_sample(held,p))
     return 1;
   return (completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) ||
           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) &&
@@ -119,6 +128,28 @@ static int r700_native08_return(const gh_enemy202_move *s, const uint8_t *p)
   return s && s->substate67_stage == 60 && r700_native08_owner(s, p) &&
          completed_registered_motion_call(s, 0, 5, 0) && !s->runtime.motion->step_stage &&
          !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
+}
+/* 437980[276-200] -> 221278. The second arm uses 2308 even at
+ * Heat 5. Preserve the sequence signed at the start of the call. */
+static int r700_native16_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || s->pending_ai_pc != 0x21fd50 || !r700_native_boss_combat_owner(s, p) ||
+      half(p + 0x2f4) != 0x1600 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3])
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  const unsigned row = word(p + 0x5f8) ? 0x2304u : 0x22ecu;
+  if (call->active && !call->complete) {
+    if (p[0x2f6] || s->substate67_stage != 200 || s->reaction_resource_offset != row ||
+        (s->substate67_phase != 4 && (row != 0x22ec || s->substate67_phase != 8)))
+      return 0;
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, call, m, row,
+                                                      row + s->substate67_phase, 0, 10, 0, 1);
+  }
+  if (!p[0x2f6])
+    return !s->substate67_stage && r700_native_handoff_call(s, p);
+  return word(p + 0x5f8) <= 1 && gh_r700_native_own_call_row(m) == row &&
+         completed_registered_motion_call(s, 0, 10, 0);
 }
 /*438E90[276-209] ->2302E8: two fixed own MD0 pairs, no draw. */
 static int r700_native17_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -363,12 +394,25 @@ static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
 
 static int r700_native_chase_sample(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return s && s->pending_ai_pc == 0x213ea8 && half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
-         r700_native_handoff_call(s, p) && bound_recovery_row(s, 0x2284) &&
-         completed_registered_motion_call(s, 0, 10, 0);
+  if (!s || s->pending_ai_pc != 0x213ea8 || !r700_native_handoff_call(s, p) ||
+      !bound_recovery_row(s, 0x2284) || !completed_registered_motion_call(s, 0, 10, 0))
+    return 0;
+  if (half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1)
+    return 1;
+  /* 214184 can choose a successor before the final root update.
+   * Both the far check at 2141EC and the attack at 214274 still
+   * consume the original chase sample in that same Move. */
+  if ((s->substate67_stage != 207 && s->substate67_stage != 209) ||
+      !stride_wrapped(s->runtime.motion, p, 110))
+    return 0;
+  const uint32_t state = word(p + 0x2f4);
+  return !state || state == 0x800 || state == 0x1300 || state == 0x6c00 || state == 0x8800 ||
+         state == 0x8900;
 }
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  if(s&&s->substate67_stage==206&&r700_native16_owner(s,p)&&!p[0x1864]&&
+     (half(p+0x3ac)&0x10u)&&completed_interval_sample(s->runtime.motion,p,6))return 1;
   /* 214274 passes the sampled 2284 chase to the common attack
    * selector before replacing its own C1. Variant one also pursues
    * beyond the normal distance gate. */
@@ -383,8 +427,11 @@ static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
     return 1;
   /* 235D04..235D28 offers a follow-up in the active grab interval.
    * The current 2400/2414 motion belongs to the boss, including rank 5. */
-  if (s && s->pending_ai_pc == 0x234d30 && s->substate67_stage == 180 && word(p + 0x2f4) == 0x14b00 &&
-      (half(p + 0x3ac) & 0x10u) && r700_native_grab_owner(s, p) &&
+  if (s && s->pending_ai_pc == 0x234d30 && s->substate67_stage == 180 && (half(p + 0x3ac) & 0x10u) &&
+      ((word(p + 0x2f4) == 0x14b00 && r700_native_grab_owner(s, p)) ||
+       (!word(p + 0x2f4) && r700_native_handoff_call(s, p) &&
+        bound_attack_pair(s, (const uint16_t[]){0x2400, 0x2414}, 2) &&
+        r702_issued_attack_ended_sample(s->runtime.motion, p))) &&
       completed_registered_motion_call(s, 0, 10, 0) && !s->runtime.motion->step_stage &&
       !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending && heat_category(s) >= 3 &&
       !(number(word(p + 0x17cc)) > 0))

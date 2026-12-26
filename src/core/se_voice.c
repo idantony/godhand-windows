@@ -5723,7 +5723,7 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
   if (v->registered_finite_voice)
     return 1;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
-  if (!o || !p || (h(p + 0x2f4) != 0x1500 && h(p + 0x2f4) != 0x1700) || p[0x2f6] != 1 || p[0x2f7] ||
+  if (!o || !p || (h(p + 0x2f4) != 0x1500 && h(p + 0x2f4) != 0x1600 && h(p + 0x2f4) != 0x1700) || p[0x2f6] != 1 || p[0x2f7] ||
       p[0x17c3] || h(p + 0x424) || !h(p + 0x54a) || v->request_key != &m->pending_sound || !m->bound ||
       !m->complete || !m->sequence_valid || m->blend_frames != (h(p + 0x2f4) == 0x1700 ? 3u : 10u) ||
       m->flags || !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || o->model != model ||
@@ -5735,18 +5735,45 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
   static const struct {
     uint16_t row;
     uint8_t hot, index, frame, program;
-  } records[] = {{0x22bc, 0, 0, 25, 0x29}, {0x22bc, 1, 0, 25, 0x29}, {0x22c8, 0, 0, 25, 0x29},
-                 {0x22c8, 1, 0, 25, 0x29}, {0x22d4, 0, 0, 25, 0x21}, {0x22d4, 0, 1, 25, 0x29},
-                 {0x22d4, 1, 0, 25, 0x21}, {0x22d4, 1, 1, 25, 0x29}, {0x2310, 0, 0, 31, 0x27},
-                 {0x2310, 0, 1, 31, 0x21}, {0x2310, 0, 2, 31, 0x29}, {0x2310, 0, 3, 10, 0x21},
-                 {0x2318, 0, 0, 6, 0x1f},  {0x2318, 1, 0, 6, 0x1f},  {0x22ec, 0, 0, 5, 0x6},
-                 {0x22ec, 0, 1, 21, 0x1f}, {0x22ec, 0, 2, 18, 0x25}, {0x22ec, 0, 3, 21, 0x2c},
-                 {0x22ec, 1, 0, 5, 0x6},   {0x22ec, 1, 1, 21, 0x1f}, {0x22ec, 1, 2, 18, 0x25},
-                 {0x22ec, 1, 3, 18, 0x2c}, {0x2324, 0, 0, 18, 0x25}, {0x2324, 0, 1, 5, 0x29},
-                 {0x2324, 0, 2, 5, 0x21},  {0x2324, 1, 0, 18, 0x25}, {0x2324, 1, 1, 5, 0x29},
-                 {0x2324, 1, 2, 5, 0x21}};
+  } records[] = {{0x22bc, 0, 0, 25, 0x29},
+                 {0x22bc, 1, 0, 25, 0x29},
+                 {0x22c8, 0, 0, 25, 0x29},
+                 {0x22c8, 1, 0, 25, 0x29},
+                 {0x22d4, 0, 0, 25, 0x21},
+                 {0x22d4, 0, 1, 25, 0x29},
+                 {0x22d4, 1, 0, 25, 0x21},
+                 {0x22d4, 1, 1, 25, 0x29},
+                 {0x2310, 0, 0, 31, 0x27},
+                 {0x2310, 0, 1, 31, 0x21},
+                 {0x2310, 0, 2, 31, 0x29},
+                 {0x2310, 0, 3, 10, 0x21},
+                 {0x2318, 0, 0, 6, 0x1f},
+                 {0x2318, 1, 0, 6, 0x1f},
+                 {0x22ec, 0, 0, 5, 0x6},
+                 {0x22ec, 0, 1, 21, 0x1f},
+                 {0x22ec, 0, 2, 18, 0x25},
+                 {0x22ec, 0, 3, 21, 0x2c},
+                 {0x22ec, 1, 0, 5, 0x6},
+                 {0x22ec, 1, 1, 21, 0x1f},
+                 {0x22ec, 1, 2, 18, 0x25},
+                 {0x22ec, 1, 3, 18, 0x2c},
+                 {0x2324, 0, 0, 18, 0x25},
+                 {0x2324, 0, 1, 5, 0x29},
+                 {0x2324, 0, 2, 5, 0x21},
+                 {0x2324, 1, 0, 18, 0x25},
+                 {0x2324, 1, 1, 5, 0x29},
+                 {0x2324, 1, 2, 5, 0x21},
+                 /*2212DC/221304 both use2308, including rank5. Preserve
+                  *the authored storage order, not chronological sorting. */
+                 {0x2304, 0, 0, 30, 0x29},
+                 {0x2304, 0, 1, 50, 0x29},
+                 {0x2304, 0, 2, 70, 0x21},
+                 {0x2304, 0, 3, 70, 0x29},
+                 {0x2304, 0, 4, 11, 0x21}};
   for (unsigned i = 0; i < sizeof(records) / sizeof(*records); i++) {
     if ((h(p + 0x2f4) == 0x1700 && records[i].row != 0x22ec && records[i].row != 0x2324) ||
+        (h(p + 0x2f4) == 0x1600 && records[i].row != 0x22ec && records[i].row != 0x2304) ||
+        (records[i].row == 0x2304 && h(p + 0x2f4) != 0x1600) ||
         records[i].program != (unsigned)v->requested_program || o->record_index != records[i].index ||
         m->motion.offset != w(r + records[i].row) ||
         m->sequence_offset != w(r + records[i].row + 4 + 4 * records[i].hot))

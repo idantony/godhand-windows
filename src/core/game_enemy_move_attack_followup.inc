@@ -254,6 +254,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const int deck_combo=r501_deck_combo16_owner(s,p);
     const int em1f_combo=r703_em1f_combo_owner(s,p);
     const int em79_combo=r804_combo16_owner(s,p);
+    const int native16=r700_native16_owner(s,p);
     const int west_em03=dependency==0x203&&work->room==0x100&&
         half(p+0x640)==19&&!p[0x1650];
     /* 437988 and 43798C -> 220408 both bind 6C4. At level five the
@@ -286,7 +287,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const int registered_default=(registered_unarmed16_owner(s,p)&&
         (half(p+0x2f4)==0x1600||(s->substate67_stage>=5&&s->substate67_stage<=32)))||
         (dependency==0x200&&registered_em00_deflect_combo(s,p));
-    if((!em79_combo&&!em1f_combo&&!registered_default&&!r104&&!twin&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
+    if((!native16&&!em79_combo&&!em1f_combo&&!registered_default&&!r104&&!twin&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!west_6c4&&!north&&!r101_arena_em27(work,p)&&!shield_combo)||word(p+0x6ec)||
        (!shield_combo&&gh_enemy_timers_weapon_kind(&enemy->timers))||p[0x2f6]>1)
         return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -310,11 +311,25 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
             p[0x1864]=0;
             put(p+0x604,0);
             put(p+0x5f4,1);
-            put(p+0x5f0,em79_combo?100:r104?70:50);
-            stamp19_attack_parameters(p,em79_combo?10:r104?30:5,0,em79_combo?0x37:0x3d);
-            put(p+0x1888,r104?40:10);
-            put(p+0x188c,(em79_combo||r104||west_6c4)?0x3e:0x37);
-            if(r104){
+            if (native16) {
+              const unsigned heat = heat_category(s);
+              if (!heat || heat > 5)
+                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+              const int single = (word(p + 0x16d4) & 0x80u) != 0;
+              s->reaction_resource_offset = single ? 0x22ec : 0x2304;
+              s->substate67_phase = single && heat == 5 ? 8 : 4;
+              if (single)
+                stamp19_attack_parameters(p, 50, 10, 0x3e);
+              else
+                put(p + 0x5f0, 55);
+              put(p + 0x5f8, single ? 0 : 1);
+              put(p + 0x604, 0x42200000u);
+            } else {
+              put(p + 0x5f0, em79_combo ? 100 : r104 ? 70 : 50);
+              stamp19_attack_parameters(p, em79_combo ? 10 : r104 ? 30 : 5, 0, em79_combo ? 0x37 : 0x3d);
+              put(p + 0x1888, r104 ? 40 : 10);
+              put(p + 0x188c, (em79_combo || r104 || west_6c4) ? 0x3e : 0x37);
+              if (r104) {
                 const unsigned heat=heat_category(s);
                 uint32_t draw=0;
                 if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -394,6 +409,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                 put(p + 0x1878, 0x37);
               }
             }
+            }
             put(p+0x5fc,0);
             s->substate67_stage=MOTION;
         }
@@ -404,7 +420,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         if(!call->active){
             const unsigned heat=heat_category(s);
             if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t row = deck_combo                     ? s->reaction_resource_offset
+            const size_t row = (deck_combo||native16) ? s->reaction_resource_offset
                                : em79_combo                   ? 0x2024
                                : (em1f_combo || shield_combo) ? s->reaction_resource_offset
                                : r104                         ? 0x19bc
@@ -413,7 +429,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                                                               : 0x138;
             const size_t sequence =
                 deck_combo ? (row == 0x700 && s->substate67_phase == 8 ? 0x6cc : row + s->substate67_phase)
-                           : row + ((em1f_combo || r104) ? s->substate67_phase
+                           : row + ((native16 || em1f_combo || r104) ? s->substate67_phase
                                     : heat == 5          ? 8
                                                          : 4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
@@ -506,6 +522,20 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
             gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
             if(status)return status;
         }else{
+          /* 223318..2233A0 writes both 2609A8 slots. The last
+             * write wins when both fists are enabled. */
+          if (native16 && word(p + 0x5f8) && (half(p + 0x3ac) & 3u)) {
+            const unsigned hit = half(p + 0x3ac) & 3u;
+            stamp19_attack_parameters(p, hit == 3 ? 50 : 30,
+                                      hit == 3   ? 0x28
+                                      : hit == 2 ? 0x26
+                                                 : 0x27,
+                                      0x38);
+            for (unsigned at = 0x1870; at <= 0x1884; at += 0x14) {
+              put(p + at + 12, 0);
+              put_half(p + at + 16, 0xf5);
+            }
+          }
             if(word(p+0x5f4)){
                 gh_actor_motion_status status=gh_enemy_attack_area_00260b30(s);
                 if(status)return status;
@@ -516,7 +546,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     }
     if(s->substate67_stage==FOLLOWUP){
         const gh_actor_motion_status status=finish_attack_followup(s,p,
-            deck_combo||em79_combo||em1f_combo||west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
+            native16||deck_combo||em79_combo||em1f_combo||west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
         if(status)return status;
     }
     return advance_state0_tail(s,p);

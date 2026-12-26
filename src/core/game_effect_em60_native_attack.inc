@@ -97,6 +97,8 @@ static unsigned boss_part_count(unsigned tag)
     return 5;
   case 9:
     return 12;
+  case 0xd:
+    return 27;
   case 0xb:
   case 0xc:
     return 6;

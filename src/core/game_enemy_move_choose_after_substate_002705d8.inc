@@ -215,6 +215,15 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         registered_motion_invocation(s,0,3,2u*p[0x17c3],1,0)&&bound_recovery_row(s,0x10c)&&
         card_attack_ended(return_motion,p,16,0);
     const gh_object_view *return_resource=&enemy->entry.resource;
+    /* 218C48 can publish the alignment turn and arrive in the same
+     * update. Its release-zero warning clip still owns the sample. */
+    const int r700_warning_turn =
+        s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && word(p + 0x2f4) == 0x01000800u &&
+        word(p + 0x16c4) == 7 && !word(p + 0x16c0) && (word(p + 0x16d4) & 1u) && !p[0x17c3] &&
+        r700_warning_owner(s, p) && gh_r700_native_own_call_row(return_motion) == 0x228c &&
+        !return_motion->original_call.release_previous && !return_motion->step_stage &&
+        !return_motion->sequence_stage && !return_motion->sequence_pending &&
+        completed_interval_sample(return_motion, p, 0);
     const int r700_warning_return =
         s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && mode == 0x1300 && p[0x2f6] == 1 &&
         p[0x2f7] <= 1 && word(p + 0x16c4) == 7 && r700_warning_owner(s, p) &&
@@ -976,7 +985,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           gh_r406_ranged_binding(&s->runtime.motion->b) && s->runtime.motion->b.work->room == 0x806) &&
         !r806_phase8d_return(s, p) && !r806_turn_choice(s, p) && !late_boss_ranged_return(s, p) &&
         !late_boss_sidestep_return(s, p) && !late_boss_approach_return(s, p) &&
-        !((s->substate67_stage==203||s->substate67_stage==207)&&r700_native_chase_sample(s,p))&&
+        !((s->substate67_stage == 203 || s->substate67_stage == 207) && r700_native_chase_sample(s, p)) &&
         !r303_em78_idle_choice(s, p) && !r303_em78_wait_return(s, p) && !late_boss_wait_return(s, p) &&
         !r202_ai_return(s, p) && !r202_square_reaction(s, p) && !r202_melee_return(s, p) && !r203_run_end &&
         !r203_miss_end && !stage2_landed &&
@@ -991,7 +1000,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         dependency != 0x202 && dependency != 0x203 && dependency != 0x20a &&
         !r604_entry_goto_return(s, p) && !r604_jump_goto_return(s, p) && !r604_arrival_return(s, p) &&
         !r604_near_return(s, p) && !r604_turn_return(s, p) && !r101_em0f_return && !r700_warning_return &&
-        !r700_throw34_return && !r702_md2_wait_end &&
+        !r700_warning_turn && !r700_throw34_return &&
+        !(s->pending_ai_pc == 0x239b88 && s->substate67_stage == 210 && mode == 0x6300 && p[0x2f6] == 7 &&
+          r700_em0f63_owner(s, p) && card_attack_ended(return_motion, p, 36, half(p + 0x3ac))) &&
+        !r702_md2_wait_end &&
         !(s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && mode == 0xa00 && p[0x2f6] == 1 &&
           p[0x2f7] == 1 && gh_r605_em11_resource(&s->runtime.motion->b) &&
           completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]) &&
@@ -1033,6 +1045,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x247708 && s->substate67_stage == 112 && p[0x2f6] == 1 &&
           gh_actor_motion_bound_r804_entry(s->runtime.motion)) &&
         !(s->substate67_stage == 190 && r700_native05_owner(s, p)) && !r700_native39_return(s, p) &&
+        !(s->substate67_stage == 205 && s->state71_exit && p[0x436] && r700_native16_owner(s, p)) &&
         !r700_native3a_return(s, p) && !r700_native08_return(s, p) && !r700_native17_return(s, p) &&
         !r700_native_rear_take_return(s, p) && !r700_native_front_take_return(s, p) &&
         !r700_native_buff_return(s, p) && !r701_em26_appearance_end(s, p) &&
@@ -1110,9 +1123,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !r805_em4f_hold_escape_return && !registered_hold_return &&
         !r600_melee_end && !r600_walk_return && !r700_body_return &&
-        !(s->pending_ai_pc==0x211c08&&s->substate67_stage==46&&r700_wave_idle_call(s,p)) && !registered_flip_return &&
-        !registered_getup_return && !registered_chase_return && !r803_shield_chase_return &&
-        !r804_chase_return && !r702_chase_return && !r702_armed_chase_return &&
+        !(s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && r700_wave_idle_call(s, p)) &&
+        !registered_flip_return && !registered_getup_return && !registered_chase_return &&
+        !r803_shield_chase_return && !r804_chase_return && !r702_chase_return && !r702_armed_chase_return &&
         !registered_reaction_return && !paired_grab_attempt_return && !registered_counter_return &&
         !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&
           (r303_em78_attack_owner(s, p, 1) || r605_em11_attack_owner(s, p, 1) ||
@@ -1191,16 +1204,26 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
             }
           }
             uint8_t pending=p[0x1864];
-            if(pending){
-                unsigned heat=heat_category(s);
-                if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(heat>=3){
-                    uint32_t draw;
-                    if(gh_game_mt_next_0030f348(&enemy->b.entry.init->random,&draw))
-                        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                    if(draw&1u)pending=0;
-                }
-                if(word(p+0x16ec)||number(word(p+0x760))>number(0x3fc90fdb))pending=0;
+            /*445E20[276-205] ->2709E0: this native owner tests only
+             *12C4F0's two player selectors. It does not take the generic
+             *rank>=3 probability or17xx/facing cancellation below. Keep
+             *the issued own C1; no extra MT is consumed for this arm. */
+            const gh_late_boss *native = gh_late_take_profile(return_motion->b.model);
+            const int native276_pending =
+                native && native->dependency == 0x276 && gh_r700_native_own_call_row(return_motion);
+            if (pending && !native276_pending) {
+              unsigned heat = heat_category(s);
+              if (!heat)
+                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+              if (heat >= 3) {
+                uint32_t draw;
+                if (gh_game_mt_next_0030f348(&enemy->b.entry.init->random, &draw))
+                  return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+                if (draw & 1u)
+                  pending = 0;
+              }
+              if (word(p + 0x16ec) || number(word(p + 0x760)) > number(0x3fc90fdb))
+                pending = 0;
             }
             uint16_t player_mode=half(s->player->bytes+0x2f4);
             p[0x1864]=0;

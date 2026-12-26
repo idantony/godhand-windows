@@ -201,9 +201,11 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     const int em25_rear =
         r702_em25_rear_owner(s, p) &&
         ((half(p + 0x2f4) == 0xa00 && variant <= 1 &&
-          ((!p[0x2f6] &&
-            (s->substate67_motion.active || (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-                                             bound_recovery_row(s, 0x3c88)))) ||
+          ((!p[0x2f6] && ((!s->substate67_motion.active && gh_r702_em25_navigation_call(motion)) ||
+                          (stage == BIND && s->substate67_motion.active && !s->substate67_motion.complete &&
+                           gh_actor_motion_matches_pending_enemy_call(
+                               s->runtime.entry, &s->substate67_motion, motion, 0x10dc, 0x10e0,
+                               variant ? 0 : 0x40400000u, 3, 0x40u | 2u * p[0x17c3], 1)))) ||
            (p[0x2f6] == 1 && bound_recovery_row(s, 0x10dc) &&
             completed_registered_motion_call(s, variant ? 0 : 0x40400000u, 3, 0x40u | 2u * p[0x17c3])))) ||
          r702_em25_rear_end(s, p));

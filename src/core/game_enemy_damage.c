@@ -6409,12 +6409,17 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
 {
  if(!enemy||!player)return 0;const uint8_t*p=enemy->entry.object.view.bytes;const gh_actor_motion*m=&enemy->motion.motion;
  const gh_hitarea_object*body=&enemy->hitareas.units[0];const gh_late_boss*b=gh_late_take_profile(m->b.model);
- if(!b||!gh_late_square_call(m)||!registered_player_take(enemy,body,player,b->kind)||
-  !((word(body->bytes+0x44)==0x70064&&word(body->bytes+0x4c)==3)||
-    (b->dependency==0x276&&word(body->bytes+0x44)==0x19000a&&word(body->bytes+0x4c)==10))||
-  word(player->bytes+0x2f4)!=0x10b00||
-  word(p+0x16d0)&(b->dependency==0x276?0x046020u:0x846020u)||word(p+0x16d4)&0x180040u||
-  !isfinite(number(p+0x1740))||number(p+0x1740)>0||!isfinite(number(p+0x1734))||number(p+0x1734)>0)return 0;
+ if (!b || !gh_late_square_call(m) || !registered_player_take(enemy, body, player, b->kind) ||
+     /* 1FDFD8 has already published the player's Give19 contact. The
+   * reciprocal hit can put PL00 in 0301 before 20A178 consumes it. */
+     !((word(body->bytes + 0x44) == 0x70064 && word(body->bytes + 0x4c) == 3 &&
+        word(player->bytes + 0x2f4) == 0x10b00) ||
+       (b->dependency == 0x276 && word(body->bytes + 0x44) == 0x19000a &&
+        word(body->bytes + 0x4c) == 10)) ||
+     word(p + 0x16d0) & (b->dependency == 0x276 ? 0x046020u : 0x846020u) || word(p + 0x16d4) & 0x180040u ||
+     !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 || !isfinite(number(p + 0x1734)) ||
+     number(p + 0x1734) > 0)
+   return 0;
  const unsigned state=word(p+0x2f4);
  if (b->dependency == 0x276) {
    const unsigned mode = state & 65535u, phase = (state >> 16) & 255u, variant = state >> 24;
@@ -6441,7 +6446,7 @@ static int late_square_take(const gh_enemy_actor*enemy,const gh_title_player_vie
            (gh_r700_native_own_call_row(m) == 0x2330 || gh_r700_native_own_call_row(m) == 0x233c ||
             gh_r700_native_own_call_row(m) == 0x2348) &&
            m->original_call.release_previous == 1) ||
-          ((mode == 0x1500 || mode == 0x1700 || mode == 0x4b00) && phase <= 1 && !variant) ||
+          ((mode == 0x1500 || mode == 0x1600 || mode == 0x1700 || mode == 0x4b00) && phase <= 1 && !variant) ||
           /*20A178 may Take again during the actual24DA80 front-hurt
           * clip. Retain the genuine2364 C1 and its live SEQ mask;
           * each accepted contact executes the original debit anew. */
@@ -8194,6 +8199,15 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
                  *ISO EM1E84C/850 is2DC740/2DE1C0, not an EM25 motion. */
           ((retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&
            (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)));
+    /* Original213820 binds MD2's real840/844 approach C1 before
+     * the preceding EM25 fall reaches Give5. Reuse the complete native
+     * sample certificate and retain this same C1 after saturated debit;
+     * the registered sender/actual Give5/Take/HP ledger checks below
+     * remain mandatory. No player-hit or damage substitution is involved. */
+    if (md2 && e->b.work && e->b.work->room == 0x702 &&
+        (retired || (half(p + 0x2f4) == 0x600 && p[0x2f6] == 1 && !p[0x2f7])) &&
+        r702_body_sidestep_pair(m, p, 0x840))
+      matched = 1;
     /* MD2 has published 45 while the sidestep C1 still owns its
      * hitareas. The new attack is only bound in phase one. */
     if (md2 && (retired || state==0x10700u) && gh_r702_pair(&m->b,mot,seq,0x838))

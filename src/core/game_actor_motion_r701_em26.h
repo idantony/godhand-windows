@@ -179,6 +179,10 @@ static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, siz
   if (gh_r700_wave_walk_binding(b) && b->model->enemy_entry->request.dependency_kind == 0x20f) {
     const uint8_t *p = b->model->root.bytes;
     const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
+    /*239B88's four own pairs, raw t1=0; the pending caller proves that receipt. */
+    if (state == 0x6300u && p[0x2f6] <= 7 && !p[0x2f7] && p[0x17c3] <= 1 && !start &&
+        blend == (p[0x2f6] < 2 ? 5u : 3u) && flags == 2u * p[0x17c3])
+      return gh_r702_pair(b, mot, seq, 0x1034u + 8u * (p[0x2f6] >> 1));
     /*435D60[20F-202] ->214AFC: own D18/D20. Direction is
      *selected once by the original optional parity and mirror. */
     if (!start && blend == 10 && p[0x17c3] <= 1 && flags == 2u * p[0x17c3] && state == 0x900u &&
@@ -204,7 +208,7 @@ static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, siz
     if (!start && blend == 10 && flags == 2u * p[0x17c3] && p[0x17c3] <= 1 && !p[0x2f7] && p[0x2f6] <= 1 &&
         (state == 0x6b00u || state == 0x6c00u))
       return gh_r702_pair(b, mot, seq, 0xf94);
-    if (!start && blend == 10 && !flags && !p[0x17c3] && !p[0x2f7] && p[0x2f6] <= 1 &&
+    if (!start && blend == 10 && p[0x17c3]<=1 && flags==2u*p[0x17c3] && !p[0x2f7] && p[0x2f6] <= 1 &&
         (gh_r702_word(p + 0x2f4) & 0xffffu) == 0x1500u)
       return mot == gh_r702_word(b->resource + 0xdb0) &&
              (seq == gh_r702_word(b->resource + 0xdb4) || seq == gh_r702_word(b->resource + 0xdb8));

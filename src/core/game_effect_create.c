@@ -2601,11 +2601,11 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
        actor->bytes[0x2f7] != 2 || w(actor->bytes + 0x17b4) != 50)
      return GH_EFFECT_UNSUPPORTED;
  } else if (request->bank == 0x58 && request->index == 0x5c && !request->mode) {
-   if ((em0f_route_effect_room(actor) != 0x101 && !r603_short_actor(actor)) || actor->bytes[0x2f4] ||
+   if ((em0f_route_effect_room(actor) != 0x101 && em0f_route_effect_room(actor) != 0x700 && !r603_short_actor(actor)) || actor->bytes[0x2f4] ||
        actor->bytes[0x2f5] != 0x15 || actor->bytes[0x2f6] != 1 || actor->bytes[0x2f7])
      return GH_EFFECT_UNSUPPORTED;
  } else if (request->bank == 0x58 && request->index == 0x5f && !request->mode) {
-   if (em0f_route_effect_room(actor) != 0x101 || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x63 ||
+   if ((em0f_route_effect_room(actor) != 0x101 && em0f_route_effect_room(actor) != 0x700) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != 0x63 ||
        actor->bytes[0x2f6] != 3 || actor->bytes[0x2f7])
      return GH_EFFECT_UNSUPPORTED;
  } else if (request->bank == 0x58 && request->index == 0x66 && !request->mode) {
@@ -2812,10 +2812,38 @@ static const uint8_t *r701_em16_effect_record(const gh_actor_model *model,
 
 static const uint8_t *r701_sequence_request_record(const gh_actor_model *, const gh_title_player_view *,
                                                    unsigned, int32_t);
+/* Original239B88 second C1:103C/1040, release0, blend3. Both
+ * mirrored native MD3 calls issue the same literal mode0 partFF record. */
+static const uint8_t *r700_em0f_combo5f_record(const gh_actor_model *model,
+                                               const gh_title_player_view *actor)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (!m || !e || m->b.model != model || !gh_r700_wave_walk_binding(&m->b) ||
+      e->request.dependency_kind != 0x20f || actor != &e->object.view ||
+      model->root.bytes != actor->bytes || w(actor->bytes + 0x2f4) != 0x36300u ||
+      actor->bytes[0x17c3] > 1 || !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits ||
+      m->blend_frames != 3 || m->flags != 2u * actor->bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(e, m, m->flags, 0, 0) ||
+      m->motion.offset != w(e->resource.bytes + 0x103c) ||
+      m->sequence_offset != w(e->resource.bytes + 0x1040))
+    return NULL;
+  const size_t seq = m->sequence_offset, n = e->resource.file_extent;
+  if (seq > n || n - seq < 32)
+    return NULL;
+  const uint8_t *s = e->resource.bytes + seq;
+  const unsigned off = h(s + 20);
+  const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0x58, 0x5f, 0xff, 5, 0};
+  if (memcmp(s, "SEQ\0", 4) || s[28] != 1 || h(s + 22) != 1 || off < 32 || off > n - seq ||
+      n - seq - off < 12 || memcmp(s + off, literal, 12))
+    return NULL;
+  return sampled_em27_record(model, actor, s + off);
+}
 static int registered_attack_request(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
  if(member==0x5c&&gh_r603_short_strike_record(model,actor))return 1;
+ if(member==0x5f&&r700_em0f_combo5f_record(model,actor))return 1;
  if(r701_sequence_request_record(model,actor,member,0))return 1;
  if(member==0xba||member==0xbb){const uint8_t *r=r701_em16_effect_record(model,actor);return r&&r[8]==member;}
  if(member>=0xa4&&member<=0xa7){const uint8_t*r=gh_effect_r607_attack_record(model,actor);return r&&r[8]==member;}
@@ -5938,8 +5966,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    if(!em0f_short_strike_row(entry.bytes+16+i*0x2f0,i))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0x58&&c->request.index==0x5f&&c->configuration_nested_scale){
-  if(c->count!=2||!b->work||b->work->room!=0x101||!b->model||b->model->work!=b->work||
-     em0f_route_effect_room(c->request.actor)!=0x101||
+  if(c->count!=2||!b->work||!b->model||b->model->work!=b->work||
+     !((b->work->room==0x101&&em0f_route_effect_room(c->request.actor)==0x101)||
+       (b->work->room==0x700&&r700_em0f_combo5f_record(b->model,c->request.actor)))||
      b->model->root.bytes!=c->request.actor->bytes||
      !em0f_route_effect_row(entry.bytes+16)||!em0f_route_effect_row(entry.bytes+16+0x2f0))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -7121,8 +7150,9 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   born->r203_owner=(burst_owner){entry->b.pools,entry,entry->handle};
   born->source=entry->resource.source;born->provider_model=b->model;born->r801_ab_member=(uint8_t)(c->request.index==0xf||c->request.index==0x20);
  }
- if (c->request.bank == 0x58 && c->request.index == 0x5c && r603_short_carrier(b->model, actor) &&
-     gh_r603_short_strike_record(b->model, actor)) {
+ if (c->request.bank == 0x58 && r603_short_carrier(b->model, actor) &&
+     ((c->request.index == 0x5c && gh_r603_short_strike_record(b->model, actor)) ||
+      (c->request.index == 0x5f && r700_em0f_combo5f_record(b->model, actor)))) {
    e->native->slots[slot].provider_model = b->model;
    e->native->slots[slot].source = b->model->enemy_entry->resource.source;
  }
@@ -8051,13 +8081,24 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  }
  /* 58:5D uses the same part-attached ESP1A path and original unlink order. */
  const int16_t route_room=em0f_route_effect_room(actor);
- if(route_room&&actor==view->selector&&view->model&&view->model->work&&
-    view->model->work->room==route_room&&view->model->root.bytes==actor->bytes&&view->model->part_count&&
-    (route_room!=0x700||(view->model->motion_owner&&view->model->motion_owner->b.model==view->model&&
-      gh_r700_wave_resource(&view->model->motion_owner->b)))&&
-    view->part==view->model->parts&&view->record.size==0x2f0&&record&&payload&&view->payload_size==0x260&&
-    (w(payload+0x18c)==0x005d0058u||(route_room==0x101&&w(payload+0x18c)==0x005f0058u))&&
-    !w(payload+0x110)&&em0f_route_effect_row(record))return 1;
+ if (route_room && actor == view->selector && view->model && view->model->work &&
+     view->model->work->room == route_room && view->model->root.bytes == actor->bytes &&
+     view->model->part_count &&
+     (route_room != 0x700 ||
+      (view->model->motion_owner && view->model->motion_owner->b.model == view->model &&
+       gh_r700_wave_resource(&view->model->motion_owner->b))) &&
+     view->part == view->model->parts && view->record.size == 0x2f0 && record && payload &&
+     view->payload_size == 0x260 &&
+     (w(payload + 0x18c) == 0x005d0058u ||
+      ((route_room == 0x101 || route_room == 0x700) && w(payload + 0x18c) == 0x005f0058u)) &&
+     !w(payload + 0x110) && em0f_route_effect_row(record)) {
+   if (route_room == 0x700 && w(payload + 0x18c) == 0x005f0058u) {
+     const emitter_metadata *m = emitter_creator_record(view);
+     return m && m->initialized && m->provider_model == view->model && m->part_index == 0 &&
+            m->part_handle == view->part->handle && r603_c8_source_live(view->model, &m->source);
+   }
+   return 1;
+ }
  /* 58:27 uses the same attached type7/1A pose and lifetime as PL00 0:42. */
  const int16_t escape_room=em00_escape_effect_room(actor);
  if(actor==view->selector&&view->model&&

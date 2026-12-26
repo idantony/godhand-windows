@@ -32,9 +32,7 @@ static int r702_em25_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
   if (gh_r702_em25_pair(m))
     return (half(p + 0x3ac) & 0x10u) != 0;
   return (!s->substate67_stage || s->substate67_stage == 160) &&
-         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-         (bound_recovery_row(s, 0x3c88) || bound_recovery_row(s, 0x3c90) || bound_recovery_row(s, 0x3c98) ||
-          bound_recovery_row(s, 0x3ca0) || bound_recovery_row(s, 0x3ca8) || bound_recovery_row(s, 0x3cb0));
+         gh_r702_em25_navigation_call(m);
 }
 static gh_actor_motion_status r702_em25_select_attack(gh_enemy202_move *s, uint8_t *p)
 {

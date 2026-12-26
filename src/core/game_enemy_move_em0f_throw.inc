@@ -452,6 +452,45 @@ static gh_actor_motion_status em0f_lunge_offer_00271148(gh_enemy202_move *s,cons
     return GH_ACTOR_MOTION_OK;
 }
 
+/*The native EM76/MD3 keeps the original EM0F63 controller and its
+ *release0 C1s. Admission never turns an arbitrary old clip into1034. */
+static int r700_em0f63_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->pending_ai_pc != 0x239b88 || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r700_wave_walk_binding(&s->runtime.motion->b) ||
+      word(p + 0x564) != 0x20f || p[0x17c3] > 1 || p[0x2f7] ||
+      !registered_stage6_owner_mirror(s, p, p[0x17c3]) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || s->runtime.timers->held || s->runtime.timers->loose)
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  const unsigned phase = p[0x2f6];
+  /*The actual successful270DB0 has already committed64 before PL00 arg9. */
+  if (half(p + 0x2f4) == 0x6400 && phase == 0 && s->substate67_stage == 211)
+    return registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, 0) && bound_recovery_row(s, 0x104c) &&
+           card_attack_ended(m, p, 36, half(p + 0x3ac));
+  if (half(p + 0x2f4) != 0x6300 || phase > 7)
+    return 0;
+  const unsigned row = 0x1034u + 8u * (phase >> 1), blend = phase < 2 ? 5u : 3u;
+  if (c->active && !c->complete)
+    return !(phase & 1u) && gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, row, row + 4,
+                                                                       0, blend, 2u * p[0x17c3], 0);
+  if (registered_motion_invocation(s, 0, blend, 2u * p[0x17c3], 1, 0) && bound_recovery_row(s, row))
+    return 1;
+  if (!phase)
+    return r700_wave_idle_predecessor(s, p);
+  if (phase & 1u)
+    return 0;
+  const unsigned prior = row - 8, prior_blend = phase == 2 ? 5u : 3u;
+  if (!registered_motion_invocation(s, 0, prior_blend, 2u * p[0x17c3], 1, 0) ||
+      !bound_recovery_row(s, prior))
+    return 0;
+  /*Phase3's five-tick dash advances before its longer MOT ends. */
+  if (phase == 4)
+    return isfinite(number(word(p + 0x600))) && number(word(p + 0x600)) <= 0;
+  return card_attack_ended(m, p, phase == 2 ? 27u : 22u, half(p + 0x3ac));
+}
 
 /* Original EM0F approach attack, 239B88. */
 static gh_actor_motion_status advance_em0f_substate63_00239b88(gh_enemy202_move *s,uint8_t *p)
@@ -462,7 +501,7 @@ static gh_actor_motion_status advance_em0f_substate63_00239b88(gh_enemy202_move 
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->b.entry.work;
     uint32_t pc=0;
-    if(!r101_arena_em0f(enemy)||p[0x2f7]||p[0x2f6]>7)
+    if((!r101_arena_em0f(enemy)&&!r700_em0f63_owner(s,p))||p[0x2f7]||p[0x2f6]>7)
         return stop(s,0x239b88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         static const unsigned phase_stage[]={BIND,STEER,BIND,DISABLE_SOLID,BIND,DISABLE_SOLID,BIND,DISABLE_SOLID};

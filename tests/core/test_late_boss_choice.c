@@ -109,7 +109,8 @@ static void check_em76_motion_pairs(gh_disc *disc)
 {
   static const struct {
     unsigned row, frames, blend, flags, variants;
-  } actions[] = {{0x228c, 47, 10, 0, 1},   {0x22a4, 31, 5, 0, 1}, {0x22ac, 31, 5, 0, 1},
+  } actions[] = {{0x2284,110,10,0,1},{0x2294,88,10,0,1},{0x229c,90,10,0,1},
+                 {0x22ec,65,3,0,2},{0x228c, 47, 10, 0, 1},   {0x22a4, 31, 5, 0, 1}, {0x22ac, 31, 5, 0, 1},
                  {0x22b4, 34, 3, 0x40, 1}, {0x2330, 27, 3, 0, 2}, {0x233c, 28, 3, 0, 2},
                  {0x2348, 21, 3, 0, 2}};
   size_t n = 0;
@@ -202,6 +203,31 @@ static void check_em76_motion_pairs(gh_disc *disc)
     }
   }
   C(authored_masks == 0x1911);
+  /* 2212DC and 221304 both select 2308. There is an adjacent valid
+   * sequence at 230C, but this action never selects it. */
+  {
+    const size_t mot = late_word(data + 0x2304), seq = late_word(data + 0x2308),
+                 other = late_word(data + 0x230c);
+    gh_motion_view clip;
+    C(!gh_motion_open_mtb3(data, n, mot, &clip) && clip.frames == 92);
+    C(seq <= n - 32 && other <= n - 32 && seq != other && !memcmp(data + seq, "SEQ\0", 4) &&
+      !memcmp(data + other, "SEQ\0", 4));
+    C(gh_r700_native_authored_call_row(data, n, mot, seq, 10, 0) == 0x2304);
+    C(!gh_r700_native_authored_call_row(data, n, mot, other, 10, 0));
+    C(!gh_r700_native_authored_call_row(data, n, mot, seq, 3, 0));
+    const size_t off = gh_late_take_half(data + seq + 16), fx = gh_late_take_half(data + seq + 20);
+    C(off >= 32 && off <= n - seq && n - seq - off >= 48 && gh_late_take_half(data + seq + 18) == 6);
+    C(fx >= 32 && fx <= n - seq && n - seq - fx >= 12 && gh_late_take_half(data + seq + 22) == 1);
+    const uint8_t cue[12] = {0, 0, 0, 0, 0, 0, 0, 0xcd, 13, 255, 7, 0};
+    C(!memcmp(data + seq + fx, cue, sizeof(cue)));
+    static const struct {
+      unsigned frame, mask;
+    } windows[] = {{14, 0},     {15, 0x800}, {25, 0x900}, {30, 0x901}, {32, 0x900},
+                   {50, 0x902}, {52, 0x900}, {70, 0x903}, {72, 0},     {84, 0x10}};
+    for (size_t j = 0; j < sizeof(windows) / sizeof(*windows); ++j)
+      C(gh_actor_sequence_interval_mask(data + seq + off, 6, (float)windows[j].frame, 1.0f) ==
+        windows[j].mask);
+  }
   /* The paid leaf is deliberately independent of the previous SEQ100:
    *2364/236C has replaced that SEQ before the hurt voice/return checks.
    *This byte array tests only the scalar debit contract, not an owner. */

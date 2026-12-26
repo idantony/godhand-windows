@@ -42,7 +42,7 @@ static inline unsigned gh_r700_native_authored_call_row(const uint8_t *r, size_t
                {0x228c, 10, 0, 1},   {0x2294, 10, 0, 1},   {0x229c, 10, 0, 1}, {0x22a4, 5, 0, 1},
                {0x22ac, 5, 0, 1},    {0x22b4, 3, 0x40, 1}, {0x22bc, 10, 0, 3}, {0x22c8, 10, 0, 3},
                {0x22d4, 10, 0, 3},   {0x2310, 10, 0, 1},   {0x2318, 10, 0, 3}, {0x22ec, 10, 0, 3},
-               {0x2324, 10, 0, 3},   {0x22ec, 3, 0, 3},    {0x2324, 3, 0, 3},  {0x2364, 2, 0, 1},
+               {0x2304, 10, 0, 1}, {0x2324, 10, 0, 3},   {0x22ec, 3, 0, 3},    {0x2324, 3, 0, 3},  {0x2364, 2, 0, 1},
                {0x236c, 2, 0x40, 1}, {0x22e0, 3, 0, 3}, {0x22e0, 3, 2, 3}, {0x2330, 3, 0, 3},    {0x233c, 3, 0, 3},  {0x2348, 3, 0, 3},
                {0x2388, 0, 0, 1},    {0x23d8, 3, 0, 1},    {0x23e0, 0, 0, 1},  {0x23e8, 10, 0, 1},
                {0x2400, 10, 0, 3},   {0x2414, 10, 0, 3},   {0x240c, 0, 0, 1},  {0x2420, 0, 0, 1}};
@@ -132,6 +132,11 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
  }
  if (blend == 5)
    return 0;
+ if (state == 0x1600 && p[0x2f6] <= 1 && !p[0x2f7] && blend == 10 && gh_late_take_half(p + 0x54a)) {
+   const unsigned row =
+       gh_r700_native_authored_call_row(r, b->resource_bytes, motion, sequence, blend, flags);
+   return row == ((gh_late_take_word(p + 0x16d4) & 0x80u) ? 0x22ecu : 0x2304u);
+ }
  if (state == 0x1700 && p[0x2f6] <= 1 && !p[0x2f7] && blend == 3 && gh_late_take_half(p + 0x54a)) {
    const unsigned row=gh_r700_native_authored_call_row(r,b->resource_bytes,motion,sequence,blend,flags);
    return row==0x22ec||row==0x2324;
@@ -227,7 +232,8 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
     * The complete authored catalogue also carries1/100/1000. They
     * are not immunity bits:20A4CC/20A574 handles100, whereas1000
     * belongs to the grab window. Retain the exact sampled mask. */
-   const unsigned allowed_mask = 0x1911u;
+   /* 2304 is the sole three-part fist sequence (right, left, both). */
+   const unsigned allowed_mask = own_row==0x2304?0x1913u:0x1911u;
    if (!own_row || m->step_stage || m->sequence_stage || m->sequence_pending ||
        (gh_late_take_half(p + 0x3ac) & ~allowed_mask) || !isfinite(m->sequence_time) ||
        m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !isfinite(m->sequence_window) ||

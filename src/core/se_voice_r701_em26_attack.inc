@@ -8,7 +8,7 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
 {
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!m || !gh_r700_wave_walk_binding(&m->b) || model->enemy_entry->request.dependency_kind != 0x20f ||
+  if (!m || !gh_r700_wave_owner(&m->b,1) || model->enemy_entry->request.dependency_kind != 0x20f ||
       !v->source_owner || v->direct_request || v->part_index != -1 || v->variants ||
       v->requested_bank != v->info.bank || v->requested_program != v->info.program)
     return 0;
@@ -18,7 +18,8 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
     unsigned local, program;
     uint64_t hash;
     uint32_t sample[4];
-  } rows[] = {{1, 6, UINT64_C(0x14de870ef6093d2a), {0x76b0, 0x2b11, 0x5fcb80ff, 0}},
+  } rows[] = {{1, 4, UINT64_C(0x431b4f8d5d16864b), {0x6850, 0x2b11, 0x5fcb80ff, 0}},
+              {1, 6, UINT64_C(0x14de870ef6093d2a), {0x76b0, 0x2b11, 0x5fcb80ff, 0}},
               {0, 131, UINT64_C(0xd8fd14e204d133ee), {0xa0690, 0x3e80, 0x5fc080ff, 0}},
               {0, 141, UINT64_C(0x9145ef4a3542c459), {0x95340, 0x3e80, 0x5fc080ff, 0}},
               {0, 174, UINT64_C(0xf3ace97749d8b408), {0x9a790, 0x36b0, 0x5fc080ff, 0}}};
@@ -38,22 +39,36 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
     return 1;
   const gh_enemy_entry *e = model->enemy_entry;
   const uint8_t *r = e->resource.bytes, *p = model->root.bytes;
-  if (w(p + 0x2f4) != 0x11500u || p[0x17c3] || p[0x2f7] || m->start_frame_bits || m->flags ||
-      m->blend_frames != 10 || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
-      m->motion.offset != w(r + 0xdb0) ||
-      (m->sequence_offset != w(r + 0xdb4) && m->sequence_offset != w(r + 0xdb8)) || !o ||
-      v->request_key != &m->pending_sound || o->model != model || o->resource != r ||
+  if (!gh_r700_wave_walk_binding(&m->b) || p[0x17c3] > 1 || p[0x2f7] || m->start_frame_bits ||
+      m->flags != 2u * p[0x17c3])
+    return 0;
+  unsigned expected = 12;
+  if (h(p + 0x2f4) == 0x1500 && p[0x2f6] == 1) {
+    if (m->blend_frames != 10 || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
+        m->motion.offset != w(r + 0xdb0) ||
+        (m->sequence_offset != w(r + 0xdb4) && m->sequence_offset != w(r + 0xdb8)))
+      return 0;
+  } else if (h(p + 0x2f4) == 0x6300 && p[0x2f6] <= 7 && (p[0x2f6] & 1u)) {
+    const unsigned row = 0x1034u + 8u * (p[0x2f6] >> 1);
+    expected = p[0x2f6] == 3 ? 4u : p[0x2f6] == 5 ? 1u : 2u;
+    if (m->blend_frames != (p[0x2f6] == 1 ? 5u : 3u) ||
+        !gh_actor_motion_matches_enemy_call(e, m, 2, 0, 0) || m->motion.offset != w(r + row) ||
+        m->sequence_offset != w(r + row + 4))
+      return 0;
+  } else
+    return 0;
+  if (!o || v->request_key != &m->pending_sound || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
       o->source_flags || o->variations || o->source_bank != local || o->bank != local ||
       o->source_program != (int16_t)program || o->program != (int16_t)program)
     return 0;
   gh_sequence_sound_proof actual;
   if (!gh_actor_motion_sequence_sound_proof(&m->pending_sound, &actual) ||
-      actual.record_index != o->record_index || o->record_index >= 12)
+      actual.record_index != o->record_index || o->record_index >= expected)
     return 0;
   const uint8_t *seq = r + m->sequence_offset;
   const size_t off = h(seq + 12) + (size_t)o->record_index * 12;
-  return h(seq + 14) == 12 && m->sequence_offset + off + 12 <= e->resource.file_extent &&
+  return h(seq + 14) == expected && m->sequence_offset + off + 12 <= e->resource.file_extent &&
          !memcmp(m->pending_sound.sequence_record, seq + off, 12) && h(seq + off + 2) == program &&
          !w(seq + off + 4) && w(seq + off + 8) == (unsigned)local;
 }

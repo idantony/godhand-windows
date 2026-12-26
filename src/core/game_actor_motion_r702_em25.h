@@ -31,6 +31,24 @@ static inline int gh_stage7_em25_paired_binding(const gh_actor_motion_bindings *
 {
   return gh_r702_em25_binding(b) || gh_r701_em25_attack_binding(b);
 }
+/* Original idle/creep/walk/chase/sidestep MD1 calls can remain bound
+ *after the chooser publishes an attack or rear evade. Their six genuine
+ *directory pairs share start0/blend10/release1 and the issued mirror.
+ *R702 retains EM1E MD1/TXE225-or24D; the already supported R701
+ *attack predecessor keeps its separate registered EM1D certificate. */
+static inline int gh_r702_em25_navigation_call(const gh_actor_motion *m)
+{
+  if (!m || !gh_stage7_em25_paired_binding(&m->b) || m->b.model->motion_owner != m || !m->bound ||
+      !m->complete || !m->sequence_valid || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      m->blend_frames != 10 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  static const uint16_t rows[] = {0x3c88, 0x3c90, 0x3c98, 0x3ca0, 0x3ca8, 0x3cb0};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, rows[i]))
+      return 1;
+  return 0;
+}
 static inline int gh_r702_em25_pair(const gh_actor_motion *m)
 {
   if (!m || (!gh_r702_em25_binding(&m->b) && !gh_r701_em25_attack_binding(&m->b)) ||
