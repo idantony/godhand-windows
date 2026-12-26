@@ -717,6 +717,13 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
          (request->actor_index == 7 && request->source_kind == 0x64a) ||
          (request->actor_index == 8 && request->source_kind == 0x366)))
       return extra_standalone(s, request, handle, original_success, frontier);
+    /* Event.rel 264C keeps EM66 in its own resource. The remaining
+     * unpaired rows take the ordinary standalone path. */
+    if (authored &&
+        (request->source_kind == 0x62a || request->source_kind == 0x266 || request->source_kind == 0x670 ||
+         request->source_kind == 0x675 || request->source_kind == 0x36f || request->source_kind == 0x66b ||
+         request->source_kind == 0x378))
+      return extra_standalone(s, request, handle, original_success, frontier);
     if (authored && request->data->components->event_no == 0x6b && request->actor_index >= 3)
       return extra_standalone(s,request,handle,original_success,frontier);
     if (authored && request->data->components->event_no == 0x6c && request->actor_index >= 3 &&

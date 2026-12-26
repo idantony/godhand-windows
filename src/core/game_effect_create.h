@@ -262,6 +262,7 @@ int gh_effect_weapon_esp_is_bound(const gh_game_effects *,const gh_effect_esp_vi
 int gh_effect_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_event_attached_child_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_ev40_ev5c_esp14_scale_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_model_esp_actor_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 gh_effect_status gh_effect_create_esp_devil_trail_init_002f5788(gh_game_effects *,unsigned,uint32_t,
  uint32_t,gh_static_transform_policy,uint32_t *);
@@ -276,6 +277,7 @@ gh_effect_status gh_effect_release_retired_em11_bank(gh_game_effects *,gh_effect
 int gh_effect_r500_drinking_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_emad_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_r100_om307_esp04_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_ev7a_esp04_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_player_attachment_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_knockdown_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_esp_trail_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
@@ -322,6 +324,7 @@ int gh_effect_special_grid_bound(const gh_game_effects *,gh_effect_view,uint32_t
 int gh_effect_esp08_screen_row(gh_effect_view);
 gh_effect_status gh_effect_create_esp_commit_8(gh_game_effects *,unsigned,uint32_t);
 int gh_effect_event_radial_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+int gh_effect_room_free_radial_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_event_esp02_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_event_esp08_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_esp_type7_record_bound(const gh_game_effects *,const gh_effect_esp_view *);
@@ -398,6 +401,7 @@ gh_effect_status gh_effect_create_esp_destroy_hidden_native(gh_game_effects *,un
  * until its reset, while releasing validated inactive D7 host borrows. */
 gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *,const gh_title_player_view *);
 int gh_effect_ev32_free_class2_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+int gh_effect_ev6b_world10_child_scale_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 gh_effect_status gh_effect_create_source_has_live_refs(const gh_game_effects *,
  const void *source,size_t bytes,int *borrowed);
 #ifdef __cplusplus

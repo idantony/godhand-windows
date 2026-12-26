@@ -19,6 +19,26 @@ static inline int gh_enemy_r704_model(const gh_actor_model *m)
 static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                            size_t candidate, uint32_t start, unsigned blend, uint16_t flags)
 {
+  /*21E3A0 shares21F658's own-resource release1/blend10 invocation. */
+  if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && blend == 10 && !flags &&
+      !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+      !b->borrowed_resource_pools && !b->borrowed_resource_snapshot_known) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    uint32_t state;
+    memcpy(&state, p + 0x2f4, 4);
+    if ((state & 0xffffu) == 0x1500u && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] &&
+        b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent) {
+      static const unsigned rows[] = {0x37a0, 0x37d0, 0x37dc, 0x38f0, 0x38fc, 0x391c};
+      for (unsigned i = 0; i < 6; i++) {
+        uint32_t pair[3];
+        memcpy(pair, b->resource + rows[i], sizeof(pair));
+        if (motion == pair[0] && (candidate == pair[1] || (i != 1 && candidate == pair[2])))
+          return 1;
+      }
+    }
+  }
+
   /*230B90 owns3908 (alternate) /380C (normal), both heat SEQs.
    * The original230CF8 passes blend3, flags0 and t1=0 (release previous). */
   if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && blend == 3 && !flags &&

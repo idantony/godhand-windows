@@ -9,7 +9,7 @@ static gh_actor_motion_status advance_escort_002289b8(gh_enemy202_move *s,uint8_
     const gh_title_player_view *actor=&runtime->entry->object.view;
     const gh_boot_work *work=runtime->entry->b.work;
     uint32_t pc=0;
-    if(!r202_escort_owner(s,p)||!s->player||!runtime->hitareas||!runtime->bindings->canonical_rate)
+    if((!r202_escort_owner(s,p)&&!r203_em08_shared_owner(s,p))||!s->player||!runtime->hitareas||!runtime->bindings->canonical_rate)
         return stop(s,0x2289b8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         const unsigned phase=p[0x2f6];

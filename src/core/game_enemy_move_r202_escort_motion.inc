@@ -48,18 +48,29 @@ static int r202_escort_turn_row(const gh_enemy202_move*s,unsigned mode)
 }
 static int r202_escort_turn_owner(const gh_enemy202_move*s,const uint8_t*p,unsigned mode)
 {
- if(!em05_locomotion_owner(s,p)||s->pending_ai_pc!=(mode==0x800?0x214298u:0x2147d0u))return 0;
- const int tail=s->substate67_stage>=5&&s->substate67_stage<=32;
- const int after=!word(p+0x2f4)&&((mode==0x800&&s->substate67_stage>=57&&s->substate67_stage<=61)||
-   (mode==0x900&&s->substate67_stage>=107&&s->substate67_stage<=109));
- if(!tail&&!after&&(half(p+0x2f4)!=mode||p[0x2f6]>1||p[0x2f7]>(mode==0x800?1:2)))return 0;
- const unsigned blend=mode==0x800?5:10;const gh_actor_motion_call*call=&s->substate67_motion;
- if(call->active&&!call->complete){
-  const size_t first=mode==0x800?0x1594:0x1584;
-  for(size_t row=first;row<=first+8;row+=8)
-   if(gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,call,s->runtime.motion,row,row+4,0,blend,0,1))return 1;
-  return 0;
- }
+  /* 435D78[208] ->2149E4 shares the 1584/158C sidestep with205.
+  * Retain the same native EM08 owner through pending bind, end-choice,
+  * root motion,262AA8 and the common Move tail, as for its1594/159C turn. */
+  if ((!em05_locomotion_owner(s, p) &&
+       !((mode == 0x800 || mode == 0x900) && r203_em08_shared_owner(s, p))) ||
+      s->pending_ai_pc != (mode == 0x800 ? 0x214298u : 0x2147d0u))
+    return 0;
+  const int tail = s->substate67_stage >= 5 && s->substate67_stage <= 32;
+  const int after =
+      !word(p + 0x2f4) && ((mode == 0x800 && s->substate67_stage >= 57 && s->substate67_stage <= 61) ||
+                           (mode == 0x900 && s->substate67_stage >= 107 && s->substate67_stage <= 109));
+  if (!tail && !after && (half(p + 0x2f4) != mode || p[0x2f6] > 1 || p[0x2f7] > (mode == 0x800 ? 1 : 2)))
+    return 0;
+  const unsigned blend = mode == 0x800 ? 5 : 10;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  if (call->active && !call->complete) {
+    const size_t first = mode == 0x800 ? 0x1594 : 0x1584;
+    for (size_t row = first; row <= first + 8; row += 8)
+      if (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, call, s->runtime.motion, row,
+                                                     row + 4, 0, blend, 0, 1))
+        return 1;
+    return 0;
+  }
  if(!p[0x2f6]&&!s->substate67_stage)return
   (r206_landed_em05(s,p)&&completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x15c4))||
   (completed_registered_motion_call(s,0,10,0)&&(bound_recovery_row(s,0x1560)||bound_recovery_row(s,0x1568)||bound_recovery_row(s,0x1578)||r202_escort_turn_row(s,0x900)))||

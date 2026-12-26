@@ -4,8 +4,18 @@
 static int r704_turn_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->pending_ai_pc != 0x214298 ||
-      (s->substate67_stage != 56 && s->substate67_stage != 60) || half(p + 0x2f4) != 0x800 ||
-      p[0x2f6] != 1 || p[0x2f7] > 1 || p[0x17c3] || word(p + 0x744) || word(p + 0x6ec) || !positive_hp(p) ||
+      /*2147AC performs the same rank-conditioned262AA8 after the
+       * issued turn sample/root motion, without releasing that C1. */
+      (s->substate67_stage != 56 && s->substate67_stage != 60 && s->substate67_stage != 59 &&
+       s->substate67_stage != 61) ||
+      /*214700 invokes2705D8 before2147AC rechecks262AA8. The
+       *completed own turn C1 remains bound when that choice clears
+       *0800 to idle. Require its actual terminal sample on this tail. */
+      !((half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
+        ((s->substate67_stage == 59 || s->substate67_stage == 61) && !word(p + 0x2f4) &&
+         s->runtime.motion->motion.frames &&
+         card_attack_ended(s->runtime.motion, p, s->runtime.motion->motion.frames, 0))) ||
+      p[0x17c3] || word(p + 0x744) || word(p + 0x6ec) || !positive_hp(p) ||
       !gh_enemy_r704_model(s->runtime.motion->b.model) || invalid_registered_motion_witness(s) ||
       !registered_own_motion_resource(s) || !registered_motion_invocation(s, 0, 5, 0, 1, 1))
     return 0;

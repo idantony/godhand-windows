@@ -523,7 +523,7 @@ gh_effect_status gh_esp04_initialize_002e64b0(gh_esp14_instance *s,
         v->record.size != 0x2f0)
         return GH_EFFECT_ARGUMENT;
     const int om307=gh_effect_r100_om307_esp04_is_bound(b->effects,v);
-    if (!om307 && !gh_effect_model_esp_actor_is_bound(b->effects,v))
+    if (!om307 && !gh_effect_ev7a_esp04_is_bound(b->effects,v) && !gh_effect_model_esp_actor_is_bound(b->effects,v))
         return GH_EFFECT_ARGUMENT;
     uint8_t *p = v->payload;
     const uint8_t *r = v->record.bytes;
@@ -927,11 +927,40 @@ int gh_effect_ambient_position_bound(gh_game_effects *effects,uint32_t tag,gh_ef
         gh_effect_ambient_row_is_bound(effects,tag>>16,record);
 }
 
+/* Both EV7A keys use model-free world-space waves. EV29 supplies
+ * three EL20 trails with the same angular and amplitude update. */
+static unsigned event_radial_cut(gh_effect_view record)
+{
+  const uint8_t *r = record.bytes;
+  if (!r || record.size != 0x2f0 || word(r + 4) != 0xa00000u)
+    return 0;
+  uint32_t hash = 2166136261u;
+  for (size_t i = 0; i < record.size; i++)
+    hash = (hash ^ r[i]) * 16777619u;
+  switch (hash) {
+  case 0x34c200c9u:
+    return 5;
+  case 0x98e8c1f4u:
+    return 7;
+  case 0x91b5efa2u:
+  case 0x777cdcd6u:
+  case 0x5bd00634u:
+    return 13;
+  default:
+    return 0;
+  }
+}
+
 int gh_effect_event_radial_record_bound(const gh_game_effects *effects,gh_effect_view record)
 {
     gh_effect_view group;
     if(!effects||!effects->event_registered_41c)return 0;
     if(gh_effect_event_ev25_trail_bound(effects,record))return 1;
+    const unsigned cut = event_radial_cut(record);
+    if (cut == 5 || cut == 7)
+      return !gh_effect_est_at_00306030(effects, 6, cut, &group) && group.bytes &&
+             group.size == 16 + 10 * 0x2f0 && word(group.bytes + 4) == 10 &&
+             record.bytes == group.bytes + 16 + 4 * 0x2f0;
     /* Match the exact row before consuming RNG. R202 EST1 owns the
      * persistent emitter. EV09 EST3 pairs a burst with a persistent row. */
     if(room_radial_profile(record)){
@@ -990,11 +1019,15 @@ static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view re
     *frontier = 0x301c20;
     if (!p || !record.bytes || record.size < 0x2f0 || !position) return GH_EFFECT_ARGUMENT;
     const uint8_t *r = record.bytes;
-    if ((!transform_radial&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
-         !gh_effect_roulette_release_radial_row(record)&&!ev21_flex_radial(record)&&!(amplitude_scale==1.0f&&gh_effect_event_ev14_el5a_row(record))&&
-         !(amplitude_scale==1.0f && (core0b_radial_profile(record)||core0c_radial_profile(record)||
-           core40_radial_profile(record)||ev04_radial_profile(record)||room_radial_profile(record)||ambient_position_profile(record)||gh_effect_event_ev25_trail_row(record)))) || !isfinite(amplitude_scale) ||
-        !(word(r + 4) & 0x200000u)) return GH_EFFECT_UNSUPPORTED;
+    if ((!transform_radial && r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record) &&
+         !gh_effect_player_stun_row(record) && !gh_effect_roulette_release_radial_row(record) &&
+         !ev21_flex_radial(record) && !(amplitude_scale == 1.0f && gh_effect_event_ev14_el5a_row(record)) &&
+         !(amplitude_scale == 1.0f &&
+           (core0b_radial_profile(record) || core0c_radial_profile(record) || event_radial_cut(record) ||
+            core40_radial_profile(record) || ev04_radial_profile(record) || room_radial_profile(record) ||
+            ambient_position_profile(record) || gh_effect_event_ev25_trail_row(record)))) ||
+        !isfinite(amplitude_scale) || !(word(r + 4) & 0x200000u))
+      return GH_EFFECT_UNSUPPORTED;
     uint32_t seed = word(p + 0x220);
     float random = take_random_signed(&seed);
     float angle = multiply(add((float)signed_byte(r[0x2b3]),
@@ -1150,13 +1183,15 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         ev22_est.size==16+41*0x2f0&&word(ev22_est.bytes+4)==41&&
         (r==ev22_est.bytes+16+22*0x2f0||r==ev22_est.bytes+16+23*0x2f0||r==ev22_est.bytes+16+24*0x2f0);
     const int ev21=v->type==0x1f&&word(v->payload+0x23a)==0xa0006u&&ev21_flex_radial(v->record)&&gh_effect_esp_trail_is_bound(effects,v);
+    const int ev29=v->type==0x1f&&word(v->payload+0x23a)==0xd0006u&&
+        event_radial_cut(v->record)==13&&gh_effect_esp_trail_is_bound(effects,v);
     const int part_wave=v->type==0&&word(v->payload+0x23a)==0x000a0006u&&
         v->actor&&!v->selector&&(flags==0xa80000u||flags==0xe80000u);
     const int ev33=(part_wave||v->type==0x20||v->type==1||v->type==0x1a)&&word(v->payload+0x104)==6&&
         word(v->payload+0x10c)==0x24ffu+(word(v->payload+0x23a)>>16)&&
         gh_effect_final_radial_bound(effects,word(v->payload+0x23a),v->record,v->actor,v->selector);
     int supported = gh_effect_em30_esp_is_bound(effects, v) ||
-                    gh_effect_r702_wave_esp_is_bound(effects, v) || ev33 || ev21 || ev22 || em6a ||
+                    gh_effect_r702_wave_esp_is_bound(effects, v) || ev33 || ev21 || ev29 || ev22 || em6a ||
                     v->type == 0x14 || trail || collateral || roulette || wall || fade || event_spark ||
                     (v->type == 0 && gh_effect_player_stun_row(v->record) &&
                      gh_effect_player_attachment_esp_is_bound(effects, v)) ||
@@ -1359,8 +1394,15 @@ static int ev5a_nested_om500_record(gh_effect_view record)
 }
 int gh_esp14_nested_sprite_is_bound(gh_effect_view record, const gh_title_player_view *actor,
     const gh_title_player_view *selector) {
+  int r400_group2 = 0;
+  if (record.bytes && record.size == 0x2f0 && record.bytes[0x136] == 2 && record.bytes[0xbe] == 0xfe) {
+    uint32_t hash = 2166136261u;
+    for (unsigned i = 0; i < 0x2f0; i++)
+      hash = (hash ^ record.bytes[i]) * 16777619u;
+    r400_group2 = hash == 0xffad619eu || hash == 0x3f9bd00du;
+  }
     if (!record.bytes || record.size < 0x2f0 ||
-        (!ev5a_nested_om500_record(record) &&
+        (!r400_group2&&!ev5a_nested_om500_record(record) &&
          (record.bytes[0x136] != 1 || record.bytes[0xbe] != 0xfe)) ||
         !actor || !selector || actor != selector || !actor->bytes || actor->size < 0x4e0)
         return 0;

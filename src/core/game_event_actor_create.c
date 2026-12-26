@@ -113,6 +113,20 @@ int gh_event_actor_authored_03_09_10(int32_t event,size_t row,uint16_t source,ui
 /* The same REL1A30 leaves are shared by the two R002 scenes. */
 int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
+  /* EV29/40/5C/7A actor-info occurrences are all zero. Event.rel 0470
+   * excludes EM66 from EmdManager lookup. EL21/22 attach to EL20. */
+  if (event == 0x29) {
+    static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x620, 0x621, 0x622, 0x62a, 0x266};
+    return row < sizeof(kinds) / sizeof(*kinds) && source == kinds[row] && !code;
+  }
+  if ((event == 0x40 || event == 0x5c || event == 0x7a) && row < 3)
+    return !code && source == 0x600u + row;
+  if (event == 0x40)
+    return !code && ((row == 3 && source == 0x670) || (row == 4 && source == 0x675));
+  if (event == 0x5c)
+    return !code && row == 5 && source == 0x36f;
+  if (event == 0x7a)
+    return !code && ((row == 3 && source == 0x66b) || (row == 5 && source == 0x378));
   if (event == 0x6b) {
     static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x211, 0x3b8, 0x3b8, 0x3b9, 0x3b9, 0x3ba};
     return row < sizeof(kinds) / sizeof(*kinds) && source == kinds[row] && code == (row == 5 || row == 7);
@@ -247,6 +261,10 @@ int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t
 {
   /* REL470 includes70..74 in the room EmdManager pack branch.
    * REL7B8 has already normalized71/72/73 before GetEm00CharIndex. */
+  if (event == 0x5c)
+    return !code && ((row == 3 && source == 0x20e) || (row == 4 && source == 0x217));
+  if (event == 0x7a)
+    return !code && row == 4 && source == 0x21f;
   if (event == 0x6b && row == 3 && source == 0x211 && !code)
     return 1;
   if (event == 0x6c && row >= 3 && row <= 7 && source == 0x270 + row - 3 && !code)

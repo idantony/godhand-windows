@@ -120,10 +120,10 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
                          gh_r805_em4f_attack_binding(&owner->motion_owner->b);
    const int md2_pair =
        em4f_pair || ((state == 0x00030801u || state == 0x00050801u) &&
-                     entry->request.dependency_kind == 0x20a && entry->initialize.model.occurrence == 2 &&
-                     ((gh_enemy204_is_r103_entry(&entry->request, m->work->room) &&
-                       gh_enemy_entry_model_has_registered_resource(owner)) ||
-                      gh_enemy_entry_model_is_md2_grab_lender(owner)));
+                     (gh_enemy_entry_model_is_md2_grab_lender(owner) ||
+                      (entry->request.dependency_kind == 0x20a && entry->initialize.model.occurrence == 2 &&
+                       gh_enemy204_is_r103_entry(&entry->request, m->work->room) &&
+                       gh_enemy_entry_model_has_registered_resource(owner))));
    /* 11C608 uses the same four EM04 rows for the first twin and MD1.
     * The twin stays live and must still own boss slot zero. Unlike MD1,
     * there is no authority to use a retained clip after retirement. */

@@ -62,7 +62,9 @@ static inline int gh_r202_escort_strike(const gh_actor_model*m,const gh_title_pl
  * the third column of each row. Both publish Give37 with no override. */
 static inline int gh_r202_escort_combo(const gh_actor_model*m,const gh_title_player_view*a,int second)
 {
- if(!gh_r202_escort_model(m,a))return 0;
+ if(!gh_r202_escort_model(m,a)&&
+    !(m&&m->motion_owner&&a&&m->root.bytes==a->bytes&&m->enemy_entry&&
+      a==&m->enemy_entry->object.view&&gh_actor_motion_r203_em08_owner(&m->motion_owner->b)))return 0;
  const gh_actor_motion*t=m->motion_owner;
  const gh_enemy_entry*e=m->enemy_entry;
  const size_t row=second?0x1604:0x15f8;

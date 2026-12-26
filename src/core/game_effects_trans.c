@@ -627,7 +627,9 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
  if(d->screen_width!=512||d->screen_lines!=448||d->gs_y_origin!=1824||
     s->b.policy!=GH_STATIC_BINARY32_REFERENCE||s->b.cvt_policy!=GH_FRAME_CHOP_REFERENCE||
     word(p+0xf0)!=0x44eb70u||!v->target120_known_null||word(p+0x120)||
-    p[0x24a]||(far&&(!projected||p[0x24b]))||p[0x24c]||(p[0x2e0]&&!(ev6f_free&&word(p+0x2e0)==2u)))
+    p[0x24a]||(far&&(!projected||p[0x24b]))||p[0x24c]||
+    (p[0x2e0]&&!(ev6f_free&&word(p+0x2e0)==2u)&&
+     !(word(p+0x2e0)==0x5001u&&gh_effect_event_ev14_warp_bound(s->b.storage.effects,v))))
     return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
  if(projected){
     const int event=gh_effect_event_attached_child_is_bound(s->b.storage.effects,v);
@@ -708,7 +710,10 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
     if(!cvt_byte(multiply(multiply(center_alpha,(float)p[0x2e1]),0.003921568859368563f),
         &edge_alpha))return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
     uint32_t rgb=colour[0]|(uint32_t)colour[1]<<8|(uint32_t)colour[2]<<16;
-    const uint32_t center=rgb|(uint32_t)center_alpha_byte<<24,edge=rgb|(uint32_t)edge_alpha<<24;
+    /* 2F0EB0 uses the literal +2E1 alpha at the center in mode 1.
+     * 2F0FF4 selects the full vertex alpha on the outer ring in modes 1/2. */
+    const uint32_t center = rgb | (uint32_t)(p[0x2e0] == 1 ? p[0x2e1] : center_alpha_byte) << 24;
+    const uint32_t edge = rgb | (uint32_t)(p[0x2e0] ? center_alpha_byte : edge_alpha) << 24;
     gh_effect_status status=projected?warp_projected_coordinates(s,v,packet.quads,center,edge):
        warp_coordinates(s,v,packet.quads,center,edge);
     if(status)return status;

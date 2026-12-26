@@ -72,7 +72,8 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
     gh_effect_knockdown_emitter_is_bound(&emitter);
  return gh_effect_r501_cannon_emitter_is_bound(c->b.storage.effects,&emitter) ||
         gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, &emitter) ||
-        final_world_nested_scale(c, &emitter) || mirrored_knockdown ||
+        final_world_nested_scale(c, &emitter) ||
+        gh_effect_ev6b_world10_child_scale_bound(c->b.storage.effects,&emitter) || mirrored_knockdown ||
         gh_effect_em00_attack_emitter_is_bound(&emitter) ||
         gh_effect_stamp19_attack_part_is_bound(&emitter) ||
         gh_effect_r200_attack_emitter_is_bound(c->b.storage.effects, &emitter) ||
@@ -86,6 +87,20 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
            gh_effect_em6a_entry_emitter_is_bound(&emitter))) ||
          gh_effect_registered_object_emitter_is_bound(c->b.storage.effects, &emitter));
 }
+/* The child was certified at allocation against the original R400 ROOM1 /
+ * EV40 / EV5C EST and canonical model part. Reuse that issuance in ESP14 Init;
+ * current event clocks and actor actions are not its source identity. */
+static int ev40_ev5c_initial_scale(gh_esp_create_call *c, uint8_t *p, const gh_effect_emitter_view *emitter)
+{
+  gh_effect_esp_view child;
+  if (gh_effect_create_esp_at(c->b.storage.effects, c->slot, &child) || child.serial != c->serial ||
+      child.payload != p || child.emitter_slot != c->emitter_slot ||
+      child.emitter_serial != c->emitter_serial || child.record.bytes != emitter->record.bytes ||
+      child.record.size != emitter->record.size || child.actor != emitter->actor ||
+      child.selector != emitter->selector)
+    return 0;
+  return gh_effect_ev40_ev5c_esp14_scale_is_bound(c->b.storage.effects, &child);
+}
 static gh_effect_status initial_scale(gh_esp_create_call*c,uint8_t*p,const gh_effect_emitter_view *emitter){
  const uint8_t *r=emitter->record.bytes,*source=emitter->payload;
  const int world_warp=r[0x133]==0x12&&!emitter->actor&&!emitter->selector&&!emitter->model&&!emitter->part&&
@@ -97,7 +112,7 @@ static gh_effect_status initial_scale(gh_esp_create_call*c,uint8_t*p,const gh_ef
  const int roulette_scale=((w(source+0x18c)==0x00390000u&&r[0x133]==0&&r[0xbe]==0)||
     (w(source+0x18c)==0x00240000u&&r[0x133]==0x15&&r[0xbe]==10&&w(r)==0x1ebe4010u))&&
     gh_effect_player_attachment_emitter_is_bound(emitter);
- if(r[0x290]==1&&(gh_effect_r003_esp08_row(emitter->record)||event_scale||roulette_scale)){
+ if(r[0x290]==1&&(gh_effect_r003_esp08_row(emitter->record)||event_scale||roulette_scale||ev40_ev5c_initial_scale(c,p,emitter))){
   /* 301648–301878 scale mode1 seeds the local transform from the first
    * authored scale key and the curve magnitude from two RNG draws. */
   for(unsigned offset=0x18;offset<=0x44;offset+=4)
@@ -165,6 +180,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
  const float scale = floating(source + 0x1e0);
  if (!authored_actor_scale(c, scale) ||
      (scale != 1.0f && part < 0 && !final_world_nested_scale(c, emitter) &&
+      !gh_effect_ev6b_world10_child_scale_bound(c->b.storage.effects,emitter) &&
       /* R501 5418 supplies a world-space impact at twice the authored size. */
       !(part == -1 && scale == 2.0f && gh_effect_r501_cannon_emitter_is_bound(c->b.storage.effects, emitter)) &&
       !gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter) &&
@@ -189,8 +205,9 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
       gh_effect_event_radial_record_bound(c->b.storage.effects,emitter->record)||
       gh_effect_ambient_position_bound(c->b.storage.effects,w(source+0x18c),emitter->record));
   const int ev21_trail=r[0x133]==0x1f&&w(source+0x18c)==0xa0006u&&w(r+0x2a0)==0x6100000u&&w(r+0x18c)==0x01020600u;
-  const int event_spark=(!r[0x133]||ev21_trail)&&h(source+0x18c)==6&&emitter->actor&&!emitter->selector&&
-     (ev21_trail||gh_effect_event_ev14_el5a_row(emitter->record))&&
+  const int ev29_trail=r[0x133]==0x1f&&w(source+0x18c)==0xd0006u&&w(r+0x2a0)==0x6200000u&&w(r+0x18c)==0x600u;
+  const int event_spark=(!r[0x133]||ev21_trail||ev29_trail)&&h(source+0x18c)==6&&emitter->actor&&!emitter->selector&&
+     (ev21_trail||ev29_trail||gh_effect_event_ev14_el5a_row(emitter->record))&&
      (gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL)||
       gh_effect_event_without_part_is_bound(emitter->record,emitter->actor,NULL));
   const int roulette_release=w(emitter->payload+0x18c)==0x002e0000u&&
@@ -471,6 +488,19 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
  if(c->stage==7){status=initial_direction(c,p,r,source);if(status)return status;c->stage=8;}
  if(c->stage==8){status=initial_colour(c,p,r,source);if(status)return status;c->stage=9;}
  if(c->stage==9){status=finish_source(c,p,r);if(status)return status;c->stage=10;}
+ /* The common 300EF8 prefix attached this child and bound both textures.
+  * Refresh the typed snapshot before virtual Init: the PS2 call reads the
+  * current object, whereas the entry snapshot predates those mutations.
+  * Retain the same allocated slot and generation across suspended calls. */
+ if (c->stage == 10) {
+   gh_effect_esp_view current;
+   status = gh_effect_create_esp_at(b->storage.effects, c->slot, &current);
+   if (status || current.serial != c->serial || current.payload != p ||
+       current.record.bytes != view.record.bytes || current.type != view.type ||
+       current.emitter_slot != c->emitter_slot || current.emitter_serial != c->emitter_serial)
+     return fail(c, 0x300ef8, status ? status : GH_EFFECT_ARGUMENT);
+   view = current;
+ }
  if(view.type==2&&c->stage==10){
   status=gh_effect_create_esp02_initialize_002e25b0(b->storage.effects,c->slot,c->serial);
   if(status)return fail(c,0x2e25b0,status);c->complete=1;c->stage=12;return GH_EFFECT_OK;

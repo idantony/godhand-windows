@@ -2482,6 +2482,13 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
      (original_em27_grab_attacker(s,live.enemy202)||r102_em00_grab_attacker(s,live.enemy202)||
       r102_east_grab_attacker(s,live.enemy202)||r102_area11_short_grab_attacker(s,live.enemy202)||arena||west_short_grab);
  const int owned_short=selector==0xa&&!short_grab&&registered_short_grab_owner(s,live.enemy202);
+ const int r702_md2_borrow =
+     selector == 8 && s->b.work->room == 0x702 && live.model && live.model->motion_owner &&
+     live.actor == &live.enemy202->entry.object && live.enemy202->entry.handle == s->player_grab_attacker &&
+     live.enemy202->entry.b.work == s->b.work && live.enemy202->entry.b.init == s->b.init &&
+     live.enemy202->entry.request.dependency_kind == 0x20d && live.enemy202->entry.resource.kind == 0x21e &&
+     gh_enemy_entry_model_is_md2_grab_lender(live.model) &&
+     gh_r702_md2_binding(&live.model->motion_owner->b);
  const int em4f_borrow =
      selector == 8 && live.model && live.model->motion_owner && live.enemy202->entry.b.work == s->b.work &&
      live.enemy202->entry.b.init == s->b.init && gh_r805_em4f_attack_binding(&live.model->motion_owner->b);
@@ -2508,15 +2515,18 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
   const size_t row=(r104_grab?0x1a7cu:0xc80u)+4u*phase;
   const gh_title_player_view *attacker=&live.enemy202->entry.object.view;
   const gh_object_view *resource=&live.enemy202->entry.resource;
-  return attacker->bytes&&attacker->size>0x1650&&attacker->original_vtable214==0x4479c8&&
-     u32(attacker->bytes+0x564)==(r104_grab?(r202_grab?0x251u:0x250u):em4f_borrow?live.enemy202->entry.request.dependency_kind:0x20au)&&
-     (r104_grab||em0a_grab||(!attacker->bytes[0x640]&&!attacker->bytes[0x641]&&attacker->bytes[0x1650]==3))&&
-     resource->bytes&&resource->file_extent_known&&
-     resource->file_extent>=row+8&&resource->file_extent<=resource->size&&
-     r->resource==resource->bytes&&r->resource_bytes==resource->size&&
-     r->motion_offset==u32(resource->bytes+row)&&
-     r->sequence_candidate_offset==u32(resource->bytes+row+4)&&!r->start_frame_bits&&
-     r->blend_frames==(phase?3u:0u)&&!r->flags&&r->release_previous_sequence==1;
+  return attacker->bytes && attacker->size > 0x1650 && attacker->original_vtable214 == 0x4479c8 &&
+         u32(attacker->bytes + 0x564) == (r104_grab         ? (r202_grab ? 0x251u : 0x250u)
+                                          : r702_md2_borrow ? 0x20du
+                                          : em4f_borrow     ? live.enemy202->entry.request.dependency_kind
+                                                            : 0x20au) &&
+         (r104_grab || em0a_grab ||
+          (!attacker->bytes[0x640] && !attacker->bytes[0x641] && attacker->bytes[0x1650] == 3)) &&
+         resource->bytes && resource->file_extent_known && resource->file_extent >= row + 8 &&
+         resource->file_extent <= resource->size && r->resource == resource->bytes &&
+         r->resource_bytes == resource->size && r->motion_offset == u32(resource->bytes + row) &&
+         r->sequence_candidate_offset == u32(resource->bytes + row + 4) && !r->start_frame_bits &&
+         r->blend_frames == (phase ? 3u : 0u) && !r->flags && r->release_previous_sequence == 1;
  }
  const int arena_death=selector==0xb&&phase==4&&r103_grab_attacker(s,live.enemy202,0x214);
  if(!counter&&(p[0x2f4]!=1||

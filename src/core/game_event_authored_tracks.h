@@ -17,6 +17,10 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
       {0x22, 10, {2, 2, 9, 0, 30}},
       {0x25, 18, {1, 4, 21, 2, 68}},
       {0x26, 9, {4, 1, 9, 0, 27}},
+      {0x29, 15, {11, 5, 14, 0, 48}},
+      {0x40, 7, {5, 5, 7, 2, 21}},
+      {0x5c, 10, {3, 3, 10, 0, 33}},
+      {0x7a, 7, {0, 1, 2, 0, 18}},
       {0x32, 17, {1, 1, 17, 2, 86}},
       {0x33, 18, {5, 9, 23, 2, 78}},
       {0x8a, 4, {1, 1, 3, 1, 12}},
@@ -67,6 +71,57 @@ static inline int gh_boss_track_light(unsigned event,const uint8_t *p)
  return !flag||(flag==4&&(event!=0x17||id!=3||!type));
 }
 
+/* The first-visit tracks use the same light, filter and layer operations.
+ * Validate key placement and channel order separately from the payload. */
+static inline int gh_event_first_visit_key(unsigned event, unsigned component, unsigned i, const uint8_t *p,
+                                           unsigned frame)
+{
+  const unsigned cut = p[3], mode = gh_event_authored_word(p + 8);
+  if (component == 14) {
+    const unsigned id = gh_event_authored_half(p + 16), type = p[14], flags = p[13];
+    if (p[12] || p[15] || !id || id > 3)
+      return 0;
+    if (event == 0x7a)
+      return !mode && !frame && cut == i / 3 + 1 && id == i % 3 + 1 && type == 2 && !flags;
+    if (event == 0x40)
+      return !frame && cut == i / 3 && type == 2 && flags == 1 &&
+             mode == ((i == 8 || i == 17) ? 0u : 0xffffu) &&
+             id == (i + ((cut == 1 || cut == 2 || cut == 5) ? 0 : 1)) % 3 + 1;
+    if (event == 0x5c) {
+      /* The first channel also interpolates three times in cut 3. */
+      const unsigned extra = i >= 12 && i < 15;
+      const unsigned time = i == 12 ? 37u : i == 13 ? 74u : i == 14 ? 191u : 0u;
+      return !mode && frame == time && cut == (extra ? 3u : i / 3 - (i >= 15)) && type == 2 &&
+             id == (extra ? 1u : i % 3 + 1) &&
+             flags == ((i == 9 || i == 12 || i == 13 || i == 18 || i == 24) ? 4u : 0u);
+    }
+    const unsigned group = i / 3;
+    static const unsigned order[3][3] = {{1, 2, 3}, {2, 1, 3}, {2, 3, 1}};
+    const unsigned lane = (group == 10 || group == 12) ? 1u : group == 13 ? 2u : 0u;
+    return !mode && frame == (group == 5 ? 152u : 0u) && cut == group - (group >= 5) &&
+           id == order[lane][i % 3] && flags == 1 && type == ((i == 7 || i == 37 || i == 38) ? 0u : 2u);
+  }
+  if (component == 10)
+    return event == 0x40 && !frame && cut == (i ? 6u : 0u) && mode == (i ? 0x60000000u : 0x40000000u);
+  if (component == 7) {
+    if (event == 0x7a)
+      return cut == 6 && frame == (i ? 202u : 189u) && mode == 1;
+    return cut == i && !frame && mode == (unsigned)(event == 0x29 && (i == 9 || i == 13));
+  }
+  if (component == 6) {
+    static const uint8_t cuts[][5] = {{0, 12, 12, 13, 13}, {0, 5, 5, 5, 6}, {0, 1, 8}, {1}};
+    static const uint8_t frames[][5] = {{0, 102, 139, 60, 68}, {0, 0, 11, 37, 0}, {0}, {0}};
+    const unsigned row = event == 0x29 ? 0 : event == 0x40 ? 1 : event == 0x5c ? 2 : 3;
+    return i < 5 && cut == cuts[row][i] && frame == frames[row][i] &&
+           mode == (unsigned)((row == 0 && (i == 1 || i == 3)) || (row == 1 && i == 2));
+  }
+  static const uint8_t scroll29[] = {0, 2, 3, 5, 6, 7, 8, 9, 11, 12, 14};
+  return component == 5 && !mode && !frame && i < sizeof(scroll29) &&
+         cut == (event == 0x29             ? scroll29[i]
+                 : event == 0x40 && i >= 3 ? i + 2
+                                           : i);
+}
+
 static inline int gh_boss_track_valid(const gh_boss_track_profile *profile,unsigned component,
  const gh_event_sequence_view *track)
 {
@@ -88,6 +143,12 @@ static inline int gh_boss_track_valid(const gh_boss_track_profile *profile,unsig
   if(gh_event_authored_word(p)!=(0xffffu|((unsigned)p[3]<<24))||p[3]>=profile->cuts||
      gh_event_authored_half(p+4)||time<previous||frame>INT16_MAX)return 0;
   previous=time;
+  if (profile->event == 0x29 || profile->event == 0x40 || profile->event == 0x5c ||
+      profile->event == 0x7a) {
+    if (!gh_event_first_visit_key(profile->event, component, i, p, frame))
+      return 0;
+    continue;
+  }
   if (profile->event == 0x6b) {
     if (component == 6 && p[3])
       return 0;

@@ -133,7 +133,7 @@ static int bound_grab_death(const gh_actor_motion *s,int paired)
  if(owner!=&entry->initialize.model.model||owner->work!=model->work||
     owner->pools!=s->b.borrowed_resource_pools||!gh_enemy_entry_model_is_registered(owner)||
     entry->handle!=s->b.borrowed_resource_handle||(entry->request.dependency_kind!=(paired?0x20au:0x200u)&&
-       (paired||(!gh_r402_short_lender(owner)&&
+       ((paired&&!gh_enemy_entry_model_is_md2_grab_lender(owner))||(!paired&&!gh_r402_short_lender(owner)&&
          !(owner->motion_owner&&gh_stage7_em24_short_binding(&owner->motion_owner->b))))))return 0;
  const gh_object_view *resource=&entry->resource;
  if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(paired?0xc90u:0x528u)||
@@ -143,8 +143,9 @@ static int bound_grab_death(const gh_actor_motion *s,int paired)
     s->sequence_offset!=rd(resource->bytes+(paired?0xc8c:0x524)))return 0;
  if(paired){
   gh_bundle_entry md;
-  if(entry->initialize.model.occurrence!=2||
-     gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",2,&md)||
+  const unsigned occurrence=entry->initialize.model.occurrence;
+  if((occurrence!=2&&!gh_enemy_entry_model_is_md2_grab_lender(owner))||
+     gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",occurrence,&md)||
      owner->script.bytes!=md.bytes||owner->script.size!=md.size)return 0;
  }
  gh_motion_view clip;

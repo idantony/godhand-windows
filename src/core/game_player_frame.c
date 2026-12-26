@@ -2792,7 +2792,13 @@ static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
   * impact motion. Keep the manager/resource authentication and exact
   * borrowed motion/SEQ checks below for the player's effect35. */
  const unsigned dependency = w(b->grab_attacker->bytes + 0x564);
- if (dependency != 0x20a) {
+ gh_enemy_ems_live r702_live = {0};
+ const int r702_md2 = registered && b->work->room == 0x702 && dependency == 0x20d &&
+                      !gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &r702_live) &&
+                      r702_live.model && r702_live.model->motion_owner &&
+                      gh_r702_md2_binding(&r702_live.model->motion_owner->b) &&
+                      b->grab_resource.kind == 0x21e;
+ if (dependency != 0x20a && !r702_md2) {
    gh_enemy_ems_live live = {0};
    if (!registered || b->work->room != 0x805 ||
        gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &live) || !live.enemy202 || !live.model ||
@@ -2806,7 +2812,7 @@ static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
  const gh_object_view *resource=&b->grab_resource;
  const gh_actor_motion *motion=b->model?b->model->motion_owner:NULL;
  /* EM4F holds the same pair in its own registered archive. */
- return resource->kind==(dependency==0x20a?0x202:0x24f)&&
+ return resource->kind==(r702_md2?0x21e:dependency==0x20a?0x202:0x24f)&&
     resource->bytes&&resource->file_extent_known&&resource->file_extent>=0xc90&&
     resource->file_extent<=resource->size&&motion&&motion->b.model==b->model&&
     motion->b.work==b->work&&motion->bound&&motion->complete&&motion->sequence_valid&&
@@ -3125,6 +3131,13 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
  uint32_t pc=0;
  const int r104=s->state_entry==0x11bf20;
  const int r202=r104&&registered_r202_paired_attacker(b);
+ /* R702's own registered EM1E MD2 lends the original C80/C88/C90.
+  * Runtime20D is authenticated through the live lender, never PL00's MD. */
+ gh_enemy_ems_live r702_live = {0};
+ const int r702_md2 = !r104 && b->work->room == 0x702 && registered_md2_grab_attacker(b) &&
+                      !gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &r702_live) &&
+                      r702_live.model && r702_live.model->motion_owner &&
+                      gh_r702_md2_binding(&r702_live.model->motion_owner->b);
  gh_enemy_ems_live em4f_live = {0};
  const int em4f =
      !r104 && b->work->room == 0x805 && b->enemies && b->grab_attacker_handle &&
@@ -3135,6 +3148,7 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
  if (!actor->alias_f0 || !attacker || !attacker->bytes || attacker->size <= 0x1650 ||
      attacker->original_vtable214 != 0x4479c8 ||
      w(attacker->bytes + 0x564) != (r104   ? (r202 ? 0x251u : 0x250u)
+                                    : r702_md2 ? 0x20du
                                     : em4f ? em4f_live.enemy202->entry.request.dependency_kind
                                            : 0x20au))
    return fail(s, s->state_entry, GH_PLAYER_FRAME_UNSUPPORTED);

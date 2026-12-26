@@ -321,7 +321,9 @@ static gh_effect_status update_10(gh_esp_update_call *c,const gh_effect_esp_view
  const uint8_t *p=v->payload;
  const uint32_t tag=w(p+0x23a);
  const int r704=gh_effect_r704_esp10_bound(b->storage.effects,v);
- const int cut_tag=tag==0x000d0006u||tag==0x00070006u||tag==0x000b0006u||tag==0x000e0006u||gh_effect_event_ev6c_esp10_bound(b->storage.effects,v);
+ const int cut_tag = tag == 0x000d0006u || tag == 0x00070006u || tag == 0x000b0006u || tag == 0x000e0006u ||
+                     gh_effect_event_ev6c_esp10_bound(b->storage.effects, v) ||
+                     gh_effect_event_world_esp10_bound(b->storage.effects, v);
  if(w(p+0x2b0)!=UINT32_MAX||w(p+0x2b4)!=1||w(p+0x2b8)||uh(p+0x2bc)||
     p[0x2be]||p[0x2bf]||p[0x2c0]||w(p+0x104)!=(r704?0u:cut_tag?6u:2u)||(!r704&&!cut_tag&&tag!=0x00020001u&&tag!=0x00010001u)||
     (!r704&&!gh_effect_event_part_is_bound(v->record,v->actor,v->selector)&&!gh_effect_event_world_esp10_bound(b->storage.effects,v)))

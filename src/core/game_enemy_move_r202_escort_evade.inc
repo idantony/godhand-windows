@@ -1,3 +1,33 @@
+/*4362DC[274]->215070 and4364E0[274]->215780: the original
+ * EL70-family D08 evade has a six-tick start and no exit MT draw. */
+static int r603_d08_evade_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->pending_ai_pc != 0x214de0 || !gh_r603_attack_owner(&s->runtime.motion->b) ||
+      !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) || p[0x17c3] ||
+      s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x700) ||
+      word(p + 0x704) || word(p + 0x708))
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  const uint32_t start = p[0x2f7] ? 0 : 0x40c00000u;
+  if (c->active && !c->complete)
+    return half(p + 0x2f4) == 0xa00 && !p[0x2f6] && p[0x2f7] <= 1 &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0xd08, 0xd0c,
+                                                      start, 3, 0x40, 1);
+  if ((!s->runtime.motion->start_frame_bits || s->runtime.motion->start_frame_bits == 0x40c00000u) &&
+      completed_registered_motion_call(s, s->runtime.motion->start_frame_bits, 3, 0x40) &&
+      bound_recovery_row(s, 0xd08))
+    return (stage >= 240 && stage <= 247) || (stage >= 5 && stage <= 32) ||
+           (half(p + 0x2f4) == 0xa00 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
+            s->runtime.motion->start_frame_bits == start);
+  if ((stage && stage != 240) || half(p + 0x2f4) != 0xa00 || p[0x2f6] || p[0x2f7] > 1)
+    return 0;
+  return (completed_registered_motion_call(s, 0, 10, 0) &&
+          (bound_recovery_row(s, 0xcf8) || bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20))) ||
+         (completed_registered_motion_call(s, 0, 5, 0) &&
+          (bound_recovery_row(s, 0xd40) || bound_recovery_row(s, 0xd48)));
+}
 /* 436120->215124 uses15A4/15A8, four ticks and unit root scale.
  * Keep the issued call when215460 changes the destination before2705D8. */
 static int r202_escort_evade_owner(const gh_enemy202_move*s,const uint8_t*p)

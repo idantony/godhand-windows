@@ -7862,10 +7862,24 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
     /*Falling Give2E can interrupt the same registered home/forward/
      *chase C1 as Take19. Full emitted Give5/source/ledger checks follow. */
     if((em24||em25)&&gh_r702_em1e19_locomotion(m,retired?NULL:p))matched=1;
+    /*2131E8 retains the actual home3C90 C1 after2705D8 and the
+     *next211C08 chooser can publish0700 before rebinding chase3C98.
+     *Authenticate the issued home sample, then the unchanged native
+     *sender Give5 and lethal receipt below. */
+    if (em25 && e->request.entry_number == 10 && (retired || state == 0x700u) &&
+        gh_r702_pair(&m->b, mot, seq, 0x3c90) && gh_r702_em1e19_locomotion(m, NULL) &&
+        (retired || !memcmp(p + 0x41c, &m->sequence_time, 4)))
+      matched = 1;
     /*214D10's completed steering decision can queue melee before the
      *next frame binds its attack. This is still the actual side C1,
      *not permission to use a fresh/borrowed attack motion. */
-    if ((em24 || em25) && state == 0x1500u &&
+    /*214D10 calls262AA8 before the next Move binds the queued action.
+     * Native0800:0 variant0/1 can therefore still own the sampled side C1.
+     * After the real28FB88 saturated debit, state2 retains that same C1;
+     * the unchanged published Take, native sender Give5 and retained debit
+     * below authenticate its death continuation too. */
+    if ((em24 || em25) &&
+        (retired || state == 0x1500u || (half(p + 0x2f4) == 0x0800u && !p[0x2f6] && p[0x2f7] <= 1)) &&
         (r702_body_sidestep_pair(m, p, em24 ? 0x1584 : 0x3ca8) ||
          r702_body_sidestep_pair(m, p, em24 ? 0x158c : 0x3cb0)))
       matched = 1;
@@ -7906,6 +7920,14 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
      * hitareas. The new attack is only bound in phase one. */
     if (md2 && (retired || state==0x10700u) && gh_r702_pair(&m->b,mot,seq,0x838))
       matched=1;
+    /*213EA8 calls2705D8 before replacing MD2's issued838/83C.
+     *An idle Take2E therefore still belongs to that registered chase
+     *C1; keep the same live Give5, retained sender and debit checks. */
+    if (md2 && (retired || !state) && gh_r702_pair(&m->b, mot, seq, 0x838) && !m->step_stage &&
+        !m->sequence_stage && !m->sequence_pending && m->motion.frames && isfinite(m->sequence_time) &&
+        m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
+        (retired || !memcmp(p + 0x41c, &m->sequence_time, 4)))
+      matched = 1;
     /*213EA8 variant1 follows the same MD2 back-chase838/83C pair.
      *The authored variant survives until the real Take2E clears state. */
     if(md2&&gh_r702_back_chase_pair(m,retired?NULL:p))matched=1;

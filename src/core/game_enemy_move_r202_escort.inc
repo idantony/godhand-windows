@@ -1,5 +1,18 @@
 /* R202's two authored cEm00/MD2 EM05 attendants. The appearance-zero
  * entry table uses1560/1564, not the generic98/9C pair. */
+/* R203's actual app12 EM08 keeps em06.dat MD1, not the R202 MD2
+ * entrant. Only the explicitly shared native2B/08 consumers use this owner. */
+static int r203_em08_shared_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *a = s ? s->enemy : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  return a && m == &a->motion.motion && s->runtime.entry == &a->entry && s->runtime.timers == &a->timers &&
+         a->entry.object.view.bytes == p && gh_actor_motion_r203_em08_owner(&m->b) &&
+         registered_motion(&s->runtime) && registered_own_motion_resource(s) && !p[0x17c3] &&
+         !word(p + 0x6ec) && !word(p + 0x6f0) && !a->timers.held && !a->timers.loose &&
+         !a->timers.room_weapon_handle && !a->timers.room_weapon_factory && !a->timers.room_weapon_stage &&
+         !a->timers.room_weapon_drop_stage;
+}
 static int r202_escort_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  const gh_enemy_actor*a=s->enemy;const gh_enemy_entry*e=a?&a->entry:NULL;

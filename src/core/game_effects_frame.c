@@ -1,4 +1,5 @@
 #include "game_effects_frame.h"
+#include "game_effect_event_curve.h"
 #include "game_effect_r704_attack.h"
 #include "game_enemy_3031.h"
 #include "game_effect_r702.h"
@@ -254,6 +255,10 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const unsigned room=s->b.work->room;
  const uint32_t profile=w(p+0x18c);
  const int event_radial=gh_effect_event_radial_emitter_is_bound(effects,current);
+ const int room_free_radial = gh_effect_room_free_radial_is_bound(effects, current);
+ const int ev6b_ring = current->creator == effects && !current->actor && !current->selector &&
+                       !current->model && !current->part &&
+                       gh_effect_ev6b_world_ring_bound(effects, profile, w(p + 0x110), current->record);
  const int ev32_free=gh_effect_ev32_free_class2_bound(effects,current);
  const int r704_ring=gh_effect_r704_split_class2_emitter_bound(effects,current);
  const int r702_ring =
@@ -282,9 +287,9 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
     w(r+0x248)==0x3fcccccdu&&gh_effect_ambient_row_is_bound(effects,1,current->record);
  if ((!burst && !event_radial && !r704_ring &&
       (current->actor || current->selector || current->part || current->model)) ||
-     p[0x254] || r[0x128] != 2 || (!event_radial && !r704_ring && r[0x133] != 0) || r[0x137] ||
-     (!r506_ring && !event_radial && !r704_ring && r[0xbd] > 1) ||
-     (!event_radial && !r704_ring && !small && !ambient_radial && r[0xbc] < 9) ||
+     (p[0x254] && !(ev6b_ring&&p[0x254]==2)) || r[0x128] != 2 || (!ev6b_ring && !event_radial && !r704_ring && r[0x133] != 0) || r[0x137] ||
+     (!room_free_radial && !ev6b_ring && !r506_ring && !event_radial && !r704_ring && r[0xbd] > 1) ||
+     (!ev6b_ring && !event_radial && !r704_ring && !small && !ambient_radial && r[0xbc] < 9) ||
      (!ambient_radial && !ev32_free && !r702_ring && r[0xbc] > 16 &&
       !(event_radial && profile == 0x120006u && w(r + 0xbc) == 0x612u && r[0x133] == 0x1a)) ||
      w(r + 0x258) || (w(r) & 0x10000u) || w(r + 0x1c0) != 0x3f800000u || w(r + 0x1c4) || w(r + 0x1c8) ||
@@ -380,6 +385,24 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
   gh_effect_status status=gh_effect_node_world_matrix_native(s->b.storage.effects,1,
    s->emitter_index,s->emitter_serial,s->curved_emitter_world,s->b.policy,&frontier);
   if(status)return fail(s,frontier,status);
+  if (ev6b_ring) {
+    /*30452C normalizes the original emitter world basis before ring
+    * offsets. Use the same native scale extraction/product services as
+    * the registered part-radial path; keep world translation intact. */
+    float scale[3], inverse[16] = {0};
+    if (gh_actor_matrix_extract_scale_00148160(s->curved_emitter_world, scale, s->b.policy, &frontier))
+      return fail(s, frontier ? frontier : 0x148160, GH_EFFECT_UNSUPPORTED);
+    for (unsigned j = 0; j < 3; j++) {
+      if (!isfinite(scale[j]) || scale[j] == 0)
+        return fail(s, 0x147528, GH_EFFECT_UNSUPPORTED);
+      volatile float reciprocal = 1.0f / scale[j];
+      inverse[5 * j] = reciprocal;
+    }
+    inverse[15] = 1;
+    if (gh_actor_matrix_product_00147548(s->curved_emitter_world, inverse, s->curved_emitter_world,
+                                         s->b.policy, &frontier))
+      return fail(s, frontier ? frontier : 0x147548, GH_EFFECT_UNSUPPORTED);
+  }
   store_number(p+0x250,1.0f);
   if(!s->emitter_spawn_count)return GH_EFFECT_OK;
   s->curved_emitter_yaw=0;
@@ -388,19 +411,23 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  }
  while(s->emitter_spawn_count>0){
   if(!s->esp_started){
-   const float euler[3]={0,s->curved_emitter_yaw,0};
-   const float translation[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,number(p+0x240),1};
-   float rotation[16],world[16];
-   uint32_t frontier=0;
-   if(gh_actor_matrix_rotation_00147728(euler,0,rotation,s->b.policy,&frontier)||
-      gh_actor_matrix_product_00147548(rotation,translation,rotation,s->b.policy,&frontier)||
-      gh_actor_matrix_product_00147548(s->curved_emitter_world,rotation,world,s->b.policy,&frontier))
-    return fail(s,frontier?frontier:0x147548,GH_EFFECT_UNSUPPORTED);
-   /* 2B6350 replaces only the cached world matrix during this spawn. */
-   memcpy(p+0xb0,world,sizeof(world));
-   const volatile float next=s->curved_emitter_yaw+s->curved_emitter_step;
-   if(gh_id_angle_reference_001f7d48(next,&s->curved_emitter_yaw))
-    return fail(s,0x1f7d48,GH_EFFECT_UNSUPPORTED);
+    /*304620/304718: axis2 translates along Y and rotates about X.
+    * Axis0 retains the original Z radius / Y rotation used above. */
+    float euler[3] = {0, 0, 0};
+    euler[ev6b_ring ? 0 : 1] = s->curved_emitter_yaw;
+    float translation[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    translation[ev6b_ring ? 13 : 14] = number(p + 0x240);
+    float rotation[16], world[16];
+    uint32_t frontier = 0;
+    if (gh_actor_matrix_rotation_00147728(euler, 0, rotation, s->b.policy, &frontier) ||
+        gh_actor_matrix_product_00147548(rotation, translation, rotation, s->b.policy, &frontier) ||
+        gh_actor_matrix_product_00147548(s->curved_emitter_world, rotation, world, s->b.policy, &frontier))
+      return fail(s, frontier ? frontier : 0x147548, GH_EFFECT_UNSUPPORTED);
+    /* 2B6350 replaces only the cached world matrix during this spawn. */
+    memcpy(p + 0xb0, world, sizeof(world));
+    const volatile float next = s->curved_emitter_yaw + s->curved_emitter_step;
+    if (gh_id_angle_reference_001f7d48(next, &s->curved_emitter_yaw))
+      return fail(s, 0x1f7d48, GH_EFFECT_UNSUPPORTED);
   }
   gh_effect_status status=emitter_spawn_one(s,1);
   if(status)return status;

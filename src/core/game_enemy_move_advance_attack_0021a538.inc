@@ -76,6 +76,48 @@ static int r501_em16_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
   return bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x658) ||
          bound_recovery_row(s, 0x660) || bound_recovery_row(s, 0x66c) || bound_recovery_row(s, 0x674);
 }
+/*437150[265-202]->21E3A0: one registered selector family, independent
+ *of placement stamp. Every continuation authenticates its own issued C1. */
+static int original_em65_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!s->enemy || s->pending_ai_pc != 0x21a538 || s->runtime.entry != &s->enemy->entry ||
+      m != &s->enemy->motion.motion || !gh_enemy_r704_model(m->b.model) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
+      p[0x17c3] || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x744) || s->runtime.timers->held ||
+      s->runtime.timers->loose || s->runtime.timers->room_weapon_handle)
+    return 0;
+  static const uint16_t rows[] = {0x37a0, 0x37d0, 0x37dc, 0x38f0, 0x38fc, 0x391c};
+  const unsigned stage = s->substate67_stage;
+  const int pair = completed_registered_motion_call(s, 0, 10, 0) && bound_attack_pair(s, rows, 6);
+  if (post)
+    return pair;
+  if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7])
+    return 0;
+  if (stage == 161 && s->substate67_motion.active) {
+    for (unsigned i = 0; i < 6; i++)
+      if (s->reaction_resource_offset == rows[i]) {
+        const unsigned delta = s->substate67_phase;
+        return (delta == 4 || delta == 8) &&
+               gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m,
+                                                          rows[i], rows[i] + delta, 0, 10, 0, 1);
+      }
+    return 0;
+  }
+  if (p[0x2f6] || stage == 168)
+    return pair;
+  if (stage && stage != 160)
+    return 0;
+  if (pair)
+    return (half(p + 0x3ac) & 0x10u) != 0;
+  if (m->step_stage || m->sequence_stage || m->sequence_pending)
+    return 0;
+  if (completed_registered_motion_call(s, 0, 5, 0))
+    return bound_recovery_row(s, 0x3748) || bound_recovery_row(s, 0x3750) ||
+           bound_recovery_row(s, 0x38d0) || bound_recovery_row(s, 0x38d8);
+  return completed_registered_motion_call(s, 0, 10, 0) &&
+         (bound_recovery_row(s, 0x3724) || bound_recovery_row(s, 0x3734));
+}
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
 {
     if(invalid_registered_motion_witness(s))return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -208,11 +250,12 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r605_attack=r605_em11_attack_owner(s,p,post_sample);
     const int r805_attack=r805_em4f_attack_owner(s,p,post_sample);
     const int r701_em26=r701_em26_attack_owner(s,p,post_sample);
+    const int original_em65=original_em65_attack_owner(s,p,post_sample);
     const int r702_em25=r702_em25_attack_owner(s,p,post_sample);
     const int r702_em24=r702_em24_attack_owner(s,p,post_sample);
     const int canonical_post_sample=s->pending_ai_pc==0x21a538&&post_sample&&
         registered_em00_motion_owner(s,p);
-    const int canonical_attack = r605_attack || r701_em26 || r805_attack || r702_em25 || r702_em24 || em1f ||
+    const int canonical_attack = original_em65 || r605_attack || r701_em26 || r805_attack || r702_em25 || r702_em24 || em1f ||
                                  mixed_melee || em42_melee || r402_melee || canonical_post_sample ||
                                  registered_unarmed_em00_attack(s, p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
@@ -363,6 +406,49 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     }
     /*437150[211-202] ->21CAD4. Near and far each consume exactly
      *one parity draw; rank5 changes only the authored sequence candidate. */
+    if (s->substate67_stage == SELECT_ATTACK && original_em65) {
+      const unsigned heat = heat_category(s);
+      uint32_t draw;
+      if (!heat || heat > 5)
+        return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (gh_game_mt_next_0030f348(&init->random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_CALLEE);
+      const unsigned pick = draw % 3u;
+      const int alternate = (word(p + 0x16d4) & 0x20000000u) != 0;
+      static const uint16_t normal[] = {0x37a0, 0x37d0, 0x37dc}, other[] = {0x38f0, 0x38fc, 0x391c};
+      const unsigned power = alternate && pick == 1 ? 40 : 80;
+      const unsigned shape = alternate || pick == 1 ? 0x39 : 0x38;
+      const unsigned effect = (alternate ? pick == 0 : pick == 1) ? 0x3e : 0x37;
+      stamp19_attack_parameters(p, power, shape, effect);
+      for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
+        put(p + off + 12, 0);
+        put_half(p + off + 16, 0xf0);
+      }
+      if (!alternate && pick == 2) {
+        /*21E630/21E650 call2609E0/2609F8 separately. */
+        put(p + 0x1884, 0x39);
+        put(p + 0x1888, 120);
+        put(p + 0x188c, 0x3e);
+      }
+      static const float factor[] = {0, .75f, .8f, .9f, .9f, 1};
+      fenv_t env;
+      if (!set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      const uint32_t ticks = (uint32_t)mul(15.0f, factor[heat]);
+      if (fesetenv(&env))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      put(p + 0x5f0, ticks);
+      put(p + 0x5f4, 0);
+      put(p + 0x5fc, 0);
+      put(p + 0x604, 0x41f00000u);
+      put(p + 0x608, 0x3f800000u);
+      put(p + 0x60c, 0);
+      p[0x1864] = 0;
+      s->reaction_resource_offset = alternate ? other[pick] : normal[pick];
+      /*Original normal37D0 intentionally uses37D4 at every heat. */
+      s->substate67_phase = heat == 5 && (alternate || pick != 1) ? 8 : 4;
+      s->substate67_stage = OPEN_ATTACK;
+    }
     if (s->substate67_stage == SELECT_ATTACK && r605_attack) {
       const float distance = number(word(p + 0x618));
       const unsigned heat = heat_category(s);
@@ -1035,7 +1121,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             const size_t seq = (em42_melee && dependency == 0x279)
                                    ? gh_em79_attack_seq((unsigned)row) + (heat == 5 ? 4u : 0u)
                                    : row + ((r605_attack || r701_em26 || r805_attack || r701_em2a || r702_em25 ||
-                                             r702_em24 || em1f || em08_em60 || em0b || em52 || em56)
+                                             r702_em24 || original_em65 || em1f || em08_em60 || em0b || em52 || em56)
                                                 ? (s->substate67_phase & 15u)
                                             : (r104 || r104_wide) ? s->substate67_phase
                                             : long_sequence       ? 8
@@ -1146,7 +1232,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         const float rate=number(word(p+0x5a8));
         /* 21F7D4..21F804 runs again on every tracking frame. The
          * original EM60 choices also set a positive brace timer. */
-        const int timed_brace = r803_reverse || r104_wide || em08_em60 == 0x260;
+        const int timed_brace = original_em65 || r803_reverse || r104_wide || em08_em60 == 0x260;
         const float brace = number(word(p + 0x604));
         if ((!timed_brace && word(p + 0x604)) || !isfinite(brace) || !isfinite(rate))
           return stop(s, 0x21f7d8, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1251,9 +1337,11 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                                  registered_em27_attack_sample(s, p) || r100_at3_enemy(work, p) ||
                                  opening || west_em0a || west_patrol_em00;
             if ((timed &&
-                 ((!r805_attack && !default_attack && !em0a && !em0b && !group_21ba1c && !r200_em0c) || timed != 1)) ||
-                (!r805_attack && !r702_em25 && !r702_em24 && !em08_em60 && !r202_escort && !default_attack && !west_em0a && !registered_melee &&
-                 !arena_melee && !em52 && !em0b && !r203_shield15 && !r803_wide && !r702_wide && word(p + 0x5fc)) ||
+                 ((!r805_attack && !default_attack && !em0a && !em0b && !group_21ba1c && !r200_em0c) ||
+                  timed != 1)) ||
+                (!r805_attack && !original_em65 && !r702_em25 && !r702_em24 && !em08_em60 && !r202_escort &&
+                 !default_attack && !west_em0a && !registered_melee && !arena_melee && !em52 && !em0b &&
+                 !r203_shield15 && !r803_wide && !r702_wide && word(p + 0x5fc)) ||
                 (heat_category(s) >= 3 && (hit_flags & 0x10u) && !followup))
               return stop(s, 0x21f8f8, GH_ACTOR_MOTION_UNSUPPORTED);
             if(timed&&em0b){

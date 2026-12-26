@@ -4317,6 +4317,25 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
           (m->sequence_offset == w(r + 0x3738) || m->sequence_offset == w(r + 0x373c));
  }
  const gh_late_boss *b=gh_late_boss_placement(&e->request,model->work->room);
+ /* 211C08 uses the same EM64 walk pair while turning to face Gene.
+  * The two sequence records request AA at frames 4 and 32. */
+ if (b && b->dependency == 0x264 && model->work->room == 0x602 && model->root.size >= 0x568 &&
+     w(model->root.bytes + 0x564) == 0x264 && w(model->root.bytes + 0x2f4) == 0x30000u) {
+   const uint8_t *r = e->resource.bytes;
+   const size_t n = e->resource.file_extent;
+   if (origin->resource != r || origin->resource_bytes != n || n < 0x327c || origin->source_bank ||
+       origin->source_flags || origin->variations || origin->bank != 1 || origin->program != 0x11 ||
+       origin->record_index >= 2 || origin->sequence_offset != m->sequence_offset ||
+       m->motion.offset != w(r + 0x3274) || m->sequence_offset != w(r + 0x3278) || m->sequence_offset > n ||
+       n - m->sequence_offset < 56 || m->blend_frames != 10 || m->flags ||
+       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
+     return 0;
+   const uint8_t *seq = r + m->sequence_offset;
+   const uint8_t key[12] = {(uint8_t)(origin->record_index ? 32 : 4), 0, 0xaa};
+   return !memcmp(seq, "SEQ", 4) && h(seq + 12) == 32 && h(seq + 14) == 2 &&
+          !memcmp(seq + 32 + origin->record_index * 12, key, 12) &&
+          !memcmp(m->pending_sound.sequence_record, key, 12);
+ }
  if(b&&b->dependency==0x264&&gh_late_bound_death(m)){
   const unsigned frame=h(m->pending_sound.sequence_record);
   return origin->resource==e->resource.bytes&&origin->resource_bytes==e->resource.file_extent&&
@@ -5165,6 +5184,7 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
 #include "se_voice_r402_md0.inc"
 #include "se_voice_r402_recovery.inc"
 #include "se_voice_r603_recovery.inc"
+#include "se_voice_partner_attack.inc"
 #include "se_voice_r506_turn.inc"
 #include "se_voice_r702_md2_turn17.inc"
 #include "se_voice_mixed_melee.inc"
@@ -5274,6 +5294,10 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r607_jump75_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r607_jump75_voice(v, origin, sample->data);
+  }
+  if (partner_attack_voice(v, origin, NULL)) {
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && partner_attack_voice(v, origin, sample->data);
   }
   if (r603_recovery_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&

@@ -2398,6 +2398,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_r701_walk.h"
 #include "game_actor_motion_r600_mount.h"
 #include "game_actor_motion_r607_lighter.h"
+#include "game_actor_motion_r603_attack.h"
 #include "game_actor_motion_r701_em26_pair.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
@@ -2430,7 +2431,47 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(gh_r607_lighter_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
+ if (gh_r603_attack_owner(b)) {
+   const uint8_t *p = b->model->root.bytes;
+   if (half(p + 0x2f4) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && !p[0x17c3] &&
+       start == (p[0x2f7] ? 0u : 0x40c00000u) && blend == 3 && flags == 0x40 &&
+       motion == rd(b->resource + 0xd08) && candidate == rd(b->resource + 0xd0c))
+     return 1;
+ }
  if(!b||!b->model)return 0;
+ /*435940[08]/435B40[08] and2289B8 use the actual MD1 EM08
+  * directory. Do not substitute the R202 MD2 constructor identity. */
+ if (gh_actor_motion_r203_em08_owner(b)) {
+   const uint8_t *p = b->model->root.bytes;
+   const unsigned state = half(p + 0x2f4);
+   if (!start && !flags && !p[0x17c3] && b->resource_bytes >= 0x1610) {
+     if (state == 0x2b00 && !p[0x2f7] && p[0x2f6] <= 3 && blend == (p[0x2f6] >= 2 ? 1u : 3u)) {
+       const unsigned row = p[0x2f6] >= 2 ? 0x1604 : 0x15f8;
+       if (motion == rd(b->resource + row) &&
+           (candidate == rd(b->resource + row + 4) || candidate == rd(b->resource + row + 8)))
+         return 1;
+     }
+     if (state == 0x0800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && blend == 5) {
+       for (unsigned row = 0x1594; row <= 0x159c; row += 8)
+         if (motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4))
+           return 1;
+     }
+     /*2149E4 selects the original EM08 1584/158C pair. Variant2
+    * consumes its sole direction draw in21482C; later capability checks
+    * authenticate either issued row without drawing or rebinding. */
+     if (state == 0x0900 && p[0x2f6] <= 1 && p[0x2f7] <= 2 && blend == 10) {
+       for (unsigned side = 0; side < 2; side++) {
+         const unsigned row = 0x1584 + 8u * side;
+         if ((p[0x2f7] == 2 || p[0x2f7] == side) && motion == rd(b->resource + row) &&
+             candidate == rd(b->resource + row + 4))
+           return 1;
+       }
+     }
+   }
+ }
+
  /* R701 PL00 selector0C owns one exclusive borrowed-resource route.
   * Failed lender identity/handle checks must never reach legacy defaults. */
  if (b->work && (b->work->room == 0x701 || b->work->room == 0x605) && b->model->root.bytes &&
