@@ -38,6 +38,33 @@ static float add(float a,float b){volatile float x=a+b;return x;}
 static float sub(float a,float b){volatile float x=a-b;return x;}
 static float mul(float a,float b){volatile float x=a*b;return x;}
 static gh_actor_motion_status fail(uint32_t*f,uint32_t a){*f=a;return GH_ACTOR_MOTION_UNSUPPORTED;}
+/* 255EB0 shares the two airborne rows between EM02 MD0 and MD1.
+ * For the MD0 counter, only sample the issued call after the 307 hit. */
+static int r100_md0_throw_sample(const gh_actor_motion *s)
+{
+  const gh_actor_model *m = s->b.model;
+  const uint8_t *p = m->root.bytes;
+  if (!s->b.work || s->b.work->room != 0x100 || m->root.size < 0x17c4 || half(p + 0x640) != 20 ||
+      rd(p + 0x564) != 0x200 || p[0x1650] || p[0x2f7] || p[0x17c3] > 1 || rd(p + 0x17b4) != 10 ||
+      s->flags != 2u * p[0x17c3] || s->start_frame_bits || s->motion.flags ||
+      !gh_enemy_entry_model_is_default_counter(m) || !gh_enemy_entry_model_has_registered_resource(m))
+    return 0;
+  const unsigned before = rd(p + 0x17ac);
+  if (!before || before > half(p + 0x548) || half(p + 0x54a) != (before > 10 ? before - 10 : 0))
+    return 0;
+  const gh_enemy_entry *e = m->enemy_entry;
+  if (e->request.entry_number != 20 || e->request.dependency_flags || e->initialize.model.occurrence ||
+      !e->published || e->resource.file_extent < 0x638 || s->b.resource != e->resource.bytes ||
+      s->b.resource_bytes != e->resource.file_extent || s->motion.bytes != s->b.resource ||
+      s->motion.size != s->b.resource_bytes || !s->sequence_valid ||
+      !gh_actor_motion_matches_enemy_call(e, s, 0, 1, 0))
+    return 0;
+  const unsigned state = rd(p + 0x2f4);
+  if (state == 0x10a01 && s->blend_frames == 3)
+    return gh_r702_pair(&s->b, s->motion.offset, s->sequence_offset, 0x628);
+  return (state == 0x30a01 || state == 0x20801) && !s->blend_frames &&
+         gh_r702_pair(&s->b, s->motion.offset, s->sequence_offset, 0x630);
+}
 /* 255EB0 sets434 bit8 before both original samples. The two authored
  * nonloop clips use the existing complete sample/root-delta path. */
 static int west_leap_sample(const gh_actor_motion *s)
@@ -502,6 +529,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(model->root.size>=0x642&&dependency==0x200&&half(p+0x640)==8&&
     model->work&&(uint16_t)model->work->room==0x100&&p[0x2f4]==2&&p[0x2f5]==3)
   return 0x48u;
+ if(r100_md0_throw_sample(s))return admitted|8u;
  if(west_leap_sample(s)||md0_front_square_sample(s)||registered_default_square_sample(s))return 0x48u;
  if(p[0x2f5])return 0x40u;
  const int stamp19=model->root.size>=0x642&&dependency==0x203&&half(p+0x640)==19&&

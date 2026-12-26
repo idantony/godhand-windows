@@ -76,6 +76,27 @@ static int r501_four_marked_no_spring(const gh_enemy202_move *s, const uint8_t *
  *208858 and unlinked this exact transformed R701 source in this Move.
  *Its retained wall sample is not a terminal death MOT.*/
 static int completed_interval_sample(const gh_actor_motion *, const uint8_t *, unsigned);
+/* EM1D keeps the same landing sample through 290770. Validate the
+ * actual row and interval count both before and after unlinking. */
+static int r701_transform_sample(const gh_actor_motion *m, const uint8_t *p)
+{
+  const unsigned dep = word(p + 0x564);
+  if (!m->b.resource || m->b.resource_bytes != 5155392u || m->motion.bytes != m->b.resource || !m->bound ||
+      !m->sequence_valid || !(half(p + 0x3ac) & 0x10u))
+    return 0;
+  if (m->blend_frames == 5 && dep == 0x22a) {
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x560))
+      return completed_interval_sample(m, p, 3);
+    return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x568) &&
+           completed_interval_sample(m, p, 2);
+  }
+  if (m->blend_frames != 3 || !completed_interval_sample(m, p, 2))
+    return 0;
+  return dep == 0x225 ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x12a8) ||
+                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x12c8))
+                      : (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x584) ||
+                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x5a8));
+}
 static int r701_transform_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_actor *a = s ? s->enemy : NULL;
@@ -97,12 +118,11 @@ static int r701_transform_marked_no_spring(const gh_enemy202_move *s, const uint
       a->tail.springs_ready || a->tail.spring_records.pointer || word(p + 0x1860) ||
       !isfinite(number(word(p + 0x600))) || number(word(p + 0x600)) > 0 || number(word(p + 0x24c)) != 0 ||
       m->original_call.complete || !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits ||
-      m->blend_frames != 3 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] || half(p + 0x434) != m->flags ||
+      p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] || half(p + 0x434) != m->flags ||
       !m->motion.frames || (m->motion.flags & 1u) || m->motion.bytes != e->resource.bytes ||
       m->motion.size != e->resource.file_extent || e->resource.file_extent != 5155392u ||
       m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
-      m->step_stage || m->sequence_stage || m->sequence_pending || !completed_interval_sample(m, p, 2) ||
-      !(half(p + 0x3ac) & 0x10u))
+      m->step_stage || m->sequence_stage || m->sequence_pending)
     return 0;
   const gh_object_source_witness *x = &a->late19.resource, *y = &e->resource.source;
   if (!a->late19.valid || !s->player || a->late19.source != s->player ||
@@ -117,10 +137,7 @@ static int r701_transform_marked_no_spring(const gh_enemy202_move *s, const uint
   const uint8_t *selector = elf_span(s->elf, s->elf_bytes, 0x4461d0 + 4u * (dep - 0x214u), 4);
   if (!selector || word(selector) != 0x2714a0u)
     return 0;
-  return dep == 0x225 ? (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x12a8) ||
-                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x12c8))
-                      : (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x584) ||
-                         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x5a8));
+  return r701_transform_sample(m,p);
 }
 static int r702_take19_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
 {

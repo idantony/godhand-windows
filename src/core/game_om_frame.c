@@ -168,7 +168,7 @@ static int em0f_throw(const gh_om_object *o)
 }
 static int weapon(const gh_om_object *o)
 {
-  return o && (gh_om_placed_weapon_kind(o->source.type) || paper(o) ||
+  return o && (gh_om_r700_36a_resource(o) || gh_om_placed_weapon_kind(o->source.type) || paper(o) ||
                (o->runtime_created &&
                 (o->runtime_kind == 0x36e || o->runtime_kind == 0x363 || o->runtime_kind == 0x365 ||
                  o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||

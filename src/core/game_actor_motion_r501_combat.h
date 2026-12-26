@@ -56,8 +56,9 @@ static inline int gh_r506_combat_pair(const gh_actor_motion *m,const uint8_t *in
   const int handoff = incoming && state == 0 && !incoming[0x2f6] && !incoming[0x2f7];
   const int idle_wait =
       incoming && state == 0 && (incoming[0x2f6] == 2 || incoming[0x2f6] == 3) && !incoming[0x2f7];
-  /*234E24's exact7CC receiver survives reach failure/success and idle.*/
-  if (dep == 0x213 && m->blend_frames == 10 && m->motion.offset == gh_r701_word(r + 0x7cc) &&
+  /* 439DC0 maps both 213 and 217 to 234E24. During the grab the
+   * receiver still owns the 7CC call, including its rank-five SEQ. */
+  if ((dep == 0x213 || dep == 0x217) && m->blend_frames == 10 && m->motion.offset == gh_r701_word(r + 0x7cc) &&
       (m->sequence_offset == gh_r701_word(r + 0x7d0) || m->sequence_offset == gh_r701_word(r + 0x7d4)) &&
       (!incoming || handoff ||
        ((state == 0x4b00 || state == 0x4e00) && !incoming[0x2f7] && incoming[0x2f6] <= 1)))

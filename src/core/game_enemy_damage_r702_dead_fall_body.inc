@@ -102,9 +102,14 @@ static int r702_dead_fall_body_take(const gh_enemy_actor *enemy, const gh_hitare
         /* The original2501D8 landing also applies to EM44's runtime22C
          * and shield21C. Their real Give5 may already be cleared when
          * this previously published Take is consumed. */
-        (gh_r600_reinforcement_resource(&a->b) || r803_native_pair) && give->bytes && give->size >= 0x50 &&
-        source->bytes && source->size >= 0x17b8 && word(source->bytes + 0x2f4) == 0x30301u &&
-        !half(source->bytes + 0x54a) && a->blend_frames == 5 && gh_r702_19_bound_recoil(a) &&
+        (gh_r600_reinforcement_resource(&a->b) || r803_native_pair ||
+         /* R501 EM17 MD0..3 uses the same2501D8 landing: C1 release
+          * has cleared Give5, while this dead receiver still owns the
+          * preceding real Take2E. Keep its zero-HP ledger unchanged. */
+         (gh_r501_em17_resource(&m->b) && gh_r501_em17_resource(&a->b))) &&
+        give->bytes && give->size >= 0x50 && source->bytes && source->size >= 0x17b8 &&
+        word(source->bytes + 0x2f4) == 0x30301u && !half(source->bytes + 0x54a) && a->blend_frames == 5 &&
+        gh_r702_19_bound_recoil(a) &&
         (gh_enemy_late_boss_19_retained(from, player) || gh_enemy_r702_body_retained(from)) &&
         word(body->bytes + 0x4c) == 10 && !word(give->bytes + 0x44) && !word(give->bytes + 0x4c);
     if (!give->bytes || give->size < 0x50 || give->fallback || give->group != 1 ||

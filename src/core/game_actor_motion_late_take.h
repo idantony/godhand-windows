@@ -27,6 +27,34 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
   gh_late_take_word(p+0x6ec)||gh_late_take_word(p+0x6f0))return NULL;
  return b;
 }
+/* One extracted original native276 call catalogue: motion/SEQ adjacency,
+ * normal/heat alternatives and the actual blend/flags belong together.
+ * Callers retain their typed owner, action and receipt requirements. */
+static inline unsigned gh_r700_native_authored_call_row(const uint8_t *r, size_t bytes, size_t motion,
+                                                        size_t sequence, unsigned blend, unsigned flags)
+{
+  if (!r || bytes < 0x2428)
+    return 0;
+  static const struct {
+    uint16_t row;
+    uint8_t blend, flags, delta;
+  } calls[] = {{0x2274, 0, 0, 1},    {0x2274, 10, 0, 1},   {0x227c, 10, 0, 1}, {0x2284, 10, 0, 1},
+               {0x228c, 10, 0, 1},   {0x2294, 10, 0, 1},   {0x229c, 10, 0, 1}, {0x22a4, 5, 0, 1},
+               {0x22ac, 5, 0, 1},    {0x22b4, 3, 0x40, 1}, {0x22bc, 10, 0, 3}, {0x22c8, 10, 0, 3},
+               {0x22d4, 10, 0, 3},   {0x2310, 10, 0, 1},   {0x2318, 10, 0, 3}, {0x22ec, 10, 0, 3},
+               {0x2324, 10, 0, 3},   {0x22ec, 3, 0, 3},    {0x2324, 3, 0, 3},  {0x2364, 2, 0, 1},
+               {0x236c, 2, 0x40, 1}, {0x2330, 3, 0, 3},    {0x233c, 3, 0, 3},  {0x2348, 3, 0, 3},
+               {0x2388, 0, 0, 1},    {0x23d8, 3, 0, 1},    {0x23e0, 0, 0, 1},  {0x23e8, 10, 0, 1},
+               {0x2400, 10, 0, 3},   {0x2414, 10, 0, 3},   {0x240c, 0, 0, 1},  {0x2420, 0, 0, 1}};
+  for (unsigned i = 0; i < sizeof(calls) / sizeof(*calls); i++) {
+    if (motion != gh_late_take_word(r + calls[i].row) || blend != calls[i].blend || flags != calls[i].flags)
+      continue;
+    for (unsigned hot = 0; hot < 2; hot++)
+      if ((calls[i].delta & (1u << hot)) && sequence == gh_late_take_word(r + calls[i].row + 4 + 4 * hot))
+        return calls[i].row;
+  }
+  return 0;
+}
 /* The same original native276 C1 receipt serves movement handoff
  *and real Take. It describes the old issued call independently of a
  *newly published action, never synthesizes an idle pose or renews an epoch. */
@@ -42,27 +70,9 @@ static inline unsigned gh_r700_native_own_call_row(const gh_actor_motion *m)
       m->b.borrowed_resource_snapshot_known || !m->bound || !m->complete || !m->sequence_valid ||
       m->start_frame_bits)
     return 0;
-  static const struct {
-    uint16_t row;
-    uint8_t blend, flags, delta;
-  } calls[] = {{0x2274, 0, 0, 1},  {0x2274, 10, 0, 1},   {0x227c, 10, 0, 1}, {0x2284, 10, 0, 1},
-               {0x228c, 10, 0, 1}, {0x2294, 10, 0, 1},   {0x229c, 10, 0, 1}, {0x22a4, 5, 0, 1},
-               {0x22ac, 5, 0, 1},  {0x22b4, 3, 0x40, 1}, {0x22bc, 10, 0, 3}, {0x22c8, 10, 0, 3},
-               {0x22d4, 10, 0, 3}, {0x2310, 10, 0, 1},   {0x2318, 10, 0, 3}, {0x22ec, 10, 0, 3},
-               {0x2324, 10, 0, 3},   {0x22ec,3,0,3},{0x2324,3,0,3},{0x2364,2,0,1},{0x236c,2,0x40,1},
-               {0x2388, 0, 0, 1},  {0x23d8, 3, 0, 1},    {0x23e0, 0, 0, 1},  {0x23e8, 10, 0, 1},
-               {0x2400, 10, 0, 3}, {0x2414, 10, 0, 3},   {0x240c, 0, 0, 1},  {0x2420, 0, 0, 1}};
-  const uint8_t *r = e->resource.bytes;
-  for (unsigned i = 0; i < sizeof(calls) / sizeof(*calls); i++) {
-    if (m->motion.offset != gh_late_take_word(r + calls[i].row) || m->blend_frames != calls[i].blend ||
-        m->flags != calls[i].flags || !gh_actor_motion_matches_enemy_call(e, m, calls[i].flags, 1, 0))
-      continue;
-    for (unsigned hot = 0; hot < 2; hot++)
-      if ((calls[i].delta & (1u << hot)) &&
-          m->sequence_offset == gh_late_take_word(r + calls[i].row + 4 + 4 * hot))
-        return calls[i].row;
-  }
-  return 0;
+  if(!gh_actor_motion_matches_enemy_call(e,m,m->flags,1,0))return 0;
+  return gh_r700_native_authored_call_row(e->resource.bytes,e->resource.file_extent,
+      m->motion.offset,m->sequence_offset,m->blend_frames,m->flags);
 }
 /* Both wait selectors use the EM60 23BFB0 quartet or the EM64
  * 23C018 fixed pair, or the EM6A landing and wait clips. Validate the live clip and sequence together. */
@@ -88,29 +98,21 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
   const uint8_t *p = b->model->root.bytes, *r = b->resource;
  const unsigned state=gh_late_take_word(p+0x2f4)&0xffffu;
  if (state == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && blend == 5 && gh_late_take_half(p + 0x54a)) {
-   return (motion == gh_late_take_word(r + 0x22a4) && sequence == gh_late_take_word(r + 0x22a8)) ||
-          (motion == gh_late_take_word(r + 0x22ac) && sequence == gh_late_take_word(r + 0x22b0));
+   const unsigned row=gh_r700_native_authored_call_row(r,b->resource_bytes,motion,sequence,blend,flags);
+   return row==0x22a4||row==0x22ac;
  }
  if (blend == 5)
    return 0;
  if (state == 0x1700 && p[0x2f6] <= 1 && !p[0x2f7] && blend == 3 && gh_late_take_half(p + 0x54a)) {
-   const unsigned rows[] = {0x22ec, 0x2324};
-   for (unsigned i = 0; i < 2; i++)
-     if (motion == gh_late_take_word(r + rows[i]) &&
-         (sequence == gh_late_take_word(r + rows[i] + 4) || sequence == gh_late_take_word(r + rows[i] + 8)))
-       return 1;
-   return 0;
+   const unsigned row=gh_r700_native_authored_call_row(r,b->resource_bytes,motion,sequence,blend,flags);
+   return row==0x22ec||row==0x2324;
  }
  if (blend == 3)
    return 0;
  if (state == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7] && blend == 10 && gh_late_take_half(p + 0x54a)) {
-   const unsigned rows[] = {0x22bc, 0x22c8, 0x22d4, 0x2310, 0x2318, 0x22ec, 0x2324};
-   for (unsigned i = 0; i < 7; i++)
-     if (motion == gh_late_take_word(r + rows[i]) &&
-         (sequence == gh_late_take_word(r + rows[i] + 4) ||
-          (rows[i] != 0x2310 && sequence == gh_late_take_word(r + rows[i] + 8))))
-       return 1;
-   return 0;
+   const unsigned row=gh_r700_native_authored_call_row(r,b->resource_bytes,motion,sequence,blend,flags);
+   return row==0x22bc||row==0x22c8||row==0x22d4||row==0x2310||
+          row==0x2318||row==0x22ec||row==0x2324;
  }
  if((state!=0x4b00&&state!=0x14b00&&state!=0x5300) || p[0x2f7] || p[0x17c3] ||
       !gh_late_take_half(p + 0x54a) || gh_late_take_word(p + 0x6ec) || gh_late_take_word(p + 0x6f0))

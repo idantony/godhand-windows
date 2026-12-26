@@ -173,6 +173,64 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
     s->frontier=0x1fece0;return GH_ACTOR_MODEL_UNSUPPORTED;
    }
   }
+  /*2080B8..208104: genuine EM76 MD0 publishes its three original
+   * projectile DATs in the same5864E0 room manager before first Move. */
+  const gh_late_boss *native276 = gh_late_boss_placement(&e->request, e->b.work->room);
+  if (native276 && native276->dependency == 0x276 && word(p, 0x564) == 0x276) {
+    static const unsigned kinds[3] = {0x36a, 0x36b, 0x373}, dirs[3] = {0x2260, 0x2264, 0x2268},
+                          sizes[3] = {8448, 51712, 56320};
+    static const uint64_t hashes[3] = {UINT64_C(0xb8b543951d93d8be), UINT64_C(0x7b8dbd885e0dfdd3),
+                                       UINT64_C(0x58f2b0b2b03a3885)};
+    if (e->resource.kind != 0x276 || e->resource.file_extent != 5777856u || !e->resource.source.owner ||
+        gh_game_objects_validate_source(e->resource.source.owner, &e->resource.source, e->resource.bytes,
+                                        e->resource.file_extent)) {
+      s->frontier = 0x2080b8;
+      return GH_ACTOR_MODEL_UNSUPPORTED;
+    }
+    gh_bundle_entry members[3];
+    for (unsigned i = 0; i < 3; i++) {
+      if (gh_enemy_resource_directory_entry(&e->resource, dirs[i], "DAT", members + i) ||
+          members[i].size != sizes[i]) {
+        s->frontier = 0x2080b8;
+        return GH_ACTOR_MODEL_BOUNDS;
+      }
+      uint64_t hash = UINT64_C(14695981039346656037);
+      for (size_t j = 0; j < members[i].size; j++)
+        hash = (hash ^ members[i].bytes[j]) * UINT64_C(1099511628211);
+      if (hash != hashes[i]) {
+        s->frontier = 0x2080b8;
+        return GH_ACTOR_MODEL_UNSUPPORTED;
+      }
+      gh_object_view prior = {0};
+      const gh_object_status found = gh_game_objects_find(e->b.room_objects, kinds[i], &prior);
+      if (found != GH_OBJECT_MISSING &&
+          (found || prior.bytes != members[i].bytes || prior.size != members[i].size ||
+           (prior.file_extent_known && prior.file_extent != members[i].size))) {
+        s->frontier = 0x1fece0;
+        return GH_ACTOR_MODEL_BUSY;
+      }
+    }
+    for (unsigned i = 0; i < 3; i++) {
+      gh_object_view prior = {0};
+      const gh_object_status found = gh_game_objects_find(e->b.room_objects, kinds[i], &prior);
+      if (found == GH_OBJECT_MISSING) {
+        int added = 0;
+        if (gh_game_objects_add_pinned_001fece0(e->b.room_objects, kinds[i], members[i].bytes,
+                                                members[i].size, &added) ||
+            !added) {
+          s->frontier = 0x1fece0;
+          return GH_ACTOR_MODEL_UNSUPPORTED;
+        }
+      } else if (found) {
+        s->frontier = 0x1fece0;
+        return GH_ACTOR_MODEL_UNSUPPORTED;
+      }
+      if (gh_game_objects_set_file_extent(e->b.room_objects, kinds[i], members[i].bytes, members[i].size)) {
+        s->frontier = 0x1fece0;
+        return GH_ACTOR_MODEL_UNSUPPORTED;
+      }
+    }
+  }
   /*20814C pins both real EM13 companions in the room manager. */
   if (e->b.work->room == 0x506 && e->request.dependency_kind == 0x213 &&
       gh_enemy_mixed_matches_runtime(&e->request, 0x506, word(p, 0x564))) {

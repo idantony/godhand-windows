@@ -22,6 +22,8 @@ typedef struct {
     gh_bundle_entry clip[2];
     uint32_t frontier;
     uint8_t hit_owned,hit_phase;
+    uint32_t r700_36a_launcher;uint8_t r700_36a_give_issued;
+    float r700_36a_from[3],r700_36a_to[3],r700_36a_velocity[3];
     gh_game_effects *pod_effects;gh_effect_view pod_bank;gh_effect_create_call pod_effect;
     gh_object_view pod_resource;uint8_t pod_stage,pod_registered;
     gh_effect_create_call em11_effect[2];uint8_t em11_effect_stage;
@@ -36,6 +38,13 @@ typedef struct {
     gh_motion_sound_request *sound;
     gh_effect_create_call *effect;
 } gh_om363_ground;
+struct gh_enemy_entry;
+int gh_om_r700_36a_view(const gh_object_view *);
+int gh_om_r700_36a_resource(const gh_om_object *);
+const gh_om_object *gh_om_r700_36a_effect_owner(const gh_actor_model *, const gh_om_factory **);
+int gh_om_r700_36a_effect_request(const gh_actor_model *, const gh_effect_create_call *);
+gh_actor_motion_status gh_om_r700_native36a_0026aa30(gh_om_runtime_create *, gh_om_factory *,
+                                                     struct gh_enemy_entry *, gh_om_object **, uint32_t *);
 gh_object_step_status gh_om363_ground_001c9af0(const gh_om363_ground *,const gh_om_frame_runtime *,
     uint8_t *phase,float rate,uint32_t *frontier);
 

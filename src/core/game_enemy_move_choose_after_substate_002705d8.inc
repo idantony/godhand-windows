@@ -1025,6 +1025,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x247708 && s->substate67_stage == 112 && p[0x2f6] == 1 &&
           gh_actor_motion_bound_r804_entry(s->runtime.motion)) &&
         !(s->substate67_stage==190&&r700_native05_owner(s,p)) &&
+        !r700_native39_return(s,p) &&
         !r700_native08_return(s, p) && !r700_native17_return(s, p) &&
         !r700_native_rear_take_return(s,p) && !r700_native_front_take_return(s,p) && !r700_native_buff_return(s,p) &&
         !r701_em26_appearance_end(s, p) && !r701_wait_return_owner(s, p) &&

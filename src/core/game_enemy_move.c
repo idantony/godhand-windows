@@ -2278,6 +2278,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
 static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
 #include "game_actor_motion_r700_throw.h"
 #include "game_actor_motion_r700_warning.h"
+#include "game_actor_motion_r700_em0d25.h"
 static int r700_warning_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
 static int r100_stamp20_om307_reaction(const gh_enemy202_move *,const uint8_t *);
@@ -2752,9 +2753,16 @@ static int r100_om307_md1_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
-    if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
-       !r100_stamp19_om307_reaction(entry,p)||half(p+0x54a)||!entry->published)
-        return 0;
+    if (!s->enemy || entry != &s->enemy->entry || motion != &s->enemy->motion.motion ||
+        !r100_stamp19_om307_reaction(entry, p) || !entry->published)
+      return 0;
+    /* 255EB0 also passes the living actor into 254450. Require its
+     * actual Give53 debit and keep the zero-HP death branch separate. */
+    if (half(p + 0x54a) &&
+        (s->dispatch_pc != 0x24c0f0 || s->pending_ai_pc != 0x254450 ||
+         !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model) ||
+         word(p + 0x17ac) != half(p + 0x54a) + 10u || word(p + 0x17ac) > half(p + 0x548)))
+      return 0;
     const gh_object_view *resource=&entry->resource;
     const gh_actor_model *model=&entry->initialize.model.model;
     gh_bundle_entry md;
@@ -2775,7 +2783,7 @@ static int r100_om307_landing_owner(const gh_enemy202_move *s,const uint8_t *p)
 static int r100_om307_knockdown_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     return s->dispatch_pc==0x25e600&&s->pending_ai_pc==0x25ed00&&
-        half(p+0x2f4)==0x0102&&p[0x2f6]<=1&&!p[0x2f7]&&r100_om307_md1_owner(s,p);
+        half(p+0x2f4)==0x0102&&p[0x2f6]<=1&&!p[0x2f7]&&!half(p+0x54a)&&r100_om307_md1_owner(s,p);
 }
 
 /* The original 254450 motion may still own its last part-zero effect
@@ -3288,6 +3296,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const uint8_t *em4f_fx = NULL;
     const uint8_t *em60_fx =
         (s->pending_ai_pc == 0x25b158 || s->pending_ai_pc == 0x2457d0 || s->pending_ai_pc == 0x214de0 ||
+         s->pending_ai_pc == 0x22bd10 ||
          ((s->pending_ai_pc == 0x21a538 || s->pending_ai_pc == 0x22fae0) &&
           gh_em76_sequence_attach_record(&s->runtime.entry->initialize.model.model,
                                          &s->runtime.entry->object.view)))
@@ -3663,6 +3672,7 @@ static int bound_r104_substate66(const gh_enemy202_move *s,const uint8_t *p)
     return p[0x2f7]==0?(random_row||common):p[0x2f7]==1?common:p[0x2f7]==2?alternate:0;
 }
 
+static int r700_em0f_getup_owner(const gh_enemy202_move *, const uint8_t *);
 static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const uint8_t *p)
 {
   /*25E790's first sampled3988 C2 reaches the ground-effect dispatcher.
@@ -3717,7 +3727,8 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
         (s->dispatch_pc == 0x25e600 && (s->pending_ai_pc == 0x25e790 || s->pending_ai_pc == 0x25ed00)) ||
         (s->dispatch_pc == 0x24c0f0 &&
          (s->pending_ai_pc == 0x253de8 || getup ||
-          (s->pending_ai_pc == 0x257948 && r103_arena_em00(&s->enemy->entry))))) ||
+          (s->pending_ai_pc == 0x257948 &&
+           (r103_arena_em00(&s->enemy->entry) || r700_em0f_getup_owner(s, p)))))) ||
       !s->impact_bindings.storage.effects)
     return stop(s, 0x14fb48, GH_ACTOR_MOTION_UNSUPPORTED);
   gh_effect_create_bindings bindings = s->impact_bindings;
@@ -3835,7 +3846,13 @@ static int r700_em0f_fec_sample(const gh_enemy202_move *s, const uint8_t *p)
 }
 static int r700_em0f_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!r700_em0f_recovery_source(s, p) || s->pending_ai_pc != 0x257948)
+  if (!r700_em0f_recovery_source(s, p))
+    return 0;
+  /*3BF738 selector0D dispatches24C0F0->257948. Its outer receipt
+  * is checked before state1_phase5 publishes pending_ai_pc. */
+  const int entry =
+      s->dispatch_pc == 0x24c0f0 && !s->pending_ai_pc && half(p + 0x2f4) == 0x0d01 && p[0x2f6] <= 1;
+  if (s->pending_ai_pc != 0x257948 && !entry)
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   if (completed_registered_motion_call(s, 0, 10, 0) &&
@@ -3853,6 +3870,32 @@ static int r700_em0f_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 static int r702_corpse19_landed(const gh_enemy202_move *,const uint8_t *);
 static int r701_em26_grab_owner(const gh_enemy202_move *, const uint8_t *);
+/* Only the original completed EM0D25 samples carrying bit8 enter
+ *26EB20. Authenticate the full authored intervals, including overlap. */
+static int r700_em0d25_ground_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->pending_ai_pc != 0x2276b0 || s->substate67_stage != 11 ||
+      s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.entry->object.view.bytes != p || !registered_stage6_owner(s, p))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned row = gh_r700_em0d25_issued_row(m);
+  if ((row != 0x1f10 && row != 0x1f18 && row != 0x1f24) || !isfinite(m->sequence_time) ||
+      m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !completed_interval_sample(m, p, 2))
+    return 0;
+  uint16_t count, observed;
+  const uint8_t *intervals = gh_twin_sample_intervals(m, p, 1, &count, &observed);
+  static const uint32_t gates[3][4] = {
+      {0, 0, 0x002c0021u, 8u},              /*1F10: zero gate;33..44 ground pitch. */
+      {0x00090008u, 1u, 0x00270000u, 8u},   /*1F18: throw marker overlaps pitch. */
+      {0x000b0000u, 8u, 0x0028001eu, 16u}}; /*1F24: early pitch, later choice. */
+  return intervals && count == 2 && (observed & 8u) &&
+         !memcmp(intervals,
+                 gates[row == 0x1f10   ? 0
+                       : row == 0x1f18 ? 1
+                                       : 2],
+                 sizeof(gates[0]));
+}
 static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
 {
     /* Extra actors have their own published entry and scene bindings. Only
@@ -3866,6 +3909,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
               bound_recovery_row(s,s->reaction_resource_offset))||registered_devil_front_motion(s)||
              registered_devil_recoil_motion(s)||(s->pending_ai_pc==0x259a88&&registered_transform_flip(s,p)));
     const gh_boot_work *work=s->runtime.entry->b.work;
+    if(r700_em0d25_ground_sample(s,p))return 1;
     /* The close attack leaves its last clip bound while the chooser
      * commits a new selector before the common terrain-alignment tail. */
     if (s->pending_ai_pc == 0x22b790 && s->runtime.motion && s->runtime.entry == &s->enemy->entry &&
@@ -4765,6 +4809,7 @@ static int r700_native15_owner(const gh_enemy202_move *, const uint8_t *, int);
 static int r700_native17_owner(const gh_enemy202_move *, const uint8_t *);
 static int r700_native17_return(const gh_enemy202_move *, const uint8_t *);
 static int r700_native08_owner(const gh_enemy202_move *, const uint8_t *);
+static int r700_native39_return(const gh_enemy202_move *,const uint8_t *);
 static int r700_native08_return(const gh_enemy202_move *, const uint8_t *);
 static int r700_native_buff_return(const gh_enemy202_move *,const uint8_t *);
 static int r700_native_front_take_return(const gh_enemy202_move *,const uint8_t *);
@@ -5904,6 +5949,7 @@ static int r802_sidestep_owner(const gh_enemy202_move *s, const uint8_t *p, int 
   if (!s || !s->enemy || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
       (!gh_r802_take19_binding(&s->runtime.motion->b) &&
+       !gh_r700_em24_recovery_binding(&s->runtime.motion->b) &&
        !gh_r700_wave_walk_binding(&s->runtime.motion->b) &&
        !gh_r600_reinforcement_binding(&s->runtime.motion->b)) || !registered_motion(&s->runtime) ||
       !registered_own_motion_resource(s) || !positive_hp(p) || p[0x17c3] > 1 || word(p + 0x6ec) ||
@@ -5923,7 +5969,8 @@ static int r802_sidestep_owner(const gh_enemy202_move *s, const uint8_t *p, int 
   if (half(p + 0x2f4) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2)
     return 0;
   return p[0x2f6] ? pair
-                  : ((gh_r700_wave_walk_binding(&s->runtime.motion->b) &&
+                  : (((gh_r700_wave_walk_binding(&s->runtime.motion->b) ||
+                       gh_r700_em24_recovery_binding(&s->runtime.motion->b)) &&
                       (bound_recovery_row(s, gh_r701_walk_row(dep, 0x500)) ||
                        bound_recovery_row(s, gh_r701_walk_row(dep, 0x600)) ||
                        /*The signed native home branch also retains D18;
@@ -7768,6 +7815,7 @@ static int registered_r203_attack_choice(const gh_enemy202_move *s,const uint8_t
 
 #include "game_enemy_move_late_choice.inc"
 #include "game_enemy_move_late_walk.inc"
+#include "game_enemy_move_r700_native39.inc"
 #include "game_enemy_move_r400_wake.inc"
 #include "game_enemy_move_late_sidestep.inc"
 #include "game_actor_motion_em08_em60_melee.h"
@@ -17716,7 +17764,6 @@ static gh_actor_motion_status advance_throw_wait_00242388(gh_enemy202_move *s,ui
 
 #include "game_enemy_move_r103_pincer.inc"
 #include "game_enemy_move_r700_em0d.inc"
-#include "game_actor_motion_r700_em0d25.h"
 #include "game_enemy_move_r700_em0d25.inc"
 
 /* Actual23ADB8. R608's authored appearance23 enters68/0;2761B0
@@ -18023,6 +18070,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
             return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
         return advance_unarmed16_0021fd50(s,p);
     }
+    if(s->pending_ai_pc==0x22bd10)return advance_r700_native39_0022bd10(s,p);
     if(s->pending_ai_pc==0x2457d0)return advance_r700_native_buff_002457d0(s,p);
     if(s->pending_ai_pc==0x245a18)return advance_r703_split_00245a18(s,p);
     if(s->pending_ai_pc==0x229d08)return advance_r704_30_00229d08(s,p);

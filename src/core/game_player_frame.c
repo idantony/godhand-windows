@@ -2,6 +2,7 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_player_frame.h"
 #include "game_om364_runtime_owner.h"
+#include "game_om_r700_36a_flight.h"
 #include "game_player_r700_sink_effect.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r805_attack.h"
@@ -1309,68 +1310,87 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       gh_r700_om364_actor(b->model->pools,source,b->work)))&&source->size==0x680&&
     source->original_vtable214==0x4282f0&&w(source->bytes+0x214)==0x4282f0&&
     half(source->bytes+0x2fe)==0x364&&source->bytes[0x2f4]==3;
-  if(grenade){
-   /* 1B1070 publishes Give48 50. 109928 applies 38 and queues the other 12. */
-   if(s->pending_damage_kind!=0x48||s->pending_damage!=38||w(p+0x160c)!=12||
-      w(take+0x4c)!=50||w(take+0x40)!=UINT32_MAX||half(take+0x44))
-    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
-  }else if(catapult_impact){
-   /* Reuse109928's already committed quarter split and the common
+  if (b->model && gh_om_r700_36a_give(b->model->pools, b->work, source)) {
+    /*1CDEE0..1CDF64: the real EM76-launched36A Give3E is120,
+    * CORE123/bank0. Original109928 retains30 and commits90 here. */
+    gh_title_player_view *receiver = NULL;
+    if (s->pending_damage_kind != 0x3e || s->pending_damage != 90 || w(p + 0x160c) != 30 ||
+        w(take + 0x4c) != 120 || w(take + 0x40) || half(take + 0x44) != 0x123 || w(take + 0x60) != 3 ||
+        b->take_object->state != b->init || b->take_object->group != 2 ||
+        gh_hitarea_object_actor(b->take_object, &receiver) || receiver != &b->player->view)
+      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+  } else if (grenade) {
+    /* 1B1070 publishes Give48 50. 109928 applies 38 and queues the other 12. */
+    if (s->pending_damage_kind != 0x48 || s->pending_damage != 38 || w(p + 0x160c) != 12 ||
+        w(take + 0x4c) != 50 || w(take + 0x40) != UINT32_MAX || half(take + 0x44))
+      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+  } else if (catapult_impact) {
+    /* Reuse109928's already committed quarter split and the common
     * 12C0F8 HP/score/sound path; no room or player-position predicate. */
-   if(s->pending_damage_kind!=0x52||s->pending_damage!=15||w(p+0x160c)!=5||
-      w(take+0x4c)!=20||w(take+0x40)!=UINT32_MAX||half(take+0x44)||w(take+0x60)!=3u)
-    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
-  }else if(falling_plank||thrown_om307){
-   /* 189818 enables the OM307 A Give before writing substate1; it stays
+    if (s->pending_damage_kind != 0x52 || s->pending_damage != 15 || w(p + 0x160c) != 5 ||
+        w(take + 0x4c) != 20 || w(take + 0x40) != UINT32_MAX || half(take + 0x44) || w(take + 0x60) != 3u)
+      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+  } else if (falling_plank || thrown_om307) {
+    /* 189818 enables the OM307 A Give before writing substate1; it stays
     * active through the original substate2/3 breakup. OM322, OM323 and OM346 share Give53/10.
     * Source authentication does not change 109928/12C0F8's common path. */
-   if(s->pending_damage_kind!=0x53||s->pending_damage!=10||w(p+0x160c)||
-      w(take+0x4c)!=10||w(take+0x40)!=UINT32_MAX||half(take+0x44)||
-      (thrown_om307&&w(take+0x60)!=3u))
-    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
-  }else if(source->size==0x790&&source->original_vtable214==0x42aa98&&(half(source->bytes+0x2fe)==0x365||half(source->bytes+0x2fe)==0x37e)){
-   /* 1CA238 publishes a flat Give37, with the CORE FF contact cue. */
-   if(!b->model||!gh_om_r202_dagger_give(b->model->pools,b->work,source)||
-      s->pending_damage_kind!=0x37||s->pending_damage!=10||w(p+0x160c)||
-      w(take+0x4c)!=10||w(take+0x40)||half(take+0x44)!=0xff||w(take+0x60)!=3u)
-    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
-  }else if(projectile){
-   const uint32_t launch_type=w(source->bytes+0x610);
-   /* The subtype 3 Give belongs to the launched OM3BE. Its owner
+    if (s->pending_damage_kind != 0x53 || s->pending_damage != 10 || w(p + 0x160c) ||
+        w(take + 0x4c) != 10 || w(take + 0x40) != UINT32_MAX || half(take + 0x44) ||
+        (thrown_om307 && w(take + 0x60) != 3u))
+      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+  } else if (source->size == 0x790 && source->original_vtable214 == 0x42aa98 &&
+             (half(source->bytes + 0x2fe) == 0x365 || half(source->bytes + 0x2fe) == 0x37e)) {
+    /* 1CA238 publishes a flat Give37, with the CORE FF contact cue. */
+    if (!b->model || !gh_om_r202_dagger_give(b->model->pools, b->work, source) ||
+        s->pending_damage_kind != 0x37 || s->pending_damage != 10 || w(p + 0x160c) ||
+        w(take + 0x4c) != 10 || w(take + 0x40) || half(take + 0x44) != 0xff || w(take + 0x60) != 3u)
+      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+  } else if (projectile) {
+    const uint32_t launch_type = w(source->bytes + 0x610);
+    /* The subtype 3 Give belongs to the launched OM3BE. Its owner
     * can be a registered transformation outside the opening room. */
-   const int r801=(launch_type==31||launch_type==36||launch_type==37||launch_type==38||launch_type==39||launch_type==40)&&b->model&&w(take+0x60)==3u&&
-      gh_om3be_r801_give(b->model->pools,b->work,source);
-   const int32_t power=r801?(launch_type==36?120:(launch_type==37||launch_type==38)?80:100):launch_type==3?30:
-       launch_type==4&&w(take+0x60)==3u&&b->model&&
-         gh_om3be_em0b_give(b->model->pools,b->work,source)?40:
-       launch_type==0&&w(take+0x60)==3u&&b->model&&b->work->room==0x202&&
-         gh_om3be_r202_em50_give(b->model->pools,b->work,source)?60:
-       b->work->room==0x104&&launch_type==0?60:0;
-   const int r704 = launch_type == 17 && b->model && w(take + 0x60) == 3u &&
-                    gh_om3be_r704_give(b->model->pools, b->work, source);
-   if (r704) {
-     if (s->pending_damage_kind != 0x4d || s->pending_damage || w(p + 0x160c) || w(take + 0x4c) ||
-         w(take + 0x40) != UINT32_MAX || half(take + 0x44))
-       return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
-   } else {
-     /* 109928 applies 37 immediately. 3E and 41 reserve a quarter. */
-     const int32_t residual = launch_type == 31 ? 0 : power / 4;
-     if (!power || s->pending_damage_kind != (r801 ? (launch_type == 31 ? 0x37 : 0x3e) : 0x41) ||
-         s->pending_damage != power - residual || w(p + 0x160c) != (uint32_t)residual ||
-         w(take + 0x4c) != (uint32_t)power || w(take + 0x40) != UINT32_MAX || half(take + 0x44))
-       return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
-   }
-  }else{
-   if(source->size<0x642||source->original_vtable214!=0x4479c8||
-      w(source->bytes+0x214)!=0x4479c8)
-    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
-   const unsigned source_kind=half(source->bytes+0x2fe);
-   const uint32_t dependency=w(source->bytes+0x564);
-   const unsigned stamp=half(source->bytes+0x640);
-   const uint32_t override_bank=w(take+0x40);
-   /* Original R104 EM03 close strikes share the source bank and cue. */
-   const uint32_t residual=w(p+0x160c);
-   /* The original EM0A 21A538 table shares these retained Take classes:
+    const int r801 = (launch_type == 31 || launch_type == 36 || launch_type == 37 || launch_type == 38 ||
+                      launch_type == 39 || launch_type == 40) &&
+                     b->model && w(take + 0x60) == 3u &&
+                     gh_om3be_r801_give(b->model->pools, b->work, source);
+    const int32_t power = r801               ? (launch_type == 36                          ? 120
+                                                : (launch_type == 37 || launch_type == 38) ? 80
+                                                                                           : 100)
+                          : launch_type == 3 ? 30
+                          : launch_type == 4 && w(take + 0x60) == 3u && b->model &&
+                                  gh_om3be_em0b_give(b->model->pools, b->work, source)
+                              ? 40
+                          : launch_type == 0 && w(take + 0x60) == 3u && b->model &&
+                                  b->work->room == 0x202 &&
+                                  gh_om3be_r202_em50_give(b->model->pools, b->work, source)
+                              ? 60
+                          : b->work->room == 0x104 && launch_type == 0 ? 60
+                                                                       : 0;
+    const int r704 = launch_type == 17 && b->model && w(take + 0x60) == 3u &&
+                     gh_om3be_r704_give(b->model->pools, b->work, source);
+    if (r704) {
+      if (s->pending_damage_kind != 0x4d || s->pending_damage || w(p + 0x160c) || w(take + 0x4c) ||
+          w(take + 0x40) != UINT32_MAX || half(take + 0x44))
+        return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+    } else {
+      /* 109928 applies 37 immediately. 3E and 41 reserve a quarter. */
+      const int32_t residual = launch_type == 31 ? 0 : power / 4;
+      if (!power || s->pending_damage_kind != (r801 ? (launch_type == 31 ? 0x37 : 0x3e) : 0x41) ||
+          s->pending_damage != power - residual || w(p + 0x160c) != (uint32_t)residual ||
+          w(take + 0x4c) != (uint32_t)power || w(take + 0x40) != UINT32_MAX || half(take + 0x44))
+        return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+    }
+  } else {
+    if (source->size < 0x642 || source->original_vtable214 != 0x4479c8 ||
+        w(source->bytes + 0x214) != 0x4479c8)
+      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+    const unsigned source_kind = half(source->bytes + 0x2fe);
+    const uint32_t dependency = w(source->bytes + 0x564);
+    const unsigned stamp = half(source->bytes + 0x640);
+    const uint32_t override_bank = w(take + 0x40);
+    /* Original R104 EM03 close strikes share the source bank and cue. */
+    const uint32_t residual = w(p + 0x160c);
+    /* The original EM0A 21A538 table shares these retained Take classes:
     * 93C/918: default 3E/37; 8D8/8CC/8E4: CORE F6 3C/37;
     * 8F0 (21D1C0): CORE F6 3E; wide232500: CORE F6 42;
     * reverse231AC0: default3E; charge224090: CORE F5 42.
@@ -1379,631 +1399,705 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * replace it with a per-motion constant. 109928 alone selects the 1/4
     * residual for falls; 37/3C are unsplit. The same existing HP, score,
     * sound and ELF reaction services consume the admitted class below. */
-   const gh_actor_model *unarmed=source_kind==0x202?gh_enemy_ems_unarmed_take_model(b->enemies,source):NULL;
-   const uint32_t take_power=w(take+0x4c);
-   static const struct {uint16_t kind,cue;uint32_t bank;uint8_t split;} em0a_classes[]={
-     {0x41,0xf5,0,1}, /* 2236E8 slide, published by the limb Give. */
-     {0x3d,0,UINT32_MAX,0},{0x37,0,UINT32_MAX,0},{0x37,0xf6,0,0},{0x3c,0xf6,0,0},
-     {0x3e,0,UINT32_MAX,1},{0x3e,0xf6,0,1},{0x42,0xf6,0,1},
-     {0x42,0xf5,0,1}};
-   /* EM04 shares 232A3C/224194's 42/F6 and 42/F5. Its MD2
+    const gh_actor_model *unarmed =
+        source_kind == 0x202 ? gh_enemy_ems_unarmed_take_model(b->enemies, source) : NULL;
+    const uint32_t take_power = w(take + 0x4c);
+    static const struct {
+      uint16_t kind, cue;
+      uint32_t bank;
+      uint8_t split;
+    } em0a_classes[] = {{0x41, 0xf5, 0, 1}, /* 2236E8 slide, published by the limb Give. */
+                        {0x3d, 0, UINT32_MAX, 0}, {0x37, 0, UINT32_MAX, 0}, {0x37, 0xf6, 0, 0},
+                        {0x3c, 0xf6, 0, 0},       {0x3e, 0, UINT32_MAX, 1}, {0x3e, 0xf6, 0, 1},
+                        {0x42, 0xf6, 0, 1},       {0x42, 0xf5, 0, 1}};
+    /* EM04 shares 232A3C/224194's 42/F6 and 42/F5. Its MD2
     * 21CE70/21D1C0 contacts also publish 3C/F6 and 3E/F6. Admit
     * those exact sound classes through the same registered owner;
     * the table below still checks the committed power and residual.
     * 21FB34's timed default-bank 3D/37 remains a separate class. */
-   const int arena_timed_take=source_kind==0x204&&override_bank==UINT32_MAX&&
-     (s->pending_damage_kind==0x3d||s->pending_damage_kind==0x37);
-   const int arena_f6_take=!override_bank&&half(take+0x44)==0xf6&&
-     (s->pending_damage_kind==0x3c||s->pending_damage_kind==0x3e);
-   const gh_actor_model *em0a_source=source_kind==0x204&&dependency==0x20a&&
-     (s->pending_damage_kind==0x42||s->pending_damage_kind==0x3e||arena_timed_take||arena_f6_take)?
-     gh_enemy_ems_r103_em0a_take_model(b->enemies,source):unarmed;
-   int registered_em0a_take=0;
-   if(em0a_source&&em0a_source->work==b->work&&em0a_source->enemy_entry->b.init==b->init&&
-      em0a_source->enemy_entry->request.dependency_kind==0x20a&&dependency==0x20a&&
-      (s->pending_damage_kind!=0x3d||arena_timed_take)&&
-      take_power>0&&take_power<=INT32_MAX&&w(take+0x60)==3&&
-      half(take+0x46)==s->pending_damage_kind){
-    for(unsigned i=0;i<sizeof(em0a_classes)/sizeof(em0a_classes[0]);i++){
-     const uint32_t retained=em0a_classes[i].split?take_power/4u:0;
-     if(s->pending_damage_kind==em0a_classes[i].kind&&override_bank==em0a_classes[i].bank&&
-        half(take+0x44)==em0a_classes[i].cue&&residual==retained&&
-        s->pending_damage==(int32_t)(take_power-retained))registered_em0a_take=1;
+    const int arena_timed_take = source_kind == 0x204 && override_bank == UINT32_MAX &&
+                                 (s->pending_damage_kind == 0x3d || s->pending_damage_kind == 0x37);
+    const int arena_f6_take = !override_bank && half(take + 0x44) == 0xf6 &&
+                              (s->pending_damage_kind == 0x3c || s->pending_damage_kind == 0x3e);
+    const gh_actor_model *em0a_source =
+        source_kind == 0x204 && dependency == 0x20a &&
+                (s->pending_damage_kind == 0x42 || s->pending_damage_kind == 0x3e || arena_timed_take ||
+                 arena_f6_take)
+            ? gh_enemy_ems_r103_em0a_take_model(b->enemies, source)
+            : unarmed;
+    int registered_em0a_take = 0;
+    if (em0a_source && em0a_source->work == b->work && em0a_source->enemy_entry->b.init == b->init &&
+        em0a_source->enemy_entry->request.dependency_kind == 0x20a && dependency == 0x20a &&
+        (s->pending_damage_kind != 0x3d || arena_timed_take) && take_power > 0 && take_power <= INT32_MAX &&
+        w(take + 0x60) == 3 && half(take + 0x46) == s->pending_damage_kind) {
+      for (unsigned i = 0; i < sizeof(em0a_classes) / sizeof(em0a_classes[0]); i++) {
+        const uint32_t retained = em0a_classes[i].split ? take_power / 4u : 0;
+        if (s->pending_damage_kind == em0a_classes[i].kind && override_bank == em0a_classes[i].bank &&
+            half(take + 0x44) == em0a_classes[i].cue && residual == retained &&
+            s->pending_damage == (int32_t)(take_power - retained))
+          registered_em0a_take = 1;
+      }
     }
-   }
-   const int r104_em03=b->work->room==0x104&&source_kind==0x203&&dependency==0x250&&!stamp&&
-     source->size>0x1651&&w(source->bytes+0x1644)==0x80000u&&!source->bytes[0x1650]&&
-     !source->bytes[0x1651]&&!source->bytes[0x2f7];
-   const int r104_close=r104_em03&&source->bytes[0x2f6]==1&&override_bank==1&&half(take+0x44)==0x28;
-   /* EM50 is shared by dependencies 250 and 251. The 251 versions
+    const int r104_em03 = b->work->room == 0x104 && source_kind == 0x203 && dependency == 0x250 && !stamp &&
+                          source->size > 0x1651 && w(source->bytes + 0x1644) == 0x80000u &&
+                          !source->bytes[0x1650] && !source->bytes[0x1651] && !source->bytes[0x2f7];
+    const int r104_close =
+        r104_em03 && source->bytes[0x2f6] == 1 && override_bank == 1 && half(take + 0x44) == 0x28;
+    /* EM50 is shared by dependencies 250 and 251. The 251 versions
     * publish the same 15/16 Give records against PL00. */
-   const int r202_leader=dependency==0x251&&!stamp;
-   const gh_actor_model *r202_model=b->work->room==0x202&&source_kind==0x203&&
-     (r202_leader||(dependency==0x205&&(stamp==1||stamp==2)))?
-     gh_enemy_ems_cem00_take_model(b->enemies,source):NULL;
-   gh_title_player_view *r202_receiver=NULL;
-   const int r202_take=r202_model&&r202_model->work==b->work&&r202_model->enemy_entry->b.init==b->init&&
-     source==&r202_model->enemy_entry->object.view&&b->take_object->state==b->init&&
-     !gh_hitarea_object_actor(b->take_object,&r202_receiver)&&r202_receiver==&b->player->view&&
-     w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&!source->bytes[0x2f7];
-   const int r202_contact=r202_take&&r202_leader&&source->bytes[0x2f6]==1;
-   /* Use the scaled power committed by the hit, including the original
+    const int r202_leader = dependency == 0x251 && !stamp;
+    const gh_actor_model *r202_model =
+        b->work->room == 0x202 && source_kind == 0x203 &&
+                (r202_leader || (dependency == 0x205 && (stamp == 1 || stamp == 2)))
+            ? gh_enemy_ems_cem00_take_model(b->enemies, source)
+            : NULL;
+    gh_title_player_view *r202_receiver = NULL;
+    const int r202_take =
+        r202_model && r202_model->work == b->work && r202_model->enemy_entry->b.init == b->init &&
+        source == &r202_model->enemy_entry->object.view && b->take_object->state == b->init &&
+        !gh_hitarea_object_actor(b->take_object, &r202_receiver) && r202_receiver == &b->player->view &&
+        w(take + 0x60) == 3 && half(take + 0x46) == s->pending_damage_kind && !source->bytes[0x2f7];
+    const int r202_contact = r202_take && r202_leader && source->bytes[0x2f6] == 1;
+    /* Use the scaled power committed by the hit, including the original
     * difficulty adjustment. Neither 37 nor 3D retains fall damage. */
-   const int escort_take=r202_take&&!r202_leader&&!residual&&
-     take_power>0&&take_power<=INT32_MAX&&s->pending_damage==(int32_t)take_power;
-   /* 2282B8 delivers a scaled Give46. Use the same 109928
+    const int escort_take = r202_take && !r202_leader && !residual && take_power > 0 &&
+                            take_power <= INT32_MAX && s->pending_damage == (int32_t)take_power;
+    /* 2282B8 delivers a scaled Give46. Use the same 109928
     * quarter split as other knockdowns, before either HP outcome. */
-   const int escort_knockdown=r202_take&&!r202_leader&&w(source->bytes+0x2f4)==0x12900&&
-     s->pending_damage_kind==0x46&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     take_power>0&&take_power<=INT32_MAX&&residual==take_power/4u&&
-     s->pending_damage==(int32_t)(take_power-residual)&&gh_r202_escort29_clip(r202_model,source);
-   const int escort_combo=escort_take&&source->bytes[0x2f5]==0x2b&&
-     (source->bytes[0x2f6]==1||source->bytes[0x2f6]==3)&&s->pending_damage_kind==0x37&&
-     override_bank==UINT32_MAX&&!half(take+0x44)&&
-     gh_r202_escort_combo(r202_model,source,source->bytes[0x2f6]==3);
-   const int escort_strike=escort_take&&!override_bank&&
-     gh_r202_escort_strike(r202_model,source)&&
-     ((source->bytes[0x2f5]==0x15&&s->pending_damage_kind==0x37&&half(take+0x44)==0xff)||
-      (source->bytes[0x2f5]==0x0d&&s->pending_damage_kind==0x3d&&half(take+0x44)==0xf0));
-   const int r202_close=r202_contact&&override_bank==1&&half(take+0x44)==0x28&&
-     gh_actor_motion_bound_r202_melee(r202_model->motion_owner,source->bytes[0x2f5]);
-   const unsigned source_move=half(source->bytes+0x2f4);
-   /* Actual23D7D0's EM0A table arm binds B64/B68, then joins the same
+    const int escort_knockdown =
+        r202_take && !r202_leader && w(source->bytes + 0x2f4) == 0x12900 &&
+        s->pending_damage_kind == 0x46 && override_bank == UINT32_MAX && !half(take + 0x44) &&
+        take_power > 0 && take_power <= INT32_MAX && residual == take_power / 4u &&
+        s->pending_damage == (int32_t)(take_power - residual) && gh_r202_escort29_clip(r202_model, source);
+    const int escort_combo = escort_take && source->bytes[0x2f5] == 0x2b &&
+                             (source->bytes[0x2f6] == 1 || source->bytes[0x2f6] == 3) &&
+                             s->pending_damage_kind == 0x37 && override_bank == UINT32_MAX &&
+                             !half(take + 0x44) &&
+                             gh_r202_escort_combo(r202_model, source, source->bytes[0x2f6] == 3);
+    const int escort_strike =
+        escort_take && !override_bank && gh_r202_escort_strike(r202_model, source) &&
+        ((source->bytes[0x2f5] == 0x15 && s->pending_damage_kind == 0x37 && half(take + 0x44) == 0xff) ||
+         (source->bytes[0x2f5] == 0x0d && s->pending_damage_kind == 0x3d && half(take + 0x44) == 0xf0));
+    const int r202_close = r202_contact && override_bank == 1 && half(take + 0x44) == 0x28 &&
+                           gh_actor_motion_bound_r202_melee(r202_model->motion_owner, source->bytes[0x2f5]);
+    const unsigned source_move = half(source->bytes + 0x2f4);
+    /* Actual23D7D0's EM0A table arm binds B64/B68, then joins the same
     * 23DB24 ->262980 Give49/zero-power publication as the default arm.
     * Authenticate its registered MD2 and still-live raw resource; no room,
     * placement or mutable AI power substitutes for the committed Take. */
-   const int registered_deflect_md2=unarmed&&dependency==0x20a&&
-     unarmed->enemy_entry->request.dependency_kind==0x20a&&
-     !unarmed->enemy_entry->request.dependency_flags&&
-     unarmed->enemy_entry->initialize.model.occurrence==2&&
-     gh_enemy_entry_model_has_registered_resource(unarmed);
-   const int deflect_packet=source_move==0x6f00&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&
-     s->pending_damage_kind==0x49&&half(take+0x46)==0x49&&
-     !w(take+0x4c)&&!s->pending_damage&&!residual&&w(take+0x60)==3&&
-     override_bank==UINT32_MAX&&!half(take+0x44);
-   /* R103's 23D860 own MD0/MD1 arm joins 23DB24 too. Keep the issuing
+    const int registered_deflect_md2 = unarmed && dependency == 0x20a &&
+                                       unarmed->enemy_entry->request.dependency_kind == 0x20a &&
+                                       !unarmed->enemy_entry->request.dependency_flags &&
+                                       unarmed->enemy_entry->initialize.model.occurrence == 2 &&
+                                       gh_enemy_entry_model_has_registered_resource(unarmed);
+    const int deflect_packet = source_move == 0x6f00 && source->bytes[0x2f6] == 1 &&
+                               !source->bytes[0x2f7] && s->pending_damage_kind == 0x49 &&
+                               half(take + 0x46) == 0x49 && !w(take + 0x4c) && !s->pending_damage &&
+                               !residual && w(take + 0x60) == 3 && override_bank == UINT32_MAX &&
+                               !half(take + 0x44);
+    /* R103's 23D860 own MD0/MD1 arm joins 23DB24 too. Keep the issuing
     * motion and the exact player Take owner bound across admission retries. */
-   gh_title_player_view *deflect_owner=NULL;
-   const int deflect_ledger=deflect_packet&&
-     b->take_object->state==b->init&&b->take_object->group==2&&
-     !gh_hitarea_object_actor(b->take_object,&deflect_owner)&&deflect_owner==&b->player->view;
-   const int arena_deflect=deflect_ledger&&source_kind==0x204;
-   const gh_actor_model *deflect_source=unarmed;
-   if(!deflect_source&&deflect_ledger&&source_kind==0x202&&
-      (dependency==0x203||dependency==0x202||dependency==0x227))
-    deflect_source=gh_enemy_ems_equipped_deflect_model(b->enemies,source);
-   if(arena_deflect&&(dependency==0x203||dependency==0x227))
-    deflect_source=gh_enemy_ems_r103_default_deflect_model(b->enemies,source);
-   if(arena_deflect&&dependency==0x20a&&source->size>=0x70c&&
-      !w(source->bytes+0x6f0)&&!w(source->bytes+0x708)){
-    const gh_actor_model *model=gh_enemy_ems_r103_em0a_take_model(b->enemies,source);
-    const gh_actor_motion *m=model?model->motion_owner:NULL;
-    if(m&&m->b.model==model&&gh_actor_motion_arena_md2_deflect(&m->b)&&
-       gh_actor_motion_bound_deflect(m,0xb64))deflect_source=model;
-   }
-   const int registered_deflect=deflect_packet&&deflect_source&&deflect_source->work==b->work&&
-     deflect_source->enemy_entry->b.init==b->init&&
-     ((deflect_source->enemy_entry->request.dependency_kind>=0x200&&
-       deflect_source->enemy_entry->request.dependency_kind<=0x204)||registered_deflect_md2||
-      (arena_deflect&&dependency==0x20a));
-   /* 21FD50 pairs the light hit with the later fall. 21A538 can emit the
+    gh_title_player_view *deflect_owner = NULL;
+    const int deflect_ledger =
+        deflect_packet && b->take_object->state == b->init && b->take_object->group == 2 &&
+        !gh_hitarea_object_actor(b->take_object, &deflect_owner) && deflect_owner == &b->player->view;
+    const int arena_deflect = deflect_ledger && source_kind == 0x204;
+    const gh_actor_model *deflect_source = unarmed;
+    if (!deflect_source && deflect_ledger && source_kind == 0x202 &&
+        (dependency == 0x203 || dependency == 0x202 || dependency == 0x227))
+      deflect_source = gh_enemy_ems_equipped_deflect_model(b->enemies, source);
+    if (arena_deflect && (dependency == 0x203 || dependency == 0x227))
+      deflect_source = gh_enemy_ems_r103_default_deflect_model(b->enemies, source);
+    if (arena_deflect && dependency == 0x20a && source->size >= 0x70c && !w(source->bytes + 0x6f0) &&
+        !w(source->bytes + 0x708)) {
+      const gh_actor_model *model = gh_enemy_ems_r103_em0a_take_model(b->enemies, source);
+      const gh_actor_motion *m = model ? model->motion_owner : NULL;
+      if (m && m->b.model == model && gh_actor_motion_arena_md2_deflect(&m->b) &&
+          gh_actor_motion_bound_deflect(m, 0xb64))
+        deflect_source = model;
+    }
+    const int registered_deflect = deflect_packet && deflect_source && deflect_source->work == b->work &&
+                                   deflect_source->enemy_entry->b.init == b->init &&
+                                   ((deflect_source->enemy_entry->request.dependency_kind >= 0x200 &&
+                                     deflect_source->enemy_entry->request.dependency_kind <= 0x204) ||
+                                    registered_deflect_md2 || (arena_deflect && dependency == 0x20a));
+    /* 21FD50 pairs the light hit with the later fall. 21A538 can emit the
     * stronger fall directly from the low-rank 19D0 sequence. */
-   const int em50_combo=(r104_close||r202_close)&&source_move==0x1600&&
-     ((s->pending_damage_kind==0x3d&&w(take+0x4c)==30&&s->pending_damage==30&&!residual)||
-      (s->pending_damage_kind==0x3e&&w(take+0x4c)==40&&s->pending_damage==30&&residual==10));
-   /* The published Give keeps its effective power after the anger timer changes. */
-   const int r104_amplified_melee=source->size>=0x1882&&
-     !w(source->bytes+0x1870)&&w(source->bytes+0x1874)==60&&
-     w(source->bytes+0x1878)==0x3e&&w(source->bytes+0x187c)==1&&
-     half(source->bytes+0x1880)==0x28&&w(take+0x4c)==90&&
-     s->pending_damage==68&&residual==22;
-   const int em50_melee=(r104_close||r202_close)&&source_move==0x1500&&s->pending_damage_kind==0x3e&&
-     ((w(take+0x4c)==60&&s->pending_damage==45&&residual==15)||(r104_close&&r104_amplified_melee));
-   /* 224090 sets the charge shape and both Give rows at 2609A8. */
-   const int r104_charge=r104_em03&&source_move==0x1a00&&source->bytes[0x2f6]>=3&&
-     source->bytes[0x2f6]<=5&&source->size>=0x1882&&w(source->bytes+0x1870)==10&&
-     w(source->bytes+0x1874)==40&&w(source->bytes+0x1878)==0x42&&!w(source->bytes+0x187c)&&
-     half(source->bytes+0x1880)==0xf5&&!override_bank&&half(take+0x44)==0xf5&&
-     s->pending_damage_kind==0x42&&w(take+0x4c)==40&&s->pending_damage==30&&residual==10;
-   /* 21A538's 924 motion writes the original unsplit Give3C. */
-   const int em50_punch=(r104_close||r202_close)&&source_move==0x1500&&source->size>=0x1882&&
-     !w(source->bytes+0x1870)&&w(source->bytes+0x1874)==60&&w(source->bytes+0x1878)==0x3c&&
-     w(source->bytes+0x187c)==1&&half(source->bytes+0x1880)==0x28&&
-     s->pending_damage_kind==0x3c&&w(take+0x4c)==60&&s->pending_damage==60&&!residual;
-   /* 232500 publishes the R104 EM03 sweep's shape 1B, Take45 and default sound. */
-   const int r104_sweep=r104_em03&&source_move==0x4500&&source->bytes[0x2f6]==1&&
-     source->size>=0x1882&&w(source->bytes+0x1870)==0x1b&&w(source->bytes+0x1874)==50&&
-     w(source->bytes+0x1878)==0x45&&w(source->bytes+0x187c)==UINT32_MAX&&
-     !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     s->pending_damage_kind==0x45&&s->pending_damage>0;
-   /* 226450 authors the zero-power brace contact with Take4B. */
-   const int em50_brace=(r104_em03||(r202_contact&&gh_actor_motion_bound_r202_brace(r202_model->motion_owner)))&&
-     source_move==0x2100&&source->bytes[0x2f6]==1&&
-     source->size>=0x1882&&w(source->bytes+0x1870)==0x10&&!w(source->bytes+0x1874)&&
-     w(source->bytes+0x1878)==0x4b&&w(source->bytes+0x187c)==UINT32_MAX&&
-     !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     s->pending_damage_kind==0x4b&&!w(take+0x4c)&&!s->pending_damage&&!residual;
-   /* 2266F0 -> 2615D0 uses the forward box, including the two
+    const int em50_combo =
+        (r104_close || r202_close) && source_move == 0x1600 &&
+        ((s->pending_damage_kind == 0x3d && w(take + 0x4c) == 30 && s->pending_damage == 30 && !residual) ||
+         (s->pending_damage_kind == 0x3e && w(take + 0x4c) == 40 && s->pending_damage == 30 &&
+          residual == 10));
+    /* The published Give keeps its effective power after the anger timer changes. */
+    const int r104_amplified_melee = source->size >= 0x1882 && !w(source->bytes + 0x1870) &&
+                                     w(source->bytes + 0x1874) == 60 && w(source->bytes + 0x1878) == 0x3e &&
+                                     w(source->bytes + 0x187c) == 1 &&
+                                     half(source->bytes + 0x1880) == 0x28 && w(take + 0x4c) == 90 &&
+                                     s->pending_damage == 68 && residual == 22;
+    const int em50_melee = (r104_close || r202_close) && source_move == 0x1500 &&
+                           s->pending_damage_kind == 0x3e &&
+                           ((w(take + 0x4c) == 60 && s->pending_damage == 45 && residual == 15) ||
+                            (r104_close && r104_amplified_melee));
+    /* 224090 sets the charge shape and both Give rows at 2609A8. */
+    const int r104_charge =
+        r104_em03 && source_move == 0x1a00 && source->bytes[0x2f6] >= 3 && source->bytes[0x2f6] <= 5 &&
+        source->size >= 0x1882 && w(source->bytes + 0x1870) == 10 && w(source->bytes + 0x1874) == 40 &&
+        w(source->bytes + 0x1878) == 0x42 && !w(source->bytes + 0x187c) &&
+        half(source->bytes + 0x1880) == 0xf5 && !override_bank && half(take + 0x44) == 0xf5 &&
+        s->pending_damage_kind == 0x42 && w(take + 0x4c) == 40 && s->pending_damage == 30 && residual == 10;
+    /* 21A538's 924 motion writes the original unsplit Give3C. */
+    const int em50_punch = (r104_close || r202_close) && source_move == 0x1500 && source->size >= 0x1882 &&
+                           !w(source->bytes + 0x1870) && w(source->bytes + 0x1874) == 60 &&
+                           w(source->bytes + 0x1878) == 0x3c && w(source->bytes + 0x187c) == 1 &&
+                           half(source->bytes + 0x1880) == 0x28 && s->pending_damage_kind == 0x3c &&
+                           w(take + 0x4c) == 60 && s->pending_damage == 60 && !residual;
+    /* 232500 publishes the R104 EM03 sweep's shape 1B, Take45 and default sound. */
+    const int r104_sweep = r104_em03 && source_move == 0x4500 && source->bytes[0x2f6] == 1 &&
+                           source->size >= 0x1882 && w(source->bytes + 0x1870) == 0x1b &&
+                           w(source->bytes + 0x1874) == 50 && w(source->bytes + 0x1878) == 0x45 &&
+                           w(source->bytes + 0x187c) == UINT32_MAX && !half(source->bytes + 0x1880) &&
+                           override_bank == UINT32_MAX && !half(take + 0x44) &&
+                           s->pending_damage_kind == 0x45 && s->pending_damage > 0;
+    /* 226450 authors the zero-power brace contact with Take4B. */
+    const int em50_brace =
+        (r104_em03 || (r202_contact && gh_actor_motion_bound_r202_brace(r202_model->motion_owner))) &&
+        source_move == 0x2100 && source->bytes[0x2f6] == 1 && source->size >= 0x1882 &&
+        w(source->bytes + 0x1870) == 0x10 && !w(source->bytes + 0x1874) &&
+        w(source->bytes + 0x1878) == 0x4b && w(source->bytes + 0x187c) == UINT32_MAX &&
+        !half(source->bytes + 0x1880) && override_bank == UINT32_MAX && !half(take + 0x44) &&
+        s->pending_damage_kind == 0x4b && !w(take + 0x4c) && !s->pending_damage && !residual;
+    /* 2266F0 -> 2615D0 uses the forward box, including the two
     * independent +50% boosts already applied when publishing Give. */
-   const int r202_heavy=r202_contact&&source_move==0x2200&&source->size>=0x1882&&
-     gh_r202_em50_row(r202_model->motion_owner,0x19ac)&&w(source->bytes+0x1870)==0x1e&&
-     w(source->bytes+0x1874)==80&&w(source->bytes+0x1878)==0x3e&&
-     w(source->bytes+0x187c)==UINT32_MAX&&!half(source->bytes+0x1880)&&
-     s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     (take_power==80||take_power==120||take_power==180)&&residual==take_power/4&&
-     (uint32_t)s->pending_damage==take_power-residual;
-   const int em50_strike=escort_knockdown||escort_combo||escort_strike||em50_combo||em50_melee||r104_charge||em50_punch||r104_sweep||em50_brace||r202_heavy;
-   /* 260B30 adds power/2 before publication when +16EC is active.
+    const int r202_heavy =
+        r202_contact && source_move == 0x2200 && source->size >= 0x1882 &&
+        gh_r202_em50_row(r202_model->motion_owner, 0x19ac) && w(source->bytes + 0x1870) == 0x1e &&
+        w(source->bytes + 0x1874) == 80 && w(source->bytes + 0x1878) == 0x3e &&
+        w(source->bytes + 0x187c) == UINT32_MAX && !half(source->bytes + 0x1880) &&
+        s->pending_damage_kind == 0x3e && override_bank == UINT32_MAX && !half(take + 0x44) &&
+        (take_power == 80 || take_power == 120 || take_power == 180) && residual == take_power / 4 &&
+        (uint32_t)s->pending_damage == take_power - residual;
+    const int em50_strike = escort_knockdown || escort_combo || escort_strike || em50_combo || em50_melee ||
+                            r104_charge || em50_punch || r104_sweep || em50_brace || r202_heavy;
+    /* 260B30 adds power/2 before publication when +16EC is active.
     * 1099E0 retains power/4 for the fall. Check the issued split.
     * The attacker's timer may already have expired. */
-   const int em20_heavy=s->pending_damage_kind==0x3e&&take_power<=75u&&
-     residual==take_power/4u&&s->pending_damage==(int32_t)(take_power-residual);
-   const int long_em20=source_kind==0x220&&dependency==0x220&&stamp==0xff&&
-     override_bank==UINT32_MAX&&!half(take+0x44)&&em20_heavy&&
-     (take_power==40||take_power==60||(b->work->room==0x400&&take_power==64));
-   /* 23D9C4 joins 23DB24 after using the own220 row. Resolve its
+    const int em20_heavy = s->pending_damage_kind == 0x3e && take_power <= 75u &&
+                           residual == take_power / 4u &&
+                           s->pending_damage == (int32_t)(take_power - residual);
+    const int long_em20 =
+        source_kind == 0x220 && dependency == 0x220 && stamp == 0xff && override_bank == UINT32_MAX &&
+        !half(take + 0x44) && em20_heavy &&
+        (take_power == 40 || take_power == 60 || (b->work->room == 0x400 && take_power == 64));
+    /* 23D9C4 joins 23DB24 after using the own220 row. Resolve its
     * deflection in the same extra EMS slot as the long attack. */
-   const int deflect_em20=deflect_packet&&source_kind==0x220&&dependency==0x220&&stamp==0xff;
-   /* 21E760 uses base 50 and CORE F0 on both contacts. */
-   const int street_em20=source_kind==0x220&&dependency==0x221&&stamp==0xff&&
-     b->work->room==0x101&&source->size>=0x1648&&w(source->bytes+0x1644)==0x01000000u&&
-     !override_bank&&half(take+0x44)==0xf0&&em20_heavy&&(take_power==50||take_power==75);
-   const gh_actor_model *transform=(long_em20||street_em20||deflect_em20)?
-     gh_enemy_ems_transform_take_model(b->enemies,source):NULL;
-   const int registered_em20_take=transform&&transform->work==b->work&&
-     transform->enemy_entry->request.dependency_kind==dependency&&transform->enemy_entry->b.init==b->init&&
-     (deflect_em20||(half(take+0x46)==0x3e&&w(take+0x60)==3));
-   const int devil_melee=long_em20&&take_power==40&&b->work->room==0x100&&source->size>0x1651&&
-     w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff&&
-     source_move==0x1500&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7];
-   /* 221BD4 sets bank 0, program F0 on the alternate EM20.
+    const int deflect_em20 = deflect_packet && source_kind == 0x220 && dependency == 0x220 && stamp == 0xff;
+    /* 21E760 uses base 50 and CORE F0 on both contacts. */
+    const int street_em20 =
+        source_kind == 0x220 && dependency == 0x221 && stamp == 0xff && b->work->room == 0x101 &&
+        source->size >= 0x1648 && w(source->bytes + 0x1644) == 0x01000000u && !override_bank &&
+        half(take + 0x44) == 0xf0 && em20_heavy && (take_power == 50 || take_power == 75);
+    const gh_actor_model *transform = (long_em20 || street_em20 || deflect_em20)
+                                          ? gh_enemy_ems_transform_take_model(b->enemies, source)
+                                          : NULL;
+    const int registered_em20_take = transform && transform->work == b->work &&
+                                     transform->enemy_entry->request.dependency_kind == dependency &&
+                                     transform->enemy_entry->b.init == b->init &&
+                                     (deflect_em20 || (half(take + 0x46) == 0x3e && w(take + 0x60) == 3));
+    const int devil_melee = long_em20 && take_power == 40 && b->work->room == 0x100 &&
+                            source->size > 0x1651 && w(source->bytes + 0x1644) == 0x400000u &&
+                            source->bytes[0x1651] == 0xff && source_move == 0x1500 &&
+                            source->bytes[0x2f6] == 1 && !source->bytes[0x2f7];
+    /* 221BD4 sets bank 0, program F0 on the alternate EM20.
     * 221C4C leaves both contact sounds to the default handler. */
-   const unsigned combo_phase=source->bytes[0x2f6];
-   const int street_combo=dependency==0x221&&b->work->room==0x101&&!override_bank&&half(take+0x44)==0xf0;
-   /* 21FD50 advances 3 to 4 before 260B30 publishes the last
+    const unsigned combo_phase = source->bytes[0x2f6];
+    const int street_combo =
+        dependency == 0x221 && b->work->room == 0x101 && !override_bank && half(take + 0x44) == 0xf0;
+    /* 21FD50 advances 3 to 4 before 260B30 publishes the last
     * 1C7C contact. Its low SEQ bit still selects the light Give.
     * The ordinary 1C90 to 1CA4 transition has no such contact. */
-   const int light_swing=combo_phase==3||combo_phase==5||
-     (street_combo&&combo_phase==4&&source->size>=0x5f8&&
-      (half(source->bytes+0x3ac)&3u)==1&&w(source->bytes+0x5f4));
-   const int combo_packet=source_kind==0x220&&stamp==0xff&&
-     source->size>0x1651&&half(source->bytes+0x2f4)==0x1600&&
-     (street_combo||(dependency==0x220&&override_bank==UINT32_MAX&&!half(take+0x44)))&&
-     ((light_swing&&s->pending_damage_kind==0x3d&&
-       w(take+0x4c)==5&&s->pending_damage==5&&!w(p+0x160c))||
-      (combo_phase==7&&s->pending_damage_kind==0x3e&&
-       w(take+0x4c)==10&&s->pending_damage==8&&w(p+0x160c)==2));
-   /* The standing and airborne children publish the same combo Give.
+    const int light_swing = combo_phase == 3 || combo_phase == 5 ||
+                            (street_combo && combo_phase == 4 && source->size >= 0x5f8 &&
+                             (half(source->bytes + 0x3ac) & 3u) == 1 && w(source->bytes + 0x5f4));
+    const int combo_packet =
+        source_kind == 0x220 && stamp == 0xff && source->size > 0x1651 &&
+        half(source->bytes + 0x2f4) == 0x1600 &&
+        (street_combo || (dependency == 0x220 && override_bank == UINT32_MAX && !half(take + 0x44))) &&
+        ((light_swing && s->pending_damage_kind == 0x3d && w(take + 0x4c) == 5 && s->pending_damage == 5 &&
+          !w(p + 0x160c)) ||
+         (combo_phase == 7 && s->pending_damage_kind == 0x3e && w(take + 0x4c) == 10 &&
+          s->pending_damage == 8 && w(p + 0x160c) == 2));
+    /* The standing and airborne children publish the same combo Give.
     * Resolve the original source through the live extra EMS slot. */
-   const gh_actor_model *combo_model=combo_packet&&!source->bytes[0x2f7]&&w(take+0x60)==3&&
-      half(take+0x46)==s->pending_damage_kind?gh_enemy_ems_transform_take_model(b->enemies,source):NULL;
-   const int devil_combo=combo_packet&&
-     ((b->work->room==0x100&&w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff)||
-      (combo_model&&combo_model->work==b->work&&combo_model->enemy_entry->b.init==b->init&&
-       combo_model->enemy_entry->request.dependency_kind==dependency&&
-       (street_combo||combo_model->enemy_entry->request.flags==0x02000000u||combo_model->enemy_entry->request.flags==0x400000u||
-        gh_enemy_entry_standing_transform(combo_model->enemy_entry))&&
-       w(source->bytes+0x1644)==combo_model->enemy_entry->request.flags));
-   const int arena_actor=b->work->room==0x103&&source_kind==0x204&&
-     source->size>0x1650&&source->bytes[0x1650]==24;
-   const int arena_selector15=arena_actor&&half(source->bytes+0x2f4)==0x1500&&
-     source->bytes[0x2f6]==1;
-   const int arena_attack=arena_selector15&&override_bank==UINT32_MAX&&!half(take+0x44);
-   const int arena_short=s->pending_damage_kind==0x37&&s->pending_damage==20&&!w(p+0x160c);
-   /* Original EM03 selector15 uses power30 far and power60 close. */
-   const int arena_fall=s->pending_damage_kind==0x3e&&
-     ((w(take+0x4c)==30&&s->pending_damage==23&&w(p+0x160c)==7)||
-      (w(take+0x4c)==60&&s->pending_damage==45&&w(p+0x160c)==15));
-   const int arena_em00=dependency==0x200&&(stamp==2||stamp==3)&&arena_short;
-   const int arena_em03=dependency==0x203&&(stamp==6||stamp==7)&&(arena_short||arena_fall);
-   const int arena_slide=b->work->room==0x103&&source_kind==0x204&&dependency==0x20a&&
-     (stamp==4||stamp==5)&&source->size>0x1650&&source->bytes[0x1650]==24&&
-     half(source->bytes+0x2f4)==0x1900&&source->bytes[0x2f6]==3&&!source->bytes[0x2f7]&&
-     s->pending_damage_kind==0x41&&w(take+0x4c)==40&&s->pending_damage==30&&w(p+0x160c)==10&&
-     !override_bank&&half(take+0x44)==0xf5;
-   const int arena_em0a=dependency==0x20a&&(stamp==4||stamp==5)&&!source->bytes[0x2f7];
-   /* 21D0A0 selects distinct close and long variants of this original short Take. */
-   const int arena_em0a_short=arena_em0a&&(arena_short||
-     (s->pending_damage_kind==0x37&&w(take+0x4c)==15&&s->pending_damage==15&&!w(p+0x160c)));
-   const int arena_em0a_fall=arena_em0a&&s->pending_damage_kind==0x3e&&w(take+0x4c)==15&&
-     s->pending_damage==12&&w(p+0x160c)==3;
-   const int arena_em0a_f6=arena_selector15&&arena_em0a&&arena_short&&
-     !override_bank&&half(take+0x44)==0xf6;
-   /* 231AC0's reverse sweep publishes the original fall with no HP damage. */
-   const int arena_reverse=arena_actor&&arena_em0a&&half(source->bytes+0x2f4)==0x4400&&
-     source->bytes[0x2f6]==1&&s->pending_damage_kind==0x3e&&!w(take+0x4c)&&
-     !s->pending_damage&&!w(p+0x160c)&&override_bank==UINT32_MAX&&!half(take+0x44);
-   /* Original EM14 selector 16 publishes a light strike and a short finisher. */
-   const int boss_melee=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&
-     !stamp&&source->size>=0x1896&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1600&&
-     source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&!w(p+0x160c)&&
-     ((s->pending_damage_kind==0x3d&&w(source->bytes+0x1874)==5&&
-       override_bank==UINT32_MAX&&!half(take+0x44))||
-      (s->pending_damage_kind==0x37&&w(source->bytes+0x1888)==10&&
-       !override_bank&&half(take+0x44)==0xf6));
-   /* EM15's original 21A538 short Give becomes Take37 after the paired throw. */
-   const int em15_short=b->work->room==0x103&&source_kind==0x204&&dependency==0x215&&stamp==1&&
-     source->size>0x1650&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1500&&
-     source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&arena_short&&w(take+0x4c)==20&&
-     override_bank==UINT32_MAX&&!half(take+0x44);
-   /* EM14/15's 23D7D0 deflection passes a zero-power Give49 to Gene. */
-   const int boss_deflect=b->work->room==0x103&&source_kind==0x204&&stamp<2&&
-     dependency==0x214u+stamp&&source->size>0x1650&&source->bytes[0x1650]==15&&
-     half(source->bytes+0x2f4)==0x6f00&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&
-     s->pending_damage_kind==0x49&&!w(take+0x4c)&&!s->pending_damage&&!w(p+0x160c)&&
-     override_bank==UINT32_MAX&&!half(take+0x44);
-   /* EM14's default 21A654 row transmits the original boosted short Take37. */
-   const int em14_short=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&
-     source->size>=0x1896&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1500&&
-     source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&s->pending_damage_kind==0x37&&
-     w(source->bytes+0x1870)<=1&&w(source->bytes+0x1874)==20&&w(source->bytes+0x1878)==0x37&&
-     w(take+0x4c)==30&&s->pending_damage==30&&!w(p+0x160c)&&
-     override_bank==UINT32_MAX&&!half(take+0x44);
-   /* 22FAE0's two original paired kick rows both deliver the shared fall Take. */
-   const int boss_kick=b->work->room==0x103&&source_kind==0x204&&stamp<2&&
-     dependency==0x214u+stamp&&source->size>=0x1896&&source->bytes[0x1650]==15&&
-     half(source->bytes+0x2f4)==0x1700&&source->bytes[0x2f6]==1&&
-     (source->bytes[0x2f7]==1||(!source->bytes[0x2f7]&&registered_arena_boss_source(b,source,stamp)))&&
-     (w(source->bytes+0x1870)==2||w(source->bytes+0x1870)==12)&&w(source->bytes+0x1874)==20&&
-     s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     ((w(take+0x4c)==20&&s->pending_damage==15&&w(p+0x160c)==5)||
-      (w(take+0x4c)==30&&s->pending_damage==23&&w(p+0x160c)==7));
-   /* 22D2F0 emits Give3E power30, including the frame that enters phase10.
+    const gh_actor_model *combo_model = combo_packet && !source->bytes[0x2f7] && w(take + 0x60) == 3 &&
+                                                half(take + 0x46) == s->pending_damage_kind
+                                            ? gh_enemy_ems_transform_take_model(b->enemies, source)
+                                            : NULL;
+    const int devil_combo =
+        combo_packet &&
+        ((b->work->room == 0x100 && w(source->bytes + 0x1644) == 0x400000u &&
+          source->bytes[0x1651] == 0xff) ||
+         (combo_model && combo_model->work == b->work && combo_model->enemy_entry->b.init == b->init &&
+          combo_model->enemy_entry->request.dependency_kind == dependency &&
+          (street_combo || combo_model->enemy_entry->request.flags == 0x02000000u ||
+           combo_model->enemy_entry->request.flags == 0x400000u ||
+           gh_enemy_entry_standing_transform(combo_model->enemy_entry)) &&
+          w(source->bytes + 0x1644) == combo_model->enemy_entry->request.flags));
+    const int arena_actor = b->work->room == 0x103 && source_kind == 0x204 && source->size > 0x1650 &&
+                            source->bytes[0x1650] == 24;
+    const int arena_selector15 =
+        arena_actor && half(source->bytes + 0x2f4) == 0x1500 && source->bytes[0x2f6] == 1;
+    const int arena_attack = arena_selector15 && override_bank == UINT32_MAX && !half(take + 0x44);
+    const int arena_short = s->pending_damage_kind == 0x37 && s->pending_damage == 20 && !w(p + 0x160c);
+    /* Original EM03 selector15 uses power30 far and power60 close. */
+    const int arena_fall = s->pending_damage_kind == 0x3e &&
+                           ((w(take + 0x4c) == 30 && s->pending_damage == 23 && w(p + 0x160c) == 7) ||
+                            (w(take + 0x4c) == 60 && s->pending_damage == 45 && w(p + 0x160c) == 15));
+    const int arena_em00 = dependency == 0x200 && (stamp == 2 || stamp == 3) && arena_short;
+    const int arena_em03 = dependency == 0x203 && (stamp == 6 || stamp == 7) && (arena_short || arena_fall);
+    const int arena_slide =
+        b->work->room == 0x103 && source_kind == 0x204 && dependency == 0x20a &&
+        (stamp == 4 || stamp == 5) && source->size > 0x1650 && source->bytes[0x1650] == 24 &&
+        half(source->bytes + 0x2f4) == 0x1900 && source->bytes[0x2f6] == 3 && !source->bytes[0x2f7] &&
+        s->pending_damage_kind == 0x41 && w(take + 0x4c) == 40 && s->pending_damage == 30 &&
+        w(p + 0x160c) == 10 && !override_bank && half(take + 0x44) == 0xf5;
+    const int arena_em0a = dependency == 0x20a && (stamp == 4 || stamp == 5) && !source->bytes[0x2f7];
+    /* 21D0A0 selects distinct close and long variants of this original short Take. */
+    const int arena_em0a_short =
+        arena_em0a && (arena_short || (s->pending_damage_kind == 0x37 && w(take + 0x4c) == 15 &&
+                                       s->pending_damage == 15 && !w(p + 0x160c)));
+    const int arena_em0a_fall = arena_em0a && s->pending_damage_kind == 0x3e && w(take + 0x4c) == 15 &&
+                                s->pending_damage == 12 && w(p + 0x160c) == 3;
+    const int arena_em0a_f6 =
+        arena_selector15 && arena_em0a && arena_short && !override_bank && half(take + 0x44) == 0xf6;
+    /* 231AC0's reverse sweep publishes the original fall with no HP damage. */
+    const int arena_reverse = arena_actor && arena_em0a && half(source->bytes + 0x2f4) == 0x4400 &&
+                              source->bytes[0x2f6] == 1 && s->pending_damage_kind == 0x3e &&
+                              !w(take + 0x4c) && !s->pending_damage && !w(p + 0x160c) &&
+                              override_bank == UINT32_MAX && !half(take + 0x44);
+    /* Original EM14 selector 16 publishes a light strike and a short finisher. */
+    const int boss_melee = b->work->room == 0x103 && source_kind == 0x204 && dependency == 0x214 &&
+                           !stamp && source->size >= 0x1896 && source->bytes[0x1650] == 15 &&
+                           half(source->bytes + 0x2f4) == 0x1600 && source->bytes[0x2f6] == 1 &&
+                           !source->bytes[0x2f7] && !w(p + 0x160c) &&
+                           ((s->pending_damage_kind == 0x3d && w(source->bytes + 0x1874) == 5 &&
+                             override_bank == UINT32_MAX && !half(take + 0x44)) ||
+                            (s->pending_damage_kind == 0x37 && w(source->bytes + 0x1888) == 10 &&
+                             !override_bank && half(take + 0x44) == 0xf6));
+    /* EM15's original 21A538 short Give becomes Take37 after the paired throw. */
+    const int em15_short = b->work->room == 0x103 && source_kind == 0x204 && dependency == 0x215 &&
+                           stamp == 1 && source->size > 0x1650 && source->bytes[0x1650] == 15 &&
+                           half(source->bytes + 0x2f4) == 0x1500 && source->bytes[0x2f6] == 1 &&
+                           !source->bytes[0x2f7] && arena_short && w(take + 0x4c) == 20 &&
+                           override_bank == UINT32_MAX && !half(take + 0x44);
+    /* EM14/15's 23D7D0 deflection passes a zero-power Give49 to Gene. */
+    const int boss_deflect = b->work->room == 0x103 && source_kind == 0x204 && stamp < 2 &&
+                             dependency == 0x214u + stamp && source->size > 0x1650 &&
+                             source->bytes[0x1650] == 15 && half(source->bytes + 0x2f4) == 0x6f00 &&
+                             source->bytes[0x2f6] == 1 && !source->bytes[0x2f7] &&
+                             s->pending_damage_kind == 0x49 && !w(take + 0x4c) && !s->pending_damage &&
+                             !w(p + 0x160c) && override_bank == UINT32_MAX && !half(take + 0x44);
+    /* EM14's default 21A654 row transmits the original boosted short Take37. */
+    const int em14_short =
+        b->work->room == 0x103 && source_kind == 0x204 && dependency == 0x214 && !stamp &&
+        source->size >= 0x1896 && source->bytes[0x1650] == 15 && half(source->bytes + 0x2f4) == 0x1500 &&
+        source->bytes[0x2f6] == 1 && !source->bytes[0x2f7] && s->pending_damage_kind == 0x37 &&
+        w(source->bytes + 0x1870) <= 1 && w(source->bytes + 0x1874) == 20 &&
+        w(source->bytes + 0x1878) == 0x37 && w(take + 0x4c) == 30 && s->pending_damage == 30 &&
+        !w(p + 0x160c) && override_bank == UINT32_MAX && !half(take + 0x44);
+    /* 22FAE0's two original paired kick rows both deliver the shared fall Take. */
+    const int boss_kick = b->work->room == 0x103 && source_kind == 0x204 && stamp < 2 &&
+                          dependency == 0x214u + stamp && source->size >= 0x1896 &&
+                          source->bytes[0x1650] == 15 && half(source->bytes + 0x2f4) == 0x1700 &&
+                          source->bytes[0x2f6] == 1 &&
+                          (source->bytes[0x2f7] == 1 ||
+                           (!source->bytes[0x2f7] && registered_arena_boss_source(b, source, stamp))) &&
+                          (w(source->bytes + 0x1870) == 2 || w(source->bytes + 0x1870) == 12) &&
+                          w(source->bytes + 0x1874) == 20 && s->pending_damage_kind == 0x3e &&
+                          override_bank == UINT32_MAX && !half(take + 0x44) &&
+                          ((w(take + 0x4c) == 20 && s->pending_damage == 15 && w(p + 0x160c) == 5) ||
+                           (w(take + 0x4c) == 30 && s->pending_damage == 23 && w(p + 0x160c) == 7));
+    /* 22D2F0 emits Give3E power30, including the frame that enters phase10.
     * The later flank emits power40. 260C20 can amplify either by half. */
-   const unsigned flank_phase=source->bytes[0x2f6];
-   const uint32_t flank_take_power=w(take+0x4c), flank_residual=w(p+0x160c);
-   const int boss_flank=b->work->room==0x103&&source_kind==0x204&&stamp<2&&
-     dependency==0x214u+stamp&&source->size>=0x187c&&source->bytes[0x1650]==15&&
-     half(source->bytes+0x2f4)==0x3c00&&!source->bytes[0x2f7]&&
-     s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     (((flank_phase==9||flank_phase==10)&&!w(source->bytes+0x1870)&&
-       w(source->bytes+0x1874)==30&&w(source->bytes+0x1878)==0x3e&&
-       ((flank_take_power==30&&s->pending_damage==23&&flank_residual==7)||
-        (flank_take_power==45&&s->pending_damage==34&&flank_residual==11)))||
-      (((flank_phase==11&&!w(source->bytes+0x1870)&&w(source->bytes+0x1874)==40&&
-         w(source->bytes+0x1878)==0x3e)||(flank_phase>=13&&flank_phase<=16))&&
-       ((flank_take_power==40&&s->pending_damage==30&&flank_residual==10)||
-        (flank_take_power==60&&s->pending_damage==45&&flank_residual==15&&
-         w(source->bytes+0x1874)==40&&w(source->bytes+0x1878)==0x3e))));
-   /* 41B950 and 41B968 both dispatch to 109A04. Use the committed
+    const unsigned flank_phase = source->bytes[0x2f6];
+    const uint32_t flank_take_power = w(take + 0x4c), flank_residual = w(p + 0x160c);
+    const int boss_flank =
+        b->work->room == 0x103 && source_kind == 0x204 && stamp < 2 && dependency == 0x214u + stamp &&
+        source->size >= 0x187c && source->bytes[0x1650] == 15 && half(source->bytes + 0x2f4) == 0x3c00 &&
+        !source->bytes[0x2f7] && s->pending_damage_kind == 0x3e && override_bank == UINT32_MAX &&
+        !half(take + 0x44) &&
+        (((flank_phase == 9 || flank_phase == 10) && !w(source->bytes + 0x1870) &&
+          w(source->bytes + 0x1874) == 30 && w(source->bytes + 0x1878) == 0x3e &&
+          ((flank_take_power == 30 && s->pending_damage == 23 && flank_residual == 7) ||
+           (flank_take_power == 45 && s->pending_damage == 34 && flank_residual == 11))) ||
+         (((flank_phase == 11 && !w(source->bytes + 0x1870) && w(source->bytes + 0x1874) == 40 &&
+            w(source->bytes + 0x1878) == 0x3e) ||
+           (flank_phase >= 13 && flank_phase <= 16)) &&
+          ((flank_take_power == 40 && s->pending_damage == 30 && flank_residual == 10) ||
+           (flank_take_power == 60 && s->pending_damage == 45 && flank_residual == 15 &&
+            w(source->bytes + 0x1874) == 40 && w(source->bytes + 0x1878) == 0x3e))));
+    /* 41B950 and 41B968 both dispatch to 109A04. Use the committed
     * Take37/3D power, already scaled at 260C4C, even after the AI advances. */
-   const gh_actor_model *em00_take=source_kind==0x204&&(dependency==0x200||dependency==0x227)?
-     gh_enemy_ems_r103_em00_take_model(b->enemies,source):NULL;
-   const int arena_em00_owner=em00_take&&em00_take->work==b->work&&
-     em00_take->enemy_entry->b.init==b->init;
-   /* The EM04 MD1 that lends the 18 motion also issues 6C4's two
+    const gh_actor_model *em00_take = source_kind == 0x204 && (dependency == 0x200 || dependency == 0x227)
+                                          ? gh_enemy_ems_r103_em00_take_model(b->enemies, source)
+                                          : NULL;
+    const int arena_em00_owner =
+        em00_take && em00_take->work == b->work && em00_take->enemy_entry->b.init == b->init;
+    /* The EM04 MD1 that lends the 18 motion also issues 6C4's two
     * contacts. The published Take remains live after a selector change. */
-   const gh_actor_model *em03_take=source_kind==0x204&&dependency==0x203?
-     gh_enemy_ems_default_long_grab_model(b->enemies,source):NULL;
-   const int arena_em03_owner=em03_take&&em03_take->work==b->work&&em03_take->enemy_entry->b.init==b->init;
-   /* 109928's original 3E dispatch splits the committed Take power at
+    const gh_actor_model *em03_take = source_kind == 0x204 && dependency == 0x203
+                                          ? gh_enemy_ems_default_long_grab_model(b->enemies, source)
+                                          : NULL;
+    const int arena_em03_owner =
+        em03_take && em03_take->work == b->work && em03_take->enemy_entry->b.init == b->init;
+    /* 109928's original 3E dispatch splits the committed Take power at
     * 1099E0 before calling 12C0F8. 230F20's Give has already been scaled;
     * the registered source may have advanced its AI before this consumer. */
-   /* The balcony attack uses the adjacent 3F dispatch with the same
+    /* The balcony attack uses the adjacent 3F dispatch with the same
     * quarter retained. Authenticate the exchanged MD0 before accepting it. */
-   const int arena_fall_take=source_kind==0x204&&
-     (s->pending_damage_kind==0x3e||(s->pending_damage_kind==0x3f&&arena_em00_owner&&dependency==0x227))&&
-     half(take+0x46)==s->pending_damage_kind&&w(take+0x60)==3&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     take_power>0&&take_power<=INT32_MAX&&residual==take_power/4u&&
-     s->pending_damage==(int32_t)(take_power-take_power/4u)&&
-     (arena_em00_owner||arena_em03_owner||registered_arena_boss_source(b,source,stamp));
-   /* 37 and 3D both pass the published power intact to 12C0F8.
+    const int arena_fall_take =
+        source_kind == 0x204 &&
+        (s->pending_damage_kind == 0x3e ||
+         (s->pending_damage_kind == 0x3f && arena_em00_owner && dependency == 0x227)) &&
+        half(take + 0x46) == s->pending_damage_kind && w(take + 0x60) == 3 && override_bank == UINT32_MAX &&
+        !half(take + 0x44) && take_power > 0 && take_power <= INT32_MAX && residual == take_power / 4u &&
+        s->pending_damage == (int32_t)(take_power - take_power / 4u) &&
+        (arena_em00_owner || arena_em03_owner || registered_arena_boss_source(b, source, stamp));
+    /* 37 and 3D both pass the published power intact to 12C0F8.
     * A grab or counter can change the current AI before that call. */
-   const int arena_light_take=source_kind==0x204&&
-     (s->pending_damage_kind==0x37||s->pending_damage_kind==0x3d)&&
-     half(take+0x46)==s->pending_damage_kind&&w(take+0x60)==3&&
-     override_bank==UINT32_MAX&&!half(take+0x44)&&
-     !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
-     (arena_em00_owner||arena_em03_owner||registered_arena_boss_source(b,source,stamp));
-   /* 22360C publishes a zero-power 4A. Both the arena lender and
+    const int arena_light_take =
+        source_kind == 0x204 && (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3d) &&
+        half(take + 0x46) == s->pending_damage_kind && w(take + 0x60) == 3 && override_bank == UINT32_MAX &&
+        !half(take + 0x44) && !residual && s->pending_damage > 0 &&
+        (uint32_t)s->pending_damage == take_power &&
+        (arena_em00_owner || arena_em03_owner || registered_arena_boss_source(b, source, stamp));
+    /* 22360C publishes a zero-power 4A. Both the arena lender and
     * the unarmed pursuit actors use profile 15 before the grab. */
-   const int pursuit_capture=unarmed&&source->size>=0x1882&&unarmed->work==b->work&&unarmed->enemy_entry->b.init==b->init&&
-     (dependency==0x202||dependency==0x203)&&unarmed->enemy_entry->request.dependency_kind==dependency&&
-     (w(source->bytes+0x16c4)==2||(dependency==0x203&&w(source->bytes+0x16c4)<=1));
-   const int capture_take=(arena_em03_owner||pursuit_capture)&&s->pending_damage_kind==0x4a&&
-     source->size>=0x1882&&w(source->bytes+0x2f4)==0x00011800&&w(source->bytes+0x1870)==15&&
-     !w(source->bytes+0x1874)&&w(source->bytes+0x1878)==0x4a&&w(source->bytes+0x187c)==UINT32_MAX&&
-     !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     w(take+0x60)==3&&half(take+0x46)==0x4a&&!take_power&&!s->pending_damage&&!residual;
-   const int arena_hit=(arena_em03_owner&&capture_take)||(source_kind==0x204&&registered_em0a_take)||arena_light_take||
-     arena_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
-     arena_slide||arena_em0a_f6||arena_reverse||boss_melee||em15_short||em14_short||boss_deflect||boss_kick||boss_flank;
-   const int em14_sphere=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&
-     source->size>=0x1896&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1500&&
-     source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&s->pending_damage_kind==0x4e&&
-     /* 260C20 scales the authored 20 before publishing Give4E.
+    const int pursuit_capture =
+        unarmed && source->size >= 0x1882 && unarmed->work == b->work &&
+        unarmed->enemy_entry->b.init == b->init && (dependency == 0x202 || dependency == 0x203) &&
+        unarmed->enemy_entry->request.dependency_kind == dependency &&
+        (w(source->bytes + 0x16c4) == 2 || (dependency == 0x203 && w(source->bytes + 0x16c4) <= 1));
+    const int capture_take = (arena_em03_owner || pursuit_capture) && s->pending_damage_kind == 0x4a &&
+                             source->size >= 0x1882 && w(source->bytes + 0x2f4) == 0x00011800 &&
+                             w(source->bytes + 0x1870) == 15 && !w(source->bytes + 0x1874) &&
+                             w(source->bytes + 0x1878) == 0x4a && w(source->bytes + 0x187c) == UINT32_MAX &&
+                             !half(source->bytes + 0x1880) && override_bank == UINT32_MAX &&
+                             !half(take + 0x44) && w(take + 0x60) == 3 && half(take + 0x46) == 0x4a &&
+                             !take_power && !s->pending_damage && !residual;
+    const int arena_hit =
+        (arena_em03_owner && capture_take) || (source_kind == 0x204 && registered_em0a_take) ||
+        arena_light_take || arena_fall_take ||
+        (arena_attack && (arena_em00 || arena_em03 || arena_em0a_short || arena_em0a_fall)) ||
+        arena_slide || arena_em0a_f6 || arena_reverse || boss_melee || em15_short || em14_short ||
+        boss_deflect || boss_kick || boss_flank;
+    const int em14_sphere =
+        b->work->room == 0x103 && source_kind == 0x204 && dependency == 0x214 && !stamp &&
+        source->size >= 0x1896 && source->bytes[0x1650] == 15 && half(source->bytes + 0x2f4) == 0x1500 &&
+        source->bytes[0x2f6] == 1 && !source->bytes[0x2f7] && s->pending_damage_kind == 0x4e &&
+        /* 260C20 scales the authored 20 before publishing Give4E.
       * 109928 passes all of it through, including the 16EC bonus. */
-     w(source->bytes+0x1870)==0x11&&w(source->bytes+0x1874)==20&&
-     w(source->bytes+0x1878)==0x4e&&w(source->bytes+0x187c)==UINT32_MAX&&!half(source->bytes+0x1880)&&
-     half(take+0x46)==0x4e&&w(take+0x60)==3&&s->pending_damage>0&&
-     (uint32_t)s->pending_damage==take_power&&!residual&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-     registered_arena_boss_source(b,source,stamp);
-   /* The timed 21FB34 strike publishes Give3D/15 or Give37/20.
+        w(source->bytes + 0x1870) == 0x11 && w(source->bytes + 0x1874) == 20 &&
+        w(source->bytes + 0x1878) == 0x4e && w(source->bytes + 0x187c) == UINT32_MAX &&
+        !half(source->bytes + 0x1880) && half(take + 0x46) == 0x4e && w(take + 0x60) == 3 &&
+        s->pending_damage > 0 && (uint32_t)s->pending_damage == take_power && !residual &&
+        override_bank == UINT32_MAX && !half(take + 0x44) && registered_arena_boss_source(b, source, stamp);
+    /* The timed 21FB34 strike publishes Give3D/15 or Give37/20.
     * 260C20 applies the live scale before Take reads power. */
-   const int r200_em1a=dependency==0x21a&&!stamp&&w(source->bytes+0x5f4)==1;
-   const int r200_wave=dependency==0x201&&(stamp==6||stamp==7)&&!w(source->bytes+0x5f4)&&
-     s->pending_damage_kind==0x37;
-   const int r200_short=b->work->room==0x200&&source_kind==0x201&&(r200_em1a||r200_wave)&&
-     source->size>=0x1884&&!source->bytes[0x1650]&&w(source->bytes+0x2f4)==0x00011500u&&
-     (!w(source->bytes+0x1870)||(r200_wave&&stamp==7&&w(source->bytes+0x1870)==1))&&
-     w(source->bytes+0x187c)==UINT32_MAX&&
-     !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&!residual&&
-     s->pending_damage==(int32_t)w(take+0x4c)&&s->pending_damage_kind==w(source->bytes+0x1878)&&
-     ((s->pending_damage_kind==0x3d&&w(source->bytes+0x1874)==15&&s->pending_damage==18)||
-      (s->pending_damage_kind==0x37&&w(source->bytes+0x1874)==20&&s->pending_damage==24));
-   /* 109928 consumes the published Take, not the attacker's current AI
+    const int r200_em1a = dependency == 0x21a && !stamp && w(source->bytes + 0x5f4) == 1;
+    const int r200_wave = dependency == 0x201 && (stamp == 6 || stamp == 7) && !w(source->bytes + 0x5f4) &&
+                          s->pending_damage_kind == 0x37;
+    const int r200_short =
+        b->work->room == 0x200 && source_kind == 0x201 && (r200_em1a || r200_wave) &&
+        source->size >= 0x1884 && !source->bytes[0x1650] && w(source->bytes + 0x2f4) == 0x00011500u &&
+        (!w(source->bytes + 0x1870) || (r200_wave && stamp == 7 && w(source->bytes + 0x1870) == 1)) &&
+        w(source->bytes + 0x187c) == UINT32_MAX && !half(source->bytes + 0x1880) &&
+        override_bank == UINT32_MAX && !half(take + 0x44) && !residual &&
+        s->pending_damage == (int32_t)w(take + 0x4c) &&
+        s->pending_damage_kind == w(source->bytes + 0x1878) &&
+        ((s->pending_damage_kind == 0x3d && w(source->bytes + 0x1874) == 15 && s->pending_damage == 18) ||
+         (s->pending_damage_kind == 0x37 && w(source->bytes + 0x1874) == 20 && s->pending_damage == 24));
+    /* 109928 consumes the published Take, not the attacker's current AI
     * parameters. Original 3D is unsplit; 3E queues signed power/4. The
     * canonical room owner authenticates the source once before HP commits. */
-   const gh_actor_model *legacy_take_model=gh_enemy_ems_r200_take_model(b->enemies,source);
-   const gh_actor_model *take_model=legacy_take_model;
-   /* Original109928/260C20 share this published Take class with other
+    const gh_actor_model *legacy_take_model = gh_enemy_ems_r200_take_model(b->enemies, source);
+    const gh_actor_model *take_model = legacy_take_model;
+    /* Original109928/260C20 share this published Take class with other
     * recovered cEm00 factories. Preserve legacy MD0..4/arena admission. */
-   if(!take_model&&source_kind!=0x202&&source_kind!=0x204)
-    take_model=gh_enemy_ems_cem00_take_model(b->enemies,source);
-   const int registered_r200=take_model&&take_model->work==b->work&&
-     take_model->enemy_entry->b.init==b->init;
-   /* Original260B30 16/1A boxes publish37 with CORE F0. The real
+    if (!take_model && source_kind != 0x202 && source_kind != 0x204)
+      take_model = gh_enemy_ems_cem00_take_model(b->enemies, source);
+    const int registered_r200 =
+        take_model && take_model->work == b->work && take_model->enemy_entry->b.init == b->init;
+    /* Original260B30 16/1A boxes publish37 with CORE F0. The real
     * Take ledger outlives the attacker's mutable C1 and hand parameters. */
-   gh_title_player_view *em1f_receiver = NULL;
-   const int em1f_take =
-       registered_r200 &&
-       ((b->work->room == 0x703 && source_kind == 0x21f && dependency == 0x21f &&
-         stamp == take_model->enemy_entry->request.entry_number &&
-         gh_enemy_entry_is_em1f_combatant(take_model->enemy_entry)) ||
-        /*21BC74 publishes the same CORE F0 class with a real EM1E/225 owner. */
-        (b->work->room == 0x702 && source_kind == 0x21e && (dependency == 0x225 || dependency == 0x24d) &&
-         take_model->enemy_entry->request.object_kind == 0x21e &&
-         take_model->enemy_entry->request.dependency_kind == 0x225 &&
-         gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x702)) ||
-        /* R701 EM1D/225 shares the CORE F0 Give37 and Give3E receipts.
+    gh_title_player_view *em1f_receiver = NULL;
+    const int em1f_take =
+        registered_r200 &&
+        ((b->work->room == 0x703 && source_kind == 0x21f && dependency == 0x21f &&
+          stamp == take_model->enemy_entry->request.entry_number &&
+          gh_enemy_entry_is_em1f_combatant(take_model->enemy_entry)) ||
+         /*21BC74 publishes the same CORE F0 class with a real EM1E/225 owner. */
+         (b->work->room == 0x702 && source_kind == 0x21e && (dependency == 0x225 || dependency == 0x24d) &&
+          take_model->enemy_entry->request.object_kind == 0x21e &&
+          take_model->enemy_entry->request.dependency_kind == 0x225 &&
+          gh_enemy_stage7_is_cem00_entry(&take_model->enemy_entry->request, 0x702)) ||
+         /* R701 EM1D/225 shares the CORE F0 Give37 and Give3E receipts.
          *Keep the committed Take ledger authoritative after its C1 changes;
          *the registered own-resource/TXE proof still identifies the sender. */
-        (b->work->room == 0x701 && source_kind == 0x21d && (dependency == 0x225 || dependency == 0x24d) &&
-         take_model->motion_owner && gh_r701_em25_attack_binding(&take_model->motion_owner->b))) &&
-       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
-       b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em1f_receiver) &&
-       em1f_receiver == &b->player->view && w(take + 0x60) == 3 &&
-       half(take + 0x46) == s->pending_damage_kind &&
-       (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e) && !override_bank &&
-       half(take + 0x44) == 0xf0 && take_power > 0 && take_power <= INT32_MAX &&
-       residual == (s->pending_damage_kind == 0x3e ? take_power / 4u : 0u) &&
-       s->pending_damage == (int32_t)(take_power - residual);
-   /* 21D75C/21D828 publish the EM79 short right-hand Give3E.
+         (b->work->room == 0x701 && source_kind == 0x21d && (dependency == 0x225 || dependency == 0x24d) &&
+          take_model->motion_owner && gh_r701_em25_attack_binding(&take_model->motion_owner->b))) &&
+        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em1f_receiver) &&
+        em1f_receiver == &b->player->view && w(take + 0x60) == 3 &&
+        half(take + 0x46) == s->pending_damage_kind &&
+        (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e) && !override_bank &&
+        half(take + 0x44) == 0xf0 && take_power > 0 && take_power <= INT32_MAX &&
+        residual == (s->pending_damage_kind == 0x3e ? take_power / 4u : 0u) &&
+        s->pending_damage == (int32_t)(take_power - residual);
+    /* 21D75C/21D828 publish the EM79 short right-hand Give3E.
     * 109928 retains a quarter of the scaled, committed Take power. */
-   gh_title_player_view *em79_receiver = NULL;
-   const int em79_ordinary_take =
-       registered_r200 && b->work->room == 0x804 && source_kind == 0x279 && dependency == 0x279 && !stamp &&
-       take_model->enemy_entry->request.object_kind == 0x279 &&
-       take_model->enemy_entry->request.dependency_kind == 0x279 &&
-       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
-       b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em79_receiver) &&
-       em79_receiver == &b->player->view && w(take + 0x60) == 3 &&
-       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
-       /* 21D75C/828 use F6, 22FEC0 uses F5. Profile 1B's third Give
-        * publishes 45. 109928 retains no power for a 37 Take. */
-       /*221684's37/3E gives use default bank and no impact override. */
-       ((override_bank == UINT32_MAX && !half(take + 0x44) &&
-         (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e)) ||
-        (!override_bank &&
-         ((half(take + 0x44) == 0xf6 &&
-           (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e)) ||
-          (half(take + 0x44) == 0xf5 && (s->pending_damage_kind == 0x43 || s->pending_damage_kind == 0x45 ||
-                                         s->pending_damage_kind == 0x3e))))) &&
-       residual == (s->pending_damage_kind == 0x37 ? 0u : take_power / 4u) &&
-       s->pending_damage == (int32_t)(take_power - residual);
-   /*234AC8's real2030 Give40/12/3A uses CORE112. 260B30 has
-    *already committed the scaled power;3A is unsplit in109928. */
-   const int em79_take =
-       em79_ordinary_take ||
-       (registered_r200 && take_model->motion_owner && gh_r804_side4a_pair(take_model->motion_owner) &&
+    gh_title_player_view *em79_receiver = NULL;
+    const int em79_ordinary_take =
+        registered_r200 && b->work->room == 0x804 && source_kind == 0x279 && dependency == 0x279 &&
+        !stamp && take_model->enemy_entry->request.object_kind == 0x279 &&
+        take_model->enemy_entry->request.dependency_kind == 0x279 &&
         source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
         b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em79_receiver) &&
-        em79_receiver == &b->player->view && !override_bank && half(take + 0x44) == 0x112 &&
-        w(take + 0x60) == 3 && half(take + 0x46) == 0x3a && s->pending_damage_kind == 0x3a &&
-        take_power > 0 && take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power);
-   gh_title_player_view *r704_receiver = NULL;
-   const int r704_take =
-       registered_r200 && gh_enemy_r704_model(take_model) &&
-       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
-       b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r704_receiver) &&
-       r704_receiver == &b->player->view && w(take + 0x60) == 3 &&
-       half(take + 0x46) == s->pending_damage_kind && !override_bank &&
-       /*21E3A0's six original rows publish CORE F0 Give37 (40/80)
+        em79_receiver == &b->player->view && w(take + 0x60) == 3 &&
+        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+        /* 21D75C/828 use F6, 22FEC0 uses F5. Profile 1B's third Give
+        * publishes 45. 109928 retains no power for a 37 Take. */
+        /*221684's37/3E gives use default bank and no impact override. */
+        ((override_bank == UINT32_MAX && !half(take + 0x44) &&
+          (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e)) ||
+         (!override_bank && ((half(take + 0x44) == 0xf6 &&
+                              (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3e)) ||
+                             (half(take + 0x44) == 0xf5 &&
+                              (s->pending_damage_kind == 0x43 || s->pending_damage_kind == 0x45 ||
+                               s->pending_damage_kind == 0x3e))))) &&
+        residual == (s->pending_damage_kind == 0x37 ? 0u : take_power / 4u) &&
+        s->pending_damage == (int32_t)(take_power - residual);
+    /*234AC8's real2030 Give40/12/3A uses CORE112. 260B30 has
+    *already committed the scaled power;3A is unsplit in109928. */
+    const int em79_take =
+        em79_ordinary_take ||
+        (registered_r200 && take_model->motion_owner && gh_r804_side4a_pair(take_model->motion_owner) &&
+         source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+         b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &em79_receiver) &&
+         em79_receiver == &b->player->view && !override_bank && half(take + 0x44) == 0x112 &&
+         w(take + 0x60) == 3 && half(take + 0x46) == 0x3a && s->pending_damage_kind == 0x3a &&
+         take_power > 0 && take_power <= INT32_MAX && !residual &&
+         s->pending_damage == (int32_t)take_power);
+    gh_title_player_view *r704_receiver = NULL;
+    const int r704_take =
+        registered_r200 && gh_enemy_r704_model(take_model) &&
+        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r704_receiver) &&
+        r704_receiver == &b->player->view && w(take + 0x60) == 3 &&
+        half(take + 0x46) == s->pending_damage_kind && !override_bank &&
+        /*21E3A0's six original rows publish CORE F0 Give37 (40/80)
         *or Give3E (80);37DC's independent second hit is Give3E/120.
         *230B90 also publishes Give3E/80 (3908 CORE123,380C F0),
         *and229D08 publishes Give3E/40 F0.109928 leaves37 unsplit;
         *1099E0 retains3E power/4. Authenticate the committed Take,
         *whose producer can already have selected its next own C1. */
-       ((s->pending_damage_kind == 0x37 && half(take + 0x44) == 0xf0 &&
-         (take_power == 40 || take_power == 80) && !residual && s->pending_damage == (int32_t)take_power) ||
-        (s->pending_damage_kind == 0x3e &&
-         ((half(take + 0x44) == 0xf0 && (take_power == 40 || take_power == 80 || take_power == 120)) ||
-          (half(take + 0x44) == 0x123 && take_power == 80)) &&
-         residual == take_power / 4u && s->pending_damage == (int32_t)(take_power - residual)));
-   const int r200_em0c=registered_r200&&
-     take_model->enemy_entry->request.dependency_kind==0x20c&&take_power>0&&take_power<=INT32_MAX&&
-     (w(take+0x60)&1u)&&half(take+0x46)==s->pending_damage_kind&&
-     ((s->pending_damage_kind==0x37&&!override_bank&&half(take+0x44)==0xf0&&
-       !residual&&take_power>0&&take_power<=INT32_MAX&&s->pending_damage==(int32_t)take_power)||
-      (s->pending_damage_kind==0x3d&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-       !residual&&s->pending_damage==(int32_t)w(take+0x4c))||
-      (s->pending_damage_kind==0x3e&&!override_bank&&half(take+0x44)==0xf0&&
-       (int32_t)residual==(int32_t)w(take+0x4c)/4&&
-       s->pending_damage==(int32_t)w(take+0x4c)-(int32_t)residual));
-   /* Original41B950/41B968 both pass37/3D intact through109A04.
+        ((s->pending_damage_kind == 0x37 && half(take + 0x44) == 0xf0 &&
+          (take_power == 40 || take_power == 80) && !residual &&
+          s->pending_damage == (int32_t)take_power) ||
+         (s->pending_damage_kind == 0x3e &&
+          ((half(take + 0x44) == 0xf0 && (take_power == 40 || take_power == 80 || take_power == 120)) ||
+           (half(take + 0x44) == 0x123 && take_power == 80)) &&
+          residual == take_power / 4u && s->pending_damage == (int32_t)(take_power - residual)));
+    const int r200_em0c =
+        registered_r200 && take_model->enemy_entry->request.dependency_kind == 0x20c && take_power > 0 &&
+        take_power <= INT32_MAX && (w(take + 0x60) & 1u) && half(take + 0x46) == s->pending_damage_kind &&
+        ((s->pending_damage_kind == 0x37 && !override_bank && half(take + 0x44) == 0xf0 && !residual &&
+          take_power > 0 && take_power <= INT32_MAX && s->pending_damage == (int32_t)take_power) ||
+         (s->pending_damage_kind == 0x3d && override_bank == UINT32_MAX && !half(take + 0x44) &&
+          !residual && s->pending_damage == (int32_t)w(take + 0x4c)) ||
+         (s->pending_damage_kind == 0x3e && !override_bank && half(take + 0x44) == 0xf0 &&
+          (int32_t)residual == (int32_t)w(take + 0x4c) / 4 &&
+          s->pending_damage == (int32_t)w(take + 0x4c) - (int32_t)residual));
+    /* Original41B950/41B968 both pass37/3D intact through109A04.
     * Default, EM1A and exchanged TXE producers share this published class;
     * current AI/timer/parameters may already differ from the retained Give.
     * The EMS owner authenticates the actual runtime/resource allocation. */
-   /* The R603 family publishes the scaled 2218 or DB0 Give.
+    /* The R603 family publishes the scaled 2218 or DB0 Give.
     * Both hit kinds are delivered intact by 109928. */
-   const int mixed_take =
-       registered_r200 && b->work->room == 0x603 && dependency >= 0x270 && dependency <= 0x274 &&
-       source_kind == take_model->enemy_entry->request.object_kind &&
-       source == &take_model->enemy_entry->object.view &&
-       gh_enemy_mixed_matches_runtime(&take_model->enemy_entry->request, b->work->room, dependency) &&
-       w(take + 0x60) == 3 && half(take + 0x46) == s->pending_damage_kind && take_power > 0 &&
-       take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power &&
-       ((s->pending_damage_kind == 0x38 && !override_bank && half(take + 0x44) == 0x112) ||
-        (s->pending_damage_kind == 0x37 && override_bank == 1 && half(take + 0x44) == 0x20));
-   int r200_default_take=0;
-   if(registered_r200&&override_bank==UINT32_MAX&&!half(take+0x44)&&
-      (w(take+0x60)&1u)&&half(take+0x46)==s->pending_damage_kind){
-     const uint32_t producer=take_model->enemy_entry->request.dependency_kind;
-     const uint32_t power=w(take+0x4c);
-     if(power>0&&power<=INT32_MAX){
-       const int light=s->pending_damage_kind==0x37||s->pending_damage_kind==0x3d;
-       const int heavy=producer==dependency&&(producer==0x202||
-         (!legacy_take_model))&&s->pending_damage_kind==0x3e;
-       const uint32_t retained=heavy?power/4u:0u;
-       r200_default_take=(light||heavy)&&residual==retained&&
-         s->pending_damage==(int32_t)(power-retained);
-     }
-   }
-   /* 21D8D0 and 21F9D8 publish CORE 111 from the R203 leader.
+    const int mixed_take =
+        registered_r200 && b->work->room == 0x603 && dependency >= 0x270 && dependency <= 0x274 &&
+        source_kind == take_model->enemy_entry->request.object_kind &&
+        source == &take_model->enemy_entry->object.view &&
+        gh_enemy_mixed_matches_runtime(&take_model->enemy_entry->request, b->work->room, dependency) &&
+        w(take + 0x60) == 3 && half(take + 0x46) == s->pending_damage_kind && take_power > 0 &&
+        take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power &&
+        ((s->pending_damage_kind == 0x38 && !override_bank && half(take + 0x44) == 0x112) ||
+         (s->pending_damage_kind == 0x37 && override_bank == 1 && half(take + 0x44) == 0x20));
+    int r200_default_take = 0;
+    if (registered_r200 && override_bank == UINT32_MAX && !half(take + 0x44) && (w(take + 0x60) & 1u) &&
+        half(take + 0x46) == s->pending_damage_kind) {
+      const uint32_t producer = take_model->enemy_entry->request.dependency_kind;
+      const uint32_t power = w(take + 0x4c);
+      if (power > 0 && power <= INT32_MAX) {
+        const int light = s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3d;
+        const int heavy = producer == dependency && (producer == 0x202 || (!legacy_take_model)) &&
+                          s->pending_damage_kind == 0x3e;
+        const uint32_t retained = heavy ? power / 4u : 0u;
+        r200_default_take =
+            (light || heavy) && residual == retained && s->pending_damage == (int32_t)(power - retained);
+      }
+    }
+    /* 21D8D0 and 21F9D8 publish CORE 111 from the R203 leader.
     * 260B30 has already scaled the power. 109928 retains a quarter
     * only for 3E. The producer can change clips before PL00 sees Take. */
-   gh_title_player_view *r702_weapon_receiver = NULL;
-   const int r702_weapon_take =
-       registered_r200 && take_model->motion_owner && gh_r702_armed_binding(&take_model->motion_owner->b) &&
-       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
-       b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r702_weapon_receiver) &&
-       r702_weapon_receiver == &b->player->view && !override_bank &&
-       (half(take + 0x44) == 0x111 || half(take + 0x44) == 0x140) && w(take + 0x60) == 3 &&
-       (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b) &&
-       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
-       !residual && s->pending_damage == (int32_t)take_power;
-   /* 21A538 commits the scaled Give from EM24, EM26 and EM4F. 109928 keeps no residual. */
-   /* EM76 MD2 and EM1D MD2 deliver the same original EM26 F0 Give37.
+    gh_title_player_view *r702_weapon_receiver = NULL;
+    const int r702_weapon_take =
+        registered_r200 && take_model->motion_owner &&
+        gh_r702_armed_binding(&take_model->motion_owner->b) &&
+        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r702_weapon_receiver) &&
+        r702_weapon_receiver == &b->player->view && !override_bank &&
+        (half(take + 0x44) == 0x111 || half(take + 0x44) == 0x140) && w(take + 0x60) == 3 &&
+        (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b) &&
+        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+        !residual && s->pending_damage == (int32_t)take_power;
+    /* 21A538 commits the scaled Give from EM24, EM26 and EM4F. 109928 keeps no residual. */
+    /* EM76 MD2 and EM1D MD2 deliver the same original EM26 F0 Give37.
     * The attack pair binds its model, resource, room, stamp and playback. */
-   const int em26 = registered_r200 && (source_kind == 0x21d || source_kind == 0x276) &&
-                    take_model->enemy_entry->request.object_kind == source_kind && dependency == 0x226 &&
-                    gh_r701_em26_attack_pair(take_model->motion_owner);
-   const gh_actor_motion *em4f =
-       registered_r200 && source_kind == 0x24f && gh_r805_em4f_attack_pair(take_model->motion_owner)
-           ? take_model->motion_owner
-           : NULL;
-   const int em11=registered_r200 && source_kind==0x211 && dependency==0x211 &&
-       gh_r605_em11_attack_pair(take_model->motion_owner);
-   const int em4f_combo = em4f && em4f->motion.offset == w(em4f->b.resource + 0x1f00);
-   int stage78_melee_take = 0;
-   if (registered_r200 && take_model->motion_owner &&
-       (em11 || em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
-        /*Original437150[224-202] ->21C2A4 is shared by R700's real
+    const int em26 = registered_r200 && (source_kind == 0x21d || source_kind == 0x276) &&
+                     take_model->enemy_entry->request.object_kind == source_kind && dependency == 0x226 &&
+                     gh_r701_em26_attack_pair(take_model->motion_owner);
+    const gh_actor_motion *em4f =
+        registered_r200 && source_kind == 0x24f && gh_r805_em4f_attack_pair(take_model->motion_owner)
+            ? take_model->motion_owner
+            : NULL;
+    const int em11 = registered_r200 && source_kind == 0x211 && dependency == 0x211 &&
+                     gh_r605_em11_attack_pair(take_model->motion_owner);
+    const int em4f_combo = em4f && em4f->motion.offset == w(em4f->b.resource + 0x1f00);
+    int stage78_melee_take = 0;
+    if (registered_r200 && take_model->motion_owner &&
+        (em11 || em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
+         /*Original437150[224-202] ->21C2A4 is shared by R700's real
          *EM76/MD1 tower guards. The already committed260B30 Take keeps its
          *scaled power; use the same37/CORE FF or no-cue consumer below.*/
-        (source_kind == 0x276 && dependency == 0x224 &&
-         gh_r700_em24_recovery_binding(&take_model->motion_owner->b) &&
-         !take_model->motion_owner->start_frame_bits && take_model->motion_owner->blend_frames == 10 &&
-         source->bytes[0x17c3] <= 1 && take_model->motion_owner->flags == 2u * source->bytes[0x17c3] &&
-         gh_actor_motion_matches_enemy_call(take_model->enemy_entry, take_model->motion_owner, 1, 1,
-                                            2u * source->bytes[0x17c3])) ||
-        /*R701's original EM1D/224 shares21C2A4,18C4/18D0 CORE FF
+         (source_kind == 0x276 && dependency == 0x224 &&
+          gh_r700_em24_recovery_binding(&take_model->motion_owner->b) &&
+          !take_model->motion_owner->start_frame_bits && take_model->motion_owner->blend_frames == 10 &&
+          source->bytes[0x17c3] <= 1 && take_model->motion_owner->flags == 2u * source->bytes[0x17c3] &&
+          gh_actor_motion_matches_enemy_call(take_model->enemy_entry, take_model->motion_owner, 1, 1,
+                                             2u * source->bytes[0x17c3])) ||
+         /*R701's original EM1D/224 shares21C2A4,18C4/18D0 CORE FF
          *and1610 no-cue Give37 with the R702 EM24 receiver below. */
-        (source_kind == 0x21d && dependency == 0x224 &&
-         take_model->enemy_entry->request.dependency_kind == 0x224 &&
-         gh_r701_em1d_binding(&take_model->motion_owner->b))) &&
-       source == &take_model->enemy_entry->object.view && source_move == 0x1500 &&
-       source->bytes[0x2f6] == 1 && b->take_object->state == b->init && b->take_object->group == 2 &&
-       !gh_hitarea_object_actor(b->take_object, &r702_weapon_receiver) &&
-       r702_weapon_receiver == &b->player->view && w(take + 0x60) == 3 &&
-       (s->pending_damage_kind == 0x37 || (em4f_combo && s->pending_damage_kind == 0x3d)) &&
-       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
-       !residual && s->pending_damage == (int32_t)take_power) {
-     const gh_actor_motion *motion = take_model->motion_owner;
-     const int hand = !override_bank && half(take + 0x44) == 0xff;
-     const uint8_t *raw = motion->b.resource;
-     const unsigned row = hand ? (source->bytes[0x2f7] ? 0x18d0u : 0x18c4u) : 0x1610u;
-     stage78_melee_take = em11 || em26 || em4f ? (!override_bank && half(take+0x44)==0xf0) :
-         (hand || (override_bank == UINT32_MAX && !half(take + 0x44))) &&
-         motion->motion.offset == w(raw + row) &&
-         (motion->sequence_offset == w(raw + row + 4) || motion->sequence_offset == w(raw + row + 8));
-   }
-   int r702_md2_take = 0;
-   gh_title_player_view *r702_md2_receiver = NULL;
-   /*MD4's20D shares21CD78 with20A. 260B30 already committed scaled
+         (source_kind == 0x21d && dependency == 0x224 &&
+          take_model->enemy_entry->request.dependency_kind == 0x224 &&
+          gh_r701_em1d_binding(&take_model->motion_owner->b))) &&
+        source == &take_model->enemy_entry->object.view && source_move == 0x1500 &&
+        source->bytes[0x2f6] == 1 && b->take_object->state == b->init && b->take_object->group == 2 &&
+        !gh_hitarea_object_actor(b->take_object, &r702_weapon_receiver) &&
+        r702_weapon_receiver == &b->player->view && w(take + 0x60) == 3 &&
+        (s->pending_damage_kind == 0x37 || (em4f_combo && s->pending_damage_kind == 0x3d)) &&
+        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+        !residual && s->pending_damage == (int32_t)take_power) {
+      const gh_actor_motion *motion = take_model->motion_owner;
+      const int hand = !override_bank && half(take + 0x44) == 0xff;
+      const uint8_t *raw = motion->b.resource;
+      const unsigned row = hand ? (source->bytes[0x2f7] ? 0x18d0u : 0x18c4u) : 0x1610u;
+      stage78_melee_take = em11 || em26 || em4f
+                               ? (!override_bank && half(take + 0x44) == 0xf0)
+                               : (hand || (override_bank == UINT32_MAX && !half(take + 0x44))) &&
+                                     motion->motion.offset == w(raw + row) &&
+                                     (motion->sequence_offset == w(raw + row + 4) ||
+                                      motion->sequence_offset == w(raw + row + 8));
+    }
+    int r702_md2_take = 0;
+    gh_title_player_view *r702_md2_receiver = NULL;
+    /*MD4's20D shares21CD78 with20A. 260B30 already committed scaled
     * power;109928 alone splits fall damage. The producer may leave15. */
-   if (registered_r200 && take_model->motion_owner && gh_r702_md2_binding(&take_model->motion_owner->b) &&
-       source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
-       b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r702_md2_receiver) &&
-       r702_md2_receiver == &b->player->view && w(take + 0x60) == 3 &&
-       half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX) {
-     for (unsigned i = 0; i < sizeof(em0a_classes) / sizeof(em0a_classes[0]); i++) {
-       const uint32_t kept = em0a_classes[i].split ? take_power / 4u : 0;
-       if (s->pending_damage_kind == em0a_classes[i].kind && override_bank == em0a_classes[i].bank &&
-           half(take + 0x44) == em0a_classes[i].cue && residual == kept &&
-           s->pending_damage == (int32_t)(take_power - kept))
-         r702_md2_take = 1;
-     }
-   }
-   /*21B660/21B354 and21B31C emit unsounded Give3E on the original
+    if (registered_r200 && take_model->motion_owner && gh_r702_md2_binding(&take_model->motion_owner->b) &&
+        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r702_md2_receiver) &&
+        r702_md2_receiver == &b->player->view && w(take + 0x60) == 3 &&
+        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX) {
+      for (unsigned i = 0; i < sizeof(em0a_classes) / sizeof(em0a_classes[0]); i++) {
+        const uint32_t kept = em0a_classes[i].split ? take_power / 4u : 0;
+        if (s->pending_damage_kind == em0a_classes[i].kind && override_bank == em0a_classes[i].bank &&
+            half(take + 0x44) == em0a_classes[i].cue && residual == kept &&
+            s->pending_damage == (int32_t)(take_power - kept))
+          r702_md2_take = 1;
+      }
+    }
+    /*21B660/21B354 and21B31C emit unsounded Give3E on the original
     *registered R701216/22A lender.109928/1099E0 split the committed
     *scaled power into immediate3/4 and residual1/4; never rescale it. */
-   gh_title_player_view *r701_em2a_receiver = NULL;
-   const gh_actor_motion *r701_em2a_motion = registered_r200 ? take_model->motion_owner : NULL;
-   const int r701_em2a_take =
-       r701_em2a_motion && source_kind == 0x21d && gh_r701_em1d_binding(&r701_em2a_motion->b) &&
-       (dependency == 0x216 || dependency == 0x22a) && source_move == 0x1500 && source->bytes[0x2f6] == 1 &&
-       !source->bytes[0x2f7] && source == &take_model->enemy_entry->object.view &&
-       gh_actor_motion_matches_enemy_call(take_model->enemy_entry, r701_em2a_motion, 2, 1, 0) &&
-       r701_em2a_motion->blend_frames == 10 &&
-       (gh_r702_pair(&r701_em2a_motion->b, r701_em2a_motion->motion.offset,
-                     r701_em2a_motion->sequence_offset, 0x69c) ||
-        (dependency == 0x216 && gh_r702_pair(&r701_em2a_motion->b, r701_em2a_motion->motion.offset,
-                                             r701_em2a_motion->sequence_offset, 0x6b0))) &&
-       b->take_object->state == b->init && b->take_object->group == 2 &&
-       !gh_hitarea_object_actor(b->take_object, &r701_em2a_receiver) &&
-       r701_em2a_receiver == &b->player->view && override_bank == UINT32_MAX && !half(take + 0x44) &&
-       w(take + 0x60) == 3 && s->pending_damage_kind == 0x3e && half(take + 0x46) == 0x3e &&
-       take_power > 0 && take_power <= INT32_MAX && residual == take_power / 4u &&
-       s->pending_damage == (int32_t)(take_power - residual);
-   const uint32_t em0b_residual=(s->pending_damage_kind==0x3e||(dependency==0x21c&&s->pending_damage_kind==0x45))?take_power/4u:0;
-   gh_title_player_view *em0b_receiver=NULL;
-   /* 220788/2207A8 publish EM1C's Give3D/3E with CORE F5.
+    gh_title_player_view *r701_em2a_receiver = NULL;
+    const gh_actor_motion *r701_em2a_motion = registered_r200 ? take_model->motion_owner : NULL;
+    const int r701_em2a_take =
+        r701_em2a_motion && source_kind == 0x21d && gh_r701_em1d_binding(&r701_em2a_motion->b) &&
+        (dependency == 0x216 || dependency == 0x22a) && source_move == 0x1500 &&
+        source->bytes[0x2f6] == 1 && !source->bytes[0x2f7] &&
+        source == &take_model->enemy_entry->object.view &&
+        gh_actor_motion_matches_enemy_call(take_model->enemy_entry, r701_em2a_motion, 2, 1, 0) &&
+        r701_em2a_motion->blend_frames == 10 &&
+        (gh_r702_pair(&r701_em2a_motion->b, r701_em2a_motion->motion.offset,
+                      r701_em2a_motion->sequence_offset, 0x69c) ||
+         (dependency == 0x216 && gh_r702_pair(&r701_em2a_motion->b, r701_em2a_motion->motion.offset,
+                                              r701_em2a_motion->sequence_offset, 0x6b0))) &&
+        b->take_object->state == b->init && b->take_object->group == 2 &&
+        !gh_hitarea_object_actor(b->take_object, &r701_em2a_receiver) &&
+        r701_em2a_receiver == &b->player->view && override_bank == UINT32_MAX && !half(take + 0x44) &&
+        w(take + 0x60) == 3 && s->pending_damage_kind == 0x3e && half(take + 0x46) == 0x3e &&
+        take_power > 0 && take_power <= INT32_MAX && residual == take_power / 4u &&
+        s->pending_damage == (int32_t)(take_power - residual);
+    const uint32_t em0b_residual =
+        (s->pending_damage_kind == 0x3e || (dependency == 0x21c && s->pending_damage_kind == 0x45))
+            ? take_power / 4u
+            : 0;
+    gh_title_player_view *em0b_receiver = NULL;
+    /* 220788/2207A8 publish EM1C's Give3D/3E with CORE F5.
     * Share the already scaled, retained Take path with EM0B CORE111;
     * the producer may change C1 before this receiver consumes its hit. */
-   /* 229268 issues a zero-power 4C guard break. Verify its actual
+    /* 229268 issues a zero-power 4C guard break. Verify its actual
     * attacker and the player's retained contact before using the
     * ordinary 109A10 zero-power and 41BAF0 reaction paths. */
-   const gh_actor_motion *guard_motion = registered_r200 ? take_model->motion_owner : NULL;
-   const int em08_guard =
-       b->work->room == 0x203 && source_kind == 0x206 && dependency == 0x208 && stamp == 1 &&
-       source->size >= 0x1882 && w(source->bytes + 0x2f4) == 0x12d00 && guard_motion &&
-       guard_motion->b.model == take_model && gh_actor_motion_r203_em08_binding(&guard_motion->b) &&
-       source == &take_model->enemy_entry->object.view &&
-       gh_actor_motion_matches_enemy_call(take_model->enemy_entry, guard_motion, 2, 1, 0) &&
-       !guard_motion->start_frame_bits && !guard_motion->flags && guard_motion->blend_frames == 10 &&
-       guard_motion->motion.offset == w(guard_motion->b.resource + 0x1e7c) &&
-       guard_motion->sequence_offset == w(guard_motion->b.resource + 0x1e80) &&
-       w(source->bytes + 0x1870) == 0x10 && !w(source->bytes + 0x1874) &&
-       w(source->bytes + 0x1878) == 0x4c && w(source->bytes + 0x187c) == UINT32_MAX &&
-       !half(source->bytes + 0x1880) && b->take_object->state == b->init &&
-       !gh_hitarea_object_actor(b->take_object, &em0b_receiver) && em0b_receiver == &b->player->view &&
-       override_bank == UINT32_MAX && !half(take + 0x44) && w(take + 0x60) == 3 &&
-       s->pending_damage_kind == 0x4c && half(take + 0x46) == 0x4c && !take_power && !residual &&
-       !s->pending_damage;
-   const int r203_melee =
-       em08_guard ||
-       (registered_r200 && take_model->enemy_entry->request.dependency_kind == dependency &&
-        take_model->enemy_entry->request.object_kind == source_kind &&
-        ((b->work->room == 0x203 && source_kind == 0x206 &&
-          gh_enemy_stage2_is_cem00_entry(&take_model->enemy_entry->request, b->work->room)) ||
-         (b->work->room == 0x803 && source_kind == 0x244 && dependency == 0x21c && stamp == 2 &&
-          gh_enemy_mixed_matches_runtime(&take_model->enemy_entry->request, 0x803, dependency))) &&
-        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+    const gh_actor_motion *guard_motion = registered_r200 ? take_model->motion_owner : NULL;
+    const int em08_guard =
+        b->work->room == 0x203 && source_kind == 0x206 && dependency == 0x208 && stamp == 1 &&
+        source->size >= 0x1882 && w(source->bytes + 0x2f4) == 0x12d00 && guard_motion &&
+        guard_motion->b.model == take_model && gh_actor_motion_r203_em08_binding(&guard_motion->b) &&
+        source == &take_model->enemy_entry->object.view &&
+        gh_actor_motion_matches_enemy_call(take_model->enemy_entry, guard_motion, 2, 1, 0) &&
+        !guard_motion->start_frame_bits && !guard_motion->flags && guard_motion->blend_frames == 10 &&
+        guard_motion->motion.offset == w(guard_motion->b.resource + 0x1e7c) &&
+        guard_motion->sequence_offset == w(guard_motion->b.resource + 0x1e80) &&
+        w(source->bytes + 0x1870) == 0x10 && !w(source->bytes + 0x1874) &&
+        w(source->bytes + 0x1878) == 0x4c && w(source->bytes + 0x187c) == UINT32_MAX &&
+        !half(source->bytes + 0x1880) && b->take_object->state == b->init &&
         !gh_hitarea_object_actor(b->take_object, &em0b_receiver) && em0b_receiver == &b->player->view &&
-        !override_bank && w(take + 0x60) == 3 &&
-        ((!stamp && dependency == 0x20b && half(take + 0x44) == 0x111 &&
-          (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3c ||
-           s->pending_damage_kind == 0x3e)) ||
-         (stamp == 2 && dependency == 0x21c && half(take + 0x44) == 0xf5 &&
-          (s->pending_damage_kind == 0x3d || s->pending_damage_kind == 0x3e ||
-           s->pending_damage_kind == 0x45))) &&
-        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
-        residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual));
-   if (!r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
-       source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere && !registered_em20_take &&
-       !devil_melee && !devil_combo && !em50_strike && !r200_short && !r200_em0c && !r200_default_take &&
-       !mixed_take && !em1f_take && !em79_take && !r704_take) {
+        override_bank == UINT32_MAX && !half(take + 0x44) && w(take + 0x60) == 3 &&
+        s->pending_damage_kind == 0x4c && half(take + 0x46) == 0x4c && !take_power && !residual &&
+        !s->pending_damage;
+    const int r203_melee =
+        em08_guard ||
+        (registered_r200 && take_model->enemy_entry->request.dependency_kind == dependency &&
+         take_model->enemy_entry->request.object_kind == source_kind &&
+         ((b->work->room == 0x203 && source_kind == 0x206 &&
+           gh_enemy_stage2_is_cem00_entry(&take_model->enemy_entry->request, b->work->room)) ||
+          (b->work->room == 0x803 && source_kind == 0x244 && dependency == 0x21c && stamp == 2 &&
+           gh_enemy_mixed_matches_runtime(&take_model->enemy_entry->request, 0x803, dependency))) &&
+         source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+         !gh_hitarea_object_actor(b->take_object, &em0b_receiver) && em0b_receiver == &b->player->view &&
+         !override_bank && w(take + 0x60) == 3 &&
+         ((!stamp && dependency == 0x20b && half(take + 0x44) == 0x111 &&
+           (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3c ||
+            s->pending_damage_kind == 0x3e)) ||
+          (stamp == 2 && dependency == 0x21c && half(take + 0x44) == 0xf5 &&
+           (s->pending_damage_kind == 0x3d || s->pending_damage_kind == 0x3e ||
+            s->pending_damage_kind == 0x45))) &&
+         half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+         residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual));
+    if (!r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
+        source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
+        !registered_em20_take && !devil_melee && !devil_combo && !em50_strike && !r200_short &&
+        !r200_em0c && !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take) {
 #ifdef GH_NATIVE_STARTUP_QA
     fprintf(stderr,"QA_PLAYER_TAKE_REJECT {\"pc\":\"0012C0F8\",\"room\":%u,\"stamp\":%u,"
         "\"source_kind\":%u,\"dependency\":%u,\"source_move\":%u,\"phase\":%u,"

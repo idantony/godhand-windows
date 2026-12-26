@@ -336,7 +336,9 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
 /* 436120[276-205] -> 21508C leaves duration zero and speed one. */
 static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (s->pending_ai_pc != 0x214de0 || half(p + 0x2f4) != 0xa00 || p[0x2f7] != 1 || p[0x17c3] > 1 ||
+  /* 21508C selects 22B4/22B8 without changing the initial zero
+   * duration. Both variants at 2151E8 therefore start at sample zero. */
+  if (s->pending_ai_pc != 0x214de0 || half(p + 0x2f4) != 0xa00 || p[0x2f7] > 1 || p[0x17c3] > 1 ||
       !r700_native_boss_combat_owner(s, p))
     return 0;
   if (!p[0x2f6]) {

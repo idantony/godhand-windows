@@ -249,7 +249,8 @@ static inline int gh_r701_walk_parameters(const gh_actor_motion_bindings *b, siz
 static inline int gh_r802_step_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
-  if ((!gh_r802_take19_binding(b) && !gh_r700_wave_walk_binding(b) &&
+  /* 2149E4 selects the MD1 pair 1584/158C for R700 dependency 224. */
+  if ((!gh_r802_take19_binding(b) && !gh_r700_em24_recovery_binding(b) && !gh_r700_wave_walk_binding(b) &&
        !gh_r600_reinforcement_binding(b)) || start || blend != 10)
     return 0;
   const uint8_t *p = b->model->root.bytes;

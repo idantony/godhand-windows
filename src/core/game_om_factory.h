@@ -103,6 +103,7 @@ int gh_om_r700_reward_casket(const gh_om_object *);
 int gh_om_r704_37e_resource(const gh_om_object *);
 int gh_om_r506_37a_resource(const gh_om_object *);
 int gh_om_ev7b_36e_view(const gh_object_view *);
+int gh_om_r700_36a_resource(const gh_om_object *);
 int gh_om_ev7b_36e_resource(const gh_om_object *);
 gh_scene_placement_status gh_om_ev7b_36e_abort_prefix(gh_om_factory *,gh_om_object *);
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind);

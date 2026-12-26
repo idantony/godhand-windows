@@ -22,6 +22,26 @@ static inline int gh_r700_em0d25_owner(const gh_actor_motion_bindings *b)
          p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == 7 &&
          p[0x1651] == e->request.entry_number;
 }
+/*2276B0's five actually issued calls survive selector publication in
+ *the shared209B28 tail. This receipt does not authorize a new C1 call. */
+static inline unsigned gh_r700_em0d25_issued_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_r700_em0d25_owner(&m->b) || !m->b.model || m->b.model->motion_owner != m || !m->bound ||
+      !m->complete || !m->sequence_valid || m->start_frame_bits || (m->flags & ~2u) ||
+      m->motion.bytes != m->b.resource || m->motion.size != m->b.resource_bytes ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, m->flags, 1, 0))
+    return 0;
+  static const struct {
+    uint16_t row;
+    uint8_t blend, frames;
+  } calls[] = {{0x1f10, 10, 44}, {0x1f18, 3, 39}, {0x1f2c, 10, 61}, {0x1f24, 10, 40}, {0x1f34, 3, 54}};
+  for (unsigned i = 0; i < sizeof(calls) / sizeof(*calls); i++)
+    if (m->blend_frames == calls[i].blend && m->motion.frames == calls[i].frames &&
+        m->motion.offset == gh_r702_word(m->b.resource + calls[i].row) &&
+        m->sequence_offset == gh_r702_word(m->b.resource + calls[i].row + 4))
+      return calls[i].row;
+  return 0;
+}
 static inline int gh_r700_em0d25_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                             uint32_t start, unsigned blend, uint16_t flags)
 {

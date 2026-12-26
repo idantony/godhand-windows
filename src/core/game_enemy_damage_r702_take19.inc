@@ -948,6 +948,16 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
   /* The same issued MD2 chase C1 is valid in either translation direction. */
   if (gh_r702_back_chase_pair(m, p))
     return 1;
+  /*214D10's original262AA8 may publish the reverse44 selector while
+   *the same live sidestep84C/854 still owns its next Take. The44 handler
+   *has not installed its own8FC clip yet; retain both real side variants. */
+  if (gh_r702_md2_binding(&m->b) && word(p + 0x2f4) == 0x4400u && m->blend_frames == 10 &&
+      (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
+       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x854)) &&
+      !m->step_stage && !m->sequence_stage && !m->sequence_pending && m->motion.frames &&
+      isfinite(m->sequence_time) && m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
+      !memcmp(p + 0x41c, &m->sequence_time, 4))
+    return 1;
   /*214D10 can publish idle at the exact original84C/854 wrap before
    *the pending registered Take is consumed. Preserve the completed sample. */
   if (gh_r702_md2_binding(&m->b) && !word(p + 0x2f4) && m->blend_frames == 10 &&
