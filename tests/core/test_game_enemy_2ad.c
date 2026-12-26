@@ -498,13 +498,32 @@ int main(int argc,char **argv){
       gh_effect_emad_emitter_is_bound(effects,&v)&&(word(v.payload+0x114)&0x800000u)&&
       !memcmp(v.payload+0x40,expected_position[i],12));
  }
- /* Keep the independent State5 companion-retirement coverage. */
+ /* The room-exit handoff keeps the three D7 records until cleanup,
+  * without retaining the model, actor or original bank storage. */
+ gh_effect_emitter_view previous_d7[3];
+ for(unsigned i=0;i<3;i++)
+    C(!gh_effect_create_emitter_at(effects,i,&previous_d7[i])&&
+      !previous_d7[i].cleanup_only&&previous_d7[i].record.size==0x2f0);
  C(!gh_effect_create_quiesce_actor_room_exit(effects,&entry.object.view));
  C(!gh_effect_create_quiesce_actor_room_exit(effects,&entry.object.view));
  int borrowed=1;
  C(!gh_effect_create_actor_has_live_refs(effects,&entry.object.view,&borrowed)&&!borrowed);
  C(!gh_effect_create_source_has_live_refs(effects,effect.bytes,effect.size,&borrowed)&&!borrowed);
- C(gh_effect_create_emitter_at(effects,0,&retained)==GH_EFFECT_UNSUPPORTED);
+ for(unsigned i=0;i<3;i++){
+    const gh_effect_emitter_view *old=&previous_d7[i];
+    C(!gh_effect_create_emitter_at(effects,i,&retained)&&retained.cleanup_only&&retained.initialized);
+    C(retained.serial==old->serial&&retained.payload==old->payload&&retained.payload_size==0x260);
+    C(!retained.actor&&!retained.model&&!retained.part&&retained.first_esp_child==-1);
+    C(retained.record.bytes&&retained.record.bytes!=old->record.bytes&&
+      retained.record.size==old->record.size&&!memcmp(retained.record.bytes,old->record.bytes,old->record.size));
+    C(!gh_effect_emad_emitter_is_bound(effects,&retained));
+    uint8_t *flags=emit+i*0x260+0x117;
+    C(*flags&0x40);
+    *flags^=0x40;
+    C(gh_effect_create_emitter_at(effects,i,&retained)==GH_EFFECT_UNSUPPORTED);
+    *flags^=0x40;
+    C(!gh_effect_create_emitter_at(effects,i,&retained)&&retained.cleanup_only&&retained.serial==old->serial);
+ }
  C(word(emit+0x26000)==0xe0000000u&&word(esp+0x100000)==0xf8000000u);
 
  C(gh_game_effects_register_2ad_00305758(effects,effect)==GH_EFFECT_UNSUPPORTED);

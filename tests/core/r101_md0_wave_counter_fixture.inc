@@ -1350,8 +1350,9 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
  gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
  publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,12,give,&take,matrices,&lb,pause);
  enemy->hitareas.units[0]=take;
- /* Real MD3 MOT/SEQ pairs, both hands. 22B358 binds with T1=0,
-  * then samples in the same frame. Pausing before the sample must not
+ /* Real MD3 MOT/SEQ pairs, both hands. 22B410 sets raw T1=0;
+  * 2A85B0 calls 2A84A8 and sets the typed release_previous flag.
+  * It then samples in the same frame. Pausing before the sample must not
   * repeat steering. A bad held handle must not advance the clip twice. */
  const float *rate=enemy->b.canonical_rate;
  for(unsigned phase=0;phase<=4;phase+=2)for(unsigned mirror=0;mirror<2;mirror++){
@@ -1372,7 +1373,9 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
    if(held.frontier!=0x157c18)fprintf(stderr,"MD3_HELD phase%u mirror%u pc%X rc%d stage%u\n",
      phase,mirror,held.frontier,rc,held.substate67_stage);
    C(rc&&held.frontier==0x157c18&&p[0x2f6]==phase+1&&p[0x186a]==2&&word(p+0x5fc)==!!phase);
-   C(m->original_call.complete&&!m->original_call.release_previous&&m->flags==2*mirror&&
+   C(m->original_call.complete&&m->original_call.release_previous&&
+     held.substate67_motion.complete&&held.substate67_motion.release_previous&&
+     !m->start_frame_bits&&m->flags==2*mirror&&
      m->motion.offset==word(r.bytes+at)&&m->sequence_offset==word(r.bytes+at+4)&&m->blend_frames==3);
    C(word(p+0x16dc)==100&&word(p+0x16e0)==150&&(word(p+0x16d4)&0x400)&&
      !!(word(p+0x16d0)&0x400)==!!phase&&!memcmp(&init->random,&before,sizeof(before)));
@@ -1381,10 +1384,15 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
   }
   enemy->b.canonical_rate=rate;
   gh_enemy202_move stale={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x22b358};
-  m->original_call.release_previous=1;
-  C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elf_bytes)&&stale.frontier==0x22b430&&
-    word(p+0x104)==yaw&&!memcmp(&init->random,&before,sizeof(before)));
+  /* Keep the negative: a forged non-releasing receipt cannot resume the
+   * released C1. Repeated rejection must not steer, sample or consume MT. */
+  const uint32_t rejected_sample=word(p+0x430),rejected_phase=p[0x2f6];
   m->original_call.release_previous=0;
+  for(unsigned reject_retry=0;reject_retry<2;reject_retry++)
+   C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elf_bytes)&&stale.frontier==0x22b430&&
+     word(p+0x104)==yaw&&word(p+0x430)==rejected_sample&&p[0x2f6]==rejected_phase&&
+     !memcmp(&init->random,&before,sizeof(before)));
+  m->original_call.release_previous=1;
   put(p+0x6e4+4*mirror,0x80000001u);
   memcpy(p+0x618,&(float){phase==2?(mirror?2.25f:2.f):(mirror?6.25f:7.f)},4);
   const unsigned next=phase==0?1:mirror?phase+1:phase==2?4:2;
@@ -1457,13 +1465,13 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
   {0xefc,0x701,5,1,0,4},     {0xd18,0,10,1,13,0},
   {0xd10,0x1001300,10,0,13,0}, {0xd30,0x800,5,1,37,0},
   {0xd28,0x800,5,1,37,0},     {0xd48,0x1000800,5,1,13,0},
-  {0xdc4,0x3400,3,0,37,0},     {0xdd0,0x1003400,3,0,37,0},
+  {0xdc4,0x3400,3,1,37,0},     {0xdd0,0x1003400,3,1,37,0},
   {0x103c,0x26300,3,0,37,0}, {0xd10,0x1300,10,0,25,0},
   {0xd08,0x1000a00,3,1,13,0},         {0x1044,0x46300,3,0,37,0},
   {0xfec,0x4b00,10,1,37,0x900}, {0xfec,0x4b00,10,1,25,0x900},
   {0xfec,0x4b00,10,1,37,0x920},
   {0xf64,0x102,5,1,0,8},     {0xf6c,0x102,5,1,0,0x208},
-  {0xde4,0x23600,3,0,13,0},   {0xdec,0x43600,3,0,13,0}, {0x103c,0x26300,3,0,13,0},
+  {0xde4,0x23600,3,1,13,0},   {0xdec,0x43600,3,1,13,0}, {0x103c,0x26300,3,0,13,0},
  };
  for(unsigned k=0;k<sizeof(clips)/sizeof(*clips);k++)for(unsigned mirror=0;mirror<2;mirror++){
   const unsigned at=clips[k].row,hp=clips[k].hp;

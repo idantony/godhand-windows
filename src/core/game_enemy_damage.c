@@ -5088,13 +5088,15 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
  }
  /* The long throw selects DC4+8 at rank five. 239B88 uses
   * 1044 in phase five before switching to 104C. */
+ /* 22AE20 raw t1=0 releases the previous C1 through 2A84A8. */
  if((post||action==0x13400)&&status==0x08000000&&
-    md3_throw_hands(e,p,m)&&registered_reaction_call(e,m,2,0)&&
+    md3_throw_hands(e,p,m)&&registered_reaction_call(e,m,2,1)&&
     arena_motion_sample_pair(m,p,0xdc4,0xdcc,3,mirror,2,0))return 1;
  /* The held approach and lunge can be interrupted before either
   * distance/timeout test advances the phase. */
+ /* The held36 phase calls use the same raw t1=0 release contract. */
  if(status==0x08000000&&(post||behavior==0x24200402)&&
-    md3_throw_hands(e,p,m)&&registered_reaction_call(e,m,2,0)&&
+    md3_throw_hands(e,p,m)&&registered_reaction_call(e,m,2,1)&&
     (((post||action==0x33600)&&m->motion.frames==25&&arena_motion_sample_flags(m,p,0xde4,3,mirror,0,0))||
      ((post||action==0x53600)&&m->motion.frames==33&&arena_motion_sample_flags(m,p,0xdec,3,mirror,0,0))))return 1;
  if((post||action==0x36300||action==0x46300)&&status==0x08000000&&
@@ -5106,7 +5108,7 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
  /* 22AD10 returns to idle before the next bind. Its completed
   * close throw still owns DD0/DD4 after both objects were released. */
  if((post||!action)&&p[0x436]&&word(p+0x16d4)==0x08000000&&
-    !word(p+0x6e4)&&!word(p+0x6e8)&&registered_reaction_call(e,m,2,0)&&
+    !word(p+0x6e4)&&!word(p+0x6e8)&&registered_reaction_call(e,m,2,1)&&
     arena_motion_sample_flags(m,p,0xdd0,3,mirror,2,0))return 1;
  /* A later published PL00 contact can interrupt the first recoil.
   * 24DB6C changes only the reaction phase before the rear C1 call. */
