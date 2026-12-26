@@ -6574,7 +6574,7 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
            m->sequence_offset == word(m->b.resource + 0x2370) && m->blend_frames == 2 && m->flags == 0x40);
  }
  /* R801 A9 uses its own 3D3C motion/sequence before taking a punch. */
- if(b->dependency==0x26a&&!gh_late_wait_pair(m,b->dependency))return state==0x1a900u||state==0x3a900u;
+ if(b->dependency==0x26a)return gh_em6a_square_action(m,state);
  /* R806 returns to its own 25AC idle after the phase change. */
  if(b->dependency==0x256){
   /*First phase remains genuinely6B; let the original Take/debit and

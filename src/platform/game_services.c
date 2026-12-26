@@ -17758,6 +17758,7 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
         (gh_om410_r801_break_factory(model)==&s->om_factory ||
          gh_om42e_r703_break_factory(model)==&s->om_factory))&&
       !gh_om_r700_36a_effect_request(model,call)&&!gh_om_r700_373_effect_request(model,call)&&
+      !gh_om3be_em56_effect_request(model,call)&&
       !gh_om_r202_dagger_impact_request(model,call)&&!gh_om3be_r704_impact_request(model,call)&&!heavy_hit_effect_request(s,model,call)))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
@@ -18511,7 +18512,7 @@ static int registered_prop_drop_owner(const gh_game_services *s,const gh_om_box_
 
 static int registered_om410_configured_drop(const gh_game_services*s,const gh_om_box_item_drop*d,const gh_title_player_view*source)
 {
- if(!s->om_frames||s->b.work->room!=0x801)return 0;
+ if(!s->om_frames||(s->b.work->room!=0x801&&s->b.work->room!=0x806))return 0;
  for(size_t i=0;i<s->om_frames_capacity;i++){
   const gh_om_frame_state*frame=s->om_frames+i;
   if(&frame->box_item_drop==d)return frame->factory==&s->om_factory&&gh_om410_r801_configured_drop_owner(frame,d,source);

@@ -1,10 +1,14 @@
 int gh_enemy_r801_a9_source(const gh_actor_model*m,const gh_effect_create_call*c,const gh_effect_create_request*q)
 {
  const uint8_t*r=gh_r801_a9_record(m);const gh_enemy202_move*s=m&&m->enemy_entry?m->enemy_entry->reaction_move:NULL;
- return r&&s&&s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
-  s->runtime.entry==m->enemy_entry&&s->runtime.motion==m->motion_owner&&(s->pending_ai_pc==0x24ae50||s->pending_ai_pc==0x24a768||s->pending_ai_pc==0x249ef8||s->pending_ai_pc==0x24b3d0)&&
-  c==&s->death_effect_create&&!s->death_effect_cursor&&q&&q->actor==&m->enemy_entry->object.view&&
-  q->bank==r[7]&&q->index==r[8]&&!q->mode&&q->selector==-1;
+ return r && s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+        s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry == m->enemy_entry &&
+        s->runtime.motion == m->motion_owner &&
+        (s->pending_ai_pc == 0x24ae50 || s->pending_ai_pc == 0x24a768 || s->pending_ai_pc == 0x249ef8 ||
+         s->pending_ai_pc == 0x24b3d0 || s->pending_ai_pc == 0x24abc0) &&
+        c == &s->death_effect_create && !s->death_effect_cursor && q &&
+        q->actor == &m->enemy_entry->object.view && q->bank == r[7] && q->index == r[8] && !q->mode &&
+        q->selector == -1;
 }
 static gh_actor_motion_status advance_r801_a9_effect(gh_enemy202_move*s)
 {

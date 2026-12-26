@@ -337,6 +337,16 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
  return off>=32&&off<=n-seq&&count<=(n-seq-off)/8&&
   !gh_actor_sequence_interval_mask(r+seq+off,count,m->sequence_time,m->sequence_window);
 }
+/* Both 20A178 and its stun consumer authenticate the same unpaired
+ * action. 20F2A8 retains the issued A9 as well as either waiting clip. */
+static inline int gh_em6a_square_action(const gh_actor_motion *m, unsigned state)
+{
+  if (gh_late_wait_pair(m, 0x26a))
+    return state == 0x16b00u || state == 0x16c00u;
+  return (state == 0x1a900u || state == 0x3a900u) && m->b.resource_bytes >= 0x3d44 &&
+         m->motion.offset == gh_late_take_word(m->b.resource + 0x3d3c) &&
+         m->sequence_offset == gh_late_take_word(m->b.resource + 0x3d40);
+}
 static inline int gh_late_square_post(const gh_actor_motion*m)
 {
  if(!gh_late_square_call(m))return 0;const uint8_t*p=m->b.model->root.bytes;
@@ -362,14 +372,13 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
           !gh_late_take_half(p + 0x17c8);
  }
  /* EM6A's unpaired Give07 leaf20F244/20F2A8 returns with its own
-  * wait C1 and action intact. The already validated immutable call,
+  * C1 and action intact. The already validated immutable call,
   * exact paid3 debit and native profile remain mandatory; do not
   * manufacture the generic0001 reaction that this leaf never writes. */
  if (gh_late_take_word(p + 0x564) == 0x26a && hp && before && before <= gh_late_take_half(p + 0x548) &&
      power == 3 && hp == (before > power ? before - power : 0) && !gh_late_take_word(p + 0x748)) {
    const unsigned state = gh_late_take_word(p + 0x2f4);
-   if ((state == 0x16b00u || state == 0x16c00u) && gh_late_wait_pair(m, 0x26a))
-     return 1;
+   return gh_em6a_square_action(m,state);
  }
  return before && before <= gh_late_take_half(p + 0x548) && power == 3 &&
         hp == (before > power ? before - power : 0) &&

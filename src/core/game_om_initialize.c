@@ -641,6 +641,28 @@ gh_scene_placement_status gh_om3be_launch_r704_001bb548(gh_om3be_state *s, const
   return gh_om3be_launch_001bb548(s, &e->object.view, origin, velocity, heat, 17, effects);
 }
 
+const gh_om_object *gh_om3be_em56_registered_owner(const gh_actor_model *m, const gh_om_factory **factory)
+{
+  if (factory)
+    *factory = NULL;
+  const gh_om_factory *f = NULL;
+  const gh_om_object *o = registered_3be_model(m, &f);
+  if (!o)
+    return NULL;
+  const gh_om3be_state *s = (const gh_om3be_state *)o->initialization;
+  const gh_object_view *r = &s->r406_resource;
+  /* A released shot outlives the firing motion. The launch pins the
+     * shooter's resource and object identity before 1BB548 changes stage. */
+  if (!s->r406_issued || !s->r406_shooter || s->shooter != &s->r406_shooter->object.view || s->stage != 9 ||
+      !m->work || (m->work->room != 0x406 && m->work->room != 0x806) || w(o->view.bytes + 0x610) != 24 ||
+      !r->source.owner || r->kind != 0x256 || !r->file_extent_known ||
+      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
+    return NULL;
+  if (factory)
+    *factory = f;
+  return o;
+}
+
 int gh_om3be_r406_launch_source(const gh_enemy_entry*e)
 {
  const gh_actor_motion*m=e?e->initialize.model.model.motion_owner:NULL;
@@ -673,7 +695,7 @@ const gh_om_object*gh_om3be_r801_registered_owner(const gh_actor_model*m,const g
  const gh_object_view*r=&s->r801_resource;
  /* The issuing actor may have changed action. Never reread its AI or C1. */
  const unsigned kind=s->r801_issued_type;
- if((kind!=40&&kind!=39&&kind!=31&&kind!=36&&kind!=37&&kind!=38)||s->stage!=9||m->work->room!=0x801||w(p+0x610)!=kind||
+ if((kind!=40&&kind!=39&&kind!=31&&kind!=33&&kind!=34&&kind!=36&&kind!=37&&kind!=38)||s->stage!=9||m->work->room!=0x801||w(p+0x610)!=kind||
     s->shooter!= (s->r801_shooter?&s->r801_shooter->object.view:NULL)||!s->shooter||
     !r->source.owner||r->kind!=0x26a||!r->file_extent_known||
     gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)||
@@ -686,18 +708,33 @@ const gh_om_object*gh_om3be_r801_registered_owner(const gh_actor_model*m,const g
 #include "game_actor_motion_r801_a6.h"
 #include "game_actor_motion_r801_a3.h"
 #include "game_actor_motion_r801_aaab.h"
+#include "game_actor_motion_r801_a8.h"
 gh_scene_placement_status gh_om3be_launch_r801_001bb548(gh_om3be_state*s,const gh_enemy_entry*e,
  const float origin[3],const float velocity[3],unsigned heat,unsigned type,const gh_effect_create_bindings*effects)
 {
- if(!s||!e||!origin||!velocity||!effects||s->stage<6||s->stage>9||
-    (type==40?!gh_r801_projectile_source(e):type==36?!gh_r801_a3_source(e):(type==37||type==38)?(!gh_r801_aaab_source(e)||gh_r801_aaab_row(e->initialize.model.model.motion_owner)!=(type==38?0x3da4u:0x3db0u)):((type!=31&&type!=39)||!gh_r801_a6_source(e)))||
-    velocity[1]||(type!=31&&(velocity[0]||velocity[2]))||
-    s->common.model.work!=e->b.work||s->common.model.pools!=e->b.pools||
-    registered_3be_model(&s->common.model,NULL)!=s->common.object)return GH_PLACE_ARGUMENT;
- if(!s->r801_issued_type){if(s->stage!=6)return GH_PLACE_ARGUMENT;s->r801_shooter=e;s->r801_resource=e->resource;s->r801_issued_type=(uint8_t)type;}
- else if(s->r801_issued_type!=type||s->r801_shooter!=e||!s->r801_resource.source.owner||
-    gh_game_objects_validate_source(s->r801_resource.source.owner,&s->r801_resource.source,s->r801_resource.bytes,s->r801_resource.file_extent))return GH_PLACE_ARGUMENT;
- return gh_om3be_launch_001bb548(s,&e->object.view,origin,velocity,heat,type,effects);
+  if (!s || !e || !origin || !velocity || !effects || s->stage < 6 || s->stage > 9 ||
+      (type == 40                   ? !gh_r801_projectile_source(e)
+       : (type == 33 || type == 34) ? !gh_r801_a8_side_source(e, type - 33)
+       : type == 36                 ? !gh_r801_a3_source(e)
+       : (type == 37 || type == 38)
+           ? (!gh_r801_aaab_source(e) ||
+              gh_r801_aaab_row(e->initialize.model.model.motion_owner) != (type == 38 ? 0x3da4u : 0x3db0u))
+           : ((type != 31 && type != 39) || !gh_r801_a6_source(e))) ||
+      velocity[1] || (type != 31 && (velocity[0] || velocity[2])) || s->common.model.work != e->b.work ||
+      s->common.model.pools != e->b.pools ||
+      registered_3be_model(&s->common.model, NULL) != s->common.object)
+    return GH_PLACE_ARGUMENT;
+  if (!s->r801_issued_type) {
+    if (s->stage != 6)
+      return GH_PLACE_ARGUMENT;
+    s->r801_shooter = e;
+    s->r801_resource = e->resource;
+    s->r801_issued_type = (uint8_t)type;
+  } else if (s->r801_issued_type != type || s->r801_shooter != e || !s->r801_resource.source.owner ||
+             gh_game_objects_validate_source(s->r801_resource.source.owner, &s->r801_resource.source,
+                                             s->r801_resource.bytes, s->r801_resource.file_extent))
+    return GH_PLACE_ARGUMENT;
+  return gh_om3be_launch_001bb548(s, &e->object.view, origin, velocity, heat, type, effects);
 }
 #include "game_om_em0d25.inc"
 /* Original 26BEF0 hands the positioned object to subtype dispatch 1BB548. */
@@ -712,7 +749,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
        !(launch_type == 17 && s->r704_issued && s->r704_shooter &&
          shooter == &s->r704_shooter->object.view) &&
        !((launch_type == 40 || launch_type == 39 || launch_type == 31 || launch_type == 36 ||
-          launch_type == 37 || launch_type == 38) &&
+          launch_type == 37 || launch_type == 38 || launch_type == 33 || launch_type == 34) &&
          launch_type == s->r801_issued_type && s->r801_shooter &&
          shooter == &s->r801_shooter->object.view) &&
        !(s->r406_issued && launch_type >= 24 && launch_type <= 26 && s->r406_shooter &&
@@ -746,7 +783,11 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
     s->stage = 7;
   }
  /* 428FF0[39,40] share 1BB96C. Both hit once and expire. */
- if(s->stage==7&&(launch_type==36||launch_type==37||launch_type==38||launch_type==39||launch_type==40)){put(raw,0x624,0);s->stage=8;}
+  if (s->stage == 7 && (launch_type == 33 || launch_type == 34 || launch_type == 36 || launch_type == 37 ||
+                        launch_type == 38 || launch_type == 39 || launch_type == 40)) {
+    put(raw, 0x624, 0);
+    s->stage = 8;
+  }
  if(s->stage==7&&launch_type>=24&&launch_type<=26){
   if(launch_type==24){put(raw,0x61c,10);put(raw,0x618,0x40400000);s->stage=8;}
   else return fail(&s->common,launch_type==25?0x1bb730:0x1bb914,GH_PLACE_UNSUPPORTED);

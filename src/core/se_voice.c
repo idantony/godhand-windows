@@ -138,6 +138,7 @@ struct voice {
  const gh_enemy_entry *r804_player17_entry;gh_room_pools *r804_player17_pools;
  uint32_t r804_player17_handle;const uint8_t *r804_player17_root;
  uint8_t registered_r801_wait,registered_boss_step,registered_r801_a9,registered_r801_positioned,registered_r801_ac_core,registered_r801_aaab_core;
+ uint8_t registered_r801_a8;uint32_t r801_a8_handle;
  uint8_t registered_r701_entry_room;
  uint8_t r202_take;
  uint8_t registered_em56_adx, registered_r203_guard_adx, registered_r704_adx, registered_r704_periodic,
@@ -3831,6 +3832,7 @@ static int r305_bark_live(const struct voice *v,const uint8_t *data,size_t bytes
  * local7/frame35/part16; 274960 issues SoundNo+A/B/E without a part.
  * Authenticate the live producer only at birth. Deferred PCM keeps the
  * ordinary captured source generation after the caller advances. */
+#include "se_voice_r801_a8.inc"
 static unsigned r801_aaab_sound_birth(const gh_actor_model*model,int32_t part,int16_t program,
  const void*key,const gh_sequence_sound_proof*o)
 {
@@ -3916,6 +3918,7 @@ static unsigned r801_wait_birth(const gh_actor_model *model,int32_t part,int16_t
  const void *key,const gh_sequence_sound_proof *origin)
 {
  const gh_actor_motion *m=model?model->motion_owner:NULL;
+ if(r801_a8_sound_birth(model,part,program,key,origin))return 17;
  const unsigned ac=r801_ac_sound_birth(model,part,program,key,origin);if(ac&&ac!=8)return ac;
  if(m&&origin&&part==16&&program==40&&gh_r801_a29_row(m)==0x3d3c&&
     w(model->root.bytes+0x2f4)==0x1a900u&&key==&m->pending_sound&&origin->model==model&&
@@ -4054,6 +4057,7 @@ static int r700_em24_0d_voice_live(const struct voice *v);
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+ if(v->registered_r801_a8)return r801_a8_voice_live(v,data,bytes);
  if(v->registered_r700_em0f_44)return r700_em0f_44_voice_live(v)&&data==v->sequence_resource&&bytes==5777856u;
  if(v->registered_r700_em0f_grenade)return r700_em0f_grenade_voice_live(v)&&data==v->sequence_resource&&bytes==5777856u;
  if(v->registered_em24_0d)return r700_em24_0d_voice_live(v)&&
@@ -5017,23 +5021,55 @@ static int em56_phase8d_finite(const struct voice*v,const gh_sequence_sound_proo
 }
 /* EM56 variant9's frame80 CORE02 is spatial mode2 with curveFF;
  * that complete tuple is distinct from the mode-zero CORE02 impacts. */
-static int em56_ranged_core2(const struct voice*v,const gh_sequence_sound_proof*origin,const uint8_t*sample)
+/* 2269F0's two other attack rows issue CORE120 at different
+ * indices. The same sample is used by PL00 elsewhere. Bind the voice
+ * here to the actual EM56 sequence, then retain its issued source. */
+static int em56_ranged_core(const struct voice *v, const gh_sequence_sound_proof *origin,
+                            const uint8_t *sample)
 {
- const gh_actor_model*m=v->model;const uint8_t*p=v->descriptor;
- if(v->direct_request||v->part_index!=-1||!m||!m->work||!m->enemy_entry||
-  !gh_late_boss_placement(&m->enemy_entry->request,m->work->room)||
-  m->enemy_entry->request.dependency_kind!=0x256||v->requested_bank||v->info.bank||
-  v->requested_program!=2||v->info.program!=2||v->variants)return 0;
- if(origin){const gh_actor_motion*c=m->motion_owner;
-  if(!c||!gh_actor_motion_bound_r406_ranged(c)||m->root.bytes[0x2f7]!=9||
-   v->request_key!=&c->pending_sound||origin->record_index!=1||origin->source_bank||origin->source_program!=2||
-   origin->resource!=c->b.resource||origin->resource_bytes!=c->b.resource_bytes||origin->sequence_offset!=c->sequence_offset||
-   origin->source_flags||origin->variations||memcmp(c->pending_sound.sequence_record,(const uint8_t[]){80,0,2,0,0,0,0,0,0,0,0,0},12))return 0;
- }else if(!v->registered_finite_voice)return 0;
- return w(p)==0x20000u&&w(p+4)==0x01020001u&&w(p+8)==0x26eu&&w(p+12)==0x230000u&&
-  w(p+16)==0x7f007fu&&w(p+20)==0x5a0040u&&!w(p+24)&&w(p+28)==0xff0000u&&
-  w(p+32)==0x60005u&&!w(p+36)&&w(p+40)==0xffffu&&!w(p+44)&&
-  (!sample||(w(sample)==0x436f0u&&w(sample+4)==18000&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+ const gh_actor_model*m=v->model;
+ const uint8_t*p=v->descriptor;
+ const unsigned program=(unsigned)v->info.program;
+ if (v->direct_request || v->part_index != -1 || !m || !m->work || !m->enemy_entry ||
+     !gh_late_boss_placement(&m->enemy_entry->request, m->work->room) ||
+     m->enemy_entry->request.dependency_kind != 0x256 || v->requested_bank || v->info.bank ||
+     v->requested_program != v->info.program || (program != 2 && program != 0x3f && program != 0x120) ||
+     v->variants)
+   return 0;
+ const int heavy = program == 0x120;
+ if (origin) {
+   const gh_actor_motion *c = m->motion_owner;
+   if (!c || !gh_actor_motion_bound_r406_ranged(c) || origin->model != m ||
+       v->request_key != &c->pending_sound || origin->source_bank || origin->source_program != program ||
+       origin->resource != c->b.resource || origin->resource_bytes != c->b.resource_bytes ||
+       origin->sequence_offset != c->sequence_offset || origin->source_flags || origin->variations)
+     return 0;
+   const unsigned variant = m->root.bytes[0x2f7];
+   if (heavy ? (variant != 6 && variant != 7) : variant != (program == 2 ? 9 : 6))
+     return 0;
+   const uint8_t frame = variant == 6 ? 22 : variant == 7 ? 24 : 80;
+   const uint8_t index = heavy ? (variant == 6 ? 6 : 3) : 1;
+   const uint8_t record[12] = {frame, 0, (uint8_t)program, (uint8_t)(program >> 8)};
+   if (origin->record_index != index || memcmp(c->pending_sound.sequence_record, record, 12))
+     return 0;
+ } else if (!v->registered_finite_voice)
+   return 0;
+ /* Variant 6 layers CORE3F and CORE120 on the same frame, in
+  * distinct SEQ records. Authenticate their mix and samples separately. */
+ if (program == 0x3f)
+   return w(p) == 0x3f0000u && w(p + 4) == 0x0114002bu && w(p + 8) == 0x25au && w(p + 12) == 0x230000u &&
+          w(p + 16) == 0x640064u && w(p + 20) == 0x5a0040u && !w(p + 24) && w(p + 28) == 0xff0000u &&
+          w(p + 32) == 4 && !w(p + 36) && w(p + 40) == 0xffffu && !w(p + 44) &&
+          (!sample || (w(sample) == 0x1aab0u && w(sample + 4) == 22050 && w(sample + 8) == 0x5fc080ffu &&
+                       !w(sample + 12)));
+ return w(p) == (program << 16) && w(p + 4) == (heavy ? 0x01000092u : 0x01020001u) &&
+        w(p + 8) == (heavy ? 0x264u : 0x26eu) && w(p + 12) == 0x230000u &&
+        w(p + 16) == (heavy ? 0x780078u : 0x7f007fu) && w(p + 20) == 0x5a0040u && !w(p + 24) &&
+        w(p + 28) == 0xff0000u && w(p + 32) == 0x60005u && !w(p + 36) && w(p + 40) == 0xffffu &&
+        !w(p + 44) &&
+        (!sample ||
+         (w(sample) == (heavy ? 0x8d840u : 0x436f0u) && w(sample + 4) == (heavy ? 16000u : 18000u) &&
+          w(sample + 8) == 0x5fc080ffu && !w(sample + 12)));
 }
 /* EM56 ordinary21A538 melee and234D30's row2BD8 issue the same
  * local4 (SES4/5/6) and fixed local6 descriptors as21FD50. Authenticate
@@ -6132,6 +6168,13 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)&&sample->size==16&&tail->size>=16&&
     r203_shield_action_voice(v,origin,sample->data);
  }
+ if (v->registered_r801_a8) {
+   if (!r801_a8_voice_parameters(s, v, NULL) ||
+       gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(p + 4), sample, tail) ||
+       sample->size != 16 || tail->size < 16 || !r801_a8_voice_parameters(s, v, sample->data))
+     return 0;
+   return 1;
+ }
  if(v->registered_r801_aaab_core||v->registered_r801_wait==13){
   const int core=v->registered_r801_aaab_core!=0;
   if(!(core?r801_aaab_core_parameters(v,NULL):r801_aaab_local20_parameters(v,NULL))||
@@ -6204,8 +6247,8 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  /* Actual3751B8 tests only bit0 for the curve lane. 10 and20 both
   * use it; original37CF00 separately preserves20's equal-priority rule. */
  const int ground=finite_ground_voice(v,origin);
- const int em56_core2=em56_ranged_core2(v,origin,NULL);
- const int finite_spatial=p[9]==2&&(((h(p+14)==0x10||h(p+14)==0x20||ground)&&p[30]<128)||em56_core2);
+ const int em56_core=em56_ranged_core(v,origin,NULL);
+ const int finite_spatial=p[9]==2&&(((h(p+14)==0x10||h(p+14)==0x20||ground)&&p[30]<128)||em56_core);
  /* 3751B8 flags bit0 keeps authored gain/pitch while position still pans.
   * FF is not dereferenced as a curve in this already implemented lane. */
  const int finite_fixed_spatial=p[9]==2&&p[30]==0xff&&(h(p+14)==0x21||
@@ -6242,7 +6285,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  if(a6&&(w(sample->data)!=(v->registered_r801_wait==11?0x2d020u:0x3d5a0u)||
     w(sample->data+4)!=20000u||w(sample->data+8)!=0x5fcb80ffu||w(sample->data+12)))return 0;
  if(boss_step&&!boss_step_parameters(v,sample->data))return 0;
- if(em56_core2&&!em56_ranged_core2(v,origin,sample->data))return 0;
+ if(em56_core&&!em56_ranged_core(v,origin,sample->data))return 0;
  if(ground&&(w(sample->data)!=(v->registered_r801_a9?(v->requested_program==0x123?0u:0xf750u):0xcde10u)||w(sample->data+4)!=(v->registered_r801_a9&&v->requested_program==0x123?18000u:16000u)||w(sample->data+8)!=0x5fc080ffu))return 0;
  if(sequence_age_one&&(w(sample->data)!=(local40?0x3430u:offset16)||w(sample->data+4)!=11025||
     w(sample->data+8)!=0x5fcb80ffu))return 0;
@@ -6384,6 +6427,8 @@ static int registered_sixb_cue(const struct voice *v)
 }
 static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_sequence_sound_proof *origin)
 {
+ /* A8 local26 is AFD0, not internal PCM sample0. */
+ if(v->registered_r801_a8&&v->requested_program==38)return;
 #ifdef GH_NATIVE_STARTUP_QA
 #define FINITE_STAGE(n) (v->qa_finite_stage=(n))
 #else
@@ -6493,11 +6538,11 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
         (v->model->work->room == 0x203 && h(v->model->root.bytes + 0x2fe) == 0x206 &&
          w(v->model->root.bytes + 0x564) == 0x20b)) &&
        !h(v->model->root.bytes + 0x424) && origin->program == 0x11 && v->info.bank != 0;
-   if ((origin->source_bank != 0 && origin->source_bank != 1 && !a9_ground && !r701_room_entry) || origin->source_flags ||
+   if ((origin->source_bank != 0 && origin->source_bank != 1 && !a9_ground && !r701_room_entry && !v->registered_r801_a8) || origin->source_flags ||
        origin->variations || (!literal && !mapped_core && !local_step) ||
        origin->program != v->requested_program ||
        (origin->source_bank == 1 ? origin->bank != 1
-                                 : (!local_step && !a9_ground && !r701_room_entry && (origin->bank != 0 || v->info.bank != 0))))
+                                 : (!local_step && !a9_ground && !r701_room_entry && !v->registered_r801_a8 && (origin->bank != 0 || v->info.bank != 0))))
      return;
    v->registered_boss_step = (uint8_t)(boss_step && local_step);
    FINITE_STAGE(3);
@@ -9716,6 +9761,10 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!bank&&program==5&&!strcmp(archive,"se/core.afs"))return &devil_spawn;
  if(!bank&&program==6&&!strcmp(archive,"se/core.afs"))return &devil_fade;
  if(!bank&&program==0x10f&&!strcmp(archive,"se/core.afs"))return &em56_adx;
+ if (bank > 0 && program == 38 && !strcmp(archive, "se/em6a.afs")) {
+   static const sequence_clip a8 = {38, 0, 0, 2, 48, 100, 0, 153778, 136624, 0x0901bb80, 0x02005a71};
+   return &a8;
+ }
  if(bank>0&&program==31&&!strcmp(archive,"se/em08.afs"))return &em08_guard;
  if(bank>0&&program==0x23&&!strcmp(archive,"se/em0b.afs"))return &em0b_projectile;
  if (bank > 0 && program == 0x40 && !strcmp(archive, "se/em60.afs")) {
@@ -9870,6 +9919,27 @@ static const sequence_clip*r203_em0b_shot_clip(const gh_se_voice_engine*s,const 
 
 #include "se_voice_r704_adx.inc"
 
+/* Original A8 local26: EM6A AFD0/1 share its real stereo member0.
+ * Playback retains the captured source epoch after the own C1 advances. */
+static const sequence_clip *r801_a8_adx_clip(const gh_se_voice_engine *s, const struct voice *v)
+{
+  if (!v->registered_r801_a8 || v->requested_program != 38 || v->info.program != 38 ||
+      !r801_a8_voice_parameters(s, v, NULL) || !r801_a8_voice_live(v, v->sequence_resource, 1492672u))
+    return NULL;
+  const char *path = NULL;
+  if (gh_audio_external_path(s->registry, v->info.bank, &path) || strcmp(path, "se/em6a.afs"))
+    return NULL;
+  for (unsigned i = 0; i < 2; i++) {
+    gh_sound_span afd;
+    uint64_t offset, bytes;
+    if (gh_audio_external_sample(s->registry, v->info.bank, i, &afd, &offset, &bytes) || afd.size != 32 ||
+        bytes != 153778 || w(afd.data) != i || w(afd.data + 4) || w(afd.data + 8) != 0x0901bb80u ||
+        w(afd.data + 12) != 0x02005a71u || w(afd.data + 16) || w(afd.data + 20) || w(afd.data + 24) ||
+        w(afd.data + 28))
+      return NULL;
+  }
+  return find_sequence_clip(path, v->info.bank, 38);
+}
 static const sequence_clip *r203_guard_adx_clip(const gh_se_voice_engine *s, const struct voice *v)
 {
   const char *path = NULL;
@@ -10717,7 +10787,7 @@ static int om_rocker_profile(const struct voice *v,int16_t bank,int16_t program,
     !v->variants&&gh_om410_r801_break_factory(v->model))
   return w(p)==0x000f0002u&&w(p+4)==0x02170000u&&w(p+8)==0x254u&&w(p+12)==0x200000u&&
    w(p+16)==0x780078u&&w(p+20)==0x5a0040u&&w(p+24)==0x80ff00u&&!w(p+28)&&w(p+32)==0x30005u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)&&
-   (!sample||(w(sample)==0xc930u&&w(sample+4)==16000u&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+   (!sample||(w(sample)==(v->model->work->room==0x806?0xd890u:0xc930u)&&w(sample+4)==16000u&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
  if(v->model->work->room==0x101&&bank==2&&program==0x96){
   const gh_om_object *o=gh_om_registered_model_owner(v->model,NULL);
   if(!o||o->source.type!=0x351||v->model->root.size!=0x690||v->requested_bank!=2||v->info.bank!=2||
@@ -10975,7 +11045,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
 {
  if(r704_core30_voice(candidate,NULL,NULL))return 1;
  if(r206_rock_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&r206_rock_bank(s->registry))return 1;
- if(r203_em0b_shot_clip(s,candidate)||r203_guard_adx_clip(s,candidate)||r704_adx_clip(s,candidate))return 1;
+ if(r801_a8_adx_clip(s,candidate)||r203_em0b_shot_clip(s,candidate)||r203_guard_adx_clip(s,candidate)||r704_adx_clip(s,candidate))return 1;
  if(em60_heavy22_adx(s,candidate))return 1;
  if(om350_adx_clip(s,candidate))return 1;
  if(r407_shutter_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL))return 1;
@@ -11217,16 +11287,21 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  /* Only R801 sequence records on part 16 can claim the three core
   * variants. A direct cue has no sequence owner to inspect here. */
+ const int a8_birth=index==64&&r801_a8_sound_birth(model,part,program,key,origin);
  const unsigned ac_core_birth=index==64&&origin&&part==16&&model->work&&model->work->room==0x801&&
   model->enemy_entry?r801_ac_sound_birth(model,part,program,key,origin):0;
  unsigned r801_birth=0;
- if(model->work&&model->work->room==0x801&&w(model->root.bytes+0x564)==0x26a&&bank&&
-    (program==20||program==34||program==30||program==43||program==40||program==4||program==5||program==7||program==0xa||program==0xb||program==0xe)&&index==64){
-  int32_t actual=-1;r801_birth=r801_wait_birth(model,part,program,key,origin);
-  if(!r801_birth||!model->enemy_entry||
-     !gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks,s->registry)||
-     gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks,0x26a,&actual)||actual!=bank)
-   return unsupported(s,0x2cbf78);
+ if (model->work && model->work->room == 0x801 && w(model->root.bytes + 0x564) == 0x26a && bank &&
+     (program == 20 || program == 34 || program == 30 || program == 43 || program == 40 || program == 4 ||
+      program == 5 || program == 7 || program == 0xa || program == 0xb || program == 0xe ||
+      ((program == 33 || program == 36 || program == 38) && a8_birth)) &&
+     index == 64) {
+   int32_t actual = -1;
+   r801_birth = r801_wait_birth(model, part, program, key, origin);
+   if (!r801_birth || !model->enemy_entry ||
+       !gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks, s->registry) ||
+       gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks, 0x26a, &actual) || actual != bank)
+     return unsupported(s, 0x2cbf78);
  }
  if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&
     gh_enemy_entry_model_is_r103_balcony(model)&&model->root.size>0x17b7&&
@@ -11527,6 +11602,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->random = random;
    v->random_context = random_context;
    v->registered_r801_wait = (uint8_t)r801_birth;
+   if(a8_birth){v->registered_r801_a8=1;v->r801_a8_handle=model->enemy_entry->handle;
+    v->sequence_resource=model->enemy_entry->resource.bytes;v->finite_source=model->enemy_entry->resource.source;v->finite_source_known=1;}
    v->registered_r801_ac_core = (uint8_t)(ac_core_birth == 8);
    v->registered_r801_aaab_core = (uint8_t)(ac_core_birth == 14 ? 1 : ac_core_birth == 15 ? 2 : 0);
    if (!origin && owner && part == -1 && bank == 1 && program == 0x2a)
@@ -12234,7 +12311,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   /*A literal room-bank record is already independently authenticated;
    *capture its epoch even when the generic PCM descriptor is familiar.
    *It must not fall through as an unregistered mode2 legacy voice. */
-  if (r506_entry_room_voice(v, origin, NULL) || r701_em26_entry_voice(v, origin, NULL) ||
+  if (v->registered_r801_a8 || r506_entry_room_voice(v, origin, NULL) || r701_em26_entry_voice(v, origin, NULL) ||
       r704_player_hold_voice(v, origin, NULL) || r704_hold5e_voice(v, origin, NULL) ||
       r805_entry_voice(v, origin, NULL) || r600_em01_full_attack_voice(v, origin, NULL) ||
       r600_reinforcement_jump_voice(v, origin, NULL) || r605_em11_attack_voice(v, origin, NULL) ||
@@ -12250,7 +12327,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
         om350_sequence_origin(v, origin)) &&
        !legacy_attached_descriptor(s, v)))
     bind_finite_voice(s, v, origin);
-  if((r400_front_request||r400_death_request)&&!v->registered_finite_voice)return unsupported(s,0x2cbf78);
+  if(((v->registered_r801_a8&&v->requested_program!=38)||r400_front_request||r400_death_request)&&!v->registered_finite_voice)return unsupported(s,0x2cbf78);
   int suppressed;
   gh_voice_status duplicate=attached_duplicate(s,v,&suppressed);
   if(duplicate){
@@ -12269,6 +12346,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(!clip)clip=om350_adx_clip(s,v);
   if(!clip)clip=r203_em0b_shot_clip(s,v);
   if(!clip)clip=em60_heavy22_adx(s,v);
+  if(!clip)clip=r801_a8_adx_clip(s,v);
   if(!clip)clip=r203_guard_adx_clip(s,v);
   if(!clip)clip=r704_adx_clip(s,v);
   if(v->registered_transform_fade&&v->info.program==6){
@@ -12280,7 +12358,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  if(clip){
   if(!s->sequence.disc)return unsupported(s,0x2ca34c);
-  if ((v->flags18 != 4 && !(v->flags18 == 5 && (em60_heavy22_adx(s,v) || r203_em0b_shot_clip(s, v) || r203_guard_adx_clip(s,v) || r704_adx_clip(s, v)))) ||
+  if ((v->flags18 != 4 && !(v->flags18 == 5 && (em60_heavy22_adx(s, v) || r801_a8_adx_clip(s, v) ||
+                                                r203_em0b_shot_clip(s, v) || r203_guard_adx_clip(s, v) ||
+                                                r704_adx_clip(s, v)))) ||
       v->flags1c || v->info.position_mode != ((v->info.program == 0x137 || om350_adx_clip(s, v)) ? 0u : 2u))
     return unsupported(s, 0x2ce588);
   v->external_channels=clip->channels;
@@ -12304,7 +12384,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
            r204_3bb_voice_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
            core_close_impact_profile(v, v->descriptor) ||
            (v->registered_finite_voice && r605_em11_attack_voice(v, NULL, NULL)),
-       (registered_object_core_cue(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
+       ((v->registered_r801_a8 && registered_finite_voice_profile(s,v,NULL)) ||
+        registered_object_core_cue(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
         (v->registered_r700_player37 && registered_finite_voice_profile(s,v,NULL) &&
          r700_player37_voice(v,NULL)))
            ? h(v->descriptor + 0x28)
@@ -12740,6 +12821,7 @@ static gh_voice_status select_attached_reverb(gh_se_voice_engine *s,struct voice
    * this invocation-local selection; do not rewrite its source descriptor. */
    const sequence_clip *clip = r203_em0b_shot_clip(s, v);
    /* EM08.SES31 also uses AFD 0/1, both pointing to ADX member 0. */
+   if(!clip)clip=r801_a8_adx_clip(s,v);
    if(!clip)clip=r203_guard_adx_clip(s,v);
    const int r704=!clip&&r704_adx_clip(s,v)!=NULL;
    if(r704)clip=r704_adx_clip(s,v);
@@ -13294,6 +13376,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
      !om363_ground_voice_profile(v,0,v->requested_program,descriptor,sample.data))return unsupported(s,0x2ce588);
  }
  if(v->registered_r700_36a_hit&&v->info.pending&&!r700_36a_hit_live(v))return unsupported(s,0x2ce588);
+ if(v->registered_r801_a8&&v->requested_program==38&&!r801_a8_adx_clip(s,v))return unsupported(s,0x2ce588);
  if(v->registered_r801_projectile_hit&&v->info.pending&&!r801_projectile_hit_live(v))return unsupported(s,0x2ce588);
  if(v->registered_em0b_projectile&&v->info.pending&&!r203_em0b_shot_clip(s,v))return unsupported(s,0x2ce588);
  if(v->registered_r303_partner&&v->info.pending&&!r303_partner_voice_live(v))

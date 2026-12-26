@@ -1,4 +1,69 @@
 #include "game_actor_motion_r801_a8.h"
+/* Original26DB00 selector1 ->26DC3C: real part16 origin,
+ * player's current Y and normalized (root yaw +16F4). 33/34 are stationary
+ * one-frame attack volumes; neither takes A6's random spread or cue. */
+static gh_actor_motion_status r801_a8_side_0026db00(gh_enemy202_move *s, unsigned side)
+{
+  gh_enemy_entry *e = s->runtime.entry;
+  gh_actor_motion *m = s->runtime.motion;
+  gh_om_factory *f = s->projectile_factory;
+  if (!f || side > 1 || s->pending_ai_pc != 0x24abc0 || s->substate67_stage != 210u + side || !s->enemy ||
+      e != &s->enemy->entry || m != &s->enemy->motion.motion || e->reaction_move != s ||
+      !gh_r801_a8_side_source(e, side))
+    return stop(s, 0x26db00, GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_om_runtime_create *c = &s->projectile_create[0];
+  if (!s->r801_projectile_stage) {
+    gh_om_object *o = NULL;
+    if (gh_om_factory_create_r801_3be(f, c, e, &o))
+      return stop(s, f->frontier ? f->frontier : 0x30fa98, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (!o) {
+      *c = (gh_om_runtime_create){0};
+      return GH_ACTOR_MOTION_OK;
+    }
+    s->r801_projectile_stage = 1;
+  }
+  gh_om_object *o = c->object;
+  if (!o || o->runtime_kind != 0x3be)
+    return stop(s, 0x30fa98, GH_ACTOR_MOTION_ARGUMENT);
+  if (s->r801_projectile_stage == 1) {
+    const gh_actor_part *part = NULL;
+    float origin[3], player[3], yaw;
+    if (gh_actor_model_part_at(m->b.model, 16, &part) || !part || !part->alias_f0 ||
+        !position(s->player, player))
+      return stop(s, 0x26dc3c, GH_ACTOR_MOTION_UNSUPPORTED);
+    memcpy(origin, part->alias_f0, 12);
+    origin[1] = player[1];
+    const float root = number(word(e->object.view.bytes + 0x104)),
+                offset = number(word(e->object.view.bytes + 0x16f4));
+    fenv_t env;
+    if (!isfinite(root) || !isfinite(offset) || !isfinite(origin[0]) || !isfinite(origin[1]) ||
+        !isfinite(origin[2]) || !set_round(&env, FE_TOWARDZERO))
+      return stop(s, 0x26dc90, GH_ACTOR_MOTION_UNSUPPORTED);
+    yaw = add(root, offset);
+    if (fesetenv(&env) || !isfinite(yaw) || gh_id_angle_reference_001f7d48(yaw, &yaw))
+      return stop(s, 0x1f7d48, GH_ACTOR_MOTION_UNSUPPORTED);
+    memcpy(s->r801_projectile_origin, origin, 12);
+    s->r801_projectile_yaw = bits(yaw);
+    s->r801_projectile_stage = 4;
+  }
+  if (s->r801_projectile_stage == 4) {
+    if (gh_om_factory_initialize_runtime_3be(f, o))
+      return stop(s, f->frontier ? f->frontier : 0x1b90d0, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->r801_projectile_stage = 5;
+  }
+  gh_om3be_state *state = (gh_om3be_state *)o->initialization;
+  const unsigned rank = heat_category(s);
+  if (!state || s->r801_projectile_stage != 5 || !rank || rank > 5)
+    return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (gh_om3be_launch_r801_001bb548(state, e, s->r801_projectile_origin, (const float[3]){0}, rank,
+                                    33u + side, &s->impact_bindings))
+    return stop(s, state->common.frontier ? state->common.frontier : 0x1bb548, GH_ACTOR_MOTION_UNSUPPORTED);
+  put(o->view.bytes + 0x104, s->r801_projectile_yaw);
+  *c = (gh_om_runtime_create){0};
+  s->r801_projectile_stage = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 /* 24ABC0 is a committed own animation, not an idle or a timer-only pose.
  * Keep each native callee resumable and retain the issued clip after A1/6C
  * is selected, because this frame still runs root delta and both hit flags. */
@@ -145,17 +210,20 @@ static gh_actor_motion_status advance_r801_a8_0024abc0(gh_enemy202_move *s, uint
     }
     s->substate67_stage = LEFT;
   }
-  /* These are separate original26DB00(selector1,side) calls, not A6's
-  * selector5 type39 area projectile. Unknown consumers remain frontiers. */
-  if (s->substate67_stage == LEFT) {
-    if (half(p + 0x3ac) & 1u)
-      return stop(s, 0x26db00, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = RIGHT;
-  }
-  if (s->substate67_stage == RIGHT) {
-    if (half(p + 0x3ac) & 2u)
-      return stop(s, 0x26db00, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = DONE;
+  if (s->substate67_stage == LEFT || s->substate67_stage == RIGHT) {
+    while (s->substate67_stage <= RIGHT) {
+      const unsigned side = s->substate67_stage == RIGHT;
+      if (half(p + 0x3ac) & (1u << side)) {
+        if (e->reaction_move && e->reaction_move != s)
+          return stop(s, 0x26db00, GH_ACTOR_MOTION_BUSY);
+        e->reaction_move = s;
+        gh_actor_motion_status x = r801_a8_side_0026db00(s, side);
+        e->reaction_move = NULL;
+        if (x)
+          return x;
+      }
+      ++s->substate67_stage;
+    }
   }
   if (s->substate67_stage == DONE)
     s->substate67_stage = 5;

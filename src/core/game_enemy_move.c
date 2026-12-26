@@ -10,6 +10,7 @@
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r806_counter70.h"
+#include "game_effect_r806_counter70.h"
 #include "game_actor_motion_r700_em24_getup.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r700_em0f_reverse44.h"
@@ -3450,7 +3451,9 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         s->runtime.motion == &s->enemy->motion.motion)
       melee_fx = gh_effect_r700_em0f_combo5f_record(&s->runtime.entry->initialize.model.model,
                                                     &s->runtime.entry->object.view);
-    const uint8_t *em4f_fx = NULL;
+    const uint8_t *em4f_fx = s->pending_ai_pc==0x23e6b0 ?
+        gh_em56_counter70_effect_record(&s->runtime.entry->initialize.model.model,
+                                       &s->runtime.entry->object.view) : NULL;
     const uint8_t *em60_fx =
         (s->pending_ai_pc == 0x25b158 || s->pending_ai_pc == 0x2457d0 || s->pending_ai_pc == 0x214de0 ||
          s->pending_ai_pc == 0x22bd10 || s->pending_ai_pc == 0x22c1a8 ||
@@ -10522,7 +10525,8 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     const int r704_walk = r704_walk05_owner(s,p);
     const int r501_deck_creep=r501_deck_approach_owner(s,p);
     const int native05 = r700_native05_owner(s, p);
-    const int existing_profile = native05 || r501_deck_creep || r704_walk || r701_walk ||
+    const int em56_creep = r806_original05_owner(s,p);
+    const int existing_profile = em56_creep || native05 || r501_deck_creep || r704_walk || r701_walk ||
                                  registered_creep || em52_creep || r202_escort || r604_creep || leader ||
                                  north_walk || r101 || em0f || r102 || r105 || r200 || area11 ||
                                  released_em02_action(s, p, 0x500, 0x650, 0, 10) ||
@@ -10550,7 +10554,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             const gh_object_view *resource=&enemy->entry.resource;
-            const size_t row = native05?0x227c:
+            const size_t row = native05?0x227c:em56_creep?0x25dc:
                                r501_deck_creep?gh_enemy_home_row(dependency,1,0,gh_enemy_timers_weapon_kind(&enemy->timers)==0x368):
                                r704_walk?0x3734:r701_walk?gh_r701_walk_row(dependency,0x500):
                                registered_creep                                     ? registered_creep_row(s, p)
@@ -10607,7 +10611,9 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
         if(!position(actor,origin)||!isfinite(rate)||!isfinite(work_rate)||
             !set_round(&env,FE_TOWARDZERO))
             return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-        const float cap=mul(mul(rate,number(0x3dc90fdb)),work_rate);
+        /*213410..2C uses actor rate*pi/32 without55C. */
+        const float cap=em56_creep?mul(rate,number(0x3dc90fdb)):
+            mul(mul(rate,number(0x3dc90fdb)),work_rate);
         gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
             origin,target,yaw,cap,&turn,&pc);
         float next=status?0:add(yaw,turn);
@@ -10671,9 +10677,10 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
             gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
             if(status)return status;
             s->substate67_stage =
-                !selected && (native05 || r501_deck_creep || r704_walk || registered_creep || em52_creep || r202_escort || r604_creep || unarmed_default ||
-                              equipped_em02 || md1_walk || md2_walk || r101 || r102 || r105 ||
-                              r101_scenery || area11 || arena || em50)
+                !selected && (em56_creep || native05 || r501_deck_creep || r704_walk || registered_creep ||
+                              em52_creep || r202_escort || r604_creep || unarmed_default || equipped_em02 ||
+                              md1_walk || md2_walk || r101 || r102 || r105 || r101_scenery || area11 ||
+                              arena || em50)
                     ? CHECK_JUMP
                     : 5;
         }
@@ -10703,8 +10710,9 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     const int child=!s->enemy&&(runtime->entry->transform_owner||s->wait_resource.owner||
         runtime->entry->request.flags!=0x00400000u);
     /* 435720 selects 2140D0 (1C00/1C04) for both EM20 variants. */
-    const int street=child&&dependency==0x221&&gh_enemy_entry_r101_devil_matches(runtime->entry,p);
-    const int devil=!s->enemy&&(dependency==0x220||street)&&half(p+0x2fe)==0x220&&stamp==0xff&&
+    const int child_variant=child&&(dependency==0x221||dependency==0x222)&&
+        gh_enemy_entry_em20_variant_matches(runtime->entry,p);
+    const int devil=!s->enemy&&(dependency==0x220||child_variant)&&half(p+0x2fe)==0x220&&stamp==0xff&&
         (child?registered_devil_resource(s):(work->room==0x100&&p[0x2f7]==1));
     if(!s->enemy&&!devil)return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(child){

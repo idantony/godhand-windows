@@ -22,6 +22,30 @@ static int r700_native05_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 /*435500: 256->2137C4;260->213880;264->213890.
  * EM56 chooses25EC/25F4 from route04000000 only at the original bind. */
+/*4352E0[256-202] ->2131C8 fixes25DC/25E0 for mode05.
+ *Retain the same released own C1 through both selectors and their tail. */
+static int r806_original05_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_late_boss *b = late_boss_choice_family(s, p);
+  if (!b || b->dependency != 0x256 || s->pending_ai_pc != 0x2130c8 || p[0x17c3])
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  if (half(p + 0x2f4) == 0x500 && !p[0x2f6] && !p[0x2f7]) {
+    if (call->active && !call->complete)
+      return stage == 180 && gh_actor_motion_matches_pending_enemy_call(
+                                 s->runtime.entry, call, s->runtime.motion, 0x25dc, 0x25e0, 0, 10, 0, 1);
+    if (stage && stage != 180)
+      return 0;
+    return completed_registered_motion_call(s, 0, 10, 0) &&
+           (bound_recovery_row(s, 0x25ac) || bound_recovery_row(s, 0x25dc)) &&
+           completed_interval_sample(s->runtime.motion, p, 0);
+  }
+  return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x25dc) &&
+         completed_interval_sample(s->runtime.motion, p, 0) &&
+         ((half(p + 0x2f4) == 0x500 && p[0x2f6] == 1 && !p[0x2f7]) || (stage >= 184 && stage <= 191) ||
+          (stage >= 5 && stage <= 32));
+}
 static size_t late_boss_approach_row(const gh_enemy202_move*s,const uint8_t*p)
 {
  (void)s;if(word(p+0x564)==0x276)return 0x228c; /*435500[276-202]->213A44*/
@@ -96,6 +120,7 @@ static int late_boss_approach_owner(const gh_enemy202_move*s,const uint8_t*p)
 }
 static int late_boss_approach_choice(const gh_enemy202_move*s,const uint8_t*p)
 {
+ if(s->substate67_stage==188&&r806_original05_owner(s,p))return 1;
   /* EM79's registered 1FC0 chase reaches the same 262AA8 selector
   * after 213EA8 finishes sampling the current interval. */
   if (s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 && s->enemy &&
@@ -109,6 +134,7 @@ static int late_boss_approach_choice(const gh_enemy202_move*s,const uint8_t*p)
 }
 static int late_boss_approach_return(const gh_enemy202_move*s,const uint8_t*p)
 {
+ if(s->substate67_stage==190&&r806_original05_owner(s,p))return 1;
  return s->pending_ai_pc==0x213710&&s->substate67_stage==78&&
   half(p+0x2f4)==0x600&&p[0x2f6]==1&&!p[0x2f7]&&late_boss_approach_call(s,p);
 }

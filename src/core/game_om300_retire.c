@@ -1233,7 +1233,9 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
   * Check the original vtable since the destructor rewrites the live one. */
  if (kind == 0x410 || kind == 0x42e) {
    const gh_om303_state *owner = (const gh_om303_state *)object->initialization;
-   return factory->bindings.work && factory->bindings.work->room == (kind == 0x410 ? 0x801 : 0x703) &&
+   return factory->bindings.work &&
+          (kind == 0x410 ? (factory->bindings.work->room == 0x801 || factory->bindings.work->room == 0x806)
+                         : factory->bindings.work->room == 0x703) &&
           owner && object->view.size == 0x8a0 &&
           object->view.original_vtable214 == (kind == 0x410 ? 0x420fe0 : 0x422858) &&
           object->view.bytes[0x2f4] == 3 && owner->stage == 5 &&

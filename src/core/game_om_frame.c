@@ -3870,7 +3870,8 @@ static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const
                                                           : 0x41u) &&
          word(give->bytes + 0x4c) ==
              (em50 == 3   ? 0u
-              : em50 == 2 ? (s->r801_issued_type == 36                                  ? 120u
+              : em50 == 2 ? ((s->r801_issued_type == 33 || s->r801_issued_type == 34)   ? 200u
+                             : s->r801_issued_type == 36                                ? 120u
                              : (s->r801_issued_type == 37 || s->r801_issued_type == 38) ? 80u
                                                                                         : 100u)
               : em50      ? 60u
@@ -3945,6 +3946,32 @@ int gh_om3be_r704_impact_request(const gh_actor_model *model, const gh_effect_cr
          !call->configuration_nested_flags && !call->attachment_selector &&
          !memcmp(call->configuration_positioned_position, f->projectile_impact, 12);
 }
+int gh_om3be_em56_effect_request(const gh_actor_model *model, const gh_effect_create_call *call)
+{
+  const gh_om_factory *factory = NULL;
+  const gh_om_object *o = gh_om3be_em56_registered_owner(model, &factory);
+  if (!o || !call)
+    return 0;
+  const gh_om3be_state *s = (const gh_om3be_state *)o->initialization;
+  const gh_om_frame_state *f = s->projectile_effect_frame;
+  const uint8_t *p = o->view.bytes;
+  if (!f || !f->bound || !f->runtime_bound || f->complete || f->factory != factory || f->object != o ||
+      f->entry != 0x1b92f0 || f->handle != o->handle || f->phase != 1 || p[0x2f4] ||
+      call != &f->activation_effect || call->identity != call || !call->active || call->complete ||
+      call->request.bank != 0xae || call->request.actor || call->request.mode != -1 ||
+      call->request.selector != -1 || call->configuration_positioned != 1 ||
+      call->configuration_positioned_yaw || call->configuration_model || call->configuration_nested_group ||
+      call->configuration_nested_scale || call->configuration_nested_flags || call->attachment_selector ||
+      memcmp(call->configuration_positioned_position, f->projectile_impact, 12))
+    return 0;
+  if (f->special_phase == 16)
+    return call->request.index == 8 && s->attack_created && !s->attack.fallback &&
+           word(s->attack.bytes + 0x34) && o->view.alias_f0 &&
+           !memcmp(o->view.alias_f0, f->projectile_impact, 12);
+  return f->special_phase == 11 && call->request.index == 7 && isfinite(number(p + 0x618)) &&
+         number(p + 0x618) <= 0 && word(p + 0x61c) > 0 && word(p + 0x61c) <= 10;
+}
+
 static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const gh_boot_work *work,gh_static_transform_policy policy,uint32_t *frontier)
 {
@@ -3961,11 +3988,15 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int em50=kind==0&&gh_om3be_r202_em50_registered_owner(&state->common.model,NULL)==frame->object;
  const int em03=kind==0&&state->shooter&&(work->room==0x104||em50);
  const int em0b=kind==4&&gh_om3be_em0b_registered_owner(&state->common.model,NULL)==frame->object;
- const int r801=(kind==31||kind==36||kind==37||kind==38||kind==39||kind==40)&&gh_om3be_r801_registered_owner(&state->common.model,NULL)==frame->object;
+ const int r801 = (kind == 31 || kind == 33 || kind == 34 || kind == 36 || kind == 37 || kind == 38 ||
+                   kind == 39 || kind == 40) &&
+                  gh_om3be_r801_registered_owner(&state->common.model, NULL) == frame->object;
  const int spread=r801&&kind==31,slam=r801&&kind==36,clap=r801&&kind==37,punch=r801&&kind==38;
+ const int beam=r801&&(kind==33||kind==34);
  const int r704=kind==17&&gh_om3be_r704_registered_owner(&state->common.model,NULL)==frame->object;
  const int em0d25=kind==0x13&&gh_om3be_em0d25_registered_owner(&state->common.model,NULL)==frame->object;
- const int uses_contact=devil||em03||em0b||r801||r704||em0d25;
+ const int em56=kind==24&&gh_om3be_em56_registered_owner(&state->common.model,NULL)==frame->object;
+ const int uses_contact=devil||em03||em0b||r801||r704||em0d25||em56;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||
     policy!=GH_STATIC_BINARY32_REFERENCE)
   return fail(frame,0x1b92f0,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4006,11 +4037,34 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    return fail(frame,0x1fcf20,frontier,GH_OBJSTEP_UNSUPPORTED);
   if(hit_actor){
    memcpy(frame->projectile_impact,position,12);
-   if(spread||r704){
+   if(spread||r704||em56){
     frame->activation_effect=(gh_effect_create_call){0};
-    frame->special_phase=r704?14:12;
+    frame->special_phase=em56?16:r704?14:12;
    }else frame->special_phase=5;
   }
+ }
+ /* 428CF0[24] -> 1B9624 creates AE:08 at the pre-integration
+  * position. A hit does not consume this projectile or its trail count. */
+ if (frame->special_phase == 16) {
+   if (!em56 || (state->projectile_effect_frame && state->projectile_effect_frame != frame))
+     return fail(frame, 0x1b9624, frontier, GH_OBJSTEP_ARGUMENT);
+   gh_effect_create_call *call = &frame->activation_effect;
+   if (!call->active) {
+     const gh_effect_create_request request = {.bank = 0xae, .index = 8, .mode = -1, .selector = -1};
+     if (gh_effect_create_begin(call, &request))
+       return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
+     memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
+     call->configuration_positioned = 1;
+   }
+   state->projectile_effect_frame = frame;
+   if (!gh_om3be_em56_effect_request(&state->common.model, call) || !frame->runtime.create_effect)
+     return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+   const gh_object_step_status status =
+       frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
+   if (status || !call->complete)
+     return fail(frame, pc ? pc : 0x306838, frontier, status ? status : GH_OBJSTEP_CALLEE);
+   state->projectile_effect_frame = NULL;
+   frame->special_phase = 1;
  }
  if (frame->special_phase == 14 || frame->special_phase == 15) {
    const unsigned resume = frame->special_phase == 14 ? 1u : 4u;
@@ -4081,10 +4135,10 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    if(!isfinite(next[i]))return fail(frame,0x1ba018,frontier,GH_OBJSTEP_UNSUPPORTED);
   }
   memcpy(position,next,12);
-  frame->special_phase=spread?3:roulette?8:em0b?9:2;
+  frame->special_phase=spread?3:roulette?8:(em0b||em56)?9:2;
  }
- /* Original1B9CA8 differs from roulette: scaled motion and a positioned
-  * CORE36 after each three rate units. Preserve each completed prefix. */
+ /* 1B9CA8 and 1B9E18 integrate at the actor rate, then sample the
+  * floor for CORE:36 or AE:07 every three rate units. */
  if(frame->special_phase==9){
   const float countdown=add(number(p+0x618),-frame->runtime_rate);
   if(!isfinite(countdown))return fail(frame,0x1b9cf4,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4108,7 +4162,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
   if(!frame->runtime.create_effect)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);
   gh_effect_create_call*call=&frame->activation_effect;
   if(!call->active){
-   const gh_effect_create_request request={.bank=0,.index=0x36,.mode=-1,.selector=-1};
+   const gh_effect_create_request request={.bank=em56?0xae:0,.index=em56?7:0x36,.mode=-1,.selector=-1};
    if(gh_effect_create_begin(call,&request))return fail(frame,0x306838,frontier,GH_OBJSTEP_ARGUMENT);
    memcpy(call->configuration_positioned_position,frame->projectile_impact,12);
    call->configuration_positioned=1;
@@ -4154,7 +4208,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
   int hit=0;
   if(gh_scene_ray_query_00131e10(frame->runtime.scene_tables,&ray,&hit,&pc))
    return fail(frame,pc?pc:0x131e10,frontier,GH_OBJSTEP_UNSUPPORTED);
-  if(hit&&(roulette||em0b)){
+  if(hit&&(roulette||em0b||em56)){
    p[0x2f4]=1;
    frame->special_phase=4;
   }else if(hit){
@@ -4207,7 +4261,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    if(gh_hitarea_object_set_mode_001fd988(&state->attack,uses_contact,&pc))
     return fail(frame,pc?pc:0x1fd988,frontier,GH_OBJSTEP_UNSUPPORTED);
    if(number(p+0x100)||number(p+0x108))return fail(frame,0x1fd338,frontier,GH_OBJSTEP_UNSUPPORTED);
-   put(state->attack.bytes+0x4c,em0d25?50:r704?0:slam?120:(clap||punch)?80:r801?100:roulette?80:em03?60:em0b?40:30);
+   put(state->attack.bytes+0x4c,em0d25?50:r704?0:beam?200:slam?120:(clap||punch)?80:r801?100:roulette?80:(em03||em56)?60:em0b?40:30);
    sh(state->attack.bytes+0x46,r704?0x4d:spread?0x37:r801?0x3e:roulette?0x27:0x41);
    if(uses_contact&&!r704&&(!r801||spread)&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
     return fail(frame,pc?pc:0x1fd668,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4221,7 +4275,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
                                      : 0,
                              punch      ? 1.0f
                              : r704     ? -.5f
-                             : spread   ? -1.0f
+                             : (spread||em56) ? -1.0f
                              : r801     ? 0
                              : roulette ? -1.5f
                              : em03     ? -1.0f
@@ -4232,14 +4286,15 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
                            : slam     ? 6.0f
                            : clap     ? 3.0f
                            : punch    ? 4.0f
-                           : spread   ? .5f
+                           : (spread||em56) ? .5f
+                           : beam     ? 7.0f
                            : r801     ? 8.0f
                            : roulette ? .7f
                            : em03     ? 1.0f
                            : em0b     ? .5f
                                       : .3f,
                            r704       ? .5f
-                           : spread   ? 3.0f
+                           : (spread||em56) ? 3.0f
                            : r801     ? 2.0f
                            : roulette ? 3.0f
                            : em03     ? 2.0f
@@ -4249,7 +4304,8 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
                            : slam     ? 8.0f
                            : clap     ? 3.0f
                            : punch    ? 4.0f
-                           : spread   ? 1.0f
+                           : (spread||em56) ? 1.0f
+                           : beam     ? (kind==33?25.0f:55.0f)
                            : r801     ? 10.0f
                            : roulette ? 2.0f
                            : em03     ? 1.0f
@@ -6440,7 +6496,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
     if (result)
       return result;
     s->phase = 4;
-  } else if (((s->object->source.type == 0x410 && w->room == 0x801)||
+  } else if (((s->object->source.type == 0x410 && (w->room == 0x801 || w->room == 0x806))||
               (s->object->source.type==0x42e&&gh_om42e_r703_break_factory(&c->model)==s->factory))&&
              p[0x2f4] >= 2 && p[0x2f4] <= 3) {
     gh_object_step_status x = p[0x2f4] == 2 ? om410_break_00173ec0(s, w, policy, f) : remove_object(s, f);
@@ -6923,7 +6979,7 @@ const gh_om_factory *gh_om42e_r703_break_factory(const gh_actor_model *m)
 const gh_om_factory *gh_om410_r801_break_factory(const gh_actor_model*model)
 {
  const gh_om_factory*f=NULL;const gh_om_object*o=gh_om_registered_model_owner(model,&f);
- if(!o||!f||!model->work||model->work->room!=0x801||o->runtime_created||o->source.type!=0x410||
+ if(!o||!f||!model->work||(model->work->room!=0x801&&model->work->room!=0x806)||o->runtime_created||o->source.type!=0x410||
   o->view.size!=0x8a0||o->view.original_vtable214!=0x420fe0||model->root.original_vtable214!=0x420fe0||
   !o->initialization||&o->initialization->model!=model||!model->parts_ready||model->part_count>6||!model->part_count)return NULL;
  const uint8_t*p=o->view.bytes;const gh_om303_state*owner=(const gh_om303_state*)o->initialization;

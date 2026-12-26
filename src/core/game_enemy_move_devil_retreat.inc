@@ -61,11 +61,14 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
     gh_actor_motion *motion=runtime->motion;
     uint32_t pc=0;
     const int street=entry->request.dependency_kind==0x221;
-    if(((street||entry->transform_owner||work->room!=0x100)&&!registered_devil_resource(s))||
-       (street?(!gh_enemy_entry_r101_devil_matches(entry,p)||p[0x17c3]>1):
-        word(p+0x564)!=0x220)||half(p+0x640)!=0xff||
-       !runtime->bindings->canonical_rate)
-        return stop(s,0x217980,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int child_variant = street || entry->request.dependency_kind == 0x222;
+    /* All220/221/222 use217980; only221 suppresses the landing MT draw. */
+    if (((child_variant || entry->transform_owner || work->room != 0x100) &&
+         !registered_devil_resource(s)) ||
+        (child_variant ? (!gh_enemy_entry_em20_variant_matches(entry, p) || p[0x17c3] > 1)
+                       : word(p + 0x564) != 0x220) ||
+        half(p + 0x640) != 0xff || !runtime->bindings->canonical_rate)
+      return stop(s, 0x217980, GH_ACTOR_MOTION_UNSUPPORTED);
     if(entry->transform_owner&&!s->wait_resource.owner)s->wait_resource=entry->resource.source;
     if(!s->substate67_stage){
         if(p[0x2f6]>7)return stop(s,0x217980,GH_ACTOR_MOTION_UNSUPPORTED);

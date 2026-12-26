@@ -110,6 +110,7 @@ gh_scene_placement_status gh_om3be_launch_r704_001bb548(gh_om3be_state *, const 
                                                         const float[3], const float[3], unsigned,
                                                         const gh_effect_create_bindings *);
 int gh_om3be_r406_launch_source(const struct gh_enemy_entry *);
+const gh_om_object *gh_om3be_em56_registered_owner(const gh_actor_model *,const gh_om_factory **);
 gh_scene_placement_status gh_om3be_launch_r406_001bb548(gh_om3be_state *,const struct gh_enemy_entry *,const float [3],const float [3],unsigned,unsigned,const gh_effect_create_bindings *);
 int gh_om3be_r202_em50_launch_source(const struct gh_enemy_entry *);
 const gh_om_object *gh_om3be_r202_em50_registered_owner(const gh_actor_model *,const gh_om_factory **);
