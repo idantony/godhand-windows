@@ -1476,10 +1476,32 @@ static int registered_transform_flip(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->pending_ai_pc||!s->substate67_stage){
         if(half(p+0x2f4)!=0x1401||p[0x2f7]||p[0x2f6]>1)return 0;
     }
-    if(!p[0x2f6]&&(!s->pending_ai_pc||!call->complete))
-        return gh_actor_motion_bound_transform_fall(s->runtime.motion)||
-            (word(p+0x17ac)==half(p+0x54a)&&word(p+0x17b4)==12&&
-             word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&registered_transform_wait_hit(s,p));
+    if (!p[0x2f6] && (!s->pending_ai_pc || !call->complete)) {
+      /*20B6BC restores the pre-hit HP for either Give12 or Give19.
+         *The latter keeps its own published ten-point skill37 packet;
+         *the outgoing257E90 C1 still belongs to the same child. */
+      int refunded19 = 0;
+      if (s->runtime.hitareas && s->runtime.hitareas->created[0] && s->player && s->player->bytes &&
+          s->player->size >= 0x600 && s->player->original_vtable214 == 0x41d220 &&
+          word(s->player->bytes + 0x214) == 0x41d220 && half(s->player->bytes + 0x2fe) == 0x100 &&
+          !word(s->player->bytes + 0x5fc) && !s->runtime.entry->b.init->heat[0x10]) {
+        const gh_hitarea_object *body = &s->runtime.hitareas->units[0];
+        const gh_title_player_view *source = NULL;
+        gh_title_player_view *owner = NULL;
+        const float cooldown = number(word(p + 0x54c));
+        refunded19 =
+            body->bytes && body->size >= 0x64 && !body->fallback && body->group == 2 &&
+            body->state == s->runtime.entry->b.init && !gh_hitarea_object_actor(body, &owner) &&
+            owner == &s->runtime.entry->object.view && !gh_hitarea_object_last_hit_actor(body, &source) &&
+            source == s->player && !word(body->bytes + 0x40) && half(body->bytes + 0x44) == 10 &&
+            half(body->bytes + 0x46) == 0x19 && word(body->bytes + 0x4c) == 10 &&
+            word(body->bytes + 0x60) == 3 && word(p + 0x17b4) == 10 &&
+            word(p + 0x17ac) <= half(p + 0x548) && isfinite(cooldown) && cooldown > 0 && cooldown <= 5;
+      }
+      return gh_actor_motion_bound_transform_fall(s->runtime.motion) ||
+             (word(p + 0x17ac) == half(p + 0x54a) && (word(p + 0x17b4) == 12 || refunded19) &&
+              word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) && registered_transform_wait_hit(s, p));
+    }
     return runtime_motion_invocation(s,0,3,2u*p[0x17c3],1,1)&&bound_recovery_row(s,0x618);
 }
 

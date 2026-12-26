@@ -1,4 +1,5 @@
 #include "game_enemy_request.h"
+#include "game_enemy_placement_flags.h"
 #include "game_saved_scalar.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
@@ -129,7 +130,7 @@ gh_actor_motion_status gh_enemy_clear_set_flags_002736f8(const gh_title_player_v
     if(!actor||!actor->bytes)return GH_ACTOR_MOTION_ARGUMENT;
     if(actor->size<0x1648)return GH_ACTOR_MOTION_BOUNDS;
     uint8_t *flags=actor->bytes+0x1644,*record;
-    const uint32_t next=word(flags)&0xefff7fffu;
+    const uint32_t next=gh_enemy_cleared_placement_flags(word(flags));
     gh_actor_motion_status status=find_room_enemy_002bef60(room,half(actor->bytes+0x640),&record);
     if(status){
         *frontier=0x295498;

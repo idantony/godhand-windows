@@ -189,8 +189,12 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     const int em2a_evade =
         word(p + 0x564) == 0x22a && r701_em2a_evade_owner(s, p) &&
         ((half(p + 0x2f4) == 0xa00 && variant == 1 &&
-          ((!p[0x2f6] && (s->substate67_motion.active || (completed_registered_motion_call(s, 0, 5, 0) &&
-                                                          bound_recovery_row(s, 0x67c)))) ||
+          ((!p[0x2f6] && (s->substate67_motion.active ||
+                          (completed_registered_motion_call(s, 0, 5, 0) && bound_recovery_row(s, 0x67c)) ||
+                          /* The home walk can also hand 214DE0 a live 648.
+              * Its EM1D SEQ has no interval records. */
+                          (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+                           bound_recovery_row(s, 0x648) && completed_interval_sample(motion, p, 0)))) ||
            (p[0x2f6] == 1 && completed_default_evade(s)))) ||
          r701_em2a_evade_call(s, p));
     const int unarmed_evade=(word(p+0x564)==0x200||word(p+0x564)==0x203)&&registered_unarmed_evade(s,p,

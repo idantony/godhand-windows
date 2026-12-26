@@ -1,6 +1,7 @@
 #ifndef GH_R501_NATIVE_COMBAT_H
 #define GH_R501_NATIVE_COMBAT_H
 #include "game_actor_motion_r701_walk.h"
+#include "game_enemy_placement_flags.h"
 #include <math.h>
 /* One registered EMS[1] resource/call certificate across native selectors. */
 /* R506's actual four EM13 EMS rows retain their own DAT/MD source;
@@ -31,8 +32,7 @@ static inline int gh_r506_native_resource(const gh_actor_motion_bindings *b)
          (gh_r701_word(p + 0x2fc) >> 16) == 0x213 && gh_r701_word(p + 0x564) == dep &&
          (p[0x640] | (unsigned)p[0x641] << 8) == stamp && p[0x1650] == apps[stamp] && p[0x1651] == stamp &&
          gh_r701_word(p + 0x1648) == dep && !gh_r701_word(p + 0x164c) &&
-         (gh_r701_word(p + 0x1644) == e->request.flags ||
-          gh_r701_word(p + 0x1644) == (e->request.flags & 0xefff7fffu)) &&
+         gh_enemy_placement_flags_match(e->request.flags, gh_r701_word(p + 0x1644)) &&
          m->part_count == (dep == 0x20e   ? 32u
                            : dep == 0x213 ? 29u
                                           : 30u);

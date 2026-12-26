@@ -1,5 +1,6 @@
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_actor_motion_md1_recoil.h"
+#include "game_enemy_placement_flags.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
@@ -13017,7 +13018,7 @@ int gh_enemy_r204_3b7_movement_model(const gh_actor_model *m)
   return m->root.bytes == p && m->root.size >= 0x1978 && half(p + 0x2fe) == 0x205 &&
          word(p + 0x564) == 0x200 && half(p + 0x640) == e->request.entry_number && !p[0x1650] &&
          p[0x1651] == e->request.entry_number &&
-         (word(p + 0x1644) == e->request.flags || word(p + 0x1644) == (e->request.flags & 0xefff7fffu)) &&
+         gh_enemy_placement_flags_match(e->request.flags, word(p + 0x1644)) &&
          word(p + 0x1648) == 0x200 && !word(p + 0x164c) && !p[0x17c3] && !word(p + 0x6e4) &&
          !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x740) && !word(p + 0x744) &&
          !word(p + 0x74c) && !word(p + 0x750) && !t->loose && !t->room_weapon_handle &&
@@ -13157,7 +13158,7 @@ static int registered_r204_md0_wait_owner(const gh_enemy202_move *s, const uint8
       e->request.dependency_flags || e->object.view.bytes != p || e->object.view.size < 0x1869 ||
       half(p + 0x2fe) != 0x205 || word(p + 0x564) != 0x200 || half(p + 0x640) != e->request.entry_number ||
       p[0x1650] || p[0x1651] != e->request.entry_number ||
-      (word(p + 0x1644) != e->request.flags && word(p + 0x1644) != (e->request.flags & 0xefff7fffu)) ||
+      !gh_enemy_placement_flags_match(e->request.flags, word(p + 0x1644)) ||
       word(p + 0x1648) != 0x200 || word(p + 0x164c) || e->initialize.model.occurrence || r->kind != 0x205 ||
       !r->file_extent_known || r->file_extent != 5064320u || r->file_extent > r->size ||
       !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||

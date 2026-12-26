@@ -19,7 +19,7 @@ static int r803_em44_melee_voice(const struct voice *v, const gh_sequence_sound_
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes, *d = v->descriptor;
   if (h(p + 0x2fe) != 0x244 || w(p + 0x564) != 0x244 || h(p + 0x640) || p[0x1650] != 35 || p[0x1651] ||
       w(p + 0x1648) != 0x244 || w(p + 0x164c) ||
-      (w(p + 0x1644) != e->request.flags && w(p + 0x1644) != (e->request.flags & 0xefff7fffu)))
+      !gh_enemy_placement_flags_match(e->request.flags, w(p + 0x1644)))
     return 0;
   const unsigned which = (unsigned)v->info.program - 4;
   static const uint32_t parameters[3][11] = {{0x22a0003u, 0x250u, 0x200000u, 0x7d007du, 0x5a0040u,

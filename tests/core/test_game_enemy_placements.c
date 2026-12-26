@@ -1,6 +1,7 @@
 #include "game_scene_placements.h"
 #include "game_enemy_factory.h"
 #include "game_enemy_request.h"
+#include "game_enemy_placement_flags.h"
 #include "disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,9 +89,20 @@ static void test_clear_set_flags(gh_room_state *room,const gh_bundle_entry *ems)
     room->active[12+7*24+0x13]=request.entry_number;
     memcpy(expected,room->active,room->size);
     put(expected+12+6*24+8,request.flags|4u);
-    put(actor+0x1644,request.flags|0x10008004u);
+    /* The original EMS request survives the clear. Neither a partial
+     * clear nor an unrelated bit change is a valid second identity. */
+    const uint32_t original_flags = request.flags | 0x10008004u;
+    C(gh_enemy_placement_flags_match(original_flags, original_flags));
+    C(gh_enemy_placement_flags_match(0x10000000u, 0));
+    C(!gh_enemy_placement_flags_match(0, 0x10000000u));
+    C(!gh_enemy_placement_flags_match(original_flags, original_flags ^ 0x8000u));
+    C(!gh_enemy_placement_flags_match(original_flags, original_flags ^ 0x10000000u));
+    C(!gh_enemy_placement_flags_match(original_flags, request.flags));
+    put(actor + 0x1644, original_flags);
     C(!gh_enemy_clear_set_flags_002736f8(&view,room,&frontier)&&!frontier&&
         w(actor+0x1644)==(request.flags|4u)&&!memcmp(room->active,expected,room->size));
+    C(gh_enemy_placement_flags_match(original_flags, w(actor+0x1644)));
+    C(!gh_enemy_placement_flags_match(original_flags, w(actor+0x1644)^1u));
     C(!gh_enemy_clear_set_flags_002736f8(&view,room,&frontier)&&
         !memcmp(room->active,expected,room->size));
 

@@ -18,7 +18,7 @@ static int r607_jump75_voice(const struct voice *v, const gh_sequence_sound_proo
   if (w(p + 0x564) != dep || h(p + 0x640) != e->request.entry_number ||
       p[0x1651] != e->request.entry_number || p[0x1650] != e->request.appearance ||
       w(p + 0x1648) != e->request.dependency_kind || w(p + 0x164c) != e->request.dependency_flags ||
-      (w(p + 0x1644) != e->request.flags && w(p + 0x1644) != (e->request.flags & 0xefff7fffu)))
+      !gh_enemy_placement_flags_match(e->request.flags, w(p + 0x1644)))
     return 0;
   const unsigned kind = (dep == 0x201 || dep == 0x228) ? 0
                         : dep == 0x21a                 ? 1

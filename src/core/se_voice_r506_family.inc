@@ -96,7 +96,7 @@ static int r506_family_voice(const struct voice *v, const gh_sequence_sound_proo
                                           : 30u) ||
       h(p + 0x2fe) != 0x213 || w(p + 0x564) != dep || h(p + 0x640) != stamp || p[0x1650] != apps[stamp] ||
       p[0x1651] != stamp || w(p + 0x1648) != dep || w(p + 0x164c) ||
-      (w(p + 0x1644) != e->request.flags && w(p + 0x1644) != (e->request.flags & 0xefff7fffu)))
+      !gh_enemy_placement_flags_match(e->request.flags, w(p + 0x1644)))
     return 0;
   const unsigned base = (unsigned)v->requested_program, program = (unsigned)v->info.program;
   if (base != 4 && base != 6 && base != 10 && base != 11 && base != 17)

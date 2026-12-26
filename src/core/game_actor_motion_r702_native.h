@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R702_NATIVE_H
 #define GH_GAME_ACTOR_MOTION_R702_NATIVE_H
 #include "game_actor_motion.h"
+#include "game_enemy_placement_flags.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_home_rows.h"
@@ -46,8 +47,7 @@ static inline int gh_r702_native_binding(const gh_actor_motion_bindings *b)
   return (gh_r702_word(p + 0x2fc) >> 16) == 0x21e && gh_r702_word(p + 0x564) == runtime &&
          gh_r702_word(p + 0x1648) == e->request.dependency_kind &&
          gh_r702_word(p + 0x164c) == e->request.dependency_flags &&
-         (gh_r702_word(p + 0x1644) == e->request.flags ||
-          gh_r702_word(p + 0x1644) == (e->request.flags & 0xefff7fffu)) &&
+         gh_enemy_placement_flags_match(e->request.flags, gh_r702_word(p + 0x1644)) &&
          p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == e->request.appearance &&
          p[0x1651] == e->request.entry_number;
 }

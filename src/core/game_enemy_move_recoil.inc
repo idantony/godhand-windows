@@ -2,6 +2,14 @@
 #include "game_enemy_em26_recoil03.h"
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_enemy_r700_wall_debit.h"
+static int registered_r102_em00_combo19_recoil(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
+         !invalid_registered_motion_witness(s) && s->damage.phase == 12 && s->damage.reacted &&
+         s->damage.effect == 0x19 && gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player);
+}
+
 static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -765,6 +773,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     const int r70219=registered_r702_lethal19_recoil(s,p);
     const int late19=registered_r804_lethal19_recoil(s,p)||r70219;
     const int exhausted=word(p+0x17b4)==5&&(registered_em0a||registered_em00_shockwave_recoil(s,p));
+    const int r10219=registered_r102_em00_combo19_recoil(s,p);
     /* IMPACT_PEER selects 0301 variant 1 when the partner leaves 3B.
      * The flank is recoiling from the broken pair, without a new Take. */
     const int flank=half(p+0x2f4)==0x0301&&p[0x2f7]==1&&registered_arena_boss_owner(s,p)&&
@@ -872,7 +881,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
       return state1_recoil_tail(s, p);
     }
     if(s->state1_phase==START&&p[0x2f6]){
-        if((p[0x2f7]&&!flank)||p[0x2f6]>3||(!em03&&!r200&&!west&&!exhausted&&!late19&&!positive_hp(p))||
+        if((p[0x2f7]&&!flank)||p[0x2f6]>3||(!em03&&!r200&&!west&&!exhausted&&!late19&&!r10219&&!positive_hp(p))||
            (p[0x2f6]==2&&!(word(p+0x16d0)&0x4000000u)))return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=p[0x2f6]==2?CHOOSE_MOTION:ADVANCE;
     }
@@ -885,14 +894,14 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         s->state1_phase=CHOOSE_MOTION;
     }
     if(s->state1_phase==START||s->state1_phase==DROP_361){
-        if(p[0x2f7]||(!em03&&!r200&&!west&&!exhausted&&!late19&&!positive_hp(p))||word(p+0x6ec))
+        if(p[0x2f7]||(!em03&&!r200&&!west&&!exhausted&&!late19&&!r10219&&!positive_hp(p))||word(p+0x6ec))
             return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_hitarea_object *body=&s->runtime.hitareas->units[0];
         const gh_title_player_view *source=NULL;
         if(!body->bytes||body->size<0x50||
            (half(body->bytes+0x46)!=0x0f&&
             !(half(body->bytes+0x46)==0x27&&s->damage.effect==0x27)&&
-            !attached&&!late19&&!exhausted&&!north_exhaustion_recoil(s,p)&&!registered_charge_recoil_entry(s,p))||
+            !attached&&!late19&&!r10219&&!exhausted&&!north_exhaustion_recoil(s,p)&&!registered_charge_recoil_entry(s,p))||
            gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes)
             return stop(s,0x24f788,GH_ACTOR_MOTION_UNSUPPORTED);
         if(exhausted&&(source!=s->player||half(body->bytes+0x46)!=0x2a))
@@ -2721,6 +2730,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(native_front_take&&!s->state1_phase&&p[0x2f6]==1)
         s->reaction_resource_offset=0x2364;
     const int regular=!s->state1_phase&&!wait&&!transformed;
+    const int r102_combo19=regular&&registered_r102_em00_combo19_recoil(s,p);
     const int stun=regular&&registered_stun_motion(s,p);
     const int swing_recoil=regular&&(registered_md1_swing_recoil(s,p)||registered_north_wall_motion(s,p));
     const int card_fall=regular&&p[0x2f5]==7&&registered_card_knockdown(s,p);
@@ -2906,6 +2916,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               registered_em00_wall_motion(s, p) || r200_catapult || arena_boss || boss_getup ||
               wave4_flip || (p[0x2f5] == 0x14 && (arena_md2_flip(s, p, 0) || r804_hold_flip(s, p))) ||
               side_stun || r700_body_air_owner(s,p) || r101_grenade_knockdown(s->enemy, p) ||
+              r102_combo19 ||
               ((dependency == 0x20a || stamp19 || stamp20 || r102_em00 || r102_em03 || arena ||
                 arena_em03 || r102_east_em27(work, p) || r102_area11_em02(work, p)) &&
                p[0x2f5] == 0) ||

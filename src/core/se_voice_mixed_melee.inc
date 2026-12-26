@@ -41,7 +41,7 @@ static int mixed_melee_voice(const struct voice *v, const gh_sequence_sound_proo
   if (h(p + 0x2fe) != e->request.object_kind || h(p + 0x640) != stamp ||
       p[0x1650] != e->request.appearance || p[0x1651] != stamp ||
       w(p + 0x1648) != e->request.dependency_kind || w(p + 0x164c) != e->request.dependency_flags ||
-      (w(p + 0x1644) != e->request.flags && w(p + 0x1644) != (e->request.flags & 0xefff7fffu)))
+      !gh_enemy_placement_flags_match(e->request.flags, w(p + 0x1644)))
     return 0;
   const unsigned base = (unsigned)v->requested_program, program = (unsigned)v->info.program;
   const unsigned variants = base == 4 ? (family < 2 ? 2u : 1u) : 0u;

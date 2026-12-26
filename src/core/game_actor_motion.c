@@ -1,4 +1,5 @@
 #include "game_actor_motion_r303_em78_approach.h"
+#include "game_enemy_placement_flags.h"
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_om371.h"
 #include "game_enemy_actor.h"
@@ -1493,7 +1494,7 @@ int gh_actor_motion_registered_md0_wave_counter(const gh_actor_motion_bindings *
       ((!e->request.entry_number&&!e->request.appearance)||
        /* 2736F8 consumes the Set bit on the actor and EMS record.
         * The request still carries the original delayed spawn flags. */
-       (e->request.flags==0x50100000u&&rd(p+0x1644)==(e->request.flags&0xefff7fffu)))));
+       (e->request.flags==0x50100000u&&rd(p+0x1644)==gh_enemy_cleared_placement_flags(e->request.flags)))));
 }
 
 /* The 204 factory binds EM04.DAT's MD0 for both ordinary arena

@@ -21,7 +21,7 @@ static int r607_attack_owner(const gh_actor_model *model, const gh_title_player_
   return (dep == 0x242 || dep == 0x243) && dep == (e->request.dependency_flags ? 0x243u : 0x242u) &&
          h(p + 0x640) == stamp && p[0x1651] == stamp && p[0x1650] == e->request.appearance &&
          w(p + 0x1648) == 0x242 && w(p + 0x164c) == e->request.dependency_flags &&
-         (w(p + 0x1644) == e->request.flags || w(p + 0x1644) == (e->request.flags & 0xefff7fffu));
+         gh_enemy_placement_flags_match(e->request.flags, w(p + 0x1644));
 }
 const uint8_t *gh_effect_r607_attack_record(const gh_actor_model *model, const gh_title_player_view *actor)
 {

@@ -1,4 +1,5 @@
 #include "game_enemy_row2.h"
+#include "game_enemy_placement_flags.h"
 #include "game_enemy_late_boss.h"
 #include "game_enemy_r704.h"
 #include <string.h>
@@ -405,7 +406,7 @@ int gh_enemy205_is_r204_entry(const gh_enemy_request *request,uint16_t room)
     return request->dependency_kind == rows[i].dependency &&
            /* Original2736F8 commits this same mask to the live room EMS row.
        * A later SetEm/checkpoint may recreate the already-consumed placement. */
-           (request->flags == rows[i].flags || request->flags == (rows[i].flags & 0xefff7fffu)) &&
+           gh_enemy_placement_flags_match(rows[i].flags, request->flags) &&
            request->dependency_flags == rows[i].dependency_flags;
  return 0;
 }

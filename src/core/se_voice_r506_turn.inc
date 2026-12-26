@@ -16,7 +16,7 @@ static int r506_turn_local17(const struct voice *v, const gh_sequence_sound_proo
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes, *d = v->descriptor;
   if (w(p + 0x564) != 0x20e || h(p + 0x640) != 1 || p[0x1650] || p[0x1651] != 1 ||
       w(p + 0x1648) != e->request.dependency_kind || w(p + 0x164c) != e->request.dependency_flags ||
-      (w(p + 0x1644) != e->request.flags && w(p + 0x1644) != (e->request.flags & 0xefff7fffu)) ||
+      !gh_enemy_placement_flags_match(e->request.flags, w(p + 0x1644)) ||
       w(d) != ((17u << 16) | (uint16_t)v->info.bank) || w(d + 4) != 0x0324000eu || w(d + 8) != 0x23cu ||
       w(d + 12) != 0x200000u || w(d + 16) != 0x5a005au || w(d + 20) != 0x5a0040u ||
       w(d + 24) != 0x80ff80u || w(d + 28) != 0x70000u || w(d + 32) != 5u || w(d + 36) != 0x300u ||

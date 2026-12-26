@@ -17,7 +17,7 @@ static int r702_arrival_voice(const struct voice *v, const gh_sequence_sound_pro
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes, *d = v->descriptor;
   if (h(p + 0x2fe) != 0x21e || w(p + 0x564) != 0x20d || h(p + 0x640) != 2 || p[0x1650] != 24 ||
       p[0x1651] != 2 || w(p + 0x1648) != 0x20d || w(p + 0x164c) ||
-      (w(p + 0x1644) != e->request.flags && w(p + 0x1644) != (e->request.flags & 0xefff7fffu)))
+      !gh_enemy_placement_flags_match(e->request.flags, w(p + 0x1644)))
     return 0;
   static const uint32_t parameters[11] = {0x21f000cu, 0x23cu,   0x200000u, 0x5a005au, 0x5a0040u, 0x80ff80u,
                                           0x70000u,   0x50005u, 0x300u,    0xffffu,   0};

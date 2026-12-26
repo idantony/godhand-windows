@@ -21,7 +21,7 @@ static int registered_stage6_owner_mirror(const gh_enemy202_move *s,const uint8_
       !((gh_r501_deck_native_binding(&m->b) || e->b.work->room == 0x607 || gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
          gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room) ||
          gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)) &&
-        word(p + 0x1644) == (e->request.flags & 0xefff7fffu))) ||
+        word(p + 0x1644) == gh_enemy_cleared_placement_flags(e->request.flags))) ||
      word(p + 0x164c) != e->request.dependency_flags)
    return 0;
  unsigned txe=0;uint32_t expected=e->request.dependency_kind;

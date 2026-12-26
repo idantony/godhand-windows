@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_enemy_placement_flags.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_enemy_em60_sequence_fx.h"
 #include "game_enemy_em1f_clone.h"
@@ -320,7 +321,7 @@ static int r607_jump_landing_source(const gh_actor_model *model, const gh_title_
   if (w(p + 0x564) != dep || h(p + 0x640) != e->request.entry_number ||
       p[0x1651] != e->request.entry_number || p[0x1650] != e->request.appearance ||
       w(p + 0x1648) != e->request.dependency_kind || w(p + 0x164c) != e->request.dependency_flags ||
-      (w(p + 0x1644) != e->request.flags && w(p + 0x1644) != (e->request.flags & 0xefff7fffu)))
+      !gh_enemy_placement_flags_match(e->request.flags, w(p + 0x1644)))
     return 0;
   if (!issuing)
     return 1;

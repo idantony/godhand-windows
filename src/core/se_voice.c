@@ -1,4 +1,5 @@
 #include "game_actor_motion_r303_em78_wait.h"
+#include "game_enemy_placement_flags.h"
 /* Recovered MC origin SE slice; upstream eaae18d0dfab1f9a0df276ae5ca1581ad326faf3
  * MIT LICENSE.upstream. Actual ELF and user's snddrv.irx evidence:
  * analysis/se-voice-semantics.json. Native DSP adaptation is explicit. */
