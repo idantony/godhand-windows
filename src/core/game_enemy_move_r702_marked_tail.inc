@@ -84,6 +84,14 @@ static int r701_transform_sample(const gh_actor_motion *m, const uint8_t *p)
   if (!m->b.resource || m->b.resource_bytes != 5155392u || m->motion.bytes != m->b.resource || !m->bound ||
       !m->sequence_valid || !(half(p + 0x3ac) & 0x10u))
     return 0;
+  /* EM1D owns both landing pairs. The third 1288 interval adds
+   * bit 10 to 208, while 1290 reaches the same mask in two. */
+  if (m->blend_frames == 5 && dep == 0x225) {
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1288))
+      return completed_interval_sample(m, p, 3);
+    return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1290) &&
+           completed_interval_sample(m, p, 2);
+  }
   if (m->blend_frames == 5 && dep == 0x22a) {
     if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x560))
       return completed_interval_sample(m, p, 3);

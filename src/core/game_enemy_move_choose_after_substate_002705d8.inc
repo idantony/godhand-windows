@@ -219,11 +219,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
      * update. Its release-zero warning clip still owns the sample. */
     const int r700_warning_turn =
         s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && word(p + 0x2f4) == 0x01000800u &&
-        word(p + 0x16c4) == 7 && !word(p + 0x16c0) && (word(p + 0x16d4) & 1u) && !p[0x17c3] &&
-        r700_warning_owner(s, p) && gh_r700_native_own_call_row(return_motion) == 0x228c &&
-        !return_motion->original_call.release_previous && !return_motion->step_stage &&
-        !return_motion->sequence_stage && !return_motion->sequence_pending &&
-        completed_interval_sample(return_motion, p, 0);
+        (word(p+0x16d4)&1u)&&r700_warning_issued_sample(s,p);
     const int r700_warning_return =
         s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && mode == 0x1300 && p[0x2f6] == 1 &&
         p[0x2f7] <= 1 && word(p + 0x16c4) == 7 && r700_warning_owner(s, p) &&

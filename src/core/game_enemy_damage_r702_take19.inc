@@ -238,6 +238,17 @@ static int gh_r702_em1e19_locomotion(const gh_actor_motion *m, const uint8_t *in
       m->sequence_time >= m->motion.frames - 1 &&
       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3ca0))
     return 1;
+  /* 2147D0 also calls 262AA8 after root movement on a live sidestep.
+   * A newly selected melee action has no C1 yet. The hit still belongs
+   * to the last sampled 3CA8/3CB0, even before the first loop wraps. */
+  if (incoming && !em24 && word(incoming + 0x2f4) == 0x1500u && gh_r702_em25_navigation_call(m) &&
+      !m->start_frame_bits &&
+      (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3ca8) ||
+       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3cb0)) &&
+      (m->motion.flags & 1u) && m->motion.frames && m->sequence_time >= 0 &&
+      m->sequence_time < m->motion.frames && !memcmp(incoming + 0x41c, &m->sequence_time, 4) &&
+      !half(incoming + 0x3ac))
+    return 1;
   /*2147D0/214D10 can publish the next selector after the real
    *1584/158C (EM25:3CA8/3CB0) loop wraps, before its next C1 bind.
    * A queued Take still samples that issued last interval. This covers
@@ -708,7 +719,8 @@ static int r700_em26_melee19_receiver(const gh_enemy_actor *enemy)
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = enemy->entry.object.view.bytes;
   return gh_r700_em26_take19_resource(&m->b) && m->b.model == &enemy->entry.initialize.model.model &&
-         m->b.model->motion_owner == m && owned_reaction_invocation_flags(enemy, 0x42u) &&
+         m->b.model->motion_owner == m &&
+         (owned_reaction_invocation_flags(enemy,0x42u)||gh_r700_em0f_throw_issued_call(m)) &&
          !m->start_frame_bits && p[0x17c3] <= 1 && !word(p + 0x700) && !word(p + 0x704) &&
          !enemy->timers.held && !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
          !enemy->timers.room_weapon_factory && !enemy->timers.room_weapon_stage &&

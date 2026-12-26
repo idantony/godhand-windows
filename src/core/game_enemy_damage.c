@@ -10552,6 +10552,18 @@ static int registered_transform_contact(const gh_enemy_entry *entry,
         !word(player->bytes+0x5fc)&&!word(body->bytes+0x40)&&word(body->bytes+0x60)==3;
 }
 
+/* The transformed receiver keeps the published PL00 skill37 Give19.
+ * This packet certificate survives the grounded reaction's state write;
+ * admission of a fresh hit additionally authenticates the actual wait C1. */
+static int registered_transform_ground19_contact(const gh_enemy_entry *entry, const gh_hitarea_object *body,
+                                                 const gh_title_player_view *player)
+{
+  return entry->request.dependency_kind == 0x221 && registered_transform_contact(entry, body, player) &&
+         !entry->b.init->heat[0x10] && word(player->bytes + 0x2f4) == 0x00010b00u &&
+         word(player->bytes + 0x5e8) == 37 && half(body->bytes + 0x46) == 0x19 &&
+         half(body->bytes + 0x44) == 10 && word(body->bytes + 0x4c) == 10;
+}
+
 /* EM20 owns a distinct native runtime and shares the original 208BE0 Take
  * entry for the live scenery or direct player body contacts. */
 /* The actual PL00 activation producer is shared by the two observed receivers.
@@ -10845,7 +10857,9 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
     const unsigned sequence=half(p+0x3ac);
     const int alternate_wait=entry->request.flags==0x01000000u;
-    const int landed_source=triangle&&(rank==1||rank==2)&&(alternate_wait||entry->request.flags==0x02000000u)&&
+    const int ground19=effect==0x19&&!normal_enemy&&
+        registered_transform_ground19_contact(entry,body,player);
+    const int landed_source=(triangle||ground19)&&(rank==1||rank==2)&&(alternate_wait||entry->request.flags==0x02000000u)&&
         word(p+0x1644)==entry->request.flags&&word(p+0x16d4)==0x100000u&&
         !(word(p+0x16d0)&0xe000u)&&motion&&registered_reaction_invocation(entry,motion,0)&&
         motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames;
@@ -10860,6 +10874,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     const int takeoff=triangle&&rank==5&&word(p+0x2f4)==0x11500&&transform_takeoff_sample(entry);
     const int airborne=(falling&&sequence==4)||takeoff;
     if(!call->phase){
+        if(ground19&&(!grounded||(sequence&0x100u)))return stop(frontier,0x20a178);
         const float cooldown=number(p+0x54c),drain=number(p+0x770);
         const float block=number(p+0x1740),armor=number(p+0x1734);
         if(!isfinite(cooldown)||!isfinite(drain)||!isfinite(block)||!isfinite(armor))
@@ -10922,7 +10937,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
             activation_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&!airborne&&(flags&(triangle?0x2cu:0x12cu)))||
-           (behavior&0x840020u)||(status&((inactive_2a||live_wave||triangle)?0x080040u:0x180040u))||
+           (behavior&0x840020u)||(status&((inactive_2a||live_wave||triangle||ground19)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
            (inactive_2a&&(hp<=word(body->bytes+0x4c)||!rank||rank>5||
@@ -11011,7 +11026,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     }
     /* 20B91C..20B948 selects 02/02 before any live counter or wall
      * probe for this own220 receiver, including a clamped overkill. */
-    if(call->phase==DEVIL_DIRECT_COUNTER&&triangle&&!half(p+0x54a)&&(word(p+0x16d4)&0x100000u)){
+    if(call->phase==DEVIL_DIRECT_COUNTER&&(triangle||ground19)&&!half(p+0x54a)&&(word(p+0x16d4)&0x100000u)){
         put(p+0x2f4,0x0202u);
         call->reacted=1;call->phase=5;
         return GH_ACTOR_MOTION_OK;
@@ -11044,7 +11059,23 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         int recovered;
         gh_actor_motion_status status=grounded_counter_0020b630(entry->b.init,p,rank,&recovered,frontier);
         if(status)return status;
-        if(!recovered){p[0x2f4]=1;p[0x2f5]=7;p[0x2f6]=p[0x2f7]=0;}
+        if (!recovered) {
+          if (ground19) {
+            /*431200[Give19] ->20B778: retain the current C1 and
+                 *26A338 angle while alive; zero HP selects1301. */
+            if (half(p + 0x54a))
+              recoil_angle_0026a338(p);
+            else {
+              p[0x2f4] = 1;
+              p[0x2f5] = 0x13;
+              p[0x2f6] = p[0x2f7] = 0;
+            }
+          } else {
+            p[0x2f4] = 1;
+            p[0x2f5] = 7;
+            p[0x2f6] = p[0x2f7] = 0;
+          }
+        }
         call->reacted=!recovered;call->phase=5;
         return GH_ACTOR_MOTION_OK;
     }
@@ -11332,6 +11363,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     }
     if(registered_transform_punch(entry,body,player))
         return transform_punch_take(call,entry,body,actors,player,rank,frontier);
+    if(registered_transform_ground19_contact(entry,body,player))
+        return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     if(effect==0x12&&entry->transform_owner&&(!entry->b.init->heat[0x10]||
        (rank==5&&street_devil_heat_kick(entry,body,player)))){
         if(!registered_transform_triangle(entry,body,player))return stop(frontier,0x20a178);
@@ -14410,10 +14443,15 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         word(p+0x2f4)==0x0101&&half(p+0x54a)&&registered_transform_inactive_2a(entry,body,player)&&
         word(p+0x17b4)==word(body->bytes+0x4c);
     const int own_wave=!enemy&&call->effect==0x27&&gh_enemy_transform_shockwave_take(entry,body,player);
-    const int devil=!enemy&&(dependency==0x220||street_kick)&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&(own_wave||inactive_transform||street_kick||registered_transform_triangle(entry,body,player)||
-        (call->effect==0x2e&&registered_transform_scenery(entry,body,player))||
-        ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
+    const int ground19 =
+        !enemy && call->effect == 0x19 && registered_transform_ground19_contact(entry, body, player);
+    const int devil = !enemy && (dependency == 0x220 || street_kick || ground19) &&
+                      half(p + 0x2fe) == 0x220 && half(p + 0x640) == 0xff &&
+                      (own_wave || inactive_transform || street_kick || ground19 ||
+                       registered_transform_triangle(entry, body, player) ||
+                       (call->effect == 0x2e && registered_transform_scenery(entry, body, player)) ||
+                       ((call->effect == 0x12 || call->effect == 0x2e || heat_wave) && entry->b.work &&
+                        entry->b.work->room == 0x100));
     const int thrown_box=call->effect==0x36&&thrown_prop_take(enemy,body);
     if(manager_active&&!heat_wave&&!own_wave){
         if(!enemy&&!devil)return stop(frontier,0x271810);
@@ -15065,6 +15103,8 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
        (entry->b.work->room!=0x100||!entry->b.init->heat[0x10])&&
        !registered_transform_triangle(entry,&hitareas->units[0],player))return stop(frontier,0x208be0);
     const int transform_punch=call->effect==7&&registered_transform_punch(entry,&hitareas->units[0],player);
+    const int ground19=call->effect==0x19&&
+        registered_transform_ground19_contact(entry,&hitareas->units[0],player);
     if(call->effect==7&&!transform_punch)return stop(frontier,0x208be0);
     const int own_wave=call->effect==0x27;
     if(own_wave&&(call->phase<5||call->phase==6||call->phase>10||
@@ -15099,7 +15139,7 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
         call->phase=8;
     }
     if(call->phase==8){
-        if(call->effect==0x12||call->effect==0x2a||environmental_contact||transform_punch||own_wave){
+        if(call->effect==0x12||call->effect==0x2a||environmental_contact||transform_punch||own_wave||ground19){
             const float timer=number(p+0x17cc);
             if(!isfinite(timer))return stop(frontier,0x208f34);
 #ifdef GH_NATIVE_STARTUP_QA

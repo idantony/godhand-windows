@@ -2949,12 +2949,18 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(s->state1_phase==1){
         /* 26A938 drops the selected held object only when its slot exists. */
         if(word(p+0x6e4)||word(p+0x6e8)){
-            if(!s->enemy||!r101_arena_em0f(s->enemy))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 24C0F0 drops both hands with the ordinary 150-frame fuse. */
-            for(unsigned hand=0;hand<2;++hand){
-                const gh_actor_motion_status result=em0f_release_throw(s,p,hand,1,0);
-                if(result)return result;
-            }
+          if (!s->enemy ||
+              (!r101_arena_em0f(s->enemy) &&
+               !(s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+                 s->runtime.entry->object.view.bytes == p &&
+                 gh_r700_em0f_throw_binding(&s->runtime.motion->b))))
+            return stop(s, 0x26a938, GH_ACTOR_MOTION_UNSUPPORTED);
+          /* 24C0F0 drops both hands with the ordinary 150-frame fuse. */
+          for (unsigned hand = 0; hand < 2; ++hand) {
+            const gh_actor_motion_status result = em0f_release_throw(s, p, hand, 1, 0);
+            if (result)
+              return result;
+          }
         }
         s->state1_phase=2;
     }

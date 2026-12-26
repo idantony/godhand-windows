@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R700_THROW_H
 #include "game_actor_motion_r701_em26.h"
 #include "game_om_initialize.h"
+#include "game_om_frame.h"
 /* Walking is unarmed.34/36's6E4/6E8 instead name real held OM364s. */
 static inline int gh_r700_em0f_throw_binding(const gh_actor_motion_bindings *b)
 {
@@ -54,5 +55,22 @@ static inline int gh_r700_em0f_throw_binding(const gh_actor_motion_bindings *b)
       return 0;
   }
   return 1;
+}
+/*22AE20/22B3EC's issued release0 call remains the same receiver
+ *after20A178 replaces34/36 with0301, until24C0F0 releases both hands. */
+static inline unsigned gh_r700_em0f_throw_issued_call(const gh_actor_motion *m)
+{
+  if (!m || !gh_r700_em0f_throw_binding(&m->b) || m->b.model->motion_owner != m || !m->bound ||
+      !m->complete || !m->sequence_valid || m->start_frame_bits || m->blend_frames != 3 ||
+      m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 0, 0))
+    return 0;
+  static const unsigned rows[] = {0xdc4, 0xdd0, 0xddc, 0xde4, 0xdec};
+  for (unsigned i = 0; i < 5; i++)
+    if (m->motion.offset == gh_r702_word(m->b.resource + rows[i]) &&
+        (m->sequence_offset == gh_r702_word(m->b.resource + rows[i] + 4) ||
+         (!i && m->sequence_offset == gh_r702_word(m->b.resource + rows[i] + 8))))
+      return rows[i];
+  return 0;
 }
 #endif

@@ -2339,6 +2339,7 @@ static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
 #include "game_actor_motion_r700_throw.h"
 #include "game_actor_motion_r700_warning.h"
 static int r700_warning_owner(const gh_enemy202_move *,const uint8_t *);
+static int r700_warning_issued_sample(const gh_enemy202_move *,const uint8_t *);
 static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
 static int r100_stamp20_om307_owner(const gh_enemy202_move *,const uint8_t *);
 static int r100_stamp20_om307_reaction(const gh_enemy202_move *,const uint8_t *);
@@ -3933,6 +3934,17 @@ static int recoil_ground_sample(const gh_enemy202_move *s)
     if(!m||!e||m->b.model!=&e->initialize.model.model||
        !gh_enemy_entry_model_has_registered_resource(m->b.model)||invalid_registered_motion_witness(s)||
        (m->flags!=0&&m->flags!=2))return 0;
+    /* 250770 can transform a key carrier before 26EB20 samples
+     * the ground. Keep the very same landing through 25F1F0. */
+    const uint8_t *landing = e->object.view.bytes;
+    if (s->pending_ai_pc == 0x24f638 && landing && word(landing + 0x2f4) == 0x202u &&
+        !half(landing + 0x54a) && word(landing + 0x560) == 0x3e3 && !(word(landing + 0x16d0) & 0x200u) &&
+        !(word(landing + 0x16d4) & 0x101000u) && gh_r701_take19_owner(&m->b) &&
+        gh_enemy_late_boss_19_retained(s->enemy, s->player) &&
+        (!s->wait_resource.owner || same_wait_resource(s, e)) &&
+        completed_registered_motion_call(s, 0, 5, 2u * landing[0x17c3]) &&
+        r701_transform_sample(m, landing))
+      return 1;
     /*25FE30 success publishes0202 before the original24F638
      * terrain tail. Keep EM11's actual completed E54/E5C landing,
      * rather than requiring its old0301 selector after transformation. */
@@ -6859,6 +6871,18 @@ static int r700_warning_owner(const gh_enemy202_move *s, const uint8_t *p)
   return registered_motion_invocation(s, c->start_frame_bits, c->blend_frames, c->flags, 1,
                                       c->release_previous);
 }
+/*218C48 publishes its alignment turn before the arrival chooser. The
+ *same release0 warning C1 is authoritative until turn/idle actually binds. */
+static int r700_warning_issued_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !p || word(p + 0x16c4) != 7 || word(p + 0x16c0) || p[0x17c3] > 1 || !r700_warning_owner(s, p))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned row = gh_r700_warning_row(&m->b);
+  return row && registered_motion_invocation(s, 0, 10, 2u * p[0x17c3], 1, 0) &&
+         bound_recovery_row(s, row) && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+         completed_interval_sample(m, p, 0);
+}
 static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
   /* 26E2C4 rejects a distant warning before indexing the
@@ -8242,6 +8266,7 @@ static int r702_idle_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (s && s->enemy && s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !word(p + 0x2f4) &&
       (gh_r501_em17_binding(&s->runtime.motion->b) || r600_reinforcement_owner(s, p) ||
        gh_r702_native_binding(&s->runtime.motion->b) || gh_r701_em1d_binding(&s->runtime.motion->b) ||
+       gh_r700_em24_recovery_binding(&s->runtime.motion->b) ||
        /* The same post-sample phase reset occurs for every registered
         * mixed placement admitted by the ordinary idle arm below. Keep
         * its issued home MOT/SEQ and sample, rather than treating phase0
@@ -8349,6 +8374,7 @@ static int r402_md0_chase_choice(const gh_enemy202_move *s, const uint8_t *p)
 
 static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *s,
     const uint8_t *p,int *clear);
+static int registered_unarmed_em00_attack(const gh_enemy202_move *, const uint8_t *);
 #include "game_enemy_move_attack_choice_00262aa8.inc"
 
 static gh_actor_motion_status enemy_door_ray_0024bb68(gh_enemy202_move *s,uint8_t *p,int *selected);
@@ -8461,6 +8487,8 @@ static int r700_wave_idle_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   if (r700_wave_idle_call(s, p))
     return 1;
+  /*The actual mode7 chooser may return idle with D10/D38 still issued. */
+  if(!p[0x2f6]&&!s->substate67_stage&&r700_warning_issued_sample(s,p))return 1;
   const gh_actor_motion *m = s->runtime.motion;
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (c->active && !c->complete) {

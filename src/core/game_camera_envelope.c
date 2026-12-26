@@ -71,6 +71,43 @@ static int enemy_camera_method(const gh_player_target_bindings *targets,
                  method,sizeof(method))&&method[0]==0&&method[1]==0x275978;
 }
 
+/* 260054 children retain the registered220 model for dependencies
+ *220/221/222. Follow the child's own live handle and resource generation;
+ *the parent EMS actor may already have retired after the transformation. */
+static int registered_transform_camera_target(const gh_player_target_bindings *targets,
+                                              const gh_title_player_view *target,
+                                              const gh_actor_model *player, uint32_t handle)
+{
+  const gh_room_pools *pools = targets ? targets->pools : NULL;
+  if (!pools || !pools->initialized || !pools->objects || pools->object_slots > pools->object_capacity ||
+      !player || !player->work || player->pools != pools || !target || !target->bytes ||
+      target->size < 0x168c || !handle || !enemy_camera_method(targets, target))
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *row = pools->objects + i;
+    if (row->kind != GH_ROOM_OBJECT_ENEMY || row->handle != handle || !row->object || !row->owner)
+      continue;
+    const gh_enemy_entry *e = row->owner;
+    const gh_game_title_player *object = row->object;
+    if (object != &e->object || e->handle != handle || e->b.pools != pools || e->b.work != player->work ||
+        (targets->init && e->b.init != targets->init) || object->view.bytes != target->bytes ||
+        object->view.size != target->size || object->view.alias_f0 != target->alias_f0 ||
+        object->view.original_vtable214 != target->original_vtable214)
+      return 0;
+    const uint8_t *p = target->bytes;
+    const gh_actor_model *m = &e->initialize.model.model;
+    return gh_enemy_entry_has_registered_transform_resource(e) &&
+           gh_enemy220_transform_request(&e->request, player->work->room) && m->root.bytes == p &&
+           m->enemy_entry == e && m->work == player->work && m->pools == pools &&
+           word(p + 0x214) == 0x4479c8 && (word(p + 0x2fc) >> 16) == 0x220 &&
+           word(p + 0x564) == e->request.dependency_kind && word(p + 0x1644) == e->request.flags &&
+           word(p + 0x1648) == e->request.dependency_kind &&
+           word(p + 0x164c) == e->request.dependency_flags && (word(p + 0x640) & 0xffffu) == 0xff &&
+           !p[0x1650] && p[0x1651] == 0xff;
+  }
+  return 0;
+}
+
 /* 2022D0 copies the placement into 1634..1651. Recover the same
  * identity used by the cEm00 factory and verify the actual +68 method
  * before following an additional enemy class. */
@@ -216,11 +253,13 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
     }
     /* Both transformed variants use 275978's F0 copy. The R101
      * rank-five spawn retains its alternate dependency and transform flag. */
-    const int devil=kind==0x220&&enemy_camera_method(targets,&target)&&
+    const int registered_devil=kind==0x220&&
+        registered_transform_camera_target(targets,&target,s->player_model,target_handle);
+    const int devil=registered_devil||(kind==0x220&&enemy_camera_method(targets,&target)&&
         (word(target.bytes+0x640)&0xffffu)==0xff&&
         (word(target.bytes+0x564)==0x220||
          (word(target.bytes+0x564)==0x221&&s->player_model&&s->player_model->work&&
-          gh_enemy221_transform_profile(s->player_model->work->room,word(target.bytes+0x1644))));
+          gh_enemy221_transform_profile(s->player_model->work->room,word(target.bytes+0x1644)))));
     /* The original camera reads 275978 through the same target vtable for EM03. */
     const int r104=kind==0x203&&s->player_model&&s->player_model->work&&
        s->player_model->work->room==0x104&&target.size>0x1651&&

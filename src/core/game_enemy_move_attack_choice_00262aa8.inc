@@ -192,6 +192,21 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
             if(status)return status;
         }
     }
+    /*21FCB4 reuses262AA8 after the registered MD0 attack's Give.
+     * Keep the exact issued normal/Heat C1 and its completed interval;
+     * live rank does not reselect the old sequence at this continuation. */
+    int r702_plain_melee_followup = 0;
+    if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
+        gh_r702_plain_binding(&s->runtime.motion->b) && registered_unarmed_em00_attack(s, p) &&
+        positive_hp(p) && !p[0x1864] && p[0x2f6] == 1 && !p[0x2f7] && (half(p + 0x3ac) & 0x10u) &&
+        !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+        !s->runtime.motion->sequence_pending &&
+        completed_registered_motion_call(s, 0, 10, s->runtime.motion->original_call.flags)) {
+      uint16_t intervals, sampled;
+      if (gh_twin_sample_intervals(s->runtime.motion, p, 1, &intervals, &sampled) && (sampled & 0x10u) &&
+          completed_interval_sample(s->runtime.motion, p, intervals))
+        r702_plain_melee_followup = 1;
+    }
     /*214D10 calls262AA8 after2705D8 has cleared the action, for
      * both live and dead PL00. Authenticate the retained CC/D4 C1 and
      * EMS generation here; the original common selector owns the HP
@@ -274,6 +289,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r605_em11_attack_owner(s, p, 1)) ||
         r702_em25_rear_end(s, p) || r803_shield_chase_choice || r803_rear_choice ||
         r805_retained_sidestep || r805_chase_choice || r805_idle_choice || r702_retained_sidestep ||
+        r702_plain_melee_followup ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||
@@ -302,12 +318,20 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
           word(p + 0x564) == 0x203 || word(p + 0x564) == 0x216 || word(p + 0x564) == 0x229 ||
           word(p + 0x564) == 0x22a || word(p + 0x564) == 0x24b)) ||
         r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || r701_walk_return_owner(s, p) ||
-        /*257E64 consumes the original EM24 get-up's actual SEQ10.
-         *Use262AA8's common dispatch, not EM0B's265380 leaf. */
-        (s->pending_ai_pc == 0x257948 && s->substate67_stage == 236 && r700_em24_getup_owner(s, p) &&
-         gh_r700_em24_getup_row(s->runtime.motion) && (half(p + 0x3ac) & 0x10u) &&
-         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
-         !s->runtime.motion->sequence_pending && completed_interval_sample(s->runtime.motion, p, 2)) ||
+        /*The original EM24 returns through262AA8 from all three
+         *shared recovery callers. Keep each actual issued C1/SEQ sample;
+         *runtime224 must never fall into EM0B's265380 selector. */
+        (gh_r700_em24_recovery_binding(&s->runtime.motion->b) && !s->runtime.motion->step_stage &&
+         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending &&
+         ((s->pending_ai_pc == 0x257948 && s->substate67_stage == 236 && r700_em24_getup_owner(s, p) &&
+           gh_r700_em24_getup_row(s->runtime.motion) && (half(p + 0x3ac) & 0x10u) &&
+           completed_interval_sample(s->runtime.motion, p, 2)) ||
+          (s->pending_ai_pc == 0x24da80 && (s->state1_phase == 22 || s->state1_phase == 37) &&
+           registered_r700_em0d_hurt_call(s) && !word(p + 0x5f4) &&
+           completed_interval_sample(s->runtime.motion, p, 1)) ||
+          (s->pending_ai_pc == 0x23afd8 && s->substate67_stage == 109 && p[0x2f6] == 1 &&
+           registered_r700_em0d_counter_call(s) && number(word(p + 0x173c)) <= 0 &&
+           number(word(p + 0x600)) <= 0 && completed_interval_sample(s->runtime.motion, p, 1)))) ||
         stage7_sidestep_choice_owner(s, p) ||
         (s->pending_ai_pc == 0x229268 && s->substate67_stage == 216 && r203_em08_guard_clip(s, p) &&
          (half(p + 0x3ac) & 0x10u) && completed_interval_sample(s->runtime.motion, p, 1)) ||
