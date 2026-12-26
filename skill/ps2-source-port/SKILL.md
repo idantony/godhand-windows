@@ -1016,6 +1016,23 @@ Add `--enemies` for ordered actor comparisons across rebuilt
 registrations. See [checkpoint comparison](references/replay-verification.md#compare-a-restored-room-with-continuous-play)
 for usage and the limits of a match.
 
+For a retry, capture the room's persistent page at admission as well as
+the boot work. The entry script can branch on an earlier visit even when
+the RNG and starting position match exactly. Restore the page before the
+original room selector runs. Save numeric object and arena allocation
+counters only at a boundary with no live owners. Keep the image free of
+host pointers, live tasks and renderer state. Reject incompatible layouts.
+
+Keep the source clock, the process-local tick and the recorded input
+index separate. Align them using the two ready records. Compare every
+input, player state, RNG value, enemy handle and pose over an overlapping
+window before trusting a shorter run. List any process-local fields left
+out of the comparison. On God Hand's R103 retry, restoring the room page
+and allocation counters removed a repeated entrance event and matched
+4,224 updates and 27,721 enemy records. The shortcut was verified inside
+that room only. At the next exit, check audio and peripheral polls again.
+A capture that ends during a fight may never poll the title screen.
+
 Capture room admissions in one long replay. Save a separate checkpoint per
 room, its digest, and the original admission and ready ticks. Run matched
 short probes from the same checkpoint first. A different roster can change

@@ -73,9 +73,16 @@ def _parent_includes(data, frozen_equivalence):
             re.search(rb'#\s*pragma\s+comment\s*\(\s*lib',data)):
         raise ValueError('unsupported dependency mechanism')
     if frozen_equivalence:
+        # These three complete literal Clang directives change diagnostics only:
+        # no source naming, file lookup, macro expansion or code-generation state.
+        # Keep the raw bytes in dependency hashes. Do not accept _Pragma, macros,
+        # continuations, other warnings/diagnostics, or arbitrary pragma payloads.
+        pragma_checked = re.sub(
+            rb'(?m)^[ \t]*#[ \t]*pragma[ \t]+clang[ \t]+diagnostic[ \t]+'
+            rb'(?:push|pop|error[ \t]+"-Wshadow")[ \t]*\r?$', b'', data)
         if (any(token in data for token in (b'##',b'_Pragma',b'__pragma')) or
                 re.search(rb'(?m)^\s*#\s*(line|embed|import)\b',data) or
-                re.search(rb'(?m)^\s*#\s*pragma\s+(?!(once|pack)\b)',data)):
+                re.search(rb'(?m)^\s*#\s*pragma\s+(?!(once|pack)\b)',pragma_checked)):
             raise ValueError('unsupported macro or source naming mechanism')
     for kind,expression in re.findall(rb'(?m)^\s*#\s*(include_next|include)\s+([^\r\n]+)',data):
         literal = re.fullmatch(rb'\s*(["<])([^">]+)[">]\s*(?:(?://|/\*).*)?',expression)

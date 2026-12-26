@@ -143,6 +143,27 @@ class ExistingTestExecutable(unittest.TestCase):
                    {local.parent,fallback.parent,self.project/'src/extra'})
   self.assertEqual(c._parent_includes.cache_info().hits,2)
 
+ def test_frozen_only_literal_clang_shadow_diagnostics_are_path_independent(self):
+  parse=self.cache()._parent_includes
+  code=(b'#pragma clang diagnostic push\n'
+        b'#pragma clang diagnostic error "-Wshadow"\n'
+        b'#include "../same.h"\n#pragma clang diagnostic pop\n')
+  self.assertEqual(parse(code,True),((True,'../same.h'),))
+  self.assertEqual(parse(code.replace(b'\n',b'\r\n'),True),((True,'../same.h'),))
+  self.assertEqual(parse(b' \t# pragma clang diagnostic error "-Wshadow" \t\n',True),())
+  rejected=(b'#pragma clang diagnostic ignored "-Wshadow"\n',
+   b'#pragma clang diagnostic error "-Wunused"\n',b'#pragma GCC diagnostic push\n',
+   b'#pragma clang diagnostic error WARNING_NAME\n',b'#pragma clang diagnostic push extra\n',
+   b'#pragma clang diagnostic push /* not an exact literal */\n',
+   b'#pragma clang diagnostic push\\\n hidden\n',b'#pragma comment(lib,"hidden")\n',
+   b'_Pragma("clang diagnostic push")\n',b'__pragma(clang diagnostic push)\n',
+   b'#define JOIN(a,b) a ## b\n',b'#line 1 "hidden"\n',b'__has_include("hidden")\n')
+  for unsafe in rejected:
+   with self.subTest(unsafe=unsafe):
+    with self.assertRaises(ValueError):parse(code+unsafe,True)
+  with self.assertRaisesRegex(ValueError,'unresolved project include'):
+   parse(code+b'#include HEADER_MACRO\n',True)
+
  def test_include_syntax_cache_is_per_build_and_exact_bytes_and_policy(self):
   c=self.cache();parse=c._parent_includes
   self.assertEqual(parse(b'#include "../ok.h"\n',False),((True,'../ok.h'),))
@@ -396,6 +417,22 @@ class FrozenEquivalentExecutable(unittest.TestCase):
    self.assertFalse(self.cache(second).plan(self.command_for(second))['hit']);manifest.write_bytes(original)
   manifest=second/'analysis/source-snapshot.json';value=json.loads(manifest.read_bytes());value['clean_git_head']['verified']=False
   manifest.write_text(json.dumps(value));self.assertFalse(self.cache(second).plan(self.command_for(second))['hit'])
+ def test_literal_shadow_diagnostic_fixture_reuses_only_exact_authenticated_bytes(self):
+  code=(b'#pragma clang diagnostic push\n'
+        b'#pragma clang diagnostic error "-Wshadow"\n'
+        b'int stable_fixture;\n#pragma clang diagnostic pop\n')
+  self.inc.write_bytes(code)
+  first=self.freeze();second=self.freeze();self.publish(first)
+  plan=self.cache(second).plan(self.command_for(second))
+  self.assertTrue(plan['hit'],plan['reason'])
+  # Accepted diagnostics never remove raw source bytes from the fingerprint.
+  self.inc.write_bytes(code.replace(b'stable_fixture',b'changed_fixture'))
+  changed=self.freeze();plan=self.cache(changed).plan(self.command_for(changed))
+  self.assertFalse(plan['hit']);self.assertIn('dependencies',plan['mismatch']['components'])
+  # Reuse also still authenticates the previous frozen file, not just its claim.
+  (first/'src/nested.inc').write_bytes(code+b'tampered')
+  self.assertFalse(self.cache(second).plan(self.command_for(second))['hit'])
+
  def test_unknown_macros_directives_volatile_and_changed_after_check_never_publish(self):
   for code in (b'#include HEADER_MACRO\n',b'__DATE__',b'#line 8 "elsewhere"\n',b'__has_include("x")',b'.incbin "hidden"',b'#define JOIN(a,b) a ## b\n',b'_Pragma("once")',b'# embed "asset.bin"\n'):
    self.source.write_bytes(code);root=self.freeze();c=self.cache(root);p=c.plan(self.command_for(root));self.target.write_bytes(b'exe')

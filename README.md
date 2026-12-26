@@ -12,11 +12,12 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
-**One assisted Windows run covered both final fights and the clear save.**
-From an R806 checkpoint, player hits finished both bosses after a test
-health adjustment in each fight. The Direct3D run matched 6,898 consecutive
-CPU updates across the room change, ending, save and return to R100.
-It drew selected frames. [Route and limits](docs/PROGRESS.md#two-fights)
+**The player defeated two R102 enemies without health or position edits.**
+A separate assisted Windows run finished the two final fights with 10
+and 20 hits, wrote a clear save and returned to R100. Across 14,368
+consecutive updates, recorded game state matched the CPU replay.
+Some selected frames lost sight of the fight during scripted repositioning.
+[Combat checks and limits](docs/PROGRESS.md#extended-fights)
 
 **Two assisted Windows runs reached the ending, saved and returned to R100.**
 In R801 the test lowered the boss to 6 or 9 HP. Player attacks dealt the last
@@ -761,10 +762,10 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
-**Windows 版已在一次辅助测试中连续打完两场末战，写入通关档并返回 R100。**
-测试从 R806 检查点开始，分别调低两名首领的血量，再由玩家攻击完成击杀。
-Direct3D 版与 CPU 回放连续 6,898 次更新一致，期间只绘制选定帧。
-[路线与测试范围](docs/PROGRESS.md#two-fights)
+**R102 的手柄输入测试已在不改血量和位置的情况下击败两名敌人。**
+另一次 Windows 辅助测试用 10 次和 20 次命中打完两场末战，写入通关档并返回 R100。
+连续 14,368 次更新的已记录游戏状态与 CPU 回放一致。测试脚本移动角色时，
+部分抽帧没有拍到交战双方。[战斗测试与限制](docs/PROGRESS.md#extended-fights)
 
 **Windows 版两次在测试辅助下走完结局、写入通关档并返回 R100。**
 测试把 R801 末战首领调至 6 血和 9 血，玩家攻击分别打出最后两击和三击。

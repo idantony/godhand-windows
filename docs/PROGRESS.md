@@ -5,6 +5,48 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="extended-fights"></a>
+## Longer boss fights and opening combat / 延长末战与首关实测
+
+**Opening combat.** A controller replay from a recorded R102 checkpoint
+used only input after loading the checkpoint. Both the room counter and
+the enemy records confirmed two defeats by update 4,202. The player had
+1 HP at update 8,000. The exit was still locked. A separate assisted
+R103 replay cleared the first four supporting enemies, then stopped on
+a hit during the third wave. These were separate tests on development builds.
+
+**首关战斗。** 从 R102 实际检查点恢复后，仅用手柄输入操作。到第 4,202 次更新，
+房间计数和敌人记录均确认两名敌人死亡。第 8,000 次更新时玩家还剩 1 点血，出口仍锁着。
+另一次 R103 辅助测试击败前两波共四名增援，在第三波的受击处理处中断。两次测试使用不同的开发构建。
+
+**Windows run.** A test started at an R806 checkpoint with scripted input,
+player protection, scripted positioning, reduced boss HP and shorter credits.
+The game handled damage, death, room changes, results and the save.
+
+**Windows 连战。** 从 R806 检查点开始，启用脚本输入、玩家保护和辅助定位，
+调低两名首领的初始血量并缩短片尾。伤害、死亡、切换房间、结算和存档均由游戏处理。
+
+| Event / 事件 | Update / 更新序号 | Observation / 结果 |
+| --- | ---: | --- |
+| R806 · EM56 | 2,786 → 6,024 | 5,464 → 46 (setup / 测试调整) → 0 in 10 hits / 10 次命中 |
+| R801 · EM6A | 9,133 → 13,988 | 12,000 → 60 (setup / 测试调整) → 0 in 20 hits / 20 次命中 |
+| R023 → R022 | 14,077 → 14,096 | Ending and results / 结局与结算 |
+| Slot 19 / 第 19 槽 | 14,277 | 46,080 bytes / 字节 |
+| R020 → R100 | 14,332 → 14,733 | Title and opening room / 标题与起始房间 |
+
+Direct3D and CPU matched all recorded gameplay fields on updates 703–15,070
+and all 48 sound polls. The two save records differed only in their clock
+and checksum fields. The test drew selected intervals and captured eight
+pairs of world and composite frames. The camera matrices were outside the
+comparison. Some R801 frames showed walls or stairs after large scripted
+position changes. Normal camera tracking, uninterrupted rendering and
+full-health completion remain unverified.
+
+Direct3D 和 CPU 在第 703 至 15,070 次更新间的所有已记录游戏字段均一致，
+48 次声音轮询全部匹配。存档仅时钟和校验字段不同。测试绘制选定区间，采集了八组
+场景图和合成图。比对范围未包含相机矩阵。脚本大幅移动角色后，R801 的部分画面
+只拍到墙或楼梯。正常镜头跟随、连续绘制和原血量通关仍需验证。
+
 <a id="two-fights"></a>
 ## Two consecutive boss fights / 连续两场首领战
 
