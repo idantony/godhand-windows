@@ -248,7 +248,7 @@ late_choice_cleanup:
  fprintf(stderr,"PASS R%X nativeEntry-to-idle chooser returned%u boundary%X heap0\n",room_id,returned,boundary);
 }
 static gh_actor_motion_status release_effect(void *context,const gh_title_player_view *actor,int32_t kind,uint32_t mode,uint32_t *pc){unsigned slot;return gh_game_effect_release_00306200(context,actor,kind,mode,pc,&slot)?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;}
-static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
+static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,int check_attack)
 {
  const unsigned room_id=0x504,kind=0x260;
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
@@ -342,7 +342,7 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
  gh_effects_frame_globals effect_globals={0};C(!gh_effects_frame_globals_from_elf(&effect_globals,elf,elf_bytes));
  gh_game_scene_aux effect_profile={0};uint32_t effect_clock=0;gh_game_effects_frame effect_frame={0};unsigned part_births=0;
  gh_effects_frame_bindings frame_bind={.storage=fx.storage,.work=&work,.init=init,.current_player=&player.view,.globals=&effect_globals,.profile=&effect_profile,.clock=late_clock,.clock_context=&effect_clock,.atan_coeff=camera.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&pl,.actors=&actors};
- late_death_fx_bindings=&frame_bind;late_parts_seen=0;late_part_esp_visits=0;fx.atan_coeff=camera.atan_coeff;unsigned retry_proved=room_id==0x406;unsigned returned=0,boundary=0,chosen_idle=0,walks=0,walk_return=0,run_checked=0;const unsigned cues_before=direct_cues;
+ late_death_fx_bindings=&frame_bind;late_parts_seen=0;late_part_esp_visits=0;fx.atan_coeff=camera.atan_coeff;unsigned retry_proved=room_id==0x406;unsigned returned=0,boundary=0,chosen_idle=0,walks=0,walk_return=0;
  for(unsigned frame=0;frame<600;frame++){
   gh_enemy202_move move={0};C(!gh_enemy202_move_bind_targets(&move,&target_bind)&&!gh_enemy202_move_bind_impact(&move,&fx)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
   late_put((uint8_t*)&work+0x210,frame+1);
@@ -382,7 +382,32 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
   }
 
   if(!moved)late_fx_step(&effect_frame,&frame_bind,&part_births);
-  if(!moved&&late_word(p+0x2f4)==0x10700&&gh_late_square_call(&actor->motion.motion)){check_late_take(actor,&player);run_checked=1;returned++;break;}
+  if (check_attack && !moved && old_state == 0x1600 && late_word(p+0x2f4) == 0x31600) {
+   const gh_actor_motion *m = &actor->motion.motion;
+   C(move.original_returned && move.pending_ai_pc == 0x21fd50 && m->complete &&
+     m->original_call.complete && m->original_call.release_previous &&
+     !m->original_call.start_frame_bits && m->original_call.blend_frames == 5 &&
+     !m->original_call.flags && m->motion.offset == late_word(entry->resource.bytes+0x30e4) &&
+     (m->sequence_offset == late_word(entry->resource.bytes+0x30e8) ||
+      m->sequence_offset == late_word(entry->resource.bytes+0x30ec)));
+   returned++;
+   break;
+  }
+  /* The original chooser now continues into attack 16. Capture the
+   * transition before that attack takes ownership of C1 and the hit areas.
+   * The separate run/Take case below starts with the walk binding. */
+  if (!check_attack && !moved && old_state == 0x600 && late_word(p+0x2f4) == 0x1600) {
+   const gh_actor_motion *m = &actor->motion.motion;
+   C(move.original_returned && m->complete && m->original_call.complete &&
+     m->original_call.release_previous && !m->original_call.start_frame_bits &&
+     m->original_call.blend_frames == 10 && !m->original_call.flags &&
+     m->motion.offset == late_word(entry->resource.bytes+0x3050) &&
+     m->sequence_offset == late_word(entry->resource.bytes+0x3054));
+   walks++;
+   walk_return = 1;
+   returned++;
+   break;
+  }
   if(first_walk){const gh_actor_motion*m=&(*actor).motion.motion;C(m->bound&&m->complete&&m->original_call.complete&&m->original_call.release_previous&&!m->original_call.start_frame_bits&&m->original_call.blend_frames==10&&!m->original_call.flags&&m->motion.offset==late_word((*actor).entry.resource.bytes+walk_row)&&m->sequence_offset==late_word((*actor).entry.resource.bytes+walk_row+4)&&late_word(p+0x5f4)==120+timer_draw%60u);}
   if(move.pending_ai_pc==0x211c08&&!moved&&!chosen_idle){chosen_idle++;C((late_word(p+0x2f4)==0x600||late_word(p+0x2f4)==0x700)&&!actor->entry.reaction_move);}
   if(old_state==0x600&&!moved){walks++;if((late_word(p+0x2f4)&0xffffu)!=0x600){walk_return=1;returned++;if(room_id==0x406)break;continue;}}
@@ -393,12 +418,24 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
   }
   C(move.original_returned);returned++;
  }
- /* Captured QA13121's native0700 C1 input; does not claim its AI chooser. */
- late_put(p+0x2f4,0x10700);gh_actor_motion_call captured_run={0};
- C(!gh_actor_motion_call_open_parameters_002a8578(&captured_run,&actor->motion.motion,&actor->motion.motion.b,late_word(entry->resource.bytes+0x3048),late_word(entry->resource.bytes+0x304c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&captured_run));
- for(unsigned sample=0;sample<8;sample++){int ended=0;C(!gh_actor_motion_step_00157c18(&actor->motion.motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);}
- C(!p[0x3ae]&&gh_late_square_call(&actor->motion.motion));check_late_take(actor,&player);run_checked=1;
- fprintf(stderr,"WALK R%X moves%u return%u boundary%X state%X\n",room_id,walks,walk_return,boundary,late_word(p+0x2f4));C(returned&&chosen_idle==1&&run_checked);if(room_id==0x406)C(walk_return&&!boundary&&late_word(p+0x2f4)==0x2300&&late_word(p+0x16e0)==450);if(room_id==0x602)C(walks>4&&boundary!=0x14fb48);if(room_id==0x504)C(run_checked&&boundary==0x21fd50);if(room_id==0x406)C(direct_cues>cues_before);
+ C(!boundary && walk_return && late_word(p+0x2f4)==(check_attack ? 0x31600u : 0x1600u));
+ if (!check_attack) {
+  /* Exercise the captured run separately from the AI-selected attack. */
+  late_put(p+0x2f4,0x10700);
+  gh_actor_motion_call captured_run={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(
+        &captured_run,&actor->motion.motion,&actor->motion.motion.b,
+        late_word(entry->resource.bytes+0x3048),late_word(entry->resource.bytes+0x304c),0,10,0,1));
+  C(!gh_actor_motion_call_step_002a8578(&captured_run));
+  for(unsigned sample=0;sample<8;sample++){
+   int ended=0;
+   C(!gh_actor_motion_step_00157c18(&actor->motion.motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+  }
+  C(!p[0x3ae]&&gh_late_square_call(&actor->motion.motion));
+  check_late_take(actor,&player);
+ }
+ fprintf(stderr,"WALK R%X moves%u return%u boundary%X state%X\n",room_id,walks,walk_return,boundary,late_word(p+0x2f4));
+ C(returned && chosen_idle == 1 && retry_proved);
  C(part_births==4&&late_part_esp_visits);
  for(unsigned drain=0;drain<180;drain++)late_fx_step(&effect_frame,&frame_bind,&part_births);
  for(unsigned mask=0;mask<8;mask++)C(!late_word(emit+0x26000+mask*4));for(unsigned mask=0;mask<32;mask++)C(!late_word(esp+0x100000+mask*4));
@@ -431,7 +468,8 @@ int main(int argc, char **argv)
   for (r406_ranged_case = 0; r406_ranged_case < 6; r406_ranged_case++)
     check(d, elf, n, 0x406, 0x256);
   check(d, elf, n, 0x602, 0x264);
-  check_260(d, elf, n);
+  check_260(d, elf, n, 0);
+  check_260(d, elf, n, 1);
   C(late_take_profiles >= 3);
   free(elf);
   gh_disc_close(d);

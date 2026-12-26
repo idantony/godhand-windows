@@ -1024,6 +1024,18 @@ loading shifts frames, repeat with `--transitions-only --require-same` to
 check room order, phase changes and terminal stops. Verify live update
 counts and the final address separately with `check-room-window.py`.
 
+When a restored cutscene shifts later inputs, use
+`scripts/align-replay-inputs.py reference.log [candidate.log] --start-visit N`.
+Choose a one-based start visit in each log (`--candidate-start` can differ).
+One log gives the input intervals with exclusive ends. Two logs must agree on
+the ordered rooms and repeat visits. Copy only the overlap for each visit.
+Send neutral input on a longer visit and drop the unused suffix on a shorter
+one. Never take a button press from the next room. A mid-visit delay needs
+its own event or callback marker. For example, the God Hand R400 opening
+moved the first usable input by 684 ticks. Check the event release and the
+first accepted action before moving that input. Verify the resulting
+transitions and game state separately. Matching spans alone prove neither.
+
 For a placement check, export an independent JSON array of
 `[room, kind, minimum]` integer rows from the local asset index. Run
 `scripts/check-room-objects.py counts.json first.log second.log`.
