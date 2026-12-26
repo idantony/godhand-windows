@@ -147,6 +147,7 @@ static int r700_grenade_air_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || p != s->runtime.entry->object.view.bytes ||
       half(p + 0x2f4) != 0x801 || p[0x2f7] != 2 || p[0x2f6] > 5 || p[0x17c3] > 1 ||
+      !gh_r700_em24_recovery_binding(&s->runtime.motion->b) ||
       !gh_enemy_r700_grenade_retained(s->enemy) || invalid_registered_motion_witness(s))
     return 0;
   const unsigned phase = p[0x2f6], row = 0x1710u + (phase / 2u) * 8;
@@ -161,6 +162,28 @@ static int r700_grenade_air_owner(const gh_enemy202_move *s, const uint8_t *p)
          bound_recovery_row(s, (phase & 1u) ? row : 0x1710u);
 }
 
+/* OM364 Give30/50 is variant2. The original20F table does not use
+ *EM24's1710 nor the ten-point airborne body's variant1 EB4. */
+static int r700_em0f_grenade_air_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || p != s->runtime.entry->object.view.bytes ||
+      half(p + 0x2f4) != 0x801 || p[0x2f7] != 2 || p[0x2f6] > 5 || p[0x17c3] > 1 ||
+      !gh_r700_em0f_grenade_resource(&s->runtime.motion->b, 0) ||
+      !gh_r700_wave_walk_binding(&s->runtime.motion->b) || !gh_enemy_r700_grenade_retained(s->enemy) ||
+      invalid_registered_motion_witness(s))
+    return 0;
+  const unsigned phase = p[0x2f6], rows[3] = {0xeac, 0xebc, 0xa78};
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete)
+    return !(phase & 1u) && gh_actor_motion_matches_pending_enemy_call(
+                                s->runtime.entry, c, s->runtime.motion, rows[phase / 2],
+                                rows[phase / 2] + 4, 0, 3, 2u * p[0x17c3], 1);
+  if (!phase)
+    return 1;
+  const unsigned row = gh_r700_em0f_grenade_air_row(s->runtime.motion);
+  return phase & 1u ? row == rows[phase / 2] : phase == 2 ? row == 0xeac : (row == 0xeac || row == 0xebc);
+}
 int gh_r700_wave_body_air_sound(const gh_actor_model *model, const gh_motion_sound_request *q)
 {
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
@@ -168,7 +191,9 @@ int gh_r700_wave_body_air_sound(const gh_actor_model *model, const gh_motion_sou
   const uint8_t *p = model ? model->root.bytes : NULL;
   return s && q && p && q == &s->reaction_sound && s->pending_ai_pc == 0x254450 && s->state1_phase == 10 &&
          s->runtime.entry == e && s->runtime.motion == model->motion_owner && !p[0x2f6] &&
-         ((r700_body_air_owner(s, p) && bound_recovery_row(s, 0xeb4) &&
+         ((r700_em0f_grenade_air_owner(s,p)&&bound_recovery_row(s,0xeac)&&
+           completed_registered_motion_call(s,0,3,2u*p[0x17c3])) ||
+          (r700_body_air_owner(s, p) && bound_recovery_row(s, 0xeb4) &&
            completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) ||
           (r700_grenade_air_owner(s, p) && bound_recovery_row(s, 0x1710) &&
            completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))) &&
@@ -188,7 +213,8 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     gh_game_init_state *init=enemy->entry.b.init;
     uint32_t pc=0;
     gh_title_player_view *actor=&enemy->entry.object.view;
-    const int grenade=r101_grenade_knockdown(enemy,p);
+    const int em0f_blast=r700_em0f_grenade_air_owner(s,p);
+    const int grenade=r101_grenade_knockdown(enemy,p)||em0f_blast;
     const int west_scope=work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19;
     const int registered_landing=registered_em0a_landing(s,p);
     const int west_landing=(west_scope&&r100_om307_landing_owner(s,p))||
@@ -275,7 +301,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
         gh_actor_motion_status result;
-        if (body_air||em24_air) {
+        if (body_air||em24_air||em0f_blast) {
           if (enemy->entry.reaction_move)
             return stop(s, 0x254958, GH_ACTOR_MOTION_BUSY);
           s->reaction_sound = cue;
@@ -337,7 +363,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         if(fesetenv(&env))return stop(s,0x254c70,GH_ACTOR_MOTION_CALLEE);
         unsigned next=landed?2u:1u;
         /* 440AC0[20F/226-200] goes straight to 254C78. */
-        if(landed&&!body_air&&positive_hp(p)&&number(word(p+0x17cc))<=0){
+        if(landed&&!body_air&&!em0f_blast&&positive_hp(p)&&number(word(p+0x17cc))<=0){
             const unsigned rank=heat_category(s);
             if(rank>=2){
                 uint32_t random;
@@ -2980,7 +3006,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               (dependency == 0x26a && r801_lethal_reaction(s, p)) || r302_square_reaction(s, p) ||
               r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
               registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||
-              (half(p+0x2f4)==0x0d01&&p[0x2f6]<=1&&r700_wave_getup_owner(s,p)) ||
+              (half(p + 0x2f4) == 0x0d01 && p[0x2f6] <= 1 && r700_wave_getup_owner(s, p)) ||
               registered_em00_escape_counter_owner(s, p) ||
               ((registered_r102_em03_context_owner(s, p) || registered_r102_area11_stun_owner(s, p)) &&
                positive_hp(p) && half(p + 0x2f4) == 0x0101 && p[0x2f6] <= 1 && !p[0x2f7] &&
@@ -2990,18 +3016,18 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               registered_em27_strong_front(s, p) || registered_em27_airborne(s, p) || stun ||
               registered_md2_knockdown(s, p) || registered_default_square_reaction(s, p) ||
               registered_em00_shockwave_recoil(s, p) || registered_em0a_heavy_recoil(s, p) ||
-              native_front_take || native_rear_take ||
-              registered_em0a_front_reaction(s, p) || stamp8_square || om307_fall || om307_landing ||
-              west_recoil || registered_arena_wall_motion(s, p) || registered_r104_wall_motion(s, p) ||
-              devil || r104 || r200_shockwave || r101_box || r101_wave || scenery || gate_guard_stun ||
-              gate_em0a_reaction || gate_em0a_blowaway || r200_triangle || em27_combo_front(s, p) ||
+              native_front_take || native_rear_take || registered_em0a_front_reaction(s, p) ||
+              stamp8_square || om307_fall || om307_landing || west_recoil ||
+              registered_arena_wall_motion(s, p) || registered_r104_wall_motion(s, p) || devil || r104 ||
+              r200_shockwave || r101_box || r101_wave || scenery || gate_guard_stun || gate_em0a_reaction ||
+              gate_em0a_blowaway || r200_triangle || em27_combo_front(s, p) ||
               r105_rear_square_call(s, p) || registered_rise_flip_owner(s, p) ||
               registered_charge_recoil_entry(s, p) || north_exhaustion_recoil(s, p) || swing_recoil ||
               combo_fall || registered_r100_em0a_wall_motion(s, p) || street_md2_wall(s, p) ||
               registered_em00_wall_motion(s, p) || r200_catapult || arena_boss || boss_getup ||
               wave4_flip || (p[0x2f5] == 0x14 && (arena_md2_flip(s, p, 0) || r804_hold_flip(s, p))) ||
-              side_stun || r700_body_air_owner(s,p) || r700_grenade_air_owner(s,p) || r101_grenade_knockdown(s->enemy, p) ||
-              r102_combo19 ||
+              side_stun || r700_body_air_owner(s, p) || r700_grenade_air_owner(s, p) ||
+              r700_em0f_grenade_air_owner(s, p) || r101_grenade_knockdown(s->enemy, p) || r102_combo19 ||
               ((dependency == 0x20a || stamp19 || stamp20 || r102_em00 || r102_em03 || arena ||
                 arena_em03 || r102_east_em27(work, p) || r102_area11_em02(work, p)) &&
                p[0x2f5] == 0) ||

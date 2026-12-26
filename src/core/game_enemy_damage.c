@@ -4617,6 +4617,21 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
 
 /* R102's native MD4 uses the same24DD3C front leaf. Keep the paid
  * Square and its own mirrored attack/front C1 distinct from a new roll. */
+/* Retain the paid SEQ100 Square's interrupted C1 for271D5C/271DF4. */
+int gh_enemy_r102_md4_square_critical(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  if (!enemy || !player || !enemy->entry.object.view.bytes || enemy->entry.object.view.size < 0x17d0 ||
+      !enemy->entry.b.init)
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  return word(p + 0x2f4) == 2 && !half(p + 0x54a) && word(p + 0x17ac) > 0 &&
+         word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17ac) <= word(p + 0x17b4) && body->bytes &&
+         body->size >= 0x64 && word(p + 0x17b4) == 2u * word(body->bytes + 0x4c) &&
+         !enemy->entry.b.init->heat[0x10] && word(p + 0x16d4) == 0x08000400u &&
+         gate_md2_critical_sample(enemy, body, player, 1);
+}
+
 int gh_enemy_r102_md4_square_recoil(const gh_enemy_actor *enemy, const gh_title_player_view *player)
 {
   if (!enemy || !player || !player->bytes)
@@ -7897,7 +7912,9 @@ static int grenade_contact(const gh_enemy_actor *enemy,const gh_title_player_vie
     const int wave = enemy->entry.b.work->room == 0x700;
     if (wave) {
       if (enemy->stage != 13 || enemy->motion.motion.b.model != &enemy->entry.initialize.model.model ||
-          !gh_r700_em24_recovery_binding(&enemy->motion.motion.b) ||
+          !(gh_r700_em24_recovery_binding(&enemy->motion.motion.b) ||
+            (enemy->entry.request.dependency_kind == 0x20f && !enemy->entry.request.dependency_flags &&
+             gh_r700_wave_resource(&enemy->motion.motion.b))) ||
           !gh_r700_om364_actor(enemy->entry.b.pools, source, enemy->entry.b.work))
         return 0;
     } else if (enemy->entry.b.work->room != 0x101)
@@ -13847,8 +13864,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             r102_em0a_player_contact(enemy, body, player) &&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model) &&
             owned_reaction_invocation(enemy);
+        /* 20A4CC/20A574 retained twice the actual Square power on the
+         * issued normal attack's SEQ100. 20BB40 tests clamped HP before
+         * the live counter probes; 431620[Give07-1] ->20BB80/20BB9C
+         * starts02/00 without reselecting the interrupted attack. */
+        const int gate_square_lethal =
+            rank == 2 && effect == 7 && source == player && !body->state->heat[0x10] && !half(p + 0x54a) &&
+            word(p + 0x2f4) == 0x11500u && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= half(p + 0x548) &&
+            word(p + 0x17ac) <= word(p + 0x17b4) && word(p + 0x17b4) == 2u * word(body->bytes + 0x4c) &&
+            gate_md2_critical_sample(enemy, body, player, 1);
         const int gate_em0a_lethal =
-            gate_reverse_lethal ||
+            gate_reverse_lethal || gate_square_lethal ||
             (!half(p + 0x54a) && (rank == 1 || md2_final_kick || side_wide_pressure || gate_rank2_lethal) &&
              (md2_ordinary_lethal ||
               (!p[0x2f4] && (p[0x2f5] == 0x4b || p[0x2f5] == 0x15) && p[0x2f6] == 1 && !p[0x2f7] &&

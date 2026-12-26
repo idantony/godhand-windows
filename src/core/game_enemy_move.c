@@ -10,6 +10,7 @@
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r700_em24_getup.h"
+#include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r704_ranged23.h"
 #include "game_actor_motion_r506_entry.h"
 #include "game_om382.h"
@@ -3314,7 +3315,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
          s->pending_ai_pc == 0x224a28 || s->pending_ai_pc == 0x216760 || s->pending_ai_pc == 0x2289b8 ||
          s->pending_ai_pc == 0x2284c8 || s->pending_ai_pc == 0x229268 ||
          s->pending_ai_pc == 0x2282b8 || s->pending_ai_pc == 0x217560 || s->pending_ai_pc == 0x21a538 ||
-         s->pending_ai_pc == 0x233dd8 || s->pending_ai_pc == 0x214de0)
+         s->pending_ai_pc == 0x233dd8 || s->pending_ai_pc == 0x214de0 ||
+         s->pending_ai_pc == 0x232500)
             ? gh_effect_registered_r203_evade_record(s->runtime.motion->b.model,
                                                      &s->runtime.entry->object.view)
             : NULL;
@@ -3857,9 +3859,15 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
        registered_twin_recovery(s, p) || registered_em0a_recovery_tail(s, p));
   const int r200_landing =
       work->room == 0x200 && word(p + 0x564) == 0x21a && !half(p + 0x640) && word(p + 0x2f4) == 0x02030801u;
-  const int grenade = s->pending_ai_pc == 0x254450 && r101_grenade_knockdown(s->enemy, p);
+  const unsigned em0f_blast_row =
+      s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->runtime.entry == &s->enemy->entry &&
+              s->runtime.motion == &s->enemy->motion.motion && gh_enemy_r700_grenade_retained(s->enemy)
+          ? gh_r700_em0f_grenade_air_row(s->runtime.motion)
+          : 0;
+  const int grenade =
+      s->pending_ai_pc == 0x254450 && (r101_grenade_knockdown(s->enemy, p) || em0f_blast_row == 0xeac);
   const int blowaway = s->pending_ai_pc == 0x254450 &&
-                       (r102_gate_em0a(work, p) || r200_landing || grenade ||
+                       (r102_gate_em0a(work, p) || r200_landing || grenade || em0f_blast_row ||
                         r100_om307_landing_sequence(s, p) || registered_twin_radial_landing(s, p) ||
                         registered_em27_landing_sequence(s, p) || registered_em0a_recovery_tail(s, p));
   const int wall_tail = s->pending_ai_pc == 0x2508d8 && gh_late19_bound_wall_tail(s->runtime.motion) &&
@@ -3884,6 +3892,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
   const int em24_blast_landing =
       s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && word(p + 0x2f4) == 0x02030801u &&
       s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+      gh_r700_em24_recovery_binding(&s->runtime.motion->b) &&
       gh_enemy_r700_grenade_retained(s->enemy) && bound_recovery_row(s, 0x1718) &&
       completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
   if (!(em24_blast_landing || body_landing || r702_wall || r702_recoil || wall_tail || late_recoil ||
@@ -4084,7 +4093,9 @@ static int r700_wave_body_getup_source(const gh_enemy202_move *s, const uint8_t 
          gh_r700_wave_walk_binding(&s->runtime.motion->b) &&
          registered_stage6_owner_mirror(s, p, p[0x17c3]) && registered_own_motion_resource(s) &&
          !invalid_registered_motion_witness(s) && positive_hp(p) && !p[0x2f7] && p[0x17c3] <= 1 &&
-         gh_enemy_r700_wave_body_retained(s->enemy) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+         (gh_enemy_r700_wave_body_retained(s->enemy)||
+          (gh_r700_em0f_grenade_resource(&s->runtime.motion->b,0)&&gh_enemy_r700_grenade_retained(s->enemy))) &&
+         !word(p + 0x6ec) && !word(p + 0x6f0) &&
          !word(p + 0x700) && !word(p + 0x704) && !s->runtime.timers->held && !s->runtime.timers->loose &&
          !s->runtime.timers->room_weapon_handle && !s->runtime.timers->room_weapon_factory;
 }
@@ -4254,6 +4265,14 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
         ((bound_recovery_row(s, 0x1718) &&
           (word(p + 0x2f4) == 0x02030801u || word(p + 0x2f4) == 0xd01 || word(p + 0x2f4) == 0x1401)) ||
          (bound_recovery_row(s, 0x1720) && word(p + 0x2f4) == 0x02050801u)))
+      return 1;
+    /* The original20F EBC landing carries the same SEQ8 ground tail
+     *after the paid50 explosion, including274FE8's newly stored action. */
+    if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
+        s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+        s->runtime.entry->object.view.bytes == p && gh_enemy_r700_grenade_retained(s->enemy) &&
+        gh_r700_em0f_grenade_air_row(s->runtime.motion) == 0xebc &&
+        (word(p + 0x2f4) == 0x02030801u || word(p + 0x2f4) == 0xd01 || word(p + 0x2f4) == 0x1401))
       return 1;
     /* The landing SEQ still requests terrain pitch on the sample
      * that commits recovery, before the next AI dispatch. */
@@ -17714,12 +17733,13 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
      * voice captures the registered resource epoch before the pointer resets. */
     const int r102_critical = request && !request->bank && entry && entry->b.work &&
                               entry->b.work->room == 0x102 && s->stage == 2 && s->damage.reacted &&
-                              s->damage.effect == 0x19 &&
+                              (s->damage.effect == 0x19 || !s->damage.effect) &&
                               ((request->program == 1 && s->damage.phase == 17) ||
                                (request->program == 0x121 && s->damage.phase == 62)) &&
                               s->enemy && &s->enemy->entry == entry && s->runtime.motion == motion &&
                               request->model == motion->b.model && request->actor == &entry->object.view &&
-                              gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player);
+                              ((s->damage.effect == 0x19 && gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player)) ||
+                               (!s->damage.effect && gh_enemy_r102_md4_square_critical(s->enemy, s->player)));
     const int critical = later_critical || r102_critical;
     const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
     if (critical && previous && previous != s)

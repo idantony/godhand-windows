@@ -30,7 +30,13 @@ int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *a)
 }
 int gh_enemy_r700_grenade_retained(const gh_enemy_actor *a)
 {
-  return r700_collateral_retained(a, 50) && gh_r700_em24_recovery_binding(&a->motion.motion.b);
+  /*20F is a distinct native EM76/MD3 receiver of the same Give30.
+   *Keep the original50-point debit and captured OM handle/resource epoch;
+   *its own airborne directory is selected by254450, never EM24's1710. */
+  return r700_collateral_retained(a, 50) &&
+         (gh_r700_em24_recovery_binding(&a->motion.motion.b) ||
+          (a->entry.request.dependency_kind == 0x20f && !a->entry.request.dependency_flags &&
+           gh_r700_wave_resource(&a->motion.motion.b)));
 }
 static int r700_wave_falling_body_take(const gh_enemy_actor *a, const gh_hitarea_object *body,
                                        const gh_title_player_view *source)

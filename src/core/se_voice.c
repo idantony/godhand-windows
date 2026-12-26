@@ -44,6 +44,7 @@
 #include "game_actor_motion_r703_sidestep.h"
 #include "game_enemy_2a2.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_md2_take.h"
 #include "game_effect_create.h"
 #include "game_effect_attack.h"
 #include "enemy_se_banks.h"
@@ -127,6 +128,7 @@ struct voice {
  uint32_t roulette_item_handle;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
+ uint8_t registered_r700_em0f_grenade;uint32_t r700_em0f_grenade_handle;
  uint8_t registered_em24_0d;uint32_t r700_em24_0d_handle;
  const gh_enemy_entry *em0f_player0c_entry;gh_room_pools *em0f_player0c_pools;
  uint32_t em0f_player0c_handle;const uint8_t *em0f_player0c_root;
@@ -4045,10 +4047,12 @@ static int r801_wait_finite(const struct voice *v,const uint8_t *sample)
 static int em0f_player0c_sound_live(const struct voice *,const uint8_t *,size_t);
 #include "se_voice_r700_player37.inc"
 static int r102_wall_sequence_live(const struct voice *v);
+static int r700_em0f_grenade_voice_live(const struct voice *v);
 static int r700_em24_0d_voice_live(const struct voice *v);
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+ if(v->registered_r700_em0f_grenade)return r700_em0f_grenade_voice_live(v)&&data==v->sequence_resource&&bytes==5777856u;
  if(v->registered_em24_0d)return r700_em24_0d_voice_live(v)&&
     data==v->sequence_resource&&bytes==5777856u&&gh_audio_startup_ready(s->registry,0,0,0);
  if(v->sequence_r102_wall)return r102_wall_sequence_live(v)&&
@@ -9297,7 +9301,8 @@ static int r102_combo19_critical_birth(const struct voice *v)
       &s->enemy->entry != e || s->runtime.entry != e || s->runtime.motion != m ||
       s->runtime.hitareas != &s->enemy->hitareas || m->b.model != model || s->stage != 2 ||
       s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->damage.reacted ||
-      s->damage.effect != 0x19 || !s->player || !gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player) ||
+      !s->player || !((s->damage.effect == 0x19 && gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player)) ||
+                      (!s->damage.effect && gh_enemy_r102_md4_square_critical(s->enemy, s->player))) ||
       q->model != model || q->actor != &e->object.view || q->bank || q->program != v->requested_program ||
       q->part || q->other_actor || q->argument7 || q->argument8 || q->sequence_owner ||
       q->sequence_record_index || q->sequence_surface)
@@ -9306,6 +9311,9 @@ static int r102_combo19_critical_birth(const struct voice *v)
     if (q->sequence_record[i])
       return 0;
   const uint8_t *p = model->root.bytes;
+  if (!s->damage.effect)
+    return h(p + 0x2f4) == 2 && (h(p + 0x3ac) & 0x100u) && !p[0x2f6] && !p[0x2f7] && h(p + 0x17ca) == 10 &&
+           w(p + 0x54c) == 0x40400000u && w(p + 0x17a4) >= w(p + 0x17b4) && w(p + 0x17a8) >= w(p + 0x17b4);
   return h(p + 0x2f4) == 0x301u && (h(p + 0x3ac) & 0x100u) && !p[0x2f6] && !p[0x2f7] &&
          w(p + 0x17b4) == 20 && h(p + 0x17ca) == 10 && w(p + 0x54c) == 0x40400000u && w(p + 0x17a4) >= 20 &&
          w(p + 0x17a8) >= 20;
@@ -11746,6 +11754,15 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      v->sequence_linked_turn=1;v->sequence_resource=origin->resource;
     }
    }
+  }
+  if (part == -1 && r700_em0f_grenade_sound_birth(model, origin, key)) {
+    v->registered_r700_em0f_grenade = 1;
+    v->r700_em0f_grenade_handle = model->enemy_entry->handle;
+    v->sequence_resource = model->enemy_entry->resource.bytes;
+    /* FINITE_STAGE4 validates the epoch before stage6 may retain it.
+     *Mint it with this exact synchronous birth, including direct local0. */
+    v->finite_source = model->enemy_entry->resource.source;
+    v->finite_source_known = 1;
   }
   if (origin && part == -1 && r700_em24_0d_sound_birth(model, origin, key)) {
     v->registered_em24_0d = 1;

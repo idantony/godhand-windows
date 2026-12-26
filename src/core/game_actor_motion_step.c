@@ -1,5 +1,6 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_r700_body_air.h"
+#include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
@@ -58,7 +59,7 @@ static int r100_md0_throw_sample(const gh_actor_motion *s)
       !e->published || e->resource.file_extent < 0x638 || s->b.resource != e->resource.bytes ||
       s->b.resource_bytes != e->resource.file_extent || s->motion.bytes != s->b.resource ||
       s->motion.size != s->b.resource_bytes || !s->sequence_valid ||
-      !gh_actor_motion_matches_enemy_call(e, s, 0, 1, 0))
+      !gh_actor_motion_matches_enemy_call(e, s, 2, 1, 0))
     return 0;
   const unsigned state = rd(p + 0x2f4);
   if (state == 0x10a01 && s->blend_frames == 3)
@@ -360,6 +361,15 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
        s->motion.frames == 32 && !(s->motion.flags & 1u))
      return admitted | 8u;
  }
+ /* A genuine retained OM364 blast keeps its own EAC/EBC/A78 C1
+  *through the floor phase update; do not substitute EB4's Take2E ledger. */
+ if ((gh_r700_em0f_grenade_air_row(s) ||
+      (half(p + 0x2f4) == 0xd01 &&
+       gh_r700_em0f_grenade_air_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,
+                                           s->blend_frames, s->flags) &&
+       gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 2, 1, 0))) &&
+     gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)model->enemy_entry))
+   return admitted | 8u;
  /* 254450 raises root bit 8 before both flight and landing samples. */
  if (gh_r700_body_air_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,
                                  s->blend_frames, s->flags, 1) &&
@@ -390,8 +400,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
       /* Native EM24 has the same 216078/216760 airborne sample even
       * when 276468 selects the unmirrored side. */
       (gh_r700_em24_0c_owner(&s->b) && s->flags == 2u * p[0x17c3])) &&
-     s->b.resource_bytes >= 0x1658 && gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 0, 1, 0) &&
-     s->blend_frames == 3) {
+     s->b.resource_bytes>=0x1658&&gh_actor_motion_matches_enemy_call(model->enemy_entry,s,gh_r700_em24_0c_owner(&s->b)?2u:0u,1,0)&&
+    s->blend_frames==3) {
    const unsigned phase = p[0x2f6];
    if (p[0x2f5] == 0xd) {
      if (phase == 3 && s->motion.offset == rd(s->b.resource + 0x164c) &&
