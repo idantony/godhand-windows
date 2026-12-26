@@ -1,5 +1,24 @@
 # God Hand — active native source-port checkpoint
 
+## Full-health EM76 defeat, verified source 60e9eaaa
+
+The clean revision passed 587 native checks including 23 optional tests,
+and 12 Windows targets. A private replay based on 6ecf95ac used the combat
+changes integrated in 60e9eaaa. EM76 started at 2,500 HP and died at
+tick 42,438. The CPU run entered R702 at tick 43,184. The hidden muted
+D3D run matched all recorded states from ticks 719 through 42,964, with
+eight capture pairs and 1,396 actual scene presentations. Positioning,
+scripted input, player protection and accelerated setup were active.
+Continue to track ordinary controller progress separately.
+
+For this route, scene serials repeat at ticks 1,637 through 1,656 even
+though state 4 continues. Keep this handoff drawn. The validated omission
+ranges are [800,1600), [1710,32805), [32980,39036) and [39164,42378).
+Recompute them after any timing change. Use the full 13 measured boot
+sound polls through this cap. Preserve any later reset input for extended
+runs. See [replay verification](replay-verification.md) before comparing
+short room restores or reusing a lethal hit fixture.
+
 ## Tower encounter and lift, replay source 58657f4b
 
 Two 68,000-tick assisted CPU replays from R200 reached the ending and

@@ -2,6 +2,72 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-26",
+    "native_receipt_created_utc": "2026-12-26T14:33:40.829595+00:00",
+    "full_verification_source": "60e9eaaad9915e371cd1d270b7accaa8442b4510",
+    "replay_source": "6ecf95acebe133f4e4752286fde6333e36c56d04",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1621,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Assisted EM76 fight at the original 2,500 HP on the replay base with private controls and combat changes integrated in 60e9eaaa. Compared CPU and hidden D3D state at every tick in the stated window. Rendering was sampled. Normal combat, audible output and continuous campaign play remain unverified.",
+    "assisted_route": {
+      "room": "R700",
+      "boss": "EM76",
+      "boss_initial_hp": 2500,
+      "boss_hp_at_limit": 0,
+      "lethal_tick": 42438,
+      "lethal_packet": 10,
+      "lethal_debit": 20,
+      "controls": [
+        "scripted input",
+        "positioning",
+        "player protection",
+        "accelerated setup"
+      ],
+      "strict_window": {
+        "start": 719,
+        "end": 42964,
+        "ignored_fields": []
+      },
+      "first_difference": null,
+      "terminal": "Windows tick limit after the defeat in R700. The CPU reference continued to R702 at 43184 and stopped at 43390 during an enemy attack choice.",
+      "windows_hidden": true,
+      "windows_muted": true,
+      "picture_sample_ticks": [
+        32868,
+        32915,
+        39094,
+        39123,
+        42438,
+        42454,
+        42482,
+        42962
+      ],
+      "world_and_presented_images": 16,
+      "skipped_draw_ticks": 41165,
+      "actual_scene_presents": 1396,
+      "errors": {
+        "host_error": 0,
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0,
+        "window_error": 0
+      }
+    },
+    "focused_checks": {
+      "native_checks": 84,
+      "skill_unit_tests": 189,
+      "replay_tool_tests": 123
+    }
+  },
+  "milestone_f110a400": {
+    "date": "2026-12-26",
     "native_receipt_created_utc": "2026-12-26T12:28:31.381197+00:00",
     "full_verification_source": "f110a4002232b629b4ace61fa1c619de11f185dc",
     "replay_source": "4bb2bb861783e290962f9147480a96c2cd4ba1ff",

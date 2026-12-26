@@ -11,10 +11,12 @@ it does not ship a PS2 emulator or use a gameplay remake.
 
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
-**The R700 boss now fights at his original 2,500 HP in a separate test.**
-Windows and CPU game state matched from tick 719 through 5,300. The boss
-had 2,400 HP at the cutoff. The test used scripted input, positioning and
-player protection. Eight sampled scenes covered the fight.
+**An assisted run defeated the R700 boss from his original 2,500 HP.**
+The final strike dealt 20 damage at tick 42,438. The boss completed his
+death animation and the CPU replay entered R702. Windows and CPU state
+matched from tick 719 through 42,964. The hidden Windows run drew selected
+windows of the fight. The test used scripted input, positioning and player
+protection. Ordinary play through this fight is still unverified.
 [Boss combat and limitations](docs/PROGRESS.md#tower-combat)
 
 **Two assisted CPU replays kept both R700 towers at their original 200 HP
@@ -729,9 +731,11 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
-**在单独的 R700 战斗测试中，首领以原始的 2,500 点血量开战。**
-Windows 图形版和无画面版从第 719 到第 5,300 帧的记录状态一致。到达帧数上限时，
-首领还剩 2,400 点血。测试使用脚本输入、定位和玩家保护，抽查了 8 个场景画面。
+**辅助测试已击败初始血量为 2,500 的 R700 首领。**
+第 42,438 帧的最后一拳扣掉了 20 点血。首领完成死亡动作，无画面版随后进入
+R702。Windows 版与无画面版从第 719 到第 42,964 帧的记录状态逐帧一致。
+Windows 隐藏窗口只绘制了选定时段。测试使用脚本输入、定位和玩家保护，
+普通操作击败首领仍待验证。
 [首领战验证与限制](docs/PROGRESS.md#tower-combat)
 
 **两次无画面辅助回放都保留了 R700 两座塔各 200 点原始耐久，并在陷阱死亡后续关。**

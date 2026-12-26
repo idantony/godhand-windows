@@ -6,6 +6,46 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="tower-combat"></a>
+## Defeating EM76 at full starting HP / 击败原血量 EM76
+
+A scripted fight brought the R700 boss from 2,500 HP to zero. The last
+punch carried 10 base damage, doubled to 20 by the active hit window. The
+death sequence now checks the debit separately from the original hit.
+The long fight also exercised the signed 16-bit effect timer across 32,768
+ticks, stun recovery, repeated punches and a grab during a player strike.
+
+R700 首领从 2,500 点血打到 0。最后一拳的基础伤害是 10，命中时翻倍，
+实际扣血 20。死亡流程会分别核对原始攻击和实际扣血。长时间战斗还覆盖了
+特效计时器越过 32,768 帧、眩晕恢复、连续出拳和玩家出拳时被抓取。
+
+| Observation / 记录 | Result / 结果 |
+| --- | --- |
+| Final hit / 最后一击 | Tick 42,438 · 20 → 0 HP |
+| CPU and hidden D3D state / 无画面和隐藏窗口状态 | Ticks 719–42,964 · all recorded fields matched / 所有记录字段一致 |
+| Sparse drawing / 分段绘制 | 1,396 scene presents, 41,165 ticks with drawing omitted / 实际提交 1,396 个场景帧，跳过 41,165 帧绘制 |
+| Eight captures / 八个采样时刻 | 32868, 32915, 39094, 39123, 42438, 42454, 42482, 42962 |
+| CPU room transition / 无画面版切换房间 | R702 · tick 43,184 |
+
+Both runs used private controls on `6ecf95ac` with combat changes integrated
+in `60e9eaaa`. They accelerated setup, positioned actors, scripted attacks
+and protected the player. Windows ran muted and stopped at the tick limit.
+The CPU reference stopped in R702 at tick 43,390 during attack selection.
+The comparison ends before that stop. Audio, uninterrupted rendering and
+an ordinary playthrough still need independent verification.
+
+两次回放均以 `6ecf95ac` 为基础，加入私有测试控制和随后合入 `60e9eaaa`
+的战斗改动。测试加速了前置流程，使用了角色定位、脚本攻击和玩家保护。
+Windows 版静音运行到预设帧数。无画面参考回放在 R702 第 43,390 帧选择
+攻击时停止，逐帧对比只覆盖此前的窗口。实际听感、连续绘制和普通通关仍待验证。
+
+The clean `60e9eaaa` build passed 564 native tests, 23 optional checks
+and all 12 Windows build targets. The replay tools now reject an omitted
+interval that crosses a repeated scene during a gameplay handoff.
+
+干净版本 `60e9eaaa` 通过 564 项原生测试、23 项可选检查和全部 12 个 Windows
+构建目标。回放工具现在会在启动前检查画面停留，防止跳过场景切换时必须绘制的帧。
+
+<a id="tower-combat-opening"></a>
 ## R700 combat at original boss HP / R700 原血量首领战
 
 The earlier trip to the ending reduced EM76 to 1 HP. A separate combat
