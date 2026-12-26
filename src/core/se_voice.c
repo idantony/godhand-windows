@@ -9,6 +9,7 @@
 #include "../assets/adx.h"
 #include "game_actor_model.h"
 #include "game_actor_motion.h"
+#include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r203_shield_hold.h"
 #include "game_actor_motion_md1_recoil.h"
@@ -91,6 +92,7 @@ struct voice {
  uint8_t registered_r504_melee15;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_em60_heavy22;
+ uint8_t registered_r204_3b7_room_cue;
  uint8_t registered_em0b_projectile,em0b_projectile_detached;gh_object_view em0b_projectile_resource;
  uint8_t registered_r801_projectile_hit,r801_projectile_hit_detached;gh_object_view r801_projectile_hit_resource;
  uint8_t registered_r204_fire;gh_object_view r204_fire_resource;
@@ -4011,6 +4013,16 @@ static int r801_wait_finite(const struct voice *v,const uint8_t *sample)
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+  if (v->registered_r204_3b7_room_cue) {
+    const gh_enemy_entry *e = v->model ? v->model->enemy_entry : NULL;
+    return e && e->b.work && e->b.work->room == 0x204 && e->request.object_kind == 0x205 &&
+           e->request.dependency_kind == 0x200 && !e->initialize.model.occurrence &&
+           gh_enemy205_is_r204_entry(&e->request, 0x204) &&
+           gh_enemy_entry_model_has_registered_resource(v->model) && data == e->resource.bytes &&
+           bytes == e->resource.file_extent && bytes == 5064320u && v->finite_source_known &&
+           v->finite_source.owner &&
+           !gh_game_objects_validate_source(v->finite_source.owner, &v->finite_source, data, bytes);
+  }
  if(v->r704_player_hold_entry)return r704_player_hold_sound_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
  if(v->r804_player17_entry)return r804_player17_sound_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
  if(v->finite_source_known&&v->finite_source.kind==0x350){const gh_om_object*o=om350_voice_live(v);return o&&data==o->resource.bytes&&bytes==o->resource.file_extent;}
@@ -5259,6 +5271,22 @@ static int late_wall_sequence_live(const struct voice *v)
 #include "se_voice_r607_jump75.inc"
 #include "se_voice_r703_em1f_melee.inc"
 #include "se_voice_r703_recovery.inc"
+/* The pending command is a copy. Verify it against both the live SEQ row
+ * and the expected literal, including across retries. */
+static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, unsigned index,
+                                     const uint32_t expected[3])
+{
+  if (!m || !m->b.resource || index >= count || m->pending_sound.sequence_owner != m ||
+      m->pending_sound.sequence_record_index != index || m->sequence_offset > m->b.resource_bytes)
+    return 0;
+  const size_t available = m->b.resource_bytes - m->sequence_offset;
+  if (available < 0x20 || count > (available - 0x20) / 12)
+    return 0;
+  const uint8_t *seq = m->b.resource + m->sequence_offset;
+  const uint8_t *row = seq + 0x20 + 12 * index;
+  return !memcmp(seq, "SEQ", 4) && seq[0x1a] == 1 && h(seq + 0xc) == 0x20 && h(seq + 0xe) == count &&
+         !memcmp(m->pending_sound.sequence_record, row, 12) && !memcmp(row, expected, 12);
+}
 /* EM60 original30BC/30C0: five literal records; positive bank is the
  * owner's resolved local SES, including CORE-AA ->local10. */
 static int em60_heavy22_voice_birth(const struct voice *v, const gh_sequence_sound_proof *o)
@@ -5272,13 +5300,10 @@ static int em60_heavy22_voice_birth(const struct voice *v, const gh_sequence_sou
       o->resource_bytes != m->b.resource_bytes || o->sequence_offset != m->sequence_offset ||
       o->record_index >= 5 || o->variations || o->source_flags || v->request_key != &m->pending_sound)
     return 0;
-  const uint8_t *seq = m->b.resource + m->sequence_offset;
   static const uint32_t records[5][3] = {
       {0x0006000a, 0, 1}, {0x00aa0017, 0, 0}, {0x00aa0072, 0, 0}, {0x0034001c, 0, 1}, {0x0040001c, 0, 1}};
   const unsigned i = o->record_index;
-  return seq[0x1a] == 1 && h(seq + 0xc) == 0x20 && h(seq + 0xe) == 5 &&
-         m->pending_sound.sequence_record == seq + 0x20 + 12 * i &&
-         !memcmp(m->pending_sound.sequence_record, records[i], 12) &&
+  return literal_pending_sound_row(m,5,i,records[i]) &&
          o->program == (i == 0   ? 6
                         : i <= 2 ? 10
                         : i == 3 ? 0x34
@@ -5312,9 +5337,89 @@ static int em60_heavy22_pcm(const struct voice *v, const gh_sequence_sound_proof
   return 0;
 }
 #include "se_voice_r504_em60_melee15.inc"
+/*213A94 invokes2:64 on the registered3B7 carrier before4F4 C1.
+ * Capture the actual direct request, then retain its immutable PCM proof.*/
+static int r204_3b7_room_voice(const struct voice *v, const gh_sequence_sound_proof *o,
+                               const uint8_t *sample)
+{
+  if (!v->registered_r204_3b7_room_cue || o || !v->source_owner || !v->direct_request ||
+      v->part_index != -1 || v->requested_bank != 2 || v->info.bank != 2 || v->requested_program != 0x64 ||
+      v->info.program != 0x64 || v->variants)
+    return 0;
+  static const uint32_t descriptor[12] = {0x00640002, 0x0217000d, 0x255,   0x100000, 0x780078, 0x5a0040,
+                                          0,          0x50000,    0x60004, 0x401,    0xffff,   0};
+  static const uint32_t pcm[4] = {0x193c0, 11025, 0x5fc080ff, 0};
+  return !memcmp(v->descriptor, descriptor, 48) && (!sample || !memcmp(sample, pcm, 16));
+}
+/* R2043B7's real104 fall has local6 at18 and CORE8E at22.
+ * The10C landing authors CORE-AE->disabled local14: preserve that
+ * original disabled return rather than substituting another foot cue. */
+static int r204_3b7_jump75_voice(const struct voice *v, const gh_sequence_sound_proof *o,
+                                 const uint8_t *sample)
+{
+  const gh_actor_model *model = v->model;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!e || !m || !model->work || model->work->room != 0x204 ||
+      !gh_enemy205_is_r204_entry(&e->request, 0x204) || e->request.dependency_kind != 0x200 ||
+      e->initialize.model.occurrence || e->resource.kind != 0x205 || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5064320u || !gh_enemy_entry_model_has_registered_resource(model) ||
+      model->root.bytes != e->object.view.bytes || !v->source_owner || v->direct_request ||
+      v->part_index != -1)
+    return 0;
+  const int core = !v->requested_bank && v->requested_program == 0x8e && v->info.bank == 0 &&
+                   v->info.program == 0x8e && !v->variants;
+  const int local = v->requested_bank > 0 && v->requested_bank == v->info.bank &&
+                    v->requested_program == 6 && v->variants == 1 &&
+                    (v->info.program == 6 || v->info.program == 7);
+  if (!core && !local)
+    return 0;
+  if (!v->registered_finite_voice) {
+    if (!o || !gh_enemy_r204_3b7_movement_model(model) || w(model->root.bytes + 0x2f4) != 0x17500u ||
+        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 3 || m->flags ||
+        m->start_frame_bits || m->motion.offset != w(e->resource.bytes + 0x104) ||
+        m->sequence_offset != w(e->resource.bytes + 0x108) || v->request_key != &m->pending_sound ||
+        o->model != model || o->resource != e->resource.bytes ||
+        o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
+        o->source_flags || o->variations || o->record_index != (core ? 1u : 0u) ||
+        o->source_bank != (core ? 0u : 1u) || o->bank != (core ? 0u : 1u) ||
+        o->source_program != (core ? 0x8e : 6) || o->program != (core ? 0x8e : 6))
+      return 0;
+    const uint32_t expected[3] = {core ? 0x008e0016u : 0x00060012u, 0, core ? 0u : 1u};
+    if (!literal_pending_sound_row(m, 2, o->record_index, expected))
+      return 0;
+  }
+  const uint8_t *d = v->descriptor;
+  const unsigned alternate = v->info.program == 7;
+  const uint32_t local_desc[12] = {((uint32_t)v->info.program << 16) | (uint16_t)v->info.bank,
+                                   0x022a0005u + alternate,
+                                   0x250,
+                                   0x200000,
+                                   0x7f007f,
+                                   0x5a0040,
+                                   0xc8ff38,
+                                   0x60000,
+                                   alternate ? 0x10085u : 0x10185u,
+                                   0x400,
+                                   0xffff,
+                                   0};
+  const uint32_t core_desc[12] = {0x008e0000, 0x020b005d, 0x246,   0x200000, 0x5a005a, 0x5a0040,
+                                  0x00800080, 0x60000,    0x30005, 0x300,    0xffff,   0};
+  const uint32_t pcm[4] = {core        ? 0x57420u
+                           : alternate ? 0x40f0u
+                                       : 0x3430u,
+                           core ? 16000u : 11025u, core ? 0x5fc080ffu : 0x5fcb80ffu, 0};
+  return !memcmp(d, core ? core_desc : local_desc, 48) && (!sample || !memcmp(sample, pcm, 16));
+}
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (r204_3b7_jump75_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r204_3b7_jump75_voice(v, origin, sample->data);
+  if (r204_3b7_room_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, 2, 13, sample, tail) && sample->size == 16 &&
+           tail->size >= 16 && r204_3b7_room_voice(v, origin, sample->data);
   if (em60_heavy22_pcm(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && em60_heavy22_pcm(v, origin, sample->data);
@@ -5375,6 +5480,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r402_md0_strike_voice(v, origin, sample->data);
   }
+  if(r501_deck_jump75_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r501_deck_jump75_voice(v,origin,sample->data);
   if (r607_jump75_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r607_jump75_voice(v, origin, sample->data);
@@ -5933,7 +6041,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
    * and bank owner certify the same platform operation, without an AI gate. */
    /* Curve flags10 otherwise requires the original SEQ producer. The
    * authenticated218258 launch announcement is the bounded direct caller. */
-   if (h(v->descriptor + 14) == 0x10 && !registered_retreat_announcement(v) && !registered_sixb_cue(v))
+   if (h(v->descriptor + 14) == 0x10 && !registered_retreat_announcement(v) && !registered_sixb_cue(v) && !v->registered_r204_3b7_room_cue)
      return;
    if (!gh_enemy_entry_model_is_registered(v->model))
      return;
@@ -11332,6 +11440,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->finite_source = v->model->enemy_entry->resource.source;
     v->finite_source_known = 1;
   }
+  if (!origin &&
+      gh_enemy_r204_3b7_approach_sound_request(v->model, (const gh_motion_sound_request *)v->request_key)) {
+    v->registered_r204_3b7_room_cue = 1;
+    v->finite_source = v->model->enemy_entry->resource.source;
+    v->finite_source_known = 1;
+  }
   if (r400_front_request && !v->registered_finite_voice && !r400_square_voice(v, origin, NULL))
     return unsupported(s, 0x2cbf78);
   if (r400_death_request && !v->registered_finite_voice && !r400_death_voice(v, origin, NULL))
@@ -11346,6 +11460,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r701_em26_attack_voice(v, origin, NULL) || r805_attack_voice(v, origin, NULL) ||
       r804_hold54_voice(v, origin, NULL) || r804_player17_pcm_voice(v, origin, NULL) ||
       v->registered_em60_heavy22 ||
+      v->registered_r204_3b7_room_cue ||
+      r204_3b7_jump75_voice(v,origin,NULL) ||
       r400_front_request || r400_death_request ||
       ((!origin || resolved_origin || !origin->source_bank || r801_a9_ground(v, origin) ||
         om350_sequence_origin(v, origin)) &&

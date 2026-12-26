@@ -4,6 +4,7 @@
 #include "game_objects.h"
 #include "game_actor_model.h"
 #include "game_init.h"
+#include "game_hitarea_objects.h"
 #include "game_scene_tables.h"
 #ifdef __cplusplus
 extern "C" {
@@ -26,6 +27,7 @@ typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_req
  const gh_actor_model *configuration_model; /* borrowed SAME original sequence owner across retry */
  const gh_title_player_view *attachment_selector;
  union {
+   const gh_hitarea_object *configuration_r704_take4d;
    struct {
      const gh_title_player_view *event_row_actor;
      const gh_actor_model *event_row_model;
@@ -59,6 +61,7 @@ typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_req
 gh_effect_status gh_effect_create_ev07_nested_002effec(gh_effect_create_call *,uint32_t tag,const float position[3],
  const float rotation[3],const float color[4],float scale);
 gh_effect_status gh_effect_create_begin(gh_effect_create_call *,const gh_effect_create_request *);
+gh_effect_status gh_effect_create_r704_take4d_begin(gh_effect_create_call *,const gh_actor_model *,const gh_hitarea_object *);
 struct gh_scene_meshes;
 struct gh_effect_emitter_view;
 gh_effect_status gh_effect_create_r501_ship_parts_begin_00306900(gh_effect_create_call *,

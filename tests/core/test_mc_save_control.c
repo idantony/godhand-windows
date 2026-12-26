@@ -202,6 +202,47 @@ static void verify_control(gh_disc *disc,save_call *call,saved_slot *slot,int de
     for(unsigned i=0;checks->phase<6&&i<30;++i)STEP(GH_MC_SAVE_PENDING);
     C(checks->phase==6&&checks->present_mask==(decline?1u:0u)&&
       control.scan.first_slot==0&&control.scan.selected_row==0);
+    if (decline == 3) {
+      gh_id_entry *message, *cursor, *target;
+      gh_id_base *base = &call->save.common.id_base;
+      for (int pass = 0; pass < 2; pass++) {
+        work->room = pass ? 0x22 : 0x303;
+        INPUT(0x20000000, 0);
+        STEP(GH_MC_SAVE_PENDING);
+        C(checks->phase == 15 && checks->error == -1 && sounds.last == 0x15e);
+        INPUT(0, 0);
+        STEP(GH_MC_SAVE_PENDING);
+        C(checks->subphase == 2 && !control.choice);
+        STEP(GH_MC_SAVE_PENDING);
+        C(checks->mode == 0x15 && !checks->done);
+        C(gh_id_base_get_work_002aa410(call->bindings->id_runtime, base, 0x43, &message, NULL) == GH_ID_OK);
+        C(message->message == (pass ? 0x20a7 : 0x201b));
+        C(gh_id_base_get_work_002aa410(call->bindings->id_runtime, base, 0x50, &cursor, NULL) == GH_ID_OK);
+        C(gh_id_base_get_work_002aa410(call->bindings->id_runtime, base, 0x54, &target, NULL) == GH_ID_OK);
+        C(cursor->pos_x == target->pos_x && cursor->pos_y == target->pos_y);
+        INPUT(0x20000000, 0);
+        STEP(GH_MC_SAVE_PENDING);
+        C(checks->subphase == 2 && !checks->done && !control.choice);
+        if (!pass) {
+          INPUT(0x10000000, 0);
+          STEP(GH_MC_SAVE_PENDING);
+          C(checks->subphase == 3 && sounds.last == 0x15e);
+          INPUT(0, 0);
+          for (int n = 0; n < 40 && checks->phase != 6; n++)
+            STEP(GH_MC_SAVE_PENDING);
+          C(checks->phase == 6 && checks->present_mask == 1 && !checkpoint.captured);
+        }
+      }
+      INPUT(0, 0x04000000);
+      STEP(GH_MC_SAVE_PENDING);
+      C(control.choice && sounds.last == 0x161);
+      INPUT(0x10000000, 0);
+      STEP(GH_MC_SAVE_COMPLETE);
+      C(checks->done && !control.complete && !checkpoint.captured && sounds.last == 0x160);
+      INPUT(0, 0);
+      gh_audio_registry_destroy(sounds.registry);
+      return;
+    }
     if(decline){
         INPUT(0x10000000,0);STEP(GH_MC_SAVE_PENDING);
         INPUT(0,0);STEP(GH_MC_SAVE_PENDING);
@@ -458,6 +499,10 @@ int main(int argc,char **argv)
     save_entry_fixture(disc,&bindings,&slot,0);
     C(!suspend&&gh_heap_used(heap)==baseline&&!gh_heap_used(module_heap));
     verify_disk(profile,&slot,0);
+    save_entry_fixture(disc, &bindings, &slot, 3);
+    C(!suspend && gh_heap_used(heap) == baseline && !gh_heap_used(module_heap));
+    verify_disk(profile, &slot, 0);
+    puts("PASS Save cancel in R303 and R022 preserves the slot, prompts before leaving and supports retry");
     save_entry_fixture(disc,&bindings,&slot,1);
     C(!suspend&&gh_heap_used(heap)==baseline&&!gh_heap_used(module_heap));
     verify_disk(profile,&slot,1);

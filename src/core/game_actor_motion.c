@@ -1,4 +1,5 @@
 #include "game_om371.h"
+#include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
 #include "game_enemy_r402_short_grab.h"
@@ -2419,11 +2420,34 @@ unsigned gh_r501_deck_walk_row(const gh_actor_motion_bindings *b, unsigned *sequ
   *sequence = row + ((dep == 0x228 || dep == 0x22b) ? 8 : 4);
   return b->resource_bytes >= *sequence + 4 ? row : 0;
 }
+/* 240548 indexes 43C240 and 43C420 by the exchanged dependency.
+ * The MD2 entries have a separate fall/landing pair. */
+unsigned gh_r501_deck_jump_row(const gh_actor_motion_bindings *b)
+{
+  unsigned seq = 0;
+  if (!gh_r501_deck_walk_row(b, &seq))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (half(p + 0x2f4) != 0x7500 || p[0x2f6] > 3 || p[0x2f7])
+    return 0;
+  const unsigned dep = rd(p + 0x564);
+  const unsigned row = dep == 0x248 || dep == 0x24c ? 0x110c : 0x104;
+  return b->resource_bytes >= row + 16 ? row : 0;
+}
 static int r501_deck_walk_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t candidate,
                                      uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (start || blend != 10 || !b || !b->work || b->work->room != 0x501)
+  if (start || (blend != 10 && blend != 3) || !b || !b->work || b->work->room != 0x501)
     return 0;
+  if (blend == 3) {
+    const unsigned jump = gh_r501_deck_jump_row(b);
+    if (!jump)
+      return 0;
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned at = jump + (p[0x2f6] >= 2 ? 8 : 0);
+    return flags == 2u * p[0x17c3] && motion == rd(b->resource + at) &&
+           candidate == rd(b->resource + at + 4);
+  }
   unsigned seq = 0, row = gh_r501_deck_walk_row(b, &seq);
   return row && rd(b->model->root.bytes + 0x2f4) == 0x1300 && flags == 2u * b->model->root.bytes[0x17c3] &&
          motion == rd(b->resource + row) && candidate == rd(b->resource + seq);
@@ -2707,6 +2731,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(gh_r600_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r704_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_entry_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_3b7_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_3b7_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_em13_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r704_ranged_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r501_turn_parameters(b,motion,candidate,start,blend,flags))return 1;

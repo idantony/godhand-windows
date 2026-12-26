@@ -482,18 +482,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         p[0x2f6] == 3 && !p[0x2f7] && gh_stage7_em25_paired_binding(&return_motion->b) &&
         registered_stage6_owner(s, p) && registered_motion_invocation(s, 0, 0, 0, 1, 1) &&
         bound_recovery_row(s, 0x14a8) && r702_issued_attack_ended_sample(return_motion, p);
-    unsigned deck_seq = 0;
-    const unsigned deck_row = s->pending_ai_pc == 0x218c48 && work->room == 0x501 &&
-                                      (s->substate67_stage == 102 || s->substate67_stage == 104) &&
-                                      mode == 0x1300 && p[0x2f6] == 1 && !p[0x2f7] &&
-                                      !gh_enemy_timers_held_weapon(&enemy->timers) &&
-                                      !gh_enemy_timers_room_weapon(&enemy->timers) &&
-                                      completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])
-                                  ? gh_r501_deck_walk_row(&return_motion->b, &deck_seq)
-                                  : 0;
-    const int deck_return = deck_row &&
-                            return_motion->motion.offset == word(return_motion->b.resource + deck_row) &&
-                            return_motion->sequence_offset == word(return_motion->b.resource + deck_seq);
+    const int deck_return=s->pending_ai_pc==0x218c48&&(s->substate67_stage==102||s->substate67_stage==104)&&
+        word(p+0x2f4)==0x11300u&&r501_deck_walk_bound(s,p);
     const int exchanged_entry =
         deck_return || r501_deck_arrival_return(s,p) || r302_walk05_return(s, p) || escort11_return(s, p) || escort29_return(s, p) ||
         r202_charge_return(s, p) || em08_guard_end || em08_rush_end || escort_combo_end || escort_0c_end || escort_0d_end ||

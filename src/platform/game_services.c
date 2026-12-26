@@ -17268,8 +17268,36 @@ static const gh_title_player_view *player_roulette_target_owner(void *context,ui
 }
 
 static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_frame_effect_request*r,uint32_t*f){
- gh_game_services*s=p;if(!r||!r->actor||!f)return GH_PLAYER_FRAME_ARGUMENT;*f=0;
+ gh_game_services*s=p;if(!s||!r||!f)return GH_PLAYER_FRAME_ARGUMENT;*f=0;
  const gh_actor_model *model=&s->player_model;
+ if (!r->actor) {
+   const gh_game_player_frame *frame = &s->player_frame;
+   if (!frame->bound || frame->b.player != &s->title_player || frame->b.work != s->b.work ||
+       frame->damage_stage != 16 || frame->pending_damage_kind != 0x4d || frame->pending_damage ||
+       r != &frame->pending_effect || r->kind != 4 || r->parameter_bits != 0xbd || r->argument3 ||
+       r->mode != UINT32_MAX || r->selector != -1 || r->sequence_scale)
+     return GH_PLAYER_FRAME_ARGUMENT;
+   gh_effect_create_call *c = &s->player_effect_create;
+   if (!c->active || c->complete) {
+     const gh_effect_status status = gh_effect_create_r704_take4d_begin(c, model, frame->b.take_object);
+     if (status) {
+       *f = c->frontier ? c->frontier : 0x306528;
+       return GH_PLAYER_FRAME_UNSUPPORTED;
+     }
+   } else if (c->configuration_r704_take4d != frame->b.take_object || c->configuration_model != model)
+     return GH_PLAYER_FRAME_BUSY;
+   const gh_effect_create_bindings binding = {
+       .storage = player_effect_storage(s),
+       .work = s->b.work,
+       .random = &s->b.init->random,
+       .model = model,
+       .atan_coeff = s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL};
+   const gh_effect_status status = gh_game_effect_create_00306528(c, &binding);
+   *f = c->frontier;
+   return status ? status == GH_EFFECT_UNSUPPORTED ? GH_PLAYER_FRAME_UNSUPPORTED : GH_PLAYER_FRAME_CALLEE
+          : c->complete ? GH_PLAYER_FRAME_OK
+                        : GH_PLAYER_FRAME_ARGUMENT;
+ }
  if(r->actor->bytes!=s->title_player.view.bytes){
   const gh_player_tail_target_slot *slot=&s->player_target_644;
   gh_enemy_ems_live live;

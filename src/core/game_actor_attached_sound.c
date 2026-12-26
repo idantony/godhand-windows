@@ -3,6 +3,7 @@
 #include "game_scene_meshes.h"
 #include "game_om_item_benefit.h"
 #include "enemy_se_banks.h"
+#include "game_om_frame.h"
 #include <string.h>
 static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
 static gh_voice_status fail(gh_actor_attached_sound*s,uint32_t pc,gh_voice_status e,uint32_t*f){s->frontier=pc;if(f)*f=pc;return e;}
@@ -80,15 +81,71 @@ gh_actor_motion_status gh_actor_attached_sound_motion(void *opaque,const gh_moti
  if(r->other_actor&&(bank!=1||!bank_actor->bytes||bank_actor->size<0x568))
   return GH_ACTOR_MOTION_ARGUMENT;
  unsigned actor_kind=(unsigned)bank_actor->bytes[0x2fe]|(unsigned)bank_actor->bytes[0x2ff]<<8;
- if(actor_kind>=0x200&&actor_kind<=0x2ff&&bank!=0&&bank!=2){
-    int32_t dependency,actual_bank;
-    if(bank_actor->size<0x568){*f=s->frontier=0x2cb418;return GH_ACTOR_MOTION_BOUNDS;}
-    memcpy(&dependency,bank_actor->bytes+0x564,4);
-    gh_enemy_se_status e=gh_enemy_se_resolve_002cb418(s->b.control->enemy_se_banks,dependency,&actual_bank);
-    if(e){s->detail=e;*f=s->frontier=0x2cb418;return GH_ACTOR_MOTION_UNSUPPORTED;}
-    if(actual_bank==-1)return GH_ACTOR_MOTION_OK;
-    bank=(int16_t)actual_bank;
- }else if(bank==1){*f=s->frontier=0x2cb3a8;return GH_ACTOR_MOTION_UNSUPPORTED;}int32_t part=-1;if(r->part){unsigned i;for(i=0;i<r->model->part_count;i++)if(r->part==r->model->parts+i){part=(int32_t)i;break;}if(i==r->model->part_count)return GH_ACTOR_MOTION_ARGUMENT;}int32_t delay;memcpy(&delay,&r->argument8,4);gh_voice_status e=gh_se_voice_request_attached_sequence_resolved(s->b.voices,s,r,r->model,part,bank,r->program,r->argument7,delay,probe,s,random_word,s,handle,r,s->b.control->enemy_se_banks);s->detail=(int)e;s->frontier=gh_se_voice_frontier(s->b.voices);if(e){*f=s->frontier?s->frontier:0x2cba48;return e==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:e==GH_VOICE_ARGUMENT||e==GH_VOICE_BOUNDS?GH_ACTOR_MOTION_ARGUMENT:GH_ACTOR_MOTION_CALLEE;}return GH_ACTOR_MOTION_OK;}
+ /*109D38 reads projectile+424, then2CBA48's bank1 resolver falls
+  * back to source+300 when its constructor's zero564 has no alias. */
+ if (bank == 1 && r->other_actor && actor_kind == 0x3be && r->program == 0x25 &&
+     r->model->work == s->b.work && r->model->root.original_vtable214 == 0x41d220 && !r->part &&
+     !r->argument7 && !r->argument8 && !w(bank_actor->bytes + 0x424) && !w(bank_actor->bytes + 0x564) &&
+     ((unsigned)bank_actor->bytes[0x300] | (unsigned)bank_actor->bytes[0x301] << 8) == 0x3be &&
+     gh_om3be_r704_give(r->model->pools, s->b.work, bank_actor)) {
+   int32_t resolved;
+   const gh_enemy_se_status status =
+       gh_enemy_se_resolve_002cb418(s->b.control->enemy_se_banks, 0x3be, &resolved);
+   if (status) {
+     s->detail = status;
+     *f = s->frontier = 0x2cb418;
+     return GH_ACTOR_MOTION_UNSUPPORTED;
+   }
+   if (resolved == -1)
+     return GH_ACTOR_MOTION_OK; /* Original completed search found no loaded bank. */
+   bank = (int16_t)resolved;
+ } else if (actor_kind >= 0x200 && actor_kind <= 0x2ff && bank != 0 && bank != 2) {
+   int32_t dependency, actual_bank;
+   if (bank_actor->size < 0x568) {
+     *f = s->frontier = 0x2cb418;
+     return GH_ACTOR_MOTION_BOUNDS;
+   }
+   memcpy(&dependency, bank_actor->bytes + 0x564, 4);
+   gh_enemy_se_status e =
+       gh_enemy_se_resolve_002cb418(s->b.control->enemy_se_banks, dependency, &actual_bank);
+   if (e) {
+     s->detail = e;
+     *f = s->frontier = 0x2cb418;
+     return GH_ACTOR_MOTION_UNSUPPORTED;
+   }
+   if (actual_bank == -1)
+     return GH_ACTOR_MOTION_OK;
+   bank = (int16_t)actual_bank;
+ } else if (bank == 1) {
+   *f = s->frontier = 0x2cb3a8;
+   return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
+ int32_t part = -1;
+ if (r->part) {
+   unsigned i;
+   for (i = 0; i < r->model->part_count; i++)
+     if (r->part == r->model->parts + i) {
+       part = (int32_t)i;
+       break;
+     }
+   if (i == r->model->part_count)
+     return GH_ACTOR_MOTION_ARGUMENT;
+ }
+ int32_t delay;
+ memcpy(&delay, &r->argument8, 4);
+ gh_voice_status e = gh_se_voice_request_attached_sequence_resolved(
+     s->b.voices, s, r, r->model, part, bank, r->program, r->argument7, delay, probe, s, random_word, s,
+     handle, r, s->b.control->enemy_se_banks);
+ s->detail = (int)e;
+ s->frontier = gh_se_voice_frontier(s->b.voices);
+ if (e) {
+   *f = s->frontier ? s->frontier : 0x2cba48;
+   return e == GH_VOICE_UNSUPPORTED                        ? GH_ACTOR_MOTION_UNSUPPORTED
+          : e == GH_VOICE_ARGUMENT || e == GH_VOICE_BOUNDS ? GH_ACTOR_MOTION_ARGUMENT
+                                                           : GH_ACTOR_MOTION_CALLEE;
+ }
+ return GH_ACTOR_MOTION_OK;
+}
 gh_actor_motion_status gh_actor_attached_sound_r407_shutter(void*opaque,const struct gh_scene_meshes*meshes,uint32_t mesh,const void*key,uint32_t*handle,uint32_t*pc){
  gh_actor_attached_sound*s=opaque;if(!s||!s->bound||!meshes||meshes->work!=s->b.work||meshes->tables!=s->scene_tables||!handle||!pc)return GH_ACTOR_MOTION_ARGUMENT;
  gh_voice_status e=gh_se_voice_request_r407_shutter_002cba48(s->b.voices,s,key,meshes,mesh,probe,s,random_word,s,handle);s->detail=e;s->frontier=gh_se_voice_frontier(s->b.voices);*pc=s->frontier;

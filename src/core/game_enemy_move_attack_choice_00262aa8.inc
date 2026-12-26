@@ -308,7 +308,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r604_idle_owner(s, p) || r604_creep_owner(s, p) || r604_turn_owner(s, p) || r104 ||
         registered_r302_em52_owner(&s->runtime) || r103_arena_boss(&enemy->entry) ||
         (word(p + 0x564) != 0x21c &&
-         ((s->substate67_stage == 79 && r206_approach_sample(s, p)) || registered_creep_attack(s, p))) ||
+         ((s->substate67_stage == 79 && (r206_approach_sample(s, p)||r204_3b7_approach_owner(s,p,1))) || registered_creep_attack(s, p))) ||
         r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          (r803_em1c_wide_owner(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||

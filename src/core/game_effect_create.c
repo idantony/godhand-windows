@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_enemy_r204_3b7_movement.h"
 #include "game_enemy_em60_sequence_fx.h"
 #include "game_enemy_em1f_clone.h"
 #include "game_effect_event_ev14.h"
@@ -338,6 +339,38 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
       model->root.bytes != actor->bytes || !actor->bytes || model->root.size != actor->size ||
       !gh_enemy_entry_model_has_registered_resource(model))
     return 0;
+  /* REL21F0 deck actors issue the same 58:2 from their landing SEQ.
+   * After issue the particles retain the source generation across AI changes. */
+  if (model->work && model->work->room == 0x501 && e->request.object_kind == 0x21c &&
+      e->request.appearance == 24 && gh_enemy_stage5_is_cem00_entry(&e->request, 0x501)) {
+    if (!issuing)
+      return 1;
+    const unsigned base = gh_r501_deck_jump_row(&m->b);
+    const uint8_t *p = actor->bytes, *r = m->b.resource;
+    if (!base || w(p + 0x2f4) != 0x37500u || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
+        m->blend_frames != 3 || m->flags != 2u * p[0x17c3] || m->motion.offset != w(r + base + 8) ||
+        m->sequence_offset != w(r + base + 12))
+      return 0;
+    const size_t seq = m->sequence_offset, n = m->b.resource_bytes;
+    return seq <= n && n - seq >= 0x38 && h(r + seq + 0x14) == 0x2c && h(r + seq + 0x16) == 1 &&
+           !memcmp(r + seq + 0x2c, (const uint8_t[]){255, 255, 255, 255, 0, 0, 0, 0x58, 2, 0, 1, 0}, 12);
+  }
+  /*R204's genuine3B7 still dispatches jump75 by dependency200. The
+   * already issued landing dust survives subsequent weapon/AI changes.*/
+  if (model->work && model->work->room == 0x204 && gh_enemy205_is_r204_entry(&e->request, 0x204) &&
+      e->request.dependency_kind == 0x200 && e->resource.kind == 0x205 && e->resource.file_extent_known &&
+      e->resource.file_extent == 5064320u) {
+    if (!issuing)
+      return 1;
+    const uint8_t *p = actor->bytes, *r = e->resource.bytes;
+    if (!gh_enemy_r204_3b7_movement_model(model) || w(p + 0x2f4) != 0x37500u ||
+        !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 3 || m->flags ||
+        m->motion.offset != w(r + 0x10c) || m->sequence_offset != w(r + 0x110))
+      return 0;
+    const size_t seq = m->sequence_offset, n = e->resource.file_extent;
+    return seq <= n && n - seq >= 0x38 && h(r + seq + 0x14) == 0x2c && h(r + seq + 0x16) == 1 &&
+           !memcmp(r + seq + 0x2c, (const uint8_t[]){255, 255, 255, 255, 0, 0, 0, 0x58, 2, 0, 1, 0}, 12);
+  }
   if(gh_native_evade_dust_owner(model,actor))
     return !issuing||gh_native_evade_dust_record(model,actor)!=NULL;
   const int counter = gh_r605_em11_resource(&m->b), jump = gh_r600_reinforcement_binding(&m->b);
@@ -4631,6 +4664,37 @@ int gh_effect_r506_37a_bank_release_is_bound(const gh_game_effects *e, gh_effect
   }
   return 1;
 }
+/*109D10's BD:4 is a NULL-actor effect, tied to the real zero-power
+ * Take4D receiver and its registered type17 projectile, not a room cue. */
+static int r704_take4d_request(const gh_effect_create_call *c, const gh_actor_model *m)
+{
+  const gh_hitarea_object *take = c ? c->configuration_r704_take4d : NULL;
+  if (!c || !m || !take || !take->bytes || take->size < 0x64 || take->fallback || take->group != 2 ||
+      c->configuration_model != m || !m->work || m->work->room != 0x704 || m->native_identity != m ||
+      !m->bound || !m->ready || m->root.original_vtable214 != 0x41d220 || m->root.size < 0x15f8 ||
+      c->request.actor || c->request.bank != 0xbd || c->request.index != 4 || c->request.mode != -1 ||
+      c->request.selector != -1 || c->configuration_positioned || c->attachment_selector ||
+      c->configuration_nested_group || c->configuration_nested_scale || c->configuration_nested_flags ||
+      h(take->bytes + 0x46) != 0x4d || w(take->bytes + 0x4c) || w(take->bytes + 0x40) != UINT32_MAX ||
+      h(take->bytes + 0x44) || w(take->bytes + 0x60) != 3)
+    return 0;
+  gh_title_player_view *owner = NULL;
+  const gh_title_player_view *source = NULL;
+  return !gh_hitarea_object_actor(take, &owner) && owner && owner->bytes == m->root.bytes &&
+         !gh_hitarea_object_last_hit_actor(take, &source) && source &&
+         gh_om3be_r704_give(m->pools, m->work, source);
+}
+gh_effect_status gh_effect_create_r704_take4d_begin(gh_effect_create_call *c, const gh_actor_model *m,
+                                                    const gh_hitarea_object *take)
+{
+  const gh_effect_create_request r = {.bank = 0xbd, .index = 4, .mode = -1, .selector = -1};
+  gh_effect_status status = gh_effect_create_begin(c, &r);
+  if (status)
+    return status;
+  c->configuration_model = m;
+  c->configuration_r704_take4d = take;
+  return r704_take4d_request(c, m) ? GH_EFFECT_OK : GH_EFFECT_UNSUPPORTED;
+}
 static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_create_bindings*b){
  uint32_t work_flags=w((const uint8_t*)b->work+0x5d8);if((work_flags&0x10000000u)||(!c->request.index&&c->request.bank!=3)){c->original_return=1;c->complete=1;return GH_EFFECT_OK;}
  if(c->request.bank==3){if(!c->configuration_305e88||c->request.actor||c->request.selector!=-1)return fail(c,0x305fb0,GH_EFFECT_UNSUPPORTED);return ambient_est(c);}
@@ -4809,6 +4873,16 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      (w(row)!=0x1e3e8010u||w(row+4)!=0x00c00000u||row[0xbe]||
       row[0x128]||row[0x133]!=0x1a||row[0x136]))
     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ }
+ if (c->request.bank == 0xbd && c->request.index == 4) {
+   if (!r704_take4d_request(c, b->model) || b->model->work != b->work || c->count != 1 ||
+       entry.size != 16 + 0x2f0)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   uint64_t hash = UINT64_C(14695981039346656037);
+   for (unsigned j = 0; j < 0x2f0; j++)
+     hash = (hash ^ entry.bytes[16 + j]) * UINT64_C(1099511628211);
+   if (hash != UINT64_C(0x2af7766934d3502a))
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
  }
  if (c->request.bank == 0xbd && c->request.index == 3) {
    static const uint64_t hashes[] = {UINT64_C(0x6d116b3bcdc904d6), UINT64_C(0x5d8d2b89921e3e19),
@@ -5097,6 +5171,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
                         (gh_effect_view){entry.bytes + 16 + (size_t)i * 0x2f0, 0x2f0}))
          return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
    } else if (c->configuration_model && !r506_37a_fx_request(c, b) &&
+              !r704_take4d_request(c,b->model) &&
               !(c->request.bank == 0x58 && c->request.index == 0x5c &&
                 gh_r603_short_strike_record(b->model, c->request.actor)) &&
               !paired_hold_request(c, b) && !r601_shield_effect_request(c) && !r202_hold_request(c, b) &&
@@ -6973,7 +7048,8 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
      (b->model != c->configuration_model || b->work != c->configuration_model->work ||
       (!entrance_effect_request(b->model, &c->request) && !r601_shield_effect_request(c) &&
        !r801_a9_request(c, b) && !r406_attack_request(c, b) && !r704_fx_request(c, b) &&
-       !r704_nested_request(c, b) && !late_part_request(c, b) && !em60_native_sequence_request(c,b) && !r603_c8_request(c,b) && !r506_37a_fx_request(c,b) &&
+       !r704_nested_request(c, b) && !r704_take4d_request(c, b->model) && !late_part_request(c, b) &&
+       !em60_native_sequence_request(c, b) && !r603_c8_request(c, b) && !r506_37a_fx_request(c, b) &&
        !gh_om359_init_effect_request(b->model, c) &&
        !registered_attack_request(b->model, c->request.actor, c->request.index) &&
        !registered_short_counter_effect(b->model, c->request.actor, c->request.index) &&
@@ -13795,6 +13871,9 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
  if(ev32_special_esp(e,v,7))return 1;
  if(r505_electric_distortion_bound(e,v))return 1;
  if(v&&v->type==7&&r704_fx_esp(e,v))return 1;
+ /* Original EM60 B8:2 row0 is attached ESP07. Its issued receipt
+  * already proves canonical native slot/serial, source epoch and EST row. */
+ if(v&&v->type==7&&em60_attack_esp_bound(e,v))return 1;
  if(!v||!v->payload||v->payload_size!=0x400||v->type!=7||
     !v->record.bytes||v->record.size!=0x2f0||v->record.bytes[0x133]!=7)
     return 0;

@@ -125,6 +125,24 @@ static unsigned em42_jump75_row(const gh_enemy202_move *s, const uint8_t *p)
   }
 }
 
+/* 24BB68 interrupts a live 218C48 call. Its original walk pair remains
+ * bound until 240548 opens the fall, including the split sequence rows. */
+static int r501_deck_actor(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s->enemy && s->runtime.motion == &s->enemy->motion.motion &&
+         s->runtime.entry == &s->enemy->entry && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->b.work && s->runtime.entry->b.work->room == 0x501 &&
+         s->runtime.entry->object.view.bytes == p && !gh_enemy_timers_held_weapon(s->runtime.timers) &&
+         !gh_enemy_timers_room_weapon(s->runtime.timers);
+}
+static int r501_deck_walk_bound(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  unsigned seq = 0;
+  const unsigned row = r501_deck_actor(s, p) ? gh_r501_deck_walk_row(&m->b, &seq) : 0;
+  return row && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+         m->motion.offset == word(m->b.resource + row) && m->sequence_offset == word(m->b.resource + seq);
+}
 static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (s->pending_ai_pc != 0x240548 || half(p + 0x2f4) != 0x7500 || p[0x2f6] > 3 || p[0x2f7])
@@ -132,6 +150,23 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
   /* The held OM3B7 does not change 240548's default dependency201
    * rows. Prove the incoming C0 call, both issued jump calls and each
    * completed phase against the same registered native resource. */
+  if (gh_enemy_r204_3b7_movement_model(s->runtime.motion->b.model)) {
+    if (!s->enemy || s->runtime.entry != &s->enemy->entry ||
+        s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+        s->runtime.entry->object.view.bytes != p)
+      return 0;
+    const gh_actor_motion_call *c = &s->substate67_motion;
+    if (c->active &&
+        ((!p[0x2f6] && s->substate67_stage == 60) || (p[0x2f6] == 2 && s->substate67_stage == 67))) {
+      const unsigned row = p[0x2f6] ? 0x10c : 0x104;
+      return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, row,
+                                                        row + 4, 0, 3, 0, 1);
+    }
+    if (!p[0x2f6])
+      return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x4f4);
+    return completed_registered_motion_call(s, 0, 3, 0) &&
+           bound_recovery_row(s, p[0x2f6] == 3 ? 0x10c : 0x104);
+  }
   if (r607_lighter_wall_owner(s, p)) {
     const gh_actor_motion_call *c = &s->substate67_motion;
     if (c->active &&
@@ -145,6 +180,21 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
              bound_recovery_row(s, r607_lighter_goto_row(s, p));
     return completed_registered_motion_call(s, 0, 3, 0) &&
            bound_recovery_row(s, p[0x2f6] == 3 ? 0x10c : 0x104);
+  }
+  const unsigned deck = r501_deck_actor(s, p) ? gh_r501_deck_jump_row(&s->runtime.motion->b) : 0;
+  if (deck) {
+    const unsigned flip = 2u * p[0x17c3];
+    const gh_actor_motion_call *jump = &s->substate67_motion;
+    if (jump->active &&
+        ((!p[0x2f6] && s->substate67_stage == 60) || (p[0x2f6] == 2 && s->substate67_stage == 67))) {
+      const unsigned row = deck + (p[0x2f6] ? 8 : 0);
+      return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, jump, s->runtime.motion, row,
+                                                        row + 4, 0, 3, flip, 1);
+    }
+    if (!p[0x2f6])
+      return r501_deck_walk_bound(s, p);
+    return completed_registered_motion_call(s, 0, 3, flip) &&
+           bound_recovery_row(s, deck + (p[0x2f6] == 3 ? 8 : 0));
   }
   const size_t idle = airborne_wait_row(s, p);
   const int em01=word(p+0x564)==0x201&&r206_initial_owner(s,p)&&positive_hp(p);

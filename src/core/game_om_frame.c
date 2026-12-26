@@ -3444,21 +3444,36 @@ static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const
   const gh_om_object*o=slot->object;const gh_om_factory*factory=slot->owner;
   if(&o->view!=source)continue;
   gh_actor_model*model=NULL;
-  if(factory->bindings.pools!=p||factory->bindings.work!=work||o->handle!=slot->handle||
-     gh_om_factory_model_at(factory,slot->handle,&model)||
-     (em50==2?gh_om3be_r801_registered_owner(model,NULL):em50?gh_om3be_r202_em50_registered_owner(model,NULL):gh_om3be_em0b_registered_owner(model,NULL))!=o)return 0;
+  if (factory->bindings.pools != p || factory->bindings.work != work || o->handle != slot->handle ||
+      gh_om_factory_model_at(factory, slot->handle, &model) ||
+      (em50 == 3   ? gh_om3be_r704_registered_owner(model, NULL)
+       : em50 == 2 ? gh_om3be_r801_registered_owner(model, NULL)
+       : em50      ? gh_om3be_r202_em50_registered_owner(model, NULL)
+                   : gh_om3be_em0b_registered_owner(model, NULL)) != o)
+    return 0;
   const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;
   const gh_hitarea_object*give=&s->attack;
   gh_title_player_view*owner=NULL;
-  return s->stage==9&&s->attack_created&&!give->fallback&&give->size>=0x50&&
-    !gh_hitarea_object_actor(give,&owner)&&owner==source&&
-    (word(give->bytes+0x44)>>16)==(em50==2?(s->r801_issued_type==31?0x37u:0x3eu):0x41u)&&word(give->bytes+0x4c)==(em50==2?(s->r801_issued_type==36?120u:(s->r801_issued_type==37||s->r801_issued_type==38)?80u:100u):em50?60u:40u);
+  return s->stage == 9 && s->attack_created && !give->fallback && give->size >= 0x50 &&
+         !gh_hitarea_object_actor(give, &owner) && owner == source &&
+         (word(give->bytes + 0x44) >> 16) == (em50 == 3   ? 0x4du
+                                              : em50 == 2 ? (s->r801_issued_type == 31 ? 0x37u : 0x3eu)
+                                                          : 0x41u) &&
+         word(give->bytes + 0x4c) ==
+             (em50 == 3   ? 0u
+              : em50 == 2 ? (s->r801_issued_type == 36                                  ? 120u
+                             : (s->r801_issued_type == 37 || s->r801_issued_type == 38) ? 80u
+                                                                                        : 100u)
+              : em50      ? 60u
+                          : 40u);
  }
  return 0;
 }
 
 int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
 { return launched_3be_give(p,work,source,0); }
+int gh_om3be_r704_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
+{ return launched_3be_give(p,work,source,3); }
 int gh_om3be_r801_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
 { return launched_3be_give(p,work,source,2); }
 int gh_om3be_r202_em50_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)

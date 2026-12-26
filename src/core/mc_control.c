@@ -395,9 +395,13 @@ static gh_id_error title_select_display(uint8_t choice,gh_mc_control_state *cont
             UI(copy_position(task,bindings,0x50,choice?0x51:0x52));
         }
         break;
+    case 0x15:
     case 0x16: {
+        /* SetDisp 7728 keeps the selected slot highlighted on cancel. */
         const uint32_t system=record_word((const uint8_t*)bindings->work+0x5e4);
-        const uint16_t code=system&UINT32_C(0x4000)?0x201c:0x201d;
+        const uint16_t code=task->checks.mode==0x15
+            ? (bindings->work->room==0x22?0x20a7:0x201b)
+            : (system&UINT32_C(0x4000)?0x201c:0x201d);
         UI(display(task,bindings,5,1));
         UI(copy_position(task,bindings,5,scan->selected_row+6));
         UI(display(task,bindings,0x42,1));
@@ -1008,18 +1012,20 @@ static gh_mc_save_status save_verify_step(gh_mc_save_control *control,gh_mc_save
     return status;
 }
 
-/* Save ErrorProc 64F8 uses message 200B and its own button handling. */
-static gh_mc_save_status save_no_card_error(gh_mc_save_control *save, gh_mc_control_state *control,
+/* Save ErrorProc 64F8 handles a missing card and leaving the slot list.
+ * Only -1 preserves the visible rows. Both enter the default-No prompt. */
+static gh_mc_save_status save_exit_prompt(gh_mc_save_control *save, gh_mc_control_state *control,
                                             gh_mc_task_state *task, const gh_mc_task_bindings *bindings,
                                             const gh_mc_save_providers *providers, uint32_t *frontier)
 {
   gh_mc_boot_checks *checks = &task->checks;
-  if (checks->error != 1)
+  const int cancel=checks->error==-1;
+  if (!cancel && checks->error != 1)
     return save_fail(frontier, 0x64f8, GH_MC_SAVE_UNSUPPORTED);
   switch (checks->subphase) {
   case 0:
     save->choice = 0;
-    for (int id = 0x10; id <= 0x12; id++)
+    for (int id = 0x10; !cancel && id <= 0x12; id++)
       if (display(task, bindings, id, 0) != GH_ID_OK)
         return save_fail(frontier, 0x88d0, GH_MC_SAVE_UNSUPPORTED);
     /* 65F4 skips the notice. The next Control call handles confirmation. */
@@ -1027,7 +1033,7 @@ static gh_mc_save_status save_no_card_error(gh_mc_save_control *save, gh_mc_cont
     return GH_MC_SAVE_PENDING;
   case 2: {
     clear_progress(control);
-    checks->mode = 0x10; /* SetDisp766C -> message200B, cursor on IDs51/52. */
+    checks->mode = cancel ? 0x15 : 0x10;
     const uint32_t repeat = work_button(bindings->work, 0x1b0);
     const uint32_t pressed = work_button(bindings->work, 0x1a0);
     if (repeat & UINT32_C(0x0c000000)) {
@@ -1136,7 +1142,7 @@ gh_mc_save_status gh_mc_control_save_00003f78(gh_mc_save_control *save,gh_mc_con
         break;
     }
     case 15:
-        status=save_no_card_error(save,control,common,bindings,providers,frontier);
+        status=save_exit_prompt(save,control,common,bindings,providers,frontier);
         break;
     default:
         return save_fail(frontier,0x3f78,GH_MC_SAVE_UNSUPPORTED);

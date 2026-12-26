@@ -1,4 +1,5 @@
 #include "game_enemy_r204_recovery_sound.h"
+#include "game_enemy_r204_3b7_movement.h"
 /* EM05 MD0 recovery uses dependency200 -> EM00.SES, not EM05.SES.
  * Finite reservations retain the native resource epoch across C1 replacement. */
 static int r204_md0_recovery_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -48,6 +49,22 @@ static int r204_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
   if (v->direct_request)
     return !o && cue != 16 &&
            gh_enemy_r204_md0_recovery_sound_request(model, (const gh_motion_sound_request *)v->request_key);
+  if (o && cue == 10 && !v->direct_request && gh_enemy_r204_3b7_movement_model(model) &&
+      h(p + 0x2f4) == 0x600 && p[0x2f6] == 1 && !p[0x2f7] && m->bound && m->complete && m->sequence_valid &&
+      gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) && m->blend_frames == 10 && !m->flags &&
+      m->motion.offset == w(e->resource.bytes + 0x4f4) &&
+      m->sequence_offset == w(e->resource.bytes + 0x4f8) && o->model == model &&
+      o->resource == e->resource.bytes && o->resource_bytes == e->resource.file_extent &&
+      o->sequence_offset == m->sequence_offset && !o->source_bank && o->bank == 1 &&
+      o->source_program == 0xaa && o->program == 10 && !o->source_flags && !o->variations &&
+      o->record_index < 4 && v->request_key == &m->pending_sound) {
+    static const uint32_t records[4][3] = {
+        {0x00aa000b, 0, 0}, {0x00aa0014, 0, 0}, {0x00aa001c, 0, 0}, {0x00aa0001, 0, 0}};
+    const uint8_t *seq = e->resource.bytes + m->sequence_offset;
+    return h(seq + 0xc) == 0x20 && h(seq + 0xe) == 4 &&
+           m->pending_sound.sequence_record == seq + 0x20 + 12 * o->record_index &&
+           !memcmp(m->pending_sound.sequence_record, records[o->record_index], 12);
+  }
   if (!o || !m->bound || !m->complete || !m->sequence_valid || m->b.model != model ||
       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->blend_frames != 10 || m->flags ||
       p[0x17c3] || o->model != model || o->resource != e->resource.bytes ||
