@@ -3,6 +3,7 @@
 #include "game_enemy_late_boss.h"
 #include "game_enemy_actor.h"
 #include "game_enemy_em11_child.h"
+#include "game_om382.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
@@ -112,6 +113,14 @@ gh_actor_motion_status gh_enemy_finalize_with_world_light_00207d40(gh_enemy_fina
    if (status) {
      s->frontier = e->frontier = actor->frontier;
      return status;
+   }
+ }
+ if (!s->stage && runtime_dependency == 0x213 && e->b.work->room == 0x506) {
+   uint32_t at = 0;
+   gh_actor_motion_status z = gh_enemy_r506_37a_initialize_00205e24((gh_enemy_actor *)e, &at);
+   if (z) {
+     s->frontier = at ? at : 0x205e24;
+     return z;
    }
  }
  if(!s->stage){/* Actual26B9E8 only211 creates3B8;20Aguardreturnswithoutwrites. */

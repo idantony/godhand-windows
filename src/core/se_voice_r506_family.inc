@@ -1,3 +1,35 @@
+#include "game_actor_motion_r506_entry.h"
+/*247588's literal room2:32, frame1, survives its original entrance C1.
+ *Keep the room-bank PCM separate from the EM13 local sound bank. */
+static int r506_entry_room_voice(const struct voice *v, const gh_sequence_sound_proof *o,
+                                 const uint8_t *sample)
+{
+  const gh_actor_model *model = v->model;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (!m || !e || !gh_r506_native_resource(&m->b) || e->request.entry_number != 2 || !v->source_owner ||
+      v->direct_request || v->part_index != -1 || v->requested_bank != 2 || v->info.bank != 2 ||
+      v->requested_program != 0x32 || v->info.program != 0x32 || v->variants)
+    return 0;
+  static const uint32_t d[11] = {0x01300000u, 0x64u,    0x220000u, 0x7f007fu, 0x5a0040u, 0,
+                                 0,           0x30004u, 0,         0,         0};
+  if (w(v->descriptor) != 0x00320002u || memcmp(v->descriptor + 4, d, 44) ||
+      (sample &&
+       (w(sample) != 0x23a0u || w(sample + 4) != 16000 || w(sample + 8) != 0x5fc080ffu || w(sample + 12))))
+    return 0;
+  if (v->registered_finite_voice)
+    return 1;
+  if (!o || !gh_r506_entry_bound(m) || v->request_key != &m->pending_sound ||
+      model->root.bytes[0x2f6] != 1 || o->model != model || o->resource != e->resource.bytes ||
+      o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
+      o->record_index || o->source_flags || o->variations || o->source_bank != 2 || o->bank != 2 ||
+      o->source_program != 0x32 || o->program != 0x32)
+    return 0;
+  const uint8_t *s = m->b.resource + m->sequence_offset, *r = m->pending_sound.sequence_record;
+  return s[0xc] == 0x20 && !s[0xd] && s[0xe] == 1 && !s[0xf] && s[0x1a] == 1 && w(r) == 0x00320001u &&
+         !w(r + 4) && w(r + 8) == 2 && !memcmp(s + 0x20, r, 12);
+}
+
 /* R506 original four EMS rows: literal SEQ, CORE-AA mapping, and the
  * synchronous 27436C cue keep separate birth proofs over shared SES data. */
 #include "game_actor_motion_r702_lethal19_death.h"

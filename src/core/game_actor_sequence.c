@@ -5,6 +5,7 @@
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r804_entry.h"
+#include "game_enemy_r704.h"
 #include "registered_em27_room363.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r701_em26_pair.h"
@@ -139,7 +140,9 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    if((state==0x00010901u||state==0x00030901u||state==0x00050901u)&&
       (gh_enemy203_is_r104_entry(&entry->request,m->work->room)||gh_actor_motion_bound_r202_pair(s))&&
       gh_enemy_entry_model_has_registered_resource(owner))r104_pair_phase=m->root.bytes[0x2f6];
-   if(em26_pair||md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold||em79_hold||em25_hold){
+   const int em65_hold=(state==0x00011f01u||state==0x00031f01u)&&
+       !s->b.borrowed_resource_snapshot_known&&gh_em65_lender(entry,m->work);
+   if(em65_hold||em26_pair||md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold||em79_hold||em25_hold){
     const gh_actor_motion_invocation *call=&s->original_call;
     if (!call->complete || !call->release_previous || call->model != m || call->work != m->work ||
         call->resource != data || call->resource_bytes != n || call->motion_offset != s->motion.offset ||
@@ -181,7 +184,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       ((!owner->root.bytes[0x2f4]&&
         (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
         owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
-   const size_t row = em26_pair ? gh_r701_em26_pair_row(m->root.bytes[0x2f6]) : r104_pair_phase       ? 0x1a7cu + 4u * (r104_pair_phase - 1u)
+   const size_t row = em65_hold ? (m->root.bytes[0x2f6]==1?0x39ec:0x39f4)
+                      : em26_pair ? gh_r701_em26_pair_row(m->root.bytes[0x2f6]) : r104_pair_phase       ? 0x1a7cu + 4u * (r104_pair_phase - 1u)
                       : borrowed            ? 0xc88
                       : em25_hold ? (m->root.bytes[0x2f6]==1?0x14b0:0x14b8)
                       : em79_hold ? (em79_hold17?gh_em79_hold17_row(m->root.bytes[0x2f6]-1u):gh_em79_hold_row(m->root.bytes[0x2f6]-1u))
@@ -197,7 +201,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
                       : state == 0x00030b01 ? 0x7f8
                                             : 0x808;
    if ((!borrowed && !short_grab && !long_grab && !escape && !paired_release && !boss_throw &&
-        !devil_hold && !shield_hold && !r104_pair_phase && !em56_hold && !em79_hold && !em25_hold && !em26_pair) ||
+        !devil_hold && !shield_hold && !r104_pair_phase && !em56_hold && !em79_hold && !em25_hold && !em26_pair && !em65_hold) ||
        !span(resource->file_extent, row, 8) || s->motion.offset != w(data + row) ||
        s->sequence_offset != w(data + row + 4) ||
        s->start_frame_bits != (em26_pair&&m->root.bytes[0x2f6]>=4?0x3f800000u:0u) || s->flags ||
@@ -210,8 +214,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
    /* The last two PL13 cues in EM79 213C are surface-dependent CORE46 steps. */
-   release_steps=em26_pair||paired_release||r104_pair_phase==5||(em79_hold&&state==0x11301u);
-   literal_core_origin=em26_pair||escape||paired_release||boss_throw||devil_hold||shield_hold||twin_grab||r104_pair_phase||em56_hold||em79_hold;
+   release_steps=em65_hold||em26_pair||paired_release||r104_pair_phase==5||(em79_hold&&state==0x11301u);
+   literal_core_origin=em65_hold||em26_pair||escape||paired_release||boss_throw||devil_hold||shield_hold||twin_grab||r104_pair_phase||em56_hold||em79_hold;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
   if(!span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4))return 0;

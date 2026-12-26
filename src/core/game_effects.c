@@ -1,6 +1,7 @@
 #include "game_effect_r406_attack.h"
 /* Original effect setup; upstream MIT LICENSE.upstream. Evidence JSON. */
 #include "game_effect_release.h"
+#include "game_effect_create.h"
 #include <string.h>
 static uint32_t u32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static gh_effect_status fail(gh_game_effects*s,uint32_t f,int d,gh_effect_status e){s->frontier=f;s->detail=d;return e;}
@@ -295,6 +296,9 @@ static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kin
         gh_effect_status status=gh_game_effect_sweep_003062a8(&storage,&resource->release_esp,
             0,(int)kind,0,&s->frontier);
         if(status)return status;
+        if(kind==0xc8&&s->native){
+            status=gh_effect_r603_c8_finish_bank_release(s,data);if(status)return status;
+        }
         if(kind==0x69&&s->native){
             status=gh_effect_release_retired_em11_bank(s,data);if(status)return status;
         }

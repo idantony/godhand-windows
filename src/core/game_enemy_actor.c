@@ -1,6 +1,7 @@
 #include "game_enemy_actor.h"
 #include "game_actor_motion_r701_walk.h"
 #include "game_enemy_em11_child.h"
+#include "game_actor_external_parent.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
@@ -283,6 +284,14 @@ gh_actor_motion_status gh_enemy_actor_shutdown_native(gh_enemy_actor*s){
    gh_actor_motion_status bank = gh_enemy211_child_defer_bank(s, &cancelled_at);
    if (bank)
      return stop(s, cancelled_at ? cancelled_at : 0x305778, bank);
+ }
+ if (s->r506_37a.object && s->r506_37a.object->r506_parent) {
+   gh_om_object *o = s->r506_37a.object;
+   if (o->r506_parent != &s->entry || !o->initialization || !gh_om_r506_37a_resource(o) ||
+       gh_actor_model_clear_external_parent(&o->initialization->model, o))
+     return GH_ACTOR_MOTION_BUSY;
+   o->r506_parent = NULL;
+   memset(s->entry.object.view.bytes + 0x708, 0, 4);
  }
  gh_enemy211_child_cancel_native(s);
  gh_actor_motion_status status=gh_enemy_actor_release_lights_native(s);if(status)return status;

@@ -24,6 +24,17 @@ static inline int gh_enemy_r704_model(const gh_actor_model *m)
          e->resource.kind == 0x265 && e->resource.file_extent_known &&
          e->resource.file_extent == 2102208u && gh_enemy_entry_model_has_registered_resource(m);
 }
+/* 23A300 slots 2E and 2F bind PL00 against the attacker's DAT. */
+static inline unsigned gh_em65_hold_row(unsigned phase)
+{
+  return phase == 0 ? 0x39ec : phase == 2 ? 0x39f4 : 0;
+}
+static inline int gh_em65_lender(const gh_enemy_entry *e, const gh_boot_work *work)
+{
+  return e && e->published && e->handle && work && e->b.work == work &&
+         gh_enemy_r704_model(&e->initialize.model.model) && e->object.view.size >= 0x770 &&
+         e->resource.bytes && e->resource.size >= e->resource.file_extent;
+}
 static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                            size_t candidate, uint32_t start, unsigned blend, uint16_t flags)
 {
@@ -45,6 +56,22 @@ static inline int gh_enemy_r704_parameters(const gh_actor_motion_bindings *b, si
           return 1;
       }
     }
+  }
+
+  /*2350F4: fixed39D0, rank5 keeps the original alternate SEQ. */
+  if (b && gh_enemy_r704_model(b->model) && b->work == b->model->work && !start && blend == 10 && !flags &&
+      !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+      !b->borrowed_resource_pools && !b->borrowed_resource_snapshot_known) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    uint16_t state;
+    memcpy(&state, p + 0x2f4, 2);
+    uint32_t pair[3];
+    memcpy(pair, e->resource.bytes + 0x39d0, sizeof(pair));
+    if (state == 0x4b00 && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && b->resource == e->resource.bytes &&
+        b->resource_bytes == e->resource.file_extent && motion == pair[0] &&
+        (candidate == pair[1] || candidate == pair[2]))
+      return 1;
   }
 
   /*230B90 owns3908 (alternate) /380C (normal), both heat SEQs.

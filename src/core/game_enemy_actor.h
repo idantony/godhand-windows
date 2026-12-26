@@ -23,6 +23,7 @@ typedef struct {gh_enemy_entry_bindings entry;gh_game_cockpit *cockpit;const gh_
 typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_enemy_hp hp;gh_enemy_motion motion;gh_enemy_pose pose;
  gh_enemy_shadow shadow;gh_enemy_solids solids;gh_effect_create_call spawn_effect;gh_enemy_node_cache nodes;gh_enemy_timers timers;gh_enemy_behavior behavior;
  gh_enemy_hitareas hitareas;gh_enemy_finalize final;gh_enemy_actor_bindings b;gh_enemy_request request;
+ gh_om_runtime_create r506_37a;uint8_t r506_37a_stage;
  gh_om_runtime_create em11_child;uint8_t em11_child_stage;
  struct gh_enemy_d140_invocation *d140_invocation;
  uint8_t d140_cancelled; /* Native abort barrier; cleared by owner teardown. */

@@ -22,24 +22,34 @@ static int registered_r400_wake_owner(const gh_enemy202_move*s,const uint8_t*p)
 }
 /* EM10/MD1 front hit. 43DB40[248-200] and [252-200] both enter
  * 24C62C. Keep the R400 source checks separate from EM52's. */
-static int r400_square_reaction(const gh_enemy202_move *s, const uint8_t *p)
+/* Both original front families use the same local0 cue and registered
+ * EM10/MD1 owner: weak24C3C8 ->1238/1240, strong24DA80 ->1248/1250. */
+static int r400_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
+  const unsigned power = word(p + 0x17b4);
+  const int strong = power == 10;
   if (!registered_r400_wake_owner(s, p) || s->runtime.entry->request.entry_number ||
-      word(p + 0x564) != 0x248 || word(p + 0x17b4) != 3 || word(p + 0x17ac) != half(p + 0x54a) + 3u ||
-      p[0x17c3] || p[0x2f7] || half(p + 0x424) || (s->pending_ai_pc && s->pending_ai_pc != 0x24c3c8))
+      word(p + 0x564) != 0x248 || (power != 3 && !strong) || word(p + 0x17ac) != half(p + 0x54a) + power ||
+      p[0x17c3] || p[0x2f7] || half(p + 0x424) ||
+      (s->pending_ai_pc && s->pending_ai_pc != (strong ? 0x24da80u : 0x24c3c8u)))
     return 0;
-  if ((half(p + 0x2f4) != 1 || p[0x2f6] > 1) && !(half(p + 0x2f4) == 0 && s->state1_phase >= 17))
+  const unsigned mode = strong ? 0x101u : 1u, base = strong ? 0x1248u : 0x1238u;
+  if ((half(p + 0x2f4) != mode || p[0x2f6] > 1) && !(half(p + 0x2f4) == 0 && s->state1_phase >= 17))
     return 0;
   if (s->state1_phase == 7 && s->substate67_motion.active && !s->substate67_motion.complete) {
     const size_t row = s->reaction_resource_offset;
-    return (row == 0x1238 || row == 0x1240) &&
+    return (row == base || row == base + 8) &&
            gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
                                                       s->runtime.motion, row, row + 4, 0, 2, 0, 1);
   }
   if (p[0x2f6] || s->state1_phase >= 8)
     return completed_registered_motion_call(s, 0, 2, 0) &&
-           (bound_recovery_row(s, 0x1238) || bound_recovery_row(s, 0x1240));
-  return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x13f0);
+           (bound_recovery_row(s, base) || bound_recovery_row(s, base + 8));
+  if (!strong)
+    return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x13f0);
+  return (completed_registered_motion_call(s, 0, 0, 0) && bound_recovery_row(s, 0x10a8)) ||
+         (completed_registered_motion_call(s, 0, 2, 0) &&
+          (bound_recovery_row(s, 0x1248) || bound_recovery_row(s, 0x1250)));
 }
 
 static int r400_wake_pair(const gh_enemy202_move*s,size_t row,unsigned blend)

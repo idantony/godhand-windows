@@ -13,6 +13,9 @@ static gh_object_step_status dagger_flight(gh_om382_state *,const gh_om_frame_ru
 #include "game_event_player_reset.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_weapon.h"
+#include "game_enemy_actor.h"
+#include "game_om300_retire.h"
+#include "game_enemy_row2.h"
 #include "game_enemy_em11_child.h"
 #include "registered_em27_room363.h"
 #include "game_player_root_delta.h"
@@ -32,6 +35,229 @@ static void put_half(uint8_t *p,uint16_t v){memcpy(p,&v,2);}
 static void put_float(uint8_t *p,float v){memcpy(p,&v,4);}
 static float add(float a,float b){volatile float v=a+b;return v;}
 static float mul(float a,float b){volatile float v=a*b;return v;}
+
+/* Original EM13 companion DAT from20814C. Full resource witness prevents
+ * a global OM file or another class from impersonating the embedded owner. */
+int gh_om_r506_37a_resource(const gh_om_object *o)
+{
+  if (!o || !o->runtime_created || o->runtime_kind != 0x37a || o->source.bytes ||
+      o->runtime_resource_id != 0xffff || !o->acquired || !o->resource_manager ||
+      o->resource.kind != 0x37a || !o->resource.file_extent_known || o->resource.file_extent != 61952 ||
+      o->resource.size < 61952 || !o->resource.bytes ||
+      gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes, 61952))
+    return 0;
+  uint64_t h = UINT64_C(14695981039346656037);
+  for (size_t i = 0; i < 61952; i++)
+    h = (h ^ o->resource.bytes[i]) * UINT64_C(1099511628211);
+  return h == UINT64_C(0x8bd43d5fee4b1978);
+}
+const gh_om_object *gh_om_r506_37a_model_owner(const gh_actor_model *model)
+{
+  if (!model || model->native_identity != model || !model->pools || !model->pools->initialized ||
+      !model->work || model->work->room != 0x506)
+    return NULL;
+  const gh_room_pools *pools = model->pools;
+  if (!pools->objects || pools->object_slots > pools->object_capacity)
+    return NULL;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *r = pools->objects + i;
+    if (r->kind != GH_ROOM_OBJECT_OM || !r->owner || !r->object)
+      continue;
+    const gh_om_factory *f = r->owner;
+    const gh_om_object *o = r->object;
+    if (!f->bound || f->bindings.work != model->work || f->bindings.pools != pools || !o->initialization ||
+        o->r506_factory != f || o->handle != r->handle || o->resource_manager != f->bindings.room_objects ||
+        o->stage != 4 || !o->registered || !gh_om_r506_37a_resource(o) ||
+        o->view.bytes != model->root.bytes || o->view.size != 0x790 || model->root.size != 0x790 ||
+        model != &o->initialization->model || o->initialization->object != o ||
+        o->initialization->bindings != f->bindings.initializer || o->initialization->stage != 6 ||
+        !model->bound || !model->ready || !model->parts_ready)
+      continue;
+    return o;
+  }
+  return NULL;
+}
+int gh_om_r506_37a_motion_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                     uint32_t start, unsigned blend, uint16_t flags)
+{
+  const gh_om_object *o = b ? gh_om_r506_37a_model_owner(b->model) : NULL;
+  if (!o || b->work != b->model->work || b->resource != o->resource.bytes || b->resource_bytes != 61952 ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_handle ||
+      b->borrowed_resource_pools || b->borrowed_resource_snapshot_known || start || blend || flags)
+    return 0;
+  const uint8_t *p = o->view.bytes;
+  if (!p[0x2f4] && p[0x2f5] == 7 && p[0x2f6] == 0xc && p[0x2f7] <= 1)
+    return mot == word(b->resource + 0x24) && seq == (p[0x2f7] ? word(b->resource + 0x28) : SIZE_MAX);
+  return seq == SIZE_MAX && !p[0x2f4] && p[0x2f5] == 7 && !p[0x2f7] &&
+         ((!p[0x2f6] && mot == word(b->resource + 12)) ||
+          (p[0x2f6] == 0x1c && mot == word(b->resource + 0x58)));
+}
+
+static int r506_37a_parent(const gh_enemy_actor *a)
+{
+  const gh_enemy_entry *e = a ? &a->entry : NULL;
+  return e && a->bound && e->b.work && e->b.work->room == 0x506 && e->object.view.bytes &&
+         e->request.object_kind == 0x213 && e->request.dependency_kind == 0x213 &&
+         gh_enemy_mixed_matches_runtime(&e->request, 0x506, word(e->object.view.bytes + 0x564)) &&
+         gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) &&
+         e->resource.file_extent == 4078464;
+}
+gh_actor_motion_status gh_enemy_r506_37a_initialize_00205e24(gh_enemy_actor *a, uint32_t *frontier)
+{
+  if (!frontier || !r506_37a_parent(a))
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = 0x205e24;
+  if (a->r506_37a_stage == 4)
+    return GH_ACTOR_MOTION_OK;
+  gh_om_factory *f = a->b.om_factory;
+  if (!f || f->bindings.work != a->entry.b.work || f->bindings.pools != a->entry.b.pools)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  gh_om_object *o = a->r506_37a.object;
+  if (!a->r506_37a_stage) {
+    if (gh_om_factory_create_0030fa98(f, &a->r506_37a, 0x37a, 0xffff, &o)) {
+      *frontier = f->frontier;
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
+    if (!o) {
+      a->r506_37a_stage = 4;
+      return GH_ACTOR_MOTION_OK;
+    }
+    o->r506_parent = &a->entry;
+    o->r506_parent_handle = a->entry.handle;
+    o->r506_factory = f;
+    a->r506_37a_stage = 1;
+  }
+  if (!o || !gh_om_r506_37a_resource(o) || o->r506_parent != &a->entry ||
+      o->r506_parent_handle != a->entry.handle)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  if (a->r506_37a_stage == 1) {
+    if (gh_om_factory_initialize_runtime_weapon_001c9268(f, o)) {
+      *frontier = f->frontier;
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
+    memcpy(o->view.alias_f0, a->entry.object.view.alias_f0, 12);
+    memcpy(o->view.bytes + 0x490, o->view.alias_f0, 12);
+    memset(o->view.bytes + 0x100, 0, 12);
+    put(a->entry.object.view.bytes + 0x708, o->handle);
+    a->r506_37a_stage = 2;
+  }
+  gh_om382_state *s = (gh_om382_state *)o->initialization;
+  if (a->r506_37a_stage == 2) {
+    const gh_actor_part *part;
+    if (gh_actor_model_part_at(&s->common.model, 0, &part) || !part->alias_d0 ||
+        gh_actor_model_bind_external_parent(&s->common.model, 0, &a->entry.initialize.model.model, 2, o))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    memset(part->alias_d0, 0, 12);
+    memset(part->bytes + 0x100, 0, 12);
+    memset(o->view.bytes + 0x610, 0, 12);
+    memset(o->view.bytes + 0x620, 0, 12);
+    put(o->view.bytes + 0x604, 2);
+    o->view.bytes[0x2f4] = o->view.bytes[0x2f6] = o->view.bytes[0x2f7] = o->view.bytes[0x664] = 0;
+    o->view.bytes[0x2f5] = 1;
+    a->r506_37a_stage = 3;
+  }
+  if (a->r506_37a_stage == 3) {
+    const gh_event_weapon_attachment link = {&o->view, &s->common.model, &a->entry.object.view,
+                                             &a->entry.initialize.model.model, 2};
+    if (gh_event_weapon_follow_001cf3a8(&link, GH_STATIC_BINARY32_REFERENCE, frontier) ||
+        gh_actor_model_update_hierarchy_00149eb8(&s->common.model, GH_STATIC_BINARY32_REFERENCE))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    if (!a->b.actors || !a->b.weapon_scroll)
+      return GH_ACTOR_MOTION_ARGUMENT;
+    uint64_t key;
+    uint32_t changed;
+    memcpy(&key, o->view.bytes + 0x540, 8);
+    if (gh_collision_scroll_set_key_enabled_001331b8(a->b.actors, a->b.weapon_scroll, key, 0, &changed))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    put(o->view.bytes + 0x2f4, 0x00000700u);
+    a->r506_37a_stage = 4;
+  }
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+gh_actor_motion_status gh_enemy_r506_37a_entry_001d0778(gh_enemy_actor *a, uint32_t *frontier)
+{
+  if (!frontier || !r506_37a_parent(a) || a->r506_37a_stage != 4)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  gh_om_object *o = a->r506_37a.object;
+  if (!o) {
+    *frontier = 0;
+    return GH_ACTOR_MOTION_OK;
+  }
+  if (o->r506_parent != &a->entry || word(a->entry.object.view.bytes + 0x708) != o->handle ||
+      !o->initialization || !gh_om_r506_37a_model_owner(&o->initialization->model))
+    return GH_ACTOR_MOTION_ARGUMENT;
+  put(o->view.bytes + 0x2f4, 0x001c0700u);
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+const gh_om_object *gh_enemy_r506_37a_object(const gh_enemy_actor *a)
+{
+  if (!r506_37a_parent(a) || a->r506_37a_stage != 4)
+    return NULL;
+  const gh_om_object *o = a->r506_37a.object;
+  return o && o->initialization && o->r506_parent == &a->entry &&
+                 o->r506_parent_handle == a->entry.handle &&
+                 word(a->entry.object.view.bytes + 0x708) == o->handle &&
+                 gh_om_r506_37a_model_owner(&o->initialization->model) &&
+                 o->initialization->model.external_owner == o &&
+                 o->initialization->model.external_parent == &a->entry.initialize.model.model &&
+                 o->initialization->model.external_parent_index == 2
+             ? o
+             : NULL;
+}
+gh_actor_motion_status gh_enemy_r506_37a_attack_001d0678(gh_enemy_actor *a, unsigned hot,
+                                                         uint32_t *frontier)
+{
+  const gh_om_object *o = gh_enemy_r506_37a_object(a);
+  if (!o || !frontier || hot > 1)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  put(o->view.bytes + 0x2f4, 0x000c0700u | (hot << 24));
+  ((gh_om382_state *)o->initialization)->r506_attack_effect_stage = 1;
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+int gh_om_r506_37a_attack_effect(const gh_actor_model *m, const gh_effect_create_call *q)
+{
+  const gh_om_object *o = gh_om_r506_37a_model_owner(m);
+  if (!o || !q)
+    return 0;
+  const gh_om382_state *s = (const gh_om382_state *)o->initialization;
+  const uint8_t *p = o->view.bytes;
+  return q == &s->landing_effect && s->r506_attack_effect_stage == 2 && s->motion.complete &&
+         q->configuration_model == m && q->request.actor == &o->view && q->request.bank == 0x6f &&
+         q->request.index == (p[0x2f7] ? 0xb : 0xa) && !q->request.mode && q->request.selector == -1 &&
+         !p[0x2f4] && p[0x2f5] == 7 && p[0x2f6] == 0xd && p[0x2f7] <= 1 && !half(p + 0x570) &&
+         word(p + 0x574) == 2;
+}
+gh_actor_motion_status gh_enemy_r506_37a_idle_001d05c0(gh_enemy_actor *a, uint32_t *frontier)
+{
+  const gh_om_object *o = gh_enemy_r506_37a_object(a);
+  if (!o || !frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  put(o->view.bytes + 0x2f4, 0x700u);
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+gh_actor_motion_status gh_enemy_r506_37a_mark(gh_enemy_actor *a, gh_se_voice_engine *voices,
+                                              uint32_t *frontier)
+{
+  if (!a || !frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  gh_om_object *o = a->r506_37a.object;
+  if (!o || !o->r506_parent)
+    return GH_ACTOR_MOTION_OK;
+  if (o->r506_parent != &a->entry || word(a->entry.object.view.bytes + 0x708) != o->handle ||
+      !o->initialization || !gh_om_r506_37a_model_owner(&o->initialization->model))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  if (gh_actor_model_clear_external_parent(&o->initialization->model, o))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  if (gh_om_retire_mark_00312708(o->r506_factory, o->handle, voices, frontier))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  o->r506_parent = NULL;
+  put(a->entry.object.view.bytes + 0x708, 0);
+  return GH_ACTOR_MOTION_OK;
+}
 
 static gh_scene_placement_status placement_status(gh_actor_model_status status)
 {
@@ -61,9 +287,12 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
     const int held_b1=object->runtime_created&&object->runtime_kind==0x3b1&&!object->source.bytes&&
         b->work&&b->work->room==0x500;
     const int em11=gh_om3b8_parent(object)!=NULL;
-    const int dagger=(object->runtime_created&&object->runtime_kind==0x365&&!object->source.bytes&&b->work&&b->work->room==0x202)||
+    const int dagger=(object->runtime_created&&object->runtime_kind==0x365&&!object->source.bytes&&b->work&&(b->work->room==0x202||b->work->room==0x206))||
         (b->work&&b->work->room==0x704&&gh_om_r704_37e_resource(object));
-    if(!paper&&!room_weapon&&!held_b1&&!dagger&&!em11&&(object->runtime_created||!gh_om_placed_weapon_kind(object->source.type)))return GH_PLACE_ARGUMENT;
+    const int r506 = gh_om_r506_37a_resource(object);
+    if (!paper && !room_weapon && !held_b1 && !dagger && !em11 && !r506 &&
+        (object->runtime_created || !gh_om_placed_weapon_kind(object->source.type)))
+      return GH_PLACE_ARGUMENT;
     *out=0;
     s->frontier=0;
     int initialized=0;
@@ -164,12 +393,12 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
             }
         }
         p[0x2f4]=0;
-        p[0x2f5] = (paper || room_weapon || held_b1 || dagger || em11 ||
+        p[0x2f5] = (paper || room_weapon || held_b1 || dagger || em11 || r506 ||
                     (gh_om_placed_weapon_kind(object->source.type) && object->source.type != 0x382))
                        ? 0
                        : 0x17;
         p[0x2f6] = gh_om_parked_weapon_kind(object->source.type) ? 3
-                   : (paper || room_weapon || held_b1 || dagger || em11 ||
+                   : (paper || room_weapon || held_b1 || dagger || em11 || r506 ||
                       (!object->runtime_created && gh_om_ground_weapon_kind(object->source.type)))
                        ? 2
                        : 0;
@@ -654,6 +883,76 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
         p[0x531]=0xff; /* 1CF140 delay slot before 1B79B0. */
         return GH_OBJSTEP_OK;
     }
+    if (gh_om_r506_37a_resource(object)) {
+      const int melee = p[0x2f6] == 0xc || p[0x2f6] == 0xd;
+      if (*phase != 1 || p[0x2f4] || p[0x2f5] != 7 || (melee ? p[0x2f7] > 1 : p[0x2f7] != 0) ||
+          (p[0x2f6] != 0 && p[0x2f6] != 1 && !melee && p[0x2f6] != 0x1c && p[0x2f6] != 0x1d))
+        return stop(frontier, 0x1cb400, GH_OBJSTEP_UNSUPPORTED);
+      if (!object->r506_parent || object->r506_parent_handle != object->r506_parent->handle ||
+          !s->common.model.external_owner ||
+          s->common.model.external_parent != &object->r506_parent->initialize.model.model)
+        return stop(frontier, 0x1cf3a8, GH_OBJSTEP_UNSUPPORTED);
+      *rate = value(object->r506_parent->object.view.bytes + 0x5a8);
+      put_float(p + 0x5a8, *rate);
+      if (!isfinite(*rate) || *rate < 0)
+        return stop(frontier, 0x158288, GH_OBJSTEP_UNSUPPORTED);
+      if (!(p[0x2f6] & 1)) {
+        const gh_actor_motion_bindings b = {.model = &s->common.model,
+                                            .work = s->common.bindings->work,
+                                            .resource = object->resource.bytes,
+                                            .resource_bytes = object->resource.file_extent};
+        const size_t offset = word(b.resource + (melee ? 0x24 : p[0x2f6] ? 0x58 : 12));
+        const size_t candidate = melee && p[0x2f7] ? word(b.resource + 0x28) : SIZE_MAX;
+        if (!s->motion.bound) {
+          if (gh_actor_motion_begin_002a8578(&s->motion, &b, offset, candidate, 0))
+            return stop(frontier, s->motion.frontier, GH_OBJSTEP_UNSUPPORTED);
+        } else {
+          if (!s->select_motion.active || s->select_motion.complete) {
+            if (gh_actor_motion_call_open_parameters_002a8578(&s->select_motion, &s->motion, &b, offset,
+                                                              candidate, 0, 0, 0, 0))
+              return stop(frontier, 0x2a8578, GH_OBJSTEP_UNSUPPORTED);
+          }
+          if (gh_actor_motion_call_step_002a8578(&s->select_motion))
+            return stop(frontier, s->select_motion.frontier, GH_OBJSTEP_UNSUPPORTED);
+        }
+        p[0x2f6]++;
+      }
+      if (melee && s->r506_attack_effect_stage) {
+        if (s->r506_attack_effect_stage == 1) {
+          memset(p + 0x570, 0, 2);
+          put(p + 0x574, 2);
+          const gh_effect_create_request request = {.actor = &object->view,
+                                                    .bank = 0x6f,
+                                                    .index = p[0x2f7] ? 0xb : 0xa,
+                                                    .mode = 0,
+                                                    .selector = -1};
+          if (gh_effect_create_begin(&s->landing_effect, &request))
+            return stop(frontier, 0x2a8608, GH_OBJSTEP_UNSUPPORTED);
+          s->landing_effect.configuration_model = &s->common.model;
+          s->landing_effect.configuration_nested_scale =
+              (half(p + 0x434) & 2) ? word(p + 0x114) : 0x3f800000u;
+          s->landing_effect.configuration_nested_flags = (half(p + 0x434) & 2) ? 0x80u : 0;
+          s->r506_attack_effect_stage = 2;
+        }
+        uint32_t pc = 0;
+        if (!gh_om_r506_37a_attack_effect(&s->common.model, &s->landing_effect) || !runtime->create_effect)
+          return stop(frontier, 0x2a8608, GH_OBJSTEP_UNSUPPORTED);
+        if (runtime->create_effect(runtime->context, &s->landing_effect, &s->common.model, &pc))
+          return stop(frontier, pc ? pc : 0x306528, GH_OBJSTEP_UNSUPPORTED);
+        if (!s->landing_effect.complete)
+          return stop(frontier, 0x306528, GH_OBJSTEP_CALLEE);
+        s->r506_attack_effect_stage = 0;
+      }
+      put_float(p + 0x444, *rate);
+      int ended = 0;
+      uint32_t pc = 0;
+      if (gh_actor_motion_step_00157c18(&s->motion, *runtime->canonical_rate, policy, &ended, &pc))
+        return stop(frontier, pc ? pc : 0x157c18, GH_OBJSTEP_UNSUPPORTED);
+      if (ended && (p[0x2f6] == 0x1d || p[0x2f6] == 0xd))
+        p[0x2f6] = 0;
+      *phase = 6;
+      return GH_OBJSTEP_OK;
+    }
     if(object->runtime_created&&object->runtime_kind==0x376){
         if(p[0x2f4])return stop(frontier,0x1c9860,GH_OBJSTEP_UNSUPPORTED);
         if(*phase!=1)return GH_OBJSTEP_ARGUMENT;
@@ -1067,8 +1366,7 @@ const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *model,const gh
 {
  if(factory)*factory=NULL;
  if (!model || model->native_identity != model || !model->ready || !model->parts_ready || !model->pools ||
-     !model->work || (model->work->room != 0x202 && model->work->room != 0x704))
-   return NULL;
+     !model->work || (model->work->room!=0x202&&model->work->room!=0x206&&model->work->room!=0x704))return NULL;
  const gh_room_pools *pools=model->pools;if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
  for(size_t i=0;i<pools->object_slots;i++){
   const gh_room_object_binding *binding=pools->objects+i;void *same=NULL;
@@ -1095,7 +1393,7 @@ const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *model,const gh
 /* A thrown knife owns its Give independently of the throwing escort. */
 int gh_om_r202_dagger_give(const gh_room_pools *pools,const gh_boot_work *work,const gh_title_player_view *source)
 {
- if(!pools||!pools->initialized||!work||(work->room!=0x202&&work->room!=0x704)||!source||!pools->objects||
+ if(!pools||!pools->initialized||!work||(work->room!=0x202&&work->room!=0x206&&work->room!=0x704)||!source||!pools->objects||
     pools->object_slots>pools->object_capacity)return 0;
  for(size_t i=0;i<pools->object_slots;i++){
   const gh_room_object_binding *slot=pools->objects+i;

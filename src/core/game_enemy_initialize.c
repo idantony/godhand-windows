@@ -262,7 +262,10 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
       (borrowed && !((s->request.dependency_kind == 0x256 &&
                       gh_effect_retired_boss_bank_is_bound(s->effects, s->effect_bank, 0xae)) ||
                      (s->request.object_kind == 0x211 && s->request.dependency_kind == 0x211 &&
-                      gh_effect_retired_em11_bank_is_bound(s->effects, s->effect_bank)))) ||
+                      gh_effect_retired_em11_bank_is_bound(s->effects, s->effect_bank)) ||
+                     (s->request.object_kind == 0x270 && s->request.dependency_kind >= 0x270 &&
+                      s->request.dependency_kind <= 0x274 &&
+                      gh_effect_r603_c8_bank_release_is_bound(s->effects, s->effect_bank)))) ||
       (s->request.object_kind == 0x252 ? gh_game_effects_release_252_00305778(s->effects, 0, s->effect_bank)
        : s->request.object_kind == 0x278
            ? gh_game_effects_release_278_00305778(s->effects, 0, s->effect_bank)

@@ -173,7 +173,9 @@ static gh_scene_placement_status abort_class(gh_om_object*o){if(o->source.type==
   return gh_om_initialize_abort(o->initialization);
  if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
  if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
- if(o->runtime_kind==0x376||o->runtime_kind==0x363||o->runtime_kind==0x365||o->runtime_kind==0x37e||o->runtime_kind==0x3b1||o->runtime_kind==0x3b8){
+ if (o->runtime_kind == 0x376 || o->runtime_kind == 0x363 || o->runtime_kind == 0x365 ||
+     o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
+     o->runtime_kind == 0x3b8) {
    /* Host owner cleanup may follow an already completed original mark. End
    * the pending bank only while the real child model is still registered. */
    if (o->runtime_kind == 0x3b8 && o->em11_deferred_effects) {
@@ -514,7 +516,19 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int em11_child=transform_shot==2&&kind==0x3b8&&room==0x605;
  const int paper=kind==0x376&&gh_om376_paper_room_supported(room);
  const int room_weapon=(kind==0x363&&room==0x102)||(kind==0x3b1&&room==0x500);
- const int r202_dagger=kind==0x365&&room==0x202;
+ const int r202_dagger =
+     (kind == 0x365 && (room == 0x202 || room == 0x206)) || (kind == 0x37a && room == 0x506);
+ if (kind == 0x37a && room == 0x506) {
+   gh_object_view v = {0};
+   if (gh_game_objects_find(f->bindings.room_objects, kind, &v) || v.file_extent != 61952 ||
+       !v.file_extent_known)
+     return fail(f, 0x312778, kind, GH_PLACE_UNSUPPORTED);
+   uint64_t h = UINT64_C(14695981039346656037);
+   for (size_t i = 0; i < v.file_extent; i++)
+     h = (h ^ v.bytes[i]) * UINT64_C(1099511628211);
+   if (h != UINT64_C(0x8bd43d5fee4b1978))
+     return fail(f, 0x312778, kind, GH_PLACE_UNSUPPORTED);
+ }
  const int r704_dart = kind == 0x37e && room == 0x704;
  /* 207EE0 has already pinned the exact DAT@371C in the room manager.
   * Do not silently substitute a global or independently loaded OM resource. */
@@ -930,7 +944,8 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_mount_001a7820(gh_om_
 gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om_factory *f,gh_om_object *o)
 {
  if(!f||!f->bound||!o||!o->runtime_created||(o->runtime_kind!=0x376&&o->runtime_kind!=0x363&&
-    !(o->runtime_kind==0x365&&f->bindings.work&&f->bindings.work->room==0x202)&&
+    !(o->runtime_kind==0x365&&f->bindings.work&&(f->bindings.work->room==0x202||f->bindings.work->room==0x206))&&
+    !gh_om_r506_37a_resource(o)&&
     !(f->bindings.work&&f->bindings.work->room==0x704&&gh_om_r704_37e_resource(o))&&
     !gh_om3b8_parent(o)&&
     !(o->runtime_kind==0x3b1&&f->bindings.work&&f->bindings.work->room==0x500&&o->stage==4&&

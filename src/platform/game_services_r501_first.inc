@@ -123,6 +123,270 @@ static int room_r501_first_success_2378(gh_game_services *s, uint32_t *pc)
   const uint32_t rotation[3] = {0, 0x3e20d97c, 0};
   return room_script_full_checkpoint(s, position, rotation, pc);
 }
+/* Original7778 is five sentinel-terminated groups. A shot ship consumes
+ * exactly one entry, preserving the authored nonnumeric spawn order. */
+static const uint8_t r501_failure_waves[] = {1,   2,  0,  255, 4,   5,  3,  255, 7,   8,  6,
+                                             255, 10, 11, 9,   255, 13, 14, 12,  255, 254};
+static int room_r501_failure_effect_1d78(gh_game_services *s, uint32_t *pc)
+{
+  gh_r501_first_ship_state *ship = &s->r501_first_ship;
+  const gh_scene_mesh_object *mesh = NULL;
+  if (!ship->published || !ship->count ||
+      gh_scene_meshes_registered_root(&s->meshes, ship->scrolls[0], &mesh, &s->r501_failure_actor) ||
+      !mesh || !s->r501_failure_actor.bytes || s->r501_failure_actor.bytes[0x2fd] != 80) {
+    *pc = 0x1d40;
+    return 1;
+  }
+  gh_effect_create_call *call = &s->r501_failure_effect;
+  if (!call->active) {
+    const gh_effect_create_request request = {
+        .bank = 1, .index = 1, .actor = &s->r501_failure_actor, .mode = -1, .selector = -1};
+    if (gh_effect_create_begin(call, &request)) {
+      *pc = 0x306900;
+      return 1;
+    }
+    /* Raw config part FE (-2) is the actor root, not part254. The current
+   * strict306900 gate owns admission of this original SetEffectParts call.
+   * Keep its exact local translation and explicit1.0 scale for that consumer. */
+    call->configuration_sequence_part_plus_one = 255;
+    call->configuration_scale_explicit = 1;
+    call->configuration_nested_scale = 0x3f800000u;
+    for (unsigned i = 0; i < 3; i++) {
+      uint32_t bits;
+      memcpy(&bits, ship->initial_position + i, 4);
+      call->configuration_positioned_position[i] = bits ^ 0x80000000u;
+    }
+  }
+  const gh_effect_create_bindings bindings = {
+      .storage = player_effect_storage(s),
+      .work = s->b.work,
+      .random = &s->b.init->random,
+      .atan_coeff = s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL};
+  if (gh_game_effect_create_00306528(call, &bindings) || !call->complete) {
+    *pc = call->frontier ? call->frontier : 0x306900;
+    return 1;
+  }
+  return 0;
+}
+static int room_r501_failure_kill_2024(gh_game_services *s, uint32_t *pc)
+{
+  const gh_effect_release_bindings b = player_effect_storage(s);
+  const gh_effect_create_call *call = &s->r501_failure_effect;
+  if (!call->complete || !call->est.bytes || !call->count) {
+    *pc = 0x306168;
+    return 1;
+  }
+  for (unsigned i = 0; i < 1024; i++) {
+    const uint32_t bit = 0x80000000u >> (i & 31);
+    uint8_t *p = b.esp + i * 0x400u;
+    if (!(u32(b.esp + 0x100000 + (i >> 5) * 4) & bit) || u32(p + 0x23a) != 0x00010001u)
+      continue;
+    gh_effect_esp_view v;
+    if (gh_effect_create_esp_at(b.effects, i, &v) || v.actor != &s->r501_failure_actor ||
+        v.selector != v.actor) {
+      *pc = 0x306168;
+      return 1;
+    }
+    unsigned row = 0;
+    for (; row < call->count; row++)
+      if (v.record.bytes == call->est.bytes + 16 + row * 0x2f0u)
+        break;
+    if (row == call->count || gh_effect_create_esp_pause_002fbe50(b.effects, i, v.serial, pc))
+      return 1;
+  }
+  for (unsigned i = 0; i < 256; i++) {
+    const uint32_t bit = 0x80000000u >> (i & 31);
+    uint8_t *p = b.emitters + i * 0x260u;
+    if (!(u32(b.emitters + 0x26000 + (i >> 5) * 4) & bit) || u32(p + 0x18c) != 0x00010001u)
+      continue;
+    gh_effect_emitter_view v;
+    if (gh_effect_create_emitter_at(b.effects, i, &v) || v.actor != &s->r501_failure_actor ||
+        v.selector != v.actor) {
+      *pc = 0x306168;
+      return 1;
+    }
+    unsigned row = 0;
+    for (; row < call->count; row++)
+      if (v.record.bytes == call->est.bytes + 16 + row * 0x2f0u)
+        break;
+    if (row == call->count) {
+      *pc = 0x306168;
+      return 1;
+    }
+    w32(p + 0x114, u32(p + 0x114) | 0x40000000u);
+  }
+  return 0;
+}
+static int room_r501_failure_preview_release_2144(gh_game_services *s, uint8_t stamp, uint32_t *pc)
+{
+  gh_game_title_player *actor = NULL;
+  if (gh_enemy_manager_get_00290868(s->b.init, stamp, &actor)) {
+    *pc = 0x295978;
+    return 1;
+  }
+  if (!actor)
+    return 0;
+  uint32_t handle;
+  int removed;
+  if (gh_enemy_ems_handle_for_actor(s->enemies, actor, &handle) || !handle) {
+    *pc = 0x295b38;
+    return 1;
+  }
+  /* Original release() removes this preview instance, retaining its vitality
+  * in the EMS row. The same stamp is genuinely recreated for the next wave. */
+  gh_enemy_manager_remove call = {.r200_release_all = 1};
+  return gh_enemy_ems_remove_00290770(s->enemies, &call, handle, s->b.voices, &removed, pc) !=
+         GH_ACTOR_MOTION_OK;
+}
+static int room_r501_first_failure_1d0c(gh_game_services *s, uint32_t *pc)
+{
+  gh_r501_first_ship_state *ship = &s->r501_first_ship;
+  if (!s->b.sound_control || !ship->published || !s->r501_work.pointer ||
+      u32((uint8_t *)s->r501_work.pointer + 0x380) != R501_FIRST_SHIP_TOKEN) {
+    *pc = 0x1d0c;
+    return 1;
+  }
+  s->b.sound_control->bgm_state_13c = 2;
+  gh_soft_event_start first = {0};
+  gh_room_camera_start camera1 = {0};
+  if (room_r100_start_soft(s, &first, 0, pc) || room_r100_set_camera(s, &camera1, "A01", pc) ||
+      room_r501_failure_effect_1d78(s, pc))
+    return 1;
+  const gh_r020_move_callbacks *callbacks = &s->b.title_callbacks;
+  if (!callbacks->program_se || callbacks->program_se(callbacks->context, 2, 0x32, pc)) {
+    if (!*pc)
+      *pc = 0x2cb8a0;
+    return 1;
+  }
+  if (room_script_sleep(s, 30, pc) || room_script_wait_camera(s, pc))
+    return 1;
+  gh_soft_event_end end1 = {0};
+  if (room_r100_end_live_soft(s, &end1, pc))
+    return 1;
+  int destroyed = ship->destroyed94;
+  if (destroyed < 0 || destroyed >= 15 || ship->dead9a) {
+    *pc = 0x1dd8;
+    return 1;
+  }
+  unsigned selected = (unsigned)(destroyed / 3) * 4 + (unsigned)(destroyed % 3);
+  memcpy(ship->target_offset, ship->initial_position, 12);
+  memcpy(ship->offset, ship->initial_position, 12);
+  ship->offset[2] = 20;
+  memset(ship->rotation, 0, 12);
+  ship->speed = room_r501_first_float(0x3db851ec);
+  ship->state = 5;
+  ship->scale = 1;
+  ship->opacity = 1;
+  gh_soft_event_start preview = {0};
+  if (room_r100_start_soft(s, &preview, 0, pc))
+    return 1;
+  float positions[3][3] = {{0}};
+  unsigned count = 0;
+  while (selected + count < 20 && r501_failure_waves[selected + count] != 255) {
+    uint8_t stamp = r501_failure_waves[selected + count];
+    if (count >= 3 || room_script_spawn_stamp(s, stamp, pc))
+      return 1;
+    gh_game_title_player *actor = NULL;
+    if (gh_enemy_manager_get_00290868(s->b.init, stamp, &actor) || !actor || !actor->view.alias_f0) {
+      *pc = 0x295978;
+      return 1;
+    }
+    memcpy(positions[count], actor->view.alias_f0, 12);
+    count++;
+  }
+  gh_room_camera_start camera2 = {0};
+  if (room_r100_set_camera(s, &camera2, "A02", pc) || room_r501_failure_kill_2024(s, pc))
+    return 1;
+  for (;;) {
+    int ended;
+    if (room_r100_camera_ended(s, &ended, pc))
+      return 1;
+    if (ended)
+      break;
+    for (unsigned i = 0; i < count; i++) {
+      gh_game_title_player *actor = NULL;
+      if (gh_enemy_manager_get_00290868(s->b.init, r501_failure_waves[selected + i], &actor)) {
+        *pc = 0x290868;
+        return 1;
+      }
+      if (actor) {
+        if (!actor->view.alias_f0) {
+          *pc = 0x2080;
+          return 1;
+        }
+        float position[3];
+        memcpy(position, positions[i], 12);
+        position[2] = room_r501_first_add(position[2], ship->offset[2]);
+        memcpy(actor->view.alias_f0, position, 12);
+      }
+    }
+    if (room_script_sleep(s, 1, pc))
+      return 1;
+  }
+  gh_soft_event_end end2 = {0};
+  if (room_r100_end_live_soft(s, &end2, pc))
+    return 1;
+  for (unsigned i = 0; i < count; i++)
+    if (room_r501_failure_preview_release_2144(s, r501_failure_waves[selected + i], pc))
+      return 1;
+  memcpy(ship->offset, ship->target_offset, 12);
+  ship->finished99 = 1;
+  ship->state = 6;
+  unsigned wave = selected;
+  while (wave < 21 && r501_failure_waves[wave] != 254) {
+    if (room_wait_event_start_ok_002c3e88(s, pc) || room_r100_collision(s, "EmShWAL2", 0, pc))
+      return 1;
+    gh_soft_event_start start = {0};
+    if (room_r100_start_soft(s, &start, 0, pc))
+      return 1;
+    unsigned end = wave;
+    while (end < 20 && r501_failure_waves[end] != 255) {
+      const uint8_t stamp = r501_failure_waves[end++];
+      const float target[3] = {0, 1.5f, 0};
+      if (room_script_spawn_stamp(s, stamp, pc) ||
+          gh_enemy_ems_set_stamp_goto_timed_00295f80(s->enemies, s->b.init, stamp, target, 2, 0, 0x497423fe,
+                                                     pc))
+        return 1;
+    }
+    if (end >= 20) {
+      *pc = 0x21f0;
+      return 1;
+    }
+    gh_room_camera_start camera = {0};
+    if (room_r100_set_camera(s, &camera, "A00", pc) || room_script_wait_camera(s, pc))
+      return 1;
+    gh_soft_event_end end_soft = {0};
+    if (room_r100_end_live_soft(s, &end_soft, pc))
+      return 1;
+    for (unsigned i = wave; i < end; i++) {
+      if (!s->title_player.view.alias_f0 ||
+          gh_enemy_ems_set_stamp_goto_timed_00295f80(s->enemies, s->b.init, r501_failure_waves[i],
+                                                     (const float *)s->title_player.view.alias_f0, 2, 0,
+                                                     0x497423fe, pc))
+        return 1;
+    }
+    if (room_r100_collision(s, "EmShWAL2", 1, pc))
+      return 1;
+    for (;;) {
+      uint32_t alive;
+      if (room_live_enemy_count(s, &alive)) {
+        *pc = 0x26a8;
+        return 1;
+      }
+      if (!alive)
+        break;
+      if (room_script_sleep(s, 1, pc))
+        return 1;
+    }
+    wave = end + 1;
+  }
+  if (wave >= 21) {
+    *pc = 0x2354;
+    return 1;
+  }
+  return room_script_sleep(s, 30, pc);
+}
+
 static void room_r501_first_em_control_1c70(void *context, int32_t argument)
 {
   gh_game_services *s = context;
@@ -147,9 +411,8 @@ static void room_r501_first_em_control_1c70(void *context, int32_t argument)
             goto stopped;
           return;
         }
-        /* Original failure1D0C starts its camera/effect/wave chain. */
-        pc = 0x1d0c;
-        goto stopped;
+        if(room_r501_first_failure_1d0c(s,&pc)||room_r501_first_success_2378(s,&pc))goto stopped;
+        return;
       }
     }
     if (room_script_sleep(s, 1, &pc))

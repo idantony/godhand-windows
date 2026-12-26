@@ -6110,9 +6110,15 @@ int gh_enemy_r400_standing_lethal_sample(const gh_enemy_actor *enemy)
       enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0))
     return 0;
   /* Counts are the original EM10 SEQ interval headers, not record totals. */
-  static const uint16_t rows[] = {0x13e8, 0x1134, 0x114c, 0x1158, 0x1164};
-  static const uint8_t counts[] = {1, 4, 5, 5, 5};
-  for (unsigned i = 0; i < 5; i++)
+  if (arena_motion_sample_pair(m, p, 0x10cc, 0x10d0, 5, 0, 0, 0) ||
+      arena_motion_sample_pair(m, p, 0x10d4, 0x10d8, 5, 0, 0, 0))
+    return 1;
+  /*211C08's own MD1 idle10A8 and turn10B0 can receive the same
+   *original square Take before the next Move. Keep their completed
+   *release1/blend10 C1 through20A178's lethal handoff to25E790. */
+  static const uint16_t rows[] = {0x13e8, 0x1134, 0x114c, 0x1158, 0x1164, 0x10a8, 0x10b0};
+  static const uint8_t counts[] = {1, 4, 5, 5, 5, 0, 0};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
     if (arena_motion_sample_pair(m, p, rows[i], rows[i] + 4, 10, 0, counts[i], half(p + 0x3ac)))
       return 1;
   return 0;
@@ -6143,13 +6149,22 @@ static int r400_wait_square_take(const gh_enemy_actor *enemy,
   !isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
   !(number(p+0x1740)<=0)||!(number(p+0x1734)<=0)||!(number(p+0x17cc)<=0))return 0;
  const unsigned hp=half(p+0x54a);const uint32_t state=word(p+0x2f4);
+ const int idle = arena_motion_sample_pair(m, p, 0x10a8, 0x10ac, 10, 0, 0, 0);
+ const int turn = arena_motion_sample_pair(m, p, 0x10b0, 0x10b4, 10, 0, 0, 0);
+ /*211C08 phase2 keeps the idle C1 until211F1C binds the turn.
+  *A completed turn can also survive the phase0 idle handoff. */
+ const int pivot = arena_motion_sample_pair(m, p, 0x10cc, 0x10d0, 5, 0, 0, 0) ||
+                   arena_motion_sample_pair(m, p, 0x10d4, 0x10d8, 5, 0, 0, 0);
+ const int navigation_phase =
+     (pivot && half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
+     (!half(p + 0x2f4) && !p[0x2f7] && ((idle && p[0x2f6] <= 2) || (turn && (p[0x2f6] == 3 || !p[0x2f6]))));
  if(post){
   const unsigned saved=word(p+0x17ac);
   if(!saved||saved>148||word(p+0x17b4)!=3||hp!=(saved>3?saved-3:0)||
    (saved>3?(state!=1u&&state!=0x101u):state!=2u))return 0;
- }else if((state!=0x16b00u&&state!=0x11500u)||hp>148||(!hp&&
+ }else if((state!=0x16b00u&&state!=0x11500u&&!navigation_phase)||hp>148||(!hp&&
   (!word(p+0x17ac)||word(p+0x17ac)>3||word(p+0x17b4)!=3)))return 0;
- return (state!=0x11500u&&arena_motion_sample_pair(m,p,0x13f0,0x13f4,10,0,0,0))||
+ return idle||turn||pivot||(state!=0x11500u&&arena_motion_sample_pair(m,p,0x13f0,0x13f4,10,0,0,0))||
     ((post?word(p+0x17ac)<=3:hp<=3)&&gh_enemy_r400_standing_lethal_sample(enemy));
 }
 
@@ -6188,8 +6203,7 @@ static int r400_idle_combo19_take(const gh_enemy_actor *enemy, const gh_title_pl
   const int idle = arena_motion_sample_pair(m, p, 0x10a8, 0x10ac, 0, 0, 0, 0);
   const int front = arena_motion_sample_pair(m, p, 0x1248, 0x124c, 2, 0, 0, 0) ||
                     arena_motion_sample_pair(m, p, 0x1250, 0x1254, 2, 0, 0, 0);
-  if (front)
-    return half(p + 0x2f4) == 0x101 && p[0x2f6] <= 1 && !p[0x2f7] && word(p + 0x17b4) == 10 &&
+ if(front)return ((half(p+0x2f4)==0x101&&p[0x2f6]<=1)||(!state&&!p[0x2f6]))&&!p[0x2f7]&& word(p + 0x17b4) == 10 &&
            (word(p + 0x17ac) == hp + 10u || word(p + 0x17ac) == hp);
   if (!idle)
     return 0;
@@ -8031,18 +8045,22 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
       /* Original chooser can clear the state to idle before this same
        * registered828 C1's collision work. Keep the existing paired
        * EM25 sender, actual Give5 and retained lethal receipt below. */
-      matched = ((retired || (!half(p + 0x2f4) && p[0x2f6] <= 2 && !p[0x2f7])) &&
-                 gh_r702_pair(&m->b, mot, seq, 0x828)) ||
-                /* The original selector publishes evade0900 before the next
+      matched =
+          ((retired || (!half(p + 0x2f4) && p[0x2f6] <= 2 && !p[0x2f7])) &&
+           gh_r702_pair(&m->b, mot, seq, 0x828)) ||
+          /* The original selector publishes evade0900 before the next
                  * Move enters2147D0. Contact still belongs to the issued
                  *211C08 idle828/830 C1; keep the same exact sender/Give5,
                  *resource and lethal debit checks below. */
-                ((retired || state == 0x900u) &&
-                 (gh_r702_pair(&m->b, mot, seq, 0x828) || gh_r702_pair(&m->b, mot, seq, 0x830))) ||
-                /*2147D0's MD2 left/right evade shares the ordinary Take2E path.
+          ((retired || state == 0x900u ||
+            (state == 0x600u && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+             gh_r702_pair(&m->b, mot, seq, 0x828) && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
+             m->sequence_time < m->motion.frames && !memcmp(p + 0x41c, &m->sequence_time, 4))) &&
+           (gh_r702_pair(&m->b, mot, seq, 0x828) || gh_r702_pair(&m->b, mot, seq, 0x830))) ||
+          /*2147D0's MD2 left/right evade shares the ordinary Take2E path.
                  *ISO EM1E84C/850 is2DC740/2DE1C0, not an EM25 motion. */
-                ((retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&
-                 (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)));
+          ((retired || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 1)) &&
+           (gh_r702_pair(&m->b, mot, seq, 0x84c) || gh_r702_pair(&m->b, mot, seq, 0x854)));
     /* MD2 has published 45 while the sidestep C1 still owns its
      * hitareas. The new attack is only bound in phase one. */
     if (md2 && (retired || state==0x10700u) && gh_r702_pair(&m->b,mot,seq,0x838))

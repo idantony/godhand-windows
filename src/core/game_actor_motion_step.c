@@ -17,6 +17,7 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
 #include "game_actor_motion_late19_death.h"
+#include "game_actor_motion_r704_hold5e.h"
 #include "game_actor_motion_late19_recoil.h"
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r702_take19_wall.h"
@@ -278,6 +279,11 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
+ /*25EC50 sets434:8 before sampling the real25EA24 standing C1.
+  *This death came from239184's certified escape, not a Take19 ledger. */
+ if (rd(p + 0x2f4) == 0x10002u && gh_r704_hold_death_binding(&s->b) && gh_r704_hold_bound(s, 0x3988) &&
+     !(s->motion.flags & 1u))
+   return admitted | 8u;
  if(gh_late19_bound_death(s))return admitted|8u;
  if(gh_r702_corpse19_bound(s))return admitted|8u;
  if(gh_r702_armed_body_bound_death(s))return admitted|8u;

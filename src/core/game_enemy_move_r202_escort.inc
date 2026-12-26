@@ -17,6 +17,18 @@ static int r202_escort_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  const gh_enemy_actor*a=s->enemy;const gh_enemy_entry*e=a?&a->entry:NULL;
  const gh_actor_motion*m=s->runtime.motion;const gh_enemy_timers*t=s->runtime.timers;
+ /* EM0C's wall entrant uses the same MD2 dispatch and C1 rows after
+  * landing. Only share the authenticated post-landing moves. */
+ if (e && e->b.work && e->b.work->room == 0x206)
+   return (s->pending_ai_pc == 0x216078 || s->pending_ai_pc == 0x217560 || s->pending_ai_pc == 0x21a538 ||
+           s->pending_ai_pc == 0x2289b8) &&
+          m == &a->motion.motion && t == &a->timers && e == s->runtime.entry && e->object.view.bytes == p &&
+          m->b.model == &e->initialize.model.model && m->b.model->motion_owner == m &&
+          gh_r202_escort_model(m->b.model, &e->object.view) && registered_motion(&s->runtime) &&
+          registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) && !p[0x17c3] &&
+          positive_hp(p) && !word(p + 0x6ec) && !word(p + 0x6f0) && !t->held && !t->loose &&
+          !t->room_weapon_handle && !t->room_weapon_factory && !t->room_weapon_stage &&
+          !t->room_weapon_drop_stage;
  return e&&m==&a->motion.motion&&t==&a->timers&&e==s->runtime.entry&&e->object.view.bytes==p&&e->object.view.size>=0x186c&&
   gh_enemy203_is_r202_entry(&e->request,e->b.work->room)&&e->request.entry_number&&
   half(p+0x640)==e->request.entry_number&&word(p+0x2fc)>>16==0x203&&word(p+0x564)==0x205&&

@@ -10,6 +10,7 @@
 #include "game_actor_external_parent.h"
 #include "game_enemy_retire.h"
 #include "game_om300_retire.h"
+#include "game_om382.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_late_boss.h"
 #include "game_actor_motion_r801_wait.h"
@@ -1812,7 +1813,7 @@ static void set_enemy_suspend_flags(const gh_title_player_view *view, int suspen
 }
 
 static gh_actor_motion_status set_ema202_suspend(const gh_title_player_view *view,
-    const gh_enemy_weapon_init *held, int suspend, uint32_t *frontier)
+    const gh_enemy_weapon_init *held, gh_enemy_actor *aux_parent, int suspend, uint32_t *frontier)
 {
     *frontier = 0x275308;
     if (!suspend_view(view, 0x4479c8, 0x1978))
@@ -1821,7 +1822,9 @@ static gh_actor_motion_status set_ema202_suspend(const gh_title_player_view *vie
         0x6ec, 0x6f0, 0x6f8, 0x6fc, 0x700, 0x704, 0x708, 0x734, 0x6f4, 0x70c,
         0x1964, 0x196c, 0x1970, 0x1974, 0x740, 0x744, 0x748, 0x74c, 0x750
     };
+    const gh_om_object *aux=gh_enemy_r506_37a_object(aux_parent);
     for (unsigned i = 0; i < sizeof(attachment_offsets) / sizeof(*attachment_offsets); ++i) {
+        if(attachment_offsets[i]==0x708&&aux&&object_word(view->bytes+0x708)==aux->handle)continue;
         if (object_word(view->bytes + attachment_offsets[i])) {
             *frontier = 0x275384 + i * 0x20;
             return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -1832,6 +1835,7 @@ static gh_actor_motion_status set_ema202_suspend(const gh_title_player_view *vie
         *frontier = 0x275384;
         return GH_ACTOR_MOTION_UNSUPPORTED;
     }
+    if(aux)set_enemy_suspend_flags(&aux->view,suspend);
     set_enemy_suspend_flags(view, suspend);
     if (weapon) set_enemy_suspend_flags(weapon, suspend);
     return GH_ACTOR_MOTION_OK;
@@ -1863,7 +1867,7 @@ static gh_actor_motion_status set_entry_suspend(const ems_entry *entry, int susp
     *frontier = 0x275308;
     if (!entry->enemy202) return GH_ACTOR_MOTION_UNSUPPORTED;
     return set_ema202_suspend(view, gh_enemy_timers_held_weapon(&entry->enemy202->timers),
-        suspend, frontier);
+        entry->enemy202, suspend, frontier);
 }
 
 static gh_actor_motion_status find_stamp_entry(const gh_enemy_ems *owner,
@@ -1896,7 +1900,7 @@ gh_actor_motion_status gh_enemy_ems_set_actor_suspend_00275308(const gh_enemy_em
        actor->view.original_vtable214!=0x4479c8)return GH_ACTOR_MOTION_UNSUPPORTED;
     if(owner->devil&&actor==&owner->devil->factory.entry.object){
         if(!owner->devil->live||!devil_registered(owner))return GH_ACTOR_MOTION_BUSY;
-        gh_actor_motion_status status=set_ema202_suspend(&actor->view,NULL,suspend,frontier);
+        gh_actor_motion_status status=set_ema202_suspend(&actor->view,NULL,NULL,suspend,frontier);
         if(!status)*frontier=0;
         return status;
     }
@@ -2005,6 +2009,19 @@ static gh_actor_motion_status set_em00_position_00276228(const ems_entry *entry,
         if(gh_enemy_timers_held_weapon(&enemy->timers)){*frontier=0x1cf3a8;return GH_ACTOR_MOTION_UNSUPPORTED;}
         for(unsigned i=0;i<sizeof(attachments)/sizeof(*attachments);i++){
             if(!object_word(bytes+attachments[i].offset))continue;
+            if (attachments[i].offset == 0x708) {
+              gh_om_object *o = enemy->r506_37a.object;
+              if (o != gh_enemy_r506_37a_object(enemy))
+                return GH_ACTOR_MOTION_UNSUPPORTED;
+              if (o && o->handle == object_word(bytes + 0x708)) {
+                const gh_event_weapon_attachment link = {&o->view, &o->initialization->model,
+                                                         &enemy->entry.object.view,
+                                                         &enemy->entry.initialize.model.model, 2};
+                if (gh_event_weapon_follow_001cf3a8(&link, policy, frontier))
+                  return GH_ACTOR_MOTION_UNSUPPORTED;
+                continue;
+              }
+            }
             *frontier=attachments[i].entry;
             return GH_ACTOR_MOTION_UNSUPPORTED;
         }
@@ -2382,7 +2399,7 @@ gh_actor_motion_status gh_enemy_ems_set_suspend_002948e8(const gh_enemy_ems *own
             if (kind == 0x220 && owner->devil && actor == &owner->devil->factory.entry.object) {
                 if (!owner->devil->live || !devil_registered(owner))
                     return GH_ACTOR_MOTION_UNSUPPORTED;
-                gh_actor_motion_status status = set_ema202_suspend(&actor->view, NULL, suspend, frontier);
+                gh_actor_motion_status status = set_ema202_suspend(&actor->view, NULL, NULL, suspend, frontier);
                 if (status) return status;
             } else if (kind >= 0x200 && kind < 0x300) {
                 const ems_entry *entry = NULL;

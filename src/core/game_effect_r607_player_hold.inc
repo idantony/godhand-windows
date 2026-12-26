@@ -1,3 +1,4 @@
+#include "game_enemy_r704.h"
 #include "game_actor_motion_em42_hold.h"
 #include "game_actor_motion_r702_em25.h"
 #include "game_actor_motion_r804_entry.h"
@@ -7,6 +8,7 @@ static unsigned player_hold_count(unsigned bank, unsigned member)
 {
   if (!bank)
     return member == 0x59 ? 8u : member == 0x5a ? 6u : 0u;
+  if (bank == 0xbd) return member == 0x29 ? 10u : member == 0x2a ? 15u : 0u;
   if(bank==0x72)return member==1?2u:0u;
   if (bank == 0xd0)
     return member == 0x46 ? 22u : member == 6 ? 2u : member == 0x78 ? 6u : member == 0x79 ? 4u : 0u;
@@ -14,6 +16,7 @@ static unsigned player_hold_count(unsigned bank, unsigned member)
 }
 static unsigned player_hold_bank(unsigned member)
 {
+  if (member == 0x29 || member == 0x2a) return 0xbd;
   return member==1?0x72:member == 6 || member == 0x46 || member == 0x78 || member == 0x79 ? 0xd0 : 0;
 }
 /* 23A5B0/23A5D0 lend 36D8/36E8 to PL00 01/19. The two frame-zero
@@ -22,7 +25,7 @@ static int paired_hold_owner(const gh_actor_model *m, const gh_title_player_view
 {
   return m && a && a->bytes && a->size >= GH_TITLE_PLAYER_BYTES && m->root.bytes == a->bytes &&
          m->native_identity == m && m->ready && m->parts_ready && m->part_count && m->work &&
-         (m->work->room == 0x607 || m->work->room == 0x804 || m->work->room == 0x702 ||
+         (m->work->room == 0x704 || m->work->room == 0x607 || m->work->room == 0x804 || m->work->room == 0x702 ||
           m->work->room == 0x701) &&
          a->original_vtable214 == 0x41d220 && w(a->bytes + 0x214) == 0x41d220 &&
          w(a->bytes + 0x2fc) >> 16 == 0x100;
@@ -35,23 +38,26 @@ static const uint8_t *paired_hold_record(const gh_actor_model *m, const gh_title
   const uint8_t *p = a->bytes;
   const gh_enemy_entry *e = x->b.borrowed_resource_entry;
   const int em25=m->work->room==0x702||m->work->room==0x701;
+  const int em65 = m->work->room == 0x704;
   const int em79 = m->work->room == 0x804;
   const unsigned phase = p[0x2f6];
   const int hold17=em79&&h(p+0x2f4)==0x1101;
-  const unsigned row = em25         ? (phase == 1 ? 0x14b0 : 0)
+  const unsigned row = em65 ? (phase == 1 || phase == 3 ? gh_em65_hold_row(phase - 1) : 0) :
+                       em25         ? (phase == 1 ? 0x14b0 : 0)
                        : phase == 1 ? (em79 ? (hold17 ? 0x20e0 : 0x2138) : 0x36d8)
                        : phase == 3 ? (em79 ? (hold17 ? 0x20e8 : 0x2140) : 0x36e8)
                                     : 0;
-  const unsigned member = em25   ? 1
+  const unsigned member = em65 ? (phase == 1 ? 0x29 : 0x2a) :
+                          em25   ? 1
                           : em79 ? (hold17 ? (phase == 1 ? 0x46 : 6) : (phase == 1 ? 0x78 : 0x79))
                                  : (phase == 1 ? 0x59 : 0x5a);
   const unsigned bank = player_hold_bank(member);
   if (!row ||
-      h(p + 0x2f4) != (em25   ? 0x1601
+      h(p + 0x2f4) != (em65 ? 0x1f01 : em25   ? 0x1601
                        : em79 ? (hold17 ? 0x1101 : 0x1301)
                               : 0x1901) ||
       p[0x2f7] || !e ||
-      !(em25   ? gh_r702_em25_player16_parameters(&x->b, x->motion.offset, x->sequence_offset, 0, 0, 0)
+      !(em65 ? gh_em65_lender(e, m->work) : em25   ? gh_r702_em25_player16_parameters(&x->b, x->motion.offset, x->sequence_offset, 0, 0, 0)
         : em79 ? gh_em79_lender(e, m->work)
                : gh_em42_lender(e, m->work)) ||
       x->b.model != m || x->b.work != m->work ||
@@ -116,6 +122,22 @@ static int paired_hold_row(const uint8_t *r, unsigned member, unsigned ordinal)
     static const uint64_t em25[2] = {UINT64_C(0xef638245a9efd50b), UINT64_C(0x50f53a979691e231)};
     return value == em25[ordinal];
   }
+  /* The two EM65 SEQs attach BD:29 and BD:2A to PL00 at frame zero. */
+  static const uint64_t em65_29[] = {UINT64_C(0xb6915e590f7b786b), UINT64_C(0x0c65efe53ba6e983),
+                                     UINT64_C(0x75335058187084a5), UINT64_C(0xc4f352cfe9cb70fd),
+                                     UINT64_C(0x59e253a480c718fd), UINT64_C(0xfd07f27cb238f286),
+                                     UINT64_C(0xb8a26cca7e588357), UINT64_C(0x8cfc95a1aca0b8bc),
+                                     UINT64_C(0xa5b1afa3dc20169a), UINT64_C(0x4fd37c95be4cd6d2)};
+  static const uint64_t em65_2a[] = {
+      UINT64_C(0x69ef88beeb66010f), UINT64_C(0x38cd3663212ef615), UINT64_C(0x6763c9519516a36f),
+      UINT64_C(0xbbc348ba71d20ba8), UINT64_C(0xbd8e515e3a86f3e0), UINT64_C(0x53f7c98fd2f68946),
+      UINT64_C(0x16f23a04e58d9325), UINT64_C(0xdeaf87d8984d8bc8), UINT64_C(0x12e978561b3936cf),
+      UINT64_C(0xc4739ab007c358d7), UINT64_C(0x1c05c3b3fbadf466), UINT64_C(0x52306f8bd337b40d),
+      UINT64_C(0x3487220e9d1072be), UINT64_C(0xb418e3340eb22f1c), UINT64_C(0x411c508ba2e84bd2)};
+  if (member == 0x29)
+    return value == em65_29[ordinal];
+  if (member == 0x2a)
+    return value == em65_2a[ordinal];
   if (member == 6)
     return value == hold17_6[ordinal];
   if (member == 0x46)

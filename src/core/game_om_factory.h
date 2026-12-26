@@ -32,6 +32,7 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  /* Minted by the native 316540 -> 1C0068 constructor, before registration. */
  const struct gh_om_factory *item_factory;
  uint32_t item_creator,item_constructor;uint16_t item_kind;
+ const struct gh_enemy_entry *r506_parent;struct gh_om_factory *r506_factory;uint32_t r506_parent_handle;
  const struct gh_enemy_entry *em11_parent;struct gh_om_factory *em11_factory;uint32_t em11_parent_handle;
  gh_game_objects *em11_bank_owner;gh_object_view em11_bank_resource;
  /* Retain the parent bank registration until its actual child dtor. */
@@ -95,6 +96,7 @@ int gh_om_runtime_item_class(const gh_om_object *);
 int gh_om_runtime_item_resource(const gh_om_object *);
 /* Exact original EM65 DAT@371C pinned companion, not an external OM DAT. */
 int gh_om_r704_37e_resource(const gh_om_object *);
+int gh_om_r506_37a_resource(const gh_om_object *);
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind);
 /* Current registered cOmItem owner and acquired resource, never a borrowed
  * actor/vtable resemblance. Establishes registry lifetime before raw reads. */

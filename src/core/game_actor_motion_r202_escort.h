@@ -2,24 +2,32 @@
 #define GH_GAME_ACTOR_MOTION_R202_ESCORT_H
 #include "game_actor_motion_r202_entry.h"
 #include <math.h>
+static inline int gh_r206_wall_md2_model(const gh_actor_model *, const gh_title_player_view *);
 /* Runtime205 retains the actual constructor203 MD2 resource. This stable
  * owner is independent of the later action; capture its resource at birth. */
 static inline int gh_r202_escort_model(const gh_actor_model*m,const gh_title_player_view*a)
 {
- if(!gh_enemy_entry_model_has_registered_resource(m)||!a||a!=&m->enemy_entry->object.view)return 0;
- const gh_enemy_entry*e=m->enemy_entry;const uint8_t*p=a->bytes;
- return a->size>=0x1898&&m==&e->initialize.model.model&&m->root.bytes==p&&m->work==e->b.work&&
-  gh_enemy203_is_r202_entry(&e->request,m->work->room)&&e->request.entry_number&&
-  e->initialize.model.occurrence==2&&m->parts_ready&&m->part_count&&
-  a->original_vtable214==0x4479c8&&gh_r202_entry_word(p+0x214)==0x4479c8&&
-  (gh_r202_entry_word(p+0x2fc)>>16)==0x203&&gh_r202_entry_word(p+0x564)==0x205&&
-  gh_r202_entry_word(p+0x1644)==0x04000000u&&gh_r202_entry_word(p+0x1648)==0x205&&
-  !gh_r202_entry_word(p+0x164c)&&!p[0x1650]&&p[0x1651]==e->request.entry_number&&
-  (uint16_t)gh_r202_entry_word(p+0x640)==e->request.entry_number;
+  if (m && m->work && m->work->room == 0x206)
+    return gh_r206_wall_md2_model(m, a) && m->enemy_entry->request.entry_number == 6 &&
+           m->enemy_entry->resource.file_extent == 5574336u &&
+           /* EM0C DAT occurrence 1 dispatches motion set 2. */
+           m->enemy_entry->initialize.model.occurrence == 1;
+  if (!gh_enemy_entry_model_has_registered_resource(m) || !a || a != &m->enemy_entry->object.view)
+    return 0;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const uint8_t *p = a->bytes;
+  return a->size >= 0x1898 && m == &e->initialize.model.model && m->root.bytes == p &&
+         m->work == e->b.work && gh_enemy203_is_r202_entry(&e->request, m->work->room) &&
+         e->request.entry_number && e->initialize.model.occurrence == 2 && m->parts_ready &&
+         m->part_count && a->original_vtable214 == 0x4479c8 && gh_r202_entry_word(p + 0x214) == 0x4479c8 &&
+         (gh_r202_entry_word(p + 0x2fc) >> 16) == 0x203 && gh_r202_entry_word(p + 0x564) == 0x205 &&
+         gh_r202_entry_word(p + 0x1644) == 0x04000000u && gh_r202_entry_word(p + 0x1648) == 0x205 &&
+         !gh_r202_entry_word(p + 0x164c) && !p[0x1650] && p[0x1651] == e->request.entry_number &&
+         (uint16_t)gh_r202_entry_word(p + 0x640) == e->request.entry_number;
 }
 /* The R206 wall entrant owns EM0C's DAT. Its runtime 205 selects
  * 436550's same MD2 jump and landing sequence after 218C48. */
-static inline int gh_r206_wall_jump_model(const gh_actor_model *m, const gh_title_player_view *a)
+static inline int gh_r206_wall_md2_model(const gh_actor_model *m, const gh_title_player_view *a)
 {
   if (!gh_enemy_entry_model_has_registered_resource(m) || !m->enemy_entry || !a ||
       a != &m->enemy_entry->object.view)
@@ -36,9 +44,15 @@ static inline int gh_r206_wall_jump_model(const gh_actor_model *m, const gh_titl
          gh_r202_entry_word(p + 0x164c) == e->request.dependency_flags && p[0x1650] == 6 &&
          p[0x1651] == e->request.entry_number &&
          (uint16_t)gh_r202_entry_word(p + 0x640) == e->request.entry_number &&
-         gh_r202_entry_word(p + 0x16c4) == 2 && !p[0x17c3] && !gh_r202_entry_word(p + 0x6ec) &&
-         !gh_r202_entry_word(p + 0x6f0) && (gh_r202_entry_word(p + 0x548) >> 16) &&
-         (gh_r202_entry_word(p + 0x2f4) & 0xffff) == 0xd00;
+         gh_r202_entry_word(p + 0x16c4) == 2;
+}
+static inline int gh_r206_wall_jump_model(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  if (!gh_r206_wall_md2_model(m, a))
+    return 0;
+  const uint8_t *p = a->bytes;
+  return !p[0x17c3] && !gh_r202_entry_word(p + 0x6ec) && !gh_r202_entry_word(p + 0x6f0) &&
+         (gh_r202_entry_word(p + 0x548) >> 16) && (gh_r202_entry_word(p + 0x2f4) & 0xffff) == 0xd00;
 }
 /* MD2 uses the same local attack sound on the standing punch and the
  * close finish of 216760. Both publish an unsplit Take through PL00. */

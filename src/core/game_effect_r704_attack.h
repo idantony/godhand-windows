@@ -1,6 +1,7 @@
 #ifndef GH_EFFECT_R704_ATTACK_H
 #define GH_EFFECT_R704_ATTACK_H
 #include "game_enemy_r704.h"
+#include "game_actor_motion_r704_hold5e.h"
 #include "game_effect_create.h"
 #include <math.h>
 static inline uint32_t gh_r704_fxword(const uint8_t *p)
@@ -118,8 +119,30 @@ static inline const uint8_t *gh_r704_braced_melee_effect_record(const gh_actor_m
     return NULL;
   return r + seq + off;
 }
+/*443AC0[265] standing-death3988's exact original BD2B C2. */
+static inline const uint8_t *gh_r704_hold_death_effect_record(const gh_actor_model *model)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!m || !gh_r704_hold_death_binding(&m->b) || !gh_r704_hold_bound(m, 0x3988))
+    return NULL;
+  const uint8_t *p = model->root.bytes, *r = m->b.resource;
+  const size_t seq = m->sequence_offset, n = m->b.resource_bytes;
+  /*The real queued C2, exact3988 invocation and239184 birth receipt
+  *are the authority here;25EC50's death flags do not make an attack. */
+  if (seq > n || n - seq < 0x74 || p[0x2f6] != 1 || (gh_r704_fxword(p + 0x3ae) & 65535u) != 1)
+    return NULL;
+  static const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0xbd, 0x2b, 0xff, 7, 0};
+  const uint8_t *s = r + seq;
+  return !memcmp(s, "SEQ\0", 4) && s[0x1c] == 1 && s[0x14] == 0x68 && !s[0x15] && s[0x16] == 1 &&
+                 !s[0x17] && !memcmp(s + 0x68, literal, 12) && gh_r704_fxword(p + 0x3b0) == 0x2bbdu &&
+                 !gh_r704_fxword(p + 0x3b4) && gh_r704_fxword(p + 0x3b8) == 0x7ffu
+             ? s + 0x68
+             : NULL;
+}
+
 static inline const uint8_t *gh_r704_effect_record(const gh_actor_model *model)
 {
+  const uint8_t *hold_death=gh_r704_hold_death_effect_record(model);if(hold_death)return hold_death;
   if (gh_enemy_r704_model(model) && model->motion_owner) {
     const gh_enemy_entry *e = model->enemy_entry;
     const gh_actor_motion *m = model->motion_owner;
@@ -194,5 +217,6 @@ gh_effect_status gh_effect_create_r704_esp10_nested(gh_effect_create_call *, gh_
                                                     const float[4], float);
 int gh_effect_r704_native_emitter_is_bound(const gh_game_effects*,const gh_effect_emitter_view*);
 int gh_effect_r704_native_esp_is_bound(const gh_game_effects*,const gh_effect_esp_view*);
+int gh_effect_r704_37e_copies15_is_bound(const gh_game_effects*,const gh_effect_esp_view*);
 int gh_effect_r704_actor_root_emitter_bound(const gh_game_effects*,const gh_effect_emitter_view*);
 #endif

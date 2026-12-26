@@ -166,6 +166,9 @@ static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
  * Keep the real depleted Give12 and the completed/pending C1 owner. */
 static int r704_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(s&&s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+     s->runtime.timers==&s->enemy->timers&&p==s->runtime.entry->object.view.bytes&&
+     !invalid_registered_motion_witness(s)&&gh_r704_hold_death_binding(&s->runtime.motion->b))return 1;
   if (!s || !s->enemy || !p || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       !gh_enemy_r704_model(s->runtime.motion->b.model) || invalid_registered_motion_witness(s) ||
@@ -1417,7 +1420,8 @@ int gh_enemy_r704_death_sound_request(const gh_actor_model *m, const gh_motion_s
 {
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   const gh_enemy202_move *s = e ? e->reaction_move : NULL;
-  return s && q && s->death_phase == 4 && s->pending_ai_pc == 0x25ed00 &&
+  return s && q && s->death_phase == 4 && (s->pending_ai_pc == 0x25ed00 ||
+         (s->pending_ai_pc==0x25e790&&gh_r704_hold_death_binding(&s->runtime.motion->b)&&gh_r704_hold_bound(s->runtime.motion,0x3988))) &&
          r704_death_owner(s, m->root.bytes) && q == &s->reaction_sound && q->model == m &&
          q->actor == &e->object.view && q->bank == 1 && q->program == 8 && !half(m->root.bytes + 0x424) &&
          !q->other_actor && !q->part && !q->argument7 && !q->argument8 && !q->sequence_owner;
@@ -1773,7 +1777,8 @@ static int r400_death_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   if (!p[0x2f5] && !p[0x2f6] && s->death_phase < 2)
     return (bound_recovery_row(s, 0x13f0) || gh_enemy_r400_standing_lethal_sample(s->enemy)) &&
-           completed_registered_motion_call(s, 0, 10, 0);
+           completed_registered_motion_call(s, 0,
+             (bound_recovery_row(s, 0x10cc) || bound_recovery_row(s, 0x10d4)) ? 5 : 10, 0);
   return (bound_recovery_row(s, 0x1338) || bound_recovery_row(s, 0x1340)) &&
          completed_registered_motion_call(s, 0, 5, 0);
 }
@@ -1905,7 +1910,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             if(!held||held->model.root.size<0x2f8)return stop(s,0x1d04d0,GH_ACTOR_MOTION_BOUNDS);
             put(held->model.root.bytes+0x2f4,0x600);
         }
-        if(word(p+0x708))return stop(s,0x1d05c0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(word(p+0x708)){uint32_t at=0;if(gh_enemy_r506_37a_idle_001d05c0(s->enemy,&at))return stop(s,at?at:0x1d05c0,GH_ACTOR_MOTION_UNSUPPORTED);}
         if(word(p+0x16d4)&0x20u){
             gh_actor_motion_status status=death_effect(s,1,2);
             if(status)return status;
@@ -1930,6 +1935,14 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
     const int arena_md2=r103_arena_em0a(entry);
     if(s->death_phase>=2&&s->death_phase<=7&&arena_md2&&
        !arena_md2_standing_death_retry(s,p))return stop(s,0x25e790,GH_ACTOR_MOTION_UNSUPPORTED);
+    if (s->death_phase == 1 && gh_r704_hold_death_binding(&motion->b) && !p[0x2f6]) {
+      /*443AC0[265-205]=25EA24: exact3988, release1:2, no MT. */
+      gh_actor_motion_status status = death_effect(s, 1, 2);
+      if (status)
+        return status;
+      s->reaction_resource_offset = 0x3988;
+      s->death_phase = 2;
+    }
     if(s->death_phase==1){
         if(late_death_owner(s,p)&&!p[0x2f6]){
             const unsigned dep=word(p+0x564);uint32_t draw=0;
@@ -2032,7 +2045,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         s->death_phase=4;
     }
     if(s->death_phase==4&&(gh_enemy203_is_r104_entry(&entry->request,work->room)||
-       r400_death_owner(s,p)||r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p)||late_death_owner(s,p))){
+       r400_death_owner(s,p)||r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p)||late_death_owner(s,p)||
+       gh_r704_hold_death_binding(&motion->b))){
         gh_actor_motion_status status=registered_death_sound(s,p,8);
         if(status)return status;
         ++p[0x2f6];s->death_phase=5;

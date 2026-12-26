@@ -295,7 +295,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                                                                      : 8u)) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
          !s->runtime.motion->sequence_pending) ||
-        r701_walk_return_owner(s, p) || stage7_sidestep_choice_owner(s, p) ||
+        r704_em65_grab_owner(s,p) || r701_walk_return_owner(s, p) || stage7_sidestep_choice_owner(s, p) ||
         (s->pending_ai_pc==0x229268&&s->substate67_stage==216&&r203_em08_guard_clip(s,p)&&
          (half(p+0x3ac)&0x10u)&&completed_interval_sample(s->runtime.motion,p,1)) ||
         r704_retreat9e_choice_owner(s,p) ||

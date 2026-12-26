@@ -1100,6 +1100,11 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
           put(p + 0x1890, target);
           put_half(p + 0x1894, cue);
         }
+        if (mixed_melee && work->room == 0x506 && dependency == 0x213 && word(p + 0x708)) {
+          uint32_t at = 0;
+          if (gh_enemy_r506_37a_attack_001d0678(s->enemy, heat == 5, &at))
+            return stop(s, at ? at : 0x1d0678, GH_ACTOR_MOTION_UNSUPPORTED);
+        }
         s->reaction_resource_offset=(uint16_t)row;
         s->substate67_stage=OPEN_ATTACK;
     }

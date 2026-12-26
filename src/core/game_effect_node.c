@@ -35,7 +35,7 @@ static gh_effect_status node(gh_game_effects*e,int emitter,unsigned slot,uint32_
        gh_effect_stamp19_death_part_is_bound(&v) || gh_effect_knockdown_emitter_is_bound(&v) ||
        gh_effect_em00_attack_emitter_is_bound(&v) || gh_effect_enemy_light_emitter_is_bound(e, &v) ||
        gh_effect_stamp19_attack_part_is_bound(&v) || gh_effect_r200_attack_emitter_is_bound(e, &v) ||
-       gh_effect_r101_weapon_emitter_is_bound(&v) || gh_effect_player_attachment_emitter_is_bound(&v) ||
+       gh_effect_r101_weapon_emitter_is_bound(&v) || (v.part && gh_effect_player_attachment_emitter_is_bound(&v)) ||
        gh_effect_devil_emitter_is_bound(e, &v) ||
        (gh_effect_emad_emitter_is_bound(e, &v) ||
         ((gh_effect_em03_emitter_is_bound(e, &v) ||
@@ -44,6 +44,7 @@ static gh_effect_status node(gh_game_effects*e,int emitter,unsigned slot,uint32_
    if (((v.actor || v.selector) && !event_part &&
         !gh_effect_event_without_part_is_bound(v.record, v.actor, v.selector) &&
         !gh_effect_registered_object_root_emitter_is_bound(e, &v) &&
+        !(w(v.payload + 0x18c)==0x002a00bdu && gh_effect_player_attachment_emitter_is_bound(&v)) &&
         !gh_effect_transform_root_emitter_is_bound(e, &v) &&
         !gh_effect_player_heat_root_emitter_is_bound(&v) && !gh_effect_r702_wave_emitter_is_bound(e, &v) &&
         !gh_effect_slide_camera_emitter_is_bound(e, &v) &&

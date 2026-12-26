@@ -276,6 +276,8 @@ int gh_effect_enemy_light_esp_is_bound(const gh_game_effects *,const gh_effect_e
 int gh_effect_em30_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_em03_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_retired_em11_bank_is_bound(const gh_game_effects *,gh_effect_view);
+int gh_effect_r603_c8_bank_release_is_bound(const gh_game_effects *,gh_effect_view);
+gh_effect_status gh_effect_r603_c8_finish_bank_release(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_effect_release_retired_em11_bank(gh_game_effects *,gh_effect_view);
 int gh_effect_r500_drinking_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_emad_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);

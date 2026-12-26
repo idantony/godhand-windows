@@ -36,7 +36,7 @@ int gh_enemy_r400_square_sound_request(const gh_actor_model *m, const gh_motion_
          !q->other_actor && !q->part && q->bank == 1 && !q->program && !q->argument7 && !q->argument8 &&
          !q->sequence_owner && !q->sequence_record_index && !q->sequence_surface &&
          !memcmp(q->sequence_record, (uint8_t[12]){0}, 12) && s->dispatch_pc == 0x24c0f0 &&
-         s->pending_ai_pc == 0x24c3c8 && s->state1_phase == 8 &&
+         (s->pending_ai_pc == 0x24c3c8 || s->pending_ai_pc == 0x24da80) && s->state1_phase == 8 &&
          r400_square_reaction(s, e->object.view.bytes);
 }
 static gh_actor_motion_status registered_front_hit_sound(gh_enemy202_move *s,

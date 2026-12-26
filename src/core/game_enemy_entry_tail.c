@@ -173,7 +173,61 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
     s->frontier=0x1fece0;return GH_ACTOR_MODEL_UNSUPPORTED;
    }
   }
-  #include "game_enemy_r704_companions.inc"
+  /*20814C pins both real EM13 companions in the room manager. */
+  if (e->b.work->room == 0x506 && e->request.dependency_kind == 0x213 &&
+      gh_enemy_mixed_matches_runtime(&e->request, 0x506, word(p, 0x564))) {
+    static const unsigned kinds[] = {0x36f, 0x37a}, directory[] = {0x2f08, 0x2f0c},
+                          sizes[] = {41664, 61952};
+    static const uint64_t hashes[] = {UINT64_C(0x005cdc1665189abd), UINT64_C(0x8bd43d5fee4b1978)};
+    if (e->resource.file_extent != 4078464) {
+      s->frontier = 0x20814c;
+      return GH_ACTOR_MODEL_UNSUPPORTED;
+    }
+    gh_bundle_entry members[2];
+    for (unsigned i = 0; i < 2; i++) {
+      if (gh_enemy_resource_directory_entry(&e->resource, directory[i], "DAT", members + i) ||
+          members[i].size != sizes[i]) {
+        s->frontier = 0x20814c;
+        return GH_ACTOR_MODEL_BOUNDS;
+      }
+      uint64_t h = UINT64_C(14695981039346656037);
+      for (size_t j = 0; j < members[i].size; j++)
+        h = (h ^ members[i].bytes[j]) * UINT64_C(1099511628211);
+      if (h != hashes[i]) {
+        s->frontier = 0x20814c;
+        return GH_ACTOR_MODEL_UNSUPPORTED;
+      }
+      gh_object_view old = {0};
+      gh_object_status found = gh_game_objects_find(e->b.room_objects, kinds[i], &old);
+      if (found != GH_OBJECT_MISSING &&
+          (found || old.bytes != members[i].bytes || old.size != members[i].size ||
+           (old.file_extent_known && old.file_extent != members[i].size))) {
+        s->frontier = 0x1fece0;
+        return GH_ACTOR_MODEL_BUSY;
+      }
+    }
+    for (unsigned i = 0; i < 2; i++) {
+      gh_object_view old = {0};
+      gh_object_status found = gh_game_objects_find(e->b.room_objects, kinds[i], &old);
+      if (found == GH_OBJECT_MISSING) {
+        int added = 0;
+        if (gh_game_objects_add_pinned_001fece0(e->b.room_objects, kinds[i], members[i].bytes,
+                                                members[i].size, &added) ||
+            !added) {
+          s->frontier = 0x1fece0;
+          return GH_ACTOR_MODEL_UNSUPPORTED;
+        }
+      } else if (found) {
+        s->frontier = 0x1fece0;
+        return GH_ACTOR_MODEL_UNSUPPORTED;
+      }
+      if (gh_game_objects_set_file_extent(e->b.room_objects, kinds[i], members[i].bytes, members[i].size)) {
+        s->frontier = 0x1fece0;
+        return GH_ACTOR_MODEL_UNSUPPORTED;
+      }
+    }
+  }
+#include "game_enemy_r704_companions.inc"
   s->original_counter=word(e->b.init->enemies,0x55c);put(e->b.init->enemies,0x55c,s->original_counter+UINT32_C(1));put(p,0x17d0,s->original_counter);
   /* 200/202/203 keep the spawn-counter scale from 42CCE0. 20A and 20F overwrite it. */
   static const uint32_t scales[]={0x3f851eb8,0x3f88f5c3,0x3f87ae14,0x3f8ccccd,

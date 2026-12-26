@@ -236,6 +236,7 @@ struct gh_game_services {
  gh_enemy_ems_set_call r501_spawn_call[4];
  uint32_t r501_battle_frontier;
  gh_r501_first_ship_state r501_first_ship;
+ gh_title_player_view r501_failure_actor;gh_effect_create_call r501_failure_effect;
  gh_r501_first_ufo_state r501_first_ufo;
  uint32_t r501_ship_task_slot68; /* Native retained task-local word; calloc first value=0. */
  gh_r501_cannon_task r501_cannon;
@@ -526,6 +527,7 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
  s->r501_work = (gh_r207_allocation){0};
  memset(&s->r501_first_ship, 0, sizeof(s->r501_first_ship));
+ s->r501_failure_actor=(gh_title_player_view){0};s->r501_failure_effect=(gh_effect_create_call){0};
  memset(&s->r501_first_ufo, 0, sizeof(s->r501_first_ufo));
  /* Retain r501_ship_task_slot68 across scenario stack-slot reuse. */
  for (unsigned i = 0; i < 15; i++)
@@ -2426,12 +2428,13 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
           r->sequence_candidate_offset == u32(o->bytes + row + 4) && !r->start_frame_bits &&
           !r->blend_frames && !r->flags && r->release_previous_sequence == 1;
  }
- if (selector == 0x19 && p[0x2f4] == 1 && !p[0x2f7] && live.enemy202) {
+ if ((selector == 0x19 || selector == 0x1f) && p[0x2f4] == 1 && !p[0x2f7] && live.enemy202) {
    const gh_enemy_entry *e = &live.enemy202->entry;
-   const size_t row = gh_em42_hold_row(phase);
+   const int em65 = selector == 0x1f;
+   const size_t row = em65 ? gh_em65_hold_row(phase) : gh_em42_hold_row(phase);
    const gh_object_view *o = &e->resource;
    return row && e->handle == s->player_grab_attacker && live.actor == &e->object &&
-          e->b.init == s->b.init && gh_em42_lender(e, s->b.work) && r->resource == o->bytes &&
+          e->b.init == s->b.init && (em65 ? gh_em65_lender(e, s->b.work) : gh_em42_lender(e, s->b.work)) && r->resource == o->bytes &&
           r->resource_bytes == o->size && r->motion_offset == u32(o->bytes + row) &&
           r->sequence_candidate_offset == u32(o->bytes + row + 4) && !r->start_frame_bits &&
           !r->blend_frames && !r->flags && r->release_previous_sequence == 1;
@@ -17015,6 +17018,20 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x2bdc) ||
       enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x2be0)) &&
      enemy->entry.object.view.bytes[0x2f7] <= 1;
+ /* 439FE0[265-202] -> 2359C0. Verify the same issued 39D0
+  * approach before publishing 41CE10[17] -> 12986C (01/1F). */
+ const int em65_grab = argument == 0x17 && enemy && enemy->entry.b.work == s->b.work &&
+                       enemy->entry.b.init == s->b.init && enemy->entry.published &&
+                       enemy->entry.object.view.bytes &&
+                       gh_enemy_r704_model(&enemy->entry.initialize.model.model) &&
+                       enemy->motion.motion.b.model == &enemy->entry.initialize.model.model &&
+                       u32(enemy->entry.object.view.bytes + 0x2f4) == 0x5e00u &&
+                       gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
+                       enemy->motion.motion.blend_frames == 10 && !enemy->motion.motion.flags &&
+                       enemy->entry.resource.file_extent >= 0x39dc &&
+                       enemy->motion.motion.motion.offset == u32(enemy->entry.resource.bytes + 0x39d0) &&
+                       (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x39d4) ||
+                        enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x39d8));
  const int em25_far=r702_far_grab_lender(s,enemy,argument);
  const int em26_grab=r701_em26_pair_catch(s,enemy,argument);
  const int em79_grab=r804_grab_lender(s,enemy,argument);
@@ -17025,7 +17042,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int r104=enemy&&gh_enemy203_is_r104_entry(&enemy->entry.request,s->b.work->room);
  if(!p||s->title_player.view.size<0x1660||
     (s->b.work->room!=0x100&&!em27&&!r102_em00&&!east_em00&&!west_em00&&!owned_short&&!owned_escape&&!long_grab&&!arena&&!arena_em03&&
-     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!r202&&!em42_grab&&!em56_grab&&!em79_grab&&!em25_far&&!charge&&!shield&&!em26_grab)||
+     !em0a_grab&&!boss_em14&&!boss_em15&&!r104&&!r202&&!em42_grab&&!em56_grab&&!em79_grab&&!em25_far&&!charge&&!shield&&!em26_grab&&!em65_grab)||
     !enemy||enemy->entry.b.init!=s->b.init||!enemy->entry.published||
     (s->b.work->room==0x100&&enemy->entry.request.entry_number==31&&!west_stamp31)){
   *frontier=0x129718;
@@ -17050,6 +17067,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  else if(em79_grab)selector=argument==14?0x13:0x11;
  else if(em25_far)selector=0x16;
  /*41CE10[19] ->129818: PL00 state01/18;235938 copies variant. */
+ else if(em65_grab)selector=0x1f;
  else if(em56_grab)selector=0x18;
  /* 41CE10[20] ->129824 writes state01/19. */
  else if(em42_grab)selector=0x19;
@@ -17353,6 +17371,7 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
     r->actor==&s->title_player.view&&gh_actor_motion_bound_r202_pair(model->motion_owner);
  const int paired_hold = ((!request.bank&&(request.index==0x59||request.index==0x5a))||
     (request.bank==0xd0&&(request.index==0x46||request.index==6||request.index==0x78||request.index==0x79))||
+    (request.bank==0xbd&&(request.index==0x29||request.index==0x2a))||
     (request.bank==0x72&&request.index==1)) && !request.mode &&
                        r->actor == &s->title_player.view;
  if (!c->active || c->complete) {
@@ -19162,8 +19181,14 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   }
   s->enemy_opacity=(gh_object_opacity_environment){s->b.init,enemy_scene_camera(s),&s->title_player.view,1};
   move->projectile_factory=&s->om_factory;
-  move->r704_split_camera=gh_enemy_r704_model(enemy.model)?&s->devil_camera:NULL;
-  move->r704_split_follow=gh_enemy_r704_model(enemy.model)?s->b.camera_follow:NULL;
+  const int entrance_camera =
+      gh_enemy_r704_model(enemy.model) ||
+      (s->module.room == 0x506 && enemy.enemy202->entry.request.object_kind == 0x213 &&
+       enemy.enemy202->entry.request.entry_number == 2 &&
+       enemy.enemy202->entry.request.dependency_kind == 0x213 &&
+       enemy.enemy202->entry.request.appearance == 31);
+  move->r704_split_camera = entrance_camera ? &s->devil_camera : NULL;
+  move->r704_split_follow = entrance_camera ? s->b.camera_follow : NULL;
   move->enemies=s->enemies;
   move->death_item_spawn=enemy_drop_item_002923e8;
   move->death_item_context=s;
@@ -19283,7 +19308,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
                ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
                v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
                (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) ||
-               v->bytes[0x2f5] == 0x1b || v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19)) ||
+               v->bytes[0x2f5] == 0x1b || v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19 ||
+               (v->bytes[0x2f5] == 0x1f && s->b.work->room == 0x704))) ||
              (v->bytes[0x2f4] == 0 && v->bytes[0x2f5] == 0x39))) {
    gh_enemy_ems_live grab = {0};
    const gh_scene_placement_status lookup =
@@ -19408,6 +19434,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
       r702_far_pair||v->bytes[0x2f5]==8||
       ((v->bytes[0x2f5]==0x13||v->bytes[0x2f5]==0x11)&&s->b.work->room==0x804&&grab_attacker->size>=0x186c&&
        u32(grab_attacker->bytes+0x564)==0x279u)||
+      (v->bytes[0x2f5]==0x1f&&s->b.work->room==0x704&&grab_attacker->size>=0x770&&
+       u32(grab_attacker->bytes+0x564)==0x265u)||
       (v->bytes[0x2f5]==0x19&&s->b.work->room==0x607&&grab_attacker->size>=0x1944&&
        (u32(grab_attacker->bytes+0x564)==0x242u||u32(grab_attacker->bytes+0x564)==0x243u))||
       (v->bytes[0x2f5]==0x18&&(s->b.work->room==0x406||s->b.work->room==0x806)&&
@@ -19504,7 +19532,7 @@ static gh_game_services_status destroy_om(gh_game_services *s,
     (object->runtime_kind!=0x376&&object->runtime_kind!=0x363&&
      !(object->runtime_kind==0x3b8&&object->initialization&&object->em11_factory==&s->om_factory&&
        gh_om3b8_registered_owner(&object->initialization->model,NULL)==object)&&
-     !(((object->runtime_kind==0x365&&s->b.work->room==0x202)||
+     !(((object->runtime_kind==0x365&&(s->b.work->room==0x202||s->b.work->room==0x206))||
         (object->runtime_kind==0x37e&&s->b.work->room==0x704&&gh_om_r704_37e_resource(object)))&&object->initialization&&
        gh_om_r202_dagger_owner(&object->initialization->model,NULL)==object)&&
      !(object->runtime_kind==0x3b1&&s->b.work->room==0x500)))){

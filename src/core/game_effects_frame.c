@@ -108,7 +108,8 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
  gh_effect_status status;
  const gh_effect_emitter_view *v=&s->emitter;
  const int root=gh_effect_event_actor_root_is_bound(v->record,v->actor,v->selector)||
-   gh_effect_r704_actor_root_emitter_bound(s->b.storage.effects,v);
+   gh_effect_r704_actor_root_emitter_bound(s->b.storage.effects,v) ||
+   (r[0xbe]==254 && w(p+0x18c)==0x002a00bdu && gh_effect_player_attachment_emitter_is_bound(v));
  if (root || gh_enemy3031_em30_emitter_bound(s->b.storage.effects, v) ||
      (gh_effect_event_part_is_bound(v->record, v->actor, v->selector) ||
       gh_effect_r101_door_break_part_is_bound(v->record, v->actor, v->selector) ||
@@ -117,7 +118,7 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
      gh_effect_enemy_light_emitter_is_bound(s->b.storage.effects, v) ||
      gh_effect_em00_attack_emitter_is_bound(v) || gh_effect_stamp19_attack_part_is_bound(v) ||
      gh_effect_r200_attack_emitter_is_bound(s->b.storage.effects, v) ||
-     gh_effect_r101_weapon_emitter_is_bound(v) || (gh_effect_player_attachment_emitter_is_bound(v)) ||
+     gh_effect_r101_weapon_emitter_is_bound(v) || (v->part && gh_effect_player_attachment_emitter_is_bound(v)) ||
      gh_effect_devil_emitter_is_bound(s->b.storage.effects, v) ||
      (gh_effect_emad_emitter_is_bound(s->b.storage.effects, v) ||
       ((gh_effect_em03_emitter_is_bound(s->b.storage.effects, v) ||
@@ -152,6 +153,7 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
         !gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects, v) &&
         !gh_effect_transform_root_emitter_is_bound(s->b.storage.effects, v) &&
         !gh_effect_player_heat_root_emitter_is_bound(v) &&
+        !(r[0xbe]==255 && w(p+0x18c)==0x002a00bdu && gh_effect_player_attachment_emitter_is_bound(v)) &&
         !gh_effect_registered_object_root_emitter_is_bound(s->b.storage.effects, v) &&
         !gh_effect_event_without_part_is_bound(v->record, v->actor, v->selector)) ||
        v->part || w(p + 4) || w(p + 8) || w(p + 0x10))

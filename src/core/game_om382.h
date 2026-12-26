@@ -4,6 +4,7 @@
 #include "game_om_frame.h"
 #include "game_actor_motion_call.h"
 #include "game_collision_scroll.h"
+#include "se_voice.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -17,6 +18,7 @@ typedef struct {
     gh_actor_motion_call select_motion;
     gh_effect_create_call landing_effect;
     gh_motion_sound_request landing_sound;
+    uint8_t r506_attack_effect_stage;
     gh_bundle_entry clip[2];
     uint32_t frontier;
     uint8_t hit_owned,hit_phase;
@@ -41,6 +43,18 @@ gh_scene_placement_status gh_om382_construct_001c9140(void *,size_t,gh_title_pla
 gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *,gh_om_object *,
     const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_om382_abort(gh_om382_state *);
+struct gh_enemy_actor;
+int gh_om_r506_37a_motion_parameters(const gh_actor_motion_bindings *, size_t, size_t, uint32_t, unsigned,
+                                     uint16_t);
+gh_actor_motion_status gh_enemy_r506_37a_entry_001d0778(struct gh_enemy_actor *, uint32_t *);
+const gh_om_object *gh_enemy_r506_37a_object(const struct gh_enemy_actor *);
+gh_actor_motion_status gh_enemy_r506_37a_idle_001d05c0(struct gh_enemy_actor *, uint32_t *);
+gh_actor_motion_status gh_enemy_r506_37a_attack_001d0678(struct gh_enemy_actor *, unsigned, uint32_t *);
+const gh_om_object *gh_om_r506_37a_model_owner(const gh_actor_model *);
+int gh_om_r506_37a_attack_effect(const gh_actor_model *, const gh_effect_create_call *);
+gh_actor_motion_status gh_enemy_r506_37a_initialize_00205e24(struct gh_enemy_actor *, uint32_t *);
+gh_actor_motion_status gh_enemy_r506_37a_mark(struct gh_enemy_actor *, gh_se_voice_engine *, uint32_t *);
+
 gh_scene_placement_status gh_om3ae_release_bank_001c921c(gh_om382_state *);
 const gh_om_object *gh_om3b8_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om3b8_init_effect_request(const gh_actor_model *,const gh_effect_create_call *);

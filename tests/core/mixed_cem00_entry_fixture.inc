@@ -1,3 +1,4 @@
+#include "game_om382.h"
 #include "mixed_cem00_update_fixture.inc"
 static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindings *parent)
 {
@@ -148,6 +149,28 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
 
     b.entry.boot_elf = elf;
     b.entry.boot_elf_bytes = elf_bytes;
+    gh_om_factory om_factory = {0};
+    gh_om_initializer_bindings om_init = {.work = &work,
+                                          .packet_heap = heap,
+                                          .fog_rgb = &fog,
+                                          .init = init,
+                                          .shapes = &b.shapes,
+                                          .solids = &solids,
+                                          .elf = elf,
+                                          .elf_bytes = elf_bytes,
+                                          .save = save,
+                                          .room_state = &room};
+    if (target == 0x506) {
+      const gh_om_factory_bindings om_bindings = {.pools = &pools,
+                                                  .work = &work,
+                                                  .room_state = &room,
+                                                  .objects = global,
+                                                  .room_objects = objects,
+                                                  .factory_serial = &serial,
+                                                  .initializer = &om_init};
+      C(!gh_om_factory_bind(&om_factory, &om_bindings, 4));
+      b.om_factory = &om_factory;
+    }
     unsigned entered = 0;
     for (unsigned row = 0; row < room.active[8]; row++) {
       const uint8_t *raw = room.active + 12 + 24 * row;
@@ -290,7 +313,32 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
 #ifdef GH_TEST_MIXED_AUDIO
       verify_mixed_audio(disc,actor,elf,elf_bytes);
 #endif
+      const gh_om_object *held37a = NULL;
+      if (target == 0x506 && request.dependency_kind == 0x213) {
+        gh_bundle_entry embedded;
+        C(!gh_enemy_resource_directory_entry(&actor->entry.resource, 0x2f0c, "DAT", &embedded) &&
+          embedded.size == 61952);
+        held37a = gh_enemy_r506_37a_object(actor);
+        C(held37a && held37a->r506_parent == &actor->entry &&
+          word(object->view.bytes + 0x708) == held37a->handle && gh_om_r506_37a_resource(held37a) &&
+          held37a->resource.bytes == embedded.bytes &&
+          held37a->initialization->model.external_parent == &actor->entry.initialize.model.model);
+      }
       const gh_actor_motion_status retired = gh_enemy_actor_shutdown_native(actor);
+      if (held37a) {
+        /* The enemy abort ends the parent borrow. Its separately owned
+         * factory weapon still owns two HitArea spheres; release the real
+         * cOmWeapon state before asking that the shared pairs are empty. */
+        C(!retired && held37a->runtime_created && held37a->runtime_kind == 0x37a && held37a->registered &&
+          held37a->acquired && held37a->initialization && !held37a->r506_parent &&
+          !held37a->initialization->model.external_parent);
+        gh_om382_state *child = (gh_om382_state *)held37a->initialization;
+        C(child->common.object == held37a && child->hit_owned && !gh_om382_abort(child) &&
+          !child->hit_owned && !child->common.model.ready);
+        /* The room-end factory release below still owns the registry,
+         * source reference and allocation, and verifies both child slots. */
+        C(held37a->registered && held37a->acquired && held37a->allocation.pointer);
+      }
       C(!retired && !init->enemy_top && !init->enemy_last && gh_collision_solid_units_empty(&solids) &&
         !gh_collision_pair_shapes_have_live(&pairs));
       for (unsigned k = 0; k < 64; k++)
@@ -305,6 +353,9 @@ static void verify_mixed_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindi
                   : sample == 3 ? 1
                   : sample == 4 ? 3
                                 : 4));
+    if(target==0x506){
+      C(om_factory.count==2 && !gh_om_factory_release(&om_factory));
+    }
     C(!gh_collision_scroll_mutation_release(&scroll));
     gh_scene_ray_triangle_state_release(&actors);
     C(!gh_game_object_pool_release_001fdfa8(init, &pc) && !gh_collision_pairs_release(&pairs));

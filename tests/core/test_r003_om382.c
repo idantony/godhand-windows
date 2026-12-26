@@ -19,6 +19,93 @@ static uint8_t *load(gh_disc *disc,const char *path,size_t *size)
  return p;
 }
 
+/* No asset bytes are embedded: exercise the public 37A source contract
+ * through the same canonical room manager used by native OM consumers. */
+static void check_r506_37a_source_contract(gh_disc *disc)
+{
+  size_t bytes;
+  uint8_t *resource = load(disc, "om/om7a.dat", &bytes);
+  CHECK(bytes == 61952);
+  gh_stage_slots slots = {0};
+  gh_game_objects *manager;
+  CHECK(!gh_game_objects_create(&slots, 1, &manager));
+  CHECK(!gh_stage_slots_reset(&slots, NULL));
+  int original = 0;
+  CHECK(!gh_game_objects_add_pinned_001fece0(manager, 0x37a, resource, bytes, &original) && original);
+  CHECK(!gh_game_objects_set_file_extent(manager, 0x37a, resource, bytes));
+  gh_om_object object = {0};
+  object.runtime_created = 1;
+  object.runtime_kind = 0x37a;
+  object.runtime_resource_id = 0xffff;
+  object.acquired = 1;
+  object.resource_manager = manager;
+  CHECK(!gh_game_objects_acquire_001fea48(manager, 0x37a, &object.resource));
+  CHECK(gh_om_r506_37a_resource(&object));
+  gh_om_object invalid;
+  for (unsigned test = 0; test < 11; test++) {
+    memcpy(&invalid, &object, sizeof(invalid));
+    switch (test) {
+    case 0:
+      invalid.runtime_created = 0;
+      break;
+    case 1:
+      invalid.runtime_kind = 0x37b;
+      break;
+    case 2:
+      invalid.runtime_resource_id = 0;
+      break;
+    case 3:
+      invalid.source.bytes = resource;
+      break;
+    case 4:
+      invalid.acquired = 0;
+      break;
+    case 5:
+      invalid.resource.kind = 0x37b;
+      break;
+    case 6:
+      invalid.resource.file_extent_known = 0;
+      break;
+    case 7:
+      invalid.resource.file_extent = bytes - 1;
+      break;
+    case 8:
+      invalid.resource.size = bytes - 1;
+      break;
+    case 9:
+      invalid.resource.source.generation ^= 1;
+      break;
+    case 10:
+      invalid.resource.bytes = resource + 1;
+      break;
+    }
+    CHECK(!gh_om_r506_37a_resource(&invalid));
+    CHECK(gh_om_r506_37a_resource(&object));
+  }
+  CHECK(!gh_om_r506_37a_resource(NULL));
+  /* A valid registration alone cannot authenticate modified disc payload. */
+  resource[bytes - 1] ^= 1;
+  CHECK(!gh_om_r506_37a_resource(&object));
+  resource[bytes - 1] ^= 1;
+  CHECK(gh_om_r506_37a_resource(&object));
+  CHECK(!gh_game_objects_release_reference_001ff0b0(manager, 0x37a));
+  uint32_t frontier = 1;
+  CHECK(!gh_game_objects_reset_records_001ff028(manager, &frontier) && !frontier);
+  CHECK(!gh_om_r506_37a_resource(&object));
+  /* Reusing the exact address and kind must not revive the old witness. */
+  CHECK(!gh_game_objects_add_pinned_001fece0(manager, 0x37a, resource, bytes, &original) && original);
+  CHECK(!gh_game_objects_set_file_extent(manager, 0x37a, resource, bytes));
+  CHECK(!gh_om_r506_37a_resource(&object));
+  CHECK(!gh_game_objects_acquire_001fea48(manager, 0x37a, &object.resource));
+  CHECK(gh_om_r506_37a_resource(&object));
+  CHECK(!gh_game_objects_release_reference_001ff0b0(manager, 0x37a));
+  CHECK(!gh_game_objects_reset_records_001ff028(manager, &frontier) && !frontier);
+  gh_game_objects_destroy(manager);
+  free(resource);
+  puts(
+      "PASS R506 37A original source/11 invalid contracts/payload mutation/reset and same-address stale epoch");
+}
+
 int main(int argc,char **argv)
 {
  CHECK(argc==3);
@@ -30,6 +117,7 @@ int main(int argc,char **argv)
  CHECK(elf&&fread(elf,1,(size_t)elf_size,file)==(size_t)elf_size&&!fclose(file));
  gh_disc *disc;
  CHECK(!gh_disc_open(argv[1],&disc));
+ check_r506_37a_source_contract(disc);
  size_t room_size,resource_size;
  uint8_t *room_data=load(disc,"st0/r003.dat",&room_size);
  uint8_t *resource=load(disc,"om/om82.dat",&resource_size);

@@ -21,6 +21,9 @@ typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request reques
  const struct gh_enemy_devil_entry *transform_owner;
  gh_enemy_em1f_parent em1f_parent;
  gh_enemy_initialize initialize;
+ /*239184: native receipt for the completed real EM65 escape death.
+  *The original self-damage does not publish a player Take19 ledger. */
+ struct {gh_object_source_witness resource;size_t motion,sequence;uint8_t valid;} r704_hold_escape_death;
  /* Set only during a synchronous native hit or death sound callback. */
  const struct gh_enemy202_move *reaction_move;
 } gh_enemy_entry;

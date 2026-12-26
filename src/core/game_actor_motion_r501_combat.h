@@ -37,10 +37,12 @@ static inline int gh_r506_native_resource(const gh_actor_motion_bindings *b)
                            : dep == 0x213 ? 29u
                                           : 30u);
 }
-static inline int gh_r506_combat_pair(const gh_actor_motion *m, const uint8_t *incoming)
+/* R506 Take runs before Move. SetState(0) retains the completed C1 until
+ * the next idle invocation replaces it; that is a real phase0 receiver. */
+static inline int gh_r506_combat_pair(const gh_actor_motion *m,const uint8_t *incoming)
 {
   if (!m || !gh_r506_native_resource(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
-      m->b.model->motion_owner != m || m->start_frame_bits || m->blend_frames != 10 ||
+      m->b.model->motion_owner != m || m->start_frame_bits ||
       m->flags != 2u * m->b.model->root.bytes[0x17c3] || m->b.model->root.bytes[0x17c3] > 1 ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) || m->step_stage ||
       m->sequence_stage || m->sequence_pending || !m->motion.frames || !isfinite(m->sequence_time) ||
@@ -51,49 +53,53 @@ static inline int gh_r506_combat_pair(const gh_actor_motion *m, const uint8_t *i
   const unsigned dep = gh_r701_word(m->b.model->root.bytes + 0x564);
   const unsigned state = incoming ? (gh_r701_word(incoming + 0x2f4) & 65535u) : 0;
   const int md2 = dep == 0x20e;
-  if (incoming &&
-      (incoming[0x2f6] != 1 || incoming[0x2f7] > (md2 && state == 0x900 ? 1u : 0u) ||
-       (state != 0x1500 && state != 0x6b00 && state != 0x6c00 && !(md2 && (state == 0 || state == 0x900)) &&
-        !(!md2 && (state == 0 || state == 0x500 || state == 0x600 || state == 0x700 || state == 0x900)))))
+  const int handoff = incoming && state == 0 && !incoming[0x2f6] && !incoming[0x2f7];
+  const int idle_wait =
+      incoming && state == 0 && (incoming[0x2f6] == 2 || incoming[0x2f6] == 3) && !incoming[0x2f7];
+  if (incoming && ((incoming[0x2f6] != 1 && !handoff && !idle_wait) ||
+                   incoming[0x2f7] > ((state == 0x800 || state == 0x900) ? 1u : 0u) ||
+                   (state != 0 && state != 0x500 && state != 0x600 && state != 0x700 && state != 0x800 &&
+                    state != 0x900 && state != 0x1500 && state != 0x6b00 && state != 0x6c00)))
     return 0;
-  /*211C08 idle828/830 and2147D0 side84C/854 remain real Take
-  *receivers before the following Move can replace their issued C1. */
-  if (md2 && (!incoming || state == 0) &&
-      (gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, 0x828) ||
-       gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, 0x830)))
-    return 1;
-  if (md2 && (!incoming || state == 0x900) &&
-      (gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, 0x84c) ||
-       gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, 0x854)))
-    return 1;
-  /* Native EM13's MD0/MD1 navigation uses the same six own-DAT C1
-  * rows as the covered R501 actor. A Take may arrive between navigation
-  * sampling and the next Move. Keep the exact completed call, sequence
-  * cursor, flags and registered MD occurrence checks above for every row.
-  * In particular600p1 retains660 (1E1180/1E2580), not an attack clip. */
-  if (!md2 &&
-      (!incoming || state == 0 || state == 0x500 || state == 0x600 || state == 0x700 || state == 0x900)) {
-    static const unsigned nav[] = {0x648, 0x650, 0x658, 0x660, 0x66c, 0x674};
+  /* Original214298 left/right turn rows are the blend5 navigation arm. */
+  if (m->blend_frames == 5) {
+    const unsigned base = md2 ? 0x85c : 0x67c;
+    return (!incoming || state == 0x800 || handoff) &&
+           (gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, base) ||
+            gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, base + 8));
+  }
+  if (m->blend_frames != 10)
+    return 0;
+  if (idle_wait)
+    return gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset,
+                             (md2 ? 0x828u : 0x648u) + (incoming[0x2f6] == 3 ? 8u : 0u));
+  /* All six own-DAT navigation pairs, including the completed forward
+  *840 retained by211C08 phase0. MD0/MD1 use648..674; MD2 uses828..854. */
+  if (!incoming || state == 0 || state == 0x500 || state == 0x600 || state == 0x700 || state == 0x900) {
+    static const unsigned rows0[] = {0x648, 0x650, 0x658, 0x660, 0x66c, 0x674};
+    static const unsigned rows2[] = {0x828, 0x830, 0x838, 0x840, 0x84c, 0x854};
+    const unsigned *rows = md2 ? rows2 : rows0;
     for (unsigned i = 0; i < 6; i++)
-      if (gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, nav[i]))
+      if (gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, rows[i]))
         return 1;
   }
-  const uint16_t attacks0[] = {0x2fd4, 0x2fe0, 0x3000}, attacks1[] = {0x2f60};
-  const uint16_t *rows = dep == 0x20e ? attacks0 : attacks1;
-  if (!incoming || state == 0x1500)
-    for (unsigned i = 0; i < (dep == 0x20e ? 3u : 1u); i++) {
-      const unsigned row = rows[i];
+  const unsigned attacks0[] = {0x2fd4, 0x2fe0, 0x3000}, attacks1[] = {0x2f60};
+  const unsigned *rows = md2 ? attacks0 : attacks1;
+  if (!incoming || state == 0x1500 || handoff)
+    for (unsigned i = 0; i < (md2 ? 3u : 1u); i++) {
+      unsigned row = rows[i];
       if (m->motion.offset == gh_r701_word(r + row) && (m->sequence_offset == gh_r701_word(r + row + 4) ||
                                                         m->sequence_offset == gh_r701_word(r + row + 8)))
         return 1;
     }
-  if (!incoming || state == 0x6b00 || state == 0x6c00) {
-    const unsigned row = dep == 0x20e ? 0x2fbc : 0x2fa4;
+  if (!incoming || state == 0x6b00 || state == 0x6c00 || handoff) {
+    unsigned row = md2 ? 0x2fbc : 0x2fa4;
     return gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, row) ||
            gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, row + 8);
   }
   return 0;
 }
+
 
 static inline int gh_r501_combat_pair(const gh_actor_motion *m, const uint8_t *incoming)
 {

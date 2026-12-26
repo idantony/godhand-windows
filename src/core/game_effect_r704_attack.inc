@@ -14,6 +14,7 @@ static int r704_knockdown_birth(const gh_actor_model *m, const gh_title_player_v
 
 static unsigned r704_fx_count(unsigned member)
 {
+  if(member==0x2b)return 3;
   if(member==0x1e)return 25;
   if (member == 0x6)
     return 8;
@@ -58,6 +59,7 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
     h ^= row.bytes[i];
     h *= UINT64_C(1099511628211);
   }
+  static const uint64_t rows2b[]={UINT64_C(0xC1A716D6A53A5DDF),UINT64_C(0xD044347CBEA1B72F),UINT64_C(0xB19C85CF950DDF17)};
   static const uint64_t rows06[] = {UINT64_C(0xd98cd7e0a08d23d4), UINT64_C(0xdd2a68eb0989f712),
                                     UINT64_C(0xc99ab6a7eaf2cc65), UINT64_C(0xc9326fb83f52e960),
                                     UINT64_C(0xc7526831e266b942), UINT64_C(0xdeaed67d6e1f9552),
@@ -171,7 +173,8 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
       UINT64_C(0xdd30b1690289cb40)};
   if (member == 0x1e)
     return h == rows1e[index];
-  return h == (member == 0x6    ? rows06
+  return h == (member == 0x2b   ? rows2b
+               : member == 0x6    ? rows06
                : member == 0x7  ? rows07
                : member == 0x8  ? rows08
                : member == 0xa  ? rows0a

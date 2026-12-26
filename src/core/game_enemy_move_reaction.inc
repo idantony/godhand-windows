@@ -1826,7 +1826,8 @@ rear_reaction:
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
         gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
-            (em52_reaction||em10_square)?registered_front_hit_sound(s,&request,&handle,&pc):
+            (em52_reaction||(!strike&&dependency==0x248&&r400_square_reaction(s,p)))?
+             registered_front_hit_sound(s,&request,&handle,&pc):
             motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=9;

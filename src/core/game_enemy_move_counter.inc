@@ -441,8 +441,8 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         s->substate67_stage=RETARGET;
     }
     if(s->substate67_stage==RETARGET){
-        if(word(p+0x6f0)||word(p+0x708))
-            return stop(s,word(p+0x6f0)?0x1d04d0:0x1d05c0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(word(p+0x6f0))return stop(s,0x1d04d0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(word(p+0x708)){uint32_t at=0;if(gh_enemy_r506_37a_idle_001d05c0(s->enemy,&at))return stop(s,at?at:0x1d05c0,GH_ACTOR_MOTION_UNSUPPORTED);}
         const gh_hitarea_object *body=&enemy->hitareas.units[0];
         const gh_title_player_view *source=NULL;
         if(!enemy->hitareas.created[0]||word(p+0x698)||

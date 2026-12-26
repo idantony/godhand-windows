@@ -649,6 +649,10 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
   if (gh_r702_em24_binding(&m->b)) {
     if (enemy->timers.held || m->blend_frames != 10)
       return 0;
+    /* The same recovery can still own the C1 after the Take changes state. */
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x18dc) ||
+        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x18e4))
+      return 1;
     /*234DF8: the registered EM24 grab retains its50C C1. */
     if (m->motion.offset == word(r + 0x50c) &&
         (m->sequence_offset == word(r + 0x510) || m->sequence_offset == word(r + 0x514)))
@@ -767,6 +771,18 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes, *r = enemy->entry.resource.bytes;
   const gh_actor_motion *m = &enemy->motion.motion;
+  /* A finished 6B/6C returns to idle before the queued hit is consumed.
+   * Unlike an attack, these recovery sequences can have no intervals. */
+  if (!word(p + 0x2f4) &&
+      ((gh_r702_plain_binding(&m->b) && gh_r702_201_recovery_pair(m, 0x6c00)) ||
+       (gh_r702_em24_binding(&m->b) &&
+        (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x18dc) ||
+         gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x18e4)))) &&
+      p[0x436] == 1 && !half(p + 0x3ac) && m->motion.frames && !(m->motion.flags & 1u) &&
+      number(p + 0x430) == (float)(m->motion.frames - 1) && !m->step_stage && !m->sequence_stage &&
+      !m->sequence_pending && isfinite(m->sequence_time) && m->sequence_time >= 0 &&
+      m->sequence_time <= number(p + 0x430) && !memcmp(p + 0x41c, &m->sequence_time, 4))
+    return 1;
   if(word(p+0x2f4)==0x01014b00u&&r702_em25_far_grab_call(m))return 1;
   if (r805_melee19_receiver(enemy))
     return r805_pre_hit_motion(m, p);
@@ -897,6 +913,9 @@ static int gh_r702_19_incoming(const gh_enemy_actor *enemy)
     return m->blend_frames == 5 &&
            (m->motion.offset == word(r + 0x3cb8) || m->motion.offset == word(r + 0x3cc0));
   if (gh_r702_em24_binding(&m->b)) {
+    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x18dc) ||
+        gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x18e4))
+      return (half(p + 0x2f4) == 0x6b00 || half(p + 0x2f4) == 0x6c00) && p[0x2f6] == 1 && !p[0x2f7];
     if (word(p + 0x2f4) == 0x14b00u)
       return m->blend_frames == 10 && m->motion.offset == word(r + 0x50c);
     if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7] > 1)

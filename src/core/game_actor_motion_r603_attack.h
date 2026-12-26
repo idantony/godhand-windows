@@ -2,12 +2,14 @@
 #define GH_R603_NATIVE_ATTACK_H
 #include "game_actor_motion_r607_lighter.h"
 #include "game_enemy_row2.h"
-static inline int gh_r603_attack_owner(const gh_actor_motion_bindings *b)
+static inline int gh_r603_attack_owner_mode(const gh_actor_motion_bindings *b, int retained)
 {
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   if (!e || !b->work || b->work->room != 0x603 || e->b.work != b->work || m != &e->initialize.model.model ||
-      !gh_enemy_entry_model_has_registered_resource(m) || m->root.bytes != e->object.view.bytes ||
+      !(gh_enemy_entry_model_has_registered_resource(m) ||
+        (retained && gh_enemy_entry_model_has_marked_resource(m))) ||
+      m->root.bytes != e->object.view.bytes ||
       m->root.size < 0x1978 || m->part_count != 37 ||
       e->initialize.model.occurrence != (e->request.dependency_kind == 0x274 ? 1u : 0u) ||
       e->resource.file_extent != 5085312 || b->resource != e->resource.bytes ||
@@ -20,6 +22,10 @@ static inline int gh_r603_attack_owner(const gh_actor_motion_bindings *b)
   return dep >= 0x270 && dep <= 0x274 && gh_enemy_mixed_matches_runtime(&e->request, 0x603, dep) &&
          !gh_r607_light_word(p + 0x1644) && gh_r607_light_word(p + 0x1648) == e->request.dependency_kind &&
          gh_r607_light_word(p + 0x164c) == e->request.dependency_flags && p[0x17c3] <= 1;
+}
+static inline int gh_r603_attack_owner(const gh_actor_motion_bindings *b)
+{
+  return gh_r603_attack_owner_mode(b, 0);
 }
 static inline int gh_r603_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                             uint32_t start, unsigned blend, uint16_t flags)
@@ -73,5 +79,29 @@ static inline const uint8_t *gh_r603_attack_effect_record(const gh_actor_model *
       fx[11])
     return NULL;
   return fx;
+}
+/* Original EM70 DB0 short strike: the single frame-zero CORE58:5C
+ * record is authenticated before the shared attached-emitter factory. */
+static inline const uint8_t *gh_r603_short_strike_record(const gh_actor_model *model,
+                                                         const gh_title_player_view *actor)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!m || m->b.model != model || !gh_r603_attack_owner(&m->b) ||
+      actor != &model->enemy_entry->object.view || !m->bound || !m->complete || !m->sequence_valid ||
+      !gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2, 1, 0) ||
+      gh_r607_light_word(actor->bytes + 0x2f4) != 0x00011500u || m->start_frame_bits ||
+      m->blend_frames != 10 || m->flags != 2u * actor->bytes[0x17c3] ||
+      m->motion.offset != gh_r607_light_word(m->b.resource + 0xdb0) ||
+      m->sequence_offset != gh_r607_light_word(m->b.resource + 0xdb4))
+    return NULL;
+  const size_t at = m->sequence_offset, n = m->b.resource_bytes;
+  if (at > n || n - at < 32)
+    return NULL;
+  const uint8_t *s = m->b.resource + at;
+  const unsigned off = s[20] + 256u * s[21];
+  if (memcmp(s, "SEQ", 4) || s[22] != 1 || s[23] || s[28] != 1 || off > n - at || n - at - off < 12)
+    return NULL;
+  static const uint8_t fx[] = {0, 0, 0, 0, 0, 0, 0, 0x58, 0x5c, 255, 7, 0};
+  return memcmp(s + off, fx, sizeof(fx)) ? NULL : s + off;
 }
 #endif

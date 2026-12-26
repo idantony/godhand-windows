@@ -78,11 +78,15 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   const int catapult=kind==0&&profile==0x00130000u;
   const int em11=kind==8&&profile==0x00040069u&&actor&&actor->size==0x790&&actor->bytes[0x2fe]==0xb8&&actor->bytes[0x2ff]==3;
   const int om359=(kind==3&&profile==0x00030001u)||(kind==0xb&&profile==0x000b0001u);
-  const int pod=kind==8&&(profile==0x00010206u||profile==0x00510058u||profile==0x00530058u);
+  /* OM37E's BD:1F trail shares the mode 8 impact release with
+   * OM365. Validate each linked emitter and particle against its owner. */
+  const int pod = kind == 8 && (profile == 0x00010206u || profile == 0x00510058u ||
+                                profile == 0x00530058u || profile == 0x001f00bdu);
   const int pressure=kind==5&&profile==0x00070058u;
   const int enemy_ambient=kind==4&&(profile==0x000b0058u||profile==0x000c0058u||profile==0x000e0058u);
   const int attached=(kind==-1&&(profile==0x003c0063u||profile==0x001900a8u))||(kind==7&&profile==0x00050058u)||kind==4||(kind==5&&profile==0x004e0000u)||(kind==3&&(profile==0x00040000u||profile==0x00210000u||profile==0x00250000u))||
       forward_evade||(kind==0&&(profile==0x00270058u||profile==0x00590058u||
+      profile==0x002900bdu||profile==0x002a00bdu||
       profile==0x004600d0u||profile==0x000600d0u||profile==0x007800d0u||profile==0x007900d0u||
       profile==0x005d0058u||profile==0x005f0058u||profile==0x00390000u||
       profile==0x00240000u||(emitter&&profile==0x00420000u)));
